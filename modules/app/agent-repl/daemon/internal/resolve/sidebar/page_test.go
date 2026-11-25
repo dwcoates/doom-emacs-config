@@ -82,6 +82,32 @@ func TestPageWorking(t *testing.T) {
 	}
 }
 
+func TestVerdictRecorded(t *testing.T) {
+	tests := []struct {
+		name              string
+		was, seen, loaded bool
+		want              bool
+	}{
+		{name: "a first verdict that holds the page is recorded", seen: false, loaded: true, want: true},
+		{name: "a first verdict that holds nothing is not recorded", seen: false, loaded: false, want: false},
+		{name: "a verdict turned loaded is recorded", was: false, seen: true, loaded: true, want: true},
+		{name: "a verdict turned unloaded is recorded", was: true, seen: true, loaded: false, want: true},
+		{name: "an unchanged loaded verdict is not recorded", was: true, seen: true, loaded: true, want: false},
+		{name: "an unchanged unloaded verdict is not recorded", was: false, seen: true, loaded: false, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := verdictRecorded(tt.was, tt.seen, tt.loaded)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("verdictRecorded(%v, %v, %v) = %v, want %v", tt.was, tt.seen, tt.loaded, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestADepartureRecordsWhetherTheVisitFirstViewedTheWorkspace(t *testing.T) {
 	tests := []struct {
 		name              string

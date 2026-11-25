@@ -8,6 +8,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/shimclient"
@@ -111,6 +112,27 @@ func TestAWorkspaceLeftKeepsItsPageForTheLeaveGraceThenLetsItGo(t *testing.T) {
 	}
 	if !hasRecord(rig.surfaces.Records(), "info", "daemon.sidebar.page_verdict_changed") {
 		t.Fatal("no daemon.sidebar.page_verdict_changed record: the clock's flip was not recorded")
+	}
+}
+
+func TestAPageTheRosterHoldsOnItsFirstRenderIsRecordedWithWhy(t *testing.T) {
+	// Arrange: a is a one-shot, whose away grace this roster starts when it
+	// first sees it, so its first verdict holds the page.
+	var ws ids.WorkspaceID = "a"
+
+	// Act
+	rig := newPageRig(t, func(w *wsm.Workspace) { w.OneShot = true })
+
+	// Assert
+	rec, ok := dlog.FindRecord(rig.surfaces.Records(), dlog.RecordQuery{
+		Level: "info", Operation: "daemon.sidebar.page_verdict_changed",
+		Match: func(r dlog.Record) bool { return r.Context["first_derived"] == true && r.Context["loaded"] == true },
+	})
+	if !ok {
+		t.Fatalf("no first_derived page_verdict_changed record for %s: the first render's held page named no rule", ws)
+	}
+	if rec.Context["away_unloaded"] != true {
+		t.Fatalf("record context = %v, want away_unloaded true", rec.Context)
 	}
 }
 

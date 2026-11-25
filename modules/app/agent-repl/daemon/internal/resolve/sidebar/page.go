@@ -209,11 +209,12 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 		}
 		// EVERY CHANGE OF A VERDICT IS RECORDED with the inputs that decided
 		// it, since the editor loads and unloads pages by it alone.
-		if was, seen := r.state.page[rec.ID]; seen && was != loaded {
+		was, seen := r.state.page[rec.ID]
+		if verdictRecorded(was, seen, loaded) {
 			ctx := dlog.Context{
 				"loaded": loaded, "arm": arms[rec.ID], "visible": in.visible, "selected": in.selected,
 				"away_unloaded": in.awayUnloaded, "working": in.working, "unread": in.unread,
-				"left_first_viewed": in.leftFirstViewed,
+				"left_first_viewed": in.leftFirstViewed, "first_derived": !seen,
 			}
 			if in.leftAt != nil {
 				ctx["left_at"] = in.leftAt.UTC()
@@ -230,6 +231,21 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 	r.state.page = pages
 	r.armPageClock(next, now)
 	r.resolveShimHolds(rc, arms, now)
+}
+
+// verdictRecorded reports whether a workspace's page verdict LOADED, derived
+// this render, is recorded, given WAS, its verdict the last render derived,
+// and SEEN, whether one did. A change is always recorded. A verdict this
+// daemon derives for the first time is recorded when it holds the page
+// (2026-11-25): a successor daemon's first render after a handover decided
+// every page it holds with no record of why, so a page held for good named no
+// rule. A first verdict that holds nothing is the default and goes
+// unrecorded, so a boot writes one record per held page, not per workspace.
+func verdictRecorded(was, seen, loaded bool) bool {
+	if !seen {
+		return loaded
+	}
+	return was != loaded
 }
 
 // resolveShimHolds derives every registry workspace's shim hold for this
