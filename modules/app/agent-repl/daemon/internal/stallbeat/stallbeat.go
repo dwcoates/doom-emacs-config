@@ -108,8 +108,14 @@ type Census struct {
 	// Animations is a page's live animations; nil for a webhost document,
 	// which does not count them.
 	Animations *int64
-	// Visibility is a page's visibility state; empty for a webhost document.
+	// Visibility is a page's document visibility state; empty for a webhost
+	// document. Inside the host every page's document is visible whenever the
+	// host is, so it never tells pages apart (Shown does).
 	Visibility string
+	// Shown is whether the host shows the page rather than holding it behind
+	// the shown one; nil for a webhost document, and for a page whose bundle
+	// predates the field (2026-11-25) until the user takes its hot reload.
+	Shown *bool
 }
 
 // stated is a census and the moment its document stated it.
@@ -273,6 +279,9 @@ func (d *Detector) documentsAt(process string, at time.Time) []map[string]any {
 		}
 		if e.Visibility != "" {
 			m["visibility"] = e.Visibility
+		}
+		if e.Shown != nil {
+			m["shown"] = *e.Shown
 		}
 		out = append(out, m)
 	}

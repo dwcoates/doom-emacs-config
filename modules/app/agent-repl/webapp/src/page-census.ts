@@ -17,12 +17,20 @@
  * asked for is never freed (2026-11-18; the webapp's AGENTS.md, Performance
  * lessons), so a census that asked would leak what it counted. A script's own
  * `animate()` runs on no style and is not counted.
+ *
+ * IT SAYS WHETHER THE HOST SHOWS THE PAGE (2026-11-25). Its `visibility` is
+ * the document's, and inside the host every page's document is visible
+ * whenever the host is, shown or held behind the shown one (presence.ts): a
+ * stall beat named 14 pages, every one "visible". `shown` is the host's own
+ * word on the page, so a census tells the one page the user stands in from
+ * the pages merely held.
  */
 import { createLogger } from "./log.js";
 import { pageSize } from "./page-size.js";
 import { every, pageAfter, type After } from "./every.js";
 import { animatedParts } from "./animation-delays.js";
 import { blankView, feedGeometry } from "./feed-geometry.js";
+import { pagePresence, type Presence } from "./presence.js";
 
 const log = createLogger("webapp.page-census");
 
@@ -74,8 +82,15 @@ function requireView(doc: Document): Window & typeof globalThis {
   return view;
 }
 
-/** Install the census on DOC's page; answers the stop. */
-export function installPageCensus(doc: Document, after: After = pageAfter): () => void {
+/**
+ * Install the census on DOC's page, whose PRESENCE says whether the host
+ * shows it; answers the stop.
+ */
+export function installPageCensus(
+  doc: Document,
+  after: After = pageAfter,
+  presence: Pick<Presence, "shown"> = pagePresence(),
+): () => void {
   return every(after, CENSUS_EVERY_MS, () => {
     const { dom_nodes, feed_rows, ...size } = pageSize(doc);
     const { animations, ...named } = animationCensus(doc);
@@ -84,7 +99,7 @@ export function installPageCensus(doc: Document, after: After = pageAfter): () =
       "the page holds {dom_nodes} elements, {feed_rows} feed rows and {animations} animations",
       {
         operation: "page.census",
-        context: { ...size, ...named, visibility: doc.visibilityState, feed_geometry: geometry },
+        context: { ...size, ...named, visibility: doc.visibilityState, shown: presence.shown(), feed_geometry: geometry },
       }, { dom_nodes, feed_rows, animations },
     );
     if (geometry !== null && blankView(geometry)) {

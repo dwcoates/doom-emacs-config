@@ -207,6 +207,16 @@ func pageCensusOf(record *agentreplv1.ClientLogRecord) (time.Time, stallbeat.Cen
 		return time.Time{}, stallbeat.Census{}, fmt.Errorf("visibility is %#v, not a state", fields["visibility"])
 	}
 	c.Visibility = visibility
+	// A page on a bundle older than `shown` states none until the user takes
+	// its hot reload (stallbeat.Census.Shown), so an absent one is unknown; a
+	// `shown` that is not a boolean is a census no build writes.
+	if raw, present := fields["shown"]; present {
+		shown, ok := raw.(bool)
+		if !ok {
+			return time.Time{}, stallbeat.Census{}, fmt.Errorf("shown is %#v, not a boolean", raw)
+		}
+		c.Shown = &shown
+	}
 	return at, c, nil
 }
 
