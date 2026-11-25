@@ -56,6 +56,32 @@ func TestPageVerdict(t *testing.T) {
 	}
 }
 
+func TestPageWorking(t *testing.T) {
+	tests := []struct {
+		name string
+		arm  string
+		top  bool
+		want bool
+	}{
+		{name: "a running turn is working", arm: "thinking", want: true},
+		{name: "a booting session is working", arm: startingArm, want: true},
+		{name: "a workspace with no session yet is not working", arm: noSessionYetArm, want: false},
+		{name: "a finished turn is not working", arm: "done", want: false},
+		{name: "top priority is working whatever its arm", arm: "done", top: true, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := pageWorking(tt.arm, tt.top)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("pageWorking(%q, %v) = %v, want %v", tt.arm, tt.top, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestADepartureRecordsWhetherTheVisitFirstViewedTheWorkspace(t *testing.T) {
 	tests := []struct {
 		name              string

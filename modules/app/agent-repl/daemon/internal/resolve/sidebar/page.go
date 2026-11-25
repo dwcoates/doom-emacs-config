@@ -294,12 +294,25 @@ func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pa
 		interactedAt:    laterOf(s.interactedAt, rec.InteractedAt),
 		oneShot:         rec.OneShot,
 		alwaysShown:     rec.AlwaysShown(),
-		working:         workingArms[arm] || arm == startingArm || arm == noSessionYetArm || rec.TopPriority(),
+		working:         pageWorking(arm, rec.TopPriority()),
 		unread:          isTurnEndArm(arm) && !s.viewed(),
 		turnEndedAt:     ended,
 		leftAt:          s.leftAt,
 		leftFirstViewed: s.leftFirstViewed,
 	}
+}
+
+// pageWorking reports whether a workspace on status ARM holds its page and
+// shim as a working one: a turn or detached work runs, it asks the user
+// something, its session boots, or it is TOP priority.
+//
+// A workspace with no session yet (noSessionYetArm) is NOT working here
+// (2026-11-25): a workspace that never starts a session, such as a main
+// workspace never prompted, stands on that arm for good, so it held its page
+// for as long as the editor ran. Its page loads when the user shows it, and
+// its session's boot (startingArm) holds it from then on.
+func pageWorking(arm string, top bool) bool {
+	return workingArms[arm] || arm == startingArm || top
 }
 
 // PageClock arms a one-shot timer: FN runs once after D unless the returned
