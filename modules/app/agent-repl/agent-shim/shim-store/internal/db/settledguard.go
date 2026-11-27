@@ -33,7 +33,7 @@ func (d *DB) concludedAfter(fields logging.Fields, r routed, prior *storedRow) (
 	if prior == nil || r.kind != kindPageLine || prior.kind != kindPageLine {
 		return nil, nil
 	}
-	incoming := r.pageLine.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+	incoming := pageLineActivity(r.pageLine)
 	// A CONSEQUENCE FOLLOWS THE TERMINAL BY DESIGN (an edit's IDE
 	// diagnostics), so it is the unit's next word, never a reopening.
 	if incoming == nil || activityIsTerminal(incoming) || activityIsConsequence(incoming) {
@@ -44,12 +44,17 @@ func (d *DB) concludedAfter(fields logging.Fields, r routed, prior *storedRow) (
 		return nil, storagef(err, "the stored frame of row %q cannot be decoded to read whether its unit concluded", r.upsertKey)
 	}
 	line := stored.GetAgentUpdate().GetServeableFrame()
-	settled := line.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+	settled := pageLineActivity(line)
 	if settled == nil || !(activityIsTerminal(settled) || activityIsConsequence(settled)) {
 		return nil, nil
 	}
 	stored.Turn = r.entry.GetTurn()
 	stored.Place = r.entry.GetPlace()
+	// The late write may be the one plane that knew its call was to a tool
+	// the session does not offer (notoffered.go); the conclusion says it too.
+	if unmodeledNotOffered(incoming) {
+		markNotOffered(settled)
+	}
 	frame, err := proto.Marshal(stored)
 	if err != nil {
 		return nil, storagef(err, "re-serializing row %q with its stored conclusion", r.upsertKey)

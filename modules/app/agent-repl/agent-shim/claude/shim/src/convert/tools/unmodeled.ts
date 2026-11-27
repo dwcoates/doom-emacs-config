@@ -81,7 +81,8 @@ export const unmodeledConverter: ToolConverter = {
             value: create(conversationv1.AgentUnmodeledFailureSchema, {
               toolName: call.toolName,
               content: content(outcome),
-                settledAt: settledAt(outcome.settledAtMs, call.startedAtMs),
+              settledAt: settledAt(outcome.settledAtMs, call.startedAtMs),
+              notOffered: call.notOffered === true,
             }),
           },
         }),

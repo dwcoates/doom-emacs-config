@@ -494,6 +494,12 @@ func (d *DB) applyEntry(ctx context.Context, tx *sql.Tx, base logging.Fields, r 
 		return d.refuse(fields, err)
 	}
 
+	// A CALL TO A TOOL THE SESSION DOES NOT OFFER STAYS ONE (notoffered.go),
+	// whichever plane wrote the unit last.
+	if err := d.carryNotOffered(fields, &r, prior); err != nil {
+		return d.refuse(fields, err)
+	}
+
 	reassert, err := d.concludedAfter(fields, r, prior)
 	if err != nil {
 		return d.refuse(fields, err)

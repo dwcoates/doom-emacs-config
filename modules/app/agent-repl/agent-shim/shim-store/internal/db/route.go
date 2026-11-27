@@ -187,6 +187,14 @@ type routed struct {
 	workflowNotImplemented bool
 }
 
+// pageLineActivity is the activity a page line's agent frame carries, nil for
+// every other line. It is the store's one reading of that path: the guards
+// that judge a write by its unit's frame (settledguard.go, lostguard.go,
+// notoffered.go) all read it here.
+func pageLineActivity(line *storev1.StorePageLine) *conversationv1.AgentActivity {
+	return line.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+}
+
 // classify validates one StoreEntry whole and resolves its `entry` row.
 //
 // IT OPENS THE FRAME ONLY THIS FAR. Every field it reads is one the store

@@ -35,7 +35,7 @@ func lostTerminalRun(r routed) (string, bool) {
 		}
 		return r.bashRow.GetRun().GetValue(), true
 	}
-	activity := r.pageLine.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+	activity := pageLineActivity(r.pageLine)
 	if activity.GetSubagent().GetFailure().GetLost() == nil {
 		return "", false
 	}
