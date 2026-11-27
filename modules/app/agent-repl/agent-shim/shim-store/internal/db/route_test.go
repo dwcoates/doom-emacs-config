@@ -2,6 +2,8 @@ package db
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -944,5 +946,57 @@ func TestClassifyLeavesAnUnownedLineUnbooked(t *testing.T) {
 	// Assert
 	if err != nil || !r.ownerUnknown || r.book.Valid || r.kind != kindPageLine {
 		t.Fatalf("routed = {ownerUnknown %t, book %v, kind %q}, err %v; want an unbooked page line awaiting placement", r.ownerUnknown, r.book, r.kind, err)
+	}
+}
+
+// ---- the one reading of a page line's activity ----
+
+func TestPageLineActivity(t *testing.T) {
+	frame := activityFrame("agent-1", "unit-1", prose())
+	tests := []struct {
+		name string
+		line *storev1.StorePageLine
+		want *conversationv1.AgentActivity
+	}{
+		{"an agent frame's activity", pageEntry("w", "k", "agent-1", frameItem(frame)).GetAgentUpdate().GetServeableFrame(), frame.GetUpdate().GetActivity()},
+		{"a peer message carries none", pageEntry("w", "k", "agent-1", peerItem("agent-1")).GetAgentUpdate().GetServeableFrame(), nil},
+		{"no line carries none", nil, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act / Assert
+			if got := pageLineActivity(tc.line); got != tc.want {
+				t.Fatalf("pageLineActivity = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEveryProductionReadOfAPageLinesActivityGoesThroughPageLineActivity(t *testing.T) {
+	// Arrange
+	const chain = "GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()"
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatalf("glob the package's sources: %v", err)
+	}
+
+	// Act
+	var handRolled []string
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		text, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatalf("read %s: %v", source, err)
+		}
+		if count := strings.Count(string(text), chain); count > 0 && !(source == "route.go" && count == 1) {
+			handRolled = append(handRolled, source)
+		}
+	}
+
+	// Assert
+	if len(handRolled) != 0 {
+		t.Fatalf("%v read a page line's activity by hand; read it through pageLineActivity", handRolled)
 	}
 }

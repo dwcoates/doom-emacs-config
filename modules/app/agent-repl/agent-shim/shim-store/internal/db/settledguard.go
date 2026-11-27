@@ -33,7 +33,7 @@ func (d *DB) concludedAfter(fields logging.Fields, r routed, prior *storedRow) (
 	if prior == nil || r.kind != kindPageLine || prior.kind != kindPageLine {
 		return nil, nil
 	}
-	incoming := r.pageLine.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+	incoming := pageLineActivity(r.pageLine)
 	// A CONSEQUENCE FOLLOWS THE TERMINAL BY DESIGN (an edit's IDE
 	// diagnostics), so it is the unit's next word, never a reopening.
 	if incoming == nil || activityIsTerminal(incoming) || activityIsConsequence(incoming) {
@@ -44,7 +44,7 @@ func (d *DB) concludedAfter(fields logging.Fields, r routed, prior *storedRow) (
 		return nil, storagef(err, "the stored frame of row %q cannot be decoded to read whether its unit concluded", r.upsertKey)
 	}
 	line := stored.GetAgentUpdate().GetServeableFrame()
-	settled := line.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
+	settled := pageLineActivity(line)
 	if settled == nil || !(activityIsTerminal(settled) || activityIsConsequence(settled)) {
 		return nil, nil
 	}

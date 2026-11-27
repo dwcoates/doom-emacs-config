@@ -49,12 +49,6 @@ func markNotOffered(act *conversationv1.AgentActivity) bool {
 	}
 }
 
-// pageLineActivity is the activity a page line's agent frame carries, nil for
-// every other line.
-func pageLineActivity(line *storev1.StorePageLine) *conversationv1.AgentActivity {
-	return line.GetAgentItem().GetAgentFrame().GetUpdate().GetActivity()
-}
-
 // carryNotOffered states on R the not-offered fact PRIOR, the row R
 // supersedes, holds for their unit, and re-serializes R's frame when it did.
 func (d *DB) carryNotOffered(fields logging.Fields, r *routed, prior *storedRow) error {
