@@ -220,3 +220,13 @@ Its brief names this file, and it is the mediator's to write.
   sign-in did not complete" with `polling the sign-in: scriptrunner: run gns:
   context canceled (signal: killed)`. An ERROR "did not complete" now means
   the sign-in failed while the daemon still ran, and is a real fault.
+- A webapp `feed.row-order-duplicate` ERROR on the first handover after a
+  landing that changed how a row's order key is minted is the page keeping the
+  row at the key the previous build minted while the new build mints another
+  row at that key; the page re-keys the old row within the same replay
+  (`feed.resume-row-rekeyed`, INFO) and the error is one-time. It is this
+  deploy's defect only when the new build's keys are themselves wrong, which
+  the daemon's `daemon.feed.row_placed` records show: a replayed composed row
+  (`how: follows`) whose base is a row the replay did not draw (2026-11-27,
+  endings keyed on the live newest response because `restateAnswers`'
+  restatements overwrote `replayTail`; fixed by `wsState.replayDrew`).
