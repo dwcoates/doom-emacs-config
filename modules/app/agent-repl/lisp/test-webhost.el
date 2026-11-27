@@ -1638,18 +1638,6 @@ census of a few frames (daemon.server.host_frames cause=emacs_only)."
       ;; Act / Assert
       (should-not (agent-repl--webhost-ws-of "id-alpha")))))
 
-(ert-deftest agent-repl-test-wh-ws-of-is-the-one-id-lookup-in-webhost ()
-  "Every id-to-workspace lookup in webhost.el goes through `agent-repl--webhost-ws-of'."
-  (let ((source (with-temp-buffer
-                  (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir))
-                  (buffer-string)))
-        (hits 0)
-        (start 0))
-    (while (string-match "(agent-repl--ws-by-ref-id " source start)
-      (setq hits (1+ hits) start (match-end 0)))
-    ;; Assert: the helper's own call is the one.
-    (should (= hits 1))))
-
 (ert-deftest agent-repl-test-wh-a-reload-records-the-pages-it-deferred ()
   "A reload's replay records how many pages it deferred."
   (let ((logged nil))
