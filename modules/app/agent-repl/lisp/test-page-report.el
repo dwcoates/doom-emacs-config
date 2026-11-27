@@ -24,6 +24,9 @@
 (defvar agent-repl-test-pr--pages nil
   "Every page the harness's host holds, each (WS . WHY), WHY nil for none.")
 
+(defvar agent-repl-test-pr--deferred nil
+  "Every workspace whose held page a host reload deferred.")
+
 (defvar agent-repl-test-pr--errors nil
   "Every ERROR record's text, newest first.")
 
@@ -42,6 +45,7 @@
      (let ((agent-repl-test-pr--sent nil)
            (agent-repl-test-pr--pages nil)
            (agent-repl-test-pr--errors nil)
+           (agent-repl-test-pr--deferred nil)
            (agent-repl-test-pr--answers nil))
        (cl-letf (((symbol-function 'agent-repl-host-ref)
                   (lambda (ws) (and (not (equal ws "unreffed")) (list :id (concat "id-" ws)))))
@@ -56,6 +60,8 @@
                   (lambda (ws) (and (assoc ws agent-repl-test-pr--pages) t)))
                  ((symbol-function 'agent-repl-webhost-page-reason)
                   (lambda (ws) (cdr (assoc ws agent-repl-test-pr--pages))))
+                 ((symbol-function 'agent-repl-webhost-page-deferred-p)
+                  (lambda (ws) (and (member ws agent-repl-test-pr--deferred) t)))
                  ((symbol-function 'agent-repl--emit-error)
                   (agent-repl-test--record-into agent-repl-test-pr--errors)))
          ,@body))))
@@ -217,6 +223,20 @@ the load landed last, so the daemon counted a page no web view held."
     (agent-repl-page-report-restate "alpha")
     ;; Assert
     (should (equal agent-repl-test-pr--sent '(("alpha" (:arm :not-held :value nil)))))))
+
+(ert-deftest agent-repl-test-pr-a-deferred-page-is-restated-not-held ()
+  "A page a host reload deferred is held here, not by the host: it restates not-held.
+2026-11-27: every handover restated a dozen deferred pages held against a
+census of a few frames (daemon.server.host_frames cause=emacs_only)."
+  (agent-repl-test-pr--with
+    ;; Arrange
+    (push '("alpha" . slot) agent-repl-test-pr--pages)
+    (push "alpha" agent-repl-test-pr--deferred)
+    ;; Act
+    (agent-repl-page-report-restate "alpha")
+    ;; Assert
+    (should (equal agent-repl-test-pr--sent '(("alpha" (:arm :not-held :value nil)))))
+    (should-not agent-repl-test-pr--errors)))
 
 (ert-deftest agent-repl-test-pr-a-held-page-with-no-reason-is-an-error-and-restates-nothing ()
   "A page held that no load path loaded breaks the invariant: ERROR, nothing sent."

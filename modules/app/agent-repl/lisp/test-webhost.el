@@ -29,6 +29,9 @@
 (defvar agent-repl-test-wh--reported nil
   "The workspaces a reload reported unloading, newest first.")
 
+(defvar agent-repl-test-wh--page-states nil
+  "Every page-state report sent, newest first, each (WS REPORT).")
+
 (defvar agent-repl-test-wh--primary nil
   "What the stubbed `agent-repl-link-live' answers: the primary, or nil.")
 
@@ -41,6 +44,7 @@
   `(agent-repl-test--with-clean-state
      (let ((agent-repl-test-wh--calls nil)
            (agent-repl-test-wh--reported nil)
+           (agent-repl-test-wh--page-states nil)
            (agent-repl-test-wh--host 'host-xwidget)
            (agent-repl--webhost-url nil)
            ;; Each load the scenario makes is the host's next generation, from 0.
@@ -62,6 +66,13 @@
                   (lambda (ws on-reported _on-not-reported)
                     (push ws agent-repl-test-wh--reported)
                     (funcall on-reported)))
+                 ;; EVERY PAGE-STATE REPORT IS RECORDED AND ANSWERED AT ONCE, so
+                 ;; a workspace's next report is never held behind the last.
+                 ((symbol-function 'agent-repl-host--send-subject-verb)
+                  (lambda (ws op _rpc on-success _on-not-sent &optional extra)
+                    (should (equal op "page-state"))
+                    (push (list ws (plist-get extra :report)) agent-repl-test-wh--page-states)
+                    (funcall on-success)))
                  ((symbol-function 'agent-repl-webhost-ensure) (lambda () 'host-xwidget))
                  ((symbol-function 'agent-repl-link-live) (lambda () agent-repl-test-wh--primary))
                  ((symbol-function 'agent-repl-link-successor) (lambda () agent-repl-test-wh--successor))
@@ -1565,6 +1576,67 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
     ;; Assert
     (should (= 1 (length (agent-repl-test-wh--sent "ensure"))))
     (should-not (agent-repl--webhost-deferred-p "id-beta"))))
+
+(defun agent-repl-test-wh--page-states-of (ws)
+  "Every page-state report sent for WS, oldest first."
+  (mapcar #'cadr (seq-filter (lambda (sent) (equal (car sent) ws))
+                             (reverse agent-repl-test-wh--page-states))))
+
+(ert-deftest agent-repl-test-wh-a-reload-restates-each-page-it-deferred-not-held ()
+  "A reload restates every page it deferred not held: the host holds no frame for it.
+2026-11-27: every handover restated a dozen deferred pages held against a
+census of a few frames (daemon.server.host_frames cause=emacs_only)."
+  (agent-repl-test-wh--after-reload '("alpha" "beta" "gamma") "alpha"
+    ;; Assert
+    (should (equal (agent-repl-test-wh--page-states-of "beta") '((:arm :not-held :value nil))))
+    (should (equal (agent-repl-test-wh--page-states-of "gamma") '((:arm :not-held :value nil))))))
+
+(ert-deftest agent-repl-test-wh-a-reload-restates-nothing-of-the-shown-page ()
+  "The shown page is handed to the reloaded host at once, so nothing restates it."
+  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
+    ;; Assert
+    (should-not (agent-repl-test-wh--page-states-of "alpha"))))
+
+(ert-deftest agent-repl-test-wh-a-handed-over-page-is-restated-held-with-its-reason ()
+  "Showing a deferred page hands it over and restates it held, under its own reason."
+  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
+    (setq agent-repl-test-wh--page-states nil)
+    ;; Act
+    (agent-repl-webhost-show "beta")
+    ;; Assert
+    (should (equal (agent-repl-test-wh--page-states-of "beta") '((:arm :held :value :shown))))))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-of-no-known-workspace-restates-nothing ()
+  "A page whose workspace its id does not name has no ref, and restates nothing."
+  (agent-repl-test-wh--with-host
+    ;; Arrange
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (cl-letf (((symbol-function 'agent-repl--ws-by-ref-id) #'ignore))
+      ;; Act
+      (agent-repl--webhost-defer-page "id-alpha"))
+    ;; Assert
+    (should (agent-repl--webhost-deferred-p "id-alpha"))
+    (should-not agent-repl-test-wh--page-states)))
+
+(ert-deftest agent-repl-test-wh-a-deferred-page-answers-deferred ()
+  "A page a reload deferred answers deferred by its workspace; the shown one does not."
+  (agent-repl-test-wh--after-reload '("alpha" "beta") "alpha"
+    ;; Assert
+    (should (agent-repl-webhost-page-deferred-p "beta"))
+    (should-not (agent-repl-webhost-page-deferred-p "alpha"))))
+
+(ert-deftest agent-repl-test-wh-ws-of-names-the-workspace-of-a-known-id ()
+  "A page id resolves to the workspace whose ref carries it."
+  (agent-repl-test-wh--with-host
+    ;; Act / Assert
+    (should (equal (agent-repl--webhost-ws-of "id-alpha") "alpha"))))
+
+(ert-deftest agent-repl-test-wh-ws-of-answers-nil-for-an-unknown-id ()
+  "An id no workspace's ref carries resolves to nil."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl--ws-by-ref-id) #'ignore))
+      ;; Act / Assert
+      (should-not (agent-repl--webhost-ws-of "id-alpha")))))
 
 (ert-deftest agent-repl-test-wh-a-reload-records-the-pages-it-deferred ()
   "A reload's replay records how many pages it deferred."

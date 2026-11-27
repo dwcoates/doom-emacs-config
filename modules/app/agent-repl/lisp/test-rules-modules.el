@@ -345,4 +345,20 @@ A hand-rolled `let' of an ivy alist around a read would drift from it."
         (should (save-excursion (search-forward "(agent-repl--completing-read-under-ivy" nil t)))
         (should-not (re-search-forward "(let\\*? ((ivy-[a-z-]+-alist" nil t))))))
 
+;;;; ---- webhost.el ----
+
+(ert-deftest agent-repl-test-webhost-ws-of-is-the-one-id-lookup ()
+  "Every id-to-workspace lookup in webhost.el goes through `agent-repl--webhost-ws-of'."
+  ;; Arrange
+  (let ((source (with-temp-buffer
+                  (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-core--lisp-dir))
+                  (buffer-string)))
+        (hits 0)
+        (start 0))
+    ;; Act
+    (while (string-match "(agent-repl--ws-by-ref-id " source start)
+      (setq hits (1+ hits) start (match-end 0)))
+    ;; Assert: the helper's own call is the one.
+    (should (= hits 1))))
+
 ;;; test-rules-modules.el ends here
