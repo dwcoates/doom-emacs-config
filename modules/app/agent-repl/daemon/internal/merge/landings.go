@@ -59,9 +59,14 @@ func (r *run) recordQueueLanding(ctx context.Context, out outcome) {
 	// unwritten; workspaceName recorded the failed read.
 	name, _ := r.o.workspaceName(ctx, opRecordLanding, r.ws)
 	// recordLanding recorded a failed write; the landing stands.
-	_ = r.o.recordLanding(ctx, wsm.MergeLanding{
+	landing := wsm.MergeLanding{
 		Repo: r.repo, Head: out.landed, Path: wsm.LandingThroughQueue, Branch: r.subject.branch,
-		Workspace: r.ws, WorkspaceName: name, LandedAt: r.o.deps.Now()})
+		Workspace: r.ws, WorkspaceName: name, LandedAt: r.o.deps.Now()}
+	landing.Duration = landing.LandedAt.Sub(time.UnixMilli(r.queuedMS))
+	if out.version != nil {
+		landing.Version = out.version.tag
+	}
+	_ = r.o.recordLanding(ctx, landing)
 }
 
 // DirectLanding is land-direct.sh's report of a landing it made.

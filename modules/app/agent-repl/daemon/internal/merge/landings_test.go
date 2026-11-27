@@ -9,6 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/semver"
 	"agent-repld/internal/wsm"
 )
 
@@ -242,5 +243,44 @@ func TestLandingsSplitsTheQueuesFromEveryOther(t *testing.T) {
 	}
 	if window.RecordingBegan.IsZero() || window.Repository.ID != theRepository {
 		t.Fatalf("window %+v; want it to name its repository and when recording began", window)
+	}
+}
+
+func TestAQueueLandingRecordsItsVersionAndHowLongItTook(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.git.tagsMerged = []string{"0.4.7"}
+
+	// Act
+	if err := landWithVersion(t, h, &wsm.VersionIncrement{Part: semver.Minor, ChangelogLine: "Merges record a version"}); err != nil {
+		t.Fatalf("the merge failed: %v", err)
+	}
+
+	// Assert
+	landings := landingsOf(t, h, h.repoKey())
+	if len(landings) != 1 || landings[0].Version != "0.5.0" {
+		t.Fatalf("landings %+v; want one recording the version 0.5.0 it tagged", landings)
+	}
+	if landings[0].Duration <= 0 {
+		t.Fatalf("duration = %s; want the time from the enqueue to the landing", landings[0].Duration)
+	}
+}
+
+func TestAQueueLandingThatMovesNoVersionRecordsNone(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.emacsRepo()
+	h.landsCleanly("abc123def4567")
+	h.gatePasses("daemon")
+	enqueue(t, h)
+
+	// Act
+	if err := h.admit(context.Background()); err != nil {
+		t.Fatalf("the merge failed: %v", err)
+	}
+
+	// Assert
+	if landings := landingsOf(t, h, h.repoKey()); len(landings) != 1 || landings[0].Version != "" {
+		t.Fatalf("landings %+v; want one with no version", landings)
 	}
 }

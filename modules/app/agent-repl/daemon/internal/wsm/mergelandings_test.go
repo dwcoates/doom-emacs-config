@@ -161,3 +161,33 @@ func TestAReversedLandingWindowIsRefused(t *testing.T) {
 		t.Fatalf("no daemon.wsm.merge_landings_in ERROR in %+v", log.Records())
 	}
 }
+
+func TestAMergeLandingKeepsItsDurationAndVersion(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	want := mergeLanding("h1", LandingThroughQueue, 100)
+	want.Duration, want.Version = 12*time.Minute, "2.9.0"
+
+	// Act
+	recordMergeLandings(t, s, want)
+
+	// Assert
+	got, _, err := s.MergeLandingsIn(context.Background(), theLandingRepo, time.Unix(0, 0), time.Unix(1000, 0))
+	if err != nil || !reflect.DeepEqual(got, []MergeLanding{want}) {
+		t.Fatalf("read %+v, %v; want exactly %+v", got, err, want)
+	}
+}
+
+func TestAMergeLandingRecordedWithoutThemReadsBackWithNeither(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	recordMergeLandings(t, s, mergeLanding("h1", LandingDirect, 100))
+
+	// Act
+	got, _, err := s.MergeLandingsIn(context.Background(), theLandingRepo, time.Unix(0, 0), time.Unix(1000, 0))
+
+	// Assert
+	if err != nil || len(got) != 1 || got[0].Duration != 0 || got[0].Version != "" {
+		t.Fatalf("read %+v, %v; want a landing with no duration and no version", got, err)
+	}
+}
