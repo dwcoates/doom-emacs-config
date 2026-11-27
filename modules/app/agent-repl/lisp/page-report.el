@@ -14,7 +14,9 @@
 ;; a restarted Emacs or a daemon that took a workspace over never counts a
 ;; page nobody holds.  This editor therefore RESTATES what it holds each time a
 ;; workspace's host stream is subscribed (`agent-repl-page-report-restate'):
-;; a restatement is never counted.
+;; a restatement is never counted.  A page a host reload deferred is held
+;; here and not by the host, so it is restated not held, and again held once
+;; it is handed over.
 ;;
 ;; THE REASON LIVES WITH THE PAGE.  The web host keeps each held page's load
 ;; reason in the page's own entry (`agent-repl-webhost-ensure-page'), so a
@@ -46,6 +48,7 @@
 (declare-function agent-repl-rpc-report-page-state "rpc" (conn request &rest keys))
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
 (declare-function agent-repl-webhost-page-reason "webhost" (ws))
+(declare-function agent-repl-webhost-page-deferred-p "webhost" (ws))
 
 (defconst agent-repl-page-report-load-reasons
   '(shown allocated slot load-requested ungated)
@@ -113,11 +116,18 @@ before the page is held or anything is sent."
 
 (defun agent-repl-page-report-restate (ws)
   "Restate to the daemon whether the web view holds WS's page, and why.
-Called on every subscribe of WS's host stream.  The reason is the one
-the page holds (`agent-repl-webhost-page-reason').  A page held with no
+Called on every subscribe of WS's host stream, and when a host reload
+defers WS's page or hands it over (`agent-repl--webhost-restate-page').
+The reason is the one the page holds (`agent-repl-webhost-page-reason').
+A DEFERRED PAGE IS RESTATED NOT HELD: a reload kept it held here without
+handing it to the host, which holds no frame for it until it is shown
+\(`agent-repl-webhost-page-deferred-p'), and the daemon's view follows
+the host's frames (2026-11-27: every handover restated a dozen deferred
+pages held, against a census of a few frames).  A page held with no
 reason breaks the one-load-path invariant: it is recorded at ERROR and
 nothing is restated, so the daemon counts no page it cannot explain."
-  (let ((held (agent-repl-webhost-has-page-p ws))
+  (let ((held (and (agent-repl-webhost-has-page-p ws)
+                   (not (agent-repl-webhost-page-deferred-p ws))))
         (why (agent-repl-webhost-page-reason ws)))
     (cond
      ((and held why) (agent-repl-page-report--send ws :held why))

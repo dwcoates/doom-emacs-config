@@ -51,6 +51,7 @@
 (declare-function agent-repl-sidebar-view-set-quiet "sidebar-view" (quiet))
 (defvar agent-repl-persistent-wifi-quiet-functions)
 (declare-function agent-repl-host-report-page-unloading "host" (ws on-reported on-not-reported))
+(declare-function agent-repl-page-report-restate "page-report" (ws))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-host-ref "host" (ws))
 (declare-function agent-repl-link-live "daemon-link" ())
@@ -1084,11 +1085,27 @@ over when it is shown (`agent-repl--webhost-hand-over-deferred')."
   "Non-nil when page ID is held here and not handed to the host since a reload."
   (plist-get (gethash id agent-repl--webhost-pages) :deferred))
 
+(defun agent-repl-webhost-page-deferred-p (ws)
+  "Non-nil when WS's page is held here and not handed to the host since a reload."
+  (let ((id (agent-repl--webhost-id ws)))
+    (and id (agent-repl--webhost-deferred-p id))))
+
+(defun agent-repl--webhost-restate-page (id)
+  "Restate to the daemon what the host holds of page ID's workspace.
+THE DAEMON'S VIEW FOLLOWS THE HOST'S FRAMES: a deferred page has no frame,
+so its deferral and its hand-over each restate it
+\(`agent-repl-page-report-restate'), uncounted, as a reload's retirement
+and replay of the shown page are.  A page whose workspace is not known by
+its id has no ref to report under, and restates nothing."
+  (when-let ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id))))
+    (agent-repl-page-report-restate ws)))
+
 (defun agent-repl--webhost-defer-page (id)
   "Keep page ID held while the reloaded host is not handed it, until it is shown."
   (agent-repl--webhost-set-deferred id t)
   (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
-                    "elisp.webhost.page-deferred id={id}" :id id))
+                    "elisp.webhost.page-deferred id={id}" :id id)
+  (agent-repl--webhost-restate-page id))
 
 (defun agent-repl--webhost-hand-over-deferred (id)
   "Hand the host page ID now that it is shown, when a reload deferred it.
@@ -1099,6 +1116,7 @@ when it was handed over."
     (agent-repl--info (agent-repl--webhost-answer-ws (list :id id))
                       "elisp.webhost.page-handed-over id={id} why=shown" :id id)
     (agent-repl--webhost-replay-page id nil)
+    (agent-repl--webhost-restate-page id)
     t))
 
 (defun agent-repl--webhost-replay-page (id lane)
