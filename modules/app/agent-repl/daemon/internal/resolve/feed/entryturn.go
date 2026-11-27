@@ -37,9 +37,7 @@ func (s *wsState) drawingEntry(turn *conversationv1.TurnId) func() {
 // is an entry whose serving side stated none: it is still an entry being
 // drawn, and its rows follow the row before them.
 func (s *wsState) placingEntry(place *conversationv1.ConversationPlace) func() {
-	priorPlace, priorIn := s.entryPlace, s.inEntry
-	s.entryPlace, s.inEntry = place, true
-	return func() { s.entryPlace, s.inEntry = priorPlace, priorIn }
+	return s.swappingEntry(place, true)
 }
 
 // leavingEntry takes the entry being drawn out of force for the duration of
@@ -51,8 +49,15 @@ func (s *wsState) placingEntry(place *conversationv1.ConversationPlace) func() {
 // index, which the prompt held when it was drawn live (2026-11-27, main
 // (doom)'s feed.row-order-duplicate).
 func (s *wsState) leavingEntry() func() {
+	return s.swappingEntry(nil, false)
+}
+
+// swappingEntry puts PLACE and IN in force as the entry being drawn and
+// answers the restore of the entry they replaced: the one shape both
+// placingEntry and leavingEntry take.
+func (s *wsState) swappingEntry(place *conversationv1.ConversationPlace, in bool) func() {
 	priorPlace, priorIn := s.entryPlace, s.inEntry
-	s.entryPlace, s.inEntry = nil, false
+	s.entryPlace, s.inEntry = place, in
 	return func() { s.entryPlace, s.inEntry = priorPlace, priorIn }
 }
 

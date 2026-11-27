@@ -72,3 +72,38 @@ func TestLeavingAnEntryTakesItsPlaceOutOfForceUntilRestored(t *testing.T) {
 		})
 	}
 }
+
+// THE ENTRY IN FORCE IS SWAPPED IN ONE SHAPE: placing an entry and leaving one
+// each leave exactly what swappingEntry leaves, and restore what it restores.
+func TestPlacingAndLeavingAnEntryShareTheSwap(t *testing.T) {
+	place := &conversationv1.ConversationPlace{AtMs: 300, Ordinal: 4}
+	prior := &conversationv1.ConversationPlace{AtMs: 100}
+	cases := []struct {
+		name  string
+		swap  func(s *wsState) func()
+		place *conversationv1.ConversationPlace
+		in    bool
+	}{
+		{name: "placing an entry", swap: func(s *wsState) func() { return s.placingEntry(place) }, place: place, in: true},
+		{name: "leaving an entry", swap: func(s *wsState) func() { return s.leavingEntry() }, place: nil, in: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: one entry already in force, on two states.
+			viaSite, viaSwap := &wsState{entryPlace: prior, inEntry: true}, &wsState{entryPlace: prior, inEntry: true}
+
+			// Act
+			restoreSite, restoreSwap := tc.swap(viaSite), viaSwap.swappingEntry(tc.place, tc.in)
+
+			// Assert
+			if viaSite.entryPlace != viaSwap.entryPlace || viaSite.inEntry != viaSwap.inEntry {
+				t.Fatalf("in force: (%v, %v), want swappingEntry's (%v, %v)", viaSite.entryPlace, viaSite.inEntry, viaSwap.entryPlace, viaSwap.inEntry)
+			}
+			restoreSite()
+			restoreSwap()
+			if viaSite.entryPlace != prior || !viaSite.inEntry || viaSwap.entryPlace != prior || !viaSwap.inEntry {
+				t.Fatalf("restored: (%v, %v) and (%v, %v), want the prior entry back on both", viaSite.entryPlace, viaSite.inEntry, viaSwap.entryPlace, viaSwap.inEntry)
+			}
+		})
+	}
+}
