@@ -3,6 +3,7 @@ package prompthandler
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,10 @@ const BriefRevisionsTold = "response-revision-told"
 // its repository's production checks are paused is composed from.
 const BriefProductionPaused = "production-paused"
 
+// BriefTreeWrapWidth is the brief the note telling the agent the column width
+// its response trees are drawn at is composed from.
+const BriefTreeWrapWidth = "tree-wrap-width"
+
 // BriefRenameTold is the brief the note telling the agent the workspace's new
 // name is composed from.
 const BriefRenameTold = "workspace-renamed"
@@ -59,6 +64,9 @@ const (
 	// opProductionPaused files the note a paused repository's production
 	// mediator's every prompt opens with.
 	opProductionPaused = "daemon.prompthandler.production_paused"
+	// opTreeWrapTold files the note a workspace with a tree-wrap width set
+	// opens each directive prompt with.
+	opTreeWrapTold = "daemon.prompthandler.tree_wrap_told"
 	// opPlacementTold files the subsection placement note a prompt-less
 	// root's next prompt carries.
 	opPlacementTold = "daemon.prompthandler.placement_told"
@@ -229,7 +237,7 @@ func (h *handler) submit(ctx context.Context, ws ids.WorkspaceID, said *conversa
 		}
 	}
 	for _, open := range []func(context.Context, ids.WorkspaceID, *conversationv1.UserSaid, bool, dlog.Logger) (*conversationv1.UserSaid, func(), error){
-		h.closeWithOwedPlacement, h.openWithContextSummary, h.openWithOwedRevisions, h.openWithOwedRename, h.openWithProductionPause,
+		h.closeWithOwedPlacement, h.openWithContextSummary, h.openWithOwedRevisions, h.openWithOwedRename, h.openWithProductionPause, h.openWithTreeWrap,
 	} {
 		opened, restore, err := open(ctx, ws, said, carries, log)
 		if err != nil {
@@ -550,6 +558,47 @@ func (h *handler) openWithProductionPause(ctx context.Context, ws ids.WorkspaceI
 	}
 	log.Info(opProductionPaused, "the production mediator's prompt opens with the note that its checks are paused", dlog.Context{"repo": string(repo), "brief": BriefProductionPaused})
 	return withNote(said, note, noteOpens), none, nil
+}
+
+// openWithTreeWrap opens SAID with the note telling the agent the column
+// width its response trees are drawn at, on every prompt that carries a
+// workspace note while the workspace has a width set
+// (agentrepl.v1.UpdateTreeWrapColumns): the note is read from the standing
+// setting, never owed, so it can never outlive the setting or miss a prompt.
+func (h *handler) openWithTreeWrap(ctx context.Context, ws ids.WorkspaceID, said *conversationv1.UserSaid, carries bool, log dlog.Logger) (*conversationv1.UserSaid, func(), error) {
+	none := func() {}
+	if !carries {
+		return said, none, nil
+	}
+	columns, set, err := h.deps.DB.TreeWrapColumns(ctx, ws)
+	if err != nil {
+		log.Error(opTreeWrapTold, "could not read the workspace's tree-wrap width; the prompt was not forwarded", dlog.Context{"cause": err.Error()})
+		return nil, none, fmt.Errorf("read the tree-wrap width of %q: %w", ws, err)
+	}
+	if !set {
+		return said, none, nil
+	}
+	note, err := treeWrapNote(h.deps.PromptsDir, columns)
+	if err != nil {
+		log.Error(opTreeWrapTold, "could not compose the note telling the agent its trees' width; the prompt was not forwarded", dlog.Context{"cause": err.Error(), "columns": columns})
+		return nil, none, err
+	}
+	log.Info(opTreeWrapTold, "the prompt opens with the note telling the agent its trees' width", dlog.Context{"columns": columns, "brief": BriefTreeWrapWidth})
+	return withNote(said, note, noteOpens), none, nil
+}
+
+// treeWrapNote composes the meta-wrapped note telling the agent its response
+// trees are drawn COLUMNS columns wide.
+func treeWrapNote(promptsDir string, columns uint32) (string, error) {
+	brief, err := prompts.Load(promptsDir, BriefTreeWrapWidth)
+	if err != nil {
+		return "", fmt.Errorf("read the %s brief: %w", BriefTreeWrapWidth, err)
+	}
+	note, err := brief.Splice(map[string]string{"columns": strconv.FormatUint(uint64(columns), 10)})
+	if err != nil {
+		return "", fmt.Errorf("splice the %s brief: %w", BriefTreeWrapWidth, err)
+	}
+	return prompts.Wrap(note + "\n\n"), nil
 }
 
 // productionPausedNote composes the meta-wrapped note saying production

@@ -65,7 +65,6 @@ func TestUpdateTreeWrapColumnsRelaysEachActionToTheVerb(t *testing.T) {
 	}
 }
 
-
 func TestUpdateTreeWrapColumnsChangesTheWorkspaceTheRefNames(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
