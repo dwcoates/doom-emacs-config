@@ -429,6 +429,8 @@ var migrations = []migration{
 	{To: 223, Name: "retired_async_merge_rows", Kind: MigrationAdditive, DDL: retiredAsyncMergeRowsDDL, Rewrite: retireAsyncMergeQueueEntries},
 	// IT IS ADDITIVE: one nullable column the previous build never names.
 	{To: 224, Name: "merge_restore_model", Kind: MigrationAdditive, DDL: mergeRestoreModelDDL},
+	// IT IS ADDITIVE: one nullable column the previous build never names.
+	{To: 225, Name: "tree_wrap_columns", Kind: MigrationAdditive, DDL: treeWrapColumnsDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

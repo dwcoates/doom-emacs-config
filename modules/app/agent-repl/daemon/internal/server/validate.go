@@ -1923,6 +1923,24 @@ func validateUpdateRemoteControlModeRequest(req *agentreplv1.UpdateRemoteControl
 	return invalid("action", "the remote-control action is not one this contract defines")
 }
 
+// validateUpdateTreeWrapColumnsRequest is UpdateTreeWrapColumnsRequest's base
+// function: a workspace, and one of the two action arms. The range of a `set`
+// is the daemon's to refuse in the answer (invalid_columns), so it is not
+// checked here.
+func validateUpdateTreeWrapColumnsRequest(req *agentreplv1.UpdateTreeWrapColumnsRequest) *connect.Error {
+	if err := validateWorkspaceRef("workspace", req.GetWorkspace()); err != nil {
+		return err
+	}
+	switch req.GetAction().(type) {
+	case *agentreplv1.UpdateTreeWrapColumnsRequest_Set,
+		*agentreplv1.UpdateTreeWrapColumnsRequest_Clear:
+		return nil
+	case nil:
+		return invalid("action", "a tree-wrap action arm is required")
+	}
+	return invalid("action", "the tree-wrap action is not one this contract defines")
+}
+
 // validateDismissNewsDigestRequest refuses a dismiss naming no digest.
 func validateDismissNewsDigestRequest(req *agentreplv1.DismissNewsDigestRequest) *connect.Error {
 	if req.GetId().GetValue() == "" {

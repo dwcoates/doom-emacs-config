@@ -1058,6 +1058,12 @@ type DB interface {
 	// SetRemoteControlBridgeSession records the claude.ai session a
 	// workspace's bridge answered, keeping its mode.
 	SetRemoteControlBridgeSession(ctx context.Context, id WorkspaceID, bridge string) error
+	// TreeWrapColumns answers the width a workspace's trees wrap to, false
+	// when none is set (treewrap.go).
+	TreeWrapColumns(ctx context.Context, id WorkspaceID) (uint32, bool, error)
+	// SetTreeWrapColumns records a workspace's tree-wrap width, or clears it
+	// when nil; a width outside the accepted range is a *TreeWrapRangeError.
+	SetTreeWrapColumns(ctx context.Context, id WorkspaceID, columns *uint32) error
 	// QueueBypass answers a workspace's standing toward its repository's
 	// queue bypass mode, and the conversation it is not running (queuebypass.go).
 	QueueBypass(ctx context.Context, id WorkspaceID) (QueueBypass, error)

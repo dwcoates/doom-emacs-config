@@ -762,6 +762,10 @@ type Verbs interface {
 	// and answers it, putting it in force on the live shim, or starting a shim
 	// for an on with none. A vendor refusal still leaves the mode recorded.
 	UpdateRemoteControlMode(ctx context.Context, ws ids.WorkspaceID, change wsm.RemoteControlChange) (bool, error)
+	// UpdateTreeWrapColumns records the width the workspace's response trees
+	// wrap to (nil clears it) and states it to the topbar. A width outside
+	// the accepted range is a *wsm.TreeWrapRangeError and changes nothing.
+	UpdateTreeWrapColumns(ctx context.Context, ws ids.WorkspaceID, columns *uint32) error
 	// UpdateQueueBypassMode takes or releases the workspace's queue bypass
 	// mode and answers whether it holds the mode afterwards: the repository's
 	// merge queue hard-stopped in its name when it takes the mode

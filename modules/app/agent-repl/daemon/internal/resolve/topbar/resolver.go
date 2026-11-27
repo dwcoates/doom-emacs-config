@@ -298,6 +298,7 @@ func (r *resolver) render(ws ids.WorkspaceID, s *wsState) (*frontendv1.TopbarVie
 		PermissionModePicker: r.permissionModePicker(s),
 		PersistentWifi:       persistentWifiChip(r.persistentWifi),
 		RemoteControl:        remoteControlChip(s.naming.RemoteControl),
+		TreeWrap:             treeWrapSelector(s.naming.TreeWrapColumns),
 		QueueBypass:          queueBypassChip(s.naming.QueueBypass),
 		ProductionChecks:     productionChecksChip(s.naming.ProductionChecks),
 	}, nil
