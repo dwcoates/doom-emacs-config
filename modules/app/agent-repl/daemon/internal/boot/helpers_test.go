@@ -650,6 +650,11 @@ func (h *harness) hibernate(t *testing.T, ws wsm.Workspace) {
 	}); err != nil {
 		t.Fatalf("PutSession(%s): %v", ws.ID, err)
 	}
+	// A WORKSPACE IN REMOTE CONTROL NEVER PARKS, and a repository's main worktree
+	// is in it by default: the mode is recorded off before the park.
+	if _, err := h.db.SetRemoteControlMode(ctx, ws.ID, wsm.RemoteControlOff); err != nil {
+		t.Fatalf("SetRemoteControlMode(%s): %v", ws.ID, err)
+	}
 	if err := h.db.ParkSession(ctx, ws.ID, "idle past the cutoff", instant); err != nil {
 		t.Fatalf("ParkSession(%s): %v", ws.ID, err)
 	}
@@ -663,6 +668,11 @@ func (h *harness) cycleParked(t *testing.T, ws wsm.Workspace) {
 		Workspace: ws.ID, HostSessionID: "host-" + string(ws.ID), StartedAt: instant,
 	}); err != nil {
 		t.Fatalf("PutSession(%s): %v", ws.ID, err)
+	}
+	// A WORKSPACE IN REMOTE CONTROL NEVER PARKS, and a repository's main worktree
+	// is in it by default: the mode is recorded off before the park.
+	if _, err := h.db.SetRemoteControlMode(ctx, ws.ID, wsm.RemoteControlOff); err != nil {
+		t.Fatalf("SetRemoteControlMode(%s): %v", ws.ID, err)
 	}
 	if err := h.db.ParkSession(ctx, ws.ID, "stood down between keep-alives", instant); err != nil {
 		t.Fatalf("ParkSession(%s): %v", ws.ID, err)

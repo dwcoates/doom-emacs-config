@@ -500,8 +500,8 @@ func TestAColdGateStandDownOfAWorkspaceInRemoteControlParksNothing(t *testing.T)
 		t.Fatalf("terminal = %+v, want no park recorded", term)
 	}
 	record := recordWith(t, h, opCold, remoteSpared)
-	if record.Context["remote_control"] != nil {
-		t.Fatalf("record = %+v, want the spared park's own account", record)
+	if record.Context["lifecycle"] != "remote" {
+		t.Fatalf("record = %+v, want the spare naming the remote lifecycle", record)
 	}
 }
 

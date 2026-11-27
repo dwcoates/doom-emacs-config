@@ -120,7 +120,9 @@ func (c *controller) Sweep(ctx context.Context, now time.Time) ([]ids.WorkspaceI
 		case parkDone:
 			c.clearRetry(ws.ID)
 			parked = append(parked, ws.ID)
-		case parkDeferred:
+		case parkDeferred, parkSpared:
+			// A workspace of the remote lifecycle has no park to take; it is
+			// asked again at the next pass like any deferred one.
 			c.clearRetry(ws.ID)
 		case parkFailed:
 			retry := c.recordFailure(ws.ID, now)

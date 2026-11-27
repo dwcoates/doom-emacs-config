@@ -1854,8 +1854,8 @@ func TestARemoteControlTurnOnBetweenTheAskAndTheActIsHonored(t *testing.T) {
 			if killed := h.stand.Killed(); len(killed) != 0 {
 				t.Fatalf("kills = %+v, want none for a mode turned on before the act", killed)
 			}
-			if record := recordWith(t, h, path.op, remoteSpared); record.Context["remote_control"] != true {
-				t.Fatalf("record = %+v, want the spare reading the mode turned on", record)
+			if record := recordWith(t, h, path.op, remoteSpared); record.Context["lifecycle"] != "remote" {
+				t.Fatalf("record = %+v, want the spare naming the remote lifecycle the mode turned on swapped in", record)
 			}
 		})
 	}
@@ -1886,7 +1886,7 @@ func TestEveryStandDownRecordNamesItsTrigger(t *testing.T) {
 			}
 			var done dlog.Record
 			for _, record := range records(h.log, path.op) {
-				if record.Level == "info" && record.Context["trigger"] == path.trigger && record.Context["remote_control"] == false {
+				if record.Level == "info" && record.Context["trigger"] == path.trigger && record.Context["lifecycle"] == "ordinary" {
 					done = record
 				}
 			}
