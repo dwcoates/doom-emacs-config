@@ -20,6 +20,7 @@ const remoteLifecycleDir = "internal/lifecycle/remote"
 // so a call to either does not compile.
 func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 	// Arrange
+	sourcescan.InPackage(t, remoteLifecycleDir)
 	forbidden := []string{
 		"agent-repld/internal/lifecycle/ordinary",
 		"agent-repld/internal/drain",
@@ -31,7 +32,7 @@ func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 
 	// Act
 	var imports []string
-	sourcescan.EachSourceIn(t, remoteLifecycleDir, false, func(_ *token.FileSet, file *ast.File) {
+	sourcescan.EachSourceIn(t, ".", false, func(_ *token.FileSet, file *ast.File) {
 		for _, spec := range file.Imports {
 			path, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {
@@ -53,11 +54,12 @@ func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 // ones named here, and a new one fails this until the owner rules it in.
 func TestRemoteLifecycleHasOnlyItsOwnMethods(t *testing.T) {
 	// Arrange
+	sourcescan.InPackage(t, remoteLifecycleDir)
 	want := []string{"CompactAtLapse", "KeepAlive", "Workspace"}
 
 	// Act
 	var got []string
-	sourcescan.EachSourceIn(t, remoteLifecycleDir, false, func(_ *token.FileSet, file *ast.File) {
+	sourcescan.EachSourceIn(t, ".", false, func(_ *token.FileSet, file *ast.File) {
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 {
