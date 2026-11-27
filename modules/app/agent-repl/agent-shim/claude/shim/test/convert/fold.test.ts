@@ -467,6 +467,25 @@ describe("tool calls", () => {
     it("does not mark a call after an init that named no tool list", () => {
       expect(notOffered([{ type: "system", subtype: "init", uuid: "u", session_id: "s" } as unknown as SdkMessage], "bash")).toBe(false);
     });
+
+    /** Whether the vendor's refusal of a call to `name`, after `offered`, settles marked not offered. */
+    function failureNotOffered(offered: readonly string[], name: string): boolean | undefined {
+      const fold = createFold();
+      const context = foldContext();
+      fold.onSdkMessage(initOffering(offered), context);
+      fold.onSdkMessage(assistant("msg-call", [{ type: "tool_use", id: "toolu_c", name, input: {} }]), context);
+      const output = fold.onSdkMessage(toolResult("toolu_c", "No such tool available", true), context);
+      const item = output.entries.map(activityOf).find((activity) => activity?.item.case === "unmodeled")?.item;
+      return item?.case === "unmodeled" && item.value.result.case === "failure" ? item.value.result.value.notOffered : undefined;
+    }
+
+    it("marks the vendor's refusal of a name the init never offered", () => {
+      expect(failureNotOffered(["Bash", "Read"], "bash")).toBe(true);
+    });
+
+    it("does not mark the failure of an unmodeled tool the init offered", () => {
+      expect(failureNotOffered(["Bash", "StructuredOutput"], "StructuredOutput")).toBe(false);
+    });
   });
 
   it("makes an MCP server's tool an ordinary MCP tool call, never unmodeled", () => {

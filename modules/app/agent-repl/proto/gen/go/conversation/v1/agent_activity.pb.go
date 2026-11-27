@@ -20446,7 +20446,14 @@ type AgentUnmodeledFailure struct {
 	// What it said when it failed, verbatim.
 	Content *ToolResultContent `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
 	// When the call settled as failed. UNSET when no instant was observed.
-	SettledAt     *AgentActivitySettledAt `protobuf:"bytes,4,opt,name=settled_at,json=settledAt,proto3,oneof" json:"settled_at,omitempty"`
+	SettledAt *AgentActivitySettledAt `protobuf:"bytes,4,opt,name=settled_at,json=settledAt,proto3,oneof" json:"settled_at,omitempty"`
+	// The failure is the vendor refusing a tool the session does not offer,
+	// repeated from AgentUnmodeledStart.not_offered so a settled frame
+	// describes itself. A unit's frames reach a reader from two producers, and
+	// only one of them learns the session's tools, so this is the fact a reader
+	// holding only the settled frame (or a store reconciling the two producers'
+	// copies of the unit) reads. FALSE on the same terms as the start's field.
+	NotOffered    bool `protobuf:"varint,5,opt,name=not_offered,json=notOffered,proto3" json:"not_offered,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -20500,6 +20507,13 @@ func (x *AgentUnmodeledFailure) GetSettledAt() *AgentActivitySettledAt {
 		return x.SettledAt
 	}
 	return nil
+}
+
+func (x *AgentUnmodeledFailure) GetNotOffered() bool {
+	if x != nil {
+		return x.NotOffered
+	}
+	return false
 }
 
 // One hook execution, an activity unit like any other (identified,
@@ -22667,12 +22681,14 @@ const file_conversation_v1_agent_activity_proto_rawDesc = "" +
 	"\n" +
 	"settled_at\x18\x04 \x01(\v2'.conversation.v1.AgentActivitySettledAtH\x00R\tsettledAt\x88\x01\x01B\r\n" +
 	"\v_settled_atJ\x04\b\x03\x10\x04R\n" +
-	"mcp_server\"\xe0\x01\n" +
+	"mcp_server\"\x81\x02\n" +
 	"\x15AgentUnmodeledFailure\x12\x1b\n" +
 	"\ttool_name\x18\x01 \x01(\tR\btoolName\x12<\n" +
 	"\acontent\x18\x02 \x01(\v2\".conversation.v1.ToolResultContentR\acontent\x12K\n" +
 	"\n" +
-	"settled_at\x18\x04 \x01(\v2'.conversation.v1.AgentActivitySettledAtH\x00R\tsettledAt\x88\x01\x01B\r\n" +
+	"settled_at\x18\x04 \x01(\v2'.conversation.v1.AgentActivitySettledAtH\x00R\tsettledAt\x88\x01\x01\x12\x1f\n" +
+	"\vnot_offered\x18\x05 \x01(\bR\n" +
+	"notOfferedB\r\n" +
 	"\v_settled_atJ\x04\b\x03\x10\x04R\n" +
 	"mcp_server\"\x86\x03\n" +
 	"\tAgentHook\x127\n" +

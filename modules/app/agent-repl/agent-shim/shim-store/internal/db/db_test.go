@@ -257,6 +257,8 @@ func activityFrame(agentID, activityID string, item any) *conversationv1.AgentFr
 		activity.Item = &conversationv1.AgentActivity_Write{Write: typed}
 	case *conversationv1.AgentSendMessage:
 		activity.Item = &conversationv1.AgentActivity_SendMessage{SendMessage: typed}
+	case *conversationv1.AgentUnmodeled:
+		activity.Item = &conversationv1.AgentActivity_Unmodeled{Unmodeled: typed}
 	default:
 		panic("unsupported activity item in test fixture")
 	}

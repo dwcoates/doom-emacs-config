@@ -475,17 +475,22 @@ export function convertToolUse(
   converters: ReadonlyMap<string, ToolConverter>,
   context: FoldContext,
   registry: CallRegistry,
-  call: PendingCall,
+  given: PendingCall,
   origin: Omit<FrameOrigin, "discriminator">,
   envelope: Parameters<typeof agentActivity>[2] = {},
 ): readonly PersistEntry[] {
+  const disposition = dispositionOf(converters, given.toolName);
+  // A NAME THE SESSION NEVER OFFERED is no tool the schema lacks: the agent
+  // called one that does not exist, and the vendor refuses it. The call is
+  // HELD with that fact, so the frame that settles it states it too.
+  const notOffered = disposition.case === "unmodeled" && registry.offers(given.toolName) === false;
+  const call = notOffered ? { ...given, notOffered } : given;
   if (!registry.remember(call)) {
     LOGGER.logVerbose(
       { tool: call.toolName, tool_use_id: call.toolUseId, spawning_call: call.spawningCall },
       "a call on a stream this plane does not hold (a backgrounded agent's): announced, never held; the file plane settles it",
     );
   }
-  const disposition = dispositionOf(converters, call.toolName);
   switch (disposition.case) {
     case "exempt":
       LOGGER.logVerbose(
@@ -529,16 +534,13 @@ export function convertToolUse(
       if (unmodeled === undefined) {
         throw new Error("shim convert: the unmodeled converter is missing from the registry");
       }
-      // A NAME THE SESSION NEVER OFFERED is no tool the schema lacks: the
-      // agent called one that does not exist, and the vendor refuses it.
-      const notOffered = registry.offers(call.toolName) === false;
       if (notOffered) {
         LOGGER.info(
           { tool: call.toolName, tool_use_id: call.toolUseId },
           "the agent called a tool the session does not offer; the vendor refuses it",
         );
       }
-      const item = unmodeled.start(notOffered ? { ...call, notOffered } : call, environmentOf(context));
+      const item = unmodeled.start(call, environmentOf(context));
       if (item === undefined) {
         throw new Error("shim convert: the unmodeled converter produced no start frame");
       }

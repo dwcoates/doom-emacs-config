@@ -50,6 +50,11 @@ func (d *DB) concludedAfter(fields logging.Fields, r routed, prior *storedRow) (
 	}
 	stored.Turn = r.entry.GetTurn()
 	stored.Place = r.entry.GetPlace()
+	// The late write may be the one plane that knew its call was to a tool
+	// the session does not offer (notoffered.go); the conclusion says it too.
+	if unmodeledNotOffered(incoming) {
+		markNotOffered(settled)
+	}
 	frame, err := proto.Marshal(stored)
 	if err != nil {
 		return nil, storagef(err, "re-serializing row %q with its stored conclusion", r.upsertKey)
