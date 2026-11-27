@@ -28,12 +28,15 @@ const (
 var errTimedOut = errors.New("timed out")
 
 // fakeRunner answers each gns call from handler and records every call and
-// the bound it was handed.
+// the bound it was handed. A call whose args name a channel in blocking
+// closes that channel and holds until the ctx it was run with is done before
+// the handler answers it, as a real run held open until its cancellation.
 type fakeRunner struct {
-	mu      sync.Mutex
-	calls   []string
-	bounds  map[string]time.Duration
-	handler func(args string) (string, int, error)
+	mu       sync.Mutex
+	calls    []string
+	bounds   map[string]time.Duration
+	handler  func(args string) (string, int, error)
+	blocking map[string]chan struct{}
 }
 
 func (f *fakeRunner) RunLinesWith(ctx context.Context, dir string, argv []string, opts scriptrunner.Options, onLine func(string)) (scriptrunner.Run, error) {
@@ -45,7 +48,13 @@ func (f *fakeRunner) RunLinesWith(ctx context.Context, dir string, argv []string
 	}
 	f.bounds[args] = opts.Timeout
 	handler := f.handler
+	reached, blocks := f.blocking[args]
+	delete(f.blocking, args)
 	f.mu.Unlock()
+	if blocks {
+		close(reached)
+		<-ctx.Done()
+	}
 	output, code, err := handler(args)
 	if errors.Is(err, errTimedOut) {
 		return scriptrunner.Run{Output: output, ExitCode: -1, TimedOut: true}, nil
@@ -126,6 +135,12 @@ func healthyRenewal() func(string) (string, int, error) {
 
 func newFixture(t *testing.T, handler func(string) (string, int, error)) *fixture {
 	t.Helper()
+	return newFixtureWithLife(t, handler, context.Background())
+}
+
+// newFixtureWithLife is newFixture with life as the daemon's life context.
+func newFixtureWithLife(t *testing.T, handler func(string) (string, int, error), life context.Context) *fixture {
+	t.Helper()
 	f := &fixture{
 		run:   &fakeRunner{handler: handler},
 		open:  &fakeOpener{},
@@ -136,7 +151,7 @@ func newFixture(t *testing.T, handler func(string) (string, int, error)) *fixtur
 	r, err := New(Deps{
 		Run: f.run, Dir: "/tmp", Open: f.open,
 		WorkEmail: func(context.Context) (string, error) { return f.email, f.emailE },
-		Clock:     f.clock, Life: context.Background(), Log: f.log, Env: "production",
+		Clock:     f.clock, Life: life, Log: f.log, Env: "production",
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -151,7 +166,8 @@ func (f *fixture) awaitOutcome(t *testing.T, n int) dlog.Record {
 	ctx, cancel := context.WithTimeout(context.Background(), awaitBound)
 	defer cancel()
 	records, err := f.log.AwaitCount(ctx, dlog.RecordQuery{Operation: opRenew, Match: func(r dlog.Record) bool {
-		return r.Message == "the GNS credential is renewed" || r.Message == "the GNS sign-in did not complete"
+		return r.Message == "the GNS credential is renewed" || r.Message == "the GNS sign-in did not complete" ||
+			r.Message == msgInterrupted
 	}}, n)
 	if err != nil {
 		t.Fatalf("awaiting outcome %d: %v (records %v)", n, err, f.log.Records())
@@ -468,6 +484,18 @@ func TestARenewalThatCannotCompleteIsLoggedOnceAndOpensNoPersonalPage(t *testing
 			},
 		},
 		{
+			name: "the poll is killed while the daemon still runs", email: workEmail, wantOpens: 1, wantError: "polling the sign-in: scriptrunner: run gns: context canceled",
+			handler: func(args string) (string, int, error) {
+				switch args {
+				case "gns whoami":
+					return rejection, 1, nil
+				case "gns auth login --env production --device":
+					return startOut, 0, nil
+				}
+				return "", -1, errors.New("scriptrunner: run gns: context canceled (signal: killed)")
+			},
+		},
+		{
 			name: "the environment reads as another account", email: workEmail, wantOpens: 1, wantError: "does not read as " + workEmail,
 			handler: func(args string) (string, int, error) {
 				switch args {
@@ -556,6 +584,84 @@ func TestAFailedRenewalHoldsOffTheNextUntilItsCooldownEnds(t *testing.T) {
 	f.awaitOutcome(t, 2)
 	if got := f.run.count("gns auth login --env production --device"); got != 2 {
 		t.Fatalf("sign-ins started past the cooldown = %d, want 2", got)
+	}
+}
+
+// msgInterrupted is the record of a sign-in the daemon's exit interrupted.
+const msgInterrupted = "the GNS sign-in was interrupted by the daemon's exit; the successor renews"
+
+func TestADaemonExitDuringTheSignInIsRecordedAtInfoAndSetsNoCooldown(t *testing.T) {
+	cases := []struct {
+		name  string
+		check func(t *testing.T, f *fixture, outcome dlog.Record)
+	}{
+		{"the outcome is the interruption at info", func(t *testing.T, f *fixture, outcome dlog.Record) {
+			if outcome.Message != msgInterrupted || outcome.Level != dlog.LevelInfo {
+				t.Fatalf("outcome = %q at %q, want %q at %q", outcome.Message, outcome.Level, msgInterrupted, dlog.LevelInfo)
+			}
+		}},
+		{"exactly one interruption is recorded", func(t *testing.T, f *fixture, _ dlog.Record) {
+			n := 0
+			for _, r := range f.log.Records() {
+				if r.Operation == opRenew && r.Message == msgInterrupted {
+					n++
+				}
+			}
+			if n != 1 {
+				t.Fatalf("interruption records = %d, want 1 (records %v)", n, f.log.Records())
+			}
+		}},
+		{"no error is recorded", func(t *testing.T, f *fixture, _ dlog.Record) {
+			for _, r := range f.log.Records() {
+				if r.Operation == opRenew && r.Level == dlog.LevelError {
+					t.Fatalf("error record on %s: %+v", opRenew, r)
+				}
+			}
+		}},
+		{"its context carries the reason, env and error", func(t *testing.T, f *fixture, outcome dlog.Record) {
+			if outcome.Context["reason"] == nil || outcome.Context["reason"] == "" {
+				t.Fatalf("reason = %v, want a reason", outcome.Context["reason"])
+			}
+			if outcome.Context["env"] != "production" {
+				t.Fatalf("env = %v, want production", outcome.Context["env"])
+			}
+			if err, _ := outcome.Context["error"].(string); !strings.Contains(err, "context canceled") {
+				t.Fatalf("error = %v, want the interrupted poll's error", outcome.Context["error"])
+			}
+		}},
+		{"no cooldown is set", func(t *testing.T, f *fixture, _ dlog.Record) {
+			f.r.mu.Lock()
+			defer f.r.mu.Unlock()
+			if !f.r.notBefore.IsZero() {
+				t.Fatalf("notBefore = %v, want none", f.r.notBefore)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: a device poll held open until its run is cancelled,
+			// answering then as the runner does, under a life that can end.
+			healthy := healthyRenewal()
+			life, exit := context.WithCancel(context.Background())
+			defer exit()
+			f := newFixtureWithLife(t, func(args string) (string, int, error) {
+				if args == "gns auth login --env production --device-poll" {
+					return "", -1, errors.New("scriptrunner: run gns: context canceled (signal: killed)")
+				}
+				return healthy(args)
+			}, life)
+			polled := make(chan struct{})
+			f.run.blocking = map[string]chan struct{}{"gns auth login --env production --device-poll": polled}
+
+			// Act: the daemon exits while the sign-in is awaited.
+			f.r.Observe(rejection)
+			<-polled
+			exit()
+			outcome := f.awaitOutcome(t, 1)
+
+			// Assert.
+			tc.check(t, f, outcome)
+		})
 	}
 }
 
