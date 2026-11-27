@@ -775,11 +775,19 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the Slack leaf: %w", err)
 	}
+	// A failed channel read waits for the renewer's next completed sign-in
+	// or its back-off; with no renewer nothing renews, so only the back-off
+	// ends the wait.
+	gnsRenewals := func() uint64 { return 0 }
+	if gnsRenewer != nil {
+		gnsRenewals = gnsRenewer.Renewals
+	}
 	slackChannels, err := slackchannels.New(slackchannels.Deps{
-		Read: slackchannels.GNSReader(slackGNS),
-		Now:  time.Now,
-		Life: ctx,
-		Log:  log,
+		Read:     slackchannels.GNSReader(slackGNS),
+		Now:      time.Now,
+		Life:     ctx,
+		Log:      log,
+		Renewals: gnsRenewals,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the Slack channels: %w", err)
