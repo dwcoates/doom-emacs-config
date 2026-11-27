@@ -212,3 +212,11 @@ Its brief names this file, and it is the mediator's to write.
   is hand-written (`lisp/wire-verbs.el`, `lisp/wire-host.el`), so a proto arm
   added to a message Emacs decodes lands with its codec change and tests, and
   the record is fixed by adding the arm, never by re-leveling.
+- `daemon.gnsauth.renew` INFO "the GNS sign-in was interrupted by the daemon's
+  exit; the successor renews" at a handover is the designed outcome when the
+  predecessor exits while a device-code sign-in is awaited: its poll is killed
+  with the daemon's life, no cooldown is set, and the successor's next refusal
+  or probe renews (since 2026-11-27). Before that it was an ERROR "the GNS
+  sign-in did not complete" with `polling the sign-in: scriptrunner: run gns:
+  context canceled (signal: killed)`. An ERROR "did not complete" now means
+  the sign-in failed while the daemon still ran, and is a real fault.

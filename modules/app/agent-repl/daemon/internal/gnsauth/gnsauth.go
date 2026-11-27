@@ -16,7 +16,9 @@
 // work account signs in as, polls `--device-poll` until the person completes
 // the sign-in, and confirms `gns auth status` reads as the work account. A
 // renewal that fails is logged once, here, and waits Cooldown before another
-// may open a page, so an ignored sign-in is not a tab every probe.
+// may open a page, so an ignored sign-in is not a tab every probe. An exit
+// of the daemon that interrupts a sign-in is recorded at INFO and sets no
+// cooldown: nothing failed, and the successor renews.
 //
 // THE BROWSER IS NEVER A GUESS. The work account's address is required and
 // the opener refuses an address no Chrome profile signs in as, so a missing
@@ -254,12 +256,21 @@ func (r *Renewer) trigger(reason string) {
 }
 
 // run is one renewal's whole life: it records the outcome and sets the
-// cooldown on failure.
+// cooldown on failure. A renewal whose error comes after the daemon's life
+// ended was interrupted by the exit, not failed: the life context is the
+// authority on that, not the error chain (the runner's error text need not
+// wrap the cancellation), so it is recorded at INFO and sets no cooldown.
 func (r *Renewer) run(reason string) {
 	err := r.renew(r.deps.Life)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.renewing = false
+	if err != nil && r.deps.Life.Err() != nil {
+		r.deps.Log.Info(opRenew, "the GNS sign-in was interrupted by the daemon's exit; the successor renews", dlog.Context{
+			"reason": reason, "env": r.deps.Env, "error": err.Error(),
+		})
+		return
+	}
 	if err != nil {
 		r.notBefore = r.deps.Clock.Now().Add(Cooldown)
 		r.deps.Log.Error(opRenew, "the GNS sign-in did not complete", dlog.Context{
