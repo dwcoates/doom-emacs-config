@@ -37,8 +37,27 @@ func (s *wsState) drawingEntry(turn *conversationv1.TurnId) func() {
 // is an entry whose serving side stated none: it is still an entry being
 // drawn, and its rows follow the row before them.
 func (s *wsState) placingEntry(place *conversationv1.ConversationPlace) func() {
+	return s.swappingEntry(place, true)
+}
+
+// leavingEntry takes the entry being drawn out of force for the duration of
+// drawing a row the daemon composes itself, and answers the restore, so that
+// row follows the row before it (order.go) rather than taking an index among
+// the entry's own rows. A composed row drawn inside an entry and keyed from it
+// took whichever index the draw order left it: a replay drew a turn's
+// recorded ending as the next prompt's entry was drawn, and took that prompt's
+// index, which the prompt held when it was drawn live (2026-11-27, main
+// (doom)'s feed.row-order-duplicate).
+func (s *wsState) leavingEntry() func() {
+	return s.swappingEntry(nil, false)
+}
+
+// swappingEntry puts PLACE and IN in force as the entry being drawn and
+// answers the restore of the entry they replaced: the one shape both
+// placingEntry and leavingEntry take.
+func (s *wsState) swappingEntry(place *conversationv1.ConversationPlace, in bool) func() {
 	priorPlace, priorIn := s.entryPlace, s.inEntry
-	s.entryPlace, s.inEntry = place, true
+	s.entryPlace, s.inEntry = place, in
 	return func() { s.entryPlace, s.inEntry = priorPlace, priorIn }
 }
 

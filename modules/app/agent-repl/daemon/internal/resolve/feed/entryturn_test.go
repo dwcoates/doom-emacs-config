@@ -36,3 +36,74 @@ func TestALiveRowIsStampedWithItsEntrysTurn(t *testing.T) {
 		})
 	}
 }
+
+// A ROW THE DAEMON COMPOSES INSIDE AN ENTRY IS NO ROW OF THAT ENTRY while it
+// leaves it, and the entry is back in force once the row is drawn.
+func TestLeavingAnEntryTakesItsPlaceOutOfForceUntilRestored(t *testing.T) {
+	cases := []struct {
+		name  string
+		place *conversationv1.ConversationPlace
+	}{
+		{name: "a placed entry", place: &conversationv1.ConversationPlace{AtMs: 300, Ordinal: 4}},
+		{name: "an entry whose serving side stated no place", place: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{}
+			leaveEntry := s.placingEntry(tc.place)
+
+			// Act
+			restore := s.leavingEntry()
+			left, leftIn := s.entryPlace, s.inEntry
+			restore()
+
+			// Assert
+			if left != nil || leftIn {
+				t.Fatalf("while left: place %v, in entry %v; want no entry in force", left, leftIn)
+			}
+			if s.entryPlace != tc.place || !s.inEntry {
+				t.Fatalf("after restore: place %v, in entry %v; want the entry back in force", s.entryPlace, s.inEntry)
+			}
+			leaveEntry()
+			if s.entryPlace != nil || s.inEntry {
+				t.Fatalf("after the entry: place %v, in entry %v; want none", s.entryPlace, s.inEntry)
+			}
+		})
+	}
+}
+
+// THE ENTRY IN FORCE IS SWAPPED IN ONE SHAPE: placing an entry and leaving one
+// each leave exactly what swappingEntry leaves, and restore what it restores.
+func TestPlacingAndLeavingAnEntryShareTheSwap(t *testing.T) {
+	place := &conversationv1.ConversationPlace{AtMs: 300, Ordinal: 4}
+	prior := &conversationv1.ConversationPlace{AtMs: 100}
+	cases := []struct {
+		name  string
+		swap  func(s *wsState) func()
+		place *conversationv1.ConversationPlace
+		in    bool
+	}{
+		{name: "placing an entry", swap: func(s *wsState) func() { return s.placingEntry(place) }, place: place, in: true},
+		{name: "leaving an entry", swap: func(s *wsState) func() { return s.leavingEntry() }, place: nil, in: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: one entry already in force, on two states.
+			viaSite, viaSwap := &wsState{entryPlace: prior, inEntry: true}, &wsState{entryPlace: prior, inEntry: true}
+
+			// Act
+			restoreSite, restoreSwap := tc.swap(viaSite), viaSwap.swappingEntry(tc.place, tc.in)
+
+			// Assert
+			if viaSite.entryPlace != viaSwap.entryPlace || viaSite.inEntry != viaSwap.inEntry {
+				t.Fatalf("in force: (%v, %v), want swappingEntry's (%v, %v)", viaSite.entryPlace, viaSite.inEntry, viaSwap.entryPlace, viaSwap.inEntry)
+			}
+			restoreSite()
+			restoreSwap()
+			if viaSite.entryPlace != prior || !viaSite.inEntry || viaSwap.entryPlace != prior || !viaSwap.inEntry {
+				t.Fatalf("restored: (%v, %v) and (%v, %v), want the prior entry back on both", viaSite.entryPlace, viaSite.inEntry, viaSwap.entryPlace, viaSwap.inEntry)
+			}
+		})
+	}
+}
