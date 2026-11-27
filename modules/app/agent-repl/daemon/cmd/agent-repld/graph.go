@@ -1037,10 +1037,14 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: resolve the small context line for the cache keeper: %w", err)
 	}
+	// EACH WORKSPACE'S ONE SESSION LIFECYCLE (owner ruling, 2026-11-27):
+	// ordinary (parks, gates) or remote (neither), decided from its standing.
+	lifecycles := newLifecycleRegistry(p.DB, func() *workspace.Fleet { return fleet }, p.Surfaces.Global())
 	cacheKeeper, err := cachelapse.New(cachelapse.Deps{
-		DB:   p.DB,
-		Why:  sessionWhy,
-		Shim: func(ws ids.WorkspaceID) (cachelapse.Keepalives, bool) { return fleet.Keepalives(ws) },
+		DB:         p.DB,
+		Lifecycles: lifecycles,
+		Why:        sessionWhy,
+		Shim:       func(ws ids.WorkspaceID) (cachelapse.Keepalives, bool) { return fleet.Keepalives(ws) },
 		// LATE-BOUND like its neighbours: a method value here would bind the
 		// nil fleet this keeper is built before, and the first parked beat
 		// would dereference it (the 2026-11-11 boot loop).
@@ -1057,11 +1061,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Interval:        keepaliveInterval,
 		CycleDown: func(ws ids.WorkspaceID, beat time.Time, done func(drain.CycleOutcome)) {
 			drainController.CycleDownThen(ws, beat, done)
-		},
-		// THE PROJECTED GATE IS RAISED BY THE FLEET, late-bound as its
-		// neighbours are.
-		RaiseGate: func(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) (bool, error) {
-			return fleet.RaiseProjectedGate(ctx, ws, cold)
 		},
 		ColdDown:  func(ws ids.WorkspaceID, since time.Time, atGate bool) { drainController.ColdDown(ws, since, atGate) },
 		VisitDown: func(ws ids.WorkspaceID, since time.Time) { drainController.VisitDown(ws, since) },
@@ -1230,9 +1229,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// ensureSession), and putting it back waits for that run to stop.
 		// A BACKLOGGED OR CLOSED WORKSPACE PARKED AT ITS GATE takes the gate's
 		// lapse (cachelapse.Keeper.ColdGateRaised).
-		// A PROMPT TYPED ON claude.ai INTO A PARKED WORKSPACE answers its
-		// cold gate through the verb the editor's answer takes.
-		PayColdGate: verbsRef.answerColdGate,
+		// A WORKSPACE TURNED TO REMOTE CONTROL AT A STANDING GATE has the gate
+		// answered by a compaction, through the verb the editor's answer takes.
+		AnswerColdGate: verbsRef.answerColdGate,
+		Lifecycles:     lifecycles,
 		ColdGateRaised: coldGateRaiseSinks{
 			cache:     cacheKeeper.ColdGateRaised,
 			followers: edges.ColdGated,
@@ -1725,8 +1725,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// A WITHHELD WORKSPACE'S STAND-DOWN runs on the fleet's detached
 		// lifetime, which the exit ends and joins.
 		Detach: fleet.Detach,
-		// A COLD GATE'S PARK IN REMOTE CONTROL hands the gate its bridge.
-		BridgeGate: fleet.BridgeGate,
+		// A PARK TAKES ONLY THE ORDINARY LIFECYCLE.
+		Lifecycles: lifecycles,
 		Log:        p.Surfaces,
 	})
 	if err != nil {

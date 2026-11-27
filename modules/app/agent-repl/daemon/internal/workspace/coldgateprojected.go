@@ -9,7 +9,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/ordinary"
 	"agent-repld/internal/wsm"
 )
 
@@ -21,14 +21,15 @@ import (
 // (askToStartSession): recorded, published, and followed by the park of the
 // session it stands over (cachelapse.Keeper.ColdGateRaised).
 
-// RaiseProjectedGate raises WS's cold gate from PROJECTED, the facts its shim
+// RaiseProjectedGate implements ordinary.GateRaiser: it raises LIFE's workspace's cold gate from PROJECTED, the facts its shim
 // projected, answering whether it did. It raises nothing, and answers false,
 // while a gate already stands, a turn or live detached work runs on the
 // session (the shim restates the projection when the cache moves), no
 // conversation is recorded to resume, or the projected read is the one the
 // user already paid for (paidColdRead). It runs under the workspace's start
 // gate, so no start or answer interleaves with the raise.
-func (f *Fleet) RaiseProjectedGate(ctx context.Context, ws ids.WorkspaceID, projected *conversationv1.SessionCold) (bool, error) {
+func (f *Fleet) RaiseProjectedGate(ctx context.Context, life *ordinary.Lifecycle, projected *conversationv1.SessionCold) (bool, error) {
+	ws := life.Workspace()
 	log := f.logFor(ctx, ws)
 	gate := f.startGate(ws)
 	gate.Lock()
@@ -79,11 +80,8 @@ func (f *Fleet) RaiseProjectedGate(ctx context.Context, ws ids.WorkspaceID, proj
 	f.recordGate(ctx, log, ws, wsm.ColdGateRecord{VendorSessionID: session.VendorSessionID, Cold: cold, ConfigDir: configDir})
 	log.Info(opColdGate, "raised the workspace's cold gate from its shim's projection; no session is started until it is answered",
 		dlog.Context{"vendor_session_id": session.VendorSessionID, "context_tokens": cold.GetContextTokens()})
-	// WHAT THE GATE KEEPS OF ITS SHIM IS SETTLED AS AT EVERY RAISE
-	// (parkedbridge.go): an idle shim is stood down, or holds the bridge in
-	// remote control, as does a workspace with no shim at all. A session
-	// still running is left to its park (cachelapse.Keeper.ColdGateRaised),
-	// which bridges the gate once the conversation is free.
-	f.settleGateShim(ctx, ws)
+	// AN IDLE SHIM THE GATE LEAVES IS STOOD DOWN AS AT EVERY RAISE. A session
+	// still running is left to its park (cachelapse.Keeper.ColdGateRaised).
+	f.standDownAtGate(ctx, ws)
 	return true, nil
 }

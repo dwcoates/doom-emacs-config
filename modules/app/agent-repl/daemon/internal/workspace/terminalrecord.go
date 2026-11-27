@@ -96,8 +96,22 @@ func shimEndTerminal(reason shimlife.StandDownReason) (kind string, record bool)
 // the store's, recorded at ERROR and returned.
 func recordShimEnded(ctx context.Context, log dlog.Logger, db wsm.DB, operation string, ws ids.WorkspaceID, kind, detail string, at time.Time) error {
 	fields := dlog.Context{"terminal": kind, "terminal_detail": detail}
-	err := db.SetSessionTerminal(ctx, ws, wsm.SessionTerminal{Kind: kind, Detail: detail, At: at})
+	// A PARK IS RECORDED ONLY THROUGH ParkSession, which accepts only a
+	// workspace of the ordinary lifecycle.
+	var err error
+	if kind == wsm.TerminalParked {
+		err = db.ParkSession(ctx, ws, detail, at)
+	} else {
+		err = db.SetSessionTerminal(ctx, ws, wsm.SessionTerminal{Kind: kind, Detail: detail, At: at})
+	}
 	switch {
+	case errors.Is(err, wsm.ErrRemoteControlOn):
+		// A SHIM A REMOTE-CONTROL WORKSPACE LOST IS NOT A PARK: there is no
+		// parked form for it to rest in (owner ruling, 2026-11-27). Its record
+		// keeps reading live, so the boot and the next deploy start its shim
+		// again (bringup.OnlyWasUp).
+		log.Info(operation, "the workspace's remote control is on, so the end of its shim is no park; it is started again at the next boot or deploy", fields)
+		return nil
 	case err == nil:
 		log.Info(operation, "recorded the end of the workspace's shim on its session record", fields)
 		return nil

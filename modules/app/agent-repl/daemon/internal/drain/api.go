@@ -28,6 +28,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/ordinary"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
@@ -244,15 +245,22 @@ type Deps struct {
 	// goroutine, as WS's work, on a lifetime the daemon's exit ends and joins
 	// (workspace.Fleet.Detach). Required.
 	Detach func(ws ids.WorkspaceID, run func(context.Context))
-	// BridgeGate gives WS's standing cold gate the shim holding its parked
-	// conversation's bridge, once a cold gate's park of a workspace in remote
-	// control is recorded (workspace.Fleet.BridgeGate). Required.
-	BridgeGate func(ctx context.Context, ws ids.WorkspaceID)
+	// Lifecycles decides each workspace's lifecycle. A park takes only the
+	// ordinary one (lifecycle.Registry). Required.
+	Lifecycles Lifecycles
 	// Clock is the controller's view of time, injected so a schedule's deadline
 	// and the sweep's cadence are assertable without a real one.
 	Clock Clock
 	// Log is the controller's logger.
 	Log dlog.Surfaces
+}
+
+// Lifecycles decides a workspace's lifecycle. The drain asks only for the
+// ordinary one: a workspace of the remote lifecycle has no park to take.
+type Lifecycles interface {
+	// Ordinary answers WS's lifecycle when it is the ordinary one, and false
+	// when it is the remote one.
+	Ordinary(ctx context.Context, ws ids.WorkspaceID) (*ordinary.Lifecycle, bool, error)
 }
 
 // Stand is how the drain controller reaches one workspace's shim: the
@@ -460,8 +468,8 @@ func New(deps Deps) (Controller, error) {
 	if deps.Detach == nil {
 		return nil, errors.New("drain: a detached lifetime is required")
 	}
-	if deps.BridgeGate == nil {
-		return nil, errors.New("drain: a cold gate's bridge is required")
+	if deps.Lifecycles == nil {
+		return nil, errors.New("drain: the lifecycle registry is required")
 	}
 	if deps.Clock == nil {
 		deps.Clock = SystemClock{}

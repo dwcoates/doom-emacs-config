@@ -6,6 +6,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
@@ -113,15 +114,15 @@ func (k *Keeper) own(ctx context.Context, log dlog.Logger, record wsm.Workspace,
 		k.setStanding(log, ws, standing{owner: upInView, up: true}, "the user is looking at it")
 		return
 	}
-	remote, err := k.deps.DB.RemoteControl(ctx, ws)
+	life, err := k.deps.Lifecycles.Of(ctx, ws)
 	if err != nil {
-		if !leaving(ctx, log, opOwner, "reading the workspace's remote-control mode", err) {
-			log.Error(opOwner, "could not read the workspace's remote-control mode; its stand-down owner is left as it was", dlog.Context{"cause": err.Error()})
-		}
+		// The registry recorded the failure at ERROR as its owner.
 		return
 	}
-	if remote.On {
-		k.setStanding(log, ws, standing{owner: upRemoteControl, up: true}, "remote control is on; claude.ai reaches the session only through its shim")
+	// A SESSION OF THE REMOTE LIFECYCLE HAS NO STAND-DOWN OWNER AT ALL: it is
+	// never parked, so none of the owners below could ever take it.
+	if _, isRemote := life.(*remote.Lifecycle); isRemote {
+		k.setStanding(log, ws, standing{owner: upRemoteControl, up: true}, "remote control is on; the workspace has no park, and claude.ai reaches the session only through its shim")
 		return
 	}
 	if since := record.SettingsVisitAt; since != nil {

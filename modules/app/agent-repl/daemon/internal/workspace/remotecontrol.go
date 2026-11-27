@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/dlog"
@@ -144,12 +145,23 @@ func (f *Fleet) RestateRemoteControl(ctx context.Context, log dlog.Logger, ws id
 // strip.
 func (f *Fleet) putRemoteControlInForce(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, on bool, fields dlog.Context) error {
 	f.deps.Topbar.SetRemoteControl(ws, on)
-	// A PARKED WORKSPACE'S BRIDGE IS ITS GATE'S (parkedbridge.go): an on
-	// bridges the standing gate, an off stands the bridge's shim down, and no
-	// live session is asked anything.
+	// THE REMOTE LIFECYCLE HAS NO GATE (owner ruling, 2026-11-27): turned on
+	// while an ordinary workspace stands at its cold gate, the gate is passed
+	// by the compaction that stands in its place, which brings the session up
+	// and puts the bridge in force (reapplyRemoteControl). An off at a gate
+	// leaves the gate to the user, and no live session is asked anything.
 	if _, gated := f.StandingColdGate(ws); gated {
-		log.Info(opRemoteControl, "the workspace is parked at its cold gate; the gate's bridge follows the mode", fields)
-		f.Detach(ws, func(ctx context.Context) { f.settleGateShim(ctx, ws) })
+		if !on {
+			log.Info(opRemoteControl, "the workspace is parked at its cold gate; the gate stands, and remote control off changes nothing of it", fields)
+			return nil
+		}
+		log.Info(opRemoteControl, "the workspace is parked at its cold gate; remote control on passes the gate by a Haiku compaction", fields)
+		f.Detach(ws, func(ctx context.Context) {
+			answer := &agentreplv1.AnswerColdGateRequest{Choice: &agentreplv1.AnswerColdGateRequest_Compact{Compact: defaultSummarizerAnswer()}}
+			if err := f.deps.AnswerColdGate(ctx, ws, answer); err != nil {
+				log.Error(opRemoteControl, "the cold gate could not be passed by compaction for the workspace turned to remote control", dlog.WithCause(fields, err))
+			}
+		})
 		return nil
 	}
 	client, ok := f.Client(ws)

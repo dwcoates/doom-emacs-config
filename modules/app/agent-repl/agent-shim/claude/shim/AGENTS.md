@@ -197,7 +197,7 @@ means the daemon and this build disagree about the contract.
   else a claim throws is raised from `StartSession`, never answered as an
   owner.
 - **A shim runs ONE start at a time.** Every start of the process (the
-  daemon's `StartSession`, a parked bridge's opening) goes through the engine's
+  daemon's `StartSession`) goes through the engine's
   one serialized entry (`startSession` in `engine/session.ts`, held by an
   `InFlight` record, `engine/in-flight.ts`): a start that arrives while an
   earlier one is still in flight waits for it to settle, recorded at INFO

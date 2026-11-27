@@ -17,7 +17,6 @@ const (
 	RPCSetSessionPermissionMode = "SetSessionPermissionMode"
 	RPCSetSessionEffort         = "SetSessionEffort"
 	RPCSetSessionRemoteControl  = "SetSessionRemoteControl"
-	RPCHoldParkedBridge         = "HoldParkedBridge"
 	RPCHibernate                = "Hibernate"
 	RPCSendKeepalive            = "SendKeepalive"
 	RPCRetryVendorErrorNow      = "RetryVendorErrorNow"
@@ -98,7 +97,7 @@ func newResponse(rpc string) proto.Message {
 // The four stream verbs have no scriptable answer but are still recorded.
 func knownRPC(rpc string) bool {
 	switch rpc {
-	case RPCWatchSession, RPCWatchAgent, RPCWatchBash, RPCHoldParkedBridge:
+	case RPCWatchSession, RPCWatchAgent, RPCWatchBash:
 		return true
 	default:
 		return newResponse(rpc) != nil

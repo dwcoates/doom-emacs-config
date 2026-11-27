@@ -8,10 +8,12 @@ import (
 	"time"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/wsm"
 	"agentrepl/logging/logsite"
 )
@@ -374,6 +376,17 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 		return
 	}
 	due, parked := plan.due, plan.sessionParked
+	// THE LIFECYCLE DECIDES WHAT A BEAT AROUND ITS KEEP-ALIVE DOES: an ordinary
+	// session is restored for it and stood down after it, a remote-control one
+	// is beaten inside its live session with neither (owner ruling,
+	// 2026-11-27).
+	life, err := k.deps.Lifecycles.Of(ctx, ws)
+	if err != nil {
+		// The registry recorded the failure at ERROR as its owner.
+		k.beats[ws] = now.Add(BeatRetry)
+		return
+	}
+	_, inSession := life.(*remote.Lifecycle)
 	if due.After(now) {
 		k.beats[ws] = due
 		if parked {
@@ -410,7 +423,12 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 		k.keepLiveFailed(ws, "owes_no_keepalive", owesNoKeepalive("the conversation the session runs has no warm cache to keep; only its parked conversation's keep-alive was sent"), true)
 		return
 	}
-	answer, err := shim.Beat(ctx)
+	var answer *shimv1.SendKeepaliveSuccess
+	if remoteLife, ok := life.(*remote.Lifecycle); ok {
+		answer, err = remoteLife.KeepAlive(ctx)
+	} else {
+		answer, err = shim.Beat(ctx)
+	}
 	if err != nil {
 		var failed *BeatSubmitFailed
 		switch {
@@ -479,7 +497,7 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 		default:
 			// NEVER UNDER ITS OWN KEEP-ALIVE (answer.go): the stand-down waits
 			// for the vendor's answer.
-			k.awaitAnswer(log, ws, now, fields, false)
+			k.awaitAnswer(log, ws, now, fields, inSession)
 		}
 		k.beats[ws] = now.Add(k.deps.Interval)
 	case answer.GetSkipped().GetMainAgentBusy() != nil:
@@ -513,6 +531,14 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 			// again: it is asked again shortly instead, and markCold recorded
 			// why at ERROR. The retry's own mark parks the session.
 			k.beats[ws] = now.Add(BeatRetry)
+			return
+		}
+		if remoteLife, ok := life.(*remote.Lifecycle); ok {
+			// A SESSION IN REMOTE CONTROL IS NEVER PARKED: its lapse is compacted.
+			if err := remoteLife.CompactAtLapse(ctx, nil); err != nil {
+				// The remote lifecycle recorded the failure at ERROR as its owner.
+				k.beats[ws] = now.Add(BeatRetry)
+			}
 			return
 		}
 		k.parkCold(ws, now, "the shim judged the cache lapsed", false)

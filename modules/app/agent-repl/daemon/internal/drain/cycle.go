@@ -57,7 +57,6 @@ var visitReason = standDownReason{
 	done:    logsite.Msg("stood down the shim a settings pick started"),
 	life:    shimlife.StandDownSettingsVisit,
 	trigger: "settings_visit",
-	remote:  remoteSpares,
 }
 
 // A SESSION WHOSE CACHE GOES COLD IS PARKED AT ONCE (owner ruling,
@@ -87,7 +86,6 @@ var coldReason = standDownReason{
 	done:    logsite.Msg("parked an idle session whose cache went cold"),
 	life:    shimlife.StandDownCacheCold,
 	trigger: "cold_park",
-	remote:  remoteSpares,
 }
 
 // coldGateReason is the stand-down of a session a cold gate stands over.
@@ -97,7 +95,6 @@ var coldGateReason = standDownReason{
 	done:    logsite.Msg("parked an idle session whose cold gate was raised"),
 	life:    shimlife.StandDownColdGate,
 	trigger: "cold_gate_park",
-	remote:  remoteBridges,
 	atGate:  true,
 }
 
@@ -128,7 +125,6 @@ var mergeQueuedReason = standDownReason{
 	done:    logsite.Msg("parked a finished workspace whose merge waits in line"),
 	life:    shimlife.StandDownMergeQueued,
 	trigger: "merge_queued",
-	remote:  remoteSpares,
 }
 
 // queuedMerge names the queue entry a sync merge's park is scoped to.
@@ -182,7 +178,6 @@ var cycleReason = standDownReason{
 	done:    logsite.Msg("stood an idle session down until its next keep-alive"),
 	life:    shimlife.StandDownKeepaliveCycle,
 	trigger: "keepalive_cycle",
-	remote:  remoteSpares,
 }
 
 // AN IDLE SESSION IS PARKED TWENTY MINUTES AFTER ITS WORK (owner ruling,
@@ -204,7 +199,6 @@ var idleParkReason = standDownReason{
 	done:    logsite.Msg("parked an idle session until its next keep-alive"),
 	life:    shimlife.StandDownIdle,
 	trigger: "idle_park",
-	remote:  remoteSpares,
 }
 
 // IdleDown asks for the park of WS's session, idle since SINCE. It returns at
