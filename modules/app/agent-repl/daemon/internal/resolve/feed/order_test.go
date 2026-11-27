@@ -333,6 +333,43 @@ func TestKeysAreIdenticalAcrossADaemonRestart(t *testing.T) {
 	}
 }
 
+func TestARecordedEndingKeepsItsKeyAndTheNextPromptsAcrossADaemonRestart(t *testing.T) {
+	// Arrange: one daemon draws a turn that its door closed with no terminal,
+	// then the next turn's prompt, live.
+	live := newHarness(t)
+	live.deliverPromptAt("turn-1", "the first prompt", 100)
+	live.sendAt(settledResponse("unit-1", "the answer"), 200)
+	live.closeTurn("turn-1", wsm.CloseAgentDied)
+	live.deliverPromptAt("turn-2", "the second prompt", 300)
+	want := map[string]string{}
+	for _, row := range live.rows(rootFeed()) {
+		want[row.GetId().GetValue()] = row.GetOrder().GetKey()
+	}
+
+	// Act: a restarted daemon replays the same entries, and ends turn-1 from
+	// its recorded close as it draws turn-2's prompt.
+	restarted := newHarness(t)
+	restarted.closes = map[ids.TurnID]wsm.RecordedClose{"turn-1": {How: wsm.CloseAgentDied, At: closedAt}}
+	restarted.replay(placedPage(&conversationv1.HistoryFloor{},
+		pagedEntry{atMs: 300, entry: promptEntry("turn-2", "the second prompt")},
+		pagedEntry{atMs: 200, entry: frameEntry(mainAgent(), &conversationv1.AgentUpdate{
+			Update: &conversationv1.AgentUpdate_Activity{Activity: settledResponse("unit-1", "the answer")},
+		})},
+		pagedEntry{atMs: 100, entry: promptEntry("turn-1", "the first prompt")},
+	))
+
+	// Assert: the ending is no row of turn-2's prompt entry, so neither row's
+	// key depends on which daemon drew it.
+	if _, ok := want[live.turnEndedRowID("turn-1")]; !ok {
+		t.Fatal("the live daemon drew no ending for turn-1")
+	}
+	for id, key := range want {
+		if got := restarted.orderOf(rootFeed(), id); got != key {
+			t.Fatalf("row %s: key %q after the restart, %q before", id, got, key)
+		}
+	}
+}
+
 // ---- rows with no stated place ----
 
 func TestAnUnplacedEntrysRowFollowsTheFeedsNewestRow(t *testing.T) {

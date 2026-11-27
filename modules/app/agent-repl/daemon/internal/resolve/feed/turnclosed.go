@@ -67,6 +67,11 @@ func (r *resolver) OnTurnClosed(ws ids.WorkspaceID, turn ids.TurnID, close wsm.R
 // the turn already ended in this feed (its own terminal drew one). EXACTLY ONE
 // ROW: the row is keyed by the turn, and a turn this feed has ended is never
 // drawn a second ending.
+//
+// THE ENDING IS NO ROW OF THE ENTRY BEING DRAWN. A replay ends a turn as the
+// next turn's prompt is drawn (endReplayedTurn), but the ending is composed
+// from the close, not drawn from that prompt, so it follows the turn's own
+// rows exactly as the live close's ending does, and keeps the same key.
 func (r *resolver) endClosedTurn(s *wsState, turn ids.TurnID, close wsm.RecordedClose) {
 	log := r.logger(s.id)
 	if s.endedTurns[turn] {
@@ -75,6 +80,7 @@ func (r *resolver) endClosedTurn(s *wsState, turn ids.TurnID, close wsm.Recorded
 			dlog.Context{"turn": string(turn), "close": close.How.String()})
 		return
 	}
+	defer s.leavingEntry()()
 	at := r.outputPlacement(s, &turn)
 	ended := r.closedEnding(s, turn, close)
 

@@ -36,3 +36,39 @@ func TestALiveRowIsStampedWithItsEntrysTurn(t *testing.T) {
 		})
 	}
 }
+
+// A ROW THE DAEMON COMPOSES INSIDE AN ENTRY IS NO ROW OF THAT ENTRY while it
+// leaves it, and the entry is back in force once the row is drawn.
+func TestLeavingAnEntryTakesItsPlaceOutOfForceUntilRestored(t *testing.T) {
+	cases := []struct {
+		name  string
+		place *conversationv1.ConversationPlace
+	}{
+		{name: "a placed entry", place: &conversationv1.ConversationPlace{AtMs: 300, Ordinal: 4}},
+		{name: "an entry whose serving side stated no place", place: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{}
+			leaveEntry := s.placingEntry(tc.place)
+
+			// Act
+			restore := s.leavingEntry()
+			left, leftIn := s.entryPlace, s.inEntry
+			restore()
+
+			// Assert
+			if left != nil || leftIn {
+				t.Fatalf("while left: place %v, in entry %v; want no entry in force", left, leftIn)
+			}
+			if s.entryPlace != tc.place || !s.inEntry {
+				t.Fatalf("after restore: place %v, in entry %v; want the entry back in force", s.entryPlace, s.inEntry)
+			}
+			leaveEntry()
+			if s.entryPlace != nil || s.inEntry {
+				t.Fatalf("after the entry: place %v, in entry %v; want none", s.entryPlace, s.inEntry)
+			}
+		})
+	}
+}
