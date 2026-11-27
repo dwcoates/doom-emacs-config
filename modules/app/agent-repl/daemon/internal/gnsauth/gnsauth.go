@@ -152,6 +152,8 @@ type Renewer struct {
 	// notBefore is the instant a failed renewal's cooldown ends; the zero
 	// time when none is standing.
 	notBefore time.Time
+	// renewals counts the renewals that completed (Renewals).
+	renewals uint64
 }
 
 // New builds a Renewer.
@@ -183,6 +185,16 @@ func (r *Renewer) Observe(output string) bool {
 	}
 	r.trigger("a gns call was refused")
 	return true
+}
+
+// Renewals answers how many renewals have completed since the Renewer was
+// built. A caller that saw GNS refuse the credential waits for the count to
+// move rather than asking GNS again with a credential nothing has renewed
+// (slackchannels.Directory).
+func (r *Renewer) Renewals() uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.renewals
 }
 
 // Watch runs the standing probe until ctx ends: first at once, then every
@@ -256,6 +268,7 @@ func (r *Renewer) run(reason string) {
 		return
 	}
 	r.notBefore = time.Time{}
+	r.renewals++
 	r.deps.Log.Info(opRenew, "the GNS credential is renewed", dlog.Context{"reason": reason, "env": r.deps.Env})
 }
 

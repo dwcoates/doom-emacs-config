@@ -597,3 +597,32 @@ func TestWatchProbesAtOnceThenOnEveryBeat(t *testing.T) {
 		t.Fatalf("probes = %d, want 1", got)
 	}
 }
+
+func TestRenewalsCountsOnlyCompletedRenewals(t *testing.T) {
+	cases := []struct {
+		name    string
+		handler func(string) (string, int, error)
+		want    uint64
+	}{
+		{"a completed renewal counts", healthyRenewal(), 1},
+		{"a failed renewal does not", func(string) (string, int, error) { return "boom", 3, nil }, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t, tc.handler)
+			if got := f.r.Renewals(); got != 0 {
+				t.Fatalf("Renewals() before any = %d, want 0", got)
+			}
+
+			// Act.
+			f.r.Observe(rejection)
+			f.awaitOutcome(t, 1)
+
+			// Assert.
+			if got := f.r.Renewals(); got != tc.want {
+				t.Fatalf("Renewals() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
