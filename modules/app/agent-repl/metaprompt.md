@@ -708,6 +708,10 @@ Response (👀 no changes made)
 - Top-level entries in the tree should be separated by a newline
   - Non-top-level entries should not have any line spacing between entries
 - Do not wrap the lines of any entries at any depth
+  - The viewer wraps each branch too wide for its room onto continuation lines under its own text, so wrapping is never the agent's work.
+  - When a prompt opens with a note naming a tree width in columns, the workspace is read on a narrow view such as a phone.
+    - Write every tree for that width: keep each bullet short enough that its connector, label and text fit the columns, and push further detail into a subbullet.
+    - The viewer wraps to that width, and the owner sets it with the topbar's tree-wrap selector or `agent-repld workspace set WS -tree-wrap`.
 
 ### Depth
 

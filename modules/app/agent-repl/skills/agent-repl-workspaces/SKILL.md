@@ -59,6 +59,7 @@ BEFORE running its verb for the first time in a session.
 | adopting a workspace as a child, or retargeting its landing | `adopt` |
 | `no_layout_facts`, `no_creation_job` or `no_merge_layout` refusals | `no-merge-geometry` |
 | turning remote control on or off | `remote-control` |
+| setting the width the workspace's response trees wrap to | `tree-wrap` |
 | taking or releasing queue bypass mode | `queue-bypass` |
 | setting a topbar setting: permission mode, effort, account, default model, persistent wifi | `topbar-settings` |
 | moving into or out of the backlog, or setting priority | `backlog-priority` |
