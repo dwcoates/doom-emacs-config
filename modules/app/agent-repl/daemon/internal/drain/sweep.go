@@ -23,9 +23,9 @@ import (
 //
 // THE IDLE SWEEP IS ONE TRIGGER OF THE ONE PARK (owner ruling, 2026-11-09).
 // It reaches the sessions no other stand-down does -- the workspace the user
-// is looking at, one whose remote control is on (its reason's remoteParks,
-// read at the act like every trigger's) -- and parks them as the
-// keep-alive cycle parks the rest: the same gate, the same steps, the same
+// is looking at -- and parks them as the keep-alive cycle parks the rest.
+// A workspace in remote control is spared like every trigger spares it (owner
+// ruling, 2026-11-27, reversing the 2026-11-09 park of an idle one): the same gate, the same steps, the same
 // `parked` terminal (wsm.TerminalParked), with its own detail naming it.
 //
 // A workspace is parked only when it is BOTH idle past the cutoff and FREE:
@@ -127,7 +127,7 @@ func (c *controller) Sweep(ctx context.Context, now time.Time) ([]ids.WorkspaceI
 			log.Debug(opSweep, "backing off the failed park",
 				dlog.Merge(fields, dlog.Context{"failures": retry.failures, "next_attempt": retry.notBefore}))
 		default:
-			panic(fmt.Sprintf("drain: the idle sweep's park answered %d, which its remoteParks policy never answers", outcome))
+			panic(fmt.Sprintf("drain: the idle sweep's park answered %d, which the park never answers", outcome))
 		}
 	}
 	c.log.Debug(opSweep, "one idle-sweep pass finished",

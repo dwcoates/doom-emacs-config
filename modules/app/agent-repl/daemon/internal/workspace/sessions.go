@@ -2888,8 +2888,8 @@ const summarizeExpected = 95 * time.Second
 // startSessionRequest is the StartSession that brings SRC up: the source as
 // recorded (a fresh start's model and permission mode, or a resume's model,
 // rolled-back turns and rebind), and the session's profile. It is the one
-// builder of a StartSession, so the cold gate's parked bridge resumes exactly
-// what a start or the gate's answer would.
+// builder of a StartSession, so a start, a gate's answer and a remote-control
+// workspace's compaction resume exactly the same conversation.
 func (f *Fleet) startSessionRequest(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, src source, session wsm.Session, configDir string) (*shimv1.StartSessionRequest, error) {
 	req := &shimv1.StartSessionRequest{WorkspaceName: src.WorkspaceName}
 	if src.Fresh {

@@ -164,10 +164,10 @@ A shim judges a cold gate once, at a start. The fleet records it in
 raised from the record with no shim, at every start, the boot's included. Only
 an answer spawns the shim its resume runs through. See `coldgaterecord.go`.
 
-A workspace whose remote control is on is the exception (owner ruling,
-2026-11-02): its gate keeps one shim holding the parked conversation's Remote
-Control bridge, so claude.ai can still reach it. See `remote-control.md`, "A
-parked workspace", and `parkedbridge.go`.
+A workspace whose remote control is on has no gate at all (owner ruling,
+2026-11-27, replacing the 2026-11-02 parked bridge): its lifecycle compacts the
+session by Haiku where an ordinary one is gated, so claude.ai always finds a
+live shim. See `remote-control.md`, "The two lifecycles".
 
 ## Keep-alives
 
@@ -189,15 +189,17 @@ timer of its own. The details live in `daemon/internal/cachelapse`:
   cold gate, the session is parked through the same stand-down
   (`drain.Controller.ColdDown`, reason `cache_cold`) under the same rules,
   a merge-queued workspace included. The next prompt revives it.
-- **Remote control keeps the shim up between beats** (owner ruling,
-  2026-10-31). A workspace whose remote-control mode is on still gets every
-  beat, but no beat is followed by the park, and no settings visit stands it
-  down: claude.ai must always find the session served. Since it is never
-  parked it never needs the restore. The idle sweep still parks it past the cutoff below.
-  The mode is read when each stand-down is decided. See `remote-control.md`.
+- **Remote control keeps the shim up for good** (owner rulings, 2026-10-31
+  and 2026-11-27). A workspace whose remote-control mode is on still gets every
+  beat, sent inside its live session, but no beat is followed by a park, no
+  settings visit, cold park or idle sweep stands it down, and it never needs
+  the restore: claude.ai must always find the session served. A cache lapse
+  compacts it by Haiku in place of a cold gate. See `remote-control.md`, "The
+  two lifecycles".
 - **Cutoff.** Beats stop once the workspace has been idle for
   `drain.DefaultIdleCutoff` (24 hours, owner ruling 2026-10-28). The idle sweep
-  then parks the session, and its park carries no next keep-alive.
+  then parks the session (a workspace in remote control is spared), and its
+  park carries no next keep-alive.
 - **A long network outage pulls the near beats forward** (owner request,
   2026-11-18). When the network comes back after being down for more than
   `OutagePrefetchMinimum` (5 minutes) straight, every workspace whose next

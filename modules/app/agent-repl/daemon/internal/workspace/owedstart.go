@@ -24,10 +24,7 @@ const opOwedStartWork = "daemon.workspace.owed_start_work"
 //
 // THE OWED WORK RIDES EVERY START UNTIL ONE SUCCEEDS: it is read afresh for
 // each StartSession askToStartSession sends, never carried in the source, so
-// a start that failed on it, a retry and a restart all ask for it again. The
-// parked bridge's resume never carries it: that start is a template the
-// bridge's shim holds, answered through the bridge's stream, which settles
-// nothing; the gate's pay answer then starts the session here and carries it.
+// a start that failed on it, a retry and a restart all ask for it again.
 //
 // AN OWED COMPACTION IS THE RESUME'S REMEDIATION. It replaces any remediation
 // the source carried, since a compacted resume reads no cold context to pay
