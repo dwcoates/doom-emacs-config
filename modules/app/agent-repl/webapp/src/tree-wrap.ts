@@ -12,11 +12,10 @@
  * the setting existed. A width is a CEILING on that measure, never a floor.
  */
 
-/** A listener told the setting moved. */
-export type TreeWrapListener = () => void;
+import { createListeners } from "./listeners.js";
 
 let columns: number | null = null;
-const listeners = new Set<TreeWrapListener>();
+const listeners = createListeners();
 
 /** The columns trees are wrapped to; null when none is set. */
 export function treeWrapColumns(): number | null {
@@ -34,13 +33,10 @@ export function setTreeWrapColumns(next: number | null): void {
   }
   if (next === columns) return;
   columns = next;
-  for (const listener of [...listeners]) listener();
+  listeners.notify();
 }
 
 /** Be told whenever the setting moves; answers the function that stops it. */
-export function onTreeWrapColumnsChanged(listener: TreeWrapListener): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+export function onTreeWrapColumnsChanged(listener: () => void): () => void {
+  return listeners.add(listener);
 }
