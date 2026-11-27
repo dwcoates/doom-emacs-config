@@ -374,10 +374,10 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 		return parkFailed
 	}
 	if !ordinaryLife {
-		log.Info(why.op, remoteSpared, fields)
+		log.Info(why.op, remoteSpared, dlog.Merge(fields, dlog.Context{"lifecycle": "remote"}))
 		return parkSpared
 	}
-	return c.parkOrdinary(ctx, log, life, fields, why)
+	return c.parkOrdinary(ctx, log, life, dlog.Merge(fields, dlog.Context{"lifecycle": "ordinary"}), why)
 }
 
 // parkOrdinary is parkOnce's act, past the lifecycle decision: it stands LIFE's

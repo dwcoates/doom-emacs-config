@@ -1748,8 +1748,8 @@ func recordWith(t *testing.T, h *harness, op, message string) dlog.Record {
 	return dlog.Record{}
 }
 
-// A WORKSPACE IN REMOTE CONTROL KEEPS ITS SHIM (owner ruling, 2026-10-31),
-// whichever trigger but the idle sweep's asks.
+// A WORKSPACE IN REMOTE CONTROL KEEPS ITS SHIM (owner rulings, 2026-10-31 and
+// 2026-11-27), whichever trigger asks, the idle sweep's included.
 func TestEveryStandDownPathSparesARemoteControlledSession(t *testing.T) {
 	for _, path := range sparingPaths {
 		t.Run(path.name, func(t *testing.T) {
@@ -1772,16 +1772,17 @@ func TestEveryStandDownPathSparesARemoteControlledSession(t *testing.T) {
 				t.Fatalf("the remote-control gate was taken %d times, want once", held)
 			}
 			record := recordWith(t, h, path.op, remoteSpared)
-			if record.Level != "info" || record.Context["trigger"] != path.trigger || record.Context["remote_control"] != true {
-				t.Fatalf("record = %+v, want the spare at info naming trigger %q and remote control on", record, path.trigger)
+			if record.Level != "info" || record.Context["trigger"] != path.trigger || record.Context["lifecycle"] != "remote" {
+				t.Fatalf("record = %+v, want the spare at info naming trigger %q and the remote lifecycle", record, path.trigger)
 			}
 		})
 	}
 }
 
-// THE IDLE SWEEP PARKS A SESSION IN REMOTE CONTROL (owner ruling,
-// 2026-11-09) through the same gate, which records the mode it read.
-func TestTheIdleSweepParksARemoteControlledSessionThroughTheGate(t *testing.T) {
+// THE IDLE SWEEP SPARES A SESSION IN REMOTE CONTROL (owner ruling,
+// 2026-11-27, reversing the 2026-11-09 ruling that parked it): the cost of one
+// idle CLI process per remote-control workspace is accepted.
+func TestTheIdleSweepSparesARemoteControlledSessionThroughTheGate(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := h.mainWorktree(t, instant.Add(-2*time.Hour))
@@ -1790,15 +1791,21 @@ func TestTheIdleSweepParksARemoteControlledSessionThroughTheGate(t *testing.T) {
 	parked, err := h.c.Sweep(context.Background(), instant)
 
 	// Assert
-	if err != nil || len(parked) != 1 || parked[0] != ws {
-		t.Fatalf("Sweep = %v, %v; want [%s] parked", parked, err, ws)
+	if err != nil || len(parked) != 0 {
+		t.Fatalf("Sweep = %v, %v; want nothing parked", parked, err)
+	}
+	if killed := h.stand.Killed(); len(killed) != 0 {
+		t.Fatalf("kills = %+v, want the remote-control session left up", killed)
+	}
+	if term := h.terminal(t, ws); term != nil {
+		t.Fatalf("terminal = %+v, want no park recorded", term)
 	}
 	if held := h.remote.heldCount(ws); held != 1 {
 		t.Fatalf("the remote-control gate was taken %d times, want once", held)
 	}
-	record := recordWith(t, h, opSweep, "parked a session idle past the cutoff")
-	if record.Context["remote_control"] != true || record.Context["remote_control_policy"] != "parks" || record.Context["trigger"] != triggerIdle {
-		t.Fatalf("record = %+v, want the park naming the idle cutoff and the mode it read", record)
+	record := recordWith(t, h, opSweep, remoteSpared)
+	if record.Context["lifecycle"] != "remote" || record.Context["trigger"] != triggerIdle {
+		t.Fatalf("record = %+v, want the spare naming the idle cutoff and the remote lifecycle", record)
 	}
 }
 
@@ -1943,13 +1950,11 @@ func allReasons(c *controller) []standDownReason {
 	}
 }
 
-// EVERY STAND-DOWN REASON NAMES ITS TRIGGER AND ITS REMOTE-CONTROL POLICY,
-// which only the idle sweep's and a cold gate's let park a session in remote
-// control. That every stand-down goes through park, the one gate, is a rule
-// over the package's sources, held in reposcans
+// EVERY STAND-DOWN REASON NAMES ITS TRIGGER. That every stand-down goes through
+// park, the one gate, is a rule over the package's sources, held in reposcans
 // (daemonrules.TestEveryStandDownPathGoesThroughTheRemoteControlGate), which
 // also pins the eight standDownReason literals allReasons builds from.
-func TestEveryStandDownReasonNamesItsTriggerAndPolicy(t *testing.T) {
+func TestEveryStandDownReasonNamesItsTrigger(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
@@ -1961,37 +1966,7 @@ func TestEveryStandDownReasonNamesItsTriggerAndPolicy(t *testing.T) {
 		if reason.trigger == "" {
 			t.Errorf("the %s reason names no trigger", reason.op)
 		}
-		want := remoteSpares
-		switch {
-		case reason.op == opSweep:
-			want = remoteParks
-		case reason.atGate:
-			want = remoteBridges
-		}
-		if reason.remote != want {
-			t.Errorf("the %s reason's remote-control policy = %s, want %s", reason.op, reason.remote, want)
-		}
 	}
-}
-
-func TestParkRefusesAReasonWithNoRemoteControlPolicy(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	ws := h.workspace(t, instant)
-	reason := cycleReason
-	reason.remote = 0
-
-	// Act
-	defer func() {
-		// Assert
-		if recovered := recover(); recovered == nil || !strings.Contains(fmt.Sprint(recovered), "no remote-control policy") {
-			t.Fatalf("recovered = %v, want the missing policy refused", recovered)
-		}
-		if killed := h.stand.Killed(); len(killed) != 0 {
-			t.Fatalf("kills = %+v, want none", killed)
-		}
-	}()
-	h.c.park(context.Background(), h.c.log, ws, dlog.Context{}, reason, instant)
 }
 
 func TestNewRefusesWithoutARemoteControlGate(t *testing.T) {
@@ -2111,17 +2086,17 @@ func TestAParkWithNoIdleStartObservesNothingAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestNewRefusesWithoutAColdGateBridge(t *testing.T) {
+func TestNewRefusesWithoutTheLifecycleRegistry(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	deps := h.c.deps
-	deps.BridgeGate = nil
+	deps.Lifecycles = nil
 
 	// Act
 	_, err := New(deps)
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "cold gate's bridge") {
+	if err == nil || !strings.Contains(err.Error(), "lifecycle registry") {
 		t.Fatalf("New = %v, want the missing cold gate bridge refused", err)
 	}
 }

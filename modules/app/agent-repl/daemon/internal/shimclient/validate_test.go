@@ -886,19 +886,6 @@ func TestValidateForkRequestsAcceptLegalShapes(t *testing.T) {
 	assertInvalidField(t, validateGetForkPointRequest(nil), "GetForkPointRequest")
 }
 
-func TestValidateHoldParkedBridgeRequestAccepts(t *testing.T) {
-	// Arrange.
-	req := validHoldParkedBridgeRequest()
-
-	// Act.
-	err := validateHoldParkedBridgeRequest(req)
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("validateHoldParkedBridgeRequest() = %v, want nil", err)
-	}
-}
-
 // validSummarizeConversationRequest is a compact of `vendor-1` on Haiku.
 func validSummarizeConversationRequest() *shimv1.SummarizeConversationRequest {
 	return &shimv1.SummarizeConversationRequest{

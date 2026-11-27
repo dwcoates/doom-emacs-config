@@ -8,6 +8,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
@@ -415,8 +416,8 @@ func TestARemoteControlModeThatCannotBeReadLeavesTheOwnerAsItWas(t *testing.T) {
 	if _, owned := h.keeper.owners[theWorkspace]; owned {
 		t.Fatal("an owner was recorded from an unread mode")
 	}
-	if !h.found(dlog.RecordQuery{Level: "error", Operation: opOwner}) {
-		t.Fatal("the unread mode was not recorded at error")
+	if !h.found(dlog.RecordQuery{Level: "error", Operation: lifecycle.OpRegistry, Message: "could not read the workspace's standing, so its lifecycle is not decided"}) {
+		t.Fatal("the unread standing was not recorded at error by the registry")
 	}
 }
 

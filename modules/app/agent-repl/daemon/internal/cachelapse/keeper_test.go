@@ -18,6 +18,9 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle"
+	"agent-repld/internal/lifecycle/ordinary"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
@@ -92,13 +95,18 @@ type fakeDB struct {
 	visitErr error
 }
 
-func (f *fakeDB) RemoteControl(_ context.Context, id wsm.WorkspaceID) (wsm.RemoteControl, error) {
+// Standing answers the workspace's standing the lifecycle registry decides
+// from: live in remote control when its mode is on, else live without it.
+func (f *fakeDB) Standing(_ context.Context, id wsm.WorkspaceID) (wsm.Standing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.remoteErr != nil {
-		return wsm.RemoteControl{}, f.remoteErr
+		return nil, f.remoteErr
 	}
-	return wsm.RemoteControl{On: f.remote[id], Recorded: true}, nil
+	if f.remote[id] {
+		return wsm.StandingLiveRemote{}, nil
+	}
+	return wsm.StandingLiveOrdinary{}, nil
 }
 
 // SetSettingsVisit records the visit on the record, as the store does.
@@ -467,6 +475,10 @@ type harness struct {
 	raised       []ids.WorkspaceID
 	raiseOutcome bool
 	raiseErr     error
+	// compacted are the remote-control workspaces the keeper compacted in place
+	// of a gate, and compactErr is what the compaction fails with.
+	compacted  []ids.WorkspaceID
+	compactErr error
 	// coldDowns are the cold cache's parks asked for.
 	coldDowns []cycleCall
 	// cycleDones are the reports each keep-alive cycle stand-down in cycled
@@ -601,10 +613,10 @@ func newHarness(t *testing.T, rec wsm.Workspace) *harness {
 			h.cycled = append(h.cycled, cycleCall{ws: ws, beat: beat})
 			h.cycleDones = append(h.cycleDones, done)
 		},
-		RaiseGate: func(_ context.Context, ws ids.WorkspaceID, _ *conversationv1.SessionCold) (bool, error) {
-			h.raised = append(h.raised, ws)
-			return h.raiseOutcome, h.raiseErr
-		},
+		Lifecycles: lifecycle.NewRegistry(h.db,
+			func(ws ids.WorkspaceID) *ordinary.Lifecycle { return ordinary.New(ws, harnessGates{h}) },
+			func(ws ids.WorkspaceID) *remote.Lifecycle { return remote.New(ws, harnessRemote{h}, h.log.Global()) },
+			h.log.Global()),
 		ColdDown: func(ws ids.WorkspaceID, since time.Time, atGate bool) {
 			h.coldDowns = append(h.coldDowns, cycleCall{ws: ws, beat: since, atGate: atGate})
 		},
@@ -686,7 +698,7 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 			PublishRegistry: func(context.Context) error { return nil },
 			Interval:        KeepaliveInterval,
 			CycleDown:       func(ids.WorkspaceID, time.Time, func(drain.CycleOutcome)) {},
-			RaiseGate:       func(context.Context, ids.WorkspaceID, *conversationv1.SessionCold) (bool, error) { return false, nil },
+			Lifecycles:      testRegistry(&fakeDB{}),
 			ColdDown:        func(ids.WorkspaceID, time.Time, bool) {},
 			VisitDown:       func(ids.WorkspaceID, time.Time) {},
 			Restore:         func(ids.WorkspaceID, func(error)) {},
@@ -714,7 +726,7 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 		{name: "keep-alive interval", strip: func(d *Deps) { d.Interval = 0 }},
 		{name: "keep-alive cycle's stand-down", strip: func(d *Deps) { d.CycleDown = nil }},
 		{name: "cold cache's stand-down", strip: func(d *Deps) { d.ColdDown = nil }},
-		{name: "projected cold gates' raise", strip: func(d *Deps) { d.RaiseGate = nil }},
+		{name: "lifecycle registry", strip: func(d *Deps) { d.Lifecycles = nil }},
 		{name: "settings visit's stand-down", strip: func(d *Deps) { d.VisitDown = nil }},
 		{name: "idle park", strip: func(d *Deps) { d.IdleDown = nil }},
 		{name: "parked sessions' restore", strip: func(d *Deps) { d.Restore = nil }},
@@ -1689,4 +1701,57 @@ func TestALapseDeferredForAnAnswerStandsDownOnceTheWaitSettled(t *testing.T) {
 	if got := <-h.standDowns.stood; got != theWorkspace {
 		t.Fatalf("stood down %q, want %q", got, theWorkspace)
 	}
+}
+
+// harnessGates is the ordinary lifecycle's gate raiser under test: it records
+// the raise and answers what the harness scripts.
+type harnessGates struct{ h *harness }
+
+// RaiseProjectedGate implements ordinary.GateRaiser.
+func (g harnessGates) RaiseProjectedGate(_ context.Context, life *ordinary.Lifecycle, _ *conversationv1.SessionCold) (bool, error) {
+	g.h.raised = append(g.h.raised, life.Workspace())
+	return g.h.raiseOutcome, g.h.raiseErr
+}
+
+// harnessRemote is the remote lifecycle's live session under test: it records
+// every compaction and answers what the harness scripts.
+type harnessRemote struct{ h *harness }
+
+// KeepAlive implements remote.Session over the harness's shim.
+func (s harnessRemote) KeepAlive(ctx context.Context, ws ids.WorkspaceID) (*shimv1.SendKeepaliveSuccess, error) {
+	shim, ok := s.h.keeper.deps.Shim(ws)
+	if !ok {
+		return nil, ErrNoSession
+	}
+	return shim.Beat(ctx)
+}
+
+// CompactInSession implements remote.Session.
+func (s harnessRemote) CompactInSession(_ context.Context, ws ids.WorkspaceID, _ *conversationv1.SessionCold) error {
+	s.h.compacted = append(s.h.compacted, ws)
+	return s.h.compactErr
+}
+
+// testRegistry is a lifecycle registry over DB whose lifecycles do nothing.
+func testRegistry(db *fakeDB) *lifecycle.Registry {
+	return lifecycle.NewRegistry(db,
+		func(ws ids.WorkspaceID) *ordinary.Lifecycle { return ordinary.New(ws, noGates{}) },
+		func(ws ids.WorkspaceID) *remote.Lifecycle { return remote.New(ws, noSession{}, dlog.NewTestLogger()) },
+		dlog.NewTestLogger())
+}
+
+type noGates struct{}
+
+func (noGates) RaiseProjectedGate(context.Context, *ordinary.Lifecycle, *conversationv1.SessionCold) (bool, error) {
+	return false, nil
+}
+
+type noSession struct{}
+
+func (noSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepaliveSuccess, error) {
+	return nil, ErrNoSession
+}
+
+func (noSession) CompactInSession(context.Context, ids.WorkspaceID, *conversationv1.SessionCold) error {
+	return nil
 }

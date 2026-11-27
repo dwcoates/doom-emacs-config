@@ -48,7 +48,7 @@ type fakeShim struct {
 	// watchBashExpected is each WatchBash open's `expected`, in order.
 	watchBashExpected  chan bool
 	watchSessionRefuse error
-	killSessionResp        *shimv1.KillSessionResponse
+	killSessionResp    *shimv1.KillSessionResponse
 	// killSessionErr, when set, fails the KillSession call instead of
 	// answering it, over a connection that stays up.
 	killSessionErr error

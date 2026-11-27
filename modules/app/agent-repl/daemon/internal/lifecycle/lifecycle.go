@@ -25,8 +25,8 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// op is the operation every record of the registry names.
-const op = "daemon.lifecycle.registry"
+// OpRegistry is the operation every record of the registry names.
+const OpRegistry = "daemon.lifecycle.registry"
 
 // Lifecycle is a workspace's lifecycle: an *ordinary.Lifecycle or a
 // *remote.Lifecycle, and nothing else.
@@ -67,7 +67,7 @@ func NewRegistry(standings Standings, newOrdinary func(ids.WorkspaceID) *ordinar
 func (r *Registry) Of(ctx context.Context, ws ids.WorkspaceID) (Lifecycle, error) {
 	standing, err := r.standings.Standing(ctx, ws)
 	if err != nil {
-		r.log.Error(op, "could not read the workspace's standing, so its lifecycle is not decided", dlog.Context{"workspace": string(ws), "cause": err.Error()})
+		r.log.Error(OpRegistry, "could not read the workspace's standing, so its lifecycle is not decided", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 		return nil, fmt.Errorf("decide the lifecycle of %q: %w", ws, err)
 	}
 	_, remoteOn := standing.(wsm.StandingLiveRemote)
@@ -93,7 +93,7 @@ func (r *Registry) Of(ctx context.Context, ws ids.WorkspaceID) (Lifecycle, error
 	}
 	r.held[ws] = next
 	if had {
-		r.log.Info(op, "the workspace's remote-control mode swapped its lifecycle", dlog.Context{"workspace": string(ws), "standing": standing.String(), "lifecycle": kind})
+		r.log.Info(OpRegistry, "the workspace's remote-control mode swapped its lifecycle", dlog.Context{"workspace": string(ws), "standing": standing.String(), "lifecycle": kind})
 	}
 	return next, nil
 }

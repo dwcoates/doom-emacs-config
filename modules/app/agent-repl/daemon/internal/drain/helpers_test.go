@@ -12,11 +12,15 @@ import (
 	"time"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	conversationv1 "agentrepl/proto/conversation/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle"
+	"agent-repld/internal/lifecycle/ordinary"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
@@ -625,11 +629,9 @@ type harness struct {
 	merges *fakeMerges
 	// visibility overrides liveStanding's derived visibility, by workspace.
 	visibility map[ids.WorkspaceID]wsm.Visibility
-	// bridged is every workspace Deps.BridgeGate was handed, in order.
-	bridged []ids.WorkspaceID
-	t       *testing.T
-	log     *dlog.TestSurfaces
-	exits   chan struct{}
+	t          *testing.T
+	log        *dlog.TestSurfaces
+	exits      chan struct{}
 }
 
 // newHarness builds a controller over a real (in-memory) WSM store —
@@ -690,7 +692,7 @@ func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 		// settled when the call returns; a test that needs it parked
 		// overrides this.
 		Detach:     func(_ ids.WorkspaceID, run func(context.Context)) { run(context.Background()) },
-		BridgeGate: func(_ context.Context, ws ids.WorkspaceID) { h.bridged = append(h.bridged, ws) },
+		Lifecycles: testLifecycles(db, log.Global()),
 		Clock:      h.clock,
 		Log:        log,
 	}
@@ -919,4 +921,35 @@ func waitForHibernation(t *testing.T, h *harness, ws ids.WorkspaceID) {
 			return
 		}
 	}
+}
+
+// noGates is the gate raiser of a test's ordinary lifecycles: the drain never
+// raises a gate, so a call is a bug in the test.
+type noGates struct{}
+
+// RaiseProjectedGate implements ordinary.GateRaiser.
+func (noGates) RaiseProjectedGate(context.Context, *ordinary.Lifecycle, *conversationv1.SessionCold) (bool, error) {
+	panic("drain: a test's lifecycle raised a cold gate")
+}
+
+// noSession is the live session of a test's remote lifecycles: the drain never
+// reaches one, so a call is a bug in the test.
+type noSession struct{}
+
+// KeepAlive implements remote.Session.
+func (noSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepaliveSuccess, error) {
+	panic("drain: a test's remote lifecycle sent a keep-alive")
+}
+
+// CompactInSession implements remote.Session.
+func (noSession) CompactInSession(context.Context, ids.WorkspaceID, *conversationv1.SessionCold) error {
+	panic("drain: a test's remote lifecycle compacted a session")
+}
+
+// testLifecycles is the lifecycle registry over DB, the real in-memory store.
+func testLifecycles(db wsm.DB, log dlog.Logger) *lifecycle.Registry {
+	return lifecycle.NewRegistry(db,
+		func(ws ids.WorkspaceID) *ordinary.Lifecycle { return ordinary.New(ws, noGates{}) },
+		func(ws ids.WorkspaceID) *remote.Lifecycle { return remote.New(ws, noSession{}, log) },
+		log)
 }
