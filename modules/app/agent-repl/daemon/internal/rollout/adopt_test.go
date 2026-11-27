@@ -760,7 +760,7 @@ func TestAnAdoptionOfAParkedWorkspaceStandsDownItsInertSurvivor(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, dir := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
 		t.Fatalf("SetSessionTerminal: %v", err)
 	}
 	h.setLock(dir, sessionlock.StateFree)
@@ -784,7 +784,7 @@ func TestAnAdoptionRecordsAnInertSurvivorItCouldNotStandDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, dir := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
 		t.Fatalf("SetSessionTerminal: %v", err)
 	}
 	h.setLock(dir, sessionlock.StateFree)
@@ -2234,7 +2234,7 @@ func TestAnAdoptionOfAParkedFreeLockStartsNoSession(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := freeLockAdoption(t, h)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
 		t.Fatalf("SetSessionTerminal: %v", err)
 	}
 

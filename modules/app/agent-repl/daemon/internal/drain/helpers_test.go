@@ -355,7 +355,7 @@ func (s *fakeStand) KillSession(ctx context.Context, ws ids.WorkspaceID, force b
 	}
 	if s.db != nil && (err == nil || errors.Is(err, shimclient.ErrSIGKILLed)) {
 		detail, _ := shimlife.StandDownDetailOf(ctx)
-		if werr := s.db.SetSessionTerminal(context.WithoutCancel(ctx), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: detail, At: s.at()}); werr != nil {
+		if werr := s.db.ParkSession(context.WithoutCancel(ctx), ws, detail, s.at()); werr != nil {
 			return werr
 		}
 	}

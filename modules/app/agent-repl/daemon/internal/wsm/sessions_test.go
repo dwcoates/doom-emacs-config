@@ -921,3 +921,137 @@ func TestPutSessionRoundTripsTheUserBringUp(t *testing.T) {
 		t.Fatalf("Session = (%+v, %v), want the user bring-up at %v", got.UserBroughtUpAt, err, instant)
 	}
 }
+
+// A PARK IS RECORDED ONLY THROUGH ParkSession, which accepts only a workspace
+// whose remote control is off (owner ruling, 2026-11-27).
+
+func putLiveSession(t *testing.T, s *store, ws Workspace) {
+	t.Helper()
+	if err := s.PutSession(context.Background(), Session{Workspace: ws.ID, HostSessionID: "host-1", VendorSessionID: "v", StartedAt: instant}); err != nil {
+		t.Fatalf("PutSession: %v", err)
+	}
+}
+
+func TestParkSessionRecordsThePark(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+
+	// Act
+	err := s.ParkSession(context.Background(), ws.ID, "idle past the cutoff", instant)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("ParkSession: %v", err)
+	}
+	got, _, err := s.Session(context.Background(), ws.ID)
+	if err != nil {
+		t.Fatalf("Session: %v", err)
+	}
+	if got.Terminal == nil || got.Terminal.Kind != TerminalParked || got.Terminal.Detail != "idle past the cutoff" || !got.Terminal.At.Equal(instant) {
+		t.Fatalf("terminal = %+v, want the park with its detail and instant", got.Terminal)
+	}
+}
+
+func TestParkSessionRefusesAWorkspaceInRemoteControlAndWritesNothing(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s) // a main worktree: remote control on by default
+	putLiveSession(t, s, ws)
+
+	// Act
+	err := s.ParkSession(context.Background(), ws.ID, "idle past the cutoff", instant)
+
+	// Assert
+	if !errors.Is(err, ErrRemoteControlOn) {
+		t.Fatalf("ParkSession = %v, want ErrRemoteControlOn", err)
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.Terminal != nil {
+		t.Fatalf("terminal = %+v, want none written beside the refusal", got.Terminal)
+	}
+}
+
+func TestParkSessionRefusesAnUnknownSession(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+
+	// Act
+	err := s.ParkSession(context.Background(), ws.ID, "idle", instant)
+
+	// Assert
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ParkSession = %v, want ErrNotFound", err)
+	}
+}
+
+func TestParkSessionRefusesAnUnknownWorkspace(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+
+	// Act
+	err := s.ParkSession(context.Background(), "no-such-workspace", "idle", instant)
+
+	// Assert
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ParkSession = %v, want ErrNotFound", err)
+	}
+}
+
+func TestParkSessionRefusesAParkOverADeletedSession(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	if err := s.SetSessionTerminal(context.Background(), ws.ID, SessionTerminal{Kind: "deleted", At: instant}); err != nil {
+		t.Fatalf("SetSessionTerminal: %v", err)
+	}
+
+	// Act
+	err := s.ParkSession(context.Background(), ws.ID, "idle", instant)
+
+	// Assert
+	if !errors.Is(err, ErrSessionDeleted) {
+		t.Fatalf("ParkSession = %v, want ErrSessionDeleted", err)
+	}
+}
+
+func TestSetSessionTerminalRefusesAParkAndLogsIt(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+
+	// Act
+	err := s.SetSessionTerminal(context.Background(), ws.ID, SessionTerminal{Kind: TerminalParked, At: instant})
+
+	// Assert
+	if !errors.Is(err, ErrParkOutsideParkSession) {
+		t.Fatalf("SetSessionTerminal = %v, want ErrParkOutsideParkSession", err)
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.set_session_terminal",
+		Message: "refused a park recorded outside ParkSession"}); !ok {
+		t.Fatalf("records = %+v, want the refusal at error", log.Records())
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.Terminal != nil {
+		t.Fatalf("terminal = %+v, want none written", got.Terminal)
+	}
+}
+
+func TestPutSessionRefusesAParkedRecord(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+
+	// Act
+	err := s.PutSession(context.Background(), Session{Workspace: ws.ID, HostSessionID: "host-1", StartedAt: instant,
+		Terminal: &SessionTerminal{Kind: TerminalParked, At: instant}})
+
+	// Assert
+	if !errors.Is(err, ErrParkOutsideParkSession) {
+		t.Fatalf("PutSession = %v, want ErrParkOutsideParkSession", err)
+	}
+}

@@ -178,7 +178,7 @@ func TestADeferredCycleStandDownIsTakenWhenTheSessionFallsFree(t *testing.T) {
 func (h *harness) cycleParked(t *testing.T, engaged time.Time) ids.WorkspaceID {
 	t.Helper()
 	ws := h.workspace(t, engaged)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: cycleReason.detail, At: engaged}); err != nil {
+	if err := h.db.ParkSession(context.Background(), ws, cycleReason.detail, engaged); err != nil {
 		t.Fatalf("SetSessionTerminal: %v", err)
 	}
 	h.stand.standDown(ws)
@@ -1078,7 +1078,7 @@ var nothingToStandDown = []struct {
 	}, message: "the workspace has no live session; nothing to stand down", state: dlog.Context{"found": false}},
 	{name: "the session row has a terminal", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 		ws := h.workspace(t, instant)
-		if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: cycleReason.detail, At: instant}); err != nil {
+		if err := h.db.ParkSession(context.Background(), ws, cycleReason.detail, instant); err != nil {
 			t.Fatalf("SetSessionTerminal: %v", err)
 		}
 		return ws

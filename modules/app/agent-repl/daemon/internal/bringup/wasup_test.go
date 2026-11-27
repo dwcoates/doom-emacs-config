@@ -17,6 +17,17 @@ type fakeSessionList struct {
 	gated    []wsm.WorkspaceID
 	err      error
 	gateErr  error
+	// remote are the workspaces whose remote control is on; remoteErr fails
+	// the mode's read.
+	remote    []wsm.WorkspaceID
+	remoteErr error
+}
+
+func (f fakeSessionList) RemoteControl(_ context.Context, id wsm.WorkspaceID) (wsm.RemoteControl, error) {
+	if f.remoteErr != nil {
+		return wsm.RemoteControl{}, f.remoteErr
+	}
+	return wsm.RemoteControl{On: slices.Contains(f.remote, id)}, nil
 }
 
 func (f fakeSessionList) Sessions(context.Context) ([]wsm.Session, error) { return f.sessions, f.err }
@@ -110,6 +121,15 @@ func TestWasUpFactsStatesWhatTheRecordsSay(t *testing.T) {
 		{name: "no session record", lister: fakeSessionList{}, want: WasUp{}},
 		{name: "a recorded cold gate", lister: fakeSessionList{gated: []wsm.WorkspaceID{"ws"}},
 			want: WasUp{ColdGate: true}, wantUp: true},
+		{name: "a session in remote control that an earlier build parked", lister: fakeSessionList{
+			sessions: []wsm.Session{{Workspace: "ws", VendorSessionID: "v", Terminal: parked}}, remote: []wsm.WorkspaceID{"ws"}},
+			want: WasUp{Recorded: true, Conversation: true, Live: true, RemoteControl: true, Terminal: parked}, wantUp: true},
+		{name: "a session in remote control with no terminal", lister: fakeSessionList{
+			sessions: []wsm.Session{{Workspace: "ws", VendorSessionID: "v"}}, remote: []wsm.WorkspaceID{"ws"}},
+			want: WasUp{Recorded: true, Conversation: true, Live: true, RemoteControl: true}, wantUp: true},
+		{name: "a workspace in remote control with no conversation", lister: fakeSessionList{
+			sessions: []wsm.Session{{Workspace: "ws"}}, remote: []wsm.WorkspaceID{"ws"}},
+			want: WasUp{Recorded: true, RemoteControl: true}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -266,5 +286,36 @@ func TestOnlyWasUpAnswersTheFactsItSplitBy(t *testing.T) {
 	}
 	if !facts["ws-up"].StartsShim() || facts["ws-gated"].StartsShim() || !facts["ws-gated"].ColdGate {
 		t.Fatalf("facts = %+v, want ws-up live and ws-gated at its gate", facts)
+	}
+}
+
+func TestOnlyWasUpStartsAParkedWorkspaceInRemoteControl(t *testing.T) {
+	// Arrange
+	parked := wsm.Session{Workspace: "ws-remote", VendorSessionID: "v", Terminal: &wsm.SessionTerminal{Kind: wsm.TerminalParked}}
+	ordinaryParked := wsm.Session{Workspace: "ws-parked", VendorSessionID: "v", Terminal: &wsm.SessionTerminal{Kind: wsm.TerminalParked}}
+	lister := fakeSessionList{sessions: []wsm.Session{parked, ordinaryParked}, remote: []wsm.WorkspaceID{"ws-remote"}}
+
+	// Act
+	gotUp, gotLeft, _, err := OnlyWasUp(context.Background(), lister, []wsm.Workspace{{ID: "ws-remote"}, {ID: "ws-parked"}})
+
+	// Assert
+	if err != nil {
+		t.Fatalf("OnlyWasUp: %v", err)
+	}
+	if ids := IDs(gotUp); !slices.Equal(ids, []string{"ws-remote"}) {
+		t.Fatalf("up = %v, want the workspace in remote control, which has no parked form", ids)
+	}
+	if ids := IDs(gotLeft); !slices.Equal(ids, []string{"ws-parked"}) {
+		t.Fatalf("left = %v, want the ordinary parked workspace left as it is", ids)
+	}
+}
+
+func TestOnlyWasUpSplitsNothingWhenARemoteControlModeCannotBeRead(t *testing.T) {
+	// Act
+	up, left, _, err := OnlyWasUp(context.Background(), fakeSessionList{remoteErr: errors.New("locked")}, []wsm.Workspace{{ID: "ws-1"}})
+
+	// Assert
+	if err == nil || up != nil || left != nil {
+		t.Fatalf("OnlyWasUp = %v, %v, %v; want the failure and nothing split", up, left, err)
 	}
 }

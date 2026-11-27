@@ -21,11 +21,18 @@ import (
 // keep-alive, or a cold gate's answer) brings each up. A boot no longer
 // starts every shim it once served.
 
-// SessionLister reads every session record in one read, and every recorded
-// cold gate.
+// A WORKSPACE IN REMOTE CONTROL IS ALWAYS UP (owner ruling, 2026-11-27):
+// claude.ai reaches it only through a live shim, so it has no parked form to be
+// left in, and a boot or a deploy starts the shim of every one that has a
+// conversation, whatever its session record's terminal says (a record an
+// earlier build parked is retired by the start, workspace.retireTerminalRecord).
+
+// SessionLister reads every session record in one read, every recorded cold
+// gate, and a workspace's remote-control mode.
 type SessionLister interface {
 	Sessions(ctx context.Context) ([]wsm.Session, error)
 	ColdGateWorkspaces(ctx context.Context) ([]wsm.WorkspaceID, error)
+	RemoteControl(ctx context.Context, id wsm.WorkspaceID) (wsm.RemoteControl, error)
 }
 
 // WasUp is what the records say of one workspace's shim when the last daemon
@@ -39,8 +46,11 @@ type WasUp struct {
 	// Conversation reports that its session record names a vendor session.
 	Conversation bool
 	// Live reports that a session record of it has a conversation and no
-	// terminal: nothing stood its shim down on purpose.
+	// terminal: nothing stood its shim down on purpose. A workspace in remote
+	// control is live whatever its terminal says.
 	Live bool
+	// RemoteControl reports that the workspace's remote control is on.
+	RemoteControl bool
 	// Terminal is the terminal its session record carries, nil when none
 	// does: why its shim was stood down (a park, a kill) when one was.
 	Terminal *wsm.SessionTerminal
@@ -80,11 +90,12 @@ func RaiseMarkers(raise func(ws wsm.WorkspaceID, underWay bool), up []wsm.Worksp
 // Context states the facts for a record.
 func (w WasUp) Context() dlog.Context {
 	ctx := dlog.Context{
-		"was_up":       w.Up(),
-		"cold_gate":    w.ColdGate,
-		"recorded":     w.Recorded,
-		"conversation": w.Conversation,
-		"live":         w.Live,
+		"was_up":         w.Up(),
+		"cold_gate":      w.ColdGate,
+		"recorded":       w.Recorded,
+		"conversation":   w.Conversation,
+		"live":           w.Live,
+		"remote_control": w.RemoteControl,
 	}
 	if w.Terminal != nil {
 		ctx["terminal"] = w.Terminal.Kind
@@ -129,6 +140,16 @@ func WasUpFacts(ctx context.Context, sessions SessionLister, pending []wsm.Works
 		f.Terminal = s.Terminal
 		f.Live = f.Live || s.Terminal == nil && s.VendorSessionID != ""
 		out[s.Workspace] = f
+	}
+	for _, ws := range pending {
+		remote, err := sessions.RemoteControl(ctx, ws.ID)
+		if err != nil {
+			return nil, fmt.Errorf("bringup: read the remote-control mode of %s to tell whether its shim was up: %w", ws.ID, err)
+		}
+		f := out[ws.ID]
+		f.RemoteControl = remote.On
+		f.Live = f.Live || remote.On && f.Conversation
+		out[ws.ID] = f
 	}
 	return out, nil
 }

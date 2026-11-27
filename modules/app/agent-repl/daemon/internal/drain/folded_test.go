@@ -355,7 +355,7 @@ func TestResumeFoldedResumesNothingForASessionAFoldDoesNotWithhold(t *testing.T)
 			name: "a folded workspace whose session already ended",
 			arrange: func(t *testing.T, f *foldedHarness) ids.WorkspaceID {
 				ws := f.collapsed(t)
-				if err := f.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: "parked", At: instant}); err != nil {
+				if err := f.db.ParkSession(context.Background(), ws, "parked", instant); err != nil {
 					t.Fatalf("SetSessionTerminal: %v", err)
 				}
 				return ws
