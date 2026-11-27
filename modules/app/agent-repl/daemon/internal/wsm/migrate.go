@@ -433,6 +433,10 @@ var migrations = []migration{
 	{To: 225, Name: "tree_wrap_columns", Kind: MigrationAdditive, DDL: treeWrapColumnsDDL},
 	// IT IS ADDITIVE: two nullable columns the previous build never names.
 	{To: 226, Name: "merge_landings_duration_version", Kind: MigrationAdditive, DDL: mergeLandingsDurationVersionDDL},
+	// IT IS ADDITIVE: it clears terminals the previous build reads as a
+	// session that is running, which a build that never parks such a
+	// workspace again starts at its boot (parkedinremotecontrol.go).
+	{To: 227, Name: "retire_parks_in_remote_control", Kind: MigrationAdditive, DDL: retireParksInRemoteControlDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
