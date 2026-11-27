@@ -93,6 +93,7 @@ var unaryResponseTypes = map[string]func() proto.Message{
 	"GatherWorkspaces":           func() proto.Message { return &v1.GatherWorkspacesResponse{} },
 	"GetGatherStatus":            func() proto.Message { return &v1.GetGatherStatusResponse{} },
 	"GetMergeQueueStatus":        func() proto.Message { return &v1.GetMergeQueueStatusResponse{} },
+	"GetMergeQueueSummary":       func() proto.Message { return &v1.GetMergeQueueSummaryResponse{} },
 	"ListMergeLandings":          func() proto.Message { return &v1.ListMergeLandingsResponse{} },
 	"RecordDirectLanding":        func() proto.Message { return &v1.RecordDirectLandingResponse{} },
 	"ParkWorkspace":              func() proto.Message { return &v1.ParkWorkspaceResponse{} },

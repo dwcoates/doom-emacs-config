@@ -622,6 +622,10 @@ func (s *fakeServer) RecordDirectLanding(ctx context.Context, req *connect.Reque
 	return handleUnary[v1.RecordDirectLandingRequest, v1.RecordDirectLandingResponse](ctx, s, "RecordDirectLanding", req.Msg)
 }
 
+func (s *fakeServer) GetMergeQueueSummary(ctx context.Context, req *connect.Request[v1.GetMergeQueueSummaryRequest]) (*connect.Response[v1.GetMergeQueueSummaryResponse], error) {
+	return handleUnary[v1.GetMergeQueueSummaryRequest, v1.GetMergeQueueSummaryResponse](ctx, s, "GetMergeQueueSummary", req.Msg)
+}
+
 func (s *fakeServer) GetMergeQueueStatus(ctx context.Context, req *connect.Request[v1.GetMergeQueueStatusRequest]) (*connect.Response[v1.GetMergeQueueStatusResponse], error) {
 	return handleUnary[v1.GetMergeQueueStatusRequest, v1.GetMergeQueueStatusResponse](ctx, s, "GetMergeQueueStatus", req.Msg)
 }

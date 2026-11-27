@@ -1,0 +1,59 @@
+// endpoint_get_merge_queue_summary.proto — GetMergeQueueSummary: the merge
+// queue's state as PLAIN TEXT an owner reads on a phone while remote-controlling
+// a workspace. AGENT API section. A read.
+//
+// THE DAEMON COMPOSES THE TEXT, so it is assembled in exactly one place: the
+// facts it reads (the queue's status, its pause, its deploy hold, the active
+// merge's rounds and version, the landings, and the metrics store's timings)
+// never leave the daemon, and the CLI only prints what the answer carries.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message GetMergeQueueSummaryRequest {
+  // WHICH queues the summary covers. REQUIRED: a request that names no scope
+  // is malformed (Connect InvalidArgument), so a caller can never reach every
+  // repository by leaving a field out.
+  oneof scope {
+    // One repository's queue.
+    workspace.v1.RepositoryRef repository = 1;
+    // Every registered repository's queue.
+    GetMergeQueueSummaryAllRepositories all = 2;
+  }
+  // The history window, ms, ending now: the merges landed, failed and
+  // evicted, and the timings, are those of the last `window_ms`. REQUIRED,
+  // positive.
+  int64 window_ms = 3;
+}
+
+// Every registered repository. No fields: the arm is the fact.
+message GetMergeQueueSummaryAllRepositories {}
+
+// THE ARM IS THE OUTCOME.
+message GetMergeQueueSummaryResponse {
+  oneof result {
+    GetMergeQueueSummarySuccess success = 1;
+    GetMergeQueueSummaryError error = 2;
+  }
+}
+
+message GetMergeQueueSummarySuccess {
+  // The summary: plain text, one fact per line with a blank line between
+  // every two lines, no table, no markdown. When the metrics store could not
+  // be read, a line says so in place of the figures it holds.
+  string text = 1;
+}
+
+message GetMergeQueueSummaryError {
+  oneof cause {
+    // `repository` names a RepositoryRef the daemon's registry does not hold.
+    GetMergeQueueSummaryUnknownRepository unknown_repository = 1;
+  }
+}
+// Empty: the echoed ref is the only identity involved.
+message GetMergeQueueSummaryUnknownRepository {}

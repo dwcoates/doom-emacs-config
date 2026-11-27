@@ -1042,6 +1042,13 @@ func (s *requestLoggingServer) GetMergeQueueStatus(
 	return serveUnary(s, ctx, "GetMergeQueueStatus", req, s.server.GetMergeQueueStatus)
 }
 
+func (s *requestLoggingServer) GetMergeQueueSummary(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.GetMergeQueueSummaryRequest],
+) (*connect.Response[agentreplv1.GetMergeQueueSummaryResponse], error) {
+	return serveUnary(s, ctx, "GetMergeQueueSummary", req, s.server.GetMergeQueueSummary)
+}
+
 func (s *requestLoggingServer) ListMergeLandings(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.ListMergeLandingsRequest],

@@ -67,6 +67,7 @@ import (
 	"agent-repld/internal/memorypopup"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/mergenotice"
+	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/netstate"
 	"agent-repld/internal/netwatch"
 	"agent-repld/internal/opentabs"
@@ -150,6 +151,19 @@ import (
 // declared in `unwired` and would fail the boot LOUDLY, naming it.
 
 // graphOperation is the operation this file's own records carry.
+// metricsStoreURLEnv names the metrics store's address, as the metrics skill's
+// run.sh reads it.
+const metricsStoreURLEnv = "AGENT_REPL_METRICS_URL"
+
+// metricsStoreURL is where the metrics store listens: GETENV's
+// AGENT_REPL_METRICS_URL, or the store's default address.
+func metricsStoreURL(getenv func(string) string) string {
+	if url := getenv(metricsStoreURLEnv); url != "" {
+		return url
+	}
+	return metricsquery.DefaultURL
+}
+
 const graphOperation = "daemon.cmd.graph"
 
 // opHeadlessBinary is the boot record naming the vendor binary every headless
@@ -2236,6 +2250,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			// THE TEST BARRIER IS SERVED ONLY TO A HARNESS'S DAEMON: the harness
 			// sets the environment, and no real client can come to rely on it.
 			TestBarrier: os.Getenv(testBarrierEnv) == "1",
+			Metrics:     metricsquery.New(metricsStoreURL(os.Getenv)),
 			Instance:    p.Instance,
 			Tests:       scripts,
 			SubagentMakers: subagentmaker.New(subagentmaker.Deps{
