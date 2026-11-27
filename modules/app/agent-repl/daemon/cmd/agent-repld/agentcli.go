@@ -193,7 +193,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"prompt":                 {usage: "prompt [-as-user] [-slack-forward URL] WS TEXT", run: workspacePrompt},
 		"gather":                 {usage: "gather -workspaces A,B,C -prompt TEXT [-as-user]", run: workspaceGather},
 		"gather-status":          {usage: "gather-status GATHER", run: workspaceGatherStatus},
-		"set":                    {usage: "set WS [-backlogged|-shown] [-priority p05|p1|p2|p3|none] [-parent WS|-top-level] [-lands-into WS|main] [-one-shot|-not-one-shot] [-await WS|-not-awaiting] [-name NAME] [-remote-control on|off] [-permission-mode MODE] [-effort low|medium|high|xhigh|max] [-account LOGIN_ROOT] [-default-model M] [-queue-bypass on|off [-context full|compacted|existing|existing-plus-compacted]] [-as-user]", run: workspaceSet},
+		"set":                    {usage: "set WS [-backlogged|-shown] [-priority p05|p1|p2|p3|none] [-parent WS|-top-level] [-lands-into WS|main] [-one-shot|-not-one-shot] [-await WS|-not-awaiting] [-name NAME] [-remote-control on|off] [-tree-wrap auto|COLUMNS] [-permission-mode MODE] [-effort low|medium|high|xhigh|max] [-account LOGIN_ROOT] [-default-model M] [-queue-bypass on|off [-context full|compacted|existing|existing-plus-compacted]] [-as-user]", run: workspaceSet},
 		"summary":                {usage: "summary WS -long LONG_SUMMARY -short SHORT_SUMMARY", run: workspaceSummary},
 		"link":                   {usage: "link WS (-url URL -label TEXT -owned [-announces URL]|-reference | -remove URL | -show URL [-show URL]... | -clear)", run: workspaceLink},
 		"finished":               {usage: "finished WS [-placement back|front|behind=MERGE] [-version-part minor|patch -changelog-line TEXT] [-as-user]", run: workspaceFinished},
@@ -1105,6 +1105,7 @@ func workspaceSet(c *cliCall, args []string) int {
 	notAwaiting := fs.Bool("not-awaiting", false, "clear what the workspace awaits")
 	name := fs.String("name", "", "rename the workspace: its name only, never its branch or directory")
 	remoteControl := fs.String("remote-control", "", "on or off: whether the workspace's session is reachable from claude.ai")
+	treeWrap := fs.String("tree-wrap", "", "auto, or a column count: the width the workspace's numbered response trees wrap to, such as 40 for a phone")
 	queueBypass := fs.String("queue-bypass", "", "on or off: whether the workspace holds its repository's queue bypass mode")
 	bypassContext := fs.String("context", "", "with -queue-bypass on: full, compacted, existing or existing-plus-compacted, how the bypass session gets its context")
 	permissionMode := fs.String("permission-mode", "", "the permission mode the session switches to, one the topbar's picker serves")
@@ -1190,6 +1191,18 @@ func workspaceSet(c *cliCall, args []string) int {
 			resp, err := c.client.UpdateRemoteControlMode(c.ctx, connect.NewRequest(req))
 			return answerDescribed(c, resp, err, func(msg *agentreplv1.UpdateRemoteControlModeResponse) (string, error) {
 				return describeRemoteControlRefusal(named, msg.GetError())
+			})
+		})
+	}
+	if *treeWrap != "" {
+		req, err := treeWrapRequest(ref, *treeWrap)
+		if err != nil {
+			return c.usageFailed("%v", err)
+		}
+		calls = append(calls, func() int {
+			resp, err := c.client.UpdateTreeWrapColumns(c.ctx, connect.NewRequest(req))
+			return answerDescribed(c, resp, err, func(msg *agentreplv1.UpdateTreeWrapColumnsResponse) (string, error) {
+				return describeTreeWrapRefusal(named, msg.GetError())
 			})
 		})
 	}
@@ -1441,6 +1454,24 @@ func remoteControlRequest(ref *workspacev1.WorkspaceRef, text string) (*agentrep
 	default:
 		return nil, fmt.Errorf("-remote-control is on or off, not %q", text)
 	}
+	return req, nil
+}
+
+// treeWrapRequest reads a -tree-wrap flag into the request that sets workspace
+// REF's tree-wrap width: `auto` clears it, and a whole number of columns sets
+// it. The daemon refuses a count outside its range with the range, so the
+// range is the daemon's alone.
+func treeWrapRequest(ref *workspacev1.WorkspaceRef, text string) (*agentreplv1.UpdateTreeWrapColumnsRequest, error) {
+	req := &agentreplv1.UpdateTreeWrapColumnsRequest{Workspace: ref}
+	if text == "auto" {
+		req.Action = &agentreplv1.UpdateTreeWrapColumnsRequest_Clear{Clear: &agentreplv1.UpdateTreeWrapColumnsClear{}}
+		return req, nil
+	}
+	columns, err := strconv.ParseUint(text, 10, 32)
+	if err != nil {
+		return nil, fmt.Errorf("-tree-wrap is auto or a whole number of columns, not %q", text)
+	}
+	req.Action = &agentreplv1.UpdateTreeWrapColumnsRequest_Set{Set: &agentreplv1.UpdateTreeWrapColumnsSet{Columns: uint32(columns)}}
 	return req, nil
 }
 

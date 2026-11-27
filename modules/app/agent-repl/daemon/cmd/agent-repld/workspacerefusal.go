@@ -219,6 +219,24 @@ func describeRemoteControlRefusal(ws string, e *agentreplv1.UpdateRemoteControlM
 	return "", undescribed("the remote control of "+ws, e)
 }
 
+// describeTreeWrapRefusal says in one plain sentence why WS's tree-wrap width
+// was not set. Every UpdateTreeWrapColumnsError arm has its own sentence.
+func describeTreeWrapRefusal(ws string, e *agentreplv1.UpdateTreeWrapColumnsError) (string, error) {
+	switch r := e.GetCause().(type) {
+	case *agentreplv1.UpdateTreeWrapColumnsError_UnknownWorkspace:
+		return sayNoWorkspace(ws), nil
+	case *agentreplv1.UpdateTreeWrapColumnsError_WorkspaceRefMismatch:
+		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
+	case *agentreplv1.UpdateTreeWrapColumnsError_TransferringAway:
+		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "set it again"), nil
+	case *agentreplv1.UpdateTreeWrapColumnsError_NotYetAdopted:
+		return sayNotYetAdopted(ws, "set it again"), nil
+	case *agentreplv1.UpdateTreeWrapColumnsError_InvalidColumns:
+		return fmt.Sprintf("%d columns is outside what a tree wraps to: choose %d to %d, or auto", r.InvalidColumns.GetRequested(), r.InvalidColumns.GetMinimum(), r.InvalidColumns.GetMaximum()), nil
+	}
+	return "", undescribed("the tree-wrap width of "+ws, e)
+}
+
 // describeQueueBypassRefusal says in one plain sentence why WS's queue bypass
 // mode was not set. Every UpdateQueueBypassModeError arm has its own
 // sentence.

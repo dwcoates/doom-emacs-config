@@ -43,7 +43,11 @@ type fakeDB struct {
 	mediatorRepo    wsm.RepoKey
 	mediatorErr     error
 	productionPause wsm.ProductionPause
-	pauseErr        error
+	// treeWrap is the workspace's tree-wrap width, 0 for none; treeWrapErr
+	// fails its read.
+	treeWrap    uint32
+	treeWrapErr error
+	pauseErr    error
 	// claimed maps an idempotency key to the claim standing on it. It is the
 	// DURABLE state: a subject simulates a restart by building a second
 	// handler over the same fakeDB.
@@ -173,6 +177,13 @@ func (d *fakeDB) StandingMediatorRepoOf(_ context.Context, role wsm.MediatorRole
 		return "", false, nil
 	}
 	return d.mediatorRepo, true, nil
+}
+
+// TreeWrapColumns answers treeWrap, unset when zero; treeWrapErr fails it.
+func (d *fakeDB) TreeWrapColumns(context.Context, wsm.WorkspaceID) (uint32, bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.treeWrap, d.treeWrap != 0, d.treeWrapErr
 }
 
 // ProductionPauseOf answers productionPause; pauseErr fails it.
@@ -501,12 +512,15 @@ const renameBriefText = "<!-- used by: test; placeholders: {{name}} -->\nrenamed
 // productionPausedBriefText is the test corpus's production-paused brief.
 const productionPausedBriefText = "<!-- used by: test; placeholders: {{since}} -->\npaused since: {{since}}\n"
 
+// treeWrapBriefText is the test corpus's tree-wrap-width brief.
+const treeWrapBriefText = "<!-- used by: test; placeholders: {{columns}} -->\ntrees at {{columns}} columns\n"
+
 // contextSummaryBriefDir is a briefs directory holding the context summary's
 // brief and the revisions-told brief.
 func contextSummaryBriefDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for name, text := range map[string]string{BriefContextSummary: contextSummaryBriefText, BriefRevisionsTold: revisionsBriefText, BriefRenameTold: renameBriefText, BriefProductionPaused: productionPausedBriefText} {
+	for name, text := range map[string]string{BriefContextSummary: contextSummaryBriefText, BriefRevisionsTold: revisionsBriefText, BriefRenameTold: renameBriefText, BriefProductionPaused: productionPausedBriefText, BriefTreeWrapWidth: treeWrapBriefText} {
 		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(text), 0o600); err != nil {
 			t.Fatalf("write the %s brief: %v", name, err)
 		}

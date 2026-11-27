@@ -59,6 +59,7 @@ import { drawTopbarPermissionModePicker } from "./permission-mode.js";
 import { drawTopbarPersistentWifi } from "./persistent-wifi.js";
 import { drawTopbarProductionChecks } from "./production-checks.js";
 import { drawTopbarRemoteControl } from "./remote-control.js";
+import { drawTopbarTreeWrap } from "./tree-wrap.js";
 import { drawTopbarQueueBypass } from "./queue-bypass.js";
 import { bindAccountReveal } from "./account.js";
 import type { FocusLeft } from "../focus-left.js";
@@ -246,6 +247,8 @@ export function drawTopbarView(u: TopbarView, tc: TopbarContext): HTMLElement {
   const status = drawChipRun("topbar-status", [
     // THE QUEUE-BYPASS CHIP OPENS THE STRIP, on a personal account only.
     ...(u.queueBypass !== undefined ? [drawTopbarQueueBypass(u.queueBypass, tc)] : []),
+    // THE TREE-WRAP SELECTOR sits left of the remote-control chip it serves.
+    drawTopbarTreeWrap(requireMessage(u.treeWrap, "TopbarView.treeWrap"), tc),
     drawTopbarRemoteControl(requireMessage(u.remoteControl, "TopbarView.remoteControl"), tc),
     drawTopbarPersistentWifi(requireMessage(u.persistentWifi, "TopbarView.persistentWifi"), tc),
     // THE PRODUCTION-CHECKS CHIP CLOSES THE RUN, right of the wifi chip, in

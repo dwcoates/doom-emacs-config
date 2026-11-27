@@ -94,6 +94,10 @@ type Naming struct {
 	// fact too, and riding the naming makes the chip as ready as the strip
 	// (remotecontrol.go).
 	RemoteControl bool
+	// TreeWrapColumns is the width the workspace's response trees wrap to
+	// (wsm.TreeWrapColumns), which the tree-wrap selector draws; nil when
+	// none is set (treewrap.go).
+	TreeWrapColumns *uint32
 	// QueueBypass is the workspace's queue-bypass chip standing, which the
 	// chip draws (queuebypass.go). The zero value is a chip not offered.
 	QueueBypass QueueBypass
@@ -192,6 +196,11 @@ type Resolver interface {
 	// draws (TopbarRemoteControl), leaving the rest of the naming as it is.
 	// Its sole producer is the fleet, on every UpdateRemoteControlMode.
 	SetRemoteControl(ws ids.WorkspaceID, on bool)
+	// SetTreeWrapColumns replaces the workspace's tree-wrap width the selector
+	// draws (TopbarTreeWrap), leaving the rest of the naming as it is; nil is
+	// no width. Its sole producer is the workspace verbs, on every
+	// UpdateTreeWrapColumns.
+	SetTreeWrapColumns(ws ids.WorkspaceID, columns *uint32)
 	// SetQueueBypass replaces the workspace's queue-bypass chip standing,
 	// leaving the rest of the naming as it is. Its sole producer is the
 	// workspace verbs, on every UpdateQueueBypassMode, for every workspace of

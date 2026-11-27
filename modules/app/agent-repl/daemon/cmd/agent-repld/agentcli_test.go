@@ -70,6 +70,8 @@ type cliClient struct {
 	remote *agentreplv1.UpdateRemoteControlModeResponse
 	// topbar answers the topbar setters (topbarsettings_test.go), a success when a field is nil.
 	topbar topbarAnswers
+	// treeWrap answers UpdateTreeWrapColumns, a success when nil.
+	treeWrap *agentreplv1.UpdateTreeWrapColumnsResponse
 	// prompted answers SubmitPrompt, an empty answer when nil.
 	prompted *agentreplv1.SubmitPromptResponse
 	// closed answers CloseWorkspace and withdrawn WithdrawWorkspaceClose,
@@ -1156,6 +1158,17 @@ func (c *cliClient) UpdateRemoteControlMode(_ context.Context, req *connect.Requ
 		Success: &agentreplv1.UpdateRemoteControlModeSuccess{On: req.Msg.GetOn() != nil}}}), nil
 }
 
+func (c *cliClient) UpdateTreeWrapColumns(_ context.Context, req *connect.Request[agentreplv1.UpdateTreeWrapColumnsRequest]) (*connect.Response[agentreplv1.UpdateTreeWrapColumnsResponse], error) {
+	if err := c.record(req.Msg); err != nil {
+		return nil, err
+	}
+	if c.treeWrap != nil {
+		return connect.NewResponse(c.treeWrap), nil
+	}
+	return connect.NewResponse(&agentreplv1.UpdateTreeWrapColumnsResponse{Result: &agentreplv1.UpdateTreeWrapColumnsResponse_Success{
+		Success: &agentreplv1.UpdateTreeWrapColumnsSuccess{Standing: &agentreplv1.UpdateTreeWrapColumnsSuccess_Auto{Auto: &agentreplv1.UpdateTreeWrapColumnsStandingAuto{}}}}}), nil
+}
+
 func (c *cliClient) UpdateQueueBypassMode(_ context.Context, req *connect.Request[agentreplv1.UpdateQueueBypassModeRequest]) (*connect.Response[agentreplv1.UpdateQueueBypassModeResponse], error) {
 	if err := c.record(req.Msg); err != nil {
 		return nil, err
@@ -1350,6 +1363,80 @@ func TestSetRemoteControlDryRunSendsNothing(t *testing.T) {
 	}
 	if f.out.Len() != 0 {
 		t.Errorf("printed %q, want no answer from a request that was never sent", f.out.String())
+	}
+}
+
+func TestSetTreeWrapSendsTheWidthForTheNamedWorkspace(t *testing.T) {
+	tests := []struct {
+		name        string
+		ws          string
+		value       string
+		wantID      string
+		wantColumns uint32
+		wantClear   bool
+	}{
+		{name: "another workspace by its name, a phone width", ws: "peer", value: "40", wantID: "ws-peer", wantColumns: 40},
+		{name: "the calling workspace, as here", ws: "here", value: "60", wantID: "ws-caller", wantColumns: 60},
+		{name: "auto clears the width", ws: "peer", value: "auto", wantID: "ws-peer", wantClear: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, "set", tt.ws, "-tree-wrap", tt.value)
+
+			// Assert
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+			}
+			req := only[*agentreplv1.UpdateTreeWrapColumnsRequest](t, f)
+			if req.GetWorkspace().GetId() != tt.wantID || (req.GetClear() != nil) != tt.wantClear || req.GetSet().GetColumns() != tt.wantColumns {
+				t.Errorf("request = %v, want %s set to %s", req, tt.wantID, tt.value)
+			}
+		})
+	}
+}
+
+func TestSetTreeWrapRefusesAValueItDoesNotKnow(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{name: "words", value: "narrow"},
+		{name: "a negative count", value: "-40"},
+		{name: "a fraction", value: "40.5"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, "set", "peer", "-tree-wrap="+tt.value)
+
+			// Assert
+			if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), "-tree-wrap is auto or a whole number of columns") {
+				t.Fatalf("exit %d, requests %v, stderr %q; want a usage failure and nothing sent", code, f.client.requests, f.errOut.String())
+			}
+		})
+	}
+}
+
+func TestSetTreeWrapPrintsTheDaemonsRangeRefusal(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.treeWrap = &agentreplv1.UpdateTreeWrapColumnsResponse{Result: &agentreplv1.UpdateTreeWrapColumnsResponse_Error{
+		Error: &agentreplv1.UpdateTreeWrapColumnsError{Cause: &agentreplv1.UpdateTreeWrapColumnsError_InvalidColumns{
+			InvalidColumns: &agentreplv1.UpdateTreeWrapColumnsInvalidColumns{Requested: 5, Minimum: 20, Maximum: 200}}}}}
+
+	// Act
+	code := f.run(workspaceNoun, "set", "peer", "-tree-wrap", "5")
+
+	// Assert
+	if code != exitRefused || !strings.Contains(f.out.String(), "invalidColumns") {
+		t.Fatalf("exit %d, printed %q; want exit %d and the range refusal printed", code, f.out.String(), exitRefused)
 	}
 }
 

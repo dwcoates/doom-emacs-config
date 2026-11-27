@@ -118,6 +118,26 @@ func TestDefaultSelectWorkspaceIsSuccess(t *testing.T) {
 	}
 }
 
+func TestDefaultUpdateTreeWrapColumnsIsSuccess(t *testing.T) {
+	// Arrange.
+	_, baseURL := newTestServer(t)
+	client := newTestClient(t, baseURL)
+
+	// Act.
+	resp, err := client.UpdateTreeWrapColumns(context.Background(),
+		connect.NewRequest(&agentreplv1.UpdateTreeWrapColumnsRequest{
+			Workspace: &workspaceRef,
+			Action:    &agentreplv1.UpdateTreeWrapColumnsRequest_Clear{Clear: &agentreplv1.UpdateTreeWrapColumnsClear{}}}))
+	if err != nil {
+		t.Fatalf("UpdateTreeWrapColumns: %v", err)
+	}
+
+	// Assert: the default is the success arm.
+	if resp.Msg.GetSuccess() == nil {
+		t.Fatalf("UpdateTreeWrapColumns default is %v, want the success arm", resp.Msg)
+	}
+}
+
 func TestDefaultUpdateRemoteControlModeIsSuccess(t *testing.T) {
 	// Arrange.
 	_, baseURL := newTestServer(t)

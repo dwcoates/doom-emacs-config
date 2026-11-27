@@ -762,6 +762,13 @@ type fakeVerbs struct {
 	setEffort    conversationv1.AgentEffortLevel
 	setEffortErr error
 
+	// treeWrapAsks is every UpdateTreeWrapColumns width (nil is a clear),
+	// treeWrapWorkspaces the workspace each was asked of, answered with
+	// treeWrapErr.
+	treeWrapAsks       []*uint32
+	treeWrapWorkspaces []ids.WorkspaceID
+	treeWrapErr        error
+
 	// remoteChanges is every UpdateRemoteControlMode change, answered with
 	// remoteOn and remoteErr.
 	remoteChanges []wsm.RemoteControlChange
@@ -937,6 +944,14 @@ func (f *fakeVerbs) RunCreate(ctx context.Context, ticket *workspace.CreateTicke
 		return wsm.Workspace{}, &workspace.NetworkWaitError{ID: f.createHeld, Evidence: netstate.EvidenceFaultOpen}
 	}
 	return f.Create(ctx, spec)
+}
+
+// UpdateTreeWrapColumns records the width asked (nil is a clear) and answers
+// treeWrapErr.
+func (f *fakeVerbs) UpdateTreeWrapColumns(_ context.Context, ws ids.WorkspaceID, columns *uint32) error {
+	f.treeWrapAsks = append(f.treeWrapAsks, columns)
+	f.treeWrapWorkspaces = append(f.treeWrapWorkspaces, ws)
+	return f.treeWrapErr
 }
 
 func (f *fakeVerbs) UpdateRemoteControlMode(_ context.Context, ws ids.WorkspaceID, change wsm.RemoteControlChange) (bool, error) {

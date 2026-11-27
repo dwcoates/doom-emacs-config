@@ -684,6 +684,13 @@ func (s *requestLoggingServer) UpdatePersistentWifiMode(
 	return serveUnary(s, ctx, "UpdatePersistentWifiMode", req, s.server.UpdatePersistentWifiMode)
 }
 
+func (s *requestLoggingServer) UpdateTreeWrapColumns(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.UpdateTreeWrapColumnsRequest],
+) (*connect.Response[agentreplv1.UpdateTreeWrapColumnsResponse], error) {
+	return serveUnary(s, ctx, "UpdateTreeWrapColumns", req, s.server.UpdateTreeWrapColumns)
+}
+
 func (s *requestLoggingServer) UpdateRemoteControlMode(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.UpdateRemoteControlModeRequest],

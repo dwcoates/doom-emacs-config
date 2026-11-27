@@ -32,6 +32,7 @@ import {
 } from "../metaprompt-tree.js";
 import { computedPx, pageResizeObserver, placeChildren, queryAll, scrollbarWidthPx } from "../dom.js";
 import { onDiscard, stopTicking } from "../feed/ticking.js";
+import { onTreeWrapColumnsChanged, treeWrapColumns } from "../tree-wrap.js";
 import { entryTreeHtml } from "../feed/entry-tree.js";
 import { RESPONSE_RUN_CLASS } from "../feed/response-run.js";
 import { applyTextReveal, clearTextReveal, fullTextOf, type RevealWindow } from "./text-reveal.js";
@@ -225,6 +226,48 @@ export function measureTreeWidth(body: HTMLElement): number {
     context,
   });
   return widthPx;
+}
+
+/**
+ * COLUMNS columns in px, as a tree draws them: the width of an inline box set
+ * to `COLUMNS ch` in the rails' face (`TREE_RAILS_CLASS`), the monospace face
+ * whose characters the wrapper counts as columns. It is measured off the page,
+ * never assumed, at the feed text scale the tree is drawn at; a box that
+ * measures no width is `unmeasurable`.
+ */
+export function columnsPx(body: HTMLElement, columns: number): number {
+  const probe = body.ownerDocument.createElement("div");
+  probe.className = `${TREE_CLASS} ${TREE_MEASURE_CLASS}`;
+  probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:-9999px;top:0;";
+  probe.style.setProperty(FEED_TEXT_SCALE_PROPERTY, String(feedTextScaleToMeasure(body.ownerDocument)));
+  const span = body.ownerDocument.createElement("span");
+  span.className = TREE_RAILS_CLASS;
+  span.style.cssText = `display:inline-block;width:${columns}ch;`;
+  probe.append(span);
+  body.appendChild(probe);
+  const px = span.getBoundingClientRect().width;
+  probe.remove();
+  if (!(px > 0)) unmeasurable("the tree-wrap columns measured no width", { columns, width_px: px });
+  return Math.floor(px);
+}
+
+/**
+ * The budget a tree in BODY wraps to: the bubble's measured room, narrowed to
+ * the workspace's tree-wrap columns when one is set (src/tree-wrap.ts). The
+ * setting is a ceiling, so a width wider than the bubble changes nothing.
+ */
+export function treeBudgetPx(body: HTMLElement): number {
+  const measured = measureTreeWidth(body);
+  const columns = treeWrapColumns();
+  if (columns === null) return measured;
+  const capped = columnsPx(body, columns);
+  if (capped < 1) unmeasurable("the tree-wrap columns leave no pixel", { columns, width_px: capped });
+  const budget = Math.min(measured, capped);
+  log.debug("narrowed a metaprompt tree's budget to the workspace's tree-wrap columns", {
+    operation: "bubble.body.tree-wrap-budget",
+    context: { columns, measured_px: measured, capped_px: capped, budget_px: budget },
+  });
+  return budget;
 }
 
 /**
@@ -672,7 +715,7 @@ function armPainter(body: BubbleBody): Painter {
   const measureIn =
     (slot: HTMLElement): TreeMeasureOf =>
     (opensFirstLine) => {
-      budgetPx ??= measureTreeWidth(body);
+      budgetPx ??= treeBudgetPx(body);
       const room = opensFirstLine ? slotRooms.get(slot) : undefined;
       return treeMeasure(body, budgetPx, room === undefined ? budgetPx : firstLineBudgetPx(body, budgetPx, room));
     };
@@ -739,7 +782,7 @@ function armPainter(body: BubbleBody): Painter {
       paint();
       return;
     }
-    const next = measureTreeWidth(body);
+    const next = treeBudgetPx(body);
     if (next === budgetPx) return;
     budgetPx = next;
     draw(slots());
@@ -754,6 +797,10 @@ function armPainter(body: BubbleBody): Painter {
     if (needsWidth()) paint();
   });
   onDiscard(body, stopRescale);
+  // THE WORKSPACE'S TREE-WRAP WIDTH MOVING re-wraps every tree the body draws,
+  // at the budget the new setting gives (rewrap re-measures and redraws only
+  // when that budget moved).
+  onDiscard(body, onTreeWrapColumnsChanged(() => rewrap()));
 
   return { paint };
 }

@@ -256,6 +256,9 @@ const (
 	// AgentReplUpdateRemoteControlModeProcedure is the fully-qualified name of the AgentRepl's
 	// UpdateRemoteControlMode RPC.
 	AgentReplUpdateRemoteControlModeProcedure = "/agentrepl.v1.AgentRepl/UpdateRemoteControlMode"
+	// AgentReplUpdateTreeWrapColumnsProcedure is the fully-qualified name of the AgentRepl's
+	// UpdateTreeWrapColumns RPC.
+	AgentReplUpdateTreeWrapColumnsProcedure = "/agentrepl.v1.AgentRepl/UpdateTreeWrapColumns"
 	// AgentReplUpdateQueueBypassModeProcedure is the fully-qualified name of the AgentRepl's
 	// UpdateQueueBypassMode RPC.
 	AgentReplUpdateQueueBypassModeProcedure = "/agentrepl.v1.AgentRepl/UpdateQueueBypassMode"
@@ -614,6 +617,7 @@ var (
 	agentReplSetDefaultModelMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("SetDefaultModel")
 	agentReplSetEffortMethodDescriptor                          = agentReplServiceDescriptor.Methods().ByName("SetEffort")
 	agentReplUpdateRemoteControlModeMethodDescriptor            = agentReplServiceDescriptor.Methods().ByName("UpdateRemoteControlMode")
+	agentReplUpdateTreeWrapColumnsMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("UpdateTreeWrapColumns")
 	agentReplUpdateQueueBypassModeMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("UpdateQueueBypassMode")
 	agentReplSetPermissionModeMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("SetPermissionMode")
 	agentReplSelectAccountMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("SelectAccount")
@@ -960,6 +964,10 @@ type AgentReplClient interface {
 	// Turn a workspace's remote control (its session reachable from claude.ai)
 	// on, off, or over. See endpoint_update_remote_control_mode.proto.
 	UpdateRemoteControlMode(context.Context, *connect.Request[v1.UpdateRemoteControlModeRequest]) (*connect.Response[v1.UpdateRemoteControlModeResponse], error)
+	// Set or clear the column width the workspace's numbered response trees
+	// are wrapped to. The topbar's tree-wrap selector sends `set` and `clear`.
+	// See endpoint_update_tree_wrap_columns.proto.
+	UpdateTreeWrapColumns(context.Context, *connect.Request[v1.UpdateTreeWrapColumnsRequest]) (*connect.Response[v1.UpdateTreeWrapColumnsResponse], error)
 	// Take or release the workspace's queue bypass mode: a personal-account
 	// workspace lands straight on its repository's main branch, with the
 	// repository's merge queue paused while the holder works and let through
@@ -1799,6 +1807,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(agentReplUpdateRemoteControlModeMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		updateTreeWrapColumns: connect.NewClient[v1.UpdateTreeWrapColumnsRequest, v1.UpdateTreeWrapColumnsResponse](
+			httpClient,
+			baseURL+AgentReplUpdateTreeWrapColumnsProcedure,
+			connect.WithSchema(agentReplUpdateTreeWrapColumnsMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 		updateQueueBypassMode: connect.NewClient[v1.UpdateQueueBypassModeRequest, v1.UpdateQueueBypassModeResponse](
 			httpClient,
 			baseURL+AgentReplUpdateQueueBypassModeProcedure,
@@ -2496,6 +2510,7 @@ type agentReplClient struct {
 	setDefaultModel                    *connect.Client[v1.SetDefaultModelRequest, v1.SetDefaultModelResponse]
 	setEffort                          *connect.Client[v1.SetEffortRequest, v1.SetEffortResponse]
 	updateRemoteControlMode            *connect.Client[v1.UpdateRemoteControlModeRequest, v1.UpdateRemoteControlModeResponse]
+	updateTreeWrapColumns              *connect.Client[v1.UpdateTreeWrapColumnsRequest, v1.UpdateTreeWrapColumnsResponse]
 	updateQueueBypassMode              *connect.Client[v1.UpdateQueueBypassModeRequest, v1.UpdateQueueBypassModeResponse]
 	setPermissionMode                  *connect.Client[v1.SetPermissionModeRequest, v1.SetPermissionModeResponse]
 	selectAccount                      *connect.Client[v1.SelectAccountRequest, v1.SelectAccountResponse]
@@ -2990,6 +3005,11 @@ func (c *agentReplClient) SetEffort(ctx context.Context, req *connect.Request[v1
 // UpdateRemoteControlMode calls agentrepl.v1.AgentRepl.UpdateRemoteControlMode.
 func (c *agentReplClient) UpdateRemoteControlMode(ctx context.Context, req *connect.Request[v1.UpdateRemoteControlModeRequest]) (*connect.Response[v1.UpdateRemoteControlModeResponse], error) {
 	return c.updateRemoteControlMode.CallUnary(ctx, req)
+}
+
+// UpdateTreeWrapColumns calls agentrepl.v1.AgentRepl.UpdateTreeWrapColumns.
+func (c *agentReplClient) UpdateTreeWrapColumns(ctx context.Context, req *connect.Request[v1.UpdateTreeWrapColumnsRequest]) (*connect.Response[v1.UpdateTreeWrapColumnsResponse], error) {
+	return c.updateTreeWrapColumns.CallUnary(ctx, req)
 }
 
 // UpdateQueueBypassMode calls agentrepl.v1.AgentRepl.UpdateQueueBypassMode.
@@ -3733,6 +3753,10 @@ type AgentReplHandler interface {
 	// Turn a workspace's remote control (its session reachable from claude.ai)
 	// on, off, or over. See endpoint_update_remote_control_mode.proto.
 	UpdateRemoteControlMode(context.Context, *connect.Request[v1.UpdateRemoteControlModeRequest]) (*connect.Response[v1.UpdateRemoteControlModeResponse], error)
+	// Set or clear the column width the workspace's numbered response trees
+	// are wrapped to. The topbar's tree-wrap selector sends `set` and `clear`.
+	// See endpoint_update_tree_wrap_columns.proto.
+	UpdateTreeWrapColumns(context.Context, *connect.Request[v1.UpdateTreeWrapColumnsRequest]) (*connect.Response[v1.UpdateTreeWrapColumnsResponse], error)
 	// Take or release the workspace's queue bypass mode: a personal-account
 	// workspace lands straight on its repository's main branch, with the
 	// repository's merge queue paused while the holder works and let through
@@ -4568,6 +4592,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(agentReplUpdateRemoteControlModeMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentReplUpdateTreeWrapColumnsHandler := connect.NewUnaryHandler(
+		AgentReplUpdateTreeWrapColumnsProcedure,
+		svc.UpdateTreeWrapColumns,
+		connect.WithSchema(agentReplUpdateTreeWrapColumnsMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentReplUpdateQueueBypassModeHandler := connect.NewUnaryHandler(
 		AgentReplUpdateQueueBypassModeProcedure,
 		svc.UpdateQueueBypassMode,
@@ -5341,6 +5371,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplSetEffortHandler.ServeHTTP(w, r)
 		case AgentReplUpdateRemoteControlModeProcedure:
 			agentReplUpdateRemoteControlModeHandler.ServeHTTP(w, r)
+		case AgentReplUpdateTreeWrapColumnsProcedure:
+			agentReplUpdateTreeWrapColumnsHandler.ServeHTTP(w, r)
 		case AgentReplUpdateQueueBypassModeProcedure:
 			agentReplUpdateQueueBypassModeHandler.ServeHTTP(w, r)
 		case AgentReplSetPermissionModeProcedure:
@@ -5862,6 +5894,10 @@ func (UnimplementedAgentReplHandler) SetEffort(context.Context, *connect.Request
 
 func (UnimplementedAgentReplHandler) UpdateRemoteControlMode(context.Context, *connect.Request[v1.UpdateRemoteControlModeRequest]) (*connect.Response[v1.UpdateRemoteControlModeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.UpdateRemoteControlMode is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) UpdateTreeWrapColumns(context.Context, *connect.Request[v1.UpdateTreeWrapColumnsRequest]) (*connect.Response[v1.UpdateTreeWrapColumnsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.UpdateTreeWrapColumns is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) UpdateQueueBypassMode(context.Context, *connect.Request[v1.UpdateQueueBypassModeRequest]) (*connect.Response[v1.UpdateQueueBypassModeResponse], error) {

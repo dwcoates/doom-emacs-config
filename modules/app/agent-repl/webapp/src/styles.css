@@ -10536,3 +10536,40 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .feed-margin-stamp[data-shown] {
   opacity: 1;
 }
+
+/* THE TREE-WRAP SELECTOR (src/topbar/tree-wrap.ts) wears the quiet button
+   treatment of the strip's other selectors, in a rule of its own so the shared
+   groups above stay exactly the controls they name. */
+.topbar-tree-wrap-button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding-block: 0.15rem;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.topbar-tree-wrap-button:hover {
+  border-color: var(--border);
+  color: var(--fg);
+}
+.topbar-tree-wrap-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+}
+.topbar-tree-wrap-option:hover,
+.topbar-tree-wrap-option[data-current] {
+  background: var(--border);
+  color: var(--fg);
+}

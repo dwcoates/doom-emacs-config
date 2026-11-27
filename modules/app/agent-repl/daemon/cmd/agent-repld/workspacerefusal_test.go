@@ -197,6 +197,7 @@ var workspaceSettingRefusals = func() []describedRefusal {
 	priority := &agentreplv1.SetWorkspacePriorityError{}
 	name := &agentreplv1.SetWorkspaceNameError{}
 	remote := &agentreplv1.UpdateRemoteControlModeError{}
+	treeWrap := &agentreplv1.UpdateTreeWrapColumnsError{}
 	bypass := &agentreplv1.UpdateQueueBypassModeError{}
 	correspondence := &agentreplv1.SetWorkspaceCorrespondenceError{}
 	summary := &agentreplv1.SetWorkspaceSummaryError{}
@@ -250,6 +251,13 @@ var workspaceSettingRefusals = func() []describedRefusal {
 					want: "the vendor refused ws's remote-control bridge (no bridge); the mode is still recorded as asked, and the refusal rides its warning strip"}),
 			describe: func(e proto.Message) (string, error) {
 				return describeRemoteControlRefusal("ws", e.(*agentreplv1.UpdateRemoteControlModeError))
+			}},
+		{name: "tree wrap", empty: treeWrap, oneof: "cause",
+			cases: append(sharedWorkspaceCases(treeWrap, "set it again", theFourWorkspaceArms...),
+				refusalCase{name: "invalid_columns", err: armedWith(treeWrap, "invalid_columns", map[string]any{"requested": uint32(5), "minimum": uint32(20), "maximum": uint32(200)}),
+					want: "5 columns is outside what a tree wraps to: choose 20 to 200, or auto"}),
+			describe: func(e proto.Message) (string, error) {
+				return describeTreeWrapRefusal("ws", e.(*agentreplv1.UpdateTreeWrapColumnsError))
 			}},
 		{name: "queue bypass", empty: bypass, oneof: "cause",
 			cases: append(sharedWorkspaceCases(bypass, "set it again", "unknown_workspace", "workspace_ref_mismatch", "transferring_away"),

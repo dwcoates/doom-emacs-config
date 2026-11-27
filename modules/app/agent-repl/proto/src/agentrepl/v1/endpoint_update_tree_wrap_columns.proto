@@ -1,0 +1,110 @@
+// endpoint_update_tree_wrap_columns.proto — UpdateTreeWrapColumns: set or clear
+// the column width a workspace's numbered response trees are wrapped to.
+//
+// The numbered MECE trees an agent writes (the "1 ... / ├── 1.1 ..." trees of
+// the metaprompt's TLDR spec) arrive UNWRAPPED, one physical line per branch,
+// and the webapp wraps each branch too wide for its room onto continuation
+// lines (webapp/src/metaprompt-tree.ts). By default the room is the width the
+// bubble measures from its own cap. A workspace remote-controlled from a
+// phone wants a narrower room than the editor's bubble gives, so this setting
+// narrows it to a column count.
+//
+// THE SETTING IS THE DAEMON'S, PERSISTED PER WORKSPACE, because remote control
+// is per workspace: one workspace is read on a phone while another is read at
+// the desk. UNSET is the default and means the bubble's own measured width.
+//
+// A SET WIDTH IS A CEILING, NEVER A FLOOR. A tree is wrapped to the smaller of
+// the bubble's measured room and the set columns, so a width wider than the
+// bubble draws changes nothing.
+//
+// THE AGENT SEES THE SETTING. While a width is set, every prompt that carries a
+// workspace note (a user's or another workspace's agent's prompt to the main
+// agent) closes with a note stating it, so the agent can write its trees for
+// that width.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message UpdateTreeWrapColumnsRequest {
+  workspace.v1.WorkspaceRef workspace = 1;
+  // What the request does to the setting. The set arm is the action.
+  oneof action {
+    // Wrap the workspace's trees to a column count.
+    UpdateTreeWrapColumnsSet set = 2;
+    // Drop the setting: trees wrap to the bubble's own measured width again.
+    UpdateTreeWrapColumnsClear clear = 3;
+  }
+}
+
+// Wrap to COLUMNS columns. It must be within the range the daemon accepts
+// (UpdateTreeWrapColumnsInvalidColumns names it); a request outside it is
+// refused and leaves the setting as it was.
+message UpdateTreeWrapColumnsSet {
+  // The columns a tree line may span, counting a double-width character such
+  // as an emoji as two, as the wrapper does.
+  uint32 columns = 1;
+}
+
+// Drop the setting.
+message UpdateTreeWrapColumnsClear {}
+
+message UpdateTreeWrapColumnsResponse {
+  oneof result {
+    UpdateTreeWrapColumnsSuccess success = 1;
+    UpdateTreeWrapColumnsError error = 2;
+  }
+}
+
+// The setting is recorded and published to the workspace's pages.
+message UpdateTreeWrapColumnsSuccess {
+  // The setting the request left.
+  oneof standing {
+    // No width is set: trees wrap to the bubble's own measured width.
+    UpdateTreeWrapColumnsStandingAuto auto = 1;
+    // Trees wrap to a column count.
+    UpdateTreeWrapColumnsStandingColumns columns = 2;
+  }
+}
+message UpdateTreeWrapColumnsStandingAuto {}
+message UpdateTreeWrapColumnsStandingColumns {
+  // The columns the workspace's trees are wrapped to.
+  uint32 columns = 1;
+}
+
+message UpdateTreeWrapColumnsError {
+  oneof cause {
+    UpdateTreeWrapColumnsUnknownWorkspace unknown_workspace = 1;
+    UpdateTreeWrapColumnsWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    UpdateTreeWrapColumnsTransferringAway transferring_away = 3;
+    UpdateTreeWrapColumnsNotYetAdopted not_yet_adopted = 4;
+    // The requested columns are outside the accepted range. The setting is
+    // unchanged.
+    UpdateTreeWrapColumnsInvalidColumns invalid_columns = 5;
+  }
+}
+message UpdateTreeWrapColumnsUnknownWorkspace {}
+message UpdateTreeWrapColumnsWorkspaceRefMismatch {
+  string registry_dir = 1;
+}
+message UpdateTreeWrapColumnsTransferringAway {
+  string address = 1;
+}
+message UpdateTreeWrapColumnsNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it, as for every per-workspace rpc. UNSET when no
+  // live daemon serves the workspace.
+  optional string address = 1;
+}
+message UpdateTreeWrapColumnsInvalidColumns {
+  // The columns the request asked for.
+  uint32 requested = 1;
+  // The fewest columns accepted, inclusive.
+  uint32 minimum = 2;
+  // The most columns accepted, inclusive.
+  uint32 maximum = 3;
+}

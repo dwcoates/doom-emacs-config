@@ -167,6 +167,7 @@ import "agentrepl/v1/endpoint_update_held_prompt.proto";
 import "agentrepl/v1/endpoint_update_merge_queue.proto";
 import "agentrepl/v1/endpoint_update_persistent_wifi_mode.proto";
 import "agentrepl/v1/endpoint_update_remote_control_mode.proto";
+import "agentrepl/v1/endpoint_update_tree_wrap_columns.proto";
 import "agentrepl/v1/endpoint_update_queue_bypass_mode.proto";
 import "agentrepl/v1/endpoint_update_question_draft.proto";
 import "agentrepl/v1/endpoint_update_shutdown_schedule.proto";
@@ -512,6 +513,10 @@ service AgentRepl {
   // Turn a workspace's remote control (its session reachable from claude.ai)
   // on, off, or over. See endpoint_update_remote_control_mode.proto.
   rpc UpdateRemoteControlMode(UpdateRemoteControlModeRequest) returns (UpdateRemoteControlModeResponse);
+  // Set or clear the column width the workspace's numbered response trees
+  // are wrapped to. The topbar's tree-wrap selector sends `set` and `clear`.
+  // See endpoint_update_tree_wrap_columns.proto.
+  rpc UpdateTreeWrapColumns(UpdateTreeWrapColumnsRequest) returns (UpdateTreeWrapColumnsResponse);
   // Take or release the workspace's queue bypass mode: a personal-account
   // workspace lands straight on its repository's main branch, with the
   // repository's merge queue paused while the holder works and let through

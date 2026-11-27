@@ -2422,6 +2422,7 @@ export function topbarView(init?: TopbarInit): TopbarView {
               began: { case: init.agentReplSession.began, value: {} },
             },
     },
+    treeWrap: { width: { case: "auto", value: {} }, options: [{ columns: 40 }, { columns: 60 }], tooltip: { text: "tree wrap auto" } },
     remoteControl: {
       mode: { case: "off", value: {} },
       tooltip: { text: "remote control off: this session is not reachable from claude.ai" },
