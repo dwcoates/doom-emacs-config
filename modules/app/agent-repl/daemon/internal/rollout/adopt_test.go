@@ -3564,14 +3564,9 @@ func TestAFailedStragglerAdoptionStillHandsTheWorkspacesMerges(t *testing.T) {
 	}
 }
 
-// park parks WS as the ordinary lifecycle does: a repository's main worktree is
-// in remote control by default, and a workspace in remote control never parks,
-// so its mode is recorded off first.
+// park parks WS as the ordinary lifecycle does.
 func (h *harness) park(t *testing.T, ws ids.WorkspaceID) {
 	t.Helper()
-	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOff); err != nil {
-		t.Fatalf("SetRemoteControlMode: %v", err)
-	}
 	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
 		t.Fatalf("ParkSession: %v", err)
 	}

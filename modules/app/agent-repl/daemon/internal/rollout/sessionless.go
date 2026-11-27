@@ -23,6 +23,8 @@ const opBringUp = "daemon.rollout.bring_up"
 // to dial, or a takeover's orphan pass finding no shim), so nothing was
 // running behind it:
 //
+//   - a workspace in remote control with a conversation is started whatever
+//     its record says, since it has no parked form (takeoverRemoteControl);
 //   - a workspace standing at a recorded cold gate is started, which only
 //     raises the gate from its record and runs no shim (takeoverColdGate);
 //   - a parked or hibernated session stays parked, and a workspace with no
@@ -54,6 +56,10 @@ const (
 	// takeoverColdGate starts a workspace standing at a recorded cold gate:
 	// the start raises the gate from its record.
 	takeoverColdGate takeoverRule = "cold_gate"
+	// takeoverRemoteControl starts a workspace in remote control with a
+	// conversation: claude.ai reaches it only through a live shim, so it has no
+	// parked form to be left in (owner ruling, 2026-11-27).
+	takeoverRemoteControl takeoverRule = "remote_control"
 	// takeoverRecordStale leaves a workspace whose session record reads
 	// running with no shim holding its lock, and records its end.
 	takeoverRecordStale takeoverRule = "record_stale"
@@ -70,6 +76,8 @@ const staleDetail = "stale: the session record read running, but no shim held th
 // reads free, by what its records say.
 func takeoverRuleOf(facts bringup.WasUp) takeoverRule {
 	switch {
+	case facts.RemoteControl && facts.Conversation:
+		return takeoverRemoteControl
 	case facts.ColdGate:
 		return takeoverColdGate
 	case facts.Live:
@@ -99,6 +107,9 @@ func (c *controller) takeoverSplit(ctx context.Context, pending []wsm.Workspace,
 		rule := takeoverRuleOf(facts[ws.ID])
 		decided := dlog.Merge(fields, takeoverFacts(ws, facts[ws.ID], rule))
 		switch rule {
+		case takeoverRemoteControl:
+			c.log.Info(opBringUp, "the workspace is in remote control, which has no parked form; the takeover starts its shim", decided)
+			up = append(up, ws)
 		case takeoverColdGate:
 			c.log.Info(opBringUp, "the workspace stands at a recorded cold gate; the takeover starts it, which raises the gate", decided)
 			up = append(up, ws)

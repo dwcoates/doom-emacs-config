@@ -601,7 +601,7 @@ func TestAChangeWhoseShimDiedUnderItIsLeftToTheNextBringUp(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableModeAtABringUpIsLogged(t *testing.T) {
+func TestAnUnreadableModeAtABringUpRefusesTheStart(t *testing.T) {
 	// Arrange.
 	f := newFleetFixture(t)
 	ws := f.workspace("w1")
@@ -610,12 +610,13 @@ func TestAnUnreadableModeAtABringUpIsLogged(t *testing.T) {
 	// Act.
 	err := f.fleet.Start(context.Background(), ws.ID)
 
-	// Assert.
-	if err != nil {
-		t.Fatalf("Start: %v, want the session up", err)
+	// Assert: the lifecycle the start runs under is undecided, so nothing
+	// starts (the registry records the failure at ERROR as its owner).
+	if err == nil || !strings.Contains(err.Error(), "database is locked") {
+		t.Fatalf("Start = %v, want the unreadable mode refused with its cause", err)
 	}
-	if records := recordsAt(f.log, opRemoteControl, "error"); len(records) != 1 || records[0]["cause"] != "database is locked" {
-		t.Errorf("error records = %v, want one carrying the cause", records)
+	if len(f.client.requests) != 0 {
+		t.Fatalf("starts = %d, want none while the lifecycle is undecided", len(f.client.requests))
 	}
 }
 

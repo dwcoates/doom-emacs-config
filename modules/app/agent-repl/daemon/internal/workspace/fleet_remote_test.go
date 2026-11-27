@@ -296,3 +296,46 @@ func TestTheEndOfAnOrdinaryWorkspacesShimIsAPark(t *testing.T) {
 		t.Fatalf("terminal = %+v (%v), want the park recorded", term, ok)
 	}
 }
+
+func TestAStartOfAWorkspaceInRemoteControlRetiresAGateAnEarlierBuildRecorded(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	f.db.gates[ws] = wsm.ColdGateRecord{VendorSessionID: "vendor-1", Cold: projectedCold()}
+	inRemoteControl(f, ws)
+
+	// Act
+	err := f.fleet.Start(context.Background(), ws)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Start = %v, want the session up", err)
+	}
+	if _, recorded := f.db.gates[ws]; recorded {
+		t.Fatal("the recorded gate stands, want it retired for a workspace in remote control")
+	}
+	if _, standing := f.fleet.ColdGate(ws); standing {
+		t.Fatal("a cold gate stands for a workspace in remote control")
+	}
+	if len(f.client.requests) != 1 {
+		t.Fatalf("starts = %d, want the session started through the shim", len(f.client.requests))
+	}
+}
+
+func TestAStartOfAWorkspaceWhoseLifecycleCannotBeDecidedIsRefused(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	f.db.remoteErr = errFake
+
+	// Act
+	err := f.fleet.Start(context.Background(), ws)
+
+	// Assert
+	if !errors.Is(err, errFake) {
+		t.Fatalf("Start = %v, want the unreadable mode surfaced", err)
+	}
+	if len(f.client.requests) != 0 {
+		t.Fatalf("starts = %d, want none on an undecided lifecycle", len(f.client.requests))
+	}
+}

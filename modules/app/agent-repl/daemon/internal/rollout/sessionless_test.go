@@ -221,8 +221,8 @@ func TestBringUpSessionlessNeverMarksAShimThatWasNotUp(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, _ := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
+		t.Fatalf("ParkSession: %v", err)
 	}
 
 	// Act
@@ -238,8 +238,8 @@ func TestBringUpSessionlessStatesEachWithheldWorkspaceAtInfo(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, _ := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
+		t.Fatalf("ParkSession: %v", err)
 	}
 
 	// Act
@@ -273,8 +273,8 @@ func TestTheTakeoverRecordsEachDecisionWithItsFacts(t *testing.T) {
 		{
 			name: "a parked session",
 			arrange: func(t *testing.T, h *harness, ws ids.WorkspaceID) {
-				if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: "keepalive_cycle", At: time.Unix(1_700_000_000, 0)}); err != nil {
-					t.Fatalf("SetSessionTerminal: %v", err)
+				if err := h.db.ParkSession(context.Background(), ws, "keepalive_cycle", time.Unix(1_700_000_000, 0)); err != nil {
+					t.Fatalf("ParkSession: %v", err)
 				}
 			},
 			rule:    takeoverNotUp,
@@ -403,7 +403,7 @@ func TestBringUpSessionlessDoesNotStartAShimThatWasNotUp(t *testing.T) {
 			ws, _ := h.workspace(t)
 			record := sessionlessRecord(t, h, ws)
 			if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: tc.kind, At: time.Unix(1_700_000_000, 0)}); err != nil {
-				t.Fatalf("SetSessionTerminal: %v", err)
+				t.Fatalf("ParkSession: %v", err)
 			}
 
 			// Act
@@ -436,5 +436,61 @@ func TestAStaleRecordOfAWorkspaceARevivalHoldsIsNotRepaired(t *testing.T) {
 	}
 	if session.Terminal != nil {
 		t.Fatalf("terminal = %+v, want the held session's record left running", session.Terminal)
+	}
+}
+
+// A WORKSPACE IN REMOTE CONTROL HAS NO PARKED FORM (owner ruling, 2026-11-27):
+// a takeover starts its shim whatever its session record says.
+func TestTheTakeoverStartsAWorkspaceInRemoteControlWhateverItsRecordSays(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(t *testing.T, h *harness, ws ids.WorkspaceID)
+	}{
+		{name: "a record that reads running", arrange: func(*testing.T, *harness, ids.WorkspaceID) {}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			ws, _ := h.workspace(t)
+			tt.arrange(t, h, ws)
+			h.remoteControl(t, ws)
+			record := sessionlessRecord(t, h, ws)
+
+			// Act
+			left, ok := h.c.bringUpSessionless([]wsm.Workspace{record}, nil)
+
+			// Assert
+			if !ok || len(left) != 0 {
+				t.Fatalf("bringUpSessionless = %v, %v; want the workspace started and nothing left", left, ok)
+			}
+			if got := h.Started(); !slices.Equal(got, []ids.WorkspaceID{ws}) {
+				t.Fatalf("started = %v, want the workspace in remote control started", got)
+			}
+			rec, found := dlog.FindRecord(records(h.log, opBringUp), dlog.RecordQuery{Level: dlog.LevelInfo,
+				Message: "the workspace is in remote control, which has no parked form; the takeover starts its shim"})
+			if !found || rec.Context["rule"] != string(takeoverRemoteControl) || rec.Context["remote_control"] != true {
+				t.Fatalf("bring-up records = %v, want the start decided by the remote-control rule", records(h.log, opBringUp))
+			}
+		})
+	}
+}
+
+func TestTheTakeoverLeavesAWorkspaceInRemoteControlWithNoConversation(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	ws, _ := h.workspace(t)
+	h.remoteControl(t, ws)
+	if err := h.db.PutSession(context.Background(), wsm.Session{Workspace: ws, HostSessionID: "host-" + string(ws), StartedAt: instant}); err != nil {
+		t.Fatalf("PutSession: %v", err)
+	}
+	record := sessionlessRecord(t, h, ws)
+
+	// Act
+	left, _ := h.c.bringUpSessionless([]wsm.Workspace{record}, nil)
+
+	// Assert
+	if got := h.Started(); len(got) != 0 || len(left) != 1 {
+		t.Fatalf("started %v, left %v; want a workspace with no conversation left as it is", got, left)
 	}
 }

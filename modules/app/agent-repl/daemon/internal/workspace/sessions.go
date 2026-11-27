@@ -1446,6 +1446,15 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 		if err := f.retireRecordedGate(ctx, ws, "the workspace was pointed at another conversation"); err != nil {
 			return err
 		}
+	} else if _, isRemote, err := f.deps.Lifecycles.Remote(ctx, ws); err != nil {
+		return fmt.Errorf("start session for %q: %w", ws, err)
+	} else if isRemote {
+		// A WORKSPACE IN REMOTE CONTROL HAS NO COLD GATE (owner ruling,
+		// 2026-11-27): a gate an earlier build recorded for it is retired, and
+		// the start goes on, compacting the session if the shim refuses it cold.
+		if err := f.retireRecordedGate(ctx, ws, "a workspace in remote control has no cold gate; its start compacts a cold session"); err != nil {
+			return err
+		}
 	} else if raised, err := f.raiseRecordedGate(ctx, ws); err != nil || raised {
 		return err
 	}
