@@ -40,9 +40,10 @@ import (
 //     stated no place, FOLLOWS the row before it: it takes that row's entry
 //     base and the next follow count on it, so it sorts just after that row
 //     and every earlier follower, and before the next entry's rows. The row it
-//     follows is the one a replay last placed while a replay draws, and the
-//     feed's newest row of its class otherwise; with no such row, a live one
-//     follows the moment it was made (orderNowBase).
+//     follows is the one the replay last drew while a replay draws (placed, or
+//     restated from the entry in force, never a restatement of another row),
+//     and the feed's newest row of its class otherwise; with no such row, a
+//     live one follows the moment it was made (orderNowBase).
 //
 // The fixed-width hex fields make key order the numeric order of the places,
 // and '.' (0x2E) sorts below every hex digit, so a follower lands between its
@@ -180,9 +181,9 @@ func (r *resolver) awaitsNewestPage(s *wsState, f *feedState) bool {
 }
 
 // predecessor is the key of the row a row the daemon makes itself follows:
-// while a replay draws, the row that replay last placed in this feed (a
-// replayed turn's end follows its turn, not rows drawn live since); otherwise
-// the feed's newest row of the same class. Empty when there is none.
+// while a replay draws, the row that replay last drew in this feed (replayDrew:
+// a replayed turn's end follows its turn, not rows drawn live since);
+// otherwise the feed's newest row of the same class. Empty when there is none.
 func (r *resolver) predecessor(s *wsState, f *feedState, class byte) string {
 	if s.plane != planeLive {
 		if key, ok := s.replayTail[f.key]; ok && key[0] == class {
@@ -195,6 +196,25 @@ func (r *resolver) predecessor(s *wsState, f *feedState, class byte) string {
 		}
 	}
 	return ""
+}
+
+// replayDrew reports whether a publication in a history plane is a row the
+// replay itself drew, which is what a row the replay composes follows
+// (predecessor): a first draw, or a restatement of a row of the entry in force.
+// A restatement of any other row is not: restateAnswers re-upserts every
+// response of the feed after a labeled response is drawn, the live newest
+// last, and those come out unchanged, so taking them as the tail would have a
+// replayed turn's ending follow a live row and land at the feed's bottom
+// (2026-11-27, main (doom)'s replayed endings keyed on a live activity row).
+//
+// A row of the entry is one whose key begins with the entry's base: an entry's
+// row is the base and its sub, a follower the base and its follow count, and
+// the base is fixed-width, so no other entry's key shares it.
+func (s *wsState) replayDrew(key string, seen bool) bool {
+	if !seen {
+		return true
+	}
+	return s.inEntry && s.entryPlace != nil && strings.HasPrefix(key, entryBase(orderClass(s.plane), s.entryPlace))
 }
 
 // stampOrder writes a row's order onto the snapshot about to be published,

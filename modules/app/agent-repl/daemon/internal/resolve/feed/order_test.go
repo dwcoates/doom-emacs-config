@@ -430,6 +430,130 @@ func TestARowTheReplayMakesFollowsTheReplaysOwnRows(t *testing.T) {
 	}
 }
 
+func TestReplayDrew(t *testing.T) {
+	entry := placeAt(200)
+	ownBase := entryBase(orderClass(planeHistory), entry)
+	otherBase := entryBase(orderClass(planeHistory), placeAt(900))
+	cases := []struct {
+		name       string
+		inEntry    bool
+		entryPlace *conversationv1.ConversationPlace
+		key        string
+		seen       bool
+		want       bool
+	}{
+		{name: "a first draw in an entry", inEntry: true, entryPlace: entry, key: otherBase + "00000000", seen: false, want: true},
+		{name: "a first draw outside any entry", key: otherBase + ".00000001", seen: false, want: true},
+		{name: "a restatement of a row of the entry in force", inEntry: true, entryPlace: entry, key: ownBase + "00000000", seen: true, want: true},
+		{name: "a restatement of a follower of the entry in force", inEntry: true, entryPlace: entry, key: ownBase + ".00000001", seen: true, want: true},
+		{name: "a restatement of another entry's row", inEntry: true, entryPlace: entry, key: otherBase + "00000000", seen: true, want: false},
+		{name: "a restatement while no entry is in force", key: ownBase + "00000000", seen: true, want: false},
+		{name: "a restatement while an unplaced entry is in force", inEntry: true, key: ownBase + "00000000", seen: true, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s := &wsState{plane: planeHistory, inEntry: tc.inEntry, entryPlace: tc.entryPlace}
+
+			// Act
+			got := s.replayDrew(tc.key, tc.seen)
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("replayDrew(%q, %v) = %v, want %v", tc.key, tc.seen, got, tc.want)
+			}
+		})
+	}
+}
+
+// drawLiveNewerTurn draws, live, a turn newer than any page the test replays:
+// its prompt, a plain response, and its close, so its response is the feed's
+// newest.
+func (h *harness) drawLiveNewerTurn() {
+	h.t.Helper()
+	h.deliverPromptAt("live-turn", "a newer prompt", 1000)
+	h.sendAt(settledResponse("live-1", "a plain answer"), 1100)
+	h.closeTurn("live-turn", wsm.CloseAgentDied)
+}
+
+// replayLabeledTurn replays turn-1 (a prompt and a labeled response, ended by
+// its recorded close) and turn-2's prompt after it.
+func (h *harness) replayLabeledTurn() {
+	h.t.Helper()
+	h.closes = map[ids.TurnID]wsm.RecordedClose{"turn-1": {How: wsm.CloseAgentDied, At: closedAt}}
+	h.replay(placedPage(&conversationv1.HistoryFloor{},
+		pagedEntry{atMs: 300, entry: promptEntry("turn-2", "the second prompt")},
+		pagedEntry{atMs: 200, entry: frameEntry(mainAgent(), &conversationv1.AgentUpdate{
+			Update: &conversationv1.AgentUpdate_Activity{Activity: settledResponse("unit-1", answeredTree)},
+		})},
+		pagedEntry{atMs: 100, entry: promptEntry("turn-1", "the first prompt")},
+	))
+}
+
+func TestARecordedEndingFollowsItsTurnNotTheFeedsNewestLiveResponse(t *testing.T) {
+	// Arrange: a live turn's response is the feed's newest response.
+	h := newHarness(t)
+	h.drawLiveNewerTurn()
+
+	// Act: a replay draws a turn whose labeled response restates every
+	// response's answers, then ends that turn from its recorded close.
+	h.replayLabeledTurn()
+
+	// Assert
+	ending := h.orderOf(rootFeed(), h.turnEndedRowID("turn-1"))
+	answer := h.orderOf(rootFeed(), h.responseRowID("unit-1"))
+	if ending == "" || baseOf(ending) != baseOf(answer) {
+		t.Fatalf("ending key %q, want a follower of its turn's response %q", ending, answer)
+	}
+	if next := h.orderOf(rootFeed(), h.promptRowID("turn-2")); !(ending < next) {
+		t.Fatalf("ending key %q, want it before the next prompt's %q", ending, next)
+	}
+	if live := h.orderOf(rootFeed(), h.promptRowID("live-turn")); !(ending < live) {
+		t.Fatalf("ending key %q, want it before the live turn's prompt %q", ending, live)
+	}
+}
+
+func TestARecordedEndingsKeyDoesNotDependOnWhatWasLiveAtReplayTime(t *testing.T) {
+	// Arrange: one daemon drew a newer turn live, the other drew nothing.
+	withLive, withoutLive := newHarness(t), newHarness(t)
+	withLive.drawLiveNewerTurn()
+
+	// Act
+	withLive.replayLabeledTurn()
+	withoutLive.replayLabeledTurn()
+
+	// Assert
+	got := withLive.orderOf(rootFeed(), withLive.turnEndedRowID("turn-1"))
+	want := withoutLive.orderOf(rootFeed(), withoutLive.turnEndedRowID("turn-1"))
+	if want == "" || got != want {
+		t.Fatalf("ending key %q with a live turn drawn, %q without", got, want)
+	}
+}
+
+func TestARecordedEndingFollowsRowsTheReplayRestatedOverLiveOnes(t *testing.T) {
+	// Arrange: turn-1 was drawn live with no close and its response not yet a
+	// tree, then a newer live turn.
+	h := newHarness(t)
+	h.deliverPromptAt("turn-1", "the first prompt", 100)
+	h.sendAt(settledResponse("unit-1", "the answer so far"), 200)
+	h.drawLiveNewerTurn()
+
+	// Act: a replay restates turn-1's rows, its response now labeled, which
+	// restates every response's answers, and ends turn-1 from its recorded
+	// close.
+	h.replayLabeledTurn()
+
+	// Assert
+	ending := h.orderOf(rootFeed(), h.turnEndedRowID("turn-1"))
+	answer := h.orderOf(rootFeed(), h.responseRowID("unit-1"))
+	if ending == "" || baseOf(ending) != baseOf(answer) {
+		t.Fatalf("ending key %q, want a follower of its turn's restated response %q", ending, answer)
+	}
+	if live := h.orderOf(rootFeed(), h.responseRowID("live-1")); !(ending < live) {
+		t.Fatalf("ending key %q, want it before the newer live response %q", ending, live)
+	}
+}
+
 // ---- republications are recorded ----
 
 func TestAReplayRestatingAPlacedRowIsRecordedAtInfo(t *testing.T) {

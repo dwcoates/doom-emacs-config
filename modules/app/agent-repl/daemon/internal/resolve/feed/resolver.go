@@ -356,8 +356,9 @@ type wsState struct {
 	// fallback rather than as a row the daemon made itself.
 	inEntry bool
 	// replayTail is, per feed key, the order key the replay in progress last
-	// placed or restated in that feed: what a row the replay makes itself
-	// follows (order.go). Emptied at the start of every replay.
+	// drew in that feed (placed, or restated from the entry in force, never a
+	// restatement of another row: replayDrew): what a row the replay makes
+	// itself follows (order.go). Emptied at the start of every replay.
 	replayTail map[string]string
 	// knownTurns is every turn this feed has seen OPENED: a prompt drawn for
 	// it, or the daemon handing it over (entryturn.go).
@@ -1164,7 +1165,7 @@ func (r *resolver) upsert(s *wsState, at placement, row *frontendv1.FeedRow, dur
 		rank, how = r.settleRank(s, f, id, rank, at)
 	}
 	r.stampOrder(s, f, id, snapshot, placed, rank.key)
-	if s.plane != planeLive {
+	if s.plane != planeLive && s.replayDrew(rank.key, seen) {
 		s.replayTail[f.key] = rank.key
 	}
 	// THE REVISION IS STATED LAST, over every stamp above, so it is the row's
