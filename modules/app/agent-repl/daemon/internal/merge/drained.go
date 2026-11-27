@@ -10,6 +10,7 @@ import (
 
 	repoconfigv1 "agentrepl/proto/repoconfig/v1"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
 )
@@ -228,11 +229,7 @@ func (o *orchestrator) retryDrain(repo wsm.RepoKey, fields dlog.Context) {
 // drainRetryWait is the wait before a failed drain's re-offer after FAILURES
 // failures in a row.
 func drainRetryWait(failures int) time.Duration {
-	wait := DrainRetryFirst
-	for i := 1; i < failures && wait < DrainRetryMost; i++ {
-		wait *= 2
-	}
-	return min(wait, DrainRetryMost)
+	return backoff.Doubling(DrainRetryFirst, DrainRetryMost, failures)
 }
 
 // drainRetryFired offers REPO's queue to its pump once the wait RETRY armed

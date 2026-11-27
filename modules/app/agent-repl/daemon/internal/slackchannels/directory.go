@@ -34,6 +34,7 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/inflight"
@@ -196,21 +197,14 @@ func (d *Directory) waitLocked() time.Duration {
 	if d.listed {
 		return MaxAge
 	}
-	return backoff(d.failures)
+	return retryWait(d.failures)
 }
 
-// backoff is how long the next read waits after FAILURES (one or more)
+// retryWait is how long the next read waits after FAILURES (one or more)
 // failed reads with no list: RetryFirst, doubled per further failure, capped
 // at MaxAge.
-func backoff(failures int) time.Duration {
-	wait := RetryFirst
-	for range failures - 1 {
-		if wait >= MaxAge {
-			break
-		}
-		wait *= 2
-	}
-	return min(wait, MaxAge)
+func retryWait(failures int) time.Duration {
+	return backoff.Doubling(RetryFirst, MaxAge, failures)
 }
 
 // read runs one read and installs its outcome. It is started only by

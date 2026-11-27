@@ -279,7 +279,7 @@ func TestAFailedFirstReadIsTheErrorArmAndLogged(t *testing.T) {
 	}
 }
 
-func TestBackoffDoublesPerFailureUpToMaxAge(t *testing.T) {
+func TestRetryWaitDoublesPerFailureUpToMaxAge(t *testing.T) {
 	cases := []struct {
 		failures int
 		want     time.Duration
@@ -294,11 +294,11 @@ func TestBackoffDoublesPerFailureUpToMaxAge(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(fmt.Sprint(tc.failures), func(t *testing.T) {
 			// Act.
-			got := backoff(tc.failures)
+			got := retryWait(tc.failures)
 
 			// Assert.
 			if got != tc.want {
-				t.Fatalf("backoff(%d) = %s, want %s", tc.failures, got, tc.want)
+				t.Fatalf("retryWait(%d) = %s, want %s", tc.failures, got, tc.want)
 			}
 		})
 	}
@@ -394,10 +394,10 @@ func TestARepeatedFailureIsLoggedAtDebugAndAChangedOneAtError(t *testing.T) {
 	f.awaitReads(t, 1)
 
 	// Act.
-	f.clock.advance(backoff(1))
+	f.clock.advance(retryWait(1))
 	f.dir.Response()
 	f.awaitReads(t, 2)
-	f.clock.advance(backoff(2))
+	f.clock.advance(retryWait(2))
 	f.dir.Response()
 	records := f.awaitReads(t, 3)
 
@@ -419,10 +419,10 @@ func TestASuccessAfterFailuresClearsTheFailureCount(t *testing.T) {
 	f := newFixture(t, answers...)
 	f.dir.Response()
 	f.awaitReads(t, 1)
-	f.clock.advance(backoff(1))
+	f.clock.advance(retryWait(1))
 	f.dir.Response()
 	f.awaitReads(t, 2)
-	f.clock.advance(backoff(2))
+	f.clock.advance(retryWait(2))
 	f.dir.Response()
 	f.awaitReads(t, 3)
 

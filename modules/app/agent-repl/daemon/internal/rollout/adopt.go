@@ -11,6 +11,7 @@ import (
 	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/deployprogress"
@@ -405,9 +406,9 @@ func (c *controller) retryAdoption(ctx context.Context, ws ids.WorkspaceID) {
 					dlog.WithCause(fields, err))
 			}
 			c.releaseAdoption(ws)
-			if delay *= 2; delay > adoptRetryMax {
-				delay = adoptRetryMax
-			}
+			// The first retry waited adoptRetryInitial, so the wait after
+			// this attempt is the one for attempt+1 failures.
+			delay = backoff.Doubling(adoptRetryInitial, adoptRetryMax, attempt+1)
 			continue
 		}
 		c.log.Info(opJoin, "adopted the workspace on a retry", fields)

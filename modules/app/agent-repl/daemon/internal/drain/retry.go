@@ -3,6 +3,7 @@ package drain
 import (
 	"time"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/ids"
 )
 
@@ -34,17 +35,7 @@ type parkRetry struct {
 // the sweep's cadence doubled n times, capped at ParkRetryCeiling. The
 // first failure therefore skips exactly one pass.
 func parkRetryDelay(every time.Duration, failures int) time.Duration {
-	delay := every
-	for i := 0; i < failures; i++ {
-		if delay >= ParkRetryCeiling/2 {
-			return ParkRetryCeiling
-		}
-		delay *= 2
-	}
-	if delay > ParkRetryCeiling {
-		return ParkRetryCeiling
-	}
-	return delay
+	return backoff.Doubling(every, ParkRetryCeiling, failures+1)
 }
 
 // backingOff answers whether a workspace's next park attempt is still

@@ -6,6 +6,7 @@ import (
 	"syscall"
 	"time"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/dlog"
 )
 
@@ -48,8 +49,10 @@ func RetryAccept(inner net.Listener, log dlog.Logger) net.Listener {
 type retryAccept struct {
 	net.Listener
 	log dlog.Logger
-	// backoff is the current wait, reset by every accepted connection.
-	backoff time.Duration
+	// backoff is the current wait, and failures the transient failures it
+	// grew from; an accepted connection resets both.
+	backoff  time.Duration
+	failures int
 }
 
 // Accept answers the next connection, retrying the failures that a later
@@ -58,7 +61,7 @@ func (l *retryAccept) Accept() (net.Conn, error) {
 	for attempt := 0; ; attempt++ {
 		conn, err := l.Listener.Accept()
 		if err == nil {
-			l.backoff = 0
+			l.backoff, l.failures = 0, 0
 			return conn, nil
 		}
 		// THE DAEMON'S OWN EXIT CLOSES THIS LISTENER. `http.Server.Shutdown`
@@ -81,14 +84,8 @@ func (l *retryAccept) Accept() (net.Conn, error) {
 			})
 			return nil, err
 		}
-		if l.backoff == 0 {
-			l.backoff = acceptBackoffFloor
-		} else if l.backoff < acceptBackoffCeiling {
-			l.backoff *= 2
-			if l.backoff > acceptBackoffCeiling {
-				l.backoff = acceptBackoffCeiling
-			}
-		}
+		l.failures++
+		l.backoff = backoff.Doubling(acceptBackoffFloor, acceptBackoffCeiling, l.failures)
 		l.log.Error("daemon.server.accept", "a connection could not be accepted; retrying", dlog.Context{
 			"addr":       addrText(l.Listener),
 			"attempt":    attempt,

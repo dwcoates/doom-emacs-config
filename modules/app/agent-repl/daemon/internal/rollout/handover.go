@@ -13,6 +13,7 @@ import (
 	"agentrepl/logging/logsite"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/backoff"
 	"agent-repld/internal/bounce"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/dlog"
@@ -1087,13 +1088,7 @@ func (c *controller) reoffer(ctx context.Context, ws wsm.Workspace, plan *handov
 	if attempt > maxReoffers {
 		return c.surrender(ctx, ws, plan, attempt-1, fields)
 	}
-	delay := c.deps.AdoptionWindow
-	for i := 1; i < attempt && delay < c.deps.HoldoutWarnEvery; i++ {
-		delay *= 2
-	}
-	if delay > c.deps.HoldoutWarnEvery {
-		delay = c.deps.HoldoutWarnEvery
-	}
+	delay := backoff.Doubling(c.deps.AdoptionWindow, c.deps.HoldoutWarnEvery, attempt)
 	c.log.Log(dlog.LevelInfo, opHandover, why, dlog.Merge(fields, dlog.Context{"attempt": attempt, "delay": delay.String()}))
 	select {
 	case <-ctx.Done():
