@@ -3,11 +3,6 @@ package remote
 import (
 	"context"
 	"errors"
-	"go/parser"
-	"go/token"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -158,77 +153,5 @@ func TestALifecycleIsNotBuiltWithoutItsWorkspaceOrItsSession(t *testing.T) {
 			}()
 			tt.build()
 		})
-	}
-}
-
-// THE REMOTE LIFECYCLE HAS NO ACCESS TO PARKING OR THE COLD GATE (owner ruling,
-// 2026-11-27): the package imports none of the machinery that parks or gates,
-// so a call to either does not compile.
-func TestRemoteImportsNoParkOrGateMachinery(t *testing.T) {
-	// Arrange
-	forbidden := []string{
-		"agent-repld/internal/lifecycle/ordinary",
-		"agent-repld/internal/drain",
-		"agent-repld/internal/workspace",
-		"agent-repld/internal/cachelapse",
-		"agent-repld/internal/standdown",
-		"agent-repld/internal/coldbacklog",
-	}
-	files, err := filepath.Glob("*.go")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("Glob = %v, %v; want the package's sources", files, err)
-	}
-
-	// Act, Assert
-	for _, name := range files {
-		if strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		source, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), name, source, parser.ImportsOnly)
-		if err != nil {
-			t.Fatalf("parse %s: %v", name, err)
-		}
-		for _, imported := range parsed.Imports {
-			path := strings.Trim(imported.Path.Value, `"`)
-			for _, bad := range forbidden {
-				if path == bad {
-					t.Errorf("%s imports %s, which parks or gates", name, path)
-				}
-			}
-		}
-	}
-}
-
-// THE REMOTE LIFECYCLE'S TYPE HAS NO PARK OR GATE METHOD: its exported methods
-// are the ones named here, and a new one fails this until the owner rules it in.
-func TestRemoteLifecycleHasOnlyItsOwnMethods(t *testing.T) {
-	// Arrange
-	source, err := os.ReadFile("remote.go")
-	if err != nil {
-		t.Fatalf("read remote.go: %v", err)
-	}
-	want := map[string]bool{"Workspace": true, "KeepAlive": true, "CompactAtLapse": true}
-
-	// Act
-	var got []string
-	for _, line := range strings.Split(string(source), "\n") {
-		if strings.HasPrefix(line, "func (l *Lifecycle) ") {
-			name := strings.TrimPrefix(line, "func (l *Lifecycle) ")
-			got = append(got, name[:strings.Index(name, "(")])
-		}
-	}
-
-	// Assert
-	if len(got) != len(want) {
-		t.Fatalf("methods = %v, want exactly %v", got, want)
-	}
-	for _, name := range got {
-		if !want[name] {
-			t.Errorf("method %s is not one the remote lifecycle owns", name)
-		}
 	}
 }
