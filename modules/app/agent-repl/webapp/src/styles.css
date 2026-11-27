@@ -8727,6 +8727,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-model-button,
 .topbar-effort-button,
 .topbar-mode-button,
+.topbar-tree-wrap-button,
 .topbar-context-figure,
 .topbar-queue-bypass-button,
 .topbar-remote-control-button,
@@ -8754,12 +8755,14 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
    the tone it carries. */
 .topbar-model-button,
 .topbar-effort-button,
-.topbar-mode-button {
+.topbar-mode-button,
+.topbar-tree-wrap-button {
   color: var(--muted);
 }
 .topbar-model-button:hover,
 .topbar-effort-button:hover,
 .topbar-mode-button:hover,
+.topbar-tree-wrap-button:hover,
 .topbar-context-figure:hover,
 .topbar-queue-bypass:not([data-mode="held-elsewhere"]) .topbar-queue-bypass-button:hover,
 .topbar-remote-control-button:hover,
@@ -8772,7 +8775,8 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
    pointer is the same defect the rule above fixes, only intermittent. */
 .topbar-model-button:hover,
 .topbar-effort-button:hover,
-.topbar-mode-button:hover {
+.topbar-mode-button:hover,
+.topbar-tree-wrap-button:hover {
   color: var(--fg);
 }
 /* An unset selection reads as an invitation, not as a value. */
@@ -8829,6 +8833,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-model-option,
 .topbar-effort-option,
 .topbar-mode-option,
+.topbar-tree-wrap-option,
 .topbar-queue-bypass-option,
 .topbar-name-link-option {
   display: flex;
@@ -8848,6 +8853,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-model-option:hover,
 .topbar-effort-option:hover,
 .topbar-mode-option:hover,
+.topbar-tree-wrap-option:hover,
 .topbar-queue-bypass-option:hover,
 .topbar-name-link-option:hover {
   background: var(--border);
