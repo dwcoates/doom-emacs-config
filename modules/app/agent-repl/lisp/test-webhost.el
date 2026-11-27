@@ -1625,6 +1625,31 @@ census of a few frames (daemon.server.host_frames cause=emacs_only)."
     (should (agent-repl-webhost-page-deferred-p "beta"))
     (should-not (agent-repl-webhost-page-deferred-p "alpha"))))
 
+(ert-deftest agent-repl-test-wh-ws-of-names-the-workspace-of-a-known-id ()
+  "A page id resolves to the workspace whose ref carries it."
+  (agent-repl-test-wh--with-host
+    ;; Act / Assert
+    (should (equal (agent-repl--webhost-ws-of "id-alpha") "alpha"))))
+
+(ert-deftest agent-repl-test-wh-ws-of-answers-nil-for-an-unknown-id ()
+  "An id no workspace's ref carries resolves to nil."
+  (agent-repl-test-wh--with-host
+    (cl-letf (((symbol-function 'agent-repl--ws-by-ref-id) #'ignore))
+      ;; Act / Assert
+      (should-not (agent-repl--webhost-ws-of "id-alpha")))))
+
+(ert-deftest agent-repl-test-wh-ws-of-is-the-one-id-lookup-in-webhost ()
+  "Every id-to-workspace lookup in webhost.el goes through `agent-repl--webhost-ws-of'."
+  (let ((source (with-temp-buffer
+                  (insert-file-contents (expand-file-name "webhost.el" agent-repl-test-wh--lisp-dir))
+                  (buffer-string)))
+        (hits 0)
+        (start 0))
+    (while (string-match "(agent-repl--ws-by-ref-id " source start)
+      (setq hits (1+ hits) start (match-end 0)))
+    ;; Assert: the helper's own call is the one.
+    (should (= hits 1))))
+
 (ert-deftest agent-repl-test-wh-a-reload-records-the-pages-it-deferred ()
   "A reload's replay records how many pages it deferred."
   (let ((logged nil))

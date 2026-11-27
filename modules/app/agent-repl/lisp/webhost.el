@@ -574,11 +574,14 @@ serving an older webapp than this elisp, an ERROR no reload heals."
                         "elisp.webhost.predates-call op={op} action=reload url={url}" :op op :url url)
       (agent-repl-webhost-reload)))))
 
+(defun agent-repl--webhost-ws-of (id)
+  "The workspace whose ref id is ID, or nil when none is known by it."
+  (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id)))
+
 (defun agent-repl--webhost-answer-ws (answer)
   "The log scope for ANSWER: the workspace it names, or the central scope."
   (let ((id (plist-get answer :id)))
-    (or (and (stringp id) (fboundp 'agent-repl--ws-by-ref-id)
-             (agent-repl--ws-by-ref-id id))
+    (or (and (stringp id) (agent-repl--webhost-ws-of id))
         agent-repl--webhost-central)))
 
 (defun agent-repl--webhost-record-note (scope op note)
@@ -743,7 +746,7 @@ lands with no load having taken it (`agent-repl-host--measure-downtime')."
 (defun agent-repl--webhost-take-downtime (id)
   "The downtime start the walk of page ID\='s workspace carries, or nil.
 The walk gives it up once (`agent-repl-host-take-downtime')."
-  (let ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id))))
+  (let ((ws (agent-repl--webhost-ws-of id)))
     (and ws (fboundp 'agent-repl-host-take-downtime)
          (agent-repl-host-take-downtime ws))))
 
@@ -1043,7 +1046,7 @@ order given."
          (after-span (/ n 2))
          after before untabbed)
     (dolist (id ids)
-      (let* ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id)))
+      (let* ((ws (agent-repl--webhost-ws-of id))
              (at (and ws (cl-position ws order :test #'equal))))
         (if (or (null at) (null here))
             (push id untabbed)
@@ -1063,7 +1066,7 @@ order given."
 
 (defun agent-repl--webhost-adopting-p (id)
   "Non-nil when page ID\='s workspace has an adopt waiting on its page."
-  (let ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id))))
+  (let ((ws (agent-repl--webhost-ws-of id)))
     (and ws (fboundp 'agent-repl-host-adopting-p) (agent-repl-host-adopting-p ws))))
 
 (defun agent-repl--webhost-set-deferred (id deferred)
@@ -1097,7 +1100,7 @@ so its deferral and its hand-over each restate it
 \(`agent-repl-page-report-restate'), uncounted, as a reload's retirement
 and replay of the shown page are.  A page whose workspace is not known by
 its id has no ref to report under, and restates nothing."
-  (when-let ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id))))
+  (when-let ((ws (agent-repl--webhost-ws-of id)))
     (agent-repl-page-report-restate ws)))
 
 (defun agent-repl--webhost-defer-page (id)
@@ -1227,7 +1230,7 @@ the host's answer (`agent-repl--webhost-on-retired')."
   "Every workspace the host holds a page for, by name."
   (let (out)
     (maphash (lambda (id _page)
-               (when-let ((ws (and (fboundp 'agent-repl--ws-by-ref-id) (agent-repl--ws-by-ref-id id))))
+               (when-let ((ws (agent-repl--webhost-ws-of id)))
                  (push ws out)))
              agent-repl--webhost-pages)
     (nreverse out)))
@@ -1344,7 +1347,7 @@ the host was last reloaded onto is already met."
 `shown' when the host shows it, `slot' when its page is wanted
 \(`agent-repl-page-unload-wanted-p'), and `held-before-reasons' when no
 load rule explains it."
-  (let ((ws (agent-repl--ws-by-ref-id id)))
+  (let ((ws (agent-repl--webhost-ws-of id)))
     (cond
      ((equal id agent-repl--webhost-shown) 'shown)
      ((and ws (agent-repl-page-unload-wanted-p ws)) 'slot)
