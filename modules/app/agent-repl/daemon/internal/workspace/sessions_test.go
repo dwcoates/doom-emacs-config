@@ -28,6 +28,7 @@ import (
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/opentabs"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
@@ -77,16 +78,6 @@ type fakeClient struct {
 	remoteControlErr      error
 	// onRemoteControl, when set, runs as each SetSessionRemoteControl is asked.
 	onRemoteControl func()
-	// bridges is every HoldParkedBridge asked, and bridgeErr refuses the
-	// open. bridgeFrames is what an opened bridge's stream reads (a test
-	// makes it before the bridge opens; nil reads nothing), unbuffered,
-	// so a test's send returns only once the fleet asked for the frame; a
-	// closed bridgeFrames ends the stream with bridgeEnd, else io.EOF.
-	bridges      []*shimv1.HoldParkedBridgeRequest
-	bridgeErr    error
-	bridgeFrames chan *shimv1.HoldParkedBridgeResponse
-	bridgeEnd    error
-
 	// detached counts Detach calls: the link let go, the process left running.
 	detached int
 
@@ -417,50 +408,6 @@ func (c *fakeClient) SetSessionRemoteControl(_ context.Context, req *shimv1.SetS
 	return &shimv1.SetSessionRemoteControlResponse{Result: &shimv1.SetSessionRemoteControlResponse_Success{Success: success}}, nil
 }
 
-func (c *fakeClient) HoldParkedBridge(ctx context.Context, req *shimv1.HoldParkedBridgeRequest) (shimclient.Stream[*shimv1.HoldParkedBridgeResponse], error) {
-	c.bridges = append(c.bridges, req)
-	if c.bridgeErr != nil {
-		return nil, c.bridgeErr
-	}
-	return &fakeBridgeStream{frames: c.bridgeFrames, end: c.bridgeEnd, ctx: ctx}, nil
-}
-
-// fakeBridgeStream is one opened HoldParkedBridge: it reads the test's frames
-// and ends when they are closed or the request's context ends. A closed frame
-// channel wins over an ended context, so a test that closes the frames before
-// it drains the fleet reads the end it arranged.
-type fakeBridgeStream struct {
-	frames <-chan *shimv1.HoldParkedBridgeResponse
-	end    error
-	ctx    context.Context
-}
-
-func (s *fakeBridgeStream) Recv() (*shimv1.HoldParkedBridgeResponse, error) {
-	select {
-	case frame, ok := <-s.frames:
-		return s.read(frame, ok)
-	case <-s.ctx.Done():
-		select {
-		case frame, ok := <-s.frames:
-			return s.read(frame, ok)
-		default:
-			return nil, s.ctx.Err()
-		}
-	}
-}
-
-func (s *fakeBridgeStream) read(frame *shimv1.HoldParkedBridgeResponse, ok bool) (*shimv1.HoldParkedBridgeResponse, error) {
-	if ok {
-		return frame, nil
-	}
-	if s.end != nil {
-		return nil, s.end
-	}
-	return nil, io.EOF
-}
-
-func (s *fakeBridgeStream) Close() {}
-
 func (c *fakeClient) Kill(ctx context.Context, attr shimclient.KillAttribution) error {
 	c.killCtxErr = append(c.killCtxErr, ctx.Err())
 	if c.killErr != nil {
@@ -714,7 +661,7 @@ func coldResponse() *shimv1.StartSessionResponse {
 // fixtureInstance is the daemon instance every fixture fleet serves as.
 const fixtureInstance = ids.InstanceID("fleet-fixture-instance")
 
-// paidGate is one answer the fleet gave a cold gate through PayColdGate.
+// paidGate is one answer the fleet gave a cold gate through AnswerColdGate.
 type paidGate struct {
 	ws     ids.WorkspaceID
 	answer *agentreplv1.AnswerColdGateRequest
@@ -764,7 +711,7 @@ type fleetFixture struct {
 	// network is the daemon's network state the fleet classifies a refused
 	// bridge by; it is up until a test takes it down.
 	network *fakeNetwork
-	// paid receives every cold gate the fleet answered through PayColdGate;
+	// paid receives every cold gate the fleet answered through AnswerColdGate;
 	// payErr is what each answer returns.
 	paid   chan paidGate
 	payErr error
@@ -1018,11 +965,12 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 		Standing: func(context.Context, ids.WorkspaceID) (Standing, error) {
 			return f.standing, f.standingErr
 		},
-		PayColdGate: func(_ context.Context, ws ids.WorkspaceID, answer *agentreplv1.AnswerColdGateRequest) error {
+		AnswerColdGate: func(_ context.Context, ws ids.WorkspaceID, answer *agentreplv1.AnswerColdGateRequest) error {
 			f.paid <- paidGate{ws: ws, answer: answer}
 			return f.payErr
 		},
-		DB: f.db, Instance: fixtureInstance, Accounts: f.accounts, Supervisor: f.supervisor, ShimBundle: f.bundle,
+		Lifecycles: fixtureLifecycles{f: f},
+		DB:         f.db, Instance: fixtureInstance, Accounts: f.accounts, Supervisor: f.supervisor, ShimBundle: f.bundle,
 		Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{signIns: &f.signIns, coldGates: &f.topbarGates, picked: &f.picked, window: &f.topbarWindow, remoteControl: &f.topbarRemote}, Log: f.log,
 		Sinks: sessionwatcher.Sinks{
 			Lifecycle: &quietLifecycle{},
@@ -1288,7 +1236,7 @@ func TestNewFleetRefusesMissingCollaborators(t *testing.T) {
 				ChatSystemPrompt: func() (string, error) { return "", nil },
 				NetworkChanged:   func() <-chan struct{} { return nil },
 				Standing:         func(context.Context, ids.WorkspaceID) (Standing, error) { return 0, nil },
-				PayColdGate:      func(context.Context, ids.WorkspaceID, *agentreplv1.AnswerColdGateRequest) error { return nil },
+				AnswerColdGate:   func(context.Context, ids.WorkspaceID, *agentreplv1.AnswerColdGateRequest) error { return nil },
 			},
 		},
 		{
@@ -1303,7 +1251,7 @@ func TestNewFleetRefusesMissingCollaborators(t *testing.T) {
 				ChatSystemPrompt: func() (string, error) { return "", nil },
 				NetworkChanged:   func() <-chan struct{} { return nil },
 				Standing:         func(context.Context, ids.WorkspaceID) (Standing, error) { return 0, nil },
-				PayColdGate:      func(context.Context, ids.WorkspaceID, *agentreplv1.AnswerColdGateRequest) error { return nil },
+				AnswerColdGate:   func(context.Context, ids.WorkspaceID, *agentreplv1.AnswerColdGateRequest) error { return nil },
 				Network:          newFakeNetwork(),
 			},
 		},
@@ -5653,4 +5601,34 @@ func TestShimAdapterUpdateAgentCarriesTheShimsRefusal(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fixtureLifecycles decides a workspace's lifecycle from the fixture's
+// remote-control mode, as the registry does from the store's standing.
+type fixtureLifecycles struct{ f *fleetFixture }
+
+// Remote implements Lifecycles.
+func (l fixtureLifecycles) Remote(ctx context.Context, ws ids.WorkspaceID) (*remote.Lifecycle, bool, error) {
+	standing, err := l.f.db.RemoteControl(ctx, ws)
+	if err != nil {
+		return nil, false, err
+	}
+	if !standing.On {
+		return nil, false, nil
+	}
+	return remote.New(ws, fixtureRemoteSession{l.f}, l.f.log.logger), true, nil
+}
+
+// fixtureRemoteSession is the remote lifecycle's live session over the fixture's
+// fleet.
+type fixtureRemoteSession struct{ f *fleetFixture }
+
+// KeepAlive implements remote.Session: no test of the fleet sends one.
+func (fixtureRemoteSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1.SendKeepaliveSuccess, error) {
+	panic("workspace: a fleet test sent a keep-alive through the remote lifecycle")
+}
+
+// CompactInSession implements remote.Session.
+func (s fixtureRemoteSession) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
+	return s.f.fleet.CompactInSession(ctx, ws, cold)
 }

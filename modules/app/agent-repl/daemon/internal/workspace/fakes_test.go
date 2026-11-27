@@ -1691,6 +1691,34 @@ func (d *fakeDB) SetSessionTerminal(_ context.Context, id ids.WorkspaceID, t wsm
 	return nil
 }
 
+// ParkSession records a park as the store does: only for a workspace whose
+// remote control is off.
+func (d *fakeDB) ParkSession(ctx context.Context, id ids.WorkspaceID, detail string, at time.Time) error {
+	remote, err := d.RemoteControl(ctx, id)
+	if err != nil {
+		return err
+	}
+	if remote.On {
+		return fmt.Errorf("fake wsm: workspace %s: %w", id, wsm.ErrRemoteControlOn)
+	}
+	return d.SetSessionTerminal(ctx, id, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: detail, At: at})
+}
+
+// Standing answers the workspace's standing as the store derives it.
+func (d *fakeDB) Standing(ctx context.Context, id ids.WorkspaceID) (wsm.Standing, error) {
+	remote, err := d.RemoteControl(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if remote.On {
+		return wsm.StandingLiveRemote{}, nil
+	}
+	if session, ok := d.sessions[id]; ok && session.Parked() {
+		return wsm.StandingParked{}, nil
+	}
+	return wsm.StandingLiveOrdinary{}, nil
+}
+
 // ClearSessionTerminal retires the fake's terminal record, refusing a deleted
 // session exactly as the store does.
 func (d *fakeDB) ClearSessionTerminal(_ context.Context, id ids.WorkspaceID) error {

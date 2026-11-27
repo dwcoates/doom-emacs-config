@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -471,35 +470,30 @@ func TestColdGateStandingAnswersFalseWithNoGate(t *testing.T) {
 	}
 }
 
-func TestAdoptParkedHoldsTheShimWithNoWatcherAndRaisesTheGate(t *testing.T) {
+func TestAdoptParkedRaisesTheGateAndStandsTheAdoptedShimDown(t *testing.T) {
 	// Arrange.
 	f := newFleetFixture(t)
 	ws := f.workspace("w1")
 	f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID, VendorSessionID: "vendor-1", HostSessionID: "host-1"}
 	cold := &conversationv1.SessionCold{ContextTokens: 123456}
-	// THE GATE'S STAND-DOWN IS HELD BEHIND THE ASSERTIONS: AdoptParked
-	// detaches it (settleGateShim), and it begins by reading the remote-control
-	// mode, so holding that read keeps the hold this test asserts in place.
-	// Unheld, the detached stand-down dropped the entry first under the gate's
-	// CPU load.
-	f.db.remoteMu.Lock()
-	settle := sync.OnceFunc(f.db.remoteMu.Unlock)
-	t.Cleanup(settle)
 
 	// Act.
 	if _, err := f.fleet.AdoptParked(context.Background(), ws.ID, cold); err != nil {
 		t.Fatalf("AdoptParked: %v", err)
 	}
+	if !f.fleet.DrainStarts(time.Minute) {
+		t.Fatal("the fleet's detached stand-down did not finish")
+	}
 
 	// Assert.
-	f.fleet.mu.RLock()
-	entry := f.fleet.sessions[ws.ID]
-	f.fleet.mu.RUnlock()
-	if entry == nil || entry.watcher != nil || entry.hostSessionID != "host-1" {
-		t.Fatalf("session entry = %+v, want the parked client held with no watcher under its host identity", entry)
-	}
 	if gate, standing := f.fleet.ColdGate(ws.ID); !standing || gate.VendorSessionID != "vendor-1" {
 		t.Fatalf("ColdGate = (%+v, %v), want the carried gate raised on the parked conversation", gate, standing)
+	}
+	if _, held := f.fleet.Client(ws.ID); held {
+		t.Fatal("the adopted shim is still held, want it stood down: a gate runs no shim")
+	}
+	if !slices.Equal(f.shimLife.standDowns, []string{"w1 cold_gate"}) {
+		t.Fatalf("stand-downs = %v, want the adopted shim stood down once for its gate", f.shimLife.standDowns)
 	}
 }
 
