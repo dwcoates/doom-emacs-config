@@ -143,6 +143,9 @@ message TopbarView {
   // (repoconfig.v1.LifecycleConfig.production_checks); UNSET otherwise, and
   // the client then draws nothing in its place.
   optional TopbarProductionChecks production_checks = 18;
+  // The tree-wrap selector, left of the remote-control chip. ALWAYS SET: every
+  // workspace has a tree-wrap setting, a column count or the bubble's own width.
+  TopbarTreeWrap tree_wrap = 19;
 }
 
 // THE REMOTE-CONTROL CHIP: one phone glyph stating whether this workspace's
@@ -245,6 +248,45 @@ message TopbarQueueBypassHeldElsewhere {
 }
 // The chip's hover text.
 message TopbarQueueBypassTooltip {
+  // Drawn verbatim.
+  string text = 1;
+}
+
+// THE TREE-WRAP SELECTOR: the column width this workspace's numbered response
+// trees wrap to. A SELECTOR AS WELL AS A STATUS: choosing an option sends
+// `agentrepl.v1.UpdateTreeWrapColumns`, `set` for a column option and `clear`
+// for the automatic one, and the selector redraws from the push the change
+// causes. The setting is the workspace's, kept by the daemon; the webapp wraps
+// each tree to the smaller of the bubble's measured room and the set columns.
+message TopbarTreeWrap {
+  // The setting in force.
+  oneof width {
+    // No width is set: trees wrap to the bubble's own measured width.
+    TopbarTreeWrapAuto auto = 1;
+    // Trees wrap to a column count.
+    TopbarTreeWrapColumns columns = 2;
+  }
+  // The columns the selector offers besides automatic, narrowest first,
+  // resolved by the daemon. The standing columns are among them when they are
+  // one of the daemon's presets, and are otherwise drawn as an extra entry.
+  repeated TopbarTreeWrapOption options = 3;
+  // The hover text, composed by the daemon.
+  TopbarTreeWrapTooltip tooltip = 4;
+}
+// No width is set.
+message TopbarTreeWrapAuto {}
+// A width is set.
+message TopbarTreeWrapColumns {
+  // The columns the workspace's trees are wrapped to.
+  uint32 columns = 1;
+}
+// One column count the selector offers.
+message TopbarTreeWrapOption {
+  // The columns this option sets.
+  uint32 columns = 1;
+}
+// The selector's hover text.
+message TopbarTreeWrapTooltip {
   // Drawn verbatim.
   string text = 1;
 }
