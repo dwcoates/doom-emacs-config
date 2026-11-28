@@ -4508,21 +4508,45 @@ judged as any roster is."
   '(:header (:label (:text "Merge Queue")) :groups nil :fold (:arm :expanded :value nil))
   "An empty merge queue stream's snapshot.")
 
+(defun agent-repl-test-roster--split (workspaces)
+  "Return `(TREE . ROWS)' for the joined WORKSPACES tree, as the wire carries it.
+TREE is a copy of WORKSPACES whose open and backlogged rows carry their
+identity alone, and ROWS are the whole rows, in the tree\='s order."
+  (let* ((tree (copy-tree workspaces))
+         (rows (mapcar (lambda (node) (plist-get node :row))
+                       (agent-repl-roster--tree-nodes workspaces))))
+    (dolist (node (agent-repl-roster--tree-nodes tree))
+      (plist-put node :row (list :workspace (plist-get (plist-get node :row) :workspace))))
+    (cons tree rows)))
+
 (defun agent-repl-test-roster--push (roster revision &rest absent)
   "Return the decoded `RosterPush' at REVISION carrying ROSTER\='s streams.
 ROSTER is an assembled view (`agent-repl-test-roster--roster'); its
 workspaces stream is every key but the three other streams\=' and the
-revision.  ABSENT are stream keys the push leaves out (unchanged)."
-  (let ((workspaces (copy-sequence roster)))
+revision.  ABSENT are stream keys the push leaves out (unchanged).  The
+push is the whole roster when nothing is held yet or ABSENT holds
+`:whole', and otherwise a change to the revision held, its tree and every
+row carried as the wire carries them (`agent-repl-test-roster--split')."
+  (let ((workspaces (copy-sequence roster))
+        (whole (or (memq :whole absent) (null agent-repl-roster--streams))))
     (dolist (key '(:closed :recently-merged :merge-queue :revision))
       (cl-remf workspaces key))
-    (let ((push (list :revision revision
-                      :workspaces workspaces
-                      :merge-queue (or (plist-get roster :merge-queue) agent-repl-test-roster--queue)
-                      :recently-merged (plist-get roster :recently-merged)
-                      :closed (plist-get roster :closed))))
-      (dolist (key absent)
+    (let* ((split (agent-repl-test-roster--split workspaces))
+           (push (list :revision revision
+                       :workspaces (car split)
+                       :rows (cdr split)
+                       :basis (if whole
+                                  (list :arm :whole :value nil)
+                                (list :arm :change
+                                      :value (list :base-revision
+                                                   (plist-get agent-repl-roster--streams :revision))))
+                       :merge-queue (or (plist-get roster :merge-queue) agent-repl-test-roster--queue)
+                       :recently-merged (plist-get roster :recently-merged)
+                       :closed (plist-get roster :closed))))
+      (dolist (key (remq :whole absent))
         (setq push (plist-put push key nil)))
+      (when (memq :workspaces absent)
+        (setq push (plist-put push :rows nil)))
       push)))
 
 (defun agent-repl-test-roster--ids ()
@@ -4589,7 +4613,7 @@ the closed, queue and merged streams beside them, and the push revision."
     (let ((held agent-repl-roster-view))
       ;; Act
       (agent-repl-roster-apply-push
-       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "b") 1 :closed)
+       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "b") 1 :closed :whole)
        'new-stream)
       ;; Assert
       (should (eq agent-repl-roster-view held)))))
@@ -4641,7 +4665,8 @@ raises what every revision reader compares against."
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
     ;; Act
     (agent-repl-roster-apply-push
-     (list :revision 9 :merge-queue agent-repl-test-roster--queue))
+     (list :revision 9 :merge-queue agent-repl-test-roster--queue
+           :basis '(:arm :change :value (:base-revision 4))))
     ;; Assert
     (should (equal (agent-repl-roster--held-revision) 9))))
 
@@ -4651,7 +4676,8 @@ raises what every revision reader compares against."
     ;; Arrange
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
-    (agent-repl-roster-apply-push (list :revision 9 :closed '(:rows nil)))
+    (agent-repl-roster-apply-push (list :revision 9 :closed '(:rows nil)
+                                        :basis '(:arm :change :value (:base-revision 4))))
     (let ((held (gethash "a" agent-repl-roster--rows-by-id)))
       ;; Act
       (agent-repl-roster-note-row (agent-repl-test-roster--row "a" "one" :thinking) 8)
@@ -4677,8 +4703,10 @@ what it sent, while the view stays the last accepted one."
       ;; Assert
       (should (equal (list (eq agent-repl-roster-view held)
                            (plist-get agent-repl-roster--streams :revision)
-                           (plist-get agent-repl-roster--streams :workspaces))
-                     (list t 5 (plist-get (agent-repl-test-roster--push duplicate 5) :workspaces)))))))
+                           (mapcar (lambda (node) (agent-repl-roster-row-id (plist-get node :row)))
+                                   (agent-repl-roster--tree-nodes
+                                    (plist-get agent-repl-roster--streams :workspaces))))
+                     (list t 5 '("a" "a")))))))
 
 ;;;; ---- The merged pages ----
 

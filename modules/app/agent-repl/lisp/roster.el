@@ -14,11 +14,14 @@
 ;;
 ;; - the subscription (started on link-up, restarted after a link bounce);
 ;; - THE STREAMS: each push (`frontend.v1.RosterPush') carries the roster's
-;;   four snapshot streams -- the workspaces, the merge queue, the Recently
-;;   Merged summary and the closed rows -- each WHOLE when it changed and
-;;   absent when it did not.  The latest snapshot of each is held
-;;   (`agent-repl-roster--streams'); a subscription's first push carries
-;;   every one, and a first push missing one is refused;
+;;   four streams -- the workspaces, the merge queue, the Recently Merged
+;;   summary and the closed rows -- each absent when it did not change, and
+;;   the workspaces stream's ROWS apart from its tree, only the rows that
+;;   changed.  The latest snapshot of each is held
+;;   (`agent-repl-roster--streams'); a subscription's first push is WHOLE
+;;   (every stream, every row), a first push missing one is refused, and
+;;   every later push is a CHANGE that names the revision it applies to: a
+;;   subscription holding another revision opens the stream again;
 ;; - `agent-repl-roster-view', the streams ASSEMBLED into one plist, and
 ;;   `agent-repl-roster-update-functions', run after every accepted push;
 ;; - THE MERGED PAGES: a merged workspace is in no stream, so a reader that
@@ -122,13 +125,13 @@ ONE PLIST, so its readers read one roster: the WORKSPACES stream\='s keys
 \(`agent-repl-wire-decode-workspace-roster'), plus `:closed' (the closed
 stream), `:merge-queue' (the merge queue stream), `:recently-merged' (the
 Recently Merged summary, never a row) and `:revision', the PUSH\='s
-revision.  Every stream is a whole snapshot, never a delta, and a push
-REPLACES this value outright with the streams it carries and the ones the
-last push left unchanged (`agent-repl-roster-apply-push').")
+revision.  A whole push REPLACES this value outright; a change replaces the
+streams and rows it carries and keeps the ones it leaves out, a row change
+altering the rows it names in place (`agent-repl-roster-apply-push').")
 
 (defconst agent-repl-roster-stream-keys
   '(:workspaces :merge-queue :recently-merged :closed)
-  "The roster\='s four snapshot streams, as `RosterPush' decodes their keys.")
+  "The roster\='s four streams, as `RosterPush' decodes their keys.")
 
 (defvar agent-repl-roster--streams nil
   "The latest snapshot of each roster stream, or nil before any push.
@@ -2093,9 +2096,10 @@ Returns the workspaces whose marker cleared."
               (run-hook-with-args 'agent-repl-roster-viewed-cleared-functions ws))))))
     (nreverse cleared)))
 
-(defun agent-repl-roster--record-viewed (entries)
-  "Replace the previous-viewed table from ENTRIES, keyed by ref id."
-  (clrhash agent-repl-roster--viewed-by-id)
+(defun agent-repl-roster--record-viewed (entries &optional keep)
+  "Replace the previous-viewed table from ENTRIES, keyed by ref id.
+KEEP non-nil records ENTRIES over the table and leaves the other rows in it."
+  (unless keep (clrhash agent-repl-roster--viewed-by-id))
   (dolist (entry entries)
     (let ((row (plist-get entry :row)))
       (puthash (agent-repl-roster-row-id row)
@@ -2124,9 +2128,11 @@ changed underneath their status buffer."
 
 ;;;; ---- The push ---------------------------------------------------------
 
-(defun agent-repl-roster--index (entries)
-  "Replace the row index from ENTRIES, keyed by ref id."
-  (clrhash agent-repl-roster--rows-by-id)
+(defun agent-repl-roster--index (entries &optional keep)
+  "Replace the row index from ENTRIES, keyed by ref id.
+KEEP non-nil adds ENTRIES to the index and leaves the other rows in it, for
+a push that changed only some rows (`agent-repl-roster--apply-rows')."
+  (unless keep (clrhash agent-repl-roster--rows-by-id))
   (dolist (entry entries)
     (let ((row (plist-get entry :row)))
       (puthash (agent-repl-roster-row-id row) row agent-repl-roster--rows-by-id))))
@@ -2167,9 +2173,10 @@ Answers t when indexed."
                         :id (agent-repl-roster-row-id row) :revision revision :held held)
       t)))
 
-(defun agent-repl-roster--record-statuses (entries)
-  "Replace the previous-status table from ENTRIES, keyed by ref id."
-  (clrhash agent-repl-roster--status-by-id)
+(defun agent-repl-roster--record-statuses (entries &optional keep)
+  "Replace the previous-status table from ENTRIES, keyed by ref id.
+KEEP non-nil records ENTRIES over the table and leaves the other rows in it."
+  (unless keep (clrhash agent-repl-roster--status-by-id))
   (dolist (entry entries)
     (let ((row (plist-get entry :row)))
       (puthash (agent-repl-roster-row-id row)
@@ -2206,6 +2213,7 @@ order, or nil when the push was dropped."
       nil)
      (t
       (agent-repl-roster--index entries)
+      (agent-repl-roster--index-entries entries)
       (setq agent-repl-roster-view roster
             agent-repl-roster--view-stream (or stream agent-repl-roster--stream)
             agent-repl-roster--view-address (and agent-repl-roster--view-stream
@@ -2242,17 +2250,296 @@ The workspaces stream\='s keys, then `:closed', `:merge-queue',
                 :recently-merged (plist-get streams :recently-merged))
           (plist-get streams :workspaces)))
 
+;;;; ---- The rows: joined to the tree, changed one at a time ---------------
+;;
+;; THE TREE AND THE ROWS TRAVEL APART (`frontend.v1.RosterPush'): the
+;; workspaces tree states structure with each row reduced to its identity,
+;; and each row's content rides in the push's `rows'.  The held roster is the
+;; JOINED tree, every node carrying its whole row, so every reader below this
+;; section reads the shape it always did.
+
+(defvar agent-repl-roster--entries-by-id (make-hash-table :test 'equal)
+  "The held view\='s walk entry of every row, by ref id.
+Entries are what the edge readers take, and a row change replaces one
+entry\='s `:row' in place, so this is the whole cost of finding it
+\(`agent-repl-roster--apply-rows').  Rebuilt by every full apply.")
+
+(defun agent-repl-roster--index-entries (entries)
+  "Replace `agent-repl-roster--entries-by-id' from ENTRIES."
+  (clrhash agent-repl-roster--entries-by-id)
+  (dolist (entry entries)
+    (puthash (agent-repl-roster-row-id (plist-get entry :row)) entry
+             agent-repl-roster--entries-by-id)))
+
+(defun agent-repl-roster--tree-nodes (workspaces)
+  "Return every open and backlog node of the WORKSPACES tree, in walk order.
+A node is the list row type (`RosterOpenRow', `RosterBacklogRow') holding the
+shared `:row', so replacing a node\='s `:row' replaces the row wherever the
+tree is read."
+  (let ((acc nil))
+    (cl-labels ((visit (nodes)
+                  (dolist (node nodes)
+                    (push node acc)
+                    (visit (agent-repl-roster-row-kin node)))))
+      (dolist (section (plist-get (plist-get workspaces :repository) :sections))
+        (visit (agent-repl-roster-section-rows section)))
+      (visit (plist-get (plist-get (plist-get workspaces :backlog) :backlog-rows) :rows)))
+    (nreverse acc)))
+
+(defun agent-repl-roster--nodes-table (workspaces)
+  "Return the hash of the WORKSPACES tree\='s nodes, by their rows\=' ref id."
+  (let ((table (make-hash-table :test 'equal)))
+    (dolist (node (agent-repl-roster--tree-nodes workspaces))
+      (puthash (agent-repl-roster-row-id (plist-get node :row)) node table))
+    table))
+
+(defun agent-repl-roster--rows-table (rows)
+  "Return the hash of the whole ROWS a push carries, by ref id."
+  (let ((table (make-hash-table :test 'equal)))
+    (dolist (row rows)
+      (puthash (agent-repl-roster-row-id row) row table))
+    table))
+
+(defun agent-repl-roster--join-tree (workspaces rows held-nodes)
+  "Fill every node of the WORKSPACES tree with the whole row of its identity.
+ROWS is the hash of the rows the push carries; a node ROWS has no row for
+takes the row HELD-NODES (a hash of the held tree\='s nodes, or nil) holds.
+The tree is a push\='s own fresh decode, so its nodes are filled in place.
+Returns the ids of the nodes no row could be found for, nil when every
+node was filled."
+  (let ((missing nil))
+    (dolist (node (agent-repl-roster--tree-nodes workspaces))
+      (let* ((id (agent-repl-roster-row-id (plist-get node :row)))
+             (row (or (gethash id rows)
+                      (and held-nodes (plist-get (gethash id held-nodes) :row)))))
+        (if row
+            (plist-put node :row row)
+          (push id missing))))
+    (nreverse missing)))
+
+(defun agent-repl-roster--tab-facts (row)
+  "Return the facts of ROW that the tab reconcile reads, as one comparable list.
+A row change that leaves these as they were cannot change a tab, its name,
+its order or its visibility (`agent-repl-roster-desired-tabs'), so it skips
+the reconcile walk."
+  (list (agent-repl-roster-row-closed-p row)
+        (agent-repl-roster-row-name row)
+        (plist-get row :visibility)
+        (agent-repl-roster-row-availability row)
+        (agent-repl-roster-row-ref row)
+        (agent-repl-roster-row-visible-p row)))
+
+(defun agent-repl-roster--reopen (stream)
+  "Open the roster stream again on the connection STREAM rode.
+A change the roster held cannot take is answered by a new subscription,
+whose first push is whole, never by a repair of what is held.  A STREAM
+that is no longer the standing one is stale: a re-subscription already
+replaced it."
+  (if (and (eq stream agent-repl-roster--stream) agent-repl-roster--stream-conn)
+      (agent-repl-roster-subscribe agent-repl-roster--stream-conn)
+    (agent-repl--log '(:agent-repl-central "the roster stream spans workspaces")
+                     "elisp.roster.reopen-skipped: stale={stale}"
+                     :stale (if (eq stream agent-repl-roster--stream) "no-connection" "stale-stream"))))
+
+(defun agent-repl-roster--complete-streams (held push)
+  "Return HELD, the streams of the standing subscription, with PUSH\='s other
+streams laid over it: the merge queue, the recently merged summary and the
+closed rows it carries.  The tree and the revision are the caller\='s."
+  (let ((streams (copy-sequence held)))
+    (dolist (key '(:merge-queue :recently-merged :closed))
+      (when (plist-get push key)
+        (setq streams (plist-put streams key (plist-get push key)))))
+    streams))
+
+(defun agent-repl-roster--apply-rows (push held)
+  "Apply PUSH, a change that carries rows and no tree, to the HELD streams.
+THE APPLY IS PROPORTIONAL TO THE ROWS PUSH CARRIES, never to the roster:
+each row replaces its node\='s and its entry\='s in place, the edges run for
+those entries alone, and the tables take them without being rebuilt.  The
+reconcile walk is skipped, which is sound exactly when every carried row
+leaves its `agent-repl-roster--tab-facts' as they were.
+
+Answers `:applied', or `:full' when the push needs the full apply (a row
+whose tab facts moved, a closed stream, a view that is not the held
+streams\=' own), with nothing touched, or nil when the push is refused
+\(a row the tree does not list)."
+  (let* ((nodes (plist-get held :nodes))
+         (rows (plist-get push :rows))
+         (verdict :applied))
+    (dolist (row rows)
+      (let* ((id (agent-repl-roster-row-id row))
+             (node (gethash id nodes))
+             (entry (gethash id agent-repl-roster--entries-by-id)))
+        (cond
+         ((null node)
+          (setq verdict
+                (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+                                          "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
+                                          :id id :revision (plist-get push :revision))
+                       nil)))
+         ((or (null entry)
+              (not (equal (agent-repl-roster--tab-facts row)
+                          (agent-repl-roster--tab-facts (plist-get node :row)))))
+          (when verdict (setq verdict :full))))))
+    (when (eq verdict :applied)
+      (let ((changed nil))
+        (dolist (row rows)
+          (let* ((id (agent-repl-roster-row-id row))
+                 (entry (gethash id agent-repl-roster--entries-by-id)))
+            (plist-put (gethash id nodes) :row row)
+            (plist-put entry :row row)
+            (push entry changed)))
+        (setq changed (nreverse changed))
+        (agent-repl-roster--run-finish-edges changed)
+        (agent-repl-roster--run-status-changes changed)
+        (agent-repl-roster--record-drawn-statuses changed)
+        (agent-repl-roster--run-viewed-clears changed)
+        (agent-repl-roster--index changed t)
+        (agent-repl-roster--record-statuses changed t)
+        (agent-repl-roster--record-viewed changed t)))
+    verdict))
+
+(defun agent-repl-roster--take-streams (push stream held)
+  "Record the HELD streams with PUSH\='s other streams and revision laid over them.
+Returns the new streams plist for STREAM and stores it as
+`agent-repl-roster--streams'."
+  (let ((streams (agent-repl-roster--complete-streams held push)))
+    (setq streams (plist-put streams :stream stream)
+          streams (plist-put streams :revision (plist-get push :revision)))
+    (setq agent-repl-roster--streams streams)))
+
+(defun agent-repl-roster--apply-whole (push stream)
+  "Apply PUSH, a whole roster, as STREAM\='s first or replacing push.
+It must carry every stream and a row for every node of its tree, or it is
+refused whole with the held snapshots and the view untouched."
+  (let ((missing (seq-remove (lambda (key) (plist-get push key))
+                             agent-repl-roster-stream-keys)))
+    (if missing
+        (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+         "elisp.roster.push: refused reason=first-push-incomplete missing={missing} revision={revision}"
+         :missing (prin1-to-string missing) :revision (plist-get push :revision)) nil)
+      (let* ((workspaces (plist-get push :workspaces))
+             (unjoined (agent-repl-roster--join-tree
+                        workspaces (agent-repl-roster--rows-table (plist-get push :rows)) nil)))
+        (if unjoined
+            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+             "elisp.roster.push: refused reason=row-content-missing id={id} revision={revision}"
+             :id (car unjoined) :revision (plist-get push :revision)) nil)
+          (let ((streams (list :stream stream :revision (plist-get push :revision)
+                               :nodes (agent-repl-roster--nodes-table workspaces))))
+            (dolist (key agent-repl-roster-stream-keys)
+              (setq streams (plist-put streams key (plist-get push key))))
+            (setq agent-repl-roster--streams streams)
+            (agent-repl--log '(:agent-repl-central "a roster push spans every workspace")
+                             "elisp.roster.push: streams revision={revision} carried={carried}"
+                             :revision (plist-get push :revision)
+                             :carried (prin1-to-string agent-repl-roster-stream-keys))
+            (agent-repl-roster-apply (agent-repl-roster--assemble streams) stream)))))))
+
+(defun agent-repl-roster--apply-change (push stream held base)
+  "Apply PUSH, a change to the push whose revision is BASE, over HELD.
+HELD is STREAM\='s held streams, or nil when STREAM holds none.  A change
+whose BASE is not HELD\='s revision cannot be applied to what is held: it is a
+gap, logged at ERROR, and the stream is opened again (`agent-repl-roster--reopen'),
+whose first push is whole."
+  (cond
+   ((or (null held) (not (equal base (plist-get held :revision))))
+    (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+     "elisp.roster.push: gap reason=base-not-held base={base} held={held} revision={revision}"
+     :base base :held (if held (plist-get held :revision) "nothing")
+     :revision (plist-get push :revision)) nil)
+    (agent-repl-roster--reopen stream)
+    nil)
+   (t
+    (let ((tree (plist-get push :workspaces)))
+      (cond
+       (tree
+        (let* ((rows (agent-repl-roster--rows-table (plist-get push :rows)))
+               (unjoined (agent-repl-roster--join-tree tree rows (plist-get held :nodes)))
+               (nodes (and (null unjoined) (agent-repl-roster--nodes-table tree)))
+               (stranger (and nodes (cl-find-if (lambda (id) (null (gethash id nodes)))
+                                                (hash-table-keys rows)))))
+          (cond
+           (unjoined
+            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+             "elisp.roster.push: refused reason=row-content-missing id={id} revision={revision}"
+             :id (car unjoined) :revision (plist-get push :revision)) nil))
+           (stranger
+            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+             "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
+             :id stranger :revision (plist-get push :revision)) nil))
+           (t
+            (let ((streams (agent-repl-roster--take-streams push stream held)))
+              (setq streams (plist-put streams :workspaces tree)
+                    streams (plist-put streams :nodes nodes))
+              (setq agent-repl-roster--streams streams)
+              (agent-repl-roster--log-change push)
+              (agent-repl-roster-apply (agent-repl-roster--assemble streams) stream))))))
+       (t
+        (let ((verdict (if (and (null (plist-get push :closed))
+                                (equal (plist-get agent-repl-roster-view :revision)
+                                       (plist-get held :revision))
+                                (eq agent-repl-roster--view-stream stream))
+                           (agent-repl-roster--apply-rows push held)
+                         :full)))
+          (pcase verdict
+            (:applied
+             (let ((streams (agent-repl-roster--take-streams push stream held)))
+               (agent-repl-roster--log-change push)
+               (setq agent-repl-roster-view
+                     (plist-put (plist-put (plist-put agent-repl-roster-view :revision (plist-get push :revision))
+                                           :merge-queue (plist-get streams :merge-queue))
+                                :recently-merged (plist-get streams :recently-merged)))
+               (setq agent-repl-roster--pushed-at (float-time))
+               (run-hook-with-args 'agent-repl-roster-update-functions agent-repl-roster-view)
+               (agent-repl--log '(:agent-repl-central "a roster push spans every workspace")
+                                "elisp.roster.push: rows-applied rows={rows} revision={revision}"
+                                :rows (length (plist-get push :rows))
+                                :revision (plist-get push :revision))
+               (plist-get agent-repl-roster-view :revision)))
+            (:full
+             (let ((nodes (plist-get held :nodes)))
+               (if (cl-find-if (lambda (row) (null (gethash (agent-repl-roster-row-id row) nodes)))
+                               (plist-get push :rows))
+                   (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+                    "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
+                    :id (agent-repl-roster-row-id
+                         (cl-find-if (lambda (row) (null (gethash (agent-repl-roster-row-id row) nodes)))
+                                     (plist-get push :rows)))
+                    :revision (plist-get push :revision)) nil)
+                 ;; The rows replace their nodes in the held tree, and the tree is applied whole.
+                 (dolist (row (plist-get push :rows))
+                   (plist-put (gethash (agent-repl-roster-row-id row) nodes) :row row))
+                 (let ((streams (agent-repl-roster--take-streams push stream held)))
+                   (agent-repl-roster--log-change push)
+                   (agent-repl-roster-apply (agent-repl-roster--assemble streams) stream)))))
+            (_ nil)))))))))
+
+(defun agent-repl-roster--log-change (push)
+  "Record PUSH, a change, at INFO's sibling rung: what it carried."
+  (agent-repl--log '(:agent-repl-central "a roster push spans every workspace")
+                   "elisp.roster.push: change revision={revision} tree={tree} rows={rows}"
+                   :revision (plist-get push :revision)
+                   :tree (if (plist-get push :workspaces) "carried" "unchanged")
+                   :rows (length (plist-get push :rows))))
+
 (defun agent-repl-roster-apply-push (push &optional stream)
   "Apply PUSH, a decoded `RosterPush' received on STREAM (nil: the standing one).
-NEVER A DIFF: each stream PUSH carries REPLACES the held snapshot whole,
-and a stream it leaves out is UNCHANGED, never empty.  The held snapshots
-\(`agent-repl-roster--streams') are this subscription\='s, so a push on a
-subscription that has delivered none yet is its FIRST, and the contract
-says a first push carries every stream.  A first push missing one is a
-contract breach: it is logged at ERROR and REFUSED whole, the snapshots
-and the view untouched, never half-applied.
+THE PUSH IS ONE OF TWO FORMS, its `:basis' (`frontend.v1.RosterPush'):
 
-A complete push replaces the snapshots, and their assembly
+- WHOLE replaces everything held.  It must carry every stream and a row
+  for every node of its tree; one that does not is a contract breach,
+  logged at ERROR and REFUSED whole, the snapshots and the view untouched.
+- A CHANGE applies to the push whose revision is its base, and only to it:
+  a subscription holding any other revision (or none) cannot apply it, so
+  the stream is opened again (`agent-repl-roster--reopen') and its first
+  push is whole.  A change replaces the streams it carries, the tree when
+  it carries one, and each row it carries by identity.  One that carries
+  rows and no tree touches those rows alone
+  (`agent-repl-roster--apply-rows').
+
+The held snapshots (`agent-repl-roster--streams') are this subscription\='s.
+A complete push replaces them, and their assembly
 \(`agent-repl-roster--assemble') is then applied as one roster
 \(`agent-repl-roster-apply'), whose own invariants may still drop it.
 Returns what `agent-repl-roster-apply' returns, or nil when refused."
@@ -2260,26 +2547,14 @@ Returns what `agent-repl-roster-apply' returns, or nil when refused."
          (held (and agent-repl-roster--streams
                     (eq (plist-get agent-repl-roster--streams :stream) stream)
                     agent-repl-roster--streams))
-         (missing (and (null held)
-                       (seq-remove (lambda (key) (plist-get push key))
-                                   agent-repl-roster-stream-keys))))
-    (if missing
-        (progn
-          (agent-repl--error '(:agent-repl-central
-                               "a subscription's first roster push must carry every stream")
-                             "elisp.roster.push: refused reason=first-push-incomplete missing={missing} revision={revision}"
-                             :missing (prin1-to-string missing) :revision (plist-get push :revision))
-          nil)
-      (let ((streams (list :stream stream :revision (plist-get push :revision))))
-        (dolist (key agent-repl-roster-stream-keys)
-          (setq streams (plist-put streams key (or (plist-get push key)
-                                                   (plist-get held key)))))
-        (setq agent-repl-roster--streams streams)
-        (agent-repl--log '(:agent-repl-central "a roster push spans every workspace")
-                         "elisp.roster.push: streams revision={revision} carried={carried}"
-                         :revision (plist-get push :revision) :carried (prin1-to-string (seq-filter (lambda (key) (plist-get push key))
-                                     agent-repl-roster-stream-keys)))
-        (agent-repl-roster-apply (agent-repl-roster--assemble streams) stream)))))
+         (basis (plist-get push :basis)))
+    (pcase (plist-get basis :arm)
+      (:whole (agent-repl-roster--apply-whole push stream))
+      (:change (agent-repl-roster--apply-change
+                push stream held (plist-get (plist-get basis :value) :base-revision)))
+      (arm (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+            "elisp.roster.push: refused reason=no-basis arm={arm} revision={revision}"
+            :arm (prin1-to-string arm) :revision (plist-get push :revision)) nil)))))
 
 (defvar agent-repl-roster--ending-stream nil
   "The roster stream that carried the planned ending, or nil.

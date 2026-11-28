@@ -354,13 +354,14 @@ type rosterClient interface {
 // reaches this channel as a nil one.
 //
 // EACH VALUE IS THE WHOLE ROSTER AS OF ITS FRAME, as a client holds it: a
-// frame carries only the streams it changed, so every stream it leaves out
-// is the one an earlier frame carried (rosterwalk.Hold). A frame that
-// carries no stream on a subscription's first frame is a contract break the
-// test fails on (the first frame carries every stream).
+// frame carries only the streams and the rows it changed, so every stream and
+// row it leaves out is the one an earlier frame carried (rosterwalk.Hold). A
+// frame the held roster cannot take (a first frame that is not whole, a
+// change whose base is not the held revision, a push that breaks its own
+// contract) fails the test.
 func (d *Daemon) WatchRosterOn(client rosterClient) *Stream[*frontendv1.RosterPush] {
 	d.t.Helper()
-	held := &frontendv1.RosterPush{}
+	var held *frontendv1.RosterPush
 	return runStreamSelecting(d.t, d.ctx,
 		func(ctx context.Context) (*connect.ServerStreamForClient[agentreplv1.WatchWorkspaceRosterResponse], error) {
 			return client.WatchWorkspaceRoster(ctx, connect.NewRequest(&agentreplv1.WatchWorkspaceRosterRequest{}))
@@ -370,10 +371,12 @@ func (d *Daemon) WatchRosterOn(client rosterClient) *Stream[*frontendv1.RosterPu
 			if push == nil {
 				return nil, false
 			}
-			held = rosterwalk.Hold(held, push)
-			if held.Workspaces == nil || held.MergeQueue == nil || held.RecentlyMerged == nil || held.Closed == nil {
-				d.t.Errorf("the roster stream's frames so far leave a stream unset (%v): the first frame carries every stream", held)
+			next, err := rosterwalk.Hold(held, push)
+			if err != nil {
+				d.t.Errorf("the roster stream's frame at revision %d cannot be applied to the roster held: %v", push.GetRevision(), err)
+				return nil, false
 			}
+			held = next
 			return held, true
 		})
 }

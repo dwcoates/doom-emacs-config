@@ -177,7 +177,10 @@ func (m *Mirror) Run(ctx context.Context) {
 	for stream.Receive() {
 		switch push := stream.Msg().GetPush().(type) {
 		case *agentreplv1.WatchWorkspaceRosterResponse_Streams:
-			m.take(push.Streams, fields)
+			if err := m.take(push.Streams, fields); err != nil {
+				m.end(ctx, fields, logsite.Msg("the incumbent's roster push could not be applied to the roster held; every row is this daemon's own"), err)
+				return
+			}
 		case *agentreplv1.WatchWorkspaceRosterResponse_Ending:
 			m.deps.Log.Info(Op, "the incumbent ended its roster stream; every row is this daemon's own", fields)
 			m.withdraw("ending")
@@ -294,16 +297,26 @@ func (m *Mirror) withdraw(ended string) {
 // unset oneof, as an arm a newer or older schema names and this one does not
 // decodes, or an arm no claim places) is logged at ERROR when it becomes so
 // and is left out, so it keeps this daemon's own state.
-func (m *Mirror) take(push *frontendv1.RosterPush, fields dlog.Context) {
+//
+// A push that cannot be folded into the roster held (a change whose base is not
+// the held revision, a breach of the push's own contract) is returned as an
+// error and ends the mirror: the incumbent's stream is not reopened, since its
+// rows are only drawn while a handover runs.
+func (m *Mirror) take(push *frontendv1.RosterPush, fields dlog.Context) error {
 	arms := map[ids.WorkspaceID]string{}
 	undecodable := map[ids.WorkspaceID]bool{}
 	var fresh []dlog.Context
 	m.mu.Lock()
 	if m.ended {
 		m.mu.Unlock()
-		return
+		return nil
 	}
-	m.held = rosterwalk.Hold(m.held, push)
+	held, err := rosterwalk.Hold(m.held, push)
+	if err != nil {
+		m.mu.Unlock()
+		return err
+	}
+	m.held = held
 	for _, row := range rosterwalk.AllRows(m.held) {
 		ws := ids.WorkspaceID(row.GetWorkspace().GetWorkspace().GetId())
 		arm, problem := statusOf(row)
@@ -326,6 +339,7 @@ func (m *Mirror) take(push *frontendv1.RosterPush, fields dlog.Context) {
 		}))
 	}
 	m.publish()
+	return nil
 }
 
 // statusOf answers ROW's status arm, or the reason it cannot be mirrored.

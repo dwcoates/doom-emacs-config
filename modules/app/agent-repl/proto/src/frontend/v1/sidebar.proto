@@ -56,9 +56,8 @@ import "zettel/v1/zettel.proto";
 
 option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 
-// THE SIDEBAR'S STREAMS. The roster is pushed as four independent snapshot
-// streams, each a COMPLETE SNAPSHOT of its own facts that replaces the
-// client's copy whole, never a delta:
+// THE SIDEBAR'S STREAMS. The roster is pushed as four independent streams,
+// each the daemon's resolved state of its own facts:
 //
 //   workspaces       WorkspaceRoster          open, backlog, threads, selection
 //   merge_queue      RosterMergeQueueSection  every repository's active queue
@@ -67,40 +66,66 @@ option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 //
 // A change to one stream's facts resends that stream alone, so a queue move
 // redraws the queue and a row's status redraws the workspaces, and neither
-// resends the other. MERGED WORKSPACES ARE IN NO STREAM: the roster carries
+// resends the other. The workspaces stream splits once more: its TREE (the
+// sections, subsections, order, tabs, folds and counts) and its ROWS (each
+// workspace's content, keyed by workspace) travel apart, so a change to one
+// row's content sends that row alone (RosterPush.rows), never the tree and
+// never another row. MERGED WORKSPACES ARE IN NO STREAM: the roster carries
 // only their summary, and their rows are paged on demand
 // (agentrepl.v1.ListMergedWorkspaces).
 
-// ONE PUSH OF THE SIDEBAR's streams: every stream whose snapshot changed in
-// one resolve, each WHOLE, under the one revision that resolve took.
+// ONE PUSH OF THE SIDEBAR's streams: what changed in one resolve, under the
+// one revision that resolve took, in one of two forms (`basis`).
 //
 // THE CROSS-STREAM INVARIANT IS STRUCTURAL. Every stream is resolved by one
 // render under one lock, so a fact that moves a workspace between streams
 // (a workspace that merges leaves `workspaces` and raises
 // `recently_merged`'s counts; a merge that joins a queue enters
 // `merge_queue` beside its open row) changes every stream it touches in the
-// SAME push. A client applies every snapshot a push carries before it draws
-// any, so it never draws one stream's side of a transition without the
-// other's.
+// SAME push. A client applies everything a push carries before it draws
+// anything, so it never draws one stream's side of a transition without
+// the other's.
 //
-// THE FIRST PUSH OF EVERY SUBSCRIPTION CARRIES EVERY STREAM, so a client that
-// connects, or reconnects, holds every stream's whole snapshot before it
-// draws; every later push carries only the streams that changed since the
-// last push this subscription was sent, and an absent stream is UNCHANGED,
-// never empty. A client that drew from a push whose streams it did not all
-// hold yet has broken this contract and refuses the push.
+// THE FIRST PUSH OF EVERY SUBSCRIPTION IS WHOLE (`basis.whole`): it carries
+// every stream and every row, so a client that connects, or reconnects,
+// holds the whole roster before it draws. Every later push is a CHANGE
+// (`basis.change`) to exactly the push the subscription was sent before it:
+// the daemon sends each subscription the difference from what it last sent
+// THAT subscription, never from what it last resolved, so a subscription
+// that missed resolves (the stream coalesces) is still sent a change that
+// applies to what it holds. An absent stream is UNCHANGED, never empty; an
+// absent row is UNCHANGED, never removed.
+//
+// A CLIENT THAT CANNOT APPLY A CHANGE REOPENS THE STREAM. A change states the
+// revision it applies to (`basis.change.base_revision`); a client whose held
+// revision is any other holds a roster the change was not cut against, so it
+// applies nothing and opens the stream again, whose first push is whole. Over
+// one ordered stream the revisions chain by construction, so this is the
+// breach check and never a recovery a healthy stream takes.
+//
+// THE TREE AND THE ROWS TRAVEL APART. In `workspaces`, every open and
+// backlogged row of the tree carries its identity alone (RosterRow.workspace):
+// the tree states the structure, and each row's content rides in `rows`,
+// keyed by that identity. A reader JOINS them: a node's row is the content
+// the push carries for its identity, or the content the reader holds when the
+// push carries none. A reader that holds the joined roster (the daemon's own
+// topic value, and every client after it applied a push) sees every row whole
+// and carries neither `basis` nor `rows`.
 message RosterPush {
   // THE ROSTER'S REVISION: the daemon raises it for every push whose
   // streams differ from the last, so of two pushes (or a push and a verb's
   // answer that names a revision, OpenTabsOpenedReady.roster_revision) the
-  // higher revision is the newer state. A client holding the streams of the
+  // higher revision is the newer state. A client holding the roster of the
   // push at revision R holds the daemon's whole roster as of R: every stream
-  // a push leaves out was unchanged since the last one sent. It orders what
-  // arrives over separate streams; nothing else is read off it.
+  // and row a push leaves out was unchanged since the last one sent. It
+  // orders what arrives over separate streams, and is the revision a change
+  // names as its base.
   uint64 revision = 1;
-  // The WORKSPACES stream's whole snapshot: the open and backlogged workspaces,
-  // the chat threads, the selection and the rail's chrome. UNSET when it is
-  // unchanged since the last push this subscription was sent.
+  // The WORKSPACES stream's TREE: the open and backlogged workspaces as
+  // structure, the chat threads, the selection and the rail's chrome. Every
+  // open and backlogged row in it carries its identity alone; its content is
+  // in `rows`. UNSET when the tree is unchanged since the last push this
+  // subscription was sent, so a row-only change leaves it out.
   optional WorkspaceRoster workspaces = 2;
   // The MERGE QUEUE stream's whole snapshot: every repository's active
   // queue. Queue position lives here and in no row, so a queue that moves
@@ -113,15 +138,49 @@ message RosterPush {
   // never merged. No sidebar section draws them; the editor offers them
   // again and routes their records. UNSET when unchanged.
   optional RosterClosedRows closed = 5;
+  // WHETHER THIS PUSH IS THE SUBSCRIPTION'S WHOLE ROSTER OR A CHANGE TO WHAT
+  // IT WAS LAST SENT. The set arm is the form; unset is malformed on a wire
+  // push. A reader's joined roster carries neither arm.
+  oneof basis {
+    // The subscription's first push: every stream is set and `rows` holds
+    // every open and backlogged row of the tree.
+    RosterPushWhole whole = 6;
+    // Every later push of the subscription.
+    RosterPushChange change = 7;
+  }
+  // THE ROWS WHOSE CONTENT THIS PUSH CARRIES, each keyed by its identity
+  // (RosterRow.workspace). On a whole push: every open and backlogged row of
+  // `workspaces`, in the tree's order. On a change: only the rows added to
+  // the tree or whose content differs from what this subscription was last
+  // sent, in the tree's order, and none when only structure changed. A row
+  // named here is in the tree the reader holds once this push is applied
+  // (`workspaces` here, or the tree held), and a row the tree no longer lists
+  // is dropped with its node, never named. The closed stream's rows are not
+  // here: that stream is carried whole.
+  repeated RosterRow rows = 8;
 }
 
-// The WORKSPACES STREAM's snapshot: the open and backlogged workspaces, the chat
-// threads, the selection and the rail's chrome, complete and self-contained.
+// The push is the subscription's whole roster. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterPushWhole {}
+
+// The push is a change to the push this subscription was sent last.
+message RosterPushChange {
+  // THE REVISION THE CHANGE APPLIES TO: the revision of the push this
+  // subscription was sent immediately before this one. A reader whose held
+  // revision differs cannot apply the change and reopens the stream.
+  uint64 base_revision = 1;
+}
+
+// The WORKSPACES STREAM: the open and backlogged workspaces, the chat
+// threads, the selection and the rail's chrome, complete and self-contained
+// once joined with its rows.
 //
-// Always whole, never a delta, so a partially-applied roster is
-// unrepresentable. It is one of the roster's four streams (RosterPush): the
-// merge queue, the recently merged summary and the closed rows are streams
-// of their own, and a merged workspace is in none.
+// It is one of the roster's four streams (RosterPush): the merge queue, the
+// recently merged summary and the closed rows are streams of their own, and a
+// merged workspace is in none. On the wire its rows carry their identity alone
+// and their content rides beside it (RosterPush.rows); a reader's joined copy
+// has every row whole.
 //
 // `viewed` (field 12) is RETIRED and reserved: a band that hoisted every
 // workspace whose result was read out of the groupings. It split the
@@ -2383,6 +2442,11 @@ message RosterLabel {
 // when-column, current highlight, receded styling) and its detail panel. Its
 // family and its state are its list's own row type's (RosterOpenRow,
 // RosterBacklogRow, RosterMergedRow).
+//
+// ON THE WIRE a row inside the workspaces tree (RosterOpenRow.row,
+// RosterBacklogRow.row) carries `workspace` alone, and its content is the row
+// RosterPush.rows carries for the same identity. Every other field is absent
+// in that form, which is the one place a row is not whole.
 message RosterRow {
   // The workspace this row IS — its identity, and the join key every gesture
   // on the row travels back with. Names collide across repos; dirs do not.

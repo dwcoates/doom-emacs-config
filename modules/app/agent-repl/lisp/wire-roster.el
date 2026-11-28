@@ -5,9 +5,10 @@
 ;; THE SIDEBAR'S STREAM, DECODED.  WatchWorkspaceRoster is THE ONE GLOBAL
 ;; STREAM: it carries no workspace, every client watches the same roster, and
 ;; the daemon's stream order is the only order.  Its response wraps one
-;; `frontend.v1.RosterPush': the roster's four snapshot streams (the
-;; workspaces, the merge queue, the Recently Merged summary and the closed
-;; rows), each WHOLE whenever it is carried and absent when unchanged.  A
+;; `frontend.v1.RosterPush': the roster's four streams (the workspaces, the
+;; merge queue, the Recently Merged summary and the closed rows), each
+;; absent when unchanged, with the workspaces stream's rows carried apart from
+;; its tree and only when they changed, under a whole or change basis.  A
 ;; merged workspace is in no stream: its row is paged by
 ;; `agentrepl.v1.ListMergedWorkspaces', whose codec is also here.
 ;;
@@ -955,6 +956,21 @@ unknown field by the row's key check."
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
   "Every key `RosterRow' may carry: its own fields plus the 22 status arms.")
 
+(defun agent-repl-wire-decode-roster-row-identity (value)
+  "Decode VALUE as a `RosterRow' that carries its identity alone.
+Returns `(:workspace W)'.  THIS IS THE FORM A ROW TAKES INSIDE THE
+WORKSPACES TREE ON THE WIRE (`frontend.v1.RosterPush'): the tree states
+structure, and each row\='s content rides in the push\='s `rows', joined by
+this identity (`agent-repl-roster--join-tree').  Any other field on such a
+row is a breach, never ignored."
+  (let ((object (agent-repl-wire--object "RosterRow" value)))
+    (agent-repl-wire--check-keys "RosterRow" object '(workspace))
+    (agent-repl-wire--decoded
+     "RosterRow"
+     (list :workspace (agent-repl-wire--decode-message
+                       "RosterRow" 'workspace object
+                       #'agent-repl-wire-decode-roster-row-workspace)))))
+
 (defun agent-repl-wire-decode-roster-row (value)
   "Decode VALUE as `RosterRow'.
 Returns `(:workspace W :attention A :viewed V
@@ -1251,7 +1267,8 @@ gutter the sidebar draws, from the reach Emacs itself reported
                      (surfaced :surfaced agent-repl-wire-decode-roster-open-row-fold-cover-surfaced)))))))
 
 (defun agent-repl-wire-decode-roster-open-row (value)
-  "Decode VALUE as `RosterOpenRow'.
+  "Decode VALUE as `RosterOpenRow'.  ITS ROW CARRIES ITS IDENTITY ALONE
+\(`agent-repl-wire-decode-roster-row-identity'): the content is the push\='s.
 The plist is `(:row ROW :tab TAB :children ROWS :repository-blocks BLOCKS
 :children-fold FOLD :fold-cover COVER :recency-gutter GUTTER)'.  CHILDREN are
 the row's open children of its own repository, each itself an open row, in
@@ -1267,7 +1284,7 @@ nil when the recency walk reaches no tab of the row soon."
     (agent-repl-wire--decoded
      "RosterOpenRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterOpenRow" 'row object #'agent-repl-wire-decode-roster-row)
+                 "RosterOpenRow" 'row object #'agent-repl-wire-decode-roster-row-identity)
            :tab (agent-repl-wire--decode-message
                  "RosterOpenRow" 'tab object #'agent-repl-wire-decode-roster-open-row-tab)
            :children (agent-repl-wire--decode-repeated
@@ -1291,13 +1308,14 @@ nil when the recency walk reaches no tab of the row soon."
 
 (defun agent-repl-wire-decode-roster-backlog-row (value)
   "Decode VALUE as `RosterBacklogRow', a plist `(:row ROW :children ROWS)'.
+ROW carries its identity alone (`agent-repl-wire-decode-roster-row-identity').
 CHILDREN are the row's backlogged family, each itself a backlogged row."
   (let ((object (agent-repl-wire--object "RosterBacklogRow" value)))
     (agent-repl-wire--check-keys "RosterBacklogRow" object '(row children))
     (agent-repl-wire--decoded
      "RosterBacklogRow"
      (list :row (agent-repl-wire--decode-message
-                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row)
+                 "RosterBacklogRow" 'row object #'agent-repl-wire-decode-roster-row-identity)
            :children (agent-repl-wire--decode-repeated
                       "RosterBacklogRow" 'children object #'agent-repl-wire-decode-roster-backlog-row)))))
 
@@ -2675,19 +2693,39 @@ its own tab.  The retired `recently_merged', `merge_queue', `closed' and
                         "WorkspaceRoster" 'coldGates object
                         #'agent-repl-wire-decode-roster-cold-gate)))))
 
-;;;; ---- The push: the roster's four streams ----
+;;;; ---- The push: the roster's streams and rows ----
+
+(defun agent-repl-wire-decode-roster-push-whole (value)
+  "Decode VALUE as the empty message `RosterPushWhole'."
+  (agent-repl-wire--decode-empty "RosterPushWhole" value))
+
+(defun agent-repl-wire-decode-roster-push-change (value)
+  "Decode VALUE as `RosterPushChange', `(:base-revision N)'.
+N is the revision of the push the subscription was sent immediately before."
+  (let ((object (agent-repl-wire--object "RosterPushChange" value)))
+    (agent-repl-wire--check-keys "RosterPushChange" object '(baseRevision))
+    (agent-repl-wire--decoded
+     "RosterPushChange"
+     (list :base-revision (agent-repl-wire--decode-uint64
+                           "RosterPushChange" 'baseRevision object)))))
 
 (defun agent-repl-wire-decode-roster-push (value)
-  "Decode VALUE as `RosterPush', the roster's four snapshot streams.
+  "Decode VALUE as `RosterPush', the roster\='s streams and rows.
 Returns `(:revision N :workspaces W :merge-queue Q :recently-merged M
-:closed C)'.  Each stream is WHOLE when carried and NIL WHEN ABSENT,
+:closed C :basis B :rows ROWS)'.  B is `(:arm :whole :value nil)' for the
+subscription\='s whole roster or `(:arm :change :value (:base-revision N))'
+for a change to the push before it; an unset basis is a breach.  W is the
+workspaces TREE, every open and backlogged row of it carrying its identity
+alone, and NIL WHEN ABSENT; ROWS are the whole rows whose content the push
+carries, joined to the tree by identity.  Every stream is NIL WHEN ABSENT,
 meaning UNCHANGED since the last push the subscription was sent, never
-empty: whether a push is complete is the consumer's to judge
-\(`agent-repl-roster-on-push'), because only it knows whether this is
-its subscription's first push."
+empty: whether a push applies is the consumer\='s to judge
+\(`agent-repl-roster-apply-push'), because only it holds the revision and
+the rows."
   (let ((object (agent-repl-wire--object "RosterPush" value)))
     (agent-repl-wire--check-keys
-     "RosterPush" object '(revision workspaces mergeQueue recentlyMerged closed))
+     "RosterPush" object
+     '(revision workspaces mergeQueue recentlyMerged closed whole change rows))
     (agent-repl-wire--decoded
      "RosterPush"
      (list :revision (agent-repl-wire--decode-uint64 "RosterPush" 'revision object)
@@ -2702,7 +2740,14 @@ its subscription's first push."
                              #'agent-repl-wire-decode-roster-merged-section)
            :closed (agent-repl-wire--decode-optional-message
                     "RosterPush" 'closed object
-                    #'agent-repl-wire-decode-roster-closed-rows)))))
+                    #'agent-repl-wire-decode-roster-closed-rows)
+           :basis (agent-repl-wire--decode-oneof
+                   "RosterPush" 'basis object
+                   '((whole :whole agent-repl-wire-decode-roster-push-whole)
+                     (change :change agent-repl-wire-decode-roster-push-change)))
+           :rows (agent-repl-wire--decode-repeated
+                  "RosterPush" 'rows object
+                  #'agent-repl-wire-decode-roster-row)))))
 
 ;;;; ---- The rpc ----
 
