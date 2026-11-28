@@ -45,8 +45,8 @@ func (r *run) setStep(ctx context.Context, step footer.MergeStep, apply func(*fo
 	if changed {
 		r.timeStep(left, leftAt, now)
 	}
-	r.o.publish(r.repo, r.ws, facts)
-	if changed && step != footer.StepEnqueued {
+	r.publishFacts(facts)
+	if changed && step != footer.StepEnqueued && !r.inLine() {
 		if err := r.o.republishQueue(ctx, r.repo); err != nil {
 			recordFailed(r.o.log(ctx, r.ws), "daemon.merge.step", logsite.Msg("could not tell the merges waiting behind this one its new step"),
 				logsite.Msg("the merges waiting behind this one were not told its new step: its context ended under the read"),
@@ -90,7 +90,43 @@ func (r *run) updateFacts(apply func(*footer.MergeFacts)) {
 	}
 	r.facts = facts
 	r.mu.Unlock()
-	r.o.publish(r.repo, r.ws, facts)
+	r.publishFacts(facts)
+}
+
+// inLine reports whether the run is a waiting member's background rebase,
+// whose merge stays in line while it runs (rebasewaiting.go). The resolving
+// rebase of the resolving-conflicts slot is not: its merge stands out of line.
+func (r *run) inLine() bool {
+	return r.background && !r.resolving
+}
+
+// publishFacts publishes the run's facts for its step.
+//
+// A WAITING MEMBER'S REBASE KEEPS THE MERGE IN LINE (owner ruling, 2026-10-13:
+// a merge that has not started is `merge_queued`). It publishes the member's
+// standing in line as the queue last drew it, with the rebase's own line as
+// its activity, never a running merge's step: published as `merging` at its
+// rebasing step, every landing flipped each waiting row to `merging` and back
+// per replayed commit, and a handover that cut the rebase flipped it back
+// once more on the outgoing daemon and again on the joining one (2026-11-27
+// 19:44:20, link-wrap-indent-fix). A member with no standing in line drawn
+// has no standing to annotate: that is recorded at ERROR, and nothing is
+// published.
+func (r *run) publishFacts(facts footer.MergeFacts) {
+	if !r.inLine() {
+		r.o.publish(r.repo, r.ws, facts)
+		return
+	}
+	standing, ok := r.o.Facts(r.ws)
+	if !ok || standing.State != StateQueued {
+		r.o.log(context.Background(), r.ws).Error("daemon.merge.rebase_waiting",
+			"a waiting merge's rebase has no standing in line drawn to show its progress on; its progress is not published",
+			dlog.Context{"workspace": string(r.ws), "repo": string(r.repo), "step": string(facts.Step),
+				"has_facts": ok, "state": standing.State})
+		return
+	}
+	standing.Line, standing.LineAt = facts.Line, facts.LineAt
+	r.o.publish(r.repo, r.ws, standing)
 }
 
 // enqueuedLine is the line every merge waiting behind this one draws: this
