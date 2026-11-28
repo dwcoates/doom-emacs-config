@@ -135,28 +135,25 @@ type reachClient struct {
 }
 
 func (c reachClient) Get(ctx context.Context, path, etag string) (ghclient.Response, error) {
-	if f := c.reach.admit(http.MethodGet, path); f != nil {
-		return ghclient.Response{}, f
-	}
-	resp, err := c.gh.Get(ctx, path, etag)
-	c.reach.end(ctx, err)
-	return resp, err
+	return through(ctx, c.reach, http.MethodGet, path, func() (ghclient.Response, error) { return c.gh.Get(ctx, path, etag) })
 }
 
 func (c reachClient) Post(ctx context.Context, path string, fields map[string]string) (ghclient.Response, error) {
-	if f := c.reach.admit(http.MethodPost, path); f != nil {
-		return ghclient.Response{}, f
-	}
-	resp, err := c.gh.Post(ctx, path, fields)
-	c.reach.end(ctx, err)
-	return resp, err
+	return through(ctx, c.reach, http.MethodPost, path, func() (ghclient.Response, error) { return c.gh.Post(ctx, path, fields) })
 }
 
 func (c reachClient) GraphQL(ctx context.Context, query string, variables map[string]any) (ghclient.GraphQLResponse, error) {
-	if f := c.reach.admit(http.MethodPost, "graphql"); f != nil {
-		return ghclient.GraphQLResponse{}, f
+	return through(ctx, c.reach, http.MethodPost, "graphql", func() (ghclient.GraphQLResponse, error) { return c.gh.GraphQL(ctx, query, variables) })
+}
+
+// through makes CALL, a call to METHOD PATH, when R admits it, recording how
+// it ended, or answers the failure R refuses it with.
+func through[T any](ctx context.Context, r *reach, method, path string, call func() (T, error)) (T, error) {
+	if f := r.admit(method, path); f != nil {
+		var zero T
+		return zero, f
 	}
-	resp, err := c.gh.GraphQL(ctx, query, variables)
-	c.reach.end(ctx, err)
-	return resp, err
+	answer, err := call()
+	r.end(ctx, err)
+	return answer, err
 }

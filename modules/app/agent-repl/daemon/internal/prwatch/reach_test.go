@@ -262,3 +262,39 @@ func TestTheWatcherReadsAgainOnceAProbeReachesGitHub(t *testing.T) {
 		t.Fatalf("told = %q, want the comment read once GitHub was reached again", told)
 	}
 }
+
+func TestEveryCallOfTheWatcherGoesThroughItsReach(t *testing.T) {
+	calls := map[string]func(c reachClient) error{
+		"get": func(c reachClient) error { _, err := c.Get(context.Background(), "repos/o/r/pulls/7", ""); return err },
+		"post": func(c reachClient) error {
+			_, err := c.Post(context.Background(), "repos/o/r/issues/7/comments", map[string]string{"body": "hi"})
+			return err
+		},
+		"graphql": func(c reachClient) error {
+			_, err := c.GraphQL(context.Background(), "query Q { viewer { login } }", nil)
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			r := newReachRig()
+			r.gh.err = unreached
+
+			// Act
+			first := call(r.c)
+			refused := call(r.c)
+			r.after(backoffFirst)
+			r.gh.err = nil
+			probe := call(r.c)
+
+			// Assert
+			if !errors.Is(first, unreached) || !ghclient.NotReached(refused) || probe != nil || r.gh.calls != 2 {
+				t.Fatalf("first = %v, refused = %v, probe = %v over %d calls; want the failure, a refusal without a call, then a probe that ends the back-off", first, refused, probe, r.gh.calls)
+			}
+			if _, waiting := r.b.waiting(); waiting {
+				t.Fatal("the back-off stands after a probe GitHub answered")
+			}
+		})
+	}
+}
