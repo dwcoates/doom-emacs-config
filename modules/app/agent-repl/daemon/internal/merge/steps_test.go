@@ -333,3 +333,29 @@ func TestPublishFacts(t *testing.T) {
 		})
 	}
 }
+
+func TestInLine(t *testing.T) {
+	tests := []struct {
+		name                  string
+		background, resolving bool
+		want                  bool
+	}{
+		{name: "a head runs out of line", want: false},
+		{name: "a waiting member's rebase stays in line", background: true, want: true},
+		{name: "the resolving-conflicts slot's rebase stands out of line", background: true, resolving: true, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := &run{background: tt.background, resolving: tt.resolving}
+
+			// Act
+			got := r.inLine()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("inLine() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
