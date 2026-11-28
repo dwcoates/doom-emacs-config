@@ -59,6 +59,10 @@ const (
 	// (daemon/cmd/agent-repl-newsdigest), which makes and stands the daily
 	// Claude news digest.
 	ServiceNewsDigest = "agent-repl-newsdigest"
+	// ServiceResources is the Resource Manager service
+	// (daemon/cmd/agent-repl-resources): the process collector, the storage
+	// sweep and the landed-worktree reaper.
+	ServiceResources = "agent-repl-resources"
 	// ServiceLauncher is the launcher, Zettel.app (launcher/), which writes
 	// its report from Swift in this same shape (Sources/ZettelLauncher/
 	// BuildReport.swift).

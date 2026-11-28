@@ -29,10 +29,13 @@ const (
 	// ProgramNewsDigest is the news digest service, which makes and stands
 	// the daily Claude news digest.
 	ProgramNewsDigest = "news-digest"
+	// ProgramResources is the Resource Manager service, which owns the
+	// process and host series and the restart windows.
+	ProgramResources = "resources"
 )
 
 // Programs lists every program in the closed set, in a stable order.
-var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin, ProgramChessboard, ProgramNewsDigest}
+var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin, ProgramChessboard, ProgramNewsDigest, ProgramResources}
 
 // BuildInfoName is the series every runtime exposes with value 1, labeled by
 // its program and the content hash of the binary it runs. Grouping any other
