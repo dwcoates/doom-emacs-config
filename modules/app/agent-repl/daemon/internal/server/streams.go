@@ -248,7 +248,7 @@ func refusalAddress(r refusal) string {
 }
 
 // WatchWorkspaceRoster serves the ONE editor-global stream: the roster's
-// four snapshot streams, for Emacs and every webview alike.
+// streams and rows, for Emacs and every webview alike.
 func (s *server) WatchWorkspaceRoster(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.WatchWorkspaceRosterRequest],

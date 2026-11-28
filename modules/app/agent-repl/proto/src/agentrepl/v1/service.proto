@@ -313,8 +313,9 @@ service AgentRepl {
 
   // ---- SIDEBAR ----
 
-  // The one global stream: the roster's four snapshot streams, each resent
-  // whole only when it changes, for every webview alike. See
+  // The one global stream: the roster's four streams, each resent only when
+  // it changes and the workspaces stream's rows one at a time, for every
+  // webview alike. See
   // endpoint_watch_workspace_roster.proto.
   rpc WatchWorkspaceRoster(WatchWorkspaceRosterRequest) returns (stream WatchWorkspaceRosterResponse) {
     // A READ: it changes nothing (`agent-repld -dry-run` lets it through).

@@ -4503,7 +4503,7 @@ judged as any roster is."
       ;; Assert
       (should (eq (gethash "a" agent-repl-roster--rows-by-id) row)))))
 
-;;;; ---- The streams: one push, four snapshots ----
+;;;; ---- The streams: one push, four streams ----
 
 (defconst agent-repl-test-roster--queue
   '(:header (:label (:text "Merge Queue")) :groups nil :fold (:arm :expanded :value nil))

@@ -4,12 +4,12 @@
  * `WatchWorkspaceRoster` carries no workspace. Every webview — one per
  * workspace — watches the same roster, and the daemon's stream order is the
  * only order, because there is no outside publisher to reconcile against. The
- * roster is FOUR SNAPSHOT STREAMS on one push (`roster-streams.ts`), each
- * ALWAYS WHOLE when it is carried, never a delta: a workspace that left is
- * simply absent from its stream's next snapshot, and deletion is row
- * omission, never an event. Every snapshot a push carries is applied before
- * anything is drawn, and a frame draws only the streams that changed since
- * the last draw.
+ * roster is FOUR STREAMS on one push (`roster-streams.ts`): a stream a push
+ * carries replaces the one held, and the workspaces stream's rows arrive
+ * apart from its tree, only the ones that changed. A workspace that left is
+ * simply absent from the next tree, and deletion is node omission, never an
+ * event. Every part of a push is applied before anything is drawn, and a
+ * frame draws only the streams that changed since the last draw.
  *
  * THE RAIL SHIPS HIDDEN and reveals itself on its FIRST PUSH, so a session
  * that never receives a roster keeps the single-column layout instead of
