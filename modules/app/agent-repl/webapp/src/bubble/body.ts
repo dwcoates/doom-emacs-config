@@ -558,6 +558,17 @@ export function addSlotMark(slot: HTMLElement, mark: SlotMark): void {
 }
 
 /**
+ * Carry the slot setting SETTINGS holds for WANT, the slot a repaint asked
+ * for, to HAVE, the live slot it reconciles into: the live slot holds exactly
+ * what the new slot was given, and nothing when it was given none.
+ */
+function carrySetting<T>(settings: WeakMap<Element, T>, want: Element, have: Element): void {
+  const setting = settings.get(want);
+  if (setting === undefined) settings.delete(have);
+  else settings.set(have, setting);
+}
+
+/**
  * Paint BODY with CONTENT: its nodes, every markdown slot among them drawn.
  * Answers the nodes the body now holds, position for position with CONTENT.
  *
@@ -577,15 +588,9 @@ export function paintBody(body: BubbleBody, content: readonly ChildNode[]): read
     const have = live[i];
     if (isMarkdownSlot(have) && isMarkdownSlot(want) && have.className === want.className) {
       slotSources.set(have, sourceOf(want));
-      const mark = slotMarks.get(want);
-      if (mark === undefined) slotMarks.delete(have);
-      else slotMarks.set(have, mark);
-      const room = slotRooms.get(want);
-      if (room === undefined) slotRooms.delete(have);
-      else slotRooms.set(have, room);
-      const pieceMark = slotPieceMarks.get(want);
-      if (pieceMark === undefined) slotPieceMarks.delete(have);
-      else slotPieceMarks.set(have, pieceMark);
+      carrySetting(slotMarks, want, have);
+      carrySetting(slotRooms, want, have);
+      carrySetting(slotPieceMarks, want, have);
       if (shellRunSlots.has(want)) shellRunSlots.add(have);
       else shellRunSlots.delete(have);
       return have;
