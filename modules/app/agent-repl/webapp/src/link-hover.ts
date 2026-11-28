@@ -4,8 +4,10 @@
  * A markdown anchor's text can say anything, so hovering it shows the real
  * http(s) url in a small popup under the link. Nothing but the url is drawn.
  * One delegated pair of listeners over the scroll zone serves every bubble,
- * and one popup element is reused for every link.
+ * and one popup element is reused for every link. Enter or Escape pressed
+ * anywhere hides it, as every overlay over the feed (overlay/dismiss.ts).
  */
+import { boxedOverlay, overlayDismissal } from "./overlay/dismiss.js";
 
 const LINKABLE_SCHEME = /^https?:\/\//i;
 
@@ -45,7 +47,15 @@ export function installLinkHoverPopup(root: HTMLElement): () => void {
   root.addEventListener("mouseover", onOver);
   root.addEventListener("mouseout", onOut);
   root.addEventListener("click", hide, true);
+  const unregister = overlayDismissal(root.ownerDocument).register(
+    boxedOverlay("link-hover", popup, () => {
+      if (popup.hidden) return false;
+      hide();
+      return true;
+    }),
+  );
   return () => {
+    unregister();
     root.removeEventListener("mouseover", onOver);
     root.removeEventListener("mouseout", onOut);
     root.removeEventListener("click", hide, true);

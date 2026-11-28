@@ -16,7 +16,10 @@
  *     of nothing (`pointerOnCopy`);
  *   - the selection moves: whichever workspace the rail highlights changed,
  *     by a click, by Emacs (`M-{`), or by the daemon, even with the pointer
- *     still resting on another row.
+ *     still resting on another row;
+ *   - Enter or Escape is pressed anywhere while a dropdown stands (the rail's
+ *     dropdowns are overlays of its document, overlay/dismiss.ts), except
+ *     into a dropdown's own text field, as the name popup's Enter sends.
  * Each of those `dismiss`es: every dropdown closes (`dropdowns.ts`), every
  * detail panel closes and none reopens (`row-hover.ts`), and the rail stops
  * drawing hover highlights (`HOVER_SUSPENDED_CLASS`).
@@ -35,6 +38,7 @@
  * open while the pointer travels.
  */
 import { createLogger } from "../log.js";
+import { overlayDismissal } from "../overlay/dismiss.js";
 import { createPointerRest } from "../pointer-rest.js";
 import { FOCUS_LEFT_BLUR, type FocusLeft } from "../focus-left.js";
 import type { PopupMirror } from "../host/sidebar-popups.js";
@@ -122,6 +126,15 @@ export function installTransients(host: HTMLElement, deps: TransientsDeps): Tran
     dismiss(why);
   });
   const stopDismissals = popupMirror?.onDismissed(dismiss) ?? ((): void => undefined);
+  const unregister = overlayDismissal(host.ownerDocument).register({
+    name: "sidebar-dropdowns",
+    holds: (node) => dropdowns.holds(node),
+    close: (why) => {
+      if (!dropdowns.anyOpen()) return false;
+      dismiss(why);
+      return true;
+    },
+  });
 
   return {
     selected(id: string | null): void {
@@ -136,6 +149,7 @@ export function installTransients(host: HTMLElement, deps: TransientsDeps): Tran
       host.removeEventListener("keydown", keyed);
       stopFocusLeft();
       stopDismissals();
+      unregister();
     },
   };
 }

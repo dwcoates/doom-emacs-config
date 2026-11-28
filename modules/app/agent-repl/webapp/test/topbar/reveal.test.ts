@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { overlayDismissal } from "../../src/overlay/dismiss.js";
 import { createControl } from "../../src/control.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountRevealLayer, type RevealGeometry } from "../../src/topbar/reveal.js";
@@ -178,6 +179,14 @@ describe("mountRevealLayer: closing gestures", () => {
     expect(layer.current()).toBeNull();
   });
 
+  it("closes on Enter", () => {
+    anchor("model");
+    const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
+    layer.open("model", "model", body("options"));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(layer.current()).toBeNull();
+  });
+
   it("ignores a key that is not Escape", () => {
     anchor("model");
     const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
@@ -193,8 +202,15 @@ describe("mountRevealLayer: dispose", () => {
     const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
     const spy = vi.spyOn(document, "removeEventListener");
     layer.dispose();
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+  });
+
+  it("leaves the document's dismissal", () => {
+    anchor("model");
+    const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
+    layer.dispose();
+    expect(overlayDismissal(document).registered()).not.toContain("topbar-reveal");
   });
 
   it("takes the layer out of the host", () => {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // A workspace page's side of the host protocol. See src/host/embed.ts.
+import { boxedOverlay, overlayDismissal } from "../../src/overlay/dismiss.js";
 import { createQuiet, type QuietSource } from "../../src/quiet.js";
 import { createEditorIngressView, type EditorIngressView } from "../../src/held/editor-ingress.js";
 import { createEditorNotices, type EditorNotices } from "../../src/footer/editor-notice.js";
@@ -226,85 +227,83 @@ describe("presence", () => {
 });
 
 
-describe("commands", () => {
-  it("closes a standing news digest", () => {
+describe("dismissing the overlays over the feed", () => {
+  /** Register an overlay with the page's dismissal, recording each close's cause into CAUSES. */
+  function standing(name: string, causes: string[], open = true): () => void {
+    const box = pageDoc.createElement("div");
+    pageDoc.body.append(box);
+    let stands = open;
+    return overlayDismissal(pageDoc).register(
+      boxedOverlay(name, box, (cause) => {
+        if (!stands) return false;
+        stands = false;
+        causes.push(cause);
+        return true;
+      }),
+    );
+  }
+
+  it("closes every standing overlay when the host asks", () => {
     // Arrange
-    const digest = pageDoc.createElement("div");
-    digest.setAttribute("data-component", "news-digest");
-    const close = pageDoc.createElement("button");
-    close.setAttribute("data-news-digest-close", "");
-    let clicked = false;
-    close.addEventListener("click", () => {
-      clicked = true;
-    });
-    digest.append(close);
-    pageDoc.body.append(digest);
+    const causes: string[] = [];
+    const stops = [standing("news-digest", causes), standing("image-overlay", causes)];
 
     // Act
     fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
 
     // Assert
-    expect(clicked).toBe(true);
-  });
-});
-
-describe("an image opened large over the feed", () => {
-  it("dismissDigest clicks a standing image overlay, which asks the daemon to close it", () => {
-    // Arrange
-    const overlay = pageDoc.createElement("div");
-    overlay.id = "image-overlay";
-    let clicked = false;
-    overlay.addEventListener("click", () => {
-      clicked = true;
-    });
-    pageDoc.body.append(overlay);
-
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
-
-    // Assert
-    expect(clicked).toBe(true);
-    overlay.remove();
+    expect(causes).toHaveLength(2);
+    for (const stop of stops) stop();
   });
 
-  it("dismissDigest leaves a hidden image overlay alone", () => {
+  it("tells the host nothing back for a dismissal it asked for", async () => {
     // Arrange
-    const overlay = pageDoc.createElement("div");
-    overlay.id = "image-overlay";
-    overlay.hidden = true;
-    let clicked = false;
-    overlay.addEventListener("click", () => {
-      clicked = true;
-    });
-    pageDoc.body.append(overlay);
+    const causes: string[] = [];
+    const stop = standing("news-digest", causes);
 
     // Act
     fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
 
     // Assert
-    expect(clicked).toBe(false);
-    overlay.remove();
+    await delivered();
+    expect(received.filter((m) => m.kind === "dismissKey")).toEqual([]);
+    stop();
+  });
+
+  it("records a request with no overlay standing at debug", async () => {
+    // Act
+    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
+
+    // Assert
+    await operations();
+    expect(capture.sent.find((r) => r.operation === "page.host-dismiss-overlays-none")?.level.case).toBe("debug");
+  });
+
+  it.each(["Enter", "Escape"])("tells the host the reader pressed %s in the page", async (key) => {
+    // Act
+    pageDoc.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+    // Assert
+    await delivered();
+    expect(received).toContainEqual({ channel: HOST_CHANNEL, kind: "dismissKey" });
+  });
+
+  it("tells the host no dismiss key once disposed", async () => {
+    // Arrange
+    link?.dispose();
+    link = null;
+    received = [];
+
+    // Act
+    pageDoc.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    // Assert
+    await delivered();
+    expect(received).toEqual([]);
   });
 });
 
 describe("a bubble expanded over the webapp", () => {
-  it("dismissDigest closes a standing bubble overlay", () => {
-    // Arrange
-    const close = pageDoc.createElement("button");
-    close.setAttribute("data-bubble-overlay-close", "");
-    let clicked = false;
-    close.addEventListener("click", () => {
-      clicked = true;
-    });
-    pageDoc.body.append(close);
-
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
-
-    // Assert
-    expect(clicked).toBe(true);
-  });
-
   it.each([
     ["opens", true],
     ["closes", false],
@@ -411,34 +410,6 @@ describe("the reader pressing the webhost", () => {
 
     // Assert
     expect(presses).toBe(1);
-  });
-});
-
-describe("digest dismissal records", () => {
-  it("records a dismissal at info", async () => {
-    // Arrange
-    const digest = pageDoc.createElement("div");
-    digest.setAttribute("data-component", "news-digest");
-    const close = pageDoc.createElement("button");
-    close.setAttribute("data-news-digest-close", "");
-    digest.append(close);
-    pageDoc.body.append(digest);
-
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
-
-    // Assert
-    await operations();
-    expect(capture.sent.find((r) => r.operation === "page.host-dismissed-digest")?.level.case).toBe("info");
-  });
-
-  it("records a request with no digest standing at debug", async () => {
-    // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
-
-    // Assert
-    await operations();
-    expect(capture.sent.find((r) => r.operation === "page.host-dismiss-digest-none")?.level.case).toBe("debug");
   });
 });
 

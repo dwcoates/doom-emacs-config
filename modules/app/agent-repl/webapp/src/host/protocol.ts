@@ -254,6 +254,16 @@ interface PressedMessage {
   readonly kind: "pressed";
 }
 
+/**
+ * page -> host: the reader pressed a dismiss key in the page (Enter or Escape,
+ * overlay/dismiss.ts). The page closed its own overlays; the webhost closes
+ * the sidebar's popups it draws over the pages, which the page cannot see.
+ */
+interface DismissKeyMessage {
+  readonly channel: typeof HOST_CHANNEL;
+  readonly kind: "dismissKey";
+}
+
 /** page -> host: the page's restyle turn is over; the next page's may begin. */
 interface RestyledMessage {
   readonly channel: typeof HOST_CHANNEL;
@@ -270,7 +280,8 @@ export type PageToHost =
   | BubbleOverlayMessage
   | RestyleTurnMessage
   | RestyledMessage
-  | PressedMessage;
+  | PressedMessage
+  | DismissKeyMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -380,6 +391,8 @@ export function parsePageToHost(data: unknown): PageToHost | null {
       return { channel: HOST_CHANNEL, kind: "restyled" };
     case "pressed":
       return { channel: HOST_CHANNEL, kind: "pressed" };
+    case "dismissKey":
+      return { channel: HOST_CHANNEL, kind: "dismissKey" };
     default:
       return null;
   }

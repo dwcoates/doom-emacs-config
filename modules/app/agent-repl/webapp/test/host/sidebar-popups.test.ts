@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The sidebar's hover popups, drawn over the feed by the host. See
 // src/host/sidebar-popups.ts.
+import { dismissKeyCause, overlayDismissal } from "../../src/overlay/dismiss.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 
 import {
@@ -74,6 +75,7 @@ describe("parseSidebarPopupMessage", () => {
   it.each([
     ["a show", { kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 10, bottom: 30 }],
     ["a hide", { kind: "hide", key: "ws-a" }],
+    ["a dismiss key", { kind: "dismissKey" }],
   ])("reads %s", (_name, data) => {
     expect(parseSidebarPopupMessage(data)).toEqual(data);
   });
@@ -174,6 +176,7 @@ describe("the host's popup layer", () => {
   /** Install the layer over a fake channel, its panel measured at HEIGHT, with the offset told through OFFSET. */
   function install(height = 100) {
     const fake = fakePopupChannel();
+    sidebarKeys = 0;
     let tellOffset: ((pixels: number) => void) | null = null;
     let tellPagePressed: (() => void) | null = null;
     layer = installPopupLayer({
@@ -193,6 +196,9 @@ describe("the host's popup layer", () => {
           tellPagePressed = null;
         };
       },
+      sidebarDismissKey: () => {
+        sidebarKeys += 1;
+      },
     });
     const drawn = (): HTMLElement | null => document.querySelector<HTMLElement>(`.${POPUP_LAYER_CLASS} .detail`);
     return {
@@ -201,8 +207,60 @@ describe("the host's popup layer", () => {
       offset: (pixels: number) => tellOffset?.(pixels),
       pagePressed: () => tellPagePressed?.(),
       pagePressSubscribed: () => tellPagePressed !== null,
+      sidebarKeys: () => sidebarKeys,
     };
   }
+  let sidebarKeys = 0;
+
+  describe("a dismiss key", () => {
+    it.each(["Enter", "Escape"])("asks the sidebar to dismiss the panel for %s pressed in the host's own document", (key) => {
+      // ARRANGE
+      const { deliver, posted } = install();
+      deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
+      // ACT
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      // ASSERT
+      expect(posted).toEqual([{ kind: "dismiss", key: "ws-a", why: dismissKeyCause(key) }]);
+    });
+
+    it("asks the sidebar to dismiss the panel for the host document's dismissal", () => {
+      // ARRANGE
+      const { deliver, posted } = install();
+      deliver({ kind: "show", revision: 1, key: "ws-a", html: PANEL, top: 40, bottom: 62 });
+      // ACT
+      const closed = overlayDismissal(document).dismiss("a dismiss key in workspace a's page");
+      // ASSERT
+      expect([closed, posted]).toEqual([["sidebar-popup"], [{ kind: "dismiss", key: "ws-a", why: "a dismiss key in workspace a's page" }]]);
+    });
+
+    it("answers nothing closed with no panel drawn", () => {
+      // ARRANGE
+      const { posted } = install();
+      // ACT
+      const closed = overlayDismissal(document).dismiss("a dismiss key in workspace a's page");
+      // ASSERT
+      expect([closed, posted]).toEqual([[], []]);
+    });
+
+    it("tells the webhost of a dismiss key the sidebar posts", () => {
+      // ARRANGE
+      const { deliver, sidebarKeys: keys } = install();
+      // ACT
+      deliver({ kind: "dismissKey" });
+      // ASSERT
+      expect(keys()).toBe(1);
+    });
+
+    it("leaves the host document's dismissal once disposed", () => {
+      // ARRANGE
+      install();
+      // ACT
+      layer?.dispose();
+      layer = null;
+      // ASSERT
+      expect(overlayDismissal(document).registered()).not.toContain("sidebar-popup");
+    });
+  });
 
   /** Press the pointer down on TARGET. */
   const press = (target: EventTarget): void => {
@@ -582,6 +640,12 @@ describe("the sidebar's popup mirror", () => {
     });
     return { ...fake, line, detail, watched };
   }
+
+  it("tells the host of a dismiss key pressed in the sidebar", () => {
+    const { posted } = setUp();
+    mirror?.dismissKey();
+    expect(posted).toEqual([{ kind: "dismissKey" }]);
+  });
 
   it("hands the host the panel's markup and its row line's span", () => {
     const { posted, line, detail } = setUp(40);

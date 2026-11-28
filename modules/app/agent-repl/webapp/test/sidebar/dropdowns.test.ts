@@ -157,6 +157,32 @@ describe("dismissAll", () => {
   });
 });
 
+describe("anyOpen and holds", () => {
+  it("answers that none is open before any opens", () => {
+    expect(createDropdowns().anyOpen()).toBe(false);
+  });
+
+  it("answers that one is open, and holds what its box contains", () => {
+    // Arrange
+    const dropdowns = createDropdowns();
+    const d = dropdown();
+    dropdowns.opened(d);
+    // Act + Assert
+    expect([dropdowns.anyOpen(), dropdowns.holds(d.element.firstElementChild!), dropdowns.holds(d.opener)]).toEqual([true, true, false]);
+  });
+
+  it("holds nothing once its dropdowns are dismissed", () => {
+    // Arrange
+    const dropdowns = createDropdowns();
+    const d = dropdown();
+    dropdowns.opened(d);
+    // Act
+    dropdowns.dismissAll("test");
+    // Assert
+    expect([dropdowns.anyOpen(), dropdowns.holds(d.element)]).toEqual([false, false]);
+  });
+});
+
 describe("opened", () => {
   it("closes whichever other dropdown was open", () => {
     const dropdowns = createDropdowns();

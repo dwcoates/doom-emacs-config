@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { FeedImageOverlaySchema } from "../../../proto/gen/ts/frontend/v1/feed_image_overlay_pb";
 import { IMAGE_MISSING_TEXT } from "../../src/feed/rows/blocks.js";
-import { closeStandingImageOverlay, IMAGE_OVERLAY_FRAME_CLASS, mountImageOverlay } from "../../src/image-overlay/image-overlay.js";
+import { IMAGE_OVERLAY_FRAME_CLASS, mountImageOverlay } from "../../src/image-overlay/image-overlay.js";
+import { overlayDismissal } from "../../src/overlay/dismiss.js";
 import { isMalformedView } from "../../src/rpc/malformed.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { harness } from "../feed/harness.js";
@@ -115,6 +116,18 @@ describe("mountImageOverlay", () => {
     overlay.dispose();
   });
 
+  it("asks the daemon to close on Enter", async () => {
+    // Arrange
+    const { h, overlay } = mounted();
+    overlay.apply(opened());
+    // Act
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await vi.runAllTimersAsync();
+    // Assert
+    expect(h.calls.closeFeedImage).toHaveLength(1);
+    overlay.dispose();
+  });
+
   it("asks nothing on Escape while no image is open", async () => {
     // Arrange
     const { h, overlay } = mounted();
@@ -163,26 +176,24 @@ describe("mountImageOverlay", () => {
   });
 });
 
-describe("closeStandingImageOverlay", () => {
+describe("the image overlay's dismissal", () => {
   it("asks the daemon to close a standing overlay and says so", async () => {
     // Arrange
-    const { h, host, overlay } = mounted();
-    host.id = "image-overlay";
+    const { h, overlay } = mounted();
     overlay.apply(opened());
     // Act
-    const stood = closeStandingImageOverlay(document);
+    const closed = overlayDismissal(document).dismiss("RET in Emacs");
     await vi.runAllTimersAsync();
     // Assert
-    expect([stood, h.calls.closeFeedImage]).toEqual([true, expect.arrayContaining([expect.anything()])]);
+    expect([closed, h.calls.closeFeedImage]).toEqual([["image-overlay"], expect.arrayContaining([expect.anything()])]);
     overlay.dispose();
   });
 
-  it("answers false when none stands", () => {
+  it("answers nothing closed when none stands", () => {
     // Arrange
-    const { host, overlay } = mounted();
-    host.id = "image-overlay";
+    const { overlay } = mounted();
     // Act + Assert
-    expect(closeStandingImageOverlay(document)).toBe(false);
+    expect(overlayDismissal(document).dismiss("RET in Emacs")).toEqual([]);
     overlay.dispose();
   });
 });

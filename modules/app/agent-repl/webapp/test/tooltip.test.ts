@@ -4,6 +4,7 @@
  * for `TOOLTIP_DELAY_MS`, owned by the host so a redraw under a resting
  * pointer keeps it, and gone on leave, press, a vanished anchor or teardown.
  */
+import { overlayDismissal } from "../src/overlay/dismiss.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   TOOLTIP_DELAY_MS,
@@ -224,6 +225,30 @@ describe("mountTooltips", () => {
     vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
     // Assert
     expect(shown()).toHaveLength(0);
+  });
+
+  it("hides the tooltip on Enter pressed anywhere, and does not bring it back while the pointer stays", () => {
+    // Arrange
+    const [chip] = draw(["chip:agents", "Background subagents"]);
+    over(chip);
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    // Act
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    over(chip);
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    // Assert
+    expect(shown()).toHaveLength(0);
+  });
+
+  it("cancels a pending tooltip on Enter, answering that none stood", () => {
+    // Arrange
+    const [chip] = draw(["chip:agents", "Background subagents"]);
+    over(chip);
+    // Act
+    const closed = overlayDismissal(document).dismiss("RET in Emacs");
+    vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    // Assert
+    expect([closed, shown()]).toEqual([[], []]);
   });
 
   it("removes the tooltip and stops listening when disposed", () => {

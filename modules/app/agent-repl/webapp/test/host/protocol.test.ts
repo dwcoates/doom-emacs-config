@@ -99,6 +99,7 @@ describe("parsePageToHost", () => {
     ["restyleTurn", { channel: HOST_CHANNEL, kind: "restyleTurn" }],
     ["restyled", { channel: HOST_CHANNEL, kind: "restyled" }],
     ["pressed", { channel: HOST_CHANNEL, kind: "pressed" }],
+    ["dismissKey", { channel: HOST_CHANNEL, kind: "dismissKey" }],
     ["bubbleOverlay open", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: true }],
     ["bubbleOverlay closed", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: false }],
   ])("reads a %s message", (_name, data) => {

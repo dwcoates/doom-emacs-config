@@ -30,6 +30,7 @@ import { mountWebhostSidebar } from "../sidebar/sidebar.js";
 import { createSidebarNotices, type SidebarNotices } from "../sidebar/notices.js";
 import { installColorValues } from "../vocab.js";
 import { createCallAnswers, runQueuedCalls } from "./answers.js";
+import { overlayDismissal } from "../overlay/dismiss.js";
 import { createPopupMirror, openPopupChannel, type PopupChannel } from "./sidebar-popups.js";
 import { startWebhostDocument, type WebhostDocumentDeps, type WebhostRuntime } from "./document.js";
 import "./sidebar-page.css";
@@ -134,6 +135,9 @@ export function startSidebarPage(doc: Document, win: Window, deps: StartSidebarP
     // THE OPEN ROW PANELS ARE DRAWN OVER THE FEED, by the host
     // (sidebar-popups.ts): this window ends at the feed's edge.
     const popupMirror = createPopupMirror({ channel: deps.popupChannel ?? openPopupChannel() });
+    // A DISMISS KEY IN THE SIDEBAR closes the shown page's overlays too
+    // (overlay/dismiss.ts), which only the webhost reaches.
+    overlayDismissal(doc).onDismissKey(() => popupMirror.dismissKey());
     // THE SWITCH'S SIDEBAR LATENCY goes to the daemon's always-on metrics,
     // each naming the workspace switched to (sidebar/selection-paint.ts).
     const latencies = (deps.latencies ?? installDaemonLatencyReport)(started.ctx);

@@ -52,6 +52,10 @@ export interface Dropdowns {
   dismissOutside(target: EventTarget | null): void;
   /** Close every open dropdown, for WHY. */
   dismissAll(why: string): void;
+  /** Whether any dropdown is open. */
+  anyOpen(): boolean;
+  /** Whether NODE is inside an open dropdown's box. */
+  holds(node: Node): boolean;
 }
 
 /** Whether A and B are the same logical dropdown. */
@@ -97,6 +101,12 @@ export function createDropdowns(): Dropdowns {
       const closing = open;
       open = [];
       for (const dropdown of closing) close(dropdown, why);
+    },
+    anyOpen(): boolean {
+      return open.length > 0;
+    },
+    holds(node: Node): boolean {
+      return open.some((d) => d.element.contains(node));
     },
   };
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The host page: one iframe per workspace, one shown, state replayed on hello,
 // facts mirrored for Emacs. See src/host/host.ts.
+import { boxedOverlay, overlayDismissal } from "../../src/overlay/dismiss.js";
 import { FOCUS_LEFT_COMPOSER, FOCUS_LEFT_EMACS, pageFocusLeft } from "../../src/focus-left.js";
 import { createDaemonOrigin } from "../../src/rpc/daemon-origin.js";
 import { LevelWindow } from "../../../agent-shim/logging/ts/level-window.js";
@@ -2397,6 +2398,90 @@ describe("onPagePressed", () => {
 
     // Assert
     expect(told).toEqual([]);
+  });
+});
+
+describe("a dismiss key in a page", () => {
+  it("closes every overlay of the webhost's own document", () => {
+    // Arrange
+    pages(host, "a");
+    const causes: string[] = [];
+    const box = document.createElement("div");
+    const stop = overlayDismissal(document).register(boxedOverlay("test", box, (cause) => causes.push(cause) > 0));
+
+    // Act
+    fromPage("a", { channel: HOST_CHANNEL, kind: "dismissKey" });
+
+    // Assert
+    expect(causes).toEqual(["a dismiss key in workspace a's page"]);
+    stop();
+  });
+
+  it("asks no page to close its overlays in turn", () => {
+    // Arrange
+    pages(host, "a");
+    host.show("a");
+    const toA = postsTo("a");
+
+    // Act
+    fromPage("a", { channel: HOST_CHANNEL, kind: "dismissKey" });
+
+    // Assert
+    expect(toA).toEqual([]);
+  });
+});
+
+describe("a dismiss key in the webhost's own document", () => {
+  it("asks the shown page to close its overlays", () => {
+    // Arrange
+    pages(host, "a");
+    host.show("a");
+    const toA = postsTo("a");
+
+    // Act
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    // Assert
+    expect(toA).toEqual([{ channel: HOST_CHANNEL, kind: "dismissDigest" }]);
+  });
+
+  it("asks nothing once the host is disposed", () => {
+    // Arrange
+    pages(host, "a");
+    host.show("a");
+    const toA = postsTo("a");
+    host.dispose();
+
+    // Act
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    // Assert
+    expect(toA).toEqual([]);
+  });
+});
+
+describe("dismissShownOverlays", () => {
+  it("asks the shown page alone to close its overlays", () => {
+    // Arrange
+    host.ensure("a", "http://ws-a.localhost:1/");
+    host.ensure("b", "http://ws-b.localhost:1/");
+    host.show("a");
+    const toA = postsTo("a");
+    const toB = postsTo("b");
+
+    // Act
+    const answer = parsed(host.dismissShownOverlays());
+
+    // Assert
+    expect([answer.outcome, toA, toB]).toEqual(["sent", [{ channel: HOST_CHANNEL, kind: "dismissDigest" }], []]);
+  });
+
+  it("answers none while no page is shown", () => {
+    // Act
+    const answer = parsed(host.dismissShownOverlays());
+
+    // Assert
+    expect(answer.outcome).toBe("none");
   });
 });
 

@@ -105,6 +105,10 @@ export function startHost(doc: Document, win: Window, deps: StartHostDeps): Host
     channel: (deps.popupChannel ?? openPopupChannel)(),
     onOffset: (listener) => host.onSidebarOffset(listener),
     onPagePressed: (listener) => host.onPagePressed(() => listener()),
+    // A DISMISS KEY IN THE SIDEBAR closes the shown page's overlays (overlay/dismiss.ts).
+    sidebarDismissKey: () => {
+      host.dismissShownOverlays();
+    },
   });
   win.agentReplHost = host;
   const pending = win.__agentReplHostPending;

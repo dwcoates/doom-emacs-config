@@ -41,6 +41,7 @@ export function recordingPopupMirror(told: string[], shown: HTMLElement[] = []):
     hide: (key) => void told.push(`hide:${key}`),
     onDismissed: () => () => undefined,
     pointerOnCopy: () => false,
+    dismissKey: () => undefined,
     dispose: () => undefined,
   };
 }

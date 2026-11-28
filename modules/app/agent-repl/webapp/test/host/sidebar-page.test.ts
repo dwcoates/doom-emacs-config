@@ -139,6 +139,18 @@ describe("startSidebarPage", () => {
     expect((posted[0] as { kind: string }).kind).toBe("show");
   });
 
+  it("tells the webhost of a dismiss key pressed in the sidebar, on the page's channel", () => {
+    // Arrange
+    const { channel, posted } = fakePopupChannel();
+    start({ popupChannel: channel });
+
+    // Act
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+
+    // Assert
+    expect(posted).toContainEqual({ kind: "dismissKey" });
+  });
+
   it("hands the rail a recorder that reports each sidebar latency under its workspace, on the page's daemon", () => {
     // Arrange
     const { mount, told } = recordingRail();

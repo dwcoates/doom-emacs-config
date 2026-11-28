@@ -606,6 +606,39 @@ describe("mountNewsDigest: dismissing", () => {
     expect(w.dismissals.map((req) => req.id?.value)).toEqual(["digest-1"]);
   });
 
+  it("dismisses on Enter", async () => {
+    // ARRANGE
+    w.digest.apply(shown());
+    // ACT
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await flush();
+    // ASSERT
+    expect(w.dismissals.map((req) => req.id?.value)).toEqual(["digest-1"]);
+  });
+
+  it("sends one dismiss while one for the same digest is in flight", async () => {
+    // ARRANGE
+    w.digest.apply(shown());
+    // ACT
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    closeControl(w.host).click();
+    await flush();
+    // ASSERT
+    expect(w.dismissals.map((req) => req.id?.value)).toEqual(["digest-1"]);
+  });
+
+  it("sends the dismiss again once the last one has answered", async () => {
+    // ARRANGE
+    w.digest.apply(shown());
+    closeControl(w.host).click();
+    await flush();
+    // ACT
+    closeControl(w.host).click();
+    await flush();
+    // ASSERT
+    expect(w.dismissals.map((req) => req.id?.value)).toEqual(["digest-1", "digest-1"]);
+  });
+
   it("sends nothing on Escape while no digest is drawn", async () => {
     // ACT
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
