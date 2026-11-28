@@ -386,14 +386,27 @@ func (s *wsState) turnEndArm() string {
 	return end.String()
 }
 
+// armNote is what noteArm found of the arm being published.
+type armNote struct {
+	// previous is the arm it replaced, empty when none was published.
+	previous string
+	// moved is whether the published arm moved at all: the first arm
+	// decided for the workspace is a move from none (ArmSink).
+	moved bool
+	// changed is whether it replaced an arm already published, a move
+	// from one arm to another: the first decided arm is no change of
+	// status (StatusChangeSink), and departs nothing.
+	changed bool
+}
+
 // noteArm records the arm being published for this workspace and reports
-// the arm it replaced and whether it CHANGED.
-func (s *wsState) noteArm(arm string) (string, bool) {
-	previous := s.lastArm
-	changed := s.lastArmSeen && previous != arm
+// what it replaced.
+func (s *wsState) noteArm(arm string) armNote {
+	note := armNote{previous: s.lastArm, moved: !s.lastArmSeen || s.lastArm != arm}
+	note.changed = s.lastArmSeen && note.moved
 	s.lastArm = arm
 	s.lastArmSeen = true
-	return previous, changed
+	return note
 }
 
 // viewed reports whether the row draws the viewed (PARTIAL) marker: the user

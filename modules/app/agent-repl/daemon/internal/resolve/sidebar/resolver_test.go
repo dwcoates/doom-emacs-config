@@ -1419,6 +1419,21 @@ func TestTheArmSinkIsToldEachArmMoveWithItsCanonicalColor(t *testing.T) {
 	}
 }
 
+func TestTheArmSinkIsToldAWorkspacesFirstDecidedArm(t *testing.T) {
+	// Arrange: a fresh resolver, as after a daemon start.
+	rec := &armRecorder{}
+	r, _ := newResolver(t, rec.sink())
+
+	// Act: the first render decides the workspace's arm.
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+
+	// Assert.
+	reports := rec.take()
+	if len(reports) != 1 || reports[0].ws != theWS || reports[0].arm == "" || reports[0].tone != testTone(reports[0].arm) {
+		t.Fatalf("reports = %+v, want the workspace's first arm with its tone", reports)
+	}
+}
+
 func TestTheArmSinkIsToldNothingWhenNoArmMoves(t *testing.T) {
 	// Arrange.
 	r, reports := armSinkResolver(t)

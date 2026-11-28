@@ -88,7 +88,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	rowLog := r.logFor(rec.ID)
 
 	var armName string
-	var wasViewed, armChanged bool
+	var wasViewed bool
 	if r.readOnly {
 		// AN ON-DEMAND ROW IS A READ (readRow): it draws the arm the roster
 		// last derived for the workspace and derives nothing, so it reports no
@@ -115,15 +115,17 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		// the status, so the row's display mode cannot lag its status by a
 		// push (`wsState.viewedOn`).
 		wasViewed = s.viewed()
-		var previousArm string
-		previousArm, armChanged = s.noteArm(armName)
+		note := s.noteArm(armName)
 		r.noteViewed(rec.ID, s, !mirrored, rowLog)
-		if armChanged {
-			r.logArmChange(rec.ID, armName, previousArm, rc.causeOf(rec.ID))
+		// THE FIRST DECIDED ARM IS A MOVE FROM NONE, so the arm sink learns
+		// every workspace's arm on the render that first decides it, even
+		// one whose arm never changes after a daemon start.
+		if note.moved && r.armChanges != nil {
+			r.pendingArms = append(r.pendingArms, armChange{ws: rec.ID, arm: armName, tone: r.colors.RosterStatus[armName]})
+		}
+		if note.changed {
+			r.logArmChange(rec.ID, armName, note.previous, rc.causeOf(rec.ID))
 			r.noteStatusChange(rec.ID, s, !mirrored)
-			if r.armChanges != nil {
-				r.pendingArms = append(r.pendingArms, armChange{ws: rec.ID, arm: armName, tone: r.colors.RosterStatus[armName]})
-			}
 			if departureArm(armName) {
 				r.departures = append(r.departures, departure{ws: rec.ID, arm: armName})
 			}

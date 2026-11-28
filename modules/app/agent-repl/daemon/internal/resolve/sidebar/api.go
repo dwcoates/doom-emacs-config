@@ -523,7 +523,9 @@ type StatusChangeSink func(ws ids.WorkspaceID, at time.Time)
 type RegistrySink func(reg Registry)
 
 // ArmSink is told every move of a workspace's published status arm, with the
-// arm's canonical color name (render-colors.json's `roster_status`). It is
+// arm's canonical color name (render-colors.json's `roster_status`). The
+// first arm a render decides for a workspace is a move from none, so the
+// sink learns every workspace's arm even when it never changes. It is
 // called off the resolver's lock, in the same report as the StatusChangeSink,
 // and returns at once.
 type ArmSink func(ws ids.WorkspaceID, arm, tone string)

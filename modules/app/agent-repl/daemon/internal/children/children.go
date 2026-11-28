@@ -124,6 +124,9 @@ type Tracker struct {
 	// figures are each workspace's session figures, as its topbar states
 	// them.
 	figures map[ids.WorkspaceID]topbar.SessionFigures
+	// withheld are the open children kept off their parent's footer until
+	// the sidebar decides their arm, so the withhold is recorded once.
+	withheld map[ids.WorkspaceID]bool
 	// drawn is each child's bubble as last published.
 	drawn map[ids.WorkspaceID]*frontendv1.FeedChild
 	// open and closed are each parent's footer and menu lists as last
@@ -140,7 +143,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
 }
 
@@ -307,18 +310,28 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 			t.deps.Log.Debug(op, "drew a child's bubble in its parent's feed", dlog.Context{"parent": string(parent), "child": string(child.ID)})
 		}
 		_, removed := t.removed[child.ID]
+		withholding := false
 		switch {
 		case removed:
 		case !child.Closed:
 			row, ok := t.openChildLocked(child)
 			if !ok {
-				t.deps.Log.Debug(op, "withheld a child from its parent's footer until the sidebar decides its arm", dlog.Context{"parent": string(parent), "child": string(child.ID)})
+				if !t.withheld[child.ID] {
+					t.withheld[child.ID] = true
+					t.deps.Log.Info(op, "withheld a child from its parent's footer until the sidebar decides its arm", dlog.Context{"parent": string(parent), "child": string(child.ID)})
+				}
+				withholding = true
 				break
 			}
 			open = append(open, row)
 		default:
 			closed = append(closed, ended{child: topbar.ClosedChild{Ref: child.Ref(), Name: child.Name,
 				ShortSummary: t.summaries[child.ID].Short, Merged: child.MergedAt != nil}, at: endedAt(child)})
+		}
+		if !withholding {
+			// A withhold that ended (the arm arrived, the child closed or
+			// was removed) is recorded afresh if it ever begins again.
+			delete(t.withheld, child.ID)
 		}
 	}
 	slices.SortStableFunc(closed, func(a, b ended) int { return b.at.Compare(a.at) })

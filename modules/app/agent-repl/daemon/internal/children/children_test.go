@@ -79,13 +79,14 @@ type fixture struct {
 	feed   *fakeFeed
 	footer *fakeFooter
 	topbar *fakeTopbar
+	log    *dlog.TestLogger
 	now    time.Time
 }
 
 func newFixture() *fixture {
-	f := &fixture{feed: &fakeFeed{}, footer: &fakeFooter{}, topbar: &fakeTopbar{}, now: epoch.Add(time.Hour)}
+	f := &fixture{feed: &fakeFeed{}, footer: &fakeFooter{}, topbar: &fakeTopbar{}, log: dlog.NewTestLogger(), now: epoch.Add(time.Hour)}
 	f.t = New(Deps{Feed: f.feed, Footer: f.footer, Topbar: f.topbar, Home: "/home/u",
-		Now: func() time.Time { return f.now }, Log: dlog.NewTestLogger()})
+		Now: func() time.Time { return f.now }, Log: f.log})
 	return f
 }
 
@@ -510,6 +511,83 @@ func TestAnArmsArrivalListsTheChildWithItsStatusAndTone(t *testing.T) {
 	got := f.footer.last()
 	if len(f.footer.sets) != 1 || len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "merge queued" || got[0].Tone != "purple" {
 		t.Fatalf("footer sets = %+v, want one list carrying the child, merge queued and purple", f.footer.sets)
+	}
+}
+
+func TestAChildWhoseArmNeverChangesIsListedAfterADaemonRestart(t *testing.T) {
+	// Arrange: the daemon before the restart listed the child, thinking.
+	before := newFixture()
+	before.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	before.t.SetArm(childA, "thinking", "red")
+	if got := names(before.footer.last()); !slices.Equal(got, []string{"fix-a"}) {
+		t.Fatalf("footer before the restart = %v, want fix-a", got)
+	}
+	after := newFixture()
+	after.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+
+	// Act: the restarted sidebar reports the same arm once, as the first
+	// arm it decides (sidebar.ArmSink), and never moves it.
+	after.t.SetArm(childA, "thinking", "red")
+
+	// Assert.
+	got := after.footer.last()
+	if len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "thinking" || got[0].Tone != "red" {
+		t.Fatalf("footer after the restart = %+v, want fix-a, thinking and red", after.footer.sets)
+	}
+}
+
+func TestAWithheldChildIsRecordedAtInfoOncePerWithhold(t *testing.T) {
+	const message = "withheld a child from its parent's footer until the sidebar decides its arm"
+	tests := []struct {
+		name   string
+		act    func(f *fixture)
+		wantWS []ids.WorkspaceID
+	}{
+		{name: "a child withheld across several redraws is recorded once",
+			act: func(f *fixture) {
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+				f.t.SetSummary(childA, wsm.WorkspaceSummary{Short: "a summary"})
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+			},
+			wantWS: []ids.WorkspaceID{childA}},
+		{name: "each withheld child is recorded",
+			act: func(f *fixture) {
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0), child(childB, "fix-b", time.Minute)))
+			},
+			wantWS: []ids.WorkspaceID{childA, childB}},
+		{name: "a child whose arm is decided is not recorded",
+			act: func(f *fixture) {
+				f.t.SetArm(childA, "thinking", "red")
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+			}},
+		{name: "a redraw after the arm arrives records nothing more",
+			act: func(f *fixture) {
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+				f.t.SetArm(childA, "thinking", "red")
+				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+			},
+			wantWS: []ids.WorkspaceID{childA}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+
+			// Act
+			tt.act(f)
+
+			// Assert
+			var got []ids.WorkspaceID
+			for _, r := range dlog.FilterRecords(f.log.Records(), dlog.RecordQuery{Operation: op, Message: message}) {
+				if r.Level != "info" || r.Context["parent"] != string(parent) {
+					t.Fatalf("record = %+v, want an info record naming the parent", r)
+				}
+				got = append(got, ids.WorkspaceID(r.Context["child"].(string)))
+			}
+			if !slices.Equal(got, tt.wantWS) {
+				t.Fatalf("withheld records name %v, want %v", got, tt.wantWS)
+			}
+		})
 	}
 }
 
