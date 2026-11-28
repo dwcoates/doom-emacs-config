@@ -144,7 +144,7 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
       case "restyleGranted":
         restyleTurns.granted();
         return;
-      case "dismissDigest": {
+      case "dismissOverlays": {
         // RET or escape in Emacs's composer (or a sent prompt), or a dismiss
         // key in the webhost or the sidebar, closes every overlay over the
         // feed (overlay/dismiss.ts); the dismissal records what it closed.

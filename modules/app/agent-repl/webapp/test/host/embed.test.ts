@@ -249,7 +249,7 @@ describe("dismissing the overlays over the feed", () => {
     const stops = [standing("news-digest", causes), standing("image-overlay", causes)];
 
     // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
+    fromHost({ channel: HOST_CHANNEL, kind: "dismissOverlays" });
 
     // Assert
     expect(causes).toHaveLength(2);
@@ -262,7 +262,7 @@ describe("dismissing the overlays over the feed", () => {
     const stop = standing("news-digest", causes);
 
     // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
+    fromHost({ channel: HOST_CHANNEL, kind: "dismissOverlays" });
 
     // Assert
     await delivered();
@@ -272,7 +272,7 @@ describe("dismissing the overlays over the feed", () => {
 
   it("records a request with no overlay standing at debug", async () => {
     // Act
-    fromHost({ channel: HOST_CHANNEL, kind: "dismissDigest" });
+    fromHost({ channel: HOST_CHANNEL, kind: "dismissOverlays" });
 
     // Assert
     await operations();

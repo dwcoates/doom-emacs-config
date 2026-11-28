@@ -974,10 +974,10 @@ reloads while the window lasts.  Non-nil when the call was sent."
   (agent-repl-sidebar-view-set-log-level level until-ms)
   (agent-repl--webhost-call "setLogLevel" (symbol-name level) until-ms))
 
-(defun agent-repl-webhost-dismiss-digest (ws)
-  "Ask WS's page to close its standing news digest."
+(defun agent-repl-webhost-dismiss-overlays (ws)
+  "Ask WS's page to close every overlay over its feed, its news digest among them."
   (when-let ((id (agent-repl--webhost-id ws)))
-    (agent-repl--webhost-call "dismissDigest" id)))
+    (agent-repl--webhost-call "dismissOverlays" id)))
 
 (defun agent-repl-webhost-set-quiet (quiet)
   "Tell the sidebar and every page whether the lid-closed QUIET state stands.

@@ -849,12 +849,12 @@ describe("commands", () => {
     const posted = postsTo("a");
 
     // Act
-    host.dismissDigest("a");
+    host.dismissOverlays("a");
 
     // Assert
     expect(posted).toContainEqual({
       channel: HOST_CHANNEL,
-      kind: "dismissDigest",
+      kind: "dismissOverlays",
     });
   });
 
@@ -923,7 +923,7 @@ describe("commands", () => {
   });
 
   it("answers absent for a command to a workspace it holds no page for", () => {
-    expect(parsed(host.dismissDigest("nobody")).outcome).toBe(
+    expect(parsed(host.dismissOverlays("nobody")).outcome).toBe(
       "absent",
     );
   });
@@ -2442,7 +2442,7 @@ describe("a dismiss key in the webhost's own document", () => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
     // Assert
-    expect(toA).toEqual([{ channel: HOST_CHANNEL, kind: "dismissDigest" }]);
+    expect(toA).toEqual([{ channel: HOST_CHANNEL, kind: "dismissOverlays" }]);
   });
 
   it("asks nothing once the host is disposed", () => {
@@ -2473,7 +2473,7 @@ describe("dismissShownOverlays", () => {
     const answer = parsed(host.dismissShownOverlays());
 
     // Assert
-    expect([answer.outcome, toA, toB]).toEqual(["sent", [{ channel: HOST_CHANNEL, kind: "dismissDigest" }], []]);
+    expect([answer.outcome, toA, toB]).toEqual(["sent", [{ channel: HOST_CHANNEL, kind: "dismissOverlays" }], []]);
   });
 
   it("answers none while no page is shown", () => {

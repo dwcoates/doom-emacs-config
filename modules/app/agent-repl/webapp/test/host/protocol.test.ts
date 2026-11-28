@@ -14,7 +14,7 @@ describe("parseHostToPage", () => {
       { channel: HOST_CHANNEL, kind: "presence", shown: true, switchStartedAtMs: 1_700_000_000_123, reloadStartedAtMs: 1_700_000_000_100 },
     ],
     ["presence a daemon change preceded", { channel: HOST_CHANNEL, kind: "presence", shown: true, downtimeStartedAtMs: 1_700_000_000_400 }],
-    ["dismissDigest", { channel: HOST_CHANNEL, kind: "dismissDigest" }],
+    ["dismissOverlays", { channel: HOST_CHANNEL, kind: "dismissOverlays" }],
     ["focusMoved for a window", { channel: HOST_CHANNEL, kind: "focusMoved", cause: "window" }],
     ["focusMoved for the composer", { channel: HOST_CHANNEL, kind: "focusMoved", cause: "composer" }],
     ["quiet beginning", { channel: HOST_CHANNEL, kind: "quiet", quiet: true }],

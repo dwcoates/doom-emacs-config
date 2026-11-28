@@ -1309,7 +1309,7 @@ ring (owner ruling overrides the old keep-the-text contract)."
   (agent-repl-test-input--with
     ;; Arrange
     (let ((dismissed nil))
-      (cl-letf (((symbol-function 'agent-repl--input-dismiss-digest)
+      (cl-letf (((symbol-function 'agent-repl--input-dismiss-overlays)
                  (lambda (ws) (push ws dismissed))))
         ;; Act
         (agent-repl--input-submit "ws-1" (list :content (list :blocks nil))
@@ -1322,7 +1322,7 @@ ring (owner ruling overrides the old keep-the-text contract)."
   (agent-repl-test-input--with
     ;; Arrange
     (let ((dismissed nil))
-      (cl-letf (((symbol-function 'agent-repl--input-dismiss-digest)
+      (cl-letf (((symbol-function 'agent-repl--input-dismiss-overlays)
                  (lambda (ws) (push ws dismissed))))
         ;; Act
         (agent-repl--input-submit "ws-1" (list :content (list :blocks nil))
@@ -4786,7 +4786,7 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((asked nil))
       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
-                ((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (ws) (push ws asked)))
+                ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws asked)))
                 ((symbol-function 'agent-repl--input-selection-active-p) (lambda (_) nil))
                 ((symbol-function 'agent-repl--input-escape-default) #'ignore))
         ;; Act
@@ -4800,7 +4800,7 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((events nil))
       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
-                ((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (&rest _) (push 'dismiss events)))
+                ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (&rest _) (push 'dismiss events)))
                 ((symbol-function 'evil-normal-state) (lambda (&rest _) (push 'normal events))))
         ;; Act
         (agent-repl-input-insert-escape)
@@ -4812,9 +4812,9 @@ The record is bound as `ran'."
   (agent-repl-test--with-clean-state
     ;; Arrange
     (let ((asked nil))
-      (cl-letf (((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (ws) (push ws asked))))
+      (cl-letf (((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws asked))))
         ;; Act
-        (agent-repl--input-dismiss-digest nil)
+        (agent-repl--input-dismiss-overlays nil)
         ;; Assert
         (should-not asked)))))
 
@@ -4827,7 +4827,7 @@ The record is bound as `ran'."
      (let ((,asked nil)
            (agent-repl--input-overlays-dismissed nil))
        (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
-                 ((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (ws) (push ws ,asked))))
+                 ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws ,asked))))
          ,@body))))
 
 (ert-deftest agent-repl-test-input-return-asks-the-page-to-close-its-overlays ()
@@ -4863,7 +4863,7 @@ The record is bound as `ran'."
           (this-command 'agent-repl-send))
       ;; Act
       (agent-repl--input-return-dismisses)
-      (agent-repl--input-dismiss-digest "ws")
+      (agent-repl--input-dismiss-overlays "ws")
       ;; Assert
       (should (equal asked '("ws"))))))
 
@@ -4873,8 +4873,8 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((this-command 'agent-repl-send))
       ;; Act
-      (agent-repl--input-dismiss-digest "ws")
-      (agent-repl--input-dismiss-digest "other")
+      (agent-repl--input-dismiss-overlays "ws")
+      (agent-repl--input-dismiss-overlays "other")
       ;; Assert
       (should (equal asked '("other" "ws"))))))
 
@@ -4883,10 +4883,10 @@ The record is bound as `ran'."
   (agent-repl-test-input--asking asked
     ;; Arrange
     (let ((this-command 'agent-repl-send))
-      (agent-repl--input-dismiss-digest "ws")
+      (agent-repl--input-dismiss-overlays "ws")
       ;; Act
       (let ((num-input-keys (1+ num-input-keys)))
-        (agent-repl--input-dismiss-digest "ws"))
+        (agent-repl--input-dismiss-overlays "ws"))
       ;; Assert
       (should (equal asked '("ws" "ws"))))))
 
@@ -4896,8 +4896,8 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((this-command nil))
       ;; Act
-      (agent-repl--input-dismiss-digest "ws")
-      (agent-repl--input-dismiss-digest "ws")
+      (agent-repl--input-dismiss-overlays "ws")
+      (agent-repl--input-dismiss-overlays "ws")
       ;; Assert
       (should (equal asked '("ws" "ws"))))))
 

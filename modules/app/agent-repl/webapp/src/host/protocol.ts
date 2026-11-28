@@ -70,10 +70,10 @@ interface PresenceMessage {
   readonly downtimeStartedAtMs?: number;
 }
 
-/** host -> page: close the standing news digest, as its close control does. */
-interface DismissDigestMessage {
+/** host -> page: close every overlay over the feed (overlay/dismiss.ts): RET or escape in Emacs's composer, a sent prompt, an answered gate, or a dismiss key outside the page. */
+interface DismissOverlaysMessage {
   readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "dismissDigest";
+  readonly kind: "dismissOverlays";
 }
 
 /**
@@ -178,7 +178,7 @@ export type HostToPage =
   | EditorNoticeMessage
   | LogLevelMessage
   | PresenceMessage
-  | DismissDigestMessage
+  | DismissOverlaysMessage
   | FocusMovedMessage
   | QuietMessage
   | WebhostPressedMessage;
@@ -313,8 +313,8 @@ export function parseHostToPage(data: unknown): HostToPage | null {
         ...(downtimeStartedAtMs === undefined ? {} : { downtimeStartedAtMs }),
       };
     }
-    case "dismissDigest":
-      return { channel: HOST_CHANNEL, kind: "dismissDigest" };
+    case "dismissOverlays":
+      return { channel: HOST_CHANNEL, kind: "dismissOverlays" };
     case "restyleGranted":
       return { channel: HOST_CHANNEL, kind: "restyleGranted" };
     case "focusMoved": {

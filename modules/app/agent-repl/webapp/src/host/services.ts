@@ -106,8 +106,8 @@ export function startWebhostServices(
             doc,
             el: gateEl,
             ctx,
-            dismissDigest: (id) => {
-              host.dismissDigest(id);
+            dismissOverlays: (id) => {
+              host.dismissOverlays(id);
             },
           });
     const coldGates = gate === null ? null : (deps.watchColdGates ?? watchColdGates)(ctx, (gates) => gate.setGates(gates));

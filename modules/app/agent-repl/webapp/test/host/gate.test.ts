@@ -83,7 +83,7 @@ beforeEach(() => {
         resized = null;
       };
     },
-    dismissDigest: (id) => dismissed.push(id),
+    dismissOverlays: (id) => dismissed.push(id),
   });
   // Emacs tells each gated workspace's slot as it hides its input window.
   gate.setSlot("a", 120);

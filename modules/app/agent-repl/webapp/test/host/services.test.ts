@@ -44,7 +44,7 @@ function recordingHost() {
       };
     },
     onHeldBackShown: () => () => undefined,
-    dismissDigest: (id: string) => {
+    dismissOverlays: (id: string) => {
       told.dismissed.push(id);
       return "";
     },
@@ -94,7 +94,7 @@ function recordingGate() {
     dismiss: null as ((id: string) => void) | null,
   };
   const createGate: WebhostServicesDeps["createGate"] = (env) => {
-    told.dismiss = env.dismissDigest;
+    told.dismiss = env.dismissOverlays;
     return {
       setGates: (gates) => void told.gates.push(gates.map((g) => g.workspace?.id ?? "")),
       setShown: (id) => void told.shown.push(id),

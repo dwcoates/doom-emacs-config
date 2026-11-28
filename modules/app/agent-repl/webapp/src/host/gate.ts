@@ -52,8 +52,8 @@ export interface WebhostGateEnv {
   readonly measure?: (el: Element) => number;
   /** Watch EL's size, calling FN on each change; a ResizeObserver when omitted. Answers the stop. */
   readonly watchSize?: (el: Element, fn: () => void) => () => void;
-  /** Close the standing news digest of page ID, as answering a gate does. */
-  readonly dismissDigest: (id: string) => void;
+  /** Close every overlay over page ID's feed, the news digest among them, as answering a gate does. */
+  readonly dismissOverlays: (id: string) => void;
 }
 
 /** The webhost's gate. */
@@ -217,7 +217,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
   // ANSWERING THE GATE CLOSES THE SHOWN PAGE'S STANDING NEWS DIGEST, as
   // answering it inside the page did (owner, 2026-10-06).
   const onAnswering = (): void => {
-    if (shown !== null) env.dismissDigest(shown);
+    if (shown !== null) env.dismissOverlays(shown);
   };
   el.addEventListener(GATE_ANSWERING_EVENT, onAnswering);
 

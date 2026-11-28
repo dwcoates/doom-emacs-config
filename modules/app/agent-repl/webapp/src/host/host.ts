@@ -213,8 +213,8 @@ export interface Host {
    * draws as a transient line. An empty or non-string TEXT is refused.
    */
   showEditorNotice(id: string, text: unknown): string;
-  /** Ask ID's page to close its standing news digest. */
-  dismissDigest(id: string): string;
+  /** Ask ID's page to close every overlay over its feed (overlay/dismiss.ts), its news digest among them. */
+  dismissOverlays(id: string): string;
   /**
    * Tell every page Emacs moved its focus over CAUSE (`window`: the selected
    * window changed, or the frame lost the focus; `composer`: the user typed
@@ -809,7 +809,7 @@ export function createHost(env: HostEnv): Host {
   const dismissShownOverlays = (): string => {
     if (shownId === null) return answer("dismissShownOverlays", null, "none");
     return withFrame("dismissShownOverlays", shownId, (frame) => {
-      post(frame, { channel: HOST_CHANNEL, kind: "dismissDigest" });
+      post(frame, { channel: HOST_CHANNEL, kind: "dismissOverlays" });
       return "sent";
     });
   };
@@ -1008,9 +1008,9 @@ export function createHost(env: HostEnv): Host {
         return "sent";
       });
     },
-    dismissDigest(id) {
-      return withFrame("dismissDigest", id, (frame) => {
-        post(frame, { channel: HOST_CHANNEL, kind: "dismissDigest" });
+    dismissOverlays(id) {
+      return withFrame("dismissOverlays", id, (frame) => {
+        post(frame, { channel: HOST_CHANNEL, kind: "dismissOverlays" });
         return "sent";
       });
     },
