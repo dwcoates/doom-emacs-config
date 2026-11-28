@@ -1903,6 +1903,13 @@ func (d *fakeDB) Lineage(_ context.Context, id ids.WorkspaceID) ([]wsm.ForkLinea
 // BindSession records the session and forgets the workspace's fork records,
 // as the store does in one transaction.
 func (d *fakeDB) BindSession(ctx context.Context, s wsm.Session, owed *wsm.OwedStartWork) error {
+	// A park is recorded only through ParkSession: a bind may carry the one the
+	// stored row already holds, never write a new one.
+	if s.Terminal != nil && s.Terminal.Kind == wsm.TerminalParked {
+		if stored, ok := d.sessions[s.Workspace]; !ok || stored.Terminal == nil || *stored.Terminal != *s.Terminal {
+			return fmt.Errorf("fake wsm: workspace %s: %w", s.Workspace, wsm.ErrParkOutsideParkSession)
+		}
+	}
 	d.bindSessionCalls = append(d.bindSessionCalls, s)
 	delete(d.pendingForks, s.Workspace)
 	delete(d.lineage, s.Workspace)

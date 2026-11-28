@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	shimv1 "agentrepl/proto/shim/v1"
 
@@ -372,6 +373,35 @@ func TestBindSessionRecordsTheChosenConversationOnTheSessionRecord(t *testing.T)
 	// Assert: the binding is the WORKSPACE's, so it survives a restart.
 	if got := f.db.sessions["w1"].VendorSessionID; got != "b" {
 		t.Fatalf("recorded vendor session = %q, want %q", got, "b")
+	}
+}
+
+// TestBindSessionOverTheParkTheStopRecordedKeepsThePark pins that an ordinary
+// workspace's bind succeeds when its rebind stop parked the session: the stop
+// records the park through ParkSession, and the bind carries that stored
+// terminal back rather than writing a new park.
+func TestBindSessionOverTheParkTheStopRecordedKeepsThePark(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	bindTo(f, "w1", "a")
+	shimAnswers(f, transcriptSpec{id: "a"}, transcriptSpec{id: "b"})
+	f.fleet.onStop = func() {
+		if err := f.db.ParkSession(context.Background(), "w1", "rebind", time.Unix(1_700_000_000, 0)); err != nil {
+			t.Fatalf("ParkSession: %v", err)
+		}
+	}
+
+	// Act.
+	err := f.verbs.BindSession(context.Background(), "w1", "b", nil)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("BindSession = %v, want the bind over the stop's park to succeed", err)
+	}
+	got := f.db.sessions["w1"]
+	if got.VendorSessionID != "b" || !got.Parked() {
+		t.Fatalf("session = %+v, want conversation b recorded and the park kept", got)
 	}
 }
 
