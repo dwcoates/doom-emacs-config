@@ -46,6 +46,7 @@ const (
 // The briefs a fired binding's intake is composed from (prompts/).
 const (
 	BriefIntake           = "slack-reaction-intake"
+	BriefNameRule         = "workspace-name-rule"
 	BriefDirectives       = "slack-reaction-directives"
 	BriefSubscribedStep   = "slack-reaction-subscribed"
 	BriefPullAnnounced    = "slack-reaction-pr-announced"
@@ -342,6 +343,10 @@ func (w *Watcher) intakeValues(b watcherstore.SlackReactionBinding, channel, ts,
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"link": link, "channel": channel, "ts": ts, "emoji": b.Emoji,
+	nameRule, err := w.deps.Briefs(BriefNameRule, nil)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"name_rule": nameRule, "link": link, "channel": channel, "ts": ts, "emoji": b.Emoji,
 		"fork_command": ForkCommand(b, link), "directives": directives}, nil
 }

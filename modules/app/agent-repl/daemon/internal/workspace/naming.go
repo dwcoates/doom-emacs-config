@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"agent-repld/internal/slugrule"
 	"agent-repld/internal/wsm"
 
 	"fmt"
@@ -26,9 +27,9 @@ const (
 	// SlugWordLimit is the "4 words max" the naming briefs state. Raised from
 	// three (owner ruling, 2026-10-11): Haiku answered four-word names often
 	// enough that a create failed both attempts ("agent-repl-emacs-bindings").
-	SlugWordLimit = 4
+	SlugWordLimit = slugrule.WordLimit
 	// SlugMaxLen bounds the slug's length in characters.
-	SlugMaxLen = 40
+	SlugMaxLen = slugrule.MaxLen
 	// WorktreeDirSuffix is appended to a repository's own directory name to
 	// form the SIBLING worktrees directory new worktrees are created in. It is
 	// the spelling `agent-repl-worktree-dir-suffix' has carried all along.
@@ -68,11 +69,7 @@ var slugShape = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // and digits. On a well-shaped slug that is its hyphen-separated words; on any
 // other answer ("Fix the login bug") it is still the count a person would
 // read, which is what the naming call's correction reports back.
-func SlugWordCount(answer string) int {
-	return len(strings.FieldsFunc(answer, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
-	}))
-}
+func SlugWordCount(answer string) int { return slugrule.WordCount(answer) }
 
 // ValidateSlugShape reports whether a naming answer has the slug's SHAPE —
 // a usable branch and directory name — whatever its word count or length.

@@ -28,7 +28,7 @@ func TestTheShippedNamingBriefTakesTheConversation(t *testing.T) {
 
 	// Act.
 	got, err := brief.Splice(map[string]string{
-		"prompt": "", "conversation": "The user's requests:\n- wire iterm2\n",
+		"name_rule": "", "prompt": "", "conversation": "The user's requests:\n- wire iterm2\n",
 	})
 
 	// Assert.
@@ -441,15 +441,22 @@ func TestCreateRefusesWhenTheShortenBriefIsAbsent(t *testing.T) {
 // the validator's constant, so the two can never disagree.
 func TestTheShippedNamingBriefStatesTheWordLimit(t *testing.T) {
 	// Arrange.
-	brief := loadShippedBrief(t, BriefWorkspaceName)
+	rule, err := loadShippedBrief(t, BriefWorkspaceNameRule).Splice(map[string]string{})
+	if err != nil {
+		t.Fatalf("Splice the rule: %v", err)
+	}
 
 	// Act.
-	got, err := brief.Splice(map[string]string{"prompt": "p", "conversation": ""})
+	got := rule
 
 	// Assert.
-	want := fmt.Sprintf("THE NAME IS AT MOST %d WORDS", SlugWordLimit)
-	if err != nil || !strings.Contains(got, want) {
-		t.Fatalf("Splice = %q, %v; want the limit %q stated", got, err, want)
+	for _, want := range []string{
+		fmt.Sprintf("THE NAME IS AT MOST %d WORDS", SlugWordLimit),
+		fmt.Sprintf("at most %d characters", SlugMaxLen),
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("rule = %q; want %q stated", got, want)
+		}
 	}
 }
 

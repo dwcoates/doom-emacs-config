@@ -4398,9 +4398,10 @@ func newFixture(t *testing.T) *fixture {
 	// of the arrangement every create test starts from, exactly as the corpus
 	// ships it.
 	f.briefs[BriefWorkspaceName] = prompts.Prompt{
-		Name: BriefWorkspaceName, Body: "name the work: {{prompt}} {{conversation}} .",
-		Placeholders: []string{"prompt", "conversation"},
+		Name: BriefWorkspaceName, Body: "name the work: {{name_rule}} {{prompt}} {{conversation}} .",
+		Placeholders: []string{"name_rule", "prompt", "conversation"},
 	}
+	f.briefs[BriefWorkspaceNameRule] = prompts.Prompt{Name: BriefWorkspaceNameRule, Body: "the rule"}
 	f.briefs[BriefWorkspaceNameShorten] = prompts.Prompt{
 		Name: BriefWorkspaceNameShorten, Body: "shorten the name: {{answer}} {{problem}} {{limit}}",
 		Placeholders: []string{"answer", "problem", "limit"},

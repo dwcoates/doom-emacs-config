@@ -1,4 +1,4 @@
-<!-- used by: daemon internal/merge/production.go (productionBrief); placeholders: {{span_since}}, {{span_until}}, {{new_sites}}, {{refired_sites}}, {{site_file}}, {{baseline}}, {{span_children}}, {{metrics_window}} -->
+<!-- used by: daemon internal/merge/production.go (productionBrief); placeholders: {{span_since}}, {{span_until}}, {{new_sites}}, {{refired_sites}}, {{site_file}}, {{baseline}}, {{span_children}}, {{metrics_window}}, {{name_rule}} -->
 Production ran on its own from {{span_since}} to {{span_until}}, between two landings. Nothing waits on you: no deploy and no queue is held for this check.
 
 Your job: find what went wrong in production in that span and hand each problem to a child that fixes it, or decide there is nothing to do.
@@ -20,6 +20,10 @@ Decide the span with one `agent-repld production-mediation` verb:
 - `dispatch -summary "<one sentence>"`, with the children as JSON on standard input
   - Creates every child at once. Each is a one-shot child of yours that lands at the front of the merge queue, on opus.
   - Put findings that are likely related in the same child.
+  - Give each child a `name` only when you can name its subject better than the daemon's own minted one. A name you give follows this rule:
+
+{{name_rule}}
+
   - A child whose fix is clear is a `remediation`. A child whose fix is unclear, or turns on how the user wants something to look or behave, is an `investigation`, which convenes with the user before it changes anything.
 - `fold -folded <child> -surviving <child>`
   - When two children tell you their work converges, folds one into the other. The survivor takes over the folded child's sites and is told its branch, and the folded child is closed.
