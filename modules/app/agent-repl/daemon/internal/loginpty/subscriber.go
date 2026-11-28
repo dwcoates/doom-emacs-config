@@ -1,4 +1,4 @@
-package login
+package loginpty
 
 import (
 	"agent-repld/internal/inflight"

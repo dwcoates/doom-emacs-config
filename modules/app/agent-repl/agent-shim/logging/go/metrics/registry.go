@@ -20,10 +20,13 @@ const (
 	// ProgramWatcher is the Watcher service, which follows GitHub and Slack
 	// for workspaces.
 	ProgramWatcher = "watcher"
+	// ProgramLogin is the Login service, which owns the vendor's login
+	// terminal per account root.
+	ProgramLogin = "login"
 )
 
 // Programs lists every program in the closed set, in a stable order.
-var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher}
+var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin}
 
 // BuildInfoName is the series every runtime exposes with value 1, labeled by
 // its program and the content hash of the binary it runs. Grouping any other

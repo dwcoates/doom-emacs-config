@@ -1,5 +1,5 @@
-// Package login runs the vendor's login TUI on a daemon-owned pty, per
-// account.
+// Package loginpty runs the vendor's login TUI on a pty the Login service
+// owns, per account root.
 //
 // The landed shape is: OpenLogin starts (or joins) the flow;
 // WatchLoginTerminal is a SERVER stream of raw output with the scrollback
@@ -24,7 +24,7 @@
 // first — which is exactly what "the open is per-account idempotent" means in
 // endpoint_open_login.proto. Two DIFFERENT account roots are genuinely
 // independent and run concurrently.
-package login
+package loginpty
 
 import (
 	"context"
@@ -34,7 +34,6 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
-	"agent-repld/internal/ids"
 )
 
 // EnvClaudeBin names the vendor binary the login pty runs. AGENTS.md pins it
@@ -74,33 +73,32 @@ func (r Resize) Winsize() *pty.Winsize {
 
 // Manager owns the fleet of login ptys, one per account config dir.
 type Manager interface {
-	// Open starts the login flow for the workspace's account, or joins the one
-	// already running for that config dir. It answers the config dir the flow
-	// runs under, which is what OpenLoginSuccess carries.
-	Open(ctx context.Context, ws ids.WorkspaceID) (configDir string, err error)
-	// Watch attaches to the workspace's login terminal, REPLAYING the
+	// Open starts the login flow for the account root, or joins the one
+	// already running for that config dir.
+	Open(ctx context.Context, configDir string) error
+	// Watch attaches to the account root's login terminal, REPLAYING the
 	// scrollback first so a late or re-attaching client sees the whole screen,
 	// then streaming live output until the pty closes or ctx is cancelled. The
 	// channel's last frame is Output{Closed: true} when the child exited; the
 	// channel is closed after it.
-	Watch(ctx context.Context, ws ids.WorkspaceID) (<-chan Output, error)
+	Watch(ctx context.Context, configDir string) (<-chan Output, error)
 	// SendKeystrokes writes raw bytes to the pty.
-	SendKeystrokes(ctx context.Context, ws ids.WorkspaceID, data []byte) error
+	SendKeystrokes(ctx context.Context, configDir string, data []byte) error
 	// SendResize sets the pty's geometry.
-	SendResize(ctx context.Context, ws ids.WorkspaceID, size Resize) error
-	// Close ends the workspace's login session. Closing an absent one is
+	SendResize(ctx context.Context, configDir string, size Resize) error
+	// Close ends the account root's login session. Closing an absent one is
 	// success.
-	Close(ctx context.Context, ws ids.WorkspaceID) error
-	// CloseAll ends every running login. The daemon calls it at shutdown; a
+	Close(ctx context.Context, configDir string) error
+	// CloseAll ends every running login. The service calls it at shutdown; a
 	// login pty is never worth surviving the process that owns it.
 	CloseAll(ctx context.Context)
 }
 
 // Observer is told when an account root's login flow opens and when it ends,
-// in that order and once each per flow. A flow JOINED by a second workspace is
-// not a second opening. internal/agentreplsession reads the root's login record
-// at both, which is how a login made THROUGH agent-repl is known to have
-// completed without anything parsing the TUI.
+// in that order and once each per flow. A flow JOINED by a second caller is
+// not a second opening. The daemon reads the root's login record at both,
+// which is how a login made THROUGH agent-repl is known to have completed
+// without anything parsing the TUI.
 //
 // Both are called under the manager's lock, which is what orders an ending
 // after its opening; neither may call back into the manager.
@@ -109,25 +107,16 @@ type Observer interface {
 	LoginEnded(configDir string)
 }
 
-// ConfigDirFunc routes a workspace to the account config root its login flow
-// runs under. It is injected rather than imported so login stays a leaf
-// alongside account rather than depending on it.
-type ConfigDirFunc func(ws ids.WorkspaceID) (string, error)
-
 // New builds the manager. guard refuses the pty spawn when vendor calls are
 // forbidden AND the binary is the default `claude`; vendorBin is the vendor
 // binary the pty runs (empty takes $AGENT_REPL_CLAUDE_BIN, then
-// DefaultVendorBin); configDirFor routes each workspace to its account root;
-// observer is told of every flow's opening and ending.
-func New(guard envc.VendorGuard, vendorBin string, configDirFor ConfigDirFunc, log dlog.Logger, observer Observer) (Manager, error) {
-	if configDirFor == nil {
-		return nil, errors.New("login: a config-dir resolver is required (the account root is what a login is keyed by)")
-	}
+// DefaultVendorBin); observer is told of every flow's opening and ending.
+func New(guard envc.VendorGuard, vendorBin string, log dlog.Logger, observer Observer) (Manager, error) {
 	if log == nil {
-		return nil, errors.New("login: a logger is required")
+		return nil, errors.New("loginpty: a logger is required")
 	}
 	if observer == nil {
-		return nil, errors.New("login: an observer is required (a completed login begins agent-repl's session)")
+		return nil, errors.New("loginpty: an observer is required (a completed login begins agent-repl's session)")
 	}
-	return newManager(guard, vendorBin, configDirFor, log, observer), nil
+	return newManager(guard, vendorBin, log, observer), nil
 }

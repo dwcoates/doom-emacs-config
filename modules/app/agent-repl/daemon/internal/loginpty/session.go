@@ -1,4 +1,4 @@
-package login
+package loginpty
 
 import (
 	"errors"
@@ -93,7 +93,7 @@ func (s *session) attach() *subscriber {
 	if s.exited {
 		sub.push(Output{Closed: true})
 		sub.end()
-		s.log.Debug("daemon.login.watch", "attached to an exited login; replayed the final screen", dlog.Context{
+		s.log.Debug("login.pty.watch", "attached to an exited login; replayed the final screen", dlog.Context{
 			"config_dir":   s.configDir,
 			"replay_bytes": len(s.scroll),
 			"branch":       "attach-exited",
@@ -102,7 +102,7 @@ func (s *session) attach() *subscriber {
 	}
 
 	s.subs[sub] = struct{}{}
-	s.log.Debug("daemon.login.watch", "login viewer attached", dlog.Context{
+	s.log.Debug("login.pty.watch", "login viewer attached", dlog.Context{
 		"config_dir":   s.configDir,
 		"replay_bytes": len(s.scroll),
 		"viewers":      len(s.subs),
@@ -120,7 +120,7 @@ func (s *session) detach(sub *subscriber) {
 	}
 	delete(s.subs, sub)
 	sub.end()
-	s.log.Debug("daemon.login.watch", "login viewer detached", dlog.Context{
+	s.log.Debug("login.pty.watch", "login viewer detached", dlog.Context{
 		"config_dir": s.configDir,
 		"viewers":    len(s.subs),
 		"branch":     "detach",
@@ -130,8 +130,8 @@ func (s *session) detach(sub *subscriber) {
 // write sends keystrokes to the login child.
 func (s *session) write(p []byte) error {
 	if s.Exited() {
-		err := fmt.Errorf("login: the login session under %s has exited", s.configDir)
-		s.log.Error("daemon.login.send_keystrokes", "keystrokes refused", dlog.Context{
+		err := fmt.Errorf("loginpty: the login session under %s has exited", s.configDir)
+		s.log.Error("login.pty.send_keystrokes", "keystrokes refused", dlog.Context{
 			"config_dir": s.configDir,
 			"bytes":      len(p),
 			"branch":     "exited",
@@ -140,8 +140,8 @@ func (s *session) write(p []byte) error {
 		return err
 	}
 	if _, err := s.ptmx.Write(p); err != nil {
-		wrapped := fmt.Errorf("login: writing to the pty under %s: %w", s.configDir, err)
-		s.log.Error("daemon.login.send_keystrokes", "keystroke write failed", dlog.Context{
+		wrapped := fmt.Errorf("loginpty: writing to the pty under %s: %w", s.configDir, err)
+		s.log.Error("login.pty.send_keystrokes", "keystroke write failed", dlog.Context{
 			"config_dir": s.configDir,
 			"bytes":      len(p),
 			"branch":     "write-error",
@@ -157,8 +157,8 @@ func (s *session) write(p []byte) error {
 // resize reports the viewer's terminal geometry to the child.
 func (s *session) resize(size Resize) error {
 	if size.Rows <= 0 || size.Cols <= 0 {
-		err := fmt.Errorf("login: refusing a %dx%d geometry (rows and columns must be positive)", size.Rows, size.Cols)
-		s.log.Error("daemon.login.send_resize", "resize refused: the geometry is not positive", dlog.Context{
+		err := fmt.Errorf("loginpty: refusing a %dx%d geometry (rows and columns must be positive)", size.Rows, size.Cols)
+		s.log.Error("login.pty.send_resize", "resize refused: the geometry is not positive", dlog.Context{
 			"config_dir": s.configDir,
 			"rows":       size.Rows,
 			"cols":       size.Cols,
@@ -168,8 +168,8 @@ func (s *session) resize(size Resize) error {
 		return err
 	}
 	if s.Exited() {
-		err := fmt.Errorf("login: the login session under %s has exited", s.configDir)
-		s.log.Error("daemon.login.send_resize", "resize refused: the login session has exited", dlog.Context{
+		err := fmt.Errorf("loginpty: the login session under %s has exited", s.configDir)
+		s.log.Error("login.pty.send_resize", "resize refused: the login session has exited", dlog.Context{
 			"config_dir": s.configDir,
 			"branch":     "exited",
 			"error":      err.Error(),
@@ -177,8 +177,8 @@ func (s *session) resize(size Resize) error {
 		return err
 	}
 	if err := pty.Setsize(s.ptmx, size.Winsize()); err != nil {
-		wrapped := fmt.Errorf("login: resizing the pty under %s: %w", s.configDir, err)
-		s.log.Error("daemon.login.send_resize", "resize failed", dlog.Context{
+		wrapped := fmt.Errorf("loginpty: resizing the pty under %s: %w", s.configDir, err)
+		s.log.Error("login.pty.send_resize", "resize failed", dlog.Context{
 			"config_dir": s.configDir,
 			"rows":       size.Rows,
 			"cols":       size.Cols,
@@ -187,7 +187,7 @@ func (s *session) resize(size Resize) error {
 		})
 		return wrapped
 	}
-	s.log.Debug("daemon.login.send_resize", "login terminal resized", dlog.Context{
+	s.log.Debug("login.pty.send_resize", "login terminal resized", dlog.Context{
 		"config_dir": s.configDir,
 		"rows":       size.Rows,
 		"cols":       size.Cols,
@@ -202,15 +202,15 @@ func (s *session) resize(size Resize) error {
 // ORDER MATTERS: the login TUI never exits on its own, so closing the pty
 // alone would leave it parked on a read forever.
 func (s *session) close() error {
-	s.log.Debug("daemon.login.close", "closing a login terminal", dlog.Context{
+	s.log.Debug("login.pty.close", "closing a login terminal", dlog.Context{
 		"config_dir": s.configDir,
 		"branch":     "closing",
 	})
 	var failure error
 	if s.cmd.Process != nil {
 		if err := s.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			failure = fmt.Errorf("login: killing the login child under %s: %w", s.configDir, err)
-			s.log.Error("daemon.login.close", "could not kill the login child", dlog.Context{
+			failure = fmt.Errorf("loginpty: killing the login child under %s: %w", s.configDir, err)
+			s.log.Error("login.pty.close", "could not kill the login child", dlog.Context{
 				"config_dir": s.configDir,
 				"branch":     "kill-error",
 				"error":      failure.Error(),
@@ -218,8 +218,8 @@ func (s *session) close() error {
 		}
 	}
 	if err := s.ptmx.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
-		wrapped := fmt.Errorf("login: closing the pty under %s: %w", s.configDir, err)
-		s.log.Error("daemon.login.close", "could not close the login pty", dlog.Context{
+		wrapped := fmt.Errorf("loginpty: closing the pty under %s: %w", s.configDir, err)
+		s.log.Error("login.pty.close", "could not close the login pty", dlog.Context{
 			"config_dir": s.configDir,
 			"branch":     "pty-close-error",
 			"error":      wrapped.Error(),
@@ -250,7 +250,7 @@ func (s *session) pump() {
 		// the same fact wearing a different errno. Anything else is worth a
 		// record, but the teardown is identical either way.
 		if !errors.Is(err, io.EOF) && !isPtyHangup(err) {
-			s.log.Error("daemon.login.read", "login terminal read failed", dlog.Context{
+			s.log.Error("login.pty.read", "login terminal read failed", dlog.Context{
 				"config_dir": s.configDir,
 				"branch":     "read-error",
 				"error":      err.Error(),
@@ -296,14 +296,14 @@ func (s *session) finish() {
 	// nothing about that needs the session held.
 	err := s.cmd.Wait()
 	if err != nil {
-		s.log.Info("daemon.login.child_exit", "login child exited with a non-zero status", dlog.Context{
+		s.log.Info("login.pty.child_exit", "login child exited with a non-zero status", dlog.Context{
 			"config_dir": s.configDir,
 			"viewers":    len(subs),
 			"branch":     "exit-error",
 			"error":      err.Error(),
 		})
 	} else {
-		s.log.Info("daemon.login.child_exit", "login child exited cleanly", dlog.Context{
+		s.log.Info("login.pty.child_exit", "login child exited cleanly", dlog.Context{
 			"config_dir": s.configDir,
 			"viewers":    len(subs),
 			"branch":     "exit-clean",

@@ -1,34 +1,19 @@
-package login_test
+package loginpty_test
 
 import (
 	"testing"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
-	"agent-repld/internal/ids"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginpty"
 )
-
-func TestNewRejectsAMissingConfigDirResolver(t *testing.T) {
-	// Arrange.
-	guard := envc.NewVendorGuard(envc.Load())
-
-	// Act.
-	_, err := login.New(guard, "/bin/true", nil, dlog.NewTestLogger(), newFakeObserver())
-
-	// Assert.
-	if err == nil {
-		t.Fatal("New() = nil error, want a refusal (a login is keyed by its account root)")
-	}
-}
 
 func TestNewRejectsAMissingLogger(t *testing.T) {
 	// Arrange.
 	guard := envc.NewVendorGuard(envc.Load())
-	route := func(ids.WorkspaceID) (string, error) { return "/roots/default", nil }
 
 	// Act.
-	_, err := login.New(guard, "/bin/true", route, nil, newFakeObserver())
+	_, err := loginpty.New(guard, "/bin/true", nil, newFakeObserver())
 
 	// Assert.
 	if err == nil {
@@ -38,7 +23,7 @@ func TestNewRejectsAMissingLogger(t *testing.T) {
 
 func TestResizeWinsize(t *testing.T) {
 	// Arrange.
-	r := login.Resize{Rows: 50, Cols: 200}
+	r := loginpty.Resize{Rows: 50, Cols: 200}
 
 	// Act.
 	got := r.Winsize()
@@ -51,10 +36,9 @@ func TestResizeWinsize(t *testing.T) {
 
 func TestNewRejectsAMissingObserver(t *testing.T) {
 	// Arrange.
-	route := func(ids.WorkspaceID) (string, error) { return "/roots/default", nil }
 
 	// Act.
-	_, err := login.New(envc.NewVendorGuard(envc.Load()), "/bin/true", route, dlog.NewTestLogger(), nil)
+	_, err := loginpty.New(envc.NewVendorGuard(envc.Load()), "/bin/true", dlog.NewTestLogger(), nil)
 
 	// Assert.
 	if err == nil {
