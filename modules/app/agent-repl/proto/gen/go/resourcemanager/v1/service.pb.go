@@ -37,16 +37,16 @@ var File_resourcemanager_v1_service_proto protoreflect.FileDescriptor
 
 const file_resourcemanager_v1_service_proto_rawDesc = "" +
 	"\n" +
-	" resourcemanager/v1/service.proto\x12\x12resourcemanager.v1\x1a.resourcemanager/v1/endpoint_close_window.proto\x1a'resourcemanager/v1/endpoint_emacs.proto\x1a-resourcemanager/v1/endpoint_open_window.proto\x1a/resourcemanager/v1/endpoint_prune_storage.proto\x1a0resourcemanager/v1/endpoint_reap_worktrees.proto\x1a*resourcemanager/v1/endpoint_snapshot.proto2\xee\x03\n" +
+	" resourcemanager/v1/service.proto\x12\x12resourcemanager.v1\x1a.resourcemanager/v1/endpoint_close_window.proto\x1a0resourcemanager/v1/endpoint_host_processes.proto\x1a-resourcemanager/v1/endpoint_open_window.proto\x1a/resourcemanager/v1/endpoint_prune_storage.proto\x1a0resourcemanager/v1/endpoint_reap_worktrees.proto\x1a*resourcemanager/v1/endpoint_snapshot.proto2\xee\x03\n" +
 	"\x0fResourceManager\x12U\n" +
 	"\bSnapshot\x12#.resourcemanager.v1.SnapshotRequest\x1a$.resourcemanager.v1.SnapshotResponse\x12a\n" +
 	"\fPruneStorage\x12'.resourcemanager.v1.PruneStorageRequest\x1a(.resourcemanager.v1.PruneStorageResponse\x12d\n" +
 	"\rReapWorktrees\x12(.resourcemanager.v1.ReapWorktreesRequest\x1a).resourcemanager.v1.ReapWorktreesResponse\x12[\n" +
 	"\n" +
 	"OpenWindow\x12%.resourcemanager.v1.OpenWindowRequest\x1a&.resourcemanager.v1.OpenWindowResponse\x12^\n" +
-	"\vCloseWindow\x12&.resourcemanager.v1.CloseWindowRequest\x1a'.resourcemanager.v1.CloseWindowResponse2c\n" +
-	"\x13ResourceManagerHost\x12L\n" +
-	"\x05Emacs\x12 .resourcemanager.v1.EmacsRequest\x1a!.resourcemanager.v1.EmacsResponseB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\vCloseWindow\x12&.resourcemanager.v1.CloseWindowRequest\x1a'.resourcemanager.v1.CloseWindowResponse2{\n" +
+	"\x13ResourceManagerHost\x12d\n" +
+	"\rHostProcesses\x12(.resourcemanager.v1.HostProcessesRequest\x1a).resourcemanager.v1.HostProcessesResponseB6Z4agentrepl/proto/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var file_resourcemanager_v1_service_proto_goTypes = []any{
 	(*SnapshotRequest)(nil),       // 0: resourcemanager.v1.SnapshotRequest
@@ -54,13 +54,13 @@ var file_resourcemanager_v1_service_proto_goTypes = []any{
 	(*ReapWorktreesRequest)(nil),  // 2: resourcemanager.v1.ReapWorktreesRequest
 	(*OpenWindowRequest)(nil),     // 3: resourcemanager.v1.OpenWindowRequest
 	(*CloseWindowRequest)(nil),    // 4: resourcemanager.v1.CloseWindowRequest
-	(*EmacsRequest)(nil),          // 5: resourcemanager.v1.EmacsRequest
+	(*HostProcessesRequest)(nil),  // 5: resourcemanager.v1.HostProcessesRequest
 	(*SnapshotResponse)(nil),      // 6: resourcemanager.v1.SnapshotResponse
 	(*PruneStorageResponse)(nil),  // 7: resourcemanager.v1.PruneStorageResponse
 	(*ReapWorktreesResponse)(nil), // 8: resourcemanager.v1.ReapWorktreesResponse
 	(*OpenWindowResponse)(nil),    // 9: resourcemanager.v1.OpenWindowResponse
 	(*CloseWindowResponse)(nil),   // 10: resourcemanager.v1.CloseWindowResponse
-	(*EmacsResponse)(nil),         // 11: resourcemanager.v1.EmacsResponse
+	(*HostProcessesResponse)(nil), // 11: resourcemanager.v1.HostProcessesResponse
 }
 var file_resourcemanager_v1_service_proto_depIdxs = []int32{
 	0,  // 0: resourcemanager.v1.ResourceManager.Snapshot:input_type -> resourcemanager.v1.SnapshotRequest
@@ -68,13 +68,13 @@ var file_resourcemanager_v1_service_proto_depIdxs = []int32{
 	2,  // 2: resourcemanager.v1.ResourceManager.ReapWorktrees:input_type -> resourcemanager.v1.ReapWorktreesRequest
 	3,  // 3: resourcemanager.v1.ResourceManager.OpenWindow:input_type -> resourcemanager.v1.OpenWindowRequest
 	4,  // 4: resourcemanager.v1.ResourceManager.CloseWindow:input_type -> resourcemanager.v1.CloseWindowRequest
-	5,  // 5: resourcemanager.v1.ResourceManagerHost.Emacs:input_type -> resourcemanager.v1.EmacsRequest
+	5,  // 5: resourcemanager.v1.ResourceManagerHost.HostProcesses:input_type -> resourcemanager.v1.HostProcessesRequest
 	6,  // 6: resourcemanager.v1.ResourceManager.Snapshot:output_type -> resourcemanager.v1.SnapshotResponse
 	7,  // 7: resourcemanager.v1.ResourceManager.PruneStorage:output_type -> resourcemanager.v1.PruneStorageResponse
 	8,  // 8: resourcemanager.v1.ResourceManager.ReapWorktrees:output_type -> resourcemanager.v1.ReapWorktreesResponse
 	9,  // 9: resourcemanager.v1.ResourceManager.OpenWindow:output_type -> resourcemanager.v1.OpenWindowResponse
 	10, // 10: resourcemanager.v1.ResourceManager.CloseWindow:output_type -> resourcemanager.v1.CloseWindowResponse
-	11, // 11: resourcemanager.v1.ResourceManagerHost.Emacs:output_type -> resourcemanager.v1.EmacsResponse
+	11, // 11: resourcemanager.v1.ResourceManagerHost.HostProcesses:output_type -> resourcemanager.v1.HostProcessesResponse
 	6,  // [6:12] is the sub-list for method output_type
 	0,  // [0:6] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
@@ -88,7 +88,7 @@ func file_resourcemanager_v1_service_proto_init() {
 		return
 	}
 	file_resourcemanager_v1_endpoint_close_window_proto_init()
-	file_resourcemanager_v1_endpoint_emacs_proto_init()
+	file_resourcemanager_v1_endpoint_host_processes_proto_init()
 	file_resourcemanager_v1_endpoint_open_window_proto_init()
 	file_resourcemanager_v1_endpoint_prune_storage_proto_init()
 	file_resourcemanager_v1_endpoint_reap_worktrees_proto_init()

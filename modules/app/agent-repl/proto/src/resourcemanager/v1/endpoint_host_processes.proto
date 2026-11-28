@@ -1,0 +1,20 @@
+// endpoint_host_processes.proto — HostProcesses: the host service's one verb.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+message HostProcessesRequest {}
+
+// The processes only the daemon knows, which the Resource Manager's process
+// collector reads once per sample.
+message HostProcessesResponse {
+  // The answering daemon's own process id.
+  int64 daemon_pid = 1;
+  // Whether an Emacs's WatchDaemon stream stands on that daemon now.
+  bool emacs_standing = 2;
+  // That Emacs's process id. Meaningful only while emacs_standing.
+  int64 emacs_pid = 3;
+}

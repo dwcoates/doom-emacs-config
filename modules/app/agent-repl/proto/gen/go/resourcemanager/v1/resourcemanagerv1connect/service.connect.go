@@ -63,21 +63,21 @@ const (
 	// ResourceManagerCloseWindowProcedure is the fully-qualified name of the ResourceManager's
 	// CloseWindow RPC.
 	ResourceManagerCloseWindowProcedure = "/resourcemanager.v1.ResourceManager/CloseWindow"
-	// ResourceManagerHostEmacsProcedure is the fully-qualified name of the ResourceManagerHost's Emacs
-	// RPC.
-	ResourceManagerHostEmacsProcedure = "/resourcemanager.v1.ResourceManagerHost/Emacs"
+	// ResourceManagerHostHostProcessesProcedure is the fully-qualified name of the
+	// ResourceManagerHost's HostProcesses RPC.
+	ResourceManagerHostHostProcessesProcedure = "/resourcemanager.v1.ResourceManagerHost/HostProcesses"
 )
 
 // These variables are the protoreflect.Descriptor objects for the RPCs defined in this package.
 var (
-	resourceManagerServiceDescriptor             = v1.File_resourcemanager_v1_service_proto.Services().ByName("ResourceManager")
-	resourceManagerSnapshotMethodDescriptor      = resourceManagerServiceDescriptor.Methods().ByName("Snapshot")
-	resourceManagerPruneStorageMethodDescriptor  = resourceManagerServiceDescriptor.Methods().ByName("PruneStorage")
-	resourceManagerReapWorktreesMethodDescriptor = resourceManagerServiceDescriptor.Methods().ByName("ReapWorktrees")
-	resourceManagerOpenWindowMethodDescriptor    = resourceManagerServiceDescriptor.Methods().ByName("OpenWindow")
-	resourceManagerCloseWindowMethodDescriptor   = resourceManagerServiceDescriptor.Methods().ByName("CloseWindow")
-	resourceManagerHostServiceDescriptor         = v1.File_resourcemanager_v1_service_proto.Services().ByName("ResourceManagerHost")
-	resourceManagerHostEmacsMethodDescriptor     = resourceManagerHostServiceDescriptor.Methods().ByName("Emacs")
+	resourceManagerServiceDescriptor                 = v1.File_resourcemanager_v1_service_proto.Services().ByName("ResourceManager")
+	resourceManagerSnapshotMethodDescriptor          = resourceManagerServiceDescriptor.Methods().ByName("Snapshot")
+	resourceManagerPruneStorageMethodDescriptor      = resourceManagerServiceDescriptor.Methods().ByName("PruneStorage")
+	resourceManagerReapWorktreesMethodDescriptor     = resourceManagerServiceDescriptor.Methods().ByName("ReapWorktrees")
+	resourceManagerOpenWindowMethodDescriptor        = resourceManagerServiceDescriptor.Methods().ByName("OpenWindow")
+	resourceManagerCloseWindowMethodDescriptor       = resourceManagerServiceDescriptor.Methods().ByName("CloseWindow")
+	resourceManagerHostServiceDescriptor             = v1.File_resourcemanager_v1_service_proto.Services().ByName("ResourceManagerHost")
+	resourceManagerHostHostProcessesMethodDescriptor = resourceManagerHostServiceDescriptor.Methods().ByName("HostProcesses")
 )
 
 // ResourceManagerClient is a client for the resourcemanager.v1.ResourceManager service.
@@ -270,9 +270,10 @@ func (UnimplementedResourceManagerHandler) CloseWindow(context.Context, *connect
 
 // ResourceManagerHostClient is a client for the resourcemanager.v1.ResourceManagerHost service.
 type ResourceManagerHostClient interface {
-	// The process id of the Emacs whose daemon watch stands, which the daemon
-	// alone knows.
-	Emacs(context.Context, *connect.Request[v1.EmacsRequest]) (*connect.Response[v1.EmacsResponse], error)
+	// The daemon's own process id and the Emacs whose daemon watch stands,
+	// which the daemon alone knows. The service reaches it at the address
+	// daemon.addr advertises.
+	HostProcesses(context.Context, *connect.Request[v1.HostProcessesRequest]) (*connect.Response[v1.HostProcessesResponse], error)
 }
 
 // NewResourceManagerHostClient constructs a client for the resourcemanager.v1.ResourceManagerHost
@@ -285,10 +286,10 @@ type ResourceManagerHostClient interface {
 func NewResourceManagerHostClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ResourceManagerHostClient {
 	baseURL = strings.TrimRight(baseURL, "/")
 	return &resourceManagerHostClient{
-		emacs: connect.NewClient[v1.EmacsRequest, v1.EmacsResponse](
+		hostProcesses: connect.NewClient[v1.HostProcessesRequest, v1.HostProcessesResponse](
 			httpClient,
-			baseURL+ResourceManagerHostEmacsProcedure,
-			connect.WithSchema(resourceManagerHostEmacsMethodDescriptor),
+			baseURL+ResourceManagerHostHostProcessesProcedure,
+			connect.WithSchema(resourceManagerHostHostProcessesMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -296,20 +297,21 @@ func NewResourceManagerHostClient(httpClient connect.HTTPClient, baseURL string,
 
 // resourceManagerHostClient implements ResourceManagerHostClient.
 type resourceManagerHostClient struct {
-	emacs *connect.Client[v1.EmacsRequest, v1.EmacsResponse]
+	hostProcesses *connect.Client[v1.HostProcessesRequest, v1.HostProcessesResponse]
 }
 
-// Emacs calls resourcemanager.v1.ResourceManagerHost.Emacs.
-func (c *resourceManagerHostClient) Emacs(ctx context.Context, req *connect.Request[v1.EmacsRequest]) (*connect.Response[v1.EmacsResponse], error) {
-	return c.emacs.CallUnary(ctx, req)
+// HostProcesses calls resourcemanager.v1.ResourceManagerHost.HostProcesses.
+func (c *resourceManagerHostClient) HostProcesses(ctx context.Context, req *connect.Request[v1.HostProcessesRequest]) (*connect.Response[v1.HostProcessesResponse], error) {
+	return c.hostProcesses.CallUnary(ctx, req)
 }
 
 // ResourceManagerHostHandler is an implementation of the resourcemanager.v1.ResourceManagerHost
 // service.
 type ResourceManagerHostHandler interface {
-	// The process id of the Emacs whose daemon watch stands, which the daemon
-	// alone knows.
-	Emacs(context.Context, *connect.Request[v1.EmacsRequest]) (*connect.Response[v1.EmacsResponse], error)
+	// The daemon's own process id and the Emacs whose daemon watch stands,
+	// which the daemon alone knows. The service reaches it at the address
+	// daemon.addr advertises.
+	HostProcesses(context.Context, *connect.Request[v1.HostProcessesRequest]) (*connect.Response[v1.HostProcessesResponse], error)
 }
 
 // NewResourceManagerHostHandler builds an HTTP handler from the service implementation. It returns
@@ -318,16 +320,16 @@ type ResourceManagerHostHandler interface {
 // By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
 // and JSON codecs. They also support gzip compression.
 func NewResourceManagerHostHandler(svc ResourceManagerHostHandler, opts ...connect.HandlerOption) (string, http.Handler) {
-	resourceManagerHostEmacsHandler := connect.NewUnaryHandler(
-		ResourceManagerHostEmacsProcedure,
-		svc.Emacs,
-		connect.WithSchema(resourceManagerHostEmacsMethodDescriptor),
+	resourceManagerHostHostProcessesHandler := connect.NewUnaryHandler(
+		ResourceManagerHostHostProcessesProcedure,
+		svc.HostProcesses,
+		connect.WithSchema(resourceManagerHostHostProcessesMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/resourcemanager.v1.ResourceManagerHost/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ResourceManagerHostEmacsProcedure:
-			resourceManagerHostEmacsHandler.ServeHTTP(w, r)
+		case ResourceManagerHostHostProcessesProcedure:
+			resourceManagerHostHostProcessesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -337,6 +339,6 @@ func NewResourceManagerHostHandler(svc ResourceManagerHostHandler, opts ...conne
 // UnimplementedResourceManagerHostHandler returns CodeUnimplemented from all methods.
 type UnimplementedResourceManagerHostHandler struct{}
 
-func (UnimplementedResourceManagerHostHandler) Emacs(context.Context, *connect.Request[v1.EmacsRequest]) (*connect.Response[v1.EmacsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("resourcemanager.v1.ResourceManagerHost.Emacs is not implemented"))
+func (UnimplementedResourceManagerHostHandler) HostProcesses(context.Context, *connect.Request[v1.HostProcessesRequest]) (*connect.Response[v1.HostProcessesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("resourcemanager.v1.ResourceManagerHost.HostProcesses is not implemented"))
 }

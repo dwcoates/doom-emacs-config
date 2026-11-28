@@ -19,8 +19,8 @@ import type { GenFile, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { CloseWindowRequestSchema, CloseWindowResponseSchema } from "./endpoint_close_window_pb";
 import { file_resourcemanager_v1_endpoint_close_window } from "./endpoint_close_window_pb";
-import type { EmacsRequestSchema, EmacsResponseSchema } from "./endpoint_emacs_pb";
-import { file_resourcemanager_v1_endpoint_emacs } from "./endpoint_emacs_pb";
+import type { HostProcessesRequestSchema, HostProcessesResponseSchema } from "./endpoint_host_processes_pb";
+import { file_resourcemanager_v1_endpoint_host_processes } from "./endpoint_host_processes_pb";
 import type { OpenWindowRequestSchema, OpenWindowResponseSchema } from "./endpoint_open_window_pb";
 import { file_resourcemanager_v1_endpoint_open_window } from "./endpoint_open_window_pb";
 import type { PruneStorageRequestSchema, PruneStorageResponseSchema } from "./endpoint_prune_storage_pb";
@@ -34,7 +34,7 @@ import { file_resourcemanager_v1_endpoint_snapshot } from "./endpoint_snapshot_p
  * Describes the file resourcemanager/v1/service.proto.
  */
 export const file_resourcemanager_v1_service: GenFile = /*@__PURE__*/
-  fileDesc("CiByZXNvdXJjZW1hbmFnZXIvdjEvc2VydmljZS5wcm90bxIScmVzb3VyY2VtYW5hZ2VyLnYxMu4DCg9SZXNvdXJjZU1hbmFnZXISVQoIU25hcHNob3QSIy5yZXNvdXJjZW1hbmFnZXIudjEuU25hcHNob3RSZXF1ZXN0GiQucmVzb3VyY2VtYW5hZ2VyLnYxLlNuYXBzaG90UmVzcG9uc2USYQoMUHJ1bmVTdG9yYWdlEicucmVzb3VyY2VtYW5hZ2VyLnYxLlBydW5lU3RvcmFnZVJlcXVlc3QaKC5yZXNvdXJjZW1hbmFnZXIudjEuUHJ1bmVTdG9yYWdlUmVzcG9uc2USZAoNUmVhcFdvcmt0cmVlcxIoLnJlc291cmNlbWFuYWdlci52MS5SZWFwV29ya3RyZWVzUmVxdWVzdBopLnJlc291cmNlbWFuYWdlci52MS5SZWFwV29ya3RyZWVzUmVzcG9uc2USWwoKT3BlbldpbmRvdxIlLnJlc291cmNlbWFuYWdlci52MS5PcGVuV2luZG93UmVxdWVzdBomLnJlc291cmNlbWFuYWdlci52MS5PcGVuV2luZG93UmVzcG9uc2USXgoLQ2xvc2VXaW5kb3cSJi5yZXNvdXJjZW1hbmFnZXIudjEuQ2xvc2VXaW5kb3dSZXF1ZXN0GicucmVzb3VyY2VtYW5hZ2VyLnYxLkNsb3NlV2luZG93UmVzcG9uc2UyYwoTUmVzb3VyY2VNYW5hZ2VySG9zdBJMCgVFbWFjcxIgLnJlc291cmNlbWFuYWdlci52MS5FbWFjc1JlcXVlc3QaIS5yZXNvdXJjZW1hbmFnZXIudjEuRW1hY3NSZXNwb25zZUI2WjRhZ2VudHJlcGwvcHJvdG8vcmVzb3VyY2VtYW5hZ2VyL3YxO3Jlc291cmNlbWFuYWdlcnYxYgZwcm90bzM", [file_resourcemanager_v1_endpoint_close_window, file_resourcemanager_v1_endpoint_emacs, file_resourcemanager_v1_endpoint_open_window, file_resourcemanager_v1_endpoint_prune_storage, file_resourcemanager_v1_endpoint_reap_worktrees, file_resourcemanager_v1_endpoint_snapshot]);
+  fileDesc("CiByZXNvdXJjZW1hbmFnZXIvdjEvc2VydmljZS5wcm90bxIScmVzb3VyY2VtYW5hZ2VyLnYxMu4DCg9SZXNvdXJjZU1hbmFnZXISVQoIU25hcHNob3QSIy5yZXNvdXJjZW1hbmFnZXIudjEuU25hcHNob3RSZXF1ZXN0GiQucmVzb3VyY2VtYW5hZ2VyLnYxLlNuYXBzaG90UmVzcG9uc2USYQoMUHJ1bmVTdG9yYWdlEicucmVzb3VyY2VtYW5hZ2VyLnYxLlBydW5lU3RvcmFnZVJlcXVlc3QaKC5yZXNvdXJjZW1hbmFnZXIudjEuUHJ1bmVTdG9yYWdlUmVzcG9uc2USZAoNUmVhcFdvcmt0cmVlcxIoLnJlc291cmNlbWFuYWdlci52MS5SZWFwV29ya3RyZWVzUmVxdWVzdBopLnJlc291cmNlbWFuYWdlci52MS5SZWFwV29ya3RyZWVzUmVzcG9uc2USWwoKT3BlbldpbmRvdxIlLnJlc291cmNlbWFuYWdlci52MS5PcGVuV2luZG93UmVxdWVzdBomLnJlc291cmNlbWFuYWdlci52MS5PcGVuV2luZG93UmVzcG9uc2USXgoLQ2xvc2VXaW5kb3cSJi5yZXNvdXJjZW1hbmFnZXIudjEuQ2xvc2VXaW5kb3dSZXF1ZXN0GicucmVzb3VyY2VtYW5hZ2VyLnYxLkNsb3NlV2luZG93UmVzcG9uc2UyewoTUmVzb3VyY2VNYW5hZ2VySG9zdBJkCg1Ib3N0UHJvY2Vzc2VzEigucmVzb3VyY2VtYW5hZ2VyLnYxLkhvc3RQcm9jZXNzZXNSZXF1ZXN0GikucmVzb3VyY2VtYW5hZ2VyLnYxLkhvc3RQcm9jZXNzZXNSZXNwb25zZUI2WjRhZ2VudHJlcGwvcHJvdG8vcmVzb3VyY2VtYW5hZ2VyL3YxO3Jlc291cmNlbWFuYWdlcnYxYgZwcm90bzM", [file_resourcemanager_v1_endpoint_close_window, file_resourcemanager_v1_endpoint_host_processes, file_resourcemanager_v1_endpoint_open_window, file_resourcemanager_v1_endpoint_prune_storage, file_resourcemanager_v1_endpoint_reap_worktrees, file_resourcemanager_v1_endpoint_snapshot]);
 
 /**
  * The service the daemon calls.
@@ -105,15 +105,16 @@ export const ResourceManager: GenService<{
  */
 export const ResourceManagerHost: GenService<{
   /**
-   * The process id of the Emacs whose daemon watch stands, which the daemon
-   * alone knows.
+   * The daemon's own process id and the Emacs whose daemon watch stands,
+   * which the daemon alone knows. The service reaches it at the address
+   * daemon.addr advertises.
    *
-   * @generated from rpc resourcemanager.v1.ResourceManagerHost.Emacs
+   * @generated from rpc resourcemanager.v1.ResourceManagerHost.HostProcesses
    */
-  emacs: {
+  hostProcesses: {
     methodKind: "unary";
-    input: typeof EmacsRequestSchema;
-    output: typeof EmacsResponseSchema;
+    input: typeof HostProcessesRequestSchema;
+    output: typeof HostProcessesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_resourcemanager_v1_service, 1);

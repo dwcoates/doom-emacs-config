@@ -16,7 +16,7 @@ syntax = "proto3";
 package resourcemanager.v1;
 
 import "resourcemanager/v1/endpoint_close_window.proto";
-import "resourcemanager/v1/endpoint_emacs.proto";
+import "resourcemanager/v1/endpoint_host_processes.proto";
 import "resourcemanager/v1/endpoint_open_window.proto";
 import "resourcemanager/v1/endpoint_prune_storage.proto";
 import "resourcemanager/v1/endpoint_reap_worktrees.proto";
@@ -47,7 +47,8 @@ service ResourceManager {
 
 // The service the daemon serves to the Resource Manager alone.
 service ResourceManagerHost {
-  // The process id of the Emacs whose daemon watch stands, which the daemon
-  // alone knows.
-  rpc Emacs(EmacsRequest) returns (EmacsResponse);
+  // The daemon's own process id and the Emacs whose daemon watch stands,
+  // which the daemon alone knows. The service reaches it at the address
+  // daemon.addr advertises.
+  rpc HostProcesses(HostProcessesRequest) returns (HostProcessesResponse);
 }
