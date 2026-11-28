@@ -276,6 +276,17 @@ func (r *resolver) OnSessionStarted(ws ids.WorkspaceID, started *conversationv1.
 	// set has been published against it yet.
 	s.levelMode = started.GetContract() >= conversationv1.SessionContract_SESSION_CONTRACT_LIVE_WORK_LEVEL
 	s.levelKnown = false
+	// A TURN THE OPENING NAMES IN FLIGHT THAT THIS VIEW NEVER SAW OPEN is one
+	// it attached to in its middle (a handover's adoption, a daemon booting
+	// onto a busy shim): the calls it made before the attach are never heard
+	// on the tail-only watch, so a detachment of one is not a fault
+	// (detachmentAcrossAttach).
+	if turn := ids.TurnID(started.GetTurnInFlight().GetValue()); turn != "" && !s.openedLive[turn] {
+		s.runningAtAttach[turn] = true
+		r.logger(ws).Debug("daemon.feed.turn_running_at_attach",
+			"the session's opening names a turn in flight this view never saw open; its earlier calls were made before the attach",
+			dlog.Context{"turn": string(turn)})
+	}
 	watches := s.awaitingRestart
 	s.awaitingRestart = nil
 	now := r.deps.Now().UnixMilli()

@@ -1146,6 +1146,17 @@ func last(rows []*frontendv1.FeedRow) *frontendv1.FeedRow {
 // detachWork announces one detachment of a unit.
 func (h *harness) detachWork(work, unit string, kind *conversationv1.DetachedWorkKind) {
 	h.t.Helper()
+	h.detachWorkInTurn(work, unit, "", kind)
+}
+
+// detachWorkInTurn announces, live, that UNIT left its stream as WORK, the
+// announcement's entry stamped with TURN ("" for none).
+func (h *harness) detachWorkInTurn(work, unit, turn string, kind *conversationv1.DetachedWorkKind) {
+	h.t.Helper()
+	var stamp *conversationv1.TurnId
+	if turn != "" {
+		stamp = &conversationv1.TurnId{Value: turn}
+	}
 	h.resolver.OnDetachedWork(testWorkspace, mainAgent(), &conversationv1.AgentDetachedWork{
 		Kind: kind,
 		Work: &conversationv1.DetachedWorkId{Value: work},
@@ -1155,7 +1166,7 @@ func (h *harness) detachWork(work, unit string, kind *conversationv1.DetachedWor
 				Requested: &conversationv1.DetachedCauseRequested{},
 			},
 		}},
-	}, nil, nil)
+	}, stamp, nil)
 }
 
 // commissionRow finds a spawn's commission row on the created agent's feed.

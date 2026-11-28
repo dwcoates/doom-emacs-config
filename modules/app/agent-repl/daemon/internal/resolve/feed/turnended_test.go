@@ -1565,6 +1565,46 @@ func TestALeftoverDetachmentIsReportedOnlyWhenItArrivedLive(t *testing.T) {
 			wantError:  false,
 			wantRecord: "daemon.feed.standing_detachment_unclaimed",
 		},
+		{
+			name: "work the opening restated and a live announcement restated again stays standing",
+			arrange: func(h *harness) {
+				h.standingShell("work-1", "gh run watch")
+				h.detachWork("work-1", "work-1", kinds.Bash())
+			},
+			wantError:  false,
+			wantRecord: "daemon.feed.standing_detachment_unclaimed",
+		},
+		{
+			name: "a call made before a mid-turn attach and detached after it is recorded at debug",
+			arrange: func(h *harness) {
+				h.resolver.OnSessionStarted(testWorkspace, &conversationv1.SessionStarted{TurnInFlight: &conversationv1.TurnId{Value: "turn-1"}})
+				h.detachWorkInTurn("work-1", "foreground-at-attach", "turn-1", kinds.Bash())
+			},
+			wantError:  false,
+			wantRecord: "daemon.feed.attach_spanning_detachment_unclaimed",
+		},
+		{
+			name: "a turn known only from a replayed page is one the view attached to mid-turn",
+			arrange: func(h *harness) {
+				h.replay(stampedPage(historyPage(&conversationv1.HistoryMore{},
+					promptEntry("turn-1", "run it"),
+				), "turn-1"))
+				h.resolver.OnSessionStarted(testWorkspace, &conversationv1.SessionStarted{TurnInFlight: &conversationv1.TurnId{Value: "turn-1"}})
+				h.detachWorkInTurn("work-1", "foreground-at-attach", "turn-1", kinds.Bash())
+			},
+			wantError:  false,
+			wantRecord: "daemon.feed.attach_spanning_detachment_unclaimed",
+		},
+		{
+			name: "a turn this view saw open stays a fault when an opening later names it in flight",
+			arrange: func(h *harness) {
+				h.deliverPrompt("turn-1", "run it")
+				h.resolver.OnSessionStarted(testWorkspace, &conversationv1.SessionStarted{TurnInFlight: &conversationv1.TurnId{Value: "turn-1"}})
+				h.detachWorkInTurn("work-1", "never-seen", "turn-1", kinds.Bash())
+			},
+			wantError:  true,
+			wantRecord: "daemon.feed.detached_unplaceable",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
@@ -1689,6 +1729,35 @@ func TestAnInterruptedTurnKeepsTheProseItHadReached(t *testing.T) {
 	responses := h.responseRows()
 	if len(responses) != 1 || responses[0].GetActivity().GetResponse().GetSuccess().GetProse().GetProse().GetSource().GetMarkdown() != "Working on it…" {
 		t.Fatalf("response rows = %v, want exactly the answer the turn reached before it was stopped", responses)
+	}
+}
+
+// TestARestatedShellStaysStandingPastTheTurnThatHeldIt is the 2026-11-28
+// handover's second shape: the opening restated a live shell, a turn ended and
+// took the hold with it, and the shell's conclusion was announced live on the
+// next turn. Where the call was made is a fact about the unit, so the next
+// turn's end does not report it as a call that never drew.
+func TestARestatedShellStaysStandingPastTheTurnThatHeldIt(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.standingShell("toolu_watch", "gh run watch")
+	h.terminal("turn-0", &conversationv1.AgentSuccess{
+		Outcome: &conversationv1.AgentSuccess_Completed{Completed: &conversationv1.AgentCompleted{}},
+	}, nil)
+	h.deliverPrompt("turn-1", "the shell finished")
+	h.detachWorkInTurn("toolu_watch", "toolu_watch", "turn-1", kinds.Bash())
+
+	// Act.
+	h.terminal("turn-1", &conversationv1.AgentSuccess{
+		Outcome: &conversationv1.AgentSuccess_Completed{Completed: &conversationv1.AgentCompleted{}},
+	}, nil)
+
+	// Assert.
+	if h.hasRecord("error", "daemon.feed.detached_unplaceable") {
+		t.Fatalf("records = %+v, want no ERROR for a shell the opening restated", h.records())
+	}
+	if !h.hasRecord("debug", "daemon.feed.standing_detachment_unclaimed") {
+		t.Fatalf("records = %+v, want DEBUG daemon.feed.standing_detachment_unclaimed", h.records())
 	}
 }
 
