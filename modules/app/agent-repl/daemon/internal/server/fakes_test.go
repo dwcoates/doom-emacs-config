@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
@@ -24,6 +25,8 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 	testrunv1 "agentrepl/proto/testrun/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
+	"agentrepl/proto/watcher/v1/watcherv1connect"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/briefprompt/briefprompttest"
@@ -134,11 +137,6 @@ type fakeDB struct {
 	// workspaceLinksErr fails the read.
 	workspaceLinks    map[ids.WorkspaceID][]wsm.WorkspaceLink
 	workspaceLinksErr error
-	// slackSubs are the Slack-thread subscriptions and slackSettings the
-	// reaction settings (slackthreads_test.go).
-	slackSubs     []wsm.SlackThreadSubscription
-	slackSettings wsm.SlackReactionSettings
-
 	// bypass is each workspace's queue-bypass standing, and bypassErr fails
 	// its read.
 	bypass map[ids.WorkspaceID]wsm.QueueBypass
@@ -146,22 +144,6 @@ type fakeDB struct {
 	bypassReads []ids.WorkspaceID
 	bypassErr   error
 
-	// prSubs are the pull-request subscriptions recorded; prSubscribeErr
-	// and prReplaced answer SubscribePullRequest (pullrequests_test.go).
-	prSubs         []wsm.PullRequestSubscription
-	prSubscribeErr error
-	prReplaced     bool
-	// queueSubs are the GitHub merge-queue subscriptions recorded;
-	// queueSubscribeErr answers SubscribeGithubMergeQueue
-	// (githubmergequeues_test.go).
-	queueSubs         []wsm.GithubMergeQueueSubscription
-	queueSubscribeErr error
-	// runSubs are the workflow-run subscriptions recorded, runOwed every
-	// completion owed, and runErr answers both their writes
-	// (githubworkflowruns_test.go).
-	runSubs []wsm.GithubWorkflowRunSubscription
-	runOwed []wsm.GithubWorkflowRunCompletion
-	runErr  error
 	// prOwners is each pull request's owner PullRequestOwnerOf answers, and
 	// prOwnerErr fails that read.
 	prOwners   map[wsm.PullRequestKey]wsm.PullRequestOwner
@@ -569,6 +551,8 @@ type fakeVerbs struct {
 	// republish, and republishErr fails it.
 	republished  []ids.WorkspaceID
 	republishErr error
+	// follows answers every LinkFollowsOf.
+	follows workspace.LinkFollows
 	workspace.Verbs
 	// api answers the agent API's verbs.
 	api agentAPI
@@ -2806,11 +2790,9 @@ type harness struct {
 	DB        *fakeDB
 	Ownership *fakeOwnership
 	Verbs     *fakeVerbs
-	// PRs is the pull-request watcher (pullrequests_test.go); Remotes reads
-	// a workspace's origin.
-	PRs *fakePullRequests
-	// Slack is the Slack watcher (slackthreads_test.go).
-	Slack    *fakeSlack
+	// Watcher is the Watcher behind its passthrough; Remotes reads a
+	// workspace's origin.
+	Watcher  *fakeWatcher
 	Remotes  *fakeRemotes
 	Creates  *creategate.Gate
 	Retarget *fakeRetarget
@@ -2999,8 +2981,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		}},
 		Ownership:  &fakeOwnership{standing: workspace.StandingOwned},
 		Verbs:      &fakeVerbs{},
-		PRs:        &fakePullRequests{},
-		Slack:      &fakeSlack{},
+		Watcher:    &fakeWatcher{},
 		Remotes:    &fakeRemotes{},
 		Creates:    creategate.New(),
 		Retarget:   &fakeRetarget{},
@@ -3078,8 +3059,8 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Queue:             h.Queue,
 		HeldRollback:      h.Queue,
 		Verbs:             h.Verbs,
-		PullRequests:      h.PRs,
-		Slack:             h.Slack,
+		Watcher:           h.Watcher,
+		WatcherHost:       watcherv1connect.UnimplementedWatcherHostHandler{},
 		Remotes:           h.Remotes,
 		Retarget:          h.Retarget,
 		Merge:             h.Merge,
@@ -4270,4 +4251,122 @@ func (f *fakePageCounts) counted() ([]pageheld.LoadReason, []pageheld.UnloadReas
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]pageheld.LoadReason(nil), f.loads...), append([]pageheld.UnloadReason(nil), f.unloads...)
+}
+
+// fakeWatcher is the Watcher behind its passthrough: it records every request
+// it is passed, in order, and answers each rpc from answers (by the request's
+// message name, the zero response when none is scripted), or fails every
+// call with err.
+type fakeWatcher struct {
+	asked   []proto.Message
+	answers map[string]proto.Message
+	err     error
+}
+
+// answer records REQ and answers the scripted response for it, ZERO when none
+// is.
+func answerAs[T proto.Message](w *fakeWatcher, req proto.Message, zero T) (T, error) {
+	w.asked = append(w.asked, req)
+	if w.err != nil {
+		var none T
+		return none, w.err
+	}
+	if out, ok := w.answers[string(req.ProtoReflect().Descriptor().Name())]; ok {
+		return out.(T), nil
+	}
+	return zero, nil
+}
+
+// script answers every request named like REQ with RESP.
+func (w *fakeWatcher) script(req, resp proto.Message) {
+	if w.answers == nil {
+		w.answers = map[string]proto.Message{}
+	}
+	w.answers[string(req.ProtoReflect().Descriptor().Name())] = resp
+}
+
+// last is the latest request passed, failing the test when none was.
+func (w *fakeWatcher) last(t *testing.T) proto.Message {
+	t.Helper()
+	if len(w.asked) == 0 {
+		t.Fatal("nothing was passed to the Watcher")
+	}
+	return w.asked[len(w.asked)-1]
+}
+
+func (w *fakeWatcher) SubscribePullRequest(_ context.Context, req *watcherv1.SubscribePullRequestRequest) (*agentreplv1.SubscribePullRequestResponse, error) {
+	return answerAs(w, req, &agentreplv1.SubscribePullRequestResponse{})
+}
+
+func (w *fakeWatcher) UnsubscribePullRequest(_ context.Context, req *watcherv1.UnsubscribePullRequestRequest) (*agentreplv1.UnsubscribePullRequestResponse, error) {
+	return answerAs(w, req, &agentreplv1.UnsubscribePullRequestResponse{})
+}
+
+func (w *fakeWatcher) ListPullRequestSubscriptions(_ context.Context, req *watcherv1.ListPullRequestSubscriptionsRequest) (*agentreplv1.ListPullRequestSubscriptionsResponse, error) {
+	return answerAs(w, req, &agentreplv1.ListPullRequestSubscriptionsResponse{})
+}
+
+func (w *fakeWatcher) CommentOnPullRequest(_ context.Context, req *watcherv1.CommentOnPullRequestRequest) (*agentreplv1.CommentOnPullRequestResponse, error) {
+	return answerAs(w, req, &agentreplv1.CommentOnPullRequestResponse{})
+}
+
+func (w *fakeWatcher) SubscribeGithubMergeQueue(_ context.Context, req *watcherv1.SubscribeGithubMergeQueueRequest) (*agentreplv1.SubscribeGithubMergeQueueResponse, error) {
+	return answerAs(w, req, &agentreplv1.SubscribeGithubMergeQueueResponse{})
+}
+
+func (w *fakeWatcher) UnsubscribeGithubMergeQueue(_ context.Context, req *watcherv1.UnsubscribeGithubMergeQueueRequest) (*agentreplv1.UnsubscribeGithubMergeQueueResponse, error) {
+	return answerAs(w, req, &agentreplv1.UnsubscribeGithubMergeQueueResponse{})
+}
+
+func (w *fakeWatcher) ListGithubMergeQueueSubscriptions(_ context.Context, req *watcherv1.ListGithubMergeQueueSubscriptionsRequest) (*agentreplv1.ListGithubMergeQueueSubscriptionsResponse, error) {
+	return answerAs(w, req, &agentreplv1.ListGithubMergeQueueSubscriptionsResponse{})
+}
+
+func (w *fakeWatcher) SubscribeGithubWorkflowRun(_ context.Context, req *watcherv1.SubscribeGithubWorkflowRunRequest) (*agentreplv1.SubscribeGithubWorkflowRunResponse, error) {
+	return answerAs(w, req, &agentreplv1.SubscribeGithubWorkflowRunResponse{})
+}
+
+func (w *fakeWatcher) UnsubscribeGithubWorkflowRun(_ context.Context, req *watcherv1.UnsubscribeGithubWorkflowRunRequest) (*agentreplv1.UnsubscribeGithubWorkflowRunResponse, error) {
+	return answerAs(w, req, &agentreplv1.UnsubscribeGithubWorkflowRunResponse{})
+}
+
+func (w *fakeWatcher) ListGithubWorkflowRunSubscriptions(_ context.Context, req *watcherv1.ListGithubWorkflowRunSubscriptionsRequest) (*agentreplv1.ListGithubWorkflowRunSubscriptionsResponse, error) {
+	return answerAs(w, req, &agentreplv1.ListGithubWorkflowRunSubscriptionsResponse{})
+}
+
+func (w *fakeWatcher) SubscribeSlackThread(_ context.Context, req *watcherv1.SubscribeSlackThreadRequest) (*agentreplv1.SubscribeSlackThreadResponse, error) {
+	return answerAs(w, req, &agentreplv1.SubscribeSlackThreadResponse{})
+}
+
+func (w *fakeWatcher) UnsubscribeSlackThread(_ context.Context, req *watcherv1.UnsubscribeSlackThreadRequest) (*agentreplv1.UnsubscribeSlackThreadResponse, error) {
+	return answerAs(w, req, &agentreplv1.UnsubscribeSlackThreadResponse{})
+}
+
+func (w *fakeWatcher) SetSlackThreadMode(_ context.Context, req *watcherv1.SetSlackThreadModeRequest) (*agentreplv1.SetSlackThreadModeResponse, error) {
+	return answerAs(w, req, &agentreplv1.SetSlackThreadModeResponse{})
+}
+
+func (w *fakeWatcher) ListSlackThreadSubscriptions(_ context.Context, req *watcherv1.ListSlackThreadSubscriptionsRequest) (*agentreplv1.ListSlackThreadSubscriptionsResponse, error) {
+	return answerAs(w, req, &agentreplv1.ListSlackThreadSubscriptionsResponse{})
+}
+
+func (w *fakeWatcher) ReadSlackThread(_ context.Context, req *watcherv1.ReadSlackThreadRequest) (*agentreplv1.ReadSlackThreadResponse, error) {
+	return answerAs(w, req, &agentreplv1.ReadSlackThreadResponse{})
+}
+
+func (w *fakeWatcher) PostToSlackThread(_ context.Context, req *watcherv1.PostToSlackThreadRequest) (*agentreplv1.PostToSlackThreadResponse, error) {
+	return answerAs(w, req, &agentreplv1.PostToSlackThreadResponse{})
+}
+
+func (w *fakeWatcher) GetSlackStatus(_ context.Context, req *watcherv1.GetSlackStatusRequest) (*agentreplv1.GetSlackStatusResponse, error) {
+	return answerAs(w, req, &agentreplv1.GetSlackStatusResponse{})
+}
+
+func (w *fakeWatcher) UpdateSlackReactionSettings(_ context.Context, req *watcherv1.UpdateSlackReactionSettingsRequest) (*agentreplv1.UpdateSlackReactionSettingsResponse, error) {
+	return answerAs(w, req, &agentreplv1.UpdateSlackReactionSettingsResponse{})
+}
+
+// LinkFollowsOf answers follows.
+func (v *fakeVerbs) LinkFollowsOf(context.Context, ids.WorkspaceID, []wsm.WorkspaceLink) workspace.LinkFollows {
+	return v.follows
 }

@@ -12,11 +12,16 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	watcherv1 "agentrepl/proto/watcher/v1"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/merge"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
+	"agent-repld/internal/watchkeys"
 )
 
 func TestNewRefusesAMissingCollaborator(t *testing.T) {
@@ -100,17 +105,17 @@ func TestPostBlocksCarryTheBannerAndTheNonceFooter(t *testing.T) {
 }
 
 func TestDueAt(t *testing.T) {
-	at := func(d time.Duration, urgent bool) wsm.SlackThreadMessage {
-		return wsm.SlackThreadMessage{ReceivedAt: t0.Add(d), Urgent: urgent}
+	at := func(d time.Duration, urgent bool) watcherstore.SlackThreadMessage {
+		return watcherstore.SlackThreadMessage{ReceivedAt: t0.Add(d), Urgent: urgent}
 	}
 	tests := []struct {
 		name    string
-		pending []wsm.SlackThreadMessage
+		pending []watcherstore.SlackThreadMessage
 		want    time.Time
 	}{
-		{name: "a quiet thread waits the long period after its last message", pending: []wsm.SlackThreadMessage{at(0, false), at(10*time.Second, false)}, want: t0.Add(10*time.Second + LowQuiet)},
-		{name: "an urgent message shortens the wait", pending: []wsm.SlackThreadMessage{at(0, false), at(2*time.Second, true)}, want: t0.Add(2*time.Second + HighQuiet)},
-		{name: "a busy thread is told at the cap", pending: []wsm.SlackThreadMessage{at(0, false), at(MaxWait, false)}, want: t0.Add(MaxWait)},
+		{name: "a quiet thread waits the long period after its last message", pending: []watcherstore.SlackThreadMessage{at(0, false), at(10*time.Second, false)}, want: t0.Add(10*time.Second + LowQuiet)},
+		{name: "an urgent message shortens the wait", pending: []watcherstore.SlackThreadMessage{at(0, false), at(2*time.Second, true)}, want: t0.Add(2*time.Second + HighQuiet)},
+		{name: "a busy thread is told at the cap", pending: []watcherstore.SlackThreadMessage{at(0, false), at(MaxWait, false)}, want: t0.Add(MaxWait)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -135,11 +140,11 @@ func TestSubscribeStartsAtThePipesHeadAndAnnouncesItself(t *testing.T) {
 	r := newRig(t)
 
 	// Act
-	sub, held, err := r.w.Subscribe(context.Background(), r.ws, threadURL, wsm.SlackThreadModeRespond, wsm.SlackThreadOriginRequested)
+	sub, held, err := r.w.Subscribe(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeRespond, watcherstore.SlackThreadOriginRequested)
 
 	// Assert
-	if err != nil || held || sub.Thread != threadKey || sub.Source != wsm.SlackThreadSourceEchoPipe || sub.Cursor != 40 || sub.CursorTS != "" ||
-		sub.Mode != wsm.SlackThreadModeRespond || sub.PostsMade != 0 {
+	if err != nil || held || sub.Thread != threadKey || sub.Source != watcherstore.SlackThreadSourceEchoPipe || sub.Cursor != 40 || sub.CursorTS != "" ||
+		sub.Mode != watcherstore.SlackThreadModeRespond || sub.PostsMade != 0 {
 		t.Fatalf("Subscribe = %+v, %v, %v", sub, held, err)
 	}
 	if !reflect.DeepEqual(r.gns.channels, []string{threadKey.Channel}) || len(r.gns.posts) != 1 || !strings.Contains(r.gns.posts[0], ":peepo_wave_happy: agent attached in *respond* mode") {
@@ -150,21 +155,21 @@ func TestSubscribeStartsAtThePipesHeadAndAnnouncesItself(t *testing.T) {
 func TestSubscribingAgainAnnouncesOnlyAChangedMode(t *testing.T) {
 	tests := []struct {
 		name  string
-		mode  wsm.SlackThreadMode
+		mode  watcherstore.SlackThreadMode
 		posts int
 	}{
-		{name: "the same mode", mode: wsm.SlackThreadModeRespond, posts: 1},
-		{name: "a new mode", mode: wsm.SlackThreadModeInteract, posts: 2},
+		{name: "the same mode", mode: watcherstore.SlackThreadModeRespond, posts: 1},
+		{name: "a new mode", mode: watcherstore.SlackThreadModeInteract, posts: 2},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribe(t, wsm.SlackThreadModeRespond)
+			r.subscribe(t, watcherstore.SlackThreadModeRespond)
 			r.gns.head = 99
 
 			// Act
-			sub, held, err := r.w.Subscribe(context.Background(), r.ws, threadURL, tt.mode, wsm.SlackThreadOriginRequested)
+			sub, held, err := r.w.Subscribe(context.Background(), r.ws, threadURL, tt.mode, watcherstore.SlackThreadOriginRequested)
 
 			// Assert
 			if err != nil || !held || sub.Mode != tt.mode || sub.Cursor != 40 || len(r.gns.posts) != tt.posts {
@@ -180,7 +185,7 @@ func TestSubscribeRefusesWhenSlackCannotBeRead(t *testing.T) {
 	r.gns.headErr = gnsFailure
 
 	// Act
-	_, _, err := r.w.Subscribe(context.Background(), r.ws, threadURL, wsm.SlackThreadModeRespond, wsm.SlackThreadOriginRequested)
+	_, _, err := r.w.Subscribe(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeRespond, watcherstore.SlackThreadOriginRequested)
 
 	// Assert
 	if refusal := RefusalOf(err); refusal == nil || refusal.Kind != RefusedUnreachable || !strings.Contains(refusal.Detail, "Invalid or expired JWT") {
@@ -194,7 +199,7 @@ func TestSubscribeRefusesWhenSlackCannotBeRead(t *testing.T) {
 func TestUnsubscribeTellsTheThreadThenEnds(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 
 	// Act
 	ended, announced, err := r.w.Unsubscribe(context.Background(), r.ws, threadURL)
@@ -212,7 +217,7 @@ func TestUnsubscribeTellsTheThreadThenEnds(t *testing.T) {
 func TestAnUnsubscribeWhoseAnnouncementFailsStillEnds(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.gns.postErr = gnsFailure
 
 	// Act
@@ -228,16 +233,16 @@ func TestAnUnsubscribeWhoseAnnouncementFailsStillEnds(t *testing.T) {
 func TestSetModeResetsThePostsAndAnnounces(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeListen)
+	r.subscribe(t, watcherstore.SlackThreadModeListen)
 	if _, _, err := r.w.Post(context.Background(), r.ws, threadURL, ":memo: forced", true); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	sub, err := r.w.SetMode(context.Background(), r.ws, threadURL, wsm.SlackThreadModeInteract)
+	sub, err := r.w.SetMode(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeInteract)
 
 	// Assert
-	if err != nil || sub.Mode != wsm.SlackThreadModeInteract || sub.PostsMade != 0 {
+	if err != nil || sub.Mode != watcherstore.SlackThreadModeInteract || sub.PostsMade != 0 {
 		t.Fatalf("SetMode = %+v, %v", sub, err)
 	}
 	if last := r.gns.posts[len(r.gns.posts)-1]; !strings.Contains(last, "agent mode changed to *interact*") {
@@ -248,7 +253,7 @@ func TestSetModeResetsThePostsAndAnnounces(t *testing.T) {
 func TestSetModeRefusesAnUnsubscribedWorkspace(t *testing.T) {
 	r := newRig(t)
 
-	_, err := r.w.SetMode(context.Background(), r.ws, threadURL, wsm.SlackThreadModeInteract)
+	_, err := r.w.SetMode(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeInteract)
 
 	if refusal := RefusalOf(err); refusal == nil || refusal.Kind != RefusedNotSubscribed {
 		t.Fatalf("SetMode = %v", err)
@@ -258,18 +263,18 @@ func TestSetModeRefusesAnUnsubscribedWorkspace(t *testing.T) {
 func TestPostRefusals(t *testing.T) {
 	tests := []struct {
 		name      string
-		subscribe wsm.SlackThreadMode
+		subscribe watcherstore.SlackThreadMode
 		made      int
 		text      string
 		force     bool
 		want      RefusalKind
 	}{
 		{name: "no subscription", text: ":memo: hi", want: RefusedNotSubscribed},
-		{name: "no emoji", subscribe: wsm.SlackThreadModeRespond, text: "hi", want: RefusedNoEmojiPrefix},
-		{name: "a reserved emoji", subscribe: wsm.SlackThreadModeRespond, text: ":peepo_run_cry: bye", want: RefusedReservedEmoji},
-		{name: "a secret, even forced", subscribe: wsm.SlackThreadModeRespond, text: ":memo: ghp_" + strings.Repeat("a", 36), force: true, want: RefusedSecret},
-		{name: "listen mode", subscribe: wsm.SlackThreadModeListen, text: ":memo: hi", want: RefusedListenMode},
-		{name: "the post limit", subscribe: wsm.SlackThreadModeRespond, made: DefaultPostLimit, text: ":memo: hi", want: RefusedPostLimit},
+		{name: "no emoji", subscribe: watcherstore.SlackThreadModeRespond, text: "hi", want: RefusedNoEmojiPrefix},
+		{name: "a reserved emoji", subscribe: watcherstore.SlackThreadModeRespond, text: ":peepo_run_cry: bye", want: RefusedReservedEmoji},
+		{name: "a secret, even forced", subscribe: watcherstore.SlackThreadModeRespond, text: ":memo: ghp_" + strings.Repeat("a", 36), force: true, want: RefusedSecret},
+		{name: "listen mode", subscribe: watcherstore.SlackThreadModeListen, text: ":memo: hi", want: RefusedListenMode},
+		{name: "the post limit", subscribe: watcherstore.SlackThreadModeRespond, made: DefaultPostLimit, text: ":memo: hi", want: RefusedPostLimit},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -302,7 +307,7 @@ func TestPostRefusals(t *testing.T) {
 func TestAForcedPostGoesThroughListenMode(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeListen)
+	r.subscribe(t, watcherstore.SlackThreadModeListen)
 
 	// Act
 	ts, posts, err := r.w.Post(context.Background(), r.ws, threadURL, ":memo: approved", true)
@@ -316,7 +321,7 @@ func TestAForcedPostGoesThroughListenMode(t *testing.T) {
 func TestReachingThePostLimitSwitchesToListen(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	for range DefaultPostLimit - 1 {
 		if _, _, err := r.w.post(context.Background(), r.ws, r.sub(t), ":memo: x", true); err != nil {
 			t.Fatal(err)
@@ -330,7 +335,7 @@ func TestReachingThePostLimitSwitchesToListen(t *testing.T) {
 	if err != nil || posts.Made != DefaultPostLimit {
 		t.Fatalf("Post = %+v, %v", posts, err)
 	}
-	if sub := r.sub(t); sub.Mode != wsm.SlackThreadModeListen {
+	if sub := r.sub(t); sub.Mode != watcherstore.SlackThreadModeListen {
 		t.Fatalf("mode = %s, want listen", sub.Mode)
 	}
 	if last := r.gns.posts[len(r.gns.posts)-1]; !strings.Contains(last, "reached its limit") {
@@ -341,7 +346,7 @@ func TestReachingThePostLimitSwitchesToListen(t *testing.T) {
 func TestAPostSlackRefusesIsUnreachable(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.gns.postErr = gnsFailure
 
 	// Act
@@ -369,10 +374,10 @@ func TestSubscribeFollowsADirectMessageByPollingFromItsLatestMessage(t *testing.
 			r.gns.noPipe, r.gns.later = true, tt.later
 
 			// Act
-			sub, held, err := r.w.Subscribe(context.Background(), r.ws, dmURL, wsm.SlackThreadModeInteract, wsm.SlackThreadOriginRequested)
+			sub, held, err := r.w.Subscribe(context.Background(), r.ws, dmURL, watcherstore.SlackThreadModeInteract, watcherstore.SlackThreadOriginRequested)
 
 			// Assert
-			if err != nil || held || sub.Thread != dmKey || sub.Source != wsm.SlackThreadSourceThreadPoll || sub.CursorTS != tt.want || sub.Cursor != 0 {
+			if err != nil || held || sub.Thread != dmKey || sub.Source != watcherstore.SlackThreadSourceThreadPoll || sub.CursorTS != tt.want || sub.Cursor != 0 {
 				t.Fatalf("Subscribe = %+v, %v, %v; want a poll from %s", sub, held, err, tt.want)
 			}
 			if !reflect.DeepEqual(r.gns.afters, []string{dmKey.ThreadTS}) || len(r.gns.posts) != 1 {
@@ -387,7 +392,7 @@ func TestSubscribingToADirectMessageRecordsThatItIsPolled(t *testing.T) {
 	r := newRig(t)
 
 	// Act
-	r.subscribeDM(t, wsm.SlackThreadModeInteract)
+	r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
 
 	// Assert
 	rec := r.record(t, "info", opVerb, "GNS keeps no echo pipe for the thread's channel; the thread is followed by polling it")
@@ -404,7 +409,7 @@ func TestSubscribingToADirectMessageRefusesWhenItsThreadCannotBeRead(t *testing.
 	r.gns.noPipe, r.gns.laterErr = true, gnsFailure
 
 	// Act
-	_, _, err := r.w.Subscribe(context.Background(), r.ws, dmURL, wsm.SlackThreadModeInteract, wsm.SlackThreadOriginRequested)
+	_, _, err := r.w.Subscribe(context.Background(), r.ws, dmURL, watcherstore.SlackThreadModeInteract, watcherstore.SlackThreadOriginRequested)
 
 	// Assert
 	if refusal := RefusalOf(err); refusal == nil || refusal.Kind != RefusedUnreachable || !strings.Contains(refusal.Detail, "Invalid or expired JWT") {
@@ -418,7 +423,7 @@ func TestSubscribingToADirectMessageRefusesWhenItsThreadCannotBeRead(t *testing.
 func TestPollOnceStoresOthersMessagesAndAdvancesTheCursor(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribeDM(t, wsm.SlackThreadModeInteract)
+	sub := r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
 	own := r.gns.posts[0]
 	r.gns.later = []gnsclient.ThreadMessage{reply("1795570600.000001", "can you rebase?"), reply("1795570700.000002", own)}
 
@@ -454,7 +459,7 @@ func TestAPollThatReadsNothing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribeDM(t, wsm.SlackThreadModeInteract)
+			r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
 			if tt.failing {
 				r.gns.laterErr = gnsFailure
 				r.w.recordStreamFailure(context.Background(), subKey{ws: r.ws.ID, thread: dmKey}, r.w.PollOnce(context.Background(), r.subOf(t, dmKey)))
@@ -475,7 +480,7 @@ func TestAPollThatReadsNothing(t *testing.T) {
 func TestAFailingPollBeginsOneStretch(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribeDM(t, wsm.SlackThreadModeInteract)
+	sub := r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
 	r.gns.laterErr = gnsFailure
 
 	// Act
@@ -502,9 +507,9 @@ func TestFollowOnceFollowsBySource(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			sub := r.subscribe(t, wsm.SlackThreadModeRespond)
+			sub := r.subscribe(t, watcherstore.SlackThreadModeRespond)
 			if tt.dm {
-				sub = r.subscribeDM(t, wsm.SlackThreadModeRespond)
+				sub = r.subscribeDM(t, watcherstore.SlackThreadModeRespond)
 			}
 			reads := len(r.gns.afters)
 			r.gns.stream = []gnsclient.PipeMessage{pipe(41, "2.1", "from the pipe")}
@@ -525,7 +530,7 @@ func TestFollowOnceFollowsBySource(t *testing.T) {
 func TestFollowOnceFailsHardOnAnUndeclaredSource(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribe(t, wsm.SlackThreadModeRespond)
+	sub := r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	sub.Source = "carrier_pigeon"
 	defer func() {
 		// Assert
@@ -541,7 +546,7 @@ func TestFollowOnceFailsHardOnAnUndeclaredSource(t *testing.T) {
 func TestAPolledThreadIsPolledAgainAfterThePollInterval(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribeDM(t, wsm.SlackThreadModeInteract)
+	sub := r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
 	reads := len(r.gns.afters)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -566,7 +571,7 @@ func TestAPolledThreadIsPolledAgainAfterThePollInterval(t *testing.T) {
 func TestStreamOnceStoresOthersMessagesAndDropsTheWorkspacesOwn(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribe(t, wsm.SlackThreadModeRespond)
+	sub := r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	own := r.gns.posts[0]
 	r.gns.stream = []gnsclient.PipeMessage{pipe(41, "2.1", "can you rebase?"), pipe(42, "2.2", own)}
 	r.gns.streamEnd = 45
@@ -590,7 +595,7 @@ func TestStreamOnceStoresOthersMessagesAndDropsTheWorkspacesOwn(t *testing.T) {
 func TestStreamOnceFailsWithoutALogin(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribe(t, wsm.SlackThreadModeRespond)
+	sub := r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.w.username, r.gns.whoamiErr = "", gnsFailure
 
 	// Act
@@ -605,7 +610,7 @@ func TestStreamOnceFailsWithoutALogin(t *testing.T) {
 func TestAFailingStreamBeginsOneStretch(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	sub := r.subscribe(t, wsm.SlackThreadModeRespond)
+	sub := r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.gns.streamErr = gnsFailure
 
 	// Act
@@ -634,15 +639,15 @@ func (r *rig) pend(t *testing.T, texts ...string) {
 func TestFlushDueTellsNothingBeforeItIsDue(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.w.ingest(context.Background(), keyOf(r.sub(t)), []incoming{{TS: "3.a", Author: "alice", Text: "hi"}}, 50, "")
 
 	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
+	r.w.FlushDue(context.Background())
 
 	// Assert
-	if len(r.prompts.got) != 0 {
-		t.Fatalf("told %+v before it was due", r.prompts.got)
+	if told := r.told(); len(told) != 0 {
+		t.Fatalf("told %q before it was due", told)
 	}
 }
 
@@ -650,35 +655,37 @@ func TestFlushDueTellsOneDigestUnderItsDelivery(t *testing.T) {
 	tests := []struct {
 		name     string
 		texts    []string
-		delivery wsm.Delivery
+		delivery *watcherv1.SubmitNoticeDelivery
 	}{
-		{name: "an ordinary digest is deferred", texts: []string{"looks good", "one more thing"}, delivery: wsm.DeliveryDeferred},
-		{name: "an urgent digest may be interjected", texts: []string{"looks good", "stop, wrong branch"}, delivery: wsm.DeliveryOrdinary},
+		{name: "an ordinary digest is deferred", texts: []string{"looks good", "one more thing"},
+			delivery: &watcherv1.SubmitNoticeDelivery{Delivery: &watcherv1.SubmitNoticeDelivery_Deferred{Deferred: &watcherv1.SubmitNoticeDeliveryDeferred{}}}},
+		{name: "an urgent digest may be interjected", texts: []string{"looks good", "stop, wrong branch"},
+			delivery: &watcherv1.SubmitNoticeDelivery{Delivery: &watcherv1.SubmitNoticeDelivery_Ordinary{Ordinary: &watcherv1.SubmitNoticeDeliveryOrdinary{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribe(t, wsm.SlackThreadModeRespond)
+			r.subscribe(t, watcherstore.SlackThreadModeRespond)
 			r.pend(t, tt.texts...)
 
 			// Act
-			r.w.FlushDue(context.Background(), r.prompts)
+			r.w.FlushDue(context.Background())
 
 			// Assert
-			if len(r.prompts.got) != 1 {
-				t.Fatalf("told %d digests, want one", len(r.prompts.got))
+			if len(r.host.Notices) != 1 {
+				t.Fatalf("told %d digests, want one", len(r.host.Notices))
 			}
-			got := r.prompts.got[0]
-			if got.origin != Origin || got.delivery != tt.delivery || got.ws != r.ws.ID {
+			got := r.host.Notices[0]
+			if !proto.Equal(got.GetKind(), watcherhost.KindSlackThread) || !proto.Equal(got.GetDelivery(), tt.delivery) || got.GetWorkspace().GetId() != string(r.ws.ID) {
 				t.Fatalf("told %+v", got)
 			}
-			if observed := r.notices.ObservedNotices(); len(observed) != 1 || observed[0].Notice != BriefNotice {
-				t.Fatalf("measured %+v, want the one digest under %q", observed, BriefNotice)
+			if got.GetBrief() != BriefNotice {
+				t.Fatalf("brief = %q, want the digest's %q", got.GetBrief(), BriefNotice)
 			}
 			for _, want := range []string{BriefNotice, "contract=" + BriefContractAutonomous, "mode=respond", "thread=" + threadURL, "- alice (ts 3.a): " + tt.texts[0], "- alice (ts 3.b): " + tt.texts[1]} {
-				if !strings.Contains(got.text, want) {
-					t.Fatalf("the digest %q lacks %q", got.text, want)
+				if !strings.Contains(got.GetText(), want) {
+					t.Fatalf("the digest %q lacks %q", got.GetText(), want)
 				}
 			}
 			if sub := r.sub(t); sub.Pending != 0 || sub.UntoldTurn != "turn-1" || len(sub.UntoldMessages) != 2 {
@@ -691,36 +698,37 @@ func TestFlushDueTellsOneDigestUnderItsDelivery(t *testing.T) {
 func TestAListenDigestCarriesTheListenContract(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeListen)
+	r.subscribe(t, watcherstore.SlackThreadModeListen)
 	r.pend(t, "hi")
 
 	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
+	r.w.FlushDue(context.Background())
 
 	// Assert
-	if len(r.prompts.got) != 1 || !strings.Contains(r.prompts.got[0].text, "contract="+BriefContractListen) {
-		t.Fatalf("told %+v", r.prompts.got)
+	if told := r.told(); len(told) != 1 || !strings.Contains(told[0], "contract="+BriefContractListen) {
+		t.Fatalf("told %q", told)
 	}
 }
 
 func TestASupersededDigestIsSaidAgainFirst(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.pend(t, "first")
-	r.w.FlushDue(context.Background(), r.prompts)
-	r.holds.retired = true
+	r.w.FlushDue(context.Background())
+	r.host.Retired = true
 	r.w.ingest(context.Background(), keyOf(r.sub(t)), []incoming{{TS: "4.a", Author: "alice", Text: "second"}}, 70, "")
 	r.clock.Set(t0.Add(2 * MaxWait))
 
 	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
+	r.w.FlushDue(context.Background())
 
 	// Assert
-	if len(r.prompts.got) != 2 {
-		t.Fatalf("told %d digests", len(r.prompts.got))
+	told := r.told()
+	if len(told) != 2 {
+		t.Fatalf("told %d digests", len(told))
 	}
-	text := r.prompts.got[1].text
+	text := told[1]
 	if first, second := strings.Index(text, "first"), strings.Index(text, "second"); first < 0 || second < first {
 		t.Fatalf("the second digest %q does not say the superseded one first", text)
 	}
@@ -729,12 +737,12 @@ func TestASupersededDigestIsSaidAgainFirst(t *testing.T) {
 func TestAFailedDigestStaysPendingAndIsOwedAgain(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.pend(t, "hi")
-	r.prompts.fail = errBoom
+	r.host.NoticeErr = errBoom
 
 	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
+	r.w.FlushDue(context.Background())
 
 	// Assert
 	r.record(t, "error", opNotice, "could not submit a Slack digest to its subscriber; it is told later")
@@ -746,26 +754,10 @@ func TestAFailedDigestStaysPendingAndIsOwedAgain(t *testing.T) {
 	}
 }
 
-func TestADaemonThatDoesNotServeTellsNothing(t *testing.T) {
-	// Arrange
-	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
-	r.pend(t, "hi")
-	r.serves = false
-
-	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
-
-	// Assert
-	if len(r.prompts.got) != 0 {
-		t.Fatalf("a daemon that does not serve told %+v", r.prompts.got)
-	}
-}
-
 func TestReadMarksTheWorkspacesOwnPosts(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.SlackThreadModeRespond)
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
 	r.gns.thread = []gnsclient.ThreadMessage{{TS: "1.1", Author: "alice", Text: "root"}, {TS: "1.2", Author: "dodge", Text: r.gns.posts[0]}}
 
 	// Act
@@ -791,7 +783,7 @@ func TestStatusNamesWhatTheReactionSettingsMiss(t *testing.T) {
 }
 
 // settle completes the reaction settings with BINDINGS.
-func (r *rig) settle(t *testing.T, bindings ...wsm.SlackReactionBinding) {
+func (r *rig) settle(t *testing.T, bindings ...watcherstore.SlackReactionBinding) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := r.db.SetSlackReactionWatchUser(ctx, "U7HH4U1J4"); err != nil {
@@ -807,7 +799,7 @@ func (r *rig) settle(t *testing.T, bindings ...wsm.SlackReactionBinding) {
 	}
 }
 
-var ackBinding = wsm.SlackReactionBinding{Emoji: "agent-ack", Thread: wsm.SlackReactionAnnounced}
+var ackBinding = watcherstore.SlackReactionBinding{Emoji: "agent-ack", Thread: watcherstore.SlackReactionAnnounced}
 
 func reacted(ts string, emojis ...string) gnsclient.ReactedMessage {
 	return gnsclient.ReactedMessage{Channel: "C1", TS: ts, Permalink: "https://chesscom.slack.com/archives/C1/p" + strings.ReplaceAll(ts, ".", ""), Emojis: emojis}
@@ -1128,16 +1120,16 @@ func TestAnIntakeThatCannotBeCreatedIsRecordedAndNotFiredAgain(t *testing.T) {
 }
 
 func TestForkCommand(t *testing.T) {
-	p2 := wsm.PriorityP2
+	p2 := watchkeys.PriorityP2
 	const link = "https://x.slack.com/archives/C1/p1"
 	base := "agent-repld workspace create -repository here -relationship peer -lands-into main -origin-master -context fork -fork here -name <NAME> -prompt <PRESCRIPTION>"
 	tests := []struct {
 		name string
-		b    wsm.SlackReactionBinding
+		b    watcherstore.SlackReactionBinding
 		want string
 	}{
 		{name: "announced", b: ackBinding, want: base + " -slack-thread " + link + " -originator emoji-ack"},
-		{name: "subscribed one-shot with a priority", b: wsm.SlackReactionBinding{Emoji: "p2-one-shot", Thread: wsm.SlackReactionSubscribed, Mode: wsm.SlackThreadModeRespond, OneShot: true, Priority: &p2},
+		{name: "subscribed one-shot with a priority", b: watcherstore.SlackReactionBinding{Emoji: "p2-one-shot", Thread: watcherstore.SlackReactionSubscribed, Mode: watcherstore.SlackThreadModeRespond, OneShot: true, Priority: &p2},
 			want: base + " -priority p2 -slack-thread " + link + " -slack-subscribe respond -one-shot"},
 	}
 	for _, tt := range tests {
@@ -1152,42 +1144,43 @@ func TestForkCommand(t *testing.T) {
 func TestEveryBriefComposesFromTheShippedPrompts(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.w.deps.Briefs = merge.BriefsFrom(filepath.Join("..", "..", "..", "prompts"))
-	p1 := wsm.PriorityP1
-	r.subscribe(t, wsm.SlackThreadModeListen)
+	r.w.deps.Briefs = watcherhost.BriefsFrom(filepath.Join("..", "..", "..", "prompts"))
+	p1 := watchkeys.PriorityP1
+	r.subscribe(t, watcherstore.SlackThreadModeListen)
 	r.pend(t, "hi")
 
 	// Act
-	r.w.FlushDue(context.Background(), r.prompts)
+	r.w.FlushDue(context.Background())
 	listenValues, err1 := r.w.intakeValues(ackBinding, "C1", "1.2", "https://x.slack.com/archives/C1/p12")
-	subscribedValues, err2 := r.w.intakeValues(wsm.SlackReactionBinding{Emoji: "p1-one-shot", Thread: wsm.SlackReactionSubscribed, Mode: wsm.SlackThreadModeRespond, OneShot: true, Priority: &p1},
+	subscribedValues, err2 := r.w.intakeValues(watcherstore.SlackReactionBinding{Emoji: "p1-one-shot", Thread: watcherstore.SlackReactionSubscribed, Mode: watcherstore.SlackThreadModeRespond, OneShot: true, Priority: &p1},
 		"C1", "1.2", "https://x.slack.com/archives/C1/p12")
 	listen := r.intakeText(t, IntakeRequest{Brief: BriefIntake, Values: listenValues})
 	subscribed := r.intakeText(t, IntakeRequest{Brief: BriefIntake, Values: subscribedValues})
 	_, err3 := r.w.deps.Briefs(BriefContractAutonomous, map[string]string{"thread": threadURL})
 
 	// Assert
-	if err1 != nil || err2 != nil || err3 != nil || len(r.prompts.got) != 1 {
-		t.Fatalf("composing failed: %v, %v, %v; told %d", err1, err2, err3, len(r.prompts.got))
+	told := r.told()
+	if err1 != nil || err2 != nil || err3 != nil || len(told) != 1 {
+		t.Fatalf("composing failed: %v, %v, %v; told %d", err1, err2, err3, len(told))
 	}
-	if !strings.Contains(r.prompts.got[0].text, "Listen mode") || !strings.Contains(listen, "-originator emoji-ack") ||
+	if !strings.Contains(told[0], "Listen mode") || !strings.Contains(listen, "-originator emoji-ack") ||
 		!strings.Contains(subscribed, "-slack-subscribe respond -one-shot") || !strings.Contains(subscribed, "ONE-SHOT MODE") {
-		t.Fatalf("composed:\n%s\n---\n%s\n---\n%s", r.prompts.got[0].text, listen, subscribed)
+		t.Fatalf("composed:\n%s\n---\n%s\n---\n%s", told[0], listen, subscribed)
 	}
 }
 
-func TestSubscribeAtCreationRecordsACreationSubscription(t *testing.T) {
+func TestASubscriptionTakenAtCreationRecordsItsOrigin(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 
 	// Act
-	err := r.w.SubscribeAtCreation(context.Background(), r.ws.ID, r.ws.Name, threadURL, wsm.SlackThreadModeRespond)
+	_, _, err := r.w.Subscribe(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeRespond, watcherstore.SlackThreadOriginCreation)
 
 	// Assert
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub := r.sub(t); sub.Origin != wsm.SlackThreadOriginCreation || sub.Mode != wsm.SlackThreadModeRespond {
+	if sub := r.sub(t); sub.Origin != watcherstore.SlackThreadOriginCreation || sub.Mode != watcherstore.SlackThreadModeRespond {
 		t.Fatalf("subscription = %+v, want a respond subscription taken at creation", sub)
 	}
 }
@@ -1198,13 +1191,13 @@ func TestSubscriptionChangesRepublishTheWorkspacesLinks(t *testing.T) {
 		act  func(t *testing.T, r *rig)
 		want int
 	}{
-		{name: "a fresh subscription", act: func(t *testing.T, r *rig) { r.subscribe(t, wsm.SlackThreadModeRespond) }, want: 1},
+		{name: "a fresh subscription", act: func(t *testing.T, r *rig) { r.subscribe(t, watcherstore.SlackThreadModeRespond) }, want: 1},
 		{name: "a held subscription's mode change", act: func(t *testing.T, r *rig) {
-			r.subscribe(t, wsm.SlackThreadModeRespond)
-			r.subscribe(t, wsm.SlackThreadModeInteract)
+			r.subscribe(t, watcherstore.SlackThreadModeRespond)
+			r.subscribe(t, watcherstore.SlackThreadModeInteract)
 		}, want: 1},
 		{name: "an unsubscribe that ends one", act: func(t *testing.T, r *rig) {
-			r.subscribe(t, wsm.SlackThreadModeRespond)
+			r.subscribe(t, watcherstore.SlackThreadModeRespond)
 			if _, _, err := r.w.Unsubscribe(context.Background(), r.ws, threadURL); err != nil {
 				t.Fatal(err)
 			}
@@ -1239,7 +1232,7 @@ func TestAFailedLinksRepublishFailsTheVerbAndIsRecorded(t *testing.T) {
 		act  func(r *rig) error
 	}{
 		{name: "subscribe", verb: "subscribe", act: func(r *rig) error {
-			_, _, err := r.w.Subscribe(context.Background(), r.ws, threadURL, wsm.SlackThreadModeRespond, wsm.SlackThreadOriginRequested)
+			_, _, err := r.w.Subscribe(context.Background(), r.ws, threadURL, watcherstore.SlackThreadModeRespond, watcherstore.SlackThreadOriginRequested)
 			return err
 		}},
 		{name: "unsubscribe", verb: "unsubscribe", act: func(r *rig) error {
@@ -1252,7 +1245,7 @@ func TestAFailedLinksRepublishFailsTheVerbAndIsRecorded(t *testing.T) {
 			// Arrange
 			r := newRig(t)
 			if tt.verb == "unsubscribe" {
-				r.subscribe(t, wsm.SlackThreadModeRespond)
+				r.subscribe(t, watcherstore.SlackThreadModeRespond)
 			}
 			r.links.fail = errBoom
 
@@ -1268,5 +1261,44 @@ func TestAFailedLinksRepublishFailsTheVerbAndIsRecorded(t *testing.T) {
 				t.Fatalf("record context = %+v", rec.Context)
 			}
 		})
+	}
+}
+
+// failingDigestRecord is the rig's store with its first digest record
+// failing, as a restart between a digest's submission and its record leaves
+// it.
+type failingDigestRecord struct {
+	Store
+	failed bool
+}
+
+func (f *failingDigestRecord) RecordSlackThreadDigest(ctx context.Context, d watcherstore.SlackThreadDigest) error {
+	if !f.failed && d.Turn != "" {
+		f.failed = true
+		return errBoom
+	}
+	return f.Store.RecordSlackThreadDigest(ctx, d)
+}
+
+func TestADigestSubmittedAgainBeforeItsRecordIsToldOnce(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	r.w.deps.Store = &failingDigestRecord{Store: r.db}
+	r.subscribe(t, watcherstore.SlackThreadModeRespond)
+	r.pend(t, "hi")
+	r.w.FlushDue(context.Background())
+	// The restart's Run reschedules every subscription still pending.
+	r.w.reschedule(context.Background(), keyOf(r.sub(t)))
+	r.clock.Set(t0.Add(2 * MaxWait))
+
+	// Act
+	r.w.FlushDue(context.Background())
+
+	// Assert
+	if len(r.host.Notices) != 1 || r.host.Repeated != 1 {
+		t.Fatalf("notices %d, repeated %d; want the one digest submitted again under its own request id", len(r.host.Notices), r.host.Repeated)
+	}
+	if sub := r.sub(t); sub.Pending != 0 || sub.UntoldTurn != "turn-1" {
+		t.Fatalf("subscription = %+v, want the digest recorded on its second submission", sub)
 	}
 }

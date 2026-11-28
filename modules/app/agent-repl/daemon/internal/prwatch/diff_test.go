@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // kinds names each activity's arm, in order.
-func kinds(activity []*agentreplv1.PullRequestActivity) []string {
+func kinds(activity []*watcherv1.PullRequestActivity) []string {
 	var out []string
 	for _, a := range activity {
 		out = append(out, reflect.TypeOf(a.GetActivity()).Elem().Name())
@@ -202,20 +202,20 @@ func TestDecodeToldRefusesAnUnreadableSnapshot(t *testing.T) {
 }
 
 func TestEventsOfAnActivityAnswersWhatTellsIt(t *testing.T) {
-	stateChanged := func(state *agentreplv1.PullRequestState) *agentreplv1.PullRequestActivity {
-		return &agentreplv1.PullRequestActivity{Activity: &agentreplv1.PullRequestActivity_StateChanged{StateChanged: &agentreplv1.PullRequestActivityStateChanged{State: state}}}
+	stateChanged := func(state *watcherv1.PullRequestState) *watcherv1.PullRequestActivity {
+		return &watcherv1.PullRequestActivity{Activity: &watcherv1.PullRequestActivity_StateChanged{StateChanged: &watcherv1.PullRequestActivityStateChanged{State: state}}}
 	}
 	tests := []struct {
 		name     string
-		activity *agentreplv1.PullRequestActivity
-		want     wsm.PullRequestEvents
+		activity *watcherv1.PullRequestActivity
+		want     watcherstore.PullRequestEvents
 	}{
-		{name: "a merge is told to state and to merged", activity: stateChanged(&agentreplv1.PullRequestState{State: &agentreplv1.PullRequestState_Merged{Merged: &agentreplv1.PullRequestStateMerged{}}}),
-			want: wsm.NewPullRequestEvents(wsm.PullRequestEventState, wsm.PullRequestEventMerged)},
-		{name: "a close is told to state alone", activity: stateChanged(&agentreplv1.PullRequestState{State: &agentreplv1.PullRequestState_Closed{Closed: &agentreplv1.PullRequestStateClosed{}}}),
-			want: wsm.NewPullRequestEvents(wsm.PullRequestEventState)},
-		{name: "a comment is told to comment alone", activity: &agentreplv1.PullRequestActivity{Activity: &agentreplv1.PullRequestActivity_Comment{Comment: &agentreplv1.PullRequestActivityComment{}}},
-			want: wsm.NewPullRequestEvents(wsm.PullRequestEventComment)},
+		{name: "a merge is told to state and to merged", activity: stateChanged(&watcherv1.PullRequestState{State: &watcherv1.PullRequestState_Merged{Merged: &watcherv1.PullRequestStateMerged{}}}),
+			want: watcherstore.NewPullRequestEvents(watcherstore.PullRequestEventState, watcherstore.PullRequestEventMerged)},
+		{name: "a close is told to state alone", activity: stateChanged(&watcherv1.PullRequestState{State: &watcherv1.PullRequestState_Closed{Closed: &watcherv1.PullRequestStateClosed{}}}),
+			want: watcherstore.NewPullRequestEvents(watcherstore.PullRequestEventState)},
+		{name: "a comment is told to comment alone", activity: &watcherv1.PullRequestActivity{Activity: &watcherv1.PullRequestActivity_Comment{Comment: &watcherv1.PullRequestActivityComment{}}},
+			want: watcherstore.NewPullRequestEvents(watcherstore.PullRequestEventComment)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

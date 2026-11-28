@@ -9,29 +9,53 @@ import (
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	workspacev1 "agentrepl/proto/workspace/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/ids"
-	"agent-repld/internal/prwatch"
+	"agent-repld/internal/ghrefs"
+	"agent-repld/internal/watcherpass"
 	"agent-repld/internal/wsm"
 )
 
 // The agent API's pull-request follows: a workspace's subscription to a
-// GitHub pull request, the list of them, and a comment it posts there.
+// GitHub pull request, the list of them, and a comment it posts there. Each is
+// the Watcher's (watcherpass.Client): the daemon resolves the caller's
+// references and refuses what only it can, and answers the Watcher's answer.
 
-// PullRequests is the part of the pull-request watcher the server uses.
-type PullRequests interface {
-	Anchor(ctx context.Context, subscriber ids.WorkspaceID, pr wsm.PullRequestKey, events wsm.PullRequestEvents, origin wsm.PullRequestOrigin) (wsm.PullRequestSubscription, *agentreplv1.PullRequestStatus, error)
-	Comment(ctx context.Context, ws ids.WorkspaceID, pr wsm.PullRequestKey, inReplyTo *uint64, markdown string) (prwatch.Posted, error)
-	AnchorQueue(ctx context.Context, subscriber ids.WorkspaceID, owner, repo, branch string) (wsm.GithubMergeQueueSubscription, *agentreplv1.GithubMergeQueueStatus, wsm.GithubMergeQueueKey, error)
-	ReadRun(ctx context.Context, run wsm.GithubWorkflowRunKey) (prwatch.Run, error)
-	// Wake delivers every owed notice now, on the watcher's own loop.
-	Wake()
+// Watcher is the Watcher passthrough the server calls (watcherpass.Client).
+type Watcher interface {
+	SubscribePullRequest(ctx context.Context, req *watcherv1.SubscribePullRequestRequest) (*agentreplv1.SubscribePullRequestResponse, error)
+	UnsubscribePullRequest(ctx context.Context, req *watcherv1.UnsubscribePullRequestRequest) (*agentreplv1.UnsubscribePullRequestResponse, error)
+	ListPullRequestSubscriptions(ctx context.Context, req *watcherv1.ListPullRequestSubscriptionsRequest) (*agentreplv1.ListPullRequestSubscriptionsResponse, error)
+	CommentOnPullRequest(ctx context.Context, req *watcherv1.CommentOnPullRequestRequest) (*agentreplv1.CommentOnPullRequestResponse, error)
+	SubscribeGithubMergeQueue(ctx context.Context, req *watcherv1.SubscribeGithubMergeQueueRequest) (*agentreplv1.SubscribeGithubMergeQueueResponse, error)
+	UnsubscribeGithubMergeQueue(ctx context.Context, req *watcherv1.UnsubscribeGithubMergeQueueRequest) (*agentreplv1.UnsubscribeGithubMergeQueueResponse, error)
+	ListGithubMergeQueueSubscriptions(ctx context.Context, req *watcherv1.ListGithubMergeQueueSubscriptionsRequest) (*agentreplv1.ListGithubMergeQueueSubscriptionsResponse, error)
+	SubscribeGithubWorkflowRun(ctx context.Context, req *watcherv1.SubscribeGithubWorkflowRunRequest) (*agentreplv1.SubscribeGithubWorkflowRunResponse, error)
+	UnsubscribeGithubWorkflowRun(ctx context.Context, req *watcherv1.UnsubscribeGithubWorkflowRunRequest) (*agentreplv1.UnsubscribeGithubWorkflowRunResponse, error)
+	ListGithubWorkflowRunSubscriptions(ctx context.Context, req *watcherv1.ListGithubWorkflowRunSubscriptionsRequest) (*agentreplv1.ListGithubWorkflowRunSubscriptionsResponse, error)
+	SubscribeSlackThread(ctx context.Context, req *watcherv1.SubscribeSlackThreadRequest) (*agentreplv1.SubscribeSlackThreadResponse, error)
+	UnsubscribeSlackThread(ctx context.Context, req *watcherv1.UnsubscribeSlackThreadRequest) (*agentreplv1.UnsubscribeSlackThreadResponse, error)
+	SetSlackThreadMode(ctx context.Context, req *watcherv1.SetSlackThreadModeRequest) (*agentreplv1.SetSlackThreadModeResponse, error)
+	ListSlackThreadSubscriptions(ctx context.Context, req *watcherv1.ListSlackThreadSubscriptionsRequest) (*agentreplv1.ListSlackThreadSubscriptionsResponse, error)
+	ReadSlackThread(ctx context.Context, req *watcherv1.ReadSlackThreadRequest) (*agentreplv1.ReadSlackThreadResponse, error)
+	PostToSlackThread(ctx context.Context, req *watcherv1.PostToSlackThreadRequest) (*agentreplv1.PostToSlackThreadResponse, error)
+	GetSlackStatus(ctx context.Context, req *watcherv1.GetSlackStatusRequest) (*agentreplv1.GetSlackStatusResponse, error)
+	UpdateSlackReactionSettings(ctx context.Context, req *watcherv1.UpdateSlackReactionSettingsRequest) (*agentreplv1.UpdateSlackReactionSettingsResponse, error)
 }
 
 // opPullRequests is the operation every record of these rpcs carries.
 const opPullRequests = "daemon.server.pull_requests"
+
+// watcherWorkspace is a resolved workspace as the Watcher names it.
+func watcherWorkspace(record wsm.WorkspaceHead) *watcherv1.Workspace {
+	return &watcherv1.Workspace{Id: string(record.ID)}
+}
+
+// watcherLife is the life a resolved workspace's subscribe is taken in.
+func watcherLife(record wsm.WorkspaceHead) *watcherv1.WorkspaceLife {
+	return &watcherv1.WorkspaceLife{Number: record.Life}
+}
 
 // SubscribePullRequest subscribes one workspace's agent to a pull request's
 // activity, answering the pull request as the subscription is anchored on it.
@@ -66,53 +90,24 @@ func (s *server) SubscribePullRequest(
 	case err != nil:
 		return nil, fail(log, rpc, err)
 	}
-	events := prwatch.EventsOf(req.Msg.GetEvents())
-	sub, status, err := s.deps.PullRequests.Anchor(ctx, subscriber.Record.ID, pr, events, wsm.PullRequestOriginRequested)
+	events := make([]watcherv1.PullRequestNoticeEvent, len(req.Msg.GetEvents()))
+	for i, e := range req.Msg.GetEvents() {
+		// THE EVENT NUMBERS ARE THE MIRROR'S (watcherpass's parity test).
+		events[i] = watcherv1.PullRequestNoticeEvent(e)
+	}
+	out, err := s.deps.Watcher.SubscribePullRequest(ctx, &watcherv1.SubscribePullRequestRequest{Subscriber: watcherWorkspace(subscriber.Record),
+		SubscriberLife: watcherLife(subscriber.Record), PullRequest: watcherPullRequestRef(pr), Events: events})
 	if err != nil {
-		return refuse(&agentreplv1.SubscribePullRequestError{Cause: &agentreplv1.SubscribePullRequestError_Unreadable{Unreadable: &agentreplv1.SubscribePullRequestUnreadable{
-			Cause: prwatch.FailureProto(err)}}}, err.Error())
-	}
-	success := &agentreplv1.SubscribePullRequestSuccess{PullRequest: prwatch.RefProto(pr), Status: status}
-	fields := dlog.Context{"subscriber": string(subscriber.Record.ID), "pull_request": pr.String(), "events": events.String()}
-	if sub.Ended != nil {
-		log.Info(opPullRequests, "the pull request already ended; nothing was subscribed", fields)
-		success.Taken = &agentreplv1.SubscribePullRequestSuccess_AlreadyEnded{AlreadyEnded: &agentreplv1.SubscribePullRequestSuccessAlreadyEnded{}}
-		resp.Result = &agentreplv1.SubscribePullRequestResponse_Success{Success: success}
-		return connect.NewResponse(resp), nil
-	}
-	replaced, err := s.deps.DB.SubscribePullRequest(ctx, sub)
-	switch {
-	case errors.Is(err, wsm.ErrSubscriberClosed):
-		return refuse(&agentreplv1.SubscribePullRequestError{Cause: &agentreplv1.SubscribePullRequestError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribePullRequestSubscriberClosed{}}},
-			"the workspace closed while the subscription was taken")
-	case errors.Is(err, wsm.ErrNotFound):
-		return refuse(&agentreplv1.SubscribePullRequestError{Cause: &agentreplv1.SubscribePullRequestError_UnknownSubscriber{UnknownSubscriber: &agentreplv1.SubscribePullRequestUnknownSubscriber{}}},
-			"the workspace was forgotten while the subscription was taken")
-	case errors.Is(err, wsm.ErrSubscriptionEnded):
-		success.Taken = &agentreplv1.SubscribePullRequestSuccess_AlreadyEnded{AlreadyEnded: &agentreplv1.SubscribePullRequestSuccessAlreadyEnded{}}
-		resp.Result = &agentreplv1.SubscribePullRequestResponse_Success{Success: success}
-		return connect.NewResponse(resp), nil
-	case err != nil:
-		return nil, fail(log, rpc, fmt.Errorf("record the subscription of %s to %s: %w", subscriber.Record.ID, pr, err))
-	}
-	stored, err := s.subscriptionOf(ctx, subscriber.Record.ID, subscriber.Record.Dir, pr)
-	if err != nil {
-		return nil, fail(log, rpc, err)
+		return nil, err
 	}
 	// A FOLLOW CHANGES WHAT THE ROW DRAWS: following an owned pull request
 	// again tells the sidebar it is open.
-	if err := s.deps.Verbs.RepublishLinks(ctx, subscriber.Record.ID); err != nil {
-		return nil, fail(log, rpc, err)
+	if out.GetSuccess().GetSubscribed() != nil || out.GetSuccess().GetResubscribed() != nil {
+		if err := s.deps.Verbs.RepublishLinks(ctx, subscriber.Record.ID); err != nil {
+			return nil, fail(log, rpc, err)
+		}
 	}
-	if replaced {
-		success.Taken = &agentreplv1.SubscribePullRequestSuccess_Resubscribed{Resubscribed: &agentreplv1.SubscribePullRequestSuccessResubscribed{Subscription: stored}}
-	} else {
-		success.Taken = &agentreplv1.SubscribePullRequestSuccess_Subscribed{Subscribed: &agentreplv1.SubscribePullRequestSuccessSubscribed{Subscription: stored}}
-	}
-	fields["replaced"] = replaced
-	log.Info(opPullRequests, "subscribed the workspace's agent to a pull request", fields)
-	resp.Result = &agentreplv1.SubscribePullRequestResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
 }
 
 // UnsubscribePullRequest ends one workspace's subscription to a pull request.
@@ -130,25 +125,19 @@ func (s *server) UnsubscribePullRequest(
 	if done {
 		return answer(resp, refused)
 	}
-	pr := prwatch.KeyOf(req.Msg.GetPullRequest())
-	ended, err := s.deps.DB.UnsubscribePullRequest(ctx, subscriber.Record.ID, pr)
+	out, err := s.deps.Watcher.UnsubscribePullRequest(ctx, &watcherv1.UnsubscribePullRequestRequest{Subscriber: watcherWorkspace(subscriber.Record),
+		PullRequest: watcherpass.Translate(req.Msg.GetPullRequest(), &watcherv1.PullRequestRef{})})
 	if err != nil {
-		return nil, fail(subscriber.Log, rpc, fmt.Errorf("end the subscription of %s to %s: %w", subscriber.Record.ID, pr, err))
+		return nil, err
 	}
 	// AN UNFOLLOW CHANGES WHAT THE ROW DRAWS: an owned pull request no longer
 	// followed cannot be known open.
-	if ended {
+	if out.GetSuccess().GetUnsubscribed() != nil {
 		if err := s.deps.Verbs.RepublishLinks(ctx, subscriber.Record.ID); err != nil {
 			return nil, fail(subscriber.Log, rpc, err)
 		}
 	}
-	success := &agentreplv1.UnsubscribePullRequestSuccess{Ended: &agentreplv1.UnsubscribePullRequestSuccess_Unsubscribed{Unsubscribed: &agentreplv1.UnsubscribePullRequestSuccessUnsubscribed{}}}
-	if !ended {
-		success.Ended = &agentreplv1.UnsubscribePullRequestSuccess_NotSubscribed{NotSubscribed: &agentreplv1.UnsubscribePullRequestSuccessNotSubscribed{}}
-	}
-	subscriber.Log.Info(opPullRequests, "ended a pull-request subscription", dlog.Context{"subscriber": string(subscriber.Record.ID), "pull_request": pr.String(), "ended": ended})
-	resp.Result = &agentreplv1.UnsubscribePullRequestResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
 }
 
 // ListPullRequestSubscriptions answers the pull requests one workspace
@@ -166,19 +155,11 @@ func (s *server) ListPullRequestSubscriptions(
 	if done {
 		return answer(resp, refused)
 	}
-	subs, err := s.deps.DB.WorkspacePullRequestSubscriptions(ctx, subscriber.Record.ID)
+	out, err := s.deps.Watcher.ListPullRequestSubscriptions(ctx, &watcherv1.ListPullRequestSubscriptionsRequest{Subscriber: watcherWorkspace(subscriber.Record)})
 	if err != nil {
-		return nil, fail(subscriber.Log, rpc, err)
+		return nil, err
 	}
-	success := &agentreplv1.ListPullRequestSubscriptionsSuccess{}
-	for _, sub := range subs {
-		if sub.Ended != nil {
-			continue
-		}
-		success.Subscriptions = append(success.Subscriptions, &agentreplv1.ListPullRequestSubscriptionsEntry{Subscription: withDir(prwatch.SubscriptionProto(sub), subscriber.Record.Dir)})
-	}
-	resp.Result = &agentreplv1.ListPullRequestSubscriptionsResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
 }
 
 // CommentOnPullRequest posts a comment on a pull request for a workspace,
@@ -196,60 +177,37 @@ func (s *server) CommentOnPullRequest(
 	if done {
 		return answer(resp, refused)
 	}
-	pr := prwatch.KeyOf(req.Msg.GetPullRequest())
-	var inReplyTo *uint64
-	markdown := req.Msg.GetConversation().GetMarkdown()
-	if reply := req.Msg.GetReply(); reply != nil {
-		id := reply.GetInReplyToCommentId()
-		inReplyTo, markdown = &id, reply.GetMarkdown()
+	pass := &watcherv1.CommentOnPullRequestRequest{Workspace: watcherWorkspace(subject.Record), PullRequest: watcherpass.Translate(req.Msg.GetPullRequest(), &watcherv1.PullRequestRef{})}
+	switch placement := req.Msg.GetPlacement().(type) {
+	case *agentreplv1.CommentOnPullRequestRequest_Conversation:
+		pass.Placement = &watcherv1.CommentOnPullRequestRequest_Conversation{Conversation: watcherpass.Translate(placement.Conversation, &watcherv1.CommentOnPullRequestConversation{})}
+	case *agentreplv1.CommentOnPullRequestRequest_Reply:
+		pass.Placement = &watcherv1.CommentOnPullRequestRequest_Reply{Reply: watcherpass.Translate(placement.Reply, &watcherv1.CommentOnPullRequestReply{})}
 	}
-	posted, err := s.deps.PullRequests.Comment(ctx, subject.Record.ID, pr, inReplyTo, markdown)
-	switch {
-	case errors.Is(err, prwatch.ErrUnknownThread):
-		resp.Result = &agentreplv1.CommentOnPullRequestResponse_Error{Error: &agentreplv1.CommentOnPullRequestError{Cause: &agentreplv1.CommentOnPullRequestError_UnknownThread{UnknownThread: &agentreplv1.CommentOnPullRequestUnknownThread{}}}}
-		return connect.NewResponse(resp), nil
-	case err != nil:
-		subject.Log.Info(opPullRequests, "the comment was not posted", dlog.WithCause(dlog.Context{"rpc": rpc, "pull_request": pr.String()}, err))
-		resp.Result = &agentreplv1.CommentOnPullRequestResponse_Error{Error: &agentreplv1.CommentOnPullRequestError{Cause: &agentreplv1.CommentOnPullRequestError_NotPosted{NotPosted: &agentreplv1.CommentOnPullRequestNotPosted{Cause: prwatch.FailureProto(err)}}}}
-		return connect.NewResponse(resp), nil
+	out, err := s.deps.Watcher.CommentOnPullRequest(ctx, pass)
+	if err != nil {
+		return nil, err
 	}
-	resp.Result = &agentreplv1.CommentOnPullRequestResponse_Success{Success: &agentreplv1.CommentOnPullRequestSuccess{CommentId: posted.ID, Url: posted.URL}}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
+}
+
+// watcherPullRequestRef is PR as the Watcher names it.
+func watcherPullRequestRef(pr wsm.PullRequestKey) *watcherv1.PullRequestRef {
+	return &watcherv1.PullRequestRef{Owner: pr.Owner, Repo: pr.Repo, Number: pr.Number}
 }
 
 // pullRequestOf resolves the pull request a subscribe names, against the
 // subscriber's worktree DIR for `#<number>`.
-func (s *server) pullRequestOf(ctx context.Context, dir string, req *agentreplv1.SubscribePullRequestRequest) (wsm.PullRequestKey, *prwatch.UnparsableError, error) {
+func (s *server) pullRequestOf(ctx context.Context, dir string, req *agentreplv1.SubscribePullRequestRequest) (wsm.PullRequestKey, *ghrefs.UnparsableError, error) {
 	if ref := req.GetRef(); ref != nil {
-		return prwatch.KeyOf(ref), nil, nil
+		return wsm.PullRequestKey{Owner: ref.GetOwner(), Repo: ref.GetRepo(), Number: ref.GetNumber()}, nil, nil
 	}
-	pr, err := prwatch.Resolve(ctx, s.deps.Remotes, dir, req.GetText())
-	var unparsable *prwatch.UnparsableError
+	pr, err := ghrefs.Resolve(ctx, s.deps.Remotes, dir, req.GetText())
+	var unparsable *ghrefs.UnparsableError
 	if errors.As(err, &unparsable) {
 		return pr, unparsable, nil
 	}
 	return pr, nil, err
-}
-
-// subscriptionOf reads back the subscription WS holds to PR, as the contract
-// spells it.
-func (s *server) subscriptionOf(ctx context.Context, ws ids.WorkspaceID, dir string, pr wsm.PullRequestKey) (*agentreplv1.PullRequestSubscription, error) {
-	subs, err := s.deps.DB.WorkspacePullRequestSubscriptions(ctx, ws)
-	if err != nil {
-		return nil, err
-	}
-	for _, sub := range subs {
-		if sub.PullRequest == pr {
-			return withDir(prwatch.SubscriptionProto(sub), dir), nil
-		}
-	}
-	return nil, fmt.Errorf("the subscription of %s to %s was recorded and is not there to read back", ws, pr)
-}
-
-// withDir fills the subscriber's directory, which the watcher does not hold.
-func withDir(sub *agentreplv1.PullRequestSubscription, dir string) *agentreplv1.PullRequestSubscription {
-	sub.Subscriber = &workspacev1.WorkspaceRef{Id: sub.GetSubscriber().GetId(), Dir: dir}
-	return sub
 }
 
 // validateSubscribePullRequestRequest is SubscribePullRequestRequest's base

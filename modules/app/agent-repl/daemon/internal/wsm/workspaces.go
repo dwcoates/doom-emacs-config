@@ -60,7 +60,7 @@ const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, parent_
 	emojiAckColumn + `, ` +
 	`COALESCE((SELECT creation_jobs.finish_placement FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id), ''), ` +
 	`EXISTS (SELECT 1 FROM queue_bypass_holders WHERE queue_bypass_holders.workspace_id = workspaces.id), ` +
-	`EXISTS (SELECT 1 FROM intake_workspaces WHERE intake_workspaces.workspace_id = workspaces.id)`
+	`EXISTS (SELECT 1 FROM intake_workspaces WHERE intake_workspaces.workspace_id = workspaces.id), life`
 
 // mediatorRoleColumn derives Mediator: the standing mediator the workspace is
 // recorded as, spelled as a MediatorRole.
@@ -137,7 +137,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		spawnedStart  sql.NullInt64
 		visibility    string
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &backlogged, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &ws.Mediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &backlogged, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &ws.Mediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
 		return Workspace{}, err
 	}
 	v, err := parseVisibility(visibility)
@@ -444,6 +444,14 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 		}
 		if facts.Intake {
 			if err := insertIntakeRow(ctx, tx, out.ID, out.CreatedAt, facts.IntakeCard); err != nil {
+				return err
+			}
+		}
+		if facts.Request != nil {
+			if !facts.Intake {
+				return fmt.Errorf("wsm: register %s: a service request is recorded only for an intake workspace", normalized)
+			}
+			if err := recordServiceRequestInTx(ctx, tx, *facts.Request, out.ID); err != nil {
 				return err
 			}
 		}
@@ -981,6 +989,13 @@ func (s *store) Reopen(ctx context.Context, id WorkspaceID, serving InstanceID) 
 			}
 		}
 		fields["was_merged"] = merged.Valid
+		// A REOPEN STARTS A NEW LIFE: every follow the Watcher held for the
+		// workspace's last one stays ended (watcherservice.go).
+		if closed {
+			if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET life = life + 1 WHERE id = ?`, id); err != nil {
+				return err
+			}
+		}
 		columns := []workspaceColumn{
 			{name: "closed", value: false},
 			{name: "closure_at", value: nil},

@@ -385,7 +385,7 @@ func TestCloseAnswersAParentWithOpenChildren(t *testing.T) {
 // MERGED and still followed and open otherwise.
 func ownedPullRequest(number uint32, merged bool) wsm.WorkspaceLink {
 	key := wsm.PullRequestKey{Owner: "o", Repo: "r", Number: number}
-	sub := &wsm.PullRequestSubscription{PullRequest: key, Origin: wsm.PullRequestOriginOwnedLink}
+	sub := &wsm.LinkFollow{}
 	if merged {
 		sub.Ended = &wsm.PullRequestEnd{Merged: true}
 	}

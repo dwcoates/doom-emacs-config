@@ -31,13 +31,14 @@ import (
 	"agent-repld/internal/agentverbs"
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/envc"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/prioritywire"
 	"agent-repld/internal/prompthandler"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/resolve/feed"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/stateroot"
+	"agent-repld/internal/watchkeys"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/workspacesubs"
 	"agent-repld/internal/wsm"
@@ -2271,19 +2272,12 @@ func workspaceUnsubscribe(c *cliCall, args []string) int {
 	})
 }
 
-// pullRequestEvents are the -events spellings of pr-subscribe: each event
-// the store declares, by the name it records it under, so a new event is
-// spelled here with no second list to keep in step.
-var pullRequestEvents = func() map[string]agentreplv1.PullRequestNoticeEvent {
-	out := map[string]agentreplv1.PullRequestNoticeEvent{}
-	for _, e := range wsm.AllPullRequestEvents().Members() {
-		out[e.String()] = prwatch.EventProto(e)
-	}
-	return out
-}()
+// pullRequestEvents are the -events spellings of pr-subscribe
+// (pullRequestEventNames).
+var pullRequestEventOrder, pullRequestEvents = pullRequestEventNames()
 
 // allPullRequestEvents is pr-subscribe's default: every activity kind.
-var allPullRequestEvents = wsm.AllPullRequestEvents().String()
+var allPullRequestEvents = strings.Join(pullRequestEventOrder, ",")
 
 // workspacePullRequestSubscribe subscribes WS's agent to a pull request: a
 // url, `#N` in WS's repository, or OWNER/REPO#N.
@@ -2309,7 +2303,7 @@ func workspacePullRequestSubscribe(c *cliCall, args []string) int {
 	req := &agentreplv1.SubscribePullRequestRequest{Subscriber: subscriber, Events: wanted,
 		PullRequest: &agentreplv1.SubscribePullRequestRequest_Text{Text: *pr}}
 	if key, err := wsm.ParsePullRequestKey(*pr); err == nil {
-		req.PullRequest = &agentreplv1.SubscribePullRequestRequest_Ref{Ref: prwatch.RefProto(key)}
+		req.PullRequest = &agentreplv1.SubscribePullRequestRequest_Ref{Ref: pullRequestRef(key)}
 	}
 	resp, err := c.client.SubscribePullRequest(c.ctx, connect.NewRequest(req))
 	return answerDescribed(c, resp, err, func(msg *agentreplv1.SubscribePullRequestResponse) (string, error) {
@@ -2320,11 +2314,11 @@ func workspacePullRequestSubscribe(c *cliCall, args []string) int {
 // pullRequestFlag reads a -pr naming a pull request exactly: a url or
 // OWNER/REPO#N.
 func pullRequestFlag(text string) (*agentreplv1.PullRequestRef, string) {
-	if key, ok := prwatch.ParseURL(text); ok {
-		return prwatch.RefProto(key), ""
+	if key, ok := ghrefs.ParseURL(text); ok {
+		return pullRequestRef(key), ""
 	}
 	if key, err := wsm.ParsePullRequestKey(text); err == nil {
-		return prwatch.RefProto(key), ""
+		return pullRequestRef(key), ""
 	}
 	return nil, fmt.Sprintf("-pr is a github.com pull request url or OWNER/REPO#N, not %q", text)
 }
@@ -2394,11 +2388,11 @@ func workspaceGithubQueueUnsubscribe(c *cliCall, args []string) int {
 	if !ok || len(rest) != 0 {
 		return exitFailure
 	}
-	key, err := wsm.ParseGithubMergeQueueKey(*queue)
+	key, err := watchkeys.ParseGithubMergeQueueKey(*queue)
 	if err != nil {
 		return c.usageFailed("-queue is OWNER/REPO@BRANCH, not %q", *queue)
 	}
-	resp, err := c.client.UnsubscribeGithubMergeQueue(c.ctx, connect.NewRequest(&agentreplv1.UnsubscribeGithubMergeQueueRequest{Subscriber: subscriber, MergeQueue: prwatch.QueueRefProto(key)}))
+	resp, err := c.client.UnsubscribeGithubMergeQueue(c.ctx, connect.NewRequest(&agentreplv1.UnsubscribeGithubMergeQueueRequest{Subscriber: subscriber, MergeQueue: mergeQueueRef(key)}))
 	return answerDescribed(c, resp, err, func(msg *agentreplv1.UnsubscribeGithubMergeQueueResponse) (string, error) {
 		return describeGithubQueueUnsubscribeRefusal(named, msg.GetError())
 	})
@@ -2517,17 +2511,17 @@ func runRefFlag(run, repository string) (*agentreplv1.GithubWorkflowRunRef, stri
 	case problem != "":
 		return nil, problem
 	case !isID:
-		key, err := prwatch.ParseRunURL(run)
+		key, err := ghrefs.ParseRunURL(run)
 		if err != nil {
 			return nil, fmt.Sprintf("-run is a github.com workflow run address or an id, not %q", run)
 		}
-		return prwatch.RunRefProto(key), ""
+		return workflowRunRef(key), ""
 	}
 	owner, repo, ok := repositoryFlag(repository)
 	if !ok {
 		return nil, fmt.Sprintf("-repository is OWNER/REPO, not %q", repository)
 	}
-	return prwatch.RunRefProto(wsm.GithubWorkflowRunKey{Owner: owner, Repo: repo, RunID: id}), ""
+	return workflowRunRef(wsm.GithubWorkflowRunKey{Owner: owner, Repo: repo, RunID: id}), ""
 }
 
 // workspacePullRequestComment posts a comment on a pull request for WS,

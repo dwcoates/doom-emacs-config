@@ -45,6 +45,9 @@ const (
 	// ServicePersistentWifi is the persistent-wifi service
 	// (daemon/cmd/agent-repl-wifi), which holds the persistent-wifi mode.
 	ServicePersistentWifi = "agent-repl-wifi"
+	// ServiceWatcher is the Watcher service (daemon/cmd/agent-repl-watcher),
+	// which follows GitHub and Slack for workspaces.
+	ServiceWatcher = "agent-repl-watcher"
 	// ServiceLauncher is the launcher, Zettel.app (launcher/), which writes
 	// its report from Swift in this same shape (Sources/ZettelLauncher/
 	// BuildReport.swift).

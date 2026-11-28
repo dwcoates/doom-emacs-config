@@ -5,11 +5,11 @@ import (
 	"reflect"
 	"testing"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 func TestCommentsSomeoneElseWroteRaiseOneBannerEach(t *testing.T) {
@@ -37,7 +37,7 @@ func TestCommentsSomeoneElseWroteRaiseOneBannerEach(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribe(t, wsm.PullRequestEventComment, wsm.PullRequestEventReviewComment, wsm.PullRequestEventReview)
+			r.subscribe(t, watcherstore.PullRequestEventComment, watcherstore.PullRequestEventReviewComment, watcherstore.PullRequestEventReview)
 			r.gh.set(pathComments(), mustJSON(append([]any{}, tc.comments...)))
 			r.gh.set(pathLines(), mustJSON(append([]any{}, tc.lines...)))
 			r.gh.set(pathReviews(), mustJSON(append([]any{}, tc.reviews...)))
@@ -60,7 +60,7 @@ func TestCommentsSomeoneElseWroteRaiseOneBannerEach(t *testing.T) {
 func TestACommentTheSubscriptionDoesNotAskForRaisesNoBanner(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventReview)
+	r.subscribe(t, watcherstore.PullRequestEventReview)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
 
 	// Act
@@ -75,7 +75,7 @@ func TestACommentTheSubscriptionDoesNotAskForRaisesNoBanner(t *testing.T) {
 func TestAnEditedCommentRaisesNoBanner(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
 	r.tick()
 	r.banners.raised = nil
@@ -93,7 +93,7 @@ func TestAnEditedCommentRaisesNoBanner(t *testing.T) {
 func TestBannerCommentsRecordsWhatItRaised(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil), commentJSONOf(12, viewerLogin, "ok", t0, t0, nil)}))
 
 	// Act
@@ -120,7 +120,7 @@ func TestAnUnreadableViewerRaisesNoBannerAndStillTellsTheSubscriber(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribe(t, wsm.PullRequestEventComment)
+			r.subscribe(t, watcherstore.PullRequestEventComment)
 			r.gh.set("user", tc.answer)
 			r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
 
@@ -175,7 +175,7 @@ func TestNewRefusesAMissingCommentSink(t *testing.T) {
 }
 
 // commentsTold is one conversation comment by AUTHOR, as the diff tells it.
-func commentsTold(login string) []*agentreplv1.PullRequestActivity {
+func commentsTold(login string) []*watcherv1.PullRequestActivity {
 	snap := snapshot{Comments: []remoteComment{{ID: 1, Author: author{Login: login}, Body: "hi", Created: t0, Updated: t0}}}
 	prev, _, _ := decodeTold("")
 	_, activity := diff(snap, prev, true)

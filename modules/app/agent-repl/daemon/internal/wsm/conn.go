@@ -97,6 +97,12 @@ func (s *store) withConn(ctx context.Context, db *sql.DB, op string, fields dlog
 	if err != nil {
 		return false, err
 	}
+	// THE WATCHER'S VIEWS ARE THE CONNECTION'S, declared before any
+	// transaction begins on it (watcherservice.go).
+	if err := s.ensureWatcherViews(ctx, conn); err != nil {
+		s.log.Error(op, "could not give the connection the Watcher's views", withError(fields, err))
+		return true, errors.Join(err, conn.Close())
+	}
 	taken := s.now()
 	err = fn(context.WithValue(ctx, connKey{}, conn))
 	if closeErr := conn.Close(); closeErr != nil {

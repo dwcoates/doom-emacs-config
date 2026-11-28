@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 var repoOR = repository{"o", "r"}
@@ -175,7 +175,7 @@ func TestATicksQueueReadsReadEachQueueOnce(t *testing.T) {
 	gh.graphql = g.answer
 	g.setQueue("main", queueJSON(entry(1, "QUEUED")))
 	reads := newQueueReads(gh)
-	key := wsm.GithubMergeQueueKey{Owner: "o", Repo: "r", Branch: "main"}
+	key := watcherstore.GithubMergeQueueKey{Owner: "o", Repo: "r", Branch: "main"}
 
 	// Act
 	first, errFirst := reads.get(context.Background(), key)
@@ -224,7 +224,7 @@ func TestReadsOfOneQueueMadeAtOnceReadItOnce(t *testing.T) {
 	g := r.withGQL()
 	g.setQueue("main", queueJSON(entry(1, "QUEUED")))
 	reads := newQueueReads(r.gh)
-	key := wsm.GithubMergeQueueKey{Owner: "o", Repo: "r", Branch: "main"}
+	key := watcherstore.GithubMergeQueueKey{Owner: "o", Repo: "r", Branch: "main"}
 	var wg sync.WaitGroup
 
 	// Act

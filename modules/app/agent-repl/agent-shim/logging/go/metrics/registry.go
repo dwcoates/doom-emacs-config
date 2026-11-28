@@ -17,10 +17,13 @@ const (
 	// ProgramPersistentWifi is the persistent-wifi service, which owns the
 	// lid-closed quiet state and the Wi-Fi failover.
 	ProgramPersistentWifi = "persistent-wifi"
+	// ProgramWatcher is the Watcher service, which follows GitHub and Slack
+	// for workspaces.
+	ProgramWatcher = "watcher"
 )
 
 // Programs lists every program in the closed set, in a stable order.
-var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi}
+var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher}
 
 // BuildInfoName is the series every runtime exposes with value 1, labeled by
 // its program and the content hash of the binary it runs. Grouping any other

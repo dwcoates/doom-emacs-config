@@ -59,6 +59,10 @@ type IntakeSpec struct {
 	// emoji ack's). It is recorded in the insert's own transaction, so the
 	// card's next question always finds this intake (AskAboutCard).
 	Card *wsm.IntakeCard
+	// Request is the service request the intake is made for (a Watcher's
+	// fired reaction), nil for none. It is recorded in the insert's own
+	// transaction, so a repeated request finds this intake.
+	Request *wsm.ServiceRequest
 }
 
 // CreateIntake implements Verbs. The brief's failures are recorded by
@@ -75,7 +79,7 @@ func (v *verbs) CreateIntake(ctx context.Context, spec IntakeSpec) (wsm.Workspac
 	// ack: the kind belongs to the workspace that does the work.
 	create := NewCreateSpec(lifecycleconfig.OriginatorUserOrWorkspace)
 	create.RepoDir, create.InitialPrompt, create.Name, create.Model = spec.RepoDir, prompt, spec.Name, spec.Model
-	create.Intake, create.IntakeCard = true, spec.Card
+	create.Intake, create.IntakeCard, create.Request = true, spec.Card, spec.Request
 	created, err := v.Create(ctx, create)
 	if err != nil {
 		return wsm.Workspace{}, fmt.Errorf("create the intake workspace %q: %w", spec.Name, err)

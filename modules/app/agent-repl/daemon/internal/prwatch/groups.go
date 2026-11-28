@@ -1,6 +1,6 @@
 package prwatch
 
-import "agent-repld/internal/wsm"
+import "agent-repld/internal/watcherstore"
 
 // grouped is ITEMS grouped under KEY, each as VALUE spells it, with the keys
 // in the order each first appears: how a tick reads every subject once for
@@ -23,8 +23,8 @@ func itself[T any](item T) T { return item }
 
 // failingOf is each of SUBS' failing stretch (nil while its reads succeed),
 // as FAILING reads it: what rateLimitWaitOf judges.
-func failingOf[T any](subs []T, failing func(T) *wsm.PullRequestFailure) []*wsm.PullRequestFailure {
-	out := make([]*wsm.PullRequestFailure, len(subs))
+func failingOf[T any](subs []T, failing func(T) *watcherstore.PullRequestFailure) []*watcherstore.PullRequestFailure {
+	out := make([]*watcherstore.PullRequestFailure, len(subs))
 	for i, sub := range subs {
 		out[i] = failing(sub)
 	}

@@ -39,12 +39,15 @@ type WorkspaceHead struct {
 	// recorded (Workspace.MergedAt). The instant itself is left to the full
 	// row, so a head stays comparable.
 	Merged bool
+	// Life is the workspace's life (Workspace.Life): which life a Watcher
+	// subscription taken for it belongs to.
+	Life uint64
 }
 
 // Head is the workspace's head: the columns WorkspaceHead reads, as this
 // full row holds them.
 func (ws Workspace) Head() WorkspaceHead {
-	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Closed, Merged: ws.MergedAt != nil}
+	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Closed, Merged: ws.MergedAt != nil, Life: ws.Life}
 }
 
 // MergeSettled reports whether the workspace's merge has settled
@@ -66,14 +69,14 @@ func (h WorkspaceHead) Ref() *workspacev1.WorkspaceRef {
 }
 
 // workspaceHeadColumns are the columns WorkspaceHead reads, in scan order.
-const workspaceHeadColumns = `id, kind, repo_id, dir, name, closed, merged_at IS NOT NULL`
+const workspaceHeadColumns = `id, kind, repo_id, dir, name, closed, merged_at IS NOT NULL, life`
 
 // scanWorkspaceHead reads one WorkspaceHead from a row of
 // workspaceHeadColumns: the ONE decoding every head read shares.
 func scanWorkspaceHead(row interface{ Scan(...any) error }) (WorkspaceHead, error) {
 	var out WorkspaceHead
 	var kind string
-	if err := row.Scan(&out.ID, &kind, &out.Repo, &out.Dir, &out.Name, &out.Closed, &out.Merged); err != nil {
+	if err := row.Scan(&out.ID, &kind, &out.Repo, &out.Dir, &out.Name, &out.Closed, &out.Merged, &out.Life); err != nil {
 		return WorkspaceHead{}, err
 	}
 	var err error

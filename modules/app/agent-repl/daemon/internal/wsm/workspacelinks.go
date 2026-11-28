@@ -57,9 +57,10 @@ type WorkspaceLink struct {
 	// PullRequest is the GitHub pull request the url names; nil for any
 	// other url.
 	PullRequest *PullRequestKey
-	// Follow is the workspace's subscription to PullRequest, ended or not;
-	// nil when it holds none.
-	Follow *PullRequestSubscription
+	// Follow is the workspace's follow of PullRequest in the Watcher, ended
+	// or not, read through the attach (watcherservice.go); nil when it holds
+	// none.
+	Follow *LinkFollow
 	// State is how PullRequest stands, as the watcher last read it
 	// (pullrequeststates.go); empty for any other url, and for a pull request
 	// not yet read.
@@ -93,14 +94,9 @@ type LinkSet struct {
 	// *UnknownAnnouncedLinkError otherwise); empty for none.
 	Announces string
 	// PullRequest is the GitHub pull request the url names; nil for any
-	// other url.
+	// other url. An owned one makes the workspace its owner, which the
+	// Watcher follows for every event (watcherservice.go).
 	PullRequest *PullRequestKey
-	// Subscribe is the subscription an owned pull request takes when the
-	// workspace holds none to it; nil leaves subscriptions untouched. Its
-	// subscriber and pull request are the link's. One whose Ended is set is
-	// recorded ended: the pull request had already merged or closed, so it is
-	// never followed and the link says how it ended.
-	Subscribe *PullRequestSubscription
 }
 
 // UnknownLinkError is a removal or a show naming a url the workspace does not
@@ -180,20 +176,15 @@ func (s *store) WorkspaceLinks(ctx context.Context, id WorkspaceID) ([]Workspace
 // link, or a relabel of an unshown one) is shown in place of the oldest
 // shown reference, if any is shown. A shown link, and a reference relabeled,
 // keep their placement. In the same transaction an owned pull
-// request takes SET.Subscribe when ID holds no subscription to it, and a link
-// no longer owned ends the subscription its ownership took, and every
-// workspace following ID is subscribed to an owned pull request's merge
-// (followedpullrequests.go). It answers every link ID now holds, read in the
-// same transaction.
+// request makes ID its owner, refusing one another open workspace owns, a
+// link no longer owned ends the ownership, and every workspace following ID
+// is given a reference link to an owned pull request (followedpullrequests.go);
+// the Watcher derives the follows from these records. It answers every link
+// ID now holds, read in the same transaction.
 func (s *store) SetWorkspaceLink(ctx context.Context, id WorkspaceID, set LinkSet) ([]WorkspaceLink, error) {
 	const op = "daemon.wsm.set_workspace_link"
 	url, label := set.URL, set.Label
 	fields := dlog.Context{"workspace": string(id), "url": url, "label": label, "owned": set.Owned, "announces": set.Announces}
-	if set.Subscribe != nil && (!set.Owned || set.PullRequest == nil || set.Subscribe.PullRequest != *set.PullRequest || set.Subscribe.Subscriber != id) {
-		err := fmt.Errorf("wsm: link of %s: a subscription is taken only for the owned pull request the link names", id)
-		s.log.Error(op, "refused a link its caller should never have made: its subscription is not for the owned pull request it names", withError(fields, err))
-		return nil, err
-	}
 	if set.Announces != "" && (!set.Owned || set.Announces == url) {
 		err := fmt.Errorf("wsm: link of %s: only an owned link announces, and never itself", id)
 		s.log.Error(op, "refused a link its caller should never have made: it announces while unowned, or announces itself", withError(fields, err))
@@ -251,7 +242,7 @@ func (s *store) SetWorkspaceLink(ctx context.Context, id WorkspaceID, set LinkSe
 			return err
 		}
 		if set.Owned && set.PullRequest != nil {
-			if followedPRs, err = followOwnedPullRequestByFollowersInTx(ctx, tx, id, *set.PullRequest, nowUTC()); err != nil {
+			if followedPRs, err = followOwnedPullRequestByFollowersInTx(ctx, tx, id, *set.PullRequest); err != nil {
 				return err
 			}
 		}
@@ -509,37 +500,26 @@ func requireWorkspaceRow(ctx context.Context, tx *sql.Tx, id WorkspaceID) error 
 	return scanWorkspaceRow(ctx, tx, id, "id", &registered)
 }
 
-// followLinkInTx keeps SET's pull request's ownership subscription in step
-// with the link: taken when owned and none is held, ended when no longer
-// owned.
+// followLinkInTx keeps SET's pull request's ownership in step with the link:
+// taken when owned, refusing a pull request another open workspace owns, and
+// ended when no longer owned. The Watcher derives the owner's follow from it.
 func (s *store) followLinkInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, set LinkSet) error {
 	if set.PullRequest == nil {
 		return nil
 	}
 	if !set.Owned {
-		_, err := deletePullRequestSubscription(ctx, tx, id, *set.PullRequest, PullRequestOriginOwnedLink)
-		return err
+		return disownPullRequestInTx(ctx, tx, id, *set.PullRequest)
 	}
-	// ONE OWNER PER PULL REQUEST (pullrequestowner.go).
-	if err := refuseOtherOwnerInTx(ctx, tx, id, *set.PullRequest); err != nil {
-		return err
-	}
-	if set.Subscribe == nil {
-		return ownHeldSubscriptionInTx(ctx, tx, id, *set.PullRequest)
-	}
-	sub := *set.Subscribe
-	sub.Subscriber, sub.Origin = id, PullRequestOriginOwnedLink
-	_, err := insertPullRequestSubscriptionIfAbsentInTx(ctx, tx, sub)
-	return err
+	// ONE OWNER PER PULL REQUEST (watcherservice.go).
+	return ownPullRequestInTx(ctx, tx, id, *set.PullRequest)
 }
 
-// endOwnedFollowsInTx ends the ownership subscriptions of ID's owned pull
-// request links that WHERE (an `AND ...` clause over workspace_links, with
-// ARGS) selects.
+// endOwnedFollowsInTx ends the ownership of ID's owned pull request links
+// that WHERE (an `AND ...` clause over workspace_links, with ARGS) selects.
 func endOwnedFollowsInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, where string, args ...any) error {
-	_, err := tx.ExecContext(ctx, `DELETE FROM pull_request_subscriptions WHERE origin = ? AND subscriber = ? AND (owner, repo, number) IN (
+	_, err := tx.ExecContext(ctx, `DELETE FROM pull_request_owners WHERE workspace_id = ? AND (owner, repo, number) IN (
 		SELECT pr_owner, pr_repo, pr_number FROM workspace_links WHERE workspace_id = ? AND owned = 1 AND pr_number IS NOT NULL `+where+`)`,
-		append([]any{string(PullRequestOriginOwnedLink), id, id}, args...)...)
+		append([]any{id, id}, args...)...)
 	return err
 }
 
@@ -548,7 +528,7 @@ func endOwnedFollowsInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, where 
 func linksOf(ctx context.Context, q querier, id WorkspaceID) ([]WorkspaceLink, error) {
 	links, err := listRows(ctx, q, `SELECT l.url, l.label, l.shown, l.owned, l.pr_owner, l.pr_repo, l.pr_number, l.announces, p.state
 		FROM workspace_links AS l
-		LEFT JOIN pull_request_states AS p ON p.owner = l.pr_owner AND p.repo = l.pr_repo AND p.number = l.pr_number
+		LEFT JOIN watcher_pull_request_states AS p ON p.owner = l.pr_owner AND p.repo = l.pr_repo AND p.number = l.pr_number
 		WHERE l.workspace_id = ? ORDER BY l.set_seq DESC`,
 		func(row interface{ Scan(...any) error }) (WorkspaceLink, error) {
 			var (
@@ -567,7 +547,11 @@ func linksOf(ctx context.Context, q querier, id WorkspaceID) ([]WorkspaceLink, e
 	if err != nil {
 		return nil, err
 	}
-	slackThreads, err := slackThreadsOf(ctx, q, id)
+	slackThreads, err := slackThreadLinksOf(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	follows, err := followsOf(ctx, q, id)
 	if err != nil {
 		return nil, err
 	}
@@ -577,13 +561,8 @@ func linksOf(ctx context.Context, q querier, id WorkspaceID) ([]WorkspaceLink, e
 		if pr == nil {
 			continue
 		}
-		subs, err := listRows(ctx, q, `SELECT `+pullRequestColumns+` FROM pull_request_subscriptions WHERE subscriber = ? AND owner = ? AND repo = ? AND number = ?`,
-			scanPullRequestSubscription, id, pr.Owner, pr.Repo, pr.Number)
-		if err != nil {
-			return nil, err
-		}
-		if len(subs) == 1 {
-			links[i].Follow = &subs[0]
+		if follow, held := follows[*pr]; held {
+			links[i].Follow = &follow
 		}
 	}
 	return links, nil

@@ -260,12 +260,12 @@ func hasErrorRecord(records []dlog.Record, op, workspace string) bool {
 }
 
 func TestOwnedPullRequestsMerged(t *testing.T) {
-	pr := func(n uint32, owned bool, sub *PullRequestSubscription) WorkspaceLink {
+	pr := func(n uint32, owned bool, sub *LinkFollow) WorkspaceLink {
 		key := PullRequestKey{Owner: "o", Repo: "r", Number: n}
 		return WorkspaceLink{URL: key.String(), Owned: owned, PullRequest: &key, Follow: sub}
 	}
-	ended := func(merged bool) *PullRequestSubscription {
-		return &PullRequestSubscription{Ended: &PullRequestEnd{Merged: merged}}
+	ended := func(merged bool) *LinkFollow {
+		return &LinkFollow{Ended: &PullRequestEnd{Merged: merged}}
 	}
 	tests := []struct {
 		name       string
@@ -277,7 +277,7 @@ func TestOwnedPullRequestsMerged(t *testing.T) {
 		{name: "a referenced pull request is not owned", links: []WorkspaceLink{pr(1, false, ended(true))}, wantOwns: false, wantMerged: false},
 		{name: "an owned link that is no pull request is not counted", links: []WorkspaceLink{{URL: "https://example.com", Owned: true}}, wantOwns: false, wantMerged: false},
 		{name: "every owned pull request merged", links: []WorkspaceLink{pr(1, true, ended(true)), pr(2, true, ended(true))}, wantOwns: true, wantMerged: true},
-		{name: "one still open", links: []WorkspaceLink{pr(1, true, ended(true)), pr(2, true, &PullRequestSubscription{})}, wantOwns: true, wantMerged: false},
+		{name: "one still open", links: []WorkspaceLink{pr(1, true, ended(true)), pr(2, true, &LinkFollow{})}, wantOwns: true, wantMerged: false},
 		{name: "one closed unmerged", links: []WorkspaceLink{pr(1, true, ended(false))}, wantOwns: true, wantMerged: false},
 		{name: "one no longer followed", links: []WorkspaceLink{pr(1, true, nil)}, wantOwns: true, wantMerged: false},
 	}
@@ -295,12 +295,12 @@ func TestOwnedPullRequestsMerged(t *testing.T) {
 }
 
 func TestOwnedPullRequestOpen(t *testing.T) {
-	pr := func(n uint32, owned bool, sub *PullRequestSubscription) WorkspaceLink {
+	pr := func(n uint32, owned bool, sub *LinkFollow) WorkspaceLink {
 		key := PullRequestKey{Owner: "o", Repo: "r", Number: n}
 		return WorkspaceLink{URL: key.String(), Owned: owned, PullRequest: &key, Follow: sub}
 	}
-	ended := func(merged bool) *PullRequestSubscription {
-		return &PullRequestSubscription{Ended: &PullRequestEnd{Merged: merged}}
+	ended := func(merged bool) *LinkFollow {
+		return &LinkFollow{Ended: &PullRequestEnd{Merged: merged}}
 	}
 	tests := []struct {
 		name  string
@@ -308,13 +308,13 @@ func TestOwnedPullRequestOpen(t *testing.T) {
 		want  bool
 	}{
 		{name: "no links hold no open pull request", want: false},
-		{name: "an owned followed pull request with no end is open", links: []WorkspaceLink{pr(1, true, &PullRequestSubscription{})}, want: true},
-		{name: "a referenced open pull request is not owned", links: []WorkspaceLink{pr(1, false, &PullRequestSubscription{})}, want: false},
+		{name: "an owned followed pull request with no end is open", links: []WorkspaceLink{pr(1, true, &LinkFollow{})}, want: true},
+		{name: "a referenced open pull request is not owned", links: []WorkspaceLink{pr(1, false, &LinkFollow{})}, want: false},
 		{name: "an owned link that is no pull request is not counted", links: []WorkspaceLink{{URL: "https://example.com", Owned: true}}, want: false},
 		{name: "a merged pull request is not open", links: []WorkspaceLink{pr(1, true, ended(true))}, want: false},
 		{name: "a closed unmerged pull request is not open", links: []WorkspaceLink{pr(1, true, ended(false))}, want: false},
 		{name: "a pull request no longer followed is not open", links: []WorkspaceLink{pr(1, true, nil)}, want: false},
-		{name: "one open among merged ones is open", links: []WorkspaceLink{pr(1, true, ended(true)), pr(2, true, &PullRequestSubscription{})}, want: true},
+		{name: "one open among merged ones is open", links: []WorkspaceLink{pr(1, true, ended(true)), pr(2, true, &LinkFollow{})}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -356,7 +356,7 @@ func TestOwnedPullRequestLinksAreTheOwnedPullRequests(t *testing.T) {
 }
 
 func TestDeployablePullRequestsLeaveOutTheClosedUnmerged(t *testing.T) {
-	pr := func(n uint32, sub *PullRequestSubscription) WorkspaceLink {
+	pr := func(n uint32, sub *LinkFollow) WorkspaceLink {
 		key := PullRequestKey{Owner: "o", Repo: "r", Number: n}
 		return WorkspaceLink{URL: key.String(), Owned: true, PullRequest: &key, Follow: sub}
 	}
@@ -365,10 +365,10 @@ func TestDeployablePullRequestsLeaveOutTheClosedUnmerged(t *testing.T) {
 		links []WorkspaceLink
 		want  []string
 	}{
-		{name: "an open one", links: []WorkspaceLink{pr(1, &PullRequestSubscription{})}, want: []string{"o/r#1"}},
-		{name: "a merged one", links: []WorkspaceLink{pr(1, &PullRequestSubscription{Ended: &PullRequestEnd{Merged: true}})}, want: []string{"o/r#1"}},
+		{name: "an open one", links: []WorkspaceLink{pr(1, &LinkFollow{})}, want: []string{"o/r#1"}},
+		{name: "a merged one", links: []WorkspaceLink{pr(1, &LinkFollow{Ended: &PullRequestEnd{Merged: true}})}, want: []string{"o/r#1"}},
 		{name: "one no longer followed", links: []WorkspaceLink{pr(1, nil)}, want: []string{"o/r#1"}},
-		{name: "a closed unmerged one", links: []WorkspaceLink{pr(1, &PullRequestSubscription{Ended: &PullRequestEnd{}})}},
+		{name: "a closed unmerged one", links: []WorkspaceLink{pr(1, &LinkFollow{Ended: &PullRequestEnd{}})}},
 		{name: "a referenced one", links: []WorkspaceLink{{URL: "o/r#2", PullRequest: &PullRequestKey{Owner: "o", Repo: "r", Number: 2}}}},
 	}
 	for _, tt := range tests {
@@ -583,8 +583,8 @@ func TestWorkspaceLinksRefusalsAreRecordedAtDebug(t *testing.T) {
 		}},
 		{name: "a pull request another workspace owns", op: "daemon.wsm.set_workspace_link", act: func(t *testing.T, s *store, ws WorkspaceID) error {
 			other := testWorkspaceNamed(t, s, "other")
-			mustSetLink(t, s, other.ID, ownedSet(other.ID, ownedURL, prKey))
-			_, err := s.SetWorkspaceLink(context.Background(), ws, ownedSet(ws, ownedURL, prKey))
+			mustSetLink(t, s, other.ID, ownedSet(ownedURL, prKey))
+			_, err := s.SetWorkspaceLink(context.Background(), ws, ownedSet(ownedURL, prKey))
 			return err
 		}},
 	}
@@ -669,17 +669,18 @@ func TestWorkspaceLinksSayWhetherTheirSlackThreadIsSubscribed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			s, _ := testStore(t)
+			r := withWatcher(t)
+			s := r.store
 			ws := testWorkspace(t, s)
 			other := testWorkspaceNamed(t, s, "other")
 			switch tt.subscriber {
 			case "self":
-				mustSubscribeSlack(t, s, slackSub(ws.ID, SlackThreadModeListen))
+				r.subscribeSlack(t, ws.ID)
 			case "other":
-				mustSubscribeSlack(t, s, slackSub(other.ID, SlackThreadModeListen))
+				r.subscribeSlack(t, other.ID)
 			}
 			if tt.ended {
-				if _, err := s.UnsubscribeSlackThread(context.Background(), ws.ID, slackKey); err != nil {
+				if _, err := r.watcher.UnsubscribeSlackThread(context.Background(), ws.ID, watcherSlackKey); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -765,8 +766,8 @@ func TestWorkspaceLinkSubscribed(t *testing.T) {
 		link WorkspaceLink
 		want bool
 	}{
-		{name: "a pull request followed", link: WorkspaceLink{PullRequest: &key, Follow: &PullRequestSubscription{}}, want: true},
-		{name: "a pull request whose follow ended", link: WorkspaceLink{PullRequest: &key, Follow: &PullRequestSubscription{Ended: &PullRequestEnd{Merged: true}}}},
+		{name: "a pull request followed", link: WorkspaceLink{PullRequest: &key, Follow: &LinkFollow{}}, want: true},
+		{name: "a pull request whose follow ended", link: WorkspaceLink{PullRequest: &key, Follow: &LinkFollow{Ended: &PullRequestEnd{Merged: true}}}},
 		{name: "a pull request not followed", link: WorkspaceLink{PullRequest: &key}},
 		{name: "a Slack thread subscribed", link: WorkspaceLink{SlackSubscribed: true}, want: true},
 		{name: "any other link", link: WorkspaceLink{URL: "https://example.com"}},

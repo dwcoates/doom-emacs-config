@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/hex"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -237,19 +236,5 @@ func TestSlackNounRefusesAMalformedCall(t *testing.T) {
 				t.Fatalf("exit %d, requests %v; want a usage failure and nothing sent", code, f.client.requests)
 			}
 		})
-	}
-}
-
-func TestSlackNonceIsSixteenHexDigitsAndFresh(t *testing.T) {
-	// Act
-	first, err1 := slackNonce()
-	second, err2 := slackNonce()
-
-	// Assert
-	if err1 != nil || err2 != nil || len(first) != 16 || first == second {
-		t.Fatalf("slackNonce = %q, %q (%v, %v)", first, second, err1, err2)
-	}
-	if _, err := hex.DecodeString(first); err != nil {
-		t.Fatalf("%q is not hex: %v", first, err)
 	}
 }

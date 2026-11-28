@@ -21,7 +21,6 @@ import (
 	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/agentverbs"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/workspacefind"
@@ -3631,7 +3630,7 @@ func TestPullRequestVerbsSendTheirRequests(t *testing.T) {
 		{name: "pr-subscribe sends #N for the daemon to resolve, asking every event by default", args: []string{"pr-subscribe", "here", "-pr", "#7"},
 			check: func(t *testing.T, f *cliFixture) {
 				req := only[*agentreplv1.SubscribePullRequestRequest](t, f)
-				if req.GetText() != "#7" || len(req.GetEvents()) != len(wsm.AllPullRequestEvents().Members()) {
+				if req.GetText() != "#7" || len(req.GetEvents()) != len(pullRequestEventOrder) {
 					t.Errorf("request = %v, want #7 with every event", req)
 				}
 			}},
@@ -3712,21 +3711,21 @@ func TestPullRequestVerbsSendTheirRequests(t *testing.T) {
 		{name: "run-subscribe names an id in a named repository", args: []string{"run-subscribe", "here", "-run", "43771255095", "-repository", "o/r"},
 			check: func(t *testing.T, f *cliFixture) {
 				req := only[*agentreplv1.SubscribeGithubWorkflowRunRequest](t, f)
-				if prwatch.RunKeyOf(req.GetNamed()) != (wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 43771255095}) {
+				if !proto.Equal(req.GetNamed(), workflowRunRef(wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 43771255095})) {
 					t.Errorf("request = %v, want o/r's run", req)
 				}
 			}},
 		{name: "run-unsubscribe reads the run's address", args: []string{"run-unsubscribe", "here", "-run", "https://github.com/o/r/actions/runs/9/job/2"},
 			check: func(t *testing.T, f *cliFixture) {
 				req := only[*agentreplv1.UnsubscribeGithubWorkflowRunRequest](t, f)
-				if prwatch.RunKeyOf(req.GetRun()) != (wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 9}) {
+				if !proto.Equal(req.GetRun(), workflowRunRef(wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 9})) {
 					t.Errorf("request = %v, want o/r's run 9", req)
 				}
 			}},
 		{name: "run-unsubscribe names an id in a named repository", args: []string{"run-unsubscribe", "here", "-run", "9", "-repository", "o/r"},
 			check: func(t *testing.T, f *cliFixture) {
 				req := only[*agentreplv1.UnsubscribeGithubWorkflowRunRequest](t, f)
-				if prwatch.RunKeyOf(req.GetRun()) != (wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 9}) {
+				if !proto.Equal(req.GetRun(), workflowRunRef(wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 9})) {
 					t.Errorf("request = %v, want o/r's run 9", req)
 				}
 			}},
@@ -3786,16 +3785,20 @@ func TestRepositoryFlag(t *testing.T) {
 	}
 }
 
-func TestPullRequestEventSpellingsAreTheStoresEvents(t *testing.T) {
-	// Assert
-	members := wsm.AllPullRequestEvents().Members()
-	if len(pullRequestEvents) != len(members) || allPullRequestEvents != wsm.AllPullRequestEvents().String() {
-		t.Fatalf("spellings %v and default %q; want one per store event, %v", pullRequestEvents, allPullRequestEvents, members)
+func TestPullRequestEventSpellingsAreTheContractsEvents(t *testing.T) {
+	// Assert: one spelling per declared event, in number order, each naming
+	// its own event, and the default asking every one.
+	if want := len(agentreplv1.PullRequestNoticeEvent_name) - 1; len(pullRequestEventOrder) != want || len(pullRequestEvents) != want {
+		t.Fatalf("spellings %v, want one per declared event (%d)", pullRequestEventOrder, want)
 	}
-	for _, e := range members {
-		if pullRequestEvents[e.String()] != prwatch.EventProto(e) {
-			t.Fatalf("%s spells %v, want %v", e, pullRequestEvents[e.String()], prwatch.EventProto(e))
+	for i, name := range pullRequestEventOrder {
+		e := pullRequestEvents[name]
+		if int32(e) != int32(i+1) || pullRequestEventPrefix+strings.ToUpper(name) != e.String() {
+			t.Fatalf("%q spells %v, want event %d", name, e, i+1)
 		}
+	}
+	if allPullRequestEvents != strings.Join(pullRequestEventOrder, ",") {
+		t.Fatalf("default = %q, want every event", allPullRequestEvents)
 	}
 }
 

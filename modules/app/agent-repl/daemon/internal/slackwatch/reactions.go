@@ -11,8 +11,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/prioritywire"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // THE REACTION INITIATOR (agentrepl.v1 slack_reactions.proto): an emoji the
@@ -103,9 +102,7 @@ func DispatchID(channel, ts, emoji string) string {
 // runReactions polls on the cadence until ctx ends, the first poll at once.
 func (w *Watcher) runReactions(ctx context.Context) {
 	for {
-		if w.gate.Admits() {
-			w.PollReactions(ctx)
-		}
+		w.PollReactions(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -154,7 +151,7 @@ func (w *Watcher) setPolls(p PollState) {
 // the next one reads on from. A search that fails, or reaches its page cap
 // before its window's start, records nothing, so the next one reads the
 // same window again.
-func (w *Watcher) pollSearch(ctx context.Context, settings wsm.SlackReactionSettings, fired *int) error {
+func (w *Watcher) pollSearch(ctx context.Context, settings watcherstore.SlackReactionSettings, fired *int) error {
 	began := w.deps.Clock.Now()
 	oldest := SearchWindowStart(began, settings.SearchedThrough)
 	for page := 1; page <= searchPageCap; page++ {
@@ -211,17 +208,17 @@ func SearchWindowStart(began time.Time, searched *time.Time) time.Time {
 
 // pollReacted fires every bound emoji the watch user reacted with, after the
 // baseline; the first read records the standing ones without firing.
-func (w *Watcher) pollReacted(ctx context.Context, settings wsm.SlackReactionSettings, fired *int) error {
+func (w *Watcher) pollReacted(ctx context.Context, settings watcherstore.SlackReactionSettings, fired *int) error {
 	reacted, err := w.deps.GNS.ListReacted(ctx, settings.WatchUser)
 	if err != nil {
 		return fmt.Errorf("list the watch user's reactions: %w", err)
 	}
 	if settings.BaselinedAt == nil {
-		var standing []wsm.SlackReactionTrigger
+		var standing []watcherstore.SlackReactionTrigger
 		for _, m := range reacted {
 			for _, emoji := range m.Emojis {
 				if _, bound := settings.Binding(emoji); bound {
-					standing = append(standing, wsm.SlackReactionTrigger{DispatchID: DispatchID(m.Channel, m.TS, emoji), Channel: m.Channel, TS: m.TS, Emoji: emoji})
+					standing = append(standing, watcherstore.SlackReactionTrigger{DispatchID: DispatchID(m.Channel, m.TS, emoji), Channel: m.Channel, TS: m.TS, Emoji: emoji})
 				}
 			}
 		}
@@ -256,8 +253,8 @@ func slackTime(ts string) (time.Time, bool) {
 // trigger's link is resolved first (a failure leaves it unmarked, so the next
 // poll retries), then it is recorded fired before the intake is asked for, so
 // a failure after the mark is never fired twice, and is recorded once.
-func (w *Watcher) fire(ctx context.Context, settings wsm.SlackReactionSettings, b wsm.SlackReactionBinding, channel, ts, link string, fired *int) {
-	trigger := wsm.SlackReactionTrigger{DispatchID: DispatchID(channel, ts, b.Emoji), Channel: channel, TS: ts, Emoji: b.Emoji}
+func (w *Watcher) fire(ctx context.Context, settings watcherstore.SlackReactionSettings, b watcherstore.SlackReactionBinding, channel, ts, link string, fired *int) {
+	trigger := watcherstore.SlackReactionTrigger{DispatchID: DispatchID(channel, ts, b.Emoji), Channel: channel, TS: ts, Emoji: b.Emoji}
 	fields := dlog.Context{"dispatch_id": trigger.DispatchID, "emoji": b.Emoji, "channel": channel, "ts": ts, "link": link}
 	if link == "" {
 		// Slack's listings name no link for a direct message, so it is asked
@@ -295,15 +292,15 @@ func (w *Watcher) fire(ctx context.Context, settings wsm.SlackReactionSettings, 
 // ForkCommand is the create an intake runs to fork itself into B's
 // workspace for the message LINK, with only <NAME> and <PRESCRIPTION> left
 // for the intake to fill.
-func ForkCommand(b wsm.SlackReactionBinding, link string) string {
+func ForkCommand(b watcherstore.SlackReactionBinding, link string) string {
 	cmd := "agent-repld workspace create -repository here -relationship peer -lands-into main -origin-master -context fork -fork here -name <NAME> -prompt <PRESCRIPTION>"
 	if b.Priority != nil {
-		cmd += " -priority " + prioritywire.Spelled(*b.Priority)
+		cmd += " -priority " + b.Priority.Spelled()
 	}
 	switch b.Thread {
-	case wsm.SlackReactionAnnounced:
+	case watcherstore.SlackReactionAnnounced:
 		cmd += " -slack-thread " + link + " -originator emoji-ack"
-	case wsm.SlackReactionSubscribed:
+	case watcherstore.SlackReactionSubscribed:
 		cmd += " -slack-thread " + link + " -slack-subscribe " + string(b.Mode)
 	default:
 		panic(fmt.Sprintf("slackwatch: a binding of %q relates to its thread as %q", b.Emoji, b.Thread))
@@ -318,16 +315,16 @@ func ForkCommand(b wsm.SlackReactionBinding, link string) string {
 // of the message at TS in CHANNEL: its directives, composed here from the
 // binding's own briefs, and the fork command.
 // Each brief is handed exactly the values its placeholders name.
-func (w *Watcher) intakeValues(b wsm.SlackReactionBinding, channel, ts, link string) (map[string]string, error) {
+func (w *Watcher) intakeValues(b watcherstore.SlackReactionBinding, channel, ts, link string) (map[string]string, error) {
 	subscribed := ""
-	if b.Thread == wsm.SlackReactionSubscribed {
+	if b.Thread == watcherstore.SlackReactionSubscribed {
 		var err error
 		if subscribed, err = w.deps.Briefs(BriefSubscribedStep, map[string]string{"link": link, "mode": string(b.Mode)}); err != nil {
 			return nil, err
 		}
 	}
 	pullBrief := BriefPullOffered
-	if b.Thread == wsm.SlackReactionAnnounced {
+	if b.Thread == watcherstore.SlackReactionAnnounced {
 		pullBrief = BriefPullAnnounced
 	}
 	pulls, err := w.deps.Briefs(pullBrief, map[string]string{"link": link})

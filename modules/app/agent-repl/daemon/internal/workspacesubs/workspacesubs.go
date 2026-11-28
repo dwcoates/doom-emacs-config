@@ -42,11 +42,11 @@ import (
 
 	"agent-repld/internal/briefprompt"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/noticeloop"
 	"agent-repld/internal/prompthandler"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/untoldnotice"
 	"agent-repld/internal/wsm"
 )
@@ -388,7 +388,7 @@ func EventSentence(name string, event wsm.WorkspaceEvent, pr wsm.PullRequestKey,
 	case wsm.WorkspaceEventColdGated:
 		return subject + "parked at its cold gate: nothing runs there until the gate is answered."
 	case wsm.WorkspaceEventPullRequest:
-		url := prwatch.URLOf(pr)
+		url := ghrefs.URLOf(pr)
 		return subject + "owns pull request " + url + "; to be told when it merges, follow it with `agent-repld workspace pr-subscribe here -pr " + url + "`."
 	}
 	panic(fmt.Sprintf("workspacesubs: undeclared event %d", int(event)))

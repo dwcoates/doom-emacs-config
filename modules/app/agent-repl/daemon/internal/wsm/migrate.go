@@ -444,6 +444,10 @@ var migrations = []migration{
 	// already holds, which the previous build reads as any other row
 	// (roworderinrow.go).
 	{To: 229, Name: "durable_rows_order_in_row", Kind: MigrationAdditive, Rewrite: encodeDurableRowsOrderKeys},
+	// IT IS ADDITIVE: a defaulted column and two tables the previous build
+	// never names; the previous build still writes the watcher tables this
+	// layout keeps, which the Watcher no longer reads (watcherservice.go).
+	{To: 230, Name: "watcher_service", Kind: MigrationAdditive, DDL: watcherServiceDDL, Rewrite: backfillPullRequestOwners},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

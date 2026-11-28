@@ -1,15 +1,18 @@
 package prwatch
 
 import (
+	watcherv1 "agentrepl/proto/watcher/v1"
+
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/lifecycleconfig"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
 )
 
 // perPage is the page size every list is read in: GitHub's largest.
@@ -99,7 +102,9 @@ type cachedPage struct {
 // the daemon: a restart reads every page whole once, which costs only the
 // requests a 304 would have saved.
 type reader struct {
-	gh    ghclient.Client
+	gh ghclient.Client
+	// parse parses a lifecycle config's gate checks (the daemon's).
+	parse GateCheckReader
 	mu    sync.Mutex
 	pages map[string]cachedPage
 	// gates holds each commit's gate checks as its lifecycle config names
@@ -114,13 +119,13 @@ type gatesRead struct {
 	err   error
 }
 
-func newReader(gh ghclient.Client) *reader {
-	return &reader{gh: gh, pages: map[string]cachedPage{}, gates: map[string]gatesRead{}}
+func newReader(gh ghclient.Client, parse GateCheckReader) *reader {
+	return &reader{gh: gh, parse: parse, pages: map[string]cachedPage{}, gates: map[string]gatesRead{}}
 }
 
 // read reads PR's lists, and its head commit's check runs when CHECKS. Any
 // failure is the leaf's *ghclient.Failure (recorded there) or a decode error.
-func (r *reader) read(ctx context.Context, pr wsm.PullRequestKey, checks bool) (snapshot, error) {
+func (r *reader) read(ctx context.Context, pr watcherstore.PullRequestKey, checks bool) (snapshot, error) {
 	base := fmt.Sprintf("repos/%s/%s", pr.Owner, pr.Repo)
 	var snap snapshot
 	body, err := r.get(ctx, fmt.Sprintf("%s/pulls/%d", base, pr.Number))
@@ -154,7 +159,7 @@ func (r *reader) read(ctx context.Context, pr wsm.PullRequestKey, checks bool) (
 // readState reads PR itself and nothing of its lists: the state of a linked
 // pull request no subscription reads (Watcher.pollLinked). It shares read's
 // conditional page, so a pull request both kinds read costs one request.
-func (r *reader) readState(ctx context.Context, pr wsm.PullRequestKey) (wsm.PullRequestState, error) {
+func (r *reader) readState(ctx context.Context, pr watcherstore.PullRequestKey) (watcherstore.PullRequestState, error) {
 	body, err := r.get(ctx, fmt.Sprintf("repos/%s/%s/pulls/%d", pr.Owner, pr.Repo, pr.Number))
 	if err != nil {
 		return "", err
@@ -275,20 +280,26 @@ func (r *reader) gateChecks(ctx context.Context, owner, repo, sha string) (map[s
 	if ok {
 		return known.names, known.err
 	}
-	resp, err := r.gh.GraphQL(ctx, lifecycleConfigQuery, map[string]any{"owner": owner, "repo": repo, "expression": sha + ":" + lifecycleconfig.Rel})
+	resp, err := r.gh.GraphQL(ctx, lifecycleConfigQuery, map[string]any{"owner": owner, "repo": repo, "expression": sha + ":" + LifecycleConfigRel})
 	if err != nil {
 		// A failed call is no fact about the commit, so it is asked again.
 		return nil, err
 	}
-	read := decodeGates(resp, key+":"+lifecycleconfig.Rel)
+	read, err := r.decodeGates(ctx, resp, key+":"+LifecycleConfigRel)
+	if err != nil {
+		// The daemon could not be asked: no fact about the commit, so it is
+		// asked again.
+		return nil, err
+	}
 	r.mu.Lock()
 	r.gates[key] = read
 	r.mu.Unlock()
 	return read.names, read.err
 }
 
-// decodeGates reads a LifecycleConfigAt answer for the file at PATH.
-func decodeGates(resp ghclient.GraphQLResponse, path string) gatesRead {
+// decodeGates reads a LifecycleConfigAt answer for the file at PATH, the
+// daemon parsing the file's text; an error is the daemon not answering.
+func (r *reader) decodeGates(ctx context.Context, resp ghclient.GraphQLResponse, path string) (gatesRead, error) {
 	var shaped struct {
 		Repository *struct {
 			Object *struct {
@@ -299,27 +310,30 @@ func decodeGates(resp ghclient.GraphQLResponse, path string) gatesRead {
 		} `json:"repository"`
 	}
 	if err := json.Unmarshal(resp.Data, &shaped); err != nil {
-		return gatesRead{err: fmt.Errorf("prwatch: decode the LifecycleConfigAt answer for %s: %w", path, err)}
+		return gatesRead{err: fmt.Errorf("prwatch: decode the LifecycleConfigAt answer for %s: %w", path, err)}, nil
 	}
 	switch o := shaped.Repository; {
 	case o == nil:
-		return gatesRead{err: nulledFailure(resp, "repository")}
+		return gatesRead{err: nulledFailure(resp, "repository")}, nil
 	case o.Object == nil:
-		return gatesRead{names: map[string]bool{}}
+		return gatesRead{names: map[string]bool{}}, nil
 	case o.Object.Typename != "Blob" || o.Object.Text == nil:
-		return gatesRead{err: fmt.Errorf("prwatch: %s is a %s, not a readable file", path, o.Object.Typename)}
+		return gatesRead{err: fmt.Errorf("prwatch: %s is a %s, not a readable file", path, o.Object.Typename)}, nil
 	case o.Object.IsTruncated:
-		return gatesRead{err: fmt.Errorf("prwatch: GitHub truncated %s, so it cannot be read whole", path)}
+		return gatesRead{err: fmt.Errorf("prwatch: GitHub truncated %s, so it cannot be read whole", path)}, nil
 	}
-	cfg, err := lifecycleconfig.Parse(path, []byte(*shaped.Repository.Object.Text))
+	checks, unusable, err := r.parse.GateChecks(ctx, path, *shaped.Repository.Object.Text)
 	if err != nil {
-		return gatesRead{err: err}
+		return gatesRead{}, err
+	}
+	if unusable != nil {
+		return gatesRead{err: unusable}, nil
 	}
 	names := map[string]bool{}
-	for _, name := range cfg.GetPullRequests().GetGateChecks() {
+	for _, name := range checks {
 		names[name] = true
 	}
-	return gatesRead{names: names}
+	return gatesRead{names: names}, nil
 }
 
 type userJSON struct {
@@ -414,4 +428,32 @@ func decodeReview(raw json.RawMessage) (remoteReview, error) {
 		out.Submitted = *r.SubmittedAt
 	}
 	return out, nil
+}
+
+// LifecycleConfigRel is where a repository's lifecycle config lives, relative
+// to its root (lifecycleconfig.Rel, the daemon's format).
+const LifecycleConfigRel = ".agent-repl/lifecycle.yaml"
+
+// GateCheckReader parses a lifecycle config's gate checks: the daemon's one
+// parser, through ReadGateChecks. UNUSABLE is the file's own refusal, an
+// answer about the commit; ERR is the daemon not answering.
+type GateCheckReader interface {
+	GateChecks(ctx context.Context, path, text string) (checks []string, unusable error, err error)
+}
+
+// hostGateChecks is the GateCheckReader that asks the daemon.
+type hostGateChecks struct{ host watcherhost.Host }
+
+func (h hostGateChecks) GateChecks(ctx context.Context, path, text string) ([]string, error, error) {
+	resp, err := h.host.ReadGateChecks(ctx, &watcherv1.ReadGateChecksRequest{Path: path, Text: text})
+	if err != nil {
+		return nil, nil, fmt.Errorf("prwatch: ask the daemon for %s's gate checks: %w", path, err)
+	}
+	switch c := resp.GetSuccess().GetConfig().(type) {
+	case *watcherv1.ReadGateChecksSuccess_Parsed:
+		return c.Parsed.GetGateChecks(), nil, nil
+	case *watcherv1.ReadGateChecksSuccess_Unusable:
+		return nil, errors.New(c.Unusable.GetDetail()), nil
+	}
+	return nil, nil, fmt.Errorf("prwatch: the daemon answered no outcome for %s's gate checks", path)
 }

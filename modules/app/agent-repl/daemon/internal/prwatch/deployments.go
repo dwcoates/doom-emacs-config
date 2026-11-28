@@ -5,24 +5,35 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/merge"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // The GITHUB DEPLOYMENTS: each owned pull request (its one owned-link
-// subscription, wsm/pullrequestowner.go) standing in its GitHub merge queue,
-// told to the merge orchestrator WHOLE after every poll, which draws its
-// owner at the pull request's GitHub place in the agent-repl merge queue and
-// as deploying (merge.GithubDeployment). The workspace does nothing but own
-// the pull request: every place is the daemon's reading of GitHub.
+// follow, watcherstore/follows.go) standing in its GitHub merge queue, told to
+// the daemon WHOLE after every poll (watcher.v1.ReportGithubDeployments),
+// whose merge orchestrator draws its owner at the pull request's GitHub place
+// in the agent-repl merge queue and as deploying. The workspace does nothing
+// but own the pull request: every place is the Watcher's reading of GitHub.
 
 // opDeployments is the operation the deployments record under.
-const opDeployments = "daemon.prwatch.github_deployments"
+const opDeployments = "watcher.prwatch.github_deployments"
 
-// DeploymentSink is told every GitHub deployment, whole: the merge
-// orchestrator (merge.Orchestrator.SetGithubDeployments).
+// GithubDeployment is one owned pull request standing in its GitHub merge
+// queue (watcher.v1.ReportGithubDeploymentsEntry).
+type GithubDeployment struct {
+	// Workspace owns the pull request.
+	Workspace   watcherstore.WorkspaceID
+	PullRequest watcherstore.PullRequestKey
+	// Place is its place in the queue, 1 at the head, of Total entries.
+	Place, Total int
+	// QueuedAt is when it last joined the queue.
+	QueuedAt time.Time
+}
+
+// DeploymentSink is told every GitHub deployment, whole: the daemon's
+// ReportGithubDeployments.
 type DeploymentSink interface {
-	SetGithubDeployments(ctx context.Context, deployments []merge.GithubDeployment)
+	SetGithubDeployments(ctx context.Context, deployments []GithubDeployment)
 }
 
 // placed is an owned pull request's place as its latest successful read
@@ -37,20 +48,20 @@ type placed struct {
 
 // ownerOf answers the subscriber of SUBS's owned-link subscription: the pull
 // request's one owner, when it has one.
-func ownerOf(subs []wsm.PullRequestSubscription) (wsm.PullRequestSubscription, bool) {
+func ownerOf(subs []watcherstore.PullRequestSubscription) (watcherstore.PullRequestSubscription, bool) {
 	for _, sub := range subs {
-		if sub.Origin == wsm.PullRequestOriginOwnedLink {
+		if sub.Origin == watcherstore.PullRequestOriginOwnedLink {
 			return sub, true
 		}
 	}
-	return wsm.PullRequestSubscription{}, false
+	return watcherstore.PullRequestSubscription{}, false
 }
 
 // placeOf answers where SNAP's read found PR in its queue; nil when it is in
 // none. A queued pull request whose timeline names no joining is recorded at
 // ERROR and answered nil: its time in the queue cannot be drawn, and a made-up
 // one would be a wrong clock.
-func (w *Watcher) placeOf(pr wsm.PullRequestKey, snap snapshot) *placed {
+func (w *Watcher) placeOf(pr watcherstore.PullRequestKey, snap snapshot) *placed {
 	q := snap.Queue
 	if q == nil || q.Entry == nil || q.Position == nil {
 		return nil
@@ -72,9 +83,9 @@ func (w *Watcher) placeOf(pr wsm.PullRequestKey, snap snapshot) *placed {
 // tellDeployments tells the sink every owned pull request of SUBS standing in
 // a GitHub merge queue, at its last read place, in queue order per queue.
 // A pull request no longer owned leaves the held places.
-func (w *Watcher) tellDeployments(ctx context.Context, order []wsm.PullRequestKey, byPR map[wsm.PullRequestKey][]wsm.PullRequestSubscription) {
-	owned := map[wsm.PullRequestKey]bool{}
-	var out []merge.GithubDeployment
+func (w *Watcher) tellDeployments(ctx context.Context, order []watcherstore.PullRequestKey, byPR map[watcherstore.PullRequestKey][]watcherstore.PullRequestSubscription) {
+	owned := map[watcherstore.PullRequestKey]bool{}
+	var out []GithubDeployment
 	for _, pr := range order {
 		owner, ok := ownerOf(byPR[pr])
 		if !ok {
@@ -85,7 +96,7 @@ func (w *Watcher) tellDeployments(ctx context.Context, order []wsm.PullRequestKe
 		if p == nil {
 			continue
 		}
-		out = append(out, merge.GithubDeployment{Workspace: owner.Subscriber, PullRequest: pr, Place: p.Place, Total: p.Total, QueuedAt: p.QueuedAt})
+		out = append(out, GithubDeployment{Workspace: owner.Subscriber, PullRequest: pr, Place: p.Place, Total: p.Total, QueuedAt: p.QueuedAt})
 	}
 	for pr := range w.places {
 		if !owned[pr] {

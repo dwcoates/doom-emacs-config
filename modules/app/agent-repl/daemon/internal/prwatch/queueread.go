@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // The GitHub merge queue reads. Only GraphQL exposes a merge queue, so each
@@ -408,7 +408,7 @@ type queueReads struct {
 	// mu is held across a read, so owned reads made at once (pollOwned)
 	// read each queue once between them.
 	mu   sync.Mutex
-	read map[wsm.GithubMergeQueueKey]queueRead
+	read map[watcherstore.GithubMergeQueueKey]queueRead
 }
 
 type queueRead struct {
@@ -417,11 +417,11 @@ type queueRead struct {
 }
 
 func newQueueReads(gh ghclient.Client) *queueReads {
-	return &queueReads{gh: gh, read: map[wsm.GithubMergeQueueKey]queueRead{}}
+	return &queueReads{gh: gh, read: map[watcherstore.GithubMergeQueueKey]queueRead{}}
 }
 
 // get answers KEY's queue, reading it on the tick's first ask.
-func (r *queueReads) get(ctx context.Context, key wsm.GithubMergeQueueKey) (remoteQueue, error) {
+func (r *queueReads) get(ctx context.Context, key watcherstore.GithubMergeQueueKey) (remoteQueue, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if got, ok := r.read[key]; ok {

@@ -336,8 +336,6 @@ type fakeDB struct {
 	linksReadErr error
 	// linkSets is every link set the verbs wrote, in order.
 	linkSets []wsm.LinkSet
-	// prSubs answers WorkspacePullRequestSubscriptions.
-	prSubs map[ids.WorkspaceID][]wsm.PullRequestSubscription
 	// subscribers answers WorkspaceSubscribers, and subscribersErr fails it.
 	subscribers    map[ids.WorkspaceID][]wsm.WorkspaceSubscription
 	subscribersErr error
@@ -4270,11 +4268,9 @@ type fixture struct {
 	hooks      *fakeHookRunner
 	lifecycle  *fakeLifecycle
 	stateDir   string
-	// anchors anchors an owned pull-request link's subscription.
-	anchors *fakeAnchors
-	// slack subscribes a workspace created subscribed to its Slack thread.
-	slack *fakeSlackThreads
-	fleet *fakeSessions
+	// follows is the Watcher the verbs reach through its passthrough.
+	follows *fakeWatcherFollows
+	fleet   *fakeSessions
 	// threads is the threads' graphs a nuke deletes.
 	threads  *fakeThreadGraphs
 	shim     *fakeShim
@@ -4380,8 +4376,7 @@ func newFixture(t *testing.T) *fixture {
 		hooks:          &fakeHookRunner{},
 		lifecycle:      &fakeLifecycle{},
 		stateDir:       t.TempDir(),
-		anchors:        &fakeAnchors{},
-		slack:          &fakeSlackThreads{},
+		follows:        &fakeWatcherFollows{},
 		fleet:          newFakeSessions(),
 		threads:        &fakeThreadGraphs{},
 		shim:           &fakeShim{},
@@ -4429,8 +4424,8 @@ func newFixture(t *testing.T) *fixture {
 			return rec
 		},
 		DB: f.db, Derived: f.derived, Git: f.git, Creates: f.creates, Accounts: f.account, PullOwners: f.pullOwners, Queue: f.queue, TurnStops: f.queue, Merge: f.merge,
-		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, treeWraps: &f.topbarTreeWraps, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, PullRequests: f.anchors,
-		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers, SlackThreads: f.slack,
+		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, treeWraps: &f.topbarTreeWraps, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
+		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers,
 		Headless:   f.headless,
 		Health:     f.health,
 		PromptsDir: "/prompts", CheckoutRoot: fixtureCheckoutRoot, HomeDir: f.home, Log: f.log,
@@ -5568,20 +5563,32 @@ func (s stubTopbar) SetRemoteControl(_ ids.WorkspaceID, on bool) {
 	}
 }
 
-// WorkspacePullRequestSubscriptions answers prSubs.
-func (d *fakeDB) WorkspacePullRequestSubscriptions(_ context.Context, id ids.WorkspaceID) ([]wsm.PullRequestSubscription, error) {
-	return d.prSubs[id], nil
+// fakeWatcherFollows is the Watcher behind its passthrough: it counts every wake,
+// records every subscription at creation, and answers every workspace's
+// subscriptions from subs; each err fails its call.
+type fakeWatcherFollows struct {
+	wakes              int
+	wakeErr            error
+	slack              []string
+	slackErr           error
+	subs               map[ids.WorkspaceID]map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription
+	subsErr            error
+	subscriptionsAsked int
 }
 
-// fakeAnchors answers each FollowFromFirstRead with a subscription told
-// "first read", recording every pull request asked.
-type fakeAnchors struct {
-	asked []wsm.PullRequestKey
+func (w *fakeWatcherFollows) ReconcileFollows(context.Context) error {
+	w.wakes++
+	return w.wakeErr
 }
 
-func (a *fakeAnchors) FollowFromFirstRead(ws ids.WorkspaceID, pr wsm.PullRequestKey, events wsm.PullRequestEvents, origin wsm.PullRequestOrigin) wsm.PullRequestSubscription {
-	a.asked = append(a.asked, pr)
-	return wsm.PullRequestSubscription{Subscriber: ws, PullRequest: pr, Events: events, Origin: origin, Told: "first read"}
+func (w *fakeWatcherFollows) SubscribeSlackThreadAtCreation(_ context.Context, ws wsm.Workspace, url string, mode wsm.SlackThreadMode) error {
+	w.slack = append(w.slack, string(ws.ID)+"|"+ws.Name+"|"+url+"|"+string(mode))
+	return w.slackErr
+}
+
+func (w *fakeWatcherFollows) PullRequestSubscriptions(_ context.Context, ws ids.WorkspaceID) (map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription, error) {
+	w.subscriptionsAsked++
+	return w.subs[ws], w.subsErr
 }
 
 // WorkspaceSummaryOf answers the stored summary, or summaryErr.
@@ -5607,17 +5614,6 @@ func (d *fakeDB) HeldPromptByTurn(_ context.Context, turn ids.TurnID) (wsm.HeldP
 	}
 	h, ok := d.holds[turn]
 	return h, ok, nil
-}
-
-// fakeSlackThreads records every subscription at creation, answering err.
-type fakeSlackThreads struct {
-	got []string
-	err error
-}
-
-func (f *fakeSlackThreads) SubscribeAtCreation(_ context.Context, ws ids.WorkspaceID, name, url string, mode wsm.SlackThreadMode) error {
-	f.got = append(f.got, string(ws)+"|"+name+"|"+url+"|"+string(mode))
-	return f.err
 }
 
 // MoveProject records the move of the vendor's project folder.

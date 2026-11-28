@@ -52,7 +52,7 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 		Backlogged:  record.Backlogged,
 		OneShot:     record.OneShot,
 		Repository:  &workspacev1.RepositoryRef{Id: string(record.Repo)},
-		Links:       LinksView(links),
+		Links:       LinksView(links, v.LinkFollowsOf(ctx, ws, links)),
 	}
 	if hasSummary {
 		out.ShortSummary, out.LongSummary = SummaryFields(&summary)

@@ -6,7 +6,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 )
 
 func TestRunOutcomeJudgesTheWholeRun(t *testing.T) {
@@ -88,7 +88,7 @@ func TestAFailedOutcomeNamesEachCheckThatDidNotPass(t *testing.T) {
 	_, _, concluded := diffOutcome("", "", "h", []remoteCheck{done(1, "b", "timed_out"), done(2, "a", "failure"), done(3, "c", "success")}, nil)
 
 	// Assert
-	want := &agentreplv1.PullRequestChecksFailed{FailedChecks: []*agentreplv1.PullRequestActivityCheckFinished{
+	want := &watcherv1.PullRequestChecksFailed{FailedChecks: []*watcherv1.PullRequestActivityCheckFinished{
 		{Name: "a", Conclusion: conclusionProto("failure")}, {Name: "b", Conclusion: conclusionProto("timed_out")}}}
 	if got := concluded.GetFailed(); !proto.Equal(got, want) {
 		t.Fatalf("failed = %v, want %v", got, want)
@@ -106,7 +106,7 @@ func TestAPassedOutcomeCountsTheChecksItJudged(t *testing.T) {
 }
 
 // armsOf names each activity's arm, timed first.
-func armsOf(timed []timedActivity, after []*agentreplv1.PullRequestActivity) []string {
+func armsOf(timed []timedActivity, after []*watcherv1.PullRequestActivity) []string {
 	var out []string
 	for _, a := range timed {
 		out = append(out, string(a.activity.ProtoReflect().WhichOneof(a.activity.ProtoReflect().Descriptor().Oneofs().ByName("activity")).Name()))
@@ -171,8 +171,8 @@ func TestAJoiningCarriesWhereThePullRequestStands(t *testing.T) {
 	_, _, _, _, timed, _ := diffQueue(q, false, told{})
 
 	// Assert
-	want := &agentreplv1.PullRequestActivityMergeQueueEntered{Actor: &agentreplv1.PullRequestActivityAuthor{Login: "dodge"},
-		Position: &agentreplv1.PullRequestMergeQueuePosition{EntriesAhead: 1, EntriesTotal: 2}, EnteredAt: timed[0].activity.GetMergeQueueEntered().GetEnteredAt()}
+	want := &watcherv1.PullRequestActivityMergeQueueEntered{Actor: &watcherv1.PullRequestActivityAuthor{Login: "dodge"},
+		Position: &watcherv1.PullRequestMergeQueuePosition{EntriesAhead: 1, EntriesTotal: 2}, EnteredAt: timed[0].activity.GetMergeQueueEntered().GetEnteredAt()}
 	if got := timed[0].activity.GetMergeQueueEntered(); !proto.Equal(got, want) || !got.GetEnteredAt().AsTime().Equal(t0) {
 		t.Fatalf("entered = %v, want %v", got, want)
 	}

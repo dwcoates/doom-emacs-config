@@ -10,13 +10,13 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/prwatch"
+	"agent-repld/internal/ghrefs"
 )
 
 // FindPullRequestOwner answers which workspace owns the pull request a
 // clicked link names (endpoint_find_pull_request_owner.proto), so a page's
 // shift-click on the link switches to it. The daemon alone decides whether
-// the url names a pull request (prwatch.ParseURL) and who owns it
+// the url names a pull request (ghrefs.ParseURL) and who owns it
 // (wsm.PullRequestOwnerOf); the request names no workspace, since the answer
 // is the same for every page.
 func (s *server) FindPullRequestOwner(
@@ -32,7 +32,7 @@ func (s *server) FindPullRequestOwner(
 		return connect.NewResponse(&agentreplv1.FindPullRequestOwnerResponse{
 			Result: &agentreplv1.FindPullRequestOwnerResponse_Success{Success: success}})
 	}
-	pr, ok := prwatch.ParseURL(url)
+	pr, ok := ghrefs.ParseURL(url)
 	if !ok {
 		s.log.Debug(rpc, "the url names no pull request", dlog.Context{"url": url})
 		return answer(&agentreplv1.FindPullRequestOwnerSuccess{Answer: &agentreplv1.FindPullRequestOwnerSuccess_NotPullRequest{

@@ -10,7 +10,7 @@ import (
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/slacklink"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // RefusalKind is why a verb was refused; the server answers each as its
@@ -95,7 +95,7 @@ type Posts struct {
 }
 
 // PostsOf answers SUB's posts.
-func PostsOf(sub wsm.SlackThreadSubscription) Posts {
+func PostsOf(sub watcherstore.SlackThreadSubscription) Posts {
 	return Posts{Made: sub.PostsMade, Limit: DefaultPostLimit}
 }
 
@@ -104,6 +104,9 @@ type Workspace struct {
 	ID ids.WorkspaceID
 	// Name is how its posts' banner and footer name it.
 	Name string
+	// Life is the life a subscription it takes belongs to: the one the
+	// daemon resolved the request in.
+	Life watcherstore.Life
 }
 
 // parse reads URL, which the server validated, into a thread.
@@ -117,16 +120,16 @@ func parse(url string) (slacklink.Thread, error) {
 
 // find answers WS's subscription to the thread URL names: the one rooted at
 // the link's message, or the one whose own link names that message.
-func (w *Watcher) find(ctx context.Context, ws ids.WorkspaceID, url string) (wsm.SlackThreadSubscription, bool, error) {
+func (w *Watcher) find(ctx context.Context, ws ids.WorkspaceID, url string) (watcherstore.SlackThreadSubscription, bool, error) {
 	thread, err := parse(url)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
 	subs, err := w.deps.Store.WorkspaceSlackThreadSubscriptions(ctx, ws)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
-	sub, found := wsm.FindSlackThreadSubscription(subs, thread)
+	sub, found := watcherstore.FindSlackThreadSubscription(subs, thread)
 	return sub, found, nil
 }
 
@@ -137,16 +140,16 @@ func (w *Watcher) find(ctx context.Context, ws ids.WorkspaceID, url string) (wsm
 // from its latest message (a direct message, whose channel GNS keeps no echo
 // pipe for). A held one changes its mode only, announced when it changed. A
 // closed or unknown workspace is the store's error.
-func (w *Watcher) Subscribe(ctx context.Context, ws Workspace, url string, mode wsm.SlackThreadMode, origin wsm.SlackThreadOrigin) (wsm.SlackThreadSubscription, bool, error) {
+func (w *Watcher) Subscribe(ctx context.Context, ws Workspace, url string, mode watcherstore.SlackThreadMode, origin watcherstore.SlackThreadOrigin) (watcherstore.SlackThreadSubscription, bool, error) {
 	fields := dlog.Context{"subscriber": string(ws.ID), "thread_url": url, "mode": string(mode), "origin": string(origin)}
 	thread, err := parse(url)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
-	sub := wsm.SlackThreadSubscription{Subscriber: ws.ID, URL: url, Mode: mode, Origin: origin, SubscribedAt: w.deps.Clock.Now()}
+	sub := watcherstore.SlackThreadSubscription{Subscriber: ws.ID, Life: ws.Life, URL: url, Mode: mode, Origin: origin, SubscribedAt: w.deps.Clock.Now()}
 	held, found, err := w.find(ctx, ws.ID, url)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
 	if found {
 		// The store keeps a held subscription's source and cursor; they are
@@ -155,19 +158,19 @@ func (w *Watcher) Subscribe(ctx context.Context, ws Workspace, url string, mode 
 	} else {
 		root, err := w.deps.GNS.ThreadRoot(ctx, thread.Channel, thread.TS)
 		if err != nil {
-			return wsm.SlackThreadSubscription{}, false, unreachable(err)
+			return watcherstore.SlackThreadSubscription{}, false, unreachable(err)
 		}
-		sub.Thread = wsm.SlackThreadKey{Channel: thread.Channel, ThreadTS: root}
+		sub.Thread = watcherstore.SlackThreadKey{Channel: thread.Channel, ThreadTS: root}
 		if err := w.deps.GNS.SubscribeChannel(ctx, thread.Channel); err != nil {
-			return wsm.SlackThreadSubscription{}, false, unreachable(err)
+			return watcherstore.SlackThreadSubscription{}, false, unreachable(err)
 		}
 		if err := w.startingPoint(ctx, &sub); err != nil {
-			return wsm.SlackThreadSubscription{}, false, unreachable(err)
+			return watcherstore.SlackThreadSubscription{}, false, unreachable(err)
 		}
 	}
 	previous, wasHeld, err := w.deps.Store.SubscribeSlackThread(ctx, sub)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
 	fields["thread"], fields["held"] = sub.Thread.String(), wasHeld
 	w.deps.Log.Info(opVerb, "subscribed the workspace to a Slack thread", fields)
@@ -180,7 +183,7 @@ func (w *Watcher) Subscribe(ctx context.Context, ws Workspace, url string, mode 
 	w.startWorker(keyOf(sub))
 	if !wasHeld {
 		if err := w.republishLinks(ctx, ws.ID, sub.Thread, "subscribe"); err != nil {
-			return wsm.SlackThreadSubscription{}, false, err
+			return watcherstore.SlackThreadSubscription{}, false, err
 		}
 	}
 	stored, _, err := w.lookup(ctx, keyOf(sub))
@@ -190,7 +193,7 @@ func (w *Watcher) Subscribe(ctx context.Context, ws Workspace, url string, mode 
 // startingPoint sets the source and cursor SUB, a fresh subscription, follows
 // its thread from: the head of its channel's echo pipe when GNS keeps one,
 // else the thread's latest message, for a poll.
-func (w *Watcher) startingPoint(ctx context.Context, sub *wsm.SlackThreadSubscription) error {
+func (w *Watcher) startingPoint(ctx context.Context, sub *watcherstore.SlackThreadSubscription) error {
 	username, err := w.login(ctx)
 	if err != nil {
 		return err
@@ -201,14 +204,14 @@ func (w *Watcher) startingPoint(ctx context.Context, sub *wsm.SlackThreadSubscri
 		return err
 	}
 	if kept {
-		sub.Source, sub.Cursor = wsm.SlackThreadSourceEchoPipe, head
+		sub.Source, sub.Cursor = watcherstore.SlackThreadSourceEchoPipe, head
 		return nil
 	}
 	later, err := w.deps.GNS.ThreadAfter(ctx, sub.Thread.Channel, sub.Thread.ThreadTS, sub.Thread.ThreadTS)
 	if err != nil {
 		return err
 	}
-	sub.Source, sub.CursorTS = wsm.SlackThreadSourceThreadPoll, sub.Thread.ThreadTS
+	sub.Source, sub.CursorTS = watcherstore.SlackThreadSourceThreadPoll, sub.Thread.ThreadTS
 	if len(later) > 0 {
 		sub.CursorTS = later[len(later)-1].TS
 	}
@@ -245,7 +248,7 @@ func (w *Watcher) Unsubscribe(ctx context.Context, ws Workspace, url string) (bo
 // started or ended (VERB), so a link to the thread draws its "subscribed"
 // badge exactly while the subscription stands. A failure is recorded here,
 // once, and returned.
-func (w *Watcher) republishLinks(ctx context.Context, ws ids.WorkspaceID, thread wsm.SlackThreadKey, verb string) error {
+func (w *Watcher) republishLinks(ctx context.Context, ws ids.WorkspaceID, thread watcherstore.SlackThreadKey, verb string) error {
 	if err := w.deps.Links.RepublishLinks(ctx, ws); err != nil {
 		w.deps.Log.Error(opVerb, "could not republish the workspace's links after its Slack-thread subscription changed",
 			dlog.WithCause(dlog.Context{"subscriber": string(ws), "thread": thread.String(), "verb": verb}, err))
@@ -256,17 +259,17 @@ func (w *Watcher) republishLinks(ctx context.Context, ws ids.WorkspaceID, thread
 
 // SetMode sets the mode of WS's subscription to the thread URL names,
 // resetting its post count for any mode but listen, and announces a change.
-func (w *Watcher) SetMode(ctx context.Context, ws Workspace, url string, mode wsm.SlackThreadMode) (wsm.SlackThreadSubscription, error) {
+func (w *Watcher) SetMode(ctx context.Context, ws Workspace, url string, mode watcherstore.SlackThreadMode) (watcherstore.SlackThreadSubscription, error) {
 	sub, found, err := w.find(ctx, ws.ID, url)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, err
+		return watcherstore.SlackThreadSubscription{}, err
 	}
 	if !found {
-		return wsm.SlackThreadSubscription{}, &Refusal{Kind: RefusedNotSubscribed}
+		return watcherstore.SlackThreadSubscription{}, &Refusal{Kind: RefusedNotSubscribed}
 	}
-	previous, err := w.deps.Store.SetSlackThreadMode(ctx, ws.ID, sub.Thread, mode, mode != wsm.SlackThreadModeListen)
+	previous, err := w.deps.Store.SetSlackThreadMode(ctx, ws.ID, sub.Thread, mode, mode != watcherstore.SlackThreadModeListen)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, err
+		return watcherstore.SlackThreadSubscription{}, err
 	}
 	if previous != mode {
 		w.announce(ctx, ws, sub, modeChangeAnnouncement(mode))
@@ -298,7 +301,7 @@ func (w *Watcher) Post(ctx context.Context, ws Workspace, url, text string, forc
 		return "", Posts{}, &Refusal{Kind: RefusedSecret, Secrets: secrets}
 	}
 	posts := PostsOf(sub)
-	if !force && sub.Mode == wsm.SlackThreadModeListen {
+	if !force && sub.Mode == watcherstore.SlackThreadModeListen {
 		return "", Posts{}, &Refusal{Kind: RefusedListenMode}
 	}
 	if !force && posts.Made >= posts.Limit {
@@ -310,8 +313,8 @@ func (w *Watcher) Post(ctx context.Context, ws Workspace, url, text string, forc
 	}
 	posts.Made = made
 	w.deps.Log.Info(opVerb, "posted into the Slack thread for the workspace", dlog.Context{"subscriber": string(ws.ID), "thread": sub.Thread.String(), "ts": ts, "posts": made, "forced": force})
-	if made >= posts.Limit && sub.Mode != wsm.SlackThreadModeListen {
-		if _, err := w.deps.Store.SetSlackThreadMode(ctx, ws.ID, sub.Thread, wsm.SlackThreadModeListen, false); err != nil {
+	if made >= posts.Limit && sub.Mode != watcherstore.SlackThreadModeListen {
+		if _, err := w.deps.Store.SetSlackThreadMode(ctx, ws.ID, sub.Thread, watcherstore.SlackThreadModeListen, false); err != nil {
 			w.deps.Log.Error(opVerb, "could not switch the subscription to listen at its post limit; its next post is refused by the limit", dlog.WithCause(keyOf(sub).fields(), err))
 		} else {
 			w.announce(ctx, ws, sub, limitAnnouncement())
@@ -322,7 +325,7 @@ func (w *Watcher) Post(ctx context.Context, ws Workspace, url, text string, forc
 
 // post reserves a nonce and posts TEXT under it, answering the timestamp and
 // the posts made since the count was last reset.
-func (w *Watcher) post(ctx context.Context, ws Workspace, sub wsm.SlackThreadSubscription, text string, counted bool) (string, int, error) {
+func (w *Watcher) post(ctx context.Context, ws Workspace, sub watcherstore.SlackThreadSubscription, text string, counted bool) (string, int, error) {
 	nonce, err := w.deps.NewNonce()
 	if err != nil {
 		return "", 0, fmt.Errorf("mint a post's nonce: %w", err)
@@ -341,7 +344,7 @@ func (w *Watcher) post(ctx context.Context, ws Workspace, sub wsm.SlackThreadSub
 // announce posts one of the daemon's announcements, answering whether it was
 // made. A failure is recorded and never fails the verb that announced: the
 // subscription's change stands whether or not the thread heard of it.
-func (w *Watcher) announce(ctx context.Context, ws Workspace, sub wsm.SlackThreadSubscription, text string) bool {
+func (w *Watcher) announce(ctx context.Context, ws Workspace, sub watcherstore.SlackThreadSubscription, text string) bool {
 	if _, _, err := w.post(ctx, ws, sub, text, false); err != nil {
 		w.deps.Log.Error(opVerb, "could not announce the subscription's change in the thread; the change stands", dlog.WithCause(keyOf(sub).fields(), err))
 		return false
@@ -359,27 +362,27 @@ type Message struct {
 
 // Read reads up to LIMIT of the newest messages of the thread URL names, for
 // WS, marking WS's own posts.
-func (w *Watcher) Read(ctx context.Context, ws ids.WorkspaceID, url string, limit int) (wsm.SlackThreadKey, []Message, error) {
+func (w *Watcher) Read(ctx context.Context, ws ids.WorkspaceID, url string, limit int) (watcherstore.SlackThreadKey, []Message, error) {
 	thread, err := parse(url)
 	if err != nil {
-		return wsm.SlackThreadKey{}, nil, err
+		return watcherstore.SlackThreadKey{}, nil, err
 	}
 	root, err := w.deps.GNS.ThreadRoot(ctx, thread.Channel, thread.TS)
 	if err != nil {
-		return wsm.SlackThreadKey{}, nil, unreachable(err)
+		return watcherstore.SlackThreadKey{}, nil, unreachable(err)
 	}
-	key := wsm.SlackThreadKey{Channel: thread.Channel, ThreadTS: root}
+	key := watcherstore.SlackThreadKey{Channel: thread.Channel, ThreadTS: root}
 	msgs, err := w.deps.GNS.Thread(ctx, key.Channel, key.ThreadTS, limit)
 	if err != nil {
-		return wsm.SlackThreadKey{}, nil, unreachable(err)
+		return watcherstore.SlackThreadKey{}, nil, unreachable(err)
 	}
 	nonces, err := w.deps.Store.SlackThreadPostNonces(ctx, ws, key)
 	if err != nil {
-		return wsm.SlackThreadKey{}, nil, err
+		return watcherstore.SlackThreadKey{}, nil, err
 	}
 	out := make([]Message, len(msgs))
 	for i, m := range msgs {
-		out[i] = Message{TS: m.TS, Author: m.Author, Text: m.Text, OwnPost: wsm.CarriesNonce(m.Text, nonces)}
+		out[i] = Message{TS: m.TS, Author: m.Author, Text: m.Text, OwnPost: watcherstore.CarriesNonce(m.Text, nonces)}
 	}
 	return key, out, nil
 }
@@ -392,9 +395,9 @@ type Login struct {
 }
 
 // Status answers the login, every subscription and the reaction initiator.
-func (w *Watcher) Status(ctx context.Context) (Login, []wsm.SlackThreadSubscription, wsm.SlackReactionSettings, PollState, error) {
+func (w *Watcher) Status(ctx context.Context) (Login, []watcherstore.SlackThreadSubscription, watcherstore.SlackReactionSettings, PollState, error) {
 	if _, err := w.login(ctx); err != nil && ctx.Err() != nil {
-		return Login{}, nil, wsm.SlackReactionSettings{}, PollState{}, ctx.Err()
+		return Login{}, nil, watcherstore.SlackReactionSettings{}, PollState{}, ctx.Err()
 	}
 	w.mu.Lock()
 	login := Login{Username: w.username}
@@ -405,21 +408,14 @@ func (w *Watcher) Status(ctx context.Context) (Login, []wsm.SlackThreadSubscript
 	w.mu.Unlock()
 	subs, err := w.deps.Store.SlackThreadSubscriptions(ctx)
 	if err != nil {
-		return Login{}, nil, wsm.SlackReactionSettings{}, PollState{}, err
+		return Login{}, nil, watcherstore.SlackReactionSettings{}, PollState{}, err
 	}
 	settings, err := w.deps.Store.SlackReactionSettings(ctx)
 	if err != nil {
-		return Login{}, nil, wsm.SlackReactionSettings{}, PollState{}, err
+		return Login{}, nil, watcherstore.SlackReactionSettings{}, PollState{}, err
 	}
 	if missing := settings.Missing(); len(missing) > 0 {
 		polls = PollState{Missing: slices.Clone(missing)}
 	}
 	return login, subs, settings, polls, nil
-}
-
-// SubscribeAtCreation subscribes the workspace a create is making to the
-// thread it is created for (workspace.SlackThreadSubscriber).
-func (w *Watcher) SubscribeAtCreation(ctx context.Context, ws ids.WorkspaceID, name, url string, mode wsm.SlackThreadMode) error {
-	_, _, err := w.Subscribe(ctx, Workspace{ID: ws, Name: name}, url, mode, wsm.SlackThreadOriginCreation)
-	return err
 }

@@ -47,6 +47,10 @@ type (
 // Workspace is one registered workspace's durable record.
 type Workspace struct {
 	ID WorkspaceID
+	// Life counts the workspace's reopens: raised in the transaction that
+	// reopens it, it names which life a Watcher subscription belongs to
+	// (watcherservice.go).
+	Life uint64
 	// Kind is what the workspace is: a repository's worktree, or a zettel
 	// chat thread (threads.go).
 	Kind WorkspaceKind
@@ -467,6 +471,11 @@ type RegisterFacts struct {
 	// question's), written beside its intake_workspaces row in the insert's
 	// transaction (intake_cards). Set only with Intake.
 	IntakeCard *IntakeCard
+	// Request is the service request the workspace is created for (a
+	// Watcher's fired reaction), stored in the insert's transaction
+	// (service_requests), so a repeated request answers this workspace; nil
+	// for none. Set only with Intake.
+	Request *ServiceRequest
 	// Originator records who created a MINTED workspace (its config spelling,
 	// lifecycleconfig.Originator.String) in the insert's own transaction
 	// (workspace_originators), so no read of the roster ever finds a created

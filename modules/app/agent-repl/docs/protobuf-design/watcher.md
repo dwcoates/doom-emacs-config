@@ -232,7 +232,7 @@ resolved inputs and each response mirroring the public response:
 - ACCEPTED COST: a `gns` sign-in the Watcher finds refused is not renewed by
   it; the daemon's own `gns` calls still feed the sign-in renewer
   (gnsauth), and the Watcher reads again on its next window.
-- ACCEPTED COST: the Watcher's run needs the daemon's migration (layout 228)
+- ACCEPTED COST: the Watcher's run needs the daemon's migration (layout 230)
   for `workspaces.life`; a Watcher started against an older daemon file
   fails to open its views and the service manager restarts it until the
   daemon migrates (recorded in docs/DEPLOY-MEDIATOR-NOTES.md).

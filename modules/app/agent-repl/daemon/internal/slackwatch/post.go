@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // DefaultPostLimit is how many posts a subscription makes before it pauses
@@ -45,10 +45,10 @@ func bannerText(workspace string) string {
 }
 
 // postBlocks is the Block Kit body of one post: the banner, then TEXT with
-// its footer carrying NONCE (wsm.SlackPostFooter), which is how the daemon
+// its footer carrying NONCE (watcherstore.SlackPostFooter), which is how the daemon
 // knows the post as its own when it comes back on the echo pipe.
 func postBlocks(workspace, nonce, text string) []byte {
-	body := strings.TrimRight(text, "\n ") + "\n\n" + wsm.SlackPostFooter(workspace, nonce)
+	body := strings.TrimRight(text, "\n ") + "\n\n" + watcherstore.SlackPostFooter(workspace, nonce)
 	blocks := []map[string]any{
 		{"type": "context", "elements": []map[string]any{{"type": "mrkdwn", "text": bannerText(workspace)}}},
 		{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
@@ -63,13 +63,13 @@ func postBlocks(workspace, nonce, text string) []byte {
 
 // modeWords says what a workspace in MODE does in the thread, for the
 // announcements.
-func modeWords(mode wsm.SlackThreadMode) string {
+func modeWords(mode watcherstore.SlackThreadMode) string {
 	switch mode {
-	case wsm.SlackThreadModeListen:
+	case watcherstore.SlackThreadModeListen:
 		return "will read this thread and not post"
-	case wsm.SlackThreadModeRespond:
+	case watcherstore.SlackThreadModeRespond:
 		return fmt.Sprintf("may reply here on its own (at most %d posts before pausing for approval)", DefaultPostLimit)
-	case wsm.SlackThreadModeInteract:
+	case watcherstore.SlackThreadModeInteract:
 		return fmt.Sprintf("will act on requests in this thread and report back here (at most %d posts before pausing for approval)", DefaultPostLimit)
 	}
 	panic(fmt.Sprintf("slackwatch: no mode %q", mode))
@@ -77,11 +77,11 @@ func modeWords(mode wsm.SlackThreadMode) string {
 
 // The daemon's own announcements in a thread; each opens with a reserved
 // shortcode.
-func attachAnnouncement(mode wsm.SlackThreadMode) string {
+func attachAnnouncement(mode watcherstore.SlackThreadMode) string {
 	return fmt.Sprintf(":peepo_wave_happy: agent attached in *%s* mode: it %s.", mode, modeWords(mode))
 }
 
-func modeChangeAnnouncement(mode wsm.SlackThreadMode) string {
+func modeChangeAnnouncement(mode watcherstore.SlackThreadMode) string {
 	return fmt.Sprintf(":peepo_ride_goose_cowboy: agent mode changed to *%s*: it %s.", mode, modeWords(mode))
 }
 

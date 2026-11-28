@@ -10,15 +10,18 @@ import (
 )
 
 // This file is ONE OWNER PER PULL REQUEST: the workspace that owns a pull
-// request (an owned pull-request link, workspacelinks.go) holds its
-// owned-link subscription, and no other open workspace may. The owner is the
-// workspace the daemon draws at the pull request's place in its GitHub merge
-// queue (merge.GithubDeployment), so two owners would stand at one place.
+// request (an owned pull-request link, workspacelinks.go) is its one owner in
+// `pull_request_owners` (watcherservice.go), and no other open workspace may
+// be. The owner is the workspace the daemon draws at the pull request's place
+// in its GitHub merge queue (merge.GithubDeployment), so two owners would
+// stand at one place.
 //
-// THE STORE ENFORCES IT: a partial unique index admits one owned-link
-// subscription per pull request, so no schedule of writers can record two.
-// A closed workspace's subscriptions are deleted in the transaction that
-// closes it (endWorkspaceSubscriptionsInTx), so its ownership ends with it.
+// THE STORE ENFORCES IT: the owners table's key is the pull request, so no
+// schedule of writers can record two. A closed workspace's ownerships are
+// deleted in the transaction that closes it (endWorkspaceSubscriptionsInTx).
+//
+// onePullRequestOwnerDDL below is the layout-111 history of the owned-link
+// subscriptions the daemon kept before the Watcher was its own service.
 
 // onePullRequestOwnerDDL is the layout-111 step, in three statements:
 //
@@ -60,40 +63,6 @@ func (e *PullRequestOwnedElsewhereError) Error() string {
 	return fmt.Sprintf("wsm: %s is owned by workspace %s (%s)", e.PullRequest, e.OwnerName, e.Owner)
 }
 
-// refuseOtherOwnerInTx answers a *PullRequestOwnedElsewhereError when a
-// workspace other than ID owns PR. It runs in the write that would make ID
-// its owner, so no owner can be recorded between the check and the write;
-// the index is the backstop that makes a second owner unrepresentable.
-func refuseOtherOwnerInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, pr PullRequestKey) error {
-	var owner WorkspaceID
-	err := tx.QueryRowContext(ctx,
-		`SELECT subscriber FROM pull_request_subscriptions WHERE origin = ? AND owner = ? AND repo = ? AND number = ? AND subscriber != ?`,
-		string(PullRequestOriginOwnedLink), pr.Owner, pr.Repo, pr.Number, id).Scan(&owner)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return nil
-	case err != nil:
-		return err
-	}
-	var name string
-	if err := scanWorkspaceRow(ctx, tx, owner, "name", &name); err != nil {
-		return err
-	}
-	return &PullRequestOwnedElsewhereError{PullRequest: pr, Owner: owner, OwnerName: name}
-}
-
-// ownHeldSubscriptionInTx makes ID's subscription to PR, when it holds one
-// taken for another reason (a requested one), the owned-link subscription,
-// asking for every event: the row an owned link's subscription is. A
-// workspace holds one subscription per pull request, so owning the link
-// takes over the one it held.
-func ownHeldSubscriptionInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, pr PullRequestKey) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE pull_request_subscriptions SET origin = ?, events = events | ? WHERE subscriber = ? AND owner = ? AND repo = ? AND number = ? AND origin != ?`,
-		string(PullRequestOriginOwnedLink), int64(AllPullRequestEvents()), id, pr.Owner, pr.Repo, pr.Number, string(PullRequestOriginOwnedLink))
-	return err
-}
-
 // PullRequestOwner is the workspace a pull request's canonical owned link
 // belongs to (agentrepl.v1.FindPullRequestOwnerOwned).
 type PullRequestOwner struct {
@@ -104,10 +73,9 @@ type PullRequestOwner struct {
 }
 
 // PullRequestOwnerOf answers the workspace that owns PR, and false when none
-// does. An open owner is the one holding PR's owned-link subscription, which
-// the index admits for one workspace only. A close ends that subscription but
-// keeps the owned link, so when no open workspace owns PR the most recently
-// closed workspace that stored it owned answers.
+// does. An open owner is the one `pull_request_owners` names. A close ends
+// the ownership but keeps the owned link, so when no open workspace owns PR
+// the most recently closed workspace that stored it owned answers.
 func (s *store) PullRequestOwnerOf(ctx context.Context, pr PullRequestKey) (PullRequestOwner, bool, error) {
 	var (
 		owner PullRequestOwner
@@ -116,8 +84,9 @@ func (s *store) PullRequestOwnerOf(ctx context.Context, pr PullRequestKey) (Pull
 	err := s.read(ctx, "daemon.wsm.pull_request_owner_of", dlog.Context{"pull_request": pr.String()}, func(ctx context.Context) error {
 		q := s.q(ctx)
 		err := q.QueryRowContext(ctx,
-			`SELECT subscriber FROM pull_request_subscriptions WHERE origin = ? AND owner = ? AND repo = ? AND number = ?`,
-			string(PullRequestOriginOwnedLink), pr.Owner, pr.Repo, pr.Number).Scan(&owner.Workspace)
+			`SELECT o.workspace_id FROM pull_request_owners AS o JOIN workspaces AS w ON w.id = o.workspace_id
+			 WHERE o.owner = ? AND o.repo = ? AND o.number = ? AND w.closed = 0`,
+			pr.Owner, pr.Repo, pr.Number).Scan(&owner.Workspace)
 		switch {
 		case err == nil:
 			found = true

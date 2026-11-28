@@ -258,7 +258,7 @@ func (s *store) SubscribeWorkspace(ctx context.Context, sub WorkspaceSubscriptio
 		if err != nil {
 			return err
 		}
-		followedPRs, err = followOwnedPullRequestsInTx(ctx, tx, sub.Subscriber, sub.Followed, nil, sub.SubscribedAt)
+		followedPRs, err = followOwnedPullRequestsInTx(ctx, tx, sub.Subscriber, sub.Followed, nil)
 		return err
 	})
 	if err == nil {
@@ -376,14 +376,10 @@ func endWorkspaceSubscriptionsInTx(ctx context.Context, tx *sql.Tx, ws Workspace
 	if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_untold_notices WHERE subscriber = ?`, ws); err != nil {
 		return 0, err
 	}
-	// Its GitHub subscriptions of every kind and their owed notices end with
-	// it too (githubnotices.go): a closed workspace runs no agent to tell.
-	if err := endGithubSubscriptionsInTx(ctx, tx, ws); err != nil {
-		return 0, err
-	}
-	// So do its Slack-thread subscriptions, their pending messages and their
-	// post nonces (slackthreads.go).
-	if err := endSlackThreadSubscriptionsInTx(ctx, tx, ws); err != nil {
+	// Its follows in the Watcher end with its life (watcherservice.go): the
+	// closed flag this transaction writes ends every one of them at once. The
+	// pull requests it owns are free for another to own.
+	if err := disownAllInTx(ctx, tx, ws); err != nil {
 		return 0, err
 	}
 	return res.RowsAffected()

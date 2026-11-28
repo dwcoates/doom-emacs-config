@@ -127,6 +127,10 @@ type store struct {
 	// unsynced is WithUnsyncedWrites: every writing connection this handle
 	// opens, the promotion's included, carries synchronous=OFF.
 	unsynced bool
+	// watcherPath is the Watcher service's state file, which every
+	// connection attaches read-only (WithWatcherFile); empty reads no
+	// Watcher rows.
+	watcherPath string
 
 	// heldMu guards heldUsage: the account usage a READ-ONLY handle was
 	// asked to record, latest per account root, written at the promotion

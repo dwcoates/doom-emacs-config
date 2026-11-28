@@ -28,7 +28,6 @@ import (
 	"agent-repld/internal/merge"
 	"agent-repld/internal/prioritywire"
 	"agent-repld/internal/semver"
-	"agent-repld/internal/slackwatch"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
 )
@@ -1618,7 +1617,7 @@ func (s *server) ChangeWorkspaceLinks(
 		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
 	}
 	resp.Result = &agentreplv1.ChangeWorkspaceLinksResponse_Success{
-		Success: &agentreplv1.ChangeWorkspaceLinksSuccess{Links: workspace.LinksView(links)},
+		Success: &agentreplv1.ChangeWorkspaceLinksSuccess{Links: workspace.LinksView(links, s.deps.Verbs.LinkFollowsOf(ctx, ws, links))},
 	}
 	return connect.NewResponse(resp), nil
 }
@@ -2052,7 +2051,7 @@ func slackSubscribeOf(origin *agentreplv1.CreateWorkspaceSlackOrigin) wsm.SlackT
 	if origin.GetSubscribe() == nil {
 		return ""
 	}
-	mode, ok := slackwatch.ModeOf(origin.GetSubscribe())
+	mode, ok := slackModeOf(origin.GetSubscribe())
 	if !ok {
 		panic("server: a validated create's Slack subscription names no mode")
 	}

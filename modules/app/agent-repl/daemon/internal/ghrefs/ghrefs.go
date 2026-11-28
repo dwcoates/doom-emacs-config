@@ -1,31 +1,32 @@
-// Package prwatch follows GitHub pull requests for workspaces: it reads each
-// followed pull request's authoritative lists on a schedule, tells each
-// subscriber what changed since it was last told, and posts a workspace's
-// comments so it is never told its own words back
-// (agentrepl/v1/pull_request.proto has the contract and why nothing can be
-// lost or told twice).
-package prwatch
+// Package ghrefs reads the GitHub references a caller writes, on the
+// daemon's side of the Watcher: a pull request's or a workflow run's
+// github.com address, a `#<number>` against a worktree's `origin` remote,
+// and a repository's GitHub identity off that remote. It is the daemon's,
+// because only the daemon reads a worktree; the Watcher is handed the keys it
+// resolves.
+package ghrefs
 
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"agent-repld/internal/pullrefs"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watchkeys"
 )
 
 // ParseURL answers the pull request a github.com url names, and false for any
 // other url (pullrefs.ParseURL).
-func ParseURL(raw string) (wsm.PullRequestKey, bool) {
+func ParseURL(raw string) (watchkeys.PullRequestKey, bool) {
 	owner, repo, number, ok := pullrefs.ParseURL(raw)
-	return wsm.PullRequestKey{Owner: owner, Repo: repo, Number: number}, ok
+	return watchkeys.PullRequestKey{Owner: owner, Repo: repo, Number: number}, ok
 }
 
 // URLOf is the pull request's web address.
-func URLOf(pr wsm.PullRequestKey) string {
+func URLOf(pr watchkeys.PullRequestKey) string {
 	return pullrefs.Target{Owner: pr.Owner, Repo: pr.Repo}.PullURL(strconv.FormatUint(uint64(pr.Number), 10))
 }
 
@@ -65,7 +66,7 @@ type RemoteReader interface {
 func OriginRepository(ctx context.Context, git RemoteReader, repoDir string) (owner, repo, remote string, onGithub bool, err error) {
 	remote, set, err := git.RemoteURL(ctx, repoDir, "origin")
 	if err != nil {
-		return "", "", "", false, fmt.Errorf("prwatch: read the origin remote of %s: %w", repoDir, err)
+		return "", "", "", false, fmt.Errorf("ghrefs: read the origin remote of %s: %w", repoDir, err)
 	}
 	if !set {
 		return "", "", "", false, nil
@@ -85,34 +86,56 @@ type UnparsableError struct {
 }
 
 func (e *UnparsableError) Error() string {
-	return fmt.Sprintf("prwatch: %q names no pull request: %s", e.Text, e.Reason)
+	return fmt.Sprintf("ghrefs: %q names no pull request: %s", e.Text, e.Reason)
 }
 
 // Resolve answers the pull request TEXT names: a github.com pull request url,
 // or `#<number>` in the repository whose main checkout is REPODIR, through its
 // `origin` remote. Text that names none is an *UnparsableError; a remote that
 // cannot be read is the git leaf's error.
-func Resolve(ctx context.Context, git RemoteReader, repoDir, text string) (wsm.PullRequestKey, error) {
+func Resolve(ctx context.Context, git RemoteReader, repoDir, text string) (watchkeys.PullRequestKey, error) {
 	if pr, ok := ParseURL(text); ok {
 		return pr, nil
 	}
 	m := shortRef.FindStringSubmatch(strings.TrimSpace(text))
 	if m == nil {
-		return wsm.PullRequestKey{}, &UnparsableError{Text: text, Reason: "not a github.com pull request url, nor `#<number>`"}
+		return watchkeys.PullRequestKey{}, &UnparsableError{Text: text, Reason: "not a github.com pull request url, nor `#<number>`"}
 	}
 	n, err := strconv.ParseUint(m[1], 10, 32)
 	if err != nil {
-		return wsm.PullRequestKey{}, &UnparsableError{Text: text, Reason: "the number is out of range"}
+		return watchkeys.PullRequestKey{}, &UnparsableError{Text: text, Reason: "the number is out of range"}
 	}
 	owner, repo, remote, ok, err := OriginRepository(ctx, git, repoDir)
 	if err != nil {
-		return wsm.PullRequestKey{}, err
+		return watchkeys.PullRequestKey{}, err
 	}
 	if !ok && remote == "" {
-		return wsm.PullRequestKey{}, &UnparsableError{Text: text, Reason: "the repository has no origin remote"}
+		return watchkeys.PullRequestKey{}, &UnparsableError{Text: text, Reason: "the repository has no origin remote"}
 	}
 	if !ok {
-		return wsm.PullRequestKey{}, &UnparsableError{Text: text, Reason: fmt.Sprintf("the repository's origin %q is not on github.com", remote)}
+		return watchkeys.PullRequestKey{}, &UnparsableError{Text: text, Reason: fmt.Sprintf("the repository's origin %q is not on github.com", remote)}
 	}
-	return wsm.PullRequestKey{Owner: owner, Repo: repo, Number: uint32(n)}, nil
+	return watchkeys.PullRequestKey{Owner: owner, Repo: repo, Number: uint32(n)}, nil
+}
+
+// runPath is a github.com workflow run's path: /owner/repo/actions/runs/id,
+// optionally followed by an attempt, a job, or a fragment.
+var runPath = regexp.MustCompile(`^/([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+)/actions/runs/([1-9][0-9]*)(?:/.*)?$`)
+
+// ParseRunURL answers the run a github.com url names, or an
+// *UnparsableError for any other text.
+func ParseRunURL(raw string) (watchkeys.GithubWorkflowRunKey, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !strings.EqualFold(u.Host, "github.com") {
+		return watchkeys.GithubWorkflowRunKey{}, &UnparsableError{Text: raw, Reason: "not a github.com url"}
+	}
+	m := runPath.FindStringSubmatch(u.Path)
+	if m == nil {
+		return watchkeys.GithubWorkflowRunKey{}, &UnparsableError{Text: raw, Reason: "not a workflow run's address (/OWNER/REPO/actions/runs/ID)"}
+	}
+	id, err := strconv.ParseUint(m[3], 10, 64)
+	if err != nil {
+		return watchkeys.GithubWorkflowRunKey{}, &UnparsableError{Text: raw, Reason: "the run id is out of range"}
+	}
+	return watchkeys.GithubWorkflowRunKey{Owner: m[1], Repo: m[2], RunID: id}, nil
 }

@@ -1,4 +1,4 @@
-package prwatch
+package ghrefs
 
 import (
 	"context"
@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"agent-repld/internal/pullrefs"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watchkeys"
 )
 
 func TestParseURLNamesAGitHubPullRequest(t *testing.T) {
-	want := wsm.PullRequestKey{Owner: "ChessCom", Repo: "explanation-engine", Number: 8047}
+	want := watchkeys.PullRequestKey{Owner: "ChessCom", Repo: "explanation-engine", Number: 8047}
 	tests := []struct {
 		name string
 		url  string
@@ -76,13 +76,13 @@ func TestResolveNamesAPullRequestOrSaysWhyNot(t *testing.T) {
 		name       string
 		text       string
 		remotes    fakeRemotes
-		want       wsm.PullRequestKey
+		want       watchkeys.PullRequestKey
 		unparsable bool
 		err        error
 	}{
-		{name: "a url", text: "https://github.com/o/r/pull/3", want: wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 3}},
+		{name: "a url", text: "https://github.com/o/r/pull/3", want: watchkeys.PullRequestKey{Owner: "o", Repo: "r", Number: 3}},
 		{name: "a number in the repository, by its remote rather than its directory", text: "#4",
-			remotes: fakeRemotes{url: "git@github.com:/dwcoates/doom-emacs-config.git"}, want: wsm.PullRequestKey{Owner: "dwcoates", Repo: "doom-emacs-config", Number: 4}},
+			remotes: fakeRemotes{url: "git@github.com:/dwcoates/doom-emacs-config.git"}, want: watchkeys.PullRequestKey{Owner: "dwcoates", Repo: "doom-emacs-config", Number: 4}},
 		{name: "a number in a repository not on github.com", text: "#4", remotes: fakeRemotes{url: "git@gitlab.com:a/b.git"}, unparsable: true},
 		{name: "a number in a repository with no origin", text: "#4", unparsable: true},
 		{name: "text that names nothing", text: "the PR", unparsable: true},
@@ -113,7 +113,7 @@ func TestResolveNamesAPullRequestOrSaysWhyNot(t *testing.T) {
 
 func TestURLOfSpellsTheAddressAsPullrefsDoes(t *testing.T) {
 	// Arrange
-	pr := wsm.PullRequestKey{Owner: "ChessCom", Repo: "gns-server", Number: 613}
+	pr := watchkeys.PullRequestKey{Owner: "ChessCom", Repo: "gns-server", Number: 613}
 
 	// Act
 	got := URLOf(pr)
@@ -134,7 +134,7 @@ func TestParseURLIsPullrefsReading(t *testing.T) {
 
 	// Assert: one reading of a url, so the watcher and the store never key a
 	// pull request two ways.
-	if want := (wsm.PullRequestKey{Owner: owner, Repo: repo, Number: number}); !ok || got != want {
+	if want := (watchkeys.PullRequestKey{Owner: owner, Repo: repo, Number: number}); !ok || got != want {
 		t.Fatalf("ParseURL = %v, %v; want pullrefs' %v", got, ok, want)
 	}
 }
@@ -164,6 +164,39 @@ func TestOriginRepositoryReadsTheOriginsGitHubIdentity(t *testing.T) {
 			}
 			if owner != tt.wantOwner || repo != tt.wantRepo || onGithub != tt.wantOnGithub || !tt.wantError && remote != tt.remotes.url {
 				t.Fatalf("OriginRepository = %q, %q, %q, %v; want %q, %q, the remote, %v", owner, repo, remote, onGithub, tt.wantOwner, tt.wantRepo, tt.wantOnGithub)
+			}
+		})
+	}
+}
+
+func TestParseRunURL(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want watchkeys.GithubWorkflowRunKey
+		ok   bool
+	}{
+		{name: "a run", text: "https://github.com/ChessCom/explanation-engine/actions/runs/43771255095", want: watchkeys.GithubWorkflowRunKey{Owner: "ChessCom", Repo: "explanation-engine", RunID: 43771255095}, ok: true},
+		{name: "a run's job", text: "https://github.com/o/r/actions/runs/5/job/9", want: watchkeys.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 5}, ok: true},
+		{name: "an attempt with a fragment", text: " https://github.com/o/r.js/actions/runs/5/attempts/2#summary ", want: watchkeys.GithubWorkflowRunKey{Owner: "o", Repo: "r.js", RunID: 5}, ok: true},
+		{name: "a pull request", text: "https://github.com/o/r/pull/5", ok: false},
+		{name: "a workflow, not a run", text: "https://github.com/o/r/actions/workflows/release.yaml", ok: false},
+		{name: "another host", text: "https://gitlab.com/o/r/actions/runs/5", ok: false},
+		{name: "a zero id", text: "https://github.com/o/r/actions/runs/0", ok: false},
+		{name: "a bare id", text: "43771255095", ok: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got, err := ParseRunURL(tt.text)
+
+			// Assert
+			var unparsable *UnparsableError
+			if tt.ok && (err != nil || got != tt.want) {
+				t.Fatalf("ParseRunURL(%q) = %v, %v; want %v", tt.text, got, err, tt.want)
+			}
+			if !tt.ok && !errors.As(err, &unparsable) {
+				t.Fatalf("ParseRunURL(%q) = %v, %v; want an *UnparsableError", tt.text, got, err)
 			}
 		})
 	}
