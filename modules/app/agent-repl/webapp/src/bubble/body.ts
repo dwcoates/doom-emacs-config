@@ -302,11 +302,20 @@ export const TREE_MEASURE_CLASS = "mp-measure";
  * A piece with text that measures no width is unmeasurable: the probe is not
  * laid out, and its widths would wrap every line at its first word.
  *
+ * A MARK THAT CHANGES HOW WIDE ITS TEXT DRAWS runs over the probe too
+ * (PIECEMARK, the slot's `measureSlotPiecesMarked`), so each piece is
+ * measured as the mark draws it rather than as the markdown first rendered it.
+ *
  * WHILE THE FEED TEXT ZOOM GLIDES the probe is set at the wider of the size
  * drawn now and the size the zoom glides to (`feedTextScaleToMeasure`), so a
  * line wrapped to its widths fits at every size the glide passes through.
  */
-export function treeMeasure(body: HTMLElement, budget: number, firstLineBudget: number = budget): TreeMeasure {
+export function treeMeasure(
+  body: HTMLElement,
+  budget: number,
+  firstLineBudget: number = budget,
+  pieceMark?: SlotMark,
+): TreeMeasure {
   return {
     unit: "px",
     budget,
@@ -326,6 +335,7 @@ export function treeMeasure(body: HTMLElement, budget: number, firstLineBudget: 
         probe.append(line);
         return span;
       });
+      pieceMark?.(probe);
       body.appendChild(probe);
       const widths = spans.map((span) => span.getBoundingClientRect().width);
       probe.remove();
@@ -442,6 +452,26 @@ export type SlotMark = (rendered: HTMLElement) => void;
 const slotMarks = new WeakMap<Element, SlotMark>();
 
 /**
+ * A MARK THAT CHANGES HOW WIDE THE TEXT IT MARKS DRAWS (a workspace mention
+ * drawn as plain text in place of a smaller code span, feed/workspace-mentions.ts)
+ * runs on the render AFTER a tree's lines were fitted, so the wrap never saw
+ * the width it draws: a line holding a mention drew wider than its budget and
+ * the browser wrapped its last word back to the line's start (2026-11-27).
+ * A slot's piece mark therefore runs over the hidden probe every tree piece is
+ * measured in (`treeMeasure`), so each piece is fitted at its drawn width.
+ */
+const slotPieceMarks = new WeakMap<Element, SlotMark>();
+
+/**
+ * Measure every tree piece SLOT wraps as MARK draws it (`slotPieceMarks`).
+ * Like a mark, it is carried to the live slot by `paintBody`.
+ */
+export function measureSlotPiecesMarked(slot: HTMLElement, mark: SlotMark): void {
+  requireMarkdownSlot(slot, "a piece mark was given to");
+  slotPieceMarks.set(slot, mark);
+}
+
+/**
  * ROOM KEPT FREE AT THE END OF A SLOT'S FIRST LINE (src/bubble/copy-room.ts
  * keeps it for a bubble's copy control). Prose flows around the stylesheet's
  * reservation on its own, but a tree's lines are fitted before they are drawn,
@@ -553,6 +583,9 @@ export function paintBody(body: BubbleBody, content: readonly ChildNode[]): read
       const room = slotRooms.get(want);
       if (room === undefined) slotRooms.delete(have);
       else slotRooms.set(have, room);
+      const pieceMark = slotPieceMarks.get(want);
+      if (pieceMark === undefined) slotPieceMarks.delete(have);
+      else slotPieceMarks.set(have, pieceMark);
       if (shellRunSlots.has(want)) shellRunSlots.add(have);
       else shellRunSlots.delete(have);
       return have;
@@ -661,8 +694,21 @@ function sourceOf(slot: Element): ParsedProse {
   return source;
 }
 
+/**
+ * Paint SLOT again, in the bubble body that draws it: what a mark that
+ * changes widths needs when its own inputs move (a push of mention targets),
+ * so the slot's trees are fitted again with the mark's new output. A slot
+ * outside any body is the invariant broken: only a body paints a slot.
+ */
+export function repaintSlot(slot: HTMLElement): void {
+  requireMarkdownSlot(slot, "a repaint was asked of");
+  const body = slot.closest(BUBBLE_BODY_TAG);
+  if (body === null) invariant("a markdown slot was repainted outside any bubble body", { slot: slot.className });
+  painterOf(body).paint(slot);
+}
+
 /** BODY's painter, which every body made by `createBubbleBody` has. */
-function painterOf(body: BubbleBody): Painter {
+function painterOf(body: Element): Painter {
   const painter = painters.get(body);
   if (painter === undefined) invariant("a bubble body was painted that has no painter", {});
   return painter;
@@ -717,7 +763,12 @@ function armPainter(body: BubbleBody): Painter {
     (opensFirstLine) => {
       budgetPx ??= treeBudgetPx(body);
       const room = opensFirstLine ? slotRooms.get(slot) : undefined;
-      return treeMeasure(body, budgetPx, room === undefined ? budgetPx : firstLineBudgetPx(body, budgetPx, room));
+      return treeMeasure(
+        body,
+        budgetPx,
+        room === undefined ? budgetPx : firstLineBudgetPx(body, budgetPx, room),
+        slotPieceMarks.get(slot),
+      );
     };
   const slots = (): HTMLElement[] => [
     ...queryAll<HTMLElement>(body, `[${MARKDOWN_SLOT_ATTRIBUTE}]`),

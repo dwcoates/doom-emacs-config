@@ -3696,5 +3696,93 @@
         "markdown": "1 🎯 Root\n└── 1.1 \u003cb\u003ealpha beta gamma \u003c/b\u003ex"
       }
     }
+  },
+  {
+    "text": "1 🌳 Root\n└── 1.1 `ws` aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa",
+    "prose": {
+      "blocks": [
+        {
+          "tree": {
+            "nodes": [
+              {
+                "id": {},
+                "root": {
+                  "marker": {
+                    "text": "🌳"
+                  }
+                },
+                "label": {
+                  "text": "1"
+                },
+                "text": {
+                  "markdown": "Root"
+                }
+              },
+              {
+                "id": {
+                  "index": 1
+                },
+                "branch": {
+                  "parent": {}
+                },
+                "label": {
+                  "text": "1.1"
+                },
+                "text": {
+                  "markdown": "`ws` aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "markdown": "1 🌳 Root\n└── 1.1 `ws` aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa aa"
+      }
+    }
+  },
+  {
+    "text": "1 🌳 Root\n└── 1.1 See `beta` here",
+    "prose": {
+      "blocks": [
+        {
+          "tree": {
+            "nodes": [
+              {
+                "id": {},
+                "root": {
+                  "marker": {
+                    "text": "🌳"
+                  }
+                },
+                "label": {
+                  "text": "1"
+                },
+                "text": {
+                  "markdown": "Root"
+                }
+              },
+              {
+                "id": {
+                  "index": 1
+                },
+                "branch": {
+                  "parent": {}
+                },
+                "label": {
+                  "text": "1.1"
+                },
+                "text": {
+                  "markdown": "See `beta` here"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "markdown": "1 🌳 Root\n└── 1.1 See `beta` here"
+      }
+    }
   }
 ]

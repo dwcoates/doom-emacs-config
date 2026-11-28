@@ -26,6 +26,12 @@
  * after a response was written gains its links and a closed one loses them.
  * Re-linking first unwraps every mention, so it is idempotent.
  *
+ * A TREE IS FITTED TO ITS MENTIONS. A mention drawn in place of a code span
+ * draws wider than the code did, so a markdown slot measures its tree's pieces
+ * linked (bubble/body.ts `measureSlotPiecesMarked`), and a push repaints a
+ * slot holding a tree rather than re-linking it in place, so its lines are
+ * fitted again to the mentions the push gained or lost.
+ *
  * THE CLICK IS A WORKSPACE SWITCH, through the feed's one jump
  * (feed/merge/jump.ts), delegated from the feed's scroll zone so a mention
  * drawn after the install is handled too. The target's standing, as the
@@ -52,7 +58,8 @@ import { guardMalformed } from "../rpc/guard.js";
 import { MalformedView } from "../rpc/malformed.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { watchStream, type StreamHandle } from "../rpc/streams.js";
-import { TREE_LABEL_CLASS, TREE_RAILS_CLASS } from "../metaprompt-tree.js";
+import { TREE_CLASS, TREE_LABEL_CLASS, TREE_RAILS_CLASS } from "../metaprompt-tree.js";
+import { isMarkdownSlot, repaintSlot } from "../bubble/body.js";
 import { jumpForStanding, type JumpSite } from "./merge/jump.js";
 
 const log = createLogger("webapp.feed.workspace-mentions");
@@ -214,6 +221,11 @@ function relink(root: ParentNode, targets: Targets): number {
   const scopes = queryAll(root, `.${MENTION_TEXT_CLASS}`);
   if (root instanceof Element && root.classList.contains(MENTION_TEXT_CLASS)) scopes.unshift(root);
   for (const scope of scopes) {
+    if (scope instanceof HTMLElement && isMarkdownSlot(scope) && scope.querySelector(`.${TREE_CLASS}`) !== null) {
+      repaintSlot(scope);
+      linked += queryAll(scope, `.${WORKSPACE_MENTION_CLASS}`).length;
+      continue;
+    }
     unlinkScope(scope);
     linked += linkScope(scope, targets);
   }

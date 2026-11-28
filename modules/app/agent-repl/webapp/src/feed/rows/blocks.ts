@@ -17,7 +17,7 @@ import { collapsedThumbnail } from "../../bubble/collapsed-thumbnail.js";
 import { requireCase, requireMessage, unreachableArm } from "../../rpc/strict.js";
 import { createLogger } from "../../log.js";
 import { MENTION_TEXT_CLASS, linkWorkspaceMentionsInText } from "../workspace-mentions.js";
-import { markdownSlot, proseCharacters, proseSource, type SlotMark } from "../../bubble/body.js";
+import { markdownSlot, measureSlotPiecesMarked, proseCharacters, proseSource, type SlotMark } from "../../bubble/body.js";
 import { BUBBLE_QUOTE_CLASS, QUOTE_MARKER_CLASS, QUOTE_PARTS_CLASS } from "../../bubble/quote.js";
 import { codeBlockHtml } from "../../code-block.js";
 import { bubbleCopyControl } from "../../bubble/copy-room.js";
@@ -60,11 +60,13 @@ export function drawFeedTextBlock(block: FeedTextBlock, mark?: SlotMark): HTMLEl
     mark?.(rendered);
     linkWorkspaceMentionsInText(rendered);
   };
-  return markdownSlot(
+  const slot = markdownSlot(
     `prompt-block prompt-block-text ${MENTION_TEXT_CLASS}`,
     requireMessage(block.prose, "FeedTextBlock.prose"),
     linked,
   );
+  measureSlotPiecesMarked(slot, linkWorkspaceMentionsInText);
+  return slot;
 }
 
 /**

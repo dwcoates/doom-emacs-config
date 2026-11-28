@@ -30,6 +30,10 @@ import {
   watchWorkspaceMentions,
 } from "../../src/feed/workspace-mentions.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
+import { markdownSlot, measureSlotPiecesMarked } from "../../src/bubble/body.js";
+import { drawBubble } from "../../src/bubble/draw.js";
+import { installTreeLayout } from "../tree-layout.js";
+import { servedProse } from "../prose.js";
 import { scriptedAppContext } from "../rpc/app-context.js";
 import { captureLogRecords, forwardedRecord, forwardedRecords } from "../log-capture.js";
 import { RecordingSink, WORKSPACE } from "./harness.js";
@@ -247,6 +251,28 @@ describe("applyMentionTargets", () => {
     // ASSERT
     expect(mentions(root)).toEqual(["beta=ws-beta"]);
     expect(root.textContent).toContain("alpha and beta");
+  });
+
+  it("repaints a markdown slot holding a tree, its pieces measured with the new targets", () => {
+    // ARRANGE — a drawn response slot whose tree holds `beta` as code.
+    const layout = installTreeLayout();
+    const measuredLinked: boolean[] = [];
+    const slot = markdownSlot(`response-prose ${MENTION_TEXT_CLASS}`, servedProse("1 🌳 Root\n└── 1.1 See `beta` here"), linkWorkspaceMentionsInText);
+    measureSlotPiecesMarked(slot, (probe) => {
+      linkWorkspaceMentionsInText(probe);
+      measuredLinked.push(probe.querySelector(`.${WORKSPACE_MENTION_CLASS}`) !== null);
+    });
+    const { bubble } = drawBubble({ role: "response", variant: "response", content: [slot], capLines: "feed" });
+    const column = document.createElement("div");
+    column.append(bubble);
+    document.body.append(column);
+    const live = bubble.querySelector<HTMLElement>(`.${MENTION_TEXT_CLASS}`);
+    measuredLinked.length = 0;
+    // ACT
+    applyMentionTargets(targets("beta"), () => (live === null ? [] : [live]));
+    layout.uninstall();
+    // ASSERT — the repaint measured the mention and drew it.
+    expect([measuredLinked.includes(true), live === null ? [] : mentions(live)]).toEqual([true, ["beta=ws-beta"]]);
   });
 
   it("records the change with how many mentions it linked", async () => {

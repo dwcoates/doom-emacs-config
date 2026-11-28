@@ -88,6 +88,7 @@ import {
 } from "../../bubble/draw.js";
 import {
   markdownSlot,
+  measureSlotPiecesMarked,
   offerShellRuns,
   proseCharacters,
   proseSource,
@@ -282,6 +283,7 @@ export function drawFeedResponse(u: FeedResponse, rc: RowContext): HTMLElement {
     markComposerEntry(rendered, rowId);
     markRevealedNode(rendered, rowId);
   });
+  measureSlotPiecesMarked(prose, linkWorkspaceMentionsInText);
   // A RESPONSE'S SHELL BLOCK CAN BE RUN, and only a response's (run-control.ts).
   offerShellRuns(prose);
   if (copy !== undefined) reserveCopyRoom([prose]);
