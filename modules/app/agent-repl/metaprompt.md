@@ -341,6 +341,19 @@
   - So a reader always sees what the workspace is doing now, beside what it did before.
 - The verb and its flags are `/agent-repl-workspaces`'.
 
+## Workspace activity
+
+### Before ending a turn whose response is a tree, the workspace sets its activity
+
+- The workspace's activity is its summary at turn resolution: one short sentence saying what the turn just finished did.
+  - Its parent's expanded footer draws it on the workspace's child row, so the parent sees what each open child just did without opening it.
+  - It is the agent's own words, never derived by the daemon, and it stands until the next one replaces it.
+- Before ending every turn whose response is a TLDR tree, the workspace sets its activity, without asking.
+  - It is set as the turn's last tool call, once the turn's work is done, so it describes the whole turn.
+  - It says what the turn did in the past tense, such as "Moved the footer's stall detail into its own row.".
+- A turn whose response is short plain prose sets no activity, so the activity always names the last turn that did substantial work.
+- The verb and its flags are `/agent-repl-workspaces`'.
+
 ## Workspace links
 
 ### Every link the workspace's task is about, or that its work creates, is stored as one of its links
