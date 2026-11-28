@@ -71,6 +71,10 @@ describe("the status mark", () => {
     expect(GLYPH_IMAGES.merge).toContain('fill="currentColor"');
   });
 
+  it("draws the exchange picture in currentColor, so the tone or the ink colors it", () => {
+    expect(GLYPH_IMAGES.exchange).toContain('fill="currentColor"');
+  });
+
   it.each([...Object.values(MERGE_GLYPHS), ...Object.values(GATE_GLYPHS), "target"])(
     "has a picture for the shared glyph name %s",
     (name) => {
@@ -129,13 +133,15 @@ describe("the status mark", () => {
     expect(rosterArmMark("degraded")).toEqual({ toneClass: "tone-turquoise", glyph: "dot", image: "", ink: undefined, motion: "still" });
   });
 
-  // ONE MERGE GLYPH (owner ruling, 2026-10-13): its ink and motion say which arm.
+  // THE MERGE GLYPH (owner ruling, 2026-10-13): its ink and motion say which
+  // arm, and an active merge draws the exchange arrows (owner request,
+  // 2026-11-27).
   it("draws a queued merge as the still purple merge glyph", () => {
     expect(rosterArmMark("mergeQueued")).toEqual({ toneClass: "tone-purple", glyph: "merge", image: GLYPH_IMAGES.merge, ink: undefined, motion: "still" });
   });
 
-  it("draws a running merge as the breathing purple merge glyph", () => {
-    expect(rosterArmMark("merging")).toEqual({ toneClass: "tone-purple", glyph: "merge", image: GLYPH_IMAGES.merge, ink: undefined, motion: "breathes" });
+  it("draws a running merge as the breathing purple exchange glyph", () => {
+    expect(rosterArmMark("merging")).toEqual({ toneClass: "tone-purple", glyph: "exchange", image: GLYPH_IMAGES.exchange, ink: undefined, motion: "breathes" });
   });
 
   it("draws a failed merge as a green workspace with a red merge glyph", () => {
@@ -232,12 +238,12 @@ describe("a row's mark with its merge-turn marker", () => {
   });
 
   it("outranks a working one-shot's target", () => {
-    expect(rosterRowMark("thinking", { ...MERGE_TURN, oneShot: true }).glyph).toBe("merge");
+    expect(rosterRowMark("thinking", { ...MERGE_TURN, oneShot: true }).glyph).toBe("exchange");
   });
 
   it("inks the merge-turn glyph amber under a paused queue and keeps the turn's breath", () => {
     const mark = rosterRowMark("thinking", { ...MERGE_TURN, mergePaused: true });
-    expect([mark.glyph, mark.ink, mark.motion]).toEqual(["merge", renderColors.paused_merge_mark.ink, "breathes"]);
+    expect([mark.glyph, mark.ink, mark.motion]).toEqual(["exchange", renderColors.paused_merge_mark.ink, "breathes"]);
   });
 });
 

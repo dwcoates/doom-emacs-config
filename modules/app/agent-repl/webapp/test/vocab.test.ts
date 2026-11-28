@@ -287,7 +287,7 @@ describe("pausedMergeMark", () => {
 describe("mergeGlyph", () => {
   const cases: ReadonlyArray<[string, string]> = [
     ["mergeQueued", "merge"],
-    ["merging", "merge"],
+    ["merging", "exchange"],
     ["mergeFailed", "merge"],
     ["merged", "merge"],
   ];

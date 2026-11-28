@@ -204,8 +204,17 @@ describe("the status mark", () => {
     expect(mark.getAttribute("data-glyph")).toBe("dot");
   });
 
-  it.each(["mergeQueued", "merging", "mergeFailed", "merged"] as const)(
-    "draws %s as the one merge glyph in a glyph box",
+  it("draws an active merge as the exchange glyph in a glyph box", () => {
+    const mark = drawStatusMark("merging", "R.status", NO_MARKERS);
+    expect([mark.getAttribute("data-glyph"), mark.classList.contains("st-glyph"), mark.innerHTML]).toEqual([
+      "exchange",
+      true,
+      drawnPicture("exchange"),
+    ]);
+  });
+
+  it.each(["mergeQueued", "mergeFailed", "merged"] as const)(
+    "draws %s as the merge glyph in a glyph box",
     (arm) => {
       const mark = drawStatusMark(arm, "R.status", NO_MARKERS);
       expect([mark.getAttribute("data-glyph"), mark.classList.contains("st-glyph"), mark.innerHTML]).toEqual([
@@ -2924,14 +2933,14 @@ describe("the merge-paused marker", () => {
 });
 
 describe("a row carrying the merge-turn marker", () => {
-  it("draws the purple merge glyph on a thinking row whose name keeps the turn's red and breath", () => {
+  it("draws the purple exchange glyph on a thinking row whose name keeps the turn's red and breath", () => {
     const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} }, mergeTurn: true }), sidebarContext(), "R");
     expect([
       dotOf(drawn).getAttribute("data-glyph"),
       dotOf(drawn).classList.contains("ink-purple"),
       drawn.classList.contains("tone-red"),
       nameOf(drawn).classList.contains("breathes"),
-    ]).toEqual(["merge", true, true, true]);
+    ]).toEqual(["exchange", true, true, true]);
   });
 
   it("answers true for a merge-turn marker that is there", () => {

@@ -253,9 +253,10 @@ export function topbarTone(tone: string): Color {
 /**
  * The glyph NAME a merge arm reports itself with.
  *
- * Every merge arm draws the one shared NAME ("merge", owner ruling
- * 2026-10-13); its ink and its motion say which arm it is, and which
- * character or CSS shape draws it is the surface's own business.
+ * Every merge arm draws the shared NAME "merge" (owner ruling 2026-10-13)
+ * but an active merge, which draws "exchange"; its ink and its motion say
+ * which arm it is, and which character or CSS shape draws it is the
+ * surface's own business.
  */
 export function mergeGlyph(arm: string): string {
   const name = MERGE_GLYPHS[protoArmName(arm)];
