@@ -3,7 +3,19 @@
  * them. Their use on the real stylesheet is `rules/stylesheet-text.test.ts`.
  */
 import { describe, expect, it } from "vitest";
-import { isOwnRule, keyframesOf, mediaBlocksOf, rulesOf } from "./css-text.js";
+import { isOwnRule, keyframesOf, mediaBlocksOf, rulesOf, selectorListOf } from "./css-text.js";
+
+describe("selectorListOf", () => {
+  it.each([
+    { name: "reads one selector alone", list: " .a > .b ", want: [".a > .b"] },
+    { name: "splits at each top-level comma", list: ".a, .b ,.c", want: [".a", ".b", ".c"] },
+    { name: "keeps a nested comma in its selector", list: ":is(#a, .b) .c:not(.d, .e), .f", want: [":is(#a, .b) .c:not(.d, .e)", ".f"] },
+    { name: "drops empty selectors", list: ".a,, ", want: [".a"] },
+  ])("$name", ({ list, want }) => {
+    // Act / Assert
+    expect(selectorListOf(list)).toEqual(want);
+  });
+});
 
 describe("rulesOf", () => {
   it.each([
@@ -19,6 +31,11 @@ describe("rulesOf", () => {
       name: "splits a selector list into its trimmed selectors",
       css: ".a ,\n .b > .c { display: none; }",
       want: [{ selectors: [".a", ".b > .c"], declarations: " display: none; " }],
+    },
+    {
+      name: "keeps a functional pseudo-class's comma inside its one selector",
+      css: ":is(#a, .b) .c, .d { display: none; }",
+      want: [{ selectors: [":is(#a, .b) .c", ".d"], declarations: " display: none; " }],
     },
     {
       name: "never credits a rule with a selector its preceding comment names",
