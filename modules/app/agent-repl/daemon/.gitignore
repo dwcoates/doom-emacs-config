@@ -3,9 +3,12 @@
 bin/
 
 # Build output of a bare `go build ./cmd/agent-repld` run from this
-# directory, which drops the binary here rather than in bin/. Same
-# platform-specific artifact, equally never committed.
+# directory, which drops the binary here rather than in bin/, and of the
+# auxiliary services' (./cmd/agent-repl-wifi, ./cmd/agent-repl-watcher). Same
+# platform-specific artifacts, equally never committed.
 /agent-repld
+/agent-repl-wifi
+/agent-repl-watcher
 
 # Build output of a bare `go build` run inside a package directory, which
 # names the binary after that directory and drops it there: the daemon from
@@ -13,5 +16,7 @@ bin/
 # integration harness builds its own into a temporary directory). All
 # platform-specific artifacts, never committed.
 /cmd/agent-repld/agent-repld
+/cmd/agent-repl-wifi/agent-repl-wifi
+/cmd/agent-repl-watcher/agent-repl-watcher
 /fakeshim
 /integration/fakeshim/fakeshim
