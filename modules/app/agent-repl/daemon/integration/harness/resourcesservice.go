@@ -1,12 +1,10 @@
 package harness
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"agent-repld/integration/fakegit"
 )
@@ -45,16 +43,15 @@ func ResourcesSocketFor(stateDir string) string {
 }
 
 // resourcesEnv is the Resource Manager's own environment over the daemon's
-// fixture, beyond the host's (serviceOnSocketEnv): the state root, the lock directory its build report and sweep locks
-// go to, the debug level the suite asserts, the daemon's HOME and PATH with
-// the scripted git first, the git fixture file, and last the knobs the test
-// set (EXTRA), so a test's knob beats every default above it.
+// fixture, beyond the host's (serviceOnSocketEnv): the state root, the lock
+// directory its build report and sweep locks go to, the debug level the
+// suite asserts (debugLogEnv), the git fixture file, the daemon's HOME and
+// PATH with the scripted git first, and last the knobs the test set (EXTRA),
+// so a test's knob beats every default above it.
 func resourcesEnv(d *Daemon, home, fakeBin string, extra []string) []string {
-	env := append([]string(nil),
-		"AGENT_REPL_STATE_DIR="+d.StateDir,
-		"AGENT_REPL_LOCK_DIR="+d.LockDir,
-		"AGENT_REPL_LOG_LEVEL=debug",
-		fmt.Sprintf("AGENT_REPL_LOG_LEVEL_UNTIL=%d", time.Now().Add(5*time.Minute).Unix()),
+	env := []string{"AGENT_REPL_STATE_DIR=" + d.StateDir, "AGENT_REPL_LOCK_DIR=" + d.LockDir}
+	env = append(env, debugLogEnv()...)
+	env = append(env,
 		fakegit.EnvStateFile+"="+d.Git.StateFile,
 		"HOME="+home,
 		"PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"),

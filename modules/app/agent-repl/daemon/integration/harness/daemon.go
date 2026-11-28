@@ -997,12 +997,6 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 
 	env := append(os.Environ(),
 		"AGENT_REPL_STATE_DIR="+d.StateDir,
-		// The integration suite asserts debug request and transition records.
-		// Production's empty setting is info; the suite states debug explicitly,
-		// and, debug being a window rather than a standing level
-		// (proto/vocab/log-level-window.json), for the longest window there is.
-		"AGENT_REPL_LOG_LEVEL=debug",
-		fmt.Sprintf("AGENT_REPL_LOG_LEVEL_UNTIL=%d", time.Now().Add(5*time.Minute).Unix()),
 		"AGENT_REPL_FORBID_VENDOR_CALLS=1",
 		// The state database is thrown away with the test: no forced flushes.
 		wsm.EnvTestUnsyncedWrites+"=1",
@@ -1035,6 +1029,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"HOME="+root,
 		"PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"),
 	)
+	env = append(env, debugLogEnv()...)
 	if d.Launcher != nil {
 		env = append(env, "AGENT_REPL_LAUNCHER_SOCKET="+d.Launcher.Socket)
 	}
@@ -2848,4 +2843,16 @@ func (r *peersByRoot) others(d *Daemon) []*Daemon {
 		}
 	}
 	return out
+}
+
+// debugLogEnv is the log level every process the harness starts runs at. The
+// integration suite asserts debug request and transition records.
+// Production's empty setting is info; the suite states debug explicitly, and,
+// debug being a window rather than a standing level
+// (proto/vocab/log-level-window.json), for the longest window there is.
+func debugLogEnv() []string {
+	return []string{
+		"AGENT_REPL_LOG_LEVEL=debug",
+		fmt.Sprintf("AGENT_REPL_LOG_LEVEL_UNTIL=%d", time.Now().Add(5*time.Minute).Unix()),
+	}
 }
