@@ -6,6 +6,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agentrepl/logging/logsite"
 )
 
 // A WORKSPACE ENTERS THE MERGE QUEUE COMPACTED, ON SONNET (owner ruling,
@@ -42,45 +43,56 @@ const opEnqueueCompaction = "daemon.merge.enqueue_compaction"
 
 // compactForQueue compacts WS's conversation for remediation and switches its
 // session to EnqueueModel, recording the model it ran on first so a merge that
-// ends without landing restores it (restoreModel). Every failure is recorded
-// here and answered, and the request is not put in line: a merge never
-// enters the queue on the context it was meant to leave behind.
+// ends without landing restores it (restoreModel). Every failure is answered,
+// and the request is not put in line: a merge never enters the queue on the
+// context it was meant to leave behind. A failure is recorded here as an
+// error while the request stands; a withdrawn request's failure (its context
+// ended, as a deploy handover's transfer of the workspace ends it) is
+// recorded by the caller as a withdrawal, not here as an error
+// (enqueueFailed).
 func (o *orchestrator) compactForQueue(ctx context.Context, ws ids.WorkspaceID) error {
 	log := o.log(ctx, ws)
 	fields := dlog.Context{"workspace": string(ws)}
 	session, found, err := o.deps.DB.Session(ctx, ws)
 	if err != nil {
-		log.Error(opEnqueueCompaction, "could not read the session whose merge enters the queue; it is not compacted", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("could not read the session whose merge enters the queue; it is not compacted"), fields, err)
 	}
 	// THE FINISH WAS ASKED FROM A TURN, so a session stands; one missing is
 	// a defect in what recorded the request.
 	if !found {
 		err := fmt.Errorf("merge: %s finished with no session recorded", ws)
-		log.Error(opEnqueueCompaction, "the workspace whose merge enters the queue has no session; it is not compacted", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("the workspace whose merge enters the queue has no session; it is not compacted"), fields, err)
 	}
 	fields["model"] = session.Model
 	if err := o.deps.DB.HoldMergeRestoreModel(ctx, ws, session.Model); err != nil {
-		log.Error(opEnqueueCompaction, "could not record the model the workspace returns to; it is not compacted", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("could not record the model the workspace returns to; it is not compacted"), fields, err)
 	}
 	instructions, err := o.deps.Briefs(BriefEnqueueCompaction, nil)
 	if err != nil {
-		log.Error(opEnqueueCompaction, "could not compose the compaction's instructions; it is not compacted", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("could not compose the compaction's instructions; it is not compacted"), fields, err)
 	}
 	if err := o.deps.CompactForQueue(ctx, ws, instructions); err != nil {
-		log.Error(opEnqueueCompaction, "the compaction of the workspace whose merge enters the queue did not complete; the merge is not put in line", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("the compaction of the workspace whose merge enters the queue did not complete; the merge is not put in line"), fields, err)
 	}
 	fields["switched_to"] = EnqueueModel
 	if err := o.deps.SetModel(ctx, ws, EnqueueModel); err != nil {
-		log.Error(opEnqueueCompaction, "could not switch the compacted workspace's model; the merge is not put in line", withField(fields, "error", err.Error()))
-		return err
+		return o.enqueueFailed(ctx, log, logsite.Msg("could not switch the compacted workspace's model; the merge is not put in line"), fields, err)
 	}
 	log.Info(opEnqueueCompaction, "compacted the workspace and switched its model; its merge goes in line", fields)
 	return nil
+}
+
+// enqueueFailed records ERR, a failure of a compactForQueue step, at ERROR
+// under opEnqueueCompaction with MESSAGE (the caller's own logsite.Msg, so
+// each record keeps the caller's site), FIELDS and the error, and answers
+// it. When CTX has ended the request was withdrawn mid-compaction: nothing is
+// recorded here, since the caller's withdrawal record is the one record of
+// that designed outcome, and the error is still answered.
+func (o *orchestrator) enqueueFailed(ctx context.Context, log dlog.Logger, message logsite.Message, fields dlog.Context, err error) error {
+	if ctx.Err() == nil {
+		log.Log(dlog.LevelError, opEnqueueCompaction, message, withField(fields, "error", err.Error()))
+	}
+	return err
 }
 
 // restoreModel switches WS's session back to the model it ran on before its
