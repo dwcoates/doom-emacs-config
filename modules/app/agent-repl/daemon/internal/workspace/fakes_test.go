@@ -5218,6 +5218,10 @@ type fakeNetwork struct {
 	verdict    netstate.Verdict
 	classified []string
 	restored   chan struct{}
+	// standing is the outage already standing before any call is made
+	// (outage), which Standing answers; down alone is only what a failed call
+	// is classified as.
+	standing bool
 }
 
 func newFakeNetwork() *fakeNetwork { return &fakeNetwork{restored: make(chan struct{})} }
@@ -5227,6 +5231,14 @@ func (n *fakeNetwork) Classify(_ context.Context, words string) netstate.Verdict
 	defer n.mu.Unlock()
 	n.classified = append(n.classified, words)
 	return n.verdict
+}
+
+// Standing answers the standing outage without classifying anything, as
+// netstate.Monitor's does: no classification is recorded.
+func (n *fakeNetwork) Standing() (netstate.Verdict, bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.verdict, n.standing
 }
 
 // Restored answers the latch, closed already while the network is up, as
@@ -5258,11 +5270,21 @@ func (n *fakeNetwork) down(evidence netstate.Evidence) {
 	n.verdict = netstate.Verdict{Network: true, Evidence: evidence, Detail: "the network is down"}
 }
 
+// outage makes the network down before any call is made: Standing says so, as
+// do the classifications.
+func (n *fakeNetwork) outage(evidence netstate.Evidence) {
+	n.down(evidence)
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.standing = true
+}
+
 // restore says the network is back: the latch closes, the next one is armed,
 // and classifications say it is up.
 func (n *fakeNetwork) restore() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.standing = false
 	n.verdict = netstate.Verdict{}
 	close(n.restored)
 	n.restored = make(chan struct{})

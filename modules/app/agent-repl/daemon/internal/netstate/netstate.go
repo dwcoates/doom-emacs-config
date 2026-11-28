@@ -65,6 +65,9 @@ const (
 	// EvidenceReachabilityCheck is the daemon's own probe failing to reach
 	// the API.
 	EvidenceReachabilityCheck Evidence = "reachability_check"
+	// EvidenceOutageStanding is an outage already standing when the work was
+	// about to start (Standing): nothing was tried against the network.
+	EvidenceOutageStanding Evidence = "outage_standing"
 )
 
 // Verdict is Classify's answer.
@@ -243,6 +246,23 @@ func (m *Monitor) Restored() <-chan struct{} {
 		return done
 	}
 	return m.restored.Changed()
+}
+
+// Standing answers whether an outage is already standing, with the verdict
+// that says so: a network_unreachable fault's evidence while one stands,
+// otherwise EvidenceOutageStanding for an outage the daemon observed. It asks
+// nothing of the network, so work that would need it is held BEFORE it is
+// tried, rather than after it fails into the outage.
+func (m *Monitor) Standing() (Verdict, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.faults) > 0 {
+		return Verdict{Network: true, Evidence: EvidenceFaultOpen, Detail: "a network_unreachable fault stands"}, true
+	}
+	if m.observed {
+		return Verdict{Network: true, Evidence: EvidenceOutageStanding, Detail: "an outage the daemon observed stands"}, true
+	}
+	return Verdict{}, false
 }
 
 // Classify decides whether a failure whose own account is WORDS was the

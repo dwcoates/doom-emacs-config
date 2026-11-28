@@ -114,6 +114,16 @@ func (v *verbs) mintName(ctx context.Context, log dlog.Logger, repoDir, prompt, 
 		}
 	}
 
+	// A CREATE ASKED FOR DURING A STANDING OUTAGE IS HELD AT ONCE, before the
+	// naming call is made: the call would only fail into the outage, and the
+	// held create resumes from here when the network is restored.
+	if verdict, down := v.deps.Network.Standing(); down {
+		log.Info(opNaming, "the network is down, so the create waits for it before the naming call is made", dlog.Context{
+			"cause": NamingCauseNetwork, "evidence": string(verdict.Evidence), "evidence_detail": verdict.Detail,
+		})
+		return "", &namingNetworkError{verdict: verdict, cause: NamingCauseNetwork}
+	}
+
 	configDir := ""
 	if v.deps.Accounts != nil {
 		configDir = v.deps.Accounts.ConfigDirFor(repoDir)
