@@ -196,7 +196,7 @@ Which core protos each candidate's closure pulls in today, from `go list -deps` 
 | `procmetrics`, `webfootprint`, `login` (landed as the Login service), `gnsclient` | none |
 | `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others |
 | `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` (before it moved: now `chessboard.v1` alone) |
-| `newsdigest` | `agentrepl.v1`, `frontend.v1` and others |
+| `newsdigest` | none since 2026-11-27 (it was `agentrepl.v1`, `frontend.v1` and others) |
 | `slackwatch`, `prwatch` | nearly every core package, through `merge` and `prompthandler` |
 
 ### 5.1 Resource Manager (`resourcemanager.v1`)
@@ -239,6 +239,14 @@ LANDED 2026-11-27 as `daemon/cmd/agent-repl-chessboard` (`com.agentrepl.chessboa
 - Its closure imports only `chessboard.v1`: `go list -deps ./cmd/agent-repl-chessboard | grep proto/` names `chessboard/v1` and `chessboard/v1/chessboardv1connect`.
 
 ### 5.5 News digest (`newsdigest.v1`)
+
+Landed 2026-11-27 as `daemon/cmd/agent-repl-newsdigest` (record: `docs/protobuf-design/news-digest-service.md`; wiring: `daemon/AGENTS.md`, "The news digest is its own service").
+Its closure holds `newsdigest.v1` alone. Settled where the plan was open:
+
+- The service needs no host service: nothing it does reaches the daemon.
+- The daemon states the header's Agent SDK version when it translates the digest, since only the daemon holds the shim's report.
+- Its state is `<state root>/news-digest.db`, filled once, read-only, from the daemon's `news_digest*` tables at the service's first start.
+- `internal/headless` became free of core protos (`internal/vendorcall`) so the service reuses it; the digest's model calls are no longer in the daemon's vendor spend series.
 
 - Holds `newsdigest`: the daily fetch, the Sonnet condensing, and its durable cadence, which moves into its own SQLite file.
 - Its API: a stream of the current digest, which the daemon translates into `frontend.v1.NewsDigestOverlay`, and the dismissal, passed through.

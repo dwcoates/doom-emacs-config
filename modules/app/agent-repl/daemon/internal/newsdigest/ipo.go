@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"agent-repld/internal/headless"
 	"agent-repld/internal/prompts"
@@ -48,7 +48,7 @@ type ipoAnswerGuess struct {
 // ipoOutlook asks the model, searching the web, for each company's IPO guess
 // as of today, handing it the previous digest's outlook so a guess moves only
 // when the reporting does. Every failure is a *ModelFailedError.
-func (c condenser) ipoOutlook(ctx context.Context, today time.Time, prior *frontendv1.NewsDigestIpoOutlook) (*frontendv1.NewsDigestIpoOutlook, error) {
+func (c condenser) ipoOutlook(ctx context.Context, today time.Time, prior *newsdigestv1.DigestIpoOutlook) (*newsdigestv1.DigestIpoOutlook, error) {
 	brief, err := prompts.Load(c.promptsDir, IpoBrief)
 	if err != nil {
 		return nil, &ModelFailedError{Reason: "the IPO outlook's brief could not be read: " + err.Error()}
@@ -81,13 +81,13 @@ func (c condenser) ipoOutlook(ctx context.Context, today time.Time, prior *front
 
 // renderPriorIpo tells the model the previous digest's outlook, or that there
 // is none.
-func renderPriorIpo(prior *frontendv1.NewsDigestIpoOutlook) string {
+func renderPriorIpo(prior *newsdigestv1.DigestIpoOutlook) string {
 	if prior == nil {
 		return "No earlier outlook exists: this is the first."
 	}
 	var b strings.Builder
 	b.WriteString("The previous digest's outlook is below. Keep a guess unless newer reporting moves it, and say in the basis what moved it when it does:\n")
-	for _, g := range []*frontendv1.NewsDigestIpoGuess{prior.GetAnthropic(), prior.GetOpenai()} {
+	for _, g := range []*newsdigestv1.DigestIpoGuess{prior.GetAnthropic(), prior.GetOpenai()} {
 		b.WriteString(fmt.Sprintf("\n- company: %s\n  estimate: %s\n  basis: %s\n",
 			g.GetCompany().GetText(), g.GetEstimate().GetText(), g.GetBasis().GetText()))
 		for _, link := range g.GetLinks() {
@@ -103,7 +103,7 @@ func renderPriorIpo(prior *frontendv1.NewsDigestIpoOutlook) string {
 // answer. The links come from the model's own search, so they are checked for
 // shape, not against a set. The one leniency is a single enclosing markdown
 // code fence.
-func parseIpoAnswer(text string) (*frontendv1.NewsDigestIpoOutlook, error) {
+func parseIpoAnswer(text string) (*newsdigestv1.DigestIpoOutlook, error) {
 	var a ipoAnswer
 	if err := decodeAnswer(text, &a); err != nil {
 		return nil, err
@@ -116,8 +116,8 @@ func parseIpoAnswer(text string) (*frontendv1.NewsDigestIpoOutlook, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &frontendv1.NewsDigestIpoOutlook{
-		Heading:   &frontendv1.NewsDigestSectionHeading{Text: ipoHeading},
+	return &newsdigestv1.DigestIpoOutlook{
+		Heading:   &newsdigestv1.DigestSectionHeading{Text: ipoHeading},
 		Anthropic: anthropic,
 		Openai:    openai,
 	}, nil
@@ -125,7 +125,7 @@ func parseIpoAnswer(text string) (*frontendv1.NewsDigestIpoOutlook, error) {
 
 // validIpoGuess converts one company's answered guess, refusing one that is
 // absent or not whole. company names it, in the refusal and on the wire.
-func validIpoGuess(company string, g *ipoAnswerGuess) (*frontendv1.NewsDigestIpoGuess, error) {
+func validIpoGuess(company string, g *ipoAnswerGuess) (*newsdigestv1.DigestIpoGuess, error) {
 	if g == nil {
 		return nil, fmt.Errorf("the answer carries no %s guess", company)
 	}
@@ -140,10 +140,10 @@ func validIpoGuess(company string, g *ipoAnswerGuess) (*frontendv1.NewsDigestIpo
 	case len(g.Links) == 0:
 		return nil, fmt.Errorf("the %s guess links to no source", company)
 	}
-	guess := &frontendv1.NewsDigestIpoGuess{
-		Company:  &frontendv1.NewsDigestIpoCompany{Text: company},
-		Estimate: &frontendv1.NewsDigestIpoEstimate{Text: estimate},
-		Basis:    &frontendv1.NewsDigestIpoBasis{Text: basis},
+	guess := &newsdigestv1.DigestIpoGuess{
+		Company:  &newsdigestv1.DigestIpoCompany{Text: company},
+		Estimate: &newsdigestv1.DigestIpoEstimate{Text: estimate},
+		Basis:    &newsdigestv1.DigestIpoBasis{Text: basis},
 	}
 	for _, l := range g.Links {
 		link, err := validLink(l)
@@ -158,10 +158,10 @@ func validIpoGuess(company string, g *ipoAnswerGuess) (*frontendv1.NewsDigestIpo
 // checkStoredIpo refuses a stored outlook that is not whole: both guesses,
 // each with its estimate, basis and links. A digest made before the outlook
 // existed carries none, which is not this function's to judge.
-func checkStoredIpo(ipo *frontendv1.NewsDigestIpoOutlook) error {
+func checkStoredIpo(ipo *newsdigestv1.DigestIpoOutlook) error {
 	for _, g := range []struct {
 		company string
-		guess   *frontendv1.NewsDigestIpoGuess
+		guess   *newsdigestv1.DigestIpoGuess
 	}{{ipoAnthropic, ipo.GetAnthropic()}, {ipoOpenAI, ipo.GetOpenai()}} {
 		switch {
 		case g.guess == nil:

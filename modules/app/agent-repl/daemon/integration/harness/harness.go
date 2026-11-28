@@ -87,6 +87,7 @@ var (
 	wifiBinary       string
 	loginBinary      string
 	chessboardBinary string
+	newsDigestBinary string
 	buildErr         error
 	// checkoutRepo is the real repository root every daemon's own pinned
 	// checkout is laid from (newDaemonCheckout); runPinned sets it once.
@@ -222,6 +223,10 @@ func mainIn(m *testing.M, module, root string) int {
 		// (chessboardservice.go): a real one with no checkout to resolve,
 		// never the owner's.
 		{&chessboardBinary, "agent-repl-chessboard", "./cmd/agent-repl-chessboard", "", false, nil},
+		// THE NEWS DIGEST SERVICE EVERY DAEMON'S DIGEST COMES FROM
+		// (newsdigestservice.go): a real one over the test's own sources, never
+		// the owner's.
+		{&newsDigestBinary, "agent-repl-newsdigest", "./cmd/agent-repl-newsdigest", "", false, nil},
 	} {
 		path, err := testenv.ProgramOr(os.Getenv, b.name, func() (string, error) {
 			d, err := binDir()
@@ -455,6 +460,15 @@ func TestServiceBinary(t testing.TB) string {
 		t.Fatal("harness: the suite's TestMain must call harness.Main")
 	}
 	return testsBinary
+}
+
+// NewsDigestServiceBinary is the built news digest service.
+func NewsDigestServiceBinary(t testing.TB) string {
+	t.Helper()
+	if newsDigestBinary == "" {
+		t.Fatal("harness: the suite's TestMain must call harness.Main")
+	}
+	return newsDigestBinary
 }
 
 // WifiServiceBinary is the built persistent-wifi service.

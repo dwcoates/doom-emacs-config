@@ -6,15 +6,14 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 )
 
 // dismissReq is a DismissNewsDigest request naming id.
-func dismissReq(id string) *agentreplv1.DismissNewsDigestRequest {
-	return &agentreplv1.DismissNewsDigestRequest{Id: &frontendv1.NewsDigestId{Value: id}}
+func dismissReq(id string) *newsdigestv1.DismissDigestRequest {
+	return &newsdigestv1.DismissDigestRequest{Id: &newsdigestv1.DigestId{Value: id}}
 }
 
 func TestRepublishPublishesTheStandingDigest(t *testing.T) {
@@ -90,25 +89,25 @@ func TestRepublishRefusesAStoredDigestThatDoesNotDecode(t *testing.T) {
 func TestDecodeStandingRefusesAnIncompleteOverlay(t *testing.T) {
 	tests := []struct {
 		name    string
-		overlay *frontendv1.NewsDigestOverlay
+		overlay *newsdigestv1.DigestOverlay
 	}{
-		{name: "no id", overlay: &frontendv1.NewsDigestOverlay{}},
-		{name: "a section with no kind", overlay: &frontendv1.NewsDigestOverlay{
-			Id:       &frontendv1.NewsDigestId{Value: "d"},
-			Sections: []*frontendv1.NewsDigestSection{{Items: []*frontendv1.NewsDigestItem{{}}}},
+		{name: "no id", overlay: &newsdigestv1.DigestOverlay{}},
+		{name: "a section with no kind", overlay: &newsdigestv1.DigestOverlay{
+			Id:       &newsdigestv1.DigestId{Value: "d"},
+			Sections: []*newsdigestv1.DigestSection{{Items: []*newsdigestv1.DigestItem{{}}}},
 		}},
-		{name: "a section with no items", overlay: &frontendv1.NewsDigestOverlay{
-			Id:       &frontendv1.NewsDigestId{Value: "d"},
-			Sections: []*frontendv1.NewsDigestSection{{Kind: kinds[0].arm()}},
+		{name: "a section with no items", overlay: &newsdigestv1.DigestOverlay{
+			Id:       &newsdigestv1.DigestId{Value: "d"},
+			Sections: []*newsdigestv1.DigestSection{{Kind: kinds[0].arm()}},
 		}},
-		{name: "a week with no outcome", overlay: &frontendv1.NewsDigestOverlay{
-			Id:   &frontendv1.NewsDigestId{Value: "d"},
-			Week: &frontendv1.NewsDigestWeek{Heading: &frontendv1.NewsDigestSectionHeading{Text: "Since last week"}},
+		{name: "a week with no outcome", overlay: &newsdigestv1.DigestOverlay{
+			Id:   &newsdigestv1.DigestId{Value: "d"},
+			Week: &newsdigestv1.DigestWeek{Heading: &newsdigestv1.DigestSectionHeading{Text: "Since last week"}},
 		}},
-		{name: "a week of no risks", overlay: &frontendv1.NewsDigestOverlay{
-			Id: &frontendv1.NewsDigestId{Value: "d"},
-			Week: &frontendv1.NewsDigestWeek{Outcome: &frontendv1.NewsDigestWeek_Risks{
-				Risks: &frontendv1.NewsDigestWeekRisks{},
+		{name: "a week of no risks", overlay: &newsdigestv1.DigestOverlay{
+			Id: &newsdigestv1.DigestId{Value: "d"},
+			Week: &newsdigestv1.DigestWeek{Outcome: &newsdigestv1.DigestWeek_Risks{
+				Risks: &newsdigestv1.DigestWeekRisks{},
 			}},
 		}},
 	}

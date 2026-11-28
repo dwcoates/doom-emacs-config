@@ -96,7 +96,7 @@ make_tree() {
              "$root/proto/helpers/go" \
              "$root/webapp/src" "$root/webapp/dist" \
              "$root/tree-sitter-tldr" \
-             "$root/daemon/cmd/agent-repld" "$root/daemon/cmd/agent-repl-wifi" "$root/daemon/cmd/agent-repl-watcher" "$root/daemon/cmd/agent-repl-login" "$root/daemon/cmd/agent-repl-chessboard" "$root/daemon/bin"
+             "$root/daemon/cmd/agent-repld" "$root/daemon/cmd/agent-repl-wifi" "$root/daemon/cmd/agent-repl-watcher" "$root/daemon/cmd/agent-repl-login" "$root/daemon/cmd/agent-repl-chessboard" "$root/daemon/cmd/agent-repl-newsdigest" "$root/daemon/bin"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/build-frontend.sh"
     cp "$THIS_DIR/lib-deploy-stamp.sh" "$root/bin/lib-deploy-stamp.sh"
     cp "$THIS_DIR/lib-node-store.sh" "$root/bin/lib-node-store.sh"
@@ -111,6 +111,7 @@ make_tree() {
     echo "package main" > "$root/daemon/cmd/agent-repl-watcher/main.go"
     echo "package main" > "$root/daemon/cmd/agent-repl-login/main.go"
     echo "package main" > "$root/daemon/cmd/agent-repl-chessboard/main.go"
+    echo "package main" > "$root/daemon/cmd/agent-repl-newsdigest/main.go"
     echo "package main" > "$root/agent-shim/shim-store/main.go"
     echo "package main" > "$root/agent-shim/claude/shim-sidecar/main.go"
     echo "package main" > "$root/agent-shim/shim-lock/main.go"
@@ -2702,6 +2703,7 @@ build_group_staging() {
     t_out_stages_a_cache_bin_service watcher agent-repl-watcher
     t_out_stages_a_cache_bin_service login agent-repl-login
     t_out_stages_a_cache_bin_service chessboard agent-repl-chessboard
+    t_out_stages_a_cache_bin_service news-digest agent-repl-newsdigest
     t_launcher_stages_without_installing_and_installs_in_place
     t_out_writes_nothing_live
     t_in_place_fresh_fixture_builds_nothing

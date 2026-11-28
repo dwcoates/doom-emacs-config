@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/headless"
+	store "agent-repld/internal/newsdigeststore"
 	"agent-repld/internal/recordlock"
-	"agent-repld/internal/wsm"
 )
 
 func TestARefreshWithNewsStandsADigest(t *testing.T) {
@@ -79,7 +79,7 @@ func TestADigestRecordsTheRunWithItsSnapshotsAndOverlay(t *testing.T) {
 	if runs[0].Snapshots["feed"] != `["new","old"]` || runs[0].Snapshots["page"] != "Headline" {
 		t.Fatalf("snapshots = %v, want both sources' new snapshots", runs[0].Snapshots)
 	}
-	stored := &frontendv1.NewsDigestOverlay{}
+	stored := &newsdigestv1.DigestOverlay{}
 	if err := proto.Unmarshal(runs[0].Digest.Overlay, stored); err != nil || !proto.Equal(stored, latestStanding(t, d).GetShown()) {
 		t.Fatalf("the stored overlay is not the one published (%v)", err)
 	}
@@ -471,7 +471,7 @@ func TestTheNextDayMergesTheWeeksRepeatedStory(t *testing.T) {
 
 	// Assert
 	runs := w.store.recorded()
-	shown := &frontendv1.NewsDigestOverlay{}
+	shown := &newsdigestv1.DigestOverlay{}
 	if err := proto.Unmarshal(runs[len(runs)-1].Digest.Overlay, shown); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -490,7 +490,7 @@ func TestAFailedWeekMergeIsAModelFailureAndNoDigest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	w.store.kept = []wsm.NewsDigestRisk{{RunEnd: now.Add(-24 * time.Hour), Item: encoded, Reason: "R."}}
+	w.store.kept = []store.Risk{{RunEnd: now.Add(-24 * time.Hour), Item: encoded, Reason: "R."}}
 	d := w.digester()
 
 	// Act
@@ -528,39 +528,6 @@ func TestAnUnreadableWeekFailsTheRefresh(t *testing.T) {
 	}
 	if _, published := d.Topic().Latest(); published {
 		t.Fatal("a digest whose week could not be read was published")
-	}
-}
-
-func TestADigestsHeaderCarriesTheSDKVersion(t *testing.T) {
-	tests := []struct {
-		name        string
-		sdk         string
-		wantKnown   string
-		wantUnknown bool
-	}{
-		{name: "a reported version is known", sdk: "0.2.97", wantKnown: "0.2.97"},
-		{name: "no reported version is the unknown arm", sdk: "", wantUnknown: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			w := newWorld(t)
-			w.withNewFeedEntry()
-			w.runner.text = answerJSON
-			w.sdk = tt.sdk
-			d := w.digester()
-
-			// Act
-			if _, err := d.Refresh(context.Background()); err != nil {
-				t.Fatalf("Refresh: %v", err)
-			}
-
-			// Assert
-			got := latestStanding(t, d).GetShown().GetHeader().GetSdkVersion()
-			if got.GetKnown().GetVersion() != tt.wantKnown || (got.GetUnknown() != nil) != tt.wantUnknown {
-				t.Fatalf("sdk version = %v, want known %q / unknown %v", got, tt.wantKnown, tt.wantUnknown)
-			}
-		})
 	}
 }
 

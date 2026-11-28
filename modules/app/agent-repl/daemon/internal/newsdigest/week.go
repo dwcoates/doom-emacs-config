@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/headless"
+	store "agent-repld/internal/newsdigeststore"
 	"agent-repld/internal/prompts"
-	"agent-repld/internal/wsm"
 )
 
 // "Since last week": the digest of the past week's digests, holding only the
@@ -37,7 +37,7 @@ const (
 
 // riskItem is one item marked as a regression risk, with when its run ended.
 type riskItem struct {
-	item   *frontendv1.NewsDigestItem
+	item   *newsdigestv1.DigestItem
 	reason string
 	runEnd time.Time
 }
@@ -58,16 +58,16 @@ type weekInput struct {
 // ended in the past Week, and this run's, merged so each story is told once.
 // A store failure is answered as is; a merge call that fails is a
 // *ModelFailedError.
-func (d *Digester) week(ctx context.Context, in weekInput, log dlog.Logger) (*frontendv1.NewsDigestWeek, error) {
+func (d *Digester) week(ctx context.Context, in weekInput, log dlog.Logger) (*newsdigestv1.DigestWeek, error) {
 	windowStart := in.ended.Add(-Week)
-	kept, err := d.deps.Store.NewsDigestRisksSince(ctx, windowStart)
+	kept, err := d.deps.Store.RisksSince(ctx, windowStart)
 	if err != nil {
 		log.Error(opWeek, "the week's kept news digest risks could not be read", dlog.Context{"cause": err.Error()})
 		return nil, fmt.Errorf("newsdigest: read the week's risks: %w", err)
 	}
 	all := make([]riskItem, 0, len(kept)+len(in.current))
 	for i, k := range kept {
-		item := &frontendv1.NewsDigestItem{}
+		item := &newsdigestv1.DigestItem{}
 		if err := proto.Unmarshal(k.Item, item); err != nil {
 			log.Error(opWeek, "a kept news digest item did not decode", dlog.Context{
 				"run_end": k.RunEnd.Format(time.RFC3339), "index": i, "cause": err.Error(),
@@ -78,12 +78,12 @@ func (d *Digester) week(ctx context.Context, in weekInput, log dlog.Logger) (*fr
 	}
 	all = append(all, in.current...)
 
-	heading := &frontendv1.NewsDigestSectionHeading{Text: weekHeading}
+	heading := &newsdigestv1.DigestSectionHeading{Text: weekHeading}
 	if len(all) == 0 {
 		text := quietText(windowStart, in.coversFrom, in.historySince)
 		log.Info(opWeek, "nothing in the past week could regress agent-repl", dlog.Context{"text": text})
-		return &frontendv1.NewsDigestWeek{Heading: heading, Outcome: &frontendv1.NewsDigestWeek_Quiet{
-			Quiet: &frontendv1.NewsDigestWeekQuiet{Text: text},
+		return &newsdigestv1.DigestWeek{Heading: heading, Outcome: &newsdigestv1.DigestWeek_Quiet{
+			Quiet: &newsdigestv1.DigestWeekQuiet{Text: text},
 		}}, nil
 	}
 	merged, mergeCall := all, spansRuns(all)
@@ -92,16 +92,16 @@ func (d *Digester) week(ctx context.Context, in weekInput, log dlog.Logger) (*fr
 			return nil, err
 		}
 	}
-	risks := &frontendv1.NewsDigestWeekRisks{}
+	risks := &newsdigestv1.DigestWeekRisks{}
 	for _, r := range merged {
-		risks.Items = append(risks.Items, &frontendv1.NewsDigestRiskItem{
-			Item: r.item, Reason: &frontendv1.NewsDigestRiskReason{Text: r.reason},
+		risks.Items = append(risks.Items, &newsdigestv1.DigestRiskItem{
+			Item: r.item, Reason: &newsdigestv1.DigestRiskReason{Text: r.reason},
 		})
 	}
 	log.Info(opWeek, "the past week holds news that could regress agent-repl", dlog.Context{
 		"marked": len(all), "kept": len(kept), "items": len(merged), "merge_call": mergeCall,
 	})
-	return &frontendv1.NewsDigestWeek{Heading: heading, Outcome: &frontendv1.NewsDigestWeek_Risks{Risks: risks}}, nil
+	return &newsdigestv1.DigestWeek{Heading: heading, Outcome: &newsdigestv1.DigestWeek_Risks{Risks: risks}}, nil
 }
 
 // spansRuns reports whether the items come from more than one run. Items of
@@ -132,22 +132,22 @@ func quietText(windowStart, coversFrom, historySince time.Time) string {
 
 // keptHistory is what the run keeps of its digest's items: every item in the
 // digest's order with its mark, the span it covers, and the retention prune.
-func keptHistory(sections []*frontendv1.NewsDigestSection, marked risks, coversFrom, ended time.Time) (*wsm.NewsDigestHistory, error) {
-	h := &wsm.NewsDigestHistory{CoversFrom: coversFrom, KeepSince: ended.Add(-Retention)}
+func keptHistory(sections []*newsdigestv1.DigestSection, marked risks, coversFrom, ended time.Time) (*store.History, error) {
+	h := &store.History{CoversFrom: coversFrom, KeepSince: ended.Add(-Retention)}
 	for _, section := range sections {
 		for _, item := range section.GetItems() {
 			encoded, err := proto.Marshal(item)
 			if err != nil {
 				return nil, fmt.Errorf("newsdigest: encode a kept item: %w", err)
 			}
-			h.Items = append(h.Items, wsm.NewsDigestKeptItem{Item: encoded, Risk: marked[item]})
+			h.Items = append(h.Items, store.KeptItem{Item: encoded, Risk: marked[item]})
 		}
 	}
 	return h, nil
 }
 
 // markedItems are this run's items the model marked, in the digest's order.
-func markedItems(sections []*frontendv1.NewsDigestSection, marked risks, ended time.Time) []riskItem {
+func markedItems(sections []*newsdigestv1.DigestSection, marked risks, ended time.Time) []riskItem {
 	var out []riskItem
 	for _, section := range sections {
 		for _, item := range section.GetItems() {
@@ -282,9 +282,9 @@ func mergedItem(group weekGroup, members []riskItem) (riskItem, error) {
 	if err != nil {
 		return riskItem{}, err
 	}
-	item := &frontendv1.NewsDigestItem{
-		Title:   &frontendv1.NewsDigestItemTitle{Text: title},
-		Summary: &frontendv1.NewsDigestItemSummary{Text: summary},
+	item := &newsdigestv1.DigestItem{
+		Title:   &newsdigestv1.DigestItemTitle{Text: title},
+		Summary: &newsdigestv1.DigestItemSummary{Text: summary},
 	}
 	stated := map[string]bool{}
 	seen := map[string]bool{}
@@ -296,7 +296,7 @@ func mergedItem(group weekGroup, members []riskItem) (riskItem, error) {
 		for _, link := range m.item.GetLinks() {
 			if !seen[link.GetUrl()] {
 				seen[link.GetUrl()] = true
-				item.Links = append(item.Links, &frontendv1.NewsDigestLink{Label: link.GetLabel(), Url: link.GetUrl()})
+				item.Links = append(item.Links, &newsdigestv1.DigestLink{Label: link.GetLabel(), Url: link.GetUrl()})
 			}
 		}
 		if m.runEnd.After(latest) {
@@ -309,7 +309,7 @@ func mergedItem(group weekGroup, members []riskItem) (riskItem, error) {
 	case group.Effective != nil && !stated[strings.TrimSpace(*group.Effective)]:
 		return riskItem{}, fmt.Errorf("its effective date %q is none of its members'", *group.Effective)
 	case group.Effective != nil:
-		item.Effective = &frontendv1.NewsDigestItemEffective{Text: strings.TrimSpace(*group.Effective)}
+		item.Effective = &newsdigestv1.DigestItemEffective{Text: strings.TrimSpace(*group.Effective)}
 	}
 	return riskItem{item: item, reason: reason, runEnd: latest}, nil
 }

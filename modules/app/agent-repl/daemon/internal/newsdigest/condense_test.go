@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"agent-repld/internal/headless"
 	"agent-repld/internal/prompts"
@@ -209,13 +209,13 @@ func TestCondenseHandsTheModelTheStillUnreadDigest(t *testing.T) {
 	// Arrange
 	runner := &fakeRunner{text: answerJSON}
 	c := condenser{headless: runner, promptsDir: repoPromptsDir}
-	carried := []*frontendv1.NewsDigestSection{{
+	carried := []*newsdigestv1.DigestSection{{
 		Kind: kinds[3].arm(),
-		Items: []*frontendv1.NewsDigestItem{{
-			Title:     &frontendv1.NewsDigestItemTitle{Text: "Earlier item"},
-			Summary:   &frontendv1.NewsDigestItemSummary{Text: "Still unread."},
-			Effective: &frontendv1.NewsDigestItemEffective{Text: "soon"},
-			Links:     []*frontendv1.NewsDigestLink{{Label: "Earlier", Url: "https://fixture.test/earlier"}},
+		Items: []*newsdigestv1.DigestItem{{
+			Title:     &newsdigestv1.DigestItemTitle{Text: "Earlier item"},
+			Summary:   &newsdigestv1.DigestItemSummary{Text: "Still unread."},
+			Effective: &newsdigestv1.DigestItemEffective{Text: "soon"},
+			Links:     []*newsdigestv1.DigestLink{{Label: "Earlier", Url: "https://fixture.test/earlier"}},
 		}},
 	}}
 
@@ -238,8 +238,8 @@ func TestCondenseAllowsTheCarriedDigestsLinks(t *testing.T) {
 	// Arrange
 	runner := &fakeRunner{text: `{"sections":[{"kind":"feature","items":[{"title":"T","summary":"S","links":[{"label":"E","url":"https://fixture.test/earlier"}]}]}]}`}
 	c := condenser{headless: runner, promptsDir: repoPromptsDir}
-	carried := []*frontendv1.NewsDigestSection{{Kind: kinds[3].arm(), Items: []*frontendv1.NewsDigestItem{{
-		Links: []*frontendv1.NewsDigestLink{{Label: "E", Url: "https://fixture.test/earlier"}},
+	carried := []*newsdigestv1.DigestSection{{Kind: kinds[3].arm(), Items: []*newsdigestv1.DigestItem{{
+		Links: []*newsdigestv1.DigestLink{{Label: "E", Url: "https://fixture.test/earlier"}},
 	}}}}
 
 	// Act
@@ -391,18 +391,18 @@ func TestKindTokenPanicsOnASectionWithNoKind(t *testing.T) {
 	}()
 
 	// Act
-	kindToken(&frontendv1.NewsDigestSectionKind{})
+	kindToken(&newsdigestv1.DigestSectionKind{})
 }
 
 func TestValidLink(t *testing.T) {
 	tests := []struct {
 		name    string
 		link    answerLink
-		want    *frontendv1.NewsDigestLink
+		want    *newsdigestv1.DigestLink
 		wantErr string
 	}{
 		{name: "an https link keeps its url and trims its label", link: answerLink{Label: " Release ", URL: "https://fixture.test/r"},
-			want: &frontendv1.NewsDigestLink{Label: "Release", Url: "https://fixture.test/r"}},
+			want: &newsdigestv1.DigestLink{Label: "Release", Url: "https://fixture.test/r"}},
 		{name: "a blank label", link: answerLink{Label: " ", URL: "https://fixture.test/r"}, wantErr: "has no label"},
 		{name: "an http url", link: answerLink{Label: "L", URL: "http://fixture.test/r"}, wantErr: "not an absolute https url"},
 		{name: "a relative url", link: answerLink{Label: "L", URL: "/r"}, wantErr: "not an absolute https url"},

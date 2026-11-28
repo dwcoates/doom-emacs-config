@@ -1706,7 +1706,7 @@ func TestAStaleStandaloneRestartsAloneAndIsReported(t *testing.T) {
 		{name: "reports the fresh build: nothing restarts", want: UpToDate},
 		{name: "reports an older build: it alone restarts", stale: true, want: Restarted},
 	}
-	builds := map[Component][2]string{ComponentZettel: {theOld.zettel, theFresh.zettel}, ComponentTests: {theOld.tests, theFresh.tests}, ComponentPersistentWifi: {theOld.wifiService, theFresh.wifiService}, ComponentWatcher: {theOld.watcherService, theFresh.watcherService}, ComponentLogin: {theOld.loginService, theFresh.loginService}, ComponentChessboard: {theOld.chessboardService, theFresh.chessboardService}}
+	builds := map[Component][2]string{ComponentZettel: {theOld.zettel, theFresh.zettel}, ComponentTests: {theOld.tests, theFresh.tests}, ComponentPersistentWifi: {theOld.wifiService, theFresh.wifiService}, ComponentWatcher: {theOld.watcherService, theFresh.watcherService}, ComponentLogin: {theOld.loginService, theFresh.loginService}, ComponentChessboard: {theOld.chessboardService, theFresh.chessboardService}, ComponentNewsDigest: {theOld.newsDigestService, theFresh.newsDigestService}}
 	for _, sv := range Standalones {
 		for _, tc := range cases {
 			t.Run(sv.Short+" "+tc.name, func(t *testing.T) {
@@ -1828,7 +1828,7 @@ func TestNewRefusesAMissingReconnectTracker(t *testing.T) {
 }
 
 func TestAFailedStandaloneRestartIsTheDeploysAnswer(t *testing.T) {
-	old := map[Component]string{ComponentZettel: theOld.zettel, ComponentTests: theOld.tests, ComponentPersistentWifi: theOld.wifiService, ComponentWatcher: theOld.watcherService, ComponentLogin: theOld.loginService}
+	old := map[Component]string{ComponentZettel: theOld.zettel, ComponentTests: theOld.tests, ComponentPersistentWifi: theOld.wifiService, ComponentWatcher: theOld.watcherService, ComponentLogin: theOld.loginService, ComponentNewsDigest: theOld.newsDigestService}
 	for _, sv := range Standalones {
 		t.Run(sv.Short, func(t *testing.T) {
 			// Arrange
@@ -2356,7 +2356,7 @@ func TestNewRefusesAMissingHotReload(t *testing.T) {
 }
 
 func TestHotReloadServiceNamesEveryComponent(t *testing.T) {
-	for _, c := range []Component{ComponentStore, ComponentSidecar, ComponentZettel, ComponentTests, ComponentPersistentWifi, ComponentWatcher, ComponentLogin, ComponentLauncher, ComponentDaemon, ComponentShim, ComponentWebapp, ComponentElisp} {
+	for _, c := range []Component{ComponentStore, ComponentSidecar, ComponentZettel, ComponentTests, ComponentPersistentWifi, ComponentWatcher, ComponentLogin, ComponentNewsDigest, ComponentLauncher, ComponentDaemon, ComponentShim, ComponentWebapp, ComponentElisp} {
 		t.Run(string(c), func(t *testing.T) {
 			// Act
 			got := hotReloadService(c)

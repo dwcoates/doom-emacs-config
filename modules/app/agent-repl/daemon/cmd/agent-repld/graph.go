@@ -70,6 +70,7 @@ import (
 	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/netstate"
 	"agent-repld/internal/netwatch"
+	"agent-repld/internal/newsdigestfront"
 	"agent-repld/internal/opentabs"
 	"agent-repld/internal/pageheld"
 	"agent-repld/internal/pagesupersede"
@@ -1657,6 +1658,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		WatcherSocket:    p.Opts.watcherSocket,
 		LoginSocket:      p.Opts.loginSocket,
 		ChessboardSocket: p.Opts.chessboardSocket,
+		NewsDigestSocket: p.Opts.newsDigestSocket,
 		Surfaces:         p.Surfaces,
 		Checkout:         paths.Checkout,
 		WorkConfigRoot:   p.Opts.multiRepoConfigDir,
@@ -2131,22 +2133,21 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the selection follower: %w", err)
 	}
 
-	// THE DAILY NEWS DIGEST runs only on the daemon that serves, one run at a
-	// time across processes, and its condensing call bills the default account.
-	digest, err := buildNewsDigest(newsDigestInputs{
-		Guard:      guard,
-		Headless:   headlessClient,
-		PromptsDir: paths.PromptsDir,
-		ConfigDir:  p.Opts.defaultConfigDir,
-		Store:      p.DB,
-		RunDir:     paths.RunDir,
-		Serves:     rolloutController.ServesIntake,
-		SDKVersion: fleet.SDKVersion,
-		Getenv:     os.Getenv,
+	// THE NEWS DIGEST IS ITS OWN SERVICE (cmd/agent-repl-newsdigest): the daily
+	// fetch, the condensing and the cadence run there, across this daemon's
+	// restarts. The daemon follows the standing digest, translates it into the
+	// frontends' overlay, and passes the dismissal, the refresh and the
+	// redisplay through (newsdigestfront).
+	newsDigestRPC, newsDigestCloseIdle := newsdigestfront.Dial(p.Opts.newsDigestSocket)
+	digest, err := newsdigestfront.New(newsdigestfront.Deps{
+		RPC:        newsDigestRPC,
+		CloseIdle:  newsDigestCloseIdle,
 		Log:        log,
+		Clock:      clock.System{},
+		SDKVersion: fleet.SDKVersion,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("agent-repld: build the news digest client: %w", err)
 	}
 
 	// THE ROUTING BRIEF'S UPDATER rewrites the brief the classifier reads
@@ -2231,7 +2232,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "cold_gate_backlog", Run: func(ctx context.Context) error {
 			return coldBacklog.Run(ctx, coldbacklog.DefaultEvery)
 		}},
-		{Name: "news_digest", Run: digest.Run},
+		// THE DIGEST WATCH DIALS ONLY ONCE THE STANDALONE STEP HAS RETURNED,
+		// for the reason the persistent-wifi standing watch does.
+		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},
 		{Name: "gns_auth", Run: func(ctx context.Context) error {
 			if gnsRenewer == nil {
 				// Built without a browser or under mocked vendors (opGNSAuth says so at boot): idle
@@ -2412,10 +2415,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			// boot never waits on the service: it fails and recovers
 			// independently of this daemon.
 			wifi.Start()
-			// THE STANDING NEWS DIGEST COMES BACK the same way: a digest
-			// nobody dismissed before a bounce stands again in every webview,
-			// read before anything is served.
-			return digest.Republish(ctx)
+			return nil
 		},
 		Bind: func(srv server.Server) {
 			createProgress.bind(srv)

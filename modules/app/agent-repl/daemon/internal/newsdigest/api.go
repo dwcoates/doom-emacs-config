@@ -1,30 +1,29 @@
-// Package newsdigest is the daemon's DAILY CLAUDE NEWS DIGEST: once a day it
-// reads the watched sources (DefaultSources), keeps only what is new since the
-// previous digest, has Sonnet condense it into a frontend.v1.NewsDigestOverlay,
-// and stands that overlay over the feed in every webview until one of them
-// dismisses it.
+// Package newsdigest is the news digest service's DAILY CLAUDE NEWS DIGEST: once
+// a day it reads the watched sources (DefaultSources), keeps only what is new
+// since the previous digest, has Sonnet condense it into a
+// newsdigest.v1.DigestOverlay, and stands that overlay until one watcher
+// dismisses it. The daemon follows the standing and draws it over the feed in
+// every webview.
 //
 // THE CADENCE IS DURABLE. One run every Every (24h), measured from the END of
-// the previous run as recorded in the state store, so a daemon that restarts
-// or crashes keeps the same cadence; a daemon that starts with a run overdue
-// runs ONE, never a burst of the days it missed. A RefreshNewsDigest run
+// the previous run as recorded in the service's own state file, so a service
+// that restarts or crashes keeps the same cadence; a service that starts with
+// a run overdue runs ONE, never a burst of the days it missed. A RefreshNewsDigest run
 // moves the cadence exactly as a scheduled one does.
 //
-// ONE RUN AT A TIME, ACROSS PROCESSES. In process a TryLock refuses a second
-// run (ErrAlreadyRunning); across processes a run holds an flock for its
-// whole length, so an incumbent and its handover successor never run
-// together. A scheduled run re-reads the cadence UNDER that lock, so a run the
-// other daemon just finished is seen and not repeated. And only the daemon
-// that SERVES (rollout's ServesIntake: not a joining successor, not an
-// incumbent mid-handover) starts a scheduled run.
+// ONE RUN AT A TIME. In process a TryLock refuses a second run
+// (ErrAlreadyRunning); across processes a run holds an flock for its whole
+// length, so a second service process (a replaced one still finishing) never
+// runs beside it. A scheduled run re-reads the cadence UNDER that lock, so a
+// run another process just finished is seen and not repeated.
 //
 // THE STANDING DIGEST IS DURABLE TOO, and replayed: Republish reads it from
-// the store into the topic every webview's WatchDaemon stream subscribes to,
-// so a daemon that inherits a standing digest draws it, and a late webview is
-// handed it. A dismiss in any webview publishes none to all of them.
+// the store into the topic every WatchDigest stream subscribes to, so a
+// service that restarts with a standing digest serves it, and a late watcher
+// is handed it. A dismiss by any watcher publishes none to all of them.
 //
-// See docs/protobuf-design/news-digest.md and daemon/AGENTS.md "The news
-// digest".
+// See docs/protobuf-design/news-digest.md, docs/protobuf-design/
+// news-digest-service.md and daemon/AGENTS.md "The news digest".
 package newsdigest
 
 import (
@@ -34,14 +33,14 @@ import (
 	"sync"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/headless"
+	store "agent-repld/internal/newsdigeststore"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/sweepguard"
-	"agent-repld/internal/wsm"
 )
 
 // The records this package writes.
@@ -85,13 +84,14 @@ var ErrAlreadyRunning = errors.New("newsdigest: a digest run is already in progr
 // ErrNoSourceRead is a run in which every source failed to read.
 var ErrNoSourceRead = errors.New("newsdigest: no source could be read")
 
-// Store is the part of the state client the digest uses.
+// Store is the part of the service's state file the digest uses
+// (newsdigeststore.Store).
 type Store interface {
-	NewsDigestState(ctx context.Context) (wsm.NewsDigestState, error)
-	RecordNewsDigestRun(ctx context.Context, run wsm.NewsDigestRun) error
-	NewsDigestRisksSince(ctx context.Context, since time.Time) ([]wsm.NewsDigestRisk, error)
-	DismissNewsDigest(ctx context.Context, id string) (bool, error)
-	RestandNewsDigest(ctx context.Context, id string) (bool, error)
+	State(ctx context.Context) (store.State, error)
+	RecordRun(ctx context.Context, run store.Run) error
+	RisksSince(ctx context.Context, since time.Time) ([]store.Risk, error)
+	Dismiss(ctx context.Context, id string) (bool, error)
+	Restand(ctx context.Context, id string) (bool, error)
 }
 
 // Deps are the digest's collaborators and windows.
@@ -107,27 +107,20 @@ type Deps struct {
 	// ConfigDir is the account the condensing call bills; empty leaves the
 	// environment's own.
 	ConfigDir string
-	// Store is the state client. REQUIRED.
+	// Store is the service's state file. REQUIRED.
 	Store Store
 	// Clock is the digest's view of time. REQUIRED.
 	Clock clock.Clock
 	// LockPath is the kernel lock one run holds for its whole length.
 	// REQUIRED.
 	LockPath string
-	// Serves answers whether this daemon is the one that serves, and so the
-	// one that starts scheduled runs. REQUIRED.
-	Serves func() bool
-	// MintID mints a digest's opaque id (wsm.NewNewsDigestID). REQUIRED.
+	// MintID mints a digest's opaque id. REQUIRED.
 	MintID func() string
-	// SDKVersion answers the Agent SDK version agent-repl runs, as the shim
-	// last reported it; false when none has (workspace.Fleet.SDKVersion).
-	// REQUIRED.
-	SDKVersion func() (string, bool)
 	// Every, StartDelay and Recheck are the windows; see the defaults.
 	Every, StartDelay, Recheck time.Duration
 	// ModelTimeout bounds the condensing call; zero is DefaultModelTimeout.
 	ModelTimeout time.Duration
-	// Log is the global logger: the digest is no workspace's. REQUIRED.
+	// Log is the service's logger: the digest is no workspace's. REQUIRED.
 	Log dlog.Logger
 }
 
@@ -140,7 +133,7 @@ type Digester struct {
 	// standingMu serializes every change of the standing digest with its
 	// publication, so the topic never shows an order the store does not.
 	standingMu sync.Mutex
-	topic      publish.Topic[*agentreplv1.NewsDigestStanding]
+	topic      publish.Topic[*newsdigestv1.WatchDigestResponse]
 }
 
 // New builds the digester, refusing a missing collaborator or a
@@ -161,12 +154,8 @@ func New(deps Deps) (*Digester, error) {
 		return nil, errors.New("newsdigest: Clock is required")
 	case deps.LockPath == "":
 		return nil, errors.New("newsdigest: LockPath is required")
-	case deps.Serves == nil:
-		return nil, errors.New("newsdigest: Serves is required")
 	case deps.MintID == nil:
 		return nil, errors.New("newsdigest: MintID is required")
-	case deps.SDKVersion == nil:
-		return nil, errors.New("newsdigest: SDKVersion is required")
 	case deps.Log == nil:
 		return nil, errors.New("newsdigest: Log is required")
 	case deps.Every <= 0, deps.StartDelay <= 0, deps.Recheck <= 0:
@@ -210,5 +199,5 @@ func validateSources(sources []Source) error {
 	return nil
 }
 
-// Topic is the standing, pushed on every webview's WatchDaemon stream.
-func (d *Digester) Topic() *publish.Topic[*agentreplv1.NewsDigestStanding] { return &d.topic }
+// Topic is the standing, served on every WatchDigest stream.
+func (d *Digester) Topic() *publish.Topic[*newsdigestv1.WatchDigestResponse] { return &d.topic }

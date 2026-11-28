@@ -1337,22 +1337,6 @@ type DB interface {
 	// ReconnectedTurns loads every turn of a workspace whose connection
 	// failure the network coming back answered.
 	ReconnectedTurns(ctx context.Context, id WorkspaceID) ([]TurnID, error)
-	// NewsDigestState loads the daily news digest's durable state: the
-	// cadence's origin, the next digest's baseline, the newest digest minted
-	// and whether it stands, and every source's snapshot.
-	NewsDigestState(ctx context.Context) (NewsDigestState, error)
-	// RecordNewsDigestRun records one finished news digest run, whole.
-	RecordNewsDigestRun(ctx context.Context, run NewsDigestRun) error
-	// NewsDigestRisksSince loads every kept digest item marked as a regression
-	// risk whose run ended at or after since, oldest first.
-	NewsDigestRisksSince(ctx context.Context, since time.Time) ([]NewsDigestRisk, error)
-	// DismissNewsDigest takes the standing digest down when id names the
-	// newest digest minted (true, also when already down); any other id is
-	// false and changes nothing.
-	DismissNewsDigest(ctx context.Context, id string) (bool, error)
-	// RestandNewsDigest stands the newest digest minted again, from the
-	// overlay kept beside it, when it is down; it answers whether it stood it.
-	RestandNewsDigest(ctx context.Context, id string) (bool, error)
 	// NoteEditorInstance records the Emacs process identity a WatchDaemon
 	// carried, answering true when it differs from the last one recorded (a
 	// full Emacs restart) and false for the same one (a reconnect).

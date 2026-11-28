@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -24,17 +24,17 @@ func ipoCondenser(runner *fakeRunner) condenser {
 }
 
 // wholeIpo is a whole outlook, as a digest carries it.
-func wholeIpo(anthropicEstimate string) *frontendv1.NewsDigestIpoOutlook {
-	guess := func(company, estimate string) *frontendv1.NewsDigestIpoGuess {
-		return &frontendv1.NewsDigestIpoGuess{
-			Company:  &frontendv1.NewsDigestIpoCompany{Text: company},
-			Estimate: &frontendv1.NewsDigestIpoEstimate{Text: estimate},
-			Basis:    &frontendv1.NewsDigestIpoBasis{Text: company + " basis."},
-			Links:    []*frontendv1.NewsDigestLink{{Label: "Report", Url: "https://press.test/" + company}},
+func wholeIpo(anthropicEstimate string) *newsdigestv1.DigestIpoOutlook {
+	guess := func(company, estimate string) *newsdigestv1.DigestIpoGuess {
+		return &newsdigestv1.DigestIpoGuess{
+			Company:  &newsdigestv1.DigestIpoCompany{Text: company},
+			Estimate: &newsdigestv1.DigestIpoEstimate{Text: estimate},
+			Basis:    &newsdigestv1.DigestIpoBasis{Text: company + " basis."},
+			Links:    []*newsdigestv1.DigestLink{{Label: "Report", Url: "https://press.test/" + company}},
 		}
 	}
-	return &frontendv1.NewsDigestIpoOutlook{
-		Heading:   &frontendv1.NewsDigestSectionHeading{Text: ipoHeading},
+	return &newsdigestv1.DigestIpoOutlook{
+		Heading:   &newsdigestv1.DigestSectionHeading{Text: ipoHeading},
 		Anthropic: guess(ipoAnthropic, anthropicEstimate),
 		Openai:    guess(ipoOpenAI, "late 2027"),
 	}
@@ -203,14 +203,14 @@ func TestTheIpoBriefKeepsItsPlaceholderSet(t *testing.T) {
 func TestDecodeStandingRefusesAnIpoOutlookThatIsNotWhole(t *testing.T) {
 	tests := []struct {
 		name   string
-		mutate func(*frontendv1.NewsDigestIpoOutlook)
+		mutate func(*newsdigestv1.DigestIpoOutlook)
 		want   string
 	}{
-		{name: "no anthropic guess", mutate: func(o *frontendv1.NewsDigestIpoOutlook) { o.Anthropic = nil }, want: "no Anthropic guess"},
-		{name: "no openai guess", mutate: func(o *frontendv1.NewsDigestIpoOutlook) { o.Openai = nil }, want: "no OpenAI guess"},
-		{name: "no estimate", mutate: func(o *frontendv1.NewsDigestIpoOutlook) { o.Anthropic.Estimate = nil }, want: "no estimate"},
-		{name: "no basis", mutate: func(o *frontendv1.NewsDigestIpoOutlook) { o.Openai.Basis = nil }, want: "no basis"},
-		{name: "no links", mutate: func(o *frontendv1.NewsDigestIpoOutlook) { o.Openai.Links = nil }, want: "no links"},
+		{name: "no anthropic guess", mutate: func(o *newsdigestv1.DigestIpoOutlook) { o.Anthropic = nil }, want: "no Anthropic guess"},
+		{name: "no openai guess", mutate: func(o *newsdigestv1.DigestIpoOutlook) { o.Openai = nil }, want: "no OpenAI guess"},
+		{name: "no estimate", mutate: func(o *newsdigestv1.DigestIpoOutlook) { o.Anthropic.Estimate = nil }, want: "no estimate"},
+		{name: "no basis", mutate: func(o *newsdigestv1.DigestIpoOutlook) { o.Openai.Basis = nil }, want: "no basis"},
+		{name: "no links", mutate: func(o *newsdigestv1.DigestIpoOutlook) { o.Openai.Links = nil }, want: "no links"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -254,9 +254,9 @@ func TestDecodeStandingReadsADigestMadeBeforeTheOutlookExisted(t *testing.T) {
 }
 
 // overlayWithIpo is a stored overlay carrying ipo.
-func overlayWithIpo(t *testing.T, ipo *frontendv1.NewsDigestIpoOutlook) []byte {
+func overlayWithIpo(t *testing.T, ipo *newsdigestv1.DigestIpoOutlook) []byte {
 	t.Helper()
-	overlay := &frontendv1.NewsDigestOverlay{}
+	overlay := &newsdigestv1.DigestOverlay{}
 	if err := proto.Unmarshal(encodedOverlay(t, "digest-1", now.Add(-time.Hour).UnixMilli()), overlay); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}

@@ -9,15 +9,14 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/headless"
-	"agent-repld/internal/wsm"
+	store "agent-repld/internal/newsdigeststore"
 )
 
 // repoPromptsDir is the checked-in prompts directory: the brief the
@@ -33,32 +32,32 @@ var errScripted = errors.New("scripted failure")
 // fakeStore is the digest's store in memory, with scripted failures.
 type fakeStore struct {
 	mu         sync.Mutex
-	state      wsm.NewsDigestState
-	runs       []wsm.NewsDigestRun
+	state      store.State
+	runs       []store.Run
 	stateErr   error
 	recordErr  error
 	dismissErr error
 	restandErr error
 	risksErr   error
 	// kept are the marked items recorded runs kept, as the store answers them.
-	kept []wsm.NewsDigestRisk
-	// onRecord runs inside RecordNewsDigestRun, before it records.
+	kept []store.Risk
+	// onRecord runs inside RecordRun, before it records.
 	onRecord func()
-	// reads counts NewsDigestState calls; afterRead runs after each one with
+	// reads counts State calls; afterRead runs after each one with
 	// the count, under the store's lock.
 	reads     int
 	afterRead func(s *fakeStore, n int)
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{state: wsm.NewsDigestState{Snapshots: map[string]string{}}}
+	return &fakeStore{state: store.State{Snapshots: map[string]string{}}}
 }
 
-func (s *fakeStore) NewsDigestState(context.Context) (wsm.NewsDigestState, error) {
+func (s *fakeStore) State(context.Context) (store.State, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stateErr != nil {
-		return wsm.NewsDigestState{}, s.stateErr
+		return store.State{}, s.stateErr
 	}
 	s.reads++
 	if s.afterRead != nil {
@@ -72,7 +71,7 @@ func (s *fakeStore) NewsDigestState(context.Context) (wsm.NewsDigestState, error
 	return out, nil
 }
 
-func (s *fakeStore) RecordNewsDigestRun(_ context.Context, run wsm.NewsDigestRun) error {
+func (s *fakeStore) RecordRun(_ context.Context, run store.Run) error {
 	if s.onRecord != nil {
 		s.onRecord()
 	}
@@ -95,10 +94,10 @@ func (s *fakeStore) RecordNewsDigestRun(_ context.Context, run wsm.NewsDigestRun
 		}
 		for _, it := range h.Items {
 			if it.Risk != "" {
-				s.kept = append(s.kept, wsm.NewsDigestRisk{RunEnd: run.EndedAt, Item: it.Item, Reason: it.Risk})
+				s.kept = append(s.kept, store.Risk{RunEnd: run.EndedAt, Item: it.Item, Reason: it.Risk})
 			}
 		}
-		var fresh []wsm.NewsDigestRisk
+		var fresh []store.Risk
 		for _, k := range s.kept {
 			if !k.RunEnd.Before(h.KeepSince) {
 				fresh = append(fresh, k)
@@ -115,13 +114,13 @@ func (s *fakeStore) RecordNewsDigestRun(_ context.Context, run wsm.NewsDigestRun
 	return nil
 }
 
-func (s *fakeStore) NewsDigestRisksSince(_ context.Context, since time.Time) ([]wsm.NewsDigestRisk, error) {
+func (s *fakeStore) RisksSince(_ context.Context, since time.Time) ([]store.Risk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.risksErr != nil {
 		return nil, s.risksErr
 	}
-	var out []wsm.NewsDigestRisk
+	var out []store.Risk
 	for _, k := range s.kept {
 		if !k.RunEnd.Before(since) {
 			out = append(out, k)
@@ -130,7 +129,7 @@ func (s *fakeStore) NewsDigestRisksSince(_ context.Context, since time.Time) ([]
 	return out, nil
 }
 
-func (s *fakeStore) DismissNewsDigest(_ context.Context, id string) (bool, error) {
+func (s *fakeStore) Dismiss(_ context.Context, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.dismissErr != nil {
@@ -143,7 +142,7 @@ func (s *fakeStore) DismissNewsDigest(_ context.Context, id string) (bool, error
 	return true, nil
 }
 
-func (s *fakeStore) RestandNewsDigest(_ context.Context, id string) (bool, error) {
+func (s *fakeStore) Restand(_ context.Context, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.restandErr != nil {
@@ -156,10 +155,10 @@ func (s *fakeStore) RestandNewsDigest(_ context.Context, id string) (bool, error
 	return true, nil
 }
 
-func (s *fakeStore) recorded() []wsm.NewsDigestRun {
+func (s *fakeStore) recorded() []store.Run {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]wsm.NewsDigestRun(nil), s.runs...)
+	return append([]store.Run(nil), s.runs...)
 }
 
 // fakeFetcher answers each URL's scripted body or failure.
@@ -280,19 +279,16 @@ type world struct {
 	fetcher *fakeFetcher
 	runner  *fakeRunner
 	log     *dlog.TestLogger
-	serves  bool
 	lock    string
 	minted  int
 	sources []Source
-	// sdk is the Agent SDK version the digester is told; empty is unknown.
-	sdk string
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	return &world{
 		t: t, clock: clocktest.New(now), store: newFakeStore(), fetcher: newFakeFetcher(),
-		runner: &fakeRunner{}, log: dlog.NewTestLogger(), serves: true,
+		runner: &fakeRunner{}, log: dlog.NewTestLogger(),
 		lock: filepath.Join(t.TempDir(), "news-digest.lock"), sources: []Source{feedSource, pageSource},
 	}
 }
@@ -302,10 +298,8 @@ func (w *world) digester() *Digester {
 	d, err := New(Deps{
 		Sources: w.sources, Fetcher: w.fetcher, Headless: w.runner, PromptsDir: repoPromptsDir,
 		ConfigDir: "/accounts/default", Store: w.store, Clock: w.clock, LockPath: w.lock,
-		Serves:     func() bool { return w.serves },
-		MintID:     func() string { w.minted++; return fmt.Sprintf("digest-%d", w.minted) },
-		SDKVersion: func() (string, bool) { return w.sdk, w.sdk != "" },
-		Every:      DefaultEvery, StartDelay: DefaultStartDelay, Recheck: DefaultRecheck, Log: w.log,
+		MintID: func() string { w.minted++; return fmt.Sprintf("digest-%d", w.minted) },
+		Every:  DefaultEvery, StartDelay: DefaultStartDelay, Recheck: DefaultRecheck, Log: w.log,
 	})
 	if err != nil {
 		w.t.Fatalf("New: %v", err)
@@ -337,7 +331,7 @@ func records(log *dlog.TestLogger, level, operation string) []dlog.Record {
 }
 
 // latestStanding is the topic's latest value, failing when there is none.
-func latestStanding(t *testing.T, d *Digester) *agentreplv1.NewsDigestStanding {
+func latestStanding(t *testing.T, d *Digester) *newsdigestv1.WatchDigestResponse {
 	t.Helper()
 	v, ok := d.Topic().Latest()
 	if !ok {
@@ -349,19 +343,19 @@ func latestStanding(t *testing.T, d *Digester) *agentreplv1.NewsDigestStanding {
 // encodedOverlay is a stored overlay with id and one backend item.
 func encodedOverlay(t *testing.T, id string, fromMs int64) []byte {
 	t.Helper()
-	overlay := &frontendv1.NewsDigestOverlay{
-		Id: &frontendv1.NewsDigestId{Value: id},
-		Header: &frontendv1.NewsDigestHeader{
-			Title:  &frontendv1.NewsDigestTitle{Text: "Claude news · Oct 1"},
-			Period: &frontendv1.NewsDigestPeriod{FromMs: fromMs, ToMs: fromMs + 1},
+	overlay := &newsdigestv1.DigestOverlay{
+		Id: &newsdigestv1.DigestId{Value: id},
+		Header: &newsdigestv1.DigestHeader{
+			Title:  &newsdigestv1.DigestTitle{Text: "Claude news · Oct 1"},
+			Period: &newsdigestv1.DigestPeriod{FromMs: fromMs, ToMs: fromMs + 1},
 		},
-		Sections: []*frontendv1.NewsDigestSection{{
-			Heading: &frontendv1.NewsDigestSectionHeading{Text: "Affects the agent-repl backend"},
+		Sections: []*newsdigestv1.DigestSection{{
+			Heading: &newsdigestv1.DigestSectionHeading{Text: "Affects the agent-repl backend"},
 			Kind:    kinds[0].arm(),
-			Items: []*frontendv1.NewsDigestItem{{
-				Title:   &frontendv1.NewsDigestItemTitle{Text: "Earlier item"},
-				Summary: &frontendv1.NewsDigestItemSummary{Text: "Still unread."},
-				Links:   []*frontendv1.NewsDigestLink{{Label: "Earlier", Url: "https://fixture.test/earlier"}},
+			Items: []*newsdigestv1.DigestItem{{
+				Title:   &newsdigestv1.DigestItemTitle{Text: "Earlier item"},
+				Summary: &newsdigestv1.DigestItemSummary{Text: "Still unread."},
+				Links:   []*newsdigestv1.DigestLink{{Label: "Earlier", Url: "https://fixture.test/earlier"}},
 			}},
 		}},
 	}

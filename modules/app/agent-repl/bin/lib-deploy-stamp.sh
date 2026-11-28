@@ -373,6 +373,9 @@ deploy_stamp_system_files() {
         # its set is its own package closure: a daemon, frontend or core proto
         # change leaves it running.
         agent-repl-chessboard) deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-chessboard ;;
+        # The news digest service is the same: its closure holds newsdigest.v1
+        # and no core proto, so a core proto change never rebuilds it.
+        agent-repl-newsdigest) deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-newsdigest ;;
         # Its build script and bundle plist belong to it; the bindings it
         # links come out of the package's own source list.
         launcher)            files="$(deploy_stamp_swift_files "$repo" "$mod/launcher" \

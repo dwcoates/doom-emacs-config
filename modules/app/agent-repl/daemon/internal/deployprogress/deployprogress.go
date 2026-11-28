@@ -81,6 +81,9 @@ const (
 	// Chessboard is the chess board service, which builds and runs the CEE
 	// CLI webapp for the feed's chess boards.
 	Chessboard Component = "chessboard"
+	// NewsDigest is the news digest service, which makes and stands the daily
+	// Claude news digest.
+	NewsDigest Component = "news_digest"
 	// Launcher is the launcher, Zettel.app, which posts every macOS desktop
 	// banner.
 	Launcher Component = "launcher"

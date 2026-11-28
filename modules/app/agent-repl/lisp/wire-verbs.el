@@ -3673,7 +3673,8 @@ and a forced one does not wait for in-flight work."
     ("DEPLOY_COMPONENT_PERSISTENT_WIFI" . :persistent-wifi)
     ("DEPLOY_COMPONENT_WATCHER" . :watcher)
     ("DEPLOY_COMPONENT_LOGIN" . :login)
-    ("DEPLOY_COMPONENT_CHESSBOARD" . :chessboard))
+    ("DEPLOY_COMPONENT_CHESSBOARD" . :chessboard)
+    ("DEPLOY_COMPONENT_NEWS_DIGEST" . :news-digest))
   "The DeployComponent vocabulary, wire name to keyword.
 UNSPECIFIED is deliberately ABSENT: it is never sent, and an outcome
 carrying it is malformed.")

@@ -8,14 +8,13 @@ import (
 	"time"
 
 	"agentrepl/logging/logsite"
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
+	store "agent-repld/internal/newsdigeststore"
 	"agent-repld/internal/sweepguard"
-	"agent-repld/internal/wsm"
 )
 
 // The triggers a run records.
@@ -44,43 +43,43 @@ type sourceResult struct {
 	failure string
 }
 
-// Refresh answers RefreshNewsDigest: a run now, whatever the cadence. An
-// error is a failure outside the contract's arms (the store, the lock).
-func (d *Digester) Refresh(ctx context.Context) (*agentreplv1.RefreshNewsDigestResponse, error) {
+// Refresh answers RefreshDigest: a run now, whatever the cadence. An error is
+// a failure outside the contract's arms (the store, the lock).
+func (d *Digester) Refresh(ctx context.Context) (*newsdigestv1.RefreshDigestResponse, error) {
 	out, err := d.run(ctx, triggerRefresh, false)
 	var modelFailed *ModelFailedError
 	switch {
 	case err == nil && out.items > 0:
-		return refreshSuccess(&agentreplv1.RefreshNewsDigestSuccess{Produced: &agentreplv1.RefreshNewsDigestSuccess_Shown{
-			Shown: &agentreplv1.RefreshNewsDigestShown{Items: uint32(out.items)},
+		return refreshSuccess(&newsdigestv1.RefreshDigestSuccess{Produced: &newsdigestv1.RefreshDigestSuccess_Shown{
+			Shown: &newsdigestv1.RefreshDigestShown{Items: uint32(out.items)},
 		}}), nil
 	case err == nil:
-		return refreshSuccess(&agentreplv1.RefreshNewsDigestSuccess{Produced: &agentreplv1.RefreshNewsDigestSuccess_NothingNew{
-			NothingNew: &agentreplv1.RefreshNewsDigestNothingNew{},
+		return refreshSuccess(&newsdigestv1.RefreshDigestSuccess{Produced: &newsdigestv1.RefreshDigestSuccess_NothingNew{
+			NothingNew: &newsdigestv1.RefreshDigestNothingNew{},
 		}}), nil
 	case errors.Is(err, ErrAlreadyRunning):
-		return refreshError(&agentreplv1.RefreshNewsDigestError{Cause: &agentreplv1.RefreshNewsDigestError_AlreadyRunning{
-			AlreadyRunning: &agentreplv1.RefreshNewsDigestAlreadyRunning{},
+		return refreshError(&newsdigestv1.RefreshDigestError{Cause: &newsdigestv1.RefreshDigestError_AlreadyRunning{
+			AlreadyRunning: &newsdigestv1.RefreshDigestAlreadyRunning{},
 		}}), nil
 	case errors.As(err, &modelFailed):
-		return refreshError(&agentreplv1.RefreshNewsDigestError{Cause: &agentreplv1.RefreshNewsDigestError_ModelFailed{
-			ModelFailed: &agentreplv1.RefreshNewsDigestModelFailed{Reason: modelFailed.Reason},
+		return refreshError(&newsdigestv1.RefreshDigestError{Cause: &newsdigestv1.RefreshDigestError_ModelFailed{
+			ModelFailed: &newsdigestv1.RefreshDigestModelFailed{Reason: modelFailed.Reason},
 		}}), nil
 	case errors.Is(err, ErrNoSourceRead):
-		return refreshError(&agentreplv1.RefreshNewsDigestError{Cause: &agentreplv1.RefreshNewsDigestError_NoSourceRead{
-			NoSourceRead: &agentreplv1.RefreshNewsDigestNoSourceRead{},
+		return refreshError(&newsdigestv1.RefreshDigestError{Cause: &newsdigestv1.RefreshDigestError_NoSourceRead{
+			NoSourceRead: &newsdigestv1.RefreshDigestNoSourceRead{},
 		}}), nil
 	default:
 		return nil, err
 	}
 }
 
-func refreshSuccess(s *agentreplv1.RefreshNewsDigestSuccess) *agentreplv1.RefreshNewsDigestResponse {
-	return &agentreplv1.RefreshNewsDigestResponse{Result: &agentreplv1.RefreshNewsDigestResponse_Success{Success: s}}
+func refreshSuccess(s *newsdigestv1.RefreshDigestSuccess) *newsdigestv1.RefreshDigestResponse {
+	return &newsdigestv1.RefreshDigestResponse{Result: &newsdigestv1.RefreshDigestResponse_Success{Success: s}}
 }
 
-func refreshError(e *agentreplv1.RefreshNewsDigestError) *agentreplv1.RefreshNewsDigestResponse {
-	return &agentreplv1.RefreshNewsDigestResponse{Result: &agentreplv1.RefreshNewsDigestResponse_Error{Error: e}}
+func refreshError(e *newsdigestv1.RefreshDigestError) *newsdigestv1.RefreshDigestResponse {
+	return &newsdigestv1.RefreshDigestResponse{Result: &newsdigestv1.RefreshDigestResponse_Error{Error: e}}
 }
 
 // run makes one digest: read every source, keep what is new, condense it,
@@ -107,7 +106,7 @@ func (d *Digester) run(ctx context.Context, trigger string, onlyIfDue bool) (out
 
 // locked is one run, under the run lock.
 func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) (outcome, error) {
-	state, err := d.deps.Store.NewsDigestState(ctx)
+	state, err := d.deps.Store.State(ctx)
 	if err != nil {
 		return outcome{}, fmt.Errorf("newsdigest: read the digest state: %w", err)
 	}
@@ -133,13 +132,13 @@ func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) 
 	sources, snapshots, material, newEntries, failed := tally(results)
 	if failed == len(results) {
 		log.Error(opRun, "no news digest source could be read", dlog.Context{"sources": len(results)})
-		if err := d.recordLocked(ctx, wsm.NewsDigestRun{EndedAt: d.deps.Clock.Now()}, nil); err != nil {
+		if err := d.recordLocked(ctx, store.Run{EndedAt: d.deps.Clock.Now()}, nil); err != nil {
 			return outcome{}, err
 		}
 		return outcome{}, ErrNoSourceRead
 	}
 	if newEntries == 0 {
-		if err := d.recordLocked(ctx, wsm.NewsDigestRun{EndedAt: d.deps.Clock.Now(), Recorded: true, Snapshots: snapshots}, nil); err != nil {
+		if err := d.recordLocked(ctx, store.Run{EndedAt: d.deps.Clock.Now(), Recorded: true, Snapshots: snapshots}, nil); err != nil {
 			return outcome{}, err
 		}
 		log.Info(opRun, "the news digest run found nothing new", dlog.Context{"sources_failed": failed})
@@ -161,7 +160,7 @@ func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) 
 	}
 	ended := d.deps.Clock.Now()
 	if len(sections) == 0 {
-		if err := d.recordLocked(ctx, wsm.NewsDigestRun{EndedAt: ended, Recorded: true, Snapshots: snapshots}, nil); err != nil {
+		if err := d.recordLocked(ctx, store.Run{EndedAt: ended, Recorded: true, Snapshots: snapshots}, nil); err != nil {
 			return outcome{}, err
 		}
 		log.Info(opRun, "the model found nothing new worth reporting", dlog.Context{"new_entries": newEntries})
@@ -205,15 +204,14 @@ func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) 
 		return outcome{}, err
 	}
 	id := d.deps.MintID()
-	overlay := &frontendv1.NewsDigestOverlay{
-		Id: &frontendv1.NewsDigestId{Value: id},
-		Header: &frontendv1.NewsDigestHeader{
-			Title:      &frontendv1.NewsDigestTitle{Text: "Claude news · " + ended.Local().Format("Jan 2")},
-			Period:     &frontendv1.NewsDigestPeriod{FromMs: from.UnixMilli(), ToMs: ended.UnixMilli()},
-			SdkVersion: d.sdkVersion(),
+	overlay := &newsdigestv1.DigestOverlay{
+		Id: &newsdigestv1.DigestId{Value: id},
+		Header: &newsdigestv1.DigestHeader{
+			Title:  &newsdigestv1.DigestTitle{Text: "Claude news · " + ended.Local().Format("Jan 2")},
+			Period: &newsdigestv1.DigestPeriod{FromMs: from.UnixMilli(), ToMs: ended.UnixMilli()},
 		},
 		Sections: sections,
-		Sources:  &frontendv1.NewsDigestSources{Sources: sources},
+		Sources:  &newsdigestv1.DigestSources{Sources: sources},
 		Week:     week,
 		Ipo:      ipo,
 	}
@@ -225,12 +223,12 @@ func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) 
 	for _, s := range sections {
 		items += len(s.GetItems())
 	}
-	run := wsm.NewsDigestRun{EndedAt: ended, Recorded: true, Snapshots: snapshots,
-		Digest: &wsm.NewsDigestMinted{ID: id, Overlay: encoded}, History: history}
+	run := store.Run{EndedAt: ended, Recorded: true, Snapshots: snapshots,
+		Digest: &store.Minted{ID: id, Overlay: encoded}, History: history}
 	if err := d.recordLocked(ctx, run, overlay); err != nil {
 		return outcome{}, err
 	}
-	log.Info(opRun, "made a news digest; it stands in every webview", dlog.Context{
+	log.Info(opRun, "made a news digest; it stands", dlog.Context{
 		"digest": id, "sections": len(sections), "items": items, "new_entries": newEntries,
 		"sources_failed": failed, "carried": carried != nil, "marked": len(marked), "duration_ms": ended.Sub(started).Milliseconds(),
 	})
@@ -241,22 +239,8 @@ func (d *Digester) locked(ctx context.Context, log dlog.Logger, onlyIfDue bool) 
 // the refresh's caller left) before it recorded anything, and answers err.
 // Every such exit of a run is recorded here.
 func contextEnded(log dlog.Logger, err error) error {
-	log.Info(opRun, "the news digest run ended with its context (the daemon stood down, or the refresh's caller left); nothing was recorded", dlog.Context{"cause": err.Error()})
+	log.Info(opRun, "the news digest run ended with its context (the service stood down, or the refresh's caller left); nothing was recorded", dlog.Context{"cause": err.Error()})
 	return err
-}
-
-// sdkVersion is the header's Agent SDK version: the one the shim last
-// reported, or the unknown arm when none has.
-func (d *Digester) sdkVersion() *frontendv1.NewsDigestSdkVersion {
-	version, known := d.deps.SDKVersion()
-	if !known {
-		return &frontendv1.NewsDigestSdkVersion{Answer: &frontendv1.NewsDigestSdkVersion_Unknown{
-			Unknown: &frontendv1.NewsDigestSdkVersionUnknown{},
-		}}
-	}
-	return &frontendv1.NewsDigestSdkVersion{Answer: &frontendv1.NewsDigestSdkVersion_Known{
-		Known: &frontendv1.NewsDigestSdkVersionKnown{Version: version},
-	}}
 }
 
 // modelFailed records a run whose model call failed: only its end is kept,
@@ -264,7 +248,7 @@ func (d *Digester) sdkVersion() *frontendv1.NewsDigestSdkVersion {
 // record's own failure.
 func (d *Digester) modelFailed(ctx context.Context, log dlog.Logger, message logsite.Message, newEntries int, err error) error {
 	log.Log(dlog.LevelError, opModel, message, dlog.Context{"model": Model, "new_entries": newEntries, "cause": err.Error()})
-	if recErr := d.recordLocked(ctx, wsm.NewsDigestRun{EndedAt: d.deps.Clock.Now()}, nil); recErr != nil {
+	if recErr := d.recordLocked(ctx, store.Run{EndedAt: d.deps.Clock.Now()}, nil); recErr != nil {
 		return recErr
 	}
 	return err
@@ -272,10 +256,10 @@ func (d *Digester) modelFailed(ctx context.Context, log dlog.Logger, message log
 
 // recordLocked records run and, when it made a digest, publishes it, both
 // under standingMu so a dismiss cannot land between them.
-func (d *Digester) recordLocked(ctx context.Context, run wsm.NewsDigestRun, overlay *frontendv1.NewsDigestOverlay) error {
+func (d *Digester) recordLocked(ctx context.Context, run store.Run, overlay *newsdigestv1.DigestOverlay) error {
 	d.standingMu.Lock()
 	defer d.standingMu.Unlock()
-	if err := d.deps.Store.RecordNewsDigestRun(ctx, run); err != nil {
+	if err := d.deps.Store.RecordRun(ctx, run); err != nil {
 		return fmt.Errorf("newsdigest: record the run: %w", err)
 	}
 	if overlay != nil {
@@ -286,7 +270,7 @@ func (d *Digester) recordLocked(ctx context.Context, run wsm.NewsDigestRun, over
 
 // readAll reads every source at once and answers each one's result in the
 // sources' order.
-func (d *Digester) readAll(ctx context.Context, state wsm.NewsDigestState, since time.Time, log dlog.Logger) []sourceResult {
+func (d *Digester) readAll(ctx context.Context, state store.State, since time.Time, log dlog.Logger) []sourceResult {
 	results := make([]sourceResult, len(d.deps.Sources))
 	var wg sync.WaitGroup
 	for i, src := range d.deps.Sources {
@@ -303,7 +287,7 @@ func (d *Digester) readAll(ctx context.Context, state wsm.NewsDigestState, since
 
 // readOne fetches, parses and diffs one source. A failure is the source's
 // alone: it is recorded and the digest goes on without it.
-func (d *Digester) readOne(ctx context.Context, src Source, state wsm.NewsDigestState, since time.Time, log dlog.Logger) sourceResult {
+func (d *Digester) readOne(ctx context.Context, src Source, state store.State, since time.Time, log dlog.Logger) sourceResult {
 	log = log.With(dlog.Context{"source": src.Key, "url": src.URL, "format": src.Format.String()})
 	fail := func(step string, err error) sourceResult {
 		reason := step + ": " + err.Error()
@@ -331,23 +315,23 @@ func (d *Digester) readOne(ctx context.Context, src Source, state wsm.NewsDigest
 // tally folds the per-source results into the overlay's source rows, the
 // snapshots to record, the material to condense, the new-entry total and the
 // failed-source count.
-func tally(results []sourceResult) ([]*frontendv1.NewsDigestSource, map[string]string, []sourceNews, int, int) {
+func tally(results []sourceResult) ([]*newsdigestv1.DigestSource, map[string]string, []sourceNews, int, int) {
 	var (
-		rows      []*frontendv1.NewsDigestSource
+		rows      []*newsdigestv1.DigestSource
 		snapshots = map[string]string{}
 		material  []sourceNews
 		total     int
 		failed    int
 	)
 	for _, r := range results {
-		row := &frontendv1.NewsDigestSource{Name: r.src.Name, Url: r.src.Home}
+		row := &newsdigestv1.DigestSource{Name: r.src.Name, Url: r.src.Home}
 		if r.failure != "" {
 			failed++
-			row.Outcome = &frontendv1.NewsDigestSource_Failed{Failed: &frontendv1.NewsDigestSourceFailed{Reason: r.failure}}
+			row.Outcome = &newsdigestv1.DigestSource_Failed{Failed: &newsdigestv1.DigestSourceFailed{Reason: r.failure}}
 			rows = append(rows, row)
 			continue
 		}
-		row.Outcome = &frontendv1.NewsDigestSource_Read{Read: &frontendv1.NewsDigestSourceRead{NewEntries: uint32(r.news.count)}}
+		row.Outcome = &newsdigestv1.DigestSource_Read{Read: &newsdigestv1.DigestSourceRead{NewEntries: uint32(r.news.count)}}
 		rows = append(rows, row)
 		snapshots[r.src.Key] = r.news.snapshot
 		total += r.news.count

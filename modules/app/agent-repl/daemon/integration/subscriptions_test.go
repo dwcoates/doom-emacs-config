@@ -420,7 +420,8 @@ func TestFlushOnAcceptAcrossWatchKinds(t *testing.T) {
 // cancellation, never at boot. A WEBVIEW's stream is told only the boot-read
 // news digest standing besides it (an Emacs stream is told the boot-read
 // persistent-wifi standing instead), so a fresh daemon's webview WatchDaemon
-// sends that one standing and nothing else.
+// sends that one standing and nothing else. The standing is the news digest
+// service's, which the daemon's client translates once the service serves it.
 func TestWatchDaemonFlushesHeadersBeforeAnyFrameWhenNoDrainWasEverScheduled(t *testing.T) {
 	t.Parallel()
 	// Arrange: a daemon no other case submits on, because the check that no

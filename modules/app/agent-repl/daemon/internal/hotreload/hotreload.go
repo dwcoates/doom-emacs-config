@@ -50,6 +50,8 @@ const (
 	ServiceLogin = "login service"
 	// ServiceChessboard is the chess board service.
 	ServiceChessboard = "chess board service"
+	// ServiceNewsDigest is the news digest service.
+	ServiceNewsDigest = "news digest service"
 	ServiceLauncher   = "launcher"
 	ServiceDaemon     = "daemon"
 	ServiceShim       = "shim"
@@ -101,6 +103,8 @@ var specs = []serviceSpec{
 		about: "Holds the vendor's login terminal per account root. A stale one is restarted at once, which ends a login in progress; the daemon's calls meanwhile wait for it on its held socket."},
 	{name: ServiceChessboard, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Builds and runs the CEE CLI webapp for the feed's chess boards and keeps each board's state. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
+	{name: ServiceNewsDigest, reload: "restart", built: true, current: "already running the fresh build",
+		about: "Makes and stands the daily Claude news digest. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket, and its schedule resumes from its recorded cadence."},
 	{name: ServiceLauncher, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Zettel.app, which opens Emacs and posts every desktop banner, on macOS alone. A stale launcher is restarted at once; a banner posted meanwhile waits for it on its held socket."},
 	{name: ServiceDaemon, reload: "hand over", built: true, current: "already running the fresh build",
@@ -133,6 +137,7 @@ var buildTargets = map[string]struct{ service, step string }{
 	"watcher":         {ServiceWatcher, stepBuild},
 	"login":           {ServiceLogin, stepBuild},
 	"chessboard":      {ServiceChessboard, stepBuild},
+	"news-digest":     {ServiceNewsDigest, stepBuild},
 	"launcher":        {ServiceLauncher, stepBuild},
 }
 

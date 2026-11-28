@@ -643,8 +643,8 @@ ending row, live and on replay.
 | `AGENT_REPL_WORKTREE_REAP_IDLE` | operator | the landed-worktree reaper's idle threshold (a Go duration; default `24h`): a worktree with any sign of activity newer than this is never judged. A malformed or non-positive value is a BOOT REFUSAL. See "The landed-worktree reaper" |
 | `AGENT_REPL_WORKTREE_REAP_EXPIRE` | operator | the reaper's expiry (a Go duration; default `168h`, 7 days): how long a worktree that never lands may exist over unbroken repository activity before it is preserved and removed. A malformed or non-positive value is a BOOT REFUSAL. See "The landed-worktree reaper" |
 | `AGENT_REPL_WORKTREE_REAP_START_DELAY` / `AGENT_REPL_WORKTREE_REAP_EVERY` | test only | compress the reaper's schedule (defaults `5m` after start, then `24h`). Same refusal rule |
-| `AGENT_REPL_NEWS_DIGEST_SOURCES` | test only | a JSON file of sources (`[{key, name, url, home, format}]`, format one of `atom`, `rss`, `npm`, `changelog`, `page`) that REPLACES the news digest's real sources; they are fetched unguarded, the real ones only when `AGENT_REPL_FORBID_VENDOR_CALLS` is unset. A missing or malformed file is a BOOT REFUSAL. See "The news digest" |
-| `AGENT_REPL_NEWS_DIGEST_START_DELAY` / `AGENT_REPL_NEWS_DIGEST_EVERY` / `AGENT_REPL_NEWS_DIGEST_RECHECK` | test only | compress the news digest's schedule (defaults `2m` after start, `24h` from the previous run's end, a `15m` longest wait). A malformed or non-positive value is a BOOT REFUSAL |
+| `AGENT_REPL_NEWS_DIGEST_SOURCES` | test only (read by the news digest service) | a JSON file of sources (`[{key, name, url, home, format}]`, format one of `atom`, `rss`, `npm`, `changelog`, `page`) that REPLACES the news digest's real sources; they are fetched unguarded, the real ones only when `AGENT_REPL_FORBID_VENDOR_CALLS` is unset. A missing or malformed file is a BOOT REFUSAL. See "The news digest" |
+| `AGENT_REPL_NEWS_DIGEST_START_DELAY` / `AGENT_REPL_NEWS_DIGEST_EVERY` / `AGENT_REPL_NEWS_DIGEST_RECHECK` | test only (read by the news digest service) | compress the news digest's schedule (defaults `2m` after start, `24h` from the previous run's end, a `15m` longest wait). A malformed or non-positive value is a BOOT REFUSAL |
 | `AGENT_REPL_INTEGRATION_ARTIFACTS` | test only (harness, not the daemon) | the directory a FAILING integration test copies its daemon's `<state root>/logs/*.log` into, one subdirectory per test (`integration/harness/artifacts.go`); unset, a failing test prints a bounded tail of each log instead, so a red in a full run never leaves only its failure line. The e2e layer's sibling is `AGENT_REPL_E2E_ARTIFACTS` |
 | `AGENT_REPL_LOCK_DIR` | test only | overrides `~/.cache/agent-repl/run` for the kernel-lock probes (the fake shim honors it too) |
 | `AGENT_REPL_BROWSER_CMD` | operator/test | the external browser launcher command for OpenExternal |
@@ -3683,14 +3683,43 @@ child's one update, once the build that carries it runs
   cannot disagree. A held or unread rollout is reported at once, saying why
   nothing deployed the landing.
 
-## The news digest (`internal/newsdigest`)
+## The news digest is its own service (`cmd/agent-repl-newsdigest`, `internal/newsdigest`, `internal/newsdigestrpc`, `internal/newsdigeststore`, `internal/newsdigestfront`)
 
 A daily digest of Claude news (new features, and above all announced changes
 to the Agent SDK and Claude Code this backend runs on), drawn as one overlay
 over the feed in every webview until one of them dismisses it. Contract:
 `frontend.v1.NewsDigestOverlay`, `agentrepl.v1.NewsDigestStanding`
 (`WatchDaemonResponse.news_digest`), `DismissNewsDigest`,
-`RefreshNewsDigest`; design record `docs/protobuf-design/news-digest.md`.
+`RefreshNewsDigest`; design records `docs/protobuf-design/news-digest.md` and
+`docs/protobuf-design/news-digest-service.md`.
+
+- THE DAEMON DOES NOT MAKE THE DIGEST. The fetch, the condensing, the cadence
+  and the standing digest run in the news digest service,
+  `com.agentrepl.news-digest` (`services/AGENTS.md`), a command of this module
+  that imports no core proto (its closure holds `newsdigest.v1` alone, proved by
+  `go list -deps ./cmd/agent-repl-newsdigest | grep proto/`), so a daemon
+  restart or deploy never interrupts a run or loses the cadence.
+- THE DAEMON IS A PASSTHROUGH (`internal/newsdigestfront`). It follows
+  `newsdigest.v1.NewsDigest.WatchDigest` on a socket a socket holder owns and
+  translates each standing into `agentrepl.v1.NewsDigestStanding`, stating the
+  one fact the service does not know: the header's Agent SDK version
+  (`workspace.Fleet.SDKVersion`; the version drawn is the one known when the
+  digest is served). It passes the dismissal, the refresh and a new Emacs's
+  redisplay through. A standing the service did not serve is never drawn: the
+  client publishes `none` the moment a serving connection ends, and the
+  service's absence is recorded, never covered by a fallback. The watch dials
+  only after the boot's standalone step has ensured the holder (`afterGate`).
+- THE SERVICE'S STATE IS ITS OWN FILE, `<state root>/news-digest.db`
+  (`internal/newsdigeststore`). On its first start with an empty file it copies
+  the digest tables (`news_digest*`) the daemon's `wsm.db` held, once and
+  read-only; the daemon's tables stay in its add-only schema, unused. The stored
+  overlays decode across the two spellings because they share field numbers
+  (`newsdigestfront.TestDigestMirrorsFrontend` holds that).
+- Every model call is the service's own run of the vendor CLI
+  (`internal/headless`, free of core protos through `internal/vendorcall`), billed
+  to `CLAUDE_CONFIG_DIR` (`--config-dir`). Its calls are recorded in the
+  service's log (`daemon.newsdigest.service.spend`), not in the daemon's vendor
+  spend series.
 
 **Sources.** `newsdigest.DefaultSources`, the design record's eleven: Atom
 release feeds, the status RSS, the npm `time` map, the Claude Code
@@ -3717,7 +3746,7 @@ could REGRESS agent-repl with a one-line `risk` (blank or multi-line refuses
 the answer); the per-run sections on the wire carry no mark.
 
 **Since last week** (`week.go`, `NewsDigestOverlay.week`). Every digest-making
-run keeps all its items in wsm `news_digest_items` (layout 22) with their run's
+run keeps all its items in the service's `news_digest_items` with their run's
 end and mark, pruning rows older than 14 days in the same transaction. The
 weekly section is the marked items of the runs that ended in the past 7 days
 plus this run's. Items of ONE run come from one answer that already merged
@@ -3726,7 +3755,7 @@ them, so they are told as is; items spanning runs go to a second Sonnet call
 them by story: every item in exactly one group, a dated member's date kept
 verbatim, links composed by the daemon as the members' union, all validated
 HARD as `model_failed`. No marked item is the `quiet` arm, whose text names
-the history's start (`news_digest.history_since`) when it began inside the
+the history's start (`news_digest.history_since` in the service's file) when it began inside the
 week. A failed merge fails the run as a condensing failure does.
 
 **IPO outlook** (`ipo.go`, `NewsDigestOverlay.ipo`). Every digest-making run
@@ -3743,29 +3772,22 @@ come from the model's search, so they are not checked against the sources'
 set. A failure fails the run as `model_failed`; the outlook is INFO
 `daemon.newsdigest.ipo` with both estimates.
 
-**SDK version.** The header's `sdk_version` is `workspace.Fleet.SDKVersion`:
-the `SessionRuntime.sdk_version` the last session start reported (an empty
-report is ERROR `daemon.workspace.bring_up` and is not kept). A daemon that has
-started no session since it came up answers the `unknown` arm; adopted shims
-do not re-announce it.
-
 **Cadence and exclusivity.** One run every 24h from the previous run's END,
-read from wsm (`news_digest.last_run_end`) at every look, a look never more
+read from the service's file (`news_digest.last_run_end`) at every look, a look never more
 than 15m away (a sleeping machine does not advance the monotonic clock). A
 run with nothing new, or none worth reporting, stands nothing and is still
 recorded. A model failure or no source read records only the run's end, so
 the cadence moves but the same material is read again. One run at a time:
-`TryLock` in process, and `<lock dir>/news-digest.lock` (`internal/recordlock`)
+`TryLock` in process, and `<state root>/news-digest.lock` (`internal/recordlock`)
 across processes; a scheduled run re-reads the cadence UNDER that lock and
-does not run (republishing the standing instead) when another daemon's run
-just ended. Only the daemon that serves (`rollout.Controller.ServesIntake`,
-through `intakegate.NewFor`) starts a scheduled run, so a handover's two
-daemons never both start one. A `RefreshNewsDigest` runs whatever the cadence
-and moves it.
+does not run (republishing the standing instead) when another process's run
+just ended. The service is one process, so no daemon handover decides who
+starts a scheduled run. A `RefreshNewsDigest` runs whatever the cadence and
+moves it.
 
-**Standing.** The standing overlay is stored encoded in wsm until dismissed,
-republished at prime (so it survives restarts and handovers), and pushed on
-WEBVIEW `WatchDaemon` streams only. A dismiss naming the newest digest takes
+**Standing.** The standing overlay is stored encoded in the service's file
+until dismissed, republished at the service's start (so it survives restarts),
+and pushed on WEBVIEW `WatchDaemon` streams only. A dismiss naming the newest digest takes
 it down everywhere (twice is success); any other id is `unknown_digest`.
 
 ## agent-repl's session (`internal/agentreplsession`)
