@@ -13,17 +13,15 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"sync"
 	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 	"agentrepl/proto/persistentwifi/v1/persistentwifiv1connect"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/h2cserver"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/persistentwifi"
 	"agent-repld/internal/publish"
@@ -71,16 +69,9 @@ type Controller interface {
 type Server struct {
 	controller Controller
 	log        dlog.Logger
-	http       *http.Server
-	// draining is closed by Shutdown, which ends every standing watch: a
-	// watch outlives its request otherwise, and the drain would wait on it.
-	draining     chan struct{}
-	drainingOnce sync.Once
-	// conns are the connections accepted and not yet closed: the h2c handler
-	// hijacks each one, so the HTTP server's own drain never sees it, and
-	// Shutdown closes them itself.
-	connsMu sync.Mutex
-	conns   map[net.Conn]struct{}
+	// h2c serves the handler, tracks every connection and ends every standing
+	// watch at Shutdown (internal/h2cserver).
+	h2c *h2cserver.Server
 	// peers holds the pid of every process connected.
 	peers *Peers
 	// peerPID reads a connection's peer pid; peerPID the function, but a
@@ -98,91 +89,34 @@ func NewServer(controller Controller, log dlog.Logger, peers *Peers) *Server {
 	if controller == nil || log == nil || peers == nil {
 		panic("wifirpc: a controller, a logger and a peer set are required")
 	}
-	s := &Server{controller: controller, log: log, peers: peers, peerPID: peerPID,
-		draining: make(chan struct{}), conns: map[net.Conn]struct{}{}}
+	s := &Server{controller: controller, log: log, peers: peers, peerPID: peerPID}
 	mux := http.NewServeMux()
 	path, handler := persistentwifiv1connect.NewPersistentWifiHandler(s)
 	mux.Handle(path, handler)
-	s.http = &http.Server{Handler: h2c.NewHandler(mux, &http2.Server{}), ReadHeaderTimeout: readHeaderTimeout}
+	s.h2c = h2cserver.New(mux, readHeaderTimeout, s.admit)
 	return s
 }
 
 // Serve serves on ln until Shutdown; it returns http.ErrServerClosed then.
-func (s *Server) Serve(ln net.Listener) error {
-	return s.http.Serve(trackingListener{Listener: ln, server: s})
-}
+func (s *Server) Serve(ln net.Listener) error { return s.h2c.Serve(ln) }
 
-// trackingListener hands every accepted connection to its Server, which
-// closes the ones still open at Shutdown.
-type trackingListener struct {
-	net.Listener
-	server *Server
-}
-
-func (t trackingListener) Accept() (net.Conn, error) {
-	for {
-		conn, err := t.Listener.Accept()
-		if err != nil {
-			return nil, err
-		}
-		if tracked, ok := t.server.track(conn); ok {
-			return tracked, nil
-		}
-	}
-}
-
-// trackedConn forgets itself, and its peer, when it closes.
-type trackedConn struct {
-	net.Conn
-	server *Server
-	pid    int
-	once   *sync.Once
-}
-
-func (c trackedConn) Close() error {
-	c.once.Do(func() {
-		c.server.connsMu.Lock()
-		delete(c.server.conns, c)
-		c.server.connsMu.Unlock()
-		c.server.peers.remove(c.pid)
-	})
-	return c.Conn.Close()
-}
-
-// track reads conn's peer pid from the kernel and registers the connection,
-// answering false for one it refused: a peer whose pid cannot be read is
-// closed and recorded.
-func (s *Server) track(conn net.Conn) (net.Conn, bool) {
+// admit reads conn's peer pid from the kernel and registers it, answering
+// false for a connection it refused: a peer whose pid cannot be read is
+// closed and recorded. The pid is forgotten when the connection closes.
+func (s *Server) admit(conn net.Conn) (net.Conn, func(), bool) {
 	pid, err := s.peerPID(conn)
 	if err != nil {
 		s.log.Error(opServe, "refused a connection whose peer the kernel will not name", dlog.Context{"cause": err.Error()})
 		_ = conn.Close()
-		return nil, false
+		return nil, nil, false
 	}
-	tracked := trackedConn{Conn: conn, server: s, pid: pid, once: &sync.Once{}}
 	s.peers.add(pid)
-	s.connsMu.Lock()
-	s.conns[tracked] = struct{}{}
-	s.connsMu.Unlock()
-	return tracked, true
+	return conn, func() { s.peers.remove(pid) }, true
 }
 
 // Shutdown ends every standing watch in flight, whose watcher watches again,
 // and drains the remaining requests within ctx.
-func (s *Server) Shutdown(ctx context.Context) error {
-	s.drainingOnce.Do(func() { close(s.draining) })
-	err := s.http.Shutdown(ctx)
-	s.connsMu.Lock()
-	open := make([]net.Conn, 0, len(s.conns))
-	for conn := range s.conns {
-		open = append(open, conn)
-	}
-	s.connsMu.Unlock()
-	for _, conn := range open {
-		_ = conn.Close()
-	}
-	return err
-}
+func (s *Server) Shutdown(ctx context.Context) error { return s.h2c.Shutdown(ctx) }
 
 // UpdateMode validates the mode change through persistentwifi.ValidateUpdate,
 // the one validator, and runs it on the controller. A request naming no action
@@ -210,7 +144,7 @@ func (s *Server) WatchStanding(
 	// caller reopens on the service that replaces this one rather than reading
 	// an empty stream as a service that serves nothing.
 	select {
-	case <-s.draining:
+	case <-s.h2c.Draining():
 		return connect.NewError(connect.CodeUnavailable, errDraining)
 	default:
 	}
@@ -218,7 +152,7 @@ func (s *Server) WatchStanding(
 	defer cancel()
 	inflight.Standing(func() {
 		select {
-		case <-s.draining:
+		case <-s.h2c.Draining():
 			cancel()
 		case <-ctx.Done():
 		}

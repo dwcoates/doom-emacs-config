@@ -467,8 +467,7 @@ func TestServerRefusesAStandingWatchAskedWhileItDrains(t *testing.T) {
 	controller := &fakeController{}
 	controller.topic.Publish(standing(false))
 	socket, _, srv := served(t, controller, dlog.NewTestLogger())
-	close(srv.draining)
-	srv.drainingOnce.Do(func() {})
+	srv.h2c.BeginDrain()
 
 	// Act
 	ctx, cancel := context.WithCancel(context.Background())
