@@ -110,7 +110,8 @@ func TestEveryDetachmentSourceHasAName(t *testing.T) {
 		{detachmentLive, "live"},
 		{detachmentReplayed, "replayed"},
 		{detachmentStanding, "standing"},
-		{detachmentStanding + 1, "unknown"},
+		{detachmentAcrossAttach, "across_attach"},
+		{detachmentAcrossAttach + 1, "unknown"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			// Act / Assert.
