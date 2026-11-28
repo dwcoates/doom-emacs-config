@@ -289,6 +289,16 @@ type DB interface {
 	// Standing answers the workspace's one standing: live with remote control
 	// on, live with it off, or parked (standing.go).
 	Standing(ctx context.Context, id WorkspaceID) (Standing, error)
+	// RetireParksInRemoteControl retires every park recorded for a workspace
+	// whose remote control is on, answering the workspaces retired. The
+	// layout-227 repair runs when this build opens the store, but the
+	// predecessor build writes until it exits, so the takeover retires the
+	// parks it recorded after the repair (parkedinremotecontrol.go).
+	RetireParksInRemoteControl(ctx context.Context) ([]WorkspaceID, error)
+	// RetireParkInRemoteControl is RetireParksInRemoteControl for one
+	// workspace, answering whether a park was retired: a session start retires
+	// a park the predecessor build recorded for a workspace in remote control.
+	RetireParkInRemoteControl(ctx context.Context, id WorkspaceID) (bool, error)
 	// SetVendorSessionID records the vendor session id a later resume names
 	// (the id in force after a rotation), answering the one it replaced.
 	SetVendorSessionID(ctx context.Context, id WorkspaceID, vendorSessionID string) (string, error)

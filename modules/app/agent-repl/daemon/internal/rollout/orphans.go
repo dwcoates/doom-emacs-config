@@ -52,11 +52,30 @@ const opOrphans = "daemon.rollout.orphans"
 // empty until a prompt revived it. It is started through the boot's own
 // bring-up (sessionless.go), exactly as a fresh boot starts a client-less
 // workspace.
+//
+// IT FIRST RETIRES THE PARKS THE PREDECESSOR RECORDED for workspaces in remote
+// control after the layout-227 repair ran (wsm RetireParksInRemoteControl): a
+// workspace in remote control never parks, and its standing could not be read
+// with one recorded. A retire that fails is logged and the pass goes on; the
+// session start of each such workspace retires its own park again.
 func (c *controller) recoverOrphans(fields dlog.Context) {
 	if c.deps.LockProbe == nil || c.deps.Shims == nil {
 		return
 	}
 	lifetime := c.lifetime(context.Background())
+	// A WORKSPACE IN REMOTE CONTROL NEVER PARKS (owner ruling, 2026-11-27),
+	// and the takeover is where this daemon serves every workspace and the
+	// predecessor's writes to the store are over. The layout-227 repair ran
+	// when this build opened the store, before the predecessor's drain was
+	// done parking (2026-11-28 01:09:25, test-suite-duration-metrics parked
+	// after the repair), so the parks it recorded for workspaces in remote
+	// control are retired here, before anything below reads a standing.
+	if retired, err := c.deps.DB.RetireParksInRemoteControl(lifetime); err != nil {
+		c.log.Error(opOrphans, "could not retire the parks an earlier build recorded for workspaces in remote control; the takeover goes on", dlog.WithCause(fields, err))
+	} else if len(retired) > 0 {
+		c.log.Info(opOrphans, "the takeover retired the parks an earlier build recorded for workspaces in remote control",
+			dlog.Merge(fields, dlog.Context{"workspaces": retired}))
+	}
 	workspaces, err := c.deps.DB.ListWorkspaces(lifetime)
 	if err != nil {
 		c.log.Error(opOrphans, "could not list the workspaces to look for shims nothing adopted", dlog.WithCause(fields, err))

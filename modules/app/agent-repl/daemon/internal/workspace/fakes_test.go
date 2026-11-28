@@ -137,6 +137,10 @@ type fakeDB struct {
 	remoteErr     error
 	remoteSetErr  error
 	bridgeErr     error
+	// retireParks is every RetireParkInRemoteControl call, with how many
+	// RemoteControl reads preceded it; retireParkErr fails it.
+	retireParks   []retireParkCall
+	retireParkErr error
 
 	// queuedMu guards queued, the creates held for the network, by key;
 	// queuedPutErr fails holding one and queuedReadErr reading them.
@@ -1704,19 +1708,56 @@ func (d *fakeDB) ParkSession(ctx context.Context, id ids.WorkspaceID, detail str
 	return d.SetSessionTerminal(ctx, id, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: detail, At: at})
 }
 
-// Standing answers the workspace's standing as the store derives it.
+// Standing answers the workspace's standing as the store derives it, a park
+// with remote control on answered as the broken invariant the store answers.
 func (d *fakeDB) Standing(ctx context.Context, id ids.WorkspaceID) (wsm.Standing, error) {
 	remote, err := d.RemoteControl(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if remote.On {
+	session, ok := d.sessions[id]
+	parked := ok && session.Parked()
+	switch {
+	case parked && remote.On:
+		return nil, fmt.Errorf("fake wsm: workspace %s is parked with remote control on: %w", id, wsm.ErrRemoteControlOn)
+	case remote.On:
 		return wsm.StandingLiveRemote{}, nil
-	}
-	if session, ok := d.sessions[id]; ok && session.Parked() {
+	case parked:
 		return wsm.StandingParked{}, nil
 	}
 	return wsm.StandingLiveOrdinary{}, nil
+}
+
+// retireParkCall is one RetireParkInRemoteControl call: the workspace, and how
+// many RemoteControl reads came before it.
+type retireParkCall struct {
+	ws                ids.WorkspaceID
+	remoteReadsBefore int
+}
+
+// RetireParkInRemoteControl retires the workspace's park when its remote
+// control is on, as the store does, recording the call.
+func (d *fakeDB) RetireParkInRemoteControl(ctx context.Context, id ids.WorkspaceID) (bool, error) {
+	d.remoteMu.Lock()
+	d.retireParks = append(d.retireParks, retireParkCall{ws: id, remoteReadsBefore: len(d.remoteReadCtxErr)})
+	d.remoteMu.Unlock()
+	if d.retireParkErr != nil {
+		return false, d.retireParkErr
+	}
+	d.remoteMu.Lock()
+	remote, scripted := d.remote[id]
+	if !scripted {
+		remote = d.remoteUnscripted
+	}
+	d.remoteMu.Unlock()
+	session, ok := d.sessions[id]
+	if !remote.On || !ok || !session.Parked() {
+		return false, nil
+	}
+	session.Terminal = nil
+	d.sessions[id] = session
+	delete(d.terminals, id)
+	return true, nil
 }
 
 // ClearSessionTerminal retires the fake's terminal record, refusing a deleted

@@ -25,6 +25,13 @@ import (
 //     transaction, so a workspace turned to remote control while parked comes
 //     out of its park in that one transition.
 //
+// A park an earlier build recorded for a workspace in remote control is
+// retired, too: layout migration 227 retires those written before this build
+// opened the store, and since the predecessor build writes until it exits, a
+// park it records after that migration is retired where this build takes the
+// record over, at a session start (RetireParkInRemoteControl) and at the
+// takeover (RetireParksInRemoteControl). See parkedinremotecontrol.go.
+//
 // Standing reads both in one transaction, and a record that holds both (a state
 // no write above makes) is a broken invariant answered as an error.
 

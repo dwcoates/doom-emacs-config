@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -554,5 +555,111 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 				t.Fatalf("record = %+v (found %v), want one INFO record naming why, for one row", rec, found)
 			}
 		})
+	}
+}
+
+// retireRecordingDB is the harness's store with the takeover's park retire
+// and roster read recorded in order; retired and retireErr, when set, answer
+// the retire in place of the store.
+type retireRecordingDB struct {
+	wsm.DB
+	mu        sync.Mutex
+	calls     []string
+	retired   []ids.WorkspaceID
+	retireErr error
+}
+
+func (d *retireRecordingDB) RetireParksInRemoteControl(ctx context.Context) ([]ids.WorkspaceID, error) {
+	d.mu.Lock()
+	d.calls = append(d.calls, "retire")
+	d.mu.Unlock()
+	if d.retireErr != nil {
+		return nil, d.retireErr
+	}
+	if d.retired != nil {
+		return d.retired, nil
+	}
+	return d.DB.RetireParksInRemoteControl(ctx)
+}
+
+func (d *retireRecordingDB) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
+	d.mu.Lock()
+	d.calls = append(d.calls, "list")
+	d.mu.Unlock()
+	return d.DB.ListWorkspaces(ctx)
+}
+
+func (d *retireRecordingDB) Calls() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.calls)
+}
+
+// retireRecordingHarness is a harness whose controller reads its store through
+// a retireRecordingDB that ARRANGE scripts.
+func retireRecordingHarness(t *testing.T, arrange func(*retireRecordingDB)) (*harness, *retireRecordingDB) {
+	t.Helper()
+	recording := &retireRecordingDB{}
+	h := newHarness(t, func(d *Deps) {
+		recording.DB = d.DB
+		arrange(recording)
+		d.DB = recording
+	})
+	return h, recording
+}
+
+func TestTheTakeoverRetiresTheParksInRemoteControlBeforeItListsTheWorkspaces(t *testing.T) {
+	// Arrange
+	h, db := retireRecordingHarness(t, func(*retireRecordingDB) {})
+	orphan(t, h)
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	calls := db.Calls()
+	if retire, list := indexOf(calls, "retire"), indexOf(calls, "list"); retire < 0 || list < 0 || retire > list {
+		t.Fatalf("calls = %v, want the retire before the roster read", calls)
+	}
+}
+
+func TestTheTakeoverRecordsTheParksItRetired(t *testing.T) {
+	// Arrange
+	retired := []ids.WorkspaceID{"ws-parked-by-the-predecessor"}
+	h, _ := retireRecordingHarness(t, func(d *retireRecordingDB) { d.retired = retired })
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	rec, found := dlog.FindRecord(records(h.log, opOrphans), dlog.RecordQuery{
+		Level:   dlog.LevelInfo,
+		Message: "the takeover retired the parks an earlier build recorded for workspaces in remote control",
+	})
+	if !found {
+		t.Fatalf("records = %+v, want the retire recorded", records(h.log, opOrphans))
+	}
+	if got, ok := rec.Context["workspaces"].([]ids.WorkspaceID); !ok || !slices.Equal(got, retired) {
+		t.Fatalf("workspaces = %v, want %v", rec.Context["workspaces"], retired)
+	}
+}
+
+func TestATakeoverWhoseParkRetireFailsIsLoggedAndGoesOn(t *testing.T) {
+	// Arrange
+	h, _ := retireRecordingHarness(t, func(d *retireRecordingDB) { d.retireErr = errors.New("rollout test: the retire failed") })
+	ws := orphan(t, h)
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	rec, found := dlog.FindRecord(records(h.log, opOrphans), dlog.RecordQuery{
+		Message: "could not retire the parks an earlier build recorded for workspaces in remote control; the takeover goes on",
+	})
+	if !found || rec.Level != dlog.LevelError || rec.Context["cause"] != "rollout test: the retire failed" {
+		t.Fatalf("record = %+v (%v), want the failure at ERROR with its cause", rec, found)
+	}
+	if got := h.fleet.Adoptions(); !slices.Equal(got, []ids.WorkspaceID{ws}) {
+		t.Fatalf("adoptions = %v, want the pass to go on and adopt the orphan", got)
 	}
 }

@@ -1438,6 +1438,18 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 		return fmt.Errorf("start session for %q: resolve log sink: %w", ws, err)
 	}
 	log = log.With(dlog.Context{"workspace": string(ws)})
+	// A WORKSPACE IN REMOTE CONTROL NEVER PARKS (owner ruling, 2026-11-27): a
+	// park an earlier build recorded for it is retired before anything reads
+	// its standing, which would otherwise answer parked with remote control
+	// on as a broken invariant. The layout-227 repair cannot reach such a
+	// park: the predecessor build writes to the store until it exits, and its
+	// drain parked a workspace in remote control after the repair ran
+	// (2026-11-28 01:09:25, test-suite-duration-metrics).
+	if retired, err := f.deps.DB.RetireParkInRemoteControl(ctx, ws); err != nil {
+		return fmt.Errorf("start session for %q: %w", ws, err)
+	} else if retired {
+		log.Info(opBringUp, "the start retired the park an earlier build recorded; a workspace in remote control never parks", nil)
+	}
 	// A RECORDED COLD GATE IS RAISED, NEVER SPAWNED FOR (owner ruling,
 	// 2026-10-27: a workspace at its cold gate runs no shim until the user
 	// answers it). A rebind points the workspace at another conversation, so
