@@ -56,8 +56,14 @@ import (
 const op = "daemon.children"
 
 // Feed is where a child's bubble is drawn.
+//
+// A CHILD'S BUBBLE STANDS AT ITS CHILD'S CREATION in its parent's feed, just
+// after the turn that asked for it, whichever daemon draws it first and
+// however late: placed by the moment it was first drawn, every child that
+// predated a deploy stood in one clump at that deploy's instant, below the
+// newest compaction's divider (2026-11-27, 46 bubbles in one parent).
 type Feed interface {
-	UpsertDurable(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow)
+	UpsertDurableAt(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow, at time.Time)
 }
 
 // Footer takes a parent's open children.
@@ -252,7 +258,7 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 		bubble := t.bubbleLocked(child)
 		if !proto.Equal(bubble, t.drawn[child.ID]) {
 			t.drawn[child.ID] = bubble
-			t.deps.Feed.UpsertDurable(parent, feedid.Feed{Root: true}, Row(parent, child.ID, bubble))
+			t.deps.Feed.UpsertDurableAt(parent, feedid.Feed{Root: true}, Row(parent, child.ID, bubble), child.CreatedAt)
 			t.deps.Log.Debug(op, "drew a child's bubble in its parent's feed", dlog.Context{"parent": string(parent), "child": string(child.ID)})
 		}
 		_, removed := t.removed[child.ID]

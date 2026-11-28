@@ -239,6 +239,13 @@ type Resolver interface {
 	// moment that workspace's feed is first touched; a bind's reset forgets
 	// them with every other row.
 	UpsertDurable(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow)
+	// UpsertDurableAt is UpsertDurable for a row whose place is A MOMENT OF
+	// ITS OWN, never when it was first drawn: a row first drawn here, and
+	// recorded nowhere, is keyed as a row made at AT (a child's bubble, at
+	// its child's creation), so it stands where it belongs in the
+	// conversation whichever daemon draws it first and however late. A row
+	// already drawn, or recorded, keeps its key.
+	UpsertDurableAt(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow, at time.Time)
 	// UpsertDurablePinned is UpsertDurable for a row PINNED to its feed's
 	// bottom (frontend.v1 FeedRowOrder.pinned): drawn below every placed row
 	// for as long as it is published through this method. Its next

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -1089,5 +1090,29 @@ func TestAComposedPageIsOneRecordCountingItsRows(t *testing.T) {
 	}
 	if len(composed) != 1 || composed[0]["rows"] != 2 || composed[0]["absent"] != 1 || composed[0]["more"] != true {
 		t.Fatalf("page records = %v, want one counting 2 rows and 1 absent", composed)
+	}
+}
+
+// A FEED OPENING AT A COMPACTION CUT does not draw the bubbles of children
+// created before the cut, however late they were first drawn: each stands at
+// its child's creation, above the divider, where the walk pages back to it.
+func TestAnOpeningAtACutLeavesTheBubblesOfChildrenCreatedBeforeIt(t *testing.T) {
+	// Arrange: a turn, a child made during it, a cut, a turn after it, and a
+	// child made after the cut; both bubbles first drawn only now.
+	h := newHarness(t)
+	h.deliverPromptAt("turn-1", "prompt", 1_000)
+	h.cutPlaced("entry-cut", compactedCut("what survived"), 3_000)
+	h.deliverPromptAt("turn-2", "prompt", 4_000)
+
+	// Act
+	h.resolver.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-before"), time.UnixMilli(2_000))
+	h.resolver.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-after"), time.UnixMilli(5_000))
+	page, _ := h.openPage(rootFeed(), "reader-1")
+
+	// Assert
+	got := rowIDs(pageRows(t, page))
+	want := []string{h.separationRowID("entry-cut"), h.promptRowID("turn-2"), childRow("ws-after").GetId().GetValue()}
+	if !equalIDs(got, want) {
+		t.Fatalf("page rows = %v, want %v", got, want)
 	}
 }

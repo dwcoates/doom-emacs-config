@@ -3,6 +3,7 @@ package feed
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -149,6 +150,17 @@ func (r *resolver) mintOrder(s *wsState, f *feedState, id string) (string, strin
 		how = "entry_unplaced"
 	}
 	return feedorder.Follower(base, n), how
+}
+
+// mintAtMoment mints the key of a row keyed at a MOMENT of its own
+// (placement.moment): the next follower of the moment's base in the
+// workspace's own class, so it sorts after every entry written before the
+// moment and before every entry written after it, whenever it is drawn.
+func mintAtMoment(f *feedState, at time.Time) string {
+	base := feedorder.EntryBase(feedorder.ClassOwn, at.UnixMilli(), 0)
+	n := f.followers[base] + 1
+	f.followers[base] = n
+	return feedorder.Follower(base, n)
 }
 
 // orderNowBase is the base a row follows when its feed holds no row of its
