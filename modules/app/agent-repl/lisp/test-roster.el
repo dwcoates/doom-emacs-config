@@ -162,6 +162,7 @@ whose calls are the observation."
            (agent-repl-roster--rows-by-id (make-hash-table :test 'equal))
            (agent-repl-roster--status-by-id (make-hash-table :test 'equal))
            (agent-repl-roster--viewed-by-id (make-hash-table :test 'equal))
+           (agent-repl-roster--entries-by-id (make-hash-table :test 'equal))
            (agent-repl-roster-viewed-cleared-functions nil)
            (agent-repl-roster-finish-functions nil)
            (agent-repl-roster-status-change-functions nil)
@@ -4707,6 +4708,318 @@ what it sent, while the view stays the last accepted one."
                                    (agent-repl-roster--tree-nodes
                                     (plist-get agent-repl-roster--streams :workspaces))))
                      (list t 5 '("a" "a")))))))
+
+;;;; ---- The rows: a change carries only the rows that changed ----
+
+(defun agent-repl-test-roster--two-tabs-with (a-status &rest overrides)
+  "Return the two-tabs roster with row a at A-STATUS and OVERRIDES on its row."
+  (agent-repl-test-roster--roster
+   :sections (list (agent-repl-test-roster--section
+                    "repo" (list (apply #'agent-repl-test-roster--row "a" "one" a-status overrides)
+                                 (agent-repl-test-roster--row "b" "two" :ready))))
+   :current "a"))
+
+(defun agent-repl-test-roster--change (revision base &rest rows)
+  "Return a decoded row-only change at REVISION to the push at BASE carrying ROWS.
+Each row is stamped with the visibility the daemon states of a drawn, unselected
+row (`agent-repl-test--stamp-visibility'), as a row on the wire always carries one."
+  (list :revision revision
+        :basis (list :arm :change :value (list :base-revision base))
+        :rows (mapcar (lambda (row) (agent-repl-test--stamp-visibility row t)) rows)))
+
+(defmacro agent-repl-test-roster--counting-calls (symbols &rest body)
+  "Run BODY counting each call to SYMBOLS' functions, then answer the counts.
+The answer is an alist of (SYMBOL . CALLS), the functions still running."
+  (declare (indent 1))
+  `(let ((counts (mapcar (lambda (symbol) (cons symbol 0)) ',symbols)))
+     (cl-letf* ,(mapcar (lambda (symbol)
+                          `((symbol-function ',symbol)
+                            (let ((original (symbol-function ',symbol)))
+                              (lambda (&rest args)
+                                (cl-incf (alist-get ',symbol counts))
+                                (apply original args)))))
+                        symbols)
+       ,@body)
+     counts))
+
+(defun agent-repl-test-roster--row-status-in-view (id)
+  "Return the status arm the held view\='s tree carries for workspace ID."
+  (agent-repl-roster-row-status
+   (plist-get (gethash id (plist-get agent-repl-roster--streams :nodes)) :row)))
+
+(ert-deftest agent-repl-test-roster-a-whole-push-joins-each-trees-row-to-its-content ()
+  "The whole push\='s tree carries identities; the view holds every row whole."
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :thinking) 4))
+    ;; Assert
+    (should (equal (mapcar (lambda (node)
+                             (list (agent-repl-roster-row-id (plist-get node :row))
+                                   (agent-repl-roster-row-name (plist-get node :row))
+                                   (agent-repl-roster-row-status (plist-get node :row))))
+                           (agent-repl-roster--tree-nodes agent-repl-roster-view))
+                   '(("a" "one" :thinking) ("b" "two" :ready))))))
+
+(ert-deftest agent-repl-test-roster-a-whole-push-missing-a-rows-content-is-refused ()
+  "A tree node no row of the push has content for refuses the push whole."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((push (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
+          (errors nil))
+      (setq push (plist-put push :rows (cdr (plist-get push :rows))))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        (agent-repl-roster-apply-push push))
+      ;; Assert
+      (should (equal (list errors agent-repl-roster-view agent-repl-roster--streams)
+                     '(("elisp.roster.push: refused reason=row-content-missing id=a revision=4") nil nil))))))
+
+(ert-deftest agent-repl-test-roster-a-push-without-a-basis-is-refused-at-error ()
+  "Whole or change is stated by every push: neither is a breach, nothing applied."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((errors nil))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        (agent-repl-roster-apply-push (list :revision 4)))
+      ;; Assert
+      (should (equal (list errors agent-repl-roster-view)
+                     '(("elisp.roster.push: refused reason=no-basis arm=nil revision=4") nil))))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-replaces-that-rows-content-in-the-view ()
+  "A change carrying one row and no tree replaces that row\='s content in place."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "one" :thinking)))
+    ;; Assert
+    (should (equal (list (plist-get agent-repl-roster-view :revision)
+                         (plist-get agent-repl-roster--streams :revision)
+                         (mapcar (lambda (entry) (agent-repl-roster-row-status (plist-get entry :row)))
+                                 (agent-repl-roster-walk agent-repl-roster-view))
+                         (agent-repl-roster-row-status (gethash "a" agent-repl-roster--rows-by-id)))
+                   '(5 5 (:thinking :ready) :thinking)))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-walks-and-reconciles-nothing ()
+  "THE APPLY IS PROPORTIONAL TO THE ROWS CHANGED: no walk of the roster, no reconcile."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    ;; Act
+    (let ((counts (agent-repl-test-roster--counting-calls
+                      (agent-repl-roster-walk agent-repl-roster-reconcile agent-repl-roster--index)
+                    (agent-repl-roster-apply-push
+                     (agent-repl-test-roster--change
+                      5 4 (agent-repl-test-roster--row "a" "one" :ready :attention '(:unseen t)))))))
+      ;; Assert
+      (should (equal counts '((agent-repl-roster-walk . 0)
+                              (agent-repl-roster-reconcile . 0)
+                              (agent-repl-roster--index . 1)))))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-runs-the-status-edge-for-that-row-alone ()
+  "The status-change hook fires for the changed row, from the arm the push before it carried."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((changes nil))
+      (agent-repl-roster-apply-push
+       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+      (add-hook 'agent-repl-roster-status-change-functions
+                (lambda (ws previous current) (push (list ws previous current) changes)))
+      ;; Act
+      (agent-repl-roster-apply-push
+       (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "one" :thinking)))
+      ;; Assert
+      (should (equal (mapcar #'cdr changes) '((:ready :thinking))))
+      (should (equal (gethash "a" agent-repl-roster--status-by-id) :thinking))
+      (should (equal (gethash "b" agent-repl-roster--status-by-id) :ready)))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-runs-the-update-hook-once-with-the-view ()
+  "The update hook runs once, with the view holding the changed row."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((seen nil))
+      (agent-repl-roster-apply-push
+       (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+      (add-hook 'agent-repl-roster-update-functions (lambda (roster) (push roster seen)))
+      ;; Act
+      (agent-repl-roster-apply-push
+       (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "one" :thinking)))
+      ;; Assert
+      (should (equal (list (length seen) (eq (car seen) agent-repl-roster-view))
+                     '(1 t))))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-of-a-tab-fact-reconciles ()
+  "A row whose name changes may rename its tab, so the full apply runs."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    ;; Act
+    (let ((counts (agent-repl-test-roster--counting-calls
+                      (agent-repl-roster-reconcile)
+                    (agent-repl-roster-apply-push
+                     (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "renamed" :ready))))))
+      ;; Assert
+      (should (equal counts '((agent-repl-roster-reconcile . 1))))
+      (should (equal (agent-repl-roster-row-name (gethash "a" agent-repl-roster--rows-by-id)) "renamed")))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-naming-a-row-the-tree-lacks-is-refused ()
+  "A row no node of the held tree carries is a breach: ERROR, nothing applied."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (let ((errors nil)
+          (view agent-repl-roster-view))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        (agent-repl-roster-apply-push
+         (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "ghost" "g" :ready))))
+      ;; Assert
+      (should (equal errors
+                     '("elisp.roster.push: refused reason=row-not-in-tree id=ghost revision=5")))
+      (should (eq agent-repl-roster-view view))
+      (should (equal (plist-get agent-repl-roster--streams :revision) 4)))))
+
+(ert-deftest agent-repl-test-roster-a-change-based-on-another-revision-is-a-gap-that-reopens-the-stream ()
+  "A change whose base is not the held revision applies nothing and opens the stream again."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (let ((errors nil)
+          (reopened nil)
+          (view agent-repl-roster-view)
+          (agent-repl-roster--stream-conn 'conn))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors))
+                ((symbol-function 'agent-repl-roster-subscribe) (lambda (conn) (push conn reopened))))
+        (agent-repl-roster-apply-push
+         (agent-repl-test-roster--change 7 6 (agent-repl-test-roster--row "a" "one" :thinking))))
+      ;; Assert
+      (should (equal errors
+                     '("elisp.roster.push: gap reason=base-not-held base=6 held=4 revision=7")))
+      (should (equal reopened '(conn)))
+      (should (eq agent-repl-roster-view view))
+      (should (equal (agent-repl-roster-row-status (gethash "a" agent-repl-roster--rows-by-id)) :ready)))))
+
+(ert-deftest agent-repl-test-roster-a-change-on-a-subscription-holding-nothing-is-a-gap ()
+  "A subscription\='s first push is whole: a change first is a gap, and reopens."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((errors nil)
+          (reopened nil)
+          (agent-repl-roster--stream-conn 'conn))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors))
+                ((symbol-function 'agent-repl-roster-subscribe) (lambda (conn) (push conn reopened))))
+        (agent-repl-roster-apply-push
+         (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "one" :thinking))))
+      ;; Assert
+      (should (equal (list errors reopened agent-repl-roster-view)
+                     '(("elisp.roster.push: gap reason=base-not-held base=4 held=nothing revision=5")
+                       (conn) nil))))))
+
+(ert-deftest agent-repl-test-roster-a-gap-on-a-replaced-stream-does-not-reopen ()
+  "A gap on a stream a re-subscription already replaced reopens nothing."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let ((reopened nil)
+          (agent-repl-roster--stream-conn 'conn))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore)
+                ((symbol-function 'agent-repl-roster-subscribe) (lambda (conn) (push conn reopened))))
+        (agent-repl-roster-apply-push
+         (agent-repl-test-roster--change 5 4 (agent-repl-test-roster--row "a" "one" :thinking))
+         'replaced-stream))
+      ;; Assert
+      (should (null reopened)))))
+
+(ert-deftest agent-repl-test-roster-a-structure-change-keeps-the-rows-it-does-not-carry ()
+  "A change with a tree and one new row joins the held rows to the nodes it keeps."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :thinking) 4))
+    (let* ((grown (agent-repl-test-roster--roster
+                   :sections (list (agent-repl-test-roster--section
+                                    "repo" (list (agent-repl-test-roster--row "a" "one" :thinking)
+                                                 (agent-repl-test-roster--row "b" "two" :ready)
+                                                 (agent-repl-test-roster--row "c" "three" :ready)))))))
+      ;; Act
+      (agent-repl-roster-apply-push
+       (let ((push (agent-repl-test-roster--push grown 5 :merge-queue :recently-merged :closed)))
+         (plist-put push :rows (list (agent-repl-test-roster--row "c" "three" :ready)))))
+      ;; Assert
+      (should (equal (mapcar (lambda (node)
+                               (list (agent-repl-roster-row-id (plist-get node :row))
+                                     (agent-repl-roster-row-status (plist-get node :row))))
+                             (agent-repl-roster--tree-nodes agent-repl-roster-view))
+                     '(("a" :thinking) ("b" :ready) ("c" :ready)))))))
+
+(ert-deftest agent-repl-test-roster-a-structure-change-with-a-node-no-row-covers-is-refused ()
+  "A tree node neither the push nor the held tree has content for refuses the push."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (let ((errors nil)
+          (grown (agent-repl-test-roster--roster
+                  :sections (list (agent-repl-test-roster--section
+                                   "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
+                                                (agent-repl-test-roster--row "c" "three" :ready)))))))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        (agent-repl-roster-apply-push
+         (plist-put (agent-repl-test-roster--push grown 5 :merge-queue :recently-merged :closed)
+                    :rows nil)))
+      ;; Assert
+      (should (equal errors '("elisp.roster.push: refused reason=row-content-missing id=c revision=5")))
+      (should (equal (plist-get agent-repl-roster-view :revision) 4)))))
+
+(ert-deftest agent-repl-test-roster-a-structure-change-naming-a-row-outside-its-tree-is-refused ()
+  "A row the change\='s own tree does not list is a breach."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (let ((errors nil))
+      ;; Act
+      (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+        (agent-repl-roster-apply-push
+         (plist-put (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 5
+                                                  :merge-queue :recently-merged :closed)
+                    :rows (list (agent-repl-test-roster--row "a" "one" :ready)
+                                (agent-repl-test-roster--row "ghost" "g" :ready)))))
+      ;; Assert
+      (should (equal errors '("elisp.roster.push: refused reason=row-not-in-tree id=ghost revision=5"))))))
+
+(ert-deftest agent-repl-test-roster-a-row-change-after-a-structure-change-patches-the-new-tree ()
+  "The node index follows the tree: a row change after a structure change finds its node."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (agent-repl-roster-apply-push
+     (plist-put (agent-repl-test-roster--push
+                 (agent-repl-test-roster--roster
+                  :sections (list (agent-repl-test-roster--section
+                                   "repo" (list (agent-repl-test-roster--row "b" "two" :ready)
+                                                (agent-repl-test-roster--row "a" "one" :ready)))))
+                 5 :merge-queue :recently-merged :closed)
+                :rows nil))
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--change 6 5 (agent-repl-test-roster--row "a" "one" :thinking)))
+    ;; Assert
+    (should (equal (mapcar (lambda (entry) (agent-repl-roster-row-status (plist-get entry :row)))
+                           (agent-repl-roster-walk agent-repl-roster-view))
+                   '(:ready :thinking)))))
 
 ;;;; ---- The merged pages ----
 

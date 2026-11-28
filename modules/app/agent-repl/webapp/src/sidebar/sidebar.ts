@@ -41,7 +41,7 @@ import { createRowMenus } from "./row-menu.js";
 import { createRowHover } from "./row-hover.js";
 import { createDeploysFold, installDeploysFoldReset } from "./deploys-fold.js";
 import { createMergedPages } from "./merged-pages.js";
-import { createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
+import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
 import { installFocusFold } from "./section-fold.js";
 import { installSectionResize } from "./section-resize.js";
@@ -407,7 +407,7 @@ function mountSidebarIn(
     placement.case === "page"
       ? createUnseenGate(placement.ctx.workspace.id, (roster) => rail.arrange.hold.offer(roster), deps.unseen ?? unseenEnv(placement.ctx.seen))
       : null;
-  // THE CLIENT'S COPY OF THE FOUR STREAMS (roster-streams.ts), one run's.
+  // THE CLIENT'S COPY OF THE ROSTER (roster-streams.ts), one run's.
   const intake = createRosterIntake();
   const stream = watchStream(ctx, {
     name: "WatchWorkspaceRoster",
@@ -424,9 +424,12 @@ function mountSidebarIn(
     },
     onPush: (response) => {
       // A TOP-LEVEL push arm this build cannot draw is forward-compat skew,
-      // skipped quietly by the stream pipeline (`rosterPushOf`); a first push
-      // missing a stream is refused whole, and nothing of it is kept.
-      const streams = intake.apply(rosterPushOf(response));
+      // skipped quietly by the stream pipeline (`rosterPushOf`); a whole push
+      // missing a stream is refused whole, and nothing of it is kept. A change
+      // the roster held cannot take opens the stream again (its first push is
+      // whole) and draws nothing.
+      const streams = applyOrReopen(intake, rosterPushOf(response), () => stream.reopen());
+      if (streams === null) return;
       const roster = streams.workspaces;
       current =
         roster.current === undefined

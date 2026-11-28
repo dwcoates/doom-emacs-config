@@ -1,35 +1,48 @@
 /**
- * roster-streams — THE CLIENT'S COPY OF THE ROSTER'S FOUR SNAPSHOT STREAMS
- * (frontend.v1.RosterPush; owner ruling, 2026-11-16).
+ * roster-streams — THE CLIENT'S COPY OF THE ROSTER (frontend.v1.RosterPush;
+ * owner ruling, 2026-11-27, replacing the 2026-11-16 ruling that every stream
+ * is carried whole).
  *
  * The roster is four streams on one push: the workspaces, the merge queue,
- * the Recently Merged summary and the closed rows. NEVER A DIFF: every stream
- * a push carries is that stream's whole snapshot and REPLACES the copy held
- * here, and a stream a push leaves out is UNCHANGED, never empty. So the
- * client cannot drift from the daemon: what is held is always, stream by
- * stream, the last whole snapshot the daemon sent.
+ * the Recently Merged summary and the closed rows. A stream a push carries is
+ * that stream's new snapshot and REPLACES the copy held here, and a stream a
+ * push leaves out is UNCHANGED, never empty. The WORKSPACES stream splits
+ * once more: its tree states structure with each row reduced to its identity,
+ * and each row's content rides in the push's `rows`, so a change to one row
+ * sends that row alone. This file JOINS them: what is held and handed on is
+ * always the whole tree with every row whole.
  *
- * THE FIRST PUSH OF A SUBSCRIPTION CARRIES EVERY STREAM. One that does not
- * breaks the contract and is refused whole (a `MalformedView`, which the
- * stream pipeline logs and files as an unreadable frame), and nothing of it
- * is kept: a later push still finds no baseline and is refused in turn until
- * the stream is opened again. A run that ends forgets its copy (`reset`), so
- * the next run's first push is its baseline.
+ * A PUSH IS WHOLE OR A CHANGE (`RosterPush.basis`). The first push of a
+ * subscription is whole: every stream and a row for every node. Every later
+ * push is a change that names the revision it applies to. A change whose base
+ * is not the revision held cannot be applied (`RosterGap`), and the caller
+ * opens the stream again, whose first push is whole: the gap is never
+ * repaired in place.
+ *
+ * A WHOLE PUSH THAT BREAKS ITS CONTRACT (a stream missing, a node with no row)
+ * is refused whole (a `MalformedView`, which the stream pipeline logs and
+ * files as an unreadable frame), and nothing of it is kept: a later change
+ * then finds no baseline and is a gap, until the stream is opened again. A
+ * run that ends forgets its copy (`reset`), so the next run's first push is
+ * its baseline.
  *
  * EVERY SNAPSHOT A PUSH CARRIES IS APPLIED BEFORE ANYTHING IS DRAWN: `apply`
  * answers one immutable `RosterStreams` holding every stream as of the push,
  * so a drawing never holds one side of a transition between streams without
  * the other (the daemon moves a workspace between streams in one push).
  *
- * THE REVISION IS THE PUSH'S (`RosterPush.revision`): holding every stream of
- * the push at R is holding the whole roster as of R, which is what a verb's
- * answered revision is compared against.
+ * THE REVISION IS THE PUSH'S (`RosterPush.revision`): holding the push at R
+ * is holding the whole roster as of R, which is what a verb's answered
+ * revision is compared against.
  */
 import type {
+  RosterBacklogRow,
   RosterClosedRows,
   RosterMergedSection,
   RosterMergeQueueSection,
+  RosterOpenRow,
   RosterPush,
+  RosterRow,
   WorkspaceRoster,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { WatchWorkspaceRosterResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_workspace_roster_pb";
@@ -62,9 +75,11 @@ export const ROSTER_STREAMS: readonly RosterStreamName[] = ["workspaces", "merge
 /** One subscription's copy of the streams. */
 export interface RosterIntake {
   /**
-   * Apply every snapshot PUSH carries over the copy held, and answer every
-   * stream as of PUSH. A first push missing a stream is refused (`MalformedView`)
-   * and changes nothing.
+   * Apply PUSH over the copy held, and answer every stream as of PUSH, its
+   * workspaces tree joined with every row whole. A whole push breaking its
+   * contract, or a change naming a row no node holds, is refused
+   * (`MalformedView`) and changes nothing. A change whose base is not the
+   * revision held throws a `RosterGap` and changes nothing.
    */
   apply(push: RosterPush): RosterStreams;
   /** The run ended: the next push is a baseline again. */
@@ -101,48 +116,244 @@ export function changedStreams(a: RosterStreams | null, b: RosterStreams): Roste
 /** The path a push is refused at. */
 const PUSH_PATH = "WatchWorkspaceRosterResponse.streams";
 
+/**
+ * A change that cannot be applied to the roster held: its base revision is
+ * not the revision held, or nothing is held. The caller opens the stream
+ * again; the first push of the new subscription is whole.
+ */
+export class RosterGap extends Error {
+  constructor(
+    /** The revision of the change. */
+    readonly revision: bigint,
+    /** The revision the change applies to. */
+    readonly base: bigint,
+    /** The revision held, or null when nothing is. */
+    readonly held: bigint | null,
+  ) {
+    super(
+      `the roster change at revision ${revision} applies to revision ${base}, and the roster held is ${
+        held === null ? "nothing" : `revision ${held}`
+      }`,
+    );
+    this.name = "RosterGap";
+  }
+}
+
+/** The workspace id a row (tree node or content) is keyed by. */
+export function rowKey(row: RosterRow | undefined, path: string): string {
+  const id = row?.workspace?.workspace?.id;
+  if (id === undefined || id === "") throw new MalformedView(path, "a roster row names no workspace");
+  return id;
+}
+
+/** ITEMS with each element replaced by what F answers; the very array when none changed. */
+function mapAll<T>(items: T[], f: (item: T) => T): T[] {
+  let out: T[] | null = null;
+  items.forEach((item, at) => {
+    const next = f(item);
+    if (next !== item && out === null) out = items.slice(0, at);
+    if (out !== null) out.push(next);
+  });
+  return out ?? items;
+}
+
+export type RowMap = (row: RosterRow | undefined) => RosterRow | undefined;
+
+function mapOpenRow(node: RosterOpenRow, f: RowMap): RosterOpenRow {
+  const row = f(node.row);
+  const children = mapAll(node.children, (child) => mapOpenRow(child, f));
+  const repositoryBlocks = mapAll(node.repositoryBlocks, (block) => {
+    const rows = mapAll(block.rows, (child) => mapOpenRow(child, f));
+    return rows === block.rows ? block : { ...block, rows };
+  });
+  if (row === node.row && children === node.children && repositoryBlocks === node.repositoryBlocks) return node;
+  return { ...node, row, children, repositoryBlocks };
+}
+
+function mapBacklogRow(node: RosterBacklogRow, f: RowMap): RosterBacklogRow {
+  const row = f(node.row);
+  const children = mapAll(node.children, (child) => mapBacklogRow(child, f));
+  if (row === node.row && children === node.children) return node;
+  return { ...node, row, children };
+}
+
+/**
+ * TREE with every open and backlogged node's row replaced by what F answers
+ * for it, in the tree's walk order. Only the messages on the path to a
+ * replaced row are copied; the tree itself when none is.
+ */
+export function mapTreeRows(tree: WorkspaceRoster, f: RowMap): WorkspaceRoster {
+  const repository = tree.repository;
+  const sections =
+    repository === undefined
+      ? undefined
+      : mapAll(repository.sections, (section) => {
+          const entries = mapAll(section.entries, (entry) => {
+            switch (entry.entry.case) {
+              case "row": {
+                const row = mapOpenRow(entry.entry.value, f);
+                return row === entry.entry.value ? entry : { ...entry, entry: { case: "row" as const, value: row } };
+              }
+              case "subsection": {
+                const sub = entry.entry.value;
+                const rows = mapAll(sub.openRows?.rows ?? [], (node) => mapOpenRow(node, f));
+                if (sub.openRows === undefined || rows === sub.openRows.rows) return entry;
+                return {
+                  ...entry,
+                  entry: { case: "subsection" as const, value: { ...sub, openRows: { ...sub.openRows, rows } } },
+                };
+              }
+              default:
+                return entry;
+            }
+          });
+          return entries === section.entries ? section : { ...section, entries };
+        });
+  const backlogRows = tree.backlog?.backlogRows;
+  const backlogNodes = backlogRows === undefined ? undefined : mapAll(backlogRows.rows, (node) => mapBacklogRow(node, f));
+  const repositoryChanged = repository !== undefined && sections !== repository.sections;
+  const backlogChanged = backlogRows !== undefined && backlogNodes !== backlogRows.rows;
+  if (!repositoryChanged && !backlogChanged) return tree;
+  return {
+    ...tree,
+    ...(repositoryChanged ? { repository: { ...repository, sections } } : {}),
+    ...(backlogChanged && tree.backlog !== undefined
+      ? { backlog: { ...tree.backlog, backlogRows: { ...backlogRows, rows: backlogNodes } } }
+      : {}),
+  } as WorkspaceRoster;
+}
+
+/** Every open and backlogged row of TREE, by workspace id. */
+function rowsOf(tree: WorkspaceRoster): Map<string, RosterRow> {
+  const rows = new Map<string, RosterRow>();
+  mapTreeRows(tree, (row) => {
+    if (row !== undefined) rows.set(rowKey(row, "WorkspaceRoster"), row);
+    return row;
+  });
+  return rows;
+}
+
+/** TREE joined with the whole row of every node's identity: CARRIED first, then HELD. */
+function joinTree(
+  tree: WorkspaceRoster,
+  carried: ReadonlyMap<string, RosterRow>,
+  held: ReadonlyMap<string, RosterRow>,
+  revision: bigint,
+): WorkspaceRoster {
+  const missing: string[] = [];
+  const listed = new Set<string>();
+  const joined = mapTreeRows(tree, (node) => {
+    const id = rowKey(node, `${PUSH_PATH}.workspaces`);
+    listed.add(id);
+    const content = carried.get(id) ?? held.get(id);
+    if (content === undefined) {
+      missing.push(id);
+      return node;
+    }
+    return content;
+  });
+  if (missing.length > 0) {
+    throw new MalformedView(
+      `${PUSH_PATH}.workspaces`,
+      `revision ${revision} lists ${missing.length} workspaces whose row content no push carried: ${missing.join(", ")}`,
+    );
+  }
+  for (const id of carried.keys()) {
+    if (!listed.has(id)) {
+      throw new MalformedView(`${PUSH_PATH}.rows`, `revision ${revision} carries a row for workspace ${id}, which its tree does not list`);
+    }
+  }
+  return joined;
+}
+
 /** A fresh copy of the roster's streams, for one subscription. */
 export function createRosterIntake(): RosterIntake {
   let held: RosterStreams | null = null;
+  let heldRows: ReadonlyMap<string, RosterRow> = new Map();
   return {
     apply(push: RosterPush): RosterStreams {
-      if (held === null) {
-        const carried = carriedStreams(push);
-        const missing = ROSTER_STREAMS.filter((name) => !carried.includes(name));
+      const basis = requireCase(push.basis, `${PUSH_PATH}.basis`);
+      const arm: string = basis.case;
+      const carried = new Map<string, RosterRow>();
+      for (const row of push.rows) carried.set(rowKey(row, `${PUSH_PATH}.rows`), row);
+      let next: RosterStreams;
+      if (basis.case === "whole") {
+        const carriedStreamNames = carriedStreams(push);
+        const missing = ROSTER_STREAMS.filter((name) => !carriedStreamNames.includes(name));
         if (missing.length > 0) {
           // REFUSED WHOLE: the stream pipeline logs and files the refusal
           // (`rpc.stream-frame-undecodable`), with this path and detail.
           throw new MalformedView(
             PUSH_PATH,
-            `the first push of a subscription carries every stream; revision ${push.revision} lacks ${missing.join(", ")}`,
+            `a whole push carries every stream; revision ${push.revision} lacks ${missing.join(", ")}`,
           );
         }
+        next = {
+          revision: push.revision,
+          workspaces: joinTree(requireMessage(push.workspaces, `${PUSH_PATH}.workspaces`), carried, new Map(), push.revision),
+          mergeQueue: requireMessage(push.mergeQueue, `${PUSH_PATH}.merge_queue`),
+          recentlyMerged: requireMessage(push.recentlyMerged, `${PUSH_PATH}.recently_merged`),
+          closed: requireMessage(push.closed, `${PUSH_PATH}.closed`),
+        };
+      } else if (basis.case === "change") {
+        const base = (basis.value as { baseRevision: bigint }).baseRevision;
+        if (held === null || held.revision !== base) {
+          throw new RosterGap(push.revision, base, held === null ? null : held.revision);
+        }
+        const tree = push.workspaces ?? held.workspaces;
+        next = {
+          revision: push.revision,
+          workspaces: joinTree(tree, carried, heldRows, push.revision),
+          mergeQueue: push.mergeQueue ?? held.mergeQueue,
+          recentlyMerged: push.recentlyMerged ?? held.recentlyMerged,
+          closed: push.closed ?? held.closed,
+        };
+      } else {
+        return unreachablePushArm(`${PUSH_PATH}.basis`, arm);
       }
-      const next: RosterStreams = {
-        revision: push.revision,
-        workspaces: push.workspaces ?? requireHeld(held).workspaces,
-        mergeQueue: push.mergeQueue ?? requireHeld(held).mergeQueue,
-        recentlyMerged: push.recentlyMerged ?? requireHeld(held).recentlyMerged,
-        closed: push.closed ?? requireHeld(held).closed,
-      };
-      log.debug("applied a roster push's snapshots", {
+      log.debug("applied a roster push", {
         operation: "sidebar.roster-push",
-        context: { revision: String(push.revision), carried: carriedStreams(push), baseline: held === null },
+        context: {
+          revision: String(push.revision),
+          basis: arm,
+          carried: carriedStreams(push),
+          rows: push.rows.length,
+        },
       });
       held = next;
+      heldRows = rowsOf(next.workspaces);
       return next;
     },
     reset(): void {
       held = null;
+      heldRows = new Map();
     },
     latest: () => held,
   };
 }
 
-/** The copy held, which a push after the first always has. */
-function requireHeld(held: RosterStreams | null): RosterStreams {
-  if (held === null) throw new Error("invariant: a push leaving a stream out follows a first push that carried it");
-  return held;
+/**
+ * Apply PUSH through INTAKE, answering the streams as of it, or null when it
+ * was a gap: the failure is recorded at ERROR and REOPEN is called to open the
+ * stream again, whose first push is whole. Every other refusal is the caller's
+ * (`MalformedView`).
+ */
+export function applyOrReopen(intake: RosterIntake, push: RosterPush, reopen: () => void): RosterStreams | null {
+  try {
+    return intake.apply(push);
+  } catch (err) {
+    if (!(err instanceof RosterGap)) throw err;
+    log.error("a roster change could not be applied to the roster held; opening the stream again: {detail}", {
+      operation: "sidebar.roster-gap",
+      context: {
+        revision: String(err.revision),
+        base_revision: String(err.base),
+        held_revision: err.held === null ? "nothing" : String(err.held),
+      },
+    }, { detail: err.message });
+    reopen();
+    return null;
+  }
 }
 
 /**
