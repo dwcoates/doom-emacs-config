@@ -1,0 +1,33 @@
+// endpoint_watch_flows.proto — WatchFlows: the account roots' login flows.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+message WatchFlowsRequest {}
+
+message WatchFlowsResponse {
+  oneof event {
+    // The first message of every connection.
+    FlowsStanding standing = 1;
+    // A flow opened. Joining a flow already running is not an opening.
+    FlowOpened opened = 2;
+    // A flow ended, signed in or not.
+    FlowEnded ended = 3;
+  }
+}
+
+// The account roots whose login flow is open now.
+message FlowsStanding {
+  repeated string open_config_dirs = 1;
+}
+
+message FlowOpened {
+  string config_dir = 1;
+}
+
+message FlowEnded {
+  string config_dir = 1;
+}
