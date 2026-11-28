@@ -619,3 +619,77 @@ func TestAnUnmovedStepHandsNoNewList(t *testing.T) {
 		t.Fatalf("handed %v after %v, want nothing handed for an unmoved step", after, before)
 	}
 }
+
+func TestAChildsSessionFiguresAndOpeningInstantReachItsFooterRow(t *testing.T) {
+	tests := []struct {
+		name    string
+		figures *topbar.SessionFigures
+		want    footer.OpenChild
+	}{
+		{name: "a child whose topbar stated nothing carries no figures",
+			want: footer.OpenChild{OpenedAt: epoch.Add(time.Minute)}},
+		{name: "a child carries the figures its topbar states",
+			figures: &topbar.SessionFigures{Tokens: 12_000, TokensKnown: true, Model: "claude-opus-5"},
+			want: footer.OpenChild{SessionTokens: 12_000, SessionTokensKnown: true, Model: "claude-opus-5",
+				OpenedAt: epoch.Add(time.Minute)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.t.SetRegistry(registry(child(childA, "fix-a", time.Minute)))
+			f.t.SetArm(childA, "thinking", "red")
+
+			// Act
+			if tt.figures != nil {
+				f.t.SetSessionFigures(childA, *tt.figures)
+			}
+
+			// Assert
+			got := f.footer.last()
+			if len(got) != 1 {
+				t.Fatalf("footer list = %+v, want the one child", got)
+			}
+			c := got[0]
+			if c.SessionTokens != tt.want.SessionTokens || c.SessionTokensKnown != tt.want.SessionTokensKnown ||
+				c.Model != tt.want.Model || !c.OpenedAt.Equal(tt.want.OpenedAt) {
+				t.Fatalf("child = %+v, want figures %+v", c, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnchangedSessionFiguresHandTheFooterNothing(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	f.t.SetArm(childA, "thinking", "red")
+	figures := topbar.SessionFigures{Tokens: 12_000, TokensKnown: true, Model: "claude-opus-5"}
+	f.t.SetSessionFigures(childA, figures)
+	before := f.handed()
+
+	// Act
+	f.t.SetSessionFigures(childA, figures)
+
+	// Assert
+	if after := f.handed(); after != before {
+		t.Fatalf("handed = %v after the same figures, want %v unchanged", after, before)
+	}
+}
+
+func TestAChildsChangedSessionFiguresHandTheFooterANewList(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetSessionFigures(childA, topbar.SessionFigures{Tokens: 12_000, TokensKnown: true})
+	sets := len(f.footer.sets)
+
+	// Act
+	f.t.SetSessionFigures(childA, topbar.SessionFigures{Tokens: 15_000, TokensKnown: true})
+
+	// Assert
+	if len(f.footer.sets) != sets+1 || f.footer.last()[0].SessionTokens != 15_000 {
+		t.Fatalf("footer sets = %+v, want one more list carrying 15000 tokens", f.footer.sets)
+	}
+}

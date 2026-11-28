@@ -1013,6 +1013,12 @@ func (f *childrenForwarder) SetArm(ws ids.WorkspaceID, arm, tone string) {
 	f.tracker().SetArm(ws, arm, tone)
 }
 
+// SetSessionFigures reaches the tracker (topbar.SessionFiguresSink, through
+// the writer that takes it off the topbar's lock).
+func (f *childrenForwarder) SetSessionFigures(ws ids.WorkspaceID, figures topbar.SessionFigures) {
+	f.tracker().SetSessionFigures(ws, figures)
+}
+
 // summaryFan installs every summary in the topbar and hands it to the
 // children tracker, the summary keeper's one Topbar.
 type summaryFan struct {

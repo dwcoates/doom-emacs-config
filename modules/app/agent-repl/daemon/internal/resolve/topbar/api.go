@@ -267,6 +267,11 @@ type Resolver interface {
 	// and window fill after each fact the strip takes, in the order the facts
 	// were taken. The sidebar's duration ink reads it. Bound once, at wiring.
 	BindContextFill(sink ContextFillSink)
+	// BindSessionFigures installs the sink told every workspace's session
+	// figures (its session token total and model) after each fact the strip
+	// takes, in the order the facts were taken. The children tracker reads
+	// it for the parent's footer row. Bound once, at wiring.
+	BindSessionFigures(sink SessionFiguresSink)
 	// SetAccount installs the account cell: the root in force and EVERY root
 	// the daemon knows beside it. An EMPTY email is the logged-out arm, which
 	// is a drawn label rather than a blank one.

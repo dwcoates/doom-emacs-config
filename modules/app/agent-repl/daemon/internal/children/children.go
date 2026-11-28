@@ -9,7 +9,8 @@
 //   - its bubble in its parent's root feed (frontend.v1.FeedChild), one row
 //     per child, re-published whole whenever anything it draws changes;
 //   - the parent's footer ⇄ chip and panel while it is OPEN
-//     (footer.SetOpenChildren);
+//     (footer.SetOpenChildren), with the session figures its own topbar
+//     states (topbar.SessionFigures) and how long it has been open;
 //   - the parent's summary menu once it is NOT open
 //     (topbar.SetClosedChildren), the one that stopped being open most
 //     recently first.
@@ -120,6 +121,9 @@ type Tracker struct {
 	// steps are the merge step of each workspace whose merge is in line or
 	// in flight.
 	steps map[ids.WorkspaceID]footer.MergeStep
+	// figures are each workspace's session figures, as its topbar states
+	// them.
+	figures map[ids.WorkspaceID]topbar.SessionFigures
 	// drawn is each child's bubble as last published.
 	drawn map[ids.WorkspaceID]*frontendv1.FeedChild
 	// open and closed are each parent's footer and menu lists as last
@@ -136,7 +140,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
 }
 
@@ -223,6 +227,19 @@ func (t *Tracker) SetSummary(ws ids.WorkspaceID, summary wsm.WorkspaceSummary) {
 	} else {
 		t.summaries[ws] = summary
 	}
+	t.redrawParentLocked(ws)
+}
+
+// SetSessionFigures takes WS's session figures (topbar.SessionFiguresSink).
+// The topbar states them after every fact it takes, so figures unchanged
+// since the last are taken without a redraw.
+func (t *Tracker) SetSessionFigures(ws ids.WorkspaceID, figures topbar.SessionFigures) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if held, ok := t.figures[ws]; ok && held == figures {
+		return
+	}
+	t.figures[ws] = figures
 	t.redrawParentLocked(ws)
 }
 
@@ -321,7 +338,9 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 
 func sameOpen(a, b footer.OpenChild) bool {
 	return a.Ref.GetId() == b.Ref.GetId() && a.Name == b.Name && a.Status == b.Status && a.Tone == b.Tone &&
-		a.ShortSummary == b.ShortSummary && a.WaitingOnUser == b.WaitingOnUser
+		a.ShortSummary == b.ShortSummary && a.WaitingOnUser == b.WaitingOnUser &&
+		a.SessionTokens == b.SessionTokens && a.SessionTokensKnown == b.SessionTokensKnown &&
+		a.Model == b.Model && a.OpenedAt.Equal(b.OpenedAt)
 }
 
 func sameClosed(a, b topbar.ClosedChild) bool {
@@ -348,8 +367,11 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 	if !ok {
 		return footer.OpenChild{}, false
 	}
+	figures := t.figures[child.ID]
 	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, a), Tone: a.tone,
-		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: a.name == "permission" || a.name == "question"}, true
+		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: a.name == "permission" || a.name == "question",
+		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
+		OpenedAt: child.CreatedAt}, true
 }
 
 // statusWordLocked is the word WS's footer row draws: its merge step's word
