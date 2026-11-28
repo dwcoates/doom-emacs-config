@@ -432,7 +432,10 @@ export function setSessionRemoteControlSucceeded(
  *
  * `HibernateError` carries NO `detail` field — the arm is the whole answer.
  */
-type HibernateErrorKind = { readonly kind: "turnInFlight" } | { readonly kind: "noSession" };
+type HibernateErrorKind =
+  | { readonly kind: "turnInFlight" }
+  | { readonly kind: "noSession" }
+  | { readonly kind: "live"; readonly live: conversationv1.SessionLive };
 
 /** The base constructor for `shim.v1.HibernateError`. */
 export function hibernateError(cause: HibernateErrorKind): shimv1.HibernateError {
@@ -440,7 +443,9 @@ export function hibernateError(cause: HibernateErrorKind): shimv1.HibernateError
     kind:
       cause.kind === "turnInFlight"
         ? { case: "turnInFlight", value: create(shimv1.HibernateTurnInFlightSchema, {}) }
-        : { case: "noSession", value: create(shimv1.HibernateNoSessionSchema, {}) },
+        : cause.kind === "live"
+          ? { case: "live", value: cause.live }
+          : { case: "noSession", value: create(shimv1.HibernateNoSessionSchema, {}) },
   });
 }
 
