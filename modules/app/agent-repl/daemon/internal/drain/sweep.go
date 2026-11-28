@@ -448,6 +448,14 @@ func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *or
 			log.Debug(why.op, "a turn is in flight; deferring the park", refused)
 			return parkDeferred
 		}
+		// LIVE WORK DEFERS JUST THE SAME: the shim would refuse the unforced
+		// stand-down below over it, and the refusal names what is live.
+		if live := refusal.GetLive(); live != nil {
+			log.Debug(why.op, "work is live in the session; deferring the park", dlog.Merge(refused, dlog.Context{
+				"live_work": len(live.GetLiveWork()),
+			}))
+			return parkDeferred
+		}
 		log.Warn(why.op, "the shim refused to hibernate; deferring", refused)
 		return parkFailed
 	}
@@ -469,6 +477,13 @@ func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *or
 	cancelStandDown()
 	switch {
 	case err == nil:
+	case errors.Is(err, ErrSessionLive):
+		// WORK WENT LIVE BETWEEN THE ACK AND THE STAND-DOWN, and the shim
+		// refused it. The refusal is honored: the shim serves on, nothing was
+		// stopped, and the park waits for the session to fall free.
+		log.Info(why.op, "the shim refused the stand-down after its hibernate ack: work went live in between; deferring the park",
+			dlog.WithCause(fields, err))
+		return parkDeferred
 	case errors.Is(err, shimclient.ErrSIGKILLed):
 		// THE PARK HAPPENED: the shim acked the hibernate, its stop ran out of
 		// the bound, and the SIGKILL that followed ended it. Only its reap is
@@ -554,6 +569,8 @@ func hibernateRefusal(err *shimv1.HibernateError) string {
 		return "turn_in_flight"
 	case err.GetNoSession() != nil:
 		return "no_session"
+	case err.GetLive() != nil:
+		return "live"
 	default:
 		return "unspecified"
 	}

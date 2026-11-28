@@ -1001,9 +1001,19 @@ func (f *Fleet) StartUnderWay(ws ids.WorkspaceID) bool {
 // The order is the whole point of the verb's name. The drain's stand-down and
 // the kill verb both need the shim to write its own terminals before its
 // process goes, and a signal alone gives it no chance to. A shim that will not
-// answer is not a reason to leave the process running, so the stop below is
-// unconditional and the refusal is evidence.
+// answer is not a reason to leave the process running, so after a failed or
+// otherwise refused ask the stop below runs, and the refusal is evidence.
+//
+// AN UNFORCED KILL THE SHIM REFUSED OVER LIVE WORK STOPS NOTHING. The shim is
+// the sole authority on stand-down, and its `live` refusal is an answer, not
+// silence: the shim serves on and the call answers drain.ErrSessionLive, as
+// the relaunch's unforced stand-down answers rollout.ErrStandDownLive. The
+// idle sweep stopped such a shim over a live detached item while the relaunch
+// path honored the same refusal in the same second (2026-11-28T01:39:15Z).
 func (f *Fleet) KillSession(ctx context.Context, ws ids.WorkspaceID, force bool) error {
+	if !force {
+		return f.killSessionUnforced(ctx, ws)
+	}
 	f.oweCutTurn(ctx, ws)
 	if shim, live := f.Shim(ws); live && f.sessionStarted(ws) {
 		// THE WATCHER IS TOLD BEFORE THE VERB GOES. The shim ends its standing
@@ -1028,14 +1038,39 @@ func (f *Fleet) KillSession(ctx context.Context, ws ids.WorkspaceID, force bool)
 			f.logKillDidNotAnswer(ctx, ws, force, ordered, err)
 		}
 	} else if live {
-		// A SHIM WITH NO SESSION IS STOPPED, NOT DIRECTED. Asking it to end a
-		// session it never started is answered `no_session` -- which the
-		// branch above then reported as a kill that "did not answer", against
-		// a shim that answered perfectly well. The process stop below is what
-		// this verb owed such a workspace all along.
 		f.logNoSessionToKill(ctx, ws, force)
 	}
 	return f.Stop(ctx, ws, force)
+}
+
+// killSessionUnforced is KillSession's unforced arm: the ask goes first, and
+// only a shim that did not refuse over live work is stopped.
+//
+// NOTHING IS ARMED BEFORE THE ASK, because a refusal leaves the shim serving
+// and an armed latch or a told watcher would then read the next real fault on
+// a live session as this daemon's own stand-down. The client latches the
+// stand-down itself while the call is in flight and once the shim accepts it
+// or its answer is lost (shimclient.Client.KillSession), so the streams the
+// shim ends as it tears down still read as ordered; Stop below arms the rest.
+//
+// NO RESUMPTION IS OWED: an unforced kill the shim accepts ended no turn.
+func (f *Fleet) killSessionUnforced(ctx context.Context, ws ids.WorkspaceID) error {
+	shim, live := f.Shim(ws)
+	switch {
+	case live && f.sessionStarted(ws):
+		err := shim.KillSession(ctx, false)
+		if refusal, ok := AsShimRefusal(err); ok && refusal.Arm == ArmShimTurnLive {
+			f.logFor(ctx, ws).Info(opBringUp, "the shim refused the unforced session kill: work is live in it, so it keeps serving and nothing is stopped",
+				dlog.Context{"workspace": string(ws), "refusal": refusal.Arm, "detail": refusal.Detail})
+			return fmt.Errorf("workspace: kill session %q: %w: %w", ws, drain.ErrSessionLive, err)
+		}
+		if err != nil {
+			f.logKillDidNotAnswer(ctx, ws, false, true, err)
+		}
+	case live:
+		f.logNoSessionToKill(ctx, ws, false)
+	}
+	return f.Stop(ctx, ws, false)
 }
 
 // logKillDidNotAnswer records a session kill the shim did not answer, ahead of
