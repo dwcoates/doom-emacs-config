@@ -2188,8 +2188,8 @@ func TestADeployTellsItsHotReloadEveryStep(t *testing.T) {
 		want    []string
 	}{
 		{"a deploy whose daemon stays", func(*testing.T, *harness) {}, []string{
-			"begin", "built:10", "install_began", "install_ended",
-			"current:store", "current:sidecar", "current:zettel", "current:test service", "current:persistent-wifi service", "current:Watcher service",
+			"begin", "built:11", "install_began", "install_ended",
+			"current:store", "current:sidecar", "current:zettel", "current:test service", "current:persistent-wifi service", "current:Watcher service", "current:login service",
 			"daemon_current", "shims_judging", "shims_judged", "webapp_judged",
 		}},
 		{"a stale store restarts the sidecar with it", func(t *testing.T, h *harness) {
