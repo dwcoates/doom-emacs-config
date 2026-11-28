@@ -16,8 +16,8 @@
 import { collapsedThumbnail } from "../../bubble/collapsed-thumbnail.js";
 import { requireCase, requireMessage, unreachableArm } from "../../rpc/strict.js";
 import { createLogger } from "../../log.js";
-import { MENTION_TEXT_CLASS, linkWorkspaceMentionsInText } from "../workspace-mentions.js";
-import { markdownSlot, measureSlotPiecesMarked, proseCharacters, proseSource, type SlotMark } from "../../bubble/body.js";
+import { mentionSlot } from "../workspace-mentions.js";
+import { proseCharacters, proseSource, type SlotMark } from "../../bubble/body.js";
 import { BUBBLE_QUOTE_CLASS, QUOTE_MARKER_CLASS, QUOTE_PARTS_CLASS } from "../../bubble/quote.js";
 import { codeBlockHtml } from "../../code-block.js";
 import { bubbleCopyControl } from "../../bubble/copy-room.js";
@@ -56,17 +56,7 @@ export function drawFeedTextBlock(block: FeedTextBlock, mark?: SlotMark): HTMLEl
     context: { characters: proseCharacters(requireMessage(block.prose, "FeedTextBlock.prose")), marked: mark !== undefined },
   });
   // A WORKSPACE'S NAME IN THE TEXT switches to it (workspace-mentions.ts).
-  const linked: SlotMark = (rendered) => {
-    mark?.(rendered);
-    linkWorkspaceMentionsInText(rendered);
-  };
-  const slot = markdownSlot(
-    `prompt-block prompt-block-text ${MENTION_TEXT_CLASS}`,
-    requireMessage(block.prose, "FeedTextBlock.prose"),
-    linked,
-  );
-  measureSlotPiecesMarked(slot, linkWorkspaceMentionsInText);
-  return slot;
+  return mentionSlot("prompt-block prompt-block-text", requireMessage(block.prose, "FeedTextBlock.prose"), mark);
 }
 
 /**

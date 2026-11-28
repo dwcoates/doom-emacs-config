@@ -59,7 +59,8 @@ import { MalformedView } from "../rpc/malformed.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { watchStream, type StreamHandle } from "../rpc/streams.js";
 import { TREE_CLASS, TREE_LABEL_CLASS, TREE_RAILS_CLASS } from "../metaprompt-tree.js";
-import { isMarkdownSlot, repaintSlot } from "../bubble/body.js";
+import { isMarkdownSlot, markdownSlot, measureSlotPiecesMarked, repaintSlot, type SlotMark } from "../bubble/body.js";
+import type { ParsedProse } from "../../../proto/gen/ts/frontend/v1/prose_pb";
 import { jumpForStanding, type JumpSite } from "./merge/jump.js";
 
 const log = createLogger("webapp.feed.workspace-mentions");
@@ -209,6 +210,22 @@ function linkScope(scope: Element, targets: Targets): number {
 export function linkWorkspaceMentionsInText(root: Element): void {
   unlinkScope(root);
   linkScope(root, current);
+}
+
+/**
+ * A MARKDOWN SLOT THAT IS A MENTION SCOPE, of CLASSNAME, painting PROSE: the
+ * one way a kind draws prose whose workspace names link. Every paint runs the
+ * kind's MARK, when it has one, then links the slot's mentions, and every tree
+ * piece is measured linked (`measureSlotPiecesMarked`), so a tree's lines are
+ * fitted to the mentions drawn in them.
+ */
+export function mentionSlot(className: string, prose: ParsedProse, mark?: SlotMark): HTMLElement {
+  const slot = markdownSlot(`${className} ${MENTION_TEXT_CLASS}`, prose, (rendered) => {
+    mark?.(rendered);
+    linkWorkspaceMentionsInText(rendered);
+  });
+  measureSlotPiecesMarked(slot, linkWorkspaceMentionsInText);
+  return slot;
 }
 
 /**

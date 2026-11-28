@@ -87,8 +87,6 @@ import {
   type BubbleCapSpec,
 } from "../../bubble/draw.js";
 import {
-  markdownSlot,
-  measureSlotPiecesMarked,
   offerShellRuns,
   proseCharacters,
   proseSource,
@@ -107,7 +105,7 @@ import { FINAL_RESPONSE_CLASS } from "../rows/turn-ended.js";
 import { easeIntoLook, readBubbleLook } from "../../bubble/collapse-motion.js";
 import { drawOutcomeCard } from "../marker.js";
 import { linkAnswers } from "../entries.js";
-import { MENTION_TEXT_CLASS, linkWorkspaceMentionsInText } from "../workspace-mentions.js";
+import { mentionSlot } from "../workspace-mentions.js";
 import { bubbleCopyControl, reserveCopyRoom } from "../../bubble/copy-room.js";
 import { questionControl } from "../response-question.js";
 import { markComposerEntry } from "../composer-entry.js";
@@ -277,13 +275,11 @@ export function drawFeedResponse(u: FeedResponse, rc: RowContext): HTMLElement {
   const question = copy === undefined ? undefined : questionControl(rowId);
   // THE PROSE IS A MENTION SCOPE: a workspace's name anywhere in it switches
   // to it (workspace-mentions.ts).
-  const prose = markdownSlot(`${RESPONSE_PROSE_CLASS} ${MENTION_TEXT_CLASS}`, served, (rendered) => {
+  const prose = mentionSlot(RESPONSE_PROSE_CLASS, served, (rendered) => {
     if (answers.length > 0) linkAnswers(rendered, answers);
-    linkWorkspaceMentionsInText(rendered);
     markComposerEntry(rendered, rowId);
     markRevealedNode(rendered, rowId);
   });
-  measureSlotPiecesMarked(prose, linkWorkspaceMentionsInText);
   // A RESPONSE'S SHELL BLOCK CAN BE RUN, and only a response's (run-control.ts).
   offerShellRuns(prose);
   if (copy !== undefined) reserveCopyRoom([prose]);

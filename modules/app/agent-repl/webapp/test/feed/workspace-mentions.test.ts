@@ -25,15 +25,16 @@ import {
   applyMentionTargets,
   installWorkspaceMentionClicks,
   linkWorkspaceMentionsInText,
+  mentionSlot,
   readMentionTargets,
   resetMentionTargets,
   watchWorkspaceMentions,
 } from "../../src/feed/workspace-mentions.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
-import { markdownSlot, measureSlotPiecesMarked } from "../../src/bubble/body.js";
+import { createBubbleBody, markdownSlot, measureSlotPiecesMarked, paintBody } from "../../src/bubble/body.js";
 import { drawBubble } from "../../src/bubble/draw.js";
 import { installTreeLayout } from "../tree-layout.js";
-import { servedProse } from "../prose.js";
+import { plainProse, servedProse } from "../prose.js";
 import { scriptedAppContext } from "../rpc/app-context.js";
 import { captureLogRecords, forwardedRecord, forwardedRecords } from "../log-capture.js";
 import { RecordingSink, WORKSPACE } from "./harness.js";
@@ -237,6 +238,62 @@ describe("a whole-text slot (a prompt's text)", () => {
     // ASSERT
     expect(mentions(slot)).toEqual(["beta=ws-beta"]);
     expect(slot.textContent).toBe("alpha and beta");
+  });
+});
+
+describe("mentionSlot", () => {
+  /** Paint SLOT alone into a fresh body, answering the live slot. */
+  function paintAlone(slot: HTMLElement): HTMLElement {
+    const body = createBubbleBody();
+    document.body.append(body);
+    return paintBody(body, [slot])[0] as HTMLElement;
+  }
+
+  it("is a mention scope of the kind's class", () => {
+    // ACT
+    const slot = mentionSlot("kind-prose", servedProse("hi"));
+    // ASSERT
+    expect(slot.className).toBe(`kind-prose ${MENTION_TEXT_CLASS}`);
+  });
+
+  it("links the mentions of every paint", () => {
+    // ARRANGE
+    applyMentionTargets(targets("beta"), () => []);
+    // ACT
+    const live = paintAlone(mentionSlot("kind-prose", plainProse("See `beta` here")));
+    // ASSERT
+    expect(mentions(live)).toEqual(["beta=ws-beta"]);
+  });
+
+  it("runs the kind's mark before it links the mentions", () => {
+    // ARRANGE
+    applyMentionTargets(targets("beta"), () => []);
+    const seen: string[][] = [];
+    // ACT
+    paintAlone(mentionSlot("kind-prose", plainProse("See `beta` here"), (rendered) => seen.push(mentions(rendered))));
+    // ASSERT
+    expect(seen).toEqual([[]]);
+  });
+
+  it("fits a tree's lines to the mentions drawn in them", () => {
+    // ARRANGE
+    const layout = installTreeLayout();
+    applyMentionTargets(targets("beta"), () => []);
+    const measuredLinked: boolean[] = [];
+    const probeSpy = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    // ACT
+    const { bubble } = drawBubble({ role: "response", variant: "response", content: [mentionSlot("kind-prose", servedProse("1 🌳 Root\n└── 1.1 See `beta` here"))], capLines: "feed" });
+    const column = document.createElement("div");
+    column.append(bubble);
+    document.body.append(column);
+    for (const call of probeSpy.mock.contexts) {
+      const el = call as Element;
+      if (el.closest(".mp-measure") !== null && (el.textContent ?? "").includes("beta")) measuredLinked.push(el.querySelector(`.${WORKSPACE_MENTION_CLASS}`) !== null);
+    }
+    probeSpy.mockRestore();
+    layout.uninstall();
+    // ASSERT
+    expect([measuredLinked.length > 0, measuredLinked.every(Boolean)]).toEqual([true, true]);
   });
 });
 
