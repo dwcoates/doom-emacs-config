@@ -4,6 +4,7 @@ import { createFocusLeft, type FocusLeftSource } from "../../src/focus-left.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SELECTION_ANIMATIONS, SELECTION_NUMBER_RISE } from "../../src/sidebar/selection-fade.js";
 import { create } from "@bufbuild/protobuf";
+import { RosterPushSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { WatchWorkspaceRosterResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_workspace_roster_pb";
 import { GetMemoryOverviewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_get_memory_overview_pb";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
@@ -2091,29 +2092,29 @@ describe("mounting the rail: the roster's four streams", () => {
     });
   const nameOf = (host: HTMLElement): string | null | undefined => host.querySelector("[data-roster-row='ws-1'] > .row .name")?.textContent;
 
-  it("refuses a first push missing a stream, drawing nothing of it", async () => {
+  it("refuses a whole push missing a stream, drawing nothing of it", async () => {
     // Arrange
     const failures = recordingFailures();
     const rail = mountStreams({}, failures);
     // Act
-    await rail.push(pushOf(every("first"), ["workspaces", "merge_queue", "closed"]));
+    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), recentlyMerged: undefined }));
     // Assert
     expect([rail.host.querySelector("[data-roster-row]"), failures.cases]).toEqual([null, ["frameUndecodable"]]);
     rail.dispose();
   });
 
-  it("logs a first push missing a stream at error, naming what it lacks", async () => {
+  it("logs a whole push missing a stream at error, naming what it lacks", async () => {
     // Arrange
     const capture = captureLogRecords("debug");
     const rail = mountStreams();
     // Act
-    await rail.push(pushOf(every("first"), ["workspaces"]));
+    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), mergeQueue: undefined, recentlyMerged: undefined, closed: undefined }));
     // Assert
     const record = await forwardedRecord(capture, "rpc.stream-frame-undecodable");
     expect([record.level.case, record.context?.path, record.context?.cause]).toEqual([
       "error",
       "WatchWorkspaceRosterResponse.streams",
-      "the first push of a subscription carries every stream; revision 1 lacks merge_queue, recently_merged, closed",
+      "a whole push carries every stream; revision 1 lacks merge_queue, recently_merged, closed",
     ]);
     rail.dispose();
   });

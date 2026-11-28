@@ -322,31 +322,49 @@ type rosterStreams struct {
 // sent.
 func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPush {
 	tree, rows := rosterwalk.Split(push.GetWorkspaces())
-	out := &frontendv1.RosterPush{Revision: push.GetRevision()}
+	var out *frontendv1.RosterPush
 	if !r.sentFirst {
-		out.Basis = &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}}
-		out.Workspaces = tree
-		out.Rows = rows
-		out.MergeQueue, out.RecentlyMerged, out.Closed = push.MergeQueue, push.RecentlyMerged, push.Closed
+		out = &frontendv1.RosterPush{
+			Revision:       push.GetRevision(),
+			Basis:          &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}},
+			Workspaces:     tree,
+			Rows:           rows,
+			MergeQueue:     push.MergeQueue,
+			RecentlyMerged: push.RecentlyMerged,
+			Closed:         push.Closed,
+		}
 		r.sentFirst = true
 	} else {
-		out.Basis = &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: r.revision}}
+		var changedTree *frontendv1.WorkspaceRoster
 		if !proto.Equal(tree, r.tree) {
-			out.Workspaces = tree
+			changedTree = tree
 		}
+		var changedRows []*frontendv1.RosterRow
 		for _, row := range rows {
 			if sent, ok := r.rows[rosterwalk.RowID(row)]; !ok || !proto.Equal(sent, row) {
-				out.Rows = append(out.Rows, row)
+				changedRows = append(changedRows, row)
 			}
 		}
+		var queue *frontendv1.RosterMergeQueueSection
 		if push.MergeQueue != r.mergeQueue {
-			out.MergeQueue = push.MergeQueue
+			queue = push.MergeQueue
 		}
+		var merged *frontendv1.RosterMergedSection
 		if push.RecentlyMerged != r.recentlyMerged {
-			out.RecentlyMerged = push.RecentlyMerged
+			merged = push.RecentlyMerged
 		}
+		var closed *frontendv1.RosterClosedRows
 		if push.Closed != r.closed {
-			out.Closed = push.Closed
+			closed = push.Closed
+		}
+		out = &frontendv1.RosterPush{
+			Revision:       push.GetRevision(),
+			Basis:          &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: r.revision}},
+			Workspaces:     changedTree,
+			Rows:           changedRows,
+			MergeQueue:     queue,
+			RecentlyMerged: merged,
+			Closed:         closed,
 		}
 	}
 	r.revision, r.tree, r.rows = push.GetRevision(), tree, rosterwalk.RowsByID(rows)

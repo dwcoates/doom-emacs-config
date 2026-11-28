@@ -956,6 +956,11 @@ unknown field by the row's key check."
           (mapcar #'car agent-repl-wire-roster-row-status-arms))
   "Every key `RosterRow' may carry: its own fields plus the 22 status arms.")
 
+(defconst agent-repl-wire--roster-row-identity-keys '(workspace)
+  "The one field of a `RosterRow' inside the workspaces tree on the wire.
+A named constant rather than a literal list at the check, because this
+decoder narrows `RosterRow' on purpose (`agent-repl-wire-decode-roster-row-identity').")
+
 (defun agent-repl-wire-decode-roster-row-identity (value)
   "Decode VALUE as a `RosterRow' that carries its identity alone.
 Returns `(:workspace W)'.  THIS IS THE FORM A ROW TAKES INSIDE THE
@@ -964,7 +969,7 @@ structure, and each row\='s content rides in the push\='s `rows', joined by
 this identity (`agent-repl-roster--join-tree').  Any other field on such a
 row is a breach, never ignored."
   (let ((object (agent-repl-wire--object "RosterRow" value)))
-    (agent-repl-wire--check-keys "RosterRow" object '(workspace))
+    (agent-repl-wire--check-keys "RosterRow" object agent-repl-wire--roster-row-identity-keys)
     (agent-repl-wire--decoded
      "RosterRow"
      (list :workspace (agent-repl-wire--decode-message
