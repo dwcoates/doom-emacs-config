@@ -992,10 +992,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE WORKSPACE SUMMARIES' KEEPER rides the fleet's own session-watch
 	// sinks (a /clear drops the summary), so it is built before the fleet. It
 	// draws each summary in the topbar and reads the note asking a workspace
-	// for one from the prompt corpus.
+	// for one from the prompt corpus. Each workspace's activity goes to the
+	// children tracker alone, which draws it in the parent's footer.
 	summaries := wssummary.New(wssummary.Deps{
 		Store:      p.DB,
 		Topbar:     summaryFan{topbar: topbarResolver, children: childrenRef},
+		Activities: childrenRef,
 		PromptsDir: paths.PromptsDir,
 		Log:        log,
 	})
