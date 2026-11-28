@@ -179,6 +179,39 @@ Dependencies: the built `agent-shim/shim-store/` and
 `agent-shim/claude/shim-sidecar/` binaries. The binding designs are
 `docs/overhaul/store.md` and `docs/overhaul/sidecar.md`.
 
+## An auxiliary service is isolated from the daemon
+
+Owner ruling, 2026-11-27. A service moved out of the daemon, or written
+beside it, rebuilds and redeploys only when its own code changes. Its
+protos are `proto/AGENTS.md`'s "An auxiliary service's protos are its own,
+and import no core package"; the rest of its isolation is here.
+
+- ITS GO CLOSURE IS ITS OWN. A service's command (`daemon/cmd/agent-repl-<service>`)
+  and every package it imports reach no core proto package and no daemon
+  package that does. Its deploy stamp is that closure
+  (`bin/lib-deploy-stamp.sh`), so anything inside it rebuilds the service; a
+  shared leaf package (logging, clock, file helpers) in the closure is kept
+  free of core protos for the same reason.
+- IT NEVER WRITES A DAEMON TABLE. It reads the daemon's database only through
+  a read-only connection of its own, over the named tables it needs, never
+  through `internal/wsm`, whose closure carries the core protos. The tables
+  it owns live in a SQLite file of its own, which `internal/wsm` attaches
+  read-only when the daemon needs to read them. With separate files, a
+  daemon write and a service write never wait on each other's lock. Both
+  schemas are add-only outside a cleanup landing (`AGENTS.md`, "The `wsm
+  schema version` goes up only for a breaking table change").
+- IT REACHES THE DAEMON ONLY THROUGH ITS HOST SERVICE, the one its own proto
+  package declares, and the daemon names it as the sender, so a prompt the
+  service sends shows the service's name in the feed. It reaches outside
+  systems (GitHub, Slack, a vendor) directly.
+- ITS SOCKET IS HELD by a socket holder, so a connect made while the service
+  restarts queues until it accepts. The daemon's boot never waits on a
+  service; a service that is down is published as unreachable and recorded,
+  never covered by a fallback.
+- ITS RECOVERY IS ITS BOOT. Every durable effect is recorded before it is
+  made, and the service's ordinary start reads its own state and finishes or
+  undoes what a death left, so a unit test seeds that state and starts it.
+
 ## Performance lessons (living document)
 
 THIS SECTION IS A LIVING DOCUMENT. Whenever an important performance lesson
