@@ -390,6 +390,87 @@ collapsed section: both are `:collapsed', only the first `:backlogged'."
       (should (member "elisp.open-tabs.page-dropped-while-asked ws=a id=a" infos))
       (should (member "elisp.open-tabs.ask-again-page-dropped unanswered=(\"a\")" infos)))))
 
+;;;; ---- A tab torn down forgets its open ----
+
+(ert-deftest agent-repl-test-open-tabs-a-forgotten-open-ends-nothing-when-its-page-drops ()
+  "A torn-down tab's page dropping while its open was asked ends no stream and asks nothing."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-open-tabs-forget "a")
+    ;; Act
+    (agent-repl-open-tabs--page-removed "a")
+    ;; Assert
+    (should (equal (list agent-repl-test-open-tabs--cancelled
+                         (length agent-repl-test-open-tabs--requests))
+                   '(nil 1)))))
+
+(ert-deftest agent-repl-test-open-tabs-a-forgotten-open-is-not-asked-again-with-the-rest ()
+  "Another page of the same open dropping asks again for the rest, never the torn-down tab."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a")
+                                     (agent-repl-test-open-tabs--row "b"))
+    (agent-repl-open-tabs-forget "a")
+    ;; Act
+    (agent-repl-open-tabs--page-removed "b")
+    ;; Assert
+    (should (equal (list (agent-repl-test-open-tabs--asked)
+                         (gethash "a" agent-repl-open-tabs--state))
+                   '(("b") nil)))))
+
+(ert-deftest agent-repl-test-open-tabs-a-forgotten-open-answered-draws-no-tab ()
+  "The daemon's answer to a forgotten open finds no row and draws nothing."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-open-tabs-forget "a")
+    ;; Act
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    ;; Assert
+    (should (equal (list (gethash "a" agent-repl-open-tabs--state)
+                         agent-repl-open-tabs--rows)
+                   '(nil nil)))))
+
+(ert-deftest agent-repl-test-open-tabs-forgetting-keeps-every-other-row ()
+  "Forgetting one tab's open leaves every other row and its open standing."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a")
+                                     (agent-repl-test-open-tabs--row "b"))
+    ;; Act
+    (agent-repl-open-tabs-forget "a")
+    ;; Assert
+    (should (equal (list (mapcar (lambda (row) (plist-get row :id)) agent-repl-open-tabs--rows)
+                         (gethash "b" agent-repl-open-tabs--state)
+                         (and (gethash "b" agent-repl-open-tabs--page-waits) t))
+                   '(("b") in-flight t)))))
+
+(ert-deftest agent-repl-test-open-tabs-forgetting-is-recorded ()
+  "Forgetting a torn-down tab's open is recorded at INFO with its id."
+  (agent-repl-test-open-tabs--with
+    (let (infos)
+      (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
+        ;; Arrange
+        (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+        ;; Act
+        (agent-repl-open-tabs-forget "a"))
+      ;; Assert
+      (should (member "elisp.open-tabs.forgotten ws=a id=a" infos)))))
+
+(ert-deftest agent-repl-test-open-tabs-forgetting-a-workspace-with-no-ref-changes-nothing ()
+  "A workspace with no ref has no open to forget, and every open stands."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (cl-letf (((symbol-function 'agent-repl--ws-get) #'ignore))
+      ;; Act
+      (agent-repl-open-tabs-forget "a"))
+    ;; Assert
+    (should (equal (list (length agent-repl-open-tabs--rows)
+                         (gethash "a" agent-repl-open-tabs--state))
+                   '(1 in-flight)))))
+
 (ert-deftest agent-repl-test-open-tabs-a-stream-closed-unprovoked-is-not-asked-again-at-once ()
   "A stream that closed of itself is asked again on the next walk or link-up, not at once."
   (agent-repl-test-open-tabs--with

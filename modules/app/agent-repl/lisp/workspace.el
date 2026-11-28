@@ -68,6 +68,7 @@
 (declare-function agent-repl--kill-cause-str "core")
 (declare-function agent-repl--pseudo-workspace-name-p "core")
 (declare-function agent-repl-roster-selection-recency-order "roster" (names))
+(declare-function agent-repl-open-tabs-forget "open-tabs" (ws))
 (declare-function agent-repl-roster-departure-landing "roster" (ws))
 (declare-function agent-repl-roster-last-interacted-ms "roster" (ws))
 (declare-function agent-repl--ws-dir "status")
@@ -1285,6 +1286,10 @@ Doom's `+workspace/kill': see `agent-repl--ws-land-then-kill' for why."
   ;; column.  Recorded on the ws plist so the immediately-following
   ;; `--state-save' picks it up via `agent-repl--ws-get'.
   (agent-repl--ws-put ws :last-killed-at (current-time))
+  ;; Forget WS's open before any step drops its page: a dropped page an
+  ;; open waits on asks again for the last walk's rows, WS among them
+  ;; (`agent-repl-open-tabs-forget').
+  (agent-repl-open-tabs-forget ws)
   ;; Save first, before any teardown touches the ws plist or risks
   ;; erroring.  The teardown path also calls state-save, but wrapping
   ;; ours up front guarantees preservation even if a downstream step

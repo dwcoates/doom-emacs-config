@@ -3587,6 +3587,28 @@ workspace, and killing it now is exactly the hazard the order exists for."
         ;; Assert
         (should (equal torn-down "ws"))))))
 
+(ert-deftest agent-repl-test-kill-one-workspace-forgets-the-open-before-the-frontend-kill ()
+  "Tearing a workspace down forgets its open before any step can drop its page."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (agent-repl--ws-put "ws" :project-dir "/tmp/ws")
+    (let (events)
+      (cl-letf (((symbol-function 'agent-repl--state-save) #'ignore)
+                ((symbol-function 'agent-repl--kill-workspace-buffers) #'ignore)
+                ((symbol-function 'agent-repl--ws-repaint-sidebar) #'ignore)
+                ((symbol-function 'agent-repl--ws-land-then-kill) #'ignore)
+                ((symbol-function 'agent-repl-open-tabs-forget)
+                 (lambda (ws) (push (list :forget ws) events)))
+                ((symbol-function 'agent-repl--ws-frontend)
+                 (lambda (_ws)
+                   (agent-repl-frontend-create
+                    :name 'stub
+                    :kill-fn (lambda (ws) (push (list :kill ws) events))))))
+        ;; Act
+        (agent-repl--kill-one-workspace "ws")
+        ;; Assert
+        (should (equal (reverse events) '((:forget "ws") (:kill "ws"))))))))
+
 (ert-deftest agent-repl-test-kill-one-workspace-of-the-current-lands-on-the-departure-landing ()
   "An EXPLICIT close, kill or nuke tears the tab down through
 `agent-repl--kill-one-workspace', and closing the workspace the user stands

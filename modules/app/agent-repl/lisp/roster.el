@@ -118,6 +118,7 @@
 (declare-function agent-repl-rpc-list-merged-workspaces-sync "rpc"
                   (conn request &optional timeout))
 (declare-function agent-repl-open-tabs-reconcile "open-tabs" (rows))
+(declare-function agent-repl-open-tabs-forget "open-tabs" (ws))
 (declare-function agent-repl--force-tab-bar-redraw "status" ())
 
 (defvar agent-repl-roster-view nil
@@ -1206,7 +1207,11 @@ keeps it, so its composer is saved first as the history's unsent head
 \(`agent-repl--input-save-unsent'), as Emacs's own shutdown saves it, and
 the composer born on its next open puts it back.  A failed save is
 recorded at ERROR and the teardown goes on: the roster has already said
-the tab is gone."
+the tab is gone.
+
+THE OPEN IS FORGOTTEN FIRST (`agent-repl-open-tabs-forget'), before the
+kill drops the page: this walk has not replaced the opens' rows yet, and a
+dropped page an open waits on asks again for those rows, NAME among them."
   (let ((cost (cdr (agent-repl-stall-culprit-cost #'agent-repl-roster--dismantle-tab name released))))
     (agent-repl--info name "elisp.roster.tab-teardown: ws={ws} released={released} section={section} visibility={visibility} was-section={was_section} was-visibility={was_visibility} daemon={daemon} revision={revision} was-daemon={was_daemon} was-revision={was_revision} elapsed-ms={elapsed_ms} allocated-kb={allocated_kb}"
                       :ws name :released (and released t)
@@ -1225,6 +1230,7 @@ the tab is gone."
   "Save NAME's composer, land the user elsewhere, kill its persp, tombstone it.
 RELEASED marks the tombstone a release.  Why each step's failure is
 contained is told by `agent-repl-roster--tear-down-tab'."
+  (agent-repl-open-tabs-forget name)
   (condition-case err
       (agent-repl--input-save-unsent name)
     (error

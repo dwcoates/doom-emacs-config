@@ -459,6 +459,31 @@ every one never asked for, or shown again, is asked for in ONE request."
      ((and (null rows) (eq agent-repl-open-tabs--startup 'expected))
       (agent-repl-open-tabs--end-startup "no-workspaces")))))
 
+(defun agent-repl-open-tabs-forget (ws)
+  "Forget workspace WS's open, now that its tab is being torn down.
+Called first by every teardown of a tab (`agent-repl-roster--tear-down-tab',
+`agent-repl--kill-one-workspace'), before anything drops WS's page.
+
+A TORN-DOWN TAB IS OWED NO OPEN.  The teardown drops WS's page, and a page
+dropped while its open waits on it ends that open's stream and asks again
+for every owed row of the last walk (`agent-repl-open-tabs--page-removed').
+The walk tearing WS down has not replaced those rows yet, so they still
+listed WS, and the ask made WS a fresh slot mid-teardown that the tombstone
+then orphaned under WS's buffer name: every later slot of WS was
+uniquified (`<2>'), matched no panel pattern, and the tab bar stayed up
+over WS's own webview (2026-11-24).  Forgotten here, WS is no row, holds
+no wait, and is asked for again only by a walk that lists it.  The
+daemon's answer to an open still in flight for WS finds no row
+\(`agent-repl-open-tabs--opened')."
+  (when-let ((id (agent-repl-open-tabs--ws-id ws)))
+    (setq agent-repl-open-tabs--rows
+          (cl-remove id agent-repl-open-tabs--rows
+                     :key (lambda (row) (plist-get row :id)) :test #'equal))
+    (remhash id agent-repl-open-tabs--state)
+    (remhash id agent-repl-open-tabs--reattached-while-asked)
+    (remhash id agent-repl-open-tabs--page-waits)
+    (agent-repl--info ws "elisp.open-tabs.forgotten ws={ws} id={id}" :ws ws :id id)))
+
 (defun agent-repl-open-tabs--ask-owed (&rest _)
   "Ask again for every workspace of the last walk still owed an open.
 On a link-up: an open whose stream ended unanswered is asked for again
