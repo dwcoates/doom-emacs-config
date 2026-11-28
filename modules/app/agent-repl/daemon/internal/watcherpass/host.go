@@ -81,9 +81,9 @@ func NewHost(deps HostDeps) (*Host, error) {
 }
 
 // fail records a host call's failure once and answers it as an internal
-// Connect error, which the Watcher keeps its request owed on.
+// Connect error, which the Watcher records and acts on as each call says.
 func (h *Host) fail(rpc string, fields dlog.Context, err error) error {
-	h.deps.Log.Error(opHost, "a host call failed; the Watcher keeps the request owed", dlog.Merge(fields, dlog.Context{"rpc": rpc, "cause": err.Error()}))
+	h.deps.Log.Error(opHost, "a host call failed; the Watcher is answered the failure", dlog.Merge(fields, dlog.Context{"rpc": rpc, "cause": err.Error()}))
 	return connect.NewError(connect.CodeInternal, err)
 }
 

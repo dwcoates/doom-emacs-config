@@ -81,7 +81,8 @@ func (c *Client) dirs(ctx context.Context) (Dirs, error) {
 
 // pass is every passthrough's one shape: REQ passed to the Watcher by CALL
 // (the rpc named RPC), and its answer as its core mirror OUT, every ref given
-// its directory. A call the Watcher does not answer is unavailable.
+// its directory. A call the Watcher does not answer is unavailable; a
+// registry that cannot be read is recorded here and fails the call.
 func pass[Req, WResp any, Resp protoMessage](ctx context.Context, c *Client, rpc string,
 	call func(context.Context, *connect.Request[Req]) (*connect.Response[WResp], error), req *Req, out Resp) (Resp, error) {
 	var none Resp
@@ -92,6 +93,7 @@ func pass[Req, WResp any, Resp protoMessage](ctx context.Context, c *Client, rpc
 	Translate(any(resp.Msg).(protoMessage), out)
 	dirs, err := c.dirs(ctx)
 	if err != nil {
+		c.log.Error(opClient, "could not read the registry's directories for the Watcher's answer", dlog.Context{"rpc": rpc, "cause": err.Error()})
 		return none, fmt.Errorf("watcherpass: read the registry's directories: %w", err)
 	}
 	FillDirs(out, dirs)
