@@ -33,14 +33,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
 	"time"
 
@@ -55,7 +53,6 @@ import (
 	"agent-repld/internal/durationknob"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/inflight"
 	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/resourcesrpc"
@@ -117,12 +114,6 @@ func runLog(layout stateroot.Layout) string {
 	return filepath.Join(layout.LogsDir(), "resources.run.log")
 }
 
-// loop is one of the service's background loops.
-type loop struct {
-	name string
-	run  func(context.Context) error
-}
-
 // run opens the log, builds the collectors and the sweeps, and serves until a
 // termination signal. Every failure after the log opens is recorded before it
 // returns.
@@ -161,61 +152,15 @@ func run(o options) (err error) {
 		return err
 	}
 
-	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
-	var loops sync.WaitGroup
-	loopErrs := make(chan error, len(built.loops))
-	for _, l := range built.loops {
-		loops.Add(1)
-		// inflight: joined: waitFor ends the service's stop on the group.
-		go func() {
-			defer loops.Done()
-			if err := l.run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-				log.Error(op, "a Resource Manager loop ended on a failure", dlog.Context{"loop": l.name, "cause": err.Error()})
-				loopErrs <- fmt.Errorf("agent-repl-resources: loop %s: %w", l.name, err)
-			}
-		}()
-	}
-	serveErr := make(chan error, 1)
-	inflight.Standing(func() { serveErr <- built.server.Serve(ln) })
 	log.Info(op, "the Resource Manager is serving", dlog.Context{"state_dir": o.layout.Dir()})
-
-	var result error
-	select {
-	case sig := <-sigc:
-		log.Info(op, "received a termination signal", dlog.Context{"signal": sig.String()})
-	case result = <-loopErrs:
-	case err := <-serveErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "serving ended on a failure", dlog.Context{"cause": err.Error()})
-			result = err
-		}
-	}
-	stop()
-	// EACH STOP STEP IS TIMED AND RECORDED, so its bound is re-sized from real
-	// stops (servicecmd.ShutdownGrace, servicecmd.StopGrace).
-	drain, cancel := context.WithTimeout(context.Background(), servicecmd.ShutdownGrace)
-	defer cancel()
-	began := time.Now()
-	if err := built.server.Shutdown(drain); err != nil {
-		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": servicecmd.ShutdownGrace.String()})
-		result = errors.Join(result, err)
-	}
-	drained := time.Since(began)
-	began = time.Now()
-	if !servicecmd.WaitFor(&loops, servicecmd.StopGrace) {
-		log.Error(op, "the Resource Manager's loops did not end within their bound", dlog.Context{"bound": servicecmd.StopGrace.String()})
-		result = errors.Join(result, errors.New("agent-repl-resources: the loops did not end in time"))
-	}
-	log.Info(op, "the service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loops_us": time.Since(began).Microseconds()})
-	return result
+	return resourcesService.Serve(context.Background(), log, sigc, built.server, ln, built.loops)
 }
 
 // built is everything the service runs.
 type built struct {
 	server     *resourcesrpc.Server
 	collectors []prometheus.Collector
-	loops      []loop
+	loops      []servicecmd.Loop
 }
 
 // build builds the collectors, the sweeps and the server over the state root.
@@ -263,15 +208,15 @@ func build(o options, surfaces dlog.Surfaces, log dlog.Logger) (built, error) {
 	return built{
 		server:     server,
 		collectors: append([]prometheus.Collector{collector}, windows.Collectors()...),
-		loops: []loop{
+		loops: []servicecmd.Loop{
 			// THE MEMORY POPUPS' SAMPLE: at once, then every minute, so the
 			// figures are measured from just after startup whether or not the
 			// metrics store has scraped this service yet.
-			{name: "process_sample", run: func(ctx context.Context) error { return collector.Run(ctx, clock.System{}) }},
-			{name: "restart_windows", run: windows.Run},
-			{name: "web_footprint", run: func(ctx context.Context) error { footprints.Run(ctx); return nil }},
-			{name: "worktree_reaper", run: reaper.Run},
-			{name: "storage_sweep", run: storage.Run},
+			{Name: "process_sample", Run: func(ctx context.Context) error { return collector.Run(ctx, clock.System{}) }},
+			{Name: "restart_windows", Run: windows.Run},
+			{Name: "web_footprint", Run: func(ctx context.Context) error { footprints.Run(ctx); return nil }},
+			{Name: "worktree_reaper", Run: reaper.Run},
+			{Name: "storage_sweep", Run: storage.Run},
 		},
 	}, nil
 }

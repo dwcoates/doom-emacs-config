@@ -13,18 +13,18 @@ var servicecmdCommands = []string{"cmd/agent-repl-resources"}
 
 // TestEveryServiceCommandListensReportsAndRecordsThroughServicecmd pins every
 // service command to the shared helpers (internal/servicecmd): one that took
-// its listener, wrote its build report or waited out its loops by hand would
+// its listener, wrote its build report, or ran and stopped its loops and server by hand would
 // drift from the others' records and refusals.
 func TestEveryServiceCommandListensReportsAndRecordsThroughServicecmd(t *testing.T) {
 	for _, dir := range servicecmdCommands {
 		t.Run(dir, func(t *testing.T) {
 			// Act
 			shared := map[string]int{}
-			for _, call := range []string{".Listen(servicecmd.Where{", ".AnnounceBuild(", ".MetricsRecord(", "servicecmd.WaitFor("} {
+			for _, call := range []string{".Listen(servicecmd.Where{", ".AnnounceBuild(", ".MetricsRecord(", "Service.Serve("} {
 				shared[call] = sourcescan.Count(t, dir, call)
 			}
 			byHand := map[string]int{}
-			for _, call := range []string{"sockethold.TakeTimed(", "singletonsocket.Listen(", "buildreport.Write(", "net.FileListener("} {
+			for _, call := range []string{"sockethold.TakeTimed(", "singletonsocket.Listen(", "buildreport.Write(", "net.FileListener(", ".Shutdown(", "servicecmd.WaitFor("} {
 				byHand[call] = sourcescan.Count(t, dir, call)
 			}
 
