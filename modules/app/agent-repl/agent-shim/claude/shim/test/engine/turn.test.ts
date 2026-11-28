@@ -22,7 +22,9 @@ import { LiveWorkTable } from "../../src/engine/detached.js";
 import { SessionIdentity, createAgentIdentityStore } from "../../src/engine/identity.js";
 import {
   buildPrompt,
+  joinsShimPrompt,
   promptEntry,
+  shimTurnName,
   STARTED_TURNS_REMEMBERED,
   textSaid,
   TurnEngine,
@@ -1499,6 +1501,123 @@ describe("StartTurn behind the network-resume turn", () => {
 
     // Assert
     expect([answeredWhileHeld, (await starting).result.case]).toEqual([false, "success"]);
+  });
+});
+
+/** The shim's own prompt (engine/shim-prompt.ts) standing in the send slot, opened under CAUSE; it never leaves. */
+function openShimPrompt(h: Harness, cause: conversationv1.VendorCallCause): OpenTurn {
+  h.keepaliveEnd = new Promise<void>(() => undefined);
+  h.open = { id: create(conversationv1.TurnIdSchema, { value: "adopted-retry" }), keepalive: false, adopted: true, startedAtMs: 1, spendCause: cause };
+  return h.open;
+}
+
+describe("StartTurn joining the shim's own prompt", () => {
+  it("accepts a join while the vendor-error retry holds the slot", async () => {
+    // Arrange
+    const h = await harness();
+    openShimPrompt(h, conversationv1.VendorCallCause.VENDOR_ERROR_RETRY);
+
+    // Act
+    const response = await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(response.result.case).toBe("success");
+  });
+
+  it("sends the join into the shim's own prompt's turn", async () => {
+    // Arrange
+    const h = await harness();
+    openShimPrompt(h, conversationv1.VendorCallCause.NETWORK_RESUME);
+
+    // Act
+    await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(h.joins.map((join) => [join.turn, join.into])).toEqual([["turn-2", "adopted-retry"]]);
+  });
+
+  it("records no expired wait for a join behind the shim's own prompt", async () => {
+    // Arrange: a bound that would expire at once, were the join held.
+    const h = await harness();
+    openShimPrompt(h, conversationv1.VendorCallCause.VENDOR_ERROR_RETRY);
+    h.yieldBudgetMs = 1;
+    const before = logSinkMark();
+
+    // Act
+    await h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(logRecordsSince(before).filter((record) => record.level === "error")).toEqual([]);
+  });
+
+  it("still holds a join behind the keep-alive until it leaves", async () => {
+    // Arrange
+    const h = await harness();
+    openKeepalive(h);
+
+    // Act
+    const joining = h.turns.startTurn(joinTurn());
+
+    // Assert
+    expect(await settled(joining)).toBe(false);
+  });
+
+  it("names the vendor-error retry on the expired wait of a start behind it", async () => {
+    // Arrange
+    const h = await harness();
+    openShimPrompt(h, conversationv1.VendorCallCause.VENDOR_ERROR_RETRY);
+    h.yieldBudgetMs = 1;
+    const before = logSinkMark();
+
+    // Act
+    await h.turns.startTurn(startTurn());
+
+    // Assert
+    const record = logRecordsSince(before).find((entry) => entry.message.startsWith("a StartTurn waited out its budget"));
+    expect(record?.context["shim_turn"]).toBe("vendor_error_retry");
+  });
+});
+
+describe("joinsShimPrompt", () => {
+  const turn = (over: Partial<OpenTurn>): OpenTurn => ({
+    id: TURN,
+    keepalive: false,
+    startedAtMs: 1,
+    spendCause: conversationv1.VendorCallCause.NETWORK_RESUME,
+    ...over,
+  });
+  it.each([
+    { name: "a join behind a shim prompt", join: true, open: turn({ adopted: true }), want: true },
+    { name: "a start behind a shim prompt", join: false, open: turn({ adopted: true }), want: false },
+    { name: "a join behind a keep-alive", join: true, open: turn({ keepalive: true, spendCause: conversationv1.VendorCallCause.KEEPALIVE }), want: false },
+    { name: "a join behind a daemon turn", join: true, open: turn({}), want: false },
+    { name: "a join with no turn open", join: true, open: undefined, want: false },
+  ])("answers $want for $name", ({ join, open, want }) => {
+    // Arrange
+    const request = join ? joinTurn() : startTurn();
+
+    // Act
+    const joins = joinsShimPrompt(request, open);
+
+    // Assert
+    expect(joins).toBe(want);
+  });
+});
+
+describe("shimTurnName", () => {
+  it.each([
+    { keepalive: true, cause: conversationv1.VendorCallCause.KEEPALIVE, want: "keepalive" },
+    { keepalive: false, cause: conversationv1.VendorCallCause.NETWORK_RESUME, want: "network_resume" },
+    { keepalive: false, cause: conversationv1.VendorCallCause.VENDOR_ERROR_RETRY, want: "vendor_error_retry" },
+  ])("names the shim's own turn $want", ({ keepalive, cause, want }) => {
+    // Arrange
+    const turn: OpenTurn = { id: TURN, keepalive, adopted: !keepalive, startedAtMs: 1, spendCause: cause };
+
+    // Act
+    const name = shimTurnName(turn);
+
+    // Assert
+    expect(name).toBe(want);
   });
 });
 

@@ -23,9 +23,12 @@
  * that turn to leave the slot (its own result, its abandonment, or the query's
  * death) and then opens its turn exactly as it would have on an idle session.
  * The daemon sees only a `StartTurn` that took that much longer. Neither is
- * ever interrupted. See {@link TurnEngine.waitOutShimTurn} for the bound and
- * the caller's abort, which are what keep the wait from losing or doubling a
- * prompt.
+ * ever interrupted. A JOIN (`join_running_turn`) is never held behind a
+ * shim-authored prompt (2026-11-28): that turn is the main agent's real work
+ * and runs as long as the work does, so the join folds into it as into any
+ * running turn, where a wait bounded for a keep-alive refused it at ERROR.
+ * See {@link TurnEngine.waitOutShimTurn} for the bound and the caller's
+ * abort, which are what keep the wait from losing or doubling a prompt.
  *
  * A TURN THE VENDOR STARTED ON ITS OWN IS NEVER WAITED ON, AND NEVER REFUSES
  * (ruled 2026-09-28). It is adopted beside the send slot, not into it; a
@@ -91,8 +94,9 @@ export interface OpenTurn {
   /**
    * True when no StartTurn stands behind this turn and the shim announced it
    * with a `PromptOrigin.VENDOR_STARTED` prompt row under an id it minted:
-   * a turn the VENDOR started on its own, or the network-resume prompt the
-   * shim sent itself. Otherwise a real turn in every respect.
+   * a turn the VENDOR started on its own, or a prompt the shim sent itself
+   * (the network resume's or the vendor-error retry's). Otherwise a real turn
+   * in every respect.
    */
   readonly adopted?: boolean;
   /** True when no user attends this turn: its prompt's origin is a merge remediation's. */
@@ -273,6 +277,27 @@ export interface SessionContext {
    *     ambiguity, and this answers it there too.
    */
   knowsAgent(agent: conversationv1.AgentId): boolean;
+}
+
+/**
+ * Whether REQUEST joins the shim-authored prompt holding the send slot
+ * (engine/session.ts `deliverShimPrompt`: the network resume's or the
+ * vendor-error retry's). That turn is the main agent's real work, sent by the
+ * shim rather than the daemon, so a join folds into it as into any running
+ * turn; only a keep-alive, which is interrupted, is ever waited out by one.
+ */
+export function joinsShimPrompt(request: shimv1.StartTurnRequest, open: OpenTurn | undefined): boolean {
+  return request.joinRunningTurn && open !== undefined && !open.keepalive && open.adopted === true;
+}
+
+/**
+ * The name of the shim's own turn TURN on the records of a StartTurn waiting
+ * behind it: `keepalive`, or the cause the shim opened its prompt's turn
+ * under (`network_resume`, `vendor_error_retry`).
+ */
+export function shimTurnName(turn: OpenTurn): string {
+  if (turn.keepalive) return "keepalive";
+  return conversationv1.VendorCallCause[turn.spendCause].toLowerCase();
 }
 
 /** A `UserSaid` carrying one text block — how the shim spells its own prompts. */
@@ -588,8 +613,11 @@ export class TurnEngine {
     // FIRST, BEFORE ANY OTHER CHECK: the shim's own turn in the slot is
     // waited out, and everything below then judges the session as that turn
     // left it (a query that died under it answers `query_dead`, exactly as it
-    // would have with no such turn in the story).
-    const waited = await this.waitOutShimTurn(requested, signal);
+    // would have with no such turn in the story). A JOIN IS NEVER HELD BEHIND
+    // A SHIM-AUTHORED PROMPT: that turn is the main agent's real work, which
+    // runs as long as the work does, so the join folds into it like into any
+    // running turn rather than waiting out a bound sized for a keep-alive.
+    const waited = joinsShimPrompt(request, this.session.openTurn()) ? "free" : await this.waitOutShimTurn(requested, signal);
     if (waited === "expired") {
       return startTurnRefused(
         { kind: "vendorRefused" },
@@ -635,7 +663,7 @@ export class TurnEngine {
       );
     }
     const open = this.session.openTurn();
-    if (open !== undefined && request.joinRunningTurn && !open.keepalive && open.adopted !== true) {
+    if (open !== undefined && request.joinRunningTurn && !open.keepalive) {
       return this.joinRunningTurn(request, identity.agentId, open);
     }
     if (open !== undefined) {
@@ -751,7 +779,8 @@ export class TurnEngine {
   }
 
   /**
-   * `join_running_turn` with a turn of the daemon's running: the prompt is
+   * `join_running_turn` with a real turn running (the daemon's, or a
+   * shim-authored prompt's, {@link joinsShimPrompt}): the prompt is
    * pushed into the vendor's input at once, and the session writes its row
    * when the vendor decides its fate (see the SessionContext's
    * `joinRunningTurn`).
@@ -845,7 +874,11 @@ export class TurnEngine {
     if (ended === undefined) return "free";
     const budgetMs = this.session.keepaliveYieldBudgetMs;
     const holder = this.session.openTurn();
-    const behind = holder?.keepalive === true ? "keepalive" : "network_resume";
+    if (holder === undefined) {
+      // shimTurnEnded answers a promise only while the slot holds a shim turn.
+      throw new Error(`shim turn: StartTurn ${turn} waits behind a shim turn, but the send slot holds none`);
+    }
+    const behind = shimTurnName(holder);
     LOGGER.info(
       { turn_id: turn, budget_ms: budgetMs, shim_turn: behind },
       "a StartTurn arrived while the shim's own turn runs; it waits for that turn to end, then opens its turn",
