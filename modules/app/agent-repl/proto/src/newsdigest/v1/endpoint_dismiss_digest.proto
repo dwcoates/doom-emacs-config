@@ -1,0 +1,50 @@
+// endpoint_dismiss_digest.proto — DismissDigest: take the standing digest
+// down for every watcher.
+
+syntax = "proto3";
+
+package newsdigest.v1;
+
+import "newsdigest/v1/digest.proto";
+
+option go_package = "agentrepl/proto/newsdigest/v1;newsdigestv1";
+
+message DismissDigestRequest {
+  // The digest being dismissed, echoed exactly as DigestOverlay.id served it,
+  // so a dismiss can never take down a newer digest than the one the reader
+  // saw.
+  DigestId id = 1;
+}
+
+// THE ARM IS THE OUTCOME; exactly one is set.
+message DismissDigestResponse {
+  oneof result {
+    // The digest is down for every watcher, or already was.
+    DismissDigestSuccess success = 1;
+    // Nothing was dismissed.
+    DismissDigestError error = 2;
+  }
+}
+
+// The digest is down. A second dismiss of the same digest answers this too.
+message DismissDigestSuccess {}
+
+// Why nothing was dismissed.
+message DismissDigestError {
+  // THE ARM IS THE CAUSE; exactly one is set.
+  oneof cause {
+    // The id names no digest the service made, or one older than the newest.
+    DismissDigestUnknownDigest unknown_digest = 1;
+    // The service's own state could not be written.
+    DismissDigestFailed failed = 2;
+  }
+}
+
+// The id names no standing digest. Nothing was changed.
+message DismissDigestUnknownDigest {}
+
+// The service failed to dismiss.
+message DismissDigestFailed {
+  // What failed, in the service's words, already recorded in its log.
+  string reason = 1;
+}

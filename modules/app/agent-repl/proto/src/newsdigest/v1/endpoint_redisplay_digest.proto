@@ -1,0 +1,42 @@
+// endpoint_redisplay_digest.proto — RedisplayDigest: stand the day's digest
+// again after a full editor restart.
+
+syntax = "proto3";
+
+package newsdigest.v1;
+
+option go_package = "agentrepl/proto/newsdigest/v1;newsdigestv1";
+
+// Asks the service to stand the newest digest again when it was made today
+// (local calendar) and is down. A digest still standing, one from an earlier
+// day, or none at all changes nothing, and no run starts.
+message RedisplayDigestRequest {}
+
+// THE ARM IS THE OUTCOME; exactly one is set.
+message RedisplayDigestResponse {
+  oneof result {
+    // The request was handled. Whether a digest stood again is read from the
+    // standing watch, never from this answer.
+    RedisplayDigestSuccess success = 1;
+    // The request could not be handled.
+    RedisplayDigestError error = 2;
+  }
+}
+
+// The request was handled.
+message RedisplayDigestSuccess {}
+
+// Why the request was not handled.
+message RedisplayDigestError {
+  // THE ARM IS THE CAUSE; exactly one is set.
+  oneof cause {
+    // The service's own state could not be read or written.
+    RedisplayDigestFailed failed = 1;
+  }
+}
+
+// The service failed to redisplay.
+message RedisplayDigestFailed {
+  // What failed, in the service's words, already recorded in its log.
+  string reason = 1;
+}
