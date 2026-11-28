@@ -359,8 +359,7 @@ describe("StartTurn behind the shim's own keep-alive", () => {
   it("never interrupts the network-resume turn a prompt waits behind", async () => {
     // Arrange
     const h = await harness();
-    h.keepaliveEnd = new Promise<void>(() => undefined);
-    h.open = { id: KEEPALIVE_TURN, keepalive: false, adopted: true, startedAtMs: 1, spendCause: conversationv1.VendorCallCause.VENDOR_STARTED };
+    openShimPrompt(h, conversationv1.VendorCallCause.NETWORK_RESUME);
 
     // Act
     await settled(h.turns.startTurn(startTurn()));
