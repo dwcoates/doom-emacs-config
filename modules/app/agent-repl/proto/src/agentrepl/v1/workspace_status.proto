@@ -75,6 +75,12 @@ message WorkspaceStatus {
   // The one-sentence short summary of the workspace's task its topbar draws
   // as its title (SetWorkspaceSummary). UNSET while none stands.
   optional string short_summary = 16;
+  // The one short sentence the workspace's agent set to say what its last
+  // turn did (SetWorkspaceActivity), drawn on its row in its parent's footer.
+  // The agent's own words about a finished turn, never the session's state
+  // (`standing`'s activity arm). UNSET while none stands: a new workspace, or
+  // one whose /clear dropped it.
+  optional string turn_activity = 19;
   // The workspace's standing close request (CloseWorkspaceRequest.stand),
   // UNSET while none stands. While it is set, the daemon closes the workspace
   // as soon as nothing blocks the close, unless it is withdrawn first.

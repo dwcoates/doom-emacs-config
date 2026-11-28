@@ -1,0 +1,111 @@
+// endpoint_set_workspace_activity.proto — SetWorkspaceActivity: set the one
+// short sentence saying what a workspace's agent did in its last turn. AGENT
+// API section.
+//
+// THE SUMMARY AT TURN RESOLUTION. A workspace's summary
+// (SetWorkspaceSummary) states its whole task and changes only when the task
+// does; its activity states what its last turn did, so it moves turn by turn.
+// The workspace's own agent writes it just before it ends a turn whose
+// response is a full tree, and never for a short plain-prose reply, so the
+// activity always names the last turn that did substantial work.
+//
+// WHERE IT IS DRAWN. A child's activity is drawn on its row in its parent's
+// expanded footer children panel (frontend.v1.FooterChildRowActivity), so a
+// parent reads what each open child just did without opening it. Every status
+// read answers it (WorkspaceStatus.turn_activity).
+//
+// NOT THE SESSION'S STATE. What a session is doing right now (idle, a turn
+// running, waiting on the user) is the daemon's own reading
+// (WorkspaceStatus.standing's activity arm); this is the agent's own words
+// about the turn it just finished, kept until the next one replaces it.
+//
+// DURABLE: the daemon records it on the workspace, so it stands across a
+// daemon restart, and drops it at the workspace's /clear, which ends the
+// conversation whose turn it described.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message SetWorkspaceActivityRequest {
+  // The workspace whose activity is set.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The activity, stored and drawn verbatim: one line holding one sentence of
+  // two to fifteen words, with no whitespace at either end, saying what the
+  // last turn did ("Moved the footer's stall detail into its own row.").
+  // Any other text is refused (`invalid_activity`). A blank activity is a
+  // malformed request (Connect InvalidArgument).
+  string activity = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message SetWorkspaceActivityResponse {
+  oneof result {
+    SetWorkspaceActivitySuccess success = 1;
+    SetWorkspaceActivityError error = 2;
+  }
+}
+
+// Recorded, and the workspace's parent's footer republished with it. Setting
+// the activity the workspace already has is no change and succeeds.
+message SetWorkspaceActivitySuccess {
+  // The activity the workspace now has, exactly as its parent's footer draws
+  // it.
+  string activity = 1;
+}
+
+// The daemon's refusals; nothing was recorded and the workspace keeps the
+// activity it had. Validation failures (an unset workspace, a blank
+// activity) are Connect InvalidArgument, never an arm.
+message SetWorkspaceActivityError {
+  oneof cause {
+    // The workspace id is not in the daemon's registry.
+    SetWorkspaceActivityUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    SetWorkspaceActivityWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // This daemon released the workspace to a successor; dial `address`.
+    SetWorkspaceActivityTransferringAway transferring_away = 3;
+    // A joining daemon has not finished adopting this workspace yet.
+    SetWorkspaceActivityNotYetAdopted not_yet_adopted = 4;
+    // The activity is not one short sentence.
+    SetWorkspaceActivityInvalidActivity invalid_activity = 5;
+  }
+}
+
+// The workspace id is not in the daemon's registry. DELIBERATELY EMPTY.
+message SetWorkspaceActivityUnknownWorkspace {}
+
+// The echoed dir disagrees with the registry's dir for this id.
+message SetWorkspaceActivityWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+
+// This daemon released the workspace to a successor.
+message SetWorkspaceActivityTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
+  string address = 1;
+}
+
+// A joining daemon has not finished adopting this workspace yet.
+message SetWorkspaceActivityNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it: the handover's incumbent. UNSET when no live
+  // daemon serves the workspace (a takeover after the incumbent died), in
+  // which case the client waits for the adoption.
+  optional string address = 1;
+}
+
+// The activity is not one the footer's child row draws.
+message SetWorkspaceActivityInvalidActivity {
+  // The activity exactly as the request named it.
+  string activity = 1;
+  // Why it was refused (too few words, too many, more than one sentence, a
+  // line break), for the agent to shorten or reword it from. Prose to be
+  // read, not a vocabulary to switch on.
+  string reason = 2;
+}
