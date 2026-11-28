@@ -1,8 +1,9 @@
 // Package children is the children tracker: the ONE reader of which
 // workspaces are a parent's children and how each stands. From the registry
 // the roster draws (sidebar.WithRegistrySink), each child's status arm and its
-// canonical color (sidebar.WithArmSink) and each child's summary
-// (wssummary.Keeper), it draws a child in three places, all from the same
+// canonical color (sidebar.WithArmSink), each child's merge facts (the merge
+// orchestrator's surface, which the footer and the roster read too) and each
+// child's summary (wssummary.Keeper), it draws a child in three places, all from the same
 // facts:
 //
 //   - its bubble in its parent's root feed (frontend.v1.FeedChild), one row
@@ -28,6 +29,12 @@
 // no status word and no color (2026-11-26: the webapp refused every such
 // WatchFooter push). The arm's arrival (SetArm) hands the list with the child.
 // Its bubble is drawn meanwhile, with no border.
+//
+// A CHILD WHOSE MERGE IS IN LINE OR IN FLIGHT READS ITS MERGE STEP'S WORD
+// (mergestepword), the very word the merge bubble's tab draws, rather than its
+// arm's: the step is finer than the arm (one `merging` arm stands for rebasing,
+// testing, fixing tests and the rest), and a merge's own agentic turn moves
+// the arm off `merging` while the merge still stands on its step.
 package children
 
 import (
@@ -44,6 +51,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/mergestepword"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
@@ -109,6 +117,9 @@ type Tracker struct {
 	summaries map[ids.WorkspaceID]wsm.WorkspaceSummary
 	// arms are each workspace's status arm.
 	arms map[ids.WorkspaceID]arm
+	// steps are the merge step of each workspace whose merge is in line or
+	// in flight.
+	steps map[ids.WorkspaceID]footer.MergeStep
 	// drawn is each child's bubble as last published.
 	drawn map[ids.WorkspaceID]*frontendv1.FeedChild
 	// open and closed are each parent's footer and menu lists as last
@@ -125,7 +136,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		arms: map[ids.WorkspaceID]arm{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
 }
 
@@ -182,6 +193,23 @@ func (t *Tracker) SetArm(ws ids.WorkspaceID, name, tone string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.arms[ws] = arm{name: name, tone: tone}
+	t.redrawParentLocked(ws)
+}
+
+// SetMerge takes WS's merge facts (merge.MergeFactsSink). Their step is set
+// while the merge is in line or in flight and empty otherwise
+// (footer.MergeFacts.Step), so an empty step retracts it.
+func (t *Tracker) SetMerge(ws ids.WorkspaceID, facts footer.MergeFacts) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.steps[ws] == facts.Step {
+		return
+	}
+	if facts.Step == "" {
+		delete(t.steps, ws)
+	} else {
+		t.steps[ws] = facts.Step
+	}
 	t.redrawParentLocked(ws)
 }
 
@@ -320,8 +348,17 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 	if !ok {
 		return footer.OpenChild{}, false
 	}
-	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: strings.ReplaceAll(a.name, "_", " "), Tone: a.tone,
+	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, a), Tone: a.tone,
 		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: a.name == "permission" || a.name == "question"}, true
+}
+
+// statusWordLocked is the word WS's footer row draws: its merge step's word
+// while its merge is in line or in flight, else its arm's.
+func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, a arm) string {
+	if step, ok := t.steps[ws]; ok {
+		return mergestepword.Of(step)
+	}
+	return strings.ReplaceAll(a.name, "_", " ")
 }
 
 // bubbleLocked is CHILD's bubble as it stands.

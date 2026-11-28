@@ -135,10 +135,12 @@ func (o *orchestrator) surfaceFacts(ws ids.WorkspaceID) MergeFacts {
 	return MergeFacts{State: "none"}
 }
 
-// surface installs WS's composed facts on both surfaces that draw them. The
-// footer and the roster read the SAME value, so the two can never disagree.
+// surface installs WS's composed facts on every surface that draws them. The
+// footer, the roster and the children panel read the SAME value, so they can
+// never disagree.
 func (o *orchestrator) surface(ws ids.WorkspaceID) {
 	facts := o.surfaceFacts(ws)
 	o.footerSetMerge(ws, facts)
 	o.deps.Sidebar.SetMerge(ws, facts)
+	o.deps.Children.SetMerge(ws, facts)
 }

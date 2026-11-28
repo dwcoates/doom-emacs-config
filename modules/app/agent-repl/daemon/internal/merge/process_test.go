@@ -1145,6 +1145,22 @@ func TestTheEmacsRepoMethodWalksItsStepsInOrder(t *testing.T) {
 	}
 }
 
+func TestTheChildrenPanelIsToldTheFootersOwnMergeFacts(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	landing(h, 2)
+
+	// Act.
+	admitted(t, h)
+
+	// Assert: every fact the footer drew, the children panel was told too,
+	// in the same order (surface).
+	got, want := h.childPanel.all(), h.footer.all()
+	if len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Fatalf("children facts = %+v, want the footer's %+v", got, want)
+	}
+}
+
 func TestTheEmacsRepoMethodDrawsItsTabsInOrder(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)

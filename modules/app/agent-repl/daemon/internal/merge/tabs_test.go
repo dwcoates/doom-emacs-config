@@ -3,12 +3,17 @@ package merge
 import (
 	"context"
 	"testing"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"agent-repld/internal/children"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/footer"
+	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
 )
@@ -789,5 +794,47 @@ func TestHeadFeedIDDecodesToTheBubblesHead(t *testing.T) {
 	// Assert
 	if err != nil || got != want {
 		t.Fatalf("Decode(headFeedID) = (%+v, %v), want %+v", got, err, want)
+	}
+}
+
+// childPanelFeed, childPanelFooter and childPanelTopbar are the children
+// tracker's collaborators, the footer keeping the last list it was handed.
+type childPanelFeed struct{}
+
+func (childPanelFeed) UpsertDurable(ids.WorkspaceID, feedid.Feed, *frontendv1.FeedRow) {}
+
+type childPanelFooter struct{ last []footer.OpenChild }
+
+func (f *childPanelFooter) SetOpenChildren(_ ids.WorkspaceID, open []footer.OpenChild) { f.last = open }
+
+type childPanelTopbar struct{}
+
+func (childPanelTopbar) SetClosedChildren(ids.WorkspaceID, []topbar.ClosedChild) {}
+
+// TestAChildsFooterStatusIsItsBubblesTabWord walks every step the merge bubble
+// draws a tab for: a child standing on that step reads, in its parent's
+// footer children panel, exactly the tab's label.
+func TestAChildsFooterStatusIsItsBubblesTabWord(t *testing.T) {
+	for kind, step := range tabSteps {
+		t.Run(kind, func(t *testing.T) {
+			// Arrange
+			const parent, child = ids.WorkspaceID("ws-parent"), ids.WorkspaceID("ws-child")
+			panel := &childPanelFooter{}
+			tracker := children.New(children.Deps{Feed: childPanelFeed{}, Footer: panel, Topbar: childPanelTopbar{},
+				Now: time.Now, Log: dlog.NewTestLogger()})
+			p := parent
+			tracker.SetRegistry(sidebar.Registry{Workspaces: []wsm.Workspace{
+				{ID: parent, Name: "parent", Repo: "repo-1"}, {ID: child, Name: "child", Parent: &p, Repo: "repo-1"}}})
+			tracker.SetArm(child, "merging", "purple")
+
+			// Act
+			tracker.SetMerge(child, MergeFacts{State: StateMerging, Step: step})
+
+			// Assert
+			want := tabLabel(kind, 1).GetText()
+			if len(panel.last) != 1 || panel.last[0].Status != want {
+				t.Fatalf("footer = %+v, want the child drawn in the %s tab's word %q", panel.last, kind, want)
+			}
+		})
 	}
 }
