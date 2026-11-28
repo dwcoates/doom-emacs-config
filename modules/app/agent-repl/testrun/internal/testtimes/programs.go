@@ -35,6 +35,7 @@ var programs = map[string]string{
 	// The persistent-wifi service is a command of the daemon's module, and was
 	// the daemon's own CPU before it became a service.
 	"agent-repl-wifi":     ProgramDaemon,
+	"agent-repl-login":    ProgramDaemon,
 	"fakeshim":            ProgramFakeShim,
 	"git":                 ProgramGit,
 	"covdata":             ProgramCovdata,
