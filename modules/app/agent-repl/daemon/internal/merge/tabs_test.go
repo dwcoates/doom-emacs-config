@@ -40,7 +40,7 @@ func TestTabLabelCarriesTheRoundAsANumber(t *testing.T) {
 	text, round := label.GetText(), label.GetRound()
 
 	// Assert.
-	if text != "tests" || round != 2 {
+	if text != "testing" || round != 2 {
 		t.Fatalf("the label is %q round %d, want the bare word and the round", text, round)
 	}
 }
@@ -523,10 +523,11 @@ func TestBranchLineDefectsPanic(t *testing.T) {
 	}
 }
 
-func TestTheNewTabsDrawTheirWords(t *testing.T) {
+func TestEveryTabDrawsItsStepsWord(t *testing.T) {
 	tests := []struct{ kind, want string }{
-		{TabRebasing, "rebasing"}, {TabCommitting, "committing"},
-		{TabPreDeploy, "pre-deploy"}, {TabDeploy, "deploy"}, {TabPostDeploy, "post-deploy"},
+		{TabQueue, "waiting"}, {TabRebasing, "rebasing"}, {TabConflicts, "resolving conflicts"},
+		{TabTests, "testing"}, {TabFixes, "fixing tests"}, {TabCommitting, "committing"},
+		{TabPreDeploy, "pre-deploy"}, {TabDeploy, "deploying"}, {TabPostDeploy, "post-deploy"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.kind, func(t *testing.T) {

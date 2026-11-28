@@ -353,7 +353,7 @@ func TestTheParentTabsCarryTheirOwnLabels(t *testing.T) {
 	labels := map[string]*frontendv1.FeedMergeTabLabel{
 		"rebasing":            rebasing.rebasingTab(modeRunning).GetLabel(),
 		"resolving conflicts": parent.conflictsTab(modeRunning).GetLabel(),
-		"tests":               parent.testsTab(modeRunning).GetLabel(),
+		"testing":             parent.testsTab(modeRunning).GetLabel(),
 		"fixing tests":        parent.fixingTestsTab(modeRunning).GetLabel(),
 	}
 
@@ -486,7 +486,7 @@ func TestFrontTabLabelNamesTheTopLevelTab(t *testing.T) {
 		{round: tabRound{kind: TabConflicts, n: 2}, want: "resolving conflicts", n: 1},
 		{round: tabRound{kind: TabRebasing, n: 3}, want: "rebasing", n: 1},
 		{round: tabRound{kind: TabFixes, n: 2}, want: "fixing tests", n: 1},
-		{round: tabRound{kind: TabTests, n: 2}, want: "tests", n: 1},
+		{round: tabRound{kind: TabTests, n: 2}, want: "testing", n: 1},
 		{round: tabRound{kind: TabCommitting, n: 2}, want: "committing", n: 2},
 	}
 	for _, tt := range tests {

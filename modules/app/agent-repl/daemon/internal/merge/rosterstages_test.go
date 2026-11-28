@@ -53,12 +53,12 @@ func TestStagesOf(t *testing.T) {
 		{
 			name:      "a live round is a live stage",
 			intervals: []wsm.TabInterval{{Round: 1, Kind: TabQueue, StartedAt: at(10)}},
-			want:      []stageShape{{label: "queue", round: 1, state: "live", started: 10}},
+			want:      []stageShape{{label: "waiting", round: 1, state: "live", started: 10}},
 		},
 		{
 			name:      "a succeeded round is a succeeded stage",
 			intervals: []wsm.TabInterval{{Round: 1, Kind: TabQueue, StartedAt: at(10), EndedAt: endedAt(20), Outcome: "succeeded"}},
-			want:      []stageShape{{label: "queue", round: 1, state: "succeeded", started: 10, ended: 20}},
+			want:      []stageShape{{label: "waiting", round: 1, state: "succeeded", started: 10, ended: 20}},
 		},
 		{
 			name: "a failed, restarted or abandoned round is a failed stage",
@@ -70,7 +70,7 @@ func TestStagesOf(t *testing.T) {
 			want: []stageShape{
 				{label: "committing", round: 1, state: "failed", started: 10, ended: 20},
 				{label: "committing", round: 2, state: "failed", started: 30, ended: 40},
-				{label: "deploy", round: 1, state: "failed", started: 50, ended: 60},
+				{label: "deploying", round: 1, state: "failed", started: 50, ended: 60},
 			},
 		},
 		{
@@ -88,7 +88,7 @@ func TestStagesOf(t *testing.T) {
 				{Round: 1, Kind: TabFixes, StartedAt: at(20), EndedAt: endedAt(30), Outcome: "succeeded"},
 				{Round: 2, Kind: TabTests, StartedAt: at(30), EndedAt: endedAt(40), Outcome: "succeeded"},
 			},
-			want: []stageShape{{label: "tests", round: 1, state: "succeeded", started: 10, ended: 40}},
+			want: []stageShape{{label: "testing", round: 1, state: "succeeded", started: 10, ended: 40}},
 		},
 		{
 			name: "stages are drawn in the order each began, whatever the ledger's order",
@@ -98,7 +98,7 @@ func TestStagesOf(t *testing.T) {
 				{Round: 1, Kind: TabRebasing, StartedAt: at(20), EndedAt: endedAt(30), Outcome: "succeeded"},
 			},
 			want: []stageShape{
-				{label: "queue", round: 1, state: "succeeded", started: 10, ended: 20},
+				{label: "waiting", round: 1, state: "succeeded", started: 10, ended: 20},
 				{label: "rebasing", round: 1, state: "succeeded", started: 20, ended: 30},
 				{label: "committing", round: 1, state: "live", started: 30},
 			},

@@ -13,6 +13,8 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/mergestepword"
+	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
 )
@@ -72,23 +74,25 @@ func textLabel(text string, round int) *frontendv1.FeedMergeTabLabel {
 	return &frontendv1.FeedMergeTabLabel{Words: &frontendv1.FeedMergeTabLabel_Text{Text: text}, Round: uint32(round)}
 }
 
-// tabWord is the drawn word for a tab kind.
+// tabSteps is the merge step each tab kind draws, so a tab's label is the
+// step's one word (mergestepword), the word a child's status in its parent's
+// footer draws too.
+var tabSteps = map[string]footer.MergeStep{
+	TabQueue:      footer.StepEnqueued,
+	TabRebasing:   footer.StepRebasing,
+	TabConflicts:  footer.StepConflictResolution,
+	TabTests:      footer.StepTesting,
+	TabFixes:      footer.StepFixing,
+	TabCommitting: footer.StepCommitting,
+	TabPreDeploy:  footer.StepPreDeploy,
+	TabDeploy:     footer.StepDeploying,
+	TabPostDeploy: footer.StepPostDeploy,
+}
+
+// tabWord is the drawn word for a tab kind: its step's word.
 func tabWord(kind string) string {
-	switch kind {
-	case TabQueue:
-		return "queue"
-	case TabRebasing:
-		return "rebasing"
-	case TabConflicts:
-		return "resolving conflicts"
-	case TabTests:
-		return "tests"
-	case TabFixes:
-		return "fixing tests"
-	case TabCommitting:
-		return "committing"
-	case TabPreDeploy, TabDeploy, TabPostDeploy:
-		return stageWords(kind)
+	if step, ok := tabSteps[kind]; ok {
+		return mergestepword.Of(step)
 	}
 	return kind
 }
