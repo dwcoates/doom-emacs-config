@@ -383,6 +383,7 @@ func TestHibernationParksAnIdleSessionAndRevivesOnPrompt(t *testing.T) {
 	t.Parallel()
 	// Arrange: a very short idle cutoff so hibernation fires promptly.
 	f := newOpened(t, harness.Opts{IdleCutoffMS: 50, ExpectWarnings: []string{"daemon.shimclient.redial", "daemon.sessionwatcher.reopen", "daemon.health.open_fault", "daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.watch_session", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up"}})
+	f.remoteControlOff()
 	// The sweep covers every test; the declared records are evidence of a KillSession the fake shim answers by exiting, a bring-up the test blocks or kills, a session fault the test opens, the shim death the test drives, the shim link the test severs.
 	// THE START IS READ FROM THE SHIM'S DURABLE LOG, never popped live. At a
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before
@@ -769,6 +770,7 @@ func TestAParkedWorkspaceKeepsAnOpenComposerOnItsHostView(t *testing.T) {
 	t.Parallel()
 	// Arrange: a very short idle cutoff so hibernation fires promptly.
 	f := newOpened(t, harness.Opts{IdleCutoffMS: 50, ExpectWarnings: []string{"daemon.shimclient.redial", "daemon.sessionwatcher.reopen", "daemon.health.open_fault", "daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.watch_session", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up"}})
+	f.remoteControlOff()
 	// The sweep covers every test; the declared records are evidence of a KillSession the fake shim answers by exiting, a bring-up the test blocks or kills, a session fault the test opens, the shim death the test drives, the shim link the test severs.
 	// THE START IS READ FROM THE SHIM'S DURABLE LOG, never popped live. At a
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before

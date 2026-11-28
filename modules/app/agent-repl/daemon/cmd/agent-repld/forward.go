@@ -236,8 +236,8 @@ func (f *verbsForwarder) bound(what string) (workspace.Verbs, error) {
 }
 
 // answerColdGate is the cold gate's answer for the fleet, built BEFORE the
-// verbs, which own it: the parked bridge answers a workspace's gate pay
-// through it when a prompt typed on claude.ai reaches the parked workspace.
+// verbs, which own it: the fleet answers a standing gate by compaction through
+// it when remote control is turned on at the gate.
 // One asked for before the verbs are bound is a wiring defect, answered as an
 // error.
 func (f *verbsForwarder) answerColdGate(ctx context.Context, ws ids.WorkspaceID, answer *agentreplv1.AnswerColdGateRequest) error {

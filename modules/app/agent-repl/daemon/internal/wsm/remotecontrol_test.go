@@ -290,3 +290,72 @@ func TestAnExplicitChangeOwnsTheModeOverALift(t *testing.T) {
 		})
 	}
 }
+
+// TURNING THE MODE ON RETIRES THE PARK IN THE SAME TRANSACTION (standing.go).
+func TestSetRemoteControlModeOnRetiresTheWorkspacesPark(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	if err := s.ParkSession(context.Background(), ws.ID, "idle", instant); err != nil {
+		t.Fatalf("ParkSession: %v", err)
+	}
+
+	// Act
+	on, err := s.SetRemoteControlMode(context.Background(), ws.ID, RemoteControlOn)
+
+	// Assert
+	if err != nil || !on {
+		t.Fatalf("SetRemoteControlMode = %v, %v; want the mode on", on, err)
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.Terminal != nil {
+		t.Fatalf("terminal = %+v, want the park retired by the turn-on", got.Terminal)
+	}
+	if standing, err := s.Standing(context.Background(), ws.ID); err != nil || standing != (StandingLiveRemote{}) {
+		t.Fatalf("Standing = %v, %v; want live with remote control on", standing, err)
+	}
+}
+
+func TestSetRemoteControlModeOnLeavesAKilledSessionsCause(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	if err := s.SetSessionTerminal(context.Background(), ws.ID, SessionTerminal{Kind: "killed", At: instant}); err != nil {
+		t.Fatalf("SetSessionTerminal: %v", err)
+	}
+
+	// Act
+	_, err := s.SetRemoteControlMode(context.Background(), ws.ID, RemoteControlOn)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.Terminal == nil || got.Terminal.Kind != "killed" {
+		t.Fatalf("terminal = %+v, want the kill left standing: only a park is retired", got.Terminal)
+	}
+}
+
+func TestSetRemoteControlModeOffLeavesTheParkAlone(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	if err := s.ParkSession(context.Background(), ws.ID, "idle", instant); err != nil {
+		t.Fatalf("ParkSession: %v", err)
+	}
+
+	// Act
+	_, err := s.SetRemoteControlMode(context.Background(), ws.ID, RemoteControlOff)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
+	}
+	if standing, err := s.Standing(context.Background(), ws.ID); err != nil || standing != (StandingParked{}) {
+		t.Fatalf("Standing = %v, %v; want the park standing beside the mode off", standing, err)
+	}
+}

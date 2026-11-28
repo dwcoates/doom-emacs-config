@@ -838,7 +838,12 @@ func (f *fakeFleet) RecordEndedUnlessHeld(ctx context.Context, _ dlog.Logger, ws
 	if held {
 		return nil
 	}
-	return f.db.SetSessionTerminal(ctx, ws, wsm.SessionTerminal{Kind: kind, Detail: detail, At: time.Unix(1_700_000_000, 0)})
+	at := time.Unix(1_700_000_000, 0)
+	if kind == wsm.TerminalParked {
+		// A PARK IS RECORDED ONLY THROUGH ParkSession, as the fleet does.
+		return f.db.ParkSession(ctx, ws, detail, at)
+	}
+	return f.db.SetSessionTerminal(ctx, ws, wsm.SessionTerminal{Kind: kind, Detail: detail, At: at})
 }
 
 func (f *fakeFleet) Client(ws ids.WorkspaceID) (shimclient.Client, bool) {
@@ -1668,6 +1673,15 @@ func persistVisibility(t *testing.T, h *harness, ws ids.WorkspaceID, v wsm.Visib
 	}
 }
 
+// remoteControl turns WS's remote control on, which a workspace of the remote
+// lifecycle holds.
+func (h *harness) remoteControl(t *testing.T, ws ids.WorkspaceID) {
+	t.Helper()
+	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOn); err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
+	}
+}
+
 func (h *harness) workspace(t *testing.T) (ids.WorkspaceID, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -1688,6 +1702,12 @@ func (h *harness) workspace(t *testing.T) (ids.WorkspaceID, string) {
 	}
 	if err := h.db.ClaimServing(context.Background(), ws.ID, selfInstance); err != nil {
 		t.Fatalf("ClaimServing: %v", err)
+	}
+	// AN ORDINARY WORKSPACE: its remote control is recorded off, since the
+	// repository's main worktree is in it by default and a workspace in remote
+	// control has no parked form (h.remoteControl is the one that does).
+	if _, err := h.db.SetRemoteControlMode(context.Background(), ws.ID, wsm.RemoteControlOff); err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
 	}
 	// An ordinary open workspace is one the roster shows.
 	persistVisibility(t, h, ws.ID, wsm.UnselectedVisible)

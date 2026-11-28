@@ -184,7 +184,6 @@ func withheldReason(trigger WithheldTrigger) standDownReason {
 		done:    logsite.Msg("stood a withheld workspace's session down"),
 		life:    withheldLife(trigger),
 		trigger: trigger.String(),
-		remote:  remoteSpares,
 	}
 }
 

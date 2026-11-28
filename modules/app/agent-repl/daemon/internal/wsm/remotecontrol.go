@@ -123,6 +123,16 @@ func (s *store) SetRemoteControlMode(ctx context.Context, id WorkspaceID, change
 			 ON CONFLICT(workspace_id) DO UPDATE SET enabled = excluded.enabled`, id, on); err != nil {
 			return err
 		}
+		// TURNING THE MODE ON RETIRES THE PARK IN THE SAME TRANSACTION: a
+		// workspace never stands parked with remote control on (standing.go).
+		// The caller starts the shim the park left absent.
+		if on {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE sessions SET terminal_kind = NULL, terminal_detail = NULL, terminal_at = NULL
+				 WHERE workspace_id = ? AND terminal_kind = ?`, id, TerminalParked); err != nil {
+				return err
+			}
+		}
 		_, err = tx.ExecContext(ctx,
 			`UPDATE queue_bypass_holders SET lifted_remote_control = 0 WHERE workspace_id = ?`, id)
 		return err

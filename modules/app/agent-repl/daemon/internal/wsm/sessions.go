@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
@@ -214,6 +215,9 @@ func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 		user           any
 	)
 	if sess.Terminal != nil {
+		if sess.Terminal.Kind == TerminalParked {
+			return fmt.Errorf("wsm: workspace %s: %w", sess.Workspace, ErrParkOutsideParkSession)
+		}
 		tKind, tDetail, tAt = sess.Terminal.Kind, sess.Terminal.Detail, nanos(sess.Terminal.At)
 	}
 	if sess.KeepaliveRestoredAt != nil {
@@ -328,28 +332,65 @@ func SessionsByWorkspace(ctx context.Context, db DB) (map[WorkspaceID]Session, e
 
 // SetSessionTerminal records a session's death with its cause. A session
 // already deleted takes no further terminal — its cause of death is final.
+//
+// IT NEVER RECORDS A PARK (owner ruling, 2026-11-27): a park is written only by
+// ParkSession, the one entry that refuses a workspace whose remote control is
+// on, so a terminal of kind TerminalParked is refused here with
+// ErrParkOutsideParkSession.
 func (s *store) SetSessionTerminal(ctx context.Context, id WorkspaceID, t SessionTerminal) error {
 	const op = "daemon.wsm.set_session_terminal"
 	fields := dlog.Context{"workspace": string(id), "terminal_kind": t.Kind, "terminal_at": t.At}
+	if t.Kind == TerminalParked {
+		err := fmt.Errorf("wsm: workspace %s: %w", id, ErrParkOutsideParkSession)
+		s.log.Error(op, "refused a park recorded outside ParkSession", withError(fields, err))
+		return err
+	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		var kind sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT terminal_kind FROM sessions WHERE workspace_id = ?`, id).Scan(&kind)
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("wsm: session for workspace %s: %w", id, ErrNotFound)
-		}
-		if err != nil {
-			return err
-		}
-		if kind.Valid && kind.String == terminalDeleted {
-			return fmt.Errorf("wsm: workspace %s: %w", id, ErrSessionDeleted)
-		}
-		res, err := tx.ExecContext(ctx, `UPDATE sessions SET terminal_kind = ?, terminal_detail = ?, terminal_at = ? WHERE workspace_id = ?`,
-			t.Kind, t.Detail, nanos(t.At), id)
-		if err != nil {
-			return err
-		}
-		return requireOneRow(res, fmt.Sprintf("wsm: session for workspace %s", id))
+		return writeTerminal(ctx, tx, id, t)
 	})
+}
+
+// ParkSession records that workspace ID's session was parked, with DETAIL at
+// AT. It is THE ONE ENTRY that records a park, and it accepts only a workspace
+// of the ordinary lifecycle: the workspace's remote-control mode is read in the
+// SAME transaction that writes the terminal, and a workspace whose remote
+// control is on is refused with ErrRemoteControlOn, nothing written. A
+// workspace therefore never stands parked with remote control on.
+func (s *store) ParkSession(ctx context.Context, id WorkspaceID, detail string, at time.Time) error {
+	const op = "daemon.wsm.park_session"
+	fields := dlog.Context{"workspace": string(id), "terminal_detail": detail, "terminal_at": at}
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		remote, err := readRemoteControl(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if remote.On {
+			return fmt.Errorf("wsm: workspace %s: %w", id, ErrRemoteControlOn)
+		}
+		return writeTerminal(ctx, tx, id, SessionTerminal{Kind: TerminalParked, Detail: detail, At: at})
+	})
+}
+
+// writeTerminal writes T as workspace ID's terminal inside TX, refusing a
+// deleted session its resurrection.
+func writeTerminal(ctx context.Context, tx *sql.Tx, id WorkspaceID, t SessionTerminal) error {
+	var kind sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT terminal_kind FROM sessions WHERE workspace_id = ?`, id).Scan(&kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("wsm: session for workspace %s: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return err
+	}
+	if kind.Valid && kind.String == terminalDeleted {
+		return fmt.Errorf("wsm: workspace %s: %w", id, ErrSessionDeleted)
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE sessions SET terminal_kind = ?, terminal_detail = ?, terminal_at = ? WHERE workspace_id = ?`,
+		t.Kind, t.Detail, nanos(t.At), id)
+	if err != nil {
+		return err
+	}
+	return requireOneRow(res, fmt.Sprintf("wsm: session for workspace %s", id))
 }
 
 // ClearSessionTerminal retires a workspace's terminal session record, and it

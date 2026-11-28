@@ -3665,14 +3665,22 @@ session parked, because every conversation is read from the store.
 `docs/developer/shim-lifecycle.md` is the reference for when a shim runs.
 A WORKSPACE AT ITS COLD GATE RUNS NO SHIM until the user answers the gate: the
 gate is recorded and raised from the record, and only the answer spawns a shim
-(daemon/AGENTS.md "A workspace at its cold gate runs no shim"). The one
-exception is a workspace whose remote control is on, which keeps one shim
-holding the parked conversation's Remote Control bridge, so a prompt typed on
-claude.ai reaches it and answers the gate pay (owner ruling, 2026-11-02;
-`docs/developer/remote-control.md`, "A parked workspace").
+(daemon/AGENTS.md "A workspace at its cold gate runs no shim"). A WORKSPACE
+WHOSE REMOTE CONTROL IS ON NEVER PARKS AND IS NEVER COLD GATED (owner ruling,
+2026-11-27, reversing the 2026-11-02 parked bridge and the 2026-11-09 idle
+park): claude.ai reaches it only through a live shim, so the daemon holds two
+session lifecycles, the ordinary one (`daemon/internal/lifecycle/ordinary`:
+park, cold gate, a parked shim's keep-alive restore) and the remote one
+(`daemon/internal/lifecycle/remote`: in-session keep-alives and an automatic
+Haiku compaction at the cache lapse, no park and no gate), and a workspace
+holds exactly the one its remote-control mode names
+(`daemon/internal/lifecycle`, `docs/developer/remote-control.md`, "The two
+lifecycles"). The cost of one idle CLI process per remote-control workspace is
+accepted.
 A BOOT OR A DEPLOY BRINGS BACK ONLY THE SHIMS THAT WERE UP when the last
-daemon stopped (`bringup.OnlyWasUp`), plus every workspace with a recorded cold
-gate, whose start only raises the gate from its record and spawns nothing, so a
+daemon stopped (`bringup.OnlyWasUp`), every workspace in remote control that
+has a conversation (it has no parked form to be left in), plus every workspace
+with a recorded cold gate, whose start only raises the gate from its record and spawns nothing, so a
 gate shows the moment the daemon serves and not at the next prompt, backlogged or not: the session record states
 each workspace's shim, and nothing else decides.
 Emacs's re-announcement starts nothing.

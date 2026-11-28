@@ -253,6 +253,8 @@ func raiseColdGate(t *testing.T) *coldGate {
 	first := stack.ScenarioLifecycleWorld(t, harness.Opts{DurableState: true})
 	first.ExpectWarnings(coldGateWarnings...)
 	ws := first.NewWorkspace(t)
+	// AN ORDINARY WORKSPACE: one in remote control is never gated, its cold session is compacted.
+	remoteControlOff(t, first, ws)
 
 	seed := stack.DriveScenarioToCompletion(t, first, ws, first.DefaultConfigDir, "cold-seed")
 	// THE CRASH WAITS FOR THE SEED TURN'S DURABLE CLOSE. The feed publishes a

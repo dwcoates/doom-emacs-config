@@ -301,6 +301,7 @@ func TestFooterShimExitFlipsToDeadAndStopsRedials(t *testing.T) {
 	// failure and the test barrier can say nothing more is coming (the
 	// suite's default bound is the production minute).
 	f := newOpened(t, harness.Opts{ExtraEnv: []string{"AGENT_REPL_START_SESSION_BOUND=300ms"}})
+	f.remoteControlOff()
 	// The exit was not attributed to a daemon-requested kill, so
 	// publishExit's ELSE branch fires: daemon.shimclient.exit at ERROR
 	// ("shim died"). Nothing else observes this exit (no query_died update

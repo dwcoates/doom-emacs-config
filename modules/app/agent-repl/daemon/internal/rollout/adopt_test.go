@@ -760,9 +760,7 @@ func TestAnAdoptionOfAParkedWorkspaceStandsDownItsInertSurvivor(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, dir := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
-	}
+	h.park(t, ws)
 	h.setLock(dir, sessionlock.StateFree)
 	h.fleet.mu.Lock()
 	h.fleet.listening[ws] = true
@@ -784,9 +782,7 @@ func TestAnAdoptionRecordsAnInertSurvivorItCouldNotStandDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws, dir := h.workspace(t)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
-	}
+	h.park(t, ws)
 	h.setLock(dir, sessionlock.StateFree)
 	h.fleet.mu.Lock()
 	h.fleet.listening[ws] = true
@@ -2234,9 +2230,7 @@ func TestAnAdoptionOfAParkedFreeLockStartsNoSession(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := freeLockAdoption(t, h)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Unix(1_700_000_000, 0)}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
-	}
+	h.park(t, ws)
 
 	// Act
 	arm(t, h, ws, Participants{})
@@ -3567,5 +3561,13 @@ func TestAFailedStragglerAdoptionStillHandsTheWorkspacesMerges(t *testing.T) {
 	}
 	if !failed {
 		t.Fatalf("adopt ERROR records = %+v, want the failed straggler adoption recorded", levelRecords(records(h.log, opAdopt), "error"))
+	}
+}
+
+// park parks WS as the ordinary lifecycle does.
+func (h *harness) park(t *testing.T, ws ids.WorkspaceID) {
+	t.Helper()
+	if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
+		t.Fatalf("ParkSession: %v", err)
 	}
 }

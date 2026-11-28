@@ -81,6 +81,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
@@ -146,13 +147,15 @@ type DB interface {
 	// Session reads a workspace's session record: its engagement clock and
 	// its park.
 	Session(ctx context.Context, id wsm.WorkspaceID) (wsm.Session, bool, error)
-	// RemoteControl reads a workspace's remote-control mode: a session it
-	// keeps up is owned by no stand-down (standdown.go).
-	RemoteControl(ctx context.Context, id wsm.WorkspaceID) (wsm.RemoteControl, error)
 	// SetSettingsVisit and EndSettingsVisit record a settings pick's visit
 	// and end it (wsm.Workspace.SettingsVisitAt).
 	SetSettingsVisit(ctx context.Context, id wsm.WorkspaceID, at time.Time) error
 	EndSettingsVisit(ctx context.Context, id wsm.WorkspaceID, at time.Time) (bool, error)
+}
+
+// Lifecycles decides a workspace's lifecycle (lifecycle.Registry).
+type Lifecycles interface {
+	Of(ctx context.Context, ws ids.WorkspaceID) (lifecycle.Lifecycle, error)
 }
 
 // Keepalives is one serving shim's keep-alive.
@@ -224,11 +227,13 @@ type Deps struct {
 	// keep-alive, so the keep-alive cycle never parks it. ATGATE is a cold gate
 	// standing over the session, parked for the workspace in view too.
 	ColdDown func(ws ids.WorkspaceID, since time.Time, atGate bool)
-	// RaiseGate raises WS's cold gate from COLD, the facts its shim projected,
-	// with no shim started (workspace.Fleet.RaiseProjectedGate), answering
-	// whether it did: false when a turn runs, no session is held, or the
-	// projected read is the one the user already paid for.
-	RaiseGate func(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) (bool, error)
+	// Lifecycles decides each workspace's lifecycle. The cold gate a shim
+	// projected is raised through the ordinary lifecycle (its RaiseColdGate,
+	// workspace.Fleet.RaiseProjectedGate, which answers false when a turn runs,
+	// no session is held, or the projected read is the one the user already
+	// paid for); a workspace of the remote lifecycle is compacted instead and
+	// is never gated.
+	Lifecycles Lifecycles
 	// VisitDown asks for WS's session to be stood down, the settings pick
 	// that started it at SINCE having ended (drain.Controller.VisitDown).
 	VisitDown func(ws ids.WorkspaceID, since time.Time)
@@ -428,8 +433,8 @@ func New(deps Deps) (*Keeper, error) {
 		return nil, errors.New("cachelapse: the keeper needs the keep-alive cycle's stand-down")
 	case deps.ColdDown == nil:
 		return nil, errors.New("cachelapse: the keeper needs the cold cache's stand-down")
-	case deps.RaiseGate == nil:
-		return nil, errors.New("cachelapse: the keeper needs the projected cold gates' raise")
+	case deps.Lifecycles == nil:
+		return nil, errors.New("cachelapse: the keeper needs the lifecycle registry")
 	case deps.VisitDown == nil:
 		return nil, errors.New("cachelapse: the keeper needs the settings visit's stand-down")
 	case deps.IdleDown == nil:

@@ -132,54 +132,56 @@ id).
   in force on every vendor process it opens after that, and reattaches with the
   id it last learned.
 
-## Keep-alives and the idle cutoff
+## The two lifecycles
 
-A workspace in remote control keeps its shim up between keep-alives (owner
-ruling, 2026-10-31). Its beats go on as every workspace's do, but no beat is
-followed by the keep-alive cycle's park, and no settings visit stands it down.
-Since it is never parked, it never needs the restore before a beat. The idle
-sweep still parks it once it has been idle past the cutoff, as it does any
-workspace, and the bridge goes down with the shim. A workspace parked at its cold gate keeps its bridge (see "A
-parked workspace"). The mode is read when each stand-down is decided, so turning it
-off lets the next beat park the shim as usual. See `shim-lifecycle.md`,
-"Keep-alives".
+A workspace in remote control is never parked and never cold gated (owner
+ruling, 2026-11-27, reversing the 2026-11-02 parked bridge and the 2026-11-09
+idle park). claude.ai reaches a workspace only through a live shim, and a
+parked workspace has none, so the daemon keeps two session lifecycles and a
+workspace holds exactly the one its remote-control mode names:
 
-## A parked workspace
+- **The ordinary lifecycle** (`daemon/internal/lifecycle/ordinary`) owns
+  parking, the cold gate, and the keep-alives that bring a parked shim up and
+  stand it back down.
+- **The remote lifecycle** (`daemon/internal/lifecycle/remote`) owns the
+  keep-alives sent inside the live session, with no restore and no stand-down
+  around them, and the automatic compaction by Haiku that takes the place of a
+  cold gate. Its type has no park or gate method, and its package does not
+  import the packages that park or gate.
+- **The registry** (`daemon/internal/lifecycle`) decides each workspace's
+  lifecycle from its standing in the store (`wsm.Standing`): live with remote
+  control on, live with it off, or parked. A parked workspace carries no
+  remote-control arm, and the store refuses to record one (`wsm.ParkSession`
+  is the one entry that records a park, and it refuses a workspace whose remote
+  control is on). Turning the mode on swaps the remote lifecycle in, retires a
+  park in the same transaction, and starts the shim; turning it off swaps the
+  ordinary one back.
+- **The prompt queue, the shim client and the store** stay shared beneath both.
 
-A workspace parked at its cold gate runs no vendor process, so it has no
-bridge, and a prompt typed on the phone reached nothing on this machine until
-someone answered the gate at the editor. A workspace in remote control
-therefore keeps its bridge while it is parked (owner ruling, 2026-11-02, which
-overturns "the gate runs no shim" for this case only):
+The cost of one idle CLI process per remote-control workspace is accepted.
 
-- **The bridge.** Wherever the daemon would stand a gate's shim down, it
-  settles it instead (`workspace.Fleet.settleGateShim`). With the mode on, one
-  shim holds the parked conversation's bridge (`shim.v1.HoldParkedBridge`):
-  it resumes the conversation exactly as the gate's pay answer would, sends no
-  prompt, and turns the bridge on, re-binding the kept claude.ai session. A
-  gate raised from its record with no shim gets a shim spawned for it, and so
-  does turning the mode on while parked. Turning it off stands the shim down.
-- **A remote prompt pays.** The vendor runs a prompt typed on claude.ai the
-  moment it arrives, so the cold read is spent then. The shim states it on the
-  bridge's stream, and the daemon answers the gate pay through the same
-  `AnswerColdGate` the editor's button uses, logging the prompt and the gate at
-  INFO (`daemon.workspace.parked_bridge`). The answer retires the gate, keeps
-  the prompts held at it as pay always does, and marks the cache.
-- **The answer promotes the bridge.** The pay answer's `StartSession` is
-  answered with the session the bridge already opened, and the remote
-  prompt's turn is its turn in flight. Any other answer (clear, compact) stands
-  the bridge's shim down and resumes on a new shim.
-- **A bridge that cannot be held** is logged at ERROR and stated on the warning
-  strip, and the gate keeps no shim.
-- **A prompt from anywhere else** meets the gate as before.
+## Keep-alives, the idle cutoff and the cache lapse
 
-Two vendor behaviors are assumed and not yet confirmed against a live bridge.
-The shim logs each at INFO, with an `assumption` field, every time it opens a
-parked bridge:
+A workspace in remote control keeps its shim up for good: the keep-alive cycle,
+the idle sweep, a settings visit, a cold park and a merge's park all spare it.
+Its beats go out inside the live session, and none is followed by a stand-down.
+A boot or a deploy starts the shim of every workspace in remote control that
+has a conversation, since no parked form exists to leave it in, and a shim that
+dies under such a workspace records no park, so the next boot or deploy starts
+it again. See `shim-lifecycle.md`, "Keep-alives".
 
-- an idle resumed vendor process makes no API request;
-- a prompt typed on claude.ai while no bridge was attached is delivered when
-  the bridge re-binds the same claude.ai session.
+At the instant an ordinary workspace's cold gate would be raised (the cache
+lapsed over a context above the cold threshold), a workspace in remote control
+is compacted by Haiku instead, without asking, even if nobody uses the
+workspace again. The compaction runs then, never when a remote prompt arrives,
+because the vendor CLI runs a claude.ai prompt the moment it arrives, before
+the daemon hears of it. A start the shim refuses cold is retried at once with
+the compaction as its remediation, and a live session whose cache lapsed has
+its shim replaced by one that resumes the conversation compacted, which puts
+the bridge back and keeps claude.ai's session. A session with a turn or live
+detached work is not compacted until the shim restates its cache. A compaction
+that fails is logged at ERROR by the remote lifecycle (`daemon.lifecycle.remote`)
+and asked again shortly.
 
 ## Surfaces
 

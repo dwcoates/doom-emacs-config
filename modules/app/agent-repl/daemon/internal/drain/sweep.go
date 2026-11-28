@@ -12,6 +12,7 @@ import (
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/ordinary"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/shimlife"
@@ -22,9 +23,9 @@ import (
 //
 // THE IDLE SWEEP IS ONE TRIGGER OF THE ONE PARK (owner ruling, 2026-11-09).
 // It reaches the sessions no other stand-down does -- the workspace the user
-// is looking at, one whose remote control is on (its reason's remoteParks,
-// read at the act like every trigger's) -- and parks them as the
-// keep-alive cycle parks the rest: the same gate, the same steps, the same
+// is looking at -- and parks them as the keep-alive cycle parks the rest.
+// A workspace in remote control is spared like every trigger spares it (owner
+// ruling, 2026-11-27, reversing the 2026-11-09 park of an idle one): the same gate, the same steps, the same
 // `parked` terminal (wsm.TerminalParked), with its own detail naming it.
 //
 // A workspace is parked only when it is BOTH idle past the cutoff and FREE:
@@ -119,14 +120,16 @@ func (c *controller) Sweep(ctx context.Context, now time.Time) ([]ids.WorkspaceI
 		case parkDone:
 			c.clearRetry(ws.ID)
 			parked = append(parked, ws.ID)
-		case parkDeferred:
+		case parkDeferred, parkSpared:
+			// A workspace of the remote lifecycle has no park to take; it is
+			// asked again at the next pass like any deferred one.
 			c.clearRetry(ws.ID)
 		case parkFailed:
 			retry := c.recordFailure(ws.ID, now)
 			log.Debug(opSweep, "backing off the failed park",
 				dlog.Merge(fields, dlog.Context{"failures": retry.failures, "next_attempt": retry.notBefore}))
 		default:
-			panic(fmt.Sprintf("drain: the idle sweep's park answered %d, which its remoteParks policy never answers", outcome))
+			panic(fmt.Sprintf("drain: the idle sweep's park answered %d, which the park never answers", outcome))
 		}
 	}
 	c.log.Debug(opSweep, "one idle-sweep pass finished",
@@ -227,13 +230,13 @@ const (
 	// record, an unreadable remote-control mode. The workspace is BACKED OFF
 	// (see parkRetryDelay).
 	parkFailed
-	// parkSpared: remote control is on and the reason spares it
-	// (remoteSpares); the session keeps its shim.
+	// parkSpared: the workspace is of the remote lifecycle, which has no
+	// park; the session keeps its shim.
 	parkSpared
 )
 
 // remoteSpared is the account of a stand-down remote control spared.
-const remoteSpared = "remote control is on; the shim stays up for claude.ai"
+const remoteSpared = "remote control is on; the workspace has no park, and its shim stays up for claude.ai"
 
 // standDownReason is why a session is stood down: the records it is filed
 // under, the detail its terminal carries, and the sentence its success says.
@@ -250,52 +253,11 @@ type standDownReason struct {
 	// trigger names what asked for the stand-down; every record park writes
 	// carries it.
 	trigger string
-	// remote is what a remote-control mode that is on does to the
-	// stand-down, read at the act (park). Every reason names one.
-	remote remotePolicy
 	// atGate is a stand-down taken because a cold gate stands: it is taken
 	// for the workspace the user is looking at as for any other, since the
 	// gate's answer re-opens through a new shim and refuses while one still
 	// runs the session.
 	atGate bool
-}
-
-// remotePolicy is what a stand-down does with a session whose remote control
-// is on.
-type remotePolicy int
-
-const (
-	// remoteSpares: the session keeps its shim, because claude.ai reaches it
-	// only through a shim that is up (owner ruling, 2026-10-31). Every
-	// trigger but the idle sweep's.
-	remoteSpares remotePolicy = iota + 1
-	// remoteParks: the session is parked all the same. Only the idle sweep
-	// (owner ruling, 2026-11-09): a session nobody, on this machine or on
-	// claude.ai, engaged for the whole cutoff is parked like any other.
-	remoteParks
-	// remoteBridges: the session is parked all the same, and its standing
-	// gate then holds the parked conversation's bridge (Deps.BridgeGate).
-	// Only a cold gate's park: claude.ai reaches a gated workspace through
-	// that bridge (workspace/parkedbridge.go), and a session spared at its
-	// gate left every answer refused, since the answer's resume finds a
-	// shim already running the conversation (2026-11-23 19:59:20,
-	// merge-queue-stall-triage: two compact answers in a row refused
-	// no_session, the gate standing again after each).
-	remoteBridges
-)
-
-// String names the policy for a record.
-func (p remotePolicy) String() string {
-	switch p {
-	case remoteSpares:
-		return "spares"
-	case remoteParks:
-		return "parks"
-	case remoteBridges:
-		return "bridges"
-	default:
-		return fmt.Sprintf("remotePolicy(%d)", int(p))
-	}
 }
 
 // triggerIdle is the idle sweep's trigger.
@@ -309,7 +271,6 @@ func (c *controller) idleReason() standDownReason {
 		done:    logsite.Msg("parked a session idle past the cutoff"),
 		life:    shimlife.StandDownHibernate,
 		trigger: triggerIdle,
-		remote:  remoteParks,
 	}
 }
 
@@ -372,9 +333,6 @@ func (c *controller) observeIdleBeforePark(log dlog.Logger, fields dlog.Context,
 
 // parkOnce is park's one attempt, before its hold and its observation.
 func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, fields dlog.Context, why standDownReason) parkOutcome {
-	if why.remote != remoteSpares && why.remote != remoteParks && why.remote != remoteBridges {
-		panic(fmt.Sprintf("drain: the %s stand-down names no remote-control policy (%s)", why.op, why.remote))
-	}
 	fields = dlog.Merge(fields, dlog.Context{"trigger": why.trigger})
 	lease, err := c.deps.DB.AcquireLease(ctx, ws, wsm.HolderHibernate, wsm.PolicyHold)
 	if err != nil {
@@ -384,6 +342,11 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 	}
 	defer func() {
 		if err := c.deps.DB.ReleaseLease(context.WithoutCancel(ctx), lease.ID); err != nil {
+			// A WORKSPACE FORGOTTEN DURING ITS PARK took its lease with it.
+			if errors.Is(err, wsm.ErrNotFound) {
+				log.Debug(why.op, "the stand-down lease went with the forgotten workspace", dlog.WithCause(fields, err))
+				return
+			}
 			log.Warn(why.op, "could not release the stand-down lease",
 				dlog.WithCause(dlog.Merge(fields, dlog.Context{"lease": string(lease.ID)}), err))
 			return
@@ -409,21 +372,26 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 	// the gate finds the shim gone and the lease free for the start it asks.
 	release := c.deps.HoldRemoteControl(ws)
 	defer release()
-	remote, err := c.deps.DB.RemoteControl(ctx, ws)
+	// ONLY AN ORDINARY WORKSPACE PARKS: the one park entry takes the
+	// ordinary lifecycle, and a workspace of the remote one has none to give
+	// it (owner ruling, 2026-11-27).
+	life, ordinaryLife, err := c.deps.Lifecycles.Ordinary(ctx, ws)
 	if err != nil {
-		log.Error(why.op, "could not read the workspace's remote-control mode; its stand-down is dropped", dlog.WithCause(fields, err))
+		log.Error(why.op, "could not decide the workspace's lifecycle; its stand-down is dropped", dlog.WithCause(fields, err))
 		return parkFailed
 	}
-	fields = dlog.Merge(fields, dlog.Context{
-		"remote_control":          remote.On,
-		"remote_control_recorded": remote.Recorded,
-		"remote_control_policy":   why.remote.String(),
-	})
-	if remote.On && why.remote == remoteSpares {
-		log.Info(why.op, remoteSpared, fields)
+	if !ordinaryLife {
+		log.Info(why.op, remoteSpared, dlog.Merge(fields, dlog.Context{"lifecycle": "remote"}))
 		return parkSpared
 	}
+	return c.parkOrdinary(ctx, log, life, dlog.Merge(fields, dlog.Context{"lifecycle": "ordinary"}), why)
+}
 
+// parkOrdinary is parkOnce's act, past the lifecycle decision: it stands LIFE's
+// session down, and takes only an ordinary workspace's lifecycle, so no
+// workspace of the remote one can be handed to it.
+func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *ordinary.Lifecycle, fields dlog.Context, why standDownReason) parkOutcome {
+	ws := life.Workspace()
 	// A DELIVERY UNDER WAY IS ENGAGEMENT. The gate read the session free
 	// before the lease was taken, and a submission may have decided in
 	// between: it read no lease and stood its shim call. The lease is taken
@@ -519,6 +487,12 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 	// it. A pid left behind would make the next reconciliation read a dead
 	// session as preserved.
 	if err := c.deps.DB.SetShimPID(ctx, ws, nil); err != nil {
+		// A WORKSPACE FORGOTTEN DURING ITS PARK has no session left to record
+		// anything on: the park has nothing to leave behind.
+		if errors.Is(err, wsm.ErrNotFound) {
+			log.Debug(why.op, "the workspace was forgotten during its park; nothing is left to record", dlog.WithCause(fields, err))
+			return parkFailed
+		}
 		log.Error(why.op, "could not clear the parked session's shim pid", dlog.WithCause(fields, err))
 		return parkFailed
 	}
@@ -562,11 +536,6 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 		}
 	}
 	log.Log(dlog.LevelInfo, why.op, why.done, fields)
-	if remote.On && why.remote == remoteBridges {
-		// THE BRIDGE COMES AFTER THE PARK IS RECORDED, so the shim it spawns
-		// finds the conversation free; the fleet holds it detached.
-		c.deps.BridgeGate(ctx, ws)
-	}
 	return parkDone
 }
 

@@ -110,8 +110,8 @@ func TestTheTakeoverOfAFreeLock(t *testing.T) {
 				t.Fatalf("Workspace: %v", err)
 			}
 			if tt.parked {
-				if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, At: time.Now()}); err != nil {
-					t.Fatalf("SetSessionTerminal: %v", err)
+				if err := h.db.ParkSession(context.Background(), ws, "", time.Now()); err != nil {
+					t.Fatalf("ParkSession: %v", err)
 				}
 			}
 			h.setLock(record.Dir, sessionlock.StateFree)

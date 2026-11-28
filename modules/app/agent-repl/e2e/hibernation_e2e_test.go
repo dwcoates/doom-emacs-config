@@ -408,6 +408,7 @@ func testRevivalAfterHibernate(t *testing.T) {
 		IdleCutoffMS: hibernationIdleCutoffMS,
 	}})
 	ws := w.NewWorkspace(t)
+	remoteControlOff(t, w, ws)
 	// Standing a shim down and reviving it opens a health fault while the
 	// session has no producer; that is what this test provokes. The link
 	// records are the same stand-down seen from the connectivity layer — the
@@ -533,6 +534,7 @@ func testRevivalRunsInTheSessionsModeNotTheSummarizers(t *testing.T) {
 		IdleCutoffMS: hibernationIdleCutoffMS,
 	}})
 	ws := w.NewWorkspace(t)
+	remoteControlOff(t, w, ws)
 	w.ExpectWarningsFor(ws, "daemon.health.open_fault",
 		"daemon.sessionwatcher.link_fault", "daemon.shimclient.redial",
 		"daemon.shimclient.kill_session", "daemon.workspace.bring_up",
@@ -575,5 +577,19 @@ func testRevivalRunsInTheSessionsModeNotTheSummarizers(t *testing.T) {
 		t.Fatalf("the revived turn concluded %q, want it to run under [mode=auto]: a revival must "+
 			"restore the session's own posture, and [mode=plan] would be the compaction summarizer's "+
 			"throwaway query leaking through the transcript", markdown)
+	}
+}
+
+// remoteControlOff turns WS's remote control off. A repository's main worktree
+// is in remote control by default, and a workspace in it never parks (owner
+// ruling, 2026-11-27), so a test of a hibernation says so.
+func remoteControlOff(t *testing.T, w *stack.World, ws *workspacev1.WorkspaceRef) {
+	t.Helper()
+	resp, err := w.Client().UpdateRemoteControlMode(w.Ctx(), connect.NewRequest(&agentreplv1.UpdateRemoteControlModeRequest{
+		Workspace: ws,
+		Action:    &agentreplv1.UpdateRemoteControlModeRequest_Off{Off: &agentreplv1.UpdateRemoteControlModeOff{}},
+	}))
+	if err != nil || resp.Msg.GetSuccess() == nil || resp.Msg.GetSuccess().GetOn() {
+		t.Fatalf("UpdateRemoteControlMode(off) = (%v, %v), want a success leaving it off", resp, err)
 	}
 }

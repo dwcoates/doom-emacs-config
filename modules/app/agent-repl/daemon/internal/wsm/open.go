@@ -721,6 +721,14 @@ func (s *store) writeTx(ctx context.Context, op string, fields dlog.Context, fn 
 			s.log.Debug(op, "the links change was refused; nothing was written", withError(fields, err))
 			return err
 		}
+		// A PARK OF A WORKSPACE IN REMOTE CONTROL is the store answering that
+		// the workspace never parks (ParkSession): a shim's end is a park only
+		// for an ordinary workspace, and the caller states what the refusal
+		// meant at its own level.
+		if errors.Is(err, ErrRemoteControlOn) {
+			s.log.Debug(op, "the workspace's remote control is on; the park was refused", withError(fields, err))
+			return err
+		}
 		if errors.Is(err, ErrHoldRetired) {
 			s.log.Debug(op, "the held prompt was retired; the write was refused", withError(fields, err))
 			return err

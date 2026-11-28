@@ -1967,15 +1967,18 @@ resume it refuses cold:
 - **The record is retired** when a session comes up (`sessionUp`, which every
   answer's resume reaches) or a rebind points the workspace at another
   conversation, and with the workspace's row.
-- **Except in remote control** (owner ruling, 2026-11-02, overturning the
-  above for this case only; `internal/workspace/parkedbridge.go`). Every place
-  that would stand a gate's shim down settles it instead (`settleGateShim`):
-  a workspace whose remote-control mode is on keeps one shim holding the
-  parked conversation's bridge (`shim.v1.HoldParkedBridge`), spawned for a
-  gate raised from its record. A prompt typed on claude.ai that reaches it
-  answers the gate pay through `AnswerColdGate`, logged at INFO with the
-  prompt and the gate, and the pay's resume promotes the bridge. Any other
-  answer stands the bridge's shim down and resumes on a new one.
+- **A workspace in remote control has no gate at all** (owner ruling,
+  2026-11-27, replacing the 2026-11-02 parked bridge). It holds the remote
+  lifecycle (`internal/lifecycle/remote`), which has no park and no gate. Where
+  the ordinary lifecycle raises a gate, the remote one compacts by Haiku,
+  without asking: a start the shim refuses cold is retried at once with the
+  compaction as its remediation (`Fleet.compactInPlaceOfGate`), and a live
+  session whose cache lapsed has its shim replaced by one that resumes the
+  conversation compacted (`Fleet.CompactInSession`, asked by the keeper at the
+  instant the gate would have been raised). Never when a remote prompt
+  arrives: the vendor CLI runs a claude.ai prompt the moment it arrives.
+  Turning remote control on at a standing gate passes the gate by the same
+  compaction (`putRemoteControlInForce`).
 
 ## The cold gate is raised the moment the cache lapses, not at the next prompt
 
@@ -2000,10 +2003,9 @@ prompt was sent. Now:
   keeps its lapse (`Keeper.lapse`); a declined raise waits for the next projection.
 - **The session is parked at the gate whether or not the user is looking**
   (`drain.Controller.ColdDown` with `atGate`), because the answer's resume
-  refuses while a shim still runs the conversation. In remote control too: the
-  park is taken, and the gate then holds the parked conversation's bridge
-  (`drain.Deps.BridgeGate`, `remoteBridges`), as every gate in remote control
-  does (`parkedbridge.go`).
+  refuses while a shim still runs the conversation. A workspace in remote
+  control is not gated at all: the keeper compacts it at that instant
+  (`remote.Lifecycle.CompactAtLapse`).
 
 ## A prompt waits at the cold gate, and nothing that waits on a session is left unheld
 

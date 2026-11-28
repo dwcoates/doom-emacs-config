@@ -281,6 +281,14 @@ type DB interface {
 	// SetSessionTerminal records a session's death with its cause. A deleted
 	// session refuses resurrection.
 	SetSessionTerminal(ctx context.Context, id WorkspaceID, t SessionTerminal) error
+	// ParkSession records that a workspace's session was parked: the ONE
+	// entry a park is recorded through. It refuses ErrRemoteControlOn for a
+	// workspace whose remote control is on, in the transaction that would
+	// write the park. SetSessionTerminal refuses a park outright.
+	ParkSession(ctx context.Context, id WorkspaceID, detail string, at time.Time) error
+	// Standing answers the workspace's one standing: live with remote control
+	// on, live with it off, or parked (standing.go).
+	Standing(ctx context.Context, id WorkspaceID) (Standing, error)
 	// SetVendorSessionID records the vendor session id a later resume names
 	// (the id in force after a rotation), answering the one it replaced.
 	SetVendorSessionID(ctx context.Context, id WorkspaceID, vendorSessionID string) (string, error)

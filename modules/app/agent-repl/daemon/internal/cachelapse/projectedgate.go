@@ -3,12 +3,15 @@ package cachelapse
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/lifecycle/ordinary"
+	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/wsm"
 )
 
@@ -125,7 +128,31 @@ func (k *Keeper) raiseGate(ctx context.Context, ws ids.WorkspaceID, now time.Tim
 		k.retireGateProjection(ctx, log, ws, "a cold gate already stands")
 		return
 	}
-	raised, err := k.deps.RaiseGate(ctx, ws, projected.Cold)
+	life, err := k.deps.Lifecycles.Of(ctx, ws)
+	if err != nil {
+		// The registry recorded the failure at ERROR as its owner.
+		k.gateDue[ws] = now.Add(BeatRetry)
+		return
+	}
+	// A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling, 2026-11-27):
+	// where an ordinary session's gate would be raised, its session is
+	// compacted by Haiku, without asking, now and not when a remote prompt
+	// arrives (the vendor runs a claude.ai prompt the moment it arrives).
+	var raised bool
+	switch life := life.(type) {
+	case *ordinary.Lifecycle:
+		raised, err = life.RaiseColdGate(ctx, projected.Cold)
+	case *remote.Lifecycle:
+		if err := life.CompactAtLapse(ctx, projected.Cold); err != nil {
+			// The remote lifecycle recorded the failure at ERROR as its owner.
+			k.gateDue[ws] = now.Add(BeatRetry)
+			return
+		}
+		k.retireGateProjection(ctx, log, ws, "the remote-control session was compacted in place of a gate")
+		return
+	default:
+		panic(fmt.Sprintf("cachelapse: the lifecycle of %s is %T, which is neither the ordinary nor the remote one", ws, life))
+	}
 	if err != nil {
 		if !leaving(ctx, log, opGate, "raising the projected cold gate", err) {
 			log.Error(opGate, "could not raise the workspace's projected cold gate; it is asked again shortly",

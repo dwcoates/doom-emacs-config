@@ -18,6 +18,16 @@ var ErrReadOnly = errors.New("wsm: handle is read-only")
 // asked to come back. A deleted session REFUSES resurrection.
 var ErrSessionDeleted = errors.New("wsm: session was deleted and refuses resurrection")
 
+// ErrRemoteControlOn is returned by ParkSession for a workspace whose remote
+// control is on: such a workspace needs a live shim for claude.ai to reach it,
+// so it never parks (owner ruling, 2026-11-27).
+var ErrRemoteControlOn = errors.New("wsm: the workspace's remote control is on, so it never parks")
+
+// ErrParkOutsideParkSession is returned when a park is recorded through any
+// write but ParkSession, the one entry that accepts only a workspace of the
+// ordinary lifecycle.
+var ErrParkOutsideParkSession = errors.New("wsm: a park is recorded only through ParkSession")
+
 // ErrSessionIdentityMissing is returned when a session row is written with no
 // host session identity. The identity is what Emacs correlates transcripts,
 // health probes and fault windows against, and a row without one is not a

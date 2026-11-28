@@ -3,7 +3,6 @@ package drain
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -179,7 +178,7 @@ func TestADeferredCycleStandDownIsTakenWhenTheSessionFallsFree(t *testing.T) {
 func (h *harness) cycleParked(t *testing.T, engaged time.Time) ids.WorkspaceID {
 	t.Helper()
 	ws := h.workspace(t, engaged)
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: cycleReason.detail, At: engaged}); err != nil {
+	if err := h.db.ParkSession(context.Background(), ws, cycleReason.detail, engaged); err != nil {
 		t.Fatalf("SetSessionTerminal: %v", err)
 	}
 	h.stand.standDown(ws)
@@ -482,9 +481,10 @@ func TestAColdGateStandDownParksTheSessionForItsOwnReason(t *testing.T) {
 	}
 }
 
-// A COLD GATE'S PARK IN REMOTE CONTROL IS TAKEN, AND BRIDGES THE GATE: a
-// session spared at its gate left every answer refused.
-func TestAColdGateStandDownInRemoteControlParksAndBridgesTheGate(t *testing.T) {
+// A WORKSPACE IN REMOTE CONTROL HAS NO COLD GATE TO PARK UNDER (owner ruling,
+// 2026-11-27): the one park entry takes only the ordinary lifecycle, so the
+// session keeps its shim, and nothing is recorded as a park.
+func TestAColdGateStandDownOfAWorkspaceInRemoteControlParksNothing(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := h.remoteControlOn(t)
@@ -493,50 +493,15 @@ func TestAColdGateStandDownInRemoteControlParksAndBridgesTheGate(t *testing.T) {
 	h.c.ColdDown(ws, beatAfter, true)
 
 	// Assert
-	if killed := h.stand.Killed(); len(killed) != 1 || killed[0].Life != shimlife.StandDownColdGate {
-		t.Fatalf("kills = %+v, want the session in remote control parked behind its gate", killed)
+	if killed := h.stand.Killed(); len(killed) != 0 {
+		t.Fatalf("kills = %+v, want the remote-control session left up", killed)
 	}
-	if term := h.terminal(t, ws); term == nil || term.Kind != wsm.TerminalParked || term.Detail != coldGateReason.detail {
-		t.Fatalf("terminal = %+v, want the one park with the cold gate's detail", term)
+	if term := h.terminal(t, ws); term != nil {
+		t.Fatalf("terminal = %+v, want no park recorded", term)
 	}
-	if !slices.Equal(h.bridged, []ids.WorkspaceID{ws}) {
-		t.Fatalf("bridged = %v, want the gate bridged once after its park", h.bridged)
-	}
-	record := recordWith(t, h, opCold, "parked an idle session whose cold gate was raised")
-	if record.Context["remote_control"] != true || record.Context["remote_control_policy"] != "bridges" {
-		t.Fatalf("record = %+v, want the park naming remote control on and the bridging policy", record)
-	}
-}
-
-func TestAColdGateStandDownOutOfRemoteControlBridgesNothing(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	ws := h.workspace(t, instant)
-
-	// Act
-	h.c.ColdDown(ws, beatAfter, true)
-
-	// Assert
-	if len(h.stand.Killed()) != 1 || len(h.bridged) != 0 {
-		t.Fatalf("kills = %+v, bridged = %v; want the park alone", h.stand.Killed(), h.bridged)
-	}
-}
-
-func TestAColdGateStandDownThatFailsBridgesNothing(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	ws := h.remoteControlOn(t)
-	h.stand.failKill(ws, errFake)
-
-	// Act
-	h.c.ColdDown(ws, beatAfter, true)
-
-	// Assert
-	if len(h.bridged) != 0 {
-		t.Fatalf("bridged = %v, want no bridge beside a session the park could not stand down", h.bridged)
-	}
-	if record := recordWith(t, h, opCold, "the graceful stand-down failed after the hibernate ack; deferring"); record.Level != "error" {
-		t.Fatalf("record = %+v, want the failed stand-down at error", record)
+	record := recordWith(t, h, opCold, remoteSpared)
+	if record.Context["lifecycle"] != "remote" {
+		t.Fatalf("record = %+v, want the spare naming the remote lifecycle", record)
 	}
 }
 
@@ -724,7 +689,7 @@ func TestCycleDownThenReportsHowTheStandDownSettled(t *testing.T) {
 				t.Fatalf("SetRemoteControlMode: %v", err)
 			}
 			return ws
-		}, want: CycleOutcome{Why: "remote control is on; the shim stays up for claude.ai"}},
+		}, want: CycleOutcome{Why: remoteSpared}},
 		{name: "a hibernate directive that fails is a failure", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 			ws := h.workspace(t, instant)
 			h.stand.hibernateErr[ws] = fmt.Errorf("the shim hung up")
@@ -877,7 +842,7 @@ func TestAMergeQueuedParkIsNotTaken(t *testing.T) {
 			if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOn); err != nil {
 				t.Fatalf("SetRemoteControlMode: %v", err)
 			}
-		}, message: "remote control is on; the shim stays up for claude.ai"},
+		}, message: remoteSpared},
 		{name: "once the merge was admitted", arrange: func(t *testing.T, h *harness, ws ids.WorkspaceID, m *queuedMerge) {
 			if err := h.db.AdmitMerge(context.Background(), m.repo, ws); err != nil {
 				t.Fatalf("AdmitMerge: %v", err)
@@ -1027,6 +992,14 @@ func (d mergeParkErrDB) RemoteControl(ctx context.Context, id wsm.WorkspaceID) (
 	return d.DB.RemoteControl(ctx, id)
 }
 
+// Standing is the lifecycle registry's read of the remote-control mode.
+func (d mergeParkErrDB) Standing(ctx context.Context, id wsm.WorkspaceID) (wsm.Standing, error) {
+	if d.read == "remote" {
+		return nil, errFake
+	}
+	return d.DB.Standing(ctx, id)
+}
+
 func (d mergeParkErrDB) Session(ctx context.Context, id wsm.WorkspaceID) (wsm.Session, bool, error) {
 	if d.read == "session" {
 		return wsm.Session{}, false, errFake
@@ -1049,7 +1022,7 @@ func TestAMergeQueuedParkThatFailsIsDroppedAndRecorded(t *testing.T) {
 		message string
 	}{
 		{name: "the workspace's record", read: "workspace", message: "could not read the workspace's record; its stand-down is dropped"},
-		{name: "the remote-control mode", read: "remote", message: "could not read the workspace's remote-control mode; its stand-down is dropped"},
+		{name: "the remote-control mode", read: "remote", message: "could not decide the workspace's lifecycle; its stand-down is dropped"},
 		{name: "the session", read: "session", message: "could not read the workspace's session; its stand-down is dropped"},
 		{name: "the merge queue", read: "queue", message: "could not read whether the workspace's merge still waits in line; its park is dropped"},
 		{name: "the hibernate directive", hibern: true, message: "the hibernate directive failed; deferring the park"},
@@ -1061,6 +1034,7 @@ func TestAMergeQueuedParkThatFailsIsDroppedAndRecorded(t *testing.T) {
 			ws := h.workspace(t, instant)
 			m := queuedAt(t, h, ws, instant)
 			h.c.deps.DB = mergeParkErrDB{DB: h.c.deps.DB, read: tt.read}
+			h.c.deps.Lifecycles = testLifecycles(h.c.deps.DB, h.log.Global())
 			if tt.hibern {
 				h.stand.hibernateErr[ws] = errFake
 			}
@@ -1113,7 +1087,7 @@ var nothingToStandDown = []struct {
 	}, message: "the workspace has no live session; nothing to stand down", state: dlog.Context{"found": false}},
 	{name: "the session row has a terminal", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 		ws := h.workspace(t, instant)
-		if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: cycleReason.detail, At: instant}); err != nil {
+		if err := h.db.ParkSession(context.Background(), ws, cycleReason.detail, instant); err != nil {
 			t.Fatalf("SetSessionTerminal: %v", err)
 		}
 		return ws

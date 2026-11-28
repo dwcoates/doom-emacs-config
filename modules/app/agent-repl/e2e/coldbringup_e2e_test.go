@@ -72,6 +72,7 @@ func cbuAwaitServedWithoutAsking(t *testing.T, w *stack.World, workspaceDir stri
 func cbuBringUp(t *testing.T, w *stack.World) string {
 	t.Helper()
 	repo, ws := w.NewRepoWorkspace(t)
+	remoteControlOff(t, w, ws)
 	// Plain prose, which the fake registry falls through to its PROSE scenario
 	// for: this suite is about the bring-up BEFORE the turn, and a scenario with
 	// its own machinery would only add writes to reason about.
