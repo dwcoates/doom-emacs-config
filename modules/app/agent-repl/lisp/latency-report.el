@@ -58,9 +58,10 @@ Each is a plist (:milestone KEYWORD :daemon KEYWORD :seconds NUMBER) for
 (defvar agent-repl-latency-report--editor nil
   "Queued editor latencies and stalls, oldest first.
 Each is a plist (:kind KEYWORD :seconds NUMBER) for
-`agent-repl-wire-encode-reported-editor-latency', or a stall (:kind
+`agent-repl-wire-encode-reported-editor-latency', a stall (:kind
 :attributed-stall :seconds NUMBER :culprit PLIST) for
-`agent-repl-wire-encode-reported-editor-stall'.")
+`agent-repl-wire-encode-reported-editor-stall', or a memory window (:kind
+:memory ...) for `agent-repl-wire-encode-reported-editor-memory'.")
 
 (defvar agent-repl-latency-report--in-flight nil
   "Non-nil while a report is unanswered.")
@@ -87,6 +88,15 @@ CULPRIT is the plist `agent-repl-stall-culprit-take' answers under
 `:culprit'.  It is sent as a ReportedEditorStall."
   (agent-repl-latency-report--queue-editor
    (list :kind :attributed-stall :seconds seconds :culprit culprit)))
+
+(defun agent-repl-latency-report-memory (collections seconds bytes)
+  "Queue one window of the editor's memory work, and schedule its send.
+COLLECTIONS garbage collections ran in the window and took SECONDS
+together, and the editor allocated BYTES in it.  It is sent as a
+ReportedEditorMemory."
+  (agent-repl-latency-report--queue-editor
+   (list :kind :memory :collections collections :collection-seconds seconds
+         :allocated-bytes bytes)))
 
 (defun agent-repl-latency-report--queue-editor (entry)
   "Queue the editor measurement ENTRY, bounded, and schedule its send."

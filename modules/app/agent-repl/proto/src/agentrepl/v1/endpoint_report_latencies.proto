@@ -109,6 +109,39 @@ message ReportLatenciesRequest {
   // Emacs only, and kept and sent again with the next batch until a report is
   // acknowledged, as `latencies' are.
   repeated ReportedEditorStall editor_stalls = 4;
+  // The editor's garbage collections and allocation, one entry per window
+  // the editor closed since its last acknowledged report, oldest first. Sent
+  // by Emacs only, and kept and sent again with the next batch until a report
+  // is acknowledged, as `latencies' are, so a window is counted once.
+  repeated ReportedEditorMemory editor_memory = 5;
+}
+
+// ---- Editor memory: how often the editor collects, and what it allocated ----
+
+// One window of the editor's memory work: the garbage collections that ran in
+// it, how long they took together, and the bytes the editor allocated in it.
+// The editor closes a window every minute (its `elisp.alloc.minute' record
+// states the same figures). The daemon adds each window to the
+// `agentrepl_editor_gc_collections_total',
+// `agentrepl_editor_gc_seconds_total' and
+// `agentrepl_editor_allocated_bytes_total' counters, so a collection's mean
+// length over any range is the seconds counter's increase over the
+// collections counter's. Every figure covers this window alone, never a
+// running total, so a restarted editor never counts anything twice.
+message ReportedEditorMemory {
+  // The garbage collections that ran in the window, each whole: the growth of
+  // Emacs's `gcs-done' across it.
+  uint64 collections = 1;
+  // The seconds those collections took together: the growth of Emacs's
+  // `gc-elapsed' across the window. Finite and not negative; anything else is
+  // InvalidArgument.
+  double collection_seconds = 2;
+  // The bytes the editor allocated in the window, weighed from its allocation
+  // counters by the size each counted object takes on a 64-bit build (a cons
+  // or a float 16 bytes, a vector cell 8, a symbol 48, a string header 32, an
+  // interval 56, a string character 1). An estimate of the same scale as the
+  // collector's own accounting, not an exact byte count.
+  uint64 allocated_bytes = 3;
 }
 
 // ---- Editor stalls: the command loop held, and by what ----

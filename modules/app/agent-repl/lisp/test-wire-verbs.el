@@ -5471,7 +5471,8 @@ encoder reads: the common codec owns the real encoding.")
                                         (running)
                                         (secondsSinceProcessStart . 6.5))])
                      (editorLatencies . [])
-                     (editorStalls . []))))))
+                     (editorStalls . [])
+                     (editorMemory . []))))))
 
 (ert-deftest agent-repl-test-wire-verbs-report-latencies-request-carries-editor-latencies ()
   "The editor's own latencies ride `editorLatencies', each fully spelled."
@@ -5487,7 +5488,8 @@ encoder reads: the common codec owns the real encoding.")
                                          ((kind . "EDITOR_LATENCY_KIND_ELISP_RELOAD") (seconds . 1.0))
                                          ((kind . "EDITOR_LATENCY_KIND_INPUT_WAIT") (seconds . 0.4))
                                          ((kind . "EDITOR_LATENCY_KIND_VIEWED_REATTACH") (seconds . 12.5))])
-                     (editorStalls . []))))))
+                     (editorStalls . [])
+                     (editorMemory . []))))))
 
 (ert-deftest agent-repl-test-wire-verbs-report-latencies-refuses-a-malformed-editor-latency ()
   "An unknown kind or a bad time never reaches the wire."
@@ -5512,7 +5514,35 @@ encoder reads: the common codec owns the real encoding.")
                    '((editorStartup . [])
                      (editorLatencies . [((kind . "EDITOR_LATENCY_KIND_ELISP_RELOAD") (seconds . 1.0))])
                      (editorStalls . [((seconds . 0.2)
-                                       (culprit . ((timer . ((function . ((named . ((symbol . "agent-repl-roster--reconcile"))))))))))]))))))
+                                       (culprit . ((timer . ((function . ((named . ((symbol . "agent-repl-roster--reconcile"))))))))))])
+                     (editorMemory . []))))))
+
+(ert-deftest agent-repl-test-wire-verbs-report-latencies-request-carries-editor-memory ()
+  "A memory window rides `editorMemory' with its figures, apart from the editor latencies."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-encode-report-latencies-request
+                    (list :editor-latencies
+                          (list (list :kind :elisp-reload :seconds 1)
+                                (list :kind :memory :collections 7 :collection-seconds 1.5
+                                      :allocated-bytes 4096))))
+                   '((editorStartup . [])
+                     (editorLatencies . [((kind . "EDITOR_LATENCY_KIND_ELISP_RELOAD") (seconds . 1.0))])
+                     (editorStalls . [])
+                     (editorMemory . [((collections . 7) (collectionSeconds . 1.5) (allocatedBytes . 4096))]))))))
+
+(ert-deftest agent-repl-test-wire-verbs-report-latencies-refuses-a-malformed-memory-window ()
+  "A negative or missing count, or a bad time, never reaches the wire."
+  (agent-repl-test-wire-verbs--with-common
+    (dolist (window (list (list :kind :memory :collections -1 :collection-seconds 0 :allocated-bytes 0)
+                          (list :kind :memory :collection-seconds 0 :allocated-bytes 0)
+                          (list :kind :memory :collections 1 :collection-seconds 0 :allocated-bytes -1)
+                          (list :kind :memory :collections 1 :collection-seconds 0)
+                          (list :kind :memory :collections 1 :collection-seconds -0.1 :allocated-bytes 0)
+                          (list :kind :memory :collections 1 :collection-seconds 0.0e+NaN :allocated-bytes 0)
+                          (list :kind :memory :collections 1 :allocated-bytes 0)))
+      (should-error (agent-repl-wire-encode-report-latencies-request
+                     (list :editor-latencies (list window)))
+                    :type 'agent-repl-wire-error))))
 
 (ert-deftest agent-repl-test-wire-verbs-editor-stall-culprit-arms ()
   "Every culprit source encodes to its own arm of EditorStallCulprit."

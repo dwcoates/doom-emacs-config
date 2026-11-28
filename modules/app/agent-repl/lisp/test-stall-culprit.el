@@ -13,8 +13,13 @@
 (defvar agent-repl-test-stall-culprit--bytes 0
   "What the stubbed allocation counter answers.")
 
+(defvar agent-repl-test-stall-culprit--reported nil
+  "Each memory window the minute's record reported, newest first.")
+
 (defmacro agent-repl-test-stall-culprit--with (&rest body)
-  "Run BODY with a settable clock and a fresh culprit window at 100.0."
+  "Run BODY with a settable clock and a fresh culprit window at 100.0.
+Each memory window reported to the daemon is pushed onto
+`agent-repl-test-stall-culprit--reported' instead of being queued."
   (declare (indent 0))
   `(let ((agent-repl-stall-culprit--current nil)
          (agent-repl-stall-culprit--since 100.0)
@@ -24,10 +29,14 @@
          (agent-repl-test-stall-culprit--bytes 0)
          (agent-repl-stall-culprit--allocated-at 0)
          (agent-repl-stall-culprit--allocations nil)
-         (agent-repl-stall-culprit--report-from nil))
+         (agent-repl-stall-culprit--report-from nil)
+         (agent-repl-test-stall-culprit--reported nil))
      (agent-repl-test--with-clock 100.0
        (cl-letf (((symbol-function 'agent-repl-stall-culprit--allocated)
-                  (lambda () agent-repl-test-stall-culprit--bytes)))
+                  (lambda () agent-repl-test-stall-culprit--bytes))
+                 ((symbol-function 'agent-repl-latency-report-memory)
+                  (lambda (&rest window)
+                    (push window agent-repl-test-stall-culprit--reported))))
          ,@body))))
 
 (defun agent-repl-test-stall-culprit--allocate (bytes)
@@ -303,6 +312,24 @@
         (should (string-match-p
                  "elisp.alloc.minute allocated-mb=6.0 untimed-mb=1.0 gcs=7 gc-seconds=0.500 threshold=[0-9]+ top=process-filter:WatchWorkspaceRoster=3.0,timer:agent-repl-a=2.0,untimed=1.0"
                  (car records)))))))
+
+(ert-deftest agent-repl-test-stall-culprit-the-minute-is-reported-as-a-memory-window ()
+  "The minute's collections, their seconds and its whole allocation go to the daemon as one window."
+  (agent-repl-test-stall-culprit--with
+    (cl-letf (((symbol-function 'agent-repl--emit-info) #'ignore))
+      ;; Arrange
+      (agent-repl-test-stall-culprit--allocate 1000)
+      (agent-repl-stall-culprit-run '(timer . agent-repl-a)
+                                    (lambda () (agent-repl-test-stall-culprit--allocate 24)))
+      (setq agent-repl-stall-culprit--report-from (cons (- gcs-done 7) (- gc-elapsed 0.5)))
+      ;; Act
+      (agent-repl-stall-culprit-report-allocations)
+      ;; Assert
+      (should (equal (length agent-repl-test-stall-culprit--reported) 1))
+      (pcase-let ((`(,collections ,seconds ,bytes) (car agent-repl-test-stall-culprit--reported)))
+        (should (equal collections 7))
+        (should (< (abs (- seconds 0.5)) 1e-9))
+        (should (equal bytes 1024))))))
 
 (ert-deftest agent-repl-test-stall-culprit-the-minute-record-starts-the-next-minute-afresh ()
   "After its record, a minute's allocations are forgotten and the collection baseline moves."

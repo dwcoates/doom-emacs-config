@@ -29,12 +29,15 @@ type LatencyRecorder interface {
 	ObserveEditorLatency(kind runtimemetrics.LatencyKind, seconds float64)
 	// ObserveEditorStall records one validated editor stall by its culprit.
 	ObserveEditorStall(kind runtimemetrics.LatencyKind, culprit runtimemetrics.StallCulprit, seconds float64)
+	// ObserveEditorMemory records one validated window of the editor's
+	// collections and allocation.
+	ObserveEditorMemory(m runtimemetrics.EditorMemory)
 	// The editor's startup milestones are recorded as restarts.
 	restarttiming.Recorder
 }
 
 // ReportLatencies records a client's finished interaction latencies, and the
-// editor's startup milestones, editor-wide latencies and attributed stalls, in the always-on metrics
+// editor's startup milestones, editor-wide latencies, attributed stalls and memory windows, in the always-on metrics
 // (endpoint_report_latencies.proto).
 //
 // THE BATCH IS ALL OR NOTHING ON A DEFECT, PER WORKSPACE ON A SCHEDULE. A
@@ -84,6 +87,14 @@ func (s *server) ReportLatencies(
 			return nil, invalid(fmt.Sprintf("editor_stalls[%d]", i), err.Error())
 		}
 		stallKinds[i], stallCulprits[i] = kind, culprit
+	}
+	memory := make([]runtimemetrics.EditorMemory, len(req.Msg.GetEditorMemory()))
+	for i, m := range req.Msg.GetEditorMemory() {
+		window, err := runtimemetrics.ValidateEditorMemory(m)
+		if err != nil {
+			return nil, invalid(fmt.Sprintf("editor_memory[%d]", i), err.Error())
+		}
+		memory[i] = window
 	}
 	resp := &agentreplv1.ReportLatenciesResponse{}
 	if !s.deps.Latencies.Enabled() {
@@ -146,6 +157,9 @@ func (s *server) ReportLatencies(
 	}
 	for i, st := range req.Msg.GetEditorStalls() {
 		s.deps.Latencies.ObserveEditorStall(stallKinds[i], stallCulprits[i], st.GetSeconds())
+	}
+	for _, window := range memory {
+		s.deps.Latencies.ObserveEditorMemory(window)
 	}
 	success := &agentreplv1.ReportLatenciesSuccess{}
 	if dropped == 0 {

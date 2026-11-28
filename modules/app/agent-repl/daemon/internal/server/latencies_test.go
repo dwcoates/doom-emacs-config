@@ -422,3 +422,49 @@ func TestReportLatenciesRecordsNoStallOfABatchWithAMalformedStall(t *testing.T) 
 		t.Fatalf("a malformed batch recorded %+v", got)
 	}
 }
+
+func TestReportLatenciesRecordsTheEditorsMemoryWindows(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	resp, err := reportBatch(t, h, &agentreplv1.ReportLatenciesRequest{
+		EditorMemory: []*agentreplv1.ReportedEditorMemory{
+			{Collections: 7, CollectionSeconds: 1.5, AllocatedBytes: 100 << 20},
+			{Collections: 0, CollectionSeconds: 0, AllocatedBytes: 4096},
+		},
+	})
+
+	// Assert
+	if err != nil || resp.GetSuccess().GetRecorded() == nil {
+		t.Fatalf("ReportLatencies = %v, %v; want recorded", resp, err)
+	}
+	want := []runtimemetrics.EditorMemory{
+		{Collections: 7, CollectionSeconds: 1.5, AllocatedBytes: 100 << 20},
+		{Collections: 0, CollectionSeconds: 0, AllocatedBytes: 4096},
+	}
+	if got := h.Latencies.editorMemory(); len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("editor memory = %+v, want %+v", got, want)
+	}
+}
+
+func TestReportLatenciesRecordsNoMemoryOfABatchWithAMalformedWindow(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	_, err := reportBatch(t, h, &agentreplv1.ReportLatenciesRequest{
+		EditorMemory: []*agentreplv1.ReportedEditorMemory{
+			{Collections: 1, CollectionSeconds: 0.1},
+			{Collections: 1, CollectionSeconds: -0.1},
+		},
+	})
+
+	// Assert
+	if code := connectCode(t, err); code != connect.CodeInvalidArgument {
+		t.Fatalf("code = %v, want InvalidArgument", code)
+	}
+	if got := h.Latencies.editorMemory(); len(got) != 0 {
+		t.Fatalf("a malformed batch recorded %+v", got)
+	}
+}

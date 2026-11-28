@@ -157,23 +157,30 @@ type latencies struct {
 	heaps map[ids.WorkspaceID]*shimv1.ShimHeap
 	// culprits is the editor's stalls by the work that held its loop.
 	culprits map[StallCulprit]*histogram
+	// memory is the editor's collections, their seconds and its allocation,
+	// summed over every window it reported.
+	memory EditorMemory
 
 	latencyDesc, sentDesc, receivedDesc, heapDesc, culpritDesc *prometheus.Desc
+	gcCollectionsDesc, gcSecondsDesc, allocatedDesc            *prometheus.Desc
 }
 
 func newLatencies(log dlog.Logger) *latencies {
 	return &latencies{
-		log:          log,
-		series:       map[seriesKey]*histogram{},
-		traffic:      map[ids.WorkspaceID]*traffic{},
-		runs:         map[ids.WorkspaceID]*shimRun{},
-		heaps:        map[ids.WorkspaceID]*shimv1.ShimHeap{},
-		culprits:     map[StallCulprit]*histogram{},
-		culpritDesc:  prometheus.NewDesc(EditorStallCulpritName, "The editor's command-loop stalls by the work that held the loop longest across each: source (timer, process_filter, process_sentinel, command, garbage_collection, unattributed, unknown) and function (agent-repl's own function, other, anonymous, an AgentRepl rpc method, or empty).", []string{"source", "function"}, nil),
-		heapDesc:     prometheus.NewDesc(ShimHeapName, "A workspace's shim's JavaScript heap at its last measurements frame, by kind (used, total, external).", []string{"workspace", "kind"}, nil),
-		latencyDesc:  prometheus.NewDesc(LatencyName, "How long a user-facing interaction took, by latency (proto/vocab/latencies.json) and workspace.", []string{"latency", "workspace"}, nil),
-		sentDesc:     prometheus.NewDesc(VendorBytesSentName, "Bytes a workspace's shim sent to the vendor API since the daemon started.", []string{"workspace"}, nil),
-		receivedDesc: prometheus.NewDesc(VendorBytesReceivedName, "Bytes a workspace's shim received from the vendor API since the daemon started.", []string{"workspace"}, nil),
+		log:               log,
+		series:            map[seriesKey]*histogram{},
+		traffic:           map[ids.WorkspaceID]*traffic{},
+		runs:              map[ids.WorkspaceID]*shimRun{},
+		heaps:             map[ids.WorkspaceID]*shimv1.ShimHeap{},
+		culprits:          map[StallCulprit]*histogram{},
+		culpritDesc:       prometheus.NewDesc(EditorStallCulpritName, "The editor's command-loop stalls by the work that held the loop longest across each: source (timer, process_filter, process_sentinel, command, garbage_collection, unattributed, unknown) and function (agent-repl's own function, other, anonymous, an AgentRepl rpc method, or empty).", []string{"source", "function"}, nil),
+		gcCollectionsDesc: prometheus.NewDesc(EditorGCCollectionsName, "The garbage collections the editor ran, summed over the windows it reported.", nil, nil),
+		gcSecondsDesc:     prometheus.NewDesc(EditorGCSecondsName, "The seconds the editor's garbage collections took together, summed over the windows it reported.", nil, nil),
+		allocatedDesc:     prometheus.NewDesc(EditorAllocatedBytesName, "The bytes the editor allocated, weighed from its allocation counters, summed over the windows it reported.", nil, nil),
+		heapDesc:          prometheus.NewDesc(ShimHeapName, "A workspace's shim's JavaScript heap at its last measurements frame, by kind (used, total, external).", []string{"workspace", "kind"}, nil),
+		latencyDesc:       prometheus.NewDesc(LatencyName, "How long a user-facing interaction took, by latency (proto/vocab/latencies.json) and workspace.", []string{"latency", "workspace"}, nil),
+		sentDesc:          prometheus.NewDesc(VendorBytesSentName, "Bytes a workspace's shim sent to the vendor API since the daemon started.", []string{"workspace"}, nil),
+		receivedDesc:      prometheus.NewDesc(VendorBytesReceivedName, "Bytes a workspace's shim received from the vendor API since the daemon started.", []string{"workspace"}, nil),
 	}
 }
 
@@ -414,6 +421,9 @@ func (l *latencies) Describe(ch chan<- *prometheus.Desc) {
 	ch <- l.receivedDesc
 	ch <- l.heapDesc
 	ch <- l.culpritDesc
+	ch <- l.gcCollectionsDesc
+	ch <- l.gcSecondsDesc
+	ch <- l.allocatedDesc
 }
 
 // Collect implements prometheus.Collector.
@@ -446,6 +456,9 @@ func (l *latencies) Collect(ch chan<- prometheus.Metric) {
 	for c, h := range l.culprits {
 		ch <- h.metric(l.culpritDesc, c.Source, c.Function)
 	}
+	ch <- prometheus.MustNewConstMetric(l.gcCollectionsDesc, prometheus.CounterValue, float64(l.memory.Collections))
+	ch <- prometheus.MustNewConstMetric(l.gcSecondsDesc, prometheus.CounterValue, l.memory.CollectionSeconds)
+	ch <- prometheus.MustNewConstMetric(l.allocatedDesc, prometheus.CounterValue, float64(l.memory.AllocatedBytes))
 	for ws, h := range l.heaps {
 		ch <- prometheus.MustNewConstMetric(l.heapDesc, prometheus.GaugeValue, float64(h.GetUsedBytes()), string(ws), "used")
 		ch <- prometheus.MustNewConstMetric(l.heapDesc, prometheus.GaugeValue, float64(h.GetTotalBytes()), string(ws), "total")
