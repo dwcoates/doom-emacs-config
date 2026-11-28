@@ -87,7 +87,8 @@ export const CLOSE_LABEL = "close";
  * by clicking that control: the one dismissal path, so the daemon is told the
  * same way whoever closes it. Answers whether one stood. Used where the user
  * moves on to the conversation (owner, 2026-10-06): answering the cold gate.
- * (Emacs closes it the same way on escape and on a send: lisp/input.el.)
+ * (Emacs closes every overlay, this one among them, on escape and on every
+ * RET in its composer: lisp/input.el, through overlay/dismiss.ts.)
  */
 export function closeStandingNewsDigest(doc: Document): boolean {
   const close = doc.querySelector<HTMLElement>('[data-component="news-digest"]:not([hidden]) [data-news-digest-close]');
