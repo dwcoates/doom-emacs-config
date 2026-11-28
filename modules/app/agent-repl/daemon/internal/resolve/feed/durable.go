@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"agentrepl/logging/logsite"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -13,6 +12,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -138,13 +138,12 @@ func (r *resolver) forgetDurable(ws ids.WorkspaceID) {
 // a row this daemon mints later can never take a restored row's key or sort
 // above it: the counters live only in memory, and a new daemon's start at zero.
 func reserveOrder(f *feedState, key string) error {
-	if i := strings.IndexByte(key, followSep); i >= 0 {
-		n, err := strconv.ParseUint(key[i+1:], 16, 32)
+	if base, n, follower, err := feedorder.SplitFollower(key); follower {
 		if err != nil {
-			return fmt.Errorf("the order key %q has no follow count: %w", key, err)
+			return err
 		}
-		if base := key[:i]; uint64(f.followers[base]) < n {
-			f.followers[base] = uint32(n)
+		if f.followers[base] < n {
+			f.followers[base] = n
 		}
 		return nil
 	}

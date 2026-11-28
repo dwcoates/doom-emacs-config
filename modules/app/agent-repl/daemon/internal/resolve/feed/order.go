@@ -8,6 +8,7 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/feedorder"
 )
 
 // ROW ORDER: WHERE A ROW BELONGS, NEVER WHEN IT ARRIVED (owner ruling
@@ -53,13 +54,10 @@ import (
 // orderClass is the leading character of a key: the plane family.
 func orderClass(p rowPlane) byte {
 	if p == planeInherited {
-		return '1'
+		return feedorder.ClassInherited
 	}
-	return '2'
+	return feedorder.ClassOwn
 }
-
-// followSep separates a follower's base from its follow count.
-const followSep = '.'
 
 // PINNED ROWS (frontend.v1 FeedRowOrder.pinned) are keyed in their own class,
 // which sorts after every plane class, so a pinned row stands below every
@@ -90,13 +88,13 @@ func (r *resolver) mintPin(f *feedState) string {
 
 // entryBase is the key prefix every row drawn from one entry shares.
 func entryBase(class byte, place *conversationv1.ConversationPlace) string {
-	return fmt.Sprintf("%c%016x%08x", class, uint64(place.GetAtMs()), place.GetOrdinal())
+	return feedorder.EntryBase(class, place.GetAtMs(), place.GetOrdinal())
 }
 
 // baseOf is the entry base a key was minted on: the whole key for an entry's
 // row, the part before the separator for a follower.
 func baseOf(key string) string {
-	if i := strings.IndexByte(key, followSep); i >= 0 {
+	if i := strings.IndexByte(key, feedorder.FollowSep); i >= 0 {
 		return key[:i]
 	}
 	return key
@@ -150,7 +148,7 @@ func (r *resolver) mintOrder(s *wsState, f *feedState, id string) (string, strin
 		// then orders the entry by its own receipt and records that it did").
 		how = "entry_unplaced"
 	}
-	return fmt.Sprintf("%s%c%08x", base, followSep, n), how
+	return feedorder.Follower(base, n), how
 }
 
 // orderNowBase is the base a row follows when its feed holds no row of its
