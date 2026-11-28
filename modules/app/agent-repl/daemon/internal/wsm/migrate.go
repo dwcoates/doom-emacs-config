@@ -437,6 +437,9 @@ var migrations = []migration{
 	// session that is running, which a build that never parks such a
 	// workspace again starts at its boot (parkedinremotecontrol.go).
 	{To: 227, Name: "retire_parks_in_remote_control", Kind: MigrationAdditive, DDL: retireParksInRemoteControlDDL},
+	// IT IS ADDITIVE: stored child bubbles re-keyed, which the previous build
+	// reads as any other row (childbubbleorder.go).
+	{To: 228, Name: "child_bubbles_at_creation", Kind: MigrationAdditive, Rewrite: rekeyChildBubbles},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
