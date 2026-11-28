@@ -207,3 +207,21 @@ func ParsePriority(text string) (Priority, bool) {
 	}
 	return 0, false
 }
+
+// SlackThreadMode is what a workspace subscribed to a Slack thread may do in
+// it: read only, reply on its own, or act on requests and report back. ITS
+// VALUES ARE DURABLE spellings, stored by the Watcher and named by the
+// daemon's creates.
+type SlackThreadMode string
+
+// The modes.
+const (
+	SlackThreadModeListen   SlackThreadMode = "listen"
+	SlackThreadModeRespond  SlackThreadMode = "respond"
+	SlackThreadModeInteract SlackThreadMode = "interact"
+)
+
+// Valid reports whether the mode is one of the declared three.
+func (m SlackThreadMode) Valid() bool {
+	return m == SlackThreadModeListen || m == SlackThreadModeRespond || m == SlackThreadModeInteract
+}

@@ -203,3 +203,27 @@ func TestPriorityRefusesAnUndeclaredLevel(t *testing.T) {
 	}()
 	Priority(4).Spelled()
 }
+
+func TestSlackThreadModeValidIsTheDeclaredThree(t *testing.T) {
+	tests := []struct {
+		mode SlackThreadMode
+		want bool
+	}{
+		{mode: SlackThreadModeListen, want: true},
+		{mode: SlackThreadModeRespond, want: true},
+		{mode: SlackThreadModeInteract, want: true},
+		{mode: "shout"},
+		{mode: ""},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.mode), func(t *testing.T) {
+			// Act
+			got := tt.mode.Valid()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("%q.Valid() = %v, want %v", tt.mode, got, tt.want)
+			}
+		})
+	}
+}
