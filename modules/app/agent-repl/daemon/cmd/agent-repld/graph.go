@@ -1790,7 +1790,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		StopSession:     fleet.KillSession,
 		HoldStarts:      fleet.HoldStarts,
 		Occupy:          fleet.Occupy,
-		AwaitTurnEnd:    fleet.AwaitTurnEnd,
+		AwaitTurnEnd:    fleet.AwaitTurnSettled,
 		CaptureDisplaced: func(ctx context.Context, ws ids.WorkspaceID) (merge.Displaced, bool, error) {
 			d, ok, err := fleet.CaptureDisplaced(ctx, ws)
 			return merge.Displaced{Turn: d.Turn, Text: d.Text}, ok, err

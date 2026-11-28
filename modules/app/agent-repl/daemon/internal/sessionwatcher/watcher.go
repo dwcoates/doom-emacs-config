@@ -205,6 +205,17 @@ type watcher struct {
 	worked bool
 	// turnWaiters are the standing AwaitTurnEnd calls, keyed by the turn.
 	turnWaiters map[ids.TurnID][]chan turnEnd
+	// retryChains are the remembered turns that failed with a retry
+	// agent-repl promised (conversation.v1.AgentFailure.retry_promised), each
+	// with where its chain went (AwaitTurnSettled). They are forgotten with
+	// their turn's close (rememberClosedTurnLocked).
+	retryChains map[ids.TurnID]*retryLink
+	// retryAwaited is the latest promised failure whose chain has not moved
+	// yet: the next turn to end on the session continues it.
+	retryAwaited *ids.TurnID
+	// earlyAbandons are abandonments naming a turn whose terminal had not been
+	// routed yet (abandonRetryLocked), oldest first.
+	earlyAbandons []earlyAbandon
 	// pendingTurnEnds are the turn ends recorded under mu and not yet handed
 	// to the lifecycle sink, which is told only once mu is released.
 	pendingTurnEnds []endedTurn
@@ -517,6 +528,7 @@ func start(ctx context.Context, ws ids.WorkspaceID, client shimclient.Client, se
 		served:    map[string]map[string]struct{}{},
 
 		turnWaiters: map[ids.TurnID][]chan turnEnd{},
+		retryChains: map[ids.TurnID]*retryLink{},
 		closedTurns: map[ids.TurnID]TurnClose{},
 		knownTurns:  map[ids.TurnID]struct{}{},
 		facts:       map[string]*activityFact{},
@@ -866,7 +878,7 @@ func (w *watcher) foldJoinLocked(turn, into ids.TurnID) {
 	w.log.Info("daemon.sessionwatcher.turn_folded", "the vendor folded a joining prompt into the turn in flight; its own turn ends unrun", dlog.Context{
 		"turn_id": string(turn), "folded_into": string(into),
 	})
-	w.turnEndedLocked(turn, wsm.CloseFolded)
+	w.turnEndedLocked(turn, wsm.CloseFolded, false)
 }
 
 // withdrawJoinLocked ends a joining turn the vendor gave back before taking
@@ -890,7 +902,7 @@ func (w *watcher) withdrawJoinLocked(turn, into ids.TurnID) {
 		return
 	}
 	w.log.Info("daemon.sessionwatcher.turn_withdrawn", "the vendor gave back a joining prompt before taking it in; its own turn ends unrun", fields)
-	w.turnEndedLocked(turn, wsm.CloseWithdrawn)
+	w.turnEndedLocked(turn, wsm.CloseWithdrawn, false)
 }
 
 // acceptedLocked reports whether `turn` is the turn in flight and past its
@@ -1190,7 +1202,7 @@ func (w *watcher) endCutTurnLocked() {
 		})
 		w.flushHeldTerminalLocked()
 		w.sinks.Feed.OnTurnOpened(w.ws, turn)
-		w.turnEndedLocked(turn, wsm.CloseAgentDied)
+		w.turnEndedLocked(turn, wsm.CloseAgentDied, false)
 	}
 }
 

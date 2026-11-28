@@ -368,7 +368,10 @@ func (o *orchestrator) productionRound(ctx context.Context, q checkedQueue, c ws
 // of it in ended: a span decided is done; a turn the user interrupted leaves
 // the span to the user's turns; a first undecided end resumes the mediator
 // once to decide it; a second is recorded unanswered at ERROR, so the next
-// span is told.
+// span is told. CLOSED is the close of the turn that ended the work
+// (Deps.AwaitTurnEnd): a failure agent-repl retries is no undecided end, and
+// arrives here only as its retry's close, or as the failure once the retry
+// was abandoned.
 func (o *orchestrator) productionTurnEnded(ctx context.Context, q checkedQueue, ws ids.WorkspaceID, told wsm.ProductionCheck, closed wsm.TurnClose, fields dlog.Context) {
 	now, err := o.deps.DB.ProductionCheckOf(ctx, q.key)
 	if err != nil {
