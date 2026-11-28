@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"regexp"
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/watchkeys"
 )
 
 // This file is the durable half of GITHUB MERGE QUEUE SUBSCRIPTIONS
@@ -73,34 +73,12 @@ var githubMergeQueueTables = githubTables{
 }
 
 // GithubMergeQueueKey names one repository branch's merge queue on
-// github.com.
-type GithubMergeQueueKey struct {
-	Owner  string
-	Repo   string
-	Branch string
-}
-
-// String is the key as `owner/repo@branch`, the subject an untold notice is
-// recorded under and the spelling every record carries. A GitHub owner or
-// repository name holds no `@`, so the first one is the separator however
-// the branch is named.
-func (k GithubMergeQueueKey) String() string {
-	return fmt.Sprintf("%s/%s@%s", k.Owner, k.Repo, k.Branch)
-}
-
-// Valid reports whether every part is set.
-func (k GithubMergeQueueKey) Valid() bool { return k.Owner != "" && k.Repo != "" && k.Branch != "" }
-
-// githubMergeQueueKeyText is `owner/repo@branch`.
-var githubMergeQueueKeyText = regexp.MustCompile(`^([^/@]+)/([^/@]+)@(.+)$`)
+// github.com (watchkeys).
+type GithubMergeQueueKey = watchkeys.GithubMergeQueueKey
 
 // ParseGithubMergeQueueKey reads a key spelled `owner/repo@branch`.
 func ParseGithubMergeQueueKey(text string) (GithubMergeQueueKey, error) {
-	m := githubMergeQueueKeyText.FindStringSubmatch(text)
-	if m == nil {
-		return GithubMergeQueueKey{}, fmt.Errorf("wsm: %q is not a merge queue key", text)
-	}
-	return GithubMergeQueueKey{Owner: m[1], Repo: m[2], Branch: m[3]}, nil
+	return watchkeys.ParseGithubMergeQueueKey(text)
 }
 
 // GithubMergeQueueSubscription is one workspace's subscription to one merge

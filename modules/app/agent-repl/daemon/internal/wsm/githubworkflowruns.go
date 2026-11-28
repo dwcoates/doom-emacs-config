@@ -5,11 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"regexp"
-	"strconv"
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/watchkeys"
 )
 
 // This file is the durable half of GITHUB WORKFLOW-RUN SUBSCRIPTIONS
@@ -63,38 +62,12 @@ var githubWorkflowRunTables = githubTables{
 	subject:       "workflow_run",
 }
 
-// GithubWorkflowRunKey names one GitHub Actions workflow run.
-type GithubWorkflowRunKey struct {
-	Owner string
-	Repo  string
-	// RunID is GitHub's id of the run; ids exceed 32 bits.
-	RunID uint64
-}
-
-// String is the key as `owner/repo/runs/id`, the subject an untold notice is
-// recorded under and the spelling every record carries. A GitHub owner or
-// repository name holds no `/`, so it reads back unambiguously.
-func (k GithubWorkflowRunKey) String() string {
-	return fmt.Sprintf("%s/%s/runs/%d", k.Owner, k.Repo, k.RunID)
-}
-
-// Valid reports whether every part is set.
-func (k GithubWorkflowRunKey) Valid() bool { return k.Owner != "" && k.Repo != "" && k.RunID != 0 }
-
-// githubWorkflowRunKeyText is `owner/repo/runs/id`.
-var githubWorkflowRunKeyText = regexp.MustCompile(`^([^/]+)/([^/]+)/runs/([1-9][0-9]*)$`)
+// GithubWorkflowRunKey names one GitHub Actions workflow run (watchkeys).
+type GithubWorkflowRunKey = watchkeys.GithubWorkflowRunKey
 
 // ParseGithubWorkflowRunKey reads a key spelled `owner/repo/runs/id`.
 func ParseGithubWorkflowRunKey(text string) (GithubWorkflowRunKey, error) {
-	m := githubWorkflowRunKeyText.FindStringSubmatch(text)
-	if m == nil {
-		return GithubWorkflowRunKey{}, fmt.Errorf("wsm: %q is not a workflow run key", text)
-	}
-	id, err := strconv.ParseUint(m[3], 10, 64)
-	if err != nil {
-		return GithubWorkflowRunKey{}, fmt.Errorf("wsm: %q is not a workflow run key: %w", text, err)
-	}
-	return GithubWorkflowRunKey{Owner: m[1], Repo: m[2], RunID: id}, nil
+	return watchkeys.ParseGithubWorkflowRunKey(text)
 }
 
 // GithubWorkflowRunSubscription is one workspace's subscription to one run.

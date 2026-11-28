@@ -11,6 +11,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/slacklink"
+	"agent-repld/internal/watchkeys"
 )
 
 // This file is the durable half of SLACK-THREAD SUBSCRIPTIONS
@@ -117,17 +118,9 @@ const slackReactionSearchedThroughDDL = `
 ALTER TABLE slack_reaction_settings ADD COLUMN searched_through INTEGER;
 `
 
-// SlackThreadKey names one Slack thread: its channel and root timestamp.
-type SlackThreadKey struct {
-	Channel  string
-	ThreadTS string
-}
-
-// String is the key as `channel/thread_ts`, the spelling every record carries.
-func (k SlackThreadKey) String() string { return k.Channel + "/" + k.ThreadTS }
-
-// Valid reports whether both parts are set.
-func (k SlackThreadKey) Valid() bool { return k.Channel != "" && k.ThreadTS != "" }
+// SlackThreadKey names one Slack thread: its channel and root timestamp
+// (watchkeys).
+type SlackThreadKey = watchkeys.SlackThreadKey
 
 // SlackThreadMode is what a subscribed workspace may do in its thread
 // (agentrepl.v1.SlackThreadMode). ITS VALUES ARE DURABLE spellings.
@@ -228,13 +221,7 @@ type SlackThreadSubscription struct {
 // view that draws one never disagree about which thread a link names.
 func FindSlackThreadSubscription(subs []SlackThreadSubscription, thread slacklink.Thread) (SlackThreadSubscription, bool) {
 	for _, sub := range subs {
-		if sub.Thread.Channel != thread.Channel {
-			continue
-		}
-		if sub.Thread.ThreadTS == thread.TS {
-			return sub, true
-		}
-		if named, err := slacklink.ParseThread(sub.URL); err == nil && named.TS == thread.TS {
+		if watchkeys.SlackThreadNamed(sub.Thread, sub.URL, thread) {
 			return sub, true
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/watchkeys"
 )
 
 // This file is the durable half of PULL-REQUEST SUBSCRIPTIONS
@@ -73,19 +74,8 @@ ALTER TABLE workspace_links ADD COLUMN pr_repo TEXT;
 ALTER TABLE workspace_links ADD COLUMN pr_number INTEGER;
 `
 
-// PullRequestKey names one pull request on github.com.
-type PullRequestKey struct {
-	Owner  string
-	Repo   string
-	Number uint32
-}
-
-// String is the key as `owner/repo#number`, the subject an untold notice is
-// recorded under and the spelling every record carries.
-func (k PullRequestKey) String() string { return fmt.Sprintf("%s/%s#%d", k.Owner, k.Repo, k.Number) }
-
-// Valid reports whether every part is set.
-func (k PullRequestKey) Valid() bool { return k.Owner != "" && k.Repo != "" && k.Number > 0 }
+// PullRequestKey names one pull request on github.com (watchkeys).
+type PullRequestKey = watchkeys.PullRequestKey
 
 // PullRequestEvent is one activity kind a subscription may ask for
 // (agentrepl.v1.PullRequestNoticeEvent). ITS VALUES ARE DURABLE bit
@@ -202,13 +192,8 @@ func (o PullRequestOrigin) Valid() bool {
 	return false
 }
 
-// PullRequestEnd is how a followed pull request ended.
-type PullRequestEnd struct {
-	// Merged is true for a merge, false for a close without one.
-	Merged bool
-	// MergeSHA is the merge commit; empty unless Merged.
-	MergeSHA string
-}
+// PullRequestEnd is how a followed pull request ended (watchkeys).
+type PullRequestEnd = watchkeys.PullRequestEnd
 
 // PullRequestFailureKind is why the latest read of a pull request failed
 // (agentrepl.v1.PullRequestGitHubFailure's arms).
@@ -467,19 +452,9 @@ func (s *store) RecordPullRequestNoticeSubmitted(ctx context.Context, subscriber
 	return s.recordGithubNoticeSubmitted(ctx, "daemon.wsm.record_pull_request_notice_submitted", pullRequestTables, subscriber, pr.String(), turn, sentences, took)
 }
 
-// ParsePullRequestKey reads a key spelled `owner/repo#number`.
+// ParsePullRequestKey reads a key spelled `owner/repo#number` (watchkeys).
 func ParsePullRequestKey(text string) (PullRequestKey, error) {
-	slug, number, ok := strings.Cut(text, "#")
-	owner, repo, ok2 := strings.Cut(slug, "/")
-	var n uint32
-	if _, err := fmt.Sscanf(number, "%d", &n); !ok || !ok2 || err != nil || fmt.Sprint(n) != number {
-		return PullRequestKey{}, fmt.Errorf("wsm: %q is not a pull request key", text)
-	}
-	key := PullRequestKey{Owner: owner, Repo: repo, Number: n}
-	if !key.Valid() {
-		return PullRequestKey{}, fmt.Errorf("wsm: %q is not a pull request key", text)
-	}
-	return key, nil
+	return watchkeys.ParsePullRequestKey(text)
 }
 
 // insertPullRequestSubscriptionIfAbsentInTx records SUB, ended when its Ended

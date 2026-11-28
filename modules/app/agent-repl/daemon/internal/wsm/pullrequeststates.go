@@ -9,6 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/pullrefs"
+	"agent-repld/internal/watchkeys"
 )
 
 // This file is the durable STATE OF EVERY LINKED PULL REQUEST: whether each
@@ -37,25 +38,16 @@ CREATE TABLE pull_request_states (
 );
 `
 
-// PullRequestState is how a pull request stands on GitHub.
-type PullRequestState string
+// PullRequestState is how a pull request stands on GitHub (watchkeys).
+type PullRequestState = watchkeys.PullRequestState
 
 // The states. The zero value is a state never read.
 const (
-	PullRequestStateDraft  PullRequestState = "draft"
-	PullRequestStateOpen   PullRequestState = "open"
-	PullRequestStateMerged PullRequestState = "merged"
-	PullRequestStateClosed PullRequestState = "closed"
+	PullRequestStateDraft  = watchkeys.PullRequestStateDraft
+	PullRequestStateOpen   = watchkeys.PullRequestStateOpen
+	PullRequestStateMerged = watchkeys.PullRequestStateMerged
+	PullRequestStateClosed = watchkeys.PullRequestStateClosed
 )
-
-// Valid reports whether the state is one of the four.
-func (s PullRequestState) Valid() bool {
-	switch s {
-	case PullRequestStateDraft, PullRequestStateOpen, PullRequestStateMerged, PullRequestStateClosed:
-		return true
-	}
-	return false
-}
 
 // LinkedPullRequests answers every pull request a link of an open workspace
 // names whose state can still change: never read, a draft, open, or closed
