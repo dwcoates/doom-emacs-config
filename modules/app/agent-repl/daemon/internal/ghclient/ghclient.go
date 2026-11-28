@@ -33,6 +33,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"agent-repld/internal/childproc"
@@ -95,6 +96,14 @@ type Failure struct {
 	Message string
 	// ResetsAt is when a spent rate limit resets; zero for other kinds.
 	ResetsAt time.Time
+}
+
+// NotReached reports whether ERR is a call that got no answer from GitHub at
+// all: no network, no login, no `gh`, or a call past its bound. A 5xx is
+// GitHub's own answer, so it is no failure to reach it.
+func NotReached(err error) bool {
+	var f *Failure
+	return errors.As(err, &f) && f.Kind == KindUnreachable && f.Status == 0
 }
 
 func (f *Failure) Error() string {
@@ -181,6 +190,9 @@ type Config struct {
 	// Bound derives one call's context from its caller's; nil is CallBound.
 	// Tests hand a context whose deadline has passed.
 	Bound func(context.Context) (context.Context, context.CancelFunc)
+	// Now is the time an outage's start and end are recorded at; nil is
+	// time.Now.
+	Now func() time.Time
 }
 
 // New builds a client.
@@ -195,6 +207,9 @@ func New(cfg Config) (Client, error) {
 		cfg.Bound = func(ctx context.Context) (context.Context, context.CancelFunc) {
 			return context.WithTimeout(ctx, CallBound)
 		}
+	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
 	}
 	if set := tokenVariablesSet(os.Environ()); len(set) > 0 {
 		cfg.Log.Info(opClient, "the daemon's environment carries a GitHub token variable; gh runs without it, as the user's keyring login",
@@ -248,7 +263,78 @@ func ghEnviron(environ []string) []string {
 }
 
 type client struct {
-	cfg Config
+	cfg   Config
+	reach reachability
+}
+
+// reachability is whether the last call that ended reached GitHub, shared by
+// every call of one client.
+//
+// AN OUTAGE IS RECORDED AT WARN ONCE, when it begins, and at INFO once, when
+// it ends, never once per call (2026-11-27: with the host's network down,
+// the pull-request polls recorded 2981 WARN records in one hour, one per
+// call). A call that fails to reach GitHub while the outage stands is
+// recorded at DEBUG.
+type reachability struct {
+	mu sync.Mutex
+	// down is whether GitHub is unreachable, since when, and how many calls
+	// failed to reach it since.
+	down   bool
+	since  time.Time
+	failed int
+}
+
+// fail records a call at NOW that did not reach GitHub, answering whether
+// it began an outage, when the outage began, and how many calls have failed
+// in it.
+func (r *reachability) fail(now time.Time) (began bool, since time.Time, failed int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	began = !r.down
+	if began {
+		r.down, r.since, r.failed = true, now, 0
+	}
+	r.failed++
+	return began, r.since, r.failed
+}
+
+// reach records a call that GitHub answered, answering whether it ended an
+// outage, when that outage began and how many calls failed in it.
+func (r *reachability) reach() (ended bool, since time.Time, failed int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ended, since, failed = r.down, r.since, r.failed
+	r.down, r.since, r.failed = false, time.Time{}, 0
+	return ended, since, failed
+}
+
+// unreached records F, a call that did not reach GitHub because `gh`
+// answered no status line, under OP with FIELDS: at WARN when it begins an
+// outage, at DEBUG while one stands.
+func (c *client) unreached(op string, f *Failure, fields dlog.Context) {
+	now := c.cfg.Now()
+	began, since, failed := c.reach.fail(now)
+	fields = dlog.Merge(fields, dlog.Context{"kind": string(f.Kind), "stderr": f.Message})
+	if !began {
+		c.cfg.Log.Debug(op, "GitHub still cannot be reached; the outage stands", dlog.Merge(fields, dlog.Context{
+			"failed": failed, "since": since.UTC().Format(time.RFC3339Nano)}))
+		return
+	}
+	// warn: losing the network is an expected outage the caller records
+	// as a failed call, never a defect of the daemon's own, and it passes
+	// on its own, so the deploy checks leave it out (dlog.AsTransient).
+	c.cfg.Log.Warn(op, "GitHub could not be reached", dlog.AsTransient(fields))
+}
+
+// answered records that GitHub answered a call of OP, recording the end of
+// the outage it ends at INFO.
+func (c *client) answered(op string, fields dlog.Context) {
+	ended, since, failed := c.reach.reach()
+	if !ended {
+		return
+	}
+	c.cfg.Log.Info(op, "GitHub can be reached again; the outage ended", dlog.Merge(fields, dlog.Context{
+		"since": since.UTC().Format(time.RFC3339Nano), "lasted": c.cfg.Now().Sub(since).String(), "failed": failed}))
 }
 
 func (c *client) Get(ctx context.Context, path, etag string) (Response, error) {
@@ -357,12 +443,10 @@ func (c *client) call(ctx context.Context, op, method, path string, args []strin
 			detail = runErr.Error()
 		}
 		f := &Failure{Kind: KindUnreachable, Method: method, Path: path, Message: detail}
-		// warn: losing the network is an expected outage the caller records
-		// as a failed call, never a defect of the daemon's own, and it passes
-		// on its own, so the deploy checks leave it out (dlog.AsTransient).
-		c.cfg.Log.Warn(op, "GitHub could not be reached", dlog.AsTransient(dlog.Merge(fields, dlog.Context{"kind": string(f.Kind), "stderr": detail})))
+		c.unreached(op, f, fields)
 		return Response{}, f
 	}
+	c.answered(op, fields)
 	fields["status"] = resp.Status
 	fields["rate_remaining"] = resp.Header.Get("X-RateLimit-Remaining")
 	if resp.Status/100 == 2 || resp.NotModified() {
