@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -142,12 +143,12 @@ func storageAgedDirs(getenv func(string) string) ([]storagesweep.AgedDir, error)
 		return nil, fmt.Errorf("resolve the home directory the caches live under: %w", err)
 	}
 	cache := filepath.Join(home, ".cache", "agent-repl")
-	profiles := firstNonEmpty(getenv(envProfileRoot), filepath.Join(cache, "profiles"))
+	profiles := cmp.Or(getenv(envProfileRoot), filepath.Join(cache, "profiles"))
 	return []storagesweep.AgedDir{
 		{Name: "profiles", Dir: profiles, After: storagesweep.DefaultAgedAfter, Keep: func() (map[string]bool, error) {
 			return openProfileSession(profiles)
 		}},
-		{Name: "test-passes", Dir: firstNonEmpty(getenv(envTestPasses), filepath.Join(cache, "test-passes")), After: storagesweep.DefaultAgedAfter},
+		{Name: "test-passes", Dir: cmp.Or(getenv(envTestPasses), filepath.Join(cache, "test-passes")), After: storagesweep.DefaultAgedAfter},
 	}, nil
 }
 

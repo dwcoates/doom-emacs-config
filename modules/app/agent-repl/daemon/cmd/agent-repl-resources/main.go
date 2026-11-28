@@ -36,7 +36,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -47,10 +46,7 @@ import (
 
 	"agentrepl/logging/buildreport"
 	"agentrepl/logging/hostpower"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
-	"agentrepl/logging/singletonsocket"
-	"agentrepl/logging/sockethold"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -63,6 +59,7 @@ import (
 	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/resourcesrpc"
+	"agent-repld/internal/servicecmd"
 	"agent-repld/internal/sessionlock"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/webfootprint"
@@ -79,25 +76,9 @@ const (
 	opBuild = "daemon.resources.service.build"
 )
 
-// THE BOUNDS BELOW ARE THE PERSISTENT-WIFI SERVICE'S, for the same steps
-// (cmd/agent-repl-wifi, main.go): a drain of the requests in flight and a stop
-// of the loops, each measured there at under 0.4ms idle and sized at 100ms for
-// the gate's load. Every stop records its own times (`drain_us`, `loops_us`
-// on the service's "stop steps ended" record), so they are re-sized from this
-// service's real stops.
-
-// shutdownGrace bounds the orderly drain of in-flight requests. A sweep in
-// flight is cut by its context, and the daemon's caller answers its cut.
-const shutdownGrace = 100 * time.Millisecond
-
-// probeTimeout bounds the dial that decides whether an existing socket has a
-// live service behind it, when the service binds its own socket.
-const probeTimeout = 100 * time.Millisecond
-
-// stopGrace bounds the loops ending once the service is told to stop. A sweep
-// in flight ends at its next worktree or entry, each one bounded by its own
-// git or filesystem call.
-const stopGrace = 100 * time.Millisecond
+// resourcesService names this command to the helpers every service command shares
+// (internal/servicecmd).
+var resourcesService = servicecmd.Service{Program: "agent-repl-resources", Op: "daemon.resources.service", Report: buildreport.ServiceResources, HolderSocket: holderSocketName, Probe: servicecmd.ProbeTimeout}
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -160,7 +141,7 @@ func run(o options) (err error) {
 			log.Info(op, "the Resource Manager is exiting cleanly", nil)
 		}
 	}()
-	announceBuild(log, os.Getenv)
+	resourcesService.AnnounceBuild(log, os.Getenv)
 
 	sigc := make(chan os.Signal, 1)
 	signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
@@ -170,12 +151,12 @@ func run(o options) (err error) {
 	if err != nil {
 		return err
 	}
-	surface, err := metrics.OpenService(metrics.ProgramResources, o.metricsRoot, metricsRecord(log), built.collectors...)
+	surface, err := metrics.OpenService(metrics.ProgramResources, o.metricsRoot, resourcesService.MetricsRecord(log), built.collectors...)
 	if err != nil {
 		return fmt.Errorf("agent-repl-resources: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
-	ln, err := listen(o, log)
+	defer metrics.CloseService(surface, resourcesService.MetricsRecord(log))
+	ln, err := resourcesService.Listen(servicecmd.Where{Socket: o.socket, Holder: o.holder, ListenFD: o.listenFD}, log)
 	if err != nil {
 		return err
 	}
@@ -212,18 +193,18 @@ func run(o options) (err error) {
 	}
 	stop()
 	// EACH STOP STEP IS TIMED AND RECORDED, so its bound is re-sized from real
-	// stops (the measurements at shutdownGrace and stopGrace).
-	drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
+	// stops (servicecmd.ShutdownGrace, servicecmd.StopGrace).
+	drain, cancel := context.WithTimeout(context.Background(), servicecmd.ShutdownGrace)
 	defer cancel()
 	began := time.Now()
 	if err := built.server.Shutdown(drain); err != nil {
-		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
+		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": servicecmd.ShutdownGrace.String()})
 		result = errors.Join(result, err)
 	}
 	drained := time.Since(began)
 	began = time.Now()
-	if !waitFor(&loops, stopGrace) {
-		log.Error(op, "the Resource Manager's loops did not end within their bound", dlog.Context{"bound": stopGrace.String()})
+	if !servicecmd.WaitFor(&loops, servicecmd.StopGrace) {
+		log.Error(op, "the Resource Manager's loops did not end within their bound", dlog.Context{"bound": servicecmd.StopGrace.String()})
 		result = errors.Join(result, errors.New("agent-repl-resources: the loops did not end in time"))
 	}
 	log.Info(op, "the service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loops_us": time.Since(began).Microseconds()})
@@ -320,92 +301,4 @@ func resolveKnob(name, value string, fallback time.Duration) (time.Duration, err
 		return 0, fmt.Errorf("agent-repl-resources: %w", err)
 	}
 	return d, nil
-}
-
-// firstNonEmpty answers the first override that was actually set.
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
-// waitFor answers whether wg finished within bound.
-func waitFor(wg *sync.WaitGroup, bound time.Duration) bool {
-	done := make(chan struct{})
-	inflight.Standing(func() { wg.Wait(); close(done) })
-	select {
-	case <-done:
-		return true
-	case <-time.After(bound):
-		return false
-	}
-}
-
-// listen answers the listener the service serves on: the inherited socket
-// (a harness's), else the one its socket holder hands it, else SOCKET bound
-// as the host's one service. A failure is recorded before it is answered.
-func listen(o options, log dlog.Logger) (net.Listener, error) {
-	const op = "daemon.resources.service.listen"
-	switch {
-	case o.listenFD >= 0:
-		file := os.NewFile(uintptr(o.listenFD), "resources-listener")
-		defer func() { _ = file.Close() }()
-		ln, err := net.FileListener(file)
-		if err != nil {
-			log.Error(op, "the inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-resources: --listen-fd %d: %w", o.listenFD, err)
-		}
-		log.Info(op, "serving on the inherited listener", dlog.Context{"fd": o.listenFD})
-		return ln, nil
-	case o.holder != "":
-		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
-		if err != nil {
-			log.Error(op, "the service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
-				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-resources: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
-		}
-		log.Info(op, "took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
-		return ln, nil
-	default:
-		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
-		if err != nil {
-			log.Error(op, "binding the service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-resources: bind %s: %w", o.socket, err)
-		}
-		log.Info(op, "serving on its own socket", dlog.Context{"socket": o.socket})
-		return ln, nil
-	}
-}
-
-// announceBuild writes the service's own build report, so the daemon's deploy
-// can tell whether it runs the fresh build. A failure is recorded and serving
-// goes on: a missing report only makes the deploy restart the service.
-func announceBuild(log dlog.Logger, getenv func(string) string) {
-	const op = "daemon.resources.service.buildreport"
-	report, err := buildreport.Self()
-	if err != nil {
-		log.Error(op, "the service could not determine its own build", dlog.Context{"cause": err.Error()})
-		return
-	}
-	dir, err := buildreport.ResolveDir(getenv)
-	if err != nil {
-		log.Error(op, "the service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
-		return
-	}
-	if err := buildreport.Write(dir, buildreport.ServiceResources, report); err != nil {
-		log.Error(op, "the service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
-		return
-	}
-	log.Info(op, "the service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceResources)})
-}
-
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "daemon.resources.service.metrics", message, dlog.Context(values))
-	}
 }

@@ -21,8 +21,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 
 	rmv1 "agentrepl/proto/resourcemanager/v1"
 	"agentrepl/proto/resourcemanager/v1/resourcemanagerv1connect"
@@ -31,6 +29,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
+	"agent-repld/internal/servicecmd"
 	"agent-repld/internal/webfootprint"
 )
 
@@ -44,14 +43,6 @@ const (
 	opServe  = "daemon.resourcesrpc.serve"
 	opWindow = "daemon.resourcesrpc.window"
 )
-
-// readHeaderTimeout bounds a client's request headers on the unix socket,
-// as wifirpc's does and for its reason: a fresh connection's headers took at
-// worst 1.31ms over 300 connections on 2026-11-26 under the test runner's CPU
-// governor, and under a gate's load a stall of tens of milliseconds is
-// plausible, so 100ms is five times a 20ms stall. The only caller is the local
-// daemon, so this bound only ever ends a connection that is stuck.
-const readHeaderTimeout = 100 * time.Millisecond
 
 // Processes is the process collector's latest sample (procmetrics.Collector).
 type Processes interface {
@@ -96,7 +87,7 @@ func NewServer(deps Deps) *Server {
 	mux := http.NewServeMux()
 	path, handler := resourcemanagerv1connect.NewResourceManagerHandler(s)
 	mux.Handle(path, handler)
-	s.http = &http.Server{Handler: h2c.NewHandler(mux, &http2.Server{}), ReadHeaderTimeout: readHeaderTimeout}
+	s.http = servicecmd.HTTPServer(mux)
 	return s
 }
 
