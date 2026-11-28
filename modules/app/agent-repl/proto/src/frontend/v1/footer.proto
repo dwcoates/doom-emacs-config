@@ -3011,18 +3011,51 @@ message FooterExpandedChildren {
   repeated FooterChildRow rows = 1;
 }
 
-// One open child's line: ⇄ · name · status · short summary.
+// One open child's line, drawn in the agents panel's column table so a child
+// reads like a subagent: [⇄ · name · short summary] · status · tokens ·
+// duration · model · ▸. The leading cell holds the glyph, the name and the
+// summary; every later element is a column of its own, and the tokens,
+// duration and model columns mean what the agents panel's columns of the same
+// name mean, for the child's own session.
 message FooterChildRow {
   // The child's name, drawn verbatim in the canonical purple.
   FooterChildRowName name = 1;
   // The child's status: the same word and canonical color its sidebar row
   // draws, resolved by the daemon from the one status ladder the roster
-  // projects.
+  // projects. Drawn in the column right of the leading cell.
   FooterChildRowStatus status = 2;
   // The child's short summary. UNSET until the child's agent has set one.
   optional FooterChildRowShortSummary short_summary = 3;
   // What a click on the row does: selects the child.
   FooterChildRowSelect select = 4;
+  // The context the child's sessions have held, summed across every cut:
+  // the figure its own topbar's context chip states as the session total.
+  // UNSET until the child's session has reported a context reading (or a cut
+  // banked one); the tokens cell then draws empty, never a guessed 0.
+  optional FooterChildRowTokens tokens = 5;
+  // The row's clock: how long the child has been open, ticked by the client
+  // from the child's creation instant.
+  FooterChildRowRuntime runtime = 6;
+  // The model the child's session runs on. UNSET until the session has
+  // stated one; the cell then draws empty, never a guessed model.
+  optional FooterChildRowModel model = 7;
+}
+// The row's token element.
+message FooterChildRowTokens {
+  // The formatted session total ("12.4k"; the panel's "tokens" column header
+  // names the unit), re-pushed as it grows.
+  string text = 1;
+}
+// The row's clock element. Carries only the start instant: the client draws
+// its own ticking elapsed time, so the clock never jumps to push cadence.
+message FooterChildRowRuntime {
+  // When the child workspace was created, epoch ms.
+  int64 started_at_ms = 1;
+}
+// The row's model element.
+message FooterChildRowModel {
+  // The model's id, verbatim ("claude-opus-5").
+  string name = 1;
 }
 // The row's name element.
 message FooterChildRowName {
