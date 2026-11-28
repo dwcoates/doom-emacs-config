@@ -57,6 +57,27 @@ INSERT INTO merge_landings_recording (id, began_at)
   VALUES (1, CAST((julianday('now') - 2440587.5) * 86400000000000 AS INTEGER));
 `
 
+// mergeLandingsDurationVersionDDL is the layout-226 addition: how long a
+// queue landing took from its enqueue to its landing (duration, ns) and the
+// version tag it created, so the merge queue summary
+// (agentrepl.v1.GetMergeQueueSummary) tells each recent landing's version and
+// duration from what the daemon recorded. Both are NULL for a landing recorded
+// before this layout and for any landing that is not the queue's or moved no
+// version. IT IS ADDITIVE: the previous build names neither column. The
+// fresh-file schema appends this same text (schema.go).
+const mergeLandingsDurationVersionDDL = `
+ALTER TABLE merge_landings ADD COLUMN duration INTEGER;
+ALTER TABLE merge_landings ADD COLUMN version TEXT;
+`
+
+// nullableDuration stores an unrecorded (zero) duration as NULL.
+func nullableDuration(d time.Duration) any {
+	if d == 0 {
+		return nil
+	}
+	return int64(d)
+}
+
 // LandingPath is the way a landing reached the main branch.
 type LandingPath string
 
@@ -99,6 +120,13 @@ type MergeLanding struct {
 	WorkspaceName string
 	// LandedAt is when it landed.
 	LandedAt time.Time
+	// Duration is how long the merge took from its enqueue to its landing;
+	// zero when not recorded (a landing before layout 226, or one the queue
+	// did not make).
+	Duration time.Duration
+	// Version is the version tag the landing created, "" when it moved none
+	// or was recorded before layout 226.
+	Version string
 }
 
 // ErrIncompleteLanding refuses a landing record missing what names it.
@@ -124,9 +152,10 @@ func (s *store) RecordMergeLanding(ctx context.Context, landing MergeLanding) (b
 	added := false
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO merge_landings (repo_key, head, path, branch, workspace_id, workspace_name, landed_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_key, head) DO NOTHING`,
-			string(repo), landing.Head, string(landing.Path), landing.Branch, string(landing.Workspace), landing.WorkspaceName, nanos(landing.LandedAt))
+			`INSERT INTO merge_landings (repo_key, head, path, branch, workspace_id, workspace_name, landed_at, duration, version)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_key, head) DO NOTHING`,
+			string(repo), landing.Head, string(landing.Path), landing.Branch, string(landing.Workspace), landing.WorkspaceName, nanos(landing.LandedAt),
+			nullableDuration(landing.Duration), nullableText(landing.Version))
 		if err != nil {
 			return err
 		}
@@ -159,7 +188,7 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 			return fmt.Errorf("wsm: read when landings began to be recorded: %w", err)
 		}
 		rows, err := s.q(ctx).QueryContext(ctx,
-			`SELECT head, path, branch, workspace_id, workspace_name, landed_at FROM merge_landings
+			`SELECT head, path, branch, workspace_id, workspace_name, landed_at, COALESCE(duration, 0), COALESCE(version, '') FROM merge_landings
 			 WHERE repo_key = ? AND landed_at >= ? AND landed_at <= ? ORDER BY landed_at, head`,
 			string(repo), nanos(since), nanos(until))
 		if err != nil {
@@ -169,11 +198,11 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 		for rows.Next() {
 			l := MergeLanding{Repo: repo}
 			var path string
-			var at int64
-			if err := rows.Scan(&l.Head, &path, &l.Branch, &l.Workspace, &l.WorkspaceName, &at); err != nil {
+			var at, duration int64
+			if err := rows.Scan(&l.Head, &path, &l.Branch, &l.Workspace, &l.WorkspaceName, &at, &duration, &l.Version); err != nil {
 				return err
 			}
-			l.Path, l.LandedAt = LandingPath(path), fromNanos(at)
+			l.Path, l.LandedAt, l.Duration = LandingPath(path), fromNanos(at), time.Duration(duration)
 			if !l.Path.valid() {
 				return &DecodeError{Table: "merge_landings", Row: l.Head, Field: "path", Err: fmt.Errorf("unknown landing path %q", path)}
 			}

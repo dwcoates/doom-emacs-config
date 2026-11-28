@@ -25,6 +25,7 @@ import (
 	"agent-repld/internal/rollout"
 
 	"agent-repld/internal/boot"
+	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/sessionlock"
 	"agent-repld/internal/workspace"
 	"testing"
@@ -1068,6 +1069,28 @@ func TestRefusalNoterForwardsToTheControllerItsRefPointsAt(t *testing.T) {
 			// Assert
 			if want := []ids.WorkspaceID{tc.ws}; !slices.Equal(recorder.noted, want) {
 				t.Fatalf("noted = %v, want %v", recorder.noted, want)
+			}
+		})
+	}
+}
+
+func TestMetricsStoreURLReadsItsEnvironmentVariableOrTheDefault(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{name: "unset is the store's default address", want: metricsquery.DefaultURL},
+		{name: "set names the store", env: map[string]string{metricsStoreURLEnv: "http://127.0.0.1:9999"}, want: "http://127.0.0.1:9999"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := metricsStoreURL(func(key string) string { return tt.env[key] })
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("metricsStoreURL = %q; want %q", got, tt.want)
 			}
 		})
 	}

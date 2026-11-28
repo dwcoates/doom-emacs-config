@@ -1,7 +1,7 @@
 ---
 name: agent-repl-merge-queue
-description: 'Land work through the agent-repl merge queue, the ONLY way into master in this repository, and control the queue. A merge is one of two kinds. Finishing THIS WORKSPACE (`workspace finished here`) deploys its own branch as its repository''s `.agent-repl/lifecycle.yaml` says (for agent-repl: landed where its landing target says, then the runtime rolled out), in place once the current turn ends, holding the feed, and closes this workspace once the deploy succeeds (a failure leaves it open and is reported back). A LANDING CHILD (`workspace create -relationship child -one-shot -source-branch BRANCH`) lands a NAMED BRANCH (one cut by hand, or any workspace''s, whoever owns it), or this workspace''s own branch while it stays open, in a visible one-shot child cut from that branch while this workspace keeps working, optionally closing another workspace, removing the branch''s worktree, compacting this workspace or profiling the merge gate once it lands; its landing reaches this workspace as one line. Any merge may go to the FRONT of the queue (a hotfix), and a merge that must run before the one ALREADY RUNNING commandeers its spot. A deploy onto a versioned repository''s main branch (agent-repl''s master) names how it moves the version (minor or patch) and its changelog line. Also reads the queue''s status, takes a merge off it, puts a merge that left the queue without landing back in line as itself (requeue), discards one, moves a waiting merge up, down, or to any place in one call (front, back, behind a merge, or an index), pauses, hard-stops or resumes a queue, and subscribes this workspace to a queue''s depletion, pause and resume (following one workspace''s merge is `workspace subscribe`, `/agent-repl-workspaces`). Use whenever work is finished and must reach master or a parent workspace, whenever a tangential fix or an attempt to test on master should land while work goes on, whenever you would otherwise run git merge, commit, cherry-pick or push onto master, whenever a queued merge must be removed or moved, a merge that failed or was evicted must go back in line or be discarded, or the queue paused, hard-stopped, resumed or followed. Holding a repository''s deploys is /agent-repl-runtime''s.'
-argument-hint: "here [front] [minor|patch <changelog-line>] | land-child <branch> ... | status | dequeue | requeue | discard | move-up | move-down | move | pause [-hard] [-to-land] | resume | subscribe | unsubscribe"
+description: 'Land work through the agent-repl merge queue, the ONLY way into master in this repository, and control the queue. A merge is one of two kinds. Finishing THIS WORKSPACE (`workspace finished here`) deploys its own branch as its repository''s `.agent-repl/lifecycle.yaml` says (for agent-repl: landed where its landing target says, then the runtime rolled out), in place once the current turn ends, holding the feed, and closes this workspace once the deploy succeeds (a failure leaves it open and is reported back). A LANDING CHILD (`workspace create -relationship child -one-shot -source-branch BRANCH`) lands a NAMED BRANCH (one cut by hand, or any workspace''s, whoever owns it), or this workspace''s own branch while it stays open, in a visible one-shot child cut from that branch while this workspace keeps working, optionally closing another workspace, removing the branch''s worktree, compacting this workspace or profiling the merge gate once it lands; its landing reaches this workspace as one line. Any merge may go to the FRONT of the queue (a hotfix), and a merge that must run before the one ALREADY RUNNING commandeers its spot. A deploy onto a versioned repository''s main branch (agent-repl''s master) names how it moves the version (minor or patch) and its changelog line. Also reads the queue''s status, prints its plain-text summary for reading on a phone, takes a merge off it, puts a merge that left the queue without landing back in line as itself (requeue), discards one, moves a waiting merge up, down, or to any place in one call (front, back, behind a merge, or an index), pauses, hard-stops or resumes a queue, and subscribes this workspace to a queue''s depletion, pause and resume (following one workspace''s merge is `workspace subscribe`, `/agent-repl-workspaces`). Use whenever work is finished and must reach master or a parent workspace, whenever a tangential fix or an attempt to test on master should land while work goes on, whenever you would otherwise run git merge, commit, cherry-pick or push onto master, whenever a queued merge must be removed or moved, a merge that failed or was evicted must go back in line or be discarded, or the queue paused, hard-stopped, resumed or followed. Holding a repository''s deploys is /agent-repl-runtime''s.'
+argument-hint: "here [front] [minor|patch <changelog-line>] | land-child <branch> ... | status | summary [-repository here|DIR|-all] [-window AGE] | dequeue | requeue | discard | move-up | move-down | move | pause [-hard] [-to-land] | resume | subscribe | unsubscribe"
 allowed-tools: Bash(~/.claude/skills/agent-repl-merge-queue/agent-repld:*)
 ---
 
@@ -168,6 +168,33 @@ Either kind (a landing child's placement and version go on its own
   branch, kind and cause, and its `size` counts the queue now: `inQueue`
   (running, waiting and out of line together), `running`, `waiting`,
   `outOfLine` and `offQueue`.
+- `merge-queue summary [-repository here|DIR|-all] [-window AGE]` prints the
+  queue's state as plain text, for the owner to read on a phone while
+  remote-controlling a workspace. It is the answer to "how is the queue",
+  "what is merging" and "when does mine land" from a phone; relay it as it is
+  and do not reformat it.
+  - The text is plain: one fact per line with a blank line between every two
+    lines, no table, no markdown, no JSON. The daemon composes it
+    (`agentrepl.v1.GetMergeQueueSummary`), so it is assembled in one place and
+    the command only prints it.
+  - It covers the calling workspace's repository unless `-repository DIR`
+    names another or `-all` asks for every one. `-window` is the history
+    window as an age (`90m`, `36h`, `7d`), `24h` by default.
+  - Each line is present only when it applies: whether the queue runs or is
+    paused (and who paused it), a standing deploy hold, the waiting merges in
+    order with their marks (front-placed, waiting behind another merge, parked
+    at a cold gate), the active merge with its time, step, repair rounds and
+    the version it will tag, the deploy mediator's state, the window's landed,
+    failed and evicted merges with a reason for each failure, the average and
+    slowest enqueue to landing, the average test gate, the last landings with
+    their version and duration, the merges that left the queue without
+    landing and wait to be requeued or discarded, and an ESTIMATE of when the
+    last waiting merge lands.
+  - The failure and timing figures come from the metrics store
+    (`/agent-repl-metrics`), which does not label them by repository: they
+    count every repository, and the text says so when it covers one. When the
+    store cannot be read, a line says so in their place and the daemon logs
+    it at ERROR.
 - `merge-queue landings -repository here|DIR -since WHEN [-until WHEN]`
   answers what landed on the repository's main branch in the window, from the
   record the daemon writes at each landing naming its path. WHEN is an age

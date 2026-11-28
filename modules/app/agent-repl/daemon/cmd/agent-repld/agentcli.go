@@ -48,7 +48,7 @@ import (
 //	agent-repld workspace    create | prompt | set | finished | open | close | kill
 //	                         compact | status | list | subscribe | unsubscribe | gate
 //	                         subsections | place
-//	agent-repld merge-queue  status | dequeue | move-up | move-down | requeue | discard | pause | resume
+//	agent-repld merge-queue  status | summary | dequeue | move-up | move-down | requeue | discard | pause | resume
 //	                         subscribe | unsubscribe
 //	agent-repld repository   register
 //	agent-repld editor       eval
@@ -238,6 +238,7 @@ var cliNouns = map[string]map[string]cliCommand{
 	mergeQueueNoun: {
 		"status":             {usage: "status [-repository here|DIR]", run: queueStatus},
 		"landings":           {usage: "landings -repository here|DIR -since WHEN [-until WHEN]", run: queueLandings},
+		"summary":            {usage: "summary [-repository here|DIR|-all] [-window AGE]", run: queueSummary},
 		"record-landing":     {usage: "record-landing -repository DIR -branch BRANCH -head COMMIT (land-direct.sh's report; the caller is the workspace whose worktree it runs in)", run: queueRecordLanding},
 		"dequeue":            {usage: "dequeue MERGE|here", run: queueDequeue},
 		"move-up":            {usage: "move-up MERGE|here", run: queueMove(true)},
@@ -606,6 +607,14 @@ func (c *cliCall) arrangedRepositoryOf(ref *workspacev1.WorkspaceRef) (*agentrep
 // refused. It is the only way a verb answers: every call site names the
 // describer of its rpc's error, so no refusal is ever said without its reason.
 func answerDescribed[Res any](c *cliCall, resp *connect.Response[Res], err error, why func(*Res) (string, error)) int {
+	return answerShown(c, resp, err, why, c.print)
+}
+
+// answerShown is answerDescribed with SHOW printing a successful answer,
+// where answerDescribed shows protojson: a verb whose answer is text for a
+// person to read prints that text. A refused answer is printed as protojson
+// whatever SHOW is, so a refusal always reads the same.
+func answerShown[Res any](c *cliCall, resp *connect.Response[Res], err error, why func(*Res) (string, error), show func(proto.Message) bool) int {
 	if errors.Is(err, errDryRun) {
 		return exitSuccess
 	}
@@ -618,19 +627,22 @@ func answerDescribed[Res any](c *cliCall, resp *connect.Response[Res], err error
 		c.failed("the answer is a %T, no message", resp.Msg)
 		return exitFailure
 	}
+	if !refusedAnswer(msg) {
+		if !show(msg) {
+			return exitFailure
+		}
+		return exitSuccess
+	}
 	if !c.print(msg) {
 		return exitFailure
 	}
-	if refusedAnswer(msg) {
-		line, err := why(resp.Msg)
-		if err != nil {
-			c.failed("%v", err)
-			return exitRefused
-		}
-		c.failed("%s", line)
+	line, err := why(resp.Msg)
+	if err != nil {
+		c.failed("%v", err)
 		return exitRefused
 	}
-	return exitSuccess
+	c.failed("%s", line)
+	return exitRefused
 }
 
 // print prints MSG as multiline protojson, every command's output.

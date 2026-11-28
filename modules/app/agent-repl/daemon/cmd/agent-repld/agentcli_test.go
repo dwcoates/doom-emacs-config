@@ -52,6 +52,8 @@ type cliClient struct {
 	retargeted *agentreplv1.SetWorkspaceParentResponse
 	oneShot    *agentreplv1.SetWorkspaceOneShotResponse
 	queues     *agentreplv1.GetMergeQueueStatusResponse
+	// summary answers GetMergeQueueSummary, a one-line success when nil.
+	summary *agentreplv1.GetMergeQueueSummaryResponse
 	// interrupted answers Interrupt, an empty answer when nil.
 	interrupted *agentreplv1.InterruptResponse
 	// found answers FindWorkspaces, an empty complete find when nil.
@@ -351,6 +353,17 @@ func (c *cliClient) ListMergeLandings(_ context.Context, req *connect.Request[ag
 		return nil, err
 	}
 	return connect.NewResponse(&agentreplv1.ListMergeLandingsResponse{Result: &agentreplv1.ListMergeLandingsResponse_Success{Success: &agentreplv1.ListMergeLandingsSuccess{}}}), nil
+}
+
+func (c *cliClient) GetMergeQueueSummary(_ context.Context, req *connect.Request[agentreplv1.GetMergeQueueSummaryRequest]) (*connect.Response[agentreplv1.GetMergeQueueSummaryResponse], error) {
+	if err := c.record(req.Msg); err != nil {
+		return nil, err
+	}
+	if c.summary != nil {
+		return connect.NewResponse(c.summary), nil
+	}
+	return connect.NewResponse(&agentreplv1.GetMergeQueueSummaryResponse{Result: &agentreplv1.GetMergeQueueSummaryResponse_Success{
+		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: running\n\nDeploy mediator: idle\n"}}}), nil
 }
 
 func (c *cliClient) RecordDirectLanding(_ context.Context, req *connect.Request[agentreplv1.RecordDirectLandingRequest]) (*connect.Response[agentreplv1.RecordDirectLandingResponse], error) {
@@ -4826,5 +4839,151 @@ func TestWorkspaceCloseCancelSaysARefusal(t *testing.T) {
 	// Assert
 	if code != exitRefused || !strings.Contains(f.errOut.String(), sayNoWorkspace("peer")) || strings.Contains(f.errOut.String(), "withdrew") {
 		t.Fatalf("exit %d, stderr %q; want the refusal said and no withdrawal claimed", code, f.errOut.String())
+	}
+}
+
+func TestMergeQueueSummaryCoversTheCallersRepositoryByDefault(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+
+	// Act
+	code := f.run(mergeQueueNoun, "summary")
+
+	// Assert
+	req := only[*agentreplv1.GetMergeQueueSummaryRequest](t, f)
+	if code != exitSuccess || req.GetRepository().GetId() == "" || req.GetAll() != nil {
+		t.Fatalf("exit %d (stderr %q), request %v; want the calling workspace's repository alone", code, f.errOut.String(), req)
+	}
+}
+
+func TestMergeQueueSummaryScopes(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		check func(*agentreplv1.GetMergeQueueSummaryRequest) bool
+	}{
+		{name: "here is the calling workspace's repository", args: []string{"-repository", "here"}, check: func(r *agentreplv1.GetMergeQueueSummaryRequest) bool {
+			return r.GetRepository().GetId() != ""
+		}},
+		{name: "a main checkout", args: []string{"-repository", "/repos/other"}, check: func(r *agentreplv1.GetMergeQueueSummaryRequest) bool {
+			return r.GetRepository().GetDir() != "" && r.GetRepository().GetId() == ""
+		}},
+		{name: "all repositories", args: []string{"-all"}, check: func(r *agentreplv1.GetMergeQueueSummaryRequest) bool {
+			return r.GetAll() != nil && r.GetRepository() == nil
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(mergeQueueNoun, append([]string{"summary"}, tt.args...)...)
+
+			// Assert
+			req := only[*agentreplv1.GetMergeQueueSummaryRequest](t, f)
+			if code != exitSuccess || !tt.check(req) {
+				t.Fatalf("exit %d (stderr %q), request %v", code, f.errOut.String(), req)
+			}
+		})
+	}
+}
+
+func TestMergeQueueSummarySendsItsWindow(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want time.Duration
+	}{
+		{name: "a day by default", want: 24 * time.Hour},
+		{name: "hours", args: []string{"-window", "6h"}, want: 6 * time.Hour},
+		{name: "days", args: []string{"-window", "7d"}, want: 7 * 24 * time.Hour},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(mergeQueueNoun, append([]string{"summary"}, tt.args...)...)
+
+			// Assert
+			req := only[*agentreplv1.GetMergeQueueSummaryRequest](t, f)
+			if code != exitSuccess || req.GetWindowMs() != tt.want.Milliseconds() {
+				t.Fatalf("exit %d (stderr %q), window %d ms; want %d", code, f.errOut.String(), req.GetWindowMs(), tt.want.Milliseconds())
+			}
+		})
+	}
+}
+
+func TestMergeQueueSummaryPrintsTheTextAsItIs(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.summary = &agentreplv1.GetMergeQueueSummaryResponse{Result: &agentreplv1.GetMergeQueueSummaryResponse_Success{
+		Success: &agentreplv1.GetMergeQueueSummarySuccess{Text: "Queue: paused by the user\n\nDeploy mediator: idle\n"}}}
+
+	// Act
+	code := f.run(mergeQueueNoun, "summary")
+
+	// Assert
+	if code != exitSuccess || f.out.String() != "Queue: paused by the user\n\nDeploy mediator: idle\n" {
+		t.Fatalf("exit %d, stdout %q; want the daemon's text, no JSON around it", code, f.out.String())
+	}
+}
+
+func TestMergeQueueSummaryRefusesABadAsk(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "a repository and all", args: []string{"-repository", "here", "-all"}, want: "-all and -repository name the scope twice"},
+		{name: "a positional", args: []string{"extra"}, want: "nothing is positional"},
+		{name: "an unreadable window", args: []string{"-window", "lately"}, want: `-window: "lately" is no age`},
+		{name: "a window that is no age back", args: []string{"-window", "2999-01-01"}, want: "-window must name an age"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(mergeQueueNoun, append([]string{"summary"}, tt.args...)...)
+
+			// Assert
+			if code != exitFailure || !strings.Contains(f.errOut.String(), tt.want) || len(f.client.requests) != 0 {
+				t.Fatalf("exit %d, stderr %q, requests %v; want a usage failure naming %q", code, f.errOut.String(), f.client.requests, tt.want)
+			}
+		})
+	}
+}
+
+func TestMergeQueueSummaryExitsRefusedOnAnUnknownRepository(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.summary = &agentreplv1.GetMergeQueueSummaryResponse{Result: &agentreplv1.GetMergeQueueSummaryResponse_Error{
+		Error: &agentreplv1.GetMergeQueueSummaryError{Cause: &agentreplv1.GetMergeQueueSummaryError_UnknownRepository{
+			UnknownRepository: &agentreplv1.GetMergeQueueSummaryUnknownRepository{}}}}}
+
+	// Act
+	code := f.run(mergeQueueNoun, "summary", "-repository", "/repos/gone")
+
+	// Assert
+	if code != exitRefused || !strings.Contains(f.errOut.String(), noRepositoryFlag) {
+		t.Fatalf("exit %d, stderr %q; want the refusal and its sentence", code, f.errOut.String())
+	}
+}
+
+func TestMergeQueueSummaryFailsWhenTheDaemonFailsTheCall(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.err = errors.New("connection reset")
+
+	// Act
+	code := f.run(mergeQueueNoun, "summary", "-all")
+
+	// Assert
+	if code != exitFailure || !strings.Contains(f.errOut.String(), "the daemon failed the call") {
+		t.Fatalf("exit %d, stderr %q; want the daemon's failure said", code, f.errOut.String())
 	}
 }

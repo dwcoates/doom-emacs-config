@@ -118,6 +118,9 @@ type Orchestrator interface {
 	// Landings answers the scoped repository's landings in [since, until],
 	// the queue's apart from every other (landings.go).
 	Landings(ctx context.Context, scope RepositoryScope, since, until time.Time) (LandingsWindow, error)
+	// Summary answers each scoped repository's queue as the merge queue summary
+	// tells it (every repository's when SCOPE is nil).
+	Summary(ctx context.Context, scope *RepositoryScope) ([]SummaryFacts, error)
 	// HoldTargetForSync holds the target of the repository holding DIR for
 	// a main sync (synchold.go): held only while no merge of the repository
 	// is in line or running, and admitting none until the answered release

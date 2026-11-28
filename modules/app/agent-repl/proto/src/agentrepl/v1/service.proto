@@ -71,6 +71,7 @@ import "agentrepl/v1/endpoint_forget_workspace.proto";
 import "agentrepl/v1/endpoint_get_feed_page.proto";
 import "agentrepl/v1/endpoint_get_memory_overview.proto";
 import "agentrepl/v1/endpoint_get_merge_queue_status.proto";
+import "agentrepl/v1/endpoint_get_merge_queue_summary.proto";
 import "agentrepl/v1/endpoint_list_merge_landings.proto";
 import "agentrepl/v1/endpoint_record_direct_landing.proto";
 import "agentrepl/v1/endpoint_get_sidebar_arrangement.proto";
@@ -819,6 +820,12 @@ service AgentRepl {
   }
   // Merge queues' status, now. See endpoint_get_merge_queue_status.proto.
   rpc GetMergeQueueStatus(GetMergeQueueStatusRequest) returns (GetMergeQueueStatusResponse) {
+    // A READ: it changes nothing (`agent-repld -dry-run` lets it through).
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The merge queue's state as plain text for reading on a phone, composed by
+  // the daemon. See endpoint_get_merge_queue_summary.proto.
+  rpc GetMergeQueueSummary(GetMergeQueueSummaryRequest) returns (GetMergeQueueSummaryResponse) {
     // A READ: it changes nothing (`agent-repld -dry-run` lets it through).
     option idempotency_level = NO_SIDE_EFFECTS;
   }

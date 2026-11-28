@@ -41,6 +41,7 @@ import (
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/login"
 	"agent-repld/internal/merge"
+	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/netstate"
 	"agent-repld/internal/opentabs"
 	"agent-repld/internal/pageheld"
@@ -1558,7 +1559,12 @@ type fakeMerge struct {
 	observedRuns []fakeObservedRun
 	// landings answers Landings, which landingsErr fails; landingsAsked is
 	// every window asked for.
-	landings      merge.LandingsWindow
+	landings merge.LandingsWindow
+	// summaries answer Summary, which summaryErr fails; summaryScopes is every
+	// scope it was asked.
+	summaries     []merge.SummaryFacts
+	summaryErr    error
+	summaryScopes []*merge.RepositoryScope
 	landingsErr   error
 	landingsAsked []fakeLandingsAsk
 	// directReports is every RecordDirectLanding, answered directPath or
@@ -1654,6 +1660,32 @@ type fakeMerge struct {
 func (f *fakeMerge) Status(_ context.Context, scope *merge.RepositoryScope) ([]merge.QueueStatus, error) {
 	f.statusScopes = append(f.statusScopes, scope)
 	return f.statuses, f.statusErr
+}
+
+// fakeMetrics is the metrics store: every query is recorded and answered by
+// answer (no series when unset), or failed by err.
+type fakeMetrics struct {
+	asked  []string
+	answer func(query string) []metricsquery.Sample
+	err    error
+}
+
+func (f *fakeMetrics) Query(_ context.Context, query string) ([]metricsquery.Sample, error) {
+	f.asked = append(f.asked, query)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.answer == nil {
+		return nil, nil
+	}
+	return f.answer(query), nil
+}
+
+// Summary answers the merge queue summary's facts, which summaryErr fails;
+// summaryScopes is every scope asked.
+func (f *fakeMerge) Summary(_ context.Context, scope *merge.RepositoryScope) ([]merge.SummaryFacts, error) {
+	f.summaryScopes = append(f.summaryScopes, scope)
+	return f.summaries, f.summaryErr
 }
 
 // fakeLandingsAsk is one Landings the fake was asked for.
@@ -2787,6 +2819,7 @@ type harness struct {
 	Gathers  *fakeGathers
 	Queue    *fakeQueue
 	Merge    *fakeMerge
+	Metrics  *fakeMetrics
 	Makers   *fakeMakers
 	Drain    *fakeDrain
 	Rollout  *fakeRollout
@@ -2975,6 +3008,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Turns:      &fakeTurns{},
 		Queue:      &fakeQueue{},
 		Merge:      &fakeMerge{},
+		Metrics:    &fakeMetrics{},
 		Makers:     &fakeMakers{},
 		Drain:      &fakeDrain{},
 		Rollout:    &fakeRollout{},
@@ -3049,6 +3083,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Remotes:           h.Remotes,
 		Retarget:          h.Retarget,
 		Merge:             h.Merge,
+		Metrics:           h.Metrics,
 		Drain:             h.Drain,
 		Rollout:           h.Rollout,
 		Deploy:            h.Deployer,

@@ -422,6 +422,9 @@ const (
 	// AgentReplGetMergeQueueStatusProcedure is the fully-qualified name of the AgentRepl's
 	// GetMergeQueueStatus RPC.
 	AgentReplGetMergeQueueStatusProcedure = "/agentrepl.v1.AgentRepl/GetMergeQueueStatus"
+	// AgentReplGetMergeQueueSummaryProcedure is the fully-qualified name of the AgentRepl's
+	// GetMergeQueueSummary RPC.
+	AgentReplGetMergeQueueSummaryProcedure = "/agentrepl.v1.AgentRepl/GetMergeQueueSummary"
 	// AgentReplListMergeLandingsProcedure is the fully-qualified name of the AgentRepl's
 	// ListMergeLandings RPC.
 	AgentReplListMergeLandingsProcedure = "/agentrepl.v1.AgentRepl/ListMergeLandings"
@@ -678,6 +681,7 @@ var (
 	agentReplRefreshNewsDigestMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("RefreshNewsDigest")
 	agentReplGetWorkspaceStatusMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("GetWorkspaceStatus")
 	agentReplGetMergeQueueStatusMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("GetMergeQueueStatus")
+	agentReplGetMergeQueueSummaryMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("GetMergeQueueSummary")
 	agentReplListMergeLandingsMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("ListMergeLandings")
 	agentReplRecordDirectLandingMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("RecordDirectLanding")
 	agentReplListLogSitesMethodDescriptor                       = agentReplServiceDescriptor.Methods().ByName("ListLogSites")
@@ -1175,6 +1179,9 @@ type AgentReplClient interface {
 	GetWorkspaceStatus(context.Context, *connect.Request[v1.GetWorkspaceStatusRequest]) (*connect.Response[v1.GetWorkspaceStatusResponse], error)
 	// Merge queues' status, now. See endpoint_get_merge_queue_status.proto.
 	GetMergeQueueStatus(context.Context, *connect.Request[v1.GetMergeQueueStatusRequest]) (*connect.Response[v1.GetMergeQueueStatusResponse], error)
+	// The merge queue's state as plain text for reading on a phone, composed by
+	// the daemon. See endpoint_get_merge_queue_summary.proto.
+	GetMergeQueueSummary(context.Context, *connect.Request[v1.GetMergeQueueSummaryRequest]) (*connect.Response[v1.GetMergeQueueSummaryResponse], error)
 	// What landed on one repository's main branch in a window of time, the
 	// merges through its queue apart from every other landing. See
 	// endpoint_list_merge_landings.proto.
@@ -2181,6 +2188,13 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getMergeQueueSummary: connect.NewClient[v1.GetMergeQueueSummaryRequest, v1.GetMergeQueueSummaryResponse](
+			httpClient,
+			baseURL+AgentReplGetMergeQueueSummaryProcedure,
+			connect.WithSchema(agentReplGetMergeQueueSummaryMethodDescriptor),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listMergeLandings: connect.NewClient[v1.ListMergeLandingsRequest, v1.ListMergeLandingsResponse](
 			httpClient,
 			baseURL+AgentReplListMergeLandingsProcedure,
@@ -2571,6 +2585,7 @@ type agentReplClient struct {
 	refreshNewsDigest                  *connect.Client[v1.RefreshNewsDigestRequest, v1.RefreshNewsDigestResponse]
 	getWorkspaceStatus                 *connect.Client[v1.GetWorkspaceStatusRequest, v1.GetWorkspaceStatusResponse]
 	getMergeQueueStatus                *connect.Client[v1.GetMergeQueueStatusRequest, v1.GetMergeQueueStatusResponse]
+	getMergeQueueSummary               *connect.Client[v1.GetMergeQueueSummaryRequest, v1.GetMergeQueueSummaryResponse]
 	listMergeLandings                  *connect.Client[v1.ListMergeLandingsRequest, v1.ListMergeLandingsResponse]
 	recordDirectLanding                *connect.Client[v1.RecordDirectLandingRequest, v1.RecordDirectLandingResponse]
 	listLogSites                       *connect.Client[v1.ListLogSitesRequest, v1.ListLogSitesResponse]
@@ -3312,6 +3327,11 @@ func (c *agentReplClient) GetMergeQueueStatus(ctx context.Context, req *connect.
 	return c.getMergeQueueStatus.CallUnary(ctx, req)
 }
 
+// GetMergeQueueSummary calls agentrepl.v1.AgentRepl.GetMergeQueueSummary.
+func (c *agentReplClient) GetMergeQueueSummary(ctx context.Context, req *connect.Request[v1.GetMergeQueueSummaryRequest]) (*connect.Response[v1.GetMergeQueueSummaryResponse], error) {
+	return c.getMergeQueueSummary.CallUnary(ctx, req)
+}
+
 // ListMergeLandings calls agentrepl.v1.AgentRepl.ListMergeLandings.
 func (c *agentReplClient) ListMergeLandings(ctx context.Context, req *connect.Request[v1.ListMergeLandingsRequest]) (*connect.Response[v1.ListMergeLandingsResponse], error) {
 	return c.listMergeLandings.CallUnary(ctx, req)
@@ -3964,6 +3984,9 @@ type AgentReplHandler interface {
 	GetWorkspaceStatus(context.Context, *connect.Request[v1.GetWorkspaceStatusRequest]) (*connect.Response[v1.GetWorkspaceStatusResponse], error)
 	// Merge queues' status, now. See endpoint_get_merge_queue_status.proto.
 	GetMergeQueueStatus(context.Context, *connect.Request[v1.GetMergeQueueStatusRequest]) (*connect.Response[v1.GetMergeQueueStatusResponse], error)
+	// The merge queue's state as plain text for reading on a phone, composed by
+	// the daemon. See endpoint_get_merge_queue_summary.proto.
+	GetMergeQueueSummary(context.Context, *connect.Request[v1.GetMergeQueueSummaryRequest]) (*connect.Response[v1.GetMergeQueueSummaryResponse], error)
 	// What landed on one repository's main branch in a window of time, the
 	// merges through its queue apart from every other landing. See
 	// endpoint_list_merge_landings.proto.
@@ -4966,6 +4989,13 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentReplGetMergeQueueSummaryHandler := connect.NewUnaryHandler(
+		AgentReplGetMergeQueueSummaryProcedure,
+		svc.GetMergeQueueSummary,
+		connect.WithSchema(agentReplGetMergeQueueSummaryMethodDescriptor),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentReplListMergeLandingsHandler := connect.NewUnaryHandler(
 		AgentReplListMergeLandingsProcedure,
 		svc.ListMergeLandings,
@@ -5493,6 +5523,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplGetWorkspaceStatusHandler.ServeHTTP(w, r)
 		case AgentReplGetMergeQueueStatusProcedure:
 			agentReplGetMergeQueueStatusHandler.ServeHTTP(w, r)
+		case AgentReplGetMergeQueueSummaryProcedure:
+			agentReplGetMergeQueueSummaryHandler.ServeHTTP(w, r)
 		case AgentReplListMergeLandingsProcedure:
 			agentReplListMergeLandingsHandler.ServeHTTP(w, r)
 		case AgentReplRecordDirectLandingProcedure:
@@ -6138,6 +6170,10 @@ func (UnimplementedAgentReplHandler) GetWorkspaceStatus(context.Context, *connec
 
 func (UnimplementedAgentReplHandler) GetMergeQueueStatus(context.Context, *connect.Request[v1.GetMergeQueueStatusRequest]) (*connect.Response[v1.GetMergeQueueStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.GetMergeQueueStatus is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) GetMergeQueueSummary(context.Context, *connect.Request[v1.GetMergeQueueSummaryRequest]) (*connect.Response[v1.GetMergeQueueSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.GetMergeQueueSummary is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) ListMergeLandings(context.Context, *connect.Request[v1.ListMergeLandingsRequest]) (*connect.Response[v1.ListMergeLandingsResponse], error) {

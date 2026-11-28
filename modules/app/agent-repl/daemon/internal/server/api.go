@@ -39,6 +39,7 @@ import (
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/login"
 	"agent-repld/internal/merge"
+	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/pageheld"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
@@ -103,6 +104,9 @@ type Deps struct {
 	Retarget retarget.Retargeter
 	// Merge backs MergeWorkspace, UpdateMergeQueue and AnswerMergeQueueOffer.
 	Merge merge.Orchestrator
+	// Metrics reads the metrics store, which GetMergeQueueSummary's timings
+	// come from. REQUIRED.
+	Metrics metricsquery.Reader
 	// SubagentMakers answers the workspace that spawned a subagent, whose
 	// session a subagent fork reads it from
 	// (agentrepl.v1.WorkspaceContextOriginSubagent).
@@ -656,6 +660,8 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("a deploy config reader")
 	case deps.Merge == nil:
 		return nil, missing("a merge orchestrator")
+	case deps.Metrics == nil:
+		return nil, missing("a metrics store reader")
 	case deps.SubagentMakers == nil:
 		return nil, missing("a subagent maker finder")
 	case deps.Drain == nil:

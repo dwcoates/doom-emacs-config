@@ -37,6 +37,16 @@ func describeLandingsRefusal(e *agentreplv1.ListMergeLandingsError) (string, err
 	return "", undescribed("reading the landings", e)
 }
 
+// describeQueueSummaryRefusal says in one plain sentence why the summary was
+// not composed. Every GetMergeQueueSummaryError arm has its own sentence.
+func describeQueueSummaryRefusal(e *agentreplv1.GetMergeQueueSummaryError) (string, error) {
+	switch e.GetCause().(type) {
+	case *agentreplv1.GetMergeQueueSummaryError_UnknownRepository:
+		return noRepositoryFlag, nil
+	}
+	return "", undescribed("reading the merge queue summary", e)
+}
+
 // describeRecordLandingRefusal says in one plain sentence why a direct
 // landing was not recorded. Every RecordDirectLandingError arm has its own
 // sentence.

@@ -18,7 +18,13 @@ var queueRefusals = func() []describedRefusal {
 	unsubscribe := &agentreplv1.UnsubscribeMergeQueueError{}
 	landings := &agentreplv1.ListMergeLandingsError{}
 	record := &agentreplv1.RecordDirectLandingError{}
+	summary := &agentreplv1.GetMergeQueueSummaryError{}
 	return []describedRefusal{
+		{name: "summary", empty: summary, oneof: "cause",
+			cases: []refusalCase{{name: "unknown_repository", err: armed(summary, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"}},
+			describe: func(e proto.Message) (string, error) {
+				return describeQueueSummaryRefusal(e.(*agentreplv1.GetMergeQueueSummaryError))
+			}},
 		{name: "landings", empty: landings, oneof: "cause",
 			cases: []refusalCase{{name: "unknown_repository", err: armed(landings, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"}},
 			describe: func(e proto.Message) (string, error) {
