@@ -246,3 +246,17 @@ func (p Prompt) Splice(values map[string]string) (string, error) {
 		return values[placeholderPattern.FindStringSubmatch(token)[1]]
 	}), nil
 }
+
+// Splicer is the one brief loader every consumer of the corpus at DIR uses:
+// it reads the brief at EVERY use, so editing a brief takes effect without a
+// restart, and a missing file or a placeholder the values do not cover is
+// LOUD rather than a hole in a prompt.
+func Splicer(dir string) func(name string, values map[string]string) (string, error) {
+	return func(name string, values map[string]string) (string, error) {
+		brief, err := Load(dir, name)
+		if err != nil {
+			return "", err
+		}
+		return brief.Splice(values)
+	}
+}

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"agent-repld/internal/prompts"
 )
 
 // TestBriefsFromIsLoudAboutAMissingBrief covers the brief contract: a missing
@@ -44,5 +46,25 @@ func TestBriefsFromReadsTheDirectoryAtEveryUse(t *testing.T) {
 	// both times.
 	if err != nil {
 		t.Fatalf("the second load answered %v, want the brief the directory now holds", err)
+	}
+}
+
+// TestBriefsFromIsThePromptsSplicer pins the one brief loader: merge's is
+// prompts.Splicer, so the daemon and the Watcher splice a brief alike.
+func TestBriefsFromIsThePromptsSplicer(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "b.md"), []byte("<!-- used by: x.go (F); placeholders: {{a}} -->\nhello {{a}}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]string{"a": "world"}
+
+	// Act
+	got, err := BriefsFrom(dir)("b", values)
+	want, wantErr := prompts.Splicer(dir)("b", values)
+
+	// Assert
+	if got != want || (err == nil) != (wantErr == nil) {
+		t.Fatalf("BriefsFrom = %q, %v; prompts.Splicer = %q, %v", got, err, want, wantErr)
 	}
 }
