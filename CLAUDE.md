@@ -96,8 +96,7 @@ Set these environment variables for full functionality:
 - `EMACS_EMAIL` - Your email address for templates
 
 ## Performance Optimizations
-- Garbage collection tuned for interactive use (100MB threshold)
-- Idle GC collection every 5 seconds
+- Garbage collection is gcmh's, which Doom turns on: a 64MB threshold while commands run, and once Emacs is idle a collection followed by gcmh's 800KB idle threshold (`gc-cons-percentage` 0.1 of the heap applies above it). The 100MB `gc-cons-threshold` in `config.el` is overwritten as soon as gcmh turns on
 - Increased GC threshold during minibuffer operations
 - Projectile uses 'alien indexing for large projects
 
