@@ -6,16 +6,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
+	"agent-repld/internal/vendorcall"
 )
 
 // spendSink records every run's spend it is told.
 type spendSink struct {
 	configDirs []string
-	entries    [][]*conversationv1.VendorSpend
+	entries    [][]vendorcall.Call
 }
 
-func (s *spendSink) sink(configDir string, entries []*conversationv1.VendorSpend) {
+func (s *spendSink) sink(configDir string, entries []vendorcall.Call) {
 	s.configDirs = append(s.configDirs, configDir)
 	s.entries = append(s.entries, entries)
 }
@@ -50,16 +50,13 @@ func TestARunsCallsAreCountedOncePerMessage(t *testing.T) {
 		t.Fatalf("spend told = %v for %v, want one run's one entry billed to its root", sink.entries, sink.configDirs)
 	}
 	e := sink.entries[0][0]
-	if e.GetCalls() != 1 || e.GetTokens().GetOutput() != 9 || e.GetTokens().GetCacheWrite_5M() != 2000 ||
-		e.GetAgent() != conversationv1.VendorCallAgent_VENDOR_CALL_AGENT_HEADLESS ||
-		e.GetCause() != conversationv1.VendorCallCause_VENDOR_CALL_CAUSE_HEADLESS_QUESTION ||
-		e.GetCacheOutcome() != conversationv1.VendorCacheOutcome_VENDOR_CACHE_OUTCOME_COLD_REWRITE ||
-		e.GetColdReason() != conversationv1.VendorColdReason_VENDOR_COLD_REASON_FIRST_CALL || e.GetContextLeTokens() != 25_000 {
-		t.Fatalf("entry = %v, want one cold first call of a headless question, its output grown to 9", e)
+	want := vendorcall.Call{Model: "claude-haiku-5-5", Tokens: vendorcall.Tokens{UncachedInput: 3, CacheWrite5M: 2000, Output: 9}}
+	if e != want {
+		t.Fatalf("call = %+v, want %+v: one call, its output grown to 9", e, want)
 	}
 }
 
-func TestARunsLaterColdCallStatesNoReason(t *testing.T) {
+func TestARunsEachMessageIsItsOwnCall(t *testing.T) {
 	// Arrange
 	out := assistantLine("m1", "claude-sonnet-5-5", coldUsage) + assistantLine("m2", "claude-sonnet-5-5", coldUsage) + okStream
 	c, sink := scriptedSpend(t, out, nil)
@@ -68,12 +65,8 @@ func TestARunsLaterColdCallStatesNoReason(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	// Assert
-	var reasons []conversationv1.VendorColdReason
-	for _, e := range sink.entries[0] {
-		reasons = append(reasons, e.GetColdReason())
-	}
-	if len(reasons) != 2 || reasons[0] != conversationv1.VendorColdReason_VENDOR_COLD_REASON_FIRST_CALL || reasons[1] != conversationv1.VendorColdReason_VENDOR_COLD_REASON_UNSTATED {
-		t.Fatalf("reasons = %v, want the first call's and then unstated", reasons)
+	if len(sink.entries[0]) != 2 {
+		t.Fatalf("calls = %v, want one per message id", sink.entries[0])
 	}
 }
 

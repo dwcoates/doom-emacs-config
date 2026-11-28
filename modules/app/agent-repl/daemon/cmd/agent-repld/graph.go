@@ -114,6 +114,8 @@ import (
 	"agent-repld/internal/testsclient"
 	"agent-repld/internal/turnlatch"
 	"agent-repld/internal/userenv"
+	"agent-repld/internal/vendorcall"
+	"agent-repld/internal/vendorspend"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/vocab"
 	"agent-repld/internal/webfootprint"
@@ -398,7 +400,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// reached the model and nothing said so.
 	// EVERY HEADLESS RUN'S VENDOR CALLS ARE COUNTED into the spend series,
 	// under no workspace: the daemon's own questions belong to none.
-	headlessClient := headless.New(guard, "", func(configDir string, entries []*conversationv1.VendorSpend) {
+	headlessClient := headless.New(guard, "", func(configDir string, calls []vendorcall.Call) {
+		entries := vendorspend.TallyHeadless(calls)
 		if err := p.Metrics.ObserveVendorSpend("", configDir, entries); err != nil {
 			log.Error(opHeadlessBinary, "a headless run's vendor spend was refused; it is not counted", dlog.Context{
 				"config_dir": configDir, "entries": len(entries), "cause": err.Error(),
