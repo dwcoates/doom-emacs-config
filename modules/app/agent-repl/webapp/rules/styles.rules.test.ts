@@ -63,6 +63,12 @@ import { ELLIPSIS_TRIM_PROPERTY } from "../src/feed/ellipsis-trim.js";
 import { REVEAL_HIGHLIGHT_MS } from "../src/feed/feed.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE } from "../src/sidebar/band-fit.js";
 
+/**
+ * The scope the status mark's rules are written under: the sidebar and a
+ * child's feed bubble head, which both draw it through `status-mark.ts`.
+ */
+const MARK_SCOPE = ":is(#ws-sidebar, .feed-child-head)";
+
 /** The selectors on which any `user-select`/`-webkit-user-select` is `none`. */
 function selectorsSuppressingSelection(css: string): string[] {
   const suppressing: string[] = [];
@@ -4317,9 +4323,9 @@ describe("the rail's tone rules", () => {
     ["turquoise", "var(--turquoise)"],
     ["yellow", "var(--async)"],
     ["green", "var(--ok)"],
-  ])("paints #ws-sidebar .st.tone-%s with %s", (tone, color) => {
+  ])("paints the status mark's .st.tone-%s with %s", (tone, color) => {
     const rules = rulesOf(stylesheet).filter(
-      (rule) => isOwnRule(rule, `#ws-sidebar .st.tone-${tone}`),
+      (rule) => isOwnRule(rule, `${MARK_SCOPE} .st.tone-${tone}`),
     );
     expect(rules.at(-1)?.declarations).toContain(`color: ${color}`);
   });
@@ -4336,13 +4342,13 @@ describe("the rail's tone rules", () => {
     const rules = rulesOf(stylesheet);
     let lastTone = -1;
     rules.forEach((rule, index) => {
-      if (rule.selectors.some((sel) => sel.startsWith("#ws-sidebar .st.tone-"))) lastTone = index;
+      if (rule.selectors.some((sel) => sel.startsWith(`${MARK_SCOPE} .st.tone-`))) lastTone = index;
     });
-    const inks = new Set(DECLARED_INKS.map((ink) => `#ws-sidebar .st.ink-${ink}`));
+    const inks = new Set(DECLARED_INKS.map((ink) => `${MARK_SCOPE} .st.ink-${ink}`));
     const later = rules
       .slice(lastTone + 1)
       .filter((rule) =>
-        rule.selectors.some((sel) => /^#ws-sidebar \.st(-|\[|\.)/.test(sel)) &&
+        rule.selectors.some((sel) => /^(#ws-sidebar|:is\(#ws-sidebar, \.feed-child-head\)) \.st(-|\[|\.)/.test(sel)) &&
         /(?:^|;)\s*color\s*:/.test(rule.declarations) &&
         !rule.selectors.every((sel) => inks.has(sel)),
       );
@@ -4353,15 +4359,15 @@ describe("the rail's tone rules", () => {
     const rules = rulesOf(stylesheet);
     const lastIndex = (pred: (rule: (typeof rules)[number]) => boolean): number =>
       rules.reduce((found, rule, index) => (pred(rule) ? index : found), -1);
-    const lastTone = lastIndex((rule) => rule.selectors.some((sel) => sel.startsWith("#ws-sidebar .st.tone-")));
-    const inkAt = lastIndex((rule) => isOwnRule(rule, `#ws-sidebar .st.ink-${ink}`));
+    const lastTone = lastIndex((rule) => rule.selectors.some((sel) => sel.startsWith(`${MARK_SCOPE} .st.tone-`)));
+    const inkAt = lastIndex((rule) => isOwnRule(rule, `${MARK_SCOPE} .st.ink-${ink}`));
     expect(inkAt).toBeGreaterThan(lastTone);
     expect(rules[inkAt].declarations).toMatch(/(?:^|;)\s*color\s*:/);
   });
 
   it("inks a paused queue's merge indicators in the paused merge bubble's amber", () => {
     const rules = rulesOf(stylesheet).filter(
-      (rule) => isOwnRule(rule, `#ws-sidebar .st.ink-${renderColors.paused_merge_mark.ink}`),
+      (rule) => isOwnRule(rule, `${MARK_SCOPE} .st.ink-${renderColors.paused_merge_mark.ink}`),
     );
     expect(rules.at(-1)?.declarations).toContain("color: var(--merge-paused)");
   });
@@ -5081,7 +5087,7 @@ describe("the box-shadow neither a thinking nor an interim bubble may carry", ()
 describe("the rail's mark column", () => {
   it("sizes the dot by the mark column token", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st");
+    const rule = declarationsOf(`${MARK_SCOPE} .st`);
 
     // Assert
     expect(rule).toMatch(/(?:^|;)\s*width:\s*var\(--ws-mark-width\)/);
@@ -5089,7 +5095,7 @@ describe("the rail's mark column", () => {
 
   it("sizes a glyph's box by the same token, never by its picture", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st-glyph");
+    const rule = declarationsOf(`${MARK_SCOPE} .st-glyph`);
 
     // Assert
     expect(rule).toMatch(/(?:^|;)\s*width:\s*var\(--ws-mark-width\)/);
@@ -5097,7 +5103,7 @@ describe("the rail's mark column", () => {
 
   it("centers the glyph's picture in its box", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st-glyph");
+    const rule = declarationsOf(`${MARK_SCOPE} .st-glyph`);
 
     // Assert
     expect(rule).toMatch(/justify-content:\s*center/);
@@ -5371,7 +5377,7 @@ describe("the rail's marks", () => {
 
   it("sizes a glyph's box at the dot's size", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st-glyph");
+    const rule = declarationsOf(`${MARK_SCOPE} .st-glyph`);
 
     // Assert
     expect(rule).toMatch(/(?:^|;)\s*height:\s*var\(--ws-mark-size\)/);
@@ -5379,7 +5385,7 @@ describe("the rail's marks", () => {
 
   it("draws a glyph's picture at its box's full height", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st-glyph > svg");
+    const rule = declarationsOf(`${MARK_SCOPE} .st-glyph > svg`);
 
     // Assert
     expect(rule).toMatch(/(?:^|;)\s*height:\s*100%/);
@@ -5388,7 +5394,7 @@ describe("the rail's marks", () => {
 
   it("sizes the dot by the same mark size", () => {
     // Arrange / Act
-    const rule = declarationsOf("#ws-sidebar .st");
+    const rule = declarationsOf(`${MARK_SCOPE} .st`);
 
     // Assert
     expect(rule).toMatch(/(?:^|;)\s*height:\s*var\(--ws-mark-size\)/);
@@ -5420,7 +5426,7 @@ describe("the rail's marks", () => {
 
   it("draws a grey arm's dot muted", () => {
     // Arrange / Act
-    const rule = declarationsOf('#ws-sidebar .st.tone-none[data-glyph="dot"]');
+    const rule = declarationsOf(`${MARK_SCOPE} .st.tone-none[data-glyph="dot"]`);
 
     // Assert
     expect(rule).toMatch(/color:\s*var\(--muted\)/);

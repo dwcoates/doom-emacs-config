@@ -766,10 +766,10 @@ included, draws as any workspace\='s does.")
 
 proto/vocab/render-colors.json\='s `merge_glyphs\=' section names WHICH
 glyph a merge state gets -- the `merge\=' glyph for every arm but an
-active merge, which draws `exchange\='; this restates it, and the assertion test checks the
-two agree row for row.  A name is drawn as its image from
-`agent-repl-status-glyph-chars\=' and images/glyphs/ (see \"The glyph\='s
-image\" below).
+active merge, which draws `exchange\='; this restates it, and the
+assertion test checks the two agree row for row.  A name is drawn as
+its image from `agent-repl-status-glyph-chars\=' and images/glyphs/
+(see \"The glyph\='s image\" below).
 
 The tab bar DRAWS only the arms in
 `agent-repl-status-tab-bar-merge-glyph-arms\=': its purple already says
