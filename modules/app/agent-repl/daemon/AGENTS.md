@@ -641,7 +641,7 @@ ending row, live and on replay.
 | `AGENT_REPL_FEED_TAIL_RETENTION` | test only | compresses the feed's tail retention (a whole number of rows). It BEATS `--feed-tail-retention`. A malformed or non-positive value is a BOOT REFUSAL, never a fall-through to the default |
 | `AGENT_REPL_HOLDOUT_WARN_EVERY` | test only | compresses the rollout's never-free holdout warning cadence (a Go duration; the default is ten minutes). A malformed or non-positive value is a BOOT REFUSAL, never a fall-through to the default |
 | `AGENT_REPL_HANDOVER_FACTS_BOUND` | test only | bounds a successor's wait, on a mid-work adoption, for the adopted shim to re-announce its session facts (a Go duration; the default is 10s). A malformed or non-positive value is a BOOT REFUSAL |
-| `AGENT_REPL_WORKTREE_REAP_IDLE` | operator | the landed-worktree reaper's idle threshold (a Go duration; default `24h`): a worktree with any sign of activity newer than this is never judged. A malformed or non-positive value is a BOOT REFUSAL. See "The landed-worktree reaper" |
+| `AGENT_REPL_WORKTREE_REAP_IDLE` | operator | read by the Resource Manager service, not the daemon (`cmd/agent-repl-resources/reaper.go`), as are the other `AGENT_REPL_WORKTREE_REAP_*` knobs: the landed-worktree reaper's idle threshold (a Go duration; default `24h`): a worktree with any sign of activity newer than this is never judged. A malformed or non-positive value is a BOOT REFUSAL. See "The landed-worktree reaper" |
 | `AGENT_REPL_WORKTREE_REAP_EXPIRE` | operator | the reaper's expiry (a Go duration; default `168h`, 7 days): how long a worktree that never lands may exist over unbroken repository activity before it is preserved and removed. A malformed or non-positive value is a BOOT REFUSAL. See "The landed-worktree reaper" |
 | `AGENT_REPL_WORKTREE_REAP_START_DELAY` / `AGENT_REPL_WORKTREE_REAP_EVERY` | test only | compress the reaper's schedule (defaults `5m` after start, then `24h`). Same refusal rule |
 | `AGENT_REPL_NEWS_DIGEST_SOURCES` | test only (read by the news digest service) | a JSON file of sources (`[{key, name, url, home, format}]`, format one of `atom`, `rss`, `npm`, `changelog`, `page`) that REPLACES the news digest's real sources; they are fetched unguarded, the real ones only when `AGENT_REPL_FORBID_VENDOR_CALLS` is unset. A missing or malformed file is a BOOT REFUSAL. See "The news digest" |
@@ -889,6 +889,31 @@ so it steers no later return to Emacs.
   and on the service's stop (`shutdownGrace`) are not yet measured on a live deploy:
   each call records its `took_ms` and each stop its `drain_us`, and the bounds are
   re-sized from those records.
+
+## The Resource Manager is its own service (`cmd/agent-repl-resources`, `internal/resourcesrpc`, `internal/resourcesclient`)
+
+- THE DAEMON DOES NOT MEASURE OR SWEEP. The process collector and its restart
+  windows (`internal/procmetrics`), the web-content sampler
+  (`internal/webfootprint`), the storage sweep (`internal/storagesweep`) and the
+  landed-worktree reaper (`internal/worktreereap`) run in the Resource Manager,
+  `com.agentrepl.resources` (`services/AGENTS.md`), a command of this module.
+  `docs/protobuf-design/resource-manager.md` is the record.
+- ITS CLOSURE REACHES NO CORE PROTO: it reads the workspace and repository
+  records through `internal/wsrecord` (a read-only connection of its own over
+  named columns), never `internal/wsm`, and its own package is
+  `resourcemanager.v1`. `go list -deps ./cmd/agent-repl-resources | grep proto/`
+  names only `resourcemanager/v1`.
+- THE DAEMON IS A PASSTHROUGH. `PruneStorage` and `ReapWorktrees` are translated
+  one to one (`internal/server` `storage.go`, `reap.go`), the memory popups and
+  the stall beat read the service's `Snapshot` (`resourcesclient.Processes`,
+  `resourcesclient.Web`), and every restart window goes to the service
+  (`runtimemetrics.Surface.SetWindows`). The daemon serves the service one host
+  verb, `HostProcesses` (its pid and its standing Emacs, `resourcesclient.Host`),
+  on its Connect mux; the service asks it each sample at the address
+  `daemon.addr` advertises.
+- A SERVICE THAT IS DOWN IS RECORDED, never covered: a passthrough answers
+  `Unavailable`, a popup answers a failed measurement, and a window that could
+  not open is not measured, each recorded by `resourcesclient` at ERROR.
 
 ## A network change is heard, never polled for (`internal/netwatch`)
 
@@ -3315,8 +3340,10 @@ Rules that fall out of it, and that a change to any of these numbers must keep:
 
 ## The storage sweep (`internal/storagesweep`)
 
-The daemon deletes agent-repl's own stored data once nothing will read it
-again. One background loop (`storage_sweep` in `graph.go`): the first sweep
+The Resource Manager service (`cmd/agent-repl-resources`, "The Resource
+Manager is its own service" above) deletes agent-repl's own stored data once
+nothing will read it again; the daemon only passes `PruneStorage` through. One
+background loop (`storage_sweep` in the service's `main.go`): the first sweep
 `10m` after start, then one every `24h`, under `internal/sweepguard` with
 `<lock dir>/storage-sweep.lock`. `agent-repld runtime prune-storage
 [-preview]` (`agentrepl.v1.PruneStorage`) runs one now; `-preview` judges
@@ -3384,7 +3411,7 @@ the cutoff keeps the hour of the day: on a Monday it is the Thursday before
 at the same hour, and on a Saturday or a Sunday that same Thursday; holidays
 are not counted (`businessDaysBefore`). The cache is the one `go env GOCACHE`
 names, resolved at boot without running the go command (`goBuildCacheDir` in
-`cmd/agent-repld/storagesweep.go`: the `GOCACHE` variable, else the go
+`cmd/agent-repl-resources/storagesweep.go`: the `GOCACHE` variable, else the go
 command's environment file, else `<user cache dir>/go-build`; `off` is a host
 with no cache). NEVER `go clean -cache` and never the directory itself:
 everything in it but those entry files stays. The whole sweep trims it, and
@@ -3412,10 +3439,13 @@ failure is ERROR and the sweep goes on.
 
 The merge queue retires the worktrees it merges. Agents also cut worktrees
 for themselves, and a branch can land by a squash or a cherry-pick the queue
-never saw, so the daemon sweeps for them itself. The decision is PROGRAMMATIC;
-nothing about it is agentic.
+never saw, so the Resource Manager service (`cmd/agent-repl-resources`) sweeps
+for them itself; the daemon only passes `ReapWorktrees` through. The decision is
+PROGRAMMATIC; nothing about it is agentic. A live session is a running shim,
+read from each node process's argv (`procmetrics.LiveShims`); a process table
+that cannot be read ends the sweep at ERROR.
 
-**Schedule.** One background loop (`worktree_reaper` in `graph.go`): the
+**Schedule.** One background loop (`worktree_reaper` in the service's `main.go`): the
 closed workspaces' worktrees are swept AT ONCE when the daemon starts (below),
 then the first full sweep runs `5m` after start and one every `24h`, so a
 daemon that restarts daily still sweeps daily. Time comes from an injected `Clock`; the unit suite fires

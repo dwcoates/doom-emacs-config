@@ -194,12 +194,19 @@ Which core protos each candidate's closure pulls in today, from `go list -deps` 
 | Package | Core protos in its closure |
 | --- | --- |
 | `procmetrics`, `webfootprint`, `login` (landed as the Login service), `gnsclient` | none |
-| `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others |
+| `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others (none since the Resource Manager landed, 5.1) |
 | `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` (before it moved: now `chessboard.v1` alone) |
 | `newsdigest` | none since 2026-11-27 (it was `agentrepl.v1`, `frontend.v1` and others) |
 | `slackwatch`, `prwatch` | nearly every core package, through `merge` and `prompthandler` |
 
-### 5.1 Resource Manager (`resourcemanager.v1`)
+### 5.1 Resource Manager (`resourcemanager.v1`) — LANDED
+
+LANDED 2026-11-27 as `daemon/cmd/agent-repl-resources` (`com.agentrepl.resources`); the record is `docs/protobuf-design/resource-manager.md`. What the inventory settled beyond the bullets below:
+
+- The API also carries the restart windows (`OpenWindow`, `CloseWindow`), since the process collector that measures them moved with it.
+- The host API is one verb, `HostProcesses`: the daemon's pid and its standing Emacs, the two facts only the daemon knows, asked once per process sample.
+- The reaper's live sessions are the running shims, read from the process table, and a table that cannot be read ends the sweep.
+- `wsm` left the sweeps' closures through `internal/wsrecord`, and `workspace.WorktreeParent` through `internal/worktreedir`.
 
 - Holds `procmetrics` and `webfootprint` (which read only the kernel), and `storagesweep` and `worktreereap` (the daily sweeps).
 - Its own API: a process snapshot the daemon's memory popup asks for, and the storage prune the daemon passes through from `agentrepl.v1.PruneStorage`.

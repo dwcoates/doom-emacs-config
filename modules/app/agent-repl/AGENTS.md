@@ -1658,8 +1658,8 @@ What carries the cleanup out today:
   follows. A failed merge skips all of this, which is what keeps a failed
   one-shot open.
 - **The reaper sweeps the landed worktrees the queue never saw.**
-  `daemon/internal/worktreereap/reaper.go` (`daemon/AGENTS.md` "The
-  landed-worktree reaper"): every linked worktree whose changes are already
+  `daemon/internal/worktreereap/reaper.go`, run by the Resource Manager service
+  (`daemon/AGENTS.md` "The landed-worktree reaper"): every linked worktree whose changes are already
   on the default branch, once idle, clean and not an open workspace's, is
   removed, and its branch is deleted with `DeleteBranchAt` at the judged
   head. It only sees branches that still have a worktree.

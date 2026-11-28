@@ -40,7 +40,9 @@ for both machines, in one change.
 
 - Every Go runtime (`agentrepl/logging/metrics`): the Go runtime collector
   and `agentrepl_build_info{program, build}`.
-- The daemon only:
-  - `agentrepl_deployed_version_info{version}` (`daemon/internal/runtimemetrics`);
-  - `agentrepl_process_*{process, workspace}` and `agentrepl_host_*`
-    (`daemon/internal/procmetrics`), read from the kernel at scrape time.
+- The daemon only: `agentrepl_deployed_version_info{version}`
+  (`daemon/internal/runtimemetrics`).
+- The Resource Manager only (program `resources`,
+  `daemon/cmd/agent-repl-resources`): `agentrepl_process_*{process, workspace}`,
+  `agentrepl_host_*` and the restart windows' series
+  (`daemon/internal/procmetrics`), read from the kernel at scrape time.

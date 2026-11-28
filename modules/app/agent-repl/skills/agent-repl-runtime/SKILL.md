@@ -95,18 +95,19 @@ the usage.
   deploy has reported; with none it starts at once. NEVER run it by hand:
   `deploy` is the rolling deploy.
 - `runtime health` prints the daemon's health and identity.
-- `runtime prune-storage [-preview]` runs the daemon's storage sweep now
+- `runtime prune-storage [-preview]` runs the storage sweep now (the Resource Manager service runs it; the daemon passes the verb through)
   (it also runs once a day): it deletes forgotten and landed workspaces'
   shim state, the transcript backups of workspaces closed over five days,
   profiling sessions and test-reuse records over five days old, the
   daemon-written logs of closed workspaces nobody touched for five days, and the Go
-  build cache's entries nothing used for two business days (which the daemon
-  also trims alone at its start and every hour), and then trims that cache
+  build cache's entries nothing used for two business days (which the
+  service also trims alone at its start and every hour), and then trims that cache
   back under 64 GiB, least recently used entries first; it prints what went
   and the cache's size (`measured`). `-preview` prints what a sweep would
   delete and deletes nothing.
-- `runtime reap-worktrees [-preview] [-force]` runs the daemon's
-  landed-worktree reaper now (it also runs once a day): it removes worktrees
+- `runtime reap-worktrees [-preview] [-force]` runs the
+  landed-worktree reaper now (the Resource Manager service runs it; the daemon
+  passes the verb through) (it also runs once a day): it removes worktrees
   whose changes have landed on the default branch (and their branches),
   preserves and removes worktrees that never landed after a week of
   repository activity and the worktree of every closed workspace nobody
