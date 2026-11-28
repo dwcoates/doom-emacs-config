@@ -429,6 +429,13 @@ func (s *requestLoggingServer) SetWorkspaceSummary(
 	return serveUnary(s, ctx, "SetWorkspaceSummary", req, s.server.SetWorkspaceSummary)
 }
 
+func (s *requestLoggingServer) SetWorkspaceActivity(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.SetWorkspaceActivityRequest],
+) (*connect.Response[agentreplv1.SetWorkspaceActivityResponse], error) {
+	return serveUnary(s, ctx, "SetWorkspaceActivity", req, s.server.SetWorkspaceActivity)
+}
+
 func (s *requestLoggingServer) SetWorkspaceName(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.SetWorkspaceNameRequest],

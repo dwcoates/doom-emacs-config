@@ -656,6 +656,10 @@ type fakeVerbs struct {
 	// what it answers, and a success answers the summary it received.
 	summaries     []wsm.WorkspaceSummary
 	setSummaryErr error
+	// activities records every activity SetActivity received;
+	// setActivityErr is its refusal or failure.
+	activities     []string
+	setActivityErr error
 	// opens and selects count every Open and Select the handlers made: the
 	// two verbs that bring a workspace up.
 	opens, selects atomic.Int32
@@ -1134,6 +1138,14 @@ func (f *fakeVerbs) SetSummary(_ context.Context, _ ids.WorkspaceID, summary wsm
 		return wsm.WorkspaceSummary{}, f.setSummaryErr
 	}
 	return summary, nil
+}
+
+func (f *fakeVerbs) SetActivity(_ context.Context, _ ids.WorkspaceID, activity string) (string, error) {
+	f.activities = append(f.activities, activity)
+	if f.setActivityErr != nil {
+		return "", f.setActivityErr
+	}
+	return activity, nil
 }
 
 // Register answers registerRecord, or registerErr when set.

@@ -1074,6 +1074,63 @@ func (c *cliClient) SetWorkspaceSummary(_ context.Context, req *connect.Request[
 	return connect.NewResponse(&agentreplv1.SetWorkspaceSummaryResponse{}), c.record(req.Msg)
 }
 
+func (c *cliClient) SetWorkspaceActivity(_ context.Context, req *connect.Request[agentreplv1.SetWorkspaceActivityRequest]) (*connect.Response[agentreplv1.SetWorkspaceActivityResponse], error) {
+	return connect.NewResponse(&agentreplv1.SetWorkspaceActivityResponse{}), c.record(req.Msg)
+}
+
+func TestActivitySendsTheActivityForTheNamedWorkspace(t *testing.T) {
+	tests := []struct {
+		name   string
+		ws     string
+		wantID string
+	}{
+		{name: "the calling workspace, as here", ws: "here", wantID: "ws-caller"},
+		{name: "a workspace named by its roster name", ws: "peer", wantID: "ws-peer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, "activity", tt.ws, "-text", "Fixed the footer.")
+
+			// Assert
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+			}
+			req := only[*agentreplv1.SetWorkspaceActivityRequest](t, f)
+			if req.GetWorkspace().GetId() != tt.wantID || req.GetActivity() != "Fixed the footer." {
+				t.Errorf("request = %v, want %s with its activity", req, tt.wantID)
+			}
+		})
+	}
+}
+
+func TestActivityRefusesAMisspelledCall(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "no text", args: []string{"activity", "here"}},
+		{name: "a positional word", args: []string{"activity", "here", "-text", "Fixed the footer.", "extra"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(workspaceNoun, tt.args...)
+
+			// Assert
+			if code != exitFailure || len(f.client.requests) != 0 {
+				t.Fatalf("exit %d, requests %v; want a usage failure and nothing sent", code, f.client.requests)
+			}
+		})
+	}
+}
+
 func TestSummarySendsTheSummaryForTheNamedWorkspace(t *testing.T) {
 	tests := []struct {
 		name   string

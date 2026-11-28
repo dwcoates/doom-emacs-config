@@ -306,6 +306,24 @@ func describeSummaryRefusal(ws string, e *agentreplv1.SetWorkspaceSummaryError) 
 	return "", undescribed("the summary of "+ws, e)
 }
 
+// describeActivityRefusal says in one plain sentence why WS's activity was
+// not set. Every SetWorkspaceActivityError arm has its own sentence.
+func describeActivityRefusal(ws string, e *agentreplv1.SetWorkspaceActivityError) (string, error) {
+	switch r := e.GetCause().(type) {
+	case *agentreplv1.SetWorkspaceActivityError_UnknownWorkspace:
+		return sayNoWorkspace(ws), nil
+	case *agentreplv1.SetWorkspaceActivityError_WorkspaceRefMismatch:
+		return sayLivesElsewhere(ws, r.WorkspaceRefMismatch.GetRegistryDir(), "the request"), nil
+	case *agentreplv1.SetWorkspaceActivityError_TransferringAway:
+		return sayHandedOver(ws, r.TransferringAway.GetAddress(), "set the activity again"), nil
+	case *agentreplv1.SetWorkspaceActivityError_NotYetAdopted:
+		return sayNotYetAdopted(ws, "set the activity again"), nil
+	case *agentreplv1.SetWorkspaceActivityError_InvalidActivity:
+		return fmt.Sprintf("the activity %q is not one sentence of two to fifteen words (%s)", r.InvalidActivity.GetActivity(), r.InvalidActivity.GetReason()), nil
+	}
+	return "", undescribed("the activity of "+ws, e)
+}
+
 // describeLinksRefusal says in one plain sentence why WS's links were not
 // changed. Every ChangeWorkspaceLinksError arm has its own sentence.
 func describeLinksRefusal(ws string, e *agentreplv1.ChangeWorkspaceLinksError) (string, error) {

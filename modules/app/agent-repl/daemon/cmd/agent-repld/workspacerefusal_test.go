@@ -201,6 +201,7 @@ var workspaceSettingRefusals = func() []describedRefusal {
 	bypass := &agentreplv1.UpdateQueueBypassModeError{}
 	correspondence := &agentreplv1.SetWorkspaceCorrespondenceError{}
 	summary := &agentreplv1.SetWorkspaceSummaryError{}
+	activity := &agentreplv1.SetWorkspaceActivityError{}
 	links := &agentreplv1.ChangeWorkspaceLinksError{}
 	find := &agentreplv1.FindWorkspacesError{}
 	arrange := &agentreplv1.ArrangeSidebarError{}
@@ -296,6 +297,13 @@ var workspaceSettingRefusals = func() []describedRefusal {
 					want: `the short summary "hi" is not one plain sentence of two to fifteen words (one word)`}),
 			describe: func(e proto.Message) (string, error) {
 				return describeSummaryRefusal("ws", e.(*agentreplv1.SetWorkspaceSummaryError))
+			}},
+		{name: "activity", empty: activity, oneof: "cause",
+			cases: append(sharedWorkspaceCases(activity, "set the activity again", theFourWorkspaceArms...),
+				refusalCase{name: "invalid_activity", err: armedWith(activity, "invalid_activity", map[string]any{"activity": "Fixed.", "reason": "one word"}),
+					want: `the activity "Fixed." is not one sentence of two to fifteen words (one word)`}),
+			describe: func(e proto.Message) (string, error) {
+				return describeActivityRefusal("ws", e.(*agentreplv1.SetWorkspaceActivityError))
 			}},
 		{name: "links", empty: links, oneof: "cause",
 			cases: append(sharedWorkspaceCases(links, "change the links again", theFourWorkspaceArms...),

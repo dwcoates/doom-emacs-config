@@ -116,6 +116,10 @@ type fakeDB struct {
 	// summaryErr fails that read.
 	storedSummaries map[ids.WorkspaceID]wsm.WorkspaceSummary
 	summaryErr      error
+	// storedActivities are the activities WorkspaceActivityOf answers;
+	// activityErr fails that read.
+	storedActivities map[ids.WorkspaceID]string
+	activityErr      error
 
 	// deletedJobs is every creation job DeleteCreationJob removed, in order;
 	// deleteJobErr fails the delete.
@@ -5043,6 +5047,24 @@ type fakeSummaries struct {
 	owedNote  string
 	owedErr   error
 	owedAsked []ids.WorkspaceID
+	// activities is every activity SetActivity recorded, by workspace, in
+	// order; activityErr fails the write.
+	activities  []setActivity
+	activityErr error
+}
+
+// setActivity is one activity fakeSummaries.SetActivity recorded.
+type setActivity struct {
+	ws       ids.WorkspaceID
+	activity string
+}
+
+func (s *fakeSummaries) SetActivity(_ context.Context, ws ids.WorkspaceID, activity string) error {
+	if s.activityErr != nil {
+		return s.activityErr
+	}
+	s.activities = append(s.activities, setActivity{ws: ws, activity: activity})
+	return nil
 }
 
 // setSummary is one summary fakeSummaries.Set recorded.
@@ -5599,6 +5621,15 @@ func (d *fakeDB) WorkspaceSummaryOf(_ context.Context, ws ids.WorkspaceID) (wsm.
 	}
 	summary, ok := d.storedSummaries[ws]
 	return summary, ok, nil
+}
+
+// WorkspaceActivityOf answers the stored activity, or activityErr.
+func (d *fakeDB) WorkspaceActivityOf(_ context.Context, ws ids.WorkspaceID) (string, bool, error) {
+	if d.activityErr != nil {
+		return "", false, d.activityErr
+	}
+	activity, ok := d.storedActivities[ws]
+	return activity, ok, nil
 }
 
 // RequestSignIn records the workspace a sign-in was requested for.

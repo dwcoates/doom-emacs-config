@@ -3394,6 +3394,74 @@ func TestSetWorkspaceSummaryMapsAnInvalidSummary(t *testing.T) {
 	}
 }
 
+// ---- SetWorkspaceActivity --------------------------------------------------
+
+// TestSetWorkspaceActivityHandsTheActivityToTheVerb pins the activity
+// reaching the verb, and the verb's answer coming back as the success.
+func TestSetWorkspaceActivityHandsTheActivityToTheVerb(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	resp, err := h.Client.SetWorkspaceActivity(context.Background(),
+		connect.NewRequest(&agentreplv1.SetWorkspaceActivityRequest{Workspace: ref(), Activity: "Fixed the footer."}))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SetWorkspaceActivity: %v", err)
+	}
+	if got := resp.Msg.GetSuccess().GetActivity(); got != "Fixed the footer." {
+		t.Fatalf("result = %v, want success naming the activity", resp.Msg.GetResult())
+	}
+	if !slices.Equal(h.Verbs.activities, []string{"Fixed the footer."}) {
+		t.Fatalf("activities = %+v, want the one handed", h.Verbs.activities)
+	}
+}
+
+// TestSetWorkspaceActivityRefusesAnUnknownWorkspace pins the
+// unknown_workspace arm, with no verb reached.
+func TestSetWorkspaceActivityRefusesAnUnknownWorkspace(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	resp, err := h.Client.SetWorkspaceActivity(context.Background(),
+		connect.NewRequest(&agentreplv1.SetWorkspaceActivityRequest{Workspace: &workspacev1.WorkspaceRef{Id: "ws-nope"}, Activity: "Fixed the footer."}))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SetWorkspaceActivity: %v", err)
+	}
+	if resp.Msg.GetError().GetUnknownWorkspace() == nil {
+		t.Fatalf("result = %v, want unknown_workspace", resp.Msg.GetResult())
+	}
+	if len(h.Verbs.activities) != 0 {
+		t.Fatalf("activities = %+v, want none for an unknown workspace", h.Verbs.activities)
+	}
+}
+
+// TestSetWorkspaceActivityMapsAnInvalidActivity pins the verb's
+// invalid_activity refusal reaching its arm, with the text and the reason.
+func TestSetWorkspaceActivityMapsAnInvalidActivity(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.Verbs.setActivityErr = &workspace.Refusal{Arm: workspace.ArmInvalidActivity, Reason: "two sentences",
+		Fields: map[string]any{"activity": "Fixed it. Then that.", "reason": "an activity is one sentence"}}
+
+	// Act
+	resp, err := h.Client.SetWorkspaceActivity(context.Background(),
+		connect.NewRequest(&agentreplv1.SetWorkspaceActivityRequest{Workspace: ref(), Activity: "Fixed it. Then that."}))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SetWorkspaceActivity: %v", err)
+	}
+	got := resp.Msg.GetError().GetInvalidActivity()
+	if got.GetActivity() != "Fixed it. Then that." || got.GetReason() != "an activity is one sentence" {
+		t.Fatalf("result = %v, want invalid_activity with its evidence", resp.Msg.GetResult())
+	}
+}
+
 // ---- SetWorkspaceName ------------------------------------------------------
 
 // TestSetWorkspaceNameHandsTheNameToTheVerb pins the requested name reaching
