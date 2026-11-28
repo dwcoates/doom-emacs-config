@@ -495,3 +495,36 @@ func TestNewRefusesAMonitorWithNoWallClock(t *testing.T) {
 	// Act
 	New(context.Background(), Deps{Log: dlog.NewTestLogger(), Probe: &scriptedProbe{}, After: newBeat().After})
 }
+
+func TestStanding(t *testing.T) {
+	tests := []struct {
+		name         string
+		arrange      func(t *testing.T, m *Monitor)
+		wantDown     bool
+		wantEvidence Evidence
+	}{
+		{name: "the network up", arrange: func(*testing.T, *Monitor) {}},
+		{name: "a network fault open", arrange: func(_ *testing.T, m *Monitor) { m.FaultOpened("ws-1", networkFault("f-1")) }, wantDown: true, wantEvidence: EvidenceFaultOpen},
+		{name: "an observed outage", arrange: func(t *testing.T, m *Monitor) {
+			t.Helper()
+			m.Classify(context.Background(), "getaddrinfo ENOTFOUND api.anthropic.com")
+		}, wantDown: true, wantEvidence: EvidenceOutageStanding},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			life, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			m := New(life, Deps{Log: dlog.NewTestLogger(), Probe: &scriptedProbe{answers: []probeStep{unreachable}}, After: newBeat().After, Now: clocktest.New(t0).Now})
+			tt.arrange(t, m)
+
+			// Act
+			verdict, down := m.Standing()
+
+			// Assert
+			if down != tt.wantDown || verdict.Evidence != tt.wantEvidence || verdict.Network != tt.wantDown {
+				t.Fatalf("Standing = %+v, %v, want down=%v evidence=%q", verdict, down, tt.wantDown, tt.wantEvidence)
+			}
+		})
+	}
+}

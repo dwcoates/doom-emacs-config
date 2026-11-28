@@ -120,6 +120,84 @@ func TestANamingCallTheNetworkBlockedHoldsTheCreate(t *testing.T) {
 	}
 }
 
+func TestACreateAskedDuringAStandingOutageIsHeldBeforeAnyNamingCall(t *testing.T) {
+	// Arrange: the outage stands before the create is asked for.
+	f, spec := heldCreateFixture(t)
+	f.network.outage(netstate.EvidenceOutageStanding)
+
+	// Act
+	wait, rec := holdCreate(t, f, spec, "op-1")
+
+	// Assert: held durably with the standing outage as evidence, and nothing
+	// was sent to the network or classified.
+	if wait.Evidence != netstate.EvidenceOutageStanding || wait.ID == "" {
+		t.Fatalf("wait = %+v, want a pending ref over the standing outage", wait)
+	}
+	if waiting, _, _ := rec.snapshot(); !slices.Equal(waiting, []PendingCreateID{wait.ID}) {
+		t.Fatalf("op told waiting %v, want %v", waiting, wait.ID)
+	}
+	if held := f.db.heldCreates(); len(held) != 1 || held[0].ID != string(wait.ID) {
+		t.Fatalf("held rows = %+v, want one for %s", held, wait.ID)
+	}
+	if len(f.headless.calls) != 0 {
+		t.Fatalf("naming calls = %d, want none during a standing outage", len(f.headless.calls))
+	}
+	if got := f.network.classifications(); len(got) != 0 {
+		t.Fatalf("classified %v, want nothing asked of the network", got)
+	}
+	if reportsMade(f) != 0 {
+		t.Fatalf("a held create was reported to the main worktree: %+v", f.queue.submissions)
+	}
+}
+
+func TestACreateHeldBeforeTheNamingCallResumesWhenTheNetworkIsRestored(t *testing.T) {
+	// Arrange
+	f, spec := heldCreateFixture(t)
+	f.network.outage(netstate.EvidenceOutageStanding)
+	script(f, headlessAnswer{text: FixtureMintedName})
+	_, rec := holdCreate(t, f, spec, "op-1")
+
+	// Act
+	f.network.restore()
+	<-rec.ended
+
+	// Assert: created once from the one naming call made after the restore.
+	_, created, failed := rec.snapshot()
+	if len(created) != 1 || len(failed) != 0 {
+		t.Fatalf("op outcome created=%+v failed=%v, want one workspace", created, failed)
+	}
+	if len(f.headless.calls) != 1 {
+		t.Fatalf("naming calls = %d, want the one made after the restore", len(f.headless.calls))
+	}
+	if held := f.db.heldCreates(); len(held) != 0 {
+		t.Fatalf("held rows after the create = %+v, want none", held)
+	}
+}
+
+func TestACreateResumedIntoAnotherOutageIsHeldAgainWithoutACall(t *testing.T) {
+	// Arrange: held, and the outage stands again when the restore signals.
+	f, spec := heldCreateFixture(t)
+	f.network.outage(netstate.EvidenceOutageStanding)
+	rec := &recordingProgress{op: "op-1", ended: make(chan struct{}), held: make(chan PendingCreateID, 4)}
+	spec.Progress = rec
+	if _, err := f.verbs.Create(context.Background(), spec); !IsNetworkWait(err) {
+		t.Fatalf("Create = %v, want it held", err)
+	}
+	first := <-rec.held
+
+	// Act
+	f.network.signalRestored()
+	again := <-rec.held
+
+	// Assert: held again under the same ref, and no call was made.
+	if again != first {
+		t.Fatalf("held again as %s, want %s kept", again, first)
+	}
+	if len(f.headless.calls) != 0 {
+		t.Fatalf("naming calls = %d, want none while the outage stands", len(f.headless.calls))
+	}
+}
+
 func TestANamingFailureTheNetworkDidNotCauseStillRefuses(t *testing.T) {
 	tests := []struct {
 		name           string

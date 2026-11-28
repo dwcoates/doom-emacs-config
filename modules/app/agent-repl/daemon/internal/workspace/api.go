@@ -1082,6 +1082,9 @@ type Network interface {
 	// Classify decides whether a failure whose own account is WORDS was the
 	// network's.
 	Classify(ctx context.Context, words string) netstate.Verdict
+	// Standing answers whether an outage is already standing, without asking
+	// the network anything (netstate.Monitor.Standing).
+	Standing() (netstate.Verdict, bool)
 	// Restored answers the latch closed when the network is next restored.
 	Restored() <-chan struct{}
 }
