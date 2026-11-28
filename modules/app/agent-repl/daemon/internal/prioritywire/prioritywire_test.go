@@ -6,6 +6,7 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/watchkeys"
 	"agent-repld/internal/wsm"
 )
 
@@ -62,5 +63,16 @@ func TestAnUndeclaredLevelFailsHard(t *testing.T) {
 			}()
 			f()
 		})
+	}
+}
+
+// TestTheSpellingsAreWatchkeys pins the one spelling table: the daemon's
+// priority is watchkeys', and its spellings are watchkeys' own.
+func TestTheSpellingsAreWatchkeys(t *testing.T) {
+	for _, p := range []wsm.Priority{wsm.PriorityP05, wsm.PriorityP1, wsm.PriorityP2, wsm.PriorityP3} {
+		var shared watchkeys.Priority = p
+		if Spelled(p) != shared.Spelled() {
+			t.Fatalf("Spelled(%d) = %q, watchkeys spells %q", p, Spelled(p), shared.Spelled())
+		}
 	}
 }

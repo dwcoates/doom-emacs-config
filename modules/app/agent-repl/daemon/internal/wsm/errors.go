@@ -243,9 +243,6 @@ func (p LeasePolicy) String() string {
 // valid reports whether the policy is one of the declared arms.
 func (p LeasePolicy) valid() bool { return p >= PolicyRefuse && p <= PolicyParked }
 
-// valid reports whether the priority is one of the declared arms.
-func (p Priority) valid() bool { return p >= PriorityP05 && p <= PriorityP3 }
-
 // valid reports whether the hold kind is one of the declared arms.
 func (h HoldKind) valid() bool { return h >= HoldShutdown && h <= HoldColdGateAnswered }
 

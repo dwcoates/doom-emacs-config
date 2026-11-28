@@ -166,3 +166,44 @@ func SlackThreadNamed(key SlackThreadKey, url string, thread slacklink.Thread) b
 	named, err := slacklink.ParseThread(url)
 	return err == nil && named.TS == thread.TS
 }
+
+// Priority is a workspace's roster ordering priority: what a workspace is
+// created with, and what a Slack reaction binding gives the workspace its
+// intake forks into. ITS VALUES ARE DURABLE: both sides store them.
+type Priority int
+
+// The priorities, highest first.
+const (
+	PriorityP05 Priority = iota
+	PriorityP1
+	PriorityP2
+	PriorityP3
+)
+
+// Valid reports whether the priority is a declared one.
+func (p Priority) Valid() bool { return p >= PriorityP05 && p <= PriorityP3 }
+
+// prioritySpellings are the command line's, in level order: the one table
+// `-priority` is written and read by.
+var prioritySpellings = map[Priority]string{PriorityP05: "p05", PriorityP1: "p1", PriorityP2: "p2", PriorityP3: "p3"}
+
+// Spelled spells P as `-priority` does. A level no one declares is a defect,
+// and panics.
+func (p Priority) Spelled() string {
+	text, ok := prioritySpellings[p]
+	if !ok {
+		panic(fmt.Sprintf("watchkeys: no priority %d", int(p)))
+	}
+	return text
+}
+
+// ParsePriority reads a `-priority` spelling, false for one that names no
+// level.
+func ParsePriority(text string) (Priority, bool) {
+	for p, spelled := range prioritySpellings {
+		if spelled == text {
+			return p, true
+		}
+	}
+	return 0, false
+}

@@ -222,7 +222,7 @@ func TestUndeclaredArmsAreInvalid(t *testing.T) {
 	}{
 		{name: "lease holder", got: LeaseHolder(99).valid()},
 		{name: "lease policy", got: LeasePolicy(99).valid()},
-		{name: "priority", got: Priority(99).valid()},
+		{name: "priority", got: Priority(99).Valid()},
 		{name: "hold kind", got: HoldKind(99).valid()},
 		{name: "turn close", got: TurnClose(99).valid()},
 		{name: "classification arm", got: ClassificationArm(99).valid()},

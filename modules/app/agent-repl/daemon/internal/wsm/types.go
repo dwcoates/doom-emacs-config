@@ -15,6 +15,7 @@ import (
 
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/watchkeys"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -482,15 +483,15 @@ type RegisterFacts struct {
 }
 
 // Priority is the roster's ordering priority, mirroring
-// agentrepl.v1.WorkspacePriority's arms.
-type Priority int
+// agentrepl.v1.WorkspacePriority's arms (watchkeys).
+type Priority = watchkeys.Priority
 
 // The priority values, highest first.
 const (
-	PriorityP05 Priority = iota
-	PriorityP1
-	PriorityP2
-	PriorityP3
+	PriorityP05 = watchkeys.PriorityP05
+	PriorityP1  = watchkeys.PriorityP1
+	PriorityP2  = watchkeys.PriorityP2
+	PriorityP3  = watchkeys.PriorityP3
 )
 
 // CreationJob is a workspace's lifecycle record from before any session

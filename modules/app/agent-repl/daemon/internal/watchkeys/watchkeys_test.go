@@ -164,3 +164,42 @@ func TestSlackThreadNamedFindsTheRootOrTheLinkedMessage(t *testing.T) {
 		})
 	}
 }
+
+func TestPriorityRoundTripsItsSpelling(t *testing.T) {
+	tests := []struct {
+		priority Priority
+		spelled  string
+	}{
+		{priority: PriorityP05, spelled: "p05"},
+		{priority: PriorityP1, spelled: "p1"},
+		{priority: PriorityP2, spelled: "p2"},
+		{priority: PriorityP3, spelled: "p3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.spelled, func(t *testing.T) {
+			// Act
+			parsed, ok := ParsePriority(tt.spelled)
+
+			// Assert
+			if tt.priority.Spelled() != tt.spelled || !ok || parsed != tt.priority || !tt.priority.Valid() {
+				t.Fatalf("%d spells %q and %q parses to %d, %v; want a round trip", tt.priority, tt.priority.Spelled(), tt.spelled, parsed, ok)
+			}
+		})
+	}
+}
+
+func TestPriorityRefusesAnUndeclaredLevel(t *testing.T) {
+	// Assert
+	if Priority(4).Valid() || Priority(-1).Valid() {
+		t.Fatal("an undeclared level reads as valid")
+	}
+	if _, ok := ParsePriority("p4"); ok {
+		t.Fatal("ParsePriority read an undeclared spelling")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Spelled of an undeclared level did not panic")
+		}
+	}()
+	Priority(4).Spelled()
+}

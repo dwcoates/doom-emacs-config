@@ -193,7 +193,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 	}
 	if priority.Valid {
 		p := Priority(priority.Int64)
-		if !p.valid() {
+		if !p.Valid() {
 			return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "priority", Err: fmt.Errorf("unknown priority %d", priority.Int64)}
 		}
 		ws.Priority = &p
@@ -341,7 +341,7 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 		}
 		var priority any
 		if facts.Priority != nil {
-			if !facts.Priority.valid() {
+			if !facts.Priority.Valid() {
 				return fmt.Errorf("wsm: unknown priority %d", int(*facts.Priority))
 			}
 			priority = int(*facts.Priority)
@@ -1113,7 +1113,7 @@ func (s *store) SetPriority(ctx context.Context, id WorkspaceID, p *Priority) er
 		fields["priority"] = nil
 		return s.setWorkspaceField(ctx, op, "priority", id, nil, fields)
 	}
-	if !p.valid() {
+	if !p.Valid() {
 		err := fmt.Errorf("wsm: unknown priority %d", int(*p))
 		s.log.Error(op, "refused an undeclared priority", withError(fields, err))
 		return err
