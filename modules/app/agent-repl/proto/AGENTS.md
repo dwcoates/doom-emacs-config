@@ -26,6 +26,7 @@ decision there stands unless the new record reopens it by name.
 | `testservice.v1` | `testservice/v1/` | the test service's API: test gate runs started, watched by line and stopped (`service Tests`). The daemon is its only caller, so a daemon deploy never cuts a gate the service runs | daemon, test service |
 | `persistentwifi.v1` | `persistentwifi/v1/` | the persistent-wifi service's API: the mode change and the standing watch (`service PersistentWifi`). The daemon is its only caller | daemon, persistent-wifi service |
 | `login.v1` | `login/v1/` | the Login service's own API: `service Login` (open, send input, close and the terminal watch, all called by the daemon) and its flow watch (`WatchFlows`, which tells the daemon when an account root's login opens and ends). Imports no core package | daemon, login service |
+| `chessboard.v1` | `chessboard/v1/` | the chess board service's API: a feed board's state and its changes, a square click, and the widget bundle's files (`service ChessBoard`). The daemon is its only caller | daemon, chess board service |
 | `workspace.v1` | `workspace/v1/` | a workspace as the daemon identifies it | imported by `agentrepl.v1` and `frontend.v1`; daemon, webapp |
 | `repoconfig.v1` | `repoconfig/v1/` | a repository's lifecycle, the whole of `.agent-repl/lifecycle.yaml` | imported by `agentrepl.v1`; daemon |
 | `testrun.v1` | `testrun/v1/` | what one test run is asked to run and what it reports | imported by `agentrepl.v1`; daemon, test runner |

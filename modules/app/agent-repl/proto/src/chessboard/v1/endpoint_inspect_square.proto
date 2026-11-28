@@ -1,0 +1,62 @@
+// endpoint_inspect_square.proto — InspectSquare: what the engine says about
+// one square of a board's game.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+import "chessboard/v1/board.proto";
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// A square click on a board.
+message InspectSquareRequest {
+  // The board clicked.
+  BoardSession board_session = 1;
+  // The game point the widget shows, as the widget names it.
+  int64 game_point = 2;
+  // The clicked square, as cee-webapp's square enum numbers it.
+  uint32 square = 3;
+}
+
+// The engine's answer for the square.
+message InspectSquareResponse {
+  // The outcome of the click.
+  oneof result {
+    // cee-webapp answered.
+    InspectSquareSuccess success = 1;
+    // The click could not be answered.
+    InspectSquareError error = 2;
+  }
+}
+
+// An answered click.
+message InspectSquareSuccess {
+  // cee-webapp's GetSquareEventsResponse, serialized, relayed untouched for
+  // the widget. The service cannot type it: its schema lives in the
+  // explanation-engine repository, and the widget is its only reader.
+  bytes cee_square_events_response = 1;
+}
+
+// A click that could not be answered.
+message InspectSquareError {
+  // Why it could not.
+  oneof cause {
+    // The board's CEE session no longer holds its game.
+    InspectSquareErrorSessionGone session_gone = 1;
+    // The widget's backend gave no answer.
+    InspectSquareErrorBackendUnreachable backend_unreachable = 2;
+  }
+}
+
+// The session was swept, or another game was loaded into it.
+message InspectSquareErrorSessionGone {
+  // What cee-webapp said.
+  string detail_text = 1;
+}
+
+// cee-webapp could not be started, or did not answer.
+message InspectSquareErrorBackendUnreachable {
+  // What failed.
+  string detail_text = 1;
+}

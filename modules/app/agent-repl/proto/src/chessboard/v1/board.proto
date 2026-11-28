@@ -1,0 +1,84 @@
+// board.proto — what the chess board service and its caller share: which
+// board a message names, and where that board's readying stands.
+//
+// A board is one CEE CLI session and the game loaded in it. The service owns
+// the board's state end to end; the daemon is its only caller, and draws the
+// state into the feed in its own vocabulary.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// ---- The board's identity ----
+
+// The board a message is about: a CEE CLI session and the game loaded in it.
+// The pair is the key of every board the service holds, so two games loaded
+// into one session in turn are two boards.
+message BoardSession {
+  // The CEE CLI daemon's id for the session.
+  string cee_session_id = 1;
+  // The liveness token of the game the board was asked for. A session that
+  // later loads another game no longer holds this one, and the board becomes
+  // unavailable rather than showing the other game.
+  string cee_game_id = 2;
+}
+
+// ---- The board's state ----
+
+// Where a board's readying stands. A board is resolved when it is first asked
+// for and again on every later ask that finds it at rest, so a board asked
+// for after its session has gone is unavailable rather than the last widget
+// it had.
+message BoardState {
+  // The board is in exactly one of these states; the set arm is the state. A
+  // state this schema revision does not name arrives as a BoardState with no
+  // arm set, which a caller treats as a board it cannot draw.
+  oneof state {
+    // The backend is still being made ready, or the game is still loading.
+    BoardStatePreparing preparing = 1;
+    // The board cannot be shown, and the reason says why.
+    BoardStateUnavailable unavailable = 2;
+    // The widget's data has arrived and the board can be mounted.
+    BoardStateReady ready = 3;
+  }
+}
+
+// A board whose readying is under way.
+message BoardStatePreparing {
+  // The step the readying is in, as the reader reads it ("Building the chess
+  // widget…"). Changes as the run moves through its steps.
+  string step_text = 1;
+}
+
+// A board that cannot be shown.
+message BoardStateUnavailable {
+  // One line saying why, as the reader reads it: a missing checkout, a failed
+  // build, a session that no longer holds its game. The full account is in the
+  // service's log.
+  string reason_text = 1;
+}
+
+// A board whose widget data is ready to mount.
+message BoardStateReady {
+  // The widget's data exactly as cee-webapp's GetCeeWebWidget answered it
+  // (chesscom.cee_webapp.v1.GetCeeWebWidgetResponse.widget, serialized). The
+  // service cannot type it: its schema lives in the explanation-engine
+  // repository, whose bindings this module does not import, and the widget
+  // itself is the only reader. It is relayed untouched.
+  bytes cee_web_widget = 1;
+  // The stamp of the widget build the board mounts: a hash of every file the
+  // build read. The bundle files of that build are read through
+  // ReadBundleFile under this stamp, and a stamp the service no longer serves
+  // is refused.
+  string widget_stamp = 2;
+  // The name of the bundle's script file (an ES module exporting
+  // mountCeeWebWidget), for ReadBundleFile.
+  string script_file_name = 3;
+  // The name of the bundle's stylesheet file, for ReadBundleFile.
+  string stylesheet_file_name = 4;
+  // The root game point of the game the session holds, where the widget
+  // starts.
+  int64 root_game_point = 5;
+}

@@ -1,0 +1,23 @@
+// endpoint_watch_changes.proto — WatchChanges: every board whose state
+// changed, as it now stands.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+import "chessboard/v1/board.proto";
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// Opens the change watch. It carries nothing: the changes are every board's.
+message WatchChangesRequest {}
+
+// One board whose state changed.
+message WatchChangesResponse {
+  // The board that changed.
+  BoardSession board_session = 1;
+  // The board's state after the change. The stream is scoped to its
+  // connection and sends nothing at its start, so a caller that reconnects
+  // asks for each board it draws with GetBoard to read its state again.
+  BoardState board_state = 2;
+}

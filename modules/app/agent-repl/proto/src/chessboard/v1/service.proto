@@ -1,0 +1,40 @@
+// service.proto — the chess board service's Connect service: every rpc
+// signature, one endpoint_<rpc>.proto per rpc.
+//
+// THE DAEMON IS THE ONLY CALLER. The chess board service, kept running by the
+// platform's service manager, builds and runs the CEE CLI webapp
+// (cee-webapp), answers a board's widget data and a square click, and holds
+// the widget build the daemon serves to the webapp. It never calls the
+// daemon, so this package declares no host service. The daemon passes the
+// feed's boards and the square clicks through to it, translating each
+// message one to one into its own, and never shows a frontend this package.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+import "chessboard/v1/endpoint_get_board.proto";
+import "chessboard/v1/endpoint_inspect_square.proto";
+import "chessboard/v1/endpoint_read_bundle_file.proto";
+import "chessboard/v1/endpoint_watch_changes.proto";
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+service ChessBoard {
+  // ---- Boards: the state of each board the feed draws ----
+
+  // A board as it stands, started resolving when none is under way.
+  rpc GetBoard(GetBoardRequest) returns (GetBoardResponse);
+
+  // Every board whose state changed, as it now stands. Scoped to its
+  // connection.
+  rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
+
+  // ---- Widget: what the mounted widget asks for ----
+
+  // What the engine says about one square of a board's game.
+  rpc InspectSquare(InspectSquareRequest) returns (InspectSquareResponse);
+
+  // One file of the widget build.
+  rpc ReadBundleFile(ReadBundleFileRequest) returns (ReadBundleFileResponse);
+}

@@ -1,0 +1,57 @@
+// endpoint_read_bundle_file.proto — ReadBundleFile: one file of the widget
+// build, for the daemon to serve to the webapp on its own origin.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// Asks for one file of the widget bundle.
+message ReadBundleFileRequest {
+  // The widget stamp the board named (BoardStateReady.widget_stamp).
+  string widget_stamp = 1;
+  // The file's name, one of the two the board named.
+  string file_name = 2;
+}
+
+// The file, or why it is not served.
+message ReadBundleFileResponse {
+  // The outcome of the ask.
+  oneof result {
+    // The file's bytes.
+    ReadBundleFileSuccess success = 1;
+    // The file is not served.
+    ReadBundleFileError error = 2;
+  }
+}
+
+// A served file.
+message ReadBundleFileSuccess {
+  // The file's bytes, as built.
+  bytes content = 1;
+}
+
+// A file that is not served.
+message ReadBundleFileError {
+  // Why it is not.
+  oneof cause {
+    // Only the build the service last served is answered, and only its two
+    // bundle files: another stamp or name is not served.
+    ReadBundleFileErrorNotServed not_served = 1;
+    // The current build is missing the file on disk.
+    ReadBundleFileErrorMissing missing = 2;
+  }
+}
+
+// The stamp or name is not the current build's.
+message ReadBundleFileErrorNotServed {
+  // The stamp the service currently serves, empty when it has served none.
+  string current_widget_stamp = 1;
+}
+
+// The current build lost a bundle file.
+message ReadBundleFileErrorMissing {
+  // What the read said.
+  string detail_text = 1;
+}
