@@ -204,6 +204,14 @@ func main() { _ = watch.W }'
     write "$root" daemon/internal/watch/watch.go 'package watch
 
 var W = 1'
+    write "$root" daemon/cmd/agent-repl-login/main.go 'package main
+
+import "agentrepl/daemon/internal/loginpty"
+
+func main() { _ = loginpty.L }'
+    write "$root" daemon/internal/loginpty/loginpty.go 'package loginpty
+
+var L = 1'
     write "$root" daemon/internal/merge/merge.go 'package merge
 
 var M = 1'
@@ -298,6 +306,23 @@ test_the_watcher_service_id_is_its_own_closure_and_not_the_daemons() {
         "$root" agent-repl-watcher daemon/internal/watch/watch.go
     assert_edit_effect changes "go: a change in the Watcher service's own command changes its id" \
         "$root" agent-repl-watcher daemon/cmd/agent-repl-watcher/main.go
+}
+
+# THE LOGIN SERVICE IS A COMMAND OF THE DAEMON'S MODULE TOO, and its id is its
+# own package closure: neither the daemon's code nor another service's command
+# redeploys it.
+test_the_login_service_id_is_its_own_closure_and_not_the_daemons() {
+    local root; root="$(new_go_fixture)"
+    assert_edit_effect keeps "go: a change in a daemon package the login service does not import keeps its id" \
+        "$root" agent-repl-login daemon/internal/merge/merge.go
+    assert_edit_effect keeps "go: a change in the daemon's own command keeps the login service's id" \
+        "$root" agent-repl-login daemon/cmd/agent-repld/main.go
+    assert_edit_effect keeps "go: a change in the persistent-wifi service's package keeps the login service's id" \
+        "$root" agent-repl-login daemon/internal/wifi/wifi.go
+    assert_edit_effect changes "go: a change in a package the login service imports changes its id" \
+        "$root" agent-repl-login daemon/internal/loginpty/loginpty.go
+    assert_edit_effect changes "go: a change in the login service's own command changes its id" \
+        "$root" agent-repl-login daemon/cmd/agent-repl-login/main.go
 }
 
 test_go_target_whose_files_cannot_be_listed_has_no_source_set() {
@@ -506,7 +531,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher; do
+    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then
