@@ -79,13 +79,20 @@ func (c *Client) dirs(ctx context.Context) (Dirs, error) {
 	return Dirs{Workspace: func(id string) string { return ws[id] }, Repository: func(id string) string { return repos[id] }}, nil
 }
 
-// translated is the Watcher's answer FROM as its core mirror OUT, every ref
-// given its directory.
-func translated[T protoMessage](ctx context.Context, c *Client, from protoMessage, out T) (T, error) {
-	Translate(from, out)
+// pass is every passthrough's one shape: REQ passed to the Watcher by CALL
+// (the rpc named RPC), and its answer as its core mirror OUT, every ref given
+// its directory. A call the Watcher does not answer is unavailable.
+func pass[Req, WResp any, Resp protoMessage](ctx context.Context, c *Client, rpc string,
+	call func(context.Context, *connect.Request[Req]) (*connect.Response[WResp], error), req *Req, out Resp) (Resp, error) {
+	var none Resp
+	resp, err := call(ctx, connect.NewRequest(req))
+	if err != nil {
+		return none, c.unavailable(rpc, err)
+	}
+	Translate(any(resp.Msg).(protoMessage), out)
 	dirs, err := c.dirs(ctx)
 	if err != nil {
-		return out, fmt.Errorf("watcherpass: read the registry's directories: %w", err)
+		return none, fmt.Errorf("watcherpass: read the registry's directories: %w", err)
 	}
 	FillDirs(out, dirs)
 	return out, nil
@@ -93,164 +100,92 @@ func translated[T protoMessage](ctx context.Context, c *Client, from protoMessag
 
 // SubscribePullRequest passes SubscribePullRequest through.
 func (c *Client) SubscribePullRequest(ctx context.Context, req *watcherv1.SubscribePullRequestRequest) (*agentreplv1.SubscribePullRequestResponse, error) {
-	resp, err := c.rpc.SubscribePullRequest(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("SubscribePullRequest", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.SubscribePullRequestResponse{})
+	return pass(ctx, c, "SubscribePullRequest", c.rpc.SubscribePullRequest, req, &agentreplv1.SubscribePullRequestResponse{})
 }
 
 // UnsubscribePullRequest passes UnsubscribePullRequest through.
 func (c *Client) UnsubscribePullRequest(ctx context.Context, req *watcherv1.UnsubscribePullRequestRequest) (*agentreplv1.UnsubscribePullRequestResponse, error) {
-	resp, err := c.rpc.UnsubscribePullRequest(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("UnsubscribePullRequest", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.UnsubscribePullRequestResponse{})
+	return pass(ctx, c, "UnsubscribePullRequest", c.rpc.UnsubscribePullRequest, req, &agentreplv1.UnsubscribePullRequestResponse{})
 }
 
 // ListPullRequestSubscriptions passes ListPullRequestSubscriptions through.
 func (c *Client) ListPullRequestSubscriptions(ctx context.Context, req *watcherv1.ListPullRequestSubscriptionsRequest) (*agentreplv1.ListPullRequestSubscriptionsResponse, error) {
-	resp, err := c.rpc.ListPullRequestSubscriptions(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("ListPullRequestSubscriptions", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.ListPullRequestSubscriptionsResponse{})
+	return pass(ctx, c, "ListPullRequestSubscriptions", c.rpc.ListPullRequestSubscriptions, req, &agentreplv1.ListPullRequestSubscriptionsResponse{})
 }
 
 // CommentOnPullRequest passes CommentOnPullRequest through.
 func (c *Client) CommentOnPullRequest(ctx context.Context, req *watcherv1.CommentOnPullRequestRequest) (*agentreplv1.CommentOnPullRequestResponse, error) {
-	resp, err := c.rpc.CommentOnPullRequest(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("CommentOnPullRequest", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.CommentOnPullRequestResponse{})
+	return pass(ctx, c, "CommentOnPullRequest", c.rpc.CommentOnPullRequest, req, &agentreplv1.CommentOnPullRequestResponse{})
 }
 
 // SubscribeGithubMergeQueue passes SubscribeGithubMergeQueue through.
 func (c *Client) SubscribeGithubMergeQueue(ctx context.Context, req *watcherv1.SubscribeGithubMergeQueueRequest) (*agentreplv1.SubscribeGithubMergeQueueResponse, error) {
-	resp, err := c.rpc.SubscribeGithubMergeQueue(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("SubscribeGithubMergeQueue", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.SubscribeGithubMergeQueueResponse{})
+	return pass(ctx, c, "SubscribeGithubMergeQueue", c.rpc.SubscribeGithubMergeQueue, req, &agentreplv1.SubscribeGithubMergeQueueResponse{})
 }
 
 // UnsubscribeGithubMergeQueue passes UnsubscribeGithubMergeQueue through.
 func (c *Client) UnsubscribeGithubMergeQueue(ctx context.Context, req *watcherv1.UnsubscribeGithubMergeQueueRequest) (*agentreplv1.UnsubscribeGithubMergeQueueResponse, error) {
-	resp, err := c.rpc.UnsubscribeGithubMergeQueue(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("UnsubscribeGithubMergeQueue", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.UnsubscribeGithubMergeQueueResponse{})
+	return pass(ctx, c, "UnsubscribeGithubMergeQueue", c.rpc.UnsubscribeGithubMergeQueue, req, &agentreplv1.UnsubscribeGithubMergeQueueResponse{})
 }
 
 // ListGithubMergeQueueSubscriptions passes ListGithubMergeQueueSubscriptions through.
 func (c *Client) ListGithubMergeQueueSubscriptions(ctx context.Context, req *watcherv1.ListGithubMergeQueueSubscriptionsRequest) (*agentreplv1.ListGithubMergeQueueSubscriptionsResponse, error) {
-	resp, err := c.rpc.ListGithubMergeQueueSubscriptions(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("ListGithubMergeQueueSubscriptions", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.ListGithubMergeQueueSubscriptionsResponse{})
+	return pass(ctx, c, "ListGithubMergeQueueSubscriptions", c.rpc.ListGithubMergeQueueSubscriptions, req, &agentreplv1.ListGithubMergeQueueSubscriptionsResponse{})
 }
 
 // SubscribeGithubWorkflowRun passes SubscribeGithubWorkflowRun through.
 func (c *Client) SubscribeGithubWorkflowRun(ctx context.Context, req *watcherv1.SubscribeGithubWorkflowRunRequest) (*agentreplv1.SubscribeGithubWorkflowRunResponse, error) {
-	resp, err := c.rpc.SubscribeGithubWorkflowRun(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("SubscribeGithubWorkflowRun", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.SubscribeGithubWorkflowRunResponse{})
+	return pass(ctx, c, "SubscribeGithubWorkflowRun", c.rpc.SubscribeGithubWorkflowRun, req, &agentreplv1.SubscribeGithubWorkflowRunResponse{})
 }
 
 // UnsubscribeGithubWorkflowRun passes UnsubscribeGithubWorkflowRun through.
 func (c *Client) UnsubscribeGithubWorkflowRun(ctx context.Context, req *watcherv1.UnsubscribeGithubWorkflowRunRequest) (*agentreplv1.UnsubscribeGithubWorkflowRunResponse, error) {
-	resp, err := c.rpc.UnsubscribeGithubWorkflowRun(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("UnsubscribeGithubWorkflowRun", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.UnsubscribeGithubWorkflowRunResponse{})
+	return pass(ctx, c, "UnsubscribeGithubWorkflowRun", c.rpc.UnsubscribeGithubWorkflowRun, req, &agentreplv1.UnsubscribeGithubWorkflowRunResponse{})
 }
 
 // ListGithubWorkflowRunSubscriptions passes ListGithubWorkflowRunSubscriptions through.
 func (c *Client) ListGithubWorkflowRunSubscriptions(ctx context.Context, req *watcherv1.ListGithubWorkflowRunSubscriptionsRequest) (*agentreplv1.ListGithubWorkflowRunSubscriptionsResponse, error) {
-	resp, err := c.rpc.ListGithubWorkflowRunSubscriptions(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("ListGithubWorkflowRunSubscriptions", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.ListGithubWorkflowRunSubscriptionsResponse{})
+	return pass(ctx, c, "ListGithubWorkflowRunSubscriptions", c.rpc.ListGithubWorkflowRunSubscriptions, req, &agentreplv1.ListGithubWorkflowRunSubscriptionsResponse{})
 }
 
 // SubscribeSlackThread passes SubscribeSlackThread through.
 func (c *Client) SubscribeSlackThread(ctx context.Context, req *watcherv1.SubscribeSlackThreadRequest) (*agentreplv1.SubscribeSlackThreadResponse, error) {
-	resp, err := c.rpc.SubscribeSlackThread(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("SubscribeSlackThread", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.SubscribeSlackThreadResponse{})
+	return pass(ctx, c, "SubscribeSlackThread", c.rpc.SubscribeSlackThread, req, &agentreplv1.SubscribeSlackThreadResponse{})
 }
 
 // UnsubscribeSlackThread passes UnsubscribeSlackThread through.
 func (c *Client) UnsubscribeSlackThread(ctx context.Context, req *watcherv1.UnsubscribeSlackThreadRequest) (*agentreplv1.UnsubscribeSlackThreadResponse, error) {
-	resp, err := c.rpc.UnsubscribeSlackThread(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("UnsubscribeSlackThread", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.UnsubscribeSlackThreadResponse{})
+	return pass(ctx, c, "UnsubscribeSlackThread", c.rpc.UnsubscribeSlackThread, req, &agentreplv1.UnsubscribeSlackThreadResponse{})
 }
 
 // SetSlackThreadMode passes SetSlackThreadMode through.
 func (c *Client) SetSlackThreadMode(ctx context.Context, req *watcherv1.SetSlackThreadModeRequest) (*agentreplv1.SetSlackThreadModeResponse, error) {
-	resp, err := c.rpc.SetSlackThreadMode(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("SetSlackThreadMode", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.SetSlackThreadModeResponse{})
+	return pass(ctx, c, "SetSlackThreadMode", c.rpc.SetSlackThreadMode, req, &agentreplv1.SetSlackThreadModeResponse{})
 }
 
 // ListSlackThreadSubscriptions passes ListSlackThreadSubscriptions through.
 func (c *Client) ListSlackThreadSubscriptions(ctx context.Context, req *watcherv1.ListSlackThreadSubscriptionsRequest) (*agentreplv1.ListSlackThreadSubscriptionsResponse, error) {
-	resp, err := c.rpc.ListSlackThreadSubscriptions(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("ListSlackThreadSubscriptions", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.ListSlackThreadSubscriptionsResponse{})
+	return pass(ctx, c, "ListSlackThreadSubscriptions", c.rpc.ListSlackThreadSubscriptions, req, &agentreplv1.ListSlackThreadSubscriptionsResponse{})
 }
 
 // ReadSlackThread passes ReadSlackThread through.
 func (c *Client) ReadSlackThread(ctx context.Context, req *watcherv1.ReadSlackThreadRequest) (*agentreplv1.ReadSlackThreadResponse, error) {
-	resp, err := c.rpc.ReadSlackThread(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("ReadSlackThread", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.ReadSlackThreadResponse{})
+	return pass(ctx, c, "ReadSlackThread", c.rpc.ReadSlackThread, req, &agentreplv1.ReadSlackThreadResponse{})
 }
 
 // PostToSlackThread passes PostToSlackThread through.
 func (c *Client) PostToSlackThread(ctx context.Context, req *watcherv1.PostToSlackThreadRequest) (*agentreplv1.PostToSlackThreadResponse, error) {
-	resp, err := c.rpc.PostToSlackThread(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("PostToSlackThread", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.PostToSlackThreadResponse{})
+	return pass(ctx, c, "PostToSlackThread", c.rpc.PostToSlackThread, req, &agentreplv1.PostToSlackThreadResponse{})
 }
 
 // GetSlackStatus passes GetSlackStatus through.
 func (c *Client) GetSlackStatus(ctx context.Context, req *watcherv1.GetSlackStatusRequest) (*agentreplv1.GetSlackStatusResponse, error) {
-	resp, err := c.rpc.GetSlackStatus(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("GetSlackStatus", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.GetSlackStatusResponse{})
+	return pass(ctx, c, "GetSlackStatus", c.rpc.GetSlackStatus, req, &agentreplv1.GetSlackStatusResponse{})
 }
 
 // UpdateSlackReactionSettings passes UpdateSlackReactionSettings through.
 func (c *Client) UpdateSlackReactionSettings(ctx context.Context, req *watcherv1.UpdateSlackReactionSettingsRequest) (*agentreplv1.UpdateSlackReactionSettingsResponse, error) {
-	resp, err := c.rpc.UpdateSlackReactionSettings(ctx, connect.NewRequest(req))
-	if err != nil {
-		return nil, c.unavailable("UpdateSlackReactionSettings", err)
-	}
-	return translated(ctx, c, resp.Msg, &agentreplv1.UpdateSlackReactionSettingsResponse{})
+	return pass(ctx, c, "UpdateSlackReactionSettings", c.rpc.UpdateSlackReactionSettings, req, &agentreplv1.UpdateSlackReactionSettingsResponse{})
 }
 
 // ReconcileFollows wakes the Watcher to derive the follows from the daemon's
