@@ -154,17 +154,17 @@ func run(o options) (err error) {
 	var result error
 	select {
 	case sig := <-sigc:
-		log.Info(op, "received a termination signal", dlog.Context{"signal": sig.String()})
+		log.Info(op, "the login service received a termination signal", dlog.Context{"signal": sig.String()})
 	case err := <-serveErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "serving ended on a failure", dlog.Context{"cause": err.Error()})
+			log.Error(op, "the login service stopped serving on a failure", dlog.Context{"cause": err.Error()})
 			result = err
 		}
 	}
 	drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
 	defer cancel()
 	if err := srv.Shutdown(drain); err != nil {
-		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
+		log.Error(op, "the login service could not drain its in-flight requests", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
 		result = errors.Join(result, err)
 	}
 	// A login pty is never worth surviving the process that owns it.
@@ -184,27 +184,27 @@ func listen(o options, log dlog.Logger) (net.Listener, error) {
 		defer func() { _ = file.Close() }()
 		ln, err := net.FileListener(file)
 		if err != nil {
-			log.Error(op, "the inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
+			log.Error(op, "the login service's inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-login: --listen-fd %d: %w", o.listenFD, err)
 		}
-		log.Info(op, "serving on the inherited listener", dlog.Context{"fd": o.listenFD})
+		log.Info(op, "the login service serves on the inherited listener", dlog.Context{"fd": o.listenFD})
 		return ln, nil
 	case o.holder != "":
 		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
 		if err != nil {
-			log.Error(op, "the service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
+			log.Error(op, "the login service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
 				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-login: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
 		}
-		log.Info(op, "took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
+		log.Info(op, "the login service took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
 		return ln, nil
 	default:
 		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
 		if err != nil {
-			log.Error(op, "binding the service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
+			log.Error(op, "the login service could not bind its socket", dlog.Context{"socket": o.socket, "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-login: bind %s: %w", o.socket, err)
 		}
-		log.Info(op, "serving on its own socket", dlog.Context{"socket": o.socket})
+		log.Info(op, "the login service serves on its own socket", dlog.Context{"socket": o.socket})
 		return ln, nil
 	}
 }
@@ -216,19 +216,19 @@ func announceBuild(log dlog.Logger, getenv func(string) string) {
 	const op = "login.service.buildreport"
 	report, err := buildreport.Self()
 	if err != nil {
-		log.Error(op, "the service could not determine its own build", dlog.Context{"cause": err.Error()})
+		log.Error(op, "the login service could not determine its own build", dlog.Context{"cause": err.Error()})
 		return
 	}
 	dir, err := buildreport.ResolveDir(getenv)
 	if err != nil {
-		log.Error(op, "the service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
+		log.Error(op, "the login service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
 		return
 	}
 	if err := buildreport.Write(dir, buildreport.ServiceLogin, report); err != nil {
-		log.Error(op, "the service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
+		log.Error(op, "the login service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
 		return
 	}
-	log.Info(op, "the service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceLogin)})
+	log.Info(op, "the login service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceLogin)})
 }
 
 // metricsRecord is the service's canonical logger as the metrics surface
