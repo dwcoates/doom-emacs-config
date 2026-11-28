@@ -1,0 +1,53 @@
+// service.proto — the Resource Manager service's Connect services: every rpc
+// signature, one endpoint_<rpc>.proto per rpc.
+//
+// THE PACKAGE IS THE SERVICE'S OWN, BOTH DIRECTIONS, AND IMPORTS NO OTHER
+// PACKAGE (proto/AGENTS.md, "An auxiliary service's protos are its own, and
+// import no core package"). The Resource Manager, kept running by the
+// platform's service manager like the persistent-wifi service, owns the
+// machine's resource measures and sweeps: the process and web-content
+// collectors, the daily storage sweep and the daily worktree reaper. The
+// daemon is the only caller of ResourceManager and passes the agent API's
+// PruneStorage and ReapWorktrees through, translating each message one to one
+// from agentrepl.v1. ResourceManagerHost is the daemon's service to it alone.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+import "resourcemanager/v1/endpoint_close_window.proto";
+import "resourcemanager/v1/endpoint_emacs.proto";
+import "resourcemanager/v1/endpoint_open_window.proto";
+import "resourcemanager/v1/endpoint_prune_storage.proto";
+import "resourcemanager/v1/endpoint_reap_worktrees.proto";
+import "resourcemanager/v1/endpoint_snapshot.proto";
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+// The service the daemon calls.
+service ResourceManager {
+  // The latest process and web-content sample: each process group's physical
+  // footprint and the largest web content process.
+  rpc Snapshot(SnapshotRequest) returns (SnapshotResponse);
+
+  // Run the storage sweep now, or judge one without deleting.
+  rpc PruneStorage(PruneStorageRequest) returns (PruneStorageResponse);
+
+  // Run the landed-worktree reaper now, or judge one, or take closed
+  // workspaces' worktrees without waiting.
+  rpc ReapWorktrees(ReapWorktreesRequest) returns (ReapWorktreesResponse);
+
+  // Open a restart window: the service samples the watched process groups
+  // faster until the window closes or its bound passes.
+  rpc OpenWindow(OpenWindowRequest) returns (OpenWindowResponse);
+
+  // Close a restart window, recording its measure.
+  rpc CloseWindow(CloseWindowRequest) returns (CloseWindowResponse);
+}
+
+// The service the daemon serves to the Resource Manager alone.
+service ResourceManagerHost {
+  // The process id of the Emacs whose daemon watch stands, which the daemon
+  // alone knows.
+  rpc Emacs(EmacsRequest) returns (EmacsResponse);
+}

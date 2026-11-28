@@ -1,0 +1,16 @@
+// endpoint_emacs.proto — Emacs: the host service's one verb.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+message EmacsRequest {}
+
+message EmacsResponse {
+  // Whether an Emacs's daemon watch stands now.
+  bool standing = 1;
+  // Its process id. Meaningful only while standing.
+  int64 pid = 2;
+}

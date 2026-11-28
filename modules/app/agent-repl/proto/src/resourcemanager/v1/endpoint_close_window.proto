@@ -1,0 +1,15 @@
+// endpoint_close_window.proto — CloseWindow: ends a restart window.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+message CloseWindowRequest {
+  // The id OpenWindow named. A window already closed, or past its bound, is
+  // answered as success: the close is idempotent.
+  string window_id = 1;
+}
+
+message CloseWindowResponse {}
