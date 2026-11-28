@@ -114,12 +114,8 @@ func (s *store) RetireParkInRemoteControl(ctx context.Context, id WorkspaceID) (
 		if err != nil {
 			return err
 		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		retired = n > 0
-		return nil
+		retired, err = touchedRow(res)
+		return err
 	})
 	if err != nil {
 		return false, err
