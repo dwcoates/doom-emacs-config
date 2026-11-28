@@ -230,3 +230,13 @@ Its brief names this file, and it is the mediator's to write.
   (`how: follows`) whose base is a row the replay did not draw (2026-11-27,
   endings keyed on the live newest response because `restateAnswers`'
   restatements overwrote `replayTail`; fixed by `wsState.replayDrew`).
+- A `daemon.wsm.standing` ERROR "both parked and in remote control" at a
+  handover, with `daemon.lifecycle.registry` and `daemon.rollout.bring_up`
+  errors for the same workspace, is the outgoing build writing to the shared
+  store after the successor's layout migration repaired it: a migration covers
+  only what was written before this build opened the store, and the
+  predecessor writes until it exits. Any repair migration of data an older
+  build still writes needs the same repair where this build takes the record
+  over (2026-11-28, parks of remote-control workspaces; fixed by
+  `wsm.RetireParkInRemoteControl` at `Fleet.start` and
+  `wsm.RetireParksInRemoteControl` at the takeover).

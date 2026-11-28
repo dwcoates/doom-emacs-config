@@ -156,6 +156,16 @@ workspace holds exactly the one its remote-control mode names:
   control is on). Turning the mode on swaps the remote lifecycle in, retires a
   park in the same transaction, and starts the shim; turning it off swaps the
   ordinary one back.
+- **A park an earlier build recorded** for a workspace in remote control is
+  retired, never read as a standing. Layout migration 227
+  (`retire_parks_in_remote_control`) retires the ones written before this
+  build opened the store. The outgoing build keeps writing to the shared store
+  until it exits, and its drain can park a workspace in remote control after
+  the migration ran (2026-11-28 01:09), so this build also retires such a park
+  where it takes the record over: at the workspace's session start
+  (`wsm.RetireParkInRemoteControl`, in `workspace.Fleet.start`, before the
+  lifecycle is read) and at the takeover (`wsm.RetireParksInRemoteControl`,
+  first in `rollout`'s orphan pass).
 - **The prompt queue, the shim client and the store** stay shared beneath both.
 
 The cost of one idle CLI process per remote-control workspace is accepted.

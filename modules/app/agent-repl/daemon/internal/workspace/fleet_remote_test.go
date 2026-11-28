@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -337,5 +338,73 @@ func TestAStartOfAWorkspaceWhoseLifecycleCannotBeDecidedIsRefused(t *testing.T) 
 	}
 	if len(f.client.requests) != 0 {
 		t.Fatalf("starts = %d, want none on an undecided lifecycle", len(f.client.requests))
+	}
+}
+
+// parkedByAnEarlierBuild records the park an older build's drain wrote for WS
+// past the one entry that now refuses it for a workspace in remote control.
+func parkedByAnEarlierBuild(f *fleetFixture, ws ids.WorkspaceID) {
+	park := wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: "idle", At: fixedNow}
+	session := f.db.sessions[ws]
+	session.Terminal = &park
+	f.db.sessions[ws] = session
+	f.db.terminals[ws] = park
+}
+
+func TestAStartOfAWorkspaceInRemoteControlRetiresAParkAnEarlierBuildRecorded(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	inRemoteControl(f, ws)
+	parkedByAnEarlierBuild(f, ws)
+
+	// Act
+	err := f.fleet.Start(context.Background(), ws)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Start = %v, want the session up", err)
+	}
+	if len(f.db.retireParks) == 0 || f.db.retireParks[0] != (retireParkCall{ws: ws}) {
+		t.Fatalf("retires = %+v, want the park retired before any read of the remote-control mode", f.db.retireParks)
+	}
+	standing, err := f.db.Standing(context.Background(), ws)
+	if err != nil {
+		t.Fatalf("Standing = %v, want the park retired", err)
+	}
+	if _, ok := standing.(wsm.StandingLiveRemote); !ok {
+		t.Fatalf("standing = %v, want live_remote", standing)
+	}
+	if len(f.client.requests) != 1 {
+		t.Fatalf("starts = %d, want the session started through the shim", len(f.client.requests))
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{
+		Level: dlog.LevelInfo, Operation: opBringUp,
+		Message: "the start retired the park an earlier build recorded; a workspace in remote control never parks",
+	}); !ok {
+		t.Fatalf("records = %+v, want the retire recorded", f.log.logger.Records())
+	}
+}
+
+func TestAStartWhoseParkRetireFailsIsRefused(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	inRemoteControl(f, ws)
+	parkedByAnEarlierBuild(f, ws)
+	f.db.retireParkErr = errFake
+
+	// Act
+	err := f.fleet.Start(context.Background(), ws)
+
+	// Assert
+	if !errors.Is(err, errFake) {
+		t.Fatalf("Start = %v, want the store's error surfaced", err)
+	}
+	if want := `start session for "` + string(ws) + `": `; err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("Start = %v, want it wrapped as %q", err, want)
+	}
+	if len(f.client.requests) != 0 {
+		t.Fatalf("starts = %d, want none when the park could not be retired", len(f.client.requests))
 	}
 }
