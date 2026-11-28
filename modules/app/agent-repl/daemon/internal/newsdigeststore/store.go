@@ -507,7 +507,7 @@ func (s *Store) ImportFromDaemon(ctx context.Context, daemonPath string) (bool, 
 	fields := dlog.Context{"daemon_db": daemonPath}
 	own, err := s.State(ctx)
 	if err != nil {
-		s.log.Error(opImport, "the service's own state could not be read before the import", withCause(fields, err))
+		s.log.Error(opImport, "the service's own state could not be read before the import", dlog.WithCause(fields, err))
 		return false, err
 	}
 	if !own.LastRunEnd.IsZero() {
@@ -518,18 +518,18 @@ func (s *Store) ImportFromDaemon(ctx context.Context, daemonPath string) (bool, 
 		s.log.Debug(opImport, "the daemon has no database; nothing to import", fields)
 		return false, nil
 	} else if err != nil {
-		s.log.Error(opImport, "the daemon's database could not be inspected", withCause(fields, err))
+		s.log.Error(opImport, "the daemon's database could not be inspected", dlog.WithCause(fields, err))
 		return false, err
 	}
 	src, err := sql.Open("sqlite", "file:"+daemonPath+"?mode=ro&_pragma=busy_timeout(5000)")
 	if err != nil {
-		s.log.Error(opImport, "the daemon's database could not be opened read-only", withCause(fields, err))
+		s.log.Error(opImport, "the daemon's database could not be opened read-only", dlog.WithCause(fields, err))
 		return false, err
 	}
 	defer src.Close()
 	state, items, err := readDaemon(ctx, src)
 	if err != nil {
-		s.log.Error(opImport, "the daemon's news digest state could not be read", withCause(fields, err))
+		s.log.Error(opImport, "the daemon's news digest state could not be read", dlog.WithCause(fields, err))
 		return false, err
 	}
 	if state.LastRunEnd.IsZero() {
@@ -538,7 +538,7 @@ func (s *Store) ImportFromDaemon(ctx context.Context, daemonPath string) (bool, 
 	}
 	err = s.tx(ctx, func(tx *sql.Tx) error { return writeImported(ctx, tx, state, items) })
 	if err != nil {
-		s.log.Error(opImport, "the daemon's news digest state could not be imported", withCause(fields, err))
+		s.log.Error(opImport, "the daemon's news digest state could not be imported", dlog.WithCause(fields, err))
 		return false, err
 	}
 	fields["last_run_end"] = state.LastRunEnd.Format(time.RFC3339)
@@ -547,15 +547,6 @@ func (s *Store) ImportFromDaemon(ctx context.Context, daemonPath string) (bool, 
 	fields["items"] = len(items)
 	s.log.Info(opImport, "imported the news digest state the daemon kept before the service existed", fields)
 	return true, nil
-}
-
-func withCause(fields dlog.Context, err error) dlog.Context {
-	out := dlog.Context{}
-	for k, v := range fields {
-		out[k] = v
-	}
-	out["cause"] = err.Error()
-	return out
 }
 
 type importedItem struct {

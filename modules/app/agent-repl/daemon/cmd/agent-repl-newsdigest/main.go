@@ -195,7 +195,7 @@ func run(o options) (err error) {
 	var result error
 	select {
 	case sig := <-sigc:
-		log.Info(op, "received a termination signal", dlog.Context{"signal": sig.String()})
+		log.Info(op, "the news digest service received a termination signal", dlog.Context{"signal": sig.String()})
 	case err := <-loopDone:
 		if err != nil && !errors.Is(err, context.Canceled) {
 			log.Error(op, "the digest schedule ended on a failure", dlog.Context{"cause": err.Error()})
@@ -203,7 +203,7 @@ func run(o options) (err error) {
 		}
 	case err := <-serveErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "serving ended on a failure", dlog.Context{"cause": err.Error()})
+			log.Error(op, "news digest serving ended on a failure", dlog.Context{"cause": err.Error()})
 			result = err
 		}
 	}
@@ -214,7 +214,7 @@ func run(o options) (err error) {
 	defer cancel()
 	began := time.Now()
 	if err := srv.Shutdown(drain); err != nil {
-		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
+		log.Error(op, "draining the news digest service's in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
 		result = errors.Join(result, err)
 	}
 	drained := time.Since(began)
@@ -225,7 +225,7 @@ func run(o options) (err error) {
 		log.Error(op, "the digest schedule did not end within its bound", dlog.Context{"bound": stopGrace.String()})
 		result = errors.Join(result, errors.New("agent-repl-newsdigest: the schedule did not end in time"))
 	}
-	log.Info(op, "the service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loop_us": time.Since(began).Microseconds()})
+	log.Info(op, "the news digest service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loop_us": time.Since(began).Microseconds()})
 	return result
 }
 
@@ -314,27 +314,27 @@ func listen(o options, log dlog.Logger) (net.Listener, error) {
 		defer func() { _ = file.Close() }()
 		ln, err := net.FileListener(file)
 		if err != nil {
-			log.Error(op, "the inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
+			log.Error(op, "the news digest service's inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-newsdigest: --listen-fd %d: %w", o.listenFD, err)
 		}
-		log.Info(op, "serving on the inherited listener", dlog.Context{"fd": o.listenFD})
+		log.Info(op, "serving the news digest on the inherited listener", dlog.Context{"fd": o.listenFD})
 		return ln, nil
 	case o.holder != "":
 		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
 		if err != nil {
-			log.Error(op, "the service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
+			log.Error(op, "the news digest service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
 				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-newsdigest: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
 		}
-		log.Info(op, "took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
+		log.Info(op, "the news digest service took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
 		return ln, nil
 	default:
 		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
 		if err != nil {
-			log.Error(op, "binding the service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
+			log.Error(op, "binding the news digest service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
 			return nil, fmt.Errorf("agent-repl-newsdigest: bind %s: %w", o.socket, err)
 		}
-		log.Info(op, "serving on its own socket", dlog.Context{"socket": o.socket})
+		log.Info(op, "serving the news digest on its own socket", dlog.Context{"socket": o.socket})
 		return ln, nil
 	}
 }
@@ -346,19 +346,19 @@ func announceBuild(log dlog.Logger, getenv func(string) string) {
 	const op = "daemon.newsdigest.service.buildreport"
 	report, err := buildreport.Self()
 	if err != nil {
-		log.Error(op, "the service could not determine its own build", dlog.Context{"cause": err.Error()})
+		log.Error(op, "the news digest service could not determine its own build", dlog.Context{"cause": err.Error()})
 		return
 	}
 	dir, err := buildreport.ResolveDir(getenv)
 	if err != nil {
-		log.Error(op, "the service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
+		log.Error(op, "the news digest service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
 		return
 	}
 	if err := buildreport.Write(dir, buildreport.ServiceNewsDigest, report); err != nil {
-		log.Error(op, "the service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
+		log.Error(op, "the news digest service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
 		return
 	}
-	log.Info(op, "the service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceNewsDigest)})
+	log.Info(op, "the news digest service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceNewsDigest)})
 }
 
 // metricsRecord is the service's canonical logger as the metrics surface

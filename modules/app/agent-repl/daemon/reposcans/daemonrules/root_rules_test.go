@@ -576,8 +576,14 @@ func TestProductionDiagnosticsDoNotBypassDlog(t *testing.T) {
 		{path: "cmd/agent-repl-watcher/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the Watcher service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
 		{path: "cmd/agent-repl-wifi/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the persistent-wifi service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
 		{path: "cmd/agent-repl-wifi/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the persistent-wifi service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
+<<<<<<< HEAD
 		{path: "cmd/agent-repl-login/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the login service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
 		{path: "cmd/agent-repl-login/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the login service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
+=======
+		{path: "cmd/agent-repl-newsdigest/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the news digest service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
+		{path: "cmd/agent-repl-newsdigest/main.go", fn: "main", callee: "fmt.Fprintln", count: 1, reason: "the news digest service's bootstrap: a missing --prompts-dir is refused before any log surface opens, so the refusal can only go to its stderr"},
+		{path: "cmd/agent-repl-newsdigest/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the news digest service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
+>>>>>>> 18c76ea1dc (newsdigest service: its log sites, bootstrap diagnostics and store error fields follow the repository's rule suites)
 		{path: "cmd/agent-repl-wifi/freeze.go", fn: "runThawGuard", callee: "fmt.Fprintf", count: 1, reason: "the thaw-guard verb's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
 		{path: "cmd/agent-repl-chessboard/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the chess board service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
 		{path: "cmd/agent-repl-chessboard/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the chess board service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},

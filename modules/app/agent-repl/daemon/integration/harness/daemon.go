@@ -284,8 +284,8 @@ const NeutralNewsDigestStartDelay = 24 * time.Hour
 // minutes, any test daemon that lives longer -- the e2e suite's shared one --
 // fetches the real sources, which the vendor guard refuses, and logs that no
 // source could be read. A test of the digest drives it through
-// RefreshNewsDigest and sets its own knobs through ExtraEnv, which StartDaemon
-// appends after this.
+// RefreshNewsDigest and sets its own knobs through ExtraEnv, which the service's
+// start appends after this (newsdigestservice.go).
 func HostNeutralNewsDigestEnv() []string {
 	return []string{newsdigest.EnvStartDelay + "=" + NeutralNewsDigestStartDelay.String()}
 }
