@@ -197,3 +197,32 @@ func TestPersistentWifiChipDrawsAnUnreachableServiceAsUnreadWithItsCause(t *test
 		t.Fatalf("tooltip = %q, want %q", got, want)
 	}
 }
+
+func TestPersistentWifiChipNamesTheACHoldInItsTooltip(t *testing.T) {
+	cases := []struct {
+		name     string
+		storedOn bool
+		want     string
+	}{
+		{"stored on", true, "Closing laptop lid disables agents. Held on by AC power."},
+		{"stored off", false, "Closing laptop lid disables agents. Held on by AC power: your choice of off applies on battery."},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			state := wifiState("joined", "on", nil)
+			state.AcHold = &agentreplv1.PersistentWifiAcHold{StoredOn: tc.storedOn}
+
+			// Act
+			chip := persistentWifiChip(state)
+
+			// Assert
+			if got := chip.GetTooltip().GetText(); got != tc.want {
+				t.Fatalf("tooltip = %q, want %q", got, tc.want)
+			}
+			if chip.GetOn() == nil {
+				t.Fatal("the chip's mode is not on while AC holds it")
+			}
+		})
+	}
+}

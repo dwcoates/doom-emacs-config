@@ -83,6 +83,21 @@ message PersistentWifiState {
   // watch of the service ends, and from its own start until the service first
   // answers; the service's next standing replaces it.
   optional PersistentWifiServiceUnreachable service_unreachable = 11;
+  // The machine draws AC power, which forces the mode on whatever the user's
+  // stored choice is (owner ruling, 2026-11-27: a closed lid on AC power must
+  // never reach clamshell sleep). SET exactly while the power source is heard
+  // as AC, and then `on` stands because of it: the effective mode is AC OR
+  // the stored choice, derived in one place. UNSET on battery, where the
+  // stored choice alone decides, and while the power source is not heard.
+  optional PersistentWifiAcHold ac_hold = 12;
+}
+
+// AC power holds the persistent-wifi mode on.
+message PersistentWifiAcHold {
+  // The user's stored choice, which is not overwritten by AC power and applies
+  // again on battery. False means the mode will turn off when the machine
+  // leaves AC power.
+  bool stored_on = 1;
 }
 
 // The persistent-wifi service cannot be reached, and why.

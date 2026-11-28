@@ -189,6 +189,7 @@ func run(o options) (err error) {
 		Freezer:        freezer,
 		Telemetry:      telemetry,
 		EnergyRecord:   energyRecord(o.layout.Dir()),
+		StoredMode:     storedMode(o.layout.Dir()),
 	})
 	if err != nil {
 		return fmt.Errorf("agent-repl-wifi: build the persistent-wifi controller: %w", err)

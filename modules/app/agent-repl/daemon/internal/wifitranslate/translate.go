@@ -213,6 +213,9 @@ func StateFromService(s *persistentwifiv1.PersistentWifiState) (*agentreplv1.Per
 	if s.ServiceUnreachable != nil {
 		out.ServiceUnreachable = &agentreplv1.PersistentWifiServiceUnreachable{Detail: s.ServiceUnreachable.GetDetail()}
 	}
+	if s.AcHold != nil {
+		out.AcHold = &agentreplv1.PersistentWifiAcHold{StoredOn: s.AcHold.GetStoredOn()}
+	}
 	return out, nil
 }
 

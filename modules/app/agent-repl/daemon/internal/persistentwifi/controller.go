@@ -67,6 +67,9 @@ type Deps struct {
 	// EnergyRecord keeps the energy mode the quiet state recorded on
 	// entering it, for its restore (energy.go). REQUIRED.
 	EnergyRecord EnergyStore
+	// StoredMode keeps the user's own mode choice, which AC power forces the
+	// host's mode over without overwriting (effectiveMode). REQUIRED.
+	StoredMode StoredModeStore
 	// ScanDir is where the Wi-Fi helper writes each scan's answer
 	// (scanWifi); the system temporary directory when empty.
 	ScanDir string
@@ -89,6 +92,7 @@ type Controller struct {
 	freezer     AppFreezer
 	telemetry   QuietTelemetry
 	energyStore EnergyStore
+	modeStore   StoredModeStore
 	topic       publish.Topic[*persistentwifiv1.PersistentWifiState]
 
 	mu sync.Mutex
@@ -134,6 +138,10 @@ type Controller struct {
 	// powerSource is the power source as last heard (WatchPowerSource), or
 	// why it is not heard.
 	powerSource powerSourceFact
+	// storedOn is the user's own mode choice (effectiveMode); storedKnown is
+	// whether one is held at all, which only a boot that could neither load it
+	// nor read the host's mode lacks.
+	storedOn, storedKnown bool
 	// quiet is whether the lid-closed quiet state stands (quiet.go);
 	// displayAsleep whether its display sleep took, and displayCause why the
 	// last sleep failed. What is frozen is the freezer's (Frozen).
@@ -161,6 +169,8 @@ func New(d Deps) (*Controller, error) {
 		return nil, fmt.Errorf("persistentwifi: an application freezer is required")
 	case d.EnergyRecord == nil:
 		return nil, fmt.Errorf("persistentwifi: the store of the recorded energy mode is required")
+	case d.StoredMode == nil:
+		return nil, fmt.Errorf("persistentwifi: the store of the user's mode choice is required")
 	case d.NetworkChanged == nil:
 		return nil, fmt.Errorf("persistentwifi: the network's change signal is required")
 	case d.PowerChanges == nil:
@@ -175,7 +185,7 @@ func New(d Deps) (*Controller, error) {
 		network: d.NetworkChanged, power: d.PowerChanges,
 		onChange: d.OnChange, log: d.Log,
 		lidWatch: d.Lid, sourceWatch: d.PowerSource, legacy: d.LegacyLidDims, freezer: d.Freezer,
-		telemetry: d.Telemetry, energyStore: d.EnergyRecord,
+		telemetry: d.Telemetry, energyStore: d.EnergyRecord, modeStore: d.StoredMode,
 		scanBound: scanBound, bluetoothBound: bluetoothBound, hotspotJoinBound: hotspotJoinBound,
 	}
 	d.Freezer.OnChange(c.frozenChanged)
@@ -200,7 +210,76 @@ func (c *Controller) Refresh(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.restoreLegacyDimLocked(ctx)
-	c.readLocked(ctx)
+	rd := c.readLocked(ctx)
+	c.loadStoredModeLocked(rd)
+	c.republishLocked()
+}
+
+const opMode = "daemon.persistentwifi.mode"
+
+// loadStoredModeLocked holds the user's stored choice: the kept one, else (a
+// first boot) the host's mode as the first read found it, kept at once. A
+// kept choice that cannot be read is recorded at ERROR and replaced the same
+// way. Caller holds mu.
+func (c *Controller) loadStoredModeLocked(rd reading) {
+	m, ok, err := c.modeStore.Load()
+	if err != nil {
+		c.log.Error(opMode, "the stored persistent wifi mode choice could not be read; the host's mode stands in for it",
+			dlog.Context{"cause": err.Error(), "host_mode": modeArm(rd.state)})
+	}
+	if ok {
+		c.storedOn, c.storedKnown = m.On, true
+		return
+	}
+	observed := modeOf(rd.state)
+	if observed == modeUnknown {
+		return
+	}
+	c.storedOn, c.storedKnown = observed == modeIsOn, true
+	if err := c.modeStore.Save(StoredMode{On: c.storedOn}); err != nil {
+		c.log.Error(opMode, "the persistent wifi mode choice could not be kept", dlog.Context{"on": c.storedOn, "cause": err.Error()})
+	}
+}
+
+// holdModeLocked holds the host's mode to the effective one (effectiveMode)
+// when it differs: AC power forces it on over any stored choice, and the
+// stored choice is applied again once the machine leaves AC power. Each such
+// write is recorded at INFO. A source that is not heard is left alone, and so
+// is a mode that could not be read. Answers the reading after the write.
+// Caller holds mu.
+func (c *Controller) holdModeLocked(ctx context.Context, rd reading, trigger string) reading {
+	observed := modeOf(rd.state)
+	if observed == modeUnknown || !c.storedKnown {
+		return rd
+	}
+	if c.powerSource.kind != powerSourceAC && c.powerSource.kind != powerSourceBattery {
+		return rd
+	}
+	want := effectiveMode(c.powerSource.kind, c.storedOn)
+	if (observed == modeIsOn) == want {
+		return rd
+	}
+	fields := dlog.Context{"trigger": trigger, "power_source": c.powerSource.name(), "stored_on": c.storedOn, "effective_on": want, "lid": c.lid.name()}
+	if err := c.host.SetSleepDisabled(ctx, want); err != nil {
+		fields["cause"] = err.Error()
+		c.log.Error(opMode, "the persistent wifi mode could not be held to its effective state; it is tried again on the next change", fields)
+		return rd
+	}
+	if want {
+		c.log.Info(opMode, "AC power forced persistent wifi mode on over the stored choice", fields)
+	} else {
+		c.log.Info(opMode, "the machine left AC power; the stored persistent wifi mode choice applies again", fields)
+	}
+	return c.readLocked(ctx)
+}
+
+// stampAcHold sets the standing's AC hold from what the controller holds: set
+// exactly while AC power is heard. Caller holds mu.
+func (c *Controller) stampAcHold(state *persistentwifiv1.PersistentWifiState) {
+	state.AcHold = nil
+	if c.powerSource.kind == powerSourceAC {
+		state.AcHold = &persistentwifiv1.PersistentWifiAcHold{StoredOn: c.storedOn}
+	}
 }
 
 // Run re-reads the standing on every change the host reports until ctx ends,
@@ -274,6 +353,7 @@ func (c *Controller) readLocked(ctx context.Context) reading {
 func (c *Controller) publishLocked(state *persistentwifiv1.PersistentWifiState, fields dlog.Context) {
 	c.lid.stamp(state)
 	c.stampQuiet(state)
+	c.stampAcHold(state)
 	if c.last != nil && proto.Equal(c.last, state) {
 		return
 	}
@@ -326,6 +406,9 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 	defer c.mu.Unlock()
 
 	before := c.readLocked(ctx)
+	// on is the user's CHOICE, which is stored; effective is what the host is
+	// held to (effectiveMode), so on AC power a choice of off changes only
+	// what battery will apply.
 	var on bool
 	switch req.GetAction().(type) {
 	case *persistentwifiv1.UpdatePersistentWifiModeRequest_On:
@@ -333,7 +416,7 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 	case *persistentwifiv1.UpdatePersistentWifiModeRequest_Off:
 		on = false
 	case *persistentwifiv1.UpdatePersistentWifiModeRequest_Toggle:
-		if before.modeErr != nil {
+		if !c.storedKnown && before.modeErr != nil {
 			c.log.Error(opUpdate, "a toggle could not read the mode it was to turn over; nothing was changed",
 				dlog.Context{"action": "toggle", "cause": before.modeErr.Error()})
 			return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
@@ -342,28 +425,51 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 				},
 			})
 		}
-		on = before.state.GetOn() == nil
+		if c.storedKnown {
+			on = !c.storedOn
+		} else {
+			on = before.state.GetOn() == nil
+		}
 	default:
 		panic(fmt.Sprintf("persistentwifi: Update was handed an unvalidated action %T", req.GetAction()))
 	}
 
+	effective := effectiveMode(c.powerSource.kind, on)
+	wasStored, wasKnown := c.storedOn, c.storedKnown
+	if err := c.modeStore.Save(StoredMode{On: on}); err != nil {
+		c.log.Error(opUpdate, "the persistent wifi mode choice could not be kept; nothing was changed",
+			dlog.Context{"on": on, "cause": err.Error()})
+		return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
+			Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{
+				PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: "the choice could not be kept: " + err.Error()},
+			},
+		})
+	}
+	c.storedOn, c.storedKnown = on, true
+
 	var hotspotOutcome *persistentwifiv1.UpdatePersistentWifiModeHotspot
 	switch {
 	case c.cfg.Hotspot == "":
-		hotspotOutcome = c.noHotspotConfigured(on)
-	case on:
+		hotspotOutcome = c.noHotspotConfigured(effective)
+	case effective:
 		hotspotOutcome = c.joinHotspot(ctx, before).outcome
 	default:
 		hotspotOutcome = c.leaveHotspot(ctx, before)
 	}
 	if failed := hotspotOutcome.GetFailed(); failed != nil && c.cfg.Hotspot != "" {
 		c.log.Warn(opUpdate, "the hotspot step did not take; the power step runs regardless",
-			dlog.Context{"on": on, "hotspot": failed.GetNetworkName(), "cause": failed.GetDetail()})
+			dlog.Context{"on": effective, "hotspot": failed.GetNetworkName(), "cause": failed.GetDetail()})
 	}
 
-	if err := c.host.SetSleepDisabled(ctx, on); err != nil {
+	if err := c.host.SetSleepDisabled(ctx, effective); err != nil {
 		c.log.Error(opUpdate, "the power settings change was refused; the mode is as it was",
-			dlog.Context{"on": on, "hotspot_outcome": hotspotArm(hotspotOutcome), "cause": err.Error()})
+			dlog.Context{"on": effective, "stored_on": on, "hotspot_outcome": hotspotArm(hotspotOutcome), "cause": err.Error()})
+		c.storedOn, c.storedKnown = wasStored, wasKnown
+		if wasKnown {
+			if err := c.modeStore.Save(StoredMode{On: wasStored}); err != nil {
+				c.log.Error(opUpdate, "the earlier persistent wifi mode choice could not be kept again", dlog.Context{"on": wasStored, "cause": err.Error()})
+			}
+		}
 		c.readLocked(ctx)
 		return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
 			Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{
@@ -376,19 +482,19 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 	// the energy and display steps move only where this change moves the
 	// quiet state (holdQuietLocked), and record their own failures.
 	mode := modeIsOff
-	if on {
+	if effective {
 		mode = modeIsOn
 	}
 	steps := c.holdQuietLocked(ctx, mode, before.energy, "update")
 	display, energy := steps.display, steps.energy
 	if failed := energy.GetFailed(); failed != nil {
 		c.log.Warn(opUpdate, "the energy mode step failed; the mode change stands",
-			dlog.Context{"on": on, "cause": failed.GetDetail()})
+			dlog.Context{"on": effective, "cause": failed.GetDetail()})
 	}
 
 	after := c.readLocked(ctx)
 	c.log.Info(opUpdate, "persistent wifi mode was changed", dlog.Context{
-		"on": on, "hotspot_outcome": hotspotArm(hotspotOutcome),
+		"on": effective, "stored_on": on, "power_source": c.powerSource.name(), "hotspot_outcome": hotspotArm(hotspotOutcome),
 		"energy_mode_outcome": energyModeArm(energy), "display_outcome": displayArm(display),
 		"wifi": wifiArm(after.state), "mode": modeArm(after.state),
 	})
@@ -494,7 +600,7 @@ func (c *Controller) lidHeard(ctx context.Context, lid lidFact) {
 		was := c.lid
 		c.lid = lid
 		return was != lid, dlog.Context{"was": was.name(), "lid": lid.name()}
-	})
+	}, false)
 }
 
 // factHeard takes one state of a heard fact (the lid, the power source): the
@@ -504,7 +610,7 @@ func (c *Controller) lidHeard(ctx context.Context, lid lidFact) {
 // the mode as it is now, not as the last beat left it) and holds the quiet
 // state to it, trigger naming the hold. A state already held is taken again
 // idempotently: the decision depends on states, never on transitions.
-func (c *Controller) factHeard(ctx context.Context, op string, msg logsite.Message, trigger string, take func() (changed bool, fields dlog.Context)) {
+func (c *Controller) factHeard(ctx context.Context, op string, msg logsite.Message, trigger string, take func() (changed bool, fields dlog.Context), holdMode bool) {
 	// THE WAIT FOR THE LOCK IS RECORDED: a fact held behind the lock keeps
 	// the quiet state, and every page view it gates, as it was after the
 	// fact changed (2026-11-13: six minutes behind a failover attempt).
@@ -518,6 +624,9 @@ func (c *Controller) factHeard(ctx context.Context, op string, msg logsite.Messa
 	rd := c.readLocked(ctx)
 	if ctx.Err() != nil {
 		return
+	}
+	if holdMode {
+		rd = c.holdModeLocked(ctx, rd, trigger)
 	}
 	c.holdQuietLocked(ctx, modeOf(rd.state), rd.energy, trigger)
 	c.republishLocked()
@@ -550,5 +659,5 @@ func (c *Controller) powerSourceHeard(ctx context.Context, source powerSourceFac
 		was := c.powerSource
 		c.powerSource = source
 		return was != source, dlog.Context{"was": was.name(), "power_source": source.name(), "lid": c.lid.name(), "quiet": c.quiet}
-	})
+	}, true)
 }

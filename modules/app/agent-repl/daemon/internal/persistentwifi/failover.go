@@ -28,6 +28,11 @@ func (c *Controller) tick(ctx context.Context) {
 		c.mu.Unlock()
 		return
 	}
+	if c.powerSource.kind == powerSourceAC {
+		// AC power holds the mode on: a mode turned off outside agent-repl is
+		// turned on again (holdModeLocked). On battery nothing is enforced.
+		rd = c.holdModeLocked(ctx, rd, "beat")
+	}
 	c.holdEnergyLocked(ctx, rd.energy, "beat")
 	attempt, due := c.failoverDueLocked(ctx, rd)
 	c.mu.Unlock()

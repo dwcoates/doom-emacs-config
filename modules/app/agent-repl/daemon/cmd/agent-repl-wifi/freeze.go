@@ -40,6 +40,12 @@ func energyRecord(stateDir string) persistentwifi.EnergyFileStore {
 	return persistentwifi.EnergyFileStore{Path: filepath.Join(freezeDir(stateDir), persistentwifi.EnergyRecordFile)}
 }
 
+// storedMode is the store of the user's own mode choice, beside the energy
+// mode's record.
+func storedMode(stateDir string) persistentwifi.StoredModeFileStore {
+	return persistentwifi.StoredModeFileStore{Path: filepath.Join(freezeDir(stateDir), persistentwifi.StoredModeFile)}
+}
+
 // The service keeps these for its whole life, so the kernel releases them only
 // at its death: the shared hold on the frozen set's owners file and the write
 // end of its guard's pipe. Neither is ever released by the service.
