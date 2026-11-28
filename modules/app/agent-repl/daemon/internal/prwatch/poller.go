@@ -711,12 +711,11 @@ func (w *Watcher) recordReadFailure(ctx context.Context, op, subject string, err
 	// at INFO when a subscription's failure began and at DEBUG while every
 	// one's stands, so an outage is recorded once per subscription rather
 	// than once per poll.
-	detail := dlog.Context{"subject": subject, "kind": string(f.Kind), "began": len(began), "cause": err.Error()}
 	if len(began) == 0 {
-		w.deps.Log.With(fields).Debug(op, "the {subject} still cannot be read; its subscriptions stay failing", detail)
+		w.deps.Log.With(fields).Debug(op, "the {subject} still cannot be read; its subscriptions stay failing", dlog.Context{"subject": subject, "kind": string(f.Kind), "cause": err.Error()})
 		return
 	}
-	w.deps.Log.With(fields).Info(op, "the {subject} could not be read; its subscriptions are failing, and no subscriber is told", detail)
+	w.deps.Log.With(fields).Info(op, "the {subject} could not be read; its subscriptions are failing, and no subscriber is told", dlog.Context{"subject": subject, "kind": string(f.Kind), "began": len(began), "cause": err.Error()})
 }
 
 // credentialRejectedSentence is the one sentence a subscriber is owed when
