@@ -75,6 +75,9 @@ const (
 	// Watcher is the Watcher service, which follows pull requests, GitHub
 	// merge queues and workflow runs, and Slack threads.
 	Watcher Component = "watcher"
+	// Login is the Login service, which owns the vendor's login terminal per
+	// account root.
+	Login Component = "login"
 	// Launcher is the launcher, Zettel.app, which posts every macOS desktop
 	// banner.
 	Launcher Component = "launcher"

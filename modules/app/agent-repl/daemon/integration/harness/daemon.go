@@ -573,6 +573,10 @@ type Daemon struct {
 	// topbar's mode change passes through, shared by every daemon over its
 	// state root (WifiSocketFor).
 	WifiSocket string
+	// LoginSocket is the socket of the real Login service the daemon's login
+	// verbs pass through to: one per state root, over the fake vendor binary
+	// (loginservice.go).
+	LoginSocket string
 	// Git is the fake git world every scripted `git` answers from.
 	Git *GitWorld
 
@@ -879,8 +883,10 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		Store: opts.ServiceBinaries.Store, Sidecar: opts.ServiceBinaries.Sidecar,
 		Tests: TestServiceBinary(t),
 		Wifi:  WifiServiceBinary(t),
+		Login: LoginServiceBinary(t),
 	})
 	fakeClaude := NewFakeClaude(t, fakeBin)
+	d.LoginSocket = ensureLoginService(t, d, fakeClaude, opts.NoFake)
 	// The scripted `git` goes first on the daemon's PATH, so every git fact the
 	// daemon reads comes out of this test's fixture file and the real binary is
 	// never reached.
@@ -937,6 +943,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		// the state root's that no service serves, so a passed-through call
 		// is answered Unavailable, as a Watcher that is down is.
 		"--watcher-socket", WatcherSocketFor(d.StateDir),
+		"--login-socket", d.LoginSocket,
 		"--prompts-dir", d.PromptsDir,
 		"--default-config-dir", d.DefaultConfigDir,
 		"--multi-repo-config-dir", d.MultiRepoConfigDir,

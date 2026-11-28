@@ -32,6 +32,8 @@ const (
 	WifiLabel = "com.agentrepl.persistent-wifi"
 	// WatcherLabel is the Watcher service.
 	WatcherLabel = "com.agentrepl.watcher"
+	// LoginLabel is the Login service.
+	LoginLabel = "com.agentrepl.login"
 	// LauncherLabel is the launcher's launchd agent.
 	LauncherLabel = "app.zettel.launcher"
 	// RetiredNotifierLabel is the launch agent the launcher replaced. Both
@@ -74,10 +76,13 @@ var (
 	Watcher = Standalone{Component: ComponentWatcher, Label: WatcherLabel, Service: buildreport.ServiceWatcher,
 		Progress: deployprogress.Watcher, Short: "Watcher service", Display: "the Watcher service",
 		Held: true}
+	Login = Standalone{Component: ComponentLogin, Label: LoginLabel, Service: buildreport.ServiceLogin,
+		Progress: deployprogress.Login, Short: "login service", Display: "the login service",
+		Held: true}
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
-var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher}
+var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login}
 
 // restartWith is S's restart through services, in the one shape a deploy's
 // restartOnto and its rollbackRestart take.
@@ -540,7 +545,7 @@ func (r *Restarter) ensureStandaloneInstalled(ctx context.Context, s Standalone,
 
 // ensureStandaloneHolder ensures the socket holder of standalone service S,
 // when S is Held, before anything starts S: its definition takes its socket
-// from the holder: the persistent-wifi and Watcher services.
+// from the holder: the persistent-wifi, Watcher and login services.
 func (r *Restarter) ensureStandaloneHolder(ctx context.Context, s Standalone, fields dlog.Context) error {
 	if !s.Held {
 		return nil

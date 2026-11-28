@@ -627,7 +627,7 @@ ending row, live and on replay.
 | --- | --- | --- |
 | `AGENT_REPL_STATE_DIR` | contract | the one state root shared with Emacs, skills and tests |
 | `AGENT_REPL_FAKE` | contract | the whole stack's fake mode: shims spawn with `--fake` and the classifier is scripted. `--fake` overrides it; the flag can only turn it ON |
-| `AGENT_REPL_FORBID_VENDOR_CALLS` | contract | every REAL vendor exec site refuses (classifier, login pty with the default binary). A SHIM SPAWN IS NOT REFUSED: the shim is our own process and has a fake mode, so the guard FORCES `--fake` on every spawn instead (`shimclient.fakeMode`) and a guarded daemon still creates, forks and prompts workspaces against the scripted SDK |
+| `AGENT_REPL_FORBID_VENDOR_CALLS` | contract | every REAL vendor exec site refuses (classifier, login pty with the default binary, which the Login service runs and guards itself). A SHIM SPAWN IS NOT REFUSED: the shim is our own process and has a fake mode, so the guard FORCES `--fake` on every spawn instead (`shimclient.fakeMode`) and a guarded daemon still creates, forks and prompts workspaces against the scripted SDK |
 | `AGENT_REPL_OWNED=1` | contract | propagated into every shim so vendor hooks recognize our processes |
 | (shim spawn env) | contract | the daemon's OWN environment passed through, with CLAUDE_CONFIG_DIR, AGENT_REPL_OWNED, AGENT_REPL_STATE_DIR, SHIM_BUILD_SHA, AGENT_REPL_SESSION_ID (the HostSessionId, log correlation only), AGENT_REPL_WORKSPACE_DIR (the workspace `here` names from a nested foreign worktree) set/overridden; the store socket rides argv — never a curated allowlist |
 | `AGENT_REPL_STORE_SOCKET` | contract | the store socket (a flag beats it) |
@@ -654,7 +654,7 @@ ending row, live and on replay.
 | `AGENT_REPL_SAY_CMD` | operator/test | the banner speech program's binary (`internal/desktopnotify`, `Speech`); its argv (`-o FILE -- TEXT`, which renders the reading to a temporary AIFF file the chime's player then plays, so `AGENT_REPL_CHIME_CMD` overrides that player too) is unchanged. Unset: `/usr/bin/say` and `/usr/bin/afplay` on macOS; no other platform reads banners aloud, which is recorded once at INFO. A MADE BANNER IS READ ALOUD IF AND ONLY IF the daemon's persistent wifi mode is on AND the lid is heard closed (both from its controller's published standing; an open lid, no lid, or a lid not heard is silent) AND the current audio output is a private listening device (`desktopnotify.PrivateListeningDevice`, owner ruling 2026-11-18: only a kind macOS positively identifies as worn, the built-in headphone jack or a Bluetooth headphones or headset class such as AirPods; every speaker and every unidentifiable output is silent). It is read from the same made edge the chime rings from, so every kind of banner is read alike, after the banner is out; the render is bounded by the text's measured rendering time and the playback by the rendered audio's own length (read from the file's COMM chunk), and a step killed by its bound is recorded as that, naming the step; every decision is recorded at INFO with the condition that decided it (`decided_by`). The integration harness points it at a recorder, so no test speaks |
 | `AGENT_REPL_AUDIO_OUTPUT_CMD` | operator/test | the program the current audio output is read with; its argv (`audio-output`) is unchanged. Unset: this daemon binary's own `audio-output` verb, which prints CoreAudio's default output device, transport, UID and data source as one `audiooutput.Device` line, run as a child bounded at 240ms so a hung CoreAudio call never holds a daemon thread. A failed read is ERROR and the banner is not read aloud. The integration harness points it at a stand-in printing the built-in speakers |
 | `AGENT_REPL_BLUETOOTH_CMD` | operator/test | the program a Bluetooth output's device class is read with; its argv (`SPBluetoothDataType -json`) is unchanged. Unset: `/usr/sbin/system_profiler`, joined to the output on its address, bounded at 240ms. IOBluetooth is not used: a command-line process asking it for a device's class is killed by macOS's privacy check. A failed read is ERROR and the banner is not read aloud; a device the report does not show connected is unidentified, so silent. The integration harness points it at a stand-in printing no device |
-| `AGENT_REPL_CLAUDE_BIN` | test only | the `claude` binary every one of the daemon's OWN calls execs: the login pty, and `internal/headless`'s runs (the classifier's routing question and the workspace naming call). A fake script in tests. Naming it EXPLICITLY is also what makes those spawns legal under `AGENT_REPL_FORBID_VENDOR_CALLS`: the guard refuses only the bare default `claude`, since an explicit path is by definition not a call to the real CLI |
+| `AGENT_REPL_CLAUDE_BIN` | test only | the `claude` binary every one of the daemon's OWN calls execs, and the Login service's login pty (its `--vendor-bin` beats it): the login pty, and `internal/headless`'s runs (the classifier's routing question and the workspace naming call). A fake script in tests. Naming it EXPLICITLY is also what makes those spawns legal under `AGENT_REPL_FORBID_VENDOR_CALLS`: the guard refuses only the bare default `claude`, since an explicit path is by definition not a call to the real CLI |
 | `AGENT_REPL_DEPLOY_BUILDER` | test only | ONE executable a deploy runs as `<exe> --out <staging>` in place of the real build (`make -C proto all`, then `bin/build-frontend.sh --out <staging> <target>` per target). The integration harness's fake stages what runs, a stale component, or a failure (`integration/harness/deploybuild.go`) |
 | `AGENT_REPL_LAUNCHCTL` | operator/test | the launchctl a deploy's store/sidecar restart drives (default: `launchctl` on PATH); the harness points it at a recorder so no test reaches launchd |
 | `AGENT_REPL_LAUNCH_AGENTS_DIR` | operator/test | where the services' plists are installed (default `~/Library/LaunchAgents`); a store restart bootstraps the sidecar back from it |
@@ -814,6 +814,32 @@ so it steers no later return to Emacs.
   connection (`wsm/watcherservice.go`). A link's store wakes the Watcher
   (`ReconcileFollows`), which derives the owned and followed-workspace
   follows from those tables; a lost wake delays a follow by one tick.
+
+## The login terminal is its own service (`cmd/agent-repl-login`, `internal/loginpty`, `internal/loginrpc`, `internal/loginroute`)
+
+- THE DAEMON DOES NOT RUN THE LOGIN PTY. The vendor's login terminal per account
+  root (the pty, its scrollback and its viewers) runs in the Login service,
+  `com.agentrepl.login` (`services/AGENTS.md`), a command of this module, so a
+  daemon restart or deploy never ends a login in progress and a change to the
+  daemon never rebuilds the service. `docs/protobuf-design/login.md` is the
+  record.
+- THE DAEMON IS A PASSTHROUGH. `loginroute.Router` routes a workspace to its
+  account root (the account resolver), and `internal/server/login.go`
+  translates `OpenLogin`, `SendLoginInput`, `CloseLogin` and `WatchLoginTerminal`
+  one to one into `login.v1` calls (`loginrpc.Client`). It holds no login logic,
+  and the mirrored messages are never a consolidation candidate.
+- THE SERVICE'S CLOSURE REACHES NO CORE PROTO: `go list -deps ./cmd/agent-repl-login | grep proto/`
+  shows `login.v1` alone. `internal/loginpty`, `internal/loginrpc` and every
+  package they import stay free of core protos; a core proto in that closure
+  rebuilds the service with every daemon change.
+- THE DAEMON FOLLOWS THE FLOWS; THE SERVICE NEVER CALLS IT. `loginrpc.Client.FollowFlows`
+  (the `login_flows` background loop, after the boot's standalone step) tells
+  `agentreplsession.LoginWatch` each account root's opening and ending, from a
+  standing the service begins every connection with, so a flow lost with a
+  restarted service is told as ended. No event id or journal exists because no
+  event is lost.
+- A SERVICE THAT IS DOWN IS RECORDED, NEVER COVERED. `loginrpc.Client` records a
+  call it could not complete once, at ERROR, and answers it unavailable.
 
 ## A network change is heard, never polled for (`internal/netwatch`)
 
@@ -3712,9 +3738,10 @@ keeps it; only a new Emacs process (`internal/editorinstance`, judged by the
 serving daemon) begins one.
 
 **A login made through agent-repl** is read off the account root, because
-nothing parses the login TUI: the login manager tells its `login.Observer` each
-flow's opening and ending (under its lock, so an ending never precedes its
-opening), and `agentreplsession.LoginWatch` reads the root's `oauthAccount`
+nothing parses the login TUI: the Login service tells the daemon each flow's
+opening and ending (`loginrpc.Client.FollowFlows` from the service's `WatchFlows`,
+whose events are queued in order, so an ending never precedes its opening), and
+`agentreplsession.LoginWatch` reads the root's `oauthAccount`
 block (`account.ReadLoginRecord`) at both. A block that changed is a login the
 flow made, begun at the vendor's own `profileFetchedAt` stamp when it falls
 inside the flow, else when the change was seen; an unchanged block, or a root

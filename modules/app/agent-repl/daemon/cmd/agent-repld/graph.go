@@ -1652,6 +1652,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		WifiTools:      wifiTools,
 		WifiSocket:     p.Opts.wifiSocket,
 		WatcherSocket:  p.Opts.watcherSocket,
+		LoginSocket:    p.Opts.loginSocket,
 		Surfaces:       p.Surfaces,
 		Checkout:       paths.Checkout,
 		WorkConfigRoot: p.Opts.multiRepoConfigDir,

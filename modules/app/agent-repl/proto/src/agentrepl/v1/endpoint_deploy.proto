@@ -91,6 +91,10 @@ enum DeployComponent {
   // requests, GitHub merge queues and workflow runs, and Slack threads, run
   // by the platform's service manager as com.agentrepl.watcher.
   DEPLOY_COMPONENT_WATCHER = 11;
+  // The Login service (daemon/cmd/agent-repl-login), which owns the vendor's
+  // login terminal per account root, run by the platform's service manager
+  // as com.agentrepl.login.
+  DEPLOY_COMPONENT_LOGIN = 12;
 }
 
 // What the deploy decided for one component.

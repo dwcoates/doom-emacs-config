@@ -148,7 +148,7 @@ Two facts this design leans on:
 | facility | what it is | usable for naming? |
 | --- | --- | --- |
 | `daemon/internal/classifier/vendor.go` | the daemon's OWN headless vendor run: `exec.CommandContext(ctx, bin, "-p", "--output-format", "text")` with the composed question on **stdin** so it never rides an argv | **yes — this is the precedent** |
-| `daemon/internal/login/manager.go` | `exec.Command(m.vendorBin, "/login")` on a pty, env `CLAUDE_CONFIG_DIR=<configDir>` (`childEnv`) | no; interactive |
+| `daemon/internal/loginpty/manager.go` | `exec.Command(m.vendorBin, "/login")` on a pty, env `CLAUDE_CONFIG_DIR=<configDir>` (`childEnv`) | no; interactive |
 | `agent-shim/claude/shim/` | the per-session TypeScript shim driving the vendor SDK | no; one process per workspace session, brought up by `Sessions.Start` — a create has no session yet at step 3 |
 | `agent-shim/claude/shim-sidecar/` | reads the vendor's on-disk transcripts (`boottime_*.go`, `cycle.go`) | no; it makes no vendor calls at all |
 | `daemon/internal/account/` | `ConfigDirFor(dir)` routes a workspace path to its config root, `Read` reports the signed-in email, `FindTranscript`/`PortTranscript` locate and copy transcripts | supplies the account, not the call |

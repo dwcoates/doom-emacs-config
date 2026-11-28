@@ -46,6 +46,8 @@ const (
 	ServicePersistentWifi = "persistent-wifi service"
 	// ServiceWatcher is the Watcher service.
 	ServiceWatcher  = "Watcher service"
+	// ServiceLogin is the Login service.
+	ServiceLogin    = "login service"
 	ServiceLauncher = "launcher"
 	ServiceDaemon   = "daemon"
 	ServiceShim     = "shim"
@@ -93,6 +95,8 @@ var specs = []serviceSpec{
 		about: "Holds persistent-wifi mode: the power settings and the hotspot joins. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
 	{name: ServiceWatcher, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Follows pull requests, GitHub merge queues and workflow runs, and Slack threads, and tells each workspace what it follows. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
+	{name: ServiceLogin, reload: "restart", built: true, current: "already running the fresh build",
+		about: "Holds the vendor's login terminal per account root. A stale one is restarted at once, which ends a login in progress; the daemon's calls meanwhile wait for it on its held socket."},
 	{name: ServiceLauncher, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Zettel.app, which opens Emacs and posts every desktop banner, on macOS alone. A stale launcher is restarted at once; a banner posted meanwhile waits for it on its held socket."},
 	{name: ServiceDaemon, reload: "hand over", built: true, current: "already running the fresh build",
@@ -123,6 +127,7 @@ var buildTargets = map[string]struct{ service, step string }{
 	"tests":           {ServiceTests, stepBuild},
 	"persistent-wifi": {ServicePersistentWifi, stepBuild},
 	"watcher":         {ServiceWatcher, stepBuild},
+	"login":           {ServiceLogin, stepBuild},
 	"launcher":        {ServiceLauncher, stepBuild},
 }
 

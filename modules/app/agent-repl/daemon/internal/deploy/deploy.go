@@ -74,6 +74,9 @@ const (
 	// ComponentWatcher is the Watcher service, which follows pull requests,
 	// GitHub merge queues and workflow runs, and Slack threads.
 	ComponentWatcher Component = "watcher"
+	// ComponentLogin is the Login service, which holds the vendor's login
+	// terminal per account root.
+	ComponentLogin Component = "login"
 	// ComponentLauncher is the launcher, Zettel.app, which posts every macOS
 	// desktop banner.
 	ComponentLauncher Component = "launcher"
@@ -106,6 +109,8 @@ func (c Component) Arm() agentreplv1.DeployComponent {
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_PERSISTENT_WIFI
 	case ComponentWatcher:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_WATCHER
+	case ComponentLogin:
+		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LOGIN
 	case ComponentLauncher:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LAUNCHER
 	default:
@@ -282,6 +287,8 @@ func hotReloadService(c Component) string {
 		return hotreload.ServicePersistentWifi
 	case ComponentWatcher:
 		return hotreload.ServiceWatcher
+	case ComponentLogin:
+		return hotreload.ServiceLogin
 	case ComponentLauncher:
 		return hotreload.ServiceLauncher
 	case ComponentDaemon:

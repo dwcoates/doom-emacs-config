@@ -223,7 +223,9 @@ func TestSendInputCarriesKeystrokesAndResizesAndTypesAnAbsentLogin(t *testing.T)
 				}
 			}},
 		{name: "a resize reaches the manager with its rows and columns",
-			send: func(c *Client) error { return c.SendResize(context.Background(), "/roots/a", Resize{Rows: 50, Cols: 200}) },
+			send: func(c *Client) error {
+				return c.SendResize(context.Background(), "/roots/a", Resize{Rows: 50, Cols: 200})
+			},
 			check: func(t *testing.T, m *fakeManager) {
 				if len(m.resizes) != 1 || m.resizes[0].Rows != 50 || m.resizes[0].Cols != 200 {
 					t.Fatalf("manager resizes = %v, want 50x200", m.resizes)
