@@ -27,7 +27,11 @@ import (
 func restartedWith(t *testing.T, profile harness.ShimProfile, expect ...string) *fixture {
 	t.Helper()
 	profile.ResumeHistory = harness.EncodeHistory(t, relaunchAnswerEntry(), relaunchPromptEntry())
-	return restarted(newOpened(t, harness.Opts{DurableState: true}), profile, expect...)
+	// AN ORDINARY WORKSPACE: a workspace in remote control is never gated (its
+	// cold session is compacted), and a main worktree is in it by default.
+	f := newOpened(t, harness.Opts{DurableState: true})
+	f.remoteControlOff()
+	return restarted(f, profile, expect...)
 }
 
 // restarted stops a fixture's daemon, writes the shim profile its successor's

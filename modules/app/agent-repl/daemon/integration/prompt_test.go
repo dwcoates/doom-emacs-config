@@ -174,6 +174,7 @@ func TestARevivalTimeHeldPromptCarriesTheReconnectHoldAndItsReleaseWaits(t *test
 	// one of these is that one stand-down, honestly recorded once per observer
 	// -- the same set TestCloseWorkspaceWithAHeldPromptRefuses declares.
 	f := newOpened(t, harness.Opts{IdleCutoffMS: 50, ExpectWarnings: []string{"daemon.sessionwatcher.reopen", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.shimclient.redial", "daemon.workspace.bring_up", "daemon.sessionwatcher.watch_session", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.link_fault", "daemon.health.open_fault"}})
+	f.remoteControlOff()
 	// THE START IS READ FROM THE SHIM'S DURABLE LOG, never popped live. At a
 	// 50ms cutoff the sweep can hibernate the shim, which then exits, before
 	// this line runs, and a live pop then met a closed control socket

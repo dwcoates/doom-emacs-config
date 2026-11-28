@@ -391,10 +391,9 @@ func (d coldGatedDB) Sessions(ctx context.Context) ([]wsm.Session, error) {
 func TestBringUpSessionlessDoesNotStartAShimThatWasNotUp(t *testing.T) {
 	cases := []struct {
 		name string
-		kind string
 	}{
-		{name: "parked between keep-alives", kind: wsm.TerminalParked},
-		{name: "hibernated", kind: wsm.TerminalParked},
+		{name: "parked between keep-alives"},
+		{name: "hibernated"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -402,7 +401,7 @@ func TestBringUpSessionlessDoesNotStartAShimThatWasNotUp(t *testing.T) {
 			h := newHarness(t)
 			ws, _ := h.workspace(t)
 			record := sessionlessRecord(t, h, ws)
-			if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{Kind: tc.kind, At: time.Unix(1_700_000_000, 0)}); err != nil {
+			if err := h.db.ParkSession(context.Background(), ws, "", time.Unix(1_700_000_000, 0)); err != nil {
 				t.Fatalf("ParkSession: %v", err)
 			}
 

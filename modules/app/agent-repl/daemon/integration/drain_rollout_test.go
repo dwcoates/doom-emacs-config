@@ -973,6 +973,7 @@ func TestASessionlessWorkspaceHandedOverDrawsItsFeedWithNoPrompt(t *testing.T) {
 	// Arrange: a headless workspace whose shim died twice before any turn
 	// ended, so the loop guard left its session down.
 	f := newRegistered(t, harness.Opts{DurableState: true, Timeout: harness.HandoverChainTimeout})
+	f.remoteControlOff()
 	f.d.RequireWarnings(append([]string{"daemon.promptqueue.revive"}, deadShimRecords...)...)
 	f.open()
 	f.shim.ExpectStartSession()
@@ -1038,6 +1039,7 @@ func TestAHandoverStartsNoSessionThatWasNotRunning(t *testing.T) {
 	// and never opened.
 	parked := newOpened(t, harness.Opts{DurableState: true, IdleCutoffMS: 50, Timeout: harness.HandoverChainTimeout,
 		ExpectWarnings: []string{"daemon.shimclient.redial", "daemon.sessionwatcher.reopen", "daemon.health.open_fault", "daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_agent", "daemon.sessionwatcher.watch_session", "daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up"}})
+	parked.remoteControlOff()
 	d := parked.d
 	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
 	d.AwaitShimLoggedRequest(parked.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})

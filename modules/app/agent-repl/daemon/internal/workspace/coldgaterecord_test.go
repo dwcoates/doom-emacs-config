@@ -107,8 +107,17 @@ func TestAColdGateWhoseCallerGaveUpIsStillRecordedAndStandsItsShimDown(t *testin
 		}
 	})
 	t.Run("the remote-control mode is read on a context the caller cannot cancel", func(t *testing.T) {
-		if len(f.db.remoteReadCtxErr) != 1 || f.db.remoteReadCtxErr[0] != nil {
-			t.Fatalf("RemoteControl saw %v, want one read on a live context", f.db.remoteReadCtxErr)
+		// The start reads the mode before the shim answers, the cold
+		// dispatch reads it after the caller is gone: no read sees a
+		// cancelled context.
+		reads := f.db.remoteReadCtxErr
+		if len(reads) == 0 {
+			t.Fatal("RemoteControl was never read, want the cold dispatch to read it")
+		}
+		for _, got := range reads {
+			if got != nil {
+				t.Fatalf("RemoteControl saw %v, want every read on a live context", reads)
+			}
 		}
 	})
 	t.Run("the gate's shim is killed within its grace, not escalated", func(t *testing.T) {

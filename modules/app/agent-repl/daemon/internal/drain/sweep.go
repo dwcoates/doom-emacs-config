@@ -342,6 +342,11 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 	}
 	defer func() {
 		if err := c.deps.DB.ReleaseLease(context.WithoutCancel(ctx), lease.ID); err != nil {
+			// A WORKSPACE FORGOTTEN DURING ITS PARK took its lease with it.
+			if errors.Is(err, wsm.ErrNotFound) {
+				log.Debug(why.op, "the stand-down lease went with the forgotten workspace", dlog.WithCause(fields, err))
+				return
+			}
 			log.Warn(why.op, "could not release the stand-down lease",
 				dlog.WithCause(dlog.Merge(fields, dlog.Context{"lease": string(lease.ID)}), err))
 			return
@@ -482,6 +487,12 @@ func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *or
 	// it. A pid left behind would make the next reconciliation read a dead
 	// session as preserved.
 	if err := c.deps.DB.SetShimPID(ctx, ws, nil); err != nil {
+		// A WORKSPACE FORGOTTEN DURING ITS PARK has no session left to record
+		// anything on: the park has nothing to leave behind.
+		if errors.Is(err, wsm.ErrNotFound) {
+			log.Debug(why.op, "the workspace was forgotten during its park; nothing is left to record", dlog.WithCause(fields, err))
+			return parkFailed
+		}
 		log.Error(why.op, "could not clear the parked session's shim pid", dlog.WithCause(fields, err))
 		return parkFailed
 	}

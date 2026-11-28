@@ -147,6 +147,7 @@ func TestOpenedShimAnswersTheShimAnOpenBroughtUpEvenOnceItHasLeft(t *testing.T) 
 	t.Parallel()
 	// Arrange: open, then let the idle sweep hibernate the shim away.
 	f := newRegistered(t, harness.Opts{IdleCutoffMS: 50})
+	f.remoteControlOff()
 	if resp, err := f.startRaw(); err != nil || resp.GetSuccess() == nil {
 		t.Fatalf("the start = %v, %v; want a success", resp, err)
 	}

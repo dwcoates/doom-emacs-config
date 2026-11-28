@@ -466,10 +466,8 @@ func TestSweepSkipsAnAlreadyTerminalSession(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	ws := h.workspace(t, instant.Add(-2*time.Hour))
-	if err := h.db.SetSessionTerminal(context.Background(), ws, wsm.SessionTerminal{
-		Kind: wsm.TerminalParked, Detail: "already down", At: instant,
-	}); err != nil {
-		t.Fatalf("SetSessionTerminal: %v", err)
+	if err := h.db.ParkSession(context.Background(), ws, "already down", instant); err != nil {
+		t.Fatalf("ParkSession: %v", err)
 	}
 
 	// Act
@@ -1619,20 +1617,23 @@ func TestSweepReadsEverySessionAtOnce(t *testing.T) {
 	}
 }
 
-// THE IDLE CUTOFF IS UNCHANGED BY REMOTE CONTROL (owner ruling, 2026-10-31): a
-// workspace whose shim stays up between keep-alives is still hibernated once
-// it has gone unengaged past the cutoff.
-func TestSweepHibernatesAnIdleSessionInRemoteControl(t *testing.T) {
+// A WORKSPACE IN REMOTE CONTROL IS NEVER HIBERNATED (owner ruling,
+// 2026-11-27, reversing 2026-10-31): it needs a live shim for claude.ai to
+// reach it, so the idle sweep spares it however long it has gone unengaged.
+func TestSweepSparesAnIdleSessionInRemoteControl(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := h.mainWorktree(t, instant.Add(-2*time.Hour))
+	h.mainWorktree(t, instant.Add(-2*time.Hour))
 
 	// Act
 	hibernated, err := h.c.Sweep(context.Background(), instant)
 
 	// Assert
-	if err != nil || len(hibernated) != 1 || hibernated[0] != ws {
-		t.Fatalf("Sweep = %v, %v; want [%s] hibernated", hibernated, err, ws)
+	if err != nil || len(hibernated) != 0 {
+		t.Fatalf("Sweep = %v, %v; want nothing hibernated", hibernated, err)
+	}
+	if killed := h.stand.Killed(); len(killed) != 0 {
+		t.Fatalf("kills = %+v, want the remote-control session left up", killed)
 	}
 }
 
@@ -1695,8 +1696,13 @@ func TestEveryTriggerLeavesTheOnePark(t *testing.T) {
 	}
 }
 
-// remoteControlFailingDB fails every remote-control read.
+// remoteControlFailingDB fails every remote-control read, and the standing the
+// lifecycle registry derives from it.
 type remoteControlFailingDB struct{ wsm.DB }
+
+func (d remoteControlFailingDB) Standing(context.Context, ids.WorkspaceID) (wsm.Standing, error) {
+	return nil, errFake
+}
 
 func (d remoteControlFailingDB) RemoteControl(context.Context, ids.WorkspaceID) (wsm.RemoteControl, error) {
 	return wsm.RemoteControl{}, errFake
@@ -1920,7 +1926,10 @@ func TestAnUnreadableRemoteControlModeStandsNothingDown(t *testing.T) {
 	for _, path := range sparingPaths {
 		t.Run(path.name, func(t *testing.T) {
 			// Arrange
-			h := newHarness(t, func(d *Deps) { d.DB = remoteControlFailingDB{DB: d.DB} })
+			h := newHarness(t, func(d *Deps) {
+				d.DB = remoteControlFailingDB{DB: d.DB}
+				d.Lifecycles = testLifecycles(d.DB, d.Log.Global())
+			})
 			ws := h.workspace(t, instant)
 			path.withhold(t, h, ws)
 
@@ -1934,7 +1943,7 @@ func TestAnUnreadableRemoteControlModeStandsNothingDown(t *testing.T) {
 			if term := h.terminal(t, ws); term != nil {
 				t.Fatalf("terminal = %+v, want no park recorded", term)
 			}
-			record := recordWith(t, h, path.op, "could not read the workspace's remote-control mode; its stand-down is dropped")
+			record := recordWith(t, h, path.op, "could not decide the workspace's lifecycle; its stand-down is dropped")
 			if record.Level != "error" || record.Context["trigger"] != path.trigger || !strings.Contains(fmt.Sprint(record.Context["cause"]), errFake.Error()) {
 				t.Fatalf("record = %+v, want the failure at error naming its trigger and cause", record)
 			}
@@ -2168,5 +2177,38 @@ func TestRunEndsWhenTheSweepAfterItsWaitFails(t *testing.T) {
 	}
 	if want := "error: could not list the workspaces to sweep"; len(got) != 1 || got[0] != want {
 		t.Fatalf("sweep records = %v, want exactly [%s]", got, want)
+	}
+}
+
+// forgottenDB answers a workspace forgotten during its park: its session and
+// its lease are gone with it.
+type forgottenDB struct{ wsm.DB }
+
+func (d forgottenDB) SetShimPID(context.Context, ids.WorkspaceID, *int) error {
+	return wsm.ErrNotFound
+}
+
+func (d forgottenDB) ReleaseLease(context.Context, wsm.LeaseID) error {
+	return wsm.ErrNotFound
+}
+
+// A WORKSPACE FORGOTTEN DURING ITS PARK is no error: its session and lease
+// went with it, so nothing is recorded at ERROR or WARN.
+func TestAWorkspaceForgottenDuringItsParkRecordsNoError(t *testing.T) {
+	// Arrange
+	h := newHarness(t, func(d *Deps) { d.DB = forgottenDB{DB: d.DB} })
+	h.workspace(t, instant.Add(-2*time.Hour))
+
+	// Act
+	hibernated, err := h.c.Sweep(context.Background(), instant)
+
+	// Assert
+	if err != nil || len(hibernated) != 0 {
+		t.Fatalf("Sweep = %v, %v; want nothing hibernated and no error", hibernated, err)
+	}
+	for _, level := range []string{"error", "warn"} {
+		if rec, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: level}); ok {
+			t.Fatalf("%s record %+v, want none for a forgotten workspace", level, rec)
+		}
 	}
 }

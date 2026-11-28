@@ -3032,7 +3032,10 @@ func (f *Fleet) askToStartSession(ctx context.Context, log dlog.Logger, ws ids.W
 			// resume is compacted by Haiku, without asking, on this very
 			// start. A remediated resume the shim refuses cold again has no
 			// gate to fall back on, and is a failed start.
-			remoteLife, isRemote, err := f.deps.Lifecycles.Remote(ctx, ws)
+			// THE MODE IS READ ON A CONTEXT THE CALLER CANNOT CANCEL: the
+			// shim's judgment is already given, and a caller that gave up on
+			// the start must not leave the gate unraised.
+			remoteLife, isRemote, err := f.deps.Lifecycles.Remote(context.WithoutCancel(ctx), ws)
 			if err != nil {
 				return nil, fmt.Errorf("start session for %q: %w", ws, err)
 			}

@@ -111,7 +111,13 @@ func (f *Fleet) retireRecordedGate(ctx context.Context, ws ids.WorkspaceID, why 
 // taken (its resume runs through this shim), and a workspace with no gate or no
 // shim are left alone: each is checked under the fleet's lock in the same step
 // that takes the shim out of the map.
+//
+// WHAT A GATE KEEPS OF ITS SHIM OUTLIVES WHOEVER RAISED THE GATE, as its record
+// does (recordGate): on the caller's context the stand-down's kill escalated to
+// SIGKILL inside its grace (2026-11-17 14:01:58, resizable-sidebar-sections:
+// "context canceled"). The kill bounds itself with its grace.
 func (f *Fleet) standDownAtGate(ctx context.Context, ws ids.WorkspaceID) {
+	ctx = context.WithoutCancel(ctx)
 	log := f.logFor(ctx, ws)
 	f.mu.Lock()
 	gate, gated := f.coldGates[ws]

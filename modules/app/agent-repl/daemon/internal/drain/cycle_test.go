@@ -689,7 +689,7 @@ func TestCycleDownThenReportsHowTheStandDownSettled(t *testing.T) {
 				t.Fatalf("SetRemoteControlMode: %v", err)
 			}
 			return ws
-		}, want: CycleOutcome{Why: "remote control is on; the shim stays up for claude.ai"}},
+		}, want: CycleOutcome{Why: remoteSpared}},
 		{name: "a hibernate directive that fails is a failure", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
 			ws := h.workspace(t, instant)
 			h.stand.hibernateErr[ws] = fmt.Errorf("the shim hung up")
@@ -842,7 +842,7 @@ func TestAMergeQueuedParkIsNotTaken(t *testing.T) {
 			if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOn); err != nil {
 				t.Fatalf("SetRemoteControlMode: %v", err)
 			}
-		}, message: "remote control is on; the shim stays up for claude.ai"},
+		}, message: remoteSpared},
 		{name: "once the merge was admitted", arrange: func(t *testing.T, h *harness, ws ids.WorkspaceID, m *queuedMerge) {
 			if err := h.db.AdmitMerge(context.Background(), m.repo, ws); err != nil {
 				t.Fatalf("AdmitMerge: %v", err)
@@ -992,6 +992,14 @@ func (d mergeParkErrDB) RemoteControl(ctx context.Context, id wsm.WorkspaceID) (
 	return d.DB.RemoteControl(ctx, id)
 }
 
+// Standing is the lifecycle registry's read of the remote-control mode.
+func (d mergeParkErrDB) Standing(ctx context.Context, id wsm.WorkspaceID) (wsm.Standing, error) {
+	if d.read == "remote" {
+		return nil, errFake
+	}
+	return d.DB.Standing(ctx, id)
+}
+
 func (d mergeParkErrDB) Session(ctx context.Context, id wsm.WorkspaceID) (wsm.Session, bool, error) {
 	if d.read == "session" {
 		return wsm.Session{}, false, errFake
@@ -1014,7 +1022,7 @@ func TestAMergeQueuedParkThatFailsIsDroppedAndRecorded(t *testing.T) {
 		message string
 	}{
 		{name: "the workspace's record", read: "workspace", message: "could not read the workspace's record; its stand-down is dropped"},
-		{name: "the remote-control mode", read: "remote", message: "could not read the workspace's remote-control mode; its stand-down is dropped"},
+		{name: "the remote-control mode", read: "remote", message: "could not decide the workspace's lifecycle; its stand-down is dropped"},
 		{name: "the session", read: "session", message: "could not read the workspace's session; its stand-down is dropped"},
 		{name: "the merge queue", read: "queue", message: "could not read whether the workspace's merge still waits in line; its park is dropped"},
 		{name: "the hibernate directive", hibern: true, message: "the hibernate directive failed; deferring the park"},
@@ -1026,6 +1034,7 @@ func TestAMergeQueuedParkThatFailsIsDroppedAndRecorded(t *testing.T) {
 			ws := h.workspace(t, instant)
 			m := queuedAt(t, h, ws, instant)
 			h.c.deps.DB = mergeParkErrDB{DB: h.c.deps.DB, read: tt.read}
+			h.c.deps.Lifecycles = testLifecycles(h.c.deps.DB, h.log.Global())
 			if tt.hibern {
 				h.stand.hibernateErr[ws] = errFake
 			}

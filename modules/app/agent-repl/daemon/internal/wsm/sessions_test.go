@@ -956,7 +956,7 @@ func TestParkSessionRecordsThePark(t *testing.T) {
 
 func TestParkSessionRefusesAWorkspaceInRemoteControlAndWritesNothing(t *testing.T) {
 	// Arrange
-	s, _ := testStore(t)
+	s, log := testStore(t)
 	ws := testWorkspace(t, s) // a main worktree: remote control on by default
 	putLiveSession(t, s, ws)
 
@@ -970,6 +970,13 @@ func TestParkSessionRefusesAWorkspaceInRemoteControlAndWritesNothing(t *testing.
 	got, _, _ := s.Session(context.Background(), ws.ID)
 	if got.Terminal != nil {
 		t.Fatalf("terminal = %+v, want none written beside the refusal", got.Terminal)
+	}
+	// The refusal is the store answering, at DEBUG: the caller states what it meant.
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.wsm.park_session", Message: "the workspace's remote control is on; the park was refused"}); !ok {
+		t.Fatalf("records = %+v, want the refusal at DEBUG", log.Records())
+	}
+	if rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error"}); ok {
+		t.Fatalf("ERROR record %+v, want none for an expected refusal", rec)
 	}
 }
 

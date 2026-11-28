@@ -188,10 +188,10 @@ func TestWasUpContextStatesEveryFact(t *testing.T) {
 		want  dlog.Context
 	}{
 		{name: "a live session", facts: WasUp{Recorded: true, Conversation: true, Live: true},
-			want: dlog.Context{"was_up": true, "cold_gate": false, "recorded": true, "conversation": true, "live": true}},
+			want: dlog.Context{"was_up": true, "cold_gate": false, "recorded": true, "conversation": true, "live": true, "remote_control": false}},
 		{name: "a parked session names its terminal", facts: WasUp{Recorded: true, Conversation: true,
 			Terminal: &wsm.SessionTerminal{Kind: wsm.TerminalParked, Detail: "keepalive_cycle", At: time.Date(2026, 11, 23, 15, 27, 51, 0, time.UTC)}},
-			want: dlog.Context{"was_up": false, "cold_gate": false, "recorded": true, "conversation": true, "live": false,
+			want: dlog.Context{"was_up": false, "cold_gate": false, "recorded": true, "conversation": true, "live": false, "remote_control": false,
 				"terminal": wsm.TerminalParked, "terminal_detail": "keepalive_cycle", "terminal_at": "2026-11-23T15:27:51Z"}},
 	}
 	for _, tc := range cases {
