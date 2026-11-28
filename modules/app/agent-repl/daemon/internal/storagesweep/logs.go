@@ -2,11 +2,13 @@ package storagesweep
 
 import (
 	"context"
+	"errors"
 	"os"
 	"regexp"
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/wsrecord"
 	"agentrepl/logging/logsite"
 )
 
@@ -83,6 +85,10 @@ func (s *Sweeper) sweepLogs(ctx context.Context, now time.Time, report *Report) 
 	workspaces, err := s.deps.Registry.ListWorkspaces(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, wsrecord.ErrNoDatabase) {
+			s.deps.Log.Info(opLogs, "the daemon has written no workspace records yet; no logs are swept", dlog.Context{"cause": err.Error()})
 			return
 		}
 		report.Failures++

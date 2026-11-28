@@ -61,10 +61,12 @@ func TestHostPeerAnswersNoDaemonWhenItCannotAsk(t *testing.T) {
 		name    string
 		payload string
 		err     error
+		level   string
+		message string
 	}{
-		{"no advertisement", "", nil},
-		{"an advertisement naming no address", "\npid=10\n", nil},
-		{"a daemon that does not answer", "127.0.0.1:4000\n", errors.New("connection refused")},
+		{"no advertisement", "", nil, "info", "no daemon is advertised; the daemon and Emacs are not measured until one is"},
+		{"an advertisement naming no address", "\npid=10\n", nil, "info", "no daemon is advertised; the daemon and Emacs are not measured until one is"},
+		{"a daemon that does not answer", "127.0.0.1:4000\n", errors.New("connection refused"), "error", "the daemon did not answer its processes; the daemon and Emacs are not measured until it does"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
@@ -83,10 +85,9 @@ func TestHostPeerAnswersNoDaemonWhenItCannotAsk(t *testing.T) {
 			if got != (procmetrics.HostProcesses{}) {
 				t.Fatalf("Processes = %+v, want none", got)
 			}
-			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opHost,
-				Message: "the daemon did not answer its processes; the daemon and Emacs are not measured until it does"})
-			if !ok || rec.Context["addr_path"] != path || rec.Context["cause"] == "" {
-				t.Fatalf("records = %+v, want the failure recorded with its path and cause", log.Records())
+			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: tc.level, Operation: opHost, Message: tc.message})
+			if !ok || rec.Context["addr_path"] != path || rec.Context["cause"] == "" || len(log.Records()) != 1 {
+				t.Fatalf("records = %+v, want the one %s record with its path and cause", log.Records(), tc.level)
 			}
 		})
 	}

@@ -338,6 +338,10 @@ func (r *Reaper) sweep(ctx context.Context, opts Options) (Report, error) {
 // registryFailure records a registry read that ended the sweep: at INFO when
 // the daemon's exit took it away, at ERROR otherwise.
 func (r *Reaper) registryFailure(ctx context.Context, message logsite.Message, err error) error {
+	if errors.Is(err, wsrecord.ErrNoDatabase) {
+		r.deps.Log.Info(opSweep, "the daemon has written no workspace records yet; nothing is swept", dlog.Context{"cause": err.Error()})
+		return nil
+	}
 	if ctx.Err() != nil {
 		r.deps.Log.Info(opSweep, "the sweep stopped with the daemon", dlog.Context{"cause": err.Error()})
 		return ctx.Err()

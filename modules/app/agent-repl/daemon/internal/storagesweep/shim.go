@@ -2,6 +2,7 @@ package storagesweep
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -84,6 +85,10 @@ func (s *Sweeper) sweepShims(ctx context.Context, now time.Time, report *Report)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if errors.Is(err, wsrecord.ErrNoDatabase) {
+			s.deps.Log.Info(opShim, "the daemon has written no workspace records yet; no shim state is swept", dlog.Context{"cause": err.Error()})
+			return nil
 		}
 		report.Failures++
 		s.deps.Log.Error(opShim, "the workspaces could not be read; no shim state is swept", dlog.Context{"cause": err.Error()})

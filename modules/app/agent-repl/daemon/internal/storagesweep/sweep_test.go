@@ -3,6 +3,7 @@ package storagesweep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -290,6 +291,32 @@ func TestAnUnreadableRegistryDeletesNoShimState(t *testing.T) {
 	}
 	if errs := w.errors(); len(errs) != 1 || errs[0].Operation != opShim || errs[0].Context["cause"] != "db gone" {
 		t.Fatalf("errors %+v, want one naming the cause", errs)
+	}
+}
+
+func TestADaemonWithNoRecordsYetSweepsNothingAndSaysSo(t *testing.T) {
+	// Arrange: an orphan that would otherwise go, and no daemon database yet
+	// (a fresh install, a daemon whose state is in memory).
+	w := newWorld(t)
+	dir := w.shim("deadbeef", now)
+	logged := filepath.Join(w.logsDir(), "agent-repl-00000000000000aa-daemon-1.log")
+	w.write(logged, "x", now.Add(-40*day))
+	w.reg.err = fmt.Errorf("%w: /state/wsm.db", wsrecord.ErrNoDatabase)
+
+	// Act.
+	report, err := w.sweeper().Sweep(context.Background(), false)
+
+	// Assert.
+	if err != nil || !exists(dir) || !exists(logged) || report.Failures != 0 || len(w.errors()) != 0 {
+		t.Fatalf("Sweep = (%+v, %v), dir exists %v, log exists %v, errors %+v; want a quiet sweep that deleted nothing", report, err, exists(dir), exists(logged), w.errors())
+	}
+	for _, q := range []dlog.RecordQuery{
+		{Level: dlog.LevelInfo, Operation: opShim, Message: "the daemon has written no workspace records yet; no shim state is swept"},
+		{Level: dlog.LevelInfo, Operation: opLogs, Message: "the daemon has written no workspace records yet; no logs are swept"},
+	} {
+		if _, ok := dlog.FindRecord(w.log.Records(), q); !ok {
+			t.Errorf("records = %+v, want %q", w.log.Records(), q.Message)
+		}
 	}
 }
 

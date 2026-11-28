@@ -3,6 +3,7 @@ package worktreereap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -740,6 +741,31 @@ func TestALiveSessionListThatCannotBeReadEndsTheSweep(t *testing.T) {
 	}
 	if len(report.Removed) != 0 || len(w.git.called()) != 0 {
 		t.Fatalf("Removed = %v, git calls %v, want nothing swept", report.Removed, w.git.called())
+	}
+}
+
+// TestADaemonWithNoRecordsYetIsSweptForNothing pins the fresh state root: no
+// daemon database yet is an expected state, recorded at INFO, and the sweep
+// ends with no error and no git call.
+func TestADaemonWithNoRecordsYetIsSweptForNothing(t *testing.T) {
+	// Arrange.
+	w := newWorld(t)
+	w.addRepo("repo")
+	w.registry.reposErr = fmt.Errorf("%w: /state/wsm.db", wsrecord.ErrNoDatabase)
+
+	// Act.
+	report, err := w.reaper().Sweep(context.Background())
+
+	// Assert.
+	if err != nil || len(report.Removed) != 0 || len(w.git.called()) != 0 {
+		t.Fatalf("Sweep = (%+v, %v), git calls %v; want nothing swept and no error", report, err, w.git.called())
+	}
+	var got []string
+	for _, r := range w.records("", opSweep) {
+		got = append(got, r.Level+": "+r.Message)
+	}
+	if want := "info: the daemon has written no workspace records yet; nothing is swept"; len(got) != 1 || got[0] != want {
+		t.Fatalf("sweep records = %v, want exactly [%s]", got, want)
 	}
 }
 

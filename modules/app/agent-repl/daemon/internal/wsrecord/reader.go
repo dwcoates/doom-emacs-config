@@ -19,8 +19,10 @@ import (
 // log, so this bound is the daemon's own and is rarely reached.
 const busyMillis = 5000
 
-// ErrNoDatabase is a state root with no daemon database: no daemon has run
-// there yet, so there is no record to judge by and nothing is swept.
+// ErrNoDatabase is a state root whose daemon has written no records yet: no
+// database file, or one whose schema the daemon is still creating (a fresh
+// install, a daemon whose state is in memory). There is no record to judge
+// by, so nothing is swept. It is an expected condition, never an error.
 var ErrNoDatabase = errors.New("wsrecord: the daemon's database does not exist")
 
 // The named columns read, and only these. Each matches the wsm column of the
@@ -63,6 +65,13 @@ func (r Reader) read(ctx context.Context, fn func(*sql.DB) error) error {
 			return fmt.Errorf("%w: %s", ErrNoDatabase, r.Path)
 		}
 		return fmt.Errorf("wsrecord: open the daemon's database %s: %w", r.Path, err)
+	}
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('workspaces', 'repositories')`).Scan(&tables); err != nil {
+		return fmt.Errorf("wsrecord: read the daemon's schema in %s: %w", r.Path, err)
+	}
+	if tables != 2 {
+		return fmt.Errorf("%w: %s holds no workspace records yet", ErrNoDatabase, r.Path)
 	}
 	return fn(db)
 }

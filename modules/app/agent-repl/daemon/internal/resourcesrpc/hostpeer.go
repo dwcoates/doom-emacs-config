@@ -2,7 +2,9 @@ package resourcesrpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"sync"
 	"time"
@@ -55,11 +57,29 @@ type HostPeer struct {
 	Call     HostCaller
 	Log      dlog.Logger
 
-	// mu guards reached, which records each change of whether the daemon
+	// mu guards standing, which records each change of how the daemon
 	// answered, so a daemon that stays down is recorded once.
-	mu      sync.Mutex
-	reached *bool
+	mu       sync.Mutex
+	standing hostStanding
 }
+
+// hostStanding is how the daemon last answered.
+type hostStanding int
+
+const (
+	hostUnasked hostStanding = iota
+	hostAnswered
+	// hostUnadvertised is no daemon advertised in daemon.addr: none has
+	// started yet, or one is between a restart's exit and its successor's
+	// publication. An expected state, recorded at INFO.
+	hostUnadvertised
+	// hostSilent is an advertised daemon that did not answer within
+	// HostBound, recorded at ERROR.
+	hostSilent
+)
+
+// errUnadvertised is a daemon.addr that is absent or names no address.
+var errUnadvertised = errors.New("no daemon is advertised")
 
 var _ procmetrics.DaemonPeer = (*HostPeer)(nil)
 
@@ -80,11 +100,14 @@ func (h *HostPeer) Processes() procmetrics.HostProcesses {
 // ask reads the advertisement and makes the bounded call.
 func (h *HostPeer) ask() (*rmv1.HostProcessesResponse, error) {
 	ad, err := daemonaddr.ReadAdvertisement(h.AddrPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s does not exist", errUnadvertised, h.AddrPath)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if ad.Address == "" {
-		return nil, fmt.Errorf("the daemon advertisement %s names no address", h.AddrPath)
+		return nil, fmt.Errorf("%w: %s names no address", errUnadvertised, h.AddrPath)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), HostBound)
 	defer cancel()
@@ -95,19 +118,29 @@ func (h *HostPeer) ask() (*rmv1.HostProcessesResponse, error) {
 	return resp, nil
 }
 
-// note records a change of whether the daemon answered.
+// note records a change of how the daemon answered.
 func (h *HostPeer) note(err error) {
+	standing := hostAnswered
+	switch {
+	case errors.Is(err, errUnadvertised):
+		standing = hostUnadvertised
+	case err != nil:
+		standing = hostSilent
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	reached := err == nil
-	if h.reached != nil && *h.reached == reached {
+	if standing == h.standing {
 		return
 	}
-	h.reached = &reached
-	if reached {
+	h.standing = standing
+	switch standing {
+	case hostAnswered:
 		h.Log.Info(opHost, "the daemon answers its processes; the daemon and its Emacs are measured", nil)
-		return
+	case hostUnadvertised:
+		h.Log.Info(opHost, "no daemon is advertised; the daemon and Emacs are not measured until one is", dlog.Context{
+			"addr_path": h.AddrPath, "cause": err.Error()})
+	case hostSilent:
+		h.Log.Error(opHost, "the daemon did not answer its processes; the daemon and Emacs are not measured until it does", dlog.Context{
+			"addr_path": h.AddrPath, "bound": HostBound.String(), "cause": err.Error()})
 	}
-	h.Log.Error(opHost, "the daemon did not answer its processes; the daemon and Emacs are not measured until it does", dlog.Context{
-		"addr_path": h.AddrPath, "bound": HostBound.String(), "cause": err.Error()})
 }

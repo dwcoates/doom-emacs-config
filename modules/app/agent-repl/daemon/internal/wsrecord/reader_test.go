@@ -174,3 +174,25 @@ func TestLastTouchedIsTheNewestStamp(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestADatabaseWithNoSchemaYetIsErrNoDatabase(t *testing.T) {
+	// Arrange: a database file the daemon has opened but not yet migrated.
+	path := filepath.Join(t.TempDir(), "wsm.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE repositories (id TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	r := Reader{Path: path}
+
+	// Act
+	_, err = r.ListWorkspaces(context.Background())
+
+	// Assert
+	if !errors.Is(err, ErrNoDatabase) {
+		t.Fatalf("ListWorkspaces = %v, want ErrNoDatabase", err)
+	}
+}
