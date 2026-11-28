@@ -189,6 +189,10 @@ type wsState struct {
 	// lastArmSeen reports whether any arm has been published at all, so a
 	// workspace's first render is not mistaken for a change from "".
 	lastArmSeen bool
+	// lastMark is the status mark last noted for this workspace (noteMark),
+	// and lastMarkSeen whether any was, so the first is reported too.
+	lastMark     Mark
+	lastMarkSeen bool
 	// statusChangedAt is when this daemon last saw the published arm MOVE,
 	// nil until it has. It is the live half of the row's status change
 	// instant; the durable half is wsm's StatusChangedAt, which the status
@@ -397,6 +401,15 @@ type armNote struct {
 	// from one arm to another: the first decided arm is no change of
 	// status (StatusChangeSink), and departs nothing.
 	changed bool
+}
+
+// noteMark records the status mark being published for this workspace and
+// reports whether it is news: the first mark noted, or one that differs from
+// the last.
+func (s *wsState) noteMark(mark Mark) bool {
+	news := !s.lastMarkSeen || s.lastMark != mark
+	s.lastMark, s.lastMarkSeen = mark, true
+	return news
 }
 
 // noteArm records the arm being published for this workspace and reports

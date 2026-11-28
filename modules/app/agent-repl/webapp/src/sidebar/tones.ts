@@ -30,6 +30,7 @@ import {
   glyphInk,
   oneShotGlyphArm,
   pausedMergeMark,
+  protoArmName,
 } from "../vocab.js";
 import { MalformedView } from "../rpc/malformed.js";
 import mergePicture from "../../../images/glyphs/merge.svg?raw";
@@ -52,6 +53,21 @@ export type RosterStatusCase = NonNullable<RosterRow["status"]["case"]>;
  * arm the shared vocabulary has no colour for.
  */
 export const ROSTER_STATUS_CASES = oneofArms(RosterRowSchema, "status") as readonly RosterStatusCase[];
+
+/**
+ * The arm the shared vocabulary's `roster_status` key NAME spells
+ * ("merge_queued" is `mergeQueued`), as a wire field naming an arm by its
+ * vocabulary key carries it (`frontend.v1.FeedChildMarkArm.name`). A name no
+ * arm of the schema spells is a MalformedView at PATH: a build that has never
+ * heard of a status cannot honestly draw one.
+ */
+export function rosterStatusCaseOf(name: string, path: string): RosterStatusCase {
+  const arm = ROSTER_STATUS_CASES.find((c) => protoArmName(c) === name);
+  if (arm === undefined) {
+    throw new MalformedView(path, `'${name}' names no arm of RosterRow.status`);
+  }
+  return arm;
+}
 
 /**
  * The color class each arm paints, resolved through the shared vocabulary.

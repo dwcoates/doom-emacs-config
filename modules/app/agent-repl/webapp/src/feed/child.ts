@@ -5,14 +5,18 @@
  * only its HEAD, and the bubble's SUB-FEED is the child's own root feed,
  * opened on the row's FeedId as a subagent bubble's is.
  *
- * THE HEAD is the merge head's line (⇄, the child's name in the canonical
- * purple, where it lands, how it stands, its clock) over the child's summary:
+ * THE HEAD is the merge head's line (the child's status mark, the child's
+ * name in the canonical purple, the workspace it lands into, how it stands,
+ * its clock) over the child's summary:
  * the short one while the bubble is folded, the long one while it is open.
  * Both ride every push, and the stylesheet shows the one the fold calls for
  * (the bubble head's `aria-expanded`), so a fold needs no redraw.
  *
- * THE FRAME'S TONE is the child's canonical status color while it is open,
- * stated on the head (`FRAME_TONE_ATTRIBUTE`) for the chrome to wear.
+ * THE MARK IS THE SIDEBAR'S: the child's status mark is drawn by the one
+ * `drawStatusMark` the child's sidebar row draws its own with, from the very
+ * facts that row carries (`frontend.v1.FeedChildMark`), so the bubble and the
+ * row cannot draw the child two ways. The mark carries the child's status
+ * color, and the bubble's frame wears none.
  *
  * A click on the name selects the child (`FeedChildNameSelect`), the switch
  * its sidebar row makes, which reopens a closed child. A removed child's name
@@ -22,16 +26,17 @@
 import type {
   FeedChild,
   FeedChildHead,
+  FeedChildMark,
   FeedChildStanding,
   FeedChildVersion,
 } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { renderMarkdown } from "../markdown.js";
 import { guardMalformed } from "../rpc/guard.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
-import { wireColor } from "../vocab.js";
-import { FRAME_TONE_ATTRIBUTE } from "./bubble-frame.js";
+import { drawStatusMark } from "../status-mark.js";
+import { rosterStatusCaseOf } from "../sidebar/tones.js";
 import { jumpToWorkspace, type JumpSite } from "./merge/jump.js";
-import { drawBranchTarget, drawMergeGlyphIcon, liveMergeClock, mergeBadge, settledMergeClock } from "./merge/merge.js";
+import { drawBranchTarget, liveMergeClock, mergeBadge, settledMergeClock } from "./merge/merge.js";
 import { armName } from "./renderers.js";
 import type { RowContext } from "./renderers.js";
 
@@ -62,9 +67,6 @@ export function drawFeedChild(u: FeedChild, rc: RowContext): HTMLElement {
   const el = document.createElement("div");
   el.className = CHILD_CLASS;
   el.setAttribute("data-state", requireCase(requireMessage(head.standing, `${PATH}.head.standing`).standing, `${PATH}.head.standing.standing`).case);
-  if (u.border !== undefined) {
-    el.setAttribute(FRAME_TONE_ATTRIBUTE, wireColor(u.border.tone, `${PATH}.border.tone`));
-  }
   el.append(drawFeedChildHead(head, rc));
   if (u.summary !== undefined) {
     const short = document.createElement("div");
@@ -82,11 +84,11 @@ export function drawFeedChild(u: FeedChild, rc: RowContext): HTMLElement {
   return el;
 }
 
-/** The head line: ⇄ · name · → target · standing · clock. */
+/** The head line: mark · name · → target · standing · clock. */
 export function drawFeedChildHead(u: FeedChildHead, rc: RowContext): HTMLElement {
   const line = document.createElement("div");
   line.className = "merge-head feed-child-head";
-  line.append(drawMergeGlyphIcon(requireMessage(u.glyph, `${PATH}.head.glyph`).icon));
+  if (u.mark !== undefined) line.append(drawFeedChildMark(u.mark));
   const name = requireMessage(u.name, `${PATH}.head.name`);
   const label = document.createElement("span");
   label.className = CHILD_NAME_CLASS;
@@ -119,6 +121,16 @@ export function drawFeedChildHead(u: FeedChildHead, rc: RowContext): HTMLElement
   );
   line.append(end);
   return line;
+}
+
+/** The child's status mark, drawn as its sidebar row draws its own. */
+export function drawFeedChildMark(u: FeedChildMark): HTMLElement {
+  const arm = rosterStatusCaseOf(requireMessage(u.arm, `${PATH}.head.mark.arm`).name, `${PATH}.head.mark.arm.name`);
+  return drawStatusMark(arm, `${PATH}.head.mark`, {
+    oneShot: u.oneShot !== undefined,
+    mergeTurn: u.mergeTurn !== undefined,
+    mergePaused: u.mergePaused !== undefined,
+  });
 }
 
 /** The standing's badge: none while open, else its word in its tone. */

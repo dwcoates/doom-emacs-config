@@ -825,7 +825,7 @@ func TestAChildsFooterStatusIsItsBubblesTabWord(t *testing.T) {
 			p := parent
 			tracker.SetRegistry(sidebar.Registry{Workspaces: []wsm.Workspace{
 				{ID: parent, Name: "parent", Repo: "repo-1"}, {ID: child, Name: "child", Parent: &p, Repo: "repo-1"}}})
-			tracker.SetArm(child, "merging", "purple")
+			tracker.SetMark(child, sidebar.Mark{Arm: "merging", Tone: "purple"})
 
 			// Act
 			tracker.SetMerge(child, MergeFacts{State: StateMerging, Step: step})

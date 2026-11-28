@@ -3059,11 +3059,12 @@ purple outside a theme (an app icon, a desktop banner) takes the dark value,
 
 Owner ruling, 2026-11-26. Each status a workspace can stand in has ONE
 canonical color, the same on every surface that shows it: the Emacs tab bar,
-the sidebar row, the footer strip, a child's bubble border in its parent's
-feed (`frontend.v1.FeedChildBorder`), and a child's row in its parent's footer
-panel (`frontend.v1.FooterChildRow`). The daemon resolves the color from the
-row's status arm through `render-colors.json#roster_status`
-(`sidebar.WithArmSink`), and every renderer paints the name it is handed, so
+the sidebar row, the footer strip, a child's status mark on its bubble in its
+parent's feed (`frontend.v1.FeedChildMark`, drawn by the webapp's one
+`status-mark.ts` the sidebar row's mark is drawn by too), and a child's row in
+its parent's footer panel (`frontend.v1.FooterChildRow`). The daemon resolves
+the color from the row's status arm through `render-colors.json#roster_status`
+(`sidebar.WithMarkSink`), and every renderer paints the name it is handed, so
 no surface picks a color of its own:
 
 | Color | Stands for |

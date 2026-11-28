@@ -1414,8 +1414,11 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
    dot's diameter and the size every glyph is drawn at. The mark's color, ink,
    glyph and motion are keyed off the shared vocabulary below ("THE STATUS
    MARK"), never off a per-state rule. */
-#ws-sidebar { --ws-mark-width: 9px; --ws-mark-size: 9px; }
-#ws-sidebar .st { flex: 0 0 auto; width: var(--ws-mark-width); height: var(--ws-mark-size); border-radius: 50%; }
+/* THE ONE STATUS MARK'S SIZE, for the rail and for a child's feed bubble head
+   (feed/child.ts), which draws the child's mark through the same
+   `status-mark.ts`: the mark rules below are scoped to both. */
+#ws-sidebar, .feed-child-head { --ws-mark-width: 9px; --ws-mark-size: 9px; }
+:is(#ws-sidebar, .feed-child-head) .st { flex: 0 0 auto; width: var(--ws-mark-width); height: var(--ws-mark-size); border-radius: 50%; }
 /* THE MARK'S CENTER: how far in from a row's left edge, at no indent, the
    middle of its status mark stands, built from the row's own parts left of
    the mark -- its left padding, the tab number's box and margins (THE EMACS
@@ -7096,11 +7099,11 @@ bubble-body.bubble-body { display: block; }
    comes from `.tone-<color>` through src/vocab.ts, so a workspace cannot read
    one color here and another in the footer or the Emacs tab bar. `currentColor`
    is what makes one fill rule serve every tone. */
-#ws-sidebar .st[data-glyph="dot"] { background: currentColor; }
+:is(#ws-sidebar, .feed-child-head) .st[data-glyph="dot"] { background: currentColor; }
 /* A GREY MARK (owner ruling, 2026-10-13): an arm that spends no color --
    `inactive`, incidentally inactive, and `init`, a session booting -- draws the
    muted dot. `none` draws nothing (below). */
-#ws-sidebar .st.tone-none[data-glyph="dot"] { color: var(--muted); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-none[data-glyph="dot"] { color: var(--muted); }
 /* A WORKSPACE BEING OPENED (owner ruling, 2026-10-12): the row offers no
    click until the daemon answers it open (frontend.v1.RosterRowOpening). */
 #ws-sidebar .ws[data-opening="true"] > .row { cursor: default; }
@@ -7153,7 +7156,7 @@ bubble-body.bubble-body { display: block; }
    and snowflake, and a working one-shot's target. A picture wider than the
    box overflows it evenly on both sides, so its center stays the box's. The
    merge bars are drawn in `currentColor`, so the tone or the ink colors them. */
-#ws-sidebar .st-glyph {
+:is(#ws-sidebar, .feed-child-head) .st-glyph {
   width: var(--ws-mark-width);
   height: var(--ws-mark-size);
   display: inline-flex;
@@ -7162,7 +7165,7 @@ bubble-body.bubble-body { display: block; }
   border-radius: 0;
   background: none;
 }
-#ws-sidebar .st-glyph > svg {
+:is(#ws-sidebar, .feed-child-head) .st-glyph > svg {
   display: block;
   flex: 0 0 auto;
   height: 100%;
@@ -7173,12 +7176,12 @@ bubble-body.bubble-body { display: block; }
    tone exactly as a disc's fill is, unless the arm declares an INK of its own
    (below). The six tones are restated here at the rail's own specificity, so
    neither a disc nor a glyph can take a hand-picked hue. */
-#ws-sidebar .st.tone-blue { color: var(--init); }
-#ws-sidebar .st.tone-purple { color: var(--blocked); }
-#ws-sidebar .st.tone-red { color: var(--err); }
-#ws-sidebar .st.tone-turquoise { color: var(--turquoise); }
-#ws-sidebar .st.tone-yellow { color: var(--async); }
-#ws-sidebar .st.tone-green { color: var(--ok); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-blue { color: var(--init); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-purple { color: var(--blocked); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-red { color: var(--err); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-turquoise { color: var(--turquoise); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-yellow { color: var(--async); }
+:is(#ws-sidebar, .feed-child-head) .st.tone-green { color: var(--ok); }
 /* THE MARK'S OWN INK (render-colors.json glyph_inks, owner ruling,
    2026-10-13): where the mark's ink differs from the workspace's tone. A
    failed merge is a green workspace whose merge glyph is red; a compacting
@@ -7186,15 +7189,15 @@ bubble-body.bubble-body { display: block; }
    rule; a turn whose vendor has gone silent is a red workspace whose dot is
    the blue of an unusable one (owner ruling, 2026-11-08). After the tones, at their
    specificity, so the ink wins. */
-#ws-sidebar .st.ink-red { color: var(--err); }
-#ws-sidebar .st.ink-orange { color: var(--compact-rule); }
-#ws-sidebar .st.ink-blue { color: var(--init); }
+:is(#ws-sidebar, .feed-child-head) .st.ink-red { color: var(--err); }
+:is(#ws-sidebar, .feed-child-head) .st.ink-orange { color: var(--compact-rule); }
+:is(#ws-sidebar, .feed-child-head) .st.ink-blue { color: var(--init); }
 /* A PAUSED QUEUE'S MERGE INDICATORS (render-colors.json paused_merge_mark,
    owner ruling 2026-10-14, amber per owner request 2026-10-25): the merge
    glyph of a merging or queued merge whose queue is paused, in the
    amber a paused merge bubble is framed in. */
-#ws-sidebar .st.ink-amber { color: var(--merge-paused); }
-#ws-sidebar .st[data-glyph="none"] { visibility: hidden; }
+:is(#ws-sidebar, .feed-child-head) .st.ink-amber { color: var(--merge-paused); }
+:is(#ws-sidebar, .feed-child-head) .st[data-glyph="none"] { visibility: hidden; }
 /* ONE ANIMATION FOR THE WHOLE RAIL (owner ruling, 2026-10-13): every breath
    (bright, faded, bright) runs the same keyframes, easing and
    `--ws-mark-cycle`, and a breath always means something is in progress. The
@@ -9229,9 +9232,11 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .merge-badge.is-abandoned { color: var(--muted); }
 /* A CHILD'S BUBBLE HEAD (feed/child.ts, frontend.v1.FeedChild). The frame is
    the shared bubble chrome (bubble.ts); this styles only the head inside it:
-   the merge head's line, the child's name in the canonical purple (THE ONE
-   PURPLE, --blocked) and a door while the child exists, and the summary
-   beneath, the short one folded and the long one open. */
+   the merge head's line led by the child's status mark (the sidebar's own,
+   styled by the status mark rules), the child's name in the canonical purple
+   (THE ONE PURPLE, --blocked) and a door while the child exists, and the
+   summary beneath, the short one folded and the long one open. The frame
+   wears no status color: the mark carries it. */
 .feed-child { display: flex; flex-direction: column; min-width: 0; }
 .feed-child-name { color: var(--blocked); }
 .feed-child-name:not(.is-door) { color: var(--muted); }
@@ -9241,15 +9246,6 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .bubble-fold:not([data-expanded="true"]) > .bubble-head .feed-child-summary-long { display: none; }
 .bubble-fold[data-expanded="true"] > .bubble-head .feed-child[data-has-long] > .feed-child-summary-short { display: none; }
 .feed-child-version-incremented { color: var(--ok); }
-/* A BUBBLE'S FRAME IN A STATUS COLOR (feed/bubble-frame.ts): the head states
-   the color, and the frame is drawn in it; a child's bubble frames itself in
-   the child's canonical status color while the child is open. */
-.tool-card.bubble-fold[data-frame-tone="blue"] { border-color: var(--init); }
-.tool-card.bubble-fold[data-frame-tone="purple"] { border-color: var(--blocked); }
-.tool-card.bubble-fold[data-frame-tone="red"] { border-color: var(--err); }
-.tool-card.bubble-fold[data-frame-tone="turquoise"] { border-color: var(--turquoise); }
-.tool-card.bubble-fold[data-frame-tone="yellow"] { border-color: var(--async); }
-.tool-card.bubble-fold[data-frame-tone="green"] { border-color: var(--ok); }
 /* THE MERGE BUBBLE'S FRAME WITHOUT A TAB STRIP (cards/merge-frame.ts): a
    deploy mediator's fix at its gate (cards/fix-gate.ts; owner ruling,
    2026-11-19) and a deploy's hot reload (cards/hot-reload.ts; owner request,

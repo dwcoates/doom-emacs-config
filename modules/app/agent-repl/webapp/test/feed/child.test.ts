@@ -8,7 +8,8 @@ import {
 import { FeedChildSchema, type FeedChild } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { CHILD_CLASS, CHILD_LONG_SUMMARY_CLASS, CHILD_NAME_CLASS, CHILD_SHORT_SUMMARY_CLASS, drawFeedChild } from "../../src/feed/child.js";
-import { FRAME_TONE_ATTRIBUTE } from "../../src/feed/bubble-frame.js";
+import { drawStatusMark } from "../../src/status-mark.js";
+import { NO_MARKERS } from "../../src/sidebar/tones.js";
 import { BRANCH_LINE_TARGET_LINK_CLASS } from "../../src/feed/merge/merge.js";
 import { cascadedValue, inDocument } from "../stylesheet.js";
 import { scriptedAppContext } from "../rpc/app-context.js";
@@ -25,10 +26,9 @@ afterEach(() => {
 
 
 /** An open child, its head as the daemon draws one, edited by INIT. */
-function child(init: { summary?: undefined; border?: { tone: string } | undefined } = {}): FeedChild {
+function child(init: { summary?: undefined } = {}): FeedChild {
   return create(FeedChildSchema, {
     head: childHeadInit(940_000n),
-    border: "border" in init ? init.border : { tone: "red" },
     summary: "summary" in init ? undefined : { shortSummary: { text: "Fix the flaky test" }, longSummary: { markdown: "- It fixes the test.\n- It pins the backoff." } },
   });
 }
@@ -49,14 +49,18 @@ function draw(u: FeedChild) {
 }
 
 describe("drawFeedChild: the head", () => {
-  it("draws the glyph, the name, the target and no badge while open", () => {
+  it("draws the mark, the name, the target workspace and no badge while open", () => {
     const { el } = draw(child());
     expect([
-      el.querySelector(".merge-glyph")?.textContent,
+      el.querySelector(".feed-child-head > .st")?.getAttribute("data-glyph"),
       el.querySelector(`.${CHILD_NAME_CLASS}`)?.textContent,
       el.querySelector(".feed-child-target")?.textContent,
       el.querySelector(".merge-badge"),
-    ]).toEqual(["⇄", "fix-flaky", "→ ~/.config/doom", null]);
+    ]).toEqual(["dot", "fix-flaky", "→ main (doom)", null]);
+  });
+
+  it("draws no merge glyph of its own", () => {
+    expect(draw(child()).el.querySelector(".merge-glyph")).toBeNull();
   });
 
   it.each([
@@ -110,17 +114,47 @@ describe("drawFeedChild: the head", () => {
   });
 });
 
-describe("drawFeedChild: the frame's tone", () => {
-  it("states the child's canonical status color for the frame while open", () => {
-    expect(draw(child()).el.getAttribute(FRAME_TONE_ATTRIBUTE)).toBe("red");
+describe("drawFeedChild: the status mark", () => {
+  it("leads the head with the mark the child's sidebar row draws", () => {
+    const mark = draw(child()).el.querySelector(".feed-child-head")?.firstElementChild;
+    expect(mark?.outerHTML).toBe(drawStatusMark("thinking", "R.status", NO_MARKERS).outerHTML);
   });
 
-  it("states no frame tone once the child is not open", () => {
-    expect(draw(child({ border: undefined })).el.hasAttribute(FRAME_TONE_ATTRIBUTE)).toBe(false);
+  it.each([
+    ["a working one-shot", { oneShot: {} }, "target"],
+    ["a merge running a turn", { mergeTurn: {} }, "exchange"],
+  ])("draws %s's marker glyph", (_name, markers, glyph) => {
+    const u = child();
+    u.head!.mark = create(FeedChildSchema, { head: { mark: { arm: { name: "thinking" }, ...markers } } }).head!.mark;
+    expect(draw(u).el.querySelector(".feed-child-head > .st")?.getAttribute("data-glyph")).toBe(glyph);
   });
 
-  it("refuses a color the vocabulary does not declare", () => {
-    expect(() => draw(child({ border: { tone: "chartreuse" } }))).toThrow(MalformedView);
+  it("inks a paused merge's glyph amber", () => {
+    const u = child();
+    u.head!.mark = create(FeedChildSchema, { head: { mark: { arm: { name: "merge_queued" }, mergePaused: {} } } }).head!.mark;
+    expect(draw(u).el.querySelector(".feed-child-head > .st")?.classList.contains("ink-amber")).toBe(true);
+  });
+
+  it("draws no mark once the child's row draws none", () => {
+    const u = child();
+    u.head!.mark = undefined;
+    expect(draw(u).el.querySelector(".feed-child-head > .st")).toBeNull();
+  });
+
+  it("refuses an arm the vocabulary does not name", () => {
+    const u = child();
+    u.head!.mark!.arm!.name = "chartreuse";
+    expect(() => draw(u)).toThrow(MalformedView);
+  });
+
+  it("refuses a mark with no arm", () => {
+    const u = child();
+    u.head!.mark!.arm = undefined;
+    expect(() => draw(u)).toThrow(MalformedView);
+  });
+
+  it("wears no frame tone", () => {
+    expect(draw(child()).el.hasAttribute("data-frame-tone")).toBe(false);
   });
 });
 
@@ -131,7 +165,7 @@ describe("drawFeedChild: the target", () => {
       head: { target: { text: "x", pullRequest: { url: "https://github.com/o/r/pull/7" } } },
     }).head!.target!.pullRequest;
     const link = draw(u).el.querySelector<HTMLAnchorElement>(`.feed-child-target a.${BRANCH_LINE_TARGET_LINK_CLASS}`);
-    expect([link?.textContent, link?.getAttribute("href")]).toEqual(["~/.config/doom", "https://github.com/o/r/pull/7"]);
+    expect([link?.textContent, link?.getAttribute("href")]).toEqual(["main (doom)", "https://github.com/o/r/pull/7"]);
   });
 });
 

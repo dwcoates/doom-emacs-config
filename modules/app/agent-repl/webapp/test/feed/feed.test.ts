@@ -730,9 +730,9 @@ describe("mountFeed: the bubble kinds", () => {
     const bubble = host.querySelector<HTMLElement>('[data-feed-row="c1"] .tool-card.bubble-fold');
     expect([
       bubble?.querySelector(".bubble-head .feed-child-name")?.textContent,
-      bubble?.getAttribute("data-frame-tone"),
+      bubble?.querySelector(".bubble-head .feed-child-head > .st")?.getAttribute("data-glyph"),
       bubble?.dataset.expanded,
-    ]).toEqual(["fix-flaky", "red", "false"]);
+    ]).toEqual(["fix-flaky", "dot", "false"]);
   });
 
   it("opens a child bubble's sub-feed by its row's own id on a click of its head", async () => {

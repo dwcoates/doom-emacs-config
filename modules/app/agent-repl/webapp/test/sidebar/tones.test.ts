@@ -13,6 +13,7 @@ import {
   glyphName,
   rosterArmMark,
   rosterRowMark,
+  rosterStatusCaseOf,
   NO_MARKERS,
   type RosterStatusCase,
   type RowMarkers,
@@ -33,6 +34,20 @@ const ONE_SHOT_ARMS: string[] = ROSTER_STATUS_CASES.filter((arm) =>
 describe("the rail's arm table against the schema", () => {
   it("reads its arms off the schema through the one oneof reader", () => {
     expect(ROSTER_STATUS_CASES).toEqual(oneofArms(RosterRowSchema, "status"));
+  });
+});
+
+describe("rosterStatusCaseOf", () => {
+  it.each([...ROSTER_STATUS_CASES])("reads %s back from its vocabulary key", (arm) => {
+    expect(rosterStatusCaseOf(protoArmName(arm), "P")).toBe(arm);
+  });
+
+  it("refuses a name no arm spells, at the path it came from", () => {
+    expect(() => rosterStatusCaseOf("chartreuse", "FeedChild.head.mark.arm.name")).toThrow(/FeedChild\.head\.mark\.arm\.name/);
+  });
+
+  it("refuses the generated spelling, which is no vocabulary key", () => {
+    expect(() => rosterStatusCaseOf("mergeQueued", "P")).toThrow(MalformedView);
   });
 });
 

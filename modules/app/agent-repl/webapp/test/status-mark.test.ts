@@ -1,7 +1,23 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
+import { FeedChildSchema } from "../../proto/gen/ts/frontend/v1/feed_pb";
 import { drawStatusMark } from "../src/status-mark.js";
-import { GLYPH_IMAGES, NO_MARKERS, ROSTER_ARM_CLASS, ROSTER_STATUS_CASES } from "../src/sidebar/tones.js";
+import { drawRosterRow } from "../src/sidebar/row.js";
+import { drawFeedChild } from "../src/feed/child.js";
+import { GLYPH_IMAGES, NO_MARKERS, ROSTER_ARM_CLASS, ROSTER_STATUS_CASES, type RosterStatusCase, type RowMarkers } from "../src/sidebar/tones.js";
+import { protoArmName } from "../src/vocab.js";
+import { row, sidebarContext } from "./sidebar/harness.js";
+import { childHeadInit } from "./feed/child-init.js";
+import { RecordingSink, WORKSPACE, mergeRow, rowContext } from "./feed/harness.js";
+import { scriptedAppContext } from "./rpc/app-context.js";
+
+// THE ONE DRAWING, SPIED ON THROUGH: every caller still draws the real mark,
+// and the spy records which surface asked for it.
+vi.mock("../src/status-mark.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/status-mark.js")>();
+  return { ...actual, drawStatusMark: vi.fn(actual.drawStatusMark) };
+});
 
 /** The markup the DOM holds once glyph NAME's shared picture is drawn into a mark. */
 function drawnPicture(name: string): string {
@@ -9,6 +25,77 @@ function drawnPicture(name: string): string {
   host.innerHTML = GLYPH_IMAGES[name] ?? "";
   return host.innerHTML;
 }
+
+/** The status mark a sidebar row for a workspace on ARM with MARKERS draws. */
+function sidebarMark(arm: RosterStatusCase, markers: RowMarkers): HTMLElement {
+  const drawn = drawRosterRow(
+    row({ id: "ws-1", status: { case: arm, value: {} } as never, ...markers }),
+    sidebarContext(),
+    "R",
+  );
+  return drawn.querySelector<HTMLElement>(":scope > .row > .st")!;
+}
+
+/** The status mark a child bubble for a child on ARM with MARKERS draws. */
+function bubbleMark(arm: RosterStatusCase, markers: RowMarkers): HTMLElement {
+  const head = childHeadInit(0n);
+  const u = create(FeedChildSchema, {
+    head: {
+      name: head.name,
+      target: head.target,
+      standing: head.standing,
+      runtime: head.runtime,
+      mark: {
+        arm: { name: protoArmName(arm) },
+        ...(markers.oneShot ? { oneShot: {} } : {}),
+        ...(markers.mergeTurn ? { mergeTurn: {} } : {}),
+        ...(markers.mergePaused ? { mergePaused: {} } : {}),
+      },
+    },
+  });
+  const ctx = scriptedAppContext({}, { workspace: WORKSPACE, failures: new RecordingSink() });
+  return drawFeedChild(u, rowContext(ctx, mergeRow("m1"))).querySelector<HTMLElement>(".feed-child-head > .st")!;
+}
+
+describe("the one status mark's callers", () => {
+  it("draws the sidebar row's mark and the child bubble's mark through drawStatusMark", () => {
+    // Arrange
+    const spy = vi.mocked(drawStatusMark);
+    spy.mockClear();
+    // Act
+    sidebarMark("thinking", NO_MARKERS);
+    bubbleMark("thinking", NO_MARKERS);
+    // Assert
+    expect(spy.mock.calls.map(([arm, path]) => [arm, path])).toEqual([
+      ["thinking", "R.status"],
+      ["thinking", "FeedChild.head.mark"],
+    ]);
+  });
+});
+
+/** Every standing a workspace's mark is drawn for: each arm bare and as a one-shot, a merge turn over each turn arm, and a paused queue under each own merge. */
+const TURN_ARMS: readonly RosterStatusCase[] = ["submitting", "thinking", "vendorSilent", "clearing", "compacting"];
+const STANDINGS: ReadonlyArray<[string, RosterStatusCase, RowMarkers]> = [
+  ...ROSTER_STATUS_CASES.map((arm): [string, RosterStatusCase, RowMarkers] => [arm, arm, NO_MARKERS]),
+  ...ROSTER_STATUS_CASES.map((arm): [string, RosterStatusCase, RowMarkers] => [`${arm} as a one-shot`, arm, { ...NO_MARKERS, oneShot: true }]),
+  ...TURN_ARMS.map((arm): [string, RosterStatusCase, RowMarkers] => [`${arm} in a merge turn`, arm, { ...NO_MARKERS, mergeTurn: true }]),
+  ...TURN_ARMS.map((arm): [string, RosterStatusCase, RowMarkers] => [
+    `${arm} in a merge turn on a paused queue`,
+    arm,
+    { ...NO_MARKERS, mergeTurn: true, mergePaused: true },
+  ]),
+  ...(["merging", "mergeQueued"] as const).map((arm): [string, RosterStatusCase, RowMarkers] => [
+    `${arm} on a paused queue`,
+    arm,
+    { ...NO_MARKERS, mergePaused: true },
+  ]),
+];
+
+describe("a child bubble's mark against its sidebar row's", () => {
+  it.each(STANDINGS)("draws %s exactly as the sidebar row does", (_name, arm, markers) => {
+    expect(bubbleMark(arm, markers).outerHTML).toBe(sidebarMark(arm, markers).outerHTML);
+  });
+});
 
 describe("the status mark", () => {
   it.each([...ROSTER_STATUS_CASES])("paints %s the shared vocabulary's color", (arm) => {

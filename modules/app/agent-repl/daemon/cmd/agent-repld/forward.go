@@ -1008,9 +1008,9 @@ func (f *childrenForwarder) tracker() *children.Tracker {
 // SetRegistry reaches the tracker (sidebar.RegistrySink).
 func (f *childrenForwarder) SetRegistry(reg sidebar.Registry) { f.tracker().SetRegistry(reg) }
 
-// SetArm reaches the tracker (sidebar.ArmSink).
-func (f *childrenForwarder) SetArm(ws ids.WorkspaceID, arm, tone string) {
-	f.tracker().SetArm(ws, arm, tone)
+// SetMark reaches the tracker (sidebar.MarkSink).
+func (f *childrenForwarder) SetMark(ws ids.WorkspaceID, mark sidebar.Mark) {
+	f.tracker().SetMark(ws, mark)
 }
 
 // SetSessionFigures reaches the tracker (topbar.SessionFiguresSink, through

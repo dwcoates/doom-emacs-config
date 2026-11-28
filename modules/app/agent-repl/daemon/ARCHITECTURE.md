@@ -558,9 +558,9 @@ Subscriptions are durable (wsm layout 55) and end with the workspace's close
 ### children (`internal/children`) and landingreports (`internal/landingreports`)
 
 ```go
-type Tracker struct{ ... }              // New(Deps{Feed, Footer, Topbar, Home, Now, Log})
+type Tracker struct{ ... }              // New(Deps{Feed, Footer, Topbar, Now, Log})
 func (t *Tracker) SetRegistry(sidebar.Registry)   // sidebar.WithRegistrySink
-// status arms and their canonical colors: sidebar.WithArmSink; summaries: the summary keeper
+// status marks (arm, canonical color, markers): sidebar.WithMarkSink; summaries: the summary keeper
 ```
 
 `children.Tracker` is the ONE tracker of each parent's children. From the
