@@ -22,6 +22,9 @@ import {
   rowFigures,
   rowText,
   drawFooterExpanded,
+  FIGURE_COLUMNS_ATTRIBUTE,
+  figureColumnsHeader,
+  layFigureColumns,
   type ExpandedDeps,
   type FooterPanel,
 } from "../../src/footer/expanded.js";
@@ -1263,6 +1266,237 @@ describe("the children panel", () => {
     const row = view.children?.rows[0] as unknown as { select: unknown };
     row.select = undefined;
     expect(() => drawPanel("children", {}, true, view)).toThrow(MalformedView);
+  });
+
+  it("refuses a row with no runtime", () => {
+    expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, runtime: undefined }] })).toThrow(MalformedView);
+  });
+});
+
+/**
+ * A CHILD ROW IS A SUBAGENT ROW'S SHAPE (owner request, 2026-11-27): the
+ * summary leads in the main cell, the status follows in a column of its own,
+ * then the agents panel's tokens, duration, model and caret columns, filled
+ * with the child's own figures.
+ */
+describe("the children panel's columns", () => {
+  let uninstall: () => void = () => undefined;
+  afterEach(() => {
+    uninstall();
+    uninstall = () => undefined;
+  });
+
+  /** The classes (or column name) of EL's children, in order. */
+  const cells = (el: Element): string[] =>
+    [...el.children].map((c) => c.getAttribute("data-column") ?? c.classList[0] ?? "");
+
+  /** A drawn children panel, its header and its first row. */
+  function drawn(rows = [CHILD_ROW]) {
+    const { panel } = drawPanel("children", { children: rows });
+    const header = panel.querySelector<HTMLElement>(".footer-panel-header");
+    const row = panel.querySelector<HTMLElement>(".footer-child-row");
+    if (header === null || row === null) throw new Error("the panel drew no header or row");
+    return { panel, header, row };
+  }
+
+  /** DRAWN, attached to the document with the real stylesheet installed. */
+  function styled() {
+    uninstall = installStylesheet();
+    const out = drawn();
+    document.body.append(out.panel);
+    return out;
+  }
+
+  it("draws each row as the grid's six cells: main, status, tokens, duration, model, caret", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect(cells(row)).toEqual([
+      "footer-row-main",
+      "footer-row-state",
+      "footer-row-tokens",
+      "footer-row-clock",
+      "footer-row-model",
+      "footer-row-caret",
+    ]);
+  });
+
+  it("heads the columns 'status', 'tokens', 'duration' then 'model' over an empty main cell", () => {
+    // Arrange / Act
+    const { header } = drawn();
+    // Assert
+    expect([cells(header), header.firstElementChild?.textContent]).toEqual([
+      ["", "status", "tokens", "duration", "model", ""],
+      "",
+    ]);
+  });
+
+  it("leads the main cell with the glyph, the name, then the summary", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect(cells(row.querySelector(".footer-row-main") as HTMLElement)).toEqual([
+      "footer-glyph",
+      "footer-row-label",
+      "footer-row-description",
+    ]);
+  });
+
+  it("draws the child's status right of the main cell in its canonical color", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    const status = row.children[1] as HTMLElement;
+    // Assert
+    expect([status.textContent, status.classList.contains("tone-red")]).toEqual(["thinking", true]);
+  });
+
+  it("draws the child's session tokens verbatim", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect(row.querySelector(".footer-row-tokens")?.textContent).toBe("88.1k");
+  });
+
+  it("keeps a child with no token data yet at six cells, its tokens cell empty", () => {
+    // Arrange / Act
+    const { row } = drawn([{ ...CHILD_ROW, tokens: undefined }]);
+    // Assert
+    expect([row.children.length, row.querySelector(".footer-row-tokens")?.textContent]).toEqual([6, ""]);
+  });
+
+  it("ticks the child's duration from its creation instant", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect(row.querySelector(".footer-row-clock")?.textContent).toBe("2m 5s");
+  });
+
+  it("draws the child's model verbatim", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect(row.querySelector(".footer-row-model")?.textContent).toBe("claude-opus-5");
+  });
+
+  it("keeps a modelless child at six cells, its model cell empty", () => {
+    // Arrange / Act
+    const { row } = drawn([{ ...CHILD_ROW, model: undefined }]);
+    // Assert
+    expect([row.children.length, row.querySelector(".footer-row-model")?.textContent]).toEqual([6, ""]);
+  });
+
+  it("lays the panel out as one grid of six columns", () => {
+    // Arrange
+    const { panel } = styled();
+    // Act
+    const grid = [cascadedValue(panel, "display"), cascadedValue(panel, "grid-template-columns").replace(/\s+/g, " ")];
+    // Assert
+    expect(grid).toEqual([
+      "grid",
+      "minmax(0, 1fr) max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
+    ]);
+  });
+
+  it.each([
+    ["the header", ".footer-panel-header"],
+    ["a row", ".footer-child-row"],
+  ])("has %s take the section's columns through subgrid", (_name, selector) => {
+    // Arrange
+    const { panel } = styled();
+    const el = panel.querySelector(selector) as HTMLElement;
+    // Act
+    const columns = [cascadedValue(el, "display"), cascadedValue(el, "grid-template-columns")];
+    // Assert
+    expect(columns).toEqual(["grid", "subgrid"]);
+  });
+
+  it.each([
+    ["the tokens header", '[data-column="tokens"]'],
+    ["a row's tokens cell", ".footer-child-row > .footer-row-tokens"],
+    ["the duration header", '[data-column="duration"]'],
+    ["a row's duration cell", ".footer-child-row > .footer-row-clock"],
+    ["the model header", '[data-column="model"]'],
+    ["a row's model cell", ".footer-child-row > .footer-row-model"],
+  ])("draws the bar left of %s at the row delimiters' thickness and color", (_name, selector) => {
+    // Arrange
+    const { panel } = styled();
+    const el = panel.querySelector(selector) as HTMLElement;
+    // Act
+    const bar = ["width", "style", "color"].map((part) => cascadedValue(el, `border-left-${part}`));
+    // Assert
+    expect(bar).toEqual(["1px", "solid", "var(--border)"]);
+  });
+
+  it.each([
+    ["the status header", '[data-column="status"]'],
+    ["a row's status cell", ".footer-child-row > .footer-row-state"],
+  ])("reads %s left to right", (_name, selector) => {
+    // Arrange
+    const { panel } = styled();
+    const el = panel.querySelector(selector) as HTMLElement;
+    // Act
+    const align = cascadedValue(el, "text-align");
+    // Assert
+    expect(align).toBe("left");
+  });
+});
+
+/**
+ * ONE ROW SHAPE FOR SUBAGENTS AND CHILDREN: both row kinds and both headers
+ * are laid out by `layFigureColumns` and `figureColumnsHeader`, which stamp
+ * their mark, and both end on the same figure cells, so a row kind that
+ * hand-rolls its columns fails here rather than drifting silently.
+ */
+describe("the figure columns", () => {
+  /** The class of each of ROW's last four cells. */
+  const tail = (row: Element): string[] => [...row.children].slice(-4).map((c) => c.classList[0] ?? "");
+
+  it.each([
+    ["a subagent row", "agents" as const, { agents: [AGENT_ROW] }, ".footer-row"],
+    ["a child row", "children" as const, { children: [CHILD_ROW] }, ".footer-child-row"],
+    ["the agents header", "agents" as const, { agents: [AGENT_ROW] }, ".footer-panel-header"],
+    ["the children header", "children" as const, { children: [CHILD_ROW] }, ".footer-panel-header"],
+  ])("lays out %s through the shared helper", (_name, selection, init, selector) => {
+    // Arrange / Act
+    const { panel } = drawPanel(selection, init);
+    // Assert
+    expect(panel.querySelector(selector)?.hasAttribute(FIGURE_COLUMNS_ATTRIBUTE)).toBe(true);
+  });
+
+  it("ends a subagent row and a child row on the same figure cells", () => {
+    // Arrange / Act
+    const agent = drawPanel("agents", { agents: [AGENT_ROW] }).panel.querySelector(".footer-row") as Element;
+    const child = drawPanel("children", { children: [CHILD_ROW] }).panel.querySelector(".footer-child-row") as Element;
+    // Assert
+    expect([tail(agent), tail(child)]).toEqual([
+      ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
+      ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
+    ]);
+  });
+
+  it("lays a row out as main, the leading cells, then tokens, duration, model and caret", () => {
+    // Arrange
+    const row = document.createElement("div");
+    const main = document.createElement("span");
+    const lead = document.createElement("span");
+    const figures = { tokens: document.createElement("i"), runtime: document.createElement("b"), model: document.createElement("u") };
+    // Act
+    layFigureColumns(row, main, [lead], figures);
+    // Assert
+    expect([...row.children]).toEqual([main, lead, figures.tokens, figures.runtime, figures.model, expect.any(HTMLElement)]);
+    expect([row.classList.contains("footer-columns"), row.lastElementChild?.textContent]).toEqual([true, "▸"]);
+  });
+
+  it("heads a table with its lead, its leading columns, then tokens, duration and model", () => {
+    // Arrange
+    const lead = document.createElement("span");
+    // Act
+    const header = figureColumnsHeader(lead, ["status"]);
+    // Assert
+    expect([header.firstElementChild, [...header.children].slice(1).map((c) => c.getAttribute("data-column"))]).toEqual([
+      lead,
+      ["status", "tokens", "duration", "model", null],
+    ]);
   });
 });
 

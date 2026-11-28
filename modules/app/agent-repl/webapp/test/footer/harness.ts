@@ -361,6 +361,9 @@ export const CHILD_ROW = {
   status: { text: "thinking", tone: "red" },
   shortSummary: { text: "Fix the flaky reconnect test" },
   select: { target: { id: "ws-child" } },
+  tokens: { text: "88.1k" },
+  runtime: { startedAtMs: BigInt(NOW - 125_000) },
+  model: { name: "claude-opus-5" },
 };
 
 /** One scheduled job row. */

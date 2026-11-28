@@ -54,6 +54,9 @@ import type {
   FooterExpandedTokens,
   FooterJump,
   FooterChildRow,
+  FooterChildRowModel,
+  FooterChildRowRuntime,
+  FooterChildRowTokens,
   FooterTokensAgent,
   FooterTokensLineContextGrowth,
   FooterMonitorRow,
@@ -646,14 +649,7 @@ export function drawFooterExpandedAgents(
   deps: ExpandedDeps,
   path: string,
 ): HTMLElement[] {
-  const header = document.createElement("div");
-  header.className = `footer-panel-header ${COLUMNS_ROW_CLASS}`;
-  header.appendChild(deps.stops.allAgents);
-  header.appendChild(columnHeader("tokens"));
-  header.appendChild(columnHeader("duration"));
-  header.appendChild(columnHeader("model"));
-  header.appendChild(document.createElement("span"));
-
+  const header = figureColumnsHeader(deps.stops.allAgents, []);
   if (u.rows.length === 0) return [header, emptyRow("no live agents")];
   return [
     header,
@@ -672,11 +668,7 @@ export function drawFooterAgentRow(
   path: string,
 ): HTMLElement {
   const row = jumpRow("agents", u.work, u.jump, deps, path);
-  row.classList.add(COLUMNS_ROW_CLASS);
-  // THE MAIN CELL holds everything before the figure columns, so the row is
-  // exactly the grid's five cells whatever optional parts it carries.
-  const main = document.createElement("span");
-  main.className = "footer-row-main";
+  const main = rowMain();
   main.appendChild(glyph("agents", "⚙"));
   main.appendChild(drawFooterAgentRowLabel(requireMessage(u.label, `${path}.label`)));
   if (u.description !== undefined) {
@@ -695,13 +687,11 @@ export function drawFooterAgentRow(
       return unreachableArm(`${path}.state`, other.case);
     }
   }
-  row.appendChild(main);
-  row.appendChild(drawFooterAgentRowTokens(requireMessage(u.tokens, `${path}.tokens`)));
-  row.appendChild(
-    drawFooterAgentRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
-  );
-  row.appendChild(drawFooterAgentRowModel(u.model));
-  row.appendChild(caret());
+  layFigureColumns(row, main, [], {
+    tokens: drawFooterAgentRowTokens(requireMessage(u.tokens, `${path}.tokens`)),
+    runtime: drawFooterAgentRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
+    model: drawFooterAgentRowModel(u.model),
+  });
   return finishJumpRow(row, main);
 }
 
@@ -735,10 +725,7 @@ export function drawFooterAgentRowDescription(u: FooterAgentRowDescription): HTM
 
 /** The subagent's running token sum, daemon-formatted. */
 export function drawFooterAgentRowTokens(u: FooterAgentRowTokens): HTMLElement {
-  const tokens = document.createElement("span");
-  tokens.className = "footer-row-tokens";
-  tokens.textContent = u.text;
-  return tokens;
+  return tokensCell(u.text);
 }
 
 /** The subagent's ticking runtime, from the ORIGINAL start instant. */
@@ -756,9 +743,85 @@ export function drawFooterAgentRowRuntime(
  * the grid's cells, and never draws a guessed model.
  */
 export function drawFooterAgentRowModel(u: FooterAgentRowModel | undefined): HTMLElement {
+  return modelCell(u?.name);
+}
+
+// ---- the figure columns: the agents and children panels' shared row shape ----
+
+/**
+ * THE FIGURE COLUMNS (owner requests, 2026-10-01, 2026-10-22, 2026-11-27):
+ * the agents panel's subagent rows and the children panel's child rows are
+ * ONE row shape, laid out here so the two cannot drift. A row is its main
+ * cell, then the kind's own LEADING columns (a child's status), then tokens ·
+ * duration · model · caret, the cells the panel's grid takes through
+ * `subgrid` (styles.css, "shared column tables").
+ */
+interface FigureColumns {
+  readonly tokens: HTMLElement;
+  readonly runtime: HTMLElement;
+  readonly model: HTMLElement;
+}
+
+/** The attribute every row laid out by `layFigureColumns` carries. */
+export const FIGURE_COLUMNS_ATTRIBUTE = "data-figure-columns";
+
+/**
+ * Lay ROW out as a figure-columns row: MAIN, each of LEADING, then the
+ * figures and the caret. The main cell holds everything before the columns,
+ * so the row is exactly the grid's cells whatever optional parts it carries.
+ */
+export function layFigureColumns(
+  row: HTMLElement,
+  main: HTMLElement,
+  leading: readonly HTMLElement[],
+  figures: FigureColumns,
+): HTMLElement {
+  row.classList.add(COLUMNS_ROW_CLASS);
+  row.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
+  row.appendChild(main);
+  for (const cell of leading) row.appendChild(cell);
+  row.appendChild(figures.tokens);
+  row.appendChild(figures.runtime);
+  row.appendChild(figures.model);
+  row.appendChild(caret());
+  return row;
+}
+
+/**
+ * The figure-columns header: LEAD over the main cell, a header naming each
+ * of LEADING's columns, then "tokens", "duration" and "model", then the
+ * caret's empty cell.
+ */
+export function figureColumnsHeader(lead: HTMLElement, leading: readonly string[]): HTMLElement {
+  const header = document.createElement("div");
+  header.className = `footer-panel-header ${COLUMNS_ROW_CLASS}`;
+  header.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
+  header.appendChild(lead);
+  for (const name of [...leading, "tokens", "duration", "model"]) header.appendChild(columnHeader(name));
+  header.appendChild(document.createElement("span"));
+  return header;
+}
+
+/** A figure-columns row's main cell, empty for the row to fill. */
+function rowMain(): HTMLElement {
+  const main = document.createElement("span");
+  main.className = "footer-row-main";
+  return main;
+}
+
+/** The tokens cell: the daemon-formatted figure, EMPTY while there is none. */
+function tokensCell(text: string | undefined): HTMLElement {
+  const tokens = document.createElement("span");
+  tokens.className = "footer-row-tokens";
+  if (text !== undefined) tokens.textContent = text;
+  return tokens;
+}
+
+/** The model cell: the model's id verbatim, EMPTY while there is none. */
+function modelCell(name: string | undefined): HTMLElement {
   const model = document.createElement("span");
   model.className = "footer-row-model";
-  if (u !== undefined) model.textContent = u.name;
+  if (name !== undefined) model.textContent = name;
   return model;
 }
 
@@ -944,26 +1007,61 @@ export function drawFooterExpandedChildren(
   deps: ExpandedDeps,
   path: string,
 ): HTMLElement[] {
-  return u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`));
+  return [
+    figureColumnsHeader(document.createElement("span"), ["status"]),
+    ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`)),
+  ];
 }
 
-/** One open child: ⇄ · name · status, in its canonical color · short summary. */
+/**
+ * One open child, laid out as a subagent row is (owner request, 2026-11-27):
+ * [⇄ · name · short summary] · status, in its canonical color · tokens ·
+ * duration · model · ▸.
+ */
 export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: string): HTMLElement {
   const target = requireMessage(requireMessage(u.select, `${path}.select`).target, `${path}.select.target`);
   const status = requireMessage(u.status, `${path}.status`);
   const row = document.createElement("div");
   row.className = "footer-row footer-child-row";
   row.setAttribute("data-child", target.id);
-  row.appendChild(glyph("children", MERGE_GLYPH));
-  row.appendChild(rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text));
+  const main = rowMain();
+  main.appendChild(glyph("children", MERGE_GLYPH));
+  main.appendChild(rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text));
+  if (u.shortSummary !== undefined) main.appendChild(rowText("footer-row-description", u.shortSummary.text));
   const state = rowText("footer-row-state", status.text);
   state.classList.add(toneClass(wireColor(status.tone, `${path}.status.tone`)));
-  row.appendChild(state);
-  if (u.shortSummary !== undefined) row.appendChild(rowText("footer-row-description", u.shortSummary.text));
+  layFigureColumns(row, main, [state], {
+    tokens: drawFooterChildRowTokens(u.tokens),
+    runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
+    model: drawFooterChildRowModel(u.model),
+  });
   row.addEventListener("click", () => {
     void guardMalformed(deps.ctx, "footer.children.select", jumpToWorkspace(row, deps.ctx, target, CHILD_JUMP));
   });
   return row;
+}
+
+/**
+ * The child's session token total, daemon-formatted. The cell is drawn EMPTY
+ * while unset — before the child's session has stated a context reading — so
+ * the row keeps the grid's cells, and never draws a guessed 0.
+ */
+export function drawFooterChildRowTokens(u: FooterChildRowTokens | undefined): HTMLElement {
+  return tokensCell(u?.text);
+}
+
+/** How long the child has been open, ticked from its creation instant. */
+export function drawFooterChildRowRuntime(
+  u: FooterChildRowRuntime,
+  deps: ExpandedDeps,
+  path: string,
+): HTMLElement {
+  return runtimeClock(u.startedAtMs, deps, `${path}.started_at_ms`);
+}
+
+/** The child's session's model, verbatim; EMPTY while unset. */
+export function drawFooterChildRowModel(u: FooterChildRowModel | undefined): HTMLElement {
+  return modelCell(u?.name);
 }
 
 // ---- the crons panel ------------------------------------------------------

@@ -7668,6 +7668,7 @@ bubble-body.bubble-body { display: block; }
    spacing and tabular figures declared here, so the two tables' duration
    columns cannot drift apart. Each table declares only its own columns. */
 .pfooter-sheet[data-panel="agents"],
+.pfooter-sheet[data-panel="children"],
 .merge-queue {
   /* The floor counts the bar and its padding, which sit inside the cell. */
   --footer-duration-col-min: calc(11ch + 11px);
@@ -7675,8 +7676,11 @@ bubble-body.bubble-body { display: block; }
   column-gap: 10px;
   align-content: start;
 }
-.pfooter-sheet[data-panel="agents"] {
+.pfooter-sheet[data-panel="agents"],
+.pfooter-sheet[data-panel="children"] {
   --footer-tokens-col-min: 6ch;
+}
+.pfooter-sheet[data-panel="agents"] {
   grid-template-columns:
     minmax(0, 1fr)
     minmax(var(--footer-tokens-col-min), max-content)
@@ -7684,9 +7688,26 @@ bubble-body.bubble-body { display: block; }
     max-content
     auto;
 }
+/* THE CHILDREN PANEL IS THE SAME TABLE (owner request, 2026-11-27): a child
+   row is the agents panel's row with one more column, the child's status,
+   between the main cell (glyph, name, summary) and tokens. Tokens, duration
+   and model take the agents panel's floors, so a child's figures read in the
+   same widths a subagent's do. The tokens column follows a text column here
+   rather than the elastic main cell, so it takes the bar too. */
+.pfooter-sheet[data-panel="children"] {
+  grid-template-columns:
+    minmax(0, 1fr)
+    max-content
+    minmax(var(--footer-tokens-col-min), max-content)
+    minmax(var(--footer-duration-col-min), max-content)
+    max-content
+    auto;
+}
 .pfooter-sheet[data-panel="agents"] > *,
+.pfooter-sheet[data-panel="children"] > *,
 .merge-queue > * { grid-column: 1 / -1; }
 .pfooter-sheet[data-panel="agents"] > .footer-columns,
+.pfooter-sheet[data-panel="children"] > .footer-columns,
 .merge-queue .footer-columns {
   display: grid;
   grid-template-columns: subgrid;
@@ -7712,16 +7733,22 @@ bubble-body.bubble-body { display: block; }
   text-align: right;
 }
 /* THE MODEL COLUMN (owner request, 2026-10-22) is a name, not a figure: it
-   reads left to right from its bar, in the topbar's model hue. */
+   reads left to right from its bar, in the topbar's model hue. A child's
+   status column is a word too, and reads the same way. */
 .footer-columns > .footer-row-model,
-.footer-column-header[data-column="model"] {
+.footer-column-header[data-column="model"],
+.footer-columns > .footer-row-state,
+.footer-column-header[data-column="status"] {
   text-align: left;
 }
+.footer-columns > .footer-row-state { white-space: nowrap; }
 .footer-row-model { color: var(--info-model); }
 .footer-columns > .footer-row-clock,
 .footer-columns > .footer-row-model,
 .footer-column-header[data-column="duration"],
-.footer-column-header[data-column="model"] {
+.footer-column-header[data-column="model"],
+.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-tokens,
+.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="tokens"] {
   /* LONGHANDS, as the strip's partition writes them: a `var()` inside the
      shorthand is not readable back through `getComputedStyle` under jsdom. */
   border-left-width: 1px;
