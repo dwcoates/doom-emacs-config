@@ -15,6 +15,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -177,9 +178,52 @@ func done(r *frontendv1.RosterRow) {
 	r.Status = &frontendv1.RosterRow_Done{Done: &frontendv1.RosterRowStatusDone{}}
 }
 
-// rosterFrame is one roster push carrying ROWS on its closed stream alone.
+// rosterFrame is one WHOLE roster push whose closed stream carries ROWS.
 func rosterFrame(rows ...*frontendv1.RosterClosedRow) *agentreplv1.WatchWorkspaceRosterResponse {
-	return streamsFrame(&frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: rows}})
+	return wholeFrame(&frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: rows}})
+}
+
+// wire cuts PUSH's workspaces tree to identities beside its rows, as the
+// daemon sends it; a push with no workspaces carries none of either.
+func wire(push *frontendv1.RosterPush) *frontendv1.RosterPush {
+	out := &frontendv1.RosterPush{Revision: push.Revision, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+	if push.Workspaces != nil {
+		out.Workspaces, out.Rows = rosterwalk.Split(push.Workspaces)
+	}
+	return out
+}
+
+// wholeFrame is PUSH as a subscription's first frame: revision 1, every stream
+// (the ones PUSH leaves out empty) and every row.
+func wholeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
+	whole := &frontendv1.RosterPush{Revision: 1, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+	if whole.Workspaces == nil {
+		whole.Workspaces = &frontendv1.WorkspaceRoster{}
+	}
+	if whole.MergeQueue == nil {
+		whole.MergeQueue = &frontendv1.RosterMergeQueueSection{}
+	}
+	if whole.RecentlyMerged == nil {
+		whole.RecentlyMerged = &frontendv1.RosterMergedSection{}
+	}
+	if whole.Closed == nil {
+		whole.Closed = &frontendv1.RosterClosedRows{}
+	}
+	out := wire(whole)
+	out.Basis = &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}}
+	return streamsFrame(out)
+}
+
+// changeFrame is PUSH as the change after wholeFrame: revision 2 based on 1,
+// carrying the streams PUSH sets and, with a workspaces tree, its rows.
+func changeFrame(push *frontendv1.RosterPush) *agentreplv1.WatchWorkspaceRosterResponse {
+	change := &frontendv1.RosterPush{Revision: 2, Workspaces: push.Workspaces, MergeQueue: push.MergeQueue,
+		RecentlyMerged: push.RecentlyMerged, Closed: push.Closed}
+	out := wire(change)
+	out.Basis = &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: 1}}
+	return streamsFrame(out)
 }
 
 // streamsFrame is one roster push carrying PUSH's streams.
@@ -342,12 +386,12 @@ func TestAPartialPushKeepsTheStreamsItLeavesOut(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			s := f.run(t, ctx)
-			s.Frames <- streamsFrame(tc.first)
+			s.Frames <- wholeFrame(tc.first)
 			got := f.awaitSunk(t)
 
 			// Act
 			if tc.next != nil {
-				s.Frames <- streamsFrame(tc.next)
+				s.Frames <- changeFrame(tc.next)
 				got = f.awaitSunk(t)
 			}
 
@@ -431,6 +475,14 @@ func TestAFailedSubscriptionWithdrawsTheMirrorAtError(t *testing.T) {
 			name:    "the stream fails mid-subscription",
 			fail:    func(s *rostermirrortest.Stream) { s.End(errors.New("stream reset")) },
 			message: "the incumbent's roster stream failed; every row is this daemon's own",
+		},
+		{
+			name: "a change whose base is not the revision held",
+			fail: func(s *rostermirrortest.Stream) {
+				gap := &frontendv1.RosterPush{Revision: 9, Basis: &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: 8}}}
+				s.Frames <- streamsFrame(gap)
+			},
+			message: "the incumbent's roster push could not be applied to the roster held; every row is this daemon's own",
 		},
 		{
 			name:    "the stream closes without the planned ending",
