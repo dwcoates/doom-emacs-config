@@ -191,7 +191,7 @@ resolved inputs and each response mirroring the public response:
   `daemon`; `wsm` attaches `watcher.db` read-only as `watcher`, attaching
   again at each read while the file is absent.
 - LIFE REPLACES THE CASCADE. `workspaces` gains `life` (add-only), raised in
-  the transaction that closes a workspace. Every subscription row records its
+  the transaction that REOPENS a workspace (see the correction in item 5). Every subscription row records its
   subscriber's life when it was taken, and a row is live only while its
   subscriber is open at that life. A close therefore ends every subscription
   in its own transaction without touching the Watcher's file; a reopen starts
@@ -208,6 +208,34 @@ resolved inputs and each response mirroring the public response:
   old watcher tables (left in place, add-only, no longer written), stamping
   each subscription with its subscriber's current life. The daemon's
   migration backfills `pull_request_owners` from the owned-link rows.
+
+### 5. Corrections and the one core change
+
+- CORRECTION, LIFE IS RAISED AT REOPEN, NOT AT CLOSE (as item 4 first
+  said). Root cause of the error: raising it at close leaves the closed
+  workspace's current life equal to the one a write made while it was closed
+  stamps, so that write would read as live after a reopen. Raised at reopen,
+  every row written in a life, whenever, is dead from the reopen on, and a
+  row's life can be read from the daemon's table at write time.
+- `agentrepl.v1.WorkspaceLinkOwnedFollow` gains `watcher_unreachable` (5),
+  `WorkspaceLinkOwnedFollowWatcherUnreachable { detail }`. A link's
+  follow-standing arms other than `following` are read from the attach; the
+  `following` arm carries the whole subscription, which only the Watcher
+  spells, so the daemon asks it, and a Watcher that does not answer is
+  published as such rather than drawn as unsubscribed. Only the daemon's
+  agent API answers carry it (workspace status, ChangeWorkspaceLinks); no
+  frontend draws it.
+- The followed-workspace follow is taken once per (follower, pull request)
+  and recorded (`followed_pull_request_takes`), because a reconcile that
+  read the tables alone would follow again a pull request the follower
+  unsubscribed from; the import seeds the record with every pair standing.
+- ACCEPTED COST: a `gns` sign-in the Watcher finds refused is not renewed by
+  it; the daemon's own `gns` calls still feed the sign-in renewer
+  (gnsauth), and the Watcher reads again on its next window.
+- ACCEPTED COST: the Watcher's run needs the daemon's migration (layout 228)
+  for `workspaces.life`; a Watcher started against an older daemon file
+  fails to open its views and the service manager restarts it until the
+  daemon migrates (recorded in docs/DEPLOY-MEDIATOR-NOTES.md).
 
 ## Boot recovery
 

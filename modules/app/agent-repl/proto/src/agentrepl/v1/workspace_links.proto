@@ -163,6 +163,10 @@ message WorkspaceLinkOwnedFollow {
     // The url is no resource the daemon follows (not a github.com pull
     // request), so owning it changes nothing the daemon does.
     WorkspaceLinkOwnedFollowNotFollowable not_followable = 4;
+    // The workspace follows the pull request, and the Watcher service, which
+    // holds the subscription, did not answer when it was asked for it. The
+    // follow stands; only its details are unknown until the Watcher answers.
+    WorkspaceLinkOwnedFollowWatcherUnreachable watcher_unreachable = 5;
   }
 }
 
@@ -183,3 +187,9 @@ message WorkspaceLinkOwnedFollowUnsubscribed {}
 
 // Nothing to follow. DELIBERATELY EMPTY: the arm is the standing.
 message WorkspaceLinkOwnedFollowNotFollowable {}
+
+// Followed, with its subscription unread because the Watcher did not answer.
+message WorkspaceLinkOwnedFollowWatcherUnreachable {
+  // Why the Watcher could not be asked, as the daemon's call failed.
+  string detail = 1;
+}

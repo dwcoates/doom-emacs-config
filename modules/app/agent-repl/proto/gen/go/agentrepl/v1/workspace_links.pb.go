@@ -780,6 +780,7 @@ type WorkspaceLinkOwnedFollow struct {
 	//	*WorkspaceLinkOwnedFollow_Ended
 	//	*WorkspaceLinkOwnedFollow_Unsubscribed
 	//	*WorkspaceLinkOwnedFollow_NotFollowable
+	//	*WorkspaceLinkOwnedFollow_WatcherUnreachable
 	Standing      isWorkspaceLinkOwnedFollow_Standing `protobuf_oneof:"standing"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -858,6 +859,15 @@ func (x *WorkspaceLinkOwnedFollow) GetNotFollowable() *WorkspaceLinkOwnedFollowN
 	return nil
 }
 
+func (x *WorkspaceLinkOwnedFollow) GetWatcherUnreachable() *WorkspaceLinkOwnedFollowWatcherUnreachable {
+	if x != nil {
+		if x, ok := x.Standing.(*WorkspaceLinkOwnedFollow_WatcherUnreachable); ok {
+			return x.WatcherUnreachable
+		}
+	}
+	return nil
+}
+
 type isWorkspaceLinkOwnedFollow_Standing interface {
 	isWorkspaceLinkOwnedFollow_Standing()
 }
@@ -885,6 +895,13 @@ type WorkspaceLinkOwnedFollow_NotFollowable struct {
 	NotFollowable *WorkspaceLinkOwnedFollowNotFollowable `protobuf:"bytes,4,opt,name=not_followable,json=notFollowable,proto3,oneof"`
 }
 
+type WorkspaceLinkOwnedFollow_WatcherUnreachable struct {
+	// The workspace follows the pull request, and the Watcher service, which
+	// holds the subscription, did not answer when it was asked for it. The
+	// follow stands; only its details are unknown until the Watcher answers.
+	WatcherUnreachable *WorkspaceLinkOwnedFollowWatcherUnreachable `protobuf:"bytes,5,opt,name=watcher_unreachable,json=watcherUnreachable,proto3,oneof"`
+}
+
 func (*WorkspaceLinkOwnedFollow_Following) isWorkspaceLinkOwnedFollow_Standing() {}
 
 func (*WorkspaceLinkOwnedFollow_Ended) isWorkspaceLinkOwnedFollow_Standing() {}
@@ -892,6 +909,8 @@ func (*WorkspaceLinkOwnedFollow_Ended) isWorkspaceLinkOwnedFollow_Standing() {}
 func (*WorkspaceLinkOwnedFollow_Unsubscribed) isWorkspaceLinkOwnedFollow_Standing() {}
 
 func (*WorkspaceLinkOwnedFollow_NotFollowable) isWorkspaceLinkOwnedFollow_Standing() {}
+
+func (*WorkspaceLinkOwnedFollow_WatcherUnreachable) isWorkspaceLinkOwnedFollow_Standing() {}
 
 // Followed.
 type WorkspaceLinkOwnedFollowFollowing struct {
@@ -1059,6 +1078,52 @@ func (*WorkspaceLinkOwnedFollowNotFollowable) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_workspace_links_proto_rawDescGZIP(), []int{16}
 }
 
+// Followed, with its subscription unread because the Watcher did not answer.
+type WorkspaceLinkOwnedFollowWatcherUnreachable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Why the Watcher could not be asked, as the daemon's call failed.
+	Detail        string `protobuf:"bytes,1,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceLinkOwnedFollowWatcherUnreachable) Reset() {
+	*x = WorkspaceLinkOwnedFollowWatcherUnreachable{}
+	mi := &file_agentrepl_v1_workspace_links_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceLinkOwnedFollowWatcherUnreachable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceLinkOwnedFollowWatcherUnreachable) ProtoMessage() {}
+
+func (x *WorkspaceLinkOwnedFollowWatcherUnreachable) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_links_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceLinkOwnedFollowWatcherUnreachable.ProtoReflect.Descriptor instead.
+func (*WorkspaceLinkOwnedFollowWatcherUnreachable) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_links_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *WorkspaceLinkOwnedFollowWatcherUnreachable) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 var File_agentrepl_v1_workspace_links_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_workspace_links_proto_rawDesc = "" +
@@ -1100,12 +1165,13 @@ const file_agentrepl_v1_workspace_links_proto_rawDesc = "" +
 	"\x04free\x18\x01 \x01(\rR\x04free\"H\n" +
 	"\x16WorkspaceLinksMenuFull\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\rR\x05limit\x12\x18\n" +
-	"\aunshown\x18\x02 \x01(\rR\aunshown\"\xf4\x02\n" +
+	"\aunshown\x18\x02 \x01(\rR\aunshown\"\xe1\x03\n" +
 	"\x18WorkspaceLinkOwnedFollow\x12O\n" +
 	"\tfollowing\x18\x01 \x01(\v2/.agentrepl.v1.WorkspaceLinkOwnedFollowFollowingH\x00R\tfollowing\x12C\n" +
 	"\x05ended\x18\x02 \x01(\v2+.agentrepl.v1.WorkspaceLinkOwnedFollowEndedH\x00R\x05ended\x12X\n" +
 	"\funsubscribed\x18\x03 \x01(\v22.agentrepl.v1.WorkspaceLinkOwnedFollowUnsubscribedH\x00R\funsubscribed\x12\\\n" +
-	"\x0enot_followable\x18\x04 \x01(\v23.agentrepl.v1.WorkspaceLinkOwnedFollowNotFollowableH\x00R\rnotFollowableB\n" +
+	"\x0enot_followable\x18\x04 \x01(\v23.agentrepl.v1.WorkspaceLinkOwnedFollowNotFollowableH\x00R\rnotFollowable\x12k\n" +
+	"\x13watcher_unreachable\x18\x05 \x01(\v28.agentrepl.v1.WorkspaceLinkOwnedFollowWatcherUnreachableH\x00R\x12watcherUnreachableB\n" +
 	"\n" +
 	"\bstanding\"n\n" +
 	"!WorkspaceLinkOwnedFollowFollowing\x12I\n" +
@@ -1113,7 +1179,9 @@ const file_agentrepl_v1_workspace_links_proto_rawDesc = "" +
 	"\x1dWorkspaceLinkOwnedFollowEnded\x124\n" +
 	"\x05state\x18\x01 \x01(\v2\x1e.agentrepl.v1.PullRequestStateR\x05state\"&\n" +
 	"$WorkspaceLinkOwnedFollowUnsubscribed\"'\n" +
-	"%WorkspaceLinkOwnedFollowNotFollowableB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"%WorkspaceLinkOwnedFollowNotFollowable\"D\n" +
+	"*WorkspaceLinkOwnedFollowWatcherUnreachable\x12\x16\n" +
+	"\x06detail\x18\x01 \x01(\tR\x06detailB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_workspace_links_proto_rawDescOnce sync.Once
@@ -1127,27 +1195,28 @@ func file_agentrepl_v1_workspace_links_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_workspace_links_proto_rawDescData
 }
 
-var file_agentrepl_v1_workspace_links_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_agentrepl_v1_workspace_links_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_agentrepl_v1_workspace_links_proto_goTypes = []any{
-	(*WorkspaceLinks)(nil),                        // 0: agentrepl.v1.WorkspaceLinks
-	(*WorkspaceLink)(nil),                         // 1: agentrepl.v1.WorkspaceLink
-	(*WorkspaceLinkOwnership)(nil),                // 2: agentrepl.v1.WorkspaceLinkOwnership
-	(*WorkspaceLinkOwned)(nil),                    // 3: agentrepl.v1.WorkspaceLinkOwned
-	(*WorkspaceLinkAnnouncement)(nil),             // 4: agentrepl.v1.WorkspaceLinkAnnouncement
-	(*WorkspaceLinkReference)(nil),                // 5: agentrepl.v1.WorkspaceLinkReference
-	(*WorkspaceLinkPlacement)(nil),                // 6: agentrepl.v1.WorkspaceLinkPlacement
-	(*WorkspaceLinkPlacementShown)(nil),           // 7: agentrepl.v1.WorkspaceLinkPlacementShown
-	(*WorkspaceLinkPlacementUnshown)(nil),         // 8: agentrepl.v1.WorkspaceLinkPlacementUnshown
-	(*WorkspaceLinksMenu)(nil),                    // 9: agentrepl.v1.WorkspaceLinksMenu
-	(*WorkspaceLinksMenuRoom)(nil),                // 10: agentrepl.v1.WorkspaceLinksMenuRoom
-	(*WorkspaceLinksMenuFull)(nil),                // 11: agentrepl.v1.WorkspaceLinksMenuFull
-	(*WorkspaceLinkOwnedFollow)(nil),              // 12: agentrepl.v1.WorkspaceLinkOwnedFollow
-	(*WorkspaceLinkOwnedFollowFollowing)(nil),     // 13: agentrepl.v1.WorkspaceLinkOwnedFollowFollowing
-	(*WorkspaceLinkOwnedFollowEnded)(nil),         // 14: agentrepl.v1.WorkspaceLinkOwnedFollowEnded
-	(*WorkspaceLinkOwnedFollowUnsubscribed)(nil),  // 15: agentrepl.v1.WorkspaceLinkOwnedFollowUnsubscribed
-	(*WorkspaceLinkOwnedFollowNotFollowable)(nil), // 16: agentrepl.v1.WorkspaceLinkOwnedFollowNotFollowable
-	(*PullRequestSubscription)(nil),               // 17: agentrepl.v1.PullRequestSubscription
-	(*PullRequestState)(nil),                      // 18: agentrepl.v1.PullRequestState
+	(*WorkspaceLinks)(nil),                             // 0: agentrepl.v1.WorkspaceLinks
+	(*WorkspaceLink)(nil),                              // 1: agentrepl.v1.WorkspaceLink
+	(*WorkspaceLinkOwnership)(nil),                     // 2: agentrepl.v1.WorkspaceLinkOwnership
+	(*WorkspaceLinkOwned)(nil),                         // 3: agentrepl.v1.WorkspaceLinkOwned
+	(*WorkspaceLinkAnnouncement)(nil),                  // 4: agentrepl.v1.WorkspaceLinkAnnouncement
+	(*WorkspaceLinkReference)(nil),                     // 5: agentrepl.v1.WorkspaceLinkReference
+	(*WorkspaceLinkPlacement)(nil),                     // 6: agentrepl.v1.WorkspaceLinkPlacement
+	(*WorkspaceLinkPlacementShown)(nil),                // 7: agentrepl.v1.WorkspaceLinkPlacementShown
+	(*WorkspaceLinkPlacementUnshown)(nil),              // 8: agentrepl.v1.WorkspaceLinkPlacementUnshown
+	(*WorkspaceLinksMenu)(nil),                         // 9: agentrepl.v1.WorkspaceLinksMenu
+	(*WorkspaceLinksMenuRoom)(nil),                     // 10: agentrepl.v1.WorkspaceLinksMenuRoom
+	(*WorkspaceLinksMenuFull)(nil),                     // 11: agentrepl.v1.WorkspaceLinksMenuFull
+	(*WorkspaceLinkOwnedFollow)(nil),                   // 12: agentrepl.v1.WorkspaceLinkOwnedFollow
+	(*WorkspaceLinkOwnedFollowFollowing)(nil),          // 13: agentrepl.v1.WorkspaceLinkOwnedFollowFollowing
+	(*WorkspaceLinkOwnedFollowEnded)(nil),              // 14: agentrepl.v1.WorkspaceLinkOwnedFollowEnded
+	(*WorkspaceLinkOwnedFollowUnsubscribed)(nil),       // 15: agentrepl.v1.WorkspaceLinkOwnedFollowUnsubscribed
+	(*WorkspaceLinkOwnedFollowNotFollowable)(nil),      // 16: agentrepl.v1.WorkspaceLinkOwnedFollowNotFollowable
+	(*WorkspaceLinkOwnedFollowWatcherUnreachable)(nil), // 17: agentrepl.v1.WorkspaceLinkOwnedFollowWatcherUnreachable
+	(*PullRequestSubscription)(nil),                    // 18: agentrepl.v1.PullRequestSubscription
+	(*PullRequestState)(nil),                           // 19: agentrepl.v1.PullRequestState
 }
 var file_agentrepl_v1_workspace_links_proto_depIdxs = []int32{
 	1,  // 0: agentrepl.v1.WorkspaceLinks.links:type_name -> agentrepl.v1.WorkspaceLink
@@ -1166,13 +1235,14 @@ var file_agentrepl_v1_workspace_links_proto_depIdxs = []int32{
 	14, // 13: agentrepl.v1.WorkspaceLinkOwnedFollow.ended:type_name -> agentrepl.v1.WorkspaceLinkOwnedFollowEnded
 	15, // 14: agentrepl.v1.WorkspaceLinkOwnedFollow.unsubscribed:type_name -> agentrepl.v1.WorkspaceLinkOwnedFollowUnsubscribed
 	16, // 15: agentrepl.v1.WorkspaceLinkOwnedFollow.not_followable:type_name -> agentrepl.v1.WorkspaceLinkOwnedFollowNotFollowable
-	17, // 16: agentrepl.v1.WorkspaceLinkOwnedFollowFollowing.subscription:type_name -> agentrepl.v1.PullRequestSubscription
-	18, // 17: agentrepl.v1.WorkspaceLinkOwnedFollowEnded.state:type_name -> agentrepl.v1.PullRequestState
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	17, // 16: agentrepl.v1.WorkspaceLinkOwnedFollow.watcher_unreachable:type_name -> agentrepl.v1.WorkspaceLinkOwnedFollowWatcherUnreachable
+	18, // 17: agentrepl.v1.WorkspaceLinkOwnedFollowFollowing.subscription:type_name -> agentrepl.v1.PullRequestSubscription
+	19, // 18: agentrepl.v1.WorkspaceLinkOwnedFollowEnded.state:type_name -> agentrepl.v1.PullRequestState
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_workspace_links_proto_init() }
@@ -1199,6 +1269,7 @@ func file_agentrepl_v1_workspace_links_proto_init() {
 		(*WorkspaceLinkOwnedFollow_Ended)(nil),
 		(*WorkspaceLinkOwnedFollow_Unsubscribed)(nil),
 		(*WorkspaceLinkOwnedFollow_NotFollowable)(nil),
+		(*WorkspaceLinkOwnedFollow_WatcherUnreachable)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1206,7 +1277,7 @@ func file_agentrepl_v1_workspace_links_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_workspace_links_proto_rawDesc), len(file_agentrepl_v1_workspace_links_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
