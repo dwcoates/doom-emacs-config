@@ -1666,10 +1666,10 @@ func (r *resolver) UpsertDurable(ws ids.WorkspaceID, feed feedid.Feed, row *fron
 // UpsertDurableAt is UpsertDurable for a row keyed at AT at its first draw
 // (api.go).
 func (r *resolver) UpsertDurableAt(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow, at time.Time) {
+	r.prime(ws)
 	if at.IsZero() {
 		panic("feed: UpsertDurableAt requires the moment its row is keyed at")
 	}
-	r.prime(ws)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.state(ws)
