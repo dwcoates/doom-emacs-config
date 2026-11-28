@@ -22,7 +22,7 @@
  * re-laid out: its scroll position and its anchoring are exactly where the
  * reader left them when the overlay comes down.
  */
-import { boxedOverlay, overlayDismissal } from "../overlay/dismiss.js";
+import { boxedOverlay, closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { followBox } from "../overlay/follow-box.js";
 import {
   DismissNewsDigestResponseSchema,
@@ -131,11 +131,11 @@ export function mountNewsDigest(
   };
 
   const unregister = overlayDismissal(host.ownerDocument).register(
-    boxedOverlay("news-digest", host, () => {
-      if (drawnId === null) return false;
-      dismiss();
-      return true;
-    }),
+    boxedOverlay(
+      "news-digest",
+      host,
+      closeWhileOpen(() => drawnId !== null, dismiss),
+    ),
   );
 
   const show = (overlay: NewsDigestOverlay): void => {

@@ -34,7 +34,7 @@
 import { stopTicking } from "../feed/ticking.js";
 import type { FocusLeft } from "../focus-left.js";
 import { createLogger } from "../log.js";
-import { boxedOverlay, overlayDismissal } from "../overlay/dismiss.js";
+import { boxedOverlay, closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { clampReveal, type Rect } from "./clamp.js";
 import { viewportOf } from "../placement.js";
 
@@ -168,11 +168,11 @@ export function mountRevealLayer(
 
   document.addEventListener("click", onDocumentClick);
   const unregister = overlayDismissal(host.ownerDocument).register(
-    boxedOverlay("topbar-reveal", layer, () => {
-      if (openName === null) return false;
-      close();
-      return true;
-    }),
+    boxedOverlay(
+      "topbar-reveal",
+      layer,
+      closeWhileOpen(() => openName !== null, close),
+    ),
   );
   const stopFocusLeft = focusLeft.onLeft(close);
 

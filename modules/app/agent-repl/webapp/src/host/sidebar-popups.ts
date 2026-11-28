@@ -73,7 +73,7 @@
 import { pageMutationObserver, queryAll } from "../dom.js";
 import { createListeners } from "../listeners.js";
 import { createLogger } from "../log.js";
-import { overlayDismissal } from "../overlay/dismiss.js";
+import { closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { scrollKept } from "../scroll.js";
 import type { Rect } from "../topbar/clamp.js";
 import { placeBeside, viewportOf } from "../placement.js";
@@ -493,11 +493,7 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
   const unregister = overlayDismissal(doc).register({
     name: "sidebar-popup",
     holds: (node) => layer.contains(node),
-    close: (why) => {
-      if (key === null) return false;
-      dismiss(why);
-      return true;
-    },
+    close: closeWhileOpen(() => key !== null, dismiss),
   });
   const stopOffset = (env.onOffset ?? (() => () => undefined))((pixels) => {
     offset = pixels;

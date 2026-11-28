@@ -133,3 +133,15 @@ export const overlayDismissal: (doc: Document) => OverlayDismissal = perDocument
 export function boxedOverlay(name: string, element: HTMLElement, close: (cause: string) => boolean): Overlay {
   return { name, holds: (node) => element.contains(node), close };
 }
+
+/**
+ * An overlay's close, for one that stands while IS_OPEN says so: CLOSE runs
+ * only then, and the answer is whether it stood.
+ */
+export function closeWhileOpen(isOpen: () => boolean, close: (cause: string) => void): (cause: string) => boolean {
+  return (cause) => {
+    if (!isOpen()) return false;
+    close(cause);
+    return true;
+  };
+}

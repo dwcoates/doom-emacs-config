@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   boxedOverlay,
+  closeWhileOpen,
   dismissKeyCause,
   overlayDismissal,
   type Overlay,
@@ -249,5 +250,27 @@ describe("boxedOverlay", () => {
     const inside = document.createElement("span");
     box.append(inside);
     expect([overlay.holds(inside), overlay.holds(document.body)]).toEqual([true, false]);
+  });
+});
+
+describe("closeWhileOpen", () => {
+  it("closes a standing overlay with the cause, answering that it stood", () => {
+    // Arrange
+    const causes: string[] = [];
+    const close = closeWhileOpen(() => true, (cause) => causes.push(cause));
+    // Act
+    const stood = close("RET in Emacs");
+    // Assert
+    expect([stood, causes]).toEqual([true, ["RET in Emacs"]]);
+  });
+
+  it("closes nothing while the overlay does not stand, answering so", () => {
+    // Arrange
+    const causes: string[] = [];
+    const close = closeWhileOpen(() => false, (cause) => causes.push(cause));
+    // Act
+    const stood = close("RET in Emacs");
+    // Assert
+    expect([stood, causes]).toEqual([false, []]);
   });
 });

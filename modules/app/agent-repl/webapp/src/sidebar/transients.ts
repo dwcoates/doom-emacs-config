@@ -38,7 +38,7 @@
  * open while the pointer travels.
  */
 import { createLogger } from "../log.js";
-import { overlayDismissal } from "../overlay/dismiss.js";
+import { closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { createPointerRest } from "../pointer-rest.js";
 import { FOCUS_LEFT_BLUR, type FocusLeft } from "../focus-left.js";
 import type { PopupMirror } from "../host/sidebar-popups.js";
@@ -129,11 +129,7 @@ export function installTransients(host: HTMLElement, deps: TransientsDeps): Tran
   const unregister = overlayDismissal(host.ownerDocument).register({
     name: "sidebar-dropdowns",
     holds: (node) => dropdowns.holds(node),
-    close: (why) => {
-      if (!dropdowns.anyOpen()) return false;
-      dismiss(why);
-      return true;
-    },
+    close: closeWhileOpen(() => dropdowns.anyOpen(), dismiss),
   });
 
   return {

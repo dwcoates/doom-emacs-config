@@ -32,6 +32,17 @@ describe("the one dismissal", () => {
     expect([registering.length > 0, readingKeys]).toEqual([true, []]);
   });
 
+  it("closes through closeWhileOpen: no registration hand-rolls the stood-then-close answer", () => {
+    // Arrange
+    const registering = [...sources].filter(([file, code]) => file !== "overlay/dismiss.ts" && /\.register\(/.test(code) && /\boverlayDismissal\(/.test(code));
+    // Act
+    const handRolled = registering
+      .filter(([, code]) => /return false;\s*\n[^\n;]*;\s*\n\s*return true;/.test(code))
+      .map(([file]) => file);
+    // Assert
+    expect([registering.filter(([, code]) => /\bcloseWhileOpen\(/.test(code)).length >= 5, handRolled]).toEqual([true, []]);
+  });
+
   it("is held by every overlay over the feed the webapp draws", () => {
     // Arrange
     const expected = [
