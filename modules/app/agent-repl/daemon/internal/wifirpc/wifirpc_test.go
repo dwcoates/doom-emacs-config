@@ -13,7 +13,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 	"agentrepl/proto/persistentwifi/v1/persistentwifiv1connect"
 
@@ -29,34 +28,36 @@ import (
 // fakeController answers every Update with response and records each request.
 type fakeController struct {
 	mu       sync.Mutex
-	topic    publish.Topic[*agentreplv1.PersistentWifiState]
-	requests []*agentreplv1.UpdatePersistentWifiModeRequest
-	response *agentreplv1.UpdatePersistentWifiModeResponse
+	topic    publish.Topic[*persistentwifiv1.PersistentWifiState]
+	requests []*persistentwifiv1.UpdatePersistentWifiModeRequest
+	response *persistentwifiv1.UpdatePersistentWifiModeResponse
 }
 
-func (f *fakeController) Update(_ context.Context, update persistentwifi.ValidUpdate) *agentreplv1.UpdatePersistentWifiModeResponse {
+func (f *fakeController) Update(_ context.Context, update persistentwifi.ValidUpdate) *persistentwifiv1.UpdatePersistentWifiModeResponse {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, update.Request())
 	return f.response
 }
 
-func (f *fakeController) Topic() *publish.Topic[*agentreplv1.PersistentWifiState] { return &f.topic }
+func (f *fakeController) Topic() *publish.Topic[*persistentwifiv1.PersistentWifiState] {
+	return &f.topic
+}
 
 var home = "Home"
 
-func standing(on bool) *agentreplv1.PersistentWifiState {
-	s := &agentreplv1.PersistentWifiState{Wifi: &agentreplv1.PersistentWifiState_Joined{Joined: &agentreplv1.PersistentWifiJoined{NetworkName: &home}}}
+func standing(on bool) *persistentwifiv1.PersistentWifiState {
+	s := &persistentwifiv1.PersistentWifiState{Wifi: &persistentwifiv1.PersistentWifiState_Joined{Joined: &persistentwifiv1.PersistentWifiJoined{NetworkName: &home}}}
 	if on {
-		s.Mode = &agentreplv1.PersistentWifiState_On{On: &agentreplv1.PersistentWifiModeOn{}}
+		s.Mode = &persistentwifiv1.PersistentWifiState_On{On: &persistentwifiv1.PersistentWifiModeOn{}}
 	} else {
-		s.Mode = &agentreplv1.PersistentWifiState_Off{Off: &agentreplv1.PersistentWifiModeOff{}}
+		s.Mode = &persistentwifiv1.PersistentWifiState_Off{Off: &persistentwifiv1.PersistentWifiModeOff{}}
 	}
 	return s
 }
 
-func turnOn() *agentreplv1.UpdatePersistentWifiModeRequest {
-	return &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_On{On: &agentreplv1.UpdatePersistentWifiModeOn{}}}
+func turnOn() *persistentwifiv1.UpdatePersistentWifiModeRequest {
+	return &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_On{On: &persistentwifiv1.UpdatePersistentWifiModeOn{}}}
 }
 
 // dialRPC is a service client for a test that calls the service directly.
@@ -81,8 +82,8 @@ func served(t *testing.T, controller Controller, log dlog.Logger) (string, *held
 
 func TestServerUpdateModePassesTheRequestThroughAndAnswersTheControllersResponse(t *testing.T) {
 	// Arrange
-	controller := &fakeController{response: &agentreplv1.UpdatePersistentWifiModeResponse{Result: &agentreplv1.UpdatePersistentWifiModeResponse_Success{
-		Success: &agentreplv1.UpdatePersistentWifiModeSuccess{State: standing(true)}}}}
+	controller := &fakeController{response: &persistentwifiv1.UpdatePersistentWifiModeResponse{Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Success{
+		Success: &persistentwifiv1.UpdatePersistentWifiModeSuccess{State: standing(true)}}}}
 	socket, _, _ := served(t, controller, dlog.NewTestLogger())
 	rpc := dialRPC(socket)
 
@@ -108,7 +109,7 @@ func TestServerUpdateModeRefusesARequestWithNoActionAndRecordsIt(t *testing.T) {
 	socket, _, _ := served(t, controller, log)
 
 	// Act
-	_, err := dialRPC(socket).UpdateMode(context.Background(), connect.NewRequest(&persistentwifiv1.UpdateModeRequest{Request: &agentreplv1.UpdatePersistentWifiModeRequest{}}))
+	_, err := dialRPC(socket).UpdateMode(context.Background(), connect.NewRequest(&persistentwifiv1.UpdateModeRequest{Request: &persistentwifiv1.UpdatePersistentWifiModeRequest{}}))
 
 	// Assert
 	var cerr *connect.Error
@@ -153,17 +154,17 @@ func TestServerWatchStandingSendsTheCurrentStandingThenEveryChange(t *testing.T)
 
 // newClient builds a Client over the socket, collecting every standing its
 // receiver is handed on heard.
-func newClient(t *testing.T, socket string, log dlog.Logger, heard chan<- *agentreplv1.PersistentWifiState) *Client {
+func newClient(t *testing.T, socket string, log dlog.Logger, heard chan<- *persistentwifiv1.PersistentWifiState) *Client {
 	t.Helper()
 	return newClientWith(t, socket, log, heard, clocktest.New(time.Unix(0, 0)))
 }
 
 // newClientWith is newClient on the given scripted clock, which times the
 // first-standing bound.
-func newClientWith(t *testing.T, socket string, log dlog.Logger, heard chan<- *agentreplv1.PersistentWifiState, clk *clocktest.Scripted) *Client {
+func newClientWith(t *testing.T, socket string, log dlog.Logger, heard chan<- *persistentwifiv1.PersistentWifiState, clk *clocktest.Scripted) *Client {
 	t.Helper()
 	rpc, closeIdle := Dial(socket)
-	c, err := New(Deps{RPC: rpc, CloseIdle: closeIdle, Log: log, Clock: clk, OnStanding: func(s *agentreplv1.PersistentWifiState) { heard <- s }})
+	c, err := New(Deps{RPC: rpc, CloseIdle: closeIdle, Log: log, Clock: clk, OnStanding: func(s *persistentwifiv1.PersistentWifiState) { heard <- s }})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -202,7 +203,7 @@ func TestServerShutdownEndsAStandingWatchInFlight(t *testing.T) {
 
 func TestNewRefusesIncompleteDeps(t *testing.T) {
 	full := func() Deps {
-		return Deps{RPC: persistentwifiv1connect.NewPersistentWifiClient(http.DefaultClient, "http://x"), CloseIdle: func() {}, Log: dlog.NewTestLogger(), Clock: clocktest.New(time.Unix(0, 0)), OnStanding: func(*agentreplv1.PersistentWifiState) {}}
+		return Deps{RPC: persistentwifiv1connect.NewPersistentWifiClient(http.DefaultClient, "http://x"), CloseIdle: func() {}, Log: dlog.NewTestLogger(), Clock: clocktest.New(time.Unix(0, 0)), OnStanding: func(*persistentwifiv1.PersistentWifiState) {}}
 	}
 	tests := []struct {
 		name   string
@@ -233,10 +234,10 @@ func TestNewRefusesIncompleteDeps(t *testing.T) {
 
 func TestClientUpdatePassesThroughAndAnswersTheServicesResponse(t *testing.T) {
 	// Arrange
-	controller := &fakeController{response: &agentreplv1.UpdatePersistentWifiModeResponse{Result: &agentreplv1.UpdatePersistentWifiModeResponse_Success{
-		Success: &agentreplv1.UpdatePersistentWifiModeSuccess{State: standing(true)}}}}
+	controller := &fakeController{response: &persistentwifiv1.UpdatePersistentWifiModeResponse{Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Success{
+		Success: &persistentwifiv1.UpdatePersistentWifiModeSuccess{State: standing(true)}}}}
 	socket, _, _ := served(t, controller, dlog.NewTestLogger())
-	c := newClient(t, socket, dlog.NewTestLogger(), make(chan *agentreplv1.PersistentWifiState, 8))
+	c := newClient(t, socket, dlog.NewTestLogger(), make(chan *persistentwifiv1.PersistentWifiState, 8))
 
 	// Act
 	resp, err := c.Update(context.Background(), turnOn())
@@ -250,7 +251,7 @@ func TestClientUpdatePassesThroughAndAnswersTheServicesResponse(t *testing.T) {
 func TestClientUpdateAnswersUnavailableAndRecordsWhenTheServiceCannotBeReached(t *testing.T) {
 	// Arrange: a socket nothing listens on.
 	log := dlog.NewTestLogger()
-	c := newClient(t, filepath.Join(shortDir(t), "absent.sock"), log, make(chan *agentreplv1.PersistentWifiState, 8))
+	c := newClient(t, filepath.Join(shortDir(t), "absent.sock"), log, make(chan *persistentwifiv1.PersistentWifiState, 8))
 
 	// Act
 	resp, err := c.Update(context.Background(), turnOn())
@@ -267,7 +268,7 @@ func TestClientUpdateAnswersUnavailableAndRecordsWhenTheServiceCannotBeReached(t
 
 func TestClientStartPublishesTheUnreachableStandingWithoutWaitingOnTheService(t *testing.T) {
 	// Arrange: a socket nothing listens on, so any wait on the service would fail.
-	heard := make(chan *agentreplv1.PersistentWifiState, 8)
+	heard := make(chan *persistentwifiv1.PersistentWifiState, 8)
 	c := newClient(t, filepath.Join(shortDir(t), "absent.sock"), dlog.NewTestLogger(), heard)
 
 	// Act
@@ -288,7 +289,7 @@ func TestClientRunFollowsEveryStandingAndReopensAfterTheServiceRestarts(t *testi
 	first := &fakeController{}
 	first.topic.Publish(standing(false))
 	socket, held, firstSrv := served(t, first, dlog.NewTestLogger())
-	heard := make(chan *agentreplv1.PersistentWifiState, 8)
+	heard := make(chan *persistentwifiv1.PersistentWifiState, 8)
 	log := dlog.NewTestLogger()
 	c := newClient(t, socket, log, heard)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -341,7 +342,7 @@ func TestClientRunFollowsEveryStandingAndReopensAfterTheServiceRestarts(t *testi
 func TestClientRunEndsWithAnErrorWhenAConnectionServesNothing(t *testing.T) {
 	// Arrange: nothing listens, so the connection never serves a standing.
 	log := dlog.NewTestLogger()
-	c := newClient(t, filepath.Join(shortDir(t), "absent.sock"), log, make(chan *agentreplv1.PersistentWifiState, 8))
+	c := newClient(t, filepath.Join(shortDir(t), "absent.sock"), log, make(chan *persistentwifiv1.PersistentWifiState, 8))
 
 	// Act
 	err := c.Run(context.Background())
@@ -379,7 +380,7 @@ func TestServerHoldsTheKernelRecordedPidOfEveryConnectedPeerWhileItsConnectionLi
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	srv := NewServer(&fakeController{response: &agentreplv1.UpdatePersistentWifiModeResponse{}}, dlog.NewTestLogger(), peers)
+	srv := NewServer(&fakeController{response: &persistentwifiv1.UpdatePersistentWifiModeResponse{}}, dlog.NewTestLogger(), peers)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
 	transport := h2cclient.UnixTransport(ln.Addr().String(), nil)
@@ -432,7 +433,7 @@ func TestClientRecordsAConnectionThatServesNothingWithinTheBoundAndKeepsWaiting(
 	socket, _, _ := served(t, &fakeController{}, dlog.NewTestLogger())
 	log := dlog.NewTestLogger()
 	clk := clocktest.New(time.Unix(0, 0))
-	heard := make(chan *agentreplv1.PersistentWifiState, 8)
+	heard := make(chan *persistentwifiv1.PersistentWifiState, 8)
 	c := newClientWith(t, socket, log, heard, clk)
 	ctx, cancel := context.WithCancel(context.Background())
 	runErr := make(chan error, 1)

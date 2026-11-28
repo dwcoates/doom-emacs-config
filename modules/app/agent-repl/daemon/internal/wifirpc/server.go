@@ -20,7 +20,6 @@ import (
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 	"agentrepl/proto/persistentwifi/v1/persistentwifiv1connect"
 
@@ -59,9 +58,9 @@ const readHeaderTimeout = 100 * time.Millisecond
 // serves.
 type Controller interface {
 	// Update runs one validated action and answers its response whole.
-	Update(ctx context.Context, update persistentwifi.ValidUpdate) *agentreplv1.UpdatePersistentWifiModeResponse
+	Update(ctx context.Context, update persistentwifi.ValidUpdate) *persistentwifiv1.UpdatePersistentWifiModeResponse
 	// Topic is the standing's publication.
-	Topic() *publish.Topic[*agentreplv1.PersistentWifiState]
+	Topic() *publish.Topic[*persistentwifiv1.PersistentWifiState]
 }
 
 // Server serves persistentwifi.v1.PersistentWifi over Connect.

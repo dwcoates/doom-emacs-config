@@ -3,7 +3,7 @@ package persistentwifi
 import (
 	"testing"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 )
 
 func TestOutcomeArmNamesTheSetArm(t *testing.T) {
@@ -12,14 +12,14 @@ func TestOutcomeArmNamesTheSetArm(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"a hotspot outcome", hotspotArm(&agentreplv1.UpdatePersistentWifiModeHotspot{
-			Outcome: &agentreplv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{NotOnHotspot: &agentreplv1.UpdatePersistentWifiModeHotspotNotOnHotspot{}},
+		{"a hotspot outcome", hotspotArm(&persistentwifiv1.UpdatePersistentWifiModeHotspot{
+			Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{NotOnHotspot: &persistentwifiv1.UpdatePersistentWifiModeHotspotNotOnHotspot{}},
 		}), "not_on_hotspot"},
-		{"an energy mode outcome", energyModeArm(&agentreplv1.UpdatePersistentWifiModeEnergyMode{
-			Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_Restored{Restored: &agentreplv1.UpdatePersistentWifiModeEnergyModeRestored{PowerMode: "2"}},
+		{"an energy mode outcome", energyModeArm(&persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+			Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_Restored{Restored: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeRestored{PowerMode: "2"}},
 		}), "restored"},
-		{"a display outcome", displayArm(&agentreplv1.UpdatePersistentWifiModeDisplay{
-			Outcome: &agentreplv1.UpdatePersistentWifiModeDisplay_Slept{Slept: &agentreplv1.UpdatePersistentWifiModeDisplaySlept{}},
+		{"a display outcome", displayArm(&persistentwifiv1.UpdatePersistentWifiModeDisplay{
+			Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Slept{Slept: &persistentwifiv1.UpdatePersistentWifiModeDisplaySlept{}},
 		}), "slept"},
 	}
 	for _, tc := range cases {
@@ -41,7 +41,7 @@ func TestOutcomeArmPanicsOnAnUnsetOutcome(t *testing.T) {
 	}()
 
 	// Act.
-	outcomeArm(&agentreplv1.UpdatePersistentWifiModeDisplay{})
+	outcomeArm(&persistentwifiv1.UpdatePersistentWifiModeDisplay{})
 }
 
 func TestOutcomeArmPanicsOnAMessageWithNoOutcome(t *testing.T) {
@@ -53,5 +53,5 @@ func TestOutcomeArmPanicsOnAMessageWithNoOutcome(t *testing.T) {
 	}()
 
 	// Act.
-	outcomeArm(&agentreplv1.PersistentWifiState{})
+	outcomeArm(&persistentwifiv1.PersistentWifiState{})
 }

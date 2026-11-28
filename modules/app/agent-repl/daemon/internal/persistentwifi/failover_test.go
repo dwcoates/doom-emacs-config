@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -321,18 +321,18 @@ func TestTickAbandonedByItsCallerJoinsNothing(t *testing.T) {
 }
 
 func TestFailoverRetryInAnswersWhatIsWaiting(t *testing.T) {
-	lost := &agentreplv1.PersistentWifiState{
-		Mode: &agentreplv1.PersistentWifiState_On{On: &agentreplv1.PersistentWifiModeOn{}},
-		Wifi: &agentreplv1.PersistentWifiState_NotJoined{NotJoined: &agentreplv1.PersistentWifiNotJoined{}},
+	lost := &persistentwifiv1.PersistentWifiState{
+		Mode: &persistentwifiv1.PersistentWifiState_On{On: &persistentwifiv1.PersistentWifiModeOn{}},
+		Wifi: &persistentwifiv1.PersistentWifiState_NotJoined{NotJoined: &persistentwifiv1.PersistentWifiNotJoined{}},
 	}
-	joined := &agentreplv1.PersistentWifiState{
-		Mode: &agentreplv1.PersistentWifiState_On{On: &agentreplv1.PersistentWifiModeOn{}},
-		Wifi: &agentreplv1.PersistentWifiState_Joined{Joined: &agentreplv1.PersistentWifiJoined{}},
+	joined := &persistentwifiv1.PersistentWifiState{
+		Mode: &persistentwifiv1.PersistentWifiState_On{On: &persistentwifiv1.PersistentWifiModeOn{}},
+		Wifi: &persistentwifiv1.PersistentWifiState_Joined{Joined: &persistentwifiv1.PersistentWifiJoined{}},
 	}
 	waiting := failoverSchedule{lost: time.Unix(0, 0), next: time.Unix(5, 0), every: 5 * time.Second, attempts: 1}
 	cases := []struct {
 		name     string
-		last     *agentreplv1.PersistentWifiState
+		last     *persistentwifiv1.PersistentWifiState
 		quiet    bool
 		schedule failoverSchedule
 		wantWait time.Duration
@@ -759,8 +759,8 @@ func TestEveryHotspotJoinIsRecordedWhileItsCauseIsRecordedOnce(t *testing.T) {
 
 func TestHotspotJoinRecordNamesAnOutcomeWithoutAJoin(t *testing.T) {
 	// Arrange.
-	outcome := &agentreplv1.UpdatePersistentWifiModeHotspot{Outcome: &agentreplv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
-		NoWifiInterface: &agentreplv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}}}
+	outcome := &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
+		NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}}}
 
 	// Act.
 	got := hotspotJoinRecord("", 3, hotspot, hotspotStep{outcome: outcome}, 0)
@@ -778,17 +778,17 @@ func TestHotspotJoinRecord(t *testing.T) {
 		want map[string]any
 	}{
 		{name: "a join names the network joined and each step's time",
-			step: hotspotStep{outcome: &agentreplv1.UpdatePersistentWifiModeHotspot{Outcome: &agentreplv1.UpdatePersistentWifiModeHotspot_Joined{
-				Joined: &agentreplv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: hotspot}}},
+			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined{
+				Joined: &persistentwifiv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: hotspot}}},
 				steps: dlog.Context{"stage": "joined", "enable_ms": int64(1300)}},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": true,
 				"attempt": 2, "hotspot": hotspot, "outcome": "joined", "stage": "joined", "enable_ms": int64(1300)}},
 		{name: "a failed join names the network and its error",
-			step: hotspotStep{outcome: &agentreplv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, outOfSightDetail)}},
+			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, outOfSightDetail)}},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": false,
 				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": outOfSightDetail}},
 		{name: "a join its bound cut says so",
-			step: hotspotStep{outcome: &agentreplv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, "cut")}, cut: true},
+			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, "cut")}, cut: true},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": true, "joined": false,
 				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": "cut"}},
 	}

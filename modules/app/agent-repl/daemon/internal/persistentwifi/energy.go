@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"agentrepl/logging/logsite"
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -117,7 +117,7 @@ func decideRestore(energy, kept string, ours ...string) restoreAction {
 // (energyWanted). energy is the mode in use as read (reading.energy). Every
 // beat, lid and power source asks it, so a failed step is retried by state.
 // Caller holds mu.
-func (c *Controller) holdEnergyLocked(ctx context.Context, energy, trigger string) *agentreplv1.UpdatePersistentWifiModeEnergyMode {
+func (c *Controller) holdEnergyLocked(ctx context.Context, energy, trigger string) *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
 	hold, because := energyWanted(c.quiet, c.lid.kind, c.powerSource.kind)
 	switch hold {
 	case energyLower:
@@ -135,7 +135,7 @@ func (c *Controller) holdEnergyLocked(ctx context.Context, energy, trigger strin
 // the kept record adopted), then target (Low or High Power Mode, named
 // targetName) set. A record that cannot be read or kept writes nothing.
 // because is energyWanted's reason. Caller holds mu.
-func (c *Controller) setQuietEnergyLocked(ctx context.Context, energy, trigger, because, target string, outcome func() *agentreplv1.UpdatePersistentWifiModeEnergyMode, targetName string) *agentreplv1.UpdatePersistentWifiModeEnergyMode {
+func (c *Controller) setQuietEnergyLocked(ctx context.Context, energy, trigger, because, target string, outcome func() *persistentwifiv1.UpdatePersistentWifiModeEnergyMode, targetName string) *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
 	if energy == "" {
 		c.log.Debug(opEnergy, "the energy mode in use is unread or the machine names none; {target} is not set",
 			dlog.Context{"trigger": trigger, "target": targetName})
@@ -161,16 +161,16 @@ func (c *Controller) setQuietEnergyLocked(ctx context.Context, energy, trigger, 
 }
 
 // energyLowPowerOutcome is the step that set Low Power Mode.
-func energyLowPowerOutcome() *agentreplv1.UpdatePersistentWifiModeEnergyMode {
-	return &agentreplv1.UpdatePersistentWifiModeEnergyMode{
-		Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_LowPower{LowPower: &agentreplv1.UpdatePersistentWifiModeEnergyModeLowPower{}},
+func energyLowPowerOutcome() *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
+	return &persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+		Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_LowPower{LowPower: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeLowPower{}},
 	}
 }
 
 // energyHighPowerOutcome is the step that set High Power Mode.
-func energyHighPowerOutcome() *agentreplv1.UpdatePersistentWifiModeEnergyMode {
-	return &agentreplv1.UpdatePersistentWifiModeEnergyMode{
-		Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_HighPowerHeld{HighPowerHeld: &agentreplv1.UpdatePersistentWifiModeEnergyModeHighPowerHeld{}},
+func energyHighPowerOutcome() *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
+	return &persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+		Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_HighPowerHeld{HighPowerHeld: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeHighPowerHeld{}},
 	}
 }
 
@@ -207,7 +207,7 @@ func (c *Controller) keepEnergyLocked(energy, trigger string) (string, error) {
 // then forgotten (decideRestore). because is the reason it is asked.
 // leaving says the quiet state is being left now, when a missing record is
 // worth a record. Caller holds mu.
-func (c *Controller) restoreEnergyLocked(ctx context.Context, energy, trigger, because string, leaving bool) *agentreplv1.UpdatePersistentWifiModeEnergyMode {
+func (c *Controller) restoreEnergyLocked(ctx context.Context, energy, trigger, because string, leaving bool) *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
 	rec, ok, err := c.energyStore.Load()
 	if err != nil {
 		return c.energyFailedLocked(ctx, trigger,
@@ -242,9 +242,9 @@ func (c *Controller) restoreEnergyLocked(ctx context.Context, energy, trigger, b
 			logsite.Msg("the recorded energy mode could not be restored; the record is kept and the restore tried again on the next beat"), err, nil)
 	}
 	c.forgetEnergyLocked(ctx, trigger, because, logsite.Msg("the recorded energy mode was restored"), energy, kept)
-	return &agentreplv1.UpdatePersistentWifiModeEnergyMode{
-		Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_Restored{
-			Restored: &agentreplv1.UpdatePersistentWifiModeEnergyModeRestored{PowerMode: kept},
+	return &persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+		Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_Restored{
+			Restored: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeRestored{PowerMode: kept},
 		},
 	}
 }
@@ -265,7 +265,7 @@ func (c *Controller) forgetEnergyLocked(ctx context.Context, trigger, because st
 // energyFailedLocked records a failed energy step at ERROR, once per
 // distinct cause (energyCause), and answers its failed outcome. A step its
 // caller abandoned records nothing. Caller holds mu.
-func (c *Controller) energyFailedLocked(ctx context.Context, trigger string, msg logsite.Message, err error, values dlog.Context) *agentreplv1.UpdatePersistentWifiModeEnergyMode {
+func (c *Controller) energyFailedLocked(ctx context.Context, trigger string, msg logsite.Message, err error, values dlog.Context) *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
 	if ctx.Err() == nil {
 		if cause := err.Error(); cause != c.energyCause {
 			fields := dlog.Context{"trigger": trigger, "lid": c.lid.name(), "power_source": c.powerSource.name(), "quiet": c.quiet, "cause": cause}
@@ -276,17 +276,17 @@ func (c *Controller) energyFailedLocked(ctx context.Context, trigger string, msg
 			c.energyCause = cause
 		}
 	}
-	return &agentreplv1.UpdatePersistentWifiModeEnergyMode{
-		Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_Failed{
-			Failed: &agentreplv1.UpdatePersistentWifiModeEnergyModeFailed{Detail: err.Error()},
+	return &persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+		Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_Failed{
+			Failed: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeFailed{Detail: err.Error()},
 		},
 	}
 }
 
 // energyUnchanged is the step that moved nothing.
-func energyUnchanged() *agentreplv1.UpdatePersistentWifiModeEnergyMode {
-	return &agentreplv1.UpdatePersistentWifiModeEnergyMode{
-		Outcome: &agentreplv1.UpdatePersistentWifiModeEnergyMode_Unchanged{Unchanged: &agentreplv1.UpdatePersistentWifiModeEnergyModeUnchanged{}},
+func energyUnchanged() *persistentwifiv1.UpdatePersistentWifiModeEnergyMode {
+	return &persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
+		Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_Unchanged{Unchanged: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeUnchanged{}},
 	}
 }
 

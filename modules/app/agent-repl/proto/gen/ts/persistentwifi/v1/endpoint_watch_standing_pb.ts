@@ -7,15 +7,15 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { PersistentWifiState } from "../../agentrepl/v1/persistent_wifi_pb";
-import { file_agentrepl_v1_persistent_wifi } from "../../agentrepl/v1/persistent_wifi_pb";
+import type { PersistentWifiState } from "./standing_pb";
+import { file_persistentwifi_v1_standing } from "./standing_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file persistentwifi/v1/endpoint_watch_standing.proto.
  */
 export const file_persistentwifi_v1_endpoint_watch_standing: GenFile = /*@__PURE__*/
-  fileDesc("Ci9wZXJzaXN0ZW50d2lmaS92MS9lbmRwb2ludF93YXRjaF9zdGFuZGluZy5wcm90bxIRcGVyc2lzdGVudHdpZmkudjEiFgoUV2F0Y2hTdGFuZGluZ1JlcXVlc3QiTAoVV2F0Y2hTdGFuZGluZ1Jlc3BvbnNlEjMKCHN0YW5kaW5nGAEgASgLMiEuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpU3RhdGVCNFoyYWdlbnRyZXBsL3Byb3RvL3BlcnNpc3RlbnR3aWZpL3YxO3BlcnNpc3RlbnR3aWZpdjFiBnByb3RvMw", [file_agentrepl_v1_persistent_wifi]);
+  fileDesc("Ci9wZXJzaXN0ZW50d2lmaS92MS9lbmRwb2ludF93YXRjaF9zdGFuZGluZy5wcm90bxIRcGVyc2lzdGVudHdpZmkudjEiFgoUV2F0Y2hTdGFuZGluZ1JlcXVlc3QiUQoVV2F0Y2hTdGFuZGluZ1Jlc3BvbnNlEjgKCHN0YW5kaW5nGAEgASgLMiYucGVyc2lzdGVudHdpZmkudjEuUGVyc2lzdGVudFdpZmlTdGF0ZUI0WjJhZ2VudHJlcGwvcHJvdG8vcGVyc2lzdGVudHdpZmkvdjE7cGVyc2lzdGVudHdpZml2MWIGcHJvdG8z", [file_persistentwifi_v1_standing]);
 
 /**
  * Opens the standing watch. It carries nothing: the standing is the machine's,
@@ -46,7 +46,7 @@ export type WatchStandingResponse = Message<"persistentwifi.v1.WatchStandingResp
    * stop and resume its own views, and a service that is not yet reading the
    * lid publishes a standing whose lid is unassigned, never a quiet one.
    *
-   * @generated from field: agentrepl.v1.PersistentWifiState standing = 1;
+   * @generated from field: persistentwifi.v1.PersistentWifiState standing = 1;
    */
   standing?: PersistentWifiState | undefined;
 };

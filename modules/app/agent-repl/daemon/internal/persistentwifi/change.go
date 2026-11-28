@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"agentrepl/logging/hostpower"
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/usersetup"
@@ -38,11 +38,11 @@ func errNoHotspot() error {
 // is a configuration fault, recorded at ERROR and answered as a failed hotspot
 // step whose detail names the variable and the user guide; the power step runs
 // regardless, exactly as it does after any other failed hotspot step.
-func (c *Controller) noHotspotConfigured(on bool) *agentreplv1.UpdatePersistentWifiModeHotspot {
+func (c *Controller) noHotspotConfigured(on bool) *persistentwifiv1.UpdatePersistentWifiModeHotspot {
 	err := errNoHotspot()
 	c.log.Error(opUpdate, "no hotspot is configured; the hotspot step was skipped and the power step runs regardless",
 		dlog.Context{"on": on, "env": EnvHotspot, "cause": err.Error()})
-	return &agentreplv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed("", err.Error())}
+	return &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed("", err.Error())}
 }
 
 // hotspotJoinBound bounds one hotspot join (Host.JoinHotspot). Measured
@@ -59,7 +59,7 @@ const hotspotJoinMeasured = "14s"
 // hotspotStep is the ON half of the hotspot step's say: its outcome, what the
 // host's join steps took, and whether hotspotJoinBound cut the join.
 type hotspotStep struct {
-	outcome *agentreplv1.UpdatePersistentWifiModeHotspot
+	outcome *persistentwifiv1.UpdatePersistentWifiModeHotspot
 	steps   dlog.Context
 	cut     bool
 }
@@ -68,18 +68,18 @@ type hotspotStep struct {
 // hotspotJoinBound. A failure to join is an outcome, never an error: staying
 // awake on whatever network is present is still what was asked for.
 func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotStep {
-	h := &agentreplv1.UpdatePersistentWifiModeHotspot{}
+	h := &persistentwifiv1.UpdatePersistentWifiModeHotspot{}
 	step := hotspotStep{outcome: h}
 	switch {
 	case before.wifiErr != nil:
 		h.Outcome = hotspotFailed(c.cfg.Hotspot, "the Wi-Fi interface could not be read: "+before.wifiErr.Error())
 	case before.device == "":
-		h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
-			NoWifiInterface: &agentreplv1.UpdatePersistentWifiModeHotspotNoWifiInterface{},
+		h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
+			NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{},
 		}
 	case sameNetwork(before.link.name, c.cfg.Hotspot):
-		h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_AlreadyJoined{
-			AlreadyJoined: &agentreplv1.UpdatePersistentWifiModeHotspotAlreadyJoined{NetworkName: before.link.name},
+		h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_AlreadyJoined{
+			AlreadyJoined: &persistentwifiv1.UpdatePersistentWifiModeHotspotAlreadyJoined{NetworkName: before.link.name},
 		}
 	default:
 		bounded, cancel := context.WithTimeout(ctx, c.hotspotJoinBound)
@@ -93,8 +93,8 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotSte
 		case err != nil:
 			h.Outcome = hotspotFailed(join.network, err.Error())
 		default:
-			h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_Joined{
-				Joined: &agentreplv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: join.network},
+			h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined{
+				Joined: &persistentwifiv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: join.network},
 			}
 		}
 	}
@@ -127,25 +127,25 @@ func withNote(detail, note string) string {
 // macOS builds refuse the disassociate, or wifi-util is absent), restart the
 // radio so auto-join picks a home network. Both are the owner's script's own
 // steps.
-func (c *Controller) leaveHotspot(ctx context.Context, before reading) *agentreplv1.UpdatePersistentWifiModeHotspot {
-	h := &agentreplv1.UpdatePersistentWifiModeHotspot{}
+func (c *Controller) leaveHotspot(ctx context.Context, before reading) *persistentwifiv1.UpdatePersistentWifiModeHotspot {
+	h := &persistentwifiv1.UpdatePersistentWifiModeHotspot{}
 	switch {
 	case before.wifiErr != nil:
 		h.Outcome = hotspotFailed(c.cfg.Hotspot, "the Wi-Fi interface could not be read: "+before.wifiErr.Error())
 		return h
 	case before.device == "":
-		h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
-			NoWifiInterface: &agentreplv1.UpdatePersistentWifiModeHotspotNoWifiInterface{},
+		h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
+			NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{},
 		}
 		return h
 	case before.link.joined && before.link.name == "":
-		h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable{
-			NetworkUnreadable: &agentreplv1.UpdatePersistentWifiModeHotspotNetworkUnreadable{},
+		h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable{
+			NetworkUnreadable: &persistentwifiv1.UpdatePersistentWifiModeHotspotNetworkUnreadable{},
 		}
 		return h
 	case !sameNetwork(before.link.name, c.cfg.Hotspot):
-		h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{
-			NotOnHotspot: &agentreplv1.UpdatePersistentWifiModeHotspotNotOnHotspot{},
+		h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{
+			NotOnHotspot: &persistentwifiv1.UpdatePersistentWifiModeHotspotNotOnHotspot{},
 		}
 		return h
 	}
@@ -167,8 +167,8 @@ func (c *Controller) leaveHotspot(ctx context.Context, before reading) *agentrep
 			"still joined after a disconnect and a radio restart: "+strings.Join(attempts, "; "))
 		return h
 	}
-	h.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_Left{
-		Left: &agentreplv1.UpdatePersistentWifiModeHotspotLeft{NetworkName: c.cfg.Hotspot},
+	h.Outcome = &persistentwifiv1.UpdatePersistentWifiModeHotspot_Left{
+		Left: &persistentwifiv1.UpdatePersistentWifiModeHotspotLeft{NetworkName: c.cfg.Hotspot},
 	}
 	return h
 }
@@ -195,9 +195,9 @@ func (c *Controller) stillOnHotspot(ctx context.Context, device string, attempts
 }
 
 // hotspotFailed is the failed arm.
-func hotspotFailed(name, detail string) *agentreplv1.UpdatePersistentWifiModeHotspot_Failed {
-	return &agentreplv1.UpdatePersistentWifiModeHotspot_Failed{
-		Failed: &agentreplv1.UpdatePersistentWifiModeHotspotFailed{NetworkName: name, Detail: detail},
+func hotspotFailed(name, detail string) *persistentwifiv1.UpdatePersistentWifiModeHotspot_Failed {
+	return &persistentwifiv1.UpdatePersistentWifiModeHotspot_Failed{
+		Failed: &persistentwifiv1.UpdatePersistentWifiModeHotspotFailed{NetworkName: name, Detail: detail},
 	}
 }
 

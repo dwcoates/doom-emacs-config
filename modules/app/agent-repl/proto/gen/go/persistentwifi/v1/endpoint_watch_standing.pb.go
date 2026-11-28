@@ -10,7 +10,6 @@
 package persistentwifiv1
 
 import (
-	v1 "agentrepl/proto/agentrepl/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -71,7 +70,7 @@ type WatchStandingResponse struct {
 	// The lid-closed quiet state is `standing.quiet`: the daemon follows it to
 	// stop and resume its own views, and a service that is not yet reading the
 	// lid publishes a standing whose lid is unassigned, never a quiet one.
-	Standing      *v1.PersistentWifiState `protobuf:"bytes,1,opt,name=standing,proto3" json:"standing,omitempty"`
+	Standing      *PersistentWifiState `protobuf:"bytes,1,opt,name=standing,proto3" json:"standing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,7 +105,7 @@ func (*WatchStandingResponse) Descriptor() ([]byte, []int) {
 	return file_persistentwifi_v1_endpoint_watch_standing_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *WatchStandingResponse) GetStanding() *v1.PersistentWifiState {
+func (x *WatchStandingResponse) GetStanding() *PersistentWifiState {
 	if x != nil {
 		return x.Standing
 	}
@@ -117,10 +116,10 @@ var File_persistentwifi_v1_endpoint_watch_standing_proto protoreflect.FileDescri
 
 const file_persistentwifi_v1_endpoint_watch_standing_proto_rawDesc = "" +
 	"\n" +
-	"/persistentwifi/v1/endpoint_watch_standing.proto\x12\x11persistentwifi.v1\x1a\"agentrepl/v1/persistent_wifi.proto\"\x16\n" +
-	"\x14WatchStandingRequest\"V\n" +
-	"\x15WatchStandingResponse\x12=\n" +
-	"\bstanding\x18\x01 \x01(\v2!.agentrepl.v1.PersistentWifiStateR\bstandingB4Z2agentrepl/proto/persistentwifi/v1;persistentwifiv1b\x06proto3"
+	"/persistentwifi/v1/endpoint_watch_standing.proto\x12\x11persistentwifi.v1\x1a persistentwifi/v1/standing.proto\"\x16\n" +
+	"\x14WatchStandingRequest\"[\n" +
+	"\x15WatchStandingResponse\x12B\n" +
+	"\bstanding\x18\x01 \x01(\v2&.persistentwifi.v1.PersistentWifiStateR\bstandingB4Z2agentrepl/proto/persistentwifi/v1;persistentwifiv1b\x06proto3"
 
 var (
 	file_persistentwifi_v1_endpoint_watch_standing_proto_rawDescOnce sync.Once
@@ -136,12 +135,12 @@ func file_persistentwifi_v1_endpoint_watch_standing_proto_rawDescGZIP() []byte {
 
 var file_persistentwifi_v1_endpoint_watch_standing_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_persistentwifi_v1_endpoint_watch_standing_proto_goTypes = []any{
-	(*WatchStandingRequest)(nil),   // 0: persistentwifi.v1.WatchStandingRequest
-	(*WatchStandingResponse)(nil),  // 1: persistentwifi.v1.WatchStandingResponse
-	(*v1.PersistentWifiState)(nil), // 2: agentrepl.v1.PersistentWifiState
+	(*WatchStandingRequest)(nil),  // 0: persistentwifi.v1.WatchStandingRequest
+	(*WatchStandingResponse)(nil), // 1: persistentwifi.v1.WatchStandingResponse
+	(*PersistentWifiState)(nil),   // 2: persistentwifi.v1.PersistentWifiState
 }
 var file_persistentwifi_v1_endpoint_watch_standing_proto_depIdxs = []int32{
-	2, // 0: persistentwifi.v1.WatchStandingResponse.standing:type_name -> agentrepl.v1.PersistentWifiState
+	2, // 0: persistentwifi.v1.WatchStandingResponse.standing:type_name -> persistentwifi.v1.PersistentWifiState
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -154,6 +153,7 @@ func file_persistentwifi_v1_endpoint_watch_standing_proto_init() {
 	if File_persistentwifi_v1_endpoint_watch_standing_proto != nil {
 		return
 	}
+	file_persistentwifi_v1_standing_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

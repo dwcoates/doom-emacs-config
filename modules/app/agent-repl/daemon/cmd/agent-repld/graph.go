@@ -79,6 +79,7 @@ import (
 	"agent-repld/internal/watcherpass"
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
+	"agent-repld/internal/wifitranslate"
 
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/prompthandler"
@@ -1443,7 +1444,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: resolve the persistent-wifi tools: %w", err)
 	}
 	wifiRPC, wifiCloseIdle := wifirpc.Dial(p.Opts.wifiSocket)
-	wifi, err := wifirpc.New(wifirpc.Deps{
+	wifi, err := wifitranslate.New(wifitranslate.Deps{
 		RPC:        wifiRPC,
 		CloseIdle:  wifiCloseIdle,
 		Log:        log,

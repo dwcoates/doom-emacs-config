@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/childproc"
 	"agent-repld/internal/dlog"
@@ -105,13 +105,13 @@ func newLinuxHost(tools LinuxTools, runner Runner) (Host, error) {
 // Read reads the mode (agent-repl's inhibitor in logind's list), the energy
 // profile, and the Wi-Fi link.
 func (h *linuxHost) Read(ctx context.Context) reading {
-	rd := reading{state: &agentreplv1.PersistentWifiState{}}
+	rd := reading{state: &persistentwifiv1.PersistentWifiState{}}
 	if pids, err := h.inhibitors(ctx); err != nil {
 		rd.modeErr = err
 	} else if len(pids) > 0 {
-		rd.state.Mode = &agentreplv1.PersistentWifiState_On{On: &agentreplv1.PersistentWifiModeOn{}}
+		rd.state.Mode = &persistentwifiv1.PersistentWifiState_On{On: &persistentwifiv1.PersistentWifiModeOn{}}
 	} else {
-		rd.state.Mode = &agentreplv1.PersistentWifiState_Off{Off: &agentreplv1.PersistentWifiModeOff{}}
+		rd.state.Mode = &persistentwifiv1.PersistentWifiState_Off{Off: &persistentwifiv1.PersistentWifiModeOff{}}
 	}
 	if energy, err := h.ReadEnergy(ctx); err == nil {
 		rd.energy = energy
@@ -122,7 +122,7 @@ func (h *linuxHost) Read(ctx context.Context) reading {
 		rd.wifiErr = err
 		return rd
 	case device == "":
-		rd.state.Wifi = &agentreplv1.PersistentWifiState_NotJoined{NotJoined: &agentreplv1.PersistentWifiNotJoined{}}
+		rd.state.Wifi = &persistentwifiv1.PersistentWifiState_NotJoined{NotJoined: &persistentwifiv1.PersistentWifiNotJoined{}}
 		return rd
 	}
 	rd.device = device
@@ -130,13 +130,13 @@ func (h *linuxHost) Read(ctx context.Context) reading {
 	switch {
 	case rd.wifiErr != nil:
 	case rd.link.joined:
-		joined := &agentreplv1.PersistentWifiJoined{}
+		joined := &persistentwifiv1.PersistentWifiJoined{}
 		if rd.link.name != "" {
 			joined.NetworkName = &rd.link.name
 		}
-		rd.state.Wifi = &agentreplv1.PersistentWifiState_Joined{Joined: joined}
+		rd.state.Wifi = &persistentwifiv1.PersistentWifiState_Joined{Joined: joined}
 	default:
-		rd.state.Wifi = &agentreplv1.PersistentWifiState_NotJoined{NotJoined: &agentreplv1.PersistentWifiNotJoined{}}
+		rd.state.Wifi = &persistentwifiv1.PersistentWifiState_NotJoined{NotJoined: &persistentwifiv1.PersistentWifiNotJoined{}}
 	}
 	return rd
 }

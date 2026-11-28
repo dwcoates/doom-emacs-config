@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 )
 
 // EnvLid replaces the operating system's lid with a fake one, in one of two
@@ -105,16 +105,16 @@ func (f lidFact) name() string {
 
 // stamp sets the standing's lid arm from the fact; an unheard lid leaves it
 // unassigned.
-func (f lidFact) stamp(s *agentreplv1.PersistentWifiState) {
+func (f lidFact) stamp(s *persistentwifiv1.PersistentWifiState) {
 	switch f.kind {
 	case lidOpen:
-		s.Lid = &agentreplv1.PersistentWifiState_LidOpen{LidOpen: &agentreplv1.PersistentWifiLidOpen{}}
+		s.Lid = &persistentwifiv1.PersistentWifiState_LidOpen{LidOpen: &persistentwifiv1.PersistentWifiLidOpen{}}
 	case lidClosed:
-		s.Lid = &agentreplv1.PersistentWifiState_LidClosed{LidClosed: &agentreplv1.PersistentWifiLidClosed{}}
+		s.Lid = &persistentwifiv1.PersistentWifiState_LidClosed{LidClosed: &persistentwifiv1.PersistentWifiLidClosed{}}
 	case lidNone:
-		s.Lid = &agentreplv1.PersistentWifiState_NoLid{NoLid: &agentreplv1.PersistentWifiNoLid{}}
+		s.Lid = &persistentwifiv1.PersistentWifiState_NoLid{NoLid: &persistentwifiv1.PersistentWifiNoLid{}}
 	case lidUnwatched:
-		s.Lid = &agentreplv1.PersistentWifiState_LidUnwatched{LidUnwatched: &agentreplv1.PersistentWifiLidUnwatched{Detail: f.cause}}
+		s.Lid = &persistentwifiv1.PersistentWifiState_LidUnwatched{LidUnwatched: &persistentwifiv1.PersistentWifiLidUnwatched{Detail: f.cause}}
 	default:
 		s.Lid = nil
 	}

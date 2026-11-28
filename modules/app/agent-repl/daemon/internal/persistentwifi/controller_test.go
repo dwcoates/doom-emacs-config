@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/usersetup"
@@ -19,10 +19,10 @@ type harness struct {
 	r       *fakeRunner
 	log     *dlog.TestLogger
 	clock   *fakeClock
-	changes []*agentreplv1.PersistentWifiState
+	changes []*persistentwifiv1.PersistentWifiState
 	// published is told of every standing OnChange is handed, so a test
 	// driving Run knows a read finished.
-	published chan *agentreplv1.PersistentWifiState
+	published chan *persistentwifiv1.PersistentWifiState
 	network   *fakeNetwork
 	power     *fakePower
 	exists    map[string]bool
@@ -63,7 +63,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 		exists: map[string]bool{tools.WifiUtil: true, tools.Brightness: true},
 		dims:   &fakeLidDims{}, lid: newFakeLidWatcher(), source: newFakePowerSourceWatcher(),
 		freezer: &fakeFreezer{}, telemetry: &fakeQuietTelemetry{},
-		published: make(chan *agentreplv1.PersistentWifiState, 256),
+		published: make(chan *persistentwifiv1.PersistentWifiState, 256),
 		network:   newFakeNetwork(), power: newFakePower(),
 	}
 	c, err := New(Deps{
@@ -73,7 +73,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 		NetworkChanged: h.network.changed, PowerChanges: h.power.source,
 		Exists:  func(p string) bool { return h.exists[p] },
 		ScanDir: t.TempDir(),
-		OnChange: func(s *agentreplv1.PersistentWifiState) {
+		OnChange: func(s *persistentwifiv1.PersistentWifiState) {
 			h.changes = append(h.changes, s)
 			h.published <- s
 		},
@@ -124,14 +124,14 @@ func update(action string) ValidUpdate {
 	return valid
 }
 
-func updateRequest(action string) *agentreplv1.UpdatePersistentWifiModeRequest {
+func updateRequest(action string) *persistentwifiv1.UpdatePersistentWifiModeRequest {
 	switch action {
 	case "on":
-		return &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_On{On: &agentreplv1.UpdatePersistentWifiModeOn{}}}
+		return &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_On{On: &persistentwifiv1.UpdatePersistentWifiModeOn{}}}
 	case "off":
-		return &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_Off{Off: &agentreplv1.UpdatePersistentWifiModeOff{}}}
+		return &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_Off{Off: &persistentwifiv1.UpdatePersistentWifiModeOff{}}}
 	default:
-		return &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_Toggle{Toggle: &agentreplv1.UpdatePersistentWifiModeToggle{}}}
+		return &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_Toggle{Toggle: &persistentwifiv1.UpdatePersistentWifiModeToggle{}}}
 	}
 }
 
@@ -698,14 +698,14 @@ func TestUpdateOffLeavesNothingItCannotIdentify(t *testing.T) {
 	cases := []struct {
 		name string
 		link string
-		want func(*agentreplv1.UpdatePersistentWifiModeHotspot) bool
+		want func(*persistentwifiv1.UpdatePersistentWifiModeHotspot) bool
 	}{
 		{name: "a withheld name is network_unreadable", link: summary(true, redactedName),
-			want: func(h *agentreplv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNetworkUnreadable() != nil }},
+			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNetworkUnreadable() != nil }},
 		{name: "another network is not_on_hotspot", link: summary(true, "Home"),
-			want: func(h *agentreplv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
+			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
 		{name: "no network is not_on_hotspot", link: summary(false, ""),
-			want: func(h *agentreplv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
+			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

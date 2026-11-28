@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 	"agentrepl/proto/persistentwifi/v1/persistentwifiv1connect"
 
@@ -43,7 +42,7 @@ type Deps struct {
 	// service-unreachable standing the client publishes in its place, after
 	// the client's own topic holds it: the topbar takes the standing through
 	// it and the views follow its quiet state. REQUIRED.
-	OnStanding func(*agentreplv1.PersistentWifiState)
+	OnStanding func(*persistentwifiv1.PersistentWifiState)
 	// Clock times the first-standing bound. REQUIRED.
 	Clock clock.Clock
 	// FirstStandingBound is how long a connection may go without serving its
@@ -92,10 +91,10 @@ type Client struct {
 	rpc        persistentwifiv1connect.PersistentWifiClient
 	closeIdle  func()
 	log        dlog.Logger
-	onStanding func(*agentreplv1.PersistentWifiState)
+	onStanding func(*persistentwifiv1.PersistentWifiState)
 	clock      clock.Clock
 	bound      time.Duration
-	topic      publish.Topic[*agentreplv1.PersistentWifiState]
+	topic      publish.Topic[*persistentwifiv1.PersistentWifiState]
 }
 
 // New answers a client over deps.
@@ -130,7 +129,7 @@ func Dial(socketPath string) (persistentwifiv1connect.PersistentWifiClient, func
 // Topic is the standing the service last published, or the unreachable
 // standing that replaced it, replayed to every subscriber (the Emacs
 // WatchDaemon streams).
-func (c *Client) Topic() *publish.Topic[*agentreplv1.PersistentWifiState] { return &c.topic }
+func (c *Client) Topic() *publish.Topic[*persistentwifiv1.PersistentWifiState] { return &c.topic }
 
 // Start publishes the service-unreachable standing, so the boot serves a
 // standing without waiting on the service: the first connection that serves
@@ -142,7 +141,7 @@ func (c *Client) Start() {
 // Update passes one validated mode change through to the service and answers
 // its response whole. A call that cannot reach the service is recorded and
 // answered as ErrUnavailable wrapped in an Unavailable Connect error.
-func (c *Client) Update(ctx context.Context, req *agentreplv1.UpdatePersistentWifiModeRequest) (*agentreplv1.UpdatePersistentWifiModeResponse, error) {
+func (c *Client) Update(ctx context.Context, req *persistentwifiv1.UpdatePersistentWifiModeRequest) (*persistentwifiv1.UpdatePersistentWifiModeResponse, error) {
 	resp, err := c.rpc.UpdateMode(ctx, connect.NewRequest(&persistentwifiv1.UpdateModeRequest{Request: req}))
 	if err != nil {
 		c.log.Error(opClientUpdate, "the persistent-wifi service could not change the mode", dlog.Context{"cause": err.Error(), "code": connect.CodeOf(err).String()})
@@ -232,13 +231,13 @@ func (c *Client) watchFirst(ctx context.Context, first <-chan struct{}) {
 
 // unreachable publishes the service-unreachable standing, with detail.
 func (c *Client) unreachable(detail string) {
-	c.take(&agentreplv1.PersistentWifiState{
-		ServiceUnreachable: &agentreplv1.PersistentWifiServiceUnreachable{Detail: detail},
+	c.take(&persistentwifiv1.PersistentWifiState{
+		ServiceUnreachable: &persistentwifiv1.PersistentWifiServiceUnreachable{Detail: detail},
 	})
 }
 
 // take publishes one standing and hands it to the receiver.
-func (c *Client) take(standing *agentreplv1.PersistentWifiState) {
+func (c *Client) take(standing *persistentwifiv1.PersistentWifiState) {
 	c.topic.Publish(standing)
 	c.onStanding(standing)
 }
