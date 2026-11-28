@@ -34,3 +34,12 @@ design, 2026-11-27.
   workspace.
 - Agent visibility needs no wire change: the daemon appends a note to the
   prompts that carry a workspace note while a width is set.
+
+## Rework: the topbar selector removed (owner ruling, 2026-11-27)
+
+- `frontend.v1.TopbarView.tree_wrap` (field 19) and its messages
+  (`TopbarTreeWrap`, `TopbarTreeWrapAuto`, `TopbarTreeWrapColumns`,
+  `TopbarTreeWrapOption`, `TopbarTreeWrapTooltip`) are removed; field 19 and the
+  name `tree_wrap` are reserved. The setting stays settable only through
+  `agentrepl.v1.UpdateTreeWrapColumns`. The webapp therefore has no channel for
+  the width, so its ceiling on the bubble's budget is removed with the selector.

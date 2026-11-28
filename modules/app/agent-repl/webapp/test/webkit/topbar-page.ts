@@ -127,7 +127,6 @@ function stripView(session: boolean, summary: boolean) {
       : {}),
     context: { text: "142.3k", breakdown: { sections: [] } },
     queueBypass: { mode: { case: "off", value: {} }, tooltip: { text: "queue bypass off" } },
-    treeWrap: { width: { case: "auto", value: {} }, options: [{ columns: 40 }, { columns: 60 }], tooltip: { text: "tree wrap auto" } },
     remoteControl: { mode: { case: "on", value: {} }, tooltip: { text: "remote control on" } },
     persistentWifi: {
       wifi: { case: "joined", value: {} },

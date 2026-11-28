@@ -31,7 +31,6 @@ function view(overrides: Partial<TopbarView> = {}): TopbarView {
       options: [{ mode: "plan", displayName: "plan" }],
     },
     context: { text: "142.3k", breakdown: { sections: [] } },
-    treeWrap: { width: { case: "auto", value: {} }, options: [{ columns: 40 }, { columns: 60 }], tooltip: { text: "tree wrap auto" } },
     remoteControl: { mode: { case: "off", value: {} }, tooltip: { text: "remote control off" } },
     persistentWifi: {
       wifi: { case: "joined", value: {} },
@@ -55,7 +54,6 @@ function sessionlessView(reason: string, context = "0"): TopbarView {
     account: { state: { case: "loggedIn", value: { email: "a@b.test" } } },
     connectivity: { tone: "none", glyph: "○", title: "no session" },
     context: { text: context, breakdown: { sections: [{ heading: { text: reason }, rows: [] }] } },
-    treeWrap: { width: { case: "auto", value: {} }, options: [{ columns: 40 }, { columns: 60 }], tooltip: { text: "tree wrap auto" } },
     remoteControl: { mode: { case: "off", value: {} }, tooltip: { text: "remote control off" } },
     persistentWifi: {
       wifi: { case: "joined", value: {} },
@@ -158,7 +156,7 @@ describe("drawTopbarView", () => {
     expect([...(left?.children ?? [])].map(firstClass)).toEqual(["topbar-status", "topbar-account-cell"]);
   });
 
-  it("orders the status run queue bypass, tree wrap, remote control, persistent wifi", () => {
+  it("orders the status run queue bypass, remote control, persistent wifi", () => {
     const { tc } = topbarContext();
     const row = drawTopbarView(
       view({
@@ -168,7 +166,7 @@ describe("drawTopbarView", () => {
       }),
       tc,
     );
-    expect(childClasses(row, ".topbar-status")).toEqual(["topbar-queue-bypass", "topbar-tree-wrap", "topbar-remote-control", "topbar-wifi"]);
+    expect(childClasses(row, ".topbar-status")).toEqual(["topbar-queue-bypass", "topbar-remote-control", "topbar-wifi"]);
   });
 
   it("closes the status run with the production-checks chip, right of persistent wifi, when the repository checks its production", () => {
@@ -185,7 +183,7 @@ describe("drawTopbarView", () => {
       }),
       tc,
     );
-    expect(childClasses(row, ".topbar-status")).toEqual(["topbar-tree-wrap", "topbar-remote-control", "topbar-wifi", "topbar-production-checks"]);
+    expect(childClasses(row, ".topbar-status")).toEqual(["topbar-remote-control", "topbar-wifi", "topbar-production-checks"]);
   });
 
   it("orders the right group model, effort, permission mode, context", () => {
@@ -205,11 +203,6 @@ describe("drawTopbarView", () => {
   it("draws the remote-control chip for a workspace with no session", () => {
     const { tc } = topbarContext();
     expect(drawTopbarView(sessionlessView("parked"), tc).querySelector(".topbar-remote-control")).not.toBeNull();
-  });
-
-  it("refuses a view with no tree-wrap selector", () => {
-    const { tc } = topbarContext();
-    expect(() => drawTopbarView(view({ treeWrap: undefined }), tc)).toThrow(MalformedView);
   });
 
   it("refuses a view with no remote-control chip", () => {
