@@ -133,6 +133,7 @@ func TestAFailingReadIsToldToNobodyAndWhatItMissedIsTold(t *testing.T) {
 	r.tick()
 	r.gh.set(pathPull(), pullJSON("open", false, false, "head1"))
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(12, "bob", "back", t0, t0, nil)}))
+	r.pastBackoff()
 	r.tick()
 
 	// Assert
@@ -185,11 +186,12 @@ func TestRecordReadFailureRecordsANoticeItCannotOwe(t *testing.T) {
 }
 
 // recoverQuietly fails one read of the rig's pull request, then lets the
-// next succeed with nothing new on it.
+// next succeed, once the watcher's back-off is over, with nothing new on it.
 func recoverQuietly(r *rig) {
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "no route to host"})
 	r.tick()
 	r.gh.set(pathPull(), pullJSON("open", false, false, "head1"))
+	r.pastBackoff()
 	r.tick()
 }
 
@@ -493,10 +495,14 @@ func TestRecordReadFailureRecordsWhatItCouldNotDo(t *testing.T) {
 	tests := []struct {
 		name      string
 		recordErr error
+		// standing is whether the failure began for no subscription.
+		standing  bool
+		wantLevel string
 		wantLog   string
 	}{
-		{name: "a failure it could not record is recorded at error", recordErr: boom, wantLog: "could not record the merge queue's failed read"},
-		{name: "a failure it recorded is told to no subscriber", wantLog: "the merge queue could not be read; its subscriptions are failing, and no subscriber is told"},
+		{name: "a failure it could not record is recorded at error", recordErr: boom, wantLevel: "error", wantLog: "could not record the merge queue's failed read"},
+		{name: "a failure it recorded is told to no subscriber", wantLevel: "info", wantLog: "the merge queue could not be read; its subscriptions are failing, and no subscriber is told"},
+		{name: "a failure that stands for every subscription is recorded at debug", standing: true, wantLevel: "debug", wantLog: "the merge queue still cannot be read; its subscriptions stay failing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -505,14 +511,19 @@ func TestRecordReadFailureRecordsWhatItCouldNotDo(t *testing.T) {
 
 			// Act
 			r.w.recordReadFailure(context.Background(), opQueuePoll, "merge queue", errors.New("dns"), dlog.Context{"merge_queue": "o/r@main"},
-				func(wsm.PullRequestFailure) ([]ids.WorkspaceID, error) { return []ids.WorkspaceID{r.ws}, tt.recordErr },
+				func(wsm.PullRequestFailure) ([]ids.WorkspaceID, error) {
+					if tt.standing {
+						return nil, tt.recordErr
+					}
+					return []ids.WorkspaceID{r.ws}, tt.recordErr
+				},
 				func(ids.WorkspaceID, []string) error { t.Fatal("a read failure owed a notice"); return nil })
 
 			// Assert
 			if told := r.told(); len(told) != 0 {
 				t.Fatalf("told = %v, want nothing", told)
 			}
-			record, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Operation: opQueuePoll, Message: tt.wantLog})
+			record, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: tt.wantLevel, Operation: opQueuePoll, Message: tt.wantLog})
 			if !ok || record.Context["merge_queue"] != "o/r@main" {
 				t.Fatalf("no record %q naming the queue: %+v", tt.wantLog, r.log.Records())
 			}
@@ -781,22 +792,40 @@ func TestAMergedLinkedPullRequestIsNeverReadAgain(t *testing.T) {
 }
 
 func TestAFailedStateReadKeepsTheStateAndIsRecorded(t *testing.T) {
-	// Arrange
-	r := newRig(t)
-	r.link(t)
-	r.tick()
-	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "dns"})
-
-	// Act
-	r.tick()
-
-	// Assert
-	if got := r.linkState(t); got != wsm.PullRequestStateOpen {
-		t.Fatalf("link state = %q, want open as last read", got)
+	tests := []struct {
+		name    string
+		failure *ghclient.Failure
+		kind    wsm.PullRequestFailureKind
+		// level is the record's: GitHub not being reached is the leaf's and
+		// the back-off's to record, so each linked pull request's share of
+		// it is debug.
+		level string
+	}{
+		{name: "a refusal is recorded at info", failure: &ghclient.Failure{Kind: ghclient.KindRefused, Status: 422, Message: "nope"},
+			kind: wsm.PullRequestFailureUnreachable, level: "info"},
+		{name: "GitHub not being reached is recorded at debug", failure: &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "dns"},
+			kind: wsm.PullRequestFailureUnreachable, level: "debug"},
 	}
-	rec, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "info", Operation: opLinked, Message: "could not read the linked pull request's state; its badge stands until a later read"})
-	if !ok || rec.Context["pull_request"] != prK.String() || rec.Context["kind"] != string(wsm.PullRequestFailureUnreachable) {
-		t.Fatalf("record = %+v, %v; want the failure naming the pull request and its kind", rec, ok)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := newRig(t)
+			r.link(t)
+			r.tick()
+			r.gh.set(pathPull(), tt.failure)
+
+			// Act
+			r.tick()
+
+			// Assert
+			if got := r.linkState(t); got != wsm.PullRequestStateOpen {
+				t.Fatalf("link state = %q, want open as last read", got)
+			}
+			rec, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: tt.level, Operation: opLinked, Message: "could not read the linked pull request's state; its badge stands until a later read"})
+			if !ok || rec.Context["pull_request"] != prK.String() || rec.Context["kind"] != string(tt.kind) {
+				t.Fatalf("record = %+v, %v; want the failure naming the pull request and its kind", rec, ok)
+			}
+		})
 	}
 }
 

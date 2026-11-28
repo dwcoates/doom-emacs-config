@@ -142,7 +142,11 @@ type Deps struct {
 
 // Watcher is the pull-request watcher.
 type Watcher struct {
-	deps   Deps
+	deps Deps
+	// gh is the watcher's one way to GitHub, deps.GH behind its reach
+	// (reach.go): no read or write of the watcher's calls deps.GH itself.
+	gh     ghclient.Client
+	reach  *reach
 	reader *reader
 	gate   *intakegate.Gate
 	// places is each owned pull request's GitHub merge queue place as its
@@ -168,7 +172,9 @@ func New(deps Deps) (*Watcher, error) {
 	case deps.OwnedEvery <= 0:
 		return nil, fmt.Errorf("prwatch: the owned cadence must be positive, not %v", deps.OwnedEvery)
 	}
-	return &Watcher{deps: deps, reader: newReader(deps.GH), places: map[wsm.PullRequestKey]*placed{}, wake: make(chan struct{}, 1),
+	b := &reach{clock: deps.Clock, log: deps.Log}
+	gh := reachClient{gh: deps.GH, reach: b}
+	return &Watcher{deps: deps, gh: gh, reach: b, reader: newReader(gh), places: map[wsm.PullRequestKey]*placed{}, wake: make(chan struct{}, 1),
 		gate: intakegate.NewFor(deps.Serves, deps.Log, opGate, "the pull-request polls")}, nil
 }
 
@@ -219,7 +225,9 @@ func (w *Watcher) TickOwned(ctx context.Context, prompts prompthandler.Submitter
 	if !w.gate.Admits() {
 		return
 	}
-	w.pollOwned(ctx, newQueueReads(w.deps.GH))
+	if !w.backingOff("owned") {
+		w.pollOwned(ctx, newQueueReads(w.gh))
+	}
 	w.deliverOwed(ctx, prompts)
 }
 
@@ -230,10 +238,10 @@ func (w *Watcher) TickOwned(ctx context.Context, prompts prompthandler.Submitter
 // read once (queueReads). A poll that read more than othersWarnAbove pull
 // requests is recorded at WARN.
 func (w *Watcher) TickOthers(ctx context.Context) {
-	if !w.gate.Admits() {
+	if !w.gate.Admits() || w.backingOff("others") {
 		return
 	}
-	queues := newQueueReads(w.deps.GH)
+	queues := newQueueReads(w.gh)
 	followed, read := w.pollOthers(ctx, queues)
 	linked := w.pollLinked(ctx, followed)
 	if n := read + linked; n > othersWarnAbove {
@@ -243,6 +251,17 @@ func (w *Watcher) TickOthers(ctx context.Context) {
 	w.pollQueues(ctx, queues)
 	w.pollRuns(ctx)
 	w.Wake()
+}
+
+// backingOff reports whether the watcher is backing off from GitHub with
+// its next probe not yet due, recording that TIER's poll is skipped: no poll
+// runs then, since every read it made would be refused (reach.go).
+func (w *Watcher) backingOff(tier string) bool {
+	retryAt, waiting := w.reach.waiting()
+	if waiting {
+		w.deps.Log.Debug(opPoll, "GitHub cannot be reached; the poll is skipped until the watcher's next probe", dlog.Context{"tier": tier, "retry_at": retryAt})
+	}
+	return waiting
 }
 
 // followedTier is the followed pull requests one tier reads: each one's
@@ -397,8 +416,15 @@ func (w *Watcher) pollLinked(ctx context.Context, followed map[wsm.PullRequestKe
 			if f.Kind == wsm.PullRequestFailureRateLimited {
 				w.linkedResetsAt = f.ResetsAt
 			}
-			// The leaf recorded a GitHub failure itself; this records what it cost.
-			w.deps.Log.Info(opLinked, "could not read the linked pull request's state; its badge stands until a later read",
+			// The leaf recorded a GitHub failure itself; this records what it
+			// cost. GitHub not being reached is recorded once, by the leaf and
+			// the watcher's reach, so each linked pull request's share of it
+			// is DEBUG.
+			level := dlog.LevelInfo
+			if ghclient.NotReached(err) {
+				level = dlog.LevelDebug
+			}
+			w.deps.Log.Log(level, opLinked, logsite.Msg("could not read the linked pull request's state; its badge stands until a later read"),
 				dlog.Merge(fields, dlog.Context{"kind": string(f.Kind), "cause": err.Error()}))
 			continue
 		}
@@ -518,7 +544,7 @@ func (w *Watcher) readQueueFacts(ctx context.Context, prs []wsm.PullRequestKey) 
 	byRepo, order := grouped(prs, func(pr wsm.PullRequestKey) repository { return repository{pr.Owner, pr.Repo} },
 		func(pr wsm.PullRequestKey) uint32 { return pr.Number })
 	for _, repo := range order {
-		facts, failures, err := readPRQueues(ctx, w.deps.GH, repo, byRepo[repo])
+		facts, failures, err := readPRQueues(ctx, w.gh, repo, byRepo[repo])
 		for _, n := range byRepo[repo] {
 			key := wsm.PullRequestKey{Owner: repo.Owner, Repo: repo.Repo, Number: n}
 			switch {
@@ -681,8 +707,16 @@ func (w *Watcher) recordReadFailure(ctx context.Context, op, subject string, err
 		w.deps.Log.Info(op, "GitHub rejected the credentials; each subscription whose failure began is owed a notice to surface it", dlog.Merge(fields, dlog.Context{"kind": string(f.Kind), "began": len(began), "cause": err.Error()}))
 		return
 	}
-	// The leaf recorded a GitHub failure itself; this records what it cost.
-	w.deps.Log.With(fields).Info(op, "the {subject} could not be read; its subscriptions are failing, and no subscriber is told", dlog.Context{"subject": subject, "kind": string(f.Kind), "began": len(began), "cause": err.Error()})
+	// The leaf recorded a GitHub failure itself; this records what it cost,
+	// at INFO when a subscription's failure began and at DEBUG while every
+	// one's stands, so an outage is recorded once per subscription rather
+	// than once per poll.
+	detail := dlog.Context{"subject": subject, "kind": string(f.Kind), "began": len(began), "cause": err.Error()}
+	if len(began) == 0 {
+		w.deps.Log.With(fields).Debug(op, "the {subject} still cannot be read; its subscriptions stay failing", detail)
+		return
+	}
+	w.deps.Log.With(fields).Info(op, "the {subject} could not be read; its subscriptions are failing, and no subscriber is told", detail)
 }
 
 // credentialRejectedSentence is the one sentence a subscriber is owed when

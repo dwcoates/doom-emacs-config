@@ -30,7 +30,7 @@ func (w *Watcher) Anchor(ctx context.Context, subscriber ids.WorkspaceID, pr wsm
 	if events.Has(wsm.PullRequestEventMergeQueue) {
 		queue = w.readQueueFacts(ctx, []wsm.PullRequestKey{pr}).ask(pr)
 	}
-	snap, err := w.readSnapshot(ctx, pr, events.Has(wsm.PullRequestEventChecks), queue, newQueueReads(w.deps.GH))
+	snap, err := w.readSnapshot(ctx, pr, events.Has(wsm.PullRequestEventChecks), queue, newQueueReads(w.gh))
 	if err != nil {
 		return sub, nil, err
 	}
@@ -197,7 +197,7 @@ func (w *Watcher) Comment(ctx context.Context, ws ids.WorkspaceID, pr wsm.PullRe
 		path = fmt.Sprintf("repos/%s/%s/pulls/%d/comments/%d/replies", pr.Owner, pr.Repo, pr.Number, *inReplyTo)
 		line = true
 	}
-	resp, err := w.deps.GH.Post(ctx, path, map[string]string{"body": markdown})
+	resp, err := w.gh.Post(ctx, path, map[string]string{"body": markdown})
 	var gh *ghclient.Failure
 	if inReplyTo != nil && errors.As(err, &gh) && gh.Kind == ghclient.KindNotFound {
 		w.deps.Log.Info(opComment, "the reply names no line comment of the pull request; nothing was posted", fields)
