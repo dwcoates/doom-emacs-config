@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -156,6 +157,34 @@ func TestAnEnqueueCompactionThatFailsKeepsTheMergeOutOfLine(t *testing.T) {
 				t.Fatalf("the request's failure was not recorded: %v", h.logs.Records())
 			}
 		})
+	}
+}
+
+func TestAnEnqueueCompactionCutByTheRequestsWithdrawalIsNoError(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.duringQueueCompaction = func() {
+		if !h.o.withdrawRequest(theWorkspace) {
+			t.Error("no request stood to withdraw during its enqueue compaction")
+		}
+	}
+	h.queueCompactionErr = fmt.Errorf("agent-repld: wait for the enqueue compaction: %w", context.Canceled)
+
+	// Act
+	requestAndWait(t, h)
+
+	// Assert
+	if _, logged := h.recordFor("error", opEnqueueCompaction); logged {
+		t.Fatalf("records = %v, want no error for a compaction its withdrawal cut", h.logs.Records())
+	}
+	if recs := h.recordsFor("info", "daemon.merge.request", "the merge request was withdrawn during its enqueue compaction"); len(recs) != 1 {
+		t.Fatalf("records = %v, want the withdrawal recorded once", h.logs.Records())
+	}
+	if state, _ := h.entryState(); state != wsm.MergeRequested {
+		t.Fatalf("queue entry state = %v, want still only requested", state)
+	}
+	if len(h.modelSwitches) != 0 {
+		t.Fatalf("switches = %v, want none after a cut compaction", h.modelSwitches)
 	}
 }
 
