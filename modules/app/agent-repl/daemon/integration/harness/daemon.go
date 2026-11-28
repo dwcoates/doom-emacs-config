@@ -583,6 +583,10 @@ type Daemon struct {
 	// NewsDigestSocket is the socket of the real news digest service the
 	// daemon follows, one per state root (NewsDigestSocketFor).
 	NewsDigestSocket string
+	// ResourcesSocket is the socket of the real Resource Manager the
+	// daemon's measures and sweeps go through, shared by every daemon over
+	// its state root (ResourcesSocketFor).
+	ResourcesSocket string
 	// Git is the fake git world every scripted `git` answers from.
 	Git *GitWorld
 
@@ -893,6 +897,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		Login:      LoginServiceBinary(t),
 		Chessboard: ChessboardServiceBinary(t),
 		NewsDigest: NewsDigestServiceBinary(t),
+		Resources:  ResourcesServiceBinary(t),
 	})
 	fakeClaude := NewFakeClaude(t, fakeBin)
 	d.LoginSocket = ensureLoginService(t, d, fakeClaude, opts.NoFake)
@@ -902,6 +907,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	d.Git = World(t)
 	d.Git.tagPinnedCheckout(d.Checkout)
 	InstallFakeGit(t, fakeBin)
+	d.ResourcesSocket = ensureResourcesService(t, d, root, fakeBin, opts.ExtraEnv)
 
 	multiRoot := opts.MultiRepoRoot
 	if multiRoot == "" {
@@ -956,6 +962,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"--login-socket", d.LoginSocket,
 		"--chessboard-socket", d.ChessboardSocket,
 		"--newsdigest-socket", d.NewsDigestSocket,
+		"--resources-socket", d.ResourcesSocket,
 		"--prompts-dir", d.PromptsDir,
 		"--default-config-dir", d.DefaultConfigDir,
 		"--multi-repo-config-dir", d.MultiRepoConfigDir,

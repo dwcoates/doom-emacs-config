@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -315,6 +316,49 @@ func TestTheDeployersStoreHolderIsTheOneHoldingTheStoresSocket(t *testing.T) {
 			// Assert
 			if err != nil || restarter.StoreHolder != tt.want {
 				t.Fatalf("buildDeployer = %v, store holder %q; want %q", err, restarter.StoreHolder, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheDeployersHeldStandaloneHoldersAreEachTheOneHoldingItsSocket(t *testing.T) {
+	tests := []struct {
+		name            string
+		wifiSocket      string
+		resourcesSocket string
+		want            map[deploy.Component]string
+	}{
+		{name: "each held service's declared holder is its own", wifiSocket: "/sock/wifi.sock", resourcesSocket: "/sock/resources.sock",
+			want: map[deploy.Component]string{deploy.ComponentPersistentWifi: "wifi-holder", deploy.ComponentResources: "resources-holder"}},
+		{name: "a Resource Manager at a socket no holder holds has none", wifiSocket: "/sock/wifi.sock", resourcesSocket: "/sock/other.sock",
+			want: map[deploy.Component]string{deploy.ComponentPersistentWifi: "wifi-holder"}},
+		{name: "a persistent-wifi service at a socket no holder holds has none", wifiSocket: "/sock/other.sock", resourcesSocket: "/sock/resources.sock",
+			want: map[deploy.Component]string{deploy.ComponentResources: "resources-holder"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			exe := filepath.Join(t.TempDir(), "agent-repld")
+			if err := os.WriteFile(exe, []byte("binary"), 0o755); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			p := deployerParamsFor(t, exe)
+			p.Rollout, p.Progress, p.Faults = idleRollout{}, noProgress{}, &deployFaults{}
+			p.Reports = &reportsForwarder{}
+			p.WifiSocket, p.ResourcesSocket = tt.wifiSocket, tt.resourcesSocket
+			manifest := `{"requirements": [
+  {"id": "wifi-holder", "kind": "socket_holder", "control": "/sock/wc.sock", "sockets": [{"name": "persistent-wifi", "unix": "/sock/wifi.sock"}]},
+  {"id": "resources-holder", "kind": "socket_holder", "control": "/sock/rc.sock", "sockets": [{"name": "resources", "unix": "/sock/resources.sock"}]}]}`
+			if err := os.WriteFile(filepath.Join(p.Checkout, "requirements.json"), []byte(manifest), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			_, restarter, err := buildDeployer(context.Background(), p)
+
+			// Assert
+			if err != nil || !maps.Equal(restarter.Holders, tt.want) {
+				t.Fatalf("buildDeployer = %v, holders %v; want %v", err, restarter.Holders, tt.want)
 			}
 		})
 	}

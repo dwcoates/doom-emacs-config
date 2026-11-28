@@ -181,8 +181,9 @@ replace agentrepl/logging => ../logging/go'
 import "agentrepl/logging"
 
 func main() { _ = logging.Log() }'
-    # The daemon's module holds three commands: the daemon, the persistent-wifi
-    # service and the chess board and news digest services, each importing a package of its own.
+    # The daemon's module holds five commands: the daemon, the persistent-wifi
+    # service, the chess board and news digest services and the Resource
+    # Manager, each importing a package of its own.
     write "$root" daemon/go.mod 'module agentrepl/daemon
 
 go 1.24.0'
@@ -225,6 +226,11 @@ func main() { _ = newsdigest.N }'
     write "$root" daemon/internal/newsdigest/newsdigest.go 'package newsdigest
 
 var N = 1'
+    write "$root" daemon/cmd/agent-repl-resources/main.go 'package main
+
+import "agentrepl/daemon/internal/resources"
+
+func main() { _ = resources.R }'
     write "$root" daemon/internal/merge/merge.go 'package merge
 
 var M = 1'
@@ -234,6 +240,9 @@ var W = 1'
     write "$root" daemon/internal/chessboard/chessboard.go 'package chessboard
 
 var C = 1'
+    write "$root" daemon/internal/resources/resources.go 'package resources
+
+var R = 1'
     printf '.fakegit\n' > "$root/.gitignore"
     git -C "$root" init -q
     commit "$root" seed
@@ -363,6 +372,24 @@ test_the_chessboard_service_id_is_its_own_closure_and_not_the_daemons() {
         "$root" agent-repl-chessboard daemon/internal/chessboard/chessboard.go
     assert_edit_effect changes "go: a change in the chess board service's own command changes its id" \
         "$root" agent-repl-chessboard daemon/cmd/agent-repl-chessboard/main.go
+}
+
+# THE RESOURCE MANAGER IS A COMMAND OF THE DAEMON'S MODULE too, and its id is
+# its own package closure: a daemon change the service does not compile from,
+# or a change in another service's command, leaves it running through the
+# deploy.
+test_the_resource_manager_id_is_its_own_closure_and_not_the_daemons() {
+    local root; root="$(new_go_fixture)"
+    assert_edit_effect keeps "go: a change in a daemon package the Resource Manager does not import keeps its id" \
+        "$root" agent-repl-resources daemon/internal/merge/merge.go
+    assert_edit_effect keeps "go: a change in the daemon's own command keeps the Resource Manager's id" \
+        "$root" agent-repl-resources daemon/cmd/agent-repld/main.go
+    assert_edit_effect keeps "go: a change in the persistent-wifi service's command keeps the Resource Manager's id" \
+        "$root" agent-repl-resources daemon/cmd/agent-repl-wifi/main.go
+    assert_edit_effect changes "go: a change in a package the Resource Manager imports changes its id" \
+        "$root" agent-repl-resources daemon/internal/resources/resources.go
+    assert_edit_effect changes "go: a change in the Resource Manager's own command changes its id" \
+        "$root" agent-repl-resources daemon/cmd/agent-repl-resources/main.go
 }
 
 test_go_target_whose_files_cannot_be_listed_has_no_source_set() {
@@ -571,7 +598,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest; do
+    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then

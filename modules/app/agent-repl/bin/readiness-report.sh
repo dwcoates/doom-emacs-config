@@ -13,7 +13,7 @@
 # looks exactly like a fix that does not work. This report makes that state
 # visible instead of leaving it to be rediscovered during a debugging session.
 #
-# Systems reported: daemon, shim, webapp, shim-store, shim-claude-sidecar, zettel, agent-repl-tests, agent-repl-wifi, agent-repl-watcher, agent-repl-login, agent-repl-chessboard, agent-repl-newsdigest,
+# Systems reported: daemon, shim, webapp, shim-store, shim-claude-sidecar, zettel, agent-repl-tests, agent-repl-wifi, agent-repl-watcher, agent-repl-login, agent-repl-chessboard, agent-repl-newsdigest, agent-repl-resources,
 # shim-lock, and on macOS launcher (Zettel.app, installed in ~/Applications). shim-lock has no long-lived process — it lives exactly as long as
 # the claim it holds — so it reports staleness only, never a running build.
 #
@@ -157,7 +157,7 @@ REL_ROOT="$(deploy_stamp_rel_root "$REPO_ROOT" "$ROOT")"
 
 CACHE_BIN="$HOME/.cache/agent-repl/bin"
 
-SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest)
+SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources)
 # The launcher is macOS's alone: elsewhere a banner program posts.
 [ "$(uname)" != Darwin ] || SYSTEMS+=(launcher)
 APPLICATIONS_DIR="${AGENT_REPL_APPLICATIONS_DIR:-$HOME/Applications}"
@@ -197,6 +197,7 @@ system_stamp() {
         agent-repl-login)    printf '%s' "$CACHE_BIN/.agent-repl-login.built-sha" ;;
         agent-repl-chessboard) printf '%s' "$CACHE_BIN/.agent-repl-chessboard.built-sha" ;;
         agent-repl-newsdigest) printf '%s' "$CACHE_BIN/.agent-repl-newsdigest.built-sha" ;;
+        agent-repl-resources) printf '%s' "$CACHE_BIN/.agent-repl-resources.built-sha" ;;
         launcher)            printf '%s' "$CACHE_BIN/.Zettel.app.built-sha" ;;
         *) return 1 ;;
     esac
@@ -228,6 +229,7 @@ system_tree_stamp() {
         agent-repl-login)    printf '%s' "$CACHE_BIN/.agent-repl-login.source-tree" ;;
         agent-repl-chessboard) printf '%s' "$CACHE_BIN/.agent-repl-chessboard.source-tree" ;;
         agent-repl-newsdigest) printf '%s' "$CACHE_BIN/.agent-repl-newsdigest.source-tree" ;;
+        agent-repl-resources) printf '%s' "$CACHE_BIN/.agent-repl-resources.source-tree" ;;
         launcher)            printf '%s' "$CACHE_BIN/.Zettel.app.source-tree" ;;
         *) return 1 ;;
     esac
@@ -254,6 +256,7 @@ system_process_match() {
         agent-repl-login)    printf '%s' "$CACHE_BIN/agent-repl-login" ;;
         agent-repl-chessboard) printf '%s' "$CACHE_BIN/agent-repl-chessboard" ;;
         agent-repl-newsdigest) printf '%s' "$CACHE_BIN/agent-repl-newsdigest" ;;
+        agent-repl-resources) printf '%s' "$CACHE_BIN/agent-repl-resources" ;;
         launcher)            printf '%s' "$APPLICATIONS_DIR/Zettel.app/Contents/MacOS/Zettel" ;;
         *) printf '' ;;
     esac

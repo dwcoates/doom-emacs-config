@@ -86,6 +86,23 @@ func (d *Daemon) WifiRunLog() []LogRecord {
 	return readLog(d.t, d.WifiRunLogPath())
 }
 
+// ResourcesRunLogPath is the Resource Manager's run log, under the state
+// root's logs directory beside the daemon's.
+func (d *Daemon) ResourcesRunLogPath() string {
+	return filepath.Join(d.StateDir, "logs", "resources.run.log")
+}
+
+// ResourcesRunLog reads every record the Resource Manager wrote to its run
+// log. The service outlives the daemons over its state root, so unlike the
+// daemon's run log it is not scoped to one process.
+func (d *Daemon) ResourcesRunLog() []LogRecord {
+	d.t.Helper()
+	if _, err := os.Stat(d.ResourcesRunLogPath()); err != nil {
+		return nil
+	}
+	return readLog(d.t, d.ResourcesRunLogPath())
+}
+
 // WorkspaceLogPath is one of a workspace's per-workspace log sinks
 // ("daemon", "shim", "webapp", "sidecar").
 func WorkspaceLogPath(workspaceDir, sink string) string {

@@ -83,6 +83,10 @@ const (
 	// ComponentNewsDigest is the news digest service, which makes and stands
 	// the daily Claude news digest.
 	ComponentNewsDigest Component = "news-digest"
+	// ComponentResources is the Resource Manager service, which measures
+	// every agent-repl process and runs the storage sweep and the worktree
+	// reaper.
+	ComponentResources Component = "resources"
 	// ComponentLauncher is the launcher, Zettel.app, which posts every macOS
 	// desktop banner.
 	ComponentLauncher Component = "launcher"
@@ -121,6 +125,8 @@ func (c Component) Arm() agentreplv1.DeployComponent {
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_CHESSBOARD
 	case ComponentNewsDigest:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_NEWS_DIGEST
+	case ComponentResources:
+		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_RESOURCES
 	case ComponentLauncher:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LAUNCHER
 	default:
@@ -303,6 +309,8 @@ func hotReloadService(c Component) string {
 		return hotreload.ServiceChessboard
 	case ComponentNewsDigest:
 		return hotreload.ServiceNewsDigest
+	case ComponentResources:
+		return hotreload.ServiceResources
 	case ComponentLauncher:
 		return hotreload.ServiceLauncher
 	case ComponentDaemon:

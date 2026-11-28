@@ -174,6 +174,8 @@ func updateComponent(c deployprogress.Component) *frontendv1.FooterStatusActivit
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Chessboard{Chessboard: &frontendv1.FooterStatusActivityUpdateComponentChessboard{}}
 	case deployprogress.NewsDigest:
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_NewsDigest{NewsDigest: &frontendv1.FooterStatusActivityUpdateComponentNewsDigest{}}
+	case deployprogress.Resources:
+		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Resources{Resources: &frontendv1.FooterStatusActivityUpdateComponentResources{}}
 	}
 	return out
 }

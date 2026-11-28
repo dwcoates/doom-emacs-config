@@ -62,7 +62,7 @@ func TestEveryDeployDecideStepAndServiceHasItsOwnLabel(t *testing.T) {
 		restarttiming.DecideShimJudgement, restarttiming.DecideWebappReload, restarttiming.DecideElispPush}
 	services := []restarttiming.Service{restarttiming.Store, restarttiming.Sidecar, restarttiming.Holder, restarttiming.Zettel,
 		restarttiming.Tests, restarttiming.PersistentWifi, restarttiming.Watcher, restarttiming.Login, restarttiming.Chessboard,
-		restarttiming.NewsDigest, restarttiming.Launcher}
+		restarttiming.NewsDigest, restarttiming.Resources, restarttiming.Launcher}
 
 	// Act
 	seen := map[string]bool{}

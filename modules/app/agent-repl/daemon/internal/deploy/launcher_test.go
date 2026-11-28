@@ -67,10 +67,10 @@ func TestTheLauncherTellsItsHotReload(t *testing.T) {
 	}{
 		{name: "the reported launcher runs the fresh build",
 			running: func(t *testing.T) string { return hashOf(t, "launcher-2") },
-			want:    []string{"built:14", "current:Watcher service", "current:login service", "current:chess board service", "current:news digest service", "current:launcher", "daemon_current"}},
+			want:    []string{"built:15", "current:Watcher service", "current:login service", "current:chess board service", "current:news digest service", "current:Resource Manager", "current:launcher", "daemon_current"}},
 		{name: "the reported launcher runs an older build",
 			running: func(t *testing.T) string { return hashOf(t, "launcher-1") },
-			want:    []string{"built:14", "current:Watcher service", "current:login service", "current:chess board service", "current:news digest service", "restarting:launcher", "restarted:launcher", "daemon_current"}},
+			want:    []string{"built:15", "current:Watcher service", "current:login service", "current:chess board service", "current:news digest service", "current:Resource Manager", "restarting:launcher", "restarted:launcher", "daemon_current"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

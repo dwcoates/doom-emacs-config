@@ -1653,6 +1653,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		LoginSocket:      p.Opts.loginSocket,
 		ChessboardSocket: p.Opts.chessboardSocket,
 		NewsDigestSocket: p.Opts.newsDigestSocket,
+		ResourcesSocket:  p.Opts.resourcesSocket,
 		Surfaces:         p.Surfaces,
 		Checkout:         paths.Checkout,
 		WorkConfigRoot:   p.Opts.multiRepoConfigDir,

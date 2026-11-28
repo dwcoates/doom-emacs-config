@@ -58,7 +58,7 @@ func startServiceOnSocket(t testing.TB, s serviceOnSocket, onStop func()) {
 	_ = listener.Close()
 	cmd := exec.Command(s.binary, append([]string{"--socket", s.socket, "--listen-fd", "3"}, s.args...)...)
 	cmd.ExtraFiles = []*os.File{file}
-	cmd.Env = append(cleanGitEnv(os.Environ()), s.env...)
+	cmd.Env = serviceOnSocketEnv(os.Environ(), s.env)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("harness: start %s: %v", s.label, err)
@@ -103,6 +103,14 @@ func startServiceOnSocket(t testing.TB, s serviceOnSocket, onStop func()) {
 			}
 		}
 	})
+}
+
+// serviceOnSocketEnv is a service's environment: HOST (the test process's
+// own) scrubbed of repository selectors, so no inherited GIT_DIR reaches the
+// git a service runs, then the service's own variables (EXTRA), last so each
+// beats what the host set.
+func serviceOnSocketEnv(host, extra []string) []string {
+	return append(cleanGitEnv(host), extra...)
 }
 
 // stopStrandedDescendant reports and kills a descendant of a service still

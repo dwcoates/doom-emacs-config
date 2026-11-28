@@ -175,6 +175,7 @@ const (
 	Login          Service = "login"
 	Chessboard     Service = "chessboard"
 	NewsDigest     Service = "news_digest"
+	Resources      Service = "resources"
 	Launcher       Service = "launcher"
 )
 

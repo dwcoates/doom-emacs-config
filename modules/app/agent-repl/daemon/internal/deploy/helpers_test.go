@@ -110,7 +110,7 @@ func logged(log *dlog.TestSurfaces, level, operation, substr string) bool {
 
 // artifacts are the bytes one fake build stages, per artifact.
 type artifacts struct {
-	shim, webappEntry, daemon, store, sidecar, zettel, tests, wifiService, watcherService, loginService, chessboardService, newsDigestService, lock, holder string
+	shim, webappEntry, daemon, store, sidecar, zettel, tests, wifiService, watcherService, loginService, chessboardService, newsDigestService, resources, lock, holder string
 	// wifi is the Wi-Fi helper app's source hash; empty stages and installs
 	// no helper.
 	wifi string
@@ -146,6 +146,7 @@ func (a artifacts) stageInto(t *testing.T, staging string) {
 	writeFile(t, s.CacheBin(buildreport.ServiceLogin), a.loginService)
 	writeFile(t, s.CacheBin(buildreport.ServiceChessboard), a.chessboardService)
 	writeFile(t, s.CacheBin(buildreport.ServiceNewsDigest), a.newsDigestService)
+	writeFile(t, s.CacheBin(buildreport.ServiceResources), a.resources)
 	writeFile(t, s.CacheBin("shim-lock"), a.lock)
 	writeFile(t, s.CacheBin(HolderBinary), a.holder)
 	if a.wifi != "" {
@@ -173,6 +174,7 @@ func (a artifacts) installInto(t *testing.T, live Live) {
 	writeFile(t, live.CacheBinPath(buildreport.ServiceLogin), a.loginService)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceChessboard), a.chessboardService)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceNewsDigest), a.newsDigestService)
+	writeFile(t, live.CacheBinPath(buildreport.ServiceResources), a.resources)
 	writeFile(t, live.CacheBinPath("shim-lock"), a.lock)
 	writeFile(t, live.CacheBinPath(HolderBinary), a.holder)
 	if live.WifiApp != "" && a.wifi != "" {
@@ -789,8 +791,8 @@ const runningLayout = 11
 // theFresh is the build every harness stages; theOld is what is installed and
 // running before it.
 var (
-	theFresh = artifacts{shim: "shim-2", webappEntry: "Web2", daemon: "daemon-2", store: "store-2", sidecar: "sidecar-2", zettel: "zettel-2", tests: "tests-2", wifiService: "wifi-service-2", watcherService: "watcher-service-2", loginService: "login-service-2", chessboardService: "chessboard-service-2", newsDigestService: "newsdigest-service-2", lock: "lock-2", holder: "holder-2", wifi: "wifi-2"}
-	theOld   = artifacts{shim: "shim-1", webappEntry: "Web1", daemon: "daemon-1", store: "store-1", sidecar: "sidecar-1", zettel: "zettel-1", tests: "tests-1", wifiService: "wifi-service-1", watcherService: "watcher-service-1", loginService: "login-service-1", chessboardService: "chessboard-service-1", newsDigestService: "newsdigest-service-1", lock: "lock-1", holder: "holder-1", wifi: "wifi-1"}
+	theFresh = artifacts{shim: "shim-2", webappEntry: "Web2", daemon: "daemon-2", store: "store-2", sidecar: "sidecar-2", zettel: "zettel-2", tests: "tests-2", wifiService: "wifi-service-2", watcherService: "watcher-service-2", loginService: "login-service-2", chessboardService: "chessboard-service-2", newsDigestService: "newsdigest-service-2", resources: "resources-2", lock: "lock-2", holder: "holder-2", wifi: "wifi-2"}
+	theOld   = artifacts{shim: "shim-1", webappEntry: "Web1", daemon: "daemon-1", store: "store-1", sidecar: "sidecar-1", zettel: "zettel-1", tests: "tests-1", wifiService: "wifi-service-1", watcherService: "watcher-service-1", loginService: "login-service-1", chessboardService: "chessboard-service-1", newsDigestService: "newsdigest-service-1", resources: "resources-1", lock: "lock-1", holder: "holder-1", wifi: "wifi-1"}
 )
 
 // theHolders are the harness's declared socket holders.
@@ -851,6 +853,7 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 	h.report(t, buildreport.ServiceLogin, 107, hashOf(t, theFresh.loginService))
 	h.report(t, buildreport.ServiceChessboard, 108, hashOf(t, theFresh.chessboardService))
 	h.report(t, buildreport.ServiceNewsDigest, 108, hashOf(t, theFresh.newsDigestService))
+	h.report(t, buildreport.ServiceResources, 108, hashOf(t, theFresh.resources))
 	d, err := New(Deps{
 		Live:        live,
 		StagingRoot: filepath.Join(t.TempDir(), "staging"),

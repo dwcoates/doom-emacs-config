@@ -109,6 +109,9 @@ type deployerParams struct {
 	// NewsDigestSocket is the news digest service's socket, whose socket holder
 	// the deploy ensures.
 	NewsDigestSocket string
+	// ResourcesSocket is the Resource Manager's socket, whose socket holder a
+	// restart of the service ensures.
+	ResourcesSocket string
 	// Store is the store's socket, which a store restart awaits.
 	Store string
 	// TestsSocket is the test service's socket, which a restart of the
@@ -317,12 +320,14 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		ModuleRoot: p.Checkout, CacheBin: where.cacheBin,
 		Shim: p.ShimMain, Webapp: p.WebappDist, WifiApp: where.wifiApp,
 	}
-	restarter.Holders = map[deploy.Component]string{}
-	for component, socket := range map[deploy.Component]string{deploy.ComponentPersistentWifi: p.WifiSocket, deploy.ComponentWatcher: p.WatcherSocket, deploy.ComponentLogin: p.LoginSocket, deploy.ComponentChessboard: p.ChessboardSocket, deploy.ComponentNewsDigest: p.NewsDigestSocket} {
-		if id, ok := holderensure.HolderOfSocket(holders, socket); ok {
-			restarter.Holders[component] = id
-		}
-	}
+	restarter.Holders = standaloneHolders(holders, map[deploy.Component]string{
+		deploy.ComponentPersistentWifi: p.WifiSocket,
+		deploy.ComponentWatcher:        p.WatcherSocket,
+		deploy.ComponentLogin:          p.LoginSocket,
+		deploy.ComponentChessboard:     p.ChessboardSocket,
+		deploy.ComponentNewsDigest:     p.NewsDigestSocket,
+		deploy.ComponentResources:      p.ResourcesSocket,
+	})
 	if p.Launcher {
 		live.Applications = where.applications
 		restarter.LauncherApp = live.LauncherApp()
@@ -443,4 +448,18 @@ func (f *deployClientsForwarder) PushReloadWebhost(build string) int {
 		return target.PushReloadWebhost(build)
 	}
 	return 0
+}
+
+// standaloneHolders answers the socket holder of each held standalone
+// service, by component, from the declared HOLDERS and the socket each
+// service serves on (SOCKETS): a service at a socket no declared holder holds
+// (a harness's own) has no entry, and a restart ensures no holder for it.
+func standaloneHolders(holders []holderensure.Holder, sockets map[deploy.Component]string) map[deploy.Component]string {
+	out := map[deploy.Component]string{}
+	for component, socket := range sockets {
+		if id, ok := holderensure.HolderOfSocket(holders, socket); ok {
+			out[component] = id
+		}
+	}
+	return out
 }

@@ -137,3 +137,25 @@ The daemon is its only caller, over the unix socket a socket holder keeps
 - The process and host series come from the `resources` program
   (`metrics.ProgramResources`) instead of the daemon's. Their names and
   labels are unchanged.
+
+## 8. The deploy component and footer arm (2026-11-27)
+
+- What changed: `agentrepl.v1.DeployComponent` gains
+  `DEPLOY_COMPONENT_RESOURCES = 15`, and
+  `frontend.v1.FooterStatusActivityUpdateComponent` gains the `resources`
+  arm (`FooterStatusActivityUpdateComponentResources`, 14), exactly as the
+  persistent-wifi service's component and arm were added. The Watcher, Login,
+  chess board and news digest services, which landed first, hold deploy
+  components 11 to 14 and footer arms 10 to 13.
+- Why: the deploy builds, installs, judges and restarts the Resource Manager
+  as a held standalone service (`deploy.Resources`), so its outcome is a
+  deploy component like every other service's, and the footer's update line
+  names it when it acts on it. Neither arm says anything about the service's
+  own API; both are the core vocabulary that names a deployable part.
+- Consequences: the elisp deploy decoder's vocabulary
+  (`agent-repl-wire-deploy-components`, `lisp/wire-verbs.el`) names the new
+  value, as its pinned-vocabulary test requires; the webapp renders the arm
+  by its name with no code of its own; the daemon's `deploy.Component.Arm`
+  and the footer resolver's `updateComponent` each gained their case.
+- Accepted: a deploy that holds back a Resource Manager restart names it on
+  the line as "resources", the arm name the client renders.

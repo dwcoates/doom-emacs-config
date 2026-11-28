@@ -116,6 +116,10 @@ type DeploySources struct {
 	// runs (newsdigestservice.go), staged the way Wifi is. Unset, the staged
 	// service is a placeholder whose report the harness states itself.
 	NewsDigest string
+	// Resources, when set, is the Resource Manager binary the world really
+	// runs (resourcesservice.go), staged the way Tests is. Unset, the staged
+	// service is a placeholder whose report the harness states itself.
+	Resources string
 }
 
 // realServices reports whether the staged services are real binaries.
@@ -126,7 +130,8 @@ func (s DeploySources) realServices() bool { return s.Store != "" }
 // (Daemon.StateServiceBuilds): zettel and the Watcher service always (no
 // test daemon's world runs a Watcher), the store and the sidecar when the
 // world runs no real ones, and the test service, the persistent-wifi service
-// and the news digest service when it runs none.
+// and the news digest service and the Resource Manager, each when it runs
+// none.
 func (s DeploySources) placeholderServices() []string {
 	var out []string
 	if !s.realServices() {
@@ -147,6 +152,9 @@ func (s DeploySources) placeholderServices() []string {
 	}
 	if s.NewsDigest == "" {
 		out = append(out, buildreport.ServiceNewsDigest)
+	}
+	if s.Resources == "" {
+		out = append(out, buildreport.ServiceResources)
 	}
 	return out
 }
@@ -217,6 +225,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
   ` + service(buildreport.ServiceLogin, src.Login) + `
   ` + service(buildreport.ServiceChessboard, src.Chessboard) + `
   ` + service(buildreport.ServiceNewsDigest, src.NewsDigest) + `
+  ` + service(buildreport.ServiceResources, src.Resources) + `
   printf 'harness shim-lock\n' > "$out/cache-bin/shim-lock"
   printf 'harness sockethold\n' > "$out/cache-bin/sockethold"
   mkdir -p "$out/wifi-helper/` + persistentwifi.WifiAppName + `/Contents/Resources"
@@ -226,7 +235,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
     printf ` + shellword.Quote(strings.TrimSuffix(fakeLauncherExecutable, "\n")+"\n") + ` > "$out/cache-bin/Zettel.app/Contents/MacOS/Zettel"
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.Zettel.app.$f"; done
   fi
-  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest shim-lock sockethold; do
+  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources shim-lock sockethold; do
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.$n.$f"; done
   done
   exit 0
