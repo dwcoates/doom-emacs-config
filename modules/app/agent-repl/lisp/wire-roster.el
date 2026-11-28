@@ -959,7 +959,8 @@ unknown field by the row's key check."
 (defconst agent-repl-wire--roster-row-identity-keys '(workspace)
   "The one field of a `RosterRow' inside the workspaces tree on the wire.
 A named constant rather than a literal list at the check, because this
-decoder narrows `RosterRow' on purpose (`agent-repl-wire-decode-roster-row-identity').")
+decoder narrows `RosterRow' on purpose
+\(`agent-repl-wire-decode-roster-row-identity').")
 
 (defun agent-repl-wire-decode-roster-row-identity (value)
   "Decode VALUE as a `RosterRow' that carries its identity alone.

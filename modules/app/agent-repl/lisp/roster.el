@@ -2329,6 +2329,20 @@ the reconcile walk."
         (agent-repl-roster-row-ref row)
         (agent-repl-roster-row-visible-p row)))
 
+(defun agent-repl-roster--refuse-row-content-missing (id revision)
+  "Log at ERROR that the push at REVISION lists ID with no row content; answer nil."
+  (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+                     "elisp.roster.push: refused reason=row-content-missing id={id} revision={revision}"
+                     :id id :revision revision)
+  nil)
+
+(defun agent-repl-roster--refuse-row-not-in-tree (id revision)
+  "Log at ERROR that the push at REVISION names row ID no node holds; answer nil."
+  (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
+                     "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
+                     :id id :revision revision)
+  nil)
+
 (defun agent-repl-roster--reopen (stream)
   "Open the roster stream again on the connection STREAM rode.
 A change the roster held cannot take is answered by a new subscription,
@@ -2373,10 +2387,7 @@ streams\=' own), with nothing touched, or nil when the push is refused
         (cond
          ((null node)
           (setq verdict
-                (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
-                                          "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
-                                          :id id :revision (plist-get push :revision))
-                       nil)))
+                (agent-repl-roster--refuse-row-not-in-tree id (plist-get push :revision))))
          ((or (null entry)
               (not (equal (agent-repl-roster--tab-facts row)
                           (agent-repl-roster--tab-facts (plist-get node :row)))))
@@ -2422,9 +2433,7 @@ refused whole with the held snapshots and the view untouched."
              (unjoined (agent-repl-roster--join-tree
                         workspaces (agent-repl-roster--rows-table (plist-get push :rows)) nil)))
         (if unjoined
-            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
-             "elisp.roster.push: refused reason=row-content-missing id={id} revision={revision}"
-             :id (car unjoined) :revision (plist-get push :revision)) nil)
+            (agent-repl-roster--refuse-row-content-missing (car unjoined) (plist-get push :revision))
           (let ((streams (list :stream stream :revision (plist-get push :revision)
                                :nodes (agent-repl-roster--nodes-table workspaces))))
             (dolist (key agent-repl-roster-stream-keys)
@@ -2440,8 +2449,8 @@ refused whole with the held snapshots and the view untouched."
   "Apply PUSH, a change to the push whose revision is BASE, over HELD.
 HELD is STREAM\='s held streams, or nil when STREAM holds none.  A change
 whose BASE is not HELD\='s revision cannot be applied to what is held: it is a
-gap, logged at ERROR, and the stream is opened again (`agent-repl-roster--reopen'),
-whose first push is whole."
+gap, logged at ERROR, and the stream is opened again
+\(`agent-repl-roster--reopen'), whose first push is whole."
   (cond
    ((or (null held) (not (equal base (plist-get held :revision))))
     (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
@@ -2461,13 +2470,9 @@ whose first push is whole."
                                                 (hash-table-keys rows)))))
           (cond
            (unjoined
-            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
-             "elisp.roster.push: refused reason=row-content-missing id={id} revision={revision}"
-             :id (car unjoined) :revision (plist-get push :revision)) nil))
+            (agent-repl-roster--refuse-row-content-missing (car unjoined) (plist-get push :revision)))
            (stranger
-            (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
-             "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
-             :id stranger :revision (plist-get push :revision)) nil))
+            (agent-repl-roster--refuse-row-not-in-tree stranger (plist-get push :revision)))
            (t
             (let ((streams (agent-repl-roster--take-streams push stream held)))
               (setq streams (plist-put streams :workspaces tree)
@@ -2501,12 +2506,9 @@ whose first push is whole."
              (let ((nodes (plist-get held :nodes)))
                (if (cl-find-if (lambda (row) (null (gethash (agent-repl-roster-row-id row) nodes)))
                                (plist-get push :rows))
-                   (progn (agent-repl--error '(:agent-repl-central "a roster push spans every workspace")
-                    "elisp.roster.push: refused reason=row-not-in-tree id={id} revision={revision}"
-                    :id (agent-repl-roster-row-id
+                   (agent-repl-roster--refuse-row-not-in-tree (agent-repl-roster-row-id
                          (cl-find-if (lambda (row) (null (gethash (agent-repl-roster-row-id row) nodes)))
-                                     (plist-get push :rows)))
-                    :revision (plist-get push :revision)) nil)
+                                     (plist-get push :rows))) (plist-get push :revision))
                  ;; The rows replace their nodes in the held tree, and the tree is applied whole.
                  (dolist (row (plist-get push :rows))
                    (plist-put (gethash (agent-repl-roster-row-id row) nodes) :row row))
