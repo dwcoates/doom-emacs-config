@@ -1107,7 +1107,9 @@ func serve(ctx context.Context, l net.Listener, h http.Handler, exit serveExit) 
 		// event (a handler's return, a push sent, a stream's end on the
 		// socket); the deadline is only where something that never comes is
 		// given up on, so a loaded host spends more of the grace instead of
-		// tripping a bound sized for an idle one.
+		// tripping a bound sized for an idle one. A phase the exit starts
+		// itself (the streams' end, the GOAWAY) is never handed it already
+		// spent: it gets at least streamEndBound of its own (phaseDeadline).
 		deadline := time.Now().Add(grace)
 		// THE CALLS BEING ANSWERED GO FIRST. `UpdateShutdownSchedule{now}`
 		// ends the serving lifetime from inside its own handler, so the exit
@@ -1147,8 +1149,9 @@ func serve(ctx context.Context, l net.Listener, h http.Handler, exit serveExit) 
 			endStreams = func() {}
 		}
 		start = time.Now()
-		gate.EndStreams(deadline, endStreams)
-		gate.AwaitStreamsEnded(deadline)
+		ending := phaseDeadline(deadline, start, streamEndBound)
+		gate.EndStreams(ending, endStreams)
+		gate.AwaitStreamsEnded(ending)
 		mark("serve_end_streams", start)
 		// THE GRACE IS BOUNDED. Graceful shutdown waits for every in-flight
 		// request, and this daemon's Watch* handlers are STANDING STREAMS that
@@ -1185,11 +1188,13 @@ func serve(ctx context.Context, l net.Listener, h http.Handler, exit serveExit) 
 		// connection is sent its GOAWAY, after which a new stream is never
 		// admitted and its client opens it anew; and the streams admitted
 		// before the GOAWAY are awaited onto the socket. Both waits ride the
-		// exit's one deadline, like every wait above: a GOAWAY is one frame,
-		// and a call admitted late is answered as any other.
+		// exit's one deadline, or streamEndBound from here when that is later
+		// (phaseDeadline): a GOAWAY is one frame, and a call admitted late is
+		// answered as any other.
 		start = time.Now()
-		gate.GoAway(deadline)
-		gate.AwaitStreamsEnded(deadline)
+		refusing := phaseDeadline(deadline, start, streamEndBound)
+		gate.GoAway(refusing)
+		gate.AwaitStreamsEnded(refusing)
 		mark("serve_go_away", start)
 		return err
 	}
@@ -1348,6 +1353,31 @@ func closingHTTP1(h http.Handler) http.Handler {
 // shutdownGrace is how long in-flight requests have to finish before the
 // standing streams are closed underneath them.
 const shutdownGrace = 2 * time.Second
+
+// streamEndBound is the least an exit phase the exit starts itself -- ending
+// the standing streams, and refusing every new stream with a GOAWAY -- has to
+// see every h2 stream's end onto the socket, counted from that phase's start
+// (phaseDeadline). Measured: serve_end_streams in the teardown records of 65
+// exits, 2026-10-28 to 2026-11-27, ran 13-173ms (worst 173ms); serve_go_away
+// ran under 1ms in all of them.
+const streamEndBound = 450 * time.Millisecond
+
+// phaseDeadline is the deadline of an exit phase starting at NOW: the exit's
+// own DEADLINE, or NOW plus BOUND when that is later.
+//
+// A PHASE THE EXIT STARTS ITSELF IS NEVER HANDED A DEADLINE ALREADY SPENT.
+// The waits before it ride the exit's one deadline, and a call that answers
+// only when the daemon's lifetime ends (a script run under it) holds the quiet
+// wait for the whole grace; the streams it is ended after then had no time at
+// all, and every client still watching read a cut connection although each
+// stream's end was on the socket some 30ms later (2026-11-28T00:33Z handover:
+// 32 standing streams, 4 GOAWAYs and 2 answers reported cut).
+func phaseDeadline(deadline, now time.Time, bound time.Duration) time.Time {
+	if own := now.Add(bound); own.After(deadline) {
+		return own
+	}
+	return deadline
+}
 
 // bootModeFor is how this boot reads a held boot claim: a replacement waits
 // for its incumbent without probing the serving lock, because the incumbent

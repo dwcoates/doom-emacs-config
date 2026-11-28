@@ -236,8 +236,9 @@ func (s *Serving) leave() {
 }
 
 // AwaitQuiet waits for the calls in flight to be answered, and says so loudly
-// when the bound expires with some still running: those callers will read a
-// cut connection rather than the answer this daemon produced.
+// when the bound expires with some still running: the exit then ends the
+// daemon's lifetime under them, and a caller whose call has not answered by
+// the streams' end reads a cut connection rather than its answer.
 func (s *Serving) AwaitQuiet(bound time.Duration) int {
 	s.mu.Lock()
 	if s.inFlight == 0 {
@@ -263,7 +264,7 @@ func (s *Serving) AwaitQuiet(bound time.Duration) int {
 		left := s.inFlight
 		s.mu.Unlock()
 		if s.log != nil {
-			s.log.Warn("daemon.server.await_quiet", "the exit's grace expired with calls still being answered; their callers will read a cut connection",
+			s.log.Warn("daemon.server.await_quiet", "the exit's grace expired with calls still being answered; the exit ends the daemon's lifetime under them, and a call not answered by the streams' end is cut",
 				dlog.Context{"in_flight": left, "bound_ms": bound.Milliseconds()})
 		}
 		return left
