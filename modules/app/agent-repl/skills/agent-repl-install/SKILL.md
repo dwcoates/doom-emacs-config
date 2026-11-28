@@ -17,6 +17,7 @@ Every skill agent-repl ships, and where agents can load it. A GLOBAL skill is li
 | Skill | Availability | Why |
 |---|---|---|
 | `/agent-repl-debug` | global | investigates the running agent-repl, whatever repository the session works in |
+| `/agent-repl-extract-service` | repository | moves daemon code into an auxiliary service, which only work on agent-repl's own code needs |
 | `/agent-repl-help` | global | answers questions about agent-repl from any session |
 | `/agent-repl-install` | global | sets a machine up for agent-repl from any session |
 | `/agent-repl-merge-queue` | global | the only path into any repository's main branch |
