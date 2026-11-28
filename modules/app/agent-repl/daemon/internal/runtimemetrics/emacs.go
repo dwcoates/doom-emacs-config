@@ -1,4 +1,4 @@
-package procmetrics
+package runtimemetrics
 
 import (
 	"agent-repld/internal/dlog"
@@ -18,7 +18,7 @@ type EmacsProcess struct {
 // NewEmacsProcess builds a holder with no Emacs standing.
 func NewEmacsProcess(log dlog.Logger) *EmacsProcess {
 	if log == nil {
-		panic("procmetrics: NewEmacsProcess requires a logger")
+		panic("runtimemetrics: NewEmacsProcess requires a logger")
 	}
 	return &EmacsProcess{log: log}
 }

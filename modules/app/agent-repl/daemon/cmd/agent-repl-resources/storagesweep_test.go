@@ -195,7 +195,7 @@ func TestAnUnresolvableBuildCacheFailsTheSweepsBuildAndIsRecorded(t *testing.T) 
 	if err == nil || sweeper != nil {
 		t.Fatalf("buildStorageSweep = (%v, %v), want a failure and no sweep", sweeper, err)
 	}
-	errs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: "error", Operation: graphOperation, Message: "the storage sweep's Go build cache could not be resolved"})
+	errs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: "error", Operation: opBuild, Message: "the storage sweep's Go build cache could not be resolved"})
 	if len(errs) != 1 || errs[0].Context["cause"] != err.Error() {
 		t.Fatalf("want one ERROR record carrying the cause %q, got %+v", err, log.Records())
 	}

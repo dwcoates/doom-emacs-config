@@ -9,17 +9,12 @@
 package runtimemetrics
 
 import (
-	"context"
 	"fmt"
-	"os"
 	"sync/atomic"
 	"time"
 
-	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/inflight"
 	"agent-repld/internal/powerlabels"
-	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
 
 	"agentrepl/logging/metrics"
@@ -54,15 +49,13 @@ type Surface struct {
 	visibility     visibilityTelemetry
 	idleBeforePark *prometheus.HistogramVec
 	pages          pageTelemetry
-	// processes is the registered process collector, whose latest scrape the
-	// rail's memory popups read (Latest); nil until RegisterProcesses.
-	processes atomic.Pointer[procmetrics.Collector]
 	// windows measures the processes a restart's phase watches while it
-	// runs (OpenWindow), registered with the process collector.
-	windows atomic.Pointer[procmetrics.Windows]
-	// emacs is the Emacs whose WatchDaemon stream stands, which the process
-	// collector measures.
-	emacs *procmetrics.EmacsProcess
+	// runs (OpenWindow): the Resource Manager's, which measures every
+	// process (resourcesrpc.Windows); nil until SetWindows.
+	windows atomic.Pointer[restarttiming.Windows]
+	// emacs is the Emacs whose WatchDaemon stream stands, which the Resource
+	// Manager's process collector asks the daemon for (EmacsPID).
+	emacs *EmacsProcess
 }
 
 // Open opens, without advertising, the daemon's metrics surface under root.
@@ -100,7 +93,7 @@ func Open(log dlog.Logger, root string, power powerlabels.Reader) (*Surface, err
 		"target":  srv.TargetPath(),
 	})
 	return &Surface{power: power, root: root, srv: srv, log: log, version: version, latencies: lat, spend: spend, restarts: rst, rpcs: rpcs, records: records, merges: mrg, cache: cache, shimLife: life, quiet: quiet, prompts: prompts, visibility: visibility, idleBeforePark: idleBeforePark, pages: pages,
-		emacs: procmetrics.NewEmacsProcess(log)}, nil
+		emacs: NewEmacsProcess(log)}, nil
 }
 
 // Root is the metrics root the surface was opened under; the off surface's
@@ -155,74 +148,35 @@ func (s *Surface) Close() {
 	}
 }
 
-// RegisterProcesses registers the process and host collector
-// (procmetrics) for this daemon, whose shims listen in sockDir and whose
-// state root is on diskPath's volume. The off surface registers nothing.
-func (s *Surface) RegisterProcesses(reader procmetrics.Reader, sockDir, diskPath string, onBattery func() (bool, error)) error {
+// SetWindows names where the restart windows go: the Resource Manager's
+// process collector, which measures every process agent-repl runs. The off
+// surface keeps none.
+func (s *Surface) SetWindows(w restarttiming.Windows) {
 	if s == nil {
-		return nil
+		return
 	}
-	c, err := procmetrics.New(procmetrics.Deps{
-		Reader: reader, Self: os.Getpid(), Emacs: s.emacs, SockDir: sockDir, DiskPath: diskPath, OnBattery: onBattery, Log: s.log,
-	})
-	if err != nil {
-		return fmt.Errorf("runtimemetrics: %w", err)
+	if w == nil {
+		s.windows.Store(nil)
+		return
 	}
-	if err := s.srv.Registry().Register(c); err != nil {
-		return fmt.Errorf("runtimemetrics: register the process collector: %w", err)
-	}
-	windows := procmetrics.NewWindows(c, clock.System{}, s.power)
-	for _, collector := range windows.Collectors() {
-		if err := s.srv.Registry().Register(collector); err != nil {
-			return fmt.Errorf("runtimemetrics: register the restart windows' series: %w", err)
-		}
-	}
-	s.processes.Store(c)
-	s.windows.Store(windows)
-	return nil
+	s.windows.Store(&w)
 }
 
-// OpenWindow implements restarttiming.Windows through the registered
-// process collector's windows. With none registered, and on the off surface,
-// the window measures nothing.
+// OpenWindow implements restarttiming.Windows through the windows SetWindows
+// named. With none set, and on the off surface, the window measures nothing.
 func (s *Surface) OpenWindow(r restarttiming.Restart, phase string, bound time.Duration, watch ...restarttiming.Watched) func() {
 	if s == nil || s.windows.Load() == nil {
 		return func() {}
 	}
-	return s.windows.Load().OpenWindow(r, phase, bound, watch...)
+	return (*s.windows.Load()).OpenWindow(r, phase, bound, watch...)
 }
 
-// Latest answers the process collector's latest sample, false while none has
-// run: before SampleProcesses' first sample or the metrics store's first
-// scrape, with no collector registered, and on the off surface, which
-// measures nothing.
-func (s *Surface) Latest() (procmetrics.Snapshot, bool) {
+// EmacsPID answers the pid of the Emacs whose WatchDaemon stream stands, and
+// whether one does: what the Resource Manager's host verb answers. The off
+// surface measures no Emacs.
+func (s *Surface) EmacsPID() (int, bool) {
 	if s == nil {
-		return procmetrics.Snapshot{}, false
+		return 0, false
 	}
-	c := s.processes.Load()
-	if c == nil {
-		return procmetrics.Snapshot{}, false
-	}
-	return c.Latest()
-}
-
-// SampleProcesses samples the registered process collector once at once and
-// then every procmetrics.SampleEvery until ctx ends (procmetrics.Collector.Run),
-// answering ctx.Err(): the rail's memory popups read the daemon's own sample,
-// not the metrics store's scrape. With no collector registered, and on the
-// off surface, it measures nothing and waits for ctx to end.
-func (s *Surface) SampleProcesses(ctx context.Context, clk clock.Clock) error {
-	if s == nil || s.processes.Load() == nil {
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	windowsDone := make(chan struct{})
-	inflight.Go(func() {
-		defer close(windowsDone)
-		_ = s.windows.Load().Run(ctx)
-	})
-	err := s.processes.Load().Run(ctx, clk)
-	<-windowsDone
-	return err
+	return s.emacs.PID()
 }

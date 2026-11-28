@@ -15,7 +15,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // GIT IS NEVER CALLED: every git fact below is a scripted answer of fakeGit.
@@ -268,17 +268,17 @@ func (g *fakeGit) DeleteBranchAt(_ context.Context, repoDir, branch, head string
 
 // fakeRegistry is the state client's two reads.
 type fakeRegistry struct {
-	repos         []wsm.Repository
-	workspaces    []wsm.Workspace
+	repos         []wsrecord.Repository
+	workspaces    []wsrecord.Workspace
 	reposErr      error
 	workspacesErr error
 }
 
-func (r *fakeRegistry) ListRepositories(context.Context) ([]wsm.Repository, error) {
+func (r *fakeRegistry) ListRepositories(context.Context) ([]wsrecord.Repository, error) {
 	return r.repos, r.reposErr
 }
 
-func (r *fakeRegistry) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
+func (r *fakeRegistry) ListWorkspaces(context.Context) ([]wsrecord.Workspace, error) {
 	return r.workspaces, r.workspacesErr
 }
 
@@ -290,6 +290,8 @@ type world struct {
 	clock    *clocktest.Scripted
 	log      *dlog.TestLogger
 	live     []ids.WorkspaceID
+	// liveErr fails the live-session read.
+	liveErr  error
 	lockPath string
 	root     string
 }
@@ -317,7 +319,7 @@ func (w *world) addRepo(name string) string {
 	w.t.Helper()
 	dir := w.mkdir(name)
 	w.git.commonDir[dir] = w.mkdir(filepath.Join("common", name))
-	w.registry.repos = append(w.registry.repos, wsm.Repository{ID: ids.RepoID("repo-" + name), Dir: dir, Name: name})
+	w.registry.repos = append(w.registry.repos, wsrecord.Repository{ID: ids.RepoID("repo-" + name), Dir: dir, Name: name})
 	w.git.worktrees[dir] = []gitclient.Worktree{{Dir: dir, Head: baseSHA, Branch: "main"}}
 	return dir
 }
@@ -405,7 +407,7 @@ func (w *world) headOf(repoDir, dir string) string {
 }
 
 // register records a workspace for a worktree.
-func (w *world) register(repoDir, dir string, ws wsm.Workspace) wsm.Workspace {
+func (w *world) register(repoDir, dir string, ws wsrecord.Workspace) wsrecord.Workspace {
 	w.t.Helper()
 	ws.Dir = dir
 	if ws.ID == "" {
@@ -461,7 +463,7 @@ func (w *world) deps() Deps {
 	return Deps{
 		Git:               w.git,
 		Registry:          w.registry,
-		LiveSessions:      func() []ids.WorkspaceID { return w.live },
+		LiveSessions:      func() ([]ids.WorkspaceID, error) { return w.live, w.liveErr },
 		Clock:             w.clock,
 		LockPath:          w.lockPath,
 		IdleAfter:         DefaultIdleAfter,

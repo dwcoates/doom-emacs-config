@@ -8,7 +8,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/sessionlock"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // Reason is why an entry was deleted (agentrepl.v1.PruneStorageReason).
@@ -108,7 +108,7 @@ func (s *Sweeper) sweepShims(ctx context.Context, now time.Time, report *Report)
 // shared by several rows (a directory reused by a later workspace) is kept
 // while any of them is open, deleted no earlier than the latest any allows,
 // and no more than the least any allows.
-func (s *Sweeper) verdicts(workspaces []wsm.Workspace) (map[string]verdict, error) {
+func (s *Sweeper) verdicts(workspaces []wsrecord.Workspace) (map[string]verdict, error) {
 	out := map[string]verdict{}
 	for _, ws := range workspaces {
 		key, err := sessionlock.WorkspaceKey(ws.Dir)
@@ -125,7 +125,7 @@ func (s *Sweeper) verdicts(workspaces []wsm.Workspace) (map[string]verdict, erro
 		case ws.Closure == nil:
 			v.undated = true
 			v.scope = scopeBackups
-		case ws.Closure.By == wsm.CloseByMerge:
+		case ws.Closure.By == wsrecord.CloseByMerge:
 			v.deadline = later(v.deadline, ws.Closure.At.Add(s.deps.LandedAfter))
 		default:
 			v.deadline = later(v.deadline, ws.Closure.At.Add(s.deps.ClosedAfter))

@@ -7,24 +7,25 @@ import (
 
 	"agent-repld/internal/ids"
 	"agent-repld/internal/pageheld"
-	"agent-repld/internal/procmetrics"
+	"agent-repld/internal/resourcesclient"
+	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
 
 type fakeProcesses struct {
-	snap    procmetrics.Snapshot
+	snap    resourcesclient.Snapshot
 	sampled bool
 }
 
-func (f fakeProcesses) Latest() (procmetrics.Snapshot, bool) { return f.snap, f.sampled }
+func (f fakeProcesses) Latest() (resourcesclient.Snapshot, bool) { return f.snap, f.sampled }
 
 type fakeStalls struct{ count, blocked int64 }
 
 func (f fakeStalls) Recent(time.Time) (int, int64) { return int(f.count), f.blocked }
 
-func group(process, ws string) procmetrics.Group {
-	return procmetrics.Group{Process: process, Workspace: ws}
+func group(process, ws string) resourcesclient.Group {
+	return resourcesclient.Group{Process: process, Workspace: ws}
 }
 
 // visible are the workspaces the popups' tests read as visible; every other
@@ -106,8 +107,8 @@ func newPopupsWith(t *testing.T, procs fakeProcesses, up sessionwhy.Census, page
 // everyOpen is the open workspaces the overview's tests name.
 var everyOpen = []ids.WorkspaceID{"a"}
 
-func sampled(footprints map[procmetrics.Group]uint64) fakeProcesses {
-	return fakeProcesses{snap: procmetrics.Snapshot{Footprints: footprints}, sampled: true}
+func sampled(footprints map[resourcesclient.Group]uint64) fakeProcesses {
+	return fakeProcesses{snap: resourcesclient.Snapshot{Footprints: footprints}, sampled: true}
 }
 
 func TestNewRequiresEverySource(t *testing.T) {
@@ -135,7 +136,7 @@ func TestTheOverviewIsAbsentBeforeTheFirstSample(t *testing.T) {
 
 func TestAFailedSampleIsTheOverviewsFailure(t *testing.T) {
 	// Arrange
-	p := newPopups(t, fakeProcesses{snap: procmetrics.Snapshot{Failed: errors.New("listing failed")}, sampled: true})
+	p := newPopups(t, fakeProcesses{snap: resourcesclient.Snapshot{Failed: errors.New("listing failed")}, sampled: true})
 
 	// Act
 	_, err := p.Overview(everyOpen)
@@ -148,7 +149,7 @@ func TestAFailedSampleIsTheOverviewsFailure(t *testing.T) {
 
 func TestTheOverviewListsEachProcessInDrawnOrder(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{group(procmetrics.ProcessStore, ""): 70}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{group(restarttiming.ProcessStore, ""): 70}))
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -165,7 +166,7 @@ func TestTheOverviewListsEachProcessInDrawnOrder(t *testing.T) {
 
 func TestAProcessNotRunningHasNoFigure(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{group(procmetrics.ProcessStore, ""): 70}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{group(restarttiming.ProcessStore, ""): 70}))
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -179,7 +180,7 @@ func TestAProcessNotRunningHasNoFigure(t *testing.T) {
 
 func TestTheStrainCarriesTheWindow(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{}))
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -193,8 +194,8 @@ func TestTheStrainCarriesTheWindow(t *testing.T) {
 
 func TestARunningShimsFigureIncludesItsVendorChild(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{
-		group(procmetrics.ProcessShim, "a"): 100, group(procmetrics.ProcessShimTools, "a"): 40, group(procmetrics.ProcessShim, "b"): 9,
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{
+		group(restarttiming.ProcessShim, "a"): 100, group(restarttiming.ProcessShimTools, "a"): 40, group(restarttiming.ProcessShim, "b"): 9,
 	}), "a")
 
 	// Act
@@ -208,7 +209,7 @@ func TestARunningShimsFigureIncludesItsVendorChild(t *testing.T) {
 
 func TestAShimNotRunningIsTheNotRunningArm(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{}))
 
 	// Act
 	out := p.Workspace("a")
@@ -234,14 +235,14 @@ func TestARunningShimNotYetMeasuredHasNoFigure(t *testing.T) {
 
 func TestTheOverviewSumsEveryLine(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{
-		group(procmetrics.ProcessWebKitWebContent, ""): 2000,
-		group(procmetrics.ProcessShim, "a"):            100,
-		group(procmetrics.ProcessShimTools, "a"):       50,
-		group(procmetrics.ProcessShim, "b"):            150,
-		group(procmetrics.ProcessDaemon, ""):           300,
-		group(procmetrics.ProcessDaemonTools, ""):      10,
-		group(procmetrics.ProcessEmacs, ""):            400,
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{
+		group(restarttiming.ProcessWebKitWebContent, ""): 2000,
+		group(restarttiming.ProcessShim, "a"):            100,
+		group(restarttiming.ProcessShimTools, "a"):       50,
+		group(restarttiming.ProcessShim, "b"):            150,
+		group(restarttiming.ProcessDaemon, ""):           300,
+		group(restarttiming.ProcessDaemonTools, ""):      10,
+		group(restarttiming.ProcessEmacs, ""):            400,
 	}))
 
 	// Act
@@ -265,7 +266,7 @@ func TestTheOverviewSumsEveryLine(t *testing.T) {
 
 func TestTheVisibleCountIsTheOpenWorkspacesThatAreVisible(t *testing.T) {
 	// Arrange
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{}))
 
 	// Act
 	out, _ := p.Overview([]ids.WorkspaceID{"a", "b", "c"})
@@ -278,7 +279,7 @@ func TestTheVisibleCountIsTheOpenWorkspacesThatAreVisible(t *testing.T) {
 
 func TestTheShimsCountIsEverySessionUpVisibleOrNot(t *testing.T) {
 	// Arrange: b's shim is up and b is not visible.
-	p := newPopups(t, sampled(map[procmetrics.Group]uint64{group(procmetrics.ProcessShim, "b"): 90}))
+	p := newPopups(t, sampled(map[resourcesclient.Group]uint64{group(restarttiming.ProcessShim, "b"): 90}))
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -291,7 +292,7 @@ func TestTheShimsCountIsEverySessionUpVisibleOrNot(t *testing.T) {
 
 func TestNoShimUpHasNoFootprint(t *testing.T) {
 	// Arrange
-	p := newPopupsWith(t, sampled(map[procmetrics.Group]uint64{}), census(), heldPages())
+	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), heldPages())
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -304,7 +305,7 @@ func TestNoShimUpHasNoFootprint(t *testing.T) {
 
 func TestThePagesCountIsThePagesTheWebViewHolds(t *testing.T) {
 	// Arrange: b's page is held though b is not visible.
-	p := newPopupsWith(t, sampled(map[procmetrics.Group]uint64{}), census(), heldPages("b"))
+	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), heldPages("b"))
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -317,7 +318,7 @@ func TestThePagesCountIsThePagesTheWebViewHolds(t *testing.T) {
 
 func TestAVisibleWorkspaceWithItsPageUnloadedCountsNoPage(t *testing.T) {
 	// Arrange: a is visible and the web view holds no page of it.
-	p := newPopupsWith(t, sampled(map[procmetrics.Group]uint64{}), census(), heldPages())
+	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), heldPages())
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -334,7 +335,7 @@ func TestAPageEmacsReportsThatTheHostDoesNotHoldIsNotLoaded(t *testing.T) {
 	// it.
 	pages := heldPages()
 	pages.Held("b", pageheld.LoadShown)
-	p := newPopupsWith(t, sampled(map[procmetrics.Group]uint64{}), census(), pages)
+	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), pages)
 
 	// Act
 	out, _ := p.Overview(everyOpen)
@@ -348,7 +349,7 @@ func TestAPageEmacsReportsThatTheHostDoesNotHoldIsNotLoaded(t *testing.T) {
 
 func TestAWorkspaceWhosePageIsHeldHasItLoaded(t *testing.T) {
 	// Arrange
-	p := newPopupsWith(t, sampled(map[procmetrics.Group]uint64{}), census(), heldPages("b"))
+	p := newPopupsWith(t, sampled(map[resourcesclient.Group]uint64{}), census(), heldPages("b"))
 
 	// Act
 	page := p.Workspace("b").GetPage()

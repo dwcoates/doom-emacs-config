@@ -12,7 +12,7 @@ import (
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/recordlock"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // --- New ---------------------------------------------------------------------
@@ -292,7 +292,7 @@ func TestAnOpenWorkspacesCheckoutIsKept(t *testing.T) {
 	w := newWorld(t)
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "open"})
-	w.register(repo, dir, wsm.Workspace{Closed: false})
+	w.register(repo, dir, wsrecord.Workspace{Closed: false})
 
 	// Act.
 	report := w.sweep()
@@ -308,7 +308,7 @@ func TestAWorkspaceWithALiveSessionIsKept(t *testing.T) {
 	w := newWorld(t)
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "live"})
-	ws := w.register(repo, dir, wsm.Workspace{Closed: true})
+	ws := w.register(repo, dir, wsrecord.Workspace{Closed: true})
 	w.live = []ids.WorkspaceID{ws.ID}
 
 	// Act.
@@ -326,7 +326,7 @@ func TestTheBranchAnOpenWorkspaceWasCutFromIsKept(t *testing.T) {
 	repo := w.addRepo("repo")
 	parent := w.addTree(repo, tree{name: "parent"})
 	child := w.addTree(repo, tree{name: "child", touched: now.Add(-time.Minute)})
-	w.register(repo, child, wsm.Workspace{ParentBranch: "feat/parent"})
+	w.register(repo, child, wsrecord.Workspace{ParentBranch: "feat/parent"})
 
 	// Act.
 	report := w.sweep()
@@ -342,7 +342,7 @@ func TestAClosedIdleWorkspacesLandedCheckoutIsRemoved(t *testing.T) {
 	w := newWorld(t)
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "closed"})
-	w.register(repo, dir, wsm.Workspace{Closed: true})
+	w.register(repo, dir, wsrecord.Workspace{Closed: true})
 
 	// Act.
 	report := w.sweep()
@@ -360,7 +360,7 @@ func TestAJustMergedWorkspaceIsNotIdle(t *testing.T) {
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "merging"})
 	merged := now.Add(-time.Second)
-	w.register(repo, dir, wsm.Workspace{Closed: true, MergedAt: &merged})
+	w.register(repo, dir, wsrecord.Workspace{Closed: true, MergedAt: &merged})
 
 	// Act.
 	report := w.sweep()
@@ -715,6 +715,34 @@ func TestAWorkspaceListThatCannotBeReadEndsTheSweep(t *testing.T) {
 	}
 }
 
+// TestALiveSessionListThatCannotBeReadEndsTheSweep pins the process table's
+// read: a failure ends the sweep at ERROR with its error returned, before git
+// is touched, since a session it would have named must keep its worktree.
+func TestALiveSessionListThatCannotBeReadEndsTheSweep(t *testing.T) {
+	// Arrange.
+	w := newWorld(t)
+	w.addRepo("repo")
+	w.liveErr = errScripted
+
+	// Act.
+	report, err := w.reaper().Sweep(context.Background())
+
+	// Assert.
+	if !errors.Is(err, errScripted) {
+		t.Fatalf("Sweep = %v, want %v", err, errScripted)
+	}
+	var got []string
+	for _, r := range w.records("", opSweep) {
+		got = append(got, r.Level+": "+r.Message)
+	}
+	if want := "error: the live sessions could not be read; nothing is swept"; len(got) != 1 || got[0] != want {
+		t.Fatalf("sweep records = %v, want exactly [%s]", got, want)
+	}
+	if len(report.Removed) != 0 || len(w.git.called()) != 0 {
+		t.Fatalf("Removed = %v, git calls %v, want nothing swept", report.Removed, w.git.called())
+	}
+}
+
 func TestAWorktreeWhoseActivityCannotBeReadIsKeptAtError(t *testing.T) {
 	// Arrange.
 	w := newWorld(t)
@@ -1044,7 +1072,7 @@ func TestAnOpenWorkspacesExpiredCheckoutIsKept(t *testing.T) {
 	w := newWorld(t)
 	repo := w.steadyRepo("repo")
 	dir := w.addTree(repo, tree{name: "open", born: daysAgo(30), outcome: unlandedOutcome})
-	w.register(repo, dir, wsm.Workspace{})
+	w.register(repo, dir, wsrecord.Workspace{})
 
 	// Act.
 	report := w.sweep()
@@ -1190,7 +1218,7 @@ func TestTheSweepSummaryCountsExpiries(t *testing.T) {
 // closedTree is a closed workspace's unlanded tree in a repository nobody
 // else works in (so the unbroken-activity rule never fires), last touched
 // ago before now.
-func closedTree(t *testing.T, ago time.Duration, spec tree) (*world, string, wsm.Workspace) {
+func closedTree(t *testing.T, ago time.Duration, spec tree) (*world, string, wsrecord.Workspace) {
 	t.Helper()
 	w := newWorld(t)
 	repo := w.addRepo("repo")
@@ -1200,8 +1228,8 @@ func closedTree(t *testing.T, ago time.Duration, spec tree) (*world, string, wsm
 	}
 	spec.touched, spec.born, spec.committed = daysAgo(30), daysAgo(30), daysAgo(30)
 	dir := w.addTree(repo, spec)
-	closure := wsm.Closure{At: now.Add(-ago), By: wsm.CloseByUser}
-	ws := w.register(repo, dir, wsm.Workspace{Name: "closed-name", Branch: "feat/closed", Closed: true, Closure: &closure, CreatedAt: daysAgo(30)})
+	closure := wsrecord.Closure{At: now.Add(-ago), By: wsrecord.CloseByUser}
+	ws := w.register(repo, dir, wsrecord.Workspace{Name: "closed-name", Branch: "feat/closed", Closed: true, Closure: &closure, CreatedAt: daysAgo(30)})
 	return w, dir, ws
 }
 
@@ -1316,7 +1344,7 @@ func TestTheClosedWorkspaceRuleLeavesEveryOtherIdleTreeAlone(t *testing.T) {
 		wantKept string
 	}{
 		{"an open workspace's tree", func(w *world, repo, dir string) {
-			w.register(repo, dir, wsm.Workspace{CreatedAt: daysAgo(30)})
+			w.register(repo, dir, wsrecord.Workspace{CreatedAt: daysAgo(30)})
 		}, keepOpenWorkspace},
 		{"a tree no workspace names", func(*world, string, string) {}, keepUnlanded},
 	}
@@ -1363,8 +1391,8 @@ func TestARecordTouchedInsideTheIdleWindowKeepsItsTreeWithoutAskingGit(t *testin
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "selected", outcome: unlandedOutcome})
 	selected := now.Add(-time.Hour)
-	closure := wsm.Closure{At: daysAgo(10), By: wsm.CloseByUser}
-	w.register(repo, dir, wsm.Workspace{Closed: true, Closure: &closure, LastSelectedAt: &selected})
+	closure := wsrecord.Closure{At: daysAgo(10), By: wsrecord.CloseByUser}
+	w.register(repo, dir, wsrecord.Workspace{Closed: true, Closure: &closure, LastSelectedAt: &selected})
 
 	// Act.
 	w.sweep()

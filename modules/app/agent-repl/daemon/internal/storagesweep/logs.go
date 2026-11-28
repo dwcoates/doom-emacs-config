@@ -50,7 +50,7 @@ var workspaceLog = regexp.MustCompile(`^agent-repl-([0-9a-f]+)-[a-z]+-[A-Za-z0-9
 // nobody uses, so such a file's last write is always recent and it is kept at
 // whatever size it reached (2026-11-11: 1.2 GB across 77 workspaces untouched
 // for five days). The workspace's own record says nobody was there
-// (wsm.Workspace.LastTouched), which is what this rule reads.
+// (wsrecord.Workspace.LastTouched), which is what this rule reads.
 //
 // A WORKSPACE THE REGISTRY DOES NOT KNOW IS LEFT TO THE WRITERS' RETENTION:
 // nothing writes a forgotten workspace's log, so its last write ages it.

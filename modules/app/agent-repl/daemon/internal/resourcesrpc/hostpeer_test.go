@@ -1,0 +1,121 @@
+package resourcesrpc
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	rmv1 "agentrepl/proto/resourcemanager/v1"
+
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/procmetrics"
+)
+
+// advertised is a daemon.addr naming address.
+func advertised(t *testing.T, payload string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "daemon.addr")
+	if err := os.WriteFile(path, []byte(payload), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// scripted is a HostCaller recording each address and answering resp, err.
+func scripted(resp *rmv1.HostProcessesResponse, err error, addresses *[]string) HostCaller {
+	return func(_ context.Context, address string) (*rmv1.HostProcessesResponse, error) {
+		*addresses = append(*addresses, address)
+		return resp, err
+	}
+}
+
+func TestHostPeerAnswersTheDaemonsProcesses(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		resp *rmv1.HostProcessesResponse
+		want procmetrics.HostProcesses
+	}{
+		{"an Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsStanding: true, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10, Emacs: 20}},
+		{"no Emacs stands", &rmv1.HostProcessesResponse{DaemonPid: 10, EmacsPid: 20}, procmetrics.HostProcesses{Daemon: 10}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var asked []string
+			h := &HostPeer{AddrPath: advertised(t, "127.0.0.1:4000\npid=10\n"), Call: scripted(tc.resp, nil, &asked), Log: dlog.NewTestLogger()}
+
+			// Act
+			got := h.Processes()
+
+			// Assert
+			if got != tc.want || len(asked) != 1 || asked[0] != "127.0.0.1:4000" {
+				t.Fatalf("Processes = %+v asking %v, want %+v from the advertised address", got, asked, tc.want)
+			}
+		})
+	}
+}
+
+func TestHostPeerAnswersNoDaemonWhenItCannotAsk(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		payload string
+		err     error
+	}{
+		{"no advertisement", "", nil},
+		{"an advertisement naming no address", "\npid=10\n", nil},
+		{"a daemon that does not answer", "127.0.0.1:4000\n", errors.New("connection refused")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			var asked []string
+			path := filepath.Join(t.TempDir(), "daemon.addr")
+			if tc.payload != "" {
+				path = advertised(t, tc.payload)
+			}
+			log := dlog.NewTestLogger()
+			h := &HostPeer{AddrPath: path, Call: scripted(&rmv1.HostProcessesResponse{DaemonPid: 10}, tc.err, &asked), Log: log}
+
+			// Act
+			got := h.Processes()
+
+			// Assert
+			if got != (procmetrics.HostProcesses{}) {
+				t.Fatalf("Processes = %+v, want none", got)
+			}
+			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opHost,
+				Message: "the daemon did not answer its processes; the daemon and Emacs are not measured until it does"})
+			if !ok || rec.Context["addr_path"] != path || rec.Context["cause"] == "" {
+				t.Fatalf("records = %+v, want the failure recorded with its path and cause", log.Records())
+			}
+		})
+	}
+}
+
+func TestHostPeerRecordsOnlyEachChange(t *testing.T) {
+	// Arrange
+	var asked []string
+	log := dlog.NewTestLogger()
+	fail := errors.New("refused")
+	err := &fail
+	call := func(context.Context, string) (*rmv1.HostProcessesResponse, error) {
+		asked = append(asked, "")
+		if *err != nil {
+			return nil, *err
+		}
+		return &rmv1.HostProcessesResponse{DaemonPid: 1}, nil
+	}
+	h := &HostPeer{AddrPath: advertised(t, "127.0.0.1:1\n"), Call: call, Log: log}
+
+	// Act
+	h.Processes()
+	h.Processes()
+	*err = nil
+	h.Processes()
+	h.Processes()
+
+	// Assert
+	if n := len(log.Records()); n != 2 || len(asked) != 4 {
+		t.Fatalf("%d records over %d asks, want one failure and one recovery: %+v", n, len(asked), log.Records())
+	}
+}

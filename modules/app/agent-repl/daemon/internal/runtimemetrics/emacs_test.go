@@ -1,4 +1,4 @@
-package procmetrics
+package runtimemetrics
 
 import (
 	"testing"
@@ -55,18 +55,4 @@ func TestNewEmacsProcessRequiresALogger(t *testing.T) {
 		}
 	}()
 	NewEmacsProcess(nil)
-}
-
-func TestTheEmacsGroupLeavesWithItsStream(t *testing.T) {
-	// Arrange
-	h := newHarness(t, newWorld())
-	h.scrape(t)
-
-	// Act
-	h.release()
-	get := h.scrape(t)
-
-	// Assert: the group keeps its counters, and its gauges read nothing live.
-	mustValue(t, get, 0, "agentrepl_process_resident_bytes", "process", ProcessEmacs)
-	mustValue(t, get, 0, "agentrepl_process_count", "process", ProcessEmacs)
 }

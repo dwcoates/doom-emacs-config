@@ -9,7 +9,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/workspace"
+	"agent-repld/internal/worktreedir"
 	"agent-repld/internal/worktreereap"
 )
 
@@ -38,12 +38,12 @@ const (
 )
 
 // worktreeReapLockName is the sweep's cross-process lock, in the kernel-lock
-// directory: an incumbent and its handover successor never sweep at once.
+// directory: two services never sweep at once.
 const worktreeReapLockName = "worktree-reap.lock"
 
-// worktreeLockPath is the ONE path of the worktree lock: the reaper sweeps
-// under it, and the merge workspace sweep retires landed requesters under it,
-// so neither removes a worktree the other is judging.
+// worktreeLockPath is the ONE path of the worktree lock the reaper sweeps
+// under, so two services (an incumbent and its replacement) never sweep at
+// once.
 func worktreeLockPath(runDir string) string {
 	return filepath.Join(runDir, worktreeReapLockName)
 }
@@ -51,32 +51,32 @@ func worktreeLockPath(runDir string) string {
 // resolveWorktreeReapIdle reads the idle threshold's override. Empty is the
 // default; a malformed or non-positive value is a REFUSAL.
 func resolveWorktreeReapIdle(value string) (time.Duration, error) {
-	return resolveDurationKnob(envWorktreeReapIdle, value, worktreereap.DefaultIdleAfter)
+	return resolveKnob(envWorktreeReapIdle, value, worktreereap.DefaultIdleAfter)
 }
 
 // resolveWorktreeReapExpire reads the expiry's override.
 func resolveWorktreeReapExpire(value string) (time.Duration, error) {
-	return resolveDurationKnob(envWorktreeReapExpire, value, worktreereap.DefaultExpireAfter)
+	return resolveKnob(envWorktreeReapExpire, value, worktreereap.DefaultExpireAfter)
 }
 
 // resolveWorktreeReapClosedExpire reads the closed-workspace expiry's override.
 func resolveWorktreeReapClosedExpire(value string) (time.Duration, error) {
-	return resolveDurationKnob(envWorktreeReapClosedExpire, value, worktreereap.DefaultClosedExpireAfter)
+	return resolveKnob(envWorktreeReapClosedExpire, value, worktreereap.DefaultClosedExpireAfter)
 }
 
 // resolveWorktreeReapStartDelay reads the start delay's override.
 func resolveWorktreeReapStartDelay(value string) (time.Duration, error) {
-	return resolveDurationKnob(envWorktreeReapStartDelay, value, worktreereap.DefaultStartDelay)
+	return resolveKnob(envWorktreeReapStartDelay, value, worktreereap.DefaultStartDelay)
 }
 
 // resolveWorktreeReapEvery reads the cadence's override.
 func resolveWorktreeReapEvery(value string) (time.Duration, error) {
-	return resolveDurationKnob(envWorktreeReapEvery, value, worktreereap.DefaultEvery)
+	return resolveKnob(envWorktreeReapEvery, value, worktreereap.DefaultEvery)
 }
 
 // buildWorktreeReaper builds the landed-worktree reaper from its five knobs.
 // A refused knob is a BOOT FATAL, recorded here.
-func buildWorktreeReaper(git worktreereap.Git, registry worktreereap.Registry, live func() []ids.WorkspaceID, runDir string, log dlog.Logger) (*worktreereap.Reaper, error) {
+func buildWorktreeReaper(git worktreereap.Git, registry worktreereap.Registry, live func() ([]ids.WorkspaceID, error), runDir string, log dlog.Logger) (*worktreereap.Reaper, error) {
 	var (
 		idle, expire, closedExpire, start, every time.Duration
 		err                                      error
@@ -108,13 +108,13 @@ func buildWorktreeReaper(git worktreereap.Git, registry worktreereap.Registry, l
 		StartDelay:        start,
 		Every:             every,
 		// The leftovers lie where WorktreeDir makes worktrees.
-		WorktreeParent: workspace.WorktreeParent,
+		WorktreeParent: worktreedir.Parent,
 		Log:            log,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the landed-worktree reaper: %w", err)
+		return nil, fmt.Errorf("agent-repl-resources: build the landed-worktree reaper: %w", err)
 	}
-	log.Debug(graphOperation, "the landed-worktree reaper is built", dlog.Context{
+	log.Debug(opBuild, "the landed-worktree reaper is built", dlog.Context{
 		"idle_after": idle.String(), "expire_after": expire.String(), "closed_expire_after": closedExpire.String(),
 		"start_delay": start.String(), "every": every.String(),
 	})
@@ -123,6 +123,6 @@ func buildWorktreeReaper(git worktreereap.Git, registry worktreereap.Registry, l
 
 // refusedWindow records a refused reaper knob.
 func refusedWindow(log dlog.Logger, err error) error {
-	log.Error(graphOperation, "a landed-worktree reaper window was refused", dlog.Context{"cause": err.Error()})
+	log.Error(opBuild, "a landed-worktree reaper window was refused", dlog.Context{"cause": err.Error()})
 	return err
 }

@@ -51,7 +51,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/webfootprint"
+	"agent-repld/internal/resourcesclient"
 )
 
 const op = "daemon.webprocess.stall_beat"
@@ -125,9 +125,9 @@ type stated struct {
 }
 
 // Footprint answers the web content processes' latest measured footprint
-// (webfootprint.Sampler).
+// (the Resource Manager's sampler, resourcesclient.Web).
 type Footprint interface {
-	Latest() (webfootprint.Reading, bool)
+	Latest() (resourcesclient.WebReading, bool)
 }
 
 // Deps are the detector's collaborators, every one required.

@@ -51,7 +51,7 @@ func TestClassifyOnLinux(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := classify(Linux, tt.ids, testSelf, testEmacs, testSock, argvOf(nil))
+			got := classify(Linux, tt.ids, testService, testSelf, testEmacs, testSock, argvOf(nil))
 
 			// Assert
 			want := map[int]Group{
@@ -73,7 +73,7 @@ func TestClassifyOnLinuxNamesAnUnknownWebKitRole(t *testing.T) {
 	ids := linuxHost(Identity{PID: 64, PPID: testEmacs, Name: "WebKitStorageProcess"})
 
 	// Act
-	got := classify(Linux, ids, testSelf, testEmacs, testSock, argvOf(nil))
+	got := classify(Linux, ids, testService, testSelf, testEmacs, testSock, argvOf(nil))
 
 	// Assert
 	if _, grouped := got.groups[64]; grouped || !reflect.DeepEqual(got.unknownWebKit, []string{"WebKitStorageProcess"}) {

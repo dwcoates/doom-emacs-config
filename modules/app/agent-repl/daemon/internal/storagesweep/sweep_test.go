@@ -12,18 +12,18 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/sessionlock"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 var now = time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 
 // registry is the scripted state client.
 type registry struct {
-	workspaces []wsm.Workspace
+	workspaces []wsrecord.Workspace
 	err        error
 }
 
-func (r *registry) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
+func (r *registry) ListWorkspaces(context.Context) ([]wsrecord.Workspace, error) {
 	return r.workspaces, r.err
 }
 
@@ -81,9 +81,9 @@ func (w *world) sweep(dryRun bool) Report {
 
 // workspace registers a workspace in dir and makes its shim directory, with
 // an identity and one backup, last written at written.
-func (w *world) workspace(dir string, closed bool, closure *wsm.Closure, written time.Time) string {
+func (w *world) workspace(dir string, closed bool, closure *wsrecord.Closure, written time.Time) string {
 	w.t.Helper()
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{Dir: dir, Closed: closed, Closure: closure})
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{Dir: dir, Closed: closed, Closure: closure})
 	key, err := sessionlock.WorkspaceKey(dir)
 	if err != nil {
 		w.t.Fatalf("WorkspaceKey: %v", err)
@@ -125,8 +125,8 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func closedBy(by wsm.CloseCause, ago time.Duration) *wsm.Closure {
-	return &wsm.Closure{At: now.Add(-ago), By: by}
+func closedBy(by wsrecord.CloseCause, ago time.Duration) *wsrecord.Closure {
+	return &wsrecord.Closure{At: now.Add(-ago), By: by}
 }
 
 func (w *world) errors() []dlog.Record {
@@ -147,18 +147,18 @@ func TestTheShimRule(t *testing.T) {
 	tests := []struct {
 		name    string
 		closed  bool
-		closure *wsm.Closure
+		closure *wsrecord.Closure
 		written time.Time
 		// wantDir and wantBackups are whether each survives the sweep.
 		wantDir, wantBackups bool
 		wantReason           Reason
 	}{
 		{"an open workspace keeps everything, however old", false, nil, now.Add(-400 * day), true, true, ""},
-		{"a landed workspace within its window keeps everything", true, closedBy(wsm.CloseByMerge, 2*day), now.Add(-2 * day), true, true, ""},
-		{"a landed workspace past its window loses its whole directory", true, closedBy(wsm.CloseByMerge, 4*day), now.Add(-4 * day), false, false, ReasonLanded},
-		{"a closed workspace within its window keeps everything", true, closedBy(wsm.CloseByUser, 4*day), now.Add(-4 * day), true, true, ""},
-		{"a closed workspace past its window loses only its backups", true, closedBy(wsm.CloseByUser, 31*day), now.Add(-31 * day), true, false, ReasonClosedBackups},
-		{"an agent's close is a close, not a landing", true, closedBy(wsm.CloseByAgent, 4*day), now.Add(-4 * day), true, true, ""},
+		{"a landed workspace within its window keeps everything", true, closedBy(wsrecord.CloseByMerge, 2*day), now.Add(-2 * day), true, true, ""},
+		{"a landed workspace past its window loses its whole directory", true, closedBy(wsrecord.CloseByMerge, 4*day), now.Add(-4 * day), false, false, ReasonLanded},
+		{"a closed workspace within its window keeps everything", true, closedBy(wsrecord.CloseByUser, 4*day), now.Add(-4 * day), true, true, ""},
+		{"a closed workspace past its window loses only its backups", true, closedBy(wsrecord.CloseByUser, 31*day), now.Add(-31 * day), true, false, ReasonClosedBackups},
+		{"an agent's close is a close, not a landing", true, closedBy(wsrecord.CloseByAgent, 4*day), now.Add(-4 * day), true, true, ""},
 		{"an undated close counts from the last write, kept while recent", true, nil, now.Add(-4 * day), true, true, ""},
 		{"an undated close counts from the last write, swept once old", true, nil, now.Add(-31 * day), true, false, ReasonClosedBackups},
 	}
@@ -203,8 +203,8 @@ func TestAShimDirectoryNoWorkspaceKeysToIsDeleted(t *testing.T) {
 func TestADirectorySharedByAnOpenWorkspaceIsKept(t *testing.T) {
 	// Arrange: a landed workspace's directory reused by an open one.
 	w := newWorld(t)
-	dir := w.workspace("/ws/reused", true, closedBy(wsm.CloseByMerge, 10*day), now.Add(-10*day))
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{Dir: "/ws/reused"})
+	dir := w.workspace("/ws/reused", true, closedBy(wsrecord.CloseByMerge, 10*day), now.Add(-10*day))
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{Dir: "/ws/reused"})
 
 	// Act.
 	w.sweep(false)
@@ -218,8 +218,8 @@ func TestADirectorySharedByAnOpenWorkspaceIsKept(t *testing.T) {
 func TestADirectorySharedByTwoClosesTakesTheLatestAndTheLeast(t *testing.T) {
 	// Arrange: an old landing and a recent user close of the same directory.
 	w := newWorld(t)
-	dir := w.workspace("/ws/reused", true, closedBy(wsm.CloseByMerge, 40*day), now.Add(-40*day))
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{Dir: "/ws/reused", Closed: true, Closure: closedBy(wsm.CloseByUser, 31*day)})
+	dir := w.workspace("/ws/reused", true, closedBy(wsrecord.CloseByMerge, 40*day), now.Add(-40*day))
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{Dir: "/ws/reused", Closed: true, Closure: closedBy(wsrecord.CloseByUser, 31*day)})
 
 	// Act.
 	w.sweep(false)
@@ -233,7 +233,7 @@ func TestADirectorySharedByTwoClosesTakesTheLatestAndTheLeast(t *testing.T) {
 func TestAClosedDirectoryWithNoBackupsIsKept(t *testing.T) {
 	// Arrange.
 	w := newWorld(t)
-	dir := w.workspace("/ws/one", true, closedBy(wsm.CloseByUser, 40*day), now.Add(-40*day))
+	dir := w.workspace("/ws/one", true, closedBy(wsrecord.CloseByUser, 40*day), now.Add(-40*day))
 	if err := os.RemoveAll(filepath.Join(dir, backupsDir)); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestAnUnkeyableWorkspaceDeletesNoShimState(t *testing.T) {
 	// shown to be no workspace's.
 	w := newWorld(t)
 	dir := w.shim("deadbeef", now)
-	w.reg.workspaces = []wsm.Workspace{{Dir: ""}}
+	w.reg.workspaces = []wsrecord.Workspace{{Dir: ""}}
 
 	// Act.
 	report := w.sweep(false)

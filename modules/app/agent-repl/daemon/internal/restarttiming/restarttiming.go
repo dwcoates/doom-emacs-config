@@ -470,9 +470,12 @@ const (
 	// ProcessNewsDigest is the news digest service and the vendor CLI runs it
 	// starts for the digest's model calls.
 	ProcessNewsDigest = "news_digest"
-	ProcessShim       = "shim"
-	ProcessShimTools  = "shim_tools"
-	ProcessEmacs      = "emacs"
+	// ProcessResources is the Resource Manager service and every tool it
+	// runs (the worktree reaper's git).
+	ProcessResources = "resources"
+	ProcessShim      = "shim"
+	ProcessShimTools = "shim_tools"
+	ProcessEmacs     = "emacs"
 	// The WebKit processes Emacs is responsible for, by role.
 	ProcessWebKitWebContent = "webkit_webcontent"
 	ProcessWebKitNetworking = "webkit_networking"

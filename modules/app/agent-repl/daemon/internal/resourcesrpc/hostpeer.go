@@ -1,0 +1,113 @@
+package resourcesrpc
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	rmv1 "agentrepl/proto/resourcemanager/v1"
+	"agentrepl/proto/resourcemanager/v1/resourcemanagerv1connect"
+
+	"agent-repld/internal/daemonaddr"
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/procmetrics"
+)
+
+// opHost is the operation of every record of the host client.
+const opHost = "daemon.resourcesrpc.host"
+
+// HostBound bounds one HostProcesses call. The daemon answers it from two
+// slots it holds in memory, over loopback; a fresh connection to a serving
+// Connect server took at worst 1.31ms over 300 connections on 2026-11-26
+// under the test runner's CPU governor (wifirpc), and under a gate's load a
+// stall of tens of milliseconds is plausible, so 100ms is five times a 20ms
+// stall. A call past it is answered as no daemon, and recorded.
+const HostBound = 100 * time.Millisecond
+
+// HostCaller makes one HostProcesses call to the daemon at address.
+type HostCaller func(ctx context.Context, address string) (*rmv1.HostProcessesResponse, error)
+
+// DialHost is the production HostCaller: a Connect call over loopback to the
+// address daemon.addr advertises.
+func DialHost(client *http.Client) HostCaller {
+	return func(ctx context.Context, address string) (*rmv1.HostProcessesResponse, error) {
+		rpc := resourcemanagerv1connect.NewResourceManagerHostClient(client, "http://"+address)
+		resp, err := rpc.HostProcesses(ctx, connect.NewRequest(&rmv1.HostProcessesRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return resp.Msg, nil
+	}
+}
+
+// HostPeer is the process collector's view of the daemon
+// (procmetrics.DaemonPeer): each sample asks the daemon advertised in
+// AddrPath for its pid and its standing Emacs. THE SERVICE NEVER HOLDS A PID
+// THE DAEMON DID NOT ANSWER FOR THAT SAMPLE, so a daemon restart, a handover
+// or a service restart is followed at the next sample with nothing to
+// recover.
+type HostPeer struct {
+	AddrPath string
+	Call     HostCaller
+	Log      dlog.Logger
+
+	// mu guards reached, which records each change of whether the daemon
+	// answered, so a daemon that stays down is recorded once.
+	mu      sync.Mutex
+	reached *bool
+}
+
+var _ procmetrics.DaemonPeer = (*HostPeer)(nil)
+
+// Processes answers the daemon's processes, zero when it did not answer.
+func (h *HostPeer) Processes() procmetrics.HostProcesses {
+	resp, err := h.ask()
+	h.note(err)
+	if err != nil {
+		return procmetrics.HostProcesses{}
+	}
+	out := procmetrics.HostProcesses{Daemon: int(resp.GetDaemonPid())}
+	if resp.GetEmacsStanding() {
+		out.Emacs = int(resp.GetEmacsPid())
+	}
+	return out
+}
+
+// ask reads the advertisement and makes the bounded call.
+func (h *HostPeer) ask() (*rmv1.HostProcessesResponse, error) {
+	ad, err := daemonaddr.ReadAdvertisement(h.AddrPath)
+	if err != nil {
+		return nil, err
+	}
+	if ad.Address == "" {
+		return nil, fmt.Errorf("the daemon advertisement %s names no address", h.AddrPath)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), HostBound)
+	defer cancel()
+	resp, err := h.Call(ctx, ad.Address)
+	if err != nil {
+		return nil, fmt.Errorf("ask the daemon at %s for its processes within %s: %w", ad.Address, HostBound, err)
+	}
+	return resp, nil
+}
+
+// note records a change of whether the daemon answered.
+func (h *HostPeer) note(err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	reached := err == nil
+	if h.reached != nil && *h.reached == reached {
+		return
+	}
+	h.reached = &reached
+	if reached {
+		h.Log.Info(opHost, "the daemon answers its processes; the daemon and its Emacs are measured", nil)
+		return
+	}
+	h.Log.Error(opHost, "the daemon did not answer its processes; the daemon and Emacs are not measured until it does", dlog.Context{
+		"addr_path": h.AddrPath, "bound": HostBound.String(), "cause": err.Error()})
+}

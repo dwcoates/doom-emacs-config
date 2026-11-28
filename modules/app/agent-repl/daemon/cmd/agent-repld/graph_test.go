@@ -1095,3 +1095,6 @@ func TestMetricsStoreURLReadsItsEnvironmentVariableOrTheDefault(t *testing.T) {
 		})
 	}
 }
+
+// ptr is a string's address, for an optional field a case sets.
+func ptr(s string) *string { return &s }

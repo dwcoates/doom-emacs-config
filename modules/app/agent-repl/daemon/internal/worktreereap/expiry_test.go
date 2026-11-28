@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // hoursAgo is an instant that many hours before now.
@@ -153,7 +153,7 @@ func TestRepoActivityReadsEveryRefLogAndEveryLinkedWorktreesHEADLog(t *testing.T
 func TestRepoActivityCountsOnlyItsOwnRepositorysWorkspaceStamps(t *testing.T) {
 	// Arrange.
 	selected, merged, activity := hoursAgo(4), hoursAgo(5), hoursAgo(6)
-	workspaces := []wsm.Workspace{
+	workspaces := []wsrecord.Workspace{
 		{Repo: "repo", CreatedAt: hoursAgo(3), LastSelectedAt: &selected, MergedAt: &merged, LastActivityAt: &activity},
 		{Repo: ids.RepoID("other"), CreatedAt: hoursAgo(1)},
 	}
@@ -260,10 +260,10 @@ func TestPreservedRef(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 30, 15, 0, time.FixedZone("x", 3600))
 	cases := []struct {
 		name  string
-		owner *wsm.Workspace
+		owner *wsrecord.Workspace
 		want  string
 	}{
-		{name: "a workspace's tree is preserved under the workspace's id", owner: &wsm.Workspace{ID: "0123456789abcdef"},
+		{name: "a workspace's tree is preserved under the workspace's id", owner: &wsrecord.Workspace{ID: "0123456789abcdef"},
 			want: "refs/agent-repl/expired/0123456789abcdef/20261007T083015Z"},
 		{name: "a tree no workspace names is preserved under its own id", owner: nil,
 			want: "refs/agent-repl/reaped/feat-x1/20261007T083015Z"},
@@ -300,9 +300,9 @@ func TestEveryPreservationRefEndsInItsRefInstant(t *testing.T) {
 	at := time.Date(2026, 10, 7, 9, 30, 15, 0, time.FixedZone("x", 3600))
 	cases := []struct {
 		name  string
-		owner *wsm.Workspace
+		owner *wsrecord.Workspace
 	}{
-		{name: "a workspace's tree", owner: &wsm.Workspace{ID: "0123456789abcdef"}},
+		{name: "a workspace's tree", owner: &wsrecord.Workspace{ID: "0123456789abcdef"}},
 		{name: "a tree no workspace names", owner: nil},
 	}
 	for _, tc := range cases {

@@ -20,6 +20,7 @@ const (
 	ProcessWatcher        = restarttiming.ProcessWatcher
 	ProcessChessboard     = restarttiming.ProcessChessboard
 	ProcessNewsDigest     = restarttiming.ProcessNewsDigest
+	ProcessResources      = restarttiming.ProcessResources
 	ProcessShim           = restarttiming.ProcessShim
 	ProcessShimTools      = restarttiming.ProcessShimTools
 	ProcessEmacs          = restarttiming.ProcessEmacs
@@ -77,10 +78,11 @@ type classification struct {
 }
 
 // classify sorts the host's processes into agent-repl's groups (see the
-// package comment for the rules). self is the daemon, emacs the pid of the
+// package comment for the rules). self is the Resource Manager, daemon the
+// daemon (0 while it is down), emacs the pid of the
 // Emacs whose stream stands (0 for none), sockDir the directory its shims
 // listen in, and platform the rules of the kernel the identities came from.
-func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir string, args func(int) ([]string, error)) classification {
+func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, sockDir string, args func(int) ([]string, error)) classification {
 	out := classification{groups: map[int]Group{}}
 	// AN EMACS THAT HAS EXITED IS NOBODY: its stream's end has not been
 	// observed yet, and a pid it no longer holds names no process of ours.
@@ -103,6 +105,8 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 		role, webkit := platform.WebKitRole(ids, id, emacs)
 		switch {
 		case pid == self:
+			out.groups[pid] = Group{Process: ProcessResources}
+		case daemon != 0 && pid == daemon:
 			out.groups[pid] = Group{Process: ProcessDaemon}
 		case pid == emacs:
 			out.groups[pid] = Group{Process: ProcessEmacs}
@@ -156,7 +160,12 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 	for _, service := range services {
 		claimDescendants(out.groups, children, service, servicesGroup[service])
 	}
-	claimDescendants(out.groups, children, self, Group{Process: ProcessDaemonTools})
+	// THE RESOURCE MANAGER'S DESCENDANTS ARE ITS OWN (the git its reaper
+	// runs), as the persistent-wifi service's are.
+	claimDescendants(out.groups, children, self, Group{Process: ProcessResources})
+	if daemon != 0 {
+		claimDescendants(out.groups, children, daemon, Group{Process: ProcessDaemonTools})
+	}
 	return out
 }
 

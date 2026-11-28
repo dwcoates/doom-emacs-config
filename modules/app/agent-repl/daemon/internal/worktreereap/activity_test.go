@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"agent-repld/internal/gitclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // activityOf reads one worktree's last activity out of the world.
-func activityOf(t *testing.T, w *world, repo, dir string, record *wsm.Workspace) (activity, error) {
+func activityOf(t *testing.T, w *world, repo, dir string, record *wsrecord.Workspace) (activity, error) {
 	t.Helper()
 	var wt gitclient.Worktree
 	for _, candidate := range w.git.worktrees[repo] {
@@ -29,7 +29,7 @@ func TestTheNewestSignalIsTheLastActivity(t *testing.T) {
 	cases := []struct {
 		name   string
 		touch  string
-		record func(*wsm.Workspace)
+		record func(*wsrecord.Workspace)
 		commit bool
 		want   string
 	}{
@@ -37,12 +37,12 @@ func TestTheNewestSignalIsTheLastActivity(t *testing.T) {
 		{name: "admin index", touch: "index", want: "admin:index"},
 		{name: "admin reflog", touch: filepath.Join("logs", "HEAD"), want: "admin:" + filepath.Join("logs", "HEAD")},
 		{name: "head committed", commit: true, want: "head_committed"},
-		{name: "workspace created", record: func(ws *wsm.Workspace) { ws.CreatedAt = recent }, want: "workspace_created"},
-		{name: "workspace activity", record: func(ws *wsm.Workspace) { ws.LastActivityAt = &recent }, want: "workspace_activity"},
-		{name: "workspace selected", record: func(ws *wsm.Workspace) { ws.LastSelectedAt = &recent }, want: "workspace_selected"},
-		{name: "workspace merged", record: func(ws *wsm.Workspace) { ws.MergedAt = &recent }, want: "workspace_merged"},
-		{name: "workspace closed", record: func(ws *wsm.Workspace) {
-			ws.Closed, ws.Closure = true, &wsm.Closure{At: recent, By: wsm.CloseByUser}
+		{name: "workspace created", record: func(ws *wsrecord.Workspace) { ws.CreatedAt = recent }, want: "workspace_created"},
+		{name: "workspace activity", record: func(ws *wsrecord.Workspace) { ws.LastActivityAt = &recent }, want: "workspace_activity"},
+		{name: "workspace selected", record: func(ws *wsrecord.Workspace) { ws.LastSelectedAt = &recent }, want: "workspace_selected"},
+		{name: "workspace merged", record: func(ws *wsrecord.Workspace) { ws.MergedAt = &recent }, want: "workspace_merged"},
+		{name: "workspace closed", record: func(ws *wsrecord.Workspace) {
+			ws.Closed, ws.Closure = true, &wsrecord.Closure{At: recent, By: wsrecord.CloseByUser}
 		}, want: "workspace_closed"},
 	}
 	for _, tc := range cases {
@@ -58,7 +58,7 @@ func TestTheNewestSignalIsTheLastActivity(t *testing.T) {
 			if tc.touch != "" {
 				w.writeAged(filepath.Join(w.git.admin[dir], tc.touch), recent)
 			}
-			record := &wsm.Workspace{CreatedAt: longAgo}
+			record := &wsrecord.Workspace{CreatedAt: longAgo}
 			if tc.record != nil {
 				tc.record(record)
 			}
@@ -163,17 +163,17 @@ func TestACommitterTimeFailureIsAnError(t *testing.T) {
 
 func TestBothActivityReadersTakeTheSameWorkspaceStamps(t *testing.T) {
 	// Arrange: the worktree's last activity and the repository's history
-	// both read a record through wsm.Workspace.Stamps, so a stamp added there
+	// both read a record through wsrecord.Workspace.Stamps, so a stamp added there
 	// reaches both.
 	w := newWorld(t)
 	repo := w.addRepo("repo")
 	dir := w.addTree(repo, tree{name: "wt"})
 	selected := hoursAgo(1)
-	record := wsm.Workspace{Repo: "repo-repo", CreatedAt: hoursAgo(5), LastSelectedAt: &selected}
+	record := wsrecord.Workspace{Repo: "repo-repo", CreatedAt: hoursAgo(5), LastSelectedAt: &selected}
 
 	// Act.
 	last, lastErr := activityOf(t, w, repo, dir, &record)
-	history, historyErr := repoActivity(t.TempDir(), "repo-repo", []wsm.Workspace{record})
+	history, historyErr := repoActivity(t.TempDir(), "repo-repo", []wsrecord.Workspace{record})
 
 	// Assert.
 	stamps := record.Stamps()

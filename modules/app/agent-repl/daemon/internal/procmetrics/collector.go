@@ -23,11 +23,13 @@ const Operation = "daemon.metrics.process"
 // Deps are the collector's collaborators, every one required.
 type Deps struct {
 	Reader Reader
-	// Self is the daemon's pid.
+	// Self is the Resource Manager's own pid, measured with the tools it
+	// runs (ProcessResources).
 	Self int
-	// Emacs is the Emacs whose WatchDaemon stream stands, measured with the
-	// WebKit processes it is responsible for.
-	Emacs interface{ PID() (int, bool) }
+	// Host answers the processes only the daemon knows, read once per
+	// sample: the daemon itself, and the Emacs whose WatchDaemon stream
+	// stands, measured with the WebKit processes it is responsible for.
+	Peer DaemonPeer
 	// SockDir is the directory the daemon's shims listen in.
 	SockDir string
 	// DiskPath is a path on the volume whose free space is reported (the
@@ -37,6 +39,19 @@ type Deps struct {
 	// (cpugov.Host.Power).
 	OnBattery func() (bool, error)
 	Log       dlog.Logger
+}
+
+// HostProcesses are the processes only the daemon knows, each zero when
+// there is none: the daemon is down, or no Emacs stream stands.
+type HostProcesses struct {
+	Daemon int
+	Emacs  int
+}
+
+// DaemonPeer answers the daemon's HostProcesses. An unreachable daemon is answered
+// as zero processes; the implementation records why.
+type DaemonPeer interface {
+	Processes() HostProcesses
 }
 
 // pidState is what the last sample read for one process.
@@ -132,8 +147,8 @@ type Collector struct {
 
 // New builds a collector.
 func New(deps Deps) (*Collector, error) {
-	if deps.Reader == nil || deps.Self <= 0 || deps.Emacs == nil || deps.SockDir == "" || deps.DiskPath == "" || deps.OnBattery == nil || deps.Log == nil {
-		return nil, errors.New("procmetrics: a reader, the daemon's pid, the Emacs holder, the socket directory, a disk path, a power source and a logger are required")
+	if deps.Reader == nil || deps.Self <= 0 || deps.Peer == nil || deps.SockDir == "" || deps.DiskPath == "" || deps.OnBattery == nil || deps.Log == nil {
+		return nil, errors.New("procmetrics: a reader, the service's own pid, the host, the socket directory, a disk path, a power source and a logger are required")
 	}
 	labels := []string{"process", "workspace"}
 	desc := func(name, help string, l []string) *prometheus.Desc { return prometheus.NewDesc(name, help, l, nil) }
@@ -288,8 +303,8 @@ func (c *Collector) sample() (map[Group]gauges, map[Group]totals, bool) {
 		}
 	}
 	c.note("identity", identityErr)
-	emacs, _ := c.deps.Emacs.PID()
-	classified := classify(c.deps.Reader.Platform(), ids, c.deps.Self, emacs, c.deps.SockDir, c.deps.Reader.Args)
+	host := c.deps.Peer.Processes()
+	classified := classify(c.deps.Reader.Platform(), ids, c.deps.Self, host.Daemon, host.Emacs, c.deps.SockDir, c.deps.Reader.Args)
 	c.note("argv", errors.Join(classified.errs...))
 	c.noteUnknownWebKit(classified.unknownWebKit)
 

@@ -32,7 +32,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/sweepguard"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // The records this package writes.
@@ -76,7 +76,7 @@ var ErrHeldElsewhere = errors.New("storagesweep: another daemon is sweeping")
 
 // Registry is the part of the state client the sweep reads.
 type Registry interface {
-	ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error)
+	ListWorkspaces(ctx context.Context) ([]wsrecord.Workspace, error)
 }
 
 // AgedDir is a directory whose entries are deleted once older than After.

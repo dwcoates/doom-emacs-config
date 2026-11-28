@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // THE EXPIRY RULE. A linked worktree that survived every safety gate but is
@@ -61,7 +61,7 @@ func PreservedRefs(ws ids.WorkspaceID) string {
 // yet) has only the registry's instants. A reftable repository keeps its logs
 // in a binary table this reader does not parse, and is REFUSED rather than read
 // as having no history.
-func repoActivity(commonDir string, repo ids.RepoID, workspaces []wsm.Workspace) ([]time.Time, error) {
+func repoActivity(commonDir string, repo ids.RepoID, workspaces []wsrecord.Workspace) ([]time.Time, error) {
 	if _, err := os.Stat(filepath.Join(commonDir, "reftable")); err == nil {
 		return nil, fmt.Errorf("worktreereap: %s keeps its refs in a reftable, whose reflogs cannot be read", commonDir)
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -201,7 +201,7 @@ func reapedRef(admin string, at time.Time) string {
 // preservedRef is the ref an expired worktree's preservation commit is
 // created at: under its workspace's id when a workspace names it (OWNER), and
 // under the worktree's own id otherwise.
-func preservedRef(owner *wsm.Workspace, admin string, at time.Time) string {
+func preservedRef(owner *wsrecord.Workspace, admin string, at time.Time) string {
 	if owner == nil {
 		return reapedRef(admin, at)
 	}

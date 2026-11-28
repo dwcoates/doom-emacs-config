@@ -33,6 +33,7 @@ import (
 	"agent-repld/internal/envc"
 	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/newsdigestfront"
+	"agent-repld/internal/resourcesclient"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/testsclient"
@@ -136,6 +137,11 @@ type options struct {
 	// followed on. This flag BEATS $AGENT_REPL_NEWS_DIGEST_SOCKET, which in
 	// turn beats the default.
 	newsDigestSocket string
+	// resourcesSocket is the Resource Manager's unix socket, which the
+	// storage prune and the worktree reap pass through, and the memory
+	// popups' samples and the restart windows go to. This flag BEATS
+	// $AGENT_REPL_RESOURCES_SOCKET, which in turn beats the default.
+	resourcesSocket string
 	// promptsDir is the prompts/ directory the briefs are read from at use
 	// time.
 	promptsDir string
@@ -276,6 +282,11 @@ const defaultChessboardSocket = "~/.cache/agent-repl/sock/chessboard.sock"
 // own default.
 const defaultNewsDigestSocket = "~/.cache/agent-repl/sock/news-digest.sock"
 
+// defaultResourcesSocket is the Resource Manager's socket when neither the
+// flag nor the environment (resourcesclient.EnvSocket) names one: the
+// service's own default.
+const defaultResourcesSocket = "~/.cache/agent-repl/sock/resources.sock"
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == audiooutput.Verb {
 		// THE VERB STARTS NOTHING: it prints the default audio output once.
@@ -399,6 +410,7 @@ func newFlagSets(program string, opts *options) (config, boot *flag.FlagSet) {
 	config.StringVar(&opts.loginSocket, "login-socket", "", "Login service unix socket, overriding $"+loginrpc.EnvSocket)
 	config.StringVar(&opts.chessboardSocket, "chessboard-socket", "", "chess board service unix socket, overriding $"+chessboardrpc.EnvSocket)
 	config.StringVar(&opts.newsDigestSocket, "newsdigest-socket", "", "news digest service unix socket, overriding $"+newsdigestfront.EnvSocket)
+	config.StringVar(&opts.resourcesSocket, "resources-socket", "", "Resource Manager service unix socket, overriding $"+resourcesclient.EnvSocket)
 	config.StringVar(&opts.promptsDir, "prompts-dir", "", "prompts directory the briefs are read from")
 	config.StringVar(&opts.multiRepoConfigDir, "multi-repo-config-dir", "", "account config root for workspaces under the multi-repo root")
 	config.StringVar(&opts.defaultConfigDir, "default-config-dir", "", "account config root for every other workspace")
@@ -493,6 +505,11 @@ func parseFlags(program string, args []string) (options, error) {
 		return options{}, err
 	}
 	opts.newsDigestSocket = newsDigestSocket
+	resourcesSocket, err := resolveSocket("resources", opts.resourcesSocket, os.Getenv(resourcesclient.EnvSocket), defaultResourcesSocket, os.UserHomeDir)
+	if err != nil {
+		return options{}, err
+	}
+	opts.resourcesSocket = resourcesSocket
 	retention, err := resolveFeedTailRetention(opts.feedTailRetention, os.Getenv(envFeedTailRetention))
 	if err != nil {
 		return options{}, err

@@ -6,7 +6,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/landedbranch"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 	"agentrepl/logging/logsite"
 )
 
@@ -54,7 +54,7 @@ func (s *repoSweep) sweepLandedBranches(ctx context.Context) {
 			held[ws.Branch] = true
 		}
 	}
-	latest := map[string]wsm.Workspace{}
+	latest := map[string]wsrecord.Workspace{}
 	var order []string
 	for _, ws := range s.workspaces {
 		if ws.Repo != s.repo.ID || ws.MergedAt == nil || ws.Branch == "" || held[ws.Branch] {

@@ -41,12 +41,12 @@ const (
 func buildStorageSweep(registry storagesweep.Registry, logs storagesweep.Logs, layout stateroot.Layout, runDir string, getenv func(string) string, log dlog.Logger) (*storagesweep.Sweeper, error) {
 	aged, err := storageAgedDirs(getenv)
 	if err != nil {
-		log.Error(graphOperation, "the storage sweep's cache directories could not be resolved", dlog.Context{"cause": err.Error()})
+		log.Error(opBuild, "the storage sweep's cache directories could not be resolved", dlog.Context{"cause": err.Error()})
 		return nil, err
 	}
 	buildCache, err := goBuildCacheDir(getenv, os.ReadFile, os.UserConfigDir, os.UserCacheDir)
 	if err != nil {
-		log.Error(graphOperation, "the storage sweep's Go build cache could not be resolved", dlog.Context{"cause": err.Error()})
+		log.Error(opBuild, "the storage sweep's Go build cache could not be resolved", dlog.Context{"cause": err.Error()})
 		return nil, err
 	}
 	sweeper, err := storagesweep.New(storagesweep.Deps{
@@ -72,7 +72,7 @@ func buildStorageSweep(registry storagesweep.Registry, logs storagesweep.Logs, l
 		Log:         log,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the storage sweep: %w", err)
+		return nil, fmt.Errorf("agent-repl-resources: build the storage sweep: %w", err)
 	}
 	return sweeper, nil
 }
