@@ -1,0 +1,29 @@
+// endpoint_close.proto — Close: end the account root's login flow.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+message CloseRequest {
+  // The account root whose login ends. REQUIRED.
+  string config_dir = 1;
+}
+
+// The outcome of Close. Closing an absent flow is success: the state asked
+// for already holds.
+message CloseResponse {
+  oneof result {
+    CloseSuccess success = 1;
+    CloseFailed failed = 2;
+  }
+}
+
+message CloseSuccess {}
+
+// The flow could not be ended.
+message CloseFailed {
+  // A one-line account of the failure.
+  string detail = 1;
+}

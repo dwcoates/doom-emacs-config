@@ -1,0 +1,17 @@
+// login_event.proto — the identity of one flow event the service tells the
+// daemon.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+// The identity the service made for one event, so an event repeated after a
+// daemon restart or a retried delivery acts once. Sequences rise by one per
+// event within a boot.
+message LoginEventId {
+  // Names the service's boot, so sequences of two boots never collide.
+  string boot_id = 1;
+  uint64 sequence = 2;
+}
