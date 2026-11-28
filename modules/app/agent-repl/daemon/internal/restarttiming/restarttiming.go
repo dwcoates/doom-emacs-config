@@ -394,10 +394,13 @@ const (
 	// runs (pmset, the Wi-Fi helper, the application freeze).
 	ProcessPersistentWifi = "persistent_wifi"
 	// ProcessWatcher is the Watcher service and every tool it runs (gns).
-	ProcessWatcher   = "watcher"
-	ProcessShim      = "shim"
-	ProcessShimTools = "shim_tools"
-	ProcessEmacs     = "emacs"
+	ProcessWatcher = "watcher"
+	// ProcessChessboard is the chess board service and every command it runs
+	// (npm, go, gns, cee-webapp's launcher).
+	ProcessChessboard = "chessboard"
+	ProcessShim       = "shim"
+	ProcessShimTools  = "shim_tools"
+	ProcessEmacs      = "emacs"
 	// The WebKit processes Emacs is responsible for, by role.
 	ProcessWebKitWebContent = "webkit_webcontent"
 	ProcessWebKitNetworking = "webkit_networking"

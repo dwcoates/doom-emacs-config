@@ -1,6 +1,6 @@
 # Chess board service (`chessboard.v1`)
 
-The chess board feed (`docs/protobuf-design/chess-board-feed.md`) moves out of the daemon into its own auxiliary service,
+The chess board feed's backend moves out of the daemon into its own auxiliary service,
 `daemon/cmd/agent-repl-chessboard`, per section 5.4 of `docs/investigations/2026-11-26-daemon-refactor-plan.md` and the
 procedure `/agent-repl-extract-service`. The design below was settled autonomously (owner direction, 2026-11-27).
 
@@ -28,19 +28,19 @@ procedure `/agent-repl-extract-service`. The design below was settled autonomous
   are the feed's own.
 - Consequences:
   - `cee_web_widget` and `cee_square_events_response` are serialized bytes of cee-webapp's messages. Accepted cost: the
-    schema lives in the explanation-engine repository and the widget is the only reader (the same exception the feed
-    design recorded as vetting item V1).
+    schema lives in the explanation-engine repository and the widget is the only reader.
   - Reader-facing step and reason lines are composed by the service, so the daemon translates their text and nothing else.
 
 ### 2. `GetBoard` and `WatchChanges`
 
-- WHAT: `GetBoard` answers a board's state and starts its resolution. `WatchChanges` streams every changed board with its
-  whole new state, scoped to its connection and sending nothing at its start.
+- WHAT: `GetBoard` answers a board's state and starts its resolution. `WatchChanges` streams an `opened` acknowledgement first, then every changed
+  board with its whole new state, scoped to its connection.
 - WHY: the feed's resolver is synchronous (`Board` answers at once, `View` never starts anything), so the daemon caches the
   latest state of each drawn board and never asks the service for a state it holds.
 - Consequences:
+  - The `opened` message is a rendezvous: it is sent after the watch is registered, so a caller that asks `GetBoard` for each board it holds after receiving it cannot miss a change. It also makes the stream's headers flush, so the call opens at once.
   - Connection scope is the recovery: when the watch ends, the daemon marks every drawn board unavailable ("the service is
-    unreachable"), and when a watch connects it asks `GetBoard` for every drawn board again. A restarted service holds no
+    unreachable"), and when a watch reports `opened` it asks `GetBoard` for every drawn board again. A restarted service holds no
     boards until asked, so no ordering between the two restarts matters.
   - No `ViewBoard` rpc exists: a never-drawn session in the daemon's cache is an invariant violation there.
 

@@ -103,6 +103,9 @@ type deployerParams struct {
 	// LoginSocket is the Login service's socket, whose socket holder a deploy
 	// ensures.
 	LoginSocket string
+	// ChessboardSocket is the chess board service's socket, whose socket
+	// holder a deploy ensures before it starts the service.
+	ChessboardSocket string
 	// Store is the store's socket, which a store restart awaits.
 	Store string
 	// TestsSocket is the test service's socket, which a restart of the
@@ -312,7 +315,7 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		Shim: p.ShimMain, Webapp: p.WebappDist, WifiApp: where.wifiApp,
 	}
 	restarter.Holders = map[deploy.Component]string{}
-	for component, socket := range map[deploy.Component]string{deploy.ComponentPersistentWifi: p.WifiSocket, deploy.ComponentWatcher: p.WatcherSocket, deploy.ComponentLogin: p.LoginSocket} {
+	for component, socket := range map[deploy.Component]string{deploy.ComponentPersistentWifi: p.WifiSocket, deploy.ComponentWatcher: p.WatcherSocket, deploy.ComponentLogin: p.LoginSocket, deploy.ComponentChessboard: p.ChessboardSocket} {
 		if id, ok := holderensure.HolderOfSocket(holders, socket); ok {
 			restarter.Holders[component] = id
 		}

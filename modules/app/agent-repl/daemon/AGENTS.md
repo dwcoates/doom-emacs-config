@@ -850,6 +850,45 @@ so it steers no later return to Emacs.
 - A SERVICE THAT IS DOWN IS RECORDED, NEVER COVERED. `loginrpc.Client` records a
   call it could not complete once, at ERROR, and answers it unavailable.
 
+## The chess boards are their own service (`cmd/agent-repl-chessboard`, `internal/chessboard`, `internal/chessboardrpc`)
+
+- THE DAEMON DOES NOT RUN THE CHESS BOARDS. Finding the explanation-engine
+  checkout, building the widget and `cee-webapp` from it, starting `cee-webapp`
+  through `gns cee debug webapp`, and asking it for a board's widget data and a
+  square's answer run in the chess board service, `com.agentrepl.chessboard`
+  (`services/AGENTS.md`), a command of this module, so a daemon restart or
+  deploy never rebuilds the widget or stops `cee-webapp`, and a fault in the
+  board code never takes the daemon down. `docs/protobuf-design/chessboard.md`
+  is the record.
+- ITS CLOSURE IS ITS OWN. `go list -deps ./cmd/agent-repl-chessboard | grep proto/`
+  names `chessboard/v1` and its Connect package and nothing else; its deploy stamp
+  is that closure (`bin/lib-deploy-stamp.sh`). `internal/chessboard` must never
+  import `frontend.v1`, `conversation.v1` or any core package.
+- THE DAEMON IS A PASSTHROUGH (`internal/chessboardrpc`). It translates each
+  `chessboard.v1.BoardState` one to one into `frontend.v1.FeedChessBoard`, composes
+  the heading, mints and reads the square token a frontend echoes back, relays
+  `InspectChessBoardSquare` to `ChessBoard.InspectSquare`, and serves the widget
+  bundle's `/chess-widget/` route by reading each file from the service
+  (`ReadBundleFile`), so the daemon shares no directory with it. The translation
+  messages mirror the service's on purpose.
+- A BOARD THE SERVICE DID NOT SERVE ON THE CONNECTION THE DAEMON HOLDS IS NEVER
+  SHOWN. The daemon caches the latest state of each drawn board. When the change
+  watch ends, every drawn board is recorded unavailable ("the service is
+  unreachable"); when the reopened watch sends `opened`, each is asked for again
+  (`GetBoard`). The asks follow `opened`, so no change falls between an ask and the
+  watch. A watch that ends before it opened ends the follow with an error, since
+  reopening it at once would only spin. The loop dials only once the boot's
+  standalone step, which ensures the service's socket holder, has returned
+  (`afterGate` in `cmd/agent-repld`). The boot never waits on the service.
+- THE SERVICE'S BOOT RECOVERY is `chessboard.Boards.RecoverBuilt`: it serves the
+  widget build the checkout already holds under its current stamp, so a bundle URL
+  drawn before a restart resolves before any board does. Boards themselves hold no
+  durable state; the daemon's re-ask rebuilds them.
+- The bounds on the daemon's asks (`chessboardrpc.DefaultAskBound`, `BundleBound`)
+  and on the service's stop (`shutdownGrace`) are not yet measured on a live deploy:
+  each call records its `took_ms` and each stop its `drain_us`, and the bounds are
+  re-sized from those records.
+
 ## A network change is heard, never polled for (`internal/netwatch`)
 
 The daemon owns the ONE watcher of the operating system's network events: a

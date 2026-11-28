@@ -4,14 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	chessboardv1 "agentrepl/proto/chessboard/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -31,6 +31,8 @@ type boardsFixture struct {
 	cli    string
 	// settles receives every session whose resolution ended.
 	settles chan Session
+	// telemetry counts the resolutions' outcomes.
+	telemetry *fakeTelemetry
 }
 
 func newBoardsFixture(t *testing.T) *boardsFixture {
@@ -43,10 +45,11 @@ func newBoardsFixture(t *testing.T) *boardsFixture {
 	servesAt(r, w.server.URL)
 	pollsAs(r, livePoll)
 	log := dlog.NewTestLogger()
+	telemetry := &fakeTelemetry{}
 	life, cancel := context.WithCancel(context.Background())
 	b, err := New(Deps{
 		Log: log, Run: r, Getenv: envOf(map[string]string{EngineDirEnv: checkout}),
-		PluginDir: t.TempDir(), HTTP: http.DefaultClient, Life: life,
+		PluginDir: t.TempDir(), HTTP: http.DefaultClient, Life: life, Telemetry: telemetry,
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -60,11 +63,11 @@ func newBoardsFixture(t *testing.T) *boardsFixture {
 	})
 	settles := make(chan Session, 64)
 	b.settled = func(s Session) { settles <- s }
-	return &boardsFixture{boards: b, runner: r, webapp: w, log: log, cli: cli, settles: settles}
+	return &boardsFixture{boards: b, runner: r, webapp: w, log: log, cli: cli, settles: settles, telemetry: telemetry}
 }
 
-// settled waits for s's next resolution to end and answers its bubble.
-func (f *boardsFixture) settled(t *testing.T, s Session) *frontendv1.FeedChessBoard {
+// settled waits for s's next resolution to end and answers its state.
+func (f *boardsFixture) settled(t *testing.T, s Session) *chessboardv1.BoardState {
 	t.Helper()
 	timeout := time.NewTimer(boardsWait)
 	defer timeout.Stop()
@@ -76,7 +79,7 @@ func (f *boardsFixture) settled(t *testing.T, s Session) *frontendv1.FeedChessBo
 			}
 			f.boards.mu.Lock()
 			defer f.boards.mu.Unlock()
-			return bubble(headingFor(s), f.boards.boards[s].body)
+			return f.boards.boards[s].state
 		case <-timeout.C:
 			t.Fatalf("board %v did not settle within %v", s, boardsWait)
 		}
@@ -84,7 +87,7 @@ func (f *boardsFixture) settled(t *testing.T, s Session) *frontendv1.FeedChessBo
 }
 
 func TestNewRefusesMissingDeps(t *testing.T) {
-	full := Deps{Log: dlog.NewTestLogger(), Run: newFakeRunner(), Getenv: envOf(nil), PluginDir: "/p", HTTP: http.DefaultClient, Life: context.Background()}
+	full := Deps{Log: dlog.NewTestLogger(), Run: newFakeRunner(), Getenv: envOf(nil), PluginDir: "/p", HTTP: http.DefaultClient, Life: context.Background(), Telemetry: &fakeTelemetry{}}
 	tests := []struct {
 		name  string
 		strip func(*Deps)
@@ -95,6 +98,7 @@ func TestNewRefusesMissingDeps(t *testing.T) {
 		{name: "plugin dir", strip: func(d *Deps) { d.PluginDir = "" }},
 		{name: "http", strip: func(d *Deps) { d.HTTP = nil }},
 		{name: "life", strip: func(d *Deps) { d.Life = nil }},
+		{name: "telemetry", strip: func(d *Deps) { d.Telemetry = nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -122,13 +126,13 @@ func TestAFirstDrawShowsTheBoardPreparing(t *testing.T) {
 	view := f.boards.Board(testSession)
 
 	// Assert.
-	if view.GetHeading().GetText() != "Chess board · CEE session agent-a" || view.GetPreparing() == nil {
-		t.Fatalf("first draw = %v, want the heading and the preparing arm", view)
+	if view.GetPreparing().GetStepText() != stepGettingReady {
+		t.Fatalf("first draw = %v, want the preparing state", view)
 	}
 	f.settled(t, testSession)
 }
 
-func TestABoardBecomesReadyWithTheWidgetBundleAndToken(t *testing.T) {
+func TestABoardBecomesReadyWithTheWidgetAndTheBundleItNames(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget([]byte{0x0a, 0x00})
@@ -139,13 +143,11 @@ func TestABoardBecomesReadyWithTheWidgetBundleAndToken(t *testing.T) {
 
 	// Assert.
 	stamp, _ := widgetStamp(f.cli)
-	if string(ready.GetWidget().GetCeeWebWidget()) != string([]byte{0x0a, 0x00}) ||
-		ready.GetBundle().GetScriptUrl() != BundleRoute+stamp+"/"+WidgetScript ||
-		ready.GetBundle().GetStylesheetUrl() != BundleRoute+stamp+"/"+WidgetStylesheet {
-		t.Fatalf("ready = %v, want the widget bytes and the stamped bundle", ready)
-	}
-	if s, err := SessionFromToken(ready.GetSquareToken()); err != nil || s != testSession {
-		t.Fatalf("square token decodes to %v, %v; want the board's session", s, err)
+	if string(ready.GetCeeWebWidget()) != string([]byte{0x0a, 0x00}) ||
+		ready.GetWidgetStamp() != stamp ||
+		ready.GetScriptFileName() != WidgetScript ||
+		ready.GetStylesheetFileName() != WidgetStylesheet {
+		t.Fatalf("ready = %v, want the widget bytes and the stamped bundle's names", ready)
 	}
 }
 
@@ -159,7 +161,7 @@ func TestABoardWhoseSessionIsGoneIsUnavailable(t *testing.T) {
 	view := f.settled(t, testSession)
 
 	// Assert.
-	if view.GetUnavailable().GetReason().GetText() != "CEE session agent-a no longer holds game g-1." {
+	if view.GetUnavailable().GetReasonText() != "CEE session agent-a no longer holds game g-1." {
 		t.Fatalf("view = %v, want the session-gone line", view)
 	}
 }
@@ -174,7 +176,7 @@ func TestABoardWhoseBackendRefusesIsUnavailableAndLogged(t *testing.T) {
 	view := f.settled(t, testSession)
 
 	// Assert.
-	if !strings.HasPrefix(view.GetUnavailable().GetReason().GetText(), "The chess widget's backend did not answer: ") {
+	if !strings.HasPrefix(view.GetUnavailable().GetReasonText(), "The chess widget's backend did not answer: ") {
 		t.Fatalf("view = %v, want the backend line", view)
 	}
 	for _, rec := range f.log.Records() {
@@ -195,7 +197,7 @@ func TestABoardWhoseBackendCannotBeReadiedIsUnavailable(t *testing.T) {
 	view := f.settled(t, testSession)
 
 	// Assert.
-	if view.GetUnavailable().GetReason().GetText() != "Building the chess widget failed: npm error E401" {
+	if view.GetUnavailable().GetReasonText() != "Building the chess widget failed: npm error E401" {
 		t.Fatalf("view = %v, want the build failure", view)
 	}
 }
@@ -235,63 +237,107 @@ func TestARedrawAfterTheSessionWentAwayTurnsTheBoardUnavailable(t *testing.T) {
 	}
 }
 
-func TestChangedAnswersEveryBoardThatChangedSinceItLastAnswered(t *testing.T) {
+func TestAWatchAnswersEveryBoardThatChangedWithItsLatestState(t *testing.T) {
 	// Arrange. agent-a's changes are drained first, so only agent-b's remain.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget(nil)
 	ctx, cancel := context.WithTimeout(context.Background(), boardsWait)
 	defer cancel()
+	w := f.boards.Watch()
+	defer w.Close()
 	f.boards.Board(testSession)
 	f.settled(t, testSession)
-	if _, err := f.boards.Changed(ctx); err != nil {
-		t.Fatalf("drain agent-a: %v", err)
+	if drained, err := w.Changed(ctx); err != nil || len(drained) != 1 {
+		t.Fatalf("drain agent-a: %v, %v", drained, err)
 	}
-	other := Session{ID: "agent-b", GameID: "g-2"}
+	other := Session{ID: "agent-b", GameID: "g-1"}
 	f.boards.Board(other)
 	f.settled(t, other)
 
 	// Act.
-	got, err := f.boards.Changed(ctx)
+	got, err := w.Changed(ctx)
 
 	// Assert.
-	if err != nil || len(got) != 1 || got[0] != other {
-		t.Fatalf("Changed() = %v, %v; want agent-b alone", got, err)
+	if err != nil || len(got) != 1 || got[0].Session != other || got[0].State.GetReady() == nil {
+		t.Fatalf("Changed() = %v, %v; want agent-b alone, ready", got, err)
 	}
 }
 
-func TestChangedAnswersTheContextsEnd(t *testing.T) {
+func TestAWatchHearsNothingOfWhatChangedBeforeItOpened(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
+	f.webapp.answerWidget(nil)
+	f.boards.Board(testSession)
+	f.settled(t, testSession)
+	w := f.boards.Watch()
+	defer w.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	// Act.
-	_, err := f.boards.Changed(ctx)
+	_, err := w.Changed(ctx)
+
+	// Assert.
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Changed() error = %v, want it to wait and answer context.Canceled", err)
+	}
+}
+
+func TestEachOpenWatchHearsEveryChange(t *testing.T) {
+	// Arrange.
+	f := newBoardsFixture(t)
+	f.webapp.answerWidget(nil)
+	first, second := f.boards.Watch(), f.boards.Watch()
+	defer first.Close()
+	defer second.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), boardsWait)
+	defer cancel()
+
+	// Act.
+	f.boards.Board(testSession)
+	f.settled(t, testSession)
+	gotFirst, errFirst := first.Changed(ctx)
+	gotSecond, errSecond := second.Changed(ctx)
+
+	// Assert.
+	if errFirst != nil || errSecond != nil || len(gotFirst) != 1 || len(gotSecond) != 1 {
+		t.Fatalf("watches heard %v (%v) and %v (%v), want one change each", gotFirst, errFirst, gotSecond, errSecond)
+	}
+}
+
+func TestAClosedWatchRecordsNoMoreChanges(t *testing.T) {
+	// Arrange.
+	f := newBoardsFixture(t)
+	f.webapp.answerWidget(nil)
+	w := f.boards.Watch()
+	w.Close()
+
+	// Act.
+	f.boards.Board(testSession)
+	f.settled(t, testSession)
+
+	// Assert.
+	f.boards.mu.Lock()
+	defer f.boards.mu.Unlock()
+	if len(w.pending) != 0 || len(f.boards.watchers) != 0 {
+		t.Fatalf("a closed watch holds %d pending changes among %d watchers, want none", len(w.pending), len(f.boards.watchers))
+	}
+}
+
+func TestAWatchAnswersTheContextsEnd(t *testing.T) {
+	// Arrange.
+	f := newBoardsFixture(t)
+	w := f.boards.Watch()
+	defer w.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// Act.
+	_, err := w.Changed(ctx)
 
 	// Assert.
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Changed() error = %v, want context.Canceled", err)
-	}
-}
-
-func TestRunHandsEveryChangeToApplyAndStopsWithItsContext(t *testing.T) {
-	// Arrange.
-	f := newBoardsFixture(t)
-	f.webapp.answerWidget(nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	applied := make(chan []Session, 8)
-	done := make(chan struct{})
-	go func() { f.boards.Run(ctx, func(s []Session) { applied <- s }); close(done) }()
-
-	// Act.
-	f.boards.Board(testSession)
-	got := <-applied
-	cancel()
-	<-done
-
-	// Assert.
-	if len(got) != 1 || got[0] != testSession {
-		t.Fatalf("applied %v, want the board's session", got)
 	}
 }
 
@@ -329,55 +375,6 @@ func TestWaitJoinsAResolutionUnderWay(t *testing.T) {
 		}
 	default:
 		t.Fatal("Wait returned while the board's resolution was still under way")
-	}
-}
-
-func TestRunReturnsOnlyOnceEveryResolutionEnded(t *testing.T) {
-	// Arrange: a resolution held under way, and Run's context already over.
-	f := newBoardsFixture(t)
-	f.webapp.answerWidget(nil)
-	entered, release := blockTheWidgetBuild(f, f.cli)
-	f.boards.Board(testSession)
-	<-entered
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	done := make(chan struct{})
-	go func() { f.boards.Run(ctx, func([]Session) {}); close(done) }()
-
-	// Act.
-	close(release)
-	<-done
-
-	// Assert: the resolution had settled by the time Run returned.
-	select {
-	case got := <-f.settles:
-		if got != testSession {
-			t.Fatalf("settled %v, want the board's session", got)
-		}
-	default:
-		t.Fatal("Run returned while the board's resolution was still under way")
-	}
-}
-
-func TestFailedRequestNamesTheSessionAndWhatTheCallSaid(t *testing.T) {
-	// Act.
-	view := FailedRequest(&conversationv1.AgentChessBoardSession{SessionId: "agent-a", GameId: "g-1"}, "invalid input")
-
-	// Assert.
-	if view.GetHeading().GetText() != "Chess board · CEE session agent-a" ||
-		view.GetUnavailable().GetReason().GetText() != "The agent's board request failed: invalid input" {
-		t.Fatalf("view = %v, want the session heading and the call's words", view)
-	}
-}
-
-func TestFailedRequestWithNoSessionOrWordsStillSaysItFailed(t *testing.T) {
-	// Act.
-	view := FailedRequest(nil, "")
-
-	// Assert.
-	if view.GetHeading().GetText() != "Chess board" ||
-		view.GetUnavailable().GetReason().GetText() != "The agent's board request failed." {
-		t.Fatalf("view = %v, want the bare heading and the bare failure", view)
 	}
 }
 
@@ -443,89 +440,70 @@ func TestInspectSquareWhoseBackendWontStartIsABackendError(t *testing.T) {
 	}
 }
 
-// serveBundle requests path from the boards' bundle route.
-func serveBundle(f *boardsFixture, path string) *httptest.ResponseRecorder {
-	rec := httptest.NewRecorder()
-	f.boards.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-	return rec
-}
-
-func TestTheBundleRouteServesTheCurrentBuildsFiles(t *testing.T) {
+func TestReadBundleFileAnswersTheCurrentBuildsFiles(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget(nil)
 	f.boards.Board(testSession)
-	url := f.settled(t, testSession).GetReady().GetBundle().GetScriptUrl()
+	ready := f.settled(t, testSession).GetReady()
 
 	// Act.
-	rec := serveBundle(f, url)
+	script, scriptErr := f.boards.ReadBundleFile(ready.GetWidgetStamp(), ready.GetScriptFileName())
+	sheet, sheetErr := f.boards.ReadBundleFile(ready.GetWidgetStamp(), ready.GetStylesheetFileName())
 
 	// Assert.
-	if rec.Code != http.StatusOK || rec.Body.String() != "built" {
-		t.Fatalf("GET %s = %d %q, want the built script", url, rec.Code, rec.Body.String())
+	if scriptErr != nil || sheetErr != nil || string(script) != "built" || string(sheet) != "built" {
+		t.Fatalf("ReadBundleFile = %q (%v), %q (%v), want the built files", script, scriptErr, sheet, sheetErr)
 	}
 }
 
-func TestTheBundleRouteRefusesAStaleStamp(t *testing.T) {
+func TestReadBundleFileRefusesWhatIsNotTheCurrentBuilds(t *testing.T) {
+	tests := []struct {
+		name  string
+		build bool
+		stamp func(ready *chessboardv1.BoardStateReady) string
+		file  string
+	}{
+		{name: "a stale stamp", build: true, stamp: func(*chessboardv1.BoardStateReady) string { return "0000000000000000" }, file: WidgetScript},
+		{name: "any other file", build: true, stamp: func(r *chessboardv1.BoardStateReady) string { return r.GetWidgetStamp() }, file: widgetStampFile},
+		{name: "a request before any build", build: false, stamp: func(*chessboardv1.BoardStateReady) string { return "x" }, file: WidgetScript},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newBoardsFixture(t)
+			ready := &chessboardv1.BoardStateReady{}
+			if tt.build {
+				f.webapp.answerWidget(nil)
+				f.boards.Board(testSession)
+				ready = f.settled(t, testSession).GetReady()
+			}
+
+			// Act.
+			_, err := f.boards.ReadBundleFile(tt.stamp(ready), tt.file)
+
+			// Assert.
+			if !errors.Is(err, ErrBundleNotServed) {
+				t.Fatalf("ReadBundleFile() error = %v, want ErrBundleNotServed", err)
+			}
+		})
+	}
+}
+
+func TestReadBundleFileLogsAMissingBuildFile(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget(nil)
 	f.boards.Board(testSession)
-	f.settled(t, testSession)
-
-	// Act.
-	rec := serveBundle(f, BundleRoute+"0000000000000000/"+WidgetScript)
-
-	// Assert.
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("a stale stamp answered %d, want 404", rec.Code)
-	}
-}
-
-func TestTheBundleRouteRefusesAnyOtherFile(t *testing.T) {
-	// Arrange.
-	f := newBoardsFixture(t)
-	f.webapp.answerWidget(nil)
-	f.boards.Board(testSession)
-	url := f.settled(t, testSession).GetReady().GetBundle().GetScriptUrl()
-	other := strings.TrimSuffix(url, WidgetScript) + widgetStampFile
-
-	// Act.
-	rec := serveBundle(f, other)
-
-	// Assert.
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("GET %s answered %d, want 404", other, rec.Code)
-	}
-}
-
-func TestTheBundleRouteRefusesBeforeAnyBuild(t *testing.T) {
-	// Arrange.
-	f := newBoardsFixture(t)
-
-	// Act.
-	rec := serveBundle(f, BundleRoute+"x/"+WidgetScript)
-
-	// Assert.
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("a request before any build answered %d, want 404", rec.Code)
-	}
-}
-
-func TestTheBundleRouteLogsAMissingBuildFile(t *testing.T) {
-	// Arrange.
-	f := newBoardsFixture(t)
-	f.webapp.answerWidget(nil)
-	f.boards.Board(testSession)
-	url := f.settled(t, testSession).GetReady().GetBundle().GetStylesheetUrl()
+	ready := f.settled(t, testSession).GetReady()
 	removeFile(t, filepath.Join(widgetDist(f.cli), WidgetStylesheet))
 
 	// Act.
-	rec := serveBundle(f, url)
+	_, err := f.boards.ReadBundleFile(ready.GetWidgetStamp(), ready.GetStylesheetFileName())
 
 	// Assert.
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("a missing file answered %d, want 404", rec.Code)
+	if !errors.Is(err, ErrBundleMissing) {
+		t.Fatalf("ReadBundleFile() error = %v, want ErrBundleMissing", err)
 	}
 	for _, r := range f.log.Records() {
 		if r.Level == "error" && r.Operation == opBundle {
@@ -535,37 +513,95 @@ func TestTheBundleRouteLogsAMissingBuildFile(t *testing.T) {
 	t.Fatalf("no ERROR %s record in %+v", opBundle, f.log.Records())
 }
 
-func TestViewAnswersTheBoardWithoutResolvingItAgain(t *testing.T) {
+func TestRecoverBuiltServesTheBuildAPreviousRunLeft(t *testing.T) {
+	// Arrange: a checkout whose widget is built, on a boards that served nothing.
+	f := newBoardsFixture(t)
+	stamp, _ := widgetStamp(f.cli)
+	if _, _, err := writeWidgetDist(f.cli); err != nil {
+		t.Fatalf("write the widget dist: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(widgetDist(f.cli), widgetStampFile), []byte(stamp+"\n"), 0o644); err != nil {
+		t.Fatalf("write the stamp: %v", err)
+	}
+
+	// Act.
+	f.boards.RecoverBuilt()
+	got, err := f.boards.ReadBundleFile(stamp, WidgetScript)
+
+	// Assert.
+	if err != nil || string(got) != "built" {
+		t.Fatalf("after recovery ReadBundleFile() = %q, %v; want the recovered build's script", got, err)
+	}
+}
+
+func TestRecoverBuiltRecoversNothingWithoutABuildUnderTheCurrentSources(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, f *boardsFixture)
+	}{
+		{name: "no build on disk", setup: func(*testing.T, *boardsFixture) {}},
+		{name: "a build under other sources", setup: func(t *testing.T, f *boardsFixture) {
+			if _, _, err := writeWidgetDist(f.cli); err != nil {
+				t.Fatalf("write the widget dist: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(widgetDist(f.cli), widgetStampFile), []byte("0000000000000000\n"), 0o644); err != nil {
+				t.Fatalf("write the stamp: %v", err)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newBoardsFixture(t)
+			tt.setup(t, f)
+			stamp, _ := widgetStamp(f.cli)
+
+			// Act.
+			f.boards.RecoverBuilt()
+			_, err := f.boards.ReadBundleFile(stamp, WidgetScript)
+
+			// Assert.
+			if !errors.Is(err, ErrBundleNotServed) {
+				t.Fatalf("ReadBundleFile() error = %v, want ErrBundleNotServed", err)
+			}
+		})
+	}
+}
+
+func TestRecoverBuiltWithNoCheckoutRecoversNothingAndSaysSo(t *testing.T) {
+	// Arrange.
+	log := dlog.NewTestLogger()
+	b, err := New(Deps{Log: log, Run: newFakeRunner(), Getenv: envOf(nil), PluginDir: t.TempDir(), HTTP: http.DefaultClient, Life: context.Background(), Telemetry: &fakeTelemetry{}})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	// Act.
+	b.RecoverBuilt()
+
+	// Assert.
+	if _, ok := b.backend.builtWidget(); ok {
+		t.Fatal("a machine with no checkout recovered a build")
+	}
+	if len(log.Records()) == 0 {
+		t.Fatal("recovering nothing left no record")
+	}
+}
+
+func TestRecoverBuiltKeepsABuildAReadyingRunAlreadyServed(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget(nil)
 	f.boards.Board(testSession)
-	want := f.settled(t, testSession)
+	ready := f.settled(t, testSession).GetReady()
 
 	// Act.
-	got := f.boards.View(testSession)
+	f.boards.backend.recover(serving{widgetStamp: "0000000000000000", widgetDist: "/elsewhere"})
 
 	// Assert.
-	f.boards.mu.Lock()
-	resolving := f.boards.boards[testSession].resolving
-	f.boards.mu.Unlock()
-	if got.GetReady() == nil || want.GetReady() == nil || resolving {
-		t.Fatalf("View() = %v (resolving %t), want the ready board with no new resolution", got, resolving)
+	if built, _ := f.boards.backend.builtWidget(); built.widgetStamp != ready.GetWidgetStamp() {
+		t.Fatalf("recovery replaced the served build with %q, want %q kept", built.widgetStamp, ready.GetWidgetStamp())
 	}
-}
-
-func TestViewOfANeverDrawnSessionPanics(t *testing.T) {
-	// Arrange.
-	f := newBoardsFixture(t)
-	defer func() {
-		// Assert.
-		if recover() == nil {
-			t.Fatal("View of a never-drawn session did not panic")
-		}
-	}()
-
-	// Act.
-	f.boards.View(testSession)
 }
 
 func TestAReadyBoardStartsAtItsGamesRoot(t *testing.T) {
@@ -578,8 +614,8 @@ func TestAReadyBoardStartsAtItsGamesRoot(t *testing.T) {
 	ready := f.settled(t, testSession).GetReady()
 
 	// Assert.
-	if ready.GetStartPosition().GetGamePoint() != 7 {
-		t.Fatalf("start position = %v, want the poll's root 7", ready.GetStartPosition())
+	if ready.GetRootGamePoint() != 7 {
+		t.Fatalf("root game point = %v, want the poll's root 7", ready.GetRootGamePoint())
 	}
 }
 
@@ -593,7 +629,7 @@ func TestABoardWhosePollFindsAnotherGameIsUnavailableWithoutAFetch(t *testing.T)
 	view := f.settled(t, testSession)
 
 	// Assert.
-	if view.GetUnavailable().GetReason().GetText() != "CEE session agent-a no longer holds game g-1." {
+	if view.GetUnavailable().GetReasonText() != "CEE session agent-a no longer holds game g-1." {
 		t.Fatalf("view = %v, want the session-gone line", view)
 	}
 	if _, fetched := f.webapp.requests[procGetCeeWebWidget]; fetched {
@@ -611,7 +647,52 @@ func TestABoardWhosePollFailsIsUnavailable(t *testing.T) {
 	view := f.settled(t, testSession)
 
 	// Assert.
-	if view.GetUnavailable().GetReason().GetText() != "The CEE session could not be read: boom" {
+	if view.GetUnavailable().GetReasonText() != "The CEE session could not be read: boom" {
 		t.Fatalf("view = %v, want the failed poll's line", view)
+	}
+}
+
+// fakeTelemetry records the outcomes counted.
+type fakeTelemetry struct {
+	mu       sync.Mutex
+	outcomes []string
+}
+
+func (f *fakeTelemetry) CountResolution(outcome string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.outcomes = append(f.outcomes, outcome)
+}
+
+func (f *fakeTelemetry) counted() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.outcomes...)
+}
+
+func TestAFinishedResolutionIsCountedByItsOutcome(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(f *boardsFixture)
+		want  string
+	}{
+		{name: "a ready board", setup: func(f *boardsFixture) { f.webapp.answerWidget(nil) }, want: "ready"},
+		{name: "an unavailable board", setup: func(f *boardsFixture) { f.webapp.refuse(procGetCeeWebWidget, "failed_precondition") }, want: "unavailable"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newBoardsFixture(t)
+			tt.setup(f)
+
+			// Act.
+			f.boards.Board(testSession)
+			f.settled(t, testSession)
+
+			// Assert.
+			if got := f.telemetry.counted(); len(got) != 1 || got[0] != tt.want {
+				t.Fatalf("counted %v, want one %s", got, tt.want)
+			}
+		})
 	}
 }

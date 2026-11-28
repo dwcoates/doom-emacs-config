@@ -26,6 +26,7 @@ import (
 
 	"agent-repld/internal/account"
 	"agent-repld/internal/audiooutput"
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/desktopnotify"
 	"agent-repld/internal/dirpath"
@@ -124,6 +125,11 @@ type options struct {
 	// pass the login verbs through. Unset, the default beside the other
 	// services' sockets.
 	loginSocket string
+	// chessboardSocket is the chess board service's unix socket, which the
+	// feed's boards and square clicks pass through and the change watch is
+	// followed on. This flag BEATS $AGENT_REPL_CHESSBOARD_SOCKET, which in
+	// turn beats the default.
+	chessboardSocket string
 	// promptsDir is the prompts/ directory the briefs are read from at use
 	// time.
 	promptsDir string
@@ -254,6 +260,11 @@ const defaultWatcherSocket = "~/.cache/agent-repl/sock/watcher.sock"
 // the environment (loginrpc.EnvSocket) names one: the service's own default.
 const defaultLoginSocket = "~/.cache/agent-repl/sock/login.sock"
 
+// defaultChessboardSocket is the chess board service's socket when neither
+// the flag nor the environment (chessboardrpc.EnvSocket) names one: the
+// service's own default.
+const defaultChessboardSocket = "~/.cache/agent-repl/sock/chessboard.sock"
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == audiooutput.Verb {
 		// THE VERB STARTS NOTHING: it prints the default audio output once.
@@ -375,6 +386,7 @@ func newFlagSets(program string, opts *options) (config, boot *flag.FlagSet) {
 	config.StringVar(&opts.wifiSocket, "wifi-socket", "", "persistent-wifi service unix socket, overriding $"+wifirpc.EnvSocket)
 	config.StringVar(&opts.watcherSocket, "watcher-socket", "", "Watcher service unix socket, overriding $"+watcherrpc.EnvSocket)
 	config.StringVar(&opts.loginSocket, "login-socket", "", "Login service unix socket, overriding $"+loginrpc.EnvSocket)
+	config.StringVar(&opts.chessboardSocket, "chessboard-socket", "", "chess board service unix socket, overriding $"+chessboardrpc.EnvSocket)
 	config.StringVar(&opts.promptsDir, "prompts-dir", "", "prompts directory the briefs are read from")
 	config.StringVar(&opts.multiRepoConfigDir, "multi-repo-config-dir", "", "account config root for workspaces under the multi-repo root")
 	config.StringVar(&opts.defaultConfigDir, "default-config-dir", "", "account config root for every other workspace")
@@ -459,6 +471,11 @@ func parseFlags(program string, args []string) (options, error) {
 		return options{}, err
 	}
 	opts.loginSocket = loginSocket
+	chessboardSocket, err := resolveSocket("chessboard", opts.chessboardSocket, os.Getenv(chessboardrpc.EnvSocket), defaultChessboardSocket, os.UserHomeDir)
+	if err != nil {
+		return options{}, err
+	}
+	opts.chessboardSocket = chessboardSocket
 	retention, err := resolveFeedTailRetention(opts.feedTailRetention, os.Getenv(envFeedTailRetention))
 	if err != nil {
 		return options{}, err

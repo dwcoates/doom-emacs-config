@@ -7,7 +7,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 )
@@ -16,24 +16,24 @@ import (
 //
 // A board is drawn where the agent asked for it (conversation.v1.AgentChessBoard),
 // and its body — preparing, unavailable, or the mounted widget — is the
-// daemon's chess board state (internal/chessboard), which changes long after
+// daemon's chess board state (internal/chessboardrpc), which changes long after
 // the call's frames have arrived. So every drawn board is remembered by its
 // session, and a change to that session's board re-publishes the row in place
 // (RefreshChessBoards).
 
 // ChessBoards is the daemon's board state, as the feed needs it
-// (chessboard.Boards).
+// (chessboardrpc.Boards).
 type ChessBoards interface {
 	// Board answers a session's bubble as it stands, starting its resolution.
-	Board(s chessboard.Session) *frontendv1.FeedChessBoard
+	Board(s chessboardrpc.Session) *frontendv1.FeedChessBoard
 	// View answers a drawn session's bubble as it stands, starting nothing.
-	View(s chessboard.Session) *frontendv1.FeedChessBoard
+	View(s chessboardrpc.Session) *frontendv1.FeedChessBoard
 }
 
 // chessBoardRow is one drawn board: the session it shows and where its row
 // stands.
 type chessBoardRow struct {
-	session chessboard.Session
+	session chessboardrpc.Session
 	at      placement
 	row     *frontendv1.FeedId
 }
@@ -52,14 +52,14 @@ func (r *resolver) drawChessBoard(s *wsState, at placement, act *conversationv1.
 	var bubble *frontendv1.FeedChessBoard
 	switch result := call.GetResult().(type) {
 	case *conversationv1.AgentChessBoard_Failure:
-		bubble = chessboard.FailedRequest(result.Failure.GetSession(), failureText(result.Failure.GetError()))
+		bubble = chessboardrpc.FailedRequest(result.Failure.GetSession(), failureText(result.Failure.GetError()))
 		delete(s.chessBoards, unit)
 	default:
 		named := call.GetStart().GetSession()
 		if call.GetSuccess() != nil {
 			named = call.GetSuccess().GetSession()
 		}
-		session, ok := chessboard.SessionOf(named)
+		session, ok := chessboardrpc.SessionOf(named)
 		if !ok {
 			return nil, errBoardNamesNoSession
 		}
@@ -80,8 +80,8 @@ func (r *resolver) drawChessBoard(s *wsState, at placement, act *conversationv1.
 // RefreshChessBoards re-publishes every drawn board of the named sessions with
 // its bubble as it now stands. A board whose row has left its feed is
 // forgotten.
-func (r *resolver) RefreshChessBoards(sessions []chessboard.Session) {
-	changed := make(map[chessboard.Session]bool, len(sessions))
+func (r *resolver) RefreshChessBoards(sessions []chessboardrpc.Session) {
+	changed := make(map[chessboardrpc.Session]bool, len(sessions))
 	for _, session := range sessions {
 		changed[session] = true
 	}

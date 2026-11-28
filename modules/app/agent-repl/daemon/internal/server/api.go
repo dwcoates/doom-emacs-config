@@ -26,7 +26,7 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/briefprompt"
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/creategate"
 	"agent-repld/internal/deploy"
 	"agent-repld/internal/desktopnotify"
@@ -309,11 +309,11 @@ type Deps struct {
 	// (hotreload.Tracker). REQUIRED.
 	HotReload WebappReports
 	// ChessBoards answers a feed chess board's square clicks
-	// (chessboard.Boards). REQUIRED, like every dependency.
+	// (chessboardrpc.Boards). REQUIRED, like every dependency.
 	ChessBoards ChessSquares
 	// ChessWidgetBundle serves the chess widget's script and stylesheet,
-	// mounted on chessboard.BundleRoute beneath the webapp's origin so the
-	// webapp imports the widget same-origin (chessboard.Boards). REQUIRED.
+	// mounted on chessboardrpc.BundleRoute beneath the webapp's origin so the
+	// webapp imports the widget same-origin (chessboardrpc.Boards). REQUIRED.
 	ChessWidgetBundle http.Handler
 	// LogSites answers the log sites that fired in a window
 	// (logsites.Tallier.Window), for ListLogSites. REQUIRED, like every
@@ -859,7 +859,7 @@ func New(deps Deps) (Server, error) {
 	// prefixes, so http.ServeMux gives them precedence over the asset origin
 	// at "/".
 	mux.Handle(imageorigin.Route, deps.ImageOrigin)
-	mux.Handle(chessboard.BundleRoute, deps.ChessWidgetBundle)
+	mux.Handle(chessboardrpc.BundleRoute, deps.ChessWidgetBundle)
 	mux.Handle("/", s.assets())
 	s.mux = withAcceptWriter(mux, &s.frames)
 	return s, nil

@@ -385,7 +385,7 @@ t_proto_commit_stales_the_systems_that_compile_from_it() {
     # only proto/gen/swift, the shim and the webapp import none of it here), so
     # a proto regeneration genuinely cannot stale them.
     if [ "$(jq_get "$OUT" "sorted(s['name'] for s in d['systems'] if s['source_sha'] == '$want')")" \
-         = "['agent-repl-login', 'agent-repl-watcher', 'agent-repl-wifi', 'daemon', 'shim-claude-sidecar', 'shim-store', 'zettel']" ]; then
+         = "['agent-repl-chessboard', 'agent-repl-login', 'agent-repl-watcher', 'agent-repl-wifi', 'daemon', 'shim-claude-sidecar', 'shim-store', 'zettel']" ]; then
         pass "a proto commit becomes the source revision of exactly the systems that compile from it"
     else
         fail "a proto commit becomes the source revision of exactly the systems that compile from it" \
@@ -397,7 +397,7 @@ t_proto_commit_stales_the_systems_that_compile_from_it() {
 # --- 7a. the runner's roster is a daemon build input ------------------------
 # The daemon compiles testrun/roster in (the merge gate's suite selection), so
 # a roster commit stales the daemon and no other system (the fixture's `go list`
-# stub lists a module whole, so the persistent-wifi, Watcher and login services,
+# stub lists a module whole, so the persistent-wifi, Watcher, login and chess board services,
 # commands of the daemon's module, read the same here; their own package
 # closures are pinned in test-lib-deploy-stamp.sh). That the rest of
 # testrun/ is no system's input is the package-level closure `go list` makes,
@@ -412,7 +412,7 @@ t_runner_roster_commit_stales_only_the_daemon() {
     local roster; roster="$(head_sha "$root")"
     run_report "$root"
     if [ "$(jq_get "$OUT" 'sysmap["daemon"]["source_sha"]')" = "$roster" ] \
-       && [ "$(jq_get "$OUT" "any(s['source_sha'] == '$roster' for s in d['systems'] if s['name'] not in ('daemon', 'agent-repl-wifi', 'agent-repl-watcher', 'agent-repl-login'))")" = "False" ]; then
+       && [ "$(jq_get "$OUT" "any(s['source_sha'] == '$roster' for s in d['systems'] if s['name'] not in ('daemon', 'agent-repl-wifi', 'agent-repl-watcher', 'agent-repl-login', 'agent-repl-chessboard'))")" = "False" ]; then
         pass "a roster commit is the daemon's source revision and no other system's"
     else
         fail "a roster commit is the daemon's source revision and no other system's" \

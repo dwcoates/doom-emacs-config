@@ -34,6 +34,8 @@ const (
 	WatcherLabel = "com.agentrepl.watcher"
 	// LoginLabel is the Login service.
 	LoginLabel = "com.agentrepl.login"
+	// ChessboardLabel is the chess board service.
+	ChessboardLabel = "com.agentrepl.chessboard"
 	// LauncherLabel is the launcher's launchd agent.
 	LauncherLabel = "app.zettel.launcher"
 	// RetiredNotifierLabel is the launch agent the launcher replaced. Both
@@ -44,7 +46,8 @@ const (
 )
 
 // Standalone is a service no other service's restart moves, and that moves
-// none: zettel, the test service, the persistent-wifi service and the Watcher service. Every one is built, installed, judged,
+// none: zettel, the test service, the persistent-wifi service, the Watcher service and the chess
+// board service. Every one is built, installed, judged,
 // restarted, rolled back and kept current at boot by the same code, from its
 // entry in Standalones.
 type Standalone struct {
@@ -79,10 +82,13 @@ var (
 	Login = Standalone{Component: ComponentLogin, Label: LoginLabel, Service: buildreport.ServiceLogin,
 		Progress: deployprogress.Login, Short: "login service", Display: "the login service",
 		Held: true}
+	Chessboard = Standalone{Component: ComponentChessboard, Label: ChessboardLabel, Service: buildreport.ServiceChessboard,
+		Progress: deployprogress.Chessboard, Short: "chess board service", Display: "the chess board service",
+		Held: true}
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
-var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login}
+var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login, Chessboard}
 
 // restartWith is S's restart through services, in the one shape a deploy's
 // restartOnto and its rollbackRestart take.

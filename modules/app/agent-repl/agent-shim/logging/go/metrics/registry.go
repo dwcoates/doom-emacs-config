@@ -23,10 +23,13 @@ const (
 	// ProgramLogin is the Login service, which owns the vendor's login
 	// terminal per account root.
 	ProgramLogin = "login"
+	// ProgramChessboard is the chess board service, which resolves the feed's
+	// chess boards.
+	ProgramChessboard = "chessboard"
 )
 
 // Programs lists every program in the closed set, in a stable order.
-var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin}
+var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin, ProgramChessboard}
 
 // BuildInfoName is the series every runtime exposes with value 1, labeled by
 // its program and the content hash of the binary it runs. Grouping any other

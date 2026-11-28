@@ -78,6 +78,9 @@ const (
 	// Login is the Login service, which owns the vendor's login terminal per
 	// account root.
 	Login Component = "login"
+	// Chessboard is the chess board service, which builds and runs the CEE
+	// CLI webapp for the feed's chess boards.
+	Chessboard Component = "chessboard"
 	// Launcher is the launcher, Zettel.app, which posts every macOS desktop
 	// banner.
 	Launcher Component = "launcher"

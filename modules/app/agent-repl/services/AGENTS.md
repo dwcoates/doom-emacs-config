@@ -161,6 +161,25 @@ passed; every other flag keeps its default.
   (`daemon/cmd/agent-repl-watcher`), and its source stamp is its own package
   closure (`bin/lib-deploy-stamp.sh`), so a daemon deploy that changes
   nothing it compiles from leaves it running.
+- `com.agentrepl.chessboard` — `--socket` (the Connect-over-UDS server path,
+  `~/.cache/agent-repl/sock/chessboard.sock`), `--holder` (the socket holder's
+  control socket, `~/.cache/agent-repl/sock/chessboard-holder.sock`, from which
+  it takes the listening socket, so the daemon's connects queue until it
+  accepts), `--state-dir` (`~/.claude-emacs`, whose `logs/` holds its run log)
+  and `--metrics-root`. `--listen-fd` serves an already-listening socket a test
+  harness hands over (`daemon/integration/harness/chessboardservice.go`), and
+  `AGENT_REPL_CHESSBOARD_SOCKET` is the daemon's test-only socket override,
+  deliberately not set. The service builds the widget and `cee-webapp` from the
+  explanation-engine checkout, starts `cee-webapp`, and keeps each feed chess
+  board's state (`docs/protobuf-design/chessboard.md`); the daemon passes the
+  feed's boards, the square clicks and the widget bundle through to it. It is a
+  command of the daemon's module (`daemon/cmd/agent-repl-chessboard`) whose
+  closure imports only `chessboard.v1`, and its source stamp is that closure
+  (`bin/lib-deploy-stamp.sh`), so a daemon, frontend or core proto change leaves
+  it running. Its definition carries `PATH` (it runs `npm`, `go`, `gns` and
+  `pkill`), and the two variables that name the checkout
+  (`CEE_AGENT_EXPLANATION_ENGINE_DIR`, `MULTI_REPO_ROOT`) through
+  `env_passthrough`, since no service manager inherits a shell profile.
 - `app.zettel.launcher` — `--resident` (started by launchd, so the app
   stays in the background rather than opening Emacs as an open by hand does),
   `--log` (`~/.cache/agent-repl/log/launcher.log`) and `--holder` (the

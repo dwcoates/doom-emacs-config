@@ -1,25 +1,25 @@
-// Package chessboard resolves the feed's chess boards: a CEE CLI session's
-// game, drawn as the CEE CLI webapp's own widget (@chesscom/cee-web-widget).
+// Package chessboard is the chess board service's core: it resolves each
+// board of a CEE CLI session's game, as the CEE CLI webapp's own widget
+// (@chesscom/cee-web-widget) draws it.
 //
 // agent-repl ONLY RENDERS THE WIDGET. This package reads no chess data. It
 // owns the widget's backend end to end — finding the explanation-engine
 // checkout, building the widget and cee-webapp from it, starting cee-webapp
 // through `gns cee debug webapp`, and asking cee-webapp for the widget's data
-// and for a clicked square's answer — and composes each board's
-// frontend.v1.FeedChessBoard from where that work stands. The feed resolver
-// draws the bubble; the webapp mounts the widget from it verbatim.
+// and for a clicked square's answer — and keeps each board's state as
+// chessboard.v1.BoardState. The daemon (internal/chessboardrpc) draws that
+// state into the feed; this package knows nothing of the feed.
 //
-// Design record: docs/protobuf-design/chess-board-feed.md.
+// It is the service's closure: it imports no core proto package
+// (services/AGENTS.md, "An auxiliary service is isolated from the daemon").
+//
+// Design record: docs/protobuf-design/chessboard.md.
 package chessboard
 
 import (
-	"encoding/base64"
 	"errors"
-	"fmt"
-	"strings"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	chessboardv1 "agentrepl/proto/chessboard/v1"
 )
 
 // Session is a CEE CLI session and the game loaded in it, the pair every
@@ -31,46 +31,20 @@ type Session struct {
 	GameID string
 }
 
-// SessionOf reads the session a board call named. ok is false when either
-// value is empty: such a call names no session.
-func SessionOf(named *conversationv1.AgentChessBoardSession) (Session, bool) {
-	s := Session{ID: named.GetSessionId(), GameID: named.GetGameId()}
-	return s, s.ID != "" && s.GameID != ""
-}
+// ErrNoSession is a board named with no session id or no game id.
+var ErrNoSession = errors.New("chessboard: the board names no session or no game")
 
-// tokenVersion leads every square token, so a token this daemon cannot read
-// is refused rather than misread.
-const tokenVersion = "v1"
-
-// ErrMalformedToken is a square token this daemon did not mint.
-var ErrMalformedToken = errors.New("chessboard: the square token is malformed")
-
-// Token mints the board's square token: what a square click hands back.
-func (s Session) Token() *frontendv1.FeedChessBoardSquareToken {
-	enc := base64.RawURLEncoding
-	return &frontendv1.FeedChessBoardSquareToken{
-		Value: tokenVersion + "." + enc.EncodeToString([]byte(s.ID)) + "." + enc.EncodeToString([]byte(s.GameID)),
-	}
-}
-
-// SessionFromToken decodes a square token back into its session.
-func SessionFromToken(token *frontendv1.FeedChessBoardSquareToken) (Session, error) {
-	parts := strings.Split(token.GetValue(), ".")
-	if len(parts) != 3 || parts[0] != tokenVersion {
-		return Session{}, fmt.Errorf("%w: %q", ErrMalformedToken, token.GetValue())
-	}
-	enc := base64.RawURLEncoding
-	id, err := enc.DecodeString(parts[1])
-	if err != nil {
-		return Session{}, fmt.Errorf("%w: session id: %v", ErrMalformedToken, err)
-	}
-	game, err := enc.DecodeString(parts[2])
-	if err != nil {
-		return Session{}, fmt.Errorf("%w: game id: %v", ErrMalformedToken, err)
-	}
-	s := Session{ID: string(id), GameID: string(game)}
+// SessionOf reads the session a call named. It answers ErrNoSession when
+// either id is empty: such a call names no board.
+func SessionOf(named *chessboardv1.BoardSession) (Session, error) {
+	s := Session{ID: named.GetCeeSessionId(), GameID: named.GetCeeGameId()}
 	if s.ID == "" || s.GameID == "" {
-		return Session{}, fmt.Errorf("%w: it names no session", ErrMalformedToken)
+		return Session{}, ErrNoSession
 	}
 	return s, nil
+}
+
+// Named is the proto form of a session.
+func (s Session) Named() *chessboardv1.BoardSession {
+	return &chessboardv1.BoardSession{CeeSessionId: s.ID, CeeGameId: s.GameID}
 }

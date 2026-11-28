@@ -17,7 +17,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
@@ -146,8 +146,8 @@ type Resolver interface {
 	// moves no row: the prompt queue records it on a turn the holder starts,
 	// and only that turn draws there (turnaddress.go).
 	// RefreshChessBoards re-publishes every drawn board of the named sessions,
-	// whose board state changed (chessboard.Boards.Run drives it).
-	RefreshChessBoards(sessions []chessboard.Session)
+	// whose board state changed (chessboardrpc.Boards.Run drives it).
+	RefreshChessBoards(sessions []chessboardrpc.Session)
 
 	SetOutputAddress(ws ids.WorkspaceID, addr *sessionwatcher.OutputAddress)
 	// SetPullTarget installs the GitHub repository a workspace's
@@ -644,7 +644,7 @@ type Deps struct {
 	// TailRetention is how many published rows a feed retains for a tail's
 	// replay. Defaults to DefaultTailRetention.
 	TailRetention int
-	// ChessBoards is the daemon's chess board state (internal/chessboard),
+	// ChessBoards is the daemon's chess board state (internal/chessboardrpc),
 	// which a board row's body is drawn from. nil draws no board: a board
 	// frame arriving then is reported as undrawable, which is what a test that
 	// is not about boards never sends. Production always wires it.

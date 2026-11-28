@@ -21,6 +21,7 @@ func TestProgramFoldsEveryExecutableIntoTheClosedVocabulary(t *testing.T) {
 		{"agent-repl-tests", ProgramTestService},
 		{"agent-repl-wifi", ProgramDaemon},
 		{"agent-repl-login", ProgramDaemon},
+		{"agent-repl-chessboard", ProgramDaemon},
 		{"lsregister", ProgramOther},
 		{"", ProgramOther},
 	}

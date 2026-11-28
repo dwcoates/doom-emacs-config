@@ -369,6 +369,10 @@ deploy_stamp_system_files() {
         # set is its OWN package closure: login.v1, the pty manager and the
         # leaf packages it links, never a core proto or the daemon's own code.
         agent-repl-login)    deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-login ;;
+        # The chess board service is a command of the daemon's module too, and
+        # its set is its own package closure: a daemon, frontend or core proto
+        # change leaves it running.
+        agent-repl-chessboard) deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-chessboard ;;
         # Its build script and bundle plist belong to it; the bindings it
         # links come out of the package's own source list.
         launcher)            files="$(deploy_stamp_swift_files "$repo" "$mod/launcher" \
