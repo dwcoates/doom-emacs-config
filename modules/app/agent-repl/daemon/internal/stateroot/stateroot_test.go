@@ -66,6 +66,7 @@ func TestLayoutPaths(t *testing.T) {
 	}{
 		{name: "daemon addr", got: l.DaemonAddr(), want: "/state/daemon.addr"},
 		{name: "database", got: l.DB(), want: "/state/wsm.db"},
+		{name: "the Watcher's database", got: l.WatcherDB(), want: "/state/watcher.db"},
 		{name: "logs dir", got: l.LogsDir(), want: "/state/logs"},
 		{name: "run log", got: l.RunLog(), want: "/state/logs/daemon.run.log"},
 		{name: "sock dir", got: l.SockDir(), want: "/state/sock"},
