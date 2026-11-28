@@ -7,7 +7,7 @@ Line numbers were read on 2026-11-26 and drift; the named symbol is the anchor.
 ## 1. Direction
 
 The daemon is split into in-process modules, each with a small public surface that is kept small.
-No module becomes a separate process at first.
+Coupled code does not become a separate process at first. Code that talks to the rest of the daemon very little leaves it as an auxiliary service now (section 5).
 A module with a small surface can later move behind the same surface into its own program, and one with a wide surface cannot.
 
 ### 1.1 Why not separate processes first
@@ -183,7 +183,59 @@ This item is test structure, not daemon design: one act, then each observation a
 
 This item is cleanup for the test work, not a refactor item.
 
-## 5. Open points
+## 5. Auxiliary services
+
+Owner direction, 2026-11-27: alongside the in-process modules, code that talks to the rest of the daemon very little and rarely changes leaves the daemon for a service of its own, so it stops rebuilding and redeploying with the daemon.
+The procedure is `/agent-repl-extract-service`. The contracts are in `AGENTS.md` ("Frontends connect only to the daemon; auxiliary services sit behind it"), `proto/AGENTS.md` ("An auxiliary service's protos are its own, and import no core package") and `services/AGENTS.md` ("An auxiliary service is isolated from the daemon").
+The persistent-wifi service was the first, and it still imports `agentrepl.v1`; the fix goes back to the workspace that made it.
+
+Which core protos each candidate's closure pulls in today, from `go list -deps` on 2026-11-27:
+
+| Package | Core protos in its closure |
+| --- | --- |
+| `procmetrics`, `webfootprint`, `login`, `gnsclient` | none |
+| `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others |
+| `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` |
+| `newsdigest` | `agentrepl.v1`, `frontend.v1` and others |
+| `slackwatch`, `prwatch` | nearly every core package, through `merge` and `prompthandler` |
+
+### 5.1 Resource Manager (`resourcemanager.v1`)
+
+- Holds `procmetrics` and `webfootprint` (which read only the kernel), and `storagesweep` and `worktreereap` (the daily sweeps).
+- Its own API: a process snapshot the daemon's memory popup asks for, and the storage prune the daemon passes through from `agentrepl.v1.PruneStorage`.
+- It serves its process metrics on its own metrics listener, as the persistent-wifi service does.
+- It finds which workspace a process belongs to from the process's own arguments, so it needs no list from the daemon.
+- It reads the workspace close records it sweeps by through a read-only connection to the daemon's database, never through `wsm`.
+
+### 5.2 Watcher (`watcher.v1`)
+
+- Holds every watcher of an outside system: `slackwatch` (Slack threads and the emoji initiator) and `prwatch` (pull requests), with the packages only they use. The workspace's inventory decides whether the GitHub merge queue and workflow run follows join it.
+- Its own API: follow and unfollow a pull request or a Slack thread, which the daemon passes through from the agent API.
+- Its host API, served by the daemon in `watcher.v1`: prompt a workspace (with the Watcher named as the sender), create a workspace, close a workspace. Each request carries the Watcher's own id.
+- It posts on GitHub and Slack itself, so it never tells a workspace its own words back.
+- Its subscription tables live in its own SQLite file, which `wsm` attaches read-only.
+
+### 5.3 Login (`login.v1`)
+
+- Holds `login`, the vendor's login terminal per account.
+- Its API mirrors today's verbs: open, send input, close, and a server stream of the terminal. The daemon passes each through to the frontend.
+
+### 5.4 Chess boards (`chessboard.v1`)
+
+- Holds `chessboard`, which builds and runs `cee-webapp` and answers widget data and square clicks.
+- The daemon translates its answers into the feed's `frontend.v1` board.
+
+### 5.5 News digest (`newsdigest.v1`)
+
+- Holds `newsdigest`: the daily fetch, the Sonnet condensing, and its durable cadence, which moves into its own SQLite file.
+- Its API: a stream of the current digest, which the daemon translates into `frontend.v1.NewsDigestOverlay`, and the dismissal, passed through.
+
+### 5.6 Stays in the daemon
+
+- The merge queue, because its merge workspaces and fix rounds are agent turns. It becomes the first in-process module, with a small API (item 4.5).
+- `wsm`, `resolve`, `drain`, `netwatch` and `netstate`.
+
+## 6. Open points
 
 - The mechanism ledger and the module map (each module, the state it owns, its surface) are not written.
 - The unverified points listed in section 2.
