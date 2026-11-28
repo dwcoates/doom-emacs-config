@@ -1,0 +1,93 @@
+// endpoint_subscribe_slack_thread.proto — SubscribeSlackThread: tell one
+// workspace's agent about a Slack thread's new messages, as digests. AGENT API
+// section. How the daemon reads the thread, batches its messages and keeps the
+// workspace's own posts from being told back is slack_thread.proto's header.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/slack_thread.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved Slack-thread subscription. The Watcher reads the subscriber's
+// name from the daemon's registry for the announcement it posts.
+message SubscribeSlackThreadRequest {
+  // The workspace whose agent is told, by the id the daemon resolved.
+  Workspace subscriber = 1;
+  // The life the daemon resolved the subscriber in (WorkspaceLife). The
+  // subscription is refused `subscriber_closed` when that life no longer
+  // stands open in the daemon's registry.
+  WorkspaceLife subscriber_life = 2;
+  // The thread, as a Slack message link the daemon validated.
+  string thread_url = 3;
+  // How the subscriber may act in the thread.
+  SlackThreadMode mode = 4;
+  // Why the subscription is taken. THE ARM IS WHY: asked for through the
+  // agent API, or taken by the create that made the subscriber for the thread.
+  SlackThreadSubscriptionOrigin origin = 5;
+}
+
+// THE ARM IS THE OUTCOME.
+message SubscribeSlackThreadResponse {
+  oneof result {
+    SubscribeSlackThreadSuccess success = 1;
+    SubscribeSlackThreadError error = 2;
+  }
+}
+
+// The request was served.
+message SubscribeSlackThreadSuccess {
+  // What the request came to. THE ARM IS WHICH.
+  oneof taken {
+    // The subscriber held no subscription to this thread, and now does.
+    SubscribeSlackThreadSuccessSubscribed subscribed = 1;
+    // The subscriber's subscription now has the requested mode.
+    SubscribeSlackThreadSuccessResubscribed resubscribed = 2;
+  }
+}
+
+// A new subscription.
+message SubscribeSlackThreadSuccessSubscribed {
+  // The subscription as taken.
+  SlackThreadSubscription subscription = 1;
+}
+
+// An existing subscription, its mode replaced.
+message SubscribeSlackThreadSuccessResubscribed {
+  // The subscription as it now stands.
+  SlackThreadSubscription subscription = 1;
+}
+
+// The daemon's refusals; nothing was subscribed.
+message SubscribeSlackThreadError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    SubscribeSlackThreadUnknownSubscriber unknown_subscriber = 1;
+    // The subscriber is closed: it runs no agent to tell.
+    SubscribeSlackThreadSubscriberClosed subscriber_closed = 2;
+    // Slack could not be reached through `gns`, or it refused the thread, so
+    // the thread's root and the pipe's head are unknown.
+    SubscribeSlackThreadUnreachable unreachable = 3;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message SubscribeSlackThreadUnknownSubscriber {}
+
+// The subscriber is closed. DELIBERATELY EMPTY.
+message SubscribeSlackThreadSubscriberClosed {}
+
+// Slack could not be read.
+message SubscribeSlackThreadUnreachable {
+  // What `gns` said, naming the step that failed.
+  string detail = 1;
+}

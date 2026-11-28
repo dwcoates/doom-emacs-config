@@ -1,0 +1,59 @@
+// endpoint_set_slack_thread_mode.proto — SetSlackThreadMode: change what a
+// subscribed workspace may do in its thread. A change is
+// announced in the thread; switching to respond or interact also resets the
+// subscription's post count, which is the human approval a subscription that
+// reached its post limit waits for (SlackThreadPosts).
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/slack_thread.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved mode change of a Slack-thread subscription.
+message SetSlackThreadModeRequest {
+  // The subscriber, by the id the daemon resolved.
+  Workspace subscriber = 1;
+  // The thread, as a Slack message link the daemon validated.
+  string thread_url = 2;
+  // The mode it moves to.
+  SlackThreadMode mode = 3;
+}
+
+// THE ARM IS THE OUTCOME.
+message SetSlackThreadModeResponse {
+  oneof result {
+    SetSlackThreadModeSuccess success = 1;
+    SetSlackThreadModeError error = 2;
+  }
+}
+
+// The request was served.
+message SetSlackThreadModeSuccess {
+  // The subscription as it now stands.
+  SlackThreadSubscription subscription = 1;
+}
+
+message SetSlackThreadModeError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    SetSlackThreadModeUnknownSubscriber unknown_subscriber = 1;
+    // The subscriber holds no subscription to the thread.
+    SetSlackThreadModeNotSubscribed not_subscribed = 2;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message SetSlackThreadModeUnknownSubscriber {}
+
+// No subscription to change. DELIBERATELY EMPTY.
+message SetSlackThreadModeNotSubscribed {}

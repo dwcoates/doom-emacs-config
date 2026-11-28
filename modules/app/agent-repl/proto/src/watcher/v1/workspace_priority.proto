@@ -1,0 +1,39 @@
+// workspace_priority.proto — the workspace priority vocabulary, which a
+// reaction binding's action carries: the priority the intake gives the
+// workspace it forks into (SlackReactionAction.priority).
+//
+// THE MIRROR OF
+// agentrepl.v1's workspace_priority.proto: every message, field name and number is the
+// same, so the daemon translates between the two on the wire, and its
+// descriptor-parity test fails the moment either side changes alone
+// (proto/AGENTS.md, "An auxiliary service's protos are its own").
+// A workspace is watcher.v1.Workspace, its id alone; the daemon adds its
+// directory.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// THE ARM IS THE PRIORITY LEVEL — highest first.
+message WorkspacePriority {
+  oneof level {
+    WorkspacePriorityP05 p05 = 1;
+    WorkspacePriorityP1 p1 = 2;
+    WorkspacePriorityP2 p2 = 3;
+    WorkspacePriorityP3 p3 = 4;
+  }
+}
+
+message WorkspacePriorityP05 {
+}
+
+message WorkspacePriorityP1 {
+}
+
+message WorkspacePriorityP2 {
+}
+
+message WorkspacePriorityP3 {
+}

@@ -1,0 +1,47 @@
+// endpoint_report_github_deployments.proto — ReportGithubDeployments: every
+// owned pull request standing in a GitHub merge queue, after each owned poll.
+//
+// The daemon's merge queue draws each owner at its pull request's place, as
+// deploying. Each report is the whole set: a pull request absent from it
+// stands in no queue.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "google/protobuf/timestamp.proto";
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The whole set of owned pull requests standing in a GitHub merge queue.
+message ReportGithubDeploymentsRequest {
+  // Each one, in the owned poll's order.
+  repeated ReportGithubDeploymentsEntry deployments = 1;
+}
+
+// One owned pull request's place in its GitHub merge queue.
+message ReportGithubDeploymentsEntry {
+  // The workspace that owns it.
+  Workspace owner = 1;
+  // The pull request.
+  PullRequestRef pull_request = 2;
+  // Its place in the queue, 1 at the head.
+  uint32 place = 3;
+  // How many entries the queue holds.
+  uint32 total = 4;
+  // When it last joined the queue, from its timeline.
+  google.protobuf.Timestamp queued_at = 5;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReportGithubDeploymentsResponse {
+  // Whether the set was taken. A failure is a Connect error.
+  oneof result {
+    ReportGithubDeploymentsSuccess success = 1;
+  }
+}
+
+// Taken. DELIBERATELY EMPTY.
+message ReportGithubDeploymentsSuccess {}

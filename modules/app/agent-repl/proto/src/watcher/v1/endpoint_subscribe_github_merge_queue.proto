@@ -1,0 +1,109 @@
+// endpoint_subscribe_github_merge_queue.proto — SubscribeGithubMergeQueue:
+// tell one workspace's agent each time a repository branch's GITHUB merge
+// queue moves: an entry joined, merged, or was removed, or the head changed.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire, less the refusal arms only the daemon answers (not_on_github).
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/github_merge_queue.proto";
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved merge-queue subscription: the daemon has resolved the
+// subscriber and the repository (the subscriber's own `origin` remote when
+// the caller named none), and refused what only it can (not on GitHub).
+message SubscribeGithubMergeQueueRequest {
+  // The workspace whose agent is told, by the id the daemon resolved.
+  Workspace subscriber = 1;
+  // The life the daemon resolved the subscriber in (WorkspaceLife). The
+  // subscription is refused `subscriber_closed` when that life no longer
+  // stands open in the daemon's registry.
+  WorkspaceLife subscriber_life = 2;
+  // The repository whose queue is followed.
+  GithubRepositoryRef repository = 3;
+  // The queue's base branch. UNSET means the repository's default branch,
+  // which the Watcher reads from GitHub.
+  optional string branch = 4;
+}
+
+// THE ARM IS THE OUTCOME.
+message SubscribeGithubMergeQueueResponse {
+  oneof result {
+    SubscribeGithubMergeQueueSuccess success = 1;
+    SubscribeGithubMergeQueueError error = 2;
+  }
+}
+
+// The request was served.
+message SubscribeGithubMergeQueueSuccess {
+  // The queue the request named, resolved: the repository and the branch
+  // (the default branch's name when the request named none).
+  GithubMergeQueueRef merge_queue = 1;
+  // The queue as the Watcher read it in serving the request.
+  GithubMergeQueueStatus status = 2;
+  // What the request came to. THE ARM IS WHICH.
+  oneof taken {
+    // The subscriber held no subscription to this queue, and now does.
+    SubscribeGithubMergeQueueSuccessSubscribed subscribed = 3;
+    // The subscriber already held one; it stands unchanged.
+    SubscribeGithubMergeQueueSuccessAlreadySubscribed already_subscribed = 4;
+  }
+}
+
+// A new subscription.
+message SubscribeGithubMergeQueueSuccessSubscribed {
+  // The subscription as taken.
+  GithubMergeQueueSubscription subscription = 1;
+}
+
+// A subscription already held.
+message SubscribeGithubMergeQueueSuccessAlreadySubscribed {
+  // The subscription as it stands.
+  GithubMergeQueueSubscription subscription = 1;
+}
+
+// The daemon's refusals; nothing was subscribed. Validation failures (an
+// unset arm, an empty owner, repository or branch) are Connect
+// InvalidArgument.
+message SubscribeGithubMergeQueueError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    SubscribeGithubMergeQueueUnknownSubscriber unknown_subscriber = 1;
+    // The subscriber is closed: it runs no agent to tell, and a close is
+    // what ends a subscription, so one taken while closed would never end.
+    SubscribeGithubMergeQueueSubscriberClosed subscriber_closed = 2;
+    // The branch has no merge queue: GitHub runs none for it, so there is
+    // nothing to follow.
+    SubscribeGithubMergeQueueNoMergeQueue no_merge_queue = 4;
+    // The queue could not be read, so its standing to subscribe from is
+    // unknown.
+    SubscribeGithubMergeQueueUnreadable unreadable = 5;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message SubscribeGithubMergeQueueUnknownSubscriber {}
+
+// The subscriber is closed. DELIBERATELY EMPTY.
+message SubscribeGithubMergeQueueSubscriberClosed {}
+
+// No merge queue runs for the branch.
+message SubscribeGithubMergeQueueNoMergeQueue {
+  // The queue the request named, resolved.
+  GithubMergeQueueRef merge_queue = 1;
+}
+
+// The read that would anchor the subscription failed.
+message SubscribeGithubMergeQueueUnreadable {
+  // Why.
+  PullRequestGitHubFailure cause = 1;
+}

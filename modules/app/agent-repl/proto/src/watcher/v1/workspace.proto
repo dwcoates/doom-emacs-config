@@ -1,0 +1,39 @@
+// workspace.proto — how the Watcher names a workspace and a repository.
+//
+// THE WATCHER KNOWS IDS, NEVER DIRECTORIES. A workspace and a repository are
+// the daemon's, and the daemon resolves every reference a caller makes before
+// it calls the Watcher; the Watcher stores and answers ids alone. These are
+// the mirrors of workspace.v1.WorkspaceRef and workspace.v1.RepositoryRef with
+// their `dir` (field 2) left out, which the daemon fills from its registry when
+// it translates an answer.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// A workspace, by the daemon-minted id the daemon resolved. Opaque to the
+// Watcher: compared byte-wise, never parsed.
+message Workspace {
+  // The workspace's id, exactly as the daemon's registry holds it.
+  string id = 1;
+}
+
+// A repository, by the daemon-minted id the daemon resolved. Opaque to the
+// Watcher.
+message Repository {
+  // The repository's id, exactly as the daemon's registry holds it.
+  string id = 1;
+}
+
+// Which life of a workspace a request was resolved in. A workspace's life is
+// raised in the daemon's transaction that closes it, so every subscription
+// the Watcher holds records the life it was taken in and is live only while
+// its subscriber is open at that same life: a close ends them all at once,
+// and a reopened workspace starts with none. The daemon resolves it from its
+// registry with the subscriber; the Watcher compares it, never computes it.
+message WorkspaceLife {
+  // The life's number, as the daemon's `workspaces.life` holds it.
+  uint64 number = 1;
+}

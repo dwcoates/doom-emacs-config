@@ -1,0 +1,53 @@
+// endpoint_read_gate_checks.proto — ReadGateChecks: the gate checks a
+// repository's lifecycle config names, parsed by the daemon's one parser.
+//
+// A pull request's checks conclude once its gate checks have (repoconfig.v1
+// PullRequestFollowing.gate_checks). The Watcher reads the config file at the
+// pull request's head commit from GitHub, and the daemon parses it, because
+// `.agent-repl/lifecycle.yaml` is the daemon's format and a second parser
+// would drift from it.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One config file's text.
+message ReadGateChecksRequest {
+  // Where the file was read, `<owner>/<repo>@<sha>:<path>`, which a refusal
+  // names.
+  string path = 1;
+  // The file's whole text.
+  string text = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReadGateChecksResponse {
+  oneof result {
+    ReadGateChecksSuccess success = 1;
+  }
+}
+
+// What the file says. THE ARM IS WHICH: an unusable file is an answer about
+// the commit, read once.
+message ReadGateChecksSuccess {
+  oneof config {
+    // The file parsed.
+    ReadGateChecksParsed parsed = 1;
+    // The file is not a usable lifecycle config.
+    ReadGateChecksUnusable unusable = 2;
+  }
+}
+
+// The file's gate checks.
+message ReadGateChecksParsed {
+  // Each gate check's name, as the config lists them.
+  repeated string gate_checks = 1;
+}
+
+// Why the file is unusable.
+message ReadGateChecksUnusable {
+  // The parser's refusal, naming the file.
+  string detail = 1;
+}

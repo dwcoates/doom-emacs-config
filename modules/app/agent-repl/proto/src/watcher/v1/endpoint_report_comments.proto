@@ -1,0 +1,38 @@
+// endpoint_report_comments.proto — ReportComments: comments someone other
+// than the user wrote on a pull request a workspace follows, each of which
+// raises the workspace's desktop banner.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One subscriber's new comments.
+message ReportCommentsRequest {
+  // The workspace whose banner each comment raises.
+  Workspace workspace = 1;
+  // The comments, oldest first.
+  repeated ReportCommentsComment comments = 2;
+}
+
+// One comment.
+message ReportCommentsComment {
+  // Who wrote it, as the banner names them.
+  string author = 1;
+  // What it says, as GitHub holds its markdown.
+  string markdown = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReportCommentsResponse {
+  // Whether the banners were raised. A failure is a Connect error.
+  oneof result {
+    ReportCommentsSuccess success = 1;
+  }
+}
+
+// Raised. DELIBERATELY EMPTY.
+message ReportCommentsSuccess {}

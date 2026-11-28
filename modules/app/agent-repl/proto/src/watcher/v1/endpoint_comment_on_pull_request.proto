@@ -1,0 +1,91 @@
+// endpoint_comment_on_pull_request.proto — CommentOnPullRequest: post a
+// comment on a pull request for a workspace, so the workspace is never told
+// its own words back.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One comment a workspace posts on a pull request, recorded as its own so it
+// is never told back to it.
+message CommentOnPullRequestRequest {
+  // The workspace the comment is posted for, by the id the daemon resolved.
+  Workspace workspace = 1;
+  // The pull request commented on.
+  PullRequestRef pull_request = 2;
+  // Where the comment goes. THE ARM IS WHERE; the daemon refuses a request
+  // naming neither before it calls.
+  oneof placement {
+    // A conversation comment on the pull request.
+    CommentOnPullRequestConversation conversation = 3;
+    // A reply in an existing line-comment thread.
+    CommentOnPullRequestReply reply = 4;
+  }
+}
+
+// A conversation comment.
+message CommentOnPullRequestConversation {
+  // The markdown body. A blank body is a malformed request.
+  string markdown = 1;
+}
+
+// A reply in a review thread.
+message CommentOnPullRequestReply {
+  // Any line comment of the thread
+  // (PullRequestActivityReviewComment.comment_id); GitHub files the reply
+  // under the thread's first comment.
+  uint64 in_reply_to_comment_id = 1;
+  // The markdown body. A blank body is a malformed request.
+  string markdown = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message CommentOnPullRequestResponse {
+  oneof result {
+    CommentOnPullRequestSuccess success = 1;
+    CommentOnPullRequestError error = 2;
+  }
+}
+
+// Posted, and recorded as the workspace's own.
+message CommentOnPullRequestSuccess {
+  // GitHub's id for the created comment.
+  uint64 comment_id = 1;
+  // The created comment's web address.
+  string url = 2;
+}
+
+// Nothing was posted.
+message CommentOnPullRequestError {
+  oneof cause {
+    // The workspace is not in the Watcher's registry.
+    CommentOnPullRequestUnknownWorkspace unknown_workspace = 1;
+    // `in_reply_to_comment_id` names no line comment of the pull request.
+    CommentOnPullRequestUnknownThread unknown_thread = 2;
+    // GitHub refused or could not take the post.
+    CommentOnPullRequestNotPosted not_posted = 3;
+  }
+}
+
+// The workspace id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message CommentOnPullRequestUnknownWorkspace {}
+
+// No such thread. DELIBERATELY EMPTY.
+message CommentOnPullRequestUnknownThread {}
+
+// The post failed.
+message CommentOnPullRequestNotPosted {
+  // Why.
+  PullRequestGitHubFailure cause = 1;
+}
