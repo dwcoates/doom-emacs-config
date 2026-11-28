@@ -475,6 +475,9 @@ nothing, since the transient it raised lapses on its own."
   ;; A KEY OR A CLICK IN THE COMPOSER CLOSES every popup the pointer raised
   ;; in the sidebar or a page (`agent-repl-webhost-composer-used').
   (add-hook 'post-command-hook #'agent-repl-webhost-composer-used nil t)
+  ;; EVERY `RET' IN THE COMPOSER CLOSES the overlays over the feed
+  ;; (`agent-repl--input-return-dismisses').
+  (add-hook 'pre-command-hook #'agent-repl--input-return-dismisses nil t)
 )
 
 (defun agent-repl--input-typed-on-change (&rest _)
@@ -1712,16 +1715,41 @@ text — and holding the key auto-repeats the nudge for fine adjustment."
   (interactive)
   (agent-repl--feed-text-scale-adjust :decrease))
 
+(defvar agent-repl--input-overlays-dismissed nil
+  "The workspace and key sequence the last dismissal asked for: (WS KEYS).
+KEYS is `num-input-keys' when it asked, so a second ask for WS within the
+same command (a `RET' asks before it runs, and the send it runs asks
+again) finds the page already asked (`agent-repl--input-dismiss-digest').")
+
 (defun agent-repl--input-dismiss-digest (ws)
-  "Ask WS's page to close its standing news digest, as escape there would.
+  "Ask WS's page to close every overlay over its feed, as escape there would.
 ESCAPE IN THE COMPOSER CLOSES THE DIGEST TOO (owner request, 2026-10-03):
 the page closes it on its own escape, but the composer usually holds the
 keyboard, so the key never reaches the page.  SO DOES SENDING A PROMPT
-(owner request, 2026-10-06; `agent-repl--input-submit').  Fire-and-forget
-through the page's own close control (webhost.el); a page with no digest
-does nothing, and records that it had none."
+(owner request, 2026-10-06; `agent-repl--input-submit'), AND SO DOES
+EVERY `RET' (owner request, 2026-11-27;
+`agent-repl--input-return-dismisses').  The page closes the digest, an
+image opened large, a bubble expanded and every popup over its feed
+\(webapp/src/overlay/dismiss.ts).  Fire-and-forget (webhost.el); a page
+with none standing does nothing, and records that it had none.  Within one
+command it asks each page once (`agent-repl--input-overlays-dismissed')."
   (when ws
-    (agent-repl-webhost-dismiss-digest ws)))
+    (let ((asked (list ws num-input-keys)))
+      (unless (and this-command (equal asked agent-repl--input-overlays-dismissed))
+        (setq agent-repl--input-overlays-dismissed asked)
+        (agent-repl-webhost-dismiss-digest ws)))))
+
+(defun agent-repl--input-return-key-p (event)
+  "Whether EVENT is a plain `RET', in either of its spellings."
+  (memq event '(13 return)))
+
+(defun agent-repl--input-return-dismisses ()
+  "Close the overlays over the feed for a `RET' about to run in the composer.
+EVERY `RET' CLOSES THEM (owner request, 2026-11-27), whatever it then does:
+a send, an empty composer's retry, a selected row's action, a newline.
+The composer's buffer-local `pre-command-hook' entry."
+  (when (agent-repl--input-return-key-p last-command-event)
+    (agent-repl--input-dismiss-digest (agent-repl--ws-current-name))))
 
 (defun agent-repl-input-insert-escape ()
   "Insert-state escape in the composer: close a standing news digest, then
