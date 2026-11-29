@@ -4408,14 +4408,18 @@ html[data-page-unshown] {
    ellipsis bubble's body (below): a vertical box that hides what the clamp
    drops, which is the shape that makes the engine write the `…`. Each site
    states only its own line count, so the two clamps cannot drift apart.
-   THE `…` SITS AT THE CONTENT'S RIGHT EDGE, MID-WORD IF NEED BE (owner
-   report, 2026-10-14: the ellipsis often fell well short of the card's end).
-   The engine writes the `…` at the end of the last line it keeps, and that
-   line ended at its last word break, a whole word's width short of the edge.
-   `line-break: anywhere` lets the line break between any two characters, so
-   the kept line fills to the content edge and the `…` lands as far from the
-   right side as the text starts from the left. Collapsed only: the title's
-   lift resets it, and the bubble's clamp never matches an expanded box.
+   THE TITLE'S `…` SITS AT THE CONTENT'S RIGHT EDGE, MID-WORD IF NEED BE
+   (owner report, 2026-10-14: the ellipsis often fell well short of the
+   card's end). The engine writes the `…` at the end of the last line it
+   keeps, and that line ended at its last word break, a whole word's width
+   short of the edge. `line-break: anywhere`, stated on `.title-fold` alone
+   below, lets the line break between any two characters, so the kept line
+   fills to the content edge. Collapsed only: the title's lift resets it.
+   THE COLLAPSED BUBBLE BODY WRAPS ON WORD BOUNDARIES (owner ruling,
+   2026-11-29, superseding the 2026-10-14 request for the bubble body only):
+   it wrapped per character, which read badly. Only a token too long for the
+   line breaks mid-word (`overflow-wrap: anywhere`), and the title fold is
+   left as it was, since the owner named only the bubbles.
    THE `…` NEVER FOLLOWS A SPACE, PERIOD, COMMA OR HYPHEN (owner request,
    2026-10-15: "hello world…", never "hello world …" or "hello world.…").
    src/feed/ellipsis-trim.ts measures the kept line and, when it would end in
@@ -4427,12 +4431,12 @@ html[data-page-unshown] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-break: anywhere;
   border-right: var(--ellipsis-trim, 0px) solid transparent;
 }
 .title-fold {
   -webkit-line-clamp: 1;
   max-height: none;
+  line-break: anywhere;
 }
 /* EXPANDED LIFTS THE CAP: the whole title shows, alongside the card's output.
    One selector per fold that can own a title — the title itself (standalone),
@@ -4537,6 +4541,8 @@ html[data-page-unshown] {
    ONE-LINE CLAMP'S SHAPE, above); this states only its line count. */
 .bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body {
   -webkit-line-clamp: var(--bubble-cap-lines);
+  line-break: auto;
+  overflow-wrap: anywhere;
 }
 /* ...and the fade is never drawn on it: the ellipsis is its whole signal. Not
    keyed on `has-more`, so the class still toggles nothing; the role attribute

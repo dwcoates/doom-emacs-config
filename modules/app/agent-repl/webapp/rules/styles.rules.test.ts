@@ -1787,12 +1787,28 @@ describe("the one-line clamp's shared shape", () => {
     expect(rule).toMatch(/overflow:\s*hidden\s*;/);
   });
 
-  it("lets both clamps break their kept line anywhere, so the ellipsis reaches the edge", () => {
+  it("states no line-break on the shared shape, so neither clamp inherits per-character wrapping", () => {
     // Arrange / Act
     const rule = shapeRule() ?? "";
 
     // Assert
+    expect(rule).not.toMatch(/line-break/);
+  });
+
+  it("lets the title fold alone break its kept line anywhere, so its ellipsis reaches the edge", () => {
+    // Arrange / Act
+    const rule = ownDeclarationsOf(".title-fold") ?? "";
+
+    // Assert
     expect(rule).toMatch(/line-break:\s*anywhere\s*;/);
+  });
+
+  it("wraps a collapsed bubble body on word boundaries, breaking only a token too long for the line", () => {
+    // Arrange / Act
+    const rule = ownDeclarationsOf('.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body') ?? "";
+
+    // Assert
+    expect([/line-break:\s*auto\s*;/.test(rule), /overflow-wrap:\s*anywhere\s*;/.test(rule)]).toEqual([true, true]);
   });
 
   it("draws both clamps' ellipsis trim as a transparent right border, so the box never moves", () => {
