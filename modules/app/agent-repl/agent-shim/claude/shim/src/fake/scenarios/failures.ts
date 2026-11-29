@@ -702,9 +702,12 @@ export const FAIL_MARKER = scenario({
   arms: "AgentFailure.execution_error",
   run(ctx) {
     ctx.log.debug({ turn: ctx.turn, branch: "fail-marker" }, "fake e2e failure-marker turn");
+    // NO terminal_reason: `api_error` reaches `api_request_failed` with no
+    // status, which agent-repl RETRIES, and the retry (no marker) succeeds. The
+    // marker is the failure that stays failed: `execution_error` (see
+    // FAIL_EXECUTION).
     ctx.result({
       subtype: "error_during_execution",
-      terminalReason: "api_error",
       errors: ["e2e failure marker"],
     });
   },
