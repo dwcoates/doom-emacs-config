@@ -3763,6 +3763,7 @@ type fakeLatencies struct {
 	restarts []restarttiming.Observation
 	editor   []observedLatency
 	stalls   []observedEditorStall
+	memory   []runtimemetrics.EditorMemory
 }
 
 // observedEditorStall is one editor stall recorded with its culprit.
@@ -3778,6 +3779,19 @@ func (f *fakeLatencies) ObserveEditorStall(kind runtimemetrics.LatencyKind, culp
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stalls = append(f.stalls, observedEditorStall{kind: kind.Name, culprit: culprit, seconds: seconds})
+}
+
+func (f *fakeLatencies) ObserveEditorMemory(m runtimemetrics.EditorMemory) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.memory = append(f.memory, m)
+}
+
+// editorMemory answers every editor memory window recorded.
+func (f *fakeLatencies) editorMemory() []runtimemetrics.EditorMemory {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]runtimemetrics.EditorMemory(nil), f.memory...)
 }
 
 // editorStalls answers every editor stall recorded.

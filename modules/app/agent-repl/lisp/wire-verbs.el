@@ -6589,19 +6589,41 @@ finite, non-negative number, the culprit one for
     (list (cons 'seconds (agent-repl-wire-verbs--editor-seconds message "seconds" (plist-get stall :seconds)))
           (cons 'culprit (agent-repl-wire-encode-editor-stall-culprit (plist-get stall :culprit))))))
 
+(defun agent-repl-wire-encode-reported-editor-memory (window)
+  "Encode one ReportedEditorMemory from plist WINDOW.
+WINDOW is (:kind :memory :collections INTEGER :collection-seconds NUMBER
+:allocated-bytes INTEGER), each figure required and covering that window
+alone: the counts non-negative integers, the seconds a finite,
+non-negative number."
+  (let ((message "ReportedEditorMemory")
+        (collections (plist-get window :collections))
+        (bytes (plist-get window :allocated-bytes)))
+    (unless (natnump collections)
+      (agent-repl-wire-verbs--fail message "collections" "not a non-negative integer"))
+    (unless (natnump bytes)
+      (agent-repl-wire-verbs--fail message "allocated_bytes" "not a non-negative integer"))
+    (list (cons 'collections collections)
+          (cons 'collectionSeconds
+                (agent-repl-wire-verbs--editor-seconds message "collection_seconds"
+                                                       (plist-get window :collection-seconds)))
+          (cons 'allocatedBytes bytes))))
+
 (defun agent-repl-wire-encode-report-latencies-request (request)
   "Encode ReportLatenciesRequest from plist REQUEST.
 REQUEST is (:editor-startup MILESTONES :editor-latencies LATENCIES), each
 milestone a plist for `agent-repl-wire-encode-reported-editor-startup' and
 each latency one for `agent-repl-wire-encode-reported-editor-latency',
 except a stall (`:kind' `:attributed-stall'), which is one for
-`agent-repl-wire-encode-reported-editor-stall' and goes in `editorStalls'.
+`agent-repl-wire-encode-reported-editor-stall' and goes in `editorStalls',
+and a memory window (`:kind' `:memory'), which is one for
+`agent-repl-wire-encode-reported-editor-memory' and goes in `editorMemory'.
 Emacs reports no workspace's latency, so `latencies' is never spelled."
-  (let ((latencies nil) (stalls nil))
+  (let ((latencies nil) (stalls nil) (memory nil))
     (dolist (entry (plist-get request :editor-latencies))
-      (if (eq (plist-get entry :kind) :attributed-stall)
-          (push entry stalls)
-        (push entry latencies)))
+      (pcase (plist-get entry :kind)
+        (:attributed-stall (push entry stalls))
+        (:memory (push entry memory))
+        (_ (push entry latencies))))
     (list (cons 'editorStartup
                 (vconcat (mapcar #'agent-repl-wire-encode-reported-editor-startup
                                  (plist-get request :editor-startup))))
@@ -6610,7 +6632,10 @@ Emacs reports no workspace's latency, so `latencies' is never spelled."
                                  (nreverse latencies))))
           (cons 'editorStalls
                 (vconcat (mapcar #'agent-repl-wire-encode-reported-editor-stall
-                                 (nreverse stalls)))))))
+                                 (nreverse stalls))))
+          (cons 'editorMemory
+                (vconcat (mapcar #'agent-repl-wire-encode-reported-editor-memory
+                                 (nreverse memory)))))))
 
 (defun agent-repl-wire-decode-report-latencies-recorded (json)
   "Decode ReportLatenciesRecorded from JSON into (:recorded N)."

@@ -114,6 +114,20 @@
                      (:kind :attributed-stall :seconds 0.2 :culprit (:source unattributed)))))
     (should-not agent-repl-latency-report--editor)))
 
+(ert-deftest agent-repl-test-latency-report-a-memory-window-rides-the-editor-queue ()
+  "A memory window is queued in order beside the editor latencies, with its figures, and sent after the delay."
+  (agent-repl-test-latency-report--with
+    ;; Arrange
+    (agent-repl-latency-report-editor :elisp-reload 0.3)
+    (agent-repl-latency-report-memory 7 1.5 4096)
+    ;; Act
+    (agent-repl-latency-report--scheduled)
+    ;; Assert
+    (should (equal (plist-get (car agent-repl-test-latency-report--sent) :editor-latencies)
+                   '((:kind :elisp-reload :seconds 0.3)
+                     (:kind :memory :collections 7 :collection-seconds 1.5 :allocated-bytes 4096))))
+    (should-not agent-repl-latency-report--editor)))
+
 (ert-deftest agent-repl-test-latency-report-a-report-that-did-not-arrive-is-sent-at-the-next-link-up ()
   "A transport failure keeps the batch, and the link-up handler sends it again."
   (agent-repl-test-latency-report--with

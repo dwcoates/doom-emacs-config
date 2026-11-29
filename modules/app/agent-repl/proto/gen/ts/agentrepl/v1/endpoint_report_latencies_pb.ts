@@ -31,7 +31,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_report_latencies.proto.
  */
 export const file_agentrepl_v1_endpoint_report_latencies: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X2xhdGVuY2llcy5wcm90bxIMYWdlbnRyZXBsLnYxIoIBCg9SZXBvcnRlZExhdGVuY3kSLwoEa2luZBgBIAEoDjIhLmFnZW50cmVwbC52MS5SZXBvcnRlZExhdGVuY3lLaW5kEi0KCXdvcmtzcGFjZRgCIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSDwoHc2Vjb25kcxgDIAEoASKAAgoWUmVwb3J0TGF0ZW5jaWVzUmVxdWVzdBIwCglsYXRlbmNpZXMYASADKAsyHS5hZ2VudHJlcGwudjEuUmVwb3J0ZWRMYXRlbmN5EjsKDmVkaXRvcl9zdGFydHVwGAIgAygLMiMuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yU3RhcnR1cBI9ChBlZGl0b3JfbGF0ZW5jaWVzGAMgAygLMiMuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yTGF0ZW5jeRI4Cg1lZGl0b3Jfc3RhbGxzGAQgAygLMiEuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yU3RhbGwiWQoTUmVwb3J0ZWRFZGl0b3JTdGFsbBIPCgdzZWNvbmRzGAEgASgBEjEKB2N1bHByaXQYAiABKAsyIC5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxDdWxwcml0IpMDChJFZGl0b3JTdGFsbEN1bHByaXQSLwoFdGltZXIYASABKAsyHi5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxUaW1lckgAEkAKDnByb2Nlc3NfZmlsdGVyGAIgASgLMiYuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsUHJvY2Vzc0ZpbHRlckgAEkQKEHByb2Nlc3Nfc2VudGluZWwYAyABKAsyKC5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxQcm9jZXNzU2VudGluZWxIABIzCgdjb21tYW5kGAQgASgLMiAuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsQ29tbWFuZEgAEkgKEmdhcmJhZ2VfY29sbGVjdGlvbhgFIAEoCzIqLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbEdhcmJhZ2VDb2xsZWN0aW9uSAASPQoMdW5hdHRyaWJ1dGVkGAYgASgLMiUuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsVW5hdHRyaWJ1dGVkSABCBgoEd29yayJHChBFZGl0b3JTdGFsbFRpbWVyEjMKCGZ1bmN0aW9uGAEgASgLMiEuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsRnVuY3Rpb24iLgoYRWRpdG9yU3RhbGxQcm9jZXNzRmlsdGVyEhIKCnJwY19tZXRob2QYASABKAkiMAoaRWRpdG9yU3RhbGxQcm9jZXNzU2VudGluZWwSEgoKcnBjX21ldGhvZBgBIAEoCSJJChJFZGl0b3JTdGFsbENvbW1hbmQSMwoIZnVuY3Rpb24YASABKAsyIS5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxGdW5jdGlvbiIeChxFZGl0b3JTdGFsbEdhcmJhZ2VDb2xsZWN0aW9uIhkKF0VkaXRvclN0YWxsVW5hdHRyaWJ1dGVkIpsBChNFZGl0b3JTdGFsbEZ1bmN0aW9uEjcKBW5hbWVkGAEgASgLMiYuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsRnVuY3Rpb25OYW1lZEgAEj8KCWFub255bW91cxgCIAEoCzIqLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbEZ1bmN0aW9uQW5vbnltb3VzSABCCgoIZnVuY3Rpb24iKgoYRWRpdG9yU3RhbGxGdW5jdGlvbk5hbWVkEg4KBnN5bWJvbBgBIAEoCSIeChxFZGl0b3JTdGFsbEZ1bmN0aW9uQW5vbnltb3VzIlcKFVJlcG9ydGVkRWRpdG9yTGF0ZW5jeRItCgRraW5kGAEgASgOMh8uYWdlbnRyZXBsLnYxLkVkaXRvckxhdGVuY3lLaW5kEg8KB3NlY29uZHMYAiABKAEi+QEKFVJlcG9ydGVkRWRpdG9yU3RhcnR1cBI3CgltaWxlc3RvbmUYASABKA4yJC5hZ2VudHJlcGwudjEuRWRpdG9yU3RhcnR1cE1pbGVzdG9uZRI7CgdzcGF3bmVkGAIgASgLMiguYWdlbnRyZXBsLnYxLkVkaXRvclN0YXJ0dXBEYWVtb25TcGF3bmVkSAASOwoHcnVubmluZxgDIAEoCzIoLmFnZW50cmVwbC52MS5FZGl0b3JTdGFydHVwRGFlbW9uUnVubmluZ0gAEiMKG3NlY29uZHNfc2luY2VfcHJvY2Vzc19zdGFydBgEIAEoAUIICgZkYWVtb24iHAoaRWRpdG9yU3RhcnR1cERhZW1vblNwYXduZWQiHAoaRWRpdG9yU3RhcnR1cERhZW1vblJ1bm5pbmcikQEKF1JlcG9ydExhdGVuY2llc1Jlc3BvbnNlEjcKB3N1Y2Nlc3MYASABKAsyJC5hZ2VudHJlcGwudjEuUmVwb3J0TGF0ZW5jaWVzU3VjY2Vzc0gAEjMKBWVycm9yGAIgASgLMiIuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc0Vycm9ySABCCAoGcmVzdWx0IuYBChZSZXBvcnRMYXRlbmNpZXNTdWNjZXNzEjkKCHJlY29yZGVkGAEgASgLMiUuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc1JlY29yZGVkSAASRgoPcGFydGx5X3JlY29yZGVkGAIgASgLMisuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc1BhcnRseVJlY29yZGVkSAASPgoLbWV0cmljc19vZmYYAyABKAsyJy5hZ2VudHJlcGwudjEuUmVwb3J0TGF0ZW5jaWVzTWV0cmljc09mZkgAQgkKB291dGNvbWUiKwoXUmVwb3J0TGF0ZW5jaWVzUmVjb3JkZWQSEAoIcmVjb3JkZWQYASABKA0iVAodUmVwb3J0TGF0ZW5jaWVzUGFydGx5UmVjb3JkZWQSEAoIcmVjb3JkZWQYASABKA0SIQoZZHJvcHBlZF91bmtub3duX3dvcmtzcGFjZRgCIAEoDSIbChlSZXBvcnRMYXRlbmNpZXNNZXRyaWNzT2ZmInQKFFJlcG9ydExhdGVuY2llc0Vycm9yElMKFndvcmtzcGFjZV9yZWZfbWlzbWF0Y2gYASABKAsyMS5hZ2VudHJlcGwudjEuUmVwb3J0TGF0ZW5jaWVzV29ya3NwYWNlUmVmTWlzbWF0Y2hIAEIHCgVjYXVzZSJnCiNSZXBvcnRMYXRlbmNpZXNXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgx3b3Jrc3BhY2VfaWQYASABKAkSFAoMcmVwb3J0ZWRfZGlyGAIgASgJEhQKDHJlZ2lzdHJ5X2RpchgDIAEoCSr8AgoTUmVwb3J0ZWRMYXRlbmN5S2luZBIlCiFSRVBPUlRFRF9MQVRFTkNZX0tJTkRfVU5TUEVDSUZJRUQQABInCiNSRVBPUlRFRF9MQVRFTkNZX0tJTkRfU1dJVENIX1JFUEVBVBABEiYKIlJFUE9SVEVEX0xBVEVOQ1lfS0lORF9TV0lUQ0hfRklSU1QQAhIjCh9SRVBPUlRFRF9MQVRFTkNZX0tJTkRfUEFHRV9CT09UEAMSJQohUkVQT1JURURfTEFURU5DWV9LSU5EX1BST01QVF9FQ0hPEAQSJAogUkVQT1JURURfTEFURU5DWV9LSU5EX1BBR0VfU1RBTEwQBRImCiJSRVBPUlRFRF9MQVRFTkNZX0tJTkRfUkVMT0FEX0JMQU5LEAYSKAokUkVQT1JURURfTEFURU5DWV9LSU5EX1NXSVRDSF9TSURFQkFSEAcSKQolUkVQT1JURURfTEFURU5DWV9LSU5EX1ZJRVdFRF9ET1dOVElNRRAIKsoBChFFZGl0b3JMYXRlbmN5S2luZBIjCh9FRElUT1JfTEFURU5DWV9LSU5EX1VOU1BFQ0lGSUVEEAASHQoZRURJVE9SX0xBVEVOQ1lfS0lORF9TVEFMTBABEiQKIEVESVRPUl9MQVRFTkNZX0tJTkRfRUxJU1BfUkVMT0FEEAISIgoeRURJVE9SX0xBVEVOQ1lfS0lORF9JTlBVVF9XQUlUEAMSJwojRURJVE9SX0xBVEVOQ1lfS0lORF9WSUVXRURfUkVBVFRBQ0gQBCrgAQoWRWRpdG9yU3RhcnR1cE1pbGVzdG9uZRIoCiRFRElUT1JfU1RBUlRVUF9NSUxFU1RPTkVfVU5TUEVDSUZJRUQQABIhCh1FRElUT1JfU1RBUlRVUF9NSUxFU1RPTkVfSU5JVBABEioKJkVESVRPUl9TVEFSVFVQX01JTEVTVE9ORV9EQUVNT05fTElOS0VEEAISJgoiRURJVE9SX1NUQVJUVVBfTUlMRVNUT05FX0ZJUlNUX1RBQhADEiUKIUVESVRPUl9TVEFSVFVQX01JTEVTVE9ORV9BTExfVEFCUxAEQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfcmVwb3J0X2xhdGVuY2llcy5wcm90bxIMYWdlbnRyZXBsLnYxIoIBCg9SZXBvcnRlZExhdGVuY3kSLwoEa2luZBgBIAEoDjIhLmFnZW50cmVwbC52MS5SZXBvcnRlZExhdGVuY3lLaW5kEi0KCXdvcmtzcGFjZRgCIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSDwoHc2Vjb25kcxgDIAEoASK7AgoWUmVwb3J0TGF0ZW5jaWVzUmVxdWVzdBIwCglsYXRlbmNpZXMYASADKAsyHS5hZ2VudHJlcGwudjEuUmVwb3J0ZWRMYXRlbmN5EjsKDmVkaXRvcl9zdGFydHVwGAIgAygLMiMuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yU3RhcnR1cBI9ChBlZGl0b3JfbGF0ZW5jaWVzGAMgAygLMiMuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yTGF0ZW5jeRI4Cg1lZGl0b3Jfc3RhbGxzGAQgAygLMiEuYWdlbnRyZXBsLnYxLlJlcG9ydGVkRWRpdG9yU3RhbGwSOQoNZWRpdG9yX21lbW9yeRgFIAMoCzIiLmFnZW50cmVwbC52MS5SZXBvcnRlZEVkaXRvck1lbW9yeSJgChRSZXBvcnRlZEVkaXRvck1lbW9yeRITCgtjb2xsZWN0aW9ucxgBIAEoBBIaChJjb2xsZWN0aW9uX3NlY29uZHMYAiABKAESFwoPYWxsb2NhdGVkX2J5dGVzGAMgASgEIlkKE1JlcG9ydGVkRWRpdG9yU3RhbGwSDwoHc2Vjb25kcxgBIAEoARIxCgdjdWxwcml0GAIgASgLMiAuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsQ3VscHJpdCKTAwoSRWRpdG9yU3RhbGxDdWxwcml0Ei8KBXRpbWVyGAEgASgLMh4uYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsVGltZXJIABJACg5wcm9jZXNzX2ZpbHRlchgCIAEoCzImLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbFByb2Nlc3NGaWx0ZXJIABJEChBwcm9jZXNzX3NlbnRpbmVsGAMgASgLMiguYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsUHJvY2Vzc1NlbnRpbmVsSAASMwoHY29tbWFuZBgEIAEoCzIgLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbENvbW1hbmRIABJIChJnYXJiYWdlX2NvbGxlY3Rpb24YBSABKAsyKi5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxHYXJiYWdlQ29sbGVjdGlvbkgAEj0KDHVuYXR0cmlidXRlZBgGIAEoCzIlLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbFVuYXR0cmlidXRlZEgAQgYKBHdvcmsiRwoQRWRpdG9yU3RhbGxUaW1lchIzCghmdW5jdGlvbhgBIAEoCzIhLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbEZ1bmN0aW9uIi4KGEVkaXRvclN0YWxsUHJvY2Vzc0ZpbHRlchISCgpycGNfbWV0aG9kGAEgASgJIjAKGkVkaXRvclN0YWxsUHJvY2Vzc1NlbnRpbmVsEhIKCnJwY19tZXRob2QYASABKAkiSQoSRWRpdG9yU3RhbGxDb21tYW5kEjMKCGZ1bmN0aW9uGAEgASgLMiEuYWdlbnRyZXBsLnYxLkVkaXRvclN0YWxsRnVuY3Rpb24iHgocRWRpdG9yU3RhbGxHYXJiYWdlQ29sbGVjdGlvbiIZChdFZGl0b3JTdGFsbFVuYXR0cmlidXRlZCKbAQoTRWRpdG9yU3RhbGxGdW5jdGlvbhI3CgVuYW1lZBgBIAEoCzImLmFnZW50cmVwbC52MS5FZGl0b3JTdGFsbEZ1bmN0aW9uTmFtZWRIABI/Cglhbm9ueW1vdXMYAiABKAsyKi5hZ2VudHJlcGwudjEuRWRpdG9yU3RhbGxGdW5jdGlvbkFub255bW91c0gAQgoKCGZ1bmN0aW9uIioKGEVkaXRvclN0YWxsRnVuY3Rpb25OYW1lZBIOCgZzeW1ib2wYASABKAkiHgocRWRpdG9yU3RhbGxGdW5jdGlvbkFub255bW91cyJXChVSZXBvcnRlZEVkaXRvckxhdGVuY3kSLQoEa2luZBgBIAEoDjIfLmFnZW50cmVwbC52MS5FZGl0b3JMYXRlbmN5S2luZBIPCgdzZWNvbmRzGAIgASgBIvkBChVSZXBvcnRlZEVkaXRvclN0YXJ0dXASNwoJbWlsZXN0b25lGAEgASgOMiQuYWdlbnRyZXBsLnYxLkVkaXRvclN0YXJ0dXBNaWxlc3RvbmUSOwoHc3Bhd25lZBgCIAEoCzIoLmFnZW50cmVwbC52MS5FZGl0b3JTdGFydHVwRGFlbW9uU3Bhd25lZEgAEjsKB3J1bm5pbmcYAyABKAsyKC5hZ2VudHJlcGwudjEuRWRpdG9yU3RhcnR1cERhZW1vblJ1bm5pbmdIABIjChtzZWNvbmRzX3NpbmNlX3Byb2Nlc3Nfc3RhcnQYBCABKAFCCAoGZGFlbW9uIhwKGkVkaXRvclN0YXJ0dXBEYWVtb25TcGF3bmVkIhwKGkVkaXRvclN0YXJ0dXBEYWVtb25SdW5uaW5nIpEBChdSZXBvcnRMYXRlbmNpZXNSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc1N1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5SZXBvcnRMYXRlbmNpZXNFcnJvckgAQggKBnJlc3VsdCLmAQoWUmVwb3J0TGF0ZW5jaWVzU3VjY2VzcxI5CghyZWNvcmRlZBgBIAEoCzIlLmFnZW50cmVwbC52MS5SZXBvcnRMYXRlbmNpZXNSZWNvcmRlZEgAEkYKD3BhcnRseV9yZWNvcmRlZBgCIAEoCzIrLmFnZW50cmVwbC52MS5SZXBvcnRMYXRlbmNpZXNQYXJ0bHlSZWNvcmRlZEgAEj4KC21ldHJpY3Nfb2ZmGAMgASgLMicuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc01ldHJpY3NPZmZIAEIJCgdvdXRjb21lIisKF1JlcG9ydExhdGVuY2llc1JlY29yZGVkEhAKCHJlY29yZGVkGAEgASgNIlQKHVJlcG9ydExhdGVuY2llc1BhcnRseVJlY29yZGVkEhAKCHJlY29yZGVkGAEgASgNEiEKGWRyb3BwZWRfdW5rbm93bl93b3Jrc3BhY2UYAiABKA0iGwoZUmVwb3J0TGF0ZW5jaWVzTWV0cmljc09mZiJ0ChRSZXBvcnRMYXRlbmNpZXNFcnJvchJTChZ3b3Jrc3BhY2VfcmVmX21pc21hdGNoGAEgASgLMjEuYWdlbnRyZXBsLnYxLlJlcG9ydExhdGVuY2llc1dvcmtzcGFjZVJlZk1pc21hdGNoSABCBwoFY2F1c2UiZwojUmVwb3J0TGF0ZW5jaWVzV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMd29ya3NwYWNlX2lkGAEgASgJEhQKDHJlcG9ydGVkX2RpchgCIAEoCRIUCgxyZWdpc3RyeV9kaXIYAyABKAkq/AIKE1JlcG9ydGVkTGF0ZW5jeUtpbmQSJQohUkVQT1JURURfTEFURU5DWV9LSU5EX1VOU1BFQ0lGSUVEEAASJwojUkVQT1JURURfTEFURU5DWV9LSU5EX1NXSVRDSF9SRVBFQVQQARImCiJSRVBPUlRFRF9MQVRFTkNZX0tJTkRfU1dJVENIX0ZJUlNUEAISIwofUkVQT1JURURfTEFURU5DWV9LSU5EX1BBR0VfQk9PVBADEiUKIVJFUE9SVEVEX0xBVEVOQ1lfS0lORF9QUk9NUFRfRUNITxAEEiQKIFJFUE9SVEVEX0xBVEVOQ1lfS0lORF9QQUdFX1NUQUxMEAUSJgoiUkVQT1JURURfTEFURU5DWV9LSU5EX1JFTE9BRF9CTEFOSxAGEigKJFJFUE9SVEVEX0xBVEVOQ1lfS0lORF9TV0lUQ0hfU0lERUJBUhAHEikKJVJFUE9SVEVEX0xBVEVOQ1lfS0lORF9WSUVXRURfRE9XTlRJTUUQCCrKAQoRRWRpdG9yTGF0ZW5jeUtpbmQSIwofRURJVE9SX0xBVEVOQ1lfS0lORF9VTlNQRUNJRklFRBAAEh0KGUVESVRPUl9MQVRFTkNZX0tJTkRfU1RBTEwQARIkCiBFRElUT1JfTEFURU5DWV9LSU5EX0VMSVNQX1JFTE9BRBACEiIKHkVESVRPUl9MQVRFTkNZX0tJTkRfSU5QVVRfV0FJVBADEicKI0VESVRPUl9MQVRFTkNZX0tJTkRfVklFV0VEX1JFQVRUQUNIEAQq4AEKFkVkaXRvclN0YXJ0dXBNaWxlc3RvbmUSKAokRURJVE9SX1NUQVJUVVBfTUlMRVNUT05FX1VOU1BFQ0lGSUVEEAASIQodRURJVE9SX1NUQVJUVVBfTUlMRVNUT05FX0lOSVQQARIqCiZFRElUT1JfU1RBUlRVUF9NSUxFU1RPTkVfREFFTU9OX0xJTktFRBACEiYKIkVESVRPUl9TVEFSVFVQX01JTEVTVE9ORV9GSVJTVF9UQUIQAxIlCiFFRElUT1JfU1RBUlRVUF9NSUxFU1RPTkVfQUxMX1RBQlMQBEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * One finished interaction.
@@ -113,6 +113,16 @@ export type ReportLatenciesRequest = Message<"agentrepl.v1.ReportLatenciesReques
    * @generated from field: repeated agentrepl.v1.ReportedEditorStall editor_stalls = 4;
    */
   editorStalls: ReportedEditorStall[];
+
+  /**
+   * The editor's garbage collections and allocation, one entry per window
+   * the editor closed since its last acknowledged report, oldest first. Sent
+   * by Emacs only, and kept and sent again with the next batch until a report
+   * is acknowledged, as `latencies' are, so a window is counted once.
+   *
+   * @generated from field: repeated agentrepl.v1.ReportedEditorMemory editor_memory = 5;
+   */
+  editorMemory: ReportedEditorMemory[];
 };
 
 /**
@@ -121,6 +131,57 @@ export type ReportLatenciesRequest = Message<"agentrepl.v1.ReportLatenciesReques
  */
 export const ReportLatenciesRequestSchema: GenMessage<ReportLatenciesRequest> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_report_latencies, 1);
+
+/**
+ * One window of the editor's memory work: the garbage collections that ran in
+ * it, how long they took together, and the bytes the editor allocated in it.
+ * The editor closes a window every minute (its `elisp.alloc.minute' record
+ * states the same figures). The daemon adds each window to the
+ * `agentrepl_editor_gc_collections_total',
+ * `agentrepl_editor_gc_seconds_total' and
+ * `agentrepl_editor_allocated_bytes_total' counters, so a collection's mean
+ * length over any range is the seconds counter's increase over the
+ * collections counter's. Every figure covers this window alone, never a
+ * running total, so a restarted editor never counts anything twice.
+ *
+ * @generated from message agentrepl.v1.ReportedEditorMemory
+ */
+export type ReportedEditorMemory = Message<"agentrepl.v1.ReportedEditorMemory"> & {
+  /**
+   * The garbage collections that ran in the window, each whole: the growth of
+   * Emacs's `gcs-done' across it.
+   *
+   * @generated from field: uint64 collections = 1;
+   */
+  collections: bigint;
+
+  /**
+   * The seconds those collections took together: the growth of Emacs's
+   * `gc-elapsed' across the window. Finite and not negative; anything else is
+   * InvalidArgument.
+   *
+   * @generated from field: double collection_seconds = 2;
+   */
+  collectionSeconds: number;
+
+  /**
+   * The bytes the editor allocated in the window, weighed from its allocation
+   * counters by the size each counted object takes on a 64-bit build (a cons
+   * or a float 16 bytes, a vector cell 8, a symbol 48, a string header 32, an
+   * interval 56, a string character 1). An estimate of the same scale as the
+   * collector's own accounting, not an exact byte count.
+   *
+   * @generated from field: uint64 allocated_bytes = 3;
+   */
+  allocatedBytes: bigint;
+};
+
+/**
+ * Describes the message agentrepl.v1.ReportedEditorMemory.
+ * Use `create(ReportedEditorMemorySchema)` to create a new message.
+ */
+export const ReportedEditorMemorySchema: GenMessage<ReportedEditorMemory> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 2);
 
 /**
  * One stall of the editor's command loop: how late the editor's steady
@@ -154,7 +215,7 @@ export type ReportedEditorStall = Message<"agentrepl.v1.ReportedEditorStall"> & 
  * Use `create(ReportedEditorStallSchema)` to create a new message.
  */
 export const ReportedEditorStallSchema: GenMessage<ReportedEditorStall> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 2);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 3);
 
 /**
  * The work that held the editor's command loop longest across one stall.
@@ -232,7 +293,7 @@ export type EditorStallCulprit = Message<"agentrepl.v1.EditorStallCulprit"> & {
  * Use `create(EditorStallCulpritSchema)` to create a new message.
  */
 export const EditorStallCulpritSchema: GenMessage<EditorStallCulprit> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 3);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 4);
 
 /**
  * A timer held the loop.
@@ -253,7 +314,7 @@ export type EditorStallTimer = Message<"agentrepl.v1.EditorStallTimer"> & {
  * Use `create(EditorStallTimerSchema)` to create a new message.
  */
 export const EditorStallTimerSchema: GenMessage<EditorStallTimer> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 4);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 5);
 
 /**
  * A daemon connection's filter held the loop.
@@ -276,7 +337,7 @@ export type EditorStallProcessFilter = Message<"agentrepl.v1.EditorStallProcessF
  * Use `create(EditorStallProcessFilterSchema)` to create a new message.
  */
 export const EditorStallProcessFilterSchema: GenMessage<EditorStallProcessFilter> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 5);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 6);
 
 /**
  * A daemon connection's sentinel held the loop.
@@ -298,7 +359,7 @@ export type EditorStallProcessSentinel = Message<"agentrepl.v1.EditorStallProces
  * Use `create(EditorStallProcessSentinelSchema)` to create a new message.
  */
 export const EditorStallProcessSentinelSchema: GenMessage<EditorStallProcessSentinel> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 6);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 7);
 
 /**
  * A command held the loop.
@@ -319,7 +380,7 @@ export type EditorStallCommand = Message<"agentrepl.v1.EditorStallCommand"> & {
  * Use `create(EditorStallCommandSchema)` to create a new message.
  */
 export const EditorStallCommandSchema: GenMessage<EditorStallCommand> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 7);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 8);
 
 /**
  * The garbage collector ran longer than any timed work. DELIBERATELY EMPTY:
@@ -335,7 +396,7 @@ export type EditorStallGarbageCollection = Message<"agentrepl.v1.EditorStallGarb
  * Use `create(EditorStallGarbageCollectionSchema)` to create a new message.
  */
 export const EditorStallGarbageCollectionSchema: GenMessage<EditorStallGarbageCollection> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 8);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 9);
 
 /**
  * Nothing the editor times ran as long as the stall's untimed remainder.
@@ -351,7 +412,7 @@ export type EditorStallUnattributed = Message<"agentrepl.v1.EditorStallUnattribu
  * Use `create(EditorStallUnattributedSchema)` to create a new message.
  */
 export const EditorStallUnattributedSchema: GenMessage<EditorStallUnattributed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 9);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 10);
 
 /**
  * The function a timer or a command ran.
@@ -389,7 +450,7 @@ export type EditorStallFunction = Message<"agentrepl.v1.EditorStallFunction"> & 
  * Use `create(EditorStallFunctionSchema)` to create a new message.
  */
 export const EditorStallFunctionSchema: GenMessage<EditorStallFunction> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 10);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 11);
 
 /**
  * A function named by a symbol.
@@ -413,7 +474,7 @@ export type EditorStallFunctionNamed = Message<"agentrepl.v1.EditorStallFunction
  * Use `create(EditorStallFunctionNamedSchema)` to create a new message.
  */
 export const EditorStallFunctionNamedSchema: GenMessage<EditorStallFunctionNamed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 11);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 12);
 
 /**
  * A closure or another function with no name. DELIBERATELY EMPTY: the arm
@@ -429,7 +490,7 @@ export type EditorStallFunctionAnonymous = Message<"agentrepl.v1.EditorStallFunc
  * Use `create(EditorStallFunctionAnonymousSchema)` to create a new message.
  */
 export const EditorStallFunctionAnonymousSchema: GenMessage<EditorStallFunctionAnonymous> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 12);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 13);
 
 /**
  * One finished editor-wide interaction.
@@ -459,7 +520,7 @@ export type ReportedEditorLatency = Message<"agentrepl.v1.ReportedEditorLatency"
  * Use `create(ReportedEditorLatencySchema)` to create a new message.
  */
 export const ReportedEditorLatencySchema: GenMessage<ReportedEditorLatency> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 13);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 14);
 
 /**
  * One milestone of the editor's startup, timed by the editor from its own
@@ -515,7 +576,7 @@ export type ReportedEditorStartup = Message<"agentrepl.v1.ReportedEditorStartup"
  * Use `create(ReportedEditorStartupSchema)` to create a new message.
  */
 export const ReportedEditorStartupSchema: GenMessage<ReportedEditorStartup> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 14);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 15);
 
 /**
  * The editor found no daemon serving and started one, so its startup
@@ -531,7 +592,7 @@ export type EditorStartupDaemonSpawned = Message<"agentrepl.v1.EditorStartupDaem
  * Use `create(EditorStartupDaemonSpawnedSchema)` to create a new message.
  */
 export const EditorStartupDaemonSpawnedSchema: GenMessage<EditorStartupDaemonSpawned> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 15);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 16);
 
 /**
  * The editor linked to a daemon that was already serving. DELIBERATELY
@@ -547,7 +608,7 @@ export type EditorStartupDaemonRunning = Message<"agentrepl.v1.EditorStartupDaem
  * Use `create(EditorStartupDaemonRunningSchema)` to create a new message.
  */
 export const EditorStartupDaemonRunningSchema: GenMessage<EditorStartupDaemonRunning> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 16);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 17);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -578,7 +639,7 @@ export type ReportLatenciesResponse = Message<"agentrepl.v1.ReportLatenciesRespo
  * Use `create(ReportLatenciesResponseSchema)` to create a new message.
  */
 export const ReportLatenciesResponseSchema: GenMessage<ReportLatenciesResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 17);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 18);
 
 /**
  * The report was received: the client drops the batch. Which of the arms is
@@ -626,7 +687,7 @@ export type ReportLatenciesSuccess = Message<"agentrepl.v1.ReportLatenciesSucces
  * Use `create(ReportLatenciesSuccessSchema)` to create a new message.
  */
 export const ReportLatenciesSuccessSchema: GenMessage<ReportLatenciesSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 18);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 19);
 
 /**
  * Every latency in the batch was recorded.
@@ -650,7 +711,7 @@ export type ReportLatenciesRecorded = Message<"agentrepl.v1.ReportLatenciesRecor
  * Use `create(ReportLatenciesRecordedSchema)` to create a new message.
  */
 export const ReportLatenciesRecordedSchema: GenMessage<ReportLatenciesRecorded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 19);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 20);
 
 /**
  * Part of the batch named workspaces the daemon's registry no longer holds:
@@ -681,7 +742,7 @@ export type ReportLatenciesPartlyRecorded = Message<"agentrepl.v1.ReportLatencie
  * Use `create(ReportLatenciesPartlyRecordedSchema)` to create a new message.
  */
 export const ReportLatenciesPartlyRecordedSchema: GenMessage<ReportLatenciesPartlyRecorded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 20);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 21);
 
 /**
  * The daemon was started without a metrics root, so it records no metrics.
@@ -698,7 +759,7 @@ export type ReportLatenciesMetricsOff = Message<"agentrepl.v1.ReportLatenciesMet
  * Use `create(ReportLatenciesMetricsOffSchema)` to create a new message.
  */
 export const ReportLatenciesMetricsOffSchema: GenMessage<ReportLatenciesMetricsOff> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 21);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 22);
 
 /**
  * The daemon's refusals. Validation failures (an unspecified kind, an unset
@@ -731,7 +792,7 @@ export type ReportLatenciesError = Message<"agentrepl.v1.ReportLatenciesError"> 
  * Use `create(ReportLatenciesErrorSchema)` to create a new message.
  */
 export const ReportLatenciesErrorSchema: GenMessage<ReportLatenciesError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 22);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 23);
 
 /**
  * A ref in the batch named a known workspace id with the wrong dir.
@@ -766,7 +827,7 @@ export type ReportLatenciesWorkspaceRefMismatch = Message<"agentrepl.v1.ReportLa
  * Use `create(ReportLatenciesWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const ReportLatenciesWorkspaceRefMismatchSchema: GenMessage<ReportLatenciesWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 23);
+  messageDesc(file_agentrepl_v1_endpoint_report_latencies, 24);
 
 /**
  * Which interaction a reported latency measured. Each value names one entry

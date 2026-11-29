@@ -384,7 +384,12 @@ type ReportLatenciesRequest struct {
 	// report, oldest first, each with the work that held the loop. Sent by
 	// Emacs only, and kept and sent again with the next batch until a report is
 	// acknowledged, as `latencies' are.
-	EditorStalls  []*ReportedEditorStall `protobuf:"bytes,4,rep,name=editor_stalls,json=editorStalls,proto3" json:"editor_stalls,omitempty"`
+	EditorStalls []*ReportedEditorStall `protobuf:"bytes,4,rep,name=editor_stalls,json=editorStalls,proto3" json:"editor_stalls,omitempty"`
+	// The editor's garbage collections and allocation, one entry per window
+	// the editor closed since its last acknowledged report, oldest first. Sent
+	// by Emacs only, and kept and sent again with the next batch until a report
+	// is acknowledged, as `latencies' are, so a window is counted once.
+	EditorMemory  []*ReportedEditorMemory `protobuf:"bytes,5,rep,name=editor_memory,json=editorMemory,proto3" json:"editor_memory,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -447,6 +452,93 @@ func (x *ReportLatenciesRequest) GetEditorStalls() []*ReportedEditorStall {
 	return nil
 }
 
+func (x *ReportLatenciesRequest) GetEditorMemory() []*ReportedEditorMemory {
+	if x != nil {
+		return x.EditorMemory
+	}
+	return nil
+}
+
+// One window of the editor's memory work: the garbage collections that ran in
+// it, how long they took together, and the bytes the editor allocated in it.
+// The editor closes a window every minute (its `elisp.alloc.minute' record
+// states the same figures). The daemon adds each window to the
+// `agentrepl_editor_gc_collections_total',
+// `agentrepl_editor_gc_seconds_total' and
+// `agentrepl_editor_allocated_bytes_total' counters, so a collection's mean
+// length over any range is the seconds counter's increase over the
+// collections counter's. Every figure covers this window alone, never a
+// running total, so a restarted editor never counts anything twice.
+type ReportedEditorMemory struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The garbage collections that ran in the window, each whole: the growth of
+	// Emacs's `gcs-done' across it.
+	Collections uint64 `protobuf:"varint,1,opt,name=collections,proto3" json:"collections,omitempty"`
+	// The seconds those collections took together: the growth of Emacs's
+	// `gc-elapsed' across the window. Finite and not negative; anything else is
+	// InvalidArgument.
+	CollectionSeconds float64 `protobuf:"fixed64,2,opt,name=collection_seconds,json=collectionSeconds,proto3" json:"collection_seconds,omitempty"`
+	// The bytes the editor allocated in the window, weighed from its allocation
+	// counters by the size each counted object takes on a 64-bit build (a cons
+	// or a float 16 bytes, a vector cell 8, a symbol 48, a string header 32, an
+	// interval 56, a string character 1). An estimate of the same scale as the
+	// collector's own accounting, not an exact byte count.
+	AllocatedBytes uint64 `protobuf:"varint,3,opt,name=allocated_bytes,json=allocatedBytes,proto3" json:"allocated_bytes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ReportedEditorMemory) Reset() {
+	*x = ReportedEditorMemory{}
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportedEditorMemory) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportedEditorMemory) ProtoMessage() {}
+
+func (x *ReportedEditorMemory) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportedEditorMemory.ProtoReflect.Descriptor instead.
+func (*ReportedEditorMemory) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportedEditorMemory) GetCollections() uint64 {
+	if x != nil {
+		return x.Collections
+	}
+	return 0
+}
+
+func (x *ReportedEditorMemory) GetCollectionSeconds() float64 {
+	if x != nil {
+		return x.CollectionSeconds
+	}
+	return 0
+}
+
+func (x *ReportedEditorMemory) GetAllocatedBytes() uint64 {
+	if x != nil {
+		return x.AllocatedBytes
+	}
+	return 0
+}
+
 // One stall of the editor's command loop: how late the editor's steady
 // sampling timer ran, when it ran at least the vocabulary's detection floor
 // late, and which work held the loop meanwhile. The daemon records the
@@ -466,7 +558,7 @@ type ReportedEditorStall struct {
 
 func (x *ReportedEditorStall) Reset() {
 	*x = ReportedEditorStall{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +570,7 @@ func (x *ReportedEditorStall) String() string {
 func (*ReportedEditorStall) ProtoMessage() {}
 
 func (x *ReportedEditorStall) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +583,7 @@ func (x *ReportedEditorStall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportedEditorStall.ProtoReflect.Descriptor instead.
 func (*ReportedEditorStall) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{2}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ReportedEditorStall) GetSeconds() float64 {
@@ -536,7 +628,7 @@ type EditorStallCulprit struct {
 
 func (x *EditorStallCulprit) Reset() {
 	*x = EditorStallCulprit{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -548,7 +640,7 @@ func (x *EditorStallCulprit) String() string {
 func (*EditorStallCulprit) ProtoMessage() {}
 
 func (x *EditorStallCulprit) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -561,7 +653,7 @@ func (x *EditorStallCulprit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallCulprit.ProtoReflect.Descriptor instead.
 func (*EditorStallCulprit) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{3}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *EditorStallCulprit) GetWork() isEditorStallCulprit_Work {
@@ -683,7 +775,7 @@ type EditorStallTimer struct {
 
 func (x *EditorStallTimer) Reset() {
 	*x = EditorStallTimer{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +787,7 @@ func (x *EditorStallTimer) String() string {
 func (*EditorStallTimer) ProtoMessage() {}
 
 func (x *EditorStallTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +800,7 @@ func (x *EditorStallTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallTimer.ProtoReflect.Descriptor instead.
 func (*EditorStallTimer) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *EditorStallTimer) GetFunction() *EditorStallFunction {
@@ -731,7 +823,7 @@ type EditorStallProcessFilter struct {
 
 func (x *EditorStallProcessFilter) Reset() {
 	*x = EditorStallProcessFilter{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +835,7 @@ func (x *EditorStallProcessFilter) String() string {
 func (*EditorStallProcessFilter) ProtoMessage() {}
 
 func (x *EditorStallProcessFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +848,7 @@ func (x *EditorStallProcessFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallProcessFilter.ProtoReflect.Descriptor instead.
 func (*EditorStallProcessFilter) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EditorStallProcessFilter) GetRpcMethod() string {
@@ -778,7 +870,7 @@ type EditorStallProcessSentinel struct {
 
 func (x *EditorStallProcessSentinel) Reset() {
 	*x = EditorStallProcessSentinel{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +882,7 @@ func (x *EditorStallProcessSentinel) String() string {
 func (*EditorStallProcessSentinel) ProtoMessage() {}
 
 func (x *EditorStallProcessSentinel) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +895,7 @@ func (x *EditorStallProcessSentinel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallProcessSentinel.ProtoReflect.Descriptor instead.
 func (*EditorStallProcessSentinel) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EditorStallProcessSentinel) GetRpcMethod() string {
@@ -824,7 +916,7 @@ type EditorStallCommand struct {
 
 func (x *EditorStallCommand) Reset() {
 	*x = EditorStallCommand{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -836,7 +928,7 @@ func (x *EditorStallCommand) String() string {
 func (*EditorStallCommand) ProtoMessage() {}
 
 func (x *EditorStallCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -849,7 +941,7 @@ func (x *EditorStallCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallCommand.ProtoReflect.Descriptor instead.
 func (*EditorStallCommand) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EditorStallCommand) GetFunction() *EditorStallFunction {
@@ -869,7 +961,7 @@ type EditorStallGarbageCollection struct {
 
 func (x *EditorStallGarbageCollection) Reset() {
 	*x = EditorStallGarbageCollection{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +973,7 @@ func (x *EditorStallGarbageCollection) String() string {
 func (*EditorStallGarbageCollection) ProtoMessage() {}
 
 func (x *EditorStallGarbageCollection) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +986,7 @@ func (x *EditorStallGarbageCollection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallGarbageCollection.ProtoReflect.Descriptor instead.
 func (*EditorStallGarbageCollection) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{9}
 }
 
 // Nothing the editor times ran as long as the stall's untimed remainder.
@@ -907,7 +999,7 @@ type EditorStallUnattributed struct {
 
 func (x *EditorStallUnattributed) Reset() {
 	*x = EditorStallUnattributed{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +1011,7 @@ func (x *EditorStallUnattributed) String() string {
 func (*EditorStallUnattributed) ProtoMessage() {}
 
 func (x *EditorStallUnattributed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +1024,7 @@ func (x *EditorStallUnattributed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallUnattributed.ProtoReflect.Descriptor instead.
 func (*EditorStallUnattributed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{10}
 }
 
 // The function a timer or a command ran.
@@ -952,7 +1044,7 @@ type EditorStallFunction struct {
 
 func (x *EditorStallFunction) Reset() {
 	*x = EditorStallFunction{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1056,7 @@ func (x *EditorStallFunction) String() string {
 func (*EditorStallFunction) ProtoMessage() {}
 
 func (x *EditorStallFunction) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1069,7 @@ func (x *EditorStallFunction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallFunction.ProtoReflect.Descriptor instead.
 func (*EditorStallFunction) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EditorStallFunction) GetFunction() isEditorStallFunction_Function {
@@ -1037,7 +1129,7 @@ type EditorStallFunctionNamed struct {
 
 func (x *EditorStallFunctionNamed) Reset() {
 	*x = EditorStallFunctionNamed{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1049,7 +1141,7 @@ func (x *EditorStallFunctionNamed) String() string {
 func (*EditorStallFunctionNamed) ProtoMessage() {}
 
 func (x *EditorStallFunctionNamed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1062,7 +1154,7 @@ func (x *EditorStallFunctionNamed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallFunctionNamed.ProtoReflect.Descriptor instead.
 func (*EditorStallFunctionNamed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EditorStallFunctionNamed) GetSymbol() string {
@@ -1082,7 +1174,7 @@ type EditorStallFunctionAnonymous struct {
 
 func (x *EditorStallFunctionAnonymous) Reset() {
 	*x = EditorStallFunctionAnonymous{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1186,7 @@ func (x *EditorStallFunctionAnonymous) String() string {
 func (*EditorStallFunctionAnonymous) ProtoMessage() {}
 
 func (x *EditorStallFunctionAnonymous) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1199,7 @@ func (x *EditorStallFunctionAnonymous) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStallFunctionAnonymous.ProtoReflect.Descriptor instead.
 func (*EditorStallFunctionAnonymous) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{13}
 }
 
 // One finished editor-wide interaction.
@@ -1125,7 +1217,7 @@ type ReportedEditorLatency struct {
 
 func (x *ReportedEditorLatency) Reset() {
 	*x = ReportedEditorLatency{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +1229,7 @@ func (x *ReportedEditorLatency) String() string {
 func (*ReportedEditorLatency) ProtoMessage() {}
 
 func (x *ReportedEditorLatency) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +1242,7 @@ func (x *ReportedEditorLatency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportedEditorLatency.ProtoReflect.Descriptor instead.
 func (*ReportedEditorLatency) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReportedEditorLatency) GetKind() EditorLatencyKind {
@@ -1196,7 +1288,7 @@ type ReportedEditorStartup struct {
 
 func (x *ReportedEditorStartup) Reset() {
 	*x = ReportedEditorStartup{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1208,7 +1300,7 @@ func (x *ReportedEditorStartup) String() string {
 func (*ReportedEditorStartup) ProtoMessage() {}
 
 func (x *ReportedEditorStartup) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1221,7 +1313,7 @@ func (x *ReportedEditorStartup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportedEditorStartup.ProtoReflect.Descriptor instead.
 func (*ReportedEditorStartup) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReportedEditorStartup) GetMilestone() EditorStartupMilestone {
@@ -1289,7 +1381,7 @@ type EditorStartupDaemonSpawned struct {
 
 func (x *EditorStartupDaemonSpawned) Reset() {
 	*x = EditorStartupDaemonSpawned{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1393,7 @@ func (x *EditorStartupDaemonSpawned) String() string {
 func (*EditorStartupDaemonSpawned) ProtoMessage() {}
 
 func (x *EditorStartupDaemonSpawned) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1406,7 @@ func (x *EditorStartupDaemonSpawned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStartupDaemonSpawned.ProtoReflect.Descriptor instead.
 func (*EditorStartupDaemonSpawned) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{16}
 }
 
 // The editor linked to a daemon that was already serving. DELIBERATELY
@@ -1327,7 +1419,7 @@ type EditorStartupDaemonRunning struct {
 
 func (x *EditorStartupDaemonRunning) Reset() {
 	*x = EditorStartupDaemonRunning{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1431,7 @@ func (x *EditorStartupDaemonRunning) String() string {
 func (*EditorStartupDaemonRunning) ProtoMessage() {}
 
 func (x *EditorStartupDaemonRunning) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1444,7 @@ func (x *EditorStartupDaemonRunning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditorStartupDaemonRunning.ProtoReflect.Descriptor instead.
 func (*EditorStartupDaemonRunning) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{17}
 }
 
 // THE ARM IS THE OUTCOME.
@@ -1369,7 +1461,7 @@ type ReportLatenciesResponse struct {
 
 func (x *ReportLatenciesResponse) Reset() {
 	*x = ReportLatenciesResponse{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1381,7 +1473,7 @@ func (x *ReportLatenciesResponse) String() string {
 func (*ReportLatenciesResponse) ProtoMessage() {}
 
 func (x *ReportLatenciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1394,7 +1486,7 @@ func (x *ReportLatenciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesResponse.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReportLatenciesResponse) GetResult() isReportLatenciesResponse_Result {
@@ -1457,7 +1549,7 @@ type ReportLatenciesSuccess struct {
 
 func (x *ReportLatenciesSuccess) Reset() {
 	*x = ReportLatenciesSuccess{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1469,7 +1561,7 @@ func (x *ReportLatenciesSuccess) String() string {
 func (*ReportLatenciesSuccess) ProtoMessage() {}
 
 func (x *ReportLatenciesSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1482,7 +1574,7 @@ func (x *ReportLatenciesSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesSuccess.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReportLatenciesSuccess) GetOutcome() isReportLatenciesSuccess_Outcome {
@@ -1559,7 +1651,7 @@ type ReportLatenciesRecorded struct {
 
 func (x *ReportLatenciesRecorded) Reset() {
 	*x = ReportLatenciesRecorded{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +1663,7 @@ func (x *ReportLatenciesRecorded) String() string {
 func (*ReportLatenciesRecorded) ProtoMessage() {}
 
 func (x *ReportLatenciesRecorded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +1676,7 @@ func (x *ReportLatenciesRecorded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesRecorded.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesRecorded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReportLatenciesRecorded) GetRecorded() uint32 {
@@ -1610,7 +1702,7 @@ type ReportLatenciesPartlyRecorded struct {
 
 func (x *ReportLatenciesPartlyRecorded) Reset() {
 	*x = ReportLatenciesPartlyRecorded{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1622,7 +1714,7 @@ func (x *ReportLatenciesPartlyRecorded) String() string {
 func (*ReportLatenciesPartlyRecorded) ProtoMessage() {}
 
 func (x *ReportLatenciesPartlyRecorded) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1635,7 +1727,7 @@ func (x *ReportLatenciesPartlyRecorded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesPartlyRecorded.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesPartlyRecorded) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReportLatenciesPartlyRecorded) GetRecorded() uint32 {
@@ -1663,7 +1755,7 @@ type ReportLatenciesMetricsOff struct {
 
 func (x *ReportLatenciesMetricsOff) Reset() {
 	*x = ReportLatenciesMetricsOff{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1767,7 @@ func (x *ReportLatenciesMetricsOff) String() string {
 func (*ReportLatenciesMetricsOff) ProtoMessage() {}
 
 func (x *ReportLatenciesMetricsOff) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1780,7 @@ func (x *ReportLatenciesMetricsOff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesMetricsOff.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesMetricsOff) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{21}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{22}
 }
 
 // The daemon's refusals. Validation failures (an unspecified kind, an unset
@@ -1709,7 +1801,7 @@ type ReportLatenciesError struct {
 
 func (x *ReportLatenciesError) Reset() {
 	*x = ReportLatenciesError{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +1813,7 @@ func (x *ReportLatenciesError) String() string {
 func (*ReportLatenciesError) ProtoMessage() {}
 
 func (x *ReportLatenciesError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +1826,7 @@ func (x *ReportLatenciesError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportLatenciesError.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{22}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReportLatenciesError) GetCause() isReportLatenciesError_Cause {
@@ -1780,7 +1872,7 @@ type ReportLatenciesWorkspaceRefMismatch struct {
 
 func (x *ReportLatenciesWorkspaceRefMismatch) Reset() {
 	*x = ReportLatenciesWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1884,7 @@ func (x *ReportLatenciesWorkspaceRefMismatch) String() string {
 func (*ReportLatenciesWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *ReportLatenciesWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1897,7 @@ func (x *ReportLatenciesWorkspaceRefMismatch) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ReportLatenciesWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*ReportLatenciesWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{23}
+	return file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ReportLatenciesWorkspaceRefMismatch) GetWorkspaceId() string {
@@ -1837,12 +1929,17 @@ const file_agentrepl_v1_endpoint_report_latencies_proto_rawDesc = "" +
 	"\x0fReportedLatency\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.agentrepl.v1.ReportedLatencyKindR\x04kind\x128\n" +
 	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12\x18\n" +
-	"\aseconds\x18\x03 \x01(\x01R\aseconds\"\xb9\x02\n" +
+	"\aseconds\x18\x03 \x01(\x01R\aseconds\"\x82\x03\n" +
 	"\x16ReportLatenciesRequest\x12;\n" +
 	"\tlatencies\x18\x01 \x03(\v2\x1d.agentrepl.v1.ReportedLatencyR\tlatencies\x12J\n" +
 	"\x0eeditor_startup\x18\x02 \x03(\v2#.agentrepl.v1.ReportedEditorStartupR\reditorStartup\x12N\n" +
 	"\x10editor_latencies\x18\x03 \x03(\v2#.agentrepl.v1.ReportedEditorLatencyR\x0feditorLatencies\x12F\n" +
-	"\reditor_stalls\x18\x04 \x03(\v2!.agentrepl.v1.ReportedEditorStallR\feditorStalls\"k\n" +
+	"\reditor_stalls\x18\x04 \x03(\v2!.agentrepl.v1.ReportedEditorStallR\feditorStalls\x12G\n" +
+	"\reditor_memory\x18\x05 \x03(\v2\".agentrepl.v1.ReportedEditorMemoryR\feditorMemory\"\x90\x01\n" +
+	"\x14ReportedEditorMemory\x12 \n" +
+	"\vcollections\x18\x01 \x01(\x04R\vcollections\x12-\n" +
+	"\x12collection_seconds\x18\x02 \x01(\x01R\x11collectionSeconds\x12'\n" +
+	"\x0fallocated_bytes\x18\x03 \x01(\x04R\x0eallocatedBytes\"k\n" +
 	"\x13ReportedEditorStall\x12\x18\n" +
 	"\aseconds\x18\x01 \x01(\x01R\aseconds\x12:\n" +
 	"\aculprit\x18\x02 \x01(\v2 .agentrepl.v1.EditorStallCulpritR\aculprit\"\xe4\x03\n" +
@@ -1944,70 +2041,72 @@ func file_agentrepl_v1_endpoint_report_latencies_proto_rawDescGZIP() []byte {
 }
 
 var file_agentrepl_v1_endpoint_report_latencies_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_agentrepl_v1_endpoint_report_latencies_proto_goTypes = []any{
 	(ReportedLatencyKind)(0),                    // 0: agentrepl.v1.ReportedLatencyKind
 	(EditorLatencyKind)(0),                      // 1: agentrepl.v1.EditorLatencyKind
 	(EditorStartupMilestone)(0),                 // 2: agentrepl.v1.EditorStartupMilestone
 	(*ReportedLatency)(nil),                     // 3: agentrepl.v1.ReportedLatency
 	(*ReportLatenciesRequest)(nil),              // 4: agentrepl.v1.ReportLatenciesRequest
-	(*ReportedEditorStall)(nil),                 // 5: agentrepl.v1.ReportedEditorStall
-	(*EditorStallCulprit)(nil),                  // 6: agentrepl.v1.EditorStallCulprit
-	(*EditorStallTimer)(nil),                    // 7: agentrepl.v1.EditorStallTimer
-	(*EditorStallProcessFilter)(nil),            // 8: agentrepl.v1.EditorStallProcessFilter
-	(*EditorStallProcessSentinel)(nil),          // 9: agentrepl.v1.EditorStallProcessSentinel
-	(*EditorStallCommand)(nil),                  // 10: agentrepl.v1.EditorStallCommand
-	(*EditorStallGarbageCollection)(nil),        // 11: agentrepl.v1.EditorStallGarbageCollection
-	(*EditorStallUnattributed)(nil),             // 12: agentrepl.v1.EditorStallUnattributed
-	(*EditorStallFunction)(nil),                 // 13: agentrepl.v1.EditorStallFunction
-	(*EditorStallFunctionNamed)(nil),            // 14: agentrepl.v1.EditorStallFunctionNamed
-	(*EditorStallFunctionAnonymous)(nil),        // 15: agentrepl.v1.EditorStallFunctionAnonymous
-	(*ReportedEditorLatency)(nil),               // 16: agentrepl.v1.ReportedEditorLatency
-	(*ReportedEditorStartup)(nil),               // 17: agentrepl.v1.ReportedEditorStartup
-	(*EditorStartupDaemonSpawned)(nil),          // 18: agentrepl.v1.EditorStartupDaemonSpawned
-	(*EditorStartupDaemonRunning)(nil),          // 19: agentrepl.v1.EditorStartupDaemonRunning
-	(*ReportLatenciesResponse)(nil),             // 20: agentrepl.v1.ReportLatenciesResponse
-	(*ReportLatenciesSuccess)(nil),              // 21: agentrepl.v1.ReportLatenciesSuccess
-	(*ReportLatenciesRecorded)(nil),             // 22: agentrepl.v1.ReportLatenciesRecorded
-	(*ReportLatenciesPartlyRecorded)(nil),       // 23: agentrepl.v1.ReportLatenciesPartlyRecorded
-	(*ReportLatenciesMetricsOff)(nil),           // 24: agentrepl.v1.ReportLatenciesMetricsOff
-	(*ReportLatenciesError)(nil),                // 25: agentrepl.v1.ReportLatenciesError
-	(*ReportLatenciesWorkspaceRefMismatch)(nil), // 26: agentrepl.v1.ReportLatenciesWorkspaceRefMismatch
-	(*v1.WorkspaceRef)(nil),                     // 27: workspace.v1.WorkspaceRef
+	(*ReportedEditorMemory)(nil),                // 5: agentrepl.v1.ReportedEditorMemory
+	(*ReportedEditorStall)(nil),                 // 6: agentrepl.v1.ReportedEditorStall
+	(*EditorStallCulprit)(nil),                  // 7: agentrepl.v1.EditorStallCulprit
+	(*EditorStallTimer)(nil),                    // 8: agentrepl.v1.EditorStallTimer
+	(*EditorStallProcessFilter)(nil),            // 9: agentrepl.v1.EditorStallProcessFilter
+	(*EditorStallProcessSentinel)(nil),          // 10: agentrepl.v1.EditorStallProcessSentinel
+	(*EditorStallCommand)(nil),                  // 11: agentrepl.v1.EditorStallCommand
+	(*EditorStallGarbageCollection)(nil),        // 12: agentrepl.v1.EditorStallGarbageCollection
+	(*EditorStallUnattributed)(nil),             // 13: agentrepl.v1.EditorStallUnattributed
+	(*EditorStallFunction)(nil),                 // 14: agentrepl.v1.EditorStallFunction
+	(*EditorStallFunctionNamed)(nil),            // 15: agentrepl.v1.EditorStallFunctionNamed
+	(*EditorStallFunctionAnonymous)(nil),        // 16: agentrepl.v1.EditorStallFunctionAnonymous
+	(*ReportedEditorLatency)(nil),               // 17: agentrepl.v1.ReportedEditorLatency
+	(*ReportedEditorStartup)(nil),               // 18: agentrepl.v1.ReportedEditorStartup
+	(*EditorStartupDaemonSpawned)(nil),          // 19: agentrepl.v1.EditorStartupDaemonSpawned
+	(*EditorStartupDaemonRunning)(nil),          // 20: agentrepl.v1.EditorStartupDaemonRunning
+	(*ReportLatenciesResponse)(nil),             // 21: agentrepl.v1.ReportLatenciesResponse
+	(*ReportLatenciesSuccess)(nil),              // 22: agentrepl.v1.ReportLatenciesSuccess
+	(*ReportLatenciesRecorded)(nil),             // 23: agentrepl.v1.ReportLatenciesRecorded
+	(*ReportLatenciesPartlyRecorded)(nil),       // 24: agentrepl.v1.ReportLatenciesPartlyRecorded
+	(*ReportLatenciesMetricsOff)(nil),           // 25: agentrepl.v1.ReportLatenciesMetricsOff
+	(*ReportLatenciesError)(nil),                // 26: agentrepl.v1.ReportLatenciesError
+	(*ReportLatenciesWorkspaceRefMismatch)(nil), // 27: agentrepl.v1.ReportLatenciesWorkspaceRefMismatch
+	(*v1.WorkspaceRef)(nil),                     // 28: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_report_latencies_proto_depIdxs = []int32{
 	0,  // 0: agentrepl.v1.ReportedLatency.kind:type_name -> agentrepl.v1.ReportedLatencyKind
-	27, // 1: agentrepl.v1.ReportedLatency.workspace:type_name -> workspace.v1.WorkspaceRef
+	28, // 1: agentrepl.v1.ReportedLatency.workspace:type_name -> workspace.v1.WorkspaceRef
 	3,  // 2: agentrepl.v1.ReportLatenciesRequest.latencies:type_name -> agentrepl.v1.ReportedLatency
-	17, // 3: agentrepl.v1.ReportLatenciesRequest.editor_startup:type_name -> agentrepl.v1.ReportedEditorStartup
-	16, // 4: agentrepl.v1.ReportLatenciesRequest.editor_latencies:type_name -> agentrepl.v1.ReportedEditorLatency
-	5,  // 5: agentrepl.v1.ReportLatenciesRequest.editor_stalls:type_name -> agentrepl.v1.ReportedEditorStall
-	6,  // 6: agentrepl.v1.ReportedEditorStall.culprit:type_name -> agentrepl.v1.EditorStallCulprit
-	7,  // 7: agentrepl.v1.EditorStallCulprit.timer:type_name -> agentrepl.v1.EditorStallTimer
-	8,  // 8: agentrepl.v1.EditorStallCulprit.process_filter:type_name -> agentrepl.v1.EditorStallProcessFilter
-	9,  // 9: agentrepl.v1.EditorStallCulprit.process_sentinel:type_name -> agentrepl.v1.EditorStallProcessSentinel
-	10, // 10: agentrepl.v1.EditorStallCulprit.command:type_name -> agentrepl.v1.EditorStallCommand
-	11, // 11: agentrepl.v1.EditorStallCulprit.garbage_collection:type_name -> agentrepl.v1.EditorStallGarbageCollection
-	12, // 12: agentrepl.v1.EditorStallCulprit.unattributed:type_name -> agentrepl.v1.EditorStallUnattributed
-	13, // 13: agentrepl.v1.EditorStallTimer.function:type_name -> agentrepl.v1.EditorStallFunction
-	13, // 14: agentrepl.v1.EditorStallCommand.function:type_name -> agentrepl.v1.EditorStallFunction
-	14, // 15: agentrepl.v1.EditorStallFunction.named:type_name -> agentrepl.v1.EditorStallFunctionNamed
-	15, // 16: agentrepl.v1.EditorStallFunction.anonymous:type_name -> agentrepl.v1.EditorStallFunctionAnonymous
-	1,  // 17: agentrepl.v1.ReportedEditorLatency.kind:type_name -> agentrepl.v1.EditorLatencyKind
-	2,  // 18: agentrepl.v1.ReportedEditorStartup.milestone:type_name -> agentrepl.v1.EditorStartupMilestone
-	18, // 19: agentrepl.v1.ReportedEditorStartup.spawned:type_name -> agentrepl.v1.EditorStartupDaemonSpawned
-	19, // 20: agentrepl.v1.ReportedEditorStartup.running:type_name -> agentrepl.v1.EditorStartupDaemonRunning
-	21, // 21: agentrepl.v1.ReportLatenciesResponse.success:type_name -> agentrepl.v1.ReportLatenciesSuccess
-	25, // 22: agentrepl.v1.ReportLatenciesResponse.error:type_name -> agentrepl.v1.ReportLatenciesError
-	22, // 23: agentrepl.v1.ReportLatenciesSuccess.recorded:type_name -> agentrepl.v1.ReportLatenciesRecorded
-	23, // 24: agentrepl.v1.ReportLatenciesSuccess.partly_recorded:type_name -> agentrepl.v1.ReportLatenciesPartlyRecorded
-	24, // 25: agentrepl.v1.ReportLatenciesSuccess.metrics_off:type_name -> agentrepl.v1.ReportLatenciesMetricsOff
-	26, // 26: agentrepl.v1.ReportLatenciesError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportLatenciesWorkspaceRefMismatch
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	18, // 3: agentrepl.v1.ReportLatenciesRequest.editor_startup:type_name -> agentrepl.v1.ReportedEditorStartup
+	17, // 4: agentrepl.v1.ReportLatenciesRequest.editor_latencies:type_name -> agentrepl.v1.ReportedEditorLatency
+	6,  // 5: agentrepl.v1.ReportLatenciesRequest.editor_stalls:type_name -> agentrepl.v1.ReportedEditorStall
+	5,  // 6: agentrepl.v1.ReportLatenciesRequest.editor_memory:type_name -> agentrepl.v1.ReportedEditorMemory
+	7,  // 7: agentrepl.v1.ReportedEditorStall.culprit:type_name -> agentrepl.v1.EditorStallCulprit
+	8,  // 8: agentrepl.v1.EditorStallCulprit.timer:type_name -> agentrepl.v1.EditorStallTimer
+	9,  // 9: agentrepl.v1.EditorStallCulprit.process_filter:type_name -> agentrepl.v1.EditorStallProcessFilter
+	10, // 10: agentrepl.v1.EditorStallCulprit.process_sentinel:type_name -> agentrepl.v1.EditorStallProcessSentinel
+	11, // 11: agentrepl.v1.EditorStallCulprit.command:type_name -> agentrepl.v1.EditorStallCommand
+	12, // 12: agentrepl.v1.EditorStallCulprit.garbage_collection:type_name -> agentrepl.v1.EditorStallGarbageCollection
+	13, // 13: agentrepl.v1.EditorStallCulprit.unattributed:type_name -> agentrepl.v1.EditorStallUnattributed
+	14, // 14: agentrepl.v1.EditorStallTimer.function:type_name -> agentrepl.v1.EditorStallFunction
+	14, // 15: agentrepl.v1.EditorStallCommand.function:type_name -> agentrepl.v1.EditorStallFunction
+	15, // 16: agentrepl.v1.EditorStallFunction.named:type_name -> agentrepl.v1.EditorStallFunctionNamed
+	16, // 17: agentrepl.v1.EditorStallFunction.anonymous:type_name -> agentrepl.v1.EditorStallFunctionAnonymous
+	1,  // 18: agentrepl.v1.ReportedEditorLatency.kind:type_name -> agentrepl.v1.EditorLatencyKind
+	2,  // 19: agentrepl.v1.ReportedEditorStartup.milestone:type_name -> agentrepl.v1.EditorStartupMilestone
+	19, // 20: agentrepl.v1.ReportedEditorStartup.spawned:type_name -> agentrepl.v1.EditorStartupDaemonSpawned
+	20, // 21: agentrepl.v1.ReportedEditorStartup.running:type_name -> agentrepl.v1.EditorStartupDaemonRunning
+	22, // 22: agentrepl.v1.ReportLatenciesResponse.success:type_name -> agentrepl.v1.ReportLatenciesSuccess
+	26, // 23: agentrepl.v1.ReportLatenciesResponse.error:type_name -> agentrepl.v1.ReportLatenciesError
+	23, // 24: agentrepl.v1.ReportLatenciesSuccess.recorded:type_name -> agentrepl.v1.ReportLatenciesRecorded
+	24, // 25: agentrepl.v1.ReportLatenciesSuccess.partly_recorded:type_name -> agentrepl.v1.ReportLatenciesPartlyRecorded
+	25, // 26: agentrepl.v1.ReportLatenciesSuccess.metrics_off:type_name -> agentrepl.v1.ReportLatenciesMetricsOff
+	27, // 27: agentrepl.v1.ReportLatenciesError.workspace_ref_mismatch:type_name -> agentrepl.v1.ReportLatenciesWorkspaceRefMismatch
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_report_latencies_proto_init() }
@@ -2015,7 +2114,7 @@ func file_agentrepl_v1_endpoint_report_latencies_proto_init() {
 	if File_agentrepl_v1_endpoint_report_latencies_proto != nil {
 		return
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[3].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[4].OneofWrappers = []any{
 		(*EditorStallCulprit_Timer)(nil),
 		(*EditorStallCulprit_ProcessFilter)(nil),
 		(*EditorStallCulprit_ProcessSentinel)(nil),
@@ -2023,24 +2122,24 @@ func file_agentrepl_v1_endpoint_report_latencies_proto_init() {
 		(*EditorStallCulprit_GarbageCollection)(nil),
 		(*EditorStallCulprit_Unattributed)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[10].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[11].OneofWrappers = []any{
 		(*EditorStallFunction_Named)(nil),
 		(*EditorStallFunction_Anonymous)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[14].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[15].OneofWrappers = []any{
 		(*ReportedEditorStartup_Spawned)(nil),
 		(*ReportedEditorStartup_Running)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[17].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18].OneofWrappers = []any{
 		(*ReportLatenciesResponse_Success)(nil),
 		(*ReportLatenciesResponse_Error)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[18].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[19].OneofWrappers = []any{
 		(*ReportLatenciesSuccess_Recorded)(nil),
 		(*ReportLatenciesSuccess_PartlyRecorded)(nil),
 		(*ReportLatenciesSuccess_MetricsOff)(nil),
 	}
-	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[22].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_report_latencies_proto_msgTypes[23].OneofWrappers = []any{
 		(*ReportLatenciesError_WorkspaceRefMismatch)(nil),
 	}
 	type x struct{}
@@ -2049,7 +2148,7 @@ func file_agentrepl_v1_endpoint_report_latencies_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_report_latencies_proto_rawDesc), len(file_agentrepl_v1_endpoint_report_latencies_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

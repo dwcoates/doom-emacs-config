@@ -65,6 +65,7 @@
 
 (declare-function agent-repl--now "core" ())
 (declare-function agent-repl--register-timer "core" (key timer))
+(declare-function agent-repl-latency-report-memory "latency-report" (collections seconds bytes))
 (declare-function timer--function "timer" (timer))
 
 (defconst agent-repl-stall-culprit--central
@@ -145,25 +146,31 @@ at NOW."
   "Record at INFO the allocation since the last record, by unit, and start afresh.
 Names the `agent-repl-stall-culprit-report-top' largest allocators in
 megabytes, the untimed remainder, the total, and the collections and their
-seconds since the last record."
+seconds since the last record.  The same collections, seconds and total
+are reported to the daemon as one memory window
+\(`agent-repl-latency-report-memory'), which feeds its editor memory
+counters."
   (agent-repl-stall-culprit--charge (agent-repl--now))
   (let* ((from (or agent-repl-stall-culprit--report-from (cons gcs-done gc-elapsed)))
          (allocations (sort (copy-sequence agent-repl-stall-culprit--allocations)
                             (lambda (a b) (> (cdr a) (cdr b)))))
          (total (apply #'+ 0 (mapcar #'cdr allocations)))
+         (collections (- gcs-done (car from)))
+         (seconds (- gc-elapsed (cdr from)))
          (mb (lambda (bytes) (format "%.1f" (/ bytes 1048576.0)))))
     (agent-repl--info agent-repl-stall-culprit--central
                       "elisp.alloc.minute allocated-mb={allocated} untimed-mb={untimed} gcs={gcs} gc-seconds={gc} threshold={threshold} top={top}"
                       :allocated (funcall mb total)
                       :untimed (funcall mb (or (cdr (assoc '(untimed) allocations)) 0))
-                      :gcs (- gcs-done (car from))
-                      :gc (format "%.3f" (- gc-elapsed (cdr from)))
+                      :gcs collections
+                      :gc (format "%.3f" seconds)
                       :threshold gc-cons-threshold
                       :top (mapconcat (lambda (cell)
                                         (format "%s=%s" (agent-repl-stall-culprit--key-name (car cell))
                                                 (funcall mb (cdr cell))))
                                       (seq-take allocations agent-repl-stall-culprit-report-top)
                                       ","))
+    (agent-repl-latency-report-memory collections seconds total)
     (setq agent-repl-stall-culprit--allocations nil
           agent-repl-stall-culprit--report-from (cons gcs-done gc-elapsed))))
 
