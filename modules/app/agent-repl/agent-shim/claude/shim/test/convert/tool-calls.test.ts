@@ -667,6 +667,7 @@ describe("disposition", () => {
       "CronList",
       "PushNotification",
       "ReadNotifications",
+      "SendUserFile",
       ...EXEMPT_TOOLS,
       ...ENGINE_OWNED_TOOLS,
     ];

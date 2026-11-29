@@ -30,6 +30,7 @@ import { reportFindingsConverter } from "./report-findings.js";
 import { showChessBoardConverter } from "./show-chess-board.js";
 import { scheduleWakeupConverter } from "./schedule-wakeup.js";
 import { sendMessageConverter } from "./send-message.js";
+import { sendUserFileConverter } from "./send-user-file.js";
 import { skillUseConverter } from "./skill-use.js";
 import { subagentConverter } from "./subagent.js";
 import { subagentHandbackConverter } from "./subagent-handback.js";
@@ -83,6 +84,7 @@ export const TOOL_CONVERTERS: ReadonlyMap<string, ToolConverter> = new Map<strin
   ["CronList", cronConverter],
   // Outbound attention.
   ["PushNotification", pushNotificationConverter],
+  ["SendUserFile", sendUserFileConverter],
   // The agent's own notification queue.
   ["ReadNotifications", readNotificationsConverter],
   // agent-repl's OWN MCP tools, which it draws itself; an exact name wins over
