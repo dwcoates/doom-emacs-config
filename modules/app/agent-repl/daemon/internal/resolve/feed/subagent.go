@@ -782,6 +782,7 @@ func (r *resolver) detachUnit(s *wsState, announcer *conversationv1.AgentId, uni
 	// placement when it does draw — in the feed of the agent that carries
 	// it; a mark still standing when the turn ends is reported as
 	// unplaceable, in drawTerminal.
+	source = s.holdSource(unitID, source)
 	s.markDetached(unitID, workID)
 	s.heldDetachments[unitID] = heldDetachment{work: workID, owner: stated, announcer: announcer.GetValue(), source: source}
 	log.Debug("daemon.feed.detachment_held",
