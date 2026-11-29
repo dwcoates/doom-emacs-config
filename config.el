@@ -702,9 +702,6 @@ If found, the class name is returned, otherwise STR is returned"
 ;; Max threshold for startup (temporarily disables GC)
 ;; (setq doom-gc-cons-threshold (* 100 1024 1024)) ;; Doom uses this internally already
 
-;; Automatically run GC when idle
-(run-with-idle-timer 5 t #'garbage-collect)
-
 ;; Reduce GC during minibuffer usage
 (add-hook 'minibuffer-setup-hook (lambda () (setq gc-cons-threshold most-positive-fixnum)))
 (add-hook 'minibuffer-exit-hook (lambda () (setq gc-cons-threshold (* 100 1024 1024))))
