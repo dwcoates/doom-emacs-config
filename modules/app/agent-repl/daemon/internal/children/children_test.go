@@ -554,3 +554,68 @@ func TestAChildsBubbleIsPlacedAtItsChildsCreation(t *testing.T) {
 		}
 	}
 }
+
+func TestAChildInAMergeReadsItsStepsWord(t *testing.T) {
+	tests := []struct {
+		name string
+		arm  string
+		step footer.MergeStep
+		want string
+	}{
+		{name: "waiting in line", arm: "merge_queued", step: footer.StepEnqueued, want: "waiting"},
+		{name: "in the merge's test run", arm: "merging", step: footer.StepTesting, want: "testing"},
+		{name: "rebasing", arm: "merging", step: footer.StepRebasing, want: "rebasing"},
+		{name: "deploying", arm: "merging", step: footer.StepDeploying, want: "deploying"},
+		{name: "fixing tests in the merge's own turn", arm: "thinking", step: footer.StepFixing, want: "fixing tests"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+			f.t.SetArm(childA, tt.arm, "purple")
+
+			// Act
+			f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: tt.step})
+
+			// Assert
+			if got := f.footer.last(); len(got) != 1 || got[0].Status != tt.want {
+				t.Fatalf("footer = %+v, want the child drawn %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAMergesEndReturnsTheChildToItsArmsWord(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	f.t.SetArm(childA, "merging", "purple")
+	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepCommitting})
+
+	// Act
+	f.t.SetMerge(childA, footer.MergeFacts{State: "failed"})
+	f.t.SetArm(childA, "merge_failed", "blue")
+
+	// Assert
+	if got := f.footer.last(); len(got) != 1 || got[0].Status != "merge failed" {
+		t.Fatalf("footer = %+v, want the child drawn in its arm's word", got)
+	}
+}
+
+func TestAnUnmovedStepHandsNoNewList(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	f.t.SetArm(childA, "merging", "purple")
+	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepTesting})
+	before := f.handed()
+
+	// Act
+	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepTesting})
+
+	// Assert
+	if after := f.handed(); after != before {
+		t.Fatalf("handed %v after %v, want nothing handed for an unmoved step", after, before)
+	}
+}

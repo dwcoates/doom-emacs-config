@@ -633,7 +633,7 @@ func TestAFrontWithNoRunIsInItsQueueStageSinceQueued(t *testing.T) {
 	merging := frontStandingOf(t, h, lineOf(1000, 2000))
 
 	// Assert.
-	if merging.GetActiveTab().GetText() != "queue" || merging.GetStageEnteredAtMs() != 1000 {
+	if merging.GetActiveTab().GetText() != "waiting" || merging.GetStageEnteredAtMs() != 1000 {
 		t.Fatalf("the front stands %v since %d, want the queue since 1000", merging.GetActiveTab(), merging.GetStageEnteredAtMs())
 	}
 }
@@ -652,7 +652,7 @@ func TestAFrontStillInItsQueueRoundCountsFromItsQueuedTime(t *testing.T) {
 	merging := frontStandingOf(t, h, lineOf(1000, 2000))
 
 	// Assert.
-	if merging.GetActiveTab().GetText() != "queue" || merging.GetStageEnteredAtMs() != 1000 {
+	if merging.GetActiveTab().GetText() != "waiting" || merging.GetStageEnteredAtMs() != 1000 {
 		t.Fatalf("the front stands %v since %d, want the queue since 1000", merging.GetActiveTab(), merging.GetStageEnteredAtMs())
 	}
 }
@@ -690,7 +690,7 @@ func TestTheFrontsStageStartsOverWhenItsActiveTabChanges(t *testing.T) {
 	after := frontStandingOf(t, h, lineOf(1000, 2000))
 
 	// Assert.
-	if after.GetActiveTab().GetText() != "tests" || after.GetStageEnteredAtMs() != tests.started.UnixMilli() || after.GetStageEnteredAtMs() == before {
+	if after.GetActiveTab().GetText() != "testing" || after.GetStageEnteredAtMs() != tests.started.UnixMilli() || after.GetStageEnteredAtMs() == before {
 		t.Fatalf("after the tests tab opened the front stands %v since %d (before: %d), want tests since %d",
 			after.GetActiveTab(), after.GetStageEnteredAtMs(), before, tests.started.UnixMilli())
 	}
@@ -923,7 +923,7 @@ func TestTheSnapshotsFrontFollowsItsActiveTab(t *testing.T) {
 	<-done
 
 	// Assert.
-	if front.GetActiveTab().GetText() != "tests" || front.GetStageEnteredAtMs() != tests.started.UnixMilli() {
+	if front.GetActiveTab().GetText() != "testing" || front.GetStageEnteredAtMs() != tests.started.UnixMilli() {
 		t.Fatalf("the front's bubble draws it in %v since %d, want tests since %d", front.GetActiveTab(), front.GetStageEnteredAtMs(), tests.started.UnixMilli())
 	}
 }

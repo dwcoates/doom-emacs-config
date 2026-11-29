@@ -3881,6 +3881,25 @@ func (s *fakeSidebar) SetMerge(_ ids.WorkspaceID, facts footer.MergeFacts) {
 	s.mu.Unlock()
 }
 
+// fakeChildPanel records the merge facts the children panel is told.
+type fakeChildPanel struct {
+	mu    sync.Mutex
+	facts []footer.MergeFacts
+}
+
+func (c *fakeChildPanel) SetMerge(_ ids.WorkspaceID, facts footer.MergeFacts) {
+	c.mu.Lock()
+	c.facts = append(c.facts, facts)
+	c.mu.Unlock()
+}
+
+// all answers every fact the children panel was told, in order.
+func (c *fakeChildPanel) all() []footer.MergeFacts {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]footer.MergeFacts(nil), c.facts...)
+}
+
 // fakePainter turns text into one plain span, which is enough for the gate's
 // tests: what the painter does with an escape is the paint package's own
 // subject, not the merge's.
@@ -4019,7 +4038,9 @@ type harness struct {
 	feed    *fakeFeed
 	footer  *fakeFooter
 	sidebar *fakeSidebar
-	runner  *fakeRunner
+	// childPanel records every merge fact the children panel is told.
+	childPanel *fakeChildPanel
+	runner     *fakeRunner
 	// tests is the test service every gate runs on, its runs played by
 	// runner (fakeTestService).
 	tests *fakeTestService
@@ -4472,19 +4493,20 @@ func usersList(entries ...*repoconfigv1.HookEntry) *repoconfigv1.LifecycleStageH
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{
-		t:        t,
-		asks:     NewAsks(),
-		db:       newFakeDB(),
-		footer:   &fakeFooter{},
-		sidebar:  &fakeSidebar{},
-		runner:   &fakeRunner{},
-		logs:     dlog.NewTestSurfaces(),
-		stateDir: t.TempDir(),
-		now:      time.Unix(1700000000, 0).UTC(),
-		briefs:   map[string][]string{},
-		config:   &repoconfigv1.LifecycleConfig{PreDeploy: &repoconfigv1.DeployPreDeployStage{}},
-		freeness: &fakeFreeness{},
-		meter:    &fakeMeter{},
+		t:          t,
+		asks:       NewAsks(),
+		db:         newFakeDB(),
+		footer:     &fakeFooter{},
+		sidebar:    &fakeSidebar{},
+		childPanel: &fakeChildPanel{},
+		runner:     &fakeRunner{},
+		logs:       dlog.NewTestSurfaces(),
+		stateDir:   t.TempDir(),
+		now:        time.Unix(1700000000, 0).UTC(),
+		briefs:     map[string][]string{},
+		config:     &repoconfigv1.LifecycleConfig{PreDeploy: &repoconfigv1.DeployPreDeployStage{}},
+		freeness:   &fakeFreeness{},
+		meter:      &fakeMeter{},
 	}
 	h.tests = newFakeTestService(t, h.runner)
 	h.handBacks = &fakeHandBacks{}
@@ -4547,7 +4569,7 @@ func (h *harness) deps() Deps {
 		Meter:       h.meter,
 		QueueEvents: h.events,
 		DB:          h.db, Git: h.git, Queue: h.queue, Feed: h.feed, Footer: h.footer,
-		Sidebar: h.sidebar, Asks: h.asks, Banners: h.banners, PromptsDir: "prompts",
+		Sidebar: h.sidebar, Children: h.childPanel, Asks: h.asks, Banners: h.banners, PromptsDir: "prompts",
 		DeployConfig: harnessConfig{h: h},
 		Builtins:     lifecycleconfig.Builtins{CheckoutRoot: harnessCheckoutRoot},
 		HookRunner:   h.hooks,
