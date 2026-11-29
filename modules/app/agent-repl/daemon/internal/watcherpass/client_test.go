@@ -54,7 +54,9 @@ type fakeRegistry struct {
 	err        error
 }
 
-func (r *fakeRegistry) ListWorkspaces(context.Context) ([]wsm.Workspace, error) { return r.workspaces, r.err }
+func (r *fakeRegistry) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
+	return r.workspaces, r.err
+}
 func (r *fakeRegistry) ListRepositories(context.Context) ([]wsm.Repository, error) {
 	return nil, r.err
 }

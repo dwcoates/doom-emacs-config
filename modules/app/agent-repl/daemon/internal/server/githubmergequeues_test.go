@@ -60,7 +60,9 @@ func TestSubscribeGithubMergeQueueIsRefusedBeforeTheWatcher(t *testing.T) {
 		{name: "an origin that is not on github.com", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeGithubMergeQueueRequest] {
 			h.Remotes.url = "git@gitlab.com:o/r.git"
 			return subscribeOwnQueue()
-		}, got: func(e *agentreplv1.SubscribeGithubMergeQueueError) bool { return e.GetNotOnGithub().GetOrigin() == "git@gitlab.com:o/r.git" }},
+		}, got: func(e *agentreplv1.SubscribeGithubMergeQueueError) bool {
+			return e.GetNotOnGithub().GetOrigin() == "git@gitlab.com:o/r.git"
+		}},
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeGithubMergeQueueRequest] {
 			closeTestWorkspace(h)
 			return subscribeNamedQueue(nil)

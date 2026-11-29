@@ -49,7 +49,9 @@ func TestSubscribePullRequestAnswersItsRefusals(t *testing.T) {
 		{name: "a pull request GitHub will not show", arrange: func(_ *testing.T, r *rig) *connect.Request[watcherv1.SubscribePullRequestRequest] {
 			r.prs.anchorErr = &ghclient.Failure{Kind: ghclient.KindNotFound, Status: 404}
 			return subscribePR(r)
-		}, arm: func(e *watcherv1.SubscribePullRequestError) bool { return e.GetUnreadable().GetCause().GetNotFound() != nil }},
+		}, arm: func(e *watcherv1.SubscribePullRequestError) bool {
+			return e.GetUnreadable().GetCause().GetNotFound() != nil
+		}},
 		{name: "a subscriber that closed meanwhile", arrange: func(t *testing.T, r *rig) *connect.Request[watcherv1.SubscribePullRequestRequest] {
 			r.close(t)
 			return subscribePR(r)

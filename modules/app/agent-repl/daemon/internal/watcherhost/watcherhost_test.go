@@ -13,7 +13,9 @@ import (
 	"agent-repld/internal/watcherhost/watcherhosttest"
 )
 
-func briefs(name string, values map[string]string) (string, error) { return name + "|" + values["v"], nil }
+func briefs(name string, values map[string]string) (string, error) {
+	return name + "|" + values["v"], nil
+}
 
 func notice() watcherhost.Notice {
 	return watcherhost.Notice{Workspace: "w1", Brief: "pull-request-notice", Values: map[string]string{"v": "x"},

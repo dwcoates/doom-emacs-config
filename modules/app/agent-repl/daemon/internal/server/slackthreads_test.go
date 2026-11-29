@@ -25,7 +25,9 @@ func watcherRespond() *watcherv1.SlackThreadMode {
 }
 
 // testWatcherWorkspace is the harness's workspace as the Watcher names it.
-func testWatcherWorkspace() *watcherv1.Workspace { return &watcherv1.Workspace{Id: string(testWorkspaceID)} }
+func testWatcherWorkspace() *watcherv1.Workspace {
+	return &watcherv1.Workspace{Id: string(testWorkspaceID)}
+}
 
 func TestSlackRpcsPassTheResolvedRequestToTheWatcher(t *testing.T) {
 	limit := uint32(5)

@@ -271,9 +271,13 @@ func TestUpdateSlackReactionSettings(t *testing.T) {
 		{name: "a watch user", req: &watcherv1.UpdateSlackReactionSettingsRequest{Change: &watcherv1.UpdateSlackReactionSettingsRequest_WatchUser{WatchUser: &watcherv1.SlackReactionWatchUser{UserId: "U7HH4U1J4"}}},
 			check: func(r *watcherv1.UpdateSlackReactionSettingsResponse) bool { return r.GetSuccess() != nil }},
 		{name: "a repository the daemon forgot", req: &watcherv1.UpdateSlackReactionSettingsRequest{Change: &watcherv1.UpdateSlackReactionSettingsRequest_Repository{Repository: &watcherv1.Repository{Id: "gone"}}},
-			check: func(r *watcherv1.UpdateSlackReactionSettingsResponse) bool { return r.GetError().GetUnknownRepository() != nil }},
+			check: func(r *watcherv1.UpdateSlackReactionSettingsResponse) bool {
+				return r.GetError().GetUnknownRepository() != nil
+			}},
 		{name: "an unbind of no binding", req: &watcherv1.UpdateSlackReactionSettingsRequest{Change: &watcherv1.UpdateSlackReactionSettingsRequest_Unbind{Unbind: "eyes"}},
-			check: func(r *watcherv1.UpdateSlackReactionSettingsResponse) bool { return r.GetError().GetNotBound().GetEmoji() == "eyes" }},
+			check: func(r *watcherv1.UpdateSlackReactionSettingsResponse) bool {
+				return r.GetError().GetNotBound().GetEmoji() == "eyes"
+			}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

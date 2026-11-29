@@ -68,7 +68,9 @@ func TestSubscribeGithubWorkflowRunIsRefusedBeforeTheWatcher(t *testing.T) {
 			h.Remotes.url = "git@gitlab.com:o/r.git"
 			return connect.NewRequest(&agentreplv1.SubscribeGithubWorkflowRunRequest{Subscriber: ref(),
 				Run: &agentreplv1.SubscribeGithubWorkflowRunRequest_InSubscribersRepository{InSubscribersRepository: &agentreplv1.SubscribeGithubWorkflowRunInSubscribersRepository{RunId: 1}}})
-		}, got: func(e *agentreplv1.SubscribeGithubWorkflowRunError) bool { return e.GetNotOnGithub().GetOrigin() == "git@gitlab.com:o/r.git" }},
+		}, got: func(e *agentreplv1.SubscribeGithubWorkflowRunError) bool {
+			return e.GetNotOnGithub().GetOrigin() == "git@gitlab.com:o/r.git"
+		}},
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeGithubWorkflowRunRequest] {
 			closeTestWorkspace(h)
 			return subscribeRunURL(testRunURL)
