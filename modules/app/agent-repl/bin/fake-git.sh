@@ -47,7 +47,10 @@
 #                         runs the reference-transaction hook as git does
 #                         (prepared, where nonzero aborts; then committed),
 #                         and so is commit -m, which moves HEAD and the
-#                         checked-out branch together
+#                         checked-out branch together; update-ref --stdin
+#                         with `start`, `create REF REV`..., `prepare`,
+#                         `abort` runs the hook's prepared then aborted
+#                         phases and writes nothing
 #                         tag -a NAME -m MESSAGE REV (the message is not
 #                         kept), tag --merged REV (the tags REV's history
 #                         holds), tag --points-at REV,

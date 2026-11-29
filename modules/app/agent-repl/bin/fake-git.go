@@ -534,9 +534,12 @@ parsed:
 
 const zeroOID = "0000000000000000000000000000000000000000"
 
-// refCommand is tag NAME REV, tag -d NAME, update-ref REF REV and
-// update-ref -d REF.
+// refCommand is tag NAME REV, tag -d NAME, update-ref REF REV,
+// update-ref -d REF and update-ref --stdin.
 func (r *repo) refCommand(out io.Writer, cmd string, opts []string, argsJoined string) error {
+	if cmd == "update-ref" && len(opts) == 1 && opts[0] == "--stdin" {
+		return r.abortedTransaction(out, os.Stdin)
+	}
 	refs, err := r.readRefs()
 	if err != nil {
 		return err
@@ -583,6 +586,58 @@ func (r *repo) refCommand(out io.Writer, cmd string, opts []string, argsJoined s
 		old = zeroOID
 	}
 	return r.transact(ref, old, sha)
+}
+
+// abortedTransaction is update-ref --stdin in the one shape modelled: start,
+// one or more `create REF REV`, prepare, abort. As git does, prepare runs the
+// hook's prepared phase (a nonzero exit aborts the transaction, and the hook
+// hears `aborted`) and abort its aborted phase; the store is never written.
+func (r *repo) abortedTransaction(out io.Writer, in io.Reader) error {
+	data, err := io.ReadAll(in)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	n := len(lines)
+	if n < 4 || lines[0] != "start" || lines[n-2] != "prepare" || lines[n-1] != "abort" {
+		return die(2, "unmodelled update-ref --stdin script: %q", string(data))
+	}
+	refs, err := r.readRefs()
+	if err != nil {
+		return err
+	}
+	var tx strings.Builder
+	for _, l := range lines[1 : n-2] {
+		f := strings.Fields(l)
+		if len(f) != 3 || f[0] != "create" {
+			return die(2, "unmodelled update-ref --stdin command: %q", l)
+		}
+		if _, exists := refs[f[1]]; exists {
+			return die(128, "cannot lock ref '%s': reference already exists", f[1])
+		}
+		sha, ok := r.resolve(f[2])
+		if !ok {
+			return die(128, "create %s: invalid <new-oid>: %s", f[1], f[2])
+		}
+		fmt.Fprintf(&tx, "%s %s %s\n", zeroOID, sha, f[1])
+	}
+	fmt.Fprintln(out, "start: ok")
+	code, err := r.runRefHook("prepared", tx.String())
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		if _, err := r.runRefHook("aborted", tx.String()); err != nil {
+			return err
+		}
+		return die(128, "prepare: ref updates aborted by hook")
+	}
+	fmt.Fprintln(out, "prepare: ok")
+	if _, err := r.runRefHook("aborted", tx.String()); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "abort: ok")
+	return nil
 }
 
 func (r *repo) readRefs() (map[string]string, error) {
