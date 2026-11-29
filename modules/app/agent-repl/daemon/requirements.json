@@ -40,6 +40,25 @@
       "log": "sockethold-persistent-wifi.log"
     },
     {
+      "id": "socket-holder-watcher",
+      "kind": "socket_holder",
+      "why": "keeps the Watcher service's socket open across every restart of the service, so the daemon's calls queue instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.agentrepl.sockethold.watcher",
+      "control": "~/.cache/agent-repl/sock/watcher-holder.sock",
+      "sockets": [
+        {
+          "name": "watcher",
+          "unix": "~/.cache/agent-repl/sock/watcher.sock"
+        }
+      ],
+      "log": "sockethold-watcher.log"
+    },
+    {
       "id": "service-persistent-wifi",
       "kind": "service",
       "why": "the persistent-wifi service, which holds the mode, the power settings and the hotspot joins, kept running by the platform's service manager so a daemon deploy never interrupts them",
@@ -69,6 +88,35 @@
       ],
       "build_target": "persistent-wifi",
       "binary": "agent-repl-wifi"
+    },
+    {
+      "id": "service-watcher",
+      "kind": "service",
+      "why": "the Watcher service, which follows pull requests, GitHub merge queues and workflow runs, and Slack threads for the workspaces, kept running by the platform's service manager so a daemon deploy never interrupts a follow (docs/protobuf-design/watcher.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.agentrepl.watcher",
+      "args": [
+        "--socket",
+        "~/.cache/agent-repl/sock/watcher.sock",
+        "--holder",
+        "~/.cache/agent-repl/sock/watcher-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--prompts-dir",
+        "{module}/prompts",
+        "--metrics-root",
+        "~/.cache/agent-repl/metrics"
+      ],
+      "log": {
+        "stdout": "watcher.out.log",
+        "stderr": "watcher.err.log"
+      },
+      "build_target": "watcher",
+      "binary": "agent-repl-watcher"
     },
     {
       "id": "go",

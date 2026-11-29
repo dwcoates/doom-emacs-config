@@ -196,6 +196,14 @@ func main() { _ = merge.M }'
 import "agentrepl/daemon/internal/wifi"
 
 func main() { _ = wifi.W }'
+    write "$root" daemon/cmd/agent-repl-watcher/main.go 'package main
+
+import "agentrepl/daemon/internal/watch"
+
+func main() { _ = watch.W }'
+    write "$root" daemon/internal/watch/watch.go 'package watch
+
+var W = 1'
     write "$root" daemon/internal/merge/merge.go 'package merge
 
 var M = 1'
@@ -276,6 +284,20 @@ test_the_persistent_wifi_service_id_is_its_own_closure_and_not_the_daemons() {
         "$root" agent-repl-wifi daemon/internal/wifi/wifi.go
     assert_edit_effect changes "go: a change in the persistent-wifi service's own command changes its id" \
         "$root" agent-repl-wifi daemon/cmd/agent-repl-wifi/main.go
+}
+
+# THE WATCHER SERVICE IS A COMMAND OF THE DAEMON'S MODULE too, on the same
+# terms.
+test_the_watcher_service_id_is_its_own_closure_and_not_the_daemons() {
+    local root; root="$(new_go_fixture)"
+    assert_edit_effect keeps "go: a change in a daemon package the Watcher service does not import keeps its id" \
+        "$root" agent-repl-watcher daemon/internal/merge/merge.go
+    assert_edit_effect keeps "go: a change in another service's package keeps the Watcher service's id" \
+        "$root" agent-repl-watcher daemon/internal/wifi/wifi.go
+    assert_edit_effect changes "go: a change in a package the Watcher service imports changes its id" \
+        "$root" agent-repl-watcher daemon/internal/watch/watch.go
+    assert_edit_effect changes "go: a change in the Watcher service's own command changes its id" \
+        "$root" agent-repl-watcher daemon/cmd/agent-repl-watcher/main.go
 }
 
 test_go_target_whose_files_cannot_be_listed_has_no_source_set() {
@@ -484,7 +506,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock agent-repl-wifi; do
+    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then

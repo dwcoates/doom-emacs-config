@@ -904,7 +904,7 @@ test_expand_placeholders() {
   brew() { if [ -n "${2:-}" ]; then echo "/hb/opt/$2"; else echo /hb; fi; }
   gcc() { echo 15.1.0; }
   while IFS='|' read -r in want; do
-    got="$(HOME=/h expand_placeholders "$in")"
+    got="$(HOME=/h MODULE_DIR=/m expand_placeholders "$in")"
     [ "$got" = "$want" ] || bad="$bad [$in -> $got, want $want]"
   done <<'CASES'
 --with-ns|--with-ns
@@ -913,6 +913,7 @@ X={brew:tree-sitter}/lib/a.a|X=/hb/opt/tree-sitter/lib/a.a
 {brew}:{brew:gmp}|/hb:/hb/opt/gmp
 --prefix={home}/.local|--prefix=/h/.local
 libgccjit-{gcc-major}-dev|libgccjit-15-dev
+{module}/prompts|/m/prompts
 CASES
   unset -f brew gcc
   if [ -z "$bad" ]; then pass "expand_placeholders replaces every placeholder"; else fail "expand_placeholders:$bad"; fi
