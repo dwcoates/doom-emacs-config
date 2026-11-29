@@ -1276,6 +1276,27 @@ type recordingGate struct {
 	http.Handler
 	mu    sync.Mutex
 	calls []string
+	// deadlines are the deadlines the exit handed each deadline-bound wait,
+	// with the instant the wait was entered, in call order.
+	deadlines []gateDeadline
+}
+
+// gateDeadline is one deadline-bound wait the exit entered: its name, when it
+// was entered, and the deadline it was handed.
+type gateDeadline struct {
+	call     string
+	at       time.Time
+	deadline time.Time
+}
+
+func (g *recordingGate) handed(call string, deadline time.Time) {
+	g.deadlines = append(g.deadlines, gateDeadline{call: call, at: time.Now(), deadline: deadline})
+}
+
+func (g *recordingGate) handedDeadlines() []gateDeadline {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return append([]gateDeadline(nil), g.deadlines...)
 }
 
 func (g *recordingGate) AwaitQuiet(time.Duration) int {
@@ -1292,24 +1313,27 @@ func (g *recordingGate) AwaitPushesSent(time.Time) bool {
 	return true
 }
 
-func (g *recordingGate) EndStreams(_ time.Time, end func()) {
+func (g *recordingGate) EndStreams(deadline time.Time, end func()) {
 	g.mu.Lock()
 	g.calls = append(g.calls, "EndStreams")
+	g.handed("EndStreams", deadline)
 	g.mu.Unlock()
 	end()
 }
 
-func (g *recordingGate) AwaitStreamsEnded(time.Time) int {
+func (g *recordingGate) AwaitStreamsEnded(deadline time.Time) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.calls = append(g.calls, "AwaitStreamsEnded")
+	g.handed("AwaitStreamsEnded", deadline)
 	return 0
 }
 
-func (g *recordingGate) GoAway(time.Time) int {
+func (g *recordingGate) GoAway(deadline time.Time) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.calls = append(g.calls, "GoAway")
+	g.handed("GoAway", deadline)
 	return 0
 }
 
@@ -1385,6 +1409,75 @@ func TestTheExitEndsEveryStandingStreamBeforeShuttingDown(t *testing.T) {
 	want := []string{"AwaitQuiet", "AwaitPushesSent", "EndStreams", "end", "AwaitStreamsEnded", "GoAway", "AwaitStreamsEnded"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("the exit's steps = %v, want %v — the last pushes out, then every stream ended and its end frame awaited", got, want)
+	}
+}
+
+// TestTheExitsOwnPhasesAreNeverHandedASpentDeadline pins the 2026-11-28T00:33Z
+// handover: two calls answering only when the daemon's lifetime ended held
+// the quiet wait for the exit's whole grace, so ending the standing streams
+// and refusing new ones were handed a deadline already past, and 32 streams,
+// 4 GOAWAYs and 2 answers were reported cut although each was on the socket
+// some 30ms later. A grace spent before them leaves each of those phases a
+// deadline still ahead of it.
+func TestTheExitsOwnPhasesAreNeverHandedASpentDeadline(t *testing.T) {
+	// Arrange: a grace spent the instant the exit begins.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	gate := &recordingGate{Handler: http.NotFoundHandler()}
+	ctx, cancel := context.WithCancel(context.Background())
+
+	// Act
+	served := make(chan error, 1)
+	go func() {
+		served <- serve(ctx, listener, gate, serveExit{Grace: time.Nanosecond, Log: dlog.NewTestLogger()})
+	}()
+	cancel()
+	if err := <-served; err != nil {
+		t.Fatalf("serve() = %v, want an orderly shutdown", err)
+	}
+
+	// Assert
+	handed := gate.handedDeadlines()
+	if len(handed) != 4 {
+		t.Fatalf("deadline-bound waits = %+v, want EndStreams, AwaitStreamsEnded, GoAway, AwaitStreamsEnded", handed)
+	}
+	for _, h := range handed {
+		t.Run(h.call, func(t *testing.T) {
+			if !h.deadline.After(h.at) {
+				t.Fatalf("%s was handed deadline %s, entered at %s: a deadline already spent", h.call, h.deadline.Format(time.RFC3339Nano), h.at.Format(time.RFC3339Nano))
+			}
+		})
+	}
+}
+
+// TestPhaseDeadline pins which deadline an exit phase is handed: the exit's
+// own while it leaves the phase its bound, else the phase's bound from its
+// start.
+func TestPhaseDeadline(t *testing.T) {
+	now := time.Date(2026, 11, 28, 0, 33, 6, 0, time.UTC)
+	cases := []struct {
+		name     string
+		deadline time.Time
+		want     time.Time
+	}{
+		{name: "the exit's deadline is past", deadline: now.Add(-time.Second), want: now.Add(streamEndBound)},
+		{name: "the exit's deadline is now", deadline: now, want: now.Add(streamEndBound)},
+		{name: "the exit's deadline leaves less than the bound", deadline: now.Add(streamEndBound / 2), want: now.Add(streamEndBound)},
+		{name: "the exit's deadline leaves exactly the bound", deadline: now.Add(streamEndBound), want: now.Add(streamEndBound)},
+		{name: "the exit's deadline leaves more than the bound", deadline: now.Add(time.Second), want: now.Add(time.Second)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := phaseDeadline(tc.deadline, now, streamEndBound)
+
+			// Assert
+			if !got.Equal(tc.want) {
+				t.Fatalf("phaseDeadline = %s, want %s", got.Format(time.RFC3339Nano), tc.want.Format(time.RFC3339Nano))
+			}
+		})
 	}
 }
 
