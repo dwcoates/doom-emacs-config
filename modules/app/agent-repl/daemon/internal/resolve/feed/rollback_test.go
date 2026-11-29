@@ -14,6 +14,7 @@ import (
 
 	kinds "agent-repld/internal/detachedkindtest"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 )
 
@@ -639,7 +640,7 @@ func TestAPinnedRowAfterThePromptDoesNotFollowIt(t *testing.T) {
 	f := h.resolver.feed(h.resolver.state(testWorkspace), rootFeed())
 	id := h.responseRowID("u1")
 	rank := f.rank[id]
-	rank.key = string(pinClass) + rank.key
+	rank.key = string(feedorder.ClassPin) + rank.key
 	f.rank[id] = rank
 	h.resolver.mu.Unlock()
 

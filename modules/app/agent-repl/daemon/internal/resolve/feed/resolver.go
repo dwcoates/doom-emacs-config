@@ -15,6 +15,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/keyedmutex"
@@ -1027,7 +1028,7 @@ type placement struct {
 	// running card it was, at that card's own position in the feed.
 	inherit *rowRank
 	// pin says what this publication does to the row's PINNED condition
-	// (order.go, pinClass). The zero value keeps whatever the row already is,
+	// (feedorder.ClassPin). The zero value keeps whatever the row already is,
 	// so a restatement — a fold, a supersede re-push — never moves a row; only
 	// a producer naming pinDraw or pinSettle does.
 	pin pinIntent
@@ -1733,7 +1734,7 @@ func (r *resolver) drawDurable(s *wsState, at placement, row *frontendv1.FeedRow
 	prior, seen := f.rank[id]
 	r.upsert(s, at, row, true)
 	settledFrom := ""
-	if seen && isPinKey(prior.key) && f.rank[id].key != prior.key {
+	if seen && feedorder.IsPin(prior.key) && f.rank[id].key != prior.key {
 		settledFrom = prior.key
 	}
 	r.recordDurable(s, at.feed, id, settledFrom)

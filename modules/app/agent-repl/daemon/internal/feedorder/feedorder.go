@@ -6,6 +6,7 @@
 //
 //	<class><at_ms:16 hex><ordinal:8 hex>   an entry base: a conversation place
 //	<base>.<n:8 hex>                       a follower of that base
+//	~<at_ms:16 hex><n:8 hex>               a pinned row (ClassPin)
 //
 // The fixed-width hex fields make key order the numeric order of the places,
 // and '.' (0x2E) sorts below every hex digit, so a follower lands between its
@@ -16,6 +17,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	frontendv1 "agentrepl/proto/frontend/v1"
 )
 
 // The plane classes a key leads with.
@@ -25,7 +28,28 @@ const (
 	ClassInherited byte = '1'
 	// ClassOwn is the workspace's own conversation, history and live alike.
 	ClassOwn byte = '2'
+	// ClassPin is a pinned row's (frontend.v1 FeedRowOrder.pinned), which
+	// sorts after every plane class, so a pinned row stands below every
+	// placed row of its feed.
+	ClassPin byte = '~'
 )
+
+// IsPin reports whether KEY is a pinned row's key.
+func IsPin(key string) bool {
+	return key != "" && key[0] == ClassPin
+}
+
+// RowOrder is the order a row keyed at KEY carries: the key, stated pinned
+// exactly when it is a pin key, so the pinned condition can never disagree
+// with the key a reader sorts by. The resolver stamps it on every row it
+// publishes, and a layout step re-keying a stored row writes it into the row.
+func RowOrder(key string) *frontendv1.FeedRowOrder {
+	order := &frontendv1.FeedRowOrder{Key: key}
+	if IsPin(key) {
+		order.Pinned = &frontendv1.FeedRowOrderPinned{}
+	}
+	return order
+}
 
 // FollowSep separates a follower's base from its follow count.
 const FollowSep = '.'

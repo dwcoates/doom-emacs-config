@@ -6,6 +6,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 )
 
 // A CARD WHOSE CAUSE IS ANSWERED LEAVES THE FEED. The vendor reports trouble
@@ -185,7 +186,7 @@ func (r *resolver) settleVendorRecovery(s *wsState, addr feedid.Feed, id string)
 		return
 	}
 	key := f.rank[id].key
-	if isPinKey(key) {
+	if feedorder.IsPin(key) {
 		return
 	}
 	turn := row.GetTurn().GetValue()

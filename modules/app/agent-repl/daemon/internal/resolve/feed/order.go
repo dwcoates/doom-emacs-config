@@ -72,16 +72,11 @@ func orderClass(p rowPlane) byte {
 // pinned row is never a predecessor (predecessor matches the plane class), so
 // a placed row never follows one. When the row SETTLES it is re-keyed exactly
 // once with a placed key (settleRank), and the pin key is never seen again.
-const pinClass = '~'
-
-// isPinKey reports whether KEY is a pinned row's key.
-func isPinKey(key string) bool {
-	return key != "" && key[0] == pinClass
-}
+// The pin class is feedorder.ClassPin, the one spelling of keys.
 
 // mintPin mints the key of a row being pinned at its first draw.
 func (r *resolver) mintPin(f *feedState) string {
-	base := fmt.Sprintf("%c%016x", pinClass, uint64(r.deps.Now().UnixMilli()))
+	base := fmt.Sprintf("%c%016x", feedorder.ClassPin, uint64(r.deps.Now().UnixMilli()))
 	n := f.entryRows[base]
 	f.entryRows[base] = n + 1
 	return fmt.Sprintf("%s%08x", base, n)
@@ -245,11 +240,7 @@ func (r *resolver) stampOrder(s *wsState, f *feedState, id string, snapshot *fro
 			"a row was restated with an order key other than the one it was placed with; it keeps its original key",
 			dlog.Context{"feed": f.key, "row": id, "key": key, "restated_key": carried})
 	}
-	order := &frontendv1.FeedRowOrder{Key: key}
-	if isPinKey(key) {
-		order.Pinned = &frontendv1.FeedRowOrderPinned{}
-	}
-	snapshot.Order = order
+	snapshot.Order = feedorder.RowOrder(key)
 }
 
 // settleRank answers the rank a row ALREADY DRAWN takes for this publication.
@@ -265,11 +256,11 @@ func (r *resolver) stampOrder(s *wsState, f *feedState, id string, snapshot *fro
 //     already has.
 func (r *resolver) settleRank(s *wsState, f *feedState, id string, rank rowRank, at placement) (rowRank, string) {
 	switch {
-	case at.pin == pinDraw && !isPinKey(rank.key):
+	case at.pin == pinDraw && !feedorder.IsPin(rank.key):
 		r.logger(s.id).Error("daemon.feed.pin_refused",
 			"a placed row was published pinned; a row never pins again once placed, and it keeps its place",
 			dlog.Context{"feed": f.key, "row": id, "key": rank.key})
-	case at.pin == pinSettle && isPinKey(rank.key):
+	case at.pin == pinSettle && feedorder.IsPin(rank.key):
 		f.drop(id)
 		key, how := r.mintOrder(s, f, id)
 		settled := rowRank{plane: s.plane, key: key}
