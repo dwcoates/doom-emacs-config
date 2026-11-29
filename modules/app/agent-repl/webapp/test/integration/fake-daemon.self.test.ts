@@ -268,8 +268,8 @@ describe("unset-field injection", () => {
     // Act
     const [push] = await take(client.watchWorkspaceRoster({}), 1);
     // Assert
-    const first = (push.push.case === "streams" ? push.push.value.workspaces : undefined)?.repository?.sections[0]?.entries[0]?.entry;
-    const row = first?.case === "row" ? first.value.row : undefined;
+    const row = push.push.case === "streams" ? push.push.value.rows[0] : undefined;
+    expect(row).toBeDefined();
     expect(row?.status.case).toBeUndefined();
   });
 
@@ -358,8 +358,8 @@ describe("view streams", () => {
     // Act
     const [push] = await take(client.watchWorkspaceRoster({}), 1);
     // Assert
-    const first = (push.push.case === "streams" ? push.push.value.workspaces : undefined)?.repository?.sections[0]?.entries[0]?.entry;
-    expect((first?.case === "row" ? first.value.row : undefined)?.name?.text).toBe("ported");
+    const first = push.push.case === "streams" ? push.push.value.rows[0] : undefined;
+    expect(first?.name?.text).toBe("ported");
   });
 
   it("states the scripted held section in the root feed's open", async () => {
