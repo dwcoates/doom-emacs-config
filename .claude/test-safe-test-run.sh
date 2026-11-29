@@ -82,13 +82,68 @@ t_dashdash_without_a_command_is_refused() {
     fi
 }
 
-t_clean_wrapped_run_passes_and_removes_its_checkpoint() {
+t_clean_wrapped_run_passes_and_leaves_no_ref() {
     new_case
     run_net -- true
     if [ "$RC" -eq 0 ] && [[ "$OUT" == *"zero git-state drift"* ]] && [ -z "$(refs)" ]; then
         pass "a clean wrapped run exits 0 and leaves no checkpoint and no canary"
     else
         fail "a clean wrapped run exits 0 and leaves no checkpoint and no canary" "rc=$RC refs=$(refs) out=$OUT"
+    fi
+}
+
+# 2026-11-28: ten workspaces' runs ending at once failed on the shared
+# packed-refs.lock their checkpoint tag deletions took. A clean run's git
+# writes and deletes no ref, so no clean run takes that lock.
+t_a_clean_run_writes_and_deletes_no_ref() {
+    local writes
+    new_case
+    rm -f "$TMP/git-calls"
+    RC=0
+    OUT="$(cd "$REPO" && FAKE_GIT_LOG="$TMP/git-calls" bash "$SCRIPT_UNDER_TEST" -- true 2>&1)" || RC=$?
+    writes="$(grep -E '^git (tag|update-ref)( |$)' "$TMP/git-calls" | grep -v '^git update-ref --stdin$' || true)"
+    if [ "$RC" -eq 0 ] && [ -z "$writes" ] && grep -qx 'git update-ref --stdin' "$TMP/git-calls"; then
+        pass "a clean run's only ref transaction is its aborted canary: it writes and deletes no ref"
+    else
+        fail "a clean run's only ref transaction is its aborted canary: it writes and deletes no ref" "rc=$RC writes=$writes out=$OUT"
+    fi
+}
+
+t_the_canary_is_journaled_as_aborted_and_never_as_a_move() {
+    new_case
+    run_net -- sh -c 'cat "$0"/*/aborted >"$1"; cat "$0"/*/journal >"$2"' "$G/agent-repl-safe-test-runs" "$TMP/aborted" "$TMP/journal"
+    if [ "$RC" -eq 0 ] && grep -q "^0000000000000000000000000000000000000000 $HEAD0 refs/agent-repl-safe-test-run-canary/[0-9-]* pid=[0-9]* by=marker " "$TMP/aborted" \
+        && [ ! -s "$TMP/journal" ]; then
+        pass "the net's canary is prepared and aborted: in the run's aborted file, never its journal"
+    else
+        fail "the net's canary is prepared and aborted: in the run's aborted file, never its journal" "rc=$RC aborted=$(cat "$TMP/aborted") journal=$(cat "$TMP/journal") out=$OUT"
+    fi
+}
+
+t_a_drifted_runs_checkpoint_names_the_head_before_the_run() {
+    new_case
+    run_net -- sh -c 'echo y >moved && git add -A && git commit -m moved'
+    if [ "$RC" -eq 2 ] && [ "$(checkpoints | cut -d' ' -f2)" = "$HEAD0" ] \
+        && [[ "$OUT" == *"git reset --hard agent-repl-test-checkpoint-"* ]]; then
+        pass "a drifted run's checkpoint tag is put at the HEAD before the run, and named in the rollback"
+    else
+        fail "a drifted run's checkpoint tag is put at the HEAD before the run, and named in the rollback" "rc=$RC refs=$(refs) out=$OUT"
+    fi
+}
+
+t_a_checkpoint_that_cannot_be_made_is_an_environment_error() {
+    new_case
+    mkdir -p "$TMP/tagless"
+    printf '#!/bin/sh\n[ "$1" = tag ] && { echo "tag refused" >&2; exit 1; }\nexec "%s" "$@"\n' "$TMP/bin/git" >"$TMP/tagless/git"
+    chmod +x "$TMP/tagless/git"
+    RC=0
+    OUT="$(cd "$REPO" && PATH="$TMP/tagless:$PATH" bash "$SCRIPT_UNDER_TEST" -- git update-ref refs/heads/leaked "$HEAD0" 2>&1)" || RC=$?
+    if [ "$RC" -eq 3 ] && [[ "$OUT" == *"DRIFT DETECTED"* ]] \
+        && [[ "$OUT" == *"its checkpoint tag agent-repl-test-checkpoint-"*" could not be put at $HEAD0; roll back with: git reset --hard $HEAD0"* ]] \
+        && [ -z "$(checkpoints)" ] && [ -z "$(registrations)" ]; then
+        pass "a drifted run whose checkpoint tag cannot be made exits 3, naming the HEAD to roll back to"
+    else
+        fail "a drifted run whose checkpoint tag cannot be made exits 3, naming the HEAD to roll back to" "rc=$RC refs=$(refs) out=$OUT"
     fi
 }
 
@@ -300,7 +355,11 @@ t_a_live_runs_registration_is_kept() {
 }
 
 t_dashdash_without_a_command_is_refused
-t_clean_wrapped_run_passes_and_removes_its_checkpoint
+t_clean_wrapped_run_passes_and_leaves_no_ref
+t_a_clean_run_writes_and_deletes_no_ref
+t_the_canary_is_journaled_as_aborted_and_never_as_a_move
+t_a_drifted_runs_checkpoint_names_the_head_before_the_run
+t_a_checkpoint_that_cannot_be_made_is_an_environment_error
 t_a_run_unregisters_itself
 t_the_wrapped_command_carries_the_run_marker
 t_wrapped_exit_status_passes_through
