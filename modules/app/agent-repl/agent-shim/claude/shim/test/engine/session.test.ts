@@ -18940,6 +18940,57 @@ describe("the vendor-error retry", () => {
     expect(submitted.map((record) => record.context["prompt"])).toEqual([VENDOR_ERROR_RETRY_SOURCE.label]);
   });
 
+  it("accepts a prompt sent to join the retry turn while the retry still runs", async () => {
+    // Arrange: the retry was delivered and its turn holds the send slot.
+    const h = harness({ drainPrompts: [] });
+    await started(h);
+    await failedTurn(h, "turn-1", [], OVERLOADED);
+    h.retryScheduler.fireTimeout();
+    await drainTurns();
+
+    // Act
+    const joining = sendJoin(h, "turn-2");
+
+    // Assert
+    expect(await settledSoon(joining)).toBe(true);
+    expect((await joining).result.case).toBe("success");
+  });
+
+  it("sends the prompt that joins the retry turn to the vendor at once", async () => {
+    // Arrange
+    const delivered: string[] = [];
+    const h = harness({ drainPrompts: delivered });
+    await started(h);
+    await failedTurn(h, "turn-1", [], OVERLOADED);
+    h.retryScheduler.fireTimeout();
+    await drainTurns();
+
+    // Act
+    await settledSoon(sendJoin(h, "turn-2"));
+    await drainTurns();
+
+    // Assert
+    expect(delivered.filter((text) => text === "also this")).toHaveLength(1);
+  });
+
+  it("ends the retry chain when a prompt joins the retry turn", async () => {
+    // Arrange
+    const h = harness({ drainPrompts: [] });
+    await started(h);
+    await failedTurn(h, "turn-1", [], OVERLOADED);
+    h.retryScheduler.fireTimeout();
+    await drainTurns();
+    const before = logSinkMark();
+
+    // Act
+    await settledSoon(sendJoin(h, "turn-2"));
+
+    // Assert
+    expect(logRecordsSince(before)).toContainEqual(
+      expect.objectContaining({ message: "a prompt was submitted; the retry chain yields to it", context: expect.objectContaining({ turn_id: "turn-2" }) }),
+    );
+  });
+
   it("moves a retry waiting out its interval onto the network latch when the network fault opens", async () => {
     // Arrange: the retry waits out its interval.
     const h = harness();

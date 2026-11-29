@@ -3809,6 +3809,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       joins = joins.filter((waiting) => waiting !== join);
       throw err;
     }
+    // A PROMPT JOINING A TURN IS A PROMPT SUBMITTED, as one opening its own
+    // turn is (setOpenTurn): the vendor-error retry chain yields to it, so no
+    // retry continues a failed turn after the user's prompt was taken in.
+    vendorErrorRetry.promptSubmitted(turn.id.value);
     return admitted.catch((err: unknown) => {
       withdrawRefusedJoin(join, err instanceof Error ? err.message : String(err));
       throw err;
