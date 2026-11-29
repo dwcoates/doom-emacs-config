@@ -24,6 +24,8 @@ type fakeReader struct {
 	usage    map[int]Usage
 	pidsErr  error
 	usageErr map[int]error
+	// identityErr fails a pid's identity read.
+	identityErr map[int]error
 	// onUsage runs as a pid's usage is read, before it answers: a process
 	// exiting, or its pid being reused, between the listing and the read.
 	onUsage map[int]func(f *fakeReader)
@@ -56,6 +58,9 @@ func (f *fakeReader) PIDs() ([]int, error) {
 func (f *fakeReader) Identity(pid int) (Identity, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.identityErr[pid]; err != nil {
+		return Identity{}, err
+	}
 	id, ok := f.ids[pid]
 	if !ok {
 		return Identity{}, ErrGone
@@ -268,6 +273,92 @@ func TestAProcessNewToItsGroupAddsAllItUsed(t *testing.T) {
 	mustValue(t, get, 4, "agentrepl_process_cpu_seconds_total", shimTools()...)
 	mustValue(t, get, 100, "agentrepl_process_resident_bytes", shimTools()...)
 	mustValue(t, get, 2, "agentrepl_process_count", shimTools()...)
+}
+
+func TestAProcessTheLastSampleListedTakesItsBaselineWhenItJoinsAGroup(t *testing.T) {
+	webContent := Identity{PID: 20, PPID: 1, Name: "com.apple.WebKit.WebContent", Responsible: testEmacs, StartUnixMicros: 5}
+	tests := []struct {
+		name string
+		// before arranges the world before the first scrape, after before
+		// the second; the third scrape measures.
+		before, after func(t *testing.T, h *harness)
+		group         []string
+	}{
+		{
+			name:   "an Emacs whose stream stood only after the last sample",
+			before: func(_ *testing.T, h *harness) { h.release() },
+			after:  func(_ *testing.T, h *harness) { h.release = h.emacs.Attach(testEmacs) },
+			group:  []string{"process", ProcessEmacs},
+		},
+		{
+			name: "a WebKit process of an Emacs whose stream stood only after the last sample",
+			before: func(_ *testing.T, h *harness) {
+				h.reader.addProcess(webContent, Usage{CPUSeconds: 900})
+				h.release()
+			},
+			after: func(_ *testing.T, h *harness) { h.release = h.emacs.Attach(testEmacs) },
+			group: []string{"process", ProcessWebKitWebContent},
+		},
+		{
+			name:   "an Emacs whose stream stood again",
+			before: func(*testing.T, *harness) {},
+			after: func(t *testing.T, h *harness) {
+				h.release()
+				h.scrape(t)
+				h.release = h.emacs.Attach(testEmacs)
+			},
+			group: []string{"process", ProcessEmacs},
+		},
+		{
+			name: "a process whose usage read failed",
+			before: func(_ *testing.T, h *harness) {
+				h.reader.usageErr[testEmacs] = errors.New("proc_pid_rusage: operation not permitted")
+			},
+			after: func(_ *testing.T, h *harness) { delete(h.reader.usageErr, testEmacs) },
+			group: []string{"process", ProcessEmacs},
+		},
+		{
+			name: "a process whose identity read failed",
+			before: func(_ *testing.T, h *harness) {
+				h.reader.identityErr = map[int]error{testEmacs: errors.New("proc_pidinfo: operation not permitted")}
+			},
+			after: func(_ *testing.T, h *harness) { h.reader.identityErr = nil },
+			group: []string{"process", ProcessEmacs},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, newWorld())
+			tt.before(t, h)
+			h.scrape(t)
+			tt.after(t, h)
+			h.scrape(t)
+			h.reader.setUsage(testEmacs, Usage{CPUSeconds: 1004})
+			h.reader.setUsage(webContent.PID, Usage{CPUSeconds: 904})
+
+			// Act
+			get := h.scrape(t)
+
+			// Assert: only the 4s since it joined, none of its lifetime.
+			mustValue(t, get, 4, "agentrepl_process_cpu_seconds_total", tt.group...)
+		})
+	}
+}
+
+func TestAProcessMovingToAnotherGroupCarriesOnlyItsGrowth(t *testing.T) {
+	// Arrange: a daemon tool (41) is adopted under the shim.
+	h := newHarness(t, newWorld())
+	h.reader.addProcess(Identity{PID: 41, PPID: testSelf, Name: "bash", StartUnixMicros: 9}, Usage{CPUSeconds: 50})
+	h.scrape(t)
+	h.reader.addProcess(Identity{PID: 41, PPID: 30, Name: "bash", StartUnixMicros: 9}, Usage{CPUSeconds: 53})
+
+	// Act
+	get := h.scrape(t)
+
+	// Assert
+	mustValue(t, get, 3, "agentrepl_process_cpu_seconds_total", shimTools()...)
+	mustValue(t, get, 0, "agentrepl_process_cpu_seconds_total", "process", ProcessDaemonTools)
 }
 
 func TestAReusedPidIsANewProcess(t *testing.T) {
