@@ -230,6 +230,7 @@ describe("bubbleClick", () => {
     ["a click that ends a text highlight", "#prose", "words", { case: "ignore", reason: "text-selection" }],
     ["a bubble that has not landed", "#streaming", "", { case: "ignore", reason: "not-landed" }],
     ["a selectable bubble", "#prose", "", { case: "select", row: "r1" }],
+    ["the row's wrapper outside its bubble", "[data-feed-row=r1]", "", { case: "ignore", reason: "outside-bubble" }],
     ["a linked label", "#linked", "", { case: "answer", prompt: "p9", label: "1.1" }],
     ["a linked label ending a text highlight", "#linked", "1.1", { case: "ignore", reason: "text-selection" }],
     ["an entry's label", "#entry", "", { case: "entry", row: "r1", label: "3.1" }],
@@ -299,6 +300,16 @@ describe("installBubbleSelect", () => {
     expect(
       a.h.calls.selectFeedRow.map((r) => (r.move.case === "bubble" ? r.move.value.row?.value : r.move.case)),
     ).toEqual(["r1"]);
+  });
+
+  it("asks the daemon for nothing when the row's wrapper outside its bubble is clicked", async () => {
+    // Arrange
+    const a = armed();
+    // Act
+    click(a.at("[data-feed-row=r1]"));
+    await settle();
+    // Assert
+    expect(a.h.calls.selectFeedRow).toEqual([]);
   });
 
   it("asks the daemon for the bubble again when it is clicked twice, never a clear", async () => {
