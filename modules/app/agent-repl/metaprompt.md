@@ -378,6 +378,9 @@
   - A pull request the workspace did not open is a reference, even one its work amends, such as an already merged one.
   - An owned link may name the stored link it announces, such as a Slack post saying a pull request was created, which hooks read to find that post again.
   - The daemon follows an owned pull request, telling the workspace about every comment, review and finished check on it until it merges or closes.
+  - Storing an owned pull request therefore subscribes the workspace to it automatically.
+    - The workspace needs no active checking of its tests passing or failing, its entering the merge queue, or its merging.
+    - agent-repl notifies the workspace itself when each happens.
 - A link the workspace was created to investigate or act on MUST be stored before any other work on it begins.
   - Examples are a Slack thread, a Jira ticket, an issue, or a pull request to review.
 - Every resource the workspace's work creates MUST be stored as one of its owned links, through `agent-repld workspace link`.
