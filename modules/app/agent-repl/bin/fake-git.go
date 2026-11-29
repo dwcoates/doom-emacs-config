@@ -622,14 +622,11 @@ func (r *repo) abortedTransaction(out io.Writer, in io.Reader) error {
 		fmt.Fprintf(&tx, "%s %s %s\n", zeroOID, sha, f[1])
 	}
 	fmt.Fprintln(out, "start: ok")
-	code, err := r.runRefHook("prepared", tx.String())
+	refused, err := r.prepareRefTransaction(tx.String())
 	if err != nil {
 		return err
 	}
-	if code != 0 {
-		if _, err := r.runRefHook("aborted", tx.String()); err != nil {
-			return err
-		}
+	if refused {
 		return die(128, "prepare: ref updates aborted by hook")
 	}
 	fmt.Fprintln(out, "prepare: ok")
@@ -698,14 +695,11 @@ func (r *repo) transact(ref, old, new string) error {
 // where a nonzero exit aborts and APPLY never runs, then APPLY, then the
 // `committed` phase.
 func (r *repo) refTransaction(tx string, apply func() error) error {
-	code, err := r.runRefHook("prepared", tx)
+	refused, err := r.prepareRefTransaction(tx)
 	if err != nil {
 		return err
 	}
-	if code != 0 {
-		if _, err := r.runRefHook("aborted", tx); err != nil {
-			return err
-		}
+	if refused {
 		return die(1, "ref updates aborted by hook")
 	}
 	if err := apply(); err != nil {
@@ -713,6 +707,21 @@ func (r *repo) refTransaction(tx string, apply func() error) error {
 	}
 	_, err = r.runRefHook("committed", tx)
 	return err
+}
+
+// prepareRefTransaction runs the hook's prepared phase for TX, as every ref
+// transaction git makes does. A nonzero exit refuses the transaction: the hook
+// then hears `aborted`, and the answer is refused, for the caller to report as
+// its git command does.
+func (r *repo) prepareRefTransaction(tx string) (refused bool, err error) {
+	code, err := r.runRefHook("prepared", tx)
+	if err != nil || code == 0 {
+		return false, err
+	}
+	if _, err := r.runRefHook("aborted", tx); err != nil {
+		return true, err
+	}
+	return true, nil
 }
 
 // runRefHook runs the reference-transaction hook in PHASE with TX on stdin.

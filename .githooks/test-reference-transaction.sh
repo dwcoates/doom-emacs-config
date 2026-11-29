@@ -539,6 +539,36 @@ test_a_prepared_and_aborted_transaction_through_git_writes_no_ref() {
   fi
 }
 
+# Both of the fake git's transaction forms prepare through one step
+# (prepareRefTransaction): a refusal is heard as aborted, and nothing moves.
+test_a_refused_transaction_through_either_form_is_heard_as_aborted() {
+  local repo head form rc out ok=1 detail=""
+  for form in update-ref stdin; do
+    repo="$(committed_repo)"
+    head="$(git -C "$repo" rev-parse HEAD)"
+    enforce "$repo" true
+    register "$repo" run-a "$NOT_AN_ANCESTOR"
+    rc=0
+    if [ "$form" = update-ref ]; then
+      out="$(AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref refs/heads/master "$head" 2>&1)" || rc=$?
+    else
+      out="$(printf 'start\ncreate refs/heads/master %s\nprepare\nabort\n' "$head" |
+        AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
+    fi
+    if [ "$rc" -eq 0 ] || ! grep_in "$out" -q "REFUSED" ||
+      ! grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^0000000000000000000000000000000000000000 $head refs/heads/master pid=[0-9]* by=marker " ||
+      grep -q "refs/heads/master" "$repo/.fakegit/refs" 2>/dev/null || [ -n "$(journal_of "$repo" "$REGISTERED")" ]; then
+      ok=0
+      detail="$detail [$form rc=$rc aborted=$(aborted_of "$repo" "$REGISTERED") out=$out]"
+    fi
+  done
+  if [ "$ok" -eq 1 ]; then
+    pass "a refused transaction, by update-ref or by --stdin, is heard as aborted and moves nothing"
+  else
+    fail "a refused transaction, by update-ref or by --stdin, is heard as aborted and moves nothing" "$detail"
+  fi
+}
+
 test_enforcement_off_is_a_silent_no_op
 test_enforcement_false_is_a_silent_no_op
 test_enforced_master_commit_is_refused
@@ -566,6 +596,7 @@ test_a_failing_pgrep_fails_loudly
 test_a_tag_through_git_lands_in_the_journal
 test_a_refused_transaction_through_git_moves_nothing_and_journals_nothing
 test_a_prepared_and_aborted_transaction_through_git_writes_no_ref
+test_a_refused_transaction_through_either_form_is_heard_as_aborted
 
 printf 'Passed: %d  Failed: %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
