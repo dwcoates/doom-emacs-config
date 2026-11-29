@@ -217,6 +217,27 @@ parsed:
 			return die(2, "no branch is recorded in %s/branch", r.g)
 		}
 		fmt.Fprintf(out, "%s\n", branch)
+	case joined == "rev-parse --short HEAD":
+		if r.headSHA == "" {
+			return die(128, "ambiguous argument 'HEAD': unknown revision")
+		}
+		fmt.Fprintf(out, "%s\n", r.headSHA[:7])
+	case strings.HasPrefix(joined, "tag --merged "):
+		if len(opts) != 2 {
+			return die(2, "unmodelled tag form: %s", argsJoined)
+		}
+		return r.mergedTags(out, opts[1])
+	case strings.HasPrefix(joined, "tag -a "):
+		// tag -a NAME -m MESSAGE REV: the message is not modelled, the tag is.
+		if len(opts) != 5 || opts[2] != "-m" {
+			return die(2, "unmodelled tag form: %s", argsJoined)
+		}
+		return r.refCommand(out, "tag", []string{opts[1], opts[4]}, argsJoined)
+	case strings.HasPrefix(joined, "reset "):
+		if len(opts) != 3 || opts[0] != "-q" || opts[1] != "--keep" {
+			return die(2, "unmodelled reset form: %s", argsJoined)
+		}
+		return r.resetKeep(opts[2])
 	case strings.HasPrefix(joined, "tag --points-at "):
 		if len(opts) != 2 {
 			return die(2, "unmodelled tag form: %s", argsJoined)
@@ -386,6 +407,26 @@ parsed:
 				fmt.Fprintf(out, "100644 %s 0\t%s\n", e.blob, e.path)
 			}
 		}
+	case strings.HasPrefix(joined, "ls-files "):
+		// ls-files PATTERN...: the tracked paths a glob pathspec matches,
+		// `*` crossing directories as git's does.
+		for _, o := range opts {
+			if strings.HasPrefix(o, "-") {
+				return die(2, "unmodelled ls-files form: %s", argsJoined)
+			}
+		}
+		index, err := readEntries(r.g + "/index")
+		if err != nil {
+			return err
+		}
+		for _, e := range index {
+			for _, pattern := range opts {
+				if globMatches(pattern, e.path) {
+					fmt.Fprintf(out, "%s\n", e.path)
+					break
+				}
+			}
+		}
 	case strings.HasPrefix(joined, "log -1 --format="):
 		if len(opts) != 2 {
 			return die(2, "unmodelled log form: %s", argsJoined)
@@ -424,6 +465,27 @@ parsed:
 			return die(2, "unmodelled merge-base form: %s", argsJoined)
 		}
 		return r.isAncestor(opts[1], opts[2])
+	case strings.HasPrefix(joined, "rev-list --first-parent "):
+		// rev-list --first-parent REV: REV and its first parents, newest first.
+		if len(opts) != 2 {
+			return die(2, "unmodelled rev-list form: %s", argsJoined)
+		}
+		sha, ok := r.resolve(opts[1])
+		if !ok {
+			return die(128, "bad revision '%s'", opts[1])
+		}
+		for sha != "" {
+			fmt.Fprintf(out, "%s\n", sha)
+			var err error
+			if sha, err = parentOf(r.g, sha); err != nil {
+				return err
+			}
+		}
+	case strings.HasPrefix(joined, "merge --no-ff "):
+		if len(opts) != 5 || opts[1] != "-q" || opts[2] != "-m" {
+			return die(2, "unmodelled merge form: %s", argsJoined)
+		}
+		return r.mergeNoFF(opts[3], opts[4])
 	case strings.HasPrefix(joined, "rev-list --count "):
 		if len(opts) != 2 {
 			return die(2, "unmodelled rev-list form: %s", argsJoined)
@@ -655,6 +717,198 @@ func (r *repo) pointsAt(out io.Writer, rev string) error {
 		fmt.Fprintf(out, "%s\n", name)
 	}
 	return nil
+}
+
+// mergedTags is tag --merged REV: every tag whose commit REV's history holds,
+// sorted by name.
+func (r *repo) mergedTags(out io.Writer, rev string) error {
+	sha, ok := r.resolve(rev)
+	if !ok {
+		return die(129, "malformed object name %s", rev)
+	}
+	history, err := historyOf(r.g, sha)
+	if err != nil {
+		return err
+	}
+	refs, err := r.readRefs()
+	if err != nil {
+		return err
+	}
+	var names []string
+	for ref, target := range refs {
+		if name, ok := strings.CutPrefix(ref, "refs/tags/"); ok && history[target] {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		fmt.Fprintf(out, "%s\n", name)
+	}
+	return nil
+}
+
+// globMatches answers whether PATTERN, a pathspec glob (`*` any run of
+// characters, `/` included, and `?` one character), matches path P whole.
+func globMatches(pattern, p string) bool {
+	if pattern == "" {
+		return p == ""
+	}
+	switch pattern[0] {
+	case '*':
+		for i := 0; i <= len(p); i++ {
+			if globMatches(pattern[1:], p[i:]) {
+				return true
+			}
+		}
+		return false
+	case '?':
+		return p != "" && globMatches(pattern[1:], p[1:])
+	}
+	return p != "" && p[0] == pattern[0] && globMatches(pattern[1:], p[1:])
+}
+
+// resetKeep is reset -q --keep REV on a clean working tree: HEAD and its
+// checked-out branch move to REV as one ref transaction, and the index and
+// the working tree to REV's tree. A reset over local changes is not modelled.
+func (r *repo) resetKeep(rev string) error {
+	sha, ok := r.resolve(rev)
+	if !ok {
+		return die(128, "Could not parse object '%s'.", rev)
+	}
+	clean, err := r.clean()
+	if err != nil {
+		return err
+	}
+	if !clean {
+		return die(2, "unmodelled: reset --keep over local changes")
+	}
+	if err := r.checkOut(sha); err != nil {
+		return err
+	}
+	return r.moveHead(sha)
+}
+
+// clean answers whether the working tree and the index match HEAD.
+func (r *repo) clean() (bool, error) {
+	var dirty bytes.Buffer
+	if err := r.status(&dirty); err != nil {
+		return false, err
+	}
+	return dirty.Len() == 0, nil
+}
+
+// checkOut puts commit SHA's tree in the working tree and the index, removing
+// what HEAD's tree holds and SHA's does not.
+func (r *repo) checkOut(sha string) error {
+	old, err := readEntries(r.headTree)
+	if err != nil {
+		return err
+	}
+	treeFile := r.g + "/commits/" + sha + "/tree"
+	next, err := readEntries(treeFile)
+	if err != nil {
+		return err
+	}
+	kept := map[string]bool{}
+	for _, e := range next {
+		kept[e.path] = true
+		target := filepath.Join(r.top, e.path)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		if err := copyFile(r.g+"/objects/"+e.blob, target); err != nil {
+			return err
+		}
+	}
+	for _, e := range old {
+		if !kept[e.path] {
+			if err := os.Remove(filepath.Join(r.top, e.path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return copyFile(treeFile, r.g+"/index")
+}
+
+// moveHead moves HEAD and its checked-out branch to SHA, one ref transaction.
+func (r *repo) moveHead(sha string) error {
+	tx := fmt.Sprintf("%s %s HEAD\n", r.headSHA, sha)
+	if branch, err := firstLineRaw(r.g + "/branch"); err == nil && branch != "" {
+		tx += fmt.Sprintf("%s %s refs/heads/%s\n", r.headSHA, sha, branch)
+	}
+	return r.refTransaction(tx, func() error {
+		if err := os.WriteFile(r.g+"/HEAD", []byte(sha+"\n"), 0o644); err != nil {
+			return err
+		}
+		r.loadHead()
+		return nil
+	})
+}
+
+// mergeNoFF is merge --no-ff -q -m MSG BRANCH for a BRANCH that holds HEAD
+// (rebased onto it, as land-direct.sh's gate requires) on a clean tree: a
+// merge commit whose first parent is HEAD and whose second is BRANCH's tip,
+// with the tip's tree. A merge of a branch HEAD already holds is "Already up
+// to date" and makes no commit, as git's is; any other merge is not modelled.
+func (r *repo) mergeNoFF(msg, branch string) error {
+	tip, ok := r.resolve("refs/heads/" + branch)
+	if !ok {
+		return die(1, "merge: %s - not something we can merge", branch)
+	}
+	clean, err := r.clean()
+	if err != nil {
+		return err
+	}
+	if !clean {
+		return die(2, "unmodelled: a merge over local changes")
+	}
+	held, err := historyOf(r.g, r.headSHA)
+	if err != nil {
+		return err
+	}
+	if held[tip] {
+		return nil
+	}
+	tipHistory, err := historyOf(r.g, tip)
+	if err != nil {
+		return err
+	}
+	if !tipHistory[r.headSHA] {
+		return die(2, "unmodelled: a merge of %s, which does not hold HEAD", branch)
+	}
+	tree, err := os.ReadFile(r.g + "/commits/" + tip + "/tree")
+	if err != nil {
+		return err
+	}
+	changed, err := changedPaths(r.headTree, r.g+"/commits/"+tip+"/tree")
+	if err != nil {
+		return err
+	}
+	h := sha1.New()
+	fmt.Fprintf(h, "%s\n%s\nmerge\n%s\n", r.headSHA, tip, msg)
+	h.Write(tree)
+	sha := hex.EncodeToString(h.Sum(nil))
+	dir := r.g + "/commits/" + sha
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	files := map[string][]byte{
+		"tree":    tree,
+		"changed": []byte(strings.Join(changed, "\n") + "\n"),
+		"parent":  []byte(r.headSHA + "\n"),
+		"parent2": []byte(tip + "\n"),
+		"ct":      []byte(strconv.FormatInt(time.Now().Unix(), 10) + "\n"),
+		"msg":     []byte(msg + "\n"),
+	}
+	for name, body := range files {
+		if err := os.WriteFile(dir+"/"+name, body, 0o644); err != nil {
+			return err
+		}
+	}
+	if err := r.checkOut(sha); err != nil {
+		return err
+	}
+	return r.moveHead(sha)
 }
 
 // ---- remotes ------------------------------------------------------------------
@@ -1479,16 +1733,54 @@ func (r *repo) isAncestor(aRev, bRev string) error {
 	if !ok {
 		return die(128, "Not a valid object name %s", bRev)
 	}
-	for sha := b; sha != ""; {
-		if sha == a {
-			return nil
-		}
-		var err error
-		if sha, err = parentOf(r.g, sha); err != nil {
-			return err
-		}
+	held, err := historyOf(r.g, b)
+	if err != nil {
+		return err
+	}
+	if held[a] {
+		return nil
 	}
 	return die(1, "")
+}
+
+// parentsOf answers SHA's parents, first parent first: a merge commit
+// (merge --no-ff) has a second, in its parent2 file.
+func parentsOf(g, sha string) ([]string, error) {
+	first, err := parentOf(g, sha)
+	if err != nil || first == "" {
+		return nil, err
+	}
+	parents := []string{first}
+	second, err := firstLineRaw(g + "/commits/" + sha + "/parent2")
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return nil, err
+	case second != "":
+		parents = append(parents, second)
+	}
+	return parents, nil
+}
+
+// historyOf answers every commit SHA's history holds, SHA included, through
+// every parent of each merge.
+func historyOf(g, sha string) (map[string]bool, error) {
+	held := map[string]bool{}
+	pending := []string{sha}
+	for len(pending) > 0 {
+		c := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if c == "" || held[c] {
+			continue
+		}
+		held[c] = true
+		parents, err := parentsOf(g, c)
+		if err != nil {
+			return nil, err
+		}
+		pending = append(pending, parents...)
+	}
+	return held, nil
 }
 
 // ---- file helpers ------------------------------------------------------------

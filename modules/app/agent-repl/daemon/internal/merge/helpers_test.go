@@ -2568,6 +2568,8 @@ type fakeGit struct {
 	// when unscripted.
 	contained bool
 	ancestry  map[string]bool
+	// ancestryErrs fails IsAncestor for the pairs it keys as ancestry does.
+	ancestryErrs map[string]error
 	// patchEquivalent answers AnyPatchEquivalent by "UPSTREAM>HEAD".
 	patchEquivalent map[string]bool
 	// branches answers CurrentBranch by directory, "master" when unscripted.
@@ -2819,6 +2821,9 @@ func (g *fakeGit) IsAncestor(_ context.Context, _, ancestor, descendant string) 
 			return true, nil
 		}
 		return g.contained, nil
+	}
+	if err := g.ancestryErrs[ancestor+">"+descendant]; err != nil {
+		return false, err
 	}
 	return g.ancestry[ancestor+">"+descendant], nil
 }

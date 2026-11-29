@@ -231,6 +231,158 @@ test_the_script_gates_before_its_only_merge() {
   fi
 }
 
+# mklanded — mkrepo, plus a remediation changelog committed on master as
+# FOURTH, the version tag 0.1.0 at THIRD, and `fix` landed as a landing
+# lands it: its own commit FIX on top of FOURTH, merged --no-ff into master
+# as MERGED, so FIX is in master's history but off its first-parent chain,
+# as a landing cut after its merge leaves it. ENTRY is the changelog line a
+# landing of `fix` with "the fix" writes.
+mklanded() {
+  mkrepo
+  git -C "$REPO" tag 0.1.0 "$THIRD"
+  mkdir -p "$REPO/docs"
+  printf '# Remediation changelog\n' >"$REPO/docs/REMEDIATION-CHANGELOG.md"
+  (cd "$REPO" && git add -A && git commit -qm changelog)
+  FOURTH="$(git -C "$REPO" rev-parse HEAD)"
+  echo fixed >"$REPO/fixed"
+  (cd "$REPO" && git add -A && git commit -qm fix)
+  FIX="$(git -C "$REPO" rev-parse HEAD)"
+  git -C "$REPO" update-ref refs/heads/fix "$FIX"
+  git -C "$REPO" reset -q --keep "$FOURTH"
+  git -C "$REPO" merge --no-ff -q -m "merge(master): fix" fix
+  MERGED="$(git -C "$REPO" rev-parse HEAD)"
+  CHANGELOG="$REPO/docs/REMEDIATION-CHANGELOG.md"
+  ENTRY="fix (landed in queue bypass mode): the fix"
+  : >"$FAKE_GIT_LOG"
+}
+
+entries() { grep -cF -- "$ENTRY" "$CHANGELOG" || true; }
+main_clean() { [ -z "$(git -C "$REPO" status --porcelain)" ]; }
+tags_at_head() { git -C "$REPO" tag --points-at HEAD | tr '\n' ' '; }
+
+test_an_already_merged_branch_completes_without_the_gate_or_a_merge() {
+  local name="a branch master already holds completes its landing without the gate or a merge"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && grep_in "$RUN_OUT" -qF "fix's tip is already merged into master; completing its landing" &&
+    ! grep -qF "test run" "$FAKE_SUITE_CALLS" && ! merged; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "calls: $(suite_calls)"
+  fi
+}
+
+test_an_already_merged_branch_gated_at_its_tip_completes() {
+  local name="a branch master already holds, gated at its tip, completes its landing"
+  mklanded
+  land --gated-at "$FIX" "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && grep_in "$RUN_OUT" -qF "completing its landing" && ! merged; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT"
+  fi
+}
+
+test_an_already_merged_branch_not_at_its_gated_commit_is_refused() {
+  local name="a branch master already holds whose tip is not its gated commit is refused at exit 4, completing nothing"
+  mklanded
+  land --gated-at "$SECOND" "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 4 ] && grep_in "$RUN_OUT" -qF "fix's tip $FIX is not the commit $SECOND its gate passed on" &&
+    [ "$(entries)" -eq 0 ] && [ "$(git -C "$REPO" rev-parse HEAD)" = "$MERGED" ] && [ -z "$(tags_at_head)" ]; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "entries: $(entries)" "tags at head: $(tags_at_head)"
+  fi
+}
+
+test_a_completed_landing_appends_and_commits_its_missing_changelog_line() {
+  local name="a completed landing appends its missing changelog line once and commits it"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && [ "$(entries)" -eq 1 ] && main_clean && [ "$(git -C "$REPO" rev-parse HEAD)" != "$MERGED" ]; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "entries: $(entries)" "status: $(git -C "$REPO" status --porcelain)"
+  fi
+}
+
+test_a_completed_landing_leaves_a_standing_changelog_line() {
+  local name="a landing completed again leaves its standing changelog line, appending none"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && [ "$(entries)" -eq 1 ] && grep_in "$RUN_OUT" -qF "the changelog line stands in docs/REMEDIATION-CHANGELOG.md" && main_clean; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "entries: $(entries)"
+  fi
+}
+
+test_a_completed_landing_commits_the_line_a_cut_run_appended() {
+  local name="a completed landing commits the changelog line a cut run appended but never committed"
+  mklanded
+  printf -- '- 2026-11-27 %s\n' "$ENTRY" >>"$CHANGELOG"
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && [ "$(entries)" -eq 1 ] && main_clean &&
+    grep_in "$RUN_OUT" -qF "committed the changelog line a cut landing appended to docs/REMEDIATION-CHANGELOG.md"; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "entries: $(entries)" "status: $(git -C "$REPO" status --porcelain)"
+  fi
+}
+
+test_a_completed_landing_tags_its_untagged_head() {
+  local name="a completed landing tags its untagged head with the next version"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && [ "$(tags_at_head)" = "0.1.1 " ] && [[ "$RUN_OUT" == *" 0.1.1" ]]; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "tags at head: $(tags_at_head)"
+  fi
+}
+
+test_a_completed_landing_keeps_the_tag_standing_at_its_head() {
+  local name="a landing completed again keeps the version tag at its head and prints it, tagging none"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && grep_in "$RUN_OUT" -qF "master's head is tagged 0.1.1 already; the landing keeps it" &&
+    [ "$(tags_at_head)" = "0.1.1 " ] && [[ "$RUN_OUT" == *" 0.1.1" ]] &&
+    ! git -C "$REPO" rev-parse --verify --quiet refs/tags/0.1.2 >/dev/null; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "tags at head: $(tags_at_head)"
+  fi
+}
+
+test_a_landed_branch_brought_to_the_main_head_completes() {
+  local name="a landed branch brought to master's head (its mediator finishing again) completes, appending and tagging nothing new"
+  mklanded
+  land "$REPO" patch "the fix" fix
+  git -C "$REPO" update-ref refs/heads/fix "$(git -C "$REPO" rev-parse HEAD)"
+  land "$REPO" patch "the fix" fix
+  if [ "$RUN_RC" -eq 0 ] && grep_in "$RUN_OUT" -qF "fix's tip is already merged into master; completing its landing" &&
+    [ "$(entries)" -eq 1 ] && [ "$(tags_at_head)" = "0.1.1 " ] && ! merged; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "entries: $(entries)" "tags at head: $(tags_at_head)"
+  fi
+}
+
+test_a_stale_branch_is_refused_not_completed() {
+  local name="a branch that is an older commit of master with none of its own is refused at exit 4, landing no changelog line and no tag"
+  mklanded
+  land "$REPO" patch "the fix" stale
+  if [ "$RUN_RC" -eq 4 ] && grep_in "$RUN_OUT" -qF "stale is not rebased onto the main branch's head $MERGED" && ! merged &&
+    ! grep -qF "stale (landed in queue bypass mode)" "$CHANGELOG" && [ -z "$(tags_at_head)" ] &&
+    [ "$(git -C "$REPO" rev-parse HEAD)" = "$MERGED" ]; then
+    pass "$name"
+  else
+    fail "$name" "exit=$RUN_RC" "$RUN_OUT" "tags at head: $(tags_at_head)"
+  fi
+}
+
 # record BRANCH — run land_record on BRANCH's landing in REPO, from the
 # fresh worktree as a bypass holder's agent runs land-direct.sh. RUN_RC and
 # RUN_OUT hold its outcome.

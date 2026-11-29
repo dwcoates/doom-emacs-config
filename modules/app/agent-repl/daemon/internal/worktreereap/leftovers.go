@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
@@ -14,21 +13,20 @@ import (
 )
 
 // A LEFTOVER is a directory in a repository's worktrees directory that git no
-// longer lists as a worktree and that holds NOTHING BUT LOG LINKS: symlinks
-// named `*.log` directly in a `.claude/emacs` directory, and the directories
-// leading to them. A runtime that re-made its log link inside a worktree while
-// `git worktree remove` emptied it left exactly this behind, and the removal
-// failed with "Directory not empty" (2026-10-25: eight of them under
-// ~/.config/doom-worktrees, two links each).
+// longer lists as a worktree and that holds NOTHING BUT LOG LINKS, the shape
+// dlog.OnlyLogLinks judges (symlinks named `*.log` directly in a
+// `.claude/emacs` directory, and the directories leading to them). A runtime
+// that re-made its log link inside a worktree while `git worktree remove`
+// emptied it left exactly this behind, and the removal failed with "Directory
+// not empty" (2026-10-25: eight of them under ~/.config/doom-worktrees, two
+// links each). gitclient's removal now finishes such a tree itself; the sweep
+// still removes one an older daemon, or a removal that ended before its
+// postcondition, left behind.
 //
-// THE SHAPE IS THE WHOLE TEST, and it is strict. Removing one deletes the links
-// and never what they name (the targets live under the state root). A
-// directory holding anything else -- a file, a `.git`, a link named otherwise,
-// a link elsewhere -- is no leftover and is kept; so is an empty one, which a
-// worktree being made this instant could be; so is one an OPEN workspace names.
-
-// logLinkDir is where a runtime puts a workspace's log links.
-const logLinkDir = ".claude/emacs"
+// THE SHAPE IS THE WHOLE TEST, and it is strict; it is dlog.OnlyLogLinks's,
+// shared with gitclient's removal so the two can never disagree. A directory
+// holding anything else, or nothing, is no leftover and is kept; so is one an
+// OPEN workspace names.
 
 // sweepLeftovers removes the repository's leftovers. WORKTREES is git's
 // listing, read once for the sweep: a listed directory is a worktree, never a
@@ -76,7 +74,7 @@ func (s *repoSweep) judgeLeftover(ctx context.Context, dir string) {
 		s.keepLeftover(keepOpenWorkspace, fields)
 		return
 	}
-	links, err := onlyLogLinks(dir)
+	links, err := dlog.OnlyLogLinks(dir)
 	if err != nil {
 		s.fail(ctx, opLeftover, logsite.Msg("a directory beside the worktrees could not be read; it is kept"), fields, err)
 		return
@@ -105,35 +103,4 @@ func (s *repoSweep) keepLeftover(reason string, fields dlog.Context) {
 	s.report.Kept[reason]++
 	fields["reason"] = reason
 	s.r.deps.Log.Debug(opLeftover, "kept a directory beside the worktrees", fields)
-}
-
-// onlyLogLinks answers how many log links DIR holds when it holds nothing
-// else, and 0 when it holds anything else or nothing at all.
-func onlyLogLinks(dir string) (int, error) {
-	links := 0
-	other := errors.New("not only log links")
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		if d.Type()&fs.ModeSymlink == 0 || filepath.Dir(rel) != logLinkDir || !strings.HasSuffix(d.Name(), ".log") {
-			return other
-		}
-		links++
-		return nil
-	})
-	if errors.Is(err, other) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return links, nil
 }

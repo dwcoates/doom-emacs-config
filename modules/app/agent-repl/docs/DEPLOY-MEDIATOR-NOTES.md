@@ -240,3 +240,16 @@ Its brief names this file, and it is the mediator's to write.
   over (2026-11-28, parks of remote-control workspaces; fixed by
   `wsm.RetireParkInRemoteControl` at `Fleet.start` and
   `wsm.RetireParksInRemoteControl` at the takeover).
+- A `daemon.merge.mediation` ERROR "the remediation's finish could not go on;
+  it is taken up again by the next daemon that serves the queues" is a parked
+  finish: nothing restarts the daemon, since the restart that retakes a finish
+  is the deploy the finish itself owes, and `workspace finished` is refused
+  while the row stands. Seen 2026-11-27T22:36 local when `bin/land-direct.sh`
+  outlived its 8s bound (measured healthy worst case 5.3s) and was killed
+  after its merge; the queue stayed held two days. Fixed 2026-11-29: the bound
+  is three times the measurement, a non-cut step failure goes back to the
+  mediator with the `deploy-remediation-failed` brief (past the last attempt,
+  to the user), and `land-direct.sh` completes an already merged branch. Only
+  a cut (daemon exit, handover) parks a finish now. If the record shows again,
+  check that a rollout follows; if none does, the restart is `agent-repl-runtime`'s
+  `run.sh --deploy`, and the parked finish is retaken at the successor's boot.

@@ -59,7 +59,9 @@ import (
 //
 // EACH STEP IS RECORDED BEFORE IT STARTS (wsm.RemediationFinish): the deploy
 // restarts the daemon, and the one that serves after it carries on where the
-// finish stood (resumeRemediationFinishes).
+// finish stood (resumeRemediationFinishes). A STEP THAT FAILS WITHOUT A CUT
+// GOES BACK TO THE MEDIATOR (remediationStepFailed), never parks: nothing
+// but a deploy restarts the daemon, and the deploy is what the finish owes.
 
 // opRemediationFinish is the operation every remediation finish record is
 // filed under.
@@ -72,6 +74,10 @@ const (
 	// BriefRemediationBehind: the branch does not hold the main branch's
 	// tip, or did not merge cleanly; rebase and finish again.
 	BriefRemediationBehind = "deploy-remediation-behind"
+	// BriefRemediationFailed: a step of the finish failed (the landing
+	// outlived its bound, git failed); bring the branch to the main
+	// branch's tip and finish again.
+	BriefRemediationFailed = "deploy-remediation-failed"
 )
 
 // The gate-round outcomes a remediation finish records
@@ -85,14 +91,15 @@ const (
 // module root.
 const landDirectScript = "bin/land-direct.sh"
 
-// landDirectBoundSeconds bounds one direct landing: a --no-ff merge, a
-// changelog commit and a tag in the main worktree, measured at under 2s on the
-// owner's machine (2026-11-14, bin/land-direct.sh landing deploy-mediator),
-// and the landing's report to the daemon (lib-land-record.sh), one
-// `agent-repld` call, measured at 1.0s for the heavier `merge-queue status`
-// (2026-11-20, three runs on the owner's machine); 8s is two and a half
-// times their 3s.
-const landDirectBoundSeconds = 8
+// landDirectBoundSeconds bounds one direct landing: a --no-ff merge, the
+// changelog commit, the landing's report to the daemon (lib-land-record.sh)
+// and the version tag, in the main worktree. Healthy landings measured on the
+// owner's machine on 2026-11-27, from the gate's pass to the landing, took
+// 1.0s (17:32), 1.1s (17:52) and 5.3s (20:44, the host loaded); 16s is three
+// times that 5.3s worst case. The 8s bound before it, sized on a 2s
+// measurement of an idle host, cut a landing at 22:36 the same day after its
+// merge, under the load of its own gate's run winding down.
+const landDirectBoundSeconds = 16
 
 // landDirectUnrecorded is land-direct.sh's exit for a landing the daemon did
 // not record (lib-land-record.sh's LAND_RECORD_UNRECORDED): the branch HAS
@@ -358,9 +365,85 @@ func (o *orchestrator) runRemediationFinish(ctx context.Context, f wsm.Remediati
 		// THE WORKSPACE'S NEXT FINISH TAKES IT ON, or the chain's end.
 		return
 	}
-	if err != nil {
-		o.mediationFailed(ctx, fields, logsite.Msg("the remediation's finish could not go on; it is taken up again by the next daemon that serves the queues"), err)
+	if err == nil {
+		return
 	}
+	// A CUT IS LEFT FOR THE NEXT DAEMON, which takes the finish up from the
+	// step it stands at (resumeRemediationFinishes).
+	if o.mediationCut(ctx, fields, "the remediation's finish", err) {
+		return
+	}
+	o.remediationStepFailed(ctx, f, fields, err)
+}
+
+// remediationStepFailed sends the finish of F's workspace, whose step failed
+// with ERR (no cut), back to its mediator to finish again, never leaving it
+// parked (2026-11-27: a landing cut by its bound after its merge parked the
+// finish at landing, and nothing restarts the daemon that would take it up,
+// so the queue stayed held for two days). The send-back counts a round, so
+// past MaxFixAttempts the chain goes to the user (resumeRemediation). A
+// send-back that fails ends the finish and puts it before the user
+// (abandonFinish), so the queue is not held for nobody; only when that fails
+// too does the finish stand, recorded at ERROR.
+func (o *orchestrator) remediationStepFailed(ctx context.Context, f wsm.RemediationFinish, fields dlog.Context, err error) {
+	o.deps.Log.Global().Error(opRemediationFinish, "the remediation's finish step failed; it goes back to its mediator to finish again", withField(fields, "error", err.Error()))
+	resumeErr := o.sendFailedStepBack(ctx, &f, fields, err)
+	if resumeErr == nil {
+		return
+	}
+	if o.mediationCut(ctx, fields, "the send-back of the remediation's failed finish step", resumeErr) {
+		return
+	}
+	summary := fmt.Sprintf("the deploy mediator's finish failed at its %s step and could not be sent back to it; the queue waits for you", f.Step)
+	if abandonErr := o.abandonFinish(ctx, f, summary, withField(withField(fields, "resume_error", resumeErr.Error()), "failed_step", string(f.Step))); abandonErr != nil {
+		o.deps.Log.Global().Error(opRemediationFinish, "the remediation's failed finish could not be sent back to its mediator nor put before the user; it holds the queue until a daemon takes it up", withField(withField(fields, "resume_error", resumeErr.Error()), "error", abandonErr.Error()))
+	}
+}
+
+// sendFailedStepBack resumes F's mediator with BriefRemediationFailed for
+// the step that failed with ERR. F is read again first, into *F: the run
+// moves the finish on in its own copy (a gate that passes lands in the same
+// run), so the step that failed and the commit gated are the recorded ones.
+// The brief says whether the gated commit is already on the main branch, so
+// the mediator knows a landing cut after its merge is completed, not merged
+// again (bin/land-direct.sh).
+func (o *orchestrator) sendFailedStepBack(ctx context.Context, f *wsm.RemediationFinish, fields dlog.Context, err error) error {
+	recorded, readErr := o.deps.DB.RemediationFinishOf(ctx, f.Workspace)
+	if readErr != nil {
+		return readErr
+	}
+	if recorded == nil {
+		return fmt.Errorf("merge: the remediation finish of %s ended before its failed %s step could be sent back", f.Workspace, f.Step)
+	}
+	// ONLY A STEP UNDER WAY GOES BACK: a finish already fixing was sent back
+	// by the step itself, whose brief then failed, and is not counted twice.
+	switch recorded.Step {
+	case wsm.RemediationGating, wsm.RemediationLanding, wsm.RemediationDeploying:
+	default:
+		return fmt.Errorf("merge: the remediation finish of %s stands at %s, which no failed step sends back", f.Workspace, recorded.Step)
+	}
+	*f = *recorded
+	target, readErr := o.remediationTarget(ctx, f.Workspace)
+	if readErr != nil {
+		return readErr
+	}
+	mainBranch, readErr := o.deps.Git.CurrentBranch(ctx, target.repoRoot)
+	if readErr != nil {
+		return readErr
+	}
+	landed := "no: the finish failed before its gate passed, so no commit of yours was gated"
+	if f.GatedHead != "" {
+		onMain, readErr := o.deps.Git.IsAncestor(ctx, target.repoRoot, f.GatedHead, "HEAD")
+		if readErr != nil {
+			return readErr
+		}
+		landed = fmt.Sprintf("no: your gated commit %s is not on %s", shortSHA(f.GatedHead), mainBranch)
+		if onMain {
+			landed = fmt.Sprintf("yes: your gated commit %s is already on %s, so your next finish completes its landing (the changelog line, the version tag and the landing's record) without merging it again", shortSHA(f.GatedHead), mainBranch)
+		}
+	}
+	values := map[string]string{"main_branch": mainBranch, "step": string(f.Step), "why": err.Error(), "landed": landed}
+	return o.resumeRemediation(ctx, *f, BriefRemediationFailed, values, withField(fields, "failed_step", string(f.Step)))
 }
 
 // remediationGate runs the full gate on F's branch and moves the finish on:
@@ -719,66 +802,65 @@ func (o *orchestrator) remediationLand(ctx context.Context, f wsm.RemediationFin
 	if err != nil {
 		return err
 	}
-	// A LANDING A RESTART CUT AFTER ITS MERGE is not landed twice: the main
-	// branch holding the branch's head is the landing done.
+	// A LANDING CUT AFTER ITS MERGE (a restart, its bound) RUNS THE SCRIPT
+	// AGAIN: land-direct.sh completes an already merged branch's changelog
+	// line, version tag and record without merging it a second time.
 	head, err := o.deps.Git.ResolveRef(ctx, target.repoRoot, record.Branch)
 	if err != nil {
 		return err
 	}
-	landed, err := o.deps.Git.IsAncestor(ctx, target.repoRoot, head, before)
-	if err != nil {
-		return err
+	part, line := "none", record.Branch
+	if f.Version != nil {
+		part, line = f.Version.Part.String(), f.Version.ChangelogLine
 	}
-	if !landed {
-		part, line := "none", record.Branch
-		if f.Version != nil {
-			part, line = f.Version.Part.String(), f.Version.ChangelogLine
-		}
-		script := &repoconfigv1.HookScript{Path: filepath.Join(filepath.Dir(o.deps.PromptsDir), landDirectScript), TimeoutSeconds: landDirectBoundSeconds}
-		logPath := LifecycleLogPath(o.deps.StateDir, lifecycleconfig.StageFinish, o.deps.Now(), 0)
-		// A LANDING IS OF THE COMMIT ITS GATE PASSED ON (GatedHead), which a
-		// finish that reached this step always recorded.
-		if f.GatedHead == "" {
-			return fmt.Errorf("merge: the remediation %s reached its landing with no gated commit recorded", f.Workspace)
-		}
-		// A FINISH TAKEN UP AT ITS LANDING BY THE NEXT DAEMON lands only the
-		// commit its gate passed on: a branch that moved since goes back to
-		// its workspace, never to the landing.
-		if head != f.GatedHead {
-			why := fmt.Sprintf("your branch moved from %s, the commit its gate passed on, to %s before it landed, so what passed is not what would land", shortSHA(f.GatedHead), shortSHA(head))
-			return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": why}, withField(fields, "gated", f.GatedHead))
-		}
-		kept := RunKeptScript(ctx, o.deps.HookRunner, target.repoRoot, script, nil, logPath, "--gated-at", f.GatedHead, target.repoRoot, part, line, record.Branch)
-		if kept.Err != nil {
-			return fmt.Errorf("merge: run the remediation's direct landing: %w", kept.Err)
-		}
-		if kept.LogErr != nil {
-			o.deps.Log.Global().Error(opRemediationFinish, "the remediation's direct landing ran but its log could not be kept", withField(withField(fields, "log", logPath), "error", kept.LogErr.Error()))
-		}
-		run := kept.Run
-		switch {
-		case run.TimedOut:
-			return fmt.Errorf("merge: the remediation's direct landing outlived its bound of %ds (measured under 2s): %s", landDirectBoundSeconds, strings.TrimSpace(run.Output))
-		case run.ExitCode == landDirectUnrecorded:
-			// THE BRANCH LANDED; only the script's report of it was not
-			// recorded, and the finish's own record below covers it.
-			o.deps.Log.Global().Error(opRemediationFinish, "the remediation's direct landing landed but its report was not recorded; the finish records it", withField(fields, "output", strings.TrimSpace(run.Output)))
-		// A REFUSED LANDING GOES BACK LIKE A BRANCH THAT DID NOT MERGE
-		// (owner ruling, 2026-11-22): the main branch moving while the gate
-		// ran refused the landing at exit 4 and parked the finish for every
-		// daemon after, which retried the same unrebased landing. It counts a
-		// failed gate round exactly as the other sent-back finishes do, so
-		// the MaxFixAttempts bound still ends a chain that never lands.
-		case run.ExitCode == 1 || run.ExitCode == landDirectRefused:
-			return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": strings.TrimSpace(run.Output)}, fields)
-		case run.ExitCode != 0:
-			return fmt.Errorf("merge: the remediation's direct landing failed (exit %d): %s", run.ExitCode, strings.TrimSpace(run.Output))
-		}
+	script := &repoconfigv1.HookScript{Path: filepath.Join(filepath.Dir(o.deps.PromptsDir), landDirectScript), TimeoutSeconds: landDirectBoundSeconds}
+	logPath := LifecycleLogPath(o.deps.StateDir, lifecycleconfig.StageFinish, o.deps.Now(), 0)
+	// A LANDING IS OF THE COMMIT ITS GATE PASSED ON (GatedHead), which a
+	// finish that reached this step always recorded.
+	if f.GatedHead == "" {
+		return fmt.Errorf("merge: the remediation %s reached its landing with no gated commit recorded", f.Workspace)
+	}
+	// A FINISH TAKEN UP AT ITS LANDING BY THE NEXT DAEMON lands only the
+	// commit its gate passed on: a branch that moved since goes back to
+	// its workspace, never to the landing.
+	if head != f.GatedHead {
+		why := fmt.Sprintf("your branch moved from %s, the commit its gate passed on, to %s before it landed, so what passed is not what would land", shortSHA(f.GatedHead), shortSHA(head))
+		return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": why}, withField(fields, "gated", f.GatedHead))
+	}
+	kept := RunKeptScript(ctx, o.deps.HookRunner, target.repoRoot, script, nil, logPath, "--gated-at", f.GatedHead, target.repoRoot, part, line, record.Branch)
+	if kept.Err != nil {
+		return fmt.Errorf("merge: run the remediation's direct landing: %w", kept.Err)
+	}
+	if kept.LogErr != nil {
+		o.deps.Log.Global().Error(opRemediationFinish, "the remediation's direct landing ran but its log could not be kept", withField(withField(fields, "log", logPath), "error", kept.LogErr.Error()))
+	}
+	run := kept.Run
+	switch {
+	case run.TimedOut:
+		return fmt.Errorf("merge: the remediation's direct landing outlived its bound of %ds (three times the 5.3s healthy worst case measured 2026-11-27): %s", landDirectBoundSeconds, strings.TrimSpace(run.Output))
+	case run.ExitCode == landDirectUnrecorded:
+		// THE BRANCH LANDED; only the script's report of it was not
+		// recorded, and the finish's own record below covers it.
+		o.deps.Log.Global().Error(opRemediationFinish, "the remediation's direct landing landed but its report was not recorded; the finish records it", withField(fields, "output", strings.TrimSpace(run.Output)))
+	// A REFUSED LANDING GOES BACK LIKE A BRANCH THAT DID NOT MERGE
+	// (owner ruling, 2026-11-22): the main branch moving while the gate
+	// ran refused the landing at exit 4 and parked the finish for every
+	// daemon after, which retried the same unrebased landing. It counts a
+	// failed gate round exactly as the other sent-back finishes do, so
+	// the MaxFixAttempts bound still ends a chain that never lands.
+	case run.ExitCode == 1 || run.ExitCode == landDirectRefused:
+		return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": strings.TrimSpace(run.Output)}, fields)
+	case run.ExitCode != 0:
+		return fmt.Errorf("merge: the remediation's direct landing failed (exit %d): %s", run.ExitCode, strings.TrimSpace(run.Output))
 	}
 	after, err := o.deps.Git.ResolveRef(ctx, target.repoRoot, "HEAD")
 	if err != nil {
 		return err
 	}
+	// THE PATHS ARE INFORMATIONAL (the finish's record of what its landings
+	// changed): a retake whose branch had already landed records only what
+	// the retake itself made (its changelog commit), since its merge came
+	// before BEFORE.
 	paths, err := o.deps.Git.ChangedPaths(ctx, target.repoRoot, before+".."+after)
 	if err != nil {
 		return err

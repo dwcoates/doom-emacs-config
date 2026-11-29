@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -446,7 +447,11 @@ func (c *client) removeWorktree(ctx context.Context, operation, repoDir, worktre
 	// workspace sink opened mid-removal re-created `<worktree>/.claude/emacs`
 	// with its canonical link, and the postcondition below then found the
 	// worktree "still present after removal" (TestHandoverTransfersAtFreeness,
-	// 2026-09-23). Detached first, no sink creates anything inside it again.
+	// 2026-09-23). Detached first, none of THIS daemon's sinks creates
+	// anything inside it again. Another process's sink (the editor's, a
+	// successor daemon's at a handover) still can; the links it leaves while
+	// git empties the tree are finished by removeAt's postcondition
+	// (finishLogLinks), since log links are not content.
 	if err := c.log.DetachDir(worktreeDir); err != nil {
 		log.Error(operation, "the worktree could not be detached from its log sinks; it is not removed", dlog.Context{
 			"dir": repoDir, "worktree_dir": worktreeDir, "cause": err.Error(),
@@ -519,7 +524,10 @@ func (c *client) moveAside(ctx context.Context, log dlog.Logger, operation, repo
 // removeAt removes the worktree at WORKTREEDIR with `git worktree remove`
 // (--force when FORCE), then prunes; THE POSTCONDITION decides success. A
 // failure is recorded through LOG, the removed workspace's logger, since
-// WORKTREEDIR may be the aside path the workspace was moved to.
+// WORKTREEDIR may be the aside path the workspace was moved to. A tree git
+// failed to remove whose survivor holds nothing but log links is finished
+// before the prune (finishLogLinks), so a writer of another process racing
+// the removal cannot make it fail.
 func (c *client) removeAt(ctx context.Context, log dlog.Logger, operation, repoDir, worktreeDir string, force bool) error {
 	present, err := pathPresent(worktreeDir)
 	if err != nil {
@@ -541,8 +549,22 @@ func (c *client) removeAt(ctx context.Context, log dlog.Logger, operation, repoD
 		}
 	}
 
+	logLinks := 0
+	var finishErr error
+	if removeFailure != nil {
+		logLinks, finishErr = c.finishLogLinks(log, operation, repoDir, worktreeDir, force, removeFailure)
+	}
+
+	// The prune runs even when the survivor could not be finished, so git's
+	// record of every other tree gone still goes.
 	if err := c.prune(ctx, operation, repoDir); err != nil {
+		if finishErr != nil {
+			return errors.Join(finishErr, err)
+		}
 		return err
+	}
+	if finishErr != nil {
+		return finishErr
 	}
 
 	stillThere, err := pathPresent(worktreeDir)
@@ -550,6 +572,15 @@ func (c *client) removeAt(ctx context.Context, log dlog.Logger, operation, repoD
 		return err
 	}
 	if !stillThere {
+		if logLinks > 0 {
+			log.Info(operation, "a runtime re-made its log links while git removed the tree; the links were removed and the removal holds", dlog.Context{
+				"dir":          repoDir,
+				"worktree_dir": worktreeDir,
+				"force":        force,
+				"log_links":    logLinks,
+				"cause":        removeFailure.Error(),
+			})
+		}
 		return nil
 	}
 	if removeFailure != nil {
@@ -568,6 +599,41 @@ func (c *client) removeAt(ctx context.Context, log dlog.Logger, operation, repoD
 		"force":        force,
 	})
 	return fmt.Errorf("gitclient: the worktree %s is still present after `git %s`", worktreeDir, strings.Join(command, " "))
+}
+
+// finishLogLinks removes what `git worktree remove` left of WORKTREEDIR when
+// git failed (REMOVEFAILURE) and the survivor holds nothing but log links
+// (dlog.OnlyLogLinks), and answers how many links it removed: 0 when the tree
+// is already gone or holds anything else, which the postcondition then judges.
+//
+// LOG LINKS ARE NOT CONTENT. A runtime whose log sink re-made its links inside
+// the tree while git emptied it (another daemon adopting the workspace at a
+// handover, the editor) leaves exactly that shape, and git ends "Directory not
+// empty" (2026-11-29: a landed worktree the predecessor's reaper removed while
+// the successor opened its sink). Deleting the links never deletes what they
+// name. A survivor whose shape cannot be judged, or that cannot be removed, is
+// recorded at ERROR through LOG and answered joined with git's failure.
+func (c *client) finishLogLinks(log dlog.Logger, operation, repoDir, worktreeDir string, force bool, removeFailure error) (int, error) {
+	links, err := dlog.OnlyLogLinks(worktreeDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		log.Error(operation, "could not tell whether the worktree git failed to remove holds only log links; it is kept", dlog.Context{
+			"dir": repoDir, "worktree_dir": worktreeDir, "force": force, "cause": err.Error(), "removal": removeFailure.Error(),
+		})
+		return 0, errors.Join(removeFailure, fmt.Errorf("gitclient: judge what survived the removal of %s: %w", worktreeDir, err))
+	}
+	if links == 0 {
+		return 0, nil
+	}
+	if err := os.RemoveAll(worktreeDir); err != nil {
+		log.Error(operation, "the worktree git failed to remove holds only log links, and they could not be removed", dlog.Context{
+			"dir": repoDir, "worktree_dir": worktreeDir, "force": force, "log_links": links, "cause": err.Error(), "removal": removeFailure.Error(),
+		})
+		return 0, errors.Join(removeFailure, fmt.Errorf("gitclient: remove the log links left in %s: %w", worktreeDir, err))
+	}
+	return links, nil
 }
 
 // PruneWorktrees retires every registration whose directory is gone. It is
