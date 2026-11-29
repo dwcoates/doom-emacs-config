@@ -1,7 +1,12 @@
 package daemonrules
 
 import (
+	"go/ast"
+	"go/token"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,5 +56,47 @@ func TestEveryPeriodicSinkPassSnapshotsThroughOpenSinks(t *testing.T) {
 	// Assert: the scan and the retention pass, and the helper's own loop alone.
 	if viaHelper != 2 || byHand != 1 {
 		t.Fatalf("range s.openSinks() appears %d times and a hand-rolled sink loop %d times; want 2 and 1 (the helper's own)", viaHelper, byHand)
+	}
+}
+
+// logLinkSuffixTest is a test of a name for the `.log` suffix, and
+// logLinkDirMention a mention of the log links' directory: a file holding both
+// judges the log-link shape.
+var (
+	logLinkSuffixTest = regexp.MustCompile(`HasSuffix\(.*"\.log"\)`)
+	logLinkDirMention = regexp.MustCompile(`"\.claude/emacs"|"\.claude", "emacs"|linkDirRel`)
+)
+
+// TestTheLogLinkShapeIsJudgedOnlyByOnlyLogLinks holds the log-link shape to
+// its one helper: the worktree removal's postcondition (gitclient) and the
+// reaper's leftover sweep (worktreereap) both ask dlog.OnlyLogLinks, so a copy
+// judging the shape anywhere else could let them disagree on what may be
+// deleted.
+func TestTheLogLinkShapeIsJudgedOnlyByOnlyLogLinks(t *testing.T) {
+	sourcescan.InPackage(t, internalDlogDir)
+	// Arrange.
+	root := sourcescan.DaemonRoot(t)
+
+	// Act: every production file that both tests for `.log` and names the
+	// log links' directory.
+	var sites []string
+	sourcescan.EachDaemonSource(t, root, nil, func(fset *token.FileSet, file *ast.File) {
+		name := fset.File(file.Pos()).Name()
+		source, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if logLinkSuffixTest.Match(source) && logLinkDirMention.Match(source) {
+			rel, err := filepath.Rel(root, name)
+			if err != nil {
+				t.Fatalf("relative path of %s: %v", name, err)
+			}
+			sites = append(sites, filepath.ToSlash(rel))
+		}
+	})
+
+	// Assert.
+	if !slices.Equal(sites, []string{"internal/dlog/loglinks.go"}) {
+		t.Fatalf("the log-link shape is judged in %v, want only in internal/dlog/loglinks.go", sites)
 	}
 }
