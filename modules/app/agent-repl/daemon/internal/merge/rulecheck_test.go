@@ -192,7 +192,7 @@ func TestARuleCheckThatCannotRunAdmitsNothingAndSaysWhy(t *testing.T) {
 func TestARuleCheckRunThatOutlivesItsBoundIsStoppedAndFails(t *testing.T) {
 	// Arrange: the run is held, so it never ends on its own.
 	h := ruleCheckHarness(t)
-	entered, release := h.tests.holds.arm("ws rule checks")
+	entered, release := h.tests.holds.arm(h.ruleCheckLabel())
 	defer close(release)
 	go func() { <-entered }()
 
@@ -351,5 +351,38 @@ func TestARuleCheckWaitsOutTheTestServicesRestartBeforeItsRunStarts(t *testing.T
 	}
 	if starts := h.ruleStarts(); len(starts) != 1 {
 		t.Fatalf("rule check runs = %+v, want one once the service answered", starts)
+	}
+}
+
+func TestARuleCheckWhoseAskerLeftIsStoppedAndRecordedAsTheAskersEnd(t *testing.T) {
+	// Arrange: the run is held, and the asker's request ends once it starts.
+	h := ruleCheckHarness(t)
+	entered, release := h.tests.holds.arm("ws rule checks")
+	defer close(release)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-entered
+		cancel()
+	}()
+
+	// Act
+	_, _, err := h.o.runRuleCheck(ctx, h.o.log(context.Background(), theWorkspace), "/w/t", []string{"bash", "x"}, "ws", time.Hour, dlog.Context{"worktree": "/w/t"})
+
+	// Assert
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("runRuleCheck = %v, want the asker's cancel", err)
+	}
+	h.tests.mu.Lock()
+	stops := append([]string(nil), h.tests.stops...)
+	h.tests.mu.Unlock()
+	if len(stops) != 1 {
+		t.Fatalf("stopped runs = %v, want the run its asker left", stops)
+	}
+	if infos := h.recordsFor("info", opRuleCheck, "the merge's asker left before its rule check ended; the run was stopped and the merge is not admitted"); len(infos) != 1 || infos[0].Context["worktree"] != "/w/t" {
+		t.Fatalf("info records = %v, want one naming the worktree", infos)
+	}
+	if errs := h.recordsFor("error", opRuleCheck, "could not watch the rule check's run; it was stopped and the merge is not admitted"); len(errs) != 0 {
+		t.Fatalf("error records = %v, want none for an asker that left", errs)
 	}
 }

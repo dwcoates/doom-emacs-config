@@ -190,7 +190,15 @@ func (o *orchestrator) ruleCheckOnService(ctx, watch context.Context, log dlog.L
 			log.Error(opRuleCheck, "the rule check's run outlived its bound and was stopped; the merge is not admitted", dlog.WithCause(fields, err))
 			return "", testsclient.End{}, false, err
 		}
-		log.Error(opRuleCheck, "could not watch the rule check's run; it was stopped and the merge is not admitted", dlog.WithCause(fields, err))
+		// AN ASKER THAT LEFT IS NO FAULT OF THE WATCH: its request ended (a
+		// CLI killed, a host sleep outlasting the asker's own bound), so
+		// nothing waits on the run's answer, and the request's end is
+		// recorded where the rpc is answered.
+		if ctx.Err() != nil {
+			log.Info(opRuleCheck, "the merge's asker left before its rule check ended; the run was stopped and the merge is not admitted", dlog.WithCause(fields, err))
+		} else {
+			log.Error(opRuleCheck, "could not watch the rule check's run; it was stopped and the merge is not admitted", dlog.WithCause(fields, err))
+		}
 		return "", testsclient.End{}, false, fmt.Errorf("merge: watching the rule check's run %s: %w", run, err)
 	}
 	return output.String(), end, false, nil
