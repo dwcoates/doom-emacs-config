@@ -335,6 +335,22 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertEqual(warnings.map { $0.context["layout"] }, ["AXWindow(AXGroup)"])
     }
 
+    func testTheApplicationElementAmongTheWindowsIsRecordedOnceAndNotWarned() {
+        // Arrange
+        screen.shown = ScreenScan(notifications: [], applicationEntries: ["app"])
+
+        // Act
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+        let listed = log.records.filter {
+            $0.level == .debug && $0.message == "Notification Center listed its application element among its windows; it holds no notification"
+        }
+        XCTAssertEqual(listed.map { $0.context["window"] }, ["app"])
+    }
+
     func testAClosedWindowIsForgottenSoItsKeyReusedEmptyIsWarned() {
         // Arrange: w1 held a notification, then closed.
         screen.shown = ScreenScan(notifications: [slack("A")], notificationWindows: ["w1"])

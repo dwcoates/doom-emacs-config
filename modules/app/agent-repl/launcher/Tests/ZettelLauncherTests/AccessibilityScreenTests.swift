@@ -128,6 +128,27 @@ final class ScanWindowsTests: XCTestCase {
         XCTAssertTrue(result.scan.emptyWindows.isEmpty)
     }
 
+    func testTheApplicationElementListedAmongTheWindowsIsNoWindow() {
+        // Arrange: the entry macOS 26.2 listed among Notification Center's
+        // windows (seen 2026-11-29): its application element, holding the
+        // menu bar, beside a banner.
+        let application = FakeNode(role: applicationRole, children: [
+            FakeNode(role: "AXMenuBar", identifier: "_NS:430", children: [FakeNode(role: "AXMenuBarItem")]),
+        ])
+        let windows = [
+            (key: "app", node: application),
+            (key: "w1", node: bannerWindow([notificationGroup("A", "Slack, a, b")])),
+        ]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [
+            ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
+        ], notificationWindows: ["w1"], applicationEntries: ["app"]))
+    }
+
     func testABannerWindowLeftAfterItsNotificationIsEmptyWithItsLayout() {
         // Arrange: the window macOS 26.2 leaves for a moment after a Close
         // (measured 2026-11-26): the banner's group without its subrole.
