@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/feedid"
 	"agent-repld/internal/feedorder"
 )
 
@@ -59,12 +58,12 @@ func rekeyChildBubbles(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
 			if err := rows.Scan(&ws, &id, &key, &raw); err != nil {
 				return err
 			}
-			ref, err := feedid.Decode(&frontendv1.FeedId{Value: id})
-			if err != nil {
+			row := &frontendv1.FeedRow{}
+			if err := proto.Unmarshal(raw, row); err != nil {
 				return fmt.Errorf("durable feed row %s/%s: %w", ws, id, err)
 			}
-			if ref.Row.Kind == feedid.KindChild {
-				createdMs, err := childCreatedMs(raw)
+			if row.GetChild() != nil {
+				createdMs, err := childCreatedMs(row)
 				if err != nil {
 					return fmt.Errorf("durable feed row %s/%s: %w", ws, id, err)
 				}
@@ -106,13 +105,9 @@ func rekeyChildBubbles(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
 	return nil
 }
 
-// childCreatedMs is the creation of the child whose stored bubble is RAW: the
+// childCreatedMs is the creation of the child whose stored bubble is ROW: the
 // start its head's runtime states.
-func childCreatedMs(raw []byte) (int64, error) {
-	row := &frontendv1.FeedRow{}
-	if err := proto.Unmarshal(raw, row); err != nil {
-		return 0, err
-	}
+func childCreatedMs(row *frontendv1.FeedRow) (int64, error) {
 	createdMs := row.GetChild().GetHead().GetRuntime().GetStartedAtMs()
 	if createdMs <= 0 {
 		return 0, fmt.Errorf("a child bubble states no creation (started_at_ms %d)", createdMs)
