@@ -4174,6 +4174,20 @@ html[data-page-unshown] {
 .bubble > .bubble-scroll {
   max-height: min(calc(var(--bubble-cap-lines) * var(--md-line-h) * 1em), 50vh);
 }
+/* THE ELLIPSIS FOLD IS SIZED BY ITS LINE CLAMP ALONE. A collapsed ellipsis
+   bubble's body is clamped to the cap's lines (THE ELLIPSIS INSTEAD OF THE
+   FADE, below), so the clamp already sets its height to exactly the rows drawn.
+   The fixed cap above counts every row as one line-height, so any row a
+   paragraph gap or an inline-code chip makes taller was clipped through its
+   middle before the clamp's `…` governed. Its cap is lifted to the 50vh ceiling
+   (the expanded rule's own), and the gaps between the body's blocks are
+   dropped, so the two kept rows stack whole. The expanded view is unchanged. */
+.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) {
+  max-height: 50vh;
+}
+.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body * {
+  margin-block: 0;
+}
 /* COLLAPSED = NO SCROLL (owner ruling, 2026-09-15: "remove the scroll from the
    collapsed bubble views ... only when expanded ... is the scroll bar/
    scrollability revealed"). Every click-to-expand capped section and every

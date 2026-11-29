@@ -876,6 +876,63 @@ describe("the ellipsis instead of the fade", () => {
     expect(clamped).toBe(false);
   });
 
+  describe("the collapsed fold's height", () => {
+    const COLLAPSED_BOX = '.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded)';
+    const GAPS = `${COLLAPSED_BOX} > .bubble-body *`;
+
+    /** A mounted ellipsis bubble whose body opens with inline code, then a second paragraph. */
+    function twoParagraphs(): { box: HTMLElement; paragraphs: HTMLElement[]; remove: () => void } {
+      const { box, body, remove } = drawnBox(true);
+      body.innerHTML = "<p>pull request <code>org/repo#1</code></p><p>second paragraph</p>";
+      return { box, paragraphs: [...body.querySelectorAll("p")], remove };
+    }
+
+    it("lifts the fixed line-count cap to the 50vh ceiling", () => {
+      // Arrange / Act
+      const rule = ownDeclarationsOf(COLLAPSED_BOX) ?? "";
+      // Assert
+      expect(rule).toMatch(/max-height:\s*50vh\s*;/);
+    });
+
+    it("drops the margins between the collapsed body's blocks", () => {
+      // Arrange / Act
+      const rule = ownDeclarationsOf(GAPS) ?? "";
+      // Assert
+      expect(rule).toMatch(/margin-block:\s*0\s*;/);
+    });
+
+    it("reaches the paragraphs of a body that opens with inline code", () => {
+      // Arrange
+      const { paragraphs, remove } = twoParagraphs();
+      // Act
+      const reached = paragraphs.map((p) => p.matches(GAPS));
+      remove();
+      // Assert
+      expect(reached).toEqual([true, true]);
+    });
+
+    it("leaves the expanded view's paragraph margins alone", () => {
+      // Arrange
+      const { box, paragraphs, remove } = twoParagraphs();
+      box.classList.add(EXPANDED_CLASS);
+      // Act
+      const reached = paragraphs.map((p) => p.matches(GAPS));
+      remove();
+      // Assert
+      expect(reached).toEqual([false, false]);
+    });
+
+    it("leaves a bubble under the fade on its fixed cap", () => {
+      // Arrange
+      const { box, remove } = drawnBox(false);
+      // Act
+      const lifted = box.matches(COLLAPSED_BOX);
+      remove();
+      // Assert
+      expect(lifted).toBe(false);
+    });
+  });
+
   it("hides the fade on an ellipsis bubble", () => {
     // Arrange
     const { box, remove } = drawnBox(true);
