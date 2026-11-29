@@ -5602,7 +5602,7 @@ encoder reads: the common codec owns the real encoding.")
     (should (equal (json-serialize
                     (agent-repl-wire-encode-report-latencies-request
                      (list :editor-startup (list (list :milestone :init :daemon :spawned :seconds 1)))))
-                   "{\"editorStartup\":[{\"milestone\":\"EDITOR_STARTUP_MILESTONE_INIT\",\"spawned\":{},\"secondsSinceProcessStart\":1.0}],\"editorLatencies\":[],\"editorStalls\":[]}"))))
+                   "{\"editorStartup\":[{\"milestone\":\"EDITOR_STARTUP_MILESTONE_INIT\",\"spawned\":{},\"secondsSinceProcessStart\":1.0}],\"editorLatencies\":[],\"editorStalls\":[],\"editorMemory\":[]}"))))
 
 (ert-deftest agent-repl-test-wire-verbs-report-latencies-refuses-a-malformed-milestone ()
   "An unknown milestone or daemon arm, or a bad time, never reaches the wire."
