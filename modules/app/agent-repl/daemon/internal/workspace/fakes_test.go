@@ -5316,6 +5316,10 @@ type fakeNetwork struct {
 	// (outage), which Standing answers; down alone is only what a failed call
 	// is classified as.
 	standing bool
+	// onAwait, when set, is told of every Restored after its latch is taken,
+	// outside the lock, so a test restores the network (restore) or ends the
+	// waiter's context at the moment it began to wait.
+	onAwait func()
 }
 
 func newFakeNetwork() *fakeNetwork { return &fakeNetwork{restored: make(chan struct{})} }
@@ -5339,13 +5343,17 @@ func (n *fakeNetwork) Standing() (netstate.Verdict, bool) {
 // netstate.Monitor's is.
 func (n *fakeNetwork) Restored() <-chan struct{} {
 	n.mu.Lock()
-	defer n.mu.Unlock()
+	latch := n.restored
 	if !n.verdict.Network {
-		up := make(chan struct{})
-		close(up)
-		return up
+		latch = make(chan struct{})
+		close(latch)
 	}
-	return n.restored
+	onAwait := n.onAwait
+	n.mu.Unlock()
+	if onAwait != nil {
+		onAwait()
+	}
+	return latch
 }
 
 // signalRestored closes the latch while classifications still say the

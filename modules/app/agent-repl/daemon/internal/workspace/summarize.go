@@ -123,7 +123,10 @@ func (f *Fleet) summarize(ctx context.Context, log dlog.Logger, ws ids.Workspace
 	fields["detail"] = failure.GetDetail()
 	switch cause := failure.GetCause().(type) {
 	case *shimv1.SummarizeConversationFailure_SummarizerFailed:
-		log.Error(opSummarize, "the shim's summarizer did not complete; the start is refused", fields)
+		// INFO: the vendor-start run owns the outcome's record -- a retry,
+		// the network's outage, or the rejection it files at ERROR -- so the
+		// summary's own failure is not recorded at ERROR a second time.
+		log.Info(opSummarize, "the shim's summarizer did not complete; the start is refused", fields)
 		return nil, vendorStartLabel(log, ws, cause.SummarizerFailed, failure.GetDetail(), true)
 	case *shimv1.SummarizeConversationFailure_UnknownSession:
 		log.Error(opSummarize, "the conversation to summarize has no transcript; the start is refused", fields)

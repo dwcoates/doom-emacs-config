@@ -142,8 +142,8 @@ type ShimBundle interface {
 // FleetDeps are what the session fleet needs to bring a session up.
 type FleetDeps struct {
 	// Network is the daemon's network state (netstate.Monitor): a new shim's
-	// bridge the vendor refused while the network is down is asked again once
-	// it is restored. REQUIRED.
+	// bridge the vendor refused while the network is down, and a vendor start
+	// the network failed, are asked again once it is restored. REQUIRED.
 	Network Network
 	// GateDock states a workspace's shown cold gate to the webhost's dock
 	// (sidebar.Resolver.SetColdGate): its row id and card, or nil for both
@@ -292,7 +292,7 @@ type FleetDeps struct {
 	PublishHost func(ids.WorkspaceID)
 	// NetworkChanged answers a channel closed at this machine's next network
 	// change (netwatch.Watcher.Changed). A vendor start the network failed
-	// selects on it next to its backoff, so a reconnect retries it at once.
+	// selects on it next to its wait, so a reconnect retries it at once.
 	// Required.
 	NetworkChanged func() <-chan struct{}
 	// RetryAfter is the vendor-start run's wait between attempts: it answers

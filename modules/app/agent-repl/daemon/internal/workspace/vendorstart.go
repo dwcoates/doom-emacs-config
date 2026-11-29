@@ -281,26 +281,27 @@ func (f *Fleet) startSession(ctx context.Context, log dlog.Logger, ws ids.Worksp
 			}
 			return nil, err
 		}
-		var delay time.Duration
-		retry := true
 		// A NIL CHANNEL NEVER FIRES: only a failure the network caused is
-		// retried at a reconnect; the vendor's own keeps its backoff.
-		var reconnect <-chan struct{}
+		// retried at a reconnect or a restoration; the vendor's own keeps its
+		// backoff.
+		var backoff <-chan time.Time
+		var restored, reconnect <-chan struct{}
 		if label.network {
-			delay = f.noteNetworkFailure(ctx, log, ws, label.cause)
+			backoff, restored = f.noteNetworkFailure(ctx, log, ws, label.cause)
 			reconnect = networkChanged
 		} else {
-			delay, retry = f.noteRetryableFailure(ctx, log, ws, label.cause)
-		}
-		if !retry {
-			return nil, err
+			delay, retry := f.noteRetryableFailure(ctx, log, ws, label.cause)
+			if !retry {
+				return nil, err
+			}
+			backoff = f.after(delay)
 		}
 		select {
-		case <-f.after(delay):
+		case <-backoff:
+		case <-restored:
+			log.Info(opBringUp, "the network was restored; the vendor start is retried now", nil)
 		case <-reconnect:
-			log.Info(opBringUp, "the network changed while the vendor start waited out its backoff; it is retried now", dlog.Context{
-				"retry_was_in_ms": delay.Milliseconds(),
-			})
+			log.Info(opBringUp, "the network changed while the vendor start waited to retry; it is retried now", nil)
 		case <-ctx.Done():
 			if errors.Is(context.Cause(ctx), ErrVendorStartCancelled) {
 				f.closeRetrying(ctx, log, ws)
@@ -320,18 +321,31 @@ func (f *Fleet) startSession(ctx context.Context, log dlog.Logger, ws ids.Worksp
 }
 
 // noteNetworkFailure records one attempt that failed because this machine
-// could not reach the network, and answers the wait before the next one.
+// could not reach the network, and answers what the next attempt waits for:
+// the restoration of the outage netstate confirms, or, when netstate sees
+// none, the offline backoff.
 //
 // THE NETWORK IS NOT THE VENDOR (owner ruling, 2026-10-02). The attempt spends
 // nothing of the vendor's ten-minute window and counts as none of its
 // attempts: a laptop offline for an hour retries for that hour, and the
-// vendor's window opens only when an attempt reaches the vendor. It still
-// backs off on the vendor's schedule, counted by its own run of offline
-// attempts. The standing vendor-retrying fault is closed, because the latest
-// failure says nothing about the vendor; the network fault the user reads
-// comes from the shim's own diagnostics (conversation.v1
-// SessionFaultNetworkUnreachable), which opens and resolves it.
-func (f *Fleet) noteNetworkFailure(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, cause string) time.Duration {
+// vendor's window opens only when an attempt reaches the vendor. The standing
+// vendor-retrying fault is closed, because the latest failure says nothing
+// about the vendor; the network fault the user reads comes from the shim's
+// own diagnostics (conversation.v1 SessionFaultNetworkUnreachable), which
+// opens and resolves it.
+//
+// A CONFIRMED OUTAGE IS WAITED OUT ON ITS RESTORATION, NEVER ON A TIMER. Each
+// attempt is a vendor query (a cold gate's compaction is a headless
+// summarizer), and an outage that stood six hours once re-asked it every five
+// seconds, 304 failures in all (2026-11-28, main (doom)). netstate, the
+// daemon's one owner of the network's state, is told of the failure
+// (Classify), which starts its probe beat when nothing else holds the outage,
+// and the next attempt awaits its restored latch, taken after the
+// classification so a restoration racing it is never missed. Only a failure
+// the shim labels the network's while netstate sees no outage keeps the
+// offline backoff, counted by its own run of offline attempts: there is no
+// restoration to await.
+func (f *Fleet) noteNetworkFailure(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, cause string) (<-chan time.Time, <-chan struct{}) {
 	f.mu.Lock()
 	run := f.vendorRunLocked(ws)
 	run.offline++
@@ -339,11 +353,21 @@ func (f *Fleet) noteNetworkFailure(ctx context.Context, log dlog.Logger, ws ids.
 	f.mu.Unlock()
 	f.closeRetrying(ctx, log, ws)
 	f.deps.Steps(ws, opentabs.Step{Kind: opentabs.StepOffline})
+	fields := dlog.Context{"offline_attempts": offline, "cause": cause}
+	if verdict := f.deps.Network.Classify(ctx, cause); verdict.Network {
+		restored := f.deps.Network.Restored()
+		fields["evidence"] = string(verdict.Evidence)
+		// INFO, MARKED TRANSIENT: the outage is the machine's surroundings,
+		// which netstate records, and the restoration answers it.
+		log.Info(opBringUp, "the network was unreachable, so the vendor could not start; it is retried once the network is restored",
+			dlog.AsTransient(fields))
+		return nil, restored
+	}
 	delay := vendorRetryDelay(offline)
-	log.Info(opBringUp, "the network was unreachable, so the vendor could not start; retrying when it may be back", dlog.Context{
-		"offline_attempts": offline, "cause": cause, "retry_in_ms": delay.Milliseconds(),
-	})
-	return delay
+	fields["retry_in_ms"] = delay.Milliseconds()
+	log.Info(opBringUp, "the shim said the network was unreachable, but the daemon sees no outage; the vendor start is retried on the offline backoff",
+		dlog.AsTransient(fields))
+	return f.after(delay), nil
 }
 
 // noteRetryableFailure records one retryable failure of the run: it anchors a
