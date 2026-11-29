@@ -99,8 +99,10 @@ func TestDropRetiredConflictSectionRefusesARowThatDoesNotDecode(t *testing.T) {
 }
 
 func TestTheMigrationDropsStoredConflictSectionsAndKeepsTheRest(t *testing.T) {
-	// Arrange -- a layout-111 file holding a conflicted commit tab beside a prompt.
+	// Arrange -- a layout-111 file holding a conflicted commit tab beside a
+	// prompt, carried to layout 112 alone.
 	path := fixtureAt(t, 111)
+	withStepsThrough(t, 112)
 	prompt := marshalled(t, &frontendv1.FeedRow{Row: &frontendv1.FeedRow_AgentPrompt{AgentPrompt: &frontendv1.FeedAgentPrompt{}}})
 	execRaw(t, path, `INSERT INTO durable_feed_rows (workspace_id, row_id, plane, order_key, row) VALUES ('ws-1', 'commit-1', 0, 'k1', ?)`,
 		conflictedCommitRow(t))

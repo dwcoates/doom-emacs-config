@@ -207,9 +207,11 @@ func carriesUnknown(t *testing.T, row *frontendv1.FeedRow) bool {
 }
 
 // openedAt223 opens the layout-222 file at PATH holding RAW as its one
-// stored row, so layout 223 runs over it, and answers the row it left.
+// stored row, so layout 223 runs over it and no later step, and answers the
+// row it left.
 func openedAt223(t *testing.T, raw []byte) []byte {
 	t.Helper()
+	withStepsThrough(t, 223)
 	path := fixtureAt(t, 222)
 	execRaw(t, path, `INSERT INTO durable_feed_rows (workspace_id, row_id, plane, order_key, row) VALUES ('ws-1', 'row-1', 0, 'k1', ?)`, raw)
 	handle, err := Open(context.Background(), path, WithUnsyncedWrites())
