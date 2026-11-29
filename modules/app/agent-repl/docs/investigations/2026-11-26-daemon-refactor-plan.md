@@ -209,6 +209,10 @@ Which core protos each candidate's closure pulls in today, from `go list -deps` 
 
 ### 5.2 Watcher (`watcher.v1`)
 
+LANDED 2026-11-29: `daemon/cmd/agent-repl-watcher`, `com.agentrepl.watcher`, behind its own socket holder. It holds `prwatch` (with the GitHub merge-queue and workflow-run follows) and `slackwatch`, keeps its tables in `watcher.db` (`internal/watcherstore`), and reaches the daemon only through `watcher.v1.WatcherHost` (`internal/watcherpass`). Its closure links no core proto, which `daemonrules.TestTheWatcherServiceLinksNoCoreProto` holds. The record is `docs/protobuf-design/watcher.md`; the daemon's side is `daemon/AGENTS.md`, "The Watcher is its own service".
+The plan as first written follows.
+
+
 - Holds every watcher of an outside system: `slackwatch` (Slack threads and the emoji initiator) and `prwatch` (pull requests), with the packages only they use. The workspace's inventory decides whether the GitHub merge queue and workflow run follows join it.
 - Its own API: follow and unfollow a pull request or a Slack thread, which the daemon passes through from the agent API.
 - Its host API, served by the daemon in `watcher.v1`: prompt a workspace (with the Watcher named as the sender), create a workspace, close a workspace. Each request carries the Watcher's own id.

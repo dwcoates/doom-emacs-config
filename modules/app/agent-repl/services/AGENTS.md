@@ -143,6 +143,24 @@ passed; every other flag keeps its default.
   freeze list are the two per-user variables it reads, which its definition
   carries (`env_passthrough`), since no service manager inherits a shell
   profile.
+- `com.agentrepl.watcher` — `--socket` (the Connect-over-UDS server path,
+  `~/.cache/agent-repl/sock/watcher.sock`), `--holder` (its socket holder's
+  control socket, `~/.cache/agent-repl/sock/watcher-holder.sock`, from which
+  it takes the listening socket, so the daemon's calls queue while it
+  restarts), `--state-dir` (`~/.claude-emacs`, where its `watcher.db` sits
+  beside the daemon's `wsm.db`, which it attaches read-only, and whose
+  `logs/` holds its run log), `--prompts-dir` (`{module}/prompts`, the briefs
+  it composes notices from) and `--metrics-root`. It follows pull requests,
+  GitHub merge queues and workflow runs, and Slack threads, posts on GitHub
+  and Slack itself, and reaches workspaces only through the daemon's
+  `watcher.v1.WatcherHost`, which it dials at the address `daemon.addr`
+  names at each dial (`docs/protobuf-design/watcher.md`). `--listen-fd`
+  serves an already-listening socket a test harness hands over, and
+  `AGENT_REPL_WATCHER_SOCKET` is the daemon's test-only socket override,
+  deliberately not set. The service is a command of the daemon's module
+  (`daemon/cmd/agent-repl-watcher`), and its source stamp is its own package
+  closure (`bin/lib-deploy-stamp.sh`), so a daemon deploy that changes
+  nothing it compiles from leaves it running.
 - `app.zettel.launcher` — `--resident` (started by launchd, so the app
   stays in the background rather than opening Emacs as an open by hand does),
   `--log` (`~/.cache/agent-repl/log/launcher.log`) and `--holder` (the

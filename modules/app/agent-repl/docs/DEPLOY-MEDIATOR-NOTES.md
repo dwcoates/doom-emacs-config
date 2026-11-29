@@ -13,6 +13,18 @@ Its brief names this file, and it is the mediator's to write.
 
 ## Notes
 
+- The Watcher service's first deploy (2026-11-29): the deploy that lands it is
+  run by the previous daemon, which knows no Watcher, so the Watcher is built,
+  installed and loaded by the new daemon's boot (its standalone step,
+  `ensure-service com.agentrepl.watcher`). Until the Watcher first answers,
+  `daemon.watcherpass.client` "the Watcher service did not answer a
+  passed-through call" at ERROR for a Watcher verb, and `daemon.wsm.watcher`
+  "the Watcher's state file is absent" at INFO, are that window. The Watcher
+  needs the daemon's layout 228 (`workspaces.life`) before it can open; a
+  Watcher started against an older daemon file exits and its service manager
+  restarts it until the daemon migrates. Outside that first deploy, either
+  record is a Watcher that is down.
+
 - A race finding's ref is `suite/test`, where the suite is `daemon` and the
   test is `integration.Test…` (and may hold a slash for a subtest); since
   2026-11-26 the brief names the two apart, as suite `daemon`, test

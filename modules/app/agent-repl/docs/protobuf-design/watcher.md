@@ -236,6 +236,27 @@ resolved inputs and each response mirroring the public response:
   for `workspaces.life`; a Watcher started against an older daemon file
   fails to open its views and the service manager restarts it until the
   daemon migrates (recorded in docs/DEPLOY-MEDIATOR-NOTES.md).
+- ACCEPTED COST: the Watcher imports the daemon's former watcher tables once,
+  when it first builds its file. A subscription the previous daemon took
+  during the deploy that introduces the Watcher, after that import, is not
+  carried over; the agent that took it takes it again.
+
+### 6. Deploying the Watcher, and the two core additions it took
+
+- `agentrepl.v1.DeployComponent` gains `DEPLOY_COMPONENT_WATCHER` (11), and
+  `frontend.v1.FooterStatusActivityUpdateComponent` gains `watcher` (10,
+  `FooterStatusActivityUpdateComponentWatcher {}`): the deploy names the
+  Watcher among its components and the footer's update line among what it
+  builds and restarts, exactly as each names the persistent-wifi service.
+  The webapp draws a component by its arm's name, so it needs nothing more;
+  the elisp decoder's vocabulary gains `:watcher`.
+- The deploy restarts the Watcher as a held standalone. Its socket holder is
+  its own (`socket-holder-watcher`), so the restarter keeps each held
+  standalone's holder by its component (`deploy.Restarter.Holders`) rather
+  than the one persistent-wifi holder it kept.
+- Its definition names the prompts it composes from as `{module}/prompts`, a
+  placeholder `bin/requirements.sh` expands to the module directory, since
+  a service manager runs it from no checkout.
 
 ## Boot recovery
 
