@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"bytes"
 	"context"
 	"errors"
@@ -608,7 +609,7 @@ func TestHistorySinceIsZeroBeforeAnyItemIsKept(t *testing.T) {
 func TestAMarkedRowWithABlankReasonIsADecodeError(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	if _, err := s.db().Exec(`INSERT INTO news_digest_items (run_end, position, item, risk) VALUES (?, 0, x'01', '')`, nanos(at)); err != nil {
+	if _, err := s.db().Exec(`INSERT INTO news_digest_items (run_end, position, item, risk) VALUES (?, 0, x'01', '')`, sqlrows.Nanos(at)); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 

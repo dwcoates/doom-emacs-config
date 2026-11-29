@@ -50,10 +50,10 @@ func TestANestedStoreCallRunsOnItsOperationsConnection(t *testing.T) {
 				t.Fatalf("nested store call = %v, want it to run on the outer connection", err)
 			}
 			if _, ok := outerConn.(*sql.Conn); !ok {
-				t.Fatalf("outer querier = %T, want the connection the operation holds", outerConn)
+				t.Fatalf("outer sqlrows.Querier = %T, want the connection the operation holds", outerConn)
 			}
 			if innerConn != outerConn {
-				t.Fatalf("inner querier = %p, want the outer operation's %p", innerConn, outerConn)
+				t.Fatalf("inner sqlrows.Querier = %p, want the outer operation's %p", innerConn, outerConn)
 			}
 		})
 	}

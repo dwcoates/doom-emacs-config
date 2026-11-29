@@ -9,6 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/promptorigin"
+	"agent-repld/internal/sqlrows"
 )
 
 // turnColumns is the one select list every turn read shares.
@@ -49,7 +50,7 @@ func scanTurn(row interface{ Scan(...any) error }) (Turn, error) {
 		return Turn{}, err
 	}
 	t.SentBy = from
-	t.StartedAt = fromNanos(started)
+	t.StartedAt = sqlrows.FromNanos(started)
 	switch {
 	case !closed.Valid && !kind.Valid:
 	case closed.Valid && kind.Valid:
@@ -57,7 +58,7 @@ func scanTurn(row interface{ Scan(...any) error }) (Turn, error) {
 		if !how.valid() {
 			return Turn{}, &DecodeError{Table: "turns", Row: id, Field: "close_kind", Err: fmt.Errorf("unknown turn close %d", kind.Int64)}
 		}
-		at := fromNanos(closed.Int64)
+		at := sqlrows.FromNanos(closed.Int64)
 		t.ClosedAt = &at
 		t.Close = &how
 	default:
@@ -109,7 +110,7 @@ func (s *store) writeAdvancedInstant(ctx context.Context, op string, fields dlog
 func advanceInstant(ctx context.Context, tx *sql.Tx, column string, id WorkspaceID, at time.Time) (sql.Result, error) {
 	return tx.ExecContext(ctx,
 		`UPDATE workspaces SET `+column+` = MAX(COALESCE(`+column+`, 0), ?) WHERE id = ?`,
-		nanos(at), id)
+		sqlrows.Nanos(at), id)
 }
 
 // PutTurn records a turn's durable origin and address.
@@ -153,11 +154,11 @@ func (s *store) PutTurn(ctx context.Context, t Turn) error {
 			   address = excluded.address, displaced = excluded.displaced, started_at = excluded.started_at,
 			   sent_by = excluded.sent_by, thread_question = excluded.thread_question, thread_parent = excluded.thread_parent
 			 WHERE turns.workspace_id = excluded.workspace_id`,
-			t.ID, t.Workspace, t.Text, t.Origin, address, t.Displaced, nanos(t.StartedAt), sentByColumn(t.SentBy), questionText, questionParent)
+			t.ID, t.Workspace, t.Text, t.Origin, address, t.Displaced, sqlrows.Nanos(t.StartedAt), sentByColumn(t.SentBy), questionText, questionParent)
 		if err != nil {
 			return err
 		}
-		touched, err := touchedRow(res)
+		touched, err := sqlrows.TouchedRow(res)
 		if err != nil {
 			return err
 		}
@@ -188,7 +189,7 @@ func (s *store) CloseTurn(ctx context.Context, turn TurnID, at time.Time, how Tu
 			}
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE turns SET closed_at = ?, close_kind = ? WHERE id = ?`, nanos(at), int(how), turn)
+		res, err := tx.ExecContext(ctx, `UPDATE turns SET closed_at = ?, close_kind = ? WHERE id = ?`, sqlrows.Nanos(at), int(how), turn)
 		if err != nil {
 			return err
 		}
@@ -371,8 +372,8 @@ func (s *store) HasTurns(ctx context.Context, id WorkspaceID) (bool, error) {
 }
 
 // openTurns loads the turns with no terminal, all-or-nothing.
-func openTurns(ctx context.Context, q querier, id WorkspaceID) ([]Turn, error) {
-	return listRows(ctx, q, `SELECT `+turnColumns+` FROM turns WHERE workspace_id = ? AND closed_at IS NULL ORDER BY started_at, id`, scanTurn, id)
+func openTurns(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]Turn, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT `+turnColumns+` FROM turns WHERE workspace_id = ? AND closed_at IS NULL ORDER BY started_at, id`, scanTurn, id)
 }
 
 // ClaimIdempotencyKey binds a client's key to a turn, in ONE transaction that
@@ -438,7 +439,7 @@ func (s *store) ClaimIdempotencyKey(ctx context.Context, id WorkspaceID, key str
 		if errors.Is(err, sql.ErrNoRows) {
 			_, err = tx.ExecContext(ctx,
 				`INSERT INTO idempotency_keys (workspace_id, idempotency_key, turn_id, claimed_at, accepted_at) VALUES (?, ?, ?, ?, NULL)`,
-				id, key, turn, nanos(time.Now().UTC()))
+				id, key, turn, sqlrows.Nanos(time.Now().UTC()))
 			claim = IdempotencyClaim{Standing: ClaimMinted, Turn: turn}
 			return err
 		}
@@ -456,7 +457,7 @@ func (s *store) ClaimIdempotencyKey(ctx context.Context, id WorkspaceID, key str
 		if evidence != "" {
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE idempotency_keys SET accepted_at = ? WHERE workspace_id = ? AND idempotency_key = ?`,
-				nanos(time.Now().UTC()), id, key); err != nil {
+				sqlrows.Nanos(time.Now().UTC()), id, key); err != nil {
 				return err
 			}
 			claim = IdempotencyClaim{Standing: ClaimAccepted, Turn: claimed, Evidence: evidence}
@@ -468,7 +469,7 @@ func (s *store) ClaimIdempotencyKey(ctx context.Context, id WorkspaceID, key str
 		}
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE idempotency_keys SET claimed_at = ? WHERE workspace_id = ? AND idempotency_key = ?`,
-			nanos(time.Now().UTC()), id, key); err != nil {
+			sqlrows.Nanos(time.Now().UTC()), id, key); err != nil {
 			return err
 		}
 		claim = IdempotencyClaim{Standing: ClaimRedriven, Turn: claimed, Reopened: reopened}
@@ -544,7 +545,7 @@ func (s *store) AcceptIdempotencyKey(ctx context.Context, id WorkspaceID, key st
 		res, err := tx.ExecContext(ctx,
 			`UPDATE idempotency_keys SET accepted_at = ?
 			 WHERE workspace_id = ? AND idempotency_key = ? AND turn_id = ? AND accepted_at IS NULL`,
-			nanos(time.Now().UTC()), id, key, turn)
+			sqlrows.Nanos(time.Now().UTC()), id, key, turn)
 		if err != nil {
 			return err
 		}
@@ -607,13 +608,13 @@ func (s *store) CloseOrphans(ctx context.Context, id WorkspaceID, at time.Time, 
 				kind = CloseOrphaned
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE turns SET closed_at = ?, close_kind = ? WHERE id = ?`,
-				nanos(at), int(kind), t.ID); err != nil {
+				sqlrows.Nanos(at), int(kind), t.ID); err != nil {
 				return err
 			}
 			if cut == ResumeCut && !unaccepted {
 				if _, err := tx.ExecContext(ctx,
 					`INSERT INTO owed_resumptions (turn_id, workspace_id, interrupted_at) VALUES (?, ?, ?)
-					 ON CONFLICT(turn_id) DO NOTHING`, t.ID, id, nanos(at)); err != nil {
+					 ON CONFLICT(turn_id) DO NOTHING`, t.ID, id, sqlrows.Nanos(at)); err != nil {
 					return err
 				}
 			}
@@ -650,7 +651,7 @@ func hasUnacceptedClaim(ctx context.Context, tx *sql.Tx, id WorkspaceID, turn Tu
 func (s *store) AllDisplacedTurns(ctx context.Context) ([]Turn, error) {
 	var out []Turn
 	err := s.read(ctx, "daemon.wsm.all_displaced_turns", nil, func(ctx context.Context) error {
-		loaded, err := listRows(ctx, s.q(ctx), `SELECT `+turnColumns+` FROM turns WHERE displaced = 1 ORDER BY started_at, id`, scanTurn)
+		loaded, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+turnColumns+` FROM turns WHERE displaced = 1 ORDER BY started_at, id`, scanTurn)
 		out = loaded
 		return err
 	})
@@ -693,7 +694,7 @@ func (s *store) ClaimDisplacedTurn(ctx context.Context, turn TurnID, resubmitted
 			`UPDATE turns SET displaced = 0,
 			   closed_at = COALESCE(closed_at, ?),
 			   close_kind = COALESCE(close_kind, ?)
-			 WHERE id = ? AND displaced = 1`, nanos(at), int(CloseOrphaned), turn)
+			 WHERE id = ? AND displaced = 1`, sqlrows.Nanos(at), int(CloseOrphaned), turn)
 		if err != nil {
 			return err
 		}

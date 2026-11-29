@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE WORKSPACE SUMMARY the topbar draws: the long summary and the one-sentence
@@ -128,7 +129,7 @@ func (s *store) DropWorkspaceSummary(ctx context.Context, id WorkspaceID) (bool,
 		if err != nil {
 			return err
 		}
-		dropped, err = touchedRow(res)
+		dropped, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return dropped, err
@@ -196,7 +197,7 @@ type summaryRow struct {
 func (s *store) ListWorkspaceSummaries(ctx context.Context) (map[WorkspaceID]WorkspaceSummary, error) {
 	var out map[WorkspaceID]WorkspaceSummary
 	err := s.read(ctx, "daemon.wsm.list_workspace_summaries", dlog.Context{}, func(ctx context.Context) error {
-		rows, err := listRows(ctx, s.q(ctx), `SELECT `+summaryColumns+` FROM workspace_summaries`,
+		rows, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+summaryColumns+` FROM workspace_summaries`,
 			func(row interface{ Scan(...any) error }) (summaryRow, error) {
 				id, summary, err := scanSummary(row)
 				return summaryRow{id: id, summary: summary}, err

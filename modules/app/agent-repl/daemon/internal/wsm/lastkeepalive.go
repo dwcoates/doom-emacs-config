@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // lastKeepaliveDDL is the layout-81 addition: last_keepalive_at, when the
@@ -27,7 +28,7 @@ ALTER TABLE workspaces ADD COLUMN last_keepalive_at INTEGER;
 // in the same transaction.
 func (s *store) SetLastKeepalive(ctx context.Context, id WorkspaceID, at time.Time) error {
 	return s.write(ctx, "daemon.wsm.set_last_keepalive", dlog.Context{"workspace": string(id), "at": at}, func(ctx context.Context, tx *sql.Tx) error {
-		if err := updateWorkspaceColumns(ctx, tx, id, workspaceColumn{name: "last_keepalive_at", value: nanos(at)}); err != nil {
+		if err := updateWorkspaceColumns(ctx, tx, id, workspaceColumn{name: "last_keepalive_at", value: sqlrows.Nanos(at)}); err != nil {
 			return err
 		}
 		return countKeepalive(ctx, tx, id)
@@ -48,7 +49,7 @@ func (s *store) SetLastKeepalive(ctx context.Context, id WorkspaceID, at time.Ti
 func (s *store) BindNewConversation(ctx context.Context, id WorkspaceID, at time.Time) error {
 	return s.setWorkspaceColumns(ctx, "daemon.wsm.bind_new_conversation", id, dlog.Context{"at": at},
 		workspaceColumn{name: "last_keepalive_at", value: nil},
-		workspaceColumn{name: "conversation_bound_at", value: nanos(at)})
+		workspaceColumn{name: "conversation_bound_at", value: sqlrows.Nanos(at)})
 }
 
 // CacheClock is when the prompt cache of the conversation the workspace runs

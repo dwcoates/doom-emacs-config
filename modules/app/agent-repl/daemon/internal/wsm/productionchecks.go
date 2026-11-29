@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE PRODUCTION CHECKS (repoconfig.v1.LifecycleConfig.production_checks;
@@ -206,7 +207,7 @@ var ErrNotFoldable = errors.New("wsm: the workspace is not an open production ch
 // before the last resume.
 func (s *store) OweProductionCheck(ctx context.Context, repo RepoKey, at time.Time, version string) (ProductionCheck, ProductionOwing, error) {
 	const op = "daemon.wsm.owe_production_check"
-	fields := dlog.Context{"repo": string(repo), "deploy_at": nanos(at)}
+	fields := dlog.Context{"repo": string(repo), "deploy_at": sqlrows.Nanos(at)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return ProductionCheck{}, "", err
@@ -246,11 +247,11 @@ func (s *store) OweProductionCheck(ctx context.Context, repo RepoKey, at time.Ti
 		// A REPOSITORY NO CHECK HAS READ starts at the deploy before this
 		// one: with no deploy check, no landing is read twice.
 		if !since.Valid {
-			if err := tx.QueryRowContext(ctx, `SELECT MAX(started_at) FROM log_site_deploys WHERE started_at > 0 AND started_at < ?`, nanos(at)).Scan(&since); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT MAX(started_at) FROM log_site_deploys WHERE started_at > 0 AND started_at < ?`, sqlrows.Nanos(at)).Scan(&since); err != nil {
 				return err
 			}
 		}
-		if !since.Valid || since.Int64 >= nanos(landing) {
+		if !since.Valid || since.Int64 >= sqlrows.Nanos(landing) {
 			return nil
 		}
 		// A SPAN TOUCHING A PAUSE IS SKIPPED, never owed: one ending while
@@ -262,15 +263,15 @@ func (s *store) OweProductionCheck(ctx context.Context, repo RepoKey, at time.Ti
 			owing = ProductionSpanBeganInPause
 		}
 		if owing != ProductionSpanEmpty {
-			out = ProductionCheck{Since: fromNanos(since.Int64), Until: landing, Version: version}
+			out = ProductionCheck{Since: sqlrows.FromNanos(since.Int64), Until: landing, Version: version}
 			return skipProductionSpanIn(ctx, tx, key, landing)
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO production_checks (repo_key, span_until, span_since, deploy_at, version) VALUES (?, ?, ?, ?, ?)`,
-			string(key), nanos(landing), since.Int64, nanos(at), version); err != nil {
+			string(key), sqlrows.Nanos(landing), since.Int64, sqlrows.Nanos(at), version); err != nil {
 			return err
 		}
-		out = ProductionCheck{Since: fromNanos(since.Int64), Until: landing, Version: version}
+		out = ProductionCheck{Since: sqlrows.FromNanos(since.Int64), Until: landing, Version: version}
 		owing = ProductionSpanOwed
 		return nil
 	})
@@ -285,18 +286,18 @@ func (s *store) OweProductionCheck(ctx context.Context, repo RepoKey, at time.Ti
 // the span runs on into the next. It answers whether it dropped one.
 func (s *store) DropProductionCheck(ctx context.Context, repo RepoKey, at time.Time) (bool, error) {
 	const op = "daemon.wsm.drop_production_check"
-	fields := dlog.Context{"repo": string(repo), "deploy_at": nanos(at)}
+	fields := dlog.Context{"repo": string(repo), "deploy_at": sqlrows.Nanos(at)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return false, err
 	}
 	var dropped bool
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM production_checks WHERE repo_key = ? AND deploy_at = ? AND due_at IS NULL AND decided_at IS NULL`, string(key), nanos(at))
+		res, err := tx.ExecContext(ctx, `DELETE FROM production_checks WHERE repo_key = ? AND deploy_at = ? AND due_at IS NULL AND decided_at IS NULL`, string(key), sqlrows.Nanos(at))
 		if err != nil {
 			return err
 		}
-		dropped, err = touchedRow(res)
+		dropped, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return dropped, err
@@ -313,7 +314,7 @@ func (s *store) MarkProductionChecksDue(ctx context.Context, repo RepoKey, at ti
 	}
 	var n int64
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE production_checks SET due_at = ? WHERE repo_key = ? AND due_at IS NULL AND decided_at IS NULL`, nanos(at), string(key))
+		res, err := tx.ExecContext(ctx, `UPDATE production_checks SET due_at = ? WHERE repo_key = ? AND due_at IS NULL AND decided_at IS NULL`, sqlrows.Nanos(at), string(key))
 		if err != nil {
 			return err
 		}
@@ -333,13 +334,13 @@ func scanProductionCheck(row interface{ Scan(...any) error }) (ProductionCheck, 
 	if err := row.Scan(&since, &until, &c.Version, &due, &prompted, &c.Turn, &c.Resumed); err != nil {
 		return ProductionCheck{}, err
 	}
-	c.Since, c.Until = fromNanos(since), fromNanos(until)
+	c.Since, c.Until = sqlrows.FromNanos(since), sqlrows.FromNanos(until)
 	if due.Valid {
-		at := fromNanos(due.Int64)
+		at := sqlrows.FromNanos(due.Int64)
 		c.DueAt = &at
 	}
 	if prompted.Valid {
-		at := fromNanos(prompted.Int64)
+		at := sqlrows.FromNanos(prompted.Int64)
 		c.PromptedAt = &at
 	}
 	return c, nil
@@ -386,7 +387,7 @@ func (s *store) PreviousProductionSpan(ctx context.Context, repo RepoKey, until 
 	)
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
 		c, err := scanProductionCheck(s.q(ctx).QueryRowContext(ctx,
-			`SELECT `+productionCheckColumns+` FROM production_checks WHERE repo_key = ? AND span_until < ? ORDER BY span_until DESC LIMIT 1`, string(key), nanos(until)))
+			`SELECT `+productionCheckColumns+` FROM production_checks WHERE repo_key = ? AND span_until < ? ORDER BY span_until DESC LIMIT 1`, string(key), sqlrows.Nanos(until)))
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -404,7 +405,7 @@ func (s *store) PreviousProductionSpan(ctx context.Context, repo RepoKey, until 
 // longer undecided.
 func (s *store) MarkProductionCheckPrompted(ctx context.Context, repo RepoKey, until, at time.Time, turn TurnID) (bool, error) {
 	return s.productionCheckWrite(ctx, "daemon.wsm.mark_production_check_prompted", repo, until,
-		`UPDATE production_checks SET prompted_at = ?, turn = ? WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL`, nanos(at), string(turn))
+		`UPDATE production_checks SET prompted_at = ?, turn = ? WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL`, sqlrows.Nanos(at), string(turn))
 }
 
 // MarkProductionCheckResumed records that the mediator's turn on the check
@@ -417,18 +418,18 @@ func (s *store) MarkProductionCheckResumed(ctx context.Context, repo RepoKey, un
 // productionCheckWrite runs QUERY, whose last two arguments are REPO's key
 // and UNTIL, answering whether it touched the check.
 func (s *store) productionCheckWrite(ctx context.Context, op string, repo RepoKey, until time.Time, query string, args ...any) (bool, error) {
-	fields := dlog.Context{"repo": string(repo), "span_until": nanos(until)}
+	fields := dlog.Context{"repo": string(repo), "span_until": sqlrows.Nanos(until)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return false, err
 	}
 	var marked bool
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, query, append(args, string(key), nanos(until))...)
+		res, err := tx.ExecContext(ctx, query, append(args, string(key), sqlrows.Nanos(until))...)
 		if err != nil {
 			return err
 		}
-		marked, err = touchedRow(res)
+		marked, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return marked, err
@@ -441,7 +442,7 @@ func (s *store) productionCheckWrite(ctx context.Context, op string, repo RepoKe
 // not owed or not told is ErrNoProductionCheckOwed.
 func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, at time.Time, decision ProductionDecision, summary string, children []ProductionChild) error {
 	const op = "daemon.wsm.decide_production_check"
-	fields := dlog.Context{"repo": string(repo), "span_until": nanos(until), "decision": string(decision), "children": len(children)}
+	fields := dlog.Context{"repo": string(repo), "span_until": sqlrows.Nanos(until), "decision": string(decision), "children": len(children)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return err
@@ -457,11 +458,11 @@ func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, 
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE production_checks SET decided_at = ?, decision = ?, summary = ? WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL AND prompted_at IS NOT NULL`,
-			nanos(at), string(decision), summary, string(key), nanos(until))
+			sqlrows.Nanos(at), string(decision), summary, string(key), sqlrows.Nanos(until))
 		if err != nil {
 			return err
 		}
-		if touched, err := touchedRow(res); err != nil {
+		if touched, err := sqlrows.TouchedRow(res); err != nil {
 			return err
 		} else if !touched {
 			return ErrNoProductionCheckOwed
@@ -470,7 +471,7 @@ func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, 
 		for i, child := range children {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO production_children (workspace_id, repo_key, span_until, kind, dispatched_at, ordinal) VALUES (?, ?, ?, ?, ?, ?)`,
-				string(child.Workspace), string(key), nanos(until), string(child.Kind), nanos(at), i); err != nil {
+				string(child.Workspace), string(key), sqlrows.Nanos(until), string(child.Kind), sqlrows.Nanos(at), i); err != nil {
 				return err
 			}
 			for _, site := range child.Sites {
@@ -496,11 +497,11 @@ func (s *store) recordUnanswered(ctx context.Context, op string, key RepoKey, un
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE production_checks SET decided_at = ?, decision = 'unanswered', summary = ? WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL AND resumed = 1`,
-			nanos(at), summary, string(key), nanos(until))
+			sqlrows.Nanos(at), summary, string(key), sqlrows.Nanos(until))
 		if err != nil {
 			return err
 		}
-		if touched, err := touchedRow(res); err != nil {
+		if touched, err := sqlrows.TouchedRow(res); err != nil {
 			return err
 		} else if !touched {
 			return ErrNoProductionCheckOwed
@@ -545,7 +546,7 @@ func (s *store) OwnedSites(ctx context.Context, repo RepoKey) (map[string]Worksp
 	var rows []owned
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
 		var err error
-		rows, err = listRows(ctx, s.q(ctx), `SELECT site, workspace_id FROM production_child_sites WHERE repo_key = ?`, func(row interface{ Scan(...any) error }) (owned, error) {
+		rows, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT site, workspace_id FROM production_child_sites WHERE repo_key = ?`, func(row interface{ Scan(...any) error }) (owned, error) {
 			var o owned
 			return o, row.Scan(&o.site, &o.ws)
 		}, string(key))
@@ -573,7 +574,7 @@ func (s *store) FixedSites(ctx context.Context, repo RepoKey) ([]FixedSite, erro
 	var out []FixedSite
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx),
+		out, err = sqlrows.ListRows(ctx, s.q(ctx),
 			`SELECT site, workspace_id, MAX(landed_at) FROM production_fixed_sites WHERE repo_key = ? GROUP BY site ORDER BY site`,
 			func(row interface{ Scan(...any) error }) (FixedSite, error) {
 				var f FixedSite
@@ -581,7 +582,7 @@ func (s *store) FixedSites(ctx context.Context, repo RepoKey) ([]FixedSite, erro
 				if err := row.Scan(&f.Site, &f.Workspace, &landed); err != nil {
 					return FixedSite{}, err
 				}
-				f.LandedAt = fromNanos(landed)
+				f.LandedAt = sqlrows.FromNanos(landed)
 				return f, nil
 			}, string(key))
 		return err
@@ -607,9 +608,9 @@ func scanProductionChild(row interface{ Scan(...any) error }) (ProductionChild, 
 		id := WorkspaceID(into.String)
 		c.FoldedInto = &id
 	}
-	c.Check, c.DispatchedAt = fromNanos(until), fromNanos(dispatched)
+	c.Check, c.DispatchedAt = sqlrows.FromNanos(until), sqlrows.FromNanos(dispatched)
 	if ended.Valid {
-		at := fromNanos(ended.Int64)
+		at := sqlrows.FromNanos(ended.Int64)
 		c.EndedAt = &at
 	}
 	return c, nil
@@ -653,8 +654,8 @@ func (s *store) ProductionChildrenOf(ctx context.Context, repo RepoKey) ([]Produ
 // or after it, in their dispatch's order, each with the sites it owns, the
 // sites it was given, and how and when it ended.
 func (s *store) ProductionChildrenOpenSince(ctx context.Context, repo RepoKey, since time.Time) ([]ProductionChild, error) {
-	return s.productionChildren(ctx, "daemon.wsm.production_children_open_since", repo, dlog.Context{"repo": string(repo), "since": nanos(since)},
-		`(ending = '' OR ended_at >= ?)`, nanos(since))
+	return s.productionChildren(ctx, "daemon.wsm.production_children_open_since", repo, dlog.Context{"repo": string(repo), "since": sqlrows.Nanos(since)},
+		`(ending = '' OR ended_at >= ?)`, sqlrows.Nanos(since))
 }
 
 // productionChildren is the one read of REPO's production children: those
@@ -669,7 +670,7 @@ func (s *store) productionChildren(ctx context.Context, op string, repo RepoKey,
 	var out []ProductionChild
 	err = s.read(ctx, op, fields, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx),
+		out, err = sqlrows.ListRows(ctx, s.q(ctx),
 			`SELECT `+productionChildColumns+` FROM production_children WHERE repo_key = ? AND `+where+` ORDER BY dispatched_at, ordinal`, scanProductionChild, append([]any{string(key)}, args...)...)
 		if err != nil {
 			return err
@@ -695,7 +696,7 @@ func (s *store) FoldedChildren(ctx context.Context) (map[WorkspaceID]WorkspaceID
 	var rows []fold
 	err := s.read(ctx, op, dlog.Context{}, func(ctx context.Context) error {
 		var err error
-		rows, err = listRows(ctx, s.q(ctx), `SELECT workspace_id, folded_into FROM production_children WHERE ending = 'folded'`, func(row interface{ Scan(...any) error }) (fold, error) {
+		rows, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT workspace_id, folded_into FROM production_children WHERE ending = 'folded'`, func(row interface{ Scan(...any) error }) (fold, error) {
 			var f fold
 			var into sql.NullString
 			if err := row.Scan(&f.folded, &into); err != nil {
@@ -721,12 +722,12 @@ func (s *store) FoldedChildren(ctx context.Context) (map[WorkspaceID]WorkspaceID
 
 // namedSites answers every site WS was given, in order.
 func (s *store) namedSites(ctx context.Context, ws WorkspaceID) ([]string, error) {
-	return listRows(ctx, s.q(ctx), `SELECT site FROM production_child_named_sites WHERE workspace_id = ? ORDER BY site`, scanSite, string(ws))
+	return sqlrows.ListRows(ctx, s.q(ctx), `SELECT site FROM production_child_named_sites WHERE workspace_id = ? ORDER BY site`, scanSite, string(ws))
 }
 
 // childSites answers the sites WS owns, in order.
 func (s *store) childSites(ctx context.Context, ws WorkspaceID) ([]string, error) {
-	return listRows(ctx, s.q(ctx), `SELECT site FROM production_child_sites WHERE workspace_id = ? ORDER BY site`, scanSite, string(ws))
+	return sqlrows.ListRows(ctx, s.q(ctx), `SELECT site FROM production_child_sites WHERE workspace_id = ? ORDER BY site`, scanSite, string(ws))
 }
 
 // scanSite reads one row's site.
@@ -766,7 +767,7 @@ func (s *store) FoldProductionChild(ctx context.Context, folded, surviving Works
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO production_child_named_sites (workspace_id, site) SELECT ?, site FROM production_child_named_sites WHERE workspace_id = ?`, string(surviving), string(folded)); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE production_children SET ending = 'folded', ended_at = ?, folded_into = ? WHERE workspace_id = ?`, nanos(at), string(surviving), string(folded))
+		_, err = tx.ExecContext(ctx, `UPDATE production_children SET ending = 'folded', ended_at = ?, folded_into = ? WHERE workspace_id = ?`, sqlrows.Nanos(at), string(surviving), string(folded))
 		return err
 	})
 }
@@ -784,18 +785,18 @@ func (s *store) EndProductionChild(ctx context.Context, ws WorkspaceID, how Prod
 	}
 	var ended bool
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE production_children SET ending = ?, ended_at = ? WHERE workspace_id = ? AND ending = ''`, string(how), nanos(at), string(ws))
+		res, err := tx.ExecContext(ctx, `UPDATE production_children SET ending = ?, ended_at = ? WHERE workspace_id = ? AND ending = ''`, string(how), sqlrows.Nanos(at), string(ws))
 		if err != nil {
 			return err
 		}
-		if touched, err := touchedRow(res); err != nil || !touched {
+		if touched, err := sqlrows.TouchedRow(res); err != nil || !touched {
 			return err
 		}
 		ended = true
 		if how == ProductionChildLanded {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT OR IGNORE INTO production_fixed_sites (repo_key, site, workspace_id, landed_at) SELECT repo_key, site, workspace_id, ? FROM production_child_sites WHERE workspace_id = ?`,
-				nanos(at), string(ws)); err != nil {
+				sqlrows.Nanos(at), string(ws)); err != nil {
 				return err
 			}
 		}

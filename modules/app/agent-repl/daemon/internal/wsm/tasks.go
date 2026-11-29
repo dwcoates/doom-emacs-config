@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // CreateTask records a new user task.
@@ -21,7 +22,7 @@ func (s *store) CreateTask(ctx context.Context, title string) (Task, error) {
 	task := Task{ID: NewTaskID(), Title: title, CreatedAt: time.Now().UTC()}
 	err := s.write(ctx, op, dlog.Context{"task": string(task.ID), "title": title}, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO tasks (id, title, done, created_at) VALUES (?, ?, 0, ?)`,
-			task.ID, task.Title, nanos(task.CreatedAt))
+			task.ID, task.Title, sqlrows.Nanos(task.CreatedAt))
 		return err
 	})
 	if err != nil {
@@ -92,7 +93,7 @@ func (s *store) Tasks(ctx context.Context) ([]Task, error) {
 			if err := rows.Scan(&task.ID, &task.Title, &task.Done, &created); err != nil {
 				return err
 			}
-			task.CreatedAt = fromNanos(created)
+			task.CreatedAt = sqlrows.FromNanos(created)
 			loaded = append(loaded, task)
 		}
 		if err := rows.Err(); err != nil {

@@ -10,6 +10,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE SIDEBAR'S ARRANGEMENT is three durable orders (agentrepl.v1
@@ -694,7 +695,7 @@ func subsectionRow(ctx context.Context, tx *sql.Tx, id SubsectionID) (Subsection
 // requireSubsectionRow refuses a write that touched no subsection with
 // ErrUnknownSubsection.
 func requireSubsectionRow(res sql.Result, id SubsectionID) error {
-	touched, err := touchedRow(res)
+	touched, err := sqlrows.TouchedRow(res)
 	if err != nil {
 		return err
 	}
@@ -707,7 +708,7 @@ func requireSubsectionRow(res sql.Result, id SubsectionID) error {
 // idsByPlace runs QUERY, which selects one id column, and answers the ids in
 // the order it returned them.
 func idsByPlace[ID ~string](ctx context.Context, tx *sql.Tx, query string, args ...any) ([]ID, error) {
-	return listRows(ctx, tx, query, func(row interface{ Scan(...any) error }) (ID, error) {
+	return sqlrows.ListRows(ctx, tx, query, func(row interface{ Scan(...any) error }) (ID, error) {
 		var id ID
 		err := row.Scan(&id)
 		return id, err
@@ -754,8 +755,8 @@ func (s *store) ListSubsections(ctx context.Context) ([]Subsection, error) {
 }
 
 // listSubsections loads every subsection through Q, all-or-nothing.
-func listSubsections(ctx context.Context, q querier) ([]Subsection, error) {
-	return listRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections ORDER BY repo_id, place`, scanSubsection)
+func listSubsections(ctx context.Context, q sqlrows.Querier) ([]Subsection, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections ORDER BY repo_id, place`, scanSubsection)
 }
 
 // subsectionColumns is every column a Subsection is read from, in

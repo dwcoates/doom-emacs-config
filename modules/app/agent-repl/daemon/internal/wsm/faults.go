@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // encodeEvidence renders a fault's typed-arm fields as the JSON object the
@@ -94,7 +95,7 @@ func (s *store) OpenFault(ctx context.Context, f Fault) (FaultID, error) {
 		}
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO faults (id, workspace_id, kind, detail, evidence, opened_at, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			id, ws, f.Kind, f.Detail, evidence, nanos(openedAt), nullNanos(f.ResolvedAt))
+			id, ws, f.Kind, f.Detail, evidence, sqlrows.Nanos(openedAt), nullNanos(f.ResolvedAt))
 		return err
 	})
 	if err != nil {
@@ -117,9 +118,9 @@ func (s *store) CloseFault(ctx context.Context, id FaultID, at time.Time) error 
 			return err
 		}
 		if resolved.Valid {
-			return fmt.Errorf("wsm: fault %s was already resolved at %s", id, fromNanos(resolved.Int64))
+			return fmt.Errorf("wsm: fault %s was already resolved at %s", id, sqlrows.FromNanos(resolved.Int64))
 		}
-		res, err := tx.ExecContext(ctx, `UPDATE faults SET resolved_at = ? WHERE id = ?`, nanos(at), id)
+		res, err := tx.ExecContext(ctx, `UPDATE faults SET resolved_at = ? WHERE id = ?`, sqlrows.Nanos(at), id)
 		if err != nil {
 			return err
 		}
@@ -170,7 +171,7 @@ func (s *store) OpenFaults(ctx context.Context, scope FaultScope) ([]Fault, erro
 				id := WorkspaceID(ws.String)
 				f.Workspace = &id
 			}
-			f.OpenedAt = fromNanos(opened)
+			f.OpenedAt = sqlrows.FromNanos(opened)
 			f.ResolvedAt = optTime(resolved)
 			loaded = append(loaded, f)
 		}
@@ -213,7 +214,7 @@ func (s *store) Fault(ctx context.Context, id FaultID) (Fault, error) {
 			wsID := WorkspaceID(ws.String)
 			f.Workspace = &wsID
 		}
-		f.OpenedAt = fromNanos(opened)
+		f.OpenedAt = sqlrows.FromNanos(opened)
 		f.ResolvedAt = optTime(resolved)
 		out = f
 		return nil

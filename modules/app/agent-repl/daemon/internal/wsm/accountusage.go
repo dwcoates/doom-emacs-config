@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // accountUsageDDL is the last usage figures the daemon read for each ACCOUNT
@@ -429,7 +430,7 @@ func (s *store) AccountUsages(ctx context.Context) ([]AccountUsage, error) {
 			if err := rows.Scan(dest...); err != nil {
 				return err
 			}
-			usage.ObservedAt = fromNanos(observed)
+			usage.ObservedAt = sqlrows.FromNanos(observed)
 			decoded := usage.windows()
 			for i, name := range accountUsageWindowNames {
 				figures, err := windows[i].decode()

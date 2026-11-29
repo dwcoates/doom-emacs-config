@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // PutCreationJob records a workspace's merge geometry, deploy hooks and
@@ -56,7 +57,7 @@ func writeCreationJob(ctx context.Context, tx *sql.Tx, job CreationJob, before, 
 		   created_at = excluded.created_at, finish_placement = excluded.finish_placement`,
 		job.Workspace, job.Layout.SourceBranch, job.Layout.SourceDir, job.Layout.TargetDir, job.Layout.Origin,
 		before, after, job.BaseRef, job.Materialized, job.OneShot, job.InitialPrompt, job.ConsentedUngatedMode,
-		nanos(job.CreatedAt), string(job.FinishPlacement))
+		sqlrows.Nanos(job.CreatedAt), string(job.FinishPlacement))
 	return err
 }
 
@@ -113,7 +114,7 @@ func (s *store) CreationJob(ctx context.Context, id WorkspaceID) (CreationJob, b
 		if job.Hooks.PostDeploy, err = decodeHooks("creation_jobs", string(id), "post_deploy_hooks", after); err != nil {
 			return err
 		}
-		job.CreatedAt = fromNanos(created)
+		job.CreatedAt = sqlrows.FromNanos(created)
 		if !job.FinishPlacement.valid() {
 			return &DecodeError{Table: "creation_jobs", Row: string(id), Field: "finish_placement", Err: fmt.Errorf("unknown placement %q", job.FinishPlacement)}
 		}

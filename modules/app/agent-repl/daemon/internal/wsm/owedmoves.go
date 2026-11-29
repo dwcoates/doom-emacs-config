@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // owedMovesDDL is the layout-212 addition: the move a rename owes a
@@ -158,7 +159,7 @@ func (s *store) OwedMoves(ctx context.Context) ([]OwedMove, error) {
 	var out []OwedMove
 	err := s.read(ctx, op, dlog.Context{}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+owedMoveColumns+` FROM owed_moves ORDER BY workspace_id`, scanOwedMove)
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+owedMoveColumns+` FROM owed_moves ORDER BY workspace_id`, scanOwedMove)
 		return err
 	})
 	return out, err
@@ -174,7 +175,7 @@ func (s *store) MarkMoving(ctx context.Context, id WorkspaceID) (bool, error) {
 		if err != nil {
 			return err
 		}
-		marked, err = touchedRow(res)
+		marked, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return marked, err

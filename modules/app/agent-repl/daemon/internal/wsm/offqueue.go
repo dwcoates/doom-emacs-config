@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is a merge's REQUEST OFF ITS QUEUE (owner design, 2026-11-12): a
@@ -155,7 +156,7 @@ func leaveQueueInTx(ctx context.Context, tx *sql.Tx, key RepoKey, id WorkspaceID
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO off_queue_merges (workspace_id, cause, left_at, enqueued_at, `+requestColumns+`)
 			 SELECT workspace_id, ?, ?, enqueued_at, `+requestColumns+` FROM merge_queue WHERE repo_key = ? AND workspace_id = ?`+where,
-			append([]any{cause, nanos(at), key, id}, args...)...)
+			append([]any{cause, sqlrows.Nanos(at), key, id}, args...)...)
 		if err != nil {
 			return 0, false, err
 		}
@@ -225,9 +226,9 @@ func (s *store) OffQueueMergeOf(ctx context.Context, id WorkspaceID) (OffQueueMe
 }
 
 // scanOffQueue is the one off_queue_merges decoding path, all-or-nothing.
-func scanOffQueue(ctx context.Context, q querier, tail string, args ...any) ([]OffQueueMerge, error) {
+func scanOffQueue(ctx context.Context, q sqlrows.Querier, tail string, args ...any) ([]OffQueueMerge, error) {
 	query := `SELECT workspace_id, cause, left_at, enqueued_at, ` + requestColumns + ` FROM off_queue_merges ` + tail
-	return listRows(ctx, q, query, func(row interface{ Scan(...any) error }) (OffQueueMerge, error) {
+	return sqlrows.ListRows(ctx, q, query, func(row interface{ Scan(...any) error }) (OffQueueMerge, error) {
 		var (
 			rec      OffQueueMerge
 			left     int64
@@ -241,7 +242,7 @@ func scanOffQueue(ctx context.Context, q querier, tail string, args ...any) ([]O
 		if err != nil {
 			return OffQueueMerge{}, err
 		}
-		rec.Source, rec.LeftAt, rec.RequestedAt = source, fromNanos(left), fromNanos(enqueued)
+		rec.Source, rec.LeftAt, rec.RequestedAt = source, sqlrows.FromNanos(left), sqlrows.FromNanos(enqueued)
 		return rec, nil
 	}, args...)
 }
@@ -397,7 +398,7 @@ func (s *store) DiscardOffQueueMerge(ctx context.Context, id WorkspaceID) error 
 		if err != nil {
 			return err
 		}
-		touched, err := touchedRow(res)
+		touched, err := sqlrows.TouchedRow(res)
 		if err != nil {
 			return err
 		}
@@ -420,5 +421,5 @@ func dropOffQueueInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID) (bool, er
 	if err != nil {
 		return false, err
 	}
-	return touchedRow(res)
+	return sqlrows.TouchedRow(res)
 }

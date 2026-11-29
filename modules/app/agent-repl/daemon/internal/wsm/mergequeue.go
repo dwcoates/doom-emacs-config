@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // normalizeRepoKey is the ONE spelling of a merge queue's repository key. It is
@@ -145,7 +146,7 @@ func insertRequest(ctx context.Context, tx *sql.Tx, key RepoKey, id WorkspaceID,
 	_, err = tx.ExecContext(ctx,
 		`INSERT INTO merge_queue (repo_key, workspace_id, seq, state, enqueued_at, source_kind, source_keep_open, source_workspace, source_branch, source_front, source_version_part, source_changelog_line, source_behind, waits_on, waits_on_name, source_profile_gate)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		key, id, next, int(MergeRequested), nanos(at),
+		key, id, next, int(MergeRequested), sqlrows.Nanos(at),
 		int(source.Kind), source.KeepOpen, nullableText(string(source.Workspace)), nullableText(source.Branch), source.Front,
 		versionPart(source.Version), versionLine(source.Version), nullableText(string(source.Behind)),
 		nullableText(string(source.Behind)), nullableText(source.BehindName), source.ProfileGate)
@@ -1383,13 +1384,13 @@ func (s *store) scanMergeQueue(ctx context.Context, tail string, args ...any) (m
 			return nil, err
 		}
 		entry.Source = source
-		entry.EnqueuedAt = fromNanos(enqueued)
+		entry.EnqueuedAt = sqlrows.FromNanos(enqueued)
 		entry.Ledger = LeaseID(ledger.String)
 		entry.Slot = MergeSlot(slot)
 		if !entry.Slot.valid() {
 			return nil, &DecodeError{Table: "merge_queue", Row: row, Field: "slot", Err: fmt.Errorf("unknown merge slot %d", slot)}
 		}
-		entry.SlotSince = fromNanos(slotSince)
+		entry.SlotSince = sqlrows.FromNanos(slotSince)
 		entry.Aside = MergeAside(aside)
 		if !entry.Aside.valid() {
 			return nil, &DecodeError{Table: "merge_queue", Row: row, Field: "aside", Err: fmt.Errorf("unknown merge aside %d", aside)}
@@ -1399,7 +1400,7 @@ func (s *store) scanMergeQueue(ctx context.Context, tail string, args ...any) (m
 			return nil, &DecodeError{Table: "merge_queue", Row: row, Field: "clock_phase", Err: fmt.Errorf("unknown merge clock phase %d", phase)}
 		}
 		if since != 0 {
-			entry.Clock.Since = fromNanos(since)
+			entry.Clock.Since = sqlrows.FromNanos(since)
 		}
 		entry.WaitsOn, entry.WaitsOnName, entry.WaitsOnLeft = WorkspaceID(waitsOn.String), waitsName.String, waitsLeft.String
 		if entry.WaitsOnLeft != "" && entry.WaitsOn == "" {
@@ -1436,7 +1437,7 @@ func (s *store) SetMergeQueuePaused(ctx context.Context, repo RepoKey, pause *Me
 			s.log.Error(op, "refused a merge queue pause whose record is malformed", withError(fields, err))
 			return err
 		}
-		at = sql.NullInt64{Int64: nanos(pause.At), Valid: true}
+		at = sql.NullInt64{Int64: sqlrows.Nanos(pause.At), Valid: true}
 		by = sql.NullString{String: pause.By.Kind.column(), Valid: true}
 		if pause.By.Kind == MergeQueuePauserWorkspace {
 			name = sql.NullString{String: pause.By.Name, Valid: true}
@@ -1506,7 +1507,7 @@ func (s *store) MergeQueuePause(ctx context.Context, repo RepoKey) (*MergeQueueP
 			pause.By.Cause = cause.String
 		}
 		if at.Valid {
-			pause.At = fromNanos(at.Int64)
+			pause.At = sqlrows.FromNanos(at.Int64)
 		}
 		return nil
 	})

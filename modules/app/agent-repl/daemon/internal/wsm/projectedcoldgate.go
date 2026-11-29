@@ -12,6 +12,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // projectedColdGateDDL is the layout-194 addition: the cold gate a workspace's
@@ -58,7 +59,7 @@ func (s *store) SetProjectedColdGate(ctx context.Context, id WorkspaceID, dueAt 
 	return s.write(ctx, "daemon.wsm.set_projected_cold_gate", fields, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO projected_cold_gate (workspace_id, due_at, cold) VALUES (?, ?, ?)
 			ON CONFLICT (workspace_id) DO UPDATE SET due_at = excluded.due_at, cold = excluded.cold`,
-			id, nanos(dueAt), blob)
+			id, sqlrows.Nanos(dueAt), blob)
 		return err
 	})
 }
@@ -72,7 +73,7 @@ func (s *store) ClearProjectedColdGate(ctx context.Context, id WorkspaceID) (boo
 		if err != nil {
 			return err
 		}
-		cleared, err = touchedRow(res)
+		cleared, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return cleared, err
@@ -92,7 +93,7 @@ func (s *store) ProjectedColdGate(ctx context.Context, id WorkspaceID) (Projecte
 		case err != nil:
 			return err
 		}
-		out = ProjectedColdGate{Workspace: id, DueAt: fromNanos(due), Cold: &conversationv1.SessionCold{}}
+		out = ProjectedColdGate{Workspace: id, DueAt: sqlrows.FromNanos(due), Cold: &conversationv1.SessionCold{}}
 		if err := proto.Unmarshal(blob, out.Cold); err != nil {
 			return fmt.Errorf("wsm: decode the projected cold gate of %s: %w", id, err)
 		}
@@ -119,7 +120,7 @@ func (s *store) ProjectedColdGates(ctx context.Context) ([]ProjectedColdGate, er
 			if err := rows.Scan(&p.Workspace, &due, &blob); err != nil {
 				return err
 			}
-			p.DueAt = fromNanos(due)
+			p.DueAt = sqlrows.FromNanos(due)
 			p.Cold = &conversationv1.SessionCold{}
 			if err := proto.Unmarshal(blob, p.Cold); err != nil {
 				return fmt.Errorf("wsm: decode the projected cold gate of %s: %w", p.Workspace, err)

@@ -11,6 +11,7 @@ import (
 	testrunv1 "agentrepl/proto/testrun/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/testcases"
 )
 
@@ -83,7 +84,7 @@ func (s *store) TestCasesOf(ctx context.Context, id WorkspaceID) ([]*testrunv1.T
 	var out []*testrunv1.TestSelection
 	err := s.read(ctx, "daemon.wsm.test_cases_of", dlog.Context{"workspace": string(id)}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx),
+		out, err = sqlrows.ListRows(ctx, s.q(ctx),
 			`SELECT case_key, selection FROM workspace_test_cases WHERE workspace_id = ? ORDER BY recorded_at, rowid`,
 			func(row interface{ Scan(...any) error }) (*testrunv1.TestSelection, error) {
 				var key string

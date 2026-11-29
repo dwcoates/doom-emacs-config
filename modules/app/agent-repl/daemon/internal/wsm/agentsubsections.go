@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // AN AGENT-CREATED SUBSECTION LASTS ONLY WHILE IT HAS A CONSTITUENT (owner
@@ -121,7 +122,7 @@ func fileIntoNewPrunedSubsection(ctx context.Context, tx *sql.Tx, sub *Subsectio
 	if err := placeFamilies(ctx, tx, members, &sub.ID, AtEnd{}); err != nil {
 		return err
 	}
-	empty, err := listRows(ctx, tx, emptyPrunedSubsectionsQuery+` AND id = ?`, scanSubsection, sub.ID)
+	empty, err := sqlrows.ListRows(ctx, tx, emptyPrunedSubsectionsQuery+` AND id = ?`, scanSubsection, sub.ID)
 	if err != nil {
 		return err
 	}
@@ -135,7 +136,7 @@ func fileIntoNewPrunedSubsection(ctx context.Context, tx *sql.Tx, sub *Subsectio
 // while it has a constituent and that no open workspace sits in, and answers
 // them for the record the commit makes.
 func pruneEmptySubsections(ctx context.Context, tx *sql.Tx) ([]Subsection, error) {
-	empty, err := listRows(ctx, tx, emptyPrunedSubsectionsQuery, scanSubsection)
+	empty, err := sqlrows.ListRows(ctx, tx, emptyPrunedSubsectionsQuery, scanSubsection)
 	if err != nil {
 		return nil, err
 	}

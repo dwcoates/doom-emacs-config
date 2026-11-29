@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -163,7 +164,7 @@ func decodeClosure(ws Workspace, at sql.NullInt64, by, how sql.NullString) (*Clo
 			return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "closure_how", Err: fmt.Errorf("unknown close kind %q", how.String)}
 		}
 	}
-	return &Closure{At: fromNanos(at.Int64), By: cause, How: kind}, nil
+	return &Closure{At: sqlrows.FromNanos(at.Int64), By: cause, How: kind}, nil
 }
 
 // closeHowNamed is the CloseHow a stored closure_how names: one a close

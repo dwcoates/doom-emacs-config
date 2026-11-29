@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // ConversationPrompt is one prompt of a workspace's conversation as a reader of
@@ -97,7 +98,7 @@ func (s *store) recentTurns(ctx context.Context, level recentLevel, limit int) (
 		args := []any{level.workspace}
 		if level.throughMs > 0 {
 			query = `SELECT ` + turnColumns + ` FROM turns WHERE workspace_id = ? AND started_at <= ? ORDER BY started_at DESC, id DESC`
-			args = append(args, nanos(time.UnixMilli(level.throughMs)))
+			args = append(args, sqlrows.Nanos(time.UnixMilli(level.throughMs)))
 		}
 		rows, err := s.q(ctx).QueryContext(ctx, query, args...)
 		if err != nil {

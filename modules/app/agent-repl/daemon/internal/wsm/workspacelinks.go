@@ -9,6 +9,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsurl"
 	"agent-repld/internal/slacklink"
+	"agent-repld/internal/sqlrows"
 )
 
 // workspaceLinksDDL is the layout-85 addition: every link an agent stored for
@@ -328,7 +329,7 @@ func (s *store) RemoveWorkspaceLink(ctx context.Context, id WorkspaceID, url str
 		if err != nil {
 			return err
 		}
-		removed, err := touchedRow(res)
+		removed, err := sqlrows.TouchedRow(res)
 		if err != nil {
 			return err
 		}
@@ -369,7 +370,7 @@ func (s *store) ShowWorkspaceLinks(ctx context.Context, id WorkspaceID, urls []s
 			if err != nil {
 				return err
 			}
-			shown, err := touchedRow(res)
+			shown, err := sqlrows.TouchedRow(res)
 			if err != nil {
 				return err
 			}
@@ -430,7 +431,7 @@ func placeLinkInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, set LinkSet)
 	if err != nil {
 		return false, err
 	}
-	return touchedRow(res)
+	return sqlrows.TouchedRow(res)
 }
 
 // refuseOwnedLinkUnshownInTx answers an *OwnedLinkUnshownError when the show
@@ -476,7 +477,7 @@ func refuseSubpageOfOwnedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, u
 	if !ok {
 		return nil
 	}
-	owned, err := listRows(ctx, tx, `SELECT url FROM workspace_links WHERE workspace_id = ? AND owned = 1 AND url != ? ORDER BY set_seq`,
+	owned, err := sqlrows.ListRows(ctx, tx, `SELECT url FROM workspace_links WHERE workspace_id = ? AND owned = 1 AND url != ? ORDER BY set_seq`,
 		func(row interface{ Scan(...any) error }) (string, error) {
 			var held string
 			return held, row.Scan(&held)
@@ -525,8 +526,8 @@ func endOwnedFollowsInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, where 
 
 // linksOf reads ID's links, most recently set first, each pull request with
 // its recorded state and the workspace's subscription to it.
-func linksOf(ctx context.Context, q querier, id WorkspaceID) ([]WorkspaceLink, error) {
-	links, err := listRows(ctx, q, `SELECT l.url, l.label, l.shown, l.owned, l.pr_owner, l.pr_repo, l.pr_number, l.announces, p.state
+func linksOf(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]WorkspaceLink, error) {
+	links, err := sqlrows.ListRows(ctx, q, `SELECT l.url, l.label, l.shown, l.owned, l.pr_owner, l.pr_repo, l.pr_number, l.announces, p.state
 		FROM workspace_links AS l
 		LEFT JOIN watcher_pull_request_states AS p ON p.owner = l.pr_owner AND p.repo = l.pr_repo AND p.number = l.pr_number
 		WHERE l.workspace_id = ? ORDER BY l.set_seq DESC`,

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // hiddenWithDDL is the layout-165 addition: workspaces.hidden_with, the
@@ -75,7 +76,7 @@ func (s *store) ShowFamily(ctx context.Context, root WorkspaceID) ([]WorkspaceID
 				return err
 			}
 		}
-		members, err := listRows(ctx, tx, `SELECT w.id FROM workspaces w WHERE w.backlogged_with = ? AND w.backlogged = 1 AND w.closed = 0 ORDER BY w.place`,
+		members, err := sqlrows.ListRows(ctx, tx, `SELECT w.id FROM workspaces w WHERE w.backlogged_with = ? AND w.backlogged = 1 AND w.closed = 0 ORDER BY w.place`,
 			func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
 				var id WorkspaceID
 				return id, row.Scan(&id)

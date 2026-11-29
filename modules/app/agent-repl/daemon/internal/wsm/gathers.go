@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of WORKSPACE GATHERS (agentrepl.v1
@@ -206,7 +207,7 @@ func (s *store) PutGather(ctx context.Context, g Gather) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO gathers (id, caller_id, caller_name, caller_dir, idempotency_key, prompt_text, created_at, deadline_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			g.ID, g.Caller, g.CallerName, g.CallerDir, g.Key, g.PromptText, nanos(g.CreatedAt), nanos(g.DeadlineAt)); err != nil {
+			g.ID, g.Caller, g.CallerName, g.CallerDir, g.Key, g.PromptText, sqlrows.Nanos(g.CreatedAt), sqlrows.Nanos(g.DeadlineAt)); err != nil {
 			return err
 		}
 		for i, t := range g.Targets {
@@ -300,9 +301,9 @@ func (s *store) readGathers(ctx context.Context, where string, args ...any) ([]G
 			rows.Close()
 			return nil, err
 		}
-		g.CreatedAt, g.DeadlineAt = fromNanos(created), fromNanos(deadline)
+		g.CreatedAt, g.DeadlineAt = sqlrows.FromNanos(created), sqlrows.FromNanos(deadline)
 		if toldAt.Valid {
-			g.FirstTold = &GatherFirstTold{At: fromNanos(toldAt.Int64), Trigger: GatherTrigger(trigger.String)}
+			g.FirstTold = &GatherFirstTold{At: sqlrows.FromNanos(toldAt.Int64), Trigger: GatherTrigger(trigger.String)}
 		}
 		out = append(out, g)
 	}
@@ -337,10 +338,10 @@ func (s *store) readGatherTargets(ctx context.Context, id GatherID) ([]GatherTar
 			return nil, err
 		}
 		if resolvedAt.Valid {
-			t.Resolution = &GatherResolution{Kind: GatherResolutionKind(resolution.String), At: fromNanos(resolvedAt.Int64), Text: text.String}
+			t.Resolution = &GatherResolution{Kind: GatherResolutionKind(resolution.String), At: sqlrows.FromNanos(resolvedAt.Int64), Text: text.String}
 		}
 		if toldAt.Valid {
-			at := fromNanos(toldAt.Int64)
+			at := sqlrows.FromNanos(toldAt.Int64)
 			t.ToldAt = &at
 		}
 		out = append(out, t)
@@ -368,11 +369,11 @@ func (s *store) ResolveGatherTarget(ctx context.Context, id GatherID, ws Workspa
 		res, err := tx.ExecContext(ctx,
 			`UPDATE gather_targets SET resolved_at = ?, resolution = ?, answer_text = ?
 			 WHERE gather_id = ? AND workspace_id = ? AND resolved_at IS NULL`,
-			nanos(r.At), string(r.Kind), text, id, ws)
+			sqlrows.Nanos(r.At), string(r.Kind), text, id, ws)
 		if err != nil {
 			return err
 		}
-		resolved, err = touchedRow(res)
+		resolved, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return resolved, err
@@ -392,16 +393,16 @@ func (s *store) MarkGatherFirstTold(ctx context.Context, id GatherID, told Gathe
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE gathers SET first_told_at = ?, first_trigger = ? WHERE id = ? AND first_told_at IS NULL`,
-			nanos(told.At), string(told.Trigger), id)
+			sqlrows.Nanos(told.At), string(told.Trigger), id)
 		if err != nil {
 			return err
 		}
-		if first, err := touchedRow(res); err != nil || !first {
+		if first, err := sqlrows.TouchedRow(res); err != nil || !first {
 			return err
 		}
 		_, err = tx.ExecContext(ctx,
 			`UPDATE gather_targets SET told_at = ? WHERE gather_id = ? AND resolved_at IS NOT NULL AND told_at IS NULL`,
-			nanos(told.At), id)
+			sqlrows.Nanos(told.At), id)
 		return err
 	})
 }
@@ -413,7 +414,7 @@ func (s *store) MarkGatherTargetTold(ctx context.Context, id GatherID, ws Worksp
 	return s.write(ctx, op, dlog.Context{"gather": string(id), "workspace": string(ws)}, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx,
 			`UPDATE gather_targets SET told_at = ? WHERE gather_id = ? AND workspace_id = ? AND resolved_at IS NOT NULL AND told_at IS NULL`,
-			nanos(at), id, ws)
+			sqlrows.Nanos(at), id, ws)
 		return err
 	})
 }

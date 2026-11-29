@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of the COLD-GATE BACKLOG (owner request,
@@ -59,7 +60,7 @@ func (s *store) BacklogColdGate(ctx context.Context, id WorkspaceID, gateLapsedA
 		}
 		moved = true
 		return updateWorkspaceColumns(ctx, tx, id,
-			append(hideColumns(true, at), workspaceColumn{name: "cold_gate_backlogged_at", value: nanos(gateLapsedAt)})...)
+			append(hideColumns(true, at), workspaceColumn{name: "cold_gate_backlogged_at", value: sqlrows.Nanos(gateLapsedAt)})...)
 	})
 	if err != nil {
 		return false, err
@@ -90,6 +91,6 @@ func decodeColdGateBacklog(id WorkspaceID, backlogged sql.NullInt64) (*time.Time
 	if backlogged.Int64 <= 0 {
 		return nil, &DecodeError{Table: "workspaces", Row: string(id), Field: "cold_gate_backlogged_at", Err: errNoBacklogInstant}
 	}
-	at := fromNanos(backlogged.Int64)
+	at := sqlrows.FromNanos(backlogged.Int64)
 	return &at, nil
 }

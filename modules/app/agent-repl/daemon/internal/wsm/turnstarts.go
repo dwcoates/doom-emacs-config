@@ -9,6 +9,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // TurnStart is one recorded turn's start, with what decides whether it was an
@@ -50,7 +51,7 @@ const turnStartColumns = `id, workspace_id, started_at, origin,
 func (s *store) TurnStarts(ctx context.Context) ([]TurnStart, error) {
 	var out []TurnStart
 	err := s.read(ctx, "daemon.wsm.turn_starts", dlog.Context{}, func(ctx context.Context) error {
-		loaded, err := listRows(ctx, s.q(ctx), `SELECT `+turnStartColumns+` FROM turns ORDER BY workspace_id, started_at, id`, scanTurnStart)
+		loaded, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+turnStartColumns+` FROM turns ORDER BY workspace_id, started_at, id`, scanTurnStart)
 		out = loaded
 		return err
 	})
@@ -75,7 +76,7 @@ func scanTurnStart(row interface{ Scan(...any) error }) (TurnStart, error) {
 	if err != nil {
 		return TurnStart{}, &DecodeError{Table: "turns", Row: id, Field: "origin", Err: err}
 	}
-	start.StartedAt = fromNanos(started)
+	start.StartedAt = sqlrows.FromNanos(started)
 	start.Origin = decoded
 	return start, nil
 }

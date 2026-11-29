@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"fmt"
 	"testing"
@@ -243,7 +244,7 @@ func TestAMediationOwedWithoutAChainIsChainedByTheStore(t *testing.T) {
 			}
 
 			// Act: the build before the chain's write.
-			if _, err := s.db().Exec(tt.write, string(key), nanos(instant)); err != nil {
+			if _, err := s.db().Exec(tt.write, string(key), sqlrows.Nanos(instant)); err != nil {
 				t.Fatalf("the earlier build's write: %v", err)
 			}
 
@@ -563,7 +564,7 @@ func TestAResumedMarkNeverReadsAsALaterMediations(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := s.db().Exec(`UPDATE merge_queue_repos SET mediation_owed_at = ? WHERE repo_key = ?`, nanos(instant.Add(time.Minute)), key); err != nil {
+				if _, err := s.db().Exec(`UPDATE merge_queue_repos SET mediation_owed_at = ? WHERE repo_key = ?`, sqlrows.Nanos(instant.Add(time.Minute)), key); err != nil {
 					t.Fatal(err)
 				}
 			}},
@@ -774,7 +775,7 @@ func TestAnOwedCheckRecordsWhenItsLandingBegan(t *testing.T) {
 				ws := testWorkspace(t, s)
 				lease := fmt.Sprintf("lease-%d", i)
 				if _, err := s.db().ExecContext(ctx, `INSERT INTO merge_ledger (lease_id, workspace_id, opened_at) VALUES (?, ?, ?)`,
-					lease, string(ws.ID), nanos(instant.Add(-merge.opened))); err != nil {
+					lease, string(ws.ID), sqlrows.Nanos(instant.Add(-merge.opened))); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := s.db().ExecContext(ctx, `INSERT INTO merge_queue (repo_key, workspace_id, seq, state, enqueued_at, ledger_id)

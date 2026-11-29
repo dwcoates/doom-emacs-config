@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"testing"
 	"time"
@@ -59,7 +60,7 @@ func TestOwePlacementNoteTwiceOwesOneNote(t *testing.T) {
 	if n := scalar[int](t, s, `SELECT count(*) FROM owed_placement_notes WHERE workspace_id = ?`, ws.ID); n != 1 {
 		t.Fatalf("owed placement notes = %d, want 1", n)
 	}
-	if at := scalar[int64](t, s, `SELECT owed_at FROM owed_placement_notes WHERE workspace_id = ?`, ws.ID); at != nanos(time.Unix(1, 0)) {
+	if at := scalar[int64](t, s, `SELECT owed_at FROM owed_placement_notes WHERE workspace_id = ?`, ws.ID); at != sqlrows.Nanos(time.Unix(1, 0)) {
 		t.Fatalf("owed_at = %d, want the first instant, which stands", at)
 	}
 }

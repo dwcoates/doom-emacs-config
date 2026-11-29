@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 )
 
@@ -38,8 +39,8 @@ CREATE UNIQUE INDEX subsections_one_shots ON subsections(repo_id) WHERE one_shot
 
 // oneShotsSubsection answers repository REPO's one-shots subsection, read
 // through Q, and false when it has none.
-func oneShotsSubsection(ctx context.Context, q querier, repo RepoID) (Subsection, bool, error) {
-	subs, err := listRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND one_shots`, scanSubsection, repo)
+func oneShotsSubsection(ctx context.Context, q sqlrows.Querier, repo RepoID) (Subsection, bool, error) {
+	subs, err := sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND one_shots`, scanSubsection, repo)
 	if err != nil || len(subs) == 0 {
 		return Subsection{}, false, err
 	}

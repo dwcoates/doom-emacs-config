@@ -12,6 +12,7 @@ import (
 
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/tempdirs"
 	"agentrepl/logging/logsite"
 )
@@ -235,7 +236,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		ws.Awaiting = &id
 	}
 	ws.MergedAt = optTime(merged)
-	ws.CreatedAt = fromNanos(created)
+	ws.CreatedAt = sqlrows.FromNanos(created)
 	// BACKLOGGED AND ITS INSTANT STAND AND FALL TOGETHER (SetBacklogged writes both in
 	// one statement, and layout 43 stamped every row already backlogged), so a
 	// row with one and not the other is corrupt.
@@ -406,12 +407,12 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			}
 			out.Closed = true
 			out.Closure = facts.Closure
-			closureAt, closureBy, closureHow = nanos(facts.Closure.At), string(facts.Closure.By), facts.Closure.How.String()
+			closureAt, closureBy, closureHow = sqlrows.Nanos(facts.Closure.At), string(facts.Closure.By), facts.Closure.How.String()
 		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, closure_how)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 0, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(out.Parent), out.Closed, priority, nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
+			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(out.Parent), out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
 		if err != nil {
 			return err
 		}
@@ -642,8 +643,8 @@ func (s *store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 }
 
 // listWorkspaces loads every workspace through Q, all-or-nothing.
-func listWorkspaces(ctx context.Context, q querier) ([]Workspace, error) {
-	return listRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces ORDER BY created_at, id`, scanWorkspace)
+func listWorkspaces(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces ORDER BY created_at, id`, scanWorkspace)
 }
 
 // repositoryColumns is every column a Repository is read from, in
@@ -724,8 +725,8 @@ func (s *store) ReadRegistry(ctx context.Context) (Registry, error) {
 
 // listRepositories loads every repository through Q, in their stored order,
 // all-or-nothing.
-func listRepositories(ctx context.Context, q querier) ([]Repository, error) {
-	all, err := listRows(ctx, q, `SELECT `+repositoryColumns+` FROM repositories ORDER BY place`, scanRepository)
+func listRepositories(ctx context.Context, q sqlrows.Querier) ([]Repository, error) {
+	all, err := sqlrows.ListRows(ctx, q, `SELECT `+repositoryColumns+` FROM repositories ORDER BY place`, scanRepository)
 	if err != nil {
 		return nil, err
 	}
@@ -779,7 +780,7 @@ func updateWorkspaceColumns(ctx context.Context, tx *sql.Tx, id WorkspaceID, col
 // requireOneRow turns "no rows affected" into a refusal. A write that matched
 // nothing is an unknown id, never a success.
 func requireOneRow(res sql.Result, what string) error {
-	touched, err := touchedRow(res)
+	touched, err := sqlrows.TouchedRow(res)
 	if err != nil {
 		return err
 	}
@@ -787,14 +788,6 @@ func requireOneRow(res sql.Result, what string) error {
 		return fmt.Errorf("%s: %w", what, ErrNotFound)
 	}
 	return nil
-}
-
-// touchedRow answers whether RES's statement changed a row: THE ONE READ of
-// whether a write found what it named, which every "did it touch anything"
-// question in the store asks.
-func touchedRow(res sql.Result) (bool, error) {
-	n, err := res.RowsAffected()
-	return n > 0, err
 }
 
 // MarkClosed records that a workspace's editor state is torn down, and, in the
@@ -882,7 +875,7 @@ func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Clo
 		`closure_at = CASE WHEN `+restamp+` THEN ? ELSE closure_at END, `+
 		`closure_by = CASE WHEN `+restamp+` THEN ? ELSE closure_by END, `+
 		`closure_how = CASE WHEN `+restamp+` THEN ? ELSE closure_how END WHERE id = ?`,
-		string(closure.By), nanos(closure.At), string(closure.By), string(closure.By), string(closure.By), closure.How.String(), id)
+		string(closure.By), sqlrows.Nanos(closure.At), string(closure.By), string(closure.By), string(closure.By), closure.How.String(), id)
 	if err != nil {
 		return closeEffects{}, err
 	}
@@ -1070,7 +1063,7 @@ func (s *store) RetireSpawnedShim(ctx context.Context, id WorkspaceID, spawn Pro
 		if err != nil {
 			return err
 		}
-		retired, err = touchedRow(res)
+		retired, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return retired, err
@@ -1109,11 +1102,11 @@ func (s *store) SetMergedAt(ctx context.Context, id WorkspaceID, at time.Time, c
 	fields := dlog.Context{"workspace": string(id), "merged_at": at}
 	if commits == nil {
 		fields["commit_count"] = nil
-		return s.setWorkspaceField(ctx, op, "merged_at", id, nanos(at), fields)
+		return s.setWorkspaceField(ctx, op, "merged_at", id, sqlrows.Nanos(at), fields)
 	}
 	fields["commit_count"] = *commits
 	return s.setWorkspaceColumns(ctx, op, id, fields,
-		workspaceColumn{name: "merged_at", value: nanos(at)},
+		workspaceColumn{name: "merged_at", value: sqlrows.Nanos(at)},
 		workspaceColumn{name: "commit_count", value: int64(*commits)})
 }
 
@@ -1196,7 +1189,7 @@ func (s *store) SetBacklogged(ctx context.Context, id WorkspaceID, backlogged bo
 func hideColumns(backlogged bool, at time.Time) []workspaceColumn {
 	var backloggedAt any
 	if backlogged {
-		backloggedAt = nanos(at)
+		backloggedAt = sqlrows.Nanos(at)
 	}
 	return []workspaceColumn{
 		{name: "backlogged", value: backlogged},

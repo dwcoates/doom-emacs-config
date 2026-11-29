@@ -11,6 +11,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/semver"
+	"agent-repld/internal/sqlrows"
 )
 
 // remediationFinishesDDL is the layout-139 addition: the FINISH of a deploy
@@ -170,7 +171,7 @@ func (s *store) BeginRemediationFinish(ctx context.Context, f RemediationFinish)
 		case prior == nil:
 			_, err = tx.ExecContext(ctx,
 				`INSERT INTO deploy_remediation_finishes (workspace_id, repo_key, step, step_at, gate_rounds, version_part, changelog_line, started_at, serves_escalation) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)`,
-				string(f.Workspace), string(key), string(RemediationGating), nanos(f.StartedAt), part, line, nanos(f.StartedAt), f.ServesEscalation)
+				string(f.Workspace), string(key), string(RemediationGating), sqlrows.Nanos(f.StartedAt), part, line, sqlrows.Nanos(f.StartedAt), f.ServesEscalation)
 			out = RemediationFinish{Workspace: f.Workspace, Repo: key, Step: RemediationGating, StepAt: f.StartedAt.UTC(), Version: f.Version, StartedAt: f.StartedAt.UTC(), ServesEscalation: f.ServesEscalation}
 		case prior.Step == RemediationFixing || prior.Step == RemediationDeployed:
 			out = *prior
@@ -179,7 +180,7 @@ func (s *store) BeginRemediationFinish(ctx context.Context, f RemediationFinish)
 			}
 			_, err = tx.ExecContext(ctx,
 				`UPDATE deploy_remediation_finishes SET step = ?, step_at = ?, version_part = ?, changelog_line = ?, gate_rounds = ?, serves_escalation = ? WHERE workspace_id = ?`,
-				string(RemediationGating), nanos(f.StartedAt), part, line, out.GateRounds, f.ServesEscalation, string(f.Workspace))
+				string(RemediationGating), sqlrows.Nanos(f.StartedAt), part, line, out.GateRounds, f.ServesEscalation, string(f.Workspace))
 			out.Step, out.StepAt, out.Version, out.ServesEscalation = RemediationGating, f.StartedAt.UTC(), f.Version, f.ServesEscalation
 		default:
 			return ErrRemediationFinishing
@@ -219,11 +220,11 @@ func (s *store) AdvanceRemediationFinish(ctx context.Context, ws WorkspaceID, fr
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE deploy_remediation_finishes SET step = ?, step_at = ?, gate_rounds = gate_rounds + ? WHERE workspace_id = ? AND step = ?`,
-			string(to), nanos(at), rounds, string(ws), string(from))
+			string(to), sqlrows.Nanos(at), rounds, string(ws), string(from))
 		if err != nil {
 			return err
 		}
-		changed, err = touchedRow(res)
+		changed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return changed, err
@@ -249,11 +250,11 @@ func (s *store) RecordRemediationLanded(ctx context.Context, ws WorkspaceID, hea
 		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE deploy_remediation_finishes SET step = ?, step_at = ?, landed_head = ?, landed_paths = ?, covered = 0 WHERE workspace_id = ? AND step = ?`,
-			string(RemediationDeploying), nanos(at), head, joinPaths(prior.LandedPaths, paths), string(ws), string(RemediationLanding))
+			string(RemediationDeploying), sqlrows.Nanos(at), head, joinPaths(prior.LandedPaths, paths), string(ws), string(RemediationLanding))
 		if err != nil {
 			return err
 		}
-		changed, err = touchedRow(res)
+		changed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return changed, err
@@ -333,11 +334,11 @@ func (s *store) PassRemediationGate(ctx context.Context, ws WorkspaceID, head st
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE deploy_remediation_finishes SET step = ?, step_at = ?, gated_head = ? WHERE workspace_id = ? AND step = ?`,
-			string(RemediationLanding), nanos(at), head, string(ws), string(RemediationGating))
+			string(RemediationLanding), sqlrows.Nanos(at), head, string(ws), string(RemediationGating))
 		if err != nil {
 			return err
 		}
-		changed, err = touchedRow(res)
+		changed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return changed, err
@@ -361,7 +362,7 @@ func (s *store) RemediationFinishes(ctx context.Context) ([]RemediationFinish, e
 	const op = "daemon.wsm.remediation_finishes"
 	var out []RemediationFinish
 	err := s.read(ctx, op, nil, func(ctx context.Context) error {
-		finishes, err := listRows(ctx, s.q(ctx), remediationFinishQuery+` ORDER BY started_at, workspace_id`, scanRemediationFinishRow)
+		finishes, err := sqlrows.ListRows(ctx, s.q(ctx), remediationFinishQuery+` ORDER BY started_at, workspace_id`, scanRemediationFinishRow)
 		out = finishes
 		return err
 	})
@@ -395,7 +396,7 @@ func (s *store) DeployCheckHoldOf(ctx context.Context, repo RepoKey) (DeployChec
 		if err != nil {
 			return err
 		}
-		finishes, err := listRows(ctx, tx, remediationFinishQuery+` WHERE repo_key = ? ORDER BY started_at, workspace_id`, scanRemediationFinishRow, string(key))
+		finishes, err := sqlrows.ListRows(ctx, tx, remediationFinishQuery+` WHERE repo_key = ? ORDER BY started_at, workspace_id`, scanRemediationFinishRow, string(key))
 		if err != nil {
 			return err
 		}
@@ -422,7 +423,7 @@ func (s *store) EndRemediationFinish(ctx context.Context, ws WorkspaceID) (bool,
 		if err != nil {
 			return err
 		}
-		changed, err = touchedRow(res)
+		changed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return changed, err
@@ -453,8 +454,8 @@ func scanRemediationFinishRow(row interface{ Scan(...any) error }) (RemediationF
 	if err := row.Scan(&ws, &repo, &step, &stepAt, &rounds, &part, &line, &started, &head, &paths, &gated, &escalation, &covered); err != nil {
 		return RemediationFinish{}, err
 	}
-	f := RemediationFinish{Workspace: WorkspaceID(ws), Repo: RepoKey(repo), Step: RemediationStep(step), StepAt: fromNanos(stepAt),
-		GateRounds: rounds, StartedAt: fromNanos(started), LandedHead: head, GatedHead: gated, ServesEscalation: escalation, Covered: covered}
+	f := RemediationFinish{Workspace: WorkspaceID(ws), Repo: RepoKey(repo), Step: RemediationStep(step), StepAt: sqlrows.FromNanos(stepAt),
+		GateRounds: rounds, StartedAt: sqlrows.FromNanos(started), LandedHead: head, GatedHead: gated, ServesEscalation: escalation, Covered: covered}
 	if paths != "" {
 		f.LandedPaths = strings.Split(paths, "\n")
 	}

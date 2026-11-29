@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of WORKSPACE SUBSCRIPTIONS
@@ -200,7 +201,7 @@ func ParentFollowedEvents(oneShot, updated bool) WorkspaceEvents {
 // child's one update at AT (ParentFollowedEvents).
 func (s *store) MarkParentUpdated(ctx context.Context, child WorkspaceID, at time.Time) error {
 	return s.setWorkspaceColumns(ctx, "daemon.wsm.mark_parent_updated", child, dlog.Context{"at": at},
-		workspaceColumn{name: "parent_updated_at", value: nanos(at)})
+		workspaceColumn{name: "parent_updated_at", value: sqlrows.Nanos(at)})
 }
 
 // ErrUnknownFollowed is a subscription refused because the workspace it
@@ -254,7 +255,7 @@ func (s *store) SubscribeWorkspace(ctx context.Context, sub WorkspaceSubscriptio
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO workspace_subscriptions (subscriber, followed, events, subscribed_at) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(subscriber, followed) DO UPDATE SET events = excluded.events, subscribed_at = excluded.subscribed_at`,
-			sub.Subscriber, sub.Followed, int64(sub.Events), nanos(sub.SubscribedAt))
+			sub.Subscriber, sub.Followed, int64(sub.Events), sqlrows.Nanos(sub.SubscribedAt))
 		if err != nil {
 			return err
 		}
@@ -278,7 +279,7 @@ func (s *store) UnsubscribeWorkspace(ctx context.Context, subscriber, followed W
 		if err != nil {
 			return err
 		}
-		ended, err = touchedRow(res)
+		ended, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return ended, err
@@ -314,7 +315,7 @@ func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) 
 			if !sub.Events.Valid() {
 				return fmt.Errorf("wsm: workspace subscription of %s to %s holds undeclared events %b", sub.Subscriber, followed, events)
 			}
-			sub.SubscribedAt = fromNanos(at)
+			sub.SubscribedAt = sqlrows.FromNanos(at)
 			loaded = append(loaded, sub)
 		}
 		if err := rows.Err(); err != nil {

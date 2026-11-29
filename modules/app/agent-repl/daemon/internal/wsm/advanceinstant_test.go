@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"database/sql"
 	"errors"
@@ -41,8 +42,8 @@ func TestAdvanceInstantOnlyMovesForward(t *testing.T) {
 			}
 
 			// Assert
-			if got := scalar[int64](t, s, `SELECT `+tt.column+` FROM workspaces WHERE id = ?`, ws.ID); got != nanos(tt.want) {
-				t.Fatalf("%s = %d, want %d", tt.column, got, nanos(tt.want))
+			if got := scalar[int64](t, s, `SELECT `+tt.column+` FROM workspaces WHERE id = ?`, ws.ID); got != sqlrows.Nanos(tt.want) {
+				t.Fatalf("%s = %d, want %d", tt.column, got, sqlrows.Nanos(tt.want))
 			}
 		})
 	}

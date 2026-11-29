@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // MergeSlot is the place a merge queue entry holds, as the roster draws it.
@@ -363,7 +364,7 @@ func restampMergeSlots(ctx context.Context, tx *sql.Tx, key RepoKey, at time.Tim
 			return err
 		}
 		row.state, row.aside, row.slot = MergeQueueState(state), MergeAside(aside), MergeSlot(slot)
-		clock.Phase, clock.Since, clock.Waited = MergeClockPhase(phase), fromNanos(since), time.Duration(waited)
+		clock.Phase, clock.Since, clock.Waited = MergeClockPhase(phase), sqlrows.FromNanos(since), time.Duration(waited)
 		entries = append(entries, row)
 		clocks = append(clocks, clock)
 	}
@@ -391,7 +392,7 @@ func restampMergeSlots(ctx context.Context, tx *sql.Tx, key RepoKey, at time.Tim
 	}
 	for _, i := range changed {
 		if _, err := tx.ExecContext(ctx, `UPDATE merge_queue SET slot = ?, slot_since = ? WHERE repo_key = ? AND workspace_id = ?`,
-			int(slots[i]), nanos(at), key, entries[i].workspace); err != nil {
+			int(slots[i]), sqlrows.Nanos(at), key, entries[i].workspace); err != nil {
 			return fmt.Errorf("wsm: recording workspace %s in repo %q in the %s slot: %w", entries[i].workspace, key, slots[i], err)
 		}
 	}
@@ -417,7 +418,7 @@ func clockNanos(since time.Time) int64 {
 	if since.IsZero() {
 		return 0
 	}
-	return nanos(since)
+	return sqlrows.Nanos(since)
 }
 
 // writeQueue is the one write path for anything that can change the shape

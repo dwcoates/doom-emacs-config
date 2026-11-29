@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // mergeProgressDDL is the layout-28 addition: an ADMITTED merge's progress,
@@ -71,7 +72,7 @@ func (s *store) PutMergeProgress(ctx context.Context, p MergeProgress) error {
 			`INSERT INTO merge_progress (workspace_id, lease_id, updated_at, document) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(workspace_id) DO UPDATE SET
 			   lease_id = excluded.lease_id, updated_at = excluded.updated_at, document = excluded.document`,
-			p.Workspace, p.Lease, nanos(p.UpdatedAt), string(p.Document))
+			p.Workspace, p.Lease, sqlrows.Nanos(p.UpdatedAt), string(p.Document))
 		return err
 	})
 }
@@ -102,7 +103,7 @@ func (s *store) MergeProgressOf(ctx context.Context, id WorkspaceID) (MergeProgr
 		if lease == "" || document == "" {
 			return &DecodeError{Table: "merge_progress", Row: string(id), Err: fmt.Errorf("a stored record names its lease and carries a document")}
 		}
-		out = MergeProgress{Workspace: id, Lease: LeaseID(lease), UpdatedAt: fromNanos(updated), Document: []byte(document)}
+		out = MergeProgress{Workspace: id, Lease: LeaseID(lease), UpdatedAt: sqlrows.FromNanos(updated), Document: []byte(document)}
 		found = true
 		return nil
 	})
@@ -123,7 +124,7 @@ func (s *store) DropMergeProgress(ctx context.Context, lease LeaseID) (bool, err
 		if err != nil {
 			return err
 		}
-		dropped, err = touchedRow(res)
+		dropped, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	if err != nil {

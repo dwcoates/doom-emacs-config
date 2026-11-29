@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // logSiteHour is the hour every tally row of these tests falls in.
@@ -61,7 +62,7 @@ func TestTheLogSiteDeploysStartWithTheDeployBeforeEveryRecordedOne(t *testing.T)
 	deploys, err := s.LogSiteDeploys(context.Background())
 
 	// Assert
-	if err != nil || !reflect.DeepEqual(deploys, []time.Time{fromNanos(0)}) {
+	if err != nil || !reflect.DeepEqual(deploys, []time.Time{sqlrows.FromNanos(0)}) {
 		t.Fatalf("LogSiteDeploys = (%v, %v), want only the instant-0 deploy", deploys, err)
 	}
 }
@@ -117,7 +118,7 @@ func TestLogSiteSnapshotAnswersTheDeploysAndItsInstant(t *testing.T) {
 	bounds, snapshot, err := s.LogSiteSnapshot(context.Background(), fixedNow(at))
 
 	// Assert
-	want := LogSiteBoundaries{Deploys: []time.Time{fromNanos(0), fromNanos(nanos(logSiteHour))}, Marks: []time.Time{fromNanos(nanos(mark))}}
+	want := LogSiteBoundaries{Deploys: []time.Time{sqlrows.FromNanos(0), sqlrows.FromNanos(sqlrows.Nanos(logSiteHour))}, Marks: []time.Time{sqlrows.FromNanos(sqlrows.Nanos(mark))}}
 	if err != nil || !snapshot.Equal(at) || !reflect.DeepEqual(bounds, want) {
 		t.Fatalf("LogSiteSnapshot = (%v, %v, %v), want %v at %v", bounds, snapshot, err, want, at)
 	}
@@ -147,7 +148,7 @@ func TestRecordLogSiteMarkRecordsTheInstantTakenInItsTransaction(t *testing.T) {
 
 			// Assert
 			bounds, _, err := s.LogSiteSnapshot(context.Background(), fixedNow(logSiteHour.Add(time.Hour)))
-			if err != nil || !reflect.DeepEqual(bounds.Marks, []time.Time{fromNanos(nanos(tt.marks[0]))}) {
+			if err != nil || !reflect.DeepEqual(bounds.Marks, []time.Time{sqlrows.FromNanos(sqlrows.Nanos(tt.marks[0]))}) {
 				t.Fatalf("marks = (%v, %v), want the one mark at %v", bounds.Marks, err, tt.marks[0])
 			}
 		})
@@ -225,13 +226,13 @@ func TestPruneLogSiteDeploysDropsTheMarksOfDeploysNoLongerKept(t *testing.T) {
 
 	// Assert
 	bounds, _, _ := s.LogSiteSnapshot(context.Background(), fixedNow(c.Add(time.Hour)))
-	if err != nil || !reflect.DeepEqual(bounds.Marks, []time.Time{fromNanos(nanos(kept))}) {
+	if err != nil || !reflect.DeepEqual(bounds.Marks, []time.Time{sqlrows.FromNanos(sqlrows.Nanos(kept))}) {
 		t.Fatalf("PruneLogSiteDeploys = %v, marks %v; want only the mark at %v kept", err, bounds.Marks, kept)
 	}
 }
 
 func TestTallyLogSitesAddsAChunkAndMovesItsCursor(t *testing.T) {
-	deploy := fromNanos(0)
+	deploy := sqlrows.FromNanos(0)
 	early, late := logSiteHour.Add(time.Minute), logSiteHour.Add(2*time.Minute)
 	tests := []struct {
 		name        string
@@ -365,15 +366,15 @@ func TestPruneLogSiteDeploysKeepsTheMostRecent(t *testing.T) {
 		wantRemoved int64
 	}{
 		{name: "fewer deploys than kept prunes nothing", record: []time.Time{a}, keep: 3,
-			wantDeploys: []time.Time{fromNanos(0), fromNanos(nanos(a))}, wantRemoved: 0},
+			wantDeploys: []time.Time{sqlrows.FromNanos(0), sqlrows.FromNanos(sqlrows.Nanos(a))}, wantRemoved: 0},
 		{name: "a fourth deploy prunes the oldest and its rows", record: []time.Time{a, b, c}, keep: 3,
-			wantDeploys: []time.Time{fromNanos(nanos(a)), fromNanos(nanos(b)), fromNanos(nanos(c))}, wantRemoved: 1},
+			wantDeploys: []time.Time{sqlrows.FromNanos(sqlrows.Nanos(a)), sqlrows.FromNanos(sqlrows.Nanos(b)), sqlrows.FromNanos(sqlrows.Nanos(c))}, wantRemoved: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			tally(t, s, LogSiteChunk{File: "f0", From: 0, To: 1, Counts: []LogSiteCount{logSiteCount(fromNanos(0), "aaaaaaaaaaaa", "info", a.Add(-time.Minute), "m")}})
+			tally(t, s, LogSiteChunk{File: "f0", From: 0, To: 1, Counts: []LogSiteCount{logSiteCount(sqlrows.FromNanos(0), "aaaaaaaaaaaa", "info", a.Add(-time.Minute), "m")}})
 			for i, at := range tt.record {
 				if _, err := s.RecordLogSiteDeploy(context.Background(), fixedNow(at)); err != nil {
 					t.Fatalf("RecordLogSiteDeploy: %v", err)
@@ -401,7 +402,7 @@ func TestPruneLogSiteDeploysKeepsTheMostRecent(t *testing.T) {
 func TestPruneLogSiteDeploysKeepsWhatAnUndecidedSpanNeeds(t *testing.T) {
 	a, b, c, d := logSiteHour, logSiteHour.Add(time.Hour), logSiteHour.Add(2*time.Hour), logSiteHour.Add(3*time.Hour)
 	spanSince := a.Add(30 * time.Minute)
-	at := func(t time.Time) time.Time { return fromNanos(nanos(t)) }
+	at := func(t time.Time) time.Time { return sqlrows.FromNanos(sqlrows.Nanos(t)) }
 	tests := []struct {
 		name string
 		// span is whether a production span from spanSince is recorded, and
@@ -423,7 +424,7 @@ func TestPruneLogSiteDeploysKeepsWhatAnUndecidedSpanNeeds(t *testing.T) {
 			// Arrange
 			ctx := context.Background()
 			s, _ := testStore(t)
-			tally(t, s, LogSiteChunk{File: "f0", From: 0, To: 1, Counts: []LogSiteCount{logSiteCount(fromNanos(0), "aaaaaaaaaaaa", "info", a.Add(-time.Minute), "m")}})
+			tally(t, s, LogSiteChunk{File: "f0", From: 0, To: 1, Counts: []LogSiteCount{logSiteCount(sqlrows.FromNanos(0), "aaaaaaaaaaaa", "info", a.Add(-time.Minute), "m")}})
 			for i, at := range []time.Time{a, b, c, d} {
 				if _, err := s.RecordLogSiteDeploy(ctx, fixedNow(at)); err != nil {
 					t.Fatalf("RecordLogSiteDeploy: %v", err)
@@ -434,11 +435,11 @@ func TestPruneLogSiteDeploysKeepsWhatAnUndecidedSpanNeeds(t *testing.T) {
 				var decidedAt any
 				decision := ""
 				if tt.decided {
-					decidedAt, decision = nanos(d), string(ProductionNothingToDo)
+					decidedAt, decision = sqlrows.Nanos(d), string(ProductionNothingToDo)
 				}
 				err := s.write(ctx, "test.production_span", dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
 					_, err := tx.ExecContext(ctx, `INSERT INTO production_checks (repo_key, span_since, span_until, deploy_at, decided_at, decision) VALUES ('repo', ?, ?, ?, ?, ?)`,
-						nanos(spanSince), nanos(b), nanos(b), decidedAt, decision)
+						sqlrows.Nanos(spanSince), sqlrows.Nanos(b), sqlrows.Nanos(b), decidedAt, decision)
 					return err
 				})
 				if err != nil {
@@ -517,7 +518,7 @@ func TestForgetLogSiteCursorsDropsEveryFileNotLive(t *testing.T) {
 }
 
 func TestLogSiteRowsAnswersTheHoursAndLevelsAsked(t *testing.T) {
-	deploy := fromNanos(0)
+	deploy := sqlrows.FromNanos(0)
 	before, inside, after := logSiteHour.Add(-time.Minute), logSiteHour.Add(time.Minute), logSiteHour.Add(time.Hour+time.Minute)
 	tests := []struct {
 		name     string
@@ -575,8 +576,8 @@ func TestOldestLogSiteHourAnswersTheEarliestKeptRow(t *testing.T) {
 	}{
 		{name: "no row is no hour"},
 		{name: "the earliest row's hour", counts: []LogSiteCount{
-			logSiteCount(fromNanos(0), "aaaaaaaaaaaa", "info", logSiteHour.Add(90*time.Minute), "m"),
-			logSiteCount(fromNanos(0), "bbbbbbbbbbbb", "info", logSiteHour.Add(10*time.Minute), "m"),
+			logSiteCount(sqlrows.FromNanos(0), "aaaaaaaaaaaa", "info", logSiteHour.Add(90*time.Minute), "m"),
+			logSiteCount(sqlrows.FromNanos(0), "bbbbbbbbbbbb", "info", logSiteHour.Add(10*time.Minute), "m"),
 		}, wantFound: true, wantHour: logSiteHour},
 	}
 	for _, tt := range tests {
@@ -604,7 +605,7 @@ func TestLogSiteInstantsReadsOneInstantColumnInOrder(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "the deploys, oldest first", query: `SELECT started_at FROM log_site_deploys ORDER BY started_at`,
-			want: []time.Time{fromNanos(0), fromNanos(nanos(logSiteHour))}},
+			want: []time.Time{sqlrows.FromNanos(0), sqlrows.FromNanos(sqlrows.Nanos(logSiteHour))}},
 		{name: "no row answers none", query: `SELECT at FROM log_site_marks ORDER BY at`},
 		{name: "a query that does not run fails", query: `SELECT at FROM no_such_table`, wantErr: true},
 	}

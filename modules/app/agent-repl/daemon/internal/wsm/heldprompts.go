@@ -12,6 +12,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/promptorigin"
+	"agent-repld/internal/sqlrows"
 )
 
 // heldPromptColumns is the one select list every held-prompt read shares, so a
@@ -120,14 +121,14 @@ func scanHeldPrompt(row interface{ Scan(...any) error }) (HeldPrompt, error) {
 		if _, ok := conversationv1.SessionCommand_name[int32(command.Int64)]; !ok {
 			return HeldPrompt{}, &DecodeError{Table: "held_prompts", Row: id, Field: "classification_command", Err: fmt.Errorf("unknown session command %d", command.Int64)}
 		}
-		h.Classification = &Classification{Arm: verdict, Reason: reason.String, Command: cmd, At: fromNanos(classAt.Int64), Turn: TurnID(judged.String)}
+		h.Classification = &Classification{Arm: verdict, Reason: reason.String, Command: cmd, At: sqlrows.FromNanos(classAt.Int64), Turn: TurnID(judged.String)}
 	default:
 		return HeldPrompt{}, &DecodeError{Table: "held_prompts", Row: id, Field: "classification", Err: errors.New("a classification is stored whole or not at all")}
 	}
 	switch {
 	case !tombKind.Valid && !tombAt.Valid:
 	case tombKind.Valid && tombAt.Valid:
-		h.Tombstone = &Tombstone{Kind: tombKind.String, At: fromNanos(tombAt.Int64)}
+		h.Tombstone = &Tombstone{Kind: tombKind.String, At: sqlrows.FromNanos(tombAt.Int64)}
 	default:
 		return HeldPrompt{}, &DecodeError{Table: "held_prompts", Row: id, Field: "tombstone", Err: errors.New("a tombstone is stored whole or not at all")}
 	}
@@ -145,11 +146,11 @@ func scanHeldPrompt(row interface{ Scan(...any) error }) (HeldPrompt, error) {
 	switch {
 	case !sentAt.Valid && !waitsFor.Valid:
 	case sentAt.Valid && waitsFor.Valid && waitsFor.String != "":
-		h.SentNow = &SentNow{At: fromNanos(sentAt.Int64), WaitsFor: waitsFor.String}
+		h.SentNow = &SentNow{At: sqlrows.FromNanos(sentAt.Int64), WaitsFor: waitsFor.String}
 	default:
 		return HeldPrompt{}, &DecodeError{Table: "held_prompts", Row: id, Field: "sent_now", Err: errors.New("a sent-now mark is stored whole, with what it waits for, or not at all")}
 	}
-	h.QueuedAt = fromNanos(queued)
+	h.QueuedAt = sqlrows.FromNanos(queued)
 	return h, nil
 }
 
@@ -243,12 +244,12 @@ func (s *store) PutHeldPrompt(ctx context.Context, h HeldPrompt) error {
 		var arm, reason, command, classAt, judged any
 		if h.Classification != nil {
 			arm, reason = int(h.Classification.Arm), h.Classification.Reason
-			command, classAt = int32(h.Classification.Command), nanos(h.Classification.At)
+			command, classAt = int32(h.Classification.Command), sqlrows.Nanos(h.Classification.At)
 			judged = judgedTurnColumn(h.Classification.Turn)
 		}
 		var tombKind, tombAt any
 		if h.Tombstone != nil {
-			tombKind, tombAt = h.Tombstone.Kind, nanos(h.Tombstone.At)
+			tombKind, tombAt = h.Tombstone.Kind, sqlrows.Nanos(h.Tombstone.At)
 		}
 		var actKind, actValue any
 		if h.Act != nil {
@@ -277,7 +278,7 @@ func (s *store) PutHeldPrompt(ctx context.Context, h HeldPrompt) error {
 			   sent_by = excluded.sent_by, thread_parent = excluded.thread_parent,
 			   sent_now_at = excluded.sent_now_at, sent_now_waits_for = excluded.sent_now_waits_for`,
 			h.Turn, h.Workspace, said, h.Origin, target, holdKind, schedule,
-			arm, reason, command, classAt, tombKind, tombAt, nanos(h.QueuedAt), int(h.Delivery),
+			arm, reason, command, classAt, tombKind, tombAt, sqlrows.Nanos(h.QueuedAt), int(h.Delivery),
 			actKind, actValue, h.Coalesced, sentByColumn(h.SentBy), askParent, judged, sentAt, waitsFor)
 		if err != nil || h.ReheldFrom == nil {
 			return err
@@ -366,7 +367,7 @@ func (s *store) UpdateHeldPromptClassification(ctx context.Context, turn TurnID,
 			`UPDATE held_prompts SET classification_arm = ?, classification_reason = ?, classification_command = ?, classification_at = ?,
 			   classification_turn = ?, accepted = 0
 			 WHERE turn_id = ?`,
-			int(c.Arm), c.Reason, int32(c.Command), nanos(c.At), judgedTurnColumn(c.Turn), turn)
+			int(c.Arm), c.Reason, int32(c.Command), sqlrows.Nanos(c.At), judgedTurnColumn(c.Turn), turn)
 		return err
 	})
 }
@@ -500,7 +501,7 @@ func (s *store) TombstoneHeldPrompts(ctx context.Context, turns []TurnID, why To
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE held_prompts SET tombstone_kind = ?, tombstone_at = ? WHERE turn_id = ?`,
-				why.Kind, nanos(why.At), turn); err != nil {
+				why.Kind, sqlrows.Nanos(why.At), turn); err != nil {
 				return err
 			}
 		}
@@ -591,7 +592,7 @@ func (s *store) CoalesceHeldPrompts(ctx context.Context, c Coalescence) error {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE held_prompts SET tombstone_kind = ?, tombstone_at = ? WHERE turn_id = ?`,
-			c.Retired.Kind, nanos(c.Retired.At), c.From)
+			c.Retired.Kind, sqlrows.Nanos(c.Retired.At), c.From)
 		return err
 	})
 }
@@ -661,7 +662,7 @@ func (s *store) AllHeldPrompts(ctx context.Context) ([]HeldPrompt, error) {
 func (s *store) loadHeldPrompts(ctx context.Context, op string, fields dlog.Context, query string, args ...any) ([]HeldPrompt, error) {
 	var out []HeldPrompt
 	err := s.read(ctx, op, fields, func(ctx context.Context) error {
-		loaded, err := listRows(ctx, s.q(ctx), query, scanHeldPrompt, args...)
+		loaded, err := sqlrows.ListRows(ctx, s.q(ctx), query, scanHeldPrompt, args...)
 		out = loaded
 		return err
 	})
@@ -694,7 +695,7 @@ func sentNowColumns(mark *SentNow) (any, any) {
 	if mark == nil {
 		return nil, nil
 	}
-	return nanos(mark.At), mark.WaitsFor
+	return sqlrows.Nanos(mark.At), mark.WaitsFor
 }
 
 // SetHeldPromptSentNow records MARK on the standing hold TURN, or clears the

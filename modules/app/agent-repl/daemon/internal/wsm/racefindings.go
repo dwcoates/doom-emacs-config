@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE QUEUE'S RACE FINDINGS (owner ruling, 2026-11-25). A test that failed in a
@@ -269,11 +270,11 @@ func (s *store) RecordGateFailures(ctx context.Context, repo RepoKey, failures [
 		for _, f := range failures {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO queue_gate_failures (repo_key, suite, test, inputs_digest, merge_name, failed_at, failure, artifacts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(repo_key, suite, test, inputs_digest, merge_name) DO UPDATE SET failed_at = excluded.failed_at, failure = excluded.failure, artifacts = excluded.artifacts`,
-				string(key), f.Ref.Suite, f.Ref.Test, f.InputsDigest, f.Merge, nanos(f.FailedAt), f.Failure, f.Artifacts); err != nil {
+				string(key), f.Ref.Suite, f.Ref.Test, f.InputsDigest, f.Merge, sqlrows.Nanos(f.FailedAt), f.Failure, f.Artifacts); err != nil {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM queue_gate_failures WHERE repo_key = ? AND failed_at < ?`, string(key), nanos(latest.Add(-GateFailureKeep)))
+		_, err := tx.ExecContext(ctx, `DELETE FROM queue_gate_failures WHERE repo_key = ? AND failed_at < ?`, string(key), sqlrows.Nanos(latest.Add(-GateFailureKeep)))
 		return err
 	})
 }
@@ -339,7 +340,7 @@ func (s *store) PromoteRaces(ctx context.Context, repo RepoKey, passes []TestPas
 // nil when its test has none.
 func unmatchedPass(ctx context.Context, tx *sql.Tx, repo string, p TestPass) (*UnmatchedPass, error) {
 	type candidate struct{ digest, merge string }
-	candidates, err := listRows(ctx, tx, `SELECT inputs_digest, merge_name FROM queue_gate_failures WHERE repo_key = ? AND suite = ? AND test = ? ORDER BY inputs_digest, merge_name`,
+	candidates, err := sqlrows.ListRows(ctx, tx, `SELECT inputs_digest, merge_name FROM queue_gate_failures WHERE repo_key = ? AND suite = ? AND test = ? ORDER BY inputs_digest, merge_name`,
 		func(r interface{ Scan(...any) error }) (candidate, error) {
 			var c candidate
 			return c, r.Scan(&c.digest, &c.merge)
@@ -368,7 +369,7 @@ func promoteRace(ctx context.Context, tx *sql.Tx, repo string, p TestPass) (*Pro
 		failedAt           int64
 		failure, artifacts string
 	}
-	candidates, err := listRows(ctx, tx, `SELECT merge_name, failed_at, failure, artifacts FROM queue_gate_failures WHERE repo_key = ? AND suite = ? AND test = ? AND inputs_digest = ? ORDER BY failed_at`,
+	candidates, err := sqlrows.ListRows(ctx, tx, `SELECT merge_name, failed_at, failure, artifacts FROM queue_gate_failures WHERE repo_key = ? AND suite = ? AND test = ? AND inputs_digest = ? ORDER BY failed_at`,
 		func(r interface{ Scan(...any) error }) (candidate, error) {
 			var c candidate
 			return c, r.Scan(&c.merge, &c.failedAt, &c.failure, &c.artifacts)
@@ -457,7 +458,7 @@ func (s *store) RaceFindings(ctx context.Context, repo RepoKey) ([]RaceFinding, 
 	var out []RaceFinding
 	err = s.read(ctx, op, dlog.Context{"repo": string(key)}, func(ctx context.Context) error {
 		out = nil
-		refs, err := listRows(ctx, s.q(ctx), `SELECT suite, test FROM queue_race_findings WHERE repo_key = ? ORDER BY first_seen, suite, test`,
+		refs, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT suite, test FROM queue_race_findings WHERE repo_key = ? ORDER BY first_seen, suite, test`,
 			func(r interface{ Scan(...any) error }) (RaceFindingRef, error) {
 				var ref RaceFindingRef
 				return ref, r.Scan(&ref.Suite, &ref.Test)
@@ -480,7 +481,7 @@ func (s *store) RaceFindings(ctx context.Context, repo RepoKey) ([]RaceFinding, 
 // findingQuerier is what raceFindingIn reads through: a transaction or the
 // store's own connection.
 type findingQuerier interface {
-	querier
+	sqlrows.Querier
 	rowQuerier
 }
 
@@ -497,8 +498,8 @@ func raceFindingIn(ctx context.Context, q findingQuerier, repo string, ref RaceF
 	if err != nil {
 		return RaceFinding{}, false, err
 	}
-	f.FirstSeen, f.LastSeen, f.TakenOnAt, f.FixedAt = fromNanos(first), fromNanos(last), optTime(taken), optTime(fixed)
-	f.Merges, err = listRows(ctx, q, `SELECT merge_name FROM queue_race_finding_merges WHERE repo_key = ? AND suite = ? AND test = ? ORDER BY failed_at, merge_name`,
+	f.FirstSeen, f.LastSeen, f.TakenOnAt, f.FixedAt = sqlrows.FromNanos(first), sqlrows.FromNanos(last), optTime(taken), optTime(fixed)
+	f.Merges, err = sqlrows.ListRows(ctx, q, `SELECT merge_name FROM queue_race_finding_merges WHERE repo_key = ? AND suite = ? AND test = ? ORDER BY failed_at, merge_name`,
 		func(r interface{ Scan(...any) error }) (string, error) {
 			var m string
 			return m, r.Scan(&m)
@@ -566,11 +567,11 @@ func (s *store) TakeOnRaceFindings(ctx context.Context, repo RepoKey, refs []Rac
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		for _, r := range refs {
 			res, err := tx.ExecContext(ctx, `UPDATE queue_race_findings SET taken_on_at = ?, fixed_at = NULL WHERE repo_key = ? AND suite = ? AND test = ?`,
-				nanos(at), string(key), r.Suite, r.Test)
+				sqlrows.Nanos(at), string(key), r.Suite, r.Test)
 			if err != nil {
 				return err
 			}
-			if touched, err := touchedRow(res); err != nil {
+			if touched, err := sqlrows.TouchedRow(res); err != nil {
 				return err
 			} else if !touched {
 				return &UnknownRaceFindingError{Ref: r}
@@ -596,7 +597,7 @@ func (s *store) FixRaceFindings(ctx context.Context, repo RepoKey, at time.Time)
 	}
 	n := 0
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE queue_race_findings SET fixed_at = ?, fixes = fixes + 1 WHERE repo_key = ? AND taken_on_at IS NOT NULL AND fixed_at IS NULL`, nanos(at), string(key))
+		res, err := tx.ExecContext(ctx, `UPDATE queue_race_findings SET fixed_at = ?, fixes = fixes + 1 WHERE repo_key = ? AND taken_on_at IS NOT NULL AND fixed_at IS NULL`, sqlrows.Nanos(at), string(key))
 		if err != nil {
 			return err
 		}

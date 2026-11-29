@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // fullUsage is an account with every window figured.
@@ -449,7 +450,7 @@ VALUES ('/home/a/.claude', 5, 0, 0.44, 1791299399, 1791294066973, 'allowed', 0.5
 	got, err := handle.(*store).AccountUsages(context.Background())
 
 	// Assert
-	want := AccountUsage{ConfigDir: "/home/a/.claude", ObservedAt: fromNanos(5),
+	want := AccountUsage{ConfigDir: "/home/a/.claude", ObservedAt: sqlrows.FromNanos(5),
 		Weekly: &AllowanceFigures{Utilization: 0.53, ResetsAtS: 1_791_532_799, Verdict: VerdictRejected, VerdictResetsAtS: 1_791_532_799}}
 	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("AccountUsages = %+v, %v, want [%+v]", got, err, want)
@@ -475,7 +476,7 @@ VALUES ('/home/a/.claude', 5, 0.53, 1791532799, '')`)
 	got, err := handle.(*store).AccountUsages(context.Background())
 
 	// Assert
-	want := AccountUsage{ConfigDir: "/home/a/.claude", ObservedAt: fromNanos(5),
+	want := AccountUsage{ConfigDir: "/home/a/.claude", ObservedAt: sqlrows.FromNanos(5),
 		Weekly: &AllowanceFigures{Utilization: 0.53, ResetsAtS: 1_791_532_799, Verdict: VerdictNone}}
 	if err != nil || len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("AccountUsages = %+v, %v, want [%+v]", got, err, want)

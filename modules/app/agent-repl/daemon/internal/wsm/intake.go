@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // intakeWorkspacesDDL is the layout-115 addition: intake_workspaces, one row
@@ -53,7 +54,7 @@ type IntakeCard struct {
 // AT, inside the transaction that inserts it (RegisterFacts.Intake), and the
 // card it was made for when CARD is set (RegisterFacts.IntakeCard).
 func insertIntakeRow(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time, card *IntakeCard) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_workspaces (workspace_id, marked_at) VALUES (?, ?)`, id, nanos(at)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO intake_workspaces (workspace_id, marked_at) VALUES (?, ?)`, id, sqlrows.Nanos(at)); err != nil {
 		return err
 	}
 	if card == nil {

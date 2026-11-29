@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 func TestOpenMergeLedgerRecordsTheLease(t *testing.T) {
@@ -668,7 +669,7 @@ func TestTheLedgerReadStillRefusesARoundSettledAndHeld(t *testing.T) {
 	lease := NewLeaseID()
 	heldRoundOf(t, s, ws.ID, lease)
 	dropSettledUnheldTriggers(t, s)
-	if _, err := s.db().Exec(`UPDATE merge_tab_intervals SET ended_at = ?, outcome = 'abandoned' WHERE lease_id = ?`, nanos(instant.Add(time.Hour)), lease); err != nil {
+	if _, err := s.db().Exec(`UPDATE merge_tab_intervals SET ended_at = ?, outcome = 'abandoned' WHERE lease_id = ?`, sqlrows.Nanos(instant.Add(time.Hour)), lease); err != nil {
 		t.Fatal(err)
 	}
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	workspacev1 "agentrepl/proto/workspace/v1"
 )
 
@@ -136,7 +137,7 @@ func (s *store) WorkspaceHeadsNamed(ctx context.Context, name string) ([]Workspa
 func (s *store) workspaceHeads(ctx context.Context, op string, fields dlog.Context, query string, args ...any) ([]WorkspaceHead, error) {
 	var out []WorkspaceHead
 	err := s.read(ctx, op, fields, func(ctx context.Context) error {
-		heads, err := listRows(ctx, s.q(ctx), query, scanWorkspaceHead, args...)
+		heads, err := sqlrows.ListRows(ctx, s.q(ctx), query, scanWorkspaceHead, args...)
 		out = heads
 		return err
 	})

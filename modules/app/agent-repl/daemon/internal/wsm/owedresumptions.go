@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of RESUMING A TURN THE DAEMON'S OWN STAND-DOWN
@@ -43,7 +44,7 @@ func (s *store) OweResumption(ctx context.Context, ws WorkspaceID, turn TurnID, 
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO owed_resumptions (turn_id, workspace_id, interrupted_at) VALUES (?, ?, ?)
-			 ON CONFLICT(turn_id) DO NOTHING`, turn, ws, nanos(at))
+			 ON CONFLICT(turn_id) DO NOTHING`, turn, ws, sqlrows.Nanos(at))
 		return err
 	})
 }
@@ -61,7 +62,7 @@ func (s *store) ClaimResumptions(ctx context.Context, ws WorkspaceID, resumedAs 
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO turn_successions (turn_id, kind, successor_id, workspace_id, at)
 			 SELECT turn_id, ?, ?, workspace_id, ? FROM owed_resumptions WHERE workspace_id = ?
-			 ON CONFLICT(turn_id, kind) DO NOTHING`, string(SuccessionResumed), resumedAs, nanos(at), ws); err != nil {
+			 ON CONFLICT(turn_id, kind) DO NOTHING`, string(SuccessionResumed), resumedAs, sqlrows.Nanos(at), ws); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM owed_resumptions WHERE workspace_id = ?`, ws)

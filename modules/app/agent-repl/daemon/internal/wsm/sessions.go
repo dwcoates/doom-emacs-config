@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // scanSession decodes one session row all-or-nothing. The terminal is a whole:
@@ -28,17 +29,17 @@ func scanSession(row interface{ Scan(...any) error }) (Session, error) {
 	if err := row.Scan(&s.Workspace, &s.HostSessionID, &s.VendorSessionID, &s.ConfigDir, &s.SelectedConfigDir, &s.Model, &s.PermissionMode, &started, &pid, &restored, &work, &user, &kind, &detail, &at); err != nil {
 		return Session{}, err
 	}
-	s.StartedAt = fromNanos(started)
+	s.StartedAt = sqlrows.FromNanos(started)
 	if restored.Valid {
-		at := fromNanos(restored.Int64)
+		at := sqlrows.FromNanos(restored.Int64)
 		s.KeepaliveRestoredAt = &at
 	}
 	if work.Valid {
-		at := fromNanos(work.Int64)
+		at := sqlrows.FromNanos(work.Int64)
 		s.WorkBroughtUpAt = &at
 	}
 	if user.Valid {
-		at := fromNanos(user.Int64)
+		at := sqlrows.FromNanos(user.Int64)
 		s.UserBroughtUpAt = &at
 	}
 	if pid.Valid {
@@ -51,7 +52,7 @@ func scanSession(row interface{ Scan(...any) error }) (Session, error) {
 	switch {
 	case !kind.Valid && !at.Valid && !detail.Valid:
 	case kind.Valid && at.Valid && detail.Valid:
-		s.Terminal = &SessionTerminal{Kind: kind.String, Detail: detail.String, At: fromNanos(at.Int64)}
+		s.Terminal = &SessionTerminal{Kind: kind.String, Detail: detail.String, At: sqlrows.FromNanos(at.Int64)}
 	default:
 		return Session{}, &DecodeError{Table: "sessions", Row: string(s.Workspace), Field: "terminal", Err: errors.New("a session terminal is stored whole or not at all")}
 	}
@@ -218,16 +219,16 @@ func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 		if sess.Terminal.Kind == TerminalParked {
 			return fmt.Errorf("wsm: workspace %s: %w", sess.Workspace, ErrParkOutsideParkSession)
 		}
-		tKind, tDetail, tAt = sess.Terminal.Kind, sess.Terminal.Detail, nanos(sess.Terminal.At)
+		tKind, tDetail, tAt = sess.Terminal.Kind, sess.Terminal.Detail, sqlrows.Nanos(sess.Terminal.At)
 	}
 	if sess.KeepaliveRestoredAt != nil {
-		restored = nanos(*sess.KeepaliveRestoredAt)
+		restored = sqlrows.Nanos(*sess.KeepaliveRestoredAt)
 	}
 	if sess.WorkBroughtUpAt != nil {
-		work = nanos(*sess.WorkBroughtUpAt)
+		work = sqlrows.Nanos(*sess.WorkBroughtUpAt)
 	}
 	if sess.UserBroughtUpAt != nil {
-		user = nanos(*sess.UserBroughtUpAt)
+		user = sqlrows.Nanos(*sess.UserBroughtUpAt)
 	}
 	if sess.ShimPID != nil {
 		if *sess.ShimPID <= 0 {
@@ -255,7 +256,7 @@ func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 		   terminal_kind = excluded.terminal_kind,
 		   terminal_detail = excluded.terminal_detail, terminal_at = excluded.terminal_at`,
 		sess.Workspace, sess.HostSessionID, sess.VendorSessionID, sess.ConfigDir, sess.SelectedConfigDir, sess.Model, sess.PermissionMode,
-		nanos(sess.StartedAt), nanos(sess.StartedAt), pid, restored, work, user, tKind, tDetail, tAt)
+		sqlrows.Nanos(sess.StartedAt), sqlrows.Nanos(sess.StartedAt), pid, restored, work, user, tKind, tDetail, tAt)
 	return err
 }
 
@@ -297,7 +298,7 @@ const sessionSelectColumns = `workspace_id, host_session_id, vendor_session_id, 
 func (s *store) Sessions(ctx context.Context) ([]Session, error) {
 	var out []Session
 	err := s.read(ctx, "daemon.wsm.sessions", dlog.Context{}, func(ctx context.Context) error {
-		loaded, err := listRows(ctx, s.q(ctx), `SELECT `+sessionSelectColumns+` FROM sessions ORDER BY workspace_id`, scanSession)
+		loaded, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+sessionSelectColumns+` FROM sessions ORDER BY workspace_id`, scanSession)
 		if err != nil {
 			return err
 		}
@@ -386,7 +387,7 @@ func writeTerminal(ctx context.Context, tx *sql.Tx, id WorkspaceID, t SessionTer
 		return fmt.Errorf("wsm: workspace %s: %w", id, ErrSessionDeleted)
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE sessions SET terminal_kind = ?, terminal_detail = ?, terminal_at = ? WHERE workspace_id = ?`,
-		t.Kind, t.Detail, nanos(t.At), id)
+		t.Kind, t.Detail, sqlrows.Nanos(t.At), id)
 	if err != nil {
 		return err
 	}

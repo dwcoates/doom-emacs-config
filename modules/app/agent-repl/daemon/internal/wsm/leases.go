@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // scanLease decodes one lease row all-or-nothing: an undeclared holder or
@@ -31,7 +32,7 @@ func scanLease(row interface{ Scan(...any) error }) (Lease, error) {
 	if !l.Policy.valid() {
 		return Lease{}, &DecodeError{Table: "leases", Row: string(l.ID), Field: "policy", Err: fmt.Errorf("unknown lease policy %d", policy)}
 	}
-	l.AcquiredAt = fromNanos(acquired)
+	l.AcquiredAt = sqlrows.FromNanos(acquired)
 	return l, nil
 }
 
@@ -86,7 +87,7 @@ func (s *store) AcquireLeaseAs(ctx context.Context, id WorkspaceID, lease LeaseI
 		}
 		out = Lease{ID: lease, Workspace: id, Holder: holder, Policy: policy, AcquiredAt: time.Now().UTC()}
 		_, err = tx.ExecContext(ctx, `INSERT INTO leases (`+leaseColumns+`) VALUES (?, ?, ?, ?, ?)`,
-			out.ID, out.Workspace, int(out.Holder), int(out.Policy), nanos(out.AcquiredAt))
+			out.ID, out.Workspace, int(out.Holder), int(out.Policy), sqlrows.Nanos(out.AcquiredAt))
 		return err
 	})
 	if err != nil {
@@ -175,7 +176,7 @@ func (s *store) AdoptMergeLease(ctx context.Context, id WorkspaceID, lease Lease
 func (s *store) ForeignLeases(ctx context.Context) ([]Lease, error) {
 	var all []Lease
 	err := s.read(ctx, "daemon.wsm.foreign_leases", nil, func(ctx context.Context) error {
-		out, err := listRows(ctx, s.q(ctx), `SELECT `+leaseColumns+` FROM leases ORDER BY acquired_at, id`, scanLease)
+		out, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+leaseColumns+` FROM leases ORDER BY acquired_at, id`, scanLease)
 		all = out
 		return err
 	})
@@ -218,7 +219,7 @@ func (s *store) releaseOwnedLeases(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			touched, err := touchedRow(res)
+			touched, err := sqlrows.TouchedRow(res)
 			if err != nil {
 				return err
 			}

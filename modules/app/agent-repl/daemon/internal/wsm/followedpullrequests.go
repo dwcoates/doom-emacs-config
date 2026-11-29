@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is how a FOLLOWER LEARNS ITS FOLLOWED WORKSPACE'S PULL REQUESTS:
@@ -51,7 +52,7 @@ func followOwnedPullRequestsInTx(ctx context.Context, tx *sql.Tx, subscriber, fo
 		url, label string
 		pr         PullRequestKey
 	}
-	links, err := listRows(ctx, tx, query+` ORDER BY l.set_seq`, func(row interface{ Scan(...any) error }) (owned, error) {
+	links, err := sqlrows.ListRows(ctx, tx, query+` ORDER BY l.set_seq`, func(row interface{ Scan(...any) error }) (owned, error) {
 		var o owned
 		err := row.Scan(&o.url, &o.label, &o.pr.Owner, &o.pr.Repo, &o.pr.Number)
 		return o, err
@@ -75,7 +76,7 @@ func followOwnedPullRequestsInTx(ctx context.Context, tx *sql.Tx, subscriber, fo
 // followOwnedPullRequestByFollowersInTx gives every workspace following
 // OWNER a reference link to PR, which OWNER now owns.
 func followOwnedPullRequestByFollowersInTx(ctx context.Context, tx *sql.Tx, owner WorkspaceID, pr PullRequestKey) ([]FollowedPullRequest, error) {
-	followers, err := listRows(ctx, tx, `SELECT subscriber FROM workspace_subscriptions WHERE followed = ? ORDER BY subscriber`,
+	followers, err := sqlrows.ListRows(ctx, tx, `SELECT subscriber FROM workspace_subscriptions WHERE followed = ? ORDER BY subscriber`,
 		func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
 			var id WorkspaceID
 			err := row.Scan(&id)

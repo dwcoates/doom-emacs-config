@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // PutDrainSchedule puts a drain schedule in force, replacing any current one. At
@@ -28,7 +29,7 @@ func (s *store) PutDrainSchedule(ctx context.Context, schedule DrainSchedule) er
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO drain_schedule (id, reason, deadline, set_at) VALUES (1, ?, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET reason = excluded.reason, deadline = excluded.deadline, set_at = excluded.set_at`,
-			schedule.Reason, nanos(schedule.Deadline), nanos(schedule.SetAt))
+			schedule.Reason, sqlrows.Nanos(schedule.Deadline), sqlrows.Nanos(schedule.SetAt))
 		return err
 	})
 }
@@ -64,8 +65,8 @@ func (s *store) DrainSchedule(ctx context.Context) (*DrainSchedule, error) {
 		if schedule.Reason == "" {
 			return &DecodeError{Table: "drain_schedule", Row: "1", Field: "reason", Err: fmt.Errorf("a schedule in force names its reason")}
 		}
-		schedule.Deadline = fromNanos(deadline)
-		schedule.SetAt = fromNanos(setAt)
+		schedule.Deadline = sqlrows.FromNanos(deadline)
+		schedule.SetAt = sqlrows.FromNanos(setAt)
 		out = &schedule
 		return nil
 	})

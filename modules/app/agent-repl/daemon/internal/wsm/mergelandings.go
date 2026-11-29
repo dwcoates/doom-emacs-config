@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is EVERY LANDING ONTO A REPOSITORY'S MAIN BRANCH, one row each,
@@ -154,12 +155,12 @@ func (s *store) RecordMergeLanding(ctx context.Context, landing MergeLanding) (b
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO merge_landings (repo_key, head, path, branch, workspace_id, workspace_name, landed_at, duration, version)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_key, head) DO NOTHING`,
-			string(repo), landing.Head, string(landing.Path), landing.Branch, string(landing.Workspace), landing.WorkspaceName, nanos(landing.LandedAt),
+			string(repo), landing.Head, string(landing.Path), landing.Branch, string(landing.Workspace), landing.WorkspaceName, sqlrows.Nanos(landing.LandedAt),
 			nullableDuration(landing.Duration), nullableText(landing.Version))
 		if err != nil {
 			return err
 		}
-		added, err = touchedRow(res)
+		added, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return added, err
@@ -190,7 +191,7 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 		rows, err := s.q(ctx).QueryContext(ctx,
 			`SELECT head, path, branch, workspace_id, workspace_name, landed_at, COALESCE(duration, 0), COALESCE(version, '') FROM merge_landings
 			 WHERE repo_key = ? AND landed_at >= ? AND landed_at <= ? ORDER BY landed_at, head`,
-			string(repo), nanos(since), nanos(until))
+			string(repo), sqlrows.Nanos(since), sqlrows.Nanos(until))
 		if err != nil {
 			return err
 		}
@@ -202,7 +203,7 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 			if err := rows.Scan(&l.Head, &path, &l.Branch, &l.Workspace, &l.WorkspaceName, &at, &duration, &l.Version); err != nil {
 				return err
 			}
-			l.Path, l.LandedAt, l.Duration = LandingPath(path), fromNanos(at), time.Duration(duration)
+			l.Path, l.LandedAt, l.Duration = LandingPath(path), sqlrows.FromNanos(at), time.Duration(duration)
 			if !l.Path.valid() {
 				return &DecodeError{Table: "merge_landings", Row: l.Head, Field: "path", Err: fmt.Errorf("unknown landing path %q", path)}
 			}
@@ -213,5 +214,5 @@ func (s *store) MergeLandingsIn(ctx context.Context, repo RepoKey, since, until 
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	return out, fromNanos(began), nil
+	return out, sqlrows.FromNanos(began), nil
 }

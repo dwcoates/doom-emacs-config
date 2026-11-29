@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // A FAMILY STAYS IN ONE LIST OF THE ROSTER (agentrepl.v1 family.proto). A
@@ -143,8 +144,8 @@ func scanFamilyRef(row interface{ Scan(...any) error }) (FamilyRef, error) {
 // openDescendants answers every open descendant of ID (openChildSQL), at
 // every depth, in place order. A closed child's own open children count: the
 // rule is about the parent's whole family, legacy rows included.
-func openDescendants(ctx context.Context, q querier, id WorkspaceID) ([]FamilyRef, error) {
-	return listRows(ctx, q, `WITH RECURSIVE family(id) AS (
+func openDescendants(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]FamilyRef, error) {
+	return sqlrows.ListRows(ctx, q, `WITH RECURSIVE family(id) AS (
 			SELECT id FROM workspaces WHERE parent_id = ?
 			UNION
 			SELECT c.id FROM workspaces c JOIN family f ON c.parent_id = f.id
@@ -160,8 +161,8 @@ func openDescendants(ctx context.Context, q querier, id WorkspaceID) ([]FamilyRe
 // main workspace has none: a merge onto the primary branch lands in the main
 // checkout without landing into the workspace registered there
 // (landsIntoColumn reads the same way).
-func openLanders(ctx context.Context, q querier, id WorkspaceID, descendants []FamilyRef) ([]FamilyRef, error) {
-	landers, err := listRows(ctx, q, `SELECT `+familyRefColumns+` FROM workspaces w
+func openLanders(ctx context.Context, q sqlrows.Querier, id WorkspaceID, descendants []FamilyRef) ([]FamilyRef, error) {
+	landers, err := sqlrows.ListRows(ctx, q, `SELECT `+familyRefColumns+` FROM workspaces w
 		JOIN creation_jobs c ON c.workspace_id = w.id
 		JOIN workspaces target ON target.dir = c.target_dir
 		JOIN repositories r ON r.id = target.repo_id
@@ -181,7 +182,7 @@ func (s *store) OpenChildren(ctx context.Context, parent WorkspaceID) ([]FamilyR
 	var out []FamilyRef
 	err := s.read(ctx, "daemon.wsm.open_children", dlog.Context{"parent": string(parent)}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+familyRefColumns+` FROM workspaces w WHERE w.parent_id = ? AND w.id != w.parent_id AND `+openChildSQL+` ORDER BY w.place`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+familyRefColumns+` FROM workspaces w WHERE w.parent_id = ? AND w.id != w.parent_id AND `+openChildSQL+` ORDER BY w.place`,
 			scanFamilyRef, parent)
 		return err
 	})
@@ -203,7 +204,7 @@ func (s *store) DescendsFrom(ctx context.Context, ws, ancestor WorkspaceID) (boo
 // familyQuerier is what a family rule reads through: the write's own
 // transaction, or the handle for a verb's read ahead of it.
 type familyQuerier interface {
-	querier
+	sqlrows.Querier
 	rowQuerier
 }
 

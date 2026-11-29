@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE DAEMON'S FORMER WATCHER TABLES ARE HISTORY (watchertables.go): no build
@@ -103,7 +104,7 @@ func TestTheLayout176RewriteKeysOldLinksAndSeedsEndedStates(t *testing.T) {
 			State  string
 			ReadAt int64
 		}
-		got, err := listRows(context.Background(), s.q(context.Background()), `SELECT number, state, read_at FROM pull_request_states ORDER BY number`,
+		got, err := sqlrows.ListRows(context.Background(), s.q(context.Background()), `SELECT number, state, read_at FROM pull_request_states ORDER BY number`,
 			func(row interface{ Scan(...any) error }) (seeded, error) {
 				var r seeded
 				err := row.Scan(&r.Number, &r.State, &r.ReadAt)

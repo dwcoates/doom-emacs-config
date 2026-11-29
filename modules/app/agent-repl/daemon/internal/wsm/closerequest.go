@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // closeRequestDDL is the layout-215 addition: the workspace's STANDING CLOSE
@@ -69,7 +70,7 @@ func closeRequestOf(at sql.NullInt64, by sql.NullString) (*CloseRequest, error) 
 	if !cause.IsGesture() {
 		return nil, fmt.Errorf("wsm: a standing close request names the cause %q, which is not a user's or an agent's", by.String)
 	}
-	return &CloseRequest{At: fromNanos(at.Int64), By: cause}, nil
+	return &CloseRequest{At: sqlrows.FromNanos(at.Int64), By: cause}, nil
 }
 
 // RequestClose registers REQUEST as the workspace's standing close request,
@@ -80,7 +81,7 @@ func (s *store) RequestClose(ctx context.Context, id WorkspaceID, request CloseR
 		return fmt.Errorf("wsm: a close request by %q cannot stand; only a user's or an agent's can", request.By)
 	}
 	return s.setWorkspaceColumns(ctx, "daemon.wsm.request_close", id, dlog.Context{"at": request.At, "by": string(request.By)},
-		workspaceColumn{name: "close_requested_at", value: nanos(request.At)},
+		workspaceColumn{name: "close_requested_at", value: sqlrows.Nanos(request.At)},
 		workspaceColumn{name: "close_requested_by", value: string(request.By)})
 }
 
@@ -95,7 +96,7 @@ func (s *store) WithdrawCloseRequest(ctx context.Context, id WorkspaceID) (bool,
 		if err != nil {
 			return err
 		}
-		withdrawn, err = touchedRow(res)
+		withdrawn, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return withdrawn, err

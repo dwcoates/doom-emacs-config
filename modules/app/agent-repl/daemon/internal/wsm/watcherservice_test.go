@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/watcherstore"
 )
@@ -44,7 +45,7 @@ func linksNow(t *testing.T, s *store, ws WorkspaceID) []WorkspaceLink {
 // for none.
 func ownersOf(t *testing.T, s *store, pr PullRequestKey) []WorkspaceID {
 	t.Helper()
-	owners, err := listRows(context.Background(), s.db(), `SELECT workspace_id FROM pull_request_owners WHERE owner = ? AND repo = ? AND number = ?`,
+	owners, err := sqlrows.ListRows(context.Background(), s.db(), `SELECT workspace_id FROM pull_request_owners WHERE owner = ? AND repo = ? AND number = ?`,
 		func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
 			var ws WorkspaceID
 			err := row.Scan(&ws)

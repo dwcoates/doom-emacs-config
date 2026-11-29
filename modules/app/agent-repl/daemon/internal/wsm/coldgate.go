@@ -11,6 +11,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // coldGateDDL is the layout-88 addition: the cold gate standing on a
@@ -96,7 +97,7 @@ func (s *store) ClearColdGate(ctx context.Context, id WorkspaceID) (bool, error)
 		if err != nil {
 			return err
 		}
-		cleared, err = touchedRow(res)
+		cleared, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return cleared, err

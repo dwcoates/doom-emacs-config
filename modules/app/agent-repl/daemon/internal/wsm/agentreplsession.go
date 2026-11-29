@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // agentReplSessionDDL is agent-repl's SESSION (owner ruling, 2026-10-06) as
@@ -121,7 +122,7 @@ func (s *store) AgentReplSession(ctx context.Context) (AgentReplSession, bool, e
 			return err
 		}
 		out = AgentReplSession{
-			StartedAt: fromNanos(startedAt),
+			StartedAt: sqlrows.FromNanos(startedAt),
 			Began:     SessionBegan(began),
 		}
 		if err := out.validate(); err != nil {
@@ -145,7 +146,7 @@ func (s *store) PutAgentReplSession(ctx context.Context, session AgentReplSessio
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO agent_repl_session (id, started_at, began) VALUES (1, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, began = excluded.began`,
-			nanos(session.StartedAt), string(session.Began))
+			sqlrows.Nanos(session.StartedAt), string(session.Began))
 		return err
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agentrepl/logging/logsite"
 )
 
@@ -111,7 +112,7 @@ func (s *store) SubscribeMergeQueue(ctx context.Context, sub MergeQueueSubscript
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO merge_queue_subscriptions (subscriber, repo_key, detail, subscribed_at) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(subscriber, repo_key) DO UPDATE SET detail = excluded.detail, subscribed_at = excluded.subscribed_at`,
-			sub.Subscriber, repo, legacyMergeQueueDetail, nanos(sub.SubscribedAt))
+			sub.Subscriber, repo, legacyMergeQueueDetail, sqlrows.Nanos(sub.SubscribedAt))
 		return err
 	})
 	return replaced, err
@@ -130,7 +131,7 @@ func (s *store) UnsubscribeMergeQueue(ctx context.Context, subscriber WorkspaceI
 func (s *store) EndMergeQueueSubscription(ctx context.Context, sub MergeQueueSubscription) (bool, error) {
 	return s.endSubscription(ctx, "daemon.wsm.end_merge_queue_subscription", logsite.Msg("refused to end a merge queue subscription whose scope cannot be normalized"),
 		dlog.Context{"subscriber": string(sub.Subscriber), "repo": string(sub.Repo)},
-		sub.Subscriber, sub.Repo, ` AND subscribed_at = ?`, nanos(sub.SubscribedAt))
+		sub.Subscriber, sub.Repo, ` AND subscribed_at = ?`, sqlrows.Nanos(sub.SubscribedAt))
 }
 
 // endSubscription deletes SUBSCRIBER's subscription in scope REPO, narrowed by
@@ -150,7 +151,7 @@ func (s *store) endSubscription(ctx context.Context, op string, refused logsite.
 		if err != nil {
 			return err
 		}
-		ended, err = touchedRow(res)
+		ended, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return ended, err
@@ -176,7 +177,7 @@ func (s *store) MergeQueueSubscriptions(ctx context.Context) ([]MergeQueueSubscr
 			if err := rows.Scan(&sub.Subscriber, &sub.Repo, &at); err != nil {
 				return err
 			}
-			sub.SubscribedAt = fromNanos(at)
+			sub.SubscribedAt = sqlrows.FromNanos(at)
 			loaded = append(loaded, sub)
 		}
 		if err := rows.Err(); err != nil {

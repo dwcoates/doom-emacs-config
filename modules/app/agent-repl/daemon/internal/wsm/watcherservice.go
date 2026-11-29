@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE WATCHER'S TABLES ARE ITS OWN (services/AGENTS.md, "An auxiliary service
@@ -205,12 +206,12 @@ type LinkFollow struct {
 
 // followsOf reads ID's follow of each pull request through the attached
 // Watcher views, keyed by pull request.
-func followsOf(ctx context.Context, q querier, id WorkspaceID) (map[PullRequestKey]LinkFollow, error) {
+func followsOf(ctx context.Context, q sqlrows.Querier, id WorkspaceID) (map[PullRequestKey]LinkFollow, error) {
 	type row struct {
 		pr     PullRequestKey
 		follow LinkFollow
 	}
-	rows, err := listRows(ctx, q, `SELECT owner, repo, number, ended, ended_merge_sha FROM watcher_pull_request_follows WHERE subscriber = ?`,
+	rows, err := sqlrows.ListRows(ctx, q, `SELECT owner, repo, number, ended, ended_merge_sha FROM watcher_pull_request_follows WHERE subscriber = ?`,
 		func(r interface{ Scan(...any) error }) (row, error) {
 			var (
 				out             row
@@ -242,8 +243,8 @@ func followsOf(ctx context.Context, q querier, id WorkspaceID) (map[PullRequestK
 
 // slackThreadLinksOf reads the Slack threads ID follows through the attached
 // Watcher views.
-func slackThreadLinksOf(ctx context.Context, q querier, id WorkspaceID) ([]SlackThreadSubscription, error) {
-	return listRows(ctx, q, `SELECT channel, thread_ts, thread_url FROM watcher_slack_thread_subscriptions WHERE subscriber = ?`,
+func slackThreadLinksOf(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]SlackThreadSubscription, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT channel, thread_ts, thread_url FROM watcher_slack_thread_subscriptions WHERE subscriber = ?`,
 		func(r interface{ Scan(...any) error }) (SlackThreadSubscription, error) {
 			sub := SlackThreadSubscription{Subscriber: id}
 			err := r.Scan(&sub.Thread.Channel, &sub.Thread.ThreadTS, &sub.URL)
@@ -323,7 +324,7 @@ func (s *store) ServiceRequestWorkspace(ctx context.Context, service, request st
 // two copies of one request never both create.
 func recordServiceRequestInTx(ctx context.Context, tx *sql.Tx, req ServiceRequest, ws WorkspaceID) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO service_requests (service, request_id, workspace_id, made_at) VALUES (?, ?, ?, ?)`,
-		req.Service, req.ID, ws, nanos(nowUTC()))
+		req.Service, req.ID, ws, sqlrows.Nanos(nowUTC()))
 	return err
 }
 
@@ -343,7 +344,7 @@ func (s *store) ClaimServiceRequest(ctx context.Context, service, request string
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO service_requests (service, request_id, workspace_id, made_at) VALUES (?, ?, ?, ?)
-			ON CONFLICT(service, request_id) DO NOTHING`, service, request, ws, nanos(nowUTC()))
+			ON CONFLICT(service, request_id) DO NOTHING`, service, request, ws, sqlrows.Nanos(nowUTC()))
 		if err != nil {
 			return err
 		}

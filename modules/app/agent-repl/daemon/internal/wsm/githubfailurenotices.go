@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE GITHUB FAILURE NOTICES ARE RETIRED (owner ruling, 2026-11-10): a read
@@ -52,7 +53,7 @@ func onlyRetiredFailures(sentences []string) bool {
 // failure sentences is dropped, its held prompt tombstoned and its untold
 // row deleted, so it is neither delivered nor carried.
 func retireGithubFailureNotices(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
-	now := nanos(time.Now())
+	now := sqlrows.Nanos(time.Now())
 	dropped := 0
 	for _, table := range []string{"pull_request_untold_notices", "github_merge_queue_untold_notices"} {
 		rows, err := tx.QueryContext(ctx, `SELECT n.rowid, n.turn_id, n.sentences FROM `+table+` AS n
