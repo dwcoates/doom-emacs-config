@@ -6064,6 +6064,36 @@ the theft would land in a file no reader opens."
             (delete-file interloper))
         (delete-directory project t)))))
 
+(ert-deftest agent-repl-test-reuse-reopens-a-target-removed-from-disk ()
+  "A target an external actor deleted is reopened, never an error.
+The registry still names it, so a reuse that raised would fail every push
+that logs; the next call mints a fresh target, relinks it, and queues one
+sink-opened record whose origin says the target was reopened."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (let* ((project (make-temp-file "agent-repl-vanished-target-" t))
+           (agent-repl--workspace-log-targets (make-hash-table :test #'equal))
+           (agent-repl--pending-sink-opened nil))
+      (unwind-protect
+          (cl-letf (((symbol-function 'run-with-idle-timer) #'ignore))
+            (let (first second)
+              (agent-repl--ws-put "ws" :project-dir project)
+              (setq first (agent-repl--workspace-emacs-log-target "ws"))
+              (setq agent-repl--pending-sink-opened nil)
+              (delete-file first)
+              ;; Act
+              (setq second (agent-repl--workspace-emacs-log-target "ws"))
+              ;; Assert
+              (should (not (equal first second)))
+              (should (file-regular-p second))
+              (should (equal second (file-symlink-p
+                                     (agent-repl--workspace-emacs-log-path project))))
+              (should (equal second (agent-repl--workspace-emacs-log-target "ws")))
+              (should (= 1 (length agent-repl--pending-sink-opened)))
+              (should (equal "reopened_after_target_removed"
+                             (plist-get (car agent-repl--pending-sink-opened) :origin)))))
+        (delete-directory project t)))))
+
 (ert-deftest agent-repl-test-reuse-restores-a-deleted-canonical-link ()
   "A reuse of the owned target re-creates a canonical link that was removed."
   ;; Arrange

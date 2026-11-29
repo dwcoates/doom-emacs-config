@@ -2189,15 +2189,24 @@ its single canonical link — see `agent-repl--workspace-log-targets' for
 the day of invisible records that keying by name cost."
   (let* ((identity (agent-repl--workspace-log-identity ws))
          (key (agent-repl--workspace-log-target-key identity))
-         (cached (gethash key agent-repl--workspace-log-targets)))
+         (cached (gethash key agent-repl--workspace-log-targets))
+         (reopened nil))
+    ;; AN OWNED TARGET IS A FILE AN EXTERNAL ACTOR CAN DELETE (the daemon's
+    ;; storage sweep did on 2026-11-29), so its disappearance is an expected
+    ;; condition, not an invariant: raising here failed every RPC push that
+    ;; logged.  The registry entry is dropped and the target is opened again
+    ;; below; the sink-opened record (origin `reopened_after_target_removed')
+    ;; says so once, through the canonical helper.
+    (when (and cached (not (file-regular-p (plist-get cached :target))))
+      (remhash key agent-repl--workspace-log-targets)
+      (setq cached nil
+            reopened t))
     (if cached
         (let ((target (plist-get cached :target)))
           (unless (and (equal (plist-get cached :project-dir) (plist-get identity :project-dir))
                        (equal (plist-get cached :workspace-dir-hash)
                               (plist-get identity :workspace-dir-hash)))
             (error "agent-repl log routing invariant violated: workspace %S retained a target after identity rebinding" ws))
-          (unless (file-regular-p target)
-            (error "agent-repl log routing invariant violated: owned target vanished: %s" target))
           ;; THE LINK IS PART OF THE OWNERSHIP, not a one-time side effect of
           ;; minting the target.  Everything that reads a workspace's records
           ;; -- an operator, the log reader, the integration harness -- reaches
@@ -2227,7 +2236,9 @@ the day of invisible records that keying by name cost."
                               (agent-repl--emacs-log-mint-target identity))))
               (puthash key (append (list :target target) identity)
                        agent-repl--workspace-log-targets)
-              (agent-repl--note-sink-opened ws target "detached_workspace" identity)
+              (agent-repl--note-sink-opened
+               ws target (if reopened "reopened_after_target_removed" "detached_workspace")
+               identity)
               target)
           ;; The workspace path stays untrusted across runtimes: the standing
           ;; target is joined ONLY when the canonical path is a symlink naming a
@@ -2261,7 +2272,9 @@ the day of invisible records that keying by name cost."
                       (puthash key (append (list :target target) identity)
                                agent-repl--workspace-log-targets)
                       (setq installed t)
-                      (agent-repl--note-sink-opened ws target "minted_target" identity)
+                      (agent-repl--note-sink-opened
+                       ws target (if reopened "reopened_after_target_removed" "minted_target")
+                       identity)
                       target)
                   (unless installed
                     (when (file-exists-p target)

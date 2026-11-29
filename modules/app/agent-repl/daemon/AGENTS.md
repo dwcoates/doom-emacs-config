@@ -3247,11 +3247,12 @@ own modification time is over 5 days old is deleted (`aged`).
 a log file 3 days after its LAST WRITE, and the daemon keeps writing a few
 records an hour into the log of a workspace nobody uses, so that rule never
 reaches such a file. The sweep reads the workspace's own record instead: a
-workspace whose newest stamp (`wsm.Workspace.LastTouched`: created, last
+CLOSED workspace whose newest stamp (`wsm.Workspace.LastTouched`: created, last
 activity, last selection, merge, close) is over 5 days old loses every
 daemon-written log file it has under `<state root>/logs`
 (`agent-repl-<id>-(daemon|shim|webapp|sidecar)-*.log` and their generations),
-open or closed (`untouched_logs`). The removal is `dlog.Surfaces.DiscardWorkspace`:
+(`untouched_logs`). An open workspace is never eligible, whatever its stamps
+(`open_workspace`): its runtimes hold or reopen those files. The removal is `dlog.Surfaces.DiscardWorkspace`:
 under the mutex every sink open holds it releases the daemon's own
 descriptors, removes each family nobody else holds
 (`logging.RemoveFamilies`, the exclusive-flock proof `PruneDirectory` uses;

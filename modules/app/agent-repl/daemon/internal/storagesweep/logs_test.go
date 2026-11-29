@@ -34,7 +34,7 @@ func (f *fakeLogs) DiscardWorkspace(dir, id string, judgeOnly bool) (dlog.Discar
 // of its own in the logs directory, and scripts what its discard answers.
 func (w *world) logged(id string, ago time.Duration, report dlog.DiscardReport) wsm.Workspace {
 	w.t.Helper()
-	ws := wsm.Workspace{ID: ids.WorkspaceID(id), Name: "ws-" + id, Dir: "/ws/" + id, CreatedAt: now.Add(-ago)}
+	ws := wsm.Workspace{ID: ids.WorkspaceID(id), Name: "ws-" + id, Dir: "/ws/" + id, CreatedAt: now.Add(-ago), Closed: true}
 	w.reg.workspaces = append(w.reg.workspaces, ws)
 	w.write(filepath.Join(w.logsDir(), "agent-repl-"+id+"-daemon-1.log"), "x", now)
 	if w.logs.reports == nil {
@@ -87,12 +87,28 @@ func TestTheLogsRuleJudgesAWorkspaceByItsLastTouch(t *testing.T) {
 	}
 }
 
+func TestTheLogsRuleNeverTouchesAnOpenWorkspace(t *testing.T) {
+	// Arrange: an open workspace untouched for far longer than the window.
+	w := newWorld(t)
+	ws := w.logged("00000000000000aa", 40*day, removedLog("/logs/a.log", 7))
+	ws.Closed = false
+	w.reg.workspaces[0] = ws
+
+	// Act.
+	report := w.sweep(false)
+
+	// Assert.
+	if len(w.logs.calls) != 0 || len(report.Removed) != 0 || report.Kept[KeepOpenWorkspace] != 1 {
+		t.Fatalf("calls %+v report %+v, want the open workspace kept as open", w.logs.calls, report)
+	}
+}
+
 func TestTheLogsRuleCountsFromTheNewestStamp(t *testing.T) {
 	// Arrange: created long ago, selected yesterday.
 	w := newWorld(t)
 	ws := w.logged("00000000000000aa", 40*day, removedLog("/logs/a.log", 7))
 	selected := now.Add(-day)
-	w.reg.workspaces[0] = wsm.Workspace{ID: ws.ID, Dir: ws.Dir, CreatedAt: ws.CreatedAt, LastSelectedAt: &selected}
+	w.reg.workspaces[0] = wsm.Workspace{ID: ws.ID, Dir: ws.Dir, Closed: true, CreatedAt: ws.CreatedAt, LastSelectedAt: &selected}
 
 	// Act.
 	report := w.sweep(false)
@@ -123,7 +139,7 @@ func TestTheLogsRuleAsksOnlyAboutWorkspacesWithLogFiles(t *testing.T) {
 func TestTheLogsRuleReadsTheIdOfAGeneration(t *testing.T) {
 	// Arrange: the workspace's only file is a rolled generation.
 	w := newWorld(t)
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", CreatedAt: now.Add(-40 * day)})
+	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
 	w.write(filepath.Join(w.logsDir(), "agent-repl-00000000000000aa-webapp-9Zx.log.2"), "x", now)
 
 	// Act.
@@ -231,7 +247,7 @@ func TestAnUnreadableRegistryLeavesTheLogsAlone(t *testing.T) {
 func TestAMissingLogsDirectoryIsNothingToSweep(t *testing.T) {
 	// Arrange: no logs directory at all.
 	w := newWorld(t)
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", CreatedAt: now.Add(-40 * day)})
+	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
 
 	// Act.
 	report := w.sweep(false)

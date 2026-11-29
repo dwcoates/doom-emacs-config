@@ -16,8 +16,8 @@ const (
 	// touched for LogsAfter, that no writer holds.
 	ReasonUntouchedLogs Reason = "untouched_logs"
 
-	// KeepRecentlyTouched: a workspace with log files that somebody touched
-	// inside LogsAfter.
+	// KeepRecentlyTouched: a closed workspace with log files that somebody
+	// touched inside LogsAfter.
 	KeepRecentlyTouched KeepReason = "recently_touched"
 	// KeepHeldLogs: a log file of an untouched workspace that a writer
 	// outside the daemon still holds.
@@ -34,9 +34,15 @@ type Logs interface {
 // and its generations).
 var workspaceLog = regexp.MustCompile(`^agent-repl-([0-9a-f]+)-[a-z]+-[A-Za-z0-9]+\.log(\.[0-9]+)?$`)
 
-// sweepLogs applies the logs rule: every daemon-written log file of a
+// sweepLogs applies the logs rule: every daemon-written log file of a CLOSED
 // workspace nobody touched for LogsAfter is removed, with the canonical links
 // that named it.
+//
+// AN OPEN WORKSPACE'S LOGS ARE NEVER REMOVED, whatever its stamps say: its
+// runtimes are live and hold or reopen those files (2026-11-29: the sweep
+// removed an open workspace's Emacs log and Emacs then rejected every roster
+// push). Eligibility is the workspace's standing (wsm.Workspace.Closed), and
+// LastTouched only ages a workspace that is already closed.
 //
 // THE WRITERS' OWN RETENTION DOES NOT REACH THESE FILES. It removes a file
 // LogsRetention after its LAST WRITE (agentrepl/logging retention.go), and the
@@ -90,6 +96,10 @@ func (s *Sweeper) sweepLogs(ctx context.Context, now time.Time, report *Report) 
 		}
 		id := string(ws.ID)
 		if !logged[id] {
+			continue
+		}
+		if !ws.Closed {
+			report.Kept[KeepOpenWorkspace]++
 			continue
 		}
 		touched := ws.LastTouched()
