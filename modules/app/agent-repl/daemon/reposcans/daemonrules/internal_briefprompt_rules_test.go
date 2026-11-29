@@ -14,16 +14,15 @@ const internalBriefpromptDir = "internal/briefprompt"
 
 // TestEveryNotifierSubmitsThroughTheComposer holds the notifiers to the one
 // shape: each submits its brief prompts through Composer, and none calls the
-// prompt handler itself, so a hand-rolled site fails here. Slack's digest is
-// held to the same shape by slackwatch's own TestTheDigestSubmitsThroughTheComposer,
-// since this unit may read only the files the test runner's roster grants it.
+// prompt handler itself, so a hand-rolled site fails here. The Watcher's
+// notices submit through the Watcher's own composer (watcherhost.Composer),
+// held by TestEveryWatcherNoticeSubmitsThroughTheWatchersComposer.
 func TestEveryNotifierSubmitsThroughTheComposer(t *testing.T) {
 	sourcescan.InPackage(t, internalBriefpromptDir)
 	for _, file := range []string{
 		"../mergenotice/mergenotice.go",
 		"../workspacesubs/workspacesubs.go",
 		"../workspacenotice/workspacenotice.go",
-		"../prwatch/poller.go",
 		"../mainsync/mainsync.go",
 		"../gather/gather.go",
 	} {

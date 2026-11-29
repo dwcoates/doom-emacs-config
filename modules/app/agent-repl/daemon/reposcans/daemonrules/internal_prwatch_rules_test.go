@@ -24,7 +24,7 @@ func TestEveryPollGroupsAndJudgesThroughTheSharedHelpers(t *testing.T) {
 			}
 
 			// Assert
-			for _, handRolled := range []string{"; !seen {", "make([]*wsm.PullRequestFailure"} {
+			for _, handRolled := range []string{"; !seen {", "make([]*watcherstore.PullRequestFailure"} {
 				if strings.Contains(string(src), handRolled) {
 					t.Fatalf("%s hand-rolls %q; use grouped and failingOf", file, handRolled)
 				}
@@ -45,7 +45,7 @@ func TestEveryNoticeKindIsDeliveredThroughDeliverKind(t *testing.T) {
 	if n := strings.Count(string(src), "could not read the owed "); n != 1 {
 		t.Fatalf("poller.go reads owed notices in %d places; every kind goes through deliverKind", n)
 	}
-	if n := strings.Count(string(src), "deliverKind(ctx, w, prompts, "); n != 3 {
+	if n := strings.Count(string(src), "deliverKind(ctx, w, \""); n != 3 {
 		t.Fatalf("deliverOwed delivers %d kinds through deliverKind, want all 3", n)
 	}
 }
