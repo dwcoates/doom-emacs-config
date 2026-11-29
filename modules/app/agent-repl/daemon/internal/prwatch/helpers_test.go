@@ -405,6 +405,12 @@ func (r *rig) tick() {
 	r.w.TickOwned(context.Background(), r.prompts)
 }
 
+// pastBackoff moves the rig's clock past the longest wait of the watcher's
+// back-off, so the next tick probes GitHub again (reach.go).
+func (r *rig) pastBackoff() {
+	r.clock.Set(r.clock.Now().Add(backoffCap))
+}
+
 // told answers every notice text submitted so far.
 func (r *rig) told() []string {
 	r.prompts.mu.Lock()

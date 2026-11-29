@@ -428,3 +428,88 @@ func TestNewRecordsATokenVariableInTheDaemonsEnvironmentByNameOnly(t *testing.T)
 		t.Fatalf("records = %+v, want one INFO naming GITHUB_TOKEN", recs)
 	}
 }
+
+func TestAnOutageIsRecordedOncePerChangeOfReachability(t *testing.T) {
+	tests := []struct {
+		name string
+		// end is the answer that ends the outage.
+		end string
+	}{
+		{name: "a success ends it", end: answer("200 OK", nil, "{}")},
+		{name: "a server error ends it, GitHub's own answer", end: answer("502 Bad Gateway", nil, "upstream")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			down, _ := fakeGH(t, "", "error connecting to api.github.com\n", 1)
+			up, _ := fakeGH(t, tt.end, "", 1)
+			now := time.Unix(1_800_000_000, 0).UTC()
+			log := dlog.NewTestLogger()
+			c, err := New(Config{Binary: down, Log: log, Now: func() time.Time { return now }})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Act: two calls fail to reach GitHub, then one reaches it.
+			_, _ = c.Get(context.Background(), "repos/o/r/pulls/1", "")
+			_, _ = c.Get(context.Background(), "repos/o/r/pulls/2", "")
+			now = now.Add(90 * time.Second)
+			c.(*client).cfg.Binary = up
+			_, _ = c.Get(context.Background(), "repos/o/r/pulls/3", "")
+
+			// Assert
+			warns := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: "warn", Operation: "daemon.ghclient.get"})
+			if len(warns) != 1 || warns[0].Message != "GitHub could not be reached" || warns[0].Context["path"] != "repos/o/r/pulls/1" {
+				t.Fatalf("warns = %+v, want the outage's start once", warns)
+			}
+			standing, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.ghclient.get", Message: "GitHub still cannot be reached; the outage stands"})
+			if !ok || standing.Context["path"] != "repos/o/r/pulls/2" || standing.Context["failed"] != 2 {
+				t.Fatalf("record = %+v, %v; want the second failure at debug, counting the outage's calls", standing, ok)
+			}
+			ended, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.ghclient.get", Message: "GitHub can be reached again; the outage ended"})
+			if !ok || ended.Context["failed"] != 2 || ended.Context["lasted"] != "1m30s" || ended.Context["path"] != "repos/o/r/pulls/3" {
+				t.Fatalf("record = %+v, %v; want the outage's end naming its calls and length", ended, ok)
+			}
+		})
+	}
+}
+
+func TestAnAnswerWithNoOutageRecordsNoEnd(t *testing.T) {
+	// Arrange
+	bin, _ := fakeGH(t, answer("200 OK", nil, "{}"), "", 0)
+	c, log := newClient(t, bin)
+
+	// Act
+	_, _ = c.Get(context.Background(), "repos/o/r/pulls/1", "")
+
+	// Assert
+	if rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: "daemon.ghclient.get", Message: "GitHub can be reached again; the outage ended"}); ok {
+		t.Fatalf("record = %+v, want none: no outage stood", rec)
+	}
+}
+
+func TestNotReached(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "no answer at all", err: &Failure{Kind: KindUnreachable, Message: "dns"}, want: true},
+		{name: "no answer, wrapped", err: fmt.Errorf("read: %w", &Failure{Kind: KindUnreachable, Message: "dns"}), want: true},
+		{name: "a server error is GitHub's answer", err: &Failure{Kind: KindUnreachable, Status: 502}},
+		{name: "a refusal is GitHub's answer", err: &Failure{Kind: KindNotFound, Status: 404}},
+		{name: "a call the daemon stopped", err: context.Canceled},
+		{name: "no error", err: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := NotReached(tt.err)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("NotReached(%v) = %v, want %v", tt.err, got, tt.want)
+			}
+		})
+	}
+}

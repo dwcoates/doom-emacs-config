@@ -144,7 +144,7 @@ func diffQueueEntries(key wsm.GithubMergeQueueKey, prev queueTold, q remoteQueue
 // the leaf's *ghclient.Failure. Both answer the key as far as it resolved.
 func (w *Watcher) AnchorQueue(ctx context.Context, subscriber ids.WorkspaceID, owner, repo, branch string) (wsm.GithubMergeQueueSubscription, *agentreplv1.GithubMergeQueueStatus, wsm.GithubMergeQueueKey, error) {
 	key := wsm.GithubMergeQueueKey{Owner: owner, Repo: repo, Branch: branch}
-	q, err := readQueue(ctx, w.deps.GH, repository{owner, repo}, branch)
+	q, err := readQueue(ctx, w.gh, repository{owner, repo}, branch)
 	if q.Branch != "" {
 		key.Branch = q.Branch
 	}
@@ -226,7 +226,7 @@ func (w *Watcher) departuresOf(ctx context.Context, key wsm.GithubMergeQueueKey,
 	if len(numbers) == 0 {
 		return map[uint32]remoteDeparture{}, nil
 	}
-	departed, failures, err := readDepartures(ctx, w.deps.GH, repository{key.Owner, key.Repo}, numbers)
+	departed, failures, err := readDepartures(ctx, w.gh, repository{key.Owner, key.Repo}, numbers)
 	if err != nil {
 		return nil, err
 	}
