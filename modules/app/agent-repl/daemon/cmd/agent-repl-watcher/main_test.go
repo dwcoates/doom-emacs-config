@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/hex"
 	"testing"
+
+	"agentrepl/logging/buildreport"
 )
 
 func TestNewNonceIsSixteenHexDigitsAndFresh(t *testing.T) {
@@ -16,5 +18,12 @@ func TestNewNonceIsSixteenHexDigitsAndFresh(t *testing.T) {
 	}
 	if _, err := hex.DecodeString(first); err != nil {
 		t.Fatalf("%q is not hex: %v", first, err)
+	}
+}
+
+func TestTheServiceIsTheWatchersOwn(t *testing.T) {
+	// Assert: the shared steps (servicemain) name this service.
+	if service.Program != "agent-repl-watcher" || service.Op != "watcher.service" || service.HolderSocket != holderSocketName || service.Build != buildreport.ServiceWatcher {
+		t.Fatalf("service = %+v", service)
 	}
 }
