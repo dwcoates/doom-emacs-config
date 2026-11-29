@@ -13,11 +13,13 @@ import {
   hunksOf,
   resultText,
   returnedContent,
+  returnedText,
   settle,
   uint,
   untypedArguments,
 } from "../../../src/convert/tools/support.js";
 import type { PendingCall, ToolOutcome } from "../../../src/convert/tool-calls.js";
+import { readdirSync, readFileSync } from "node:fs";
 
 /** A call announced at a known instant. */
 function call(startedAtMs: number): PendingCall {
@@ -78,6 +80,37 @@ describe("resultText", () => {
 
     // Act, Assert.
     expect(resultText(blocks)).toBe("before\n\nafter");
+  });
+});
+
+describe("returnedText", () => {
+  it("carries a returned text verbatim", () => {
+    // Arrange, Act, Assert.
+    expect(returnedText(content([textBlock("a"), textBlock("b")]))).toBe("a\nb");
+  });
+
+  it("is undefined, never an empty string, when the result carried only empty text", () => {
+    // Arrange, Act, Assert.
+    expect(returnedText(content([textBlock("")]))).toBeUndefined();
+  });
+
+  it("is undefined when the result carried no content", () => {
+    // Arrange, Act, Assert.
+    expect(returnedText(undefined)).toBeUndefined();
+  });
+
+  it("is the one reader every converter's returnedText field goes through", () => {
+    // Arrange: every converter but the shared readers themselves.
+    const dir = new URL("../../../src/convert/tools/", import.meta.url);
+    const converters = readdirSync(dir).filter((name) => name.endsWith(".ts") && name !== "support.ts");
+
+    // Act: a converter hand-rolling the empty-text check beside its field.
+    const handRolled = converters.filter((name) =>
+      /returnedText:\s*\w+\s*===\s*""/.test(readFileSync(new URL(name, dir), "utf8")),
+    );
+
+    // Assert.
+    expect(handRolled).toEqual([]);
   });
 });
 

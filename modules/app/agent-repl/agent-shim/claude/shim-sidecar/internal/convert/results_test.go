@@ -6,7 +6,11 @@ package convert
 // so each gets one direct unit test from its documented proto contract.
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -1631,5 +1635,61 @@ func TestSendUserFileSuccessRestatesTheRequestAndCarriesTheReturnedText(t *testi
 				t.Fatalf("settled at = %v, want 4000 restating the start at 1000", got.GetSettledAt())
 			}
 		})
+	}
+}
+
+func TestReturnedTextIsUnsetRatherThanEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		content any
+		want    *string
+	}{
+		{name: "a plain string is carried as it came", content: "done", want: proto.String("done")},
+		{name: "text blocks are joined in order", content: []any{
+			map[string]any{"type": "text", "text": "a"},
+			map[string]any{"type": "text", "text": "b"},
+		}, want: proto.String("a\nb")},
+		{name: "an empty text is unset", content: "", want: nil},
+		{name: "no content at all is unset", content: nil, want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := returnedText(map[string]any{"content": tt.content})
+
+			// Assert.
+			if (tt.want == nil) != (got == nil) || (tt.want != nil && *tt.want != *got) {
+				t.Fatalf("returned text = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEveryReturnedTextFieldGoesThroughReturnedText(t *testing.T) {
+	// Arrange: the package's own sources.
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatalf("glob the package sources: %v", err)
+	}
+	handRolled := regexp.MustCompile(`text := resultText\([^)]*\); text != ""`)
+
+	// Act: a source hand-rolling the empty-text check returnedText owns.
+	var found []string
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		raw, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatalf("read %s: %v", source, err)
+		}
+		if handRolled.Match(raw) {
+			found = append(found, source)
+		}
+	}
+
+	// Assert.
+	if len(found) != 0 {
+		t.Fatalf("sources hand-rolling returnedText = %v, want none", found)
 	}
 }

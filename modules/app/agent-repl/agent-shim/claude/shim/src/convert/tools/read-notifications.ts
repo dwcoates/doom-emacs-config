@@ -15,7 +15,7 @@ import { bindLog } from "../../log.js";
 import { conversationv1 } from "../../proto.js";
 import { startedAt } from "../entries.js";
 import type { PendingCall, ToolConverter, ToolOutcome } from "../tool-calls.js";
-import { failureOf, resultText, settle } from "./support.js";
+import { failureOf, returnedText, settle } from "./support.js";
 
 const LOGGER = bindLog("shim.convert.tools.read-notifications", {
   component: "shim-convert-read-notifications",
@@ -57,8 +57,8 @@ export const readNotificationsConverter: ToolConverter = {
         }),
       });
     }
-    const text = resultText(outcome.content);
-    if (text === "") {
+    const text = returnedText(outcome.content);
+    if (text === undefined) {
       LOGGER.debug(
         { tool_use_id: call.toolUseId },
         "a notifications read returned no text; its answer is left unstated",
@@ -68,7 +68,7 @@ export const readNotificationsConverter: ToolConverter = {
     return item({
       case: "success",
       value: create(conversationv1.AgentReadNotificationsSuccessSchema, {
-        returnedText: text === "" ? undefined : text,
+        returnedText: text,
         settledAt: settle(call, outcome),
       }),
     });

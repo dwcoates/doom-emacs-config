@@ -16,7 +16,7 @@ import { bindLog } from "../../log.js";
 import { conversationv1 } from "../../proto.js";
 import { startedAt } from "../entries.js";
 import type { PendingCall, ToolConverter, ToolOutcome } from "../tool-calls.js";
-import { arr, failureOf, resultText, settle, str } from "./support.js";
+import { arr, failureOf, returnedText, settle, str } from "./support.js";
 
 const LOGGER = bindLog("shim.convert.tools.send-user-file", {
   component: "shim-convert-send-user-file",
@@ -70,8 +70,8 @@ export const sendUserFileConverter: ToolConverter = {
         }),
       });
     }
-    const text = resultText(outcome.content);
-    if (text === "") {
+    const text = returnedText(outcome.content);
+    if (text === undefined) {
       LOGGER.debug(
         { tool_use_id: call.toolUseId },
         "a file delivery returned no text; its answer is left unstated",
@@ -82,7 +82,7 @@ export const sendUserFileConverter: ToolConverter = {
       case: "success",
       value: create(conversationv1.AgentSendUserFileSuccessSchema, {
         request,
-        returnedText: text === "" ? undefined : text,
+        returnedText: text,
         settledAt: settle(call, outcome),
       }),
     });

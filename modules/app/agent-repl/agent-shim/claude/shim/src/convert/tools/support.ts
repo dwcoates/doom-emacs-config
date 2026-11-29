@@ -106,6 +106,15 @@ export function resultText(content: conversationv1.ToolResultContent | undefined
     .join("\n");
 }
 
+/**
+ * A result's text for an optional `returnedText` field: carried verbatim, and
+ * `undefined` when the tool returned no text at all, never an empty string.
+ */
+export function returnedText(content: conversationv1.ToolResultContent | undefined): string | undefined {
+  const text = resultText(content);
+  return text === "" ? undefined : text;
+}
+
 // ---------------------------------------------------------------------------
 // Untyped calls: a tool whose schema the producer does not hold
 // ---------------------------------------------------------------------------
