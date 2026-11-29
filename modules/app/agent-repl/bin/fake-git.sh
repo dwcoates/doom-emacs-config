@@ -27,7 +27,12 @@
 #                         ls-files -s, log -1 --format, show -s --format=%ct,
 #                         rev-list --count A..B, worktree list --porcelain
 #                         (each worktree's `branch refs/heads/B` line, or
-#                         `detached`), merge-base --is-ancestor A B
+#                         `detached`), merge-base --is-ancestor A B,
+#                         rev-parse --short HEAD, ls-files PATTERN... (glob
+#                         pathspecs over the index, `*` crossing `/`)
+#   moving HEAD back:     reset -q --keep REV on a clean working tree (HEAD,
+#                         its branch, the index and the working tree move to
+#                         REV, one ref transaction)
 #   linked worktrees:     worktree add [-q|--quiet] (-b BRANCH | --detach) PATH,
 #                         which checks HEAD's tree out into PATH; -b creates
 #                         refs/heads/BRANCH at HEAD as one ref transaction,
@@ -43,7 +48,10 @@
 #                         (prepared, where nonzero aborts; then committed),
 #                         and so is commit -m, which moves HEAD and the
 #                         checked-out branch together
-#                         tag --points-at REV, rev-parse --verify --quiet REF
+#                         tag -a NAME -m MESSAGE REV (the message is not
+#                         kept), tag --merged REV (the tags REV's history
+#                         holds), tag --points-at REV,
+#                         rev-parse --verify --quiet REF
 #                         (the checked-out branch as refs/heads/NAME, or any
 #                         named ref)
 #   remotes:              push --atomic REMOTE SRC:DST..., which runs the
