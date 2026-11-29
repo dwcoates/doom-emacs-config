@@ -209,9 +209,11 @@ func (w *watcher) registerTurnWaiter(turn ids.TurnID) (ch chan turnEnd, standing
 
 // turnEndedLocked is the ONE place a turn's end is recorded: the in-flight
 // turn is cleared, the lifecycle sink is told, the close is remembered for a
-// late waiter, every standing waiter on that turn is answered, and the
-// freeness signal is raised.
-func (w *watcher) turnEndedLocked(turn ids.TurnID, how TurnClose) {
+// late waiter, the retry chain the session awaits moves (moveRetryChainLocked),
+// every standing waiter on that turn is answered, and the freeness signal is
+// raised. RETRYPROMISED is the turn's terminal stating that agent-repl
+// retries its failure (conversation.v1.AgentFailure.retry_promised).
+func (w *watcher) turnEndedLocked(turn ids.TurnID, how TurnClose, retryPromised bool) {
 	if w.turn != nil && *w.turn == turn {
 		w.turn = nil
 		if w.adopted != nil && *w.adopted == turn {
@@ -230,6 +232,7 @@ func (w *watcher) turnEndedLocked(turn ids.TurnID, how TurnClose) {
 	// ordering per stream is the reason mu is held across them.
 	w.pendingTurnEnds = append(w.pendingTurnEnds, endedTurn{turn: turn, how: how})
 	w.rememberClosedTurnLocked(turn, how)
+	w.moveRetryChainLocked(turn, how, retryPromised)
 	for _, ch := range w.turnWaiters[turn] {
 		ch <- turnEnd{how: how}
 	}
@@ -298,6 +301,7 @@ func (w *watcher) rememberClosedTurnLocked(turn ids.TurnID, how TurnClose) {
 	w.closedTurns[turn] = how
 	for len(w.closedTurnOrder) > closedTurnMemory {
 		delete(w.closedTurns, w.closedTurnOrder[0])
+		delete(w.retryChains, w.closedTurnOrder[0])
 		w.closedTurnOrder = w.closedTurnOrder[1:]
 	}
 }

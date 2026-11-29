@@ -2176,6 +2176,73 @@ func TestAwaitTurnEndWaitsForTheSessionOfAHeldTurn(t *testing.T) {
 	}
 }
 
+// TestTheFleetsTurnWaitsEachAskTheirOwnWatcherWait pins that the fleet's two
+// turn waits share one wait loop (awaitTurn) and differ only in the watcher
+// method they ask: AwaitTurnSettled answers the watcher's settled work, which
+// follows a retried failure to its retry, and AwaitTurnEnd the turn's own end.
+func TestTheFleetsTurnWaitsEachAskTheirOwnWatcherWait(t *testing.T) {
+	tests := []struct {
+		name string
+		wait func(f *Fleet) func(context.Context, ids.WorkspaceID, ids.TurnID) (wsm.TurnClose, error)
+		want wsm.TurnClose
+	}{
+		{name: "AwaitTurnEnd asks the turn's end", wait: func(f *Fleet) func(context.Context, ids.WorkspaceID, ids.TurnID) (wsm.TurnClose, error) {
+			return f.AwaitTurnEnd
+		}, want: wsm.CloseFailed},
+		{name: "AwaitTurnSettled asks the work's end", wait: func(f *Fleet) func(context.Context, ids.WorkspaceID, ids.TurnID) (wsm.TurnClose, error) {
+			return f.AwaitTurnSettled
+		}, want: wsm.CloseCompleted},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the turn's own end failed; its work, retried, completed.
+			f := newFleetFixture(t)
+			w := &fakeWatcher{turnEnded: make(chan wsm.TurnClose, 1), settled: make(chan wsm.TurnClose, 1)}
+			w.turnEnded <- wsm.CloseFailed
+			w.settled <- wsm.CloseCompleted
+			f.fleet.remember("ws-1", &live{client: f.client, watcher: w})
+
+			// Act
+			got, err := tt.wait(f.fleet)(context.Background(), "ws-1", "t-1")
+
+			// Assert
+			if err != nil || got != tt.want {
+				t.Fatalf("wait = (%v, %v), want %v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestAwaitTurnSettledWaitsForTheSessionOfAHeldTurn pins that the settled
+// wait takes the held-turn wait AwaitTurnEnd states.
+func TestAwaitTurnSettledWaitsForTheSessionOfAHeldTurn(t *testing.T) {
+	// Arrange: the turn is held, and the workspace has no session yet.
+	f := newFleetFixture(t)
+	f.db.holds = map[ids.TurnID]wsm.HeldPrompt{"t-1": {Workspace: "ws-1", Turn: "t-1"}}
+	w := &fakeWatcher{settled: make(chan wsm.TurnClose, 1)}
+	answered := make(chan error, 1)
+	var got wsm.TurnClose
+	go func() {
+		var err error
+		got, err = f.fleet.AwaitTurnSettled(context.Background(), "ws-1", "t-1")
+		answered <- err
+	}()
+
+	// Act: the session comes up and the turn's work ends on it.
+	w.settled <- wsm.CloseCompleted
+	f.fleet.remember("ws-1", &live{client: f.client, watcher: w})
+
+	// Assert
+	select {
+	case err := <-answered:
+		if err != nil || got != wsm.CloseCompleted {
+			t.Fatalf("AwaitTurnSettled = (%v, %v), want the work's end on the session that came up", got, err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("AwaitTurnSettled never answered once the session came up")
+	}
+}
+
 func TestAwaitTurnEndOfAHeldTurnWaitsRatherThanRefusing(t *testing.T) {
 	// Arrange: the turn is held, no session is up, and the caller has gone.
 	f := newFleetFixture(t)

@@ -551,6 +551,19 @@ type fakeWatcher struct {
 	// turnErr answers AwaitTurnEnd with an error: each call takes the next
 	// error sent on it, or the next close on turnEnded, whichever comes.
 	turnErr chan error
+	// settled answers AwaitTurnSettled: each call takes the next close sent
+	// on it.
+	settled chan wsm.TurnClose
+}
+
+// AwaitTurnSettled answers the next close the fixture sends on settled.
+func (w *fakeWatcher) AwaitTurnSettled(ctx context.Context, _ ids.TurnID) (wsm.TurnClose, error) {
+	select {
+	case close := <-w.settled:
+		return close, nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
 }
 
 // AwaitTurnEnd answers the next close the fixture sends on turnEnded, or the

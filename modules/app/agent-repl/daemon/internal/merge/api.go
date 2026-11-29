@@ -774,8 +774,14 @@ type Deps struct {
 	// Occupy takes the shim client's in-memory occupancy guard that backs the
 	// WSM lease row. The lock arbitrates; the row describes.
 	Occupy OccupancyFunc
-	// AwaitTurnEnd blocks until one submitted turn ends, reporting how. The
-	// orchestrator continues a phase only on a real turn end, never a timer.
+	// AwaitTurnEnd blocks until the work one submitted turn was opened for
+	// ends, reporting how its last turn closed. The orchestrator continues a
+	// phase only on a real turn end, never a timer. A TURN THAT FAILED WITH
+	// A RETRY AGENT-REPL PROMISED ENDS NO WORK (workspace.Fleet.AwaitTurnSettled):
+	// the wait goes on through the retry, so a brief's answer is the retry's,
+	// and a mediator's network failure neither spends its one resume nor
+	// leaves its check unanswered (2026-11-27 23:32:56Z: a failure the shim
+	// retried was recorded as the production mediator deciding nothing).
 	AwaitTurnEnd TurnWaiter
 	// InterruptTurn stops a workspace's running turn, as the user's turn
 	// interrupt does, answering whether one was running. A merge-tab
@@ -1073,7 +1079,7 @@ type OccupancyFunc func(ws ids.WorkspaceID, holder string) (release func(), ok b
 // turn was running.
 type InterruptTurnFunc func(ctx context.Context, ws ids.WorkspaceID) (bool, error)
 
-// TurnWaiter blocks until one turn ends and reports how it ended.
+// TurnWaiter blocks until one turn's work ends and reports how it ended.
 type TurnWaiter func(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (wsm.TurnClose, error)
 
 // Displaced is the turn a merge took the session away from: its id, and the

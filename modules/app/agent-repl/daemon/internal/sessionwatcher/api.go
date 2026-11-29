@@ -778,6 +778,16 @@ type Watcher interface {
 	// watcher; otherwise it answers ErrWatcherClosed. ErrClosedBeforeTurn
 	// wraps ErrWatcherClosed.
 	AwaitTurnEnd(ctx context.Context, turn ids.TurnID) (TurnClose, error)
+	// AwaitTurnSettled blocks until the WORK the named turn was opened for
+	// ends, and reports how its last turn closed. It is AwaitTurnEnd for every
+	// turn but one that failed with a retry agent-repl promised
+	// (conversation.v1.AgentFailure.retry_promised): that failure ends
+	// nothing, and the wait goes on to the turn that ends next on the session,
+	// which continues the work, or to the chain's abandonment
+	// (conversation.v1.SessionVendorErrorRetryAbandoned), which ends it with
+	// the failure. A watcher closed under a chain still awaiting its next turn
+	// answers ErrWatcherClosed.
+	AwaitTurnSettled(ctx context.Context, turn ids.TurnID) (TurnClose, error)
 	// AwaitSessionFacts blocks until the session facts have been taken up
 	// (StartSession's answer, or an adopted shim's re-announcement), so a
 	// caller adopting a shim mid-work reads its turn in flight rather than

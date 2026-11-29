@@ -177,6 +177,19 @@ func (f *Fleet) movedLocked() {
 // after (2026-11-21 21:38:14). Every other answer -- ErrWatcherClosed for a
 // turn the watcher had in hand included -- is returned unchanged.
 func (f *Fleet) AwaitTurnEnd(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (wsm.TurnClose, error) {
+	return f.awaitTurn(ctx, ws, turn, sessionwatcher.Watcher.AwaitTurnEnd)
+}
+
+// AwaitTurnSettled blocks until the work one submitted turn was opened for
+// ends (sessionwatcher.Watcher.AwaitTurnSettled), and reports how its last
+// turn closed: a failure agent-repl retries ends nothing, and the wait goes
+// on through the retry. It finds the turn's watcher as AwaitTurnEnd does.
+func (f *Fleet) AwaitTurnSettled(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (wsm.TurnClose, error) {
+	return f.awaitTurn(ctx, ws, turn, sessionwatcher.Watcher.AwaitTurnSettled)
+}
+
+// awaitTurn is the wait AwaitTurnEnd states, made on each watcher by WAIT.
+func (f *Fleet) awaitTurn(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, wait func(sessionwatcher.Watcher, context.Context, ids.TurnID) (wsm.TurnClose, error)) (wsm.TurnClose, error) {
 	waiting := false
 	for {
 		f.mu.RLock()
@@ -191,7 +204,7 @@ func (f *Fleet) AwaitTurnEnd(ctx context.Context, ws ids.WorkspaceID, turn ids.T
 			return 0, err
 		}
 		if watcher != nil {
-			how, err := watcher.AwaitTurnEnd(ctx, turn)
+			how, err := wait(watcher, ctx, turn)
 			if !held || !errors.Is(err, sessionwatcher.ErrClosedBeforeTurn) {
 				return how, err
 			}

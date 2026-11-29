@@ -1065,7 +1065,8 @@ func (o *orchestrator) submitCheckPrompt(ctx context.Context, ws ids.WorkspaceID
 // it in ended: still owed with nothing dispatched is a deploy it
 // decided nothing about, let through and put before the user; one replaced
 // by a newer deploy is that deploy's round's; one released was decided; one
-// dispatched waits on its remediation.
+// dispatched waits on its remediation. CLOSED is the close of the turn that
+// ended the work (Deps.AwaitTurnEnd), as productionTurnEnded's is.
 func (o *orchestrator) intakeTurnEnded(ctx context.Context, q checkedQueue, ws ids.WorkspaceID, told wsm.Mediation, closed wsm.TurnClose, fields dlog.Context) {
 	m, err := o.deps.DB.MediationOf(ctx, q.key)
 	if err != nil {

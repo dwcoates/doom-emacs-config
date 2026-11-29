@@ -234,6 +234,11 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		// made, which a departure that cuts the shim owes the workspace
 		// (promptqueue's owed retry).
 		w.retryOwed = u.VendorErrorRetry.GetScheduled() != nil || u.VendorErrorRetry.GetAwaitingNetwork() != nil
+		// And one fact more: an abandoned retry ends its failed turn's chain
+		// with the failure (AwaitTurnSettled).
+		if abandoned := u.VendorErrorRetry.GetAbandoned(); abandoned != nil {
+			w.abandonRetryLocked(ids.TurnID(abandoned.GetFailedTurn().GetValue()), abandoned.GetCause())
+		}
 		w.log.Debug("daemon.sessionwatcher.session_update", "session fact routed to the footer and the feed", dlog.Context{
 			"arm":              sessionArm(update),
 			"scheduled":        u.VendorErrorRetry.GetScheduled() != nil,
@@ -308,7 +313,7 @@ func (w *watcher) routeQueryDiedLocked(update *conversationv1.SessionUpdate) {
 	// one waiting behind it as it stands in flight in turn.
 	for w.turn != nil {
 		ended := *w.turn
-		w.turnEndedLocked(ended, wsm.CloseFailed)
+		w.turnEndedLocked(ended, wsm.CloseFailed, false)
 		if w.turn != nil {
 			w.sinks.Feed.OnTurnOpened(w.ws, *w.turn)
 		}
@@ -1549,7 +1554,7 @@ func (w *watcher) endAgentRunLocked(agent *conversationv1.AgentId, isMain bool, 
 		w.log.Info("daemon.sessionwatcher.turn_ended", "the turn closed", dlog.Context{
 			"turn_id": string(*turn), "close": int(how),
 		})
-		w.turnEndedLocked(*turn, how)
+		w.turnEndedLocked(*turn, how, failure.GetRetryPromised() != nil)
 	}
 
 	if w.retireAgentLocked(agent.GetValue(), concludedAgentTerminal) {
