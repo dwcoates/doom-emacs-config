@@ -1636,6 +1636,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	deployer, restarter, err := buildDeployer(ctx, deployerParams{
 		WifiTools:      wifiTools,
 		WifiSocket:     p.Opts.wifiSocket,
+		WatcherSocket:  p.Opts.watcherSocket,
 		Surfaces:       p.Surfaces,
 		Checkout:       paths.Checkout,
 		WorkConfigRoot: p.Opts.multiRepoConfigDir,

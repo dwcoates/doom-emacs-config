@@ -97,6 +97,9 @@ type deployerParams struct {
 	// WifiSocket is the persistent-wifi service's socket, whose socket holder
 	// a restart of the service ensures.
 	WifiSocket string
+	// WatcherSocket is the Watcher service's socket, whose socket holder a
+	// restart of the service ensures.
+	WatcherSocket string
 	// Store is the store's socket, which a store restart awaits.
 	Store string
 	// TestsSocket is the test service's socket, which a restart of the
@@ -305,7 +308,12 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		ModuleRoot: p.Checkout, CacheBin: where.cacheBin,
 		Shim: p.ShimMain, Webapp: p.WebappDist, WifiApp: where.wifiApp,
 	}
-	restarter.WifiHolder, _ = holderensure.HolderOfSocket(holders, p.WifiSocket)
+	restarter.Holders = map[deploy.Component]string{}
+	for component, socket := range map[deploy.Component]string{deploy.ComponentPersistentWifi: p.WifiSocket, deploy.ComponentWatcher: p.WatcherSocket} {
+		if id, ok := holderensure.HolderOfSocket(holders, socket); ok {
+			restarter.Holders[component] = id
+		}
+	}
 	if p.Launcher {
 		live.Applications = where.applications
 		restarter.LauncherApp = live.LauncherApp()

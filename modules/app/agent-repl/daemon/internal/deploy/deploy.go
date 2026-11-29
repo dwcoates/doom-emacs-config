@@ -71,6 +71,9 @@ const (
 	// ComponentPersistentWifi is the persistent-wifi service, which holds
 	// the persistent-wifi mode.
 	ComponentPersistentWifi Component = "persistent-wifi"
+	// ComponentWatcher is the Watcher service, which follows pull requests,
+	// GitHub merge queues and workflow runs, and Slack threads.
+	ComponentWatcher Component = "watcher"
 	// ComponentLauncher is the launcher, Zettel.app, which posts every macOS
 	// desktop banner.
 	ComponentLauncher Component = "launcher"
@@ -101,6 +104,8 @@ func (c Component) Arm() agentreplv1.DeployComponent {
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_TESTS
 	case ComponentPersistentWifi:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_PERSISTENT_WIFI
+	case ComponentWatcher:
+		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_WATCHER
 	case ComponentLauncher:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LAUNCHER
 	default:
@@ -275,6 +280,8 @@ func hotReloadService(c Component) string {
 		return hotreload.ServiceTests
 	case ComponentPersistentWifi:
 		return hotreload.ServicePersistentWifi
+	case ComponentWatcher:
+		return hotreload.ServiceWatcher
 	case ComponentLauncher:
 		return hotreload.ServiceLauncher
 	case ComponentDaemon:

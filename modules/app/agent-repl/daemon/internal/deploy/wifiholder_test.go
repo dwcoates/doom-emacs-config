@@ -14,7 +14,7 @@ import (
 func wifiHeld(t *testing.T, h *restarterHarness) {
 	t.Helper()
 	writeFile(t, filepath.Join(h.services.dir, WifiLabel+".plist"), "<plist/>")
-	h.r.WifiHolder = "wifi-holder"
+	h.r.Holders = map[Component]string{ComponentPersistentWifi: "wifi-holder", ComponentWatcher: "watcher-holder"}
 }
 
 func TestThePersistentWifiServiceIsRestartedAfterItsSocketHolderIsEnsured(t *testing.T) {
@@ -71,7 +71,7 @@ func TestAStandaloneWithNoHeldSocketEnsuresNoHolder(t *testing.T) {
 	// Arrange: the test service takes no holder's socket.
 	h := newRestarter(t)
 	testsLoaded(t, h)
-	h.r.WifiHolder = "wifi-holder"
+	h.r.Holders = map[Component]string{ComponentPersistentWifi: "wifi-holder", ComponentWatcher: "watcher-holder"}
 
 	// Act
 	err := h.r.RestartStandalone(context.Background(), Tests)
@@ -86,7 +86,7 @@ func TestAPersistentWifiServiceWhoseSocketNoDeclaredHolderHoldsEnsuresNoHolder(t
 	// Arrange: a harness's own socket, no declared holder.
 	h := newRestarter(t)
 	wifiHeld(t, h)
-	h.r.WifiHolder = ""
+	h.r.Holders = nil
 
 	// Act
 	err := h.r.RestartStandalone(context.Background(), Wifi)
@@ -94,5 +94,20 @@ func TestAPersistentWifiServiceWhoseSocketNoDeclaredHolderHoldsEnsuresNoHolder(t
 	// Assert
 	if err != nil || len(h.ensuredHolders) != 0 {
 		t.Fatalf("RestartStandalone = %v, holders %v; want no holder ensured", err, h.ensuredHolders)
+	}
+}
+
+func TestTheWatcherServiceIsRestartedAfterItsOwnSocketHolderIsEnsured(t *testing.T) {
+	// Arrange
+	h := newRestarter(t)
+	wifiHeld(t, h)
+	writeFile(t, filepath.Join(h.services.dir, WatcherLabel+".plist"), "<plist/>")
+
+	// Act
+	err := h.r.RestartStandalone(context.Background(), Watcher)
+
+	// Assert
+	if want := []string{"ensure-holder watcher-holder", "define " + WatcherLabel, "restart " + WatcherLabel}; err != nil || fmt.Sprint(h.acts()) != fmt.Sprint(want) {
+		t.Fatalf("RestartStandalone = %v, acts %v; want %v", err, h.acts(), want)
 	}
 }

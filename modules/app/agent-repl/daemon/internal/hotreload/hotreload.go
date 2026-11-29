@@ -44,11 +44,13 @@ const (
 	ServiceTests   = "test service"
 	// ServicePersistentWifi is the persistent-wifi service.
 	ServicePersistentWifi = "persistent-wifi service"
-	ServiceLauncher       = "launcher"
-	ServiceDaemon         = "daemon"
-	ServiceShim           = "shim"
-	ServiceWebapp         = "webapp"
-	ServiceElisp          = "elisp"
+	// ServiceWatcher is the Watcher service.
+	ServiceWatcher  = "Watcher service"
+	ServiceLauncher = "launcher"
+	ServiceDaemon   = "daemon"
+	ServiceShim     = "shim"
+	ServiceWebapp   = "webapp"
+	ServiceElisp    = "elisp"
 )
 
 // The step every service shares, before any service's own.
@@ -89,6 +91,8 @@ var specs = []serviceSpec{
 		about: "Runs test suites for the merge queue and the workspaces. A stale one is restarted at once."},
 	{name: ServicePersistentWifi, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Holds persistent-wifi mode: the power settings and the hotspot joins. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
+	{name: ServiceWatcher, reload: "restart", built: true, current: "already running the fresh build",
+		about: "Follows pull requests, GitHub merge queues and workflow runs, and Slack threads, and tells each workspace what it follows. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
 	{name: ServiceLauncher, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Zettel.app, which opens Emacs and posts every desktop banner, on macOS alone. A stale launcher is restarted at once; a banner posted meanwhile waits for it on its held socket."},
 	{name: ServiceDaemon, reload: "hand over", built: true, current: "already running the fresh build",
@@ -118,6 +122,7 @@ var buildTargets = map[string]struct{ service, step string }{
 	"zettel":          {ServiceZettel, stepBuild},
 	"tests":           {ServiceTests, stepBuild},
 	"persistent-wifi": {ServicePersistentWifi, stepBuild},
+	"watcher":         {ServiceWatcher, stepBuild},
 	"launcher":        {ServiceLauncher, stepBuild},
 }
 

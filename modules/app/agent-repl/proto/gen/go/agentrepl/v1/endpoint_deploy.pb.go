@@ -83,6 +83,10 @@ const (
 	// machine's lid-closed operation and Wi-Fi failover, run by the platform's
 	// service manager as com.agentrepl.persistent-wifi.
 	DeployComponent_DEPLOY_COMPONENT_PERSISTENT_WIFI DeployComponent = 10
+	// The Watcher service (daemon/cmd/agent-repl-watcher), which follows pull
+	// requests, GitHub merge queues and workflow runs, and Slack threads, run
+	// by the platform's service manager as com.agentrepl.watcher.
+	DeployComponent_DEPLOY_COMPONENT_WATCHER DeployComponent = 11
 )
 
 // Enum value maps for DeployComponent.
@@ -99,6 +103,7 @@ var (
 		8:  "DEPLOY_COMPONENT_TESTS",
 		9:  "DEPLOY_COMPONENT_LAUNCHER",
 		10: "DEPLOY_COMPONENT_PERSISTENT_WIFI",
+		11: "DEPLOY_COMPONENT_WATCHER",
 	}
 	DeployComponent_value = map[string]int32{
 		"DEPLOY_COMPONENT_UNSPECIFIED":     0,
@@ -112,6 +117,7 @@ var (
 		"DEPLOY_COMPONENT_TESTS":           8,
 		"DEPLOY_COMPONENT_LAUNCHER":        9,
 		"DEPLOY_COMPONENT_PERSISTENT_WIFI": 10,
+		"DEPLOY_COMPONENT_WATCHER":         11,
 	}
 )
 
@@ -1605,7 +1611,7 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"j\n" +
 	"\x13DeployInstallFailed\x12;\n" +
 	"\tcomponent\x18\x01 \x01(\x0e2\x1d.agentrepl.v1.DeployComponentR\tcomponent\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail*\xdc\x02\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\xfa\x02\n" +
 	"\x0fDeployComponent\x12 \n" +
 	"\x1cDEPLOY_COMPONENT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DEPLOY_COMPONENT_DAEMON\x10\x01\x12\x19\n" +
@@ -1618,7 +1624,8 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x16DEPLOY_COMPONENT_TESTS\x10\b\x12\x1d\n" +
 	"\x19DEPLOY_COMPONENT_LAUNCHER\x10\t\x12$\n" +
 	" DEPLOY_COMPONENT_PERSISTENT_WIFI\x10\n" +
-	"B*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x12\x1c\n" +
+	"\x18DEPLOY_COMPONENT_WATCHER\x10\vB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_deploy_proto_rawDescOnce sync.Once

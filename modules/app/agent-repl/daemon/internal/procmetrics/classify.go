@@ -17,6 +17,7 @@ const (
 	ProcessStore          = restarttiming.ProcessStore
 	ProcessSidecar        = restarttiming.ProcessSidecar
 	ProcessPersistentWifi = restarttiming.ProcessPersistentWifi
+	ProcessWatcher        = restarttiming.ProcessWatcher
 	ProcessShim           = restarttiming.ProcessShim
 	ProcessShimTools      = restarttiming.ProcessShimTools
 	ProcessEmacs          = restarttiming.ProcessEmacs
@@ -44,6 +45,9 @@ const (
 	// wifiName is the persistent-wifi service's binary (buildreport.ServicePersistentWifi
 	// names the same one).
 	wifiName = "agent-repl-wifi"
+	// watcherName is the Watcher service's binary (buildreport.ServiceWatcher
+	// names the same one).
+	watcherName = "agent-repl-watcher"
 	nodeName = "node"
 )
 
@@ -83,6 +87,9 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 	}
 	sort.Ints(pids)
 	var shims, services []int
+	// services are the auxiliary services' pids, whose descendants are
+	// their own; servicesGroup is each one's group.
+	servicesGroup := map[int]Group{}
 	for _, pid := range pids {
 		id := ids[pid]
 		role, webkit := platform.WebKitRole(ids, id, emacs)
@@ -98,6 +105,11 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 		case id.Name == wifiName && platform.ServiceParent(ids, id.PPID):
 			out.groups[pid] = Group{Process: ProcessPersistentWifi}
 			services = append(services, pid)
+			servicesGroup[pid] = out.groups[pid]
+		case id.Name == watcherName && platform.ServiceParent(ids, id.PPID):
+			out.groups[pid] = Group{Process: ProcessWatcher}
+			services = append(services, pid)
+			servicesGroup[pid] = out.groups[pid]
 		case emacs != 0 && webkit:
 			group, ok := webkitRoles[role]
 			if !ok {
@@ -124,10 +136,11 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 	for _, shim := range shims {
 		claimDescendants(out.groups, children, shim, Group{Process: ProcessShimTools, Workspace: out.groups[shim].Workspace})
 	}
-	// THE PERSISTENT-WIFI SERVICE'S DESCENDANTS ARE ITS OWN: the tools it runs
-	// are measured with it, not with the daemon.
+	// AN AUXILIARY SERVICE'S DESCENDANTS ARE ITS OWN: the tools the
+	// persistent-wifi service and the Watcher run are measured with each, not
+	// with the daemon.
 	for _, service := range services {
-		claimDescendants(out.groups, children, service, Group{Process: ProcessPersistentWifi})
+		claimDescendants(out.groups, children, service, servicesGroup[service])
 	}
 	claimDescendants(out.groups, children, self, Group{Process: ProcessDaemonTools})
 	return out

@@ -72,6 +72,9 @@ const (
 	// PersistentWifi is the persistent-wifi service, which holds the
 	// persistent-wifi mode.
 	PersistentWifi Component = "persistent_wifi"
+	// Watcher is the Watcher service, which follows pull requests, GitHub
+	// merge queues and workflow runs, and Slack threads.
+	Watcher Component = "watcher"
 	// Launcher is the launcher, Zettel.app, which posts every macOS desktop
 	// banner.
 	Launcher Component = "launcher"

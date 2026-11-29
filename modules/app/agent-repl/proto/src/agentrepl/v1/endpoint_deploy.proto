@@ -87,6 +87,10 @@ enum DeployComponent {
   // machine's lid-closed operation and Wi-Fi failover, run by the platform's
   // service manager as com.agentrepl.persistent-wifi.
   DEPLOY_COMPONENT_PERSISTENT_WIFI = 10;
+  // The Watcher service (daemon/cmd/agent-repl-watcher), which follows pull
+  // requests, GitHub merge queues and workflow runs, and Slack threads, run
+  // by the platform's service manager as com.agentrepl.watcher.
+  DEPLOY_COMPONENT_WATCHER = 11;
 }
 
 // What the deploy decided for one component.

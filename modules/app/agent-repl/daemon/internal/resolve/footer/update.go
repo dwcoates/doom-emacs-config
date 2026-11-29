@@ -165,6 +165,8 @@ func updateComponent(c deployprogress.Component) *frontendv1.FooterStatusActivit
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Launcher{Launcher: &frontendv1.FooterStatusActivityUpdateComponentLauncher{}}
 	case deployprogress.PersistentWifi:
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_PersistentWifi{PersistentWifi: &frontendv1.FooterStatusActivityUpdateComponentPersistentWifi{}}
+	case deployprogress.Watcher:
+		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Watcher{Watcher: &frontendv1.FooterStatusActivityUpdateComponentWatcher{}}
 	}
 	return out
 }
