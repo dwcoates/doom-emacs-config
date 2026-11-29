@@ -50,6 +50,8 @@ type Host struct {
 	Deployments []*watcherv1.ReportGithubDeploymentsRequest
 	// Comments are every comment report.
 	Comments []*watcherv1.ReportCommentsRequest
+	// DrawErr fails every deployment and comment report.
+	DrawErr error
 	// Intakes are every intake asked for; IntakeErr fails each, and
 	// UnknownRepository answers each unknown_repository.
 	Intakes           []*watcherv1.CreateIntakeRequest
@@ -154,6 +156,9 @@ func (h *Host) ReportGithubDeployments(_ context.Context, req *watcherv1.ReportG
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.Deployments = append(h.Deployments, req)
+	if h.DrawErr != nil {
+		return nil, h.DrawErr
+	}
 	return &watcherv1.ReportGithubDeploymentsResponse{Result: &watcherv1.ReportGithubDeploymentsResponse_Success{Success: &watcherv1.ReportGithubDeploymentsSuccess{}}}, nil
 }
 
@@ -161,6 +166,9 @@ func (h *Host) ReportComments(_ context.Context, req *watcherv1.ReportCommentsRe
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.Comments = append(h.Comments, req)
+	if h.DrawErr != nil {
+		return nil, h.DrawErr
+	}
 	return &watcherv1.ReportCommentsResponse{Result: &watcherv1.ReportCommentsResponse_Success{Success: &watcherv1.ReportCommentsSuccess{}}}, nil
 }
 
