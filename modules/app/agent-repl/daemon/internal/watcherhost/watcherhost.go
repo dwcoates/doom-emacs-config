@@ -17,6 +17,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	watcherv1 "agentrepl/proto/watcher/v1"
@@ -46,7 +47,7 @@ func RequestID(kind string, parts ...string) *watcherv1.WatcherRequestId {
 	h.Write([]byte(kind))
 	for _, p := range parts {
 		// Each part is length-prefixed, so no two part lists hash alike.
-		fmt.Fprintf(h, "\x00%d:%s", len(p), p)
+		h.Write([]byte("\x00" + strconv.Itoa(len(p)) + ":" + p))
 	}
 	return &watcherv1.WatcherRequestId{Value: kind + "-" + hex.EncodeToString(h.Sum(nil))[:32]}
 }

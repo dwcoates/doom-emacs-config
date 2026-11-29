@@ -572,10 +572,11 @@ func TestEveryCommitGoesThroughCommitted(t *testing.T) {
 // TestPullRequestSubscriptionsAreInsertedIfAbsentThroughOneHelper pins that a
 // subscription taken without replacing a held one is written through
 // insertPullRequestSubscriptionIfAbsentInTx, so a hand-rolled copy of its
-// statement fails here.
+// statement fails here. The follows a reconcile takes (the owned and the
+// followed-workspace ones) are the Watcher's, in watcherstore's follows.go.
 func TestPullRequestSubscriptionsAreInsertedIfAbsentThroughOneHelper(t *testing.T) {
-	sourcescan.InPackage(t, internalWsmDir)
-	for _, file := range []string{"workspacelinks.go", "followedpullrequests.go"} {
+	sourcescan.InPackage(t, "internal/watcherstore")
+	for _, file := range []string{"follows.go"} {
 		t.Run(file, func(t *testing.T) {
 			// Arrange
 			raw, err := os.ReadFile(file)
@@ -1177,7 +1178,7 @@ func TestEveryByIdColumnReadGoesThroughScanWorkspaceRow(t *testing.T) {
 
 // TestEveryTouchedQuestionAsksTouchedRow pins that no store write hand-rolls
 // "did it touch a row" off RowsAffected: a count compared with zero is
-// touchedRow's one question.
+// sqlrows.TouchedRow's one question.
 func TestEveryTouchedQuestionAsksTouchedRow(t *testing.T) {
 	sourcescan.InPackage(t, internalWsmDir)
 	// Arrange
@@ -1185,7 +1186,7 @@ func TestEveryTouchedQuestionAsksTouchedRow(t *testing.T) {
 
 	for _, file := range sourcescan.Production(t, internalWsmDir) {
 		// Act
-		src := strings.Replace(string(file.Source), "func touchedRow(res sql.Result) (bool, error) {\n\tn, err := res.RowsAffected()\n\treturn n > 0, err", "", 1)
+		src := string(file.Source)
 
 		// Assert
 		if loc := handRolled.FindStringIndex(src); loc != nil {

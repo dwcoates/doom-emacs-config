@@ -48,7 +48,7 @@ const (
 	// watcherName is the Watcher service's binary (buildreport.ServiceWatcher
 	// names the same one).
 	watcherName = "agent-repl-watcher"
-	nodeName = "node"
+	nodeName    = "node"
 )
 
 // Group is a set of processes measured together. Workspace is set for a

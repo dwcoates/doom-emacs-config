@@ -970,7 +970,8 @@ func (s *store) Reopen(ctx context.Context, id WorkspaceID, serving InstanceID) 
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		var merged sql.NullInt64
 		var backlogged, closed bool
-		if err := scanWorkspaceRow(ctx, tx, id, "merged_at, backlogged, closed", &merged, &backlogged, &closed); err != nil {
+		var life uint64
+		if err := scanWorkspaceRow(ctx, tx, id, "merged_at, backlogged, closed, life", &merged, &backlogged, &closed, &life); err != nil {
 			return err
 		}
 		// A CLOSED CHILD IS RE-OPENED ONLY UNDER AN OPEN PARENT (family.go).
@@ -982,19 +983,17 @@ func (s *store) Reopen(ctx context.Context, id WorkspaceID, serving InstanceID) 
 			}
 		}
 		fields["was_merged"] = merged.Valid
-		// A REOPEN STARTS A NEW LIFE: every follow the Watcher held for the
-		// workspace's last one stays ended (watcherservice.go).
-		if closed {
-			if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET life = life + 1 WHERE id = ?`, id); err != nil {
-				return err
-			}
-		}
 		columns := []workspaceColumn{
 			{name: "closed", value: false},
 			{name: "closure_at", value: nil},
 			{name: "closure_by", value: nil},
 			{name: "closure_how", value: nil},
 			{name: "serving_instance", value: string(serving)},
+		}
+		// A REOPEN STARTS A NEW LIFE: every follow the Watcher held for the
+		// workspace's last one stays ended (watcherservice.go).
+		if closed {
+			columns = append(columns, workspaceColumn{name: "life", value: life + 1})
 		}
 		if !backlogged {
 			columns = append(columns,

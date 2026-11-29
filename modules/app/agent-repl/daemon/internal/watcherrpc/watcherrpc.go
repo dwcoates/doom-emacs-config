@@ -11,7 +11,6 @@ package watcherrpc
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -132,20 +131,17 @@ var ErrNoDaemon = errors.New("watcherrpc: daemon.addr names no daemon")
 // connection dials the address daemon.addr at ADDRPATH names when it is
 // dialed, the daemons' shared address while their socket holder keeps one.
 func DialHost(addrPath string) (*HostClient, func()) {
-	transport := &http2.Transport{
-		AllowHTTP: true,
-		DialTLSContext: func(ctx context.Context, network, _ string, _ *tls.Config) (net.Conn, error) {
-			adv, err := daemonaddr.ReadAdvertisement(addrPath)
-			if err != nil {
-				return nil, err
-			}
-			if adv.Address == "" {
-				return nil, fmt.Errorf("%w (%s)", ErrNoDaemon, addrPath)
-			}
-			var d net.Dialer
-			return d.DialContext(ctx, network, adv.Address)
-		},
-	}
+	transport := h2cclient.DialTransport(func(ctx context.Context) (net.Conn, error) {
+		adv, err := daemonaddr.ReadAdvertisement(addrPath)
+		if err != nil {
+			return nil, err
+		}
+		if adv.Address == "" {
+			return nil, fmt.Errorf("%w (%s)", ErrNoDaemon, addrPath)
+		}
+		var d net.Dialer
+		return d.DialContext(ctx, "tcp", adv.Address)
+	})
 	return &HostClient{rpc: watcherv1connect.NewWatcherHostClient(&http.Client{Transport: transport}, "http://daemon.local")}, transport.CloseIdleConnections
 }
 

@@ -572,6 +572,8 @@ func TestProductionDiagnosticsDoNotBypassDlog(t *testing.T) {
 		{path: "internal/gitclient/fetchlock.go", fn: "helperFailed", callee: "fmt.Fprintf", count: 1, reason: "the fetch lock's helper is the daemon's child for one fetch and opens no log surface: its failure is its stderr, which the daemon carries into its own ERROR record of the git that failed (client.run)"},
 		{path: "internal/dlog/logger.go", fn: "emergency", callee: "os.Stderr.Write", count: 1, reason: "a durable sink cannot record its own write failure; the echo is itself a marshalled record, written raw because dlog is what just failed"},
 		{path: "cmd/agent-repl-wifi/freeze.go", fn: "runThawGuard", callee: "fmt.Fprintln", count: 1, reason: "the thaw-guard verb's bootstrap: without -state-dir there is no logs directory to open a surface in, so the refusal can only go to its stderr"},
+		{path: "cmd/agent-repl-watcher/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the Watcher service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
+		{path: "cmd/agent-repl-watcher/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the Watcher service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
 		{path: "cmd/agent-repl-wifi/main.go", fn: "main", callee: "fmt.Fprintf", count: 2, reason: "the persistent-wifi service's bootstrap: the home directory or the state root could not be resolved, so there is no logs directory to open a surface in and the refusal can only go to its stderr"},
 		{path: "cmd/agent-repl-wifi/main.go", fn: "run", callee: "fmt.Fprintf", count: 1, reason: "the persistent-wifi service's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
 		{path: "cmd/agent-repl-wifi/freeze.go", fn: "runThawGuard", callee: "fmt.Fprintf", count: 1, reason: "the thaw-guard verb's bootstrap: its log surface failed to open, so the reason can only go to its stderr"},
@@ -804,11 +806,24 @@ func TestNoOtherDaemonSourceBuildsAPriorityByHand(t *testing.T) {
 	var offenders []string
 
 	// Act
-	sourcescan.EachDaemonSource(t, sourcescan.DaemonRoot(t), []string{"internal/prioritywire"}, func(fset *token.FileSet, file *ast.File) {
+	// Each proto package's priority has its one spelling site: the core's in
+	// prioritywire, and the Watcher's mirror in slackwatch's proto.go, since
+	// the Watcher links no core package and so no prioritywire.
+	home := map[string]string{"agentreplv1": "internal/prioritywire/", "watcherv1": "internal/slackwatch/proto.go"}
+	root := sourcescan.DaemonRoot(t)
+	sourcescan.EachDaemonSource(t, root, nil, func(fset *token.FileSet, file *ast.File) {
 		ast.Inspect(file, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.CompositeLit); ok {
 				if sel, ok := lit.Type.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "WorkspacePriority_P") {
-					offenders = append(offenders, fset.Position(lit.Pos()).String())
+					pos := fset.Position(lit.Pos())
+					rel, err := filepath.Rel(root, pos.Filename)
+					if err != nil {
+						t.Fatal(err)
+					}
+					pkg, _ := sel.X.(*ast.Ident)
+					if pkg == nil || home[pkg.Name] == "" || !strings.HasPrefix(filepath.ToSlash(rel), home[pkg.Name]) {
+						offenders = append(offenders, pos.String())
+					}
 				}
 			}
 			return true
@@ -817,7 +832,7 @@ func TestNoOtherDaemonSourceBuildsAPriorityByHand(t *testing.T) {
 
 	// Assert
 	if len(offenders) > 0 {
-		t.Fatalf("these daemon sources build a priority by hand; use prioritywire: %v", offenders)
+		t.Fatalf("these daemon sources build a priority by hand; use prioritywire, or slackwatch's for the Watcher's: %v", offenders)
 	}
 }
 

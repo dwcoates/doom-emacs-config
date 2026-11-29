@@ -36,18 +36,27 @@ func Client() *http.Client {
 // can keep connections it may later hang up on); nil uses the connection as
 // dialed.
 func UnixTransport(socketPath string, track func(net.Conn) net.Conn) *http2.Transport {
+	return DialTransport(func(ctx context.Context) (net.Conn, error) {
+		var d net.Dialer
+		conn, err := d.DialContext(ctx, "unix", socketPath)
+		if err != nil {
+			return nil, err
+		}
+		if track == nil {
+			return conn, nil
+		}
+		return track(conn), nil
+	})
+}
+
+// DialTransport answers an h2c transport whose every connection is the one
+// DIAL answers, whatever authority a request names: a peer whose address is
+// read anew at each dial (the daemon's, from daemon.addr).
+func DialTransport(dial func(ctx context.Context) (net.Conn, error)) *http2.Transport {
 	return &http2.Transport{
 		AllowHTTP: true,
 		DialTLSContext: func(ctx context.Context, _, _ string, _ *tls.Config) (net.Conn, error) {
-			var d net.Dialer
-			conn, err := d.DialContext(ctx, "unix", socketPath)
-			if err != nil {
-				return nil, err
-			}
-			if track == nil {
-				return conn, nil
-			}
-			return track(conn), nil
+			return dial(ctx)
 		},
 	}
 }

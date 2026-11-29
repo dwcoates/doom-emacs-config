@@ -348,8 +348,7 @@ func (s *store) ClaimServiceRequest(ctx context.Context, service, request string
 		if err != nil {
 			return err
 		}
-		n, err := res.RowsAffected()
-		fresh = n > 0
+		fresh, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return fresh, err
