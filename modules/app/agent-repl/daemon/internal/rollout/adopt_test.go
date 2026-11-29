@@ -2900,15 +2900,23 @@ func joiningMirror(t *testing.T) (*harness, ids.WorkspaceID, *rostermirrortest.S
 	return nil, "", nil
 }
 
-// incumbentRoster is a roster push carrying WS's row drawing `thinking`.
+// incumbentRoster is a whole roster push, the first frame of a subscription,
+// carrying WS's row drawing `thinking` in its closed stream.
 func incumbentRoster(ws ids.WorkspaceID) *agentreplv1.WatchWorkspaceRosterResponse {
 	return &agentreplv1.WatchWorkspaceRosterResponse{Push: &agentreplv1.WatchWorkspaceRosterResponse_Streams{
-		Streams: &frontendv1.RosterPush{Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{
-			Row: &frontendv1.RosterRow{
-				Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: string(ws)}},
-				Status:    &frontendv1.RosterRow_Thinking{Thinking: &frontendv1.RosterRowStatusThinking{}},
-			},
-		}}}},
+		Streams: &frontendv1.RosterPush{
+			Revision:       1,
+			Basis:          &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}},
+			Workspaces:     &frontendv1.WorkspaceRoster{},
+			MergeQueue:     &frontendv1.RosterMergeQueueSection{},
+			RecentlyMerged: &frontendv1.RosterMergedSection{},
+			Closed: &frontendv1.RosterClosedRows{Rows: []*frontendv1.RosterClosedRow{{
+				Row: &frontendv1.RosterRow{
+					Workspace: &frontendv1.RosterRowWorkspace{Workspace: &workspacev1.WorkspaceRef{Id: string(ws)}},
+					Status:    &frontendv1.RosterRow_Thinking{Thinking: &frontendv1.RosterRowStatusThinking{}},
+				},
+			}}},
+		},
 	}}
 }
 

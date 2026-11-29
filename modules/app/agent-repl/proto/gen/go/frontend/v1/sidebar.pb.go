@@ -10,7 +10,7 @@
 //
 // GLOBAL, NOT PER-WORKSPACE. This is the one component whose stream carries
 // no workspace: every webview (one per workspace) watches the same roster,
-// split into four snapshot streams that ride one push (RosterPush), and the
+// split into four streams that ride one push (RosterPush), and the
 // daemon's stream order is the only order — there is no publisher
 // epoch to reconcile, because there is no outside publisher.
 //

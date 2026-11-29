@@ -815,8 +815,9 @@ type AgentReplClient interface {
 	UpdateQuestionDraft(context.Context, *connect.Request[v1.UpdateQuestionDraftRequest]) (*connect.Response[v1.UpdateQuestionDraftResponse], error)
 	// The cold-context gate's buttons — pay, clear, or compact{model, scope}.
 	AnswerColdGate(context.Context, *connect.Request[v1.AnswerColdGateRequest]) (*connect.Response[v1.AnswerColdGateResponse], error)
-	// The one global stream: the roster's four snapshot streams, each resent
-	// whole only when it changes, for every webview alike. See
+	// The one global stream: the roster's four streams, each resent only when
+	// it changes and the workspaces stream's rows one at a time, for every
+	// webview alike. See
 	// endpoint_watch_workspace_roster.proto.
 	WatchWorkspaceRoster(context.Context, *connect.Request[v1.WatchWorkspaceRosterRequest]) (*connect.ServerStreamForClient[v1.WatchWorkspaceRosterResponse], error)
 	// One page of ten merged workspaces' rows, of one repository or all, most
@@ -3620,8 +3621,9 @@ type AgentReplHandler interface {
 	UpdateQuestionDraft(context.Context, *connect.Request[v1.UpdateQuestionDraftRequest]) (*connect.Response[v1.UpdateQuestionDraftResponse], error)
 	// The cold-context gate's buttons — pay, clear, or compact{model, scope}.
 	AnswerColdGate(context.Context, *connect.Request[v1.AnswerColdGateRequest]) (*connect.Response[v1.AnswerColdGateResponse], error)
-	// The one global stream: the roster's four snapshot streams, each resent
-	// whole only when it changes, for every webview alike. See
+	// The one global stream: the roster's four streams, each resent only when
+	// it changes and the workspaces stream's rows one at a time, for every
+	// webview alike. See
 	// endpoint_watch_workspace_roster.proto.
 	WatchWorkspaceRoster(context.Context, *connect.Request[v1.WatchWorkspaceRosterRequest], *connect.ServerStream[v1.WatchWorkspaceRosterResponse]) error
 	// One page of ten merged workspaces' rows, of one repository or all, most
