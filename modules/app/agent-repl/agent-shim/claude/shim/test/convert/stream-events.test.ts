@@ -944,6 +944,19 @@ describe("a subagent block opened with no message_start on ITS stream", () => {
 // A stream's block state is dropped at the stream's end.
 // ---------------------------------------------------------------------------
 
+/** Streams whose main response reached message_stop with block 0 started and never settled. */
+function mainStoppedWithBlockZeroUnsettled(): StreamBlocks {
+  const streams = new StreamBlocks();
+  const state = streams.beginResponse(null, MAIN_ID);
+  state.unsettled.set(0, {
+    activityId: create(conversationv1.AgentActivityIdSchema, { value: `${MAIN_ID}:0` }),
+    kind: "response",
+    prose: "",
+  });
+  streams.endResponse(null);
+  return streams;
+}
+
 describe("a stream's block state", () => {
   it("is created on the stream's first message_start", () => {
     // Arrange.
@@ -1055,6 +1068,31 @@ describe("a stream's block state", () => {
 
     // Assert.
     expect([...state.unsettled.keys()]).toEqual([1]);
+  });
+
+  it("supersedes the main stream's held units when an un-streamed response of ANOTHER message begins", () => {
+    // Arrange.
+    const streams = mainStoppedWithBlockZeroUnsettled();
+
+    // Act.
+    streams.responseFor(null, "msg_retry");
+
+    // Assert: a completed turn answers the replaced unit for settling as cut.
+    expect(streams.endTurn("completed").map((u) => u.unit.activityId.value)).toEqual([`${MAIN_ID}:0`]);
+  });
+
+  it("keeps the main stream's held units for the turn to judge when a line of the SAME message follows", () => {
+    // Arrange.
+    const streams = mainStoppedWithBlockZeroUnsettled();
+
+    // Act.
+    streams.responseFor(null, MAIN_ID);
+
+    // Assert: a completed turn reports the unit rather than settling it as cut.
+    const reports = logRecordsDuring(() => {
+      expect(streams.endTurn("completed")).toEqual([]);
+    }).filter((record) => record.message === UNSETTLED);
+    expect(reports.map((r) => r.context.activity_id)).toEqual([`${MAIN_ID}:0`]);
   });
 
   it("drops through the fold at message_stop, so a later delta is keyed to nothing", () => {

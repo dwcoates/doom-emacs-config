@@ -3312,6 +3312,62 @@ describe("a streamed unit the turn cut", () => {
     });
   });
 
+  describe("when the vendor sent the request again and the retry arrived un-streamed", () => {
+    const done = {
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      result: "done",
+      uuid: "uuid-done",
+      session_id: "session-1",
+    } as unknown as SdkMessage;
+
+    /** The retry's one assistant line: no message_start, no stream events at all. */
+    const retryLine = {
+      type: "assistant",
+      uuid: "u-retry-a0",
+      session_id: "session-1",
+      parent_tool_use_id: null,
+      message: {
+        id: "msg_retry",
+        type: "message",
+        role: "assistant",
+        model: "claude-opus-5",
+        content: [{ type: "text", text: "the whole answer" }],
+        stop_reason: "end_turn",
+      },
+    } as unknown as SdkMessage;
+
+    /** Fold the dropped response, the retry's un-streamed line, then a completed turn. */
+    function foldRetriedUnstreamed(): { entries: readonly PersistEntry[]; messages: string[] } {
+      const fold = createFold();
+      const context = foldContext();
+      let entries: readonly PersistEntry[] = [];
+      const records = logRecordsDuring(() => {
+        for (const message of cutResponse()) fold.onSdkMessage(message, context);
+        fold.onSdkMessage(retryLine, context);
+        entries = fold.onSdkMessage(done, context).entries;
+      });
+      return { entries, messages: records.map((r) => r.message) };
+    }
+
+    it("reports no violation for the dropped response's units", () => {
+      // Arrange, Act.
+      const { messages } = foldRetriedUnstreamed();
+
+      // Assert.
+      expect(messages).not.toContain(UNSETTLED);
+    });
+
+    it("settles the dropped response's units as cut when the turn completed", () => {
+      // Arrange, Act.
+      const { entries } = foldRetriedUnstreamed();
+
+      // Assert.
+      expect(cutTerminals(entries).size).toBe(2);
+    });
+  });
+
   it("still reports a violation and settles nothing when the turn completed", () => {
     // Arrange, Act.
     const { entries, messages } = foldCut({

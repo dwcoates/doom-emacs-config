@@ -258,12 +258,20 @@ export class StreamBlocks {
    * The response a line of `messageId` on that stream belongs to, beginning it
    * when the stream holds none or holds a DIFFERENT message — whose started,
    * unsettled units are then reported, because the stream moved past them.
+   *
+   * A response begun here on the MAIN stream replaces what a `message_start`
+   * would: the vendor's retry of a dropped streamed response can arrive
+   * UN-STREAMED, as assistant lines with no `message_start` (2026-11-28 02:19:
+   * chessboard-service's msg_011ChUWvSaQm6cSLtofUU4my streamed block 0 and
+   * stopped, and the request sent again answered msg_011ChUXTWjYx66hVJC4aTNWi
+   * with lines alone), and its units are just as superseded.
    */
   responseFor(parentToolUseId: unknown, messageId: string): BlockState {
     const key = streamKeyOf(parentToolUseId);
     const held = this.#open.get(key);
     if (held?.messageId === messageId) return held;
     if (held !== undefined) reportUnsettled(key, held, "assistant");
+    if (key === MAIN_STREAM) this.#supersede(messageId);
     const state = freshBlockState(messageId);
     this.#open.set(key, state);
     return state;
@@ -337,19 +345,21 @@ export class StreamBlocks {
   }
 
   /**
-   * A new response on the main stream replaces every response held at its
-   * `message_stop` with no assistant line: the vendor dropped it and sent the
-   * request again, so its units move to the superseded set (endTurn).
+   * A new response on the main stream replaces every OTHER response held at
+   * its `message_stop` with no assistant line: the vendor dropped it and sent
+   * the request again, so its units move to the superseded set (endTurn). A
+   * held unit of `messageId` itself is the same response, never a replaced one.
    */
   #supersede(messageId: string): void {
-    for (const u of this.#heldForTurn) {
+    const replaced = this.#heldForTurn.filter((u) => u.messageId !== messageId);
+    this.#heldForTurn = this.#heldForTurn.filter((u) => u.messageId === messageId);
+    for (const u of replaced) {
       LOGGER.info(
         { message_id: u.messageId, activity_id: u.unit.activityId.value, block_index: u.index, replaced_by: messageId },
         "a new response replaced one the vendor dropped after it started a unit; the unit settles as cut at the turn's end",
       );
     }
-    this.#supersededForTurn.push(...this.#heldForTurn);
-    this.#heldForTurn = [];
+    this.#supersededForTurn.push(...replaced);
   }
 
   /**
