@@ -96,6 +96,10 @@ type gitFixture struct {
 	// the one case a pure script cannot: a git that took the worktree away and
 	// then reported a failure anyway.
 	RemovePath string `json:"remove_path"`
+	// MakeDir, when set, is created (with its parents) before the fixture
+	// answers. It models a writer of another process re-making a directory
+	// while git runs: a log sink re-creating a removed tree's log directory.
+	MakeDir string `json:"make_dir"`
 	// MoveFrom and MoveTo, when set, rename MoveFrom to MoveTo before the
 	// fixture answers: a `worktree move` that moved the tree.
 	MoveFrom string `json:"move_from"`
@@ -473,6 +477,12 @@ func fakeGitMain() {
 		if fixture.RemovePath != "" {
 			if err := os.RemoveAll(fixture.RemovePath); err != nil {
 				fmt.Fprintf(os.Stderr, "fake git: removing %s: %v\n", fixture.RemovePath, err)
+				os.Exit(120)
+			}
+		}
+		if fixture.MakeDir != "" {
+			if err := os.MkdirAll(fixture.MakeDir, 0o755); err != nil {
+				fmt.Fprintf(os.Stderr, "fake git: making %s: %v\n", fixture.MakeDir, err)
 				os.Exit(120)
 			}
 		}

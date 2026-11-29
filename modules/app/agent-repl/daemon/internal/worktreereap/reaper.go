@@ -16,8 +16,10 @@
 //
 // It also removes the LEFTOVERS beside a repository's worktrees: a directory
 // in its worktrees directory that is no worktree and holds nothing but log
-// links (`.claude/emacs/*.log`), which a runtime re-made inside a worktree as
-// it was being removed. See leftovers.go.
+// links (`.claude/emacs/*.log`, judged by dlog.OnlyLogLinks), which a runtime
+// re-made inside a worktree as it was being removed. gitclient's removal
+// finishes such a tree itself now; the sweep removes what a removal that ended
+// short of that left behind. See leftovers.go.
 //
 // A sweep runs on its schedule, or now on request (SweepWith, the
 // ReapWorktrees rpc), where it may judge without acting (Options.DryRun) or

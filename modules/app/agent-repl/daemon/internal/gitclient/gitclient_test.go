@@ -3,6 +3,8 @@ package gitclient
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -2638,6 +2640,244 @@ func TestRemoveCleanWorktreeSuccessReattachesNothing(t *testing.T) {
 		if strings.HasPrefix(event, "attach ") {
 			t.Fatalf("log sink directory events = %v, want no re-attach after a removal", surfaces.dirEvents)
 		}
+	}
+}
+
+// logLinkSurvivor stages the tree a racing log sink leaves behind: WORKTREEDIR
+// holds a tracked file, which the fake's `worktree remove` deletes, and the
+// two links a sink re-made in `.claude/emacs`, naming targets outside the
+// tree. It answers the targets and the fixture that removes the tracked file
+// and then fails as git does on a directory that is not empty.
+func logLinkSurvivor(t *testing.T, worktreeDir string) ([]string, gitFixture) {
+	t.Helper()
+	tracked := filepath.Join(worktreeDir, "tracked.txt")
+	if err := os.WriteFile(tracked, []byte("content"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", tracked, err)
+	}
+	linkDir := filepath.Join(worktreeDir, ".claude", "emacs")
+	if err := os.MkdirAll(linkDir, 0o755); err != nil {
+		t.Fatalf("mkdir %s: %v", linkDir, err)
+	}
+	targets := t.TempDir()
+	var named []string
+	for _, name := range []string{"daemon.log", "daemon.warn.log"} {
+		target := filepath.Join(targets, name)
+		if err := os.WriteFile(target, []byte("log"), 0o644); err != nil {
+			t.Fatalf("write %s: %v", target, err)
+		}
+		if err := os.Symlink(target, filepath.Join(linkDir, name)); err != nil {
+			t.Fatalf("symlink %s: %v", name, err)
+		}
+		named = append(named, target)
+	}
+	return named, gitFixture{
+		Match:      []string{"worktree", "remove"},
+		RemovePath: tracked,
+		Stderr:     "error: failed to delete '" + worktreeDir + "': Directory not empty\n",
+		Exit:       255,
+	}
+}
+
+// chmodUntilCleanup sets DIR's mode to MODE and restores 0o755 when the test
+// ends, before its temporary directories are removed.
+func chmodUntilCleanup(t *testing.T, dir string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(dir, mode); err != nil {
+		t.Fatalf("chmod %s: %v", dir, err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0o755); err != nil {
+			t.Errorf("restore the mode of %s: %v", dir, err)
+		}
+	})
+}
+
+func TestRemoveCleanWorktreeFinishesATreeWhoseOnlySurvivorsAreLogLinks(t *testing.T) {
+	// Arrange: another process's log sink re-made its links while git emptied
+	// the tree (2026-11-29, a successor daemon adopting the workspace at a
+	// handover), so git ends "Directory not empty".
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	targets, removal := logLinkSurvivor(t, worktreeDir)
+	fake := newFakeGit(t, removal, ok("", "worktree", "prune"))
+	const operation = "daemon.gitclient.remove_clean_worktree"
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("RemoveCleanWorktree = %v, want the removal to hold", err)
+	}
+	if present, _ := pathPresent(worktreeDir); present {
+		t.Fatal("the tree is still present")
+	}
+	for _, target := range targets {
+		if _, err := os.Stat(target); err != nil {
+			t.Fatalf("the link's target %s went with it: %v", target, err)
+		}
+	}
+	fake.assertSubject(1, "worktree", "prune")
+	info, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{
+		Level: "info", Operation: operation,
+		Message: "a runtime re-made its log links while git removed the tree; the links were removed and the removal holds",
+	})
+	if !found || info.Context["log_links"] != 2 || info.Context["worktree_dir"] != worktreeDir || info.Context["force"] != false ||
+		!strings.Contains(fmt.Sprint(info.Context["cause"]), "Directory not empty") {
+		t.Fatalf("INFO record = %+v (found %v), want log_links 2, the tree, force false and git's failure", info.Context, found)
+	}
+	if r, found := recordFor(surfaces.records(), "error", operation); found {
+		t.Fatalf("an ERROR was recorded: %q", r.Message)
+	}
+}
+
+func TestRemoveWorktreeFinishesAnAsideTreeWhoseOnlySurvivorsAreLogLinks(t *testing.T) {
+	// Arrange: the forced removal's postcondition is the same one.
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	aside := asideDir(worktreeDir)
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	removal.RemovePath = filepath.Join(aside, "tracked.txt")
+	newFakeGit(t, movedAside(worktreeDir), removal, ok("", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	if present, _ := pathPresent(aside); err != nil || present {
+		t.Fatalf("RemoveWorktree = %v, aside present = %v; want the aside tree removed", err, present)
+	}
+	info, found := recordFor(surfaces.records(), "info", "daemon.gitclient.remove_worktree")
+	if !found || info.Context["log_links"] != 2 || info.Context["force"] != true {
+		t.Fatalf("INFO record = %+v (found %v), want log_links 2 and force true", info.Context, found)
+	}
+}
+
+func TestRemoveCleanWorktreeKeepsATreeThatSurvivesWithOtherContent(t *testing.T) {
+	// Arrange: beside the links, the survivor holds a file nobody re-made.
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	kept := filepath.Join(worktreeDir, "notes.txt")
+	if err := os.WriteFile(kept, []byte("mine"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", kept, err)
+	}
+	newFakeGit(t, removal, ok("", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) || failure.ExitCode != 255 {
+		t.Fatalf("RemoveCleanWorktree = %v, want git's failure", err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatalf("the survivor's file is gone: %v", err)
+	}
+	if _, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{
+		Level: "error", Operation: "daemon.gitclient.remove_clean_worktree", Message: "the worktree survived `git worktree remove`",
+	}); !found {
+		t.Fatal("the survivor was not recorded at ERROR")
+	}
+}
+
+func TestRemoveCleanWorktreeKeepsALogLinkSurvivorItCannotRemove(t *testing.T) {
+	// Arrange: the links' directory is read-only, so they cannot be unlinked.
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o555)
+	fake := newFakeGit(t, removal, ok("", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) || !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("RemoveCleanWorktree = %v, want git's failure joined with the removal's", err)
+	}
+	if present, _ := pathPresent(worktreeDir); !present {
+		t.Fatal("the tree is gone, want it kept")
+	}
+	fake.assertSubject(1, "worktree", "prune")
+	if _, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{
+		Level: "error", Operation: "daemon.gitclient.remove_clean_worktree",
+		Message: "the worktree git failed to remove holds only log links, and they could not be removed",
+	}); !found {
+		t.Fatal("the failed removal of the links was not recorded at ERROR")
+	}
+}
+
+func TestRemoveCleanWorktreeJoinsAFailedPruneToAFailedLinkRemoval(t *testing.T) {
+	// Arrange: the links cannot be removed, and the prune after them fails.
+	git, _ := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o555)
+	newFakeGit(t, removal, fails(128, "fatal: prune refused\n", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), "prune refused") {
+		t.Fatalf("RemoveCleanWorktree = %v, want the link removal's failure and the prune's", err)
+	}
+}
+
+func TestRemoveCleanWorktreeKeepsASurvivorWhoseShapeCannotBeJudged(t *testing.T) {
+	// Arrange: the links' directory cannot be listed.
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	chmodUntilCleanup(t, filepath.Join(worktreeDir, ".claude", "emacs"), 0o000)
+	newFakeGit(t, removal, ok("", "worktree", "prune"))
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) || !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("RemoveCleanWorktree = %v, want git's failure joined with the judgment's", err)
+	}
+	if present, _ := pathPresent(worktreeDir); !present {
+		t.Fatal("the tree is gone, want it kept")
+	}
+	if _, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{
+		Level: "error", Operation: "daemon.gitclient.remove_clean_worktree",
+		Message: "could not tell whether the worktree git failed to remove holds only log links; it is kept",
+	}); !found {
+		t.Fatal("the failed judgment was not recorded at ERROR")
+	}
+}
+
+func TestRemoveCleanWorktreeReportsATreeReMadeAfterItsLinksWereRemoved(t *testing.T) {
+	// Arrange: a sink re-makes the log directory once more, after the links
+	// were removed and before the postcondition looks.
+	git, surfaces := newTestClient(t)
+	worktreeDir := existingDir(t, "wt")
+	_, removal := logLinkSurvivor(t, worktreeDir)
+	newFakeGit(t, removal, gitFixture{Match: []string{"worktree", "prune"}, MakeDir: filepath.Join(worktreeDir, ".claude", "emacs")})
+	const operation = "daemon.gitclient.remove_clean_worktree"
+
+	// Act.
+	err := git.RemoveCleanWorktree(context.Background(), "/repo", worktreeDir)
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) {
+		t.Fatalf("RemoveCleanWorktree = %v, want git's failure", err)
+	}
+	if _, found := dlog.FindRecord(surfaces.records(), dlog.RecordQuery{
+		Level: "error", Operation: operation, Message: "the worktree survived `git worktree remove`",
+	}); !found {
+		t.Fatal("the survivor was not recorded at ERROR")
+	}
+	if r, found := recordFor(surfaces.records(), "info", operation); found {
+		t.Fatalf("the removal was recorded as holding: %q", r.Message)
 	}
 }
 
