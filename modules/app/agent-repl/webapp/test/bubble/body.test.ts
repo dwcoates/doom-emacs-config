@@ -3,7 +3,7 @@
  * body — the one bubble body: the custom element that knows when it joins the
  * document, the cap measurement a metaprompt tree wraps to, and its refusals.
  */
-import { columnMeasure } from "../../src/metaprompt-tree.js";
+import { columnMeasure, visibleWidth } from "../../src/metaprompt-tree.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BODY_INVARIANT,
@@ -11,6 +11,8 @@ import {
   MARKDOWN_SLOT_ATTRIBUTE,
   addSlotMark,
   isMarkdownSlot,
+  measureSlotPiecesMarked,
+  repaintSlot,
   offerShellRuns,
   requireMarkdownSlot,
   TREE_WIDTH_UNMEASURABLE,
@@ -333,6 +335,18 @@ describe("the measure a tree wraps by", () => {
     document.documentElement.style.removeProperty(FEED_TEXT_SCALE_PROPERTY);
     // Assert
     expect(scales).toEqual(["1.3"]);
+  });
+
+  it("measures each piece as its piece mark draws it", () => {
+    // Arrange — the mark draws every piece's text twice.
+    const body = stageBody();
+    const doubled = (probe: HTMLElement): void => {
+      for (const span of probe.querySelectorAll(".mp-content")) span.innerHTML += span.innerHTML;
+    };
+    // Act
+    const widths = treeMeasure(body, 742, 742, doubled).widths([{ kind: "text", html: "ab" }]);
+    // Assert — 8px a staged column, four columns drawn.
+    expect(widths).toEqual([32]);
   });
 
   it("answers no width for a piece with no text", () => {
@@ -1182,6 +1196,109 @@ describe("addSlotMark", () => {
     // Assert
     const record = await forwardedRecord(capture, BODY_INVARIANT);
     expect([record.level.case, record.context?.slot]).toEqual(["error", "not-a-slot"]);
+  });
+});
+
+/**
+ * A piece mark widens what it marks after the wrap, as a workspace mention
+ * drawn in place of a smaller code span does, so the wrap must fit each line
+ * at the widths the mark draws.
+ */
+describe("measureSlotPiecesMarked", () => {
+  const staged = useTreeLayout();
+  /** A branch whose code span opens a run of short words far past the budget. */
+  const CODE_TREE = ["1 🌳 Root", `└── 1.1 \`ws\` ${"aa ".repeat(40).trimEnd()}`].join("\n");
+  /** The columns the mark adds to every code span it draws. */
+  const WIDENING = 10;
+  /** Draw every code span WIDENING columns wider, as the mark would. */
+  const widenCode = (rendered: HTMLElement): void => {
+    for (const code of rendered.querySelectorAll("code")) code.textContent = `${code.textContent ?? ""}${"x".repeat(WIDENING)}`;
+  };
+
+  /** A response bubble whose one slot holds PROSE, its pieces measured by MARK unless none, mounted unless it repaints PREVIOUS. */
+  function marked(prose: string, mark: ((rendered: HTMLElement) => void) | null, previous?: HTMLElement): { bubble: HTMLElement; slot: HTMLElement } {
+    const slot = markdownSlot("prose", servedProse(prose));
+    if (mark !== null) measureSlotPiecesMarked(slot, mark);
+    const { bubble } = drawBubble({ role: "response", variant: "response", content: [slot], capLines: "feed" }, previous);
+    if (previous === undefined) mount(bubble);
+    return { bubble, slot: bubble.querySelector<HTMLElement>(".prose") ?? slot };
+  }
+
+  /** The drawn width, in columns, of the branch line holding the code span. */
+  const codeLineCols = (slot: HTMLElement): number => {
+    const line = [...slot.querySelectorAll(".mp-line")].find((l) => l.querySelector("code") !== null);
+    if (line === undefined) throw new Error("no drawn line holds the code span");
+    return visibleWidth(line.textContent ?? "");
+  };
+
+  it("fills the code span's line to the budget when the slot has no piece mark", () => {
+    // Act
+    const { slot } = marked(CODE_TREE, null);
+    // Assert
+    expect(codeLineCols(slot)).toBeGreaterThan(stagedCols(staged.layout) - WIDENING);
+  });
+
+  it("fits a line at the widths its piece mark draws", () => {
+    // Act
+    const { slot } = marked(CODE_TREE, widenCode);
+    // Assert
+    expect(codeLineCols(slot)).toBeLessThanOrEqual(stagedCols(staged.layout) - WIDENING);
+  });
+
+  it("keeps the piece mark across a repaint of the same slot", () => {
+    // Arrange
+    const { bubble } = marked(FITTING_TREE, widenCode);
+    // Act
+    const { slot } = marked(CODE_TREE, widenCode, bubble);
+    // Assert
+    expect(codeLineCols(slot)).toBeLessThanOrEqual(stagedCols(staged.layout) - WIDENING);
+  });
+
+  it("drops the piece mark when the repainting slot carries none", () => {
+    // Arrange
+    const { bubble } = marked(CODE_TREE, widenCode);
+    // Act
+    const { slot } = marked(CODE_TREE, null, bubble);
+    // Assert
+    expect(codeLineCols(slot)).toBeGreaterThan(stagedCols(staged.layout) - WIDENING);
+  });
+
+  it("is refused on an element that is not a markdown slot, through the canonical logger", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const plain = document.createElement("div");
+    plain.className = "not-a-slot";
+    // Act
+    expect(() => measureSlotPiecesMarked(plain, widenCode)).toThrow(/bubble body invariant/);
+    // Assert
+    const record = await forwardedRecord(capture, BODY_INVARIANT);
+    expect(record).toMatchObject({ level: { case: "error" }, context: { slot: "not-a-slot" } });
+  });
+});
+
+describe("repaintSlot", () => {
+  it("paints the slot again, running its mark", () => {
+    // Arrange
+    let marks = 0;
+    const body = createBubbleBody();
+    document.body.append(body);
+    const [live] = paintBody(body, [markdownSlot("prose", plainProse("hi"), () => marks++)]);
+    // Act
+    repaintSlot(live as HTMLElement);
+    // Assert
+    expect(marks).toBe(2);
+  });
+
+  it("refuses a slot outside any bubble body, recording it through the canonical logger", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const slot = markdownSlot("loose", plainProse("hi"));
+    document.body.append(slot);
+    // Act
+    expect(() => repaintSlot(slot)).toThrow(/bubble body invariant/);
+    // Assert
+    const record = await forwardedRecord(capture, BODY_INVARIANT);
+    expect(record).toMatchObject({ level: { case: "error" }, context: { slot: "loose" } });
   });
 });
 
