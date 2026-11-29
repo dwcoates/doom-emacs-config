@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is what every GITHUB SUBSCRIPTION shares, whatever it follows (a
@@ -72,7 +73,7 @@ func (s *Store) owedGithubNotices(ctx context.Context, op string, t githubTables
 	var out []githubOwed
 	err := s.read(ctx, op, nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT subscriber, `+t.subject+`, turn_id, sentences, pending, status FROM live_`+t.notices+`
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT subscriber, `+t.subject+`, turn_id, sentences, pending, status FROM live_`+t.notices+`
 			WHERE pending != '[]' ORDER BY subscriber, `+t.subject,
 			func(row interface{ Scan(...any) error }) (githubOwed, error) {
 				var (
@@ -103,7 +104,7 @@ func (s *Store) recordGithubNoticeSubmitted(ctx context.Context, op string, t gi
 	fields := dlog.Context{"subscriber": string(subscriber), t.subject: subject, "turn": string(turn), "sentences": len(sentences), "took": took}
 	if len(sentences) == 0 {
 		err := fmt.Errorf("watcherstore: the untold %s notice of %s about %s says no change", t.noun, subscriber, subject)
-		s.log.With(withError(fields, err)).Error(op, "refused an untold {noun} notice that says no change", dlog.Context{"noun": t.noun})
+		s.log.With(dlog.WithCause(fields, err)).Error(op, "refused an untold {noun} notice that says no change", dlog.Context{"noun": t.noun})
 		return err
 	}
 	said, err := json.Marshal(sentences)
@@ -174,7 +175,7 @@ func appendOwedInTx(ctx context.Context, tx *sql.Tx, t githubTables, subscriber 
 // stretch at F.Since when none stands, and answers the subscribers whose
 // stretch this read began.
 func recordGithubReadFailureInTx(ctx context.Context, tx *sql.Tx, t githubTables, keyArgs []any, f PullRequestFailure) ([]WorkspaceID, error) {
-	began, err := listRows(ctx, tx, `SELECT subscriber FROM live_`+t.subscriptions+`
+	began, err := sqlrows.ListRows(ctx, tx, `SELECT subscriber FROM live_`+t.subscriptions+`
 		WHERE `+t.keyWhere()+` AND `+t.live+` AND failing_since IS NULL ORDER BY subscriber`,
 		func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
 			var id WorkspaceID
@@ -185,12 +186,12 @@ func recordGithubReadFailureInTx(ctx context.Context, tx *sql.Tx, t githubTables
 	}
 	var resets any
 	if !f.ResetsAt.IsZero() {
-		resets = nanos(f.ResetsAt)
+		resets = sqlrows.Nanos(f.ResetsAt)
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE `+t.subscriptions+` SET
 		  failing_since = COALESCE(failing_since, ?), failure_kind = ?, failure_detail = ?, failure_resets_at = ?
 		WHERE `+t.keyWhere()+` AND `+t.live,
-		append([]any{nanos(f.Since), string(f.Kind), f.Detail, resets}, keyArgs...)...)
+		append([]any{sqlrows.Nanos(f.Since), string(f.Kind), f.Detail, resets}, keyArgs...)...)
 	return began, err
 }
 
@@ -207,12 +208,12 @@ func scanGithubHealth(lastRead, failingSince sql.NullInt64, kind, detail sql.Nul
 		failing *PullRequestFailure
 	)
 	if lastRead.Valid {
-		read = fromNanos(lastRead.Int64)
+		read = sqlrows.FromNanos(lastRead.Int64)
 	}
 	if failingSince.Valid {
-		failing = &PullRequestFailure{Since: fromNanos(failingSince.Int64), Kind: PullRequestFailureKind(kind.String), Detail: detail.String}
+		failing = &PullRequestFailure{Since: sqlrows.FromNanos(failingSince.Int64), Kind: PullRequestFailureKind(kind.String), Detail: detail.String}
 		if resetsAt.Valid {
-			failing.ResetsAt = fromNanos(resetsAt.Int64)
+			failing.ResetsAt = sqlrows.FromNanos(resetsAt.Int64)
 		}
 	}
 	return read, failing

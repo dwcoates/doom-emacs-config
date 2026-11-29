@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -44,7 +45,7 @@ func (s *Store) LinkedPullRequests(ctx context.Context) ([]PullRequestKey, error
 	var out []PullRequestKey
 	err := s.read(ctx, "watcher.store.linked_pull_requests", nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT DISTINCT l.pr_owner, l.pr_repo, l.pr_number FROM daemon.workspace_links AS l
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT DISTINCT l.pr_owner, l.pr_repo, l.pr_number FROM daemon.workspace_links AS l
 			JOIN daemon.workspaces AS w ON w.id = l.workspace_id
 			LEFT JOIN pull_request_states AS p ON p.owner = l.pr_owner AND p.repo = l.pr_repo AND p.number = l.pr_number
 			WHERE l.pr_number IS NOT NULL AND w.closed = 0 AND (p.state IS NULL OR p.state <> 'merged')
@@ -68,7 +69,7 @@ func (s *Store) RecordPullRequestState(ctx context.Context, pr PullRequestKey, s
 	fields := dlog.Context{"pull_request": pr.String(), "state": string(state)}
 	if !pr.Valid() || !state.Valid() {
 		err := fmt.Errorf("watcherstore: record the state %q of pull request %s", state, pr)
-		s.log.Error(op, "refused a pull request state its caller should never have recorded", withError(fields, err))
+		s.log.Error(op, "refused a pull request state its caller should never have recorded", dlog.WithCause(fields, err))
 		return nil, err
 	}
 	var changed []WorkspaceID
@@ -82,13 +83,13 @@ func (s *Store) RecordPullRequestState(ctx context.Context, pr PullRequestKey, s
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO pull_request_states (owner, repo, number, state, read_at) VALUES (?, ?, ?, ?, ?)
 			 ON CONFLICT(owner, repo, number) DO UPDATE SET state = excluded.state, read_at = excluded.read_at`,
-			pr.Owner, pr.Repo, pr.Number, string(state), nanos(at)); err != nil {
+			pr.Owner, pr.Repo, pr.Number, string(state), sqlrows.Nanos(at)); err != nil {
 			return err
 		}
 		if was == string(state) {
 			return nil
 		}
-		changed, err = listRows(ctx, tx, `SELECT DISTINCT l.workspace_id FROM daemon.workspace_links AS l
+		changed, err = sqlrows.ListRows(ctx, tx, `SELECT DISTINCT l.workspace_id FROM daemon.workspace_links AS l
 			JOIN daemon.workspaces AS w ON w.id = l.workspace_id
 			WHERE l.pr_owner = ? AND l.pr_repo = ? AND l.pr_number = ? AND w.closed = 0 ORDER BY l.workspace_id`,
 			func(row interface{ Scan(...any) error }) (WorkspaceID, error) {

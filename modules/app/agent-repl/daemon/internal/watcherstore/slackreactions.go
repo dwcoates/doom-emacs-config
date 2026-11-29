@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -115,7 +116,7 @@ func (s *Store) SlackReactionSettings(ctx context.Context) (SlackReactionSetting
 // settingsQuerier is what reactionSettings reads through: the store's
 // connection or a write's transaction.
 type settingsQuerier interface {
-	querier
+	sqlrows.Querier
 	rowQuerier
 }
 
@@ -135,14 +136,14 @@ func reactionSettings(ctx context.Context, q settingsQuerier) (SlackReactionSett
 	}
 	out.WatchUser, out.RepoID = user.String, rep.String
 	if at.Valid {
-		t := fromNanos(at.Int64)
+		t := sqlrows.FromNanos(at.Int64)
 		out.BaselinedAt = &t
 	}
 	if searched.Valid {
-		t := fromNanos(searched.Int64)
+		t := sqlrows.FromNanos(searched.Int64)
 		out.SearchedThrough = &t
 	}
-	out.Bindings, err = listRows(ctx, q, `SELECT emoji, thread, mode, one_shot, priority FROM slack_reaction_bindings ORDER BY emoji`,
+	out.Bindings, err = sqlrows.ListRows(ctx, q, `SELECT emoji, thread, mode, one_shot, priority FROM slack_reaction_bindings ORDER BY emoji`,
 		func(row interface{ Scan(...any) error }) (SlackReactionBinding, error) {
 			var (
 				b        SlackReactionBinding
@@ -215,7 +216,7 @@ func (s *Store) BindSlackReaction(ctx context.Context, b SlackReactionBinding) (
 	fields := dlog.Context{"emoji": b.Emoji, "thread": string(b.Thread), "mode": string(b.Mode), "one_shot": b.OneShot}
 	if !b.valid() {
 		err := fmt.Errorf("watcherstore: a binding of %q names thread %q and mode %q", b.Emoji, b.Thread, b.Mode)
-		s.log.Error(op, "refused a binding its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a binding its caller should never have made", dlog.WithCause(fields, err))
 		return SlackReactionSettings{}, err
 	}
 	var priority any
@@ -246,7 +247,7 @@ func (s *Store) UnbindSlackReaction(ctx context.Context, emoji string) (SlackRea
 		if err != nil {
 			return err
 		}
-		if removed, err := touchedRow(res); err != nil {
+		if removed, err := sqlrows.TouchedRow(res); err != nil {
 			return err
 		} else if !removed {
 			return ErrNotFound
@@ -273,11 +274,11 @@ func (s *Store) MarkSlackReactionFired(ctx context.Context, t SlackReactionTrigg
 	var fresh bool
 	err := s.write(ctx, op, dlog.Context{"dispatch_id": t.DispatchID, "channel": t.Channel, "ts": t.TS, "emoji": t.Emoji}, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO slack_reaction_fired (dispatch_id, channel, ts, emoji, fired_at, baseline) VALUES (?, ?, ?, ?, ?, 0)
-			ON CONFLICT(dispatch_id) DO NOTHING`, t.DispatchID, t.Channel, t.TS, t.Emoji, nanos(at))
+			ON CONFLICT(dispatch_id) DO NOTHING`, t.DispatchID, t.Channel, t.TS, t.Emoji, sqlrows.Nanos(at))
 		if err != nil {
 			return err
 		}
-		fresh, err = touchedRow(res)
+		fresh, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return fresh, err
@@ -290,12 +291,12 @@ func (s *Store) RecordSlackReactionBaseline(ctx context.Context, standing []Slac
 	return s.write(ctx, op, dlog.Context{"standing": len(standing)}, func(ctx context.Context, tx *sql.Tx) error {
 		for _, t := range standing {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO slack_reaction_fired (dispatch_id, channel, ts, emoji, fired_at, baseline) VALUES (?, ?, ?, ?, ?, 1)
-				ON CONFLICT(dispatch_id) DO NOTHING`, t.DispatchID, t.Channel, t.TS, t.Emoji, nanos(at)); err != nil {
+				ON CONFLICT(dispatch_id) DO NOTHING`, t.DispatchID, t.Channel, t.TS, t.Emoji, sqlrows.Nanos(at)); err != nil {
 				return err
 			}
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO slack_reaction_settings (id, baselined_at) VALUES (1, ?)
-			ON CONFLICT(id) DO UPDATE SET baselined_at = excluded.baselined_at`, nanos(at))
+			ON CONFLICT(id) DO UPDATE SET baselined_at = excluded.baselined_at`, sqlrows.Nanos(at))
 		return err
 	})
 }
@@ -307,7 +308,7 @@ func (s *Store) RecordSlackReactionSearch(ctx context.Context, at time.Time) err
 	const op = "watcher.store.record_slack_reaction_search"
 	return s.write(ctx, op, dlog.Context{"searched_through": at.UTC().Format(time.RFC3339Nano)}, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO slack_reaction_settings (id, searched_through) VALUES (1, ?)
-			ON CONFLICT(id) DO UPDATE SET searched_through = excluded.searched_through`, nanos(at))
+			ON CONFLICT(id) DO UPDATE SET searched_through = excluded.searched_through`, sqlrows.Nanos(at))
 		return err
 	})
 }

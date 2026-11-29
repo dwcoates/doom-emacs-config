@@ -11,6 +11,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/slacklink"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -163,12 +164,12 @@ func scanSlackThread(row interface{ Scan(...any) error }) (SlackThreadSubscripti
 		&sub.CursorTS, &sub.PostsMade, &failing, &detail, &sub.UntoldTurn, &untoldJS, &sub.Pending); err != nil {
 		return SlackThreadSubscription{}, err
 	}
-	sub.Mode, sub.Origin, sub.Source, sub.SubscribedAt = SlackThreadMode(mode), SlackThreadOrigin(origin), SlackThreadSource(source), fromNanos(at)
+	sub.Mode, sub.Origin, sub.Source, sub.SubscribedAt = SlackThreadMode(mode), SlackThreadOrigin(origin), SlackThreadSource(source), sqlrows.FromNanos(at)
 	if !sub.Mode.Valid() || !sub.Origin.Valid() || !sub.Source.Valid() {
 		return SlackThreadSubscription{}, fmt.Errorf("watcherstore: the subscription of %s to %s stores mode %q, origin %q and source %q", sub.Subscriber, sub.Thread, mode, origin, source)
 	}
 	if failing.Valid {
-		since := fromNanos(failing.Int64)
+		since := sqlrows.FromNanos(failing.Int64)
 		sub.FailingSince, sub.FailureDetail = &since, detail.String
 	}
 	if err := json.Unmarshal([]byte(untoldJS), &sub.UntoldMessages); err != nil {
@@ -190,7 +191,7 @@ func (s *Store) SubscribeSlackThread(ctx context.Context, sub SlackThreadSubscri
 		(sub.Source == SlackThreadSourceThreadPoll) != (sub.CursorTS != "") {
 		err := fmt.Errorf("watcherstore: a Slack-thread subscription of %s to %s names mode %q, origin %q, source %q, timestamp cursor %q and url %q",
 			sub.Subscriber, sub.Thread, sub.Mode, sub.Origin, sub.Source, sub.CursorTS, sub.URL)
-		s.log.Error(op, "refused a Slack-thread subscription its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a Slack-thread subscription its caller should never have made", dlog.WithCause(fields, err))
 		return "", false, err
 	}
 	var (
@@ -211,7 +212,7 @@ func (s *Store) SubscribeSlackThread(ctx context.Context, sub SlackThreadSubscri
 		case errors.Is(err, sql.ErrNoRows):
 			_, err = tx.ExecContext(ctx,
 				`INSERT INTO slack_thread_subscriptions (subscriber, subscriber_life, channel, thread_ts, thread_url, mode, origin, subscribed_at, source, cursor_seq, cursor_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				sub.Subscriber, sub.Life, sub.Thread.Channel, sub.Thread.ThreadTS, sub.URL, string(sub.Mode), string(sub.Origin), nanos(sub.SubscribedAt), string(sub.Source), sub.Cursor, sub.CursorTS)
+				sub.Subscriber, sub.Life, sub.Thread.Channel, sub.Thread.ThreadTS, sub.URL, string(sub.Mode), string(sub.Origin), sqlrows.Nanos(sub.SubscribedAt), string(sub.Source), sub.Cursor, sub.CursorTS)
 			return err
 		case err != nil:
 			return err
@@ -232,7 +233,7 @@ func (s *Store) SetSlackThreadMode(ctx context.Context, subscriber WorkspaceID, 
 	fields := dlog.Context{"subscriber": string(subscriber), "thread": thread.String(), "mode": string(mode), "reset_posts": resetPosts}
 	if !mode.Valid() {
 		err := fmt.Errorf("watcherstore: mode %q is no Slack-thread mode", mode)
-		s.log.Error(op, "refused a mode its caller should never have named", withError(fields, err))
+		s.log.Error(op, "refused a mode its caller should never have named", dlog.WithCause(fields, err))
 		return "", err
 	}
 	var previous SlackThreadMode
@@ -268,7 +269,7 @@ func (s *Store) UnsubscribeSlackThread(ctx context.Context, subscriber Workspace
 		if err != nil {
 			return err
 		}
-		if ended, err = touchedRow(res); err != nil {
+		if ended, err = sqlrows.TouchedRow(res); err != nil {
 			return err
 		}
 		for _, table := range []string{"slack_thread_pending", "slack_thread_posts"} {
@@ -288,7 +289,7 @@ func (s *Store) SlackThreadSubscriptions(ctx context.Context) ([]SlackThreadSubs
 	var out []SlackThreadSubscription
 	err := s.read(ctx, "watcher.store.slack_thread_subscriptions", nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+slackThreadColumns+` FROM live_slack_thread_subscriptions s ORDER BY s.subscriber, s.channel, s.thread_ts`, scanSlackThread)
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+slackThreadColumns+` FROM live_slack_thread_subscriptions s ORDER BY s.subscriber, s.channel, s.thread_ts`, scanSlackThread)
 		return err
 	})
 	return out, err
@@ -308,8 +309,8 @@ func (s *Store) WorkspaceSlackThreadSubscriptions(ctx context.Context, subscribe
 
 // slackThreadsOf reads every subscription SUBSCRIBER holds through Q, by
 // channel and thread.
-func slackThreadsOf(ctx context.Context, q querier, subscriber WorkspaceID) ([]SlackThreadSubscription, error) {
-	return listRows(ctx, q, `SELECT `+slackThreadColumns+` FROM live_slack_thread_subscriptions s WHERE s.subscriber = ? ORDER BY s.channel, s.thread_ts`,
+func slackThreadsOf(ctx context.Context, q sqlrows.Querier, subscriber WorkspaceID) ([]SlackThreadSubscription, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT `+slackThreadColumns+` FROM live_slack_thread_subscriptions s WHERE s.subscriber = ? ORDER BY s.channel, s.thread_ts`,
 		scanSlackThread, subscriber)
 }
 
@@ -320,7 +321,7 @@ func (s *Store) ReserveSlackThreadPost(ctx context.Context, subscriber Workspace
 	fields := dlog.Context{"subscriber": string(subscriber), "thread": thread.String(), "nonce": nonce}
 	if nonce == "" {
 		err := errors.New("watcherstore: a Slack post reserved with no nonce")
-		s.log.Error(op, "refused a post reservation its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a post reservation its caller should never have made", dlog.WithCause(fields, err))
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
@@ -328,7 +329,7 @@ func (s *Store) ReserveSlackThreadPost(ctx context.Context, subscriber Workspace
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO slack_thread_posts (subscriber, channel, thread_ts, nonce, reserved_at) VALUES (?, ?, ?, ?, ?)`,
-			subscriber, thread.Channel, thread.ThreadTS, nonce, nanos(at))
+			subscriber, thread.Channel, thread.ThreadTS, nonce, sqlrows.Nanos(at))
 		return err
 	})
 }
@@ -347,7 +348,7 @@ func (s *Store) RecordSlackThreadPost(ctx context.Context, subscriber WorkspaceI
 			if err != nil {
 				return err
 			}
-			if touched, err := touchedRow(res); err != nil || !touched {
+			if touched, err := sqlrows.TouchedRow(res); err != nil || !touched {
 				if err == nil {
 					err = ErrNotFound
 				}
@@ -376,8 +377,8 @@ func (s *Store) SlackThreadPostNonces(ctx context.Context, subscriber WorkspaceI
 	return out, err
 }
 
-func nonces(ctx context.Context, q querier, subscriber WorkspaceID, thread SlackThreadKey) ([]string, error) {
-	return listRows(ctx, q, `SELECT nonce FROM slack_thread_posts WHERE subscriber = ? AND channel = ? AND thread_ts = ? ORDER BY nonce`,
+func nonces(ctx context.Context, q sqlrows.Querier, subscriber WorkspaceID, thread SlackThreadKey) ([]string, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT nonce FROM slack_thread_posts WHERE subscriber = ? AND channel = ? AND thread_ts = ? ORDER BY nonce`,
 		func(row interface{ Scan(...any) error }) (string, error) {
 			var n string
 			return n, row.Scan(&n)
@@ -418,7 +419,7 @@ func (s *Store) RecordSlackThreadMessages(ctx context.Context, r SlackThreadRead
 			if err != nil {
 				return err
 			}
-			if live, err := touchedRow(res); err != nil || !live {
+			if live, err := sqlrows.TouchedRow(res); err != nil || !live {
 				return err
 			}
 			own, err := nonces(ctx, tx, r.Subscriber, r.Thread)
@@ -430,11 +431,11 @@ func (s *Store) RecordSlackThreadMessages(ctx context.Context, r SlackThreadRead
 					continue
 				}
 				res, err := tx.ExecContext(ctx, `INSERT INTO slack_thread_pending (subscriber, channel, thread_ts, ts, author, text, urgent, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-					ON CONFLICT DO NOTHING`, r.Subscriber, r.Thread.Channel, r.Thread.ThreadTS, m.TS, m.Author, m.Text, m.Urgent, nanos(m.ReceivedAt))
+					ON CONFLICT DO NOTHING`, r.Subscriber, r.Thread.Channel, r.Thread.ThreadTS, m.TS, m.Author, m.Text, m.Urgent, sqlrows.Nanos(m.ReceivedAt))
 				if err != nil {
 					return err
 				}
-				if inserted, err := touchedRow(res); err != nil {
+				if inserted, err := sqlrows.TouchedRow(res); err != nil {
 					return err
 				} else if inserted {
 					stored = append(stored, m)
@@ -475,11 +476,11 @@ func (s *Store) RecordSlackThreadStreamFailure(ctx context.Context, subscriber W
 	var began bool
 	err := s.write(ctx, op, dlog.Context{"subscriber": string(subscriber), "thread": thread.String()}, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE slack_thread_subscriptions SET failing_since = ?, failure_detail = ?
-			WHERE subscriber = ? AND channel = ? AND thread_ts = ? AND failing_since IS NULL`, nanos(at), detail, subscriber, thread.Channel, thread.ThreadTS)
+			WHERE subscriber = ? AND channel = ? AND thread_ts = ? AND failing_since IS NULL`, sqlrows.Nanos(at), detail, subscriber, thread.Channel, thread.ThreadTS)
 		if err != nil {
 			return err
 		}
-		if began, err = touchedRow(res); err != nil || began {
+		if began, err = sqlrows.TouchedRow(res); err != nil || began {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE slack_thread_subscriptions SET failure_detail = ? WHERE subscriber = ? AND channel = ? AND thread_ts = ?`,
@@ -495,7 +496,7 @@ func (s *Store) SlackThreadPending(ctx context.Context, subscriber WorkspaceID, 
 	var out []SlackThreadMessage
 	err := s.read(ctx, "watcher.store.slack_thread_pending", dlog.Context{"subscriber": string(subscriber), "thread": thread.String()}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT ts, author, text, urgent, received_at FROM slack_thread_pending
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT ts, author, text, urgent, received_at FROM slack_thread_pending
 			WHERE subscriber = ? AND channel = ? AND thread_ts = ? ORDER BY received_at, ts`,
 			func(row interface{ Scan(...any) error }) (SlackThreadMessage, error) {
 				var (
@@ -503,7 +504,7 @@ func (s *Store) SlackThreadPending(ctx context.Context, subscriber WorkspaceID, 
 					at int64
 				)
 				err := row.Scan(&m.TS, &m.Author, &m.Text, &m.Urgent, &at)
-				m.ReceivedAt = fromNanos(at)
+				m.ReceivedAt = sqlrows.FromNanos(at)
 				return m, err
 			}, subscriber, thread.Channel, thread.ThreadTS)
 		return err
@@ -573,7 +574,7 @@ func dropDeadSlackThreadInTx(ctx context.Context, tx *sql.Tx, subscriber Workspa
 	if err != nil {
 		return err
 	}
-	if dropped, err := touchedRow(res); err != nil || !dropped {
+	if dropped, err := sqlrows.TouchedRow(res); err != nil || !dropped {
 		return err
 	}
 	for _, table := range []string{"slack_thread_pending", "slack_thread_posts"} {

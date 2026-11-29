@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE DERIVED FOLLOWS (watcher.v1.ReconcileFollows). Two kinds of
@@ -104,7 +105,7 @@ func scanFollowChange(row interface{ Scan(...any) error }) (FollowChange, error)
 func endUnownedInTx(ctx context.Context, tx *sql.Tx) ([]FollowChange, error) {
 	const unowned = `origin = 'owned_link' AND NOT EXISTS (SELECT 1 FROM daemon.pull_request_owners AS o
 		WHERE o.workspace_id = s.subscriber AND o.owner = s.owner AND o.repo = s.repo AND o.number = s.number)`
-	ended, err := listRows(ctx, tx, `SELECT subscriber, owner, repo, number FROM live_pull_request_subscriptions AS s WHERE `+unowned+`
+	ended, err := sqlrows.ListRows(ctx, tx, `SELECT subscriber, owner, repo, number FROM live_pull_request_subscriptions AS s WHERE `+unowned+`
 		ORDER BY subscriber, owner, repo, number`, scanFollowChange)
 	if err != nil {
 		return nil, err
@@ -121,7 +122,7 @@ func endUnownedInTx(ctx context.Context, tx *sql.Tx) ([]FollowChange, error) {
 // followed-workspace follow it holds becomes the owned one, asking for every
 // event, and an owner holding none takes one, anchored at its next read.
 func takeOwnedInTx(ctx context.Context, tx *sql.Tx, now time.Time, told string) ([]FollowChange, error) {
-	owed, err := listRows(ctx, tx, `SELECT o.workspace_id, o.owner, o.repo, o.number FROM daemon.pull_request_owners AS o
+	owed, err := sqlrows.ListRows(ctx, tx, `SELECT o.workspace_id, o.owner, o.repo, o.number FROM daemon.pull_request_owners AS o
 		JOIN daemon.workspaces AS w ON w.id = o.workspace_id AND w.closed = 0
 		WHERE NOT EXISTS (SELECT 1 FROM live_pull_request_subscriptions AS s
 			WHERE s.subscriber = o.workspace_id AND s.owner = o.owner AND s.repo = o.repo AND s.number = o.number AND s.origin = 'owned_link')
@@ -141,7 +142,7 @@ func takeOwnedInTx(ctx context.Context, tx *sql.Tx, now time.Time, told string) 
 		if err != nil {
 			return nil, err
 		}
-		if promoted, err := touchedRow(res); err != nil || promoted {
+		if promoted, err := sqlrows.TouchedRow(res); err != nil || promoted {
 			if err != nil {
 				return nil, err
 			}
@@ -158,7 +159,7 @@ func takeOwnedInTx(ctx context.Context, tx *sql.Tx, now time.Time, told string) 
 // takeFollowedInTx subscribes every open follower, once, to the merge of each
 // pull request its followed workspace owns and still follows open.
 func takeFollowedInTx(ctx context.Context, tx *sql.Tx, now time.Time) ([]FollowChange, error) {
-	owed, err := listRows(ctx, tx, `SELECT f.subscriber, o.owner, o.repo, o.number FROM daemon.workspace_subscriptions AS f
+	owed, err := sqlrows.ListRows(ctx, tx, `SELECT f.subscriber, o.owner, o.repo, o.number FROM daemon.workspace_subscriptions AS f
 		JOIN daemon.workspaces AS w ON w.id = f.subscriber AND w.closed = 0
 		JOIN daemon.pull_request_owners AS o ON o.workspace_id = f.followed
 		JOIN live_pull_request_subscriptions AS p ON p.subscriber = o.workspace_id AND p.owner = o.owner AND p.repo = o.repo AND p.number = o.number
@@ -180,7 +181,7 @@ func takeFollowedInTx(ctx context.Context, tx *sql.Tx, now time.Time) ([]FollowC
 			return nil, err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO main.followed_pull_request_takes (subscriber, subscriber_life, owner, repo, number, taken_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			c.Subscriber, life, c.PullRequest.Owner, c.PullRequest.Repo, c.PullRequest.Number, nanos(now)); err != nil {
+			c.Subscriber, life, c.PullRequest.Owner, c.PullRequest.Repo, c.PullRequest.Number, sqlrows.Nanos(now)); err != nil {
 			return nil, err
 		}
 		inserted, err := insertPullRequestSubscriptionIfAbsentInTx(ctx, tx, PullRequestSubscription{Subscriber: c.Subscriber, Life: life, PullRequest: c.PullRequest,

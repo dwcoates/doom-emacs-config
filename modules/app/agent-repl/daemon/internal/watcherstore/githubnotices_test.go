@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 func TestKeyWhereMatchesEveryKeyColumn(t *testing.T) {
@@ -24,7 +25,7 @@ func TestKeyWhereMatchesEveryKeyColumn(t *testing.T) {
 // columnsOf answers TABLE's columns in a fresh store.
 func columnsOf(t *testing.T, s *rig, table string) map[string]bool {
 	t.Helper()
-	names, err := listRows(context.Background(), s.q(context.Background()), `SELECT name FROM pragma_table_info(?)`,
+	names, err := sqlrows.ListRows(context.Background(), s.q(context.Background()), `SELECT name FROM pragma_table_info(?)`,
 		func(row interface{ Scan(...any) error }) (string, error) {
 			var name string
 			return name, row.Scan(&name)
@@ -150,9 +151,9 @@ func TestScanGithubHealth(t *testing.T) {
 		wantFailing *PullRequestFailure
 	}{
 		{name: "never read and never failing"},
-		{name: "read and healthy", lastRead: sql.NullInt64{Int64: nanos(at), Valid: true}, wantRead: at},
-		{name: "failing on a spent rate limit", since: sql.NullInt64{Int64: nanos(at), Valid: true}, kind: sql.NullString{String: "rate_limited", Valid: true},
-			resets:      sql.NullInt64{Int64: nanos(at.Add(time.Hour)), Valid: true},
+		{name: "read and healthy", lastRead: sql.NullInt64{Int64: sqlrows.Nanos(at), Valid: true}, wantRead: at},
+		{name: "failing on a spent rate limit", since: sql.NullInt64{Int64: sqlrows.Nanos(at), Valid: true}, kind: sql.NullString{String: "rate_limited", Valid: true},
+			resets:      sql.NullInt64{Int64: sqlrows.Nanos(at.Add(time.Hour)), Valid: true},
 			wantFailing: &PullRequestFailure{Since: at, Kind: PullRequestFailureRateLimited, ResetsAt: at.Add(time.Hour)}},
 	}
 	for _, tt := range tests {

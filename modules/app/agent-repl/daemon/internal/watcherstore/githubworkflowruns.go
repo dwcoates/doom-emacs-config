@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -70,7 +71,7 @@ func (s *Store) SubscribeGithubWorkflowRun(ctx context.Context, sub GithubWorkfl
 	fields := dlog.Context{"subscriber": string(sub.Subscriber), "workflow_run": sub.Run.String()}
 	if !sub.Run.Valid() || sub.LastRead.IsZero() {
 		err := fmt.Errorf("watcherstore: workflow-run subscription of %s to %s read at %v", sub.Subscriber, sub.Run, sub.LastRead)
-		s.log.Error(op, "refused a workflow-run subscription its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a workflow-run subscription its caller should never have made", dlog.WithCause(fields, err))
 		return false, err
 	}
 	var held bool
@@ -85,11 +86,11 @@ func (s *Store) SubscribeGithubWorkflowRun(ctx context.Context, sub GithubWorkfl
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO github_workflow_run_subscriptions (subscriber, subscriber_life, owner, repo, run_id, subscribed_at, last_read) VALUES (?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(subscriber, owner, repo, run_id) DO NOTHING`,
-			sub.Subscriber, sub.Life, sub.Run.Owner, sub.Run.Repo, int64(sub.Run.RunID), nanos(sub.SubscribedAt), nanos(sub.LastRead))
+			sub.Subscriber, sub.Life, sub.Run.Owner, sub.Run.Repo, int64(sub.Run.RunID), sqlrows.Nanos(sub.SubscribedAt), sqlrows.Nanos(sub.LastRead))
 		if err != nil {
 			return err
 		}
-		inserted, err := touchedRow(res)
+		inserted, err := sqlrows.TouchedRow(res)
 		held = !inserted
 		return err
 	})
@@ -121,7 +122,7 @@ func deleteGithubWorkflowRunSubscription(ctx context.Context, tx *sql.Tx, subscr
 	if err != nil {
 		return false, err
 	}
-	return touchedRow(res)
+	return sqlrows.TouchedRow(res)
 }
 
 // LiveGithubWorkflowRunSubscriptions loads every subscription: what the
@@ -130,7 +131,7 @@ func (s *Store) LiveGithubWorkflowRunSubscriptions(ctx context.Context) ([]Githu
 	var out []GithubWorkflowRunSubscription
 	err := s.read(ctx, "watcher.store.live_github_workflow_run_subscriptions", nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions ORDER BY owner, repo, run_id, subscriber`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions ORDER BY owner, repo, run_id, subscriber`,
 			scanGithubWorkflowRunSubscription)
 		return err
 	})
@@ -143,7 +144,7 @@ func (s *Store) WorkspaceGithubWorkflowRunSubscriptions(ctx context.Context, sub
 	var out []GithubWorkflowRunSubscription
 	err := s.read(ctx, "watcher.store.workspace_github_workflow_run_subscriptions", dlog.Context{"subscriber": string(subscriber)}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions WHERE subscriber = ? ORDER BY owner, repo, run_id`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions WHERE subscriber = ? ORDER BY owner, repo, run_id`,
 			scanGithubWorkflowRunSubscription, subscriber)
 		return err
 	})
@@ -158,12 +159,12 @@ func (s *Store) RecordGithubWorkflowRunRead(ctx context.Context, run GithubWorkf
 	fields := dlog.Context{"workflow_run": run.String()}
 	if readAt.IsZero() {
 		err := fmt.Errorf("watcherstore: a read of %s names no time", run)
-		s.log.Error(op, "refused a workflow-run read no read made", withError(fields, err))
+		s.log.Error(op, "refused a workflow-run read no read made", dlog.WithCause(fields, err))
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `UPDATE github_workflow_run_subscriptions SET `+healthyColumns+` WHERE owner = ? AND repo = ? AND run_id = ?`,
-			nanos(readAt), run.Owner, run.Repo, int64(run.RunID))
+			sqlrows.Nanos(readAt), run.Owner, run.Repo, int64(run.RunID))
 		return err
 	})
 }
@@ -197,7 +198,7 @@ func (s *Store) OweGithubWorkflowRunCompletion(ctx context.Context, c GithubWork
 	fields := dlog.Context{"subscriber": string(c.Subscriber), "workflow_run": c.Run.String(), "held": c.Held}
 	if !c.Run.Valid() || len(c.Sentences) == 0 {
 		err := fmt.Errorf("watcherstore: the completion of %s owed to %s says %q", c.Run, c.Subscriber, c.Sentences)
-		s.log.Error(op, "refused a workflow-run completion its caller should never have owed", withError(fields, err))
+		s.log.Error(op, "refused a workflow-run completion its caller should never have owed", dlog.WithCause(fields, err))
 		return false, err
 	}
 	var owed bool
@@ -295,7 +296,7 @@ func scanGithubWorkflowRunSubscription(row interface{ Scan(...any) error }) (Git
 		return sub, errors.New("watcherstore: a workflow-run subscription row holds no run id")
 	}
 	sub.Run.RunID = uint64(runID)
-	sub.SubscribedAt = fromNanos(at)
+	sub.SubscribedAt = sqlrows.FromNanos(at)
 	sub.LastRead, sub.Failing = scanGithubHealth(lastRead, failingSince, kind, detail, resetsAt)
 	return sub, nil
 }

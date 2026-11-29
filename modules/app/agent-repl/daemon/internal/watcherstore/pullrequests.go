@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -210,7 +211,7 @@ func (s *Store) SubscribePullRequest(ctx context.Context, sub PullRequestSubscri
 	fields := dlog.Context{"subscriber": string(sub.Subscriber), "pull_request": sub.PullRequest.String(), "events": sub.Events.String(), "origin": string(sub.Origin)}
 	if !sub.Events.Valid() || !sub.PullRequest.Valid() || !sub.Origin.Valid() {
 		err := fmt.Errorf("watcherstore: pull-request subscription of %s to %s: events %b, origin %q", sub.Subscriber, sub.PullRequest, uint32(sub.Events), sub.Origin)
-		s.log.Error(op, "refused a pull-request subscription its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a pull-request subscription its caller should never have made", dlog.WithCause(fields, err))
 		return false, err
 	}
 	var replaced bool
@@ -229,7 +230,7 @@ func (s *Store) SubscribePullRequest(ctx context.Context, sub PullRequestSubscri
 		case errors.Is(err, sql.ErrNoRows):
 			_, err = tx.ExecContext(ctx,
 				`INSERT INTO pull_request_subscriptions (subscriber, subscriber_life, owner, repo, number, events, origin, subscribed_at, told) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				sub.Subscriber, sub.Life, sub.PullRequest.Owner, sub.PullRequest.Repo, sub.PullRequest.Number, int64(sub.Events), string(sub.Origin), nanos(sub.SubscribedAt), sub.Told)
+				sub.Subscriber, sub.Life, sub.PullRequest.Owner, sub.PullRequest.Repo, sub.PullRequest.Number, int64(sub.Events), string(sub.Origin), sqlrows.Nanos(sub.SubscribedAt), sub.Told)
 			return err
 		case err != nil:
 			return err
@@ -263,7 +264,7 @@ func (s *Store) LivePullRequestSubscriptions(ctx context.Context) ([]PullRequest
 	var out []PullRequestSubscription
 	err := s.read(ctx, "watcher.store.live_pull_request_subscriptions", nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+pullRequestColumns+` FROM live_pull_request_subscriptions WHERE ended IS NULL ORDER BY owner, repo, number, subscriber`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+pullRequestColumns+` FROM live_pull_request_subscriptions WHERE ended IS NULL ORDER BY owner, repo, number, subscriber`,
 			scanPullRequestSubscription)
 		return err
 	})
@@ -276,7 +277,7 @@ func (s *Store) WorkspacePullRequestSubscriptions(ctx context.Context, subscribe
 	var out []PullRequestSubscription
 	err := s.read(ctx, "watcher.store.workspace_pull_request_subscriptions", dlog.Context{"subscriber": string(subscriber)}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+pullRequestColumns+` FROM live_pull_request_subscriptions WHERE subscriber = ? ORDER BY owner, repo, number`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+pullRequestColumns+` FROM live_pull_request_subscriptions WHERE subscriber = ? ORDER BY owner, repo, number`,
 			scanPullRequestSubscription, subscriber)
 		return err
 	})
@@ -324,7 +325,7 @@ func (s *Store) AdvancePullRequestTold(ctx context.Context, a PullRequestAdvance
 			}
 		}
 		health := `, ` + healthyColumns
-		args := []any{a.To, endedKind, mergeSHA, nanos(a.ReadAt)}
+		args := []any{a.To, endedKind, mergeSHA, sqlrows.Nanos(a.ReadAt)}
 		if a.ReadAt.IsZero() {
 			health, args = ``, args[:3]
 		}
@@ -335,7 +336,7 @@ func (s *Store) AdvancePullRequestTold(ctx context.Context, a PullRequestAdvance
 		if err != nil {
 			return err
 		}
-		if applied, err = touchedRow(res); err != nil || !applied || len(a.Owed) == 0 {
+		if applied, err = sqlrows.TouchedRow(res); err != nil || !applied || len(a.Owed) == 0 {
 			return err
 		}
 		return appendOwedInTx(ctx, tx, pullRequestTables, a.Subscriber, a.PullRequest.String(), a.Owed, a.Status)
@@ -431,11 +432,11 @@ func insertPullRequestSubscriptionIfAbsentInTx(ctx context.Context, tx *sql.Tx, 
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO pull_request_subscriptions (subscriber, subscriber_life, owner, repo, number, events, origin, subscribed_at, told, ended, ended_merge_sha) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(subscriber, owner, repo, number) DO NOTHING`,
-		sub.Subscriber, sub.Life, sub.PullRequest.Owner, sub.PullRequest.Repo, sub.PullRequest.Number, int64(sub.Events), string(sub.Origin), nanos(sub.SubscribedAt), sub.Told, ended, mergeSHA)
+		sub.Subscriber, sub.Life, sub.PullRequest.Owner, sub.PullRequest.Repo, sub.PullRequest.Number, int64(sub.Events), string(sub.Origin), sqlrows.Nanos(sub.SubscribedAt), sub.Told, ended, mergeSHA)
 	if err != nil {
 		return false, err
 	}
-	return touchedRow(res)
+	return sqlrows.TouchedRow(res)
 }
 
 // deletePullRequestSubscription deletes SUBSCRIBER's subscription to PR, of
@@ -452,7 +453,7 @@ func deletePullRequestSubscription(ctx context.Context, tx *sql.Tx, subscriber W
 	if err != nil {
 		return false, err
 	}
-	return touchedRow(res)
+	return sqlrows.TouchedRow(res)
 }
 
 // scanPullRequestSubscription reads one row of pullRequestColumns.
@@ -476,7 +477,7 @@ func scanPullRequestSubscription(row interface{ Scan(...any) error }) (PullReque
 	if !sub.Origin.Valid() {
 		return sub, fmt.Errorf("watcherstore: pull-request subscription of %s to %s holds undeclared origin %q", sub.Subscriber, sub.PullRequest, origin)
 	}
-	sub.SubscribedAt = fromNanos(at)
+	sub.SubscribedAt = sqlrows.FromNanos(at)
 	if ended.Valid {
 		switch ended.String {
 		case "merged":

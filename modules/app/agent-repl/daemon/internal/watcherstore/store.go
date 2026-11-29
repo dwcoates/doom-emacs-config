@@ -150,11 +150,11 @@ func (s *Store) write(ctx context.Context, op string, fields dlog.Context, fn fu
 	}
 	if err := fn(ctx, tx); err != nil {
 		if rerr := tx.Rollback(); rerr != nil && !errors.Is(rerr, sql.ErrTxDone) {
-			s.log.Error(op, "could not roll the transaction back", withError(fields, rerr))
+			s.log.Error(op, "could not roll the transaction back", dlog.WithCause(fields, rerr))
 		}
 		switch {
 		case errors.Is(err, ErrNotFound), errors.Is(err, ErrSubscriberClosed), errors.Is(err, ErrSubscriptionEnded):
-			s.log.Debug(op, "the write was refused", withError(fields, err))
+			s.log.Debug(op, "the write was refused", dlog.WithCause(fields, err))
 		default:
 			s.logFailure(ctx, op, fields, err)
 		}
@@ -172,7 +172,7 @@ func (s *Store) write(ctx context.Context, op string, fields dlog.Context, fn fu
 func (s *Store) read(ctx context.Context, op string, fields dlog.Context, fn func(context.Context) error) error {
 	if err := fn(ctx); err != nil {
 		if errors.Is(err, ErrNotFound) {
-			s.log.Debug(op, "the read found no such record", withError(fields, err))
+			s.log.Debug(op, "the read found no such record", dlog.WithCause(fields, err))
 			return err
 		}
 		s.logFailure(ctx, op, fields, err)
@@ -185,10 +185,10 @@ func (s *Store) read(ctx context.Context, op string, fields dlog.Context, fn fun
 // context ended (an orderly shutdown), at ERROR otherwise.
 func (s *Store) logFailure(ctx context.Context, op string, fields dlog.Context, err error) {
 	if ctx.Err() != nil {
-		s.log.Info(op, "the store call ended with its caller's context", withError(fields, err))
+		s.log.Info(op, "the store call ended with its caller's context", dlog.WithCause(fields, err))
 		return
 	}
-	s.log.Error(op, "the store call failed, and a write in it was rolled back", withError(fields, err))
+	s.log.Error(op, "the store call failed, and a write in it was rolled back", dlog.WithCause(fields, err))
 }
 
 // q is the store's handle, for a read.
@@ -198,52 +198,6 @@ func (s *Store) q(context.Context) *sql.DB { return s.db }
 type rowQuerier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
-
-// querier is what a many-row read runs on: a transaction or the handle.
-type querier interface {
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
-// listRows runs QUERY through Q and decodes every row with SCAN,
-// all-or-nothing: one row that does not decode fails the whole read.
-func listRows[T any](ctx context.Context, q querier, query string, scan func(interface{ Scan(...any) error }) (T, error), args ...any) ([]T, error) {
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []T
-	for rows.Next() {
-		row, err := scan(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
-}
-
-// touchedRow reports whether RES changed exactly one row or more.
-func touchedRow(res sql.Result) (bool, error) {
-	n, err := res.RowsAffected()
-	return n > 0, err
-}
-
-// withError copies fields and stamps the error.
-func withError(fields dlog.Context, err error) dlog.Context {
-	out := make(dlog.Context, len(fields)+1)
-	for k, v := range fields {
-		out[k] = v
-	}
-	out["error"] = err.Error()
-	return out
-}
-
-// nanos renders an instant as the integer this store keeps time in.
-func nanos(t time.Time) int64 { return t.UTC().UnixNano() }
-
-// fromNanos rebuilds an instant from the stored integer.
-func fromNanos(n int64) time.Time { return time.Unix(0, n).UTC() }
 
 // requireOpenSubscriber answers ErrNotFound for a workspace the daemon's
 // registry does not hold and ErrSubscriberClosed for one that is not open at

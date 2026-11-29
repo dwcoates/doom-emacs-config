@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/watchkeys"
 )
 
@@ -75,7 +76,7 @@ func (s *Store) SubscribeGithubMergeQueue(ctx context.Context, sub GithubMergeQu
 	fields := dlog.Context{"subscriber": string(sub.Subscriber), "merge_queue": sub.Queue.String()}
 	if !sub.Queue.Valid() || sub.Told == "" {
 		err := fmt.Errorf("watcherstore: merge-queue subscription of %s to %s told %q", sub.Subscriber, sub.Queue, sub.Told)
-		s.log.Error(op, "refused a merge-queue subscription its caller should never have made", withError(fields, err))
+		s.log.Error(op, "refused a merge-queue subscription its caller should never have made", dlog.WithCause(fields, err))
 		return false, err
 	}
 	var held bool
@@ -90,11 +91,11 @@ func (s *Store) SubscribeGithubMergeQueue(ctx context.Context, sub GithubMergeQu
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO github_merge_queue_subscriptions (subscriber, subscriber_life, owner, repo, branch, subscribed_at, told) VALUES (?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(subscriber, owner, repo, branch) DO NOTHING`,
-			sub.Subscriber, sub.Life, sub.Queue.Owner, sub.Queue.Repo, sub.Queue.Branch, nanos(sub.SubscribedAt), sub.Told)
+			sub.Subscriber, sub.Life, sub.Queue.Owner, sub.Queue.Repo, sub.Queue.Branch, sqlrows.Nanos(sub.SubscribedAt), sub.Told)
 		if err != nil {
 			return err
 		}
-		inserted, err := touchedRow(res)
+		inserted, err := sqlrows.TouchedRow(res)
 		held = !inserted
 		return err
 	})
@@ -112,7 +113,7 @@ func (s *Store) UnsubscribeGithubMergeQueue(ctx context.Context, subscriber Work
 		if err != nil {
 			return err
 		}
-		if ended, err = touchedRow(res); err != nil {
+		if ended, err = sqlrows.TouchedRow(res); err != nil {
 			return err
 		}
 		// Nothing more is told about a queue no longer followed.
@@ -128,7 +129,7 @@ func (s *Store) LiveGithubMergeQueueSubscriptions(ctx context.Context) ([]Github
 	var out []GithubMergeQueueSubscription
 	err := s.read(ctx, "watcher.store.live_github_merge_queue_subscriptions", nil, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+githubMergeQueueColumns+` FROM live_github_merge_queue_subscriptions ORDER BY owner, repo, branch, subscriber`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubMergeQueueColumns+` FROM live_github_merge_queue_subscriptions ORDER BY owner, repo, branch, subscriber`,
 			scanGithubMergeQueueSubscription)
 		return err
 	})
@@ -141,7 +142,7 @@ func (s *Store) WorkspaceGithubMergeQueueSubscriptions(ctx context.Context, subs
 	var out []GithubMergeQueueSubscription
 	err := s.read(ctx, "watcher.store.workspace_github_merge_queue_subscriptions", dlog.Context{"subscriber": string(subscriber)}, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx), `SELECT `+githubMergeQueueColumns+` FROM live_github_merge_queue_subscriptions WHERE subscriber = ? ORDER BY owner, repo, branch`,
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubMergeQueueColumns+` FROM live_github_merge_queue_subscriptions WHERE subscriber = ? ORDER BY owner, repo, branch`,
 			scanGithubMergeQueueSubscription, subscriber)
 		return err
 	})
@@ -177,7 +178,7 @@ func (s *Store) AdvanceGithubMergeQueueTold(ctx context.Context, a GithubMergeQu
 	fields := dlog.Context{"subscriber": string(a.Subscriber), "merge_queue": a.Queue.String(), "owed": len(a.Owed)}
 	if a.ReadAt.IsZero() {
 		err := fmt.Errorf("watcherstore: an advance of %s's subscription to %s names no read", a.Subscriber, a.Queue)
-		s.log.Error(op, "refused a merge-queue advance no read made", withError(fields, err))
+		s.log.Error(op, "refused a merge-queue advance no read made", dlog.WithCause(fields, err))
 		return false, err
 	}
 	var applied bool
@@ -185,11 +186,11 @@ func (s *Store) AdvanceGithubMergeQueueTold(ctx context.Context, a GithubMergeQu
 		res, err := tx.ExecContext(ctx,
 			`UPDATE github_merge_queue_subscriptions SET told = ?, `+healthyColumns+`
 			 WHERE subscriber = ? AND owner = ? AND repo = ? AND branch = ? AND told = ?`,
-			a.To, nanos(a.ReadAt), a.Subscriber, a.Queue.Owner, a.Queue.Repo, a.Queue.Branch, a.From)
+			a.To, sqlrows.Nanos(a.ReadAt), a.Subscriber, a.Queue.Owner, a.Queue.Repo, a.Queue.Branch, a.From)
 		if err != nil {
 			return err
 		}
-		if applied, err = touchedRow(res); err != nil || !applied || len(a.Owed) == 0 {
+		if applied, err = sqlrows.TouchedRow(res); err != nil || !applied || len(a.Owed) == 0 {
 			return err
 		}
 		return appendOwedInTx(ctx, tx, githubMergeQueueTables, a.Subscriber, a.Queue.String(), a.Owed, a.Status)
@@ -269,7 +270,7 @@ func scanGithubMergeQueueSubscription(row interface{ Scan(...any) error }) (Gith
 		&lastRead, &failingSince, &kind, &detail, &resetsAt); err != nil {
 		return sub, err
 	}
-	sub.SubscribedAt = fromNanos(at)
+	sub.SubscribedAt = sqlrows.FromNanos(at)
 	sub.LastRead, sub.Failing = scanGithubHealth(lastRead, failingSince, kind, detail, resetsAt)
 	return sub, nil
 }
