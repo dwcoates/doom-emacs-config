@@ -3,8 +3,11 @@ package workspace
 import (
 	"context"
 	"errors"
+	"os"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -1014,5 +1017,80 @@ func TestAStartRejectedForTheCredentialOpensTheLogin(t *testing.T) {
 				t.Fatalf("login requests = %v, want %d", f.signIns, tc.want)
 			}
 		})
+	}
+}
+
+// TestRestorationOf pins the one way the fleet asks netstate what a failure
+// was: the verdict, with the restored latch taken only after the
+// classification, and no latch at all for a failure that was not the
+// network's.
+func TestRestorationOf(t *testing.T) {
+	tests := []struct {
+		name        string
+		down        bool
+		wantNetwork bool
+		wantLatch   bool
+	}{
+		{name: "a failure the network caused answers the restored latch", down: true, wantNetwork: true, wantLatch: true},
+		{name: "a failure the network did not cause answers no latch", down: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			if tt.down {
+				f.network.down(netstate.EvidenceCLIWords)
+			}
+			var classifiedAtAwait []int
+			f.network.onAwait = func() { classifiedAtAwait = append(classifiedAtAwait, len(f.network.classifications())) }
+
+			// Act.
+			verdict, latch := f.fleet.restorationOf(context.Background(), "getaddrinfo ENOTFOUND")
+
+			// Assert.
+			if verdict.Network != tt.wantNetwork || (latch != nil) != tt.wantLatch {
+				t.Fatalf("verdict = %+v, latch %v; want network %v, latch %v", verdict, latch != nil, tt.wantNetwork, tt.wantLatch)
+			}
+			wantAwaits := []int(nil)
+			if tt.wantLatch {
+				wantAwaits = []int{1}
+			}
+			if !slices.Equal(classifiedAtAwait, wantAwaits) {
+				t.Fatalf("classifications as each latch was taken = %v, want %v", classifiedAtAwait, wantAwaits)
+			}
+		})
+	}
+}
+
+// TestTheFleetAsksNetstateOnlyThroughRestorationOf pins the call sites to the
+// one helper: a fleet site that classifies or takes the latch by hand could
+// take the latch before the classification and miss the restoration.
+func TestTheFleetAsksNetstateOnlyThroughRestorationOf(t *testing.T) {
+	// Arrange.
+	sites := regexp.MustCompile(`f\.deps\.Network\.(Classify|Restored)\(`)
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("read the package: %v", err)
+	}
+
+	// Act.
+	var found []string
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(e.Name())
+		if err != nil {
+			t.Fatalf("read %s: %v", e.Name(), err)
+		}
+		for _, m := range sites.FindAll(src, -1) {
+			found = append(found, e.Name()+":"+string(m))
+		}
+	}
+
+	// Assert.
+	want := []string{"vendorstart.go:f.deps.Network.Classify(", "vendorstart.go:f.deps.Network.Restored("}
+	if !slices.Equal(found, want) {
+		t.Fatalf("fleet sites asking netstate = %q, want only restorationOf's %q", found, want)
 	}
 }

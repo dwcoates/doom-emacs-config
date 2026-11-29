@@ -13,6 +13,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/netstate"
 	"agent-repld/internal/opentabs"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/restarttiming"
@@ -354,8 +355,7 @@ func (f *Fleet) noteNetworkFailure(ctx context.Context, log dlog.Logger, ws ids.
 	f.closeRetrying(ctx, log, ws)
 	f.deps.Steps(ws, opentabs.Step{Kind: opentabs.StepOffline})
 	fields := dlog.Context{"offline_attempts": offline, "cause": cause}
-	if verdict := f.deps.Network.Classify(ctx, cause); verdict.Network {
-		restored := f.deps.Network.Restored()
+	if verdict, restored := f.restorationOf(ctx, cause); verdict.Network {
 		fields["evidence"] = string(verdict.Evidence)
 		// INFO, MARKED TRANSIENT: the outage is the machine's surroundings,
 		// which netstate records, and the restoration answers it.
@@ -368,6 +368,21 @@ func (f *Fleet) noteNetworkFailure(ctx context.Context, log dlog.Logger, ws ids.
 	log.Info(opBringUp, "the shim said the network was unreachable, but the daemon sees no outage; the vendor start is retried on the offline backoff",
 		dlog.AsTransient(fields))
 	return f.after(delay), nil
+}
+
+// restorationOf asks netstate whether the failure whose own account is WORDS
+// was the network's, and answers its verdict with the latch the retry awaits:
+// netstate's restored latch when it was, nil (never closing) when it was not.
+//
+// THE LATCH IS TAKEN AFTER THE CLASSIFICATION, which is what takes the
+// network down when nothing else held the outage, so a restoration racing
+// the classification closes the latch rather than being missed.
+func (f *Fleet) restorationOf(ctx context.Context, words string) (netstate.Verdict, <-chan struct{}) {
+	verdict := f.deps.Network.Classify(ctx, words)
+	if !verdict.Network {
+		return verdict, nil
+	}
+	return verdict, f.deps.Network.Restored()
 }
 
 // noteRetryableFailure records one retryable failure of the run: it anchors a
