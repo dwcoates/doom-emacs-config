@@ -147,37 +147,32 @@ the one that lets a test hand over bytes chunk by chunk."
   "Return a connection object for a fixed loopback address."
   (agent-repl-connect-open "127.0.0.1:41234"))
 
-(defvar agent-repl-test-connect--clock 0.0
-  "The fake clock `agent-repl--now' reads under `--with-bound-timers'.
-A unary's own bound reads no clock; the sync wait's backstop does.")
-
 (defvar agent-repl-test-connect--timers nil
   "Timers armed under `--with-bound-timers', oldest first: `(DELAY . FN)'.")
 
 (defmacro agent-repl-test-connect--with-bound-timers (&rest body)
-  "Run BODY with `run-at-time' queueing its timers and `agent-repl--now' faked.
+  "Run BODY with `run-at-time' queueing its timers and the settable clock.
 A queued timer runs only through `agent-repl-test-connect--fire', which
-steps the fake clock as the loop would have, so a unary bound is driven
-turn by turn with no wait."
+steps `agent-repl-test--clock' as the loop would have, so a unary bound is
+driven turn by turn with no wait.  A unary's own bound reads no clock; the
+sync wait's backstop does."
   (declare (indent 0))
-  `(let ((agent-repl-test-connect--clock 1000.0)
-         (agent-repl-test-connect--timers nil))
-     (cl-letf (((symbol-function 'run-at-time)
-                (lambda (delay _repeat fn &rest _)
-                  (setq agent-repl-test-connect--timers
-                        (append agent-repl-test-connect--timers (list (cons delay fn))))
-                  nil))
-               ((symbol-function 'agent-repl--now)
-                (lambda () agent-repl-test-connect--clock)))
-       ,@body)))
+  `(let ((agent-repl-test-connect--timers nil))
+     (agent-repl-test--with-clock 1000.0
+       (cl-letf (((symbol-function 'run-at-time)
+                  (lambda (delay _repeat fn &rest _)
+                    (setq agent-repl-test-connect--timers
+                          (append agent-repl-test-connect--timers (list (cons delay fn))))
+                    nil)))
+         ,@body))))
 
 (defun agent-repl-test-connect--fire (&optional late)
   "Run the oldest queued timer LATE seconds after it fell due; answer its delay.
 LATE stands for time the loop could not run: a host sleep or a held filter."
   (let ((timer (pop agent-repl-test-connect--timers)))
     (should timer)
-    (setq agent-repl-test-connect--clock
-          (+ agent-repl-test-connect--clock (car timer) (or late 0)))
+    (setq agent-repl-test--clock
+          (+ agent-repl-test--clock (car timer) (or late 0)))
     (funcall (cdr timer))
     (car timer)))
 
@@ -1335,7 +1330,7 @@ across the wait leaves the call's own bound to decide it."
         (cl-letf (((symbol-function 'accept-process-output)
                    (lambda (&rest _)
                      (setq turns (1+ turns)
-                           agent-repl-test-connect--clock (+ agent-repl-test-connect--clock 1000.0))
+                           agent-repl-test--clock (+ agent-repl-test--clock 1000.0))
                      nil)))
           ;; Act
           (should-error (agent-repl-connect-unary-sync conn "DaemonHealth" "{}" 0.2)
