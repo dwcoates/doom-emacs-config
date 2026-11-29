@@ -8,12 +8,31 @@ import (
 	"slices"
 	"testing"
 
+	frontendv1 "agentrepl/proto/frontend/v1"
+
+	"google.golang.org/protobuf/proto"
+
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/feedorder"
 )
 
-// durableRow is one durable row of a workspace.
-func durableRow(ws WorkspaceID, id, key, row string) DurableFeedRow {
-	return DurableFeedRow{Workspace: ws, RowID: id, Plane: 2, OrderKey: key, Row: []byte(row)}
+// durableRow is one durable row of a workspace at KEY, its encoded row
+// carrying KEY as its order and TEXT as its id's value, so a test tells one
+// publication from another (rowText).
+func durableRow(ws WorkspaceID, id, key, text string) DurableFeedRow {
+	return DurableFeedRow{Workspace: ws, RowID: id, Plane: 2, OrderKey: key, Row: marshalledOrPanic(&frontendv1.FeedRow{
+		Id: &frontendv1.FeedId{Value: text}, Order: feedorder.RowOrder(key),
+	})}
+}
+
+// rowText is the text durableRow encoded into ROW's row.
+func rowText(t *testing.T, row DurableFeedRow) string {
+	t.Helper()
+	decoded := &frontendv1.FeedRow{}
+	if err := proto.Unmarshal(row.Row, decoded); err != nil {
+		t.Fatalf("the durable row %s does not decode: %v", row.RowID, err)
+	}
+	return decoded.GetId().GetValue()
 }
 
 // TestPutDurableFeedRowRoundTrips covers the record a new daemon draws from.
@@ -56,7 +75,7 @@ func TestPutDurableFeedRowReplacesTheRowAndKeepsItsPlace(t *testing.T) {
 		t.Fatalf("PutDurableFeedRow: %v", err)
 	}
 	got, _ := s.DurableFeedRows(context.Background(), ws.ID)
-	if len(got) != 1 || string(got[0].Row) != "landed" {
+	if len(got) != 1 || rowText(t, got[0]) != "landed" {
 		t.Fatalf("rows = %+v, want the one row as last published", got)
 	}
 }
@@ -80,7 +99,7 @@ func TestPutDurableFeedRowRefusesAMovedOrderKey(t *testing.T) {
 		t.Fatal("a row moved to another order key was recorded")
 	}
 	got, _ := s.DurableFeedRows(context.Background(), ws.ID)
-	if len(got) != 1 || got[0].OrderKey != "2.a" || string(got[0].Row) != "running" {
+	if len(got) != 1 || got[0].OrderKey != "2.a" || rowText(t, got[0]) != "running" {
 		t.Fatalf("rows = %+v, want the first record unchanged", got)
 	}
 	if !loggedOperation(log, "daemon.wsm.put_durable_feed_row", "error") {
@@ -109,7 +128,7 @@ func TestPutDurableFeedRowSettlesAPinnedRowOnce(t *testing.T) {
 		t.Fatalf("PutDurableFeedRow settle: %v", err)
 	}
 	got, _ := s.DurableFeedRows(context.Background(), ws.ID)
-	if len(got) != 1 || got[0].OrderKey != "2.b" || string(got[0].Row) != "landed" {
+	if len(got) != 1 || got[0].OrderKey != "2.b" || rowText(t, got[0]) != "landed" {
 		t.Fatalf("rows = %+v, want the row at its settled key as last published", got)
 	}
 }
@@ -171,7 +190,11 @@ func TestPutDurableFeedRowRefusesARowThatCannotBeDrawnAgain(t *testing.T) {
 		{"no workspace", func(WorkspaceID) DurableFeedRow { return durableRow("", "row-1", "2.a", "x") }},
 		{"no row id", func(ws WorkspaceID) DurableFeedRow { return durableRow(ws, "", "2.a", "x") }},
 		{"no order key", func(ws WorkspaceID) DurableFeedRow { return durableRow(ws, "row-1", "", "x") }},
-		{"no row", func(ws WorkspaceID) DurableFeedRow { return durableRow(ws, "row-1", "2.a", "") }},
+		{"no row", func(ws WorkspaceID) DurableFeedRow {
+			r := durableRow(ws, "row-1", "2.a", "x")
+			r.Row = nil
+			return r
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -193,6 +216,65 @@ func TestPutDurableFeedRowRefusesARowThatCannotBeDrawnAgain(t *testing.T) {
 				t.Fatalf("the refusal was not logged at error: %v", log.Records())
 			}
 		})
+	}
+}
+
+// TestPutDurableFeedRowRefusesARowWhoseOrderIsNotItsKey covers the invariant
+// a restore judges: the encoded row carries the key it is recorded at.
+// Nothing is recorded, and the refusal is an ERROR naming the row.
+func TestPutDurableFeedRowRefusesARowWhoseOrderIsNotItsKey(t *testing.T) {
+	tests := []struct {
+		name string
+		row  []byte
+	}{
+		{name: "the row carries another key", row: marshalledOrPanic(&frontendv1.FeedRow{Order: &frontendv1.FeedRowOrder{Key: "2.b"}})},
+		{name: "the row carries no order", row: marshalledOrPanic(&frontendv1.FeedRow{Id: &frontendv1.FeedId{Value: "x"}})},
+		{name: "the row does not decode", row: []byte{0xff, 0xff, 0xff}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, log := testStore(t)
+			ws := testWorkspace(t, s)
+			row := durableRow(ws.ID, "row-1", "2.a", "x")
+			row.Row = tt.row
+
+			// Act
+			err := s.PutDurableFeedRow(context.Background(), row)
+
+			// Assert
+			if err == nil {
+				t.Fatal("a row whose order is not its key was recorded")
+			}
+			if got, _ := s.DurableFeedRows(context.Background(), ws.ID); len(got) != 0 {
+				t.Fatalf("rows = %+v, want none", got)
+			}
+			record, ok := recordFor(log, "daemon.wsm.put_durable_feed_row", "error", "refused a durable feed row that could not be drawn again")
+			if !ok || record.Context["row"] != "row-1" || record.Context["order_key"] != "2.a" || record.Context["error"] != err.Error() {
+				t.Fatalf("records = %v, want the refusal at error naming the row, its key and the cause", log.Records())
+			}
+		})
+	}
+}
+
+func TestPutDurableFeedRowAcceptsARowCarryingItsKey(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	ws := testWorkspace(t, s)
+	row := durableRow(ws.ID, "row-1", "~a", "pinned")
+
+	// Act
+	err := s.PutDurableFeedRow(context.Background(), row)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("PutDurableFeedRow: %v", err)
+	}
+	if got, _ := s.DurableFeedRows(context.Background(), ws.ID); len(got) != 1 || got[0].OrderKey != "~a" || rowText(t, got[0]) != "pinned" {
+		t.Fatalf("rows = %+v, want the row recorded at its key", got)
+	}
+	if loggedOperation(log, "daemon.wsm.put_durable_feed_row", "error") {
+		t.Fatalf("records = %v, want no refusal", log.Records())
 	}
 }
 
@@ -341,7 +423,7 @@ func TestMatchDurableFeedRows(t *testing.T) {
 			var drawn []string
 			for _, row := range got {
 				drawn = append(drawn, names[row.Workspace]+"/"+row.RowID)
-				if want := names[row.Workspace] + "-head"; string(row.Row) != want || row.OrderKey != "2.a" || row.Plane != 2 {
+				if want := names[row.Workspace] + "-head"; rowText(t, row) != want || row.OrderKey != "2.a" || row.Plane != 2 {
 					t.Errorf("row %s = %+v, want it whole (%q at 2.a)", row.RowID, row, want)
 				}
 			}
@@ -442,7 +524,7 @@ func TestPutDurableFeedRowHeldTwiceWritesTheLatest(t *testing.T) {
 
 	// Assert
 	got, _ := ro.DurableFeedRows(context.Background(), ws)
-	if len(got) != 1 || string(got[0].Row) != "landed" {
+	if len(got) != 1 || rowText(t, got[0]) != "landed" {
 		t.Fatalf("rows after the promotion = %+v, want the one row as last held", got)
 	}
 }
@@ -466,7 +548,7 @@ func TestPutDurableFeedRowHeldSettleKeepsItsPinKeyThroughARestatement(t *testing
 
 	// Assert
 	got, _ := ro.DurableFeedRows(context.Background(), ws)
-	if len(got) != 1 || got[0].OrderKey != "2.b" || string(got[0].Row) != "landed again" {
+	if len(got) != 1 || got[0].OrderKey != "2.b" || rowText(t, got[0]) != "landed again" {
 		t.Fatalf("rows after the promotion = %+v, want the row at its settled key as last held", got)
 	}
 	for _, r := range log.Records() {
@@ -495,7 +577,7 @@ func TestPutDurableFeedRowHeldPinAndSettleLandAtTheSettledKey(t *testing.T) {
 
 	// Assert
 	got, _ := ro.DurableFeedRows(context.Background(), ws)
-	if len(got) != 1 || got[0].OrderKey != "2.b" || string(got[0].Row) != "landed" {
+	if len(got) != 1 || got[0].OrderKey != "2.b" || rowText(t, got[0]) != "landed" {
 		t.Fatalf("rows after the promotion = %+v, want the row recorded once at its settled key", got)
 	}
 	for _, r := range log.Records() {
