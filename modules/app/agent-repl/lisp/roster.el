@@ -68,6 +68,7 @@
 (defvar agent-repl--log-context-workspace)
 (declare-function agent-repl--current-ws-p "core" (ws))
 (declare-function agent-repl-connect-connection-address "connect" (conn))
+(declare-function agent-repl-stall-culprit-cost "stall-culprit" (fn &rest args))
 (declare-function agent-repl-rpc-watch-workspace-roster "rpc"
                   (conn on-push on-close &optional on-open))
 (declare-function agent-repl-connect-stream-cancel "connect" (stream))
@@ -1024,7 +1025,23 @@ DECIDED is the roster facts that asked for it (`agent-repl-roster--decision'),
 recorded with the open.
 The roster's rows are ALREADY REGISTERED daemon-side — Register is not
 this file's verb — so the tab's whole birth is a perspective plus the
-`WatchHostWorkspace' subscription."
+`WatchHostWorkspace' subscription (`agent-repl-roster--birth-tab').
+
+The birth's cost, its milliseconds and the kilobytes it allocated, is
+recorded once it is done (`elisp.roster.tab-open-done'), apart from the
+record its start makes (`elisp.roster.tab-open'), which is the start edge
+of the workspace open latency."
+  (let* ((name (plist-get desired :name))
+         (cost (cdr (agent-repl-stall-culprit-cost #'agent-repl-roster--birth-tab desired decided))))
+    (agent-repl--info name "elisp.roster.tab-open-done: ws={ws} elapsed-ms={elapsed_ms} allocated-kb={allocated_kb}"
+                      :ws name
+                      :elapsed_ms (plist-get cost :elapsed-ms)
+                      :allocated_kb (plist-get cost :allocated-kb))
+    name))
+
+(defun agent-repl-roster--birth-tab (desired decided)
+  "Give the tab DESIRED asks for its perspective, host stream and panels.
+DECIDED is the roster facts that asked for it, recorded with the open."
   (let* ((name (plist-get desired :name))
          (ref (plist-get desired :ref))
          (dir (plist-get ref :dir))
@@ -1190,6 +1207,24 @@ keeps it, so its composer is saved first as the history's unsent head
 the composer born on its next open puts it back.  A failed save is
 recorded at ERROR and the teardown goes on: the roster has already said
 the tab is gone."
+  (let ((cost (cdr (agent-repl-stall-culprit-cost #'agent-repl-roster--dismantle-tab name released))))
+    (agent-repl--info name "elisp.roster.tab-teardown: ws={ws} released={released} section={section} visibility={visibility} was-section={was_section} was-visibility={was_visibility} daemon={daemon} revision={revision} was-daemon={was_daemon} was-revision={was_revision} elapsed-ms={elapsed_ms} allocated-kb={allocated_kb}"
+                      :ws name :released (and released t)
+                      :section (plist-get decided :section)
+                      :visibility (plist-get decided :visibility)
+                      :was_section (plist-get decided :was-section)
+                      :was_visibility (plist-get decided :was-visibility)
+                      :daemon (plist-get decided :daemon)
+                      :revision (plist-get decided :revision)
+                      :was_daemon (plist-get decided :was-daemon)
+                      :was_revision (plist-get decided :was-revision)
+                      :elapsed_ms (plist-get cost :elapsed-ms)
+                      :allocated_kb (plist-get cost :allocated-kb))))
+
+(defun agent-repl-roster--dismantle-tab (name released)
+  "Save NAME's composer, land the user elsewhere, kill its persp, tombstone it.
+RELEASED marks the tombstone a release.  Why each step's failure is
+contained is told by `agent-repl-roster--tear-down-tab'."
   (condition-case err
       (agent-repl--input-save-unsent name)
     (error
@@ -1201,17 +1236,7 @@ the tab is gone."
      (agent-repl--error name "elisp.roster.tab-teardown-persp-kill-failed: ws={ws} error={error}"
                         :ws name :error (error-message-string err))))
   (agent-repl--ws-del name)
-  (agent-repl--ws-put name :released (and released t))
-  (agent-repl--info name "elisp.roster.tab-teardown: ws={ws} released={released} section={section} visibility={visibility} was-section={was_section} was-visibility={was_visibility} daemon={daemon} revision={revision} was-daemon={was_daemon} was-revision={was_revision}"
-                    :ws name :released (and released t)
-                    :section (plist-get decided :section)
-                    :visibility (plist-get decided :visibility)
-                    :was_section (plist-get decided :was-section)
-                    :was_visibility (plist-get decided :was-visibility)
-                    :daemon (plist-get decided :daemon)
-                    :revision (plist-get decided :revision)
-                    :was_daemon (plist-get decided :was-daemon)
-                    :was_revision (plist-get decided :was-revision)))
+  (agent-repl--ws-put name :released (and released t)))
 
 (defun agent-repl-roster--listed-open-ids (roster)
   "Return the ids ROSTER lists open, held here or not, as a hash set.

@@ -283,6 +283,34 @@ Each memory window reported to the daemon is pushed onto
     (should (equal (cdr (assoc '(process-filter . "WatchWorkspaceRoster") agent-repl-stall-culprit--allocations)) 1024))
     (should (equal (cdr (assoc '(timer . agent-repl-a) agent-repl-stall-culprit--allocations)) 300))))
 
+;;;; ---- The cost of one call
+
+(ert-deftest agent-repl-test-stall-culprit-cost-answers-the-functions-value ()
+  "The cost's car is what the function answered on its arguments."
+  (agent-repl-test-stall-culprit--with
+    ;; Act / Assert
+    (should (equal (car (agent-repl-stall-culprit-cost #'+ 2 3)) 5))))
+
+(ert-deftest agent-repl-test-stall-culprit-cost-counts-the-calls-milliseconds-and-kilobytes ()
+  "The cost names the call's wall-clock milliseconds and the kilobytes it allocated."
+  (agent-repl-test-stall-culprit--with
+    ;; Arrange
+    (agent-repl-test-stall-culprit--allocate 50000)
+    ;; Act
+    (let ((cost (cdr (agent-repl-stall-culprit-cost
+                      (lambda ()
+                        (agent-repl-test-stall-culprit--advance 0.0125)
+                        (agent-repl-test-stall-culprit--allocate 3072))))))
+      ;; Assert
+      (should (equal cost '(:elapsed-ms "12.5" :allocated-kb 3))))))
+
+(ert-deftest agent-repl-test-stall-culprit-cost-lets-a-signal-through ()
+  "A function that signals signals through the cost, which answers nothing."
+  (agent-repl-test-stall-culprit--with
+    ;; Act / Assert
+    (should (equal (should-error (agent-repl-stall-culprit-cost (lambda () (error "boom"))))
+                   '(error "boom")))))
+
 (ert-deftest agent-repl-test-stall-culprit-allocation-outside-any-unit-is-untimed ()
   "Bytes allocated while no unit runs are charged to `untimed'."
   (agent-repl-test-stall-culprit--with

@@ -185,6 +185,18 @@ however FN exits."
       (agent-repl-stall-culprit--charge (agent-repl--now))
       (setq agent-repl-stall-culprit--current outer))))
 
+(defun agent-repl-stall-culprit-cost (fn &rest args)
+  "Run FN on ARGS; answer (VALUE . COST), VALUE what FN answers.
+COST is the plist (:elapsed-ms MS :allocated-kb KB): the call's wall-clock
+milliseconds and the kilobytes it allocated, read from the same counters a
+unit is charged by, so a collection inside the call takes nothing off it."
+  (let* ((start (agent-repl--now))
+         (from (agent-repl-stall-culprit--allocated))
+         (value (apply fn args)))
+    (cons value
+          (list :elapsed-ms (format "%.1f" (* 1000 (- (agent-repl--now) start)))
+                :allocated-kb (/ (- (agent-repl-stall-culprit--allocated) from) 1024)))))
+
 (defun agent-repl-stall-culprit-wrap (source method fn)
   "Answer FN timed as a unit of SOURCE named by rpc METHOD.
 SOURCE is `process-filter' or `process-sentinel': connect.el wraps each
