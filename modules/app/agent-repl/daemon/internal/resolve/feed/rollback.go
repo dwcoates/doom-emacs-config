@@ -11,6 +11,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 )
 
@@ -189,7 +190,7 @@ func (r *resolver) PromptFollowed(ws ids.WorkspaceID, row *frontendv1.FeedId) bo
 		return false
 	}
 	for _, id := range f.order[at+1:] {
-		if !isPinKey(f.rank[id].key) && answersPrompt(f.rows[id]) {
+		if !feedorder.IsPin(f.rank[id].key) && answersPrompt(f.rows[id]) {
 			return true
 		}
 	}
@@ -216,7 +217,7 @@ func (r *resolver) AnsweredSince(ws ids.WorkspaceID, at time.Time) bool {
 // counts, and not a pinned one. A replayed history page draws what happened
 // before, so it moves nothing.
 func (r *resolver) noteAnswered(s *wsState, f *feedState, rank rowRank, row *frontendv1.FeedRow) {
-	if s.plane != planeLive || isPinKey(rank.key) || !answersPrompt(row) ||
+	if s.plane != planeLive || feedorder.IsPin(rank.key) || !answersPrompt(row) ||
 		f.key != r.feedKey(s.id, feedid.Feed{Root: true}) {
 		return
 	}

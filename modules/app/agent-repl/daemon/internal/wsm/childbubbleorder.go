@@ -26,7 +26,9 @@ import (
 // keys a bubble at its child's creation (children.Feed); this step moves every
 // bubble already stored to the key that draw would have minted, read off the
 // bubble itself (FeedChildRuntime.started_at_ms, its child's CreatedAt), so
-// the clumps heal once.
+// the clumps heal once. Each moved bubble's encoded row is re-keyed with its
+// column (rekeyDurableRow): the first build of this step moved the column
+// alone, and layout 229 repairs the rows it left.
 //
 // IT IS ADDITIVE: the previous build reads a re-keyed row as any other. A
 // bubble the previous build already drew keeps its old key in that build's
@@ -36,12 +38,14 @@ import (
 // rekeyChildBubbles is layout 228's row repair: each stored child bubble takes
 // the next follower of its child's creation moment in its parent's root feed,
 // after any row already keyed on that moment, children of one moment in the
-// order of their rows. A bubble whose row or creation cannot be read fails
-// the step.
+// order of their rows, its encoded row re-keyed with its column
+// (rekeyDurableRow). A bubble whose row or creation cannot be read fails the
+// step.
 func rekeyChildBubbles(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
 	type bubble struct {
 		ws, id    string
 		createdMs int64
+		raw       []byte
 	}
 	var bubbles []bubble
 	// taken is each workspace's highest follow count on each base.
@@ -67,7 +71,7 @@ func rekeyChildBubbles(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
 				if err != nil {
 					return fmt.Errorf("durable feed row %s/%s: %w", ws, id, err)
 				}
-				bubbles = append(bubbles, bubble{ws: ws, id: id, createdMs: createdMs})
+				bubbles = append(bubbles, bubble{ws: ws, id: id, createdMs: createdMs, raw: raw})
 				continue
 			}
 			base, n, follower, err := feedorder.SplitFollower(key)
@@ -96,8 +100,7 @@ func rekeyChildBubbles(ctx context.Context, tx *sql.Tx, log dlog.Logger) error {
 		base := feedorder.EntryBase(feedorder.ClassOwn, b.createdMs, 0)
 		n := taken[b.ws][base] + 1
 		taken[b.ws][base] = n
-		if _, err := tx.ExecContext(ctx, `UPDATE durable_feed_rows SET order_key = ? WHERE workspace_id = ? AND row_id = ?`,
-			feedorder.Follower(base, n), b.ws, b.id); err != nil {
+		if err := rekeyDurableRow(ctx, tx, b.ws, b.id, b.raw, feedorder.Follower(base, n)); err != nil {
 			return err
 		}
 	}

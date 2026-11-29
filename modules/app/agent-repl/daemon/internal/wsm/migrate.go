@@ -440,6 +440,10 @@ var migrations = []migration{
 	// IT IS ADDITIVE: stored child bubbles re-keyed, which the previous build
 	// reads as any other row (childbubbleorder.go).
 	{To: 228, Name: "child_bubbles_at_creation", Kind: MigrationAdditive, Rewrite: rekeyChildBubbles},
+	// IT IS ADDITIVE: stored rows re-encoded with the key their column
+	// already holds, which the previous build reads as any other row
+	// (roworderinrow.go).
+	{To: 229, Name: "durable_rows_order_in_row", Kind: MigrationAdditive, Rewrite: encodeDurableRowsOrderKeys},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

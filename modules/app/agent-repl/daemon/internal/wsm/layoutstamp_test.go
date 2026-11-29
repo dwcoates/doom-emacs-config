@@ -32,6 +32,19 @@ func withSteps(t *testing.T, steps ...migration) {
 	t.Cleanup(func() { migrations, LayoutVersion = realSteps, realLayout })
 }
 
+// withStepsThrough has this build's list end at the step to layout TO until
+// the test ends, so a test of that step's row edit reads each row as the step
+// left it: a later step (layout 229 writes every row's column key into the
+// row) would rewrite the rows it asserts on.
+func withStepsThrough(t *testing.T, to int) {
+	t.Helper()
+	i := slices.IndexFunc(migrations, func(m migration) bool { return m.To == to })
+	if i < 0 {
+		t.Fatalf("no migration carries a file to layout %d", to)
+	}
+	withSteps(t, slices.Clone(migrations[:i+1])...)
+}
+
 // mixedSteps is a list whose contract steps stand among its additive ones.
 func mixedSteps() []migration {
 	return []migration{

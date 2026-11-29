@@ -762,7 +762,7 @@ func TestSettlingAPinnedRowPlacesItAfterTheNewestPlacedRow(t *testing.T) {
 		t.Fatalf("rows = %v, want the settled head after %q", rowIDs(rows), before.GetId().GetValue())
 	}
 	settled := rows[1].GetOrder()
-	if settled.GetPinned() != nil || isPinKey(settled.GetKey()) || settled.GetKey() <= rows[0].GetOrder().GetKey() {
+	if settled.GetPinned() != nil || feedorder.IsPin(settled.GetKey()) || settled.GetKey() <= rows[0].GetOrder().GetKey() {
 		t.Fatalf("settled order = %+v, want an unpinned key after %q", settled, rows[0].GetOrder().GetKey())
 	}
 	if !hasRecordIn(log, "info", "daemon.feed.row_settled") {
@@ -788,7 +788,7 @@ func TestSettlingAPinnedRowRestatedWithItsPinKeyIsNoOrderChange(t *testing.T) {
 	if !hasRecordIn(log, "info", "daemon.feed.row_settled") {
 		t.Fatalf("records = %+v, want the settle recorded at info", log.Records())
 	}
-	if order := feedRows(r, rootFeed())[0].GetOrder(); order.GetPinned() != nil || isPinKey(order.GetKey()) {
+	if order := feedRows(r, rootFeed())[0].GetOrder(); order.GetPinned() != nil || feedorder.IsPin(order.GetKey()) {
 		t.Fatalf("order = %+v, want the row settled on an unpinned key", order)
 	}
 }
@@ -808,7 +808,7 @@ func TestSettlingAPinnedRowRestatedWithAnotherKeyIsAnOrderChange(t *testing.T) {
 	if !hasRecordIn(log, "error", "daemon.feed.order_changed") {
 		t.Fatalf("records = %+v, want the foreign key recorded at ERROR", log.Records())
 	}
-	if order := feedRows(r, rootFeed())[0].GetOrder(); order.GetPinned() != nil || isPinKey(order.GetKey()) || order.GetKey() == "2-not-its-key" {
+	if order := feedRows(r, rootFeed())[0].GetOrder(); order.GetPinned() != nil || feedorder.IsPin(order.GetKey()) || order.GetKey() == "2-not-its-key" {
 		t.Fatalf("order = %+v, want the row settled on its own unpinned key", order)
 	}
 }

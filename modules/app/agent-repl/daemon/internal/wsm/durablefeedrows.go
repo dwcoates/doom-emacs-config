@@ -35,7 +35,11 @@ type DurableFeedRow struct {
 	Row []byte
 }
 
-// validate refuses a row that could not be drawn again.
+// validate refuses a row that could not be drawn again. THE ROW CARRIES ITS
+// OWN KEY: the encoded frontend.v1.FeedRowOrder.key is OrderKey, which the
+// resolver stamped before it recorded the row, so a new daemon restoring it
+// never reads it as restated at another key (roworderinrow.go). A row that
+// does not decode, carries no order, or carries another key is refused.
 func (r DurableFeedRow) validate() error {
 	switch {
 	case r.Workspace == "":
@@ -46,6 +50,15 @@ func (r DurableFeedRow) validate() error {
 		return errors.New("wsm: a durable feed row carries its order key")
 	case len(r.Row) == 0:
 		return errors.New("wsm: a durable feed row carries the row")
+	}
+	row, _, err := DecodeDurableFeedRow(r.Row)
+	switch {
+	case err != nil:
+		return fmt.Errorf("wsm: a durable feed row's row does not decode: %w", err)
+	case row.GetOrder() == nil:
+		return errors.New("wsm: a durable feed row's row carries no order")
+	case row.GetOrder().GetKey() != r.OrderKey:
+		return fmt.Errorf("wsm: a durable feed row's row carries the order key %q, not its own %q", row.GetOrder().GetKey(), r.OrderKey)
 	}
 	return nil
 }

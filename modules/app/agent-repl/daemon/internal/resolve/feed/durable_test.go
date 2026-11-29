@@ -582,6 +582,87 @@ func TestReserveOrderRefusesAKeyTooShortToBeAnEntryKey(t *testing.T) {
 	}
 }
 
+// A REDRAWN ROW IS JUDGED BY THE KEY ITS RECORD CARRIES: a record whose row
+// carries its column's key redraws silently, and one whose column moved
+// without its row (layout 228's first build, 2026-11-29) is a row restated at
+// another key, recorded at ERROR.
+func TestARedrawnRowIsAnOrderChangeExactlyWhenItsRowCarriesAnotherKey(t *testing.T) {
+	moved := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 5_000, 0), 1)
+	tests := []struct {
+		name        string
+		moveColumn  bool
+		wantChanged bool
+	}{
+		{name: "a row carrying its column's key redraws silently"},
+		{name: "a row whose column moved without it is an order change", moveColumn: true, wantChanged: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			store := newFakeDurableRows()
+			first, _ := daemonOver(t, store)
+			first.UpsertDurable(testWorkspace, rootFeed(), mergeHeadRow("landed"))
+			if tt.moveColumn {
+				id := mergeHeadRow("").GetId().GetValue()
+				row := store.rows[testWorkspace][id]
+				row.OrderKey = moved
+				store.rows[testWorkspace][id] = row
+			}
+
+			// Act
+			second, log := daemonOver(t, store)
+			rows := feedRows(second, rootFeed())
+
+			// Assert
+			if len(rows) != 1 {
+				t.Fatalf("rows = %+v, want the head redrawn", rows)
+			}
+			if got := hasRecordIn(log, "error", "daemon.feed.order_changed"); got != tt.wantChanged {
+				t.Fatalf("order_changed recorded %v, want %v (records %+v)", got, tt.wantChanged, log.Records())
+			}
+		})
+	}
+}
+
+// A ROW'S RECORD CARRIES ITS KEY IN THE ROW, pinned and settled alike, which
+// is what the store refuses a record without (wsm DurableFeedRow.validate).
+func TestARecordedRowCarriesTheKeyItIsRecordedAt(t *testing.T) {
+	tests := []struct {
+		name       string
+		settle     bool
+		wantPinned bool
+	}{
+		{name: "a pinned row carries its pin key, pinned", wantPinned: true},
+		{name: "a settled row carries its settled key, placed", settle: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			store := newFakeDurableRows()
+			r, _ := daemonOver(t, store)
+
+			// Act
+			r.UpsertDurablePinned(testWorkspace, rootFeed(), mergeHeadRow("queued"))
+			if tt.settle {
+				r.UpsertDurable(testWorkspace, rootFeed(), mergeHeadRow("landed"))
+			}
+
+			// Assert
+			recorded, _ := store.recorded(testWorkspace, mergeHeadRow("").GetId().GetValue())
+			decoded := &frontendv1.FeedRow{}
+			if err := proto.Unmarshal(recorded.Row, decoded); err != nil {
+				t.Fatalf("the recorded row does not decode: %v", err)
+			}
+			if decoded.GetOrder().GetKey() != recorded.OrderKey || (decoded.GetOrder().GetPinned() != nil) != tt.wantPinned {
+				t.Fatalf("recorded at %q carrying %v, want the row carrying its key, pinned %v", recorded.OrderKey, decoded.GetOrder(), tt.wantPinned)
+			}
+			if tt.settle && recorded.SettledFrom == "" {
+				t.Fatalf("record = %+v, want the settle recorded", recorded)
+			}
+		})
+	}
+}
+
 func TestSettlingAPinnedRowRecordsItsMoveFromThePinKey(t *testing.T) {
 	// Arrange
 	store := newFakeDurableRows()

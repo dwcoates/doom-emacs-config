@@ -761,6 +761,36 @@ func TestOnlyTheSharedLoopRewritesStoredRows(t *testing.T) {
 	}
 }
 
+// TestNoStatementReKeysAStoredRowsColumnAlone keeps a stored row's encoded
+// order on its order_key column: a statement that moves the column without
+// writing the row leaves the row carrying its old key, which every restore
+// then records at ERROR as a row restated at another key (2026-11-29: layout
+// 228 did, 449 daemon.feed.order_changed records at one boot). A layout step
+// moves a key through rekeyDurableRow.
+func TestNoStatementReKeysAStoredRowsColumnAlone(t *testing.T) {
+	sourcescan.InPackage(t, internalWsmDir)
+	// Arrange
+	updates := regexp.MustCompile(`(?s)UPDATE durable_feed_rows SET (.*?) WHERE`)
+	names := func(set, column string) bool {
+		return regexp.MustCompile(`(?:^|,)\s*` + column + `\s*=`).MatchString(set)
+	}
+
+	// Act
+	var offenders []string
+	for _, file := range sourcescan.Production(t, internalWsmDir) {
+		for _, m := range updates.FindAllSubmatch(file.Source, -1) {
+			if set := string(m[1]); names(set, "order_key") && !names(set, "row") {
+				offenders = append(offenders, file.Name)
+			}
+		}
+	}
+
+	// Assert
+	if len(offenders) != 0 {
+		t.Fatalf("%v move a stored row's order_key without its row; re-key it through rekeyDurableRow", offenders)
+	}
+}
+
 // TestEveryRowRewriteReEncodesThroughEditFeedRow keeps each layout step's row
 // rewrite on editFeedRow: a step decoding and re-encoding a row its own way is
 // a second copy of the skeleton to drift, such as one that re-encodes a row it

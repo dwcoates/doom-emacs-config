@@ -253,3 +253,19 @@ Its brief names this file, and it is the mediator's to write.
   a cut (daemon exit, handover) parks a finish now. If the record shows again,
   check that a rollout follows; if none does, the restart is `agent-repl-runtime`'s
   `run.sh --deploy`, and the parked finish is retaken at the successor's boot.
+
+- `daemon.wsm.put_durable_feed_row` "refused the write ... was drawn at X, not Y"
+  and `daemon.feed.durable` "a durable row could not be recorded" logged by the
+  PREDECESSOR daemon during a deploy's handover, for child bubbles only, are the
+  one-time artifact of a layout step that re-keys stored rows (layout 228,
+  2026-11-29T22:27Z deploy, 6 records): the successor rewrote the rows' keys
+  while the predecessor still held the old keys in memory and wrote them until
+  its workspaces transferred. They cannot recur for that step. A layout step that
+  changes `order_key` again will log them once more at its own deploy; the fix
+  is to key rows right the first time, never a step that moves them.
+- `daemon.feed.order_changed` at a daemon's boot, one record per restored row,
+  means a stored row's encoded `frontend.v1.FeedRowOrder.key` disagrees with its
+  `order_key` column (2026-11-29T22:27Z, 449 records: layout 228 re-keyed the
+  column alone). Layout 229 repairs the rows, 228 writes both, and
+  `PutDurableFeedRow` refuses a row whose encoded key is not its column, so a
+  recurrence is a new writer bypassing `wsm.rekeyDurableRow`.

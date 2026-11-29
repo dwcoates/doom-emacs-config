@@ -71,3 +71,26 @@ func TestSplitFollower(t *testing.T) {
 		})
 	}
 }
+
+func TestRowOrder(t *testing.T) {
+	cases := []struct {
+		name       string
+		key        string
+		wantPinned bool
+	}{
+		{name: "an entry's key is placed", key: EntryBase(ClassOwn, 7, 0) + "00000000"},
+		{name: "a follower is placed", key: Follower(EntryBase(ClassOwn, 7, 0), 1)},
+		{name: "a pin key is pinned", key: "~000000000000000700000000", wantPinned: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := RowOrder(tc.key)
+
+			// Assert
+			if got.GetKey() != tc.key || (got.GetPinned() != nil) != tc.wantPinned {
+				t.Fatalf("RowOrder(%q) = %v, want the key, pinned %v", tc.key, got, tc.wantPinned)
+			}
+		})
+	}
+}
