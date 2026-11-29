@@ -801,7 +801,7 @@ func TestHeadFeedIDDecodesToTheBubblesHead(t *testing.T) {
 // tracker's collaborators, the footer keeping the last list it was handed.
 type childPanelFeed struct{}
 
-func (childPanelFeed) UpsertDurable(ids.WorkspaceID, feedid.Feed, *frontendv1.FeedRow) {}
+func (childPanelFeed) UpsertDurableAt(ids.WorkspaceID, feedid.Feed, *frontendv1.FeedRow, time.Time) {}
 
 type childPanelFooter struct{ last []footer.OpenChild }
 
