@@ -40,6 +40,7 @@ func checked(t *testing.T) *harness {
 	h.briefs[BriefDeployRemediationRestored] = []string{"repo_dir", "deploy_started", "problems"}
 	h.briefs[BriefRemediationGateFailed] = []string{"archive_path", "failing_tests", "attempt", "max_attempts"}
 	h.briefs[BriefRemediationBehind] = []string{"main_branch", "why", "attempt", "max_attempts"}
+	h.briefs[BriefRemediationFailed] = []string{"main_branch", "step", "why", "landed", "attempt", "max_attempts"}
 	// A CHECK IS TOLD AFTER ITS DEPLOY BEGAN, so its window runs forward from
 	// the deploy's start to the clock (wsm.RecordMediationWindow).
 	h.now = deployStarted.Add(time.Minute)

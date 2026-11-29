@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -370,10 +371,243 @@ func TestAFinishOfAWorkspaceNoFixIsDispatchedToFailsLoudly(t *testing.T) {
 	}
 }
 
-func TestALandingThatFailsLeavesTheFinishToBeTakenUpAgain(t *testing.T) {
-	// Arrange
+// unscriptedHead is what the fake git resolves an unscripted ref to: the
+// commit finishing(t)'s gate passes on.
+const unscriptedHead = "0000000000000000000000000000000000000000"
+
+// stepFailedRecord is the record of a finish step that failed without a cut.
+const stepFailedRecord = "the remediation's finish step failed; it goes back to its mediator to finish again"
+
+// landingFinish records ws-fixer's finish at its landing, its gate passed on
+// unscriptedHead, as a daemon taking it up finds it.
+func landingFinish(t *testing.T, h *harness) wsm.RemediationFinish {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted, Version: aRemediationPatch}); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := h.db.PassRemediationGate(ctx, "ws-fixer", unscriptedHead, deployStarted); err != nil || !moved {
+		t.Fatalf("PassRemediationGate = (%v, %v)", moved, err)
+	}
+	return *finishOf(t, h)
+}
+
+func TestALandingThatFailsGoesBackToItsMediator(t *testing.T) {
+	tests := []struct {
+		name       string
+		arrange    func(h *harness)
+		onMain     bool
+		wantWhy    string
+		wantLanded string
+	}{
+		{name: "a landing that exits with an operational error",
+			arrange: func(h *harness) {
+				h.hooks.exits["feature"] = 2
+				h.hooks.outputs["feature"] = "land-direct: could not commit the changelog line"
+			},
+			wantWhy: "failed (exit 2): land-direct: could not commit the changelog line", wantLanded: "no: your gated commit"},
+		{name: "a landing cut by its bound after its merge",
+			arrange: func(h *harness) {
+				h.hooks.timeouts["feature"] = true
+				h.hooks.outputs["feature"] = "[land-direct] merged feature into master"
+			},
+			onMain:  true,
+			wantWhy: "outlived its bound of 16s", wantLanded: "yes: your gated commit"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := finishing(t)
+			tt.arrange(h)
+			h.git.mu.Lock()
+			h.git.ancestry[unscriptedHead+">HEAD"] = tt.onMain
+			h.git.mu.Unlock()
+
+			// Act
+			err := h.o.FinishRemediation(context.Background(), "ws-fixer", aRemediationPatch)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("FinishRemediation: %v", err)
+			}
+			if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationFixing || f.GateRounds != 1 {
+				t.Fatalf("finish %+v, want it sent back to fixing after one round", f)
+			}
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish, Message: stepFailedRecord}); !ok {
+				t.Fatalf("records = %v, want the failed step at ERROR", h.logs.Records())
+			}
+			h.mu.Lock()
+			name, values := h.briefNames[len(h.briefNames)-1], h.briefValues[len(h.briefValues)-1]
+			h.mu.Unlock()
+			if name != BriefRemediationFailed || values["step"] != string(wsm.RemediationLanding) || !strings.Contains(values["why"], tt.wantWhy) ||
+				!strings.HasPrefix(values["landed"], tt.wantLanded) || values["main_branch"] != "master" || values["attempt"] != "1" {
+				t.Fatalf("brief %s with %v, want %s naming the landing step, why %q and landed %q", name, values, BriefRemediationFailed, tt.wantWhy, tt.wantLanded)
+			}
+			subs := h.queue.submissions
+			if len(subs) != 1 || subs[0].WS != "ws-fixer" || subs[0].Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR {
+				t.Fatalf("submitted %+v, want the mediator briefed once", subs)
+			}
+		})
+	}
+}
+
+func TestALandingCutByTheDaemonsExitIsLeftForTheNextDaemon(t *testing.T) {
+	// Arrange: the landing parks until the daemon's exit cuts it.
 	h := finishing(t)
+	f := landingFinish(t, h)
+	entered, _ := h.hooks.hold("feature", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+
+	// Act
+	go func() {
+		defer close(done)
+		h.o.runRemediationFinish(ctx, f)
+	}()
+	<-entered
+	cancel()
+	<-done
+
+	// Assert
+	if got := finishOf(t, h); got == nil || got.Step != wsm.RemediationLanding || got.GateRounds != 0 {
+		t.Fatalf("finish %+v, want it still landing for the next daemon", got)
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
+		Message: "the mediation was cut by the daemon's exit; the next boot's pass runs it again"}); !ok {
+		t.Fatalf("records = %v, want the cut at INFO", h.logs.Records())
+	}
+	if _, failed := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error"}); failed {
+		t.Fatalf("records = %v, want no ERROR for a cut", h.logs.Records())
+	}
+	if len(h.briefNames) != 0 || len(h.queue.submissions) != 0 {
+		t.Fatalf("briefs %v, submissions %+v; want the mediator not briefed", h.briefNames, h.queue.submissions)
+	}
+}
+
+func TestAFailedLandingPastTheLastAttemptIsEscalated(t *testing.T) {
+	// Arrange: MaxFixAttempts rounds spent, and the last gate's landing fails.
+	h := finishing(t)
+	f := exhaustedGatingFinish(t, h)
 	h.hooks.exits["feature"] = 2
+
+	// Act
+	h.o.runRemediationFinish(context.Background(), f)
+
+	// Assert
+	if got := finishOf(t, h); got != nil {
+		t.Fatalf("finish %+v, want it ended", got)
+	}
+	if heldEscalation(t, h) != "ws-fixer" {
+		t.Fatalf("check %+v, want the chain escalated for the mediator", owedCheck(t, h))
+	}
+	if !slices.Contains(h.meter.all(), "remediation_gates:"+RemediationGateGivenUp+":4") {
+		t.Fatalf("recorded %v; want the rounds given up", h.meter.all())
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish, Message: stepFailedRecord}); !ok {
+		t.Fatalf("records = %v, want the failed step at ERROR", h.logs.Records())
+	}
+	if slices.Contains(h.briefNames, BriefRemediationFailed) {
+		t.Fatalf("briefs %v, want no brief past the last attempt", h.briefNames)
+	}
+}
+
+func TestAFailedFinishStepThatCannotBeSentBackIsAbandonedToTheUser(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(t *testing.T, h *harness) wsm.RemediationFinish
+	}{
+		{name: "its brief cannot be composed",
+			arrange: func(t *testing.T, h *harness) wsm.RemediationFinish {
+				delete(h.briefs, BriefRemediationFailed)
+				return landingFinish(t, h)
+			}},
+		{name: "whether its gated commit is on the main branch cannot be read",
+			arrange: func(t *testing.T, h *harness) wsm.RemediationFinish {
+				h.git.mu.Lock()
+				h.git.ancestryErrs = map[string]error{unscriptedHead + ">HEAD": errors.New("git: object store unreadable")}
+				h.git.mu.Unlock()
+				return landingFinish(t, h)
+			}},
+		{name: "its step's own send-back failed, so it already stands at fixing",
+			arrange: func(t *testing.T, h *harness) wsm.RemediationFinish {
+				delete(h.briefs, BriefRemediationBehind)
+				h.hooks.exits["feature"] = 1
+				return landingFinish(t, h)
+			}},
+		{name: "its finish is no longer recorded",
+			arrange: func(t *testing.T, h *harness) wsm.RemediationFinish {
+				f := landingFinish(t, h)
+				if _, err := h.db.EndRemediationFinish(context.Background(), "ws-fixer"); err != nil {
+					t.Fatal(err)
+				}
+				return f
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := finishing(t)
+			h.hooks.exits["feature"] = 2
+			f := tt.arrange(t, h)
+
+			// Act
+			h.o.runRemediationFinish(context.Background(), f)
+
+			// Assert
+			if got := finishOf(t, h); got != nil {
+				t.Fatalf("finish %+v, want it ended", got)
+			}
+			if heldEscalation(t, h) != "ws-fixer" {
+				t.Fatalf("check %+v, want the chain escalated and the queue held for the user", owedCheck(t, h))
+			}
+			rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
+				Message: "the deploy mediator cannot land its fix; the chain is escalated to the user and the queue is held for them"})
+			if !ok || !strings.Contains(fmt.Sprint(rec.Context["summary"]), "failed at its landing step and could not be sent back to it") {
+				t.Fatalf("records = %v, want the escalation naming the failed step", h.logs.Records())
+			}
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish, Message: stepFailedRecord}); !ok {
+				t.Fatalf("records = %v, want the failed step at ERROR", h.logs.Records())
+			}
+			for _, sub := range h.queue.submissions {
+				if sub.Origin == conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR {
+					t.Fatalf("submitted %+v, want no brief to fix: only the escalation", h.queue.submissions)
+				}
+			}
+		})
+	}
+}
+
+func TestAFailedFinishStepThatCanBeNeitherSentBackNorAbandonedIsRecorded(t *testing.T) {
+	// Arrange: the check the brief is for and the abandonment reads cannot
+	// be read.
+	h := finishing(t)
+	f := landingFinish(t, h)
+	h.hooks.exits["feature"] = 2
+	h.db.mu.Lock()
+	h.db.mediationErr = errors.New("wsm: database is locked")
+	h.db.mu.Unlock()
+
+	// Act
+	h.o.runRemediationFinish(context.Background(), f)
+
+	// Assert
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
+		Message: "the remediation's failed finish could not be sent back to its mediator nor put before the user; it holds the queue until a daemon takes it up"}); !ok {
+		t.Fatalf("records = %v, want the last resort at ERROR", h.logs.Records())
+	}
+	if got := finishOf(t, h); got == nil {
+		t.Fatal("finish ended, want it standing: nothing could end it")
+	}
+}
+
+func TestAnAlreadyLandedBranchStillRunsTheLandingScript(t *testing.T) {
+	// Arrange: the main branch already holds the branch's head, as a landing
+	// cut after its merge leaves it.
+	h := finishing(t)
+	h.git.mu.Lock()
+	h.git.ancestry[unscriptedHead+">"+tipBefore] = true
+	h.git.mu.Unlock()
 
 	// Act
 	err := h.o.FinishRemediation(context.Background(), "ws-fixer", aRemediationPatch)
@@ -382,12 +616,11 @@ func TestALandingThatFailsLeavesTheFinishToBeTakenUpAgain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FinishRemediation: %v", err)
 	}
-	if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationLanding {
-		t.Fatalf("finish %+v, want it still landing for the next daemon", f)
+	if runs := h.hooks.ran(); len(runs) != 1 || runs[0].argv[2] != "--gated-at" || runs[0].argv[3] != unscriptedHead {
+		t.Fatalf("landing runs %+v, want the script run once to complete the landing", runs)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
-		Message: "the remediation's finish could not go on; it is taken up again by the next daemon that serves the queues"}); !ok {
-		t.Fatalf("records = %v, want the failure at ERROR", h.logs.Records())
+	if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationDeploying || h.rollout.fired != 1 {
+		t.Fatalf("finish %+v, rollouts %d; want it deploying", f, h.rollout.fired)
 	}
 }
 
@@ -403,9 +636,8 @@ func TestALandingRefusedForTheMainBranchMovingIsNotParked(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FinishRemediation: %v", err)
 	}
-	if _, parked := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
-		Message: "the remediation's finish could not go on; it is taken up again by the next daemon that serves the queues"}); parked {
-		t.Fatalf("records = %v, want no parked finish", h.logs.Records())
+	if _, failed := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish, Message: stepFailedRecord}); failed {
+		t.Fatalf("records = %v, want the refusal sent back as a branch behind, not as a failed step", h.logs.Records())
 	}
 	if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationFixing || f.GateRounds != 1 {
 		t.Fatalf("finish %+v, want it fixing after one counted round", f)
@@ -542,6 +774,7 @@ func TestTheRemediationsResumeBriefsTakeTheValuesTheResumeSupplies(t *testing.T)
 	}{
 		{brief: BriefRemediationGateFailed, values: map[string]string{"archive_path": "/a", "failing_tests": "TestX"}},
 		{brief: BriefRemediationBehind, values: map[string]string{"main_branch": "master", "why": "behind"}},
+		{brief: BriefRemediationFailed, values: map[string]string{"main_branch": "master", "step": "landing", "why": "outlived its bound", "landed": "yes"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.brief, func(t *testing.T) {

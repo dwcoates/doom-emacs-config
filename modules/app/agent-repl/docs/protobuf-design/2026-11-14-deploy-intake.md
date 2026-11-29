@@ -242,3 +242,17 @@ could not decode, because the same window held handover records the dispatch
 never cited. The arms and the field stay declared, as `problems_unowned` (19)
 does, so a build from before the change still decodes them; their removal is
 a row of `org/todo.md`.
+
+## A failed finish step goes back to the mediator (2026-11-29)
+
+A step of the remediation's finish that fails without being cut by the
+daemon's exit or a handover no longer leaves the finish recorded at that step
+for the next daemon: nothing restarts the daemon but the deploy the finish
+owes, so on 2026-11-27 a landing cut by its bound after its merge held the
+queue for two days. The finish instead goes back to its mediator with the
+`deploy-remediation-failed` brief (the step, why it failed, and whether the
+gated commit is already on the main branch), counting a fixing round, and a
+send-back that fails ends the finish before the user (`abandonFinish`).
+`bin/land-direct.sh` completes an already merged branch's landing (its
+changelog line, version tag and record) without merging it again, so the
+mediator's next finish lands it.
