@@ -11,7 +11,7 @@
 //   - caches kept under a size (BoundedDir): the host's Go build cache, which
 //     test runs fill, measured on every sweep and trimmed of its least
 //     recently used entries past its bound;
-//   - the daemon-written logs of each workspace nobody touched for days (see
+//   - the daemon-written logs of each closed workspace nobody touched for days (see
 //     logs.go), which their writers' last-write retention never reaches;
 //   - the Go build cache's entries nothing used for two business days (see
 //     buildcache.go), which it also trims on its own hourly schedule.

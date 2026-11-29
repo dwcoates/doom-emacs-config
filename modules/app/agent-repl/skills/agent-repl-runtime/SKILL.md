@@ -99,7 +99,7 @@ the usage.
   (it also runs once a day): it deletes forgotten and landed workspaces'
   shim state, the transcript backups of workspaces closed over five days,
   profiling sessions and test-reuse records over five days old, the
-  daemon-written logs of workspaces nobody touched for five days, and the Go
+  daemon-written logs of closed workspaces nobody touched for five days, and the Go
   build cache's entries nothing used for two business days (which the daemon
   also trims alone at its start and every hour), and then trims that cache
   back under 64 GiB, least recently used entries first; it prints what went
