@@ -947,6 +947,9 @@ func (r *resolver) firstRank(s *wsState, f *feedState, id string, at placement) 
 	if at.pin == pinDraw {
 		return rowRank{plane: s.plane, key: r.mintPin(f)}, "pinned"
 	}
+	if !at.moment.IsZero() {
+		return rowRank{plane: planeLive, key: mintAtMoment(f, at.moment)}, "moment"
+	}
 	key, how := r.mintOrder(s, f, id)
 	return rowRank{plane: s.plane, key: key}, how
 }
@@ -1028,6 +1031,9 @@ type placement struct {
 	// so a restatement — a fold, a supersede re-push — never moves a row; only
 	// a producer naming pinDraw or pinSettle does.
 	pin pinIntent
+	// moment, when set, is the moment a row is keyed at at its first draw,
+	// in place of following the row before it (UpsertDurableAt).
+	moment time.Time
 }
 
 // pinIntent is what one publication does to a row's pinned condition.
@@ -1655,6 +1661,22 @@ func (r *resolver) UpsertDurable(ws ids.WorkspaceID, feed feedid.Feed, row *fron
 		"a durable daemon-synthesized row was upserted",
 		dlog.Context{"feed": r.feedKey(ws, feed), "row": row.GetId().GetValue()})
 	r.upsertDurable(s, placement{feed: feed, pin: pinSettle}, row)
+}
+
+// UpsertDurableAt is UpsertDurable for a row keyed at AT at its first draw
+// (api.go).
+func (r *resolver) UpsertDurableAt(ws ids.WorkspaceID, feed feedid.Feed, row *frontendv1.FeedRow, at time.Time) {
+	r.prime(ws)
+	if at.IsZero() {
+		panic("feed: UpsertDurableAt requires the moment its row is keyed at")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.state(ws)
+	r.logger(ws).Debug("daemon.feed.durable",
+		"a durable daemon-synthesized row was upserted at a moment of its own",
+		dlog.Context{"feed": r.feedKey(ws, feed), "row": row.GetId().GetValue(), "at_ms": at.UnixMilli()})
+	r.upsertDurable(s, placement{feed: feed, moment: at}, row)
 }
 
 // UpsertDurablePinned is UpsertDurable for a row PINNED to its feed's bottom

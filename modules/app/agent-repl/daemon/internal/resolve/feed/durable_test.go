@@ -17,6 +17,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -665,4 +666,91 @@ func TestARowWhoseRecordCannotBeReadIsAnError(t *testing.T) {
 	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opDurable, Message: "could not read where a durable row is recorded; it is drawn at a key of its own"}); !ok {
 		t.Fatalf("records = %+v, want the failed read at ERROR", log.Records())
 	}
+}
+
+// childRow is CHILD's bubble on the root feed.
+func childRow(child string) *frontendv1.FeedRow {
+	return &frontendv1.FeedRow{
+		Id:  testEncode(feedid.Ref{WS: testWorkspace, Feed: rootFeed(), Row: feedid.RowKey{Kind: feedid.KindChild, ID: child}}),
+		Row: &frontendv1.FeedRow_Child{Child: &frontendv1.FeedChild{}},
+	}
+}
+
+// A ROW KEYED AT A MOMENT OF ITS OWN, drawn for the first time and recorded
+// nowhere, stands at that moment, never at the feed's bottom where a row
+// drawn now would (2026-11-27: every old child's bubble clumped at a
+// deploy's instant).
+func TestARowNeverDrawnIsPlacedAtItsMomentNotTheBottom(t *testing.T) {
+	// Arrange: a row drawn now, and a child created an hour before.
+	store := newFakeDurableRows()
+	now := time.UnixMilli(1_800_000_000_000)
+	r, _ := daemonOverWith(t, store, func(d *Deps) { d.Now = func() time.Time { return now } })
+	r.UpsertDurable(testWorkspace, rootFeed(), mergeHeadRow("landed"))
+	created := now.Add(-time.Hour)
+
+	// Act
+	r.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-child"), created)
+
+	// Assert
+	rows := feedRows(r, rootFeed())
+	want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, created.UnixMilli(), 0), 1)
+	if len(rows) != 2 || rows[0].GetId().GetValue() != childRow("ws-child").GetId().GetValue() || rows[0].GetOrder().GetKey() != want {
+		t.Fatalf("rows = %+v, want the child's bubble first at %q", rows, want)
+	}
+	if rec, ok := store.recorded(testWorkspace, rows[0].GetId().GetValue()); !ok || rec.OrderKey != want {
+		t.Fatalf("record = %+v, want it recorded at %q", rec, want)
+	}
+}
+
+// A ROW THE STORE ALREADY RECORDS keeps its recorded key when it is keyed at
+// a moment: the moment decides only a row recorded nowhere.
+func TestARowKeyedAtAMomentKeepsItsStoredRank(t *testing.T) {
+	// Arrange: another daemon recorded the bubble at a key of its own.
+	store := newFakeDurableRows()
+	r, _ := daemonOver(t, store)
+	_ = feedRows(r, rootFeed())
+	recorded := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 5_000, 0), 3)
+	if err := store.PutDurableFeedRow(context.Background(), wsm.DurableFeedRow{
+		Workspace: testWorkspace, RowID: childRow("ws-child").GetId().GetValue(), Plane: int(planeLive), OrderKey: recorded, Row: []byte{},
+	}); err != nil {
+		t.Fatalf("PutDurableFeedRow: %v", err)
+	}
+
+	// Act
+	r.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-child"), time.UnixMilli(9_000))
+
+	// Assert
+	rows := feedRows(r, rootFeed())
+	if len(rows) != 1 || rows[0].GetOrder().GetKey() != recorded {
+		t.Fatalf("rows = %+v, want the bubble at its recorded key %q", rows, recorded)
+	}
+}
+
+// A ROW ALREADY DRAWN keeps its key when it is published at another moment.
+func TestARowAlreadyDrawnKeepsItsKeyAtAnotherMoment(t *testing.T) {
+	// Arrange
+	r, _ := daemonOver(t, newFakeDurableRows())
+	r.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-child"), time.UnixMilli(5_000))
+	first := feedRows(r, rootFeed())[0].GetOrder().GetKey()
+
+	// Act
+	r.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-child"), time.UnixMilli(9_000))
+
+	// Assert
+	if got := feedRows(r, rootFeed())[0].GetOrder().GetKey(); got != first {
+		t.Fatalf("key = %q, want the first key %q", got, first)
+	}
+}
+
+func TestUpsertDurableAtRefusesTheZeroMoment(t *testing.T) {
+	// Arrange
+	r, _ := daemonOver(t, newFakeDurableRows())
+	defer func() {
+		if recover() == nil {
+			t.Fatal("UpsertDurableAt took the zero moment, want a panic")
+		}
+	}()
+
+	// Act
+	r.UpsertDurableAt(testWorkspace, rootFeed(), childRow("ws-child"), time.Time{})
 }

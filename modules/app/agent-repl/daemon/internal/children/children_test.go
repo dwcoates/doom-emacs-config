@@ -28,12 +28,13 @@ var epoch = time.Unix(1_800_000_000, 0)
 type upsert struct {
 	ws  ids.WorkspaceID
 	row *frontendv1.FeedRow
+	at  time.Time
 }
 
 type fakeFeed struct{ upserts []upsert }
 
-func (f *fakeFeed) UpsertDurable(ws ids.WorkspaceID, _ feedid.Feed, row *frontendv1.FeedRow) {
-	f.upserts = append(f.upserts, upsert{ws: ws, row: row})
+func (f *fakeFeed) UpsertDurableAt(ws ids.WorkspaceID, _ feedid.Feed, row *frontendv1.FeedRow, at time.Time) {
+	f.upserts = append(f.upserts, upsert{ws: ws, row: row, at: at})
 }
 
 // bubble is the last bubble drawn for CHILD, nil when none was.
@@ -526,5 +527,30 @@ func TestAChildWhoseArmIsUndecidedStillHasItsBubbleWithNoBorder(t *testing.T) {
 	}
 	if b.GetBorder() != nil {
 		t.Fatalf("border = %v, want none while no arm is decided", b.GetBorder())
+	}
+}
+
+// A CHILD'S BUBBLE IS PLACED AT ITS CHILD'S CREATION, never at the moment it
+// is first drawn: a child created long before this daemon drew it stands
+// where it was created.
+func TestAChildsBubbleIsPlacedAtItsChildsCreation(t *testing.T) {
+	// Arrange
+	f := newFixture()
+
+	// Act
+	f.t.SetRegistry(registry(child(childA, "old", time.Minute), child(childB, "older", time.Second)))
+
+	// Assert
+	want := map[string]time.Time{
+		Row(parent, childA, nil).GetId().GetValue(): epoch.Add(time.Minute),
+		Row(parent, childB, nil).GetId().GetValue(): epoch.Add(time.Second),
+	}
+	if len(f.feed.upserts) != 2 {
+		t.Fatalf("upserts = %+v, want one bubble per child", f.feed.upserts)
+	}
+	for _, u := range f.feed.upserts {
+		if at, ok := want[u.row.GetId().GetValue()]; !ok || !u.at.Equal(at) {
+			t.Fatalf("bubble %s placed at %v, want its child's creation %v", u.row.GetId().GetValue(), u.at, at)
+		}
 	}
 }

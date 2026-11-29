@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -11,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/feedorder"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -111,7 +113,7 @@ func TestAFollowerSortsBetweenItsBaseAndTheNextEntry(t *testing.T) {
 	next := entryBase('2', placeAt(11)) + "00000000"
 
 	// Act.
-	follower := baseOf(base) + string(followSep) + "00000001"
+	follower := baseOf(base) + string(feedorder.FollowSep) + "00000001"
 
 	// Assert.
 	if !(base < follower && follower < next) {
@@ -900,4 +902,34 @@ func TestARepublicationWithNoTailOpenIsRecordedWithItsSequenceAndWhatChanged(t *
 		return
 	}
 	t.Fatal("a republication with no tail open left no record")
+}
+
+// TestOrderKeysAreSpelledByFeedorder pins that the resolver mints its entry
+// bases and followers through feedorder, the one spelling the store's layout
+// steps share, so a key a repair writes is the key this resolver would mint.
+func TestOrderKeysAreSpelledByFeedorder(t *testing.T) {
+	// Arrange
+	at := time.UnixMilli(0x1a2b3c)
+	r, _ := daemonOverWith(t, newFakeDurableRows(), func(d *Deps) { d.Now = func() time.Time { return at } })
+	_ = feedRows(r, rootFeed())
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.state(testWorkspace)
+	f := r.feed(s, rootFeed())
+
+	// Act
+	base := entryBase(orderClass(planeLive), &conversationv1.ConversationPlace{AtMs: 7, Ordinal: 2})
+	inherited := entryBase(orderClass(planeInherited), &conversationv1.ConversationPlace{AtMs: 7})
+	follower, _ := r.mintOrder(s, f, "row-1")
+
+	// Assert
+	if want := feedorder.EntryBase(feedorder.ClassOwn, 7, 2); base != want {
+		t.Fatalf("entryBase = %q, want %q", base, want)
+	}
+	if want := feedorder.EntryBase(feedorder.ClassInherited, 7, 0); inherited != want {
+		t.Fatalf("inherited entryBase = %q, want %q", inherited, want)
+	}
+	if want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, at.UnixMilli(), 0), 1); follower != want {
+		t.Fatalf("mintOrder = %q, want %q", follower, want)
+	}
 }
