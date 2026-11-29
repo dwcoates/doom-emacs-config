@@ -1482,6 +1482,14 @@ func TestActivityToolName(t *testing.T) {
 			want: "ReadNotifications",
 		},
 		{
+			name: "a file delivery is named by its vendor tool",
+			act: &conversationv1.AgentActivity{
+				ActivityId: &conversationv1.AgentActivityId{Value: "act-1"},
+				Item:       &conversationv1.AgentActivity_SendUserFile{SendUserFile: &conversationv1.AgentSendUserFile{}},
+			},
+			want: "SendUserFile",
+		},
+		{
 			name: "prose is not a tool call and has no name",
 			act:  responseActivity("act-1"),
 			want: "",
