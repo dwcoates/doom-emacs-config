@@ -147,6 +147,47 @@ the one that lets a test hand over bytes chunk by chunk."
   "Return a connection object for a fixed loopback address."
   (agent-repl-connect-open "127.0.0.1:41234"))
 
+(defvar agent-repl-test-connect--clock 0.0
+  "The fake clock `agent-repl--now' reads under `--with-bound-timers'.
+A unary's own bound reads no clock; the sync wait's backstop does.")
+
+(defvar agent-repl-test-connect--timers nil
+  "Timers armed under `--with-bound-timers', oldest first: `(DELAY . FN)'.")
+
+(defmacro agent-repl-test-connect--with-bound-timers (&rest body)
+  "Run BODY with `run-at-time' queueing its timers and `agent-repl--now' faked.
+A queued timer runs only through `agent-repl-test-connect--fire', which
+steps the fake clock as the loop would have, so a unary bound is driven
+turn by turn with no wait."
+  (declare (indent 0))
+  `(let ((agent-repl-test-connect--clock 1000.0)
+         (agent-repl-test-connect--timers nil))
+     (cl-letf (((symbol-function 'run-at-time)
+                (lambda (delay _repeat fn &rest _)
+                  (setq agent-repl-test-connect--timers
+                        (append agent-repl-test-connect--timers (list (cons delay fn))))
+                  nil))
+               ((symbol-function 'agent-repl--now)
+                (lambda () agent-repl-test-connect--clock)))
+       ,@body)))
+
+(defun agent-repl-test-connect--fire (&optional late)
+  "Run the oldest queued timer LATE seconds after it fell due; answer its delay.
+LATE stands for time the loop could not run: a host sleep or a held filter."
+  (let ((timer (pop agent-repl-test-connect--timers)))
+    (should timer)
+    (setq agent-repl-test-connect--clock
+          (+ agent-repl-test-connect--clock (car timer) (or late 0)))
+    (funcall (cdr timer))
+    (car timer)))
+
+(defun agent-repl-test-connect--run-out (&optional late)
+  "Run queued timers, each LATE seconds late, until none is left; answer their delays."
+  (let (delays)
+    (while agent-repl-test-connect--timers
+      (push (agent-repl-test-connect--fire late) delays))
+    (nreverse delays)))
+
 ;;;; ---- Tests: envelope encoding ----
 
 (ert-deftest agent-repl-test-connect-envelope-encode-frames-flag-length-and-payload ()
@@ -804,36 +845,32 @@ OPEN is called with a connection and opens one exchange on it."
   "A timeout with no answer bytes states no status and nothing received."
   ;; Arrange
   (agent-repl-test-connect--with-transport
-    (let ((conn (agent-repl-test-connect--conn))
-          (fire nil))
-      (cl-letf (((symbol-function 'run-at-time)
-                 (lambda (_delay _repeat fn &rest _) (setq fire fn) nil)))
-        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}"))
-      ;; Act
-      (funcall fire)
-      ;; Assert
-      (should (agent-repl-test-connect--logs-matching
-               'warn "unary-timeout method=\"AdoptHostWorkspace\" .* status=nil received=0")))))
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}")
+        ;; Act
+        (agent-repl-test-connect--run-out)
+        ;; Assert
+        (should (agent-repl-test-connect--logs-matching
+                 'warn "unary-timeout method=\"AdoptHostWorkspace\" .* status=nil received=0"))))))
 
 (ert-deftest agent-repl-test-connect-unary-timeout-names-the-request-id-it-sent ()
   "A timeout names the request id the call sent, so the daemon's record of
 the same call can be found."
   ;; Arrange
   (agent-repl-test-connect--with-transport
-    (let ((conn (agent-repl-test-connect--conn))
-          (agent-repl-connect--request-count 8)
-          (fire nil))
-      (cl-letf (((symbol-function 'run-at-time)
-                 (lambda (_delay _repeat fn &rest _) (setq fire fn) nil)))
-        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}"))
-      (let ((id (format "emacs-%d-9" (emacs-pid))))
-        ;; Act
-        (funcall fire)
-        ;; Assert
-        (should (string-match-p (concat "\r\nX-Agent-Repl-Request-Id: " id "\r\n")
-                                (plist-get (agent-repl-test-connect--last-spawn) :request)))
-        (should (agent-repl-test-connect--logs-matching
-                 'warn (concat "unary-timeout .* request-id=\"" id "\"")))))))
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn))
+            (agent-repl-connect--request-count 8))
+        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}")
+        (let ((id (format "emacs-%d-9" (emacs-pid))))
+          ;; Act
+          (agent-repl-test-connect--run-out)
+          ;; Assert
+          (should (string-match-p (concat "\r\nX-Agent-Repl-Request-Id: " id "\r\n")
+                                  (plist-get (agent-repl-test-connect--last-spawn) :request)))
+          (should (agent-repl-test-connect--logs-matching
+                   'warn (concat "unary-timeout .* request-id=\"" id "\""))))))))
 
 (ert-deftest agent-repl-test-connect-unary-failure-names-the-request-id-it-sent ()
   "A failed call names the request id the call sent."
@@ -852,19 +889,165 @@ the same call can be found."
   "A timeout after the status line states the status and the body bytes."
   ;; Arrange
   (agent-repl-test-connect--with-transport
-    (let ((conn (agent-repl-test-connect--conn))
-          (fire nil))
-      (cl-letf (((symbol-function 'run-at-time)
-                 (lambda (_delay _repeat fn &rest _) (setq fire fn) nil)))
-        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}"))
-      (agent-repl-test-connect--feed
-       (agent-repl-test-connect--last-spawn)
-       "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"a\"")
-      ;; Act
-      (funcall fire)
-      ;; Assert
-      (should (agent-repl-test-connect--logs-matching
-               'warn "unary-timeout method=\"AdoptHostWorkspace\" .* status=200 received=4")))))
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "AdoptHostWorkspace" "{}")
+        (agent-repl-test-connect--feed
+         (agent-repl-test-connect--last-spawn)
+         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"a\"")
+        ;; Act
+        (agent-repl-test-connect--run-out)
+        ;; Assert
+        (should (agent-repl-test-connect--logs-matching
+                 'warn "unary-timeout method=\"AdoptHostWorkspace\" .* status=200 received=4"))))))
+
+(ert-deftest agent-repl-test-connect-unary-timeout-fails-the-call-as-timed-out ()
+  "A bound that runs out fails the call once, as `:timeout', naming the bound."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn))
+            (failures nil))
+        (agent-repl-connect-unary conn "ListMergedWorkspaces" "{}"
+                                  :on-failure (lambda (d) (push d failures)))
+        ;; Act
+        (agent-repl-test-connect--run-out)
+        (agent-repl-test-connect--exit (agent-repl-test-connect--last-spawn))
+        ;; Assert
+        (should (= (length failures) 1))
+        (should (eq (plist-get (car failures) :kind) :timeout))
+        (should (equal (plist-get (car failures) :message)
+                       "ListMergedWorkspaces timed out after 10s"))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-arms-in-steps-of-at-most-one-step ()
+  "The default bound is armed as turns of `agent-repl-connect-unary-timeout-step'."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}")
+        ;; Act
+        (let ((delays (agent-repl-test-connect--run-out)))
+          ;; Assert
+          (should (equal delays (make-list 10 agent-repl-connect-unary-timeout-step)))
+          (should (= (apply #'+ delays) agent-repl-connect-unary-timeout-seconds)))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-shorter-than-a-step-arms-once ()
+  "A bound shorter than one step is armed once, for the whole bound."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}" :timeout 0.3)
+        ;; Act
+        (let ((delays (agent-repl-test-connect--run-out)))
+          ;; Assert
+          (should (equal delays '(0.3)))
+          (should (agent-repl-test-connect--logs-matching 'warn "unary-timeout method=\"DaemonHealth\"")))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-ends-in-a-fractional-step ()
+  "A bound that is not a whole number of steps ends in the step left over."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}" :timeout 2.5)
+        ;; Act
+        (let ((delays (agent-repl-test-connect--run-out)))
+          ;; Assert
+          (should (equal delays '(1.0 1.0 0.5))))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-does-not-count-time-the-loop-could-not-run ()
+  "A turn that runs late (a host sleep) counts only its own wait toward the bound.
+2026-11-28: a ListMergedWorkspaces call was timed out the instant the host
+woke from a 585s sleep, though the editor had waited on it for less than
+its bound."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "ListMergedWorkspaces" "{}")
+        ;; Act
+        (agent-repl-test-connect--fire 585.0)
+        ;; Assert
+        (should-not (agent-repl-test-connect--logs-matching 'warn "unary-timeout"))
+        (should (process-live-p (plist-get (agent-repl-test-connect--last-spawn) :process)))
+        (should (equal (mapcar #'car agent-repl-test-connect--timers)
+                       (list agent-repl-connect-unary-timeout-step)))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-times-out-after-its-turns-however-late ()
+  "A bound whose every turn ran late still runs out after its turns, never hangs."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "ListMergedWorkspaces" "{}")
+        ;; Act
+        (let ((delays (agent-repl-test-connect--run-out 30.0)))
+          ;; Assert
+          (should (= (length delays) 10))
+          (should (agent-repl-test-connect--logs-matching 'warn "unary-timeout method=\"ListMergedWorkspaces\"")))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-reads-an-answer-that-already-arrived ()
+  "The last turn reads the socket before it decides, so an answer that
+arrived while the loop was held is answered, never timed out.
+2026-11-28: a ReportPageState call was timed out by a timer that ran
+ahead of the socket's read after a 9s stall of the loop."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn))
+            (response :unset)
+            (failure nil)
+            (drained nil))
+        (agent-repl-connect-unary conn "ReportPageState" "{}" :timeout 0.3
+                                  :on-response (lambda (a) (setq response a))
+                                  :on-failure (lambda (d) (setq failure d)))
+        (cl-letf (((symbol-function 'agent-repl-connect--drain)
+                   (lambda (process)
+                     (setq drained process)
+                     (let ((record (agent-repl-test-connect--last-spawn)))
+                       (agent-repl-test-connect--feed record (agent-repl-test-connect--http 200 "{\"success\":{}}"))
+                       (agent-repl-test-connect--exit record)))))
+          ;; Act
+          (agent-repl-test-connect--run-out 9.0))
+        ;; Assert
+        (should (eq drained (plist-get (agent-repl-test-connect--last-spawn) :process)))
+        (should (equal response '((success . nil))))
+        (should-not failure)
+        (should-not (agent-repl-test-connect--logs-matching 'warn "unary-timeout"))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-reads-the-socket-only-at-its-last-turn ()
+  "Turns before the last leave the socket to the loop and read nothing themselves."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn))
+            (drains 0))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}" :timeout 2.0)
+        (cl-letf (((symbol-function 'agent-repl-connect--drain)
+                   (lambda (_process) (setq drains (1+ drains)))))
+          ;; Act
+          (agent-repl-test-connect--run-out))
+        ;; Assert
+        (should (= drains 1))))))
+
+(ert-deftest agent-repl-test-connect-unary-bound-stops-once-the-call-settles ()
+  "A call answered mid-bound arms no further turn and never times out."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}" :on-response #'ignore)
+        (agent-repl-test-connect--fire)
+        (let ((record (agent-repl-test-connect--last-spawn)))
+          (agent-repl-test-connect--feed record (agent-repl-test-connect--http 200 "{}"))
+          (agent-repl-test-connect--exit record))
+        ;; Act
+        (let ((delays (agent-repl-test-connect--run-out)))
+          ;; Assert: the one turn armed before the answer runs and arms none.
+          (should (equal delays (list agent-repl-connect-unary-timeout-step)))
+          (should-not (agent-repl-test-connect--logs-matching 'warn "unary-timeout")))))))
 
 (ert-deftest agent-repl-test-connect-unary-untimed-arms-no-timer ()
   "A `:none' timeout arms no timer: the call waits for its answer."
@@ -880,17 +1063,17 @@ the same call can be found."
       (should (= timers 0)))))
 
 (ert-deftest agent-repl-test-connect-unary-default-arms-its-timer ()
-  "With no timeout given, the call arms the default deadline's timer."
+  "With no timeout given, the call arms the default bound's first turn."
   ;; Arrange
   (agent-repl-test-connect--with-transport
-    (let ((conn (agent-repl-test-connect--conn))
-          (delays nil))
-      (cl-letf (((symbol-function 'run-at-time)
-                 (lambda (delay &rest _) (push delay delays) nil)))
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn)))
         ;; Act
-        (agent-repl-connect-unary conn "DaemonHealth" "{}"))
-      ;; Assert
-      (should (equal delays (list agent-repl-connect-unary-timeout-seconds))))))
+        (agent-repl-connect-unary conn "DaemonHealth" "{}")
+        ;; Assert
+        (should (equal (mapcar #'car agent-repl-test-connect--timers)
+                       (list (min agent-repl-connect-unary-timeout-step
+                                  agent-repl-connect-unary-timeout-seconds))))))))
 
 (ert-deftest agent-repl-test-connect-unary-untimed-still-fails-on-a-drop ()
   "An untimed call whose connection drops fails as a transport failure."
@@ -1140,6 +1323,26 @@ Decoding past it would invent a body out of the framing bytes."
                                 :type 'agent-repl-connect-error)))
         ;; Assert
         (should (equal (plist-get (cadr data) :code) "unavailable"))))))
+
+(ert-deftest agent-repl-test-connect-unary-sync-backstop-counts-each-turn-at-most-one-step ()
+  "The sync wait's backstop counts a late turn as one step, so a host sleep
+across the wait leaves the call's own bound to decide it."
+  ;; Arrange
+  (agent-repl-test-connect--with-transport
+    (agent-repl-test-connect--with-bound-timers
+      (let ((conn (agent-repl-test-connect--conn))
+            (turns 0))
+        (cl-letf (((symbol-function 'accept-process-output)
+                   (lambda (&rest _)
+                     (setq turns (1+ turns)
+                           agent-repl-test-connect--clock (+ agent-repl-test-connect--clock 1000.0))
+                     nil)))
+          ;; Act
+          (should-error (agent-repl-connect-unary-sync conn "DaemonHealth" "{}" 0.2)
+                        :type 'agent-repl-connect-error))
+        ;; Assert: a backstop of 2 x 0.2 + 1 = 1.4s is two turns of one step.
+        (should (= turns 2))
+        (should (agent-repl-test-connect--logs-matching 'error "unary-sync-abandoned method=\"DaemonHealth\""))))))
 
 ;;;; ---- Tests: streaming ----
 
