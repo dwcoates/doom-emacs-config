@@ -267,6 +267,17 @@ type wsState struct {
 	// that could only apply a detachment to an already-drawn unit redrew the
 	// work as if it had never left the turn.
 	detachedUnits map[string]string
+	// unitsBeforeView is every unit a held detachment showed was called
+	// before this view could see it, by the source that showed it (holdSource).
+	// Unit ids are unique, so the facts outlive the hold and the turn.
+	unitsBeforeView map[string]detachmentSource
+	// runningAtAttach is every turn a session opening named as in flight
+	// while this view had not seen it opened live (OnSessionStarted): a turn
+	// this view attached to in its middle, whose earlier calls it never heard.
+	runningAtAttach map[ids.TurnID]bool
+	// openedLive is every turn this view saw opened as it happened, by the
+	// daemon's hand-over or a live prompt (knowTurn).
+	openedLive map[ids.TurnID]bool
 	// subagents is the bubble accumulation, keyed by the SPAWN unit's id.
 	subagents map[string]*subagentState
 	// peerMessages is every inter-session peer message drawn here, by its id,
@@ -807,6 +818,9 @@ func newWSState(ws ids.WorkspaceID, born time.Time) *wsState {
 		liveAgents:           map[string]struct{}{},
 		everLive:             map[string]struct{}{},
 		detachedUnits:        map[string]string{},
+		unitsBeforeView:      map[string]detachmentSource{},
+		runningAtAttach:      map[ids.TurnID]bool{},
+		openedLive:           map[ids.TurnID]bool{},
 		heldDetachments:      map[string]heldDetachment{},
 		announcedAgents:      map[string]*conversationv1.AgentId{},
 		subagents:            map[string]*subagentState{},

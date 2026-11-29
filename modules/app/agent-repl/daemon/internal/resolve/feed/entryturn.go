@@ -83,9 +83,16 @@ func (s *wsState) evidenceTurn() *ids.TurnID {
 // prompt was drawn, or the daemon handed it over. Only these make a turn known;
 // a stamp on any other entry is that entry's claim about a turn, not proof one
 // was opened.
+//
+// A turn opened outside a replay is also OPENED LIVE: this view heard every
+// call it made, which a session opening naming it in flight does not undo
+// (OnSessionStarted).
 func (s *wsState) knowTurn(turn ids.TurnID) {
 	if turn != "" {
 		s.knownTurns[turn] = true
+		if !s.plane.replayed() {
+			s.openedLive[turn] = true
+		}
 	}
 }
 

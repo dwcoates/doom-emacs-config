@@ -538,6 +538,15 @@ const (
 	// call was made before the attach, often further back than the replayed
 	// page reaches, so an unclaimed one is the same fact as a replayed one.
 	detachmentStanding
+	// detachmentAcrossAttach is a detachment that arrived LIVE for a unit this
+	// view never heard, in a turn that was already running when this view
+	// attached (wsState.runningAtAttach). The view's watch opened tail-only
+	// in the middle of that turn, so a call made before it stood reaches the
+	// feed only through a page a reader loads: an unclaimed one is the same
+	// fact as a standing one (2026-11-28: a shell still in the foreground at a
+	// handover moved to the background five seconds after it, and the
+	// successor reported its call as one that never drew).
+	detachmentAcrossAttach
 )
 
 // detachmentSourceOf is the source of a detachment arriving as a frame on
@@ -558,8 +567,43 @@ func (d detachmentSource) String() string {
 		return "replayed"
 	case detachmentStanding:
 		return "standing"
+	case detachmentAcrossAttach:
+		return "across_attach"
 	}
 	return "unknown"
+}
+
+// holdSource is the source a detachment held against UNIT is kept under,
+// given the SOURCE its announcement arrived with.
+//
+// WHERE A UNIT'S CALL WAS MADE IS A FACT ABOUT THE UNIT, NOT ABOUT ONE
+// ANNOUNCEMENT. A unit once held as predating this view stays so when a later
+// announcement restates it live: on 2026-11-28 a shell the session's opening
+// restated as standing was announced again, concluded, on the vendor's own
+// next turn, and that turn's end reported its call as one that never drew.
+//
+// A LIVE ANNOUNCEMENT OF A UNIT THIS VIEW NEVER HEARD, in a turn running when
+// it attached, predates the view too (detachmentAcrossAttach). A unit the view
+// did hear was called where the view could see it, so its announcement stays
+// live and an undrawn call is still the producer fault it reports.
+func (s *wsState) holdSource(unit string, source detachmentSource) detachmentSource {
+	if before, known := s.unitsBeforeView[unit]; known {
+		return before
+	}
+	if source == detachmentLive {
+		_, heard := s.units[unit]
+		turn := s.entryTurn
+		if turn == nil {
+			turn = s.turnInFlight
+		}
+		if !heard && turn != nil && s.runningAtAttach[*turn] {
+			source = detachmentAcrossAttach
+		}
+	}
+	if source != detachmentLive {
+		s.unitsBeforeView[unit] = source
+	}
+	return source
 }
 
 // markDetached remembers that a unit this resolver has not drawn yet has

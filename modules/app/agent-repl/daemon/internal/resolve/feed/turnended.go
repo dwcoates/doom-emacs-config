@@ -180,8 +180,13 @@ func (r *resolver) drawTerminal(s *wsState, agent *conversationv1.AgentId, turn 
 	// watch` started five minutes before a handover was reported here at ERROR
 	// as a call that never drew. The footer carries the work either way.
 	//
-	// Both are recorded at DEBUG; only a detachment that arrived LIVE is a
-	// failure.
+	// NOR IS WORK WHOSE CALL WAS MADE BEFORE THE ATTACH AND DETACHED AFTER IT.
+	// A shell still in the foreground when the view attached mid-turn is not in
+	// the opening's live work, and its move to the background arrives live; its
+	// call was written before the view's watch stood (detachmentAcrossAttach).
+	//
+	// All three are recorded at DEBUG; only a detachment of a call this view
+	// could have seen is a failure.
 	for unit, work := range s.detachedUnits {
 		said := s.heldDetachments[unit]
 		fields := dlog.Context{"unit": unit, "work": work, "owner": said.owner, "announcer": said.announcer, "turn": string(*turn)}
@@ -195,6 +200,9 @@ func (r *resolver) drawTerminal(s *wsState, agent *conversationv1.AgentId, turn 
 		case detachmentStanding:
 			log.Debug("daemon.feed.standing_detachment_unclaimed",
 				"work the session's opening restated as running named a call the loaded pages never reached; nothing is drawn for it, and the footer carries the work", fields)
+		case detachmentAcrossAttach:
+			log.Debug("daemon.feed.attach_spanning_detachment_unclaimed",
+				"work detached live from a call made before this view attached mid-turn named a call the loaded pages never reached; nothing is drawn for it, and the footer carries the work", fields)
 		default:
 			panic(fmt.Sprintf("daemon.feed: a held detachment of unit %q has no source (%d)", unit, said.source))
 		}
