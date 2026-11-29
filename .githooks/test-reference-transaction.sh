@@ -274,16 +274,16 @@ test_unreadable_switch_is_refused() {
 
 test_enforced_aborted_report_never_refuses() {
   # Only `prepared` can abort a transaction; `aborted` reports one already
-  # decided, and the hook reads nothing for it.
+  # decided, and the hook never reads the switch for it.
   local repo
   repo="$(mkrepo)"
   enforce "$repo" true
   attempt "$repo" commit_on_master_tx aborted
 
-  if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ] && [ -z "$GIT_CALLS" ]; then
-    pass "enforcement on: the aborted report passes silently and reads nothing"
+  if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ] && [ "$GIT_CALLS" = "$COMMON_DIR_CALL" ]; then
+    pass "enforcement on: the aborted report passes silently, asking only where the run registry is"
   else
-    fail "enforcement on: the aborted report passes silently and reads nothing" "exit=$RUN_RC" "$RUN_OUT" "$GIT_CALLS"
+    fail "enforcement on: the aborted report passes silently, asking only where the run registry is" "exit=$RUN_RC" "$RUN_OUT" "$GIT_CALLS"
   fi
 }
 
@@ -313,6 +313,7 @@ register() {
 }
 
 journal_of() { cat "$1/.fakegit/agent-repl-safe-test-runs/$2/journal" 2>/dev/null || true; }
+aborted_of() { cat "$1/.fakegit/agent-repl-safe-test-runs/$2/aborted" 2>/dev/null || true; }
 
 # A live process that is never an ancestor of the hook: a childless sleep
 # this harness started, so nothing descends from it.
@@ -409,6 +410,33 @@ test_prepared_never_journals() {
   fi
 }
 
+test_aborted_by_a_marked_git_is_journaled_as_aborted_only() {
+  local repo
+  repo="$(mkrepo)"
+  register "$repo" run-a "$NOT_AN_ANCESTOR"
+  attempt "$repo" commit_on_feature_tx aborted AGENT_REPL_SAFE_TEST_RUN="$REGISTERED"
+
+  if [ "$RUN_RC" -eq 0 ] && grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^$BASE $NEXT refs/heads/feature pid=[0-9]* by=marker cwd=$repo\$" &&
+    [ -z "$(journal_of "$repo" "$REGISTERED")" ]; then
+    pass "an aborted transaction of a run's git goes to the run's aborted file, never its journal"
+  else
+    fail "an aborted transaction of a run's git goes to the run's aborted file, never its journal" "exit=$RUN_RC" "$RUN_OUT" "$(aborted_of "$repo" "$REGISTERED")" "$(journal_of "$repo" "$REGISTERED")"
+  fi
+}
+
+test_aborted_by_a_foreign_git_is_not_journaled() {
+  local repo
+  repo="$(mkrepo)"
+  register "$repo" run-a "$NOT_AN_ANCESTOR"
+  attempt "$repo" commit_on_feature_tx aborted
+
+  if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ] && [ -z "$(aborted_of "$repo" "$REGISTERED")" ]; then
+    pass "an aborted transaction of a git no run owns is never journaled"
+  else
+    fail "an aborted transaction of a git no run owns is never journaled" "exit=$RUN_RC" "$RUN_OUT" "$(aborted_of "$repo" "$REGISTERED")"
+  fi
+}
+
 test_a_run_not_ending_in_a_pid_fails_loudly() {
   local repo
   repo="$(mkrepo)"
@@ -495,6 +523,22 @@ test_a_refused_transaction_through_git_moves_nothing_and_journals_nothing() {
   fi
 }
 
+test_a_prepared_and_aborted_transaction_through_git_writes_no_ref() {
+  local repo head out rc=0
+  repo="$(committed_repo)"
+  head="$(git -C "$repo" rev-parse HEAD)"
+  register "$repo" run-a "$NOT_AN_ANCESTOR"
+  out="$(printf 'start\ncreate refs/canary/x %s\nprepare\nabort\n' "$head" |
+    AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
+
+  if [ "$rc" -eq 0 ] && grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^0000000000000000000000000000000000000000 $head refs/canary/x pid=[0-9]* by=marker " &&
+    [ -z "$(journal_of "$repo" "$REGISTERED")" ] && ! grep -q "refs/canary/x" "$repo/.fakegit/refs" 2>/dev/null; then
+    pass "a transaction a run's git prepares and aborts writes no ref, and is journaled as aborted"
+  else
+    fail "a transaction a run's git prepares and aborts writes no ref, and is journaled as aborted" "rc=$rc" "$out" "$(aborted_of "$repo" "$REGISTERED")" "$(cat "$repo/.fakegit/refs" 2>/dev/null)"
+  fi
+}
+
 test_enforcement_off_is_a_silent_no_op
 test_enforcement_false_is_a_silent_no_op
 test_enforced_master_commit_is_refused
@@ -514,11 +558,14 @@ test_committed_by_a_descendant_without_the_marker_is_journaled
 test_committed_by_a_foreign_git_is_not_journaled
 test_another_runs_marker_journals_only_that_run
 test_prepared_never_journals
+test_aborted_by_a_marked_git_is_journaled_as_aborted_only
+test_aborted_by_a_foreign_git_is_not_journaled
 test_a_run_not_ending_in_a_pid_fails_loudly
 test_judging_ancestry_never_runs_ps
 test_a_failing_pgrep_fails_loudly
 test_a_tag_through_git_lands_in_the_journal
 test_a_refused_transaction_through_git_moves_nothing_and_journals_nothing
+test_a_prepared_and_aborted_transaction_through_git_writes_no_ref
 
 printf 'Passed: %d  Failed: %d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

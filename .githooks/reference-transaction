@@ -36,6 +36,14 @@
 #    never count against a run. The committed phase cannot refuse anything; git
 #    ignores its status. With no run registered the job is one rev-parse.
 #
+#    ABORTED: a transaction the run's own git prepared and then abandoned is
+#    appended, judged the same way, to the run's `aborted` file instead. It
+#    moved nothing, so it is never drift; the net proves the hook is live by
+#    preparing and aborting a canary ref, which writes and deletes no ref, so
+#    the proof never takes the repository-wide packed-refs.lock every ref
+#    deletion takes (2026-11-28: ten workspaces' runs deleting their refs at
+#    once failed on that lock).
+#
 # Installed through `git config core.hooksPath .githooks`, like pre-commit, or
 # as a copy in the repository's hooks directory (requirements.json
 # reference-transaction-hook).
@@ -79,10 +87,11 @@ descends_from() {
   return 1
 }
 
-# journal_test_runs appends TX's refs to the journal of every registered
-# safe-test-run the git running this hook belongs to (see 2. above).
+# journal_test_runs FILE appends TX's refs to FILE (journal or aborted) in
+# every registered safe-test-run the git running this hook belongs to (see 2.
+# above).
 journal_test_runs() {
-  local registry run id by root old new ref
+  local file="$1" registry run id by root old new ref
   registry="$(git rev-parse --path-format=absolute --git-common-dir)/$RUN_REGISTRY"
   [ -d "$registry" ] || return 0
   for run in "$registry"/*; do
@@ -104,7 +113,7 @@ journal_test_runs() {
     fi
     while read -r old new ref; do
       [ -n "$ref" ] || continue
-      printf '%s %s %s pid=%s by=%s cwd=%s\n' "$old" "$new" "$ref" "$PPID" "$by" "$PWD" >>"$run/journal"
+      printf '%s %s %s pid=%s by=%s cwd=%s\n' "$old" "$new" "$ref" "$PPID" "$by" "$PWD" >>"$run/$file"
     done <<<"$TX"
   done
 }
@@ -113,7 +122,8 @@ journal_test_runs() {
 TX="$(cat)"
 
 case "${1:-}" in
-  committed) journal_test_runs; exit 0 ;;
+  committed) journal_test_runs journal; exit 0 ;;
+  aborted) journal_test_runs aborted; exit 0 ;;
   prepared) ;;
   *) exit 0 ;;
 esac
