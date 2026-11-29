@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/feedorder"
 )
 
 // THE ONE WAY A LAYOUT STEP EDITS STORED FEED ROWS: every row of
@@ -118,6 +119,48 @@ func editFeedRow(raw []byte, edit func(row *frontendv1.FeedRow) (bool, error)) (
 		return nil, false, err
 	}
 	return out, true, nil
+}
+
+// A STORED ROW'S ENCODED ORDER IS ITS COLUMN'S KEY. The resolver records a
+// row as it published it, its frontend.v1.FeedRowOrder stamped with the key
+// it was drawn at, and a new daemon judges every restored row's encoded key
+// against its order_key column (resolve/feed stampOrder): one that disagrees
+// is recorded at ERROR as a row restated at another key. So a step that moves
+// a stored row's key moves both, through rekeyDurableRow, and no step writes
+// the column alone (layout 228 once did: 449 daemon.feed.order_changed
+// records at the 2026-11-29 boot).
+
+// keyFeedRow answers stored row RAW re-encoded to carry the order of KEY
+// (feedorder.RowOrder: pinned exactly when KEY is a pin key), and whether it
+// had to be. A row already carrying that order is answered as RAW, byte for
+// byte. The row is read as every reader draws it (DecodeDurableFeedRow), so a
+// re-encoded merge head carries its retired label onto its branch line. A row
+// that does not decode is an error.
+func keyFeedRow(raw []byte, key string) ([]byte, bool, error) {
+	row, decoded, err := DecodeDurableFeedRow(raw)
+	if err != nil {
+		return nil, false, err
+	}
+	want := feedorder.RowOrder(key)
+	if proto.Equal(row.GetOrder(), want) {
+		return raw, false, nil
+	}
+	return editFeedRow(decoded, func(row *frontendv1.FeedRow) (bool, error) {
+		row.Order = want
+		return true, nil
+	})
+}
+
+// rekeyDurableRow moves stored row WS/ID, stored as RAW, to KEY: its
+// order_key column and the order its encoded row carries, in one write. It is
+// the ONE write of a stored row's key by a layout step.
+func rekeyDurableRow(ctx context.Context, tx *sql.Tx, ws, id string, raw []byte, key string) error {
+	out, _, err := keyFeedRow(raw, key)
+	if err != nil {
+		return fmt.Errorf("durable feed row %s/%s: %w", ws, id, err)
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE durable_feed_rows SET order_key = ?, row = ? WHERE workspace_id = ? AND row_id = ?`, key, out, ws, id)
+	return err
 }
 
 // dropDurableRows deletes every stored row DROP answers true for, recording

@@ -6,6 +6,8 @@ import (
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"google.golang.org/protobuf/proto"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/feedorder"
@@ -92,6 +94,33 @@ func TestTheChildBubblesStepReKeysAClumpedBubbleAtItsChildsCreation(t *testing.T
 	}
 	if record, ok := recordFor(log, "daemon.wsm.open", "info", "re-keyed every stored child bubble at its child's creation"); !ok || record.Context["rows"] != 2 {
 		t.Fatalf("records = %v, want the repair recorded with its 2 rows", log.Records())
+	}
+}
+
+func TestTheChildBubblesStepReKeysTheBubblesRowWithItsColumn(t *testing.T) {
+	// Arrange: a clumped bubble whose row carries the clump's key, as the
+	// resolver recorded it.
+	child, _ := storedChild(t, "ws-child", 2_000)
+	id := feedid.Encode(feedid.Ref{WS: "ws-1", Feed: feedid.Feed{Root: true}, Row: feedid.RowKey{Kind: feedid.KindChild, ID: "ws-child"}})
+	row := marshalled(t, &frontendv1.FeedRow{Id: id, Order: &frontendv1.FeedRowOrder{Key: clumpKey}, Row: &frontendv1.FeedRow_Child{Child: &frontendv1.FeedChild{
+		Head: &frontendv1.FeedChildHead{Runtime: &frontendv1.FeedChildRuntime{StartedAtMs: 2_000}},
+	}}})
+	path := storedAt227(t, [3]any{child, clumpKey, row})
+
+	// Act
+	keys := keysAfter(t, path, dlog.NewTestLogger())
+
+	// Assert: the row carries the key its column moved to.
+	want := feedorder.Follower(feedorder.EntryBase(feedorder.ClassOwn, 2_000, 0), 1)
+	stored := &frontendv1.FeedRow{}
+	if err := proto.Unmarshal(rawScalar[[]byte](t, path, `SELECT row FROM durable_feed_rows WHERE row_id = ?`, child), stored); err != nil {
+		t.Fatal(err)
+	}
+	if keys[child] != want || stored.GetOrder().GetKey() != want || stored.GetOrder().GetPinned() != nil {
+		t.Fatalf("column %q, row's order %v; want both at %q, placed", keys[child], stored.GetOrder(), want)
+	}
+	if stored.GetChild().GetHead().GetRuntime().GetStartedAtMs() != 2_000 {
+		t.Fatalf("row = %v, want the bubble itself kept", stored)
 	}
 }
 

@@ -235,3 +235,61 @@ func TestEditFeedRowAnswersTheEditsError(t *testing.T) {
 		t.Fatalf("editFeedRow = (%x, %v, %v), want the edit's error and no row", out, changed, err)
 	}
 }
+
+// promptAt is a stored prompt row carrying ORDER.
+func promptAt(order *frontendv1.FeedRowOrder) *frontendv1.FeedRow {
+	return &frontendv1.FeedRow{Order: order, Row: &frontendv1.FeedRow_UserPrompt{UserPrompt: &frontendv1.FeedUserPrompt{}}}
+}
+
+func TestKeyFeedRow(t *testing.T) {
+	const placed, other, pin = "20000000000000007000000000.00000001", "20000000000000009000000000.00000001", "~000000000000000700000000"
+	tests := []struct {
+		name        string
+		stored      *frontendv1.FeedRow
+		key         string
+		wantChanged bool
+		wantPinned  bool
+	}{
+		{name: "a row carrying another key takes the new one", stored: promptAt(&frontendv1.FeedRowOrder{Key: other}), key: placed, wantChanged: true},
+		{name: "a row carrying no order takes the key", stored: promptAt(nil), key: placed, wantChanged: true},
+		{name: "a row carrying the key is answered byte for byte", stored: promptAt(&frontendv1.FeedRowOrder{Key: placed}), key: placed},
+		{name: "a row re-keyed at a pin key is pinned", stored: promptAt(&frontendv1.FeedRowOrder{Key: other}), key: pin, wantChanged: true, wantPinned: true},
+		{name: "a pinned row carrying its pin key is answered byte for byte", stored: promptAt(&frontendv1.FeedRowOrder{Key: pin, Pinned: &frontendv1.FeedRowOrderPinned{}}), key: pin, wantPinned: true},
+		{name: "a pin key stated unpinned is pinned", stored: promptAt(&frontendv1.FeedRowOrder{Key: pin}), key: pin, wantChanged: true, wantPinned: true},
+		{name: "a pinned row re-keyed at a placed key is no longer pinned", stored: promptAt(&frontendv1.FeedRowOrder{Key: pin, Pinned: &frontendv1.FeedRowOrderPinned{}}), key: placed, wantChanged: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			raw := marshalled(t, tt.stored)
+
+			// Act
+			out, changed, err := keyFeedRow(raw, tt.key)
+
+			// Assert
+			if err != nil || changed != tt.wantChanged {
+				t.Fatalf("keyFeedRow = (changed %v, %v), want (changed %v, nil)", changed, err, tt.wantChanged)
+			}
+			if !tt.wantChanged && string(out) != string(raw) {
+				t.Fatal("a row already carrying its key was re-encoded")
+			}
+			row := &frontendv1.FeedRow{}
+			if err := proto.Unmarshal(out, row); err != nil {
+				t.Fatal(err)
+			}
+			if row.GetOrder().GetKey() != tt.key || (row.GetOrder().GetPinned() != nil) != tt.wantPinned || row.GetUserPrompt() == nil {
+				t.Fatalf("row = %+v, want the prompt at %q, pinned %v", row, tt.key, tt.wantPinned)
+			}
+		})
+	}
+}
+
+func TestKeyFeedRowRefusesARowThatDoesNotDecode(t *testing.T) {
+	// Arrange / Act
+	_, _, err := keyFeedRow([]byte{0xff, 0xff}, "2")
+
+	// Assert
+	if err == nil {
+		t.Fatal("keyFeedRow re-keyed a row that does not decode")
+	}
+}
