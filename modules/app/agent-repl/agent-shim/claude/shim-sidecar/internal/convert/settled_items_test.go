@@ -174,6 +174,8 @@ func TestEverySettleInstantRestatesTheCallsStart(t *testing.T) {
 		{name: "a failed push", kind: kindPushNotification, failed: true},
 		{name: "a failed notifications read", kind: kindReadNotifications, failed: true},
 		{name: "a notifications read that answered", kind: kindReadNotifications},
+		{name: "a failed file delivery", kind: kindSendUserFile, input: map[string]any{"files": []any{"/tmp/r.md"}}, failed: true},
+		{name: "a file delivery that answered", kind: kindSendUserFile, input: map[string]any{"files": []any{"/tmp/r.md"}}},
 		{name: "a failed hand-back", kind: kindSubagentHandback, input: map[string]any{"message": "r"}, failed: true},
 		{name: "a failed wakeup", kind: kindScheduleWakeup, failed: true},
 		{name: "a failed monitor", kind: kindMonitor, failed: true},

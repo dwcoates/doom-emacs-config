@@ -932,6 +932,30 @@ func readNotificationsSuccess(call openCall, block map[string]any, ts int64) *co
 	return success
 }
 
+// sendUserFileRequest reads what a SendUserFile call asked to send: its paths
+// in the call's order and its caption when it gave one. The input's `status`
+// and `display` literals are not carried, because a constant is not a fact.
+func sendUserFileRequest(input map[string]any) *conversationv1.AgentSendUserFileRequest {
+	return &conversationv1.AgentSendUserFileRequest{
+		Files:   stringList(input["files"]),
+		Caption: optionalString(input["caption"]),
+	}
+}
+
+// sendUserFileSuccess restates the request and carries what the delivery
+// returned VERBATIM: the vendor's own sentence naming the files it delivered,
+// never parsed. A result with no text leaves it unset.
+func sendUserFileSuccess(call openCall, block map[string]any, ts int64) *conversationv1.AgentSendUserFileSuccess {
+	success := &conversationv1.AgentSendUserFileSuccess{
+		Request:   sendUserFileRequest(call.input),
+		SettledAt: settledAt(ts, call.startedAt),
+	}
+	if text := resultText(block["content"]); text != "" {
+		success.ReturnedText = &text
+	}
+	return success
+}
+
 // sentAtMs reads the vendor's send instant. It is an ISO string on the wire,
 // and genuinely absent sometimes — resumed sessions replay pre-`sentAt` outputs
 // verbatim — so the field stays UNSET rather than falling back to the settle

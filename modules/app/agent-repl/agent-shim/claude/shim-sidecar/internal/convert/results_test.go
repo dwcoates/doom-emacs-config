@@ -1566,3 +1566,70 @@ func TestReadNotificationsSuccessCarriesTheReturnedTextVerbatim(t *testing.T) {
 		})
 	}
 }
+
+func TestSendUserFileRequestReadsTheCallsFilesAndCaption(t *testing.T) {
+	tests := []struct {
+		name        string
+		input       map[string]any
+		wantFiles   []string
+		wantCaption *string
+	}{
+		{
+			name:        "the files in order and the caption",
+			input:       map[string]any{"files": []any{"/tmp/a.md", "/tmp/b.png"}, "caption": "c", "status": "normal", "display": "render"},
+			wantFiles:   []string{"/tmp/a.md", "/tmp/b.png"},
+			wantCaption: proto.String("c"),
+		},
+		{name: "no caption leaves it unset", input: map[string]any{"files": []any{"/tmp/a.md"}}, wantFiles: []string{"/tmp/a.md"}},
+		{name: "an empty caption leaves it unset", input: map[string]any{"files": []any{"/tmp/a.md"}, "caption": ""}, wantFiles: []string{"/tmp/a.md"}},
+		{name: "an entry that is not a path is dropped", input: map[string]any{"files": []any{"/tmp/a.md", 7.0}}, wantFiles: []string{"/tmp/a.md"}},
+		{name: "no files names none", input: map[string]any{}, wantFiles: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := sendUserFileRequest(tt.input)
+
+			// Assert.
+			if !slices.Equal(got.GetFiles(), tt.wantFiles) {
+				t.Fatalf("files = %v, want %v", got.GetFiles(), tt.wantFiles)
+			}
+			if (tt.wantCaption == nil) != (got.Caption == nil) || (tt.wantCaption != nil && *tt.wantCaption != got.GetCaption()) {
+				t.Fatalf("caption = %v, want %v", got.Caption, tt.wantCaption)
+			}
+		})
+	}
+}
+
+func TestSendUserFileSuccessRestatesTheRequestAndCarriesTheReturnedText(t *testing.T) {
+	tests := []struct {
+		name    string
+		content any
+		want    *string
+	}{
+		{name: "the delivery's sentence is carried as it came", content: "1 file delivered to user.\n  /tmp/a.md → file_uuid: u", want: proto.String("1 file delivered to user.\n  /tmp/a.md → file_uuid: u")},
+		{name: "an empty text leaves it unset", content: "", want: nil},
+		{name: "no content at all leaves it unset", content: nil, want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			call := openCall{input: map[string]any{"files": []any{"/tmp/a.md"}, "caption": "c"}, startedAt: 1000}
+			block := map[string]any{"content": tt.content}
+
+			// Act.
+			got := sendUserFileSuccess(call, block, 4000)
+
+			// Assert.
+			if (tt.want == nil) != (got.ReturnedText == nil) || (tt.want != nil && *tt.want != got.GetReturnedText()) {
+				t.Fatalf("returned text = %v, want %v", got.ReturnedText, tt.want)
+			}
+			if !slices.Equal(got.GetRequest().GetFiles(), []string{"/tmp/a.md"}) || got.GetRequest().GetCaption() != "c" {
+				t.Fatalf("request = %v, want the call's files and caption restated", got.GetRequest())
+			}
+			if got.GetSettledAt().GetAtMs() != 4000 || got.GetSettledAt().GetStartedAt().GetAtMs() != 1000 {
+				t.Fatalf("settled at = %v, want 4000 restating the start at 1000", got.GetSettledAt())
+			}
+		})
+	}
+}

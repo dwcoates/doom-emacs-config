@@ -42,6 +42,7 @@ func TestRecognizedBuiltinsReachTheirOwnArm(t *testing.T) {
 		{tool: "CronList", input: `{}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetCron() != nil }},
 		{tool: "PushNotification", input: `{"message":"m"}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetPushNotification() != nil }},
 		{tool: "ReadNotifications", input: `{}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetReadNotifications() != nil }},
+		{tool: "SendUserFile", input: `{"files":["/tmp/r.md"],"caption":"c","status":"normal","display":"render"}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetSendUserFile() != nil }},
 		{tool: "SubagentHandback", input: `{"message":"m"}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetSubagentHandback() != nil }},
 		{tool: showChessBoardToolName, input: `{"session_id":"agent-a","game_id":"g-1"}`, arm: func(a *conversationv1.AgentActivity) bool { return a.GetChessBoard() != nil }},
 	}
