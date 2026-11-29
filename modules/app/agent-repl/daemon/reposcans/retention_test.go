@@ -57,7 +57,7 @@ func TestEveryRestatementOfTheStorageSweepWindowsMatchesThePackage(t *testing.T)
 		{name: "AGENTS.md, the logs window", file: "daemon/AGENTS.md", want: "is over 5 days old loses every\ndaemon-written log file"},
 		{name: "the runtime skill, the closed window", file: "skills/agent-repl-runtime/SKILL.md", want: "the transcript backups of workspaces closed over five days"},
 		{name: "the runtime skill, the aged window", file: "skills/agent-repl-runtime/SKILL.md", want: "profiling sessions and test-reuse records over five days old"},
-		{name: "the runtime skill, the logs window", file: "skills/agent-repl-runtime/SKILL.md", want: "daemon-written logs of workspaces nobody touched for five days"},
+		{name: "the runtime skill, the logs window", file: "skills/agent-repl-runtime/SKILL.md", want: "daemon-written logs of closed workspaces nobody touched for five days"},
 		{name: "the build cache window", file: "daemon/internal/storagesweep/buildcache.go", want: "const BuildCacheBusinessDays = 2"},
 		{name: "the build cache cadence", file: "daemon/internal/storagesweep/buildcache.go", want: "const DefaultBuildCacheEvery = time.Hour"},
 		{name: "AGENTS.md, the build cache window", file: "daemon/AGENTS.md", want: "whose modification time is over 2 business days\nold is deleted"},
