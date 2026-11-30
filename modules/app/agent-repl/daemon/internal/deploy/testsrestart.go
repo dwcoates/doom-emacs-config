@@ -21,7 +21,7 @@ import (
 // them on the service's own answer, never on a duration. Every restart of the
 // service goes through here: a deploy's, its rollback's, and a boot's.
 
-// TestRuns holds the merge gates' runs off the test service across its
+// TestRuns holds the orchestrator's runs (the merge gates' and the rule checks') off the test service across its
 // restart (merge.Orchestrator.TakeTestRunsOff): every gate's run is taken off
 // before it answers, and no gate runs on the service until its release.
 type TestRuns interface {
