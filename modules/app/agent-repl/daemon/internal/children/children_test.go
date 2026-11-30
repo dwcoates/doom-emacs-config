@@ -540,7 +540,7 @@ func TestAnArmsArrivalListsTheChildWithItsStatusAndTone(t *testing.T) {
 
 	// Assert
 	got := f.footer.last()
-	if len(f.footer.sets) != 1 || len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "merge queued" || got[0].Tone != "purple" {
+	if len(f.footer.sets) != 1 || len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "queued" || got[0].Tone != "purple" {
 		t.Fatalf("footer sets = %+v, want one list carrying the child, merge queued and purple", f.footer.sets)
 	}
 }
@@ -707,7 +707,7 @@ func TestAMergesEndReturnsTheChildToItsArmsWord(t *testing.T) {
 	f.t.SetMark(childA, sidebar.Mark{Arm: "merge_failed", Tone: "blue"})
 
 	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Status != "merge failed" {
+	if got := f.footer.last(); len(got) != 1 || got[0].Status != "failed" {
 		t.Fatalf("footer = %+v, want the child drawn in its arm's word", got)
 	}
 }
@@ -863,5 +863,42 @@ func TestAnActivityOfAWorkspaceWithNoParentHandsNothing(t *testing.T) {
 	// Assert
 	if after := f.handed(); after != before {
 		t.Fatalf("handed %v after a parentless activity, want %v", after, before)
+	}
+}
+
+func TestAFooterChildRowDrawsOneWordPerStatus(t *testing.T) {
+	for _, tc := range []struct{ arm, tone, word string }{
+		{"idle_async", "yellow", "detached"},
+		{"vendor_fault", "turquoise", "vendor"},
+		{"thinking", "red", "thinking"},
+		{"permission", "green", "permission"},
+	} {
+		t.Run(tc.arm, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+
+			// Act
+			f.t.SetMark(childA, sidebar.Mark{Arm: tc.arm, Tone: tc.tone})
+
+			// Assert
+			if got := f.footer.last(); len(got) != 1 || got[0].Status != tc.word || got[0].Tone != tc.tone {
+				t.Fatalf("footer = %+v, want %q in %q", got, tc.word, tc.tone)
+			}
+		})
+	}
+}
+
+func TestAFooterChildRowDrawsAColdGateAsColdInGrey(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+
+	// Act
+	f.t.SetMark(childA, sidebar.Mark{Arm: "cold_gate", Tone: "green"})
+
+	// Assert
+	if got := f.footer.last(); len(got) != 1 || got[0].Status != "cold" || got[0].Tone != "none" {
+		t.Fatalf("footer = %+v, want cold in none (grey)", got)
 	}
 }

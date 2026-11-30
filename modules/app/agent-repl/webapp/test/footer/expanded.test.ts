@@ -1242,9 +1242,9 @@ describe("the children panel", () => {
     expect(panel.querySelector(".footer-row-description")?.textContent).toBe("Fix the flaky reconnect test");
   });
 
-  it("draws no summary for a child that set none", () => {
+  it("draws an empty summary cell for a child that set none", () => {
     const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, shortSummary: undefined }] });
-    expect(panel.querySelector(".footer-row-description")).toBeNull();
+    expect(panel.querySelector(".footer-row-summary")?.textContent).toBe("");
   });
 
   it("draws the child's activity verbatim beneath its main line", () => {
@@ -1322,11 +1322,12 @@ describe("the children panel's columns", () => {
     return out;
   }
 
-  it("draws each row as the grid's six cells: main, status, tokens, duration, model, caret", () => {
+  it("draws each row as the grid's seven cells: summary, main, status, tokens, duration, model, caret", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
     expect(cells(row)).toEqual([
+      "footer-row-description",
       "footer-row-main",
       "footer-row-state",
       "footer-row-tokens",
@@ -1336,31 +1337,65 @@ describe("the children panel's columns", () => {
     ]);
   });
 
-  it("heads the columns 'status', 'tokens', 'duration' then 'model' over an empty main cell", () => {
+  it("heads the columns 'summary', 'status', 'tokens', 'duration' then 'model' with 'summary' leftmost over an empty main cell", () => {
     // Arrange / Act
     const { header } = drawn();
     // Assert
-    expect([cells(header), header.firstElementChild?.textContent]).toEqual([
-      ["", "status", "tokens", "duration", "model", ""],
+    expect([cells(header), header.firstElementChild?.textContent, header.children[1]?.textContent]).toEqual([
+      ["summary", "", "status", "tokens", "duration", "model", ""],
+      "summary",
       "",
     ]);
   });
 
-  it("leads the main cell with the glyph, the name, then the summary", () => {
+  it("draws the child's summary in the leftmost cell, verbatim", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    // Assert
+    expect([row.firstElementChild?.classList.contains("footer-row-summary"), row.firstElementChild?.textContent]).toEqual([
+      true,
+      "Fix the flaky reconnect test",
+    ]);
+  });
+
+  it("draws the child's name in the canonical purple", () => {
+    // Arrange
+    const { row } = styled();
+    // Act
+    const label = row.querySelector<HTMLElement>(".footer-row-label") as HTMLElement;
+    // Assert
+    expect(cascadedValue(label, "color")).toBe("var(--blocked)");
+  });
+
+  it("draws a status of the wire's none tone muted grey, as a cold gate arrives", () => {
+    // Arrange
+    uninstall = installStylesheet();
+    const { panel, row } = drawn([{ ...CHILD_ROW, status: { text: "cold", tone: "none" } }]);
+    document.body.append(panel);
+    // Act
+    const state = row.querySelector<HTMLElement>(".footer-row-state") as HTMLElement;
+    // Assert
+    expect([state.textContent, state.classList.contains("tone-none"), cascadedValue(state, "color")]).toEqual([
+      "cold",
+      true,
+      "var(--muted)",
+    ]);
+  });
+
+  it("leads the main cell with the glyph then the name", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
     expect(cells(row.querySelector(".footer-row-main") as HTMLElement)).toEqual([
       "footer-glyph",
       "footer-row-label",
-      "footer-row-description",
     ]);
   });
 
   it("draws the child's status right of the main cell in its canonical color", () => {
     // Arrange / Act
     const { row } = drawn();
-    const status = row.children[1] as HTMLElement;
+    const status = row.children[2] as HTMLElement;
     // Assert
     expect([status.textContent, status.classList.contains("tone-red")]).toEqual(["thinking", true]);
   });
@@ -1372,11 +1407,11 @@ describe("the children panel's columns", () => {
     expect(row.querySelector(".footer-row-tokens")?.textContent).toBe("88.1k");
   });
 
-  it("keeps a child with no token data yet at six cells, its tokens cell empty", () => {
+  it("keeps a child with no token data yet at seven cells, its tokens cell empty", () => {
     // Arrange / Act
     const { row } = drawn([{ ...CHILD_ROW, tokens: undefined }]);
     // Assert
-    expect([row.children.length, row.querySelector(".footer-row-tokens")?.textContent]).toEqual([6, ""]);
+    expect([row.children.length, row.querySelector(".footer-row-tokens")?.textContent]).toEqual([7, ""]);
   });
 
   it("ticks the child's duration from its creation instant", () => {
@@ -1393,14 +1428,14 @@ describe("the children panel's columns", () => {
     expect(row.querySelector(".footer-row-model")?.textContent).toBe("claude-opus-5");
   });
 
-  it("keeps a modelless child at six cells, its model cell empty", () => {
+  it("keeps a modelless child at seven cells, its model cell empty", () => {
     // Arrange / Act
     const { row } = drawn([{ ...CHILD_ROW, model: undefined }]);
     // Assert
-    expect([row.children.length, row.querySelector(".footer-row-model")?.textContent]).toEqual([6, ""]);
+    expect([row.children.length, row.querySelector(".footer-row-model")?.textContent]).toEqual([7, ""]);
   });
 
-  it("lays the panel out as one grid of six columns", () => {
+  it("lays the panel out as one grid of seven columns", () => {
     // Arrange
     const { panel } = styled();
     // Act
@@ -1408,7 +1443,7 @@ describe("the children panel's columns", () => {
     // Assert
     expect(grid).toEqual([
       "grid",
-      "minmax(0, 1fr) max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
+      "minmax(0, 1fr) max-content max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
     ]);
   });
 
@@ -1487,6 +1522,17 @@ describe("the figure columns", () => {
       ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
       ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
     ]);
+  });
+
+  it("places a first cell left of the main cell, and a first header left of the lead", () => {
+    // Arrange
+    const first = document.createElement("span");
+    const main = document.createElement("span");
+    // Act
+    const row = layFigureColumns(document.createElement("div"), main, [], { tokens: document.createElement("span"), runtime: document.createElement("span"), model: document.createElement("span") }, first);
+    const header = figureColumnsHeader(document.createElement("span"), [], "summary");
+    // Assert
+    expect([row.firstElementChild === first, row.children[1] === main, header.firstElementChild?.getAttribute("data-column")]).toEqual([true, true, "summary"]);
   });
 
   it("lays a row out as main, the leading cells, then tokens, duration, model and caret", () => {

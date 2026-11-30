@@ -7653,6 +7653,12 @@ bubble-body.bubble-body { display: block; }
   white-space: nowrap;
   min-width: 0;
 }
+/* A child's name is the canonical purple, the purple status --blocked (owner
+   request, 2026-11-30). */
+.footer-child-row .footer-row-label { color: var(--blocked); }
+/* A child whose session sits at its cold gate reads grey: the daemon hands that
+   status the wire's `none` tone (owner request, 2026-11-30). */
+.footer-child-row .footer-row-state.tone-none { color: var(--muted); }
 .footer-glyph-running {
   display: inline-block;
   color: var(--thinking);
@@ -7711,6 +7717,7 @@ bubble-body.bubble-body { display: block; }
 .pfooter-sheet[data-panel="children"] {
   grid-template-columns:
     minmax(0, 1fr)
+    max-content
     max-content
     minmax(var(--footer-tokens-col-min), max-content)
     minmax(var(--footer-duration-col-min), max-content)
