@@ -5060,6 +5060,26 @@ describe("createFeedController: freeing rows older than the newest daemon page",
     expect([drawnIds(host).length, record.context?.arm]).toEqual([4, "error"]);
   });
 
+  it("frees nothing, draws no refusal and records the deferral at info when the ask is refused as planned", async () => {
+    // Arrange
+    const capture = captureLogRecords("debug");
+    const h = harness({ getFeedPage: () => newestPageAnswer([withOrder(responseRow("k3"), "k3")]) });
+    const { controller, host } = heldFeed(h);
+    h.ctx.quiesce();
+
+    // Act
+    await controller.freeOlderThanNewestPage();
+
+    // Assert
+    const record = await forwardedRecord(capture, "feed.unshown-trim-deferred");
+    expect([drawnIds(host).length, host.querySelector(".refusal"), record.level.case, record.context?.arm]).toEqual([
+      4,
+      null,
+      "info",
+      "planned",
+    ]);
+  });
+
   it("frees nothing and logs why when the newest page is a page error", async () => {
     // Arrange
     const capture = captureLogRecords("debug");
