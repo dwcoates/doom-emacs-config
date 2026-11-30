@@ -554,7 +554,13 @@ type fakeWatcher struct {
 	// settled answers AwaitTurnSettled: each call takes the next close sent
 	// on it.
 	settled chan wsm.TurnClose
+	// vendorBusy is the vendor's busy statement, which Free counts.
+	vendorBusy bool
 }
+
+// Free mirrors the real watcher's freeLocked: no turn, no live detached
+// work, and a vendor that states itself idle.
+func (w *fakeWatcher) Free() bool { return w.turn == nil && w.live.Empty() && !w.vendorBusy }
 
 // AwaitTurnSettled answers the next close the fixture sends on settled.
 func (w *fakeWatcher) AwaitTurnSettled(ctx context.Context, _ ids.TurnID) (wsm.TurnClose, error) {
@@ -5659,6 +5665,7 @@ func TestBusyJudgesTheWorkInFlightOnTheSession(t *testing.T) {
 		{name: "live detached work", start: true, arrange: func(w *fakeWatcher) {
 			w.live = sessionwatcher.LiveWorkSet{Shells: []*conversationv1.DetachedWorkId{{Value: "work-1"}}}
 		}, want: true},
+		{name: "the vendor states itself busy", start: true, arrange: func(w *fakeWatcher) { w.vendorBusy = true }, want: true},
 		{name: "an idle session", start: true, arrange: func(*fakeWatcher) {}, want: false},
 	}
 	for _, tt := range tests {

@@ -1015,8 +1015,8 @@ func TestEveryTypedShimRefusalIsReadThroughShimRefused(t *testing.T) {
 
 // TestBusyHasOneHome fails when a source of this package judges a session
 // busy by hand -- a turn in flight or live detached work read off Running --
-// instead of asking Fleet.busy in sessions.go, so no site's judgement drifts
-// from the one the others share.
+// instead of asking Fleet.busy, which asks Free and so also counts the
+// vendor's busy statement: a hand-rolled judgement misses it.
 func TestBusyHasOneHome(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Arrange
@@ -1026,7 +1026,7 @@ func TestBusyHasOneHome(t *testing.T) {
 	sites := sourcescan.SitesMatching(t, internalWorkspaceDir, byHand)
 
 	// Assert
-	if len(sites) != 1 || sites[0] != "sessions.go" {
-		t.Fatalf("busy is judged by hand at %v, want only Fleet.busy in sessions.go", sites)
+	if len(sites) != 0 {
+		t.Fatalf("busy is judged by hand at %v, want every site to ask Fleet.busy", sites)
 	}
 }

@@ -120,6 +120,30 @@ func TestACompactionInSessionAnswersBusyWhileATurnRuns(t *testing.T) {
 	}
 }
 
+func TestACompactionInSessionAnswersBusyWhileTheVendorIsBusy(t *testing.T) {
+	// Arrange: no turn and no live work, but the vendor states itself busy,
+	// as the shim does while a vendor-error retry is owed.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	inRemoteControl(f, ws)
+	if err := f.fleet.Start(context.Background(), ws); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	f.watcher.vendorBusy = true
+	spawned := len(f.supervisor.spawns)
+
+	// Act
+	err := f.fleet.CompactInSession(context.Background(), ws, projectedCold())
+
+	// Assert
+	if !errors.Is(err, remote.ErrBusy) {
+		t.Fatalf("CompactInSession = %v, want ErrBusy beside a busy vendor", err)
+	}
+	if len(f.supervisor.spawns) != spawned || !f.fleet.Live(ws) {
+		t.Fatalf("spawns %d (were %d), live %v; want the busy session left as it was", len(f.supervisor.spawns), spawned, f.fleet.Live(ws))
+	}
+}
+
 func TestACompactionInSessionReplacesTheShimWithOneThatResumesCompacted(t *testing.T) {
 	// Arrange
 	f := newFleetFixture(t)

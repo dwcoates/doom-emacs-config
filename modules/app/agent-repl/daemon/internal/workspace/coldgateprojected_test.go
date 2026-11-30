@@ -69,6 +69,32 @@ func TestARaisedProjectedGateSpawnsNoShim(t *testing.T) {
 	}
 }
 
+func TestAProjectedGateIsNotRaisedWhileTheVendorIsBusy(t *testing.T) {
+	// Arrange: no turn and no live work, but the vendor states itself busy,
+	// as the shim does while a vendor-error retry is owed.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	if err := f.fleet.Start(context.Background(), ws); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	f.watcher.vendorBusy = true
+	attempts := f.supervisor.spawnAttempts
+
+	// Act
+	raised, err := f.fleet.RaiseProjectedGate(context.Background(), ordinaryOf(f, ws), projectedCold())
+
+	// Assert
+	if err != nil || raised {
+		t.Fatalf("RaiseProjectedGate = %v, %v; want no raise beside a busy vendor", raised, err)
+	}
+	if _, ok := f.db.gates[ws]; ok {
+		t.Fatal("a gate was recorded, want none")
+	}
+	if f.supervisor.spawnAttempts != attempts || !f.fleet.Live(ws) {
+		t.Fatalf("spawn attempts %d (were %d), live %v; want the busy session left as it was", f.supervisor.spawnAttempts, attempts, f.fleet.Live(ws))
+	}
+}
+
 func TestAProjectedGateIsNotRaisedOverAStandingGate(t *testing.T) {
 	// Arrange
 	f := newFleetFixture(t)
