@@ -4887,6 +4887,9 @@ message FeedMergeTestSuite {
     // The suite did not run in this gate: every one of its units' inputs
     // hashed to a key an earlier run passed. Its counts stay UNSET.
     FeedMergeTestSuiteReused reused = 7;
+    // The suite is anticipated and has not started: none of its units has
+    // been admitted yet. Its counts stay UNSET.
+    FeedMergeTestSuiteWaiting waiting = 8;
   }
   // The suite's capped output as DAEMON-RESOLVED COLORED SPANS: the
   // daemon parses the terminal's ANSI escapes and ships paint classes;
@@ -4932,6 +4935,15 @@ message FeedMergeTestSuiteRunningPassing {}
 message FeedMergeTestSuiteRunningFailing {}
 message FeedMergeTestSuitePassed {}
 message FeedMergeTestSuiteFailed {}
+// A suite the gate selected that the runner has not started: EVERY SUITE A
+// GATE WILL RUN IS LISTED FROM ITS START (owner request, 2026-11-30), so a
+// reader sees the whole run rather than only the suites admitted so far. A
+// suite starts when the runner's host CPU governor admits its first unit, so
+// a suite waits while the governor holds its units back for cores, or while
+// the runner waits for its RAM disk seat or its slots. Drawn grey and still,
+// apart from the yellow of a suite that has started. A run that ended with
+// the suite still waiting (cut, or killed) never ran it.
+message FeedMergeTestSuiteWaiting {}
 // A suite this gate did not run because every one of its units' inputs is
 // byte-identical to inputs an earlier run passed that unit on (the test
 // runner's per-unit input key: every file the unit reads, its toolchain and

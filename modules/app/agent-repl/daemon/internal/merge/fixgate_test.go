@@ -92,8 +92,15 @@ func TestTheMediatorsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
 	// Assert
 	cards, _ := fixGateCards(h, "ws-fixer")
 	last := cards[len(cards)-1].GetOutput()
-	if len(last.GetSuites()) != 1 || last.GetSuites()[0].GetName() != "daemon" || last.GetSuites()[0].GetPassed() == nil {
-		t.Fatalf("suites %v; want the daemon suite passed", last.GetSuites())
+	// The attempt runs the full suite, so its card lists every suite: the one
+	// the scripted run passed, and every other still waiting.
+	if len(last.GetSuites()) != len(AllSuites) {
+		t.Fatalf("suites %v; want every suite of the full run listed", last.GetSuites())
+	}
+	for _, suite := range last.GetSuites() {
+		if suite.GetName() == "daemon" && suite.GetPassed() == nil || suite.GetName() != "daemon" && suite.GetWaiting() == nil {
+			t.Fatalf("suites %v; want the daemon suite passed and every other waiting", last.GetSuites())
+		}
 	}
 	if last.GetLog().GetToken().GetValue() != "ws-fixer/1" {
 		t.Fatalf("log %v; want the settled card linking the attempt's log", last.GetLog())
@@ -106,8 +113,8 @@ func TestTheMediatorsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
 func TestBothGatesReadARunsLinesThroughOneTracker(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	queue := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS)}
-	card := &fixGateRun{o: h.o, tracker: newSuiteTracker(h.o.nowMS), fields: dlog.Context{}}
+	queue := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS, nil)}
+	card := &fixGateRun{o: h.o, tracker: newSuiteTracker(h.o.nowMS, nil), fields: dlog.Context{}}
 	card.f.Workspace = "ws-fixer"
 
 	// Act
@@ -125,7 +132,7 @@ func TestBothGatesReadARunsLinesThroughOneTracker(t *testing.T) {
 func TestALineTheFixGateCannotReadIsRecordedUnderTheFinish(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	card := &fixGateRun{o: h.o, tracker: newSuiteTracker(h.o.nowMS), fields: dlog.Context{"workspace": "ws-fixer"}}
+	card := &fixGateRun{o: h.o, tracker: newSuiteTracker(h.o.nowMS, nil), fields: dlog.Context{"workspace": "ws-fixer"}}
 
 	// Act
 	card.line(strings.TrimSuffix(unreadableTotal, "\n"))

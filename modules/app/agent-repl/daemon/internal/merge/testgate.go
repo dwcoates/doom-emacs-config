@@ -95,9 +95,10 @@ func (e *gateUnstartedError) Unwrap() error { return e.err }
 // paintSuites turns the run's output into one row per SELECTED suite, in the
 // selection's order, with the output painted into spans.
 //
-// A selected suite the output says nothing about is left RUNNING rather than
-// guessed at: the script was killed, or it never reached that suite, and
-// neither of those is a pass.
+// A selected suite the output started and never settled is left RUNNING
+// rather than guessed at: the script was killed under it, and that is no
+// pass. A selected suite the output never started is left WAITING: the run
+// ended before the runner admitted any of its units.
 func (o *orchestrator) paintSuites(selected []string, output string) ([]*frontendv1.FeedMergeTestSuite, error) {
 	states := parseSuiteStates(output)
 	reused := parseReusedSources(output)
@@ -117,7 +118,11 @@ func (o *orchestrator) paintSuites(selected []string, output string) ([]*fronten
 		if err != nil {
 			return nil, err
 		}
-		row := tabSuite(name, states[name], counts.of(name), reused[name])
+		state, seen := states[name]
+		if !seen {
+			state = suiteStateWaiting
+		}
+		row := tabSuite(name, state, counts.of(name), reused[name])
 		row.Output = spans
 		rows = append(rows, row)
 	}
@@ -142,8 +147,7 @@ func (o *orchestrator) paintSpans(text string) ([]*frontendv1.FeedMergeTestSpan,
 }
 
 // suiteState is one suite's standing as the run's own lines report it. The
-// zero value is a suite that started and has not settled -- or a selected
-// suite the output never settled, which paintSuites draws running.
+// zero value is a suite that started and has not settled.
 type suiteState int
 
 const (
@@ -159,10 +163,14 @@ const (
 	// run passed its exact inputs. It is settled and not a failure, and the
 	// footer draws no edge for it: nothing started or ended.
 	suiteStateReused
+	// suiteStateWaiting is a suite the run is anticipated to run and has not
+	// started: none of its units has been admitted yet.
+	suiteStateWaiting
 )
 
-// parseSuiteStates reads the script's per-suite lines. A LATER line wins, so a
-// suite that was reported skipped and then run reads as run.
+// parseSuiteStates reads the script's per-suite lines: a suite's start, its
+// settling, or its skipping. A LATER line wins, so a suite that was reported
+// skipped and then run reads as run. A suite no line names has no entry.
 func parseSuiteStates(output string) map[string]suiteState {
 	states := map[string]suiteState{}
 	for _, line := range strings.Split(output, "\n") {
@@ -170,7 +178,7 @@ func parseSuiteStates(output string) map[string]suiteState {
 			states[m[1]] = suiteStateSkipped
 			continue
 		}
-		if name, state, settled := settledSuite(line); settled {
+		if name, state, edge := suiteEdge(line); edge {
 			states[name] = state
 		}
 	}
@@ -282,6 +290,8 @@ var unitVerdict = regexp.MustCompile(`^.*?unit (\S+) \[([A-Za-z0-9_-]+)\] (ok|FA
 //
 // A REUSED SUITE names the earlier run that passed its inputs (source), and is
 // the only state source is read for.
+//
+// A WAITING SUITE has not started, so it has no counts and no output.
 func tabSuite(name string, state suiteState, counts *frontendv1.FeedMergeTestCounts, source string) *frontendv1.FeedMergeTestSuite {
 	suite := &frontendv1.FeedMergeTestSuite{Name: name, Counts: counts}
 	switch state {
@@ -292,6 +302,8 @@ func tabSuite(name string, state suiteState, counts *frontendv1.FeedMergeTestCou
 		suite.State = &frontendv1.FeedMergeTestSuite_Passed{Passed: &frontendv1.FeedMergeTestSuitePassed{}}
 	case suiteStateFailed:
 		suite.State = &frontendv1.FeedMergeTestSuite_Failed{Failed: &frontendv1.FeedMergeTestSuiteFailed{}}
+	case suiteStateWaiting:
+		suite.State = &frontendv1.FeedMergeTestSuite_Waiting{Waiting: &frontendv1.FeedMergeTestSuiteWaiting{}}
 	default:
 		running := &frontendv1.FeedMergeTestSuiteRunning{}
 		switch {

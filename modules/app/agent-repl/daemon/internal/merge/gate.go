@@ -54,8 +54,7 @@ func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdi
 	begun := r.o.deps.Now()
 	dir := r.subject.dir
 	rangeSpec := tip + ".." + head
-	g := &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n),
-		tracker: newSuiteTracker(r.o.nowMS), begun: begun}
+	g := &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n), begun: begun}
 	paths, err := r.git.ChangedPaths(ctx, dir, rangeSpec)
 	if err != nil && (r.stopping(err) || r.cut(err)) {
 		return gateVerdict{}, err
@@ -80,6 +79,9 @@ func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdi
 	if selection.Empty() {
 		return r.gateNothing(ctx, round, paths, selection, begun)
 	}
+	// EVERY SELECTED SUITE IS LISTED FROM THE GATE'S START, waiting until the
+	// runner admits its first unit.
+	g.tracker = newSuiteTracker(r.o.nowMS, selection.Suites)
 	r.setStep(ctx, footer.StepTesting, nil)
 	// THE RUN IS A SUBTAB OF THE ONE TESTS TAB, which stands live again for it.
 	r.openTesting(round)
@@ -91,7 +93,7 @@ func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdi
 		"workspace": string(r.ws), "round": round.n, "suites": strings.Join(selection.Suites, ","),
 		"full": selection.Full, "reason": selection.Reason,
 		"since_gate_start_seconds": g.since()})
-	r.publishRun(round, round.live(), nil, nil)
+	g.publishLive()
 
 	name, err := r.o.workspaceName(ctx, op, r.ws)
 	if err != nil {
@@ -311,7 +313,8 @@ type gateRun struct {
 	runnerSeen bool
 
 	mu sync.Mutex
-	// tracker follows the run's lines into the tab's tests view.
+	// tracker follows the run's lines into the tab's tests view. Set once the
+	// gate has selected the suites it anticipates.
 	tracker *suiteTracker
 }
 
