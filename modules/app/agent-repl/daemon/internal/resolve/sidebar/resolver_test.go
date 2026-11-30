@@ -1364,26 +1364,43 @@ type armReport struct {
 	arm, tone string
 }
 
+// armRecorder records every move an arm sink is told.
+type armRecorder struct {
+	mu      sync.Mutex
+	reports []armReport
+}
+
+// sink is the recorder as a resolver's arm sink.
+func (a *armRecorder) sink() sidebar.Option {
+	return sidebar.WithArmSink(func(ws ids.WorkspaceID, arm, tone string) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.reports = append(a.reports, armReport{ws: ws, arm: arm, tone: tone})
+	})
+}
+
+// take answers the moves recorded so far and forgets them.
+func (a *armRecorder) take() []armReport {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := a.reports
+	a.reports = nil
+	return out
+}
+
 // armSinkResolver builds a live resolver of one ready workspace whose arm
 // moves it records, the bring-up's own dropped.
 func armSinkResolver(t *testing.T) (sidebar.Resolver, func() []armReport) {
 	t.Helper()
-	var mu sync.Mutex
-	var reports []armReport
-	r, _ := newResolver(t, sidebar.WithArmSink(func(ws ids.WorkspaceID, arm, tone string) {
-		mu.Lock()
-		defer mu.Unlock()
-		reports = append(reports, armReport{ws: ws, arm: arm, tone: tone})
-	}))
+	rec := &armRecorder{}
+	r, _ := newResolver(t, rec.sink())
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	r.OnLink(theWS, shimclient.LinkConnected)
 	r.OnSessionStarted(theWS, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
-	mu.Lock()
-	reports = nil
-	mu.Unlock()
+	rec.take()
+	var reports []armReport
 	return r, func() []armReport {
-		mu.Lock()
-		defer mu.Unlock()
+		reports = append(reports, rec.take()...)
 		return append([]armReport(nil), reports...)
 	}
 }
@@ -1399,6 +1416,21 @@ func TestTheArmSinkIsToldEachArmMoveWithItsCanonicalColor(t *testing.T) {
 	want := armReport{ws: theWS, arm: "submitting", tone: testTone("submitting")}
 	if got := reports(); len(got) != 1 || got[0] != want {
 		t.Fatalf("reports = %+v, want the one move %+v", got, want)
+	}
+}
+
+func TestTheArmSinkIsToldAWorkspacesFirstDecidedArm(t *testing.T) {
+	// Arrange: a fresh resolver, as after a daemon start.
+	rec := &armRecorder{}
+	r, _ := newResolver(t, rec.sink())
+
+	// Act: the first render decides the workspace's arm.
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+
+	// Assert.
+	reports := rec.take()
+	if len(reports) != 1 || reports[0].ws != theWS || reports[0].arm == "" || reports[0].tone != testTone(reports[0].arm) {
+		t.Fatalf("reports = %+v, want the workspace's first arm with its tone", reports)
 	}
 }
 

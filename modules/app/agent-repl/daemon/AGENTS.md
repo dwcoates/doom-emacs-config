@@ -3555,7 +3555,10 @@ draws a child in:
   `⇄` chip and panel), and only once the sidebar has decided its arm: the
   registry arrives before any render decides arms, and a row without its arm
   has no status word and no tone, which the footer refuses (fails hard) and
-  the webapp cannot draw (2026-11-26);
+  the webapp cannot draw (2026-11-26). The sidebar reports a workspace's
+  FIRST decided arm to the sink as a move from none, so a child whose arm
+  never changes after a daemon start is still listed; a withheld child is
+  recorded at INFO (`daemon.children`) once per withhold (2026-11-27);
 - the parent's topbar summary menu once it is NOT open
   (`topbar.SetClosedChildren`), the child that stopped being open most
   recently first.
