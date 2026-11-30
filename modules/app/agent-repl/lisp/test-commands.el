@@ -3464,7 +3464,7 @@ keys its section by \"/tmp\"), which is what makes it the main one."
                                         (agent-repl-test-commands--alist
                                          '("main-guard" "main (o)" "main (r)" "x"))
                                         0 "main (r)")
-                                       "" nil 'metadata)))))
+                                       "main" nil 'metadata)))))
     ;; Act / Assert
     (should (equal (funcall sort (list "main-guard" "main (o)" "main (r)"))
                    '("main (r)" "main-guard" "main (o)")))))
@@ -3482,21 +3482,129 @@ keys its section by \"/tmp\"), which is what makes it the main one."
                           (list "main-guard" "main (r)"))
                  '("main (r)" "main-guard"))))
 
-(ert-deftest agent-repl-test-commands-switch-sorts-share-the-hoist ()
-  "The table's display sort and ivy's sorter order narrowed matches alike.
-Both go through `agent-repl--switch-hoist-main', so the two UIs agree."
+(ert-deftest agent-repl-test-commands-switch-sorts-share-the-rank ()
+  "The table's display sort and ivy's sorter both rank through one helper.
+Each hands `agent-repl--switch-rank' the matches, the input, the main
+and its own UI's name matcher, so the two UIs cannot drift."
   ;; Arrange
-  (let* ((matches (list "main-guard" "main (o)" "main (r)"))
+  (let* ((calls nil)
          (table-sort (alist-get 'display-sort-function
                                 (cdr (funcall (agent-repl--switch-table
                                                (agent-repl-test-commands--alist
-                                                (append matches '("x")))
+                                                '("main (r)" "x"))
                                                0 "main (r)")
-                                              "" nil 'metadata)))))
+                                              "ma" nil 'metadata)))))
+    (cl-letf (((symbol-function 'agent-repl--switch-rank)
+               (lambda (candidates input main name-matches-p)
+                 (push (list candidates input main name-matches-p) calls)
+                 'ranked)))
+      ;; Act
+      (let ((table-result (funcall table-sort (list "main (r)")))
+            (ivy-result (funcall (agent-repl--switch-ivy-sort "main (r)") "ma"
+                                 (list "main (r)"))))
+        ;; Assert
+        (should (eq table-result 'ranked))
+        (should (eq ivy-result 'ranked))
+        (should (equal (nreverse calls)
+                       '((("main (r)") "ma" "main (r)"
+                          agent-repl--switch-name-holds-substring-p)
+                         (("main (r)") "ma" "main (r)"
+                          agent-repl--switch-name-holds-words-p))))))))
+
+;;;; ---- A visible name match ranks above a hidden-text match ----
+
+(defun agent-repl-test-commands--hidden (name hidden)
+  "Return candidate NAME carrying HIDDEN as its invisible searchable text."
+  (concat name (propertize (concat " " hidden) 'invisible t)))
+
+(ert-deftest agent-repl-test-commands-switch-rank-name-beats-repository ()
+  "A name match ranks above a more recent repository-only match."
+  ;; Arrange
+  (let ((feature (agent-repl-test-commands--hidden "feature" "doom"))
+        (main (agent-repl-test-commands--hidden "main (doom)" "doom")))
     ;; Act / Assert
-    (should (equal (funcall table-sort (copy-sequence matches))
-                   (funcall (agent-repl--switch-ivy-sort "main (r)") "main"
-                            (copy-sequence matches))))))
+    (should (equal (agent-repl--switch-rank
+                    (list feature main) "doom" nil
+                    #'agent-repl--switch-name-holds-substring-p)
+                   (list main feature)))))
+
+(ert-deftest agent-repl-test-commands-switch-rank-summary-only-below-name ()
+  "A match only through the summary ranks below a name match."
+  ;; Arrange
+  (let ((summarized (agent-repl-test-commands--hidden "feature" "doom fix the footer"))
+        (named "footer-fix"))
+    ;; Act / Assert
+    (should (equal (agent-repl--switch-rank
+                    (list summarized named) "footer" nil
+                    #'agent-repl--switch-name-holds-substring-p)
+                   (list named summarized)))))
+
+(ert-deftest agent-repl-test-commands-switch-rank-hoists-main-within-name-matches ()
+  "The main tops the name matches, and both groups keep their recency order."
+  ;; Arrange
+  (let ((repo-only (agent-repl-test-commands--hidden "feature" "doom"))
+        (older "doom-older")
+        (newer "doom-newer")
+        (main (agent-repl-test-commands--hidden "main (doom)" "doom")))
+    ;; Act / Assert
+    (should (equal (agent-repl--switch-rank
+                    (list repo-only newer older main) "doom" main
+                    #'agent-repl--switch-name-holds-substring-p)
+                   (list main newer older repo-only)))))
+
+(ert-deftest agent-repl-test-commands-switch-rank-keeps-order-on-empty-input ()
+  "Before anything is typed the matches keep their recency order."
+  ;; Arrange
+  (let ((repo-only (agent-repl-test-commands--hidden "feature" "doom")))
+    ;; Act / Assert
+    (should (equal (agent-repl--switch-rank
+                    (list repo-only "main (doom)") "" "main (doom)"
+                    #'agent-repl--switch-name-holds-substring-p)
+                   (list repo-only "main (doom)")))))
+
+(ert-deftest agent-repl-test-commands-switch-rank-logs-the-narrowed-top ()
+  "Each ranking logs the input, the counts and the top visible names."
+  ;; Arrange
+  (let ((logged nil))
+    (cl-letf (((symbol-function 'agent-repl--emit-log)
+               (lambda (_ws site &rest values)
+                 (push (agent-repl-log-site-render site values) logged))))
+      ;; Act
+      (agent-repl--switch-rank
+       (list (agent-repl-test-commands--hidden "feature" "doom") "main (doom)")
+       "doom" nil #'agent-repl--switch-name-holds-substring-p)
+      ;; Assert
+      (should (equal (length logged) 1))
+      (should (string-match-p (regexp-quote "elisp.commands.switch-ranked input=doom matches=2 name_matches=1")
+                              (car logged)))
+      (should (string-match-p (regexp-quote "top=main (doom), feature") (car logged))))))
+
+(ert-deftest agent-repl-test-commands-switch-substring-matcher ()
+  "The default UI's matcher finds the input anywhere in the name, literally."
+  ;; Arrange
+  (let ((completion-ignore-case t))
+    ;; Act / Assert
+    (should (agent-repl--switch-name-holds-substring-p "DOOM" "main (doom)"))
+    (should (agent-repl--switch-name-holds-substring-p "(do" "main (doom)"))
+    (should-not (agent-repl--switch-name-holds-substring-p "main doom" "main (doom)"))))
+
+(ert-deftest agent-repl-test-commands-switch-words-matcher-needs-every-word ()
+  "Ivy's matcher needs every space-separated word, each read as a regexp."
+  ;; Arrange / Act / Assert
+  (should (agent-repl--switch-name-holds-words-p "main doom" "main (doom)"))
+  (should (agent-repl--switch-name-holds-words-p "^main" "main (doom)"))
+  (should-not (agent-repl--switch-name-holds-words-p "main cee" "main (doom)")))
+
+(ert-deftest agent-repl-test-commands-switch-words-matcher-ignores-negations ()
+  "Words after ivy's \"!\" exclude rather than match, so they decide nothing."
+  ;; Arrange / Act / Assert
+  (should (agent-repl--switch-name-holds-words-p "doom !guard" "main (doom)")))
+
+(ert-deftest agent-repl-test-commands-switch-words-matcher-folds-case-for-lower-input ()
+  "Lower-case input folds case and input with an upper-case letter does not."
+  ;; Arrange / Act / Assert
+  (should (agent-repl--switch-name-holds-words-p "doom" "Main (DOOM)"))
+  (should-not (agent-repl--switch-name-holds-words-p "Doom" "main (doom)")))
 
 (defvar ivy-sort-matches-functions-alist nil
   "Stands in for ivy's own definition, which these batch tests never load.")
@@ -3548,7 +3656,7 @@ Both go through `agent-repl--switch-hoist-main', so the two UIs agree."
                 ((symbol-function 'completing-read)
                  (lambda (_prompt table &rest _)
                    (setq sorted (funcall (alist-get 'display-sort-function
-                                                    (cdr (funcall table "" nil 'metadata)))
+                                                    (cdr (funcall table "main" nil 'metadata)))
                                          (list "main-guard" "main (repo)")))
                    "feature")))
         ;; Act
