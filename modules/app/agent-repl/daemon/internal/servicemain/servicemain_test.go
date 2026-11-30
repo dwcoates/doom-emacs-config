@@ -392,11 +392,3 @@ func TestMetricsRecordWritesUnderTheServicesOperation(t *testing.T) {
 		t.Fatalf("records = %+v, want the one metrics record with its values", log.Records())
 	}
 }
-
-func TestHTTPServerBoundsItsHeaders(t *testing.T) {
-	srv := HTTPServer(http.NewServeMux())
-
-	if srv.ReadHeaderTimeout != ReadHeaderTimeout || srv.Handler == nil {
-		t.Fatalf("HTTPServer = %+v, want an h2c handler bounded by ReadHeaderTimeout", srv)
-	}
-}

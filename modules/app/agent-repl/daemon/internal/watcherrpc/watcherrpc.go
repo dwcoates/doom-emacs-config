@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"sync"
 
 	"connectrpc.com/connect"
 
@@ -25,6 +24,7 @@ import (
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/h2cclient"
+	"agent-repld/internal/h2cserver"
 	"agent-repld/internal/servicemain"
 )
 
@@ -34,12 +34,10 @@ const EnvSocket = "AGENT_REPL_WATCHER_SOCKET"
 
 // Server serves watcher.v1.Watcher over Connect on a listener.
 type Server struct {
-	http *http.Server
-	log  dlog.Logger
-	// conns are the connections accepted and not yet closed, closed by
-	// Shutdown so the drain never waits on an idle h2c connection.
-	connsMu sync.Mutex
-	conns   map[net.Conn]struct{}
+	// h2c serves the handler, tracks every connection and closes each still
+	// open at Shutdown (internal/h2cserver).
+	h2c *h2cserver.Server
+	log dlog.Logger
 }
 
 // NewServer builds the service's server around HANDLER.
@@ -50,62 +48,15 @@ func NewServer(handler watcherv1connect.WatcherHandler, log dlog.Logger) *Server
 	mux := http.NewServeMux()
 	path, h := watcherv1connect.NewWatcherHandler(handler)
 	mux.Handle(path, h)
-	return &Server{log: log, conns: map[net.Conn]struct{}{},
-		http: servicemain.HTTPServer(mux)}
+	return &Server{log: log, h2c: h2cserver.New(mux, servicemain.ReadHeaderTimeout, nil)}
 }
 
 // Serve serves LN until Shutdown; it answers http.ErrServerClosed then.
-func (s *Server) Serve(ln net.Listener) error {
-	return s.http.Serve(trackingListener{Listener: ln, server: s})
-}
+func (s *Server) Serve(ln net.Listener) error { return s.h2c.Serve(ln) }
 
 // Shutdown stops accepting, waits for every request in flight within CTX, and
 // closes every connection still open.
-func (s *Server) Shutdown(ctx context.Context) error {
-	err := s.http.Shutdown(ctx)
-	s.connsMu.Lock()
-	open := make([]net.Conn, 0, len(s.conns))
-	for c := range s.conns {
-		open = append(open, c)
-	}
-	s.connsMu.Unlock()
-	for _, c := range open {
-		_ = c.Close()
-	}
-	return err
-}
-
-type trackingListener struct {
-	net.Listener
-	server *Server
-}
-
-func (t trackingListener) Accept() (net.Conn, error) {
-	conn, err := t.Listener.Accept()
-	if err != nil {
-		return nil, err
-	}
-	tracked := &trackedConn{Conn: conn, server: t.server}
-	t.server.connsMu.Lock()
-	t.server.conns[tracked] = struct{}{}
-	t.server.connsMu.Unlock()
-	return tracked, nil
-}
-
-type trackedConn struct {
-	net.Conn
-	server *Server
-	once   sync.Once
-}
-
-func (c *trackedConn) Close() error {
-	c.once.Do(func() {
-		c.server.connsMu.Lock()
-		delete(c.server.conns, c)
-		c.server.connsMu.Unlock()
-	})
-	return c.Conn.Close()
-}
+func (s *Server) Shutdown(ctx context.Context) error { return s.h2c.Shutdown(ctx) }
 
 // Dial answers the daemon's client of the service on its socket, and the
 // function that closes its idle connections.

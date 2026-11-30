@@ -16,6 +16,7 @@ import (
 	"agentrepl/proto/watcher/v1/watcherv1connect"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/h2cserver"
 	"agent-repld/internal/heldlistenertest"
 	"agent-repld/internal/servicemain"
 	"agent-repld/internal/tempdirs/tempdirstest"
@@ -112,9 +113,7 @@ func TestShutdownClosesEveryConnectionStillOpen(t *testing.T) {
 	err := srv.Shutdown(context.Background())
 
 	// Assert
-	srv.connsMu.Lock()
-	open := len(srv.conns)
-	srv.connsMu.Unlock()
+	open := srv.h2c.OpenConns()
 	if err != nil || open != 0 {
 		t.Fatalf("Shutdown = %v with %d connections open, want none", err, open)
 	}
@@ -141,9 +140,9 @@ func daemonAt(t *testing.T, turn string) string {
 	mux := http.NewServeMux()
 	path, h := watcherv1connect.NewWatcherHostHandler(hostHandler{turn: turn})
 	mux.Handle(path, h)
-	srv := servicemain.HTTPServer(mux)
+	srv := h2cserver.New(mux, servicemain.ReadHeaderTimeout, nil)
 	go func() { _ = srv.Serve(ln) }()
-	t.Cleanup(func() { _ = srv.Close() })
+	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
 	addrPath := filepath.Join(t.TempDir(), "daemon.addr")
 	if err := os.WriteFile(addrPath, []byte(ln.Addr().String()+"\n"), 0o644); err != nil {
 		t.Fatal(err)

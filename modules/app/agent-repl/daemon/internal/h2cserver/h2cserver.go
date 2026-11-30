@@ -61,6 +61,14 @@ func (s *Server) Serve(ln net.Listener) error {
 // answers them. Shutdown calls it first.
 func (s *Server) BeginDrain() { s.drainingOnce.Do(func() { close(s.draining) }) }
 
+// OpenConns counts the connections the server admitted and has not yet
+// closed; Shutdown leaves it at zero.
+func (s *Server) OpenConns() int {
+	s.connsMu.Lock()
+	defer s.connsMu.Unlock()
+	return len(s.conns)
+}
+
 // Shutdown ends every standing stream, drains the remaining requests within
 // ctx and closes the connections still open.
 func (s *Server) Shutdown(ctx context.Context) error {

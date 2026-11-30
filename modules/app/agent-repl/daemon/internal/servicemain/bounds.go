@@ -1,12 +1,6 @@
 package servicemain
 
-import (
-	"net/http"
-	"time"
-
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
-)
+import "time"
 
 // THE BOUNDS BELOW BOUND THE SAME STEPS IN EVERY SERVICE, measured first in the
 // persistent-wifi service. They were sized first at five times an idle-host
@@ -44,9 +38,3 @@ const StopGrace = 100 * time.Millisecond
 // stall. The only caller is the local daemon, so this bound only ever ends a
 // connection that is stuck.
 const ReadHeaderTimeout = 100 * time.Millisecond
-
-// HTTPServer is a service's Connect server over HANDLER: h2c, so the daemon's
-// unix-socket client speaks HTTP/2 without TLS, with ReadHeaderTimeout.
-func HTTPServer(handler http.Handler) *http.Server {
-	return &http.Server{Handler: h2c.NewHandler(handler, &http2.Server{}), ReadHeaderTimeout: ReadHeaderTimeout}
-}

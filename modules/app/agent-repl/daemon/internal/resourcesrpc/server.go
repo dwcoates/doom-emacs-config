@@ -26,6 +26,7 @@ import (
 	"agentrepl/proto/resourcemanager/v1/resourcemanagerv1connect"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/h2cserver"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
@@ -68,7 +69,9 @@ type Deps struct {
 // Server serves resourcemanager.v1.ResourceManager.
 type Server struct {
 	deps Deps
-	http *http.Server
+	// h2c serves the handler, tracks every connection and closes each still
+	// open at Shutdown (internal/h2cserver).
+	h2c *h2cserver.Server
 
 	// windows holds each open restart window's close by the daemon's id,
 	// until CloseWindow or its bound.
@@ -87,16 +90,17 @@ func NewServer(deps Deps) *Server {
 	mux := http.NewServeMux()
 	path, handler := resourcemanagerv1connect.NewResourceManagerHandler(s)
 	mux.Handle(path, handler)
-	s.http = servicemain.HTTPServer(mux)
+	s.h2c = h2cserver.New(mux, servicemain.ReadHeaderTimeout, nil)
 	return s
 }
 
 // Serve serves on ln until Shutdown; it returns http.ErrServerClosed then.
-func (s *Server) Serve(ln net.Listener) error { return s.http.Serve(ln) }
+func (s *Server) Serve(ln net.Listener) error { return s.h2c.Serve(ln) }
 
-// Shutdown drains the requests in flight within ctx. A sweep in flight is
-// cut by ctx, and the daemon's caller answers its cut.
-func (s *Server) Shutdown(ctx context.Context) error { return s.http.Shutdown(ctx) }
+// Shutdown drains the requests in flight within ctx and closes every
+// connection still open. A sweep in flight is cut by ctx, and the daemon's
+// caller answers its cut.
+func (s *Server) Shutdown(ctx context.Context) error { return s.h2c.Shutdown(ctx) }
 
 // Snapshot answers the latest process and web-content samples.
 func (s *Server) Snapshot(context.Context, *connect.Request[rmv1.SnapshotRequest]) (*connect.Response[rmv1.SnapshotResponse], error) {

@@ -167,3 +167,37 @@ func TestBeginDrainClosesDrainingOnceAndLeavesTheServerServing(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 }
+
+func TestNewBoundsItsHeadersByTheBoundItIsGiven(t *testing.T) {
+	// Act
+	srv := New(http.NewServeMux(), testWait, nil)
+
+	// Assert
+	if srv.http.ReadHeaderTimeout != testWait || srv.http.Handler == nil {
+		t.Fatalf("New = %+v, want an h2c handler bounded by the given header bound", srv.http)
+	}
+}
+
+func TestShutdownClosesEveryConnectionStillOpen(t *testing.T) {
+	// Arrange
+	ln, path := listen(t)
+	srv := New(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}), testWait, nil)
+	go func() { _ = srv.Serve(ln) }()
+	client := h2cclient.UnixClient(path)
+	resp, err := client.Get("http://s.uds/")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	_ = resp.Body.Close()
+	before := srv.OpenConns()
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
+	defer cancel()
+
+	// Act
+	err = srv.Shutdown(ctx)
+
+	// Assert
+	if err != nil || before != 1 || srv.OpenConns() != 0 {
+		t.Fatalf("Shutdown = %v, open %d before and %d after; want one closed", err, before, srv.OpenConns())
+	}
+}
