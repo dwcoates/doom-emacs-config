@@ -78,6 +78,14 @@ type totals struct {
 // lifetimes of processes that predate it. A reused pid is told from its
 // predecessor by its start time.
 //
+// ONLY A PROCESS STARTED SINCE THE LAST SAMPLE COUNTS ITS LIFETIME. A process
+// the last sample listed but measured in no group (an Emacs whose stream
+// stood only after it, its WebKit processes, a process whose usage read
+// failed) used its lifetime before that sample, so it takes its baseline
+// when it joins a group: counting it would put hours of CPU from before the
+// daemon started into the window that holds a takeover. A measured process
+// that moves to another group carries only its growth there.
+//
 // A CHILD EXITING BETWEEN SAMPLES IS COUNTED THROUGH ITS PARENT. A process's
 // CPU here is its own and its reaped children's (Usage.ChildCPUSeconds), so a
 // tool that starts and exits between two samples still counts, in its
@@ -98,6 +106,10 @@ type Collector struct {
 	primed bool
 	seen   map[int]pidState
 	reaped map[int]counted
+	// listed is every process the last sample listed, by pid, with its start
+	// (unknownStart when its identity read failed): what tells a process
+	// that predates that sample from one started since (account).
+	listed map[int]int64
 	totals map[Group]*totals
 	// latest is the last sample's per-group footprints, for the rail's memory
 	// popups (memorypopup), which read it between samples.
@@ -262,14 +274,17 @@ func (c *Collector) sample() (map[Group]gauges, map[Group]totals, bool) {
 		return nil, nil, false
 	}
 	ids := make(map[int]Identity, len(pids))
+	listed := make(map[int]int64, len(pids))
 	var identityErr error
 	for _, pid := range pids {
 		id, err := c.deps.Reader.Identity(pid)
 		switch {
 		case err == nil:
 			ids[pid] = id
+			listed[pid] = id.StartUnixMicros
 		case !errors.Is(err, ErrGone):
 			identityErr = err
+			listed[pid] = unknownStart
 		}
 	}
 	c.note("identity", identityErr)
@@ -292,7 +307,7 @@ func (c *Collector) sample() (map[Group]gauges, map[Group]totals, bool) {
 	c.note("usage", usageErr)
 
 	c.mu.Lock()
-	sums := c.account(live)
+	sums := c.account(live, listed)
 	footprints := make(map[Group]uint64, len(sums))
 	for g, s := range sums {
 		footprints[g] = s.footprint
@@ -306,11 +321,16 @@ func (c *Collector) sample() (map[Group]gauges, map[Group]totals, bool) {
 	return sums, snapshot, true
 }
 
+// unknownStart is a listed process whose identity read failed: it was alive,
+// but its start is unknown.
+const unknownStart = -1
+
 // account folds one scrape's live processes into the counters and answers
-// each group's gauges. A group keeps its counters after its last process
-// leaves (its gauges read zero), so a workspace's shim restarting continues
-// one series. Called with c.mu held.
-func (c *Collector) account(live map[int]pidState) map[Group]gauges {
+// each group's gauges; listed is every process the scrape listed. A group
+// keeps its counters after its last process leaves (its gauges read zero),
+// so a workspace's shim restarting continues one series. Called with c.mu
+// held.
+func (c *Collector) account(live map[int]pidState, listed map[int]int64) map[Group]gauges {
 	c.oweLeavers(live)
 	sums := map[Group]gauges{}
 	for pid, now := range live {
@@ -323,12 +343,15 @@ func (c *Collector) account(live map[int]pidState) map[Group]gauges {
 		switch {
 		case !c.primed:
 			// The baseline: nothing counted.
-		case known && prev.start == now.start && prev.group == now.group:
+		case known && prev.start == now.start:
 			t.cpu += nonNegative(now.usage.CPUSeconds - prev.usage.CPUSeconds)
 			t.cpu += c.unowed(pid, now.start, nonNegative(now.usage.ChildCPUSeconds-prev.usage.ChildCPUSeconds))
 			t.read += nonNegative(float64(now.usage.DiskReadBytes) - float64(prev.usage.DiskReadBytes))
 			t.write += nonNegative(float64(now.usage.DiskWriteBytes) - float64(prev.usage.DiskWriteBytes))
 			t.energy += nonNegative(now.usage.EnergyJoules - prev.usage.EnergyJoules)
+		case c.listedBefore(pid, now.start):
+			// Alive at the last sample, measured in no group then: its
+			// lifetime predates that sample, so it takes its baseline.
 		default:
 			t.cpu += now.lifetime()
 			t.read += float64(now.usage.DiskReadBytes)
@@ -344,8 +367,18 @@ func (c *Collector) account(live map[int]pidState) map[Group]gauges {
 		sums[now.group] = s
 	}
 	c.seen = live
+	c.listed = listed
 	c.primed = true
 	return sums
+}
+
+// listedBefore answers whether the last sample listed the process pid
+// started at start: a pid it listed with an unknown start counts as the same
+// process, so a failed identity read never counts a lifetime. Called with
+// c.mu held.
+func (c *Collector) listedBefore(pid int, start int64) bool {
+	was, ok := c.listed[pid]
+	return ok && (was == start || was == unknownStart)
 }
 
 // oweLeavers records, for every sampled process that has left since the last
