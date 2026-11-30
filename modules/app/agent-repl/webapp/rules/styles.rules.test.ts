@@ -7210,3 +7210,21 @@ describe("the walk's hold on the feed", () => {
     expect(rules.map((rule) => rule.declarations.trim())).toEqual(["overflow-y: hidden;"]);
   });
 });
+
+describe("a page the webhost is not showing gives up its graphics layers", () => {
+  it("skips the body's rendering while the page is unshown", () => {
+    // Arrange / Act
+    const rule = rulesOfSelector("html[data-page-unshown] body");
+
+    // Assert
+    expect(rule).toMatch(/content-visibility:\s*hidden/);
+  });
+
+  it("keeps the body's own height, so the skipped page keeps its size", () => {
+    // Arrange / Act
+    const rule = rulesOfSelector("body");
+
+    // Assert
+    expect(rule).toMatch(/(?:^|;|\n)\s*height:\s*100vh/);
+  });
+});
