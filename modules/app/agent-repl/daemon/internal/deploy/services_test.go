@@ -1846,6 +1846,67 @@ func TestRestartOnWaitsForTheStoppedProcessToExitBeforeStarting(t *testing.T) {
 	}
 }
 
+func TestRestartHolderInstallsAHolderTheManagerDoesNotHold(t *testing.T) {
+	// The 2026-11-30 failure: a never-installed watcher holder has no
+	// definition, and starting it bootstrapped a plist no installer wrote.
+	holder := holderensure.Holder{ID: "socket-holder-watcher", Label: "com.agentrepl.sockethold.watcher", Service: "sockethold-watcher"}
+	cases := []struct {
+		name      string
+		statusErr error
+		ensureErr error
+		wantErr   bool
+		wantActs  []string
+		wantLevel string
+		wantMsg   string
+	}{
+		{
+			name:      "an unheld holder with no definition is installed, never started",
+			wantActs:  []string{"ensure-holder " + holder.ID},
+			wantLevel: "info",
+			wantMsg:   "the service manager does not hold the socket holder; it is installed from its requirement",
+		},
+		{
+			name:      "a failed install is surfaced",
+			ensureErr: errors.New("install refused"),
+			wantErr:   true,
+			wantActs:  []string{"ensure-holder " + holder.ID},
+			wantLevel: "info",
+			wantMsg:   "the service manager does not hold the socket holder; it is installed from its requirement",
+		},
+		{
+			name:      "a failed read of the manager is surfaced as a restart failure",
+			statusErr: errors.New("launchctl print refused"),
+			wantErr:   true,
+			wantLevel: "error",
+			wantMsg:   "the socket holder's restart failed",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the manager does not hold the holder, and no
+			// installer wrote its definition.
+			h := newRestarter(t)
+			h.services.loaded[holder.Label] = false
+			h.services.statusErr = tc.statusErr
+			h.holderErr = tc.ensureErr
+
+			// Act
+			err := h.r.RestartHolder(context.Background(), holder)
+
+			// Assert
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("RestartHolder = %v, want a failure %v", err, tc.wantErr)
+			}
+			if fmt.Sprint(h.acts()) != fmt.Sprint(tc.wantActs) {
+				t.Fatalf("acts = %v, want %v: an unheld holder is installed, never started or restarted", h.acts(), tc.wantActs)
+			}
+			if !loggedTo(h.log, tc.wantLevel, tc.wantMsg) {
+				t.Fatalf("records = %+v, want %s %q", h.log.Records(), tc.wantLevel, tc.wantMsg)
+			}
+		})
+	}
+}
+
 func TestRestartHolderKickstartsItThenProvesItServes(t *testing.T) {
 	holder := holderensure.Holder{ID: "socket-holder-daemon", Label: "com.agentrepl.sockethold.daemon", Service: "sockethold-daemon"}
 	cases := []struct {

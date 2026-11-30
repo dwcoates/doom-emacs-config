@@ -856,11 +856,33 @@ func (r *Restarter) restartOn(ctx context.Context, label string, changed bool, f
 // wrote, and answers once it serves its control socket again (EnsureHolder).
 // NOTHING IT HOLDS GOES OUT: the service manager owns every held socket, so
 // a connect made while the holder restarts queues in the kernel as ever.
+//
+// A HOLDER THE SERVICE MANAGER DOES NOT HOLD IS INSTALLED, NEVER STARTED:
+// only its installer (EnsureHolder) writes its definition, so a holder that
+// was never installed has no definition to start. It goes straight to
+// EnsureHolder, whose installer writes the definition and loads it. On
+// 2026-11-30 a never-installed watcher holder was started from a definition
+// no installer had written, and the deploy's bootstrap of the missing plist
+// failed with exit 5.
 func (r *Restarter) RestartHolder(ctx context.Context, h holderensure.Holder) error {
 	fields := dlog.Context{"holder": h.ID, "label": h.Label}
-	if err := r.restartOn(ctx, h.Label, false, fields); err != nil {
+	held, _, err := r.Services.Status(ctx, h.Label)
+	if err != nil {
+		err = fmt.Errorf("deploy: read %s: %w", h.Label, err)
+	} else if held {
+		err = r.restartOn(ctx, h.Label, false, fields)
+	}
+	if err != nil {
 		r.failed(logsite.Msg("the socket holder's restart failed"), fields, err)
 		return fmt.Errorf("deploy: restart the socket holder %s: %w", h.Label, err)
+	}
+	if !held {
+		r.Log.Info(opServices, "the service manager does not hold the socket holder; it is installed from its requirement", fields)
+		if err := r.EnsureHolder(ctx, h.ID); err != nil {
+			// The ensure recorded its own failure (holderensure).
+			return fmt.Errorf("deploy: the socket holder %s could not be installed: %w", h.ID, err)
+		}
+		return nil
 	}
 	if err := r.EnsureHolder(ctx, h.ID); err != nil {
 		// The ensure recorded its own failure (holderensure).
