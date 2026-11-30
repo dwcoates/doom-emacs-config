@@ -1,0 +1,57 @@
+// endpoint_list_pull_request_subscriptions.proto —
+// ListPullRequestSubscriptions: the pull requests one workspace follows, each
+// with its subscription's health. A READ.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The pull requests one workspace follows, by the id the daemon resolved.
+message ListPullRequestSubscriptionsRequest {
+  // The subscriber whose follows are listed.
+  Workspace subscriber = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message ListPullRequestSubscriptionsResponse {
+  oneof result {
+    ListPullRequestSubscriptionsSuccess success = 1;
+    ListPullRequestSubscriptionsError error = 2;
+  }
+}
+
+// The workspace's subscriptions.
+message ListPullRequestSubscriptionsSuccess {
+  // Every subscription the workspace holds, each with the pull request as
+  // last read. Empty when it holds none.
+  repeated ListPullRequestSubscriptionsEntry subscriptions = 1;
+}
+
+// One subscription and what the Watcher last read of its pull request.
+message ListPullRequestSubscriptionsEntry {
+  // The subscription.
+  PullRequestSubscription subscription = 1;
+  // The pull request as last read. UNSET before the first successful read.
+  optional PullRequestStatus status = 2;
+}
+
+message ListPullRequestSubscriptionsError {
+  oneof cause {
+    // The workspace is not in the Watcher's registry.
+    ListPullRequestSubscriptionsUnknownSubscriber unknown_subscriber = 1;
+  }
+}
+
+// The workspace id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message ListPullRequestSubscriptionsUnknownSubscriber {}

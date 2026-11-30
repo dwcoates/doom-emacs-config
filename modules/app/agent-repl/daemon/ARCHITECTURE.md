@@ -88,12 +88,19 @@ daemon/
                    queue-change reports and subscription records)
     gnsclient/     the daemon's one way to Slack: the user's own `gns` CLI (pipe streams, thread reads, posts,
                    searches, reaction lists), every one-shot call bounded, every failure recorded once here
-    slackwatch/    Slack-thread subscriptions: one stream worker per subscription over the channel's echo
-                   pipe, pending messages and cursor stored together (wsm), one digest per quiet period as a
-                   PROMPT_ORIGIN_SLACK_THREAD_NOTICE prompt (urgent = ordinary delivery, else deferred), posts
-                   with a nonce footer recorded first so a workspace never hears itself; and the reaction
-                   initiator (search + reactions polls, sha256 fired ledger, first-read baseline, one backlogged
-                   intake workspace per fired binding)
+    slackwatch/    [the Watcher service's, cmd/agent-repl-watcher] Slack-thread subscriptions: one stream
+                   worker per subscription over the channel's echo pipe, pending messages and cursor stored
+                   together (watcherstore), one digest per quiet period submitted through the daemon's host
+                   service (urgent = ordinary delivery, else deferred), posts with a nonce footer recorded
+                   first so a workspace never hears itself; and the reaction initiator (search + reactions
+                   polls, sha256 fired ledger, first-read baseline, one backlogged intake per fired binding)
+    prwatch/       [the Watcher service's] pull requests, GitHub merge queues and workflow runs followed by
+                   polling, each notice submitted through the daemon's host service
+    watcherstore/  [the Watcher service's] its own watcher.db, the daemon's wsm.db attached read-only
+    watcherserver/ [the Watcher service's] watcher.v1.Watcher, the API the daemon passes verbs through to
+    watcherhost/   [the Watcher service's] the daemon's host service as the Watcher calls it (composer, ids)
+    watcherrpc/    the Watcher's two connections: its own socket, and the daemon's host at daemon.addr
+    watcherpass/   the daemon's side: the passthrough of the Watcher's verbs, and watcher.v1.WatcherHost
     mergenotice/   merge queue subscription notices: buffers every reported queue change, and one loop tells each
                    subscriber's agent once of a merge put in line, a merge leaving or a deploy's end, in one short
                    line, as a deferred prompt of origin MERGE_QUEUE_NOTICE

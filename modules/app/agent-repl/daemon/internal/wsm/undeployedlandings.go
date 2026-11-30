@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is every landing in the daemon's own checkout waiting for the
@@ -53,7 +54,7 @@ func (s *store) RecordUndeployedLanding(ctx context.Context, landing UndeployedL
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO undeployed_landings (merge_workspace, merge_name, landed_at) VALUES (?, ?, ?)
 			 ON CONFLICT(merge_workspace) DO NOTHING`,
-			landing.MergeWorkspace, landing.MergeName, nanos(landing.LandedAt))
+			landing.MergeWorkspace, landing.MergeName, sqlrows.Nanos(landing.LandedAt))
 		return err
 	})
 }
@@ -102,7 +103,7 @@ func (s *store) TakeDeployedLandings(ctx context.Context, coveredOnly bool) ([]U
 			if err := rows.Scan(&landing.MergeWorkspace, &landing.MergeName, &landedAt); err != nil {
 				return err
 			}
-			landing.LandedAt = fromNanos(landedAt)
+			landing.LandedAt = sqlrows.FromNanos(landedAt)
 			out = append(out, landing)
 		}
 		return rows.Err()

@@ -1,20 +1,18 @@
 package prwatch
 
 import (
-	"context"
 	"testing"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/merge"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // own anchors and records the rig's workspace's owned-link subscription to
 // prK: the workspace owns the pull request.
 func (r *rig) own(t *testing.T) {
 	t.Helper()
-	r.anchorAs(t, prK, wsm.AllPullRequestEvents(), wsm.PullRequestOriginOwnedLink)
+	r.anchorAs(t, prK, watcherstore.AllPullRequestEvents(), watcherstore.PullRequestOriginOwnedLink)
 }
 
 func TestAnOwnedPullRequestInAGithubMergeQueueIsToldAsADeployment(t *testing.T) {
@@ -22,14 +20,14 @@ func TestAnOwnedPullRequestInAGithubMergeQueueIsToldAsADeployment(t *testing.T) 
 	tests := []struct {
 		name    string
 		arrange func(t *testing.T, r *rig, g *gql)
-		want    []merge.GithubDeployment
+		want    []GithubDeployment
 	}{
 		{name: "an owned pull request at the second of three places is told there", arrange: func(t *testing.T, r *rig, g *gql) {
 			r.own(t)
 			queuedPR(g, "QUEUED", "", []remoteQueueEntry{entry(3, "QUEUED"), entry(prK.Number, "QUEUED"), entry(9, "QUEUED")}, joined)
-		}, want: []merge.GithubDeployment{{Workspace: "", PullRequest: prK, Place: 2, Total: 3, QueuedAt: t0}}},
+		}, want: []GithubDeployment{{Workspace: "", PullRequest: prK, Place: 2, Total: 3, QueuedAt: t0}}},
 		{name: "a pull request only subscribed to is no deployment", arrange: func(t *testing.T, r *rig, g *gql) {
-			r.subscribe(t, wsm.PullRequestEventMergeQueue)
+			r.subscribe(t, watcherstore.PullRequestEventMergeQueue)
 			queuedPR(g, "QUEUED", "", []remoteQueueEntry{entry(prK.Number, "QUEUED")}, joined)
 		}},
 		{name: "an owned pull request in no queue is no deployment", arrange: func(t *testing.T, r *rig, g *gql) {
@@ -41,14 +39,12 @@ func TestAnOwnedPullRequestInAGithubMergeQueueIsToldAsADeployment(t *testing.T) 
 			queuedPR(g, "QUEUED", "", []remoteQueueEntry{entry(prK.Number, "QUEUED")}, joined)
 			r.tick()
 			g.fail["PullRequestQueues"] = &ghclient.Failure{Kind: ghclient.KindUnreachable, Method: "POST", Path: "graphql", Message: "down"}
-		}, want: []merge.GithubDeployment{{PullRequest: prK, Place: 1, Total: 1, QueuedAt: t0}}},
+		}, want: []GithubDeployment{{PullRequest: prK, Place: 1, Total: 1, QueuedAt: t0}}},
 		{name: "an owned pull request no longer owned is forgotten", arrange: func(t *testing.T, r *rig, g *gql) {
 			r.own(t)
 			queuedPR(g, "QUEUED", "", []remoteQueueEntry{entry(prK.Number, "QUEUED")}, joined)
 			r.tick()
-			if _, err := r.db.UnsubscribePullRequest(context.Background(), r.ws, prK); err != nil {
-				t.Fatal(err)
-			}
+			r.setLink(t, prK, false)
 		}},
 	}
 	for _, tt := range tests {
@@ -97,20 +93,5 @@ func TestAQueuedPullRequestWhoseTimelineNamesNoJoiningIsRecordedAndNotTold(t *te
 	rec, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployments})
 	if !ok || rec.Context["pull_request"] != prK.String() {
 		t.Fatalf("records = %+v, want the missing joining recorded at error naming the pull request", r.log.Records())
-	}
-}
-
-func TestADaemonThatDoesNotServeTellsNoDeployments(t *testing.T) {
-	// Arrange
-	r := newRig(t)
-	r.own(t)
-	r.serves = false
-
-	// Act
-	r.tick()
-
-	// Assert
-	if len(r.deploys.told) != 0 {
-		t.Fatalf("told = %+v, want nothing", r.deploys.told)
 	}
 }

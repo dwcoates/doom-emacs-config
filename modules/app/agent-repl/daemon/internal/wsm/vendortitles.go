@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE VENDOR'S OWN TITLE for a workspace's conversation (its ai-title), kept
@@ -63,7 +64,7 @@ func (s *store) DropVendorTitle(ctx context.Context, id WorkspaceID) (bool, erro
 		if err != nil {
 			return err
 		}
-		dropped, err = touchedRow(res)
+		dropped, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return dropped, err
@@ -81,7 +82,7 @@ type vendorTitleRow struct {
 func (s *store) ListVendorTitles(ctx context.Context) (map[WorkspaceID]string, error) {
 	var out map[WorkspaceID]string
 	err := s.read(ctx, "daemon.wsm.list_vendor_titles", dlog.Context{}, func(ctx context.Context) error {
-		rows, err := listRows(ctx, s.q(ctx), `SELECT workspace_id, title FROM workspace_vendor_titles`,
+		rows, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT workspace_id, title FROM workspace_vendor_titles`,
 			func(row interface{ Scan(...any) error }) (vendorTitleRow, error) {
 				var r vendorTitleRow
 				if err := row.Scan(&r.id, &r.title); err != nil {

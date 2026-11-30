@@ -13,6 +13,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/lifecycleconfig"
+	"agent-repld/internal/sqlrows"
 )
 
 func TestNormalizeDirCollapsesEverySpelling(t *testing.T) {
@@ -1964,7 +1965,7 @@ func TestTouchedRow(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got, err := touchedRow(tt.res)
+			got, err := sqlrows.TouchedRow(tt.res)
 
 			// Assert
 			if !errors.Is(err, tt.wantErr) {
@@ -2198,7 +2199,7 @@ func TestHideColumns(t *testing.T) {
 	}{
 		{name: "a hide stamps its instant and clears the lapse", backlogged: true, want: []workspaceColumn{
 			{name: "backlogged", value: true},
-			{name: "backlogged_at", value: nanos(at)},
+			{name: "backlogged_at", value: sqlrows.Nanos(at)},
 			{name: "cache_lapses_at", value: nil},
 			{name: "cache_lapse_gated_tokens", value: nil},
 			{name: "backlogged_with", value: nil},

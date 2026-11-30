@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of a BACKLOGGED WORKSPACE'S CACHE LAPSE
@@ -65,7 +66,7 @@ func decodeCacheLapse(ws Workspace, lapsesAt, gated sql.NullInt64) (*CacheLapse,
 	if !ws.Backlogged && !ws.Closed {
 		return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "cache_lapses_at", Err: errors.New("only a backlogged or closed workspace carries a projected cache lapse")}
 	}
-	lapse := &CacheLapse{LapsesAt: fromNanos(lapsesAt.Int64)}
+	lapse := &CacheLapse{LapsesAt: sqlrows.FromNanos(lapsesAt.Int64)}
 	if gated.Valid {
 		if gated.Int64 <= 0 {
 			return nil, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "cache_lapse_gated_tokens", Err: errors.New("a gated resume re-reads a positive context")}
@@ -95,7 +96,7 @@ func (s *store) SetCacheLapse(ctx context.Context, id WorkspaceID, lapse CacheLa
 	err := s.write(ctx, "daemon.wsm.set_cache_lapse", fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE workspaces SET cache_lapses_at = ?, cache_lapse_gated_tokens = ? WHERE id = ? AND ((backlogged = 1 AND merged_at IS NULL AND is_current = 0) OR closed = 1)`,
-			nanos(lapse.LapsesAt), gated, id)
+			sqlrows.Nanos(lapse.LapsesAt), gated, id)
 		if err != nil {
 			return err
 		}

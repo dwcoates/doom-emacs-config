@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"database/sql"
 	"errors"
@@ -135,7 +136,7 @@ func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	subs, err := listRows(ctx, tx, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? ORDER BY place`, scanSubsection, repo)
+	subs, err := sqlrows.ListRows(ctx, tx, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? ORDER BY place`, scanSubsection, repo)
 	if err != nil {
 		return nil, err
 	}

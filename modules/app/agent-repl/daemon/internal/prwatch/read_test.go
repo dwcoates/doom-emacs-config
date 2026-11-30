@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 func TestAFullPageIsFollowedByTheNext(t *testing.T) {
@@ -25,7 +25,7 @@ func TestAFullPageIsFollowedByTheNext(t *testing.T) {
 	gh.set(fmt.Sprintf("%s/issues/%d/comments?per_page=100&page=2", base, prK.Number), mustJSON([]any{commentJSONOf(101, "a", "b", t0, t0, nil)}))
 
 	// Act
-	snap, err := newReader(gh).read(context.Background(), prK, false)
+	snap, err := readerOf(gh).read(context.Background(), prK, false)
 
 	// Assert
 	if err != nil || len(snap.Comments) != perPage+1 {
@@ -38,7 +38,7 @@ func TestAnUnchangedPageIsReadFromTheCache(t *testing.T) {
 	gh := newGH()
 	gh.set(pathComments(), mustJSON([]any{commentJSONOf(1, "a", "b", t0, t0, nil)}))
 	gh.set(pathPull(), pullJSON("open", false, false, "h"))
-	r := newReader(gh)
+	r := readerOf(gh)
 	if _, err := r.read(context.Background(), prK, false); err != nil {
 		t.Fatal(err)
 	}
@@ -56,12 +56,12 @@ func TestDecodePRReadsItsState(t *testing.T) {
 	tests := []struct {
 		name  string
 		body  string
-		state wsm.PullRequestState
+		state watcherstore.PullRequestState
 	}{
-		{name: "open", body: pullJSON("open", false, false, "h"), state: wsm.PullRequestStateOpen},
-		{name: "a draft", body: pullJSON("open", true, false, "h"), state: wsm.PullRequestStateDraft},
-		{name: "merged", body: pullJSON("closed", false, true, "h"), state: wsm.PullRequestStateMerged},
-		{name: "closed", body: pullJSON("closed", false, false, "h"), state: wsm.PullRequestStateClosed},
+		{name: "open", body: pullJSON("open", false, false, "h"), state: watcherstore.PullRequestStateOpen},
+		{name: "a draft", body: pullJSON("open", true, false, "h"), state: watcherstore.PullRequestStateDraft},
+		{name: "merged", body: pullJSON("closed", false, true, "h"), state: watcherstore.PullRequestStateMerged},
+		{name: "closed", body: pullJSON("closed", false, false, "h"), state: watcherstore.PullRequestStateClosed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -124,7 +124,7 @@ func TestGateChecksReadsTheCommitsConfig(t *testing.T) {
 			configAnswer(gh, tt.data, tt.errs...)
 
 			// Act
-			gates, err := newReader(gh).gateChecks(context.Background(), "o", "r", "h")
+			gates, err := readerOf(gh).gateChecks(context.Background(), "o", "r", "h")
 
 			// Assert
 			if tt.wantErr != "" {
@@ -153,7 +153,7 @@ func TestGateChecksAsksAboutACommitOnce(t *testing.T) {
 			// Arrange
 			gh := newGH()
 			calls := configAnswer(gh, tt.data)
-			r := newReader(gh)
+			r := readerOf(gh)
 			_, first := r.gateChecks(context.Background(), "o", "r", "h")
 
 			// Act
@@ -170,7 +170,7 @@ func TestGateChecksAsksAboutACommitOnce(t *testing.T) {
 func TestGateChecksAsksAgainAfterAFailedCall(t *testing.T) {
 	// Arrange
 	gh := newGH()
-	r := newReader(gh)
+	r := readerOf(gh)
 	if _, err := r.gateChecks(context.Background(), "o", "r", "h"); err == nil {
 		t.Fatal("an unscripted call succeeded")
 	}
@@ -189,11 +189,11 @@ func TestReadStateReadsOnlyThePullRequest(t *testing.T) {
 	tests := []struct {
 		name      string
 		answer    any
-		wantState wsm.PullRequestState
+		wantState watcherstore.PullRequestState
 		wantErr   bool
 	}{
-		{name: "a draft", answer: pullJSON("open", true, false, "h"), wantState: wsm.PullRequestStateDraft},
-		{name: "a merge", answer: pullJSON("closed", false, true, "h"), wantState: wsm.PullRequestStateMerged},
+		{name: "a draft", answer: pullJSON("open", true, false, "h"), wantState: watcherstore.PullRequestStateDraft},
+		{name: "a merge", answer: pullJSON("closed", false, true, "h"), wantState: watcherstore.PullRequestStateMerged},
 		{name: "a failed read is the leaf's failure", answer: &ghclient.Failure{Kind: ghclient.KindNotFound}, wantErr: true},
 		{name: "an unreadable answer", answer: "{", wantErr: true},
 	}
@@ -204,7 +204,7 @@ func TestReadStateReadsOnlyThePullRequest(t *testing.T) {
 			gh.set(pathPull(), tt.answer)
 
 			// Act
-			got, err := newReader(gh).readState(context.Background(), prK)
+			got, err := readerOf(gh).readState(context.Background(), prK)
 
 			// Assert
 			if (err != nil) != tt.wantErr || got != tt.wantState {
@@ -225,7 +225,7 @@ func TestReadStateSharesReadsConditionalPage(t *testing.T) {
 	// Arrange: a full read caches the pull request's page.
 	gh := newGH()
 	gh.set(pathPull(), pullJSON("open", false, false, "h"))
-	r := newReader(gh)
+	r := readerOf(gh)
 	if _, err := r.read(context.Background(), prK, false); err != nil {
 		t.Fatalf("read: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestReadStateSharesReadsConditionalPage(t *testing.T) {
 	got, err := r.readState(context.Background(), prK)
 
 	// Assert
-	if err != nil || got != wsm.PullRequestStateOpen {
+	if err != nil || got != watcherstore.PullRequestStateOpen {
 		t.Fatalf("readState = %q, %v; want open from the cached page", got, err)
 	}
 }

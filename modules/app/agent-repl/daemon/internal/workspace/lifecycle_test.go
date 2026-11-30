@@ -109,8 +109,8 @@ func TestACreateSubscribedToItsThreadIsSubscribed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if want := []string{string(record.ID) + "|" + record.Name + "|" + creationThread + "|respond"}; !slices.Equal(f.slack.got, want) {
-		t.Fatalf("subscriptions = %v, want %v", f.slack.got, want)
+	if want := []string{string(record.ID) + "|" + record.Name + "|" + creationThread + "|respond"}; !slices.Equal(f.follows.slack, want) {
+		t.Fatalf("subscriptions = %v, want %v", f.follows.slack, want)
 	}
 }
 
@@ -124,15 +124,15 @@ func TestACreateWithoutASubscriptionSubscribesNothing(t *testing.T) {
 	}
 
 	// Assert
-	if len(f.slack.got) != 0 {
-		t.Fatalf("subscriptions = %v, want none", f.slack.got)
+	if len(f.follows.slack) != 0 {
+		t.Fatalf("subscriptions = %v, want none", f.follows.slack)
 	}
 }
 
 func TestACreateWhoseSubscriptionSlackRefusesFails(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.slack.err = errors.New("gns: Invalid or expired JWT")
+	f.follows.slackErr = errors.New("gns: Invalid or expired JWT")
 	spec := standardSpec(t, f)
 	spec.SlackThread, spec.SlackSubscribe = creationThread, wsm.SlackThreadModeRespond
 

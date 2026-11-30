@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // keepaliveOwingDDL is the layout-162 addition: whether the workspace owes
@@ -53,7 +54,7 @@ func (s *store) SetKeepaliveOwing(ctx context.Context, id WorkspaceID, owing boo
 				keepalive_owed_none_at = NULL
 				WHERE id = ?`
 		}
-		res, err := tx.ExecContext(ctx, statement, nanos(at), id)
+		res, err := tx.ExecContext(ctx, statement, sqlrows.Nanos(at), id)
 		if err != nil {
 			return fmt.Errorf("wsm: record whether workspace %s owes keep-alives: %w", id, err)
 		}

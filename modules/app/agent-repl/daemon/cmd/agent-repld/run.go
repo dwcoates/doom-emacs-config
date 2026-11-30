@@ -945,7 +945,9 @@ func openState(ctx context.Context, layout stateroot.Layout, log dlog.Logger, jo
 	if joining {
 		open = wsm.OpenJoining
 	}
-	opts := []wsm.Option{wsm.WithLogger(log), wsm.WithTemporaryGuard(temporary)}
+	// THE WATCHER'S FILE beside the daemon's is attached read-only by every
+	// connection, for what the links draw (wsm, watcherservice.go).
+	opts := []wsm.Option{wsm.WithLogger(log), wsm.WithTemporaryGuard(temporary), wsm.WithWatcherFile(layout.WatcherDB())}
 	if unsynced {
 		opts = append(opts, wsm.WithUnsyncedWrites())
 	}

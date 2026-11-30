@@ -11,8 +11,8 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/textline"
 	"agent-repld/internal/wsm"
@@ -27,21 +27,28 @@ const (
 	maxLinkLabelWords = 8
 )
 
-// PullRequestFollower answers the subscription an owned link takes, which
-// the pull-request watcher's first read anchors
-// (prwatch.Watcher.FollowFromFirstRead): storing a link never waits on
-// GitHub.
-type PullRequestFollower interface {
-	FollowFromFirstRead(subscriber ids.WorkspaceID, pr wsm.PullRequestKey, events wsm.PullRequestEvents, origin wsm.PullRequestOrigin) wsm.PullRequestSubscription
+// WatcherFollows is the part of the Watcher passthrough the verbs use
+// (watcherpass.Client): the Watcher holds every follow, and derives an owned
+// link's from the ownership the link's write records.
+type WatcherFollows interface {
+	// ReconcileFollows wakes the Watcher to derive the follows from the links
+	// just stored; a lost wake delays a follow by one of its ticks.
+	ReconcileFollows(ctx context.Context) error
+	// SubscribeSlackThreadAtCreation subscribes WS, which a create is making
+	// for the thread URL, to it in MODE.
+	SubscribeSlackThreadAtCreation(ctx context.Context, ws wsm.Workspace, url string, mode wsm.SlackThreadMode) error
+	// PullRequestSubscriptions answers every pull request WS follows, ended
+	// ones included, as the agent API spells each.
+	PullRequestSubscriptions(ctx context.Context, ws ids.WorkspaceID) (map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription, error)
 }
 
 // SetLink stores URL under LABEL on the workspace, owned or a reference, or
 // relabels it and sets its ownership anew when the workspace already holds it
 // (agentrepl.v1.ChangeWorkspaceLinksSet), and republishes the topbar title
-// that opens the shown links. An OWNED GitHub pull request the workspace
-// holds no subscription to is subscribed in the same write
-// (wsm.LinkSet.Subscribe), unread: the watcher's first read of it anchors the
-// subscription, so the verb answers at once whether GitHub is up or not. A url the
+// that opens the shown links. A GitHub pull request link wakes the Watcher
+// (wakeFollows), which derives an OWNED one's follow from the ownership the
+// same write records (wsm.SetWorkspaceLink), unread: the Watcher's first read
+// anchors it, so the verb answers at once whether GitHub is up or not. A url the
 // external browser would refuse to open is refused invalid_link, and a label
 // that is not two to eight words in one sentence invalid_label, before
 // anything is written. An owned link may name ANNOUNCES, a link the workspace
@@ -50,15 +57,16 @@ type PullRequestFollower interface {
 // owned GNS subpage of a GNS page the workspace already owns is refused
 // subpage_of_owned_link (wsm.SubpageOfOwnedLinkError), nothing stored. It
 // answers every link the workspace then holds. Every workspace following
-// WS is subscribed to an owned pull request's merge in the same write
-// (wsm.SetWorkspaceLink), and its links are republished.
+// WS is given a reference link to an owned pull request in the same write
+// (wsm.SetWorkspaceLink), whose merge the Watcher follows for it, and its
+// links are republished.
 func (v *verbs) SetLink(ctx context.Context, ws ids.WorkspaceID, url, label string, owned bool, announces string) ([]wsm.WorkspaceLink, error) {
 	fields := dlog.Context{"url": url, "label": label, "owned": owned, "announces": announces}
 	links, err := v.setLink(ctx, ws, url, label, owned, announces, fields)
 	if err != nil || !owned {
 		return links, err
 	}
-	if _, ok := prwatch.ParseURL(url); !ok {
+	if _, ok := ghrefs.ParseURL(url); !ok {
 		return links, nil
 	}
 	if err := v.republishFollowersLinks(ctx, ws); err != nil {
@@ -102,37 +110,26 @@ func (v *verbs) setLink(ctx context.Context, ws ids.WorkspaceID, url, label stri
 				map[string]any{"label": label, "reason": err.Error()})
 		}
 		set := wsm.LinkSet{URL: url, Label: label, Owned: owned, Announces: announces}
-		if pr, ok := prwatch.ParseURL(url); ok {
+		if pr, ok := ghrefs.ParseURL(url); ok {
 			set.PullRequest = &pr
 			fields["pull_request"] = pr.String()
-			if owned {
-				sub, err := v.ownedSubscription(ctx, log, ws, pr, fields)
-				if err != nil {
-					return nil, err
-				}
-				set.Subscribe = sub
-			}
 		}
-		return v.deps.DB.SetWorkspaceLink(ctx, ws, set)
+		links, err := v.deps.DB.SetWorkspaceLink(ctx, ws, set)
+		if err == nil && set.PullRequest != nil {
+			v.wakeFollows(ctx, log, fields)
+		}
+		return links, err
 	})
 }
 
-// ownedSubscription answers the subscription an owned link to PR takes: nil
-// when the workspace already holds one, so storing the link again reads
-// nothing.
-func (v *verbs) ownedSubscription(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, pr wsm.PullRequestKey, fields dlog.Context) (*wsm.PullRequestSubscription, error) {
-	held, err := v.deps.DB.WorkspacePullRequestSubscriptions(ctx, ws)
-	if err != nil {
-		return nil, err
+// wakeFollows asks the Watcher to derive the follows from the links just
+// stored. A wake the Watcher does not answer is recorded and delays the
+// follow by one of its ticks: the reconcile reads the stored ownership, never
+// the wake.
+func (v *verbs) wakeFollows(ctx context.Context, log dlog.Logger, fields dlog.Context) {
+	if err := v.deps.Watcher.ReconcileFollows(ctx); err != nil {
+		log.Info(opChangeLinks, "the Watcher did not answer the wake; it derives the follow at its next tick", dlog.WithCause(fields, err))
 	}
-	for _, sub := range held {
-		if sub.PullRequest == pr {
-			return nil, nil
-		}
-	}
-	sub := v.deps.PullRequests.FollowFromFirstRead(ws, pr, wsm.AllPullRequestEvents(), wsm.PullRequestOriginOwnedLink)
-	log.Debug(opChangeLinks, "the owned pull request is followed from the watcher's first read of it", fields)
-	return &sub, nil
 }
 
 // RemoveLink removes one stored link (agentrepl.v1.ChangeWorkspaceLinksRemove);
@@ -265,7 +262,7 @@ func (v *verbs) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls [
 	stored := 0
 	for _, url := range urls {
 		var pr *wsm.PullRequestKey
-		if key, ok := prwatch.ParseURL(url); ok {
+		if key, ok := ghrefs.ParseURL(url); ok {
 			pr = &key
 		}
 		added, err := v.deps.DB.AddWorkspaceLinkIfAbsent(ctx, ws, url, responseLinkLabel(url), pr)
@@ -344,10 +341,46 @@ func ShownLinks(links []wsm.WorkspaceLink) []topbar.Link {
 	return shown
 }
 
+// LinkFollows are the subscriptions a workspace holds in the Watcher, as the
+// agent API spells each, for the links view to draw an owned link's follow
+// with (LinksView): Subscriptions by pull request, or Unreachable when the
+// Watcher did not answer.
+type LinkFollows struct {
+	Subscriptions map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription
+	// Unreachable is why the Watcher could not be asked, empty when it
+	// answered.
+	Unreachable string
+}
+
+// LinkFollowsOf asks the Watcher for WS's subscriptions when LINKS hold an
+// owned pull request it follows live, the one arm that draws one; nothing is
+// asked otherwise. A Watcher that does not answer is recorded and answered as
+// Unreachable, which the view draws as such: the follow stands, its details
+// are unknown.
+func (v *verbs) LinkFollowsOf(ctx context.Context, ws ids.WorkspaceID, links []wsm.WorkspaceLink) LinkFollows {
+	asks := false
+	for _, link := range links {
+		if link.Owned && link.PullRequest != nil && link.Follow != nil && link.Follow.Ended == nil {
+			asks = true
+			break
+		}
+	}
+	if !asks {
+		return LinkFollows{}
+	}
+	subs, err := v.deps.Watcher.PullRequestSubscriptions(ctx, ws)
+	if err != nil {
+		v.deps.Log.Global().Info(opChangeLinks, "the Watcher did not answer for the workspace's subscriptions; its owned links draw it unreachable",
+			dlog.Context{"workspace": string(ws), "cause": err.Error()})
+		return LinkFollows{Unreachable: err.Error()}
+	}
+	return LinkFollows{Subscriptions: subs}
+}
+
 // LinksView renders a workspace's stored links as an agent reads them
 // (agentrepl.v1.WorkspaceLinks): every link with its placement, and whether
-// the menu has room for another.
-func LinksView(links []wsm.WorkspaceLink) *agentreplv1.WorkspaceLinks {
+// the menu has room for another, each owned pull request with its follow.
+func LinksView(links []wsm.WorkspaceLink, follows LinkFollows) *agentreplv1.WorkspaceLinks {
 	out := &agentreplv1.WorkspaceLinks{Links: make([]*agentreplv1.WorkspaceLink, len(links))}
 	var shown uint32
 	for i, link := range links {
@@ -358,7 +391,7 @@ func LinksView(links []wsm.WorkspaceLink) *agentreplv1.WorkspaceLinks {
 		} else {
 			placement.Placement = &agentreplv1.WorkspaceLinkPlacement_Unshown{Unshown: &agentreplv1.WorkspaceLinkPlacementUnshown{}}
 		}
-		out.Links[i] = &agentreplv1.WorkspaceLink{Url: link.URL, Label: link.Label, Placement: placement, Ownership: ownershipView(link)}
+		out.Links[i] = &agentreplv1.WorkspaceLink{Url: link.URL, Label: link.Label, Placement: placement, Ownership: ownershipView(link, follows)}
 	}
 	if shown < wsm.ShownLinkLimit {
 		out.Menu = &agentreplv1.WorkspaceLinksMenu{Standing: &agentreplv1.WorkspaceLinksMenu_Room{
@@ -372,10 +405,10 @@ func LinksView(links []wsm.WorkspaceLink) *agentreplv1.WorkspaceLinks {
 
 // ownershipView renders whether the workspace's work made what LINK points
 // at, and for an owned link how the daemon follows it.
-func ownershipView(link wsm.WorkspaceLink) *agentreplv1.WorkspaceLinkOwnership {
+func ownershipView(link wsm.WorkspaceLink, follows LinkFollows) *agentreplv1.WorkspaceLinkOwnership {
 	view := LinkOwnershipView(link.Owned)
 	if owned := view.GetOwned(); owned != nil {
-		owned.Follow = followView(link)
+		owned.Follow = followView(link, follows)
 		if link.Announces != "" {
 			owned.Announces = &agentreplv1.WorkspaceLinkAnnouncement{Url: link.Announces}
 		}
@@ -383,8 +416,10 @@ func ownershipView(link wsm.WorkspaceLink) *agentreplv1.WorkspaceLinkOwnership {
 	return view
 }
 
-// followView renders how the daemon follows an owned LINK.
-func followView(link wsm.WorkspaceLink) *agentreplv1.WorkspaceLinkOwnedFollow {
+// followView renders how the daemon follows an owned LINK: its standing from
+// the attach (wsm.WorkspaceLink.Follow), and a live follow's subscription from
+// the Watcher's answer.
+func followView(link wsm.WorkspaceLink, follows LinkFollows) *agentreplv1.WorkspaceLinkOwnedFollow {
 	follow := &agentreplv1.WorkspaceLinkOwnedFollow{}
 	switch sub := link.Follow; {
 	case link.PullRequest == nil:
@@ -397,8 +432,18 @@ func followView(link wsm.WorkspaceLink) *agentreplv1.WorkspaceLinkOwnedFollow {
 			state.State = &agentreplv1.PullRequestState_Merged{Merged: &agentreplv1.PullRequestStateMerged{MergeCommitSha: sub.Ended.MergeSHA}}
 		}
 		follow.Standing = &agentreplv1.WorkspaceLinkOwnedFollow_Ended{Ended: &agentreplv1.WorkspaceLinkOwnedFollowEnded{State: state}}
+	case follows.Unreachable != "":
+		follow.Standing = &agentreplv1.WorkspaceLinkOwnedFollow_WatcherUnreachable{WatcherUnreachable: &agentreplv1.WorkspaceLinkOwnedFollowWatcherUnreachable{Detail: follows.Unreachable}}
 	default:
-		follow.Standing = &agentreplv1.WorkspaceLinkOwnedFollow_Following{Following: &agentreplv1.WorkspaceLinkOwnedFollowFollowing{Subscription: prwatch.SubscriptionProto(*sub)}}
+		subscription, held := follows.Subscriptions[*link.PullRequest]
+		if !held {
+			// THE ATTACH AND THE WATCHER READ ONE FILE, a moment apart: a
+			// follow the attach saw and the Watcher's answer lacks ended
+			// between the two reads.
+			follow.Standing = &agentreplv1.WorkspaceLinkOwnedFollow_Unsubscribed{Unsubscribed: &agentreplv1.WorkspaceLinkOwnedFollowUnsubscribed{}}
+			return follow
+		}
+		follow.Standing = &agentreplv1.WorkspaceLinkOwnedFollow_Following{Following: &agentreplv1.WorkspaceLinkOwnedFollowFollowing{Subscription: subscription}}
 	}
 	return follow
 }

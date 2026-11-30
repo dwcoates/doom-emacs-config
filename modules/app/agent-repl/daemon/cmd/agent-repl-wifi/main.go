@@ -23,11 +23,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
-	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -38,15 +35,13 @@ import (
 	"agentrepl/logging/buildreport"
 	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
-	"agentrepl/logging/singletonsocket"
-	"agentrepl/logging/sockethold"
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/inflight"
 	"agent-repld/internal/netwatch"
 	"agent-repld/internal/persistentwifi"
 	"agent-repld/internal/scriptrunner"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/wifimetrics"
 	"agent-repld/internal/wifirpc"
@@ -140,7 +135,7 @@ func run(o options) (err error) {
 			log.Info(op, "the persistent-wifi service is exiting cleanly", nil)
 		}
 	}()
-	announceBuild(log, os.Getenv)
+	service.AnnounceBuild(log, os.Getenv)
 
 	sigc := make(chan os.Signal, 1)
 	signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
@@ -198,7 +193,7 @@ func run(o options) (err error) {
 	if err != nil {
 		return fmt.Errorf("agent-repl-wifi: build the persistent-wifi controller: %w", err)
 	}
-	ln, err := listen(o, log)
+	ln, err := service.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 	if err != nil {
 		return err
 	}
@@ -228,108 +223,8 @@ func run(o options) (err error) {
 			}
 		}()
 	}
-	serveErr := make(chan error, 1)
-	inflight.Standing(func() { serveErr <- srv.Serve(ln) })
-
-	var result error
-	select {
-	case sig := <-sigc:
-		log.Info(op, "received a termination signal", dlog.Context{"signal": sig.String()})
-	case result = <-loopErrs:
-	case err := <-serveErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "serving ended on a failure", dlog.Context{"cause": err.Error()})
-			result = err
-		}
-	}
-	stop()
-	// EACH STOP STEP IS TIMED AND RECORDED, so its bound is re-sized from real
-	// stops (the measurements at shutdownGrace and stopGrace).
-	drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
-	defer cancel()
-	began := time.Now()
-	if err := srv.Shutdown(drain); err != nil {
-		log.Error(op, "draining in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
-		result = errors.Join(result, err)
-	}
-	drained := time.Since(began)
-	began = time.Now()
-	if !waitFor(&loops, stopGrace) {
-		log.Error(op, "the persistent-wifi loops did not end within their bound", dlog.Context{"bound": stopGrace.String()})
-		result = errors.Join(result, errors.New("agent-repl-wifi: the loops did not end in time"))
-	}
-	log.Info(op, "the service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loops_us": time.Since(began).Microseconds()})
-	return result
-}
-
-// waitFor answers whether wg finished within bound.
-func waitFor(wg *sync.WaitGroup, bound time.Duration) bool {
-	done := make(chan struct{})
-	inflight.Standing(func() { wg.Wait(); close(done) })
-	select {
-	case <-done:
-		return true
-	case <-time.After(bound):
-		return false
-	}
-}
-
-// listen answers the listener the service serves on: the inherited socket
-// (a harness's), else the one its socket holder hands it, else SOCKET bound
-// as the host's one service. A failure is recorded before it is answered.
-func listen(o options, log dlog.Logger) (net.Listener, error) {
-	const op = "daemon.persistentwifi.service.listen"
-	switch {
-	case o.listenFD >= 0:
-		file := os.NewFile(uintptr(o.listenFD), "persistent-wifi-listener")
-		defer func() { _ = file.Close() }()
-		ln, err := net.FileListener(file)
-		if err != nil {
-			log.Error(op, "the inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-wifi: --listen-fd %d: %w", o.listenFD, err)
-		}
-		log.Info(op, "serving on the inherited listener", dlog.Context{"fd": o.listenFD})
-		return ln, nil
-	case o.holder != "":
-		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
-		if err != nil {
-			log.Error(op, "the service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
-				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-wifi: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
-		}
-		log.Info(op, "took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
-		return ln, nil
-	default:
-		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
-		if err != nil {
-			log.Error(op, "binding the service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-wifi: bind %s: %w", o.socket, err)
-		}
-		log.Info(op, "serving on its own socket", dlog.Context{"socket": o.socket})
-		return ln, nil
-	}
-}
-
-// announceBuild writes the service's own build report, so the daemon's deploy
-// can tell whether it runs the fresh build. A failure is recorded and serving
-// goes on: a missing report only makes the deploy restart the service.
-func announceBuild(log dlog.Logger, getenv func(string) string) {
-	const op = "daemon.persistentwifi.service.buildreport"
-	report, err := buildreport.Self()
-	if err != nil {
-		log.Error(op, "the service could not determine its own build", dlog.Context{"cause": err.Error()})
-		return
-	}
-	dir, err := buildreport.ResolveDir(getenv)
-	if err != nil {
-		log.Error(op, "the service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
-		return
-	}
-	if err := buildreport.Write(dir, buildreport.ServicePersistentWifi, report); err != nil {
-		log.Error(op, "the service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
-		return
-	}
-	log.Info(op, "the service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServicePersistentWifi)})
+	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, LoopErrs: loopErrs, Stop: stop, Loops: &loops,
+		ShutdownGrace: shutdownGrace, LoopsGrace: stopGrace}, log)
 }
 
 // metricsRecord is the service's canonical logger as the metrics surface
@@ -339,3 +234,6 @@ func metricsRecord(log dlog.Logger) metrics.Record {
 		log.Log(level, "daemon.persistentwifi.service.metrics", message, dlog.Context(values))
 	}
 }
+
+// service names this command to the auxiliary services' shared steps.
+var service = servicemain.Service{Program: "agent-repl-wifi", Op: "daemon.persistentwifi.service", HolderSocket: holderSocketName, Build: buildreport.ServicePersistentWifi, ProbeTimeout: probeTimeout}

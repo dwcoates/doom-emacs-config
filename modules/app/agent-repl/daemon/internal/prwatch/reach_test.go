@@ -10,7 +10,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 // unreached is a call that got no answer from GitHub.
@@ -225,7 +225,7 @@ func TestACallAdmittedBeforeTheBackoffBeganDoesNotLengthenIt(t *testing.T) {
 func TestTheWatcherMakesNoCallWhileItBacksOff(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "no route to host"})
 	r.tick()
 	calls, records := len(r.gh.calls), len(r.log.Records())
@@ -247,7 +247,7 @@ func TestTheWatcherMakesNoCallWhileItBacksOff(t *testing.T) {
 func TestTheWatcherReadsAgainOnceAProbeReachesGitHub(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "no route to host"})
 	r.tick()
 	r.gh.set(pathPull(), pullJSON("open", false, false, "head1"))

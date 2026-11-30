@@ -1,0 +1,143 @@
+// service.proto — the Watcher service's two Connect services: every rpc
+// signature, one endpoint_<rpc>.proto per rpc.
+//
+// THE WATCHER FOLLOWS EVERY OUTSIDE SYSTEM. The Watcher, kept running by the
+// platform's service manager like the store and the persistent-wifi service,
+// follows GitHub pull requests, GitHub merge queues, GitHub Actions workflow
+// runs and Slack threads for workspaces, and runs the Slack emoji initiator.
+// It reads and posts on GitHub and Slack itself, and keeps its subscriptions
+// in its own SQLite file, so a daemon restart or deploy never stops a follow.
+//
+// TWO DIRECTIONS, ONE PACKAGE. The daemon calls Watcher, passing each agent
+// API verb of these features through; the Watcher calls WatcherHost, which the
+// daemon serves to it alone, to tell a workspace something, to create an
+// intake, and to report what the daemon draws. This package imports no core
+// package (proto/AGENTS.md).
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/endpoint_comment_on_pull_request.proto";
+import "watcher/v1/endpoint_create_intake.proto";
+import "watcher/v1/endpoint_get_slack_status.proto";
+import "watcher/v1/endpoint_list_github_merge_queue_subscriptions.proto";
+import "watcher/v1/endpoint_list_github_workflow_run_subscriptions.proto";
+import "watcher/v1/endpoint_list_pull_request_subscriptions.proto";
+import "watcher/v1/endpoint_list_slack_thread_subscriptions.proto";
+import "watcher/v1/endpoint_post_to_slack_thread.proto";
+import "watcher/v1/endpoint_read_gate_checks.proto";
+import "watcher/v1/endpoint_read_slack_thread.proto";
+import "watcher/v1/endpoint_reconcile_follows.proto";
+import "watcher/v1/endpoint_report_comments.proto";
+import "watcher/v1/endpoint_report_github_deployments.proto";
+import "watcher/v1/endpoint_report_links_changed.proto";
+import "watcher/v1/endpoint_report_pull_request_ended.proto";
+import "watcher/v1/endpoint_set_slack_thread_mode.proto";
+import "watcher/v1/endpoint_submit_notice.proto";
+import "watcher/v1/endpoint_subscribe_github_merge_queue.proto";
+import "watcher/v1/endpoint_subscribe_github_workflow_run.proto";
+import "watcher/v1/endpoint_subscribe_pull_request.proto";
+import "watcher/v1/endpoint_subscribe_slack_thread.proto";
+import "watcher/v1/endpoint_supersede_notice.proto";
+import "watcher/v1/endpoint_unsubscribe_github_merge_queue.proto";
+import "watcher/v1/endpoint_unsubscribe_github_workflow_run.proto";
+import "watcher/v1/endpoint_unsubscribe_pull_request.proto";
+import "watcher/v1/endpoint_unsubscribe_slack_thread.proto";
+import "watcher/v1/endpoint_update_slack_reaction_settings.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The Watcher's own API. THE DAEMON IS THE ONLY CALLER: it resolves every
+// reference the agent API's caller made and passes the verb through.
+service Watcher {
+  // ---- Pull requests: following one GitHub pull request, and commenting ----
+
+  // Follow a pull request's activity for a workspace, answering the pull
+  // request as the subscription is anchored on it.
+  rpc SubscribePullRequest(SubscribePullRequestRequest) returns (SubscribePullRequestResponse);
+  // End a workspace's follow of a pull request.
+  rpc UnsubscribePullRequest(UnsubscribePullRequestRequest) returns (UnsubscribePullRequestResponse);
+  // The pull requests a workspace follows, ended ones left out.
+  rpc ListPullRequestSubscriptions(ListPullRequestSubscriptionsRequest) returns (ListPullRequestSubscriptionsResponse);
+  // Post a comment on a pull request for a workspace, recorded as its own.
+  rpc CommentOnPullRequest(CommentOnPullRequestRequest) returns (CommentOnPullRequestResponse);
+
+  // ---- GitHub merge queues: following a whole queue ----
+
+  // Follow a repository branch's GitHub merge queue for a workspace.
+  rpc SubscribeGithubMergeQueue(SubscribeGithubMergeQueueRequest) returns (SubscribeGithubMergeQueueResponse);
+  // End a workspace's follow of a merge queue.
+  rpc UnsubscribeGithubMergeQueue(UnsubscribeGithubMergeQueueRequest) returns (UnsubscribeGithubMergeQueueResponse);
+  // The merge queues a workspace follows.
+  rpc ListGithubMergeQueueSubscriptions(ListGithubMergeQueueSubscriptionsRequest) returns (ListGithubMergeQueueSubscriptionsResponse);
+
+  // ---- GitHub workflow runs: waiting on one run to finish ----
+
+  // Wait on a workflow run for a workspace, told once when it finishes.
+  rpc SubscribeGithubWorkflowRun(SubscribeGithubWorkflowRunRequest) returns (SubscribeGithubWorkflowRunResponse);
+  // End a workspace's wait on a workflow run.
+  rpc UnsubscribeGithubWorkflowRun(UnsubscribeGithubWorkflowRunRequest) returns (UnsubscribeGithubWorkflowRunResponse);
+  // The workflow runs a workspace waits on.
+  rpc ListGithubWorkflowRunSubscriptions(ListGithubWorkflowRunSubscriptionsRequest) returns (ListGithubWorkflowRunSubscriptionsResponse);
+
+  // ---- Derived follows: the follows read from the daemon's tables ----
+
+  // Reconcile the owned and followed-workspace pull-request follows now.
+  rpc ReconcileFollows(ReconcileFollowsRequest) returns (ReconcileFollowsResponse);
+
+  // ---- Slack threads: following, reading and posting in a thread ----
+
+  // Follow a Slack thread for a workspace, told as digests.
+  rpc SubscribeSlackThread(SubscribeSlackThreadRequest) returns (SubscribeSlackThreadResponse);
+  // End a workspace's follow of a Slack thread.
+  rpc UnsubscribeSlackThread(UnsubscribeSlackThreadRequest) returns (UnsubscribeSlackThreadResponse);
+  // Change how a workspace may act in a followed thread.
+  rpc SetSlackThreadMode(SetSlackThreadModeRequest) returns (SetSlackThreadModeResponse);
+  // The Slack threads a workspace follows, or every one.
+  rpc ListSlackThreadSubscriptions(ListSlackThreadSubscriptionsRequest) returns (ListSlackThreadSubscriptionsResponse);
+  // A thread's newest messages, read at once.
+  rpc ReadSlackThread(ReadSlackThreadRequest) returns (ReadSlackThreadResponse);
+  // Post into a followed thread for a workspace.
+  rpc PostToSlackThread(PostToSlackThreadRequest) returns (PostToSlackThreadResponse);
+
+  // ---- Slack standing and the emoji initiator ----
+
+  // How the Slack follows and the reaction initiator stand.
+  rpc GetSlackStatus(GetSlackStatusRequest) returns (GetSlackStatusResponse);
+  // Change one of the reaction initiator's settings.
+  rpc UpdateSlackReactionSettings(UpdateSlackReactionSettingsRequest) returns (UpdateSlackReactionSettingsResponse);
+}
+
+// What the daemon serves to the Watcher. THE WATCHER IS THE ONLY CALLER, on a
+// socket of its own, and every request that changes the daemon's state
+// carries the Watcher's own id (WatcherRequestId).
+service WatcherHost {
+  // ---- Telling a workspace ----
+
+  // Submit a notice to a workspace as a prompt.
+  rpc SubmitNotice(SubmitNoticeRequest) returns (SubmitNoticeResponse);
+  // Retire a workspace's still-untold notice a newer one carries.
+  rpc SupersedeNotice(SupersedeNoticeRequest) returns (SupersedeNoticeResponse);
+  // A followed pull request merged or closed.
+  rpc ReportPullRequestEnded(ReportPullRequestEndedRequest) returns (ReportPullRequestEndedResponse);
+
+  // ---- Creating a workspace ----
+
+  // Create a fired reaction binding's intake workspace.
+  rpc CreateIntake(CreateIntakeRequest) returns (CreateIntakeResponse);
+
+  // ---- Reports the daemon draws ----
+
+  // Workspaces whose links' badges changed.
+  rpc ReportLinksChanged(ReportLinksChangedRequest) returns (ReportLinksChangedResponse);
+  // Every owned pull request standing in a GitHub merge queue.
+  rpc ReportGithubDeployments(ReportGithubDeploymentsRequest) returns (ReportGithubDeploymentsResponse);
+  // New comments someone other than the user wrote on a followed pull request.
+  rpc ReportComments(ReportCommentsRequest) returns (ReportCommentsResponse);
+
+  // ---- The daemon's config format ----
+
+  // Parse a lifecycle config's gate checks.
+  rpc ReadGateChecks(ReadGateChecksRequest) returns (ReadGateChecksResponse);
+}

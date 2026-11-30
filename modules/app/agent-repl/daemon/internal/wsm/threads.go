@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // A CHAT THREAD IS A KIND OF WORKSPACE (zettel, docs/knowledge-graph/PLAN.md).
@@ -156,7 +157,7 @@ func (s *store) RegisterThread(ctx context.Context, dir, name string) (Workspace
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO workspaces (id, kind, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, place)
 			 VALUES (?, 'thread', ?, ?, ?, '', '', NULL, 0, 0, NULL, NULL, 0, NULL, NULL, NULL, ?, ?)`,
-			out.ID, out.Repo, out.Dir, out.Name, nanos(out.CreatedAt), out.Place)
+			out.ID, out.Repo, out.Dir, out.Name, sqlrows.Nanos(out.CreatedAt), out.Place)
 		return err
 	})
 	if errors.Is(err, ErrThreadNameTaken) {

@@ -2591,7 +2591,7 @@ func TestAFailedMergeKeepsItsBranch(t *testing.T) {
 func ownedPR(number uint32, end *wsm.PullRequestEnd) wsm.WorkspaceLink {
 	key := wsm.PullRequestKey{Owner: "o", Repo: "r", Number: number}
 	return wsm.WorkspaceLink{URL: key.String(), Owned: true, PullRequest: &key,
-		Follow: &wsm.PullRequestSubscription{PullRequest: key, Origin: wsm.PullRequestOriginOwnedLink, Ended: end}}
+		Follow: &wsm.LinkFollow{Ended: end}}
 }
 
 func TestALandingClosesTheWorkspaceOnlyWhenItsOwnedPullRequestsHaveMerged(t *testing.T) {

@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"errors"
 	"strings"
@@ -14,7 +15,7 @@ func TestListRowsDecodesEveryRowInOrder(t *testing.T) {
 	registerIn(t, s, arrangeRepo(t, "alpha"), "a", nil)
 
 	// Act
-	got, err := listRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories ORDER BY name`, scanRepository)
+	got, err := sqlrows.ListRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories ORDER BY name`, scanRepository)
 
 	// Assert
 	if err != nil {
@@ -30,7 +31,7 @@ func TestListRowsAnswersNothingForNoRows(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	got, err := listRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories`, scanRepository)
+	got, err := sqlrows.ListRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories`, scanRepository)
 
 	// Assert
 	if err != nil || got != nil {
@@ -55,7 +56,7 @@ func TestListRowsFailsWholeWhenOneRowDoesNotDecode(t *testing.T) {
 	}
 
 	// Act
-	got, err := listRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories`, scan)
+	got, err := sqlrows.ListRows(context.Background(), s.db(), `SELECT `+repositoryColumns+` FROM repositories`, scan)
 
 	// Assert
 	if !errors.Is(err, broken) || got != nil {
@@ -68,7 +69,7 @@ func TestListRowsFailsAQueryThatCannotRun(t *testing.T) {
 	s, _ := testStore(t)
 
 	// Act
-	_, err := listRows(context.Background(), s.db(), `SELECT nothing FROM nowhere`, scanRepository)
+	_, err := sqlrows.ListRows(context.Background(), s.db(), `SELECT nothing FROM nowhere`, scanRepository)
 
 	// Assert
 	if err == nil {

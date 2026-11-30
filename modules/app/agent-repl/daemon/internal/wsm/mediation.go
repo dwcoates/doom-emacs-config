@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // mediationDDL is the layout-132 addition: the DEPLOY MEDIATION a
@@ -186,7 +187,7 @@ func (s *store) OweMediation(ctx context.Context, repo RepoKey, at time.Time, ve
 		s.log.Error(op, "refused a mediation that names no deploy instant", withError(dlog.Context{"repo": string(key)}, err))
 		return nil, err
 	}
-	fields := dlog.Context{"repo": string(key), "owed_at": nanos(at), "version": version}
+	fields := dlog.Context{"repo": string(key), "owed_at": sqlrows.Nanos(at), "version": version}
 	var replaced *ReplacedMediation
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		prior, err := scanMediation(string(key), tx.QueryRowContext(ctx, mediationQuery, key))
@@ -248,7 +249,7 @@ func (s *store) OweMediation(ctx context.Context, repo RepoKey, at time.Time, ve
 				redeploys++
 			}
 			if prior.LastDispatchedAt != nil {
-				dispatchedAt = sql.NullInt64{Int64: nanos(*prior.LastDispatchedAt), Valid: true}
+				dispatchedAt = sql.NullInt64{Int64: sqlrows.Nanos(*prior.LastDispatchedAt), Valid: true}
 			}
 		}
 		_, err = tx.ExecContext(ctx,
@@ -259,7 +260,7 @@ func (s *store) OweMediation(ctx context.Context, repo RepoKey, at time.Time, ve
 			   mediation_dispatched = excluded.mediation_dispatched, mediation_dispatched_at = excluded.mediation_dispatched_at,
 			   mediation_escalation_brief = excluded.mediation_escalation_brief, mediation_escalation_told = excluded.mediation_escalation_told, mediation_deploy_ending = '',
 			   mediation_fixer_turn = ?, mediation_fixer_brief = ?, mediation_fixer_origin = ?`,
-			key, nanos(at), version, nanos(chainStart), redeploys, carried, dispatchedAt, escalationBrief, escalationTold, nanos(landingStarted),
+			key, sqlrows.Nanos(at), version, sqlrows.Nanos(chainStart), redeploys, carried, dispatchedAt, escalationBrief, escalationTold, sqlrows.Nanos(landingStarted),
 			string(fixer.ID), fixer.Brief, fixer.Origin)
 		if err != nil {
 			return err
@@ -275,7 +276,7 @@ func (s *store) OweMediation(ctx context.Context, repo RepoKey, at time.Time, ve
 		// deploy that does.
 		_, err = tx.ExecContext(ctx,
 			`UPDATE deploy_remediation_finishes SET step = ?, step_at = ? WHERE repo_key = ? AND step = ? AND covered = 1`,
-			string(RemediationDeployed), nanos(at), string(key), string(RemediationDeploying))
+			string(RemediationDeployed), sqlrows.Nanos(at), string(key), string(RemediationDeploying))
 		return err
 	})
 	if err != nil {
@@ -293,14 +294,14 @@ func landingStartedIn(ctx context.Context, tx *sql.Tx, key RepoKey, at time.Time
 	err := tx.QueryRowContext(ctx,
 		`SELECT MIN(l.opened_at) FROM merge_queue AS q JOIN merge_ledger AS l ON l.lease_id = q.ledger_id
 		 WHERE q.repo_key = ? AND q.state IN (?, ?) AND l.opened_at <= ?`,
-		string(key), int(MergeAdmitted), int(MergeRemediating), nanos(at)).Scan(&opened)
+		string(key), int(MergeAdmitted), int(MergeRemediating), sqlrows.Nanos(at)).Scan(&opened)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("wsm: read when the landing of %s's deploy began: %w", key, err)
 	}
 	if !opened.Valid {
 		return at, nil
 	}
-	return fromNanos(opened.Int64), nil
+	return sqlrows.FromNanos(opened.Int64), nil
 }
 
 // landingWindowsDDL is the layout-200 addition: when each owed check's
@@ -334,20 +335,20 @@ func scanMediation(repo string, row *sql.Row) (*Mediation, error) {
 	if !chainStart.Valid {
 		return nil, &DecodeError{Table: "merge_queue_repos", Row: repo, Field: "mediation_chain_started_at", Err: errors.New("an owed mediation records no chain")}
 	}
-	m := &Mediation{OwedAt: fromNanos(owed.Int64), Version: version, Turn: TurnID(turn), ChainStartedAt: fromNanos(chainStart.Int64), ChainRedeploys: redeploys,
+	m := &Mediation{OwedAt: sqlrows.FromNanos(owed.Int64), Version: version, Turn: TurnID(turn), ChainStartedAt: sqlrows.FromNanos(chainStart.Int64), ChainRedeploys: redeploys,
 		Dispatched: dispatched, Resumed: resumedOwed.Valid && resumedOwed.Int64 == owed.Int64,
 		EscalationBrief: escalationBrief, EscalationTold: escalationTold, DeployEnding: DeployEnding(ending),
 		FixerTurn: FixerTurn{ID: TurnID(fixerTurn), Brief: fixerBrief, Origin: fixerOrigin}}
 	m.LandingStartedAt = m.OwedAt
 	if landingStarted.Valid {
-		m.LandingStartedAt = fromNanos(landingStarted.Int64)
+		m.LandingStartedAt = sqlrows.FromNanos(landingStarted.Int64)
 	}
 	if prompted.Valid {
-		at := fromNanos(prompted.Int64)
+		at := sqlrows.FromNanos(prompted.Int64)
 		m.PromptedAt = &at
 	}
 	if dispatchedAt.Valid {
-		at := fromNanos(dispatchedAt.Int64)
+		at := sqlrows.FromNanos(dispatchedAt.Int64)
 		m.LastDispatchedAt = &at
 	}
 	return m, nil
@@ -374,7 +375,7 @@ func (s *store) MediationOf(ctx context.Context, repo RepoKey) (*Mediation, erro
 // no longer the one owed (a newer deploy replaced it, or it was released).
 func (s *store) MarkMediationPrompted(ctx context.Context, repo RepoKey, owed, at time.Time, turn TurnID) (bool, error) {
 	return s.mediationWrite(ctx, "daemon.wsm.mark_mediation_prompted", repo, owed,
-		`UPDATE merge_queue_repos SET mediation_prompted_at = ?, mediation_turn = ? WHERE repo_key = ? AND mediation_owed_at = ?`, nanos(at), string(turn))
+		`UPDATE merge_queue_repos SET mediation_prompted_at = ?, mediation_turn = ? WHERE repo_key = ? AND mediation_owed_at = ?`, sqlrows.Nanos(at), string(turn))
 }
 
 // MarkMediationResumed records that REPO's intake, whose turn on the
@@ -436,14 +437,14 @@ func (s *store) ReleaseMediation(ctx context.Context, repo RepoKey, owed time.Ti
 		return MediationRelease{}, err
 	}
 	var out MediationRelease
-	err = s.write(ctx, op, dlog.Context{"repo": string(key), "owed_at": nanos(owed)}, func(ctx context.Context, tx *sql.Tx) error {
+	err = s.write(ctx, op, dlog.Context{"repo": string(key), "owed_at": sqlrows.Nanos(owed)}, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE merge_queue_repos SET mediation_owed_at = NULL, mediation_prompted_at = NULL, mediation_turn = '', mediation_resumed_owed_at = NULL, mediation_window = '', mediation_window_start = NULL, mediation_chain_started_at = NULL, mediation_chain_redeploys = 0, mediation_dispatched = 0, mediation_dispatched_at = NULL, mediation_escalation_brief = '', mediation_escalation_told = 0, mediation_fixer_turn = '', mediation_fixer_brief = '', mediation_fixer_origin = 0 WHERE repo_key = ? AND mediation_owed_at = ?`,
-			key, nanos(owed))
+			key, sqlrows.Nanos(owed))
 		if err != nil {
 			return err
 		}
-		if out.Released, err = touchedRow(res); err != nil || !out.Released {
+		if out.Released, err = sqlrows.TouchedRow(res); err != nil || !out.Released {
 			return err
 		}
 		out.Deploying, err = endDeployingMergeInTx(ctx, tx, key, DeployingChecked)
@@ -464,12 +465,12 @@ func (s *store) mediationWrite(ctx context.Context, op string, repo RepoKey, owe
 		return false, err
 	}
 	changed := false
-	err = s.write(ctx, op, dlog.Context{"repo": string(key), "owed_at": nanos(owed)}, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, query, append(args, key, nanos(owed))...)
+	err = s.write(ctx, op, dlog.Context{"repo": string(key), "owed_at": sqlrows.Nanos(owed)}, func(ctx context.Context, tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, query, append(args, key, sqlrows.Nanos(owed))...)
 		if err != nil {
 			return err
 		}
-		changed, err = touchedRow(res)
+		changed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return changed, err
@@ -487,5 +488,5 @@ func (s *store) DispatchMediation(ctx context.Context, repo RepoKey, owed, at ti
 	}
 	return s.mediationWrite(ctx, "daemon.wsm.dispatch_mediation", repo, owed,
 		`UPDATE merge_queue_repos SET mediation_dispatched = 1, mediation_dispatched_at = ?, mediation_fixer_turn = ?, mediation_fixer_brief = ?, mediation_fixer_origin = ? WHERE mediation_dispatched = 0 AND repo_key = ? AND mediation_owed_at = ?`,
-		nanos(at), string(turn.ID), turn.Brief, turn.Origin)
+		sqlrows.Nanos(at), string(turn.ID), turn.Brief, turn.Origin)
 }

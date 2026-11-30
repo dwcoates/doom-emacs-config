@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"database/sql"
 )
@@ -38,7 +39,7 @@ func removeSubsectionUserCloseEmptied(ctx context.Context, tx *sql.Tx, id Worksp
 	if !sub.Valid {
 		return nil, nil
 	}
-	empty, err := listRows(ctx, tx, emptyUserSubsectionsQuery+` AND id = ?`, scanSubsection, sub.String)
+	empty, err := sqlrows.ListRows(ctx, tx, emptyUserSubsectionsQuery+` AND id = ?`, scanSubsection, sub.String)
 	if err != nil || len(empty) == 0 {
 		return nil, err
 	}

@@ -2,19 +2,17 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	workspacev1 "agentrepl/proto/workspace/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/ids"
-	"agent-repld/internal/prwatch"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/ghrefs"
+	"agent-repld/internal/watcherpass"
 )
 
 // The agent API's GitHub merge-queue follows: a workspace's subscription to
@@ -46,18 +44,16 @@ func (s *server) SubscribeGithubMergeQueue(
 		resp.Result = &agentreplv1.SubscribeGithubMergeQueueResponse_Error{Error: cause}
 		return connect.NewResponse(resp), nil
 	}
-	closed := func(reason string) (*connect.Response[agentreplv1.SubscribeGithubMergeQueueResponse], error) {
-		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribeGithubMergeQueueSubscriberClosed{}}}, reason)
-	}
 	if subscriber.Record.Closed {
-		return closed("a closed workspace runs no agent to tell")
+		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_SubscriberClosed{SubscriberClosed: &agentreplv1.SubscribeGithubMergeQueueSubscriberClosed{}}},
+			"a closed workspace runs no agent to tell")
 	}
 	owner, repo := req.Msg.GetNamed().GetOwner(), req.Msg.GetNamed().GetRepo()
 	if req.Msg.GetSubscribers() != nil {
 		var remote string
 		var ok bool
 		var err error
-		if owner, repo, remote, ok, err = prwatch.OriginRepository(ctx, s.deps.Remotes, subscriber.Record.Dir); err != nil {
+		if owner, repo, remote, ok, err = ghrefs.OriginRepository(ctx, s.deps.Remotes, subscriber.Record.Dir); err != nil {
 			return nil, fail(log, rpc, err)
 		}
 		if !ok {
@@ -65,38 +61,12 @@ func (s *server) SubscribeGithubMergeQueue(
 				fmt.Sprintf("the repository's origin %q is not on github.com", remote))
 		}
 	}
-	sub, status, key, err := s.deps.PullRequests.AnchorQueue(ctx, subscriber.Record.ID, owner, repo, req.Msg.GetBranch())
-	switch {
-	case errors.Is(err, prwatch.ErrNoMergeQueue):
-		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_NoMergeQueue{NoMergeQueue: &agentreplv1.SubscribeGithubMergeQueueNoMergeQueue{
-			MergeQueue: prwatch.QueueRefProto(key)}}}, "GitHub runs no merge queue for "+key.String())
-	case err != nil:
-		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_Unreadable{Unreadable: &agentreplv1.SubscribeGithubMergeQueueUnreadable{
-			Cause: prwatch.FailureProto(err)}}}, err.Error())
-	}
-	held, err := s.deps.DB.SubscribeGithubMergeQueue(ctx, sub)
-	switch {
-	case errors.Is(err, wsm.ErrSubscriberClosed):
-		return closed("the workspace closed while the subscription was taken")
-	case errors.Is(err, wsm.ErrNotFound):
-		return refuse(&agentreplv1.SubscribeGithubMergeQueueError{Cause: &agentreplv1.SubscribeGithubMergeQueueError_UnknownSubscriber{UnknownSubscriber: &agentreplv1.SubscribeGithubMergeQueueUnknownSubscriber{}}},
-			"the workspace was forgotten while the subscription was taken")
-	case err != nil:
-		return nil, fail(log, rpc, fmt.Errorf("record the subscription of %s to %s: %w", subscriber.Record.ID, key, err))
-	}
-	stored, err := s.queueSubscriptionOf(ctx, subscriber.Record.ID, subscriber.Record.Dir, key)
+	out, err := s.deps.Watcher.SubscribeGithubMergeQueue(ctx, &watcherv1.SubscribeGithubMergeQueueRequest{Subscriber: watcherWorkspace(subscriber.Record),
+		SubscriberLife: watcherLife(subscriber.Record), Repository: &watcherv1.GithubRepositoryRef{Owner: owner, Repo: repo}, Branch: req.Msg.Branch})
 	if err != nil {
-		return nil, fail(log, rpc, err)
+		return nil, err
 	}
-	success := &agentreplv1.SubscribeGithubMergeQueueSuccess{MergeQueue: prwatch.QueueRefProto(key), Status: status}
-	if held {
-		success.Taken = &agentreplv1.SubscribeGithubMergeQueueSuccess_AlreadySubscribed{AlreadySubscribed: &agentreplv1.SubscribeGithubMergeQueueSuccessAlreadySubscribed{Subscription: stored}}
-	} else {
-		success.Taken = &agentreplv1.SubscribeGithubMergeQueueSuccess_Subscribed{Subscribed: &agentreplv1.SubscribeGithubMergeQueueSuccessSubscribed{Subscription: stored}}
-	}
-	log.Info(opGithubMergeQueues, "subscribed the workspace's agent to a GitHub merge queue", dlog.Context{"subscriber": string(subscriber.Record.ID), "merge_queue": key.String(), "already": held})
-	resp.Result = &agentreplv1.SubscribeGithubMergeQueueResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
 }
 
 // UnsubscribeGithubMergeQueue ends one workspace's subscription to a GitHub
@@ -117,18 +87,12 @@ func (s *server) UnsubscribeGithubMergeQueue(
 	if done {
 		return answer(resp, refused)
 	}
-	key := prwatch.QueueKeyOf(req.Msg.GetMergeQueue())
-	ended, err := s.deps.DB.UnsubscribeGithubMergeQueue(ctx, subscriber.Record.ID, key)
+	out, err := s.deps.Watcher.UnsubscribeGithubMergeQueue(ctx, &watcherv1.UnsubscribeGithubMergeQueueRequest{Subscriber: watcherWorkspace(subscriber.Record),
+		MergeQueue: watcherpass.Translate(req.Msg.GetMergeQueue(), &watcherv1.GithubMergeQueueRef{})})
 	if err != nil {
-		return nil, fail(subscriber.Log, rpc, fmt.Errorf("end the subscription of %s to %s: %w", subscriber.Record.ID, key, err))
+		return nil, err
 	}
-	success := &agentreplv1.UnsubscribeGithubMergeQueueSuccess{Ended: &agentreplv1.UnsubscribeGithubMergeQueueSuccess_Unsubscribed{Unsubscribed: &agentreplv1.UnsubscribeGithubMergeQueueSuccessUnsubscribed{}}}
-	if !ended {
-		success.Ended = &agentreplv1.UnsubscribeGithubMergeQueueSuccess_NotSubscribed{NotSubscribed: &agentreplv1.UnsubscribeGithubMergeQueueSuccessNotSubscribed{}}
-	}
-	subscriber.Log.Info(opGithubMergeQueues, "ended a GitHub merge-queue subscription", dlog.Context{"subscriber": string(subscriber.Record.ID), "merge_queue": key.String(), "ended": ended})
-	resp.Result = &agentreplv1.UnsubscribeGithubMergeQueueResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
+	return connect.NewResponse(out), nil
 }
 
 // ListGithubMergeQueueSubscriptions answers the GitHub merge queues one
@@ -146,38 +110,11 @@ func (s *server) ListGithubMergeQueueSubscriptions(
 	if done {
 		return answer(resp, refused)
 	}
-	subs, err := s.deps.DB.WorkspaceGithubMergeQueueSubscriptions(ctx, subscriber.Record.ID)
-	if err != nil {
-		return nil, fail(subscriber.Log, rpc, err)
-	}
-	success := &agentreplv1.ListGithubMergeQueueSubscriptionsSuccess{}
-	for _, sub := range subs {
-		success.Subscriptions = append(success.Subscriptions, withQueueDir(prwatch.QueueSubscriptionProto(sub), subscriber.Record.Dir))
-	}
-	resp.Result = &agentreplv1.ListGithubMergeQueueSubscriptionsResponse_Success{Success: success}
-	return connect.NewResponse(resp), nil
-}
-
-// queueSubscriptionOf reads back the subscription WS holds to KEY, as the
-// contract spells it.
-func (s *server) queueSubscriptionOf(ctx context.Context, ws ids.WorkspaceID, dir string, key wsm.GithubMergeQueueKey) (*agentreplv1.GithubMergeQueueSubscription, error) {
-	subs, err := s.deps.DB.WorkspaceGithubMergeQueueSubscriptions(ctx, ws)
+	out, err := s.deps.Watcher.ListGithubMergeQueueSubscriptions(ctx, &watcherv1.ListGithubMergeQueueSubscriptionsRequest{Subscriber: watcherWorkspace(subscriber.Record)})
 	if err != nil {
 		return nil, err
 	}
-	for _, sub := range subs {
-		if sub.Queue == key {
-			return withQueueDir(prwatch.QueueSubscriptionProto(sub), dir), nil
-		}
-	}
-	return nil, fmt.Errorf("the subscription of %s to %s was recorded and is not there to read back", ws, key)
-}
-
-// withQueueDir fills the subscriber's directory, which the watcher does not
-// hold.
-func withQueueDir(sub *agentreplv1.GithubMergeQueueSubscription, dir string) *agentreplv1.GithubMergeQueueSubscription {
-	sub.Subscriber = &workspacev1.WorkspaceRef{Id: sub.GetSubscriber().GetId(), Dir: dir}
-	return sub
+	return connect.NewResponse(out), nil
 }
 
 // validateSubscribeGithubMergeQueueRequest is

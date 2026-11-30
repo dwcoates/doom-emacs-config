@@ -112,14 +112,16 @@ func (s DeploySources) realServices() bool { return s.Store != "" }
 
 // placeholderServices are the cache-bin services this build stages as
 // placeholder bytes, whose reports the harness states itself
-// (Daemon.StateServiceBuilds): zettel always, the store and the sidecar when
-// the world runs no real ones, and the test service and the persistent-wifi service when it runs none.
+// (Daemon.StateServiceBuilds): zettel and the Watcher service always (no
+// test daemon's world runs a Watcher), the store and the sidecar when the
+// world runs no real ones, and the test service and the persistent-wifi
+// service when it runs none.
 func (s DeploySources) placeholderServices() []string {
 	var out []string
 	if !s.realServices() {
 		out = append(out, buildreport.ServiceStore, buildreport.ServiceSidecar)
 	}
-	out = append(out, buildreport.ServiceZettel)
+	out = append(out, buildreport.ServiceZettel, buildreport.ServiceWatcher)
 	if s.Tests == "" {
 		out = append(out, buildreport.ServiceTests)
 	}
@@ -191,6 +193,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
   ` + service(buildreport.ServiceZettel, "") + `
   ` + service(buildreport.ServiceTests, src.Tests) + `
   ` + service(buildreport.ServicePersistentWifi, src.Wifi) + `
+  ` + service(buildreport.ServiceWatcher, "") + `
   printf 'harness shim-lock\n' > "$out/cache-bin/shim-lock"
   printf 'harness sockethold\n' > "$out/cache-bin/sockethold"
   mkdir -p "$out/wifi-helper/` + persistentwifi.WifiAppName + `/Contents/Resources"
@@ -200,7 +203,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
     printf ` + shellword.Quote(strings.TrimSuffix(fakeLauncherExecutable, "\n")+"\n") + ` > "$out/cache-bin/Zettel.app/Contents/MacOS/Zettel"
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.Zettel.app.$f"; done
   fi
-  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi shim-lock sockethold; do
+  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher shim-lock sockethold; do
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.$n.$f"; done
   done
   exit 0

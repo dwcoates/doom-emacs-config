@@ -13,6 +13,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/promptorigin"
+	"agent-repld/internal/sqlrows"
 )
 
 // A PROMPT DELIVERED ON ARRIVAL IS NEVER HELD (owner ruling, 2026-11-21).
@@ -180,7 +181,7 @@ func (s *store) PutArrivalWait(ctx context.Context, w ArrivalWait) error {
 			`INSERT INTO arrival_waits (turn_id, workspace_id, said, origin, sent_by, queued_at, reason, why)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(turn_id) DO UPDATE SET reason = excluded.reason, why = excluded.why`,
-			w.Turn, w.Workspace, said, w.Origin, sentByColumn(w.SentBy), nanos(w.QueuedAt), int(w.Reason), w.Why)
+			w.Turn, w.Workspace, said, w.Origin, sentByColumn(w.SentBy), sqlrows.Nanos(w.QueuedAt), int(w.Reason), w.Why)
 		return err
 	})
 }
@@ -194,7 +195,7 @@ func (s *store) DeleteArrivalWait(ctx context.Context, turn TurnID) (bool, error
 		if err != nil {
 			return err
 		}
-		stood, err = touchedRow(res)
+		stood, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return stood, err
@@ -219,7 +220,7 @@ func (s *store) loadArrivalWaits(ctx context.Context, op string, fields dlog.Con
 	var out []ArrivalWait
 	err := s.read(ctx, op, fields, func(ctx context.Context) error {
 		var err error
-		out, err = listRows(ctx, s.q(ctx),
+		out, err = sqlrows.ListRows(ctx, s.q(ctx),
 			`SELECT `+arrivalWaitColumns+` FROM arrival_waits `+where+` ORDER BY queued_at, turn_id`, scanArrivalWait, args...)
 		return err
 	})
@@ -254,7 +255,7 @@ func scanArrivalWait(row interface{ Scan(...any) error }) (ArrivalWait, error) {
 	if w.SentBy, err = decodeSentBy("arrival_waits", string(w.Turn), w.Origin, sentBy); err != nil {
 		return ArrivalWait{}, err
 	}
-	w.QueuedAt = fromNanos(queued)
+	w.QueuedAt = sqlrows.FromNanos(queued)
 	return w, nil
 }
 

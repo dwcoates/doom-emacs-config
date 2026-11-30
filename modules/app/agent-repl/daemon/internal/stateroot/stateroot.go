@@ -68,6 +68,13 @@ func (l Layout) DaemonAddr() string { return filepath.Join(l.dir, "daemon.addr")
 // in place and never opened.
 func (l Layout) DB() string { return filepath.Join(l.dir, "wsm.db") }
 
+// WatcherDBName is the Watcher service's state file's name in the state
+// root (internal/watcherstore), which the daemon attaches read-only.
+const WatcherDBName = "watcher.db"
+
+// WatcherDB is the Watcher service's state file.
+func (l Layout) WatcherDB() string { return filepath.Join(l.dir, WatcherDBName) }
+
 // LogsDir holds the size-rotated run log and its retained generations.
 func (l Layout) LogsDir() string { return filepath.Join(l.dir, "logs") }
 

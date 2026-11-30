@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // owedPlacementNotesDDL is the layout-143 addition: the root workspaces whose
@@ -30,7 +31,7 @@ func (s *store) OwePlacementNote(ctx context.Context, id WorkspaceID, at time.Ti
 	const op = "daemon.wsm.owe_placement_note"
 	return s.write(ctx, op, dlog.Context{"workspace": string(id), "at": at}, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx,
-			`INSERT INTO owed_placement_notes (workspace_id, owed_at) VALUES (?, ?) ON CONFLICT(workspace_id) DO NOTHING`, id, nanos(at))
+			`INSERT INTO owed_placement_notes (workspace_id, owed_at) VALUES (?, ?) ON CONFLICT(workspace_id) DO NOTHING`, id, sqlrows.Nanos(at))
 		return err
 	})
 }

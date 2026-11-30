@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // listedSubsection reads the subsection ID as the store lists it, false when it
@@ -263,7 +264,7 @@ func TestThePrunedSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	}
 
 	// Act
-	empty, err := listRows(context.Background(), s.db(), emptySubsectionsQuery, scanSubsection)
+	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptySubsectionsQuery, scanSubsection)
 
 	// Assert
 	if err != nil {
@@ -284,7 +285,7 @@ func TestTheUserSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	}
 
 	// Act
-	empty, err := listRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
+	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
 
 	// Assert
 	if err != nil {

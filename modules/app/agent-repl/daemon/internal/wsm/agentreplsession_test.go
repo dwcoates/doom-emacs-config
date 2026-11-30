@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"errors"
 	"path/filepath"
@@ -115,7 +116,7 @@ func TestAStoredSessionWithAnUnknownCauseIsADecodeError(t *testing.T) {
 	s, _ := testStore(t)
 	corrupt(t, s, `DROP TABLE agent_repl_session`)
 	corrupt(t, s, `CREATE TABLE agent_repl_session (id INTEGER PRIMARY KEY, started_at INTEGER, began TEXT)`)
-	corrupt(t, s, `INSERT INTO agent_repl_session VALUES (1, ?, 'reboot')`, nanos(sessionAt))
+	corrupt(t, s, `INSERT INTO agent_repl_session VALUES (1, ?, 'reboot')`, sqlrows.Nanos(sessionAt))
 
 	// Act
 	_, _, err := s.AgentReplSession(context.Background())
@@ -180,7 +181,7 @@ func TestTheMigrationDropsTheSessionsTrafficColumns(t *testing.T) {
 func TestTheMigrationKeepsTheStandingSession(t *testing.T) {
 	// Arrange: a layout-25 file holding a session with traffic counted.
 	path := fixtureAt(t, 25)
-	execRaw(t, path, `INSERT INTO agent_repl_session (id, started_at, began, bytes_received, bytes_sent) VALUES (1, ?, 'login', 900, 90)`, nanos(sessionAt))
+	execRaw(t, path, `INSERT INTO agent_repl_session (id, started_at, began, bytes_received, bytes_sent) VALUES (1, ?, 'login', 900, 90)`, sqlrows.Nanos(sessionAt))
 
 	// Act
 	handle, err := Open(context.Background(), path, WithUnsyncedWrites())

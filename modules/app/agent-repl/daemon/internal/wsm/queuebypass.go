@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // queueBypassDDL is the layout-113 addition: which workspace holds its
@@ -180,7 +181,7 @@ func (s *store) SwapParkedConversation(ctx context.Context, id WorkspaceID, step
 		out := Workspace{LastTurnEndedAt: optTime(ended), LastKeepaliveAt: optTime(keepalive), ConversationBoundAt: optTime(bound), CacheColdTurnAt: optTime(coldTurn)}
 		var outClock any
 		if clock := out.CacheClock(); clock != nil {
-			outClock = nanos(*clock)
+			outClock = sqlrows.Nanos(*clock)
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO workspace_parked_conversations (workspace_id, vendor_session_id, clock_at, cold) VALUES (?, ?, ?, ?)
@@ -203,7 +204,7 @@ func (s *store) SwapParkedConversation(ctx context.Context, id WorkspaceID, step
 		}
 		_, err := tx.ExecContext(ctx,
 			`UPDATE workspaces SET last_keepalive_at = ?, cache_cold_turn_at = ?, conversation_bound_at = ? WHERE id = ?`,
-			inClock, inColdTurn, nanos(at), id)
+			inClock, inColdTurn, sqlrows.Nanos(at), id)
 		return err
 	})
 }
@@ -215,7 +216,7 @@ func (s *store) SwapParkedConversation(ctx context.Context, id WorkspaceID, step
 // the running conversation's.
 func (s *store) SetParkedKeepalive(ctx context.Context, id WorkspaceID, at time.Time) error {
 	return s.write(ctx, "daemon.wsm.set_parked_keepalive", dlog.Context{"workspace": string(id)}, func(ctx context.Context, tx *sql.Tx) error {
-		if err := updateParkedClock(ctx, tx, id, `clock_at = ?, cold = 0`, nanos(at)); err != nil {
+		if err := updateParkedClock(ctx, tx, id, `clock_at = ?, cold = 0`, sqlrows.Nanos(at)); err != nil {
 			return err
 		}
 		return countKeepalive(ctx, tx, id)

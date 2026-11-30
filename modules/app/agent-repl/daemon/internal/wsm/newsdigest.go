@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // newsDigestDDL is the layout-19 addition: the daily news digest's durable
@@ -190,9 +191,9 @@ func (s *store) NewsDigestState(ctx context.Context) (NewsDigestState, error) {
 		case err != nil:
 			return err
 		default:
-			loaded.LastRunEnd = fromNanos(lastRunEnd)
+			loaded.LastRunEnd = sqlrows.FromNanos(lastRunEnd)
 			if baseline.Valid {
-				loaded.Baseline = fromNanos(baseline.Int64)
+				loaded.Baseline = sqlrows.FromNanos(baseline.Int64)
 			}
 			loaded.LatestID = latest.String
 			if standing != nil && !latest.Valid {
@@ -202,10 +203,10 @@ func (s *store) NewsDigestState(ctx context.Context) (NewsDigestState, error) {
 			loaded.Standing = standing
 			loaded.LatestOverlay = overlay
 			if madeAt.Valid {
-				loaded.LatestMadeAt = fromNanos(madeAt.Int64)
+				loaded.LatestMadeAt = sqlrows.FromNanos(madeAt.Int64)
 			}
 			if since.Valid {
-				loaded.HistorySince = fromNanos(since.Int64)
+				loaded.HistorySince = sqlrows.FromNanos(since.Int64)
 			}
 		}
 		rows, err := s.q(ctx).QueryContext(ctx, `SELECT source_key, snapshot FROM news_digest_sources ORDER BY source_key`)
@@ -243,11 +244,11 @@ func (s *store) RecordNewsDigestRun(ctx context.Context, run NewsDigestRun) erro
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO news_digest (id, last_run_end) VALUES (1, ?)
-			 ON CONFLICT(id) DO UPDATE SET last_run_end = excluded.last_run_end`, nanos(run.EndedAt)); err != nil {
+			 ON CONFLICT(id) DO UPDATE SET last_run_end = excluded.last_run_end`, sqlrows.Nanos(run.EndedAt)); err != nil {
 			return err
 		}
 		if run.Recorded {
-			if _, err := tx.ExecContext(ctx, `UPDATE news_digest SET baseline = ? WHERE id = 1`, nanos(run.EndedAt)); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE news_digest SET baseline = ? WHERE id = 1`, sqlrows.Nanos(run.EndedAt)); err != nil {
 				return err
 			}
 		}
@@ -261,7 +262,7 @@ func (s *store) RecordNewsDigestRun(ctx context.Context, run NewsDigestRun) erro
 		if run.Digest != nil {
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE news_digest SET latest_digest_id = ?, standing = ?, latest_overlay = ?, latest_made_at = ? WHERE id = 1`,
-				run.Digest.ID, run.Digest.Overlay, run.Digest.Overlay, nanos(run.EndedAt)); err != nil {
+				run.Digest.ID, run.Digest.Overlay, run.Digest.Overlay, sqlrows.Nanos(run.EndedAt)); err != nil {
 				return err
 			}
 		}
@@ -283,15 +284,15 @@ func keepNewsDigestHistory(ctx context.Context, tx *sql.Tx, ended time.Time, h N
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO news_digest_items (run_end, position, item, risk) VALUES (?, ?, ?, ?)`,
-			nanos(ended), i, it.Item, risk); err != nil {
+			sqlrows.Nanos(ended), i, it.Item, risk); err != nil {
 			return err
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE news_digest SET history_since = COALESCE(history_since, ?) WHERE id = 1`, nanos(h.CoversFrom)); err != nil {
+		`UPDATE news_digest SET history_since = COALESCE(history_since, ?) WHERE id = 1`, sqlrows.Nanos(h.CoversFrom)); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `DELETE FROM news_digest_items WHERE run_end < ?`, nanos(h.KeepSince))
+	_, err := tx.ExecContext(ctx, `DELETE FROM news_digest_items WHERE run_end < ?`, sqlrows.Nanos(h.KeepSince))
 	return err
 }
 
@@ -311,7 +312,7 @@ func (s *store) NewsDigestRisksSince(ctx context.Context, since time.Time) ([]Ne
 	err := s.read(ctx, "daemon.wsm.news_digest_risks_since", fields, func(ctx context.Context) error {
 		rows, err := s.q(ctx).QueryContext(ctx,
 			`SELECT run_end, position, item, risk FROM news_digest_items
-			 WHERE run_end >= ? AND risk IS NOT NULL ORDER BY run_end, position`, nanos(since))
+			 WHERE run_end >= ? AND risk IS NOT NULL ORDER BY run_end, position`, sqlrows.Nanos(since))
 		if err != nil {
 			return err
 		}
@@ -330,7 +331,7 @@ func (s *store) NewsDigestRisksSince(ctx context.Context, since time.Time) ([]Ne
 				return &DecodeError{Table: "news_digest_items", Row: fmt.Sprintf("%d/%d", runEnd, position), Field: "risk",
 					Err: errors.New("a marked item carries its reason")}
 			}
-			loaded = append(loaded, NewsDigestRisk{RunEnd: fromNanos(runEnd), Item: item, Reason: risk})
+			loaded = append(loaded, NewsDigestRisk{RunEnd: sqlrows.FromNanos(runEnd), Item: item, Reason: risk})
 		}
 		if err := rows.Err(); err != nil {
 			return err
@@ -462,7 +463,7 @@ func (s *store) NoteEditorInstance(ctx context.Context, instance string, at time
 		isNew = last != instance
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO editor_instance (id, value, seen_at) VALUES (1, ?, ?)
-			 ON CONFLICT(id) DO UPDATE SET value = excluded.value, seen_at = excluded.seen_at`, instance, nanos(at))
+			 ON CONFLICT(id) DO UPDATE SET value = excluded.value, seen_at = excluded.seen_at`, instance, sqlrows.Nanos(at))
 		return err
 	})
 	return isNew, err

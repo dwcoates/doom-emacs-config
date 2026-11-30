@@ -363,6 +363,8 @@ deploy_stamp_system_files() {
         # its set is its OWN package closure, never the daemon's: a daemon
         # change the service does not compile from leaves the service running.
         agent-repl-wifi)     deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-wifi ;;
+        # So is the Watcher service, on the same terms.
+        agent-repl-watcher)  deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-watcher ;;
         # Its build script and bundle plist belong to it; the bindings it
         # links come out of the package's own source list.
         launcher)            files="$(deploy_stamp_swift_files "$repo" "$mod/launcher" \

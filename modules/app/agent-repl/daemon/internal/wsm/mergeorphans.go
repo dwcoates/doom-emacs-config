@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // OrphanedMergeState is what one sweep of the merge state no queue entry
@@ -64,7 +65,7 @@ func (s *store) SweepOrphanedMergeState(ctx context.Context, at time.Time) (Orph
 	fields := dlog.Context{}
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		out = OrphanedMergeState{}
-		released, err := listRows(ctx, tx, `SELECT `+leaseColumns+` FROM leases
+		released, err := sqlrows.ListRows(ctx, tx, `SELECT `+leaseColumns+` FROM leases
 			WHERE holder = ? AND workspace_id NOT IN (SELECT workspace_id FROM merge_queue) ORDER BY acquired_at, id`, scanLease, int(HolderMerge))
 		if err != nil {
 			return err
@@ -87,7 +88,7 @@ func (s *store) SweepOrphanedMergeState(ctx context.Context, at time.Time) (Orph
 		// THE ROUNDS ARE READ BEFORE THEY ARE SETTLED, holds and all, so the
 		// sweep's record names each one (2026-11-17: sidebar-roster-streams'
 		// held fixes round was settled by no record at all).
-		out.ClosedRounds, err = listRows(ctx, tx, `SELECT i.lease_id, l.workspace_id, i.round, i.kind, i.held_since
+		out.ClosedRounds, err = sqlrows.ListRows(ctx, tx, `SELECT i.lease_id, l.workspace_id, i.round, i.kind, i.held_since
 			FROM merge_tab_intervals AS i JOIN merge_ledger AS l ON l.lease_id = i.lease_id
 			WHERE i.ended_at IS NULL AND `+orphanedRound("i.lease_id")+` ORDER BY i.lease_id, i.round, i.kind`, scanAbandonedRound)
 		if err != nil {

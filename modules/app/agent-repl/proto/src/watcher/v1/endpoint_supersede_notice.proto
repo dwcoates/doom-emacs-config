@@ -1,0 +1,54 @@
+// endpoint_supersede_notice.proto — SupersedeNotice: retire a notice the
+// workspace has not been told yet, because a newer one carries what it said.
+//
+// A workspace holds at most one untold notice per thing it follows: before
+// the Watcher submits a newer notice, it asks the daemon to retire the
+// previous one's turn while it is still held. A retired notice's changes are
+// said again first in the newer one; a notice already told is left standing
+// and only the new changes are said.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/host.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One untold notice to retire.
+message SupersedeNoticeRequest {
+  // The Watcher's id for this retirement.
+  WatcherRequestId request = 1;
+  // The workspace the notice was submitted to.
+  Workspace workspace = 2;
+  // The turn the notice was queued as (SubmitNoticeSuccess.turn).
+  string turn = 3;
+}
+
+// THE ARM IS THE OUTCOME.
+message SupersedeNoticeResponse {
+  // Whether the request was served. A failure of the daemon's own store is a
+  // Connect error: the notice stands and is told.
+  oneof result {
+    SupersedeNoticeSuccess success = 1;
+  }
+}
+
+// What became of the notice. THE ARM IS WHICH.
+message SupersedeNoticeSuccess {
+  oneof superseded {
+    // The notice was still untold and is retired: the newer notice says its
+    // changes first.
+    SupersedeNoticeRetired retired = 1;
+    // The notice was already told (or is no longer held): it stands, and the
+    // newer notice says only the new changes.
+    SupersedeNoticeAlreadyTold already_told = 2;
+  }
+}
+
+// Retired. DELIBERATELY EMPTY.
+message SupersedeNoticeRetired {}
+
+// Already told. DELIBERATELY EMPTY.
+message SupersedeNoticeAlreadyTold {}

@@ -402,24 +402,34 @@ func (f *verbsForwarder) reconsiderCloseRequests(ctx context.Context) error {
 	return verbs.ReconsiderCloseRequests(ctx)
 }
 
-// pullRequestEnded is a followed pull request's end (prwatch.Deps.Ended),
-// whose watcher records a failure.
-func (f *verbsForwarder) pullRequestEnded(ctx context.Context, ws ids.WorkspaceID, merged bool) error {
-	verbs, err := f.bound("a followed pull request ended")
+// watcherHostVerbs are the workspace verbs the Watcher's host service drives
+// (watcherpass.HostVerbs), through the late-bound verbs.
+type watcherHostVerbs struct{ verbs *verbsForwarder }
+
+// PullRequestEnded is a followed pull request's end, which the Watcher
+// reported.
+func (h watcherHostVerbs) PullRequestEnded(ctx context.Context, ws ids.WorkspaceID, merged bool) error {
+	verbs, err := h.verbs.bound("a followed pull request ended")
 	if err != nil {
 		return err
 	}
 	return verbs.PullRequestEnded(ctx, ws, merged)
 }
 
-// republishLinks is a linked pull request's changed state
-// (prwatch.Deps.LinksRedrawn), whose watcher records a failure.
-func (f *verbsForwarder) republishLinks(ctx context.Context, ws ids.WorkspaceID) error {
-	verbs, err := f.bound("a linked pull request's state changed")
+// RepublishLinks redraws WS's links, whose badges the Watcher reported
+// changed.
+func (h watcherHostVerbs) RepublishLinks(ctx context.Context, ws ids.WorkspaceID) error {
+	verbs, err := h.verbs.bound("a workspace's links changed in the Watcher")
 	if err != nil {
 		return err
 	}
 	return verbs.RepublishLinks(ctx, ws)
+}
+
+// CreateIntake creates a fired reaction's intake, which the Watcher asked
+// for.
+func (h watcherHostVerbs) CreateIntake(ctx context.Context, spec workspace.IntakeSpec) (wsm.Workspace, error) {
+	return h.verbs.createIntakeVia(ctx, spec)
 }
 
 // AddResponseLinks is the feed's reach into the verbs
@@ -1014,4 +1024,14 @@ type summaryFan struct {
 func (f summaryFan) SetSummary(ws ids.WorkspaceID, summary wsm.WorkspaceSummary) {
 	f.topbar.SetSummary(ws, summary)
 	f.children.tracker().SetSummary(ws, summary)
+}
+
+// createIntakeVia is the bound verbs' CreateIntake, refused before they
+// exist.
+func (f *verbsForwarder) createIntakeVia(ctx context.Context, spec workspace.IntakeSpec) (wsm.Workspace, error) {
+	verbs, err := f.bound("a Slack reaction's intake create")
+	if err != nil {
+		return wsm.Workspace{}, err
+	}
+	return verbs.CreateIntake(ctx, spec)
 }

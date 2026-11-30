@@ -175,3 +175,10 @@ func isMainWorktree(t *testing.T, s *store, id WorkspaceID) bool {
 	}
 	return IsMainWorktree(dir, repoDir)
 }
+
+// hasRecord reports whether LOG holds a record at LEVEL under OP saying
+// MESSAGE.
+func hasRecord(log *dlog.TestLogger, level, op, message string) bool {
+	_, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: level, Operation: op, Message: message})
+	return ok
+}

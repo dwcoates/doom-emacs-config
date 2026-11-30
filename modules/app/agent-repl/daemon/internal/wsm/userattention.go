@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // userAttentionDDL is the layout-186 addition: when the user last gave a
@@ -62,7 +63,7 @@ func (s *store) StampUserAttention(ctx context.Context, kind AttentionKind, targ
 			_, err := tx.ExecContext(ctx,
 				`INSERT INTO user_attention (kind, target, at) VALUES (?, ?, ?)
 				 ON CONFLICT (kind, target) DO UPDATE SET at = MAX(at, excluded.at)`,
-				string(kind), target, nanos(at))
+				string(kind), target, sqlrows.Nanos(at))
 			return err
 		})
 }
@@ -71,7 +72,7 @@ func (s *store) StampUserAttention(ctx context.Context, kind AttentionKind, targ
 func (s *store) ListUserAttention(ctx context.Context) ([]UserAttention, error) {
 	var out []UserAttention
 	err := s.read(ctx, "daemon.wsm.list_user_attention", dlog.Context{}, func(ctx context.Context) error {
-		loaded, err := listRows(ctx, s.q(ctx), `SELECT kind, target, at FROM user_attention ORDER BY kind, target`,
+		loaded, err := sqlrows.ListRows(ctx, s.q(ctx), `SELECT kind, target, at FROM user_attention ORDER BY kind, target`,
 			func(row interface{ Scan(...any) error }) (UserAttention, error) {
 				var stamp UserAttention
 				var kind string
@@ -79,7 +80,7 @@ func (s *store) ListUserAttention(ctx context.Context) ([]UserAttention, error) 
 				if err := row.Scan(&kind, &stamp.Target, &at); err != nil {
 					return UserAttention{}, err
 				}
-				stamp.Kind, stamp.At = AttentionKind(kind), fromNanos(at)
+				stamp.Kind, stamp.At = AttentionKind(kind), sqlrows.FromNanos(at)
 				return stamp, nil
 			})
 		if err != nil {

@@ -46,7 +46,6 @@ import (
 	"agent-repld/internal/externalbrowser"
 	"agent-repld/internal/foldsweep"
 	"agent-repld/internal/gather"
-	"agent-repld/internal/ghclient"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/gnsauth"
 	"agent-repld/internal/gnsclient"
@@ -75,13 +74,14 @@ import (
 	"agent-repld/internal/pagesupersede"
 	"agent-repld/internal/paint"
 	"agent-repld/internal/persistentwifi"
+	"agent-repld/internal/watcherpass"
+	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
 
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/prompts"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/pullrefs"
 	"agent-repld/internal/repodivergence"
@@ -105,7 +105,6 @@ import (
 	"agent-repld/internal/shimlife"
 	"agent-repld/internal/signin"
 	"agent-repld/internal/slackchannels"
-	"agent-repld/internal/slackwatch"
 	"agent-repld/internal/stallbeat"
 	"agent-repld/internal/startslots"
 	"agent-repld/internal/storereader"
@@ -1637,6 +1636,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	deployer, restarter, err := buildDeployer(ctx, deployerParams{
 		WifiTools:      wifiTools,
 		WifiSocket:     p.Opts.wifiSocket,
+		WatcherSocket:  p.Opts.watcherSocket,
 		Surfaces:       p.Surfaces,
 		Checkout:       paths.Checkout,
 		WorkConfigRoot: p.Opts.multiRepoConfigDir,
@@ -1850,60 +1850,15 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the login manager: %w", err)
 	}
 
-	// THE PULL-REQUEST WATCHER reads every followed GitHub pull request on
-	// its cadence and tells each subscriber what changed, through the prompt
-	// handler the notice lifetime hands it. Only the serving daemon polls.
-	gh, err := ghclient.New(ghclient.Config{Log: log})
+	// THE WATCHER IS ITS OWN SERVICE (cmd/agent-repl-watcher): every GitHub
+	// and Slack follow is passed through to it on a socket its holder keeps,
+	// and it reaches workspaces through the host service the daemon serves it
+	// (watcherpass.Host, mounted below). A Watcher that is down answers every
+	// passed-through call Unavailable; the daemon's boot never waits on it.
+	watcherRPC, _ := watcherrpc.Dial(p.Opts.watcherSocket)
+	watcherClient, err := watcherpass.NewClient(watcherRPC, p.DB, log)
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the GitHub leaf: %w", err)
-	}
-	pullRequests, err := prwatch.New(prwatch.Deps{
-		Notices: p.Metrics,
-		Ended:   verbsRef.pullRequestEnded,
-		// A linked pull request whose state changed redraws the menus of the
-		// workspaces linking it, so each row's badge says how it stands.
-		LinksRedrawn: verbsRef.republishLinks,
-		Store:        p.DB,
-		GH:           gh,
-		Holds:        queue,
-		Briefs:       merge.BriefsFrom(paths.PromptsDir),
-		MintKey:      prompthandler.MintKey,
-		Serves:       rolloutController.ServesIntake,
-		Clock:        clock.System{},
-		Every:        prwatch.DefaultEvery,
-		OwnedEvery:   prwatch.DefaultOwnedEvery,
-		// Every owned pull request standing in a GitHub merge queue is drawn
-		// by the merge orchestrator as its owner's deploying place.
-		Deployments: mergeOrchestrator,
-		// Every comment someone other than the user leaves on a followed
-		// pull request raises its workspace's desktop banner.
-		Comments: desktopnotify.NewCommentBanners(notifier, bannerSummaries),
-		Log:      log,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the pull-request watcher: %w", err)
-	}
-
-	// THE SLACK WATCHER follows every subscribed Slack thread and tells each
-	// subscriber one digest after a quiet period, and runs the reaction
-	// initiator, through the user's own gns. Only the serving daemon streams
-	// and polls.
-	slackThreads, err := slackwatch.New(slackwatch.Deps{
-		Store:    p.DB,
-		GNS:      slackGNS,
-		Holds:    queue,
-		Briefs:   merge.BriefsFrom(paths.PromptsDir),
-		MintKey:  prompthandler.MintKey,
-		NewNonce: slackNonce,
-		Serves:   rolloutController.ServesIntake,
-		Intakes:  slackIntakes{createIntake: verbsRef.createIntakeVia, repositories: p.DB.ListRepositories},
-		Links:    slackLinks{verbs: verbsRef},
-		Notices:  p.Metrics,
-		Clock:    clock.System{},
-		Log:      log,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the Slack watcher: %w", err)
+		return nil, fmt.Errorf("agent-repld: build the Watcher's passthrough: %w", err)
 	}
 
 	verbs, err := workspace.New(workspace.Deps{
@@ -1947,8 +1902,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Browser:           browser,
 		HookRunner:        scripts,
 		StateDir:          p.Layout.Dir(),
-		PullRequests:      pullRequests,
-		SlackThreads:      slackThreads,
+		Watcher:           watcherClient,
 		PromptsDir:        paths.PromptsDir,
 		CheckoutRoot:      paths.Checkout,
 		HomeDir:           paths.Home,
@@ -1992,6 +1946,22 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the prompt handler: %w", err)
 	}
 	enqueueCompactions.bind(handler)
+	// THE WATCHER'S HOST SERVICE: what the Watcher tells a workspace is
+	// submitted here, under its request id, and what it reports the daemon
+	// draws (watcherpass.Host).
+	watcherHost, err := watcherpass.NewHost(watcherpass.HostDeps{
+		DB:          p.DB,
+		Prompts:     handler,
+		Holds:       queue,
+		Notices:     p.Metrics,
+		Verbs:       watcherHostVerbs{verbs: verbsRef},
+		Deployments: mergeOrchestrator,
+		Comments:    desktopnotify.NewCommentBanners(notifier, bannerSummaries),
+		Log:         log,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: build the Watcher's host service: %w", err)
+	}
 	// THE COLD-GATE BACKLOG (owner request, 2026-10-26): a shown workspace
 	// whose cold gate has stood over a day of weekday time is moved into the
 	// backlog, drawn as the Backlog, once per gate.
@@ -2271,8 +2241,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Queue:             queue,
 			HeldRollback:      queue,
 			Verbs:             verbs,
-			PullRequests:      pullRequests,
-			Slack:             slackThreads,
+			Watcher:           watcherClient,
+			WatcherHost:       watcherHost,
 			Remotes:           git,
 			Retarget:          retargeter,
 			Merge:             mergeOrchestrator,
@@ -2432,8 +2402,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 				func(ctx context.Context) { derivedNotices.Run(ctx, handler) },
 				func(ctx context.Context) { followNotices.Run(ctx, handler) },
 				func(ctx context.Context) { gathers.Run(ctx, handler) },
-				func(ctx context.Context) { pullRequests.Run(ctx, handler) },
-				func(ctx context.Context) { slackThreads.Run(ctx, handler) },
 				func(ctx context.Context) { mainSync.Run(ctx, handler) },
 				intakeRetirements.Run,
 				standingCloses.Run,

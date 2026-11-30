@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherstore"
 )
 
 func TestGroupedKeepsEachKeysFirstPlace(t *testing.T) {
@@ -32,11 +32,11 @@ func TestGroupedKeepsEachKeysFirstPlace(t *testing.T) {
 
 func TestFailingOfReadsEachSubscriptionsStretch(t *testing.T) {
 	// Arrange
-	f := &wsm.PullRequestFailure{Kind: wsm.PullRequestFailureUnauthorized}
-	subs := []wsm.GithubWorkflowRunSubscription{{Failing: f}, {}}
+	f := &watcherstore.PullRequestFailure{Kind: watcherstore.PullRequestFailureUnauthorized}
+	subs := []watcherstore.GithubWorkflowRunSubscription{{Failing: f}, {}}
 
 	// Act
-	got := failingOf(subs, func(s wsm.GithubWorkflowRunSubscription) *wsm.PullRequestFailure { return s.Failing })
+	got := failingOf(subs, func(s watcherstore.GithubWorkflowRunSubscription) *watcherstore.PullRequestFailure { return s.Failing })
 
 	// Assert
 	if len(got) != 2 || got[0] != f || got[1] != nil {

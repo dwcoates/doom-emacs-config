@@ -5,8 +5,9 @@ a metric (a series, a label, a label value, a bucket set, a restart or phase)
 updates this file in the same change.
 
 Every series below is queryable through `/agent-repl-metrics`. Every series also
-carries the target labels `instance` (the program) and `run` (its process
-run, judgement call 12).
+carries the target labels `instance` (the program: `daemon`, `store`,
+`sidecar`, `persistent-wifi`, or `watcher`, the Watcher service's own
+registry since 2026-11-29) and `run` (its process run, judgement call 12).
 
 | Series | Type | Labels | Source |
 |---|---|---|---|
@@ -95,7 +96,7 @@ run, judgement call 12).
 | `agentrepl_prompts_submitted_total` | counter | `origin` | daemon (`promptqueue`, added 2026-11-15): every submission the prompt queue took, delivered or held, counted once when it arrives (a folded prompt the queue resubmits is not counted again); a refused one (no or an undeclared origin, a sender disagreeing with its origin, the merge lease, a cold gate, no session) is not counted. `origin` is the `conversation.v1.PromptOrigin` spelling, every declared one served from 0: `PROMPT_ORIGIN_AGENT_SENT` is a prompt another workspace sent (`agentrepld workspace prompt`), beside the user's prompts and the daemon's notices |
 | `agentrepl_peer_messages` | gauge | `end` | store (`metrics.go`, added 2026-11-15): Claude Code's own cross-session messages (SendMessage between sessions), the live page lines the store's delivery index (`peer_delivery`) holds for each `end`, `sender` or `recipient`, read at scrape time, so exact and durable across restarts; its difference over a window is the messages sent or received in it. A count that fails or runs out its 650ms bound (2.26 times its measured 288ms loaded worst case, `peerMessagesTimeout`) omits only this series and is recorded once per cause (`store.metrics.peer-messages`) |
 
-Process groups (`process`): `daemon`, `daemon_tools`, `store`, `sidecar`, `persistent_wifi` (the persistent-wifi service and its tools, added 2026-11-26),
+Process groups (`process`): `daemon`, `daemon_tools`, `store`, `sidecar`, `persistent_wifi` (the persistent-wifi service and its tools, added 2026-11-26), `watcher` (the Watcher service and the `gns` it runs, added 2026-11-29),
 `shim` and `shim_tools` (by `workspace`), `emacs`, `webkit_webcontent`,
 `webkit_networking`, `webkit_gpu`.
 
@@ -106,7 +107,7 @@ for metrics that show where restart time goes and when it regressed):
 |---|---|---|---|
 | `deploy` | `build`, `install`, `restart_services`, `decide`, `total` | | the deploying daemon |
 | `deploy` | `handover`, `total` of a deploy that moved the daemon | | the successor, from the instants the intent manifest carries (judgement call 10) |
-| `deploy_build` | each build step by name: `proto`, a build-frontend target (`shim`, `webapp`, `daemon`, `store`, `sidecar`, `zettel`, `tests`, `lock`), `wifi`, or `build` for a harness's one-command override; `outcome` `failed` for the step that stopped the build | | `deploy.ScriptBuilder`, per step (added 2026-11-20); the deploy's whole build is `deploy`'s `build`. Since 2026-11-23 a step whose target's source tree is unchanged since the installed artifact copies that artifact instead of building it, so an unchanged target's time is a copy's. A target's source tree is the files its build reads (`bin/lib-deploy-stamp.sh`: `go list -deps` for Go, an esbuild import graph for the shim and webapp, SwiftPM's source list for the launcher), so a landing changes it only when it changed a file that target compiles from; the first deploy after that rule (2026-11-23) rebuilt every target once, as every stamp was of the old directory-based id (the daemon log's `a staged target was reused or built` record names each target's `outcome`: `reused` or `built`); earlier history is all builds |
+| `deploy_build` | each build step by name: `proto`, a build-frontend target (`shim`, `webapp`, `daemon`, `store`, `sidecar`, `zettel`, `tests`, `persistent-wifi`, `watcher`, `lock`), `wifi`, or `build` for a harness's one-command override; `outcome` `failed` for the step that stopped the build | | `deploy.ScriptBuilder`, per step (added 2026-11-20); the deploy's whole build is `deploy`'s `build`. Since 2026-11-23 a step whose target's source tree is unchanged since the installed artifact copies that artifact instead of building it, so an unchanged target's time is a copy's. A target's source tree is the files its build reads (`bin/lib-deploy-stamp.sh`: `go list -deps` for Go, an esbuild import graph for the shim and webapp, SwiftPM's source list for the launcher), so a landing changes it only when it changed a file that target compiles from; the first deploy after that rule (2026-11-23) rebuilt every target once, as every stamp was of the old directory-based id (the daemon log's `a staged target was reused or built` record names each target's `outcome`: `reused` or `built`); earlier history is all builds |
 | `daemon_boot` | `claim`, `reconciled`, `serving`, `sessions_up`, each from the process start | `cold`, `successor` | the booting daemon |
 | `service_restart` | `store` (its sidecar with it), `sidecar` | | `deploy.Restarter`, for a deploy and a boot alike |
 | `workspace_start` | `start`, `wake` | `boot`, `takeover` | the bring-up, per workspace |

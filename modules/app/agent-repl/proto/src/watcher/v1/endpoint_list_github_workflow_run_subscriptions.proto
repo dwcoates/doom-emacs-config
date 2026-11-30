@@ -1,0 +1,48 @@
+// endpoint_list_github_workflow_run_subscriptions.proto —
+// ListGithubWorkflowRunSubscriptions: the GitHub workflow runs one workspace
+// waits on, each with its subscription's health. A READ.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/github_workflow_run.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The workflow runs one workspace waits on.
+message ListGithubWorkflowRunSubscriptionsRequest {
+  // The subscriber whose follows are listed, by the id the daemon resolved.
+  Workspace subscriber = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message ListGithubWorkflowRunSubscriptionsResponse {
+  oneof result {
+    ListGithubWorkflowRunSubscriptionsSuccess success = 1;
+    ListGithubWorkflowRunSubscriptionsError error = 2;
+  }
+}
+
+// The workspace's subscriptions.
+message ListGithubWorkflowRunSubscriptionsSuccess {
+  // Every subscription the workspace holds. Empty when it holds none.
+  repeated GithubWorkflowRunSubscription subscriptions = 1;
+}
+
+message ListGithubWorkflowRunSubscriptionsError {
+  oneof cause {
+    // The workspace is not in the Watcher's registry.
+    ListGithubWorkflowRunSubscriptionsUnknownSubscriber unknown_subscriber = 1;
+  }
+}
+
+// The workspace id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message ListGithubWorkflowRunSubscriptionsUnknownSubscriber {}

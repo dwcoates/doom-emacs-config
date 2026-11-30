@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"strings"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 )
 
 // opBanner is the operation a comment's desktop banner records under.
-const opBanner = "daemon.prwatch.comment_banner"
+const opBanner = "watcher.prwatch.comment_banner"
 
 // CommentSink raises the desktop banner of one comment
 // (desktopnotify.CommentBanners.Commented).
@@ -30,15 +30,15 @@ type postedComment struct {
 // commentsOf answers the comments among TOLD: each new conversation comment,
 // line comment, and review that carries a body. An edit or a deletion is no
 // new comment, and a review with no body says nothing to shorten.
-func commentsOf(told []*agentreplv1.PullRequestActivity) []postedComment {
+func commentsOf(told []*watcherv1.PullRequestActivity) []postedComment {
 	var out []postedComment
 	for _, a := range told {
 		switch arm := a.GetActivity().(type) {
-		case *agentreplv1.PullRequestActivity_Comment:
+		case *watcherv1.PullRequestActivity_Comment:
 			out = append(out, postedComment{arm.Comment.GetAuthor().GetLogin(), arm.Comment.GetText().GetMarkdown()})
-		case *agentreplv1.PullRequestActivity_ReviewComment:
+		case *watcherv1.PullRequestActivity_ReviewComment:
 			out = append(out, postedComment{arm.ReviewComment.GetAuthor().GetLogin(), arm.ReviewComment.GetText().GetMarkdown()})
-		case *agentreplv1.PullRequestActivity_Review:
+		case *watcherv1.PullRequestActivity_Review:
 			if arm.Review.GetText() != nil {
 				out = append(out, postedComment{arm.Review.GetAuthor().GetLogin(), arm.Review.GetText().GetMarkdown()})
 			}
@@ -54,7 +54,7 @@ func commentsOf(told []*agentreplv1.PullRequestActivity) []postedComment {
 // THE USER IS THE ACCOUNT agent-repl READS GITHUB AS: its agents' own replies
 // (`pr-comment`) post as that account too, so neither the user's comments nor
 // their agents' raise a banner.
-func (w *Watcher) bannerComments(ctx context.Context, subscriber ids.WorkspaceID, told []*agentreplv1.PullRequestActivity, fields dlog.Context) {
+func (w *Watcher) bannerComments(ctx context.Context, subscriber ids.WorkspaceID, told []*watcherv1.PullRequestActivity, fields dlog.Context) {
 	comments := commentsOf(told)
 	if len(comments) == 0 {
 		return

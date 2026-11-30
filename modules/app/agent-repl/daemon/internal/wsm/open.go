@@ -16,6 +16,7 @@ import (
 	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/tempdirs"
 	"agentrepl/logging/logsite"
 )
@@ -127,6 +128,10 @@ type store struct {
 	// unsynced is WithUnsyncedWrites: every writing connection this handle
 	// opens, the promotion's included, carries synchronous=OFF.
 	unsynced bool
+	// watcherPath is the Watcher service's state file, which every
+	// connection attaches read-only (WithWatcherFile); empty reads no
+	// Watcher rows.
+	watcherPath string
 
 	// heldMu guards heldUsage: the account usage a READ-ONLY handle was
 	// asked to record, latest per account root, written at the promotion
@@ -907,18 +912,12 @@ func withError(fields dlog.Context, err error) dlog.Context {
 	return out
 }
 
-// nanos renders an instant as the integer this store keeps time in.
-func nanos(t time.Time) int64 { return t.UTC().UnixNano() }
-
-// fromNanos rebuilds an instant from the stored integer.
-func fromNanos(n int64) time.Time { return time.Unix(0, n).UTC() }
-
 // nullNanos renders an optional instant, NULL when absent.
 func nullNanos(t *time.Time) any {
 	if t == nil {
 		return nil
 	}
-	return nanos(*t)
+	return sqlrows.Nanos(*t)
 }
 
 // nullWorkspace renders an optional workspace reference, NULL when absent, so
@@ -935,7 +934,7 @@ func optTime(n sql.NullInt64) *time.Time {
 	if !n.Valid {
 		return nil
 	}
-	at := fromNanos(n.Int64)
+	at := sqlrows.FromNanos(n.Int64)
 	return &at
 }
 

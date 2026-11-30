@@ -3,11 +3,11 @@
 The agent-shim protocol definitions. The `.proto` files ARE the contract,
 including behavioral semantics as normative comments.
 
-## The seven surfaces
+## The surfaces
 
 Every message belongs to exactly one, and **the package boundary IS the surface
 boundary** — nothing straddles, so which surface a message is on is a fact the
-compiler checks rather than a convention a reviewer holds. The seven are ROOT
+compiler checks rather than a convention a reviewer holds. They are ROOT
 namespaces with no umbrella prefix. The design record is
 `../docs/protobuf-design/figma-to-idl-redesign.md`; the earlier record it
 supersedes is kept as `DESIGN-protobuf-surfaces.superseded.md`, and every
@@ -24,6 +24,11 @@ decision there stands unless the new record reopens it by name.
 | `zettel.v1` | `zettel/v1/` | the zettel service's API: the knowledge graph's threads, nodes, exchanges and sightings (`service Zettel`). The daemon is its only caller; `frontend.v1` imports its identities (`NodeId`, `NodeQuote`) as join keys the webapp echoes back | daemon, zettel service; identities: frontend.v1, agentrepl.v1, webapp |
 | `launcher.v1` | `launcher/v1/` | what a daemon says to the launcher (Zettel.app): each desktop banner to post and what macOS did with it, one length-delimited exchange per connection on the launcher's own socket, since the launcher serves no Connect | daemon, launcher |
 | `testservice.v1` | `testservice/v1/` | the test service's API: test gate runs started, watched by line and stopped (`service Tests`). The daemon is its only caller, so a daemon deploy never cuts a gate the service runs | daemon, test service |
+| `persistentwifi.v1` | `persistentwifi/v1/` | the persistent-wifi service's API: the mode change and the standing watch (`service PersistentWifi`). The daemon is its only caller | daemon, persistent-wifi service |
+| `workspace.v1` | `workspace/v1/` | a workspace as the daemon identifies it | imported by `agentrepl.v1` and `frontend.v1`; daemon, webapp |
+| `repoconfig.v1` | `repoconfig/v1/` | a repository's lifecycle, the whole of `.agent-repl/lifecycle.yaml` | imported by `agentrepl.v1`; daemon |
+| `testrun.v1` | `testrun/v1/` | what one test run is asked to run and what it reports | imported by `agentrepl.v1`; daemon, test runner |
+| `storeread.v1` | `storeread/v1/` | the daemon's read-only view of the store (invariant I8) | daemon, store |
 
 **What decides membership is who produces a message and where it is routed** —
 never what it is about. Subject is a judgment call, which is how a message whose
@@ -116,6 +121,39 @@ Second worked example: `QueryLifecycle` is ABOUT the SDK query object rather
 than about the conversation, which left it homeless under a subject test. It is
 produced by the shim and routed to the daemon, so it is `shim.v1`, and there
 is nothing further to decide.
+
+## An auxiliary service's protos are its own, and import no core package
+
+Owner ruling, 2026-11-27. An auxiliary service (one the platform's service
+manager runs beside the daemon, such as the persistent-wifi service or the
+test service) has ONE proto package of its own, and that package is the whole
+of what the service and the daemon say to each other:
+
+- It holds BOTH directions: the service's own `service`, which the daemon
+  calls, and, when the service must call the daemon (to prompt, create or
+  close a workspace), a host `service` in the same package that the daemon
+  serves to that service alone. A service never calls the agent API in
+  `agentrepl.v1`.
+- It imports no core package (`conversation.v1`, `frontend.v1`,
+  `agentrepl.v1`, `shim.v1`, `state.v1`, `workspace.v1`, `repoconfig.v1`,
+  `testrun.v1`) and no other service's package. A field a service needs that
+  a core message already has is spelled again in the service's own message.
+- The daemon is a PASSTHROUGH for a feature a service owns: it holds no
+  business logic for it, exposes the feature's public API in the core
+  protos, translates each request and answer one to one into the service's
+  own messages, and forwards it. Each translation has a unit test in the
+  daemon.
+- The mirrored messages are deliberate. They stop a change to a core proto
+  at the daemon, so the service does not rebuild, retest or redeploy for it,
+  and they are never a consolidation candidate.
+- A request a service makes to the daemon that changes state carries an id
+  the service made, which the daemon stores in the same transaction as the
+  change, so a request repeated after a daemon restart acts once.
+
+Why frontends never import a service's package is the repository
+`AGENTS.md`'s "Frontends connect only to the daemon; auxiliary services sit
+behind it". The persistent-wifi package does not keep this contract yet: it
+carries `agentrepl.v1`'s messages whole.
 
 ## Codegen
 

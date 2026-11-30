@@ -143,6 +143,24 @@ passed; every other flag keeps its default.
   freeze list are the two per-user variables it reads, which its definition
   carries (`env_passthrough`), since no service manager inherits a shell
   profile.
+- `com.agentrepl.watcher` — `--socket` (the Connect-over-UDS server path,
+  `~/.cache/agent-repl/sock/watcher.sock`), `--holder` (its socket holder's
+  control socket, `~/.cache/agent-repl/sock/watcher-holder.sock`, from which
+  it takes the listening socket, so the daemon's calls queue while it
+  restarts), `--state-dir` (`~/.claude-emacs`, where its `watcher.db` sits
+  beside the daemon's `wsm.db`, which it attaches read-only, and whose
+  `logs/` holds its run log), `--prompts-dir` (`{module}/prompts`, the briefs
+  it composes notices from) and `--metrics-root`. It follows pull requests,
+  GitHub merge queues and workflow runs, and Slack threads, posts on GitHub
+  and Slack itself, and reaches workspaces only through the daemon's
+  `watcher.v1.WatcherHost`, which it dials at the address `daemon.addr`
+  names at each dial (`docs/protobuf-design/watcher.md`). `--listen-fd`
+  serves an already-listening socket a test harness hands over, and
+  `AGENT_REPL_WATCHER_SOCKET` is the daemon's test-only socket override,
+  deliberately not set. The service is a command of the daemon's module
+  (`daemon/cmd/agent-repl-watcher`), and its source stamp is its own package
+  closure (`bin/lib-deploy-stamp.sh`), so a daemon deploy that changes
+  nothing it compiles from leaves it running.
 - `app.zettel.launcher` — `--resident` (started by launchd, so the app
   stays in the background rather than opening Emacs as an open by hand does),
   `--log` (`~/.cache/agent-repl/log/launcher.log`) and `--holder` (the
@@ -178,6 +196,39 @@ judge store health.
 Dependencies: the built `agent-shim/shim-store/` and
 `agent-shim/claude/shim-sidecar/` binaries. The binding designs are
 `docs/overhaul/store.md` and `docs/overhaul/sidecar.md`.
+
+## An auxiliary service is isolated from the daemon
+
+Owner ruling, 2026-11-27. A service moved out of the daemon, or written
+beside it, rebuilds and redeploys only when its own code changes. Its
+protos are `proto/AGENTS.md`'s "An auxiliary service's protos are its own,
+and import no core package"; the rest of its isolation is here.
+
+- ITS GO CLOSURE IS ITS OWN. A service's command (`daemon/cmd/agent-repl-<service>`)
+  and every package it imports reach no core proto package and no daemon
+  package that does. Its deploy stamp is that closure
+  (`bin/lib-deploy-stamp.sh`), so anything inside it rebuilds the service; a
+  shared leaf package (logging, clock, file helpers) in the closure is kept
+  free of core protos for the same reason.
+- IT NEVER WRITES A DAEMON TABLE. It reads the daemon's database only through
+  a read-only connection of its own, over the named tables it needs, never
+  through `internal/wsm`, whose closure carries the core protos. The tables
+  it owns live in a SQLite file of its own, which `internal/wsm` attaches
+  read-only when the daemon needs to read them. With separate files, a
+  daemon write and a service write never wait on each other's lock. Both
+  schemas are add-only outside a cleanup landing (`AGENTS.md`, "The `wsm
+  schema version` goes up only for a breaking table change").
+- IT REACHES THE DAEMON ONLY THROUGH ITS HOST SERVICE, the one its own proto
+  package declares, and the daemon names it as the sender, so a prompt the
+  service sends shows the service's name in the feed. It reaches outside
+  systems (GitHub, Slack, a vendor) directly.
+- ITS SOCKET IS HELD by a socket holder, so a connect made while the service
+  restarts queues until it accepts. The daemon's boot never waits on a
+  service; a service that is down is published as unreachable and recorded,
+  never covered by a fallback.
+- ITS RECOVERY IS ITS BOOT. Every durable effect is recorded before it is
+  made, and the service's ordinary start reads its own state and finishes or
+  undoes what a death left, so a unit test seeds that state and starts it.
 
 ## Performance lessons (living document)
 

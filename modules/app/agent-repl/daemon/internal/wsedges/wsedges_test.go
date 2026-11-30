@@ -260,6 +260,20 @@ type linksDB struct {
 	wsm.DB
 	err  error
 	sets []wsm.LinkSet
+	// owner is the pull request's owner PullRequestOwnerOf answers, nil for
+	// none, and ownerErr fails that read.
+	owner    *wsm.PullRequestOwner
+	ownerErr error
+}
+
+func (d *linksDB) PullRequestOwnerOf(context.Context, wsm.PullRequestKey) (wsm.PullRequestOwner, bool, error) {
+	if d.ownerErr != nil {
+		return wsm.PullRequestOwner{}, false, d.ownerErr
+	}
+	if d.owner == nil {
+		return wsm.PullRequestOwner{}, false, nil
+	}
+	return *d.owner, true, nil
 }
 
 func (d *linksDB) SetWorkspaceLink(_ context.Context, _ wsm.WorkspaceID, set wsm.LinkSet) ([]wsm.WorkspaceLink, error) {
@@ -272,16 +286,17 @@ func (d *linksDB) SetWorkspaceLink(_ context.Context, _ wsm.WorkspaceID, set wsm
 
 func TestReportingEdgesTellsAPullRequestTakenAsTheWorkspacesOwn(t *testing.T) {
 	const url = "https://github.com/acme/definitions/pull/7"
+	owned := wsm.LinkSet{URL: url, Label: "the definitions change", Owned: true, PullRequest: &pr}
 	tests := []struct {
-		name string
-		set  wsm.LinkSet
-		want []string
+		name  string
+		set   wsm.LinkSet
+		owner *wsm.PullRequestOwner
+		want  []string
 	}{
-		{name: "an owned pull request taking a new subscription is told",
-			set:  wsm.LinkSet{URL: url, Label: "the definitions change", Owned: true, PullRequest: &pr, Subscribe: &wsm.PullRequestSubscription{Subscriber: ws, PullRequest: pr}},
+		{name: "an owned pull request no one owned is told", set: owned, want: []string{"pull_request:ws-1:acme/definitions#7"}},
+		{name: "an owned pull request a closed workspace owned is told", set: owned, owner: &wsm.PullRequestOwner{Workspace: "ws-2", Closed: true},
 			want: []string{"pull_request:ws-1:acme/definitions#7"}},
-		{name: "an owned pull request already followed tells nothing",
-			set: wsm.LinkSet{URL: url, Label: "the definitions change", Owned: true, PullRequest: &pr}},
+		{name: "an owned pull request the workspace already owns tells nothing", set: owned, owner: &wsm.PullRequestOwner{Workspace: ws}},
 		{name: "a referenced pull request tells nothing",
 			set: wsm.LinkSet{URL: url, Label: "the definitions change", PullRequest: &pr}},
 		{name: "an owned link that is no pull request tells nothing",
@@ -291,7 +306,7 @@ func TestReportingEdgesTellsAPullRequestTakenAsTheWorkspacesOwn(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := &recorder{}
-			inner := &linksDB{}
+			inner := &linksDB{owner: tt.owner}
 			db := ReportingEdges(inner, New(r), dlog.NewTestLogger())
 
 			// Act
@@ -309,35 +324,30 @@ func TestReportingEdgesTellsAPullRequestTakenAsTheWorkspacesOwn(t *testing.T) {
 }
 
 func TestReportingEdgesTellsNothingOfALinkThatFailsToStore(t *testing.T) {
-	// Arrange
-	r := &recorder{}
 	cause := errors.New("disk gone")
-	db := ReportingEdges(&linksDB{err: cause}, New(r), dlog.NewTestLogger())
-	set := wsm.LinkSet{URL: "https://github.com/acme/definitions/pull/7", Label: "the definitions change", Owned: true,
-		PullRequest: &pr, Subscribe: &wsm.PullRequestSubscription{Subscriber: ws, PullRequest: pr}}
-
-	// Act
-	_, err := db.SetWorkspaceLink(context.Background(), ws, set)
-
-	// Assert
-	if !errors.Is(err, cause) || len(r.got) != 0 {
-		t.Fatalf("SetWorkspaceLink = %v, told %v; want the store's failure and nothing told", err, r.got)
+	tests := []struct {
+		name  string
+		inner *linksDB
+	}{
+		{name: "the store refuses the link", inner: &linksDB{err: cause}},
+		{name: "the owner cannot be read", inner: &linksDB{ownerErr: cause}},
 	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := &recorder{}
+			db := ReportingEdges(tt.inner, New(r), dlog.NewTestLogger())
+			set := wsm.LinkSet{URL: "https://github.com/acme/definitions/pull/7", Label: "the definitions change", Owned: true, PullRequest: &pr}
 
-func TestReportingEdgesPanicsOnASubscriptionNamingNoPullRequest(t *testing.T) {
-	// Arrange
-	db := ReportingEdges(&linksDB{}, New(&recorder{}), dlog.NewTestLogger())
-	set := wsm.LinkSet{URL: "https://example.com/doc", Label: "the design doc", Owned: true, Subscribe: &wsm.PullRequestSubscription{Subscriber: ws}}
-	defer func() {
-		// Assert
-		if recover() == nil {
-			t.Fatal("SetWorkspaceLink did not panic on a subscription naming no pull request")
-		}
-	}()
+			// Act
+			_, err := db.SetWorkspaceLink(context.Background(), ws, set)
 
-	// Act
-	_, _ = db.SetWorkspaceLink(context.Background(), ws, set)
+			// Assert
+			if !errors.Is(err, cause) || len(r.got) != 0 || len(tt.inner.sets) != 0 {
+				t.Fatalf("SetWorkspaceLink = %v, told %v, stored %d; want the failure and nothing told or stored", err, r.got, len(tt.inner.sets))
+			}
+		})
+	}
 }
 
 // parentA is the parent a retarget takes ws-1 away from.

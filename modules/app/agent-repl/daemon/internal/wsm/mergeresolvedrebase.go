@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // A REBASE A MERGE'S OWN CONFLICT REPAIR WORKED ON IS THE QUEUE'S DURABLE
@@ -158,7 +159,7 @@ WHERE repo_key = ? AND workspace_id = ? AND resolved_tip IS NOT NULL`, key, id)
 		if err != nil {
 			return err
 		}
-		cleared, err = touchedRow(res)
+		cleared, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return cleared, err

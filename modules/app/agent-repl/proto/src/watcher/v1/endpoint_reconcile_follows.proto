@@ -1,0 +1,42 @@
+// endpoint_reconcile_follows.proto — ReconcileFollows: the daemon's wake
+// after it changed what the Watcher's derived follows are read from.
+//
+// THE DERIVED FOLLOWS. A pull request a workspace owns (the daemon's
+// `pull_request_owners`) is followed for every event by its owner, and one
+// owned by a workspace another follows (`workspace_subscriptions`) is
+// followed for its merge by the follower. The Watcher derives both from the
+// daemon's tables, through its read-only attach, at each owned tick. The
+// daemon calls this rpc after it stores or drops an owned link and after a
+// workspace follows another, so the follow is taken at once rather than at
+// the next tick. A lost wake delays the follow by one tick and loses nothing,
+// because the reconcile reads the tables, never the wake.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The wake. It carries nothing: the reconcile reads the daemon's tables
+// itself, so a wake can never disagree with them.
+message ReconcileFollowsRequest {}
+
+// THE ARM IS THE OUTCOME.
+message ReconcileFollowsResponse {
+  // Whether the reconcile ran. A store failure is a Connect error instead,
+  // because nothing about it is the caller's to act on.
+  oneof result {
+    // The reconcile ran to completion.
+    ReconcileFollowsSuccess success = 1;
+  }
+}
+
+// What the reconcile changed, for the daemon's log.
+message ReconcileFollowsSuccess {
+  // How many follows the reconcile took (an owned pull request newly
+  // followed, a requested follow promoted to the owned one, a follower
+  // newly following a merge).
+  uint32 taken = 1;
+  // How many owned follows it ended, because their ownership ended.
+  uint32 ended = 2;
+}

@@ -7,15 +7,18 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	"google.golang.org/protobuf/proto"
+
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
 )
 
 // runK is the run every test waits on.
-var runK = wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 43771255095}
+var runK = watcherstore.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 43771255095}
 
 // pathRun is the one read a poll of runK makes.
 func pathRun() string { return runAPIPath(runK) }
@@ -31,13 +34,13 @@ func word(s string) *string { return &s }
 // subscribeRun records a subscription of the rig's workspace to runK.
 func (r *rig) subscribeRun(t *testing.T) {
 	t.Helper()
-	if _, err := r.db.SubscribeGithubWorkflowRun(context.Background(), wsm.GithubWorkflowRunSubscription{Subscriber: r.ws, Run: runK, SubscribedAt: t0, LastRead: t0}); err != nil {
+	if _, err := r.db.SubscribeGithubWorkflowRun(context.Background(), watcherstore.GithubWorkflowRunSubscription{Subscriber: r.ws, Run: runK, SubscribedAt: t0, LastRead: t0}); err != nil {
 		t.Fatalf("SubscribeGithubWorkflowRun: %v", err)
 	}
 }
 
 // runSubs is the rig's workspace's run subscriptions.
-func (r *rig) runSubs(t *testing.T) []wsm.GithubWorkflowRunSubscription {
+func (r *rig) runSubs(t *testing.T) []watcherstore.GithubWorkflowRunSubscription {
 	t.Helper()
 	subs, err := r.db.WorkspaceGithubWorkflowRunSubscriptions(context.Background(), r.ws)
 	if err != nil {
@@ -59,39 +62,6 @@ func (r *rig) runReads() int {
 	return n
 }
 
-func TestParseRunURL(t *testing.T) {
-	tests := []struct {
-		name string
-		text string
-		want wsm.GithubWorkflowRunKey
-		ok   bool
-	}{
-		{name: "a run", text: "https://github.com/ChessCom/explanation-engine/actions/runs/43771255095", want: wsm.GithubWorkflowRunKey{Owner: "ChessCom", Repo: "explanation-engine", RunID: 43771255095}, ok: true},
-		{name: "a run's job", text: "https://github.com/o/r/actions/runs/5/job/9", want: wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 5}, ok: true},
-		{name: "an attempt with a fragment", text: " https://github.com/o/r.js/actions/runs/5/attempts/2#summary ", want: wsm.GithubWorkflowRunKey{Owner: "o", Repo: "r.js", RunID: 5}, ok: true},
-		{name: "a pull request", text: "https://github.com/o/r/pull/5", ok: false},
-		{name: "a workflow, not a run", text: "https://github.com/o/r/actions/workflows/release.yaml", ok: false},
-		{name: "another host", text: "https://gitlab.com/o/r/actions/runs/5", ok: false},
-		{name: "a zero id", text: "https://github.com/o/r/actions/runs/0", ok: false},
-		{name: "a bare id", text: "43771255095", ok: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Act
-			got, err := ParseRunURL(tt.text)
-
-			// Assert
-			var unparsable *UnparsableError
-			if tt.ok && (err != nil || got != tt.want) {
-				t.Fatalf("ParseRunURL(%q) = %v, %v; want %v", tt.text, got, err, tt.want)
-			}
-			if !tt.ok && !errors.As(err, &unparsable) {
-				t.Fatalf("ParseRunURL(%q) = %v, %v; want an *UnparsableError", tt.text, got, err)
-			}
-		})
-	}
-}
-
 func TestAFinishedRunIsToldOnceAndEndsItsSubscription(t *testing.T) {
 	// Arrange
 	r := newRig(t)
@@ -110,8 +80,8 @@ func TestAFinishedRunIsToldOnceAndEndsItsSubscription(t *testing.T) {
 	if len(told) != 1 || told[0] != want {
 		t.Fatalf("told = %q, want once %q", told, want)
 	}
-	if r.prompts.got[0].origin != RunOrigin || r.prompts.got[0].ws != r.ws {
-		t.Fatalf("submission = %+v, want the workflow-run notice origin to the subscriber", r.prompts.got[0])
+	if n := r.notice(t, 0); !proto.Equal(n.GetKind(), watcherhost.KindGithubWorkflowRun) || n.GetWorkspace().GetId() != string(r.ws) {
+		t.Fatalf("submission = %+v, want the workflow-run notice kind to the subscriber", n)
 	}
 	if subs := r.runSubs(t); len(subs) != 0 {
 		t.Fatalf("subscriptions = %+v, want the subscription ended", subs)
@@ -179,15 +149,15 @@ func TestRunConclusionProtoNamesEveryDocumentedConclusion(t *testing.T) {
 		word string
 		want any
 	}{
-		{word: "success", want: &agentreplv1.GithubWorkflowRunConclusion_Success{}},
-		{word: "failure", want: &agentreplv1.GithubWorkflowRunConclusion_Failure{}},
-		{word: "cancelled", want: &agentreplv1.GithubWorkflowRunConclusion_Cancelled{}},
-		{word: "timed_out", want: &agentreplv1.GithubWorkflowRunConclusion_TimedOut{}},
-		{word: "skipped", want: &agentreplv1.GithubWorkflowRunConclusion_Skipped{}},
-		{word: "neutral", want: &agentreplv1.GithubWorkflowRunConclusion_Neutral{}},
-		{word: "action_required", want: &agentreplv1.GithubWorkflowRunConclusion_ActionRequired{}},
-		{word: "stale", want: &agentreplv1.GithubWorkflowRunConclusion_Stale{}},
-		{word: "startup_failure", want: &agentreplv1.GithubWorkflowRunConclusion_StartupFailure{}},
+		{word: "success", want: &watcherv1.GithubWorkflowRunConclusion_Success{}},
+		{word: "failure", want: &watcherv1.GithubWorkflowRunConclusion_Failure{}},
+		{word: "cancelled", want: &watcherv1.GithubWorkflowRunConclusion_Cancelled{}},
+		{word: "timed_out", want: &watcherv1.GithubWorkflowRunConclusion_TimedOut{}},
+		{word: "skipped", want: &watcherv1.GithubWorkflowRunConclusion_Skipped{}},
+		{word: "neutral", want: &watcherv1.GithubWorkflowRunConclusion_Neutral{}},
+		{word: "action_required", want: &watcherv1.GithubWorkflowRunConclusion_ActionRequired{}},
+		{word: "stale", want: &watcherv1.GithubWorkflowRunConclusion_Stale{}},
+		{word: "startup_failure", want: &watcherv1.GithubWorkflowRunConclusion_StartupFailure{}},
 		{word: "a_new_one", want: nil},
 	}
 	for _, tt := range tests {
@@ -231,7 +201,7 @@ func TestRejectedCredentialsAreToldOnceAndTheRunIsStillToldWhenItFinishes(t *tes
 	if len(told) != 2 || !contains(told[0], "GitHub rejected agent-repl's credentials") || !contains(told[1], "finished: success.") {
 		t.Fatalf("told = %q, want one notice of the rejected credentials, then the completion", told)
 	}
-	if len(failing) != 1 || failing[0].Failing == nil || failing[0].Failing.Kind != wsm.PullRequestFailureUnauthorized {
+	if len(failing) != 1 || failing[0].Failing == nil || failing[0].Failing.Kind != watcherstore.PullRequestFailureUnauthorized {
 		t.Fatalf("subscription while failing = %+v, want it failing unauthorized", failing)
 	}
 	if _, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "info", Operation: opRunPoll,
@@ -300,12 +270,12 @@ func TestASpentRateLimitIsWaitedOutForARun(t *testing.T) {
 func TestAWakeDeliversAnOwedRunNoticeWithoutPolling(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.prompts.submitted = make(chan struct{}, 1)
+	r.host.Submitted = make(chan struct{}, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r.w.Run(ctx, r.prompts)
+		r.w.Run(ctx)
 	}()
 	<-r.clock.Asked // each tier ran its first tick and waits on its cadence
 	<-r.clock.Asked
@@ -319,7 +289,7 @@ func TestAWakeDeliversAnOwedRunNoticeWithoutPolling(t *testing.T) {
 
 	// Act
 	r.w.Wake()
-	<-r.prompts.submitted
+	<-r.host.Submitted
 	cancel()
 	<-done
 
@@ -331,24 +301,6 @@ func TestAWakeDeliversAnOwedRunNoticeWithoutPolling(t *testing.T) {
 	defer r.gh.mu.Unlock()
 	if len(r.gh.calls) != callsBefore {
 		t.Fatalf("calls = %v, want no read made by the wake", r.gh.calls[callsBefore:])
-	}
-}
-
-func TestAWakeOfADaemonThatDoesNotServeDeliversNothing(t *testing.T) {
-	// Arrange
-	r := newRig(t)
-	r.serves = false
-	run := Run{Name: "release", Status: "completed", Conclusion: "success"}
-	if _, err := r.db.OweGithubWorkflowRunCompletion(context.Background(), RunCompletionOf(r.ws, runK, run, false)); err != nil {
-		t.Fatal(err)
-	}
-
-	// Act
-	r.w.DeliverNow(context.Background(), r.prompts)
-
-	// Assert
-	if told := r.told(); len(told) != 0 {
-		t.Fatalf("told = %q, want nothing from a daemon that does not serve", told)
 	}
 }
 

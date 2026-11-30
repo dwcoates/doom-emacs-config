@@ -176,6 +176,10 @@ type CreateSpec struct {
 	// in the insert's own transaction (wsm.RegisterFacts.IntakeCard). Only
 	// AskAboutCard sets it, beside Intake.
 	IntakeCard *wsm.IntakeCard
+	// Request is the service request an intake workspace is created for,
+	// recorded in the insert's own transaction (wsm.RegisterFacts.Request).
+	// Only an intake has one.
+	Request *wsm.ServiceRequest
 	// Backlogged makes the workspace BORN BACKLOGGED: its row is inserted backlogged, in
 	// the insert's own transaction (agentrepl.v1.CreateWorkspaceRequest.backlogged).
 	// Intake implies it.
@@ -531,6 +535,9 @@ type Verbs interface {
 	// sidebar what each draws of them, for a change to their pull requests'
 	// subscriptions no links verb made (workspacelinks.go).
 	RepublishLinks(ctx context.Context, ws ids.WorkspaceID) error
+	// LinkFollowsOf asks the Watcher for the subscriptions WS's owned links
+	// draw their follow with (LinksView).
+	LinkFollowsOf(ctx context.Context, ws ids.WorkspaceID, links []wsm.WorkspaceLink) LinkFollows
 	// AddResponseLinks stores each of URLS, web links WS's responses named,
 	// as a reference link of WS unless WS already holds it, and republishes
 	// the links when it stored any (workspacelinks.go).
@@ -963,12 +970,10 @@ type Deps struct {
 	Topbar         topbar.Resolver
 	Sidebar        sidebar.Resolver
 	Host           HostRelay
-	// PullRequests answers the subscription an owned pull-request link takes,
-	// anchored by the watcher's first read (prwatch.Watcher.FollowFromFirstRead).
-	PullRequests PullRequestFollower
-	// SlackThreads subscribes a workspace created subscribed to its Slack
-	// thread (slackwatch.Watcher.Subscribe).
-	SlackThreads SlackThreadSubscriber
+	// Watcher is the Watcher service's passthrough: the follows an owned
+	// link derives, a create's Slack subscription, and a link's
+	// subscriptions for the links view (watcherpass.Client).
+	Watcher WatcherFollows
 	// Banners raises the desktop banner an agent notification earns.
 	Banners Banners
 	// Sessions brings sessions up and down; injected so the verbs do not own
@@ -1429,6 +1434,8 @@ func New(deps Deps) (Verbs, error) {
 		return nil, missing("a derived-workspace reporter")
 	case deps.Git == nil:
 		return nil, missing("a git client")
+	case deps.Watcher == nil:
+		return nil, missing("the Watcher's passthrough")
 	case deps.Creates == nil:
 		return nil, missing("the create gate")
 	case deps.Network == nil:

@@ -2,6 +2,8 @@ package h2cclient
 
 import (
 	"agent-repld/internal/tempdirs/tempdirstest"
+	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -101,5 +103,43 @@ func TestTransportDialsTheRequestsOwnAddress(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != "HTTP/2.0" {
 		t.Errorf("served over %q, want HTTP/2.0", body)
+	}
+}
+
+func TestDialTransportUsesTheConnectionItsDialAnswers(t *testing.T) {
+	// Arrange
+	sock := serveHello(t)
+	dials := 0
+	client := &http.Client{Transport: DialTransport(func(ctx context.Context) (net.Conn, error) {
+		dials++
+		var d net.Dialer
+		return d.DialContext(ctx, "unix", sock)
+	})}
+
+	// Act
+	resp, err := client.Get("http://any.authority/")
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "HTTP/2.0" || dials != 1 {
+		t.Errorf("served over %q after %d dials, want HTTP/2.0 over the one", body, dials)
+	}
+}
+
+func TestDialTransportAnswersItsDialsFailure(t *testing.T) {
+	// Arrange
+	boom := errors.New("no peer")
+	client := &http.Client{Transport: DialTransport(func(context.Context) (net.Conn, error) { return nil, boom })}
+
+	// Act
+	_, err := client.Get("http://x/")
+
+	// Assert
+	if !errors.Is(err, boom) {
+		t.Fatalf("Get = %v, want the dial's failure", err)
 	}
 }

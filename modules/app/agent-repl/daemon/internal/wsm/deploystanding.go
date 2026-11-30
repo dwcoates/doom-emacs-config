@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // deployStandingDDL is the layout-164 addition: the STANDING deploy check
@@ -280,7 +281,7 @@ func (s *store) OweCompaction(ctx context.Context, ws WorkspaceID) (bool, error)
 		if err != nil {
 			return err
 		}
-		owed, err = touchedRow(res)
+		owed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return owed, err
@@ -309,7 +310,7 @@ const (
 // deploy's check takes no ending of an older one.
 func (s *store) RecordMediationEnding(ctx context.Context, repo RepoKey, owed time.Time, ending DeployEnding) (bool, error) {
 	const op = "daemon.wsm.record_mediation_ending"
-	fields := dlog.Context{"repo": string(repo), "owed_at": nanos(owed), "ending": string(ending)}
+	fields := dlog.Context{"repo": string(repo), "owed_at": sqlrows.Nanos(owed), "ending": string(ending)}
 	repo, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return false, err
@@ -324,11 +325,11 @@ func (s *store) RecordMediationEnding(ctx context.Context, repo RepoKey, owed ti
 	var recorded bool
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE merge_queue_repos SET mediation_deploy_ending = ? WHERE repo_key = ? AND mediation_owed_at = ?`,
-			string(ending), string(repo), nanos(owed))
+			string(ending), string(repo), sqlrows.Nanos(owed))
 		if err != nil {
 			return err
 		}
-		recorded, err = touchedRow(res)
+		recorded, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return recorded, err
@@ -357,5 +358,5 @@ func (s *store) OwedMediationStart(ctx context.Context, repo RepoKey) (time.Time
 	if err != nil || !owed.Valid {
 		return time.Time{}, false, err
 	}
-	return fromNanos(owed.Int64), true, nil
+	return sqlrows.FromNanos(owed.Int64), true, nil
 }

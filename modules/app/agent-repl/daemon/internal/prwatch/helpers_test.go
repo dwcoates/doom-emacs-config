@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
-	"agent-repld/internal/briefprompt/briefprompttest"
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/feedid"
 	"agent-repld/internal/ghclient"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/merge"
-	"agent-repld/internal/prompthandler"
+	"agent-repld/internal/watcherhost/watcherhosttest"
+	"agent-repld/internal/watcherstore"
+	"agent-repld/internal/watcherstore/watcherstoretest"
 	"agent-repld/internal/wsm"
 )
 
@@ -31,7 +31,7 @@ import (
 
 var (
 	t0   = time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
-	prK  = wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 7}
+	prK  = watcherstore.PullRequestKey{Owner: "o", Repo: "r", Number: 7}
 	base = "repos/o/r"
 )
 
@@ -131,7 +131,7 @@ func (g *fakeGH) set(path string, answer any) {
 
 // pullJSON is the pull request itself.
 func pullJSON(state string, draft bool, merged bool, head string) string {
-	m := map[string]any{"title": "Fix the thing", "html_url": URLOf(prK), "state": state, "draft": draft, "head": map[string]string{"sha": head}}
+	m := map[string]any{"title": "Fix the thing", "html_url": ghrefs.URLOf(prK), "state": state, "draft": draft, "head": map[string]string{"sha": head}}
 	if merged {
 		m["merged_at"] = "2026-10-30T13:00:00Z"
 		m["merge_commit_sha"] = "mergesha00001111"
@@ -143,7 +143,7 @@ func pullJSON(state string, draft bool, merged bool, head string) string {
 // commentJSONOf is a conversation or line comment.
 func commentJSONOf(id uint64, login, body string, created, updated time.Time, extra map[string]any) map[string]any {
 	m := map[string]any{"id": id, "user": map[string]string{"login": login}, "author_association": "MEMBER", "body": body,
-		"html_url": fmt.Sprintf("%s#c%d", URLOf(prK), id), "created_at": created, "updated_at": updated}
+		"html_url": fmt.Sprintf("%s#c%d", ghrefs.URLOf(prK), id), "created_at": created, "updated_at": updated}
 	for k, v := range extra {
 		m[k] = v
 	}
@@ -152,7 +152,7 @@ func commentJSONOf(id uint64, login, body string, created, updated time.Time, ex
 
 func reviewJSONOf(id uint64, login, state, body string, at time.Time) map[string]any {
 	return map[string]any{"id": id, "user": map[string]string{"login": login}, "author_association": "COLLABORATOR", "state": state, "body": body,
-		"html_url": fmt.Sprintf("%s#r%d", URLOf(prK), id), "submitted_at": at}
+		"html_url": fmt.Sprintf("%s#r%d", ghrefs.URLOf(prK), id), "submitted_at": at}
 }
 
 func mustJSON(v any) string {
@@ -178,42 +178,8 @@ func pathChecks(head string) string {
 	return fmt.Sprintf("%s/commits/%s/check-runs?per_page=100&page=1", base, head)
 }
 
-// fakePrompts records each submission, announcing each on submitted when
-// a test sets it.
-type fakePrompts struct {
-	mu        sync.Mutex
-	got       []submitted
-	fail      error
-	submitted chan struct{}
-}
-
-type submitted struct {
-	ws     ids.WorkspaceID
-	text   string
-	origin conversationv1.PromptOrigin
-}
-
-func (p *fakePrompts) Submit(_ context.Context, ws ids.WorkspaceID, said *conversationv1.UserSaid, _ string, origin conversationv1.PromptOrigin, _ *ids.WorkspaceID, _ wsm.Delivery, _ *feedid.Ref) (prompthandler.Outcome, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.fail != nil {
-		return prompthandler.Outcome{}, p.fail
-	}
-	p.got = append(p.got, submitted{ws: ws, text: said.GetContent().GetBlocks()[0].GetText().GetText(), origin: origin})
-	if p.submitted != nil {
-		p.submitted <- struct{}{}
-	}
-	return prompthandler.Outcome{Turn: ids.TurnID(fmt.Sprintf("turn-%d", len(p.got)))}, nil
-}
-
-// fakeHolds answers every Supersede with retired.
-type fakeHolds struct{ retired bool }
-
-func (h *fakeHolds) Supersede(context.Context, ids.WorkspaceID, ids.TurnID) (bool, error) {
-	return h.retired, nil
-}
-
-// rig is one watcher over a real store, a scripted GitHub, and a script clock.
+// rig is one watcher over a real store, a scripted GitHub, a fake host
+// service and a script clock.
 type rig struct {
 	// ended is every end a workspace was told of its followed pull
 	// requests, and endedErr what the telling answers.
@@ -226,15 +192,16 @@ type rig struct {
 	// deps built the watcher, so a test rebuilds it over another store.
 	deps Deps
 
-	w       *Watcher
-	db      wsm.DB
+	w *Watcher
+	// db is the Watcher's store under test; daemon is the daemon's store it
+	// attaches, which registers and links the rig's workspace.
+	db      *watcherstore.Store
+	daemon  wsm.DB
 	gh      *fakeGH
-	prompts *fakePrompts
-	holds   *fakeHolds
+	host    *watcherhosttest.Host
 	clock   *clocktest.Scripted
 	log     *dlog.TestLogger
 	ws      ids.WorkspaceID
-	serves  bool
 	deploys *fakeDeployments
 	banners *fakeComments
 }
@@ -259,15 +226,15 @@ const viewerLogin = "me"
 
 // fakeDeployments records every whole set of GitHub deployments told.
 type fakeDeployments struct {
-	told [][]merge.GithubDeployment
+	told [][]GithubDeployment
 }
 
-func (d *fakeDeployments) SetGithubDeployments(_ context.Context, deployments []merge.GithubDeployment) {
+func (d *fakeDeployments) SetGithubDeployments(_ context.Context, deployments []GithubDeployment) {
 	d.told = append(d.told, deployments)
 }
 
 // last is the latest set told; it fails the test when none was.
-func (d *fakeDeployments) last(t *testing.T) []merge.GithubDeployment {
+func (d *fakeDeployments) last(t *testing.T) []GithubDeployment {
 	t.Helper()
 	if len(d.told) == 0 {
 		t.Fatal("no GitHub deployments were told")
@@ -277,29 +244,21 @@ func (d *fakeDeployments) last(t *testing.T) []merge.GithubDeployment {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	db, err := wsm.OpenInMemory(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	// A path that names no temporary folder: the store refuses those, and
-	// nothing here touches the disk.
-	dir := "/repos/follower"
-	record, _, err := db.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{Name: "follower", Branch: "feature", ParentBranch: "master", RepoDir: dir})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := &rig{db: db, gh: newGH(), prompts: &fakePrompts{}, holds: &fakeHolds{}, clock: clocktest.New(t0), log: dlog.NewTestLogger(), ws: record.ID, serves: true, deploys: &fakeDeployments{}, banners: &fakeComments{}}
-	r.deps = Deps{Store: db, GH: r.gh, Holds: r.holds, Notices: &briefprompttest.Meter{}, Briefs: briefs, MintKey: func(p string) (string, error) { return p + "-key", nil },
-		Serves: func() bool { return r.serves }, Clock: r.clock, Every: DefaultEvery, OwnedEvery: DefaultOwnedEvery, Deployments: r.deploys, Comments: r.banners, Log: r.log,
-		Ended: func(_ context.Context, ws ids.WorkspaceID, merged bool) error {
-			r.ended = append(r.ended, endTold{ws: ws, merged: merged})
+	log := dlog.NewTestLogger()
+	db, daemon, _ := watcherstoretest.Open(t, log, watcherstore.Open)
+	record := watcherstoretest.Workspace(t, daemon, "follower")
+	r := &rig{db: db, daemon: daemon, gh: newGH(), host: &watcherhosttest.Host{}, clock: clocktest.New(t0), log: log, ws: record.ID, deploys: &fakeDeployments{}, banners: &fakeComments{}}
+	r.deps = Deps{Store: db, GH: r.gh, Host: r.host, Briefs: briefs,
+		Clock: r.clock, Every: DefaultEvery, OwnedEvery: DefaultOwnedEvery, Deployments: r.deploys, Comments: r.banners, Log: r.log,
+		Ended: func(_ context.Context, ws ids.WorkspaceID, pr watcherstore.PullRequestKey, merged bool) error {
+			r.ended = append(r.ended, endTold{ws: ws, pr: pr, merged: merged})
 			return r.endedErr
 		},
 		LinksRedrawn: func(_ context.Context, ws ids.WorkspaceID) error {
 			r.linksRedrawn = append(r.linksRedrawn, ws)
 			return r.linksRedrawnErr
 		}}
+	var err error
 	r.w, err = New(r.deps)
 	if err != nil {
 		t.Fatal(err)
@@ -325,20 +284,42 @@ func (r *rig) overStore(store Store) {
 	r.w = w
 }
 
-// link stores a reference link of the rig's workspace to prK, keyed as the
-// links verb keys it.
+// link stores a reference link of the rig's workspace to prK in the daemon's
+// store, keyed as the links verb keys it.
 func (r *rig) link(t *testing.T) {
 	t.Helper()
-	pr := prK
-	if _, err := r.db.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: URLOf(prK), Label: "The pull request", PullRequest: &pr}); err != nil {
+	r.setLink(t, prK, false)
+}
+
+// setLink stores a link of the rig's workspace to PR in the daemon's store,
+// OWNED or a reference.
+func (r *rig) setLink(t *testing.T, pr watcherstore.PullRequestKey, owned bool) {
+	t.Helper()
+	if _, err := r.daemon.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: ghrefs.URLOf(pr), Label: "The pull request", Owned: owned, PullRequest: &pr}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }
 
-// linkState answers the state the rig's workspace's link to prK carries.
-func (r *rig) linkState(t *testing.T) wsm.PullRequestState {
+// readerOf is a reader of GH whose gate checks parse as the daemon's host
+// service parses them.
+func readerOf(gh ghclient.Client) *reader {
+	return newReader(gh, hostGateChecks{host: &watcherhosttest.Host{}})
+}
+
+// notice is the Nth notice submitted to the host; it fails the test when
+// fewer were.
+func (r *rig) notice(t *testing.T, n int) *watcherv1.SubmitNoticeRequest {
 	t.Helper()
-	links, err := r.db.WorkspaceLinks(context.Background(), r.ws)
+	if len(r.host.Notices) <= n {
+		t.Fatalf("notices = %d, want at least %d", len(r.host.Notices), n+1)
+	}
+	return r.host.Notices[n]
+}
+
+// linkState answers the state the rig's workspace's link to prK carries.
+func (r *rig) linkState(t *testing.T) watcherstore.PullRequestState {
+	t.Helper()
+	links, err := r.daemon.WorkspaceLinks(context.Background(), r.ws)
 	if err != nil || len(links) != 1 {
 		t.Fatalf("WorkspaceLinks = %+v, %v; want the one link", links, err)
 	}
@@ -351,21 +332,26 @@ func briefs(name string, values map[string]string) (string, error) {
 }
 
 // subscribe anchors and records a subscription of the rig's workspace to prK.
-func (r *rig) subscribe(t *testing.T, events ...wsm.PullRequestEvent) {
+func (r *rig) subscribe(t *testing.T, events ...watcherstore.PullRequestEvent) {
 	t.Helper()
-	r.subscribeAs(t, wsm.PullRequestOriginRequested, events...)
+	r.subscribeAs(t, watcherstore.PullRequestOriginRequested, events...)
 }
 
 // subscribeAs subscribes the rig's workspace to the pull request under ORIGIN.
-func (r *rig) subscribeAs(t *testing.T, origin wsm.PullRequestOrigin, events ...wsm.PullRequestEvent) {
+func (r *rig) subscribeAs(t *testing.T, origin watcherstore.PullRequestOrigin, events ...watcherstore.PullRequestEvent) {
 	t.Helper()
-	r.anchorAs(t, prK, wsm.NewPullRequestEvents(events...), origin)
+	r.anchorAs(t, prK, watcherstore.NewPullRequestEvents(events...), origin)
 }
 
 // anchorAs anchors and records a subscription of the rig's workspace to PR
-// asking for EVENTS under ORIGIN: THE ONE WAY a test subscribes the rig.
-func (r *rig) anchorAs(t *testing.T, pr wsm.PullRequestKey, events wsm.PullRequestEvents, origin wsm.PullRequestOrigin) {
+// asking for EVENTS under ORIGIN: THE ONE WAY a test subscribes the rig. An
+// owned follow is backed by an owned link in the daemon's store, as the
+// reconcile every owned tick runs requires of it.
+func (r *rig) anchorAs(t *testing.T, pr watcherstore.PullRequestKey, events watcherstore.PullRequestEvents, origin watcherstore.PullRequestOrigin) {
 	t.Helper()
+	if origin == watcherstore.PullRequestOriginOwnedLink {
+		r.setLink(t, pr, true)
+	}
 	sub, _, err := r.w.Anchor(context.Background(), r.ws, pr, events, origin)
 	if err != nil {
 		t.Fatalf("Anchor: %v", err)
@@ -380,15 +366,15 @@ func (r *rig) anchorAs(t *testing.T, pr wsm.PullRequestKey, events wsm.PullReque
 // followAs anchors and records a subscription of the rig's workspace to PR
 // under ORIGIN asking for every event, scripting PR open and in no merge
 // queue on G.
-func (r *rig) followAs(t *testing.T, g *gql, pr wsm.PullRequestKey, origin wsm.PullRequestOrigin) {
+func (r *rig) followAs(t *testing.T, g *gql, pr watcherstore.PullRequestKey, origin watcherstore.PullRequestOrigin) {
 	t.Helper()
 	r.gh.set(fmt.Sprintf("%s/pulls/%d", base, pr.Number), pullJSON("open", false, false, "head1"))
 	g.setFacts(pr.Number, factsJSON("main", nil))
-	r.anchorAs(t, pr, wsm.AllPullRequestEvents(), origin)
+	r.anchorAs(t, pr, watcherstore.AllPullRequestEvents(), origin)
 }
 
 // readsOf answers how many times the pull request PR itself was read.
-func (r *rig) readsOf(pr wsm.PullRequestKey) int {
+func (r *rig) readsOf(pr watcherstore.PullRequestKey) int {
 	r.gh.mu.Lock()
 	defer r.gh.mu.Unlock()
 	n := 0
@@ -402,7 +388,7 @@ func (r *rig) readsOf(pr wsm.PullRequestKey) int {
 
 func (r *rig) tick() {
 	r.w.TickOthers(context.Background())
-	r.w.TickOwned(context.Background(), r.prompts)
+	r.w.TickOwned(context.Background())
 }
 
 // pastBackoff moves the rig's clock past the longest wait of the watcher's
@@ -412,15 +398,7 @@ func (r *rig) pastBackoff() {
 }
 
 // told answers every notice text submitted so far.
-func (r *rig) told() []string {
-	r.prompts.mu.Lock()
-	defer r.prompts.mu.Unlock()
-	var out []string
-	for _, s := range r.prompts.got {
-		out = append(out, s.text)
-	}
-	return out
-}
+func (r *rig) told() []string { return r.host.Texts() }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
 
@@ -602,5 +580,6 @@ func (r *rig) gqlCalls(name string) int {
 // endTold is one end the watcher told a workspace of.
 type endTold struct {
 	ws     ids.WorkspaceID
+	pr     watcherstore.PullRequestKey
 	merged bool
 }

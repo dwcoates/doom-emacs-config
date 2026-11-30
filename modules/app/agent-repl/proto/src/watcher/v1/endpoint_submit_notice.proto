@@ -1,0 +1,117 @@
+// endpoint_submit_notice.proto — SubmitNotice: the Watcher tells a workspace
+// what changed in what it follows, as a prompt the daemon submits.
+//
+// THE NOTICE IS THE WATCHER'S, THE SUBMISSION THE DAEMON'S. The Watcher
+// composes the notice's whole text from its brief; the daemon submits it to
+// the workspace with the prompt origin of the notice's kind, which is how the
+// feed and the turn's records name the Watcher's feature as the sender, and
+// measures it under its brief. The request id is the submission's
+// idempotency key, which the prompt queue stores in the transaction that
+// queues the prompt, so a notice submitted again after a restart answers the
+// turn the first submission made and is never told twice.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/host.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One notice for one workspace.
+message SubmitNoticeRequest {
+  // The Watcher's id for this submission, recorded with the owed notice
+  // before it is sent.
+  WatcherRequestId request = 1;
+  // The workspace told.
+  Workspace workspace = 2;
+  // Which of the Watcher's follows the notice is about, which selects the
+  // prompt origin it is submitted under.
+  SubmitNoticeKind kind = 3;
+  // How the prompt is delivered.
+  SubmitNoticeDelivery delivery = 4;
+  // The notice's whole text, composed from its brief.
+  string text = 5;
+  // The brief the notice was composed from (prompts/<brief>.md), the label
+  // the daemon's notice metrics count it under.
+  string brief = 6;
+}
+
+// Which follow a notice is about. THE ARM IS WHICH; each selects one
+// conversation.v1 prompt origin in the daemon.
+message SubmitNoticeKind {
+  oneof kind {
+    // A followed pull request (PROMPT_ORIGIN_PULL_REQUEST_NOTICE).
+    SubmitNoticeKindPullRequest pull_request = 1;
+    // A followed GitHub merge queue (PROMPT_ORIGIN_GITHUB_MERGE_QUEUE_NOTICE).
+    SubmitNoticeKindGithubMergeQueue github_merge_queue = 2;
+    // A waited-on workflow run (PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE).
+    SubmitNoticeKindGithubWorkflowRun github_workflow_run = 3;
+    // A followed Slack thread's digest (PROMPT_ORIGIN_SLACK_THREAD_NOTICE).
+    SubmitNoticeKindSlackThread slack_thread = 4;
+  }
+}
+
+// A pull-request notice. DELIBERATELY EMPTY: the arm is the kind.
+message SubmitNoticeKindPullRequest {}
+
+// A merge-queue notice. DELIBERATELY EMPTY: the arm is the kind.
+message SubmitNoticeKindGithubMergeQueue {}
+
+// A workflow-run completion notice. DELIBERATELY EMPTY: the arm is the kind.
+message SubmitNoticeKindGithubWorkflowRun {}
+
+// A Slack-thread digest. DELIBERATELY EMPTY: the arm is the kind.
+message SubmitNoticeKindSlackThread {}
+
+// How a notice is delivered. THE ARM IS HOW.
+message SubmitNoticeDelivery {
+  oneof delivery {
+    // Delivered on arrival: it joins a running turn after its current tool
+    // call, and wakes an idle agent. An urgent Slack digest is one.
+    SubmitNoticeDeliveryOrdinary ordinary = 1;
+    // Held until the running turn ends, then run as its own turn. Every
+    // GitHub notice and every other Slack digest is one.
+    SubmitNoticeDeliveryDeferred deferred = 2;
+  }
+}
+
+// Delivered on arrival. DELIBERATELY EMPTY: the arm is the delivery.
+message SubmitNoticeDeliveryOrdinary {}
+
+// Held behind the running turn. DELIBERATELY EMPTY: the arm is the delivery.
+message SubmitNoticeDeliveryDeferred {}
+
+// THE ARM IS THE OUTCOME.
+message SubmitNoticeResponse {
+  oneof result {
+    SubmitNoticeSuccess success = 1;
+    SubmitNoticeError error = 2;
+  }
+}
+
+// The notice was submitted, now or by an earlier request with the same id.
+message SubmitNoticeSuccess {
+  // The turn the notice was queued as, which a newer notice may supersede
+  // while it is still untold (SupersedeNotice).
+  string turn = 1;
+}
+
+// Why the notice was not submitted. A failure of the daemon's own store is a
+// Connect error instead, and the Watcher keeps the notice owed.
+message SubmitNoticeError {
+  oneof cause {
+    // The workspace is not in the daemon's registry: the notice is dropped.
+    SubmitNoticeUnknownWorkspace unknown_workspace = 1;
+    // The workspace is closed and runs no agent to tell: the notice is
+    // dropped, and the close has already ended the subscription.
+    SubmitNoticeWorkspaceClosed workspace_closed = 2;
+  }
+}
+
+// The workspace is unknown. DELIBERATELY EMPTY.
+message SubmitNoticeUnknownWorkspace {}
+
+// The workspace is closed. DELIBERATELY EMPTY.
+message SubmitNoticeWorkspaceClosed {}

@@ -1,0 +1,106 @@
+// endpoint_post_to_slack_thread.proto — PostToSlackThread: post a reply into
+// a subscribed Slack thread for a workspace.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/slack_thread.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved post into a subscribed thread. The Watcher reads the poster's
+// name from the daemon's registry for the post's banner and footer.
+message PostToSlackThreadRequest {
+  // The workspace posting, by the id the daemon resolved.
+  Workspace poster = 1;
+  // The thread, as a Slack message link the daemon validated.
+  string thread_url = 2;
+  // The post's text, which opens with one emoji shortcode.
+  string text = 3;
+  // True posts past listen mode and the post limit, as the user's explicit
+  // ask; it never bypasses the emoji and secret checks.
+  bool force = 4;
+}
+
+// THE ARM IS THE OUTCOME.
+message PostToSlackThreadResponse {
+  oneof result {
+    PostToSlackThreadSuccess success = 1;
+    PostToSlackThreadError error = 2;
+  }
+}
+
+// The post was made.
+message PostToSlackThreadSuccess {
+  // The posted message's timestamp, as Slack answered it.
+  string ts = 1;
+  // The subscription's posts, this one counted.
+  SlackThreadPosts posts = 2;
+}
+
+message PostToSlackThreadError {
+  oneof cause {
+    // The poster is not in the Watcher's registry.
+    PostToSlackThreadUnknownPoster unknown_poster = 1;
+    // The poster holds no subscription to the thread.
+    PostToSlackThreadNotSubscribed not_subscribed = 2;
+    // The text does not open with exactly one emoji shortcode and a space.
+    PostToSlackThreadNoEmojiPrefix no_emoji_prefix = 3;
+    // The text opens with a shortcode reserved for the Watcher's own
+    // announcements.
+    PostToSlackThreadReservedEmoji reserved_emoji = 4;
+    // The subscription is in listen mode and the post was not forced.
+    PostToSlackThreadListenMode listen_mode = 5;
+    // The subscription reached its post limit and the post was not forced.
+    PostToSlackThreadPostLimitReached post_limit_reached = 6;
+    // The text carries what reads as a secret.
+    PostToSlackThreadSecret secret = 7;
+    // Slack could not be reached through `gns`, or refused the post.
+    PostToSlackThreadUnreachable unreachable = 8;
+  }
+}
+
+// The poster id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message PostToSlackThreadUnknownPoster {}
+
+// No subscription to post through. DELIBERATELY EMPTY.
+message PostToSlackThreadNotSubscribed {}
+
+// No emoji opens the text. DELIBERATELY EMPTY: the rule is the message.
+message PostToSlackThreadNoEmojiPrefix {}
+
+// A reserved shortcode opens the text.
+message PostToSlackThreadReservedEmoji {
+  // The shortcode, without colons.
+  string emoji = 1;
+}
+
+// Listen mode. DELIBERATELY EMPTY.
+message PostToSlackThreadListenMode {}
+
+// The limit was reached.
+message PostToSlackThreadPostLimitReached {
+  // The posts made against the limit.
+  SlackThreadPosts posts = 1;
+}
+
+// A secret was found.
+message PostToSlackThreadSecret {
+  // What each match reads as (`GitHub personal access token`), one per
+  // match, in the order found. The matched text itself is never answered.
+  repeated string kinds = 1;
+}
+
+// The post could not be made.
+message PostToSlackThreadUnreachable {
+  // What `gns` said.
+  string detail = 1;
+}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // inRemoteControlPredicate selects the workspaces whose remote control is on,
@@ -72,7 +73,7 @@ const opRetireParkInRemoteControl = "daemon.wsm.retire_park_in_remote_control"
 func (s *store) RetireParksInRemoteControl(ctx context.Context) ([]WorkspaceID, error) {
 	var retired []WorkspaceID
 	err := s.write(ctx, opRetireParkInRemoteControl, dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
-		ids, err := listRows(ctx, tx, selectParksInRemoteControlSQL, func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
+		ids, err := sqlrows.ListRows(ctx, tx, selectParksInRemoteControlSQL, func(row interface{ Scan(...any) error }) (WorkspaceID, error) {
 			var id WorkspaceID
 			err := row.Scan(&id)
 			return id, err
@@ -114,7 +115,7 @@ func (s *store) RetireParkInRemoteControl(ctx context.Context, id WorkspaceID) (
 		if err != nil {
 			return err
 		}
-		retired, err = touchedRow(res)
+		retired, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	if err != nil {

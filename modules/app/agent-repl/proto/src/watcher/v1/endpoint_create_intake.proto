@@ -1,0 +1,58 @@
+// endpoint_create_intake.proto — CreateIntake: a fired reaction binding's
+// intake workspace.
+//
+// The Watcher records a trigger fired BEFORE it asks for the intake, so a
+// trigger never fires twice. The daemon creates a backlogged, fresh-context
+// workspace in the repository, whose first prompt is the brief, and stores
+// the request id in the transaction that inserts the workspace, so a request
+// repeated after a restart answers the workspace the first one made.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/host.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One intake to create.
+message CreateIntakeRequest {
+  // The Watcher's id for this create, derived from the trigger's dispatch id.
+  WatcherRequestId request = 1;
+  // The repository the intake is cut from: the reaction settings'.
+  Repository repository = 2;
+  // The workspace's name, unique per trigger.
+  string name = 3;
+  // The brief the intake is handed (prompts/<brief>.md), which the daemon
+  // composes at use time.
+  string brief = 4;
+  // The brief's placeholders, by name.
+  map<string, string> values = 5;
+}
+
+// THE ARM IS THE OUTCOME.
+message CreateIntakeResponse {
+  oneof result {
+    CreateIntakeSuccess success = 1;
+    CreateIntakeError error = 2;
+  }
+}
+
+// The intake exists, made now or by an earlier request with the same id.
+message CreateIntakeSuccess {
+  // The intake workspace.
+  Workspace workspace = 1;
+}
+
+// Why no intake was created. A failure of the create itself is a Connect
+// error, which the Watcher records; the trigger stays fired.
+message CreateIntakeError {
+  oneof cause {
+    // The settings' repository is not in the daemon's registry.
+    CreateIntakeUnknownRepository unknown_repository = 1;
+  }
+}
+
+// The repository is unknown. DELIBERATELY EMPTY.
+message CreateIntakeUnknownRepository {}

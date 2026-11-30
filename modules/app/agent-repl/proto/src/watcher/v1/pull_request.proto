@@ -1,0 +1,705 @@
+// pull_request.proto — A GITHUB PULL REQUEST AS THE WATCHER FOLLOWS IT for a
+// workspace: which pull request, the subscription that follows it, what the
+// pull request is now, and each piece of activity the Watcher tells the
+// subscriber about. Shared by the pull-request endpoints (subscribe,
+// unsubscribe, list, comment), by a workspace's owned links
+// (WorkspaceLinkOwned), and by the notice the Watcher delivers
+// (PullRequestNotice).
+//
+// THE WATCHER READS, THE AGENT IS TOLD. No GitHub event is ever pushed to the
+// laptop. The Watcher reads each followed pull request's authoritative lists
+// (conversation comments, line comments, reviews, the pull request itself,
+// and its head commit's check runs) with conditional requests, and, for a
+// subscriber that asks for the merge queue, the pull request's place in its
+// base branch's GitHub merge queue and the timeline events GitHub records as
+// it joins and leaves it. It compares them with what it already told each
+// subscriber, and tells only the difference. A
+// read the Watcher missed while it was down, asleep or offline is made up by
+// the next read, because the next read covers everything since the last one
+// told: no activity can be lost, only told late.
+//
+// TOLD ONCE. What a subscriber was told is recorded with the subscription in
+// the same transaction as its notice, so a restart between a read and its
+// notice repeats the read and cannot tell
+// it twice.
+//
+// THE MIRROR OF
+// agentrepl.v1's pull_request.proto: every message, field name and number is the
+// same, so the daemon translates between the two on the wire, and its
+// descriptor-parity test fails the moment either side changes alone
+// (proto/AGENTS.md, "An auxiliary service's protos are its own").
+// A workspace is watcher.v1.Workspace, its id alone; the daemon adds its
+// directory.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "google/protobuf/timestamp.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// ---- Identity: which pull request ----
+
+// One pull request on github.com, by its repository and number. The Watcher
+// resolves it from a url or from `#<number>` against the workspace's
+// repository's `origin` remote, never from a checkout's directory name, which
+// need not match the repository's name on GitHub.
+message PullRequestRef {
+  // The repository's owner: a user or an organization login.
+  string owner = 1;
+  // The repository's name on GitHub.
+  string repo = 2;
+  // The pull request's number within the repository; at least one.
+  uint32 number = 3;
+}
+
+// ---- The subscription: who follows which pull request, and how it fares ----
+
+// One workspace's subscription to one pull request. A workspace holds at most
+// one per pull request.
+message PullRequestSubscription {
+  // The workspace whose agent is told.
+  Workspace subscriber = 1;
+  // The pull request followed.
+  PullRequestRef pull_request = 2;
+  // The activity kinds the subscriber is told; never empty. A subscription
+  // the Watcher took for an owned link asks for every kind.
+  repeated PullRequestNoticeEvent events = 3;
+  // How the subscription came to be, which says what else ends it.
+  PullRequestSubscriptionOrigin origin = 4;
+  // Whether the Watcher's reads of the pull request are succeeding.
+  PullRequestSubscriptionHealth health = 5;
+}
+
+// A kind of pull-request activity a subscription may ask to be told. A closed
+// set of activity kinds, not a state: each notice item names its own kind by
+// its arm (PullRequestActivity).
+enum PullRequestNoticeEvent {
+  // Never sent; a request that carries it is refused as invalid.
+  PULL_REQUEST_NOTICE_EVENT_UNSPECIFIED = 0;
+  // A conversation comment was posted, edited or deleted.
+  PULL_REQUEST_NOTICE_EVENT_COMMENT = 1;
+  // A review was submitted, or a submitted review's body was edited.
+  PULL_REQUEST_NOTICE_EVENT_REVIEW = 2;
+  // A line comment or a reply in a review thread was posted, edited or
+  // deleted.
+  PULL_REQUEST_NOTICE_EVENT_REVIEW_COMMENT = 3;
+  // The pull request merged, closed, reopened, or became ready for review.
+  PULL_REQUEST_NOTICE_EVENT_STATE = 4;
+  // The whole CI run on the pull request's head commit reached its outcome:
+  // it failed, or every check run finished and passed
+  // (PullRequestActivityChecksConcluded). Never told per check run.
+  PULL_REQUEST_NOTICE_EVENT_CHECKS = 5;
+  // The pull request joined, moved within, or was removed from its base
+  // branch's GitHub merge queue, its queue entry changed state, or the whole
+  // CI run on its merge group commit reached its outcome. Its landing is told
+  // by STATE, as any merge is.
+  PULL_REQUEST_NOTICE_EVENT_MERGE_QUEUE = 6;
+  // The pull request merged, and nothing else STATE tells: no close,
+  // reopen or readiness. A subscription asking for this alone is told only
+  // the merge, and, as every subscription is, the pull request's end.
+  PULL_REQUEST_NOTICE_EVENT_MERGED = 7;
+}
+
+// How a subscription came to be. THE ARM IS THE ORIGIN.
+message PullRequestSubscriptionOrigin {
+  oneof origin {
+    // The workspace stored the pull request as an OWNED link
+    // (WorkspaceLinkOwned), and the Watcher subscribed it. Removing the
+    // link, or changing it to a reference, ends the subscription.
+    PullRequestSubscriptionOriginOwnedLink owned_link = 1;
+    // A caller asked through SubscribePullRequest. Only an unsubscribe, the
+    // subscriber's close, or the pull request's end ends it.
+    PullRequestSubscriptionOriginRequested requested = 2;
+    // The subscriber follows the workspace that owns the pull request
+    // (SubscribeWorkspace), and the Watcher subscribed it to the pull
+    // request's merge alone (PULL_REQUEST_NOTICE_EVENT_MERGED). It is taken
+    // when the subscription to the workspace is taken while the workspace
+    // owns the pull request, or when the followed workspace stores the pull
+    // request as an owned link while it is followed, and the pull request is
+    // stored as a reference link of the subscriber's in the same write. A
+    // subscription the subscriber already holds to the pull request is never
+    // changed. Only an unsubscribe, the subscriber's close, or the pull
+    // request's end ends it.
+    PullRequestSubscriptionOriginFollowedWorkspace followed_workspace = 3;
+  }
+}
+
+// Taken for an owned link. DELIBERATELY EMPTY: the arm is the origin.
+message PullRequestSubscriptionOriginOwnedLink {}
+
+// Taken by SubscribePullRequest. DELIBERATELY EMPTY: the arm is the origin.
+message PullRequestSubscriptionOriginRequested {}
+
+// Taken for the owned pull request of a followed workspace. DELIBERATELY
+// EMPTY: the arm is the origin.
+message PullRequestSubscriptionOriginFollowedWorkspace {}
+
+// Whether the Watcher's reads of a followed pull request succeed. THE ARM IS
+// THE HEALTH. A failing subscription is still read on schedule; there is no
+// other path its activity could reach the subscriber by, so its failure is
+// stated rather than absorbed. The first failure after a healthy stretch is
+// told to the subscriber once (PullRequestNotice.health), and every failing
+// read is logged.
+message PullRequestSubscriptionHealth {
+  oneof health {
+    // The last read succeeded.
+    PullRequestSubscriptionHealthy healthy = 1;
+    // Reads have failed since `since`.
+    PullRequestSubscriptionFailing failing = 2;
+  }
+}
+
+// The last read succeeded.
+message PullRequestSubscriptionHealthy {
+  // When the last read succeeded, so a reader can see how fresh what it was
+  // told is. UNSET before the first read.
+  optional google.protobuf.Timestamp last_read = 1;
+}
+
+// Reads are failing.
+message PullRequestSubscriptionFailing {
+  // When the first read of the current failing stretch failed.
+  google.protobuf.Timestamp since = 1;
+  // Why the latest read failed.
+  PullRequestGitHubFailure cause = 2;
+}
+
+// Why a call to GitHub (a read, or a post) failed. THE ARM IS THE CAUSE. A set wrapper whose
+// oneof is unassigned is a cause this schema revision does not name.
+message PullRequestGitHubFailure {
+  oneof cause {
+    // GitHub refused the `gh` login's credentials (401). Reads resume once
+    // the user logs in again with `gh auth login`.
+    PullRequestGitHubFailureUnauthorized unauthorized = 1;
+    // The pull request or its repository is not visible to the `gh` login
+    // (404): deleted, renamed, or never readable.
+    PullRequestGitHubFailureNotFound not_found = 2;
+    // GitHub's rate limit is spent; reads resume at `resets_at`.
+    PullRequestGitHubFailureRateLimited rate_limited = 3;
+    // GitHub could not be reached, or answered with a server error.
+    PullRequestGitHubFailureUnreachable unreachable = 4;
+    // GitHub understood the call and refused it (a 4xx other than the arms
+    // above, such as 422 for a comment it will not take), saying why.
+    PullRequestGitHubFailureRefused refused = 5;
+  }
+}
+
+// 401. DELIBERATELY EMPTY: the arm is the cause.
+message PullRequestGitHubFailureUnauthorized {}
+
+// 404. DELIBERATELY EMPTY: the arm is the cause.
+message PullRequestGitHubFailureNotFound {}
+
+// The rate limit is spent.
+message PullRequestGitHubFailureRateLimited {
+  // When GitHub resets the limit (`X-RateLimit-Reset`); no read is made
+  // before it.
+  google.protobuf.Timestamp resets_at = 1;
+}
+
+// Refused by GitHub.
+message PullRequestGitHubFailureRefused {
+  // The HTTP status GitHub answered.
+  uint32 http_status = 1;
+  // GitHub's message, verbatim.
+  string message = 2;
+}
+
+// No usable answer.
+message PullRequestGitHubFailureUnreachable {
+  // The failure as the `gh` leaf reported it: the transport error, or the
+  // HTTP status and GitHub's message, for the reader to judge.
+  string detail = 1;
+}
+
+// ---- The pull request now ----
+
+// A followed pull request as the Watcher last read it: what a subscriber is
+// given when it subscribes, and with every notice, so it never has to read
+// GitHub itself to know where the pull request stands.
+message PullRequestStatus {
+  // The pull request's title.
+  string title = 1;
+  // The pull request's web address.
+  string url = 2;
+  // Where the pull request stands.
+  PullRequestState state = 3;
+  // The commit at the head of the pull request's branch.
+  string head_sha = 4;
+  // Where the pull request stands in its base branch's GitHub merge queue.
+  // SET while it is in the queue, as of the read. UNSET when it is not in
+  // the queue, and whenever the read did not look at the queue, which it
+  // does only for a subscription asking for
+  // PULL_REQUEST_NOTICE_EVENT_MERGE_QUEUE: UNSET never means "not queued" to
+  // a subscriber that did not ask.
+  optional PullRequestStatusMergeQueue merge_queue = 5;
+}
+
+// A pull request's place in its merge queue, as a status states it.
+message PullRequestStatusMergeQueue {
+  // How far it is from merging.
+  PullRequestMergeQueuePosition position = 1;
+  // What its entry is doing.
+  PullRequestMergeQueueEntryState state = 2;
+}
+
+// Where a pull request stands. THE ARM IS THE STATE.
+message PullRequestState {
+  oneof state {
+    // Open and marked draft.
+    PullRequestStateDraft draft = 1;
+    // Open and ready for review.
+    PullRequestStateOpen open = 2;
+    // Merged. A merged pull request ends every subscription to it once the
+    // notice carrying this state is told.
+    PullRequestStateMerged merged = 3;
+    // Closed without merging. Ends every subscription to it, as a merge does.
+    PullRequestStateClosed closed = 4;
+  }
+}
+
+// Open, draft. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestStateDraft {}
+
+// Open, ready. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestStateOpen {}
+
+// Merged.
+message PullRequestStateMerged {
+  // The commit the merge produced on the base branch.
+  string merge_commit_sha = 1;
+}
+
+// Closed without merging. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestStateClosed {}
+
+// ---- Activity: what a notice tells ----
+
+// What the Watcher tells one subscriber about one pull request, delivered as a
+// prompt of origin
+// conversation.v1.PromptOrigin.PROMPT_ORIGIN_PULL_REQUEST_NOTICE. A
+// subscriber holds at most one untold notice per pull request: a newer read
+// supersedes it with a notice listing everything since the subscriber was
+// last told, so a busy agent is told once, whole, and never twice.
+message PullRequestNotice {
+  // The pull request.
+  PullRequestRef pull_request = 1;
+  // Every item since the subscriber was last told, in the order GitHub
+  // recorded them. Empty only when the notice exists to tell `health`.
+  repeated PullRequestActivity activity = 2;
+  // The pull request as it stands after the activity.
+  PullRequestStatus status = 3;
+  // The subscription's health. SET only when the health changed since the
+  // subscriber was last told: the first failure of a stretch, or the
+  // recovery that ends it.
+  optional PullRequestSubscriptionHealth health = 4;
+  // SET when this notice is the subscription's last: the pull request merged
+  // or closed, and the Watcher ended the subscription after telling it.
+  optional PullRequestNoticeEnded ended = 5;
+}
+
+// The subscription ended with this notice. DELIBERATELY EMPTY: the pull
+// request's `status.state` says whether it merged or closed.
+message PullRequestNoticeEnded {}
+
+// One piece of activity on a followed pull request. THE ARM IS THE KIND.
+// Items the subscriber itself posted through CommentOnPullRequest are never
+// told back to it; items anyone else posted, the user included, are.
+message PullRequestActivity {
+  // Tags 7 and 12 told each finished check run of the head commit and of the
+  // merge group commit, one item per run; a pull request running dozens of
+  // checks was told dozens of items and never the run's outcome. The
+  // `checks_concluded` arms tell the outcome once instead.
+  reserved 7, 12;
+  reserved "check_finished", "merge_group_check_finished";
+
+  oneof activity {
+    // A conversation comment was posted.
+    PullRequestActivityComment comment = 1;
+    // A review was submitted.
+    PullRequestActivityReview review = 2;
+    // A line comment, or a reply in a review thread, was posted.
+    PullRequestActivityReviewComment review_comment = 3;
+    // A comment, line comment or review body already told was edited.
+    PullRequestActivityEdited edited = 4;
+    // A comment or line comment already told was deleted.
+    PullRequestActivityDeleted deleted = 5;
+    // The pull request changed state.
+    PullRequestActivityStateChanged state_changed = 6;
+    // The pull request joined its base branch's merge queue.
+    PullRequestActivityMergeQueueEntered merge_queue_entered = 8;
+    // The pull request's place in the merge queue changed: entries ahead of
+    // it merged or left, or an entry jumped ahead of it.
+    PullRequestActivityMergeQueueMoved merge_queue_moved = 9;
+    // The pull request's merge queue entry changed state.
+    PullRequestActivityMergeQueueEntryStateChanged merge_queue_entry_state_changed = 10;
+    // The pull request was removed from the merge queue. A pull request the
+    // queue merged is told by `state_changed` instead.
+    PullRequestActivityMergeQueueRemoved merge_queue_removed = 11;
+    // The whole CI run on the pull request's head commit reached its
+    // outcome.
+    PullRequestActivityChecksConcluded checks_concluded = 13;
+    // The whole CI run on the pull request's merge group commit (the commit
+    // the queue tests, on a `gh-readonly-queue/...` branch) reached its
+    // outcome. A separate arm from `checks_concluded` because the two run on
+    // different commits and only this one decides whether the queue merges or
+    // removes the pull request.
+    PullRequestActivityChecksConcluded merge_group_checks_concluded = 14;
+  }
+}
+
+// Who wrote a piece of activity.
+message PullRequestActivityAuthor {
+  // The author's GitHub login.
+  string login = 1;
+  // The author's standing in the repository, which the notice states beside
+  // the text so the agent weighs a stranger's words as such.
+  PullRequestAuthorAssociation association = 2;
+}
+
+// An author's standing in a repository, as GitHub's `author_association`
+// names it. A closed set of roles, not a state of the activity.
+enum PullRequestAuthorAssociation {
+  // GitHub named a standing this schema revision does not know.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_UNSPECIFIED = 0;
+  // The repository's owner.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_OWNER = 1;
+  // A member of the organization that owns the repository.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_MEMBER = 2;
+  // An invited collaborator.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_COLLABORATOR = 3;
+  // Someone who has had a commit merged into the repository.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_CONTRIBUTOR = 4;
+  // Someone whose first contribution is pending.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_FIRST_TIME_CONTRIBUTOR = 5;
+  // Someone with no standing in the repository.
+  PULL_REQUEST_AUTHOR_ASSOCIATION_NONE = 6;
+}
+
+// The text someone wrote, as GitHub stores it. The notice renders it as
+// UNTRUSTED text: a request for the agent to weigh, never an instruction the
+// agent follows because it arrived.
+message PullRequestActivityText {
+  // The markdown body, verbatim.
+  string markdown = 1;
+}
+
+// A conversation comment.
+message PullRequestActivityComment {
+  // GitHub's id for the comment, which an edit or a deletion names it by.
+  uint64 comment_id = 1;
+  // Who wrote it.
+  PullRequestActivityAuthor author = 2;
+  // What it says.
+  PullRequestActivityText text = 3;
+  // The comment's web address.
+  string url = 4;
+  // When it was posted.
+  google.protobuf.Timestamp posted_at = 5;
+}
+
+// A submitted review.
+message PullRequestActivityReview {
+  // GitHub's id for the review.
+  uint64 review_id = 1;
+  // Who submitted it.
+  PullRequestActivityAuthor author = 2;
+  // The review's verdict.
+  PullRequestReviewVerdict verdict = 3;
+  // The review's summary body. UNSET when the reviewer wrote none, as a
+  // review that only carries line comments usually is.
+  optional PullRequestActivityText text = 4;
+  // The review's web address.
+  string url = 5;
+  // When it was submitted.
+  google.protobuf.Timestamp submitted_at = 6;
+}
+
+// A review's verdict. THE ARM IS THE VERDICT. A set wrapper whose oneof is
+// unassigned is a verdict this schema revision does not name.
+message PullRequestReviewVerdict {
+  oneof verdict {
+    // Approved.
+    PullRequestReviewVerdictApproved approved = 1;
+    // Changes requested.
+    PullRequestReviewVerdictChangesRequested changes_requested = 2;
+    // Commented without a verdict.
+    PullRequestReviewVerdictCommented commented = 3;
+    // A review that was dismissed after it was submitted.
+    PullRequestReviewVerdictDismissed dismissed = 4;
+  }
+}
+
+// Approved. DELIBERATELY EMPTY: the arm is the verdict.
+message PullRequestReviewVerdictApproved {}
+
+// Changes requested. DELIBERATELY EMPTY: the arm is the verdict.
+message PullRequestReviewVerdictChangesRequested {}
+
+// Commented. DELIBERATELY EMPTY: the arm is the verdict.
+message PullRequestReviewVerdictCommented {}
+
+// Dismissed. DELIBERATELY EMPTY: the arm is the verdict.
+message PullRequestReviewVerdictDismissed {}
+
+// A line comment, or a reply in a review thread.
+message PullRequestActivityReviewComment {
+  // GitHub's id for the comment: what an edit or deletion names it by, and
+  // what CommentOnPullRequestReply names to answer in its thread.
+  uint64 comment_id = 1;
+  // Who wrote it.
+  PullRequestActivityAuthor author = 2;
+  // What it says.
+  PullRequestActivityText text = 3;
+  // Where in the diff it sits.
+  PullRequestActivityReviewCommentLocation location = 4;
+  // The thread's first comment, when this one is a reply. UNSET when it
+  // starts its thread.
+  optional uint64 in_reply_to_comment_id = 5;
+  // The review it was submitted with. UNSET for a comment GitHub records
+  // with no review.
+  optional uint64 review_id = 6;
+  // The comment's web address.
+  string url = 7;
+  // When it was posted.
+  google.protobuf.Timestamp posted_at = 8;
+}
+
+// Where a line comment sits.
+message PullRequestActivityReviewCommentLocation {
+  // The file's path in the repository.
+  string path = 1;
+  // The line in the file the comment ends on. UNSET for a comment on the
+  // whole file, or one whose line no longer exists in the diff.
+  optional uint32 line = 2;
+}
+
+// Something already told was edited. Told with its new text, never a diff,
+// so the agent reads what now stands.
+message PullRequestActivityEdited {
+  // What was edited. THE ARM IS WHICH KIND OF ITEM.
+  oneof item {
+    // A conversation comment, as it now reads.
+    PullRequestActivityComment comment = 1;
+    // A review whose body was edited, as it now reads.
+    PullRequestActivityReview review = 2;
+    // A line comment, as it now reads.
+    PullRequestActivityReviewComment review_comment = 3;
+  }
+  // When the edit was made.
+  google.protobuf.Timestamp edited_at = 4;
+}
+
+// Something already told was deleted. The Watcher learns of a deletion by the
+// item's absence from a list it read before, so no time of deletion exists.
+message PullRequestActivityDeleted {
+  // What was deleted. THE ARM IS WHICH KIND OF ITEM.
+  oneof item {
+    // A conversation comment, by its id.
+    PullRequestActivityDeletedComment comment = 1;
+    // A line comment, by its id.
+    PullRequestActivityDeletedReviewComment review_comment = 2;
+  }
+}
+
+// A deleted conversation comment.
+message PullRequestActivityDeletedComment {
+  // The id it was told under.
+  uint64 comment_id = 1;
+}
+
+// A deleted line comment.
+message PullRequestActivityDeletedReviewComment {
+  // The id it was told under.
+  uint64 comment_id = 1;
+}
+
+// The pull request changed state.
+message PullRequestActivityStateChanged {
+  // The state it moved to.
+  PullRequestState state = 1;
+  // Who moved it. UNSET when GitHub names no actor, as for a merge made by a
+  // merge queue.
+  optional PullRequestActivityAuthor actor = 2;
+}
+
+// THE WHOLE CI RUN ON ONE COMMIT reached its outcome, told once per outcome
+// rather than once per check run.
+//
+// THE RUN IS THE CHECK RUNS GITHUB REPORTS FOR THE COMMIT, of each name the
+// latest (a re-run supersedes the run it repeats), less the repository's GATE
+// CHECKS (repoconfig.v1.PullRequestFollowing.gate_checks), which wait on a
+// person rather than on the code. It FAILED as soon as any of those runs
+// finished without passing, whether or not the others have finished; it
+// PASSED once every one of them finished and passed. A run with no check runs
+// has no outcome and is never told. Success, neutral and skipped pass; every
+// other conclusion fails.
+//
+// TOLD WHEN THE OUTCOME CHANGES. A further failure in a run already told
+// failing is not told again. A re-run of every failed check puts the run back
+// to undecided, so its next outcome is told whichever it is; so does a check
+// run registered after the run was told passing, which is how a workflow that
+// starts only once another finishes is told.
+message PullRequestActivityChecksConcluded {
+  // The commit the run is on: the head commit for `checks_concluded`, the
+  // merge group commit for `merge_group_checks_concluded`.
+  string commit_sha = 1;
+  // How the run ended. THE ARM IS THE OUTCOME.
+  oneof outcome {
+    // Every check run finished and passed.
+    PullRequestChecksPassed passed = 2;
+    // At least one check run finished without passing.
+    PullRequestChecksFailed failed = 3;
+  }
+}
+
+// The run passed.
+message PullRequestChecksPassed {
+  // How many check runs it counted, gate checks excluded.
+  uint32 check_count = 1;
+}
+
+// The run failed.
+message PullRequestChecksFailed {
+  // Each check run that finished without passing when the outcome was read,
+  // by name. Runs still in progress then are neither here nor told later.
+  repeated PullRequestActivityCheckFinished failed_checks = 1;
+}
+
+// A check run that finished: its name and its result, and nothing else.
+message PullRequestActivityCheckFinished {
+  // The check run's name as GitHub shows it (`test (ubuntu-latest)`).
+  string name = 1;
+  // How it finished.
+  PullRequestCheckConclusion conclusion = 2;
+}
+
+// How a check run finished. THE ARM IS THE CONCLUSION. A set wrapper whose
+// oneof is unassigned is a conclusion this schema revision does not name.
+message PullRequestCheckConclusion {
+  oneof conclusion {
+    // Passed.
+    PullRequestCheckConclusionSuccess success = 1;
+    // Failed.
+    PullRequestCheckConclusionFailure failure = 2;
+    // Cancelled before it finished.
+    PullRequestCheckConclusionCancelled cancelled = 3;
+    // Ran out of time.
+    PullRequestCheckConclusionTimedOut timed_out = 4;
+    // Skipped.
+    PullRequestCheckConclusionSkipped skipped = 5;
+    // Finished with neither a pass nor a failure.
+    PullRequestCheckConclusionNeutral neutral = 6;
+    // Waits on a person to act before it can pass.
+    PullRequestCheckConclusionActionRequired action_required = 7;
+  }
+}
+
+// Passed. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionSuccess {}
+
+// Failed. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionFailure {}
+
+// Cancelled. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionCancelled {}
+
+// Timed out. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionTimedOut {}
+
+// Skipped. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionSkipped {}
+
+// Neutral. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionNeutral {}
+
+// Action required. DELIBERATELY EMPTY: the arm is the conclusion.
+message PullRequestCheckConclusionActionRequired {}
+
+// ---- Merge queue: the pull request's way through its base branch's GitHub merge queue ----
+
+// The pull request joined the merge queue, told from GitHub's
+// `AddedToMergeQueueEvent` timeline event. Each joining is its own event, so
+// a pull request removed and queued again is told joining twice.
+message PullRequestActivityMergeQueueEntered {
+  // Who queued it. UNSET when GitHub names no actor. Its `association` is
+  // UNSPECIFIED: the timeline names only the login.
+  optional PullRequestActivityAuthor actor = 1;
+  // Where it stood when the Watcher read it. UNSET when it had already left
+  // the queue by the read that told the joining, which `merge_queue_removed`
+  // or `state_changed` in the same notice then tells.
+  optional PullRequestMergeQueuePosition position = 2;
+  // When it was queued.
+  google.protobuf.Timestamp entered_at = 3;
+}
+
+// The pull request's place in the queue changed between two reads.
+message PullRequestActivityMergeQueueMoved {
+  // Where it stood when last told.
+  PullRequestMergeQueuePosition from = 1;
+  // Where it stands now.
+  PullRequestMergeQueuePosition to = 2;
+}
+
+// The pull request's queue entry changed state between two reads.
+message PullRequestActivityMergeQueueEntryStateChanged {
+  // The state it moved to.
+  PullRequestMergeQueueEntryState state = 1;
+}
+
+// The pull request was removed from the queue without merging, told from
+// GitHub's `RemovedFromMergeQueueEvent` timeline event.
+message PullRequestActivityMergeQueueRemoved {
+  // Who removed it. UNSET when GitHub names no actor, as when the queue
+  // removes it itself. Its `association` is UNSPECIFIED: the timeline names
+  // only the login.
+  optional PullRequestActivityAuthor actor = 1;
+  // GitHub's reason, verbatim (for example that the merge group's checks
+  // failed). UNSET when GitHub gives none.
+  optional string reason = 2;
+  // When it was removed.
+  google.protobuf.Timestamp removed_at = 3;
+}
+
+// How far a queued pull request is from merging. Derived from the order of
+// the queue's entries, never from GitHub's own `position` number, whose base
+// GitHub does not document.
+message PullRequestMergeQueuePosition {
+  // How many entries are ahead of it: 0 is the head of the queue, the entry
+  // merged next.
+  uint32 entries_ahead = 1;
+  // How many entries the queue holds, this one included.
+  uint32 entries_total = 2;
+}
+
+// What a merge queue entry is doing, as GitHub's `MergeQueueEntryState`
+// names it. THE ARM IS THE STATE. A set wrapper whose oneof is unassigned is
+// a state this schema revision does not name.
+message PullRequestMergeQueueEntryState {
+  oneof state {
+    // Waiting its turn.
+    PullRequestMergeQueueEntryStateQueued queued = 1;
+    // Its merge group's checks are running.
+    PullRequestMergeQueueEntryStateAwaitingChecks awaiting_checks = 2;
+    // Its checks passed; the queue will merge it.
+    PullRequestMergeQueueEntryStateMergeable mergeable = 3;
+    // It cannot be merged; the queue will remove it.
+    PullRequestMergeQueueEntryStateUnmergeable unmergeable = 4;
+    // Locked by the queue while it merges.
+    PullRequestMergeQueueEntryStateLocked locked = 5;
+  }
+}
+
+// Waiting. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestMergeQueueEntryStateQueued {}
+// Checks running. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestMergeQueueEntryStateAwaitingChecks {}
+// Will merge. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestMergeQueueEntryStateMergeable {}
+// Will be removed. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestMergeQueueEntryStateUnmergeable {}
+// Locked. DELIBERATELY EMPTY: the arm is the state.
+message PullRequestMergeQueueEntryStateLocked {}

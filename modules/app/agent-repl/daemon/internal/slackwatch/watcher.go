@@ -3,23 +3,23 @@
 //
 // A SUBSCRIBED THREAD IS FOLLOWED BY ONE WORKER, for as long as its
 // subscription stands, through the user's `gns` (gnsclient), by the source
-// the subscription chose when it was made (wsm.SlackThreadSource): the
+// the subscription chose when it was made (watcherstore.SlackThreadSource): the
 // channel's echo pipe, streamed in bounded windows, when GNS keeps one, and
 // otherwise a poll of the thread every ThreadPollEvery. GNS keeps no echo
 // pipe for a direct message, which its bot is no member of, and offers no
 // other stream of one, so a direct message's thread is polled. Every message
 // the worker reads is stored as pending with the cursor, in one transaction
-// (wsm.RecordSlackThreadMessages). The workspace's own posts are dropped
+// (watcherstore.RecordSlackThreadMessages). The workspace's own posts are dropped
 // there, by their nonce.
 //
 // PENDING MESSAGES ARE TOLD AS ONE DIGEST once the thread has been quiet
 // (DueAt): the short quiet period when any is urgent (Urgent), the long one
 // otherwise, and never later than the cap from the oldest. The digest is a
-// prompt of origin PROMPT_ORIGIN_SLACK_THREAD_NOTICE (digest.go).
+// Slack-thread notice the daemon submits (digest.go).
 //
-// ONLY THE SERVING DAEMON STREAMS AND TELLS (intakegate): during a handover
-// the incumbent stops at its next window and the successor resumes from the
-// durable cursor.
+// ONE WATCHER STREAMS AND TELLS: the Watcher service is one process, which a
+// daemon restart or handover never stops; a restart of its own resumes every
+// thread from the durable cursor.
 package slackwatch
 
 import (
@@ -29,32 +29,22 @@ import (
 	"sync"
 	"time"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
-
-	"agent-repld/internal/briefprompt"
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
-	"agent-repld/internal/intakegate"
-	"agent-repld/internal/merge"
-	"agent-repld/internal/prompthandler"
-	"agent-repld/internal/untoldnotice"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
 )
 
 // The operations this package records under.
 const (
-	opStream    = "daemon.slackwatch.stream"
-	opNotice    = "daemon.slackwatch.notice"
-	opGate      = "daemon.slackwatch.gate"
-	opVerb      = "daemon.slackwatch.verb"
-	opReactions = "daemon.slackwatch.reactions"
+	opStream    = "watcher.slackwatch.stream"
+	opNotice    = "watcher.slackwatch.notice"
+	opVerb      = "watcher.slackwatch.verb"
+	opReactions = "watcher.slackwatch.reactions"
 )
-
-// Origin is every digest's prompt origin.
-const Origin = conversationv1.PromptOrigin_PROMPT_ORIGIN_SLACK_THREAD_NOTICE
 
 // StreamWindow is how long one `gns pipe read --follow` runs before the
 // worker ends it and starts the next from the durable cursor. It is a
@@ -64,7 +54,7 @@ const Origin = conversationv1.PromptOrigin_PROMPT_ORIGIN_SLACK_THREAD_NOTICE
 const StreamWindow = 30 * time.Second
 
 // ThreadPollEvery is the gap between polls of a thread no echo pipe carries
-// (wsm.SlackThreadSourceThreadPoll). It is a cadence, not a bound: how late
+// (watcherstore.SlackThreadSourceThreadPoll). It is a cadence, not a bound: how late
 // a message in such a thread may be read. A third of LowQuiet keeps a
 // message's added delay well inside the quiet period its digest waits out
 // anyway. Measured 2026-11-24: `gns slack thread --all --oldest` of a direct
@@ -76,58 +66,51 @@ const ThreadPollEvery = 15 * time.Second
 // next, so a `gns` that fails at once is not run in a tight loop: one window.
 const FailureBackoff = StreamWindow
 
-// Store is the part of the state client the watcher uses (wsm,
+// Store is the part of the Watcher's state the watcher uses (watcherstore,
 // slackthreads.go and slackreactions.go).
 type Store interface {
-	SubscribeSlackThread(ctx context.Context, sub wsm.SlackThreadSubscription) (wsm.SlackThreadMode, bool, error)
-	SetSlackThreadMode(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey, mode wsm.SlackThreadMode, resetPosts bool) (wsm.SlackThreadMode, error)
-	UnsubscribeSlackThread(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey) (bool, error)
-	SlackThreadSubscriptions(ctx context.Context) ([]wsm.SlackThreadSubscription, error)
-	WorkspaceSlackThreadSubscriptions(ctx context.Context, subscriber ids.WorkspaceID) ([]wsm.SlackThreadSubscription, error)
-	ReserveSlackThreadPost(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey, nonce string, at time.Time) error
-	RecordSlackThreadPost(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey, nonce, ts string, counted bool) (int, error)
-	SlackThreadPostNonces(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey) ([]string, error)
-	RecordSlackThreadMessages(ctx context.Context, r wsm.SlackThreadRead) ([]wsm.SlackThreadMessage, error)
-	RecordSlackThreadStreamFailure(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey, at time.Time, detail string) (bool, error)
-	SlackThreadPending(ctx context.Context, subscriber ids.WorkspaceID, thread wsm.SlackThreadKey) ([]wsm.SlackThreadMessage, error)
-	RecordSlackThreadDigest(ctx context.Context, d wsm.SlackThreadDigest) error
-	SlackReactionSettings(ctx context.Context) (wsm.SlackReactionSettings, error)
-	MarkSlackReactionFired(ctx context.Context, t wsm.SlackReactionTrigger, at time.Time) (bool, error)
-	RecordSlackReactionBaseline(ctx context.Context, standing []wsm.SlackReactionTrigger, at time.Time) error
+	SubscribeSlackThread(ctx context.Context, sub watcherstore.SlackThreadSubscription) (watcherstore.SlackThreadMode, bool, error)
+	SetSlackThreadMode(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey, mode watcherstore.SlackThreadMode, resetPosts bool) (watcherstore.SlackThreadMode, error)
+	UnsubscribeSlackThread(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey) (bool, error)
+	SlackThreadSubscriptions(ctx context.Context) ([]watcherstore.SlackThreadSubscription, error)
+	WorkspaceSlackThreadSubscriptions(ctx context.Context, subscriber ids.WorkspaceID) ([]watcherstore.SlackThreadSubscription, error)
+	ReserveSlackThreadPost(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey, nonce string, at time.Time) error
+	RecordSlackThreadPost(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey, nonce, ts string, counted bool) (int, error)
+	SlackThreadPostNonces(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey) ([]string, error)
+	RecordSlackThreadMessages(ctx context.Context, r watcherstore.SlackThreadRead) ([]watcherstore.SlackThreadMessage, error)
+	RecordSlackThreadStreamFailure(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey, at time.Time, detail string) (bool, error)
+	SlackThreadPending(ctx context.Context, subscriber ids.WorkspaceID, thread watcherstore.SlackThreadKey) ([]watcherstore.SlackThreadMessage, error)
+	RecordSlackThreadDigest(ctx context.Context, d watcherstore.SlackThreadDigest) error
+	SlackReactionSettings(ctx context.Context) (watcherstore.SlackReactionSettings, error)
+	MarkSlackReactionFired(ctx context.Context, t watcherstore.SlackReactionTrigger, at time.Time) (bool, error)
+	RecordSlackReactionBaseline(ctx context.Context, standing []watcherstore.SlackReactionTrigger, at time.Time) error
 	RecordSlackReactionSearch(ctx context.Context, at time.Time) error
 }
 
-// LinksPublisher republishes a workspace's links to every view of them
-// (workspace.Verbs.RepublishLinks).
+// LinksPublisher republishes a workspace's links to every view of them (the
+// daemon's ReportLinksChanged).
 type LinksPublisher interface {
 	RepublishLinks(ctx context.Context, ws ids.WorkspaceID) error
 }
 
-// Deps are the watcher's collaborators: everything but the prompt handler,
-// which is handed to Run.
+// Deps are the watcher's collaborators.
 type Deps struct {
 	Store Store
 	GNS   gnsclient.Client
-	// Holds retires a digest a newer one supersedes.
-	Holds untoldnotice.Holds
+	// Host is the daemon's host service: every digest is submitted through
+	// it, and a newer digest supersedes an untold one through it.
+	Host watcherhost.Host
 	// Briefs loads and splices a brief at use time.
-	Briefs merge.BriefLoader
-	// MintKey mints an idempotency key for one submission.
-	MintKey func(prefix string) (string, error)
+	Briefs watcherhost.BriefLoader
 	// NewNonce mints a post's nonce.
 	NewNonce func() (string, error)
-	// Serves reports whether this daemon serves (rollout.Controller's
-	// ServesIntake): only the serving daemon streams, tells and polls.
-	Serves func() bool
 	// Intakes creates a fired reaction's intake workspace (reactions.go).
 	Intakes IntakeCreator
 	// Links republishes a workspace's links whenever one of its thread
 	// subscriptions starts or ends, so the summary's menu draws a Slack
 	// link's "subscribed" badge exactly while the subscription stands.
 	Links LinksPublisher
-	// Notices measures every digest told (briefprompt.Composer.Meter).
-	Notices briefprompt.Meter
-	Clock   clock.Clock
+	Clock clock.Clock
 	// Log is the global logger: a thread is no one workspace's.
 	Log dlog.Logger
 }
@@ -135,7 +118,6 @@ type Deps struct {
 // Watcher follows every subscribed thread and runs the reaction initiator.
 type Watcher struct {
 	deps Deps
-	gate *intakegate.Gate
 
 	mu sync.Mutex
 	// life is Run's context, nil before Run; a worker started by a verb runs
@@ -158,10 +140,10 @@ type Watcher struct {
 // subKey names one subscription.
 type subKey struct {
 	ws     ids.WorkspaceID
-	thread wsm.SlackThreadKey
+	thread watcherstore.SlackThreadKey
 }
 
-func keyOf(sub wsm.SlackThreadSubscription) subKey {
+func keyOf(sub watcherstore.SlackThreadSubscription) subKey {
 	return subKey{ws: sub.Subscriber, thread: sub.Thread}
 }
 
@@ -171,17 +153,17 @@ func (k subKey) fields() dlog.Context {
 
 // New builds the watcher, refusing a missing collaborator.
 func New(deps Deps) (*Watcher, error) {
-	if deps.Store == nil || deps.GNS == nil || deps.Holds == nil || deps.Briefs == nil || deps.MintKey == nil || deps.NewNonce == nil ||
-		deps.Serves == nil || deps.Intakes == nil || deps.Links == nil || deps.Notices == nil || deps.Clock == nil || deps.Log == nil {
+	if deps.Store == nil || deps.GNS == nil || deps.Host == nil || deps.Briefs == nil || deps.NewNonce == nil ||
+		deps.Intakes == nil || deps.Links == nil || deps.Clock == nil || deps.Log == nil {
 		return nil, errors.New("slackwatch: every collaborator is required")
 	}
-	return &Watcher{deps: deps, gate: intakegate.NewFor(deps.Serves, deps.Log, opGate, "the Slack streams and polls"),
+	return &Watcher{deps: deps,
 		workers: map[subKey]context.CancelFunc{}, due: map[subKey]time.Time{}, wake: make(chan struct{}, 1)}, nil
 }
 
 // Run streams every subscribed thread, tells every digest when it is due,
 // and polls the reaction initiator, until ctx ends.
-func (w *Watcher) Run(ctx context.Context, prompts prompthandler.Submitter) {
+func (w *Watcher) Run(ctx context.Context) {
 	w.mu.Lock()
 	w.life = ctx
 	w.mu.Unlock()
@@ -217,7 +199,7 @@ func (w *Watcher) Run(ctx context.Context, prompts prompthandler.Submitter) {
 		case <-w.wake:
 		case <-timer:
 		}
-		w.FlushDue(ctx, prompts)
+		w.FlushDue(ctx)
 	}
 }
 
@@ -300,16 +282,12 @@ func (w *Watcher) work(ctx context.Context, key subKey) {
 			w.deps.Log.Debug(opStream, "the subscription ended; its worker stops", key.fields())
 			return
 		}
-		if !w.gate.Admits() {
-			w.wait(ctx, StreamWindow)
-			continue
-		}
 		if err := w.FollowOnce(ctx, sub); err != nil {
 			w.recordStreamFailure(ctx, key, err)
 			w.wait(ctx, FailureBackoff)
 			continue
 		}
-		if sub.Source == wsm.SlackThreadSourceThreadPoll {
+		if sub.Source == watcherstore.SlackThreadSourceThreadPoll {
 			w.wait(ctx, ThreadPollEvery)
 		}
 	}
@@ -317,11 +295,11 @@ func (w *Watcher) work(ctx context.Context, key subKey) {
 
 // FollowOnce follows SUB's thread once by its source: one window of its
 // channel's echo pipe, or one poll of the thread.
-func (w *Watcher) FollowOnce(ctx context.Context, sub wsm.SlackThreadSubscription) error {
+func (w *Watcher) FollowOnce(ctx context.Context, sub watcherstore.SlackThreadSubscription) error {
 	switch sub.Source {
-	case wsm.SlackThreadSourceEchoPipe:
+	case watcherstore.SlackThreadSourceEchoPipe:
 		return w.StreamOnce(ctx, sub)
-	case wsm.SlackThreadSourceThreadPoll:
+	case watcherstore.SlackThreadSourceThreadPoll:
 		return w.PollOnce(ctx, sub)
 	}
 	// The store refuses to keep or read any other source.
@@ -337,17 +315,17 @@ func (w *Watcher) wait(ctx context.Context, d time.Duration) {
 }
 
 // lookup reads KEY's subscription, false when it no longer stands.
-func (w *Watcher) lookup(ctx context.Context, key subKey) (wsm.SlackThreadSubscription, bool, error) {
+func (w *Watcher) lookup(ctx context.Context, key subKey) (watcherstore.SlackThreadSubscription, bool, error) {
 	subs, err := w.deps.Store.WorkspaceSlackThreadSubscriptions(ctx, key.ws)
 	if err != nil {
-		return wsm.SlackThreadSubscription{}, false, err
+		return watcherstore.SlackThreadSubscription{}, false, err
 	}
 	for _, sub := range subs {
 		if sub.Thread == key.thread {
 			return sub, true, nil
 		}
 	}
-	return wsm.SlackThreadSubscription{}, false, nil
+	return watcherstore.SlackThreadSubscription{}, false, nil
 }
 
 // login answers the GNS username, reading it once and again after a failure.
@@ -368,7 +346,7 @@ func (w *Watcher) login(ctx context.Context) (string, error) {
 // StreamOnce streams SUB's thread for one window, storing every message it
 // reads as it arrives, and the window's last cursor at its end. A failure is
 // the window's: the messages it read before failing are stored.
-func (w *Watcher) StreamOnce(ctx context.Context, sub wsm.SlackThreadSubscription) error {
+func (w *Watcher) StreamOnce(ctx context.Context, sub watcherstore.SlackThreadSubscription) error {
 	username, err := w.login(ctx)
 	if err != nil {
 		return fmt.Errorf("read the gns login: %w", err)
@@ -393,7 +371,7 @@ func (w *Watcher) StreamOnce(ctx context.Context, sub wsm.SlackThreadSubscriptio
 // PollOnce reads every message of SUB's thread later than its timestamp
 // cursor, storing them with the latest one's timestamp as the cursor. A poll
 // that reads nothing writes nothing, unless it ends a failing stretch.
-func (w *Watcher) PollOnce(ctx context.Context, sub wsm.SlackThreadSubscription) error {
+func (w *Watcher) PollOnce(ctx context.Context, sub watcherstore.SlackThreadSubscription) error {
 	msgs, err := w.deps.GNS.ThreadAfter(ctx, sub.Thread.Channel, sub.Thread.ThreadTS, sub.CursorTS)
 	if ctx.Err() != nil {
 		return nil
@@ -425,9 +403,9 @@ type incoming struct {
 // new.
 func (w *Watcher) ingest(ctx context.Context, key subKey, msgs []incoming, cursor int64, cursorTS string) {
 	now := w.deps.Clock.Now()
-	r := wsm.SlackThreadRead{Subscriber: key.ws, Thread: key.thread, Cursor: cursor, CursorTS: cursorTS, At: now}
+	r := watcherstore.SlackThreadRead{Subscriber: key.ws, Thread: key.thread, Cursor: cursor, CursorTS: cursorTS, At: now}
 	for _, m := range msgs {
-		r.Messages = append(r.Messages, wsm.SlackThreadMessage{TS: m.TS, Author: m.Author, Text: m.Text, Urgent: Urgent(m.Text), ReceivedAt: now})
+		r.Messages = append(r.Messages, watcherstore.SlackThreadMessage{TS: m.TS, Author: m.Author, Text: m.Text, Urgent: Urgent(m.Text), ReceivedAt: now})
 	}
 	stored, err := w.deps.Store.RecordSlackThreadMessages(ctx, r)
 	if err != nil {
@@ -481,10 +459,7 @@ func (w *Watcher) schedule(key subKey, at time.Time) {
 }
 
 // FlushDue tells every digest owed by now.
-func (w *Watcher) FlushDue(ctx context.Context, prompts prompthandler.Submitter) {
-	if !w.gate.Admits() {
-		return
-	}
+func (w *Watcher) FlushDue(ctx context.Context) {
 	now := w.deps.Clock.Now()
 	var owed []subKey
 	w.mu.Lock()
@@ -499,7 +474,7 @@ func (w *Watcher) FlushDue(ctx context.Context, prompts prompthandler.Submitter)
 		if ctx.Err() != nil {
 			return
 		}
-		if !w.deliver(ctx, prompts, key) {
+		if !w.deliver(ctx, key) {
 			w.schedule(key, now.Add(LowQuiet))
 		}
 	}

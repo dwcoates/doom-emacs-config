@@ -1,0 +1,49 @@
+// endpoint_list_slack_thread_subscriptions.proto —
+// ListSlackThreadSubscriptions: the Slack threads one workspace follows, or
+// every workspace's.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/slack_thread.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The Slack threads one workspace follows, or every subscription.
+message ListSlackThreadSubscriptionsRequest {
+  // The subscriber whose follows are listed, by the id the daemon resolved.
+  // UNSET lists every workspace's.
+  optional Workspace subscriber = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message ListSlackThreadSubscriptionsResponse {
+  oneof result {
+    ListSlackThreadSubscriptionsSuccess success = 1;
+    ListSlackThreadSubscriptionsError error = 2;
+  }
+}
+
+// The request was served.
+message ListSlackThreadSubscriptionsSuccess {
+  // Every subscription asked for, by subscriber, then channel, then thread.
+  repeated SlackThreadSubscription subscriptions = 1;
+}
+
+message ListSlackThreadSubscriptionsError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    ListSlackThreadSubscriptionsUnknownSubscriber unknown_subscriber = 1;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message ListSlackThreadSubscriptionsUnknownSubscriber {}

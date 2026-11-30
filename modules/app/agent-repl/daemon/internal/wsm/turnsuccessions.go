@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable record of a PROMPT MOVING FROM ONE TURN TO ANOTHER.
@@ -118,7 +119,7 @@ func validateSuccession(m TurnSuccession) error {
 func insertSuccession(ctx context.Context, tx *sql.Tx, m TurnSuccession) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO turn_successions (turn_id, kind, successor_id, workspace_id, at) VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(turn_id, kind) DO NOTHING`, m.Turn, string(m.Kind), m.Successor, m.Workspace, nanos(m.At))
+		 ON CONFLICT(turn_id, kind) DO NOTHING`, m.Turn, string(m.Kind), m.Successor, m.Workspace, sqlrows.Nanos(m.At))
 	if err != nil {
 		return err
 	}

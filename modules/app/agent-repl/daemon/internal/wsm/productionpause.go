@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE PRODUCTION PAUSE (agentrepl.v1.UpdateProductionPause). A repository's
@@ -82,7 +83,7 @@ var ErrProductionNotPaused = errors.New("wsm: the repository's production checks
 // paused are refused (ErrProductionPaused) and nothing changes.
 func (s *store) PauseProduction(ctx context.Context, repo RepoKey, at time.Time) ([]ProductionCheck, error) {
 	const op = "daemon.wsm.pause_production"
-	fields := dlog.Context{"repo": string(repo), "at": nanos(at)}
+	fields := dlog.Context{"repo": string(repo), "at": sqlrows.Nanos(at)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return nil, err
@@ -97,7 +98,7 @@ func (s *store) PauseProduction(ctx context.Context, repo RepoKey, at time.Time)
 		if pausedAt.Valid {
 			return ErrProductionPaused
 		}
-		dropped, err = listRows(ctx, tx,
+		dropped, err = sqlrows.ListRows(ctx, tx,
 			`SELECT `+productionCheckColumns+` FROM production_checks WHERE repo_key = ? AND decided_at IS NULL ORDER BY span_until`, scanProductionCheck, string(key))
 		if err != nil {
 			return err
@@ -107,13 +108,13 @@ func (s *store) PauseProduction(ctx context.Context, repo RepoKey, at time.Time)
 		}
 		var through sql.NullInt64
 		if len(dropped) > 0 {
-			through = sql.NullInt64{Int64: nanos(dropped[len(dropped)-1].Until), Valid: true}
+			through = sql.NullInt64{Int64: sqlrows.Nanos(dropped[len(dropped)-1].Until), Valid: true}
 		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO production_pauses (repo_key, paused_at, skipped_through) VALUES (?, ?, ?)
 			 ON CONFLICT(repo_key) DO UPDATE SET paused_at = excluded.paused_at,
 			   skipped_through = MAX(COALESCE(production_pauses.skipped_through, 0), COALESCE(excluded.skipped_through, 0))`,
-			string(key), nanos(at), through)
+			string(key), sqlrows.Nanos(at), through)
 		return err
 	})
 	if err != nil {
@@ -127,18 +128,18 @@ func (s *store) PauseProduction(ctx context.Context, repo RepoKey, at time.Time)
 // (ErrProductionNotPaused).
 func (s *store) ResumeProduction(ctx context.Context, repo RepoKey, at time.Time) error {
 	const op = "daemon.wsm.resume_production"
-	fields := dlog.Context{"repo": string(repo), "at": nanos(at)}
+	fields := dlog.Context{"repo": string(repo), "at": sqlrows.Nanos(at)}
 	key, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`UPDATE production_pauses SET paused_at = NULL, resumed_at = ? WHERE repo_key = ? AND paused_at IS NOT NULL`, nanos(at), string(key))
+			`UPDATE production_pauses SET paused_at = NULL, resumed_at = ? WHERE repo_key = ? AND paused_at IS NOT NULL`, sqlrows.Nanos(at), string(key))
 		if err != nil {
 			return err
 		}
-		touched, err := touchedRow(res)
+		touched, err := sqlrows.TouchedRow(res)
 		if err != nil {
 			return err
 		}
@@ -169,7 +170,7 @@ func (s *store) ProductionPauseOf(ctx context.Context, repo RepoKey) (Production
 			return err
 		}
 		if pausedAt.Valid {
-			out = ProductionPause{Paused: true, Since: fromNanos(pausedAt.Int64)}
+			out = ProductionPause{Paused: true, Since: sqlrows.FromNanos(pausedAt.Int64)}
 		}
 		return nil
 	})
@@ -192,6 +193,6 @@ func productionPauseIn(ctx context.Context, tx *sql.Tx, key RepoKey) (pausedAt, 
 // skipped for a pause, so the next span starts there.
 func skipProductionSpanIn(ctx context.Context, tx *sql.Tx, key RepoKey, until time.Time) error {
 	_, err := tx.ExecContext(ctx,
-		`UPDATE production_pauses SET skipped_through = MAX(COALESCE(skipped_through, 0), ?) WHERE repo_key = ?`, nanos(until), string(key))
+		`UPDATE production_pauses SET skipped_through = MAX(COALESCE(skipped_through, 0), ?) WHERE repo_key = ?`, sqlrows.Nanos(until), string(key))
 	return err
 }

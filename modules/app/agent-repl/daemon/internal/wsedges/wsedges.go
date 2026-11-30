@@ -258,14 +258,23 @@ func (d reportingDB) RestoreParent(ctx context.Context, change wsm.ParentChange)
 }
 
 func (d reportingDB) SetWorkspaceLink(ctx context.Context, id wsm.WorkspaceID, set wsm.LinkSet) ([]wsm.WorkspaceLink, error) {
+	// A PULL REQUEST NEWLY OWNED is the edge: an owned link stored again, or
+	// relabeled, while its workspace already owns it is none. The store is
+	// the one writer of ownership, so the read before the write sees every
+	// ownership an earlier write recorded.
+	newlyOwned := false
+	if set.Owned && set.PullRequest != nil {
+		owner, found, err := d.DB.PullRequestOwnerOf(ctx, *set.PullRequest)
+		if err != nil {
+			return nil, err
+		}
+		newlyOwned = !found || owner.Closed || owner.Workspace != id
+	}
 	links, err := d.DB.SetWorkspaceLink(ctx, id, set)
 	if err != nil {
 		return nil, err
 	}
-	if set.Owned && set.Subscribe != nil {
-		if set.PullRequest == nil {
-			panic(fmt.Sprintf("wsedges: workspace %s stored an owned link %q taking a pull-request subscription without naming the pull request", id, set.URL))
-		}
+	if newlyOwned {
 		d.hub.PullRequestOwned(id, *set.PullRequest)
 	}
 	return links, nil

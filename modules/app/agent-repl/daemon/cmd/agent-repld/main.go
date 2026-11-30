@@ -33,6 +33,7 @@ import (
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/testsclient"
+	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wsm"
 	"agent-repld/internal/zettelclient"
@@ -114,6 +115,10 @@ type options struct {
 	// This flag BEATS $AGENT_REPL_PERSISTENT_WIFI_SOCKET, which in turn beats
 	// the default.
 	wifiSocket string
+	// watcherSocket is the Watcher service's unix socket, which every
+	// GitHub and Slack verb passes through. This flag BEATS
+	// $AGENT_REPL_WATCHER_SOCKET, which in turn beats the default.
+	watcherSocket string
 	// promptsDir is the prompts/ directory the briefs are read from at use
 	// time.
 	promptsDir string
@@ -235,6 +240,11 @@ const defaultTestsSocket = "~/.cache/agent-repl/sock/tests.sock"
 // default.
 const defaultWifiSocket = "~/.cache/agent-repl/sock/persistent-wifi.sock"
 
+// defaultWatcherSocket is the Watcher service's socket when neither the flag
+// nor the environment (watcherrpc.EnvSocket) names one: the service's own
+// default.
+const defaultWatcherSocket = "~/.cache/agent-repl/sock/watcher.sock"
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == audiooutput.Verb {
 		// THE VERB STARTS NOTHING: it prints the default audio output once.
@@ -354,6 +364,7 @@ func newFlagSets(program string, opts *options) (config, boot *flag.FlagSet) {
 	config.StringVar(&opts.launcherSocket, "launcher-socket", "", "launcher unix socket, overriding $"+desktopnotify.EnvLauncherSocket)
 	config.StringVar(&opts.testsSocket, "tests-socket", "", "test service unix socket, overriding $"+testsclient.EnvSocket)
 	config.StringVar(&opts.wifiSocket, "wifi-socket", "", "persistent-wifi service unix socket, overriding $"+wifirpc.EnvSocket)
+	config.StringVar(&opts.watcherSocket, "watcher-socket", "", "Watcher service unix socket, overriding $"+watcherrpc.EnvSocket)
 	config.StringVar(&opts.promptsDir, "prompts-dir", "", "prompts directory the briefs are read from")
 	config.StringVar(&opts.multiRepoConfigDir, "multi-repo-config-dir", "", "account config root for workspaces under the multi-repo root")
 	config.StringVar(&opts.defaultConfigDir, "default-config-dir", "", "account config root for every other workspace")
@@ -428,6 +439,11 @@ func parseFlags(program string, args []string) (options, error) {
 		return options{}, err
 	}
 	opts.wifiSocket = wifiSocket
+	watcherSocket, err := resolveSocket("watcher", opts.watcherSocket, os.Getenv(watcherrpc.EnvSocket), defaultWatcherSocket, os.UserHomeDir)
+	if err != nil {
+		return options{}, err
+	}
+	opts.watcherSocket = watcherSocket
 	retention, err := resolveFeedTailRetention(opts.feedTailRetention, os.Getenv(envFeedTailRetention))
 	if err != nil {
 		return options{}, err

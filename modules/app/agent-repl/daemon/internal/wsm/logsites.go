@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE LOG SITES THAT FIRED, PER DEPLOY (logging-contract.md "Log sites",
@@ -188,7 +189,7 @@ func logSiteInstants(ctx context.Context, q interface {
 		if err := rows.Scan(&at); err != nil {
 			return nil, err
 		}
-		out = append(out, fromNanos(at))
+		out = append(out, sqlrows.FromNanos(at))
 	}
 	return out, rows.Err()
 }
@@ -209,10 +210,10 @@ func (s *store) RecordLogSiteMark(ctx context.Context, now func() time.Time) (ti
 // recordLogSiteMark records AT as a mark inside TX, which took AT itself.
 // Two marks at one instant are one.
 func recordLogSiteMark(ctx context.Context, tx *sql.Tx, at time.Time) error {
-	if at.IsZero() || nanos(at) <= 0 {
+	if at.IsZero() || sqlrows.Nanos(at) <= 0 {
 		return fmt.Errorf("wsm: a log site mark at %v is not after the epoch", at)
 	}
-	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_site_marks (at) VALUES (?)`, nanos(at))
+	_, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO log_site_marks (at) VALUES (?)`, sqlrows.Nanos(at))
 	return err
 }
 
@@ -235,17 +236,17 @@ const (
 func (s *store) LogSiteEdgeAt(ctx context.Context, at time.Time) (LogSiteEdge, error) {
 	const op = "daemon.wsm.log_site_edge_at"
 	out := LogSiteEdgeNone
-	err := s.read(ctx, op, dlog.Context{"at": nanos(at)}, func(ctx context.Context) error {
+	err := s.read(ctx, op, dlog.Context{"at": sqlrows.Nanos(at)}, func(ctx context.Context) error {
 		out = LogSiteEdgeNone
 		var n int
-		if err := s.q(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM log_site_deploys WHERE started_at = ?`, nanos(at)).Scan(&n); err != nil {
+		if err := s.q(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM log_site_deploys WHERE started_at = ?`, sqlrows.Nanos(at)).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {
 			out = LogSiteEdgeDeploy
 			return nil
 		}
-		if err := s.q(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM log_site_marks WHERE at = ?`, nanos(at)).Scan(&n); err != nil {
+		if err := s.q(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM log_site_marks WHERE at = ?`, sqlrows.Nanos(at)).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {
@@ -282,10 +283,10 @@ func (s *store) RecordLogSiteDeploy(ctx context.Context, now func() time.Time) (
 		if err := tx.QueryRowContext(ctx, `SELECT MAX(started_at) FROM log_site_deploys`).Scan(&latest); err != nil {
 			return err
 		}
-		if nanos(at) <= latest {
-			return fmt.Errorf("wsm: a deploy beginning at %s is not after the latest one, at %s", at, fromNanos(latest))
+		if sqlrows.Nanos(at) <= latest {
+			return fmt.Errorf("wsm: a deploy beginning at %s is not after the latest one, at %s", at, sqlrows.FromNanos(latest))
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO log_site_deploys (started_at) VALUES (?)`, nanos(at))
+		_, err := tx.ExecContext(ctx, `INSERT INTO log_site_deploys (started_at) VALUES (?)`, sqlrows.Nanos(at))
 		return err
 	})
 	return at, err
@@ -414,15 +415,15 @@ ON CONFLICT (deploy_at, site, level, hour) DO UPDATE SET
   sample_message   = CASE WHEN excluded.last_seen >= last_seen THEN excluded.sample_message ELSE sample_message END,
   sample_workspace = CASE WHEN excluded.last_seen >= last_seen THEN excluded.sample_workspace ELSE sample_workspace END,
   sample_context   = CASE WHEN excluded.last_seen >= last_seen THEN excluded.sample_context ELSE sample_context END`,
-				nanos(n.Deploy), n.Site, n.Level, nanos(n.Bucket), n.Runtime, n.Template, n.Operation, n.Count,
-				nanos(n.FirstSeen), nanos(n.LastSeen), n.SampleMessage, n.SampleWorkspace, n.SampleContext); err != nil {
+				sqlrows.Nanos(n.Deploy), n.Site, n.Level, sqlrows.Nanos(n.Bucket), n.Runtime, n.Template, n.Operation, n.Count,
+				sqlrows.Nanos(n.FirstSeen), sqlrows.Nanos(n.LastSeen), n.SampleMessage, n.SampleWorkspace, n.SampleContext); err != nil {
 				return err
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
 INSERT INTO log_site_cursors (file, path, offset, updated_at) VALUES (?, ?, ?, ?)
 ON CONFLICT (file) DO UPDATE SET path = excluded.path, offset = excluded.offset, updated_at = excluded.updated_at`,
-			c.File, c.Path, c.To, nanos(c.At))
+			c.File, c.Path, c.To, sqlrows.Nanos(c.At))
 		applied = err == nil
 		return err
 	})
@@ -470,7 +471,7 @@ func (s *store) LogSiteRows(ctx context.Context, from, to time.Time, levels []st
 	var out []LogSiteRow
 	err := s.read(ctx, op, fields, func(ctx context.Context) error {
 		out = nil
-		args := []any{nanos(from), nanos(to)}
+		args := []any{sqlrows.Nanos(from), sqlrows.Nanos(to)}
 		marks := make([]string, len(levels))
 		for i, l := range levels {
 			marks[i] = "?"
@@ -494,7 +495,7 @@ ORDER BY site, level, hour, deploy_at`, args...)
 				&firstSeen, &lastSeen, &r.SampleMessage, &r.SampleWorkspace, &r.SampleContext); err != nil {
 				return err
 			}
-			r.Deploy, r.Bucket, r.FirstSeen, r.LastSeen = fromNanos(deploy), fromNanos(hour), fromNanos(firstSeen), fromNanos(lastSeen)
+			r.Deploy, r.Bucket, r.FirstSeen, r.LastSeen = sqlrows.FromNanos(deploy), sqlrows.FromNanos(hour), sqlrows.FromNanos(firstSeen), sqlrows.FromNanos(lastSeen)
 			out = append(out, r)
 		}
 		return rows.Err()
@@ -515,7 +516,7 @@ func (s *store) OldestLogSiteHour(ctx context.Context) (time.Time, bool, error) 
 		if err := s.q(ctx).QueryRowContext(ctx, `SELECT MIN(hour) FROM log_site_tally`).Scan(&hour); err != nil {
 			return err
 		}
-		at, found = fromNanos(hour.Int64), hour.Valid
+		at, found = sqlrows.FromNanos(hour.Int64), hour.Valid
 		return nil
 	})
 	return at, found, err

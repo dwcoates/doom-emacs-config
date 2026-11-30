@@ -10,6 +10,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/sqlrows"
 )
 
 // REPOSITORY BLOCKS (owner ruling, 2026-11-09; agentrepl.v1
@@ -146,7 +147,7 @@ func repositoryBlockOrder(ctx context.Context, tx *sql.Tx, parent WorkspaceID) (
 	if err != nil {
 		return nil, err
 	}
-	stored, err := listRows(ctx, tx,
+	stored, err := sqlrows.ListRows(ctx, tx,
 		`SELECT parent_id, repo_id, place FROM repository_blocks WHERE parent_id = ?`, scanRepositoryBlock, parent)
 	if err != nil {
 		return nil, err
@@ -169,8 +170,8 @@ func RepositoryPlaces(repos []Repository) map[RepoID]int64 {
 }
 
 // listRepositoryBlocks loads every arranged block through Q, all-or-nothing.
-func listRepositoryBlocks(ctx context.Context, q querier) ([]RepositoryBlock, error) {
-	return listRows(ctx, q, `SELECT parent_id, repo_id, place FROM repository_blocks ORDER BY parent_id, place`, scanRepositoryBlock)
+func listRepositoryBlocks(ctx context.Context, q sqlrows.Querier) ([]RepositoryBlock, error) {
+	return sqlrows.ListRows(ctx, q, `SELECT parent_id, repo_id, place FROM repository_blocks ORDER BY parent_id, place`, scanRepositoryBlock)
 }
 
 // scanRepositoryBlock reads one RepositoryBlock from a row of its three

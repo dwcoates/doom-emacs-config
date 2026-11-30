@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // turnSet is a durable per-workspace SET OF TURNS the feed treats specially:
@@ -41,7 +42,7 @@ func (s *store) recordTurnSet(ctx context.Context, set turnSet, id WorkspaceID, 
 			return err
 		}
 	}
-	at := nanos(nowUTC())
+	at := sqlrows.Nanos(nowUTC())
 	insert := fmt.Sprintf(
 		`INSERT INTO %s (workspace_id, turn_id, %s) VALUES (?, ?, ?) ON CONFLICT(workspace_id, turn_id) DO NOTHING`,
 		set.table, set.atColumn)

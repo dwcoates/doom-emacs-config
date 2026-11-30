@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/prwatch"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/wsm"
 )
 
@@ -49,7 +49,7 @@ func (v *verbs) bindPullTarget(ctx context.Context, log dlog.Logger, record wsm.
 	// THE GITHUB NAME IS THE ORIGIN'S, never the checkout directory's: the
 	// two differ (the `doom` checkout's origin is `doom-emacs-config`), and a
 	// name read off the directory linked every `#n` to the wrong repository.
-	_, name, remote, onGithub, err := prwatch.OriginRepository(ctx, v.deps.Git, repo.Dir)
+	_, name, remote, onGithub, err := ghrefs.OriginRepository(ctx, v.deps.Git, repo.Dir)
 	if err != nil {
 		// THE READ FAILED (the git leaf recorded why at ERROR): the
 		// references link nowhere, and the registration goes on, since a

@@ -22,6 +22,7 @@ import (
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/proto/watcher/v1/watcherv1connect"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/briefprompt"
@@ -32,6 +33,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/imageorigin"
@@ -43,7 +45,6 @@ import (
 	"agent-repld/internal/pageheld"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
-	"agent-repld/internal/prwatch"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/resolve/feed"
 	"agent-repld/internal/resolve/footer"
@@ -91,14 +92,15 @@ type Deps struct {
 	HeldRollback promptqueue.HeldRollback
 	// Verbs backs every workspace, task, answer and link verb.
 	Verbs workspace.Verbs
-	// PullRequests backs the pull-request subscription and comment rpcs
-	// (prwatch.Watcher).
-	PullRequests PullRequests
-	// Slack backs the Slack-thread and Slack status rpcs (slackwatch.Watcher).
-	Slack SlackThreads
+	// Watcher backs every pull-request, merge-queue, workflow-run and Slack
+	// rpc, passed through to the Watcher service (watcherpass.Client).
+	Watcher Watcher
+	// WatcherHost is the host service the daemon serves the Watcher alone
+	// (watcherpass.Host), mounted beside the agent API.
+	WatcherHost watcherv1connect.WatcherHostHandler
 	// Remotes reads a workspace's `origin`, so `#<number>` names a pull
 	// request in its repository.
-	Remotes prwatch.RemoteReader
+	Remotes ghrefs.RemoteReader
 	// Retarget backs SetWorkspaceParent: the retarget and its notice to the
 	// workspace's session, as one operation.
 	Retarget retarget.Retargeter
@@ -652,8 +654,10 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("the workspace verbs")
 	case deps.Retarget == nil:
 		return nil, missing("the retarget operation")
-	case deps.Slack == nil:
-		return nil, missing("the Slack watcher")
+	case deps.Watcher == nil:
+		return nil, missing("the Watcher's passthrough")
+	case deps.WatcherHost == nil:
+		return nil, missing("the Watcher's host service")
 	case deps.Tests == nil:
 		return nil, missing("a test runner")
 	case deps.DeployConfig == nil:
@@ -845,6 +849,11 @@ func New(deps Deps) (Server, error) {
 	mux := http.NewServeMux()
 	path, handler := agentreplv1connect.NewAgentReplHandler(&requestLoggingServer{server: s})
 	mux.Handle(path, withWebhostCORS(handler))
+	// THE WATCHER'S HOST SERVICE rides the daemon's own address, which its
+	// socket holder keeps across a handover, so a host call queues for the
+	// daemon that accepts next.
+	hostPath, hostHandler := watcherv1connect.NewWatcherHostHandler(deps.WatcherHost)
+	mux.Handle(hostPath, hostHandler)
 	// The Connect routes and the image origin sit on their own longer
 	// prefixes, so http.ServeMux gives them precedence over the asset origin
 	// at "/".

@@ -30,6 +30,8 @@ const (
 	TestsLabel   = "com.agentrepl.tests"
 	// WifiLabel is the persistent-wifi service.
 	WifiLabel = "com.agentrepl.persistent-wifi"
+	// WatcherLabel is the Watcher service.
+	WatcherLabel = "com.agentrepl.watcher"
 	// LauncherLabel is the launcher's launchd agent.
 	LauncherLabel = "app.zettel.launcher"
 	// RetiredNotifierLabel is the launch agent the launcher replaced. Both
@@ -40,7 +42,7 @@ const (
 )
 
 // Standalone is a service no other service's restart moves, and that moves
-// none: zettel, the test service and the persistent-wifi service. Every one is built, installed, judged,
+// none: zettel, the test service, the persistent-wifi service and the Watcher service. Every one is built, installed, judged,
 // restarted, rolled back and kept current at boot by the same code, from its
 // entry in Standalones.
 type Standalone struct {
@@ -56,7 +58,7 @@ type Standalone struct {
 	// "restarted <Display>".
 	Short, Display string
 	// Held is a service that takes its socket from a socket holder
-	// (Restarter.WifiHolder), ensured before it starts or restarts.
+	// (Restarter.Holders), ensured before it starts or restarts.
 	Held bool
 }
 
@@ -69,10 +71,13 @@ var (
 	Wifi = Standalone{Component: ComponentPersistentWifi, Label: WifiLabel, Service: buildreport.ServicePersistentWifi,
 		Progress: deployprogress.PersistentWifi, Short: "persistent-wifi service", Display: "the persistent-wifi service",
 		Held: true}
+	Watcher = Standalone{Component: ComponentWatcher, Label: WatcherLabel, Service: buildreport.ServiceWatcher,
+		Progress: deployprogress.Watcher, Short: "Watcher service", Display: "the Watcher service",
+		Held: true}
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
-var Standalones = []Standalone{Zettel, Tests, Wifi}
+var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher}
 
 // restartWith is S's restart through services, in the one shape a deploy's
 // restartOnto and its rollbackRestart take.
@@ -222,11 +227,11 @@ type Restarter struct {
 	LauncherApp    string
 	RegisterApp    func(ctx context.Context, bundle string) error
 	LauncherHolder string
-	// WifiHolder is the id of the socket holder that holds the
-	// persistent-wifi service's socket (holderensure.HolderOfSocket), ensured
-	// before the service starts or restarts; empty when no declared holder
-	// holds that socket (a harness's own), and then none is ensured.
-	WifiHolder string
+	// Holders are the id of the socket holder that holds each Held
+	// standalone's socket (holderensure.HolderOfSocket), by its component,
+	// ensured before the service starts or restarts; a service with none (a
+	// harness's own socket, no declared holder) has none ensured.
+	Holders map[Component]string
 }
 
 // serviceWindowBounds bound each service restart's resource window: about
@@ -535,12 +540,12 @@ func (r *Restarter) ensureStandaloneInstalled(ctx context.Context, s Standalone,
 
 // ensureStandaloneHolder ensures the socket holder of standalone service S,
 // when S is Held, before anything starts S: its definition takes its socket
-// from the holder. The persistent-wifi service is the one held standalone.
+// from the holder: the persistent-wifi and Watcher services.
 func (r *Restarter) ensureStandaloneHolder(ctx context.Context, s Standalone, fields dlog.Context) error {
 	if !s.Held {
 		return nil
 	}
-	return r.ensureHolderOf(ctx, s.Display, r.WifiHolder, fields)
+	return r.ensureHolderOf(ctx, s.Display, r.Holders[s.Component], fields)
 }
 
 // EnsureStandalonesCurrent is EnsureStandaloneCurrent for every standalone

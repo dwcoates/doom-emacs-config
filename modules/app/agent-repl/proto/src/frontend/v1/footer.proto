@@ -1661,6 +1661,9 @@ message FooterStatusActivityUpdateComponent {
     // The persistent-wifi service, which owns the lid-closed quiet state and
     // the Wi-Fi failover.
     FooterStatusActivityUpdateComponentPersistentWifi persistent_wifi = 9;
+    // The Watcher service, which follows pull requests, GitHub merge queues
+    // and workflow runs, and Slack threads.
+    FooterStatusActivityUpdateComponentWatcher watcher = 10;
   }
 }
 // The record store service.
@@ -1682,6 +1685,9 @@ message FooterStatusActivityUpdateComponentLauncher {}
 // The persistent-wifi service, which owns the lid-closed quiet state and the
 // Wi-Fi failover.
 message FooterStatusActivityUpdateComponentPersistentWifi {}
+// The Watcher service, which follows pull requests, GitHub merge queues and
+// workflow runs, and Slack threads.
+message FooterStatusActivityUpdateComponentWatcher {}
 // One thing the deploy deferred on this workspace.
 message FooterStatusActivityUpdateNote {
   oneof note {

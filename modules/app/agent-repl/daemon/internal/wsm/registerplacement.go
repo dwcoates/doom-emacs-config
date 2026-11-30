@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // RegisterPlacement is where a workspace is FILED by the insert that mints it
@@ -145,7 +146,7 @@ func scanGatherCandidate(row interface{ Scan(...any) error }) (gatherCandidate, 
 // both run it, so what the first accepts the second accepts unless the store
 // moved between them, and then the second refuses with the same typed error.
 // PARENT is the fact of the workspace being placed.
-func checkPlacement(ctx context.Context, q querier, repo RepoID, p RegisterPlacement, parent *WorkspaceID) (resolvedPlacement, error) {
+func checkPlacement(ctx context.Context, q sqlrows.Querier, repo RepoID, p RegisterPlacement, parent *WorkspaceID) (resolvedPlacement, error) {
 	if p.targets() != 1 {
 		panic(fmt.Sprintf("wsm: a placement names exactly one of an existing subsection, a new one and the one-shots one: %+v", p))
 	}
@@ -169,7 +170,7 @@ func checkPlacement(ctx context.Context, q querier, repo RepoID, p RegisterPlace
 		return resolvedPlacement{create: &Subsection{ID: NewSubsectionID(), Repo: repo, Name: OneShotsSubsectionName, OneShots: true}}, nil
 	}
 	if p.New == nil {
-		subs, err := listRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND name = ? ORDER BY place`, scanSubsection, repo, strings.TrimSpace(p.Into))
+		subs, err := sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND name = ? ORDER BY place`, scanSubsection, repo, strings.TrimSpace(p.Into))
 		if err != nil {
 			return resolvedPlacement{}, err
 		}
@@ -186,7 +187,7 @@ func checkPlacement(ctx context.Context, q querier, repo RepoID, p RegisterPlace
 	seen := map[WorkspaceID]bool{}
 	for _, gathered := range p.New.Gather {
 		// An open workspace of the name outranks a closed one.
-		rows, err := listRows(ctx, q, `SELECT w.id, w.kind, w.closed, w.parent_id, w.subsection_id, w.dir = r.dir
+		rows, err := sqlrows.ListRows(ctx, q, `SELECT w.id, w.kind, w.closed, w.parent_id, w.subsection_id, w.dir = r.dir
 			FROM workspaces AS w JOIN repositories AS r ON r.id = w.repo_id
 			WHERE w.repo_id = ? AND w.name = ? ORDER BY w.closed, w.place`, scanGatherCandidate, repo, gathered)
 		if err != nil {

@@ -55,6 +55,13 @@ func WifiSocketFor(stateDir string) string {
 	return filepath.Join(filepath.Dir(stateDir), "wifi-"+filepath.Base(stateDir), "wifi.sock")
 }
 
+// WatcherSocketFor is the Watcher service socket a daemon over STATEDIR
+// dials: a sibling of the state root's, which no test serves, so no test
+// daemon reaches the owner's Watcher.
+func WatcherSocketFor(stateDir string) string {
+	return filepath.Join(filepath.Dir(stateDir), "watcher-"+filepath.Base(stateDir), "watcher.sock")
+}
+
 // ensureWifiService starts the persistent-wifi service of the daemons over
 // d's state root the first time one starts, over d's own fake host, and makes
 // every later daemon over the root adopt that host. It answers the service's

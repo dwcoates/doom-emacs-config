@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE DEPLOY CHECKS' MEMORY OF PROBLEMS (owner ruling, 2026-11-16). A
@@ -133,7 +134,7 @@ func (s *store) DeployProblems(ctx context.Context, repo RepoKey) ([]DeployProbl
 			if err := rows.Scan(&p.Key.Operation, &p.Key.Message, &opened, &fixed, &p.Findings, &p.Fixes); err != nil {
 				return err
 			}
-			p.OpenedAt, p.FixedAt = fromNanos(opened), optTime(fixed)
+			p.OpenedAt, p.FixedAt = sqlrows.FromNanos(opened), optTime(fixed)
 			out = append(out, p)
 		}
 		return rows.Err()
@@ -169,7 +170,7 @@ func (s *store) TakeOnDeployProblems(ctx context.Context, repo RepoKey, keys []P
 			if _, err := tx.ExecContext(ctx, `INSERT INTO deploy_mediator_problems (repo_key, operation, message, opened_at, fixed_at, findings) VALUES (?, ?, ?, ?, NULL, ?)
 				ON CONFLICT(repo_key, operation, message) DO UPDATE SET fixed_at = NULL,
 				  findings = deploy_mediator_problems.findings || char(10) || excluded.findings`,
-				string(key), k.Operation, k.Message, nanos(at), findings); err != nil {
+				string(key), k.Operation, k.Message, sqlrows.Nanos(at), findings); err != nil {
 				return err
 			}
 		}
@@ -193,7 +194,7 @@ func (s *store) FixDeployProblems(ctx context.Context, repo RepoKey, at time.Tim
 	}
 	n := 0
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE deploy_mediator_problems SET fixed_at = ?, fixes = fixes + 1 WHERE repo_key = ? AND fixed_at IS NULL`, nanos(at), string(key))
+		res, err := tx.ExecContext(ctx, `UPDATE deploy_mediator_problems SET fixed_at = ?, fixes = fixes + 1 WHERE repo_key = ? AND fixed_at IS NULL`, sqlrows.Nanos(at), string(key))
 		if err != nil {
 			return err
 		}
@@ -223,7 +224,7 @@ func (s *store) CheckedThrough(ctx context.Context, repo RepoKey) (time.Time, bo
 	if err != nil || !through.Valid {
 		return time.Time{}, false, err
 	}
-	return fromNanos(through.Int64), true, nil
+	return sqlrows.FromNanos(through.Int64), true, nil
 }
 
 // RecordMediationWindow records W, the window the intake of REPO's check owed
@@ -247,7 +248,7 @@ func (s *store) RecordMediationWindow(ctx context.Context, repo RepoKey, owed ti
 	}
 	return s.mediationWrite(ctx, op, repo, owed,
 		`UPDATE merge_queue_repos SET checked_through = ?, mediation_window_start = ?, mediation_window = ? WHERE repo_key = ? AND mediation_owed_at = ?`,
-		nanos(w.Through), nanos(w.Start), string(encoded))
+		sqlrows.Nanos(w.Through), sqlrows.Nanos(w.Start), string(encoded))
 }
 
 // MediationWindowOf answers the window the intake of REPO's owed check was
@@ -280,6 +281,6 @@ func (s *store) MediationWindowOf(ctx context.Context, repo RepoKey) (CheckWindo
 		s.log.Error(op, "the owed check's window does not decode", withError(dlog.Context{"repo": string(key)}, err))
 		return CheckWindow{}, false, err
 	}
-	out.Start, out.Through = fromNanos(start.Int64), fromNanos(through.Int64)
+	out.Start, out.Through = sqlrows.FromNanos(start.Int64), sqlrows.FromNanos(through.Int64)
 	return out, true, nil
 }

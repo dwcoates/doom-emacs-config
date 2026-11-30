@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"os"
 	"path/filepath"
@@ -165,7 +166,7 @@ func TestTheMigrationCarriesADaemonWideHoldOntoEveryRepository(t *testing.T) {
 			}
 			execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch) VALUES ('r-a', ?, 'a', 'master'), ('r-b', ?, 'b', 'master')`, a, b)
 			if tt.held {
-				execRaw(t, path, `INSERT INTO merge_rollout_hold (id, held_at) VALUES (1, ?)`, nanos(time.Unix(500, 0)))
+				execRaw(t, path, `INSERT INTO merge_rollout_hold (id, held_at) VALUES (1, ?)`, sqlrows.Nanos(time.Unix(500, 0)))
 			}
 
 			// Act

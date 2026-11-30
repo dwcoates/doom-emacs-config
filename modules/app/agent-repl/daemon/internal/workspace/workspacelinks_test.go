@@ -329,7 +329,7 @@ func TestShownLinksCarriesOwnership(t *testing.T) {
 func TestShownLinksCarriesWhetherEachIsSubscribed(t *testing.T) {
 	// Arrange.
 	key := wsm.PullRequestKey{Owner: "a", Repo: "b", Number: 1}
-	followed := wsm.WorkspaceLink{URL: key.String(), Label: "The pull request", Shown: true, PullRequest: &key, Follow: &wsm.PullRequestSubscription{}}
+	followed := wsm.WorkspaceLink{URL: key.String(), Label: "The pull request", Shown: true, PullRequest: &key, Follow: &wsm.LinkFollow{}}
 	thread := wsm.WorkspaceLink{URL: "https://chesscom.slack.com/archives/C0439CR3S3A/p1784225803782699", Label: "The thread", Shown: true, SlackSubscribed: true}
 	plain := wsm.WorkspaceLink{URL: "https://example.com/doc", Label: "The doc", Shown: true}
 
@@ -374,7 +374,7 @@ func TestLinksView(t *testing.T) {
 				Menu: &agentreplv1.WorkspaceLinksMenu{Standing: &agentreplv1.WorkspaceLinksMenu_Room{Room: &agentreplv1.WorkspaceLinksMenuRoom{Free: 4}}}}},
 		{name: "five shown links fill the menu", links: five,
 			want: func() *agentreplv1.WorkspaceLinks {
-				out := LinksView(five[:4])
+				out := LinksView(five[:4], LinkFollows{})
 				out.Links = append(out.Links, &agentreplv1.WorkspaceLink{Url: docLink.URL, Label: docLink.Label, Placement: shownArm, Ownership: referenceArm})
 				out.Menu = &agentreplv1.WorkspaceLinksMenu{Standing: &agentreplv1.WorkspaceLinksMenu_Full{Full: &agentreplv1.WorkspaceLinksMenuFull{Limit: 5}}}
 				return out
@@ -385,7 +385,7 @@ func TestLinksView(t *testing.T) {
 				Menu: &agentreplv1.WorkspaceLinksMenu{Standing: &agentreplv1.WorkspaceLinksMenu_Room{Room: &agentreplv1.WorkspaceLinksMenuRoom{Free: 4}}}}},
 		{name: "a full menu counts the unshown", links: append([]wsm.WorkspaceLink{unshown}, five...),
 			want: func() *agentreplv1.WorkspaceLinks {
-				out := LinksView(append([]wsm.WorkspaceLink{unshown}, five...))
+				out := LinksView(append([]wsm.WorkspaceLink{unshown}, five...), LinkFollows{})
 				out.Menu = &agentreplv1.WorkspaceLinksMenu{Standing: &agentreplv1.WorkspaceLinksMenu_Full{Full: &agentreplv1.WorkspaceLinksMenuFull{Limit: 5, Unshown: 1}}}
 				return out
 			}()},
@@ -393,7 +393,7 @@ func TestLinksView(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act.
-			got := LinksView(tt.links)
+			got := LinksView(tt.links, LinkFollows{})
 
 			// Assert.
 			if !proto.Equal(got, tt.want) {
@@ -403,30 +403,25 @@ func TestLinksView(t *testing.T) {
 	}
 }
 
-func TestSetLinkFollowsAnOwnedPullRequest(t *testing.T) {
+func TestSetLinkWakesTheWatcherForAPullRequest(t *testing.T) {
 	prURL := "https://github.com/ChessCom/explanation-engine/pull/42"
 	pr := wsm.PullRequestKey{Owner: "ChessCom", Repo: "explanation-engine", Number: 42}
 	tests := []struct {
-		name       string
-		url        string
-		owned      bool
-		held       bool
-		wantPR     bool
-		wantFollow bool
+		name     string
+		url      string
+		owned    bool
+		wantPR   bool
+		wantWake bool
 	}{
-		{name: "an owned pull request is followed from the watcher's first read", url: prURL, owned: true, wantPR: true, wantFollow: true},
-		{name: "an owned pull request already followed is not followed again", url: prURL, owned: true, held: true, wantPR: true},
-		{name: "a referenced pull request names it and subscribes nothing", url: prURL, wantPR: true},
-		{name: "an owned link that is no pull request subscribes nothing", url: docLink.URL, owned: true},
+		{name: "an owned pull request wakes the Watcher to follow it", url: prURL, owned: true, wantPR: true, wantWake: true},
+		{name: "a referenced pull request wakes the Watcher to read its state", url: prURL, wantPR: true, wantWake: true},
+		{name: "an owned link that is no pull request wakes nothing", url: docLink.URL, owned: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
-			if tt.held {
-				f.db.prSubs = map[ids.WorkspaceID][]wsm.PullRequestSubscription{"w1": {{Subscriber: "w1", PullRequest: pr}}}
-			}
 
 			// Act.
 			_, err := f.verbs.SetLink(context.Background(), "w1", tt.url, "The pull request", tt.owned, "")
@@ -439,13 +434,29 @@ func TestSetLinkFollowsAnOwnedPullRequest(t *testing.T) {
 			if set.Owned != tt.owned || (set.PullRequest != nil) != tt.wantPR || (set.PullRequest != nil && *set.PullRequest != pr) {
 				t.Errorf("set = %+v, want owned %v naming the pull request %v", set, tt.owned, tt.wantPR)
 			}
-			if (len(f.anchors.asked) == 1) != tt.wantFollow || (set.Subscribe != nil) != tt.wantFollow {
-				t.Errorf("followed %v, subscribe %+v; want following %v", f.anchors.asked, set.Subscribe, tt.wantFollow)
-			}
-			if tt.wantFollow && (set.Subscribe.Told != "first read" || set.Subscribe.Origin != wsm.PullRequestOriginOwnedLink || set.Subscribe.Events != wsm.AllPullRequestEvents()) {
-				t.Errorf("subscription = %+v, want every event for the owned link, from the watcher's first read", set.Subscribe)
+			if (f.follows.wakes == 1) != tt.wantWake {
+				t.Errorf("wakes = %d, want a wake %v", f.follows.wakes, tt.wantWake)
 			}
 		})
+	}
+}
+
+func TestAWakeTheWatcherDoesNotAnswerLeavesTheLinkStored(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.follows.wakeErr = errors.New("watcher down")
+
+	// Act.
+	links, err := f.verbs.SetLink(context.Background(), "w1", "https://github.com/ChessCom/explanation-engine/pull/42", "The pull request", true, "")
+
+	// Assert.
+	if err != nil || len(links) != 1 {
+		t.Fatalf("SetLink = %+v, %v; want the link stored", links, err)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opChangeLinks,
+		Message: "the Watcher did not answer the wake; it derives the follow at its next tick"}); !ok {
+		t.Error("no record of the unanswered wake")
 	}
 }
 
@@ -509,25 +520,26 @@ func TestSetLinkFailsLoudlyWhenTheFollowersCannotBeRead(t *testing.T) {
 
 func TestLinksViewSaysHowAnOwnedLinkIsFollowed(t *testing.T) {
 	pr := &wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 1}
+	held := LinkFollows{Subscriptions: map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription{*pr: {}}}
 	tests := []struct {
-		name string
-		link wsm.WorkspaceLink
-		arm  string
+		name    string
+		link    wsm.WorkspaceLink
+		follows LinkFollows
+		arm     string
 	}{
 		{name: "a reference", link: wsm.WorkspaceLink{URL: "u", PullRequest: pr}, arm: "reference"},
-		{name: "owned and followed", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr,
-			Follow: &wsm.PullRequestSubscription{PullRequest: *pr, Events: wsm.AllPullRequestEvents(), Origin: wsm.PullRequestOriginOwnedLink}}, arm: "following"},
-		{name: "owned and ended", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr,
-			Follow: &wsm.PullRequestSubscription{PullRequest: *pr, Ended: &wsm.PullRequestEnd{Merged: true}}}, arm: "ended"},
+		{name: "owned and followed", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}}, follows: held, arm: "following"},
+		{name: "owned and ended", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{Ended: &wsm.PullRequestEnd{Merged: true}}}, arm: "ended"},
 		{name: "owned and unsubscribed", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr}, arm: "unsubscribed"},
-		{name: "owned and followed again for its merge alone", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr,
-			Follow: &wsm.PullRequestSubscription{PullRequest: *pr, Events: wsm.NewPullRequestEvents(wsm.PullRequestEventState, wsm.PullRequestEventMergeQueue), Origin: wsm.PullRequestOriginRequested}}, arm: "following"},
+		{name: "owned and followed, the Watcher not answering", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}},
+			follows: LinkFollows{Unreachable: "down"}, arm: "watcher_unreachable"},
+		{name: "owned and followed, ended before the Watcher answered", link: wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}}, arm: "unsubscribed"},
 		{name: "owned and no pull request", link: wsm.WorkspaceLink{URL: "u", Owned: true}, arm: "not_followable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act.
-			rel := LinksView([]wsm.WorkspaceLink{tt.link}).GetLinks()[0].GetOwnership()
+			rel := LinksView([]wsm.WorkspaceLink{tt.link}, tt.follows).GetLinks()[0].GetOwnership()
 
 			// Assert.
 			got := "reference"
@@ -536,6 +548,47 @@ func TestLinksViewSaysHowAnOwnedLinkIsFollowed(t *testing.T) {
 			}
 			if got != tt.arm {
 				t.Fatalf("ownership = %v, want %s", rel, tt.arm)
+			}
+		})
+	}
+}
+
+func TestLinkFollowsOfAsksTheWatcherOnlyForALiveOwnedFollow(t *testing.T) {
+	pr := &wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 1}
+	tests := []struct {
+		name    string
+		links   []wsm.WorkspaceLink
+		subsErr error
+		want    LinkFollows
+		asked   bool
+	}{
+		{name: "no owned follow asks nothing", links: []wsm.WorkspaceLink{{URL: "u", PullRequest: pr, Follow: &wsm.LinkFollow{}}}},
+		{name: "an ended owned follow asks nothing", links: []wsm.WorkspaceLink{{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{Ended: &wsm.PullRequestEnd{}}}}},
+		{name: "a live owned follow asks", links: []wsm.WorkspaceLink{{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}}}, asked: true,
+			want: LinkFollows{Subscriptions: map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription{*pr: {}}}},
+		{name: "a Watcher that does not answer is unreachable", links: []wsm.WorkspaceLink{{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}}},
+			subsErr: errors.New("watcher down"), asked: true, want: LinkFollows{Unreachable: "watcher down"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.follows.subs = map[ids.WorkspaceID]map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription{"w1": {*pr: {}}}
+			f.follows.subsErr = tt.subsErr
+
+			// Act.
+			got := f.verbs.LinkFollowsOf(context.Background(), "w1", tt.links)
+
+			// Assert.
+			if (f.follows.subscriptionsAsked == 1) != tt.asked || got.Unreachable != tt.want.Unreachable || len(got.Subscriptions) != len(tt.want.Subscriptions) {
+				t.Fatalf("LinkFollowsOf = %+v asked %d, want %+v asked %v", got, f.follows.subscriptionsAsked, tt.want, tt.asked)
+			}
+			if tt.subsErr != nil {
+				if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opChangeLinks,
+					Message: "the Watcher did not answer for the workspace's subscriptions; its owned links draw it unreachable"}); !ok {
+					t.Error("no record of the unanswered ask")
+				}
 			}
 		})
 	}
@@ -560,7 +613,7 @@ func TestAnOwnedLinkAnnouncesAStoredLink(t *testing.T) {
 	if links[0].URL != slackPost || links[0].Announces != docLink.URL {
 		t.Fatalf("links = %+v, want the post announcing the doc", links)
 	}
-	view := LinksView(links)
+	view := LinksView(links, LinkFollows{})
 	if got := view.GetLinks()[0].GetOwnership().GetOwned().GetAnnounces().GetUrl(); got != docLink.URL {
 		t.Fatalf("view = %v, want the announcement read back as owned.announces", view.GetLinks()[0])
 	}
@@ -637,18 +690,19 @@ func TestAShowLeavingAnOwnedLinkOutIsRefusedNamingBoth(t *testing.T) {
 	}
 }
 
-func TestAnOwnedLinkFollowedForItsMergeAloneShowsItsNarrowedEvents(t *testing.T) {
+func TestAnOwnedLinkFollowedShowsTheWatchersSubscription(t *testing.T) {
 	// Arrange
 	pr := &wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 1}
-	link := wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr,
-		Follow: &wsm.PullRequestSubscription{PullRequest: *pr, Events: wsm.NewPullRequestEvents(wsm.PullRequestEventState, wsm.PullRequestEventMergeQueue), Origin: wsm.PullRequestOriginRequested}}
+	link := wsm.WorkspaceLink{URL: "u", Owned: true, PullRequest: pr, Follow: &wsm.LinkFollow{}}
+	subscription := &agentreplv1.PullRequestSubscription{}
 
 	// Act
-	sub := LinksView([]wsm.WorkspaceLink{link}).GetLinks()[0].GetOwnership().GetOwned().GetFollow().GetFollowing().GetSubscription()
+	sub := LinksView([]wsm.WorkspaceLink{link}, LinkFollows{Subscriptions: map[wsm.PullRequestKey]*agentreplv1.PullRequestSubscription{*pr: subscription}}).
+		GetLinks()[0].GetOwnership().GetOwned().GetFollow().GetFollowing().GetSubscription()
 
 	// Assert
-	if sub == nil || len(sub.GetEvents()) != 2 {
-		t.Fatalf("subscription = %v, want the two narrowed events", sub)
+	if sub != subscription {
+		t.Fatalf("subscription = %v, want the Watcher's", sub)
 	}
 }
 

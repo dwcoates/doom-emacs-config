@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // OpenMergeLedger opens a workspace's ledger for one merge lease. Reopening the
@@ -28,7 +29,7 @@ func (s *store) OpenMergeLedger(ctx context.Context, id WorkspaceID, lease Lease
 		}
 		opened := nowUTC()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO merge_ledger (lease_id, workspace_id, opened_at) VALUES (?, ?, ?)`,
-			lease, id, nanos(opened)); err != nil {
+			lease, id, sqlrows.Nanos(opened)); err != nil {
 			return err
 		}
 		return recordLogSiteMark(ctx, tx, opened)
@@ -70,7 +71,7 @@ func (s *store) RecordTabInterval(ctx context.Context, lease LeaseID, interval T
 		}
 		if interval.EndedAt == nil {
 			cut, err := settleLiveRounds(ctx, tx, TabOutcomeRestarted,
-				sqlExpr{`MAX(started_at, ?)`, []any{nanos(interval.StartedAt)}},
+				sqlExpr{`MAX(started_at, ?)`, []any{sqlrows.Nanos(interval.StartedAt)}},
 				sqlExpr{`lease_id = ? AND NOT (round = ? AND kind = ?)`, []any{lease, interval.Round, interval.Kind}})
 			if err != nil {
 				return err
@@ -84,7 +85,7 @@ func (s *store) RecordTabInterval(ctx context.Context, lease LeaseID, interval T
 			 ON CONFLICT(lease_id, round, kind) DO UPDATE SET
 			   started_at = excluded.started_at, ended_at = excluded.ended_at, outcome = excluded.outcome,
 			   held_since = CASE WHEN excluded.ended_at IS NULL THEN merge_tab_intervals.held_since END`,
-			lease, interval.Round, interval.Kind, nanos(interval.StartedAt), nullNanos(interval.EndedAt), interval.Outcome)
+			lease, interval.Round, interval.Kind, sqlrows.Nanos(interval.StartedAt), nullNanos(interval.EndedAt), interval.Outcome)
 		return err
 	})
 }
@@ -133,7 +134,7 @@ func (s *store) HoldMergeRound(ctx context.Context, lease LeaseID, at *time.Time
 		if err != nil {
 			return err
 		}
-		held, err = touchedRow(res)
+		held, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return held, err
@@ -156,7 +157,7 @@ func (s *store) HeldMergeRounds(ctx context.Context) (map[LeaseID]time.Time, err
 			if err := rows.Scan(&lease, &at); err != nil {
 				return err
 			}
-			out[lease] = fromNanos(at)
+			out[lease] = sqlrows.FromNanos(at)
 		}
 		return rows.Err()
 	})
@@ -238,7 +239,7 @@ func (s *store) MergeLedger(ctx context.Context, id WorkspaceID) ([]MergeLedgerE
 				return err
 			}
 			entry.Workspace = id
-			entry.OpenedAt = fromNanos(opened)
+			entry.OpenedAt = sqlrows.FromNanos(opened)
 			loaded = append(loaded, entry)
 		}
 		if err := rows.Err(); err != nil {
@@ -299,7 +300,7 @@ func (s *store) tabIntervals(ctx context.Context, lease LeaseID) ([]TabInterval,
 		if interval.Round < 1 {
 			return nil, &DecodeError{Table: "merge_tab_intervals", Row: string(lease), Field: "round", Err: fmt.Errorf("merge tab rounds number from one, got %d", interval.Round)}
 		}
-		interval.StartedAt = fromNanos(started)
+		interval.StartedAt = sqlrows.FromNanos(started)
 		interval.EndedAt = optTime(ended)
 		interval.HeldSince = optTime(held)
 		if interval.HeldSince != nil && interval.EndedAt != nil {

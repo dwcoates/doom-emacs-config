@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // owedNukeDDL is the layout-142 addition: when a nuke of the workspace began
@@ -29,7 +30,7 @@ func (s *store) OweNuke(ctx context.Context, id WorkspaceID, at time.Time) error
 	const op = "daemon.wsm.owe_nuke"
 	fields := dlog.Context{"workspace": string(id), "at": at}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET nuke_owed_at = ? WHERE id = ?`, nanos(at), id)
+		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET nuke_owed_at = ? WHERE id = ?`, sqlrows.Nanos(at), id)
 		if err != nil {
 			return err
 		}

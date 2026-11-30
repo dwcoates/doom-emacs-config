@@ -1156,6 +1156,12 @@ type DB interface {
 	// PullRequestOwnerOf answers the workspace whose canonical owned link a
 	// pull request is, false when none (pullrequestowner.go).
 	PullRequestOwnerOf(ctx context.Context, pr PullRequestKey) (PullRequestOwner, bool, error)
+	// ServiceRequestWorkspace answers the workspace a service's request made
+	// (watcherservice.go), false when it made none.
+	ServiceRequestWorkspace(ctx context.Context, service, request string) (WorkspaceID, bool, error)
+	// ClaimServiceRequest records a service's request as acted on for a
+	// workspace, answering whether this was its first claim.
+	ClaimServiceRequest(ctx context.Context, service, request string, ws WorkspaceID) (bool, error)
 	// SetWorkspaceSlackOrigin records the Slack thread a workspace was
 	// created for, once (slackorigin.go).
 	SetWorkspaceSlackOrigin(ctx context.Context, id WorkspaceID, url string) error
@@ -1227,84 +1233,11 @@ type DB interface {
 	MarkGatherTargetTold(ctx context.Context, id GatherID, ws WorkspaceID, at time.Time) error
 	// WorkspaceSubscribers loads every subscription following a workspace.
 	WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) ([]WorkspaceSubscription, error)
-	// SubscribePullRequest records a pull-request subscription, replacing the
-	// events of one held, and answers whether it replaced one
-	// (pullrequests.go).
-	SubscribePullRequest(ctx context.Context, sub PullRequestSubscription) (bool, error)
-	// UnsubscribePullRequest ends a subscription, answering whether one stood.
-	UnsubscribePullRequest(ctx context.Context, subscriber WorkspaceID, pr PullRequestKey) (bool, error)
-	// LivePullRequestSubscriptions loads every subscription not yet ended.
-	LivePullRequestSubscriptions(ctx context.Context) ([]PullRequestSubscription, error)
-	// LinkedPullRequests loads every pull request an open workspace's link
-	// names whose state can still change (pullrequeststates.go).
-	LinkedPullRequests(ctx context.Context) ([]PullRequestKey, error)
-	// RecordPullRequestState records a read pull request's state, answering
-	// the open workspaces linking it when the state changed.
-	RecordPullRequestState(ctx context.Context, pr PullRequestKey, state PullRequestState, at time.Time) ([]WorkspaceID, error)
-	// WorkspacePullRequestSubscriptions loads a workspace's subscriptions.
-	WorkspacePullRequestSubscriptions(ctx context.Context, subscriber WorkspaceID) ([]PullRequestSubscription, error)
-	// AdvancePullRequestTold compares and sets a subscription's told
-	// snapshot with the notice it owes.
-	AdvancePullRequestTold(ctx context.Context, a PullRequestAdvance) (bool, error)
 	// MainSyncTold answers the main-sync failure a repository's main
 	// workspace was last told (mainsync.go).
 	MainSyncTold(ctx context.Context, repo RepoID) (MainSyncTold, bool, error)
 	// RecordMainSyncTold records the failure told.
 	RecordMainSyncTold(ctx context.Context, repo RepoID, told MainSyncTold) error
-	// OwePullRequestNotice appends sentences about a subscription itself to
-	// its owed notice.
-	OwePullRequestNotice(ctx context.Context, subscriber WorkspaceID, pr PullRequestKey, sentences []string) error
-	// RecordPullRequestReadFailure records a failed read of a pull request.
-	RecordPullRequestReadFailure(ctx context.Context, pr PullRequestKey, f PullRequestFailure) ([]WorkspaceID, error)
-	// OwedPullRequestNotices loads every notice with sentences pending.
-	OwedPullRequestNotices(ctx context.Context) ([]PullRequestOwed, error)
-	// RecordPullRequestNoticeSubmitted records a submitted notice.
-	RecordPullRequestNoticeSubmitted(ctx context.Context, subscriber WorkspaceID, pr PullRequestKey, turn TurnID, sentences []string, took int) error
-	// SubscribeGithubMergeQueue records a GitHub merge-queue subscription,
-	// answering whether one was already held (githubmergequeues.go).
-	SubscribeGithubMergeQueue(ctx context.Context, sub GithubMergeQueueSubscription) (bool, error)
-	// UnsubscribeGithubMergeQueue ends one, answering whether one stood.
-	UnsubscribeGithubMergeQueue(ctx context.Context, subscriber WorkspaceID, queue GithubMergeQueueKey) (bool, error)
-	// LiveGithubMergeQueueSubscriptions loads every one.
-	LiveGithubMergeQueueSubscriptions(ctx context.Context) ([]GithubMergeQueueSubscription, error)
-	// WorkspaceGithubMergeQueueSubscriptions loads a workspace's.
-	WorkspaceGithubMergeQueueSubscriptions(ctx context.Context, subscriber WorkspaceID) ([]GithubMergeQueueSubscription, error)
-	// AdvanceGithubMergeQueueTold compares and sets one's told snapshot with
-	// the notice it owes.
-	AdvanceGithubMergeQueueTold(ctx context.Context, a GithubMergeQueueAdvance) (bool, error)
-	// RecordGithubMergeQueueReadFailure records a failed read of a queue.
-	RecordGithubMergeQueueReadFailure(ctx context.Context, queue GithubMergeQueueKey, f PullRequestFailure) ([]WorkspaceID, error)
-	// OweGithubMergeQueueNotice appends sentences about a subscription
-	// itself to its owed notice.
-	OweGithubMergeQueueNotice(ctx context.Context, subscriber WorkspaceID, queue GithubMergeQueueKey, sentences []string) error
-	// OwedGithubMergeQueueNotices loads every notice with sentences pending.
-	OwedGithubMergeQueueNotices(ctx context.Context) ([]GithubMergeQueueOwed, error)
-	// RecordGithubMergeQueueNoticeSubmitted records a submitted notice.
-	RecordGithubMergeQueueNoticeSubmitted(ctx context.Context, subscriber WorkspaceID, queue GithubMergeQueueKey, turn TurnID, sentences []string, took int) error
-	// SubscribeGithubWorkflowRun records a workflow-run subscription,
-	// answering whether one was already held (githubworkflowruns.go).
-	SubscribeGithubWorkflowRun(ctx context.Context, sub GithubWorkflowRunSubscription) (bool, error)
-	// UnsubscribeGithubWorkflowRun ends one, answering whether one stood.
-	UnsubscribeGithubWorkflowRun(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey) (bool, error)
-	// LiveGithubWorkflowRunSubscriptions loads every one.
-	LiveGithubWorkflowRunSubscriptions(ctx context.Context) ([]GithubWorkflowRunSubscription, error)
-	// WorkspaceGithubWorkflowRunSubscriptions loads a workspace's.
-	WorkspaceGithubWorkflowRunSubscriptions(ctx context.Context, subscriber WorkspaceID) ([]GithubWorkflowRunSubscription, error)
-	// RecordGithubWorkflowRunRead records a successful read of an unfinished
-	// run.
-	RecordGithubWorkflowRunRead(ctx context.Context, run GithubWorkflowRunKey, readAt time.Time) error
-	// OweGithubWorkflowRunCompletion ends a subscription and owes its one
-	// notice, in one transaction.
-	OweGithubWorkflowRunCompletion(ctx context.Context, c GithubWorkflowRunCompletion) (bool, error)
-	// RecordGithubWorkflowRunReadFailure records a failed read of a run.
-	RecordGithubWorkflowRunReadFailure(ctx context.Context, run GithubWorkflowRunKey, f PullRequestFailure) ([]WorkspaceID, error)
-	// OweGithubWorkflowRunNotice appends sentences about a subscription
-	// itself.
-	OweGithubWorkflowRunNotice(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey, sentences []string) error
-	// OwedGithubWorkflowRunNotices loads every notice with sentences pending.
-	OwedGithubWorkflowRunNotices(ctx context.Context) ([]GithubWorkflowRunOwed, error)
-	// RecordGithubWorkflowRunNoticeSubmitted records a submitted notice.
-	RecordGithubWorkflowRunNoticeSubmitted(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey, turn TurnID, sentences []string, took int) error
 
 	// StampUserAttention records that the user's attention of kind fell on
 	// target at the instant, only ever moving a stamp forward
@@ -1312,49 +1245,6 @@ type DB interface {
 	StampUserAttention(ctx context.Context, kind AttentionKind, target string, at time.Time) error
 	// ListUserAttention loads every stamp, all-or-nothing.
 	ListUserAttention(ctx context.Context) ([]UserAttention, error)
-
-	// SubscribeSlackThread records a Slack-thread subscription or sets the
-	// mode of the one held, answering the held one's mode (slackthreads.go).
-	SubscribeSlackThread(ctx context.Context, sub SlackThreadSubscription) (SlackThreadMode, bool, error)
-	// SetSlackThreadMode sets a held subscription's mode, answering its last.
-	SetSlackThreadMode(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey, mode SlackThreadMode, resetPosts bool) (SlackThreadMode, error)
-	// UnsubscribeSlackThread ends one, answering whether one stood.
-	UnsubscribeSlackThread(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey) (bool, error)
-	// SlackThreadSubscriptions loads every one.
-	SlackThreadSubscriptions(ctx context.Context) ([]SlackThreadSubscription, error)
-	// WorkspaceSlackThreadSubscriptions loads a workspace's.
-	WorkspaceSlackThreadSubscriptions(ctx context.Context, subscriber WorkspaceID) ([]SlackThreadSubscription, error)
-	// ReserveSlackThreadPost records a post's nonce before it is sent.
-	ReserveSlackThreadPost(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey, nonce string, at time.Time) error
-	// RecordSlackThreadPost records a reserved post as made.
-	RecordSlackThreadPost(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey, nonce, ts string, counted bool) (int, error)
-	// SlackThreadPostNonces answers every nonce reserved in a thread.
-	SlackThreadPostNonces(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey) ([]string, error)
-	// RecordSlackThreadMessages stores a read's messages and its cursor.
-	RecordSlackThreadMessages(ctx context.Context, r SlackThreadRead) ([]SlackThreadMessage, error)
-	// RecordSlackThreadStreamFailure records a failed read of a thread.
-	RecordSlackThreadStreamFailure(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey, at time.Time, detail string) (bool, error)
-	// SlackThreadPending answers the messages waiting for a digest.
-	SlackThreadPending(ctx context.Context, subscriber WorkspaceID, thread SlackThreadKey) ([]SlackThreadMessage, error)
-	// RecordSlackThreadDigest records a digest and takes its messages.
-	RecordSlackThreadDigest(ctx context.Context, d SlackThreadDigest) error
-	// SlackReactionSettings reads the reaction initiator's settings
-	// (slackreactions.go).
-	SlackReactionSettings(ctx context.Context) (SlackReactionSettings, error)
-	// SetSlackReactionWatchUser sets the watch user.
-	SetSlackReactionWatchUser(ctx context.Context, user string) (SlackReactionSettings, error)
-	// SetSlackReactionRepository sets the repository fired workspaces go in.
-	SetSlackReactionRepository(ctx context.Context, repo string) (SlackReactionSettings, error)
-	// BindSlackReaction stores a binding.
-	BindSlackReaction(ctx context.Context, b SlackReactionBinding) (SlackReactionSettings, error)
-	// UnbindSlackReaction removes a binding.
-	UnbindSlackReaction(ctx context.Context, emoji string) (SlackReactionSettings, error)
-	// MarkSlackReactionFired records a trigger, answering whether it is new.
-	MarkSlackReactionFired(ctx context.Context, t SlackReactionTrigger, at time.Time) (bool, error)
-	// RecordSlackReactionBaseline records the standing triggers unfired.
-	RecordSlackReactionBaseline(ctx context.Context, standing []SlackReactionTrigger, at time.Time) error
-	// RecordSlackReactionSearch records where the next search reads on from.
-	RecordSlackReactionSearch(ctx context.Context, at time.Time) error
 
 	// OpenFault records a fault and returns its id.
 	OpenFault(ctx context.Context, f Fault) (FaultID, error)

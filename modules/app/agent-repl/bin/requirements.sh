@@ -1486,9 +1486,11 @@ install_emacs() {
 # expand_placeholders ARG: ARG with its placeholders replaced, so a manifest
 # names a path or a version without naming a machine's: `{home}` is the home
 # directory, `{gcc-major}` the major version of the gcc on PATH, `{brew}`
-# Homebrew's prefix, `{brew:FORMULA}` that formula's, and
+# Homebrew's prefix, `{brew:FORMULA}` that formula's,
 # `{claude-config-roots}` every Claude config root, comma-separated
-# (claude_config_roots).
+# (claude_config_roots), and `{module}` this agent-repl module's directory
+# (MODULE_DIR), for a service that reads a file the checkout ships (the
+# Watcher's prompts).
 expand_placeholders() {
   local arg="$1" out="" name
   if [[ "$arg" == *"{claude-config-roots}"* ]]; then
@@ -1502,6 +1504,7 @@ expand_placeholders() {
     arg="${arg//\{gcc-major\}/${major%%.*}}"
   fi
   arg="${arg//\{home\}/$HOME}"
+  arg="${arg//\{module\}/$MODULE_DIR}"
   while [[ "$arg" == *"{brew"* ]]; do
     out="$out${arg%%\{brew*}"
     arg="${arg#*\{brew}"

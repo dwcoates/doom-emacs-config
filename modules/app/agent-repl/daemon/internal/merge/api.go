@@ -1034,15 +1034,7 @@ type BriefLoader func(name string, values map[string]string) (string, error)
 // BriefsFrom is the production BriefLoader: it reads dir at EVERY use, so
 // editing a brief takes effect without a daemon bounce, and a missing file or a
 // placeholder the values do not cover is LOUD rather than a hole in a prompt.
-func BriefsFrom(dir string) BriefLoader {
-	return func(name string, values map[string]string) (string, error) {
-		brief, err := LoadBrief(dir, name)
-		if err != nil {
-			return "", err
-		}
-		return brief.Splice(values)
-	}
-}
+func BriefsFrom(dir string) BriefLoader { return BriefLoader(prompts.Splicer(dir)) }
 
 // ScriptRunner runs one command in a directory and reports its combined output
 // and exit code. An error means the run could not be CLASSIFIED (the script

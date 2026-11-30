@@ -1,0 +1,103 @@
+// endpoint_subscribe_github_workflow_run.proto — SubscribeGithubWorkflowRun:
+// tell one workspace's agent, ONCE, when a GitHub Actions workflow run
+// finishes.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire, less the refusal arms only the daemon answers (unparsable, not_on_github).
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/github_workflow_run.proto";
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved workflow-run subscription: the daemon has resolved the
+// subscriber and the run (a url, or a run id in the subscriber's repository),
+// and refused what only it can (an unparsable url, not on GitHub).
+message SubscribeGithubWorkflowRunRequest {
+  // The workspace whose agent is told, by the id the daemon resolved.
+  Workspace subscriber = 1;
+  // The life the daemon resolved the subscriber in (WorkspaceLife). The
+  // subscription is refused `subscriber_closed` when that life no longer
+  // stands open in the daemon's registry.
+  WorkspaceLife subscriber_life = 2;
+  // The run waited on, named exactly.
+  GithubWorkflowRunRef run = 3;
+}
+
+// THE ARM IS THE OUTCOME.
+message SubscribeGithubWorkflowRunResponse {
+  oneof result {
+    SubscribeGithubWorkflowRunSuccess success = 1;
+    SubscribeGithubWorkflowRunError error = 2;
+  }
+}
+
+// The request was served.
+message SubscribeGithubWorkflowRunSuccess {
+  // The run the request named, resolved.
+  GithubWorkflowRunRef run = 1;
+  // The run as the Watcher read it in serving the request.
+  GithubWorkflowRun status = 2;
+  // What the request came to. THE ARM IS WHICH.
+  oneof taken {
+    // The run had not finished; the subscriber now waits on it.
+    SubscribeGithubWorkflowRunSuccessSubscribed subscribed = 3;
+    // The subscriber already waited on it; the subscription stands.
+    SubscribeGithubWorkflowRunSuccessAlreadySubscribed already_subscribed = 4;
+    // The run had already finished: its notice is owed and delivered at
+    // once, and nothing is held.
+    SubscribeGithubWorkflowRunSuccessAlreadyCompleted already_completed = 5;
+  }
+}
+
+// A new subscription.
+message SubscribeGithubWorkflowRunSuccessSubscribed {
+  // The subscription as taken.
+  GithubWorkflowRunSubscription subscription = 1;
+}
+
+// A subscription already held.
+message SubscribeGithubWorkflowRunSuccessAlreadySubscribed {
+  // The subscription as it stands.
+  GithubWorkflowRunSubscription subscription = 1;
+}
+
+// The run had finished. DELIBERATELY EMPTY: the conclusion is the status's
+// `completed` arm.
+message SubscribeGithubWorkflowRunSuccessAlreadyCompleted {}
+
+// The daemon's refusals; nothing was subscribed and nothing is owed.
+// Validation failures (an unset arm, an empty owner or repository, a zero
+// run id) are Connect InvalidArgument.
+message SubscribeGithubWorkflowRunError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    SubscribeGithubWorkflowRunUnknownSubscriber unknown_subscriber = 1;
+    // The subscriber is closed: it runs no agent to tell, and a close is
+    // what ends a subscription, so one taken while closed would never end.
+    SubscribeGithubWorkflowRunSubscriberClosed subscriber_closed = 2;
+    // The run could not be read: GitHub rejected the credentials, could not
+    // find it, was rate limited, or could not be reached.
+    SubscribeGithubWorkflowRunUnreadable unreadable = 5;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message SubscribeGithubWorkflowRunUnknownSubscriber {}
+
+// The subscriber is closed. DELIBERATELY EMPTY.
+message SubscribeGithubWorkflowRunSubscriberClosed {}
+
+// The read that would decide the subscription failed.
+message SubscribeGithubWorkflowRunUnreadable {
+  // Why.
+  PullRequestGitHubFailure cause = 1;
+}

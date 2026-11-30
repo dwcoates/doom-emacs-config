@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // oneShotsPlacement files a registered workspace as a one-shot the user
@@ -203,8 +204,8 @@ func TestTheUserSubsectionQueryLeavesOutTheOneShotsSubsection(t *testing.T) {
 	}
 
 	// Act
-	user, userErr := listRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
-	pruned, prunedErr := listRows(context.Background(), s.db(), emptyPrunedSubsectionsQuery, scanSubsection)
+	user, userErr := sqlrows.ListRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
+	pruned, prunedErr := sqlrows.ListRows(context.Background(), s.db(), emptyPrunedSubsectionsQuery, scanSubsection)
 
 	// Assert
 	if userErr != nil || prunedErr != nil {

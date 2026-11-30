@@ -70,6 +70,15 @@ func TestClassify(t *testing.T) {
 			want: map[int]Group{testSelf: {Process: ProcessDaemon}, testEmacs: {Process: ProcessEmacs}, 13: {Process: ProcessPersistentWifi}, 14: {Process: ProcessPersistentWifi}},
 		},
 		{
+			name: "launchd's Watcher service and the gns it runs are one group, a test's service is not",
+			ids: baseHost(
+				Identity{PID: 16, PPID: 1, Name: "agent-repl-watcher"},
+				Identity{PID: 17, PPID: 16, Name: "gns"},
+				Identity{PID: 18, PPID: 900, Name: "agent-repl-watcher"},
+			),
+			want: map[int]Group{testSelf: {Process: ProcessDaemon}, testEmacs: {Process: ProcessEmacs}, 16: {Process: ProcessWatcher}, 17: {Process: ProcessWatcher}},
+		},
+		{
 			name: "Emacs's WebKit processes by role, another app's are not",
 			ids: baseHost(
 				Identity{PID: 20, PPID: 1, Name: "com.apple.WebKit.WebContent", Responsible: testEmacs},

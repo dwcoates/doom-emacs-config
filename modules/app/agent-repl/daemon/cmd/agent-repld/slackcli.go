@@ -10,8 +10,7 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/slacklink"
-	"agent-repld/internal/slackwatch"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watchkeys"
 )
 
 // The Slack commands: a workspace's thread subscriptions and posts
@@ -20,6 +19,13 @@ import (
 
 // slackNoun is the daemon-wide Slack commands' noun.
 const slackNoun = "slack"
+
+// The -thread spellings of `slack bind`: how a binding's workspace relates to
+// the thread (agentrepl.v1.SlackReactionAction.thread).
+const (
+	slackThreadAnnounced  = "announced"
+	slackThreadSubscribed = "subscribed"
+)
 
 // slackModes is how a mode flag is spelled.
 const slackModes = "listen|respond|interact"
@@ -41,12 +47,16 @@ func (c *cliCall) threadOf(url string) bool {
 
 // modeFlag reads a -mode.
 func (c *cliCall) modeFlag(text string) (*agentreplv1.SlackThreadMode, bool) {
-	mode, ok := slackwatch.ParseMode(text)
-	if !ok {
-		c.usageFailed("-mode is %s, not %q", slackModes, text)
-		return nil, false
+	switch watchkeys.SlackThreadMode(text) {
+	case watchkeys.SlackThreadModeListen:
+		return &agentreplv1.SlackThreadMode{Mode: &agentreplv1.SlackThreadMode_Listen{Listen: &agentreplv1.SlackThreadModeListen{}}}, true
+	case watchkeys.SlackThreadModeRespond:
+		return &agentreplv1.SlackThreadMode{Mode: &agentreplv1.SlackThreadMode_Respond{Respond: &agentreplv1.SlackThreadModeRespond{}}}, true
+	case watchkeys.SlackThreadModeInteract:
+		return &agentreplv1.SlackThreadMode{Mode: &agentreplv1.SlackThreadMode_Interact{Interact: &agentreplv1.SlackThreadModeInteract{}}}, true
 	}
-	return slackwatch.ModeProto(mode), true
+	c.usageFailed("-mode is %s, not %q", slackModes, text)
+	return nil, false
 }
 
 // slackThreadArgs parses a thread command's WS and -thread, and dials.
@@ -239,12 +249,12 @@ func slackBind(c *cliCall, args []string) int {
 	}
 	action := &agentreplv1.SlackReactionAction{OneShot: *oneShot}
 	switch *thread {
-	case string(wsm.SlackReactionAnnounced):
+	case slackThreadAnnounced:
 		if *modeText != "" {
 			return c.usageFailed("-mode is a subscribed workspace's; an announced one has none")
 		}
 		action.Thread = &agentreplv1.SlackReactionAction_Announced{Announced: &agentreplv1.SlackReactionActionAnnounced{}}
-	case string(wsm.SlackReactionSubscribed):
+	case slackThreadSubscribed:
 		mode, ok := c.modeFlag(*modeText)
 		if !ok {
 			return exitFailure

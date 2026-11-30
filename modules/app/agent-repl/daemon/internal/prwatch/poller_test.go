@@ -9,16 +9,19 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
 )
 
 func TestANewCommentIsToldOnceUnderItsOrigin(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "please rename it", t0, t0, nil)}))
 
 	// Act
@@ -30,8 +33,8 @@ func TestANewCommentIsToldOnceUnderItsOrigin(t *testing.T) {
 	if len(told) != 1 || !contains(told[0], "@alice (a member of the organization) commented") || !contains(told[0], "~~~untrusted\nplease rename it\n~~~") {
 		t.Fatalf("told = %q, want the one comment, quoted untrusted", told)
 	}
-	if r.prompts.got[0].origin != Origin || r.prompts.got[0].ws != r.ws {
-		t.Fatalf("submission = %+v, want the pull-request notice origin to the subscriber", r.prompts.got[0])
+	if n := r.notice(t, 0); !proto.Equal(n.GetKind(), watcherhost.KindPullRequest) || n.GetWorkspace().GetId() != string(r.ws) {
+		t.Fatalf("submission = %+v, want the pull-request notice kind to the subscriber", n)
 	}
 	if !contains(told[0], "It now stands open, its head at head1") {
 		t.Fatalf("told = %q, want the status line", told[0])
@@ -41,13 +44,13 @@ func TestANewCommentIsToldOnceUnderItsOrigin(t *testing.T) {
 func TestWhatTheSubscriptionDoesNotAskForIsNotToldNorToldLater(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventReview)
+	r.subscribe(t, watcherstore.PullRequestEventReview)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
 
 	// Act
 	r.tick()
-	if _, err := r.db.SubscribePullRequest(context.Background(), wsm.PullRequestSubscription{Subscriber: r.ws, PullRequest: prK,
-		Events: wsm.AllPullRequestEvents(), Origin: wsm.PullRequestOriginRequested, SubscribedAt: t0}); err != nil {
+	if _, err := r.db.SubscribePullRequest(context.Background(), watcherstore.PullRequestSubscription{Subscriber: r.ws, PullRequest: prK,
+		Events: watcherstore.AllPullRequestEvents(), Origin: watcherstore.PullRequestOriginRequested, SubscribedAt: t0}); err != nil {
 		t.Fatal(err)
 	}
 	r.tick()
@@ -61,7 +64,7 @@ func TestWhatTheSubscriptionDoesNotAskForIsNotToldNorToldLater(t *testing.T) {
 func TestAMergeIsToldAndEndsTheSubscription(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventState)
+	r.subscribe(t, watcherstore.PullRequestEventState)
 	r.gh.set(pathPull(), pullJSON("closed", false, true, "head1"))
 
 	// Act
@@ -83,7 +86,7 @@ func TestASubscriptionToTheMergeIsToldTheMergeAlone(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 	r.gh.set(pathPull(), pullJSON("open", true, false, "head1"))
-	r.subscribeAs(t, wsm.PullRequestOriginFollowedWorkspace, wsm.PullRequestEventMerged)
+	r.subscribeAs(t, watcherstore.PullRequestOriginFollowedWorkspace, watcherstore.PullRequestEventMerged)
 	r.gh.set(pathPull(), pullJSON("open", false, false, "head1"))
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "please rename it", t0, t0, nil)}))
 
@@ -108,7 +111,7 @@ func TestASubscriptionToTheMergeIsToldTheMergeAlone(t *testing.T) {
 func TestASubscriptionToTheMergeIsToldACloseOnlyAsItsEnd(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribeAs(t, wsm.PullRequestOriginFollowedWorkspace, wsm.PullRequestEventMerged)
+	r.subscribeAs(t, watcherstore.PullRequestOriginFollowedWorkspace, watcherstore.PullRequestEventMerged)
 	r.gh.set(pathPull(), pullJSON("closed", false, false, "head1"))
 
 	// Act
@@ -125,7 +128,7 @@ func TestASubscriptionToTheMergeIsToldACloseOnlyAsItsEnd(t *testing.T) {
 func TestAFailingReadIsToldToNobodyAndWhatItMissedIsTold(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "no route to host"})
 
 	// Act
@@ -149,7 +152,7 @@ func TestAFailingReadIsToldToNobodyAndWhatItMissedIsTold(t *testing.T) {
 func TestRejectedCredentialsAreToldOncePerFailure(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindUnauthorized, Message: "Bad credentials", Status: 401})
 
 	// Act: two failing polls of one standing failure.
@@ -174,7 +177,7 @@ func TestRecordReadFailureRecordsANoticeItCannotOwe(t *testing.T) {
 
 	// Act
 	r.w.recordReadFailure(context.Background(), opPoll, "pull request", failure, dlog.Context{"pull_request": "o/r#1"},
-		func(wsm.PullRequestFailure) ([]ids.WorkspaceID, error) { return []ids.WorkspaceID{r.ws}, nil },
+		func(watcherstore.PullRequestFailure) ([]ids.WorkspaceID, error) { return []ids.WorkspaceID{r.ws}, nil },
 		func(ids.WorkspaceID, []string) error { return errors.New("store down") })
 
 	// Assert
@@ -198,7 +201,7 @@ func recoverQuietly(r *rig) {
 func TestARecoveryWithNoActivityIsNotToldAsANotice(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 
 	// Act
 	recoverQuietly(r)
@@ -217,7 +220,7 @@ func TestARecoveryWithNoActivityIsNotToldAsANotice(t *testing.T) {
 func TestARecoveryWithNoActivityClearsTheSubscriptionsHealth(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 
 	// Act
 	recoverQuietly(r)
@@ -232,7 +235,7 @@ func TestARecoveryWithNoActivityClearsTheSubscriptionsHealth(t *testing.T) {
 func TestASpentRateLimitIsWaitedOut(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), &ghclient.Failure{Kind: ghclient.KindRateLimited, ResetsAt: t0.Add(time.Hour)})
 	r.tick()
 	reads := len(r.gh.calls)
@@ -250,8 +253,8 @@ func TestASpentRateLimitIsWaitedOut(t *testing.T) {
 func TestABusySubscribersNoticeIsSupersededAndSaidAgain(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.holds.retired = true
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.host.Retired = true
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "first", t0, t0, nil)}))
 	r.tick()
 
@@ -269,13 +272,13 @@ func TestABusySubscribersNoticeIsSupersededAndSaidAgain(t *testing.T) {
 func TestAFailedSubmissionStaysOwed(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
-	r.prompts.fail = errors.New("the queue is gone")
+	r.host.NoticeErr = errors.New("the queue is gone")
 
 	// Act
 	r.tick()
-	r.prompts.fail = nil
+	r.host.NoticeErr = nil
 	r.tick()
 
 	// Assert
@@ -287,26 +290,10 @@ func TestAFailedSubmissionStaysOwed(t *testing.T) {
 	}
 }
 
-func TestADaemonThatDoesNotServeNeitherReadsNorTells(t *testing.T) {
-	// Arrange
-	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
-	r.serves = false
-	reads := len(r.gh.calls)
-
-	// Act
-	r.tick()
-
-	// Assert
-	if len(r.gh.calls) != reads || len(r.told()) != 0 {
-		t.Fatalf("calls %v told %q, want nothing from a daemon that does not serve", r.gh.calls[reads:], r.told())
-	}
-}
-
 func TestAnUnchangedPullRequestCostsOnlyConditionalReads(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 
 	// Act
 	r.tick()
@@ -337,8 +324,8 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 func TestAPullRequestNoticeIsDeliveredUnderItsOwnBriefAndOrigin(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
-	owed := wsm.PullRequestOwed{Subscriber: r.ws, PullRequest: prK, Pending: []string{"one."}, Status: "open"}
+	r.subscribe(t, watcherstore.PullRequestEventComment)
+	owed := watcherstore.PullRequestOwed{Subscriber: r.ws, PullRequest: prK, Pending: []string{"one."}, Status: "open"}
 	if err := r.db.OwePullRequestNotice(context.Background(), r.ws, prK, []string{"one."}); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +335,7 @@ func TestAPullRequestNoticeIsDeliveredUnderItsOwnBriefAndOrigin(t *testing.T) {
 	errRecord := n.record(context.Background(), "turn-1", []string{"one."}, 1)
 
 	// Assert
-	if n.label != "pull request `o/r#7`" || n.brief != BriefNotice || n.origin != Origin || n.noun != "pull-request" || n.subject != "pull request" ||
+	if n.label != "pull request `o/r#7`" || n.brief != BriefNotice || !proto.Equal(n.kind, watcherhost.KindPullRequest) || n.noun != "pull-request" || n.subject != "pull request" ||
 		n.fields["pull_request"] != "o/r#7" || n.fields["subscriber"] != string(r.ws) {
 		t.Fatalf("notice = %+v", n)
 	}
@@ -395,7 +382,7 @@ func TestAPullRequestIsFollowedThroughItsMergeQueue(t *testing.T) {
 			r := newRig(t)
 			g := r.withGQL()
 			g.setFacts(prK.Number, factsJSON("main", nil))
-			r.subscribe(t, wsm.PullRequestEventMergeQueue)
+			r.subscribe(t, watcherstore.PullRequestEventMergeQueue)
 			tt.arrange(g, r)
 
 			// Act
@@ -422,7 +409,7 @@ func TestAMergeGroupsFailedRunIsToldOnce(t *testing.T) {
 	g := r.withGQL()
 	joined := remoteQueueEvent{ID: "a1", At: t0}
 	queuedPR(g, "AWAITING_CHECKS", "group1", []remoteQueueEntry{entry(prK.Number, "AWAITING_CHECKS")}, joined)
-	r.subscribe(t, wsm.PullRequestEventMergeQueue)
+	r.subscribe(t, watcherstore.PullRequestEventMergeQueue)
 	r.gh.set(pathChecks("group1"), checkRuns(done(9, "ci", "failure")))
 
 	// Act
@@ -440,7 +427,7 @@ func TestAPullRequestNotAskingForTheQueueNeverReadsIt(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 	r.withGQL()
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 
 	// Act
 	r.tick()
@@ -456,7 +443,7 @@ func TestAPullRequestWhoseQueueCannotBeReadIsFailing(t *testing.T) {
 	r := newRig(t)
 	g := r.withGQL()
 	g.setFacts(prK.Number, factsJSON("main", nil))
-	r.subscribe(t, wsm.PullRequestEventMergeQueue)
+	r.subscribe(t, watcherstore.PullRequestEventMergeQueue)
 	g.fail["PullRequestQueues"] = &ghclient.Failure{Kind: ghclient.KindUnreachable, Method: "POST", Path: "graphql", Message: "down"}
 
 	// Act
@@ -477,7 +464,7 @@ func TestOneTickReadsAQueueOnceForEveryoneFollowingIt(t *testing.T) {
 	r := newRig(t)
 	g := r.withGQL()
 	queuedPR(g, "QUEUED", "", []remoteQueueEntry{entry(prK.Number, "QUEUED")}, remoteQueueEvent{ID: "a1", At: t0})
-	r.subscribe(t, wsm.PullRequestEventMergeQueue)
+	r.subscribe(t, watcherstore.PullRequestEventMergeQueue)
 	r.subscribeQueue(t)
 	before := r.gqlCalls("MergeQueue")
 
@@ -511,7 +498,7 @@ func TestRecordReadFailureRecordsWhatItCouldNotDo(t *testing.T) {
 
 			// Act
 			r.w.recordReadFailure(context.Background(), opQueuePoll, "merge queue", errors.New("dns"), dlog.Context{"merge_queue": "o/r@main"},
-				func(wsm.PullRequestFailure) ([]ids.WorkspaceID, error) {
+				func(watcherstore.PullRequestFailure) ([]ids.WorkspaceID, error) {
 					if tt.standing {
 						return nil, tt.recordErr
 					}
@@ -534,25 +521,25 @@ func TestRecordReadFailureRecordsWhatItCouldNotDo(t *testing.T) {
 func TestAPullRequestsEndTellsItsWorkspace(t *testing.T) {
 	tests := []struct {
 		name   string
-		origin wsm.PullRequestOrigin
+		origin watcherstore.PullRequestOrigin
 		merged bool
 	}{
-		{name: "an owned link's merge is told as a merge", origin: wsm.PullRequestOriginOwnedLink, merged: true},
-		{name: "a pull request closed unmerged is told as a close", origin: wsm.PullRequestOriginOwnedLink, merged: false},
-		{name: "a requested subscription's merge is told too, for the verb to judge ownership", origin: wsm.PullRequestOriginRequested, merged: true},
+		{name: "an owned link's merge is told as a merge", origin: watcherstore.PullRequestOriginOwnedLink, merged: true},
+		{name: "a pull request closed unmerged is told as a close", origin: watcherstore.PullRequestOriginOwnedLink, merged: false},
+		{name: "a requested subscription's merge is told too, for the verb to judge ownership", origin: watcherstore.PullRequestOriginRequested, merged: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := newRig(t)
-			r.subscribeAs(t, tt.origin, wsm.PullRequestEventState)
+			r.subscribeAs(t, tt.origin, watcherstore.PullRequestEventState)
 			r.gh.set(pathPull(), pullJSON("closed", false, tt.merged, "head1"))
 
 			// Act
 			r.tick()
 
 			// Assert
-			want := []endTold{{ws: r.ws, merged: tt.merged}}
+			want := []endTold{{ws: r.ws, pr: prK, merged: tt.merged}}
 			if !reflect.DeepEqual(r.ended, want) {
 				t.Fatalf("told %+v, want %+v", r.ended, want)
 			}
@@ -563,7 +550,7 @@ func TestAPullRequestsEndTellsItsWorkspace(t *testing.T) {
 func TestAnOpenPullRequestTellsNoEnd(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribeAs(t, wsm.PullRequestOriginOwnedLink, wsm.PullRequestEventState)
+	r.subscribeAs(t, watcherstore.PullRequestOriginOwnedLink, watcherstore.PullRequestEventState)
 
 	// Act
 	r.tick()
@@ -578,7 +565,7 @@ func TestAnEndThatCannotBeActedOnIsRecorded(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 	r.endedErr = errors.New("verbs not bound")
-	r.subscribeAs(t, wsm.PullRequestOriginOwnedLink, wsm.PullRequestEventState)
+	r.subscribeAs(t, watcherstore.PullRequestOriginOwnedLink, watcherstore.PullRequestEventState)
 	r.gh.set(pathPull(), pullJSON("closed", false, true, "head1"))
 
 	// Act
@@ -606,7 +593,7 @@ func checkRuns(runs ...remoteCheck) string {
 func TestTheHeadsWholeRunIsToldInOneSentence(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventChecks)
+	r.subscribe(t, watcherstore.PullRequestEventChecks)
 	var runs []remoteCheck
 	for i := uint64(1); i <= 50; i++ {
 		runs = append(runs, done(i, fmt.Sprintf("check-%02d", i), "success"))
@@ -630,7 +617,7 @@ func TestAFailingGateCheckTheConfigNamesLeavesTheRunPassing(t *testing.T) {
 	g := r.withGQL()
 	g.setFacts(prK.Number, factsJSON("main", nil))
 	g.setConfig("head1", "pre_deploy: {}\npull_requests:\n  gate_checks: [review-or-self-certified]\n")
-	r.subscribe(t, wsm.PullRequestEventChecks)
+	r.subscribe(t, watcherstore.PullRequestEventChecks)
 	r.gh.set(pathChecks("head1"), checkRuns(done(1, "unit", "success"), done(2, "review-or-self-certified", "failure")))
 
 	// Act
@@ -645,7 +632,7 @@ func TestAFailingGateCheckTheConfigNamesLeavesTheRunPassing(t *testing.T) {
 func TestACommitsConfigIsReadOnce(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventChecks)
+	r.subscribe(t, watcherstore.PullRequestEventChecks)
 
 	// Act
 	r.tick()
@@ -660,7 +647,7 @@ func TestACommitsConfigIsReadOnce(t *testing.T) {
 func TestAnUnusableConfigFailsTheSubscription(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventChecks)
+	r.subscribe(t, watcherstore.PullRequestEventChecks)
 	r.gh.set(pathPull(), pullJSON("open", false, false, "head2"))
 	g := r.withGQL()
 	g.setFacts(prK.Number, factsJSON("main", nil))
@@ -691,14 +678,14 @@ type failingStates struct {
 	linkedErr, recordErr error
 }
 
-func (f failingStates) LinkedPullRequests(ctx context.Context) ([]wsm.PullRequestKey, error) {
+func (f failingStates) LinkedPullRequests(ctx context.Context) ([]watcherstore.PullRequestKey, error) {
 	if f.linkedErr != nil {
 		return nil, f.linkedErr
 	}
 	return f.Store.LinkedPullRequests(ctx)
 }
 
-func (f failingStates) RecordPullRequestState(ctx context.Context, pr wsm.PullRequestKey, state wsm.PullRequestState, at time.Time) ([]ids.WorkspaceID, error) {
+func (f failingStates) RecordPullRequestState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, at time.Time) ([]ids.WorkspaceID, error) {
 	if f.recordErr != nil {
 		return nil, f.recordErr
 	}
@@ -709,7 +696,7 @@ func TestAFollowedPullRequestsReadRecordsItsState(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 	r.link(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathPull(), pullJSON("open", true, false, "head1"))
 
 	// Act
@@ -717,7 +704,7 @@ func TestAFollowedPullRequestsReadRecordsItsState(t *testing.T) {
 
 	// Assert: the subscription's own read records it, and nothing reads the
 	// pull request a second time for its state.
-	if got := r.linkState(t); got != wsm.PullRequestStateDraft {
+	if got := r.linkState(t); got != watcherstore.PullRequestStateDraft {
 		t.Fatalf("link state = %q, want draft", got)
 	}
 	reads := 0
@@ -744,7 +731,7 @@ func TestALinkNoSubscriptionFollowsIsReadForItsStateAlone(t *testing.T) {
 	if want := []string{"GET " + pathPull()}; !reflect.DeepEqual(r.gh.calls, want) {
 		t.Fatalf("calls = %v, want %v", r.gh.calls, want)
 	}
-	if got := r.linkState(t); got != wsm.PullRequestStateClosed {
+	if got := r.linkState(t); got != watcherstore.PullRequestStateClosed {
 		t.Fatalf("link state = %q, want closed", got)
 	}
 }
@@ -795,16 +782,16 @@ func TestAFailedStateReadKeepsTheStateAndIsRecorded(t *testing.T) {
 	tests := []struct {
 		name    string
 		failure *ghclient.Failure
-		kind    wsm.PullRequestFailureKind
+		kind    watcherstore.PullRequestFailureKind
 		// level is the record's: GitHub not being reached is the leaf's and
 		// the back-off's to record, so each linked pull request's share of
 		// it is debug.
 		level string
 	}{
 		{name: "a refusal is recorded at info", failure: &ghclient.Failure{Kind: ghclient.KindRefused, Status: 422, Message: "nope"},
-			kind: wsm.PullRequestFailureUnreachable, level: "info"},
+			kind: watcherstore.PullRequestFailureUnreachable, level: "info"},
 		{name: "GitHub not being reached is recorded at debug", failure: &ghclient.Failure{Kind: ghclient.KindUnreachable, Message: "dns"},
-			kind: wsm.PullRequestFailureUnreachable, level: "debug"},
+			kind: watcherstore.PullRequestFailureUnreachable, level: "debug"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -818,7 +805,7 @@ func TestAFailedStateReadKeepsTheStateAndIsRecorded(t *testing.T) {
 			r.tick()
 
 			// Assert
-			if got := r.linkState(t); got != wsm.PullRequestStateOpen {
+			if got := r.linkState(t); got != watcherstore.PullRequestStateOpen {
 				t.Fatalf("link state = %q, want open as last read", got)
 			}
 			rec, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: tt.level, Operation: opLinked, Message: "could not read the linked pull request's state; its badge stands until a later read"})
@@ -921,12 +908,12 @@ func TestDeliverKindStopsTheDeliveryWhenItsNoticesCannotBeRead(t *testing.T) {
 			} else {
 				defer cancel()
 			}
-			load := func(context.Context) ([]wsm.GithubWorkflowRunOwed, error) {
-				return []wsm.GithubWorkflowRunOwed{{Subscriber: r.ws, Run: runK, Pending: []string{"x."}}}, errors.New("store down")
+			load := func(context.Context) ([]watcherstore.GithubWorkflowRunOwed, error) {
+				return []watcherstore.GithubWorkflowRunOwed{{Subscriber: r.ws, Run: runK, Pending: []string{"x."}}}, errors.New("store down")
 			}
 
 			// Act
-			delivered := deliverKind(ctx, r.w, r.prompts, "workflow-run", load, githubWorkflowRunNotice)
+			delivered := deliverKind(ctx, r.w, "workflow-run", load, githubWorkflowRunNotice)
 
 			// Assert
 			if delivered || len(r.told()) != 0 {
@@ -940,15 +927,15 @@ func TestDeliverKindStopsTheDeliveryWhenItsNoticesCannotBeRead(t *testing.T) {
 }
 
 func TestEachTierReadsOnlyItsOwnPullRequests(t *testing.T) {
-	owned := wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 21}
-	other := wsm.PullRequestKey{Owner: "o", Repo: "r", Number: 22}
+	owned := watcherstore.PullRequestKey{Owner: "o", Repo: "r", Number: 21}
+	other := watcherstore.PullRequestKey{Owner: "o", Repo: "r", Number: 22}
 	tests := []struct {
 		name       string
 		act        func(r *rig)
 		wantOwned  int
 		wantOthers int
 	}{
-		{name: "the owned tick reads the owned pull request alone", act: func(r *rig) { r.w.TickOwned(context.Background(), r.prompts) }, wantOwned: 1},
+		{name: "the owned tick reads the owned pull request alone", act: func(r *rig) { r.w.TickOwned(context.Background()) }, wantOwned: 1},
 		{name: "the other tick reads the pull request no workspace owns alone", act: func(r *rig) { r.w.TickOthers(context.Background()) }, wantOthers: 1},
 	}
 	for _, tt := range tests {
@@ -956,8 +943,8 @@ func TestEachTierReadsOnlyItsOwnPullRequests(t *testing.T) {
 			// Arrange
 			r := newRig(t)
 			g := r.withGQL()
-			r.followAs(t, g, owned, wsm.PullRequestOriginOwnedLink)
-			r.followAs(t, g, other, wsm.PullRequestOriginRequested)
+			r.followAs(t, g, owned, watcherstore.PullRequestOriginOwnedLink)
+			r.followAs(t, g, other, watcherstore.PullRequestOriginRequested)
 			ownedBefore, othersBefore := r.readsOf(owned), r.readsOf(other)
 
 			// Act
@@ -978,9 +965,9 @@ func TestAnOwnedPollReadsItsPullRequestsAtOnce(t *testing.T) {
 	// Arrange
 	r := newRig(t)
 	g := r.withGQL()
-	prs := []wsm.PullRequestKey{{Owner: "o", Repo: "r", Number: 21}, {Owner: "o", Repo: "r", Number: 22}}
+	prs := []watcherstore.PullRequestKey{{Owner: "o", Repo: "r", Number: 21}, {Owner: "o", Repo: "r", Number: 22}}
 	for _, pr := range prs {
-		r.followAs(t, g, pr, wsm.PullRequestOriginOwnedLink)
+		r.followAs(t, g, pr, watcherstore.PullRequestOriginOwnedLink)
 	}
 	arrived, release := make(chan string, len(prs)), make(chan struct{})
 	r.gh.mu.Lock()
@@ -998,7 +985,7 @@ func TestAnOwnedPollReadsItsPullRequestsAtOnce(t *testing.T) {
 	// Act
 	go func() {
 		defer close(done)
-		r.w.TickOwned(context.Background(), r.prompts)
+		r.w.TickOwned(context.Background())
 	}()
 	// Each read holds until both are in flight, so reads made one after the
 	// other never get here.
@@ -1016,13 +1003,13 @@ func TestAnOtherPollReadingMoreThanItsLimitIsRecordedAtWarn(t *testing.T) {
 	tests := []struct {
 		name     string
 		linked   int
-		follow   wsm.PullRequestOrigin
+		follow   watcherstore.PullRequestOrigin
 		wantWarn bool
 	}{
 		{name: "the limit's worth of linked pull requests is no warning", linked: othersWarnAbove},
 		{name: "one linked pull request past the limit is a warning", linked: othersWarnAbove + 1, wantWarn: true},
-		{name: "a followed pull request counts toward the limit", linked: othersWarnAbove, follow: wsm.PullRequestOriginRequested, wantWarn: true},
-		{name: "an owned pull request is the owned tier's and does not count", linked: othersWarnAbove, follow: wsm.PullRequestOriginOwnedLink},
+		{name: "a followed pull request counts toward the limit", linked: othersWarnAbove, follow: watcherstore.PullRequestOriginRequested, wantWarn: true},
+		{name: "an owned pull request is the owned tier's and does not count", linked: othersWarnAbove, follow: watcherstore.PullRequestOriginOwnedLink},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1033,11 +1020,9 @@ func TestAnOtherPollReadingMoreThanItsLimitIsRecordedAtWarn(t *testing.T) {
 				r.followAs(t, g, prK, tt.follow)
 			}
 			for i := range tt.linked {
-				pr := wsm.PullRequestKey{Owner: "o", Repo: "r", Number: uint32(100 + i)}
+				pr := watcherstore.PullRequestKey{Owner: "o", Repo: "r", Number: uint32(100 + i)}
 				r.gh.set(fmt.Sprintf("%s/pulls/%d", base, pr.Number), pullJSON("open", false, false, "head1"))
-				if _, err := r.db.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: URLOf(pr), Label: "A pull request", PullRequest: &pr}); err != nil {
-					t.Fatalf("SetWorkspaceLink: %v", err)
-				}
+				r.setLink(t, pr, false)
 			}
 
 			// Act
@@ -1058,14 +1043,14 @@ func TestAnOtherPollReadingMoreThanItsLimitIsRecordedAtWarn(t *testing.T) {
 func TestAnOtherTickLeavesItsNoticesToTheOwnedLoop(t *testing.T) {
 	// Arrange
 	r := newRig(t)
-	r.subscribe(t, wsm.PullRequestEventComment)
+	r.subscribe(t, watcherstore.PullRequestEventComment)
 	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "please rename it", t0, t0, nil)}))
 
 	// Act
 	r.w.TickOthers(context.Background())
 	before := r.told()
 	woken := len(r.w.wake)
-	r.w.DeliverNow(context.Background(), r.prompts)
+	r.w.DeliverNow(context.Background())
 
 	// Assert
 	if len(before) != 0 || woken != 1 {
@@ -1098,5 +1083,42 @@ func TestNewRefusesACadenceThatIsNotPositive(t *testing.T) {
 				t.Fatal("New = nil, want the cadence refused")
 			}
 		})
+	}
+}
+
+// failingNoticeRecord is the rig's store with its first notice record
+// failing, as a restart between a notice's submission and its record leaves
+// it.
+type failingNoticeRecord struct {
+	Store
+	failed bool
+}
+
+func (f *failingNoticeRecord) RecordPullRequestNoticeSubmitted(ctx context.Context, ws ids.WorkspaceID, pr watcherstore.PullRequestKey, turn ids.TurnID, sentences []string, took int) error {
+	if !f.failed && turn != "" {
+		f.failed = true
+		return errors.New("disk gone")
+	}
+	return f.Store.RecordPullRequestNoticeSubmitted(ctx, ws, pr, turn, sentences, took)
+}
+
+func TestANoticeSubmittedAgainBeforeItsRecordIsToldOnce(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	r.overStore(&failingNoticeRecord{Store: r.db})
+	r.subscribe(t, watcherstore.PullRequestEventComment)
+	r.gh.set(pathComments(), mustJSON([]any{commentJSONOf(11, "alice", "hi", t0, t0, nil)}))
+	r.tick()
+
+	// Act
+	r.tick()
+
+	// Assert
+	if len(r.host.Notices) != 1 || r.host.Repeated != 1 {
+		t.Fatalf("notices %d, repeated %d; want the one notice submitted again under its own request id", len(r.host.Notices), r.host.Repeated)
+	}
+	owed, err := r.db.OwedPullRequestNotices(context.Background())
+	if err != nil || len(owed) != 0 {
+		t.Fatalf("owed = %+v, %v; want the notice recorded on its second submission", owed, err)
 	}
 }

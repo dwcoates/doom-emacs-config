@@ -1,0 +1,52 @@
+// endpoint_report_pull_request_ended.proto — ReportPullRequestEnded: a pull
+// request a workspace followed merged or closed.
+//
+// The daemon redraws the workspace's links, and for a merge tells the
+// workspace when every pull request it owns has merged, which is the notice
+// on which closing it is its own act. The request id is that notice's
+// idempotency key, so a report repeated after a restart tells it once.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/host.proto";
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One ended pull request, for one subscriber.
+message ReportPullRequestEndedRequest {
+  // The Watcher's id for this report.
+  WatcherRequestId request = 1;
+  // The workspace whose follow ended.
+  Workspace workspace = 2;
+  // The pull request that ended.
+  PullRequestRef pull_request = 3;
+  // How it ended. THE ARM IS HOW.
+  oneof end {
+    // It merged.
+    ReportPullRequestEndedMerged merged = 4;
+    // It closed without merging.
+    ReportPullRequestEndedClosed closed = 5;
+  }
+}
+
+// Merged. DELIBERATELY EMPTY.
+message ReportPullRequestEndedMerged {}
+
+// Closed unmerged. DELIBERATELY EMPTY.
+message ReportPullRequestEndedClosed {}
+
+// THE ARM IS THE OUTCOME.
+message ReportPullRequestEndedResponse {
+  // Whether the report was acted on. A failure is a Connect error, and the
+  // Watcher reports again on its next tick.
+  oneof result {
+    ReportPullRequestEndedSuccess success = 1;
+  }
+}
+
+// The report was acted on. DELIBERATELY EMPTY.
+message ReportPullRequestEndedSuccess {}

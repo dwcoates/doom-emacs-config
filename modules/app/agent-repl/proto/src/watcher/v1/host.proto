@@ -1,0 +1,19 @@
+// host.proto — what more than one host endpoint shares: the Watcher's own
+// request id.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The Watcher's own id for one request that changes the daemon's state. The
+// Watcher mints it and records it with the effect it is about BEFORE it sends
+// the request (an owed notice records the id it will be submitted under), and
+// sends the same id again when it repeats the request after a restart of
+// either side. The daemon stores it in the transaction that makes the change,
+// so a repeated request answers what the first one made and acts once.
+message WatcherRequestId {
+  // Opaque to the daemon: compared byte-wise, never parsed.
+  string value = 1;
+}

@@ -830,3 +830,58 @@ func TestTheCheckNotRunBriefSaysWhereTheMediatorStood(t *testing.T) {
 		t.Fatalf("deploy-check-not-run does not say %q", phrase)
 	}
 }
+
+func TestSplicerLoadsAndSplicesAtEveryUse(t *testing.T) {
+	tests := []struct {
+		name    string
+		brief   string
+		values  map[string]string
+		want    string
+		wantErr string
+	}{
+		{name: "a brief spliced", brief: "b", values: map[string]string{"a": "world"}, want: "hello world"},
+		{name: "a missing brief", brief: "absent", values: nil, wantErr: "absent"},
+		{name: "a missing value", brief: "b", values: map[string]string{}, wantErr: "a"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			dir := write(t, "b", "<!-- used by: x.go (F); placeholders: {{a}} -->\nhello {{a}}\n")
+			load := Splicer(dir)
+
+			// Act
+			got, err := load(tt.brief, tt.values)
+
+			// Assert
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Splicer = %q, %v; want an error naming %q", got, err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Fatalf("Splicer = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestSplicerReadsAnEditedBriefWithoutARestart(t *testing.T) {
+	// Arrange
+	dir := write(t, "b", "<!-- used by: x.go (F); placeholders: none -->\nfirst\n")
+	load := Splicer(dir)
+	if _, err := load("b", nil); err != nil {
+		t.Fatalf("first load: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "b"+Suffix), []byte("<!-- used by: x.go (F); placeholders: none -->\nsecond\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	got, err := load("b", nil)
+
+	// Assert
+	if err != nil || got != "second" {
+		t.Fatalf("Splicer after an edit = %q, %v; want the edited brief", got, err)
+	}
+}

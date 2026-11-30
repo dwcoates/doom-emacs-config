@@ -1,0 +1,302 @@
+package watcherstore
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
+	"agent-repld/internal/watchkeys"
+)
+
+// This file is the durable half of GITHUB WORKFLOW-RUN SUBSCRIPTIONS
+// (watcher.v1.SubscribeGithubWorkflowRun, internal/prwatch): which
+// workspace's agent waits on which GitHub Actions run, how the Watcher's reads
+// of the run fare, and the one notice each is owed when the run completes.
+//
+// It keeps the other GitHub kinds' notice guarantees, through the same
+// helpers (githubnotices.go), and ends with its subscriber's life
+// (store.go). A run's subscription is told nothing
+// before the run completes, so a row holds no told snapshot: the completion
+// REMOVES the row in the same transaction that owes its notice
+// (OweGithubWorkflowRunCompletion), so a run is owed once per subscription
+// and never read again.
+
+// githubWorkflowRunTables are a workflow-run subscription's.
+var githubWorkflowRunTables = githubTables{
+	noun:          "workflow-run",
+	subscriptions: "github_workflow_run_subscriptions",
+	key:           []string{"owner", "repo", "run_id"},
+	live:          "1",
+	notices:       "github_workflow_run_untold_notices",
+	subject:       "workflow_run",
+}
+
+// GithubWorkflowRunKey names one GitHub Actions workflow run (watchkeys).
+type GithubWorkflowRunKey = watchkeys.GithubWorkflowRunKey
+
+// ParseGithubWorkflowRunKey reads a key spelled `owner/repo/runs/id`.
+func ParseGithubWorkflowRunKey(text string) (GithubWorkflowRunKey, error) {
+	return watchkeys.ParseGithubWorkflowRunKey(text)
+}
+
+// GithubWorkflowRunSubscription is one workspace's subscription to one run.
+type GithubWorkflowRunSubscription struct {
+	Subscriber WorkspaceID
+	// Life is the life of the subscriber the subscription belongs to.
+	Life         Life
+	Run          GithubWorkflowRunKey
+	SubscribedAt time.Time
+	// LastRead is when the latest successful read was made; zero before one.
+	LastRead time.Time
+	// Failing is set while reads fail.
+	Failing *PullRequestFailure
+}
+
+// githubWorkflowRunColumns is every subscription column, in
+// scanGithubWorkflowRunSubscription's order.
+const githubWorkflowRunColumns = `subscriber, subscriber_life, owner, repo, run_id, subscribed_at,
+  last_read, failing_since, failure_kind, failure_detail, failure_resets_at`
+
+// SubscribeGithubWorkflowRun records SUB, or leaves the subscription its
+// subscriber already holds to the same run as it stands, and answers
+// whether one was already held. The subscriber's row is checked in the same
+// transaction: an unregistered subscriber is ErrNotFound, one not open at
+// SUB.Life ErrSubscriberClosed.
+func (s *Store) SubscribeGithubWorkflowRun(ctx context.Context, sub GithubWorkflowRunSubscription) (bool, error) {
+	const op = "watcher.store.subscribe_github_workflow_run"
+	fields := dlog.Context{"subscriber": string(sub.Subscriber), "workflow_run": sub.Run.String()}
+	if !sub.Run.Valid() || sub.LastRead.IsZero() {
+		err := fmt.Errorf("watcherstore: workflow-run subscription of %s to %s read at %v", sub.Subscriber, sub.Run, sub.LastRead)
+		s.log.Error(op, "refused a workflow-run subscription its caller should never have made", dlog.WithCause(fields, err))
+		return false, err
+	}
+	var held bool
+	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		if err := requireOpenSubscriber(ctx, tx, sub.Subscriber, sub.Life); err != nil {
+			return err
+		}
+		if err := dropDeadInTx(ctx, tx, "github_workflow_run_subscriptions", sub.Subscriber, sub.Life, `owner = ? AND repo = ? AND run_id = ?`,
+			sub.Run.Owner, sub.Run.Repo, int64(sub.Run.RunID)); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO github_workflow_run_subscriptions (subscriber, subscriber_life, owner, repo, run_id, subscribed_at, last_read) VALUES (?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(subscriber, owner, repo, run_id) DO NOTHING`,
+			sub.Subscriber, sub.Life, sub.Run.Owner, sub.Run.Repo, int64(sub.Run.RunID), sqlrows.Nanos(sub.SubscribedAt), sqlrows.Nanos(sub.LastRead))
+		if err != nil {
+			return err
+		}
+		inserted, err := sqlrows.TouchedRow(res)
+		held = !inserted
+		return err
+	})
+	return held, err
+}
+
+// UnsubscribeGithubWorkflowRun ends SUBSCRIBER's subscription to RUN, and
+// answers whether one stood.
+func (s *Store) UnsubscribeGithubWorkflowRun(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey) (bool, error) {
+	const op = "watcher.store.unsubscribe_github_workflow_run"
+	var ended bool
+	err := s.write(ctx, op, dlog.Context{"subscriber": string(subscriber), "workflow_run": run.String()}, func(ctx context.Context, tx *sql.Tx) error {
+		var err error
+		if ended, err = deleteGithubWorkflowRunSubscription(ctx, tx, subscriber, run); err != nil {
+			return err
+		}
+		// Nothing more is told about a run no longer waited on.
+		_, err = tx.ExecContext(ctx, `DELETE FROM github_workflow_run_untold_notices WHERE subscriber = ? AND workflow_run = ?`, subscriber, run.String())
+		return err
+	})
+	return ended, err
+}
+
+// deleteGithubWorkflowRunSubscription removes SUBSCRIBER's row for RUN,
+// answering whether one stood.
+func deleteGithubWorkflowRunSubscription(ctx context.Context, tx *sql.Tx, subscriber WorkspaceID, run GithubWorkflowRunKey) (bool, error) {
+	res, err := tx.ExecContext(ctx, `DELETE FROM github_workflow_run_subscriptions WHERE subscriber = ? AND owner = ? AND repo = ? AND run_id = ?`,
+		subscriber, run.Owner, run.Repo, int64(run.RunID))
+	if err != nil {
+		return false, err
+	}
+	return sqlrows.TouchedRow(res)
+}
+
+// LiveGithubWorkflowRunSubscriptions loads every subscription: what the
+// poller reads.
+func (s *Store) LiveGithubWorkflowRunSubscriptions(ctx context.Context) ([]GithubWorkflowRunSubscription, error) {
+	var out []GithubWorkflowRunSubscription
+	err := s.read(ctx, "watcher.store.live_github_workflow_run_subscriptions", nil, func(ctx context.Context) error {
+		var err error
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions ORDER BY owner, repo, run_id, subscriber`,
+			scanGithubWorkflowRunSubscription)
+		return err
+	})
+	return out, err
+}
+
+// WorkspaceGithubWorkflowRunSubscriptions loads every subscription
+// SUBSCRIBER holds.
+func (s *Store) WorkspaceGithubWorkflowRunSubscriptions(ctx context.Context, subscriber WorkspaceID) ([]GithubWorkflowRunSubscription, error) {
+	var out []GithubWorkflowRunSubscription
+	err := s.read(ctx, "watcher.store.workspace_github_workflow_run_subscriptions", dlog.Context{"subscriber": string(subscriber)}, func(ctx context.Context) error {
+		var err error
+		out, err = sqlrows.ListRows(ctx, s.q(ctx), `SELECT `+githubWorkflowRunColumns+` FROM live_github_workflow_run_subscriptions WHERE subscriber = ? ORDER BY owner, repo, run_id`,
+			scanGithubWorkflowRunSubscription, subscriber)
+		return err
+	})
+	return out, err
+}
+
+// RecordGithubWorkflowRunRead records that a read of RUN at READAT succeeded
+// and found it unfinished, ending any failing stretch of every subscription
+// to it.
+func (s *Store) RecordGithubWorkflowRunRead(ctx context.Context, run GithubWorkflowRunKey, readAt time.Time) error {
+	const op = "watcher.store.record_github_workflow_run_read"
+	fields := dlog.Context{"workflow_run": run.String()}
+	if readAt.IsZero() {
+		err := fmt.Errorf("watcherstore: a read of %s names no time", run)
+		s.log.Error(op, "refused a workflow-run read no read made", dlog.WithCause(fields, err))
+		return err
+	}
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE github_workflow_run_subscriptions SET `+healthyColumns+` WHERE owner = ? AND repo = ? AND run_id = ?`,
+			sqlrows.Nanos(readAt), run.Owner, run.Repo, int64(run.RunID))
+		return err
+	})
+}
+
+// GithubWorkflowRunCompletion is a run's completion owed to one subscriber
+// (OweGithubWorkflowRunCompletion).
+type GithubWorkflowRunCompletion struct {
+	Subscriber WorkspaceID
+	// Life is the life of the subscriber the completion is owed in: the
+	// subscription's (the poller's), or the one a subscribe was resolved in.
+	Life Life
+	Run  GithubWorkflowRunKey
+	// Sentences is the notice's words; never empty.
+	Sentences []string
+	// Status is the run as it finished, in the words the notice ends with.
+	Status string
+	// Held is whether the completion ends a subscription the subscriber
+	// holds. True (the poller's) owes nothing when the subscription is gone,
+	// so a run unsubscribed from, or completed already, is never owed twice;
+	// false (a subscribe to a run already finished) owes it whatever is held,
+	// ending any subscription that stands.
+	Held bool
+}
+
+// OweGithubWorkflowRunCompletion removes C's subscription and owes its
+// notice, in one transaction, answering whether the notice was owed. The
+// subscriber must be open at C.Life: an unregistered one is ErrNotFound, one
+// that is not ErrSubscriberClosed.
+func (s *Store) OweGithubWorkflowRunCompletion(ctx context.Context, c GithubWorkflowRunCompletion) (bool, error) {
+	const op = "watcher.store.owe_github_workflow_run_completion"
+	fields := dlog.Context{"subscriber": string(c.Subscriber), "workflow_run": c.Run.String(), "held": c.Held}
+	if !c.Run.Valid() || len(c.Sentences) == 0 {
+		err := fmt.Errorf("watcherstore: the completion of %s owed to %s says %q", c.Run, c.Subscriber, c.Sentences)
+		s.log.Error(op, "refused a workflow-run completion its caller should never have owed", dlog.WithCause(fields, err))
+		return false, err
+	}
+	var owed bool
+	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		if err := requireOpenSubscriber(ctx, tx, c.Subscriber, c.Life); err != nil {
+			return err
+		}
+		ended, err := deleteGithubWorkflowRunSubscription(ctx, tx, c.Subscriber, c.Run)
+		if err != nil {
+			return err
+		}
+		if c.Held && !ended {
+			return nil
+		}
+		owed = true
+		return appendOwedInTx(ctx, tx, githubWorkflowRunTables, c.Subscriber, c.Run.String(), c.Sentences, c.Status)
+	})
+	return owed, err
+}
+
+// RecordGithubWorkflowRunReadFailure records that a read of RUN failed for
+// every subscription to it, starting a failing stretch at F.Since when none
+// stands, and answers the subscribers whose stretch this read began.
+func (s *Store) RecordGithubWorkflowRunReadFailure(ctx context.Context, run GithubWorkflowRunKey, f PullRequestFailure) ([]WorkspaceID, error) {
+	const op = "watcher.store.record_github_workflow_run_read_failure"
+	var began []WorkspaceID
+	err := s.write(ctx, op, dlog.Context{"workflow_run": run.String(), "kind": string(f.Kind)}, func(ctx context.Context, tx *sql.Tx) error {
+		var err error
+		began, err = recordGithubReadFailureInTx(ctx, tx, githubWorkflowRunTables, []any{run.Owner, run.Repo, int64(run.RunID)}, f)
+		return err
+	})
+	return began, err
+}
+
+// OweGithubWorkflowRunNotice appends SENTENCES to SUBSCRIBER's owed notice
+// about RUN while its subscription stands: a notice of the subscription
+// itself (GitHub rejected the credentials), never of the run.
+func (s *Store) OweGithubWorkflowRunNotice(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey, sentences []string) error {
+	const op = "watcher.store.owe_github_workflow_run_notice"
+	return s.write(ctx, op, dlog.Context{"subscriber": string(subscriber), "workflow_run": run.String(), "owed": len(sentences)}, func(ctx context.Context, tx *sql.Tx) error {
+		return appendOwedInTx(ctx, tx, githubWorkflowRunTables, subscriber, run.String(), sentences, "")
+	})
+}
+
+// GithubWorkflowRunOwed is a subscriber's notice about one run: what it was
+// last submitted as, and the sentences owed since (PullRequestOwed's
+// meaning, for a run).
+type GithubWorkflowRunOwed struct {
+	Subscriber WorkspaceID
+	Run        GithubWorkflowRunKey
+	Turn       TurnID
+	Sentences  []string
+	Pending    []string
+	Status     string
+}
+
+// OwedGithubWorkflowRunNotices loads every notice with sentences still
+// pending.
+func (s *Store) OwedGithubWorkflowRunNotices(ctx context.Context) ([]GithubWorkflowRunOwed, error) {
+	rows, err := s.owedGithubNotices(ctx, "watcher.store.owed_github_workflow_run_notices", githubWorkflowRunTables)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]GithubWorkflowRunOwed, 0, len(rows))
+	for _, o := range rows {
+		run, err := ParseGithubWorkflowRunKey(o.Subject)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, GithubWorkflowRunOwed{Subscriber: o.Subscriber, Run: run, Turn: o.Turn, Sentences: o.Sentences, Pending: o.Pending, Status: o.Status})
+	}
+	return out, nil
+}
+
+// RecordGithubWorkflowRunNoticeSubmitted records a submitted notice
+// (RecordPullRequestNoticeSubmitted's meaning, for a run).
+func (s *Store) RecordGithubWorkflowRunNoticeSubmitted(ctx context.Context, subscriber WorkspaceID, run GithubWorkflowRunKey, turn TurnID, sentences []string, took int) error {
+	return s.recordGithubNoticeSubmitted(ctx, "watcher.store.record_github_workflow_run_notice_submitted", githubWorkflowRunTables, subscriber, run.String(), turn, sentences, took)
+}
+
+// scanGithubWorkflowRunSubscription reads one row of
+// githubWorkflowRunColumns.
+func scanGithubWorkflowRunSubscription(row interface{ Scan(...any) error }) (GithubWorkflowRunSubscription, error) {
+	var (
+		sub                              GithubWorkflowRunSubscription
+		at, runID                        int64
+		kind, detail                     sql.NullString
+		lastRead, failingSince, resetsAt sql.NullInt64
+	)
+	if err := row.Scan(&sub.Subscriber, &sub.Life, &sub.Run.Owner, &sub.Run.Repo, &runID, &at,
+		&lastRead, &failingSince, &kind, &detail, &resetsAt); err != nil {
+		return sub, err
+	}
+	if runID <= 0 {
+		return sub, errors.New("watcherstore: a workflow-run subscription row holds no run id")
+	}
+	sub.Run.RunID = uint64(runID)
+	sub.SubscribedAt = sqlrows.FromNanos(at)
+	sub.LastRead, sub.Failing = scanGithubHealth(lastRead, failingSince, kind, detail, resetsAt)
+	return sub, nil
+}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // queuedCreatesDDL is the layout-86 addition: every create held until the
@@ -63,7 +64,7 @@ func (s *store) PutQueuedCreate(ctx context.Context, q QueuedCreate) error {
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO queued_creates (request_key, create_id, spec, op_ids, queued_at) VALUES (?, ?, ?, ?, ?)
 			 ON CONFLICT(request_key) DO UPDATE SET create_id = excluded.create_id, spec = excluded.spec, op_ids = excluded.op_ids`,
-			q.Key, q.ID, q.Spec, string(ops), nanos(q.QueuedAt))
+			q.Key, q.ID, q.Spec, string(ops), sqlrows.Nanos(q.QueuedAt))
 		return err
 	})
 }
@@ -91,7 +92,7 @@ func (s *store) QueuedCreates(ctx context.Context) ([]QueuedCreate, error) {
 			if err := json.Unmarshal([]byte(ops), &q.OpIDs); err != nil {
 				return fmt.Errorf("wsm: queued create %s: unreadable op_ids %q: %w", q.ID, ops, err)
 			}
-			q.QueuedAt = fromNanos(queued)
+			q.QueuedAt = sqlrows.FromNanos(queued)
 			out = append(out, q)
 		}
 		return rows.Err()

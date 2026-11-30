@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of WORKSPACE SUBSCRIPTIONS
@@ -200,7 +201,7 @@ func ParentFollowedEvents(oneShot, updated bool) WorkspaceEvents {
 // child's one update at AT (ParentFollowedEvents).
 func (s *store) MarkParentUpdated(ctx context.Context, child WorkspaceID, at time.Time) error {
 	return s.setWorkspaceColumns(ctx, "daemon.wsm.mark_parent_updated", child, dlog.Context{"at": at},
-		workspaceColumn{name: "parent_updated_at", value: nanos(at)})
+		workspaceColumn{name: "parent_updated_at", value: sqlrows.Nanos(at)})
 }
 
 // ErrUnknownFollowed is a subscription refused because the workspace it
@@ -254,11 +255,11 @@ func (s *store) SubscribeWorkspace(ctx context.Context, sub WorkspaceSubscriptio
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO workspace_subscriptions (subscriber, followed, events, subscribed_at) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(subscriber, followed) DO UPDATE SET events = excluded.events, subscribed_at = excluded.subscribed_at`,
-			sub.Subscriber, sub.Followed, int64(sub.Events), nanos(sub.SubscribedAt))
+			sub.Subscriber, sub.Followed, int64(sub.Events), sqlrows.Nanos(sub.SubscribedAt))
 		if err != nil {
 			return err
 		}
-		followedPRs, err = followOwnedPullRequestsInTx(ctx, tx, sub.Subscriber, sub.Followed, nil, sub.SubscribedAt)
+		followedPRs, err = followOwnedPullRequestsInTx(ctx, tx, sub.Subscriber, sub.Followed, nil)
 		return err
 	})
 	if err == nil {
@@ -278,7 +279,7 @@ func (s *store) UnsubscribeWorkspace(ctx context.Context, subscriber, followed W
 		if err != nil {
 			return err
 		}
-		ended, err = touchedRow(res)
+		ended, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return ended, err
@@ -314,7 +315,7 @@ func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) 
 			if !sub.Events.Valid() {
 				return fmt.Errorf("wsm: workspace subscription of %s to %s holds undeclared events %b", sub.Subscriber, followed, events)
 			}
-			sub.SubscribedAt = fromNanos(at)
+			sub.SubscribedAt = sqlrows.FromNanos(at)
 			loaded = append(loaded, sub)
 		}
 		if err := rows.Err(); err != nil {
@@ -376,14 +377,10 @@ func endWorkspaceSubscriptionsInTx(ctx context.Context, tx *sql.Tx, ws Workspace
 	if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_untold_notices WHERE subscriber = ?`, ws); err != nil {
 		return 0, err
 	}
-	// Its GitHub subscriptions of every kind and their owed notices end with
-	// it too (githubnotices.go): a closed workspace runs no agent to tell.
-	if err := endGithubSubscriptionsInTx(ctx, tx, ws); err != nil {
-		return 0, err
-	}
-	// So do its Slack-thread subscriptions, their pending messages and their
-	// post nonces (slackthreads.go).
-	if err := endSlackThreadSubscriptionsInTx(ctx, tx, ws); err != nil {
+	// Its follows in the Watcher end with its life (watcherservice.go): the
+	// closed flag this transaction writes ends every one of them at once. The
+	// pull requests it owns are free for another to own.
+	if err := disownAllInTx(ctx, tx, ws); err != nil {
 		return 0, err
 	}
 	return res.RowsAffected()

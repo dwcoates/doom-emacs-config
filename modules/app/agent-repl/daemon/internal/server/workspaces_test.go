@@ -1050,6 +1050,7 @@ func TestChangeWorkspaceLinksHandsTheChangeToTheVerb(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
+			h.Verbs.follows = workspace.LinkFollows{Unreachable: "the Watcher is down"}
 			h.Verbs.links = []wsm.WorkspaceLink{{URL: "https://example.com/pr/1", Label: "The pull request", Shown: true}}
 
 			// Act
@@ -1060,7 +1061,7 @@ func TestChangeWorkspaceLinksHandsTheChangeToTheVerb(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ChangeWorkspaceLinks: %v", err)
 			}
-			if !proto.Equal(resp.Msg.GetSuccess().GetLinks(), workspace.LinksView(h.Verbs.links)) {
+			if !proto.Equal(resp.Msg.GetSuccess().GetLinks(), workspace.LinksView(h.Verbs.links, h.Verbs.follows)) {
 				t.Fatalf("result = %v, want success answering the verb's links", resp.Msg.GetResult())
 			}
 			if len(h.Verbs.linkChanges) != 1 || h.Verbs.linkChanges[0] != tt.want {

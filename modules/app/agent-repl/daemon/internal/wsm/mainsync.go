@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is the durable half of the MAIN SYNC's telling
@@ -42,7 +43,7 @@ func (s *store) MainSyncTold(ctx context.Context, repo RepoID) (MainSyncTold, bo
 		if err != nil {
 			return err
 		}
-		out.At, found = fromNanos(at), true
+		out.At, found = sqlrows.FromNanos(at), true
 		return nil
 	})
 	return out, found, err
@@ -55,7 +56,7 @@ func (s *store) RecordMainSyncTold(ctx context.Context, repo RepoID, told MainSy
 		func(ctx context.Context, tx *sql.Tx) error {
 			_, err := tx.ExecContext(ctx, `INSERT INTO main_sync_notices (repo_id, upstream_sha, cause, told_at) VALUES (?, ?, ?, ?)
 				ON CONFLICT(repo_id) DO UPDATE SET upstream_sha = excluded.upstream_sha, cause = excluded.cause, told_at = excluded.told_at`,
-				repo, told.UpstreamSHA, told.Cause, nanos(told.At))
+				repo, told.UpstreamSHA, told.Cause, sqlrows.Nanos(told.At))
 			return err
 		})
 }

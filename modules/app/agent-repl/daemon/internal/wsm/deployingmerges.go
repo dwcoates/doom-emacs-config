@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // This file is each queue's LANDED MERGE STILL DEPLOYING (owner request,
@@ -162,7 +163,7 @@ func (s *store) RecordDeployingMerge(ctx context.Context, m DeployingMerge) (*De
 			   name = excluded.name, branch = excluded.branch, target_dir = excluded.target_dir,
 			   active_since = excluded.active_since, deploying_since = excluded.deploying_since, timed = excluded.timed, stage = excluded.stage`,
 			string(key), string(m.Workspace), string(m.Lease), m.Name, m.Branch, m.TargetDir,
-			nanos(m.ActiveSince), nanos(m.DeployingSince), m.Timed, int(m.Stage))
+			sqlrows.Nanos(m.ActiveSince), sqlrows.Nanos(m.DeployingSince), m.Timed, int(m.Stage))
 		return err
 	})
 	if err != nil {
@@ -264,7 +265,7 @@ func (s *store) UncheckedDeployingMerges(ctx context.Context) ([]DeployingMerge,
 	const op = "daemon.wsm.unchecked_deploying_merges"
 	var out []DeployingMerge
 	err := s.read(ctx, op, nil, func(ctx context.Context) error {
-		merges, err := listRows(ctx, s.q(ctx), deployingMergeQuery+` WHERE stage < ? ORDER BY repo_key`, scanDeployingMergeRow, int(DeployingChecked))
+		merges, err := sqlrows.ListRows(ctx, s.q(ctx), deployingMergeQuery+` WHERE stage < ? ORDER BY repo_key`, scanDeployingMergeRow, int(DeployingChecked))
 		out = merges
 		return err
 	})
@@ -311,6 +312,6 @@ func scanDeployingMergeRow(row interface{ Scan(...any) error }) (DeployingMerge,
 		return DeployingMerge{}, err
 	}
 	m.Repo, m.Workspace, m.Lease = RepoKey(repo), WorkspaceID(ws), LeaseID(lease)
-	m.ActiveSince, m.DeployingSince, m.Stage = fromNanos(active), fromNanos(deploying), DeployingStage(stage)
+	m.ActiveSince, m.DeployingSince, m.Stage = sqlrows.FromNanos(active), sqlrows.FromNanos(deploying), DeployingStage(stage)
 	return m, nil
 }

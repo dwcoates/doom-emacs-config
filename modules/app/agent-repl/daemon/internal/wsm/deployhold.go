@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // DeployHold is one repository's hold on its deploy stage
@@ -55,7 +56,7 @@ func (s *store) SetDeployHold(ctx context.Context, repo RepoKey, held bool, at t
 			_, err := tx.ExecContext(ctx,
 				`INSERT INTO merge_queue_repos (repo_key, paused, deploy_held_at, deploy_skipped) VALUES (?, 0, ?, 0)
 				 ON CONFLICT(repo_key) DO UPDATE SET deploy_held_at = COALESCE(merge_queue_repos.deploy_held_at, excluded.deploy_held_at)`,
-				key, nanos(at))
+				key, sqlrows.Nanos(at))
 			return err
 		}
 		_, err := tx.ExecContext(ctx,
@@ -111,7 +112,7 @@ func (s *store) DeployHoldOf(ctx context.Context, repo RepoKey) (DeployHold, err
 			return err
 		}
 		if heldAt.Valid {
-			hold.Held, hold.Since = true, fromNanos(heldAt.Int64)
+			hold.Held, hold.Since = true, sqlrows.FromNanos(heldAt.Int64)
 		} else {
 			hold.Skipped = 0
 		}

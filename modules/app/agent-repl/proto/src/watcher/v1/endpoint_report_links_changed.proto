@@ -1,0 +1,29 @@
+// endpoint_report_links_changed.proto — ReportLinksChanged: workspaces whose
+// links' drawn badges changed, because a linked pull request's state or a
+// Slack link's subscription changed.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The workspaces to redraw. Repeating a report redraws again and changes
+// nothing, so it carries no request id.
+message ReportLinksChangedRequest {
+  // Each workspace whose links the daemon republishes.
+  repeated Workspace workspaces = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReportLinksChangedResponse {
+  // Whether the links were republished. A failure is a Connect error.
+  oneof result {
+    ReportLinksChangedSuccess success = 1;
+  }
+}
+
+// Republished. DELIBERATELY EMPTY.
+message ReportLinksChangedSuccess {}

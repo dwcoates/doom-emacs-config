@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 const (
@@ -264,7 +265,7 @@ func storedHeldRow(t *testing.T, s *store, ws WorkspaceID, origin string, tombst
 	}
 	if err := s.write(context.Background(), "test", nil, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO held_prompts (turn_id, workspace_id, said, origin, accepted, queued_at, tombstone_kind, tombstone_at)
-			VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, turn, ws, raw, origin, nanos(instant), tomb, nanos(instant))
+			VALUES (?, ?, ?, ?, 0, ?, ?, ?)`, turn, ws, raw, origin, sqlrows.Nanos(instant), tomb, sqlrows.Nanos(instant))
 		return err
 	}); err != nil {
 		t.Fatalf("insert a held row: %v", err)

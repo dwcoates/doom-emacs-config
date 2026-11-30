@@ -1,6 +1,7 @@
 package wsm
 
 import (
+	"agent-repld/internal/sqlrows"
 	"context"
 	"errors"
 	"slices"
@@ -25,7 +26,7 @@ func readThrough(t *testing.T, s *store, key RepoKey, at time.Time) {
 	t.Helper()
 	if _, err := s.db().ExecContext(context.Background(),
 		`INSERT INTO merge_queue_repos (repo_key, paused, checked_through) VALUES (?, 0, ?)
-		 ON CONFLICT(repo_key) DO UPDATE SET checked_through = excluded.checked_through`, string(key), nanos(at)); err != nil {
+		 ON CONFLICT(repo_key) DO UPDATE SET checked_through = excluded.checked_through`, string(key), sqlrows.Nanos(at)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -78,7 +79,7 @@ func TestAProductionSpanRunsFromTheLastReadToTheLanding(t *testing.T) {
 				readThrough(t, s, key, landing.Add(-tc.read))
 			}
 			if tc.priorDeploy != 0 {
-				if _, err := s.db().ExecContext(ctx, `INSERT INTO log_site_deploys (started_at) VALUES (?)`, nanos(landing.Add(-tc.priorDeploy))); err != nil {
+				if _, err := s.db().ExecContext(ctx, `INSERT INTO log_site_deploys (started_at) VALUES (?)`, sqlrows.Nanos(landing.Add(-tc.priorDeploy))); err != nil {
 					t.Fatal(err)
 				}
 			}

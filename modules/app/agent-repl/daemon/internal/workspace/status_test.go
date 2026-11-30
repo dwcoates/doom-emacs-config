@@ -467,8 +467,8 @@ func TestStatusAnswersTheLinks(t *testing.T) {
 		want  *agentreplv1.WorkspaceLinks
 	}{
 		{name: "stored links are answered with their placement", links: []wsm.WorkspaceLink{doc},
-			want: LinksView([]wsm.WorkspaceLink{doc})},
-		{name: "no links answer an empty list with room", links: nil, want: LinksView(nil)},
+			want: LinksView([]wsm.WorkspaceLink{doc}, LinkFollows{})},
+		{name: "no links answer an empty list with room", links: nil, want: LinksView(nil, LinkFollows{})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

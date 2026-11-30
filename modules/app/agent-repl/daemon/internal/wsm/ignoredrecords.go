@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE RECORDS THE DEPLOY CHECKS LEAVE OUT (owner ruling, 2026-11-19). A
@@ -97,7 +98,7 @@ func (s *store) IgnoredRecordKinds(ctx context.Context) ([]IgnoredRecordKind, er
 			if err := rows.Scan(&k.Operation, &k.MessageContains, &k.Why, &added); err != nil {
 				return err
 			}
-			k.AddedAt = fromNanos(added)
+			k.AddedAt = sqlrows.FromNanos(added)
 			out = append(out, k)
 		}
 		return rows.Err()
@@ -119,7 +120,7 @@ func (s *store) IgnoreRecordKind(ctx context.Context, k IgnoredRecordKind) error
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO deploy_ignored_records (operation, message_contains, why, added_at) VALUES (?, ?, ?, ?)
 			 ON CONFLICT(operation, message_contains) DO UPDATE SET why = excluded.why`,
-			k.Operation, k.MessageContains, k.Why, nanos(k.AddedAt))
+			k.Operation, k.MessageContains, k.Why, sqlrows.Nanos(k.AddedAt))
 		return err
 	})
 }
@@ -134,7 +135,7 @@ func (s *store) UnignoreRecordKind(ctx context.Context, operation, messageContai
 		if err != nil {
 			return err
 		}
-		removed, err = touchedRow(res)
+		removed, err = sqlrows.TouchedRow(res)
 		return err
 	})
 	return removed, err

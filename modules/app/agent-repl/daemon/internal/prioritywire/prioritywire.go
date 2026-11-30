@@ -10,6 +10,7 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/watchkeys"
 	"agent-repld/internal/wsm"
 )
 
@@ -44,25 +45,10 @@ func Proto(p wsm.Priority) *agentreplv1.WorkspacePriority {
 	panic(fmt.Sprintf("prioritywire: no priority %d", int(p)))
 }
 
-// spellings are the command line's, in level order.
-var spellings = map[wsm.Priority]string{wsm.PriorityP05: "p05", wsm.PriorityP1: "p1", wsm.PriorityP2: "p2", wsm.PriorityP3: "p3"}
+// Spelled spells P as `-priority` does (watchkeys.Priority.Spelled). A level
+// the registry does not declare is a defect, and panics.
+func Spelled(p wsm.Priority) string { return p.Spelled() }
 
-// Spelled spells P as `-priority` does. A level the registry does not
-// declare is a defect, and panics.
-func Spelled(p wsm.Priority) string {
-	text, ok := spellings[p]
-	if !ok {
-		panic(fmt.Sprintf("prioritywire: no priority %d", int(p)))
-	}
-	return text
-}
-
-// Parse reads a `-priority` spelling, false for one that names no level.
-func Parse(text string) (wsm.Priority, bool) {
-	for p, spelled := range spellings {
-		if spelled == text {
-			return p, true
-		}
-	}
-	return 0, false
-}
+// Parse reads a `-priority` spelling, false for one that names no level
+// (watchkeys.ParsePriority).
+func Parse(text string) (wsm.Priority, bool) { return watchkeys.ParsePriority(text) }

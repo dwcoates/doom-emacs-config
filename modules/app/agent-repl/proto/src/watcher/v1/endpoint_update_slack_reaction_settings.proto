@@ -1,0 +1,67 @@
+// endpoint_update_slack_reaction_settings.proto —
+// UpdateSlackReactionSettings: change one of the reaction initiator's settings
+// (slack_reactions.proto). The settings are the daemon's,
+// durable in its store; the next poll reads them.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/slack_reactions.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved change to the reaction initiator's settings: the daemon has
+// resolved a repository named by directory to its id.
+message UpdateSlackReactionSettingsRequest {
+  // The change. THE ARM IS WHICH SETTING.
+  oneof change {
+    // Whose messages and reactions are watched.
+    SlackReactionWatchUser watch_user = 1;
+    // The repository an intake is created in, by the id the daemon resolved.
+    Repository repository = 2;
+    // A binding added, or replacing the emoji's binding.
+    SlackReactionBinding bind = 3;
+    // The emoji whose binding is removed.
+    string unbind = 4;
+  }
+}
+
+// THE ARM IS THE OUTCOME.
+message UpdateSlackReactionSettingsResponse {
+  oneof result {
+    UpdateSlackReactionSettingsSuccess success = 1;
+    UpdateSlackReactionSettingsError error = 2;
+  }
+}
+
+// The change was made.
+message UpdateSlackReactionSettingsSuccess {
+  // The settings as they now stand.
+  SlackReactionSettings settings = 1;
+}
+
+message UpdateSlackReactionSettingsError {
+  oneof cause {
+    // The repository is not in the Watcher's roster.
+    UpdateSlackReactionSettingsUnknownRepository unknown_repository = 1;
+    // The emoji to unbind has no binding.
+    UpdateSlackReactionSettingsNotBound not_bound = 2;
+  }
+}
+
+// The repository is unknown. DELIBERATELY EMPTY.
+message UpdateSlackReactionSettingsUnknownRepository {}
+
+// Nothing to unbind.
+message UpdateSlackReactionSettingsNotBound {
+  // The emoji named.
+  string emoji = 1;
+}

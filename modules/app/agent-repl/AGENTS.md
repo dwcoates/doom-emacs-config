@@ -2388,6 +2388,24 @@ the daemon is what failed, no daemon can push that fact, so the webapp says it
 itself. It is written down in `webapp/AGENTS.md`, it is the only one, and a
 second exception is an owner ruling rather than a judgement call.
 
+## Frontends connect only to the daemon; auxiliary services sit behind it
+
+Owner ruling, 2026-11-27. Emacs, the webapp and the launcher connect to the
+daemon and to nothing else. An auxiliary service (the persistent-wifi service,
+the test service, the zettel service, and every service moved out of the
+daemon later) is reached only by the daemon, which exposes the feature in the
+core protos and passes each call through.
+
+The reason is how often each program rebuilds. A frontend's protos change
+often, and the daemon is the program meant to rebuild and redeploy with them.
+A service connected to a frontend directly would rebuild and redeploy on each
+of those changes, which is the cost moving code out of the daemon exists to
+remove. How a service is cut off from the core protos is `proto/AGENTS.md`'s
+"An auxiliary service's protos are its own, and import no core package"; the
+rest of its isolation is `services/AGENTS.md`'s "An auxiliary service is
+isolated from the daemon". Moving code out of the daemon follows
+`/agent-repl-extract-service`.
+
 ## An outward link opens in the workspace's Chrome, never in the webview
 
 Owner ruling, standing (2026-10-26). AN INTENTIONAL FEATURE: DO NOT CHANGE IT.

@@ -1,0 +1,61 @@
+// endpoint_unsubscribe_pull_request.proto — UnsubscribePullRequest: end one
+// workspace's subscription to a pull request.
+//
+// THE DAEMON'S PASSTHROUGH. The daemon answers the agent API's
+// agentrepl.v1 rpc of the same name by resolving the caller's references
+// and calling this one. The request carries only what the daemon resolved;
+// the response MIRRORS agentrepl.v1's response message for message, field
+// for field, so the daemon translates it on the wire.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+import "watcher/v1/pull_request.proto";
+import "watcher/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// One resolved unsubscribe: the subscriber by id and the pull request by ref.
+message UnsubscribePullRequestRequest {
+  // The workspace whose subscription ends, by the id the daemon resolved.
+  Workspace subscriber = 1;
+  // The pull request it follows.
+  PullRequestRef pull_request = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message UnsubscribePullRequestResponse {
+  oneof result {
+    UnsubscribePullRequestSuccess success = 1;
+    UnsubscribePullRequestError error = 2;
+  }
+}
+
+// The request was served. Holding no such subscription is an answer, not a
+// failure: either way the subscriber now holds none.
+message UnsubscribePullRequestSuccess {
+  // THE ARM IS WHAT WAS FOUND.
+  oneof ended {
+    // The subscription ended.
+    UnsubscribePullRequestSuccessUnsubscribed unsubscribed = 1;
+    // There was no subscription to end.
+    UnsubscribePullRequestSuccessNotSubscribed not_subscribed = 2;
+  }
+}
+
+// Ended. DELIBERATELY EMPTY.
+message UnsubscribePullRequestSuccessUnsubscribed {}
+
+// None held. DELIBERATELY EMPTY.
+message UnsubscribePullRequestSuccessNotSubscribed {}
+
+message UnsubscribePullRequestError {
+  oneof cause {
+    // The subscriber is not in the Watcher's registry.
+    UnsubscribePullRequestUnknownSubscriber unknown_subscriber = 1;
+  }
+}
+
+// The subscriber id is not in the Watcher's registry. DELIBERATELY EMPTY.
+message UnsubscribePullRequestUnknownSubscriber {}

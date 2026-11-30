@@ -8,14 +8,13 @@ import (
 	"strings"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	conversationv1 "agentrepl/proto/conversation/v1"
-	workspacev1 "agentrepl/proto/workspace/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/watcherhost"
+	"agent-repld/internal/watcherstore"
 )
 
 // The whole-queue follow: a workspace told each time a repository branch's
@@ -25,16 +24,13 @@ import (
 // merged or was removed.
 
 // opQueuePoll is the operation the queue polls record under.
-const opQueuePoll = "daemon.prwatch.queue_poll"
+const opQueuePoll = "watcher.prwatch.queue_poll"
 
 // BriefQueueNotice is the brief a queue notice is composed from.
 const BriefQueueNotice = "github-merge-queue-notice"
 
-// QueueOrigin is every queue notice's prompt origin.
-const QueueOrigin = conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_MERGE_QUEUE_NOTICE
-
 // queueTold is what one subscriber was told of a queue: a subscription's
-// row's snapshot (wsm.GithubMergeQueueSubscription.Told), its entries head
+// row's snapshot (watcherstore.GithubMergeQueueSubscription.Told), its entries head
 // first.
 type queueTold struct {
 	Entries []queueToldEntry `json:"entries"`
@@ -93,8 +89,8 @@ func departedFrom(prev queueTold, q remoteQueue) []queueToldEntry {
 // that left, by DEPARTED, in the order it stood; each that joined, in queue
 // order; a new head; and an emptying. A departed entry DEPARTED does not
 // hold left without a merge GitHub could name.
-func diffQueueEntries(key wsm.GithubMergeQueueKey, prev queueTold, q remoteQueue, departed map[uint32]remoteDeparture) []*agentreplv1.GithubMergeQueueActivity {
-	var out []*agentreplv1.GithubMergeQueueActivity
+func diffQueueEntries(key watcherstore.GithubMergeQueueKey, prev queueTold, q remoteQueue, departed map[uint32]remoteDeparture) []*watcherv1.GithubMergeQueueActivity {
+	var out []*watcherv1.GithubMergeQueueActivity
 	for _, e := range departedFrom(prev, q) {
 		ref := queuePullRef(key, e.Number)
 		d, known := departed[e.Number]
@@ -103,15 +99,15 @@ func diffQueueEntries(key wsm.GithubMergeQueueKey, prev queueTold, q remoteQueue
 			title = d.Title
 		}
 		if known && d.Merged {
-			out = append(out, &agentreplv1.GithubMergeQueueActivity{Activity: &agentreplv1.GithubMergeQueueActivity_Merged{Merged: &agentreplv1.GithubMergeQueueActivityMerged{
+			out = append(out, &watcherv1.GithubMergeQueueActivity{Activity: &watcherv1.GithubMergeQueueActivity_Merged{Merged: &watcherv1.GithubMergeQueueActivityMerged{
 				PullRequest: ref, Title: title, MergeCommitSha: d.MergeSHA}}})
 			continue
 		}
-		removed := &agentreplv1.GithubMergeQueueActivityRemoved{PullRequest: ref, Title: title}
+		removed := &watcherv1.GithubMergeQueueActivityRemoved{PullRequest: ref, Title: title}
 		if known {
 			removed.Reason = d.Reason
 		}
-		out = append(out, &agentreplv1.GithubMergeQueueActivity{Activity: &agentreplv1.GithubMergeQueueActivity_Removed{Removed: removed}})
+		out = append(out, &watcherv1.GithubMergeQueueActivity{Activity: &watcherv1.GithubMergeQueueActivity_Removed{Removed: removed}})
 	}
 	told := map[uint32]bool{}
 	for _, e := range prev.Entries {
@@ -123,15 +119,15 @@ func diffQueueEntries(key wsm.GithubMergeQueueKey, prev queueTold, q remoteQueue
 			continue
 		}
 		joined[e.Number] = true
-		out = append(out, &agentreplv1.GithubMergeQueueActivity{Activity: &agentreplv1.GithubMergeQueueActivity_Joined{Joined: &agentreplv1.GithubMergeQueueActivityJoined{
+		out = append(out, &watcherv1.GithubMergeQueueActivity{Activity: &watcherv1.GithubMergeQueueActivity_Joined{Joined: &watcherv1.GithubMergeQueueActivityJoined{
 			Entry: queueEntryProto(key, e), Position: positionProto(position{Ahead: uint32(i), Total: uint32(len(q.Entries))})}}})
 	}
 	switch {
 	case len(q.Entries) == 0 && len(prev.Entries) > 0:
-		out = append(out, &agentreplv1.GithubMergeQueueActivity{Activity: &agentreplv1.GithubMergeQueueActivity_Emptied{Emptied: &agentreplv1.GithubMergeQueueActivityEmptied{}}})
+		out = append(out, &watcherv1.GithubMergeQueueActivity{Activity: &watcherv1.GithubMergeQueueActivity_Emptied{Emptied: &watcherv1.GithubMergeQueueActivityEmptied{}}})
 	case len(q.Entries) > 0 && !joined[q.Entries[0].Number] && (len(prev.Entries) == 0 || prev.Entries[0].Number != q.Entries[0].Number):
 		// A joiner at the head is told by its joining, which says so.
-		out = append(out, &agentreplv1.GithubMergeQueueActivity{Activity: &agentreplv1.GithubMergeQueueActivity_HeadChanged{HeadChanged: &agentreplv1.GithubMergeQueueActivityHeadChanged{
+		out = append(out, &watcherv1.GithubMergeQueueActivity{Activity: &watcherv1.GithubMergeQueueActivity_HeadChanged{HeadChanged: &watcherv1.GithubMergeQueueActivityHeadChanged{
 			Entry: queueEntryProto(key, q.Entries[0])}}})
 	}
 	return out
@@ -142,16 +138,16 @@ func diffQueueEntries(key wsm.GithubMergeQueueKey, prev queueTold, q remoteQueue
 // to it, told every entry already there, with the queue's key, its branch
 // resolved. A branch with no queue is ErrNoMergeQueue; any other failure is
 // the leaf's *ghclient.Failure. Both answer the key as far as it resolved.
-func (w *Watcher) AnchorQueue(ctx context.Context, subscriber ids.WorkspaceID, owner, repo, branch string) (wsm.GithubMergeQueueSubscription, *agentreplv1.GithubMergeQueueStatus, wsm.GithubMergeQueueKey, error) {
-	key := wsm.GithubMergeQueueKey{Owner: owner, Repo: repo, Branch: branch}
+func (w *Watcher) AnchorQueue(ctx context.Context, subscriber ids.WorkspaceID, owner, repo, branch string) (watcherstore.GithubMergeQueueSubscription, *watcherv1.GithubMergeQueueStatus, watcherstore.GithubMergeQueueKey, error) {
+	key := watcherstore.GithubMergeQueueKey{Owner: owner, Repo: repo, Branch: branch}
 	q, err := readQueue(ctx, w.gh, repository{owner, repo}, branch)
 	if q.Branch != "" {
 		key.Branch = q.Branch
 	}
 	if err != nil {
-		return wsm.GithubMergeQueueSubscription{}, nil, key, err
+		return watcherstore.GithubMergeQueueSubscription{}, nil, key, err
 	}
-	sub := wsm.GithubMergeQueueSubscription{Subscriber: subscriber, Queue: key, SubscribedAt: w.deps.Clock.Now(), Told: encodeQueueTold(queueToldOf(q))}
+	sub := watcherstore.GithubMergeQueueSubscription{Subscriber: subscriber, Queue: key, SubscribedAt: w.deps.Clock.Now(), Told: encodeQueueTold(queueToldOf(q))}
 	return sub, queueStatusProto(key, q), key, nil
 }
 
@@ -167,7 +163,7 @@ func (w *Watcher) pollQueues(ctx context.Context, queues *queueReads) {
 		w.deps.Log.Error(opQueuePoll, "could not read the merge-queue subscriptions; no queue is polled this tick", dlog.WithCause(nil, err))
 		return
 	}
-	byQueue, order := grouped(subs, func(s wsm.GithubMergeQueueSubscription) wsm.GithubMergeQueueKey { return s.Queue }, itself[wsm.GithubMergeQueueSubscription])
+	byQueue, order := grouped(subs, func(s watcherstore.GithubMergeQueueSubscription) watcherstore.GithubMergeQueueKey { return s.Queue }, itself[watcherstore.GithubMergeQueueSubscription])
 	for _, key := range order {
 		if ctx.Err() != nil {
 			return
@@ -177,9 +173,9 @@ func (w *Watcher) pollQueues(ctx context.Context, queues *queueReads) {
 }
 
 // pollQueue reads KEY's queue and advances SUBS.
-func (w *Watcher) pollQueue(ctx context.Context, key wsm.GithubMergeQueueKey, subs []wsm.GithubMergeQueueSubscription, queues *queueReads) {
+func (w *Watcher) pollQueue(ctx context.Context, key watcherstore.GithubMergeQueueKey, subs []watcherstore.GithubMergeQueueSubscription, queues *queueReads) {
 	fields := dlog.Context{"merge_queue": key.String(), "subscribers": len(subs)}
-	if resets, waiting := w.rateLimitWaitOf(failingOf(subs, func(s wsm.GithubMergeQueueSubscription) *wsm.PullRequestFailure { return s.Failing })); waiting {
+	if resets, waiting := w.rateLimitWaitOf(failingOf(subs, func(s watcherstore.GithubMergeQueueSubscription) *watcherstore.PullRequestFailure { return s.Failing })); waiting {
 		w.deps.Log.Debug(opQueuePoll, "the rate limit is spent; the queue is read once it resets", dlog.Merge(fields, dlog.Context{"resets_at": resets}))
 		return
 	}
@@ -207,7 +203,7 @@ func (w *Watcher) pollQueue(ctx context.Context, key wsm.GithubMergeQueueKey, su
 // no longer holds. One GitHub could not find left without merging, so it is
 // answered absent; any other failure to read one is the read's failure, and
 // nothing is told until the entry can be read.
-func (w *Watcher) departuresOf(ctx context.Context, key wsm.GithubMergeQueueKey, subs []wsm.GithubMergeQueueSubscription, q remoteQueue) (map[uint32]remoteDeparture, error) {
+func (w *Watcher) departuresOf(ctx context.Context, key watcherstore.GithubMergeQueueKey, subs []watcherstore.GithubMergeQueueSubscription, q remoteQueue) (map[uint32]remoteDeparture, error) {
 	seen := map[uint32]bool{}
 	var numbers []uint32
 	for _, sub := range subs {
@@ -242,7 +238,7 @@ func (w *Watcher) departuresOf(ctx context.Context, key wsm.GithubMergeQueueKey,
 }
 
 // advanceQueue tells SUB how Q moved since it was last told.
-func (w *Watcher) advanceQueue(ctx context.Context, sub wsm.GithubMergeQueueSubscription, q remoteQueue, departed map[uint32]remoteDeparture, now time.Time) {
+func (w *Watcher) advanceQueue(ctx context.Context, sub watcherstore.GithubMergeQueueSubscription, q remoteQueue, departed map[uint32]remoteDeparture, now time.Time) {
 	fields := dlog.Context{"merge_queue": sub.Queue.String(), "subscriber": string(sub.Subscriber)}
 	prev, err := decodeQueueTold(sub.Told)
 	if err != nil {
@@ -257,7 +253,7 @@ func (w *Watcher) advanceQueue(ctx context.Context, sub wsm.GithubMergeQueueSubs
 	if to == sub.Told && len(owed) == 0 && !recovered {
 		return
 	}
-	applied, err := w.deps.Store.AdvanceGithubMergeQueueTold(ctx, wsm.GithubMergeQueueAdvance{
+	applied, err := w.deps.Store.AdvanceGithubMergeQueueTold(ctx, watcherstore.GithubMergeQueueAdvance{
 		Subscriber: sub.Subscriber, Queue: sub.Queue, From: sub.Told, To: to,
 		Owed: owed, Status: queueStatusWords(queueStatusProto(sub.Queue, q)), ReadAt: now})
 	fields["owed"] = len(owed)
@@ -274,9 +270,9 @@ func (w *Watcher) advanceQueue(ctx context.Context, sub wsm.GithubMergeQueueSubs
 }
 
 // recordQueueFailure records a failed read for every subscription to KEY.
-func (w *Watcher) recordQueueFailure(ctx context.Context, key wsm.GithubMergeQueueKey, err error, fields dlog.Context) {
+func (w *Watcher) recordQueueFailure(ctx context.Context, key watcherstore.GithubMergeQueueKey, err error, fields dlog.Context) {
 	w.recordReadFailure(ctx, opQueuePoll, "merge queue", err, fields,
-		func(f wsm.PullRequestFailure) ([]ids.WorkspaceID, error) {
+		func(f watcherstore.PullRequestFailure) ([]ids.WorkspaceID, error) {
 			return w.deps.Store.RecordGithubMergeQueueReadFailure(ctx, key, f)
 		},
 		func(subscriber ids.WorkspaceID, sentences []string) error {
@@ -285,9 +281,9 @@ func (w *Watcher) recordQueueFailure(ctx context.Context, key wsm.GithubMergeQue
 }
 
 // githubMergeQueueNotice is O as the notice delivery submits it.
-func githubMergeQueueNotice(store Store, o wsm.GithubMergeQueueOwed) owedNotice {
+func githubMergeQueueNotice(store Store, o watcherstore.GithubMergeQueueOwed) owedNotice {
 	return owedNotice{subscriber: o.Subscriber, turn: o.Turn, sentences: o.Sentences, pending: o.Pending, status: o.Status,
-		label: "GitHub merge queue `" + o.Queue.String() + "`", noun: "merge-queue", subject: "GitHub merge queue", brief: BriefQueueNotice, origin: QueueOrigin,
+		label: "GitHub merge queue `" + o.Queue.String() + "`", noun: "merge-queue", subject: "GitHub merge queue", subjectKey: o.Queue.String(), brief: BriefQueueNotice, kind: watcherhost.KindGithubMergeQueue,
 		fields: dlog.Context{"subscriber": string(o.Subscriber), "merge_queue": o.Queue.String()},
 		record: func(ctx context.Context, turn ids.TurnID, sentences []string, took int) error {
 			return store.RecordGithubMergeQueueNoticeSubmitted(ctx, o.Subscriber, o.Queue, turn, sentences, took)
@@ -297,35 +293,35 @@ func githubMergeQueueNotice(store Store, o wsm.GithubMergeQueueOwed) owedNotice 
 // ---- The contract's spellings ----
 
 // QueueRefProto is a key as the contract spells it.
-func QueueRefProto(key wsm.GithubMergeQueueKey) *agentreplv1.GithubMergeQueueRef {
-	return &agentreplv1.GithubMergeQueueRef{Repository: &agentreplv1.GithubRepositoryRef{Owner: key.Owner, Repo: key.Repo}, Branch: key.Branch}
+func QueueRefProto(key watcherstore.GithubMergeQueueKey) *watcherv1.GithubMergeQueueRef {
+	return &watcherv1.GithubMergeQueueRef{Repository: &watcherv1.GithubRepositoryRef{Owner: key.Owner, Repo: key.Repo}, Branch: key.Branch}
 }
 
 // QueueKeyOf is a contract ref as the store keys it.
-func QueueKeyOf(ref *agentreplv1.GithubMergeQueueRef) wsm.GithubMergeQueueKey {
-	return wsm.GithubMergeQueueKey{Owner: ref.GetRepository().GetOwner(), Repo: ref.GetRepository().GetRepo(), Branch: ref.GetBranch()}
+func QueueKeyOf(ref *watcherv1.GithubMergeQueueRef) watcherstore.GithubMergeQueueKey {
+	return watcherstore.GithubMergeQueueKey{Owner: ref.GetRepository().GetOwner(), Repo: ref.GetRepository().GetRepo(), Branch: ref.GetBranch()}
 }
 
 // QueueSubscriptionProto renders a stored subscription as the contract
 // spells it. Its subscriber names the workspace by id; the caller that holds
 // the registry fills the directory.
-func QueueSubscriptionProto(sub wsm.GithubMergeQueueSubscription) *agentreplv1.GithubMergeQueueSubscription {
-	return &agentreplv1.GithubMergeQueueSubscription{Subscriber: &workspacev1.WorkspaceRef{Id: string(sub.Subscriber)}, MergeQueue: QueueRefProto(sub.Queue),
+func QueueSubscriptionProto(sub watcherstore.GithubMergeQueueSubscription) *watcherv1.GithubMergeQueueSubscription {
+	return &watcherv1.GithubMergeQueueSubscription{Subscriber: &watcherv1.Workspace{Id: string(sub.Subscriber)}, MergeQueue: QueueRefProto(sub.Queue),
 		Health: healthProto(sub.LastRead, sub.Failing)}
 }
 
 // queuePullRef is pull request NUMBER of KEY's repository.
-func queuePullRef(key wsm.GithubMergeQueueKey, number uint32) *agentreplv1.PullRequestRef {
-	return &agentreplv1.PullRequestRef{Owner: key.Owner, Repo: key.Repo, Number: number}
+func queuePullRef(key watcherstore.GithubMergeQueueKey, number uint32) *watcherv1.PullRequestRef {
+	return &watcherv1.PullRequestRef{Owner: key.Owner, Repo: key.Repo, Number: number}
 }
 
-func queueEntryProto(key wsm.GithubMergeQueueKey, e remoteQueueEntry) *agentreplv1.GithubMergeQueueEntry {
-	return &agentreplv1.GithubMergeQueueEntry{PullRequest: queuePullRef(key, e.Number), Title: e.Title, Url: e.URL, State: entryStateProto(e.State)}
+func queueEntryProto(key watcherstore.GithubMergeQueueKey, e remoteQueueEntry) *watcherv1.GithubMergeQueueEntry {
+	return &watcherv1.GithubMergeQueueEntry{PullRequest: queuePullRef(key, e.Number), Title: e.Title, Url: e.URL, State: entryStateProto(e.State)}
 }
 
 // queueStatusProto is Q as the contract spells it.
-func queueStatusProto(key wsm.GithubMergeQueueKey, q remoteQueue) *agentreplv1.GithubMergeQueueStatus {
-	out := &agentreplv1.GithubMergeQueueStatus{Url: q.URL}
+func queueStatusProto(key watcherstore.GithubMergeQueueKey, q remoteQueue) *watcherv1.GithubMergeQueueStatus {
+	out := &watcherv1.GithubMergeQueueStatus{Url: q.URL}
 	for _, e := range q.Entries {
 		out.Entries = append(out.Entries, queueEntryProto(key, e))
 	}
@@ -335,7 +331,7 @@ func queueStatusProto(key wsm.GithubMergeQueueKey, q remoteQueue) *agentreplv1.G
 // ---- The words a queue notice is written in ----
 
 // queueSentencesOf renders ACTIVITY as a notice's sentences, in order.
-func queueSentencesOf(activity []*agentreplv1.GithubMergeQueueActivity) []string {
+func queueSentencesOf(activity []*watcherv1.GithubMergeQueueActivity) []string {
 	out := make([]string, 0, len(activity))
 	for _, a := range activity {
 		out = append(out, queueActivitySentence(a))
@@ -343,25 +339,25 @@ func queueSentencesOf(activity []*agentreplv1.GithubMergeQueueActivity) []string
 	return out
 }
 
-func queueActivitySentence(a *agentreplv1.GithubMergeQueueActivity) string {
+func queueActivitySentence(a *watcherv1.GithubMergeQueueActivity) string {
 	switch arm := a.GetActivity().(type) {
-	case *agentreplv1.GithubMergeQueueActivity_Joined:
+	case *watcherv1.GithubMergeQueueActivity_Joined:
 		j := arm.Joined
 		return fmt.Sprintf("Pull request %s joined: it is %s.", entryWords(j.GetEntry().GetPullRequest(), j.GetEntry().GetTitle()), positionWords(j.GetPosition()))
-	case *agentreplv1.GithubMergeQueueActivity_Merged:
+	case *watcherv1.GithubMergeQueueActivity_Merged:
 		m := arm.Merged
 		return fmt.Sprintf("Pull request %s merged, as commit %s.", entryWords(m.GetPullRequest(), m.GetTitle()), short(m.GetMergeCommitSha()))
-	case *agentreplv1.GithubMergeQueueActivity_Removed:
+	case *watcherv1.GithubMergeQueueActivity_Removed:
 		r := arm.Removed
 		s := fmt.Sprintf("Pull request %s left the queue without merging", entryWords(r.GetPullRequest(), r.GetTitle()))
 		if r.Reason != nil {
 			s += ": " + r.GetReason()
 		}
 		return s + "."
-	case *agentreplv1.GithubMergeQueueActivity_HeadChanged:
+	case *watcherv1.GithubMergeQueueActivity_HeadChanged:
 		e := arm.HeadChanged.GetEntry()
 		return fmt.Sprintf("Pull request %s now heads the queue and merges next.", entryWords(e.GetPullRequest(), e.GetTitle()))
-	case *agentreplv1.GithubMergeQueueActivity_Emptied:
+	case *watcherv1.GithubMergeQueueActivity_Emptied:
 		return "The queue is now empty."
 	}
 	panic(fmt.Sprintf("prwatch: queue activity %T has no words", a.GetActivity()))
@@ -369,13 +365,13 @@ func queueActivitySentence(a *agentreplv1.GithubMergeQueueActivity) string {
 
 // entryWords names a pull request by its number and its title, quoted: the
 // title is whoever opened it's words.
-func entryWords(ref *agentreplv1.PullRequestRef, title string) string {
+func entryWords(ref *watcherv1.PullRequestRef, title string) string {
 	return fmt.Sprintf("#%d %q", ref.GetNumber(), title)
 }
 
 // queueStatusWords states the queue as it stands, the line every queue
 // notice ends with.
-func queueStatusWords(s *agentreplv1.GithubMergeQueueStatus) string {
+func queueStatusWords(s *watcherv1.GithubMergeQueueStatus) string {
 	if len(s.GetEntries()) == 0 {
 		return "The queue now stands empty: " + s.GetUrl()
 	}
