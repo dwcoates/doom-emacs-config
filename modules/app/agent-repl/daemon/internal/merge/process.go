@@ -357,7 +357,7 @@ func (r *run) untilCommitted(ctx context.Context, tip, targetBranch string, firs
 		if !errors.As(err, &dirty) {
 			return out, err
 		}
-		if r.background && !r.resolving {
+		if r.inLine() {
 			return nil, err
 		}
 		fields := dlog.Context{"workspace": string(r.ws), "lease": string(r.lease.ID), "worktree": dirty.dir, "refused_by_git": dirty.refused != nil}
@@ -822,7 +822,7 @@ func (r *run) conflict(ctx context.Context, p *replay, files []string, targetBra
 	// A WAITING MERGE'S BACKGROUND REBASE RUNS GIT ONLY (rebasewaiting.go):
 	// its conflict is no prompt, but the step aside for the resolving slot
 	// its caller makes (settleBackground).
-	if r.background && !r.resolving {
+	if r.inLine() {
 		r.settleRebasing(ctx, p, "the rebase conflicted; the merge resolves it in the resolving-conflicts slot")
 		return nil, &waitingConflict{commit: commit.SHA, files: files, kept: p.continued}
 	}

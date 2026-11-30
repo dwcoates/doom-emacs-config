@@ -1273,3 +1273,18 @@ func TestEveryBranchWorktreeLookupGoesThroughWorktreeHolding(t *testing.T) {
 		t.Fatalf("worktree listings = %v, want none: gitclient.WorktreeHolding is the one lookup", sites)
 	}
 }
+
+// TestEveryInLineReadGoesThroughInLine pins the one home of whether a run is a
+// waiting member's background rebase, whose merge stays in line (git-only,
+// publishing its standing in line): run.inLine, so no site spells the rule by
+// hand and drifts from it.
+func TestEveryInLineReadGoesThroughInLine(t *testing.T) {
+	sourcescan.InPackage(t, internalMergeDir)
+	// Arrange / Act
+	sites := sourcescan.Sites(t, internalMergeDir, "r.background && !r.resolving")
+
+	// Assert
+	if !slices.Equal(sites, []string{"steps.go"}) {
+		t.Fatalf("the in-line rule is spelled at %v, want only inLine itself (steps.go)", sites)
+	}
+}
