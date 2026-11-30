@@ -95,7 +95,8 @@
                 (agent-repl-input-yank "Paste the clipboard's image, or yank as usual.")
                 (agent-repl-input-evil-paste-after "Evil's p: the clipboard's image, or paste after.")
                 (agent-repl-input-evil-paste-before "Evil's P: the clipboard's image, or paste before.")
-                (agent-repl-input-open-image-at-mouse "Open the clicked image large over the feed."))
+                (agent-repl-input-open-image-at-mouse "Open the clicked image large over the feed.")
+                (agent-repl-kill-ring-paste "Pick one of the last 50 kills, images drawn small, and paste it."))
      :features ("An image is one character of the prompt: delete, kill or yank it like text."))
     (:id answering
      :group "Composer"

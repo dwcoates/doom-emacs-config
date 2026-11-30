@@ -432,6 +432,9 @@ returning the SHA string (or the sentinel \"unknown\" when undetermined)."
 ;; loaded above.  Named `clipboard-image', NOT `image', so its `provide'
 ;; never shadows Emacs's built-in `image' feature.
 (agent-repl--load-module "clipboard-image")
+;; WHY: kill-ring-picker.el binds `M-p' into `agent-repl-input-mode-map'
+;; and reads clipboard-image.el's image marker, both loaded above.
+(agent-repl--load-module "kill-ring-picker")
 ;; WHY: held-edit.el turns the composer's send into a held-prompt edit's
 ;; commit and its discard into the edit's cancel; it reads input.el's
 ;; composer and clipboard-image.el's marker, both loaded above, and hooks

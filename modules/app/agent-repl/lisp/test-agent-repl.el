@@ -32,6 +32,7 @@
   ;; is the starting condition, not a reason to hide one.
   (load (expand-file-name "test-autosave.el" dir) nil t)
   (load (expand-file-name "test-clipboard-image.el" dir) nil t)
+  (load (expand-file-name "test-kill-ring-picker.el" dir) nil t)
   (load (expand-file-name "test-close-panels-on-open.el" dir) nil t)
   (load (expand-file-name "test-completion-match.el" dir) nil t)
   (load (expand-file-name "test-sigil-word.el" dir) nil t)
