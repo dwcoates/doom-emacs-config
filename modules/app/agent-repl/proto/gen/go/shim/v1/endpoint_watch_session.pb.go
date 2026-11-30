@@ -41,6 +41,13 @@ const (
 	// loop delays every frame the shim sends and every call it answers, so a
 	// shim that feels stuck shows here first.
 	ShimLatencyKind_SHIM_LATENCY_KIND_EVENT_LOOP_DELAY ShimLatencyKind = 2
+	// The gap between two consecutive messages the vendor SDK sent while a
+	// prompt of the shim's was running: from the prompt handed to the vendor,
+	// or from the previous message, to the next one. A gap an open ask spans
+	// is not counted, since the vendor waits on the user then. Its quantiles
+	// are how long the SDK is ordinarily silent, which is what the footer's
+	// `waiting` threshold must exceed.
+	ShimLatencyKind_SHIM_LATENCY_KIND_UPDATE_GAP ShimLatencyKind = 3
 )
 
 // Enum value maps for ShimLatencyKind.
@@ -49,11 +56,13 @@ var (
 		0: "SHIM_LATENCY_KIND_UNSPECIFIED",
 		1: "SHIM_LATENCY_KIND_FIRST_OUTPUT",
 		2: "SHIM_LATENCY_KIND_EVENT_LOOP_DELAY",
+		3: "SHIM_LATENCY_KIND_UPDATE_GAP",
 	}
 	ShimLatencyKind_value = map[string]int32{
 		"SHIM_LATENCY_KIND_UNSPECIFIED":      0,
 		"SHIM_LATENCY_KIND_FIRST_OUTPUT":     1,
 		"SHIM_LATENCY_KIND_EVENT_LOOP_DELAY": 2,
+		"SHIM_LATENCY_KIND_UPDATE_GAP":       3,
 	}
 )
 
@@ -653,11 +662,12 @@ const file_shim_v1_endpoint_watch_session_proto_rawDesc = "" +
 	"sumSeconds\"n\n" +
 	"\x11ShimLatencyBucket\x12.\n" +
 	"\x13upper_bound_seconds\x18\x01 \x01(\x01R\x11upperBoundSeconds\x12)\n" +
-	"\x10cumulative_count\x18\x02 \x01(\x04R\x0fcumulativeCount*\x80\x01\n" +
+	"\x10cumulative_count\x18\x02 \x01(\x04R\x0fcumulativeCount*\xa2\x01\n" +
 	"\x0fShimLatencyKind\x12!\n" +
 	"\x1dSHIM_LATENCY_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSHIM_LATENCY_KIND_FIRST_OUTPUT\x10\x01\x12&\n" +
-	"\"SHIM_LATENCY_KIND_EVENT_LOOP_DELAY\x10\x02B Z\x1eagentrepl/proto/shim/v1;shimv1b\x06proto3"
+	"\"SHIM_LATENCY_KIND_EVENT_LOOP_DELAY\x10\x02\x12 \n" +
+	"\x1cSHIM_LATENCY_KIND_UPDATE_GAP\x10\x03B Z\x1eagentrepl/proto/shim/v1;shimv1b\x06proto3"
 
 var (
 	file_shim_v1_endpoint_watch_session_proto_rawDescOnce sync.Once

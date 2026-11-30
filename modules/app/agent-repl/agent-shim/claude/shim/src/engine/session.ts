@@ -218,6 +218,7 @@ import {
   type RecordTurn,
   type RewindObligation,
 } from "./keepalive.js";
+import { UpdateGaps } from "./update-gaps.js";
 import { SendLedger, type AbsorbedTurn, type Send, type SendVerdict, type VendorTurn } from "./sends.js";
 import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
 import {
@@ -852,6 +853,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * that uuid, once, in {@link onSdkMessage}. Arrival order attributes nothing.
    */
   const sends = new SendLedger((_send, seconds) => measurements.observeFirstOutput(seconds));
+  /** THE SILENCE BETWEEN VENDOR MESSAGES while a prompt runs (engine/update-gaps.ts). */
+  const updateGaps = new UpdateGaps((seconds) => measurements.observeUpdateGap(seconds), () => performance.now());
   /**
    * EVERY UUID THE SHIM SENT UNDER (engine/replays.ts): the vendor echoes each
    * send under `--replay-user-messages`, and an echo of one of these is
@@ -1425,7 +1428,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       permissionMode = mode;
       pushPermissionMode();
     },
-    onAskOpened: () => withdrawJoinsForAsk(),
+    onAskOpened: () => {
+      updateGaps.askOpened();
+      withdrawJoinsForAsk();
+    },
     unattended: () => open?.unattended === true,
     remoteControl: () => remoteControl.enabled,
   });
@@ -2637,6 +2643,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // writes it into every row (the writer stores nothing tagged), and the push
       // plane drops every tagged session fact.
       const attribution = keepaliveScope.attribute(message, verdict);
+      if (!attribution.keepalive) updateGaps.heard();
       // A TURN THE VENDOR ABSORBED ENDS BEFORE THE SEND THAT ABSORBED IT GOES ON,
       // so its terminal is its last row and the send's rows follow it.
       // Awaited ONLY when there is something to conclude or adopt, so an
@@ -2719,6 +2726,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // open real turn (see engine/keepalive.ts).
       noteConversationRecord(message, recordTurn(attribution, verdict.turn));
       if (output.turnEnded === undefined) return;
+      if (!attribution.keepalive) updateGaps.turnEnded();
       // THE TURN IS THE UNIT OF RECOVERY. A defective turn is degraded for its
       // WHOLE length: the messages that follow the refused one are the same
       // turn's own remainder, and recovering on the next of them closed the
@@ -4566,6 +4574,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    */
   function pushSend(queue: PromptQueue, content: SaidContent, send: Send, join = false, peer?: PeerDeclaration): void {
     sends.sent(send);
+    if (!send.keepalive) updateGaps.promptSent();
     try {
       queue.push(userMessage(content, send.uuid, peer));
     } catch (err) {

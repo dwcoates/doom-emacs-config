@@ -106,6 +106,17 @@
       "buckets_seconds": [0.5, 1, 2, 3, 5, 8, 13, 21, 34, 60]
     },
     {
+      "name": "vendor_update_gap",
+      "description": "silence between two consecutive vendor SDK messages while a prompt runs",
+      "start": "the shim hands a prompt to the vendor SDK, or receives the previous SDK message of the running prompt",
+      "end": "the shim receives the next SDK message; a gap an open ask spans is not counted",
+      "measured_by": "shim",
+      "threshold_ms": 45000,
+      "reason": "the footer reads `waiting` after this much silence (DefaultVendorSilence); the distribution says where that threshold sits among ordinary gaps",
+      "reported_as": "SHIM_LATENCY_KIND_UPDATE_GAP",
+      "buckets_seconds": [0.1, 0.25, 0.5, 1, 2, 3, 5, 8, 13, 21, 34, 45, 60, 90, 120]
+    },
+    {
       "name": "shim_event_loop_delay",
       "description": "how late the shim's steady sampling timer ran",
       "start": "the moment the shim's sampling timer was due",

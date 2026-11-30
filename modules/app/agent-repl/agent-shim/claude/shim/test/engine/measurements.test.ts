@@ -11,6 +11,7 @@ import {
   MeasurementsCursor,
   EVENT_LOOP_DELAY_BUCKETS,
   EVENT_LOOP_SAMPLE_INTERVAL_MS,
+  UPDATE_GAP_BUCKETS,
   VENDOR_FIRST_OUTPUT_BUCKETS,
   sampleEventLoop,
   withMeasurements,
@@ -136,6 +137,46 @@ describe("Measurements", () => {
     // Assert
     expect(entry?.reported_as).toBe("SHIM_LATENCY_KIND_FIRST_OUTPUT");
     expect(entry?.buckets_seconds).toEqual([...VENDOR_FIRST_OUTPUT_BUCKETS]);
+  });
+
+  it("holds vendor_update_gap's buckets exactly as the vocabulary states them", () => {
+    // Arrange
+    const vocab = JSON.parse(readFileSync(VOCAB, "utf8")) as {
+      latencies: { name: string; reported_as: string | null; buckets_seconds: number[] | null }[];
+    };
+
+    // Act
+    const entry = vocab.latencies.find((l) => l.name === "vendor_update_gap");
+
+    // Assert
+    expect(entry?.reported_as).toBe("SHIM_LATENCY_KIND_UPDATE_GAP");
+    expect(entry?.buckets_seconds).toEqual([...UPDATE_GAP_BUCKETS]);
+  });
+
+  it("states update gaps as their own cumulative histogram beside the first output's", () => {
+    // Arrange
+    const m = new Measurements(() => 1_700_000_000_000, fixedHeap);
+
+    // Act
+    m.observeFirstOutput(1);
+    m.observeUpdateGap(0.05);
+    m.observeUpdateGap(50);
+    const gap = m.snapshot().latencies.find((h) => h.kind === shimv1.ShimLatencyKind.UPDATE_GAP);
+
+    // Assert
+    expect(gap?.buckets.map((b) => b.upperBoundSeconds)).toEqual([...UPDATE_GAP_BUCKETS]);
+    expect(gap?.buckets.map((b) => Number(b.cumulativeCount))).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2]);
+    expect(gap?.count).toBe(2n);
+    expect(gap?.sumSeconds).toBeCloseTo(50.05);
+    expect(m.version).toBe(3);
+  });
+
+  it("refuses a negative update gap", () => {
+    // Arrange
+    const m = new Measurements(() => 1_700_000_000_000, fixedHeap);
+
+    // Act / Assert
+    expect(() => m.observeUpdateGap(-1)).toThrow("is not a duration");
   });
 
   it("states cumulative buckets, count and sum since its counting instant", () => {
