@@ -2,13 +2,16 @@
 // directive. SESSION section. The daemon calls this BEFORE standing an idle
 // shim down to free what it holds. The shim never compacts for it: the
 // transcript is left exactly as it stands, and a session revived later pays
-// for its own context through the cold gate. The directive exists for its two
-// refusals — no session to stand down, or a turn still in flight — and acks
-// otherwise, after which the daemon stands the shim down.
+// for its own context through the cold gate. The directive exists for its
+// refusals — no session to stand down, a turn still in flight, or other work
+// live in the session — and acks otherwise, after which the daemon stands the
+// shim down with an unforced KillSession.
 
 syntax = "proto3";
 
 package shim.v1;
+
+import "conversation/v1/session.proto";
 
 option go_package = "agentrepl/proto/shim/v1;shimv1";
 
@@ -28,7 +31,8 @@ message HibernateResponse {
 }
 
 // Nothing is in flight; the daemon may stand the shim down. The transcript is
-// untouched.
+// untouched. The ack is the same judgement an unforced KillSession makes, so a
+// KillSession sent right after it refuses only when work went live in between.
 message HibernateSuccess {
 }
 
@@ -40,6 +44,12 @@ message HibernateError {
     HibernateTurnInFlight turn_in_flight = 1;
     // No session is open on this shim.
     HibernateNoSession no_session = 3;
+    // No turn is in flight, but other work is live in the session (a detached
+    // item, or vendor work the vendor still owes), so an unforced KillSession
+    // would refuse too. The daemon defers the park and asks again on its next
+    // sweep pass; the arm names what is live, so a refusal the daemon's own
+    // ledger reads as free shows which item the two disagree on.
+    conversation.v1.SessionLive live = 4;
   }
   reserved 2;
   reserved "compaction_failed";

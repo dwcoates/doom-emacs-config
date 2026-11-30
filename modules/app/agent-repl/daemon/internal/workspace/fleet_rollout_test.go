@@ -968,6 +968,10 @@ func TestResumeDoesNotRetryARejectedVendorStart(t *testing.T) {
 // stand-down rests on: the shim closes its standing streams as the session
 // ends, so a watcher told afterwards would have already read the daemon's own
 // act as a severed link and redialed a shim this call is about to stop.
+// TestKillSessionTellsTheWatcherBeforeItEndsTheSession covers the FORCED
+// kill, which ends the session whatever is live, so the watcher is told
+// before the ask. The unforced kill arms nothing before its ask
+// (TestUnforcedKillSessionHonorsTheShimsLiveRefusal).
 func TestKillSessionTellsTheWatcherBeforeItEndsTheSession(t *testing.T) {
 	// Arrange.
 	f := newFleetFixture(t)
@@ -978,7 +982,7 @@ func TestKillSessionTellsTheWatcherBeforeItEndsTheSession(t *testing.T) {
 	*f.standDown = nil
 
 	// Act.
-	if err := f.fleet.KillSession(context.Background(), ws.ID, false); err != nil {
+	if err := f.fleet.KillSession(context.Background(), ws.ID, true); err != nil {
 		t.Fatalf("KillSession: %v", err)
 	}
 
@@ -987,6 +991,86 @@ func TestKillSessionTellsTheWatcherBeforeItEndsTheSession(t *testing.T) {
 	want := []string{"watcher.SessionEnding", "shim.KillSession"}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("stand-down order = %v, want %v", got, want)
+	}
+}
+
+// TestUnforcedKillSessionHonorsTheShimsLiveRefusal covers the unforced kill
+// the idle sweep sends after a hibernate ack. A `live` refusal is the shim's
+// answer that work is live in it: nothing is stopped, the session stays in
+// the fleet, nothing was armed before the ask, and the call answers
+// drain.ErrSessionLive. Every other answer is still followed by the stop.
+func TestUnforcedKillSessionHonorsTheShimsLiveRefusal(t *testing.T) {
+	refusal := func(cause *shimv1.KillSessionFailure) *shimv1.KillSessionResponse {
+		return &shimv1.KillSessionResponse{Result: &shimv1.KillSessionResponse_Failure{Failure: cause}}
+	}
+	tests := []struct {
+		name        string
+		answer      *shimv1.KillSessionResponse
+		answerErr   error
+		wantLive    bool
+		wantStopped bool
+	}{
+		{
+			name: "a live refusal leaves the shim serving",
+			answer: refusal(&shimv1.KillSessionFailure{
+				Detail: "the session has no turn in flight and 1 live item(s)",
+				Cause:  &shimv1.KillSessionFailure_Live{Live: &conversationv1.SessionLive{}},
+			}),
+			wantLive: true,
+		},
+		{
+			name: "a no-session refusal is still stopped",
+			answer: refusal(&shimv1.KillSessionFailure{
+				Cause: &shimv1.KillSessionFailure_NoSession{NoSession: &shimv1.KillSessionNoSession{}},
+			}),
+			wantStopped: true,
+		},
+		{
+			name:        "an unanswered kill is still stopped",
+			answerErr:   errors.New("the shim never answered"),
+			wantStopped: true,
+		},
+		{
+			name:        "an accepted kill is stopped",
+			wantStopped: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			ws := f.workspace("w1")
+			f.client.killSessionAnswer = tt.answer
+			f.client.killSessionErr = tt.answerErr
+			f.fleet.remember(ws.ID, &live{client: f.client, watcher: &fakeWatcher{standDown: f.standDown}, sessionStarted: true})
+			*f.standDown = nil
+
+			// Act.
+			err := f.fleet.KillSession(context.Background(), ws.ID, false)
+
+			// Assert.
+			if got := errors.Is(err, drain.ErrSessionLive); got != tt.wantLive {
+				t.Fatalf("KillSession error = %v, want ErrSessionLive %v", err, tt.wantLive)
+			}
+			if !tt.wantLive && err != nil {
+				t.Fatalf("KillSession: %v", err)
+			}
+			if stopped := len(f.client.kills) > 0; stopped != tt.wantStopped {
+				t.Fatalf("process stops = %+v, want stopped %v", f.client.kills, tt.wantStopped)
+			}
+			if f.client.standDownBeforeKill {
+				t.Fatal("the stand-down latch was armed before the unforced ask")
+			}
+			for _, step := range *f.standDown {
+				if step == "watcher.SessionEnding" {
+					t.Fatalf("steps = %v, want the watcher untold before the unforced ask", *f.standDown)
+				}
+			}
+			if _, held := f.fleet.Client(ws.ID); held != tt.wantLive {
+				t.Fatalf("session held after the kill = %v, want %v", held, tt.wantLive)
+			}
+		})
 	}
 }
 

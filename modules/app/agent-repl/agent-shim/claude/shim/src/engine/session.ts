@@ -4403,6 +4403,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         if (isStaleLoop(active)) return;
         const cause = err instanceof Error ? err.message : String(err);
         if (endedRollbackBoot(active, cause)) return;
+        // A QUERY THAT ENDS UNDER THE SESSION'S STAND-DOWN IS THE STAND-DOWN,
+        // whichever way its stream ends: a clean end is already read so above,
+        // and a failed read is the same end. An ordered SIGTERM reaches the
+        // vendor child too (the daemon signals the shim's process group), so
+        // the child exits 143 under the teardown, and that exit was recorded
+        // as a lost query and a standing session fault (2026-11-28T01:39:15Z).
+        if (standingDown) {
+          LOGGER.info(
+            { cause, ...vendorDeathFields() },
+            "the vendor query ended under the session's stand-down; the end is the stand-down's, not a fault",
+          );
+          return;
+        }
         if (await recoverFromRewindRefusal(cause)) return;
         onQueryLost(
           create(conversationv1.SessionQueryDiedSchema, {
@@ -8019,6 +8032,15 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       LOGGER.info({ parked_beats_in_flight: parkedBeatsInFlight }, "refused Hibernate: a parked conversation's keep-alive is out");
       return hibernateRefused({ kind: "turnInFlight" });
     }
+    // NOR OVER ANY OTHER LIVE WORK. The daemon stands an acked shim down with
+    // an unforced KillSession, so the ack is KillSession's own judgement
+    // (standDownBlockers): an ack over a live detached item was refused by the
+    // KillSession sent right after it (2026-11-28T01:39:15Z).
+    const blockers = standDownBlockers();
+    if (blockers.busy) {
+      LOGGER.info(standDownBlockerFields(blockers), "refused Hibernate because the session is live");
+      return hibernateRefused({ kind: "live", live: sessionLive() });
+    }
     LOGGER.info(
       { vendor_session_id: identity.vendorSessionId },
       "hibernated: nothing is in flight, so the daemon may stand this shim down; the transcript is left exactly as it stands",
@@ -8339,41 +8361,60 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     });
   }
 
+  /**
+   * What keeps the session from an unforced stand-down: THE ONE JUDGEMENT both
+   * Hibernate's ack and KillSession's refusal read, so an acked shim is one an
+   * unforced KillSession sent right after it ends.
+   *
+   * A KEEP-ALIVE HOLDS NOTHING A STAND-DOWN MUST WAIT FOR: it is housekeeping
+   * no consumer asked for, and ending it mid-flight costs nothing but its call.
+   * The vendor's own state is part of it: a background task that just ended
+   * has its hand-back turn queued before any turn or live-work fact says so,
+   * and a pending wakeup or cron job runs a turn on its own clock.
+   */
+  function standDownBlockers(): {
+    served: OpenTurn | undefined;
+    announceable: readonly LiveWorkEntry[];
+    vendorOwes: boolean;
+    busy: boolean;
+  } {
+    const announceable = live.announceable();
+    const served = servedOpenTurn();
+    const vendorOwes = servedVendorBusy();
+    return { served, announceable, vendorOwes, busy: served !== undefined || announceable.length > 0 || vendorOwes };
+  }
+
+  /**
+   * A refusal's evidence: it names what is live, each item's kind included,
+   * because a refusal the daemon's ledger reads as free is the two
+   * disagreeing, and this record is the shim's half of that evidence.
+   */
+  function standDownBlockerFields(blockers: ReturnType<typeof standDownBlockers>): Record<string, unknown> {
+    return {
+      turn_in_flight: blockers.served?.id.value ?? "",
+      live_work: blockers.announceable.length,
+      vendor_busy: blockers.vendorOwes,
+      live_items: blockers.announceable.map((entry) => ({
+        task_id: entry.taskId,
+        tool_use_id: entry.toolUseId ?? "",
+        task_type: entry.taskType,
+      })),
+    };
+  }
+
   async function killSession(
     request: shimv1.KillSessionRequest,
   ): Promise<shimv1.KillSessionResponse> {
     if (!started) {
       return killSessionRefused({ kind: "noSession" }, "no session has been started on this shim");
     }
-    const announceable = live.announceable();
-    // A KEEP-ALIVE HOLDS NOTHING A KILL MUST WAIT FOR: it is housekeeping no
-    // consumer asked for, and ending it mid-flight costs nothing but its call.
-    const served = servedOpenTurn();
     // THE SHIM IS THE SOLE AUTHORITY ON STAND-DOWN (owner ruling, 2026-10-30),
     // and it decides here, in one step with nothing awaited between the
-    // judgement and the teardown. The vendor's own state is part of it: a
-    // background task that just ended has its hand-back turn queued before any
-    // turn or live-work fact says so, and a pending wakeup or cron job runs a
-    // turn on its own clock.
-    const vendorOwes = servedVendorBusy();
-    const busy = served !== undefined || announceable.length > 0 || vendorOwes;
+    // judgement and the teardown.
+    const blockers = standDownBlockers();
+    const { served, announceable, vendorOwes, busy } = blockers;
     if (busy && !request.force) {
-      // THE REFUSAL NAMES WHAT IS LIVE, each item's kind included: a refusal
-      // the daemon's ledger reads as free is the two disagreeing, and this
-      // record is the shim's half of that evidence.
-      LOGGER.info(
-        {
-          turn_in_flight: served?.id.value ?? "",
-          live_work: announceable.length,
-          vendor_busy: vendorOwes,
-          live_items: announceable.map((entry) => ({
-            task_id: entry.taskId,
-            tool_use_id: entry.toolUseId ?? "",
-            task_type: entry.taskType,
-          })),
-        },
-        "refused KillSession because the session is live and force was not set",
-      );
+      LOGGER.info(standDownBlockerFields(blockers), "refused KillSession because the session is live and force was not set");
       return killSessionRefused(
         { kind: "live", live: sessionLive() },
         `the session has ${served === undefined ? "no turn" : `turn ${served.id.value}`} in flight and ${announceable.length} live item(s)${vendorOwes ? ", and the vendor is busy" : ""}`,
@@ -8575,6 +8616,18 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     try {
       await active.interrupt();
     } catch (err) {
+      // A VENDOR CHILD THAT HAS ALREADY ENDED REFUSED NOTHING: the stand-down's
+      // signal reached it too, and the interrupt had nothing left to end. Its
+      // exit is recorded before the SDK hears of it (noteVendorExit's listener
+      // is registered at spawn, ahead of the SDK's own), so the fact is set by
+      // the time this rejection arrives.
+      if (vendorExit !== undefined) {
+        LOGGER.info(
+          { cause: err instanceof Error ? err.message : String(err), ...vendorDeathFields() },
+          "the vendor child had already ended, so the teardown's interrupt had nothing to end; continuing",
+        );
+        return;
+      }
       // warn: a defect because teardown continued after the vendor refused its interrupt.
       LOGGER.warn(
         { cause: err instanceof Error ? err.message : String(err) },

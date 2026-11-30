@@ -117,6 +117,9 @@ type fakeClient struct {
 	// killSessionErr makes the session directive fail, which is what sends the
 	// verb down its escalation path.
 	killSessionErr error
+	// killSessionAnswer, when set, is the shim's answer to the session
+	// directive in place of the success it otherwise answers.
+	killSessionAnswer *shimv1.KillSessionResponse
 	// sessionFrames are the WatchSession frames this shim pushes WHILE its
 	// StartSession runs, and sessionStream is the channel the opened watch
 	// reads them from. watchSessionErr refuses the watch outright.
@@ -339,6 +342,9 @@ func (c *fakeClient) KillSession(context.Context, *shimv1.KillSessionRequest) (*
 	}
 	if c.killSessionErr != nil {
 		return nil, c.killSessionErr
+	}
+	if c.killSessionAnswer != nil {
+		return c.killSessionAnswer, nil
 	}
 	return &shimv1.KillSessionResponse{
 		Result: &shimv1.KillSessionResponse_Success{Success: &shimv1.KillSessionSuccess{}},

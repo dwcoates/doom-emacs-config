@@ -288,7 +288,9 @@ type Stand interface {
 	// on every call the idle sweep makes, because teardown never interrupts a
 	// drain that bought the shim's freeness by waiting for it. The IMMEDIATE
 	// shutdown does force — it bought nothing, and a graceful stand-down there
-	// would wait on the very turn the operator asked to stop.
+	// would wait on the very turn the operator asked to stop. An unforced
+	// kill the shim refused over live work answers ErrSessionLive and leaves
+	// the shim serving.
 	KillSession(ctx context.Context, ws ids.WorkspaceID, force bool) error
 }
 
@@ -421,6 +423,14 @@ var ErrNothingScheduled = errors.New("drain: nothing is scheduled to cancel")
 // text because the sweep's other directive failures, a wedged shim and a dead
 // transport among them, must keep reaching the ERROR arm.
 var ErrNoLiveSession = errors.New("the workspace has no live session")
+
+// ErrSessionLive is the stand's answer when an UNFORCED KillSession was
+// refused because work is live in the session. The shim is the sole authority
+// on stand-down, so the refusal is honored: the shim keeps serving, nothing is
+// stopped, and the sweep defers the park to a later pass. Hibernate refuses
+// over the same judgement, so this is the race of work going live between the
+// two calls.
+var ErrSessionLive = errors.New("the shim refused the unforced stand-down: work is live in the session")
 
 // New builds the controller. It applies the
 // AGENT_REPL_HIBERNATE_IDLE_CUTOFF_MS override to the supplied cutoff, so the

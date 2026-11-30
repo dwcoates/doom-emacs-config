@@ -6108,6 +6108,88 @@ describe("Hibernate", () => {
   });
 });
 
+describe("Hibernate and KillSession share one stand-down judgement", () => {
+  it("refuses Hibernate over live detached work, naming it", async () => {
+    // THE ACK IS KILLSESSION'S JUDGEMENT. The daemon stands an acked shim down
+    // with an unforced KillSession, which refuses over live work, so an ack
+    // over a live shell was answered by a refused kill (2026-11-28T01:39:15Z).
+    const h = harness();
+    await started(h);
+    await vendorRunsLive(h, "toolu_live", "local_bash");
+
+    const response = await h.engine.hibernate(create(shimv1.HibernateRequestSchema, {}));
+    const kind = response.result.case === "error" ? response.result.value.kind : undefined;
+
+    expect([kind?.case, kind?.case === "live" ? kind.value.liveWork.length : -1]).toEqual(["live", 1]);
+  });
+
+  it("refuses the unforced KillSession that a live Hibernate refusal predicts", async () => {
+    const h = harness();
+    await started(h);
+    await vendorRunsLive(h, "toolu_live", "local_bash");
+
+    const response = await h.engine.killSession(create(shimv1.KillSessionRequestSchema, {}));
+
+    expect(response.result.case === "failure" ? response.result.value.cause.case : undefined).toBe("live");
+  });
+});
+
+describe("a vendor that exits under an ordered stand-down", () => {
+  /**
+   * THE PRODUCTION SHAPE. The daemon's SIGTERM reaches the shim's whole
+   * process group, so the vendor child exits 143 while the shim's teardown is
+   * asking it to interrupt: the child's exit is noted, the interrupt rejects,
+   * and the message loop's read fails with the same cause.
+   */
+  async function standsDownAsTheVendorExits(): Promise<{ h: Harness; before: number; faults: string[] }> {
+    const cause = "Claude Code process exited with code 143";
+    const h = harness({
+      onQueryCreated: (query) => {
+        query.interrupt = () => {
+          h.queries[0]?.spec.onChildExit?.({ code: 143, signal: null });
+          query.fail(new Error(cause));
+          return Promise.reject(new Error(cause));
+        };
+      },
+    });
+    await started(h);
+    // Live work, because an idle vendor is asked no interrupt at all.
+    await vendorRunsLive(h, "toolu_live", "local_bash");
+    const before = logSinkMark();
+    const faults = await faultDetailsWhile(h, async () => {
+      await h.engine.standDown("SIGTERM");
+      for (let attempt = 0; attempt < 50; attempt++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    });
+    return { h, before, faults };
+  }
+
+  it("records no session fault", async () => {
+    const { faults } = await standsDownAsTheVendorExits();
+
+    expect(faults.filter((detail) => detail.includes("exited with code 143"))).toEqual([]);
+  });
+
+  it("records the query's end as the stand-down's, at info", async () => {
+    const { before } = await standsDownAsTheVendorExits();
+
+    expect([
+      logLevelFor(before, "the vendor query ended under the session's stand-down"),
+      logLevelFor(before, "the vendor query is gone"),
+    ]).toEqual(["info", undefined]);
+  });
+
+  it("reads the rejected interrupt as a vendor already gone, at info", async () => {
+    const { before } = await standsDownAsTheVendorExits();
+
+    expect([
+      logLevelFor(before, "the vendor child had already ended"),
+      logLevelFor(before, "refused the interrupt during teardown"),
+    ]).toEqual(["info", undefined]);
+  });
+});
+
 describe("the teardown's waits are bounded", () => {
   it("finishes KillSession when the vendor's message loop never ends after the close", async () => {
     // THE HANG THIS GUARDS. `close()` is the vendor's end-of-stream signal, not

@@ -362,6 +362,21 @@ describe("hibernateError", () => {
     // Assert.
     expect(error.kind.case).toBe(kind);
   });
+
+  it("states the live arm with what is live", () => {
+    // Arrange.
+    const live = create(conversationv1.SessionLiveSchema, {
+      liveWork: [create(conversationv1.DetachedWorkIdSchema, { value: "toolu_live" })],
+    });
+
+    // Act.
+    const error = failures.hibernateError({ kind: "live", live });
+
+    // Assert.
+    expect(error.kind.case === "live" ? error.kind.value.liveWork.map((work) => work.value) : undefined).toEqual([
+      "toolu_live",
+    ]);
+  });
 });
 
 describe("hibernateRefused", () => {

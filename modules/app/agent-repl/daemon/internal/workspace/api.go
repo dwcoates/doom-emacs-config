@@ -1179,8 +1179,11 @@ type Shim interface {
 	// DAEMON is ordering, answering whether it was armed.
 	//
 	// Every verb here that ends a session asks the shim first and stops the
-	// process unconditionally afterwards, so the escalation — the stop after a
-	// kill that did not answer — is itself part of the ordered teardown. The
+	// process afterwards whatever the answer, so the escalation — the stop
+	// after a kill that did not answer — is itself part of the ordered
+	// teardown. The one exception is an unforced KillSession the shim refused
+	// over live work, which stops nothing (Fleet.KillSession) and so arms
+	// nothing before its ask. The
 	// latch has to be armed BEFORE it, or the exit and the redial that follow
 	// read a departure this daemon ordered as one that happened to it.
 	StandDown() bool

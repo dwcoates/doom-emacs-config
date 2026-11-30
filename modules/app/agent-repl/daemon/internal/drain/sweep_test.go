@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	conversationv1 "agentrepl/proto/conversation/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/dlog"
@@ -357,6 +358,71 @@ func TestSweepDefersOnATurnInFlightRefusal(t *testing.T) {
 	}
 	if killed := h.stand.Killed(); len(killed) != 0 {
 		t.Fatalf("stand-down calls after a refusal = %+v, want none", killed)
+	}
+}
+
+// TestSweepDefersOnALiveRefusal covers the two places the shim says work is
+// live: the hibernate directive's `live` arm, and an unforced stand-down it
+// refused because work went live after its ack. Both defer the park without
+// an error record, and neither records a park.
+func TestSweepDefersOnALiveRefusal(t *testing.T) {
+	tests := []struct {
+		name      string
+		answer    *shimv1.HibernateResponse
+		killErr   error
+		wantKills int
+	}{
+		{
+			name: "the hibernate directive refuses over live work",
+			answer: &shimv1.HibernateResponse{
+				Result: &shimv1.HibernateResponse_Error{Error: &shimv1.HibernateError{
+					Kind: &shimv1.HibernateError_Live{Live: &conversationv1.SessionLive{}},
+				}},
+			},
+			wantKills: 0,
+		},
+		{
+			name:      "the stand-down after the ack is refused over live work",
+			killErr:   fmt.Errorf("workspace: kill session: %w", ErrSessionLive),
+			wantKills: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			ws := h.workspace(t, instant.Add(-2*time.Hour))
+			if tt.answer != nil {
+				h.stand.answer[ws] = tt.answer
+			}
+			if tt.killErr != nil {
+				h.stand.killErr[ws] = tt.killErr
+			}
+
+			// Act
+			hibernated, err := h.c.Sweep(context.Background(), instant)
+			session, _, sessErr := h.db.Session(context.Background(), ws)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Sweep: %v", err)
+			}
+			if sessErr != nil {
+				t.Fatalf("Session: %v", sessErr)
+			}
+			if len(hibernated) != 0 || session.Terminal != nil {
+				t.Fatalf("hibernated = %v terminal = %+v, want the park deferred", hibernated, session.Terminal)
+			}
+			if killed := h.stand.Killed(); len(killed) != tt.wantKills {
+				t.Fatalf("stand-down calls = %+v, want %d", killed, tt.wantKills)
+			}
+			for _, level := range []string{dlog.LevelWarn, dlog.LevelError} {
+				if loud := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: level}); len(loud) != 0 {
+					t.Fatalf("%s records = %+v, want a live refusal deferred quietly", level, loud)
+				}
+			}
+		})
 	}
 }
 
