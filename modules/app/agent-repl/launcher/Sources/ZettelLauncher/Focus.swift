@@ -80,7 +80,11 @@ public func readFocusState(dir: URL) throws -> FocusState {
 
 /// Parses the three files' contents into the Focus state.
 public func parseFocusState(assertions: Data, configurations: Data, secure: Data) throws -> FocusState {
-    let records = try array(try storeRecord(assertions, "Assertions.json")["storeAssertionRecords"], "Assertions.json storeAssertionRecords")
+    // macOS leaves storeAssertionRecords out of the record while no Focus is
+    // on (measured on macOS 26.2, 2026-11-29: the record then holds only its
+    // invalidation lists), so its absence is no Focus on, never an error.
+    let assertionRecord = try storeRecord(assertions, "Assertions.json")
+    let records = try assertionRecord["storeAssertionRecords"].map { try array($0, "Assertions.json storeAssertionRecords") } ?? []
     let active = try records.map { record in
         let details = try object(try object(record, "an assertion record")["assertionDetails"], "an assertion's assertionDetails")
         return try string(details["assertionDetailsModeIdentifier"], "an assertion's assertionDetailsModeIdentifier")

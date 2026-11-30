@@ -84,13 +84,18 @@ public struct ScreenScan: Equatable, Sendable {
     public var emptyWindows: [String: String]
     /// The key of each window holding at least one notification.
     public var notificationWindows: Set<String>
+    /// The key of each entry of the window list that is Notification
+    /// Center's application element rather than a window (`applicationRole`).
+    public var applicationEntries: Set<String>
 
     public init(notifications: [ShownNotification], unrecognizedWindows: [String: String] = [:],
-                emptyWindows: [String: String] = [:], notificationWindows: Set<String> = []) {
+                emptyWindows: [String: String] = [:], notificationWindows: Set<String> = [],
+                applicationEntries: Set<String> = []) {
         self.notifications = notifications
         self.unrecognizedWindows = unrecognizedWindows
         self.emptyWindows = emptyWindows
         self.notificationWindows = notificationWindows
+        self.applicationEntries = applicationEntries
     }
 }
 
@@ -191,7 +196,10 @@ public final class NotificationCloser {
         for (window, layout) in scan.unrecognizedWindows.sorted(by: { $0.key < $1.key }) where !reportedWindows.contains(window) {
             warnUnrecognized(window, layout)
         }
-        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys)
+        for window in scan.applicationEntries.sorted() where !reportedWindows.contains(window) {
+            log.debug(CloserOp.close, "Notification Center listed its application element among its windows; it holds no notification", ["window": window])
+        }
+        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys).union(scan.applicationEntries)
         heldNotification = heldNotification.union(scan.notificationWindows)
             .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys))
         let now = scheduler.now()

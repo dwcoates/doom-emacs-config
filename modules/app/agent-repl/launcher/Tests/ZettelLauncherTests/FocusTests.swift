@@ -5,12 +5,17 @@ import XCTest
 /// a work Focus that allows only `com.example.allowed` and a personal Focus
 /// that silences only `com.example.silenced`.
 struct FocusStoreFixture {
-    var active: [String] = ["com.apple.focus.work"]
+    /// The Focuses on, or nil for the record macOS writes while none is:
+    /// one without storeAssertionRecords.
+    var active: [String]? = ["com.apple.focus.work"]
     var workKind: Any = 0
     var configurations: [String: Any]? = nil
 
     var assertions: Data {
-        json(["data": [["storeAssertionRecords": active.map { ["assertionDetails": ["assertionDetailsModeIdentifier": $0]] }]]])
+        guard let active else {
+            return json(["data": [["storeInvalidationRecords": [] as [Any], "storeInvalidationRequestRecords": [] as [Any]]]])
+        }
+        return json(["data": [["storeAssertionRecords": active.map { ["assertionDetails": ["assertionDetailsModeIdentifier": $0]] }]]])
     }
 
     var configurationsData: Data {
@@ -73,6 +78,30 @@ final class FocusTests: XCTestCase {
 
             // Assert
             XCTAssertEqual(got, want, name)
+        }
+    }
+
+    func testAStoreWithNoAssertionRecordsHasNoFocusOn() throws {
+        // Arrange
+        var fixture = FocusStoreFixture()
+        fixture.active = nil
+
+        // Act
+        let state = try fixture.parse()
+
+        // Assert
+        XCTAssertEqual(state.active, [])
+        XCTAssertNil(try silencingFocus(state, bundle: "app.zettel"))
+    }
+
+    func testAssertionRecordsThatAreNotAListAreAnError() {
+        // Arrange
+        let assertions = try! JSONSerialization.data(withJSONObject: ["data": [["storeAssertionRecords": "nope"]]])
+        let fixture = FocusStoreFixture()
+
+        // Act and assert
+        XCTAssertThrowsError(try parseFocusState(assertions: assertions, configurations: fixture.configurationsData, secure: fixture.secure)) {
+            XCTAssertEqual($0 as? FocusReadError, FocusReadError("Assertions.json storeAssertionRecords is not a list"))
         }
     }
 

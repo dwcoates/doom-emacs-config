@@ -22,6 +22,12 @@ public let notificationListIdentifier = "AXNotificationListItems"
 /// The subrole prefix every notification's group carries.
 public let notificationSubrolePrefix = "AXNotificationCenter"
 
+/// The role of Notification Center's own application element, which macOS
+/// at times lists among the process's windows (seen on macOS 26.2,
+/// 2026-11-29: an `AXApplication` holding the menu bar). It is never a
+/// window and never holds a notification.
+public let applicationRole = "AXApplication"
+
 /// One element of an Accessibility tree, as the scan reads it.
 public protocol AccessibilityNode {
     var role: String? { get }
@@ -45,11 +51,16 @@ public func actionName(_ raw: String) -> String {
 /// Reads Notification Center's windows, each with the key naming it: every
 /// notification shown on screen, by identifier with its element, each window
 /// holding one, each window that is neither the panel nor holds a
-/// notification group, and each holding a group it cannot act on.
+/// notification group, each holding a group it cannot act on, and each entry
+/// that is the application element itself.
 public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node: Node)]) -> (scan: ScreenScan, elements: [String: Node]) {
     var scan = ScreenScan(notifications: [])
     var elements: [String: Node] = [:]
     for window in windows {
+        if window.node.role == applicationRole {
+            scan.applicationEntries.insert(window.key)
+            continue
+        }
         if holdsPanelList(window.node) { continue }
         let found = notificationGroups(in: window.node)
         if found.isEmpty {
