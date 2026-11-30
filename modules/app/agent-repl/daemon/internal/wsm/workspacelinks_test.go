@@ -2,9 +2,12 @@ package wsm
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"agent-repld/internal/dlog"
@@ -606,7 +609,25 @@ func TestWorkspaceLinksRefusalsAreRecordedAtDebug(t *testing.T) {
 	}
 }
 
-func TestAddWorkspaceLinkIfAbsent(t *testing.T) {
+// mustTitleAdd stores URL under LABEL as the link titling call does, failing
+// on any error, and answers whether it was added.
+func mustTitleAdd(t *testing.T, s *store, ws WorkspaceID, url, label string, pr *PullRequestKey) bool {
+	t.Helper()
+	titled, err := s.TitleWorkspaceLinks(context.Background(), ws, []LinkAdd{{URL: url, Label: label, PullRequest: pr}}, nil)
+	if err != nil {
+		t.Fatalf("TitleWorkspaceLinks: %v", err)
+	}
+	return len(titled.Added) == 1
+}
+
+// sameLinks compares links by url, label, shown and owned.
+func sameLinks(a, b []WorkspaceLink) bool {
+	return slices.EqualFunc(a, b, func(a, b WorkspaceLink) bool {
+		return a.URL == b.URL && a.Label == b.Label && a.Shown == b.Shown && a.Owned == b.Owned
+	})
+}
+
+func TestTitleWorkspaceLinksAddsAResponsesLink(t *testing.T) {
 	tests := []struct {
 		name      string
 		steps     []linkStep
@@ -614,7 +635,7 @@ func TestAddWorkspaceLinkIfAbsent(t *testing.T) {
 		want      []WorkspaceLink
 	}{
 		{name: "a new url is stored as a shown reference", wantAdded: true,
-			want: []WorkspaceLink{{URL: linkURL(1), Label: "auto label", Shown: true}}},
+			want: []WorkspaceLink{{URL: linkURL(1), Label: "titled label", Shown: true}}},
 		{name: "a url held as a reference keeps its label", steps: []linkStep{setLink(linkURL(1), "mine a")},
 			want: []WorkspaceLink{{URL: linkURL(1), Label: "mine a", Shown: true}}},
 		{name: "a url held as owned stays owned", steps: []linkStep{setOwnedLink(linkURL(1), "mine a")},
@@ -628,19 +649,241 @@ func TestAddWorkspaceLinkIfAbsent(t *testing.T) {
 			applyLinkSteps(t, s, ws.ID, tt.steps)
 
 			// Act.
-			added, err := s.AddWorkspaceLinkIfAbsent(context.Background(), ws.ID, linkURL(1), "auto label", nil)
+			added := mustTitleAdd(t, s, ws.ID, linkURL(1), "titled label", nil)
 
 			// Assert.
-			if err != nil || added != tt.wantAdded {
-				t.Fatalf("AddWorkspaceLinkIfAbsent = %v, %v; want %v", added, err, tt.wantAdded)
+			if added != tt.wantAdded {
+				t.Fatalf("added = %v, want %v", added, tt.wantAdded)
 			}
 			got, err := s.WorkspaceLinks(context.Background(), ws.ID)
-			if err != nil || !slices.EqualFunc(got, tt.want, func(a, b WorkspaceLink) bool {
-				return a.URL == b.URL && a.Label == b.Label && a.Shown == b.Shown && a.Owned == b.Owned
-			}) {
+			if err != nil || !sameLinks(got, tt.want) {
 				t.Fatalf("links = %+v, %v; want %+v", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestTitleWorkspaceLinksRetitlesOnlyAnUnchangedLabel(t *testing.T) {
+	tests := []struct {
+		name         string
+		from         string
+		wantRetitled []string
+		wantKept     []string
+		wantLabel    string
+	}{
+		{name: "a label still as read is retitled", from: "older label", wantRetitled: []string{linkURL(1)}, wantLabel: "newer label"},
+		{name: "a label changed since it was read is kept", from: "what the call read", wantKept: []string{linkURL(1)}, wantLabel: "older label"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "older label")})
+
+			// Act.
+			titled, err := s.TitleWorkspaceLinks(context.Background(), ws.ID, nil,
+				[]LinkRetitle{{URL: linkURL(1), Label: "newer label", From: tt.from}})
+
+			// Assert.
+			if err != nil || !slices.Equal(titled.Retitled, tt.wantRetitled) || !slices.Equal(titled.Kept, tt.wantKept) {
+				t.Fatalf("TitleWorkspaceLinks = %+v, %v; want retitled %v, kept %v", titled, err, tt.wantRetitled, tt.wantKept)
+			}
+			if got := linksNow(t, s, ws.ID); len(got) != 1 || got[0].Label != tt.wantLabel {
+				t.Fatalf("links = %+v, want the label %q", got, tt.wantLabel)
+			}
+		})
+	}
+}
+
+func TestTitleWorkspaceLinksAddsAndRetitlesInOneWrite(t *testing.T) {
+	// Arrange: the new link takes the held link's label, which the same
+	// write retitles away from it.
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s)
+	applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "Discussing determinism")})
+
+	// Act.
+	titled, err := s.TitleWorkspaceLinks(context.Background(), ws.ID,
+		[]LinkAdd{{URL: linkURL(2), Label: "Discussing determinism with Dmitry"}},
+		[]LinkRetitle{{URL: linkURL(1), Label: "Discussing determinism with Marcos", From: "Discussing determinism"}})
+
+	// Assert.
+	want := []WorkspaceLink{
+		{URL: linkURL(2), Label: "Discussing determinism with Dmitry", Shown: true},
+		{URL: linkURL(1), Label: "Discussing determinism with Marcos", Shown: true},
+	}
+	if got := linksNow(t, s, ws.ID); err != nil || !sameLinks(got, want) {
+		t.Fatalf("links = %+v, %v; want %+v", got, err, want)
+	}
+	if !slices.Equal(titled.Added, []string{linkURL(2)}) || !slices.Equal(titled.Retitled, []string{linkURL(1)}) {
+		t.Fatalf("titled = %+v, want the one add and the one retitle", titled)
+	}
+}
+
+func TestTitleWorkspaceLinksRefusesADuplicateLabel(t *testing.T) {
+	tests := []struct {
+		name     string
+		adds     []LinkAdd
+		retitles []LinkRetitle
+	}{
+		{name: "an add reading like a held link", adds: []LinkAdd{{URL: linkURL(2), Label: "HELD label"}}},
+		{name: "a retitle reading like another held link", retitles: []LinkRetitle{{URL: linkURL(3), Label: "held label", From: "other label"}}},
+		{name: "two adds reading alike", adds: []LinkAdd{{URL: linkURL(2), Label: "new label"}, {URL: linkURL(4), Label: "New label"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			before := applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(3), "other label"), setLink(linkURL(1), "held label")})
+
+			// Act.
+			_, err := s.TitleWorkspaceLinks(context.Background(), ws.ID, tt.adds, tt.retitles)
+
+			// Assert.
+			var dup *DuplicateLabelError
+			if !errors.As(err, &dup) {
+				t.Fatalf("err = %v, want a *DuplicateLabelError", err)
+			}
+			if got := linksNow(t, s, ws.ID); !sameLinks(got, before) {
+				t.Fatalf("links = %+v, want them unchanged %+v", got, before)
+			}
+		})
+	}
+}
+
+func TestTitleWorkspaceLinksRefusals(t *testing.T) {
+	tests := []struct {
+		name     string
+		ws       func(s *store) WorkspaceID
+		adds     []LinkAdd
+		retitles []LinkRetitle
+		notFound bool
+	}{
+		{name: "an unregistered workspace is not found", ws: func(*store) WorkspaceID { return "nope" }, adds: []LinkAdd{{URL: linkURL(1), Label: "a label"}}, notFound: true},
+		{name: "an add with no url is a defect", ws: func(s *store) WorkspaceID { return testWorkspace(t, s).ID }, adds: []LinkAdd{{Label: "a label"}}},
+		{name: "an add with no label is a defect", ws: func(s *store) WorkspaceID { return testWorkspace(t, s).ID }, adds: []LinkAdd{{URL: linkURL(1)}}},
+		{name: "a retitle naming no label it replaces is a defect", ws: func(s *store) WorkspaceID { return testWorkspace(t, s).ID }, retitles: []LinkRetitle{{URL: linkURL(1), Label: "a label"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, _ := testStore(t)
+			id := tt.ws(s)
+
+			// Act.
+			titled, err := s.TitleWorkspaceLinks(context.Background(), id, tt.adds, tt.retitles)
+
+			// Assert.
+			if len(titled.Added) != 0 || err == nil || (tt.notFound && !errors.Is(err, ErrNotFound)) {
+				t.Fatalf("TitleWorkspaceLinks = %+v, %v; want a refusal and nothing stored", titled, err)
+			}
+		})
+	}
+}
+
+func TestRelabelWorkspaceLinks(t *testing.T) {
+	tests := []struct {
+		name    string
+		labels  []LinkLabel
+		want    []WorkspaceLink
+		wantErr func(error) bool
+	}{
+		{name: "several links are relabeled keeping ownership placement and recency",
+			labels: []LinkLabel{{URL: linkURL(1), Label: "Game Review with Marcos"}, {URL: linkURL(2), Label: "Game Review with Dmitry"}},
+			want: []WorkspaceLink{
+				{URL: linkURL(3), Label: "third link", Shown: true},
+				{URL: linkURL(2), Label: "Game Review with Dmitry", Shown: true, Owned: true},
+				{URL: linkURL(1), Label: "Game Review with Marcos", Shown: true},
+			}},
+		{name: "two links may swap labels in one write",
+			labels: []LinkLabel{{URL: linkURL(1), Label: "second link"}, {URL: linkURL(2), Label: "first link"}},
+			want: []WorkspaceLink{
+				{URL: linkURL(3), Label: "third link", Shown: true},
+				{URL: linkURL(2), Label: "first link", Shown: true, Owned: true},
+				{URL: linkURL(1), Label: "second link", Shown: true},
+			}},
+		{name: "a url not held is refused", labels: []LinkLabel{{URL: linkURL(1), Label: "new one"}, {URL: linkURL(9), Label: "new nine"}},
+			wantErr: func(err error) bool { var e *UnknownLinkError; return errors.As(err, &e) && e.URL == linkURL(9) }},
+		{name: "a label another link carries is refused", labels: []LinkLabel{{URL: linkURL(1), Label: "Third link"}},
+			wantErr: func(err error) bool {
+				var e *DuplicateLabelError
+				return errors.As(err, &e) && e.URL == linkURL(1) && e.OtherURL == linkURL(3)
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			before := applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "first link"), setOwnedLink(linkURL(2), "second link"), setLink(linkURL(3), "third link")})
+
+			// Act.
+			got, err := s.RelabelWorkspaceLinks(context.Background(), ws.ID, tt.labels)
+
+			// Assert.
+			if tt.wantErr != nil {
+				if !tt.wantErr(err) {
+					t.Fatalf("err = %v, want the refusal", err)
+				}
+				if now := linksNow(t, s, ws.ID); !sameLinks(now, before) {
+					t.Fatalf("links = %+v, want them unchanged", now)
+				}
+				return
+			}
+			if err != nil || !sameLinks(got, tt.want) {
+				t.Fatalf("RelabelWorkspaceLinks = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRelabelWorkspaceLinksRefusesAMalformedRelabel(t *testing.T) {
+	tests := []struct {
+		name   string
+		labels []LinkLabel
+	}{
+		{name: "no links"},
+		{name: "a url twice", labels: []LinkLabel{{URL: linkURL(1), Label: "a one"}, {URL: linkURL(1), Label: "a two"}}},
+		{name: "a blank label", labels: []LinkLabel{{URL: linkURL(1)}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, log := testStore(t)
+			ws := testWorkspace(t, s)
+
+			// Act.
+			_, err := s.RelabelWorkspaceLinks(context.Background(), ws.ID, tt.labels)
+
+			// Assert.
+			if err == nil || isLinkRefusal(err) {
+				t.Fatalf("err = %v, want a defect, not a refusal", err)
+			}
+			if !hasRecord(log, "error", "daemon.wsm.relabel_workspace_links", "refused a relabel its caller should never have made") {
+				t.Fatalf("records = %+v, want the defect recorded at ERROR", log.Records())
+			}
+		})
+	}
+}
+
+func TestSetWorkspaceLinkRefusesADuplicateLabel(t *testing.T) {
+	// Arrange.
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s)
+	before := applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "Game Review thread")})
+
+	// Act.
+	_, err := s.SetWorkspaceLink(context.Background(), ws.ID, LinkSet{URL: linkURL(2), Label: "game review thread"})
+
+	// Assert.
+	var dup *DuplicateLabelError
+	if !errors.As(err, &dup) || dup.OtherURL != linkURL(1) || !isLinkRefusal(err) {
+		t.Fatalf("err = %v, want a *DuplicateLabelError naming the held link", err)
+	}
+	if got := linksNow(t, s, ws.ID); !sameLinks(got, before) {
+		t.Fatalf("links = %+v, want them unchanged", got)
 	}
 }
 
@@ -702,9 +945,7 @@ func TestAnAutoAddedLinkIsPromotedByAnOwnedSet(t *testing.T) {
 	s, _ := testStore(t)
 	ws := testWorkspace(t, s)
 	ctx := context.Background()
-	if _, err := s.AddWorkspaceLinkIfAbsent(ctx, ws.ID, linkURL(1), "auto label", nil); err != nil {
-		t.Fatalf("AddWorkspaceLinkIfAbsent: %v", err)
-	}
+	mustTitleAdd(t, s, ws.ID, linkURL(1), "titled label", nil)
 
 	// Act.
 	got, err := s.SetWorkspaceLink(ctx, ws.ID, LinkSet{URL: linkURL(1), Label: "mine a", Owned: true})
@@ -722,40 +963,12 @@ func TestAnAutoAddedPullRequestLinkNamesItsPullRequestAndIsNotFollowed(t *testin
 	pr := PullRequestKey{Owner: "o", Repo: "r", Number: 7}
 
 	// Act.
-	_, err := s.AddWorkspaceLinkIfAbsent(context.Background(), ws.ID, "https://github.com/o/r/pull/7", "auto label", &pr)
+	mustTitleAdd(t, s, ws.ID, "https://github.com/o/r/pull/7", "titled label", &pr)
 
 	// Assert.
 	got, rerr := s.WorkspaceLinks(context.Background(), ws.ID)
-	if err != nil || rerr != nil || len(got) != 1 || got[0].PullRequest == nil || *got[0].PullRequest != pr || got[0].Follow != nil {
-		t.Fatalf("links = %+v, %v, %v; want an unfollowed reference naming the pull request", got, err, rerr)
-	}
-}
-
-func TestAddWorkspaceLinkIfAbsentRefusals(t *testing.T) {
-	tests := []struct {
-		name       string
-		ws         func(s *store) WorkspaceID
-		url, label string
-		notFound   bool
-	}{
-		{name: "an unregistered workspace is not found", ws: func(*store) WorkspaceID { return "nope" }, url: linkURL(1), label: "auto label", notFound: true},
-		{name: "no url is a defect", ws: func(s *store) WorkspaceID { return testWorkspace(t, s).ID }, url: "", label: "auto label"},
-		{name: "no label is a defect", ws: func(s *store) WorkspaceID { return testWorkspace(t, s).ID }, url: linkURL(1), label: ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
-			s, _ := testStore(t)
-			id := tt.ws(s)
-
-			// Act.
-			added, err := s.AddWorkspaceLinkIfAbsent(context.Background(), id, tt.url, tt.label, nil)
-
-			// Assert.
-			if added || err == nil || (tt.notFound && !errors.Is(err, ErrNotFound)) {
-				t.Fatalf("AddWorkspaceLinkIfAbsent = %v, %v; want a refusal and nothing stored", added, err)
-			}
-		})
+	if rerr != nil || len(got) != 1 || got[0].PullRequest == nil || *got[0].PullRequest != pr || got[0].Follow != nil {
+		t.Fatalf("links = %+v, %v; want an unfollowed reference naming the pull request", got, rerr)
 	}
 }
 
@@ -782,5 +995,62 @@ func TestWorkspaceLinkSubscribed(t *testing.T) {
 				t.Fatalf("Subscribed = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRelabelInTx(t *testing.T) {
+	tests := []struct {
+		name        string
+		url, from   string
+		wantTouched bool
+		wantLabel   string
+	}{
+		{name: "an unconditional relabel of a held link", url: linkURL(1), wantTouched: true, wantLabel: "new label"},
+		{name: "a relabel from the label it carries", url: linkURL(1), from: "old label", wantTouched: true, wantLabel: "new label"},
+		{name: "a relabel from a label it no longer carries", url: linkURL(1), from: "other label", wantLabel: "old label"},
+		{name: "a url not held", url: linkURL(9), wantLabel: "old label"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "old label")})
+			var touched bool
+
+			// Act.
+			err := s.write(context.Background(), "test.relabel", dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
+				var err error
+				touched, err = relabelInTx(ctx, tx, ws.ID, tt.url, "new label", tt.from)
+				return err
+			})
+
+			// Assert.
+			if err != nil || touched != tt.wantTouched {
+				t.Fatalf("relabelInTx = %v, %v; want %v", touched, err, tt.wantTouched)
+			}
+			if got := linksNow(t, s, ws.ID); got[0].Label != tt.wantLabel {
+				t.Fatalf("label = %q, want %q", got[0].Label, tt.wantLabel)
+			}
+		})
+	}
+}
+
+// TestTheLinkLabelWritesShareRelabelInTx pins that every label-only write of
+// the link store goes through relabelInTx, so a hand-rolled UPDATE of a
+// label fails here rather than drifting.
+func TestTheLinkLabelWritesShareRelabelInTx(t *testing.T) {
+	// Arrange.
+	src, err := os.ReadFile("workspacelinks.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act.
+	updates := strings.Count(string(src), "UPDATE workspace_links SET label")
+
+	// Assert.
+	if updates != 1 {
+		t.Fatalf("%d label UPDATEs in workspacelinks.go, want relabelInTx's one", updates)
 	}
 }

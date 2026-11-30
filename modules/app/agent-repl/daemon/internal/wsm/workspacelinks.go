@@ -143,6 +143,23 @@ func (e *OwnedLinkUnshownError) Error() string {
 	return fmt.Sprintf("wsm: a show leaves the owned link %q unshown while it shows the reference %q", e.OwnedURL, e.ReferenceURL)
 }
 
+// DuplicateLabelError is a write giving a link the label another link of the
+// workspace carries, compared without regard to case. Every row of the menu
+// must say which link it is, so nothing is written. It is the store answering
+// what was asked, never a failure.
+type DuplicateLabelError struct {
+	// URL is the link the write labeled.
+	URL string
+	// Label is the label it was given.
+	Label string
+	// OtherURL is the link already carrying that label.
+	OtherURL string
+}
+
+func (e *DuplicateLabelError) Error() string {
+	return fmt.Sprintf("wsm: the label %q of %q is already the label of %q", e.Label, e.URL, e.OtherURL)
+}
+
 // isLinkRefusal reports whether ERR is a links write refusing what was asked
 // (the verb turns each into the rpc's arm), never the store failing.
 func isLinkRefusal(err error) bool {
@@ -151,8 +168,9 @@ func isLinkRefusal(err error) bool {
 	var ownedElsewhere *PullRequestOwnedElsewhereError
 	var subpage *SubpageOfOwnedLinkError
 	var ownedUnshown *OwnedLinkUnshownError
+	var duplicate *DuplicateLabelError
 	return errors.As(err, &unknown) || errors.As(err, &unannounced) || errors.As(err, &ownedElsewhere) ||
-		errors.As(err, &subpage) || errors.As(err, &ownedUnshown)
+		errors.As(err, &subpage) || errors.As(err, &ownedUnshown) || errors.As(err, &duplicate)
 }
 
 // errTooManyShown is a show naming more links than ShownLinkLimit. The verb
@@ -173,7 +191,8 @@ func (s *store) WorkspaceLinks(ctx context.Context, id WorkspaceID) ([]Workspace
 
 // SetWorkspaceLink stores SET's url under its label and ownership, or
 // relabels it when ID already holds it, making it the most recently set
-// either way. An owned GNS page that is a subpage of another GNS page ID
+// either way. A label another link of ID carries is a *DuplicateLabelError,
+// and nothing changes. An owned GNS page that is a subpage of another GNS page ID
 // owns is a *SubpageOfOwnedLinkError, and nothing changes. OWNED LINKS COME
 // FIRST in the menu: a new link is shown while fewer than ShownLinkLimit
 // are, and once the menu is full an owned set the menu leaves out (a new
@@ -242,6 +261,9 @@ func (s *store) SetWorkspaceLink(ctx context.Context, id WorkspaceID, set LinkSe
 			id, url, label, next, shown, set.Owned, owner, repo, number, announces); err != nil {
 			return err
 		}
+		if err := refuseDuplicateLabelsInTx(ctx, tx, id, []string{url}); err != nil {
+			return err
+		}
 		if err := s.followLinkInTx(ctx, tx, id, set); err != nil {
 			return err
 		}
@@ -259,30 +281,191 @@ func (s *store) SetWorkspaceLink(ctx context.Context, id WorkspaceID, set LinkSe
 	return out, err
 }
 
-// AddWorkspaceLinkIfAbsent stores URL under LABEL as a reference link on ID
-// when ID holds no link to it, and changes nothing when it does, whatever its
-// label or ownership: a link the workspace set itself is never relabeled or
-// demoted by a url the daemon read out of its responses. It is placed as any
-// new reference is (placeLinkInTx), and answers whether it stored the link.
-// PULLREQUEST is the pull request the url names, nil for any other url.
-func (s *store) AddWorkspaceLinkIfAbsent(ctx context.Context, id WorkspaceID, url, label string, pullRequest *PullRequestKey) (bool, error) {
-	const op = "daemon.wsm.add_workspace_link_if_absent"
-	fields := dlog.Context{"workspace": string(id), "url": url, "label": label}
-	if url == "" || label == "" {
-		err := fmt.Errorf("wsm: link of %s: a link names its url and its label", id)
-		s.log.Error(op, "refused a link its caller should never have made: it names no url or no label", withError(fields, err))
-		return false, err
+// LinkLabel is one link's new label (RelabelWorkspaceLinks).
+type LinkLabel struct {
+	// URL is the stored link, exactly as it was set.
+	URL string
+	// Label is what the menu draws for it from now on.
+	Label string
+}
+
+// LinkAdd is one reference link the daemon stores from a response, under the
+// label the link titling call gave it (TitleWorkspaceLinks).
+type LinkAdd struct {
+	URL   string
+	Label string
+	// PullRequest is the GitHub pull request the url names; nil for any
+	// other url.
+	PullRequest *PullRequestKey
+}
+
+// LinkRetitle is one held link the link titling call relabeled, applied only
+// while the link still carries the label the call read (TitleWorkspaceLinks).
+type LinkRetitle struct {
+	URL   string
+	Label string
+	// From is the label the call read the link under.
+	From string
+}
+
+// Titled is what TitleWorkspaceLinks wrote.
+type Titled struct {
+	// Added is the urls stored, in the order asked.
+	Added []string
+	// Retitled is the urls relabeled, in the order asked.
+	Retitled []string
+	// Kept is the urls asked to be retitled that were left as they were:
+	// removed, or relabeled by someone else, since the call read them.
+	Kept []string
+}
+
+// RelabelWorkspaceLinks gives each of LABELS' links its new label, all in one
+// transaction, keeping every link's ownership, placement and recency, and
+// answers every link ID then holds. A url ID does not hold is an
+// *UnknownLinkError, and a new label another link of ID also carries is a
+// *DuplicateLabelError; either way nothing changes.
+func (s *store) RelabelWorkspaceLinks(ctx context.Context, id WorkspaceID, labels []LinkLabel) ([]WorkspaceLink, error) {
+	const op = "daemon.wsm.relabel_workspace_links"
+	fields := dlog.Context{"workspace": string(id), "labels": labels}
+	urls := make([]string, len(labels))
+	for i, l := range labels {
+		urls[i] = l.URL
 	}
-	var added bool
+	if len(labels) == 0 || hasRepeat(urls) || hasBlankLabel(labels) {
+		err := fmt.Errorf("wsm: relabel of %s naming %d links: a relabel names at least one link, each once, each with its label", id, len(labels))
+		s.log.Error(op, "refused a relabel its caller should never have made", withError(fields, err))
+		return nil, err
+	}
+	var out []WorkspaceLink
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		if err := requireWorkspaceRow(ctx, tx, id); err != nil {
 			return err
 		}
+		for _, l := range labels {
+			touched, err := relabelInTx(ctx, tx, id, l.URL, l.Label, "")
+			if err != nil {
+				return err
+			}
+			if !touched {
+				return &UnknownLinkError{URL: l.URL}
+			}
+		}
+		if err := refuseDuplicateLabelsInTx(ctx, tx, id, urls); err != nil {
+			return err
+		}
 		var err error
-		added, err = addReferenceLinkIfAbsentInTx(ctx, tx, id, url, label, pullRequest)
+		out, err = linksOf(ctx, tx, id)
 		return err
 	})
-	return added, err
+	return out, err
+}
+
+// TitleWorkspaceLinks writes one link titling call's answer in one
+// transaction: each of ADDS is stored as a reference link on ID unless ID
+// already holds it, whatever its label or ownership, placed as any new
+// reference is (placeLinkInTx), and each of RETITLES is relabeled only while
+// the link still carries the label the call read (LinkRetitle.From), so a
+// label the agent set while the call ran is never overwritten. A label it
+// writes that another link of ID also carries is a *DuplicateLabelError, and
+// nothing is written.
+func (s *store) TitleWorkspaceLinks(ctx context.Context, id WorkspaceID, adds []LinkAdd, retitles []LinkRetitle) (Titled, error) {
+	const op = "daemon.wsm.title_workspace_links"
+	fields := dlog.Context{"workspace": string(id), "adds": adds, "retitles": retitles}
+	for _, a := range adds {
+		if a.URL == "" || a.Label == "" {
+			err := fmt.Errorf("wsm: link of %s: a link names its url and its label", id)
+			s.log.Error(op, "refused a link its caller should never have made: it names no url or no label", withError(fields, err))
+			return Titled{}, err
+		}
+	}
+	for _, r := range retitles {
+		if r.URL == "" || r.Label == "" || r.From == "" {
+			err := fmt.Errorf("wsm: retitle of %s: a retitle names its url, its label and the label it replaces", id)
+			s.log.Error(op, "refused a retitle its caller should never have made", withError(fields, err))
+			return Titled{}, err
+		}
+	}
+	var out Titled
+	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		out = Titled{}
+		if err := requireWorkspaceRow(ctx, tx, id); err != nil {
+			return err
+		}
+		for _, a := range adds {
+			added, err := addReferenceLinkIfAbsentInTx(ctx, tx, id, a.URL, a.Label, a.PullRequest)
+			if err != nil {
+				return err
+			}
+			if added {
+				out.Added = append(out.Added, a.URL)
+			}
+		}
+		for _, r := range retitles {
+			touched, err := relabelInTx(ctx, tx, id, r.URL, r.Label, r.From)
+			if err != nil {
+				return err
+			}
+			if touched {
+				out.Retitled = append(out.Retitled, r.URL)
+			} else {
+				out.Kept = append(out.Kept, r.URL)
+			}
+		}
+		return refuseDuplicateLabelsInTx(ctx, tx, id, append(append([]string(nil), out.Added...), out.Retitled...))
+	})
+	if err != nil {
+		return Titled{}, err
+	}
+	return out, nil
+}
+
+// relabelInTx gives ID's link URL the label LABEL, only while it carries FROM
+// when FROM is not empty, and answers whether it changed a row: false is a
+// url ID does not hold, or one whose label is no longer FROM. The one label
+// write RelabelWorkspaceLinks and TitleWorkspaceLinks share.
+func relabelInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, url, label, from string) (bool, error) {
+	query, args := `UPDATE workspace_links SET label = ? WHERE workspace_id = ? AND url = ?`, []any{label, id, url}
+	if from != "" {
+		query, args = query+` AND label = ?`, append(args, from)
+	}
+	res, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+	return sqlrows.TouchedRow(res)
+}
+
+// refuseDuplicateLabelsInTx answers a *DuplicateLabelError when any of URLS'
+// links carries the label of another link of ID, compared without regard to
+// case: two rows of the menu reading alike tell the reader nothing about
+// which is which. Only the labels just written are checked, so two links an
+// older build labeled alike block nothing until one is written.
+func refuseDuplicateLabelsInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, urls []string) error {
+	for _, url := range urls {
+		var label, other string
+		err := tx.QueryRowContext(ctx,
+			`SELECT a.label, b.url FROM workspace_links a JOIN workspace_links b
+			   ON b.workspace_id = a.workspace_id AND b.url <> a.url AND lower(b.label) = lower(a.label)
+			 WHERE a.workspace_id = ? AND a.url = ? ORDER BY b.set_seq DESC LIMIT 1`, id, url).Scan(&label, &other)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		return &DuplicateLabelError{URL: url, Label: label, OtherURL: other}
+	}
+	return nil
+}
+
+// hasBlankLabel reports whether any of LABELS names no url or no label.
+func hasBlankLabel(labels []LinkLabel) bool {
+	for _, l := range labels {
+		if l.URL == "" || l.Label == "" {
+			return true
+		}
+	}
+	return false
 }
 
 // addReferenceLinkIfAbsentInTx stores URL under LABEL as a reference link on

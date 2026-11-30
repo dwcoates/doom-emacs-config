@@ -110,9 +110,7 @@ func TestAFollowersOwnLinkToThePullRequestIsKept(t *testing.T) {
 	parent := testWorkspace(t, s).ID
 	child := testWorkspaceNamed(t, s, "child").ID
 	pr := prKey
-	if _, err := s.AddWorkspaceLinkIfAbsent(context.Background(), parent, followedPRURL, "my own label", &pr); err != nil {
-		t.Fatalf("AddWorkspaceLinkIfAbsent: %v", err)
-	}
+	mustTitleAdd(t, s, parent, followedPRURL, "my own label", &pr)
 	mustSetLink(t, s, child, ownedSet(followedPRURL, prKey))
 
 	// Act
