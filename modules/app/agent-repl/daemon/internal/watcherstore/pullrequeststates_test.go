@@ -17,12 +17,13 @@ var statePR = PullRequestKey{Owner: "ChessCom", Repo: "doom", Number: 7}
 // stateReadAt is the instant the state tests' reads are made at.
 var stateReadAt = time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 
-// linkPR stores a reference link on WS naming PR, keyed as the verb keys it.
+// linkPR stores a reference link on WS naming PR, keyed as the verb keys it
+// and labeled by its URL so no two of its links read alike.
 func linkPR(t *testing.T, s *rig, ws WorkspaceID, pr PullRequestKey) {
 	t.Helper()
 	key := pr
 	url := "https://github.com/" + pr.Owner + "/" + pr.Repo + "/pull/" + strconv.FormatUint(uint64(pr.Number), 10)
-	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: url, Label: "The pull request", PullRequest: &key}); err != nil {
+	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: url, Label: "The pull request at " + url, PullRequest: &key}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }

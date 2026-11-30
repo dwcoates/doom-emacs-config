@@ -292,10 +292,10 @@ func (r *rig) link(t *testing.T) {
 }
 
 // setLink stores a link of the rig's workspace to PR in the daemon's store,
-// OWNED or a reference.
+// OWNED or a reference, labeled by its URL so no two of its links read alike.
 func (r *rig) setLink(t *testing.T, pr watcherstore.PullRequestKey, owned bool) {
 	t.Helper()
-	if _, err := r.daemon.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: ghrefs.URLOf(pr), Label: "The pull request", Owned: owned, PullRequest: &pr}); err != nil {
+	if _, err := r.daemon.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: ghrefs.URLOf(pr), Label: "The pull request at " + ghrefs.URLOf(pr), Owned: owned, PullRequest: &pr}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }
