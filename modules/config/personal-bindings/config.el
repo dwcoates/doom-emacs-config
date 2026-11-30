@@ -32,6 +32,11 @@ is loaded."
 
 (+dwc/bind-minibuffer-kill-line)
 
+;; Emacs binds `mouse-1' in `minibuffer-inactive-mode-map' to
+;; `view-echo-area-messages', so clicking the idle minibuffer expands it to show
+;; the *Messages* buffer.  A click there should do nothing.
+(define-key minibuffer-inactive-mode-map [mouse-1] #'ignore)
+
 ;; Doom routes `ds', `cs' and friends through `evil-embrace', which hands a
 ;; delimiter to evil-surround only when it is in
 ;; `evil-embrace-evil-surround-keys' and otherwise looks it up in embrace's
