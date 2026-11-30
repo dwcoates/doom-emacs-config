@@ -377,10 +377,14 @@ TARGETS is derived from the types, as a vector, the way Emacs answers it."
         (json-read))))
   "The checked-in cross-language look of an image, decoded.")
 
-(ert-deftest agent-repl-image-thumbnail-height-is-the-shared-height ()
-  "Images are drawn at the feed's thumbnail height (image-thumbnail.json)."
-  (should (equal (default-value 'agent-repl-image-thumbnail-height)
+(ert-deftest agent-repl-image-thumbnail-height-is-a-third-of-the-feeds ()
+  "The composer draws images a third as tall as the feed (image-thumbnail.json)."
+  (should (equal (* 3 (default-value 'agent-repl-image-thumbnail-height))
                  (cdr (assoc "height_px" agent-repl-test-image--vocab)))))
+
+(ert-deftest agent-repl-image-thumbnail-max-width-is-a-third-of-the-former-cap ()
+  "The composer's width cap is 160 pixels, a third of the former 480."
+  (should (equal (default-value 'agent-repl-image-thumbnail-max-width) 160)))
 
 (ert-deftest agent-repl-image-missing-display-says-the-shared-words ()
   "A lost image says what the feed says (image-thumbnail.json), bracketed."

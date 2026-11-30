@@ -63,16 +63,15 @@
 ;; property, from one declaration.
 (defvar agent-repl--input-image-marker-property)
 
-(defcustom agent-repl-image-thumbnail-height 120
+(defcustom agent-repl-image-thumbnail-height 40
   "Pixel height every image in the composer is drawn at, large or small.
-The same height the feed draws images at: both sides are asserted against
-proto/vocab/image-thumbnail.json, so an image is one size wherever it is
-shown.
+A third of the feed's thumbnail height (proto/vocab/image-thumbnail.json):
+the composer's images are small previews, the feed's are read.
 Affects display only; the agent is sent the image file itself."
   :type 'integer
   :group 'agent-repl)
 
-(defcustom agent-repl-image-thumbnail-max-width 480
+(defcustom agent-repl-image-thumbnail-max-width 160
   "Pixel width no image in the composer is drawn wider than.
 A very wide image is scaled down to it, keeping its aspect ratio, rather
 than drawn at the full thumbnail height."
