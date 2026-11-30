@@ -260,6 +260,23 @@ type Orchestrator interface {
 	// workspace whose sync merge is queued, answering whether it did. It
 	// changes nothing on the queue.
 	OnInterrupt(ctx context.Context, ws ids.WorkspaceID) bool
+	// StandsWaiting reports whether WS has an own-branch merge waiting in
+	// line (not running, not only requested): the merge a prompt may step
+	// aside (StepAsideForPrompt).
+	StandsWaiting(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// StepAsideForPrompt takes WS's waiting own-branch merge off its queue
+	// for the imperative prompt WS was sent (CausePromptStepAside), keeping
+	// its request off the queue, and answers whether it did. A workspace with
+	// no waiting merge is no step aside. The workspace's turn end puts the
+	// merge back in line (StepAsideTurnEnded).
+	StepAsideForPrompt(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// RequeueSteppedAside puts WS's request, when it stands off its queue
+	// for a step aside, back in line as itself, and answers whether it did.
+	RequeueSteppedAside(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// StepAsideTurnEnded is told a turn of WS ended: a merge stepped aside
+	// for a prompt goes back in line once WS holds no prompt still to
+	// deliver.
+	StepAsideTurnEnded(ctx context.Context, ws ids.WorkspaceID)
 	// OnWorkspaceClosed abandons a workspace's merge when the workspace
 	// itself is torn down (killed or nuked), recording the close as the
 	// abandon cause: a request or a waiting merge leaves its queue, and a
