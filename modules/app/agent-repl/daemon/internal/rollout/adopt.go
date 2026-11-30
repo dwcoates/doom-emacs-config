@@ -1720,7 +1720,7 @@ func (c *controller) tookOverSignal() <-chan struct{} {
 // check and the take are one step under the workspace's own hand lock, so
 // two adoptions ending together cannot both take them.
 func (c *controller) handMerges(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) error {
-	unlock := c.lockMergeHand(ws)
+	unlock := c.mergeHands.Lock(ws)
 	defer unlock()
 	if c.hasHandedMerges(ws) {
 		c.log.Debug(opAdopt, "the workspace's merges were already taken here; they are not taken again", fields)
@@ -1737,22 +1737,6 @@ func (c *controller) handMerges(ctx context.Context, ws ids.WorkspaceID, fields 
 	c.mergesHanded[ws] = true
 	c.unlock()
 	return nil
-}
-
-// lockMergeHand takes WS's hand lock (mergeHands) and answers its release.
-func (c *controller) lockMergeHand(ws ids.WorkspaceID) func() {
-	c.mu.Lock()
-	if c.mergeHands == nil {
-		c.mergeHands = map[ids.WorkspaceID]*sync.Mutex{}
-	}
-	lock, ok := c.mergeHands[ws]
-	if !ok {
-		lock = &sync.Mutex{}
-		c.mergeHands[ws] = lock
-	}
-	c.unlock()
-	lock.Lock()
-	return lock.Unlock
 }
 
 // hasHandedMerges reports whether an adoption here has handed WS's merges.

@@ -7,6 +7,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/keyedmutex"
 	"agent-repld/internal/rostermirror"
 )
 
@@ -80,7 +81,7 @@ type controller struct {
 	mergesHanded map[ids.WorkspaceID]bool
 	// mergeHands serializes the hands of each workspace's merges
 	// (handMerges), so two adoptions ending together take them once.
-	mergeHands map[ids.WorkspaceID]*sync.Mutex
+	mergeHands keyedmutex.Set[ids.WorkspaceID]
 	// mirror is the joining window's subscription to the incumbent's roster
 	// (startRosterMirror), nil outside one.
 	mirror *rostermirror.Mirror
