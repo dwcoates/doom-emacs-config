@@ -271,3 +271,16 @@ func TestServingIDProbesAndInstallsNothing(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallBoundIsTwoToThreeTimesTheMeasuredInstall(t *testing.T) {
+	// Arrange
+	low, high := 2*InstallMeasured, 3*InstallMeasured
+
+	// Act
+	bound := InstallBound
+
+	// Assert
+	if bound < low || bound > high {
+		t.Fatalf("InstallBound = %v, want between %v and %v (2x to 3x InstallMeasured %v)", bound, low, high, InstallMeasured)
+	}
+}

@@ -826,6 +826,22 @@ func (f *Fleet) Running(ws ids.WorkspaceID) (Running, bool) {
 	return Running{Turn: session.watcher.TurnInFlight(), LiveWork: session.watcher.LiveWork()}, true
 }
 
+// busy is THE judgement of whether the workspace's session has work in
+// flight that a replacement of its shim, or a cold gate raised over it,
+// would cut: it is the negation of Free, so a turn in flight, live detached
+// work, and the vendor's own busy statement (sessionwatcher/vendoractivity.go,
+// which an owed vendor-error retry keeps standing) each make the session
+// busy. A workspace with no session is not busy. Every such check in this
+// package asks it, so no site judges busy by a narrower expression of its own.
+//
+// THE VENDOR'S STATEMENT COUNTS (2026-11-29): a remote-control session was
+// compacted at its cache lapse while its vendor-error retry was owed, because
+// the lapse judged only turn and live work; the teardown dropped the retry and
+// closed the watcher the merge orchestrator was awaiting.
+func (f *Fleet) busy(ws ids.WorkspaceID) bool {
+	return !f.Free(ws)
+}
+
 // Blockers names what keeps a workspace from being free: its turn in flight
 // and each live detached item, for a record of what a freeness wait waits on.
 // A workspace with no session, or one parked behind a cold gate, has none.

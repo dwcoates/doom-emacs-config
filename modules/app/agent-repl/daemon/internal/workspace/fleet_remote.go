@@ -64,13 +64,15 @@ func (f *Fleet) compactInPlaceOfGate(ctx context.Context, log dlog.Logger, ws id
 // CompactInSession implements remote.Session: it replaces the shim of the
 // remote-control workspace WS, whose cache lapsed, by one that resumes its
 // conversation compacted by Haiku. It answers remote.ErrBusy, doing nothing,
-// while a turn or live detached work runs on the session.
+// while the session is busy (Fleet.busy): a turn or live detached work runs on
+// it, or its vendor states itself busy, as it does while a vendor-error retry
+// is owed.
 func (f *Fleet) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
 	log := f.logFor(ctx, ws)
 	gate := f.startGate(ws)
 	gate.Lock()
 	defer gate.Unlock()
-	if running, _ := f.Running(ws); running.Turn != nil || !running.LiveWork.Empty() {
+	if f.busy(ws) {
 		return remote.ErrBusy
 	}
 	session, found, err := f.deps.DB.Session(ctx, ws)

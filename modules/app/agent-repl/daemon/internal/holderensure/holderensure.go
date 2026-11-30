@@ -35,16 +35,21 @@ const op = "daemon.holder.ensure"
 // from (daemon/requirements.json).
 const DaemonHolder = "socket-holder-daemon"
 
-// InstallBound bounds one holder install: the sockethold build (0.92s with a
-// cold cache, 0.19s warm), the manifests' load and the render (0.13s), and
-// the service manager's load, measured 2026-11-18 at load average 5.8-7.1.
-// The load itself was not measured; every install's time is recorded at
-// INFO, so the bound is re-sized from real installs.
-const InstallBound = 3 * time.Second
+// InstallBound bounds one holder install (bin/requirements.sh ensure-holder):
+// the manifests' load, the holder's check, the sockethold build, the plist's
+// render and the service manager's bootstrap. It is about 3x InstallMeasured.
+// Every install's time is recorded at INFO (install_ms), so the bound is
+// re-sized from real installs.
+const InstallBound = 10 * time.Second
 
-// InstallMeasured is the healthy worst install InstallBound was sized from:
-// the cold build and the render, without the unmeasured load.
-const InstallMeasured = 1050 * time.Millisecond
+// InstallMeasured is the healthy worst install InstallBound was sized from,
+// at a deploy's boot, when Emacs, the daemon and every shim restart beside it.
+// Measured 2026-11-30 at idle: the manifests' load 0.10s, a warm sockethold
+// build 1.73s and the service manager's print of a holder 4ms, about 2s in
+// all; on 2026-11-29 an install at a deploy's boot was still running at
+// 3.0s, when the old 3s bound killed it. (The 2026-11-18 measurement, 1.05s
+// with a cold build at load average 5.8-7.1, did not include a boot's load.)
+const InstallMeasured = 3500 * time.Millisecond
 
 // Holder is one socket holder requirement: its id, its control socket, and
 // the unix sockets it holds, each with a leading ~ expanded.
