@@ -1256,7 +1256,7 @@ describe("the children panel", () => {
     const activity = row?.querySelector(":scope > .footer-child-row-activity");
     expect(activity?.textContent).toBe("Fixed the reconnect race.");
     expect(row?.lastElementChild).toBe(activity);
-    expect(activity?.previousElementSibling?.classList.contains("footer-row-caret")).toBe(true);
+    expect(activity?.previousElementSibling?.classList.contains("footer-row-close")).toBe(true);
     expect(row?.querySelector(":scope > .footer-row-main .footer-child-row-activity")).toBeNull();
   });
 
