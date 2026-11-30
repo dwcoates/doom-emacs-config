@@ -759,7 +759,7 @@ func TestAChangedStateRedrawsTheLinkingWorkspaceOnce(t *testing.T) {
 	if r.linksRedrawn[1] != r.ws {
 		t.Fatalf("redrew %v, want the rig's workspace", r.linksRedrawn)
 	}
-	if _, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "info", Operation: opLinked, Message: "the pull request's state changed; every workspace linking it draws its links again"}); !ok {
+	if _, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "info", Operation: opLinked, Message: "the pull request's state or title changed; every workspace linking it draws its links again"}); !ok {
 		t.Fatalf("records = %+v, want the change recorded", r.log.Records())
 	}
 }
