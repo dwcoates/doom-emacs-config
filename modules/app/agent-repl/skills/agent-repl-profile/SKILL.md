@@ -91,8 +91,8 @@ which every runtime stops by itself.
     The pass tells the webhost before it records `elisp.panels.switch-activation-won` (whose `waited-ms` is the wait before the pass), and `elisp.panels.webview-on-switch` is recorded on the idle turn after the redisplay, so neither ends a phase.
   - e. **JS heap of a web content process**: what each page holds in the JS heap is read from a heap snapshot in Safari's Web Inspector, which the pinned Emacs allows on every web view (the `emacs` requirement).
     - i. Turn on Safari → Settings → Advanced → "Show features for web developers" once. The user does this; it is Safari's own setting.
-    - ii. Open Safari's Develop menu → the Mac's name → Emacs. Every web view is listed by its page title: each workspace page shares the host web view's content process, and the sidebar has its own.
-    - iii. Pick a page, then Timelines → JavaScript Allocations → the camera button. Each snapshot is a full garbage collection of the process, so it blocks every page in it for as long as WebKit's memory-pressure relief does.
+    - ii. Open Safari's Develop menu → the Mac's name. Under its Emacs heading are two `host.localhost` targets, the host web view (`?host=1`, every workspace page) and the sidebar's (`?sidebar=1`), each its own web content process.
+    - iii. Pick the target, then Timelines → JavaScript Allocations → the camera button. Each snapshot is a full garbage collection of the process, so it blocks every page of that web view for as long as WebKit's memory-pressure relief does.
     - iv. Read the snapshot by Object Graph or by class, compare two snapshots for growth, and export it (`.json`) into the profiling session's directory.
   - f. Write what the session found into the perf-sensitive list (step 6).
 
