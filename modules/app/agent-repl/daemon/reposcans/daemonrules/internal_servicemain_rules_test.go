@@ -9,7 +9,7 @@ import (
 // servicemainCommands are the auxiliary service commands that take the
 // shared steps of internal/servicemain. A new one joins this list in the
 // change that adds it.
-var servicemainCommands = []string{"cmd/agent-repl-wifi", "cmd/agent-repl-watcher", "cmd/agent-repl-chessboard", "cmd/agent-repl-resources"}
+var servicemainCommands = []string{"cmd/agent-repl-wifi", "cmd/agent-repl-watcher", "cmd/agent-repl-login", "cmd/agent-repl-chessboard", "cmd/agent-repl-resources"}
 
 // TestEveryServiceCommandListensReportsAndRecordsThroughServicemain pins every
 // service command to the shared steps (internal/servicemain): one that took
@@ -46,7 +46,7 @@ func TestEveryServiceCommandListensReportsAndRecordsThroughServicemain(t *testin
 
 // serviceServers are the auxiliary services' servers. A new one joins this
 // list in the change that adds it.
-var serviceServers = []string{"internal/wifirpc", "internal/watcherrpc", "internal/chessboard", "internal/resourcesrpc"}
+var serviceServers = []string{"internal/wifirpc", "internal/watcherrpc", "internal/loginrpc", "internal/chessboard", "internal/resourcesrpc"}
 
 // TestEveryServiceServerServesThroughH2cserver pins every service server to
 // the one h2c server (internal/h2cserver), which tracks the connections it

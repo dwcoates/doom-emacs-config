@@ -23,47 +23,27 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
-	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
-	"time"
 
 	"agentrepl/logging/buildreport"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
-	"agentrepl/logging/singletonsocket"
-	"agentrepl/logging/sockethold"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
-	"agent-repld/internal/inflight"
 	"agent-repld/internal/loginpty"
 	"agent-repld/internal/loginrpc"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/stateroot"
 )
 
 // holderSocketName is the name of the listener the service takes from its
 // socket holder (the holder's `sockets` entry in daemon/requirements.json).
 const holderSocketName = "login"
-
-// shutdownGrace bounds the orderly drain of in-flight requests: a terminal
-// watch is one and ends with the drain, and the daemon opens it again. It is
-// the persistent-wifi service's own bound for the same drain (100ms, five
-// times a 20ms stop; its idle worst was 0.33ms over 50 drains on 2026-11-26),
-// since both serve over the same unix-socket transport.
-const shutdownGrace = 100 * time.Millisecond
-
-// probeTimeout bounds the dial that decides whether an existing socket has a
-// live service behind it, when the service binds its own socket (the
-// persistent-wifi service's bound: idle worst 24us over 300 dials on
-// 2026-11-26).
-const probeTimeout = 100 * time.Millisecond
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -121,18 +101,18 @@ func run(o options) (err error) {
 			log.Info(op, "the login service is exiting cleanly", nil)
 		}
 	}()
-	announceBuild(log, os.Getenv)
+	service.AnnounceBuild(log, os.Getenv)
 
 	sigc := make(chan os.Signal, 1)
 	signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sigc)
 
 	flows := loginrpc.NewFlows()
-	surface, err := metrics.OpenService(metrics.ProgramLogin, o.metricsRoot, metricsRecord(log), flows.Collectors()...)
+	surface, err := metrics.OpenService(metrics.ProgramLogin, o.metricsRoot, service.MetricsRecord(log), flows.Collectors()...)
 	if err != nil {
 		return fmt.Errorf("agent-repl-login: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
+	defer metrics.CloseService(surface, service.MetricsRecord(log))
 
 	// THE SERVICE STARTS WITH NO LOGIN FLOW. A flow is a pty child of the
 	// process that spawned it, so a service that died took every flow with it;
@@ -143,98 +123,19 @@ func run(o options) (err error) {
 	if err != nil {
 		return fmt.Errorf("agent-repl-login: build the login manager: %w", err)
 	}
-	ln, err := listen(o, log)
+	ln, err := service.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 	if err != nil {
 		return err
 	}
 	srv := loginrpc.NewServer(manager, flows, log)
-	serveErr := make(chan error, 1)
-	inflight.Standing(func() { serveErr <- srv.Serve(ln) })
-
-	var result error
-	select {
-	case sig := <-sigc:
-		log.Info(op, "the login service received a termination signal", dlog.Context{"signal": sig.String()})
-	case err := <-serveErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "the login service stopped serving on a failure", dlog.Context{"cause": err.Error()})
-			result = err
-		}
-	}
-	drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
-	defer cancel()
-	if err := srv.Shutdown(drain); err != nil {
-		log.Error(op, "the login service could not drain its in-flight requests", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
-		result = errors.Join(result, err)
-	}
+	err = service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc,
+		ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
 	// A login pty is never worth surviving the process that owns it.
 	// Closing a login kills its child and returns, so the close waits on nothing.
 	manager.CloseAll(context.Background())
-	return result
+	return err
 }
 
-// listen answers the listener the service serves on: the inherited socket
-// (a harness's), else the one its socket holder hands it, else SOCKET bound
-// as the host's one service. A failure is recorded before it is answered.
-func listen(o options, log dlog.Logger) (net.Listener, error) {
-	const op = "login.service.listen"
-	switch {
-	case o.listenFD >= 0:
-		file := os.NewFile(uintptr(o.listenFD), "login-listener")
-		defer func() { _ = file.Close() }()
-		ln, err := net.FileListener(file)
-		if err != nil {
-			log.Error(op, "the login service's inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-login: --listen-fd %d: %w", o.listenFD, err)
-		}
-		log.Info(op, "the login service serves on the inherited listener", dlog.Context{"fd": o.listenFD})
-		return ln, nil
-	case o.holder != "":
-		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
-		if err != nil {
-			log.Error(op, "the login service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
-				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-login: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
-		}
-		log.Info(op, "the login service took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
-		return ln, nil
-	default:
-		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
-		if err != nil {
-			log.Error(op, "the login service could not bind its socket", dlog.Context{"socket": o.socket, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-login: bind %s: %w", o.socket, err)
-		}
-		log.Info(op, "the login service serves on its own socket", dlog.Context{"socket": o.socket})
-		return ln, nil
-	}
-}
-
-// announceBuild writes the service's own build report, so the daemon's deploy
-// can tell whether it runs the fresh build. A failure is recorded and serving
-// goes on: a missing report only makes the deploy restart the service.
-func announceBuild(log dlog.Logger, getenv func(string) string) {
-	const op = "login.service.buildreport"
-	report, err := buildreport.Self()
-	if err != nil {
-		log.Error(op, "the login service could not determine its own build", dlog.Context{"cause": err.Error()})
-		return
-	}
-	dir, err := buildreport.ResolveDir(getenv)
-	if err != nil {
-		log.Error(op, "the login service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
-		return
-	}
-	if err := buildreport.Write(dir, buildreport.ServiceLogin, report); err != nil {
-		log.Error(op, "the login service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
-		return
-	}
-	log.Info(op, "the login service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceLogin)})
-}
-
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "login.service.metrics", message, dlog.Context(values))
-	}
-}
+// service names this command to the auxiliary services' shared steps
+// (internal/servicemain).
+var service = servicemain.Service{Program: "agent-repl-login", Op: "login.service", HolderSocket: holderSocketName, Build: buildreport.ServiceLogin, ProbeTimeout: servicemain.ProbeTimeout}
