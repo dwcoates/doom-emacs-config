@@ -35,10 +35,12 @@
  * never an alarm; `not_yet_adopted` is the successor still finishing its
  * rendezvous and is retried with backoff, inside `adoptAtBoot` alone; every
  * other arm is a boot failure, because a page that cannot be adopted cannot
- * honestly show a workspace. The page's streams never meet `not_yet_adopted`:
- * the in-place adoption holds the context's adoption latch from the move until
- * `AdoptWebWorkspace` answers, and every stream reopen waits behind it
- * (`DaemonContext.awaitAdopted`, rpc/context.ts).
+ * honestly show a workspace. The page's streams and calls never meet
+ * `not_yet_adopted`: the in-place adoption holds the context's adoption latch
+ * from the move until `AdoptWebWorkspace` answers, and every stream reopen and
+ * every unary call but `AdoptWebWorkspace` itself made while it is held waits
+ * behind it (`DaemonContext.awaitAdopted`, rpc/context.ts); a call made with
+ * none held goes out at once.
  *
  * THE BANNER IS ONE HOST WITH TWO STANDING NOTICES, in precedence order:
  * restarting (an announced outage) and the scheduled drain. They share a host
@@ -207,9 +209,11 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
       operation: "lifecycle.transferred",
       context: {},
     }, { address });
-    // EVERY STREAM REOPEN WAITS BEHIND THIS ADOPTION (context.ts): the
-    // successor refuses every per-workspace rpc until it completes, and the
-    // page's streams end and reopen there while it may still be held.
+    // EVERY STREAM REOPEN AND EVERY UNARY CALL WAITS BEHIND THIS ADOPTION
+    // (context.ts): the successor refuses every per-workspace rpc until it
+    // completes, and the page's streams end and reopen there, and its calls
+    // go there, while it may still be held. A call made with none held goes
+    // out at once.
     ctx.holdForAdoption();
     void adoptInPlace(ctx, webappBuild).then(
       (outcome) => {
@@ -723,6 +727,9 @@ export async function adoptAtBoot(
         "AdoptWebWorkspace",
         (client) => client.adoptWebWorkspace({ workspace: ctx.workspace }),
         AdoptWebWorkspaceResponseSchema,
+        // THE ONE CALL THE ADOPTION LATCH NEVER HOLDS: the latch waits for
+        // this call's answer (rpc/context.ts).
+        { isAdoption: true },
       );
     } catch (err) {
       // A MALFORMED ANSWER IS NOT A TRANSPORT FAILURE and must not be dressed

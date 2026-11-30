@@ -96,6 +96,25 @@ func TestReadFailingTestsRunsJustTheFailingSubtest(t *testing.T) {
 	}
 }
 
+func TestReadFailingTestsEscapesACommaInAFailingSubtestsName(t *testing.T) {
+	// Arrange.
+	const subtest = "TestERTDriver/a_passing_chunk_times_every_file_it_ran,_the_helpers_included"
+	out := failedUnit("daemon:internal/merge#00", "daemon", "    --- FAIL: "+subtest+" (0.00s)", "--- FAIL: TestERTDriver (0.00s)")
+
+	// Act.
+	s := suiteOf(t, readFailingTests(out, testWorktree), "daemon")
+
+	// Assert.
+	command := s.groups[0].command(testWorktree)
+	if !strings.HasSuffix(command, `=TestERTDriver/a_passing_chunk_times_every_file_it_ran\,_the_helpers_included'`) {
+		t.Fatalf("command = %q, want the subtest's comma escaped", command)
+	}
+	_, list, _ := strings.Cut(strings.TrimSuffix(command, "'"), "=")
+	if names, err := testcases.SplitNames(list); err != nil || !slices.Equal(names, []string{subtest}) {
+		t.Fatalf("SplitNames(%q) = %q, %v; want the failing subtest's path alone", list, names, err)
+	}
+}
+
 func TestReadFailingTestsRunsTheCrossSystemSuiteFromItsDirectory(t *testing.T) {
 	// Arrange.
 	out := failedUnit("e2e:.#02", "e2e", "--- FAIL: TestWebappLayerSurfaces (31.32s)")

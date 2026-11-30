@@ -70,7 +70,7 @@ import { BUBBLE_CLASS } from "../bubble/draw.js";
 import { recordRowHover } from "./hover-stamp.js";
 import { MalformedView, isMalformedView } from "../rpc/malformed.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
-import { callUnary } from "../rpc/unary.js";
+import { callUnary, isPlannedRefusal } from "../rpc/unary.js";
 import { reportClientFailure } from "../rpc/link.js";
 import { assertNoUnknownFields } from "../rpc/strict.js";
 import { LoadFeedThroughResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_load_feed_through_pb.js";
@@ -1521,6 +1521,15 @@ export function createFeedController(
    */
   async function freeBelowNewestPage(): Promise<void> {
     const answer = await askFeedPage({ case: "first" }, (arm, text) => {
+      // A PLANNED REFUSAL is the page's deploy handover, not a fault: the
+      // trim waits for the next time the host hides the page.
+      if (arm === "planned") {
+        log.info("a hidden page's trim met the page's handover; it keeps every row until the next time the host hides it", {
+          operation: "feed.unshown-trim-deferred",
+          context: { feed: feedName(), arm, cause: text },
+        });
+        return;
+      }
       log.warn("a hidden page could not learn its newest daemon page; it keeps every row", {
         operation: "feed.unshown-trim-refused",
         context: { feed: feedName(), arm, cause: text },
@@ -2036,11 +2045,14 @@ export function createFeedController(
    * Ask the daemon for one page of this feed (`FeedPageAsk`). A request that
    * never reached the daemon, or that it refused, is handed to REFUSED —
    * drawn at the "load previous page" control unless the asker says
-   * otherwise — and answers null.
+   * otherwise — and answers null. A request refused as PLANNED
+   * (`isPlannedRefusal`: the page's quiet window, a workspace handed away, a
+   * withheld call) is the `planned` arm, which `callUnary` has already
+   * recorded at INFO, never the `transport` one.
    */
   async function askFeedPage(
     ask: FeedPageAsk,
-    refused: (arm: "transport" | "error", text: string) => void = (arm, text) => {
+    refused: (arm: FeedPageRefusalArm, text: string) => void = (arm, text) => {
       loadMore.after(refusalAt(arm, text));
     },
   ): Promise<FeedPage | null> {
@@ -2052,7 +2064,11 @@ export function createFeedController(
         (client) => client.getFeedPage(buildGetFeedPageRequest(opts.ctx.workspace, feedId(), ask)),
         GetFeedPageResponseSchema,
       );
-    } catch {
+    } catch (err) {
+      if (isPlannedRefusal(err)) {
+        refused("planned", "the workspace is moving to another daemon");
+        return null;
+      }
       refused("transport", "the daemon could not be reached");
       return null;
     }
@@ -2447,6 +2463,13 @@ export function isBubbleRow(row: FeedRow): boolean {
 }
 
 /** The refusal drawn beside the control that made the call. */
+/**
+ * Why a `GetFeedPage` ask came back with no page: it never reached the daemon
+ * (`transport`), the daemon refused it (`error`), or it was refused as part of
+ * a planned move of the workspace (`planned`, `isPlannedRefusal`).
+ */
+type FeedPageRefusalArm = "transport" | "error" | "planned";
+
 function refusalAt(arm: string, text: string): HTMLElement {
   const el = document.createElement("span");
   el.className = "refusal";

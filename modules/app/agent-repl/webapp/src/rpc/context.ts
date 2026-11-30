@@ -22,18 +22,24 @@
  * at a daemon that has handed the workspace away, and every one of them would
  * come back as a refusal the user did nothing to cause.
  *
- * EVERY STREAM REOPEN ON THE PAGE WAITS BEHIND THE IN-PLACE ADOPTION. A
- * successor refuses every per-workspace rpc `not_yet_adopted` until the
- * adoption it holds completes, and at a handover the page's streams end (the
- * incumbent's promotion) and reopen on the shared address, which the successor
- * now answers, while the page's `AdoptWebWorkspace` may still be held there.
- * The lifecycle holds the adoption latch (`holdForAdoption`) from the move
- * until that call answers (`adoptionSettled`), and every reopen waits on it
- * (`awaitAdopted`) before it opens anything. The ordering makes the latch
- * sound: the `transferred` push and the ends of the page's subscriptions ride
- * the page's one stream in order, so the page starts adopting before any
- * subscription of the workspace ends. `AdoptWebWorkspace` is a unary, and the
- * latch never holds it.
+ * EVERY STREAM REOPEN AND EVERY UNARY CALL ON THE PAGE WAITS BEHIND THE
+ * IN-PLACE ADOPTION, except `AdoptWebWorkspace` itself. A successor refuses
+ * every per-workspace rpc `not_yet_adopted` until the adoption it holds
+ * completes, and at a handover the page's streams end (the incumbent's
+ * promotion) and reopen on the shared address, which the successor now
+ * answers, while the page's `AdoptWebWorkspace` may still be held there; a
+ * unary call the page issues meanwhile (a hidden page's trim, a click) goes
+ * to the same successor. The lifecycle holds the adoption latch
+ * (`holdForAdoption`) from the move until that call answers
+ * (`adoptionSettled`), and every reopen and every unary call (`callUnary`)
+ * made while it is held waits on it (`awaitAdopted`) before it sends
+ * anything; a unary call made with none held (`isAdopting`) goes out in the
+ * same synchronous step. The ordering makes
+ * the latch sound: the `transferred` push and the ends of the page's
+ * subscriptions ride the page's one stream in order, so the page starts
+ * adopting before any subscription of the workspace ends. `AdoptWebWorkspace`
+ * is the one unary the latch never holds (`callUnary`'s `isAdoption`), since
+ * the latch waits for its answer.
  */
 import type { StreamCostMeter } from "../stream-cost.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
@@ -142,10 +148,17 @@ export interface DaemonContext {
    */
   adoptionSettled(): void;
   /**
-   * Resolve at once when no adoption is held, else when it settles or SIGNAL
-   * aborts. See StreamContext.awaitAdopted.
+   * Whether an in-place adoption is being answered now. Set synchronously at
+   * the `transferred` push, so `callUnary` reads it right before sending and
+   * waits only when it says yes.
    */
-  awaitAdopted(signal: AbortSignal, stream?: string): Promise<void>;
+  isAdopting(): boolean;
+  /**
+   * Resolve at once when no adoption is held, else when it settles or SIGNAL
+   * aborts; with no SIGNAL, only when it settles. RPC names the waiting
+   * stream or call in the log. See StreamContext.awaitAdopted.
+   */
+  awaitAdopted(signal: AbortSignal | undefined, rpc?: string): Promise<void>;
 }
 
 /** A workspace page's context: the daemon context, plus the workspace it shows. */
@@ -304,25 +317,30 @@ export function createDaemonContext(init: DaemonContextInit): DaemonContext {
     holdForAdoption(): void {
       adopting = true;
     },
+    isAdopting(): boolean {
+      return adopting;
+    },
     adoptionSettled(): void {
       if (!adopting) return;
       adopting = false;
       adoptedListeners.notify();
     },
-    awaitAdopted(signal: AbortSignal, stream?: string): Promise<void> {
-      if (!adopting || signal.aborted) return Promise.resolve();
-      log.debug("a stream reopen waits for the page's in-place adoption to answer", {
-        operation: "rpc.stream-awaits-adoption",
-        context: stream === undefined ? {} : { rpc: stream },
-      });
+    awaitAdopted(signal: AbortSignal | undefined, rpc?: string): Promise<void> {
+      if (!adopting || signal?.aborted === true) return Promise.resolve();
+      // The rpc's name rides the record's context as the template's value.
+      if (rpc === undefined) {
+        log.debug("a call waits for the page's in-place adoption to answer", { operation: "rpc.awaits-adoption" });
+      } else {
+        log.debug("{rpc} waits for the page's in-place adoption to answer", { operation: "rpc.awaits-adoption" }, { rpc });
+      }
       return new Promise<void>((resolve) => {
         const done = (): void => {
           unsubscribe();
-          signal.removeEventListener("abort", done);
+          signal?.removeEventListener("abort", done);
           resolve();
         };
         const unsubscribe = adoptedListeners.add(done);
-        signal.addEventListener("abort", done, { once: true });
+        signal?.addEventListener("abort", done, { once: true });
       });
     },
     onQuiesced(fn: () => void): () => void {

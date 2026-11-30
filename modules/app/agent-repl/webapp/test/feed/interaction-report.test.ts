@@ -46,6 +46,8 @@ function context(): InteractionReportContext {
     client,
     failures: createLocalFailures(),
     isQuiesced: () => quiesced,
+    isAdopting: () => false,
+    awaitAdopted: () => Promise.resolve(),
     workspace: workspaceRef("ws-1", "/w"),
     ticker: { now: () => nowMs, subscribe: () => () => {} },
   };

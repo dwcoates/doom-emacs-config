@@ -94,7 +94,7 @@ function harness(folded: Set<string> = new Set()) {
         });
       }),
   };
-  const ctx: UnaryContext = { client, failures: SINK, isQuiesced: () => false };
+  const ctx: UnaryContext = { client, failures: SINK, isQuiesced: () => false, isAdopting: () => false, awaitAdopted: () => Promise.resolve() };
   const pages = createMergedPages({
     ctx,
     root,

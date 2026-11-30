@@ -26,11 +26,17 @@ import {
   type UnaryContext,
 } from "../../src/rpc/unary.js";
 import { beginPage, endPage } from "../../src/page-teardown.js";
+import { createTicker } from "../../src/clock.js";
+import type { AppContext } from "../../src/rpc/context.js";
+import { testAppContext } from "./app-context.js";
 import { settledByNextTask } from "../settled.js";
 import type { FailureSink } from "../../src/failure/sink.js";
 
 /** A sink that holds nothing back: no outage has been announced. */
 const NO_ANNOUNCED_OUTAGE: FailureSink = { report: () => {}, retract: () => {}, suppressing: () => false };
+
+/** No in-place adoption is held: a call waits for nothing. */
+const NOT_ADOPTING = (): Promise<void> => Promise.resolve();
 
 /** A sink inside a daemon's announced outage. */
 const ANNOUNCED_OUTAGE: FailureSink = { report: () => {}, retract: () => {}, suppressing: (arm) => arm === "daemonUnreachable" };
@@ -43,7 +49,7 @@ function ctxAnswering(answer: () => OpenExternalResponse): UnaryContext {
   const transport = createRouterTransport(({ service }) => {
     service(AgentRepl, { openExternal: () => answer() });
   });
-  return { client: createAgentReplClient(transport), isQuiesced: () => false, failures: NO_ANNOUNCED_OUTAGE };
+  return { client: createAgentReplClient(transport), isQuiesced: () => false, failures: NO_ANNOUNCED_OUTAGE, isAdopting: () => false, awaitAdopted: NOT_ADOPTING };
 }
 
 /** A context whose client throws THROWN from OpenExternal. */
@@ -55,7 +61,7 @@ function ctxThrowing(thrown: unknown): UnaryContext {
       },
     });
   });
-  return { client: createAgentReplClient(transport), isQuiesced: () => false, failures: NO_ANNOUNCED_OUTAGE };
+  return { client: createAgentReplClient(transport), isQuiesced: () => false, failures: NO_ANNOUNCED_OUTAGE, isAdopting: () => false, awaitAdopted: NOT_ADOPTING };
 }
 
 const call = (ctx: UnaryContext): Promise<OpenExternalResponse> =>
@@ -215,6 +221,7 @@ describe("the quiet window", () => {
       client: createAgentReplClient(transport),
       isQuiesced: () => true,
       failures: NO_ANNOUNCED_OUTAGE,
+      isAdopting: () => false, awaitAdopted: NOT_ADOPTING,
     };
     // ACT
     await expect(call(ctx)).rejects.toThrow(QUIESCED_MESSAGE);
@@ -237,12 +244,129 @@ describe("the quiet window", () => {
     const base = ctxAnswering(() =>
       create(OpenExternalResponseSchema, { result: { case: "success", value: {} } }),
     );
-    const ctx: UnaryContext = { client: base.client, isQuiesced: () => quiet, failures: NO_ANNOUNCED_OUTAGE };
+    const ctx: UnaryContext = { client: base.client, isQuiesced: () => quiet, failures: NO_ANNOUNCED_OUTAGE, isAdopting: () => false, awaitAdopted: NOT_ADOPTING };
     // ACT
     quiet = false;
     const response = await call(ctx);
     // ASSERT
     expect(response.result.case).toBe("success");
+  });
+});
+
+describe("callUnary behind the page's in-place adoption", () => {
+  /**
+   * A real page context whose daemon answers OpenExternal with a success,
+   * and the number of times the daemon was asked.
+   */
+  function adoptingPage(): { ctx: AppContext; sent: () => number } {
+    let sent = 0;
+    const transport = createRouterTransport(({ service }) => {
+      service(AgentRepl, {
+        openExternal: () => {
+          sent += 1;
+          return create(OpenExternalResponseSchema, { result: { case: "success", value: {} } });
+        },
+      });
+    });
+    const ctx = testAppContext({
+      client: createAgentReplClient(transport),
+      workspace: WORKSPACE,
+      ticker: createTicker(1000),
+      failures: NO_ANNOUNCED_OUTAGE,
+      composerEnabled: false,
+    });
+    return { ctx, sent: () => sent };
+  }
+
+  it("sends a call made with no adoption held in the same synchronous step", async () => {
+    // Arrange
+    let sent = 0;
+    const ctx: UnaryContext = {
+      client: {
+        openExternal: () => {
+          sent += 1;
+          return Promise.resolve(create(OpenExternalResponseSchema, { result: { case: "success", value: {} } }));
+        },
+      } as unknown as UnaryContext["client"],
+      failures: NO_ANNOUNCED_OUTAGE,
+      isQuiesced: () => false,
+      isAdopting: () => false,
+      awaitAdopted: NOT_ADOPTING,
+    };
+
+    // Act
+    const pending = call(ctx);
+    const sentSynchronously = sent;
+    await pending;
+
+    // Assert
+    expect(sentSynchronously).toBe(1);
+  });
+
+  it("holds a call until the adoption settles", async () => {
+    // Arrange
+    const { ctx, sent } = adoptingPage();
+    ctx.holdForAdoption();
+    const pending = call(ctx);
+    await settledByNextTask(pending);
+    const sentWhileHeld = sent();
+
+    // Act
+    ctx.adoptionSettled();
+    await pending;
+
+    // Assert
+    expect([sentWhileHeld, sent()]).toEqual([0, 1]);
+  });
+
+  it("sends the adoption call itself while the adoption is held", async () => {
+    // Arrange
+    const { ctx, sent } = adoptingPage();
+    ctx.holdForAdoption();
+
+    // Act
+    const response = await callUnary(
+      ctx,
+      "OpenExternal",
+      (client) => client.openExternal({ workspace: WORKSPACE, url: "https://example.test" }),
+      OpenExternalResponseSchema,
+      { isAdoption: true },
+    );
+
+    // Assert
+    expect([response.result.case, sent()]).toEqual(["success", 1]);
+  });
+
+  it("refuses a held call locally as quiesced when the page went quiet before the adoption settled", async () => {
+    // Arrange
+    const { ctx, sent } = adoptingPage();
+    ctx.holdForAdoption();
+    const pending = call(ctx).catch((e: unknown) => e);
+    await settledByNextTask(pending);
+
+    // Act
+    ctx.quiesce();
+    ctx.adoptionSettled();
+    const err = await pending;
+
+    // Assert
+    expect([isQuiescedRefusal(err), sent()]).toEqual([true, 0]);
+  });
+
+  it("records the wait at debug, naming the rpc", async () => {
+    // Arrange
+    const lines = captureLog();
+    const { ctx } = adoptingPage();
+    ctx.holdForAdoption();
+
+    // Act
+    const pending = call(ctx);
+    ctx.adoptionSettled();
+    await pending;
+
+    // Assert
+    const waits = lines.filter(([, line]) => line.includes("rpc.awaits-adoption"));
+    expect(waits.map(([level, line]) => [level, line.includes('"rpc":"OpenExternal"')])).toEqual([["debug", true]]);
   });
 });
 
@@ -286,6 +410,7 @@ describe("the result oneof lookup", () => {
       client: createAgentReplClient(createRouterTransport(() => {})),
       isQuiesced: () => false,
       failures: NO_ANNOUNCED_OUTAGE,
+      isAdopting: () => false, awaitAdopted: NOT_ADOPTING,
     };
     // ACT
     await callUnary(ctx, "Echo", async () => WORKSPACE, WorkspaceRefSchema);

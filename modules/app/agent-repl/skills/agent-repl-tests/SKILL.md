@@ -65,6 +65,8 @@ or absolute, inside the workspace's worktree):
 -every-suite                   the whole roster (the merge queue's gate)
 ```
 
+In a `-go`, `-ert` or `-harness` name list, a comma inside a name is written `\,` and a backslash `\\`, since a Go subtest name may hold a comma.
+
 `-every-suite` is the full suite, the merge queue's gate. A workspace never
 names it (owner ruling, 2026-11-15); the one exception is a queue bypass
 holder's own landing gate, which stands in for the queue's.

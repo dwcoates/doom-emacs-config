@@ -444,6 +444,31 @@ describe("the adoption latch", () => {
     expect(await resolved(wait)).toBe(true);
   });
 
+  it("resolves a wait with no signal at once when no adoption is held", async () => {
+    // Arrange
+    const context = ctx();
+
+    // Act
+    const wait = context.awaitAdopted(undefined);
+
+    // Assert
+    expect(await resolved(wait)).toBe(true);
+  });
+
+  it("resolves a held wait with no signal when the adoption settles", async () => {
+    // Arrange
+    const context = ctx();
+    context.holdForAdoption();
+    const wait = context.awaitAdopted(undefined);
+    const heldBeforeSettle = !(await resolved(wait));
+
+    // Act
+    context.adoptionSettled();
+
+    // Assert
+    expect([heldBeforeSettle, await resolved(wait)]).toEqual([true, true]);
+  });
+
   it("keeps one hold for a second hold, which one settle releases", async () => {
     // Arrange
     const context = ctx();

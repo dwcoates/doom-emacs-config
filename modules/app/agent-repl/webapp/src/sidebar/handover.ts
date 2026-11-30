@@ -67,9 +67,16 @@ export function handoverAddress(path: string, cause: { case?: string; value?: un
 /**
  * The context a call is asked again on, at the daemon at ADDRESS, or null on
  * a document that cannot dial another daemon (only the web view host's
- * context has `clientAt`). It goes quiet with CTX.
+ * context has `clientAt`). It goes quiet with CTX and waits behind its
+ * adoption latch.
  */
 export function contextAt(ctx: DaemonContext, address: string): UnaryContext | null {
   if (ctx.clientAt === undefined) return null;
-  return { client: ctx.clientAt(address), failures: ctx.failures, isQuiesced: () => ctx.isQuiesced() };
+  return {
+    client: ctx.clientAt(address),
+    failures: ctx.failures,
+    isQuiesced: () => ctx.isQuiesced(),
+    isAdopting: () => ctx.isAdopting(),
+    awaitAdopted: (signal, rpc) => ctx.awaitAdopted(signal, rpc),
+  };
 }
