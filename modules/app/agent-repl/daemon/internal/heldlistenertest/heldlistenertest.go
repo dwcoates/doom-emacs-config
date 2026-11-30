@@ -73,6 +73,7 @@ func (l *Listener) Serve(serve func(net.Listener) error) {
 	}
 	returned := make(chan struct{})
 	l.returned = returned
+	// inflight: joined: the next Serve, or the test's cleanup, waits for it.
 	go func() {
 		l.err = serve(l)
 		close(returned)
