@@ -439,6 +439,15 @@
   - Examples: a child whose repeated questions the parent answers, steps the parent judges one by one, a child watching CI or a deploy, or a parent relaying my rulings to the child.
   - Fan-out work the parent combines, waiting on one landing (the awaiting mark), and one-shot fixes need only the one update.
 
+## Waiting on another workspace
+
+### Work told to follow something agent-repld can notify about is driven by a subscription, never by polling
+
+- When I tell a workspace to do something after another workspace merges, deploys, closes, ends a turn or asks, or after anything else the daemon's workspace subscription can notify about, the workspace subscribes and acts when notified.
+  - It never polls, sleeps, or only says it will wait.
+  - Example: told to rebase and queue after workspace X merges, it runs `agent-repld workspace subscribe X -events landed,closed` and acts on the notice.
+  - The verb's events are `/agent-repl-workspaces`'.
+
 ## Child cold gates
 
 ### A parent may pass its child's cold gate, only by compacting all its context with Haiku
