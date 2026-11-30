@@ -815,7 +815,7 @@ func (r *resolver) thinking(s *wsState, log dlog.Logger) *frontendv1.FooterStatu
 			Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{}}
 	default:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: default", dlog.Context{"function": "status", "branch": "default"})
-		arm.Substatus = workingStep(s, r.vendorSilent(s)).Substatus
+		arm.Substatus = workingStep(s, r.vendorWait(s)).Substatus
 	}
 	arm.Activity = r.workingActivity(s, arm)
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: arm}}
@@ -960,6 +960,36 @@ func substatusName(status *frontendv1.FooterStatus) string {
 		return "unset"
 	}
 	return string(field.Name())
+}
+
+// substatusKey names the status's step as substatusName does, followed by the
+// step's own set arm when the step carries a oneof (`waiting/silent`): a move
+// between two readings of one step is a move the roster projects, so it is
+// told as one.
+func substatusKey(status *frontendv1.FooterStatus) string {
+	name := substatusName(status)
+	m := status.ProtoReflect()
+	armField, ok := protoarm.Set(m, "status")
+	if !ok {
+		return name
+	}
+	arm := m.Get(armField).Message()
+	oneof := arm.Descriptor().Oneofs().ByName("substatus")
+	if oneof == nil {
+		return name
+	}
+	field := arm.WhichOneof(oneof)
+	if field == nil || field.Message() == nil {
+		return name
+	}
+	step := arm.Get(field).Message()
+	if step.Descriptor().Oneofs().Len() != 1 {
+		return name
+	}
+	if reading := step.WhichOneof(step.Descriptor().Oneofs().Get(0)); reading != nil {
+		return name + "/" + string(reading.Name())
+	}
+	return name
 }
 
 // StatusWords names a status in plain words, its arm and its substatus when

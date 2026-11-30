@@ -18046,7 +18046,7 @@ describe("the live-work level the shim pushes", () => {
     expect(levels.at(-1)).toEqual([]);
   });
 
-  it("stamps the live-work level contract on its opening", async () => {
+  it("stamps the latest session contract revision on its opening", async () => {
     // Arrange
     const h = harness();
 
@@ -18055,8 +18055,99 @@ describe("the live-work level the shim pushes", () => {
 
     // Assert
     expect(response.result.case === "success" ? response.result.value.session?.contract : undefined).toBe(
-      conversationv1.SessionContract.VENDOR_ACTIVITY_LEVEL,
+      conversationv1.SessionContract.RESPONSE_WAIT_LEVEL,
     );
+  });
+});
+
+/**
+ * THE TURN'S WAIT ON THE VENDOR'S RESPONSE (conversation.v1.SessionResponseWait;
+ * owner ruling 2026-11-30): awaiting from each request the main agent sends
+ * until its response's first event, answered after.
+ */
+describe("the turn's wait on the vendor's response", () => {
+  /** The first event of a streamed response; PARENT names a subagent's spawning call. */
+  const messageStart = (uuid: string, parent: string | null = null): SdkMessage =>
+    ({ type: "stream_event", uuid, session_id: "s", parent_tool_use_id: parent, event: { type: "message_start" } }) as never;
+
+  /** The main agent's tool results going back to the vendor. */
+  const toolResults = (uuid: string): SdkMessage =>
+    ({
+      type: "user",
+      uuid,
+      session_id: "s",
+      parent_tool_use_id: null,
+      message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }] },
+    }) as never;
+
+  /** Every wait level pushed while ACT ran, as `turn:arm`. */
+  function waitsWhile(h: Harness, act: () => Promise<void>): Promise<string[]> {
+    return pushedUpdates(
+      h,
+      (update) =>
+        update.case === "responseWait" ? `${update.value.turn?.value ?? ""}:${update.value.state.case ?? "unset"}` : undefined,
+      act,
+    );
+  }
+
+  it("pushes awaiting at the prompt, answered at each response's start, and awaiting when tool results go back", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+
+    // Act
+    const waits = await waitsWhile(h, async () => {
+      await realPrompt(h, "turn-a");
+      await h.engine.onSdkMessage(answering(h, messageStart("start-1")));
+      await h.engine.onSdkMessage(toolResults("results-1"));
+      await h.engine.onSdkMessage(answering(h, messageStart("start-2")));
+    });
+
+    // Assert
+    expect(waits).toEqual(["turn-a:awaiting", "turn-a:answered", "turn-a:awaiting", "turn-a:answered"]);
+  });
+
+  it("does not answer the main agent's request with a subagent's response", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+
+    // Act
+    const waits = await waitsWhile(h, async () => {
+      await realPrompt(h, "turn-a");
+      await h.engine.onSdkMessage(messageStart("sub-start", "toolu_spawn"));
+    });
+
+    // Assert
+    expect(waits).toEqual(["turn-a:awaiting"]);
+  });
+
+  it("pushes no wait for a keep-alive's turn", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+
+    // Act
+    const waits = await waitsWhile(h, () => keepaliveTurn(h, [messageStart("keepalive-start")]));
+
+    // Assert
+    expect(waits).toEqual([]);
+  });
+
+  it("starts no new wait for a prompt joining the running turn", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+
+    // Act
+    const waits = await waitsWhile(h, async () => {
+      await realPrompt(h, "turn-a");
+      await h.engine.onSdkMessage(answering(h, messageStart("start-1")));
+      await sendJoin(h, "turn-b");
+    });
+
+    // Assert
+    expect(waits).toEqual(["turn-a:awaiting", "turn-a:answered"]);
   });
 });
 

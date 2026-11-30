@@ -2620,20 +2620,28 @@ message RosterRow {
   // rather than draw one. Setting more than one arm is the same breach from
   // the other side.
   oneof status {
-    // A prompt is committed and not yet acked by the shim.
+    // A prompt is committed and not yet acked by the shim. GREY: nothing of
+    // the turn has reached the vendor yet (owner ruling, 2026-11-30).
     RosterRowStatusSubmitting submitting = 3;
     // A turn is in flight.
     RosterRowStatusThinking thinking = 4;
-    // A turn is in flight but the VENDOR HAS GONE SILENT: an inference call
-    // runs and nothing has come back for the daemon's vendor-silence
-    // threshold — the same decision that draws the footer's `working ·
-    // waiting` step (FooterSubStatusWorkingWaiting), and only that step. It
-    // stands where `thinking` would and clears with the vendor's next
-    // update. A HYBRID (owner ruling, 2026-11-08): the WORKSPACE is RED and
-    // its name breathes, as `thinking`'s does, because progress is still
-    // being attempted; the status DOT is inked BLUE, because the session may
-    // be about to detach for good. The colors are render-colors.json's
-    // `roster_status` and `glyph_inks` rows for this arm.
+    // A turn is in flight and its current request to the vendor API has not
+    // been answered yet: the footer's `working · waiting` step with the
+    // `awaiting_response` reason (FooterSubStatusWorkingWaiting), and only
+    // that step. It stands where `thinking` would, after the prompt is acked
+    // and again after each round of tool calls, and gives way to `thinking`
+    // the moment the vendor's response starts. GREY, as `submitting` is: the
+    // workspace turns red only once the vendor answers (owner ruling,
+    // 2026-11-30).
+    RosterRowStatusAwaitingResponse awaiting_response = 83;
+    // A turn is in flight but the VENDOR HAS GONE SILENT: nothing has come
+    // back for the daemon's vendor-silence threshold — the footer's `working ·
+    // waiting` step with the `silent` reason, and only that step. It stands
+    // where `thinking` would and clears with the vendor's next update. The
+    // WORKSPACE is GREY, as every wait on the vendor is (owner ruling,
+    // 2026-11-30), and its status DOT is inked BLUE, because the session may
+    // be about to detach for good (owner ruling, 2026-11-08). The colors are
+    // render-colors.json's `roster_status` and `glyph_inks` rows for this arm.
     RosterRowStatusVendorSilent vendor_silent = 72;
     // The conversation is being cleared.
     RosterRowStatusClearing clearing = 5;
@@ -3194,6 +3202,10 @@ message RosterRowClosed {
 message RosterRowStatusSubmitting {}
 
 message RosterRowStatusThinking {}
+
+// The row's status while a turn runs and its current request to the vendor
+// API has not been answered yet.
+message RosterRowStatusAwaitingResponse {}
 
 // The row's status while a turn runs and the vendor has been silent past the
 // daemon's vendor-silence threshold.

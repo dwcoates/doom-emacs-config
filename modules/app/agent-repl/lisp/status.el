@@ -641,9 +641,12 @@ sits flush on the bar with no ground of its own.  See
     (:degraded        . "turquoise")
     (:turn-failed     . "turquoise")
 
-    (:submitting      . "red")
+    ;; EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): the
+    ;; workspace turns red only once the vendor answers.
+    (:submitting        . "none")
+    (:awaiting-response . "none")
+    (:vendor-silent     . "none")
     (:thinking        . "red")
-    (:vendor-silent   . "red")
     (:clearing        . "red")
     (:compacting      . "red")
 
@@ -745,13 +748,22 @@ rather than written out, so the tab bar\='s table can never disagree with
 the shared one about which arms EXIST — only about the four colors it
 explicitly overrides.")
 
+(defconst agent-repl-status-vendor-wait-arms
+  '(:submitting :awaiting-response :vendor-silent)
+  "The roster status arms of a turn in flight that waits on the vendor.
+Each takes no color in `agent-repl-status-color-table\=' (owner ruling,
+2026-11-30): the workspace turns red only once the vendor answers.  They
+are still a turn running, which is what `agent-repl--working-states\='
+reads them for.")
+
 (defconst agent-repl-status-one-shot-glyph "target"
   "The glyph NAME a one-shot workspace\='s tab draws while the one-shot works.
 `RosterRowOneShot\=' says the workspace was created as a one-shot; its
 glyph is drawn ONLY on `agent-repl-status-one-shot-glyph-arms\=' (owner
 ruling, 2026-10-13), and it is static.")
 
-(defconst agent-repl-status-one-shot-glyph-arms '(:submitting :thinking :clearing)
+(defconst agent-repl-status-one-shot-glyph-arms
+  '(:submitting :awaiting-response :thinking :clearing)
   "The status arms on which a one-shot\='s glyph is drawn, and the only ones.
 Emacs\='s corner of the fixture\='s `one_shot_glyph_arms\=', asserted
 against it: the one-shot works, and every other arm, `:compacting\='
@@ -928,17 +940,10 @@ text\='s ink."
     (:thinking . ,(agent-repl--tab-palette-row
                    'agent-repl-tab-thinking
                    agent-repl--color-thinking-red))
-    ;; A SILENT VENDOR keeps thinking's red (owner ruling, 2026-11-08): the
-    ;; turn is still trying; its dot, inked blue, says it may detach.
-    (:vendor-silent . ,(agent-repl--tab-palette-row
-                        'agent-repl-tab-thinking
-                        agent-repl--color-thinking-red))
-    ;; :submitting borrows thinking's red for the same reason the context cuts
-    ;; below do: the claim about what the user cannot do is identical, and only
-    ;; the phase word says the shim has not taken the prompt yet.
-    (:submitting . ,(agent-repl--tab-palette-row
-                     'agent-repl-tab-thinking
-                     agent-repl--color-thinking-red))
+    ;; EVERY WAIT ON THE VENDOR HAS NO ROW (owner ruling, 2026-11-30):
+    ;; `:submitting', `:awaiting-response' and `:vendor-silent' take no
+    ;; color and draw as an uncolored tab until the vendor answers.  A
+    ;; silent vendor's dot, inked blue, still says it may detach.
     ;; The two context cuts borrow thinking's red rather than taking a shade
     ;; of their own: they make the SAME claim about what the user cannot do,
     ;; and only the phase word in the footer distinguishes them.

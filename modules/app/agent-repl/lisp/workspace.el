@@ -1110,6 +1110,9 @@ Returns:
     ;; agent and the agent has not started on it, which the hourglass would
     ;; overstate.
     (:submitting     . "📤")
+    ;; AWAITING THE VENDOR'S ANSWER gets the antenna: the request is out
+    ;; and the vendor's servers have not answered it yet.
+    (:awaiting-response . "📡")
     (:thinking       . "⌛")
     ;; A SILENT VENDOR: the turn still runs, but nothing has come back.
     (:vendor-silent  . "🔇")

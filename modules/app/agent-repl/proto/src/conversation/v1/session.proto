@@ -354,6 +354,11 @@ message SessionUpdate {
     // re-anchored and still lapses at the instant last stated. See
     // SessionKeepaliveFailed, which carries the arm's whole contract.
     SessionKeepaliveFailed keepalive_failed = 43;
+    // THE MAIN AGENT'S REQUEST TO THE VENDOR API, AND WHETHER ITS FIRST
+    // RESPONSE HAS COME BACK. A STANDING LEVEL with replace semantics, stated
+    // whenever it changes and restated on every WatchSession open. See
+    // SessionResponseWait, which carries the level's whole contract.
+    SessionResponseWait response_wait = 44;
   }
   // Tag 6 (`account_usage`, the account's sampled usage allowance, with its
   // outcomes, unavailability reasons and seat spend) is RETIRED: its sample
@@ -363,6 +368,60 @@ message SessionUpdate {
   reserved 6;
   reserved "account_usage";
 }
+
+// ---- The main agent's request to the vendor API, and its first response ----
+//
+// WHETHER THE VENDOR'S SERVERS HAVE ANSWERED THE TURN'S CURRENT REQUEST. A turn
+// sends the vendor API one request per model call: the prompt's own, then one
+// more after each round of tool calls, carrying their results. Each request is
+// AWAITING from the moment the vendor process is handed what it sends until
+// the first event of the request's streamed response arrives (the API's
+// `message_start`), the earliest evidence the SDK gives that the vendor's
+// servers took the request. From then until the next request goes out it is
+// ANSWERED. A consumer draws an awaiting request as waiting on the vendor,
+// never as the model thinking (owner ruling, 2026-11-30).
+//
+// - THE LEVEL IS THE SHIM'S, read off the one ordered SDK message iterator:
+//   awaiting when it hands the vendor a prompt, and again when a top-level
+//   tool result goes back (the vendor's next request carries it); answered at
+//   the first top-level streamed event of a response. A subagent's requests
+//   and a keep-alive's never move it.
+// - A REQUEST THE VENDOR RETRIES STAYS AWAITING. A retry sends no response
+//   event, so the level reads awaiting until a response does start, however
+//   many attempts that takes.
+// - IT NAMES ITS TURN. A consumer applies the level only to the turn it holds
+//   open, so a statement about a turn that ended is never read as the next
+//   turn's, whatever order the session stream and the turn's own edges arrive
+//   in. Nothing is stated when a turn ends: the turn's end ends its request.
+// - A WATCH OPENED MID-TURN is told the level in force by the restatement, so
+//   a consumer that attached while a request waits draws the wait.
+// - ONLY A SHIM STAMPED SESSION_CONTRACT_RESPONSE_WAIT_LEVEL (or later) states
+//   it; see SessionContract.
+message SessionResponseWait {
+  // The turn whose request this is: the turn the shim holds open, a joined
+  // prompt's included, since a joining prompt runs inside the turn it joined.
+  TurnId turn = 1;
+  // Where the turn's current request stands. Exactly one arm is set.
+  oneof state {
+    // The request went to the vendor and nothing of its response has come
+    // back yet.
+    SessionResponseWaitAwaiting awaiting = 2;
+    // The vendor's servers have started answering the request: its first
+    // streamed event arrived.
+    SessionResponseWaitAnswered answered = 3;
+  }
+}
+
+// The turn's current request has been handed to the vendor and no event of
+// its response has arrived. It covers the vendor process's own preparation of
+// the request (its hooks, the context it gathers, the connection it opens) as
+// well as the time the request spends with the vendor's servers, since the SDK
+// reports neither boundary.
+message SessionResponseWaitAwaiting {}
+
+// The vendor's servers have started answering the turn's current request: its
+// first streamed event (`message_start`) has arrived.
+message SessionResponseWaitAnswered {}
 
 // A JOINING PROMPT AN ASK OVERTOOK, TAKEN BACK (owner ruling, 2026-10-23).
 //
@@ -1010,6 +1069,12 @@ enum SessionContract {
   // consumer counts a non-idle vendor as work in flight (owner ruling,
   // 2026-10-30).
   SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL = 2;
+  // The shim also states whether the vendor's servers have answered the
+  // turn's current request (SessionUpdate.response_wait), so a consumer draws
+  // an unanswered request as waiting on the vendor (owner ruling, 2026-11-30).
+  // A consumer of an earlier shim has no such statement and draws no such
+  // wait.
+  SESSION_CONTRACT_RESPONSE_WAIT_LEVEL = 3;
 }
 
 // THE VENDOR'S ACTIVITY LEVEL (owner ruling, 2026-10-30): the SHIM is the sole

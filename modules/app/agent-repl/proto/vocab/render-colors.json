@@ -177,11 +177,15 @@
     "ruling, 2026-10-08), and so is 'waiting' (an interrupt landing). Every",
     "roster arm takes the color of the footer status it projects.",
     "",
-    "'vendor_silent' (a turn whose vendor has been silent past the daemon's",
-    "vendor-silence threshold, the footer's 'working · waiting') is a HYBRID",
-    "(owner ruling, 2026-11-08): the workspace is RED, as 'thinking' is,",
-    "since progress is still being attempted, and its mark is inked BLUE",
-    "('glyph_inks'), since the session may be about to detach for good."
+    "EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): 'submitting'",
+    "(the shim has not taken the prompt), 'awaiting_response' (the turn's",
+    "current request to the vendor API is unanswered, the footer's 'working ·",
+    "waiting' with its 'awaiting_response' reason) and 'vendor_silent' (the",
+    "vendor silent past the daemon's vendor-silence threshold, the same step",
+    "with its 'silent' reason) take 'none'. A workspace turns red only once",
+    "the vendor answers. 'vendor_silent' keeps its mark inked BLUE",
+    "('glyph_inks'), since the session may be about to detach for good (owner",
+    "ruling, 2026-11-08)."
   ],
   "roster_status": {
     "none": "none",
@@ -201,9 +205,10 @@
     "waiting": "green",
     "cold_gate": "green",
     "turn_failed": "turquoise",
-    "submitting": "red",
+    "submitting": "none",
     "thinking": "red",
-    "vendor_silent": "red",
+    "vendor_silent": "none",
+    "awaiting_response": "none",
     "clearing": "red",
     "compacting": "red",
     "idle_async": "yellow",
@@ -327,6 +332,7 @@
   ],
   "one_shot_glyph_arms": [
     "submitting",
+    "awaiting_response",
     "thinking",
     "clearing"
   ],
@@ -381,6 +387,21 @@
     "turn_failed": "turquoise",
     "degraded": "turquoise",
     "starting": "none"
+  },
+  "_footer_steps_comment": [
+    "THE STEPS THAT TAKE A COLOR OF THEIR OWN, keyed by footer status arm then",
+    "by that arm's substatus arm (spelled as the proto spells them). A step",
+    "named here paints the strip its own color; every other step takes its",
+    "status's 'footer_status' color. 'working · submitting' and 'working ·",
+    "waiting' are GREY (owner ruling, 2026-11-30): the turn waits on the",
+    "vendor, so the workspace is not red until the vendor answers. Each roster",
+    "arm takes the color of the footer step it projects, these included."
+  ],
+  "footer_steps": {
+    "working": {
+      "submitting": "none",
+      "waiting": "none"
+    }
   },
   "_composer_closed_colors_comment": [
     "THE COMPOSER INVARIANT (owner ruling, 2026-09-28): a composer is",

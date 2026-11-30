@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import renderColors from "../../../proto/vocab/render-colors.json";
 import { FooterStatusSchema } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
-import { FOOTER_STATUS_ARMS, protoArmName } from "../../src/vocab.js";
+import { FOOTER_STATUS_ARMS, FOOTER_STEP_KEYS, protoArmName } from "../../src/vocab.js";
 import {
   FOOTER_STATUS_CASES,
   STATUS_ARM_CLASS,
@@ -103,6 +103,25 @@ describe("statusArmClass", () => {
 
   it("refuses an arm the shared vocabulary has no color for", () => {
     expect(() => statusArmClass("hibernated")).toThrow(MalformedView);
+  });
+
+  // EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30).
+  it.each([
+    ["working", "submitting", "tone-none"],
+    ["working", "waiting", "tone-none"],
+    ["working", "thinking", "tone-red"],
+    ["working", "reading", "tone-red"],
+  ])("gives %s · %s the class %s", (arm, step, expected) => {
+    expect(statusArmClass(arm, step)).toBe(expected);
+  });
+});
+
+describe("FOOTER_STEP_KEYS: every step the vocabulary colors is the schema's", () => {
+  it.each(FOOTER_STEP_KEYS.map((key) => [key]))("names a real step: %s", (key) => {
+    const [armName, stepName] = key.split("/");
+    const arm = FooterStatusSchema.fields.find((field) => field.name === armName);
+    const steps = arm?.message?.oneofs.find((oneof) => oneof.name === "substatus")?.fields.map((field) => field.name) ?? [];
+    expect(steps).toContain(stepName);
   });
 });
 

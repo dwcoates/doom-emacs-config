@@ -80,6 +80,10 @@ export function statusStepKey(armCase: string, stepCase: string): string {
 
 const ROSTER_STATUS: Readonly<Record<string, Color>> = renderColors.roster_status as Record<string, Color>;
 const FOOTER_STATUS: Readonly<Record<string, Color>> = renderColors.footer_status as Record<string, Color>;
+const FOOTER_STEPS: Readonly<Record<string, Readonly<Record<string, Color>>>> = renderColors.footer_steps as Record<
+  string,
+  Record<string, Color>
+>;
 const TOPBAR_CONNECTIVITY: Readonly<Record<string, Color>> = renderColors.topbar_connectivity as Record<string, Color>;
 const MERGE_GLYPHS: Readonly<Record<string, string>> = renderColors.merge_glyphs;
 const GATE_GLYPHS: Readonly<Record<string, string>> = renderColors.gate_glyphs;
@@ -191,6 +195,22 @@ export function rosterStatusColor(arm: string): Color {
 export function footerStatusColor(arm: string): Color {
   return lookup(FOOTER_STATUS, arm, "render-colors.json#footer_status");
 }
+
+/**
+ * The color the footer strip takes while ARM stands on STEP, both in the
+ * generated spelling: the step's own `render-colors.json#footer_steps` color
+ * when it has one (owner ruling, 2026-11-30: `working · submitting` and
+ * `working · waiting` are grey), else the arm's `footer_status` color.
+ */
+export function footerStepColor(arm: string, step?: string): Color {
+  const own = step === undefined ? undefined : FOOTER_STEPS[protoArmName(arm)]?.[protoArmName(step)];
+  return own ?? footerStatusColor(arm);
+}
+
+/** Every `footer_steps` row, as `arm/step` in the proto spelling, for the row-for-row assertion. */
+export const FOOTER_STEP_KEYS: readonly string[] = Object.entries(FOOTER_STEPS).flatMap(([arm, steps]) =>
+  Object.keys(steps).map((step) => `${arm}/${step}`),
+);
 
 /** The footer colors under which a composer is closed. */
 const COMPOSER_CLOSED_COLORS: readonly string[] = renderColors.composer_closed_colors;

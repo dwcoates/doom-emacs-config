@@ -32,15 +32,16 @@ const noSessionYetArm = "none"
 // detached work runs, or it asks the user something. A fold leaves such a
 // workspace visible.
 var workingArms = map[string]bool{
-	"submitting":    true,
-	"thinking":      true,
-	"vendor_silent": true,
-	"clearing":      true,
-	"compacting":    true,
-	"permission":    true,
-	"question":      true,
-	"idle_async":    true,
-	"api_retrying":  true,
+	"submitting":        true,
+	"thinking":          true,
+	"vendor_silent":     true,
+	"awaiting_response": true,
+	"clearing":          true,
+	"compacting":        true,
+	"permission":        true,
+	"question":          true,
+	"idle_async":        true,
+	"api_retrying":      true,
 }
 
 // VisibilitySink is told every change of a workspace's visibility a render

@@ -21,7 +21,7 @@
  * context figure's colour), and an IDENTITY takes blue.
  */
 import { FooterStatusSchema } from "../../../proto/gen/ts/frontend/v1/footer_pb";
-import { footerStatusColor, toneClass, type Color } from "../vocab.js";
+import { footerStatusColor, footerStepColor, toneClass, type Color } from "../vocab.js";
 import { oneofArms } from "../rpc/oneof.js";
 
 /**
@@ -43,13 +43,15 @@ export const STATUS_ARM_CLASS: Readonly<Record<string, Color>> = Object.freeze(
 );
 
 /**
- * The CSS class the status cell wears for ARM.
+ * The CSS class the status cell wears for ARM, standing on STEP when it has
+ * one.
  *
  * A thin wrapper over the shared vocabulary — the strip never reads the map
- * directly, so there is exactly one call path from an arm to a class.
+ * directly, so there is exactly one call path from an arm and its step to a
+ * class. A step `render-colors.json#footer_steps` colors takes its own color.
  */
-export function statusArmClass(arm: string): string {
-  return toneClass(footerStatusColor(arm));
+export function statusArmClass(arm: string, step?: string): string {
+  return toneClass(footerStepColor(arm, step));
 }
 
 /** The typed datums an activity line colours. */

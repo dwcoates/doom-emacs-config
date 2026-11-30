@@ -582,6 +582,17 @@ type wsState struct {
 	// silenceDrawn reports that the strip turned to `waiting` for the current
 	// silence, so its end is recorded (endSilence).
 	silenceDrawn bool
+	// responseWait is the shim's latest statement of whether the vendor has
+	// answered a turn's current request (conversation.v1.SessionResponseWait),
+	// nil until it states one. It is held WHATEVER TURN IT NAMES and read
+	// against the turn in flight when the step is drawn (awaitingResponse), so
+	// the order in which the session stream and the turn's own edges arrive
+	// never matters.
+	responseWait *responseWaitLevel
+	// responseWaitStated reports a shim that states the level
+	// (SESSION_CONTRACT_RESPONSE_WAIT_LEVEL or later). An earlier shim never
+	// says the vendor answered, so its turns draw no such wait.
+	responseWaitStated bool
 
 	// transient is THE NEWEST TRANSIENT: the one slot every transient source
 	// fills, each raise replacing the last (transient.go). It carries its own
@@ -838,7 +849,7 @@ func (s *wsState) observeMergeStart(start *mergeStart) bool {
 // observeSubstatus folds the published view's substatus in, answering it,
 // whether it CHANGED, and the substatus it replaced.
 func (s *wsState) observeSubstatus(view *frontendv1.FooterView) (sub string, changed bool, previous string) {
-	sub = substatusName(view.GetStrip().GetStatus())
+	sub = substatusKey(view.GetStrip().GetStatus())
 	previous = s.lastSubstatus
 	if previous == "" {
 		previous = "none"

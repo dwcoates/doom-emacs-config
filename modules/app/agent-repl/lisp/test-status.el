@@ -3212,11 +3212,17 @@ arm: it paints only the tab's [N] run."
   (should (equal (cdr (assq :merging agent-repl-status-merge-glyphs)) "exchange")))
 
 (ert-deftest agent-repl-test-status-red-is-the-agent-holding-the-turn ()
-  "Red is a turn in flight, a turn whose vendor went silent included."
+  "Red is a turn in flight the vendor is answering."
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "red") #'string<)
-                 (sort (list :submitting :thinking :vendor-silent :clearing :compacting)
+                 (sort (list :thinking :clearing :compacting)
                        #'string<))))
+
+(ert-deftest agent-repl-test-status-every-wait-on-the-vendor-is-grey ()
+  "A turn waiting on the vendor takes no color (owner ruling, 2026-11-30)."
+  ;; Act / Assert
+  (dolist (arm agent-repl-status-vendor-wait-arms)
+    (should (equal (alist-get arm agent-repl-status-color-table) "none"))))
 
 (ert-deftest agent-repl-test-status-yellow-is-detached-work-alone ()
   "Yellow is the one state between a running turn and nothing running."
@@ -3302,11 +3308,11 @@ purple already says a merge is in flight, and a landed merge shows nothing
                          (agent-repl-status--glyph-ink-color :vendor-silent))
                    (list agent-repl-status-dot-glyph agent-repl--color-init-blue)))))
 
-(ert-deftest agent-repl-test-status-a-vendor-silent-tab-keeps-thinkings-red ()
-  "A turn whose vendor went silent keeps thinking\='s red tab."
+(ert-deftest agent-repl-test-status-a-wait-on-the-vendor-draws-an-uncolored-tab ()
+  "A turn waiting on the vendor has no palette row, so its tab is uncolored."
   ;; Act / Assert
-  (should (equal (alist-get :vendor-silent agent-repl--tab-palette)
-                 (alist-get :thinking agent-repl--tab-palette))))
+  (dolist (arm agent-repl-status-vendor-wait-arms)
+    (should-not (assq arm agent-repl--tab-palette))))
 
 (ert-deftest agent-repl-test-status-an-uninked-glyph-takes-no-foreground ()
   "A glyph on an arm with no ink keeps the tab\='s foreground."

@@ -1120,7 +1120,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - Its sidebar row's name and its tab's name dim the moment you scroll its feed, type in its composer, step through its feed or follow a link in its page.
   - Looking at it, for any length of time, does not dim it.
   - The next turn's start brings the color back.
-- **A working or merging workspace's sidebar name always wears its status color**, red or purple, whether or not you have worked in it.
+- **A working or merging workspace's sidebar name always wears its status color**, red, grey while its turn waits on the vendor, or purple, whether or not you have worked in it.
 - **A background workspace's sidebar name is red while it runs a turn.**
   - Otherwise it follows the idle rule, in the color of the turn end beneath the background (green, or turquoise for a failed turn) until you work in it.
 - **A colored bar left of a sidebar row's tab number shows how few presses of `s-[` or `s-]` reach it.**
@@ -1266,7 +1266,13 @@ An event that is not a message is drawn in the feed as an **outcome marker**: a 
 - **The workspace status carries the fault too.** Until the next turn starts, the footer reads `vendor fault · vendor error` (or the account block's own step) or `agent repl fault · turn died`, with the cause on its activity line, and the sidebar dot and the tab take the same color. The composer stays open, so the next prompt is what clears it.
   - A turn whose request never reached the API (a dropped connection, an unresolved host) is marked `◆ connection failed · unreachable`, and its line reads, for example, `the connection to the API failed (ECONNRESET)`. It is not a vendor fault: the footer reads `network fault` while the API cannot be reached, and clears the moment it answers.
   - When the vendor reports `No response from API`, agent-repl checks whether the API can be reached at all: if it cannot, the footer reads `network fault`; if it can, the vendor is slow and the footer stays on the vendor's retry.
-  - While a turn runs and no tool call is running, the footer reads `working · waiting` instead of `working · thinking` once nothing has come back from the vendor for 45 seconds; it returns to its own step the moment the vendor sends anything.
+  - While a turn runs and no tool call is running, the footer reads `working · waiting` instead of `working · thinking` whenever the turn waits on the vendor's API:
+    - From the moment the prompt is sent until the API's servers start answering it.
+    - Again after each round of tool calls, until the API starts answering the request that carries their results.
+    - Once nothing has come back from the vendor for 45 seconds.
+  - It returns to `working · thinking` the moment the vendor answers.
+  - While the footer reads `working · submitting` or `working · waiting`, the footer, the sidebar dot and the tab are grey; they turn red once the vendor answers.
+  - A wait of 45 seconds or more also inks the sidebar dot blue, since the session may have lost the vendor.
 - **A turn the vendor failed is retried for you:**
   - When a turn ends on an API failure that waiting can cure (an overload, the API's own error, a lost connection), agent-repl asks the agent to continue every 30 seconds, for up to 2 hours from the first failure. The vendor makes no retries of its own.
   - When your session or weekly usage allowance is exhausted, it waits instead until that allowance resets, as the footer's usage figures report it, and then asks the agent to continue. If the vendor still refuses, it asks again every 30 seconds for 30 minutes.

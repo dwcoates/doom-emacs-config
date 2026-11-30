@@ -549,6 +549,8 @@ func statusName(row *frontendv1.RosterRow) string {
 		return "waiting"
 	case *frontendv1.RosterRow_VendorSilent:
 		return "vendor_silent"
+	case *frontendv1.RosterRow_AwaitingResponse:
+		return "awaiting_response"
 	case *frontendv1.RosterRow_Question:
 		return "question"
 	default:

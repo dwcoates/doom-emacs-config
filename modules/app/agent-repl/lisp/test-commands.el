@@ -1645,20 +1645,29 @@ the user interacted with, most recent first.  CURRENT is shown.  Binds
     (agent-repl-switch-working-right)
     (should (equal agent-repl-test-commands--switched "d"))))
 
-(ert-deftest agent-repl-test-commands-working-states-are-the-red-arms ()
-  "The working ring\='s arms are exactly the arms the color table paints red."
+(ert-deftest agent-repl-test-commands-working-states-are-the-red-arms-and-the-vendor-waits ()
+  "The working ring\='s arms are exactly the arms the color table paints red
+and the turn\='s waits on the vendor."
   ;; Act / Assert
   (should (equal (sort (copy-sequence agent-repl--working-states) #'string<)
-                 (sort (mapcar #'car (seq-filter (lambda (row) (equal (cdr row) "red"))
-                                                 agent-repl-status-color-table))
+                 (sort (append (mapcar #'car (seq-filter (lambda (row) (equal (cdr row) "red"))
+                                                         agent-repl-status-color-table))
+                               (copy-sequence agent-repl-status-vendor-wait-arms))
                        #'string<))))
 
 (ert-deftest agent-repl-test-commands-working-states-hold-every-turn-in-flight ()
   "Every arm of a turn in flight is a working state, and no other arm is."
   ;; Act / Assert
   (should (equal (sort (copy-sequence agent-repl--working-states) #'string<)
-                 (sort (list :submitting :thinking :vendor-silent :clearing :compacting)
+                 (sort (list :submitting :awaiting-response :thinking :vendor-silent
+                             :clearing :compacting)
                        #'string<))))
+
+(ert-deftest agent-repl-test-commands-switch-working-lands-on-a-request-awaiting-the-vendor ()
+  "A tab whose request awaits the vendor\='s answer is working: the walk lands on it."
+  (agent-repl-test-commands--with-working '(("a" . :thinking) ("b" . :done) ("c" . :awaiting-response)) "a"
+    (agent-repl-switch-working-right)
+    (should (equal agent-repl-test-commands--switched "c"))))
 
 (ert-deftest agent-repl-test-commands-switch-working-lands-on-a-silent-vendor ()
   "A tab whose vendor went silent is still working: the walk lands on it."

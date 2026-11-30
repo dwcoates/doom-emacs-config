@@ -1203,6 +1203,16 @@ func TestRouteSessionUpdateArms(t *testing.T) {
 			want:   []string{"footer.OnSessionUpdate"},
 		},
 		{
+			// The roster's dot projects the footer's step, so the footer alone
+			// reads whether the vendor has answered the turn's request.
+			name: "the turn's wait on the vendor is the footer's alone",
+			update: &conversationv1.SessionUpdate{Update: &conversationv1.SessionUpdate_ResponseWait{
+				ResponseWait: &conversationv1.SessionResponseWait{
+					Turn:  &conversationv1.TurnId{Value: "turn-1"},
+					State: &conversationv1.SessionResponseWait_Awaiting{Awaiting: &conversationv1.SessionResponseWaitAwaiting{}}}}},
+			want: []string{"footer.OnSessionUpdate"},
+		},
+		{
 			name: "a compaction's progress is the footer's",
 			update: &conversationv1.SessionUpdate{Update: &conversationv1.SessionUpdate_CompactionProgress{
 				CompactionProgress: &conversationv1.SessionCompactionProgress{}}},

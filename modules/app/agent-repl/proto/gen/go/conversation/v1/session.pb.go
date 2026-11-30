@@ -180,6 +180,12 @@ const (
 	// consumer counts a non-idle vendor as work in flight (owner ruling,
 	// 2026-10-30).
 	SessionContract_SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL SessionContract = 2
+	// The shim also states whether the vendor's servers have answered the
+	// turn's current request (SessionUpdate.response_wait), so a consumer draws
+	// an unanswered request as waiting on the vendor (owner ruling, 2026-11-30).
+	// A consumer of an earlier shim has no such statement and draws no such
+	// wait.
+	SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL SessionContract = 3
 )
 
 // Enum value maps for SessionContract.
@@ -188,11 +194,13 @@ var (
 		0: "SESSION_CONTRACT_UNSPECIFIED",
 		1: "SESSION_CONTRACT_LIVE_WORK_LEVEL",
 		2: "SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL",
+		3: "SESSION_CONTRACT_RESPONSE_WAIT_LEVEL",
 	}
 	SessionContract_value = map[string]int32{
 		"SESSION_CONTRACT_UNSPECIFIED":           0,
 		"SESSION_CONTRACT_LIVE_WORK_LEVEL":       1,
 		"SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL": 2,
+		"SESSION_CONTRACT_RESPONSE_WAIT_LEVEL":   3,
 	}
 )
 
@@ -1059,6 +1067,7 @@ type SessionUpdate struct {
 	//	*SessionUpdate_VendorActivity
 	//	*SessionUpdate_PlanUsage
 	//	*SessionUpdate_KeepaliveFailed
+	//	*SessionUpdate_ResponseWait
 	Update        isSessionUpdate_Update `protobuf_oneof:"update"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1326,6 +1335,15 @@ func (x *SessionUpdate) GetKeepaliveFailed() *SessionKeepaliveFailed {
 	return nil
 }
 
+func (x *SessionUpdate) GetResponseWait() *SessionResponseWait {
+	if x != nil {
+		if x, ok := x.Update.(*SessionUpdate_ResponseWait); ok {
+			return x.ResponseWait
+		}
+	}
+	return nil
+}
+
 type isSessionUpdate_Update interface {
 	isSessionUpdate_Update()
 }
@@ -1538,6 +1556,14 @@ type SessionUpdate_KeepaliveFailed struct {
 	KeepaliveFailed *SessionKeepaliveFailed `protobuf:"bytes,43,opt,name=keepalive_failed,json=keepaliveFailed,proto3,oneof"`
 }
 
+type SessionUpdate_ResponseWait struct {
+	// THE MAIN AGENT'S REQUEST TO THE VENDOR API, AND WHETHER ITS FIRST
+	// RESPONSE HAS COME BACK. A STANDING LEVEL with replace semantics, stated
+	// whenever it changes and restated on every WatchSession open. See
+	// SessionResponseWait, which carries the level's whole contract.
+	ResponseWait *SessionResponseWait `protobuf:"bytes,44,opt,name=response_wait,json=responseWait,proto3,oneof"`
+}
+
 func (*SessionUpdate_IdentityRotated) isSessionUpdate_Update() {}
 
 func (*SessionUpdate_QueryDied) isSessionUpdate_Update() {}
@@ -1588,6 +1614,213 @@ func (*SessionUpdate_PlanUsage) isSessionUpdate_Update() {}
 
 func (*SessionUpdate_KeepaliveFailed) isSessionUpdate_Update() {}
 
+func (*SessionUpdate_ResponseWait) isSessionUpdate_Update() {}
+
+// ---- The main agent's request to the vendor API, and its first response ----
+//
+// WHETHER THE VENDOR'S SERVERS HAVE ANSWERED THE TURN'S CURRENT REQUEST. A turn
+// sends the vendor API one request per model call: the prompt's own, then one
+// more after each round of tool calls, carrying their results. Each request is
+// AWAITING from the moment the vendor process is handed what it sends until
+// the first event of the request's streamed response arrives (the API's
+// `message_start`), the earliest evidence the SDK gives that the vendor's
+// servers took the request. From then until the next request goes out it is
+// ANSWERED. A consumer draws an awaiting request as waiting on the vendor,
+// never as the model thinking (owner ruling, 2026-11-30).
+//
+//   - THE LEVEL IS THE SHIM'S, read off the one ordered SDK message iterator:
+//     awaiting when it hands the vendor a prompt, and again when a top-level
+//     tool result goes back (the vendor's next request carries it); answered at
+//     the first top-level streamed event of a response. A subagent's requests
+//     and a keep-alive's never move it.
+//   - A REQUEST THE VENDOR RETRIES STAYS AWAITING. A retry sends no response
+//     event, so the level reads awaiting until a response does start, however
+//     many attempts that takes.
+//   - IT NAMES ITS TURN. A consumer applies the level only to the turn it holds
+//     open, so a statement about a turn that ended is never read as the next
+//     turn's, whatever order the session stream and the turn's own edges arrive
+//     in. Nothing is stated when a turn ends: the turn's end ends its request.
+//   - A WATCH OPENED MID-TURN is told the level in force by the restatement, so
+//     a consumer that attached while a request waits draws the wait.
+//   - ONLY A SHIM STAMPED SESSION_CONTRACT_RESPONSE_WAIT_LEVEL (or later) states
+//     it; see SessionContract.
+type SessionResponseWait struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The turn whose request this is: the turn the shim holds open, a joined
+	// prompt's included, since a joining prompt runs inside the turn it joined.
+	Turn *TurnId `protobuf:"bytes,1,opt,name=turn,proto3" json:"turn,omitempty"`
+	// Where the turn's current request stands. Exactly one arm is set.
+	//
+	// Types that are valid to be assigned to State:
+	//
+	//	*SessionResponseWait_Awaiting
+	//	*SessionResponseWait_Answered
+	State         isSessionResponseWait_State `protobuf_oneof:"state"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionResponseWait) Reset() {
+	*x = SessionResponseWait{}
+	mi := &file_conversation_v1_session_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionResponseWait) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionResponseWait) ProtoMessage() {}
+
+func (x *SessionResponseWait) ProtoReflect() protoreflect.Message {
+	mi := &file_conversation_v1_session_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionResponseWait.ProtoReflect.Descriptor instead.
+func (*SessionResponseWait) Descriptor() ([]byte, []int) {
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SessionResponseWait) GetTurn() *TurnId {
+	if x != nil {
+		return x.Turn
+	}
+	return nil
+}
+
+func (x *SessionResponseWait) GetState() isSessionResponseWait_State {
+	if x != nil {
+		return x.State
+	}
+	return nil
+}
+
+func (x *SessionResponseWait) GetAwaiting() *SessionResponseWaitAwaiting {
+	if x != nil {
+		if x, ok := x.State.(*SessionResponseWait_Awaiting); ok {
+			return x.Awaiting
+		}
+	}
+	return nil
+}
+
+func (x *SessionResponseWait) GetAnswered() *SessionResponseWaitAnswered {
+	if x != nil {
+		if x, ok := x.State.(*SessionResponseWait_Answered); ok {
+			return x.Answered
+		}
+	}
+	return nil
+}
+
+type isSessionResponseWait_State interface {
+	isSessionResponseWait_State()
+}
+
+type SessionResponseWait_Awaiting struct {
+	// The request went to the vendor and nothing of its response has come
+	// back yet.
+	Awaiting *SessionResponseWaitAwaiting `protobuf:"bytes,2,opt,name=awaiting,proto3,oneof"`
+}
+
+type SessionResponseWait_Answered struct {
+	// The vendor's servers have started answering the request: its first
+	// streamed event arrived.
+	Answered *SessionResponseWaitAnswered `protobuf:"bytes,3,opt,name=answered,proto3,oneof"`
+}
+
+func (*SessionResponseWait_Awaiting) isSessionResponseWait_State() {}
+
+func (*SessionResponseWait_Answered) isSessionResponseWait_State() {}
+
+// The turn's current request has been handed to the vendor and no event of
+// its response has arrived. It covers the vendor process's own preparation of
+// the request (its hooks, the context it gathers, the connection it opens) as
+// well as the time the request spends with the vendor's servers, since the SDK
+// reports neither boundary.
+type SessionResponseWaitAwaiting struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionResponseWaitAwaiting) Reset() {
+	*x = SessionResponseWaitAwaiting{}
+	mi := &file_conversation_v1_session_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionResponseWaitAwaiting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionResponseWaitAwaiting) ProtoMessage() {}
+
+func (x *SessionResponseWaitAwaiting) ProtoReflect() protoreflect.Message {
+	mi := &file_conversation_v1_session_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionResponseWaitAwaiting.ProtoReflect.Descriptor instead.
+func (*SessionResponseWaitAwaiting) Descriptor() ([]byte, []int) {
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{12}
+}
+
+// The vendor's servers have started answering the turn's current request: its
+// first streamed event (`message_start`) has arrived.
+type SessionResponseWaitAnswered struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionResponseWaitAnswered) Reset() {
+	*x = SessionResponseWaitAnswered{}
+	mi := &file_conversation_v1_session_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionResponseWaitAnswered) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionResponseWaitAnswered) ProtoMessage() {}
+
+func (x *SessionResponseWaitAnswered) ProtoReflect() protoreflect.Message {
+	mi := &file_conversation_v1_session_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionResponseWaitAnswered.ProtoReflect.Descriptor instead.
+func (*SessionResponseWaitAnswered) Descriptor() ([]byte, []int) {
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{13}
+}
+
 // A JOINING PROMPT AN ASK OVERTOOK, TAKEN BACK (owner ruling, 2026-10-23).
 //
 // A prompt sent to join the running turn waits in the vendor's queue until the
@@ -1629,7 +1862,7 @@ type SessionJoinWithdrawn struct {
 
 func (x *SessionJoinWithdrawn) Reset() {
 	*x = SessionJoinWithdrawn{}
-	mi := &file_conversation_v1_session_proto_msgTypes[11]
+	mi := &file_conversation_v1_session_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1641,7 +1874,7 @@ func (x *SessionJoinWithdrawn) String() string {
 func (*SessionJoinWithdrawn) ProtoMessage() {}
 
 func (x *SessionJoinWithdrawn) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[11]
+	mi := &file_conversation_v1_session_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1654,7 +1887,7 @@ func (x *SessionJoinWithdrawn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionJoinWithdrawn.ProtoReflect.Descriptor instead.
 func (*SessionJoinWithdrawn) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{11}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SessionJoinWithdrawn) GetTurn() *TurnId {
@@ -1694,7 +1927,7 @@ type SessionSkillsChanged struct {
 
 func (x *SessionSkillsChanged) Reset() {
 	*x = SessionSkillsChanged{}
-	mi := &file_conversation_v1_session_proto_msgTypes[12]
+	mi := &file_conversation_v1_session_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1706,7 +1939,7 @@ func (x *SessionSkillsChanged) String() string {
 func (*SessionSkillsChanged) ProtoMessage() {}
 
 func (x *SessionSkillsChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[12]
+	mi := &file_conversation_v1_session_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1719,7 +1952,7 @@ func (x *SessionSkillsChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionSkillsChanged.ProtoReflect.Descriptor instead.
 func (*SessionSkillsChanged) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{12}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SessionSkillsChanged) GetPaths() []string {
@@ -1759,7 +1992,7 @@ type SessionVendorErrorRetry struct {
 
 func (x *SessionVendorErrorRetry) Reset() {
 	*x = SessionVendorErrorRetry{}
-	mi := &file_conversation_v1_session_proto_msgTypes[13]
+	mi := &file_conversation_v1_session_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1771,7 +2004,7 @@ func (x *SessionVendorErrorRetry) String() string {
 func (*SessionVendorErrorRetry) ProtoMessage() {}
 
 func (x *SessionVendorErrorRetry) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[13]
+	mi := &file_conversation_v1_session_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1784,7 +2017,7 @@ func (x *SessionVendorErrorRetry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorErrorRetry.ProtoReflect.Descriptor instead.
 func (*SessionVendorErrorRetry) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{13}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SessionVendorErrorRetry) GetStated() isSessionVendorErrorRetry_Stated {
@@ -1895,7 +2128,7 @@ type SessionVendorErrorRetryAbandoned struct {
 
 func (x *SessionVendorErrorRetryAbandoned) Reset() {
 	*x = SessionVendorErrorRetryAbandoned{}
-	mi := &file_conversation_v1_session_proto_msgTypes[14]
+	mi := &file_conversation_v1_session_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +2140,7 @@ func (x *SessionVendorErrorRetryAbandoned) String() string {
 func (*SessionVendorErrorRetryAbandoned) ProtoMessage() {}
 
 func (x *SessionVendorErrorRetryAbandoned) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[14]
+	mi := &file_conversation_v1_session_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +2153,7 @@ func (x *SessionVendorErrorRetryAbandoned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorErrorRetryAbandoned.ProtoReflect.Descriptor instead.
 func (*SessionVendorErrorRetryAbandoned) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{14}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SessionVendorErrorRetryAbandoned) GetFailedTurn() *TurnId {
@@ -1950,7 +2183,7 @@ type SessionVendorErrorRetryAttempting struct {
 
 func (x *SessionVendorErrorRetryAttempting) Reset() {
 	*x = SessionVendorErrorRetryAttempting{}
-	mi := &file_conversation_v1_session_proto_msgTypes[15]
+	mi := &file_conversation_v1_session_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1962,7 +2195,7 @@ func (x *SessionVendorErrorRetryAttempting) String() string {
 func (*SessionVendorErrorRetryAttempting) ProtoMessage() {}
 
 func (x *SessionVendorErrorRetryAttempting) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[15]
+	mi := &file_conversation_v1_session_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1975,7 +2208,7 @@ func (x *SessionVendorErrorRetryAttempting) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SessionVendorErrorRetryAttempting.ProtoReflect.Descriptor instead.
 func (*SessionVendorErrorRetryAttempting) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{15}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SessionVendorErrorRetryAttempting) GetAttempt() uint32 {
@@ -2007,7 +2240,7 @@ type SessionVendorErrorRetryScheduled struct {
 
 func (x *SessionVendorErrorRetryScheduled) Reset() {
 	*x = SessionVendorErrorRetryScheduled{}
-	mi := &file_conversation_v1_session_proto_msgTypes[16]
+	mi := &file_conversation_v1_session_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2019,7 +2252,7 @@ func (x *SessionVendorErrorRetryScheduled) String() string {
 func (*SessionVendorErrorRetryScheduled) ProtoMessage() {}
 
 func (x *SessionVendorErrorRetryScheduled) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[16]
+	mi := &file_conversation_v1_session_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2032,7 +2265,7 @@ func (x *SessionVendorErrorRetryScheduled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorErrorRetryScheduled.ProtoReflect.Descriptor instead.
 func (*SessionVendorErrorRetryScheduled) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{16}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SessionVendorErrorRetryScheduled) GetAttempt() uint32 {
@@ -2071,7 +2304,7 @@ type SessionVendorErrorRetryAwaitingNetwork struct {
 
 func (x *SessionVendorErrorRetryAwaitingNetwork) Reset() {
 	*x = SessionVendorErrorRetryAwaitingNetwork{}
-	mi := &file_conversation_v1_session_proto_msgTypes[17]
+	mi := &file_conversation_v1_session_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2083,7 +2316,7 @@ func (x *SessionVendorErrorRetryAwaitingNetwork) String() string {
 func (*SessionVendorErrorRetryAwaitingNetwork) ProtoMessage() {}
 
 func (x *SessionVendorErrorRetryAwaitingNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[17]
+	mi := &file_conversation_v1_session_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2096,7 +2329,7 @@ func (x *SessionVendorErrorRetryAwaitingNetwork) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use SessionVendorErrorRetryAwaitingNetwork.ProtoReflect.Descriptor instead.
 func (*SessionVendorErrorRetryAwaitingNetwork) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{17}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SessionVendorErrorRetryAwaitingNetwork) GetAttempt() uint32 {
@@ -2140,7 +2373,7 @@ type SessionRollbackSettled struct {
 
 func (x *SessionRollbackSettled) Reset() {
 	*x = SessionRollbackSettled{}
-	mi := &file_conversation_v1_session_proto_msgTypes[18]
+	mi := &file_conversation_v1_session_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2385,7 @@ func (x *SessionRollbackSettled) String() string {
 func (*SessionRollbackSettled) ProtoMessage() {}
 
 func (x *SessionRollbackSettled) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[18]
+	mi := &file_conversation_v1_session_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2398,7 @@ func (x *SessionRollbackSettled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRollbackSettled.ProtoReflect.Descriptor instead.
 func (*SessionRollbackSettled) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{18}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SessionRollbackSettled) GetDroppedTurns() []*TurnId {
@@ -2246,7 +2479,7 @@ type SessionRollbackResumedAtCut struct {
 
 func (x *SessionRollbackResumedAtCut) Reset() {
 	*x = SessionRollbackResumedAtCut{}
-	mi := &file_conversation_v1_session_proto_msgTypes[19]
+	mi := &file_conversation_v1_session_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2258,7 +2491,7 @@ func (x *SessionRollbackResumedAtCut) String() string {
 func (*SessionRollbackResumedAtCut) ProtoMessage() {}
 
 func (x *SessionRollbackResumedAtCut) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[19]
+	mi := &file_conversation_v1_session_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2271,7 +2504,7 @@ func (x *SessionRollbackResumedAtCut) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRollbackResumedAtCut.ProtoReflect.Descriptor instead.
 func (*SessionRollbackResumedAtCut) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{19}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{22}
 }
 
 // The vendor refused the cut.
@@ -2285,7 +2518,7 @@ type SessionRollbackRefused struct {
 
 func (x *SessionRollbackRefused) Reset() {
 	*x = SessionRollbackRefused{}
-	mi := &file_conversation_v1_session_proto_msgTypes[20]
+	mi := &file_conversation_v1_session_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2530,7 @@ func (x *SessionRollbackRefused) String() string {
 func (*SessionRollbackRefused) ProtoMessage() {}
 
 func (x *SessionRollbackRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[20]
+	mi := &file_conversation_v1_session_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2543,7 @@ func (x *SessionRollbackRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRollbackRefused.ProtoReflect.Descriptor instead.
 func (*SessionRollbackRefused) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{20}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SessionRollbackRefused) GetVendorMessage() string {
@@ -2331,7 +2564,7 @@ type SessionRollbackFailed struct {
 
 func (x *SessionRollbackFailed) Reset() {
 	*x = SessionRollbackFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[21]
+	mi := &file_conversation_v1_session_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2343,7 +2576,7 @@ func (x *SessionRollbackFailed) String() string {
 func (*SessionRollbackFailed) ProtoMessage() {}
 
 func (x *SessionRollbackFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[21]
+	mi := &file_conversation_v1_session_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2356,7 +2589,7 @@ func (x *SessionRollbackFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRollbackFailed.ProtoReflect.Descriptor instead.
 func (*SessionRollbackFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{21}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SessionRollbackFailed) GetDetail() string {
@@ -2399,7 +2632,7 @@ type SessionCacheLapse struct {
 
 func (x *SessionCacheLapse) Reset() {
 	*x = SessionCacheLapse{}
-	mi := &file_conversation_v1_session_proto_msgTypes[22]
+	mi := &file_conversation_v1_session_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2411,7 +2644,7 @@ func (x *SessionCacheLapse) String() string {
 func (*SessionCacheLapse) ProtoMessage() {}
 
 func (x *SessionCacheLapse) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[22]
+	mi := &file_conversation_v1_session_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2424,7 +2657,7 @@ func (x *SessionCacheLapse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCacheLapse.ProtoReflect.Descriptor instead.
 func (*SessionCacheLapse) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{22}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SessionCacheLapse) GetLapsesAtMs() int64 {
@@ -2500,7 +2733,7 @@ type SessionCacheLapseGated struct {
 
 func (x *SessionCacheLapseGated) Reset() {
 	*x = SessionCacheLapseGated{}
-	mi := &file_conversation_v1_session_proto_msgTypes[23]
+	mi := &file_conversation_v1_session_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2512,7 +2745,7 @@ func (x *SessionCacheLapseGated) String() string {
 func (*SessionCacheLapseGated) ProtoMessage() {}
 
 func (x *SessionCacheLapseGated) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[23]
+	mi := &file_conversation_v1_session_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2525,7 +2758,7 @@ func (x *SessionCacheLapseGated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCacheLapseGated.ProtoReflect.Descriptor instead.
 func (*SessionCacheLapseGated) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{23}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SessionCacheLapseGated) GetContextTokens() uint64 {
@@ -2558,7 +2791,7 @@ type SessionCacheLapseUngated struct {
 
 func (x *SessionCacheLapseUngated) Reset() {
 	*x = SessionCacheLapseUngated{}
-	mi := &file_conversation_v1_session_proto_msgTypes[24]
+	mi := &file_conversation_v1_session_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2570,7 +2803,7 @@ func (x *SessionCacheLapseUngated) String() string {
 func (*SessionCacheLapseUngated) ProtoMessage() {}
 
 func (x *SessionCacheLapseUngated) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[24]
+	mi := &file_conversation_v1_session_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2583,7 +2816,7 @@ func (x *SessionCacheLapseUngated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCacheLapseUngated.ProtoReflect.Descriptor instead.
 func (*SessionCacheLapseUngated) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{24}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{27}
 }
 
 // A keep-alive the shim submitted ended in a failure (the API unreachable, the
@@ -2615,7 +2848,7 @@ type SessionKeepaliveFailed struct {
 
 func (x *SessionKeepaliveFailed) Reset() {
 	*x = SessionKeepaliveFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[25]
+	mi := &file_conversation_v1_session_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2627,7 +2860,7 @@ func (x *SessionKeepaliveFailed) String() string {
 func (*SessionKeepaliveFailed) ProtoMessage() {}
 
 func (x *SessionKeepaliveFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[25]
+	mi := &file_conversation_v1_session_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2640,7 +2873,7 @@ func (x *SessionKeepaliveFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionKeepaliveFailed.ProtoReflect.Descriptor instead.
 func (*SessionKeepaliveFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{25}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SessionKeepaliveFailed) GetDetail() string {
@@ -2667,7 +2900,7 @@ type SessionNetworkResumeWaits struct {
 
 func (x *SessionNetworkResumeWaits) Reset() {
 	*x = SessionNetworkResumeWaits{}
-	mi := &file_conversation_v1_session_proto_msgTypes[26]
+	mi := &file_conversation_v1_session_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2679,7 +2912,7 @@ func (x *SessionNetworkResumeWaits) String() string {
 func (*SessionNetworkResumeWaits) ProtoMessage() {}
 
 func (x *SessionNetworkResumeWaits) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[26]
+	mi := &file_conversation_v1_session_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2692,7 +2925,7 @@ func (x *SessionNetworkResumeWaits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeWaits.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeWaits) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{26}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SessionNetworkResumeWaits) GetWaits() []*SessionNetworkResumeWait {
@@ -2726,7 +2959,7 @@ type SessionNetworkResumeWait struct {
 
 func (x *SessionNetworkResumeWait) Reset() {
 	*x = SessionNetworkResumeWait{}
-	mi := &file_conversation_v1_session_proto_msgTypes[27]
+	mi := &file_conversation_v1_session_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2738,7 +2971,7 @@ func (x *SessionNetworkResumeWait) String() string {
 func (*SessionNetworkResumeWait) ProtoMessage() {}
 
 func (x *SessionNetworkResumeWait) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[27]
+	mi := &file_conversation_v1_session_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2751,7 +2984,7 @@ func (x *SessionNetworkResumeWait) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeWait.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeWait) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{27}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SessionNetworkResumeWait) GetWork() *DetachedWorkId {
@@ -2802,7 +3035,7 @@ type SessionNetworkResumeOutcome struct {
 
 func (x *SessionNetworkResumeOutcome) Reset() {
 	*x = SessionNetworkResumeOutcome{}
-	mi := &file_conversation_v1_session_proto_msgTypes[28]
+	mi := &file_conversation_v1_session_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2814,7 +3047,7 @@ func (x *SessionNetworkResumeOutcome) String() string {
 func (*SessionNetworkResumeOutcome) ProtoMessage() {}
 
 func (x *SessionNetworkResumeOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[28]
+	mi := &file_conversation_v1_session_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2827,7 +3060,7 @@ func (x *SessionNetworkResumeOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeOutcome.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeOutcome) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{28}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SessionNetworkResumeOutcome) GetWork() *DetachedWorkId {
@@ -2909,7 +3142,7 @@ type SessionNetworkResumeResumed struct {
 
 func (x *SessionNetworkResumeResumed) Reset() {
 	*x = SessionNetworkResumeResumed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[29]
+	mi := &file_conversation_v1_session_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2921,7 +3154,7 @@ func (x *SessionNetworkResumeResumed) String() string {
 func (*SessionNetworkResumeResumed) ProtoMessage() {}
 
 func (x *SessionNetworkResumeResumed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[29]
+	mi := &file_conversation_v1_session_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2934,7 +3167,7 @@ func (x *SessionNetworkResumeResumed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeResumed.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeResumed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{29}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{32}
 }
 
 // The shim gave up waiting.
@@ -2946,7 +3179,7 @@ type SessionNetworkResumeGaveUp struct {
 
 func (x *SessionNetworkResumeGaveUp) Reset() {
 	*x = SessionNetworkResumeGaveUp{}
-	mi := &file_conversation_v1_session_proto_msgTypes[30]
+	mi := &file_conversation_v1_session_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +3191,7 @@ func (x *SessionNetworkResumeGaveUp) String() string {
 func (*SessionNetworkResumeGaveUp) ProtoMessage() {}
 
 func (x *SessionNetworkResumeGaveUp) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[30]
+	mi := &file_conversation_v1_session_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +3204,7 @@ func (x *SessionNetworkResumeGaveUp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeGaveUp.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeGaveUp) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{30}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{33}
 }
 
 // The shim stood down while the agent waited.
@@ -2985,7 +3218,7 @@ type SessionNetworkResumeAbandoned struct {
 
 func (x *SessionNetworkResumeAbandoned) Reset() {
 	*x = SessionNetworkResumeAbandoned{}
-	mi := &file_conversation_v1_session_proto_msgTypes[31]
+	mi := &file_conversation_v1_session_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2997,7 +3230,7 @@ func (x *SessionNetworkResumeAbandoned) String() string {
 func (*SessionNetworkResumeAbandoned) ProtoMessage() {}
 
 func (x *SessionNetworkResumeAbandoned) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[31]
+	mi := &file_conversation_v1_session_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3010,7 +3243,7 @@ func (x *SessionNetworkResumeAbandoned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionNetworkResumeAbandoned.ProtoReflect.Descriptor instead.
 func (*SessionNetworkResumeAbandoned) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{31}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SessionNetworkResumeAbandoned) GetReason() string {
@@ -3043,7 +3276,7 @@ type SessionCompactionProgress struct {
 
 func (x *SessionCompactionProgress) Reset() {
 	*x = SessionCompactionProgress{}
-	mi := &file_conversation_v1_session_proto_msgTypes[32]
+	mi := &file_conversation_v1_session_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3055,7 +3288,7 @@ func (x *SessionCompactionProgress) String() string {
 func (*SessionCompactionProgress) ProtoMessage() {}
 
 func (x *SessionCompactionProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[32]
+	mi := &file_conversation_v1_session_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3068,7 +3301,7 @@ func (x *SessionCompactionProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCompactionProgress.ProtoReflect.Descriptor instead.
 func (*SessionCompactionProgress) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{32}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SessionCompactionProgress) GetPhase() SessionCompactionPhase {
@@ -3122,7 +3355,7 @@ type SessionCompactionSpend struct {
 
 func (x *SessionCompactionSpend) Reset() {
 	*x = SessionCompactionSpend{}
-	mi := &file_conversation_v1_session_proto_msgTypes[33]
+	mi := &file_conversation_v1_session_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3134,7 +3367,7 @@ func (x *SessionCompactionSpend) String() string {
 func (*SessionCompactionSpend) ProtoMessage() {}
 
 func (x *SessionCompactionSpend) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[33]
+	mi := &file_conversation_v1_session_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3147,7 +3380,7 @@ func (x *SessionCompactionSpend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCompactionSpend.ProtoReflect.Descriptor instead.
 func (*SessionCompactionSpend) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{33}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SessionCompactionSpend) GetModel() *AgentModel {
@@ -3181,7 +3414,7 @@ type SessionTitle struct {
 
 func (x *SessionTitle) Reset() {
 	*x = SessionTitle{}
-	mi := &file_conversation_v1_session_proto_msgTypes[34]
+	mi := &file_conversation_v1_session_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3193,7 +3426,7 @@ func (x *SessionTitle) String() string {
 func (*SessionTitle) ProtoMessage() {}
 
 func (x *SessionTitle) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[34]
+	mi := &file_conversation_v1_session_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3206,7 +3439,7 @@ func (x *SessionTitle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionTitle.ProtoReflect.Descriptor instead.
 func (*SessionTitle) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{34}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SessionTitle) GetText() string {
@@ -3231,7 +3464,7 @@ type SessionCompacting struct {
 
 func (x *SessionCompacting) Reset() {
 	*x = SessionCompacting{}
-	mi := &file_conversation_v1_session_proto_msgTypes[35]
+	mi := &file_conversation_v1_session_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3243,7 +3476,7 @@ func (x *SessionCompacting) String() string {
 func (*SessionCompacting) ProtoMessage() {}
 
 func (x *SessionCompacting) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[35]
+	mi := &file_conversation_v1_session_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3256,7 +3489,7 @@ func (x *SessionCompacting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCompacting.ProtoReflect.Descriptor instead.
 func (*SessionCompacting) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{35}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SessionCompacting) GetCompaction() *CompactionId {
@@ -3301,7 +3534,7 @@ type SessionRateLimitStatus struct {
 
 func (x *SessionRateLimitStatus) Reset() {
 	*x = SessionRateLimitStatus{}
-	mi := &file_conversation_v1_session_proto_msgTypes[36]
+	mi := &file_conversation_v1_session_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3313,7 +3546,7 @@ func (x *SessionRateLimitStatus) String() string {
 func (*SessionRateLimitStatus) ProtoMessage() {}
 
 func (x *SessionRateLimitStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[36]
+	mi := &file_conversation_v1_session_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3326,7 +3559,7 @@ func (x *SessionRateLimitStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitStatus.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitStatus) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{36}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SessionRateLimitStatus) GetStatus() isSessionRateLimitStatus_Status {
@@ -3463,7 +3696,7 @@ type SessionRateLimitAllowed struct {
 
 func (x *SessionRateLimitAllowed) Reset() {
 	*x = SessionRateLimitAllowed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[37]
+	mi := &file_conversation_v1_session_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3475,7 +3708,7 @@ func (x *SessionRateLimitAllowed) String() string {
 func (*SessionRateLimitAllowed) ProtoMessage() {}
 
 func (x *SessionRateLimitAllowed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[37]
+	mi := &file_conversation_v1_session_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3488,7 +3721,7 @@ func (x *SessionRateLimitAllowed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitAllowed.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitAllowed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{37}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{40}
 }
 
 type SessionRateLimitAllowedWarning struct {
@@ -3499,7 +3732,7 @@ type SessionRateLimitAllowedWarning struct {
 
 func (x *SessionRateLimitAllowedWarning) Reset() {
 	*x = SessionRateLimitAllowedWarning{}
-	mi := &file_conversation_v1_session_proto_msgTypes[38]
+	mi := &file_conversation_v1_session_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3511,7 +3744,7 @@ func (x *SessionRateLimitAllowedWarning) String() string {
 func (*SessionRateLimitAllowedWarning) ProtoMessage() {}
 
 func (x *SessionRateLimitAllowedWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[38]
+	mi := &file_conversation_v1_session_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3524,7 +3757,7 @@ func (x *SessionRateLimitAllowedWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitAllowedWarning.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitAllowedWarning) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{38}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{41}
 }
 
 type SessionRateLimitRejected struct {
@@ -3535,7 +3768,7 @@ type SessionRateLimitRejected struct {
 
 func (x *SessionRateLimitRejected) Reset() {
 	*x = SessionRateLimitRejected{}
-	mi := &file_conversation_v1_session_proto_msgTypes[39]
+	mi := &file_conversation_v1_session_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3780,7 @@ func (x *SessionRateLimitRejected) String() string {
 func (*SessionRateLimitRejected) ProtoMessage() {}
 
 func (x *SessionRateLimitRejected) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[39]
+	mi := &file_conversation_v1_session_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3793,7 @@ func (x *SessionRateLimitRejected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitRejected.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitRejected) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{39}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{42}
 }
 
 // The window a rate-limit status refers to. THE ARM IS THE WINDOW.
@@ -3581,7 +3814,7 @@ type SessionRateLimitType struct {
 
 func (x *SessionRateLimitType) Reset() {
 	*x = SessionRateLimitType{}
-	mi := &file_conversation_v1_session_proto_msgTypes[40]
+	mi := &file_conversation_v1_session_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3593,7 +3826,7 @@ func (x *SessionRateLimitType) String() string {
 func (*SessionRateLimitType) ProtoMessage() {}
 
 func (x *SessionRateLimitType) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[40]
+	mi := &file_conversation_v1_session_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3606,7 +3839,7 @@ func (x *SessionRateLimitType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitType.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitType) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{40}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SessionRateLimitType) GetWindow() isSessionRateLimitType_Window {
@@ -3718,7 +3951,7 @@ type SessionRateLimitWindowFiveHour struct {
 
 func (x *SessionRateLimitWindowFiveHour) Reset() {
 	*x = SessionRateLimitWindowFiveHour{}
-	mi := &file_conversation_v1_session_proto_msgTypes[41]
+	mi := &file_conversation_v1_session_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3730,7 +3963,7 @@ func (x *SessionRateLimitWindowFiveHour) String() string {
 func (*SessionRateLimitWindowFiveHour) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowFiveHour) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[41]
+	mi := &file_conversation_v1_session_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3743,7 +3976,7 @@ func (x *SessionRateLimitWindowFiveHour) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitWindowFiveHour.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowFiveHour) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{41}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{44}
 }
 
 type SessionRateLimitWindowSevenDay struct {
@@ -3754,7 +3987,7 @@ type SessionRateLimitWindowSevenDay struct {
 
 func (x *SessionRateLimitWindowSevenDay) Reset() {
 	*x = SessionRateLimitWindowSevenDay{}
-	mi := &file_conversation_v1_session_proto_msgTypes[42]
+	mi := &file_conversation_v1_session_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3766,7 +3999,7 @@ func (x *SessionRateLimitWindowSevenDay) String() string {
 func (*SessionRateLimitWindowSevenDay) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowSevenDay) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[42]
+	mi := &file_conversation_v1_session_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3779,7 +4012,7 @@ func (x *SessionRateLimitWindowSevenDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitWindowSevenDay.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowSevenDay) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{42}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{45}
 }
 
 type SessionRateLimitWindowSevenDayOpus struct {
@@ -3790,7 +4023,7 @@ type SessionRateLimitWindowSevenDayOpus struct {
 
 func (x *SessionRateLimitWindowSevenDayOpus) Reset() {
 	*x = SessionRateLimitWindowSevenDayOpus{}
-	mi := &file_conversation_v1_session_proto_msgTypes[43]
+	mi := &file_conversation_v1_session_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3802,7 +4035,7 @@ func (x *SessionRateLimitWindowSevenDayOpus) String() string {
 func (*SessionRateLimitWindowSevenDayOpus) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowSevenDayOpus) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[43]
+	mi := &file_conversation_v1_session_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3815,7 +4048,7 @@ func (x *SessionRateLimitWindowSevenDayOpus) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SessionRateLimitWindowSevenDayOpus.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowSevenDayOpus) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{43}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{46}
 }
 
 type SessionRateLimitWindowSevenDaySonnet struct {
@@ -3826,7 +4059,7 @@ type SessionRateLimitWindowSevenDaySonnet struct {
 
 func (x *SessionRateLimitWindowSevenDaySonnet) Reset() {
 	*x = SessionRateLimitWindowSevenDaySonnet{}
-	mi := &file_conversation_v1_session_proto_msgTypes[44]
+	mi := &file_conversation_v1_session_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3838,7 +4071,7 @@ func (x *SessionRateLimitWindowSevenDaySonnet) String() string {
 func (*SessionRateLimitWindowSevenDaySonnet) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowSevenDaySonnet) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[44]
+	mi := &file_conversation_v1_session_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3851,7 +4084,7 @@ func (x *SessionRateLimitWindowSevenDaySonnet) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use SessionRateLimitWindowSevenDaySonnet.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowSevenDaySonnet) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{44}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{47}
 }
 
 type SessionRateLimitWindowSevenDayOverageIncluded struct {
@@ -3862,7 +4095,7 @@ type SessionRateLimitWindowSevenDayOverageIncluded struct {
 
 func (x *SessionRateLimitWindowSevenDayOverageIncluded) Reset() {
 	*x = SessionRateLimitWindowSevenDayOverageIncluded{}
-	mi := &file_conversation_v1_session_proto_msgTypes[45]
+	mi := &file_conversation_v1_session_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3874,7 +4107,7 @@ func (x *SessionRateLimitWindowSevenDayOverageIncluded) String() string {
 func (*SessionRateLimitWindowSevenDayOverageIncluded) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowSevenDayOverageIncluded) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[45]
+	mi := &file_conversation_v1_session_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3887,7 +4120,7 @@ func (x *SessionRateLimitWindowSevenDayOverageIncluded) ProtoReflect() protorefl
 
 // Deprecated: Use SessionRateLimitWindowSevenDayOverageIncluded.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowSevenDayOverageIncluded) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{45}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{48}
 }
 
 type SessionRateLimitWindowOverage struct {
@@ -3898,7 +4131,7 @@ type SessionRateLimitWindowOverage struct {
 
 func (x *SessionRateLimitWindowOverage) Reset() {
 	*x = SessionRateLimitWindowOverage{}
-	mi := &file_conversation_v1_session_proto_msgTypes[46]
+	mi := &file_conversation_v1_session_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3910,7 +4143,7 @@ func (x *SessionRateLimitWindowOverage) String() string {
 func (*SessionRateLimitWindowOverage) ProtoMessage() {}
 
 func (x *SessionRateLimitWindowOverage) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[46]
+	mi := &file_conversation_v1_session_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3923,7 +4156,7 @@ func (x *SessionRateLimitWindowOverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitWindowOverage.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitWindowOverage) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{46}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{49}
 }
 
 // The overage side of a rate-limit status.
@@ -3948,7 +4181,7 @@ type SessionRateLimitOverage struct {
 
 func (x *SessionRateLimitOverage) Reset() {
 	*x = SessionRateLimitOverage{}
-	mi := &file_conversation_v1_session_proto_msgTypes[47]
+	mi := &file_conversation_v1_session_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3960,7 +4193,7 @@ func (x *SessionRateLimitOverage) String() string {
 func (*SessionRateLimitOverage) ProtoMessage() {}
 
 func (x *SessionRateLimitOverage) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[47]
+	mi := &file_conversation_v1_session_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3973,7 +4206,7 @@ func (x *SessionRateLimitOverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionRateLimitOverage.ProtoReflect.Descriptor instead.
 func (*SessionRateLimitOverage) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{47}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SessionRateLimitOverage) GetStatus() isSessionRateLimitOverage_Status {
@@ -4094,7 +4327,7 @@ type SessionPlanUsage struct {
 
 func (x *SessionPlanUsage) Reset() {
 	*x = SessionPlanUsage{}
-	mi := &file_conversation_v1_session_proto_msgTypes[48]
+	mi := &file_conversation_v1_session_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4106,7 +4339,7 @@ func (x *SessionPlanUsage) String() string {
 func (*SessionPlanUsage) ProtoMessage() {}
 
 func (x *SessionPlanUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[48]
+	mi := &file_conversation_v1_session_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4119,7 +4352,7 @@ func (x *SessionPlanUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionPlanUsage.ProtoReflect.Descriptor instead.
 func (*SessionPlanUsage) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{48}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SessionPlanUsage) GetSevenDay() *SessionPlanUsageWindow {
@@ -4174,7 +4407,7 @@ type SessionPlanUsageMonthlySpend struct {
 
 func (x *SessionPlanUsageMonthlySpend) Reset() {
 	*x = SessionPlanUsageMonthlySpend{}
-	mi := &file_conversation_v1_session_proto_msgTypes[49]
+	mi := &file_conversation_v1_session_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4186,7 +4419,7 @@ func (x *SessionPlanUsageMonthlySpend) String() string {
 func (*SessionPlanUsageMonthlySpend) ProtoMessage() {}
 
 func (x *SessionPlanUsageMonthlySpend) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[49]
+	mi := &file_conversation_v1_session_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4199,7 +4432,7 @@ func (x *SessionPlanUsageMonthlySpend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionPlanUsageMonthlySpend.ProtoReflect.Descriptor instead.
 func (*SessionPlanUsageMonthlySpend) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{49}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SessionPlanUsageMonthlySpend) GetSpent() *SessionMoney {
@@ -4265,7 +4498,7 @@ type SessionPlanUsageMonthlySpendCapped struct {
 
 func (x *SessionPlanUsageMonthlySpendCapped) Reset() {
 	*x = SessionPlanUsageMonthlySpendCapped{}
-	mi := &file_conversation_v1_session_proto_msgTypes[50]
+	mi := &file_conversation_v1_session_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4277,7 +4510,7 @@ func (x *SessionPlanUsageMonthlySpendCapped) String() string {
 func (*SessionPlanUsageMonthlySpendCapped) ProtoMessage() {}
 
 func (x *SessionPlanUsageMonthlySpendCapped) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[50]
+	mi := &file_conversation_v1_session_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4290,7 +4523,7 @@ func (x *SessionPlanUsageMonthlySpendCapped) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SessionPlanUsageMonthlySpendCapped.ProtoReflect.Descriptor instead.
 func (*SessionPlanUsageMonthlySpendCapped) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{50}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SessionPlanUsageMonthlySpendCapped) GetLimit() *SessionMoney {
@@ -4310,7 +4543,7 @@ type SessionPlanUsageMonthlySpendUncapped struct {
 
 func (x *SessionPlanUsageMonthlySpendUncapped) Reset() {
 	*x = SessionPlanUsageMonthlySpendUncapped{}
-	mi := &file_conversation_v1_session_proto_msgTypes[51]
+	mi := &file_conversation_v1_session_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4322,7 +4555,7 @@ func (x *SessionPlanUsageMonthlySpendUncapped) String() string {
 func (*SessionPlanUsageMonthlySpendUncapped) ProtoMessage() {}
 
 func (x *SessionPlanUsageMonthlySpendUncapped) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[51]
+	mi := &file_conversation_v1_session_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4335,7 +4568,7 @@ func (x *SessionPlanUsageMonthlySpendUncapped) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use SessionPlanUsageMonthlySpendUncapped.ProtoReflect.Descriptor instead.
 func (*SessionPlanUsageMonthlySpendUncapped) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{51}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{54}
 }
 
 // An amount of money as the vendor bills it: an integer count of the
@@ -4354,7 +4587,7 @@ type SessionMoney struct {
 
 func (x *SessionMoney) Reset() {
 	*x = SessionMoney{}
-	mi := &file_conversation_v1_session_proto_msgTypes[52]
+	mi := &file_conversation_v1_session_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4366,7 +4599,7 @@ func (x *SessionMoney) String() string {
 func (*SessionMoney) ProtoMessage() {}
 
 func (x *SessionMoney) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[52]
+	mi := &file_conversation_v1_session_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4379,7 +4612,7 @@ func (x *SessionMoney) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMoney.ProtoReflect.Descriptor instead.
 func (*SessionMoney) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{52}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SessionMoney) GetAmountMinor() int64 {
@@ -4411,7 +4644,7 @@ type SessionPlanUsageWindow struct {
 
 func (x *SessionPlanUsageWindow) Reset() {
 	*x = SessionPlanUsageWindow{}
-	mi := &file_conversation_v1_session_proto_msgTypes[53]
+	mi := &file_conversation_v1_session_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4423,7 +4656,7 @@ func (x *SessionPlanUsageWindow) String() string {
 func (*SessionPlanUsageWindow) ProtoMessage() {}
 
 func (x *SessionPlanUsageWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[53]
+	mi := &file_conversation_v1_session_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4436,7 +4669,7 @@ func (x *SessionPlanUsageWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionPlanUsageWindow.ProtoReflect.Descriptor instead.
 func (*SessionPlanUsageWindow) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{53}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *SessionPlanUsageWindow) GetUtilizationPercent() float64 {
@@ -4467,7 +4700,7 @@ type SessionIdentityRotated struct {
 
 func (x *SessionIdentityRotated) Reset() {
 	*x = SessionIdentityRotated{}
-	mi := &file_conversation_v1_session_proto_msgTypes[54]
+	mi := &file_conversation_v1_session_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4479,7 +4712,7 @@ func (x *SessionIdentityRotated) String() string {
 func (*SessionIdentityRotated) ProtoMessage() {}
 
 func (x *SessionIdentityRotated) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[54]
+	mi := &file_conversation_v1_session_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4492,7 +4725,7 @@ func (x *SessionIdentityRotated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionIdentityRotated.ProtoReflect.Descriptor instead.
 func (*SessionIdentityRotated) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{54}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SessionIdentityRotated) GetPreviousVendorSessionId() string {
@@ -4524,7 +4757,7 @@ type SessionQueryDied struct {
 
 func (x *SessionQueryDied) Reset() {
 	*x = SessionQueryDied{}
-	mi := &file_conversation_v1_session_proto_msgTypes[55]
+	mi := &file_conversation_v1_session_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4536,7 +4769,7 @@ func (x *SessionQueryDied) String() string {
 func (*SessionQueryDied) ProtoMessage() {}
 
 func (x *SessionQueryDied) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[55]
+	mi := &file_conversation_v1_session_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4549,7 +4782,7 @@ func (x *SessionQueryDied) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionQueryDied.ProtoReflect.Descriptor instead.
 func (*SessionQueryDied) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{55}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SessionQueryDied) GetCause() isSessionQueryDied_Cause {
@@ -4604,7 +4837,7 @@ type SessionQueryUnexpectedEof struct {
 
 func (x *SessionQueryUnexpectedEof) Reset() {
 	*x = SessionQueryUnexpectedEof{}
-	mi := &file_conversation_v1_session_proto_msgTypes[56]
+	mi := &file_conversation_v1_session_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4616,7 +4849,7 @@ func (x *SessionQueryUnexpectedEof) String() string {
 func (*SessionQueryUnexpectedEof) ProtoMessage() {}
 
 func (x *SessionQueryUnexpectedEof) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[56]
+	mi := &file_conversation_v1_session_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4629,7 +4862,7 @@ func (x *SessionQueryUnexpectedEof) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionQueryUnexpectedEof.ProtoReflect.Descriptor instead.
 func (*SessionQueryUnexpectedEof) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{56}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{59}
 }
 
 // The SDK's iterator threw.
@@ -4643,7 +4876,7 @@ type SessionQueryIteratorFailure struct {
 
 func (x *SessionQueryIteratorFailure) Reset() {
 	*x = SessionQueryIteratorFailure{}
-	mi := &file_conversation_v1_session_proto_msgTypes[57]
+	mi := &file_conversation_v1_session_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4655,7 +4888,7 @@ func (x *SessionQueryIteratorFailure) String() string {
 func (*SessionQueryIteratorFailure) ProtoMessage() {}
 
 func (x *SessionQueryIteratorFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[57]
+	mi := &file_conversation_v1_session_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4668,7 +4901,7 @@ func (x *SessionQueryIteratorFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionQueryIteratorFailure.ProtoReflect.Descriptor instead.
 func (*SessionQueryIteratorFailure) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{57}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SessionQueryIteratorFailure) GetCause() string {
@@ -4689,7 +4922,7 @@ type SessionPermissionModeChanged struct {
 
 func (x *SessionPermissionModeChanged) Reset() {
 	*x = SessionPermissionModeChanged{}
-	mi := &file_conversation_v1_session_proto_msgTypes[58]
+	mi := &file_conversation_v1_session_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4701,7 +4934,7 @@ func (x *SessionPermissionModeChanged) String() string {
 func (*SessionPermissionModeChanged) ProtoMessage() {}
 
 func (x *SessionPermissionModeChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[58]
+	mi := &file_conversation_v1_session_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4714,7 +4947,7 @@ func (x *SessionPermissionModeChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionPermissionModeChanged.ProtoReflect.Descriptor instead.
 func (*SessionPermissionModeChanged) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{58}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SessionPermissionModeChanged) GetPermissionMode() *AgentPermissionMode {
@@ -4769,7 +5002,7 @@ type SessionLiveWork struct {
 
 func (x *SessionLiveWork) Reset() {
 	*x = SessionLiveWork{}
-	mi := &file_conversation_v1_session_proto_msgTypes[59]
+	mi := &file_conversation_v1_session_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4781,7 +5014,7 @@ func (x *SessionLiveWork) String() string {
 func (*SessionLiveWork) ProtoMessage() {}
 
 func (x *SessionLiveWork) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[59]
+	mi := &file_conversation_v1_session_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4794,7 +5027,7 @@ func (x *SessionLiveWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionLiveWork.ProtoReflect.Descriptor instead.
 func (*SessionLiveWork) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{59}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SessionLiveWork) GetLiveWork() []*DetachedWorkId {
@@ -4853,7 +5086,7 @@ type SessionVendorActivity struct {
 
 func (x *SessionVendorActivity) Reset() {
 	*x = SessionVendorActivity{}
-	mi := &file_conversation_v1_session_proto_msgTypes[60]
+	mi := &file_conversation_v1_session_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4865,7 +5098,7 @@ func (x *SessionVendorActivity) String() string {
 func (*SessionVendorActivity) ProtoMessage() {}
 
 func (x *SessionVendorActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[60]
+	mi := &file_conversation_v1_session_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4878,7 +5111,7 @@ func (x *SessionVendorActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorActivity.ProtoReflect.Descriptor instead.
 func (*SessionVendorActivity) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{60}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SessionVendorActivity) GetState() isSessionVendorActivity_State {
@@ -4937,7 +5170,7 @@ type SessionVendorActivityIdle struct {
 
 func (x *SessionVendorActivityIdle) Reset() {
 	*x = SessionVendorActivityIdle{}
-	mi := &file_conversation_v1_session_proto_msgTypes[61]
+	mi := &file_conversation_v1_session_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4949,7 +5182,7 @@ func (x *SessionVendorActivityIdle) String() string {
 func (*SessionVendorActivityIdle) ProtoMessage() {}
 
 func (x *SessionVendorActivityIdle) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[61]
+	mi := &file_conversation_v1_session_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4962,7 +5195,7 @@ func (x *SessionVendorActivityIdle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorActivityIdle.ProtoReflect.Descriptor instead.
 func (*SessionVendorActivityIdle) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{61}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{64}
 }
 
 // The vendor is doing, or owes, something; what it is lives on the turn,
@@ -4976,7 +5209,7 @@ type SessionVendorActivityBusy struct {
 
 func (x *SessionVendorActivityBusy) Reset() {
 	*x = SessionVendorActivityBusy{}
-	mi := &file_conversation_v1_session_proto_msgTypes[62]
+	mi := &file_conversation_v1_session_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4988,7 +5221,7 @@ func (x *SessionVendorActivityBusy) String() string {
 func (*SessionVendorActivityBusy) ProtoMessage() {}
 
 func (x *SessionVendorActivityBusy) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[62]
+	mi := &file_conversation_v1_session_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5001,7 +5234,7 @@ func (x *SessionVendorActivityBusy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionVendorActivityBusy.ProtoReflect.Descriptor instead.
 func (*SessionVendorActivityBusy) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{62}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{65}
 }
 
 // The model in effect for subsequent responses.
@@ -5015,7 +5248,7 @@ type SessionModelChanged struct {
 
 func (x *SessionModelChanged) Reset() {
 	*x = SessionModelChanged{}
-	mi := &file_conversation_v1_session_proto_msgTypes[63]
+	mi := &file_conversation_v1_session_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5027,7 +5260,7 @@ func (x *SessionModelChanged) String() string {
 func (*SessionModelChanged) ProtoMessage() {}
 
 func (x *SessionModelChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[63]
+	mi := &file_conversation_v1_session_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5040,7 +5273,7 @@ func (x *SessionModelChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionModelChanged.ProtoReflect.Descriptor instead.
 func (*SessionModelChanged) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{63}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SessionModelChanged) GetEffectiveModel() *AgentModel {
@@ -5061,7 +5294,7 @@ type SessionEffortChanged struct {
 
 func (x *SessionEffortChanged) Reset() {
 	*x = SessionEffortChanged{}
-	mi := &file_conversation_v1_session_proto_msgTypes[64]
+	mi := &file_conversation_v1_session_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5073,7 +5306,7 @@ func (x *SessionEffortChanged) String() string {
 func (*SessionEffortChanged) ProtoMessage() {}
 
 func (x *SessionEffortChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[64]
+	mi := &file_conversation_v1_session_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5086,7 +5319,7 @@ func (x *SessionEffortChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionEffortChanged.ProtoReflect.Descriptor instead.
 func (*SessionEffortChanged) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{64}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SessionEffortChanged) GetEffectiveEffort() AgentEffortLevel {
@@ -5111,7 +5344,7 @@ type SessionFastMode struct {
 
 func (x *SessionFastMode) Reset() {
 	*x = SessionFastMode{}
-	mi := &file_conversation_v1_session_proto_msgTypes[65]
+	mi := &file_conversation_v1_session_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5123,7 +5356,7 @@ func (x *SessionFastMode) String() string {
 func (*SessionFastMode) ProtoMessage() {}
 
 func (x *SessionFastMode) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[65]
+	mi := &file_conversation_v1_session_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5136,7 +5369,7 @@ func (x *SessionFastMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFastMode.ProtoReflect.Descriptor instead.
 func (*SessionFastMode) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{65}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SessionFastMode) GetState() isSessionFastMode_State {
@@ -5207,7 +5440,7 @@ type SessionFastModeCooldown struct {
 
 func (x *SessionFastModeCooldown) Reset() {
 	*x = SessionFastModeCooldown{}
-	mi := &file_conversation_v1_session_proto_msgTypes[66]
+	mi := &file_conversation_v1_session_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5219,7 +5452,7 @@ func (x *SessionFastModeCooldown) String() string {
 func (*SessionFastModeCooldown) ProtoMessage() {}
 
 func (x *SessionFastModeCooldown) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[66]
+	mi := &file_conversation_v1_session_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5232,7 +5465,7 @@ func (x *SessionFastModeCooldown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFastModeCooldown.ProtoReflect.Descriptor instead.
 func (*SessionFastModeCooldown) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{66}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{69}
 }
 
 // Fast mode is in effect.
@@ -5244,7 +5477,7 @@ type SessionFastModeOn struct {
 
 func (x *SessionFastModeOn) Reset() {
 	*x = SessionFastModeOn{}
-	mi := &file_conversation_v1_session_proto_msgTypes[67]
+	mi := &file_conversation_v1_session_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5256,7 +5489,7 @@ func (x *SessionFastModeOn) String() string {
 func (*SessionFastModeOn) ProtoMessage() {}
 
 func (x *SessionFastModeOn) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[67]
+	mi := &file_conversation_v1_session_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5269,7 +5502,7 @@ func (x *SessionFastModeOn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFastModeOn.ProtoReflect.Descriptor instead.
 func (*SessionFastModeOn) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{67}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{70}
 }
 
 // Fast mode is not in effect.
@@ -5283,7 +5516,7 @@ type SessionFastModeOff struct {
 
 func (x *SessionFastModeOff) Reset() {
 	*x = SessionFastModeOff{}
-	mi := &file_conversation_v1_session_proto_msgTypes[68]
+	mi := &file_conversation_v1_session_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5295,7 +5528,7 @@ func (x *SessionFastModeOff) String() string {
 func (*SessionFastModeOff) ProtoMessage() {}
 
 func (x *SessionFastModeOff) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[68]
+	mi := &file_conversation_v1_session_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5308,7 +5541,7 @@ func (x *SessionFastModeOff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFastModeOff.ProtoReflect.Descriptor instead.
 func (*SessionFastModeOff) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{68}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *SessionFastModeOff) GetReason() string {
@@ -5339,7 +5572,7 @@ type SessionMcpServer struct {
 
 func (x *SessionMcpServer) Reset() {
 	*x = SessionMcpServer{}
-	mi := &file_conversation_v1_session_proto_msgTypes[69]
+	mi := &file_conversation_v1_session_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5351,7 +5584,7 @@ func (x *SessionMcpServer) String() string {
 func (*SessionMcpServer) ProtoMessage() {}
 
 func (x *SessionMcpServer) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[69]
+	mi := &file_conversation_v1_session_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5364,7 +5597,7 @@ func (x *SessionMcpServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServer.ProtoReflect.Descriptor instead.
 func (*SessionMcpServer) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{69}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *SessionMcpServer) GetName() string {
@@ -5476,7 +5709,7 @@ type SessionMcpServerNeedsAuth struct {
 
 func (x *SessionMcpServerNeedsAuth) Reset() {
 	*x = SessionMcpServerNeedsAuth{}
-	mi := &file_conversation_v1_session_proto_msgTypes[70]
+	mi := &file_conversation_v1_session_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5488,7 +5721,7 @@ func (x *SessionMcpServerNeedsAuth) String() string {
 func (*SessionMcpServerNeedsAuth) ProtoMessage() {}
 
 func (x *SessionMcpServerNeedsAuth) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[70]
+	mi := &file_conversation_v1_session_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5501,7 +5734,7 @@ func (x *SessionMcpServerNeedsAuth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServerNeedsAuth.ProtoReflect.Descriptor instead.
 func (*SessionMcpServerNeedsAuth) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{70}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{73}
 }
 
 // The server has not finished connecting.
@@ -5513,7 +5746,7 @@ type SessionMcpServerPending struct {
 
 func (x *SessionMcpServerPending) Reset() {
 	*x = SessionMcpServerPending{}
-	mi := &file_conversation_v1_session_proto_msgTypes[71]
+	mi := &file_conversation_v1_session_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5525,7 +5758,7 @@ func (x *SessionMcpServerPending) String() string {
 func (*SessionMcpServerPending) ProtoMessage() {}
 
 func (x *SessionMcpServerPending) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[71]
+	mi := &file_conversation_v1_session_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5538,7 +5771,7 @@ func (x *SessionMcpServerPending) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServerPending.ProtoReflect.Descriptor instead.
 func (*SessionMcpServerPending) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{71}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{74}
 }
 
 // The server is configured but switched off.
@@ -5550,7 +5783,7 @@ type SessionMcpServerDisabled struct {
 
 func (x *SessionMcpServerDisabled) Reset() {
 	*x = SessionMcpServerDisabled{}
-	mi := &file_conversation_v1_session_proto_msgTypes[72]
+	mi := &file_conversation_v1_session_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5562,7 +5795,7 @@ func (x *SessionMcpServerDisabled) String() string {
 func (*SessionMcpServerDisabled) ProtoMessage() {}
 
 func (x *SessionMcpServerDisabled) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[72]
+	mi := &file_conversation_v1_session_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5575,7 +5808,7 @@ func (x *SessionMcpServerDisabled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServerDisabled.ProtoReflect.Descriptor instead.
 func (*SessionMcpServerDisabled) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{72}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{75}
 }
 
 // The server is connected.
@@ -5587,7 +5820,7 @@ type SessionMcpServerConnected struct {
 
 func (x *SessionMcpServerConnected) Reset() {
 	*x = SessionMcpServerConnected{}
-	mi := &file_conversation_v1_session_proto_msgTypes[73]
+	mi := &file_conversation_v1_session_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5599,7 +5832,7 @@ func (x *SessionMcpServerConnected) String() string {
 func (*SessionMcpServerConnected) ProtoMessage() {}
 
 func (x *SessionMcpServerConnected) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[73]
+	mi := &file_conversation_v1_session_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5612,7 +5845,7 @@ func (x *SessionMcpServerConnected) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServerConnected.ProtoReflect.Descriptor instead.
 func (*SessionMcpServerConnected) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{73}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{76}
 }
 
 // The server failed to connect or dropped.
@@ -5626,7 +5859,7 @@ type SessionMcpServerFailed struct {
 
 func (x *SessionMcpServerFailed) Reset() {
 	*x = SessionMcpServerFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[74]
+	mi := &file_conversation_v1_session_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5638,7 +5871,7 @@ func (x *SessionMcpServerFailed) String() string {
 func (*SessionMcpServerFailed) ProtoMessage() {}
 
 func (x *SessionMcpServerFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[74]
+	mi := &file_conversation_v1_session_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5651,7 +5884,7 @@ func (x *SessionMcpServerFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionMcpServerFailed.ProtoReflect.Descriptor instead.
 func (*SessionMcpServerFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{74}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SessionMcpServerFailed) GetError() string {
@@ -5694,7 +5927,7 @@ type SessionDiagnostics struct {
 
 func (x *SessionDiagnostics) Reset() {
 	*x = SessionDiagnostics{}
-	mi := &file_conversation_v1_session_proto_msgTypes[75]
+	mi := &file_conversation_v1_session_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5706,7 +5939,7 @@ func (x *SessionDiagnostics) String() string {
 func (*SessionDiagnostics) ProtoMessage() {}
 
 func (x *SessionDiagnostics) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[75]
+	mi := &file_conversation_v1_session_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5719,7 +5952,7 @@ func (x *SessionDiagnostics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionDiagnostics.ProtoReflect.Descriptor instead.
 func (*SessionDiagnostics) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{75}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *SessionDiagnostics) GetHealth() isSessionDiagnostics_Health {
@@ -5786,7 +6019,7 @@ type SessionHealthy struct {
 
 func (x *SessionHealthy) Reset() {
 	*x = SessionHealthy{}
-	mi := &file_conversation_v1_session_proto_msgTypes[76]
+	mi := &file_conversation_v1_session_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5798,7 +6031,7 @@ func (x *SessionHealthy) String() string {
 func (*SessionHealthy) ProtoMessage() {}
 
 func (x *SessionHealthy) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[76]
+	mi := &file_conversation_v1_session_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5811,7 +6044,7 @@ func (x *SessionHealthy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionHealthy.ProtoReflect.Descriptor instead.
 func (*SessionHealthy) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{76}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{79}
 }
 
 // Something is wrong with the shim itself.
@@ -5825,7 +6058,7 @@ type SessionUnhealthy struct {
 
 func (x *SessionUnhealthy) Reset() {
 	*x = SessionUnhealthy{}
-	mi := &file_conversation_v1_session_proto_msgTypes[77]
+	mi := &file_conversation_v1_session_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5837,7 +6070,7 @@ func (x *SessionUnhealthy) String() string {
 func (*SessionUnhealthy) ProtoMessage() {}
 
 func (x *SessionUnhealthy) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[77]
+	mi := &file_conversation_v1_session_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5850,7 +6083,7 @@ func (x *SessionUnhealthy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionUnhealthy.ProtoReflect.Descriptor instead.
 func (*SessionUnhealthy) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{77}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *SessionUnhealthy) GetFaults() []*SessionFault {
@@ -5883,7 +6116,7 @@ type SessionFault struct {
 
 func (x *SessionFault) Reset() {
 	*x = SessionFault{}
-	mi := &file_conversation_v1_session_proto_msgTypes[78]
+	mi := &file_conversation_v1_session_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5895,7 +6128,7 @@ func (x *SessionFault) String() string {
 func (*SessionFault) ProtoMessage() {}
 
 func (x *SessionFault) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[78]
+	mi := &file_conversation_v1_session_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5908,7 +6141,7 @@ func (x *SessionFault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFault.ProtoReflect.Descriptor instead.
 func (*SessionFault) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{78}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SessionFault) GetComponent() string {
@@ -6046,7 +6279,7 @@ type SessionFaultStoreUnreachable struct {
 
 func (x *SessionFaultStoreUnreachable) Reset() {
 	*x = SessionFaultStoreUnreachable{}
-	mi := &file_conversation_v1_session_proto_msgTypes[79]
+	mi := &file_conversation_v1_session_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6058,7 +6291,7 @@ func (x *SessionFaultStoreUnreachable) String() string {
 func (*SessionFaultStoreUnreachable) ProtoMessage() {}
 
 func (x *SessionFaultStoreUnreachable) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[79]
+	mi := &file_conversation_v1_session_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6071,7 +6304,7 @@ func (x *SessionFaultStoreUnreachable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultStoreUnreachable.ProtoReflect.Descriptor instead.
 func (*SessionFaultStoreUnreachable) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{79}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{82}
 }
 
 type SessionFaultConverterDefect struct {
@@ -6082,7 +6315,7 @@ type SessionFaultConverterDefect struct {
 
 func (x *SessionFaultConverterDefect) Reset() {
 	*x = SessionFaultConverterDefect{}
-	mi := &file_conversation_v1_session_proto_msgTypes[80]
+	mi := &file_conversation_v1_session_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6094,7 +6327,7 @@ func (x *SessionFaultConverterDefect) String() string {
 func (*SessionFaultConverterDefect) ProtoMessage() {}
 
 func (x *SessionFaultConverterDefect) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[80]
+	mi := &file_conversation_v1_session_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6107,7 +6340,7 @@ func (x *SessionFaultConverterDefect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultConverterDefect.ProtoReflect.Descriptor instead.
 func (*SessionFaultConverterDefect) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{80}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{83}
 }
 
 type SessionFaultLogSinkPoisoned struct {
@@ -6118,7 +6351,7 @@ type SessionFaultLogSinkPoisoned struct {
 
 func (x *SessionFaultLogSinkPoisoned) Reset() {
 	*x = SessionFaultLogSinkPoisoned{}
-	mi := &file_conversation_v1_session_proto_msgTypes[81]
+	mi := &file_conversation_v1_session_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6130,7 +6363,7 @@ func (x *SessionFaultLogSinkPoisoned) String() string {
 func (*SessionFaultLogSinkPoisoned) ProtoMessage() {}
 
 func (x *SessionFaultLogSinkPoisoned) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[81]
+	mi := &file_conversation_v1_session_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6143,7 +6376,7 @@ func (x *SessionFaultLogSinkPoisoned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultLogSinkPoisoned.ProtoReflect.Descriptor instead.
 func (*SessionFaultLogSinkPoisoned) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{81}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{84}
 }
 
 type SessionFaultKeepaliveFailed struct {
@@ -6154,7 +6387,7 @@ type SessionFaultKeepaliveFailed struct {
 
 func (x *SessionFaultKeepaliveFailed) Reset() {
 	*x = SessionFaultKeepaliveFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[82]
+	mi := &file_conversation_v1_session_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6166,7 +6399,7 @@ func (x *SessionFaultKeepaliveFailed) String() string {
 func (*SessionFaultKeepaliveFailed) ProtoMessage() {}
 
 func (x *SessionFaultKeepaliveFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[82]
+	mi := &file_conversation_v1_session_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6179,7 +6412,7 @@ func (x *SessionFaultKeepaliveFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultKeepaliveFailed.ProtoReflect.Descriptor instead.
 func (*SessionFaultKeepaliveFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{82}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{85}
 }
 
 type SessionFaultVendorQueryFailed struct {
@@ -6190,7 +6423,7 @@ type SessionFaultVendorQueryFailed struct {
 
 func (x *SessionFaultVendorQueryFailed) Reset() {
 	*x = SessionFaultVendorQueryFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[83]
+	mi := &file_conversation_v1_session_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6202,7 +6435,7 @@ func (x *SessionFaultVendorQueryFailed) String() string {
 func (*SessionFaultVendorQueryFailed) ProtoMessage() {}
 
 func (x *SessionFaultVendorQueryFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[83]
+	mi := &file_conversation_v1_session_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6215,7 +6448,7 @@ func (x *SessionFaultVendorQueryFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultVendorQueryFailed.ProtoReflect.Descriptor instead.
 func (*SessionFaultVendorQueryFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{83}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{86}
 }
 
 // The network is unreachable from this machine.
@@ -6227,7 +6460,7 @@ type SessionFaultNetworkUnreachable struct {
 
 func (x *SessionFaultNetworkUnreachable) Reset() {
 	*x = SessionFaultNetworkUnreachable{}
-	mi := &file_conversation_v1_session_proto_msgTypes[84]
+	mi := &file_conversation_v1_session_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6239,7 +6472,7 @@ func (x *SessionFaultNetworkUnreachable) String() string {
 func (*SessionFaultNetworkUnreachable) ProtoMessage() {}
 
 func (x *SessionFaultNetworkUnreachable) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[84]
+	mi := &file_conversation_v1_session_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6252,7 +6485,7 @@ func (x *SessionFaultNetworkUnreachable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionFaultNetworkUnreachable.ProtoReflect.Descriptor instead.
 func (*SessionFaultNetworkUnreachable) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{84}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{87}
 }
 
 // A window during which one component of the shim was degraded. THE ARM IS
@@ -6276,7 +6509,7 @@ type SessionDegradedWindow struct {
 
 func (x *SessionDegradedWindow) Reset() {
 	*x = SessionDegradedWindow{}
-	mi := &file_conversation_v1_session_proto_msgTypes[85]
+	mi := &file_conversation_v1_session_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6288,7 +6521,7 @@ func (x *SessionDegradedWindow) String() string {
 func (*SessionDegradedWindow) ProtoMessage() {}
 
 func (x *SessionDegradedWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[85]
+	mi := &file_conversation_v1_session_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6301,7 +6534,7 @@ func (x *SessionDegradedWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionDegradedWindow.ProtoReflect.Descriptor instead.
 func (*SessionDegradedWindow) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{85}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *SessionDegradedWindow) GetComponent() string {
@@ -6377,7 +6610,7 @@ type SessionDegradedOpen struct {
 
 func (x *SessionDegradedOpen) Reset() {
 	*x = SessionDegradedOpen{}
-	mi := &file_conversation_v1_session_proto_msgTypes[86]
+	mi := &file_conversation_v1_session_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6389,7 +6622,7 @@ func (x *SessionDegradedOpen) String() string {
 func (*SessionDegradedOpen) ProtoMessage() {}
 
 func (x *SessionDegradedOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[86]
+	mi := &file_conversation_v1_session_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6402,7 +6635,7 @@ func (x *SessionDegradedOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionDegradedOpen.ProtoReflect.Descriptor instead.
 func (*SessionDegradedOpen) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{86}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{89}
 }
 
 // The window closed.
@@ -6419,7 +6652,7 @@ type SessionDegradedClosed struct {
 
 func (x *SessionDegradedClosed) Reset() {
 	*x = SessionDegradedClosed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[87]
+	mi := &file_conversation_v1_session_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6431,7 +6664,7 @@ func (x *SessionDegradedClosed) String() string {
 func (*SessionDegradedClosed) ProtoMessage() {}
 
 func (x *SessionDegradedClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[87]
+	mi := &file_conversation_v1_session_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6444,7 +6677,7 @@ func (x *SessionDegradedClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionDegradedClosed.ProtoReflect.Descriptor instead.
 func (*SessionDegradedClosed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{87}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *SessionDegradedClosed) GetEndedAtMs() int64 {
@@ -6475,7 +6708,7 @@ type SessionKilled struct {
 
 func (x *SessionKilled) Reset() {
 	*x = SessionKilled{}
-	mi := &file_conversation_v1_session_proto_msgTypes[88]
+	mi := &file_conversation_v1_session_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6487,7 +6720,7 @@ func (x *SessionKilled) String() string {
 func (*SessionKilled) ProtoMessage() {}
 
 func (x *SessionKilled) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[88]
+	mi := &file_conversation_v1_session_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6500,7 +6733,7 @@ func (x *SessionKilled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionKilled.ProtoReflect.Descriptor instead.
 func (*SessionKilled) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{88}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *SessionKilled) GetHow() isSessionKilled_How {
@@ -6557,7 +6790,7 @@ type SessionKilledIdle struct {
 
 func (x *SessionKilledIdle) Reset() {
 	*x = SessionKilledIdle{}
-	mi := &file_conversation_v1_session_proto_msgTypes[89]
+	mi := &file_conversation_v1_session_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6569,7 +6802,7 @@ func (x *SessionKilledIdle) String() string {
 func (*SessionKilledIdle) ProtoMessage() {}
 
 func (x *SessionKilledIdle) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[89]
+	mi := &file_conversation_v1_session_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6582,7 +6815,7 @@ func (x *SessionKilledIdle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionKilledIdle.ProtoReflect.Descriptor instead.
 func (*SessionKilledIdle) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{89}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{92}
 }
 
 // Killed by force.
@@ -6600,7 +6833,7 @@ type SessionKilledForced struct {
 
 func (x *SessionKilledForced) Reset() {
 	*x = SessionKilledForced{}
-	mi := &file_conversation_v1_session_proto_msgTypes[90]
+	mi := &file_conversation_v1_session_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6612,7 +6845,7 @@ func (x *SessionKilledForced) String() string {
 func (*SessionKilledForced) ProtoMessage() {}
 
 func (x *SessionKilledForced) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[90]
+	mi := &file_conversation_v1_session_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6625,7 +6858,7 @@ func (x *SessionKilledForced) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionKilledForced.ProtoReflect.Descriptor instead.
 func (*SessionKilledForced) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{90}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SessionKilledForced) GetInterruptedTurn() *TurnId {
@@ -6663,7 +6896,7 @@ type SessionLive struct {
 
 func (x *SessionLive) Reset() {
 	*x = SessionLive{}
-	mi := &file_conversation_v1_session_proto_msgTypes[91]
+	mi := &file_conversation_v1_session_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6675,7 +6908,7 @@ func (x *SessionLive) String() string {
 func (*SessionLive) ProtoMessage() {}
 
 func (x *SessionLive) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[91]
+	mi := &file_conversation_v1_session_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6688,7 +6921,7 @@ func (x *SessionLive) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionLive.ProtoReflect.Descriptor instead.
 func (*SessionLive) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{91}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *SessionLive) GetTurnInFlight() *TurnId {
@@ -6765,7 +6998,7 @@ type SessionContextUsage struct {
 
 func (x *SessionContextUsage) Reset() {
 	*x = SessionContextUsage{}
-	mi := &file_conversation_v1_session_proto_msgTypes[92]
+	mi := &file_conversation_v1_session_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6777,7 +7010,7 @@ func (x *SessionContextUsage) String() string {
 func (*SessionContextUsage) ProtoMessage() {}
 
 func (x *SessionContextUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[92]
+	mi := &file_conversation_v1_session_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6790,7 +7023,7 @@ func (x *SessionContextUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextUsage.ProtoReflect.Descriptor instead.
 func (*SessionContextUsage) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{92}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *SessionContextUsage) GetTotalTokens() int64 {
@@ -6937,7 +7170,7 @@ type SessionContextCategory struct {
 
 func (x *SessionContextCategory) Reset() {
 	*x = SessionContextCategory{}
-	mi := &file_conversation_v1_session_proto_msgTypes[93]
+	mi := &file_conversation_v1_session_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6949,7 +7182,7 @@ func (x *SessionContextCategory) String() string {
 func (*SessionContextCategory) ProtoMessage() {}
 
 func (x *SessionContextCategory) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[93]
+	mi := &file_conversation_v1_session_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6962,7 +7195,7 @@ func (x *SessionContextCategory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextCategory.ProtoReflect.Descriptor instead.
 func (*SessionContextCategory) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{93}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *SessionContextCategory) GetLabel() string {
@@ -7007,7 +7240,7 @@ type SessionContextMemoryFile struct {
 
 func (x *SessionContextMemoryFile) Reset() {
 	*x = SessionContextMemoryFile{}
-	mi := &file_conversation_v1_session_proto_msgTypes[94]
+	mi := &file_conversation_v1_session_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7019,7 +7252,7 @@ func (x *SessionContextMemoryFile) String() string {
 func (*SessionContextMemoryFile) ProtoMessage() {}
 
 func (x *SessionContextMemoryFile) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[94]
+	mi := &file_conversation_v1_session_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7032,7 +7265,7 @@ func (x *SessionContextMemoryFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextMemoryFile.ProtoReflect.Descriptor instead.
 func (*SessionContextMemoryFile) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{94}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *SessionContextMemoryFile) GetPath() string {
@@ -7072,7 +7305,7 @@ type SessionContextMcpTool struct {
 
 func (x *SessionContextMcpTool) Reset() {
 	*x = SessionContextMcpTool{}
-	mi := &file_conversation_v1_session_proto_msgTypes[95]
+	mi := &file_conversation_v1_session_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7084,7 +7317,7 @@ func (x *SessionContextMcpTool) String() string {
 func (*SessionContextMcpTool) ProtoMessage() {}
 
 func (x *SessionContextMcpTool) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[95]
+	mi := &file_conversation_v1_session_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7097,7 +7330,7 @@ func (x *SessionContextMcpTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextMcpTool.ProtoReflect.Descriptor instead.
 func (*SessionContextMcpTool) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{95}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *SessionContextMcpTool) GetName() string {
@@ -7140,7 +7373,7 @@ type SessionContextDeferredBuiltinTool struct {
 
 func (x *SessionContextDeferredBuiltinTool) Reset() {
 	*x = SessionContextDeferredBuiltinTool{}
-	mi := &file_conversation_v1_session_proto_msgTypes[96]
+	mi := &file_conversation_v1_session_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7152,7 +7385,7 @@ func (x *SessionContextDeferredBuiltinTool) String() string {
 func (*SessionContextDeferredBuiltinTool) ProtoMessage() {}
 
 func (x *SessionContextDeferredBuiltinTool) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[96]
+	mi := &file_conversation_v1_session_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7165,7 +7398,7 @@ func (x *SessionContextDeferredBuiltinTool) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SessionContextDeferredBuiltinTool.ProtoReflect.Descriptor instead.
 func (*SessionContextDeferredBuiltinTool) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{96}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *SessionContextDeferredBuiltinTool) GetName() string {
@@ -7200,7 +7433,7 @@ type SessionContextSystemTool struct {
 
 func (x *SessionContextSystemTool) Reset() {
 	*x = SessionContextSystemTool{}
-	mi := &file_conversation_v1_session_proto_msgTypes[97]
+	mi := &file_conversation_v1_session_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7212,7 +7445,7 @@ func (x *SessionContextSystemTool) String() string {
 func (*SessionContextSystemTool) ProtoMessage() {}
 
 func (x *SessionContextSystemTool) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[97]
+	mi := &file_conversation_v1_session_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7225,7 +7458,7 @@ func (x *SessionContextSystemTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextSystemTool.ProtoReflect.Descriptor instead.
 func (*SessionContextSystemTool) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{97}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *SessionContextSystemTool) GetName() string {
@@ -7253,7 +7486,7 @@ type SessionContextSystemPromptSection struct {
 
 func (x *SessionContextSystemPromptSection) Reset() {
 	*x = SessionContextSystemPromptSection{}
-	mi := &file_conversation_v1_session_proto_msgTypes[98]
+	mi := &file_conversation_v1_session_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7265,7 +7498,7 @@ func (x *SessionContextSystemPromptSection) String() string {
 func (*SessionContextSystemPromptSection) ProtoMessage() {}
 
 func (x *SessionContextSystemPromptSection) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[98]
+	mi := &file_conversation_v1_session_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7278,7 +7511,7 @@ func (x *SessionContextSystemPromptSection) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SessionContextSystemPromptSection.ProtoReflect.Descriptor instead.
 func (*SessionContextSystemPromptSection) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{98}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SessionContextSystemPromptSection) GetName() string {
@@ -7309,7 +7542,7 @@ type SessionContextAgent struct {
 
 func (x *SessionContextAgent) Reset() {
 	*x = SessionContextAgent{}
-	mi := &file_conversation_v1_session_proto_msgTypes[99]
+	mi := &file_conversation_v1_session_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7321,7 +7554,7 @@ func (x *SessionContextAgent) String() string {
 func (*SessionContextAgent) ProtoMessage() {}
 
 func (x *SessionContextAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[99]
+	mi := &file_conversation_v1_session_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7334,7 +7567,7 @@ func (x *SessionContextAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextAgent.ProtoReflect.Descriptor instead.
 func (*SessionContextAgent) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{99}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SessionContextAgent) GetAgentType() string {
@@ -7370,7 +7603,7 @@ type SessionContextSlashCommands struct {
 
 func (x *SessionContextSlashCommands) Reset() {
 	*x = SessionContextSlashCommands{}
-	mi := &file_conversation_v1_session_proto_msgTypes[100]
+	mi := &file_conversation_v1_session_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7382,7 +7615,7 @@ func (x *SessionContextSlashCommands) String() string {
 func (*SessionContextSlashCommands) ProtoMessage() {}
 
 func (x *SessionContextSlashCommands) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[100]
+	mi := &file_conversation_v1_session_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7395,7 +7628,7 @@ func (x *SessionContextSlashCommands) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextSlashCommands.ProtoReflect.Descriptor instead.
 func (*SessionContextSlashCommands) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{100}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *SessionContextSlashCommands) GetTotalCommands() int64 {
@@ -7432,7 +7665,7 @@ type SessionContextSkills struct {
 
 func (x *SessionContextSkills) Reset() {
 	*x = SessionContextSkills{}
-	mi := &file_conversation_v1_session_proto_msgTypes[101]
+	mi := &file_conversation_v1_session_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7444,7 +7677,7 @@ func (x *SessionContextSkills) String() string {
 func (*SessionContextSkills) ProtoMessage() {}
 
 func (x *SessionContextSkills) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[101]
+	mi := &file_conversation_v1_session_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7457,7 +7690,7 @@ func (x *SessionContextSkills) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextSkills.ProtoReflect.Descriptor instead.
 func (*SessionContextSkills) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{101}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *SessionContextSkills) GetTotalSkills() int64 {
@@ -7501,7 +7734,7 @@ type SessionContextSkillFrontmatter struct {
 
 func (x *SessionContextSkillFrontmatter) Reset() {
 	*x = SessionContextSkillFrontmatter{}
-	mi := &file_conversation_v1_session_proto_msgTypes[102]
+	mi := &file_conversation_v1_session_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7513,7 +7746,7 @@ func (x *SessionContextSkillFrontmatter) String() string {
 func (*SessionContextSkillFrontmatter) ProtoMessage() {}
 
 func (x *SessionContextSkillFrontmatter) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[102]
+	mi := &file_conversation_v1_session_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7526,7 +7759,7 @@ func (x *SessionContextSkillFrontmatter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextSkillFrontmatter.ProtoReflect.Descriptor instead.
 func (*SessionContextSkillFrontmatter) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{102}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *SessionContextSkillFrontmatter) GetName() string {
@@ -7571,7 +7804,7 @@ type SessionContextMessageBreakdown struct {
 
 func (x *SessionContextMessageBreakdown) Reset() {
 	*x = SessionContextMessageBreakdown{}
-	mi := &file_conversation_v1_session_proto_msgTypes[103]
+	mi := &file_conversation_v1_session_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7583,7 +7816,7 @@ func (x *SessionContextMessageBreakdown) String() string {
 func (*SessionContextMessageBreakdown) ProtoMessage() {}
 
 func (x *SessionContextMessageBreakdown) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[103]
+	mi := &file_conversation_v1_session_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7596,7 +7829,7 @@ func (x *SessionContextMessageBreakdown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextMessageBreakdown.ProtoReflect.Descriptor instead.
 func (*SessionContextMessageBreakdown) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{103}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *SessionContextMessageBreakdown) GetToolCallTokens() int64 {
@@ -7674,7 +7907,7 @@ type SessionContextToolCallsByType struct {
 
 func (x *SessionContextToolCallsByType) Reset() {
 	*x = SessionContextToolCallsByType{}
-	mi := &file_conversation_v1_session_proto_msgTypes[104]
+	mi := &file_conversation_v1_session_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7686,7 +7919,7 @@ func (x *SessionContextToolCallsByType) String() string {
 func (*SessionContextToolCallsByType) ProtoMessage() {}
 
 func (x *SessionContextToolCallsByType) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[104]
+	mi := &file_conversation_v1_session_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7699,7 +7932,7 @@ func (x *SessionContextToolCallsByType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextToolCallsByType.ProtoReflect.Descriptor instead.
 func (*SessionContextToolCallsByType) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{104}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *SessionContextToolCallsByType) GetName() string {
@@ -7734,7 +7967,7 @@ type SessionContextAttachmentsByType struct {
 
 func (x *SessionContextAttachmentsByType) Reset() {
 	*x = SessionContextAttachmentsByType{}
-	mi := &file_conversation_v1_session_proto_msgTypes[105]
+	mi := &file_conversation_v1_session_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7746,7 +7979,7 @@ func (x *SessionContextAttachmentsByType) String() string {
 func (*SessionContextAttachmentsByType) ProtoMessage() {}
 
 func (x *SessionContextAttachmentsByType) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[105]
+	mi := &file_conversation_v1_session_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7759,7 +7992,7 @@ func (x *SessionContextAttachmentsByType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextAttachmentsByType.ProtoReflect.Descriptor instead.
 func (*SessionContextAttachmentsByType) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{105}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *SessionContextAttachmentsByType) GetName() string {
@@ -7789,7 +8022,7 @@ type SessionContextApiUsage struct {
 
 func (x *SessionContextApiUsage) Reset() {
 	*x = SessionContextApiUsage{}
-	mi := &file_conversation_v1_session_proto_msgTypes[106]
+	mi := &file_conversation_v1_session_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7801,7 +8034,7 @@ func (x *SessionContextApiUsage) String() string {
 func (*SessionContextApiUsage) ProtoMessage() {}
 
 func (x *SessionContextApiUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[106]
+	mi := &file_conversation_v1_session_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7814,7 +8047,7 @@ func (x *SessionContextApiUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionContextApiUsage.ProtoReflect.Descriptor instead.
 func (*SessionContextApiUsage) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{106}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *SessionContextApiUsage) GetInputTokens() int64 {
@@ -7880,7 +8113,7 @@ type LockHolderFailure struct {
 
 func (x *LockHolderFailure) Reset() {
 	*x = LockHolderFailure{}
-	mi := &file_conversation_v1_session_proto_msgTypes[107]
+	mi := &file_conversation_v1_session_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7892,7 +8125,7 @@ func (x *LockHolderFailure) String() string {
 func (*LockHolderFailure) ProtoMessage() {}
 
 func (x *LockHolderFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[107]
+	mi := &file_conversation_v1_session_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7905,7 +8138,7 @@ func (x *LockHolderFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderFailure.ProtoReflect.Descriptor instead.
 func (*LockHolderFailure) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{107}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *LockHolderFailure) GetBinary() string {
@@ -8019,7 +8252,7 @@ type LockHolderSpawnFailed struct {
 
 func (x *LockHolderSpawnFailed) Reset() {
 	*x = LockHolderSpawnFailed{}
-	mi := &file_conversation_v1_session_proto_msgTypes[108]
+	mi := &file_conversation_v1_session_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8031,7 +8264,7 @@ func (x *LockHolderSpawnFailed) String() string {
 func (*LockHolderSpawnFailed) ProtoMessage() {}
 
 func (x *LockHolderSpawnFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[108]
+	mi := &file_conversation_v1_session_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8044,7 +8277,7 @@ func (x *LockHolderSpawnFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderSpawnFailed.ProtoReflect.Descriptor instead.
 func (*LockHolderSpawnFailed) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{108}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *LockHolderSpawnFailed) GetOsError() string {
@@ -8066,7 +8299,7 @@ type LockHolderExited struct {
 
 func (x *LockHolderExited) Reset() {
 	*x = LockHolderExited{}
-	mi := &file_conversation_v1_session_proto_msgTypes[109]
+	mi := &file_conversation_v1_session_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8078,7 +8311,7 @@ func (x *LockHolderExited) String() string {
 func (*LockHolderExited) ProtoMessage() {}
 
 func (x *LockHolderExited) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[109]
+	mi := &file_conversation_v1_session_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8091,7 +8324,7 @@ func (x *LockHolderExited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderExited.ProtoReflect.Descriptor instead.
 func (*LockHolderExited) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{109}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *LockHolderExited) GetCode() int32 {
@@ -8120,7 +8353,7 @@ type LockHolderSignaled struct {
 
 func (x *LockHolderSignaled) Reset() {
 	*x = LockHolderSignaled{}
-	mi := &file_conversation_v1_session_proto_msgTypes[110]
+	mi := &file_conversation_v1_session_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8132,7 +8365,7 @@ func (x *LockHolderSignaled) String() string {
 func (*LockHolderSignaled) ProtoMessage() {}
 
 func (x *LockHolderSignaled) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[110]
+	mi := &file_conversation_v1_session_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8145,7 +8378,7 @@ func (x *LockHolderSignaled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderSignaled.ProtoReflect.Descriptor instead.
 func (*LockHolderSignaled) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{110}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *LockHolderSignaled) GetSignal() string {
@@ -8172,7 +8405,7 @@ type LockHolderMisanswered struct {
 
 func (x *LockHolderMisanswered) Reset() {
 	*x = LockHolderMisanswered{}
-	mi := &file_conversation_v1_session_proto_msgTypes[111]
+	mi := &file_conversation_v1_session_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8184,7 +8417,7 @@ func (x *LockHolderMisanswered) String() string {
 func (*LockHolderMisanswered) ProtoMessage() {}
 
 func (x *LockHolderMisanswered) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[111]
+	mi := &file_conversation_v1_session_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8197,7 +8430,7 @@ func (x *LockHolderMisanswered) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderMisanswered.ProtoReflect.Descriptor instead.
 func (*LockHolderMisanswered) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{111}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *LockHolderMisanswered) GetLine() string {
@@ -8217,7 +8450,7 @@ type LockHolderSilent struct {
 
 func (x *LockHolderSilent) Reset() {
 	*x = LockHolderSilent{}
-	mi := &file_conversation_v1_session_proto_msgTypes[112]
+	mi := &file_conversation_v1_session_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8229,7 +8462,7 @@ func (x *LockHolderSilent) String() string {
 func (*LockHolderSilent) ProtoMessage() {}
 
 func (x *LockHolderSilent) ProtoReflect() protoreflect.Message {
-	mi := &file_conversation_v1_session_proto_msgTypes[112]
+	mi := &file_conversation_v1_session_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8242,7 +8475,7 @@ func (x *LockHolderSilent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LockHolderSilent.ProtoReflect.Descriptor instead.
 func (*LockHolderSilent) Descriptor() ([]byte, []int) {
-	return file_conversation_v1_session_proto_rawDescGZIP(), []int{112}
+	return file_conversation_v1_session_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *LockHolderSilent) GetTimeoutMs() uint32 {
@@ -8306,7 +8539,7 @@ const file_conversation_v1_session_proto_rawDesc = "" +
 	"\x10SessionColdClear\"\x83\x01\n" +
 	"\x12SessionColdCompact\x121\n" +
 	"\x05model\x18\x01 \x01(\v2\x1b.conversation.v1.AgentModelR\x05model\x12:\n" +
-	"\x05scope\x18\x02 \x01(\x0e2$.conversation.v1.SessionCompactScopeR\x05scope\"\xfa\x0f\n" +
+	"\x05scope\x18\x02 \x01(\x0e2$.conversation.v1.SessionCompactScopeR\x05scope\"\xc7\x10\n" +
 	"\rSessionUpdate\x12T\n" +
 	"\x10identity_rotated\x18\x01 \x01(\v2'.conversation.v1.SessionIdentityRotatedH\x00R\x0fidentityRotated\x12B\n" +
 	"\n" +
@@ -8338,8 +8571,16 @@ const file_conversation_v1_session_proto_rawDesc = "" +
 	"\x0fvendor_activity\x18) \x01(\v2&.conversation.v1.SessionVendorActivityH\x00R\x0evendorActivity\x12B\n" +
 	"\n" +
 	"plan_usage\x18* \x01(\v2!.conversation.v1.SessionPlanUsageH\x00R\tplanUsage\x12T\n" +
-	"\x10keepalive_failed\x18+ \x01(\v2'.conversation.v1.SessionKeepaliveFailedH\x00R\x0fkeepaliveFailedB\b\n" +
-	"\x06updateJ\x04\b\x06\x10\aR\raccount_usage\"p\n" +
+	"\x10keepalive_failed\x18+ \x01(\v2'.conversation.v1.SessionKeepaliveFailedH\x00R\x0fkeepaliveFailed\x12K\n" +
+	"\rresponse_wait\x18, \x01(\v2$.conversation.v1.SessionResponseWaitH\x00R\fresponseWaitB\b\n" +
+	"\x06updateJ\x04\b\x06\x10\aR\raccount_usage\"\xe3\x01\n" +
+	"\x13SessionResponseWait\x12+\n" +
+	"\x04turn\x18\x01 \x01(\v2\x17.conversation.v1.TurnIdR\x04turn\x12J\n" +
+	"\bawaiting\x18\x02 \x01(\v2,.conversation.v1.SessionResponseWaitAwaitingH\x00R\bawaiting\x12J\n" +
+	"\banswered\x18\x03 \x01(\v2,.conversation.v1.SessionResponseWaitAnsweredH\x00R\bansweredB\a\n" +
+	"\x05state\"\x1d\n" +
+	"\x1bSessionResponseWaitAwaiting\"\x1d\n" +
+	"\x1bSessionResponseWaitAnswered\"p\n" +
 	"\x14SessionJoinWithdrawn\x12+\n" +
 	"\x04turn\x18\x01 \x01(\v2\x17.conversation.v1.TurnIdR\x04turn\x12+\n" +
 	"\x04into\x18\x02 \x01(\v2\x17.conversation.v1.TurnIdR\x04into\",\n" +
@@ -8743,11 +8984,12 @@ const file_conversation_v1_session_proto_rawDesc = "" +
 	"#SESSION_COMPACTION_PHASE_SUMMARIZED\x10\x02\x12%\n" +
 	"!SESSION_COMPACTION_PHASE_RESUMING\x10\x03\x12$\n" +
 	" SESSION_COMPACTION_PHASE_STARTED\x10\x04\x12#\n" +
-	"\x1fSESSION_COMPACTION_PHASE_FAILED\x10\x05*\x85\x01\n" +
+	"\x1fSESSION_COMPACTION_PHASE_FAILED\x10\x05*\xaf\x01\n" +
 	"\x0fSessionContract\x12 \n" +
 	"\x1cSESSION_CONTRACT_UNSPECIFIED\x10\x00\x12$\n" +
 	" SESSION_CONTRACT_LIVE_WORK_LEVEL\x10\x01\x12*\n" +
-	"&SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL\x10\x02B0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
+	"&SESSION_CONTRACT_VENDOR_ACTIVITY_LEVEL\x10\x02\x12(\n" +
+	"$SESSION_CONTRACT_RESPONSE_WAIT_LEVEL\x10\x03B0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
 
 var (
 	file_conversation_v1_session_proto_rawDescOnce sync.Once
@@ -8762,7 +9004,7 @@ func file_conversation_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_conversation_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_conversation_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 113)
+var file_conversation_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 116)
 var file_conversation_v1_session_proto_goTypes = []any{
 	(SessionCompactScope)(0),                              // 0: conversation.v1.SessionCompactScope
 	(SessionCompactionPhase)(0),                           // 1: conversation.v1.SessionCompactionPhase
@@ -8778,273 +9020,280 @@ var file_conversation_v1_session_proto_goTypes = []any{
 	(*SessionColdClear)(nil),                              // 11: conversation.v1.SessionColdClear
 	(*SessionColdCompact)(nil),                            // 12: conversation.v1.SessionColdCompact
 	(*SessionUpdate)(nil),                                 // 13: conversation.v1.SessionUpdate
-	(*SessionJoinWithdrawn)(nil),                          // 14: conversation.v1.SessionJoinWithdrawn
-	(*SessionSkillsChanged)(nil),                          // 15: conversation.v1.SessionSkillsChanged
-	(*SessionVendorErrorRetry)(nil),                       // 16: conversation.v1.SessionVendorErrorRetry
-	(*SessionVendorErrorRetryAbandoned)(nil),              // 17: conversation.v1.SessionVendorErrorRetryAbandoned
-	(*SessionVendorErrorRetryAttempting)(nil),             // 18: conversation.v1.SessionVendorErrorRetryAttempting
-	(*SessionVendorErrorRetryScheduled)(nil),              // 19: conversation.v1.SessionVendorErrorRetryScheduled
-	(*SessionVendorErrorRetryAwaitingNetwork)(nil),        // 20: conversation.v1.SessionVendorErrorRetryAwaitingNetwork
-	(*SessionRollbackSettled)(nil),                        // 21: conversation.v1.SessionRollbackSettled
-	(*SessionRollbackResumedAtCut)(nil),                   // 22: conversation.v1.SessionRollbackResumedAtCut
-	(*SessionRollbackRefused)(nil),                        // 23: conversation.v1.SessionRollbackRefused
-	(*SessionRollbackFailed)(nil),                         // 24: conversation.v1.SessionRollbackFailed
-	(*SessionCacheLapse)(nil),                             // 25: conversation.v1.SessionCacheLapse
-	(*SessionCacheLapseGated)(nil),                        // 26: conversation.v1.SessionCacheLapseGated
-	(*SessionCacheLapseUngated)(nil),                      // 27: conversation.v1.SessionCacheLapseUngated
-	(*SessionKeepaliveFailed)(nil),                        // 28: conversation.v1.SessionKeepaliveFailed
-	(*SessionNetworkResumeWaits)(nil),                     // 29: conversation.v1.SessionNetworkResumeWaits
-	(*SessionNetworkResumeWait)(nil),                      // 30: conversation.v1.SessionNetworkResumeWait
-	(*SessionNetworkResumeOutcome)(nil),                   // 31: conversation.v1.SessionNetworkResumeOutcome
-	(*SessionNetworkResumeResumed)(nil),                   // 32: conversation.v1.SessionNetworkResumeResumed
-	(*SessionNetworkResumeGaveUp)(nil),                    // 33: conversation.v1.SessionNetworkResumeGaveUp
-	(*SessionNetworkResumeAbandoned)(nil),                 // 34: conversation.v1.SessionNetworkResumeAbandoned
-	(*SessionCompactionProgress)(nil),                     // 35: conversation.v1.SessionCompactionProgress
-	(*SessionCompactionSpend)(nil),                        // 36: conversation.v1.SessionCompactionSpend
-	(*SessionTitle)(nil),                                  // 37: conversation.v1.SessionTitle
-	(*SessionCompacting)(nil),                             // 38: conversation.v1.SessionCompacting
-	(*SessionRateLimitStatus)(nil),                        // 39: conversation.v1.SessionRateLimitStatus
-	(*SessionRateLimitAllowed)(nil),                       // 40: conversation.v1.SessionRateLimitAllowed
-	(*SessionRateLimitAllowedWarning)(nil),                // 41: conversation.v1.SessionRateLimitAllowedWarning
-	(*SessionRateLimitRejected)(nil),                      // 42: conversation.v1.SessionRateLimitRejected
-	(*SessionRateLimitType)(nil),                          // 43: conversation.v1.SessionRateLimitType
-	(*SessionRateLimitWindowFiveHour)(nil),                // 44: conversation.v1.SessionRateLimitWindowFiveHour
-	(*SessionRateLimitWindowSevenDay)(nil),                // 45: conversation.v1.SessionRateLimitWindowSevenDay
-	(*SessionRateLimitWindowSevenDayOpus)(nil),            // 46: conversation.v1.SessionRateLimitWindowSevenDayOpus
-	(*SessionRateLimitWindowSevenDaySonnet)(nil),          // 47: conversation.v1.SessionRateLimitWindowSevenDaySonnet
-	(*SessionRateLimitWindowSevenDayOverageIncluded)(nil), // 48: conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
-	(*SessionRateLimitWindowOverage)(nil),                 // 49: conversation.v1.SessionRateLimitWindowOverage
-	(*SessionRateLimitOverage)(nil),                       // 50: conversation.v1.SessionRateLimitOverage
-	(*SessionPlanUsage)(nil),                              // 51: conversation.v1.SessionPlanUsage
-	(*SessionPlanUsageMonthlySpend)(nil),                  // 52: conversation.v1.SessionPlanUsageMonthlySpend
-	(*SessionPlanUsageMonthlySpendCapped)(nil),            // 53: conversation.v1.SessionPlanUsageMonthlySpendCapped
-	(*SessionPlanUsageMonthlySpendUncapped)(nil),          // 54: conversation.v1.SessionPlanUsageMonthlySpendUncapped
-	(*SessionMoney)(nil),                                  // 55: conversation.v1.SessionMoney
-	(*SessionPlanUsageWindow)(nil),                        // 56: conversation.v1.SessionPlanUsageWindow
-	(*SessionIdentityRotated)(nil),                        // 57: conversation.v1.SessionIdentityRotated
-	(*SessionQueryDied)(nil),                              // 58: conversation.v1.SessionQueryDied
-	(*SessionQueryUnexpectedEof)(nil),                     // 59: conversation.v1.SessionQueryUnexpectedEof
-	(*SessionQueryIteratorFailure)(nil),                   // 60: conversation.v1.SessionQueryIteratorFailure
-	(*SessionPermissionModeChanged)(nil),                  // 61: conversation.v1.SessionPermissionModeChanged
-	(*SessionLiveWork)(nil),                               // 62: conversation.v1.SessionLiveWork
-	(*SessionVendorActivity)(nil),                         // 63: conversation.v1.SessionVendorActivity
-	(*SessionVendorActivityIdle)(nil),                     // 64: conversation.v1.SessionVendorActivityIdle
-	(*SessionVendorActivityBusy)(nil),                     // 65: conversation.v1.SessionVendorActivityBusy
-	(*SessionModelChanged)(nil),                           // 66: conversation.v1.SessionModelChanged
-	(*SessionEffortChanged)(nil),                          // 67: conversation.v1.SessionEffortChanged
-	(*SessionFastMode)(nil),                               // 68: conversation.v1.SessionFastMode
-	(*SessionFastModeCooldown)(nil),                       // 69: conversation.v1.SessionFastModeCooldown
-	(*SessionFastModeOn)(nil),                             // 70: conversation.v1.SessionFastModeOn
-	(*SessionFastModeOff)(nil),                            // 71: conversation.v1.SessionFastModeOff
-	(*SessionMcpServer)(nil),                              // 72: conversation.v1.SessionMcpServer
-	(*SessionMcpServerNeedsAuth)(nil),                     // 73: conversation.v1.SessionMcpServerNeedsAuth
-	(*SessionMcpServerPending)(nil),                       // 74: conversation.v1.SessionMcpServerPending
-	(*SessionMcpServerDisabled)(nil),                      // 75: conversation.v1.SessionMcpServerDisabled
-	(*SessionMcpServerConnected)(nil),                     // 76: conversation.v1.SessionMcpServerConnected
-	(*SessionMcpServerFailed)(nil),                        // 77: conversation.v1.SessionMcpServerFailed
-	(*SessionDiagnostics)(nil),                            // 78: conversation.v1.SessionDiagnostics
-	(*SessionHealthy)(nil),                                // 79: conversation.v1.SessionHealthy
-	(*SessionUnhealthy)(nil),                              // 80: conversation.v1.SessionUnhealthy
-	(*SessionFault)(nil),                                  // 81: conversation.v1.SessionFault
-	(*SessionFaultStoreUnreachable)(nil),                  // 82: conversation.v1.SessionFaultStoreUnreachable
-	(*SessionFaultConverterDefect)(nil),                   // 83: conversation.v1.SessionFaultConverterDefect
-	(*SessionFaultLogSinkPoisoned)(nil),                   // 84: conversation.v1.SessionFaultLogSinkPoisoned
-	(*SessionFaultKeepaliveFailed)(nil),                   // 85: conversation.v1.SessionFaultKeepaliveFailed
-	(*SessionFaultVendorQueryFailed)(nil),                 // 86: conversation.v1.SessionFaultVendorQueryFailed
-	(*SessionFaultNetworkUnreachable)(nil),                // 87: conversation.v1.SessionFaultNetworkUnreachable
-	(*SessionDegradedWindow)(nil),                         // 88: conversation.v1.SessionDegradedWindow
-	(*SessionDegradedOpen)(nil),                           // 89: conversation.v1.SessionDegradedOpen
-	(*SessionDegradedClosed)(nil),                         // 90: conversation.v1.SessionDegradedClosed
-	(*SessionKilled)(nil),                                 // 91: conversation.v1.SessionKilled
-	(*SessionKilledIdle)(nil),                             // 92: conversation.v1.SessionKilledIdle
-	(*SessionKilledForced)(nil),                           // 93: conversation.v1.SessionKilledForced
-	(*SessionLive)(nil),                                   // 94: conversation.v1.SessionLive
-	(*SessionContextUsage)(nil),                           // 95: conversation.v1.SessionContextUsage
-	(*SessionContextCategory)(nil),                        // 96: conversation.v1.SessionContextCategory
-	(*SessionContextMemoryFile)(nil),                      // 97: conversation.v1.SessionContextMemoryFile
-	(*SessionContextMcpTool)(nil),                         // 98: conversation.v1.SessionContextMcpTool
-	(*SessionContextDeferredBuiltinTool)(nil),             // 99: conversation.v1.SessionContextDeferredBuiltinTool
-	(*SessionContextSystemTool)(nil),                      // 100: conversation.v1.SessionContextSystemTool
-	(*SessionContextSystemPromptSection)(nil),             // 101: conversation.v1.SessionContextSystemPromptSection
-	(*SessionContextAgent)(nil),                           // 102: conversation.v1.SessionContextAgent
-	(*SessionContextSlashCommands)(nil),                   // 103: conversation.v1.SessionContextSlashCommands
-	(*SessionContextSkills)(nil),                          // 104: conversation.v1.SessionContextSkills
-	(*SessionContextSkillFrontmatter)(nil),                // 105: conversation.v1.SessionContextSkillFrontmatter
-	(*SessionContextMessageBreakdown)(nil),                // 106: conversation.v1.SessionContextMessageBreakdown
-	(*SessionContextToolCallsByType)(nil),                 // 107: conversation.v1.SessionContextToolCallsByType
-	(*SessionContextAttachmentsByType)(nil),               // 108: conversation.v1.SessionContextAttachmentsByType
-	(*SessionContextApiUsage)(nil),                        // 109: conversation.v1.SessionContextApiUsage
-	(*LockHolderFailure)(nil),                             // 110: conversation.v1.LockHolderFailure
-	(*LockHolderSpawnFailed)(nil),                         // 111: conversation.v1.LockHolderSpawnFailed
-	(*LockHolderExited)(nil),                              // 112: conversation.v1.LockHolderExited
-	(*LockHolderSignaled)(nil),                            // 113: conversation.v1.LockHolderSignaled
-	(*LockHolderMisanswered)(nil),                         // 114: conversation.v1.LockHolderMisanswered
-	(*LockHolderSilent)(nil),                              // 115: conversation.v1.LockHolderSilent
-	(*AgentModel)(nil),                                    // 116: conversation.v1.AgentModel
-	(*AgentPermissionMode)(nil),                           // 117: conversation.v1.AgentPermissionMode
-	(*ModelOption)(nil),                                   // 118: conversation.v1.ModelOption
-	(*TurnId)(nil),                                        // 119: conversation.v1.TurnId
-	(*AgentDetachedWork)(nil),                             // 120: conversation.v1.AgentDetachedWork
-	(*AgentId)(nil),                                       // 121: conversation.v1.AgentId
-	(*AgentPermission)(nil),                               // 122: conversation.v1.AgentPermission
-	(*AgentQuestion)(nil),                                 // 123: conversation.v1.AgentQuestion
-	(*SessionCommandCatalog)(nil),                         // 124: conversation.v1.SessionCommandCatalog
-	(*DetachedWorkId)(nil),                                // 125: conversation.v1.DetachedWorkId
-	(*CompactionId)(nil),                                  // 126: conversation.v1.CompactionId
-	(AgentEffortLevel)(0),                                 // 127: conversation.v1.AgentEffortLevel
+	(*SessionResponseWait)(nil),                           // 14: conversation.v1.SessionResponseWait
+	(*SessionResponseWaitAwaiting)(nil),                   // 15: conversation.v1.SessionResponseWaitAwaiting
+	(*SessionResponseWaitAnswered)(nil),                   // 16: conversation.v1.SessionResponseWaitAnswered
+	(*SessionJoinWithdrawn)(nil),                          // 17: conversation.v1.SessionJoinWithdrawn
+	(*SessionSkillsChanged)(nil),                          // 18: conversation.v1.SessionSkillsChanged
+	(*SessionVendorErrorRetry)(nil),                       // 19: conversation.v1.SessionVendorErrorRetry
+	(*SessionVendorErrorRetryAbandoned)(nil),              // 20: conversation.v1.SessionVendorErrorRetryAbandoned
+	(*SessionVendorErrorRetryAttempting)(nil),             // 21: conversation.v1.SessionVendorErrorRetryAttempting
+	(*SessionVendorErrorRetryScheduled)(nil),              // 22: conversation.v1.SessionVendorErrorRetryScheduled
+	(*SessionVendorErrorRetryAwaitingNetwork)(nil),        // 23: conversation.v1.SessionVendorErrorRetryAwaitingNetwork
+	(*SessionRollbackSettled)(nil),                        // 24: conversation.v1.SessionRollbackSettled
+	(*SessionRollbackResumedAtCut)(nil),                   // 25: conversation.v1.SessionRollbackResumedAtCut
+	(*SessionRollbackRefused)(nil),                        // 26: conversation.v1.SessionRollbackRefused
+	(*SessionRollbackFailed)(nil),                         // 27: conversation.v1.SessionRollbackFailed
+	(*SessionCacheLapse)(nil),                             // 28: conversation.v1.SessionCacheLapse
+	(*SessionCacheLapseGated)(nil),                        // 29: conversation.v1.SessionCacheLapseGated
+	(*SessionCacheLapseUngated)(nil),                      // 30: conversation.v1.SessionCacheLapseUngated
+	(*SessionKeepaliveFailed)(nil),                        // 31: conversation.v1.SessionKeepaliveFailed
+	(*SessionNetworkResumeWaits)(nil),                     // 32: conversation.v1.SessionNetworkResumeWaits
+	(*SessionNetworkResumeWait)(nil),                      // 33: conversation.v1.SessionNetworkResumeWait
+	(*SessionNetworkResumeOutcome)(nil),                   // 34: conversation.v1.SessionNetworkResumeOutcome
+	(*SessionNetworkResumeResumed)(nil),                   // 35: conversation.v1.SessionNetworkResumeResumed
+	(*SessionNetworkResumeGaveUp)(nil),                    // 36: conversation.v1.SessionNetworkResumeGaveUp
+	(*SessionNetworkResumeAbandoned)(nil),                 // 37: conversation.v1.SessionNetworkResumeAbandoned
+	(*SessionCompactionProgress)(nil),                     // 38: conversation.v1.SessionCompactionProgress
+	(*SessionCompactionSpend)(nil),                        // 39: conversation.v1.SessionCompactionSpend
+	(*SessionTitle)(nil),                                  // 40: conversation.v1.SessionTitle
+	(*SessionCompacting)(nil),                             // 41: conversation.v1.SessionCompacting
+	(*SessionRateLimitStatus)(nil),                        // 42: conversation.v1.SessionRateLimitStatus
+	(*SessionRateLimitAllowed)(nil),                       // 43: conversation.v1.SessionRateLimitAllowed
+	(*SessionRateLimitAllowedWarning)(nil),                // 44: conversation.v1.SessionRateLimitAllowedWarning
+	(*SessionRateLimitRejected)(nil),                      // 45: conversation.v1.SessionRateLimitRejected
+	(*SessionRateLimitType)(nil),                          // 46: conversation.v1.SessionRateLimitType
+	(*SessionRateLimitWindowFiveHour)(nil),                // 47: conversation.v1.SessionRateLimitWindowFiveHour
+	(*SessionRateLimitWindowSevenDay)(nil),                // 48: conversation.v1.SessionRateLimitWindowSevenDay
+	(*SessionRateLimitWindowSevenDayOpus)(nil),            // 49: conversation.v1.SessionRateLimitWindowSevenDayOpus
+	(*SessionRateLimitWindowSevenDaySonnet)(nil),          // 50: conversation.v1.SessionRateLimitWindowSevenDaySonnet
+	(*SessionRateLimitWindowSevenDayOverageIncluded)(nil), // 51: conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
+	(*SessionRateLimitWindowOverage)(nil),                 // 52: conversation.v1.SessionRateLimitWindowOverage
+	(*SessionRateLimitOverage)(nil),                       // 53: conversation.v1.SessionRateLimitOverage
+	(*SessionPlanUsage)(nil),                              // 54: conversation.v1.SessionPlanUsage
+	(*SessionPlanUsageMonthlySpend)(nil),                  // 55: conversation.v1.SessionPlanUsageMonthlySpend
+	(*SessionPlanUsageMonthlySpendCapped)(nil),            // 56: conversation.v1.SessionPlanUsageMonthlySpendCapped
+	(*SessionPlanUsageMonthlySpendUncapped)(nil),          // 57: conversation.v1.SessionPlanUsageMonthlySpendUncapped
+	(*SessionMoney)(nil),                                  // 58: conversation.v1.SessionMoney
+	(*SessionPlanUsageWindow)(nil),                        // 59: conversation.v1.SessionPlanUsageWindow
+	(*SessionIdentityRotated)(nil),                        // 60: conversation.v1.SessionIdentityRotated
+	(*SessionQueryDied)(nil),                              // 61: conversation.v1.SessionQueryDied
+	(*SessionQueryUnexpectedEof)(nil),                     // 62: conversation.v1.SessionQueryUnexpectedEof
+	(*SessionQueryIteratorFailure)(nil),                   // 63: conversation.v1.SessionQueryIteratorFailure
+	(*SessionPermissionModeChanged)(nil),                  // 64: conversation.v1.SessionPermissionModeChanged
+	(*SessionLiveWork)(nil),                               // 65: conversation.v1.SessionLiveWork
+	(*SessionVendorActivity)(nil),                         // 66: conversation.v1.SessionVendorActivity
+	(*SessionVendorActivityIdle)(nil),                     // 67: conversation.v1.SessionVendorActivityIdle
+	(*SessionVendorActivityBusy)(nil),                     // 68: conversation.v1.SessionVendorActivityBusy
+	(*SessionModelChanged)(nil),                           // 69: conversation.v1.SessionModelChanged
+	(*SessionEffortChanged)(nil),                          // 70: conversation.v1.SessionEffortChanged
+	(*SessionFastMode)(nil),                               // 71: conversation.v1.SessionFastMode
+	(*SessionFastModeCooldown)(nil),                       // 72: conversation.v1.SessionFastModeCooldown
+	(*SessionFastModeOn)(nil),                             // 73: conversation.v1.SessionFastModeOn
+	(*SessionFastModeOff)(nil),                            // 74: conversation.v1.SessionFastModeOff
+	(*SessionMcpServer)(nil),                              // 75: conversation.v1.SessionMcpServer
+	(*SessionMcpServerNeedsAuth)(nil),                     // 76: conversation.v1.SessionMcpServerNeedsAuth
+	(*SessionMcpServerPending)(nil),                       // 77: conversation.v1.SessionMcpServerPending
+	(*SessionMcpServerDisabled)(nil),                      // 78: conversation.v1.SessionMcpServerDisabled
+	(*SessionMcpServerConnected)(nil),                     // 79: conversation.v1.SessionMcpServerConnected
+	(*SessionMcpServerFailed)(nil),                        // 80: conversation.v1.SessionMcpServerFailed
+	(*SessionDiagnostics)(nil),                            // 81: conversation.v1.SessionDiagnostics
+	(*SessionHealthy)(nil),                                // 82: conversation.v1.SessionHealthy
+	(*SessionUnhealthy)(nil),                              // 83: conversation.v1.SessionUnhealthy
+	(*SessionFault)(nil),                                  // 84: conversation.v1.SessionFault
+	(*SessionFaultStoreUnreachable)(nil),                  // 85: conversation.v1.SessionFaultStoreUnreachable
+	(*SessionFaultConverterDefect)(nil),                   // 86: conversation.v1.SessionFaultConverterDefect
+	(*SessionFaultLogSinkPoisoned)(nil),                   // 87: conversation.v1.SessionFaultLogSinkPoisoned
+	(*SessionFaultKeepaliveFailed)(nil),                   // 88: conversation.v1.SessionFaultKeepaliveFailed
+	(*SessionFaultVendorQueryFailed)(nil),                 // 89: conversation.v1.SessionFaultVendorQueryFailed
+	(*SessionFaultNetworkUnreachable)(nil),                // 90: conversation.v1.SessionFaultNetworkUnreachable
+	(*SessionDegradedWindow)(nil),                         // 91: conversation.v1.SessionDegradedWindow
+	(*SessionDegradedOpen)(nil),                           // 92: conversation.v1.SessionDegradedOpen
+	(*SessionDegradedClosed)(nil),                         // 93: conversation.v1.SessionDegradedClosed
+	(*SessionKilled)(nil),                                 // 94: conversation.v1.SessionKilled
+	(*SessionKilledIdle)(nil),                             // 95: conversation.v1.SessionKilledIdle
+	(*SessionKilledForced)(nil),                           // 96: conversation.v1.SessionKilledForced
+	(*SessionLive)(nil),                                   // 97: conversation.v1.SessionLive
+	(*SessionContextUsage)(nil),                           // 98: conversation.v1.SessionContextUsage
+	(*SessionContextCategory)(nil),                        // 99: conversation.v1.SessionContextCategory
+	(*SessionContextMemoryFile)(nil),                      // 100: conversation.v1.SessionContextMemoryFile
+	(*SessionContextMcpTool)(nil),                         // 101: conversation.v1.SessionContextMcpTool
+	(*SessionContextDeferredBuiltinTool)(nil),             // 102: conversation.v1.SessionContextDeferredBuiltinTool
+	(*SessionContextSystemTool)(nil),                      // 103: conversation.v1.SessionContextSystemTool
+	(*SessionContextSystemPromptSection)(nil),             // 104: conversation.v1.SessionContextSystemPromptSection
+	(*SessionContextAgent)(nil),                           // 105: conversation.v1.SessionContextAgent
+	(*SessionContextSlashCommands)(nil),                   // 106: conversation.v1.SessionContextSlashCommands
+	(*SessionContextSkills)(nil),                          // 107: conversation.v1.SessionContextSkills
+	(*SessionContextSkillFrontmatter)(nil),                // 108: conversation.v1.SessionContextSkillFrontmatter
+	(*SessionContextMessageBreakdown)(nil),                // 109: conversation.v1.SessionContextMessageBreakdown
+	(*SessionContextToolCallsByType)(nil),                 // 110: conversation.v1.SessionContextToolCallsByType
+	(*SessionContextAttachmentsByType)(nil),               // 111: conversation.v1.SessionContextAttachmentsByType
+	(*SessionContextApiUsage)(nil),                        // 112: conversation.v1.SessionContextApiUsage
+	(*LockHolderFailure)(nil),                             // 113: conversation.v1.LockHolderFailure
+	(*LockHolderSpawnFailed)(nil),                         // 114: conversation.v1.LockHolderSpawnFailed
+	(*LockHolderExited)(nil),                              // 115: conversation.v1.LockHolderExited
+	(*LockHolderSignaled)(nil),                            // 116: conversation.v1.LockHolderSignaled
+	(*LockHolderMisanswered)(nil),                         // 117: conversation.v1.LockHolderMisanswered
+	(*LockHolderSilent)(nil),                              // 118: conversation.v1.LockHolderSilent
+	(*AgentModel)(nil),                                    // 119: conversation.v1.AgentModel
+	(*AgentPermissionMode)(nil),                           // 120: conversation.v1.AgentPermissionMode
+	(*ModelOption)(nil),                                   // 121: conversation.v1.ModelOption
+	(*TurnId)(nil),                                        // 122: conversation.v1.TurnId
+	(*AgentDetachedWork)(nil),                             // 123: conversation.v1.AgentDetachedWork
+	(*AgentId)(nil),                                       // 124: conversation.v1.AgentId
+	(*AgentPermission)(nil),                               // 125: conversation.v1.AgentPermission
+	(*AgentQuestion)(nil),                                 // 126: conversation.v1.AgentQuestion
+	(*SessionCommandCatalog)(nil),                         // 127: conversation.v1.SessionCommandCatalog
+	(*DetachedWorkId)(nil),                                // 128: conversation.v1.DetachedWorkId
+	(*CompactionId)(nil),                                  // 129: conversation.v1.CompactionId
+	(AgentEffortLevel)(0),                                 // 130: conversation.v1.AgentEffortLevel
 }
 var file_conversation_v1_session_proto_depIdxs = []int32{
 	5,   // 0: conversation.v1.SessionStarted.runtime:type_name -> conversation.v1.SessionRuntime
-	116, // 1: conversation.v1.SessionStarted.effective_model:type_name -> conversation.v1.AgentModel
-	117, // 2: conversation.v1.SessionStarted.permission_mode:type_name -> conversation.v1.AgentPermissionMode
-	118, // 3: conversation.v1.SessionStarted.model_catalog:type_name -> conversation.v1.ModelOption
-	119, // 4: conversation.v1.SessionStarted.turn_in_flight:type_name -> conversation.v1.TurnId
-	119, // 5: conversation.v1.SessionStarted.turns_waiting:type_name -> conversation.v1.TurnId
-	120, // 6: conversation.v1.SessionStarted.live_work:type_name -> conversation.v1.AgentDetachedWork
+	119, // 1: conversation.v1.SessionStarted.effective_model:type_name -> conversation.v1.AgentModel
+	120, // 2: conversation.v1.SessionStarted.permission_mode:type_name -> conversation.v1.AgentPermissionMode
+	121, // 3: conversation.v1.SessionStarted.model_catalog:type_name -> conversation.v1.ModelOption
+	122, // 4: conversation.v1.SessionStarted.turn_in_flight:type_name -> conversation.v1.TurnId
+	122, // 5: conversation.v1.SessionStarted.turns_waiting:type_name -> conversation.v1.TurnId
+	123, // 6: conversation.v1.SessionStarted.live_work:type_name -> conversation.v1.AgentDetachedWork
 	4,   // 7: conversation.v1.SessionStarted.open_asks:type_name -> conversation.v1.SessionOpenAsk
-	63,  // 8: conversation.v1.SessionStarted.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	121, // 9: conversation.v1.SessionStarted.main_agent:type_name -> conversation.v1.AgentId
+	66,  // 8: conversation.v1.SessionStarted.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	124, // 9: conversation.v1.SessionStarted.main_agent:type_name -> conversation.v1.AgentId
 	2,   // 10: conversation.v1.SessionStarted.contract:type_name -> conversation.v1.SessionContract
-	121, // 11: conversation.v1.SessionOpenAsk.agent:type_name -> conversation.v1.AgentId
-	122, // 12: conversation.v1.SessionOpenAsk.permission:type_name -> conversation.v1.AgentPermission
-	123, // 13: conversation.v1.SessionOpenAsk.question:type_name -> conversation.v1.AgentQuestion
-	116, // 14: conversation.v1.SessionCold.requested_model:type_name -> conversation.v1.AgentModel
+	124, // 11: conversation.v1.SessionOpenAsk.agent:type_name -> conversation.v1.AgentId
+	125, // 12: conversation.v1.SessionOpenAsk.permission:type_name -> conversation.v1.AgentPermission
+	126, // 13: conversation.v1.SessionOpenAsk.question:type_name -> conversation.v1.AgentQuestion
+	119, // 14: conversation.v1.SessionCold.requested_model:type_name -> conversation.v1.AgentModel
 	7,   // 15: conversation.v1.SessionCold.lapsed:type_name -> conversation.v1.SessionColdLapsed
 	8,   // 16: conversation.v1.SessionCold.model_switch:type_name -> conversation.v1.SessionColdModelSwitch
 	10,  // 17: conversation.v1.SessionColdRemediation.pay:type_name -> conversation.v1.SessionColdPay
 	11,  // 18: conversation.v1.SessionColdRemediation.clear:type_name -> conversation.v1.SessionColdClear
 	12,  // 19: conversation.v1.SessionColdRemediation.compact:type_name -> conversation.v1.SessionColdCompact
-	116, // 20: conversation.v1.SessionColdCompact.model:type_name -> conversation.v1.AgentModel
+	119, // 20: conversation.v1.SessionColdCompact.model:type_name -> conversation.v1.AgentModel
 	0,   // 21: conversation.v1.SessionColdCompact.scope:type_name -> conversation.v1.SessionCompactScope
-	57,  // 22: conversation.v1.SessionUpdate.identity_rotated:type_name -> conversation.v1.SessionIdentityRotated
-	58,  // 23: conversation.v1.SessionUpdate.query_died:type_name -> conversation.v1.SessionQueryDied
-	66,  // 24: conversation.v1.SessionUpdate.model_changed:type_name -> conversation.v1.SessionModelChanged
-	68,  // 25: conversation.v1.SessionUpdate.fast_mode:type_name -> conversation.v1.SessionFastMode
-	72,  // 26: conversation.v1.SessionUpdate.mcp_server:type_name -> conversation.v1.SessionMcpServer
-	61,  // 27: conversation.v1.SessionUpdate.permission_mode_changed:type_name -> conversation.v1.SessionPermissionModeChanged
-	39,  // 28: conversation.v1.SessionUpdate.rate_limit_status:type_name -> conversation.v1.SessionRateLimitStatus
-	78,  // 29: conversation.v1.SessionUpdate.diagnostics:type_name -> conversation.v1.SessionDiagnostics
-	95,  // 30: conversation.v1.SessionUpdate.context_usage:type_name -> conversation.v1.SessionContextUsage
-	38,  // 31: conversation.v1.SessionUpdate.compacting:type_name -> conversation.v1.SessionCompacting
-	37,  // 32: conversation.v1.SessionUpdate.title:type_name -> conversation.v1.SessionTitle
-	35,  // 33: conversation.v1.SessionUpdate.compaction_progress:type_name -> conversation.v1.SessionCompactionProgress
-	29,  // 34: conversation.v1.SessionUpdate.network_resume_waits:type_name -> conversation.v1.SessionNetworkResumeWaits
-	31,  // 35: conversation.v1.SessionUpdate.network_resume_outcome:type_name -> conversation.v1.SessionNetworkResumeOutcome
-	67,  // 36: conversation.v1.SessionUpdate.effort_changed:type_name -> conversation.v1.SessionEffortChanged
-	62,  // 37: conversation.v1.SessionUpdate.live_work:type_name -> conversation.v1.SessionLiveWork
-	124, // 38: conversation.v1.SessionUpdate.command_catalog:type_name -> conversation.v1.SessionCommandCatalog
-	25,  // 39: conversation.v1.SessionUpdate.cache_lapse:type_name -> conversation.v1.SessionCacheLapse
-	21,  // 40: conversation.v1.SessionUpdate.rollback_settled:type_name -> conversation.v1.SessionRollbackSettled
-	16,  // 41: conversation.v1.SessionUpdate.vendor_error_retry:type_name -> conversation.v1.SessionVendorErrorRetry
-	15,  // 42: conversation.v1.SessionUpdate.skills_changed:type_name -> conversation.v1.SessionSkillsChanged
-	14,  // 43: conversation.v1.SessionUpdate.join_withdrawn:type_name -> conversation.v1.SessionJoinWithdrawn
-	63,  // 44: conversation.v1.SessionUpdate.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	51,  // 45: conversation.v1.SessionUpdate.plan_usage:type_name -> conversation.v1.SessionPlanUsage
-	28,  // 46: conversation.v1.SessionUpdate.keepalive_failed:type_name -> conversation.v1.SessionKeepaliveFailed
-	119, // 47: conversation.v1.SessionJoinWithdrawn.turn:type_name -> conversation.v1.TurnId
-	119, // 48: conversation.v1.SessionJoinWithdrawn.into:type_name -> conversation.v1.TurnId
-	19,  // 49: conversation.v1.SessionVendorErrorRetry.scheduled:type_name -> conversation.v1.SessionVendorErrorRetryScheduled
-	18,  // 50: conversation.v1.SessionVendorErrorRetry.attempting:type_name -> conversation.v1.SessionVendorErrorRetryAttempting
-	20,  // 51: conversation.v1.SessionVendorErrorRetry.awaiting_network:type_name -> conversation.v1.SessionVendorErrorRetryAwaitingNetwork
-	17,  // 52: conversation.v1.SessionVendorErrorRetry.abandoned:type_name -> conversation.v1.SessionVendorErrorRetryAbandoned
-	119, // 53: conversation.v1.SessionVendorErrorRetryAbandoned.failed_turn:type_name -> conversation.v1.TurnId
-	119, // 54: conversation.v1.SessionRollbackSettled.dropped_turns:type_name -> conversation.v1.TurnId
-	22,  // 55: conversation.v1.SessionRollbackSettled.resumed_at_cut:type_name -> conversation.v1.SessionRollbackResumedAtCut
-	23,  // 56: conversation.v1.SessionRollbackSettled.refused:type_name -> conversation.v1.SessionRollbackRefused
-	24,  // 57: conversation.v1.SessionRollbackSettled.failed:type_name -> conversation.v1.SessionRollbackFailed
-	26,  // 58: conversation.v1.SessionCacheLapse.gated:type_name -> conversation.v1.SessionCacheLapseGated
-	27,  // 59: conversation.v1.SessionCacheLapse.ungated:type_name -> conversation.v1.SessionCacheLapseUngated
-	30,  // 60: conversation.v1.SessionNetworkResumeWaits.waits:type_name -> conversation.v1.SessionNetworkResumeWait
-	125, // 61: conversation.v1.SessionNetworkResumeWait.work:type_name -> conversation.v1.DetachedWorkId
-	125, // 62: conversation.v1.SessionNetworkResumeOutcome.work:type_name -> conversation.v1.DetachedWorkId
-	32,  // 63: conversation.v1.SessionNetworkResumeOutcome.resumed:type_name -> conversation.v1.SessionNetworkResumeResumed
-	33,  // 64: conversation.v1.SessionNetworkResumeOutcome.gave_up:type_name -> conversation.v1.SessionNetworkResumeGaveUp
-	34,  // 65: conversation.v1.SessionNetworkResumeOutcome.abandoned:type_name -> conversation.v1.SessionNetworkResumeAbandoned
-	1,   // 66: conversation.v1.SessionCompactionProgress.phase:type_name -> conversation.v1.SessionCompactionPhase
-	36,  // 67: conversation.v1.SessionCompactionProgress.spend:type_name -> conversation.v1.SessionCompactionSpend
-	116, // 68: conversation.v1.SessionCompactionSpend.model:type_name -> conversation.v1.AgentModel
-	126, // 69: conversation.v1.SessionCompacting.compaction:type_name -> conversation.v1.CompactionId
-	40,  // 70: conversation.v1.SessionRateLimitStatus.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
-	41,  // 71: conversation.v1.SessionRateLimitStatus.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
-	42,  // 72: conversation.v1.SessionRateLimitStatus.rejected:type_name -> conversation.v1.SessionRateLimitRejected
-	43,  // 73: conversation.v1.SessionRateLimitStatus.rate_limit_type:type_name -> conversation.v1.SessionRateLimitType
-	50,  // 74: conversation.v1.SessionRateLimitStatus.overage:type_name -> conversation.v1.SessionRateLimitOverage
-	44,  // 75: conversation.v1.SessionRateLimitType.five_hour:type_name -> conversation.v1.SessionRateLimitWindowFiveHour
-	45,  // 76: conversation.v1.SessionRateLimitType.seven_day:type_name -> conversation.v1.SessionRateLimitWindowSevenDay
-	46,  // 77: conversation.v1.SessionRateLimitType.seven_day_opus:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOpus
-	47,  // 78: conversation.v1.SessionRateLimitType.seven_day_sonnet:type_name -> conversation.v1.SessionRateLimitWindowSevenDaySonnet
-	48,  // 79: conversation.v1.SessionRateLimitType.seven_day_overage_included:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
-	49,  // 80: conversation.v1.SessionRateLimitType.overage:type_name -> conversation.v1.SessionRateLimitWindowOverage
-	40,  // 81: conversation.v1.SessionRateLimitOverage.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
-	41,  // 82: conversation.v1.SessionRateLimitOverage.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
-	42,  // 83: conversation.v1.SessionRateLimitOverage.rejected:type_name -> conversation.v1.SessionRateLimitRejected
-	56,  // 84: conversation.v1.SessionPlanUsage.seven_day:type_name -> conversation.v1.SessionPlanUsageWindow
-	56,  // 85: conversation.v1.SessionPlanUsage.seven_day_opus:type_name -> conversation.v1.SessionPlanUsageWindow
-	56,  // 86: conversation.v1.SessionPlanUsage.seven_day_sonnet:type_name -> conversation.v1.SessionPlanUsageWindow
-	52,  // 87: conversation.v1.SessionPlanUsage.monthly_spend:type_name -> conversation.v1.SessionPlanUsageMonthlySpend
-	55,  // 88: conversation.v1.SessionPlanUsageMonthlySpend.spent:type_name -> conversation.v1.SessionMoney
-	53,  // 89: conversation.v1.SessionPlanUsageMonthlySpend.capped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendCapped
-	54,  // 90: conversation.v1.SessionPlanUsageMonthlySpend.uncapped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendUncapped
-	55,  // 91: conversation.v1.SessionPlanUsageMonthlySpendCapped.limit:type_name -> conversation.v1.SessionMoney
-	59,  // 92: conversation.v1.SessionQueryDied.unexpected_eof:type_name -> conversation.v1.SessionQueryUnexpectedEof
-	60,  // 93: conversation.v1.SessionQueryDied.iterator_failure:type_name -> conversation.v1.SessionQueryIteratorFailure
-	117, // 94: conversation.v1.SessionPermissionModeChanged.permission_mode:type_name -> conversation.v1.AgentPermissionMode
-	125, // 95: conversation.v1.SessionLiveWork.live_work:type_name -> conversation.v1.DetachedWorkId
-	64,  // 96: conversation.v1.SessionVendorActivity.idle:type_name -> conversation.v1.SessionVendorActivityIdle
-	65,  // 97: conversation.v1.SessionVendorActivity.busy:type_name -> conversation.v1.SessionVendorActivityBusy
-	116, // 98: conversation.v1.SessionModelChanged.effective_model:type_name -> conversation.v1.AgentModel
-	127, // 99: conversation.v1.SessionEffortChanged.effective_effort:type_name -> conversation.v1.AgentEffortLevel
-	70,  // 100: conversation.v1.SessionFastMode.on:type_name -> conversation.v1.SessionFastModeOn
-	71,  // 101: conversation.v1.SessionFastMode.off:type_name -> conversation.v1.SessionFastModeOff
-	69,  // 102: conversation.v1.SessionFastMode.cooldown:type_name -> conversation.v1.SessionFastModeCooldown
-	76,  // 103: conversation.v1.SessionMcpServer.connected:type_name -> conversation.v1.SessionMcpServerConnected
-	77,  // 104: conversation.v1.SessionMcpServer.failed:type_name -> conversation.v1.SessionMcpServerFailed
-	73,  // 105: conversation.v1.SessionMcpServer.needs_auth:type_name -> conversation.v1.SessionMcpServerNeedsAuth
-	74,  // 106: conversation.v1.SessionMcpServer.pending:type_name -> conversation.v1.SessionMcpServerPending
-	75,  // 107: conversation.v1.SessionMcpServer.disabled:type_name -> conversation.v1.SessionMcpServerDisabled
-	79,  // 108: conversation.v1.SessionDiagnostics.healthy:type_name -> conversation.v1.SessionHealthy
-	80,  // 109: conversation.v1.SessionDiagnostics.unhealthy:type_name -> conversation.v1.SessionUnhealthy
-	88,  // 110: conversation.v1.SessionDiagnostics.degraded_windows:type_name -> conversation.v1.SessionDegradedWindow
-	81,  // 111: conversation.v1.SessionUnhealthy.faults:type_name -> conversation.v1.SessionFault
-	82,  // 112: conversation.v1.SessionFault.store_unreachable:type_name -> conversation.v1.SessionFaultStoreUnreachable
-	83,  // 113: conversation.v1.SessionFault.converter_defect:type_name -> conversation.v1.SessionFaultConverterDefect
-	84,  // 114: conversation.v1.SessionFault.log_sink_poisoned:type_name -> conversation.v1.SessionFaultLogSinkPoisoned
-	85,  // 115: conversation.v1.SessionFault.keepalive_failed:type_name -> conversation.v1.SessionFaultKeepaliveFailed
-	86,  // 116: conversation.v1.SessionFault.vendor_query_failed:type_name -> conversation.v1.SessionFaultVendorQueryFailed
-	87,  // 117: conversation.v1.SessionFault.network_unreachable:type_name -> conversation.v1.SessionFaultNetworkUnreachable
-	89,  // 118: conversation.v1.SessionDegradedWindow.open:type_name -> conversation.v1.SessionDegradedOpen
-	90,  // 119: conversation.v1.SessionDegradedWindow.closed:type_name -> conversation.v1.SessionDegradedClosed
-	92,  // 120: conversation.v1.SessionKilled.idle:type_name -> conversation.v1.SessionKilledIdle
-	93,  // 121: conversation.v1.SessionKilled.forced:type_name -> conversation.v1.SessionKilledForced
-	119, // 122: conversation.v1.SessionKilledForced.interrupted_turn:type_name -> conversation.v1.TurnId
-	125, // 123: conversation.v1.SessionKilledForced.stopped_work:type_name -> conversation.v1.DetachedWorkId
-	119, // 124: conversation.v1.SessionLive.turn_in_flight:type_name -> conversation.v1.TurnId
-	125, // 125: conversation.v1.SessionLive.live_work:type_name -> conversation.v1.DetachedWorkId
-	63,  // 126: conversation.v1.SessionLive.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
-	96,  // 127: conversation.v1.SessionContextUsage.categories:type_name -> conversation.v1.SessionContextCategory
-	97,  // 128: conversation.v1.SessionContextUsage.memory_files:type_name -> conversation.v1.SessionContextMemoryFile
-	98,  // 129: conversation.v1.SessionContextUsage.mcp_tools:type_name -> conversation.v1.SessionContextMcpTool
-	99,  // 130: conversation.v1.SessionContextUsage.deferred_builtin_tools:type_name -> conversation.v1.SessionContextDeferredBuiltinTool
-	100, // 131: conversation.v1.SessionContextUsage.system_tools:type_name -> conversation.v1.SessionContextSystemTool
-	101, // 132: conversation.v1.SessionContextUsage.system_prompt_sections:type_name -> conversation.v1.SessionContextSystemPromptSection
-	102, // 133: conversation.v1.SessionContextUsage.agents:type_name -> conversation.v1.SessionContextAgent
-	103, // 134: conversation.v1.SessionContextUsage.slash_commands:type_name -> conversation.v1.SessionContextSlashCommands
-	104, // 135: conversation.v1.SessionContextUsage.skills:type_name -> conversation.v1.SessionContextSkills
-	106, // 136: conversation.v1.SessionContextUsage.message_breakdown:type_name -> conversation.v1.SessionContextMessageBreakdown
-	109, // 137: conversation.v1.SessionContextUsage.api_usage:type_name -> conversation.v1.SessionContextApiUsage
-	105, // 138: conversation.v1.SessionContextSkills.skill_frontmatter:type_name -> conversation.v1.SessionContextSkillFrontmatter
-	107, // 139: conversation.v1.SessionContextMessageBreakdown.tool_calls_by_type:type_name -> conversation.v1.SessionContextToolCallsByType
-	108, // 140: conversation.v1.SessionContextMessageBreakdown.attachments_by_type:type_name -> conversation.v1.SessionContextAttachmentsByType
-	111, // 141: conversation.v1.LockHolderFailure.spawn_failed:type_name -> conversation.v1.LockHolderSpawnFailed
-	112, // 142: conversation.v1.LockHolderFailure.exited:type_name -> conversation.v1.LockHolderExited
-	113, // 143: conversation.v1.LockHolderFailure.signaled:type_name -> conversation.v1.LockHolderSignaled
-	114, // 144: conversation.v1.LockHolderFailure.misanswered:type_name -> conversation.v1.LockHolderMisanswered
-	115, // 145: conversation.v1.LockHolderFailure.silent:type_name -> conversation.v1.LockHolderSilent
-	146, // [146:146] is the sub-list for method output_type
-	146, // [146:146] is the sub-list for method input_type
-	146, // [146:146] is the sub-list for extension type_name
-	146, // [146:146] is the sub-list for extension extendee
-	0,   // [0:146] is the sub-list for field type_name
+	60,  // 22: conversation.v1.SessionUpdate.identity_rotated:type_name -> conversation.v1.SessionIdentityRotated
+	61,  // 23: conversation.v1.SessionUpdate.query_died:type_name -> conversation.v1.SessionQueryDied
+	69,  // 24: conversation.v1.SessionUpdate.model_changed:type_name -> conversation.v1.SessionModelChanged
+	71,  // 25: conversation.v1.SessionUpdate.fast_mode:type_name -> conversation.v1.SessionFastMode
+	75,  // 26: conversation.v1.SessionUpdate.mcp_server:type_name -> conversation.v1.SessionMcpServer
+	64,  // 27: conversation.v1.SessionUpdate.permission_mode_changed:type_name -> conversation.v1.SessionPermissionModeChanged
+	42,  // 28: conversation.v1.SessionUpdate.rate_limit_status:type_name -> conversation.v1.SessionRateLimitStatus
+	81,  // 29: conversation.v1.SessionUpdate.diagnostics:type_name -> conversation.v1.SessionDiagnostics
+	98,  // 30: conversation.v1.SessionUpdate.context_usage:type_name -> conversation.v1.SessionContextUsage
+	41,  // 31: conversation.v1.SessionUpdate.compacting:type_name -> conversation.v1.SessionCompacting
+	40,  // 32: conversation.v1.SessionUpdate.title:type_name -> conversation.v1.SessionTitle
+	38,  // 33: conversation.v1.SessionUpdate.compaction_progress:type_name -> conversation.v1.SessionCompactionProgress
+	32,  // 34: conversation.v1.SessionUpdate.network_resume_waits:type_name -> conversation.v1.SessionNetworkResumeWaits
+	34,  // 35: conversation.v1.SessionUpdate.network_resume_outcome:type_name -> conversation.v1.SessionNetworkResumeOutcome
+	70,  // 36: conversation.v1.SessionUpdate.effort_changed:type_name -> conversation.v1.SessionEffortChanged
+	65,  // 37: conversation.v1.SessionUpdate.live_work:type_name -> conversation.v1.SessionLiveWork
+	127, // 38: conversation.v1.SessionUpdate.command_catalog:type_name -> conversation.v1.SessionCommandCatalog
+	28,  // 39: conversation.v1.SessionUpdate.cache_lapse:type_name -> conversation.v1.SessionCacheLapse
+	24,  // 40: conversation.v1.SessionUpdate.rollback_settled:type_name -> conversation.v1.SessionRollbackSettled
+	19,  // 41: conversation.v1.SessionUpdate.vendor_error_retry:type_name -> conversation.v1.SessionVendorErrorRetry
+	18,  // 42: conversation.v1.SessionUpdate.skills_changed:type_name -> conversation.v1.SessionSkillsChanged
+	17,  // 43: conversation.v1.SessionUpdate.join_withdrawn:type_name -> conversation.v1.SessionJoinWithdrawn
+	66,  // 44: conversation.v1.SessionUpdate.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	54,  // 45: conversation.v1.SessionUpdate.plan_usage:type_name -> conversation.v1.SessionPlanUsage
+	31,  // 46: conversation.v1.SessionUpdate.keepalive_failed:type_name -> conversation.v1.SessionKeepaliveFailed
+	14,  // 47: conversation.v1.SessionUpdate.response_wait:type_name -> conversation.v1.SessionResponseWait
+	122, // 48: conversation.v1.SessionResponseWait.turn:type_name -> conversation.v1.TurnId
+	15,  // 49: conversation.v1.SessionResponseWait.awaiting:type_name -> conversation.v1.SessionResponseWaitAwaiting
+	16,  // 50: conversation.v1.SessionResponseWait.answered:type_name -> conversation.v1.SessionResponseWaitAnswered
+	122, // 51: conversation.v1.SessionJoinWithdrawn.turn:type_name -> conversation.v1.TurnId
+	122, // 52: conversation.v1.SessionJoinWithdrawn.into:type_name -> conversation.v1.TurnId
+	22,  // 53: conversation.v1.SessionVendorErrorRetry.scheduled:type_name -> conversation.v1.SessionVendorErrorRetryScheduled
+	21,  // 54: conversation.v1.SessionVendorErrorRetry.attempting:type_name -> conversation.v1.SessionVendorErrorRetryAttempting
+	23,  // 55: conversation.v1.SessionVendorErrorRetry.awaiting_network:type_name -> conversation.v1.SessionVendorErrorRetryAwaitingNetwork
+	20,  // 56: conversation.v1.SessionVendorErrorRetry.abandoned:type_name -> conversation.v1.SessionVendorErrorRetryAbandoned
+	122, // 57: conversation.v1.SessionVendorErrorRetryAbandoned.failed_turn:type_name -> conversation.v1.TurnId
+	122, // 58: conversation.v1.SessionRollbackSettled.dropped_turns:type_name -> conversation.v1.TurnId
+	25,  // 59: conversation.v1.SessionRollbackSettled.resumed_at_cut:type_name -> conversation.v1.SessionRollbackResumedAtCut
+	26,  // 60: conversation.v1.SessionRollbackSettled.refused:type_name -> conversation.v1.SessionRollbackRefused
+	27,  // 61: conversation.v1.SessionRollbackSettled.failed:type_name -> conversation.v1.SessionRollbackFailed
+	29,  // 62: conversation.v1.SessionCacheLapse.gated:type_name -> conversation.v1.SessionCacheLapseGated
+	30,  // 63: conversation.v1.SessionCacheLapse.ungated:type_name -> conversation.v1.SessionCacheLapseUngated
+	33,  // 64: conversation.v1.SessionNetworkResumeWaits.waits:type_name -> conversation.v1.SessionNetworkResumeWait
+	128, // 65: conversation.v1.SessionNetworkResumeWait.work:type_name -> conversation.v1.DetachedWorkId
+	128, // 66: conversation.v1.SessionNetworkResumeOutcome.work:type_name -> conversation.v1.DetachedWorkId
+	35,  // 67: conversation.v1.SessionNetworkResumeOutcome.resumed:type_name -> conversation.v1.SessionNetworkResumeResumed
+	36,  // 68: conversation.v1.SessionNetworkResumeOutcome.gave_up:type_name -> conversation.v1.SessionNetworkResumeGaveUp
+	37,  // 69: conversation.v1.SessionNetworkResumeOutcome.abandoned:type_name -> conversation.v1.SessionNetworkResumeAbandoned
+	1,   // 70: conversation.v1.SessionCompactionProgress.phase:type_name -> conversation.v1.SessionCompactionPhase
+	39,  // 71: conversation.v1.SessionCompactionProgress.spend:type_name -> conversation.v1.SessionCompactionSpend
+	119, // 72: conversation.v1.SessionCompactionSpend.model:type_name -> conversation.v1.AgentModel
+	129, // 73: conversation.v1.SessionCompacting.compaction:type_name -> conversation.v1.CompactionId
+	43,  // 74: conversation.v1.SessionRateLimitStatus.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
+	44,  // 75: conversation.v1.SessionRateLimitStatus.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
+	45,  // 76: conversation.v1.SessionRateLimitStatus.rejected:type_name -> conversation.v1.SessionRateLimitRejected
+	46,  // 77: conversation.v1.SessionRateLimitStatus.rate_limit_type:type_name -> conversation.v1.SessionRateLimitType
+	53,  // 78: conversation.v1.SessionRateLimitStatus.overage:type_name -> conversation.v1.SessionRateLimitOverage
+	47,  // 79: conversation.v1.SessionRateLimitType.five_hour:type_name -> conversation.v1.SessionRateLimitWindowFiveHour
+	48,  // 80: conversation.v1.SessionRateLimitType.seven_day:type_name -> conversation.v1.SessionRateLimitWindowSevenDay
+	49,  // 81: conversation.v1.SessionRateLimitType.seven_day_opus:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOpus
+	50,  // 82: conversation.v1.SessionRateLimitType.seven_day_sonnet:type_name -> conversation.v1.SessionRateLimitWindowSevenDaySonnet
+	51,  // 83: conversation.v1.SessionRateLimitType.seven_day_overage_included:type_name -> conversation.v1.SessionRateLimitWindowSevenDayOverageIncluded
+	52,  // 84: conversation.v1.SessionRateLimitType.overage:type_name -> conversation.v1.SessionRateLimitWindowOverage
+	43,  // 85: conversation.v1.SessionRateLimitOverage.allowed:type_name -> conversation.v1.SessionRateLimitAllowed
+	44,  // 86: conversation.v1.SessionRateLimitOverage.allowed_warning:type_name -> conversation.v1.SessionRateLimitAllowedWarning
+	45,  // 87: conversation.v1.SessionRateLimitOverage.rejected:type_name -> conversation.v1.SessionRateLimitRejected
+	59,  // 88: conversation.v1.SessionPlanUsage.seven_day:type_name -> conversation.v1.SessionPlanUsageWindow
+	59,  // 89: conversation.v1.SessionPlanUsage.seven_day_opus:type_name -> conversation.v1.SessionPlanUsageWindow
+	59,  // 90: conversation.v1.SessionPlanUsage.seven_day_sonnet:type_name -> conversation.v1.SessionPlanUsageWindow
+	55,  // 91: conversation.v1.SessionPlanUsage.monthly_spend:type_name -> conversation.v1.SessionPlanUsageMonthlySpend
+	58,  // 92: conversation.v1.SessionPlanUsageMonthlySpend.spent:type_name -> conversation.v1.SessionMoney
+	56,  // 93: conversation.v1.SessionPlanUsageMonthlySpend.capped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendCapped
+	57,  // 94: conversation.v1.SessionPlanUsageMonthlySpend.uncapped:type_name -> conversation.v1.SessionPlanUsageMonthlySpendUncapped
+	58,  // 95: conversation.v1.SessionPlanUsageMonthlySpendCapped.limit:type_name -> conversation.v1.SessionMoney
+	62,  // 96: conversation.v1.SessionQueryDied.unexpected_eof:type_name -> conversation.v1.SessionQueryUnexpectedEof
+	63,  // 97: conversation.v1.SessionQueryDied.iterator_failure:type_name -> conversation.v1.SessionQueryIteratorFailure
+	120, // 98: conversation.v1.SessionPermissionModeChanged.permission_mode:type_name -> conversation.v1.AgentPermissionMode
+	128, // 99: conversation.v1.SessionLiveWork.live_work:type_name -> conversation.v1.DetachedWorkId
+	67,  // 100: conversation.v1.SessionVendorActivity.idle:type_name -> conversation.v1.SessionVendorActivityIdle
+	68,  // 101: conversation.v1.SessionVendorActivity.busy:type_name -> conversation.v1.SessionVendorActivityBusy
+	119, // 102: conversation.v1.SessionModelChanged.effective_model:type_name -> conversation.v1.AgentModel
+	130, // 103: conversation.v1.SessionEffortChanged.effective_effort:type_name -> conversation.v1.AgentEffortLevel
+	73,  // 104: conversation.v1.SessionFastMode.on:type_name -> conversation.v1.SessionFastModeOn
+	74,  // 105: conversation.v1.SessionFastMode.off:type_name -> conversation.v1.SessionFastModeOff
+	72,  // 106: conversation.v1.SessionFastMode.cooldown:type_name -> conversation.v1.SessionFastModeCooldown
+	79,  // 107: conversation.v1.SessionMcpServer.connected:type_name -> conversation.v1.SessionMcpServerConnected
+	80,  // 108: conversation.v1.SessionMcpServer.failed:type_name -> conversation.v1.SessionMcpServerFailed
+	76,  // 109: conversation.v1.SessionMcpServer.needs_auth:type_name -> conversation.v1.SessionMcpServerNeedsAuth
+	77,  // 110: conversation.v1.SessionMcpServer.pending:type_name -> conversation.v1.SessionMcpServerPending
+	78,  // 111: conversation.v1.SessionMcpServer.disabled:type_name -> conversation.v1.SessionMcpServerDisabled
+	82,  // 112: conversation.v1.SessionDiagnostics.healthy:type_name -> conversation.v1.SessionHealthy
+	83,  // 113: conversation.v1.SessionDiagnostics.unhealthy:type_name -> conversation.v1.SessionUnhealthy
+	91,  // 114: conversation.v1.SessionDiagnostics.degraded_windows:type_name -> conversation.v1.SessionDegradedWindow
+	84,  // 115: conversation.v1.SessionUnhealthy.faults:type_name -> conversation.v1.SessionFault
+	85,  // 116: conversation.v1.SessionFault.store_unreachable:type_name -> conversation.v1.SessionFaultStoreUnreachable
+	86,  // 117: conversation.v1.SessionFault.converter_defect:type_name -> conversation.v1.SessionFaultConverterDefect
+	87,  // 118: conversation.v1.SessionFault.log_sink_poisoned:type_name -> conversation.v1.SessionFaultLogSinkPoisoned
+	88,  // 119: conversation.v1.SessionFault.keepalive_failed:type_name -> conversation.v1.SessionFaultKeepaliveFailed
+	89,  // 120: conversation.v1.SessionFault.vendor_query_failed:type_name -> conversation.v1.SessionFaultVendorQueryFailed
+	90,  // 121: conversation.v1.SessionFault.network_unreachable:type_name -> conversation.v1.SessionFaultNetworkUnreachable
+	92,  // 122: conversation.v1.SessionDegradedWindow.open:type_name -> conversation.v1.SessionDegradedOpen
+	93,  // 123: conversation.v1.SessionDegradedWindow.closed:type_name -> conversation.v1.SessionDegradedClosed
+	95,  // 124: conversation.v1.SessionKilled.idle:type_name -> conversation.v1.SessionKilledIdle
+	96,  // 125: conversation.v1.SessionKilled.forced:type_name -> conversation.v1.SessionKilledForced
+	122, // 126: conversation.v1.SessionKilledForced.interrupted_turn:type_name -> conversation.v1.TurnId
+	128, // 127: conversation.v1.SessionKilledForced.stopped_work:type_name -> conversation.v1.DetachedWorkId
+	122, // 128: conversation.v1.SessionLive.turn_in_flight:type_name -> conversation.v1.TurnId
+	128, // 129: conversation.v1.SessionLive.live_work:type_name -> conversation.v1.DetachedWorkId
+	66,  // 130: conversation.v1.SessionLive.vendor_activity:type_name -> conversation.v1.SessionVendorActivity
+	99,  // 131: conversation.v1.SessionContextUsage.categories:type_name -> conversation.v1.SessionContextCategory
+	100, // 132: conversation.v1.SessionContextUsage.memory_files:type_name -> conversation.v1.SessionContextMemoryFile
+	101, // 133: conversation.v1.SessionContextUsage.mcp_tools:type_name -> conversation.v1.SessionContextMcpTool
+	102, // 134: conversation.v1.SessionContextUsage.deferred_builtin_tools:type_name -> conversation.v1.SessionContextDeferredBuiltinTool
+	103, // 135: conversation.v1.SessionContextUsage.system_tools:type_name -> conversation.v1.SessionContextSystemTool
+	104, // 136: conversation.v1.SessionContextUsage.system_prompt_sections:type_name -> conversation.v1.SessionContextSystemPromptSection
+	105, // 137: conversation.v1.SessionContextUsage.agents:type_name -> conversation.v1.SessionContextAgent
+	106, // 138: conversation.v1.SessionContextUsage.slash_commands:type_name -> conversation.v1.SessionContextSlashCommands
+	107, // 139: conversation.v1.SessionContextUsage.skills:type_name -> conversation.v1.SessionContextSkills
+	109, // 140: conversation.v1.SessionContextUsage.message_breakdown:type_name -> conversation.v1.SessionContextMessageBreakdown
+	112, // 141: conversation.v1.SessionContextUsage.api_usage:type_name -> conversation.v1.SessionContextApiUsage
+	108, // 142: conversation.v1.SessionContextSkills.skill_frontmatter:type_name -> conversation.v1.SessionContextSkillFrontmatter
+	110, // 143: conversation.v1.SessionContextMessageBreakdown.tool_calls_by_type:type_name -> conversation.v1.SessionContextToolCallsByType
+	111, // 144: conversation.v1.SessionContextMessageBreakdown.attachments_by_type:type_name -> conversation.v1.SessionContextAttachmentsByType
+	114, // 145: conversation.v1.LockHolderFailure.spawn_failed:type_name -> conversation.v1.LockHolderSpawnFailed
+	115, // 146: conversation.v1.LockHolderFailure.exited:type_name -> conversation.v1.LockHolderExited
+	116, // 147: conversation.v1.LockHolderFailure.signaled:type_name -> conversation.v1.LockHolderSignaled
+	117, // 148: conversation.v1.LockHolderFailure.misanswered:type_name -> conversation.v1.LockHolderMisanswered
+	118, // 149: conversation.v1.LockHolderFailure.silent:type_name -> conversation.v1.LockHolderSilent
+	150, // [150:150] is the sub-list for method output_type
+	150, // [150:150] is the sub-list for method input_type
+	150, // [150:150] is the sub-list for extension type_name
+	150, // [150:150] is the sub-list for extension extendee
+	0,   // [0:150] is the sub-list for field type_name
 }
 
 func init() { file_conversation_v1_session_proto_init() }
@@ -9099,35 +9348,40 @@ func file_conversation_v1_session_proto_init() {
 		(*SessionUpdate_VendorActivity)(nil),
 		(*SessionUpdate_PlanUsage)(nil),
 		(*SessionUpdate_KeepaliveFailed)(nil),
+		(*SessionUpdate_ResponseWait)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[13].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[11].OneofWrappers = []any{
+		(*SessionResponseWait_Awaiting)(nil),
+		(*SessionResponseWait_Answered)(nil),
+	}
+	file_conversation_v1_session_proto_msgTypes[16].OneofWrappers = []any{
 		(*SessionVendorErrorRetry_Scheduled)(nil),
 		(*SessionVendorErrorRetry_Attempting)(nil),
 		(*SessionVendorErrorRetry_AwaitingNetwork)(nil),
 		(*SessionVendorErrorRetry_Abandoned)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[18].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[21].OneofWrappers = []any{
 		(*SessionRollbackSettled_ResumedAtCut)(nil),
 		(*SessionRollbackSettled_Refused)(nil),
 		(*SessionRollbackSettled_Failed)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[22].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[25].OneofWrappers = []any{
 		(*SessionCacheLapse_Gated)(nil),
 		(*SessionCacheLapse_Ungated)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[28].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[31].OneofWrappers = []any{
 		(*SessionNetworkResumeOutcome_Resumed)(nil),
 		(*SessionNetworkResumeOutcome_GaveUp)(nil),
 		(*SessionNetworkResumeOutcome_Abandoned)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[32].OneofWrappers = []any{}
 	file_conversation_v1_session_proto_msgTypes[35].OneofWrappers = []any{}
-	file_conversation_v1_session_proto_msgTypes[36].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[38].OneofWrappers = []any{}
+	file_conversation_v1_session_proto_msgTypes[39].OneofWrappers = []any{
 		(*SessionRateLimitStatus_Allowed)(nil),
 		(*SessionRateLimitStatus_AllowedWarning)(nil),
 		(*SessionRateLimitStatus_Rejected)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[40].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[43].OneofWrappers = []any{
 		(*SessionRateLimitType_FiveHour)(nil),
 		(*SessionRateLimitType_SevenDay)(nil),
 		(*SessionRateLimitType_SevenDayOpus)(nil),
@@ -9135,41 +9389,41 @@ func file_conversation_v1_session_proto_init() {
 		(*SessionRateLimitType_SevenDayOverageIncluded)(nil),
 		(*SessionRateLimitType_Overage)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[47].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[50].OneofWrappers = []any{
 		(*SessionRateLimitOverage_Allowed)(nil),
 		(*SessionRateLimitOverage_AllowedWarning)(nil),
 		(*SessionRateLimitOverage_Rejected)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[48].OneofWrappers = []any{}
-	file_conversation_v1_session_proto_msgTypes[49].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[51].OneofWrappers = []any{}
+	file_conversation_v1_session_proto_msgTypes[52].OneofWrappers = []any{
 		(*SessionPlanUsageMonthlySpend_Capped)(nil),
 		(*SessionPlanUsageMonthlySpend_Uncapped)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[55].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[58].OneofWrappers = []any{
 		(*SessionQueryDied_UnexpectedEof)(nil),
 		(*SessionQueryDied_IteratorFailure)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[60].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[63].OneofWrappers = []any{
 		(*SessionVendorActivity_Idle)(nil),
 		(*SessionVendorActivity_Busy)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[65].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[68].OneofWrappers = []any{
 		(*SessionFastMode_On)(nil),
 		(*SessionFastMode_Off)(nil),
 		(*SessionFastMode_Cooldown)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[69].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[72].OneofWrappers = []any{
 		(*SessionMcpServer_Connected)(nil),
 		(*SessionMcpServer_Failed)(nil),
 		(*SessionMcpServer_NeedsAuth)(nil),
 		(*SessionMcpServer_Pending)(nil),
 		(*SessionMcpServer_Disabled)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[75].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[78].OneofWrappers = []any{
 		(*SessionDiagnostics_Healthy)(nil),
 		(*SessionDiagnostics_Unhealthy)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[78].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[81].OneofWrappers = []any{
 		(*SessionFault_StoreUnreachable)(nil),
 		(*SessionFault_ConverterDefect)(nil),
 		(*SessionFault_LogSinkPoisoned)(nil),
@@ -9177,20 +9431,20 @@ func file_conversation_v1_session_proto_init() {
 		(*SessionFault_VendorQueryFailed)(nil),
 		(*SessionFault_NetworkUnreachable)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[85].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[88].OneofWrappers = []any{
 		(*SessionDegradedWindow_Open)(nil),
 		(*SessionDegradedWindow_Closed)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[88].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[91].OneofWrappers = []any{
 		(*SessionKilled_Idle)(nil),
 		(*SessionKilled_Forced)(nil),
 	}
-	file_conversation_v1_session_proto_msgTypes[90].OneofWrappers = []any{}
-	file_conversation_v1_session_proto_msgTypes[91].OneofWrappers = []any{}
-	file_conversation_v1_session_proto_msgTypes[92].OneofWrappers = []any{}
 	file_conversation_v1_session_proto_msgTypes[93].OneofWrappers = []any{}
+	file_conversation_v1_session_proto_msgTypes[94].OneofWrappers = []any{}
 	file_conversation_v1_session_proto_msgTypes[95].OneofWrappers = []any{}
-	file_conversation_v1_session_proto_msgTypes[107].OneofWrappers = []any{
+	file_conversation_v1_session_proto_msgTypes[96].OneofWrappers = []any{}
+	file_conversation_v1_session_proto_msgTypes[98].OneofWrappers = []any{}
+	file_conversation_v1_session_proto_msgTypes[110].OneofWrappers = []any{
 		(*LockHolderFailure_SpawnFailed)(nil),
 		(*LockHolderFailure_Exited)(nil),
 		(*LockHolderFailure_Signaled)(nil),
@@ -9203,7 +9457,7 @@ func file_conversation_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_conversation_v1_session_proto_rawDesc), len(file_conversation_v1_session_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   113,
+			NumMessages:   116,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

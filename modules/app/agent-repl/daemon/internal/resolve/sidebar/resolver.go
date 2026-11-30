@@ -1392,7 +1392,7 @@ func (r *resolver) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, st
 					"a turn already stands; the adopted one is this daemon's own", dlog.Context{"turn_id": string(turn)})
 				return
 			}
-			started := &footer.TurnStarted{Act: footer.ActPrompt}
+			started := &footer.TurnStarted{ID: turn, Act: footer.ActPrompt}
 			if startedAt != nil {
 				started.At = *startedAt
 			}

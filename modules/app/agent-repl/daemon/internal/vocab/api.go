@@ -79,6 +79,11 @@ type RenderColors struct {
 	PausedMergeMark PausedMergeMark
 	// FooterStatus maps each FooterStatus.status arm name to its color.
 	FooterStatus map[string]string
+	// FooterSteps are the footer steps that take a color of their own, keyed
+	// by FooterStatus.status arm then by that arm's substatus arm: every
+	// other step takes its status's FooterStatus color (owner ruling,
+	// 2026-11-30: `working · submitting` and `working · waiting` are grey).
+	FooterSteps map[string]map[string]string
 	// ComposerClosedColors are the footer status colors under which a
 	// composer is CLOSED (owner ruling, 2026-09-28): blue, an unusable
 	// workspace, and purple, a merge holding it. Every other color is a
@@ -130,6 +135,7 @@ type renderColorsJSON struct {
 	OneShotGlyphArms        []string                     `json:"one_shot_glyph_arms"`
 	PausedMergeMark         PausedMergeMark              `json:"paused_merge_mark"`
 	FooterStatus            map[string]string            `json:"footer_status"`
+	FooterSteps             map[string]map[string]string `json:"footer_steps"`
 	ComposerClosedColors    []string                     `json:"composer_closed_colors"`
 	ComposerOpenSubstatuses map[string][]string          `json:"composer_open_substatuses"`
 	TopbarConnectivity      map[string]string            `json:"topbar_connectivity"`
@@ -267,6 +273,19 @@ func (c RenderColors) validate() error {
 		for state, color := range table.rows {
 			if !c.knownColor(color) {
 				return fmt.Errorf("%s[%q] = %q, which is not a color", table.name, state, color)
+			}
+		}
+	}
+	for status, steps := range c.FooterSteps {
+		if _, ok := c.FooterStatus[status]; !ok {
+			return fmt.Errorf("footer_steps[%q] names no footer_status arm", status)
+		}
+		if len(steps) == 0 {
+			return fmt.Errorf("footer_steps[%q] is empty", status)
+		}
+		for step, color := range steps {
+			if !c.knownColor(color) {
+				return fmt.Errorf("footer_steps[%q][%q] = %q, which is not a color", status, step, color)
 			}
 		}
 	}
@@ -492,6 +511,24 @@ func (c RenderColors) AssertComposerOpenSubstatusArms(armsOf func(status string)
 	return nil
 }
 
+// AssertFooterStepArms checks that every step footer_steps colors is a real
+// arm of that footer status's substatus oneof. armsOf answers a footer status
+// arm's substatus arm names (FooterSubstatusArms).
+func (c RenderColors) AssertFooterStepArms(armsOf func(status string) ([]string, error)) error {
+	for status, steps := range c.FooterSteps {
+		arms, err := armsOf(status)
+		if err != nil {
+			return fmt.Errorf("footer_steps[%q]: %w", status, err)
+		}
+		for step := range steps {
+			if !contains(arms, step) {
+				return fmt.Errorf("footer_steps[%q] names %q, which is not a substatus arm of it", status, step)
+			}
+		}
+	}
+	return nil
+}
+
 // AssertMergeGlyphArms checks that every merge arm it is given carries a glyph
 // treatment: color 'none' in roster_status and a glyph name in merge_glyphs.
 // A merge arm landing without a glyph would draw as nothing at all.
@@ -542,6 +579,16 @@ func (c RenderColors) FooterStatusColor(arm string) (string, error) {
 		return "", fmt.Errorf("vocab: footer_status has no row for %q", arm)
 	}
 	return color, nil
+}
+
+// FooterStepColor answers the color the footer strip takes while it draws
+// STEP of status ARM: the step's own footer_steps color when it has one, else
+// the status's. STEP is the substatus arm's proto name, empty for none.
+func (c RenderColors) FooterStepColor(arm, step string) (string, error) {
+	if color, ok := c.FooterSteps[arm][step]; ok {
+		return color, nil
+	}
+	return c.FooterStatusColor(arm)
 }
 
 // TopbarTone answers the topbar tone of one daemon link state.
@@ -639,6 +686,18 @@ func FooterStatusArms() []string {
 		panic(fmt.Sprintf("vocab: FooterStatus.status is unreadable: %v", err))
 	}
 	return arms
+}
+
+// FooterSubstatusArms is every substatus arm of one FooterStatus.status arm,
+// by proto name, read off the generated descriptor: what footer_steps and
+// composer_open_substatuses are asserted against. An arm the footer status
+// does not have, or one with no substatus oneof, is an error.
+func FooterSubstatusArms(status string) ([]string, error) {
+	fd := (&frontendv1.FooterStatus{}).ProtoReflect().Descriptor().Fields().ByName(protoreflect.Name(status))
+	if fd == nil || fd.Message() == nil {
+		return nil, fmt.Errorf("FooterStatus has no %q arm", status)
+	}
+	return OneofArmNames(fd.Message(), "substatus")
 }
 
 // IsMergeArm reports whether a RosterRow.status arm is one of the merge

@@ -270,6 +270,17 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 			w.signalFreenessLocked()
 		}
 
+	case *conversationv1.SessionUpdate_ResponseWait:
+		// WHETHER THE VENDOR HAS ANSWERED THE TURN'S REQUEST is the footer's
+		// alone: it draws an unanswered request as waiting, and the roster's
+		// dot projects the footer's step. The footer holds the statement
+		// whatever turn it names and reads it against the turn in flight, so
+		// no turn edge of this watcher's has to precede it.
+		w.log.Debug("daemon.sessionwatcher.session_update", "session fact routed to the footer", dlog.Context{
+			"arm": sessionArm(update),
+		})
+		w.sinks.Footer.OnSessionUpdate(w.ws, update)
+
 	case *conversationv1.SessionUpdate_JoinWithdrawn:
 		// A PROMPT SENT TO JOIN THE RUNNING TURN WAS GIVEN BACK before the
 		// vendor took it in: its own turn ends unrun, and the lifecycle sink
@@ -382,6 +393,8 @@ func sessionArm(update *conversationv1.SessionUpdate) string {
 		return "plan_usage"
 	case *conversationv1.SessionUpdate_KeepaliveFailed:
 		return "keepalive_failed"
+	case *conversationv1.SessionUpdate_ResponseWait:
+		return "response_wait"
 	default:
 		return "unset"
 	}

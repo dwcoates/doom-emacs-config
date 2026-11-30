@@ -36,6 +36,7 @@ import {
   TOPBAR_TONES,
   failureSideColor,
   footerStatusColor,
+  footerStepColor,
   mergeGlyph,
   glyphInk,
   oneShotGlyphArm,
@@ -144,8 +145,11 @@ describe("rosterStatusColor", () => {
     // A NETWORK FAULT IS BLUE: nothing that needs the network can work.
     ["networkFault", "blue"],
     ["thinking", "red"],
-    // A SILENT VENDOR keeps the working red (owner ruling, 2026-11-08).
-    ["vendorSilent", "red"],
+    // EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): the
+    // workspace turns red only once the vendor answers.
+    ["submitting", "none"],
+    ["awaitingResponse", "none"],
+    ["vendorSilent", "none"],
     ["idleAsync", "yellow"],
     ["ready", "green"],
     ["merging", "purple"],
@@ -244,6 +248,24 @@ describe("gateGlyph", () => {
   });
 });
 
+// EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): the strip takes
+// a step's own color where `footer_steps` names one, else its status's.
+describe("footerStepColor", () => {
+  it.each([
+    ["working", "submitting", "none"],
+    ["working", "waiting", "none"],
+    ["working", "thinking", "red"],
+    ["working", undefined, "red"],
+    ["idle", "done", "green"],
+  ] as const)("paints %s · %s %s", (arm, step, color) => {
+    expect(footerStepColor(arm, step)).toBe(color);
+  });
+
+  it("refuses an arm the shared vocabulary has no color for", () => {
+    expect(() => footerStepColor("hibernated", "waiting")).toThrow(MalformedView);
+  });
+});
+
 describe("glyphInk", () => {
   it.each([
     ["mergeFailed", "red"],
@@ -259,7 +281,7 @@ describe("glyphInk", () => {
 });
 
 describe("oneShotGlyphArm", () => {
-  it.each(["submitting", "thinking", "clearing"])("draws the one-shot glyph on %s", (arm) => {
+  it.each(["submitting", "awaitingResponse", "thinking", "clearing"])("draws the one-shot glyph on %s", (arm) => {
     expect(oneShotGlyphArm(arm)).toBe(true);
   });
 
