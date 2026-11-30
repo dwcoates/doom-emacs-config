@@ -11,6 +11,7 @@ package handover
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"agent-repld/internal/dlog"
@@ -65,22 +66,27 @@ func NewIntake(db wsm.DB, queue promptqueue.Queue, log dlog.Logger) (*Intake, er
 //
 // A lease already held is SUCCESS, not a refusal: the workspace is already
 // quiet, which is the state the caller asked for, and a merge or a relaunch
-// that got there first holds it for its own reason.
+// that got there first holds it for its own reason. The acquire's own
+// already-held refusal is how a held lease is seen, so there is no window
+// between reading the lease and taking it: before this a merge took the lease
+// between the two steps and the refused acquire failed the transfer
+// (2026-11-30 17:59Z handover).
 //
 // IT ANSWERS THE LEASE IT TOOK, empty when another holder's lease already
 // held the intake: the caller owns exactly what it took, and a transfer that
 // fails or is reclaimed releases THAT lease and never another holder's.
 func (i *Intake) Quiesce(ctx context.Context, ws ids.WorkspaceID) (wsm.LeaseID, error) {
 	fields := dlog.Context{"workspace": string(ws)}
-	if _, held, err := i.db.Lease(ctx, ws); err != nil {
-		i.log.Error(opQuiesce, "could not read the workspace's lease", dlog.WithCause(fields, err))
-		return "", fmt.Errorf("handover: quiesce %q: read the lease: %w", ws, err)
-	} else if held {
+	lease, err := i.db.AcquireLease(ctx, ws, QuiesceHolder, wsm.PolicyHold)
+	var heldErr *wsm.LeaseHeldError
+	if errors.As(err, &heldErr) {
+		fields["holder"] = heldErr.Holder.String()
+		fields["lease"] = string(heldErr.Lease)
+		fields["policy"] = heldErr.Policy.String()
 		i.log.Debug(opQuiesce, "a lease already holds this workspace's intake", fields)
 		i.queue.OnLeaseChanged(ws)
 		return "", nil
 	}
-	lease, err := i.db.AcquireLease(ctx, ws, QuiesceHolder, wsm.PolicyHold)
 	if err != nil {
 		i.log.Error(opQuiesce, "could not take the handover hold", dlog.WithCause(fields, err))
 		return "", fmt.Errorf("handover: quiesce %q: take the hold: %w", ws, err)

@@ -4,6 +4,7 @@ import (
 	"agent-repld/internal/tempdirs/tempdirstest"
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -163,6 +164,114 @@ func TestQuiesceOverAnotherHoldersLeaseAnswersNoLease(t *testing.T) {
 	// Assert
 	if err != nil || taken != "" {
 		t.Fatalf("Quiesce = (%q, %v), want no lease of its own", taken, err)
+	}
+}
+
+// TestQuiesceOverAMergesHoldSucceeds covers the production case: a waiting
+// merge holds the intake under the hold policy, and the handover finds it
+// quiet, tells the queue, and leaves the merge's lease standing.
+func TestQuiesceOverAMergesHoldSucceeds(t *testing.T) {
+	// Arrange
+	intake, queue, db, ws := newIntake(t)
+	merge, err := db.AcquireLease(context.Background(), ws, wsm.HolderMerge, wsm.PolicyHold)
+	if err != nil {
+		t.Fatalf("AcquireLease: %v", err)
+	}
+
+	// Act
+	taken, err := intake.Quiesce(context.Background(), ws)
+
+	// Assert
+	if err != nil || taken != "" {
+		t.Fatalf("Quiesce = (%q, %v), want success with no lease of its own", taken, err)
+	}
+	if got := queue.calls(); len(got) != 1 || got[0] != ws {
+		t.Fatalf("the queue was told %v, want exactly one re-evaluation of %q", got, ws)
+	}
+	lease, held, err := db.Lease(context.Background(), ws)
+	if err != nil || !held || lease.ID != merge.ID || lease.Holder != wsm.HolderMerge || lease.Policy != wsm.PolicyHold {
+		t.Fatalf("lease = %+v (held %v, %v), want the merge's lease %+v untouched", lease, held, err, merge)
+	}
+}
+
+// raceDB is a state client whose lease read must never be consulted by the
+// quiesce and whose acquire answers acquireErr: a held answer stands for a
+// merge that took the lease the moment before.
+type raceDB struct {
+	wsm.DB
+	t          *testing.T
+	acquireErr error
+}
+
+func (d *raceDB) Lease(context.Context, ids.WorkspaceID) (wsm.Lease, bool, error) {
+	d.t.Fatalf("Quiesce read the lease before acquiring it: a holder can take it between the two steps")
+	return wsm.Lease{}, false, nil
+}
+
+func (d *raceDB) AcquireLease(context.Context, ids.WorkspaceID, wsm.LeaseHolder, wsm.LeasePolicy) (wsm.Lease, error) {
+	return wsm.Lease{}, d.acquireErr
+}
+
+// newRaceIntake arranges an intake over a raceDB wrapping a real state client.
+func newRaceIntake(t *testing.T, acquireErr error) (*Intake, *fakeQueue, ids.WorkspaceID, *dlog.TestLogger) {
+	t.Helper()
+	_, _, db, ws, log := newIntakeLogged(t)
+	queue := &fakeQueue{}
+	intake, err := NewIntake(&raceDB{DB: db, t: t, acquireErr: acquireErr}, queue, log)
+	if err != nil {
+		t.Fatalf("NewIntake: %v", err)
+	}
+	return intake, queue, ws, log
+}
+
+// TestQuiesceSeesAHeldLeaseThroughTheAcquire pins that the race is gone by
+// construction: the lease is never read first, and the acquire's own
+// already-held refusal is the success it reports (2026-11-30 17:59Z: a merge
+// took the lease between the read and the acquire and failed the transfer).
+func TestQuiesceSeesAHeldLeaseThroughTheAcquire(t *testing.T) {
+	// Arrange
+	intake, queue, ws, log := newRaceIntake(t, &wsm.LeaseHeldError{
+		Lease: "merge-lease", Holder: wsm.HolderMerge, Policy: wsm.PolicyHold,
+	})
+
+	// Act
+	taken, err := intake.Quiesce(context.Background(), ws)
+
+	// Assert
+	if err != nil || taken != "" {
+		t.Fatalf("Quiesce = (%q, %v), want success with no lease of its own", taken, err)
+	}
+	if got := queue.calls(); len(got) != 1 || got[0] != ws {
+		t.Fatalf("the queue was told %v, want exactly one re-evaluation of %q", got, ws)
+	}
+	got, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: opQuiesce})
+	if !ok || got.Context["holder"] != wsm.HolderMerge.String() || got.Context["lease"] != "merge-lease" || got.Context["policy"] != wsm.PolicyHold.String() {
+		t.Fatalf("records = %v, want a debug record naming the merge's holder, lease and policy", log.Records())
+	}
+}
+
+// TestQuiesceFailsOnAnAcquireErrorOtherThanHeld pins that only the held
+// refusal is success: any other acquire failure fails the quiesce loudly.
+func TestQuiesceFailsOnAnAcquireErrorOtherThanHeld(t *testing.T) {
+	// Arrange
+	cause := errors.New("the store is gone")
+	intake, queue, ws, log := newRaceIntake(t, cause)
+
+	// Act
+	taken, err := intake.Quiesce(context.Background(), ws)
+
+	// Assert
+	if !errors.Is(err, cause) || taken != "" {
+		t.Fatalf("Quiesce = (%q, %v), want the acquire's error", taken, err)
+	}
+	if want := fmt.Sprintf("handover: quiesce %q: take the hold: %v", ws, cause); err.Error() != want {
+		t.Fatalf("Quiesce error = %q, want %q", err, want)
+	}
+	if got := queue.calls(); len(got) != 0 {
+		t.Fatalf("the queue was told %v, want no re-evaluation", got)
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: opQuiesce, Message: "could not take the handover hold"}); !ok {
+		t.Fatalf("records = %v, want the error record of the failed hold", log.Records())
 	}
 }
 
