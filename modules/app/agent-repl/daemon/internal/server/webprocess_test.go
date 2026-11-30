@@ -117,6 +117,7 @@ func TestClientLogHandsACensusToTheStallBeat(t *testing.T) {
 		t.Fatalf("parse: %v", err)
 	}
 	three := int64(3)
+	notShown := false
 	tests := []struct {
 		name string
 		req  func(t *testing.T) *connect.Request[agentreplv1.ClientLogRequest]
@@ -130,6 +131,15 @@ func TestClientLogHandsACensusToTheStallBeat(t *testing.T) {
 			},
 			want: []observedCensus{{doc: stallbeat.Document{Kind: stallbeat.KindPage, Name: string(testWorkspaceID)}, at: at,
 				c: stallbeat.Census{DomNodes: 1701, FeedRows: 53, Animations: &three, Visibility: "hidden"}}},
+		},
+		{
+			name: "a page census states whether the host shows the page",
+			req: func(t *testing.T) *connect.Request[agentreplv1.ClientLogRequest] {
+				return workspaceRecord(t, "page.census", censusStamp, map[string]any{
+					"dom_nodes": 1701, "feed_rows": 53, "animations": 3, "visibility": "visible", "shown": false})
+			},
+			want: []observedCensus{{doc: stallbeat.Document{Kind: stallbeat.KindPage, Name: string(testWorkspaceID)}, at: at,
+				c: stallbeat.Census{DomNodes: 1701, FeedRows: 53, Animations: &three, Visibility: "visible", Shown: &notShown}}},
 		},
 		{
 			name: "a webhost census reaches the beat named by its document",
@@ -166,8 +176,10 @@ func TestClientLogHandsACensusToTheStallBeat(t *testing.T) {
 				g, w := got[i], tt.want[i]
 				sameAnimations := (g.c.Animations == nil) == (w.c.Animations == nil) &&
 					(g.c.Animations == nil || *g.c.Animations == *w.c.Animations)
+				sameShown := (g.c.Shown == nil) == (w.c.Shown == nil) &&
+					(g.c.Shown == nil || *g.c.Shown == *w.c.Shown)
 				if g.doc != w.doc || !g.at.Equal(w.at) || g.c.DomNodes != w.c.DomNodes || g.c.FeedRows != w.c.FeedRows ||
-					g.c.Visibility != w.c.Visibility || !sameAnimations {
+					g.c.Visibility != w.c.Visibility || !sameAnimations || !sameShown {
 					t.Fatalf("observed %+v, want %+v", g, w)
 				}
 			}
@@ -188,6 +200,9 @@ func TestClientLogRecordsAnUnreadableCensusAndObservesNothing(t *testing.T) {
 		}},
 		{name: "a page census with no visibility", req: func(t *testing.T) *connect.Request[agentreplv1.ClientLogRequest] {
 			return workspaceRecord(t, "page.census", censusStamp, map[string]any{"dom_nodes": 1, "feed_rows": 0, "animations": 0})
+		}},
+		{name: "a page census whose shown is not a boolean", req: func(t *testing.T) *connect.Request[agentreplv1.ClientLogRequest] {
+			return workspaceRecord(t, "page.census", censusStamp, map[string]any{"dom_nodes": 1, "feed_rows": 0, "animations": 0, "visibility": "visible", "shown": "yes"})
 		}},
 		{name: "a webhost census with no document", req: func(t *testing.T) *connect.Request[agentreplv1.ClientLogRequest] {
 			return webhostRecord(t, "webhost.census", censusStamp, map[string]any{"host": map[string]any{"dom_nodes": 1, "feed_rows": 0}})

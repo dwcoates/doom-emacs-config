@@ -258,6 +258,30 @@ func TestTheErrorStatesAPagesCensusWhole(t *testing.T) {
 	}
 }
 
+func TestTheErrorStatesWhetherTheHostShowsEachPage(t *testing.T) {
+	// Arrange
+	d, log := newDetector(t)
+	shown, held := true, false
+	d.Census(Document{Kind: KindPage, Name: "ws-shown"}, lastBeat, Census{DomNodes: 900, Visibility: "visible", Shown: &shown})
+	d.Census(Document{Kind: KindPage, Name: "ws-held"}, lastBeat, Census{DomNodes: 800, Visibility: "visible", Shown: &held})
+	d.Census(Document{Kind: KindPage, Name: "ws-old-bundle"}, lastBeat, Census{DomNodes: 700, Visibility: "visible"})
+
+	// Act
+	got := raiseBeat(t, d, log, host)
+
+	// Assert
+	docs := map[string]map[string]any{}
+	for _, doc := range got.Context["documents"].([]map[string]any) {
+		docs[doc["name"].(string)] = doc
+	}
+	if docs["ws-shown"]["shown"] != true || docs["ws-held"]["shown"] != false {
+		t.Fatalf("documents = %v, want ws-shown shown and ws-held not", docs)
+	}
+	if _, ok := docs["ws-old-bundle"]["shown"]; ok {
+		t.Fatalf("document = %v, want no shown for a page that stated none", docs["ws-old-bundle"])
+	}
+}
+
 func TestTheErrorLeavesOutWhatAWebhostCensusDoesNotCount(t *testing.T) {
 	// Arrange
 	d, log := newDetector(t)
@@ -273,6 +297,9 @@ func TestTheErrorLeavesOutWhatAWebhostCensusDoesNotCount(t *testing.T) {
 	}
 	if _, ok := doc["visibility"]; ok {
 		t.Fatalf("document = %v, want no visibility for a webhost document", doc)
+	}
+	if _, ok := doc["shown"]; ok {
+		t.Fatalf("document = %v, want no shown for a webhost document", doc)
 	}
 }
 

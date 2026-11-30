@@ -87,6 +87,20 @@ describe("installPageCensus", () => {
     ]);
   });
 
+  it.each([
+    { shown: true, name: "the page the host shows" },
+    { shown: false, name: "a page held behind the shown one" },
+  ])("states whether the host shows the page: $name", async ({ shown }) => {
+    // Arrange
+    installPageCensus(document, after, { shown: () => shown });
+
+    // Act
+    fire();
+
+    // Assert
+    expect(await censusRecords()).toEqual([expect.objectContaining({ shown })]);
+  });
+
   it("states no feed geometry on a page with no root feed", async () => {
     // Arrange
     installPageCensus(document, after);

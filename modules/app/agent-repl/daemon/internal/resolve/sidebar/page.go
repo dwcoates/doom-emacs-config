@@ -209,11 +209,12 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 		}
 		// EVERY CHANGE OF A VERDICT IS RECORDED with the inputs that decided
 		// it, since the editor loads and unloads pages by it alone.
-		if was, seen := r.state.page[rec.ID]; seen && was != loaded {
+		was, seen := r.state.page[rec.ID]
+		if verdictRecorded(was, seen, loaded) {
 			ctx := dlog.Context{
 				"loaded": loaded, "arm": arms[rec.ID], "visible": in.visible, "selected": in.selected,
 				"away_unloaded": in.awayUnloaded, "working": in.working, "unread": in.unread,
-				"left_first_viewed": in.leftFirstViewed,
+				"left_first_viewed": in.leftFirstViewed, "first_derived": !seen,
 			}
 			if in.leftAt != nil {
 				ctx["left_at"] = in.leftAt.UTC()
@@ -230,6 +231,21 @@ func (r *resolver) resolvePages(rc rowContext, arms map[ids.WorkspaceID]string) 
 	r.state.page = pages
 	r.armPageClock(next, now)
 	r.resolveShimHolds(rc, arms, now)
+}
+
+// verdictRecorded reports whether a workspace's page verdict LOADED, derived
+// this render, is recorded, given WAS, its verdict the last render derived,
+// and SEEN, whether one did. A change is always recorded. A verdict this
+// daemon derives for the first time is recorded when it holds the page
+// (2026-11-25): a successor daemon's first render after a handover decided
+// every page it holds with no record of why, so a page held for good named no
+// rule. A first verdict that holds nothing is the default and goes
+// unrecorded, so a boot writes one record per held page, not per workspace.
+func verdictRecorded(was, seen, loaded bool) bool {
+	if !seen {
+		return loaded
+	}
+	return was != loaded
 }
 
 // resolveShimHolds derives every registry workspace's shim hold for this
@@ -294,12 +310,25 @@ func (r *resolver) pageInputsOf(rec wsm.Workspace, rc rowContext, arm string) pa
 		interactedAt:    laterOf(s.interactedAt, rec.InteractedAt),
 		oneShot:         rec.OneShot,
 		alwaysShown:     rec.AlwaysShown(),
-		working:         workingArms[arm] || arm == startingArm || arm == noSessionYetArm || rec.TopPriority(),
+		working:         pageWorking(arm, rec.TopPriority()),
 		unread:          isTurnEndArm(arm) && !s.viewed(),
 		turnEndedAt:     ended,
 		leftAt:          s.leftAt,
 		leftFirstViewed: s.leftFirstViewed,
 	}
+}
+
+// pageWorking reports whether a workspace on status ARM holds its page and
+// shim as a working one: a turn or detached work runs, it asks the user
+// something, its session boots, or it is TOP priority.
+//
+// A workspace with no session yet (noSessionYetArm) is NOT working here
+// (2026-11-25): a workspace that never starts a session, such as a main
+// workspace never prompted, stands on that arm for good, so it held its page
+// for as long as the editor ran. Its page loads when the user shows it, and
+// its session's boot (startingArm) holds it from then on.
+func pageWorking(arm string, top bool) bool {
+	return workingArms[arm] || arm == startingArm || top
 }
 
 // PageClock arms a one-shot timer: FN runs once after D unless the returned
