@@ -1561,13 +1561,25 @@ const previousInstance = ids.InstanceID("daemon-outgoing-previous")
 // adopted for as long as the outgoing daemon serves it.
 func joinedWithOneOfTwoServedBy(t *testing.T, h *harness, server ids.InstanceID) (first, second ids.WorkspaceID) {
 	t.Helper()
-	first, _ = h.workspace(t)
-	second, _ = h.workspace(t)
-	if server != selfInstance {
+	return joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
+		if server == selfInstance {
+			return
+		}
 		if err := h.db.ClaimServing(context.Background(), first, server); err != nil {
 			t.Fatalf("ClaimServing: %v", err)
 		}
-	}
+	})
+}
+
+// joinedWithOneOfTwoArranged is joinedWithOneOfTwo with ARRANGE run on both
+// workspaces once they are registered and before the join, so what the
+// join's own adoption of FIRST meets (its serving row, a publication that
+// fails or holds) is in place before that adoption starts.
+func joinedWithOneOfTwoArranged(t *testing.T, h *harness, arrange func(first, second ids.WorkspaceID)) (first, second ids.WorkspaceID) {
+	t.Helper()
+	first, _ = h.workspace(t)
+	second, _ = h.workspace(t)
+	arrange(first, second)
 	firstRecord, _ := h.db.Workspace(context.Background(), first)
 	if err := h.c.writeManifest(context.Background(), Manifest{
 		Daemon: previousInstance, WrittenAt: instant,
@@ -1653,19 +1665,31 @@ func TestAWorkspaceWhoseHandoverNeverFinishedIsOwnedAfterTheTakeover(t *testing.
 }
 
 func TestAWorkspaceMidAdoptionAtTheTakeoverIsOwnedAtOnce(t *testing.T) {
-	// Arrange: a carry look claimed FIRST for a headless adoption, which is
-	// still in flight when the incumbent exits.
+	// Arrange: the join's own adoption of FIRST fails and ends, and a carry
+	// look then claims FIRST for a headless adoption, which is still in
+	// flight when the incumbent exits. The claim marks the rendezvous entry
+	// alone: its adoption has not begun, so nothing else marks it yet, and a
+	// straggler adoption started beside it would run on FIRST at once.
 	h := newHarness(t)
-	first, _ := joinedWithOneOfTwo(t, h)
+	first, _ := joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
+		h.publishErr[first] = errors.New("views refused")
+	})
+	h.awaitAdoptionEnded(t, first)
 	h.c.mu.Lock()
-	if h.c.adopting == nil {
-		h.c.adopting = map[ids.WorkspaceID]bool{}
-	}
-	h.c.adopting[first] = true
-	h.c.mu.Unlock()
+	e := h.c.rendezvous[first]
+	e.beginAdoption()
+	run := e.run
+	h.c.unlock()
 
 	// Act
 	h.c.adoptStragglers(&h.c.stragglerAdoptions, nil)
+	// The claimed run ends as driveAdoption ends it, so the takeover's watch
+	// of it ends too.
+	h.c.mu.Lock()
+	e.settle(errors.New("the claimed run failed"))
+	e.adopting = false
+	h.c.unlock()
+	close(run.ended)
 	h.c.stragglerAdoptions.Wait()
 
 	// Assert
@@ -1683,6 +1707,103 @@ func TestAWorkspaceMidAdoptionAtTheTakeoverIsOwnedAtOnce(t *testing.T) {
 	}
 	if !said || startedBeside {
 		t.Fatalf("adopt INFO records = %+v, want the mid-adoption ownership said and no straggler adoption started beside it", levelRecords(records(h.log, opAdopt), "info"))
+	}
+}
+
+// midAdoptionAtTheTakeover joins with FIRST served by the outgoing daemon,
+// so the join's own adoption of FIRST waits for its release, and takes over
+// while it waits: the incumbent exits holding FIRST's serving row, and the
+// takeover finds FIRST mid-adoption (it waits for no adoption short of its
+// serving claim, awaitClaimedOwned). RELEASE frees the row, and the adoption
+// goes on, its view publication answering PUBLISHERR.
+func midAdoptionAtTheTakeover(t *testing.T, h *harness, publishErr error) (first ids.WorkspaceID, release func()) {
+	t.Helper()
+	first, _ = joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
+		if err := h.db.ClaimServing(context.Background(), first, previousInstance); err != nil {
+			t.Fatalf("ClaimServing: %v", err)
+		}
+		h.publishErr[first] = publishErr
+	})
+	h.incumbentExits()
+	<-h.c.tookOverSignal()
+	return first, func() {
+		if err := h.db.ReleaseServing(context.Background(), first, previousInstance); err != nil {
+			t.Fatalf("ReleaseServing: %v", err)
+		}
+	}
+}
+
+// mergeAdopts counts the merge mover's takes of WS's merges.
+func mergeAdopts(h *harness, ws ids.WorkspaceID) int {
+	n := 0
+	for _, call := range h.merges.called() {
+		if call == "adopt "+string(ws) {
+			n++
+		}
+	}
+	return n
+}
+
+func TestAFailedMidAdoptionAtTheTakeoverStillHandsTheWorkspacesMerges(t *testing.T) {
+	const watchedFailed = "a workspace mid-adoption at the takeover could not have its session adopted; it is served without one, and its merges are taken here"
+	tests := []struct {
+		name       string
+		publishErr error
+		wantFailed bool
+	}{
+		{name: "the run fails after the takeover, and the watch hands the merges", publishErr: errors.New("views refused"), wantFailed: true},
+		{name: "the run adopts after the takeover, and hands the merges itself"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: FIRST's join-time adoption waits for the outgoing
+			// daemon's serving release when the incumbent exits.
+			h := newHarness(t)
+			first, release := midAdoptionAtTheTakeover(t, h, tc.publishErr)
+			watched := hasRecord(h, opAdopt, "info", "workspaces still mid-adoption at the takeover are owned from now; their own adoptions finish them")
+			startedBeside := hasRecord(h, opAdopt, "info", "adopting the workspaces whose handover never finished")
+
+			// Act: the serving row is released, and the run goes on to its end.
+			release()
+			h.c.stragglerAdoptions.Wait()
+
+			// Assert
+			if !watched || startedBeside {
+				t.Fatalf("mid-adoption said %v, straggler adoption started %v; want the workspace watched mid-adoption and no adoption started beside it", watched, startedBeside)
+			}
+			if n := mergeAdopts(h, first); n != 1 {
+				t.Fatalf("merge calls = %v, want the workspace's merges taken exactly once", h.merges.called())
+			}
+			if h.c.adoptionHandsMerges(first) {
+				t.Fatal("adoptionHandsMerges = true once the watched run ended, want false")
+			}
+			if failed := hasRecord(h, opAdopt, "error", watchedFailed); failed != tc.wantFailed {
+				t.Fatalf("watched run's failure recorded = %v, want %v; adopt ERROR records = %+v", failed, tc.wantFailed, levelRecords(records(h.log, opAdopt), "error"))
+			}
+		})
+	}
+}
+
+func TestARetryAdoptingAfterTheTakeoversWatchTookTheMergesTakesNothing(t *testing.T) {
+	// Arrange: FIRST's join-time adoption fails after the takeover, whose
+	// watch takes its merges, and the failed adoption's retry waits on its
+	// backoff.
+	h := newHarness(t)
+	first, release := midAdoptionAtTheTakeover(t, h, errors.New("views refused"))
+	release()
+	h.c.stragglerAdoptions.Wait()
+	h.clock.awaitArmed(t, adoptRetryInitial)
+	h.mu.Lock()
+	delete(h.publishErr, first)
+	h.mu.Unlock()
+
+	// Act: the retry runs, and adopts.
+	h.clock.Fire(adoptRetryInitial)
+	awaitRecord(t, h, opJoin, "adopted the workspace on a retry")
+
+	// Assert
+	if n := mergeAdopts(h, first); n != 1 {
+		t.Fatalf("merge calls = %v, want the workspace's merges taken exactly once", h.merges.called())
 	}
 }
 
@@ -3172,6 +3293,12 @@ func TestATakeoverWithAnElderRunningLeavesItsHoldoutsTheElders(t *testing.T) {
 	if !running {
 		t.Fatal("the takeover did not record the elder as running")
 	}
+	// THE ELDER RELEASES WHAT IT SERVED BEFORE IT ENDS, as an elder moves
+	// every workspace it held: the takeover watches FIRST's adoption, in
+	// flight on the elder's release, to its end before the elders read gone.
+	if err := h.db.ReleaseServing(context.Background(), first, previousInstance); err != nil {
+		t.Fatalf("ReleaseServing: %v", err)
+	}
 	close(release)
 	<-h.c.eldersGoneSignal()
 	if standing := h.c.Standing(first); standing != StandingOwned {
@@ -3535,18 +3662,15 @@ func TestADaemonArmsNothingFromTheManifestItWrote(t *testing.T) {
 }
 
 func TestAFailedStragglerAdoptionStillHandsTheWorkspacesMerges(t *testing.T) {
-	// Arrange: FIRST was being handed over and nobody adopted it, and its
+	// Arrange: FIRST was being handed over and nobody adopted it: its
+	// join-time adoption failed and ended before the takeover, and its
 	// straggler adoption fails before it reaches the merges (its views
 	// cannot be published).
 	h := newHarness(t)
-	first, _ := joinedWithOneOfTwo(t, h)
-	publish := h.c.deps.PublishViews
-	h.c.deps.PublishViews = func(ctx context.Context, ws ids.WorkspaceID) error {
-		if ws == first {
-			return errors.New("views refused")
-		}
-		return publish(ctx, ws)
-	}
+	first, _ := joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
+		h.publishErr[first] = errors.New("views refused")
+	})
+	h.awaitAdoptionEnded(t, first)
 
 	// Act: the incumbent exits, and the stragglers are adopted.
 	h.incumbentExits()

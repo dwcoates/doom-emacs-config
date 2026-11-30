@@ -2192,6 +2192,96 @@ func (d forgottenDB) ReleaseLease(context.Context, wsm.LeaseID) error {
 	return wsm.ErrNotFound
 }
 
+// parkWriteFailingDB answers the park's two record writes with their own
+// errors: the shim pid's clear (SetShimPID), then the spawn pid's
+// (SetSpawnedShim). A nil error lets the write land.
+type parkWriteFailingDB struct {
+	wsm.DB
+	shimPID, spawned error
+}
+
+func (d parkWriteFailingDB) SetShimPID(ctx context.Context, ws ids.WorkspaceID, pid *int) error {
+	if d.shimPID != nil {
+		return d.shimPID
+	}
+	return d.DB.SetShimPID(ctx, ws, pid)
+}
+
+func (d parkWriteFailingDB) SetSpawnedShim(ctx context.Context, ws ids.WorkspaceID, spawn *wsm.ProcessIdentity) error {
+	if d.spawned != nil {
+		return d.spawned
+	}
+	return d.DB.SetSpawnedShim(ctx, ws, spawn)
+}
+
+// EVERY RECORD WRITE OF A PARK CLASSIFIES A NOT-FOUND ALIKE: a forget landing
+// before either write is the DEBUG "forgotten during its park" record, and any
+// other failure of either is that write's own ERROR. Either way the park is
+// not done.
+func TestAParksRecordWritesClassifyAForgottenWorkspaceAlike(t *testing.T) {
+	const forgotten = "the workspace was forgotten during its park; nothing is left to record"
+	tests := []struct {
+		name      string
+		db        func(wsm.DB) wsm.DB
+		wantError string
+	}{
+		{
+			name: "the shim pid's clear finds the workspace forgotten",
+			db:   func(db wsm.DB) wsm.DB { return parkWriteFailingDB{DB: db, shimPID: wsm.ErrNotFound} },
+		},
+		{
+			name:      "the shim pid's clear fails otherwise",
+			db:        func(db wsm.DB) wsm.DB { return parkWriteFailingDB{DB: db, shimPID: errFake} },
+			wantError: "could not clear the parked session's shim pid",
+		},
+		{
+			name: "the forget lands between the two writes",
+			db:   func(db wsm.DB) wsm.DB { return parkWriteFailingDB{DB: db, spawned: wsm.ErrNotFound} },
+		},
+		{
+			name:      "the spawn pid's clear fails otherwise",
+			db:        func(db wsm.DB) wsm.DB { return parkWriteFailingDB{DB: db, spawned: errFake} },
+			wantError: "could not clear the parked workspace's recorded spawn pid",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, func(d *Deps) { d.DB = tt.db(d.DB) })
+			h.workspace(t, instant.Add(-2*time.Hour))
+
+			// Act
+			hibernated, err := h.c.Sweep(context.Background(), instant)
+
+			// Assert
+			if err != nil || len(hibernated) != 0 {
+				t.Fatalf("Sweep = %v, %v; want the park not done and no error", hibernated, err)
+			}
+			var errs []string
+			for _, rec := range h.log.Records() {
+				if rec.Level == "error" {
+					errs = append(errs, rec.Message)
+				}
+			}
+			if tt.wantError == "" {
+				if len(errs) != 0 {
+					t.Fatalf("ERROR records %v, want none for a forgotten workspace", errs)
+				}
+				if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "debug", Message: forgotten}); !ok {
+					t.Fatalf("no DEBUG %q record, want the forget recorded", forgotten)
+				}
+				return
+			}
+			if len(errs) != 1 || errs[0] != tt.wantError {
+				t.Fatalf("ERROR records %v, want exactly [%s]", errs, tt.wantError)
+			}
+			if rec, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Message: forgotten}); ok {
+				t.Fatalf("record %+v, want no forget recorded for another failure", rec)
+			}
+		})
+	}
+}
+
 // A WORKSPACE FORGOTTEN DURING ITS PARK is no error: its session and lease
 // went with it, so nothing is recorded at ERROR or WARN.
 func TestAWorkspaceForgottenDuringItsParkRecordsNoError(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/keyedmutex"
 	"agent-repld/internal/rostermirror"
 )
 
@@ -78,6 +79,9 @@ type controller struct {
 	// merges to the merge queue for (AdoptWorkspace returned): what
 	// adoptionHandsMerges tells the takeover's queue review apart by.
 	mergesHanded map[ids.WorkspaceID]bool
+	// mergeHands serializes the hands of each workspace's merges
+	// (handMerges), so two adoptions ending together take them once.
+	mergeHands keyedmutex.Set[ids.WorkspaceID]
 	// mirror is the joining window's subscription to the incumbent's roster
 	// (startRosterMirror), nil outside one.
 	mirror *rostermirror.Mirror
@@ -197,8 +201,6 @@ type controller struct {
 	// transferring left two daemons serving it (2026-10-02,
 	// TestASuccessorThatFinishedJoiningAcceptsADeploy). Guarded by mu.
 	settled chan struct{}
-	// adopting marks the workspaces whose adoption is running right now.
-	adopting map[ids.WorkspaceID]bool
 	// bouncedStamp is the reported shim build each workspace was LAST bounced
 	// for. It is what makes the build-staleness bounce fire ONCE per observed
 	// build: a relaunched shim that comes back reporting the same build as the

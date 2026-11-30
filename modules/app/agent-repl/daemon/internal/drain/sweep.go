@@ -487,13 +487,9 @@ func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *or
 	// it. A pid left behind would make the next reconciliation read a dead
 	// session as preserved.
 	if err := c.deps.DB.SetShimPID(ctx, ws, nil); err != nil {
-		// A WORKSPACE FORGOTTEN DURING ITS PARK has no session left to record
-		// anything on: the park has nothing to leave behind.
-		if errors.Is(err, wsm.ErrNotFound) {
-			log.Debug(why.op, "the workspace was forgotten during its park; nothing is left to record", dlog.WithCause(fields, err))
-			return parkFailed
+		if !forgottenDuringPark(log, why.op, fields, err) {
+			log.Error(why.op, "could not clear the parked session's shim pid", dlog.WithCause(fields, err))
 		}
-		log.Error(why.op, "could not clear the parked session's shim pid", dlog.WithCause(fields, err))
 		return parkFailed
 	}
 	// AND SO IS THE SPAWN THE REGISTRY RECORDS. That pid exists so a successor
@@ -501,7 +497,9 @@ func (c *controller) parkOrdinary(ctx context.Context, log dlog.Logger, life *or
 	// second one; a parked workspace's shim is gone, and a pid left behind
 	// would make the next boot wait out its whole adoption bound for it.
 	if err := c.deps.DB.SetSpawnedShim(ctx, ws, nil); err != nil {
-		log.Error(why.op, "could not clear the parked workspace's recorded spawn pid", dlog.WithCause(fields, err))
+		if !forgottenDuringPark(log, why.op, fields, err) {
+			log.Error(why.op, "could not clear the parked workspace's recorded spawn pid", dlog.WithCause(fields, err))
+		}
 		return parkFailed
 	}
 	// AND SO IS THE FOOTER'S, AND THE CONNECTIVITY INDICATOR'S. Both are
@@ -630,4 +628,20 @@ func (c *controller) queuedSince(ctx context.Context) (map[ids.WorkspaceID]time.
 		}
 	}
 	return since, nil
+}
+
+// forgottenDuringPark reports whether ERR, from one of a park's record writes,
+// says the workspace was forgotten during its park, and records that at
+// DEBUG. A WORKSPACE FORGOTTEN DURING ITS PARK has no session left to record
+// anything on: the park has nothing to leave behind. Every record write of
+// the park classifies a not-found through here, since the forget can land
+// between any two of them (2026-11-30, a forget 39µs before the spawn pid's
+// clear, after the shim pid's had landed). Any other error is the caller's
+// to record at ERROR.
+func forgottenDuringPark(log dlog.Logger, op string, fields dlog.Context, err error) bool {
+	if !errors.Is(err, wsm.ErrNotFound) {
+		return false
+	}
+	log.Debug(op, "the workspace was forgotten during its park; nothing is left to record", dlog.WithCause(fields, err))
+	return true
 }
