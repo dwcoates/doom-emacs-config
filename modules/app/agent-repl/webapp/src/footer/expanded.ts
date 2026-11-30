@@ -1016,7 +1016,8 @@ export function drawFooterExpandedChildren(
 /**
  * One open child, laid out as a subagent row is (owner request, 2026-11-27):
  * [⇄ · name · short summary] · status, in its canonical color · tokens ·
- * duration · model · ▸.
+ * duration · model · ▸, and beneath those columns what the child's last turn
+ * did (`FooterChildRowActivity`) when its agent set one.
  */
 export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: string): HTMLElement {
   const target = requireMessage(requireMessage(u.select, `${path}.select`).target, `${path}.select.target`);
@@ -1035,6 +1036,8 @@ export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: 
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
   });
+  // The activity spans every column, so it wraps beneath the row's cells.
+  if (u.activity !== undefined) row.appendChild(rowText("footer-child-row-activity", u.activity.text));
   row.addEventListener("click", () => {
     void guardMalformed(deps.ctx, "footer.children.select", jumpToWorkspace(row, deps.ctx, target, CHILD_JUMP));
   });

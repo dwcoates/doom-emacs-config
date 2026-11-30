@@ -108,6 +108,57 @@ func TestStatusAnswersTheWorkspacesSummary(t *testing.T) {
 	}
 }
 
+func TestStatusAnswersTheWorkspacesTurnActivity(t *testing.T) {
+	tests := []struct {
+		name   string
+		stored map[ids.WorkspaceID]string
+		want   *string
+	}{
+		{name: "an activity stands", stored: map[ids.WorkspaceID]string{"ws-1": "Fixed the footer."}, want: proto.String("Fixed the footer.")},
+		{name: "none stands", stored: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one"}
+			f.db.storedActivities = tt.stored
+			f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
+
+			// Act
+			got, err := f.verbs.Status(context.Background(), "ws-1")
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Status: %v", err)
+			}
+			if !proto.Equal(&agentreplv1.WorkspaceStatus{TurnActivity: got.TurnActivity}, &agentreplv1.WorkspaceStatus{TurnActivity: tt.want}) {
+				t.Errorf("turn activity = %v, want %v", got.TurnActivity, tt.want)
+			}
+		})
+	}
+}
+
+func TestStatusFailsWhenItsTurnActivityCannotBeRead(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1", Name: "one"}
+	f.db.activityErr = errors.New("the state database is locked")
+	f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
+
+	// Act
+	_, err := f.verbs.Status(context.Background(), "ws-1")
+
+	// Assert
+	if !errors.Is(err, f.db.activityErr) {
+		t.Fatalf("Status = %v, want the read's failure", err)
+	}
+	r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opStatus})
+	if !ok || r.Context["workspace"] != "ws-1" || r.Context["cause"] == nil {
+		t.Fatalf("record = %+v, want an ERROR %s naming the workspace and the cause", r, opStatus)
+	}
+}
+
 func TestStatusAnswersTheRelationship(t *testing.T) {
 	parent := ids.WorkspaceID("ws-parent")
 	creator := ids.WorkspaceID("ws-creator")

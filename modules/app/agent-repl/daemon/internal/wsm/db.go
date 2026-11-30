@@ -623,6 +623,16 @@ type DB interface {
 	// WorkspaceSummaryOf loads a workspace's summary; the bool is false when
 	// none stands.
 	WorkspaceSummaryOf(ctx context.Context, id WorkspaceID) (WorkspaceSummary, bool, error)
+	// PutWorkspaceActivity records a workspace's activity, the sentence its
+	// agent set to say what its last turn did, replacing any it had
+	// (activities.go).
+	PutWorkspaceActivity(ctx context.Context, id WorkspaceID, activity string) error
+	// DropWorkspaceActivity deletes a workspace's activity, reporting whether
+	// one stood.
+	DropWorkspaceActivity(ctx context.Context, id WorkspaceID) (bool, error)
+	// WorkspaceActivityOf loads a workspace's activity; the bool is false
+	// when none stands.
+	WorkspaceActivityOf(ctx context.Context, id WorkspaceID) (string, bool, error)
 	// ListWorkspaceSummaries loads every stored summary by workspace; a
 	// workspace with none is absent.
 	ListWorkspaceSummaries(ctx context.Context) (map[WorkspaceID]WorkspaceSummary, error)

@@ -26,6 +26,7 @@ import "agentrepl/v1/endpoint_list_github_workflow_run_subscriptions.proto";
 import "agentrepl/v1/endpoint_subscribe_slack_thread.proto";
 import "agentrepl/v1/endpoint_unsubscribe_slack_thread.proto";
 import "agentrepl/v1/endpoint_set_slack_thread_mode.proto";
+import "agentrepl/v1/endpoint_set_workspace_activity.proto";
 import "agentrepl/v1/endpoint_list_slack_thread_subscriptions.proto";
 import "agentrepl/v1/endpoint_read_slack_thread.proto";
 import "agentrepl/v1/endpoint_post_to_slack_thread.proto";
@@ -416,6 +417,10 @@ service AgentRepl {
   // Set the long and short summary of a workspace's task that its topbar
   // draws. See endpoint_set_workspace_summary.proto.
   rpc SetWorkspaceSummary(SetWorkspaceSummaryRequest) returns (SetWorkspaceSummaryResponse);
+  // Set the one short sentence saying what a workspace's last turn did, which
+  // its parent's footer draws on the workspace's child row. See
+  // endpoint_set_workspace_activity.proto.
+  rpc SetWorkspaceActivity(SetWorkspaceActivityRequest) returns (SetWorkspaceActivityResponse);
 
 
 

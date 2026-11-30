@@ -180,6 +180,9 @@ const (
 	// AgentReplSetWorkspaceSummaryProcedure is the fully-qualified name of the AgentRepl's
 	// SetWorkspaceSummary RPC.
 	AgentReplSetWorkspaceSummaryProcedure = "/agentrepl.v1.AgentRepl/SetWorkspaceSummary"
+	// AgentReplSetWorkspaceActivityProcedure is the fully-qualified name of the AgentRepl's
+	// SetWorkspaceActivity RPC.
+	AgentReplSetWorkspaceActivityProcedure = "/agentrepl.v1.AgentRepl/SetWorkspaceActivity"
 	// AgentReplRestartWorkspaceProcedure is the fully-qualified name of the AgentRepl's
 	// RestartWorkspace RPC.
 	AgentReplRestartWorkspaceProcedure = "/agentrepl.v1.AgentRepl/RestartWorkspace"
@@ -591,6 +594,7 @@ var (
 	agentReplChangeWorkspaceLinksMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("ChangeWorkspaceLinks")
 	agentReplSetWorkspaceNameMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceName")
 	agentReplSetWorkspaceSummaryMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceSummary")
+	agentReplSetWorkspaceActivityMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceActivity")
 	agentReplRestartWorkspaceMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("RestartWorkspace")
 	agentReplParkWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("ParkWorkspace")
 	agentReplSetWorkspacePriorityMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("SetWorkspacePriority")
@@ -890,6 +894,10 @@ type AgentReplClient interface {
 	// Set the long and short summary of a workspace's task that its topbar
 	// draws. See endpoint_set_workspace_summary.proto.
 	SetWorkspaceSummary(context.Context, *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error)
+	// Set the one short sentence saying what a workspace's last turn did, which
+	// its parent's footer draws on the workspace's child row. See
+	// endpoint_set_workspace_activity.proto.
+	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.
 	RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error)
@@ -1638,6 +1646,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplSetWorkspaceSummaryProcedure,
 			connect.WithSchema(agentReplSetWorkspaceSummaryMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		setWorkspaceActivity: connect.NewClient[v1.SetWorkspaceActivityRequest, v1.SetWorkspaceActivityResponse](
+			httpClient,
+			baseURL+AgentReplSetWorkspaceActivityProcedure,
+			connect.WithSchema(agentReplSetWorkspaceActivityMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		restartWorkspace: connect.NewClient[v1.RestartWorkspaceRequest, v1.RestartWorkspaceResponse](
@@ -2496,6 +2510,7 @@ type agentReplClient struct {
 	changeWorkspaceLinks               *connect.Client[v1.ChangeWorkspaceLinksRequest, v1.ChangeWorkspaceLinksResponse]
 	setWorkspaceName                   *connect.Client[v1.SetWorkspaceNameRequest, v1.SetWorkspaceNameResponse]
 	setWorkspaceSummary                *connect.Client[v1.SetWorkspaceSummaryRequest, v1.SetWorkspaceSummaryResponse]
+	setWorkspaceActivity               *connect.Client[v1.SetWorkspaceActivityRequest, v1.SetWorkspaceActivityResponse]
 	restartWorkspace                   *connect.Client[v1.RestartWorkspaceRequest, v1.RestartWorkspaceResponse]
 	parkWorkspace                      *connect.Client[v1.ParkWorkspaceRequest, v1.ParkWorkspaceResponse]
 	setWorkspacePriority               *connect.Client[v1.SetWorkspacePriorityRequest, v1.SetWorkspacePriorityResponse]
@@ -2876,6 +2891,11 @@ func (c *agentReplClient) SetWorkspaceName(ctx context.Context, req *connect.Req
 // SetWorkspaceSummary calls agentrepl.v1.AgentRepl.SetWorkspaceSummary.
 func (c *agentReplClient) SetWorkspaceSummary(ctx context.Context, req *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error) {
 	return c.setWorkspaceSummary.CallUnary(ctx, req)
+}
+
+// SetWorkspaceActivity calls agentrepl.v1.AgentRepl.SetWorkspaceActivity.
+func (c *agentReplClient) SetWorkspaceActivity(ctx context.Context, req *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error) {
+	return c.setWorkspaceActivity.CallUnary(ctx, req)
 }
 
 // RestartWorkspace calls agentrepl.v1.AgentRepl.RestartWorkspace.
@@ -3696,6 +3716,10 @@ type AgentReplHandler interface {
 	// Set the long and short summary of a workspace's task that its topbar
 	// draws. See endpoint_set_workspace_summary.proto.
 	SetWorkspaceSummary(context.Context, *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error)
+	// Set the one short sentence saying what a workspace's last turn did, which
+	// its parent's footer draws on the workspace's child row. See
+	// endpoint_set_workspace_activity.proto.
+	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.
 	RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error)
@@ -4440,6 +4464,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplSetWorkspaceSummaryProcedure,
 		svc.SetWorkspaceSummary,
 		connect.WithSchema(agentReplSetWorkspaceSummaryMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplSetWorkspaceActivityHandler := connect.NewUnaryHandler(
+		AgentReplSetWorkspaceActivityProcedure,
+		svc.SetWorkspaceActivity,
+		connect.WithSchema(agentReplSetWorkspaceActivityMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplRestartWorkspaceHandler := connect.NewUnaryHandler(
@@ -5345,6 +5375,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplSetWorkspaceNameHandler.ServeHTTP(w, r)
 		case AgentReplSetWorkspaceSummaryProcedure:
 			agentReplSetWorkspaceSummaryHandler.ServeHTTP(w, r)
+		case AgentReplSetWorkspaceActivityProcedure:
+			agentReplSetWorkspaceActivityHandler.ServeHTTP(w, r)
 		case AgentReplRestartWorkspaceProcedure:
 			agentReplRestartWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplParkWorkspaceProcedure:
@@ -5812,6 +5844,10 @@ func (UnimplementedAgentReplHandler) SetWorkspaceName(context.Context, *connect.
 
 func (UnimplementedAgentReplHandler) SetWorkspaceSummary(context.Context, *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetWorkspaceSummary is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetWorkspaceActivity is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error) {

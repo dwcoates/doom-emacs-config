@@ -1247,6 +1247,21 @@ describe("the children panel", () => {
     expect(panel.querySelector(".footer-row-description")).toBeNull();
   });
 
+  it("draws the child's activity verbatim beneath its main line", () => {
+    const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, activity: { text: "Fixed the reconnect race." } }] });
+    const row = panel.querySelector(".footer-child-row");
+    const activity = row?.querySelector(":scope > .footer-child-row-activity");
+    expect(activity?.textContent).toBe("Fixed the reconnect race.");
+    expect(row?.lastElementChild).toBe(activity);
+    expect(activity?.previousElementSibling?.classList.contains("footer-row-caret")).toBe(true);
+    expect(row?.querySelector(":scope > .footer-row-main .footer-child-row-activity")).toBeNull();
+  });
+
+  it("draws no activity for a child that set none", () => {
+    const { panel } = drawPanel("children", { children: [CHILD_ROW] });
+    expect(panel.querySelector(".footer-child-row-activity")).toBeNull();
+  });
+
   it("draws the merge glyph", () => {
     const { panel } = drawPanel("children", { children: [CHILD_ROW] });
     expect(panel.querySelector('[data-glyph="children"]')?.textContent).toBe("⇄");

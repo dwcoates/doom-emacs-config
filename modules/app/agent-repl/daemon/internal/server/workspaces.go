@@ -1690,6 +1690,32 @@ func (s *server) SetWorkspaceSummary(
 	return connect.NewResponse(resp), nil
 }
 
+// SetWorkspaceActivity records the one sentence a workspace's agent set to
+// say what its last turn did, and draws it on the workspace's row in its
+// parent's footer.
+func (s *server) SetWorkspaceActivity(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.SetWorkspaceActivityRequest],
+) (*connect.Response[agentreplv1.SetWorkspaceActivityResponse], error) {
+	const rpc = "SetWorkspaceActivity"
+	if err := validateSetWorkspaceActivityRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp := &agentreplv1.SetWorkspaceActivityResponse{}
+	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
+	if done {
+		return answer(resp, cerr)
+	}
+	activity, err := s.deps.Verbs.SetActivity(ctx, subject.Record.ID, req.Msg.GetActivity())
+	if err != nil {
+		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
+	}
+	resp.Result = &agentreplv1.SetWorkspaceActivityResponse_Success{
+		Success: &agentreplv1.SetWorkspaceActivitySuccess{Activity: activity},
+	}
+	return connect.NewResponse(resp), nil
+}
+
 // ValidateWorkspaceName judges a supplied name by the naming rule a create and
 // a rename refuse with (workspace.ValidateSuppliedName), so a client asks
 // while the user can still edit the name and holds no copy of the rule. A

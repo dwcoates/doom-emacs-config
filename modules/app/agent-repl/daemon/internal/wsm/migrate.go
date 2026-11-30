@@ -452,6 +452,8 @@ var migrations = []migration{
 	// longer describes, and it reads them as any other row
 	// (retiredchildfields.go).
 	{To: 231, Name: "durable_rows_retired_child_glyph_border", Kind: MigrationAdditive, Rewrite: dropRetiredChildGlyphAndBorderRows},
+	// IT IS ADDITIVE: one new table the previous build never names.
+	{To: 232, Name: "workspace_activities", Kind: MigrationAdditive, DDL: workspaceActivitiesDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

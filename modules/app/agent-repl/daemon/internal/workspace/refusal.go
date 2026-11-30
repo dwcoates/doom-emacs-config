@@ -287,6 +287,9 @@ const (
 	// breaks its form. Its `part` field names the part (a refusalarm.Nested),
 	// which carries the part's text and the reason.
 	ArmInvalidSummary = "invalid_summary"
+	// ArmInvalidActivity is a SetWorkspaceActivity activity that is not one
+	// short sentence. It carries the activity and the reason.
+	ArmInvalidActivity = "invalid_activity"
 	// ArmUnknownLink is a ChangeWorkspaceLinks removal or show naming a url
 	// the workspace does not hold.
 	ArmUnknownLink = "unknown_link"

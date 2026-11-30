@@ -390,6 +390,7 @@ A workspace created from another is its child. Every child is drawn in three pla
   - A child you created yourself, from no workspace, has no bubble in any feed.
 - **The `⇄` chip in the expanded footer lists the open children.**
   - Each row reads the child's name in purple, its status as a word in its status color, and its short summary. Clicking a row selects the child.
+  - Beneath that line, in grey, a row reads what the child's last turn did, once the child's agent has said so: agents set it before ending each turn that answers with a full tree.
   - The chip carries `? N` beside its count while N children wait on a question or a permission.
 - **A click on the top bar's summary drops a menu of the children that are not open.**
   - A row's title is the child's short summary and its second line the child's name, with a `merged` or `closed` badge; clicking it selects the child.

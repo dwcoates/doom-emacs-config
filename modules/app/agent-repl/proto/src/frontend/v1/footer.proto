@@ -3016,7 +3016,8 @@ message FooterExpandedChildren {
 // duration · model · ▸. The leading cell holds the glyph, the name and the
 // summary; every later element is a column of its own, and the tokens,
 // duration and model columns mean what the agents panel's columns of the same
-// name mean, for the child's own session.
+// name mean, for the child's own session. The child's last turn's activity
+// is drawn beneath the row's columns.
 message FooterChildRow {
   // The child's name, drawn verbatim in the canonical purple.
   FooterChildRowName name = 1;
@@ -3039,6 +3040,9 @@ message FooterChildRow {
   // The model the child's session runs on. UNSET until the session has
   // stated one; the cell then draws empty, never a guessed model.
   optional FooterChildRowModel model = 7;
+  // What the child's last turn did, in its agent's own words, drawn beneath
+  // the row's columns. UNSET until the child's agent has set one.
+  optional FooterChildRowActivity activity = 8;
 }
 // The row's token element.
 message FooterChildRowTokens {
@@ -3073,6 +3077,13 @@ message FooterChildRowStatus {
 }
 // The row's short summary element.
 message FooterChildRowShortSummary {
+  // Drawn verbatim.
+  string text = 1;
+}
+// The row's activity element: the one short sentence the child's agent set
+// to say what its last turn did (agentrepl.v1.SetWorkspaceActivity), drawn
+// beneath the row's name, status and short summary.
+message FooterChildRowActivity {
   // Drawn verbatim.
   string text = 1;
 }

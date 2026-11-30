@@ -1842,6 +1842,19 @@ func validateSetWorkspaceSummaryRequest(req *agentreplv1.SetWorkspaceSummaryRequ
 	return nil
 }
 
+// validateSetWorkspaceActivityRequest is SetWorkspaceActivityRequest's base
+// function: a workspace ref and an activity that is not blank. Whether the
+// activity keeps its format is the rpc's verdict, never a malformed request.
+func validateSetWorkspaceActivityRequest(req *agentreplv1.SetWorkspaceActivityRequest) *connect.Error {
+	if err := validateWorkspaceRef("workspace", req.GetWorkspace()); err != nil {
+		return err
+	}
+	if strings.TrimSpace(req.GetActivity()) == "" {
+		return invalid("activity", "an activity says what the last turn did")
+	}
+	return nil
+}
+
 // validateValidateWorkspaceNameRequest is ValidateWorkspaceNameRequest's base
 // function: a name that is not blank. Whether the name keeps the naming rule
 // is the rpc's verdict, never a malformed request.

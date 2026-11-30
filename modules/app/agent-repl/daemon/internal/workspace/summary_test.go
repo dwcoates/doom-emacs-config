@@ -138,3 +138,80 @@ func TestSummaryFieldsAnswerEachPartAsTheWireCarriesIt(t *testing.T) {
 		})
 	}
 }
+
+func TestSetActivityRecordsTheActivityThroughTheKeeper(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act.
+	got, err := f.verbs.SetActivity(context.Background(), "w1", "Fixed the footer.")
+
+	// Assert.
+	if err != nil || got != "Fixed the footer." {
+		t.Fatalf("SetActivity = %q, %v; want the activity", got, err)
+	}
+	if want := []setActivity{{ws: "w1", activity: "Fixed the footer."}}; !reflect.DeepEqual(f.summaries.activities, want) {
+		t.Fatalf("the keeper recorded %+v, want %+v", f.summaries.activities, want)
+	}
+	r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opSetActivity})
+	if !ok || r.Context["activity"] != "Fixed the footer." {
+		t.Fatalf("record = %+v, want an INFO %s naming the activity", r, opSetActivity)
+	}
+}
+
+func TestSetActivityRefusesAnActivityThatIsNotOneShortSentence(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+
+	// Act.
+	_, err := f.verbs.SetActivity(context.Background(), "w1", "Fixed the footer. Then the topbar.")
+
+	// Assert: refused with the text and the validator's reason; nothing
+	// recorded.
+	refusal := asRefusal(t, err, ArmInvalidActivity)
+	if refusal.Fields["activity"] != "Fixed the footer. Then the topbar." || refusal.Fields["reason"] == "" {
+		t.Errorf("refusal fields = %v, want the activity and a reason", refusal.Fields)
+	}
+	if len(f.summaries.activities) != 0 {
+		t.Errorf("the keeper recorded %+v for a refused activity", f.summaries.activities)
+	}
+	r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opRefusal})
+	if !ok || r.Context["arm"] != ArmInvalidActivity || r.Context["rpc"] != rpcSetActivity {
+		t.Errorf("refusal record = %+v, want an INFO refusal of %s naming %s", r, rpcSetActivity, ArmInvalidActivity)
+	}
+}
+
+func TestSetActivityRefusesAWorkspaceThatIsNotRegistered(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+
+	// Act.
+	_, err := f.verbs.SetActivity(context.Background(), "absent", "Fixed the footer.")
+
+	// Assert.
+	asRefusal(t, err, ArmUnknownWorkspace)
+	if len(f.summaries.activities) != 0 {
+		t.Errorf("the keeper recorded %+v for an unknown workspace", f.summaries.activities)
+	}
+}
+
+func TestSetActivitySurfacesTheKeepersFailure(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.summaries.activityErr = errors.New("the state database is locked")
+
+	// Act.
+	_, err := f.verbs.SetActivity(context.Background(), "w1", "Fixed the footer.")
+
+	// Assert: the keeper owns the record; the verb surfaces the failure and
+	// claims no success.
+	if !errors.Is(err, f.summaries.activityErr) {
+		t.Fatalf("SetActivity = %v, want the keeper's failure", err)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opSetActivity}); ok {
+		t.Errorf("an INFO %s claimed an activity that was never recorded", opSetActivity)
+	}
+}

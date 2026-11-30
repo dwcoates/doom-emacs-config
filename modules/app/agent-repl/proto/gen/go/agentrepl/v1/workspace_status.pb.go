@@ -88,6 +88,12 @@ type WorkspaceStatus struct {
 	// The one-sentence short summary of the workspace's task its topbar draws
 	// as its title (SetWorkspaceSummary). UNSET while none stands.
 	ShortSummary *string `protobuf:"bytes,16,opt,name=short_summary,json=shortSummary,proto3,oneof" json:"short_summary,omitempty"`
+	// The one short sentence the workspace's agent set to say what its last
+	// turn did (SetWorkspaceActivity), drawn on its row in its parent's footer.
+	// The agent's own words about a finished turn, never the session's state
+	// (`standing`'s activity arm). UNSET while none stands: a new workspace, or
+	// one whose /clear dropped it.
+	TurnActivity *string `protobuf:"bytes,19,opt,name=turn_activity,json=turnActivity,proto3,oneof" json:"turn_activity,omitempty"`
 	// The workspace's standing close request (CloseWorkspaceRequest.stand),
 	// UNSET while none stands. While it is set, the daemon closes the workspace
 	// as soon as nothing blocks the close, unless it is withdrawn first.
@@ -234,6 +240,13 @@ func (x *WorkspaceStatus) GetLongSummary() string {
 func (x *WorkspaceStatus) GetShortSummary() string {
 	if x != nil && x.ShortSummary != nil {
 		return *x.ShortSummary
+	}
+	return ""
+}
+
+func (x *WorkspaceStatus) GetTurnActivity() string {
+	if x != nil && x.TurnActivity != nil {
+		return *x.TurnActivity
 	}
 	return ""
 }
@@ -1569,7 +1582,7 @@ var File_agentrepl_v1_workspace_status_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_workspace_status_proto_rawDesc = "" +
 	"\n" +
-	"#agentrepl/v1/workspace_status.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/workspace_close.proto\x1a\"agentrepl/v1/workspace_links.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\x8e\b\n" +
+	"#agentrepl/v1/workspace_status.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/workspace_close.proto\x1a\"agentrepl/v1/workspace_links.proto\x1a\x16frontend/v1/feed.proto\x1a\x1cworkspace/v1/workspace.proto\"\xca\b\n" +
 	"\x0fWorkspaceStatus\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1591,13 +1604,15 @@ const file_agentrepl_v1_workspace_status_proto_rawDesc = "" +
 	"created_by\x18\x0e \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x02R\tcreatedBy\x88\x01\x01\x126\n" +
 	"\bchildren\x18\x0f \x03(\v2\x1a.workspace.v1.WorkspaceRefR\bchildren\x12&\n" +
 	"\flong_summary\x18\x12 \x01(\tH\x03R\vlongSummary\x88\x01\x01\x12(\n" +
-	"\rshort_summary\x18\x10 \x01(\tH\x04R\fshortSummary\x88\x01\x01\x12S\n" +
-	"\rclose_request\x18\x11 \x01(\v2).agentrepl.v1.WorkspaceStatusCloseRequestH\x05R\fcloseRequest\x88\x01\x01B\v\n" +
+	"\rshort_summary\x18\x10 \x01(\tH\x04R\fshortSummary\x88\x01\x01\x12(\n" +
+	"\rturn_activity\x18\x13 \x01(\tH\x05R\fturnActivity\x88\x01\x01\x12S\n" +
+	"\rclose_request\x18\x11 \x01(\v2).agentrepl.v1.WorkspaceStatusCloseRequestH\x06R\fcloseRequest\x88\x01\x01B\v\n" +
 	"\t_awaitingB\b\n" +
 	"\x06_ownerB\r\n" +
 	"\v_created_byB\x0f\n" +
 	"\r_long_summaryB\x10\n" +
 	"\x0e_short_summaryB\x10\n" +
+	"\x0e_turn_activityB\x10\n" +
 	"\x0e_close_requestJ\x04\b\n" +
 	"\x10\vR\x0eprincipal_link\"\x9f\x02\n" +
 	"\x1bWorkspaceStatusCloseRequest\x12&\n" +

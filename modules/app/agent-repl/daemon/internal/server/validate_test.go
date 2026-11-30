@@ -399,6 +399,20 @@ func TestEachRequestValidatorNamesTheFieldItRefusesWithTargetsAndSources(t *test
 			field: "short_summary",
 		},
 		{
+			name: "set workspace activity with no workspace",
+			check: func() *connect.Error {
+				return validateSetWorkspaceActivityRequest(&agentreplv1.SetWorkspaceActivityRequest{Activity: "Fixed the footer."})
+			},
+			field: "workspace",
+		},
+		{
+			name: "set workspace activity with a blank activity",
+			check: func() *connect.Error {
+				return validateSetWorkspaceActivityRequest(&agentreplv1.SetWorkspaceActivityRequest{Workspace: ref(), Activity: " "})
+			},
+			field: "activity",
+		},
+		{
 			name: "validate workspace name with a blank name",
 			check: func() *connect.Error {
 				return validateValidateWorkspaceNameRequest(&agentreplv1.ValidateWorkspaceNameRequest{Name: " "})

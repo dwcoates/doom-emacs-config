@@ -44,6 +44,11 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 		v.deps.Log.Global().Error(opStatus, "could not read the summary of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
 		return nil, fmt.Errorf("status: read the summary of %q: %w", ws, err)
 	}
+	turnActivity, hasActivity, err := v.deps.DB.WorkspaceActivityOf(ctx, ws)
+	if err != nil {
+		v.deps.Log.Global().Error(opStatus, "could not read the activity of the workspace whose status was asked", dlog.WithCause(dlog.Context{"workspace": string(ws)}, err))
+		return nil, fmt.Errorf("status: read the activity of %q: %w", ws, err)
+	}
 	out := &agentreplv1.WorkspaceStatus{
 		Workspace:   record.Ref(),
 		Name:        record.Name,
@@ -56,6 +61,9 @@ func (v *verbs) Status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.Wo
 	}
 	if hasSummary {
 		out.ShortSummary, out.LongSummary = SummaryFields(&summary)
+	}
+	if hasActivity {
+		out.TurnActivity = &turnActivity
 	}
 	if record.Awaiting != nil {
 		awaited, err := v.refOf(ctx, *record.Awaiting, "the workspace it awaits")

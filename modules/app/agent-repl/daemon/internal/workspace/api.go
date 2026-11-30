@@ -645,6 +645,11 @@ type Verbs interface {
 	// and draws it in the topbar (agentrepl.v1.SetWorkspaceSummary),
 	// answering the summary the workspace now has.
 	SetSummary(ctx context.Context, ws ids.WorkspaceID, summary wsm.WorkspaceSummary) (wsm.WorkspaceSummary, error)
+	// SetActivity records the one sentence saying what the workspace's last
+	// turn did and draws it in its parent's footer
+	// (agentrepl.v1.SetWorkspaceActivity), answering the activity the
+	// workspace now has.
+	SetActivity(ctx context.Context, ws ids.WorkspaceID, activity string) (string, error)
 	// SetBacklogged moves the workspace into the roster's backlog, or back
 	// out of it, and republishes the roster.
 	SetBacklogged(ctx context.Context, ws ids.WorkspaceID, backlogged bool) error
@@ -1125,6 +1130,9 @@ type Summaries interface {
 	Restore(ctx context.Context, ws ids.WorkspaceID) error
 	// Set records the summary the workspace's agent set and draws it.
 	Set(ctx context.Context, ws ids.WorkspaceID, summary wsm.WorkspaceSummary) error
+	// SetActivity records the activity the workspace's agent set and draws
+	// it.
+	SetActivity(ctx context.Context, ws ids.WorkspaceID, activity string) error
 	// OwedNote answers the note a prompt closes with while the workspace has
 	// no summary, and false while one stands.
 	OwedNote(ctx context.Context, ws ids.WorkspaceID) (string, bool, error)

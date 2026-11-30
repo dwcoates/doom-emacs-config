@@ -7640,8 +7640,19 @@ bubble-body.bubble-body { display: block; }
    rather than colored — a finished task is not news. */
 .footer-glyph[data-glyph="completed"] { color: var(--ok); }
 /* AN OPEN CHILD'S ROW opens the child: its state is drawn in the child's
-   canonical status color (its tone class). */
+   canonical status color (its tone class). What the child's last turn did
+   spans every column beneath the row's cells, indented under the name and
+   muted, as news about the row rather than part of it. */
 .footer-child-row { cursor: pointer; }
+.footer-columns > .footer-child-row-activity {
+  grid-column: 1 / -1;
+  padding-left: 1.4em;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
 .footer-glyph-running {
   display: inline-block;
   color: var(--thinking);
