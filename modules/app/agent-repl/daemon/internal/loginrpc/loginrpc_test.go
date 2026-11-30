@@ -3,7 +3,6 @@ package loginrpc
 import (
 	"context"
 	"errors"
-	"net"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -14,6 +13,7 @@ import (
 	loginv1 "agentrepl/proto/login/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/heldlistenertest"
 	"agent-repld/internal/loginpty"
 	"agent-repld/internal/tempdirs/tempdirstest"
 )
@@ -74,29 +74,15 @@ func (f *fakeManager) Close(_ context.Context, dir string) error {
 
 func (f *fakeManager) CloseAll(context.Context) {}
 
-// heldListener is a unix listener a server's Shutdown stops accepting on
-// without closing it, as a socket holder keeps its sockets open across a
-// service's restart: a connect made while no server accepts queues in its
-// backlog, and a later server serves the same listener again (Reopen).
-type heldListener struct{ *net.UnixListener }
-
-func (h heldListener) Close() error  { return h.SetDeadline(time.Now()) }
-func (h heldListener) Reopen() error { return h.SetDeadline(time.Time{}) }
-
 // served starts a Server over manager and flows on a held unix socket and
 // answers the socket's path, the held listener and the server.
-func served(t *testing.T, manager loginpty.Manager, flows *Flows, log dlog.Logger) (string, heldListener, *Server) {
+func served(t *testing.T, manager loginpty.Manager, flows *Flows, log dlog.Logger) (string, *heldlistenertest.Listener, *Server) {
 	t.Helper()
-	ln, err := net.Listen("unix", filepath.Join(tempdirstest.ShortDir(t, "lr"), "l.sock"))
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	held := heldListener{ln.(*net.UnixListener)}
-	t.Cleanup(func() { _ = ln.Close() })
+	held := heldlistenertest.Listen(t, filepath.Join(tempdirstest.ShortDir(t, "lr"), "l.sock"))
 	srv := NewServer(manager, flows, log)
-	go func() { _ = srv.Serve(held) }()
+	held.Serve(srv.Serve)
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
-	return ln.Addr().String(), held, srv
+	return held.Addr().String(), held, srv
 }
 
 // clientFor answers a Client of the service at socket, over a logger.
@@ -462,10 +448,7 @@ func TestFollowFlowsAfterAServiceRestartTellsTheEndingOfEveryFlowItLost(t *testi
 		t.Fatalf("Shutdown() = %v", err)
 	}
 	second := NewServer(&fakeManager{}, NewFlows(), dlog.NewTestLogger())
-	if err := held.Reopen(); err != nil {
-		t.Fatalf("Reopen() = %v", err)
-	}
-	go func() { _ = second.Serve(held) }()
+	held.Serve(second.Serve)
 	t.Cleanup(func() { _ = second.Shutdown(context.Background()) })
 
 	// Assert: the follow, reconnected, learns the lost flow ended.
