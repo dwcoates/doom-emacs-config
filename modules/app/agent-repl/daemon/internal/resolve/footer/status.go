@@ -4,6 +4,8 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 	"strings"
 
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
 	"agent-repld/internal/protoarm"
@@ -945,21 +947,32 @@ func statusName(status *frontendv1.FooterStatus) string {
 // all. It is read off the descriptor so a substatus added to the contract is
 // named without an edit here.
 func substatusName(status *frontendv1.FooterStatus) string {
+	name, _ := statusStep(status)
+	return name
+}
+
+// statusStep walks STATUS to its step: the step's name as substatusName
+// answers it, and the step's message when one is set. It is the one walk both
+// substatusName and substatusKey read.
+func statusStep(status *frontendv1.FooterStatus) (string, protoreflect.Message) {
 	m := status.ProtoReflect()
 	armField, ok := protoarm.Set(m, "status")
 	if !ok {
-		return "none"
+		return "none", nil
 	}
 	arm := m.Get(armField).Message()
 	oneof := arm.Descriptor().Oneofs().ByName("substatus")
 	if oneof == nil {
-		return "none"
+		return "none", nil
 	}
 	field := arm.WhichOneof(oneof)
 	if field == nil {
-		return "unset"
+		return "unset", nil
 	}
-	return string(field.Name())
+	if field.Message() == nil {
+		return string(field.Name()), nil
+	}
+	return string(field.Name()), arm.Get(field).Message()
 }
 
 // substatusKey names the status's step as substatusName does, followed by the
@@ -967,23 +980,8 @@ func substatusName(status *frontendv1.FooterStatus) string {
 // between two readings of one step is a move the roster projects, so it is
 // told as one.
 func substatusKey(status *frontendv1.FooterStatus) string {
-	name := substatusName(status)
-	m := status.ProtoReflect()
-	armField, ok := protoarm.Set(m, "status")
-	if !ok {
-		return name
-	}
-	arm := m.Get(armField).Message()
-	oneof := arm.Descriptor().Oneofs().ByName("substatus")
-	if oneof == nil {
-		return name
-	}
-	field := arm.WhichOneof(oneof)
-	if field == nil || field.Message() == nil {
-		return name
-	}
-	step := arm.Get(field).Message()
-	if step.Descriptor().Oneofs().Len() != 1 {
+	name, step := statusStep(status)
+	if step == nil || step.Descriptor().Oneofs().Len() != 1 {
 		return name
 	}
 	if reading := step.WhichOneof(step.Descriptor().Oneofs().Get(0)); reading != nil {

@@ -2640,3 +2640,31 @@ func TestAStandingCloseYieldsExactlyWhereTheWaitingRungDraws(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusStepWalksAStatusToItsStep(t *testing.T) {
+	tests := []struct {
+		name        string
+		status      *frontendv1.FooterStatus
+		wantName    string
+		wantMessage bool
+	}{
+		{name: "no status arm", status: &frontendv1.FooterStatus{}, wantName: "none"},
+		{name: "a status with no step", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{}}}, wantName: "unset"},
+		{name: "a step", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{
+			Substatus: &frontendv1.FooterStatusWorking_Thinking{Thinking: &frontendv1.FooterSubStatusWorkingThinking{}}}}}, wantName: "thinking", wantMessage: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			name, step := statusStep(tt.status)
+
+			// Assert
+			if name != tt.wantName || (step != nil) != tt.wantMessage {
+				t.Fatalf("statusStep = %q, message %v; want %q, message %v", name, step != nil, tt.wantName, tt.wantMessage)
+			}
+			if name != substatusName(tt.status) {
+				t.Fatalf("substatusName = %q, want the walk's %q", substatusName(tt.status), name)
+			}
+		})
+	}
+}
