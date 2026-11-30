@@ -755,20 +755,6 @@ func (c *controller) awaitRendezvous(ctx context.Context, e *entry, run *adoptio
 func (c *controller) adopt(ctx context.Context, ws ids.WorkspaceID, source string) error {
 	probeUntold := logsite.Msg("the workspace lock probe could not tell; adopting on the WSM facts alone")
 	fields := dlog.Context{"workspace": string(ws), "source": source}
-	// AN ADOPTION IN FLIGHT IS NEVER STARTED AGAIN for the same workspace: the
-	// takeover's straggler pass skips whatever is marked here, so a rendezvous
-	// still waiting on the serving release is left to finish on its own.
-	c.mu.Lock()
-	if c.adopting == nil {
-		c.adopting = map[ids.WorkspaceID]bool{}
-	}
-	c.adopting[ws] = true
-	c.unlock()
-	defer func() {
-		c.mu.Lock()
-		delete(c.adopting, ws)
-		c.unlock()
-	}()
 	// THE ADOPTION OWES THE ROW'S FACTS from here (sidebar carry.go): a start
 	// it drains may end before it has taken the row's merges back, and that
 	// end must not settle the row. An adoption that ends before ownership
