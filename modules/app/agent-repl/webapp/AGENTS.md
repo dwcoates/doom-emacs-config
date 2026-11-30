@@ -741,7 +741,7 @@ hand any more:
   negative shift). THE FEED OWNS ITS SCROLL ANCHORING (2026-09-27): WebKit has
   no native CSS scroll anchoring, so a row above the reader changing height
   (a late render, a card settling) would move the content under them. Every
-  `.feed-item` is laid out at its real height: no `content-visibility`, so no
+  `.feed-item` is laid out at its real height: no `content-visibility` (but an unshown page's body, which nobody sees), so no
   row ever stands in a guessed height (owner ruling, 2026-10-11). `TailFollow` holds one anchor, the first root row that
   starts in view (`feedAnchorRows`), at its top in content coordinates. On every
   size change and scroll event it measures that anchor BEFORE re-taking it, and
