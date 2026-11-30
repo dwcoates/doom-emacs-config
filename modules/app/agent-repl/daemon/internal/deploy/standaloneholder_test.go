@@ -17,6 +17,7 @@ var heldStandalones = []struct {
 }{
 	{service: Wifi, holder: "wifi-holder"},
 	{service: Watcher, holder: "watcher-holder"},
+	{service: Login, holder: "login-holder"},
 	{service: Resources, holder: "resources-holder"},
 }
 
