@@ -22,25 +22,51 @@ const (
 // overtake a prompt the user already queued: a model change that jumped the
 // queue would run the queued prompt on a model the user did not choose for it.
 func (v *verbs) SetModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	_, log, err := v.owned(ctx, "SetModel", ws)
+	return v.switchModel(ctx, ws, model, false)
+}
+
+// ApplyModel switches the session's model through the queue as SetModel does,
+// and answers only once the session runs on it: a switch held behind work
+// ahead of it is waited out (promptqueue.Act.AwaitApplied).
+func (v *verbs) ApplyModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
+	return v.switchModel(ctx, ws, model, true)
+}
+
+// switchModel is SetModel and ApplyModel's one body: AWAIT says whether it
+// answers once the switch is applied rather than once it is queued.
+func (v *verbs) switchModel(ctx context.Context, ws ids.WorkspaceID, model string, await bool) error {
+	verb := "SetModel"
+	if await {
+		verb = "ApplyModel"
+	}
+	_, log, err := v.owned(ctx, verb, ws)
 	if err != nil {
 		return err
 	}
 	if model == "" {
-		return refuse(log, "SetModel", ArmUnservedAnswer, "no model was named", false)
+		return refuse(log, verb, ArmUnservedAnswer, "no model was named", false)
 	}
 	// THE CATALOG IS THE CONTRACT: the selector served a fixed set and the
 	// daemon accepts only what it offered, exactly as SetPermissionMode does
 	// with the picker. Forwarding an unoffered token would hand the vendor a
 	// model nobody chose.
-	if err := v.requireServedModel(log, "SetModel", ws, model, ArmNotInCatalog); err != nil {
+	if err := v.requireServedModel(log, verb, ws, model, ArmNotInCatalog); err != nil {
 		return err
 	}
-	if err := v.deps.Queue.SubmitSessionAct(ctx, ws, promptqueue.Act{Kind: actSetModel, Value: model}); err != nil {
-		log.Error(opSetModel, "the model change was not accepted", dlog.Context{
-			"model": model, "cause": err.Error(),
-		})
+	act := promptqueue.Act{Kind: actSetModel, Value: model, AwaitApplied: await}
+	if err := v.deps.Queue.SubmitSessionAct(ctx, ws, act); err != nil {
+		fields := dlog.Context{"model": model, "awaited": await, "cause": err.Error()}
+		if ctx.Err() != nil {
+			// A WITHDRAWN CALLER is its own record's to say (merge.enqueueFailed).
+			log.Info(opSetModel, "the model change was withdrawn before it was applied", fields)
+		} else {
+			log.Error(opSetModel, "the model change was not accepted", fields)
+		}
 		return fmt.Errorf("set model on %q: %w", ws, err)
+	}
+	if await {
+		log.Info(opSetModel, "the model change was applied", dlog.Context{"model": model})
+		return nil
 	}
 	log.Info(opSetModel, "queued the model change", dlog.Context{"model": model})
 	return nil

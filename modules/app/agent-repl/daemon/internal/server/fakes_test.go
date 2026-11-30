@@ -981,6 +981,11 @@ func (f *fakeVerbs) SetModel(_ context.Context, _ ids.WorkspaceID, model string)
 	return f.setModelErr
 }
 
+// ApplyModel is the merge orchestrator's switch; no server rpc asks for it.
+func (f *fakeVerbs) ApplyModel(_ context.Context, ws ids.WorkspaceID, _ string) error {
+	return fmt.Errorf("fakeVerbs: the server applied a model on %s, which only the merge orchestrator does", ws)
+}
+
 func (f *fakeVerbs) SetDefaultModel(_ context.Context, _ ids.WorkspaceID, model string) error {
 	f.setDefaultModel = model
 	return f.setDefaultModelErr
