@@ -1281,7 +1281,10 @@ type harness struct {
 	drained      []ids.WorkspaceID
 	drainedHolds []*ids.LeaseID
 	leaseChanged []ids.WorkspaceID
-	published    []ids.WorkspaceID
+	// published records every view publication that succeeded, in order;
+	// publishErr fails the publication of the workspaces it names.
+	published  []ids.WorkspaceID
+	publishErr map[ids.WorkspaceID]error
 	// unreported records every StateUnreported statement, in order.
 	unreported []stateUnreportedCall
 	addrWrites int
@@ -1450,6 +1453,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps)) *harness {
 		progress:       &fakeProgress{},
 		hotReload:      &fakeHotReload{},
 		startErr:       make(map[ids.WorkspaceID]error),
+		publishErr:     make(map[ids.WorkspaceID]error),
 		merges:         &fakeMerges{order: order},
 		moves:          &fakeMoves{order: order, owed: map[ids.WorkspaceID]bool{}},
 		queuedCreates:  &fakeQueuedCreates{},
@@ -1574,8 +1578,11 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps)) *harness {
 		PublishViews: func(_ context.Context, ws ids.WorkspaceID) error {
 			order.record("publish_views")
 			h.mu.Lock()
+			defer h.mu.Unlock()
+			if err := h.publishErr[ws]; err != nil {
+				return err
+			}
 			h.published = append(h.published, ws)
-			h.mu.Unlock()
 			return nil
 		},
 		StateUnreported: func(ws ids.WorkspaceID, unreported bool) {

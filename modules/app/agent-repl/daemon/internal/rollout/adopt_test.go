@@ -1561,13 +1561,25 @@ const previousInstance = ids.InstanceID("daemon-outgoing-previous")
 // adopted for as long as the outgoing daemon serves it.
 func joinedWithOneOfTwoServedBy(t *testing.T, h *harness, server ids.InstanceID) (first, second ids.WorkspaceID) {
 	t.Helper()
-	first, _ = h.workspace(t)
-	second, _ = h.workspace(t)
-	if server != selfInstance {
+	return joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
+		if server == selfInstance {
+			return
+		}
 		if err := h.db.ClaimServing(context.Background(), first, server); err != nil {
 			t.Fatalf("ClaimServing: %v", err)
 		}
-	}
+	})
+}
+
+// joinedWithOneOfTwoArranged is joinedWithOneOfTwo with ARRANGE run on both
+// workspaces once they are registered and before the join, so what the
+// join's own adoption of FIRST meets (its serving row, a publication that
+// fails or holds) is in place before that adoption starts.
+func joinedWithOneOfTwoArranged(t *testing.T, h *harness, arrange func(first, second ids.WorkspaceID)) (first, second ids.WorkspaceID) {
+	t.Helper()
+	first, _ = h.workspace(t)
+	second, _ = h.workspace(t)
+	arrange(first, second)
 	firstRecord, _ := h.db.Workspace(context.Background(), first)
 	if err := h.c.writeManifest(context.Background(), Manifest{
 		Daemon: previousInstance, WrittenAt: instant,
