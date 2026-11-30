@@ -33,7 +33,9 @@
  * runtime and a cron's next fire are all instants on the wire and durations on
  * screen, animated off the shared ticker.
  */
-import { armButtonRole } from "../control.js";
+import { armButtonRole, createControl } from "../control.js";
+import { closeWorkspaceCall, fireVerb } from "../sidebar/verbs.js";
+import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type {
   FooterAgentRow,
   FooterAgentRowDescription,
@@ -778,6 +780,7 @@ export function layFigureColumns(
   leading: readonly HTMLElement[],
   figures: FigureColumns,
   first?: HTMLElement,
+  trailing: HTMLElement = caret(),
 ): HTMLElement {
   row.classList.add(COLUMNS_ROW_CLASS);
   row.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
@@ -787,7 +790,7 @@ export function layFigureColumns(
   row.appendChild(figures.tokens);
   row.appendChild(figures.runtime);
   row.appendChild(figures.model);
-  row.appendChild(caret());
+  row.appendChild(trailing);
   return row;
 }
 
@@ -1043,13 +1046,31 @@ export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: 
     tokens: drawFooterChildRowTokens(u.tokens),
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
-  }, summary);
+  }, summary, drawFooterChildRowClose(target, deps));
   // The activity spans every column, so it wraps beneath the row's cells.
   if (u.activity !== undefined) row.appendChild(rowText("footer-child-row-activity", u.activity.text));
   row.addEventListener("click", () => {
     void guardMalformed(deps.ctx, "footer.children.select", jumpToWorkspace(row, deps.ctx, target, CHILD_JUMP));
   });
   return row;
+}
+
+/**
+ * The row's trailing X (owner request, 2026-11-30): closes the child exactly
+ * as the sidebar's Close verb does, and never also selects it.
+ */
+export function drawFooterChildRowClose(target: WorkspaceRef, deps: ExpandedDeps): HTMLElement {
+  const button = createControl();
+  button.className = "footer-row-close";
+  button.textContent = "✕";
+  button.title = "Close this workspace";
+  button.setAttribute("aria-label", "Close this workspace");
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void fireVerb(button, closeWorkspaceCall(deps, target));
+  });
+  return button;
 }
 
 /**

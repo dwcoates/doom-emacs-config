@@ -10,6 +10,11 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
 import {
+  CloseWorkspaceResponseSchema,
+  type CloseWorkspaceRequest,
+  type CloseWorkspaceResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
+import {
   InterruptResponseSchema,
   type InterruptRequest,
   type InterruptResponse,
@@ -114,12 +119,15 @@ export class Channel<T> {
 export interface FooterScript {
   /** May answer late, so a case can land a push before the answer does. */
   interrupt?: (req: InterruptRequest) => InterruptResponse | Promise<InterruptResponse>;
+  /** Answers a child row's X; closes successfully when absent. */
+  closeWorkspace?: (req: CloseWorkspaceRequest) => CloseWorkspaceResponse;
 }
 
 /** Every request the scripted daemon received, in order. */
 export interface FooterCalls {
   watchFooter: WatchFooterRequest[];
   interrupt: InterruptRequest[];
+  closeWorkspace: CloseWorkspaceRequest[];
 }
 
 export interface Harness {
@@ -131,7 +139,7 @@ export interface Harness {
 
 /** A context whose client speaks to the scripted daemon. */
 export function harness(script: FooterScript = {}): Harness {
-  const calls: FooterCalls = { watchFooter: [], interrupt: [] };
+  const calls: FooterCalls = { watchFooter: [], interrupt: [], closeWorkspace: [] };
   const sink = new RecordingSink();
   const tail = new Channel<WatchFooterResponse>();
   const transport = createRouterTransport(({ service }) => {
@@ -139,6 +147,13 @@ export function harness(script: FooterScript = {}): Harness {
       watchFooter: async function* (req) {
         calls.watchFooter.push(req);
         yield* tail.iterate();
+      },
+      closeWorkspace: (req) => {
+        calls.closeWorkspace.push(req);
+        return (
+          script.closeWorkspace?.(req) ??
+          create(CloseWorkspaceResponseSchema, { result: { case: "success", value: {} } })
+        );
       },
       interrupt: async (req) => {
         calls.interrupt.push(req);
