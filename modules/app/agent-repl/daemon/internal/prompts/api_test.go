@@ -3,6 +3,8 @@ package prompts
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -884,4 +886,30 @@ func TestSplicerReadsAnEditedBriefWithoutARestart(t *testing.T) {
 	if err != nil || got != "second" {
 		t.Fatalf("Splicer after an edit = %q, %v; want the edited brief", got, err)
 	}
+}
+
+func TestTheImperativeBriefDeclaresTheJudgesPlaceholders(t *testing.T) {
+	// Arrange: the judge splices exactly these three values, and the brief
+	// answers {{token_other}} on any doubt.
+	want := []string{"token_imperative", "token_other", "message"}
+
+	// Act.
+	got, err := Load(repoPromptsDir, "imperative-prompt-classifier")
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !reflect.DeepEqual(sorted(got.Placeholders), sorted(want)) {
+		t.Fatalf("placeholders = %v, want %v", got.Placeholders, want)
+	}
+	if phrase, missing := unsaid(got.Body, []string{"If there is ANY doubt, answer {{token_other}}"}); missing {
+		t.Fatalf("imperative-prompt-classifier does not say %q", phrase)
+	}
+}
+
+func sorted(in []string) []string {
+	out := append([]string(nil), in...)
+	sort.Strings(out)
+	return out
 }

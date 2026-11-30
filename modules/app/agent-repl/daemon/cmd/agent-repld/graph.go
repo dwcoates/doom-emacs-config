@@ -1963,6 +1963,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Asks:       verbs,
 		Summaries:  summaries,
 		Placements: verbs,
+		Merge:      mergeOrchestrator,
+		Imperative: buildImperativeJudge(p.Contracts, guard, headlessClient, paths.PromptsDir),
 		PromptsDir: paths.PromptsDir,
 		Panels:     server.Panels(topbarResolver, deployStamp(paths.BuiltSHA), log),
 		MintTurn:   wsm.NewTurnID,
@@ -2683,6 +2685,16 @@ func buildJudge(contracts envc.Contracts, guard envc.VendorGuard, runner headles
 		return classifier.NewFake(), nil
 	}
 	return classifier.New(guard, runner, promptsDir)
+}
+
+// buildImperativeJudge builds the judge of whether a prompt to a workspace
+// whose merge waits in line is purely imperative: the scripted one under the
+// whole stack's fake mode, the vendor-backed one otherwise.
+func buildImperativeJudge(contracts envc.Contracts, guard envc.VendorGuard, runner headless.Runner, promptsDir string) classifier.ImperativeJudge {
+	if contracts.Fake() {
+		return classifier.NewFakeImperative()
+	}
+	return classifier.NewImperative(guard, runner, promptsDir)
 }
 
 // refusalNoter carries the queue's drain refusals to the drain controller,

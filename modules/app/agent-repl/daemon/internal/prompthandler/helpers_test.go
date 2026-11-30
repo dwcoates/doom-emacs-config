@@ -402,6 +402,8 @@ type harness struct {
 	asks  *fakeAsks
 	owed  *fakeOwed
 	place *fakePlacements
+	merge *fakeStepAside
+	judge *fakeImperative
 
 	// asked records every panel command the source was asked for.
 	askedMu  sync.Mutex
@@ -515,12 +517,15 @@ const productionPausedBriefText = "<!-- used by: test; placeholders: {{since}} -
 // treeWrapBriefText is the test corpus's tree-wrap-width brief.
 const treeWrapBriefText = "<!-- used by: test; placeholders: {{columns}} -->\ntrees at {{columns}} columns\n"
 
+// stepAsideBriefText is the test corpus's step-aside brief.
+const stepAsideBriefText = "<!-- used by: test; placeholders: none -->\nstepped aside\n"
+
 // contextSummaryBriefDir is a briefs directory holding the context summary's
 // brief and the revisions-told brief.
 func contextSummaryBriefDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	for name, text := range map[string]string{BriefContextSummary: contextSummaryBriefText, BriefRevisionsTold: revisionsBriefText, BriefRenameTold: renameBriefText, BriefProductionPaused: productionPausedBriefText, BriefTreeWrapWidth: treeWrapBriefText} {
+	for name, text := range map[string]string{BriefContextSummary: contextSummaryBriefText, BriefRevisionsTold: revisionsBriefText, BriefRenameTold: renameBriefText, BriefProductionPaused: productionPausedBriefText, BriefTreeWrapWidth: treeWrapBriefText, BriefStepAside: stepAsideBriefText} {
 		if err := os.WriteFile(filepath.Join(dir, name+".md"), []byte(text), 0o600); err != nil {
 			t.Fatalf("write the %s brief: %v", name, err)
 		}
@@ -537,6 +542,8 @@ func newHarness(t *testing.T) *harness {
 		asks:   &fakeAsks{},
 		owed:   &fakeOwed{},
 		place:  &fakePlacements{},
+		merge:  &fakeStepAside{},
+		judge:  &fakeImperative{},
 		minted: "minted-turn",
 		log:    dlog.NewTestSurfaces(),
 		panel: &agentreplv1.SubmitPromptCommandPanel{
@@ -550,6 +557,8 @@ func newHarness(t *testing.T) *harness {
 		Asks:       h.asks,
 		Summaries:  h.owed,
 		Placements: h.place,
+		Merge:      h.merge,
+		Imperative: h.judge,
 		PromptsDir: contextSummaryBriefDir(t),
 		Panels: func(_ context.Context, _ ids.WorkspaceID, command conversationv1.SessionCommand) (*agentreplv1.SubmitPromptCommandPanel, error) {
 			h.askedMu.Lock()
