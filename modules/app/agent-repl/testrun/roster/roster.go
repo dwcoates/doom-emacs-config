@@ -454,6 +454,10 @@ var Suites = []Suite{
 	// Its root package's log site scan walks the holder's own tree.
 	{Name: "sockethold", Kind: GoModule, Path: "agent-shim/sockethold", Reuse: &Reuse{Inputs: []string{"agent-shim/logging/go/sockethold/"},
 		Units: map[string][]string{".": {"agent-shim/sockethold/"}}}},
+	// THE VENDOR HOLDER, which keeps a shim's vendor child alive across the
+	// shim's replacement. Its tests re-execute their own binary as the child.
+	// Its root package's log site scan walks the holder's own tree.
+	{Name: "vendor-holder", Kind: GoModule, Path: "agent-shim/vendor-holder", Reuse: &Reuse{Units: map[string][]string{".": {"agent-shim/vendor-holder/"}}}},
 	{Name: "zettel", Kind: GoModule, Path: "zettel", Programs: map[string][]string{"integration": {"zettel"}},
 		Reuse: &Reuse{Inputs: []string{"zettel/"}}},
 	// THE TEST SERVICE, which owns every merge gate's run so a daemon deploy

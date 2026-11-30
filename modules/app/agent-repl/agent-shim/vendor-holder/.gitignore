@@ -1,0 +1,2 @@
+# `go build` writes the binary here; the deployed one is built into ~/.cache/agent-repl/bin.
+/vendor-holder
