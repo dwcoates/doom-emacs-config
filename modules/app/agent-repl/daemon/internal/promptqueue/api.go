@@ -305,6 +305,11 @@ type Act struct {
 	// SEAM ADDITION (recorded): /clear and /compact reach the vendor as
 	// StartTurn calls, and StartTurn.origin is required.
 	Origin conversationv1.PromptOrigin
+	// AwaitApplied makes SubmitSessionAct answer only once the session has
+	// applied the act, not once it is held: a caller that acts on the switch
+	// having been made waits out the work ahead of it (actwait.go). The
+	// picker's acts leave it false and answer at once.
+	AwaitApplied bool
 }
 
 // Queue is the delivery path's whole surface.

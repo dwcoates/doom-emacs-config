@@ -37,6 +37,28 @@ func TestAContextCutIsSpelledOnlyBySessionCommand(t *testing.T) {
 	}
 }
 
+// EVERY HELD ENTRY IS RETIRED THROUGH retireHold OR retireHolds (actwait.go),
+// which answer the wait of an awaited act: an entry tombstoned anywhere else
+// would leave that act's caller waiting until it withdrew.
+func TestEveryHeldEntryIsRetiredThroughTheOneRetirePath(t *testing.T) {
+	sourcescan.InPackage(t, internalPromptqueueDir)
+	// Arrange
+	direct := regexp.MustCompile(`\.DB\.TombstoneHeldPrompts?\(`)
+
+	// Act
+	var found []string
+	for _, file := range sourcescan.Production(t, internalPromptqueueDir) {
+		if file.Name != "actwait.go" && direct.Match(file.Source) {
+			found = append(found, file.Name)
+		}
+	}
+
+	// Assert
+	if len(found) > 0 {
+		t.Fatalf("these files tombstone held entries directly instead of retireHold or retireHolds: %v", found)
+	}
+}
+
 // THE CLASSIFIER'S FOLD ASKS holdfold.SameAuthor: no file of the queue
 // compares two prompts' senders by hand.
 func TestTheQueueAsksHoldfoldWhetherTwoPromptsShareAnAuthor(t *testing.T) {

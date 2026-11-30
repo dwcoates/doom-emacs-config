@@ -245,6 +245,14 @@ type queue struct {
 
 	// editSeq mints each edit's identity; guarded by mu.
 	editSeq uint64
+
+	// actWaits are the callers waiting for their held acts to be applied
+	// (actwait.go).
+	actWaits actWaits
+	// onActAwait, when set, is called each time a caller starts waiting for
+	// its held act to be applied. It is how a test observes the wait without
+	// timing it; production leaves it nil.
+	onActAwait func()
 }
 
 // newQueue validates the dependencies and builds the queue. Every collaborator

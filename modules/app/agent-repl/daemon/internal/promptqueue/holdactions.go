@@ -403,7 +403,7 @@ func (q *queue) dropLocked(ctx context.Context, d *delivery, held wsm.HeldPrompt
 	if err := q.unclaimed(ws, held, log, op); err != nil {
 		return err
 	}
-	if err := q.deps.DB.TombstoneHeldPrompt(ctx, turn, wsm.Tombstone{Kind: why, At: q.deps.Now()}); err != nil {
+	if err := q.retireHold(ctx, turn, wsm.Tombstone{Kind: why, At: q.deps.Now()}); err != nil {
 		log.Error(op, "the drop was refused: the hold could not be retired", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("drop hold %q on %q: %w", turn, ws, err)
 	}
@@ -526,7 +526,7 @@ func (q *queue) undelivered(ctx context.Context, ws ids.WorkspaceID, turn ids.Tu
 // dropped as the semantic head, and the tray re-pushed. Shared by a started
 // hold and a joining one.
 func (q *queue) retireDelivered(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, log dlog.Logger) error {
-	if err := q.deps.DB.TombstoneHeldPrompt(ctx, turn, wsm.Tombstone{Kind: tombstoneDelivered, At: q.deps.Now()}); err != nil {
+	if err := q.retireHold(ctx, turn, wsm.Tombstone{Kind: tombstoneDelivered, At: q.deps.Now()}); err != nil {
 		log.Error(opDeliver, "the hold was delivered but not retired", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("retire delivered hold %q on %q: %w", turn, ws, err)
 	}
