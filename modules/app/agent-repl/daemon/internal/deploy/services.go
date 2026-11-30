@@ -51,10 +51,10 @@ const (
 
 // Standalone is a service no other service's restart moves, and that moves
 // none: zettel, the test service, the persistent-wifi service, the Watcher
-// service, the chess board service, the news digest service and the Resource
-// Manager. Every one is built, installed, judged,
-// restarted, rolled back and kept current at boot by the same code, from its
-// entry in Standalones.
+// service, the login service, the chess board service, the news digest service
+// and the Resource Manager. Every one is built, installed, judged, restarted,
+// rolled back and kept current at boot by the same code, from its entry in
+// Standalones.
 type Standalone struct {
 	// Component names it in a deploy's outcomes.
 	Component Component
