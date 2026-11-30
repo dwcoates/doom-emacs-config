@@ -99,8 +99,12 @@ func (s *store) withConn(ctx context.Context, db *sql.DB, op string, fields dlog
 	}
 	// THE WATCHER'S VIEWS ARE THE CONNECTION'S, declared before any
 	// transaction begins on it (watcherservice.go).
+	// A caller that gave up mid-declaration is its own cancellation, which
+	// db.Conn above does not record either; the caller sees the error.
 	if err := s.ensureWatcherViews(ctx, conn); err != nil {
-		s.log.Error(op, "could not give the connection the Watcher's views", withError(fields, err))
+		if ctx.Err() == nil {
+			s.log.Error(op, "could not give the connection the Watcher's views", withError(fields, err))
+		}
 		return true, errors.Join(err, conn.Close())
 	}
 	taken := s.now()
