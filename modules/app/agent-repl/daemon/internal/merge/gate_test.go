@@ -47,20 +47,14 @@ func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing
 			if suite.GetName() != "daemon" {
 				continue
 			}
-			name := "running"
-			switch {
-			case suite.GetWaiting() != nil:
-				name = "waiting"
-			case suite.GetPassed() != nil:
-				name = "passed"
-			}
+			name := suiteStanding(suite)
 			if len(states) == 0 || states[len(states)-1] != name {
 				states = append(states, name)
 			}
 		}
 	}
 	h.feed.mu.Unlock()
-	if want := []string{"waiting", "running", "passed"}; !equal(states, want) {
+	if want := []string{"daemon=waiting", "daemon=running", "daemon=passed"}; !equal(states, want) {
 		t.Fatalf("tab suite states = %v, want %v", states, want)
 	}
 }

@@ -9657,6 +9657,9 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .merge-suite-glyph.is-unreported { color: var(--suite-running); }
 .merge-suite-glyph.is-passing { color: var(--suite-running); }
 .merge-suite-glyph.is-failing { color: var(--err); }
+/* A suite the runner has not admitted yet is grey and still, apart from the
+   breathing yellow of one that started. */
+.merge-suite-glyph.is-waiting { color: var(--muted); }
 .merge-suite-glyph.is-succeeded { color: var(--ok); opacity: 0.7; }
 .merge-suite-glyph.is-failed { color: var(--err); }
 /* A REUSED SUITE names the earlier run that passed its exact inputs, after
