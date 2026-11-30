@@ -20,18 +20,21 @@ import (
 // below is one field that must be there and is not, or one identity the store
 // does not recognize.
 const (
-	SiteProducerEmpty          = storewrite.SiteProducerEmpty
-	SiteBatchMissing           = storewrite.SiteBatchMissing
-	SiteBatchEmpty             = storewrite.SiteBatchEmpty
-	SiteEntryPlaneUnset        = storewrite.SiteEntryPlaneUnset
-	SiteEntryWriteIDEmpty      = storewrite.SiteEntryWriteIDEmpty
-	SiteEntryUpsertKeyEmpty    = storewrite.SiteEntryUpsertKeyEmpty
-	SiteEntryArmUnset          = storewrite.SiteEntryArmUnset
-	SiteCursorFileIDEmpty      = storewrite.SiteCursorFileIDEmpty
-	SiteAgentIDEmpty           = "agent_id_empty"
-	SitePointerEmpty           = "pointer_empty"
-	SiteTokenEmpty             = "token_empty"
-	SiteUnknownWatchToken      = "unknown_watch_token"
+	SiteProducerEmpty       = storewrite.SiteProducerEmpty
+	SiteBatchMissing        = storewrite.SiteBatchMissing
+	SiteBatchEmpty          = storewrite.SiteBatchEmpty
+	SiteEntryPlaneUnset     = storewrite.SiteEntryPlaneUnset
+	SiteEntryWriteIDEmpty   = storewrite.SiteEntryWriteIDEmpty
+	SiteEntryUpsertKeyEmpty = storewrite.SiteEntryUpsertKeyEmpty
+	SiteEntryArmUnset       = storewrite.SiteEntryArmUnset
+	SiteCursorFileIDEmpty   = storewrite.SiteCursorFileIDEmpty
+	SiteAgentIDEmpty        = "agent_id_empty"
+	SitePointerEmpty        = "pointer_empty"
+	SiteTokenEmpty          = "token_empty"
+	SiteUnknownWatchToken   = "unknown_watch_token"
+	// SiteWatchTokenPreviousLife is a watch token minted by a previous life of
+	// the store, which has since restarted: a designed case, recorded at INFO.
+	SiteWatchTokenPreviousLife = "watch_token_previous_life"
 	SiteFileIDEmpty            = "file_id_empty"
 	SiteShapeHashEmpty         = storewrite.SiteShapeHashEmpty
 	SiteShapeKindEmpty         = storewrite.SiteShapeKindEmpty
@@ -212,14 +215,21 @@ type refusal struct {
 
 func (r *refusal) Error() string { return r.detail }
 
-// logLevel is the level this refusal is recorded at: its class's, except for a
-// refusal that can only mean one of the system's own invariants broke. A LOST
-// terminal over a run the record holds as ended is one — the sidecar asks
-// GetRunSettlements before it tracks a run, so no correct producer can send it
-// — and it is recorded at ERROR rather than as an ordinary malformed request.
+// logLevel is the level this refusal is recorded at: its class's, except for
+// two sites. A refusal that can only mean one of the system's own invariants
+// broke is recorded at ERROR rather than as an ordinary malformed request: a
+// LOST terminal over a run the record holds as ended is one, since the sidecar
+// asks GetRunSettlements before it tracks a run, so no correct producer can
+// send it. A watch token from a previous life of the store is recorded at
+// INFO: the store's restart ended its callers' watches, and a caller that
+// re-opened on the old process just before it exited presents that token to
+// the new one, a case the design expects.
 func (r *refusal) logLevel() string {
-	if r.site == SiteLostOverSettled {
+	switch r.site {
+	case SiteLostOverSettled:
 		return "error"
+	case SiteWatchTokenPreviousLife:
+		return "info"
 	}
 	return r.class.logLevel()
 }

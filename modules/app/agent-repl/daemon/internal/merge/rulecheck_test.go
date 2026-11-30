@@ -213,3 +213,143 @@ func TestARuleCheckRunThatOutlivesItsBoundIsStoppedAndFails(t *testing.T) {
 		t.Fatalf("error records = %v, want one", errs)
 	}
 }
+
+// ruleCheckLabel answers the label the harness workspace's rule check runs
+// under on the test service.
+func (h *harness) ruleCheckLabel() string {
+	h.db.mu.Lock()
+	defer h.db.mu.Unlock()
+	return h.db.workspaces[theWorkspace].Name + " rule checks"
+}
+
+// ruleCheckTakenOff runs an agent's finish into its rule check, its run held
+// on the test service, and takes the runs off the service as its restart
+// does, answering the hold's release and the finish's end.
+func ruleCheckTakenOff(t *testing.T, h *harness) (func(error), <-chan error) {
+	t.Helper()
+	entered, held := h.tests.holds.arm(h.ruleCheckLabel())
+	t.Cleanup(func() { close(held) })
+	done := make(chan error, 1)
+	go func() { done <- agentFinish(h) }()
+	receiveWithin(t, entered, "the rule check's run on the test service")
+	release, err := h.o.TakeTestRunsOff(context.Background())
+	if err != nil {
+		t.Fatalf("TakeTestRunsOff: %v", err)
+	}
+	return release, done
+}
+
+// takenOffRecord is the record of a rule check whose run a restart of the
+// test service took off it.
+const takenOffRecord = "the test service's restart took the rule check's run off it; the rule check runs again from its start once the service answers"
+
+func TestARestartOfTheTestServiceTakesARunningRuleChecksRunOffBeforeItRuns(t *testing.T) {
+	// Arrange
+	h := ruleCheckHarness(t)
+
+	// Act
+	release, done := ruleCheckTakenOff(t, h)
+	t.Cleanup(func() {
+		release(nil)
+		<-done
+	})
+
+	// Assert: the hold was granted with no stop of the cut run, and nothing
+	// was recorded as the rule check's failure.
+	if stops := h.tests.stopped(); slices.Contains(stops, "run-1") {
+		t.Fatalf("stopped %v, want the cut run left to the service's successor", stops)
+	}
+	if errs := dlog.FilterRecords(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRuleCheck}); len(errs) != 0 {
+		t.Fatalf("error records %v, want none", errs)
+	}
+}
+
+func TestARuleCheckTheTestServicesRestartTookOffRunsAgainFromItsStartOnceItAnswers(t *testing.T) {
+	// Arrange
+	h := ruleCheckHarness(t)
+	release, done := ruleCheckTakenOff(t, h)
+
+	// Act
+	release(nil)
+	err := <-done
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	if starts := h.ruleStarts(); len(starts) != 2 || starts[1].Dir != h.workspaceDir() {
+		t.Fatalf("rule check runs = %+v, want the cut run and its rerun in the workspace's worktree", starts)
+	}
+	if state, ok := h.entryState(); !ok || state != wsm.MergeRequested {
+		t.Fatalf("queue entry = %v, %v; want the merge recorded once its rerun passed", state, ok)
+	}
+	if recs := h.recordsFor("info", opRuleCheck, takenOffRecord); len(recs) != 1 || recs[0].Context["run"] != "run-1" {
+		t.Fatalf("take-off records = %v, want one naming the cut run", recs)
+	}
+}
+
+func TestARuleCheckWhoseStartTheTestServicesRestartCutRunsAgainOnceItAnswers(t *testing.T) {
+	// Arrange: the restart arrives while the rule check's start is in its
+	// call, which then answers its cut.
+	h := ruleCheckHarness(t)
+	held := make(chan func(error), 1)
+	h.tests.mu.Lock()
+	h.tests.onStartCall = func(ctx context.Context) error {
+		go func() {
+			release, err := h.o.TakeTestRunsOff(context.Background())
+			if err != nil {
+				t.Errorf("TakeTestRunsOff: %v", err)
+			}
+			held <- release
+		}()
+		<-ctx.Done()
+		return context.Cause(ctx)
+	}
+	h.tests.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- agentFinish(h) }()
+	release := receiveWithin(t, held, "the restart's hold of the rule check")
+
+	// Act
+	release(nil)
+	err := <-done
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	if starts := h.ruleStarts(); len(starts) != 1 {
+		t.Fatalf("rule check runs = %+v, want the one started once the service answered", starts)
+	}
+	if recs := h.recordsFor("info", opRuleCheck, "the test service's restart cut the rule check's run as it started; the rule check runs again from its start once the service answers"); len(recs) != 1 {
+		t.Fatalf("cut records = %v, want one", recs)
+	}
+	if errs := dlog.FilterRecords(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRuleCheck}); len(errs) != 0 {
+		t.Fatalf("error records %v, want none", errs)
+	}
+}
+
+func TestARuleCheckWaitsOutTheTestServicesRestartBeforeItsRunStarts(t *testing.T) {
+	// Arrange: the hold stands before the finish is asked.
+	h := ruleCheckHarness(t)
+	release, waiting := heldServiceRestart(t, h)
+	done := make(chan error, 1)
+	go func() { done <- agentFinish(h) }()
+	receiveWithin(t, waiting, "the rule check waiting out the hold")
+	before := len(h.ruleStarts())
+
+	// Act
+	release(nil)
+	err := <-done
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	if before != 0 {
+		t.Fatalf("started %d rule check runs while the hold stood, want none", before)
+	}
+	if starts := h.ruleStarts(); len(starts) != 1 {
+		t.Fatalf("rule check runs = %+v, want one once the service answered", starts)
+	}
+}

@@ -32,6 +32,10 @@ type fakeTestService struct {
 	startErr, stopErr, watchErr error
 	// onStart, when set, is called with every started run's id.
 	onStart func(run string)
+	// onStartCall, when set, is called once, with the next Start's context,
+	// as the call arrives; its error, when not nil, is what that Start
+	// answers, as a start cut mid-call answers.
+	onStartCall func(ctx context.Context) error
 	// onStop, when set, is called with every stopped run's id before the
 	// stop answers.
 	onStop func(run string)
@@ -64,7 +68,16 @@ func newFakeTestService(t *testing.T, runner ScriptRunner) *fakeTestService {
 	return s
 }
 
-func (s *fakeTestService) Start(_ context.Context, spec testsclient.Spec) (string, error) {
+func (s *fakeTestService) Start(callCtx context.Context, spec testsclient.Spec) (string, error) {
+	s.mu.Lock()
+	onStartCall := s.onStartCall
+	s.onStartCall = nil
+	s.mu.Unlock()
+	if onStartCall != nil {
+		if err := onStartCall(callCtx); err != nil {
+			return "", err
+		}
+	}
 	s.mu.Lock()
 	if err := s.startErr; err != nil {
 		s.mu.Unlock()

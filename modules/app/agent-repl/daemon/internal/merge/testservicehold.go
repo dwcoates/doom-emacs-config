@@ -10,21 +10,27 @@ import (
 	"agent-repld/internal/dlog"
 )
 
-// THE DAEMON'S OWN RESTART OF THE TEST SERVICE TAKES EVERY GATE'S RUN OFF IT
-// FIRST (TakeTestRunsOff). 2026-11-21 14:51:20: the deploy of the
-// desktop-notifications-missing landing restarted the test service under the
-// running gate of stale-shim-pid-reuse's round 2; the gate's watch ended with
-// the service's exit, the gate read the ended watch as a fault of the host,
-// and the queue was paused in the host's name with nothing to fix. The
-// restart is the daemon's own act, so the gates are told of it before it
-// happens, never left to infer it from the error it leaves:
+// THE DAEMON'S OWN RESTART OF THE TEST SERVICE TAKES EVERY RUN THE
+// ORCHESTRATOR PUT ON IT OFF IT FIRST (TakeTestRunsOff): a gate's run, and an
+// agent's finish's rule check (rulecheck.go). 2026-11-21 14:51:20: the deploy
+// of the desktop-notifications-missing landing restarted the test service
+// under the running gate of stale-shim-pid-reuse's round 2; the gate's watch
+// ended with the service's exit, the gate read the ended watch as a fault of
+// the host, and the queue was paused in the host's name with nothing to fix.
+// 2026-11-30 16:57:27: a deploy's restart, which held only the gates then,
+// cut sdk-response-wait-metrics' finish under its rule check, its stop and
+// watch failing on the service gone, and the finish failed. The restart is
+// the daemon's own act, so every run on the service is told of it before it
+// happens, never left to infer it from the error it leaves. The gates are
+// named below; a rule check is held, cut and released alike:
 //
 //   - THE HOLD STANDS FROM BEFORE THE RESTART UNTIL THE SERVICE ANSWERS
 //     AGAIN. No gate starts or watches a run on the service while it stands:
 //     a gate about to waits for its release (enterTestService).
 //   - EVERY GATE ON THE SERVICE IS CUT, its run stopped and dropped from its
 //     merge's record, and the hold is answered only once each let go: no gate
-//     run is in flight across the restart.
+//     run is in flight across the restart. A rule check cut lets go without
+//     a stop: the service's successor settles the run as lost and ends it.
 //   - THE RELEASE IS THE SERVICE'S ANSWER, never a duration: the restart
 //     ends once the service answers a call (deploy.Restarter), and each gate
 //     held then runs again from its start, in the same round. Nothing of the
@@ -35,20 +41,21 @@ import (
 //     down as any gate would, and that is the host's fault (hostFault).
 
 // errTestServiceRestart is the cause a restart of the test service cuts a
-// gate's run on it with.
-var errTestServiceRestart = errors.New("merge: the test service is restarting; the gate's run is taken off it, and the gate runs again from its start once the service answers")
+// run on it with.
+var errTestServiceRestart = errors.New("merge: the test service is restarting; the run is taken off it, and runs again from its start once the service answers")
 
 // whyTestServiceRestart is why a gate's run the restart took off the service
 // was stopped (retireTestRun).
 const whyTestServiceRestart = "the test service is restarting"
 
-// serviceGates are the gates whose runs are on the test service, and the
-// restart's hold of them while one stands.
+// serviceGates are the gates and rule checks whose runs are on the test
+// service, and the restart's hold of them while one stands.
 type serviceGates struct {
 	mu sync.Mutex
 	// hold is the restart standing now, nil while none does.
 	hold *serviceHold
-	// on are the gates that started or watch a run on the service.
+	// on are the gates and rule checks that started or watch a run on the
+	// service.
 	on map[*serviceGate]struct{}
 }
 
@@ -61,7 +68,7 @@ type serviceHold struct {
 	answered error
 }
 
-// serviceGate is one gate's run on the test service.
+// serviceGate is one gate's or rule check's run on the test service.
 type serviceGate struct {
 	// cut ends the run's start and watch with a cause.
 	cut context.CancelCauseFunc
@@ -150,11 +157,20 @@ func (o *orchestrator) serviceRelease(hold *serviceHold) func(answered error) {
 }
 
 // enterTestService waits out a restart's hold of the test service, then
-// enters the gate's run on it. It answers the context the run's start and
-// watch take, which a restart cuts with errTestServiceRestart, and the leave
-// the gate calls once it let go of the run, however the run ended.
+// enters the gate's run on it, its records naming the gate's workspace and
+// round (orchestrator.enterTestService).
 func (g *gateRun) enterTestService(ctx context.Context) (context.Context, func(), error) {
-	s := &g.r.o.serviceGates
+	return g.r.o.enterTestService(ctx, g.r.o.log(ctx, g.r.ws), dlog.Context{"workspace": string(g.r.ws), "round": g.round.n})
+}
+
+// enterTestService waits out a restart's hold of the test service, then
+// enters a run of the orchestrator's on it: a gate's or a rule check's. It
+// answers the context the run's start and watch take, which a restart cuts
+// with errTestServiceRestart, and the leave the caller calls once it let go
+// of the run, however the run ended. LOG and FIELDS name the caller in the
+// records of its wait.
+func (o *orchestrator) enterTestService(ctx context.Context, log dlog.Logger, fields dlog.Context) (context.Context, func(), error) {
+	s := &o.serviceGates
 	for {
 		s.mu.Lock()
 		hold := s.hold
@@ -172,15 +188,14 @@ func (g *gateRun) enterTestService(ctx context.Context) (context.Context, func()
 			}, nil
 		}
 		s.mu.Unlock()
-		fields := dlog.Context{"workspace": string(g.r.ws), "round": g.round.n}
-		g.r.o.log(ctx, g.r.ws).Info(opTestService, "the test service is restarting; the gate waits for it to answer before its run starts", fields)
-		if g.r.o.onServiceHoldWait != nil {
-			g.r.o.onServiceHoldWait()
+		log.Info(opTestService, "the test service is restarting; the run waits for it to answer before it starts", fields)
+		if o.onServiceHoldWait != nil {
+			o.onServiceHoldWait()
 		}
 		select {
 		case <-hold.released:
 			if hold.answered != nil {
-				g.r.o.log(ctx, g.r.ws).Info(opTestService, "the test service's restart ended without its answer; the gate's run starts, and a service still down holds the queue in the host's name", withField(fields, "cause", hold.answered.Error()))
+				log.Info(opTestService, "the test service's restart ended without its answer; the run starts, and a service still down fails its start as a fault of the host", withField(fields, "cause", hold.answered.Error()))
 			}
 		case <-ctx.Done():
 			return nil, nil, context.Cause(ctx)

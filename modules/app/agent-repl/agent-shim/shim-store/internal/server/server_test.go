@@ -1707,6 +1707,30 @@ func TestWatchRefusesATokenThisStoreNeverMinted(t *testing.T) {
 	}
 }
 
+func TestWatchRefusesAPreviousLifesTokenAtInfo(t *testing.T) {
+	// Arrange. A token another life of the store minted: the store restarted
+	// between a caller's open and its watch.
+	h := newHarness(t, newFakeStore(), 0)
+	token, err := newTokenRegistry().mint("a1", 1)
+	if err != nil {
+		t.Fatalf("mint = %v, want nil", err)
+	}
+	h.logs.Reset()
+
+	// Act.
+	err = startWatch(h, context.Background(), token).refusal(t)
+
+	// Assert. The wire answer is the refused-open convention's, unchanged; the
+	// record is the store's own restart's aftermath, at INFO.
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("code = %v (err %v), want %v", connect.CodeOf(err), err, connect.CodeNotFound)
+	}
+	rec := oneNormalRecord(t, h.logs)
+	if rec.Level != "info" || rec.Operation != "store.rpc.watch-agent-session" || rec.Context["refusal_site"] != SiteWatchTokenPreviousLife {
+		t.Fatalf("record = %+v, want an info record of store.rpc.watch-agent-session at site %q", rec, SiteWatchTokenPreviousLife)
+	}
+}
+
 func TestWatchRefusesATokenWithNoValue(t *testing.T) {
 	// Arrange.
 	h := newHarness(t, newFakeStore(), 0)

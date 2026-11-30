@@ -517,7 +517,8 @@ func openFailure(ref *refusal) *connect.Response[storev1.OpenAgentSessionRespons
 // THERE IS NO FAILURE ARM BY DESIGN (project lead, 2026-08-29): a refused watch
 // — a token never minted, a token already spent, a token from a store that has
 // since restarted — closes at the TRANSPORT with connect.CodeNotFound, and the
-// caller re-opens. That is the contract's refused-open convention.
+// caller re-opens. That is the contract's refused-open convention. The last is
+// told apart by its life id (tokenRegistry.previousLife) and recorded at INFO.
 func (s *Server) WatchAgentSession(ctx context.Context, req *connect.Request[storev1.WatchAgentSessionRequest], stream *connect.ServerStream[storev1.WatchAgentSessionResponse]) error {
 	log := s.rpcLogger(storev1connect.ShimStoreWatchAgentSessionProcedure, req.Header())
 	if ref := validateWatchAgentSessionRequest(req.Msg); ref != nil {
@@ -529,7 +530,14 @@ func (s *Server) WatchAgentSession(ctx context.Context, req *connect.Request[sto
 	hash := tokenHash(token)
 	entry, ok := s.tokens.consume(token)
 	if !ok {
-		ref := refuse(SiteUnknownWatchToken, "watch", "watch: this token was never minted by this store, or has already been spent")
+		// A previous life's token is the store's own restart's aftermath, a
+		// designed case recorded at INFO; any other miss is a caller defect.
+		var ref *refusal
+		if s.tokens.previousLife(token) {
+			ref = refuse(SiteWatchTokenPreviousLife, "watch", "watch: this token was minted by a previous life of the store, which has since restarted; re-open the book")
+		} else {
+			ref = refuse(SiteUnknownWatchToken, "watch", "watch: this token was never minted by this store, or has already been spent")
+		}
 		logRefusal(log, "store.rpc.watch-agent-session", ref, logging.Fields{WatchTokenHash: hash})
 		return connect.NewError(connect.CodeNotFound, ref)
 	}

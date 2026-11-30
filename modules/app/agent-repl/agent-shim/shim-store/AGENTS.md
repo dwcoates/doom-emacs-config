@@ -1095,7 +1095,7 @@ arms are derived from, and each one is logged once with `refusal_site`.
 `producer_empty`, `batch_missing`, `batch_empty`, `entry_plane_unset`,
 `entry_write_id_empty`, `entry_upsert_key_empty`, `entry_arm_unset`,
 `cursor_file_id_empty`, `agent_id_empty`, `pointer_empty`,
-`token_empty`, `unknown_watch_token`, `file_id_empty`, `run_empty`,
+`token_empty`, `unknown_watch_token`, `watch_token_previous_life`, `file_id_empty`, `run_empty`,
 `unknown_bash_run`, `store_refused_request`, `upsert_changes_identity`,
 `keepalive_retired`, `bash_tail_over_cap`,
 `page_book_mismatch`, `residue_raw_unset`, `stale_pointer`, `unknown_agent`,
