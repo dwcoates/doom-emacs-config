@@ -104,7 +104,7 @@ func TestTheNamingBriefSplicesADigestThatTalksAboutTemplates(t *testing.T) {
 	}
 
 	// Act.
-	_, err = brief.Splice(map[string]string{"prompt": "name it", "conversation": Compose([]string{"rename {{prompt}}"})})
+	_, err = brief.Splice(map[string]string{"name_rule": "", "prompt": "name it", "conversation": Compose([]string{"rename {{prompt}}"})})
 
 	// Assert.
 	if err != nil {
