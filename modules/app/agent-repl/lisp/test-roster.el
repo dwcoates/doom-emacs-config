@@ -5503,7 +5503,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
 (defun agent-repl-test-roster--fixed-cost (fn &rest args)
   "Run FN on ARGS as `agent-repl-stall-culprit-cost' does, at a fixed cost."
   (cons (apply fn args)
-        '(:elapsed-ms "6.5" :allocated-kb 42)))
+        '(:elapsed-ms 6.5 :allocated-kb 42)))
 
 (ert-deftest agent-repl-test-roster-a-tab-open-records-the-row-it-was-opened-for ()
   "The open names the row's section and visibility before and after, and each roster."

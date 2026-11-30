@@ -188,13 +188,14 @@ however FN exits."
 (defun agent-repl-stall-culprit-cost (fn &rest args)
   "Run FN on ARGS; answer (VALUE . COST), VALUE what FN answers.
 COST is the plist (:elapsed-ms MS :allocated-kb KB): the call's wall-clock
-milliseconds and the kilobytes it allocated, read from the same counters a
-unit is charged by, so a collection inside the call takes nothing off it."
+milliseconds to a tenth and the whole kilobytes it allocated, read from the
+same counters a unit is charged by, so a collection inside the call takes
+nothing off it."
   (let* ((start (agent-repl--now))
          (from (agent-repl-stall-culprit--allocated))
          (value (apply fn args)))
     (cons value
-          (list :elapsed-ms (format "%.1f" (* 1000 (- (agent-repl--now) start)))
+          (list :elapsed-ms (/ (round (* 10000 (- (agent-repl--now) start))) 10.0)
                 :allocated-kb (/ (- (agent-repl-stall-culprit--allocated) from) 1024)))))
 
 (defun agent-repl-stall-culprit-wrap (source method fn)
