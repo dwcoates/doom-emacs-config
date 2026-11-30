@@ -61,7 +61,8 @@ import (
 	"agent-repld/internal/latestwrite"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/lockwatch"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginroute"
+	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/logsites"
 	"agent-repld/internal/mainsync"
 	"agent-repld/internal/memorypopup"
@@ -1651,6 +1652,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		WifiTools:      wifiTools,
 		WifiSocket:     p.Opts.wifiSocket,
 		WatcherSocket:  p.Opts.watcherSocket,
+		LoginSocket:    p.Opts.loginSocket,
 		Surfaces:       p.Surfaces,
 		Checkout:       paths.Checkout,
 		WorkConfigRoot: p.Opts.multiRepoConfigDir,
@@ -1853,15 +1855,24 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the health reporter: %w", err)
 	}
 	healthRef.bind(healthReporter)
-	loginManager, err := login.New(guard, "", func(ws ids.WorkspaceID) (string, error) {
+	// THE LOGIN SERVICE (cmd/agent-repl-login) owns the vendor's login terminal
+	// per account root. The daemon routes a workspace to its account root and
+	// passes the four login verbs through, and follows the service's flow
+	// watch, which tells loginWatch each opening and ending.
+	loginRPC, loginCloseIdle := loginrpc.Dial(p.Opts.loginSocket)
+	loginClient, err := loginrpc.NewClient(loginRPC, loginCloseIdle, log)
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: build the login service's client: %w", err)
+	}
+	loginRouter, err := loginroute.New(loginClient, func(ws ids.WorkspaceID) (string, error) {
 		dir, err := workspaceDir(ws)
 		if err != nil {
 			return "", err
 		}
 		return accounts.ConfigDirFor(dir), nil
-	}, log, loginWatch)
+	}, log)
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the login manager: %w", err)
+		return nil, fmt.Errorf("agent-repld: build the login router: %w", err)
 	}
 
 	// THE WATCHER IS ITS OWN SERVICE (cmd/agent-repl-watcher): every GitHub
@@ -2187,6 +2198,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// (2026-11-26). The gate opens on a failed step too, so a holder that
 		// could not be installed still fails loudly at the dial.
 		{Name: "persistent_wifi_standing", Run: afterGate(standalones, wifi.Run)},
+		// THE LOGIN FLOW WATCH DIALS AFTER THE STANDALONE STEP FOR THE SAME
+		// REASON: the step ensures the socket holder the service's socket is
+		// held by.
+		{Name: "login_flows", Run: afterGate(standalones, func(ctx context.Context) error {
+			return loginClient.FollowFlows(ctx, loginWatch)
+		})},
 		{Name: "network_watch", Run: networkWatch.Run},
 		{Name: "network_changed", Run: func(ctx context.Context) error {
 			netwatch.Follow(ctx, networkWatch.Changed, fleet.NetworkChanged)
@@ -2264,7 +2281,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Rollout:           rolloutController,
 			Deploy:            deployer,
 			Health:            healthReporter,
-			Login:             loginManager,
+			Login:             loginRouter,
 			Ownership:         ownership,
 			SuccessorAddress:  rolloutController.SuccessorAddress,
 			KnownAccountRoots: accounts.Roots,

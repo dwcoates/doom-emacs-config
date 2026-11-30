@@ -9,7 +9,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginrpc"
 )
 
 // The login flow and the two link verbs. The login pty's output is a SERVER
@@ -79,7 +79,7 @@ func (s *server) watchLoginTerminal(
 
 	frames, err := s.deps.Login.Watch(streamCtx, subject.Record.ID)
 	if err != nil {
-		if errors.Is(err, login.ErrNoSession) {
+		if errors.Is(err, loginrpc.ErrNoLoginOpen) {
 			return TransportClosed(subject.Log, rpc, "no_login_open", err.Error(), false)
 		}
 		return endStream(subject.Log, rpc, err)
@@ -112,7 +112,7 @@ func (s *server) watchLoginTerminal(
 
 // loginFrame renders one pty frame. `closed` is the stream's LAST frame, and
 // the two arms are never both set.
-func loginFrame(frame login.Output) *agentreplv1.LoginTerminalOutput {
+func loginFrame(frame loginrpc.Output) *agentreplv1.LoginTerminalOutput {
 	if frame.Closed {
 		return &agentreplv1.LoginTerminalOutput{
 			Output: &agentreplv1.LoginTerminalOutput_Closed{
@@ -146,12 +146,12 @@ func (s *server) SendLoginInput(
 		err = s.deps.Login.SendKeystrokes(ctx, subject.Record.ID, keystrokes.GetData())
 	} else {
 		resize := req.Msg.GetResize()
-		err = s.deps.Login.SendResize(ctx, subject.Record.ID, login.Resize{
+		err = s.deps.Login.SendResize(ctx, subject.Record.ID, loginrpc.Resize{
 			Rows: resize.GetRows(), Cols: resize.GetCols(),
 		})
 	}
 	if err != nil {
-		if errors.Is(err, login.ErrNoSession) {
+		if errors.Is(err, loginrpc.ErrNoLoginOpen) {
 			return answer(resp, s.refuse(subject.Log, rpc, resp, s.fill(refusal{
 				Arm: "no_login_open", Reason: err.Error(),
 			})))
@@ -175,7 +175,7 @@ func (s *server) CloseLogin(
 	if done {
 		return answer(resp, cerr)
 	}
-	if err := s.deps.Login.Close(ctx, subject.Record.ID); err != nil && !errors.Is(err, login.ErrNoSession) {
+	if err := s.deps.Login.Close(ctx, subject.Record.ID); err != nil && !errors.Is(err, loginrpc.ErrNoLoginOpen) {
 		return nil, fail(subject.Log, rpc, err)
 	}
 	resp.Result = &agentreplv1.CloseLoginResponse_Success{

@@ -20,6 +20,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/h2cclient"
+	"agent-repld/internal/heldlistenertest"
 	"agent-repld/internal/persistentwifi"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/tempdirs/tempdirstest"
@@ -67,32 +68,15 @@ func dialRPC(socket string) persistentwifiv1connect.PersistentWifiClient {
 // shortDir is a directory whose path fits a unix socket's length limit.
 func shortDir(t *testing.T) string { return tempdirstest.ShortDir(t, "wr") }
 
-// heldListener is a unix listener a server's Shutdown stops accepting on
-// without closing it, as a socket holder keeps its sockets open across a
-// service's restart: a connect made while no server accepts queues in its
-// backlog, and a later server serves the same listener again (Reopen).
-type heldListener struct{ *net.UnixListener }
-
-// Close ends the Accept in flight and leaves the socket open.
-func (h heldListener) Close() error { return h.SetDeadline(time.Now()) }
-
-// Reopen lets the next server accept on the socket again.
-func (h heldListener) Reopen() error { return h.SetDeadline(time.Time{}) }
-
 // served starts a Server over controller on a held unix socket and answers
 // the socket's path and the held listener, so a test can serve it again.
-func served(t *testing.T, controller Controller, log dlog.Logger) (string, heldListener, *Server) {
+func served(t *testing.T, controller Controller, log dlog.Logger) (string, *heldlistenertest.Listener, *Server) {
 	t.Helper()
-	ln, err := net.Listen("unix", filepath.Join(shortDir(t), "w.sock"))
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	held := heldListener{ln.(*net.UnixListener)}
-	t.Cleanup(func() { _ = ln.Close() })
+	held := heldlistenertest.Listen(t, filepath.Join(shortDir(t), "w.sock"))
 	srv := NewServer(controller, log, NewPeers())
-	go func() { _ = srv.Serve(held) }()
+	held.Serve(srv.Serve)
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
-	return ln.Addr().String(), held, srv
+	return held.Addr().String(), held, srv
 }
 
 func TestServerUpdateModePassesTheRequestThroughAndAnswersTheControllersResponse(t *testing.T) {
@@ -329,13 +313,10 @@ func TestClientRunFollowsEveryStandingAndReopensAfterTheServiceRestarts(t *testi
 	if got := <-heard; got.GetServiceUnreachable() == nil || got.GetQuiet() != nil {
 		t.Fatalf("standing after the watch ended = %v, want the unreachable standing", got)
 	}
-	if err := held.Reopen(); err != nil {
-		t.Fatalf("Reopen() error = %v", err)
-	}
 	second := &fakeController{}
 	second.topic.Publish(standing(false))
 	secondSrv := NewServer(second, dlog.NewTestLogger(), NewPeers())
-	go func() { _ = secondSrv.Serve(held) }()
+	held.Serve(secondSrv.Serve)
 	t.Cleanup(func() { _ = secondSrv.Shutdown(context.Background()) })
 
 	// Assert: the watch reopened and was told the new service's standing.

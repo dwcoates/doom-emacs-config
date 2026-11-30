@@ -105,6 +105,9 @@ type DeploySources struct {
 	// runs (wifiservice.go), staged the way Tests is. Unset, the staged
 	// service is a placeholder whose report the harness states itself.
 	Wifi string
+	// Login, when set, is the Login service binary the world really runs
+	// (loginservice.go), staged the way Wifi is.
+	Login string
 }
 
 // realServices reports whether the staged services are real binaries.
@@ -127,6 +130,9 @@ func (s DeploySources) placeholderServices() []string {
 	}
 	if s.Wifi == "" {
 		out = append(out, buildreport.ServicePersistentWifi)
+	}
+	if s.Login == "" {
+		out = append(out, buildreport.ServiceLogin)
 	}
 	return out
 }
@@ -194,6 +200,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
   ` + service(buildreport.ServiceTests, src.Tests) + `
   ` + service(buildreport.ServicePersistentWifi, src.Wifi) + `
   ` + service(buildreport.ServiceWatcher, "") + `
+  ` + service(buildreport.ServiceLogin, src.Login) + `
   printf 'harness shim-lock\n' > "$out/cache-bin/shim-lock"
   printf 'harness sockethold\n' > "$out/cache-bin/sockethold"
   mkdir -p "$out/wifi-helper/` + persistentwifi.WifiAppName + `/Contents/Resources"
@@ -203,7 +210,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
     printf ` + shellword.Quote(strings.TrimSuffix(fakeLauncherExecutable, "\n")+"\n") + ` > "$out/cache-bin/Zettel.app/Contents/MacOS/Zettel"
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.Zettel.app.$f"; done
   fi
-  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher shim-lock sockethold; do
+  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login shim-lock sockethold; do
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.$n.$f"; done
   done
   exit 0

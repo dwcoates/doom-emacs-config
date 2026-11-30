@@ -42,7 +42,7 @@ import (
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/netstate"
@@ -2168,10 +2168,9 @@ func (f *fakeHealth) Session(context.Context, ids.WorkspaceID) (*agentreplv1.Ses
 
 // fakeLogin answers the pty verbs and drives the terminal stream by hand.
 type fakeLogin struct {
-	login.Manager
 	configDir   string
 	openErr     error
-	watchFrames chan login.Output
+	watchFrames chan loginrpc.Output
 	watchErr    error
 	// watchEntered, when set, is told each Watch call as it begins, and the
 	// call then waits for its context to end: a watch held before it accepts.
@@ -2184,7 +2183,7 @@ func (f *fakeLogin) Open(context.Context, ids.WorkspaceID) (string, error) {
 	return f.configDir, f.openErr
 }
 
-func (f *fakeLogin) Watch(ctx context.Context, _ ids.WorkspaceID) (<-chan login.Output, error) {
+func (f *fakeLogin) Watch(ctx context.Context, _ ids.WorkspaceID) (<-chan loginrpc.Output, error) {
 	if f.watchEntered != nil {
 		f.watchEntered <- struct{}{}
 		<-ctx.Done()
@@ -2200,7 +2199,7 @@ func (f *fakeLogin) SendKeystrokes(context.Context, ids.WorkspaceID, []byte) err
 	return f.sendErr
 }
 
-func (f *fakeLogin) SendResize(context.Context, ids.WorkspaceID, login.Resize) error {
+func (f *fakeLogin) SendResize(context.Context, ids.WorkspaceID, loginrpc.Resize) error {
 	return f.sendErr
 }
 

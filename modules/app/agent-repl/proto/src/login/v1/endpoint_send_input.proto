@@ -1,0 +1,42 @@
+// endpoint_send_input.proto — SendInput: carry keystrokes or a resize into the
+// account root's login terminal.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+message SendInputRequest {
+  // The account root whose login receives the input. REQUIRED.
+  string config_dir = 1;
+  // Exactly one is set. REQUIRED.
+  oneof input {
+    Keystrokes keystrokes = 2;
+    Resize resize = 3;
+  }
+}
+
+// Raw bytes written to the pty.
+message Keystrokes {
+  bytes data = 1;
+}
+
+// The pty's new geometry.
+message Resize {
+  int32 rows = 1;
+  int32 cols = 2;
+}
+
+// The outcome of SendInput.
+message SendInputResponse {
+  oneof result {
+    SendInputSuccess success = 1;
+    SendInputNoLoginOpen no_login_open = 2;
+  }
+}
+
+message SendInputSuccess {}
+
+// No login flow runs for the account root.
+message SendInputNoLoginOpen {}

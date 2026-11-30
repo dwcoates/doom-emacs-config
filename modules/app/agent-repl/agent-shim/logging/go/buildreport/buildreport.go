@@ -48,6 +48,9 @@ const (
 	// ServiceWatcher is the Watcher service (daemon/cmd/agent-repl-watcher),
 	// which follows GitHub and Slack for workspaces.
 	ServiceWatcher = "agent-repl-watcher"
+	// ServiceLogin is the Login service (daemon/cmd/agent-repl-login), which
+	// owns the vendor's login terminal per account root.
+	ServiceLogin = "agent-repl-login"
 	// ServiceLauncher is the launcher, Zettel.app (launcher/), which writes
 	// its report from Swift in this same shape (Sources/ZettelLauncher/
 	// BuildReport.swift).

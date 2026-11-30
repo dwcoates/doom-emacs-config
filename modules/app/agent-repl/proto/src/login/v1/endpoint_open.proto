@@ -1,0 +1,32 @@
+// endpoint_open.proto — Open: start the login flow for an account root, or
+// join the one already running for it.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+message OpenRequest {
+  // The account root the flow logs into, as the daemon resolved it from the
+  // workspace. REQUIRED.
+  string config_dir = 1;
+}
+
+// The outcome of Open.
+message OpenResponse {
+  oneof result {
+    OpenSuccess success = 1;
+    OpenSpawnFailed spawn_failed = 2;
+  }
+}
+
+// The flow runs for the account root, started now or already running.
+message OpenSuccess {}
+
+// The vendor's login could not be started: the pty did not start, or the
+// vendor guard refused the spawn.
+message OpenSpawnFailed {
+  // A one-line account of the failure.
+  string detail = 1;
+}

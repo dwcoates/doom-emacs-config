@@ -193,7 +193,7 @@ Which core protos each candidate's closure pulls in today, from `go list -deps` 
 
 | Package | Core protos in its closure |
 | --- | --- |
-| `procmetrics`, `webfootprint`, `login`, `gnsclient` | none |
+| `procmetrics`, `webfootprint`, `login` (landed as the Login service), `gnsclient` | none |
 | `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others |
 | `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` |
 | `newsdigest` | `agentrepl.v1`, `frontend.v1` and others |
@@ -221,8 +221,10 @@ The plan as first written follows.
 
 ### 5.3 Login (`login.v1`)
 
-- Holds `login`, the vendor's login terminal per account.
-- Its API mirrors today's verbs: open, send input, close, and a server stream of the terminal. The daemon passes each through to the frontend.
+- Landed 2026-11-27 (`docs/protobuf-design/login.md`): `daemon/cmd/agent-repl-login` runs the vendor's login terminal per account root (`internal/loginpty`), and `login.v1` is its own package, importing no core package.
+- Its API mirrors today's verbs, keyed by account root: open, send input, close, and a server stream of the terminal. The daemon routes a workspace to its account root and passes each verb through (`internal/loginroute`, `internal/server/login.go`).
+- It has no host API. The daemon follows `WatchFlows`, whose standing is the roots open now and whose events are each opening and ending, so the daemon's login record reads need no call from the service, no retry and no journal.
+- Its closure was proven alone with `go list -deps ./cmd/agent-repl-login | grep proto/`, which shows only `agentrepl/proto/login/v1`.
 
 ### 5.4 Chess boards (`chessboard.v1`)
 

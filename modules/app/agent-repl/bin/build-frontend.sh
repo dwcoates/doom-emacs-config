@@ -45,6 +45,9 @@
 #   8. tests   — Go, built with `go build` ->
 #               ~/.cache/agent-repl/bin/agent-repl-tests, the test service that
 #               runs every merge gate (a launchd service like the store)
+#   9a. login — Go, built with `go build ./cmd/agent-repl-login` in the
+#               daemon's module -> ~/.cache/agent-repl/bin/agent-repl-login, the
+#               Login service (a launchd service like persistent-wifi)
 #   9. persistent-wifi — Go, built with `go build ./cmd/agent-repl-wifi` in the
 #               daemon's module -> ~/.cache/agent-repl/bin/agent-repl-wifi, the
 #               persistent-wifi service (a launchd service like the store)
@@ -107,6 +110,7 @@
 #   tests   -> DIR/cache-bin/agent-repl-tests
 #   persistent-wifi -> DIR/cache-bin/agent-repl-wifi
 #   watcher -> DIR/cache-bin/agent-repl-watcher
+#   login -> DIR/cache-bin/agent-repl-login
 #              (each + .<name>.built-sha, .<name>.source-tree in DIR/cache-bin/)
 #   launcher -> DIR/cache-bin/Zettel.app (macOS only; + .Zettel.app.built-sha,
 #              .Zettel.app.source-tree in DIR/cache-bin/). In place, the build
@@ -183,7 +187,7 @@
 #
 # Usage:
 #   build-frontend.sh [--force] [--dry-run] [-v] [--out DIR]
-#                     [shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|proto|deps|gc ...]
+#                     [shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|proto|deps|gc ...]
 #     --force            rebuild the selected artifacts unconditionally
 #     --out DIR          staging mode: build every selected target into the
 #                        layout above under the ABSOLUTE DIR, never in place
@@ -231,6 +235,9 @@ WIFI_PACKAGE="./cmd/agent-repl-wifi"
 # So is the Watcher service.
 WATCHER_DIR="$ROOT/daemon"
 WATCHER_PACKAGE="./cmd/agent-repl-watcher"
+# The Login service is a command of the daemon's module too.
+LOGIN_DIR="$ROOT/daemon"
+LOGIN_PACKAGE="./cmd/agent-repl-login"
 SHARED_LOGGING_DIR="$ROOT/agent-shim/logging/go"
 PROTO_DIR="$ROOT/proto"
 PROTO_GO_DIR="$ROOT/proto/gen/go"
@@ -275,7 +282,7 @@ while [ $# -gt 0 ]; do
             OUT_DIR="$2"
             shift
             ;;
-        shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|launcher|proto|deps|gc) TARGETS+=("$1") ;;
+        shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|launcher|proto|deps|gc) TARGETS+=("$1") ;;
         -h|--help)
             # The whole header comment, however long it grows.
             sed -n '2,/^set -euo pipefail/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -343,6 +350,7 @@ ZETTEL_ARTIFACT="$CACHE_BIN/zettel"
 TESTS_ARTIFACT="$CACHE_BIN/agent-repl-tests"
 WIFI_ARTIFACT="$CACHE_BIN/agent-repl-wifi"
 WATCHER_ARTIFACT="$CACHE_BIN/agent-repl-watcher"
+LOGIN_ARTIFACT="$CACHE_BIN/agent-repl-login"
 # Staged, the bundle keeps the name the running daemon (previous revision)
 # reads; the staging directory is transient and removed by the deploy. In
 # place, in the persistent cache bin, it is NOT NAMED *.app: macOS registers
@@ -377,6 +385,7 @@ ZETTEL_SHA_STAMP="$CACHE_BIN/.zettel.built-sha"
 TESTS_SHA_STAMP="$CACHE_BIN/.agent-repl-tests.built-sha"
 WIFI_SHA_STAMP="$CACHE_BIN/.agent-repl-wifi.built-sha"
 WATCHER_SHA_STAMP="$CACHE_BIN/.agent-repl-watcher.built-sha"
+LOGIN_SHA_STAMP="$CACHE_BIN/.agent-repl-login.built-sha"
 LAUNCHER_SHA_STAMP="$CACHE_BIN/.Zettel.app.built-sha"
 
 # Source-tree stamps, beside each artifact and shaped exactly like the built-sha
@@ -395,6 +404,7 @@ ZETTEL_TREE_STAMP="$CACHE_BIN/.zettel.source-tree"
 TESTS_TREE_STAMP="$CACHE_BIN/.agent-repl-tests.source-tree"
 WIFI_TREE_STAMP="$CACHE_BIN/.agent-repl-wifi.source-tree"
 WATCHER_TREE_STAMP="$CACHE_BIN/.agent-repl-watcher.source-tree"
+LOGIN_TREE_STAMP="$CACHE_BIN/.agent-repl-login.source-tree"
 LAUNCHER_TREE_STAMP="$CACHE_BIN/.Zettel.app.source-tree"
 # Beside the bindings it describes, in the checkout, in both modes: the
 # bindings are never staged (build_proto). proto/.gitignore ignores it.
@@ -1085,6 +1095,7 @@ for target in "${TARGETS[@]}"; do
         tests)  build_service agent-repl-tests "$TESTS_DIR" "$TESTS_ARTIFACT" "$TESTS_SHA_STAMP" "$TESTS_TREE_STAMP" ;;
         persistent-wifi) build_service agent-repl-wifi "$WIFI_DIR" "$WIFI_ARTIFACT" "$WIFI_SHA_STAMP" "$WIFI_TREE_STAMP" "$WIFI_PACKAGE" ;;
         watcher) build_service agent-repl-watcher "$WATCHER_DIR" "$WATCHER_ARTIFACT" "$WATCHER_SHA_STAMP" "$WATCHER_TREE_STAMP" "$WATCHER_PACKAGE" ;;
+        login) build_service agent-repl-login "$LOGIN_DIR" "$LOGIN_ARTIFACT" "$LOGIN_SHA_STAMP" "$LOGIN_TREE_STAMP" "$LOGIN_PACKAGE" ;;
         launcher) build_launcher ;;
         gc)     EXPLICIT_GC=1 ;;
         # Unreachable: the argument parser allowlists these same names. It is

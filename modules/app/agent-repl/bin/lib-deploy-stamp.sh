@@ -365,6 +365,10 @@ deploy_stamp_system_files() {
         agent-repl-wifi)     deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-wifi ;;
         # So is the Watcher service, on the same terms.
         agent-repl-watcher)  deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-watcher ;;
+        # The Login service is a command of the daemon's module too, and its
+        # set is its OWN package closure: login.v1, the pty manager and the
+        # leaf packages it links, never a core proto or the daemon's own code.
+        agent-repl-login)    deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-login ;;
         # Its build script and bundle plist belong to it; the bindings it
         # links come out of the package's own source list.
         launcher)            files="$(deploy_stamp_swift_files "$repo" "$mod/launcher" \

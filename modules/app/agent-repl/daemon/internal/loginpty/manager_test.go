@@ -1,4 +1,4 @@
-package login_test
+package loginpty_test
 
 import (
 	"context"
@@ -13,8 +13,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
-	"agent-repld/internal/ids"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginpty"
 )
 
 // readDeadline bounds every wait for terminal output, so a broken expectation
@@ -43,10 +42,9 @@ done
 
 // fixture is one test's manager over a fake vendor binary.
 type fixture struct {
-	m        login.Manager
-	spawns   string
-	routes   map[ids.WorkspaceID]string
-	routeErr error
+	m      *wsManager
+	spawns string
+	routes map[string]string
 	// log is the manager's logger, so a test can assert what it recorded.
 	log *dlog.TestLogger
 	// observer records every flow's opening and ending.
@@ -95,10 +93,72 @@ func (o *fakeObserver) await(t *testing.T, event string) {
 	}
 }
 
+// wsManager adapts the manager, which is keyed by account root, to the
+// workspace-named handles these tests drive it by. Which root a handle
+// belongs to is the daemon's routing, never the service's, so the table here
+// is test scaffolding only.
+type wsManager struct {
+	m     loginpty.Manager
+	route func(string) (string, error)
+}
+
+func newWSManager(guard envc.VendorGuard, bin string, route func(string) (string, error), log dlog.Logger, observer loginpty.Observer) (*wsManager, error) {
+	m, err := loginpty.New(guard, bin, log, observer)
+	if err != nil {
+		return nil, err
+	}
+	return &wsManager{m: m, route: route}, nil
+}
+
+// defaultRoute puts every handle on one account root.
+func defaultRoute(string) (string, error) { return "/roots/default", nil }
+
+func (w *wsManager) Open(ctx context.Context, ws string) (string, error) {
+	dir, err := w.route(ws)
+	if err != nil {
+		return "", err
+	}
+	return dir, w.m.Open(ctx, dir)
+}
+
+func (w *wsManager) Watch(ctx context.Context, ws string) (<-chan loginpty.Output, error) {
+	dir, err := w.route(ws)
+	if err != nil {
+		return nil, err
+	}
+	return w.m.Watch(ctx, dir)
+}
+
+func (w *wsManager) SendKeystrokes(ctx context.Context, ws string, data []byte) error {
+	dir, err := w.route(ws)
+	if err != nil {
+		return err
+	}
+	return w.m.SendKeystrokes(ctx, dir, data)
+}
+
+func (w *wsManager) SendResize(ctx context.Context, ws string, size loginpty.Resize) error {
+	dir, err := w.route(ws)
+	if err != nil {
+		return err
+	}
+	return w.m.SendResize(ctx, dir, size)
+}
+
+func (w *wsManager) Close(ctx context.Context, ws string) error {
+	dir, err := w.route(ws)
+	if err != nil {
+		return err
+	}
+	return w.m.Close(ctx, dir)
+}
+
+func (w *wsManager) CloseAll(ctx context.Context) { w.m.CloseAll(ctx) }
+
 // newFixture builds a manager whose fake vendor binary is an explicit path, so
 // the vendor guard permits the spawn even under
 // AGENT_REPL_FORBID_VENDOR_CALLS.
-func newFixture(t *testing.T, routes map[ids.WorkspaceID]string) *fixture {
+func newFixture(t *testing.T, routes map[string]string) *fixture {
 	t.Helper()
 	t.Setenv(envc.EnvForbidVendorCalls, "1")
 
@@ -113,9 +173,9 @@ func newFixture(t *testing.T, routes map[ids.WorkspaceID]string) *fixture {
 
 	f.log = dlog.NewTestLogger()
 	f.observer = newFakeObserver()
-	m, err := login.New(envc.NewVendorGuard(envc.Load()), bin, f.route, f.log, f.observer)
+	m, err := newWSManager(envc.NewVendorGuard(envc.Load()), bin, f.route, f.log, f.observer)
 	if err != nil {
-		t.Fatalf("login.New() = %v, want nil", err)
+		t.Fatalf("loginpty.New() = %v, want nil", err)
 	}
 	f.m = m
 	t.Cleanup(func() { m.CloseAll(context.Background()) })
@@ -123,10 +183,7 @@ func newFixture(t *testing.T, routes map[ids.WorkspaceID]string) *fixture {
 }
 
 // route is the injected ConfigDirFunc.
-func (f *fixture) route(ws ids.WorkspaceID) (string, error) {
-	if f.routeErr != nil {
-		return "", f.routeErr
-	}
+func (f *fixture) route(ws string) (string, error) {
 	dir, ok := f.routes[ws]
 	if !ok {
 		return "", fmt.Errorf("no account root for %q", ws)
@@ -149,12 +206,12 @@ func (f *fixture) spawnCount(t *testing.T) int {
 
 // twoWorkspaces is the common routing table: two workspaces on ONE account
 // root, and a third on the other.
-func twoWorkspaces(t *testing.T) (map[ids.WorkspaceID]string, string, string) {
+func twoWorkspaces(t *testing.T) (map[string]string, string, string) {
 	t.Helper()
 	base := t.TempDir()
 	defaultRoot := filepath.Join(base, "default-root")
 	multiRoot := filepath.Join(base, "multi-root")
-	return map[ids.WorkspaceID]string{
+	return map[string]string{
 		"ws-a": defaultRoot,
 		"ws-b": defaultRoot,
 		"ws-c": multiRoot,
@@ -162,7 +219,7 @@ func twoWorkspaces(t *testing.T) (map[ids.WorkspaceID]string, string, string) {
 }
 
 // awaitText drains out until the accumulated text contains want.
-func awaitText(t *testing.T, out <-chan login.Output, want string) string {
+func awaitText(t *testing.T, out <-chan loginpty.Output, want string) string {
 	t.Helper()
 	deadline := time.After(readDeadline)
 	var seen strings.Builder
@@ -186,7 +243,7 @@ func awaitText(t *testing.T, out <-chan login.Output, want string) string {
 }
 
 // awaitClosed drains out until the terminal frame arrives.
-func awaitClosed(t *testing.T, out <-chan login.Output) {
+func awaitClosed(t *testing.T, out <-chan loginpty.Output) {
 	t.Helper()
 	deadline := time.After(readDeadline)
 	for {
@@ -201,23 +258,6 @@ func awaitClosed(t *testing.T, out <-chan login.Output) {
 		case <-deadline:
 			t.Fatal("timed out waiting for the terminal frame")
 		}
-	}
-}
-
-func TestOpenAnswersTheRoutedAccountRoot(t *testing.T) {
-	// Arrange.
-	routes, defaultRoot, _ := twoWorkspaces(t)
-	f := newFixture(t, routes)
-
-	// Act.
-	got, err := f.m.Open(context.Background(), "ws-a")
-
-	// Assert.
-	if err != nil {
-		t.Fatalf("Open() = %v, want nil", err)
-	}
-	if got != defaultRoot {
-		t.Fatalf("Open() = %q, want the routed root %q", got, defaultRoot)
 	}
 }
 
@@ -393,7 +433,7 @@ func TestSendResizeIsAppliedToThePty(t *testing.T) {
 	awaitText(t, out, "READY")
 
 	// Act.
-	if err := f.m.SendResize(context.Background(), "ws-a", login.Resize{Rows: 24, Cols: 132}); err != nil {
+	if err := f.m.SendResize(context.Background(), "ws-a", loginpty.Resize{Rows: 24, Cols: 132}); err != nil {
 		t.Fatalf("SendResize() = %v, want nil", err)
 	}
 	if err := f.m.SendKeystrokes(context.Background(), "ws-a", []byte("SIZE\n")); err != nil {
@@ -471,8 +511,8 @@ func TestWatchWithoutAStandingLoginIsTyped(t *testing.T) {
 	_, err := f.m.Watch(context.Background(), "ws-a")
 
 	// Assert.
-	if !errors.Is(err, login.ErrNoSession) {
-		t.Fatalf("Watch() = %v, want login.ErrNoSession", err)
+	if !errors.Is(err, loginpty.ErrNoSession) {
+		t.Fatalf("Watch() = %v, want loginpty.ErrNoSession", err)
 	}
 }
 
@@ -502,35 +542,18 @@ func TestSendKeystrokesWithoutAStandingLoginIsTyped(t *testing.T) {
 	err := f.m.SendKeystrokes(context.Background(), "ws-a", []byte("x"))
 
 	// Assert.
-	if !errors.Is(err, login.ErrNoSession) {
-		t.Fatalf("SendKeystrokes() = %v, want login.ErrNoSession", err)
-	}
-}
-
-func TestOpenSurfacesARoutingFailure(t *testing.T) {
-	// Arrange: a workspace whose account cannot be determined has no login to
-	// address, and guessing one would log in as the wrong account.
-	routes, _, _ := twoWorkspaces(t)
-	f := newFixture(t, routes)
-	f.routeErr = errors.New("no such workspace")
-
-	// Act.
-	_, err := f.m.Open(context.Background(), "ws-a")
-
-	// Assert.
-	if err == nil {
-		t.Fatal("Open() = nil error, want the routing failure surfaced")
+	if !errors.Is(err, loginpty.ErrNoSession) {
+		t.Fatalf("SendKeystrokes() = %v, want loginpty.ErrNoSession", err)
 	}
 }
 
 func TestOpenRefusesTheDefaultVendorBinaryWhenVendorCallsAreForbidden(t *testing.T) {
 	// Arrange: `claude` on PATH IS the vendor.
 	t.Setenv(envc.EnvForbidVendorCalls, "1")
-	t.Setenv(login.EnvClaudeBin, "")
-	route := func(ids.WorkspaceID) (string, error) { return "/roots/default", nil }
-	m, err := login.New(envc.NewVendorGuard(envc.Load()), "", route, dlog.NewTestLogger(), newFakeObserver())
+	t.Setenv(loginpty.EnvClaudeBin, "")
+	m, err := newWSManager(envc.NewVendorGuard(envc.Load()), "", defaultRoute, dlog.NewTestLogger(), newFakeObserver())
 	if err != nil {
-		t.Fatalf("login.New() = %v", err)
+		t.Fatalf("loginpty.New() = %v", err)
 	}
 
 	// Act.
@@ -564,13 +587,12 @@ func TestOpenPermitsAnExplicitBinaryWhenVendorCallsAreForbidden(t *testing.T) {
 func TestOpenWhoseVendorBinaryCannotStartFailsLoudlyAndOpensNothing(t *testing.T) {
 	// Arrange: an explicit vendor binary that does not exist.
 	t.Setenv(envc.EnvForbidVendorCalls, "1")
-	route := func(ids.WorkspaceID) (string, error) { return "/roots/default", nil }
 	log := dlog.NewTestLogger()
 	observer := newFakeObserver()
 	missing := filepath.Join(t.TempDir(), "no-such-claude")
-	m, err := login.New(envc.NewVendorGuard(envc.Load()), missing, route, log, observer)
+	m, err := newWSManager(envc.NewVendorGuard(envc.Load()), missing, defaultRoute, log, observer)
 	if err != nil {
-		t.Fatalf("login.New() = %v", err)
+		t.Fatalf("loginpty.New() = %v", err)
 	}
 
 	// Act.
@@ -583,7 +605,7 @@ func TestOpenWhoseVendorBinaryCannotStartFailsLoudlyAndOpensNothing(t *testing.T
 	if !strings.Contains(err.Error(), missing) {
 		t.Fatalf("Open() = %v, want the failure naming the binary %q", err, missing)
 	}
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.login.open"})
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "login.pty.open"})
 	if !ok || rec.Context["branch"] != "spawn-error" || rec.Context["vendor_bin"] != missing {
 		t.Fatalf("ERROR daemon.login.open = %+v (%v), want the spawn-error branch naming the binary", rec, ok)
 	}
@@ -664,7 +686,7 @@ func TestCloseAllEndsEveryLogin(t *testing.T) {
 	// Arrange.
 	routes, _, _ := twoWorkspaces(t)
 	f := newFixture(t, routes)
-	for _, ws := range []ids.WorkspaceID{"ws-a", "ws-c"} {
+	for _, ws := range []string{"ws-a", "ws-c"} {
 		if _, err := f.m.Open(context.Background(), ws); err != nil {
 			t.Fatalf("Open(%s) = %v", ws, err)
 		}
@@ -694,7 +716,7 @@ func TestOpeningAFlowTellsTheObserverOnce(t *testing.T) {
 	f := newFixture(t, routes)
 
 	// Act: the second open joins the first flow.
-	for _, ws := range []ids.WorkspaceID{"ws-a", "ws-b"} {
+	for _, ws := range []string{"ws-a", "ws-b"} {
 		if _, err := f.m.Open(context.Background(), ws); err != nil {
 			t.Fatalf("Open(%s) = %v", ws, err)
 		}

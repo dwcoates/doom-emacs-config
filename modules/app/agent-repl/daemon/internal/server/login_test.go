@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/workspace"
 )
@@ -53,6 +54,10 @@ func TestOpenLoginWhoseSpawnFailsAnswersSpawnFailed(t *testing.T) {
 			openErr: errors.New("fork/exec /no/such/claude: no such file or directory"), want: "/no/such/claude"},
 		{name: "the vendor guard's refusal names the login site",
 			openErr: &envc.ForbiddenError{Site: "login"}, want: "login"},
+		{name: "the service's spawn failure carries its detail",
+			openErr: &loginrpc.SpawnFailed{Detail: "starting claude /login: exec: not found"}, want: "exec: not found"},
+		{name: "a service that cannot be reached is answered as a failed open",
+			openErr: fmt.Errorf("%w: connection refused", loginrpc.ErrUnavailable), want: "connection refused"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -81,7 +86,7 @@ func TestOpenLoginWhoseSpawnFailsAnswersSpawnFailed(t *testing.T) {
 func TestSendLoginInputRefusesWithNoLoginOpen(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.Login.sendErr = login.ErrNoSession
+	h.Login.sendErr = loginrpc.ErrNoLoginOpen
 
 	// Act.
 	resp, err := h.Client.SendLoginInput(context.Background(),
@@ -106,7 +111,7 @@ func TestSendLoginInputRefusesWithNoLoginOpen(t *testing.T) {
 func TestCloseLoginOnAnAbsentSessionIsSuccess(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.Login.closeErr = login.ErrNoSession
+	h.Login.closeErr = loginrpc.ErrNoLoginOpen
 
 	// Act.
 	resp, err := h.Client.CloseLogin(context.Background(),
@@ -126,7 +131,7 @@ func TestCloseLoginOnAnAbsentSessionIsSuccess(t *testing.T) {
 func TestWatchLoginTerminalStreamsBytes(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.Login.watchFrames = make(chan login.Output, 1)
+	h.Login.watchFrames = make(chan loginrpc.Output, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -136,7 +141,7 @@ func TestWatchLoginTerminalStreamsBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WatchLoginTerminal: %v", err)
 	}
-	h.Login.watchFrames <- login.Output{Bytes: []byte("Enter code:")}
+	h.Login.watchFrames <- loginrpc.Output{Bytes: []byte("Enter code:")}
 	if !stream.Receive() {
 		t.Fatalf("receive the bytes: %v", stream.Err())
 	}
@@ -152,7 +157,7 @@ func TestWatchLoginTerminalStreamsBytes(t *testing.T) {
 func TestWatchLoginTerminalEndsOnTheClosedFrame(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.Login.watchFrames = make(chan login.Output, 1)
+	h.Login.watchFrames = make(chan loginrpc.Output, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stream, err := h.Client.WatchLoginTerminal(ctx,
@@ -162,7 +167,7 @@ func TestWatchLoginTerminalEndsOnTheClosedFrame(t *testing.T) {
 	}
 
 	// Act.
-	h.Login.watchFrames <- login.Output{Closed: true}
+	h.Login.watchFrames <- loginrpc.Output{Closed: true}
 	if !stream.Receive() {
 		t.Fatalf("receive the closed frame: %v", stream.Err())
 	}
@@ -181,7 +186,7 @@ func TestWatchLoginTerminalEndsOnTheClosedFrame(t *testing.T) {
 func TestWatchLoginTerminalRefusesWithNoLoginOpen(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.Login.watchErr = login.ErrNoSession
+	h.Login.watchErr = loginrpc.ErrNoLoginOpen
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

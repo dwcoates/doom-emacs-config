@@ -1,0 +1,50 @@
+// service.proto — the Login service's Connect service: every rpc signature,
+// one endpoint_<rpc>.proto per rpc.
+//
+// THE DAEMON IS THE ONLY CALLER. The Login service, kept running by the
+// platform's service manager, owns the vendor's login terminal per account
+// root: the pty, its scrollback and its viewers. The daemon routes a
+// workspace to its account root, and passes OpenLogin, SendLoginInput,
+// CloseLogin and WatchLoginTerminal through to it, spelled again in this
+// package's own messages, so a change to a core proto stops at the daemon.
+//
+// THE SERVICE NEVER CALLS THE DAEMON. The daemon needs to know when an
+// account root's login flow opens and ends (it reads the root's login record
+// at both, which is how a login made through agent-repl is known to have
+// completed), so it follows WatchFlows: a stream scoped to its connection,
+// which begins with the roots whose flow is open now and then tells each
+// opening and ending. A connection made while the service restarts queues on
+// the socket the platform's socket holder keeps, and begins with the standing
+// again, which is how the daemon learns of a flow that ended in between.
+
+syntax = "proto3";
+
+package login.v1;
+
+import "login/v1/endpoint_close.proto";
+import "login/v1/endpoint_open.proto";
+import "login/v1/endpoint_send_input.proto";
+import "login/v1/endpoint_watch.proto";
+import "login/v1/endpoint_watch_flows.proto";
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+service Login {
+  // Start the login flow for an account root, or join the one running.
+  rpc Open(OpenRequest) returns (OpenResponse);
+
+  // Carry keystrokes or a resize into the account root's login terminal.
+  rpc SendInput(SendInputRequest) returns (SendInputResponse);
+
+  // End the account root's login flow. Closing an absent one is success.
+  rpc Close(CloseRequest) returns (CloseResponse);
+
+  // The account root's terminal: the scrollback first, then live output,
+  // ending on the closed frame.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+
+  // The account roots' login flows: the roots open now first, then every
+  // opening and ending. The stream is scoped to its connection, so a caller
+  // that reconnects is told the standing again.
+  rpc WatchFlows(WatchFlowsRequest) returns (stream WatchFlowsResponse);
+}

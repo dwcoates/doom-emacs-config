@@ -1,0 +1,33 @@
+// endpoint_watch.proto — Watch: the account root's login terminal.
+
+syntax = "proto3";
+
+package login.v1;
+
+option go_package = "agentrepl/proto/login/v1;loginv1";
+
+message WatchRequest {
+  // The account root whose terminal is watched. REQUIRED.
+  string config_dir = 1;
+}
+
+// One frame of the terminal's stream. The scrollback is replayed first, so a
+// late viewer sees the whole screen, then live output follows.
+message WatchResponse {
+  oneof frame {
+    // Raw terminal output, drawn verbatim.
+    WatchBytes bytes = 1;
+    // The pty ended. The stream's last frame.
+    WatchClosed closed = 2;
+    // No login flow runs for the account root. The stream's only frame.
+    WatchNoLoginOpen no_login_open = 3;
+  }
+}
+
+message WatchBytes {
+  bytes data = 1;
+}
+
+message WatchClosed {}
+
+message WatchNoLoginOpen {}

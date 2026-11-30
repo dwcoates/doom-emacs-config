@@ -12,7 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/publish"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
@@ -632,7 +632,7 @@ func TestSubscribePageRefusesAnEmptyRequest(t *testing.T) {
 // pushing as a watch that had nothing to say.
 func TestSubscriptionThatEndsOnItsOwnIsAnnounced(t *testing.T) {
 	// Arrange: a login terminal whose pty is about to close.
-	frames := make(chan login.Output, 1)
+	frames := make(chan loginrpc.Output, 1)
 	h := newHarness(t)
 	h.Login.watchFrames = frames
 	ctx, cancel := context.WithCancel(context.Background())
@@ -646,7 +646,7 @@ func TestSubscriptionThatEndsOnItsOwnIsAnnounced(t *testing.T) {
 	})
 
 	// Act: the pty's LAST frame, which ends the watch.
-	frames <- login.Output{Closed: true}
+	frames <- loginrpc.Output{Closed: true}
 
 	// Assert: the closing frame arrives on the page, and the end after it.
 	if !stream.Receive() {
@@ -899,7 +899,7 @@ func TestUnsubscribingAnnouncesTheEndAsUnsubscribed(t *testing.T) {
 // ending nothing asked for and nothing broke on: the login pty exiting.
 func TestASourceThatFinishesAnnouncesTheSourceEndedArm(t *testing.T) {
 	// Arrange: a login terminal whose pty is about to close.
-	frames := make(chan login.Output, 1)
+	frames := make(chan loginrpc.Output, 1)
 	h := newHarness(t)
 	h.Login.watchFrames = frames
 	ctx, cancel := context.WithCancel(context.Background())
@@ -913,7 +913,7 @@ func TestASourceThatFinishesAnnouncesTheSourceEndedArm(t *testing.T) {
 	})
 
 	// Act.
-	frames <- login.Output{Closed: true}
+	frames <- loginrpc.Output{Closed: true}
 
 	// Assert: the closing frame, then the end, naming the source as its cause.
 	if !stream.Receive() {
@@ -1314,7 +1314,7 @@ func TestSubscribePageIsHeldOpenUntilItsAnswerIsWritten(t *testing.T) {
 func TestASubscriptionThatAcceptsAndEndsAtOnceIsStillAccepted(t *testing.T) {
 	// Arrange: a login source that is already over, so every subscription
 	// accepts and returns in the same breath.
-	closed := make(chan login.Output)
+	closed := make(chan loginrpc.Output)
 	close(closed)
 	h := newHarness(t)
 	h.Login.watchFrames = closed

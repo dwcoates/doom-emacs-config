@@ -85,6 +85,7 @@ var (
 	gitBinary      string
 	testsBinary    string
 	wifiBinary     string
+	loginBinary    string
 	buildErr       error
 	// checkoutRepo is the real repository root every daemon's own pinned
 	// checkout is laid from (newDaemonCheckout); runPinned sets it once.
@@ -212,6 +213,10 @@ func mainIn(m *testing.M, module, root string) int {
 		// THROUGH (wifiservice.go): a real one over the fake host, never the
 		// owner's.
 		{&wifiBinary, "agent-repl-wifi", "./cmd/agent-repl-wifi", "", false, nil},
+		// THE LOGIN SERVICE EVERY DAEMON'S LOGIN VERBS PASS THROUGH TO
+		// (loginservice.go): a real one over the fake vendor binary, never the
+		// owner's.
+		{&loginBinary, "agent-repl-login", "./cmd/agent-repl-login", "", false, nil},
 	} {
 		path, err := testenv.ProgramOr(os.Getenv, b.name, func() (string, error) {
 			d, err := binDir()
@@ -454,6 +459,15 @@ func WifiServiceBinary(t testing.TB) string {
 		t.Fatal("harness: the suite's TestMain must call harness.Main")
 	}
 	return wifiBinary
+}
+
+// LoginServiceBinary is the built Login service.
+func LoginServiceBinary(t testing.TB) string {
+	t.Helper()
+	if loginBinary == "" {
+		t.Fatal("harness: the suite's TestMain must call harness.Main")
+	}
+	return loginBinary
 }
 
 // FakeGitBinary is the built scripted `git`.

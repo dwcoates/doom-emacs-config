@@ -39,7 +39,7 @@ import (
 	"agent-repld/internal/imageorigin"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/lifecycleconfig"
-	"agent-repld/internal/login"
+	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/merge"
 	"agent-repld/internal/metricsquery"
 	"agent-repld/internal/pageheld"
@@ -139,9 +139,10 @@ type Deps struct {
 	// `composer_selections` arm: the record of every candidate the reader took
 	// from a composer's completion (composerselections.go).
 	Selections ComposerSelections
-	// Login backs the four login verbs; WatchLoginTerminal is a SERVER stream
-	// and SendLoginInput is unary.
-	Login login.Manager
+	// Login backs the four login verbs, which the daemon passes through to
+	// the Login service (loginroute.Router); WatchLoginTerminal is a SERVER
+	// stream and SendLoginInput is unary.
+	Login LoginTerminal
 	// AccountRootFor answers the Claude config dir a directory is routed to
 	// (account.Resolver.ConfigDirFor): the login a repository belongs to,
 	// which FindWorkspacesRequest.login narrows by.
@@ -1433,3 +1434,22 @@ const RefusalAddressKey = "Agent-Repl-Refusal-Address"
 // opTransportClosed is the operation every refused stream open is recorded
 // under. ERROR-ARMS.md's transport-closed section reconciles against it.
 const opTransportClosed = "daemon.refusal.transport_closed"
+
+// LoginTerminal is what the four login verbs pass through to: the Login
+// service, reached by the workspace's account root (loginroute.Router). The
+// daemon translates each core message one to one into the service's own
+// (loginrpc speaks login.v1), and holds no login logic.
+type LoginTerminal interface {
+	// Open starts the login flow for the workspace's account, or joins the
+	// one running, and answers the account root the flow runs under.
+	Open(ctx context.Context, ws ids.WorkspaceID) (configDir string, err error)
+	// Watch attaches to the workspace's login terminal: the scrollback first,
+	// then live output, ending on the closed frame.
+	Watch(ctx context.Context, ws ids.WorkspaceID) (<-chan loginrpc.Output, error)
+	// SendKeystrokes writes raw bytes to the pty.
+	SendKeystrokes(ctx context.Context, ws ids.WorkspaceID, data []byte) error
+	// SendResize sets the pty's geometry.
+	SendResize(ctx context.Context, ws ids.WorkspaceID, size loginrpc.Resize) error
+	// Close ends the workspace's login session.
+	Close(ctx context.Context, ws ids.WorkspaceID) error
+}
