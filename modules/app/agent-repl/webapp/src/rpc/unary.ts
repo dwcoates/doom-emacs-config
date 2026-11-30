@@ -18,6 +18,16 @@
  * ANSWER — the daemon refused, and the refusal renders at the clicked control.
  * Only a TRANSPORT failure throws, as a ConnectError the caller may report
  * through `ctx.failures`.
+ *
+ * EVERY CALL MADE WHILE THE PAGE'S IN-PLACE ADOPTION IS HELD WAITS BEHIND IT,
+ * except the adoption call itself (`opts.isAdoption`, which `adoptAtBoot`
+ * alone passes). A successor refuses every per-workspace rpc
+ * `not_yet_adopted` until the adoption it holds completes, so a call sent
+ * while the page's `AdoptWebWorkspace` is still being answered would be
+ * refused for nothing the reader did (`ctx.awaitAdopted`, context.ts). A call
+ * made with no adoption held goes out in the same synchronous step, as it
+ * always has: the latch is set synchronously at the `transferred` push, so
+ * reading it right before sending is sound.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { DescMessage, Message } from "@bufbuild/protobuf";
@@ -40,6 +50,23 @@ export interface UnaryContext {
   readonly failures: FailureSink;
   /** Whether the page has gone quiet (the workspace moved to a successor). */
   isQuiesced(): boolean;
+  /** Whether an in-place adoption is being answered now (context.ts). */
+  isAdopting(): boolean;
+  /**
+   * Resolve once no in-place adoption is held (context.ts). Every call but
+   * the adoption itself, made while one is held, waits on it before it is
+   * sent. RPC names the waiting call in the log.
+   */
+  awaitAdopted(signal: AbortSignal | undefined, rpc?: string): Promise<void>;
+}
+
+/** What a single call may say of itself beyond its rpc (`callUnary`). */
+export interface UnaryCallOptions {
+  /**
+   * The call IS the page's in-place adoption (`AdoptWebWorkspace`), which the
+   * adoption latch must never hold: the latch waits for its answer.
+   */
+  readonly isAdoption?: boolean;
 }
 
 /**
@@ -87,18 +114,16 @@ export async function callUnary<Res extends Message>(
   name: string,
   fn: (client: AgentReplClient) => Promise<Res>,
   schema: DescMessage,
+  opts?: UnaryCallOptions,
 ): Promise<Res> {
-  if (ctx.isQuiesced()) {
-    // REFUSED LOCALLY. The workspace has moved; sending anyway would spend a
-    // round trip to be told the same thing by a daemon that has already
-    // released it. A deploy handover is expected and the successor page
-    // carries on, so the refusal is INFO; the caller renders its own refusal.
-    const refused = new ConnectError(QUIESCED_MESSAGE, Code.Unavailable, { [QUIESCED_HEADER]: "1" });
-    log.info("{name} was not sent: {quiesced_message}", {
-      operation: "rpc.unary-quiesced",
-      context: { rpc: name },
-    }, { name, quiesced_message: QUIESCED_MESSAGE });
-    throw refused;
+  if (ctx.isQuiesced()) throw refusedQuiesced(name);
+  // NO AWAIT AT ALL WITH NO ADOPTION HELD: the call goes out in this same
+  // synchronous step, as every call did before the latch existed.
+  if (opts?.isAdoption !== true && ctx.isAdopting()) {
+    await ctx.awaitAdopted(undefined, name);
+    // The page may have gone quiet while the call waited (its adoption
+    // failed, or the workspace moved on): the same local refusal.
+    if (ctx.isQuiesced()) throw refusedQuiesced(name);
   }
   log.debug("calling {name}", { operation: "rpc.unary-call", context: { rpc: name } }, { name });
   let response: Res;
@@ -164,6 +189,22 @@ export async function callUnary<Res extends Message>(
     context: { rpc: name, outcome: arm },
   }, { name, arm });
   return response;
+}
+
+/**
+ * The local refusal of a call NAME on a page that has gone quiet, recorded.
+ *
+ * REFUSED LOCALLY. The workspace has moved; sending anyway would spend a
+ * round trip to be told the same thing by a daemon that has already released
+ * it. A deploy handover is expected and the successor page carries on, so the
+ * refusal is INFO; the caller renders its own refusal.
+ */
+function refusedQuiesced(name: string): ConnectError {
+  log.info("{name} was not sent: {quiesced_message}", {
+    operation: "rpc.unary-quiesced",
+    context: { rpc: name },
+  }, { name, quiesced_message: QUIESCED_MESSAGE });
+  return new ConnectError(QUIESCED_MESSAGE, Code.Unavailable, { [QUIESCED_HEADER]: "1" });
 }
 
 /**

@@ -5060,6 +5060,23 @@ describe("createFeedController: freeing rows older than the newest daemon page",
     expect([drawnIds(host).length, record.context?.arm]).toEqual([4, "error"]);
   });
 
+  it("asks for the newest page only once the page's in-place adoption settles", async () => {
+    // Arrange
+    const h = harness({ getFeedPage: () => newestPageAnswer([withOrder(responseRow("k3"), "k3")]) });
+    const { controller, host } = heldFeed(h);
+    h.ctx.holdForAdoption();
+    const trim = controller.freeOlderThanNewestPage();
+    await settle();
+    const askedWhileHeld = h.calls.getFeedPage.length;
+
+    // Act
+    h.ctx.adoptionSettled();
+    await trim;
+
+    // Assert
+    expect([askedWhileHeld, h.calls.getFeedPage.length, drawnIds(host)]).toEqual([0, 1, ["k3", "k4"]]);
+  });
+
   it("frees nothing, draws no refusal and records the deferral at info when the ask is refused as planned", async () => {
     // Arrange
     const capture = captureLogRecords("debug");

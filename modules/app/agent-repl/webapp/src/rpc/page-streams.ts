@@ -106,6 +106,8 @@ const log = createLogger("webapp.rpc.page-streams");
 export interface PageStreamContext extends StreamContext {
   /** Whether the page has gone quiet (the workspace moved to a successor). */
   isQuiesced(): boolean;
+  /** Whether an in-place adoption is being answered now (context.ts); `callUnary` reads it. */
+  isAdopting(): boolean;
   /** The webapp build this page runs, compared with the one its attach states. */
   readonly webappBuild: string;
 }

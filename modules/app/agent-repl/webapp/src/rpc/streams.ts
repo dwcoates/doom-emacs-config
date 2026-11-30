@@ -52,9 +52,11 @@
  * drew, for as long as that daemon stayed up.
  *
  * EVERY REOPEN WAITS BEHIND THE PAGE'S IN-PLACE ADOPTION (`ctx.awaitAdopted`,
- * context.ts): a successor refuses every per-workspace rpc `not_yet_adopted`
- * until the adoption it holds completes. The first run never waits: the boot's
- * adoption precedes every first open (main.ts).
+ * context.ts), as every unary call but `AdoptWebWorkspace` made while it is
+ * held does (unary.ts): a
+ * successor refuses every per-workspace rpc `not_yet_adopted` until the
+ * adoption it holds completes. The first run never waits: the boot's adoption
+ * precedes every first open (main.ts).
  */
 import type { DescMessage, Message } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
@@ -138,11 +140,13 @@ export interface StreamContext {
   noteStreamCost?: (stream: string, ms: number) => void;
   /**
    * Resolve once no in-place adoption is held (context.ts), or when SIGNAL
-   * aborts. Every reopen waits on it before it opens anything, since a
-   * successor refuses every per-workspace rpc `not_yet_adopted` until the
-   * adoption it holds completes. STREAM names the waiting stream in the log.
+   * aborts; with no SIGNAL, only once none is held. Every reopen waits on it
+   * before it opens anything, as every unary call but the adoption itself
+   * made while one is held does (unary.ts), since a successor refuses every per-workspace rpc
+   * `not_yet_adopted` until the adoption it holds completes. RPC names the
+   * waiting stream or call in the log.
    */
-  awaitAdopted(signal: AbortSignal, stream?: string): Promise<void>;
+  awaitAdopted(signal: AbortSignal | undefined, rpc?: string): Promise<void>;
 }
 
 export interface WatchStreamOptions<Res extends Message> {

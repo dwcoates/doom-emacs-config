@@ -53,7 +53,7 @@ const log = createLogger("webapp.feed.interaction-report");
 export const INTERACTION_REPORT_SPACING_MS = 2000;
 
 /** The slice of the page the reporter needs. */
-export type InteractionReportContext = Pick<AppContext, "client" | "clientAt" | "failures" | "isQuiesced" | "workspace" | "ticker">;
+export type InteractionReportContext = Pick<AppContext, "client" | "clientAt" | "failures" | "isQuiesced" | "isAdopting" | "awaitAdopted" | "workspace" | "ticker">;
 
 /**
  * Report the reader's input on BOX, the workspace's feed scroll box, as their

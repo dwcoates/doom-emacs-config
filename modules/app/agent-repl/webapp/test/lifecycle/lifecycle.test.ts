@@ -23,6 +23,11 @@ import {
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_daemon_pb";
 import { WatchWebWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_web_workspace_pb";
 import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
+import {
+  OpenExternalResponseSchema,
+  type OpenExternalResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_external_pb";
+import { callUnary } from "../../src/rpc/unary.js";
 import type { FailureKind } from "../../../proto/gen/ts/frontend/v1/failure_pb";
 import type { Ticker } from "../../src/clock.js";
 import type { ClientFailureArm, FailureSink } from "../../src/failure/sink.js";
@@ -488,7 +493,8 @@ describe("mountBanner", () => {
 function lifecycleClient(script: {
   web?: () => AsyncIterable<WatchWebWorkspaceResponseInit>;
   daemon?: () => AsyncIterable<WatchDaemonResponse>;
-  adopt?: () => AdoptWebWorkspaceResponse;
+  adopt?: () => AdoptWebWorkspaceResponse | Promise<AdoptWebWorkspaceResponse>;
+  openExternal?: () => OpenExternalResponse;
 }) {
   const state = {
     adoptCalls: 0,
@@ -509,6 +515,7 @@ function lifecycleClient(script: {
         for await (const push of script.daemon?.() ?? []) yield push;
         await new Promise<never>(() => undefined);
       },
+      openExternal: () => script.openExternal?.() ?? create(OpenExternalResponseSchema, { result: { case: "success", value: {} } }),
       adoptWebWorkspace: () => {
         state.adoptCalls += 1;
         return (
@@ -840,6 +847,70 @@ describe("startLifecycle: the handover", () => {
     handle.dispose();
     // ASSERT
     expect(events).toEqual(["hold", "adopt", "settled", "quiesce"]);
+  });
+
+  /**
+   * A lifecycle whose in-place adoption answers only when the test calls
+   * `answer`, recording in order each AdoptWebWorkspace asked, the answer
+   * given, and each OpenExternal asked.
+   */
+  const heldAdoption = () => {
+    const events: string[] = [];
+    let release: (() => void) | undefined;
+    const { client, state } = lifecycleClient({
+      web: transferred,
+      adopt: () => {
+        events.push("adopt");
+        return new Promise<AdoptWebWorkspaceResponse>((resolve) => {
+          release = () => resolve(adoptedOn("testbuild")());
+        });
+      },
+      openExternal: () => {
+        events.push("open-external");
+        return create(OpenExternalResponseSchema, { result: { case: "success", value: {} } });
+      },
+    });
+    const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
+    const answer = (): void => {
+      events.push("adoption-answered");
+      release?.();
+    };
+    return { ctx, events, state, answer };
+  };
+
+  it("sends AdoptWebWorkspace at once while its own adoption latch is held", async () => {
+    // ARRANGE
+    const { ctx, state, answer } = heldAdoption();
+    // ACT
+    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    await settle();
+    const adoptCallsBeforeAnswer = state.adoptCalls;
+    answer();
+    await settle();
+    handle.dispose();
+    // ASSERT
+    expect(adoptCallsBeforeAnswer).toBe(1);
+  });
+
+  it("sends a unary call issued after the move only once the in-place adoption answers", async () => {
+    // ARRANGE
+    const { ctx, events, answer } = heldAdoption();
+    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    await settle();
+    // ACT
+    const call = callUnary(
+      ctx,
+      "OpenExternal",
+      (client) => client.openExternal({ workspace: WORKSPACE, url: "https://example.test" }),
+      OpenExternalResponseSchema,
+    );
+    await settle();
+    answer();
+    await settle();
+    await call;
+    handle.dispose();
+    // ASSERT
+    expect(events).toEqual(["adopt", "adoption-answered", "open-external"]);
   });
 
   it("carries this page's own webapp build on the WatchWebWorkspace request", async () => {
