@@ -58,6 +58,7 @@ import (
 	"agent-repld/internal/imageorigin"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/landingreports"
+	"agent-repld/internal/latestwrite"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/lockwatch"
 	"agent-repld/internal/login"
@@ -963,6 +964,14 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Feed: feedResolver, Footer: footerResolver, Topbar: topbarResolver,
 		Home: paths.Home, Now: time.Now, Log: log,
 	}))
+	// A CHILD'S SESSION FIGURES reach its parent's footer row OFF THE
+	// TOPBAR'S LOCK: the topbar tells its sinks under that lock, and the
+	// tracker calls back into the topbar (SetClosedChildren), so the sink
+	// only submits and the tracker takes each workspace's latest figures on
+	// the writer's own goroutine. The lock order cannot invert.
+	childFigures := latestwrite.New(childrenRef.SetSessionFigures,
+		func(_, next topbar.SessionFigures) topbar.SessionFigures { return next })
+	topbarResolver.BindSessionFigures(childFigures.Submit)
 
 	// ---- the forwarders, and the fleet they let exist first ----
 

@@ -2,6 +2,7 @@ package footer
 
 import (
 	"fmt"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
@@ -9,6 +10,7 @@ import (
 	"agentrepl/logging/logsite"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/figures"
 	"agent-repld/internal/ids"
 )
 
@@ -37,6 +39,19 @@ type OpenChild struct {
 	// WaitingOnUser reports that the child has a permission or a question
 	// open for the user.
 	WaitingOnUser bool
+	// SessionTokens is the context the child's sessions have held across
+	// every cut, as its own topbar states it. Read only while
+	// SessionTokensKnown.
+	SessionTokens int64
+	// SessionTokensKnown reports that the child's session has stated a
+	// context reading, so SessionTokens is a figure and not an absence.
+	SessionTokensKnown bool
+	// Model is the child's session's effective model, empty before it
+	// states one.
+	Model string
+	// OpenedAt is when the child was created, the instant its row's clock
+	// ticks from.
+	OpenedAt time.Time
 }
 
 // SetOpenChildren installs PARENT's open children WHOLE, in the order they
@@ -96,12 +111,21 @@ func (s *wsState) childrenPanel() *frontendv1.FooterExpandedChildren {
 	panel := &frontendv1.FooterExpandedChildren{}
 	for _, child := range s.children {
 		row := &frontendv1.FooterChildRow{
-			Name:   &frontendv1.FooterChildRowName{Text: child.Name},
-			Status: &frontendv1.FooterChildRowStatus{Text: child.Status, Tone: child.Tone},
-			Select: &frontendv1.FooterChildRowSelect{Target: child.Ref},
+			Name:    &frontendv1.FooterChildRowName{Text: child.Name},
+			Status:  &frontendv1.FooterChildRowStatus{Text: child.Status, Tone: child.Tone},
+			Select:  &frontendv1.FooterChildRowSelect{Target: child.Ref},
+			Runtime: &frontendv1.FooterChildRowRuntime{StartedAtMs: epochMs(child.OpenedAt)},
 		}
 		if child.ShortSummary != "" {
 			row.ShortSummary = &frontendv1.FooterChildRowShortSummary{Text: child.ShortSummary}
+		}
+		// Tokens is the bare figure, formatted as the agents panel's: the
+		// panel's "tokens" column header names the unit.
+		if child.SessionTokensKnown {
+			row.Tokens = &frontendv1.FooterChildRowTokens{Text: figures.Tokens(uint64(max(child.SessionTokens, 0)))}
+		}
+		if child.Model != "" {
+			row.Model = &frontendv1.FooterChildRowModel{Name: child.Model}
 		}
 		panel.Rows = append(panel.Rows, row)
 	}

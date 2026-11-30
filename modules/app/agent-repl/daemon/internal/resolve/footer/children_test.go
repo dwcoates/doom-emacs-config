@@ -3,6 +3,7 @@ package footer
 import (
 	"slices"
 	"testing"
+	"time"
 
 	workspacev1 "agentrepl/proto/workspace/v1"
 
@@ -145,6 +146,52 @@ func TestAnOpenChildWithoutItsStatusOrToneIsRecordedAndFailsHard(t *testing.T) {
 
 			// Act
 			h.r.SetOpenChildren(testWS, []OpenChild{openChild("a", false), bad})
+		})
+	}
+}
+
+func TestAChildRowCarriesItsSessionFigures(t *testing.T) {
+	opened := time.UnixMilli(1_700_000_000_000)
+	tests := []struct {
+		name       string
+		edit       func(*OpenChild)
+		wantTokens *string
+		wantModel  *string
+	}{
+		{name: "a child with no token reading and no model draws neither", edit: func(*OpenChild) {}},
+		{name: "a child with a token reading draws the formatted total", edit: func(c *OpenChild) {
+			c.SessionTokens, c.SessionTokensKnown = 12_400, true
+		}, wantTokens: ptr("12.4k")},
+		{name: "a child whose reading is zero draws zero, not an absence", edit: func(c *OpenChild) {
+			c.SessionTokensKnown = true
+		}, wantTokens: ptr("0")},
+		{name: "a child with a model draws it verbatim", edit: func(c *OpenChild) {
+			c.Model = "claude-opus-5"
+		}, wantModel: ptr("claude-opus-5")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			connected(h)
+			c := openChild("a", false)
+			c.OpenedAt = opened
+			tt.edit(&c)
+
+			// Act
+			h.r.SetOpenChildren(testWS, []OpenChild{c})
+
+			// Assert
+			row := h.view(t).GetExpanded().GetChildren().GetRows()[0]
+			if got := row.GetRuntime().GetStartedAtMs(); got != opened.UnixMilli() {
+				t.Errorf("runtime started_at_ms = %d, want %d", got, opened.UnixMilli())
+			}
+			if (row.Tokens == nil) != (tt.wantTokens == nil) || (tt.wantTokens != nil && row.GetTokens().GetText() != *tt.wantTokens) {
+				t.Errorf("tokens = %v, want %v", row.Tokens, tt.wantTokens)
+			}
+			if (row.Model == nil) != (tt.wantModel == nil) || (tt.wantModel != nil && row.GetModel().GetName() != *tt.wantModel) {
+				t.Errorf("model = %v, want %v", row.Model, tt.wantModel)
+			}
 		})
 	}
 }
