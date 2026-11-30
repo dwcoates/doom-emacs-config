@@ -289,3 +289,14 @@ Its brief names this file, and it is the mediator's to write.
   skew"): the incumbent's old build sends pushes with no `basis` arm, the new
   build refuses them once and the mirror ends. It cannot recur once both sides
   carry the basis, so it is a one-time record of that deploy, not a defect.
+- `daemon.deploy.services` "the socket holder's restart failed" with cause
+  `launchctl bootstrap ... com.agentrepl.sockethold.watcher.plist exited 5`,
+  logged by the 2026-11-30T16:40Z and 16:50Z deploys, is the running daemon
+  starting a socket holder no installer ever wrote (the watcher holder's
+  install was killed by the old 3s bound on 2026-11-29). The fix (`704a6b2f96`,
+  `RestartHolder` installs an unheld holder through `EnsureHolder`) is in the
+  build on disk, but the restart-services step runs in the OLD daemon, so the
+  fix cannot deploy itself: every deploy fails at the same step until the
+  holder is installed from outside (`bin/requirements.sh ensure-holder
+  socket-holder-watcher`) and the landed build rolls out. A second record of
+  this message after that roll-out is a new defect, not this one.
