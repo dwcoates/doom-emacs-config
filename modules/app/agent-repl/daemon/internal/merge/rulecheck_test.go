@@ -192,7 +192,7 @@ func TestARuleCheckThatCannotRunAdmitsNothingAndSaysWhy(t *testing.T) {
 func TestARuleCheckRunThatOutlivesItsBoundIsStoppedAndFails(t *testing.T) {
 	// Arrange: the run is held, so it never ends on its own.
 	h := ruleCheckHarness(t)
-	entered, release := h.tests.holds.arm(h.ruleCheckLabel())
+	entered, release := h.tests.holds.arm("ws rule checks")
 	defer close(release)
 	go func() { <-entered }()
 
