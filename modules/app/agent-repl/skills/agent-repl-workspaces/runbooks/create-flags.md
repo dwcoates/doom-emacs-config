@@ -28,9 +28,10 @@
   and creates the rest.
 - Omit `-name` and the daemon names the workspace from its prompt, in either
   form (standard or `-one-shot`). A name you
-  give is a short lowercase hyphenated slug naming the SUBJECT (never the
-  channel, the person or the thread it came from), with no prefix or suffix of
-  your own.
+  give follows the naming rule in `prompts/workspace-name-rule.md`, the one
+  text every brief that asks for a workspace name splices in: at most four
+  words and forty characters, lowercase and hyphenated, naming the SUBJECT,
+  with no prefix or suffix of your own.
 - Give `-priority` or `-model` only when the user named one.
 - `-backlogged` creates the workspace BORN BACKLOGGED: its row is inserted in the backlog, so
   no sidebar draws it even for an instant. Use it for a workspace nobody is

@@ -24,6 +24,10 @@ const (
 	// BriefWorkspaceName is the naming question's brief, read from the prompts
 	// directory AT USE TIME so an edit takes effect without a daemon bounce.
 	BriefWorkspaceName = "workspace-name-from-prompt"
+	// BriefWorkspaceNameRule is the naming rule's wording, the ONE text every
+	// brief that asks an agent for a workspace name splices in as
+	// `{{name_rule}}`.
+	BriefWorkspaceNameRule = "workspace-name-rule"
 	// BriefWorkspaceNameShorten is the retry's brief: the rejected answer
 	// handed back with what is wrong with it, to be rewritten. It is NOT the
 	// naming question asked again.
@@ -239,7 +243,7 @@ func (v *verbs) mintName(ctx context.Context, log dlog.Logger, repoDir, prompt, 
 // failure, and the client is owed the brief's name.
 func (v *verbs) namingQuestion(log dlog.Logger, prompt, conversation string, rejected *rejectedName) (string, error) {
 	name := BriefWorkspaceName
-	values := map[string]string{"prompt": prompt, "conversation": conversation}
+	var values map[string]string
 	if rejected != nil {
 		name = BriefWorkspaceNameShorten
 		values = map[string]string{
@@ -247,6 +251,13 @@ func (v *verbs) namingQuestion(log dlog.Logger, prompt, conversation string, rej
 			"problem": rejected.reason.Error(),
 			"limit":   strconv.Itoa(SlugWordLimit),
 		}
+	} else {
+		rule, err := v.composeBrief(context.Background(), log, opNaming, BriefWorkspaceNameRule, nil)
+		if err != nil {
+			return "", refuseWith(log, "CreateWorkspace", ArmBriefMissing, err.Error(), false,
+				map[string]any{"name": BriefWorkspaceNameRule})
+		}
+		values = map[string]string{"name_rule": rule, "prompt": prompt, "conversation": conversation}
 	}
 	brief, err := v.load(v.deps.PromptsDir, name)
 	if err != nil {

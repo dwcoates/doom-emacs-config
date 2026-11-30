@@ -117,3 +117,42 @@ func TestAssertCarries(t *testing.T) {
 		})
 	}
 }
+
+// TestNoShippedBriefRestatesTheNamingRule pins the naming rule to its one
+// home: every brief that asks an agent for a workspace name splices
+// `{{name_rule}}`, and none states the word limit in words of its own.
+func TestNoShippedBriefRestatesTheNamingRule(t *testing.T) {
+	// Arrange.
+	files, err := filepath.Glob(filepath.Join(shippedPromptsDir, "*.md"))
+	if err != nil {
+		t.Fatalf("Glob: %v", err)
+	}
+	wantSplicing := map[string]bool{BriefWorkspaceName: false, "slack-reaction-intake": false, "production-intake": false}
+
+	for _, file := range files {
+		name := strings.TrimSuffix(filepath.Base(file), ".md")
+		t.Run(name, func(t *testing.T) {
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatalf("ReadFile: %v", err)
+			}
+
+			// Act.
+			splices := strings.Contains(string(raw), "{{name_rule}}")
+			restates := name != BriefWorkspaceNameRule && strings.Contains(strings.ToUpper(string(raw)), "AT MOST 4 WORDS")
+
+			// Assert.
+			if _, expected := wantSplicing[name]; expected {
+				wantSplicing[name] = splices
+			}
+			if restates {
+				t.Fatalf("%s restates the naming rule; splice {{name_rule}} instead", name)
+			}
+		})
+	}
+	for name, spliced := range wantSplicing {
+		if !spliced {
+			t.Errorf("%s does not splice {{name_rule}}", name)
+		}
+	}
+}

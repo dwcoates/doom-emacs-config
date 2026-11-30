@@ -17,6 +17,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/logsites"
 	"agent-repld/internal/promptqueue"
+	"agent-repld/internal/slugrule"
 	"agent-repld/internal/wsm"
 )
 
@@ -31,7 +32,8 @@ func production(t *testing.T) *harness {
 	t.Helper()
 	h := newHarness(t)
 	h.config.ProductionChecks = &repoconfigv1.ProductionChecks{}
-	h.briefs[BriefProductionIntake] = []string{"span_since", "span_until", "new_sites", "refired_sites", "site_file", "baseline", "span_children", "metrics_window"}
+	h.briefs[BriefProductionIntake] = []string{"span_since", "span_until", "new_sites", "refired_sites", "site_file", "baseline", "span_children", "metrics_window", "name_rule"}
+	h.briefs[BriefNameRule] = nil
 	h.briefs[BriefProductionIntakeResumed] = []string{"span_since", "span_until"}
 	h.briefs[BriefProductionChild] = []string{"kind", "findings", "siblings"}
 	h.briefs[BriefProductionChildFolded] = []string{"folded", "branch", "dir"}
@@ -745,9 +747,14 @@ func TestChildNamesForMintsFromTheFirstFinding(t *testing.T) {
 	got := childNamesFor(children, time.Unix(1795121928, 0))
 
 	// Assert
-	want := []string{"named", "prod-the-shims-tail-lags-badly-21928-2", "prod-finding-21928-3"}
+	want := []string{"named", "prod-the-shims-2192801", "prod-finding-2192802"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("childNamesFor = %v, want %v", got, want)
+	}
+	for _, name := range got[1:] {
+		if !slugrule.Fits(name) {
+			t.Fatalf("minted name %q is over the naming rule's limits", name)
+		}
 	}
 }
 

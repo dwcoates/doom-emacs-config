@@ -1169,6 +1169,25 @@ func TestEveryBriefComposesFromTheShippedPrompts(t *testing.T) {
 	}
 }
 
+func TestTheIntakeBriefSplicesTheSharedNamingRule(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	r.w.deps.Briefs = watcherhost.BriefsFrom(filepath.Join("..", "..", "..", "prompts"))
+	rule, err := r.w.deps.Briefs(BriefNameRule, nil)
+	if err != nil {
+		t.Fatalf("compose the rule: %v", err)
+	}
+
+	// Act
+	values, err := r.w.intakeValues(ackBinding, "C1", "1.2", "https://x.slack.com/archives/C1/p12")
+	intake := r.intakeText(t, IntakeRequest{Brief: BriefIntake, Values: values})
+
+	// Assert
+	if err != nil || !strings.Contains(intake, rule) {
+		t.Fatalf("intake carries no copy of the shared rule (%v):\n%s", err, intake)
+	}
+}
+
 func TestASubscriptionTakenAtCreationRecordsItsOrigin(t *testing.T) {
 	// Arrange
 	r := newRig(t)

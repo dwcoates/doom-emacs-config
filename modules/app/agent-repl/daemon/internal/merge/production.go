@@ -17,6 +17,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/logsites"
+	"agent-repld/internal/slugrule"
 	"agent-repld/internal/wsm"
 )
 
@@ -34,6 +35,10 @@ const opProduction = "daemon.merge.production"
 
 // BriefProductionIntake tells the production mediator of a span.
 const BriefProductionIntake = "production-intake"
+
+// BriefNameRule is the naming rule's wording, the one text every brief that
+// asks an agent for a workspace name splices in as `{{name_rule}}`.
+const BriefNameRule = "workspace-name-rule"
 
 // BriefProductionIntakeResumed resumes a production mediator whose turn on a
 // span ended deciding nothing.
@@ -509,7 +514,12 @@ func (o *orchestrator) productionBrief(ctx context.Context, q checkedQueue, c ws
 	if err != nil {
 		return "", fmt.Errorf("merge: read the production children open during the span: %w", err)
 	}
+	nameRule, err := o.deps.Briefs(BriefNameRule, nil)
+	if err != nil {
+		return "", err
+	}
 	return o.deps.Briefs(BriefProductionIntake, map[string]string{
+		"name_rule":      nameRule,
 		"span_since":     c.Since.UTC().Format(time.RFC3339),
 		"span_until":     c.Until.UTC().Format(time.RFC3339),
 		"new_sites":      fmt.Sprint(len(sites.New)),
@@ -969,8 +979,10 @@ func childSites(child ProductionChildRequest) []string {
 }
 
 // childNamesFor names each child of a dispatch: the name it asked for, or
-// one minted from its first finding, `prod-` and the statement's first words,
-// and the span's end so two dispatches never mint one name.
+// one minted from its first finding, `prod-`, the statement's first words
+// and a number from the span's end and the child's place, so two dispatches
+// never mint one name. A minted name obeys the naming rule's limits
+// (slugrule), as every name an agent is asked for does.
 func childNamesFor(children []ProductionChildRequest, until time.Time) []string {
 	out := make([]string, len(children))
 	for i, child := range children {
@@ -978,9 +990,22 @@ func childNamesFor(children []ProductionChildRequest, until time.Time) []string 
 			out[i] = child.Name
 			continue
 		}
-		out[i] = fmt.Sprintf("prod-%s-%d-%d", slugWords(child.Findings[0].Statement, 5), until.Unix()%100000, i+1)
+		out[i] = mintChildName(child.Findings[0].Statement, until.Unix()%100000*100+int64(i))
 	}
 	return out
+}
+
+// mintChildName is `prod-<words>-<number>`: the most of STATEMENT's first
+// words that keep the name within the slug rule's word and length limits.
+func mintChildName(statement string, number int64) string {
+	suffix := fmt.Sprintf("-%d", number)
+	for words := slugrule.WordLimit - 2; words > 0; words-- {
+		name := "prod-" + slugWords(statement, words) + suffix
+		if slugrule.Fits(name) {
+			return name
+		}
+	}
+	return "prod-finding" + suffix
 }
 
 // slugWords is the first N words of TEXT, lowercased, letters and digits
