@@ -51,9 +51,11 @@ func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 		_, err := q.submitSessionAct(ctx, ws, act, log)
 		return err
 	}
-	if act.Turn == "" {
-		act.Turn = wsm.NewTurnID()
+	turn := act.Turn
+	if turn == "" {
+		turn = wsm.NewTurnID()
 	}
+	act.Turn = turn
 	answer := q.actWaits.await(act.Turn)
 	held, err := q.submitSessionAct(ctx, ws, act, log)
 	if err != nil || !held {
