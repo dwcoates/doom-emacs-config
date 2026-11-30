@@ -1819,6 +1819,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		CompactColdGate:    verbsRef.compactRequeuedMergeColdGate,
 		CompactForQueue:    enqueueCompactions.compactForQueue,
 		SetModel:           verbsRef.setModel,
+		ApplyModel:         verbsRef.applyModel,
 		PauseAfterCapture:  capturePause(p.Surfaces.Global()),
 		PauseInTerminal:    terminalPause(ctx, p.Surfaces.Global()),
 		TurnInFlight:       turnInFlight(fleet),

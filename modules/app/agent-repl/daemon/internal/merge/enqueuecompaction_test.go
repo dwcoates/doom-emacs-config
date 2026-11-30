@@ -33,7 +33,7 @@ func TestAFinishEntersTheQueueCompactedOnSonnet(t *testing.T) {
 	if !slices.Equal(h.queueCompactions, []ids.WorkspaceID{theWorkspace}) {
 		t.Fatalf("enqueue compactions = %v, want the finishing workspace's", h.queueCompactions)
 	}
-	if want := []modelSwitch{{ws: theWorkspace, model: EnqueueModel}}; !slices.Equal(h.modelSwitches, want) {
+	if want := []modelSwitch{{ws: theWorkspace, model: EnqueueModel, applied: true}}; !slices.Equal(h.modelSwitches, want) {
 		t.Fatalf("model switches = %v, want %v", h.modelSwitches, want)
 	}
 	if state, _ := h.entryState(); state != wsm.MergeQueued {
@@ -59,6 +59,33 @@ func TestTheMergeIsNotInLineWhileItsEnqueueCompactionRuns(t *testing.T) {
 	// Assert
 	if stateWhileCompacting != wsm.MergeRequested {
 		t.Fatalf("queue entry state while compacting = %v, want only requested", stateWhileCompacting)
+	}
+}
+
+func TestTheMergeIsNotInLineUntilItsModelSwitchIsApplied(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	var stateWhileSwitching wsm.MergeQueueState
+	var compactedBeforeSwitch []ids.WorkspaceID
+	h.duringModelSwitch = func() {
+		stateWhileSwitching, _ = h.entryState()
+		h.mu.Lock()
+		compactedBeforeSwitch = slices.Clone(h.queueCompactions)
+		h.mu.Unlock()
+	}
+
+	// Act
+	requestAndWait(t, h)
+
+	// Assert
+	if stateWhileSwitching != wsm.MergeRequested {
+		t.Fatalf("queue entry state while switching = %v, want only requested", stateWhileSwitching)
+	}
+	if !slices.Equal(compactedBeforeSwitch, []ids.WorkspaceID{theWorkspace}) {
+		t.Fatalf("compactions when the switch was asked for = %v, want the compaction already ended", compactedBeforeSwitch)
+	}
+	if state, _ := h.entryState(); state != wsm.MergeQueued {
+		t.Fatalf("queue entry state = %v, want queued once the switch is applied", state)
 	}
 }
 
@@ -185,6 +212,31 @@ func TestAnEnqueueCompactionCutByTheRequestsWithdrawalIsNoError(t *testing.T) {
 	}
 	if len(h.modelSwitches) != 0 {
 		t.Fatalf("switches = %v, want none after a cut compaction", h.modelSwitches)
+	}
+}
+
+func TestAModelSwitchCutByTheRequestsWithdrawalIsNoError(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.duringModelSwitch = func() {
+		if !h.o.withdrawRequest(theWorkspace) {
+			t.Error("no request stood to withdraw while its model switch waited")
+		}
+	}
+	h.modelSwitchErr = fmt.Errorf("set model: waiting for the held act to be applied: %w", context.Canceled)
+
+	// Act
+	requestAndWait(t, h)
+
+	// Assert
+	if _, logged := h.recordFor("error", opEnqueueCompaction); logged {
+		t.Fatalf("records = %v, want no error for a switch its withdrawal cut", h.logs.Records())
+	}
+	if recs := h.recordsFor("info", "daemon.merge.request", "the merge request was withdrawn during its enqueue compaction"); len(recs) != 1 {
+		t.Fatalf("records = %v, want the withdrawal recorded once", h.logs.Records())
+	}
+	if state, _ := h.entryState(); state != wsm.MergeRequested {
+		t.Fatalf("queue entry state = %v, want still only requested", state)
 	}
 }
 

@@ -4145,9 +4145,12 @@ type harness struct {
 	// the harness's lock: what stands while the compaction runs.
 	duringQueueCompaction func()
 	// modelSwitches is every model switch asked for, in order, and
-	// modelSwitchErr what SetModel answers.
+	// modelSwitchErr what SetModel and ApplyModel answer.
 	modelSwitches  []modelSwitch
 	modelSwitchErr error
+	// duringModelSwitch, when set, runs inside SetModel and ApplyModel,
+	// outside the harness's lock: what stands while the switch is made.
+	duringModelSwitch func()
 	// handBacks records every merge outcome handed back to its workspace.
 	handBacks *fakeHandBacks
 	// names is the async merge name check.
@@ -4721,10 +4724,10 @@ func (h *harness) deps() Deps {
 			return err
 		},
 		SetModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			h.modelSwitches = append(h.modelSwitches, modelSwitch{ws: ws, model: model})
-			return h.modelSwitchErr
+			return h.switchModel(ws, model, false)
+		},
+		ApplyModel: func(_ context.Context, ws ids.WorkspaceID, model string) error {
+			return h.switchModel(ws, model, true)
 		},
 		PauseAfterCapture: h.pauseAfterCapture,
 		PauseInTerminal:   h.pauseInTerminal,
@@ -4802,10 +4805,26 @@ func (h *harness) loadBrief(name string, values map[string]string) (string, erro
 	return text, nil
 }
 
-// modelSwitch is one model switch a merge asked of a workspace's session.
+// modelSwitch is one model switch a merge asked of a workspace's session:
+// APPLIED when it was awaited until the session ran on it (ApplyModel),
+// rather than answered once queued (SetModel).
 type modelSwitch struct {
-	ws    ids.WorkspaceID
-	model string
+	ws      ids.WorkspaceID
+	model   string
+	applied bool
+}
+
+// switchModel records a model switch, runs duringModelSwitch outside the
+// harness's lock, and answers modelSwitchErr.
+func (h *harness) switchModel(ws ids.WorkspaceID, model string, applied bool) error {
+	h.mu.Lock()
+	h.modelSwitches = append(h.modelSwitches, modelSwitch{ws: ws, model: model, applied: applied})
+	during, err := h.duringModelSwitch, h.modelSwitchErr
+	h.mu.Unlock()
+	if during != nil {
+		during()
+	}
+	return err
 }
 
 // register records a workspace with the geometry a merge needs.

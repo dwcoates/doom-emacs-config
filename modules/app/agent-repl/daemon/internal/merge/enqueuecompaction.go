@@ -19,12 +19,20 @@ import (
 // small Sonnet context. A merge that ends without landing hands the
 // workspace back on the model it ran before, with no second compaction.
 //
-// THE ORDER IS STRUCTURAL. The compaction has ended before the merge is put
-// in line (Deps.CompactForQueue answers only then), so nothing the queue sends can reach the uncompacted
-// conversation; the switch and its restore are set-model acts on the
-// workspace's prompt queue, which delivers them ahead of every prompt queued
-// after them (workspace.verbs.SetModel), so the queue's first prompt runs on
-// Sonnet and the handback runs on the model restored.
+// THE ORDER IS STRUCTURAL: the compaction ends, then the session switches to
+// Sonnet, then the merge is put in line. The compaction has ended before the
+// switch is asked for (Deps.CompactForQueue answers only then), so nothing
+// the queue sends can reach the uncompacted conversation. The switch is
+// applied before the merge is put in line (Deps.ApplyModel answers only once
+// the session runs on Sonnet, waiting out any work held ahead of it), so no
+// keep-alive while the merge waits, and no turn the queue hands the
+// workspace, runs on the model it is leaving. It used to be answered once
+// merely queued: a switch held behind work ahead of it let the merge go in
+// line first, and the merge's hold then kept the switch from the session
+// until the merge was evicted or began rebasing (2026-11-30). The restore is
+// a set-model act on the workspace's prompt queue too, delivered ahead of
+// every prompt queued after it (workspace.verbs.SetModel), so the handback
+// runs on the model restored.
 //
 // A merge that lands directly (a deploy remediation's, FinishRemediation)
 // never passes through here: the deploy mediator keeps its own model.
@@ -42,7 +50,7 @@ const EnqueueModel = "sonnet"
 const opEnqueueCompaction = "daemon.merge.enqueue_compaction"
 
 // compactForQueue compacts WS's conversation for remediation and switches its
-// session to EnqueueModel, recording the model it ran on first so a merge that
+// session to EnqueueModel, answering once the session runs on it, recording the model it ran on first so a merge that
 // ends without landing restores it (restoreModel). Every failure is answered,
 // and the request is not put in line: a merge never enters the queue on the
 // context it was meant to leave behind. A failure is recorded here as an
@@ -75,7 +83,7 @@ func (o *orchestrator) compactForQueue(ctx context.Context, ws ids.WorkspaceID) 
 		return o.enqueueFailed(ctx, log, logsite.Msg("the compaction of the workspace whose merge enters the queue did not complete; the merge is not put in line"), fields, err)
 	}
 	fields["switched_to"] = EnqueueModel
-	if err := o.deps.SetModel(ctx, ws, EnqueueModel); err != nil {
+	if err := o.deps.ApplyModel(ctx, ws, EnqueueModel); err != nil {
 		return o.enqueueFailed(ctx, log, logsite.Msg("could not switch the compacted workspace's model; the merge is not put in line"), fields, err)
 	}
 	log.Info(opEnqueueCompaction, "compacted the workspace and switched its model; its merge goes in line", fields)

@@ -19,4 +19,8 @@ A workspace whose own merge enters the merge queue is compacted for remediation 
   - Every switch over the origins that lists `PROMPT_ORIGIN_MERGE_COMPACT_AFTER` as a context cut lists the new arm too (`promptorigin.go`, `promptqueue/deliver.go`, `resolve/feed/prompt.go`).
   - The enqueue now waits for the compaction's turn to end before the merge takes its place in line, so a merge's place is taken after the compaction rather than at the finish.
   - The model to restore lives in the daemon store as `workspaces.merge_restore_model` (layout 224), held before the compaction and kept when already held, so a request re-run after a restart never records Sonnet as the model to return to.
-  - The compaction is `merge.Deps.CompactForQueue`, which answers only once the compaction's turn has ended; the switch and the restore are `merge.Deps.SetModel`, the workspace verbs' queued set-model act.
+  - The compaction is `merge.Deps.CompactForQueue`, which answers only once the compaction's turn has ended.
+  - The switch is `merge.Deps.ApplyModel` (`workspace.Verbs.ApplyModel`), which answers only once the session runs on Sonnet, so the merge is put in line only after the switch is applied (2026-11-30).
+    - The set-model act carries `promptqueue.Act.AwaitApplied`, so a switch held behind work ahead of it is waited out rather than answered once held.
+    - Answered once held, the switch let the merge go in line first, and the merge's hold kept it from the session until the merge was evicted or began rebasing, so keep-alives meanwhile ran on the model the workspace was leaving.
+  - The restore is `merge.Deps.SetModel`, the workspace verbs' queued set-model act, answered once queued.

@@ -483,6 +483,7 @@ func (d Deps) validate() error {
 	check(d.CompactColdGate != nil, "CompactColdGate")
 	check(d.CompactForQueue != nil, "CompactForQueue")
 	check(d.SetModel != nil, "SetModel")
+	check(d.ApplyModel != nil, "ApplyModel")
 	check(d.ParkQueued != nil, "ParkQueued")
 	check(d.TurnInFlight != nil, "TurnInFlight")
 	check(d.Rollout != nil, "Rollout")
