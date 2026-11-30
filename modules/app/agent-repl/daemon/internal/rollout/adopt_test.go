@@ -1784,6 +1784,29 @@ func TestAFailedMidAdoptionAtTheTakeoverStillHandsTheWorkspacesMerges(t *testing
 	}
 }
 
+func TestARetryAdoptingAfterTheTakeoversWatchTookTheMergesTakesNothing(t *testing.T) {
+	// Arrange: FIRST's join-time adoption fails after the takeover, whose
+	// watch takes its merges, and the failed adoption's retry waits on its
+	// backoff.
+	h := newHarness(t)
+	first, release := midAdoptionAtTheTakeover(t, h, errors.New("views refused"))
+	release()
+	h.c.stragglerAdoptions.Wait()
+	h.clock.awaitArmed(t, adoptRetryInitial)
+	h.mu.Lock()
+	delete(h.publishErr, first)
+	h.mu.Unlock()
+
+	// Act: the retry runs, and adopts.
+	h.clock.Fire(adoptRetryInitial)
+	awaitRecord(t, h, opJoin, "adopted the workspace on a retry")
+
+	// Assert
+	if n := mergeAdopts(h, first); n != 1 {
+		t.Fatalf("merge calls = %v, want the workspace's merges taken exactly once", h.merges.called())
+	}
+}
+
 func TestTheTakeoverDoesNotWaitForEveryRendezvous(t *testing.T) {
 	// Arrange: the one handed-over workspace is never adopted.
 	h := newHarness(t)

@@ -78,6 +78,9 @@ type controller struct {
 	// merges to the merge queue for (AdoptWorkspace returned): what
 	// adoptionHandsMerges tells the takeover's queue review apart by.
 	mergesHanded map[ids.WorkspaceID]bool
+	// mergeHands serializes the hands of each workspace's merges
+	// (handMerges), so two adoptions ending together take them once.
+	mergeHands map[ids.WorkspaceID]*sync.Mutex
 	// mirror is the joining window's subscription to the incumbent's roster
 	// (startRosterMirror), nil outside one.
 	mirror *rostermirror.Mirror

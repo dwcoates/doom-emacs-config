@@ -1086,7 +1086,8 @@ func (c *controller) adopt(ctx context.Context, ws ids.WorkspaceID, source strin
 
 	// THE WORKSPACE'S MERGES ARE THIS DAEMON'S NOW: a merge the incumbent
 	// suspended for the transfer resumes here at its recorded step, in the
-	// bubble it already had (merge/transfer.go).
+	// bubble it already had (merge/transfer.go). A retry adopting after the
+	// takeover's watch took them takes nothing (handMerges).
 	if err := c.handMerges(ctx, ws, fields); err != nil {
 		return fmt.Errorf("rollout: adopt %q: %w", ws, err)
 	}
@@ -1712,7 +1713,19 @@ func (c *controller) tookOverSignal() <-chan struct{} {
 // and records them handed, so the takeover's queue review leaves them to no
 // adoption any longer (adoptionHandsMerges). A take that fails records
 // nothing: the merges are still to be handed.
+//
+// THE MERGES ARE TAKEN ONCE. A retry that adopts after the takeover's watch
+// handed them (watchMidAdoption) takes nothing: a second take would recover
+// every merge of the workspace again, an admitted one resumed twice. The
+// check and the take are one step under the workspace's own hand lock, so
+// two adoptions ending together cannot both take them.
 func (c *controller) handMerges(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) error {
+	unlock := c.lockMergeHand(ws)
+	defer unlock()
+	if c.hasHandedMerges(ws) {
+		c.log.Debug(opAdopt, "the workspace's merges were already taken here; they are not taken again", fields)
+		return nil
+	}
 	if err := c.deps.Merges.AdoptWorkspace(ctx, ws); err != nil {
 		c.log.Error(opAdopt, "could not take the adopted workspace's merges", dlog.WithCause(fields, err))
 		return fmt.Errorf("take its merges: %w", err)
@@ -1724,6 +1737,22 @@ func (c *controller) handMerges(ctx context.Context, ws ids.WorkspaceID, fields 
 	c.mergesHanded[ws] = true
 	c.unlock()
 	return nil
+}
+
+// lockMergeHand takes WS's hand lock (mergeHands) and answers its release.
+func (c *controller) lockMergeHand(ws ids.WorkspaceID) func() {
+	c.mu.Lock()
+	if c.mergeHands == nil {
+		c.mergeHands = map[ids.WorkspaceID]*sync.Mutex{}
+	}
+	lock, ok := c.mergeHands[ws]
+	if !ok {
+		lock = &sync.Mutex{}
+		c.mergeHands[ws] = lock
+	}
+	c.unlock()
+	lock.Lock()
+	return lock.Unlock
 }
 
 // hasHandedMerges reports whether an adoption here has handed WS's merges.
@@ -1862,16 +1891,14 @@ func (c *controller) watchMidAdoption(lifetime context.Context, ws ids.Workspace
 }
 
 // handStragglerMerges hands the merges of WS, a workspace the takeover made
-// owned whose adoption failed, unless an adoption here already handed them.
+// owned whose adoption failed, unless an adoption here already handed them
+// (handMerges).
 //
 // ITS MERGES ARE STILL THIS DAEMON'S: the workspace is owned and served here,
 // and no adoption of it is coming to hand them, so the failed adoption's end
 // hands them itself. Left unhanded, the takeover's queue review would never
 // take them up either (adoptionHandsMerges).
 func (c *controller) handStragglerMerges(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) {
-	if c.hasHandedMerges(ws) {
-		return
-	}
 	if err := c.handMerges(ctx, ws, fields); err != nil {
 		c.log.Error(opAdopt, "the straggler's merges could not be taken; they wait for the next boot or handover", dlog.WithCause(fields, err))
 	}
