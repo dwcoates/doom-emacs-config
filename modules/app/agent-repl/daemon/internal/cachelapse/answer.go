@@ -116,21 +116,21 @@ func (k *Keeper) answersDue(ctx context.Context) {
 		}
 		sent := k.answering[ws]
 		fields := dlog.Context{"workspace": string(ws), "trigger": k.triggerOf(ws), "sent": sent, "bound": AnswerBound.String()}
-		if outage, down := k.outageOver(sent); down {
-			k.deps.Log.Global().Log(dlog.LevelInfo, opDrive, k.answerWords(ws,
-				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session is stood down, and the cache lapses at its old anchor"),
-				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session stays up, and the cache lapses at its old anchor")),
-				dlog.AsTransient(dlog.Merge(fields, outage)))
-			k.settleAnswer(ctx, ws, sent, nil)
-			continue
-		}
+		level := dlog.LevelWarn
 		// warn: a keep-alive the vendor never answered with the network up
 		// leaves the cache to lapse at its old anchor, and the next restore
 		// may meet a cold gate.
-		k.deps.Log.Global().Log(dlog.LevelWarn, opDrive, k.answerWords(ws,
+		words := k.answerWords(ws,
 			logsite.Msg("the keep-alive went unanswered past its bound; its session is stood down, and the cache lapses at its old anchor"),
-			logsite.Msg("the keep-alive went unanswered past its bound; its session stays up, and the cache lapses at its old anchor")),
-			fields)
+			logsite.Msg("the keep-alive went unanswered past its bound; its session stays up, and the cache lapses at its old anchor"))
+		if outage, down := k.outageOver(sent); down {
+			level = dlog.LevelInfo
+			words = k.answerWords(ws,
+				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session is stood down, and the cache lapses at its old anchor"),
+				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session stays up, and the cache lapses at its old anchor"))
+			fields = dlog.AsTransient(dlog.Merge(fields, outage))
+		}
+		k.deps.Log.Global().Log(level, opDrive, words, fields)
 		k.settleAnswer(ctx, ws, sent, nil)
 	}
 }
