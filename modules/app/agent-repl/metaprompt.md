@@ -362,9 +362,16 @@
   - A link the prompt references is always stored, however briefly or incidentally the prompt mentions it.
     - The workspace is never hesitant to store a link: whether it is "important enough" is not a test, and the menu's cap is handled by choosing the five shown, never by skipping a link.
     - A link the prompt references is stored at the start of the turn, before any other work.
-  - The links are what the topbar's workspace name opens: one shown link opens on a click, and several drop a menu of their labels.
+  - The links are what the topbar's workspace name opens: a click drops a menu of their labels, however many it shows.
   - Examples are a pull request, a ticket, a design doc, or a dashboard.
   - A link already stored is relabeled rather than stored twice.
+- Every label says what its link is of, briefly but specifically, so a reader picks the right row without opening any (owner ruling, 2026-11-30).
+  - "Discussing determinism of Game Review" is a label; "Slack thread", "Response link chess.slack.com" and "Design doc" are not.
+  - No two of the workspace's links read alike, and the daemon refuses a label another link already carries.
+  - When a new link would read like one already stored, the workspace relabels the older ones as it stores the new one, so each says what sets it apart.
+    - e.g. "Discussing determinism of Game Review" becomes "... with Marcos" when the new link is "... with Dmitry".
+    - What sets them apart may be a person, a place, a date, or a part of the subject.
+  - The daemon titles the links a response names the same way, and may retitle the workspace's other links with them.
 - Every stored link says whether the workspace's work made what it points at.
   - It is owned when the work made it, such as a pull request the workspace opened or a doc it wrote.
   - It is a reference when it exists apart from the work, such as the thread or ticket the task came from.
