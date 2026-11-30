@@ -86,7 +86,7 @@ type Store interface {
 	OwedGithubMergeQueueNotices(ctx context.Context) ([]watcherstore.GithubMergeQueueOwed, error)
 	RecordGithubMergeQueueNoticeSubmitted(ctx context.Context, subscriber ids.WorkspaceID, queue watcherstore.GithubMergeQueueKey, turn ids.TurnID, sentences []string, took int) error
 	LinkedPullRequests(ctx context.Context) ([]watcherstore.PullRequestKey, error)
-	RecordPullRequestState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, at time.Time) ([]ids.WorkspaceID, error)
+	RecordPullRequestState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, title string, at time.Time) ([]ids.WorkspaceID, error)
 	LiveGithubWorkflowRunSubscriptions(ctx context.Context) ([]watcherstore.GithubWorkflowRunSubscription, error)
 	RecordGithubWorkflowRunRead(ctx context.Context, run watcherstore.GithubWorkflowRunKey, readAt time.Time) error
 	OweGithubWorkflowRunCompletion(ctx context.Context, c watcherstore.GithubWorkflowRunCompletion) (bool, error)
@@ -418,7 +418,7 @@ func (w *Watcher) pollLinked(ctx context.Context, followed map[watcherstore.Pull
 			return read
 		}
 		read++
-		state, err := w.reader.readState(ctx, pr)
+		state, title, err := w.reader.readState(ctx, pr)
 		if err != nil {
 			if ctx.Err() != nil {
 				return read
@@ -439,16 +439,16 @@ func (w *Watcher) pollLinked(ctx context.Context, followed map[watcherstore.Pull
 				dlog.Merge(fields, dlog.Context{"kind": string(f.Kind), "cause": err.Error()}))
 			continue
 		}
-		w.recordState(ctx, pr, state)
+		w.recordState(ctx, pr, state, title)
 	}
 	return read
 }
 
-// recordState records PR's STATE as a read just found it, and redraws the
-// links of every workspace whose menu the change reaches.
-func (w *Watcher) recordState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState) {
-	fields := dlog.Context{"pull_request": pr.String(), "state": string(state)}
-	changed, err := w.deps.Store.RecordPullRequestState(ctx, pr, state, w.deps.Clock.Now())
+// recordState records PR's STATE and TITLE as a read just found them, and
+// redraws the links of every workspace whose menu the change reaches.
+func (w *Watcher) recordState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, title string) {
+	fields := dlog.Context{"pull_request": pr.String(), "state": string(state), "title": title}
+	changed, err := w.deps.Store.RecordPullRequestState(ctx, pr, state, title, w.deps.Clock.Now())
 	if err != nil {
 		if ctx.Err() != nil {
 			return
@@ -460,7 +460,7 @@ func (w *Watcher) recordState(ctx context.Context, pr watcherstore.PullRequestKe
 		return
 	}
 	fields["workspaces"] = len(changed)
-	w.deps.Log.Info(opLinked, "the pull request's state changed; every workspace linking it draws its links again", fields)
+	w.deps.Log.Info(opLinked, "the pull request's state or title changed; every workspace linking it draws its links again", fields)
 	for _, ws := range changed {
 		if err := w.deps.LinksRedrawn(ctx, ws); err != nil {
 			w.deps.Log.Error(opLinked, "could not draw a workspace's links again after its pull request's state changed",
@@ -530,7 +530,7 @@ func (w *Watcher) applyRead(ctx context.Context, pr watcherstore.PullRequestKey,
 	for _, sub := range subs {
 		w.advance(ctx, sub, snap, now)
 	}
-	w.recordState(ctx, pr, stateOf(snap.PR))
+	w.recordState(ctx, pr, stateOf(snap.PR), snap.PR.Title)
 	return snap, true
 }
 

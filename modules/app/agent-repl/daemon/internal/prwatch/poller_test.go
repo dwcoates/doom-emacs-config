@@ -685,11 +685,11 @@ func (f failingStates) LinkedPullRequests(ctx context.Context) ([]watcherstore.P
 	return f.Store.LinkedPullRequests(ctx)
 }
 
-func (f failingStates) RecordPullRequestState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, at time.Time) ([]ids.WorkspaceID, error) {
+func (f failingStates) RecordPullRequestState(ctx context.Context, pr watcherstore.PullRequestKey, state watcherstore.PullRequestState, title string, at time.Time) ([]ids.WorkspaceID, error) {
 	if f.recordErr != nil {
 		return nil, f.recordErr
 	}
-	return f.Store.RecordPullRequestState(ctx, pr, state, at)
+	return f.Store.RecordPullRequestState(ctx, pr, state, title, at)
 }
 
 func TestAFollowedPullRequestsReadRecordsItsState(t *testing.T) {
@@ -706,6 +706,9 @@ func TestAFollowedPullRequestsReadRecordsItsState(t *testing.T) {
 	// pull request a second time for its state.
 	if got := r.linkState(t); got != watcherstore.PullRequestStateDraft {
 		t.Fatalf("link state = %q, want draft", got)
+	}
+	if got := r.linkTitle(t); got != "Fix the thing" {
+		t.Fatalf("link title = %q, want the pull request's own", got)
 	}
 	reads := 0
 	for _, call := range r.gh.calls {

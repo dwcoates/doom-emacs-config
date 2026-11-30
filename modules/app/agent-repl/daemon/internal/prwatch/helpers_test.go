@@ -326,6 +326,16 @@ func (r *rig) linkState(t *testing.T) watcherstore.PullRequestState {
 	return links[0].State
 }
 
+// linkTitle answers the title the rig's workspace's link to prK carries.
+func (r *rig) linkTitle(t *testing.T) string {
+	t.Helper()
+	links, err := r.daemon.WorkspaceLinks(context.Background(), r.ws)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("WorkspaceLinks = %+v, %v; want the one link", links, err)
+	}
+	return links[0].Title
+}
+
 // briefs splices the notice's placeholders in order, so a test reads them.
 func briefs(name string, values map[string]string) (string, error) {
 	return name + "|" + values["label"] + "|" + values["activity"] + "|" + values["status"], nil

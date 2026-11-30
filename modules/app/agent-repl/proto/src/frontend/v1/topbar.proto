@@ -627,44 +627,30 @@ message TopbarTitleDescription {
 }
 
 // The workspace's shown links: the workspace's name is drawn underlined, and
-// a click on it opens what the arm names, never the heading's own
-// session-line reveal.
-// THE ARM IS WHAT THE CLICK DOES, resolved by the daemon from how many links
-// the menu shows, so the client never counts them to decide.
+// a click on it drops the menu of them, never the heading's own session-line
+// reveal. A lone link drops its menu too, so a click never opens a link the
+// reader has not seen.
 message TopbarWorkspaceNameLinks {
+  reserved 1;
   oneof opens {
-    // Exactly one link is shown: the click opens it directly.
-    TopbarWorkspaceNameLink single = 1;
-    // Two or more links are shown: the click drops their menu.
+    // The click drops the menu of every shown link.
     TopbarWorkspaceNameLinkMenu menu = 2;
   }
-}
-
-// The one shown link a click opens directly, through OpenExternal (the Chrome
-// profile of the account the workspace's session spends as). Its tooltip
-// names the label and the url beneath the workspace's name.
-message TopbarWorkspaceNameLink {
-  // The agent's label for the link, two to eight words, verbatim.
-  string label = 1;
-  // The absolute http or https url, verbatim as the agent set it. The daemon
-  // refused any url the external browser would not open, so the client
-  // renders and opens it without inspecting it.
-  string url = 2;
 }
 
 // The menu a click on the workspace's name drops beneath the heading: one row per
 // shown link, at most five.
 message TopbarWorkspaceNameLinkMenu {
-  // The shown links, MOST RECENTLY SET FIRST, in the order drawn. At least
-  // two.
+  // The shown links, owned ones first, in the order drawn. At least one.
   repeated TopbarWorkspaceNameLinkMenuItem items = 1;
 }
 
 // One row of the name's link menu: the label drawn as a link, which a pick
 // opens through OpenExternal, closing the menu.
 message TopbarWorkspaceNameLinkMenuItem {
-  // The agent's label for the link, two to eight words, drawn verbatim as the
-  // row's text.
+  // The row's text, drawn verbatim: the pull request's own title for a GitHub
+  // pull request the daemon has read, and the agent's label for the link, two
+  // to eight words, for every other link.
   string label = 1;
   // The absolute http or https url, verbatim as the agent set it, named in
   // the row's tooltip.

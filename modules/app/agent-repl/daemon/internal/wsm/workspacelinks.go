@@ -66,6 +66,9 @@ type WorkspaceLink struct {
 	// (pullrequeststates.go); empty for any other url, and for a pull request
 	// not yet read.
 	State PullRequestState
+	// Title is the title GitHub gives PullRequest, as the watcher last read
+	// it; empty for any other url, and for a pull request not yet read.
+	Title string
 	// Announces is the url of the stored link this owned link announces
 	// (agentrepl.v1.WorkspaceLinkOwned.announces), empty when it announces
 	// nothing.
@@ -527,19 +530,20 @@ func endOwnedFollowsInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, where 
 // linksOf reads ID's links, most recently set first, each pull request with
 // its recorded state and the workspace's subscription to it.
 func linksOf(ctx context.Context, q sqlrows.Querier, id WorkspaceID) ([]WorkspaceLink, error) {
-	links, err := sqlrows.ListRows(ctx, q, `SELECT l.url, l.label, l.shown, l.owned, l.pr_owner, l.pr_repo, l.pr_number, l.announces, p.state
+	links, err := sqlrows.ListRows(ctx, q, `SELECT l.url, l.label, l.shown, l.owned, l.pr_owner, l.pr_repo, l.pr_number, l.announces, p.state, p.title
 		FROM workspace_links AS l
 		LEFT JOIN watcher_pull_request_states AS p ON p.owner = l.pr_owner AND p.repo = l.pr_repo AND p.number = l.pr_number
 		WHERE l.workspace_id = ? ORDER BY l.set_seq DESC`,
 		func(row interface{ Scan(...any) error }) (WorkspaceLink, error) {
 			var (
-				link                          WorkspaceLink
-				owner, repo, announces, state sql.NullString
-				number                        sql.NullInt64
+				link                                 WorkspaceLink
+				owner, repo, announces, state, title sql.NullString
+				number                               sql.NullInt64
 			)
-			err := row.Scan(&link.URL, &link.Label, &link.Shown, &link.Owned, &owner, &repo, &number, &announces, &state)
+			err := row.Scan(&link.URL, &link.Label, &link.Shown, &link.Owned, &owner, &repo, &number, &announces, &state, &title)
 			link.Announces = announces.String
 			link.State = PullRequestState(state.String)
+			link.Title = title.String
 			if number.Valid {
 				link.PullRequest = &PullRequestKey{Owner: owner.String, Repo: repo.String, Number: uint32(number.Int64)}
 			}

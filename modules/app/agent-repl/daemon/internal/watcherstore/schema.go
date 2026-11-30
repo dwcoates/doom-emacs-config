@@ -3,6 +3,8 @@ package watcherstore
 import (
 	"context"
 	"fmt"
+
+	"agent-repld/internal/dlog"
 )
 
 // LayoutVersion is this build's layout of the Watcher's file. A file built by
@@ -10,7 +12,7 @@ import (
 // add-only outside a cleanup landing (AGENTS.md, "The `wsm schema version`
 // goes up only for a breaking table change"), and a new version brings the
 // step that carries an older file to it.
-const LayoutVersion = 1
+const LayoutVersion = 2
 
 // schemaDDL is the whole layout of a fresh file. Every table that rows of a
 // subscriber carries `subscriber_life`, the life the subscriber was open at
@@ -65,6 +67,7 @@ CREATE TABLE pull_request_states (
   number  INTEGER NOT NULL,
   state   TEXT NOT NULL CHECK (state IN ('draft', 'open', 'merged', 'closed')),
   read_at INTEGER NOT NULL,
+  title   TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (owner, repo, number)
 );
 CREATE TABLE github_merge_queue_subscriptions (
@@ -209,14 +212,43 @@ var liveViewsDDL = func() string {
 	return out
 }()
 
-// checkLayout refuses a file of another layout.
+// layoutSteps carries a file from layout N to layout N+1: steps[N-1] is the
+// DDL of that step. Every step is add-only, so the previous build reading the
+// file after a rollback still finds every column it names.
+var layoutSteps = []string{
+	// 1 to 2: the title of each linked pull request, which the topbar's link
+	// menu draws as the row's text. Empty until the next read of the pull
+	// request records it.
+	`ALTER TABLE main.pull_request_states ADD COLUMN title TEXT NOT NULL DEFAULT ''`,
+}
+
+// checkLayout carries a file of an older layout to this build's, one step at a
+// time, and refuses a file of a later one.
 func (s *Store) checkLayout(ctx context.Context) error {
 	var version int
 	if err := s.db.QueryRowContext(ctx, `SELECT version FROM main.layout`).Scan(&version); err != nil {
 		return fmt.Errorf("watcherstore: read the layout of %s: %w", s.path, err)
 	}
-	if version != LayoutVersion {
+	if version > LayoutVersion || version < 1 {
 		return fmt.Errorf("watcherstore: %s is layout %d, and this build reads layout %d", s.path, version, LayoutVersion)
+	}
+	for ; version < LayoutVersion; version++ {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("watcherstore: begin the step of %s from layout %d: %w", s.path, version, err)
+		}
+		if _, err := tx.ExecContext(ctx, layoutSteps[version-1]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("watcherstore: carry %s from layout %d to %d: %w", s.path, version, version+1, err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE main.layout SET version = ?`, version+1); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("watcherstore: stamp %s with layout %d: %w", s.path, version+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("watcherstore: commit the step of %s to layout %d: %w", s.path, version+1, err)
+		}
+		s.log.Info("watcher.store.migrate", "carried the Watcher's state file one layout forward", dlog.Context{"path": s.path, "from": version, "to": version + 1})
 	}
 	return nil
 }

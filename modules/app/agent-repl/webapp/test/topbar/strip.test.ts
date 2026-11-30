@@ -425,7 +425,7 @@ describe("the summary's look", () => {
       const plain = plainPaint();
       const heading = drawTopbarHeading(
         create(TopbarTitleSchema, { text: "t", description: { text: "One. Two." } }),
-        create(TopbarWorkspaceNameSchema, { text: "w", links: { opens: { case: "single", value: { label: "L", url: "https://a.example/1" } } } }),
+        create(TopbarWorkspaceNameSchema, { text: "w", links: { opens: { case: "menu", value: { items: [{ label: "L", url: "https://a.example/1" }] } } } }),
         topbarContext().tc,
       );
       document.body.replaceChildren(heading);
@@ -505,45 +505,56 @@ describe("drawTopbarWorkspaceName with one shown link", () => {
   const linked = () =>
     create(TopbarWorkspaceNameSchema, {
       text: "fix-reconnect",
-      links: { opens: { case: "single", value: { label: "The pull request", url: URL } } },
+      links: { opens: { case: "menu", value: { items: [{ label: "Fix the reconnect backoff", url: URL }] } } },
     });
 
-  it("draws the name as the link's text, pointing at the url", () => {
-    const anchor = drawTopbarWorkspaceName(linked(), topbarContext().tc).querySelector("a[data-external-link]");
-    expect([anchor?.textContent, anchor?.getAttribute("href")]).toEqual(["fix-reconnect", URL]);
+  /** Draw the heading with its session-line reveal bound, as the strip does. */
+  function drawn(ctx?: AppContext) {
+    const { host, tc } = topbarContext(ctx);
+    const heading = drawTopbarHeading(create(TopbarTitleSchema, { text: "t" }), linked(), tc);
+    host.append(heading);
+    bindHeadingSessionReveal(heading, create(TopbarSessionLineSchema, { text: "session abc" }), tc);
+    const name = heading.querySelector<HTMLElement>(".topbar-workspace-name")!;
+    return { host, tc, name };
+  }
+
+  it("draws the name as plain text, not as a link", () => {
+    const { name } = drawn();
+    expect([name.textContent, name.querySelector("a")]).toEqual(["fix-reconnect", null]);
   });
 
-  it("names the label and the url in the tooltip, beneath the whole name", () => {
-    expect(drawTopbarWorkspaceName(linked(), topbarContext().tc).title).toBe(`fix-reconnect\nThe pull request\n${URL}`);
+  it("drops a menu of the one row on a click, instead of opening the link", () => {
+    const { host, name } = drawn();
+    click(name);
+    const anchors = [...openPanel(host)!.querySelectorAll("a[data-external-link]")];
+    expect(anchors.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Fix the reconnect backoff", URL]]);
+  });
+
+  it("opens the url through OpenExternal only when the row is picked", async () => {
+    const { ctx, opened, first } = recordingContext();
+    const { host, name } = drawn(ctx);
+    click(name);
+    expect(opened).toEqual([]);
+    click(openPanel(host)!.querySelector("a")!);
+    await first;
+    expect(opened.map((req) => req.url)).toEqual([URL]);
   });
 
   it("draws a name with no links as plain text", () => {
     expect(drawTopbarWorkspaceName(workspaceName("t"), topbarContext().tc).querySelector("a")).toBeNull();
   });
 
-  it("keeps the name's prefix before its link", () => {
+  it("keeps the name's prefix before its text", () => {
     const u = linked();
     u.prefix = create(TopbarWorkspaceNameSchema, { prefix: { priority: { level: { case: "p2", value: {} } } } }).prefix;
     const line = drawTopbarWorkspaceName(u, topbarContext().tc);
-    expect([line.firstElementChild?.querySelector("[data-priority='p2']") !== null, line.lastElementChild?.tagName]).toEqual([true, "A"]);
-  });
-
-  it("opens the url through OpenExternal when clicked", async () => {
-    const { ctx, opened, first } = recordingContext();
-    const name = drawTopbarWorkspaceName(linked(), topbarContext(ctx).tc);
-    document.body.replaceChildren(name);
-    click(name.querySelector("a")!);
-    await first;
-    expect(opened.map((req) => req.url)).toEqual([URL]);
+    expect([line.firstElementChild?.querySelector("[data-priority='p2']") !== null, line.lastChild?.textContent]).toEqual([true, "fix-reconnect"]);
   });
 
   it("does not also open the heading's session line", () => {
-    const { host, tc } = topbarContext();
-    const heading = drawTopbarHeading(create(TopbarTitleSchema, { text: "t" }), linked(), tc);
-    host.append(heading);
-    bindHeadingSessionReveal(heading, create(TopbarSessionLineSchema, { text: "session abc" }), tc);
-    click(heading.querySelector("a")!);
-    expect(openPanel(host)).toBeNull();
+    const { host, name } = drawn();
+    click(name);
+    expect(openPanel(host)?.textContent).not.toContain("session abc");
   });
 
   it("is underlined and keeps the name's own color and face", () => {
@@ -551,7 +562,7 @@ describe("drawTopbarWorkspaceName with one shown link", () => {
     try {
       const heading = drawTopbarHeading(create(TopbarTitleSchema, { text: "t" }), linked(), topbarContext().tc);
       document.body.replaceChildren(heading);
-      expect(paint(heading.querySelector("a")!)).toEqual({ ...plainNamePaint(), textDecoration: "underline" });
+      expect(paint(heading.querySelector(".topbar-workspace-name")!)).toEqual({ ...plainNamePaint(), textDecoration: "underline" });
     } finally {
       teardown();
     }

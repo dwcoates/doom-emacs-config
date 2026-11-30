@@ -60,13 +60,13 @@ func (s *Store) LinkedPullRequests(ctx context.Context) ([]PullRequestKey, error
 	return out, err
 }
 
-// RecordPullRequestState records that a read of PR made AT found it STATE,
-// and answers every open workspace with a link naming PR when the state is
-// new or changed, so each one's menu is drawn again; none when the state
-// stands as it was. An invalid key or state is a caller's defect.
-func (s *Store) RecordPullRequestState(ctx context.Context, pr PullRequestKey, state PullRequestState, at time.Time) ([]WorkspaceID, error) {
+// RecordPullRequestState records that a read of PR made AT found it STATE
+// and titled TITLE, and answers every open workspace with a link naming PR
+// when the state or the title is new or changed, so each one's menu is drawn
+// again; none when both stand as they were. An invalid key or state is a caller's defect.
+func (s *Store) RecordPullRequestState(ctx context.Context, pr PullRequestKey, state PullRequestState, title string, at time.Time) ([]WorkspaceID, error) {
 	const op = "watcher.store.record_pull_request_state"
-	fields := dlog.Context{"pull_request": pr.String(), "state": string(state)}
+	fields := dlog.Context{"pull_request": pr.String(), "state": string(state), "title": title}
 	if !pr.Valid() || !state.Valid() {
 		err := fmt.Errorf("watcherstore: record the state %q of pull request %s", state, pr)
 		s.log.Error(op, "refused a pull request state its caller should never have recorded", dlog.WithCause(fields, err))
@@ -74,19 +74,19 @@ func (s *Store) RecordPullRequestState(ctx context.Context, pr PullRequestKey, s
 	}
 	var changed []WorkspaceID
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		var was string
-		err := tx.QueryRowContext(ctx, `SELECT state FROM pull_request_states WHERE owner = ? AND repo = ? AND number = ?`,
-			pr.Owner, pr.Repo, pr.Number).Scan(&was)
+		var was, wasTitle string
+		err := tx.QueryRowContext(ctx, `SELECT state, title FROM pull_request_states WHERE owner = ? AND repo = ? AND number = ?`,
+			pr.Owner, pr.Repo, pr.Number).Scan(&was, &wasTitle)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO pull_request_states (owner, repo, number, state, read_at) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT(owner, repo, number) DO UPDATE SET state = excluded.state, read_at = excluded.read_at`,
-			pr.Owner, pr.Repo, pr.Number, string(state), sqlrows.Nanos(at)); err != nil {
+			`INSERT INTO pull_request_states (owner, repo, number, state, read_at, title) VALUES (?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(owner, repo, number) DO UPDATE SET state = excluded.state, read_at = excluded.read_at, title = excluded.title`,
+			pr.Owner, pr.Repo, pr.Number, string(state), sqlrows.Nanos(at), title); err != nil {
 			return err
 		}
-		if was == string(state) {
+		if was == string(state) && wasTitle == title {
 			return nil
 		}
 		changed, err = sqlrows.ListRows(ctx, tx, `SELECT DISTINCT l.workspace_id FROM daemon.workspace_links AS l

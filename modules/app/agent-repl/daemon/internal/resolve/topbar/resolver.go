@@ -362,16 +362,13 @@ func childMenu(children []ClosedChild) *frontendv1.TopbarTitleChildMenu {
 }
 
 // nameLinks resolves what a click on the workspace's name opens: nothing with
-// no shown link, the link itself with one, and the menu of all of them, in the
-// order given, with two or more. The name is always drawn, so a workspace
-// with no summary still opens its links.
+// no shown link, and the menu of all of them, in the order given, with one or
+// more. A lone link still drops its menu, so the click never opens a link the
+// reader has not seen. The name is always drawn, so a workspace with no
+// summary still opens its links.
 func nameLinks(links []Link) *frontendv1.TopbarWorkspaceNameLinks {
-	switch len(links) {
-	case 0:
+	if len(links) == 0 {
 		return nil
-	case 1:
-		return &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Single{
-			Single: &frontendv1.TopbarWorkspaceNameLink{Label: links[0].Label, Url: links[0].URL}}}
 	}
 	// Owned links first, each group keeping the order given.
 	ordered := slices.Clone(links)
@@ -387,10 +384,20 @@ func nameLinks(links []Link) *frontendv1.TopbarWorkspaceNameLinks {
 	})
 	items := make([]*frontendv1.TopbarWorkspaceNameLinkMenuItem, len(ordered))
 	for i, link := range ordered {
-		items[i] = &frontendv1.TopbarWorkspaceNameLinkMenuItem{Label: link.Label, Url: link.URL, Owned: link.Owned, Icon: linkIcon(link.URL), Badge: linkBadge(link.State), Subscribed: link.Subscribed}
+		items[i] = &frontendv1.TopbarWorkspaceNameLinkMenuItem{Label: linkText(link), Url: link.URL, Owned: link.Owned, Icon: linkIcon(link.URL), Badge: linkBadge(link.State), Subscribed: link.Subscribed}
 	}
 	return &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Menu{
 		Menu: &frontendv1.TopbarWorkspaceNameLinkMenu{Items: items}}}
+}
+
+// linkText is a menu row's text: the pull request's own title once the
+// watcher has read it, never the agent's label for it, and the agent's label
+// for every other link, and for a pull request not yet read.
+func linkText(link Link) string {
+	if link.Title != "" {
+		return link.Title
+	}
+	return link.Label
 }
 
 // sessionLine composes the identity line: which vendor session, which account
