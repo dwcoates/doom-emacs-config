@@ -582,7 +582,179 @@ describe("the refused-open convention", () => {
     // the recovery lossless.
     expect(reopened[1]).toBeDefined();
   });
+
+  it("records a refused token with no unasked end before it at WARN", async () => {
+    // Arrange. The store refuses the fresh token of the tail's own open.
+    const reader = readerOver({
+      openAgentSession: async () => opened(floorPage([]), WATCH),
+      watchAgentSession: refusedOnce(() => standingWatch([])),
+    });
+    const session = await reader.openAgentPage(BOOK, REPAINT);
+    const before = logSinkMark();
+
+    // Act.
+    await Promise.race([
+      session.tail[Symbol.asyncIterator]().next(),
+      hangGuard(),
+    ]);
+    session.close();
+
+    // Assert.
+    expect(logRecordsSince(before)).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message:
+          "the store refused the watch token; re-opening the book from the last served pointer",
+      }),
+    );
+  });
+
+  it("records a refused token on a book re-opened across the store's restart at INFO, not WARN", async () => {
+    // Arrange. The store's restart ends the watch unasked; the re-open lands
+    // on the old process just before it exits, and the new one refuses that
+    // re-open's token.
+    const restart = acrossARestart(() => standingWatch([]));
+    const reader = readerOver(restart.client);
+    const session = await reader.openAgentPage(BOOK, REPAINT);
+    const before = logSinkMark();
+
+    // Act.
+    await Promise.race([
+      session.tail[Symbol.asyncIterator]().next(),
+      hangGuard(),
+    ]);
+    session.close();
+
+    // Assert.
+    const records = logRecordsSince(before);
+    expect(records).toContainEqual(
+      expect.objectContaining({
+        level: "info",
+        message:
+          "the store refused the token of a book re-opened across its restart; re-opening the book again from the last served pointer",
+        context: containing({ attempt: 1, budget: 3 }),
+      }),
+    );
+    expect(records.filter((record) => record.level === "warn")).toEqual([]);
+  });
+
+  it("re-opens again from the last served pointer after a refusal across the store's restart, serving each line once", async () => {
+    // Arrange. Every open carries the book so far; the last watch serves the
+    // line written after it.
+    const restart = acrossARestart(() =>
+      standingWatch([
+        create(storev1.WatchAgentSessionResponseSchema, {
+          frame: { case: "line", value: storedLine("3", "unit-c") },
+        }),
+      ]),
+    );
+    const reader = readerOver(restart.client);
+    const session = await reader.openAgentPage(BOOK, REPAINT);
+    const iterator = session.tail[Symbol.asyncIterator]();
+
+    // Act.
+    const first = await iterator.next();
+    const second = await iterator.next();
+    session.close();
+
+    // Assert.
+    expect([
+      unitOf(entryOf(first.value as AgentTailFrame)),
+      unitOf(entryOf(second.value as AgentTailFrame)),
+    ]).toEqual(["unit-b", "unit-c"]);
+    // The opening open, the re-open after the unasked end, and the re-open
+    // after the refusal, each of the latter two from the last served pointer.
+    expect(restart.marks).toEqual([undefined, "1", "1"]);
+  });
+
+  it("does not spend the unasked-end budget on a refusal", async () => {
+    // Arrange. Three unasked ends, each followed by a refused re-open: the
+    // budget admits three ends, so the tail stands only if no refusal counted.
+    let watches = 0;
+    const reader = readerOver({
+      openAgentSession: async () => opened(floorPage([]), WATCH),
+      watchAgentSession: () => {
+        watches += 1;
+        if (watches <= 6) {
+          return watches % 2 === 1
+            ? { async *[Symbol.asyncIterator]() {} }
+            : {
+                async *[Symbol.asyncIterator]() {
+                  throw new ConnectError("unknown token", Code.NotFound);
+                },
+              };
+        }
+        return standingWatch([
+          create(storev1.WatchAgentSessionResponseSchema, {
+            frame: { case: "line", value: storedLine("1", "unit-a") },
+          }),
+        ]);
+      },
+    });
+    const session = await reader.openAgentPage(BOOK, REPAINT);
+
+    // Act.
+    const next = await session.tail[Symbol.asyncIterator]().next();
+    session.close();
+
+    // Assert.
+    expect(unitOf(entryOf(next.value as AgentTailFrame))).toBe("unit-a");
+  });
 });
+
+/**
+ * A store client whose restart lands between a re-open and its watch.
+ *
+ * The opening open serves `unit-a` at pointer 1, and its watch ends unasked
+ * (the old process shutting down). The re-open, on the old process in the
+ * instant before it exits, serves the book unchanged under a second token,
+ * which the new process refuses. The re-open after the refusal serves `unit-b`
+ * at pointer 2, written meanwhile, and its watch is `then`'s. `marks` records
+ * each open's `known_through`.
+ */
+function acrossARestart(
+  then: () => AsyncIterable<storev1.WatchAgentSessionResponse>,
+): { client: Partial<StoreClient>; marks: (string | undefined)[] } {
+  const marks: (string | undefined)[] = [];
+  const pages = [
+    opened(floorPage([storedLine("1", "unit-a")]), WATCH),
+    opened(floorPage([storedLine("1", "unit-a")]), WATCH_2),
+    opened(
+      floorPage([storedLine("2", "unit-b"), storedLine("1", "unit-a")]),
+      WATCH_3,
+    ),
+  ];
+  return {
+    marks,
+    client: {
+      openAgentSession: async (request) => {
+        marks.push(
+          request.opening.case === "knownThrough"
+            ? request.opening.value.value
+            : undefined,
+        );
+        const page = pages[marks.length - 1];
+        if (page === undefined)
+          throw new Error(`an unexpected open, the ${String(marks.length)}th`);
+        return page;
+      },
+      watchAgentSession: (request) => {
+        switch (request.watch?.value) {
+          case WATCH.value:
+            return { async *[Symbol.asyncIterator]() {} };
+          case WATCH_2.value:
+            return {
+              async *[Symbol.asyncIterator]() {
+                throw new ConnectError("unknown token", Code.NotFound);
+              },
+            };
+          default:
+            return then();
+        }
+      },
+    },
+  };
+}
 
 describe("readAgentPage", () => {
   it("walks older entries from a served pointer", async () => {
@@ -2199,6 +2371,9 @@ function olderPage(
 
 /** The second watch token, so a re-open can be told apart from the first open. */
 const WATCH_2 = create(storev1.AgentSessionTokenSchema, { value: "watch-2" });
+
+/** The third watch token, for a tail re-opened twice. */
+const WATCH_3 = create(storev1.AgentSessionTokenSchema, { value: "watch-3" });
 
 /** A watch that refuses its token once, then behaves as `then` says. */
 function refusedOnce(

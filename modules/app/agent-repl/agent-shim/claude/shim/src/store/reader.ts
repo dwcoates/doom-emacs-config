@@ -891,12 +891,33 @@ export function createReader(options: ReaderOptions): Reader {
             // THE REFUSED-OPEN CONVENTION: an unknown token means the store
             // forgot the session (a restart, a consumed token). Re-open from
             // the last pointer actually served — the only thing that makes
-            // the recovery lossless — and carry on.
-            // warn: a defect because the store invalidated a live watch token and forced a reopen.
-            LOGGER.warn(
-              { agent: agent.value, served_through: servedThrough?.value },
-              "the store refused the watch token; re-opening the book from the last served pointer",
-            );
+            // the recovery lossless — and carry on. A refusal does not spend
+            // the unasked-end budget: the re-open below is bounded by the
+            // read half's own retry schedule.
+            if (barrenEnds > 0) {
+              // info: this tail is already inside the recovery from an
+              // unasked end, the store's restart. The book was re-opened on
+              // the store's old process in the instant before it exited, and
+              // the new process, which never minted that token, refused it:
+              // the same restart, ending between the re-open and its watch.
+              LOGGER.info(
+                {
+                  agent: agent.value,
+                  served_through: servedThrough?.value,
+                  attempt: barrenEnds,
+                  budget: UNASKED_END_BUDGET,
+                },
+                "the store refused the token of a book re-opened across its restart; re-opening the book again from the last served pointer",
+              );
+            } else {
+              // No unasked end came before this refusal, so no restart of the
+              // store explains it.
+              // warn: a defect because the store refused a fresh token it minted for this tail's own open and forced a re-open.
+              LOGGER.warn(
+                { agent: agent.value, served_through: servedThrough?.value },
+                "the store refused the watch token; re-opening the book from the last served pointer",
+              );
+            }
           } else {
             // AN END NOBODY ASKED FOR TAKES THE SAME RECOVERY, AND SAYS SO.
             // Nothing on this side stopped the tail — `stopped` is false — so
