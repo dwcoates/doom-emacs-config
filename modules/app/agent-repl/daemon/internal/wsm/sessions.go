@@ -199,8 +199,9 @@ func bindSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 // putSessionTx is the one session upsert, inside the caller's transaction:
 // PutSession's whole write and BindSession's first step.
 func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
-	var kind sql.NullString
-	err := tx.QueryRowContext(ctx, `SELECT terminal_kind FROM sessions WHERE workspace_id = ?`, sess.Workspace).Scan(&kind)
+	var kind, storedDetail sql.NullString
+	var storedAt sql.NullInt64
+	err := tx.QueryRowContext(ctx, `SELECT terminal_kind, terminal_detail, terminal_at FROM sessions WHERE workspace_id = ?`, sess.Workspace).Scan(&kind, &storedDetail, &storedAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
@@ -216,7 +217,12 @@ func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 		user           any
 	)
 	if sess.Terminal != nil {
-		if sess.Terminal.Kind == TerminalParked {
+		// A park the stored row already holds, carried back unchanged by a write
+		// that re-reads the session (a bind over the stop that parked it), is no
+		// new park: only ParkSession records one.
+		carriedPark := kind.Valid && kind.String == TerminalParked && storedAt.Valid &&
+			storedAt.Int64 == sqlrows.Nanos(sess.Terminal.At) && storedDetail.String == sess.Terminal.Detail
+		if sess.Terminal.Kind == TerminalParked && !carriedPark {
 			return fmt.Errorf("wsm: workspace %s: %w", sess.Workspace, ErrParkOutsideParkSession)
 		}
 		tKind, tDetail, tAt = sess.Terminal.Kind, sess.Terminal.Detail, sqlrows.Nanos(sess.Terminal.At)

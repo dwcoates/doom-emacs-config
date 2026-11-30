@@ -1048,6 +1048,51 @@ func TestSetSessionTerminalRefusesAParkAndLogsIt(t *testing.T) {
 	}
 }
 
+func TestBindSessionOverAParkedSessionKeepsThePark(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	if err := s.ParkSession(context.Background(), ws.ID, "rebind", instant); err != nil {
+		t.Fatalf("ParkSession: %v", err)
+	}
+	parked, _, _ := s.Session(context.Background(), ws.ID)
+	parked.VendorSessionID = "chosen"
+
+	// Act
+	err := s.BindSession(context.Background(), parked, nil)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("BindSession = %v, want a carried park to bind", err)
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.VendorSessionID != "chosen" || !got.Parked() {
+		t.Fatalf("session = %+v, want the chosen conversation and the park kept", got)
+	}
+}
+
+func TestBindSessionRefusesAParkDifferentFromTheStoredOne(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testLinkedWorktree(t, s)
+	putLiveSession(t, s, ws)
+	live, _, _ := s.Session(context.Background(), ws.ID)
+	live.Terminal = &SessionTerminal{Kind: TerminalParked, At: instant}
+
+	// Act
+	err := s.BindSession(context.Background(), live, nil)
+
+	// Assert
+	if !errors.Is(err, ErrParkOutsideParkSession) {
+		t.Fatalf("BindSession = %v, want ErrParkOutsideParkSession", err)
+	}
+	got, _, _ := s.Session(context.Background(), ws.ID)
+	if got.Parked() {
+		t.Fatalf("session = %+v, want no park written", got)
+	}
+}
+
 func TestPutSessionRefusesAParkedRecord(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
