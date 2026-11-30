@@ -14,6 +14,7 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/headless"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/textline"
@@ -142,6 +143,14 @@ func TestLinkVerbsRefuse(t *testing.T) {
 			act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
 				return v.ShowLinks(context.Background(), "w1", []string{"a", "b", "c", "d", "e", "f"})
 			}, arm: ArmTooManyShown, wantFields: map[string]any{"named": uint32(6), "limit": uint32(5)}},
+		{name: "relabeling to a label the menu does not draw",
+			act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
+				return v.RelabelLinks(context.Background(), "w1", []wsm.LinkLabel{{URL: docLink.URL, Label: "Doc"}})
+			}, arm: ArmInvalidLabel, wantFields: map[string]any{"label": "Doc"}},
+		{name: "relabeling a link the workspace does not hold",
+			act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
+				return v.RelabelLinks(context.Background(), "w1", []wsm.LinkLabel{{URL: "https://example.com/absent", Label: "The absent doc"}})
+			}, arm: ArmUnknownLink, wantFields: map[string]any{"url": "https://example.com/absent"}},
 		{name: "a workspace that is not registered",
 			act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
 				return v.SetLink(context.Background(), "absent", docLink.URL, docLink.Label, false, "")
@@ -843,21 +852,32 @@ func TestRepublishLinksCarriesEachPullRequestsState(t *testing.T) {
 	}
 }
 
-func TestAddResponseLinksStoresReferencesAndRepublishes(t *testing.T) {
-	// Arrange.
+// titlingFixture is a fixture whose workspace w1 holds HELD and whose
+// link titling call answers ANSWERS in turn.
+func titlingFixture(t *testing.T, held []wsm.WorkspaceLink, answers ...headlessAnswer) *fixture {
+	t.Helper()
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	f.db.links = map[ids.WorkspaceID][]wsm.WorkspaceLink{"w1": {{URL: docLink.URL, Label: "mine a", Owned: true, Shown: true}}}
+	f.db.links = map[ids.WorkspaceID][]wsm.WorkspaceLink{"w1": held}
+	f.headless.answers = answers
+	return f
+}
+
+func TestAddResponseLinksStoresEachNewLinkUnderItsModelTitle(t *testing.T) {
+	// Arrange: link 1 is held, link 2 is new.
+	f := titlingFixture(t, []wsm.WorkspaceLink{{URL: docLink.URL, Label: "mine a", Owned: true, Shown: true}},
+		headlessAnswer{text: "2: Discussing determinism of Game Review"})
 
 	// Act.
-	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{docLink.URL, "https://example.com/new"})
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{docLink.URL, "https://example.com/new"}, "the response text")
 
-	// Assert: the held link is untouched, the new one is a reference, and the title is told.
+	// Assert: the held link is untouched, the new one is a reference under
+	// its title, and the title is told.
 	if err != nil {
 		t.Fatalf("AddResponseLinks: %v", err)
 	}
 	want := []wsm.WorkspaceLink{
-		{URL: "https://example.com/new", Label: "Response link example.com", Shown: true},
+		{URL: "https://example.com/new", Label: "Discussing determinism of Game Review", Shown: true},
 		{URL: docLink.URL, Label: "mine a", Owned: true, Shown: true},
 	}
 	if got := f.db.links["w1"]; !reflect.DeepEqual(got, want) {
@@ -868,39 +888,210 @@ func TestAddResponseLinksStoresReferencesAndRepublishes(t *testing.T) {
 	}
 }
 
-func TestAddResponseLinksPublishesNothingWhenAllAreHeld(t *testing.T) {
+func TestAddResponseLinksAsksHaikuWithTheResponseAndEveryLink(t *testing.T) {
 	// Arrange.
-	f := newFixture(t)
-	f.workspace("w1", t.TempDir())
-	f.db.links = map[ids.WorkspaceID][]wsm.WorkspaceLink{"w1": {docLink}}
+	f := titlingFixture(t, []wsm.WorkspaceLink{docLink}, headlessAnswer{text: "2: Discussing determinism of Game Review"})
 
 	// Act.
-	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{docLink.URL})
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://example.com/new"}, "we discussed determinism")
 
 	// Assert.
-	if err != nil || len(f.topbarLinks) != 0 {
-		t.Fatalf("AddResponseLinks = %v with %d publications, want nil and none", err, len(f.topbarLinks))
+	if err != nil || len(f.headless.calls) != 1 {
+		t.Fatalf("AddResponseLinks = %v after %d calls, want one call", err, len(f.headless.calls))
+	}
+	call := f.headless.calls[0]
+	wantLines := []string{"LINK 1 HELD " + docLink.URL + " LABEL " + docLink.Label, "LINK 2 NEW https://example.com/new", "we discussed determinism"}
+	for _, line := range wantLines {
+		if !strings.Contains(call.Prompt, line) {
+			t.Errorf("prompt %q lacks %q", call.Prompt, line)
+		}
+	}
+	if call.Site != LinkTitlesSite || call.Model != headless.ModelHaiku || call.Kind != headless.KindInference || call.Timeout != LinkTitlesTimeout {
+		t.Errorf("request = %+v, want Haiku inference at %s bounded by %v", call, LinkTitlesSite, LinkTitlesTimeout)
+	}
+}
+
+func TestAddResponseLinksRetitlesAHeldLinkToTellItApart(t *testing.T) {
+	// Arrange.
+	held := wsm.WorkspaceLink{URL: "https://w.slack.com/archives/C1/p1", Label: "Discussing determinism of Game Review", Shown: true}
+	f := titlingFixture(t, []wsm.WorkspaceLink{held},
+		headlessAnswer{text: "1: Discussing determinism of Game Review with Marcos\n2: Discussing determinism of Game Review with Dmitry"})
+
+	// Act.
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://w.slack.com/archives/C1/p2"}, "Dmitry weighed in too")
+
+	// Assert.
+	want := []wsm.WorkspaceLink{
+		{URL: "https://w.slack.com/archives/C1/p2", Label: "Discussing determinism of Game Review with Dmitry", Shown: true},
+		{URL: held.URL, Label: "Discussing determinism of Game Review with Marcos", Shown: true},
+	}
+	if got := f.db.links["w1"]; err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("links = %+v, %v; want %+v", got, err, want)
+	}
+	r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opAddResponseLinks})
+	if !ok || !reflect.DeepEqual(r.Context["retitled"], []string{held.URL}) {
+		t.Errorf("record = %+v, want an INFO naming the retitled link", r)
+	}
+}
+
+func TestAddResponseLinksRetriesAnInvalidAnswerOnce(t *testing.T) {
+	// Arrange: the first answer leaves the new link untitled.
+	f := titlingFixture(t, nil, headlessAnswer{text: "nonsense"}, headlessAnswer{text: "1: The Game Review design doc"})
+
+	// Act.
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://example.com/new"}, "the response")
+
+	// Assert.
+	if err != nil || len(f.headless.calls) != 2 {
+		t.Fatalf("AddResponseLinks = %v after %d calls, want success on the second", err, len(f.headless.calls))
+	}
+	if got := f.db.links["w1"]; len(got) != 1 || got[0].Label != "The Game Review design doc" {
+		t.Errorf("links = %+v, want the retry's title", got)
+	}
+}
+
+func TestAddResponseLinksStoresNothingWhenTheTitlingCallFails(t *testing.T) {
+	tests := []struct {
+		name      string
+		answers   []headlessAnswer
+		noRunner  bool
+		wantCause string
+	}{
+		{name: "every answer is invalid", answers: []headlessAnswer{{text: "1: Doc"}}, wantCause: headless.CauseInvalidAnswer},
+		{name: "the call never answers", answers: []headlessAnswer{{err: errFake}}, wantCause: headless.CauseOf(errFake)},
+		{name: "no headless runner", noRunner: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := titlingFixture(t, nil, tt.answers...)
+			if tt.noRunner {
+				f.verbs.(*verbs).deps.Headless = nil
+			}
+
+			// Act.
+			err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://example.com/new"}, "the response")
+
+			// Assert: the failure surfaces, is recorded once at ERROR, and
+			// nothing is stored or published.
+			if err == nil {
+				t.Fatal("AddResponseLinks = nil, want the titling failure")
+			}
+			if len(f.db.links["w1"]) != 0 || len(f.topbarLinks) != 0 {
+				t.Errorf("links = %+v and published %+v, want nothing", f.db.links["w1"], f.topbarLinks)
+			}
+			r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opLinkTitles})
+			if !ok || !reflect.DeepEqual(r.Context["urls"], []string{"https://example.com/new"}) || (tt.wantCause != "" && r.Context["cause"] != tt.wantCause) {
+				t.Errorf("record = %+v, want an ERROR %s naming the urls and the cause %q", r, opLinkTitles, tt.wantCause)
+			}
+		})
+	}
+}
+
+func TestAddResponseLinksPublishesNothingWhenAllAreHeld(t *testing.T) {
+	// Arrange.
+	f := titlingFixture(t, []wsm.WorkspaceLink{docLink})
+
+	// Act.
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{docLink.URL}, "the response")
+
+	// Assert: no titling call is made for links already held.
+	if err != nil || len(f.topbarLinks) != 0 || len(f.headless.calls) != 0 {
+		t.Fatalf("AddResponseLinks = %v with %d publications and %d calls, want nil, none and none", err, len(f.topbarLinks), len(f.headless.calls))
 	}
 }
 
 func TestAddResponseLinksFailsLoudlyWhenTheStoreWillNotWrite(t *testing.T) {
 	// Arrange.
-	f := newFixture(t)
-	f.workspace("w1", t.TempDir())
+	f := titlingFixture(t, nil, headlessAnswer{text: "1: The Game Review design doc"})
 	f.db.linksErr = errors.New("disk full")
 
 	// Act.
-	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{docLink.URL})
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://example.com/new"}, "the response")
 
 	// Assert.
 	if !errors.Is(err, f.db.linksErr) {
 		t.Fatalf("AddResponseLinks = %v, want the store's error", err)
 	}
 	r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opAddResponseLinks})
-	if !ok || r.Context["url"] != docLink.URL || r.Context["cause"] == nil {
-		t.Errorf("record = %+v, want an ERROR %s naming the url and the cause", r, opAddResponseLinks)
+	if !ok || r.Context["adds"] == nil || r.Context["cause"] == nil {
+		t.Errorf("record = %+v, want an ERROR %s naming the adds and the cause", r, opAddResponseLinks)
 	}
 	if len(f.topbarLinks) != 0 {
 		t.Errorf("topbar links = %+v, want none", f.topbarLinks)
+	}
+}
+
+func TestAddResponseLinksFailsLoudlyWhenTheLinksCannotBeRead(t *testing.T) {
+	// Arrange.
+	f := titlingFixture(t, nil)
+	f.db.linksReadErr = errFake
+
+	// Act.
+	err := f.verbs.AddResponseLinks(context.Background(), "w1", []string{"https://example.com/new"}, "the response")
+
+	// Assert.
+	if !errors.Is(err, errFake) || len(f.headless.calls) != 0 {
+		t.Fatalf("AddResponseLinks = %v after %d calls, want the read failure and no call", err, len(f.headless.calls))
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opAddResponseLinks}); !ok {
+		t.Errorf("records = %+v, want an ERROR %s", f.log.logger.Records(), opAddResponseLinks)
+	}
+}
+
+func TestRelabelLinksRelabelsTogetherAndRepublishes(t *testing.T) {
+	// Arrange.
+	other := wsm.WorkspaceLink{URL: "https://example.com/other", Label: "The other doc", Shown: true}
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.db.links = map[ids.WorkspaceID][]wsm.WorkspaceLink{"w1": {docLink, other}}
+	labels := []wsm.LinkLabel{{URL: docLink.URL, Label: "Design doc for Marcos"}, {URL: other.URL, Label: "Design doc for Dmitry"}}
+
+	// Act.
+	got, err := f.verbs.RelabelLinks(context.Background(), "w1", labels)
+
+	// Assert.
+	if err != nil || len(got) != 2 || got[0].Label != "Design doc for Marcos" || got[1].Label != "Design doc for Dmitry" {
+		t.Fatalf("RelabelLinks = %+v, %v; want both relabeled", got, err)
+	}
+	if !reflect.DeepEqual(f.db.relabels, [][]wsm.LinkLabel{labels}) || len(f.topbarLinks) != 1 {
+		t.Errorf("relabels = %+v, publications %d; want the one write and one publication", f.db.relabels, len(f.topbarLinks))
+	}
+}
+
+func TestLinkVerbsRefuseADuplicateLabel(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(v Verbs) ([]wsm.WorkspaceLink, error)
+	}{
+		{name: "a set", act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
+			return v.SetLink(context.Background(), "w1", "https://example.com/x", "The design doc", false, "")
+		}},
+		{name: "a relabel", act: func(v Verbs) ([]wsm.WorkspaceLink, error) {
+			return v.RelabelLinks(context.Background(), "w1", []wsm.LinkLabel{{URL: "https://example.com/x", Label: "The design doc"}})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.db.linksErr = &wsm.DuplicateLabelError{URL: "https://example.com/x", Label: "The design doc", OtherURL: docLink.URL}
+
+			// Act.
+			got, err := tt.act(f.verbs)
+
+			// Assert.
+			refusal := asRefusal(t, err, ArmDuplicateLabel)
+			want := map[string]any{"url": "https://example.com/x", "label": "The design doc", "other_url": docLink.URL}
+			for name, v := range want {
+				if refusal.Fields[name] != v {
+					t.Errorf("refusal field %s = %v, want %v", name, refusal.Fields[name], v)
+				}
+			}
+			if got != nil || len(f.topbarLinks) != 0 {
+				t.Errorf("answered %+v and published %+v, want nothing", got, f.topbarLinks)
+			}
+		})
 	}
 }

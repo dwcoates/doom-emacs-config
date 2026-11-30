@@ -1807,6 +1807,25 @@ func validateChangeWorkspaceLinksRequest(req *agentreplv1.ChangeWorkspaceLinksRe
 		return nil
 	case *agentreplv1.ChangeWorkspaceLinksRequest_Clear:
 		return nil
+	case *agentreplv1.ChangeWorkspaceLinksRequest_Relabel:
+		labels := change.Relabel.GetLabels()
+		if len(labels) == 0 {
+			return invalid("relabel.labels", "a relabel names at least one link")
+		}
+		seen := make(map[string]bool, len(labels))
+		for _, l := range labels {
+			if strings.TrimSpace(l.GetUrl()) == "" {
+				return invalid("relabel.labels.url", "a relabel names each link's url")
+			}
+			if strings.TrimSpace(l.GetLabel()) == "" {
+				return invalid("relabel.labels.label", "a relabel names each link's label")
+			}
+			if seen[l.GetUrl()] {
+				return invalid("relabel.labels", "a relabel names each url once")
+			}
+			seen[l.GetUrl()] = true
+		}
+		return nil
 	}
 	return invalid("change", "a change arm (set, remove, show or clear) is required")
 }

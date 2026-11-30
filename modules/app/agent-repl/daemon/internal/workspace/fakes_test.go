@@ -340,6 +340,8 @@ type fakeDB struct {
 	linksReadErr error
 	// linkSets is every link set the verbs wrote, in order.
 	linkSets []wsm.LinkSet
+	// relabels records every RelabelWorkspaceLinks call's labels, in order.
+	relabels [][]wsm.LinkLabel
 	// subscribers answers WorkspaceSubscribers, and subscribersErr fails it.
 	subscribers    map[ids.WorkspaceID][]wsm.WorkspaceSubscription
 	subscribersErr error
@@ -1050,22 +1052,62 @@ func (d *fakeDB) SetWorkspaceLink(_ context.Context, id ids.WorkspaceID, set wsm
 	return slices.Clone(d.links[id]), nil
 }
 
-// AddWorkspaceLinkIfAbsent stores a reference at the front, shown while fewer
-// than wsm.ShownLinkLimit are, only when the workspace holds none to the url;
-// linksErr fails it.
-func (d *fakeDB) AddWorkspaceLinkIfAbsent(_ context.Context, id ids.WorkspaceID, url, label string, pr *wsm.PullRequestKey) (bool, error) {
+// RelabelWorkspaceLinks relabels each named link in place, answering
+// *wsm.UnknownLinkError for one the workspace does not hold, and records the
+// labels it was given; linksErr fails it. The store's duplicate refusal is the
+// store's own tests' (wsm), never modeled here.
+func (d *fakeDB) RelabelWorkspaceLinks(_ context.Context, id ids.WorkspaceID, labels []wsm.LinkLabel) ([]wsm.WorkspaceLink, error) {
 	if d.linksErr != nil {
-		return false, d.linksErr
+		return nil, d.linksErr
 	}
-	links := d.links[id]
-	if slices.ContainsFunc(links, func(l wsm.WorkspaceLink) bool { return l.URL == url }) {
-		return false, nil
+	d.relabels = append(d.relabels, labels)
+	links := slices.Clone(d.links[id])
+	for _, l := range labels {
+		i := slices.IndexFunc(links, func(held wsm.WorkspaceLink) bool { return held.URL == l.URL })
+		if i < 0 {
+			return nil, &wsm.UnknownLinkError{URL: l.URL}
+		}
+		links[i].Label = l.Label
+	}
+	d.links[id] = links
+	return slices.Clone(links), nil
+}
+
+// TitleWorkspaceLinks stores each add at the front, shown while fewer than
+// wsm.ShownLinkLimit are, only when the workspace holds none to its url, and
+// retitles each held link still carrying its From label; linksErr fails it.
+func (d *fakeDB) TitleWorkspaceLinks(_ context.Context, id ids.WorkspaceID, adds []wsm.LinkAdd, retitles []wsm.LinkRetitle) (wsm.Titled, error) {
+	if d.linksErr != nil {
+		return wsm.Titled{}, d.linksErr
 	}
 	if d.links == nil {
 		d.links = map[ids.WorkspaceID][]wsm.WorkspaceLink{}
 	}
-	d.links[id] = append([]wsm.WorkspaceLink{{URL: url, Label: label, PullRequest: pr, Shown: len(links) < wsm.ShownLinkLimit}}, links...)
-	return true, nil
+	var out wsm.Titled
+	for _, a := range adds {
+		links := d.links[id]
+		if slices.ContainsFunc(links, func(l wsm.WorkspaceLink) bool { return l.URL == a.URL }) {
+			continue
+		}
+		shown := 0
+		for _, l := range links {
+			if l.Shown {
+				shown++
+			}
+		}
+		d.links[id] = append([]wsm.WorkspaceLink{{URL: a.URL, Label: a.Label, PullRequest: a.PullRequest, Shown: shown < wsm.ShownLinkLimit}}, links...)
+		out.Added = append(out.Added, a.URL)
+	}
+	for _, r := range retitles {
+		i := slices.IndexFunc(d.links[id], func(l wsm.WorkspaceLink) bool { return l.URL == r.URL && l.Label == r.From })
+		if i < 0 {
+			out.Kept = append(out.Kept, r.URL)
+			continue
+		}
+		d.links[id][i].Label = r.Label
+		out.Retitled = append(out.Retitled, r.URL)
+	}
+	return out, nil
 }
 
 // RemoveWorkspaceLink removes a stored link, answering *wsm.UnknownLinkError
@@ -4416,6 +4458,10 @@ func newFixture(t *testing.T) *fixture {
 	f.briefs[BriefWorkspaceNameShorten] = prompts.Prompt{
 		Name: BriefWorkspaceNameShorten, Body: "shorten the name: {{answer}} {{problem}} {{limit}}",
 		Placeholders: []string{"answer", "problem", "limit"},
+	}
+	f.briefs[BriefLinkTitles] = prompts.Prompt{
+		Name: BriefLinkTitles, Body: "title the links:\n{{links}}\nfrom the response:\n{{response}}",
+		Placeholders: []string{"response", "links"},
 	}
 	f.hasSession = true
 

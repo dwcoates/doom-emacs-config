@@ -183,12 +183,18 @@ const FakeClaudeMintedName = "fake-minted-name"
 // brief, which it recognizes by its first line).
 const FakeClaudeMintedAbbreviation = "Fake minted abbreviation"
 
+// FakeClaudeLinkTitlePrefix leads each title the fake vendor answers the link
+// titling call with (the workspace-link-titles brief, which it recognizes by
+// its first line): every NEW link the question lists is titled this prefix
+// and its number, so the titles are distinct.
+const FakeClaudeLinkTitlePrefix = "Fake link title"
+
 // fakeClaudeScript is the vendor stand-in for BOTH call shapes the daemon
 // has. A headless run (`-p`) drains the question off stdin and answers as the
 // CLI's event stream (`--output-format stream-json`, headless/stream.go): one
 // vendor call's assistant message with its usage, then the result envelope.
 // The answer is chosen by the question: the abbreviation brief gets the
-// abbreviation, the routing classifier's question (which names its
+// abbreviation, the link titling brief a title for each new link, the routing classifier's question (which names its
 // ROUTE_HOLD token) gets ROUTE_HOLD, and anything else (a naming call) gets
 // a legal slug of at most four words. Anything else is the login pty: it
 // prints the marker and echoes every keystroke back, so WatchLoginTerminal
@@ -200,6 +206,7 @@ for arg in "$@"; do
     answer="` + FakeClaudeMintedName + `"
     case "$question" in
       *"Abbreviate the chat question"*) answer="` + FakeClaudeMintedAbbreviation + `" ;;
+      *"Title the links of a workspace's link menu"*) answer=$(printf '%s\n' "$question" | sed -n 's/^LINK \([0-9]*\) NEW .*/\1: ` + FakeClaudeLinkTitlePrefix + ` \1/p' | awk '{printf "%s\\n", $0}') ;;
       *ROUTE_HOLD*) answer="ROUTE_HOLD" ;;
     esac
     printf '{"type":"assistant","message":{"id":"msg_fake","model":"claude-haiku-fake","usage":{"input_tokens":12,"output_tokens":4,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}\n'

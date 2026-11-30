@@ -483,6 +483,34 @@ func TestEachRequestValidatorNamesTheFieldItRefusesWithTargetsAndSources(t *test
 			field: "show.urls",
 		},
 		{
+			name: "change links with an empty relabel",
+			check: func() *connect.Error {
+				return validateChangeWorkspaceLinksRequest(&agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: nil}}})
+			},
+			field: "relabel.labels",
+		},
+		{
+			name: "change links with a relabel of a blank url",
+			check: func() *connect.Error {
+				return validateChangeWorkspaceLinksRequest(&agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: []*agentreplv1.ChangeWorkspaceLinksRelabeling{{Url: " ", Label: "The doc"}}}}})
+			},
+			field: "relabel.labels.url",
+		},
+		{
+			name: "change links with a relabel to a blank label",
+			check: func() *connect.Error {
+				return validateChangeWorkspaceLinksRequest(&agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: []*agentreplv1.ChangeWorkspaceLinksRelabeling{{Url: "https://x", Label: " "}}}}})
+			},
+			field: "relabel.labels.label",
+		},
+		{
+			name: "change links with a relabel naming a url twice",
+			check: func() *connect.Error {
+				return validateChangeWorkspaceLinksRequest(&agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: []*agentreplv1.ChangeWorkspaceLinksRelabeling{{Url: "https://x", Label: "The doc"}, {Url: "https://x", Label: "The other doc"}}}}})
+			},
+			field: "relabel.labels",
+		},
+		{
 			name: "swap with no workspace",
 			check: func() *connect.Error {
 				return validateSwapWorkspacesRequest(&agentreplv1.SwapWorkspacesRequest{

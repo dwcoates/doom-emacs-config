@@ -538,10 +538,11 @@ type Verbs interface {
 	// LinkFollowsOf asks the Watcher for the subscriptions WS's owned links
 	// draw their follow with (LinksView).
 	LinkFollowsOf(ctx context.Context, ws ids.WorkspaceID, links []wsm.WorkspaceLink) LinkFollows
-	// AddResponseLinks stores each of URLS, web links WS's responses named,
-	// as a reference link of WS unless WS already holds it, and republishes
-	// the links when it stored any (workspacelinks.go).
-	AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) error
+	// AddResponseLinks stores each of URLS, web links WS's settled RESPONSE
+	// named, as a reference link of WS unless WS already holds it, titled by
+	// the link titling call, which may retitle WS's other links in the same
+	// write, and republishes the links when any changed (linktitles.go).
+	AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string, response string) error
 	// PullRequestEnded takes the end of a pull request WS follows, merged or
 	// closed: its links are republished, and a merge may tell it its owned
 	// pull requests all merged (TellOwnedPullRequestsMerged). The pull request
@@ -621,6 +622,9 @@ type Verbs interface {
 	// ShowLinks names exactly the links the name's link menu shows, answering
 	// every link.
 	ShowLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) ([]wsm.WorkspaceLink, error)
+	// RelabelLinks gives several stored links new labels in one write,
+	// keeping their ownership, placement and recency.
+	RelabelLinks(ctx context.Context, ws ids.WorkspaceID, labels []wsm.LinkLabel) ([]wsm.WorkspaceLink, error)
 	// ClearLinks removes every stored link.
 	ClearLinks(ctx context.Context, ws ids.WorkspaceID) ([]wsm.WorkspaceLink, error)
 	// SetName renames the workspace (agentrepl.v1.SetWorkspaceName), totally:
@@ -1002,9 +1006,10 @@ type Deps struct {
 	// script hook keeps its output (merge.LifecycleLogPath). Required.
 	StateDir string
 	// Headless is the daemon's own one-shot vendor run. A create that supplies
-	// no name asks it for one; nothing else in this package uses it. nil is a
-	// build with no naming call at all, which REFUSES an unnamed create rather
-	// than inventing a name.
+	// no name asks it for one, and the links a response names are titled by
+	// it (linktitles.go). nil is a build with no such calls at all, which
+	// REFUSES an unnamed create rather than inventing a name, and stores no
+	// response link rather than labeling it with its host.
 	Headless headless.Runner
 	// PromptsDir is where RequestCommandSupport reads its brief at use time.
 	// It is also the daemon's own prompt CORPUS, which is the one-shot policy

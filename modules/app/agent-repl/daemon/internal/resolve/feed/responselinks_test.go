@@ -17,14 +17,16 @@ import (
 type fakeResponseLinks struct {
 	mu    sync.Mutex
 	calls [][]string
-	err   error
+	// responses is the response text each call was handed, in order.
+	responses []string
+	err       error
 	// entered, when set, is told each call as it begins.
 	entered chan struct{}
 	// release, when set, holds each call until it is closed.
 	release chan struct{}
 }
 
-func (f *fakeResponseLinks) AddResponseLinks(_ context.Context, _ ids.WorkspaceID, urls []string) error {
+func (f *fakeResponseLinks) AddResponseLinks(_ context.Context, _ ids.WorkspaceID, urls []string, response string) error {
 	if f.entered != nil {
 		f.entered <- struct{}{}
 	}
@@ -34,6 +36,7 @@ func (f *fakeResponseLinks) AddResponseLinks(_ context.Context, _ ids.WorkspaceI
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, urls)
+	f.responses = append(f.responses, response)
 	return f.err
 }
 
@@ -128,6 +131,23 @@ func TestASettledResponseHandsItsLinksToTheSink(t *testing.T) {
 	}
 	if !h.hasRecordWithURLs("debug", []string{"https://example.com/a"}) {
 		t.Fatalf("records = %+v, want the stored links at debug", h.records())
+	}
+}
+
+func TestTheSinkIsHandedTheResponseItsLinksAreTitledFrom(t *testing.T) {
+	// Arrange.
+	sink := &fakeResponseLinks{}
+	h := newDurableHarness(t, durableStores{responseLinks: sink})
+
+	// Act.
+	settleResponseAs(h, "unit-1", "we discussed determinism in https://example.com/a")
+	h.runSpawned()
+
+	// Assert.
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if want := []string{"we discussed determinism in https://example.com/a"}; !reflect.DeepEqual(sink.responses, want) {
+		t.Fatalf("responses = %q, want %q", sink.responses, want)
 	}
 }
 

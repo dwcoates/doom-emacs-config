@@ -197,7 +197,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"set":                    {usage: "set WS [-backlogged|-shown] [-priority p05|p1|p2|p3|none] [-parent WS|-top-level] [-lands-into WS|main] [-one-shot|-not-one-shot] [-await WS|-not-awaiting] [-name NAME] [-remote-control on|off] [-tree-wrap auto|COLUMNS] [-permission-mode MODE] [-effort low|medium|high|xhigh|max] [-account LOGIN_ROOT] [-default-model M] [-queue-bypass on|off [-context full|compacted|existing|existing-plus-compacted]] [-as-user]", run: workspaceSet},
 		"summary":                {usage: "summary WS -long LONG_SUMMARY -short SHORT_SUMMARY", run: workspaceSummary},
 		"activity":               {usage: "activity WS -text ACTIVITY", run: workspaceActivity},
-		"link":                   {usage: "link WS (-url URL -label TEXT -owned [-announces URL]|-reference | -remove URL | -show URL [-show URL]... | -clear)", run: workspaceLink},
+		"link":                   {usage: "link WS (-url URL -label TEXT -owned [-announces URL]|-reference | -relabel URL -to TEXT [-relabel URL -to TEXT]... | -remove URL | -show URL [-show URL]... | -clear)", run: workspaceLink},
 		"finished":               {usage: "finished WS [-placement back|front|behind=MERGE] [-version-part minor|patch -changelog-line TEXT] [-as-user]", run: workspaceFinished},
 		"open":                   {usage: "open WS", run: workspaceOpen},
 		"close":                  {usage: "close WS [-as-user] [-cancel]", run: workspaceClose},
@@ -1409,11 +1409,14 @@ func workspaceLink(c *cliCall, args []string) int {
 	var show []string
 	fs.Var(repeatedFlag{values: &show, noun: "url"}, "show", "a url the menu shows; repeat it for each, at most five")
 	clear := fs.Bool("clear", false, "remove every link")
+	var relabel []flagUse
+	fs.Var(orderedFlag{uses: &relabel, name: "relabel", noun: "url"}, "relabel", "the url of a held link to relabel, followed by its -to; repeat the pair to relabel several links in one write")
+	fs.Var(orderedFlag{uses: &relabel, name: "to", noun: "label"}, "to", "the new label of the -relabel before it: two to eight words, one sentence")
 	named, ref, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
 	if !ok {
 		return exitFailure
 	}
-	req, problem := linkRequest(ref, linkSet{url: *url, label: *label, owned: *owned, reference: *reference, announces: *announces}, *remove, show, *clear)
+	req, problem := linkRequest(ref, linkSet{url: *url, label: *label, owned: *owned, reference: *reference, announces: *announces}, relabel, *remove, show, *clear)
 	if len(rest) != 0 || problem != "" {
 		if problem == "" {
 			problem = "nothing is positional"
@@ -1438,17 +1441,18 @@ func (s linkSet) given() bool {
 }
 
 // linkRequest reads workspaceLink's flags into the request for REF, or names
-// why they do not make one: exactly one change, and a set names its url, its
-// label, and exactly one of -owned and -reference.
-func linkRequest(ref *workspacev1.WorkspaceRef, set linkSet, remove string, show []string, clear bool) (*agentreplv1.ChangeWorkspaceLinksRequest, string) {
+// why they do not make one: exactly one change, a set names its url, its
+// label, and exactly one of -owned and -reference, and a relabel names each
+// -relabel url followed by its -to label.
+func linkRequest(ref *workspacev1.WorkspaceRef, set linkSet, relabel []flagUse, remove string, show []string, clear bool) (*agentreplv1.ChangeWorkspaceLinksRequest, string) {
 	changes := 0
-	for _, given := range []bool{set.given(), remove != "", len(show) > 0, clear} {
+	for _, given := range []bool{set.given(), len(relabel) > 0, remove != "", len(show) > 0, clear} {
 		if given {
 			changes++
 		}
 	}
 	if changes != 1 {
-		return nil, "name exactly one change: -url with -label, -remove, -show, or -clear"
+		return nil, "name exactly one change: -url with -label, -relabel with -to, -remove, -show, or -clear"
 	}
 	req := &agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref}
 	switch {
@@ -1467,6 +1471,12 @@ func linkRequest(ref *workspacev1.WorkspaceRef, set linkSet, remove string, show
 			ownership.GetOwned().Announces = &agentreplv1.WorkspaceLinkAnnouncement{Url: set.announces}
 		}
 		req.Change = &agentreplv1.ChangeWorkspaceLinksRequest_Set{Set: &agentreplv1.ChangeWorkspaceLinksSet{Url: set.url, Label: set.label, Ownership: ownership}}
+	case len(relabel) > 0:
+		labels, problem := relabelings(relabel)
+		if problem != "" {
+			return nil, problem
+		}
+		req.Change = &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: labels}}
 	case remove != "":
 		req.Change = &agentreplv1.ChangeWorkspaceLinksRequest_Remove{Remove: &agentreplv1.ChangeWorkspaceLinksRemove{Url: remove}}
 	case len(show) > 0:
@@ -1475,6 +1485,22 @@ func linkRequest(ref *workspacev1.WorkspaceRef, set linkSet, remove string, show
 		req.Change = &agentreplv1.ChangeWorkspaceLinksRequest_Clear{Clear: &agentreplv1.ChangeWorkspaceLinksClear{}}
 	}
 	return req, ""
+}
+
+// relabelings pairs each -relabel url with the -to label named right after
+// it, or names why USES do not pair up.
+func relabelings(uses []flagUse) ([]*agentreplv1.ChangeWorkspaceLinksRelabeling, string) {
+	if len(uses)%2 != 0 {
+		return nil, "each -relabel url is followed by its -to label"
+	}
+	labels := make([]*agentreplv1.ChangeWorkspaceLinksRelabeling, 0, len(uses)/2)
+	for i := 0; i < len(uses); i += 2 {
+		if uses[i].name != "relabel" || uses[i+1].name != "to" {
+			return nil, "each -relabel url is followed by its -to label"
+		}
+		labels = append(labels, &agentreplv1.ChangeWorkspaceLinksRelabeling{Url: uses[i].value, Label: uses[i+1].value})
+	}
+	return labels, ""
 }
 
 // remoteControlRequest reads a -remote-control flag into the request that

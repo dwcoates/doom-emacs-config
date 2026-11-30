@@ -1583,7 +1583,7 @@ func (s *server) SetWorkspacePriority(
 }
 
 // ChangeWorkspaceLinks stores, relabels or removes one of the workspace's
-// links, names the ones the topbar's summary menu shows, or clears them all,
+// links, relabels several at once, names the ones the topbar's summary menu shows, or clears them all,
 // and answers every link the workspace then holds. The new menu arrives on the
 // topbar stream.
 func (s *server) ChangeWorkspaceLinks(
@@ -1612,6 +1612,12 @@ func (s *server) ChangeWorkspaceLinks(
 		links, err = s.deps.Verbs.ShowLinks(ctx, ws, change.Show.GetUrls())
 	case *agentreplv1.ChangeWorkspaceLinksRequest_Clear:
 		links, err = s.deps.Verbs.ClearLinks(ctx, ws)
+	case *agentreplv1.ChangeWorkspaceLinksRequest_Relabel:
+		labels := make([]wsm.LinkLabel, len(change.Relabel.GetLabels()))
+		for i, l := range change.Relabel.GetLabels() {
+			labels[i] = wsm.LinkLabel{URL: l.GetUrl(), Label: l.GetLabel()}
+		}
+		links, err = s.deps.Verbs.RelabelLinks(ctx, ws, labels)
 	}
 	if err != nil {
 		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
