@@ -10,6 +10,7 @@ import { protoArmName } from "../src/vocab.js";
 import { row, sidebarContext } from "./sidebar/harness.js";
 import { childHeadInit } from "./feed/child-init.js";
 import { RecordingSink, WORKSPACE, mergeRow, rowContext } from "./feed/harness.js";
+import { captureLogRecords } from "./log-capture.js";
 import { scriptedAppContext } from "./rpc/app-context.js";
 
 // THE ONE DRAWING, SPIED ON THROUGH: every caller still draws the real mark,
@@ -58,13 +59,25 @@ function bubbleMark(arm: RosterStatusCase, markers: RowMarkers): HTMLElement {
 }
 
 describe("the one status mark's callers", () => {
-  it("draws the sidebar row's mark and the child bubble's mark through drawStatusMark", () => {
+  it("draws the sidebar row's mark and the child bubble's mark through drawStatusMark", async () => {
     // Arrange
-    const spy = vi.mocked(drawStatusMark);
+    // The suite shares one module registry across files (`isolate: false`), so a caller another
+    // file already loaded still holds the real drawing: load the callers afresh against the mock.
+    vi.resetModules();
+    captureLogRecords("info", await import("../src/log.js"));
+    const { drawStatusMark: spied } = await import("../src/status-mark.js");
+    const { drawRosterRow: freshRow } = await import("../src/sidebar/row.js");
+    const { drawFeedChild: freshChild } = await import("../src/feed/child.js");
+    const spy = vi.mocked(spied);
     spy.mockClear();
+    const head = childHeadInit(0n);
+    const bubble = create(FeedChildSchema, {
+      head: { name: head.name, target: head.target, standing: head.standing, runtime: head.runtime, mark: { arm: { name: protoArmName("thinking") } } },
+    });
+    const ctx = scriptedAppContext({}, { workspace: WORKSPACE, failures: new RecordingSink() });
     // Act
-    sidebarMark("thinking", NO_MARKERS);
-    bubbleMark("thinking", NO_MARKERS);
+    freshRow(row({ id: "ws-1", status: { case: "thinking", value: {} } as never }), sidebarContext(), "R");
+    freshChild(bubble, rowContext(ctx, mergeRow("m1")));
     // Assert
     expect(spy.mock.calls.map(([arm, path]) => [arm, path])).toEqual([
       ["thinking", "R.status"],
