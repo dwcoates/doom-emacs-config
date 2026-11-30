@@ -51,9 +51,11 @@ const (
 // window, not a bound on the daemon's own work: what it covers is the vendor
 // connecting its bridge to claude.ai. No measurement of a healthy connect
 // exists yet (the bridge is new), so it is sized at half of
-// DefaultStartSessionBound, the window for the vendor work a start covers; a
-// re-measure belongs here once the first runs are recorded. An overrun is the
-// refusal path: logged at ERROR.
+// DefaultStartSessionBound, the window for the vendor work a start covers.
+// The put-back (reapplyRemoteControl) records the call's took_ms on its INFO
+// success and its ERROR failure, the failure with bound_ms beside it, so the
+// bound is re-sized from those records. An overrun is the refusal path:
+// logged at ERROR.
 const RemoteControlBound = 30 * time.Second
 
 // UpdateRemoteControlMode records the mode CHANGE leaves on workspace WS and
@@ -213,7 +215,10 @@ func (f *Fleet) reapplyRemoteControl(ctx context.Context, log dlog.Logger, ws id
 		log.Debug(opRemoteControl, "remote control is off; the new shim is left with no bridge", dlog.Context{"remote_control_recorded": standing.Recorded})
 		return
 	}
-	if err := f.applyRemoteControl(ctx, log, ws, client, true); err != nil {
+	asked := f.now()
+	err = f.applyRemoteControl(ctx, log, ws, client, true)
+	took := f.now().Sub(asked)
+	if err != nil {
 		if shimGone(err) {
 			// THE DEATH IS RECORDED ONCE, by daemon.shimclient.exit, and the
 			// shim that replaces it comes up through here again.
@@ -232,10 +237,13 @@ func (f *Fleet) reapplyRemoteControl(ctx context.Context, log dlog.Logger, ws id
 		}
 		log.Error(opRemoteControl, "the new shim could not be put in remote control", dlog.Context{
 			"remote_control_recorded": standing.Recorded, "cause": err.Error(),
+			"took_ms": took.Milliseconds(), "bound_ms": RemoteControlBound.Milliseconds(),
 		})
 		return
 	}
-	log.Info(opRemoteControl, "put the new shim in remote control", dlog.Context{"remote_control_recorded": standing.Recorded})
+	log.Info(opRemoteControl, "put the new shim in remote control", dlog.Context{
+		"remote_control_recorded": standing.Recorded, "took_ms": took.Milliseconds(),
+	})
 }
 
 // owedForNetwork answers whether ERR, the vendor's refusal of a new shim's

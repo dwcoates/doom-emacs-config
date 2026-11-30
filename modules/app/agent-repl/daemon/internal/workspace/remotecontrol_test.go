@@ -352,6 +352,14 @@ func TestANewShimIsPutInRemoteControlWhenTheModeIsOn(t *testing.T) {
 		f.client.remoteControls[0].GetReattachBridgeSessionId() != "bridge-kept" {
 		t.Fatalf("SetSessionRemoteControl asks = %v, want one on re-binding the kept bridge", f.client.remoteControls)
 	}
+	records := dlog.FilterRecords(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opRemoteControl,
+		Message: "put the new shim in remote control"})
+	if len(records) != 1 {
+		t.Fatalf("records = %+v, want the put-back recorded once", records)
+	}
+	if _, ok := records[0].Context["took_ms"].(int64); !ok {
+		t.Errorf("put-back record = %v, want its took_ms", records[0].Context)
+	}
 }
 
 func TestARemoteControlPutBackOutlivesItsCallersCancel(t *testing.T) {
@@ -433,8 +441,12 @@ func TestAFailedRemoteControlPutBackIsLogged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v, want the session up", err)
 	}
-	if records := recordsAt(f.log, opRemoteControl, "error"); len(records) != 1 {
-		t.Errorf("error records = %v, want one", records)
+	records := recordsAt(f.log, opRemoteControl, "error")
+	if len(records) != 1 {
+		t.Fatalf("error records = %v, want one", records)
+	}
+	if _, ok := records[0]["took_ms"].(int64); !ok || records[0]["bound_ms"] != RemoteControlBound.Milliseconds() {
+		t.Errorf("error record = %v, want took_ms and bound_ms %d", records[0], RemoteControlBound.Milliseconds())
 	}
 }
 
