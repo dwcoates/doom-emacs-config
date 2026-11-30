@@ -1720,3 +1720,4 @@ commit and docs/REALTEST-JUDGEMENT-CALLS.md hold that.
 - 2026-11-27 webprocess-sustained-memory-pressure: sidebar: a page verdict a daemon first derives as loaded is recorded with its inputs (`first_derived`), so a successor's held pages name the rule that holds them.
 - 2026-11-27 webprocess-sustained-memory-pressure: page-census: each page states whether the host shows it (`shown`), and the stall beat names it per page, since every document inside the host reads `visible`.
 - 2026-11-30 deploy-mediator: handover: the quiesce treats the acquire's own already-held refusal as success and no longer reads the lease first, so a merge taking the lease between the two steps can no longer fail a transfer.
+- 2026-11-30 deploy-mediator (landed in queue bypass mode): The handover's quiesce sees a held lease through the acquire's own refusal, so a merge taking the lease between a read and the acquire can no longer fail a workspace's transfer.
