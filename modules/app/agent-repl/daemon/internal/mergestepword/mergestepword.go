@@ -39,3 +39,21 @@ func Of(step footer.MergeStep) string {
 	}
 	return word
 }
+
+// shorts are the one-word forms of the table's multi-word words, as the
+// footer's child row draws them (owner request, 2026-11-30).
+var shorts = map[string]string{
+	"pre-deploy":          "predeploy",
+	"post-deploy":         "postdeploy",
+	"resolving conflicts": "conflicts",
+	"fixing tests":        "fixing",
+}
+
+// Short is WORD, a word of the table, as one word; a word already one is
+// returned as it is.
+func Short(word string) string {
+	if short, ok := shorts[word]; ok {
+		return short
+	}
+	return word
+}

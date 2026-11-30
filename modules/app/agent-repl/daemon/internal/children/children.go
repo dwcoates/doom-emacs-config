@@ -405,7 +405,7 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 // (oneWord).
 func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
 	if step, ok := t.steps[ws]; ok {
-		return oneWord(mergestepword.Of(step))
+		return oneWord(mergestepword.Short(mergestepword.Of(step)))
 	}
 	return oneWord(strings.ReplaceAll(m.Arm, "_", " "))
 }
@@ -413,23 +413,19 @@ func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
 // oneWords are the footer row's one-word status words (owner request,
 // 2026-11-30), for every arm or merge step whose own word is more than one.
 var oneWords = map[string]string{
-	"turn died":           "died",
-	"start failed":        "failed",
-	"vendor blocked":      "blocked",
-	"vendor fault":        "vendor",
-	"network fault":       "network",
-	"api retrying":        "retrying",
-	"daemon impaired":     "impaired",
-	"vendor silent":       "silent",
-	"turn failed":         "failed",
-	"idle async":          "detached",
-	"merge queued":        "queued",
-	"merge failed":        "failed",
-	"cold gate":           "cold",
-	"pre-deploy":          "predeploy",
-	"post-deploy":         "postdeploy",
-	"resolving conflicts": "conflicts",
-	"fixing tests":        "fixing",
+	"turn died":       "died",
+	"start failed":    "failed",
+	"vendor blocked":  "blocked",
+	"vendor fault":    "vendor",
+	"network fault":   "network",
+	"api retrying":    "retrying",
+	"daemon impaired": "impaired",
+	"vendor silent":   "silent",
+	"turn failed":     "failed",
+	"idle async":      "detached",
+	"merge queued":    "queued",
+	"merge failed":    "failed",
+	"cold gate":       "cold",
 }
 
 // oneWord is WORD as the footer's child row draws it: one word.
