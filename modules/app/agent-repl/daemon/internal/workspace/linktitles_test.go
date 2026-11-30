@@ -44,7 +44,7 @@ func TestLinkTitlingParsesAValidAnswer(t *testing.T) {
 			answer: "2: Discussing determinism of Game Review", want: map[int]string{1: "Discussing determinism of Game Review"}},
 		{name: "a held link retitled beside the new one", held: []string{"Discussing determinism"}, fresh: []string{"https://n/1"},
 			answer: "1: Discussing determinism with Marcos\n2: Discussing determinism with Dmitry",
-			want: map[int]string{0: "Discussing determinism with Marcos", 1: "Discussing determinism with Dmitry"}},
+			want:   map[int]string{0: "Discussing determinism with Marcos", 1: "Discussing determinism with Dmitry"}},
 		{name: "quotes, a full stop, blank lines and spacing are dropped", fresh: []string{"https://n/1"},
 			answer: "\n  1 :  \"The Game Review design doc.\"  \n\n", want: map[int]string{0: "The Game Review design doc"}},
 		{name: "two held links already alike block nothing they do not touch", held: []string{"Response link x", "Response link x"}, fresh: []string{"https://n/1"},
