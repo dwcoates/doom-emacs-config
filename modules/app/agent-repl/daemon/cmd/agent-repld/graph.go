@@ -1104,6 +1104,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// THE SPEND SERIES' OWN FIGURES, which a keep-alive run's spend is read
 		// from (cachelapse runspend.go); the off surface answers none.
 		KeepaliveSpent: p.Metrics.KeepaliveSpent,
+		// THE NETWORK'S STANDING OUTAGE: a keep-alive unanswered while one
+		// stands is recorded as the network's doing (cachelapse answer.go).
+		NetworkStanding: network.Standing,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the cache keeper: %w", err)
@@ -1112,7 +1115,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	shimHolds.bind(cacheKeeper)
 	// A LONG OUTAGE PULLS THE NEAR KEEP-ALIVES FORWARD (cachelapse.outage.go):
 	// the restore edge tells the keeper how long the network was down.
-	network.OnRestored(func(outage netstate.Outage) { cacheKeeper.NetworkRestored(outage.Duration()) })
+	network.OnRestored(func(outage netstate.Outage) { cacheKeeper.NetworkRestored(outage) })
 	// THE DAEMON POSTS EVERY DESKTOP BANNER. Emacs's focus rides its
 	// WatchDaemon stream (server.Deps.Focus) and decides each one; a click is
 	// relayed to the host stream through the server, bound late. On macOS the

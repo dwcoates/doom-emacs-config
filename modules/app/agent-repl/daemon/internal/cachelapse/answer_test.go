@@ -8,6 +8,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/netstate"
 )
 
 // restated is a lapse the shim restates, falling at AT.
@@ -133,6 +134,174 @@ func TestAnUnansweredKeepaliveIsRecordedAtWarn(t *testing.T) {
 	// Assert
 	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "warn", Operation: opDrive}); !ok {
 		t.Fatalf("no WARN record of the unanswered keep-alive: %v", h.log.Records())
+	}
+}
+
+// outageCase is a network outage over an unanswered keep-alive's wait, sent
+// at now and found unanswered at now+AnswerBound.
+type outageCase struct {
+	name string
+	// ledgered, when set, is an outage the keeper was told of; standing one
+	// standing when the bound passes.
+	ledgered *netstate.Outage
+	standing *netstate.Verdict
+}
+
+var (
+	// restoredAfterSend went down after the send and came back within the wait.
+	restoredAfterSend = netstate.Outage{Since: now.Add(2 * time.Second), Restored: now.Add(10 * time.Second)}
+	// restoredBeforeSend came back before the keep-alive went out.
+	restoredBeforeSend = netstate.Outage{Since: now.Add(-time.Minute), Restored: now.Add(-10 * time.Second)}
+	// standingOutage is an outage the daemon observed standing at the bound.
+	standingOutage = netstate.Verdict{Network: true, Evidence: netstate.EvidenceOutageStanding, Detail: "an outage the daemon observed stands"}
+)
+
+// unansweredOver is a harness whose keep-alive, sent at now, goes unanswered
+// past its bound over TC's outage.
+func unansweredOver(t *testing.T, tc outageCase) *harness {
+	t.Helper()
+	h := awaiting(t)
+	h.clock.Set(now.Add(AnswerBound))
+	if tc.ledgered != nil {
+		h.keeper.networkRestored(*tc.ledgered)
+	}
+	h.standing = tc.standing
+	return h
+}
+
+const (
+	unansweredDownWords = "the keep-alive went unanswered past its bound while the network was down; its session is stood down, and the cache lapses at its old anchor"
+	unansweredUpWords   = "the keep-alive went unanswered past its bound; its session is stood down, and the cache lapses at its old anchor"
+)
+
+func TestAnUnansweredKeepaliveOverAnOutageIsTheNetworksDoing(t *testing.T) {
+	tests := []struct {
+		outageCase
+		level, message string
+		wantTransient  bool
+		wantFields     dlog.Context
+	}{
+		{outageCase: outageCase{name: "an outage restored after the send is recorded at INFO, transient, with the outage", ledgered: &restoredAfterSend},
+			level: "info", message: unansweredDownWords, wantTransient: true,
+			wantFields: dlog.Context{"outage_since": restoredAfterSend.Since, "outage_restored": restoredAfterSend.Restored}},
+		{outageCase: outageCase{name: "an outage restored before the send is recorded at WARN, not transient", ledgered: &restoredBeforeSend},
+			level: "warn", message: unansweredUpWords},
+		{outageCase: outageCase{name: "a standing outage is recorded at INFO, transient, with its evidence", standing: &standingOutage},
+			level: "info", message: unansweredDownWords, wantTransient: true,
+			wantFields: dlog.Context{"outage_standing": true, "outage_evidence": string(standingOutage.Evidence), "outage_detail": standingOutage.Detail}},
+		{outageCase: outageCase{name: "no outage is recorded at WARN, not transient"},
+			level: "warn", message: unansweredUpWords},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := unansweredOver(t, tt.outageCase)
+
+			// Act
+			h.keeper.answersDue(context.Background())
+
+			// Assert
+			record, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Operation: opDrive, Message: tt.message})
+			if !ok || record.Level != tt.level {
+				t.Fatalf("record = %+v (found %v), want %s %q", record, ok, tt.level, tt.message)
+			}
+			if got, _ := record.Context[dlog.TransientKey].(bool); got != tt.wantTransient {
+				t.Fatalf("transient = %v, want %v: %v", record.Context[dlog.TransientKey], tt.wantTransient, record.Context)
+			}
+			for key, want := range tt.wantFields {
+				got := record.Context[key]
+				if wantAt, isTime := want.(time.Time); isTime {
+					if gotAt, _ := got.(time.Time); !gotAt.Equal(wantAt) {
+						t.Fatalf("%s = %v, want %v", key, got, want)
+					}
+					continue
+				}
+				if got != want {
+					t.Fatalf("%s = %v, want %v", key, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestAnUnansweredKeepaliveIsStoodDownWhateverTheNetworkDid(t *testing.T) {
+	tests := []outageCase{
+		{name: "an outage restored after the send", ledgered: &restoredAfterSend},
+		{name: "an outage restored before the send", ledgered: &restoredBeforeSend},
+		{name: "a standing outage", standing: &standingOutage},
+		{name: "no outage"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := unansweredOver(t, tt)
+
+			// Act
+			h.keeper.answersDue(context.Background())
+
+			// Assert
+			if len(h.cycled) != 1 || h.cycled[0].ws != theWorkspace || !h.cycled[0].beat.Equal(now) {
+				t.Fatalf("cycle stand-downs = %+v, want one at the beat", h.cycled)
+			}
+		})
+	}
+}
+
+func TestTheOutageLedgerKeepsOnlyOutagesThatCanOverlapAWait(t *testing.T) {
+	tests := []struct {
+		name string
+		// restored is when the ledgered outage came back, before now.
+		restored time.Duration
+		// awaitedSince, when nonzero, is how long before now a keep-alive
+		// whose answer is still awaited went out.
+		awaitedSince time.Duration
+		wantKept     bool
+	}{
+		{name: "an outage restored within the bound is kept", restored: AnswerBound - time.Second, wantKept: true},
+		{name: "an outage restored past the bound is pruned", restored: AnswerBound + time.Second},
+		{name: "an outage restored past the bound but after an awaited send is kept",
+			restored: AnswerBound + time.Second, awaitedSince: AnswerBound + time.Minute, wantKept: true},
+		{name: "an outage restored before an awaited send past the bound is pruned",
+			restored: AnswerBound + time.Minute, awaitedSince: AnswerBound + time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, visible())
+			if tt.awaitedSince != 0 {
+				h.keeper.answering[theWorkspace] = now.Add(-tt.awaitedSince)
+			}
+			stale := netstate.Outage{Since: now.Add(-tt.restored - time.Second), Restored: now.Add(-tt.restored)}
+			fresh := netstate.Outage{Since: now.Add(-time.Second), Restored: now}
+
+			// Act
+			h.keeper.ledgerOutage(stale)
+			h.keeper.ledgerOutage(fresh)
+
+			// Assert
+			kept := false
+			for _, o := range h.keeper.outages {
+				kept = kept || o.Restored.Equal(stale.Restored)
+			}
+			if kept != tt.wantKept || len(h.keeper.outages) > 2 {
+				t.Fatalf("ledger = %+v, want the stale outage kept %v", h.keeper.outages, tt.wantKept)
+			}
+		})
+	}
+}
+
+func TestTheOutageLedgerPrunesOnRead(t *testing.T) {
+	// Arrange
+	h := newHarness(t, visible())
+	h.keeper.ledgerOutage(netstate.Outage{Since: now.Add(-time.Second), Restored: now})
+	h.clock.Set(now.Add(AnswerBound + time.Second))
+
+	// Act
+	_, found := h.keeper.outageSince(now.Add(-time.Minute))
+
+	// Assert
+	if found || len(h.keeper.outages) != 0 {
+		t.Fatalf("found %v, ledger = %+v, want the outage pruned past the bound", found, h.keeper.outages)
 	}
 }
 

@@ -101,6 +101,13 @@ func (k *Keeper) answeredFailed(ctx context.Context, ws ids.WorkspaceID, failed 
 
 // answersDue stands down every session whose keep-alive went unanswered past
 // AnswerBound: the shim is not held up for an answer that is not coming.
+//
+// AN OUTAGE OVER THE WAIT IS THE NETWORK'S DOING (2026-11-30). A keep-alive
+// sent at 15:35:13 went unanswered while the network monitor recorded it down
+// 15:35:15 to 15:35:23, and was warned of at 15:37:13. When an outage the
+// keeper was told of was restored after the send, or one stands now, the
+// record is INFO and transient; WARN is kept for a wait the network stood up
+// through. The stand-down is the same either way.
 func (k *Keeper) answersDue(ctx context.Context) {
 	now := k.deps.Clock.Now()
 	for ws, by := range k.answerBy {
@@ -108,14 +115,41 @@ func (k *Keeper) answersDue(ctx context.Context) {
 			continue
 		}
 		sent := k.answering[ws]
-		// warn: a keep-alive the vendor never answered leaves the cache to
-		// lapse at its old anchor, and the next restore may meet a cold gate.
-		k.deps.Log.Global().Log(dlog.LevelWarn, opDrive, k.answerWords(ws,
+		fields := dlog.Context{"workspace": string(ws), "trigger": k.triggerOf(ws), "sent": sent, "bound": AnswerBound.String()}
+		level := dlog.LevelWarn
+		// warn: a keep-alive the vendor never answered with the network up
+		// leaves the cache to lapse at its old anchor, and the next restore
+		// may meet a cold gate.
+		words := k.answerWords(ws,
 			logsite.Msg("the keep-alive went unanswered past its bound; its session is stood down, and the cache lapses at its old anchor"),
-			logsite.Msg("the keep-alive went unanswered past its bound; its session stays up, and the cache lapses at its old anchor")),
-			dlog.Context{"workspace": string(ws), "trigger": k.triggerOf(ws), "sent": sent, "bound": AnswerBound.String()})
+			logsite.Msg("the keep-alive went unanswered past its bound; its session stays up, and the cache lapses at its old anchor"))
+		if outage, down := k.outageOver(sent); down {
+			level = dlog.LevelInfo
+			words = k.answerWords(ws,
+				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session is stood down, and the cache lapses at its old anchor"),
+				logsite.Msg("the keep-alive went unanswered past its bound while the network was down; its session stays up, and the cache lapses at its old anchor"))
+			fields = dlog.AsTransient(dlog.Merge(fields, outage))
+		}
+		k.deps.Log.Global().Log(level, opDrive, words, fields)
 		k.settleAnswer(ctx, ws, sent, nil)
 	}
+}
+
+// outageOver answers the fields of the network outage that overlapped the
+// wait on a keep-alive sent at SENT, false when the network stood up through
+// it: a ledgered outage restored after SENT, or one standing now.
+func (k *Keeper) outageOver(sent time.Time) (dlog.Context, bool) {
+	fields := dlog.Context{}
+	if outage, ok := k.outageSince(sent); ok {
+		fields["outage_since"] = outage.Since
+		fields["outage_restored"] = outage.Restored
+	}
+	if verdict, ok := k.deps.NetworkStanding(); ok {
+		fields["outage_standing"] = true
+		fields["outage_evidence"] = string(verdict.Evidence)
+		fields["outage_detail"] = verdict.Detail
+	}
+	return fields, len(fields) > 0
 }
 
 // settleAnswer ends WS's wait on the keep-alive sent at SENT, however it

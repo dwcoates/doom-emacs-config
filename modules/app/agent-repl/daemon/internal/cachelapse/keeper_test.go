@@ -21,6 +21,7 @@ import (
 	"agent-repld/internal/lifecycle"
 	"agent-repld/internal/lifecycle/ordinary"
 	"agent-repld/internal/lifecycle/remote"
+	"agent-repld/internal/netstate"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
@@ -444,6 +445,8 @@ func (f *fakeStandDowns) StandDownWithheld(ws ids.WorkspaceID, trigger drain.Wit
 const testHoldAfterWork = 20 * time.Minute
 
 type harness struct {
+	// standing, when set, is the network outage standing now.
+	standing *netstate.Verdict
 	// hold, when set, answers every workspace's shim hold in place of the
 	// default (testHoldAfterWork after its last work).
 	hold   func(ids.WorkspaceID) wsm.ShimHold
@@ -647,6 +650,12 @@ func newHarness(t *testing.T, rec wsm.Workspace) *harness {
 			}
 			return &conversationv1.VendorTokens{}
 		},
+		NetworkStanding: func() (netstate.Verdict, bool) {
+			if h.standing == nil {
+				return netstate.Verdict{}, false
+			}
+			return *h.standing, true
+		},
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -711,6 +720,7 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 			Stat:            func(string) (fs.FileInfo, error) { return nil, nil },
 			Faults:          &fakeFaults{},
 			KeepaliveSpent:  func(ids.WorkspaceID) *conversationv1.VendorTokens { return &conversationv1.VendorTokens{} },
+			NetworkStanding: func() (netstate.Verdict, bool) { return netstate.Verdict{}, false },
 		}
 	}
 	tests := []struct {
@@ -739,6 +749,7 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 		{name: "directory stat", strip: func(d *Deps) { d.Stat = nil }},
 		{name: "fault records", strip: func(d *Deps) { d.Faults = nil }},
 		{name: "keep-alive spend", strip: func(d *Deps) { d.KeepaliveSpent = nil }},
+		{name: "network's standing outage", strip: func(d *Deps) { d.NetworkStanding = nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

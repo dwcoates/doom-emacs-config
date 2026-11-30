@@ -82,6 +82,7 @@ import (
 	"agent-repld/internal/drain"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycle"
+	"agent-repld/internal/netstate"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
@@ -268,6 +269,10 @@ type Deps struct {
 	// daemon's life (runtimemetrics.Surface.KeepaliveSpent), which a run's
 	// spend is read from (runspend.go).
 	KeepaliveSpent func(ws ids.WorkspaceID) *conversationv1.VendorTokens
+	// NetworkStanding answers the standing network outage, false when the
+	// network is up (netstate.Monitor.Standing): a keep-alive unanswered
+	// while it stands is the network's doing (answersDue).
+	NetworkStanding func() (netstate.Verdict, bool)
 }
 
 // edgeKind is what one queued event is.
@@ -323,9 +328,9 @@ type edge struct {
 	parked *shimv1.SendKeepaliveSuccess
 	// failed is a failed keep-alive's account (edgeKeepaliveFailed).
 	failed *conversationv1.SessionKeepaliveFailed
-	// down is how long the outage a network-restored edge ended stood
+	// outage is the outage a network-restored edge ended
 	// (edgeNetworkRestored).
-	down time.Duration
+	outage netstate.Outage
 	// keepLive answers a keep-live call (edgeKeepLive).
 	keepLive chan<- *agentreplv1.KeepLiveWorkspaceResponse
 	// run and stoodDown are a keep-live run and how its stand-down settled
@@ -398,6 +403,10 @@ type Keeper struct {
 	// owns ends its shim hold, armed until then (standdown.go);
 	// owned by Run alone.
 	idleDue map[ids.WorkspaceID]time.Time
+	// outages are the network outages the keeper was told of whose restore
+	// may yet explain an unanswered keep-alive (outage.go); owned by Run
+	// alone.
+	outages []netstate.Outage
 	// early is each workspace's beat a long outage's end pulled forward, with
 	// the instant it was pulled to, until a beat is answered (outage.go);
 	// owned by Run alone.
@@ -459,6 +468,8 @@ func New(deps Deps) (*Keeper, error) {
 		return nil, errors.New("cachelapse: the keeper needs the fault records")
 	case deps.KeepaliveSpent == nil:
 		return nil, errors.New("cachelapse: the keeper needs the workspaces' keep-alive spend")
+	case deps.NetworkStanding == nil:
+		return nil, errors.New("cachelapse: the keeper needs the network's standing outage")
 	}
 	return &Keeper{
 		deps: deps, wake: make(chan struct{}, 1),
@@ -756,7 +767,7 @@ func (k *Keeper) apply(ctx context.Context, e edge) {
 	case edgeKeepaliveFailed:
 		k.answeredFailed(ctx, e.ws, e.failed)
 	case edgeNetworkRestored:
-		k.networkRestored(e.down)
+		k.networkRestored(e.outage)
 	case edgeKeepLive:
 		k.beginKeepLive(ctx, e.ws, e.keepLive)
 	case edgeKeepLiveStoodDown:
