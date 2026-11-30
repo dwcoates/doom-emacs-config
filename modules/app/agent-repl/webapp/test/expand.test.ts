@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { pagePresence } from "../src/presence.js";
+import { tearDownPage } from "../src/page-teardown.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BUBBLE_STRIP_CLASS,
@@ -954,6 +955,49 @@ describe("autoCollapseFor", () => {
     const doc = document.implementation.createHTMLDocument("detached");
     // Act / Assert
     expect(() => autoCollapseFor(doc).register(doc.createElement("div"))).toThrow(/needs a document with a window/);
+  });
+});
+
+describe("autoCollapseFor at the page's teardown", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("detaches the owner so a later window blur closes nothing", () => {
+    // Arrange: a host left registered, as a test file that never unregisters leaves it.
+    const feed = document.createElement("div");
+    feed.innerHTML = `<div class="tool-fold" id="leaked"><span>card</span></div>`;
+    document.body.appendChild(feed);
+    installClickExpand(feed, () => "");
+    const leaked = feed.querySelector("#leaked") as HTMLElement;
+    leaked.click();
+
+    // Act
+    tearDownPage();
+    window.dispatchEvent(new Event("blur"));
+
+    // Assert
+    expect(leaked.classList.contains(EXPANDED_CLASS)).toBe(true);
+  });
+
+  it("makes a new owner on the next ask", () => {
+    // Arrange
+    const before = autoCollapseFor(document);
+    before.register(document.createElement("div"));
+
+    // Act
+    tearDownPage();
+
+    // Assert
+    expect(autoCollapseFor(document)).not.toBe(before);
+  });
+
+  it("disposes an owner with no host without detaching what it never attached", () => {
+    // Arrange
+    const owner = autoCollapseFor(document);
+
+    // Act / Assert
+    expect(() => owner.dispose()).not.toThrow();
   });
 });
 

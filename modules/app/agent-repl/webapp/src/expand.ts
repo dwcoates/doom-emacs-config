@@ -506,6 +506,17 @@ export class AutoCollapse {
     this.collapseOutside("pageHidden", null);
   };
 
+  /**
+   * End this owner with its page: every host is forgotten and the page-wide
+   * listeners are detached, so the window's `blur` never reaches an owner
+   * whose page is gone (page-teardown.ts, per-document.ts).
+   */
+  dispose(): void {
+    if (this.hosts.size === 0) return;
+    this.hosts.clear();
+    this.detach();
+  }
+
   private attach(): void {
     const win = this.requireWindow();
     this.unsubscribePresence = this.presence.onChange(this.onPresence);
@@ -534,6 +545,7 @@ function roleOf(section: HTMLElement): string | undefined {
 /** The one owner per document. */
 const ownerOf = perDocument(
   (doc) => new AutoCollapse(doc, doc === document ? pagePresence() : createPresence(doc, false)),
+  (owner) => owner.dispose(),
 );
 
 /**
