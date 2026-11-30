@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/health"
@@ -387,6 +388,8 @@ func TestASuccessorTimesTheDeployItTookOverFrom(t *testing.T) {
 		want     []string
 	}{
 		{name: "a deploy's manifest times its handover and the whole deploy", manifest: &deployManifest, want: []string{"handover=20", "total=60"}},
+		{name: "a deploy a landing waited 30s for times the landing's whole stretch too", manifest: withQueued(deployManifest, 30*time.Second),
+			want: []string{"handover=20", "total=60", "landed_total=90"}},
 		{name: "a manifest that does not say when the deploy began times nothing", manifest: &Manifest{Deploy: true, WrittenAt: instant}},
 		{name: "a takeover no deploy asked for times nothing"},
 	}
@@ -554,5 +557,34 @@ func TestNewRefusesAMissingHotReload(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "hot reload tracker is required") {
 		t.Fatalf("New = %v, want the missing hot reload refused", err)
+	}
+}
+
+// withQueued is manifest m carrying the wait of the landing that asked for its
+// deploy.
+func withQueued(m Manifest, queued time.Duration) *Manifest {
+	m.DeployQueued = queued
+	return &m
+}
+
+func TestAHandoverWritesItsLandingsWaitIntoItsManifest(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.workspace(t)
+	ask := unforcedAsk
+	ask.Queued = 12 * time.Second
+
+	// Act
+	if _, err := h.c.HandOver(context.Background(), ask); err != nil {
+		t.Fatalf("HandOver: %v", err)
+	}
+
+	// Assert
+	m, found, err := ReadManifest(h.c.deps.IntentManifest)
+	if err != nil || !found {
+		t.Fatalf("ReadManifest = found %v, %v; want the handover's manifest", found, err)
+	}
+	if m.DeployQueued != 12*time.Second {
+		t.Fatalf("manifest DeployQueued = %v, want the ask's 12s", m.DeployQueued)
 	}
 }

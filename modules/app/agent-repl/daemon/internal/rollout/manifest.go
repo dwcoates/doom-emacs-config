@@ -93,6 +93,10 @@ type Manifest struct {
 	// the successor times the whole deploy once it has taken over. Zero on a
 	// manifest an older daemon wrote, which is then not timed.
 	DeployStartedAt time.Time `json:"deploy_started_at,omitzero"`
+	// DeployQueued is how long the landing that asked for the deploy waited
+	// for it to begin (Ask.Queued); zero when none did, and on a manifest an
+	// older daemon wrote.
+	DeployQueued time.Duration `json:"deploy_queued,omitzero"`
 	// HotReload is the deploy's hot reload card (Ask.HotReload), which the
 	// successor goes on drawing once it has taken over. Empty when the deploy
 	// draws none, and on a manifest an older daemon wrote.

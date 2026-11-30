@@ -72,6 +72,11 @@ func TestMergeQueueSeriesAreServed(t *testing.T) {
 		{name: "a deploy mediator's compaction", observe: func(s *Surface) { s.ObserveMediatorCompaction("compacted", 40*time.Second) },
 			want: []string{`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="60"} 1`,
 				`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="30"} 0`}},
+		{name: "a deploy mediator's gate run", observe: func(s *Surface) { s.ObserveMediatorActivity("testing", "failed", 90*time.Second) },
+			want: []string{`agentrepl_deploy_mediator_activity_seconds_bucket{activity="testing",outcome="failed",power_mode="standard",power_source="ac",le="120"} 1`,
+				`agentrepl_deploy_mediator_activity_seconds_bucket{activity="testing",outcome="failed",power_mode="standard",power_source="ac",le="60"} 0`}},
+		{name: "a deploy hold", observe: func(s *Surface) { s.ObserveDeployHold(8 * time.Minute) },
+			want: []string{`agentrepl_deploy_hold_seconds_bucket{power_mode="standard",power_source="ac",le="600"} 1`, `agentrepl_deploy_hold_seconds_bucket{power_mode="standard",power_source="ac",le="300"} 0`}},
 		{name: "a deploy mediator's run", observe: func(s *Surface) { s.CountMediatorRun("finished_remediation") },
 			want: []string{`agentrepl_deploy_mediator_runs_total{outcome="finished_remediation",power_mode="standard",power_source="ac"} 1`}},
 		{name: "a production check that dispatched", observe: func(s *Surface) { s.ObserveProductionCheck("dispatched", 2) },
@@ -115,4 +120,6 @@ func TestTheOffSurfaceTimesNoMerge(t *testing.T) {
 	s.ObserveMergeHead("landed", time.Second)
 	s.ObserveNotice("agent_sent", 1)
 	s.CountSuppressedNotice("workspace-child-notice")
+	s.ObserveMediatorActivity("landing", "landed", time.Second)
+	s.ObserveDeployHold(time.Second)
 }

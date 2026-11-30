@@ -45,6 +45,7 @@ func (c *controller) recordDeployTakeover(m Manifest) {
 	before := c.deployTakeover
 	c.deployTakeover = true
 	c.deployStartedAt, c.handoverStartedAt = m.DeployStartedAt, m.WrittenAt
+	c.deployQueued = m.DeployQueued
 	c.unlock()
 	if !before {
 		c.log.Info(opProgress, "the handover being joined is a deploy's; this daemon says updated once it has taken over", nil)
@@ -64,15 +65,16 @@ func shimDeferred(check StaleCheck) bool {
 func (c *controller) finishDeployStory(deferred map[ids.WorkspaceID][]deployprogress.Note, fields dlog.Context) {
 	c.mu.Lock()
 	deploy := c.deployTakeover
-	deployStarted, handoverStarted := c.deployStartedAt, c.handoverStartedAt
+	deployStarted, handoverStarted, queued := c.deployStartedAt, c.handoverStartedAt, c.deployQueued
 	c.deployTakeover = false
 	c.deployStartedAt, c.handoverStartedAt = time.Time{}, time.Time{}
+	c.deployQueued = 0
 	c.unlock()
 	if !deploy {
 		c.log.Debug(opProgress, "this takeover was no deploy's; there is no deploy story to finish", fields)
 		return
 	}
-	c.timeDeployTakeover(deployStarted, handoverStarted, fields)
+	c.timeDeployTakeover(deployStarted, handoverStarted, queued, fields)
 	c.deps.HotReload.TookOver()
 	c.deps.HotReload.ShimsJudged()
 	c.log.Info(opProgress, "took over from a deploy's handover; saying updated on every strip",

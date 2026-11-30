@@ -163,6 +163,9 @@ type controller struct {
 	// that manifest; the successor times both once it has taken over. Zero
 	// when the manifest did not say (an older daemon wrote it).
 	deployStartedAt, handoverStartedAt time.Time
+	// deployQueued is how long the landing that asked for that deploy waited
+	// for it to begin, from the manifest.
+	deployQueued time.Duration
 	// claimedAdoptions counts the adoptions past their serving claim that have
 	// not yet made the workspace owned here, and claimedIdle closes when the
 	// count falls to zero (adopt.go, awaitClaimedOwned). Guarded by mu.

@@ -67,29 +67,32 @@ type Standalone struct {
 	// Held is a service that takes its socket from a socket holder
 	// (Restarter.Holders), ensured before it starts or restarts.
 	Held bool
+	// Timing names its restart in the restart series
+	// (restarttiming.ServiceRestart).
+	Timing restarttiming.Service
 }
 
 // The standalone services.
 var (
 	Zettel = Standalone{Component: ComponentZettel, Label: ZettelLabel, Service: buildreport.ServiceZettel,
-		Progress: deployprogress.Zettel, Short: "zettel", Display: "zettel"}
+		Progress: deployprogress.Zettel, Short: "zettel", Display: "zettel", Timing: restarttiming.Zettel}
 	Tests = Standalone{Component: ComponentTests, Label: TestsLabel, Service: buildreport.ServiceTests,
-		Progress: deployprogress.Tests, Short: "test service", Display: "the test service"}
+		Progress: deployprogress.Tests, Short: "test service", Display: "the test service", Timing: restarttiming.Tests}
 	Wifi = Standalone{Component: ComponentPersistentWifi, Label: WifiLabel, Service: buildreport.ServicePersistentWifi,
 		Progress: deployprogress.PersistentWifi, Short: "persistent-wifi service", Display: "the persistent-wifi service",
-		Held: true}
+		Held: true, Timing: restarttiming.PersistentWifi}
 	Watcher = Standalone{Component: ComponentWatcher, Label: WatcherLabel, Service: buildreport.ServiceWatcher,
 		Progress: deployprogress.Watcher, Short: "Watcher service", Display: "the Watcher service",
-		Held: true}
+		Held: true, Timing: restarttiming.Watcher}
 	Login = Standalone{Component: ComponentLogin, Label: LoginLabel, Service: buildreport.ServiceLogin,
 		Progress: deployprogress.Login, Short: "login service", Display: "the login service",
-		Held: true}
+		Held: true, Timing: restarttiming.Login}
 	Chessboard = Standalone{Component: ComponentChessboard, Label: ChessboardLabel, Service: buildreport.ServiceChessboard,
 		Progress: deployprogress.Chessboard, Short: "chess board service", Display: "the chess board service",
-		Held: true}
+		Held: true, Timing: restarttiming.Chessboard}
 	NewsDigest = Standalone{Component: ComponentNewsDigest, Label: NewsDigestLabel, Service: buildreport.ServiceNewsDigest,
 		Progress: deployprogress.NewsDigest, Short: "news digest service", Display: "the news digest service",
-		Held: true}
+		Held: true, Timing: restarttiming.NewsDigest}
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
@@ -269,7 +272,12 @@ var serviceWatches = map[restarttiming.Service][]restarttiming.Watched{
 // measuring the services it brings back while it runs.
 func (r *Restarter) timed(service restarttiming.Service, restart func() error) error {
 	began := r.Clock.Now()
-	closeWindow := r.ResourceWindows.OpenWindow(restarttiming.ServiceRestart, string(service), serviceWindowBounds[service], serviceWatches[service]...)
+	// ONLY THE STORE AND THE SIDECAR ARE WATCHED: the other services are
+	// timed alone, since no resource window bound was measured for them.
+	closeWindow := func() {}
+	if watches, watched := serviceWatches[service]; watched {
+		closeWindow = r.ResourceWindows.OpenWindow(restarttiming.ServiceRestart, string(service), serviceWindowBounds[service], watches...)
+	}
 	err := restart()
 	closeWindow()
 	r.Restarts.ObserveRestart(restarttiming.OfService(service, restarttiming.OutcomeOf(err), r.Clock.Now().Sub(began)))
@@ -374,6 +382,11 @@ func (r *Restarter) ensureBothLoaded(ctx context.Context) (storeBootstrapped, si
 // while the launcher is out waits in its held socket's backlog until it
 // accepts again.
 func (r *Restarter) RestartLauncher(ctx context.Context) error {
+	return r.timed(restarttiming.Launcher, func() error { return r.restartLauncher(ctx) })
+}
+
+// restartLauncher is RestartLauncher's work.
+func (r *Restarter) restartLauncher(ctx context.Context) error {
 	fields := dlog.Context{"launcher": LauncherLabel, "app": r.LauncherApp, "holder": r.LauncherHolder}
 	if r.RegisterApp == nil || r.LauncherApp == "" {
 		panic("deploy: RestartLauncher on a restarter with no launcher to register")
@@ -443,10 +456,12 @@ func (r *Restarter) retireService(ctx context.Context, label, what string, field
 // it is out -- but for the merge gates' runs on the test service, which are
 // taken off it first and held until it answers again (restartTests).
 func (r *Restarter) RestartStandalone(ctx context.Context, s Standalone) error {
-	if s.Component == ComponentTests {
-		return r.restartTests(ctx, s)
-	}
-	return r.restartStandalone(ctx, s)
+	return r.timed(s.Timing, func() error {
+		if s.Component == ComponentTests {
+			return r.restartTests(ctx, s)
+		}
+		return r.restartStandalone(ctx, s)
+	})
 }
 
 // restartStandalone is RestartStandalone's restart of S on the service
@@ -881,6 +896,11 @@ func (r *Restarter) restartOn(ctx context.Context, label string, changed bool, f
 // no installer had written, and the deploy's bootstrap of the missing plist
 // failed with exit 5.
 func (r *Restarter) RestartHolder(ctx context.Context, h holderensure.Holder) error {
+	return r.timed(restarttiming.Holder, func() error { return r.restartHolder(ctx, h) })
+}
+
+// restartHolder is RestartHolder's work.
+func (r *Restarter) restartHolder(ctx context.Context, h holderensure.Holder) error {
 	fields := dlog.Context{"holder": h.ID, "label": h.Label}
 	held, _, err := r.Services.Status(ctx, h.Label)
 	if err != nil {

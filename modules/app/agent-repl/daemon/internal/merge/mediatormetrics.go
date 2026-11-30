@@ -50,6 +50,46 @@ const (
 // MediatorTokenKinds are every kind a turn records, each once per turn.
 var MediatorTokenKinds = []string{MediatorTokensFreshInput, MediatorTokensCacheRead, MediatorTokensOutput}
 
+// The activities of a deploy mediator's remediation finish that are timed
+// (Meter.ObserveMediatorActivity), beside the spans the mediation already
+// times: its `rollout` and `assessment` spans (MediationSpan*), and its
+// compaction (MediatorCompaction*).
+const (
+	// MediatorActivityTesting is the finish's full gate run, from its start
+	// until its result.
+	MediatorActivityTesting = "testing"
+	// MediatorActivityFixing is the workspace fixing what its gate or its
+	// landing sent back, from being sent back until it finishes again.
+	MediatorActivityFixing = "fixing"
+	// MediatorActivityLanding is the direct landing's script, from its start
+	// until its answer.
+	MediatorActivityLanding = "landing"
+)
+
+// The outcomes the activities end in.
+const (
+	// ActivityPassed ends a testing: the gate passed.
+	ActivityPassed = "passed"
+	// ActivityFailed ends a testing whose suite failed, or a landing that
+	// failed (an error, its bound, an exit no step answers).
+	ActivityFailed = "failed"
+	// ActivityDidNotRun ends a testing whose gate did not run.
+	ActivityDidNotRun = "did_not_run"
+	// ActivityRefinished ends a fixing: the workspace finished again.
+	ActivityRefinished = "refinished"
+	// ActivityLanded ends a landing that landed.
+	ActivityLanded = "landed"
+	// ActivityRefused ends a landing the script refused, sent back to its
+	// workspace.
+	ActivityRefused = "refused"
+)
+
+// observeActivity records that ACTIVITY of a finish, begun at SINCE, ended
+// OUTCOME.
+func (o *orchestrator) observeActivity(activity, outcome string, since time.Time) {
+	o.deps.Meter.ObserveMediatorActivity(activity, outcome, o.deps.Now().Sub(since))
+}
+
 // The ways a mediator's run ends.
 const (
 	// MediatorRunApproved: the mediator approved the deploy.

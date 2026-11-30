@@ -113,6 +113,10 @@ type Ask struct {
 	// manifest carries it to the successor, which times the whole deploy
 	// from it once it has taken over (restarttiming.DeployTotal).
 	DeployStartedAt time.Time
+	// Queued is how long the landing that asked for the deploy waited for it
+	// to begin, zero when none did. The manifest carries it to the successor,
+	// which states the landing-to-updated total (restarttiming.DeployLandedTotal).
+	Queued time.Duration
 	// HotReload is the deploy's hot reload card (hotreload.Tracker.Handoff),
 	// which the manifest carries to the successor so it goes on drawing it.
 	// Empty when the deploy draws no card.

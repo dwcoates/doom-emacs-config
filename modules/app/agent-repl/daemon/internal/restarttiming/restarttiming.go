@@ -59,6 +59,13 @@ const (
 	// the protobufs, a build-frontend target (a service), or the Wi-Fi
 	// helper. A deploy's whole build is the deploy's own build phase.
 	DeployBuildStep Restart = "deploy_build"
+	// DeployInstallStep is ONE artifact of a deploy's install: a staged
+	// artifact whose content differs from the installed one, put in place.
+	DeployInstallStep Restart = "deploy_install"
+	// DeployDecideStep is ONE judgement or push inside a deploy's decide
+	// phase: the layout read, the handover's acceptance, the stale-shim
+	// judgement, the webapp reload push, the elisp push.
+	DeployDecideStep Restart = "deploy_decide"
 )
 
 // Outcome is how the timed restart or phase ended, the `outcome` label.
@@ -100,6 +107,25 @@ const (
 	// DeployTotal is the whole deploy, from its start until `updated`: said by
 	// the daemon that stays, or by the successor of one that moved.
 	DeployTotal DeployPhase = "total"
+	// DeployQueued is the time a landing waited for its deploy to begin: from
+	// the landing reaching the deployer until the deploy committed, which a
+	// deploy already running, or one waiting out a takeover, stretches. Only
+	// a deploy a landing asked for has it.
+	DeployQueued DeployPhase = "queued"
+	// DeploySetup is the glue before the build: from the deploy's commit
+	// until its build began (the landing reports covered, the hot reload
+	// begun, the sidebar swept, the staging directory made).
+	DeploySetup DeployPhase = "setup"
+	// DeployGap is the time no other phase of the deploy covers, stated by
+	// the deploying daemon: a deploy that stays, its total less setup, build,
+	// install, restart_services and decide; a deploy that moves the daemon,
+	// the commit-to-decision time those five left over (what follows the
+	// decision is the successor's handover).
+	DeployGap DeployPhase = "gap"
+	// DeployLandedTotal is the deploy-in-flight total: from the landing
+	// reaching the deployer until `updated` (queued plus total). Only a deploy
+	// a landing asked for has it.
+	DeployLandedTotal DeployPhase = "landed_total"
 )
 
 // BootPhase is one phase of a daemon's boot, each measured from the
@@ -139,6 +165,17 @@ type Service string
 const (
 	Store   Service = "store"
 	Sidecar Service = "sidecar"
+	// The services a deploy restarts besides the store and the sidecar,
+	// each timed from its restart's start until it is back in service.
+	Holder         Service = "holder"
+	Zettel         Service = "zettel"
+	Tests          Service = "tests"
+	PersistentWifi Service = "persistent_wifi"
+	Watcher        Service = "watcher"
+	Login          Service = "login"
+	Chessboard     Service = "chessboard"
+	NewsDigest     Service = "news_digest"
+	Launcher       Service = "launcher"
 )
 
 // StartVia is the bring-up that started a workspace's session, its `cause`.
@@ -307,6 +344,38 @@ func observation(r Restart, phase, cause string, outcome Outcome, ws ids.Workspa
 // OfDeploy is one deploy phase.
 func OfDeploy(p DeployPhase, outcome Outcome, d time.Duration) Observation {
 	return observation(Deploy, string(p), "", outcome, "", d)
+}
+
+// DecideStep is one step inside a deploy's decide phase, the `phase` of a
+// DeployDecideStep.
+type DecideStep string
+
+// The decide steps.
+const (
+	// DecideLayout is the fresh daemon's state layout read, and its migrations
+	// judged additive or breaking.
+	DecideLayout DecideStep = "layout"
+	// DecideHandoverAccepted is the daemon's handover (or its restart across
+	// a layout change) asked of the rollout until it accepted.
+	DecideHandoverAccepted DecideStep = "handover_accepted"
+	// DecideShimJudgement is every live shim judged against the installed
+	// bundle, each stale one registered to bounce.
+	DecideShimJudgement DecideStep = "shim_judgement"
+	// DecideWebappReload is every webview on an older webapp told to reload.
+	DecideWebappReload DecideStep = "webapp_reload"
+	// DecideElispPush is the fresh elisp decided and pushed to every Emacs.
+	DecideElispPush DecideStep = "elisp_push"
+)
+
+// OfDeployDecide is one step inside a deploy's decide phase.
+func OfDeployDecide(step DecideStep, outcome Outcome, d time.Duration) Observation {
+	return observation(DeployDecideStep, string(step), "", outcome, "", d)
+}
+
+// OfInstallStep is one artifact of a deploy's install. artifact is the
+// installer's artifact name, a closed set the deploy declares.
+func OfInstallStep(artifact string, outcome Outcome, d time.Duration) Observation {
+	return observation(DeployInstallStep, artifact, "", outcome, "", d)
 }
 
 // OfBoot is one boot phase, measured from the process's start.
