@@ -401,17 +401,17 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 }
 
 // statusWordLocked is the word WS's footer row draws: its merge step's word
-// while its merge is in line or in flight, else its arm's, each as ONE word
-// (oneWord).
+// while its merge is in line or in flight (the bubble tab's own word, which the
+// merge package pins), else its arm's as ONE word (oneWord).
 func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
 	if step, ok := t.steps[ws]; ok {
-		return oneWord(mergestepword.Short(mergestepword.Of(step)))
+		return mergestepword.Of(step)
 	}
 	return oneWord(strings.ReplaceAll(m.Arm, "_", " "))
 }
 
 // oneWords are the footer row's one-word status words (owner request,
-// 2026-11-30), for every arm or merge step whose own word is more than one.
+// 2026-11-30), for every arm whose own word is more than one.
 var oneWords = map[string]string{
 	"turn died":       "died",
 	"start failed":    "failed",

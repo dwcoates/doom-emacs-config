@@ -675,7 +675,7 @@ func TestAChildInAMergeReadsItsStepsWord(t *testing.T) {
 		{name: "in the merge's test run", arm: "merging", step: footer.StepTesting, want: "testing"},
 		{name: "rebasing", arm: "merging", step: footer.StepRebasing, want: "rebasing"},
 		{name: "deploying", arm: "merging", step: footer.StepDeploying, want: "deploying"},
-		{name: "fixing tests in the merge's own turn", arm: "thinking", step: footer.StepFixing, want: "fixing"},
+		{name: "fixing tests in the merge's own turn", arm: "thinking", step: footer.StepFixing, want: "fixing tests"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -900,20 +900,5 @@ func TestAFooterChildRowDrawsAColdGateAsColdInGrey(t *testing.T) {
 	// Assert
 	if got := f.footer.last(); len(got) != 1 || got[0].Status != "cold" || got[0].Tone != "none" {
 		t.Fatalf("footer = %+v, want cold in none (grey)", got)
-	}
-}
-
-func TestAMergeStepIsDrawnAsOneWord(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "merging", Tone: "purple"})
-
-	// Act
-	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepConflictResolution})
-
-	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Status != "conflicts" {
-		t.Fatalf("footer = %+v, want conflicts", got)
 	}
 }

@@ -1,7 +1,6 @@
 package mergestepword
 
 import (
-	"strings"
 	"testing"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -78,18 +77,4 @@ func TestOfPanicsOnAStepOutsideTheTable(t *testing.T) {
 
 	// Act
 	Of("no_such_step")
-}
-
-func TestShortReducesEveryMultiWordWordOfTheTableToOne(t *testing.T) {
-	for step, word := range words {
-		t.Run(word, func(t *testing.T) {
-			// Act
-			got := Short(Of(step))
-
-			// Assert
-			if strings.ContainsAny(got, " -") {
-				t.Fatalf("Short(%q) = %q, want one word", word, got)
-			}
-		})
-	}
 }
