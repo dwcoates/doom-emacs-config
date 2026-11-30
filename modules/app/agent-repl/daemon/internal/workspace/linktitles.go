@@ -81,9 +81,9 @@ func (t linkTitling) listing() string {
 	var b strings.Builder
 	for i, l := range t.links {
 		if t.isNew(i) {
-			fmt.Fprintf(&b, "LINK %d NEW %s\n", i+1, l.url)
+			b.WriteString(fmt.Sprintf("LINK %d NEW %s\n", i+1, l.url))
 		} else {
-			fmt.Fprintf(&b, "LINK %d HELD %s LABEL %s\n", i+1, l.url, l.label)
+			b.WriteString(fmt.Sprintf("LINK %d HELD %s LABEL %s\n", i+1, l.url, l.label))
 		}
 	}
 	return strings.TrimSuffix(b.String(), "\n")
