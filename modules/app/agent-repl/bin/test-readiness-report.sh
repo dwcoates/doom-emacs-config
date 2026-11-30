@@ -356,9 +356,9 @@ t_dirty_stamp_flagged_and_still_measured() {
 
 # --- 6. a stamp naming an unknown revision errors, without killing the run --
 t_unknown_deployed_revision_errors_per_system() {
-    local root systems=11; root="$(new_root)"
+    local root systems=12; root="$(new_root)"
     # The launcher is reported on macOS alone.
-    [ "$(uname)" != Darwin ] || systems=12
+    [ "$(uname)" != Darwin ] || systems=13
     stamp "$root/webapp/dist/.built-sha" "0123456789012345678901234567890123456789"
     run_report "$root"
     if [ "$RC" -eq 0 ] \
