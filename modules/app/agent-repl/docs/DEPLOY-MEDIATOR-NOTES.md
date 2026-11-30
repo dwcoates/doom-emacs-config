@@ -170,7 +170,19 @@ Its brief names this file, and it is the mediator's to write.
   `turns.origin` text is carried onto the surviving origin closest in meaning
   (2026-11-26: `PROMPT_ORIGIN_MERGE_PICK` onto
   `PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR`, layout 223). The live file can be
-  checked read-only with sqlite before deciding.
+  checked read-only with sqlite before deciding. Layout 231 (commit
+  `c793be93bd`, 2026-11-30) is a worked example: it drops the
+  `FeedChildHead.glyph` and `FeedChild.border` fields 8bea60c80b retired
+  without a row edit, which the restore refused at ERROR for every stored
+  child row.
+- `daemon.cachelapse.drive` "the keep-alive went unanswered past its bound"
+  at WARN, when a `daemon.netstate` outage overlapped the wait from its `sent`
+  to the record (2026-11-30 15:35:13 to 15:37:13, the network down 15:35:15 to
+  15:35:23), was the network's doing, not agent-repl's. Since 2026-11-30 such
+  a wait is recorded at INFO, transient, as "the keep-alive went unanswered
+  past its bound while the network was down", with the outage's
+  `outage_since` and `outage_restored` (or `outage_standing`). A WARN of it now
+  means the network monitor saw the network up through the whole wait.
 - `daemon.wsm.*` "refused a write on a read-only handle" at a deploy's boot
   means a new writer runs on the joining daemon before its promotion; the fix
   is the store's held-write pattern (hold under `heldMu`, write in `Promote`),
