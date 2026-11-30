@@ -221,7 +221,7 @@ func putSessionTx(ctx context.Context, tx *sql.Tx, sess Session) error {
 		// that re-reads the session (a bind over the stop that parked it), is no
 		// new park: only ParkSession records one.
 		carriedPark := kind.Valid && kind.String == TerminalParked && storedAt.Valid &&
-			storedAt.Int64 == nanos(sess.Terminal.At) && storedDetail.String == sess.Terminal.Detail
+			storedAt.Int64 == sqlrows.Nanos(sess.Terminal.At) && storedDetail.String == sess.Terminal.Detail
 		if sess.Terminal.Kind == TerminalParked && !carriedPark {
 			return fmt.Errorf("wsm: workspace %s: %w", sess.Workspace, ErrParkOutsideParkSession)
 		}
