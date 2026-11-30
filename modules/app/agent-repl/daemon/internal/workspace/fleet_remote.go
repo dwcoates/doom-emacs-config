@@ -70,7 +70,7 @@ func (f *Fleet) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *
 	gate := f.startGate(ws)
 	gate.Lock()
 	defer gate.Unlock()
-	if running, _ := f.Running(ws); running.Turn != nil || !running.LiveWork.Empty() {
+	if f.busy(ws) {
 		return remote.ErrBusy
 	}
 	session, found, err := f.deps.DB.Session(ctx, ws)

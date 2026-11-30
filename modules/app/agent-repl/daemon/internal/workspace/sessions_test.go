@@ -5645,3 +5645,41 @@ func (fixtureRemoteSession) KeepAlive(context.Context, ids.WorkspaceID) (*shimv1
 func (s fixtureRemoteSession) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *conversationv1.SessionCold) error {
 	return s.f.fleet.CompactInSession(ctx, ws, cold)
 }
+
+func TestBusyJudgesTheWorkInFlightOnTheSession(t *testing.T) {
+	turn := ids.TurnID("turn-1")
+	tests := []struct {
+		name    string
+		start   bool
+		arrange func(w *fakeWatcher)
+		want    bool
+	}{
+		{name: "no session", want: false},
+		{name: "a turn in flight", start: true, arrange: func(w *fakeWatcher) { w.turn = &turn }, want: true},
+		{name: "live detached work", start: true, arrange: func(w *fakeWatcher) {
+			w.live = sessionwatcher.LiveWorkSet{Shells: []*conversationv1.DetachedWorkId{{Value: "work-1"}}}
+		}, want: true},
+		{name: "an idle session", start: true, arrange: func(*fakeWatcher) {}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFleetFixture(t)
+			ws := resumable(f)
+			if tt.start {
+				if err := f.fleet.Start(context.Background(), ws); err != nil {
+					t.Fatalf("Start: %v", err)
+				}
+				tt.arrange(f.watcher)
+			}
+
+			// Act
+			got := f.fleet.busy(ws)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("busy = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

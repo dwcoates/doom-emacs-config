@@ -41,7 +41,7 @@ func (f *Fleet) RaiseProjectedGate(ctx context.Context, life *ordinary.Lifecycle
 	if standing {
 		return false, nil
 	}
-	if running, _ := f.Running(ws); running.Turn != nil || !running.LiveWork.Empty() {
+	if f.busy(ws) {
 		return false, nil
 	}
 	session, found, err := f.deps.DB.Session(ctx, ws)

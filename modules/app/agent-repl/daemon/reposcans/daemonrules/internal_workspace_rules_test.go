@@ -1012,3 +1012,21 @@ func TestEveryTypedShimRefusalIsReadThroughShimRefused(t *testing.T) {
 		t.Fatalf("typed refusals built without shimRefused:\n%s", strings.Join(strays, "\n"))
 	}
 }
+
+// TestBusyHasOneHome fails when a source of this package judges a session
+// busy by hand -- a turn in flight or live detached work read off Running --
+// instead of asking Fleet.busy in sessions.go, so no site's judgement drifts
+// from the one the others share.
+func TestBusyHasOneHome(t *testing.T) {
+	sourcescan.InPackage(t, internalWorkspaceDir)
+	// Arrange
+	byHand := regexp.MustCompile(`\.Turn != nil \|\| !\w+\.LiveWork\.Empty\(\)`)
+
+	// Act
+	sites := sourcescan.SitesMatching(t, internalWorkspaceDir, byHand)
+
+	// Assert
+	if len(sites) != 1 || sites[0] != "sessions.go" {
+		t.Fatalf("busy is judged by hand at %v, want only Fleet.busy in sessions.go", sites)
+	}
+}

@@ -826,6 +826,16 @@ func (f *Fleet) Running(ws ids.WorkspaceID) (Running, bool) {
 	return Running{Turn: session.watcher.TurnInFlight(), LiveWork: session.watcher.LiveWork()}, true
 }
 
+// busy is THE judgement of whether the workspace's session has work in
+// flight that a replacement of its shim, or a cold gate raised over it,
+// would cut: a turn in flight or live detached work. A workspace with no
+// session is not busy. Every such check in this package asks it, so no site
+// judges busy by a narrower expression of its own.
+func (f *Fleet) busy(ws ids.WorkspaceID) bool {
+	running, _ := f.Running(ws)
+	return running.Turn != nil || !running.LiveWork.Empty()
+}
+
 // Blockers names what keeps a workspace from being free: its turn in flight
 // and each live detached item, for a record of what a freeness wait waits on.
 // A workspace with no session, or one parked behind a cold gate, has none.
