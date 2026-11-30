@@ -6772,34 +6772,33 @@ describe("the response subtree box (feed/subtree-box.ts)", () => {
     expect([strength("--composer-entry-bg"), strength("--code-bg")]).toEqual([12, 4]);
   });
 
-  // Owner request, 2026-10-26: a highlighted tree entry carries no accent bar
-  // on its left margin, whichever highlight draws it.
+  // Owner request, 2026-11-30: every highlighted tree line is the canonical
+  // orange as its text color, never a grey background.
   it.each([
-    [".mp-line.mp-line-composing", "--composer-entry-bg"],
-    [".mp-line.mp-line-revealed", "--composer-entry-bg"],
-    [".mp-line.mp-line-hovered", "--composer-entry-bg"],
-    [".mp-line.mp-line-referenced", "--reference-bg"],
-  ])("%s paints the one shared box in %s, without the accent's left bar", (selector, fill) => {
+    ".mp-line.mp-line-composing",
+    ".mp-line.mp-line-revealed",
+    ".mp-line.mp-line-hovered",
+    ".mp-line.mp-line-referenced",
+    ".mp-line.mp-line-composing-cited",
+  ])("%s colors its text orange and paints no background", (selector) => {
     // Arrange / Act
-    const rule = rulesOfSelector(selector);
+    const sheet = withoutBlockComments(stylesheet);
+    const ink = rulesOfSelector(selector);
+    const text = new RegExp(`${selector.replaceAll(".", "\\.")} \\.mp-content[^{]*\\{ color: var\\(--line-hl-ink\\); \\}`);
 
     // Assert
-    expect(rule).toMatch(/var\(--box-bg\) var\(--box-left\)/);
-    expect(rule).toContain(`--box-bg: var(${fill})`);
-    expect(rule).not.toMatch(/--accent/);
+    expect([ink, text.test(sheet)]).toEqual([expect.stringContaining("--line-hl-ink: var(--canonical-orange)"), true]);
+    expect(ink).not.toMatch(/background/);
   });
 
-  // Owner request, 2026-11-22: a prompt entry lit by its response's label wears
-  // the highlight grey with the canonical orange as its text.
-  it.each([["background", "var(--highlight-grey)"], ["color", "var(--canonical-orange)"]])(
-    "lights a prompt entry's %s as %s",
-    (property, want) => {
-      // Arrange / Act
-      const rule = declarationsOf(".mp-entry.mp-entry-lit") ?? "";
-      // Assert
-      expect(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+);`).exec(rule)?.[1]?.trim()).toBe(want);
-    },
-  );
+  // Owner request, 2026-11-30: a prompt entry lit by its response's label wears
+  // the canonical orange as its text, with no grey background.
+  it("lights a prompt entry's color as the canonical orange with no background", () => {
+    // Arrange / Act
+    const rule = declarationsOf(".mp-entry.mp-entry-lit") ?? "";
+    // Assert
+    expect(rule.replace(/\s+/g, "")).toBe("color:var(--canonical-orange);");
+  });
 
   it("shares the sidebar's selected row fill as the one highlight grey", () => {
     // Arrange / Act
