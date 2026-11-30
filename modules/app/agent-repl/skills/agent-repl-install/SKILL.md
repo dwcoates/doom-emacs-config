@@ -77,6 +77,7 @@ Every skill agent-repl ships, and where agents can load it. A GLOBAL skill is li
       - *NOTE*: Tell the user how long a Slack or Zettel notification stays up: 15 seconds unless they set `NotificationSeconds`, a whole number of seconds above zero, with `defaults write app.zettel NotificationSeconds -int <seconds>`. The next notification uses the new value, with no restart.
     - e. For a bin dir that is not on PATH, have the user add the printed `export PATH=...` line to their shell profile; it reaches Emacs at step 5.
     - f. For Emacs, after install replaced the app, have the user restart Emacs so the new build runs.
+      - *NOTE*: On macOS the pinned Emacs makes every agent-repl web view inspectable. Safari lists them under its Develop menu only once the user turns on Safari → Settings → Advanced → "Show features for web developers".
     - g. For a Linux package install sudo could not run without a password, have the user run the printed sudo command in a terminal.
     - h. For a sudo grant, have the user run the printed command in a terminal; it asks for their password and installs only after the grant checks clean.
   - For each `failed` line, and each line whose install ran but left it unmet, go to step 4 with that line as the failure.
