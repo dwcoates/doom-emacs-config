@@ -276,7 +276,7 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		// dot projects the footer's step. The footer holds the statement
 		// whatever turn it names and reads it against the turn in flight, so
 		// no turn edge of this watcher's has to precede it.
-		w.log.Debug("daemon.sessionwatcher.session_update", "session fact routed to the footer", dlog.Context{
+		w.log.Log(dlog.LevelDebug, "daemon.sessionwatcher.session_update", toFooter, dlog.Context{
 			"arm": sessionArm(update),
 		})
 		w.sinks.Footer.OnSessionUpdate(w.ws, update)
