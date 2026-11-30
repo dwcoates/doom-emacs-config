@@ -26,7 +26,7 @@ import (
 // there is no readiness to wait for.
 
 // wifiServiceStopBound bounds the service's exit on SIGTERM: its orderly
-// drain (servicecmd.ShutdownGrace) and the process's own exit.
+// drain (servicemain.ShutdownGrace) and the process's own exit.
 const wifiServiceStopBound = 2 * 5 * time.Second
 
 // wifiHost is the fake host a state root's service was started over.

@@ -31,12 +31,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
-	"time"
 
 	"agentrepl/logging/buildreport"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
 
 	"agent-repld/internal/chessboard"
@@ -50,26 +47,6 @@ import (
 // holderSocketName is the name of the listener the service takes from its
 // socket holder (the holder's `sockets` entry in daemon/requirements.json).
 const holderSocketName = "chessboard"
-
-// shutdownGrace bounds the orderly drain of in-flight requests: a change
-// watch is one and ends with the drain, and the daemon opens it again. The
-// bound is persistent-wifi's on the same server (cmd/agent-repl-wifi), whose
-// drains took at worst 0.33ms over 50 drains idle on 2026-11-26 and which
-// holds 100ms against a gate's host load. UNMEASURED for this service: every
-// stop records its drain time (`drain_us` on the "stop steps ended" record),
-// and the bound is to be re-sized from those records.
-const shutdownGrace = 100 * time.Millisecond
-
-// loopsGrace bounds the boards' resolutions ending once the service is told
-// to stop. UNMEASURED: 100ms like the persistent-wifi service's loops, and the
-// stop records its time (`loops_us` on the "stop steps ended" record) so the
-// bound is re-sized from real stops.
-const loopsGrace = 100 * time.Millisecond
-
-// probeTimeout bounds the dial that decides whether an existing socket has a
-// live service behind it, when the service binds its own socket (the same
-// bound and measurement as cmd/agent-repl-wifi's).
-const probeTimeout = 100 * time.Millisecond
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -137,11 +114,11 @@ func run(o options) (err error) {
 		return fmt.Errorf("agent-repl-chessboard: build the command runner: %w", err)
 	}
 	telemetry := chessboardmetrics.New()
-	surface, err := metrics.OpenService(metrics.ProgramChessboard, o.metricsRoot, metricsRecord(log), telemetry.Collectors()...)
+	surface, err := metrics.OpenService(metrics.ProgramChessboard, o.metricsRoot, service.MetricsRecord(log), telemetry.Collectors()...)
 	if err != nil {
 		return fmt.Errorf("agent-repl-chessboard: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
+	defer metrics.CloseService(surface, service.MetricsRecord(log))
 
 	life, stop := context.WithCancel(context.Background())
 	defer stop()
@@ -166,18 +143,16 @@ func run(o options) (err error) {
 		return err
 	}
 	srv := chessboard.NewServer(boards, log)
-	// THE BOARDS' RESOLUTIONS are the service's one loop: they end with the
-	// service's context, and the stop awaits them.
-	var loops sync.WaitGroup
-	loops.Add(1)
-	// inflight: joined: Serve's stop awaits the group.
-	go func() {
-		defer loops.Done()
-		<-life.Done()
-		boards.Wait()
-	}()
-	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Stop: stop, Loops: &loops,
-		ShutdownGrace: shutdownGrace, LoopsGrace: loopsGrace}, log)
+	// THE BOARDS' RESOLUTIONS are the service's one loop: the stop ends the
+	// boards' life, and the loop's end awaits them.
+	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: life, Loops: []servicemain.Loop{
+		{Name: "chessboard_boards", Run: func(ctx context.Context) error {
+			<-ctx.Done()
+			stop()
+			boards.Wait()
+			return nil
+		}},
+	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
 }
 
 // listen answers the listener the service serves on (servicemain.Service.Listen).
@@ -190,13 +165,5 @@ func announceBuild(log dlog.Logger, getenv func(string) string) {
 	service.AnnounceBuild(log, getenv)
 }
 
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "daemon.chessboard.service.metrics", message, dlog.Context(values))
-	}
-}
-
 // service names this command to the auxiliary services' shared steps.
-var service = servicemain.Service{Program: "agent-repl-chessboard", Op: "daemon.chessboard.service", HolderSocket: holderSocketName, Build: buildreport.ServiceChessboard, ProbeTimeout: probeTimeout}
+var service = servicemain.Service{Program: "agent-repl-chessboard", Op: "daemon.chessboard.service", HolderSocket: holderSocketName, Build: buildreport.ServiceChessboard, ProbeTimeout: servicemain.ProbeTimeout}

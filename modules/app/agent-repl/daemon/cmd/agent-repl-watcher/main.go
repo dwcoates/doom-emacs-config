@@ -31,12 +31,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
-	"time"
 
 	"agentrepl/logging/buildreport"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
 
 	"agent-repld/internal/clock"
@@ -60,20 +57,14 @@ const holderSocketName = "watcher"
 // op is the operation the service's own records carry.
 const op = "watcher.service"
 
-// THE STOP BOUNDS. The drain and the probe are the persistent-wifi service's,
-// measured the same way (cmd/agent-repl-wifi): a drain of in-flight requests
-// worst 0.33ms over 50 drains and a probe dial worst 24us over 300 dials on
-// an idle host (2026-11-26), held at 100ms because a merge gate's load makes
-// a 20ms stall plausible. The watchers' loops end on their context at their
-// next select, but a `gns` stream in flight ends only when its window does
-// (slackwatch.StreamWindow, 30s, the longest call a loop holds), so the
-// loops' stop is bounded at twice that window. Every stop records its own
-// times (`drain_us`, `loops_us`), so the bounds are re-sized from real stops.
-const (
-	shutdownGrace = 100 * time.Millisecond
-	probeTimeout  = 100 * time.Millisecond
-	loopsGrace    = 2 * slackwatch.StreamWindow
-)
+// loopsGrace bounds the watchers' loops ending at the stop. They end on their
+// context at their next select, but a `gns` stream in flight ends only when
+// its window does (slackwatch.StreamWindow, 30s, the longest call a loop
+// holds), so their stop is bounded at twice that window. The drain and the
+// probe are every service's (servicemain.ShutdownGrace,
+// servicemain.ProbeTimeout). Every stop records its own times (`drain_us`,
+// `loops_us`), so the bounds are re-sized from real stops.
+const loopsGrace = 2 * slackwatch.StreamWindow
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -140,11 +131,11 @@ func run(o options) (err error) {
 	signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sigc)
 
-	surface, err := metrics.OpenService(metrics.ProgramWatcher, o.metricsRoot, metricsRecord(log))
+	surface, err := metrics.OpenService(metrics.ProgramWatcher, o.metricsRoot, service.MetricsRecord(log))
 	if err != nil {
 		return fmt.Errorf("agent-repl-watcher: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
+	defer metrics.CloseService(surface, service.MetricsRecord(log))
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
@@ -172,21 +163,19 @@ func run(o options) (err error) {
 	}
 	srv := watcherrpc.NewServer(parts.server, log)
 
-	var loops sync.WaitGroup
-	for name, run := range map[string]func(context.Context){
-		"pull_requests": parts.pullRequests.Run,
-		"slack_threads": parts.slack.Run,
-	} {
-		loops.Add(1)
-		// inflight: joined: waitFor ends the service's stop on the group.
-		go func() {
-			defer loops.Done()
-			run(ctx)
-			log.Debug(op, "a watcher loop ended with its context", dlog.Context{"loop": name})
-		}()
+	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
+		{Name: "pull_requests", Run: endsWithItsContext(parts.pullRequests.Run)},
+		{Name: "slack_threads", Run: endsWithItsContext(parts.slack.Run)},
+	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: loopsGrace}, log)
+}
+
+// endsWithItsContext is a watcher's loop, which ends only with its context,
+// as a service loop.
+func endsWithItsContext(run func(context.Context)) func(context.Context) error {
+	return func(ctx context.Context) error {
+		run(ctx)
+		return nil
 	}
-	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Stop: stop, Loops: &loops,
-		ShutdownGrace: shutdownGrace, LoopsGrace: loopsGrace}, log)
 }
 
 // parts are the service's watchers and its server.
@@ -260,13 +249,5 @@ func newNonce() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "watcher.service.metrics", message, dlog.Context(values))
-	}
-}
-
 // service names this command to the auxiliary services' shared steps.
-var service = servicemain.Service{Program: "agent-repl-watcher", Op: "watcher.service", HolderSocket: holderSocketName, Build: buildreport.ServiceWatcher, ProbeTimeout: probeTimeout}
+var service = servicemain.Service{Program: "agent-repl-watcher", Op: "watcher.service", HolderSocket: holderSocketName, Build: buildreport.ServiceWatcher, ProbeTimeout: servicemain.ProbeTimeout}

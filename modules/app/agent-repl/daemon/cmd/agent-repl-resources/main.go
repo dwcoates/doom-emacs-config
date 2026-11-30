@@ -56,7 +56,7 @@ import (
 	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/resourcesrpc"
-	"agent-repld/internal/servicecmd"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/sessionlock"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/webfootprint"
@@ -73,9 +73,9 @@ const (
 	opBuild = "daemon.resources.service.build"
 )
 
-// resourcesService names this command to the helpers every service command shares
-// (internal/servicecmd).
-var resourcesService = servicecmd.Service{Program: "agent-repl-resources", Op: "daemon.resources.service", Report: buildreport.ServiceResources, HolderSocket: holderSocketName, Probe: servicecmd.ProbeTimeout}
+// resourcesService names this command to the auxiliary services' shared steps
+// (internal/servicemain).
+var resourcesService = servicemain.Service{Program: "agent-repl-resources", Op: "daemon.resources.service", HolderSocket: holderSocketName, Build: buildreport.ServiceResources, ProbeTimeout: servicemain.ProbeTimeout}
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -147,20 +147,21 @@ func run(o options) (err error) {
 		return fmt.Errorf("agent-repl-resources: open the metrics surface: %w", err)
 	}
 	defer metrics.CloseService(surface, resourcesService.MetricsRecord(log))
-	ln, err := resourcesService.Listen(servicecmd.Where{Socket: o.socket, Holder: o.holder, ListenFD: o.listenFD}, log)
+	ln, err := resourcesService.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 	if err != nil {
 		return err
 	}
 
 	log.Info(op, "the Resource Manager is serving", dlog.Context{"state_dir": o.layout.Dir()})
-	return resourcesService.Serve(context.Background(), log, sigc, built.server, ln, built.loops)
+	return resourcesService.Serve(servicemain.Run{Server: built.server, Listener: ln, Signals: sigc, Loops: built.loops,
+		ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
 }
 
 // built is everything the service runs.
 type built struct {
 	server     *resourcesrpc.Server
 	collectors []prometheus.Collector
-	loops      []servicecmd.Loop
+	loops      []servicemain.Loop
 }
 
 // build builds the collectors, the sweeps and the server over the state root.
@@ -208,7 +209,7 @@ func build(o options, surfaces dlog.Surfaces, log dlog.Logger) (built, error) {
 	return built{
 		server:     server,
 		collectors: append([]prometheus.Collector{collector}, windows.Collectors()...),
-		loops: []servicecmd.Loop{
+		loops: []servicemain.Loop{
 			// THE MEMORY POPUPS' SAMPLE: at once, then every minute, so the
 			// figures are measured from just after startup whether or not the
 			// metrics store has scraped this service yet.

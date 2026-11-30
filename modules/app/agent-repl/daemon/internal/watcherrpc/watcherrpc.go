@@ -16,11 +16,8 @@ import (
 	"net"
 	"net/http"
 	"sync"
-	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 
 	watcherv1 "agentrepl/proto/watcher/v1"
 	"agentrepl/proto/watcher/v1/watcherv1connect"
@@ -28,19 +25,12 @@ import (
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/h2cclient"
+	"agent-repld/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness
 // can point the daemon and the service at a private socket.
 const EnvSocket = "AGENT_REPL_WATCHER_SOCKET"
-
-// readHeaderTimeout bounds a client's request headers on the unix socket.
-// The only caller is the local daemon, whose headers arrive in well under a
-// millisecond; the persistent-wifi service measured its connect-to-first-
-// answer worst at 1.31ms over 300 fresh connections (2026-11-26) and set the
-// same 100ms bound, five times a 20ms stall under a gate's load. It only ever
-// ends a connection that is stuck.
-const readHeaderTimeout = 100 * time.Millisecond
 
 // Server serves watcher.v1.Watcher over Connect on a listener.
 type Server struct {
@@ -61,7 +51,7 @@ func NewServer(handler watcherv1connect.WatcherHandler, log dlog.Logger) *Server
 	path, h := watcherv1connect.NewWatcherHandler(handler)
 	mux.Handle(path, h)
 	return &Server{log: log, conns: map[net.Conn]struct{}{},
-		http: &http.Server{Handler: h2c.NewHandler(mux, &http2.Server{}), ReadHeaderTimeout: readHeaderTimeout}}
+		http: servicemain.HTTPServer(mux)}
 }
 
 // Serve serves LN until Shutdown; it answers http.ErrServerClosed then.

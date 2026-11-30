@@ -29,7 +29,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
-	"agent-repld/internal/servicecmd"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/webfootprint"
 )
 
@@ -87,7 +87,7 @@ func NewServer(deps Deps) *Server {
 	mux := http.NewServeMux()
 	path, handler := resourcemanagerv1connect.NewResourceManagerHandler(s)
 	mux.Handle(path, handler)
-	s.http = servicecmd.HTTPServer(mux)
+	s.http = servicemain.HTTPServer(mux)
 	return s
 }
 

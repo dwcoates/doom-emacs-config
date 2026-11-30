@@ -11,14 +11,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 
 	watcherv1 "agentrepl/proto/watcher/v1"
 	"agentrepl/proto/watcher/v1/watcherv1connect"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/heldlistenertest"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/tempdirs/tempdirstest"
 )
 
@@ -142,7 +141,7 @@ func daemonAt(t *testing.T, turn string) string {
 	mux := http.NewServeMux()
 	path, h := watcherv1connect.NewWatcherHostHandler(hostHandler{turn: turn})
 	mux.Handle(path, h)
-	srv := &http.Server{Handler: h2c.NewHandler(mux, &http2.Server{}), ReadHeaderTimeout: readHeaderTimeout}
+	srv := servicemain.HTTPServer(mux)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	addrPath := filepath.Join(t.TempDir(), "daemon.addr")
