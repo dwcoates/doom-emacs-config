@@ -680,8 +680,9 @@ export const AgentRepl: GenService<{
     output: typeof AnswerColdGateResponseSchema;
   },
   /**
-   * The one global stream: the roster's four snapshot streams, each resent
-   * whole only when it changes, for every webview alike. See
+   * The one global stream: the roster's four streams, each resent only when
+   * it changes and the workspaces stream's rows one at a time, for every
+   * webview alike. See
    * endpoint_watch_workspace_roster.proto.
    *
    * @generated from rpc agentrepl.v1.AgentRepl.WatchWorkspaceRoster

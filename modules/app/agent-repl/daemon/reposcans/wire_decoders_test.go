@@ -41,7 +41,8 @@ var anyCheck = regexp.MustCompile(`\(agent-repl-wire--check-keys\b`)
 var computed = map[string]int{
 	"wire-common.el": 3,
 	"wire-host.el":   16,
-	"wire-roster.el": 18,
+	// 19: the roster row's identity-only decoder, which narrows RosterRow on purpose.
+	"wire-roster.el": 19,
 	"wire-verbs.el":  1,
 }
 

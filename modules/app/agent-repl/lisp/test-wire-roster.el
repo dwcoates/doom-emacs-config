@@ -1141,11 +1141,15 @@ message."
 
 ;;;; ---- The lists' rows ----
 
+(defconst agent-repl-test-wire-roster--identity-row
+  "{\"workspace\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/1\"}}}"
+  "A `RosterRow' JSON as the workspaces tree carries one on the wire: identity alone.")
+
 (defun agent-repl-test-wire-roster--open-row (tab &rest children)
   "Return a `RosterOpenRow' JSON with TAB (a JSON member) and CHILDREN.
-The row is uncovered: no fold covers it."
+The row is uncovered: no fold covers it, and it carries its identity alone."
   (format "{\"row\":%s,\"tab\":{%s},\"foldCover\":{\"uncovered\":{}},\"children\":[%s]}"
-          (agent-repl-test-wire-roster--row "\"ready\":{}") tab
+          agent-repl-test-wire-roster--identity-row tab
           (mapconcat #'identity children ",")))
 
 (ert-deftest agent-repl-test-wire-roster-a-row-carries-no-family ()
@@ -1160,10 +1164,11 @@ The row is uncovered: no fold covers it."
   (let ((decoded (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-open-row
                   (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":3}"))))
-    (should (equal (list (plist-get (plist-get (plist-get decoded :row) :status) :arm)
+    (should (equal (list (plist-get decoded :row)
                          (plist-get decoded :tab)
                          (plist-get decoded :children))
-                   '(:ready (:tab (:arm :numbered :value (:number 3))) nil)))))
+                   '((:workspace (:workspace (:id "ws-1" :dir "/w/1")))
+                     (:tab (:arm :numbered :value (:number 3))) nil)))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-decodes-a-folded-tab ()
   "A folded tab decodes onto its own arm."
@@ -1257,7 +1262,7 @@ The row is uncovered: no fold covers it."
          (decoded (agent-repl-test-wire-roster--decode
                    #'agent-repl-wire-decode-roster-open-row
                    (format "{\"row\":%s,\"tab\":{\"numbered\":{\"number\":1}},\"foldCover\":{\"uncovered\":{}},\"repositoryBlocks\":[%s]}"
-                           (agent-repl-test-wire-roster--row "\"ready\":{}")
+                           agent-repl-test-wire-roster--identity-row
                            (agent-repl-test-wire-roster--block "repo-2" "beta" child))))
          (block (car (plist-get decoded :repository-blocks))))
     (should (equal (list (plist-get (plist-get block :repository) :id)
@@ -1320,7 +1325,7 @@ The row is uncovered: no fold covers it."
     (let ((decoded (agent-repl-test-wire-roster--decode
                     #'agent-repl-wire-decode-roster-open-row
                     (format "{\"row\":%s,\"tab\":{\"numbered\":{\"number\":1}},\"foldCover\":{\"uncovered\":{}},\"childrenFold\":%s}"
-                            (agent-repl-test-wire-roster--row "\"ready\":{}") (car case)))))
+                            agent-repl-test-wire-roster--identity-row (car case)))))
       (should (equal (plist-get decoded :children-fold) (cadr case))))))
 
 (ert-deftest agent-repl-test-wire-roster-open-row-without-children-decodes-no-children-fold ()
@@ -1351,10 +1356,10 @@ The row is uncovered: no fold covers it."
   (let ((decoded (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-backlog-row
                   (format "{\"row\":%s,\"children\":[{\"row\":%s}]}"
-                          (agent-repl-test-wire-roster--row "\"ready\":{}")
-                          (agent-repl-test-wire-roster--row "\"done\":{}")))))
-    (should (equal (plist-get (plist-get (plist-get (car (plist-get decoded :children)) :row) :status) :arm)
-                   :done))))
+                          agent-repl-test-wire-roster--identity-row
+                          agent-repl-test-wire-roster--identity-row))))
+    (should (equal (plist-get (car (plist-get decoded :children)) :row)
+                   '(:workspace (:workspace (:id "ws-1" :dir "/w/1")))))))
 
 (ert-deftest agent-repl-test-wire-roster-merged-and-closed-rows-nest-nothing ()
   "A merged or a closed row stands alone: a family on it is an unknown field."
@@ -1370,7 +1375,7 @@ The row is uncovered: no fold covers it."
   (dolist (spec (list (list #'agent-repl-wire-decode-roster-open-rows
                             (agent-repl-test-wire-roster--open-row "\"folded\":{}"))
                       (list #'agent-repl-wire-decode-roster-backlog-rows
-                            (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"ready\":{}")))
+                            (format "{\"row\":%s}" agent-repl-test-wire-roster--identity-row))
                       (list #'agent-repl-wire-decode-roster-merged-rows
                             (format "{\"row\":%s}" (agent-repl-test-wire-roster--row "\"ready\":{}")))
                       (list #'agent-repl-wire-decode-roster-closed-rows
@@ -1773,7 +1778,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
   "A whole workspaces stream: the repository sections, the open and backlogs, and current.")
 
 (ert-deftest agent-repl-test-wire-roster-decodes-the-whole-roster ()
-  "The workspaces stream is always whole, never a delta, and decodes as one picture."
+  "The workspaces tree decodes as one picture."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-workspace-roster
                   agent-repl-test-wire-roster--roster-json)
@@ -2132,9 +2137,11 @@ A hand-rolled list decoder would skip the shared helper and fail here."
   "A closed stream's snapshot holding one row.")
 
 (defun agent-repl-test-wire-roster--push (&rest absent)
-  "Return a `RosterPush' JSON at revision 12 carrying every stream but ABSENT.
-ABSENT are wire keys: `workspaces', `mergeQueue', `recentlyMerged', `closed'."
-  (concat "{\"revision\":\"12\""
+  "Return a whole `RosterPush' JSON at revision 12 carrying every stream but ABSENT.
+ABSENT are wire keys: `workspaces', `mergeQueue', `recentlyMerged', `closed'.
+The push is the subscription's whole roster: its basis is `whole' and it
+carries no row, since its tree lists none."
+  (concat "{\"revision\":\"12\",\"whole\":{}"
           (mapconcat
            (lambda (member)
              (if (memq (car member) absent) ""
@@ -2163,7 +2170,57 @@ ABSENT are wire keys: `workspaces', `mergeQueue', `recentlyMerged', `closed'."
                                          agent-repl-test-wire-roster--recently-merged-json)
                        :closed (agent-repl-test-wire-roster--decode
                                 #'agent-repl-wire-decode-roster-closed-rows
-                                agent-repl-test-wire-roster--closed-json)))))
+                                agent-repl-test-wire-roster--closed-json)
+                       :basis '(:arm :whole :value nil)
+                       :rows nil))))
+
+(ert-deftest agent-repl-test-wire-roster-a-push-decodes-a-change-and-its-rows ()
+  "A change names its base revision, and its rows decode as whole rows in order."
+  (let ((push (agent-repl-test-wire-roster--decode
+               #'agent-repl-wire-decode-roster-push
+               (format "{\"revision\":\"13\",\"change\":{\"baseRevision\":\"12\"},\"rows\":[%s,%s]}"
+                       (agent-repl-test-wire-roster--row "\"ready\":{}")
+                       (agent-repl-test-wire-roster--row "\"done\":{}")))))
+    (should (equal (list (plist-get push :basis)
+                         (mapcar #'agent-repl-roster-row-status (plist-get push :rows))
+                         (plist-get push :workspaces))
+                   '((:arm :change :value (:base-revision 12)) (:ready :done) nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-a-push-with-no-basis-is-a-breach ()
+  "Whole or change is stated by every push: an unset basis is a breach."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-push "{\"revision\":\"5\"}")
+                 '("RosterPush" basis "oneof is unset"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-push-with-both-bases-is-a-breach ()
+  "A push is whole or a change, never both."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-push
+                  "{\"revision\":\"5\",\"whole\":{},\"change\":{\"baseRevision\":\"4\"}}")
+                 '("RosterPush" basis "oneof has more than one arm set"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-change-without-a-base-revision-names-revision-zero ()
+  "protojson omits a zero uint64, so an absent base revision is revision 0."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-push
+                             "{\"revision\":\"5\",\"change\":{}}")
+                            :basis)
+                 '(:arm :change :value (:base-revision 0)))))
+
+(ert-deftest agent-repl-test-wire-roster-a-tree-row-with-content-is-a-breach ()
+  "A row inside the workspaces tree carries its identity alone."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row
+                  (format "{\"row\":%s,\"tab\":{\"folded\":{}},\"foldCover\":{\"uncovered\":{}}}"
+                          (agent-repl-test-wire-roster--row "\"ready\":{}")))
+                 '("RosterRow" name "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-change-row-without-content-is-a-breach ()
+  "A row in a push's `rows' is a whole row: an identity alone is a breach."
+  (should (car (agent-repl-test-wire-roster--breach
+                #'agent-repl-wire-decode-roster-push
+                (format "{\"revision\":\"5\",\"change\":{\"baseRevision\":\"4\"},\"rows\":[%s]}"
+                        agent-repl-test-wire-roster--identity-row)))))
 
 (defun agent-repl-test-wire-roster--absent-stream (wire key)
   "Decode a push without stream WIRE and answer its KEY and revision.
@@ -2200,8 +2257,10 @@ carried, KEY's decoded value, and the push revision."
 (ert-deftest agent-repl-test-wire-roster-a-push-of-no-stream-decodes-its-revision-alone ()
   "A push may carry no stream: every one is unchanged, the revision stands."
   (should (equal (agent-repl-test-wire-roster--decode
-                  #'agent-repl-wire-decode-roster-push "{\"revision\":\"5\"}")
-                 '(:revision 5 :workspaces nil :merge-queue nil :recently-merged nil :closed nil))))
+                  #'agent-repl-wire-decode-roster-push
+                  "{\"revision\":\"5\",\"change\":{\"baseRevision\":\"4\"}}")
+                 '(:revision 5 :workspaces nil :merge-queue nil :recently-merged nil :closed nil
+                   :basis (:arm :change :value (:base-revision 4)) :rows nil))))
 
 (ert-deftest agent-repl-test-wire-roster-a-push-refuses-an-unknown-field ()
   "A push carries its revision and its four streams, and nothing else."
@@ -2213,7 +2272,7 @@ carried, KEY's decoded value, and the push revision."
   "A carried stream is decoded whole: a breach inside it refuses the push."
   (should (equal (agent-repl-test-wire-roster--breach
                   #'agent-repl-wire-decode-roster-push
-                  "{\"revision\":\"5\",\"closed\":{\"rows\":[],\"extra\":1}}")
+                  "{\"revision\":\"5\",\"whole\":{},\"closed\":{\"rows\":[],\"extra\":1}}")
                  '("RosterClosedRows" extra "unknown field"))))
 
 ;;;; ---- The rpc ----

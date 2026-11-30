@@ -9,6 +9,7 @@ import { createDeploysFold, type DeploysFold } from "../../src/sidebar/deploys-f
 import type { MergedGroupPages, MergedPages } from "../../src/sidebar/context.js";
 import { MERGED_PAGE_SIZE } from "../../src/sidebar/merged-pages.js";
 import type { RosterStreamName, RosterStreams } from "../../src/sidebar/roster-streams.js";
+import { wirePush } from "../roster-wire.js";
 import { clone, create, type MessageInitShape } from "@bufbuild/protobuf";
 import { createRouterTransport, type ServiceImpl } from "@connectrpc/connect";
 import { AgentRepl } from "../../../proto/gen/ts/agentrepl/v1/service_pb";
@@ -29,7 +30,6 @@ import {
   RosterMergedSectionSchema,
   RosterMergeQueueRepoGroupSchema,
   RosterMergeQueueSectionSchema,
-  RosterPushSchema,
   RosterClosedRowsSchema,
   RosterRepoEntrySchema,
   RosterMergeQueueActiveClockSchema,
@@ -241,15 +241,18 @@ export function sidebarContext(
  * The push carrying STREAMS' snapshots: every stream unless ONLY names which,
  * at STREAMS' revision.
  */
-export function pushOf(streams: RosterStreams, only?: readonly RosterStreamName[]): RosterPush {
+export function pushOf(streams: RosterStreams, only?: readonly RosterStreamName[], base?: bigint): RosterPush {
   const carries = (name: RosterStreamName): boolean => only === undefined || only.includes(name);
-  return create(RosterPushSchema, {
-    revision: streams.revision,
-    ...(carries("workspaces") ? { workspaces: streams.workspaces } : {}),
-    ...(carries("merge_queue") ? { mergeQueue: streams.mergeQueue } : {}),
-    ...(carries("recently_merged") ? { recentlyMerged: streams.recentlyMerged } : {}),
-    ...(carries("closed") ? { closed: streams.closed } : {}),
-  });
+  return wirePush(
+    {
+      revision: streams.revision,
+      ...(carries("workspaces") ? { workspaces: streams.workspaces } : {}),
+      ...(carries("merge_queue") ? { mergeQueue: streams.mergeQueue } : {}),
+      ...(carries("recently_merged") ? { recentlyMerged: streams.recentlyMerged } : {}),
+      ...(carries("closed") ? { closed: streams.closed } : {}),
+    },
+    only === undefined && base === undefined ? undefined : (base ?? streams.revision - 1n),
+  );
 }
 
 /**

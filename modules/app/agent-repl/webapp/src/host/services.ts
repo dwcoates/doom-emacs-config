@@ -16,7 +16,7 @@ import type { WorkspaceRoster } from "../../../proto/gen/ts/frontend/v1/sidebar_
 import { bootFailed } from "../failure/sink.js";
 import { createLogger } from "../log.js";
 import type { DaemonContext } from "../rpc/context.js";
-import { createRosterIntake, rosterPushOf } from "../sidebar/roster-streams.js";
+import { applyOrReopen, createRosterIntake, rosterPushOf } from "../sidebar/roster-streams.js";
 import { watchStream, type StreamHandle } from "../rpc/streams.js";
 import { startWebhostDocument, type WebhostDocumentDeps, type WebhostRuntime } from "./document.js";
 import type { Host } from "./host.js";
@@ -48,8 +48,8 @@ export interface WebhostServicesDeps extends WebhostDocumentDeps {
 
 /**
  * Tell ON_GATES the roster's shown cold gates on every push over CTX that
- * carries the workspaces stream (`roster-streams.ts`): a push leaving the
- * stream out left its gates as they were.
+ * carries the workspaces tree (`roster-streams.ts`): a push leaving the
+ * tree out left its gates as they were.
  *
  * The gate is drawn from the roster (`WorkspaceRoster.cold_gates`), which the
  * sidebar's document watches too; each document watches its own, since the
@@ -61,7 +61,7 @@ export function watchColdGates(
   onGates: (gates: WorkspaceRoster["coldGates"]) => void,
 ): StreamHandle {
   const intake = createRosterIntake();
-  return watchStream(ctx, {
+  const handle: StreamHandle = watchStream(ctx, {
     name: "WatchWorkspaceRoster",
     schema: WatchWorkspaceRosterResponseSchema,
     open: (_client, signal) => ctx.streams.watch("roster", {}, signal),
@@ -69,10 +69,11 @@ export function watchColdGates(
     onEnd: () => intake.reset(),
     onPush: (response) => {
       const push = rosterPushOf(response);
-      const streams = intake.apply(push);
-      if (push.workspaces !== undefined) onGates(streams.workspaces.coldGates);
+      const streams = applyOrReopen(intake, push, () => handle.reopen());
+      if (streams !== null && push.workspaces !== undefined) onGates(streams.workspaces.coldGates);
     },
   });
+  return handle;
 }
 
 /**

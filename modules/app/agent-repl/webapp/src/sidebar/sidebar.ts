@@ -4,12 +4,12 @@
  * `WatchWorkspaceRoster` carries no workspace. Every webview — one per
  * workspace — watches the same roster, and the daemon's stream order is the
  * only order, because there is no outside publisher to reconcile against. The
- * roster is FOUR SNAPSHOT STREAMS on one push (`roster-streams.ts`), each
- * ALWAYS WHOLE when it is carried, never a delta: a workspace that left is
- * simply absent from its stream's next snapshot, and deletion is row
- * omission, never an event. Every snapshot a push carries is applied before
- * anything is drawn, and a frame draws only the streams that changed since
- * the last draw.
+ * roster is FOUR STREAMS on one push (`roster-streams.ts`): a stream a push
+ * carries replaces the one held, and the workspaces stream's rows arrive
+ * apart from its tree, only the ones that changed. A workspace that left is
+ * simply absent from the next tree, and deletion is node omission, never an
+ * event. Every part of a push is applied before anything is drawn, and a
+ * frame draws only the streams that changed since the last draw.
  *
  * THE RAIL SHIPS HIDDEN and reveals itself on its FIRST PUSH, so a session
  * that never receives a roster keeps the single-column layout instead of
@@ -41,7 +41,7 @@ import { createRowMenus } from "./row-menu.js";
 import { createRowHover } from "./row-hover.js";
 import { createDeploysFold, installDeploysFoldReset } from "./deploys-fold.js";
 import { createMergedPages } from "./merged-pages.js";
-import { createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
+import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
 import { installFocusFold } from "./section-fold.js";
 import { installSectionResize } from "./section-resize.js";
@@ -407,7 +407,7 @@ function mountSidebarIn(
     placement.case === "page"
       ? createUnseenGate(placement.ctx.workspace.id, (roster) => rail.arrange.hold.offer(roster), deps.unseen ?? unseenEnv(placement.ctx.seen))
       : null;
-  // THE CLIENT'S COPY OF THE FOUR STREAMS (roster-streams.ts), one run's.
+  // THE CLIENT'S COPY OF THE ROSTER (roster-streams.ts), one run's.
   const intake = createRosterIntake();
   const stream = watchStream(ctx, {
     name: "WatchWorkspaceRoster",
@@ -424,9 +424,12 @@ function mountSidebarIn(
     },
     onPush: (response) => {
       // A TOP-LEVEL push arm this build cannot draw is forward-compat skew,
-      // skipped quietly by the stream pipeline (`rosterPushOf`); a first push
-      // missing a stream is refused whole, and nothing of it is kept.
-      const streams = intake.apply(rosterPushOf(response));
+      // skipped quietly by the stream pipeline (`rosterPushOf`); a whole push
+      // missing a stream is refused whole, and nothing of it is kept. A change
+      // the roster held cannot take opens the stream again (its first push is
+      // whole) and draws nothing.
+      const streams = applyOrReopen(intake, rosterPushOf(response), () => stream.reopen());
+      if (streams === null) return;
       const roster = streams.workspaces;
       current =
         roster.current === undefined

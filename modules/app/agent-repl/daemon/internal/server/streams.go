@@ -10,6 +10,7 @@ import (
 	"agentrepl/logging/logsite"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/deploy"
 	"agent-repld/internal/dlog"
@@ -247,7 +248,7 @@ func refusalAddress(r refusal) string {
 }
 
 // WatchWorkspaceRoster serves the ONE editor-global stream: the roster's
-// four snapshot streams, for Emacs and every webview alike.
+// streams and rows, for Emacs and every webview alike.
 func (s *server) WatchWorkspaceRoster(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.WatchWorkspaceRosterRequest],
@@ -269,14 +270,16 @@ func rosterEnding() *agentreplv1.WatchWorkspaceRosterResponse {
 // watchWorkspaceRoster is the body, written to whatever sink carries it: the
 // dedicated rpc's own stream, or one page's mux.
 //
-// EACH SUBSCRIPTION IS SENT ONLY THE STREAMS IT HAS NOT SEEN. Every value the
-// sidebar's topic carries is a whole push, every stream set, and a stream
-// unchanged since the value before keeps that value's own message
-// (sidebar.Resolver.Topic). So this subscription keeps the message of each
-// stream it last sent (rosterStreams) and leaves out of each wire push every
-// stream whose message it already sent: its first frame carries every
-// stream, and a coalesced or late subscriber is still sent every stream it
-// has not seen.
+// EACH SUBSCRIPTION IS SENT ONLY WHAT IT HAS NOT SEEN. Every value the
+// sidebar's topic carries is the whole roster as the resolver joined it (every
+// stream set, every row whole), and a stream unchanged since the value before
+// keeps that value's own message (sidebar.Resolver.Topic). So this
+// subscription keeps what it last sent (rosterStreams): its first frame is the
+// whole roster, and every later frame is a change to the frame before it that
+// carries the streams and the rows whose content differs from what was sent.
+// A coalesced or late subscriber is still sent a change that applies to what
+// it holds, because the difference is taken against what THIS subscription was
+// sent, never against the topic's previous value.
 func (s *server) watchWorkspaceRoster(
 	ctx context.Context,
 	_ *agentreplv1.WatchWorkspaceRosterRequest,
@@ -291,32 +294,81 @@ func (s *server) watchWorkspaceRoster(
 		})
 }
 
-// rosterStreams is the message of each roster stream one subscription was
-// last sent, nil before its first frame.
+// rosterStreams is what one roster subscription was last sent, empty before
+// its first frame. It is the subscription's half of the revision chain: every
+// change names the revision it last sent as its base.
 type rosterStreams struct {
-	workspaces     *frontendv1.WorkspaceRoster
+	// revision is the revision of the last push sent; meaningful once sentFirst.
+	revision  uint64
+	sentFirst bool
+	// tree is the workspaces tree as last sent, every row reduced to its
+	// identity, so the next frame carries a tree only when structure changed.
+	tree *frontendv1.WorkspaceRoster
+	// rows is each open and backlogged row's content as last sent, by workspace id.
+	rows           map[string]*frontendv1.RosterRow
 	mergeQueue     *frontendv1.RosterMergeQueueSection
 	recentlyMerged *frontendv1.RosterMergedSection
 	closed         *frontendv1.RosterClosedRows
 }
 
-// unsent answers the wire push for PUSH, a whole push off the topic: its
-// revision and every stream whose message differs from the one last sent,
-// and records those as sent. The pump calls it once per frame, in order.
+// unsent answers the wire push for PUSH, the whole roster off the topic, and
+// records it as sent. The pump calls it once per frame, in order.
+//
+// The first call answers the whole roster: every stream, the tree reduced to
+// identities, and every row's content. Every later call answers a change based
+// on the revision of the call before it: the tree only when its structure
+// differs (proto.Equal of the reduced trees), each row whose content differs
+// (or that is new), and each other stream whose message is not the one last
+// sent.
 func (r *rosterStreams) unsent(push *frontendv1.RosterPush) *frontendv1.RosterPush {
-	out := &frontendv1.RosterPush{Revision: push.GetRevision()}
-	if push.Workspaces != r.workspaces {
-		out.Workspaces, r.workspaces = push.Workspaces, push.Workspaces
+	tree, rows := rosterwalk.Split(push.GetWorkspaces())
+	var out *frontendv1.RosterPush
+	if !r.sentFirst {
+		out = &frontendv1.RosterPush{
+			Revision:       push.GetRevision(),
+			Basis:          &frontendv1.RosterPush_Whole{Whole: &frontendv1.RosterPushWhole{}},
+			Workspaces:     tree,
+			Rows:           rows,
+			MergeQueue:     push.MergeQueue,
+			RecentlyMerged: push.RecentlyMerged,
+			Closed:         push.Closed,
+		}
+		r.sentFirst = true
+	} else {
+		var changedTree *frontendv1.WorkspaceRoster
+		if !proto.Equal(tree, r.tree) {
+			changedTree = tree
+		}
+		var changedRows []*frontendv1.RosterRow
+		for _, row := range rows {
+			if sent, ok := r.rows[rosterwalk.RowID(row)]; !ok || !proto.Equal(sent, row) {
+				changedRows = append(changedRows, row)
+			}
+		}
+		var queue *frontendv1.RosterMergeQueueSection
+		if push.MergeQueue != r.mergeQueue {
+			queue = push.MergeQueue
+		}
+		var merged *frontendv1.RosterMergedSection
+		if push.RecentlyMerged != r.recentlyMerged {
+			merged = push.RecentlyMerged
+		}
+		var closed *frontendv1.RosterClosedRows
+		if push.Closed != r.closed {
+			closed = push.Closed
+		}
+		out = &frontendv1.RosterPush{
+			Revision:       push.GetRevision(),
+			Basis:          &frontendv1.RosterPush_Change{Change: &frontendv1.RosterPushChange{BaseRevision: r.revision}},
+			Workspaces:     changedTree,
+			Rows:           changedRows,
+			MergeQueue:     queue,
+			RecentlyMerged: merged,
+			Closed:         closed,
+		}
 	}
-	if push.MergeQueue != r.mergeQueue {
-		out.MergeQueue, r.mergeQueue = push.MergeQueue, push.MergeQueue
-	}
-	if push.RecentlyMerged != r.recentlyMerged {
-		out.RecentlyMerged, r.recentlyMerged = push.RecentlyMerged, push.RecentlyMerged
-	}
-	if push.Closed != r.closed {
-		out.Closed, r.closed = push.Closed, push.Closed
-	}
+	r.revision, r.tree, r.rows = push.GetRevision(), tree, rosterwalk.RowsByID(rows)
+	r.mergeQueue, r.recentlyMerged, r.closed = push.MergeQueue, push.RecentlyMerged, push.Closed
 	return out
 }
 

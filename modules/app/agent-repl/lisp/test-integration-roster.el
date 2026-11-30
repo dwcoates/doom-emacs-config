@@ -1643,24 +1643,17 @@ pinned directly."
    (agent-repl-wire-decode-watch-workspace-roster-response
     `((streams
        . ((revision . "1")
-          (workspaces
-       . ((repository
-           . ((sections
-               . [((key . ((repository . ((id . "repo-itest")
-                                          (dir . ,agent-repl-itest-roster--repo-dir)))))
-                   (header . ((label . ((text . "itest-repo"))) (count . ((workspaces . 1)))))
-                   (rows
-                    . ((rows
-                        . [((workspace . ((workspace . ((id . "ws-x")
-                                                        (dir . ,(agent-repl-itest--fixture-dir "ws-x"))))))
-                            (name . ((text . "ws-x")))
-                            (ready . nil)
-                            (thinking . nil)
-                            (current . ((current . :false)))
-                            (when . ((noTurnRunning . ())))
-                            (detail . nil)
-                            (closed . ((closed . :false))))]))))])))
-          (open . ((label . ((text . "Open"))) (expanded . ())))))))))
+          (change . ((baseRevision . "0")))
+          (rows
+           . [((workspace . ((workspace . ((id . "ws-x")
+                                           (dir . ,(agent-repl-itest--fixture-dir "ws-x"))))))
+               (name . ((text . "ws-x")))
+               (ready . nil)
+               (thinking . nil)
+               (current . ((current . :false)))
+               (when . ((noTurnRunning . ())))
+               (detail . nil)
+               (closed . ((closed . :false))))])))))
    :type 'agent-repl-wire-error))
 
 (defun agent-repl-itest-roster--host-live (composer)

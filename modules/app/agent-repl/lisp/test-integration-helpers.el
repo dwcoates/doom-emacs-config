@@ -1526,18 +1526,73 @@ answer into the push\='s streams."
                      ,@(seq-filter (lambda (entry) (memq (car entry) '(expanded collapsed))) merged))))))
            (seq-remove (lambda (entry) (memq (car entry) '(repository backlog recentlyMerged))) roster)))))))
 
+(defun agent-repl-itest--cut-rows (workspaces)
+  "Return `(TREE . ROWS)' for the protojson WORKSPACES tree, cut as the wire cuts it.
+TREE is WORKSPACES with the row of every open and backlogged node reduced
+to its identity (`frontend.v1.RosterPush'), and ROWS are the whole rows
+those nodes carried, in the tree\='s order."
+  (let (rows)
+    (cl-labels ((cut-node (node)
+                  (push (alist-get 'row node) rows)
+                  (let ((out (copy-alist node)))
+                    (setcdr (assq 'row out)
+                            `((workspace . ,(alist-get 'workspace (alist-get 'row node)))))
+                    (when (assq 'children out)
+                      (setcdr (assq 'children out) (cut-nodes (alist-get 'children node))))
+                    (when (assq 'repositoryBlocks out)
+                      (setcdr (assq 'repositoryBlocks out)
+                              (vconcat
+                               (seq-map (lambda (block)
+                                          (let ((cut (copy-alist block)))
+                                            (setcdr (assq 'rows cut) (cut-nodes (alist-get 'rows block)))
+                                            cut))
+                                        (alist-get 'repositoryBlocks node)))))
+                    out))
+                (cut-nodes (nodes) (vconcat (seq-map #'cut-node (or nodes []))))
+                (cut-entry (entry)
+                  (cond
+                   ((assq 'row entry) `((row . ,(cut-node (alist-get 'row entry)))))
+                   ((assq 'subsection entry)
+                    (let* ((sub (copy-alist (alist-get 'subsection entry)))
+                           (open (alist-get 'openRows sub)))
+                      (setcdr (assq 'openRows sub) `((rows . ,(cut-nodes (alist-get 'rows open)))))
+                      `((subsection . ,sub))))
+                   (t entry)))
+                (cut-section (section)
+                  (let ((out (copy-alist section)))
+                    (setcdr (assq 'entries out)
+                            (vconcat (seq-map #'cut-entry (alist-get 'entries section))))
+                    out)))
+      (let* ((tree (copy-alist workspaces))
+             (repository (copy-alist (alist-get 'repository workspaces)))
+             (backlog (copy-alist (alist-get 'backlog workspaces))))
+        (setcdr (assq 'sections repository)
+                (vconcat (seq-map #'cut-section (alist-get 'sections repository))))
+        (setcdr (assq 'repository tree) repository)
+        (setcdr (assq 'backlogRows backlog)
+                `((rows . ,(cut-nodes (alist-get 'rows (alist-get 'backlogRows backlog))))))
+        (setcdr (assq 'backlog tree) backlog)
+        (cons tree (nreverse rows))))))
+
 (defun agent-repl-itest--streams (roster &optional revision)
   "Return the protojson `RosterPush' at REVISION carrying ROSTER\='s streams.
 ROSTER is a fixture `agent-repl-itest--listed' lists; its workspaces
-stream is every member but the other three streams\=', each of which rides
-the push beside it.  A stream the fixture leaves out is left out of the
-push, which a first push must not do.  REVISION defaults to 1."
-  (let ((listed (agent-repl-itest--listed roster)))
+tree is every member but the other three streams\=', each of which rides
+the push beside it, and its rows ride beside the tree
+\(`agent-repl-itest--cut-rows').  The push is the subscription\='s whole
+roster, which a decoder takes at any point of a subscription.  A stream
+the fixture leaves out is left out of the push, which a whole push must
+not do.  REVISION defaults to 1."
+  (let* ((listed (agent-repl-itest--listed roster))
+         (cut (agent-repl-itest--cut-rows
+               (seq-remove (lambda (entry)
+                             (memq (car entry) '(recentlyMerged mergeQueue closed revision)))
+                           listed))))
     (append
      `((revision . ,(number-to-string (or revision 1)))
-       (workspaces . ,(seq-remove (lambda (entry)
-                                    (memq (car entry) '(recentlyMerged mergeQueue closed revision)))
-                                  listed)))
+       (workspaces . ,(car cut))
+       (rows . ,(vconcat (cdr cut)))
+       (whole . ()))
      (seq-filter #'identity
                  (mapcar (lambda (key) (assq key listed))
                          '(mergeQueue recentlyMerged closed))))))

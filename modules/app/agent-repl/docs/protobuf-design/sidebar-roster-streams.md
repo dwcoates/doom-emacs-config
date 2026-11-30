@@ -16,6 +16,12 @@ Design ran autonomously (no co-design was asked for).
 
 ### Never diffs: every message is a complete snapshot of its stream
 
+**REVERSED for the workspaces stream's rows (owner ruling, 2026-11-27):** a
+change now carries only the rows that changed, keyed by workspace, apart from
+the tree. See `docs/protobuf-design/roster-row-changes.md`. The 2026-11-16
+text below is kept as it stood; "never a diff" no longer holds for rows, and
+a whole roster is still every subscription's first frame.
+
 - **Principle (owner, 2026-11-16).** Every message on every stream is a
   complete snapshot of that stream, replacing the client's copy whole. A
   client must never be able to drift from the daemon. Each stream reconnects

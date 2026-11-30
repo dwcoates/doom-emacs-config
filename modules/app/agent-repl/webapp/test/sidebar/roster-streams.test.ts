@@ -1,16 +1,30 @@
 // @vitest-environment jsdom
 /**
- * THE CLIENT'S COPY OF THE ROSTER'S FOUR SNAPSHOT STREAMS
- * (src/sidebar/roster-streams.ts): every snapshot a push carries replaces the
- * copy whole, a stream left out is unchanged, and a first push missing one is
- * refused.
+ * THE CLIENT'S COPY OF THE ROSTER (src/sidebar/roster-streams.ts): a whole
+ * push replaces the copy, a change replaces the streams and the rows it
+ * carries and leaves the rest as held, and a change that does not apply to the
+ * revision held is a gap the stream is reopened on.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { create } from "@bufbuild/protobuf";
+import { create, equals } from "@bufbuild/protobuf";
+import {
+  RosterPushChangeSchema,
+  RosterPushSchema,
+  WorkspaceRosterSchema,
+  type RosterRow,
+} from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { WatchWorkspaceRosterResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_workspace_roster_pb";
 import { resetLoggingForTests } from "../../src/log.js";
 import { MalformedView, UnknownPushArm } from "../../src/rpc/malformed.js";
-import { carriedStreams, changedStreams, createRosterIntake, rosterPushOf } from "../../src/sidebar/roster-streams.js";
+import {
+  applyOrReopen,
+  carriedStreams,
+  changedStreams,
+  createRosterIntake,
+  rosterPushOf,
+  RosterGap,
+  type RosterStreams,
+} from "../../src/sidebar/roster-streams.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { mergeQueueBand, mergingHead, pushOf, queueGroup, repoSection, roster, row } from "./harness.js";
 
@@ -21,23 +35,38 @@ afterEach(() => {
 /** Every stream as of revision 1. */
 const first = () => roster({ revision: 1n, repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })] });
 
+/** The names of every open row of STREAMS' first section, in order. */
+const namesOf = (streams: RosterStreams): string[] =>
+  (streams.workspaces.repository?.sections[0]?.entries ?? []).map((entry) =>
+    entry.entry.case === "row" ? (entry.entry.value.row?.name?.text ?? "") : "",
+  );
+
+/** A change at REVISION to the push at BASE carrying ROWS and, when given, a new TREE. */
+const changeOf = (revision: bigint, base: bigint, rows: RosterRow[], tree?: RosterStreams["workspaces"]) =>
+  create(RosterPushSchema, {
+    revision,
+    ...(tree !== undefined ? { workspaces: tree } : {}),
+    rows,
+    basis: { case: "change", value: create(RosterPushChangeSchema, { baseRevision: base }) },
+  });
+
+/** A first push of two rows, ws-1 named "one" and ws-2 named "two". */
+const firstOfTwo = () =>
+  roster({ revision: 1n, repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1", name: "one" }), row({ id: "ws-2", name: "two" })] })] });
+
 describe("createRosterIntake", () => {
-  it("holds every stream of a first push that carries them all", () => {
+  it("holds every stream of a whole push, its tree joined with its rows", () => {
     // Arrange
     const intake = createRosterIntake();
     const streams = first();
     // Act
     const held = intake.apply(pushOf(streams));
     // Assert
-    expect([held.workspaces === streams.workspaces, held.mergeQueue === streams.mergeQueue, held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(equals(WorkspaceRosterSchema, held.workspaces, streams.workspaces)).toBe(true);
+    expect([held.mergeQueue === streams.mergeQueue, held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([true, true, true]);
   });
 
-  it("replaces a stream a later push carries with that push's whole snapshot", () => {
+  it("replaces a stream a change carries with that change's snapshot", () => {
     // Arrange
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
@@ -48,69 +77,183 @@ describe("createRosterIntake", () => {
     expect(held.mergeQueue).toBe(next.mergeQueue);
   });
 
-  it("keeps the very snapshot of every stream a later push leaves out", () => {
+  it("keeps the very snapshot of every stream and the very tree a change leaves out", () => {
     // Arrange
     const intake = createRosterIntake();
-    const streams = first();
-    intake.apply(pushOf(streams));
+    const before = intake.apply(pushOf(first()));
     // Act
     const held = intake.apply(pushOf(roster({ revision: 2n }), ["merge_queue"]));
-    // Assert: unchanged, never emptied.
-    expect([held.workspaces === streams.workspaces, held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([true, true, true]);
+    // Assert
+    expect([held.workspaces === before.workspaces, held.recentlyMerged === before.recentlyMerged, held.closed === before.closed]).toEqual([true, true, true]);
   });
 
   it("answers the push's revision", () => {
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
-    expect(intake.apply(pushOf(roster({ revision: 9n }), ["closed"])).revision).toBe(9n);
+    expect(intake.apply(pushOf(roster({ revision: 9n }), ["closed"], 1n)).revision).toBe(9n);
   });
 
-  it("refuses a first push missing a stream as a malformed view naming what it lacks", () => {
+  it("replaces one row's content from a change carrying that row alone, leaving every other row the very object", () => {
     // Arrange
     const intake = createRosterIntake();
+    const before = intake.apply(pushOf(firstOfTwo()));
     // Act
-    const act = () => intake.apply(pushOf(first(), ["workspaces", "closed"]));
+    const held = intake.apply(changeOf(2n, 1n, [row({ id: "ws-2", name: "two renamed" })]));
+    // Assert
+    expect(namesOf(held)).toEqual(["one", "two renamed"]);
+    const entries = (s: RosterStreams) => s.workspaces.repository?.sections[0]?.entries ?? [];
+    expect(entries(held)[0]).toBe(entries(before)[0]);
+    expect(held.mergeQueue).toBe(before.mergeQueue);
+  });
+
+  it("joins a change's new tree with the rows held and the rows it carries", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    intake.apply(pushOf(firstOfTwo()));
+    const grown = roster({
+      revision: 2n,
+      repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-2", name: "two" }), row({ id: "ws-3", name: "three" }), row({ id: "ws-1", name: "one" })] })],
+    });
+    const wire = pushOf(grown, ["workspaces"], 1n);
+    const carriedOnlyNew = create(RosterPushSchema, { ...wire, rows: wire.rows.filter((r) => r.workspace?.workspace?.id === "ws-3") });
+    // Act
+    const held = intake.apply(carriedOnlyNew);
+    // Assert
+    expect(namesOf(held)).toEqual(["two", "three", "one"]);
+  });
+
+  it("refuses a whole push missing a stream as a malformed view naming what it lacks", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    const whole = create(RosterPushSchema, { ...pushOf(first()), mergeQueue: undefined, recentlyMerged: undefined });
+    // Act
+    const act = () => intake.apply(whole);
     // Assert
     expect(act).toThrow(
       new MalformedView(
         "WatchWorkspaceRosterResponse.streams",
-        "the first push of a subscription carries every stream; revision 1 lacks merge_queue, recently_merged",
+        "a whole push carries every stream; revision 1 lacks merge_queue, recently_merged",
       ),
     );
   });
 
-  it("keeps nothing of a first push it refused", () => {
+  it("refuses a push that states no basis as a malformed view", () => {
     const intake = createRosterIntake();
-    expect(() => intake.apply(pushOf(first(), ["workspaces"]))).toThrow(MalformedView);
+    expect(() => intake.apply(create(RosterPushSchema, { revision: 1n }))).toThrow(MalformedView);
+  });
+
+  it("refuses a whole push listing a workspace no row carries, keeping nothing", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    const whole = pushOf(firstOfTwo());
+    const short = create(RosterPushSchema, { ...whole, rows: whole.rows.slice(1) });
+    // Act
+    const act = () => intake.apply(short);
+    // Assert
+    expect(act).toThrow(MalformedView);
+    expect(act).toThrow(/ws-1/);
     expect(intake.latest()).toBeNull();
   });
 
-  it("refuses the push after a refused first one too, holding no baseline", () => {
+  it("refuses a change carrying a row its tree does not list, keeping the roster held", () => {
+    // Arrange
     const intake = createRosterIntake();
-    expect(() => intake.apply(pushOf(first(), ["workspaces"]))).toThrow(MalformedView);
-    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["merge_queue"]))).toThrow(MalformedView);
+    const before = intake.apply(pushOf(firstOfTwo()));
+    // Act
+    const act = () => intake.apply(changeOf(2n, 1n, [row({ id: "ws-ghost", name: "ghost" })]));
+    // Assert
+    expect(act).toThrow(/ws-ghost/);
+    expect(intake.latest()).toBe(before);
   });
 
-  it("takes the next push after a reset as a first push again", () => {
+  it("refuses a change whose new tree lists a workspace no row carries", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    intake.apply(pushOf(firstOfTwo()));
+    const grown = roster({ revision: 2n, repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1", name: "one" }), row({ id: "ws-9", name: "nine" })] })] });
+    const wire = pushOf(grown, ["workspaces"], 1n);
+    // Act
+    const act = () => intake.apply(create(RosterPushSchema, { ...wire, rows: [] }));
+    // Assert
+    expect(act).toThrow(/ws-9/);
+  });
+
+  it("keeps nothing of a whole push it refused, and takes the next change as a gap", () => {
+    const intake = createRosterIntake();
+    expect(() => intake.apply(create(RosterPushSchema, { ...pushOf(first()), closed: undefined }))).toThrow(MalformedView);
+    expect(intake.latest()).toBeNull();
+    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["merge_queue"], 1n))).toThrow(RosterGap);
+  });
+
+  it("takes a change whose base is not the revision held as a gap naming all three revisions", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    intake.apply(pushOf(first()));
+    // Act
+    const act = () => intake.apply(changeOf(7n, 6n, []));
+    // Assert
+    expect(act).toThrow(RosterGap);
+    expect(act).toThrow("the roster change at revision 7 applies to revision 6, and the roster held is revision 1");
+    expect(intake.latest()?.revision).toBe(1n);
+  });
+
+  it("takes a change first of a subscription as a gap", () => {
+    expect(() => createRosterIntake().apply(changeOf(2n, 1n, []))).toThrow(
+      "the roster change at revision 2 applies to revision 1, and the roster held is nothing",
+    );
+  });
+
+  it("takes the next change after a reset as a gap, so a reopened stream starts whole", () => {
     // Arrange
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
     // Act
     intake.reset();
     // Assert
-    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["workspaces"]))).toThrow(MalformedView);
+    expect(() => intake.apply(changeOf(2n, 1n, []))).toThrow(RosterGap);
   });
 
-  it("logs each push it applies with the streams it carried", async () => {
+  it("logs each push it applies with its basis, the streams it carried and its rows", async () => {
     // Arrange
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
     const capture = captureLogRecords("debug");
     // Act
-    intake.apply(pushOf(roster({ revision: 2n }), ["workspaces", "closed"]));
+    intake.apply(pushOf(roster({ revision: 2n }), ["closed"], 1n));
     // Assert
     const record = await forwardedRecord(capture, "sidebar.roster-push");
-    expect(record.context).toMatchObject({ revision: "2", carried: ["workspaces", "closed"], baseline: false });
+    expect(record.context).toMatchObject({ revision: "2", carried: ["closed"], basis: "change", rows: 0 });
+  });
+});
+
+describe("applyOrReopen", () => {
+  it("answers the streams a push applied to and reopens nothing", () => {
+    // Arrange
+    const intake = createRosterIntake();
+    let reopened = 0;
+    // Act
+    const streams = applyOrReopen(intake, pushOf(first()), () => (reopened += 1));
+    // Assert
+    expect([streams?.revision, reopened]).toEqual([1n, 0]);
+  });
+
+  it("answers null for a gap, files it at error and opens the stream again", async () => {
+    // Arrange
+    const intake = createRosterIntake();
+    intake.apply(pushOf(first()));
+    let reopened = 0;
+    const capture = captureLogRecords("error");
+    // Act
+    const streams = applyOrReopen(intake, changeOf(5n, 4n, []), () => (reopened += 1));
+    // Assert
+    expect([streams, reopened]).toEqual([null, 1]);
+    const record = await forwardedRecord(capture, "sidebar.roster-gap");
+    expect(record.context).toMatchObject({ revision: "5", base_revision: "4", held_revision: "1" });
+  });
+
+  it("lets a malformed push through for the stream pipeline to file", () => {
+    const intake = createRosterIntake();
+    expect(() => applyOrReopen(intake, create(RosterPushSchema, { revision: 1n }), () => undefined)).toThrow(MalformedView);
   });
 });
 

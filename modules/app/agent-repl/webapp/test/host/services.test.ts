@@ -8,6 +8,7 @@ import type { Host } from "../../src/host/host.js";
 import type { DaemonContext } from "../../src/rpc/context.js";
 import { create } from "@bufbuild/protobuf";
 import { RosterColdGateSchema, type WorkspaceRoster } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { wirePush } from "../roster-wire.js";
 import { appContext, pushOf, roster, rosterStream } from "../sidebar/harness.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { quietWebhostRuntime } from "./webhost-runtime.js";
@@ -312,7 +313,7 @@ describe("watchColdGates", () => {
   it("refuses a first push missing a stream, telling none of its gates, and logs why", async () => {
     // Arrange: the refused push, then a whole one, whose gates are told after it.
     const capture = captureLogRecords("error");
-    const { told, settled, handle } = watching([pushOf(withGate("ws-bad", 1n), ["workspaces"]), withGate("ws-2", 2n)], 1);
+    const { told, settled, handle } = watching([wirePush({ revision: 1n, workspaces: withGate("ws-bad", 1n).workspaces }), withGate("ws-2", 2n)], 1);
     // Act
     await settled;
     // Assert

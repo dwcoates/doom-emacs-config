@@ -148,6 +148,7 @@ import {
   type LoginTerminalOutput,
   type WatchLoginTerminalRequest,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_login_terminal_pb";
+import { wholeWire } from "../roster-wire.js";
 import { PromptOrigin } from "../../../proto/gen/ts/conversation/v1/prompt_origin_pb";
 import type { WatchHostWorkspaceResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_host_workspace_pb";
 import {
@@ -483,45 +484,21 @@ const FIELD_STRIPPERS: Partial<Record<RpcName, { path: string; strip(message: ob
     path: "RosterRow.status",
     strip: (message) => {
       const response = message as {
-        push?: { case?: string; value?: { workspaces?: { repository?: { sections?: readonly object[] } } } };
+        push?: { case?: string; value?: { rows?: readonly object[] } };
       };
       const push = required(response.push, "WatchWorkspaceRosterResponse.push");
       const streams = required(
         push.case === "streams" ? push.value : undefined,
         "WatchWorkspaceRosterResponse.streams",
       );
-      const roster = required(streams.workspaces, "RosterPush.workspaces");
-      const repository = required(roster.repository, "WorkspaceRoster.repository");
-      const sections = required(repository.sections, "RosterGrouping.sections");
+      // THE ROWS' CONTENT RIDES BESIDE THE TREE (frontend.v1.RosterPush.rows).
+      const rows = required(streams.rows, "RosterPush.rows");
+      if (rows.length === 0) throw new Error("the fake cannot strip RosterRow.status: the push carries no row");
       return {
         ...response,
         push: {
           case: "streams",
-          value: {
-            ...streams,
-            workspaces: {
-            ...roster,
-            repository: {
-              ...repository,
-              sections: sections.map((section) => {
-                const held = section as { entries?: readonly { entry?: { case?: string; value?: { row?: object } } }[] };
-                const entries = required(held.entries, "RosterRepoSection.entries");
-                return {
-                  ...held,
-                  entries: entries.map((entry) => {
-                    const arm = required(entry.entry, "RosterRepoEntry.entry");
-                    if (arm.case !== "row") return entry;
-                    const open = required(arm.value, "RosterRepoEntry.row");
-                    return {
-                      ...entry,
-                      entry: { ...arm, value: { ...open, row: { ...required(open.row, "RosterOpenRow.row"), status: { case: undefined } } } },
-                    };
-                  }),
-                };
-              }),
-            },
-            },
-          },
+          value: { ...streams, rows: rows.map((row) => ({ ...row, status: { case: undefined } })) },
         },
       };
     },
@@ -919,7 +896,7 @@ export function createFakeDaemon(): FakeDaemon {
     record("watchWorkspaceRoster", request);
     consumeFailure("watchWorkspaceRoster");
     const { channel, iterate } = openStream("watchWorkspaceRoster", "", signal);
-    channel.push(taint("watchWorkspaceRoster", create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value: roster } })));
+    channel.push(taint("watchWorkspaceRoster", create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value: wholeWire(roster) } })));
     return iterate();
   };
 
@@ -1890,7 +1867,7 @@ export function createFakeDaemon(): FakeDaemon {
         "watchWorkspaceRoster",
         undefined,
         undefined,
-        create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value: next } }),
+        create(WatchWorkspaceRosterResponseSchema, { push: { case: "streams", value: wholeWire(next) } }),
       );
     },
     setHeld(workspace, held, rows = []) {
