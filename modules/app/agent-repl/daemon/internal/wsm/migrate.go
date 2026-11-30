@@ -448,6 +448,10 @@ var migrations = []migration{
 	// never names; the previous build still writes the watcher tables this
 	// layout keeps, which the Watcher no longer reads (watcherservice.go).
 	{To: 230, Name: "watcher_service", Kind: MigrationAdditive, DDL: watcherServiceDDL, Rewrite: backfillPullRequestOwners},
+	// IT IS ADDITIVE: stored child bubbles lose fields the previous build no
+	// longer describes, and it reads them as any other row
+	// (retiredchildfields.go).
+	{To: 231, Name: "durable_rows_retired_child_glyph_border", Kind: MigrationAdditive, Rewrite: dropRetiredChildGlyphAndBorderRows},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
