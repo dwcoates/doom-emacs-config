@@ -461,14 +461,14 @@ describe("drawFooterExpanded: the selection picks the panel", () => {
     ).toThrow(MalformedView);
   });
 
-  it("scrolls its own content past the row ceiling rather than growing the page", () => {
+  it("draws no element-count scroll toggle, whatever the row count", () => {
     const rows = Array.from({ length: EXPANDED_FOOTER_MAX_ROWS + 2 }, (_unused, index) => ({
       work: { value: `work-${index}` },
       jump: toEntry(`shell-${index}`),
       command: { text: `cmd ${index}` },
       runtime: { startedAtMs: BigInt(NOW) },
     }));
-    expect(drawPanel("shells", { shells: rows }).panel.classList.contains("scrolls")).toBe(true);
+    expect(drawPanel("shells", { shells: rows }).panel.classList.contains("scrolls")).toBe(false);
   });
 });
 
@@ -2039,21 +2039,39 @@ describe("the section keeps the reader's scroll", () => {
     expect(panel.style.getPropertyValue("--pfooter-sheet-rows")).toBe("4");
   });
 
-  it.each([
-    { rows: 4, scrolls: false },
-    { rows: 5, scrolls: true },
-  ])("scrolls its own content only past the cap ($rows rows)", ({ rows, scrolls }) => {
+  it("scrolls two child rows with activity lines, which overflow the ceiling though only three elements are drawn", () => {
     // Arrange
-    const shells = Array.from({ length: rows }, (_unused, index) => ({
-      ...SHELL_ROW,
-      work: { value: `work-${index}` },
-    }));
+    const children = [
+      { ...CHILD_ROW, activity: { text: "Fixed the reconnect race." } },
+      { ...CHILD_ROW, activity: { text: "Moved the footer row." } },
+    ];
+    const uninstall = installStylesheet();
 
     // Act
-    const { panel } = drawPanel("shells", { shells });
+    const { panel } = drawPanel("children", { children });
+    document.body.append(panel);
+    const seen = {
+      elements: panel.children.length,
+      overflow: cascadedValue(panel, "overflow-y"),
+      shrink: cascadedValue(panel.children[1]!, "flex-shrink"),
+      activityLines: panel.querySelectorAll(".footer-child-row-activity").length,
+    };
+    panel.remove();
+    uninstall();
 
-    // Assert
-    expect(panel.classList.contains("scrolls")).toBe(scrolls);
+    // Assert: 3 elements, under the ceiling's count, yet 5 row heights of content; the box decides.
+    expect(seen).toEqual({ elements: 3, overflow: "auto", shrink: "0", activityLines: 2 });
+  });
+
+  it("never toggles a scrolls class on the section, at or past the cap", () => {
+    // Arrange
+    const draw = (rows: number) =>
+      drawPanel("shells", {
+        shells: Array.from({ length: rows }, (_unused, index) => ({ ...SHELL_ROW, work: { value: `work-${index}` } })),
+      }).panel.classList.contains("scrolls");
+
+    // Act / Assert
+    expect([draw(4), draw(5)]).toEqual([false, false]);
   });
 
   it("redraws a push's rows inside the section it already drew", () => {

@@ -23,7 +23,9 @@
  * have no bubble at all, so their rows carry no jump.
  *
  * THE PANEL KEEPS ITS OWN SCROLL. It shows at most `EXPANDED_FOOTER_MAX_ROWS`
- * rows and scrolls past that; the scroll is the reader's, so a push redraws
+ * row heights and scrolls past that (the stylesheet's `overflow-y: auto` on
+ * the sheet decides, from the drawn height, never from a count of row
+ * elements, since a child row with an activity line is two rows tall); the scroll is the reader's, so a push redraws
  * the rows INSIDE the section it already drew (`previous`) rather than
  * replacing the section, and nothing here writes a scroll position.
  *
@@ -382,7 +384,8 @@ export function drawFooterExpanded(
  * THE SAME PANEL'S SECTION IS REUSED. PREVIOUS is the section the last draw
  * returned; when it is this panel's, its rows are replaced INSIDE it, so the
  * section is never detached and its scroll box keeps the reader's position
- * across the push (a detached and re-attached box resets to the top). Every
+ * across the push (a detached and re-attached box resets to the top). Whether
+ * it scrolls is the stylesheet's call on the drawn height. Every
  * dropped row is stopped first, so no clock outlives its element.
  */
 function drawSection(
@@ -397,7 +400,6 @@ function drawSection(
     section.setAttribute("data-panel", name);
     section.style.setProperty("--pfooter-sheet-rows", String(EXPANDED_FOOTER_MAX_ROWS));
   }
-  section.classList.toggle("scrolls", content.length > EXPANDED_FOOTER_MAX_ROWS);
   const kept = new Set<Node>(content);
   for (const child of [...section.children]) {
     if (!kept.has(child)) stopTicking(child);

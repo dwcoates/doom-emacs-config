@@ -5805,7 +5805,11 @@ html[data-page-unshown] {
    `--pfooter-sheet-rows` of them — the count the markup carries in
    (EXPANDED_FOOTER_MAX_ROWS), so the cap has ONE owner rather than a figure
    restated here. Past the ceiling the section scrolls its own content: the
-   page never grows to fit a busy session.
+   page never grows to fit a busy session. The ceiling is in row HEIGHTS, and a
+   row can be taller than one (a child row with an activity line is two), so
+   whether to scroll is the box's own: `overflow-y: auto` below shows a scroller
+   exactly when the drawn content is taller than the ceiling, never by counting
+   elements.
 
    The vertical padding is deliberately zero. A row-count ceiling that has to
    allow for padding is a ceiling expressed in pixels again, so the rows carry
@@ -5818,13 +5822,14 @@ html[data-page-unshown] {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--pfooter-row-h) * var(--pfooter-sheet-rows));
+  /* Only a section that overflows its ceiling shows a scroller. */
+  overflow-y: auto;
 }
 .pfooter-sheet > * {
+  flex-shrink: 0;
   min-height: var(--pfooter-row-h);
   line-height: var(--pfooter-row-h);
 }
-/* Only a section that overflows its ceiling shows a scroller. */
-.pfooter-sheet.scrolls { overflow-y: auto; }
 .pfooter-sheet-empty { font-style: italic; }
 
 /* The TOKEN PEEK: the turn's accounting metadata, filling the expanded footer
