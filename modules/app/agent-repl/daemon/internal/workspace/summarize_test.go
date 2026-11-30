@@ -148,13 +148,17 @@ func TestSummarizeLabelsEachFailure(t *testing.T) {
 		wantLabeled   bool
 		wantRetryable bool
 		wantNetwork   bool
-		wantMessage   string
+		// wantLevel is the record's level: the summarizer's own failure is
+		// INFO, its outcome the vendor-start run's to record.
+		wantLevel   string
+		wantMessage string
 	}{
 		{
 			name:          "a summarizer the vendor failed transiently is retryable",
 			response:      summarizerRefusal(retryableVendorStart(), "overloaded"),
 			wantLabeled:   true,
 			wantRetryable: true,
+			wantLevel:     "info",
 			wantMessage:   "the shim's summarizer did not complete; the start is refused",
 		},
 		{
@@ -163,12 +167,14 @@ func TestSummarizeLabelsEachFailure(t *testing.T) {
 			wantLabeled:   true,
 			wantRetryable: true,
 			wantNetwork:   true,
+			wantLevel:     "info",
 			wantMessage:   "the shim's summarizer did not complete; the start is refused",
 		},
 		{
 			name:        "a summarizer the vendor rejected is not retried",
 			response:    summarizerRefusal(rejectedVendorStart(), "prompt is too long"),
 			wantLabeled: true,
+			wantLevel:   "info",
 			wantMessage: "the shim's summarizer did not complete; the start is refused",
 		},
 		{
@@ -222,8 +228,12 @@ func TestSummarizeLabelsEachFailure(t *testing.T) {
 			if tt.wantLabeled && (!label.compaction || label.retryable != tt.wantRetryable || label.network != tt.wantNetwork) {
 				t.Fatalf("label = %+v, want compaction, retryable %v, network %v", label, tt.wantRetryable, tt.wantNetwork)
 			}
-			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Message: tt.wantMessage}); !ok {
-				t.Fatalf("records = %+v, want %q at ERROR", f.log.logger.Records(), tt.wantMessage)
+			level := tt.wantLevel
+			if level == "" {
+				level = "error"
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: level, Message: tt.wantMessage}); !ok {
+				t.Fatalf("records = %+v, want %q at %s", f.log.logger.Records(), tt.wantMessage, level)
 			}
 		})
 	}

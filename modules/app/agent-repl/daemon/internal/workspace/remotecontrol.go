@@ -263,11 +263,10 @@ func (f *Fleet) owedForNetwork(ctx context.Context, log dlog.Logger, ws ids.Work
 	if !errors.As(err, &refusal) || refusal.Arm != ArmShimVendorRefused {
 		return false
 	}
-	verdict := f.deps.Network.Classify(ctx, err.Error())
+	verdict, restored := f.restorationOf(ctx, err.Error())
 	if !verdict.Network {
 		return false
 	}
-	restored := f.deps.Network.Restored()
 	// INFO, MARKED TRANSIENT: the outage is the machine's surroundings, which
 	// netstate records, and the restoration answers it.
 	log.Info(opRemoteControl, "the vendor could not bridge the new shim while the network is down; it is asked again once the network is restored",

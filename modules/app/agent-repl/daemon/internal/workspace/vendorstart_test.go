@@ -3,8 +3,11 @@ package workspace
 import (
 	"context"
 	"errors"
+	"os"
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +16,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
+	"agent-repld/internal/netstate"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/wsm"
@@ -721,14 +725,110 @@ func TestAReconnectRetriesAnOfflineVendorStartAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start = %v, want the session up on the attempt the reconnect made", err)
 	}
-	found := false
-	for _, r := range f.log.logger.Records() {
-		if r.Level == "info" && r.Message == "the network changed while the vendor start waited out its backoff; it is retried now" {
-			found = r.Context["retry_was_in_ms"] == int64(200)
-		}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opBringUp,
+		Message: "the network changed while the vendor start waited to retry; it is retried now"}); !ok {
+		t.Fatalf("no info record of the reconnect: %+v", f.log.logger.Records())
 	}
-	if !found {
-		t.Fatalf("no info record of the reconnect naming the 200ms backoff: %+v", f.log.logger.Records())
+}
+
+// A CONFIRMED OUTAGE IS WAITED OUT ON ITS RESTORATION: the network comes back
+// the moment the run begins to wait, and no timer was ever asked for.
+func TestAConfirmedOutageRetriesTheVendorStartAtItsRestoration(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.client.responses = []*shimv1.StartSessionResponse{vendorRefusal(offlineVendorStart(), "getaddrinfo ENOTFOUND api.anthropic.com")}
+	f.network.down(netstate.EvidenceCLIWords)
+	f.network.onAwait = f.network.restore
+
+	// Act.
+	err := f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert.
+	if err != nil || len(f.client.requests) != 2 || len(f.retryWaits) != 0 {
+		t.Fatalf("Start = %v after %d calls and waits %v, want the session up on the second with no timer", err, len(f.client.requests), f.retryWaits)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opBringUp,
+		Message: "the network was restored; the vendor start is retried now"}); !ok {
+		t.Fatalf("no info record of the restoration: %+v", f.log.logger.Records())
+	}
+}
+
+// THE NETWORK STATE IS TOLD OF THE FAILURE in the shim's own words, so an
+// outage nothing else holds starts netstate's probe beat.
+func TestAnOfflineVendorStartIsClassifiedInTheShimsWords(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.client.responses = []*shimv1.StartSessionResponse{vendorRefusal(offlineVendorStart(), "getaddrinfo ENOTFOUND api.anthropic.com")}
+	f.network.down(netstate.EvidenceCLIWords)
+	f.network.onAwait = f.network.restore
+
+	// Act.
+	_ = f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert.
+	if got := f.network.classifications(); len(got) != 1 || got[0] != "getaddrinfo ENOTFOUND api.anthropic.com" {
+		t.Fatalf("classifications = %q, want the shim's account once", got)
+	}
+}
+
+// A CONFIRMED OUTAGE NEVER RETRIES ON ITS OWN: a run whose context ends
+// before the restoration asked the vendor once.
+func TestAConfirmedOutageIsNotRetriedBeforeItsRestoration(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.client.responses = []*shimv1.StartSessionResponse{vendorRefusal(offlineVendorStart(), "getaddrinfo ENOTFOUND api.anthropic.com")}
+	f.network.down(netstate.EvidenceCLIWords)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.network.onAwait = cancel
+
+	// Act.
+	err := f.fleet.Start(ctx, ws.ID)
+
+	// Assert.
+	if !errors.Is(err, context.Canceled) || len(f.client.requests) != 1 {
+		t.Fatalf("Start = %v after %d calls, want the context's end after the one attempt", err, len(f.client.requests))
+	}
+}
+
+func TestAConfirmedOutageIsRecordedTransientNamingItsEvidence(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.client.responses = []*shimv1.StartSessionResponse{vendorRefusal(offlineVendorStart(), "getaddrinfo ENOTFOUND api.anthropic.com")}
+	f.network.down(netstate.EvidenceCLIWords)
+	f.network.onAwait = f.network.restore
+
+	// Act.
+	_ = f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert.
+	record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opBringUp,
+		Message: "the network was unreachable, so the vendor could not start; it is retried once the network is restored"})
+	if !ok || record.Context[dlog.TransientKey] != true || record.Context["evidence"] != string(netstate.EvidenceCLIWords) || record.Context["offline_attempts"] != uint32(1) {
+		t.Fatalf("record = %+v (found %v), want a transient record naming the evidence and the first offline attempt", record, ok)
+	}
+}
+
+// AN OUTAGE NETSTATE DOES NOT SEE has no restoration to await, so the shim's
+// verdict keeps the offline backoff, said so in the record.
+func TestAnOfflineFailureNetstateDoesNotConfirmIsRecordedOnTheBackoff(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.client.responses = []*shimv1.StartSessionResponse{vendorRefusal(offlineVendorStart(), "offline")}
+
+	// Act.
+	_ = f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert.
+	record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opBringUp,
+		Message: "the shim said the network was unreachable, but the daemon sees no outage; the vendor start is retried on the offline backoff"})
+	if !ok || record.Context["retry_in_ms"] != int64(200) || record.Context[dlog.TransientKey] != true {
+		t.Fatalf("record = %+v (found %v), want a transient record naming the 200ms backoff", record, ok)
 	}
 }
 
@@ -750,7 +850,7 @@ func TestAReconnectLeavesTheVendorsOwnBackoffAlone(t *testing.T) {
 		t.Fatalf("Start = %v, want the session up after the backoff", err)
 	}
 	for _, r := range f.log.logger.Records() {
-		if r.Message == "the network changed while the vendor start waited out its backoff; it is retried now" {
+		if r.Message == "the network changed while the vendor start waited to retry; it is retried now" {
 			t.Fatalf("the vendor's own failure was retried at a reconnect: %+v", r)
 		}
 	}
@@ -917,5 +1017,80 @@ func TestAStartRejectedForTheCredentialOpensTheLogin(t *testing.T) {
 				t.Fatalf("login requests = %v, want %d", f.signIns, tc.want)
 			}
 		})
+	}
+}
+
+// TestRestorationOf pins the one way the fleet asks netstate what a failure
+// was: the verdict, with the restored latch taken only after the
+// classification, and no latch at all for a failure that was not the
+// network's.
+func TestRestorationOf(t *testing.T) {
+	tests := []struct {
+		name        string
+		down        bool
+		wantNetwork bool
+		wantLatch   bool
+	}{
+		{name: "a failure the network caused answers the restored latch", down: true, wantNetwork: true, wantLatch: true},
+		{name: "a failure the network did not cause answers no latch", down: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			if tt.down {
+				f.network.down(netstate.EvidenceCLIWords)
+			}
+			var classifiedAtAwait []int
+			f.network.onAwait = func() { classifiedAtAwait = append(classifiedAtAwait, len(f.network.classifications())) }
+
+			// Act.
+			verdict, latch := f.fleet.restorationOf(context.Background(), "getaddrinfo ENOTFOUND")
+
+			// Assert.
+			if verdict.Network != tt.wantNetwork || (latch != nil) != tt.wantLatch {
+				t.Fatalf("verdict = %+v, latch %v; want network %v, latch %v", verdict, latch != nil, tt.wantNetwork, tt.wantLatch)
+			}
+			wantAwaits := []int(nil)
+			if tt.wantLatch {
+				wantAwaits = []int{1}
+			}
+			if !slices.Equal(classifiedAtAwait, wantAwaits) {
+				t.Fatalf("classifications as each latch was taken = %v, want %v", classifiedAtAwait, wantAwaits)
+			}
+		})
+	}
+}
+
+// TestTheFleetAsksNetstateOnlyThroughRestorationOf pins the call sites to the
+// one helper: a fleet site that classifies or takes the latch by hand could
+// take the latch before the classification and miss the restoration.
+func TestTheFleetAsksNetstateOnlyThroughRestorationOf(t *testing.T) {
+	// Arrange.
+	sites := regexp.MustCompile(`f\.deps\.Network\.(Classify|Restored)\(`)
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatalf("read the package: %v", err)
+	}
+
+	// Act.
+	var found []string
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(e.Name())
+		if err != nil {
+			t.Fatalf("read %s: %v", e.Name(), err)
+		}
+		for _, m := range sites.FindAll(src, -1) {
+			found = append(found, e.Name()+":"+string(m))
+		}
+	}
+
+	// Assert.
+	want := []string{"vendorstart.go:f.deps.Network.Classify(", "vendorstart.go:f.deps.Network.Restored("}
+	if !slices.Equal(found, want) {
+		t.Fatalf("fleet sites asking netstate = %q, want only restorationOf's %q", found, want)
 	}
 }
