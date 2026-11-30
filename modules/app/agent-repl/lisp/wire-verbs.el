@@ -2805,7 +2805,8 @@ arm this codec does not know is refused as an unknown field."
 
 (defconst agent-repl-wire-submit-prompt-deliveries
   '((:deferred . "SUBMIT_PROMPT_DELIVERY_DEFERRED")
-    (:now . "SUBMIT_PROMPT_DELIVERY_NOW"))
+    (:now . "SUBMIT_PROMPT_DELIVERY_NOW")
+    (:update-response . "SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE"))
   "The SubmitPromptDelivery vocabulary Emacs sends, keyword to wire name.
 UNSPECIFIED is deliberately ABSENT: the ordinary delivery is the field's
 ABSENCE, and a request carrying the zero value is refused as
@@ -3121,6 +3122,16 @@ is the vendor's own sentence, never switched on."
   "Decode SubmitPromptError's `model_refused' reason arm from JSON."
   (agent-repl-wire-decode-submit-prompt-model-refused json))
 
+(defun agent-repl-wire-decode-submit-prompt-update-response-refused (json)
+  "Decode SubmitPromptUpdateResponseRefused from JSON into (`:detail').
+The update of a response from the prompt's entries was refused; `detail'
+is the daemon's own sentence, never switched on."
+  (agent-repl-wire-verbs--decode-detail "SubmitPromptUpdateResponseRefused" json))
+
+(defun agent-repl-wire-decode-submit-prompt-error-update-response-refused (json)
+  "Decode SubmitPromptError's `update_response_refused' reason arm from JSON."
+  (agent-repl-wire-decode-submit-prompt-update-response-refused json))
+
 (defun agent-repl-wire-decode-submit-prompt-ask-not-standing (json)
   "Decode SubmitPromptAskNotStanding from JSON.  Empty: the send was a
 typed answer to a standing ask that settled before the answer reached it,
@@ -3203,7 +3214,7 @@ arm this codec does not know is refused as an unknown field.
 not decoded: they refuse only an agent\='s prompt, and every prompt the
 editor sends is the user\='s."
   (let ((message "SubmitPromptError"))
-    (agent-repl-wire-verbs--check-keys message json '(merging unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted feedNotInWorkspace feedUndecodable noSession duplicateSubmission bubbleRefused coldGate modelNotInCatalog modelRefused askNotStanding askSessionEnded threadAwaitingFirstAnswer))
+    (agent-repl-wire-verbs--check-keys message json '(merging unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted feedNotInWorkspace feedUndecodable noSession duplicateSubmission bubbleRefused coldGate modelNotInCatalog modelRefused askNotStanding askSessionEnded threadAwaitingFirstAnswer updateResponseRefused))
     (list :reason
           (agent-repl-wire-verbs--decode-oneof
            message "reason" json
@@ -3223,7 +3234,9 @@ editor sends is the user\='s."
          (list 'askNotStanding :ask-not-standing #'agent-repl-wire-decode-submit-prompt-error-ask-not-standing)
          (list 'askSessionEnded :ask-session-ended #'agent-repl-wire-decode-submit-prompt-error-ask-session-ended)
          (list 'threadAwaitingFirstAnswer :thread-awaiting-first-answer
-               #'agent-repl-wire-decode-submit-prompt-error-thread-awaiting-first-answer))))))
+               #'agent-repl-wire-decode-submit-prompt-error-thread-awaiting-first-answer)
+         (list 'updateResponseRefused :update-response-refused
+               #'agent-repl-wire-decode-submit-prompt-error-update-response-refused))))))
 
 (defun agent-repl-wire-decode-submit-prompt-response-success (json)
   "Decode SubmitPromptResponse's `success' arm from JSON."
