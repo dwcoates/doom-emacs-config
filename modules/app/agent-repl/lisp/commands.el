@@ -1077,6 +1077,11 @@ ALIST does not offer that main workspace."
          (car (seq-find (lambda (cell) (equal (plist-get (cdr cell) :dir) dir))
                         alist)))))
 
+(defconst agent-repl--switch-ranked-logged 17
+  "How many of a read's top ranked candidates `agent-repl--switch-rank' logs.
+Doom's ivy window draws 17 lines (`ivy-height'), so the logged top is
+what the reader saw.")
+
 (defun agent-repl--switch-hoist-main (candidates main)
   "Return CANDIDATES with MAIN first when it is among them, else as given.
 THE CURRENT REPOSITORY'S MAIN WORKSPACE TOPS THE MATCHES (owner request,
@@ -1086,6 +1091,59 @@ other candidate keeps its order."
   (if (and main (member main candidates))
       (cons (car (member main candidates)) (remove main candidates))
     candidates))
+
+(defun agent-repl--switch-name-holds-substring-p (input name)
+  "Return non-nil when visible NAME holds INPUT as a substring.
+The default completion UI's styles all match at least a substring, so a
+substring is what tells a name match there from a repository or summary
+match.  Case folds as `completion-ignore-case' says."
+  (let ((case-fold-search completion-ignore-case))
+    (string-match-p (regexp-quote input) name)))
+
+(defun agent-repl--switch-name-holds-words-p (input name)
+  "Return non-nil when visible NAME matches every word of ivy's INPUT.
+Ivy's default matcher (`ivy--regex-plus') reads INPUT's space-separated
+words as regexps that must all match, everything after a \"!\" as words
+that must not, and folds case unless INPUT holds an upper-case letter
+\(`ivy-case-fold-search' `auto').  Only the words that must match decide
+a name match."
+  (let ((case-fold-search (let ((case-fold-search nil))
+                            (not (string-match-p "[[:upper:]]" input)))))
+    (seq-every-p (lambda (word) (string-match-p word name))
+                 (split-string (car (split-string input "!")) " " t))))
+
+(defun agent-repl--switch-rank (candidates input main name-matches-p)
+  "Return CANDIDATES, narrowed by INPUT, in the switcher's ranked order.
+A CANDIDATE WHOSE VISIBLE NAME MATCHES INPUT RANKS ABOVE ONE THAT
+MATCHES ONLY THROUGH ITS INVISIBLE REPOSITORY OR SUMMARY TEXT
+\(`agent-repl--switch-candidate'): typing a repository's name matches
+every one of its workspaces, and the one wanted is the one named so
+\(owner report, 2026-11-30: \"doom\" buried `main (doom)' among 120
+matches).  NAME-MATCHES-P, called with INPUT and a visible name
+\(`agent-repl--switch-visible-name'), matches the way the reading UI's
+completion style does.  Within each group the order stays: MAIN first
+\(`agent-repl--switch-hoist-main'), then recency.  An empty INPUT
+leaves CANDIDATES as given.
+
+The ONE ranking both sort paths share (`agent-repl--switch-table',
+`agent-repl--switch-ivy-sort'), so the two UIs cannot drift.  Each
+ranking logs the read's narrowed top candidates at debug."
+  (if (string-empty-p input)
+      candidates
+    (let (named other)
+      (dolist (candidate (agent-repl--switch-hoist-main candidates main))
+        (if (funcall name-matches-p input (agent-repl--switch-visible-name candidate))
+            (push candidate named)
+          (push candidate other)))
+      (let ((ranked (nconc (nreverse named) (nreverse other))))
+        (agent-repl--log (agent-repl--ws-current-log-name)
+                         "elisp.commands.switch-ranked input={input} matches={matches} name_matches={name_matches} main={main} top={top}"
+                         :input input :matches (length ranked)
+                         :name_matches (- (length ranked) (length other)) :main main
+                         :top (mapconcat #'agent-repl--switch-visible-name
+                                         (seq-take ranked agent-repl--switch-ranked-logged)
+                                         ", "))
+        ranked))))
 
 ;;;; ---- The switcher's columns ---------------------------------------------
 
@@ -1216,11 +1274,13 @@ the order offered (`agent-repl--switch-by-recency'), so the table also
 states its own sort functions: a completion UI that sorts on its own
 would otherwise undo it.
 
-MAIN, the current repository's main workspace
-\(`agent-repl--switch-repository-main'), tops the matches once the input
-has narrowed them (`agent-repl--switch-hoist-main').  The display sort
-sees only the matches, never the input, so narrowed means fewer matches
-than names: the unfiltered list keeps its recency order."
+The display sort ranks the matches (`agent-repl--switch-rank'): name
+matches first, MAIN, the current repository's main workspace
+\(`agent-repl--switch-repository-main'), first within its group.  The
+sort sees only the matches, so it ranks by the input the metadata request
+carries (`completion-metadata' passes the field's input), matching it as
+a substring (`agent-repl--switch-name-holds-substring-p'); an empty input
+keeps the recency order."
   (let ((names (mapcar #'car alist))
         (affixation (agent-repl--switch-affixation alist now-ms)))
     (lambda (string predicate action)
@@ -1228,22 +1288,21 @@ than names: the unfiltered list keeps its recency order."
           `(metadata (affixation-function . ,affixation)
                      (display-sort-function
                       . ,(lambda (candidates)
-                           (if (< (length candidates) (length names))
-                               (agent-repl--switch-hoist-main candidates main)
-                             candidates)))
+                           (agent-repl--switch-rank
+                            candidates string main
+                            #'agent-repl--switch-name-holds-substring-p)))
                      (cycle-sort-function . identity))
         (complete-with-action action names string predicate)))))
 
 (defun agent-repl--switch-ivy-sort (main)
-  "Return the `ivy-sort-matches-functions-alist' sorter hoisting MAIN.
+  "Return the `ivy-sort-matches-functions-alist' sorter ranking by MAIN.
 Ivy ignores a table's `display-sort-function' and re-sorts the matches
-after every change of input with this sorter, which also sees the input:
-an empty input leaves the recency order, any other puts MAIN first
-\(`agent-repl--switch-hoist-main')."
+after every change of input with this sorter, which also sees the input.
+It ranks as the table does (`agent-repl--switch-rank'), matching names
+by ivy's words (`agent-repl--switch-name-holds-words-p')."
   (lambda (input candidates)
-    (if (string-empty-p input)
-        candidates
-      (agent-repl--switch-hoist-main candidates main))))
+    (agent-repl--switch-rank candidates input main
+                             #'agent-repl--switch-name-holds-words-p)))
 
 (defun agent-repl--switch-read (prompt table main)
   "Read a workspace name from TABLE at PROMPT, MAIN topping the matches.

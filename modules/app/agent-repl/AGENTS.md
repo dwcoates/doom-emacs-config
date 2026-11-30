@@ -1976,8 +1976,17 @@ directory is the repository's (the daemon's `IsMainWorktree`), the repository
 being the roster section's key for the current workspace. Ivy ignores a
 table's `display-sort-function`, so once ivy has defined its match sorters the
 read binds one (`agent-repl--switch-read`) and every other UI reads the table's display sort;
-both hoist through the one helper, and the unfiltered list keeps its recency
-order.
+both rank through the one helper (`agent-repl--switch-rank`), and the
+unfiltered list keeps its recency order.
+
+A workspace whose VISIBLE NAME matches the input ranks above one that matches
+only through its invisible repository or summary text (owner report,
+2026-11-30: typing "doom" buried `main (doom)` among every doom-repository
+workspace). The main hoist and recency order hold within each group. The
+name is matched as the reading UI's completion style does: ivy's
+space-separated words as regexps, a plain substring for every other UI. Each
+ranking logs the narrowed top candidates at debug
+(`elisp.commands.switch-ranked`).
 
 Both draw each line with the sidebar's status mark before the name (a grey
 dot for a closed or merged row, `◌` in the status color for a backlogged one,
