@@ -9,11 +9,17 @@ import (
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/netstate"
 	"agent-repld/internal/wsm"
 )
 
 // longOutage is an outage long enough to pull beats forward.
 const longOutage = OutagePrefetchMinimum + time.Minute
+
+// outageOf is an outage that stood DOWN and was restored now.
+func outageOf(down time.Duration) netstate.Outage {
+	return netstate.Outage{Since: now.Add(-down), Restored: now}
+}
 
 // dueIn is a visible workspace whose next beat is due IN from now.
 func dueIn(in time.Duration) wsm.Workspace {
@@ -50,7 +56,7 @@ func TestNetworkRestoredPullsBeatsForward(t *testing.T) {
 			h := restoredHarness(t, tc.in)
 			scheduled := h.keeper.beats[theWorkspace]
 			// Act
-			h.keeper.NetworkRestored(tc.down)
+			h.keeper.NetworkRestored(outageOf(tc.down))
 			h.applyQueued()
 			// Assert
 			want := scheduled
@@ -67,7 +73,7 @@ func TestNetworkRestoredPullsBeatsForward(t *testing.T) {
 func TestAPulledBeatGoesOutAsAnOrdinaryBeat(t *testing.T) {
 	// Arrange
 	h := restoredHarness(t, 15*time.Minute)
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	// Act
 	h.keeper.beatsDue(context.Background())
@@ -87,7 +93,7 @@ func TestAPulledBeatGoesOutAsAnOrdinaryBeat(t *testing.T) {
 func TestASentPulledBeatIsNoLongerEarly(t *testing.T) {
 	// Arrange
 	h := restoredHarness(t, 15*time.Minute)
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	h.keeper.beatsDue(context.Background())
 	// Act: the next edge re-times the beat.
@@ -104,7 +110,7 @@ func TestASentPulledBeatIsNoLongerEarly(t *testing.T) {
 func TestAPulledBeatSurvivesARescheduleBeforeItGoesOut(t *testing.T) {
 	// Arrange
 	h := restoredHarness(t, 15*time.Minute)
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	// Act: a reconcile reads the row afresh before the beat goes out.
 	h.keeper.schedule(context.Background(), theWorkspace, "a reconcile")
@@ -121,7 +127,7 @@ func TestAParkedSessionsPulledBeatGoesOutOnceItIsRestored(t *testing.T) {
 	h.db.sessions[theWorkspace] = parkedSession(theWorkspace)
 	h.serving = false
 	h.keeper.schedule(context.Background(), theWorkspace, "test")
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	h.keeper.beatsDue(context.Background())
 	if len(h.restoring) != 1 {
@@ -142,7 +148,7 @@ func TestAParkedSessionsPulledBeatGoesOutOnceItIsRestored(t *testing.T) {
 func TestAPulledBeatIsNotSentAtTheColdGate(t *testing.T) {
 	// Arrange: the session parks at its cold gate after its beat was pulled.
 	h := restoredHarness(t, 15*time.Minute)
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	h.gate = coldLapsed()
 	// Act
@@ -162,7 +168,7 @@ func TestAColdGatedWorkspaceIsNotPulled(t *testing.T) {
 	h.gate = coldLapsed()
 	h.keeper.schedule(context.Background(), theWorkspace, "test")
 	// Act
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	h.keeper.beatsDue(context.Background())
 	// Assert
@@ -175,7 +181,7 @@ func TestAPulledBeatWaitingOnDetachedWorkStaysEarly(t *testing.T) {
 	// Arrange
 	h := restoredHarness(t, 15*time.Minute)
 	h.shim.answer = skipped(&shimv1.SendKeepaliveSkipped{Reason: &shimv1.SendKeepaliveSkipped_DetachedWorkLive{DetachedWorkLive: &shimv1.SendKeepaliveSkippedDetachedWorkLive{LiveItems: 1}}})
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	h.keeper.beatsDue(context.Background())
 	// Act: the detached work ends.
@@ -193,7 +199,7 @@ func TestAPulledBeatThatFoundTheMainAgentBusyIsNoLongerEarly(t *testing.T) {
 	// Arrange
 	h := restoredHarness(t, 15*time.Minute)
 	h.shim.answer = skipped(&shimv1.SendKeepaliveSkipped{Reason: &shimv1.SendKeepaliveSkipped_MainAgentBusy{MainAgentBusy: &shimv1.SendKeepaliveSkippedMainAgentBusy{}}})
-	h.keeper.NetworkRestored(longOutage)
+	h.keeper.NetworkRestored(outageOf(longOutage))
 	h.applyQueued()
 	// Act
 	h.keeper.beatsDue(context.Background())
@@ -220,7 +226,7 @@ func TestNetworkRestoredRecordsItsDecision(t *testing.T) {
 			// Arrange
 			h := restoredHarness(t, 15*time.Minute)
 			// Act
-			h.keeper.NetworkRestored(tc.down)
+			h.keeper.NetworkRestored(outageOf(tc.down))
 			h.applyQueued()
 			// Assert
 			record, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "info", Operation: opOutage, Message: tc.message})
