@@ -184,7 +184,7 @@ func TestATestServiceThatDoesNotAnswerAfterItsRestartHoldsTheQueueInTheHostsName
 	if cause := hostPauseCause(t, c); !strings.Contains(cause, testsclient.ErrUnavailable.Error()) {
 		t.Fatalf("cause = %q, want the service's unavailability named", cause)
 	}
-	if rec, ok := serviceRecord(c.h, "info", "the test service's restart ended without its answer; the gate's run starts, and a service still down holds the queue in the host's name"); !ok ||
+	if rec, ok := serviceRecord(c.h, "info", "the test service's restart ended without its answer; the run starts, and a service still down fails its start as a fault of the host"); !ok ||
 		!strings.Contains(rec.Context["cause"].(string), "did not answer") {
 		t.Fatalf("record = %+v (%v), want the unanswered restart named", rec, ok)
 	}

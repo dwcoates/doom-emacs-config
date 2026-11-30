@@ -239,8 +239,8 @@ type orchestrator struct {
 	abandonsAtTakeBack map[ids.WorkspaceID]AbandonCause
 	// moveLocks are the workspaces' move locks (lockMove), made on first use.
 	moveLocks keyedmutex.Set[ids.WorkspaceID]
-	// serviceGates are the gates' runs on the test service, and a restart's
-	// hold of them (testservicehold.go).
+	// serviceGates are the gates' and rule checks' runs on the test service,
+	// and a restart's hold of them (testservicehold.go).
 	serviceGates serviceGates
 	// pumping guards one admission pump per repository.
 	pumping map[wsm.RepoKey]bool
@@ -335,10 +335,10 @@ type orchestrator struct {
 	// merge to stop at its next step boundary, before the restart waits for
 	// it. Nil in production; tests release the step in flight from it.
 	onBoundaryAsk func()
-	// onServiceHoldWait, when set, is called each time a gate begins waiting
-	// out a restart's hold of the test service (enterTestService): THE TEST
-	// SEAM, NIL IN PRODUCTION, that shows the gate waiting before its run
-	// starts.
+	// onServiceHoldWait, when set, is called each time a gate or a rule check
+	// begins waiting out a restart's hold of the test service
+	// (enterTestService): THE TEST SEAM, NIL IN PRODUCTION, that shows it
+	// waiting before its run starts.
 	onServiceHoldWait func()
 	// onDrainWait, when set, is called once the drain has stopped admitting
 	// and snapshotted the terminal work, immediately before it begins waiting.

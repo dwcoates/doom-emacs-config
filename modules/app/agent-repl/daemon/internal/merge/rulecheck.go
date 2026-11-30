@@ -132,13 +132,45 @@ func (o *orchestrator) checkRules(ctx context.Context, requester wsm.Workspace, 
 // runRuleCheck runs ARGV in TREE on the test service, bounded by BOUND
 // (ruleCheckBound), and answers its output and how it ended. A run the bound
 // cut, or one the caller's context cut, is stopped: nothing will read it.
+//
+// THE RUN IS ON THE TEST SERVICE ONLY WHILE NO RESTART OF IT HOLDS THE
+// ORCHESTRATOR'S RUNS (testservicehold.go): a restart cuts it, and the rule
+// check runs again from its start once the service answers. A run the
+// restart cut is not stopped: the service is going away, and its successor
+// settles the run as lost and ends its processes itself.
 func (o *orchestrator) runRuleCheck(ctx context.Context, log dlog.Logger, tree string, argv []string, name string, bound time.Duration, fields dlog.Context) (string, testsclient.End, error) {
-	bounded, cancel := context.WithTimeoutCause(ctx, bound, errRuleCheckTimedOut)
+	for {
+		watch, leave, err := o.enterTestService(ctx, log, fields)
+		if err != nil {
+			return "", testsclient.End{}, err
+		}
+		output, end, again, err := o.ruleCheckOnService(ctx, watch, log, tree, argv, name, bound, fields)
+		leave()
+		if again {
+			continue
+		}
+		return output, end, err
+	}
+}
+
+// ruleCheckOnService is one run of the rule check on the test service, its
+// start and watch under WATCH (enterTestService): AGAIN reports that a
+// restart of the service took the run off it, so the rule check runs again
+// from its start.
+func (o *orchestrator) ruleCheckOnService(ctx, watch context.Context, log dlog.Logger, tree string, argv []string, name string, bound time.Duration, fields dlog.Context) (string, testsclient.End, bool, error) {
+	bounded, cancel := context.WithTimeoutCause(watch, bound, errRuleCheckTimedOut)
 	defer cancel()
+	takenOff := func() bool {
+		return ctx.Err() == nil && errors.Is(context.Cause(watch), errTestServiceRestart)
+	}
 	run, err := o.deps.Tests.Start(bounded, testsclient.Spec{Dir: tree, Argv: argv, Env: o.deps.GateEnv, Label: name + " rule checks"})
 	if err != nil {
+		if takenOff() {
+			log.Info(opRuleCheck, "the test service's restart cut the rule check's run as it started; the rule check runs again from its start once the service answers", fields)
+			return "", testsclient.End{}, true, nil
+		}
 		log.Error(opRuleCheck, "the rule check's run could not be started on the test service; the merge is not admitted", dlog.WithCause(fields, err))
-		return "", testsclient.End{}, fmt.Errorf("merge: starting the rule check's run: %w", err)
+		return "", testsclient.End{}, false, fmt.Errorf("merge: starting the rule check's run: %w", err)
 	}
 	fields = withField(fields, "run", run)
 	var output strings.Builder
@@ -146,18 +178,22 @@ func (o *orchestrator) runRuleCheck(ctx context.Context, log dlog.Logger, tree s
 		output.WriteString(line + "\n")
 	})
 	if err != nil {
+		if takenOff() {
+			log.Info(opRuleCheck, "the test service's restart took the rule check's run off it; the rule check runs again from its start once the service answers", fields)
+			return "", testsclient.End{}, true, nil
+		}
 		if stopErr := o.deps.Tests.Stop(context.WithoutCancel(ctx), run); stopErr != nil && !errors.Is(stopErr, testsclient.ErrUnknownRun) {
 			log.Error(opRuleCheck, "could not stop a rule check's run nothing watches; it runs on", dlog.WithCause(fields, stopErr))
 		}
 		if errors.Is(context.Cause(bounded), errRuleCheckTimedOut) {
 			err = fmt.Errorf("%w (%s, measured %s)", errRuleCheckTimedOut, bound, ruleCheckMeasured)
 			log.Error(opRuleCheck, "the rule check's run outlived its bound and was stopped; the merge is not admitted", dlog.WithCause(fields, err))
-			return "", testsclient.End{}, err
+			return "", testsclient.End{}, false, err
 		}
 		log.Error(opRuleCheck, "could not watch the rule check's run; it was stopped and the merge is not admitted", dlog.WithCause(fields, err))
-		return "", testsclient.End{}, fmt.Errorf("merge: watching the rule check's run %s: %w", run, err)
+		return "", testsclient.End{}, false, fmt.Errorf("merge: watching the rule check's run %s: %w", run, err)
 	}
-	return output.String(), end, nil
+	return output.String(), end, false, nil
 }
 
 // ruleCheckTree answers the worktree a merge's rule suites run in: the
