@@ -42,6 +42,75 @@ func TestMintBindsTheBookAndThePin(t *testing.T) {
 	}
 }
 
+func TestMintPrefixesTheTokenWithTheStoresLife(t *testing.T) {
+	// Arrange.
+	registry := newTokenRegistry()
+
+	// Act.
+	token, err := registry.mint("a1", 1)
+	if err != nil {
+		t.Fatalf("mint = %v, want nil", err)
+	}
+
+	// Assert.
+	life, rest, ok := strings.Cut(token, ".")
+	if !ok || life != registry.life || !isHex(life, 2*lifeBytes) || !isHex(rest, 2*tokenBytes) {
+		t.Fatalf("token = %q, want %q followed by a dot and %d hex digits", token, registry.life, 2*tokenBytes)
+	}
+}
+
+func TestEachRegistryDrawsItsOwnLife(t *testing.T) {
+	// Arrange / Act. Each store process is one registry, so one life.
+	first, second := newTokenRegistry(), newTokenRegistry()
+
+	// Assert.
+	if first.life == second.life {
+		t.Fatalf("two registries drew the same life %q", first.life)
+	}
+}
+
+func TestPreviousLife(t *testing.T) {
+	registry := newTokenRegistry()
+	own, err := registry.mint("a1", 1)
+	if err != nil {
+		t.Fatalf("mint = %v, want nil", err)
+	}
+	other, err := newTokenRegistry().mint("a1", 1)
+	if err != nil {
+		t.Fatalf("mint = %v, want nil", err)
+	}
+	const body = "0123456789abcdef0123456789abcdef"
+	tests := []struct {
+		name  string
+		token string
+		want  bool
+	}{
+		{name: "this life's token", token: own, want: false},
+		{name: "another life's well-formed token", token: other, want: true},
+		{name: "a dotless token", token: body, want: false},
+		{name: "an empty token", token: "", want: false},
+		{name: "a life of the wrong length", token: "0123456789abcde." + body, want: false},
+		{name: "a life that is not hex", token: "0123456789abcdeg." + body, want: false},
+		{name: "an uppercase life", token: "0123456789ABCDEF." + body, want: false},
+		{name: "a body of the wrong length", token: "0123456789abcdef." + body[1:], want: false},
+		{name: "a body that is not hex", token: "0123456789abcdef." + body[1:] + "z", want: false},
+		{name: "two dots", token: "0123456789abcdef." + body + ".00", want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Arrange: the registry and tokens above.
+
+			// Act.
+			got := registry.previousLife(test.token)
+
+			// Assert.
+			if got != test.want {
+				t.Fatalf("previousLife(%q) = %t, want %t", test.token, got, test.want)
+			}
+		})
+	}
+}
+
 func TestConsumeRetiresTheToken(t *testing.T) {
 	// Arrange. A token is a capability spent by exactly one watch.
 	registry := newTokenRegistry()

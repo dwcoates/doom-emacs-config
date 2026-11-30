@@ -713,13 +713,15 @@ func TestValidateIDListRefusesAMalformedList(t *testing.T) {
 	}
 }
 
-func TestRefusalLogLevelIsErrorOnlyForALostOverASettledRun(t *testing.T) {
+func TestRefusalLogLevel(t *testing.T) {
 	tests := []struct {
 		name string
 		ref  *refusal
 		want string
 	}{
 		{name: "lost over settled", ref: &refusal{site: SiteLostOverSettled, class: classInvalid}, want: "error"},
+		{name: "a previous life's watch token", ref: &refusal{site: SiteWatchTokenPreviousLife, class: classInvalid}, want: "info"},
+		{name: "an unknown watch token", ref: &refusal{site: SiteUnknownWatchToken, class: classInvalid}, want: "warn"},
 		{name: "any other invalid site", ref: &refusal{site: SiteBashTailOverCap, class: classInvalid}, want: "warn"},
 	}
 	for _, test := range tests {

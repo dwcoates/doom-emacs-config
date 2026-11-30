@@ -283,6 +283,8 @@ func TestAConsumedWatchTokenIsRefusedInExactlyOneRecord(t *testing.T) {
 // memory by design, so a token minted by the dead process is refused by the
 // live one — and it is the same one record, because a reader alerting on
 // refusals must be able to count store bounces without double-counting them.
+// The token's life id tells the live process it was a previous life's, so the
+// record is the restart's aftermath at INFO, never a caller defect at WARN.
 func TestAPostRestartWatchTokenIsRefusedInExactlyOneRecord(t *testing.T) {
 	// Arrange.
 	store := startStore(t, storeOptions{})
@@ -302,8 +304,12 @@ func TestAPostRestartWatchTokenIsRefusedInExactlyOneRecord(t *testing.T) {
 
 	// Assert.
 	assertWatchRefused(t, stream)
-	rec := assertExactlyOneNormalRecord(t, store.logRecordsAfter(mark), "a watch token from a dead process")
-	assertRefusalKeys(t, rec, "unknown_watch_token", "invalid_request")
+	records := store.logRecordsAfter(mark)
+	rec := assertExactlyOneNormalRecordAtLevel(t, records, "a watch token from a dead process", "info", "warn", "error")
+	if rec.Level != "info" {
+		t.Errorf("the refusal record's level is %q, want info", rec.Level)
+	}
+	assertRefusalKeys(t, rec, "watch_token_previous_life", "invalid_request")
 	if hash, ok := rec.Context["watch_token_hash"].(string); !ok || hash == "" {
 		t.Errorf("the refusal record carries no watch_token_hash: %v", rec.Context)
 	}
