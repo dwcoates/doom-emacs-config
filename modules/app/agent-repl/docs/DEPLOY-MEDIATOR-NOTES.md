@@ -269,3 +269,11 @@ Its brief names this file, and it is the mediator's to write.
   column alone). Layout 229 repairs the rows, 228 writes both, and
   `PutDurableFeedRow` refuses a row whose encoded key is not its column, so a
   recurrence is a new writer bypassing `wsm.rekeyDurableRow`.
+- `daemon.rostermirror` "the incumbent's roster push could not be applied to
+  the roster held; every row is this daemon's own", with cause "the roster push
+  at revision N has no basis", logged once by the successor at the
+  2026-11-30T00:31:00Z handover, is the rollout skew the roster-row-changes
+  design record foresaw (`docs/protobuf-design/roster-row-changes.md`, "Rollout
+  skew"): the incumbent's old build sends pushes with no `basis` arm, the new
+  build refuses them once and the mirror ends. It cannot recur once both sides
+  carry the basis, so it is a one-time record of that deploy, not a defect.
