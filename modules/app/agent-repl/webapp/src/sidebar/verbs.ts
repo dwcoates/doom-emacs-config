@@ -26,6 +26,7 @@ import {
   CloseWorkspaceResponseSchema,
   type CloseWorkspaceError,
   type CloseWorkspaceRequest,
+  type CloseWorkspaceResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
 import {
   KillWorkspaceRequestSchema,
@@ -227,13 +228,7 @@ async function runSimpleVerb(
       await runOpenWorkspace(button, target.sc, buildOpenWorkspaceRequest(target.workspace));
       return;
     case "close":
-      await runVerb(button, {
-        sc: target.sc,
-        rpc: "CloseWorkspace",
-        call: (client) => client.closeWorkspace(buildCloseWorkspaceRequest(target.workspace)),
-        schema: CloseWorkspaceResponseSchema,
-        refusalText: (cause) => closeWorkspaceRefusal(cause as CauseOf<CloseWorkspaceError>),
-      });
+      await runVerb(button, closeWorkspaceCall(target.sc, target.workspace));
       return;
     case "finish":
       await runVerb(button, {
@@ -438,7 +433,7 @@ export type VerbResponse = Message & { result: { case?: string | undefined; valu
 
 /** What one verb call needs to run and to report. */
 export interface VerbCall<Res extends VerbResponse> {
-  sc: SidebarContext;
+  sc: Pick<SidebarContext, "ctx">;
   rpc: string;
   call: (client: SidebarContext["ctx"]["client"]) => Promise<Res>;
   schema: Parameters<typeof callUnary>[3];
@@ -957,6 +952,20 @@ export function buildOpenWorkspaceRequest(workspace: WorkspaceRef): OpenWorkspac
  */
 export function buildRevertMergeRequest(workspace: WorkspaceRef): OpenWorkspaceRequest {
   return create(OpenWorkspaceRequestSchema, { workspace, revertMerge: {} });
+}
+
+/** The one CloseWorkspace call every close control runs: the sidebar menu's and the footer's child X. */
+export function closeWorkspaceCall(
+  sc: Pick<SidebarContext, "ctx">,
+  workspace: WorkspaceRef,
+): VerbCall<CloseWorkspaceResponse> {
+  return {
+    sc,
+    rpc: "CloseWorkspace",
+    call: (client) => client.closeWorkspace(buildCloseWorkspaceRequest(workspace)),
+    schema: CloseWorkspaceResponseSchema,
+    refusalText: (cause) => closeWorkspaceRefusal(cause as CauseOf<CloseWorkspaceError>),
+  };
 }
 
 /** CloseWorkspace: the user's soft close, which refuses while work is in flight. */

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
+import { CloseWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
 import {
   FooterExpandedSchema,
   FooterStatusIdleActivitySchema,
@@ -40,6 +41,7 @@ import {
   harness,
   toEntry,
   type ExpandedInit,
+  type FooterScript,
   type Harness,
 } from "./harness.js";
 import { createStopControls } from "../../src/footer/stop.js";
@@ -73,9 +75,10 @@ function drawPanel(
   init: ExpandedInit = {},
   reached: boolean | (() => Promise<boolean>) = true,
   view?: FooterExpanded,
+  script: FooterScript = {},
 ): Drawn {
   const revealed: FeedId[] = [];
-  const h = harness();
+  const h = harness(script);
   const u = view ?? expanded(init);
   let panel: HTMLElement | null = null;
   const deps: ExpandedDeps = {
@@ -1253,7 +1256,7 @@ describe("the children panel", () => {
     const activity = row?.querySelector(":scope > .footer-child-row-activity");
     expect(activity?.textContent).toBe("Fixed the reconnect race.");
     expect(row?.lastElementChild).toBe(activity);
-    expect(activity?.previousElementSibling?.classList.contains("footer-row-caret")).toBe(true);
+    expect(activity?.previousElementSibling?.classList.contains("footer-row-close")).toBe(true);
     expect(row?.querySelector(":scope > .footer-row-main .footer-child-row-activity")).toBeNull();
   });
 
@@ -1322,7 +1325,7 @@ describe("the children panel's columns", () => {
     return out;
   }
 
-  it("draws each row as the grid's seven cells: summary, main, status, tokens, duration, model, caret", () => {
+  it("draws each row as the grid's seven cells: summary, main, status, tokens, duration, model, close X", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
@@ -1333,8 +1336,43 @@ describe("the children panel's columns", () => {
       "footer-row-tokens",
       "footer-row-clock",
       "footer-row-model",
-      "footer-row-caret",
+      "footer-row-close",
     ]);
+  });
+
+  it("closes the child from the X, without selecting it", async () => {
+    // Arrange
+    const { panel, revealed, h } = drawPanel("children", { children: [CHILD_ROW] });
+    // Act
+    panel.querySelector<HTMLElement>(".footer-row-close")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    // Assert
+    expect([h.calls.closeWorkspace.map((r) => r.workspace?.id), revealed]).toEqual([["ws-child"], []]);
+  });
+
+  it("draws the daemon's refusal of the close beside the X", async () => {
+    // Arrange
+    const { panel } = drawPanel("children", { children: [CHILD_ROW] }, true, undefined, {
+      closeWorkspace: () =>
+        create(CloseWorkspaceResponseSchema, {
+          result: { case: "error", value: { cause: { case: "blocked", value: {} } } },
+        }),
+    });
+    // Act
+    panel.querySelector<HTMLElement>(".footer-row-close")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    // Assert
+    expect(panel.querySelector(".refusal[data-arm]")?.getAttribute("data-arm")).toBe("blocked");
+  });
+
+  it("lays the X out as the row's last cell in place of a caret", () => {
+    // Arrange
+    const row = document.createElement("div");
+    const x = document.createElement("button");
+    // Act
+    layFigureColumns(row, document.createElement("span"), [], { tokens: document.createElement("i"), runtime: document.createElement("b"), model: document.createElement("u") }, undefined, x);
+    // Assert
+    expect(row.lastElementChild).toBe(x);
   });
 
   it("heads the columns 'summary', 'status', 'tokens', 'duration' then 'model' with 'summary' leftmost over an empty main cell", () => {
@@ -1520,7 +1558,7 @@ describe("the figure columns", () => {
     // Assert
     expect([tail(agent), tail(child)]).toEqual([
       ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
-      ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
+      ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-close"],
     ]);
   });
 

@@ -7628,6 +7628,19 @@ bubble-body.bubble-body { display: block; }
 .footer-row-clock { color: var(--info-time); }
 .footer-row-tokens { color: var(--info-tokens); }
 .footer-row-caret { opacity: 0.6; }
+/* A child row's trailing X: a touch larger than the caret it replaced, muted
+   until hovered, and the one cell of the row that does not select the child. */
+.footer-row-close {
+  font: inherit;
+  font-size: 1.05em;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.footer-row-close:hover { color: var(--err); }
 /* A jump that could not land says so at the row it was clicked on. */
 .footer-row-unreachable { color: var(--err); font-style: italic; }
 /* Presence markers (persistent, recurring, durable): a word, not a badge —
