@@ -1115,6 +1115,13 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    */
   const rolledBackTurns = new Set<string>();
   /**
+   * THE BOOKS THIS CONVERSATION INHERITED ITS PAST FROM, nearest parent first,
+   * as the daemon stated them at the last resume
+   * (`shim.v1.StartSessionResume.inherited_books`); empty for a fresh start
+   * and for a conversation that is no fork.
+   */
+  let inheritedBooks: readonly conversationv1.AgentId[] = [];
+  /**
    * Settled the moment the shim's own turn now in the send slot — its
    * keep-alive, or the network-resume prompt — leaves it.
    *
@@ -5832,6 +5839,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // rows are not on.
       vendorSessionId = recordedOriginalVendorSessionId ?? mintSessionId();
       rolledBackTurns.clear();
+      inheritedBooks = [];
       requestedModel = normalizeModel(source.value.model?.name ?? "");
       if (source.value.permissionMode !== undefined) permissionMode = source.value.permissionMode;
     } else {
@@ -5840,6 +5848,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // an earlier start of this process held.
       rolledBackTurns.clear();
       for (const turn of source.value.rolledBackTurns) rolledBackTurns.add(turn.value);
+      inheritedBooks = [...source.value.inheritedBooks];
       facts = readTranscriptFacts(
         transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId),
       );
@@ -7017,23 +7026,45 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * THE CALL A TASK NOTIFICATION SETTLES, as the store's pairing of the task's
    * locator with its agent names it (convert/detached.ts `taskAwaitingCall`).
    *
+   * A FORK'S NOTIFICATION MAY BE ITS ORIGIN'S: the vendor resuming a fork
+   * reports each background task its parent's records left running as
+   * concluded, although the task runs on in the parent (2026-11-28, workspace
+   * hash 529f9e3c). So when this conversation's own lineage holds no call, each
+   * inherited book is asked in turn, nearest first; a task found there is
+   * handed to the fold as an origin's, which writes nothing for it.
+   *
    * THE ANSWER IS HANDED TO THE FOLD whatever it is. This is the ONE record of
-   * the lookup: INFO when the store named the call, and when it holds none (the
-   * fold then refuses the notification at WARN, unsettled), ERROR when the
-   * store could not answer.
+   * the lookup: INFO when the store named the call, named an origin's agent,
+   * or holds none (the fold then refuses the notification at WARN, unsettled),
+   * ERROR when the store could not answer.
    */
   async function callFromStore(taskId: string): Promise<void> {
-    const answer = await deps.persistence.agentByVendorTask(requireIdentity().agentId, taskId);
+    let answer = await deps.persistence.agentByVendorTask(requireIdentity().agentId, taskId);
+    for (const book of answer.kind === "not_found" ? inheritedBooks : []) {
+      const inherited = await deps.persistence.agentByVendorTask(book, taskId);
+      if (inherited.kind === "found") {
+        deps.fold.learnTaskInherited(taskId, book);
+        LOGGER.info(
+          { task_id: taskId, inherited_book: book.value, agent: inherited.agent.value },
+          "the store named an origin conversation's agent for a task notification this fork never spawned; its origin settles it",
+        );
+        return;
+      }
+      if (inherited.kind === "failed") {
+        answer = inherited;
+        break;
+      }
+    }
     deps.fold.learnTaskCall(taskId, answer);
     if (answer.kind === "failed") {
       LOGGER.error(
-        { task_id: taskId, detail: describeVendorTaskAnswer(answer) },
+        { task_id: taskId, detail: describeVendorTaskAnswer(answer), inherited_books: inheritedBooks.length },
         "the store could not state the originating call of a task notification this process cannot join itself",
       );
       return;
     }
     LOGGER.info(
-      { task_id: taskId, answer: describeVendorTaskAnswer(answer) },
+      { task_id: taskId, answer: describeVendorTaskAnswer(answer), inherited_books: inheritedBooks.length },
       answer.kind === "found"
         ? "the store stated the originating call of a task notification this process cannot join itself"
         : "the store holds no originating call for a task notification this process cannot join itself",

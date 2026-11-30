@@ -253,6 +253,24 @@ message StartSessionResume {
   // bound never covers a summarizer.
   reserved 6;
   reserved "carry_summary";
+  // THE BOOKS THIS CONVERSATION INHERITED ITS PAST FROM, when it is a fork:
+  // the parent's book first, then the parent's own parent's, and so on to the
+  // first conversation that is no fork, as the daemon recorded the lineage
+  // (one book per fork link). Empty for a conversation that is no fork.
+  //
+  // WHY THE SHIM HAS TO BE TOLD. A fork's transcript carries its parent's
+  // records, and the vendor resuming it reports every background task those
+  // records left running as concluded (typically `failed`), although the task
+  // still runs in, and belongs to, the parent's conversation. The fork's own
+  // lineage holds no record of such a task, so the shim asks the store under
+  // each inherited book: a task found there is an origin's, which the origin's
+  // own shim settles, and the fork writes nothing for it. Settling it here
+  // would stamp a terminal on the origin's still-running agent, whose id every
+  // plane shares.
+  //
+  // THE DAEMON'S LIST IS THE WHOLE TRUTH at a resume: the shim keeps no
+  // lineage of its own and replaces whatever an earlier start held.
+  repeated conversation.v1.AgentId inherited_books = 7;
 }
 
 // This resume is a rebind: the workspace's book becomes the resumed

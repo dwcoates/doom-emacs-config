@@ -2967,6 +2967,17 @@ func (f *Fleet) startSessionRequest(ctx context.Context, log dlog.Logger, ws ids
 		for _, turn := range rolledBack {
 			resume.RolledBackTurns = append(resume.RolledBackTurns, &conversationv1.TurnId{Value: string(turn)})
 		}
+		// A FORK IS TOLD THE BOOKS ITS PAST CAME FROM: the vendor reports the
+		// background tasks its parent's records left running as concluded, and
+		// only the books the shim is told of let it recognize such a task as an
+		// origin's rather than settle it (StartSessionResume.inherited_books).
+		lineage, err := f.deps.DB.Lineage(ctx, ws)
+		if err != nil {
+			log.Error("daemon.workspace.start_session", "the fork lineage could not be read; the session was not resumed",
+				dlog.Context{"cause": err.Error()})
+			return nil, fmt.Errorf("read the fork lineage of %q: %w", ws, err)
+		}
+		resume.InheritedBooks = inheritedBooks(lineage)
 		if src.Rebind {
 			// PRESENCE IS THE FACT. The marker tells the shim to adopt this
 			// conversation's own identity as the workspace's book; without it

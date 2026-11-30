@@ -214,6 +214,12 @@ export interface EngineFold {
   /** Hand the fold the store's answer for a task {@link EngineFold.taskAwaitingCall} named. */
   learnTaskCall(taskId: string, answer: VendorTaskAnswer): void;
   /**
+   * Tell the fold the task {@link EngineFold.taskAwaitingCall} named is an
+   * ORIGIN conversation's: the store paired it with an agent of `book`, a book
+   * this fork inherited its past from, so its origin settles it.
+   */
+  learnTaskInherited(taskId: string, book: conversationv1.AgentId): void;
+  /**
    * The task whose KIND the store must state before `message` is folded — a
    * task message that names no kind the fold holds (a notification never
    * states one) — and the unit it is asked by, or `undefined`. A read: it
@@ -291,6 +297,7 @@ export function turnBoundaryOnlyFold(): EngineFold {
     noteCommissionAwaited: (): void => undefined,
     taskAwaitingCall: (): undefined => undefined,
     learnTaskCall: (): void => undefined,
+    learnTaskInherited: (): void => undefined,
     taskAwaitingKind: (): undefined => undefined,
     learnTaskKind: (): void => undefined,
     // CONVERTS NO PATCH, so a request has nothing to name.

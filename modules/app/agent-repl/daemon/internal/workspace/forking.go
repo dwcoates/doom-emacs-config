@@ -272,6 +272,20 @@ func (f *Fleet) noteLineage(ctx context.Context, log dlog.Logger, ws ids.Workspa
 	return nil
 }
 
+// inheritedBooks is the recorded lineage as a resume names it: each link's
+// parent book, nearest parent first, and nothing for a workspace that is no
+// fork.
+func inheritedBooks(lineage []wsm.ForkLineage) []*conversationv1.AgentId {
+	if len(lineage) == 0 {
+		return nil
+	}
+	out := make([]*conversationv1.AgentId, 0, len(lineage))
+	for _, link := range lineage {
+		out = append(out, &conversationv1.AgentId{Value: link.ParentBook})
+	}
+	return out
+}
+
 // lineageSegments is the recorded lineage as the feed pages it.
 func lineageSegments(lineage []wsm.ForkLineage) []feed.LineageSegment {
 	if len(lineage) == 0 {

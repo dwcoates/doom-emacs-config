@@ -3385,6 +3385,35 @@ describe("a task notification whose start only a predecessor process saw", () =>
     ).toEqual([["a task notification names no originating call; its unit cannot be settled", TASK]]);
   });
 
+  it("writes nothing and warns of nothing for an origin conversation's task", () => {
+    // Arrange.
+    const fold = createFold();
+    fold.learnTaskInherited(TASK, create(conversationv1.AgentIdSchema, { value: "book-parent" }));
+    const before = logSinkMark();
+
+    // Act.
+    const output = fold.onSdkMessage(notification, foldContext());
+
+    // Assert.
+    expect(output.entries).toEqual([]);
+    const records = logRecordsSince(before);
+    expect(records.filter((record) => record.level === "warn" || record.level === "error")).toEqual([]);
+    expect(
+      records
+        .filter((record) => record.message.startsWith("a task notification for work an origin conversation spawned"))
+        .map((record) => [record.level, record.context.task_id, record.context.inherited_book]),
+    ).toEqual([["info", TASK, "book-parent"]]);
+  });
+
+  it("asks the store no second time for an origin conversation's task", () => {
+    // Arrange.
+    const fold = createFold();
+    fold.learnTaskInherited(TASK, create(conversationv1.AgentIdSchema, { value: "book-parent" }));
+
+    // Act, Assert.
+    expect(fold.taskAwaitingCall(notification, foldContext())).toBeUndefined();
+  });
+
   it("asks the store no second time after it held no record", () => {
     // Arrange.
     const fold = createFold();

@@ -237,6 +237,12 @@ interface Fold {
    * any other answer is kept, so the task is asked once.
    */
   learnTaskCall(taskId: string, answer: VendorTaskAnswer): void;
+  /**
+   * The task {@link Fold.taskAwaitingCall} named is an ORIGIN conversation's,
+   * as the store found it under `book`, a book this fork inherited: its
+   * notification writes nothing, and the task is asked about once.
+   */
+  learnTaskInherited(taskId: string, book: conversationv1.AgentId): void;
   /** The task whose commission the engine waits for (convert/detached.ts `taskAwaitingCommission`). A read. */
   taskAwaitingCommission(message: SdkMessage, context: FoldContext): string | undefined;
   /** The engine started the wait for a task {@link Fold.taskAwaitingCommission} named. */
@@ -367,6 +373,7 @@ export function createFold(): Fold {
       if (answer.kind === "found") state.taskKinds.rememberToolUse(taskId, answer.agent.value);
       learnAgent(taskId, answer);
     },
+    learnTaskInherited: (taskId, book) => state.taskKinds.rememberInherited(taskId, book.value),
     taskAwaitingCommission: (message, context) => taskAwaitingCommission(message, context, state.taskKinds, state.calls),
     noteCommissionAwaited: (taskId) => state.taskKinds.rememberCommissionAwaited(taskId),
     taskAwaitingKind: (message, context) => taskAwaitingKind(message, context, state.taskKinds),

@@ -694,11 +694,15 @@ export class RecordingPersistence implements Persistence {
    * `not_found`, which is what a store that never heard of it says.
    */
   readonly vendorTasks = new Map<string, VendorTaskAnswer>();
+  /** Answers confined to one lineage, keyed `<main agent>/<task id>`; asked before {@link vendorTasks}. */
+  readonly vendorTasksInLineage = new Map<string, VendorTaskAnswer>();
   /** Every locator lookup, as `<session>/<locator>`, in order. */
   readonly vendorTaskLookups: string[] = [];
   agentByVendorTask(session: conversationv1.AgentId, vendorTaskId: string): Promise<VendorTaskAnswer> {
     this.vendorTaskLookups.push(`${session.value}/${vendorTaskId}`);
-    return Promise.resolve(this.vendorTasks.get(vendorTaskId) ?? { kind: "not_found" });
+    return Promise.resolve(
+      this.vendorTasksInLineage.get(`${session.value}/${vendorTaskId}`) ?? this.vendorTasks.get(vendorTaskId) ?? { kind: "not_found" },
+    );
   }
   /**
    * Every commission wait the engine started, in order, each answered when
@@ -906,6 +910,13 @@ export class RecordingFold implements EngineFold {
 
   learnTaskCall(taskId: string, answer: VendorTaskAnswer): void {
     this.learnedCalls.push({ taskId, answer });
+  }
+
+  /** Every task the engine said is an origin conversation's, with the book it was found under, in order. */
+  readonly learnedInherited: { taskId: string; book: string }[] = [];
+
+  learnTaskInherited(taskId: string, book: conversationv1.AgentId): void {
+    this.learnedInherited.push({ taskId, book: book.value });
   }
 
   /** The task whose kind a message awaits the store for; none unless a suite says so. */

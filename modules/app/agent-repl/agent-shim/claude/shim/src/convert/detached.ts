@@ -806,6 +806,15 @@ export interface TaskKindRegistry {
   /** The store's remembered answer for a task, or `undefined` if it was never asked. */
   storeAnswerOf(taskId: string): string | undefined;
   /**
+   * Remember that a task is an ORIGIN conversation's: the store paired it with
+   * an agent of `book`, a book this fork inherited its past from, so the
+   * origin's own shim settles it and this fold writes nothing for it.
+   * Forgotten with the task's other facts.
+   */
+  rememberInherited(taskId: string, book: string): void;
+  /** The inherited book a task was found under, or `undefined` for a task of this conversation's own. */
+  inheritedBookOf(taskId: string): string | undefined;
+  /**
    * Remember that the engine is WAITING for the store to record a task's
    * commission (`taskAwaitingCommission`), so the wait starts once and an
    * announcement made meanwhile states the commission as pending.
@@ -950,6 +959,7 @@ export function createTaskKindRegistry(): TaskKindRegistry {
       foreground?: boolean;
       owner?: conversationv1.AgentId;
       storeAnswer?: string;
+      inheritedBook?: string;
       kindAnswer?: string;
       commissionAwaited?: boolean;
       concludedOnRecord?: boolean;
@@ -1045,6 +1055,13 @@ export function createTaskKindRegistry(): TaskKindRegistry {
     },
     storeAnswerOf(taskId) {
       return facts.get(taskId)?.storeAnswer;
+    },
+    rememberInherited(taskId, inheritedBook) {
+      reserve(facts, FACTS_LOST);
+      facts.set(taskId, { ...facts.get(taskId), inheritedBook });
+    },
+    inheritedBookOf(taskId) {
+      return facts.get(taskId)?.inheritedBook;
     },
     rememberCommissionAwaited(taskId) {
       reserve(facts, FACTS_LOST);
@@ -1292,6 +1309,7 @@ export function taskAwaitingCall(
   const toolUseId = raw.tool_use_id ?? known?.toolUseId ?? taskKinds.toolUseFor(taskId);
   if (toolUseId !== undefined && toolUseId !== "") return undefined;
   if (taskKinds.storeAnswerOf(taskId) !== undefined) return undefined;
+  if (taskKinds.inheritedBookOf(taskId) !== undefined) return undefined;
   return taskId;
 }
 
@@ -1727,6 +1745,20 @@ export function convertDetached(
             concluded: true,
           }),
         );
+      }
+      const inheritedBook = taskKinds.inheritedBookOf(taskId);
+      if ((toolUseId === undefined || toolUseId === "") && inheritedBook !== undefined) {
+        // AN ORIGIN'S TASK, REPORTED TO ITS FORK: the vendor resuming a fork
+        // reports each background task the parent's records left running as
+        // concluded, although it runs on in the parent. Its unit is the
+        // origin's, whose own shim settles it; a terminal written here would
+        // end the origin's still-running agent, whose id every plane shares.
+        taskKinds.forgetTask(taskId);
+        LOGGER.info(
+          { uuid, task_id: taskId, inherited_book: inheritedBook, status: raw.status ?? "" },
+          "a task notification for work an origin conversation spawned; its origin settles it and the fork writes nothing",
+        );
+        return entries;
       }
       if (toolUseId === undefined || toolUseId === "") {
         // warn: a defect because an unowned task notification cannot settle its unit.

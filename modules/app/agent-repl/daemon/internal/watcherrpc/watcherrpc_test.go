@@ -42,8 +42,12 @@ type heldListener struct{ *net.UnixListener }
 func (h heldListener) Close() error  { return h.SetDeadline(time.Now()) }
 func (h heldListener) Reopen() error { return h.SetDeadline(time.Time{}) }
 
-// served starts a Server over HANDLER on a held unix socket.
-func served(t *testing.T, handler watcherv1connect.WatcherHandler) (string, heldListener, *Server) {
+// served starts a Server over HANDLER on a held unix socket. The channel it
+// answers closes once the server's Serve has returned, and net/http closes the
+// listener a second time as Serve returns, so a test that Reopens the held
+// socket waits on it first; otherwise that late close can stop the reopened
+// socket from accepting.
+func served(t *testing.T, handler watcherv1connect.WatcherHandler) (string, heldListener, *Server, <-chan struct{}) {
 	t.Helper()
 	ln, err := net.Listen("unix", filepath.Join(tempdirstest.ShortDir(t, "wt"), "w.sock"))
 	if err != nil {
@@ -52,14 +56,18 @@ func served(t *testing.T, handler watcherv1connect.WatcherHandler) (string, held
 	held := heldListener{ln.(*net.UnixListener)}
 	t.Cleanup(func() { _ = ln.Close() })
 	srv := NewServer(handler, dlog.NewTestLogger())
-	go func() { _ = srv.Serve(held) }()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		_ = srv.Serve(held)
+	}()
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
-	return ln.Addr().String(), held, srv
+	return ln.Addr().String(), held, srv, returned
 }
 
 func TestTheDaemonsClientReachesTheServiceOnItsSocket(t *testing.T) {
 	// Arrange
-	socket, _, _ := served(t, statusHandler{subscriptions: 1})
+	socket, _, _, _ := served(t, statusHandler{subscriptions: 1})
 	rpc, closeIdle := Dial(socket)
 	defer closeIdle()
 
@@ -74,10 +82,11 @@ func TestTheDaemonsClientReachesTheServiceOnItsSocket(t *testing.T) {
 
 func TestACallMadeWhileTheServiceRestartsIsServedByTheNextServer(t *testing.T) {
 	// Arrange: the first server stops, and the held socket keeps the call.
-	socket, held, first := served(t, statusHandler{subscriptions: 1})
+	socket, held, first, firstReturned := served(t, statusHandler{subscriptions: 1})
 	if err := first.Shutdown(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	<-firstReturned
 	rpc, closeIdle := Dial(socket)
 	defer closeIdle()
 	answered := make(chan int, 1)
@@ -106,7 +115,7 @@ func TestACallMadeWhileTheServiceRestartsIsServedByTheNextServer(t *testing.T) {
 
 func TestShutdownClosesEveryConnectionStillOpen(t *testing.T) {
 	// Arrange
-	socket, _, srv := served(t, statusHandler{subscriptions: 1})
+	socket, _, srv, _ := served(t, statusHandler{subscriptions: 1})
 	rpc, closeIdle := Dial(socket)
 	defer closeIdle()
 	if _, err := rpc.GetSlackStatus(context.Background(), connect.NewRequest(&watcherv1.GetSlackStatusRequest{})); err != nil {

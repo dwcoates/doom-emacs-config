@@ -515,7 +515,7 @@ function freshRequestNoModel(): shimv1.StartSessionRequest {
 function resumeRequest(
   vendorSessionId: string,
   remediation?: conversationv1.SessionColdRemediation,
-  options: { rebind?: boolean; rolledBackTurns?: readonly string[]; model?: string } = {},
+  options: { rebind?: boolean; rolledBackTurns?: readonly string[]; model?: string; inheritedBooks?: readonly string[] } = {},
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
@@ -525,6 +525,7 @@ function resumeRequest(
       value: create(shimv1.StartSessionResumeSchema, {
         vendorSessionId,
         rolledBackTurns: (options.rolledBackTurns ?? []).map((value) => create(conversationv1.TurnIdSchema, { value })),
+        inheritedBooks: (options.inheritedBooks ?? []).map((value) => create(conversationv1.AgentIdSchema, { value })),
         ...(remediation === undefined ? {} : { coldRemediation: remediation }),
         ...(options.rebind === true
           ? { rebind: create(shimv1.StartSessionRebindSchema, {}) }
@@ -20529,6 +20530,81 @@ describe("a task notification whose originating call this process never learned"
 
     // Assert.
     expect(folded).toBe(true);
+    expect(
+      logRecordsSince(before)
+        .filter((record) => record.message.startsWith("the store could not state the originating call"))
+        .map((record) => [record.level, record.context.task_id, record.context.detail]),
+    ).toEqual([["error", TASK, "failed: store_unavailable: down"]]);
+  });
+
+  /** A fork resumed with INHERITED as the books its past came from, nearest first. */
+  async function forkHarness(inherited: readonly string[]): Promise<Harness> {
+    const h = harness({ nowMs: 1_000_100 });
+    h.fold.awaitingCallFor = (message) => (message === notification ? TASK : undefined);
+    writeTranscript(h.configDir, h.cwd, "fork-1", [assistantLine()]);
+    const pending = h.engine.startSession(resumeRequest("fork-1", undefined, { inheritedBooks: inherited }));
+    (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "fork-1" }));
+    expect((await pending).result.case).toBe("success");
+    return h;
+  }
+
+  it("hands the fold a fork's notification as its origin's when an inherited book holds the task", async () => {
+    // Arrange.
+    const h = await forkHarness(["book-parent", "book-grandparent"]);
+    h.persistence.vendorTasksInLineage.set(`book-grandparent/${TASK}`, { kind: "found", agent: SPAWN, commission: undefined });
+    const before = logSinkMark();
+
+    // Act.
+    await h.engine.onSdkMessage(notification);
+
+    // Assert.
+    expect(h.persistence.vendorTaskLookups).toEqual([`fork-1/${TASK}`, `book-parent/${TASK}`, `book-grandparent/${TASK}`]);
+    expect(h.fold.learnedInherited).toEqual([{ taskId: TASK, book: "book-grandparent" }]);
+    expect(h.fold.learnedCalls).toEqual([]);
+    expect(
+      logRecordsSince(before)
+        .filter((record) => record.message.startsWith("the store named an origin conversation's agent"))
+        .map((record) => [record.level, record.context.task_id, record.context.inherited_book, record.context.agent]),
+    ).toEqual([["info", TASK, "book-grandparent", "toolu_spawn"]]);
+  });
+
+  it("asks no inherited book when the fork's own lineage holds the call", async () => {
+    // Arrange.
+    const h = await forkHarness(["book-parent"]);
+    h.persistence.vendorTasksInLineage.set(`fork-1/${TASK}`, { kind: "found", agent: SPAWN, commission: undefined });
+
+    // Act.
+    await h.engine.onSdkMessage(notification);
+
+    // Assert.
+    expect(h.persistence.vendorTaskLookups).toEqual([`fork-1/${TASK}`]);
+    expect(h.fold.learnedCalls.map((learned) => learned.answer.kind)).toEqual(["found"]);
+  });
+
+  it("hands the fold the miss when no inherited book holds the task either", async () => {
+    // Arrange.
+    const h = await forkHarness(["book-parent"]);
+
+    // Act.
+    await h.engine.onSdkMessage(notification);
+
+    // Assert.
+    expect(h.fold.learnedInherited).toEqual([]);
+    expect(h.fold.learnedCalls.map((learned) => learned.answer.kind)).toEqual(["not_found"]);
+  });
+
+  it("records an inherited book's unavailable store at ERROR and asks no further book", async () => {
+    // Arrange.
+    const h = await forkHarness(["book-parent", "book-grandparent"]);
+    h.persistence.vendorTasksInLineage.set(`book-parent/${TASK}`, { kind: "failed", detail: "store_unavailable: down" });
+    const before = logSinkMark();
+
+    // Act.
+    await h.engine.onSdkMessage(notification);
+
+    // Assert.
+    expect(h.persistence.vendorTaskLookups).toEqual([`fork-1/${TASK}`, `book-parent/${TASK}`]);
+    expect(h.fold.learnedCalls.map((learned) => learned.answer.kind)).toEqual(["failed"]);
     expect(
       logRecordsSince(before)
         .filter((record) => record.message.startsWith("the store could not state the originating call"))

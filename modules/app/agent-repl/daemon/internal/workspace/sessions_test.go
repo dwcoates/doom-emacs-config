@@ -4845,6 +4845,20 @@ func TestStartSessionRequest(t *testing.T) {
 			}}},
 		},
 		{
+			name: "a fork's resume names every inherited book, nearest parent first",
+			arrange: func(f *fleetFixture, ws ids.WorkspaceID) {
+				f.db.lineage = map[ids.WorkspaceID][]wsm.ForkLineage{ws: {
+					{Workspace: ws, Parent: "parent", ParentBook: "book-parent"},
+					{Workspace: "parent", Parent: "grandparent", ParentBook: "book-grandparent"},
+				}}
+			},
+			src: source{VendorSessionID: "vendor-1", WorkspaceName: "w1"},
+			want: &shimv1.StartSessionRequest{WorkspaceName: "w1", Source: &shimv1.StartSessionRequest_Resume{Resume: &shimv1.StartSessionResume{
+				VendorSessionId: "vendor-1",
+				InheritedBooks:  []*conversationv1.AgentId{{Value: "book-parent"}, {Value: "book-grandparent"}},
+			}}},
+		},
+		{
 			name:    "a resume carries the gate's remediation and a rebind",
 			arrange: func(*fleetFixture, ids.WorkspaceID) {},
 			src: source{VendorSessionID: "vendor-1", WorkspaceName: "w1", Rebind: true, ColdRemediation: &conversationv1.SessionColdRemediation{
@@ -4897,6 +4911,25 @@ func TestStartSessionRequestRefusesUnreadableRolledBackTurns(t *testing.T) {
 	}
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.workspace.start_session",
 		Message: "the rolled-back turns could not be read; the session was not resumed"}); !ok {
+		t.Fatalf("records = %+v, want the failure at ERROR", f.log.logger.Records())
+	}
+}
+
+func TestStartSessionRequestRefusesAnUnreadableLineage(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	f.db.lineageErr = errFake
+
+	// Act.
+	_, err := f.fleet.startSessionRequest(context.Background(), f.log.logger, ws, source{VendorSessionID: "vendor-1", WorkspaceName: "w1"}, f.db.sessions[ws], "/accounts/work")
+
+	// Assert.
+	if !errors.Is(err, errFake) {
+		t.Fatalf("err = %v, want the store's failure", err)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.workspace.start_session",
+		Message: "the fork lineage could not be read; the session was not resumed"}); !ok {
 		t.Fatalf("records = %+v, want the failure at ERROR", f.log.logger.Records())
 	}
 }
