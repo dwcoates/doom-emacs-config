@@ -96,7 +96,7 @@ type batchOutcome struct {
 	results       []resultChange
 	viewed        []viewedChange
 	statusChanges []statusChange
-	arms          []armChange
+	marks         []markChange
 	visibilities  map[ids.WorkspaceID]wsm.Visibility
 	shimHolds     []ids.WorkspaceID
 }

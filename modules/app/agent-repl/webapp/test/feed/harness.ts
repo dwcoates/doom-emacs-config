@@ -876,7 +876,6 @@ export function childRow(id: string): FeedRow {
       value: {
         head: childHeadInit(0n),
         summary: { shortSummary: { text: "Fix the flaky test" }, longSummary: { markdown: "- It fixes the test." } },
-        border: { tone: "red" },
       },
     },
   });

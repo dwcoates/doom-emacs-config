@@ -3430,12 +3430,15 @@ message FeedWorktreeBranch {
 // (agentrepl.v1.OpenFeedRequest.feed) and served from the child's workspace,
 // never copied into this one. A click on the child's name selects the child.
 //
-//   ┌─ border: the child's status color while it is open ─────────────────┐
-//   │ ⇄ fix-flaky → ~/.config/doom   merged 0.591.1              2m 6s    │
+//   ┌─────────────────────────────────────────────────────────────────────┐
+//   │ ● fix-flaky → main (doom)   merging                    2m 6s       │
 //   │   Fix the flaky reconnect test                   (folded: short)    │
 //   │   • Retries the reconnect … • Pins the backoff …  (open: long)      │
 //   │   … the child's own feed, its newest page then live …  (open)       │
 //   └─────────────────────────────────────────────────────────────────────┘
+//
+// The leading mark (●) is the child's status mark, drawn exactly as its
+// sidebar row draws it; the bubble wears no border of its own.
 //
 // A ROW PER CHILD, whatever the child does: one made to land a branch it was
 // cut from, one made to do new work, sync or not. The daemon re-publishes the
@@ -3453,17 +3456,25 @@ message FeedChild {
   // agent has set a summary (agentrepl.v1.SetWorkspaceSummary); the bubble
   // is then the head alone.
   optional FeedChildSummary summary = 2;
-  // The thin border in the child's canonical status color. PRESENT while the
-  // child is OPEN, and UNSET once it is not (merged, closed or removed): a
-  // bubble with no border is a child that no longer runs.
-  optional FeedChildBorder border = 3;
+  // Retired: the child's status color is the head's status mark's
+  // (FeedChildHead.mark), and the bubble wears no border.
+  reserved 3;
+  reserved "border";
 }
 
-// The bubble's head line, left to right: glyph, name, arrow, target, standing,
+// The bubble's head line, left to right: mark, name, arrow, target, standing,
 // runtime. The arrow is the client's glyph.
 message FeedChildHead {
-  // The kind glyph.
-  FeedChildGlyph glyph = 1;
+  // Retired: the head leads with the child's status mark (`mark`), never a
+  // fixed kind glyph.
+  reserved 1;
+  reserved "glyph";
+  // The child's status mark, drawn exactly as the child's sidebar row draws
+  // its own: the same glyph in the same color. PRESENT while the child's row
+  // draws a mark, that is while it is open and not backlogged; UNSET once it
+  // is merged, closed, removed or backlogged, and before the roster has
+  // decided the child's status. The head then leads with its name.
+  optional FeedChildMark mark = 6;
   // The child's name, drawn in the canonical purple, and the door to it.
   FeedChildName name = 2;
   // Where the child lands, drawn after the arrow. UNSET only when the
@@ -3475,11 +3486,42 @@ message FeedChildHead {
   FeedChildRuntime runtime = 5;
 }
 
-// The kind glyph, a name from the shared vocabulary ("merge", the same ⇄ a
-// merge bubble's head draws).
-message FeedChildGlyph {
-  string icon = 1;
+// The child's status mark: everything the sidebar's status mark for the
+// child's row is drawn from, and nothing else, so the client draws both
+// through its ONE mark table and the two cannot disagree. The daemon fills it
+// from the very facts its roster row carries (frontend.v1.RosterRow.status,
+// .one_shot, .merge_turn, .merge_paused), published whenever any of them
+// moves.
+message FeedChildMark {
+  // The child's status arm: the `roster_status` key of
+  // proto/vocab/render-colors.json naming the arm its RosterRow.status
+  // carries ("thinking", "merge_queued", "cold_gate"). A vocabulary name, as
+  // every color and glyph name the feed carries is; the client refuses and
+  // reports a name the file does not hold.
+  FeedChildMarkArm arm = 1;
+  // PRESENT exactly when the child's row carries frontend.v1.RosterRowOneShot:
+  // a one-shot draws its glyph in place of the arm's mark while it works.
+  optional FeedChildMarkOneShot one_shot = 2;
+  // PRESENT exactly when the child's row carries
+  // frontend.v1.RosterRowMergeTurn: the child's own merge is in flight and
+  // its session runs a turn, so the mark is the actively-merging glyph.
+  optional FeedChildMarkMergeTurn merge_turn = 3;
+  // PRESENT exactly when the child's row carries
+  // frontend.v1.RosterRowMergePaused: the queue holding the merge the mark
+  // draws is paused, so the merge glyph takes the paused ink.
+  optional FeedChildMarkMergePaused merge_paused = 4;
 }
+// The status arm element: a `roster_status` vocabulary key.
+message FeedChildMarkArm {
+  // The arm's name, snake_case as the vocabulary file spells it.
+  string name = 1;
+}
+// The one-shot marker. EMPTY: presence is the fact.
+message FeedChildMarkOneShot {}
+// The merge-turn marker. EMPTY: presence is the fact.
+message FeedChildMarkMergeTurn {}
+// The paused-merge marker. EMPTY: presence is the fact.
+message FeedChildMarkMergePaused {}
 
 // The child's name, drawn verbatim in the canonical purple.
 message FeedChildName {
@@ -3500,11 +3542,13 @@ message FeedChildNameSelect {
   workspace.v1.WorkspaceRef target = 1;
 }
 
-// Where the child lands: the checkout of its landing target, drawn verbatim,
-// and, for a child whose deploy goes through a GitHub pull request, that pull
-// request, which a click on the target opens.
+// Where the child lands: the NAME of the workspace it lands into, drawn
+// verbatim, and, for a child whose deploy goes through a GitHub pull request,
+// that pull request, which a click on the target opens.
 message FeedChildTarget {
-  // The checkout the child lands in ("~/.config/doom"), drawn verbatim.
+  // The workspace the child lands into, by name: its landing workspace's
+  // name, or, for a child landing into its repository's main branch, the
+  // repository's main workspace's name ("main (doom)"). Never a directory.
   string text = 1;
   // The pull request the child's deploy goes through. PRESENT only when the
   // child owns exactly one GitHub pull request that was not closed unmerged,
@@ -3523,7 +3567,8 @@ message FeedChildTargetPullRequest {
 
 // How the child stands. THE ARM IS THE STANDING, and the head's badge word is
 // the client's drawing of the arm. The child's finer status (working, idle,
-// waiting on you) is the border's color, not a badge.
+// waiting on you) is the head's status mark (FeedChildHead.mark), not a
+// badge.
 message FeedChildStanding {
   // Exactly one is set on every head the daemon publishes.
   oneof standing {
@@ -3633,16 +3678,6 @@ message FeedChildLongSummary {
   // summary, which the daemon splits (the agent writes plain sentences). The
   // client renders it as markdown, as the topbar's hover does.
   string markdown = 1;
-}
-
-// The border's color: the child's CANONICAL STATUS COLOR, the same one its
-// sidebar row draws, resolved by the daemon from the one status ladder the
-// roster projects, so the bubble and the row never disagree.
-message FeedChildBorder {
-  // A color name from proto/vocab/render-colors.json's `colors` section
-  // ("red", "green", "purple", ...). The client paints that color's token and
-  // holds no table; a name not in the file is refused and reported.
-  string tone = 1;
 }
 
 // ⑥ A WORKSPACE MERGE, coalesced into ONE bubble. The daemon orchestrates the

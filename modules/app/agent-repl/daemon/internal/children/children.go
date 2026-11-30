@@ -1,7 +1,8 @@
 // Package children is the children tracker: the ONE reader of which
 // workspaces are a parent's children and how each stands. From the registry
-// the roster draws (sidebar.WithRegistrySink), each child's status arm and its
-// canonical color (sidebar.WithArmSink), each child's merge facts (the merge
+// the roster draws (sidebar.WithRegistrySink), each child's status mark -- its
+// arm, its canonical color and the markers its row draws the mark with
+// (sidebar.WithMarkSink) -- each child's merge facts (the merge
 // orchestrator's surface, which the footer and the roster read too) and each
 // child's summary (wssummary.Keeper), it draws a child in three places, all from the same
 // facts:
@@ -28,14 +29,19 @@
 // registry sink first), so at the daemon's boot and whenever a child first
 // appears the tracker holds no arm for it, and a footer row then would carry
 // no status word and no color (2026-11-26: the webapp refused every such
-// WatchFooter push). The arm's arrival (SetArm) hands the list with the child.
-// Its bubble is drawn meanwhile, with no border.
+// WatchFooter push). The mark's arrival (SetMark) hands the list with the
+// child. Its bubble is drawn meanwhile, with no mark.
 //
 // A CHILD WHOSE MERGE IS IN LINE OR IN FLIGHT READS ITS MERGE STEP'S WORD
 // (mergestepword), the very word the merge bubble's tab draws, rather than its
 // arm's: the step is finer than the arm (one `merging` arm stands for rebasing,
 // testing, fixing tests and the rest), and a merge's own agentic turn moves
 // the arm off `merging` while the merge still stands on its step.
+//
+// THE BUBBLE'S MARK IS THE ROW'S MARK: the head carries exactly the facts the
+// child's sidebar row draws its status mark from (frontend.v1.FeedChildMark),
+// and only while that row draws one (open and not backlogged), so the webapp
+// draws both through its one mark table.
 package children
 
 import (
@@ -48,7 +54,6 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
@@ -57,7 +62,6 @@ import (
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/textline"
-	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
 )
 
@@ -90,16 +94,9 @@ type Deps struct {
 	Feed   Feed
 	Footer Footer
 	Topbar Topbar
-	// Home abbreviates a landing target's checkout to `~/...`.
-	Home string
 	// Now stamps a child's removal: the registry that no longer carries it.
 	Now func() time.Time
 	Log dlog.Logger
-}
-
-// arm is a child's published status arm and its canonical color.
-type arm struct {
-	name, tone string
 }
 
 // Tracker is the children tracker.
@@ -116,8 +113,8 @@ type Tracker struct {
 	removed map[ids.WorkspaceID]time.Time
 	// summaries are each workspace's summary.
 	summaries map[ids.WorkspaceID]wsm.WorkspaceSummary
-	// arms are each workspace's status arm.
-	arms map[ids.WorkspaceID]arm
+	// marks are each workspace's published status mark.
+	marks map[ids.WorkspaceID]sidebar.Mark
 	// steps are the merge step of each workspace whose merge is in line or
 	// in flight.
 	steps map[ids.WorkspaceID]footer.MergeStep
@@ -143,7 +140,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		arms: map[ids.WorkspaceID]arm{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		marks: map[ids.WorkspaceID]sidebar.Mark{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
 }
 
@@ -195,11 +192,11 @@ func (t *Tracker) SetRegistry(reg sidebar.Registry) {
 	}
 }
 
-// SetArm takes WS's status arm move (sidebar.ArmSink).
-func (t *Tracker) SetArm(ws ids.WorkspaceID, name, tone string) {
+// SetMark takes WS's status mark move (sidebar.MarkSink).
+func (t *Tracker) SetMark(ws ids.WorkspaceID, mark sidebar.Mark) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.arms[ws] = arm{name: name, tone: tone}
+	t.marks[ws] = mark
 	t.redrawParentLocked(ws)
 }
 
@@ -376,24 +373,24 @@ func endedAt(child wsm.Workspace) time.Time {
 // its arm is decided, since the registry arrives before any render decides
 // arms.
 func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) {
-	a, ok := t.arms[child.ID]
+	m, ok := t.marks[child.ID]
 	if !ok {
 		return footer.OpenChild{}, false
 	}
 	figures := t.figures[child.ID]
-	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, a), Tone: a.tone,
-		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: a.name == "permission" || a.name == "question",
+	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, m), Tone: m.Tone,
+		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
 		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
 		OpenedAt: child.CreatedAt}, true
 }
 
 // statusWordLocked is the word WS's footer row draws: its merge step's word
 // while its merge is in line or in flight, else its arm's.
-func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, a arm) string {
+func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
 	if step, ok := t.steps[ws]; ok {
 		return mergestepword.Of(step)
 	}
-	return strings.ReplaceAll(a.name, "_", " ")
+	return strings.ReplaceAll(m.Arm, "_", " ")
 }
 
 // bubbleLocked is CHILD's bubble as it stands.
@@ -401,7 +398,6 @@ func (t *Tracker) bubbleLocked(child wsm.Workspace) *frontendv1.FeedChild {
 	removedAt, removed := t.removed[child.ID]
 	open := !child.Closed && !removed
 	head := &frontendv1.FeedChildHead{
-		Glyph:    &frontendv1.FeedChildGlyph{Icon: vocab.MergeHeadGlyph},
 		Name:     &frontendv1.FeedChildName{Text: child.Name},
 		Standing: t.standingLocked(child, removed, removedAt),
 		Runtime:  &frontendv1.FeedChildRuntime{StartedAtMs: child.CreatedAt.UnixMilli()},
@@ -427,8 +423,8 @@ func (t *Tracker) bubbleLocked(child wsm.Workspace) *frontendv1.FeedChild {
 			out.Summary.LongSummary = &frontendv1.FeedChildLongSummary{Markdown: textline.Bullets(summary.Long)}
 		}
 	}
-	if a, ok := t.arms[child.ID]; ok && open {
-		out.Border = &frontendv1.FeedChildBorder{Tone: a.tone}
+	if m, ok := t.marks[child.ID]; ok && open && !child.Backlogged {
+		head.Mark = markOf(m)
 	}
 	return out
 }
@@ -444,7 +440,7 @@ func (t *Tracker) standingLocked(child wsm.Workspace, removed bool, removedAt ti
 	case child.Closed:
 		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Closed{Closed: &frontendv1.FeedChildStandingClosed{}}}
 	}
-	switch t.arms[child.ID].name {
+	switch t.marks[child.ID].Arm {
 	case "merging":
 		return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Merging{Merging: &frontendv1.FeedChildStandingMerging{
 			Stage: &frontendv1.FeedChildStandingMerging_Merging{Merging: &frontendv1.FeedChildStandingMergingMerging{}}}}}
@@ -455,21 +451,37 @@ func (t *Tracker) standingLocked(child wsm.Workspace, removed bool, removedAt ti
 	return &frontendv1.FeedChildStanding{Standing: &frontendv1.FeedChildStanding_Open{Open: &frontendv1.FeedChildStandingOpen{}}}
 }
 
-// targetLocked is the checkout CHILD lands in: the workspace it lands into,
-// else its repository's main checkout. False when neither can be read.
+// targetLocked is the name of the workspace CHILD lands into: its landing
+// workspace's, else its repository's main workspace's
+// (wsm.MainWorkspaceName). False when neither can be read.
 func (t *Tracker) targetLocked(child wsm.Workspace) (string, bool) {
 	if child.LandsInto != nil {
 		into, ok := t.records[*child.LandsInto]
 		if !ok {
 			return "", false
 		}
-		return dirpath.Tilde(into.Dir, t.deps.Home), true
+		return into.Name, true
 	}
 	repo, ok := t.repos[child.Repo]
 	if !ok {
 		return "", false
 	}
-	return dirpath.Tilde(repo.Dir, t.deps.Home), true
+	return wsm.MainWorkspaceName(repo.Name), true
+}
+
+// markOf is MARK as the bubble's head carries it.
+func markOf(mark sidebar.Mark) *frontendv1.FeedChildMark {
+	out := &frontendv1.FeedChildMark{Arm: &frontendv1.FeedChildMarkArm{Name: mark.Arm}}
+	if mark.OneShot {
+		out.OneShot = &frontendv1.FeedChildMarkOneShot{}
+	}
+	if mark.MergeTurn {
+		out.MergeTurn = &frontendv1.FeedChildMarkMergeTurn{}
+	}
+	if mark.MergePaused {
+		out.MergePaused = &frontendv1.FeedChildMarkMergePaused{}
+	}
+	return out
 }
 
 // Row is CHILD's bubble as its row in PARENT's root feed, keyed by the child.

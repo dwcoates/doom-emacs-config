@@ -3201,10 +3201,15 @@ arm: it paints only the tab's [N] run."
   (should (equal (sort (agent-repl-test-status--arms-taking "purple") #'string<)
                  (sort (list :merge-queued :merging) #'string<))))
 
-(ert-deftest agent-repl-test-status-every-merge-arm-draws-the-one-merge-glyph ()
-  "Every merge arm maps to the one merge glyph (owner ruling, 2026-10-13)."
+(ert-deftest agent-repl-test-status-every-settled-or-waiting-merge-arm-draws-the-merge-glyph ()
+  "Every merge arm but an active merge maps to the merge glyph (owner ruling, 2026-10-13)."
   (dolist (row agent-repl-status-merge-glyphs)
-    (should (equal (cdr row) "merge"))))
+    (unless (eq (car row) :merging)
+      (should (equal (cdr row) "merge")))))
+
+(ert-deftest agent-repl-test-status-an-active-merge-draws-the-exchange-glyph ()
+  "An active merge maps to the exchange glyph, the sidebar's and the feed's mark."
+  (should (equal (cdr (assq :merging agent-repl-status-merge-glyphs)) "exchange")))
 
 (ert-deftest agent-repl-test-status-red-is-the-agent-holding-the-turn ()
   "Red is a turn in flight, a turn whose vendor went silent included."

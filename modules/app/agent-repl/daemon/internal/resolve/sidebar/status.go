@@ -327,6 +327,37 @@ func idleAsyncUnreadMarker(s *wsState, arm string, log dlog.Logger) *frontendv1.
 	return marker
 }
 
+// statusMarkers are the row's markers that change its status MARK
+// (frontend.v1.RosterRow.one_shot, .merge_turn, .merge_paused), each nil when
+// absent: derived once per row, so the row and the mark sink carry the same.
+type statusMarkers struct {
+	oneShot     *frontendv1.RosterRowOneShot
+	mergeTurn   *frontendv1.RosterRowMergeTurn
+	mergePaused *frontendv1.RosterRowMergePaused
+}
+
+// statusMarkersOf derives REC's status markers for a row on ARM.
+func (r *resolver) statusMarkersOf(rec wsm.Workspace, s *wsState, arm string, log dlog.Logger) statusMarkers {
+	mergeTurn := mergeTurnMarker(s.merge, arm, log)
+	return statusMarkers{
+		oneShot:     oneShot(rec),
+		mergeTurn:   mergeTurn,
+		mergePaused: mergePausedMarker(r.state, rec.ID, arm, ownMergeDrawn(arm, mergeTurn != nil), log),
+	}
+}
+
+// markOf is the status mark a row on ARM with MARKERS draws, with the arm's
+// canonical color.
+func (r *resolver) markOf(arm string, markers statusMarkers) Mark {
+	return Mark{
+		Arm:         arm,
+		Tone:        r.colors.RosterStatus[arm],
+		OneShot:     markers.oneShot != nil,
+		MergeTurn:   markers.mergeTurn != nil,
+		MergePaused: markers.mergePaused != nil,
+	}
+}
+
 // mergeTurnMarker answers the row's `merge_turn` marker: present exactly
 // while the workspace's own merge is in flight (FACTS stand on the ladder's
 // merging rung) and the row's ARM is a turn's, on the thinking rung (owner

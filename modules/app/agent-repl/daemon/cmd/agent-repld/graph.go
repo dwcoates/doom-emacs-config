@@ -653,7 +653,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	childrenRef := &childrenForwarder{}
 	sidebarResolver, err := sidebar.New(colors, p.Surfaces, footerResolver,
 		sidebar.WithRegistrySink(childrenRef.SetRegistry),
-		sidebar.WithArmSink(childrenRef.SetArm),
+		sidebar.WithMarkSink(childrenRef.SetMark),
 		sidebar.WithResultSink(rosterDurable.ResultSink()),
 		sidebar.WithViewedSink(rosterDurable.ViewedSink()),
 		sidebar.WithStatusChangeSink(rosterDurable.StatusChangeSink()),
@@ -962,7 +962,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	faultSurfaces.attachFeed(feedResolver)
 	childrenRef.bind(children.New(children.Deps{
 		Feed: feedResolver, Footer: footerResolver, Topbar: topbarResolver,
-		Home: paths.Home, Now: time.Now, Log: log,
+		Now: time.Now, Log: log,
 	}))
 	// A CHILD'S SESSION FIGURES reach its parent's footer row OFF THE
 	// TOPBAR'S LOCK: the topbar tells its sinks under that lock, and the

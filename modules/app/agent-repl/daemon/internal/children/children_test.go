@@ -7,13 +7,15 @@ import (
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"google.golang.org/protobuf/encoding/prototext"
+	"google.golang.org/protobuf/proto"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
-	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
 )
 
@@ -85,7 +87,7 @@ type fixture struct {
 
 func newFixture() *fixture {
 	f := &fixture{feed: &fakeFeed{}, footer: &fakeFooter{}, topbar: &fakeTopbar{}, log: dlog.NewTestLogger(), now: epoch.Add(time.Hour)}
-	f.t = New(Deps{Feed: f.feed, Footer: f.footer, Topbar: f.topbar, Home: "/home/u",
+	f.t = New(Deps{Feed: f.feed, Footer: f.footer, Topbar: f.topbar,
 		Now: func() time.Time { return f.now }, Log: f.log})
 	return f
 }
@@ -98,7 +100,7 @@ func child(id ids.WorkspaceID, name string, after time.Duration) wsm.Workspace {
 
 func registry(workspaces ...wsm.Workspace) sidebar.Registry {
 	return sidebar.Registry{Workspaces: append([]wsm.Workspace{{ID: parent, Name: "parent", Repo: "repo-1"}}, workspaces...),
-		Repositories: []wsm.Repository{{ID: "repo-1", Dir: "/home/u/.config/doom"}}}
+		Repositories: []wsm.Repository{{ID: "repo-1", Name: "doom", Dir: "/home/u/.config/doom"}}}
 }
 
 // closedRegistry is registry with the parent closed.
@@ -134,7 +136,7 @@ func TestAnOpenChildsBubbleIsDrawnInItsParentsFeed(t *testing.T) {
 
 	// Act
 	f.t.SetRegistry(registry(child(childA, "fix-a", time.Minute)))
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	f.t.SetSummary(childA, wsm.WorkspaceSummary{Short: "Fix the a", Long: "It fixes a. It pins b."})
 
 	// Assert
@@ -144,28 +146,47 @@ func TestAnOpenChildsBubbleIsDrawnInItsParentsFeed(t *testing.T) {
 	}
 	head := b.GetHead()
 	if head.GetName().GetText() != "fix-a" || head.GetName().GetSelect().GetTarget().GetId() != string(childA) ||
-		head.GetTarget().GetText() != "~/.config/doom" || head.GetStanding().GetOpen() == nil ||
+		head.GetTarget().GetText() != "main (doom)" || head.GetStanding().GetOpen() == nil ||
 		head.GetRuntime().GetStartedAtMs() != epoch.Add(time.Minute).UnixMilli() || head.GetRuntime().EndedAtMs != nil {
 		t.Fatalf("head = %v, want the open child's head", head)
 	}
-	if b.GetBorder().GetTone() != "red" || b.GetSummary().GetShortSummary().GetText() != "Fix the a" ||
+	if head.GetMark().GetArm().GetName() != "thinking" || b.GetSummary().GetShortSummary().GetText() != "Fix the a" ||
 		b.GetSummary().GetLongSummary().GetMarkdown() == "" {
-		t.Fatalf("bubble = %v, want its red border and both summaries", b)
+		t.Fatalf("bubble = %v, want its thinking mark and both summaries", b)
 	}
 }
 
-// THE CHILD'S HEAD DRAWS THE MERGE HEAD'S GLYPH: both carry the one glyph
-// name (vocab.MergeHeadGlyph), so the two heads cannot drift apart.
-func TestAChildsHeadCarriesTheMergeHeadGlyph(t *testing.T) {
-	// Arrange
-	f := newFixture()
+// THE BUBBLE'S MARK IS THE ROW'S MARK: every fact the sidebar draws the
+// child's status mark from rides the head, and nothing else.
+func TestAChildsMarkCarriesItsRowsMarkFacts(t *testing.T) {
+	tests := []struct {
+		name string
+		mark sidebar.Mark
+		want string
+	}{
+		{name: "a bare arm", mark: sidebar.Mark{Arm: "ready", Tone: "green"}, want: `arm:{name:"ready"}`},
+		{name: "a one-shot", mark: sidebar.Mark{Arm: "thinking", Tone: "red", OneShot: true}, want: `arm:{name:"thinking"} one_shot:{}`},
+		{name: "a merge turn", mark: sidebar.Mark{Arm: "thinking", Tone: "red", MergeTurn: true}, want: `arm:{name:"thinking"} merge_turn:{}`},
+		{name: "a paused merge", mark: sidebar.Mark{Arm: "merge_queued", Tone: "purple", MergePaused: true}, want: `arm:{name:"merge_queued"} merge_paused:{}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.t.SetRegistry(registry(child(childA, "fix-a", time.Minute)))
 
-	// Act
-	f.t.SetRegistry(registry(child(childA, "fix-a", time.Minute)))
+			// Act
+			f.t.SetMark(childA, tt.mark)
 
-	// Assert
-	if got := f.feed.bubble(childA).GetHead().GetGlyph().GetIcon(); got != vocab.MergeHeadGlyph {
-		t.Fatalf("the child's glyph = %q, want %q (vocab.MergeHeadGlyph)", got, vocab.MergeHeadGlyph)
+			// Assert
+			want := &frontendv1.FeedChildMark{}
+			if err := prototext.Unmarshal([]byte(tt.want), want); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.feed.bubble(childA).GetHead().GetMark(); !proto.Equal(got, want) {
+				t.Fatalf("mark = %v, want %v", got, want)
+			}
+		})
 	}
 }
 
@@ -173,12 +194,12 @@ func TestAnUnchangedBubbleIsNotDrawnAgain(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	drawn := len(f.feed.upserts)
 
 	// Act
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 
 	// Assert
 	if len(f.feed.upserts) != drawn {
@@ -189,15 +210,16 @@ func TestAnUnchangedBubbleIsNotDrawnAgain(t *testing.T) {
 func TestAChildsStandingFollowsItsArmAndItsRecord(t *testing.T) {
 	merged := epoch.Add(2 * time.Hour)
 	tests := []struct {
-		name       string
-		record     func(ws *wsm.Workspace)
-		arm        string
-		want       string
-		wantBorder bool
+		name     string
+		record   func(ws *wsm.Workspace)
+		arm      string
+		want     string
+		wantMark bool
 	}{
-		{name: "an open child", arm: "ready", want: "open", wantBorder: true},
-		{name: "a child waiting in its queue", arm: "merge_queued", want: "waiting", wantBorder: true},
-		{name: "a child being merged", arm: "merging", want: "merging", wantBorder: true},
+		{name: "an open child", arm: "ready", want: "open", wantMark: true},
+		{name: "a child waiting in its queue", arm: "merge_queued", want: "waiting", wantMark: true},
+		{name: "a child being merged", arm: "merging", want: "merging", wantMark: true},
+		{name: "a backlogged child", arm: "ready", record: func(ws *wsm.Workspace) { ws.Backlogged = true }, want: "open"},
 		{name: "a landed child", arm: "merged", record: func(ws *wsm.Workspace) { ws.Closed, ws.MergedAt = true, &merged }, want: "merged"},
 		{name: "a child closed without landing", arm: "ready", record: func(ws *wsm.Workspace) {
 			ws.Closed, ws.Closure = true, &wsm.Closure{At: merged}
@@ -213,7 +235,7 @@ func TestAChildsStandingFollowsItsArmAndItsRecord(t *testing.T) {
 			}
 
 			// Act
-			f.t.SetArm(childA, tt.arm, "purple")
+			f.t.SetMark(childA, sidebar.Mark{Arm: tt.arm, Tone: "purple"})
 			f.t.SetRegistry(registry(c))
 
 			// Assert
@@ -229,8 +251,9 @@ func TestAChildsStandingFollowsItsArmAndItsRecord(t *testing.T) {
 			case s.GetClosed() != nil:
 				got = "closed"
 			}
-			if got != tt.want || (f.feed.bubble(childA).GetBorder() != nil) != tt.wantBorder {
-				t.Fatalf("standing = %v border %v, want %s with border %v", s, f.feed.bubble(childA).GetBorder(), tt.want, tt.wantBorder)
+			mark := f.feed.bubble(childA).GetHead().GetMark()
+			if got != tt.want || (mark != nil) != tt.wantMark {
+				t.Fatalf("standing = %v mark %v, want %s with mark %v", s, mark, tt.want, tt.wantMark)
 			}
 		})
 	}
@@ -270,9 +293,9 @@ func TestEachChildIsInExactlyOneOfTheFooterAndTheMenu(t *testing.T) {
 	open := child("ws-d", "working", 3*time.Minute)
 
 	// Act
-	f.t.SetArm("ws-c", "ready", "turquoise")
+	f.t.SetMark("ws-c", sidebar.Mark{Arm: "ready", Tone: "turquoise"})
 	f.t.SetRegistry(registry(open, mergedChild, closedChild, reopened))
-	f.t.SetArm("ws-d", "permission", "green")
+	f.t.SetMark("ws-d", sidebar.Mark{Arm: "permission", Tone: "green"})
 
 	// Assert: open children oldest first, a reopened merged one included;
 	// the rest most recently ended first.
@@ -291,7 +314,7 @@ func TestEachChildIsInExactlyOneOfTheFooterAndTheMenu(t *testing.T) {
 func TestAChildRetargetedAwayRedrawsItsOldParent(t *testing.T) {
 	// Arrange
 	f := newFixture()
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 
 	// Act: it is no longer the parent's child.
@@ -315,8 +338,16 @@ func TestATargetIsTheWorkspaceTheChildLandsInto(t *testing.T) {
 			into := ids.WorkspaceID("ws-into")
 			c := child(childA, "fix-a", 0)
 			c.LandsInto = &into
-			return registry(c, wsm.Workspace{ID: into, Dir: "/home/u/wt/into"})
-		}, want: "~/wt/into"},
+			return registry(c, wsm.Workspace{ID: into, Name: "feature-into", Dir: "/home/u/wt/into"})
+		}, want: "feature-into"},
+		{name: "a child landing into the main branch names the main workspace", reg: func() sidebar.Registry {
+			return registry(child(childA, "fix-a", 0))
+		}, want: "main (doom)"},
+		{name: "a child whose repository is unknown draws no arrow", reg: func() sidebar.Registry {
+			reg := registry(child(childA, "fix-a", 0))
+			reg.Repositories = nil
+			return reg
+		}},
 		{name: "a child whose landing target is unknown draws no arrow", reg: func() sidebar.Registry {
 			into := ids.WorkspaceID("ws-gone")
 			c := child(childA, "fix-a", 0)
@@ -389,7 +420,7 @@ func TestAParentThatIsNotOpenDrawsNothing(t *testing.T) {
 
 			// Act
 			f.t.SetRegistry(tt.reg())
-			f.t.SetArm(childB, "thinking", "red")
+			f.t.SetMark(childB, sidebar.Mark{Arm: "thinking", Tone: "red"})
 			f.t.SetSummary(childB, wsm.WorkspaceSummary{Short: "Work"})
 
 			// Assert
@@ -408,7 +439,7 @@ func TestAParentClosedAfterBeingDrawnIsHandedNothingMore(t *testing.T) {
 
 	// Act
 	f.t.SetRegistry(closedRegistry(closedAndOpenChildren()...))
-	f.t.SetArm(childB, "thinking", "red")
+	f.t.SetMark(childB, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	f.t.SetSummary(childB, wsm.WorkspaceSummary{Short: "Work"})
 
 	// Assert
@@ -433,7 +464,7 @@ func TestAReopenedParentIsDrawnAfresh(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture()
-			f.t.SetArm(childB, "thinking", "red")
+			f.t.SetMark(childB, sidebar.Mark{Arm: "thinking", Tone: "red"})
 			f.t.SetRegistry(tt.first())
 			f.t.SetRegistry(closedRegistry(closedAndOpenChildren()...))
 			before := f.handed()
@@ -480,7 +511,7 @@ func TestAChildWhoseArmIsUndecidedIsNotListedInTheFooter(t *testing.T) {
 			// Arrange
 			f := newFixture()
 			for ws, name := range tt.arms {
-				f.t.SetArm(ws, name, "red")
+				f.t.SetMark(ws, sidebar.Mark{Arm: name, Tone: "red"})
 			}
 
 			// Act
@@ -505,7 +536,7 @@ func TestAnArmsArrivalListsTheChildWithItsStatusAndTone(t *testing.T) {
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 
 	// Act
-	f.t.SetArm(childA, "merge_queued", "purple")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "merge_queued", Tone: "purple"})
 
 	// Assert
 	got := f.footer.last()
@@ -518,7 +549,7 @@ func TestAChildWhoseArmNeverChangesIsListedAfterADaemonRestart(t *testing.T) {
 	// Arrange: the daemon before the restart listed the child, thinking.
 	before := newFixture()
 	before.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	before.t.SetArm(childA, "thinking", "red")
+	before.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	if got := names(before.footer.last()); !slices.Equal(got, []string{"fix-a"}) {
 		t.Fatalf("footer before the restart = %v, want fix-a", got)
 	}
@@ -526,8 +557,8 @@ func TestAChildWhoseArmNeverChangesIsListedAfterADaemonRestart(t *testing.T) {
 	after.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 
 	// Act: the restarted sidebar reports the same arm once, as the first
-	// arm it decides (sidebar.ArmSink), and never moves it.
-	after.t.SetArm(childA, "thinking", "red")
+	// arm it decides (sidebar.MarkSink), and never moves it.
+	after.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 
 	// Assert.
 	got := after.footer.last()
@@ -557,13 +588,13 @@ func TestAWithheldChildIsRecordedAtInfoOncePerWithhold(t *testing.T) {
 			wantWS: []ids.WorkspaceID{childA, childB}},
 		{name: "a child whose arm is decided is not recorded",
 			act: func(f *fixture) {
-				f.t.SetArm(childA, "thinking", "red")
+				f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 			}},
 		{name: "a redraw after the arm arrives records nothing more",
 			act: func(f *fixture) {
 				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-				f.t.SetArm(childA, "thinking", "red")
+				f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 				f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 			},
 			wantWS: []ids.WorkspaceID{childA}},
@@ -591,7 +622,7 @@ func TestAWithheldChildIsRecordedAtInfoOncePerWithhold(t *testing.T) {
 	}
 }
 
-func TestAChildWhoseArmIsUndecidedStillHasItsBubbleWithNoBorder(t *testing.T) {
+func TestAChildWhoseArmIsUndecidedStillHasItsBubbleWithNoMark(t *testing.T) {
 	// Arrange
 	f := newFixture()
 
@@ -603,8 +634,8 @@ func TestAChildWhoseArmIsUndecidedStillHasItsBubbleWithNoBorder(t *testing.T) {
 	if b == nil || b.GetHead().GetName().GetText() != "fix-a" || b.GetHead().GetStanding().GetOpen() == nil {
 		t.Fatalf("bubble = %v, want the open child's bubble in the parent's feed", b)
 	}
-	if b.GetBorder() != nil {
-		t.Fatalf("border = %v, want none while no arm is decided", b.GetBorder())
+	if b.GetHead().GetMark() != nil {
+		t.Fatalf("mark = %v, want none while no arm is decided", b.GetHead().GetMark())
 	}
 }
 
@@ -651,7 +682,7 @@ func TestAChildInAMergeReadsItsStepsWord(t *testing.T) {
 			// Arrange
 			f := newFixture()
 			f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-			f.t.SetArm(childA, tt.arm, "purple")
+			f.t.SetMark(childA, sidebar.Mark{Arm: tt.arm, Tone: "purple"})
 
 			// Act
 			f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: tt.step})
@@ -668,12 +699,12 @@ func TestAMergesEndReturnsTheChildToItsArmsWord(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "merging", "purple")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "merging", Tone: "purple"})
 	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepCommitting})
 
 	// Act
 	f.t.SetMerge(childA, footer.MergeFacts{State: "failed"})
-	f.t.SetArm(childA, "merge_failed", "blue")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "merge_failed", Tone: "blue"})
 
 	// Assert
 	if got := f.footer.last(); len(got) != 1 || got[0].Status != "merge failed" {
@@ -685,7 +716,7 @@ func TestAnUnmovedStepHandsNoNewList(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "merging", "purple")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "merging", Tone: "purple"})
 	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepTesting})
 	before := f.handed()
 
@@ -716,7 +747,7 @@ func TestAChildsSessionFiguresAndOpeningInstantReachItsFooterRow(t *testing.T) {
 			// Arrange
 			f := newFixture()
 			f.t.SetRegistry(registry(child(childA, "fix-a", time.Minute)))
-			f.t.SetArm(childA, "thinking", "red")
+			f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 
 			// Act
 			if tt.figures != nil {
@@ -741,7 +772,7 @@ func TestUnchangedSessionFiguresHandTheFooterNothing(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	figures := topbar.SessionFigures{Tokens: 12_000, TokensKnown: true, Model: "claude-opus-5"}
 	f.t.SetSessionFigures(childA, figures)
 	before := f.handed()
@@ -759,7 +790,7 @@ func TestAChildsChangedSessionFiguresHandTheFooterANewList(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetArm(childA, "thinking", "red")
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
 	f.t.SetSessionFigures(childA, topbar.SessionFigures{Tokens: 12_000, TokensKnown: true})
 	sets := len(f.footer.sets)
 

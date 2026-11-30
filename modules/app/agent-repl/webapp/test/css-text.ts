@@ -14,6 +14,28 @@ export interface CssRule {
 }
 
 /**
+ * The selectors of the selector list LIST, trimmed, split at its TOP-LEVEL
+ * commas only: a comma inside a functional pseudo-class (`:is(a, b)`,
+ * `:not(a, b)`) belongs to the one selector that holds it.
+ */
+export function selectorListOf(list: string): string[] {
+  const selectors: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) {
+      selectors.push(list.slice(start, i));
+      start = i + 1;
+    }
+  }
+  selectors.push(list.slice(start));
+  return selectors.map((one) => one.trim()).filter((one) => one !== "");
+}
+
+/**
  * Every `selector { declarations }` pair in CSS, in source order, comments
  * stripped. A comment that mentions a selector is prose, never part of the
  * selector of the rule that follows it, so a scan that kept comments would
@@ -26,7 +48,7 @@ export function rulesOf(css: string): CssRule[] {
   let match = pattern.exec(text);
   while (match !== null) {
     rules.push({
-      selectors: (match[1] ?? "").split(",").map((one) => one.trim()).filter((one) => one !== ""),
+      selectors: selectorListOf(match[1] ?? ""),
       declarations: match[2] ?? "",
     });
     match = pattern.exec(text);

@@ -88,6 +88,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	rowLog := r.logFor(rec.ID)
 
 	var armName string
+	var markers statusMarkers
 	var wasViewed bool
 	if r.readOnly {
 		// AN ON-DEMAND ROW IS A READ (readRow): it draws the arm the roster
@@ -98,6 +99,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		if !s.lastArmSeen {
 			armName = statusArm(s, rec, session, r.footer.Status(rec.ID), r.now(), rowLog)
 		}
+		markers = r.statusMarkersOf(rec, s, armName, rowLog)
 		wasViewed = s.viewed()
 	} else {
 		// THE ARM WAS DECIDED BEFORE ANY ROW (resolveArms), so the visibility
@@ -110,6 +112,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 			panic(fmt.Sprintf("sidebar: no arm decided for workspace %s", rec.ID))
 		}
 		_, mirrored := r.state.incumbentArms[rec.ID]
+		markers = r.statusMarkersOf(rec, s, armName, rowLog)
 		r.noteResult(rec.ID, s, rowLog)
 		// THE MARKER IS DERIVED FROM THE VIEWED FACT, in the same breath as
 		// the status, so the row's display mode cannot lag its status by a
@@ -117,18 +120,18 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		wasViewed = s.viewed()
 		note := s.noteArm(armName)
 		r.noteViewed(rec.ID, s, !mirrored, rowLog)
-		// THE FIRST DECIDED ARM IS A MOVE FROM NONE, so the arm sink learns
-		// every workspace's arm on the render that first decides it, even
-		// one whose arm never changes after a daemon start.
-		if note.moved && r.armChanges != nil {
-			r.pendingArms = append(r.pendingArms, armChange{ws: rec.ID, arm: armName, tone: r.colors.RosterStatus[armName]})
-		}
 		if note.changed {
 			r.logArmChange(rec.ID, armName, note.previous, rc.causeOf(rec.ID))
 			r.noteStatusChange(rec.ID, s, !mirrored)
 			if departureArm(armName) {
 				r.departures = append(r.departures, departure{ws: rec.ID, arm: armName})
 			}
+		}
+		// THE MARK IS NOTED BESIDE THE ARM, from the same markers the row
+		// carries below, so the children tracker draws a child's bubble mark
+		// exactly as its row draws its own (MarkSink).
+		if mark := r.markOf(armName, markers); s.noteMark(mark) && r.markChanges != nil {
+			r.pendingMarks = append(r.pendingMarks, markChange{ws: rec.ID, mark: mark})
 		}
 		k.factsKey, k.factsKept = key, true
 		if r.factsOnly {
@@ -211,7 +214,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	}
 	// PRESENCE IS THE FACT, as `frontend.v1.RosterRowOneShot` states it: set
 	// for a workspace created as a one-shot, for its whole life.
-	out.OneShot = oneShot(rec)
+	out.OneShot = markers.oneShot
 	// PRESENCE IS THE FACT, as `frontend.v1.RosterRowOpenOwnedPullRequest`
 	// states it: set while the workspace owns a pull request still open.
 	if s.openOwnedPullRequest {
@@ -231,10 +234,10 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	// PRESENCE IS THE FACT, as `frontend.v1.RosterRowMergeTurn` states it:
 	// set while the workspace's own merge is in flight and its session runs a
 	// turn, which the arm draws.
-	out.MergeTurn = mergeTurnMarker(s.merge, armName, rowLog)
+	out.MergeTurn = markers.mergeTurn
 	// PRESENCE IS THE FACT, as `frontend.v1.RosterRowMergePaused` states it:
 	// set while a merge indicator the row draws is on a paused queue.
-	out.MergePaused = mergePausedMarker(r.state, rec.ID, armName, ownMergeDrawn(armName, out.MergeTurn != nil), rowLog)
+	out.MergePaused = markers.mergePaused
 	// THE DURABLE SELECTION INSTANT, for ordering only: clients order
 	// most-recently-selected first by it (the landing after a close, the
 	// editor's jump to the most recent workspace), and it survives a restart

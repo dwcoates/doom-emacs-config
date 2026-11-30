@@ -1358,90 +1358,95 @@ func TestTheCurrentWorkspaceStatesItsDepartureLanding(t *testing.T) {
 	}
 }
 
-// armReport is one move the arm sink was told.
-type armReport struct {
-	ws        ids.WorkspaceID
-	arm, tone string
+// markReport is one move the mark sink was told.
+type markReport struct {
+	ws   ids.WorkspaceID
+	mark sidebar.Mark
 }
 
-// armRecorder records every move an arm sink is told.
-type armRecorder struct {
-	mu      sync.Mutex
-	reports []armReport
-}
-
-// sink is the recorder as a resolver's arm sink.
-func (a *armRecorder) sink() sidebar.Option {
-	return sidebar.WithArmSink(func(ws ids.WorkspaceID, arm, tone string) {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		a.reports = append(a.reports, armReport{ws: ws, arm: arm, tone: tone})
-	})
-}
-
-// take answers the moves recorded so far and forgets them.
-func (a *armRecorder) take() []armReport {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	out := a.reports
-	a.reports = nil
-	return out
-}
-
-// armSinkResolver builds a live resolver of one ready workspace whose arm
+// markSinkResolver builds a live resolver of one ready workspace whose mark
 // moves it records, the bring-up's own dropped.
-func armSinkResolver(t *testing.T) (sidebar.Resolver, func() []armReport) {
+func markSinkResolver(t *testing.T) (sidebar.Resolver, func() []markReport) {
 	t.Helper()
-	rec := &armRecorder{}
-	r, _ := newResolver(t, rec.sink())
+	var mu sync.Mutex
+	var reports []markReport
+	r, _ := newResolver(t, sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
+		mu.Lock()
+		defer mu.Unlock()
+		reports = append(reports, markReport{ws: ws, mark: mark})
+	}))
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	r.OnLink(theWS, shimclient.LinkConnected)
 	r.OnSessionStarted(theWS, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
-	rec.take()
-	var reports []armReport
-	return r, func() []armReport {
-		reports = append(reports, rec.take()...)
-		return append([]armReport(nil), reports...)
+	mu.Lock()
+	reports = nil
+	mu.Unlock()
+	return r, func() []markReport {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]markReport(nil), reports...)
 	}
 }
 
-func TestTheArmSinkIsToldEachArmMoveWithItsCanonicalColor(t *testing.T) {
-	// Arrange.
-	r, reports := armSinkResolver(t)
+func TestTheMarkSinkIsToldAWorkspacesFirstMark(t *testing.T) {
+	// Arrange
+	var mu sync.Mutex
+	var reports []markReport
+	r, _ := newResolver(t, sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
+		mu.Lock()
+		defer mu.Unlock()
+		reports = append(reports, markReport{ws: ws, mark: mark})
+	}))
+
+	// Act: the first registry draws the workspace's first row.
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+
+	// Assert
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reports) == 0 || reports[0].ws != theWS {
+		t.Fatalf("reports = %+v, want the workspace's first mark reported", reports)
+	}
+}
+
+func TestTheMarkSinkIsToldEachArmMoveWithItsCanonicalColor(t *testing.T) {
+	// Arrange
+	r, reports := markSinkResolver(t)
 
 	// Act: the arm moves from ready to submitting.
 	r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
 
-	// Assert.
-	want := armReport{ws: theWS, arm: "submitting", tone: testTone("submitting")}
+	// Assert
+	want := markReport{ws: theWS, mark: sidebar.Mark{Arm: "submitting", Tone: testTone("submitting")}}
 	if got := reports(); len(got) != 1 || got[0] != want {
 		t.Fatalf("reports = %+v, want the one move %+v", got, want)
 	}
 }
 
-func TestTheArmSinkIsToldAWorkspacesFirstDecidedArm(t *testing.T) {
-	// Arrange: a fresh resolver, as after a daemon start.
-	rec := &armRecorder{}
-	r, _ := newResolver(t, rec.sink())
+func TestTheMarkSinkIsToldAMarkerMoveThatMovesNoArm(t *testing.T) {
+	// Arrange
+	r, reports := markSinkResolver(t)
+	ws := workspace(string(theWS), "one")
+	ws.OneShot = true
 
-	// Act: the first render decides the workspace's arm.
-	r.SetRegistry(registry(workspace(string(theWS), "one")))
+	// Act: the workspace becomes a one-shot, its arm still ready.
+	r.SetRegistry(registry(ws))
 
-	// Assert.
-	reports := rec.take()
-	if len(reports) != 1 || reports[0].ws != theWS || reports[0].arm == "" || reports[0].tone != testTone(reports[0].arm) {
-		t.Fatalf("reports = %+v, want the workspace's first arm with its tone", reports)
+	// Assert
+	want := markReport{ws: theWS, mark: sidebar.Mark{Arm: "ready", Tone: testTone("ready"), OneShot: true}}
+	if got := reports(); len(got) != 1 || got[0] != want {
+		t.Fatalf("reports = %+v, want the one move %+v", got, want)
 	}
 }
 
-func TestTheArmSinkIsToldNothingWhenNoArmMoves(t *testing.T) {
-	// Arrange.
-	r, reports := armSinkResolver(t)
+func TestTheMarkSinkIsToldNothingWhenNoMarkMoves(t *testing.T) {
+	// Arrange
+	r, reports := markSinkResolver(t)
 
-	// Act: a change that moves no arm.
+	// Act: a change that moves no mark.
 	r.SetSummary(theWS, "a summary line")
 
-	// Assert.
+	// Assert
 	if got := reports(); len(got) != 0 {
 		t.Fatalf("reports = %+v, want none", got)
 	}

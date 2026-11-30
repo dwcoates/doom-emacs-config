@@ -1255,7 +1255,7 @@ export const separationRow = (arm: SeparationArm, overrides?: Partial<RowInit>):
     overrides,
   );
 
-/** A child workspace's bubble, open, in its canonical status color. */
+/** A child workspace's bubble, open, led by its status mark. */
 export const childRow = (overrides?: Partial<RowInit>): FeedRow =>
   feedRow(
     {
@@ -1263,7 +1263,6 @@ export const childRow = (overrides?: Partial<RowInit>): FeedRow =>
       value: {
         head: childHeadInit(1_000n),
         summary: { shortSummary: { text: "Fix the flaky test" } },
-        border: { tone: "green" },
       },
     },
     overrides,

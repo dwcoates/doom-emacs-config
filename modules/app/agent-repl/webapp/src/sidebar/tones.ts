@@ -15,7 +15,8 @@
  * ONE SIZE FOR EVERY MARK (owner ruling, 2026-10-13): the dot and every glyph
  * draw at the dot's visible size, so no mark reads bigger than another. Every
  * glyph -- the merge glyph's three bars, the three gates' exclamation mark,
- * question mark and snowflake, and a working one-shot's target -- is a
+ * question mark and snowflake, the exchange arrows of an active merge, and a
+ * working one-shot's target -- is a
  * picture, images/glyphs/<name>.svg, the SAME file the Emacs tab bar draws
  * before the workspace name (lisp/status.el, "The glyph's image"). Each
  * picture is cropped to fill its file's full height, so drawn at the dot's
@@ -29,9 +30,11 @@ import {
   glyphInk,
   oneShotGlyphArm,
   pausedMergeMark,
+  protoArmName,
 } from "../vocab.js";
 import { MalformedView } from "../rpc/malformed.js";
 import mergePicture from "../../../images/glyphs/merge.svg?raw";
+import exchangePicture from "../../../images/glyphs/exchange.svg?raw";
 import exclaimPicture from "../../../images/glyphs/exclaim.svg?raw";
 import askPicture from "../../../images/glyphs/ask.svg?raw";
 import snowflakePicture from "../../../images/glyphs/snowflake.svg?raw";
@@ -50,6 +53,21 @@ export type RosterStatusCase = NonNullable<RosterRow["status"]["case"]>;
  * arm the shared vocabulary has no colour for.
  */
 export const ROSTER_STATUS_CASES = oneofArms(RosterRowSchema, "status") as readonly RosterStatusCase[];
+
+/**
+ * The arm the shared vocabulary's `roster_status` key NAME spells
+ * ("merge_queued" is `mergeQueued`), as a wire field naming an arm by its
+ * vocabulary key carries it (`frontend.v1.FeedChildMarkArm.name`). A name no
+ * arm of the schema spells is a MalformedView at PATH: a build that has never
+ * heard of a status cannot honestly draw one.
+ */
+export function rosterStatusCaseOf(name: string, path: string): RosterStatusCase {
+  const arm = ROSTER_STATUS_CASES.find((c) => protoArmName(c) === name);
+  if (arm === undefined) {
+    throw new MalformedView(path, `'${name}' names no arm of RosterRow.status`);
+  }
+  return arm;
+}
 
 /**
  * The color class each arm paints, resolved through the shared vocabulary.
@@ -76,9 +94,12 @@ export const ROSTER_ARM_CLASS: Readonly<Record<RosterStatusCase, string>> = Obje
  * the tone or the ink colors them; the other pictures carry their own colors.
  */
 export const GLYPH_IMAGES: Readonly<Record<string, string>> = Object.freeze({
-  // EVERY MERGE ARM (owner ruling, 2026-10-13): three bars. Its ink says which
-  // arm, and `merging` breathes the row's name.
+  // EVERY MERGE ARM BUT AN ACTIVE ONE (owner ruling, 2026-10-13): three bars.
+  // Its ink says which arm.
   merge: mergePicture,
+  // AN ACTIVE MERGE (owner request, 2026-11-27): the exchange arrows the feed's
+  // merge heads draw, and `merging` breathes the row's name.
+  exchange: exchangePicture,
   // A GATE ON YOU (owner requests, 2026-10-11 and 2026-10-13): the picture
   // replaces the dot.
   exclaim: exclaimPicture,

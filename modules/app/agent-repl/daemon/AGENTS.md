@@ -3544,8 +3544,9 @@ the one line, and the parent's feed row is the children tracker's bubble.
 
 `children.Tracker` is the ONE reader of which workspaces are a parent's children
 and how each stands. It is fed by the roster's registry
-(`sidebar.WithRegistrySink`), each row's status arm with its canonical color
-(`sidebar.WithArmSink`, the colors of `render-colors.json`) and the summary
+(`sidebar.WithRegistrySink`), each row's status mark -- its arm with its
+canonical color and the markers it is drawn with (`sidebar.WithMarkSink`, the
+colors of `render-colors.json`) -- and the summary
 keeper (`summaryFan`), wired late-bound in `graph.go` (`childrenForwarder`). It
 draws a child in:
 
@@ -3566,9 +3567,14 @@ draws a child in:
 A CHILD IS DRAWN IN EXACTLY ONE OF THE FOOTER AND THE MENU, decided by one
 predicate, so they can neither both list it nor both miss it. A child the
 registry stopped carrying keeps its bubble, standing `removed` with no
-`select`, and is in neither. The bubble's border, the footer row and the
-sidebar row take the SAME color name, resolved from the one status ladder, so
-they cannot disagree; a child that is not open has no border. The bubble
+`select`, and is in neither. The bubble's status mark
+(`frontend.v1.FeedChildMark`) carries the very facts the child's sidebar row
+draws its mark from, and the webapp draws both through its one
+`status-mark.ts`, so they cannot disagree; a child whose row draws no mark
+(not open, or backlogged) has none on its bubble. The footer row takes the
+same color name. The target is the name of the workspace the child lands
+into, the main workspace's (`wsm.MainWorkspaceName`) for the main branch. The
+bubble
 mirrors none of the child's turns, and the fold is the webview's own. A child
 created by the user, with no requesting workspace, has no bubble. The
 target's pull request (`FeedChildTarget.pull_request`) and the merged version

@@ -86,6 +86,7 @@ import { toggleHiddenDropdown } from "./dropdowns.js";
 import { markReviving } from "./reviving.js";
 import { viewedMode } from "./viewed.js";
 import { rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.js";
+import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
 import { toneClass } from "../vocab.js";
@@ -960,39 +961,6 @@ export function drawRosterRowDetailCommits(u: RosterRowDetailCommits, path: stri
 export function drawRosterRowDetailSummary(u: RosterRowDetailSummary, path: string): string {
   void path;
   return u.text;
-}
-
-/**
- * The status mark: a dot for a lifecycle, a glyph for a merge, a gate or a
- * working one-shot.
- *
- * The color and the ink are the shared vocabulary's, through `tones.ts`. The
- * mark itself NEVER MOVES (owner request, 2026-10-14): the breath that says
- * something is in progress is the row's NAME's (`drawRosterRow`).
- */
-export function drawStatusMark(arm: RosterStatusCase, path: string, markers: RowMarkers): HTMLElement {
-  const mark = rosterRowMark(arm, markers);
-  log.debug("drawing a row's status mark", {
-    operation: "sidebar.row.status",
-    context: {
-      path,
-      arm,
-      one_shot: markers.oneShot,
-      merge_turn: markers.mergeTurn,
-      merge_paused: markers.mergePaused,
-      glyph: mark.glyph,
-      tone: mark.toneClass,
-      ink: mark.ink ?? "",
-    },
-  });
-  const dot = document.createElement("span");
-  dot.className = `st ${mark.toneClass}`;
-  dot.setAttribute("data-glyph", mark.glyph);
-  // The picture is bundled markup from images/glyphs/, never data off the wire.
-  if (mark.image !== "") dot.innerHTML = mark.image;
-  if (mark.glyph !== "dot") dot.classList.add("st-glyph");
-  if (mark.ink !== undefined) dot.classList.add(`ink-${mark.ink}`);
-  return dot;
 }
 
 /**

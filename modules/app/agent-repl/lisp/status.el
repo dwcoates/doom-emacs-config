@@ -759,17 +759,17 @@ included, draws as any workspace\='s does.")
 
 (defconst agent-repl-status-merge-glyphs
   '((:merge-queued    . "merge")
-    (:merging         . "merge")
+    (:merging         . "exchange")
     (:merge-failed    . "merge")
     (:merged          . "merge"))
   "The glyph NAME each merge arm draws, keyed by roster status arm.
 
 proto/vocab/render-colors.json\='s `merge_glyphs\=' section names WHICH
-glyph a merge state gets -- the one `merge\=' glyph for every arm (owner
-ruling, 2026-10-13); this restates it, and the assertion test checks the
-two agree row for row.  A name is drawn as its image from
-`agent-repl-status-glyph-chars\=' and images/glyphs/ (see \"The glyph\='s
-image\" below).
+glyph a merge state gets -- the `merge\=' glyph for every arm but an
+active merge, which draws `exchange\='; this restates it, and the
+assertion test checks the two agree row for row.  A name is drawn as
+its image from `agent-repl-status-glyph-chars\=' and images/glyphs/
+(see \"The glyph\='s image\" below).
 
 The tab bar DRAWS only the arms in
 `agent-repl-status-tab-bar-merge-glyph-arms\=': its purple already says
@@ -1197,7 +1197,7 @@ says only that the one-shot is working (owner ruling, 2026-10-13)."
 ;; NAME, each cropped so its picture fills the file's full height: drawn at one
 ;; height, every glyph is that tall on screen.  The webapp sidebar draws the
 ;; same files (webapp/src/sidebar/glyph-images.ts), so both surfaces match.
-;; `dot' and `merge' are drawn in `currentColor', which Emacs fills with the
+;; `dot', `merge' and `exchange' are drawn in `currentColor', which Emacs fills with the
 ;; image's `:foreground': the arm's ink (`agent-repl-status-glyph-inks') when
 ;; it declares one, else the tab's own foreground.
 
@@ -1207,6 +1207,7 @@ says only that the one-shot is working (owner ruling, 2026-10-13)."
     ("snowflake" . "❄️")
     ("target"    . "🎯")
     ("merge"     . "≡")
+    ("exchange"  . "⇄")
     ("dot"       . "●"))
   "The character under each glyph NAME\='s image, keyed by render-colors.json name.
 A graphic frame displays the image over it (`agent-repl-status-tab-glyph-run');

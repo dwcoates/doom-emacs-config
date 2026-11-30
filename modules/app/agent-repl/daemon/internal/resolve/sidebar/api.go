@@ -522,13 +522,19 @@ type StatusChangeSink func(ws ids.WorkspaceID, at time.Time)
 // SetRegistrySelected), after it is installed and off the resolver's lock.
 type RegistrySink func(reg Registry)
 
-// ArmSink is told every move of a workspace's published status arm, with the
-// arm's canonical color name (render-colors.json's `roster_status`). The
-// first arm a render decides for a workspace is a move from none, so the
-// sink learns every workspace's arm even when it never changes. It is
-// called off the resolver's lock, in the same report as the StatusChangeSink,
-// and returns at once.
-type ArmSink func(ws ids.WorkspaceID, arm, tone string)
+// Mark is a workspace's published status MARK: everything its row's status
+// mark is drawn from (frontend.v1.RosterRow.status, .one_shot, .merge_turn,
+// .merge_paused), with the arm's canonical color name (render-colors.json's
+// `roster_status`).
+type Mark struct {
+	Arm, Tone                       string
+	OneShot, MergeTurn, MergePaused bool
+}
+
+// MarkSink is told a workspace's first published status mark and every move
+// of it after. It is called off the resolver's lock, in the same report as
+// the StatusChangeSink, and returns at once.
+type MarkSink func(ws ids.WorkspaceID, mark Mark)
 
 // Option adjusts the resolver.
 type Option func(*resolver)
@@ -560,9 +566,9 @@ func WithRegistrySink(sink RegistrySink) Option {
 	return func(r *resolver) { r.registries = sink }
 }
 
-// WithArmSink installs the sink the resolver tells every arm move.
-func WithArmSink(sink ArmSink) Option {
-	return func(r *resolver) { r.armChanges = sink }
+// WithMarkSink installs the sink the resolver tells every mark move.
+func WithMarkSink(sink MarkSink) Option {
+	return func(r *resolver) { r.markChanges = sink }
 }
 
 // WithStatusChangeSink installs the sink the resolver tells its status changes.

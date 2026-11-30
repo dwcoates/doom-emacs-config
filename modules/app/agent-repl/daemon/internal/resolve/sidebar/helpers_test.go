@@ -39,7 +39,7 @@ func at(d time.Duration) *time.Time {
 // testColors is the render-colors double: every roster_status arm painted and
 // every merge arm glyphed, which is exactly what the resolver asserts. The
 // resolver draws no color itself; it hands each arm's color, unread, to the
-// arm sink (WithArmSink), so each arm is painted its own testTone and a
+// mark sink (WithMarkSink), so each arm is painted its own testTone and a
 // test sees exactly which color was handed. The keys are read off the proto's
 // own oneof, so the double never keeps a second list of the arms.
 // testTone is the color the double paints ARM.

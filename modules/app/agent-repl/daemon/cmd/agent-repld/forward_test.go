@@ -1234,7 +1234,7 @@ func TestChildrenForwarderPanicsOnAFactBeforeTheTracker(t *testing.T) {
 		call func(f *childrenForwarder)
 	}{
 		{name: "a registry", call: func(f *childrenForwarder) { f.SetRegistry(sidebar.Registry{}) }},
-		{name: "an arm move", call: func(f *childrenForwarder) { f.SetArm("ws-1", "ready", "green") }},
+		{name: "a mark move", call: func(f *childrenForwarder) { f.SetMark("ws-1", sidebar.Mark{Arm: "ready", Tone: "green"}) }},
 		{name: "a summary", call: func(f *childrenForwarder) {
 			summaryFan{children: f}.children.tracker().SetSummary("ws-1", wsm.WorkspaceSummary{})
 		}},
