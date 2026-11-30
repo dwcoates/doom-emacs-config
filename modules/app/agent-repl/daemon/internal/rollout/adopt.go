@@ -1527,7 +1527,9 @@ func (c *controller) probeElders(fields dlog.Context) []string {
 // run at the takeover when no older daemon runs and otherwise once the last
 // of them has ended (afterElders): the roster mirror stops, the contract
 // steps the join left run, the workspaces no daemon serves are adopted (on
-// WG), and the shims nothing adopted are recovered.
+// WG), the adoptions still in flight are watched to their end (on WG too, so
+// a failed one's merges are handed), and the shims nothing adopted are
+// recovered.
 func (c *controller) lastDaemonsDuties(promoted bool, wg *sync.WaitGroup, fields dlog.Context) {
 	// THE HANDOVER IS OVER, AND THE MIRROR WITH IT: every row is this
 	// daemon's own from here on.
@@ -1633,7 +1635,9 @@ func (c *controller) enterJoiningLocked() {
 }
 
 // settleTakeover closes the takeover-settled latch once every adoption and
-// bring-up the takeover started has finished. Every Add to those counts was
+// bring-up the takeover started has finished, and every adoption it found
+// in flight has ended, a failed one's merges handed (adoptStragglers watches
+// each on stragglerAdoptions). Every Add to those counts was
 // made above, on this goroutine, before the join below starts, so the join
 // cannot race an Add.
 func (c *controller) settleTakeover(fields dlog.Context) {
@@ -1762,7 +1766,8 @@ func (c *controller) adoptionHandsMerges(ws ids.WorkspaceID) bool {
 // it is OWNED from this instant (a request for it gets this daemon's answer,
 // never not_yet_adopted), and its running shim, if one survived, is adopted
 // through the same path a headless workspace takes. An adoption that fails is
-// that workspace's own logged error; the workspace stays owned either way.
+// that workspace's own logged error; the workspace stays owned either way,
+// and its merges are handed all the same (handStragglerMerges).
 //
 // A WORKSPACE MID-ADOPTION AT THE TAKEOVER IS OWNED TOO. A carry look
 // (followCarries) can claim a workspace for a headless adoption in the very
@@ -1771,10 +1776,23 @@ func (c *controller) adoptionHandsMerges(ws ids.WorkspaceID) bool {
 // daemon left to serve it (TestAWorkspaceWhoseHandoverNeverFinishedIsOwnedAfterTheTakeover,
 // under the merge queue's full run, 2026-10-31). Its own adoption carries on;
 // no straggler adoption is started beside it.
+//
+// MID-ADOPTION IS THE RENDEZVOUS ENTRY'S OWN MARK (entry.adopting), set in
+// the critical section that claims the run, so no claimed run is read as a
+// straggler before its adoption has begun: a second adoption started beside
+// it in that window would run on the same workspace at once.
+//
+// AND ITS RUN IS WATCHED ON WG. A run that fails after the takeover made its
+// workspace owned leaves it served here with its merges still unhanded, and
+// the queue review leaves them to an adoption (adoptionHandsMerges) that only
+// a retry's success would bring. The watch hands them at the run's end, as a
+// failed straggler adoption does; a run that ended having handed them needs
+// nothing (merge gate, TestAFailedStragglerAdoptionStillHandsTheWorkspacesMerges,
+// whose join-time adoption was still in flight at the takeover).
 func (c *controller) adoptStragglers(wg *sync.WaitGroup, fields dlog.Context) {
 	c.mu.Lock()
 	var stragglers []ids.WorkspaceID
-	midAdoption := 0
+	midAdoption := map[ids.WorkspaceID]*adoptionRun{}
 	if c.owned == nil {
 		c.owned = map[ids.WorkspaceID]bool{}
 	}
@@ -1783,23 +1801,37 @@ func (c *controller) adoptStragglers(wg *sync.WaitGroup, fields dlog.Context) {
 			continue
 		}
 		c.owned[ws] = true
-		if c.adopting[ws] {
-			midAdoption++
+		// EVERY JOINING WORKSPACE IS ARMED: armSessions sets its entry and
+		// its joining mark together.
+		e, armed := c.rendezvous[ws]
+		if !armed {
+			c.unlock()
+			panic(fmt.Sprintf("rollout: joining workspace %s has no armed rendezvous", ws))
+		}
+		if e.adopting {
+			midAdoption[ws] = e.run
 			continue
 		}
 		stragglers = append(stragglers, ws)
 	}
 	c.unlock()
-	if midAdoption > 0 {
-		c.log.Info(opAdopt, "workspaces still mid-adoption at the takeover are owned from now; their own adoptions finish them",
-			dlog.Merge(fields, dlog.Context{"workspaces": midAdoption}))
-	}
-	if len(stragglers) == 0 {
-		return
-	}
 	lifetime := c.deps.Lifetime
 	if lifetime == nil {
 		lifetime = context.Background()
+	}
+	if len(midAdoption) > 0 {
+		c.log.Info(opAdopt, "workspaces still mid-adoption at the takeover are owned from now; their own adoptions finish them",
+			dlog.Merge(fields, dlog.Context{"workspaces": len(midAdoption)}))
+	}
+	for ws, run := range midAdoption {
+		wg.Add(1)
+		inflight.Go(func() {
+			defer wg.Done()
+			c.watchMidAdoption(lifetime, ws, run, fields)
+		})
+	}
+	if len(stragglers) == 0 {
+		return
 	}
 	c.log.Info(opAdopt, "adopting the workspaces whose handover never finished",
 		dlog.Merge(fields, dlog.Context{"workspaces": len(stragglers)}))
@@ -1811,18 +1843,51 @@ func (c *controller) adoptStragglers(wg *sync.WaitGroup, fields dlog.Context) {
 				wsFields := dlog.Merge(fields, dlog.Context{"workspace": string(ws)})
 				c.log.Error(opAdopt, "a workspace whose handover never finished could not have its session adopted; it is served without one",
 					dlog.WithCause(wsFields, err))
-				// ITS MERGES ARE STILL THIS DAEMON'S: the workspace is owned
-				// and served here, and no adoption of it is coming to hand
-				// them, so the failed adoption hands them itself. Left
-				// unhanded, the takeover's queue review would never take
-				// them up either (adoptionHandsMerges).
-				if !c.hasHandedMerges(ws) {
-					if err := c.handMerges(lifetime, ws, wsFields); err != nil {
-						c.log.Error(opAdopt, "the straggler's merges could not be taken; they wait for the next boot or handover", dlog.WithCause(wsFields, err))
-					}
-				}
+				c.handStragglerMerges(lifetime, ws, wsFields)
 			}
 		})
+	}
+}
+
+// watchMidAdoption waits for RUN, the adoption of WS that was in flight when
+// the takeover made WS owned, to end, and hands WS's merges if that run did
+// not. A lifetime that ends first ends the watch: the daemon is stopping, and
+// the next boot takes the merges up.
+func (c *controller) watchMidAdoption(lifetime context.Context, ws ids.WorkspaceID, run *adoptionRun, fields dlog.Context) {
+	wsFields := dlog.Merge(fields, dlog.Context{"workspace": string(ws)})
+	select {
+	case <-run.ended:
+	case <-lifetime.Done():
+		c.log.Debug(opAdopt, "the daemon's lifetime ended while the takeover watched a workspace's adoption", wsFields)
+		return
+	}
+	if c.hasHandedMerges(ws) {
+		c.log.Debug(opAdopt, "the adoption in flight at the takeover has ended with the workspace's merges handed", wsFields)
+		return
+	}
+	// RUN.FAILED IS WRITTEN BEFORE DONE CLOSES, and ended closes after it.
+	errFields := wsFields
+	if run.failed != nil {
+		errFields = dlog.WithCause(wsFields, run.failed)
+	}
+	c.log.Error(opAdopt, "a workspace mid-adoption at the takeover could not have its session adopted; it is served without one, and its merges are taken here",
+		errFields)
+	c.handStragglerMerges(lifetime, ws, wsFields)
+}
+
+// handStragglerMerges hands the merges of WS, a workspace the takeover made
+// owned whose adoption failed, unless an adoption here already handed them.
+//
+// ITS MERGES ARE STILL THIS DAEMON'S: the workspace is owned and served here,
+// and no adoption of it is coming to hand them, so the failed adoption's end
+// hands them itself. Left unhanded, the takeover's queue review would never
+// take them up either (adoptionHandsMerges).
+func (c *controller) handStragglerMerges(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) {
+	if c.hasHandedMerges(ws) {
+		return
+	}
+	if err := c.handMerges(ctx, ws, fields); err != nil {
+		c.log.Error(opAdopt, "the straggler's merges could not be taken; they wait for the next boot or handover", dlog.WithCause(fields, err))
 	}
 }
 
