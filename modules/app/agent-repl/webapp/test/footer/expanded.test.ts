@@ -1291,7 +1291,7 @@ describe("the children panel's columns", () => {
     [...el.children].map((c) => c.getAttribute("data-column") ?? c.classList[0] ?? "");
 
   /** A drawn children panel, its header and its first row. */
-  function drawn(rows = [CHILD_ROW]) {
+  function drawn(rows: Array<Omit<typeof CHILD_ROW, "tokens" | "model"> & { tokens?: { text: string }; model?: { name: string } }> = [CHILD_ROW]) {
     const { panel } = drawPanel("children", { children: rows });
     const header = panel.querySelector<HTMLElement>(".footer-panel-header");
     const row = panel.querySelector<HTMLElement>(".footer-child-row");
