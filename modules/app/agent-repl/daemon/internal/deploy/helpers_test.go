@@ -827,6 +827,7 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 	h.report(t, buildreport.ServiceTests, 104, hashOf(t, theFresh.tests))
 	h.report(t, buildreport.ServicePersistentWifi, 105, hashOf(t, theFresh.wifiService))
 	h.report(t, buildreport.ServiceWatcher, 106, hashOf(t, theFresh.watcherService))
+	h.report(t, buildreport.ServiceLogin, 107, hashOf(t, theFresh.loginService))
 	d, err := New(Deps{
 		Live:        live,
 		StagingRoot: filepath.Join(t.TempDir(), "staging"),

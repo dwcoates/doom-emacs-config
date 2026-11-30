@@ -45,7 +45,7 @@ const (
 	// ServicePersistentWifi is the persistent-wifi service.
 	ServicePersistentWifi = "persistent-wifi service"
 	// ServiceWatcher is the Watcher service.
-	ServiceWatcher  = "Watcher service"
+	ServiceWatcher = "Watcher service"
 	// ServiceLogin is the Login service.
 	ServiceLogin    = "login service"
 	ServiceLauncher = "launcher"

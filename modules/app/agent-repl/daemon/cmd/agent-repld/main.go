@@ -249,6 +249,7 @@ const defaultWifiSocket = "~/.cache/agent-repl/sock/persistent-wifi.sock"
 // nor the environment (watcherrpc.EnvSocket) names one: the service's own
 // default.
 const defaultWatcherSocket = "~/.cache/agent-repl/sock/watcher.sock"
+
 // defaultLoginSocket is the Login service's socket when neither the flag nor
 // the environment (loginrpc.EnvSocket) names one: the service's own default.
 const defaultLoginSocket = "~/.cache/agent-repl/sock/login.sock"
