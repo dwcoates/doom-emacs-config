@@ -1,12 +1,12 @@
 // endpoint_change_workspace_links.proto — ChangeWorkspaceLinks: store, relabel
-// or remove one of a workspace's links, choose which of them the topbar's
-// link menu shows, or clear them all. AGENT API section.
+// or remove one of a workspace's links, relabel several at once, choose which
+// of them the topbar's link menu shows, or clear them all. AGENT API section.
 //
 // THE LINKS ARE THE TOPBAR NAME'S MENU. While the menu shows any link, the
-// workspace's name beneath the topbar's summary is drawn underlined. While it
-// shows one link, a click on the name opens it; while it shows several, the
-// click drops a menu of their labels, most recently set first, and a pick
-// opens that link the way every outward link opens: OpenExternal, in the
+// workspace's name beneath the topbar's summary is drawn underlined, and a
+// click on the name drops a menu of their labels (a pull request's row reads
+// its GitHub title), owned links first, however many it shows; a pick opens
+// that link the way every outward link opens: OpenExternal, in the
 // Chrome profile of the account the workspace's session spends as.
 //
 // OWNED OR A REFERENCE. Every link says whether the workspace's work made
@@ -17,6 +17,15 @@
 // THE AGENT KEEPS THEM CURRENT. An agent stores, without asking anyone, every
 // link supplied in its conversation that bears on the workspace's task (a pull
 // request, a ticket, a design doc, a dashboard), each under a short label.
+//
+// EVERY LABEL SAYS WHICH LINK IT IS. A label is brief but specific to what the
+// link is of ("Discussing determinism of Game Review"), never generic ("Slack
+// thread"), and no two of a workspace's links carry the same label
+// (`duplicate_label`). When a new link would read like one already held, the
+// older ones are relabeled with it (the relabel arm) so every row stays
+// distinguishable. A web link a settled response names is stored by the
+// daemon as a reference, titled by a headless model call that may retitle the
+// workspace's other links in the same write for the same reason.
 //
 // DURABLE: the daemon records the links on the workspace, so they stand across
 // a daemon restart, and every change republishes the workspace's topbar.
@@ -46,6 +55,8 @@ message ChangeWorkspaceLinksRequest {
     // Remove every stored link. Clearing a workspace that has none is no
     // change and succeeds.
     ChangeWorkspaceLinksClear clear = 5;
+    // Relabel several stored links at once.
+    ChangeWorkspaceLinksRelabel relabel = 6;
   }
 }
 
@@ -102,6 +113,26 @@ message ChangeWorkspaceLinksShow {
 // Remove every stored link. DELIBERATELY EMPTY: the arm is the request.
 message ChangeWorkspaceLinksClear {}
 
+// Give several stored links new labels in one write, so labels that must
+// change together to stay distinguishable never read alike in between. Each
+// link keeps its ownership, its placement in the menu and its recency. A url
+// the workspace does not hold is refused (`unknown_link`), a label that is not
+// two to eight words in one sentence `invalid_label`, and a label another link
+// carries `duplicate_label`; nothing is relabeled on any refusal.
+message ChangeWorkspaceLinksRelabel {
+  // The links and their new labels. At least one, each url once, none blank,
+  // or the request is malformed (Connect InvalidArgument).
+  repeated ChangeWorkspaceLinksRelabeling labels = 1;
+}
+
+// One link's new label.
+message ChangeWorkspaceLinksRelabeling {
+  // The stored link's url, exactly as it was set.
+  string url = 1;
+  // What the menu draws for it from now on.
+  string label = 2;
+}
+
 // THE ARM IS THE OUTCOME.
 message ChangeWorkspaceLinksResponse {
   oneof result {
@@ -154,6 +185,9 @@ message ChangeWorkspaceLinksError {
     // A show left an owned link unshown while it showed a reference, and the
     // workspace's owned links alone fit the menu.
     ChangeWorkspaceLinksOwnedLinkUnshown owned_link_unshown = 12;
+    // A set or a relabel gave a link the label another of the workspace's
+    // links carries, compared without regard to case.
+    ChangeWorkspaceLinksDuplicateLabel duplicate_label = 13;
   }
 }
 
@@ -261,4 +295,15 @@ message ChangeWorkspaceLinksOwnedLinkUnshown {
   // A reference the show named, the first of them in the show's order,
   // exactly as it was stored.
   string reference_url = 2;
+}
+
+// The label is already another link's. Nothing was written: the agent
+// relabels the two so each says which link it is.
+message ChangeWorkspaceLinksDuplicateLabel {
+  // The url the request labeled.
+  string url = 1;
+  // The label it named.
+  string label = 2;
+  // The link already carrying that label.
+  string other_url = 3;
 }
