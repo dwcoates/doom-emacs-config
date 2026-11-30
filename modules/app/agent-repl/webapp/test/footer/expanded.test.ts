@@ -1367,6 +1367,21 @@ describe("the children panel's columns", () => {
     expect(cascadedValue(label, "color")).toBe("var(--blocked)");
   });
 
+  it("draws a status of the wire's none tone muted grey, as a cold gate arrives", () => {
+    // Arrange
+    uninstall = installStylesheet();
+    const { panel, row } = drawn([{ ...CHILD_ROW, status: { text: "cold", tone: "none" } }]);
+    document.body.append(panel);
+    // Act
+    const state = row.querySelector<HTMLElement>(".footer-row-state") as HTMLElement;
+    // Assert
+    expect([state.textContent, state.classList.contains("tone-none"), cascadedValue(state, "color")]).toEqual([
+      "cold",
+      true,
+      "var(--muted)",
+    ]);
+  });
+
   it("leads the main cell with the glyph then the name", () => {
     // Arrange / Act
     const { row } = drawn();

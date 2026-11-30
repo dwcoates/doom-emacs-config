@@ -394,19 +394,61 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 		return footer.OpenChild{}, false
 	}
 	figures := t.figures[child.ID]
-	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, m), Tone: m.Tone,
+	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, m), Tone: footerTone(m),
 		ShortSummary: t.summaries[child.ID].Short, Activity: t.activities[child.ID], WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
 		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
 		OpenedAt: child.CreatedAt}, true
 }
 
 // statusWordLocked is the word WS's footer row draws: its merge step's word
-// while its merge is in line or in flight, else its arm's.
+// while its merge is in line or in flight, else its arm's, each as ONE word
+// (oneWord).
 func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
 	if step, ok := t.steps[ws]; ok {
-		return mergestepword.Of(step)
+		return oneWord(mergestepword.Of(step))
 	}
-	return strings.ReplaceAll(m.Arm, "_", " ")
+	return oneWord(strings.ReplaceAll(m.Arm, "_", " "))
+}
+
+// oneWords are the footer row's one-word status words (owner request,
+// 2026-11-30), for every arm or merge step whose own word is more than one.
+var oneWords = map[string]string{
+	"turn died":           "died",
+	"start failed":        "failed",
+	"vendor blocked":      "blocked",
+	"vendor fault":        "vendor",
+	"network fault":       "network",
+	"api retrying":        "retrying",
+	"daemon impaired":     "impaired",
+	"vendor silent":       "silent",
+	"turn failed":         "failed",
+	"idle async":          "detached",
+	"merge queued":        "queued",
+	"merge failed":        "failed",
+	"cold gate":           "cold",
+	"pre-deploy":          "predeploy",
+	"post-deploy":         "postdeploy",
+	"resolving conflicts": "conflicts",
+	"fixing tests":        "fixing",
+}
+
+// oneWord is WORD as the footer's child row draws it: one word.
+func oneWord(word string) string {
+	if one, ok := oneWords[word]; ok {
+		return one
+	}
+	return word
+}
+
+// footerTone is M's color as the footer's child row draws its status word: the
+// arm's canonical color, except a cold gate, which reads grey (owner request,
+// 2026-11-30) where the roster's own color for it is green. "none" is the
+// wire's grey, which the webapp draws muted.
+func footerTone(m sidebar.Mark) string {
+	if m.Arm == "cold_gate" {
+		return "none"
+	}
+	return m.Tone
 }
 
 // bubbleLocked is CHILD's bubble as it stands.
