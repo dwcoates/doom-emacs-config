@@ -2239,6 +2239,9 @@ type fakeFeed struct {
 	// by the prompt's row id, a NUL, and the entry's label: what EntryTarget
 	// answers.
 	entryTargets map[string]string
+	// branches is the words ResponseBranches answers for each response row,
+	// keyed by row id; a missing row has none.
+	branches map[string]string
 	// nodes is each response row's tree nodes, keyed by row id, a NUL, and
 	// the node's label: what ResponseNode answers.
 	nodes map[string]bool
@@ -2456,6 +2459,11 @@ func (f *fakeFeed) EntryTarget(_ ids.WorkspaceID, id *frontendv1.FeedId, label s
 		return nil, false
 	}
 	return &frontendv1.FeedId{Value: target}, true
+}
+
+func (f *fakeFeed) ResponseBranches(_ ids.WorkspaceID, id *frontendv1.FeedId, _ []string) (string, bool) {
+	words, ok := f.branches[id.GetValue()]
+	return words, ok
 }
 
 func (f *fakeFeed) ResponseNode(_ ids.WorkspaceID, id *frontendv1.FeedId, label string) bool {

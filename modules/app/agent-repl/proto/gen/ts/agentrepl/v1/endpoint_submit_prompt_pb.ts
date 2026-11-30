@@ -38,7 +38,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_submit_prompt.proto.
  */
 export const file_agentrepl_v1_endpoint_submit_prompt: GenFile = /*@__PURE__*/
-  fileDesc("CilhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3VibWl0X3Byb21wdC5wcm90bxIMYWdlbnRyZXBsLnYxIrAEChNTdWJtaXRQcm9tcHRSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgFIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSJwoEc2FpZBgBIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkSJgoEZmVlZBgDIAEoCzITLmZyb250ZW5kLnYxLkZlZWRJZEgAiAEBEi0KBm9yaWdpbhgEIAEoDjIdLmNvbnZlcnNhdGlvbi52MS5Qcm9tcHRPcmlnaW4SOQoIZGVsaXZlcnkYByABKA4yIi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0RGVsaXZlcnlIAYgBARIhChRzdWJtaXR0ZWRfYXRfdW5peF9tcxgIIAEoA0gCiAEBEjAKB3NlbnRfYnkYCSABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAOIAQESDwoHYXNfdXNlchgKIAEoCBJCCg1zbGFja19mb3J3YXJkGAsgASgLMiYuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdFNsYWNrRm9yd2FyZEgEiAEBQgcKBV9mZWVkQgsKCV9kZWxpdmVyeUIXChVfc3VibWl0dGVkX2F0X3VuaXhfbXNCCgoIX3NlbnRfYnlCEAoOX3NsYWNrX2ZvcndhcmRKBAgGEAdSGXJlZmVyZW5jZV9yZXNwb25zZV9mZWVkaWQiLgoYU3VibWl0UHJvbXB0U2xhY2tGb3J3YXJkEhIKCnRocmVhZF91cmwYASABKAkiiAEKFFN1Ym1pdFByb21wdFJlc3BvbnNlEjQKB3N1Y2Nlc3MYASABKAsyIS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0U3VjY2Vzc0gAEjAKBWVycm9yGAIgASgLMh8uYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEVycm9ySABCCAoGcmVzdWx0IvcDChNTdWJtaXRQcm9tcHRTdWNjZXNzEi4KBHR1cm4YASABKAsyHi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0VHVybkgAEj8KDWNvbW1hbmRfcGFuZWwYAiABKAsyJi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Q29tbWFuZFBhbmVsSAASQwoPY29tbWFuZF9yZWZ1c2VkGAMgASgLMiguYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdENvbW1hbmRSZWZ1c2VkSAASPwoNY29tbWFuZF9hY3RlZBgEIAEoCzImLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRDb21tYW5kQWN0ZWRIABI9Cgxhc2tfYW5zd2VyZWQYBSABKAsyJS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0QXNrQW5zd2VyZWRIABJHChFyZXNwb25zZV9yZXZpc2luZxgGIAEoCzIqLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRSZXNwb25zZVJldmlzaW5nSAASPwoNcXVlc3Rpb25fc2VudBgIIAEoCzImLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRRdWVzdGlvblNlbnRIAEIJCgdvdXRjb21lSgQIBxAIUg9xdWVzdGlvbl9mb3JrZWQiTwoYU3VibWl0UHJvbXB0UXVlc3Rpb25TZW50EiAKA3JvdxgBIAEoCzITLmZyb250ZW5kLnYxLkZlZWRJZBIRCglyZWNpcGllbnQYAiABKAkiQAocU3VibWl0UHJvbXB0UmVzcG9uc2VSZXZpc2luZxIgCgNyb3cYASABKAsyEy5mcm9udGVuZC52MS5GZWVkSWQiGQoXU3VibWl0UHJvbXB0QXNrQW5zd2VyZWQiGgoYU3VibWl0UHJvbXB0Q29tbWFuZEFjdGVkIi0KGlN1Ym1pdFByb21wdENvbW1hbmRSZWZ1c2VkEg8KB2NvbW1hbmQYASABKAkiOQoQU3VibWl0UHJvbXB0VHVybhIlCgR0dXJuGAEgASgLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZCK5AgoYU3VibWl0UHJvbXB0Q29tbWFuZFBhbmVsEi4KBnN0YXR1cxgBIAEoCzIcLmZyb250ZW5kLnYxLlN0YXR1c1BhbmVsVmlld0gAEiwKBXRvZG9zGAQgASgLMhsuZnJvbnRlbmQudjEuVG9kb3NQYW5lbFZpZXdIABIuCgZhZ2VudHMYBSABKAsyHC5mcm9udGVuZC52MS5BZ2VudHNQYW5lbFZpZXdIABIoCgNtY3AYBiABKAsyGS5mcm9udGVuZC52MS5NY3BQYW5lbFZpZXdIABIwCgdjb250ZXh0GAcgASgLMh0uZnJvbnRlbmQudjEuQ29udGV4dFBhbmVsVmlld0gAEioKBGhlbHAYCCABKAsyGi5mcm9udGVuZC52MS5IZWxwUGFuZWxWaWV3SABCBwoFcGFuZWwijAsKEVN1Ym1pdFByb21wdEVycm9yEjsKB21lcmdpbmcYASABKAsyKC5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0UmVmdXNlZE1lcmdpbmdIABJHChF1bmtub3duX3dvcmtzcGFjZRgCIAEoCzIqLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRVbmtub3duV29ya3NwYWNlSAASUAoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgDIAEoCzIuLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkcKEXRyYW5zZmVycmluZ19hd2F5GAQgASgLMiouYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdFRyYW5zZmVycmluZ0F3YXlIABJCCg9ub3RfeWV0X2Fkb3B0ZWQYBSABKAsyJy5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Tm90WWV0QWRvcHRlZEgAEk0KFWZlZWRfbm90X2luX3dvcmtzcGFjZRgGIAEoCzIsLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRGZWVkTm90SW5Xb3Jrc3BhY2VIABJFChBmZWVkX3VuZGVjb2RhYmxlGAcgASgLMikuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEZlZWRVbmRlY29kYWJsZUgAEjkKCm5vX3Nlc3Npb24YCSABKAsyIy5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Tm9TZXNzaW9uSAASTQoUZHVwbGljYXRlX3N1Ym1pc3Npb24YCiABKAsyLS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0RHVwbGljYXRlU3VibWlzc2lvbkgAEkEKDmJ1YmJsZV9yZWZ1c2VkGAsgASgLMicuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEJ1YmJsZVJlZnVzZWRIABI3Cgljb2xkX2dhdGUYDCABKAsyIi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Q29sZEdhdGVIABJLChRtb2RlbF9ub3RfaW5fY2F0YWxvZxgNIAEoCzIrLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRNb2RlbE5vdEluQ2F0YWxvZ0gAEj8KDW1vZGVsX3JlZnVzZWQYDiABKAsyJi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0TW9kZWxSZWZ1c2VkSAASRAoQYXNrX25vdF9zdGFuZGluZxgPIAEoCzIoLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRBc2tOb3RTdGFuZGluZ0gAEkYKEWFza19zZXNzaW9uX2VuZGVkGBQgASgLMikuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEFza1Nlc3Npb25FbmRlZEgAElMKGHNsYXNoX2NvbW1hbmRfZnJvbV9hZ2VudBgQIAEoCzIvLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRTbGFzaENvbW1hbmRGcm9tQWdlbnRIABJBCg51bmtub3duX3NlbmRlchgRIAEoCzInLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRVbmtub3duU2VuZGVySAASWwocdGhyZWFkX2F3YWl0aW5nX2ZpcnN0X2Fuc3dlchgSIAEoCzIzLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRUaHJlYWRBd2FpdGluZ0ZpcnN0QW5zd2VySAASQgoPZmFuX291dF9yZWZ1c2VkGBMgASgLMicuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEZhbk91dFJlZnVzZWRIAEIICgZyZWFzb25KBAgIEAlSEXR1cm5fYWxyZWFkeV9vcGVuIlAKGVN1Ym1pdFByb21wdEZhbk91dFJlZnVzZWQSCwoDY2FwGAEgASgNEhYKDndpbmRvd19taW51dGVzGAIgASgNEg4KBmRldGFpbBgDIAEoCSJIChlTdWJtaXRQcm9tcHRVbmtub3duU2VuZGVyEisKB3NlbnRfYnkYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIjQKIVN1Ym1pdFByb21wdFNsYXNoQ29tbWFuZEZyb21BZ2VudBIPCgdjb21tYW5kGAEgASgJIicKJVN1Ym1pdFByb21wdFRocmVhZEF3YWl0aW5nRmlyc3RBbnN3ZXIiHAoaU3VibWl0UHJvbXB0QXNrTm90U3RhbmRpbmciHQobU3VibWl0UHJvbXB0QXNrU2Vzc2lvbkVuZGVkIi8KHVN1Ym1pdFByb21wdE1vZGVsTm90SW5DYXRhbG9nEg4KBmRldGFpbBgBIAEoCSIqChhTdWJtaXRQcm9tcHRNb2RlbFJlZnVzZWQSDgoGZGV0YWlsGAEgASgJIiYKFFN1Ym1pdFByb21wdENvbGRHYXRlEg4KBmRldGFpbBgBIAEoCSK/AQoZU3VibWl0UHJvbXB0QnViYmxlUmVmdXNlZBIOCgZkZXRhaWwYASABKAkSSQoPbm90X2RlbGl2ZXJhYmxlGAIgASgLMi4uYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEJ1YmJsZU5vdERlbGl2ZXJhYmxlSAASPwoKYWdlbnRfYnVzeRgDIAEoCzIpLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRCdWJibGVBZ2VudEJ1c3lIAEIGCgRraW5kIiIKIFN1Ym1pdFByb21wdEJ1YmJsZU5vdERlbGl2ZXJhYmxlIh0KG1N1Ym1pdFByb21wdEJ1YmJsZUFnZW50QnVzeSIhCh9TdWJtaXRQcm9tcHREdXBsaWNhdGVTdWJtaXNzaW9uIhwKGlN1Ym1pdFByb21wdFJlZnVzZWRNZXJnaW5nIh4KHFN1Ym1pdFByb21wdFVua25vd25Xb3Jrc3BhY2UiOAogU3VibWl0UHJvbXB0V29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIi8KHFN1Ym1pdFByb21wdFRyYW5zZmVycmluZ0F3YXkSDwoHYWRkcmVzcxgBIAEoCSI9ChlTdWJtaXRQcm9tcHROb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzcyIgCh5TdWJtaXRQcm9tcHRGZWVkTm90SW5Xb3Jrc3BhY2UiHQobU3VibWl0UHJvbXB0RmVlZFVuZGVjb2RhYmxlIicKFVN1Ym1pdFByb21wdE5vU2Vzc2lvbhIOCgZkZXRhaWwYASABKAkqgwEKFFN1Ym1pdFByb21wdERlbGl2ZXJ5EiYKIlNVQk1JVF9QUk9NUFRfREVMSVZFUllfVU5TUEVDSUZJRUQQABIjCh9TVUJNSVRfUFJPTVBUX0RFTElWRVJZX0RFRkVSUkVEEAESHgoaU1VCTUlUX1BST01QVF9ERUxJVkVSWV9OT1cQAkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_conversation_v1_turn, file_conversation_v1_user, file_conversation_v1_prompt_origin, file_workspace_v1_workspace, file_frontend_v1_status_panel, file_frontend_v1_todos_panel, file_frontend_v1_agents_panel, file_frontend_v1_mcp_panel, file_frontend_v1_context_panel, file_frontend_v1_help_panel, file_frontend_v1_feed]);
+  fileDesc("CilhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3VibWl0X3Byb21wdC5wcm90bxIMYWdlbnRyZXBsLnYxIrAEChNTdWJtaXRQcm9tcHRSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgFIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSJwoEc2FpZBgBIAEoCzIZLmNvbnZlcnNhdGlvbi52MS5Vc2VyU2FpZBIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkSJgoEZmVlZBgDIAEoCzITLmZyb250ZW5kLnYxLkZlZWRJZEgAiAEBEi0KBm9yaWdpbhgEIAEoDjIdLmNvbnZlcnNhdGlvbi52MS5Qcm9tcHRPcmlnaW4SOQoIZGVsaXZlcnkYByABKA4yIi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0RGVsaXZlcnlIAYgBARIhChRzdWJtaXR0ZWRfYXRfdW5peF9tcxgIIAEoA0gCiAEBEjAKB3NlbnRfYnkYCSABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAOIAQESDwoHYXNfdXNlchgKIAEoCBJCCg1zbGFja19mb3J3YXJkGAsgASgLMiYuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdFNsYWNrRm9yd2FyZEgEiAEBQgcKBV9mZWVkQgsKCV9kZWxpdmVyeUIXChVfc3VibWl0dGVkX2F0X3VuaXhfbXNCCgoIX3NlbnRfYnlCEAoOX3NsYWNrX2ZvcndhcmRKBAgGEAdSGXJlZmVyZW5jZV9yZXNwb25zZV9mZWVkaWQiLgoYU3VibWl0UHJvbXB0U2xhY2tGb3J3YXJkEhIKCnRocmVhZF91cmwYASABKAkiiAEKFFN1Ym1pdFByb21wdFJlc3BvbnNlEjQKB3N1Y2Nlc3MYASABKAsyIS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0U3VjY2Vzc0gAEjAKBWVycm9yGAIgASgLMh8uYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEVycm9ySABCCAoGcmVzdWx0IvcDChNTdWJtaXRQcm9tcHRTdWNjZXNzEi4KBHR1cm4YASABKAsyHi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0VHVybkgAEj8KDWNvbW1hbmRfcGFuZWwYAiABKAsyJi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Q29tbWFuZFBhbmVsSAASQwoPY29tbWFuZF9yZWZ1c2VkGAMgASgLMiguYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdENvbW1hbmRSZWZ1c2VkSAASPwoNY29tbWFuZF9hY3RlZBgEIAEoCzImLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRDb21tYW5kQWN0ZWRIABI9Cgxhc2tfYW5zd2VyZWQYBSABKAsyJS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0QXNrQW5zd2VyZWRIABJHChFyZXNwb25zZV9yZXZpc2luZxgGIAEoCzIqLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRSZXNwb25zZVJldmlzaW5nSAASPwoNcXVlc3Rpb25fc2VudBgIIAEoCzImLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRRdWVzdGlvblNlbnRIAEIJCgdvdXRjb21lSgQIBxAIUg9xdWVzdGlvbl9mb3JrZWQiTwoYU3VibWl0UHJvbXB0UXVlc3Rpb25TZW50EiAKA3JvdxgBIAEoCzITLmZyb250ZW5kLnYxLkZlZWRJZBIRCglyZWNpcGllbnQYAiABKAkiQAocU3VibWl0UHJvbXB0UmVzcG9uc2VSZXZpc2luZxIgCgNyb3cYASABKAsyEy5mcm9udGVuZC52MS5GZWVkSWQiGQoXU3VibWl0UHJvbXB0QXNrQW5zd2VyZWQiGgoYU3VibWl0UHJvbXB0Q29tbWFuZEFjdGVkIi0KGlN1Ym1pdFByb21wdENvbW1hbmRSZWZ1c2VkEg8KB2NvbW1hbmQYASABKAkiOQoQU3VibWl0UHJvbXB0VHVybhIlCgR0dXJuGAEgASgLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZCK5AgoYU3VibWl0UHJvbXB0Q29tbWFuZFBhbmVsEi4KBnN0YXR1cxgBIAEoCzIcLmZyb250ZW5kLnYxLlN0YXR1c1BhbmVsVmlld0gAEiwKBXRvZG9zGAQgASgLMhsuZnJvbnRlbmQudjEuVG9kb3NQYW5lbFZpZXdIABIuCgZhZ2VudHMYBSABKAsyHC5mcm9udGVuZC52MS5BZ2VudHNQYW5lbFZpZXdIABIoCgNtY3AYBiABKAsyGS5mcm9udGVuZC52MS5NY3BQYW5lbFZpZXdIABIwCgdjb250ZXh0GAcgASgLMh0uZnJvbnRlbmQudjEuQ29udGV4dFBhbmVsVmlld0gAEioKBGhlbHAYCCABKAsyGi5mcm9udGVuZC52MS5IZWxwUGFuZWxWaWV3SABCBwoFcGFuZWwi4AsKEVN1Ym1pdFByb21wdEVycm9yEjsKB21lcmdpbmcYASABKAsyKC5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0UmVmdXNlZE1lcmdpbmdIABJHChF1bmtub3duX3dvcmtzcGFjZRgCIAEoCzIqLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRVbmtub3duV29ya3NwYWNlSAASUAoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgDIAEoCzIuLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkcKEXRyYW5zZmVycmluZ19hd2F5GAQgASgLMiouYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdFRyYW5zZmVycmluZ0F3YXlIABJCCg9ub3RfeWV0X2Fkb3B0ZWQYBSABKAsyJy5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Tm90WWV0QWRvcHRlZEgAEk0KFWZlZWRfbm90X2luX3dvcmtzcGFjZRgGIAEoCzIsLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRGZWVkTm90SW5Xb3Jrc3BhY2VIABJFChBmZWVkX3VuZGVjb2RhYmxlGAcgASgLMikuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEZlZWRVbmRlY29kYWJsZUgAEjkKCm5vX3Nlc3Npb24YCSABKAsyIy5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Tm9TZXNzaW9uSAASTQoUZHVwbGljYXRlX3N1Ym1pc3Npb24YCiABKAsyLS5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0RHVwbGljYXRlU3VibWlzc2lvbkgAEkEKDmJ1YmJsZV9yZWZ1c2VkGAsgASgLMicuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEJ1YmJsZVJlZnVzZWRIABI3Cgljb2xkX2dhdGUYDCABKAsyIi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0Q29sZEdhdGVIABJLChRtb2RlbF9ub3RfaW5fY2F0YWxvZxgNIAEoCzIrLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRNb2RlbE5vdEluQ2F0YWxvZ0gAEj8KDW1vZGVsX3JlZnVzZWQYDiABKAsyJi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0TW9kZWxSZWZ1c2VkSAASRAoQYXNrX25vdF9zdGFuZGluZxgPIAEoCzIoLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRBc2tOb3RTdGFuZGluZ0gAEkYKEWFza19zZXNzaW9uX2VuZGVkGBQgASgLMikuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEFza1Nlc3Npb25FbmRlZEgAElMKGHNsYXNoX2NvbW1hbmRfZnJvbV9hZ2VudBgQIAEoCzIvLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRTbGFzaENvbW1hbmRGcm9tQWdlbnRIABJBCg51bmtub3duX3NlbmRlchgRIAEoCzInLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRVbmtub3duU2VuZGVySAASWwocdGhyZWFkX2F3YWl0aW5nX2ZpcnN0X2Fuc3dlchgSIAEoCzIzLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRUaHJlYWRBd2FpdGluZ0ZpcnN0QW5zd2VySAASQgoPZmFuX291dF9yZWZ1c2VkGBMgASgLMicuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEZhbk91dFJlZnVzZWRIABJSChd1cGRhdGVfcmVzcG9uc2VfcmVmdXNlZBgVIAEoCzIvLmFnZW50cmVwbC52MS5TdWJtaXRQcm9tcHRVcGRhdGVSZXNwb25zZVJlZnVzZWRIAEIICgZyZWFzb25KBAgIEAlSEXR1cm5fYWxyZWFkeV9vcGVuIlAKGVN1Ym1pdFByb21wdEZhbk91dFJlZnVzZWQSCwoDY2FwGAEgASgNEhYKDndpbmRvd19taW51dGVzGAIgASgNEg4KBmRldGFpbBgDIAEoCSJIChlTdWJtaXRQcm9tcHRVbmtub3duU2VuZGVyEisKB3NlbnRfYnkYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIjQKIVN1Ym1pdFByb21wdFNsYXNoQ29tbWFuZEZyb21BZ2VudBIPCgdjb21tYW5kGAEgASgJIicKJVN1Ym1pdFByb21wdFRocmVhZEF3YWl0aW5nRmlyc3RBbnN3ZXIiHAoaU3VibWl0UHJvbXB0QXNrTm90U3RhbmRpbmciMwohU3VibWl0UHJvbXB0VXBkYXRlUmVzcG9uc2VSZWZ1c2VkEg4KBmRldGFpbBgBIAEoCSIdChtTdWJtaXRQcm9tcHRBc2tTZXNzaW9uRW5kZWQiLwodU3VibWl0UHJvbXB0TW9kZWxOb3RJbkNhdGFsb2cSDgoGZGV0YWlsGAEgASgJIioKGFN1Ym1pdFByb21wdE1vZGVsUmVmdXNlZBIOCgZkZXRhaWwYASABKAkiJgoUU3VibWl0UHJvbXB0Q29sZEdhdGUSDgoGZGV0YWlsGAEgASgJIr8BChlTdWJtaXRQcm9tcHRCdWJibGVSZWZ1c2VkEg4KBmRldGFpbBgBIAEoCRJJCg9ub3RfZGVsaXZlcmFibGUYAiABKAsyLi5hZ2VudHJlcGwudjEuU3VibWl0UHJvbXB0QnViYmxlTm90RGVsaXZlcmFibGVIABI/CgphZ2VudF9idXN5GAMgASgLMikuYWdlbnRyZXBsLnYxLlN1Ym1pdFByb21wdEJ1YmJsZUFnZW50QnVzeUgAQgYKBGtpbmQiIgogU3VibWl0UHJvbXB0QnViYmxlTm90RGVsaXZlcmFibGUiHQobU3VibWl0UHJvbXB0QnViYmxlQWdlbnRCdXN5IiEKH1N1Ym1pdFByb21wdER1cGxpY2F0ZVN1Ym1pc3Npb24iHAoaU3VibWl0UHJvbXB0UmVmdXNlZE1lcmdpbmciHgocU3VibWl0UHJvbXB0VW5rbm93bldvcmtzcGFjZSI4CiBTdWJtaXRQcm9tcHRXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiLwocU3VibWl0UHJvbXB0VHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIj0KGVN1Ym1pdFByb21wdE5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzIiAKHlN1Ym1pdFByb21wdEZlZWROb3RJbldvcmtzcGFjZSIdChtTdWJtaXRQcm9tcHRGZWVkVW5kZWNvZGFibGUiJwoVU3VibWl0UHJvbXB0Tm9TZXNzaW9uEg4KBmRldGFpbBgBIAEoCSqvAQoUU3VibWl0UHJvbXB0RGVsaXZlcnkSJgoiU1VCTUlUX1BST01QVF9ERUxJVkVSWV9VTlNQRUNJRklFRBAAEiMKH1NVQk1JVF9QUk9NUFRfREVMSVZFUllfREVGRVJSRUQQARIeChpTVUJNSVRfUFJPTVBUX0RFTElWRVJZX05PVxACEioKJlNVQk1JVF9QUk9NUFRfREVMSVZFUllfVVBEQVRFX1JFU1BPTlNFEANCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_conversation_v1_turn, file_conversation_v1_user, file_conversation_v1_prompt_origin, file_workspace_v1_workspace, file_frontend_v1_status_panel, file_frontend_v1_todos_panel, file_frontend_v1_agents_panel, file_frontend_v1_mcp_panel, file_frontend_v1_context_panel, file_frontend_v1_help_panel, file_frontend_v1_feed]);
 
 /**
  * What the user typed, submitted whole.
@@ -752,6 +752,16 @@ export type SubmitPromptError = Message<"agentrepl.v1.SubmitPromptError"> & {
      */
     value: SubmitPromptFanOutRefused;
     case: "fanOutRefused";
+  } | {
+    /**
+     * The prompt asked to UPDATE A RESPONSE from its entries
+     * (SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE) and its entries name no one
+     * revisable response. Nothing was sent or revised.
+     *
+     * @generated from field: agentrepl.v1.SubmitPromptUpdateResponseRefused update_response_refused = 21;
+     */
+    value: SubmitPromptUpdateResponseRefused;
+    case: "updateResponseRefused";
   } | { case: undefined; value?: undefined };
 };
 
@@ -870,6 +880,29 @@ export const SubmitPromptAskNotStandingSchema: GenMessage<SubmitPromptAskNotStan
   messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 16);
 
 /**
+ * The update of a response was refused (SubmitPromptError.update_response_refused).
+ *
+ * @generated from message agentrepl.v1.SubmitPromptUpdateResponseRefused
+ */
+export type SubmitPromptUpdateResponseRefused = Message<"agentrepl.v1.SubmitPromptUpdateResponseRefused"> & {
+  /**
+   * WHY, in the user's words: the prompt holds no entry, an entry answers no
+   * response, the entries answer more than one, a prompt is selected, or the
+   * response no longer holds the branches. Never switched on.
+   *
+   * @generated from field: string detail = 1;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.SubmitPromptUpdateResponseRefused.
+ * Use `create(SubmitPromptUpdateResponseRefusedSchema)` to create a new message.
+ */
+export const SubmitPromptUpdateResponseRefusedSchema: GenMessage<SubmitPromptUpdateResponseRefused> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 17);
+
+/**
  * The abandoned-ask refusal. Empty: the arm is the whole fact.
  *
  * @generated from message agentrepl.v1.SubmitPromptAskSessionEnded
@@ -882,7 +915,7 @@ export type SubmitPromptAskSessionEnded = Message<"agentrepl.v1.SubmitPromptAskS
  * Use `create(SubmitPromptAskSessionEndedSchema)` to create a new message.
  */
 export const SubmitPromptAskSessionEndedSchema: GenMessage<SubmitPromptAskSessionEnded> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 17);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 18);
 
 /**
  * The model a `/model` act named is not in this session's catalog.
@@ -904,7 +937,7 @@ export type SubmitPromptModelNotInCatalog = Message<"agentrepl.v1.SubmitPromptMo
  * Use `create(SubmitPromptModelNotInCatalogSchema)` to create a new message.
  */
 export const SubmitPromptModelNotInCatalogSchema: GenMessage<SubmitPromptModelNotInCatalog> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 18);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 19);
 
 /**
  * The vendor refused the model change a `/model` act asked for.
@@ -925,7 +958,7 @@ export type SubmitPromptModelRefused = Message<"agentrepl.v1.SubmitPromptModelRe
  * Use `create(SubmitPromptModelRefusedSchema)` to create a new message.
  */
 export const SubmitPromptModelRefusedSchema: GenMessage<SubmitPromptModelRefused> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 19);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 20);
 
 /**
  * The cold-gate refusal: the session is parked on the user's remediation
@@ -950,7 +983,7 @@ export type SubmitPromptColdGate = Message<"agentrepl.v1.SubmitPromptColdGate"> 
  * Use `create(SubmitPromptColdGateSchema)` to create a new message.
  */
 export const SubmitPromptColdGateSchema: GenMessage<SubmitPromptColdGate> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 20);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 21);
 
 /**
  * The shim's refusal of a bubble-addressed prompt, relayed. ONE arm, the
@@ -996,7 +1029,7 @@ export type SubmitPromptBubbleRefused = Message<"agentrepl.v1.SubmitPromptBubble
  * Use `create(SubmitPromptBubbleRefusedSchema)` to create a new message.
  */
 export const SubmitPromptBubbleRefusedSchema: GenMessage<SubmitPromptBubbleRefused> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 21);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 22);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptBubbleNotDeliverable
@@ -1009,7 +1042,7 @@ export type SubmitPromptBubbleNotDeliverable = Message<"agentrepl.v1.SubmitPromp
  * Use `create(SubmitPromptBubbleNotDeliverableSchema)` to create a new message.
  */
 export const SubmitPromptBubbleNotDeliverableSchema: GenMessage<SubmitPromptBubbleNotDeliverable> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 22);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 23);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptBubbleAgentBusy
@@ -1022,7 +1055,7 @@ export type SubmitPromptBubbleAgentBusy = Message<"agentrepl.v1.SubmitPromptBubb
  * Use `create(SubmitPromptBubbleAgentBusySchema)` to create a new message.
  */
 export const SubmitPromptBubbleAgentBusySchema: GenMessage<SubmitPromptBubbleAgentBusy> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 23);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 24);
 
 /**
  * The duplicate-key refusal. Empty on purpose (see the arm).
@@ -1037,7 +1070,7 @@ export type SubmitPromptDuplicateSubmission = Message<"agentrepl.v1.SubmitPrompt
  * Use `create(SubmitPromptDuplicateSubmissionSchema)` to create a new message.
  */
 export const SubmitPromptDuplicateSubmissionSchema: GenMessage<SubmitPromptDuplicateSubmission> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 24);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 25);
 
 /**
  * The merge-in-flight refusal. Empty: the set arm is the whole assertion —
@@ -1054,7 +1087,7 @@ export type SubmitPromptRefusedMerging = Message<"agentrepl.v1.SubmitPromptRefus
  * Use `create(SubmitPromptRefusedMergingSchema)` to create a new message.
  */
 export const SubmitPromptRefusedMergingSchema: GenMessage<SubmitPromptRefusedMerging> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 25);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 26);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptUnknownWorkspace
@@ -1067,7 +1100,7 @@ export type SubmitPromptUnknownWorkspace = Message<"agentrepl.v1.SubmitPromptUnk
  * Use `create(SubmitPromptUnknownWorkspaceSchema)` to create a new message.
  */
 export const SubmitPromptUnknownWorkspaceSchema: GenMessage<SubmitPromptUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 26);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 27);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptWorkspaceRefMismatch
@@ -1086,7 +1119,7 @@ export type SubmitPromptWorkspaceRefMismatch = Message<"agentrepl.v1.SubmitPromp
  * Use `create(SubmitPromptWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const SubmitPromptWorkspaceRefMismatchSchema: GenMessage<SubmitPromptWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 27);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 28);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptTransferringAway
@@ -1105,7 +1138,7 @@ export type SubmitPromptTransferringAway = Message<"agentrepl.v1.SubmitPromptTra
  * Use `create(SubmitPromptTransferringAwaySchema)` to create a new message.
  */
 export const SubmitPromptTransferringAwaySchema: GenMessage<SubmitPromptTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 28);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 29);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptNotYetAdopted
@@ -1129,7 +1162,7 @@ export type SubmitPromptNotYetAdopted = Message<"agentrepl.v1.SubmitPromptNotYet
  * Use `create(SubmitPromptNotYetAdoptedSchema)` to create a new message.
  */
 export const SubmitPromptNotYetAdoptedSchema: GenMessage<SubmitPromptNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 29);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 30);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptFeedNotInWorkspace
@@ -1142,7 +1175,7 @@ export type SubmitPromptFeedNotInWorkspace = Message<"agentrepl.v1.SubmitPromptF
  * Use `create(SubmitPromptFeedNotInWorkspaceSchema)` to create a new message.
  */
 export const SubmitPromptFeedNotInWorkspaceSchema: GenMessage<SubmitPromptFeedNotInWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 30);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 31);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptFeedUndecodable
@@ -1155,7 +1188,7 @@ export type SubmitPromptFeedUndecodable = Message<"agentrepl.v1.SubmitPromptFeed
  * Use `create(SubmitPromptFeedUndecodableSchema)` to create a new message.
  */
 export const SubmitPromptFeedUndecodableSchema: GenMessage<SubmitPromptFeedUndecodable> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 31);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 32);
 
 /**
  * @generated from message agentrepl.v1.SubmitPromptNoSession
@@ -1177,7 +1210,7 @@ export type SubmitPromptNoSession = Message<"agentrepl.v1.SubmitPromptNoSession"
  * Use `create(SubmitPromptNoSessionSchema)` to create a new message.
  */
 export const SubmitPromptNoSessionSchema: GenMessage<SubmitPromptNoSession> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 32);
+  messageDesc(file_agentrepl_v1_endpoint_submit_prompt, 33);
 
 /**
  * HOW a submitted prompt is delivered, when it asks for something other than
@@ -1223,6 +1256,21 @@ export enum SubmitPromptDelivery {
    * @generated from enum value: SUBMIT_PROMPT_DELIVERY_NOW = 2;
    */
   NOW = 2,
+
+  /**
+   * UPDATE_RESPONSE (`M-s-RET` in the composer): the prompt revises the final
+   * response whose tree branches its entries answer, exactly as if the person
+   * had highlighted those branches (SelectResponseText) and sent it with `RET`.
+   * The highlight is the branches the entries answer, in the response they
+   * target (the selected response, else the nearest one holding each label).
+   * No turn is minted: the answer is `response_revising`. A prompt with no
+   * entry answering a branch of one final response is refused
+   * (`update_response_needs_entries`), and so is one whose entries answer
+   * branches of more than one response (`update_response_ambiguous`).
+   *
+   * @generated from enum value: SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE = 3;
+   */
+  UPDATE_RESPONSE = 3,
 }
 
 /**

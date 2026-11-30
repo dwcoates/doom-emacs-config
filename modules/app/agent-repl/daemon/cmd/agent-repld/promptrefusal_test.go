@@ -70,6 +70,8 @@ var promptRefusalCases = []promptRefusalCase{
 		want: "peer's chat thread is still answering its first question; ask again once that answer lands"},
 	{name: "fan_out_refused", err: &agentreplv1.SubmitPromptError{Reason: &agentreplv1.SubmitPromptError_FanOutRefused{FanOutRefused: &agentreplv1.SubmitPromptFanOutRefused{Cap: 3, WindowMinutes: 60, Detail: "cap"}}},
 		want: "this workspace already prompted 3 unrelated workspaces in the last hour; send with -as-user only when the user asked for this send"},
+	{name: "update_response_refused", err: &agentreplv1.SubmitPromptError{Reason: &agentreplv1.SubmitPromptError_UpdateResponseRefused{UpdateResponseRefused: &agentreplv1.SubmitPromptUpdateResponseRefused{Detail: "no entry"}}},
+		want: "the update of a response was refused: no entry"},
 }
 
 func TestDescribePromptRefusalSaysEachArm(t *testing.T) {

@@ -115,6 +115,13 @@ func (s *server) SubmitPrompt(
 		target = &ref
 	}
 
+	// AN UPDATE OF A RESPONSE FROM THE PROMPT'S ENTRIES (`M-s-RET`) outranks
+	// the question, a highlight and the selection: it is the one thing the
+	// user pressed for this prompt (update_response.go).
+	if isUpdateResponse(req.Msg) {
+		return s.submitUpdateResponse(subject, req.Msg, resp)
+	}
+
 	// A QUESTION ABOUT A FINAL RESPONSE STANDS: the user's prompt to the root
 	// feed is that question, sent to the home repository's main workspace
 	// (response_question.go), and takes the question. It outranks a highlight
