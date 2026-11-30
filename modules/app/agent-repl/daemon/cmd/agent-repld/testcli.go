@@ -33,6 +33,8 @@ import (
 //	-ert FILE=test-a,test-b        those ert-deftests
 //	-harness SCRIPT                the whole shell harness
 //	-harness SCRIPT=group1,group2  those groups of a harness that lists groups
+//	                               (in each list a comma inside a name is
+//	                               written \, and a backslash \\)
 //	-suite NAME                    one roster suite, whole
 //	-every-suite                   the whole roster: the merge queue's gate, run
 //	                               by an agent only with a stated reason
@@ -362,16 +364,14 @@ func worktreePath(worktree, cwd string) func(string) (string, error) {
 	}
 }
 
-// commaList splits a flag's comma list, refusing an empty entry.
+// commaList reads a flag's name list (testcases.SplitNames, the shape the
+// merge queue's brief writes), its refusal prefixed by WHAT.
 func commaList(what, list string) ([]string, error) {
-	var out []string
-	for _, item := range strings.Split(list, ",") {
-		if strings.TrimSpace(item) == "" {
-			return nil, fmt.Errorf("%s: an empty name in the list", what)
-		}
-		out = append(out, item)
+	names, err := testcases.SplitNames(list)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", what, err)
 	}
-	return out, nil
+	return names, nil
 }
 
 // sayRunRefused is the sentence a test run refused for its workspace's

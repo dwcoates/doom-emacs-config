@@ -2,6 +2,7 @@ package testcases
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	testrunv1 "agentrepl/proto/testrun/v1"
@@ -171,5 +172,70 @@ func TestOfAnswersCasesAddLeavesAsTheyStand(t *testing.T) {
 	// Assert
 	if len(cases) != 3 || !slices.EqualFunc(again, cases, func(x, y *testrunv1.TestSelection) bool { return proto.Equal(x, y) }) {
 		t.Fatalf("Of = %v, Add(nil, Of) = %v; want three cases, unchanged", cases, again)
+	}
+}
+
+func TestSplitNamesReadsBackWhatJoinNamesWrites(t *testing.T) {
+	tests := []struct {
+		name  string
+		names []string
+	}{
+		{name: "a plain name", names: []string{"TestA"}},
+		{name: "a name with one comma", names: []string{"TestA/x,y"}},
+		{name: "a name with a backslash", names: []string{`TestA/x\y`}},
+		{name: "two names, the first holding a comma", names: []string{"TestA/x,y", "TestB"}},
+		{name: "a subtest path with a comma", names: []string{"TestERTDriver/a_passing_chunk_times_every_file_it_ran,_the_helpers_included"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got, err := SplitNames(JoinNames(tt.names))
+
+			// Assert
+			if err != nil || !slices.Equal(got, tt.names) {
+				t.Fatalf("SplitNames(JoinNames(%q)) = %q, %v; want %q", tt.names, got, err, tt.names)
+			}
+		})
+	}
+}
+
+func TestSplitNamesRefuses(t *testing.T) {
+	tests := []struct {
+		name string
+		list string
+		want string
+	}{
+		{name: "an empty entry", list: "A,,B", want: "an empty name in the list"},
+		{name: "a trailing lone backslash", list: `A,B\`, want: "a backslash escapes only a comma or a backslash"},
+		{name: "a backslash before another character", list: `A\x,B`, want: "a backslash escapes only a comma or a backslash"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got, err := SplitNames(tt.list)
+
+			// Assert
+			if err == nil || err.Error() != tt.want {
+				t.Fatalf("SplitNames(%q) = %q, %v; want the refusal %q", tt.list, got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestFlagsEscapesACommaInAGoSubtestNameSoTheListReadsItBack(t *testing.T) {
+	// Arrange
+	const name = "TestERTDriver/a_passing_chunk_times_every_file_it_ran,_the_helpers_included"
+
+	// Act
+	got := Flags("/w", GoPackage(pkg, []string{name}))
+
+	// Assert
+	want := `-go '/w/` + pkg + `=TestERTDriver/a_passing_chunk_times_every_file_it_ran\,_the_helpers_included'`
+	if !slices.Equal(got, []string{want}) {
+		t.Fatalf("Flags = %q, want %q", got, []string{want})
+	}
+	_, list, _ := strings.Cut(strings.TrimSuffix(got[0], "'"), "=")
+	if names, err := SplitNames(list); err != nil || !slices.Equal(names, []string{name}) {
+		t.Fatalf("SplitNames(%q) = %q, %v; want [%q]", list, names, err, name)
 	}
 }

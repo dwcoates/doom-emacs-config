@@ -8,6 +8,7 @@
 package testcases
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -186,7 +187,7 @@ func Flags(worktree string, sel *testrunv1.TestSelection) []string {
 	flag := func(names []string) string {
 		value := path
 		if len(names) > 0 {
-			value += "=" + strings.Join(names, ",")
+			value += "=" + JoinNames(names)
 		}
 		return "-" + kind + " " + shellword.Quote(value)
 	}
@@ -198,6 +199,71 @@ func Flags(worktree string, sel *testrunv1.TestSelection) []string {
 		out[i] = flag([]string{n})
 	}
 	return out
+}
+
+// A selection flag's name list (`-go DIR=A,B`, `-ert FILE=a,b`,
+// `-harness SCRIPT=g1,g2`) is comma-separated, and a Go subtest name may hold
+// a comma: `t.Run` rewrites only spaces and unprintable characters. So a name
+// in the list escapes a comma as `\,` and a backslash as `\\`. The merge
+// queue's brief writes the list (Flags) and the command line reads it
+// (`agent-repld test run`), and both go through JoinNames and SplitNames, so
+// they write and read the one shape.
+
+// JoinNames spells NAMES as one selection flag's name list: joined by ",",
+// each name's backslashes written `\\` and its commas `\,`. SplitNames reads
+// it back.
+func JoinNames(names []string) string {
+	escaped := make([]string, len(names))
+	for i, n := range names {
+		escaped[i] = nameEscaper.Replace(n)
+	}
+	return strings.Join(escaped, ",")
+}
+
+// nameEscaper escapes the two characters a name list gives meaning to.
+var nameEscaper = strings.NewReplacer(`\`, `\\`, ",", `\,`)
+
+// errEmptyName and errBadEscape are SplitNames' refusals.
+var (
+	errEmptyName = errors.New("an empty name in the list")
+	errBadEscape = errors.New("a backslash escapes only a comma or a backslash")
+)
+
+// SplitNames reads a selection flag's name list, the inverse of JoinNames:
+// an unescaped "," separates two names, `\,` is a comma inside a name and
+// `\\` a backslash. It refuses an empty (or blank) name, and a backslash
+// that is followed by any other character or ends the list.
+func SplitNames(list string) ([]string, error) {
+	var out []string
+	var name strings.Builder
+	end := func() error {
+		if strings.TrimSpace(name.String()) == "" {
+			return errEmptyName
+		}
+		out = append(out, name.String())
+		name.Reset()
+		return nil
+	}
+	for i := 0; i < len(list); i++ {
+		switch c := list[i]; c {
+		case ',':
+			if err := end(); err != nil {
+				return nil, err
+			}
+		case '\\':
+			if i+1 == len(list) || (list[i+1] != ',' && list[i+1] != '\\') {
+				return nil, errBadEscape
+			}
+			i++
+			name.WriteByte(list[i])
+		default:
+			name.WriteByte(c)
+		}
+	}
+	if err := end(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // kindOf is SEL's flag kind.

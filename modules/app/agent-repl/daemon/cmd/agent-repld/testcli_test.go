@@ -240,6 +240,14 @@ func TestBuildSelections(t *testing.T) {
 		{name: "every suite", sel: testSelections{every: true}, want: []*testrunv1.TestSelection{{Target: &testrunv1.TestSelection_EverySuite{EverySuite: &testrunv1.TestSelectionEverySuite{}}}}},
 		{name: "named harness groups", sel: testSelections{harness: []string{"t.sh=g1,g2"}}, want: []*testrunv1.TestSelection{{Target: &testrunv1.TestSelection_Harness{Harness: &testrunv1.TestSelectionHarness{
 			Script: "src/t.sh", Groups: &testrunv1.TestSelectionHarness_Named{Named: &testrunv1.TestSelectionHarnessNamedGroups{Names: []string{"g1", "g2"}}}}}}}},
+		{name: "a Go subtest name with an escaped comma", sel: testSelections{goSel: []string{`p=TestA/x\,y`}}, want: []*testrunv1.TestSelection{{Target: &testrunv1.TestSelection_GoPackage{GoPackage: &testrunv1.TestSelectionGoPackage{
+			PackageDir: "src/p", Tests: &testrunv1.TestSelectionGoPackage_Named{Named: &testrunv1.TestSelectionGoNamedTests{Tests: []*testrunv1.TestSelectionGoTest{
+				{Name: "TestA", Scope: &testrunv1.TestSelectionGoTest_Subtests{Subtests: &testrunv1.TestSelectionGoSubtests{Paths: []*testrunv1.TestSelectionGoSubtestPath{
+					{Segments: []string{"x,y"}}}}}}}}}}}}}},
+		{name: "an ERT name with an escaped comma", sel: testSelections{ert: []string{`test-x.el=a\,b`}}, want: []*testrunv1.TestSelection{{Target: &testrunv1.TestSelection_ErtFile{ErtFile: &testrunv1.TestSelectionErtFile{
+			File: "test-x.el", Tests: &testrunv1.TestSelectionErtFile_Named{Named: &testrunv1.TestSelectionErtNamedTests{TestNames: []string{"a,b"}}}}}}}},
+		{name: "a harness group with an escaped comma", sel: testSelections{harness: []string{`t.sh=g\,1`}}, want: []*testrunv1.TestSelection{{Target: &testrunv1.TestSelection_Harness{Harness: &testrunv1.TestSelectionHarness{
+			Script: "src/t.sh", Groups: &testrunv1.TestSelectionHarness_Named{Named: &testrunv1.TestSelectionHarnessNamedGroups{Names: []string{"g,1"}}}}}}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -528,6 +536,7 @@ func TestTheCommandLineReadsBackTheFlagsTestcasesSpells(t *testing.T) {
 		sel  testSelections
 	}{
 		{name: "named Go tests and a subtest path", sel: testSelections{goSel: []string{"/wt/daemon/internal/merge=TestA,TestB/a_case"}}},
+		{name: "a Go subtest name holding a comma", sel: testSelections{goSel: []string{`/wt/daemon/internal/merge=TestA/a\,b`}}},
 		{name: "a whole Go package", sel: testSelections{goSel: []string{"/wt/daemon/internal/merge"}}},
 		{name: "one vitest name", sel: testSelections{vitest: []string{"/wt/webapp/a.test.ts=a suite a test"}}},
 		{name: "named ERT tests by path", sel: testSelections{ert: []string{"/wt/lisp/test-x.el=a-test,b-test"}}},
