@@ -2691,3 +2691,175 @@ func TestReadRegistryReadsEveryWorkspaceWithItsRepository(t *testing.T) {
 		}
 	}
 }
+
+// unparentRecord finds the record of WS being unparented from FORMER by OP.
+func unparentRecord(log *dlog.TestLogger, op string, ws, former WorkspaceID) (dlog.Record, bool) {
+	return dlog.FindRecord(log.Records(), dlog.RecordQuery{
+		Level: "info", Operation: op, Message: "unparented a workspace moved into the backlog; it is top-level from now on",
+		Match: func(r dlog.Record) bool {
+			return r.Context["workspace"] == string(ws) && r.Context["former_parent"] == string(former)
+		},
+	})
+}
+
+// backlogStamp is the instant the backlog tests move a workspace into the backlog.
+var backlogStamp = time.Unix(1_700_200_000, 0).UTC()
+
+// EVERY MOVE INTO THE BACKLOG UNPARENTS THE WORKSPACE (backlogRow), whichever
+// write makes it, and records it once committed.
+func TestEveryMoveIntoTheBacklogUnparentsTheWorkspace(t *testing.T) {
+	tests := []struct {
+		name string
+		op   string
+		// backlog moves a child of PARENT into the backlog and answers it.
+		backlog func(t *testing.T, s *store, repoDir string, parent WorkspaceID) WorkspaceID
+	}{
+		{name: "a hide", op: "daemon.wsm.set_backlogged", backlog: func(t *testing.T, s *store, repoDir string, parent WorkspaceID) WorkspaceID {
+			child := registerChild(t, s, repoDir, "child", parent)
+			mustHide(t, s, child.ID)
+			return child.ID
+		}},
+		{name: "a re-stamp of a child backlogged behind the rules' back", op: "daemon.wsm.set_backlogged", backlog: func(t *testing.T, s *store, repoDir string, parent WorkspaceID) WorkspaceID {
+			child := registerChild(t, s, repoDir, "child", parent)
+			legacyHide(t, s, child.ID)
+			mustHide(t, s, child.ID)
+			return child.ID
+		}},
+		{name: "a family hide of the child", op: "daemon.wsm.hide_family", backlog: func(t *testing.T, s *store, repoDir string, parent WorkspaceID) WorkspaceID {
+			child := registerChild(t, s, repoDir, "child", parent)
+			if _, err := s.HideFamily(context.Background(), child.ID, backlogStamp); err != nil {
+				t.Fatalf("HideFamily: %v", err)
+			}
+			return child.ID
+		}},
+		{name: "a child born backlogged", op: "daemon.wsm.register_workspace", backlog: func(t *testing.T, s *store, repoDir string, parent WorkspaceID) WorkspaceID {
+			ws, _, err := s.RegisterWorkspace(context.Background(), filepath.Join(t.TempDir(), "child"), RegisterFacts{
+				Name: "child", Branch: "child", ParentBranch: "master", RepoDir: repoDir, Parent: &parent, Backlogged: true,
+			})
+			if err != nil {
+				t.Fatalf("RegisterWorkspace: %v", err)
+			}
+			if ws.Parent != nil {
+				t.Fatalf("the registered record names parent %v, want none", *ws.Parent)
+			}
+			return ws.ID
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, log := testStore(t)
+			repoDir := arrangeRepo(t, "repo")
+			parent := registerIn(t, s, repoDir, "parent", nil)
+
+			// Act
+			child := tt.backlog(t, s, repoDir, parent.ID)
+
+			// Assert
+			got := workspaceNow(t, s, child)
+			if !got.Backlogged || got.Parent != nil {
+				t.Fatalf("backlogged = %v, parent = %v; want backlogged with no parent", got.Backlogged, got.Parent)
+			}
+			if _, ok := unparentRecord(log, tt.op, child, parent.ID); !ok {
+				t.Fatalf("records = %v, want the unparenting recorded by %s with the former parent", log.Records(), tt.op)
+			}
+		})
+	}
+}
+
+func TestBackloggingATopLevelWorkspaceRecordsNoUnparenting(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	ws := testWorkspace(t, s)
+
+	// Act
+	mustHide(t, s, ws.ID)
+
+	// Assert
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Message: "unparented a workspace moved into the backlog; it is top-level from now on"}); ok {
+		t.Fatal("a workspace with no parent was recorded as unparented")
+	}
+}
+
+func TestShowingAnUnparentedWorkspaceLeavesItTopLevel(t *testing.T) {
+	// Arrange
+	f := newFamily(t)
+	mustHide(t, f.s, f.child.ID)
+
+	// Act
+	err := f.s.SetBacklogged(context.Background(), f.child.ID, false, time.Unix(20, 0))
+
+	// Assert
+	if got := workspaceNow(t, f.s, f.child.ID); err != nil || got.Backlogged || got.Parent != nil {
+		t.Fatalf("SetBacklogged = %v, backlogged = %v, parent = %v; want shown with no parent", err, got.Backlogged, got.Parent)
+	}
+}
+
+func TestABackloggedFormerChildNoLongerHoldsItsParentOpen(t *testing.T) {
+	// Arrange
+	f := newFamily(t)
+	mustHide(t, f.s, f.child.ID)
+
+	// Act
+	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
+
+	// Assert
+	if err != nil || !workspaceNow(t, f.s, f.parent.ID).Closed {
+		t.Fatalf("MarkClosed = %v; want the parent closed past its backlogged former child", err)
+	}
+}
+
+func TestHideFamilyUnparentsEveryMember(t *testing.T) {
+	// Arrange
+	s, log := testStore(t)
+	repoDir := arrangeRepo(t, "repo")
+	grandparent := registerIn(t, s, repoDir, "grandparent", nil)
+	root := registerChild(t, s, repoDir, "root", grandparent.ID)
+	child := registerChild(t, s, repoDir, "child", root.ID)
+
+	// Act
+	if _, err := s.HideFamily(context.Background(), root.ID, backlogStamp); err != nil {
+		t.Fatalf("HideFamily: %v", err)
+	}
+
+	// Assert
+	for _, u := range []unparenting{{workspace: root.ID, formerParent: grandparent.ID}, {workspace: child.ID, formerParent: root.ID}} {
+		if got := workspaceNow(t, s, u.workspace); got.Parent != nil {
+			t.Fatalf("%s keeps parent %v, want none", u.workspace, *got.Parent)
+		}
+		if _, ok := unparentRecord(log, "daemon.wsm.hide_family", u.workspace, u.formerParent); !ok {
+			t.Fatalf("records = %v, want %s's unparenting from %s recorded", log.Records(), u.workspace, u.formerParent)
+		}
+	}
+}
+
+func TestABackloggingThatFailsWritesAndRecordsNoUnparenting(t *testing.T) {
+	// Arrange: the clear of the child's parent fails after its hide's
+	// columns were written in the same transaction.
+	s, log := testStore(t)
+	repoDir := arrangeRepo(t, "repo")
+	parent := registerIn(t, s, repoDir, "parent", nil)
+	child := registerChild(t, s, repoDir, "child", parent.ID)
+	if _, err := s.db().Exec(`CREATE TRIGGER refuse_unparent BEFORE UPDATE OF parent_id ON workspaces WHEN NEW.parent_id IS NULL
+		BEGIN SELECT RAISE(ABORT, 'unparent refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	err := s.SetBacklogged(context.Background(), child.ID, true, backlogStamp)
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "unparent refused") {
+		t.Fatalf("SetBacklogged = %v, want the clear's failure surfaced", err)
+	}
+	if got := workspaceNow(t, s, child.ID); got.Backlogged || got.Parent == nil || *got.Parent != parent.ID {
+		t.Fatalf("backlogged = %v, parent = %v; want the child left shown under %s", got.Backlogged, got.Parent, parent.ID)
+	}
+	if _, ok := unparentRecord(log, "daemon.wsm.set_backlogged", child.ID, parent.ID); ok {
+		t.Fatal("an aborted backlogging was recorded as an unparenting")
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.wsm.set_backlogged",
+		Match: func(r dlog.Record) bool { return r.Context["workspace"] == string(child.ID) }}); !ok {
+		t.Fatalf("records = %v, want the failed write recorded at error with its workspace", log.Records())
+	}
+}

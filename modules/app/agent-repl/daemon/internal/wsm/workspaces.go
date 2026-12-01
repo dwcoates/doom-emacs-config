@@ -295,9 +295,11 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 		created bool
 		// vacated is the landed row this create moved off its directory.
 		vacated *Workspace
+		// unparented is the parent a child born backlogged was born without.
+		unparented *unparenting
 	)
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		vacated = nil
+		vacated, unparented = nil, nil
 		existing, err := scanWorkspace(tx.QueryRowContext(ctx, `SELECT `+workspaceColumns+` FROM workspaces WHERE dir = ?`, normalized))
 		switch {
 		case err == nil && facts.CreationJob != "" && existing.MergedAt != nil:
@@ -428,11 +430,16 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 		// written in this very transaction, so no read of the roster ever
 		// finds the row visible, unmarked, unsectioned or without its name's
 		// glyph (the flash an after-the-fact write left).
+		// A CHILD BORN BACKLOGGED IS BORN TOP-LEVEL (backlogRow).
 		if facts.Backlogged || facts.Intake {
-			if err := updateWorkspaceColumns(ctx, tx, out.ID, hideColumns(true, out.CreatedAt)...); err != nil {
+			unparented, err = backlogRow(ctx, tx, out.ID, out.CreatedAt)
+			if err != nil {
 				return err
 			}
 			out.Backlogged, out.BackloggedAt = true, &out.CreatedAt
+			if unparented != nil {
+				out.Parent = nil
+			}
 		}
 		if facts.IntakeCard != nil && !facts.Intake {
 			return fmt.Errorf("wsm: register %s: an intake card is recorded only for an intake workspace", normalized)
@@ -479,6 +486,7 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			"dir": normalized, "workspace": string(out.ID), "landed_workspace": string(vacated.ID),
 			"landed_name": vacated.Name, "vacated_dir": VacatedDir(normalized, vacated.ID)})
 	}
+	s.recordUnparented(op, unparented)
 	return out, created, nil
 }
 
@@ -1146,12 +1154,18 @@ func (s *store) SetPriority(ctx context.Context, id WorkspaceID, p *Priority) er
 // A WORKSPACE WITH OPEN CHILDREN IS NOT BACKLOGGED, and a backlogged child is not
 // shown under a parent that is not open: both are refused by the family rules,
 // nothing written (family.go).
+//
+// A BACKLOGGED WORKSPACE HAS NO PARENT: the hide clears it in the same
+// statement's transaction, for good (backlogRow).
 func (s *store) SetBacklogged(ctx context.Context, id WorkspaceID, backlogged bool, at time.Time) error {
+	const op = "daemon.wsm.set_backlogged"
 	fields := dlog.Context{"workspace": string(id), "backlogged": backlogged}
 	if backlogged {
 		fields["backlogged_at"] = at
 	}
-	return s.write(ctx, "daemon.wsm.set_backlogged", fields, func(ctx context.Context, tx *sql.Tx) error {
+	var unparented *unparenting
+	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		unparented = nil
 		var was bool
 		if err := scanWorkspaceRow(ctx, tx, id, "backlogged", &was); err != nil {
 			return err
@@ -1169,8 +1183,66 @@ func (s *store) SetBacklogged(ctx context.Context, id WorkspaceID, backlogged bo
 				return err
 			}
 		}
-		return updateWorkspaceColumns(ctx, tx, id, hideColumns(backlogged, at)...)
+		if !backlogged {
+			return updateWorkspaceColumns(ctx, tx, id, hideColumns(false, at)...)
+		}
+		var err error
+		unparented, err = backlogRow(ctx, tx, id, at)
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	s.recordUnparented(op, unparented)
+	return nil
+}
+
+// unparenting is one workspace a move into the backlog took out of its
+// family: the workspace, and the parent it had.
+type unparenting struct {
+	workspace, formerParent WorkspaceID
+}
+
+// backlogRow moves ID into the backlog at AT inside TX: hideColumns and
+// EXTRA, and the clear of its recorded parent, answering the unparenting
+// when it had one (nil when it was already top-level).
+//
+// EVERY MOVE INTO THE BACKLOG GOES THROUGH IT (SetBacklogged, HideFamily,
+// a workspace born backlogged), so the Backlog never holds a
+// child (owner ruling, 2026-12-01): a backlogged child of an open parent was
+// listed only under Backlog, so its parent's row neither nested nor counted
+// it, yet the family rules still counted it and refused the parent's close.
+// The parent is cleared FOR GOOD: showing the workspace again leaves it
+// top-level. Its own closed children keep it as their parent; it has no open
+// ones, which the family rules refuse a hide for (refuseOpenChildren).
+func backlogRow(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time, extra ...workspaceColumn) (*unparenting, error) {
+	var parent sql.NullString
+	if err := scanWorkspaceRow(ctx, tx, id, "parent_id", &parent); err != nil {
+		return nil, err
+	}
+	if err := updateWorkspaceColumns(ctx, tx, id, append(hideColumns(true, at), extra...)...); err != nil {
+		return nil, err
+	}
+	if !parent.Valid {
+		return nil, nil
+	}
+	if err := writeParent(ctx, tx, id, nil); err != nil {
+		return nil, err
+	}
+	return &unparenting{workspace: id, formerParent: WorkspaceID(parent.String)}, nil
+}
+
+// recordUnparented records each workspace a committed move into the backlog
+// took out of its family, once the write that did it has committed, so an
+// aborted write records none.
+func (s *store) recordUnparented(op string, done ...*unparenting) {
+	for _, u := range done {
+		if u == nil {
+			continue
+		}
+		s.log.Info(op, "unparented a workspace moved into the backlog; it is top-level from now on", dlog.Context{
+			"workspace": string(u.workspace), "former_parent": string(u.formerParent)})
+	}
 }
 
 // hideColumns are the columns a move into or out of the backlog

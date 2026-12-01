@@ -148,10 +148,10 @@ func TestMarkClosedRecordsTheDaemonsOwnCloseOverOpenChildren(t *testing.T) {
 	}
 }
 
-func TestMarkClosedCountsABackloggedChildAsOpen(t *testing.T) {
-	// Arrange
+func TestMarkClosedCountsALegacyBackloggedChildAsOpen(t *testing.T) {
+	// Arrange -- a child backlogged before a hide cleared its parent.
 	f := newFamily(t)
-	mustHide(t, f.s, f.child.ID)
+	legacyHide(t, f.s, f.child.ID)
 
 	// Act
 	err := f.s.MarkClosed(context.Background(), f.parent.ID, Closure{At: time.Unix(10, 0), By: CloseByUser})
@@ -259,9 +259,9 @@ func TestShowingABackloggedChildRequiresAnOpenParent(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
+			// Arrange -- a child backlogged before a hide cleared its parent.
 			f := newFamily(t)
-			mustHide(t, f.s, f.child.ID)
+			legacyHide(t, f.s, f.child.ID)
 			tt.setUp(t, f)
 
 			// Act
