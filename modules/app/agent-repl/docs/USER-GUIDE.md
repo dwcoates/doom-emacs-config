@@ -40,6 +40,32 @@ and the daemon Emacs starts, see them.
 | `AGENT_REPL_SLACK_TEAMS` | Optional. The team ID of each Slack workspace whose links should open in the Slack app, as comma-separated `<subdomain>=<team-id>` pairs, such as `acme=T0123ABCD`, in your shell profile. The subdomain is the part before `.slack.com`. The team ID starts with `T` (or `E` for an Enterprise Grid organization), and is the first ID in the address of Slack open in a browser, `app.slack.com/client/<team-id>/...`. | Every Slack message or channel link agent-repl opens. A permalink on a named subdomain opens in the Slack desktop app, and no browser tab is made. When exactly one team is named, each `#<channel-name>` of yours in a prompt or response links to that channel on its subdomain. | Slack links open in Chrome like any other link, and Slack's redirect page leaves its tab behind. A pair that does not parse, or names a subdomain twice, stops the daemon from starting, naming the pair. |
 | `AGENT_WORKSPACE_PREFIX` | Optional. A prefix for new workspace branches, such as your initials, in your shell profile. The older `CLAUDE_WORKSPACE_PREFIX` is still read when this one is unset. | Workspace creation, which names a branch `<prefix>/<name>`. | Branches get no prefix. |
 
+### The Configuration Monitor
+
+When a workspace meets one of the values above that is not set up, its feed
+shows a notice from "Zettel Configuration Monitor" with a red border. The
+notice says what is missing, what it left undone, and which row of the table
+above sets it. The workspace's agent reads the same notice, tells you about
+it, and offers to set it up with `/agent-repl-install`, which it runs only if
+you agree. A workspace is told of each value once, across restarts.
+
+| What the workspace met | When |
+| --- | --- |
+| No Chrome profile signed in as its account | A link it opened failed for want of one. |
+| `AGENT_REPL_SLACK_TEAMS` naming no team for a Slack link | The link opened in the browser instead of the Slack app. |
+| `AGENT_REPL_GITHUB_OWNERS` naming no owner for its account | Its text held a `#<number>` that stayed plain, in a repository on GitHub. |
+| `AGENT_REPL_PERSISTENT_WIFI_HOTSPOT` unset | Its topbar turned persistent-wifi mode over, and no hotspot was joined. |
+| The `pmset` sudo grant missing | Its topbar turned persistent-wifi mode over, and the power settings were refused. |
+| `MULTI_REPO_ROOT` unset | `SPC TAB N` or `SPC TAB O` refused while it was the current workspace. |
+| Zettel's notification permission | macOS refused one of its desktop banners. |
+| A Focus that does not allow Zettel | One of its desktop banners went to Notification Center unseen. |
+
+A value with a complete default, such as `AGENT_WORKSPACE_PREFIX`,
+`AGENT_REPL_PERSISTENT_WIFI_FREEZE_APPS` or `NotificationSeconds`, is never
+reported: leaving it unset is a choice. A gap met while no workspace asked,
+such as a GNS sign-in renewal or persistent wifi turned over from Emacs, tells
+no workspace; its own error still names the value.
+
 ## Selecting a bubble
 
 One bubble at a time can be selected in the feed. A selected bubble has the
