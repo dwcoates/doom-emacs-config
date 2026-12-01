@@ -152,7 +152,8 @@ describe("the status cell", () => {
 
   it.each(FOOTER_STATUS_ARMS)("paints the %s arm the vocabulary's color", async (status) => {
     // Arrange / Act
-    await withFooter({ status });
+    // The working arm stands on thinking: its default step is grey (render-colors.json footer_steps).
+    await withFooter(status === "working" ? { status, substatus: "thinking" } : { status });
     // Assert
     expect(harness.$(".footer-status")?.className).toContain(`tone-${footerStatusColor(status)}`);
   });

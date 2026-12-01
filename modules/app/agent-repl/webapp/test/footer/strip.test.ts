@@ -228,7 +228,7 @@ describe("drawFooterStatus: a step is drawn as the status", () => {
 
   it.each(SUBSTATUS_PAIRS)("paints %s/%s in its status arm's tone", (statusCase, subCase) => {
     const { row } = drawStrip({ status: withSubStatus(statusCase, subCase) });
-    expect(row.querySelector(".footer-status")?.classList.contains(statusArmClass(statusCase))).toBe(true);
+    expect(row.querySelector(".footer-status")?.classList.contains(statusArmClass(statusCase, subCase))).toBe(true);
   });
 
   it("names the status arm and the step on the cell", () => {

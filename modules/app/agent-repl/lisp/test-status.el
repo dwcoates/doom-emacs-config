@@ -3250,11 +3250,13 @@ ruling, 2026-10-08), never the red of a working turn."
                    (plist-get (plist-get done :unselected) :bg)))))
 
 (ert-deftest agent-repl-test-status-none-is-a-real-answer ()
-  "The grey arms take no colour: no session, incidentally inactive, and a
-session booting (owner ruling, 2026-10-13)."
+  "The grey arms take no colour: no session, incidentally inactive, a
+session booting (owner ruling, 2026-10-13), and a turn awaiting the vendor
+\(owner ruling, 2026-11-30)."
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "none") #'string<)
-                 (sort (list :none :inactive :init)
+                 (sort (list :none :inactive :init :submitting :vendor-silent
+                             :awaiting-response)
                        #'string<))))
 
 (ert-deftest agent-repl-test-status-an-unknown-arm-paints-nothing ()

@@ -836,7 +836,7 @@ func TestTheOneShotGlyphDrawsOnlyWhileTheOneShotWorks(t *testing.T) {
 	sort.Strings(got)
 
 	// Assert.
-	want := []string{"clearing", "submitting", "thinking"}
+	want := []string{"awaiting_response", "clearing", "submitting", "thinking"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("one_shot_glyph_arms = %v, want %v (owner ruling, 2026-10-13)", got, want)
 	}

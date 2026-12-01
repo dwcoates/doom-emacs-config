@@ -17728,7 +17728,7 @@ describe("the network fault and the start's cause", () => {
     expect(networkFault(h)).toBeDefined();
 
     // Act.
-    await h.engine.onSdkMessage({ type: "stream_event" } as unknown as SdkMessage);
+    await h.engine.onSdkMessage({ type: "stream_event", event: { type: "ping" } } as unknown as SdkMessage);
 
     // Assert.
     expect(networkFault(h)).toBeUndefined();
