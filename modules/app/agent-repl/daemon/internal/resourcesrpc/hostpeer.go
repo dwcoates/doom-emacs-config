@@ -23,12 +23,29 @@ import (
 const opHost = "daemon.resourcesrpc.host"
 
 // HostBound bounds one HostProcesses call. The daemon answers it from two
-// slots it holds in memory, over loopback; a fresh connection to a serving
-// Connect server took at worst 1.31ms over 300 connections on 2026-11-26
-// under the test runner's CPU governor (wifirpc), and under a gate's load a
-// stall of tens of milliseconds is plausible, so 100ms is five times a 20ms
-// stall. A call past it is answered as no daemon, and recorded.
-const HostBound = 100 * time.Millisecond
+// slots it holds in memory, over loopback, so a serving daemon answers in
+// about a millisecond. But the address daemon.addr advertises is published
+// at the START of the daemon's boot, before its server serves (cmd/agent-repld
+// publishOwnership), and by design a connection made meanwhile waits in the
+// listener's backlog until the boot reaches serving. So the call's expected
+// time is the daemon's boot: from its process start to its serving record it
+// took 3.4s to 5.0s across fifteen production boots on 2026-12-01 (worst
+// 5039ms), and 322ms in a test daemon under a merge gate's load. The bound is
+// three times that worst boot (measuredBootToServing). Before, a 100ms bound
+// sized for a serving daemon fired on the Resource Manager's first sample
+// when it started beside a booting daemon, and recorded a daemon that was
+// merely booting as one that did not answer (the 2026-12-01 merge gate,
+// TestTheHarnessCountsTheLogRecordsOfEachTestsDaemon). A call past the bound
+// is answered as no daemon, and recorded.
+//
+// A sample a booting daemon holds up waits out that boot, once a minute at
+// most; a daemon that is advertised and never serves holds a sample for the
+// whole bound, and that is the fault the record names.
+const HostBound = 3 * measuredBootToServing
+
+// measuredBootToServing is the worst daemon boot measured from its process
+// start to its serving record, over fifteen production boots on 2026-12-01.
+const measuredBootToServing = 5039 * time.Millisecond
 
 // HostCaller makes one HostProcesses call to the daemon at address.
 type HostCaller func(ctx context.Context, address string) (*rmv1.HostProcessesResponse, error)
