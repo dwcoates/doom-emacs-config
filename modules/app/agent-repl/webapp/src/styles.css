@@ -7227,12 +7227,9 @@ bubble-body.bubble-body { display: block; }
    2026-10-13): where the mark's ink differs from the workspace's tone. A
    failed merge is a green workspace whose merge glyph is red; a compacting
    turn is a red workspace whose dot is the orange of the feed's compaction
-   rule; a turn whose vendor has gone silent is a red workspace whose dot is
-   the blue of an unusable one (owner ruling, 2026-11-08). After the tones, at their
-   specificity, so the ink wins. */
+   rule. After the tones, at their specificity, so the ink wins. */
 :is(#ws-sidebar, .feed-child-head) .st.ink-red { color: var(--err); }
 :is(#ws-sidebar, .feed-child-head) .st.ink-orange { color: var(--compact-rule); }
-:is(#ws-sidebar, .feed-child-head) .st.ink-blue { color: var(--init); }
 /* A PAUSED QUEUE'S MERGE INDICATORS (render-colors.json paused_merge_mark,
    owner ruling 2026-10-14, amber per owner request 2026-10-25): the merge
    glyph of a merging or queued merge whose queue is paused, in the
