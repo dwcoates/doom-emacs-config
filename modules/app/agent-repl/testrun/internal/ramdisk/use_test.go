@@ -60,6 +60,46 @@ func TestStopUseNamesFailedSamplesAtError(t *testing.T) {
 	}
 }
 
+func TestSampleUseNamesAnExhaustedDiskOnce(t *testing.T) {
+	cases := []struct {
+		name    string
+		answers []uint64
+		want    int
+	}{
+		{name: "use under the full mark logs nothing", answers: []uint64{4000, 7000}, want: 0},
+		{name: "use at the full mark logs once with size and peak", answers: []uint64{8100, 8192}, want: 1},
+		{name: "use just under the full mark logs nothing", answers: []uint64{8000}, want: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			v, log := useVolume(used(0))
+			v.WatchUse(time.Hour)
+
+			// Act
+			for _, mib := range tc.answers {
+				v.m.Used = func(string) (uint64, error) { return mib << 20, nil }
+				v.sampleUse()
+			}
+			v.stopUse()
+
+			// Assert
+			n := 0
+			for _, l := range log.lines {
+				if strings.HasPrefix(l, "ERROR RAM disk exhausted: /dev/disk9 at /tmp/artr-1 is full, ") {
+					n++
+					if !strings.Contains(l, "8100 MiB in use of its 8192 MiB") {
+						t.Fatalf("record = %q, want the use and size", l)
+					}
+				}
+			}
+			if n != tc.want {
+				t.Fatalf("log = %q, want %d exhausted records, got %d", log.lines, tc.want, n)
+			}
+		})
+	}
+}
+
 func TestStopUseLogsOnce(t *testing.T) {
 	// Arrange
 	v, log := useVolume(used(1 << 20))
@@ -242,5 +282,15 @@ func TestStopUseCountsTheFailedPublishesAtError(t *testing.T) {
 	// Assert
 	if !log.has("ERROR RAM disk use: 3 publishes of the peak of /dev/disk9 in its memory seat failed") {
 		t.Fatalf("log = %q, want the failed publishes counted at ERROR", log.lines)
+	}
+}
+
+func TestDefaultSizeIsTwiceTheMeasuredWorstPeak(t *testing.T) {
+	// Arrange: the worst full-run peak measured 2026-12-01 (3863 MiB).
+	const worstPeakMiB = 3863
+
+	// Act / Assert
+	if DefaultSizeMiB < 2*worstPeakMiB || DefaultSizeMiB > 3*worstPeakMiB {
+		t.Fatalf("DefaultSizeMiB = %d, want two to three times the measured %d MiB peak", DefaultSizeMiB, worstPeakMiB)
 	}
 }
