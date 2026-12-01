@@ -17,6 +17,7 @@ import (
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
+	"agent-repld/internal/holderensure"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/rollout"
@@ -1164,6 +1165,21 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 	// Assert
 	if err == nil {
 		t.Fatalf("New accepted a Deployer with no builder")
+	}
+}
+
+func TestNewRefusesNoDeclaredHolders(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	deps := h.d.deps
+	deps.Holders = nil
+
+	// Act
+	_, err := New(deps)
+
+	// Assert
+	if err == nil {
+		t.Fatalf("New accepted a Deployer with no declared socket holders")
 	}
 }
 
@@ -2510,5 +2526,74 @@ func TestAFailedSocketHolderRestartStopsTheDeployBeforeTheRollout(t *testing.T) 
 	}
 	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Message: "the socket holder's restart failed; the daemon is not rolled out"}); !ok {
 		t.Fatalf("records = %+v, want the failure at ERROR", h.log.Records())
+	}
+}
+
+func TestAHolderDeclaredSinceBootIsInstalledBeforeTheDaemonRollsOut(t *testing.T) {
+	// Arrange: the daemon was built knowing theHolders; the checkout the
+	// deploy builds from now declares a holder no build report names, as a
+	// landing that adds a service and its holder leaves it.
+	h := newHarness(t)
+	added := holderensure.Holder{ID: "socket-holder-resources", Label: "com.agentrepl.sockethold.resources", Service: "sockethold-resources"}
+	h.holders = append(append([]holderensure.Holder(nil), theHolders...), added)
+	asksAtRestart := -1
+	h.services.atHolder = func() {
+		h.rollout.mu.Lock()
+		asksAtRestart = len(h.rollout.asks)
+		h.rollout.mu.Unlock()
+	}
+
+	// Act
+	_, err := h.d.Deploy(context.Background(), false)
+
+	// Assert: the new holder alone restarted, before the rollout asked anything.
+	if err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	var holders []string
+	for _, c := range h.services.Calls() {
+		if strings.HasPrefix(c, "holder ") {
+			holders = append(holders, c)
+		}
+	}
+	if want := []string{"holder " + added.ID}; !reflect.DeepEqual(holders, want) {
+		t.Fatalf("holder restarts = %v, want %v", holders, want)
+	}
+	if asksAtRestart != 0 {
+		t.Fatalf("the rollout had asked %d time(s) when the holder restarted, want none", asksAtRestart)
+	}
+}
+
+func TestAnUnreadableHolderDeclarationStopsTheDeployBeforeAnyHolderRestart(t *testing.T) {
+	// Arrange: a holder on an older build would otherwise restart.
+	h := newHarness(t)
+	h.report(t, "sockethold-daemon", 300, hashOf(t, theOld.holder))
+	h.holdersErr = errors.New("holderensure: parse the requirements manifest: unexpected end of JSON input")
+
+	// Act
+	_, err := h.d.Deploy(context.Background(), false)
+
+	// Assert
+	var failed *ServiceRestartFailed
+	if !errors.As(err, &failed) || failed.Component != ComponentDaemon {
+		t.Fatalf("Deploy = %v, want the deploy failed on the unreadable holders", err)
+	}
+	for _, c := range h.services.Calls() {
+		if strings.HasPrefix(c, "holder ") {
+			t.Fatalf("calls = %v, want no holder restarted", h.services.Calls())
+		}
+	}
+	h.rollout.mu.Lock()
+	asks := len(h.rollout.asks)
+	h.rollout.mu.Unlock()
+	if asks != 0 {
+		t.Fatalf("the rollout was asked %d time(s), want none after the holders could not be read", asks)
+	}
+	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{
+		Level: dlog.LevelError, Operation: opDecide,
+		Message: "the declared socket holders could not be read; the daemon is not rolled out",
+		Match:   func(r dlog.Record) bool { return r.Context["cause"] == h.holdersErr.Error() },
+	}); !ok {
+		t.Fatalf("records = %+v, want the unreadable holders at ERROR under %s with their cause", h.log.Records(), opDecide)
 	}
 }

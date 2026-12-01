@@ -543,6 +543,12 @@ type harness struct {
 	deployed int
 	// wifiAsks answers StopWifiAsks.
 	wifiAsks *fakeWifiAsks
+	// holders and holdersErr are what the deploy's read of the declared
+	// socket holders answers (theHolders unless a test says otherwise);
+	// holderReads counts the reads.
+	holders     []holderensure.Holder
+	holdersErr  error
+	holderReads int
 }
 
 // fakeWifiAsks answers the deploy's StopWifiAsks with stopped and err after
@@ -840,6 +846,7 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 		restarts:      &restarttimingtest.Recorder{},
 		wifiAsks:      &fakeWifiAsks{clock: newStepClock()},
 		hotReload:     &fakeHotReload{},
+		holders:       theHolders,
 	}
 	h.foldSweep = &fakeFoldSweep{hotReload: h.hotReload, builder: h.builder}
 	h.reports = &fakeReports{builder: h.builder}
@@ -865,9 +872,12 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 		Workspaces: func(context.Context) ([]ids.WorkspaceID, error) {
 			return []ids.WorkspaceID{"ws-a", "ws-b"}, nil
 		},
-		Clients:      h.clients,
-		Services:     h.services,
-		Holders:      theHolders,
+		Clients:  h.clients,
+		Services: h.services,
+		Holders: func() ([]holderensure.Holder, error) {
+			h.holderReads++
+			return h.holders, h.holdersErr
+		},
 		StopWifiAsks: h.wifiAsks.stop,
 		ReportDir:    h.reportDir,
 		Alive: func(pid int) bool {

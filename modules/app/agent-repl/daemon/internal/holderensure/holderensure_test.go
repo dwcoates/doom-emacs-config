@@ -126,6 +126,7 @@ func TestEnsure(t *testing.T) {
 		control     string
 		probe       error
 		install     error
+		holdersErr  error
 		wantErr     bool
 		wantInstall string
 		wantRecord  dlog.RecordQuery
@@ -140,6 +141,8 @@ func TestEnsure(t *testing.T) {
 			wantRecord: dlog.RecordQuery{Level: "error", Message: "no holder serves the control socket, and no requirement declares a holder there, so none is installed"}},
 		{name: "a holder that fails its probe is never reinstalled", control: "/d.sock", probe: hung, wantErr: true,
 			wantRecord: dlog.RecordQuery{Level: "error", Message: "the holder's control socket did not answer its probe; it is the holder's failure, and nothing was installed"}},
+		{name: "declared holders that cannot be read install nothing", control: "/d.sock", probe: missing, holdersErr: errors.New("parse the manifest"), wantErr: true,
+			wantRecord: dlog.RecordQuery{Level: "error", Message: "the declared socket holders could not be read; nothing is installed"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -148,8 +151,10 @@ func TestEnsure(t *testing.T) {
 			var installed string
 			var bounded bool
 			e := &Ensurer{
-				Holders: []Holder{{ID: "daemon-holder", Control: "/d.sock"}},
-				Probe:   func(context.Context, string) error { return tt.probe },
+				Holders: func() ([]Holder, error) {
+					return []Holder{{ID: "daemon-holder", Control: "/d.sock"}}, tt.holdersErr
+				},
+				Probe: func(context.Context, string) error { return tt.probe },
 				Install: func(ctx context.Context, id string) error {
 					_, bounded = ctx.Deadline()
 					installed = id
@@ -191,7 +196,7 @@ func TestEnsureIDEnsuresTheDeclaredHoldersControlSocket(t *testing.T) {
 			log := dlog.NewTestLogger()
 			var probed string
 			e := &Ensurer{
-				Holders: []Holder{{ID: "store-holder", Control: "/s.sock"}},
+				Holders: declaredAs(Holder{ID: "store-holder", Control: "/s.sock"}),
 				Probe:   func(_ context.Context, control string) error { probed = control; return nil },
 				Install: func(context.Context, string) error { return errors.New("never installed") },
 				Log:     log,
@@ -208,6 +213,57 @@ func TestEnsureIDEnsuresTheDeclaredHoldersControlSocket(t *testing.T) {
 				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: op, Message: "the holder to ensure is one no requirement declares"}); !ok {
 					t.Fatalf("records = %+v, want the undeclared holder at ERROR", log.Records())
 				}
+			}
+		})
+	}
+}
+
+func TestEnsureIDReadsTheDeclaredHoldersAtEachCall(t *testing.T) {
+	tests := []struct {
+		name        string
+		latest      []Holder
+		latestErr   error
+		wantInstall string
+		wantErr     bool
+		wantRecord  string
+	}{
+		{name: "a holder only the latest read declares is installed",
+			latest:      []Holder{{ID: "old-holder", Control: "/old.sock"}, {ID: "new-holder", Control: "/new.sock"}},
+			wantInstall: "new-holder", wantRecord: "installed the holder"},
+		{name: "a failed read is surfaced and nothing is installed",
+			latestErr: errors.New("parse the manifest"), wantErr: true,
+			wantRecord: "the declared socket holders could not be read; nothing is installed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the first read predates the new holder; the second is
+			// the checkout as it stands at the ensure.
+			log := dlog.NewTestLogger()
+			read := func() ([]Holder, error) { return []Holder{{ID: "old-holder", Control: "/old.sock"}}, nil }
+			var installed string
+			e := &Ensurer{
+				Holders: func() ([]Holder, error) { return read() },
+				Probe:   func(context.Context, string) error { return fmt.Errorf("%w: dial", sockethold.ErrNoHolder) },
+				Install: func(_ context.Context, id string) error { installed = id; return nil },
+				Log:     log,
+			}
+			if err := e.EnsureID(context.Background(), "old-holder"); err != nil {
+				t.Fatalf("first EnsureID: %v", err)
+			}
+			installed = ""
+			read = func() ([]Holder, error) { return tt.latest, tt.latestErr }
+
+			// Act
+			err := e.EnsureID(context.Background(), "new-holder")
+
+			// Assert
+			if (err != nil) != tt.wantErr || installed != tt.wantInstall {
+				t.Fatalf("EnsureID = %v, installed %q; want error %v, installed %q", err, installed, tt.wantErr, tt.wantInstall)
+			}
+			if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Operation: op, Message: tt.wantRecord, Match: func(r dlog.Record) bool {
+				return r.Context["holder"] == "new-holder"
+			}}); !ok {
+				t.Fatalf("records = %+v, want %q naming the new holder", log.Records(), tt.wantRecord)
 			}
 		})
 	}
@@ -242,6 +298,7 @@ func TestServingIDProbesAndInstallsNothing(t *testing.T) {
 		name        string
 		id          string
 		probe       error
+		holdersErr  error
 		wantServing bool
 		wantErr     bool
 	}{
@@ -249,13 +306,14 @@ func TestServingIDProbesAndInstallsNothing(t *testing.T) {
 		{name: "a control socket nothing serves is not served", id: "h", probe: fmt.Errorf("%w: dial", sockethold.ErrNoHolder)},
 		{name: "a holder that fails its probe is an error", id: "h", probe: errors.New("i/o timeout"), wantErr: true},
 		{name: "an undeclared holder is an error", id: "nothing", wantErr: true},
+		{name: "declared holders that cannot be read are an error", id: "h", holdersErr: errors.New("parse the manifest"), wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			installed := false
 			e := &Ensurer{
-				Holders: []Holder{{ID: "h", Control: "/h.sock"}},
+				Holders: func() ([]Holder, error) { return []Holder{{ID: "h", Control: "/h.sock"}}, tt.holdersErr },
 				Probe:   func(context.Context, string) error { return tt.probe },
 				Install: func(context.Context, string) error { installed = true; return nil },
 				Log:     dlog.NewTestLogger(),
@@ -283,4 +341,9 @@ func TestInstallBoundIsTwoToThreeTimesTheMeasuredInstall(t *testing.T) {
 	if bound < low || bound > high {
 		t.Fatalf("InstallBound = %v, want between %v and %v (2x to 3x InstallMeasured %v)", bound, low, high, InstallMeasured)
 	}
+}
+
+// declaredAs is an Ensurer's Holders answering HOLDERS at every read.
+func declaredAs(holders ...Holder) func() ([]Holder, error) {
+	return func() ([]Holder, error) { return holders, nil }
 }
