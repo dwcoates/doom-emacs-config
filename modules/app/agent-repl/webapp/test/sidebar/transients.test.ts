@@ -217,10 +217,12 @@ describe("the rail's transients", () => {
     });
 
     it("leaves the document's dismissal once disposed", () => {
+      // ARRANGE
+      const held = overlayDismissal(document).registered().length;
       // ACT
       transients.dispose();
       // ASSERT
-      expect(overlayDismissal(document).registered()).not.toContain("sidebar-dropdowns");
+      expect(overlayDismissal(document).registered().length).toBe(held - 1);
     });
   });
 

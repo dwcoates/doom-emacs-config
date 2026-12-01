@@ -209,8 +209,9 @@ describe("mountRevealLayer: dispose", () => {
   it("leaves the document's dismissal", () => {
     anchor("model");
     const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
+    const held = overlayDismissal(document).registered().length;
     layer.dispose();
-    expect(overlayDismissal(document).registered()).not.toContain("topbar-reveal");
+    expect(overlayDismissal(document).registered().length).toBe(held - 1);
   });
 
   it("takes the layer out of the host", () => {
