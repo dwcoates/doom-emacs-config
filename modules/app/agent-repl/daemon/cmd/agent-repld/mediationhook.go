@@ -166,7 +166,10 @@ func (h *mediationHook) turnEnded(ws ids.WorkspaceID) {
 	}
 	inflight.Go(func() {
 		o.FixerTurnEnded(h.ctx, ws)
-		o.StepAsideTurnEnded(h.ctx, ws)
+		// THE REQUEUE OUTLIVES A SHUTDOWN: the turn already ended, and a
+		// cancelled context would leave the merge off its queue with nothing
+		// left to put it back. The tracker's drain waits for this goroutine.
+		o.StepAsideTurnEnded(context.WithoutCancel(h.ctx), ws)
 	})
 }
 

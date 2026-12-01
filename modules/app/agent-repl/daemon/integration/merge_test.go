@@ -873,11 +873,13 @@ func TestAQueuedMergeWhoseSessionParksAtItsColdGateKeepsItsPlaceInTheQueue(t *te
 
 	// Act: the successor boots, and a prompt revives behind's session, which
 	// the daemon parked when its merge was queued; the session comes up
-	// parked at its cold gate.
+	// parked at its cold gate. The prompt is a question, because an imperative
+	// prompt steps the waiting merge off its queue (CausePromptStepAside),
+	// which is not the place-keeping under test.
 	d2 := harness.StartDaemon(t, d.SuccessorOpts())
 	d2.DefaultConfigDir = d.DefaultConfigDir
 	roster := d2.WatchRoster()
-	(&fixture{d: d2, ws: behind.ws, t: t}).submit("wake up", "wake-behind", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
+	(&fixture{d: d2, ws: behind.ws, t: t}).submit("are you awake?", "wake-behind", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
 
 	// Assert: the merge kept its place in the queue, and the keeping is
 	// recorded at INFO.
