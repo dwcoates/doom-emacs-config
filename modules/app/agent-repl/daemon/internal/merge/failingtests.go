@@ -461,7 +461,7 @@ func (f failingTests) render(intro, archive string) string {
 			}
 		}
 		for _, unit := range s.unnamed {
-			b.WriteString(fmt.Sprintf("\nunnamed: the tests of %s could not be named (a build, vet, typecheck or knip failure, a crash or a timeout); read its output in the archive: grep -n %s %s\n",
+			b.WriteString(fmt.Sprintf("\nunnamed: the tests of %s could not be named (a build, vet, typecheck or knip failure, an unhandled error, a crash or a timeout); its failure is never a race, even when it passes on a rerun, so it must be fixed: read its output in the archive: grep -n %s %s\n",
 				unit, shellword.Quote(regexp.QuoteMeta(unit)), archive))
 		}
 	}

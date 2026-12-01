@@ -403,6 +403,21 @@ func TestRenderPointsAnUnnamedUnitToItsBlockInTheArchive(t *testing.T) {
 	}
 }
 
+func TestRenderSaysAnUnnamedUnitsFailureIsNeverARace(t *testing.T) {
+	// Arrange.
+	found := failingTests{suites: []*failingSuite{{name: "webapp", unnamed: []string{"webapp/sidebar.2#00"}}}}
+
+	// Act.
+	text := found.render(gateFailingIntro, "/logs/x.log")
+
+	// Assert.
+	for _, want := range []string{"an unhandled error", "its failure is never a race, even when it passes on a rerun, so it must be fixed"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("text = %q, want %q", text, want)
+		}
+	}
+}
+
 func TestRenderListsEachGroupsCommandAndTests(t *testing.T) {
 	// Arrange.
 	selections := func(names []string) []*testrunv1.TestSelection {
@@ -793,6 +808,9 @@ func TestAFailingRunsCasesAreEachTestItNamesAndEachUnitItCouldNot(t *testing.T) 
 		{name: "an unnamed unit naming no package in the tree, as its suite", out: failedUnit("daemon:build", "daemon", "build: broken"),
 			want: []*testrunv1.TestSelection{testcases.Suite("daemon")}},
 		{name: "an unnamed unit of a suite that is not Go, as its suite", out: failedUnit("webapp:typecheck", "webapp", "error TS2322"),
+			want: []*testrunv1.TestSelection{testcases.Suite("webapp")}},
+		{name: "a vitest unit whose every test passed but for an unhandled error, as its suite",
+			out: failedUnit("webapp/sidebar.2#00", "webapp", " \u2713 test/sidebar/roster.test.ts (373 tests) 6242ms", " Unhandled Errors ", "Error: the webapp logger is not installed", " Test Files  26 passed (26)", "      Tests  1515 passed (1515)", "     Errors  1 error"),
 			want: []*testrunv1.TestSelection{testcases.Suite("webapp")}},
 	}
 	for _, tt := range tests {

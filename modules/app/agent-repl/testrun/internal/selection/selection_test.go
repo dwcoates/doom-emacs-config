@@ -344,6 +344,31 @@ func TestNarrowRunsANamedVitestFileWithItsNames(t *testing.T) {
 	}
 }
 
+func TestNarrowRunsAWholeSuiteBesideANamedTestOfIt(t *testing.T) {
+	// Arrange: a rerun's record holds a gate-failed unit's whole suite and a
+	// test of the same suite the workspace ran itself.
+	r, err := Resolve(request(vitestNamed(mod+"webapp/src/a.test.ts", "suite one"), suiteSel("webapp")), layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := func(id string, items []string, names map[string][]string) run.Spec {
+		return run.Spec{Argv: append([]string{"vitest"}, items...)}
+	}
+	u := suites.Units{
+		Atomic: []run.Spec{{Unit: sched.Unit{ID: "webapp:typecheck"}}},
+		Splits: []suites.Split{{Group: "webapp", Items: []string{"src/a.test.ts", "src/b.test.ts"}, Named: named,
+			Chunk: func(id string, items []string) run.Spec { return named(id, items, nil) }}},
+	}
+
+	// Act
+	got, err := r.Narrow(suiteNamed(t, "webapp"), u)
+
+	// Assert
+	if err != nil || len(got.Splits) != 1 || len(got.Atomic) != 1 {
+		t.Fatalf("Narrow = %+v, %v; want every unit of the suite kept", got, err)
+	}
+}
+
 func TestNarrowKeepsAWholeHarnessUnit(t *testing.T) {
 	// Arrange
 	r, err := Resolve(request(harness(mod+"bin/test-test-all.sh")), layout)
