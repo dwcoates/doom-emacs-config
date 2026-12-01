@@ -98,8 +98,10 @@ func TestShowFamilyShowsTheParentAndWhatWasBackloggedWithIt(t *testing.T) {
 	members, err := f.s.ShowFamily(context.Background(), f.parent.ID)
 
 	// Assert
-	if err != nil || !slices.Equal(members, []WorkspaceID{f.child.ID, grandchild.ID}) {
-		t.Fatalf("ShowFamily = %v, %v; want the child, then the grandchild", members, err)
+	// Both members are top-level since the hide, so no parent-first order holds.
+	want := []WorkspaceID{f.child.ID, grandchild.ID}
+	if err != nil || !slices.Equal(slices.Sorted(slices.Values(members)), slices.Sorted(slices.Values(want))) {
+		t.Fatalf("ShowFamily = %v, %v; want the child and the grandchild", members, err)
 	}
 	for _, ws := range []Workspace{f.parent, f.child, grandchild} {
 		if workspaceNow(t, f.s, ws.ID).Backlogged || backloggedWith(t, f.s, ws.ID) != "" {
