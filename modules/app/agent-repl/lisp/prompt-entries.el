@@ -601,6 +601,42 @@ entry's label."
                              :ws ws :label label :way way :to to))
          (agent-repl-prompt-entries--open-on label to next))))))
 
+(defun agent-repl-prompt-entries--blank-line-p ()
+  "Non-nil when point's line holds nothing but blanks."
+  (save-excursion
+    (beginning-of-line)
+    (looking-at-p "[ \t]*$")))
+
+(defun agent-repl-prompt-entries--label-above ()
+  "The label of the nearest entry whose line is above point's, or nil.
+The nearest one, filled or blank: an entry holding only its label counts."
+  (let ((bol (line-beginning-position)))
+    (car (car (last (seq-filter (lambda (entry) (< (nth 1 entry) bol))
+                                (and agent-repl-prompt-entries--parser
+                                     (agent-repl-prompt-entries--entries))))))))
+
+(defun agent-repl-prompt-entries--open-from-blank ()
+  "On a blank line, write the next node after the nearest entry above, in place.
+The line takes `LABEL - ' for the node the daemon names `:next' from the
+nearest entry above, as `C-SPC' on that entry would open a line below it,
+except that no line is opened: point's own blank line is the one filled.
+The nearest entry above is the nearest of any kind, blank ones included.
+With no such node the composer flashes that it is the last sibling."
+  (let* ((ws (agent-repl-prompt-entries--ws))
+         (label (agent-repl-prompt-entries--label-above))
+         (to (and label (agent-repl-prompt-entries--neighbor label :next))))
+    (cond
+     ((null label)
+      (agent-repl--info ws "elisp.prompt-entries.blank-no-entry-above ws={ws} point={point}" :ws ws :point (point))
+      (user-error "No entry above point"))
+     ((null to)
+      (agent-repl--info ws "elisp.prompt-entries.blank-none ws={ws} label={label} way=:next" :ws ws :label label)
+      (agent-repl--input-flash ws (format "%s is the last sibling to answer" label)))
+     (t
+      (agent-repl--info ws "elisp.prompt-entries.blank-open ws={ws} label={label} way=:next to={to}" :ws ws :label label :to to)
+      (delete-region (line-beginning-position) (line-end-position))
+      (insert (agent-repl-prompt-entries-opening to))))))
+
 (defun agent-repl-prompt-entries-advance-or-open-sibling ()
   "Advance an empty entry to its next sibling, else open the next sibling below.
 The composer's `C-SPC' in insert mode on an entry line.  An entry with
@@ -610,9 +646,14 @@ tree the entry targets, else its nearest ancestor's next sibling
 `agent-repl-prompt-entries-step-on' relabels.  A filled entry opens a line
 below answering that same node, so a last sibling opens its aunt
 \(`1.3 - yes' opens `2 - ' when 1 has no later child), never a sibling
-the tree lacks.  With no such node the composer says so."
+the tree lacks.  With no such node the composer says so.
+On a blank line the line is filled with that node of the nearest entry
+above instead, whether or not that entry is blank
+\(`agent-repl-prompt-entries--open-from-blank')."
   (interactive)
-  (agent-repl-prompt-entries--advance-or-open t "%s is the last sibling to answer"))
+  (if (agent-repl-prompt-entries--label-at-point)
+      (agent-repl-prompt-entries--advance-or-open t "%s is the last sibling to answer")
+    (agent-repl-prompt-entries--open-from-blank)))
 
 (defun agent-repl-prompt-entries-retreat-or-open-previous ()
   "Step an empty entry back to the node before it, else open that node above.
@@ -639,12 +680,20 @@ moves to the new line below.  A filled entry keeps its text."
   "COMMAND on an entry line, else nil, so the key off one keeps its own binding."
   (and (agent-repl-prompt-entries--label-at-point) command))
 
-(defun agent-repl-prompt-entries--on-entry-binding (command)
+(defun agent-repl-prompt-entries--on-entry-or-blank-filter (command)
+  "COMMAND on an entry line or a blank line below an entry, else nil."
+  (and (or (agent-repl-prompt-entries--label-at-point)
+           (and agent-repl-prompt-entries--parser
+                (agent-repl-prompt-entries--blank-line-p)
+                (agent-repl-prompt-entries--label-above)))
+       command))
+
+(defun agent-repl-prompt-entries--on-entry-binding (command &optional filter)
   "A binding running COMMAND on an entry line and falling through elsewhere.
 THE ONE SHAPE of every entry-only key: a `menu-item' whose filter
-\(`agent-repl-prompt-entries--on-entry-filter') yields nil off an entry
-line, so the key lookup goes on to the next map."
-  `(menu-item "" ,command :filter agent-repl-prompt-entries--on-entry-filter))
+\(`agent-repl-prompt-entries--on-entry-filter', or FILTER when given) yields
+nil off an entry line, so the key lookup goes on to the next map."
+  `(menu-item "" ,command :filter ,(or filter 'agent-repl-prompt-entries--on-entry-filter)))
 
 (defconst agent-repl-prompt-entries--entry-keys
   `(([C-i] . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-step-on))
@@ -657,7 +706,7 @@ binding for it stands, so `TAB' keeps its own meaning.")
 (defconst agent-repl-prompt-entries--insert-entry-keys
   `((,(kbd "M-j") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-open-sibling-above))
     (,(kbd "M-k") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-open-sibling-below))
-    (,(kbd "C-SPC") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-advance-or-open-sibling))
+    (,(kbd "C-SPC") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-advance-or-open-sibling 'agent-repl-prompt-entries--on-entry-or-blank-filter))
     (,(kbd "C-S-SPC") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-retreat-or-open-previous))
     (,(kbd "S-RET") . ,(agent-repl-prompt-entries--on-entry-binding #'agent-repl-prompt-entries-newline)))
   "The composer's entry-only keys in insert mode, as (KEY . BINDING).

@@ -593,7 +593,8 @@ ANSWER is a response plist, or (:signal ERR) to signal it.  Binds
                          (list 'insert t (list (kbd "M-k") (agent-repl-prompt-entries--on-entry-binding
                                                           #'agent-repl-prompt-entries-open-sibling-below)))
                          (list 'insert t (list (kbd "C-SPC") (agent-repl-prompt-entries--on-entry-binding
-                                                            #'agent-repl-prompt-entries-advance-or-open-sibling)))
+                                                            #'agent-repl-prompt-entries-advance-or-open-sibling
+                                                            'agent-repl-prompt-entries--on-entry-or-blank-filter)))
                          (list 'insert t (list (kbd "C-S-SPC") (agent-repl-prompt-entries--on-entry-binding
                                                               #'agent-repl-prompt-entries-retreat-or-open-previous)))
                          (list 'insert t (list (kbd "S-RET") (agent-repl-prompt-entries--on-entry-binding
@@ -839,7 +840,8 @@ is recorded on `flashed'."
 (ert-deftest agent-repl-test-prompt-entries-every-entry-key-shares-the-on-entry-shape ()
   "Each entry-only key is bound through `agent-repl-prompt-entries--on-entry-binding'."
   (dolist (key (append agent-repl-prompt-entries--entry-keys agent-repl-prompt-entries--insert-entry-keys))
-    (should (equal (cdr key) (agent-repl-prompt-entries--on-entry-binding (nth 2 (cdr key)))))))
+    (should (equal (cdr key) (agent-repl-prompt-entries--on-entry-binding
+                              (nth 2 (cdr key)) (plist-get (nthcdr 3 (cdr key)) :filter))))))
 
 (ert-deftest agent-repl-test-prompt-entries-the-on-entry-filter-names-the-command-only-on-an-entry-line ()
   "The on-entry filter yields its command on an entry line and nil elsewhere."
@@ -1096,3 +1098,73 @@ is recorded on `flashed'."
       (should (equal (list (buffer-string) (point) flashed)
                      (list before 3 '(("ws-1" "1.1 is the last sibling to answer")))))
       (should (cl-some (lambda (m) (string-match-p "advance-none ws=ws-1 label=1.1 way=:next" m)) logs)))))
+
+;;;; ---- C-SPC on a blank line ----
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-on-a-blank-line-fills-it-with-the-nearest-entrys-next-node ()
+  "`C-SPC' on the blank last line asks for `2.1''s `:next' and writes `2.2 - ' there, opening no line."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2.2")
+    ;; Arrange
+    (goto-char (point-max))
+    ;; Act
+    (agent-repl-prompt-entries-advance-or-open-sibling)
+    ;; Assert
+    (should (equal (list (buffer-string) (plist-get (car asked) :label) (plist-get (car asked) :direction))
+                   (list "1.1 - yes\n1 🔧 Fixed\n2.1 - no\n2.2 - " "2.1" '(:arm :next))))
+    (should (cl-some (lambda (m) (string-match-p "blank-open ws=ws-1 label=2.1 way=:next to=2.2" m)) logs))))
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-on-a-blank-line-under-a-blank-entry-uses-that-blank-entry ()
+  "The nearest entry above is used though it is blank: `2.1 - ' gives `2.2 - ', not the filled `1.1'."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2.2")
+    ;; Arrange
+    (save-excursion (goto-char 25) (delete-region 25 29))
+    (goto-char (point-max))
+    ;; Act
+    (agent-repl-prompt-entries-advance-or-open-sibling)
+    ;; Assert
+    (should (equal (list (plist-get (car asked) :label) (agent-repl-test-prompt-entries--line))
+                   '("2.1" "2.2 - ")))))
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-on-a-blank-line-falls-back-to-the-aunt ()
+  "The daemon's aunt answer, `3', is written as `3 - '."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "3")
+    ;; Arrange
+    (goto-char (point-max))
+    ;; Act
+    (agent-repl-prompt-entries-advance-or-open-sibling)
+    ;; Assert
+    (should (equal (agent-repl-test-prompt-entries--line) "3 - "))))
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-on-a-blank-line-with-no-next-node-flashes ()
+  "With no next node the blank line stays blank and the composer says so."
+  (agent-repl-test-prompt-entries--stepping agent-repl-test-prompt-entries--none
+    ;; Arrange
+    (goto-char (point-max))
+    ;; Act
+    (agent-repl-prompt-entries-advance-or-open-sibling)
+    ;; Assert
+    (should (equal (list (agent-repl-test-prompt-entries--line) flashed)
+                   '("" (("ws-1" "2.1 is the last sibling to answer")))))
+    (should (cl-some (lambda (m) (string-match-p "blank-none ws=ws-1 label=2.1" m)) logs))))
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-on-a-blank-line-above-every-entry-refuses ()
+  "A blank line with no entry above refuses and asks the daemon nothing."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2.2")
+    ;; Arrange
+    (erase-buffer)
+    (insert "\n2.1 - no")
+    (goto-char (point-min))
+    ;; Act / Assert
+    (cl-letf (((symbol-function 'agent-repl-prompt-entries--entries) (lambda () '(("2.1" 2 8)))))
+      (should-error (agent-repl-prompt-entries-advance-or-open-sibling) :type 'user-error))
+    (should (null asked))))
+
+(ert-deftest agent-repl-test-prompt-entries-the-on-entry-or-blank-filter-names-the-command-on-an-entry-or-a-blank-line-below-one ()
+  "The C-SPC filter yields its command on an entry line and a blank line below one, else nil."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "1.1.1")
+    (dolist (case `((3 agent-repl-test-prompt-entries--cmd) (,(point-max) agent-repl-test-prompt-entries--cmd) (15 nil)))
+      ;; Arrange
+      (goto-char (car case))
+      ;; Act / Assert
+      (should (equal (list (car case) (agent-repl-prompt-entries--on-entry-or-blank-filter 'agent-repl-test-prompt-entries--cmd))
+                     case)))))
