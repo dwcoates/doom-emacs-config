@@ -105,10 +105,10 @@ describe("statusArmClass", () => {
     expect(() => statusArmClass("hibernated")).toThrow(MalformedView);
   });
 
-  // EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30).
+  // EVERY WAIT ON THE VENDOR IS BLUE (owner ruling, 2026-11-30).
   it.each([
-    ["working", "submitting", "tone-none"],
-    ["working", "waiting", "tone-none"],
+    ["working", "submitting", "tone-blue"],
+    ["working", "waiting", "tone-blue"],
     ["working", "thinking", "tone-red"],
     ["working", "reading", "tone-red"],
   ])("gives %s · %s the class %s", (arm, step, expected) => {

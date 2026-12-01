@@ -814,7 +814,7 @@ func TestLoadRenderColorsRefusesABadComposerOpenSubstatuses(t *testing.T) {
 	}
 }
 
-func TestTheGlyphInksAreAFailedMergesRedCompactionsOrangeAndASilentVendorsBlue(t *testing.T) {
+func TestTheGlyphInksAreAFailedMergesRedAndCompactionsOrange(t *testing.T) {
 	// Arrange.
 	c := loadColors(t)
 
@@ -822,8 +822,8 @@ func TestTheGlyphInksAreAFailedMergesRedCompactionsOrangeAndASilentVendorsBlue(t
 	got := c.GlyphInks
 
 	// Assert.
-	if len(got) != 3 || got["merge_failed"] != "red" || got["compacting"] != "orange" || got["vendor_silent"] != "blue" {
-		t.Fatalf("glyph_inks = %v, want merge_failed: red, compacting: orange (owner ruling, 2026-10-13) and vendor_silent: blue (owner ruling, 2026-11-08)", got)
+	if len(got) != 2 || got["merge_failed"] != "red" || got["compacting"] != "orange" {
+		t.Fatalf("glyph_inks = %v, want merge_failed: red and compacting: orange (owner ruling, 2026-10-13)", got)
 	}
 }
 
@@ -1080,10 +1080,10 @@ func TestLoadRenderColorsRefusesMalformedColorValues(t *testing.T) {
 	}
 }
 
-func TestTheFooterStepsGreyEveryWaitOnTheVendor(t *testing.T) {
+func TestTheFooterStepsBlueEveryWaitOnTheVendor(t *testing.T) {
 	// Arrange.
 	c := loadColors(t)
-	want := map[string]map[string]string{"working": {"submitting": ColorNone, "waiting": ColorNone}}
+	want := map[string]map[string]string{"working": {"submitting": "blue", "waiting": "blue"}}
 
 	// Act.
 	got := c.FooterSteps
@@ -1101,7 +1101,7 @@ func TestFooterStepColorAnswersAStepsOwnColorElseItsStatuss(t *testing.T) {
 		step string
 		want string
 	}{
-		{name: "a step with a color of its own", arm: "working", step: "waiting", want: ColorNone},
+		{name: "a step with a color of its own", arm: "working", step: "waiting", want: "blue"},
 		{name: "a step that takes its status's color", arm: "working", step: "thinking", want: "red"},
 		{name: "a status with no step", arm: "idle", step: "", want: "green"},
 	}

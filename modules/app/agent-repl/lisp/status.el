@@ -641,11 +641,11 @@ sits flush on the bar with no ground of its own.  See
     (:degraded        . "turquoise")
     (:turn-failed     . "turquoise")
 
-    ;; EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): the
+    ;; EVERY WAIT ON THE VENDOR IS BLUE (owner ruling, 2026-11-30): the
     ;; workspace turns red only once the vendor answers.
-    (:submitting        . "none")
-    (:awaiting-response . "none")
-    (:vendor-silent     . "none")
+    (:submitting        . "blue")
+    (:awaiting-response . "blue")
+    (:vendor-silent     . "blue")
     (:thinking        . "red")
     (:clearing        . "red")
     (:compacting      . "red")
@@ -751,7 +751,7 @@ explicitly overrides.")
 (defconst agent-repl-status-vendor-wait-arms
   '(:submitting :awaiting-response :vendor-silent)
   "The roster status arms of a turn in flight that waits on the vendor.
-Each takes no color in `agent-repl-status-color-table\=' (owner ruling,
+Each is blue in `agent-repl-status-color-table\=' (owner ruling,
 2026-11-30): the workspace turns red only once the vendor answers.  They
 are still a turn running, which is what `agent-repl--working-states\='
 reads them for.")
@@ -816,8 +816,7 @@ red tab (owner ruling, 2026-10-13).")
 
 (defconst agent-repl-status-glyph-inks
   '((:merge-failed  . "red")
-    (:compacting    . "orange")
-    (:vendor-silent . "blue"))
+    (:compacting    . "orange"))
   "The ink a status arm\='s drawn mark takes where it differs from the arm\='s
 own color, keyed by roster status arm.
 
@@ -825,8 +824,7 @@ Emacs\='s corner of the fixture\='s `glyph_inks\=', asserted against it.
 The arm\='s color stays the WORKSPACE\='s status -- the tab\='s ground --
 while the mark before the name takes the ink: a failed merge is a green
 tab with a red merge glyph, a compacting turn a red tab with an orange
-dot (owner ruling, 2026-10-13), and a turn whose vendor has gone silent a
-red tab with a blue dot (owner ruling, 2026-11-08).")
+dot (owner ruling, 2026-10-13).")
 
 (defconst agent-repl-status-attention-glyph "dot"
   "The glyph NAME of the steady attention marker.
@@ -940,10 +938,18 @@ text\='s ink."
     (:thinking . ,(agent-repl--tab-palette-row
                    'agent-repl-tab-thinking
                    agent-repl--color-thinking-red))
-    ;; EVERY WAIT ON THE VENDOR HAS NO ROW (owner ruling, 2026-11-30):
-    ;; `:submitting', `:awaiting-response' and `:vendor-silent' take no
-    ;; color and draw as an uncolored tab until the vendor answers.  A
-    ;; silent vendor's dot, inked blue, still says it may detach.
+    ;; EVERY WAIT ON THE VENDOR IS BLUE (owner ruling, 2026-11-30):
+    ;; `:submitting', `:awaiting-response' and `:vendor-silent' draw the
+    ;; init blue until the vendor answers.
+    (:submitting . ,(agent-repl--tab-palette-row
+                     'agent-repl-tab-init
+                     agent-repl--color-init-blue))
+    (:awaiting-response . ,(agent-repl--tab-palette-row
+                            'agent-repl-tab-init
+                            agent-repl--color-init-blue))
+    (:vendor-silent . ,(agent-repl--tab-palette-row
+                        'agent-repl-tab-init
+                        agent-repl--color-init-blue))
     ;; The two context cuts borrow thinking's red rather than taking a shade
     ;; of their own: they make the SAME claim about what the user cannot do,
     ;; and only the phase word in the footer distinguishes them.

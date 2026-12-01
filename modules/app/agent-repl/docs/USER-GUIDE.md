@@ -1120,7 +1120,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - Its sidebar row's name and its tab's name dim the moment you scroll its feed, type in its composer, step through its feed or follow a link in its page.
   - Looking at it, for any length of time, does not dim it.
   - The next turn's start brings the color back.
-- **A working or merging workspace's sidebar name always wears its status color**, red, grey while its turn waits on the vendor, or purple, whether or not you have worked in it.
+- **A working or merging workspace's sidebar name always wears its status color**, red, blue while its turn waits on the vendor, or purple, whether or not you have worked in it.
 - **A background workspace's sidebar name is red while it runs a turn.**
   - Otherwise it follows the idle rule, in the color of the turn end beneath the background (green, or turquoise for a failed turn) until you work in it.
 - **A colored bar left of a sidebar row's tab number shows how few presses of `s-[` or `s-]` reach it.**
@@ -1271,7 +1271,7 @@ An event that is not a message is drawn in the feed as an **outcome marker**: a 
     - Again after each round of tool calls, until the API starts answering the request that carries their results.
     - Once nothing has come back from the vendor for 45 seconds.
   - It returns to `working · thinking` the moment the vendor answers.
-  - While the footer reads `working · submitting` or `working · waiting`, the footer, the sidebar dot and the tab are grey; they turn red once the vendor answers.
+  - While the footer reads `working · submitting` or `working · waiting`, the footer, the sidebar dot and the tab are blue; they turn red once the vendor answers.
   - A wait of 45 seconds or more also inks the sidebar dot blue, since the session may have lost the vendor.
 - **A turn the vendor failed is retried for you:**
   - When a turn ends on an API failure that waiting can cure (an overload, the API's own error, a lost connection), agent-repl asks the agent to continue every 30 seconds, for up to 2 hours from the first failure. The vendor makes no retries of its own.

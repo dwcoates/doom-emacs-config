@@ -3169,11 +3169,14 @@ The buffer and the prior window configuration are both restored after."
   "Blue is every way the workspace is UNUSABLE right now (owner ruling,
 2026-10-02): an agent-repl fault, a network fault and a refused close.  A
 turn that died with agent-repl's machinery is one (owner ruling,
-2026-10-06), and so is the daemon itself being impaired."
+2026-10-06), and so is the daemon itself being impaired.  Every wait on
+the vendor (submitting, awaiting a response, a silent vendor) is blue too
+(owner ruling, 2026-12-01), which leaves the composer open."
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "blue") #'string<)
                  (sort (list :severed :dead :start-failed :turn-died :network-fault
-                             :closing :daemon-impaired)
+                             :closing :daemon-impaired
+                             :submitting :awaiting-response :vendor-silent)
                        #'string<))))
 
 (ert-deftest agent-repl-test-tab-spec-turn-died-is-blue ()
@@ -3218,11 +3221,11 @@ arm: it paints only the tab's [N] run."
                  (sort (list :thinking :clearing :compacting)
                        #'string<))))
 
-(ert-deftest agent-repl-test-status-every-wait-on-the-vendor-is-grey ()
-  "A turn waiting on the vendor takes no color (owner ruling, 2026-11-30)."
+(ert-deftest agent-repl-test-status-every-wait-on-the-vendor-is-blue ()
+  "A turn waiting on the vendor takes blue (owner ruling, 2026-11-30)."
   ;; Act / Assert
   (dolist (arm agent-repl-status-vendor-wait-arms)
-    (should (equal (alist-get arm agent-repl-status-color-table) "none"))))
+    (should (equal (alist-get arm agent-repl-status-color-table) "blue"))))
 
 (ert-deftest agent-repl-test-status-yellow-is-detached-work-alone ()
   "Yellow is the one state between a running turn and nothing running."
@@ -3251,13 +3254,10 @@ ruling, 2026-10-08), never the red of a working turn."
 
 (ert-deftest agent-repl-test-status-none-is-a-real-answer ()
   "The grey arms take no colour: no session, incidentally inactive, a
-session booting (owner ruling, 2026-10-13), and a turn awaiting the vendor
-\(owner ruling, 2026-11-30)."
+session booting (owner ruling, 2026-10-13)."
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "none") #'string<)
-                 (sort (list :none :inactive :init :submitting :vendor-silent
-                             :awaiting-response)
-                       #'string<))))
+                 (sort (list :none :inactive :init) #'string<))))
 
 (ert-deftest agent-repl-test-status-an-unknown-arm-paints-nothing ()
   "An arm this build does not know is a breach the codec already refused;
@@ -3301,20 +3301,12 @@ purple already says a merge is in flight, and a landed merge shows nothing
                          (agent-repl-status--glyph-ink-color :compacting))
                    (list agent-repl-status-dot-glyph agent-repl--color-compaction-orange)))))
 
-(ert-deftest agent-repl-test-status-a-vendor-silent-tab-draws-a-blue-dot ()
-  "A turn whose vendor went silent draws the dot inked blue (owner ruling, 2026-11-08)."
-  ;; Arrange
-  (agent-repl-test--with-clean-state
-    ;; Act / Assert
-    (should (equal (list (agent-repl-status-tab-glyph "alpha" :vendor-silent)
-                         (agent-repl-status--glyph-ink-color :vendor-silent))
-                   (list agent-repl-status-dot-glyph agent-repl--color-init-blue)))))
-
-(ert-deftest agent-repl-test-status-a-wait-on-the-vendor-draws-an-uncolored-tab ()
-  "A turn waiting on the vendor has no palette row, so its tab is uncolored."
+(ert-deftest agent-repl-test-status-a-wait-on-the-vendor-draws-the-blue-tab ()
+  "A turn waiting on the vendor draws the same palette row as a severed one."
   ;; Act / Assert
   (dolist (arm agent-repl-status-vendor-wait-arms)
-    (should-not (assq arm agent-repl--tab-palette))))
+    (should (equal (alist-get arm agent-repl--tab-palette)
+                   (alist-get :severed agent-repl--tab-palette)))))
 
 (ert-deftest agent-repl-test-status-an-uninked-glyph-takes-no-foreground ()
   "A glyph on an arm with no ink keeps the tab\='s foreground."

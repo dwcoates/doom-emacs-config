@@ -147,9 +147,9 @@ describe("rosterStatusColor", () => {
     ["thinking", "red"],
     // EVERY WAIT ON THE VENDOR IS GREY (owner ruling, 2026-11-30): the
     // workspace turns red only once the vendor answers.
-    ["submitting", "none"],
-    ["awaitingResponse", "none"],
-    ["vendorSilent", "none"],
+    ["submitting", "blue"],
+    ["awaitingResponse", "blue"],
+    ["vendorSilent", "blue"],
     ["idleAsync", "yellow"],
     ["ready", "green"],
     ["merging", "purple"],
@@ -252,8 +252,8 @@ describe("gateGlyph", () => {
 // a step's own color where `footer_steps` names one, else its status's.
 describe("footerStepColor", () => {
   it.each([
-    ["working", "submitting", "none"],
-    ["working", "waiting", "none"],
+    ["working", "submitting", "blue"],
+    ["working", "waiting", "blue"],
     ["working", "thinking", "red"],
     ["working", undefined, "red"],
     ["idle", "done", "green"],
@@ -270,13 +270,13 @@ describe("glyphInk", () => {
   it.each([
     ["mergeFailed", "red"],
     ["compacting", "orange"],
-    ["vendorSilent", "blue"],
   ])("inks %s's mark %s", (arm, ink) => {
     expect(glyphInk(arm)).toBe(ink);
   });
 
   it("names no ink for an arm whose mark takes its own color", () => {
     expect(glyphInk("thinking")).toBeUndefined();
+    expect(glyphInk("vendorSilent")).toBeUndefined();
   });
 });
 
