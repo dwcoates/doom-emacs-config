@@ -61,6 +61,14 @@
           "  (defun agent-repl-test-bc-bump () (setq shared (1+ shared))))\n")
   "A module defining two top-level functions and one closure over a `let'.")
 
+(defun agent-repl-test-bc--costed (fn &rest args)
+  "Run FN on ARGS as `agent-repl-stall-culprit-cost' does, at a cost by function.
+`agent-repl-test-bc-one' costs 2.5ms and 5kb, any other 3.0ms and 7kb."
+  (cons (apply fn args)
+        (if (eq (car args) 'agent-repl-test-bc-one)
+            '(:elapsed-ms 2.5 :allocated-kb 5)
+          '(:elapsed-ms 3.0 :allocated-kb 7))))
+
 ;;;; ---- What a load defined ----
 
 (ert-deftest agent-repl-test-bc-file-functions-lists-top-level-definitions-in-order ()
@@ -308,10 +316,51 @@
       (agent-repl-test-bc--load-module root "alpha" agent-repl-test-bc--source)
       (agent-repl-bytecode-schedule root '("alpha"))
       ;; Act
-      (agent-repl-bytecode--slice)
+      (cl-letf (((symbol-function 'agent-repl-stall-culprit-cost) #'agent-repl-test-bc--costed))
+        (agent-repl-bytecode--slice))
       ;; Assert
       (should (equal (car agent-repl-test-bc--infos)
-                     "elisp.bytecode.compiled functions=2 failed=0 closures=1 files=1 slices=1 interrupted=0 cpu-ms=0 wall-ms=0")))))
+                     (concat "elisp.bytecode.compiled functions=2 failed=0 closures=1 files=1 slices=1 interrupted=0 cpu-ms=0 wall-ms=0"
+                             " slowest=agent-repl-test-bc-two=3.0ms/7kb,agent-repl-test-bc-one=2.5ms/5kb"))))))
+
+(ert-deftest agent-repl-test-bc-each-compile-is-measured-by-the-cost-helper ()
+  "Every queued function's compile runs through `agent-repl-stall-culprit-cost'."
+  (agent-repl-test-bc--with
+    (agent-repl-test-bc--with-root root
+      ;; Arrange
+      (agent-repl-test-bc--load-module root "alpha" agent-repl-test-bc--source)
+      (agent-repl-bytecode-schedule root '("alpha"))
+      (let ((measured nil))
+        ;; Act
+        (cl-letf (((symbol-function 'agent-repl-stall-culprit-cost)
+                   (lambda (fn &rest args)
+                     (push (cons fn (car args)) measured)
+                     (apply #'agent-repl-test-bc--costed fn args))))
+          (agent-repl-bytecode--slice))
+        ;; Assert
+        (should (equal (nreverse measured)
+                       '((agent-repl-bytecode--compile . agent-repl-test-bc-one)
+                         (agent-repl-bytecode--compile . agent-repl-test-bc-two))))))))
+
+(ert-deftest agent-repl-test-bc-keep-slowest-orders-slowest-first ()
+  "A compile slower than those kept goes ahead of them."
+  (should (equal (agent-repl-bytecode--keep-slowest
+                  '((a :elapsed-ms 4.0 :allocated-kb 1)) 'b '(:elapsed-ms 9.0 :allocated-kb 2))
+                 '((b :elapsed-ms 9.0 :allocated-kb 2) (a :elapsed-ms 4.0 :allocated-kb 1)))))
+
+(ert-deftest agent-repl-test-bc-keep-slowest-drops-past-the-limit ()
+  "Only the `agent-repl-bytecode-slowest-recorded' slowest are kept."
+  (let ((agent-repl-bytecode-slowest-recorded 2))
+    (should (equal (agent-repl-bytecode--keep-slowest
+                    '((a :elapsed-ms 9.0 :allocated-kb 1) (b :elapsed-ms 4.0 :allocated-kb 1))
+                    'c '(:elapsed-ms 1.0 :allocated-kb 1))
+                   '((a :elapsed-ms 9.0 :allocated-kb 1) (b :elapsed-ms 4.0 :allocated-kb 1))))))
+
+(ert-deftest agent-repl-test-bc-keep-slowest-leaves-its-list-alone ()
+  "The list passed in is not changed by the sort."
+  (let ((kept (list (cons 'a '(:elapsed-ms 1.0 :allocated-kb 1)))))
+    (agent-repl-bytecode--keep-slowest kept 'b '(:elapsed-ms 9.0 :allocated-kb 1))
+    (should (equal kept '((a :elapsed-ms 1.0 :allocated-kb 1))))))
 
 ;;;; ---- One function's compile ----
 

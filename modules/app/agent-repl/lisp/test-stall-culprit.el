@@ -302,7 +302,7 @@ Each memory window reported to the daemon is pushed onto
                         (agent-repl-test-stall-culprit--advance 0.0125)
                         (agent-repl-test-stall-culprit--allocate 3072))))))
       ;; Assert
-      (should (equal cost '(:elapsed-ms "12.5" :allocated-kb 3))))))
+      (should (equal cost '(:elapsed-ms 12.5 :allocated-kb 3))))))
 
 (ert-deftest agent-repl-test-stall-culprit-cost-lets-a-signal-through ()
   "A function that signals signals through the cost, which answers nothing."

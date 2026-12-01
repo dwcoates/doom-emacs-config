@@ -49,6 +49,7 @@
 (declare-function agent-repl--register-timer "core" (key timer))
 (declare-function agent-repl--cancel-timer-key "core" (key))
 (declare-function agent-repl--elisp-module-file "config" (root module))
+(declare-function agent-repl-stall-culprit-cost "stall-culprit" (fn &rest args))
 
 (defconst agent-repl-bytecode--log-scope
   '(:agent-repl-central "the loaded elisp is process-wide")
@@ -57,10 +58,15 @@
 (defvar agent-repl-bytecode-slice-seconds 0.01
   "The longest one compile slice runs before it yields, in seconds.
 A slice stops after the function that crosses it, so a slice is this plus
-at most one function's compile (14ms was the slowest measured).")
+at most one function's compile.  One compile is not always short: slices
+with no collection inside ran 0.53s to 0.70s on the 2026-11-29 19:31
+reload, and each run's record names its slowest compiles (`slowest=').")
 
 (defvar agent-repl-bytecode-interval 0.02
   "Seconds between compile slices while functions remain.")
+
+(defvar agent-repl-bytecode-slowest-recorded 5
+  "How many of a run's slowest compiles its record names.")
 
 (defvar agent-repl-bytecode--queue nil
   "The functions left to compile, each `(SYMBOL . FILE)', in load order.")
@@ -68,7 +74,9 @@ at most one function's compile (14ms was the slowest measured).")
 (defvar agent-repl-bytecode--run nil
   "The compile run under way, a plist, or nil.
 `:started' (`agent-repl--now'), `:files', `:compiled', `:failed',
-`:closures', `:slices', `:interrupted' and `:cpu' (seconds spent in slices).")
+`:closures', `:slices', `:interrupted', `:cpu' (seconds spent in slices) and
+`:slowest', the run's slowest compiles so far, each `(SYMBOL . COST)' with
+COST an `agent-repl-stall-culprit-cost' plist, slowest first.")
 
 (defun agent-repl-bytecode--top-level-p (fn)
   "Return non-nil when interpreted function FN captured no lexical binding.
@@ -123,7 +131,7 @@ loaded by the caller that names it, a broken caller, and is an ERROR."
     (setq agent-repl-bytecode--queue (nreverse queue)
           agent-repl-bytecode--run (list :started (agent-repl--now) :files files
                                          :compiled 0 :failed 0 :closures closures
-                                         :slices 0 :interrupted 0 :cpu 0.0))
+                                         :slices 0 :interrupted 0 :cpu 0.0 :slowest nil))
     (agent-repl--info agent-repl-bytecode--log-scope
                       "elisp.bytecode.scheduled functions={functions} files={files} closures={closures}"
                       :functions (length agent-repl-bytecode--queue) :files files :closures closures)
@@ -163,6 +171,15 @@ redefined or advised since it was queued) or `failed' (logged at ERROR)."
                             :function symbol :file (prin1-to-string file) :error (prin1-to-string err))
          'failed)))))
 
+(defun agent-repl-bytecode--keep-slowest (slowest symbol cost)
+  "Answer SLOWEST with SYMBOL's compile COST among it, slowest first.
+SLOWEST is a run's `:slowest'; the answer keeps the
+`agent-repl-bytecode-slowest-recorded' slowest."
+  (seq-take (sort (cons (cons symbol cost) (copy-sequence slowest))
+                  (lambda (a b) (> (plist-get (cdr a) :elapsed-ms)
+                                   (plist-get (cdr b) :elapsed-ms))))
+            agent-repl-bytecode-slowest-recorded))
+
 (defun agent-repl-bytecode--slice ()
   "Compile queued functions until the slice's time is up or input is pending.
 Input is checked BETWEEN functions (`input-pending-p'), never awaited with
@@ -177,8 +194,11 @@ run ends, and is recorded, when the queue is empty."
                 (< (agent-repl--now) deadline)
                 (not (setq interrupted (input-pending-p))))
       (let* ((head (car agent-repl-bytecode--queue))
-             (outcome (agent-repl-bytecode--compile (car head) (cdr head))))
+             (measured (agent-repl-stall-culprit-cost #'agent-repl-bytecode--compile (car head) (cdr head)))
+             (outcome (car measured)))
         (setq agent-repl-bytecode--queue (cdr agent-repl-bytecode--queue))
+        (plist-put run :slowest (agent-repl-bytecode--keep-slowest
+                                 (plist-get run :slowest) (car head) (cdr measured)))
         (pcase outcome
           ('compiled (plist-put run :compiled (1+ (plist-get run :compiled))))
           ('failed (plist-put run :failed (1+ (plist-get run :failed)))))))
@@ -189,12 +209,17 @@ run ends, and is recorded, when the queue is empty."
     (unless agent-repl-bytecode--queue
       (agent-repl--cancel-timer-key :bytecode)
       (agent-repl--info agent-repl-bytecode--log-scope
-                        "elisp.bytecode.compiled functions={functions} failed={failed} closures={closures} files={files} slices={slices} interrupted={interrupted} cpu-ms={cpu_ms} wall-ms={wall_ms}"
+                        "elisp.bytecode.compiled functions={functions} failed={failed} closures={closures} files={files} slices={slices} interrupted={interrupted} cpu-ms={cpu_ms} wall-ms={wall_ms} slowest={slowest}"
                         :functions (plist-get run :compiled) :failed (plist-get run :failed)
                         :closures (plist-get run :closures) :files (plist-get run :files)
                         :slices (plist-get run :slices) :interrupted (plist-get run :interrupted)
                         :cpu_ms (round (* 1000 (plist-get run :cpu)))
-                        :wall_ms (round (* 1000 (- (agent-repl--now) (plist-get run :started)))))
+                        :wall_ms (round (* 1000 (- (agent-repl--now) (plist-get run :started))))
+                        :slowest (mapconcat (lambda (cell)
+                                              (format "%s=%sms/%skb" (car cell)
+                                                      (plist-get (cdr cell) :elapsed-ms)
+                                                      (plist-get (cdr cell) :allocated-kb)))
+                                            (plist-get run :slowest) ","))
       (setq agent-repl-bytecode--run nil))))
 
 (provide 'bytecode)
