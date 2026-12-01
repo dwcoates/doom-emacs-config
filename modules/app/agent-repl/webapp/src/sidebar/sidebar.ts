@@ -122,7 +122,7 @@ export interface SidebarDeps {
   wallPhase?: WallPhaseEnv;
   /** What the unseen gate reads (`unseen.ts`). Defaults to the page. */
   unseen?: UnseenEnv;
-  /** What a roster draw's timing reads (`draw-timing.ts`). Defaults to the page. */
+  /** What a roster draw's timing reads (`draw-timing.ts`). Defaults to the page's clock and `frame`. */
   drawTiming?: DrawTimingEnv;
   /** Schedules a callback for the next animation frame, where a push is drawn. Defaults to the page's. */
   frame?: (callback: () => void) => void;
@@ -227,7 +227,6 @@ function mountSidebarIn(
 
   retireStoredPrefs(deps.storage === undefined ? pageStorage() : deps.storage);
   const view = createSidebarView();
-  const drawTiming = deps.drawTiming ?? drawTimingEnv();
   const attention = new AttentionRegistry(deps.timers);
   // THE ROSTER IS WHERE A SWITCH TO THIS WORKSPACE IS STATED, whichever path
   // made it, so the one edge every switch crosses is watched here.
@@ -464,6 +463,10 @@ function mountSidebarIn(
   // snapshot of it already applied (roster-streams.ts), and the frame draws
   // whichever is newest, redrawing only the streams it changed (roster.ts).
   const frame = deps.frame ?? nextFrame;
+  // A ROSTER DRAW'S TIMING WAITS ON THE RAIL'S OWN FRAME, so its record is
+  // written at the frame the draw itself is drawn in: a test that drains its
+  // frames writes it there, never at a real animation frame after it ended.
+  const drawTiming = deps.drawTiming ?? drawTimingEnv(frame);
   // THE FIRST PAINT OF EACH SELECT'S SELECTION is recorded beside the page's
   // own (selection-paint.ts), with the switch's sidebar latency.
   const selectionPaint = createSelectionPaint({ wallNow: deps.wallNow ?? (() => Date.now()), frame }, deps.recordLatency);
