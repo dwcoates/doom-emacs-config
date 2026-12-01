@@ -299,7 +299,10 @@ type FooterSink interface {
 	// agent's watch opens, so the running turn's frames land on a turn that
 	// already stands. startedAt is the turn row's start, nil when the daemon
 	// holds no row for it (the vendor started it while no daemon watched).
-	OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time)
+	// open is the main agent's items of the turn the shim states still open
+	// (conversation.v1.SessionStarted.open_activity), each as the frame that
+	// surfaced it, so a call running across the attach stands as running.
+	OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time, open []*conversationv1.SessionOpenActivity)
 	// OnTurnOpened is the TURN-OPEN EDGE: the prompt queue's accepted turn,
 	// handed over by the watcher. Nothing on the shim's streams states it —
 	// the first frame of a turn is an activity, by which time `submitting` is

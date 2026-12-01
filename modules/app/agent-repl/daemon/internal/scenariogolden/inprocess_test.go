@@ -192,7 +192,7 @@ func newInProcess(t *testing.T) *inProcess {
 	started := shimfacts.StartedSession("vendor-"+t.Name(), shimfacts.DefaultBuildSHA, shimfacts.DefaultModel)
 	w, err := sessionwatcher.Start(ctx, d.ws, d.client, sessionwatcher.Session{Started: started, Opening: sessionwatcher.WorkspaceOpened()},
 		sessionwatcher.Sinks{
-			Feed: resolver, Footer: nop{}, Topbar: nop{}, Sidebar: nop{}, Holds: nop{}, Lifecycle: nop{},
+			Feed: resolver, Footer: nopFooter{}, Topbar: nop{}, Sidebar: nop{}, Holds: nop{}, Lifecycle: nop{},
 			Commands: nop{}, CacheLapse: nop{}, Clock: clock.System{},
 		}, log)
 	if err != nil {

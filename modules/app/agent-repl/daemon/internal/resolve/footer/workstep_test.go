@@ -267,7 +267,7 @@ func TestARunningTurnFoundAtAttachIsWorkingFromItsRowsStart(t *testing.T) {
 			h.r.OnMainAgent(testWS, mainAgent)
 
 			// Act.
-			h.r.OnTurnRunningAtAttach(testWS, testTurnID, tc.startedAt)
+			h.r.OnTurnRunningAtAttach(testWS, testTurnID, tc.startedAt, nil)
 
 			// Assert.
 			if got := stepName(working(t, h)); got == "submitting" || got == "" {
@@ -288,7 +288,7 @@ func TestARunningTurnFoundAtAttachLeavesAStandingTurn(t *testing.T) {
 	h.r.OnActivity(testWS, mainAgent, itemFrame(t, "u-1", "bash", "start"))
 
 	// Act.
-	h.r.OnTurnRunningAtAttach(testWS, testTurnID, nil)
+	h.r.OnTurnRunningAtAttach(testWS, testTurnID, nil, nil)
 
 	// Assert.
 	if got := stepName(working(t, h)); got != "executing" {
@@ -422,5 +422,23 @@ func TestTheSilenceThresholdRepublishesTheStripAndRecordsTheWaitingStep(t *testi
 	}
 	if !hasLevel(h.log.Records(), "info", "daemon.footer.vendor_silence") {
 		t.Fatal("no INFO vendor_silence record for the step turning to waiting")
+	}
+}
+
+func TestStepLabelNamesEveryStep(t *testing.T) {
+	tests := []struct {
+		step workStep
+		want string
+	}{
+		{stepNone, "none"}, {stepThinking, "thinking"}, {stepExecuting, "executing"}, {stepReading, "reading"},
+		{stepWriting, "writing"}, {stepSearching, "searching"}, {stepFetching, "fetching"}, {stepDelegating, "delegating"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			// Act, Assert
+			if got := stepLabel(tt.step); got != tt.want {
+				t.Fatalf("stepLabel(%d) = %q, want %q", tt.step, got, tt.want)
+			}
+		})
 	}
 }

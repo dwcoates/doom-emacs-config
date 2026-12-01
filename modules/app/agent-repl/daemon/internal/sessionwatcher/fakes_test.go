@@ -324,8 +324,18 @@ func (s *feedSink) OnSessionStarted(_ ids.WorkspaceID, started *conversationv1.S
 
 type footerSink struct{ rec *recorder }
 
-func (s *footerSink) OnTurnRunningAtAttach(_ ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time) {
-	s.rec.emit(event{sink: "footer", method: "OnTurnRunningAtAttach", detail: runningDetail(turn, startedAt)})
+func (s *footerSink) OnTurnRunningAtAttach(_ ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time, open []*conversationv1.SessionOpenActivity) {
+	s.rec.emit(event{sink: "footer", method: "OnTurnRunningAtAttach", detail: runningDetail(turn, startedAt) + openDetail(open)})
+}
+
+// openDetail names the open items stood with a running-at-attach turn, none
+// naming nothing.
+func openDetail(open []*conversationv1.SessionOpenActivity) string {
+	var detail string
+	for _, item := range open {
+		detail += "|open:" + item.GetActivity().GetActivityId().GetValue()
+	}
+	return detail
 }
 
 // runningDetail names a running-at-attach turn and whether its start is known.

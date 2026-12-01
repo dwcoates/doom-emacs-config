@@ -2412,7 +2412,7 @@ func (w *watcher) applySessionStartedLocked(started *conversationv1.SessionStart
 		ownTurn := w.turn != nil && *w.turn == ahead
 		if w.standTurnLocked(ahead, "daemon.sessionwatcher.state_transition", logsite.Msg("the session's facts name the turn already in flight")) {
 			if !ownTurn {
-				w.standRunningAtAttachLocked(ahead)
+				w.standRunningAtAttachLocked(ahead, started.GetOpenActivity())
 			}
 			w.restoreWaitingLocked(ahead, started.GetTurnsWaiting())
 		}
@@ -2499,7 +2499,8 @@ func isOpenQuestion(q *conversationv1.AgentQuestion) bool {
 
 // standRunningAtAttachLocked tells the views that TURN, which the adopted
 // shim names as its turn in flight and no delivery of this watcher's opened,
-// is running. Without it a daemon that took a busy workspace over drew it
+// is running, with the main agent's items the shim states still open in it.
+// Without it a daemon that took a busy workspace over drew it
 // `ready` until the turn ended (owner report, 2026-09-29: the workspace the
 // agent was working in read done after a deploy's handover).
 //
@@ -2507,7 +2508,7 @@ func isOpenQuestion(q *conversationv1.AgentQuestion) bool {
 // opens it after the facts): the running turn's frames then land on a turn
 // that already stands, and nothing standing it afterwards can wipe what they
 // said.
-func (w *watcher) standRunningAtAttachLocked(turn ids.TurnID) {
+func (w *watcher) standRunningAtAttachLocked(turn ids.TurnID, open []*conversationv1.SessionOpenActivity) {
 	var startedAt *time.Time
 	for _, open := range w.openAtAttach {
 		if open.ID == turn {
@@ -2518,9 +2519,9 @@ func (w *watcher) standRunningAtAttachLocked(turn ids.TurnID) {
 	}
 	w.log.Info("daemon.sessionwatcher.turn_running_at_attach",
 		"the adopted shim is running a turn; the views stand it", dlog.Context{
-			"turn_id": string(turn), "row_known": startedAt != nil,
+			"turn_id": string(turn), "row_known": startedAt != nil, "open_activity": len(open),
 		})
-	w.sinks.Footer.OnTurnRunningAtAttach(w.ws, turn, startedAt)
+	w.sinks.Footer.OnTurnRunningAtAttach(w.ws, turn, startedAt, open)
 	w.mu.later(func() { w.sinks.Sidebar.OnTurnRunningAtAttach(w.ws, turn, startedAt) })
 }
 

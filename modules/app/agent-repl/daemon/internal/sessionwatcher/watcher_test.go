@@ -3932,6 +3932,51 @@ func TestARunningTurnFoundAtAttachStandsOnTheViews(t *testing.T) {
 	}
 }
 
+// TestARunningTurnFoundAtAttachCarriesItsOpenItemsToTheFooter pins that the
+// main agent's items the session's facts state open reach the footer with the
+// running turn, so a call running across the attach reads as running rather
+// than as the vendor gone silent (2026-12-01).
+func TestARunningTurnFoundAtAttachCarriesItsOpenItemsToTheFooter(t *testing.T) {
+	tests := []struct {
+		name  string
+		units []string
+		want  string
+	}{
+		{name: "an open call", units: []string{"u-bash"}, want: "turn-1|start-unknown|open:u-bash"},
+		{name: "open items in the order they surfaced", units: []string{"u-bash", "u-read"}, want: "turn-1|start-unknown|open:u-bash|open:u-read"},
+		{name: "no open item", want: "turn-1|start-unknown"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := startHarness(t, Session{}, nil)
+			h.session = h.client.NextSessionOpen(t)
+			started := sessionStartedWaiting("turn-1")
+			for _, unit := range tt.units {
+				started.OpenActivity = append(started.OpenActivity, &conversationv1.SessionOpenActivity{
+					Activity: &conversationv1.AgentActivity{ActivityId: &conversationv1.AgentActivityId{Value: unit}},
+				})
+			}
+
+			// Act.
+			h.sendSessionStarted(t, started)
+			h.sendSessionUpdate(t, compactingUpdate())
+			seen := h.rec.until(t, "footer.OnSessionUpdate")
+
+			// Assert.
+			got := ""
+			for _, ev := range seen {
+				if ev.sink == "footer" && ev.method == "OnTurnRunningAtAttach" {
+					got = ev.detail
+				}
+			}
+			if got != tt.want {
+				t.Fatalf("footer running-at-attach = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestAnAskOpenAtAttachStandsOnTheGateViews pins that every ask the session's
 // facts name open reaches the footer, the roster and the merge queue as its
 // live start would have, while the feed and the host are not told again.

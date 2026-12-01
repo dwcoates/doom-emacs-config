@@ -787,10 +787,11 @@ func (r *resolver) AckTurn(ws ids.WorkspaceID) {
 // when its watcher attached. See sessionwatcher.FooterSink. A turn that already
 // stands is this daemon's own and stays as it is. The turn is running, so it is
 // past its submission and delivered; its clock counts from its row's start, or
-// from now when the daemon holds no row for it.
-func (r *resolver) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time) {
+// from now when the daemon holds no row for it. OPEN is the main agent's items
+// of the turn the shim states still open (restoreOpenActivity).
+func (r *resolver) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time, open []*conversationv1.SessionOpenActivity) {
 	r.mutate(ws, "daemon.footer.on_turn_running_at_attach", logsite.Msg("the footer took a turn the adopted shim is running"),
-		dlog.Context{"turn_id": string(turn), "row_known": startedAt != nil}, func(s *wsState) {
+		dlog.Context{"turn_id": string(turn), "row_known": startedAt != nil, "open_activity": len(open)}, func(s *wsState) {
 			if s.turn != nil {
 				r.logOf(ws, s).Debug("daemon.footer.on_turn_running_at_attach",
 					"a turn already stands; the adopted one is this daemon's own", dlog.Context{"turn_id": string(turn)})
@@ -802,6 +803,51 @@ func (r *resolver) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, st
 			}
 			r.applyTurnStarted(ws, s, &TurnStarted{ID: turn, At: at, Act: ActPrompt})
 			s.sawActivity = true
+			r.restoreOpenActivity(ws, s, open)
+		})
+}
+
+// restoreOpenActivity folds the main agent's items the shim states still open
+// in the turn found running at attach, each as the frame that surfaced it,
+// through the SAME fold a live frame takes (classify, trackFeed, heardOf): the
+// working step and the vendor's last word then stand exactly as they would
+// for a daemon that had watched the items surface. The last item to surface
+// is what the vendor was last heard saying, at the instant it surfaced. Without
+// it a successor read a running call as the vendor gone silent (2026-12-01: a
+// handover drew `waiting` over a nineteen-minute Bash call).
+func (r *resolver) restoreOpenActivity(ws ids.WorkspaceID, s *wsState, open []*conversationv1.SessionOpenActivity) {
+	if len(open) == 0 {
+		return
+	}
+	if s.mainAgent == "" {
+		r.logOf(ws, s).Error("daemon.footer.open_activity_at_attach",
+			"the shim states open items of the turn in flight while the footer knows no main agent; none is restored",
+			dlog.Context{
+				"open_activity":       len(open),
+				"invariant_violation": "the session's main agent is named before the turn in flight is stood",
+			})
+		return
+	}
+	main := &conversationv1.AgentId{Value: s.mainAgent}
+	units := make([]string, 0, len(open))
+	var last *conversationv1.SessionOpenActivity
+	var heard lastHeard
+	for _, item := range open {
+		act := item.GetActivity()
+		unit := act.GetActivityId().GetValue()
+		frame := r.classify(ws, s, act)
+		r.trackFeed(s, main, unit, frame)
+		units = append(units, unit)
+		last, heard = item, heardOf(frame, false)
+	}
+	r.heardFromVendorAt(ws, s, heard, time.UnixMilli(last.GetSurfacedAtMs()))
+	r.logOf(ws, s).Info("daemon.footer.open_activity_at_attach",
+		"the footer restored the open items of the turn found running at attach", dlog.Context{
+			"activity_ids":    units,
+			"step":            stepLabel(s.motion.step()),
+			"heard_at":        s.heardAt,
+			"last_heard":      s.heard.text,
+			"last_heard_edge": s.heard.cause,
 		})
 }
 

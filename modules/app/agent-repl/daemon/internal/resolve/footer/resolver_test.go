@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
@@ -1457,5 +1459,160 @@ func TestAnUnboundWorkspaceIsResolvedThroughTheRegistry(t *testing.T) {
 				t.Fatalf("bound dir = %q, want %q", dir, tt.wantDir)
 			}
 		})
+	}
+}
+
+// heardOfState is what the vendor was last heard saying, read off the
+// resolver's state.
+func heardOfState(h *harness) lastHeard {
+	h.r.mu.Lock()
+	defer h.r.mu.Unlock()
+	return h.r.stateLocked(testWS).heard
+}
+
+// openAtAttach is one item a shim states open at attach: UNIT's ARM frame at
+// PHASE, surfaced at AT.
+func openAtAttach(t *testing.T, unit string, arm, phase protoreflect.Name, at time.Time) *conversationv1.SessionOpenActivity {
+	t.Helper()
+	return &conversationv1.SessionOpenActivity{Activity: itemFrame(t, unit, arm, phase), SurfacedAtMs: at.UnixMilli()}
+}
+
+// attachedMidTurn arranges a daemon that took a busy workspace over, its main
+// agent named, and stands the running turn with OPEN.
+func attachedMidTurn(h *harness, open ...*conversationv1.SessionOpenActivity) {
+	connected(h)
+	h.r.OnMainAgent(testWS, mainAgent)
+	h.r.OnTurnRunningAtAttach(testWS, testTurnID, nil, open)
+}
+
+func TestATurnFoundRunningAtAttachStandsItsOpenItems(t *testing.T) {
+	tests := []struct {
+		name     string
+		open     func(t *testing.T) []*conversationv1.SessionOpenActivity
+		advance  time.Duration
+		wantStep string
+		wantEdge string
+		// wantSilence is whether the vendor_silence record fires.
+		wantSilence bool
+	}{
+		{
+			name: "a call running across the attach reads executing for as long as it runs",
+			open: func(t *testing.T) []*conversationv1.SessionOpenActivity {
+				return []*conversationv1.SessionOpenActivity{openAtAttach(t, "u-bash", "bash", "start", instant.Add(-4*time.Minute))}
+			},
+			advance: 19 * time.Minute, wantStep: "executing", wantEdge: "bash.start",
+		},
+		{
+			name: "the latest call to surface names the step",
+			open: func(t *testing.T) []*conversationv1.SessionOpenActivity {
+				return []*conversationv1.SessionOpenActivity{
+					openAtAttach(t, "u-bash", "bash", "start", instant.Add(-2*time.Minute)),
+					openAtAttach(t, "u-read", "read", "start", instant.Add(-time.Minute)),
+				}
+			},
+			advance: 19 * time.Minute, wantStep: "reading", wantEdge: "read.start",
+		},
+		{
+			name:    "a turn truly awaiting the vendor still turns to waiting",
+			open:    func(*testing.T) []*conversationv1.SessionOpenActivity { return nil },
+			advance: DefaultVendorSilence, wantStep: "waiting", wantEdge: "turn_opened", wantSilence: true,
+		},
+		{
+			name: "a response that surfaced before the attach is silent from its surfacing",
+			open: func(t *testing.T) []*conversationv1.SessionOpenActivity {
+				return []*conversationv1.SessionOpenActivity{openAtAttach(t, "u-reply", "response", "start", instant.Add(-30*time.Second))}
+			},
+			advance: DefaultVendorSilence - 30*time.Second, wantStep: "waiting", wantEdge: "response.start", wantSilence: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			attachedMidTurn(h, tt.open(t)...)
+			h.clock.Advance(tt.advance)
+
+			// Assert
+			if got := stepName(working(t, h)); got != tt.wantStep {
+				t.Fatalf("step = %q, want %q", got, tt.wantStep)
+			}
+			silence := silenceRecords(h)
+			if fired := len(silence) > 0; fired != tt.wantSilence {
+				t.Fatalf("vendor_silence fired = %v, want %v: %+v", fired, tt.wantSilence, silence)
+			}
+			if got := heardOfState(h).cause; got != tt.wantEdge {
+				t.Fatalf("last-heard edge = %q, want %q", got, tt.wantEdge)
+			}
+		})
+	}
+}
+
+func TestAnOpenCallLandingAfterTheAttachReturnsToTheNormalFlow(t *testing.T) {
+	// Arrange: the attach stood a running Bash call.
+	h := newHarness(t)
+	attachedMidTurn(h, openAtAttach(t, "u-bash", "bash", "start", instant.Add(-time.Minute)))
+
+	// Act: the call lands on the main watch, and the vendor then goes quiet.
+	h.r.OnActivity(testWS, mainAgent, itemFrame(t, "u-bash", "bash", "success"))
+	stepAfterLanding := stepName(working(t, h))
+	h.clock.Advance(DefaultVendorSilence)
+
+	// Assert
+	if stepAfterLanding != "thinking" {
+		t.Fatalf("step after the call landed = %q, want thinking", stepAfterLanding)
+	}
+	_, line := silenceLine(t, h)
+	if got := line.GetNotStarted().GetLastHeard().GetText(); got != "bash finished" {
+		t.Fatalf("last heard = %q, want the call's landing", got)
+	}
+}
+
+func TestTheRestoredOpenItemsAreRecorded(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	surfaced := instant.Add(-4 * time.Minute)
+
+	// Act
+	attachedMidTurn(h, openAtAttach(t, "u-bash", "bash", "start", surfaced))
+
+	// Assert
+	records := recordsOf(h.log.Records(), "daemon.footer.open_activity_at_attach")
+	if len(records) != 1 {
+		t.Fatalf("records = %+v, want one", records)
+	}
+	ctx := records[0].Context
+	units, _ := ctx["activity_ids"].([]string)
+	heardAt, _ := ctx["heard_at"].(time.Time)
+	if len(units) != 1 || units[0] != "u-bash" || ctx["step"] != "executing" || ctx["last_heard_edge"] != "bash.start" || !heardAt.Equal(surfaced) {
+		t.Fatalf("context = %+v, want u-bash executing, last heard bash.start at %v", ctx, surfaced)
+	}
+}
+
+func TestOpenItemsWithNoMainAgentNamedAreRefusedLoudly(t *testing.T) {
+	// Arrange: the link is up but the main agent was never named.
+	h := newHarness(t)
+	h.r.SetParticipants(testWS, true, true)
+	h.r.OnLink(testWS, shimclient.LinkConnected)
+
+	// Act
+	h.r.OnTurnRunningAtAttach(testWS, testTurnID, nil, []*conversationv1.SessionOpenActivity{
+		openAtAttach(t, "u-bash", "bash", "start", instant),
+	})
+
+	// Assert
+	var refused bool
+	for _, rec := range recordsOf(h.log.Records(), "daemon.footer.open_activity_at_attach") {
+		refused = refused || (rec.Level == "error" && rec.Context["open_activity"] == 1)
+	}
+	if !refused {
+		t.Fatalf("records = %+v, want an error naming the unrestored items", h.log.Records())
+	}
+	h.r.mu.Lock()
+	open := len(h.r.stateLocked(testWS).motion.open)
+	h.r.mu.Unlock()
+	if heard := heardOfState(h); open != 0 || heard.cause != "turn_opened" {
+		t.Fatalf("open = %d heard = %q, want nothing restored", open, heard.cause)
 	}
 }

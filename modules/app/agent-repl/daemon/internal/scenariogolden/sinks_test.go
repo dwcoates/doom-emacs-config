@@ -13,7 +13,15 @@ import (
 // projection golden reads the root feed alone.
 type nop struct{}
 
-func (nop) OnTurnRunningAtAttach(ids.WorkspaceID, ids.TurnID, *time.Time)                      {}
+func (nop) OnTurnRunningAtAttach(ids.WorkspaceID, ids.TurnID, *time.Time) {}
+
+// nopFooter is nop as the footer sink, whose running-at-attach edge also
+// carries the turn's open items.
+type nopFooter struct{ nop }
+
+func (nopFooter) OnTurnRunningAtAttach(ids.WorkspaceID, ids.TurnID, *time.Time, []*conversationv1.SessionOpenActivity) {
+}
+
 func (nop) OnTurnOpened(ids.WorkspaceID, ids.TurnID)                                           {}
 func (nop) OnMainAgent(ids.WorkspaceID, *conversationv1.AgentId)                               {}
 func (nop) OnActivity(ids.WorkspaceID, *conversationv1.AgentId, *conversationv1.AgentActivity) {}

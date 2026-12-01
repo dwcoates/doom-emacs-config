@@ -41,6 +41,28 @@ const (
 	stepDelegating
 )
 
+// stepLabel names STEP for a record.
+func stepLabel(step workStep) string {
+	switch step {
+	case stepThinking:
+		return "thinking"
+	case stepExecuting:
+		return "executing"
+	case stepReading:
+		return "reading"
+	case stepWriting:
+		return "writing"
+	case stepSearching:
+		return "searching"
+	case stepFetching:
+		return "fetching"
+	case stepDelegating:
+		return "delegating"
+	default:
+		return "none"
+	}
+}
+
 // feedKind is one AgentActivity item arm as the working step reads it.
 type feedKind struct {
 	// step is the working step the item names while it runs.
