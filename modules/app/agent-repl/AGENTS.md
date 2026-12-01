@@ -3112,7 +3112,7 @@ no surface picks a color of its own:
 | Purple | merging; also agent-repl's own flair color (The canonical purple, above) |
 | Orange | compaction; also flair, beside the purple |
 | Yellow | background: detached work runs while the main thread is idle |
-| Blue | disconnected or detached from the daemon: unusable right now |
+| Blue | disconnected or detached from the daemon: unusable right now; also a turn waiting on the vendor (`working · submitting`, `working · waiting`), which is usable |
 
 Turquoise (wrong but usable) and grey (nothing runs) keep their meanings from
 the table above. A color name a wire field carries is checked against the

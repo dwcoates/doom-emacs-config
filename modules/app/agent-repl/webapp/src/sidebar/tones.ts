@@ -251,7 +251,7 @@ export function armMotion(arm: RosterStatusCase): MarkMotion {
     // A SILENT VENDOR (`vendorSilent`) still breathes (owner ruling,
     // 2026-11-08): the turn is still trying, though its dot is inked blue.
     // A request awaiting the vendor's answer (`awaitingResponse`) is a turn
-    // underway too, though grey.
+    // underway too, drawn blue.
     case "submitting":
     case "awaitingResponse":
     case "thinking":

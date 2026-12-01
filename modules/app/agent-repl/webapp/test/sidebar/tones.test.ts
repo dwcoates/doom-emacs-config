@@ -130,14 +130,13 @@ describe("the status mark", () => {
   });
 
   // A SILENT VENDOR (owner rulings, 2026-11-08 and 2026-11-30): every wait on
-  // the vendor is grey, progress is still attempted so the row breathes, and
-  // the session may detach, so its dot is inked blue.
-  it("draws a silent vendor as a breathing grey workspace with a blue dot", () => {
-    expect(rosterArmMark("vendorSilent")).toEqual({ toneClass: "tone-none", glyph: "dot", image: "", ink: "blue", motion: "breathes" });
+  // the vendor is blue and progress is still attempted, so the row breathes.
+  it("draws a silent vendor as a breathing blue workspace", () => {
+    expect(rosterArmMark("vendorSilent")).toEqual({ toneClass: "tone-blue", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
   });
 
-  it("draws a request awaiting the vendor's answer as a breathing grey workspace", () => {
-    expect(rosterArmMark("awaitingResponse")).toEqual({ toneClass: "tone-none", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
+  it("draws a request awaiting the vendor's answer as a breathing blue workspace", () => {
+    expect(rosterArmMark("awaitingResponse")).toEqual({ toneClass: "tone-blue", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
   });
 
   it("keeps a silent vendor's blue dot on a one-shot, rather than the target", () => {

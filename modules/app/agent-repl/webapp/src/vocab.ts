@@ -200,7 +200,7 @@ export function footerStatusColor(arm: string): Color {
  * The color the footer strip takes while ARM stands on STEP, both in the
  * generated spelling: the step's own `render-colors.json#footer_steps` color
  * when it has one (owner ruling, 2026-11-30: `working · submitting` and
- * `working · waiting` are grey), else the arm's `footer_status` color.
+ * `working · waiting` are blue), else the arm's `footer_status` color.
  */
 export function footerStepColor(arm: string, step?: string): Color {
   const own = step === undefined ? undefined : FOOTER_STEPS[protoArmName(arm)]?.[protoArmName(step)];

@@ -1866,7 +1866,7 @@ else nil (`agent-repl-roster-family-of', `agent-repl--adjacent-drawn')."
 The arms that paint a tab red, read off `agent-repl-status-color-table\='
 rather than restated, so an arm the shared vocabulary paints red joins the
 working ring by itself, and the turn\='s waits on the vendor
-\(`agent-repl-status-vendor-wait-arms\='), which take no color.")
+\(`agent-repl-status-vendor-wait-arms\='), which are blue.")
 
 (defconst agent-repl--recently-prompted-seconds 900
   "How long a workspace stays in the working ring after a composer send.")

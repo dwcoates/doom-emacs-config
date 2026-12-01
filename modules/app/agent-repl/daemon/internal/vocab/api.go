@@ -82,7 +82,7 @@ type RenderColors struct {
 	// FooterSteps are the footer steps that take a color of their own, keyed
 	// by FooterStatus.status arm then by that arm's substatus arm: every
 	// other step takes its status's FooterStatus color (owner ruling,
-	// 2026-11-30: `working · submitting` and `working · waiting` are grey).
+	// 2026-11-30: `working · submitting` and `working · waiting` are blue).
 	FooterSteps map[string]map[string]string
 	// ComposerClosedColors are the footer status colors under which a
 	// composer is CLOSED (owner ruling, 2026-09-28): blue, an unusable
