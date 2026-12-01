@@ -221,7 +221,7 @@ import {
 import { UpdateGaps } from "./update-gaps.js";
 import { ResponseWait } from "./response-wait.js";
 import { SendLedger, type AbsorbedTurn, type Send, type SendVerdict, type VendorTurn } from "./sends.js";
-import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
+import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, commandLifecycleOf, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
 import {
   DEFAULT_PERMISSION_MODE,
   fromVendorPermissionMode,
@@ -2681,6 +2681,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // Awaited ONLY when there is something to conclude or adopt, so an
       // ordinary message reaches the fold in the same step it always did.
       if (verdict.absorbed.length > 0) await concludeAbsorbedTurns(verdict);
+      // A SEND THE VENDOR ENDED WITHOUT RUNNING IT ends its turn unrun, or
+      // hands its join back to the daemon (engine/sends.ts, a dropped send).
+      if (verdict.dropped.length > 0) await concludeDroppedSends(verdict, commandLifecycleOf(message)?.state);
+      // A JOIN THE VENDOR STARTED PAST A STOPPED TURN takes the slot before its
+      // first frame is charged.
+      openJoinStartedPastStoppedTurn(verdict.turn);
       // A turn the keep-alive's own rewind set off is the keep-alive's: tagged,
       // never adopted (engine/keepalive.ts `attribute`).
       if (verdict.openedVendorTurn && !attribution.keepalive) await adoptVendorTurn(message, verdict);
@@ -2826,6 +2832,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   async function endVendorTurn(running: VendorTurn): Promise<void> {
     switch (running.kind) {
       case "send":
+        if (joins.some((join) => join.turn.id.value === running.send.turnId)) {
+          // A JOIN'S SEND RAN AS ITS OWN TURN, which ended while the join still
+          // waits: no path took it out of the waiting joins when it started.
+          // The ledger concludes every send the vendor passed over, and a
+          // stopped turn's owed result is retired when the join starts, so
+          // the slot's turn left and the join opened before its first frame;
+          // reaching here means that chain broke (cee-triage-skill,
+          // 2026-11-30: such joins stood forever, and wedged the teardown).
+          throw new Error(
+            `shim session: the vendor turn answering join ${running.send.turnId} ended while the join still waits; ` +
+              "a join whose send runs must leave the waiting joins when it starts, and this is unreachable",
+          );
+        }
         if (open?.id.value === running.send.turnId) {
           await closeTurn(open);
           return;
@@ -3144,12 +3163,20 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * so each is concluded here, before the absorbing send's rows.
    */
   async function concludeAbsorbedTurns(verdict: SendVerdict): Promise<void> {
+    // AN ABSORBED JOIN LEAVES THE WAITING JOINS FIRST, so a slot turn concluded
+    // below opens the join the vendor runs now as its own turn, never one it
+    // already absorbed (whose send the ledger retired, so a batch headed by it
+    // is refused). Its row is written LAST, once the turn it went into holds
+    // the slot, so that turn's prompt row precedes it.
+    const folded: Join[] = [];
     for (const absorbed of verdict.absorbed) {
       const join = absorbed.kind === "send" ? joins.find((waiting) => waiting.turn.id.value === absorbed.send.turnId) : undefined;
-      if (join !== undefined) {
-        noteJoinFolded(join, turnFor(false, verdict.turn));
-        continue;
-      }
+      if (join === undefined) continue;
+      joins = joins.filter((waiting) => waiting !== join);
+      folded.push(join);
+    }
+    for (const absorbed of verdict.absorbed) {
+      if (absorbed.kind === "send" && folded.some((join) => join.turn.id.value === absorbed.send.turnId)) continue;
       const turn = absorbedShimTurn(absorbed);
       if (turn === undefined) {
         LOGGER.debug(
@@ -3159,6 +3186,62 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         continue;
       }
       await concludeAbsorbed(turn);
+    }
+    openJoinStartedPastStoppedTurn(verdict.turn);
+    for (const join of folded) noteJoinFolded(join, turnFor(false, verdict.turn));
+  }
+
+  /**
+   * THE VENDOR STARTED A WAITING JOIN WHILE THE TURN IT JOINED STILL OWES ITS
+   * STOP RESULT. The vendor runs its commands in order, so a stopped turn's
+   * result comes before the next command starts; once a join starts, that
+   * result will never come (the vendor never ran the stopped turn). The stop
+   * command is retired and the join takes the slot as its own turn, so its
+   * frames and its result are its own. Nothing happens for any other frame.
+   */
+  function openJoinStartedPastStoppedTurn(running: VendorTurn): void {
+    if (running.kind !== "send" || running.retired) return;
+    const waiting = joins[0];
+    if (waiting?.turn.id.value !== running.send.turnId || open !== undefined) return;
+    if (!stopResultOwed(waiting.into)) return;
+    LOGGER.error(
+      {
+        turn_id: waiting.turn.id.value,
+        joined_turn: waiting.into.id.value,
+        detail: "the vendor answers a stop before it starts its next command; the stopped turn never ran",
+      },
+      "the vendor started a prompt sent to join a stopped turn whose stop result never came; the join runs as its own turn",
+    );
+    retireStopCommand("the vendor started the next command; the stopped turn's result will never come");
+    openJoinAsOwnTurn("the vendor started it past a stopped turn whose stop result never came");
+  }
+
+  /**
+   * THE SENDS THE VENDOR ENDED WITHOUT RUNNING THEM (engine/sends.ts): a
+   * waiting join is withdrawn, so the daemon holds it again and re-delivers
+   * it; the slot's turn or the adopted turn is concluded as a skipped send's
+   * is, which frees its slot (and opens a join waiting on it as its own
+   * turn). The ledger reports only open sends, and every open send is one of
+   * those, so any other is an invariant violation.
+   */
+  async function concludeDroppedSends(verdict: SendVerdict, state: string | undefined): Promise<void> {
+    for (const send of verdict.dropped) {
+      const join = joins.find((waiting) => waiting.turn.id.value === send.turnId);
+      if (join !== undefined) {
+        withdrawGivenBackJoin(join, `the vendor stated the prompt waiting to join the running turn ${state ?? "ended"} without running it`);
+        continue;
+      }
+      if (open?.id.value === send.turnId) {
+        await concludeAbsorbed(open);
+        continue;
+      }
+      if (adopted?.id.value === send.turnId) {
+        await concludeAbsorbed(adopted);
+        continue;
+      }
+      throw new Error(
+        `shim session: the vendor dropped the send of turn ${send.turnId}, which neither waits to join nor holds a slot`,
+      );
     }
   }
 
@@ -3774,9 +3857,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const waiting = joins[0];
     if (waiting === undefined) return undefined;
     const behind = joins.slice(1).map((join) => ({ ...join, into: waiting.turn }));
+    // THE LEDGER IS ASKED FIRST, so a refusal leaves the session as it was
+    // rather than holding a slot turn the ledger does not (cee-triage-skill,
+    // 2026-12-01: a half-opened join refused every later KillSession).
+    if (behind.length > 0) sends.batched(waiting.turn.id.value, behind.map((join) => join.turn.id.value));
     joins = behind;
     setOpen(waiting.turn);
-    if (behind.length > 0) sends.batched(waiting.turn.id.value, behind.map((join) => join.turn.id.value));
     // The join runs after the turn it waited on, so its record lies past that
     // turn's every anchor: it is in the span until its own reply anchors.
     noteSendRecord(promptUuid(waiting.turn.id.value), { turnId: waiting.turn.id.value, keepalive: false });
@@ -3950,16 +4036,30 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       );
       return;
     }
-    if (!takeJoinBack(join, "an ask opened before the vendor took the prompt in")) {
+    withdrawGivenBackJoin(join, "an ask opened before the vendor took the prompt in");
+  }
+
+  /**
+   * A join the vendor gave back, unrun, is WITHDRAWN: taken back
+   * ({@link takeJoinBack}) and stated to the daemon
+   * (conversation.v1.SessionJoinWithdrawn), which holds the prompt again and
+   * re-delivers it. WHY names how the vendor gave it back. Answers whether
+   * the session still held the join; one it no longer held is an invariant
+   * violation, recorded at ERROR, and nothing is withdrawn.
+   */
+  function withdrawGivenBackJoin(join: Join, why: string): boolean {
+    if (!takeJoinBack(join, why)) {
       LOGGER.error(
         {
-          ...fields,
-          detail: "the vendor cancelled the join's send, but it neither waits to join nor holds the send slot",
+          turn_id: join.turn.id.value,
+          running_turn: join.into.id.value,
+          cause: why,
+          detail: "the vendor gave the join's send back, but it neither waits to join nor holds the send slot",
           invariant_violation: "a join the vendor gave back is one the session still holds",
         },
         "the vendor gave back a prompt waiting to join the running turn that the session no longer held; nothing is withdrawn",
       );
-      return;
+      return false;
     }
     pushes.push(
       create(conversationv1.SessionUpdateSchema, {
@@ -3969,7 +4069,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         },
       }),
     );
-    LOGGER.info(fields, "an ask opened before the vendor took in the prompt waiting to join the running turn; the vendor gave it back and it is withdrawn");
+    LOGGER.info(
+      { turn_id: join.turn.id.value, running_turn: join.into.id.value, cause: why },
+      "a prompt waiting to join the running turn was given back by the vendor; it is withdrawn",
+    );
+    return true;
   }
 
   /** A turn in the send slot the shim sent on its own: its keep-alive, or the network-resume prompt. */

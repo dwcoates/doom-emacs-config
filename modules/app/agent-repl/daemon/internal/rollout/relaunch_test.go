@@ -1433,6 +1433,42 @@ func TestARelaunchClosesTheFaultsWhoseLifetimeEndsThere(t *testing.T) {
 	}
 }
 
+// A LIVE REFUSAL CARRYING THE SHIM'S STATEMENT is still the live refusal and a
+// deferral, so every reader of either sentinel reads it unchanged.
+func TestAStandDownLiveErrorIsTheLiveRefusal(t *testing.T) {
+	// Arrange
+	live := &conversationv1.SessionLive{TurnInFlight: &conversationv1.TurnId{Value: "turn-1"}}
+	var err error = &StandDownLiveError{Workspace: "ws-1", Live: live}
+	tests := []struct {
+		name   string
+		target error
+	}{
+		{name: "it is the live refusal", target: ErrStandDownLive},
+		{name: "it is a deferral", target: bounce.ErrDeferred},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			is := errors.Is(err, tc.target)
+
+			// Assert
+			if !is {
+				t.Fatalf("errors.Is(%v, %v) = false", err, tc.target)
+			}
+		})
+	}
+	t.Run("it carries the shim's statement", func(t *testing.T) {
+		// Act
+		var refusal *StandDownLiveError
+		found := errors.As(fmt.Errorf("bounce: %w", err), &refusal)
+
+		// Assert
+		if !found || refusal.RefusedLive() != live {
+			t.Fatalf("errors.As = %v, statement = %v; want the statement carried", found, refusal)
+		}
+	})
+}
+
 // liveRefusal is the shim's refusal of an unforced stand-down: a turn the
 // vendor started on its own is in flight.
 func liveRefusal() *shimv1.KillSessionResponse {
@@ -1506,6 +1542,16 @@ func TestALiveRefusalOfAnUnforcedStandDownDefersTheBounce(t *testing.T) {
 			deferrals := h.registry.Deferrals()
 			if !h.registry.Pending(ws) || len(deferrals) != 1 || !errors.Is(deferrals[0], ErrStandDownLive) {
 				t.Fatalf("pending = %v, deferrals = %v; want the bounce re-registered on ErrStandDownLive", h.registry.Pending(ws), deferrals)
+			}
+		}},
+		{name: "the deferral carries the shim's statement of what is live", assert: func(t *testing.T, h *harness, ws ids.WorkspaceID, old *fakeShim, done chan error) {
+			deferrals := h.registry.Deferrals()
+			var refusal *StandDownLiveError
+			if len(deferrals) != 1 || !errors.As(deferrals[0], &refusal) {
+				t.Fatalf("deferrals = %v, want one *StandDownLiveError", deferrals)
+			}
+			if got := refusal.Live.GetTurnInFlight().GetValue(); got != "vendor-turn" || refusal.Workspace != ws {
+				t.Fatalf("refusal = {workspace %q, turn %q}, want {%q, %q}", refusal.Workspace, got, ws, "vendor-turn")
 			}
 		}},
 		{name: "the requester is not told", assert: func(t *testing.T, h *harness, ws ids.WorkspaceID, old *fakeShim, done chan error) {

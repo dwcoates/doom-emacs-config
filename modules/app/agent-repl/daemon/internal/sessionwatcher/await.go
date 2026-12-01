@@ -237,6 +237,7 @@ func (w *watcher) turnEndedLocked(turn ids.TurnID, how TurnClose, retryPromised 
 		ch <- turnEnd{how: how}
 	}
 	delete(w.turnWaiters, turn)
+	w.shimTurnEndedLocked(turn)
 	w.signalFreenessLocked()
 }
 
@@ -320,7 +321,7 @@ func (w *watcher) signalFreenessLocked() {
 		// alone is a keep-alive's own turn, or a vendor turn the daemon serves
 		// none for; detached work marks the stretch where its end is observed
 		// (concludeLocked).
-		if w.turn != nil {
+		if w.turn != nil || (w.shimLive != nil && w.shimLive.Turn != nil) {
 			w.worked = true
 		}
 		return

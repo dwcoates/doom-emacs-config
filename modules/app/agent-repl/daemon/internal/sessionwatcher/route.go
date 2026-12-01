@@ -65,6 +65,7 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		if w.applyLevelLocked(u.LiveWork.GetLiveWork(), "session_update") {
 			w.publishLiveWorkLocked()
 		}
+		w.shimStatedIdleLocked("live_work_level")
 	case *conversationv1.SessionUpdate_Diagnostics:
 		w.log.Debug("daemon.sessionwatcher.session_update", "session fact routed to the health reporter, the topbar, the footer and the roster", dlog.Context{
 			"arm": sessionArm(update),
@@ -268,6 +269,9 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		// refused while the vendor was busy.
 		if w.takeVendorActivityLocked(u.VendorActivity, "session_update") && w.started {
 			w.signalFreenessLocked()
+		}
+		if w.started {
+			w.shimStatedIdleLocked("vendor_activity")
 		}
 
 	case *conversationv1.SessionUpdate_ResponseWait:
@@ -1543,6 +1547,11 @@ func (w *watcher) routeTerminalLocked(a *agentWatch, agent *conversationv1.Agent
 	var turn *ids.TurnID
 	if isMain {
 		turn = w.terminalTurnLocked(agent, stamp)
+		// A TERMINAL STAMPED WITH THE TURN THE SHIM STATED LIVE is the shim
+		// stating that turn's end, whether or not this watcher still held it.
+		if turn == nil && stamp.GetValue() != "" {
+			w.shimTurnEndedLocked(ids.TurnID(stamp.GetValue()))
+		}
 	}
 
 	w.log.Debug("daemon.sessionwatcher.agent_terminal", "an agent's stream ended", dlog.Context{

@@ -32,47 +32,48 @@ func TestRosterAndFooterAgreeOnBlocked(t *testing.T) {
 		name    string
 		failure *conversationv1.AgentFailure
 		class   string
+		signIn  bool
 	}{
 		{"authentication_failed", &conversationv1.AgentFailure{
 			Failure: &conversationv1.AgentFailure_ApiRequestFailed{ApiRequestFailed: &conversationv1.ApiRequestFailed{
 				Kind: &conversationv1.ApiRequestFailed_AuthenticationFailed{
-					AuthenticationFailed: &conversationv1.ApiAuthenticationFailed{}}}}}, "vendor"},
+					AuthenticationFailed: &conversationv1.ApiAuthenticationFailed{}}}}}, "vendor", true},
 		{"oauth_org_not_allowed", &conversationv1.AgentFailure{
 			Failure: &conversationv1.AgentFailure_ApiRequestFailed{ApiRequestFailed: &conversationv1.ApiRequestFailed{
 				Kind: &conversationv1.ApiRequestFailed_OauthOrgNotAllowed{
-					OauthOrgNotAllowed: &conversationv1.ApiOauthOrgNotAllowed{}}}}}, "vendor"},
+					OauthOrgNotAllowed: &conversationv1.ApiOauthOrgNotAllowed{}}}}}, "vendor", true},
 		{"billing_error", &conversationv1.AgentFailure{
 			Failure: &conversationv1.AgentFailure_ApiRequestFailed{ApiRequestFailed: &conversationv1.ApiRequestFailed{
 				Kind: &conversationv1.ApiRequestFailed_BillingError{
-					BillingError: &conversationv1.ApiBillingError{}}}}}, "vendor"},
+					BillingError: &conversationv1.ApiBillingError{}}}}}, "vendor", false},
 		{"rate_limited", &conversationv1.AgentFailure{
 			Failure: &conversationv1.AgentFailure_ApiRequestFailed{ApiRequestFailed: &conversationv1.ApiRequestFailed{
 				Kind: &conversationv1.ApiRequestFailed_RateLimited{
-					RateLimited: &conversationv1.ApiRateLimited{}}}}}, "vendor"},
+					RateLimited: &conversationv1.ApiRateLimited{}}}}}, "vendor", false},
 		{"blocking_limit", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_BlockingLimit{
-			BlockingLimit: &conversationv1.AgentStoppedAtBlockingLimit{}}}, "vendor"},
+			BlockingLimit: &conversationv1.AgentStoppedAtBlockingLimit{}}}, "vendor", false},
 		{"rapid_refill_breaker", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_RapidRefillBreaker{
-			RapidRefillBreaker: &conversationv1.AgentStoppedByRapidRefillBreaker{}}}, "vendor"},
+			RapidRefillBreaker: &conversationv1.AgentStoppedByRapidRefillBreaker{}}}, "vendor", false},
 		{"budget_exhausted", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_BudgetExhausted{
-			BudgetExhausted: &conversationv1.AgentBudgetExhausted{}}}, "vendor_turn"},
+			BudgetExhausted: &conversationv1.AgentBudgetExhausted{}}}, "vendor_turn", false},
 		{"max_turns", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_MaxTurns{
-			MaxTurns: &conversationv1.AgentMaxTurnsReached{}}}, "vendor_turn"},
+			MaxTurns: &conversationv1.AgentMaxTurnsReached{}}}, "vendor_turn", false},
 		{"execution_error", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_ExecutionError{
-			ExecutionError: &conversationv1.AgentExecutionError{}}}, "vendor_turn"},
+			ExecutionError: &conversationv1.AgentExecutionError{}}}, "vendor_turn", false},
 		{"structured_output_retry_exhausted", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_StructuredOutputRetryExhausted{
-			StructuredOutputRetryExhausted: &conversationv1.AgentStructuredOutputRetriesExhausted{}}}, "vendor_turn"},
+			StructuredOutputRetryExhausted: &conversationv1.AgentStructuredOutputRetriesExhausted{}}}, "vendor_turn", false},
 		{"model_error", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_ModelError{
-			ModelError: &conversationv1.AgentModelError{}}}, "vendor_turn"},
+			ModelError: &conversationv1.AgentModelError{}}}, "vendor_turn", false},
 		{"api_overloaded", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_ApiRequestFailed{
 			ApiRequestFailed: &conversationv1.ApiRequestFailed{
 				Kind: &conversationv1.ApiRequestFailed_Overloaded{
-					Overloaded: &conversationv1.ApiOverloaded{}}}}}, "vendor_turn"},
+					Overloaded: &conversationv1.ApiOverloaded{}}}}}, "vendor_turn", false},
 		{"stop_hook_prevented", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_StopHookPrevented{
-			StopHookPrevented: &conversationv1.AgentStoppedByStopHook{}}}, "expected"},
+			StopHookPrevented: &conversationv1.AgentStoppedByStopHook{}}}, "expected", false},
 		{"prompt_too_long", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_PromptTooLong{
-			PromptTooLong: &conversationv1.AgentPromptTooLong{}}}, "vendor_turn"},
+			PromptTooLong: &conversationv1.AgentPromptTooLong{}}}, "vendor_turn", false},
 		{"query_died", &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_QueryDied{
-			QueryDied: &conversationv1.SessionQueryDied{}}}, "agent_repl"},
+			QueryDied: &conversationv1.SessionQueryDied{}}}, "agent_repl", false},
 	}
 
 	for _, tc := range tests {
@@ -80,7 +81,15 @@ func TestRosterAndFooterAgreeOnBlocked(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// Arrange: one opened workspace, watched on both surfaces.
-			f := newCanonical(t)
+			// A refusal a sign-in cures asks every strip of the daemon's one
+			// account to sign in again, moving every other case's topbar, so
+			// those rows run on the sign-in request's group daemon.
+			var f *fixture
+			if tc.signIn {
+				f = newInGroup(t, groupSignInRequest)
+			} else {
+				f = newCanonical(t)
+			}
 			footer := f.d.WatchFooter(f.ws)
 			roster := f.d.WatchRoster()
 

@@ -19775,6 +19775,274 @@ describe("an agent's prompt delivered as a peer message", () => {
     const deliveries = sends.filter((send) => send.uuid === uuid);
     expect(deliveries.map((send) => send.origin?.kind)).toEqual(["peer", "peer"]);
   });
+
+  /** Every withdrawal stated, as [turn, into]. */
+  const withdrawals = (spy: PushSpy): [string, string][] =>
+    pushedOfArm(spy, "joinWithdrawn").map((update) =>
+      update.update.case === "joinWithdrawn"
+        ? [update.update.value.turn?.value ?? "", update.update.value.into?.value ?? ""]
+        : ["", ""],
+    );
+
+  /**
+   * THE INCIDENT'S SHAPE (cee-triage-skill, 2026-11-30): a peer turn-1 the
+   * vendor never runs, and the peer prompts sent to join it, queued. Answers
+   * each join's client uuid, in order.
+   */
+  async function unrunPeerTurnWithJoins(h: Harness, sends: SdkUserMessage[], joinTurns: string[]): Promise<string[]> {
+    await started(h);
+    await admitted(h, sends, "turn-1");
+    const uuids: string[] = [];
+    for (const turnId of joinTurns) uuids.push((await admitted(h, sends, turnId, { join: true })).uuid);
+    return uuids;
+  }
+
+  /** The vendor runs the send `uuid` as its own turn: started, one reply, its result. */
+  async function vendorRuns(h: Harness, uuid: string, label: string): Promise<void> {
+    await h.engine.onSdkMessage(lifecycle("started", uuid));
+    await h.engine.onSdkMessage(assistantMessage(`${label}-reply`));
+    await h.engine.onSdkMessage(resultMessage(`${label}-result`));
+  }
+
+  const killSession = (h: Harness): Promise<shimv1.KillSessionResponse> =>
+    h.engine.killSession(create(shimv1.KillSessionRequestSchema, {}));
+
+  it("concludes the slot's peer turn the vendor discarded, freeing the slot", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    await started(h);
+    const { uuid } = await admitted(h, sends, "turn-1");
+
+    // Act
+    await h.engine.onSdkMessage(lifecycle("discarded", uuid));
+
+    // Assert
+    expect((await startDuring(h, "turn-2")).result.case).toBe("success");
+  });
+
+  it("states a waiting peer join the vendor discarded withdrawn, naming the turn it was to join", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    const pushed = vi.spyOn(h.engine.pushes, "push");
+
+    // Act
+    await h.engine.onSdkMessage(lifecycle("discarded", joined ?? ""));
+
+    // Assert
+    expect(withdrawals(pushed)).toEqual([["turn-2", "turn-1"]]);
+  });
+
+  it("runs no turn for a waiting peer join the vendor discarded once the running turn ends", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    await started(h);
+    await realPrompt(h, "turn-1");
+    const running = await untilSent(sends, "turn-1");
+    const { uuid } = await admitted(h, sends, "turn-2", { join: true });
+    await h.engine.onSdkMessage(lifecycle("discarded", uuid));
+
+    // Act
+    await h.engine.onSdkMessage({ ...resultMessage("turn-1-result"), user_message_uuid: running, user_message_uuids: [running] } as SdkMessage);
+
+    // Assert
+    expect(promptRows(h)).toEqual([["turn-1", undefined]]);
+  });
+
+  it("concludes, at ERROR, a peer turn the vendor passed over to run the join behind it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    const mark = logSinkMark();
+
+    // Act
+    await h.engine.onSdkMessage(lifecycle("started", joined ?? ""));
+
+    // Assert
+    expect(logRecordsSince(mark).find((record) => record.message.startsWith("the vendor answered a later send"))).toMatchObject({
+      level: "error",
+      context: { turn_id: "turn-1", answered_turn_id: "turn-2" },
+    });
+  });
+
+  it("writes the join the vendor ran past an unrun peer turn as its own turn", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(promptRows(h)).toEqual([
+      ["turn-1", undefined],
+      ["turn-2", undefined],
+    ]);
+  });
+
+  it("charges the frames of the join the vendor ran past an unrun peer turn to the join's own turn", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await h.engine.onSdkMessage(lifecycle("started", joined ?? ""));
+    const mark = h.fold.contexts.length;
+
+    // Act
+    await h.engine.onSdkMessage(assistantMessage("turn-2-reply"));
+    await h.engine.onSdkMessage(resultMessage("turn-2-result"));
+
+    // Assert
+    expect(h.fold.contexts.slice(mark).map((context) => context.turnId?.value)).toEqual(["turn-2", "turn-2"]);
+  });
+
+  it("frees the slot on the result of the join the vendor ran past an unrun peer turn", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect((await startDuring(h, "turn-3")).result.case).toBe("success");
+  });
+
+  it("stands down on an unforced KillSession once the join the vendor ran past an unrun peer turn ended", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Act
+    const response = await killSession(h);
+
+    // Assert
+    expect(response.result.case).not.toBe("failure");
+  });
+
+  it("runs two joins past an unrun peer turn each as its own turn", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [second, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+
+    // Act
+    await vendorRuns(h, second ?? "", "turn-2");
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Assert
+    expect(promptRows(h)).toEqual([
+      ["turn-1", undefined],
+      ["turn-2", undefined],
+      ["turn-3", undefined],
+    ]);
+  });
+
+  it("stands down on an unforced KillSession once two joins past an unrun peer turn ended", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [second, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+    await vendorRuns(h, second ?? "", "turn-2");
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Act
+    const response = await killSession(h);
+
+    // Assert
+    expect(response.result.case).not.toBe("failure");
+  });
+
+  it("opens the later join the vendor started past an earlier one as its own turn, the earlier one folded into it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+
+    // Act
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Assert
+    expect(promptRows(h)).toEqual([
+      ["turn-1", undefined],
+      ["turn-3", undefined],
+      ["turn-2", "turn-3"],
+    ]);
+  });
+
+  it("stands down on an unforced KillSession once a join started past an earlier one ended", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Act
+    const response = await killSession(h);
+
+    // Assert
+    expect(response.result.case).not.toBe("failure");
+  });
+
+  /** Kill turn-1, stating the user's interjection as the command. */
+  const killFirst = (h: Harness): Promise<shimv1.KillTurnResponse> =>
+    h.engine.killTurn(
+      create(shimv1.KillTurnRequestSchema, {
+        turn: create(conversationv1.TurnIdSchema, { value: "turn-1" }),
+        commandedBy: create(conversationv1.AgentInterruptedByUserSchema, {
+          command: { case: "interjection", value: create(conversationv1.AgentInterruptedByUserInterjectionSchema, {}) },
+        }),
+      }),
+    );
+
+  it("opens a join the vendor started past a stopped turn whose stop result never came ahead of the join's reply", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+    let rowsAtReply: [string, string | undefined][] = [];
+    h.fold.entriesFor = (message) => {
+      if (message.type === "assistant") rowsAtReply = promptRows(h);
+      return [];
+    };
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(rowsAtReply).toEqual([
+      ["turn-1", undefined],
+      ["turn-2", undefined],
+    ]);
+  });
+
+  it("hands the stopped turn's command to no frame of a join the vendor started past it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+    const mark = h.fold.contexts.length;
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(h.fold.contexts.slice(mark).map((context) => [context.turnId?.value, context.stopCommand])).toEqual([
+      ["turn-2", undefined],
+      ["turn-2", undefined],
+      ["turn-2", undefined],
+    ]);
+  });
 });
 
 // THE WORKSPACE'S BOOK, NAMED ON EVERY StartSession ANSWER: the daemon records it

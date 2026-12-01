@@ -238,6 +238,15 @@ type watcher struct {
 	// handed to the lifecycle sink, as the paths the shim named; nil when none
 	// is pending.
 	pendingSkillsChanged []string
+	// shimLive is the shim's own statement of work live in it, taken from its
+	// refusal of a stand-down or a re-announcement naming a turn this watcher
+	// does not hold (shimlive.go); nil when none stands. It is its own term of
+	// freeLocked, and only the shim's own statement of a change clears it.
+	shimLive *ShimLive
+	// disagreedTurns is every turn the shim and this watcher disagreed about,
+	// so the ERROR recording it is written once per turn. Unbounded by design,
+	// as retiredWork is: one entry per disagreement.
+	disagreedTurns map[ids.TurnID]struct{}
 	// vendorBusy is the vendor's activity level as the shim last stated it
 	// (vendoractivity.go): true while the vendor runs or owes anything. Half of
 	// nothing else: it is its own term of freeLocked.
@@ -533,10 +542,11 @@ func start(ctx context.Context, ws ids.WorkspaceID, client shimclient.Client, se
 		knownTurns:  map[ids.TurnID]struct{}{},
 		facts:       map[string]*activityFact{},
 
-		seenClosings: map[string]struct{}{},
-		retiredWork:  map[string]struct{}{},
-		heldByLevel:  map[string]struct{}{},
-		unseenAsks:   map[string]struct{}{},
+		seenClosings:   map[string]struct{}{},
+		disagreedTurns: map[ids.TurnID]struct{}{},
+		retiredWork:    map[string]struct{}{},
+		heldByLevel:    map[string]struct{}{},
+		unseenAsks:     map[string]struct{}{},
 
 		openAtAttach: session.OpenAtAttach,
 		// BEFORE ANY WATCH OPENS, and before the facts: see
@@ -674,8 +684,9 @@ func (w *watcher) TurnInFlight() *ids.TurnID {
 	return &turn
 }
 
-// Free reports freeness: no turn in flight, an empty live-work set, and a
-// vendor that states itself idle.
+// Free reports freeness: no turn in flight, an empty live-work set, a vendor
+// that states itself idle, and no standing statement of the shim's that work is
+// live in it.
 func (w *watcher) Free() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -694,8 +705,11 @@ func (w *watcher) Free() bool {
 // the shim down mid-turn, the shim refused (`live`), and the stand-down window
 // force-killed a running conversation (2026-09-30, 18:39). The facts arriving
 // with nothing in flight is the freeness edge instead.
+//
+// THE SHIM'S OWN STATEMENT OF LIVE WORK OUTRANKS THIS READING (shimlive.go):
+// while one stands, the workspace is not free whatever the watcher holds.
 func (w *watcher) freeLocked() bool {
-	return w.started && w.turn == nil && w.liveWorkLocked().Empty() && !w.vendorBusy
+	return w.started && w.turn == nil && w.liveWorkLocked().Empty() && !w.vendorBusy && w.shimLive == nil
 }
 
 // SetMainAgent names the session's main agent, from StartTurnSuccess.prompt.agent.
@@ -1119,6 +1133,8 @@ func (w *watcher) Close() error {
 		"generation_before": beforeGeneration, "generation_after": w.gen,
 	})
 	w.failWaitersLocked()
+	// A CLOSED WATCHER HOLDS NO STATEMENT of the shim it stopped watching.
+	w.shimLive = nil
 	closing := w.takeStreamsLocked()
 	w.log.Info("daemon.sessionwatcher.close", "closing the session's watch fleet", dlog.Context{
 		"streams": len(closing),
@@ -1244,6 +1260,8 @@ func (w *watcher) departLocked(cause DepartureCause) *Departure {
 	}
 	d := Departure{Ordered: w.endingLocked(), Cause: cause}
 	w.departure = &d
+	// THE SHIM'S STATEMENT OF LIVE WORK ENDED WITH THE SHIM.
+	w.shimLive = nil
 	w.log.Debug("daemon.sessionwatcher.state_transition", "the watched shim departed", dlog.Context{
 		"state": "departed", "before": false, "after": true,
 	})
@@ -2285,6 +2303,11 @@ func (w *watcher) reannouncedLocked(started *conversationv1.SessionStarted, open
 		w.log.Debug("daemon.sessionwatcher.watch_session",
 			"ignored a re-announced SessionStarted's facts; they are already held, and only its live membership is reconciled",
 			dlog.Context{"vendor_session_id": started.GetVendorSessionId()})
+		// THE RE-ANNOUNCED TURN IN FLIGHT IS THE SHIM'S STATEMENT TOO, and it is
+		// taken first: one naming a turn this watcher does not hold is the same
+		// disagreement a live refusal states, and holds the workspace busy
+		// before any edge below could read it free (shimlive.go).
+		w.reannouncedShimLiveLocked(started)
 		// THE RE-ANNOUNCEMENT STATES THE VENDOR'S ACTIVITY NOW, and a change in
 		// it is a freeness edge like any other.
 		if activity := started.GetVendorActivity(); activity != nil && w.takeVendorActivityLocked(activity, "reannounced") {
@@ -2334,6 +2357,7 @@ func (w *watcher) reannouncedLocked(started *conversationv1.SessionStarted, open
 	if factsFirst {
 		w.factsInLocked()
 	}
+	w.reannouncedShimLiveLocked(started)
 	// THE FACTS ARE THE FIRST FREENESS JUDGEMENT a pure attach can make:
 	// with nothing in flight, the workspace falls free here.
 	w.signalFreenessLocked()
