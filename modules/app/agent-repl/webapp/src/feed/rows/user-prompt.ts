@@ -30,6 +30,9 @@ import { markKnownCommands } from "./known-commands.js";
 
 const log = createLogger("webapp.feed.rows.user-prompt");
 
+/** The class a Configuration Monitor notice's bubble wears: its red border. */
+export const CONFIGURATION_NOTICE_HOOK = "configuration-notice";
+
 /** The path prefix every refusal from this file is reported under. */
 const PATH = "FeedUserPrompt";
 
@@ -40,7 +43,7 @@ const PATH = "FeedUserPrompt";
 export function drawFeedUserPrompt(msg: FeedUserPrompt, row: string, previous?: HTMLElement): HTMLElement {
   log.info("drawing a user prompt row", {
     operation: "feed.draw-user-prompt",
-    context: { arm: msg.result.case ?? "unset", commands: msg.commands.length },
+    context: { arm: msg.result.case ?? "unset", commands: msg.commands.length, configuration_notice: msg.configurationNotice !== undefined },
   });
   // The author is still a required field on the wire (a message with none is
   // malformed, not merely unattributed) — validated but no longer drawn: the
@@ -59,7 +62,9 @@ export function drawFeedUserPrompt(msg: FeedUserPrompt, row: string, previous?: 
         {
           role: "prompt",
           variant: "user",
-          hooks: ["user"],
+          // A CONFIGURATION MONITOR NOTICE wears a red border (the daemon marks
+          // it), so an unconfigured feature stands out from every other notice.
+          hooks: msg.configurationNotice === undefined ? ["user"] : ["user", CONFIGURATION_NOTICE_HOOK],
           // A PROMPT THE DAEMON SENT is headed as an agent-to-agent prompt that
           // came in is: a left arrow, then "Zettel <subsystem>".
           strip: msg.daemonSender === undefined ? undefined : [drawDaemonSenderHeader(msg.daemonSender)],

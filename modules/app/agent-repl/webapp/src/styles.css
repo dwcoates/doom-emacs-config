@@ -6444,6 +6444,13 @@ bubble-body.bubble-body { display: block; }
 .bubble.response-cut-short {
   border-color: var(--err);
 }
+/* A CONFIGURATION MONITOR NOTICE (src/feed/rows/user-prompt.ts): a prompt the
+   daemon sent because the workspace met a feature the user has not
+   configured. The red border is the one the cut-short response wears, so the
+   notice reads as something to act on. */
+.bubble.configuration-notice {
+  border-color: var(--err);
+}
 /* A NOTE UNDER A RESPONSE'S PROSE (feed/cards/response.ts footerNote): the
    cut-short marker, and the line saying why a revision failed. */
 .response-cut-short-marker,

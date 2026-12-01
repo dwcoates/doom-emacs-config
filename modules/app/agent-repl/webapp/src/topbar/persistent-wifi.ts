@@ -112,6 +112,8 @@ export const UPDATE_PERSISTENT_WIFI_MODE_CAUSES = {
     `the power settings change was refused: ${value.detail}`,
   modeUnreadable: (value: { detail: string }) =>
     `the mode could not be read, so nothing was changed: ${value.detail}`,
+  choiceUnkept: (value: { detail: string }) =>
+    `the new mode could not be recorded as your choice, so nothing was changed: ${value.detail}`,
 } as unknown as SentenceTable;
 
 /**
@@ -170,7 +172,11 @@ export async function togglePersistentWifiMode(
   await sendChipToggle(tc, chip, button, {
     rpc: "UpdatePersistentWifiMode",
     operation: "topbar.persistent-wifi",
-    send: (client) => client.updatePersistentWifiMode({ action: { case: "toggle", value: {} } }),
+    // THE CHIP'S WORKSPACE ASKED, so it is the one the Configuration Monitor
+    // tells when the change meets an unconfigured feature (no hotspot named,
+    // the pmset grant refused).
+    send: (client) =>
+      client.updatePersistentWifiMode({ action: { case: "toggle", value: {} }, askedFrom: tc.ctx.workspace }),
     schema: UpdatePersistentWifiModeResponseSchema,
     causes: UPDATE_PERSISTENT_WIFI_MODE_CAUSES,
     onSuccess: (success) => {

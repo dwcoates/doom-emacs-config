@@ -2,9 +2,14 @@
 import { describe, expect, it } from "vitest";
 import { isStill } from "../../bubble/still.js";
 import { create } from "@bufbuild/protobuf";
-import { FeedUserPromptBodySchema, FeedUserPromptSchema } from "../../../../proto/gen/ts/frontend/v1/feed_pb";
+import {
+  FeedUserPromptBodySchema,
+  FeedUserPromptConfigurationNoticeSchema,
+  FeedUserPromptDaemonSenderSchema,
+  FeedUserPromptSchema,
+} from "../../../../proto/gen/ts/frontend/v1/feed_pb";
 import { MalformedView } from "../../../src/rpc/malformed.js";
-import { drawFeedUserPrompt, userPromptLook } from "../../../src/feed/rows/user-prompt.js";
+import { CONFIGURATION_NOTICE_HOOK, drawFeedUserPrompt, userPromptLook } from "../../../src/feed/rows/user-prompt.js";
 import { captureLogRecords, forwardedRecord } from "../../log-capture.js";
 import { EXPANDED_CLASS, installClickExpand } from "../../../src/expand.js";
 import { BUBBLE_SCROLL_CLASS } from "../../../src/feed/bubble-scroll.js";
@@ -122,6 +127,55 @@ describe("drawFeedUserPrompt: the bubble", () => {
   it("puts the blocks in the capped body, which the stylesheet already caps", () => {
     const el = drawFeedUserPrompt(prompt([{ block: { case: "text", value: { prose: servedProse("hi") } } }]), "row-1");
     expect(el.querySelector(".bubble-body")).not.toBeNull();
+  });
+});
+
+describe("drawFeedUserPrompt: a Configuration Monitor notice", () => {
+  /** A prompt the daemon sent, marked as a configuration notice or not. */
+  function notice(marked: boolean) {
+    const msg = prompt([{ block: { case: "text", value: { prose: servedProse("hi") } } }]);
+    msg.daemonSender = create(FeedUserPromptDaemonSenderSchema, { subsystem: "Configuration Monitor" });
+    if (marked) msg.configurationNotice = create(FeedUserPromptConfigurationNoticeSchema, {});
+    return msg;
+  }
+
+  it.each([
+    ["a marked notice wears the configuration notice hook", true, "bubble md user configuration-notice"],
+    ["an unmarked daemon notice does not", false, "bubble md user"],
+  ] as const)("%s", (_label, marked, want) => {
+    // Act
+    const el = drawFeedUserPrompt(notice(marked), "row-1");
+
+    // Assert
+    expect(el.className).toBe(want);
+  });
+
+  it("draws a marked notice's border in the error red", () => {
+    // Arrange: the test DOM cannot expand a var() inside the border-color
+    // shorthand into its longhands, so the stylesheet's own rule is read.
+    const restore = installStylesheet();
+    try {
+      // Act
+      const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
+      const rule = rules.find(
+        (r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText === `.bubble.${CONFIGURATION_NOTICE_HOOK}`,
+      );
+      // Assert
+      expect(rule?.cssText).toContain("var(--err)");
+    } finally {
+      restore();
+    }
+  });
+
+  it("drops the hook when a redraw in place loses the mark", () => {
+    // Arrange
+    const el = drawFeedUserPrompt(notice(true), "row-1");
+
+    // Act
+    const redrawn = drawFeedUserPrompt(notice(false), "row-1", el);
+
+    // Assert
+    expect(redrawn.classList.contains(CONFIGURATION_NOTICE_HOOK)).toBe(false);
   });
 });
 

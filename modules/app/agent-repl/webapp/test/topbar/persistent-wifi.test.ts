@@ -22,7 +22,7 @@ import { DISC_RADIUS } from "../../src/topbar/disc-glyph.js";
 import { drawTopbarPersistentWifi, stepOutcomeArm } from "../../src/topbar/persistent-wifi.js";
 import { oneofArms } from "../arms.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
-import { RecordingSink, appContext, topbarContext } from "./fixtures.js";
+import { RecordingSink, WORKSPACE, appContext, topbarContext } from "./fixtures.js";
 
 /** Draw the chip over a context whose rpcs nothing scripts. */
 const draw = (u: TopbarPersistentWifi): HTMLElement => drawTopbarPersistentWifi(u, topbarContext().tc);
@@ -166,6 +166,18 @@ describe("clicking the persistent-wifi chip", () => {
     expect(sent).toBe("toggle");
   });
 
+  it("names the chip's workspace as the one that asked", async () => {
+    // Arrange
+    let asked: string | undefined;
+    // Act
+    await clickWith((req) => {
+      asked = req.askedFrom?.id;
+      return success();
+    });
+    // Assert
+    expect(asked).toBe(WORKSPACE.id);
+  });
+
   it("logs the click at info with the standing the chip showed", async () => {
     // Arrange
     const capture = captureLogRecords();
@@ -257,6 +269,7 @@ describe("clicking the persistent-wifi chip", () => {
   const causes: Readonly<Record<string, unknown>> = {
     powerSettingsRefused: { detail: "sudo: a password is required" },
     modeUnreadable: { detail: "pmset -g printed nothing" },
+    choiceUnkept: { detail: "read-only file system" },
   };
 
   for (const arm of oneofArms(UpdatePersistentWifiModeErrorSchema, "cause")) {
