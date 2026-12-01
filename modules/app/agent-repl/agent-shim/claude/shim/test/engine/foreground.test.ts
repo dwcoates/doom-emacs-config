@@ -160,6 +160,16 @@ describe("activitySettled", () => {
       settled: false,
     },
     {
+      name: "a bash streaming its tail is running",
+      item: { case: "bash", value: create(conversationv1.AgentBashSchema, { result: { case: "tail", value: create(conversationv1.AgentBashTailSchema, {}) } }) },
+      settled: false,
+    },
+    {
+      name: "a bash reporting its progress is running",
+      item: { case: "bash", value: create(conversationv1.AgentBashSchema, { result: { case: "progress", value: create(conversationv1.AgentToolCallProgressSchema, {}) } }) },
+      settled: false,
+    },
+    {
       name: "a bash at its success is settled",
       item: { case: "bash", value: create(conversationv1.AgentBashSchema, { result: { case: "success", value: create(conversationv1.AgentBashSuccessSchema, {}) } }) },
       settled: true,

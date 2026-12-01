@@ -68,13 +68,22 @@ const NEVER_A_CALL = new Set(["response", "thinking"]);
  * at its one frame: reading settledness off a `result` those items do not have
  * left every one of them in flight forever, so `DetachForeground` answered
  * `not_detachable` for a unit that had plainly concluded. An item with a lifecycle is running while its `result` is
- * unset or `start`, and settled once any other arm is set.
+ * unset or a running arm (RUNNING_ARMS), and settled once any other arm is set.
  */
 export function activitySettled(item: conversationv1.AgentActivity["item"]): boolean {
   const inner = item.value as { result?: { case?: string } } | undefined;
   if (inner === undefined || !("result" in inner)) return true;
-  return inner.result?.case !== undefined && inner.result.case !== "start";
+  const arm = inner.result?.case;
+  return arm !== undefined && !RUNNING_ARMS.has(arm);
 }
+
+/**
+ * The `result` arms of an item still running: its start, and every frame a
+ * running item streams before it lands. The daemon reads the same arms as
+ * running (`footer.itemPhases`); reading a streamed tail as settled took a
+ * running bash for a finished one at its first line of output.
+ */
+const RUNNING_ARMS = new Set(["start", "update", "progress", "tail", "diagnostics"]);
 
 /** What the table can say about one addressed unit. */
 type ForegroundVerdict =
