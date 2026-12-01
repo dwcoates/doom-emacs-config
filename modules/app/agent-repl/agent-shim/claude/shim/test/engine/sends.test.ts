@@ -731,6 +731,150 @@ describe("the send ledger's lifecycle path, for peer sends", () => {
     expect([turnOf(verdict), verdict.openedVendorTurn]).toEqual(["send:turn-1", false]);
   });
 
+  it.each(["cancelled", "discarded", "refused"])("reports an open peer send the vendor stated %s as dropped", (state) => {
+    // Arrange
+    const ledger = ledgerWith(PEER);
+
+    // Act
+    const verdict = ledger.attribute(lifecycle(state, PEER.uuid));
+
+    // Assert
+    expect(verdict.dropped).toEqual([PEER]);
+  });
+
+  it.each(["cancelled", "discarded", "refused"])("retires an open peer send the vendor stated %s", (state) => {
+    // Arrange
+    const ledger = ledgerWith(PEER);
+
+    // Act
+    ledger.attribute(lifecycle(state, PEER.uuid));
+
+    // Assert
+    expect(ledger.openSendOf(PEER.turnId)).toBeUndefined();
+  });
+
+  it.each(["cancelled", "discarded", "refused"])("records at ERROR an open peer send the vendor stated %s", (state) => {
+    // Arrange
+    const ledger = ledgerWith(PEER);
+    const mark = logSinkMark();
+
+    // Act
+    ledger.attribute(lifecycle(state, PEER.uuid));
+
+    // Assert
+    expect(logRecordsSince(mark).find((record) => record.message.startsWith("the vendor dropped a queued peer send"))).toMatchObject({
+      level: "error",
+      context: { turn_id: PEER.turnId, client_uuid: PEER.uuid, state },
+    });
+  });
+
+  it.each<[string, Send[], SdkMessage]>([
+    ["a peer send stated queued", [PEER], lifecycle("queued", PEER.uuid)],
+    ["a peer send stated completed", [PEER], lifecycle("completed", PEER.uuid)],
+    ["an ordinary send stated discarded", [FIRST], lifecycle("discarded", FIRST.uuid)],
+    ["a uuid never sent stated discarded", [PEER], lifecycle("discarded", STRANGER)],
+  ])("reports nothing dropped for %s", (_name, sends, message) => {
+    // Arrange
+    const ledger = ledgerWith(...sends);
+
+    // Act
+    const verdict = ledger.attribute(message);
+
+    // Assert
+    expect({ dropped: verdict.dropped, open: ledger.openSendOf(sends[0]?.turnId ?? "") }).toEqual({ dropped: [], open: sends[0] });
+  });
+
+  it("leaves the running peer send to its own result when the vendor states it cancelled", () => {
+    // Arrange
+    const ledger = ledgerWith(PEER);
+    ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("cancelled", PEER.uuid));
+
+    // Assert
+    expect({ turn: turnOf(verdict), dropped: verdict.dropped }).toEqual({ turn: "send:peer-turn", dropped: [] });
+  });
+
+  it("skips an earlier ordinary send awaiting its reply when a later peer send starts between turns", () => {
+    // Arrange
+    const ledger = ledgerWith(FIRST, PEER);
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect([turnOf(verdict), absorbedOf(verdict), ledger.openSendOf(FIRST.turnId)]).toEqual([
+      "send:peer-turn",
+      ["send:turn-1"],
+      undefined,
+    ]);
+  });
+
+  it("skips an earlier peer send awaiting its reply when a later peer send starts between turns", () => {
+    // Arrange
+    const earlier: Send = { ...FIRST, peer: true };
+    const ledger = ledgerWith(earlier, PEER);
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect([turnOf(verdict), absorbedOf(verdict)]).toEqual(["send:peer-turn", ["send:turn-1"]]);
+  });
+
+  it("records at ERROR an earlier send a later peer send's start skipped", () => {
+    // Arrange
+    const ledger = ledgerWith(FIRST, PEER);
+    const mark = logSinkMark();
+
+    // Act
+    ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect(logRecordsSince(mark).find((record) => record.message.startsWith("the vendor answered a later send"))).toMatchObject({
+      level: "error",
+      context: { turn_id: FIRST.turnId, answered_turn_id: PEER.turnId },
+    });
+  });
+
+  it("never skips a keep-alive when a later peer send starts between turns", () => {
+    // Arrange
+    const ledger = ledgerWith(KEEPALIVE, PEER);
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect({ absorbed: verdict.absorbed, keepalive: ledger.openSendOf(KEEPALIVE.turnId) }).toEqual({ absorbed: [], keepalive: KEEPALIVE });
+  });
+
+  it("never skips an earlier send that already had its first reply when a later peer send starts between turns", () => {
+    // Arrange
+    const ledger = ledgerWith(FIRST, PEER);
+    ledger.attribute(reply(stamp(FIRST.uuid)));
+    // A new query runs no vendor turn yet, while the earlier send stays open.
+    ledger.queryBound();
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect(verdict.absorbed).toEqual([]);
+  });
+
+  it("never skips an earlier send the vendor stated started beside a later peer send", () => {
+    // Arrange
+    const ledger = ledgerWith(FIRST, PEER);
+    ledger.attribute(lifecycle("started", FIRST.uuid));
+
+    // Act
+    const verdict = ledger.attribute(lifecycle("started", PEER.uuid));
+
+    // Assert
+    expect(verdict.absorbed).toEqual([]);
+  });
+
   it("times a peer send's first reply from its registration", () => {
     // Arrange
     let now = 0;
@@ -937,10 +1081,21 @@ describe("the send ledger's skipped sends", () => {
     expect({ absorbed: verdict.absorbed, second: ledger.openSendOf(SECOND.turnId) }).toEqual({ absorbed: [], second: SECOND });
   });
 
-  it("never judges a peer send skipped", () => {
+  it("skips an earlier peer send awaiting its reply: the vendor's commands are one queue", () => {
     // Arrange
     const peer: Send = { ...FIRST, peer: true };
     const ledger = ledgerWith(peer, SECOND);
+
+    // Act
+    const verdict = ledger.attribute(reply(stamp(SECOND.uuid)));
+
+    // Assert
+    expect(verdict.absorbed).toEqual([{ kind: "send", send: peer }]);
+  });
+
+  it("never skips a keep-alive awaiting its answer", () => {
+    // Arrange
+    const ledger = ledgerWith(KEEPALIVE, SECOND);
 
     // Act
     const verdict = ledger.attribute(reply(stamp(SECOND.uuid)));

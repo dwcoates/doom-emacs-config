@@ -84,9 +84,25 @@
  *   - `started` for a peer send already RETIRED (one whose StartTurn was
  *     refused, which the vendor ran anyway) between turns opens a
  *     vendor-started turn, recorded at ERROR, since nothing of ours stands
- *     behind it any more.
- * Every other lifecycle state, and a lifecycle frame about any other send,
- * attributes nothing: an ordinary send is still matched by its echo alone.
+ *     behind it any more;
+ *   - `cancelled`, `discarded` or `refused` for an open peer send that is not
+ *     the running turn's is the vendor ending it WITHOUT RUNNING IT: the send
+ *     is retired and reported DROPPED, recorded at ERROR, so its turn is
+ *     concluded unrun rather than left standing for a reply that will never
+ *     come (cee-triage-skill, 2026-11-30: a peer send the vendor never ran
+ *     stood in the send slot for 18 hours, under every prompt sent to join
+ *     it).
+ * `queued` and `completed` attribute nothing, and neither does a lifecycle
+ * frame about any other send: an ordinary send is still matched by its echo
+ * alone.
+ *
+ * THE VENDOR'S MAIN-THREAD COMMANDS ARE ONE QUEUE (sdk.d.ts), peer messages
+ * and ordinary prompts alike, run in the order they were pushed. So a send
+ * that starts between turns, by its echo or by its lifecycle, while an
+ * earlier send still awaits its first reply means the vendor passed the
+ * earlier one over: it is SKIPPED, recorded at ERROR and reported ABSORBED,
+ * peer send or not ({@link SendLedger.skippedBy}). A send the vendor stated
+ * `started` is never judged skipped: it ran, and was batched into the turn.
  *
  * A REMOTE PROMPT IS NAMED BY ITS OWN ECHO, NEVER GUESSED. A prompt typed on
  * claude.ai reaches the vendor through its Remote Control bridge, not through
@@ -108,7 +124,7 @@
  */
 import { bindLog } from "../log.js";
 import type { SdkMessage } from "../sdk/types.js";
-import { commandLifecycleOf, type CommandLifecycle } from "./peer-send.js";
+import { commandLifecycleOf, type CommandLifecycle, type CommandLifecycleState } from "./peer-send.js";
 import { spawningCallOfMessage } from "../convert/fold-context.js";
 
 const LOGGER = bindLog("shim.engine.sends", { component: "shim-engine-sends", operation: "shim.engine.sends" });
@@ -187,9 +203,18 @@ export interface SendVerdict {
    * come.
    */
   readonly absorbed: readonly AbsorbedTurn[];
+  /**
+   * Sends the vendor ended WITHOUT RUNNING THEM: a peer send its
+   * `command_lifecycle` stated `cancelled`, `discarded` or `refused`. Unlike
+   * an absorbed send, nothing consumed it; its turn is concluded unrun.
+   */
+  readonly dropped: readonly Send[];
   /** True exactly when the message is a `result`: the vendor turn in {@link turn} ended. */
   readonly ended: boolean;
 }
+
+/** The lifecycle states in which the vendor ends a queued command without running it. */
+const DROPPING_STATES: ReadonlySet<CommandLifecycleState> = new Set<CommandLifecycleState>(["cancelled", "discarded", "refused"]);
 
 const UNSTATED: VendorTurn = { kind: "unstated" };
 
@@ -267,6 +292,8 @@ export class SendLedger {
   private readonly consumedInto = new Map<string, string>();
   /** Remote prompts' uuids, oldest first, bounded by {@link FOREIGN_PROMPTS_REMEMBERED}. */
   private readonly foreignPrompts = new Set<string>();
+  /** Open sends the vendor's `command_lifecycle` stated `started`: it ran them, so none is ever judged skipped. */
+  private readonly startedByVendor = new Set<string>();
   private running: VendorTurn = UNSTATED;
 
   /**
@@ -461,11 +488,11 @@ export class SendLedger {
       );
     }
     const turn = this.running;
-    if (message.type !== "result") return { turn, openedVendorTurn, absorbed, ended: false };
+    if (message.type !== "result") return { turn, openedVendorTurn, absorbed, dropped: [], ended: false };
     // A RESULT ENDS THE VENDOR TURN, whoever's it was.
     this.running = UNSTATED;
     if (turn.kind === "send" && this.open.delete(turn.send.uuid)) this.retire(turn.send);
-    return { turn, openedVendorTurn, absorbed, ended: true };
+    return { turn, openedVendorTurn, absorbed, dropped: [], ended: true };
   }
 
   /** Whether a frame's stamps name a remote prompt and none of the shim's sends. */
@@ -507,8 +534,12 @@ export class SendLedger {
    * only (see the file comment).
    */
   private lifecycle(lifecycle: CommandLifecycle): SendVerdict {
-    const unchanged: SendVerdict = { turn: this.running, openedVendorTurn: false, absorbed: [], ended: false };
+    const unchanged: SendVerdict = { turn: this.running, openedVendorTurn: false, absorbed: [], dropped: [], ended: false };
+    if (DROPPING_STATES.has(lifecycle.state)) return this.droppedByVendor(lifecycle, unchanged);
     if (lifecycle.state !== "started") return unchanged;
+    // A BATCH THE VENDOR DRAINED INTO ONE TURN states `started` for each of
+    // its members, ordinary sends among them: none of those was passed over.
+    if (this.open.has(lifecycle.commandUuid)) this.startedByVendor.add(lifecycle.commandUuid);
     const open = this.open.get(lifecycle.commandUuid);
     if (open === undefined) {
       const retired = this.retired.get(lifecycle.commandUuid);
@@ -536,17 +567,57 @@ export class SendLedger {
           { turn_id: open.turnId, client_uuid: open.uuid },
           "a vendor-started turn folded a peer send in; the turn answers that send from here",
         );
-        return { turn: this.running, openedVendorTurn: false, absorbed: [{ kind: "vendor" }], ended: false };
+        return { turn: this.running, openedVendorTurn: false, absorbed: [{ kind: "vendor" }], dropped: [], ended: false };
       }
       case "unstated":
-      case "unknown":
+      case "unknown": {
+        // THE ONE QUEUE: every earlier send still awaiting its first reply was
+        // passed over (see the file comment).
+        const skipped = this.skippedBy(open, [...this.startedByVendor]);
+        for (const send of skipped) {
+          this.open.delete(send.uuid);
+          this.retire(send);
+        }
         this.running = { kind: "send", send: open, retired: false };
         LOGGER.debug(
           { turn_id: open.turnId, client_uuid: open.uuid },
           "the vendor started a peer send's turn; the running vendor turn is attributed by its lifecycle",
         );
-        return { ...unchanged, turn: this.running };
+        return { ...unchanged, turn: this.running, absorbed: skipped.map((send) => ({ kind: "send", send })) };
+      }
     }
+  }
+
+  /**
+   * The vendor ended a queued command without running it (`cancelled`,
+   * `discarded`, `refused`). An open peer send it names is retired and
+   * reported dropped (see the file comment), unless it is the running turn's
+   * own send, which its own result still ends. Any other send, or a uuid not
+   * open, says nothing: an ordinary send is matched by its echo alone.
+   */
+  private droppedByVendor(lifecycle: CommandLifecycle, unchanged: SendVerdict): SendVerdict {
+    const open = this.open.get(lifecycle.commandUuid);
+    if (open?.peer !== true) return unchanged;
+    if (this.running.kind === "send" && this.running.send.uuid === open.uuid) {
+      LOGGER.info(
+        { turn_id: open.turnId, client_uuid: open.uuid, state: lifecycle.state },
+        "the vendor ended the running peer send's command; its turn's own result ends it",
+      );
+      return unchanged;
+    }
+    this.open.delete(open.uuid);
+    this.retire(open);
+    LOGGER.error(
+      {
+        turn_id: open.turnId,
+        client_uuid: open.uuid,
+        state: lifecycle.state,
+        running: describe(this.running),
+        detail: "the vendor ended a peer send it had queued without running it; its turn is concluded unrun",
+      },
+      "the vendor dropped a queued peer send without running it",
+    );
+    return { ...unchanged, dropped: [open] };
   }
 
   /**
@@ -566,10 +637,10 @@ export class SendLedger {
       "the vendor started a peer send whose StartTurn was refused",
     );
     if (this.running.kind !== "unstated") {
-      return { turn: this.running, openedVendorTurn: false, absorbed: [], ended: false };
+      return { turn: this.running, openedVendorTurn: false, absorbed: [], dropped: [], ended: false };
     }
     this.running = { kind: "vendor" };
-    return { turn: this.running, openedVendorTurn: true, absorbed: [], ended: false };
+    return { turn: this.running, openedVendorTurn: true, absorbed: [], dropped: [], ended: false };
   }
 
   /**
@@ -617,14 +688,19 @@ export class SendLedger {
    * ever end its turn. Each is recorded at ERROR and reported absorbed, so
    * its turn ends here, and a join waiting on it runs as its own turn (doom,
    * 2026-11-11: a re-delivered prompt the vendor dropped left the turn it
-   * stood for open under every prompt sent to join it). A peer send is never
-   * judged skipped: the vendor admits a peer message on its own schedule.
+   * stood for open under every prompt sent to join it). The vendor's
+   * main-thread commands are ONE queue (sdk.d.ts), so this holds for a peer
+   * send as for any other: a later send starting means an earlier peer send
+   * awaiting its reply was passed over too (cee-triage-skill, 2026-11-30).
+   * Called on a stamped send's first echo and on a peer send's lifecycle
+   * `started` between turns; `named` is the sends the vendor stated it took
+   * into the turn (the echo's list, or every send stated `started`).
    */
   private skippedBy(answered: Send, named: readonly string[]): Send[] {
     const skipped: Send[] = [];
     for (const send of this.open.values()) {
       if (send.uuid === answered.uuid) break;
-      if (send.peer === true || send.keepalive || named.includes(send.uuid)) continue;
+      if (send.keepalive || named.includes(send.uuid)) continue;
       if (!this.awaitingFirstReply.has(send.uuid)) continue;
       skipped.push(send);
     }
@@ -668,6 +744,7 @@ export class SendLedger {
   private retire(send: Send): void {
     // A send that ended without a reply is never timed.
     this.awaitingFirstReply.delete(send.uuid);
+    this.startedByVendor.delete(send.uuid);
     this.retired.delete(send.uuid);
     this.retired.set(send.uuid, send);
     while (this.retired.size > RETIRED_SENDS_REMEMBERED) {
