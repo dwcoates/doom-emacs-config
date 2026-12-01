@@ -3961,3 +3961,48 @@ A command that re-implemented the slot checks would drift from the others."
         (agent-repl-workspace-move 2)))
     (should (member "elisp.commands.move slot=2 ws=first target=second"
                     (agent-repl-test-commands--info-messages)))))
+
+;;;; ---- The recency ring's allocation ----
+
+(defun agent-repl-test-commands--objects-allocated (thunk)
+  "Return how many Lisp objects calling THUNK allocates, every kind summed.
+The counters `memory-use-counts' keeps only grow, so a collection under
+THUNK does not hide what it allocated."
+  (let ((before (memory-use-counts)))
+    (funcall thunk)
+    (apply #'+ (cl-mapcar #'- (memory-use-counts) before))))
+
+(defconst agent-repl-test-commands--ring-object-bound 46000
+  "The most objects one recency ring of 100 open workspaces may allocate.
+Two and a half times the healthy figure: measured 2026-11-30 under
+`agent-repld test run', 18,595 objects for the ring below, the push\='s
+index build included.  Before the order read each instant once and the
+open entries were indexed by name, the live Emacs measured 4.0M objects
+for a ring of 103 open workspaces, 56 of them unheld.")
+
+(ert-deftest agent-repl-test-commands-recency-ring-allocation-is-bounded ()
+  "The ring over 100 open workspaces, half held and half not, allocates within its bound.
+The index build of a fresh push is counted, as the first ring after a switch
+pays it."
+  ;; Arrange
+  (let* ((names (mapcar (lambda (i) (format "w%03d" i)) (number-sequence 1 100)))
+         (rows (seq-map-indexed
+                (lambda (name i)
+                  (plist-put (agent-repl-test-commands--row name (concat "id-" name) 100)
+                             :last-interacted (list :at-ms (* 1000 (% (* (1+ i) 37) 101)))))
+                names))
+         (held (make-hash-table :test 'equal))
+         (agent-repl-roster-view (agent-repl-test-commands--roster rows))
+         (agent-repl-roster--open-index nil)
+         (agent-repl--recency-walk-origin nil))
+    (seq-do-indexed (lambda (row i)
+                      (when (cl-evenp i)
+                        (puthash (plist-get (plist-get row :name) :text) row held)))
+                    rows)
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "w001"))
+              ((symbol-function 'agent-repl-roster-row-for-ws) (lambda (ws) (gethash ws held))))
+      ;; Act
+      (let ((objects (agent-repl-test-commands--objects-allocated
+                      (lambda () (agent-repl--recency-ring "w001")))))
+        ;; Assert
+        (should (<= objects agent-repl-test-commands--ring-object-bound))))))

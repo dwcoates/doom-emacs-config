@@ -112,9 +112,9 @@
 Killing forgets the host entry before the roster's next push drops the row;
 on 2026-11-25 the reach computed in that window signalled."
   (cl-letf (((symbol-function 'agent-repl-host-ref) #'ignore)
-            ((symbol-function 'agent-repl-roster-open-entries)
-             (lambda (&optional _roster)
-               (list (list :name "a" :ref '(:id "id-a" :dir "/w/a"))))))
+            ((symbol-function 'agent-repl-roster-open-entry-named)
+             (lambda (name)
+               (and (equal name "a") (list :name "a" :ref '(:id "id-a" :dir "/w/a"))))))
     (should (equal (agent-repl--recency-reach-request '(("a" :older 1)))
                    '(:reaches ((:workspace (:id "id-a" :dir "/w/a")
                                 :direction (:arm :older :value (:presses 1)))))))))

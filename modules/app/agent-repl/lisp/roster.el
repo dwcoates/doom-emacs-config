@@ -829,16 +829,10 @@ an undrawn one.  Merged and closed rows have none."
   (seq-filter (lambda (entry) (memq (plist-get entry :section) '(:repository :backlog)))
               walked))
 
-(defun agent-repl-roster-open-entries (&optional roster)
+(defun agent-repl-roster--derive-open-entries (roster)
   "Return every open workspace ROSTER lists, in the Open section\='s walk order.
-Each is a plist `(:name NAME :ref REF :row ROW)': NAME is the name its tab
-has or would have (`agent-repl-roster--tab-name', collisions resolved as
-the bar resolves them), REF its `WorkspaceRef'.  It holds EVERY row of the
-Open section, the ones this editor holds no tab for included: a workspace a
-fold hides is not visible and gets no tab (`agent-repl-roster-desired-tabs'),
-but the recency walk still reaches it (owner ruling, 2026-11-24).  ROSTER
-defaults to `agent-repl-roster-view'."
-  (let* ((walked (agent-repl-roster-walk (or roster agent-repl-roster-view)))
+The derivation `agent-repl-roster-open-entries' documents, walked afresh."
+  (let* ((walked (agent-repl-roster-walk roster))
          (collisions (agent-repl-roster--colliding-names
                       (agent-repl-roster--tab-bar-entries walked))))
     (mapcar (lambda (entry)
@@ -849,10 +843,52 @@ defaults to `agent-repl-roster-view'."
             (seq-filter (lambda (entry) (eq (plist-get entry :section) :repository))
                         walked))))
 
+(defvar agent-repl-roster--open-index nil
+  "The open entries of one roster view, and their index by name, or nil.
+A plist `(:view VIEW :entries ENTRIES :by-name TABLE)': ENTRIES is
+`agent-repl-roster--derive-open-entries' of VIEW, and TABLE maps each
+entry\='s name to the first entry carrying it.  THE INDEX DESCRIBES THE VIEW
+IT NAMES, so it is built once per roster push: every full push holds a new
+view, which no index names until the first reader builds it
+\(`agent-repl-roster--open-index'), and a push that changes rows of the held
+view in place drops it (`agent-repl-roster--apply-rows').  A lookup by name
+is then one hash read, where it used to walk the whole roster: on
+2026-11-30 a walk was about 10,000 objects, and the recency order paid one
+for every unheld workspace at every comparison of its sort.")
+
+(defun agent-repl-roster--open-index ()
+  "Return the open-entries index of `agent-repl-roster-view', building it once.
+See `agent-repl-roster--open-index' for its shape."
+  (unless (and agent-repl-roster--open-index
+               (eq (plist-get agent-repl-roster--open-index :view) agent-repl-roster-view))
+    (let ((entries (agent-repl-roster--derive-open-entries agent-repl-roster-view)))
+      (setq agent-repl-roster--open-index
+            (list :view agent-repl-roster-view :entries entries
+                  ;; Reversed, so the first entry carrying a name is kept.
+                  :by-name (agent-repl-roster--table-by (lambda (entry) (plist-get entry :name))
+                                                        (reverse entries))))))
+  agent-repl-roster--open-index)
+
+(defun agent-repl-roster-open-entries (&optional roster)
+  "Return every open workspace ROSTER lists, in the Open section\='s walk order.
+Each is a plist `(:name NAME :ref REF :row ROW)': NAME is the name its tab
+has or would have (`agent-repl-roster--tab-name', collisions resolved as
+the bar resolves them), REF its `WorkspaceRef'.  It holds EVERY row of the
+Open section, the ones this editor holds no tab for included: a workspace a
+fold hides is not visible and gets no tab (`agent-repl-roster-desired-tabs'),
+but the recency walk still reaches it (owner ruling, 2026-11-24).  ROSTER
+defaults to `agent-repl-roster-view', whose entries the push\='s index holds
+\(`agent-repl-roster--open-index'): the list is shared, so a caller never
+changes it."
+  (if roster
+      (agent-repl-roster--derive-open-entries roster)
+    (plist-get (agent-repl-roster--open-index) :entries)))
+
 (defun agent-repl-roster-open-entry-named (name)
-  "Return the open entry (`agent-repl-roster-open-entries') named NAME, or nil."
-  (seq-find (lambda (entry) (equal (plist-get entry :name) name))
-            (agent-repl-roster-open-entries)))
+  "Return the open entry (`agent-repl-roster-open-entries') named NAME, or nil.
+One read of the push\='s index (`agent-repl-roster--open-index'); the first
+entry carrying NAME, in walk order, when two do."
+  (gethash name (plist-get (agent-repl-roster--open-index) :by-name)))
 
 (defun agent-repl-roster--misnumbered (entries)
   "Return the first of ENTRIES whose tab number is not its place, or nil.
@@ -1670,13 +1706,15 @@ The daemon is its source: Emacs keeps no history of its own.
 NAMES is never filtered, only reordered."
   (let* ((lead (or agent-repl--recency-walk-origin (agent-repl--ws-current-name)))
          (head (and lead (member lead names) (list lead)))
-         (rest (remove lead names))
-         (stamped (cl-remove-if-not #'agent-repl-roster-last-interacted-ms rest))
-         (never (cl-remove-if #'agent-repl-roster-last-interacted-ms rest)))
+         ;; EACH NAME\='S INSTANT IS READ ONCE, here, and the sort and the
+         ;; split read the pairs: a reader per comparison cost the ring
+         ;; O(n log n) roster lookups (2026-11-30).
+         (decorated (mapcar (lambda (name)
+                              (cons (agent-repl-roster-last-interacted-ms name) name))
+                            (remove lead names))))
     (append head
-            (cl-stable-sort (copy-sequence stamped) #'>
-                            :key #'agent-repl-roster-last-interacted-ms)
-            never)))
+            (mapcar #'cdr (cl-stable-sort (seq-filter #'car decorated) #'> :key #'car))
+            (mapcar #'cdr (seq-remove #'car decorated)))))
 
 (defun agent-repl-roster--filter-order ()
   "Set the tab order from the last walk, less the tabs held for their open.
@@ -2317,19 +2355,23 @@ tree is read."
       (visit (plist-get (plist-get (plist-get workspaces :backlog) :backlog-rows) :rows)))
     (nreverse acc)))
 
+(defun agent-repl-roster--table-by (key items)
+  "Return an `equal' hash of ITEMS, each under what KEY answers for it.
+When two items share a key, the later one is kept.  The one shape every
+roster table built from a list shares."
+  (let ((table (make-hash-table :test 'equal)))
+    (dolist (item items)
+      (puthash (funcall key item) item table))
+    table))
+
 (defun agent-repl-roster--nodes-table (workspaces)
   "Return the hash of the WORKSPACES tree\='s nodes, by their rows\=' ref id."
-  (let ((table (make-hash-table :test 'equal)))
-    (dolist (node (agent-repl-roster--tree-nodes workspaces))
-      (puthash (agent-repl-roster-row-id (plist-get node :row)) node table))
-    table))
+  (agent-repl-roster--table-by (lambda (node) (agent-repl-roster-row-id (plist-get node :row)))
+                               (agent-repl-roster--tree-nodes workspaces)))
 
 (defun agent-repl-roster--rows-table (rows)
   "Return the hash of the whole ROWS a push carries, by ref id."
-  (let ((table (make-hash-table :test 'equal)))
-    (dolist (row rows)
-      (puthash (agent-repl-roster-row-id row) row table))
-    table))
+  (agent-repl-roster--table-by #'agent-repl-roster-row-id rows))
 
 (defun agent-repl-roster--join-tree (workspaces rows held-nodes)
   "Fill every node of the WORKSPACES tree with the whole row of its identity.
@@ -2437,6 +2479,9 @@ streams\=' own), with nothing touched, or nil when the push is refused
         (agent-repl-roster--record-drawn-statuses changed)
         (agent-repl-roster--run-viewed-clears changed)
         (agent-repl-roster--index changed t)
+        ;; The open entries carry the rows just replaced in place, under the
+        ;; same view: the index no longer describes it.
+        (setq agent-repl-roster--open-index nil)
         (agent-repl-roster--record-statuses changed t)
         (agent-repl-roster--record-viewed changed t)))
     verdict))
