@@ -13,12 +13,9 @@ import (
 const opTreeWrap = "daemon.workspace.tree_wrap_columns"
 
 // UpdateTreeWrapColumns records the width workspace WS's response trees wrap
-// to (nil clears it) and states it to the topbar, whose view the webapp wraps
-// by. A width outside the accepted range is a *wsm.TreeWrapRangeError, logged
-// by the store, and nothing is recorded or published.
-//
-// THE RECORD COMES BEFORE THE PUBLISH, so a refused or failed record leaves
-// the topbar drawing the width that still stands.
+// to (nil clears it); the prompt handler tells the agent the standing width. A
+// width outside the accepted range is a *wsm.TreeWrapRangeError, logged by the
+// store, and nothing is recorded.
 func (v *verbs) UpdateTreeWrapColumns(ctx context.Context, ws ids.WorkspaceID, columns *uint32) error {
 	const rpc = "UpdateTreeWrapColumns"
 	_, log, err := v.owned(ctx, rpc, ws)
@@ -32,7 +29,6 @@ func (v *verbs) UpdateTreeWrapColumns(ctx context.Context, ws ids.WorkspaceID, c
 		log.Error(opTreeWrap, "could not record the workspace's tree-wrap width", dlog.WithCause(treeWrapFields(columns), err))
 		return fmt.Errorf("update tree wrap columns on %q: %w", ws, err)
 	}
-	v.deps.Topbar.SetTreeWrapColumns(ws, columns)
 	log.Info(opTreeWrap, "recorded the workspace's tree-wrap width", treeWrapFields(columns))
 	return nil
 }

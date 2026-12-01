@@ -2,8 +2,9 @@
 
 The numbered MECE response trees agents write (the metaprompt's TLDR spec) are
 wrapped for display in the webapp, at the width the bubble can draw. A
-workspace may narrow that width to a column count, such as 40 for a phone
-reading the workspace through claude.ai's remote control.
+workspace may carry a column count, such as 40 for a phone reading the
+workspace through claude.ai's remote control, which the agent is told so it
+writes trees that fit.
 
 ## Where trees are wrapped
 
@@ -18,24 +19,15 @@ reading the workspace through claude.ai's remote control.
 ## The setting
 
 - Per workspace, kept by the daemon in `workspaces.tree_wrap_columns`
-  (`daemon/internal/wsm/treewrap.go`, layout 225). Unset is the default and
-  means the bubble's own measured width, exactly as before the setting existed.
+  (`daemon/internal/wsm/treewrap.go`, layout 225). Unset is the default.
 - Range 20 to 200 columns (`wsm.MinTreeWrapColumns`, `wsm.MaxTreeWrapColumns`).
   A width outside it answers `invalid_columns` carrying the range.
-- Set by `agentrepl.v1.UpdateTreeWrapColumns` (`set` or `clear`), which the
-  topbar's selector and `agent-repld workspace set WS -tree-wrap auto|COLUMNS`
-  both send.
-- Published on `frontend.v1.TopbarView.tree_wrap` through the topbar's naming
-  (`daemon/internal/resolve/topbar/treewrap.go`).
-
-## How the width is honored
-
-- The topbar draws the selector (`webapp/src/topbar/tree-wrap.ts`) and states
-  the width to the page (`webapp/src/tree-wrap.ts`).
-- Each bubble body wraps to the smaller of its measured room and the columns
-  (`treeBudgetPx`), measuring a column as the rails' monospace face draws it
-  (`columnsPx`), and re-wraps when the setting moves. A width wider than the
-  bubble changes nothing.
+- Set ONLY through the agent API (owner ruling, 2026-11-27): the rpc
+  `agentrepl.v1.UpdateTreeWrapColumns` (`set` or `clear`), which
+  `agent-repld workspace set WS -tree-wrap auto|COLUMNS` sends. The topbar has
+  no selector and `frontend.v1.TopbarView` carries no width (field 19 is
+  reserved), so the webapp never learns it and still wraps each tree to the
+  bubble's own measured width.
 
 ## How the agent sees it
 

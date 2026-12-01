@@ -657,16 +657,6 @@ func (v *verbs) publishNaming(ctx context.Context, log dlog.Logger, record wsm.W
 		log.Error(opRegister, "could not read the workspace's remote-control mode for its topbar", dlog.WithCause(dlog.Context{"workspace": string(record.ID)}, err))
 		return fmt.Errorf("read the remote-control mode of %q: %w", record.ID, err)
 	}
-	// THE TREE-WRAP SELECTOR RIDES THE NAMING TOO, for the same reason.
-	treeWrap, treeWrapSet, err := v.deps.DB.TreeWrapColumns(ctx, record.ID)
-	if err != nil {
-		log.Error(opRegister, "could not read the workspace's tree-wrap width for its topbar", dlog.WithCause(dlog.Context{"workspace": string(record.ID)}, err))
-		return fmt.Errorf("read the tree-wrap width of %q: %w", record.ID, err)
-	}
-	var treeWrapColumns *uint32
-	if treeWrapSet {
-		treeWrapColumns = &treeWrap
-	}
 	// THE QUEUE-BYPASS CHIP RIDES THE NAMING TOO, for the same reason.
 	bypass, err := v.queueBypassChip(ctx, record)
 	if err != nil {
@@ -689,7 +679,6 @@ func (v *verbs) publishNaming(ctx context.Context, log dlog.Logger, record wsm.W
 		NamePrefix:       nameprefix.Of(record),
 		ConfigDir:        configDir,
 		RemoteControl:    remote.On,
-		TreeWrapColumns:  treeWrapColumns,
 		QueueBypass:      bypass,
 		ProductionChecks: production,
 	})

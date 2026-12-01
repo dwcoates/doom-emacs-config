@@ -62,11 +62,10 @@ var errFake = errors.New("workspace test: arranged failure")
 type fakeDB struct {
 	wsm.DB
 	// treeWrapMu guards treeWrap, each workspace's recorded tree-wrap width;
-	// treeWrapReadErr fails reading it and treeWrapSetErr recording it.
-	treeWrapMu      sync.Mutex
-	treeWrap        map[ids.WorkspaceID]uint32
-	treeWrapReadErr error
-	treeWrapSetErr  error
+	// treeWrapSetErr fails recording it.
+	treeWrapMu     sync.Mutex
+	treeWrap       map[ids.WorkspaceID]uint32
+	treeWrapSetErr error
 	// owedMoves are the moves renames owe, by workspace; renameMoveErr fails
 	// a rename that owes one, markMovingErr MarkMoving and completeMoveErr
 	// CompleteMove. lease is what Lease answers.
@@ -4370,9 +4369,6 @@ type fixture struct {
 	topbarProductionChecks []restatedProductionChecks
 	// topbarNamePrefixes is every name prefix the topbar seam was handed, in order.
 	topbarNamePrefixes []*frontendv1.WorkspaceNamePrefix
-	// topbarTreeWraps is every tree-wrap width the topbar seam was handed, in
-	// order; a nil entry is a cleared width.
-	topbarTreeWraps []*uint32
 	// effortReads is every config root whose settings were read; the read
 	// answers effortSettings and effortErr.
 	effortReads    []string
@@ -4482,7 +4478,7 @@ func newFixture(t *testing.T) *fixture {
 			return rec
 		},
 		DB: f.db, Derived: f.derived, Git: f.git, Creates: f.creates, Accounts: f.account, PullOwners: f.pullOwners, Queue: f.queue, TurnStops: f.queue, Merge: f.merge,
-		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, treeWraps: &f.topbarTreeWraps, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
+		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
 		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers,
 		Headless:   f.headless,
 		Health:     f.health,
@@ -4709,9 +4705,6 @@ type stubTopbar struct {
 	names *[]string
 	// remoteControl records every remote-control mode stated, in order.
 	remoteControl *[]bool
-	// treeWraps records every tree-wrap width stated, in order; a nil entry
-	// is a cleared width.
-	treeWraps *[]*uint32
 	// namings records every naming installed, in order.
 	namings *[]topbar.Naming
 	// namePrefixes records every name prefix a priority change installed, in
@@ -5739,21 +5732,11 @@ func operationRecords(f *fixture, level, operation string) []dlog.Record {
 	return out
 }
 
-// SetTreeWrapColumns records every tree-wrap width the verbs stated to the strip.
-func (s stubTopbar) SetTreeWrapColumns(_ ids.WorkspaceID, columns *uint32) {
-	if s.treeWraps != nil {
-		*s.treeWraps = append(*s.treeWraps, columns)
-	}
-}
-
 // TreeWrapColumns answers the workspace's recorded tree-wrap width, unset when
 // none was, or the scripted read error.
 func (d *fakeDB) TreeWrapColumns(_ context.Context, id ids.WorkspaceID) (uint32, bool, error) {
 	d.treeWrapMu.Lock()
 	defer d.treeWrapMu.Unlock()
-	if d.treeWrapReadErr != nil {
-		return 0, false, d.treeWrapReadErr
-	}
 	columns, ok := d.treeWrap[id]
 	return columns, ok, nil
 }

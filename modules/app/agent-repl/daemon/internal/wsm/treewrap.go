@@ -24,11 +24,6 @@ const (
 	MaxTreeWrapColumns = 200
 )
 
-// TreeWrapPresets are the widths the topbar's selector offers, narrowest
-// first. 40 is a phone held upright, 60 a phone held sideways, and 80 and
-// 105 the editor's classic and the wrapper's former fixed width.
-var TreeWrapPresets = []uint32{40, 60, 80, 105}
-
 // treeWrapColumnsDDL is the layout-225 addition: tree_wrap_columns, the width a
 // workspace's trees wrap to, NULL when none is set. IT IS ADDITIVE: the
 // previous build names no such column. The fresh-file schema appends this
