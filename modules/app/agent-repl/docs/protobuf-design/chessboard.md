@@ -57,6 +57,16 @@ procedure `/agent-repl-extract-service`. The design below was settled autonomous
 - Consequences: bundle files are a few hundred kilobytes, well inside one unary message. A stamp other than the current
   build's is `not_served`, the daemon's 404.
 
+### 5. Deploying the chess board service
+
+- `agentrepl.v1.DeployComponent` has `DEPLOY_COMPONENT_CHESSBOARD` (13), so a deploy reports the service as its own
+  component, and `frontend.v1.FooterStatusActivityUpdateComponent` gains `chessboard` (12,
+  `FooterStatusActivityUpdateComponentChessboard {}`), so the footer's update line names it among what a deploy
+  restarts. The webapp draws a component by its arm's name, so it needs nothing more.
+  - The arm was missed when the service landed, so the daemon sent a component with no arm set, which the webapp
+    refused as undecodable. The footer's arm test (`TestEveryComponentDrawsAnArm`) now walks `deployprogress.All()`,
+    the whole vocabulary, rather than a hand-picked list, so the next service's missing arm fails a test.
+
 ## Service recovery at boot
 
 - The service holds each board's state in memory only. Its boot reads the widget build already on disk (the checkout's

@@ -37,8 +37,10 @@ Extracts the daily news digest from the agent-repl daemon into its own auxiliary
 
 ### The deploy's component list
 
-- `agentrepl.v1.DeployComponent` gained `DEPLOY_COMPONENT_NEWS_DIGEST = 11`, so a deploy reports the service as its own component. The Emacs wire vocabulary (`lisp/wire-verbs.el`) maps it to `:news-digest`.
+- `agentrepl.v1.DeployComponent` gained `DEPLOY_COMPONENT_NEWS_DIGEST = 14`, so a deploy reports the service as its own component. The Emacs wire vocabulary (`lisp/wire-verbs.el`) maps it to `:news-digest`.
   - A core proto change, made in the daemon's own surface: the service's package carries nothing of it.
+- `frontend.v1.FooterStatusActivityUpdateComponent` gains `news_digest` (13, `FooterStatusActivityUpdateComponentNewsDigest {}`), so the footer's update line names the service among what a deploy restarts. The webapp draws a component by its arm's name, so it needs nothing more.
+  - The arm was missed when the service landed: the daemon sent a component with no arm set, which the webapp refused as undecodable during the service's first rollout. The footer's arm test (`TestEveryComponentDrawsAnArm`) now walks `deployprogress.All()`, the whole vocabulary, rather than a hand-picked list, so the next service's missing arm fails a test.
 
 ## Implementation consequences recorded for implementers
 
