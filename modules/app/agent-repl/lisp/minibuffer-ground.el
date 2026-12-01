@@ -24,8 +24,8 @@
 ;;
 ;; AN IDLE MINIBUFFER IS NEVER EMPTY.  Emacs paints the remapped ground
 ;; only over text: when a message clears over an EMPTY minibuffer, the
-;; row is filled with the frame's own background (#1d1f21) instead of
-;; the ground (#171717), and stays that lighter color until something
+;; row is filled with the frame's own lighter background instead of
+;; the ground, and stays that lighter color until something
 ;; redraws it -- the minibuffer "flash".  solaire-mode puts one space in
 ;; " *Minibuf-0*" at startup for exactly this, but nothing kept it there.
 ;;
