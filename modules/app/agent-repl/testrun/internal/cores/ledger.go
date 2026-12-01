@@ -43,6 +43,10 @@ type UnitRecord struct {
 	// so the governor reads the unit's own measured use; empty for a record
 	// an earlier testrun wrote, whose use cannot be told apart.
 	Tag string `json:"tag,omitempty"`
+	// Asked is when the unit asked for its seats (Host.Hold), so the
+	// governor journals its admission's wait (admission.go); zero for a
+	// record an earlier testrun wrote.
+	Asked time.Time `json:"asked,omitzero"`
 	// Started is when the unit took its seats; zero while it waits for them.
 	Started time.Time `json:"started,omitzero"`
 }

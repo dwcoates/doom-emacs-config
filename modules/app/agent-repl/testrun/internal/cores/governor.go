@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -85,7 +86,14 @@ import (
 // the role's lock. A governor's run that exits drops the role, its seats and
 // its turnstile with its locks, and the next waiting run governs at once.
 //
-// IT ERRS LOW. A unit that just started counts at the larger of its expected
+// EVERY DECISION IS RECORDED (2026-12-01). Each decision, whatever caused
+// it (a read, a wake, the first, a turnstile's arrival), is said in the log
+// as one record and journaled with the load, the limits, the units waiting
+// and why each was held (admission.go), as is every unit found started or
+// gone on the ledger; a run reads the journal when it ends and pushes it with
+// its metrics.
+//
+// IT ERRS LOW.A unit that just started counts at the larger of its expected
 // cores and its own measured use (Governor.load), never at both; held seats no ledger record
 // accounts for (a run of an earlier testrun, or a unit in the instant between
 // taking its seats and stating it) count DefaultCoresPerSlot each for
@@ -119,6 +127,20 @@ var (
 	// lid (owner ruling, 2026-11-21).
 	ClosedLidLimits = Limits{Target: 70, Ceiling: 90}
 )
+
+// Name names the limits for a metric's label: "closed-lid", "powered",
+// "base", or "<target>-<ceiling>" for limits no power allows.
+func (l Limits) Name() string {
+	switch l {
+	case ClosedLidLimits:
+		return "closed-lid"
+	case PoweredLimits:
+		return "powered"
+	case BaseLimits:
+		return "base"
+	}
+	return fmt.Sprintf("%d-%d", l.Target, l.Ceiling)
+}
 
 // TargetCores is the tests' target on a host of numCPU cores.
 func (l Limits) TargetCores(numCPU int) float64 { return float64(numCPU) * float64(l.Target) / 100 }
@@ -378,6 +400,18 @@ type Decision struct {
 	Withheld int
 	// Gated is whether the governor holds the turnstile.
 	Gated bool
+	// Held is why the decision held a waiting Next back (HoldReason, or
+	// HoldUnmeasured); empty when it admitted Next or nothing waits.
+	Held string
+	// BelowTarget is whether the tests' measured cores, without the ramp,
+	// were under the target as the decision read them.
+	BelowTarget bool
+	// Cause is why the governor decided (CauseTick and the rest).
+	Cause string
+	// Waiters is how many units waited; HeldUnits why each recorded one was
+	// held back, by its tag (Governor.waiters).
+	Waiters   int
+	HeldUnits map[string]string
 }
 
 // governing is one governor's hold on the pool.
@@ -400,11 +434,19 @@ type governing struct {
 	gate       *os.File
 	// pending is the turnstile the governor waits for while a taker
 	// gathers; a gather in progress cannot be interrupted.
-	pending  chan lockResult
-	stated   bool
-	waiting  bool
-	last     Decision
-	lastErrs map[string]string
+	pending chan lockResult
+	// journal is this tenure's admission journal (admission.go); nil when
+	// it could not be opened.
+	journal *os.File
+	// started is every started unit the last ledger read held, by
+	// startedKey, so a unit gone since is journaled as ended.
+	started map[string]bool
+	// lastDecided is when the last decision began; zero before the first.
+	lastDecided time.Time
+	stated      bool
+	waiting     bool
+	last        Decision
+	lastErrs    map[string]string
 }
 
 // lockResult is a lock the governor waited for on another goroutine, since a
@@ -464,31 +506,46 @@ func (g *Governor) Run(ctx context.Context) {
 			}
 		}()
 	}
-	s := &governing{withheld: map[int]*os.File{}, lastErrs: map[string]string{}}
+	s := &governing{withheld: map[int]*os.File{}, lastErrs: map[string]string{}, started: map[string]bool{}}
+	if s.journal, err = openJournal(g.Pool.Dir, os.Getpid(), g.Now()); err != nil {
+		// Units are still governed; no run's push measures this tenure's
+		// holds.
+		g.Log.Errorf("CPU governor: cannot journal its decisions, so no run's metrics hold how long this governor keeps units waiting: %v", err)
+	} else {
+		defer func() {
+			if err := s.journal.Close(); err != nil {
+				g.Log.Errorf("CPU governor: cannot close the admission journal: %v", err)
+			}
+		}()
+	}
 	defer g.release(s)
-	g.step(s)
+	g.step(s, CauseStart)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case r := <-s.pending:
+			began := g.Now()
 			s.pending = nil
 			g.arrived(s, r)
 			s.last.Gated = s.gate != nil
+			s.last.Cause = CauseTurnstile
+			g.journalDecision(s, s.last, began)
 			g.stepped(s.last)
 		case <-wake:
-			g.decide(s, false)
+			g.decide(s, false, CauseWake, g.Now())
 		case <-g.Ticks:
-			g.step(s)
+			g.step(s, CauseTick)
 		}
 	}
 }
 
 // step reads the host and the tests once and decides on what it read.
-func (g *Governor) step(s *governing) {
+func (g *Governor) step(s *governing, cause string) {
+	began := g.Now()
 	g.readPower(s)
 	g.read(s)
-	g.decide(s, true)
+	g.decide(s, true, cause, began)
 }
 
 // readPower reads the power the host runs on, and says when the limits it
@@ -574,10 +631,11 @@ func unitRates(prev map[string][]float64, growth map[string]float64, seconds flo
 	return next
 }
 
-// decide decides on the next unit and acts on it. A decision at a read also
-// remembers how many held seats the ledger did not account for.
-func (g *Governor) decide(s *governing, atRead bool) {
-	d := Decision{Measured: s.havePower && s.havePrev && len(s.host) > 0, Limits: s.power.Limits()}
+// decide decides on the next unit and acts on it, for CAUSE, having begun
+// at BEGAN. A decision at a read also remembers how many held seats the
+// ledger did not account for.
+func (g *Governor) decide(s *governing, atRead bool, cause string, began time.Time) {
+	d := Decision{Cause: cause, Measured: s.havePower && s.havePrev && len(s.host) > 0, Limits: s.power.Limits()}
 	tests, seatsOK := g.testSeats(s)
 	d.TestSeats = tests
 	records, ledgerOK := g.ledger(s)
@@ -586,9 +644,22 @@ func (g *Governor) decide(s *governing, atRead bool) {
 	if seatsOK && ledgerOK {
 		d.Load = g.load(s, records, tests, atRead)
 	}
-	if d.Measured && seatsOK && ledgerOK && lanesOK && waiting {
+	readable := d.Measured && seatsOK && ledgerOK && lanesOK
+	if readable && waiting {
 		d.Admit = Admits(g.NumCPU, d.Limits, d.Load, next.Cores)
 	}
+	if waiting && !d.Admit {
+		d.Held = HoldUnmeasured
+		if readable {
+			d.Held = HoldReason(g.NumCPU, d.Limits, d.Load, next.Cores)
+		}
+	}
+	d.Waiters, d.HeldUnits = g.waiters(d, records, readable)
+	d.BelowTarget = readable && d.Load.TestsCores < d.Limits.TargetCores(g.NumCPU)
+	if ledgerOK {
+		g.journalLedger(s, records)
+	}
+	g.journalDecision(s, d, began)
 	if d.Admit {
 		g.openGate(s)
 		g.withhold(s, g.Pool.N-tests-next.Width)
@@ -600,6 +671,101 @@ func (g *Governor) decide(s *governing, atRead bool) {
 	s.last = d
 	g.state(s, d, seatsOK && ledgerOK && lanesOK)
 	g.stepped(d)
+}
+
+// waiters answers how many units decision D found waiting (every unstarted
+// record, and a run waiting on its lane unstated), and why D held each
+// recorded one back, by its startedKey: every waiter is held while D admits
+// nothing, each by its own cores' HoldReason, or HoldBehind when its own
+// cores fit and only the unit decided on did not; HoldUnmeasured while D
+// could not read what it decides on.
+func (g *Governor) waiters(d Decision, records []UnitRecord, readable bool) (int, map[string]string) {
+	n, held := 0, map[string]string{}
+	for _, r := range records {
+		if !r.Started.IsZero() {
+			continue
+		}
+		n++
+		if d.Admit {
+			continue
+		}
+		reason := HoldUnmeasured
+		if readable {
+			if reason = HoldReason(g.NumCPU, d.Limits, d.Load, r.Cores); reason == "" {
+				reason = HoldBehind
+			}
+		}
+		held[startedKey(r)] = reason
+	}
+	if d.Waiting && !d.Next.Recorded {
+		n++
+	}
+	return n, held
+}
+
+// journalDecision journals decision D, begun at BEGAN, and says it in the
+// log: the decision's one record. It is journaled before it is acted on.
+func (g *Governor) journalDecision(s *governing, d Decision, began time.Time) {
+	e := JournalEntry{
+		At: began, Kind: EntryDecided, Cause: d.Cause, Took: g.Now().Sub(began),
+		Measured: d.Measured, HostCores: d.Load.HostCores, TestsCores: d.Load.TestsCores, RampCores: d.Load.RampCores,
+		Limits: d.Limits.Name(), TargetCores: d.Limits.TargetCores(g.NumCPU), CeilingCores: d.Limits.CeilingCores(g.NumCPU),
+		Waiting: d.Waiters, Held: d.Held, HeldUnits: d.HeldUnits, BelowTarget: d.BelowTarget,
+	}
+	if d.Admit {
+		e.Admitted = 1
+	}
+	if !s.lastDecided.IsZero() {
+		e.Since = began.Sub(s.lastDecided)
+	}
+	s.lastDecided = began
+	g.Log.Infof("CPU governor decision: %s", e.Said())
+	g.journalEntry(s, e)
+}
+
+// startedKey names a started record across ledger reads: its tag, or its
+// unit when it has none.
+func startedKey(r UnitRecord) string {
+	if r.Tag != "" {
+		return r.Tag
+	}
+	return r.Unit
+}
+
+// journalLedger journals every started unit RECORDS holds that the last
+// ledger read did not (an admission, at its record's start), and every one
+// the last read held that RECORDS no longer does (capacity freed).
+func (g *Governor) journalLedger(s *governing, records []UnitRecord) {
+	now := map[string]bool{}
+	for _, r := range records {
+		if r.Started.IsZero() {
+			continue
+		}
+		key := startedKey(r)
+		now[key] = true
+		if !s.started[key] {
+			g.journalEntry(s, JournalEntry{At: r.Started, Kind: EntryAdmitted, Unit: key, Asked: r.Asked})
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(s.started)) {
+		if !now[key] {
+			g.journalEntry(s, JournalEntry{At: g.Now(), Kind: EntryEnded, Unit: key})
+		}
+	}
+	s.started = now
+}
+
+// journalEntry appends ENTRY to the tenure's journal, before the decision it
+// states is acted on.
+func (g *Governor) journalEntry(s *governing, entry JournalEntry) {
+	if s.journal == nil {
+		return
+	}
+	if err := appendEntry(s.journal, entry); err != nil {
+		g.failed(s, "journal", "cannot journal a decision, so no run's metrics hold it", err)
+		return
+	}
+	g.recovered(s, "journal")
 }
 
 // load is the load a decision counts: the averaged reads, every unit that

@@ -405,3 +405,102 @@ func TestPlanForGivesEachRunItsBudgetPoolAndGovernor(t *testing.T) {
 		})
 	}
 }
+
+// steppingClock answers T0, then each call a second later.
+func steppingClock(t0 time.Time) func() time.Time {
+	var mu sync.Mutex
+	next := t0
+	return func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		now := next
+		next = next.Add(time.Second)
+		return now
+	}
+}
+
+func TestHoldStatesItsAskOnTheLedgerAndRecordsItsAdmission(t *testing.T) {
+	// Arrange: the host asks at t0 and is admitted at t0+1s.
+	t0 := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	h := NewHost(t.TempDir(), 2, 19, 4242, &recLog{})
+	h.Now = steppingClock(t0)
+
+	// Act
+	release, err := h.Hold("u1", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	records, ledgerErr := readLedger(h.Pool.Dir)
+	rep, err := h.Admission([]Completion{{Unit: "u1", End: t0.Add(5 * time.Second)}}, t0, t0.Add(5*time.Second))
+
+	// Assert
+	if ledgerErr != nil || len(records) != 1 || !records[0].Asked.Equal(t0) || !records[0].Started.Equal(t0.Add(time.Second)) {
+		t.Fatalf("ledger = %+v, %v; want u1 asked at t0 and started a second later", records, ledgerErr)
+	}
+	if err != nil || rep.Units["u1"].Wait != time.Second {
+		t.Fatalf("Admission = %+v, %v; want u1's 1s wait", rep, err)
+	}
+}
+
+func TestAdmissionLeavesOutAUnitItNeverAdmitted(t *testing.T) {
+	// Arrange
+	h := NewHost(t.TempDir(), 2, 19, 4242, &recLog{})
+
+	// Act
+	rep, err := h.Admission([]Completion{{Unit: "never-started"}}, time.Time{}, time.Time{})
+
+	// Assert
+	if err != nil || len(rep.Units) != 0 || len(rep.Gaps) != 0 {
+		t.Fatalf("Admission = %+v, %v; want nothing for a unit never admitted", rep, err)
+	}
+}
+
+func TestAdmissionReadsOtherRunsAdmissionsAndTheWindowsDecisions(t *testing.T) {
+	// Arrange: this run (pid 4242) asks at t0 and is admitted at t0+1s; the
+	// journal holds this run's own admission, another run's, and decisions
+	// inside and outside the window.
+	t0 := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	h := NewHost(t.TempDir(), 2, 19, 4242, &recLog{})
+	h.Now = steppingClock(t0)
+	release, err := h.Hold("u1", 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	var text string
+	for _, e := range []JournalEntry{
+		{At: t0.Add(-time.Second), Kind: EntryDecided, Cause: CauseTick},
+		{At: t0.Add(time.Second), Kind: EntryAdmitted, Unit: UnitTag(4242, "u1"), Asked: t0},
+		{At: t0.Add(2 * time.Second), Kind: EntryDecided, Cause: CauseWake},
+		{At: t0.Add(3 * time.Second), Kind: EntryAdmitted, Unit: UnitTag(99, "theirs"), Asked: t0},
+	} {
+		text += line(t, e)
+	}
+	writeJournal(t, h.Pool.Dir, "1-1", text)
+
+	// Act: u1 completes at t0+2s while the other run's unit waits.
+	rep, err := h.Admission([]Completion{{Unit: "u1", End: t0.Add(2 * time.Second)}}, t0, t0.Add(10*time.Second))
+
+	// Assert
+	if err != nil || len(rep.Decisions) != 1 || rep.Decisions[0].Cause != CauseWake {
+		t.Fatalf("Admission = %+v, %v; want the one decision inside the window", rep, err)
+	}
+	if gap := rep.Gaps["u1"]; gap != (CompletionGap{Gap: time.Second, Admitted: UnitTag(99, "theirs")}) {
+		t.Fatalf("gap = %+v; want 1s to the other run's admission", gap)
+	}
+}
+
+func TestAdmissionFailsOnAnUnreadableJournal(t *testing.T) {
+	// Arrange
+	h := NewHost(t.TempDir(), 2, 19, 4242, &recLog{})
+	writeJournal(t, h.Pool.Dir, "1-1", "not json\n")
+
+	// Act
+	_, err := h.Admission(nil, time.Time{}, time.Time{})
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "holds an unreadable line") {
+		t.Fatalf("Admission = %v; want the journal's failure", err)
+	}
+}

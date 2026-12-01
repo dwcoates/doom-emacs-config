@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,30 @@ import (
 	"agentrepl/logging/hostpower"
 	"agentrepl/testrun/internal/seats"
 )
+
+func TestLimitsName(t *testing.T) {
+	cases := []struct {
+		name   string
+		limits Limits
+		want   string
+	}{
+		{name: "the base limits", limits: BaseLimits, want: "base"},
+		{name: "the powered limits", limits: PoweredLimits, want: "powered"},
+		{name: "the closed-lid limits", limits: ClosedLidLimits, want: "closed-lid"},
+		{name: "limits no power allows are named by their numbers", limits: Limits{Target: 20, Ceiling: 30}, want: "20-30"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := tc.limits.Name()
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("Name() = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestTargetAndCeilingCores(t *testing.T) {
 	cases := []struct {
@@ -1414,5 +1439,242 @@ func TestTheGovernorSaysItsLimitsWithLimitsSaid(t *testing.T) {
 	infos, _ := r.log.lines()
 	if len(infos) == 0 || !strings.HasSuffix(infos[0], "holding "+LimitsSaid()) {
 		t.Fatalf("infos = %v; want the governor's first line to say LimitsSaid()", infos)
+	}
+}
+
+// journalOf reads the rig's admission journal.
+func journalOf(t *testing.T, r *govRig) []JournalEntry {
+	t.Helper()
+	j, err := ReadJournal(r.pool.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j
+}
+
+// decidedOf is JOURNAL's decisions alone.
+func decidedOf(journal []JournalEntry) []JournalEntry {
+	var out []JournalEntry
+	for _, e := range journal {
+		if e.Kind == EntryDecided {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// THE TINY UNIT'S RAMP (2026-12-01): a unit that just started counts at its
+// expected cores for RampWindow, and once it ends its use lingers in the
+// averaged reads; each holds a waiting unit back, and the journal says which
+// held it, for how long, and how long after the tiny unit ended the waiting
+// one was admitted.
+func TestGovernorJournalsATinyUnitsRampHoldingAWaitingUnit(t *testing.T) {
+	// Arrange: on battery (5.6 cores of target), beside a unit long started,
+	// a tiny unit expected to use 3 cores just started and has used nothing
+	// yet; the next unit, also 3 cores, asks.
+	r := newGovRig(t, t.TempDir())
+	t0 := r.clock.Now()
+	old := r.running(t, UnitRecord{Unit: "old", Rank: 19, Width: 1, Cores: 1}, t0.Add(-time.Minute))
+	defer old.Release()
+	tiny := UnitRecord{Unit: "tiny", Rank: 19, Width: 1, Cores: 3, Tag: UnitTag(7, "tiny"), Asked: t0.Add(-time.Second), Started: t0}
+	seatsHeld, err := r.pool.TakeN(1, 0, func() { t.Fatal("the tiny unit's seat waited") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinyPath := r.ask(t, tiny)
+	next := UnitRecord{Unit: "next", Rank: 19, Width: 1, Cores: 3, Tag: UnitTag(7, "next"), Asked: t0}
+	nextPath := r.ask(t, next)
+
+	// Act: held by the ramp; the tiny unit ends a second later and its use
+	// shows in the next read (6 cores), which holds by the target; a second
+	// later the average falls and the next unit is admitted and starts.
+	ramp := r.measured(0, 0)
+	defer r.halt()
+	r.clock.advance(time.Second)
+	if err := seatsHeld.Release(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(tinyPath); err != nil {
+		t.Fatal(err)
+	}
+	target := r.tick(6, 6)
+	r.clock.advance(time.Second)
+	admit := r.tick(0, 0)
+	next.Started = r.clock.Now()
+	if err := writeRecord(nextPath, next); err != nil {
+		t.Fatal(err)
+	}
+	r.tick(0, 0)
+
+	// Assert: each decision held the next unit by its own reason.
+	if ramp.Held != HoldRamp || ramp.HeldUnits[next.Tag] != HoldRamp || target.Held != HoldTarget || target.HeldUnits[next.Tag] != HoldTarget || !admit.Admit || len(admit.HeldUnits) != 0 {
+		t.Fatalf("decisions = %+v, %+v, %+v; want held by the ramp, then the target, then admitted", ramp, target, admit)
+	}
+	journal := journalOf(t, r)
+	var said []string
+	for _, e := range journal {
+		said = append(said, e.Kind+":"+e.Cause+":"+e.Held+":"+e.Unit)
+	}
+	want := []string{
+		"admitted:::old", "admitted:::7/tiny", "decided:start:unmeasured:", "decided:tick:ramp:",
+		"ended:::7/tiny", "decided:tick:target:", "decided:tick::", "admitted:::7/next", "decided:tick::",
+	}
+	if !slices.Equal(said, want) {
+		t.Fatalf("journal = %v; want %v", said, want)
+	}
+	rep := Summarize([]Admission{{Unit: "next", Tag: next.Tag, Asked: t0, Admitted: next.Started}}, othersAdmitted(journal, UnitTag(7, "")), journal,
+		[]Completion{{Unit: "tiny", End: t0.Add(time.Second)}})
+	got := rep.Units["next"]
+	if got.Wait != 2*time.Second || !got.HasIdleGap || got.IdleGap != time.Second {
+		t.Fatalf("next = %+v; want a 2s wait, 1s of it after the tiny unit ended", got)
+	}
+	if !maps.Equal(got.Holds, map[string]int{HoldUnmeasured: 1, HoldRamp: 1, HoldTarget: 1}) ||
+		!maps.Equal(got.Held, map[string]time.Duration{HoldUnmeasured: 0, HoldRamp: time.Second, HoldTarget: time.Second}) {
+		t.Fatalf("holds %v for %v; want one each of unmeasured, ramp and target, the ramp and the target a second each", got.Holds, got.Held)
+	}
+	if rep.IdleCapacity != 2*time.Second {
+		t.Fatalf("idle capacity = %v; want the whole 2s wait under the target", rep.IdleCapacity)
+	}
+	if gap := rep.Gaps["tiny"]; gap != (CompletionGap{Gap: time.Second, Admitted: "next", Own: true}) {
+		t.Fatalf("tiny's completion gap = %+v; want 1s to next's admission", gap)
+	}
+}
+
+func TestGovernorHoldsEveryWaiterWithItsOwnReason(t *testing.T) {
+	// Arrange: on battery, a unit long started; the tests use 4 of 5.6
+	// cores. A 2-core unit waits beside a 1-core one of the same rank.
+	r := newGovRig(t, t.TempDir())
+	held := r.running(t, UnitRecord{Unit: "old", Rank: 19, Width: 1, Cores: 1}, r.clock.Now().Add(-time.Minute))
+	defer held.Release()
+	r.ask(t, UnitRecord{Unit: "heavy", Rank: 19, Width: 1, Cores: 2, Tag: UnitTag(7, "heavy")})
+	r.ask(t, UnitRecord{Unit: "light", Rank: 19, Width: 1, Cores: 1, Tag: UnitTag(7, "light")})
+	r.measured(4, 4)
+	defer r.halt()
+
+	// Act
+	d := r.tick(4, 4)
+
+	// Assert: the heavy unit passes the target, the light one fits but
+	// waits behind it.
+	want := map[string]string{UnitTag(7, "heavy"): HoldTarget, UnitTag(7, "light"): HoldBehind}
+	if d.Admit || d.Waiters != 2 || !maps.Equal(d.HeldUnits, want) {
+		t.Fatalf("decision = %+v; want both held, heavy by the target and light behind it", d)
+	}
+}
+
+func TestGovernorCountsARunWaitingOnItsLaneUnstatedAsAWaiter(t *testing.T) {
+	// Arrange: a rank-10 run waits on its lane and states nothing.
+	r := newGovRig(t, t.TempDir())
+	lane, err := os.OpenFile(filepath.Join(r.pool.Dir, "core.lane-10"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lane.Close()
+	if err := flockShared(lane); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	d := r.measured(16, 0)
+	defer r.halt()
+
+	// Assert: it is counted, but no tag names it.
+	if !d.Waiting || d.Waiters != 1 || len(d.HeldUnits) != 0 {
+		t.Fatalf("decision = %+v; want one waiter, held under no tag", d)
+	}
+}
+
+func TestGovernorJournalsAndSaysEveryDecisionWithItsCause(t *testing.T) {
+	// Arrange
+	r := newGovRig(t, t.TempDir())
+	r.ask(t, UnitRecord{Unit: "u1", Rank: 19, Width: 1, Cores: 1})
+	r.measured(0, 0)
+	defer r.halt()
+	gatherer, err := r.pool.Turnstile()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act: a wake, a read that holds while a gather is under way, and the
+	// turnstile arriving once it ends.
+	r.clock.advance(250 * time.Millisecond)
+	if err := wakeGovernor(r.pool.Dir); err != nil {
+		t.Fatal(err)
+	}
+	<-r.steps
+	r.clock.advance(750 * time.Millisecond)
+	r.tick(16, 0)
+	if err := gatherer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	arrived := <-r.steps
+
+	// Assert
+	decided := decidedOf(journalOf(t, r))
+	var causes []string
+	for _, e := range decided {
+		causes = append(causes, e.Cause)
+	}
+	if want := []string{CauseStart, CauseTick, CauseWake, CauseTick, CauseTurnstile}; !slices.Equal(causes, want) || arrived.Cause != CauseTurnstile {
+		t.Fatalf("causes = %v (last %q); want %v", causes, arrived.Cause, want)
+	}
+	if decided[0].Since != 0 || decided[2].Since != 250*time.Millisecond || decided[3].Since != 750*time.Millisecond {
+		t.Fatalf("since = %v, %v, %v; want none for the first, then each decision's distance from the last", decided[0].Since, decided[2].Since, decided[3].Since)
+	}
+	if e := decided[3]; !e.Measured || e.HostCores != 8 || e.Limits != "base" || e.TargetCores != 5.6 || e.CeilingCores != 8 || e.Waiting != 1 || e.Admitted != 0 || e.HeldUnits["u1"] != HoldCeiling {
+		t.Fatalf("the held read's entry = %+v; want its load, the base limits, one waiter held by the ceiling", e)
+	}
+	infos, _ := r.log.lines()
+	n := 0
+	for _, line := range infos {
+		if strings.HasPrefix(line, "CPU governor decision: cause ") {
+			n++
+		}
+	}
+	if n != len(decided) {
+		t.Fatalf("%d decision records in the log; want one per decision, %d", n, len(decided))
+	}
+}
+
+func TestGovernorThatCannotOpenItsJournalSaysSoAndStillGoverns(t *testing.T) {
+	// Arrange: a directory, kept by a live run, where the tenure's journal
+	// goes.
+	r := newGovRig(t, t.TempDir())
+	r.ask(t, UnitRecord{Unit: "u1", Rank: 19, Width: 1, Cores: 1})
+	path := filepath.Join(r.pool.Dir, journalName(os.Getpid(), r.clock.Now()))
+	if err := os.MkdirAll(filepath.Join(path, "in-the-way"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	d := r.measured(0, 0)
+	defer r.halt()
+
+	// Assert
+	_, errs := r.log.lines()
+	if !d.Admit || len(errs) != 1 || !strings.Contains(errs[0], "CPU governor: cannot journal its decisions, so no run's metrics hold how long this governor keeps units waiting") {
+		t.Fatalf("decision %+v, errors %q; want u1 admitted and the journal's failure said once", d, errs)
+	}
+}
+
+func TestGovernorThatCannotWriteItsJournalSaysSoOnce(t *testing.T) {
+	// Arrange: a journal already closed.
+	f, err := os.CreateTemp(t.TempDir(), "journal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	log := &govLog{}
+	g := &Governor{Log: log}
+	s := &governing{journal: f, lastErrs: map[string]string{}}
+
+	// Act
+	g.journalEntry(s, JournalEntry{Kind: EntryDecided})
+	g.journalEntry(s, JournalEntry{Kind: EntryDecided})
+
+	// Assert
+	_, errs := log.lines()
+	if len(errs) != 1 || !strings.Contains(errs[0], "CPU governor: cannot journal a decision, so no run's metrics hold it: write the admission journal") {
+		t.Fatalf("errors = %q; want the write's failure said once", errs)
 	}
 }

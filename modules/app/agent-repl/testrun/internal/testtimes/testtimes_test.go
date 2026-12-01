@@ -328,6 +328,7 @@ func TestEncodeStampsEverySampleWithTheTriggerAndTheRunsEnd(t *testing.T) {
 		`agentrepl_test_suite_seconds{suite="webapp",outcome="pass",trigger="merge_queue",batching="max30-min8"} 12 1700000000123` + "\n" +
 		`agentrepl_test_run_seconds` + run + ` 95.5 1700000000123` + "\n" +
 		`agentrepl_test_run_predicted_seconds` + run + ` 80 1700000000123` + "\n" +
+		`agentrepl_test_run_idle_capacity_seconds` + run + ` 0 1700000000123` + "\n" +
 		`agentrepl_test_suite_units{suite="webapp",state="run",trigger="merge_queue",batching="max30-min8"} 15 1700000000123` + "\n" +
 		`agentrepl_test_suite_units{suite="webapp",state="reused",trigger="merge_queue",batching="max30-min8"} 2 1700000000123` + "\n" +
 		`agentrepl_test_unit_wall_seconds` + unit + ` 3 1700000000123` + "\n" +
@@ -446,5 +447,87 @@ func TestEncodeLandsEachTestsAndUnitsCPUByProgramAndPhase(t *testing.T) {
 	}
 	if i, j := strings.Index(got, `program="daemon"} 3`), strings.Index(got, `program="test_binary"} 1`); i > j {
 		t.Fatalf("Encode wrote the unit's programs out of order:\n%s", got)
+	}
+}
+
+func TestEncodeLandsEachUnitsAdmissionAndCompletionGap(t *testing.T) {
+	// Arrange
+	at := time.UnixMilli(1_700_000_000_123)
+
+	// Act
+	got := string(Encode(Report{
+		Units: []Unit{
+			{Suite: "daemon", ID: "daemon:a#00", Outcome: Pass,
+				Admission:     &Admission{Wait: 2.5, IdleGap: 1.25, HasIdleGap: true, Holds: map[string]int{"ramp": 2, "target": 1}, Held: map[string]float64{"ramp": 1.5, "target": 0.75}},
+				CompletionGap: &CompletionGap{Seconds: 0.4, AdmittedSuite: "webapp"}},
+			{Suite: "daemon", ID: "daemon:b#00", Outcome: Pass, Admission: &Admission{Wait: 0}},
+		},
+		Run: &Run{Seconds: 90, Outcome: Pass, IdleCapacitySeconds: 12.5},
+	}, "merge_queue", at))
+
+	// Assert
+	a := `{suite="daemon",unit="daemon:a#00",outcome="pass",trigger="merge_queue"`
+	b := `{suite="daemon",unit="daemon:b#00",outcome="pass",trigger="merge_queue"`
+	for _, line := range []string{
+		`agentrepl_test_completion_to_admission_seconds` + a + `,admitted_suite="webapp"} 0.4 1700000000123`,
+		`agentrepl_test_unit_admission_wait_seconds` + a + `} 2.5 1700000000123`,
+		`agentrepl_test_unit_admission_idle_gap_seconds` + a + `} 1.25 1700000000123`,
+		`agentrepl_test_unit_admission_holds` + a + `,reason="ramp"} 2 1700000000123`,
+		`agentrepl_test_unit_admission_held_seconds` + a + `,reason="ramp"} 1.5 1700000000123`,
+		`agentrepl_test_unit_admission_holds` + a + `,reason="target"} 1 1700000000123`,
+		`agentrepl_test_unit_admission_held_seconds` + a + `,reason="target"} 0.75 1700000000123`,
+		`agentrepl_test_unit_admission_wait_seconds` + b + `} 0 1700000000123`,
+		`agentrepl_test_run_idle_capacity_seconds{outcome="pass",trigger="merge_queue",batching=""} 12.5 1700000000123`,
+	} {
+		if !strings.Contains(got, line+"\n") {
+			t.Fatalf("Encode =\n%s\nwant a line\n%s", got, line)
+		}
+	}
+	for _, absent := range []string{
+		`agentrepl_test_unit_admission_idle_gap_seconds` + b,
+		`agentrepl_test_completion_to_admission_seconds` + b,
+		`agentrepl_test_unit_admission_holds` + b,
+	} {
+		if strings.Contains(got, absent) {
+			t.Fatalf("Encode =\n%s\nwant no sample %s", got, absent)
+		}
+	}
+}
+
+func TestEncodeLandsEveryGovernorDecisionAtItsOwnInstant(t *testing.T) {
+	// Arrange: an unmeasured first decision, then a measured tick that held
+	// two units.
+	end := time.UnixMilli(1_700_000_009_000)
+	first, second := time.UnixMilli(1_700_000_001_000), time.UnixMilli(1_700_000_002_000)
+
+	// Act
+	got := string(Encode(Report{Decisions: []Decision{
+		{At: first, Cause: "start", Took: 0.002, Limits: "base", Target: 5.6, Ceiling: 8},
+		{At: second, Cause: "tick", Took: 0.004, Since: 1, HasSince: true, Measured: true, Host: 6, Tests: 4, Ramp: 1.5, Other: 2,
+			Limits: "base", Target: 5.6, Ceiling: 8, Waiting: 2, Held: map[string]int{"ramp": 1, "behind": 1}},
+	}}, "merge_queue", end))
+
+	// Assert
+	want := `agentrepl_test_governor_decision_seconds{cause="start",trigger="merge_queue"} 0.002 1700000001000` + "\n" +
+		`agentrepl_test_governor_limit_cores{bound="target",limits="base",trigger="merge_queue"} 5.6 1700000001000` + "\n" +
+		`agentrepl_test_governor_limit_cores{bound="ceiling",limits="base",trigger="merge_queue"} 8 1700000001000` + "\n" +
+		`agentrepl_test_governor_waiting_units{trigger="merge_queue"} 0 1700000001000` + "\n" +
+		`agentrepl_test_governor_admitted_units{trigger="merge_queue"} 0 1700000001000` + "\n" +
+		`agentrepl_test_governor_decision_seconds{cause="tick",trigger="merge_queue"} 0.004 1700000002000` + "\n" +
+		`agentrepl_test_governor_decision_interval_seconds{cause="tick",trigger="merge_queue"} 1 1700000002000` + "\n" +
+		`agentrepl_test_governor_load_cores{part="host",trigger="merge_queue"} 6 1700000002000` + "\n" +
+		`agentrepl_test_governor_load_cores{part="tests",trigger="merge_queue"} 4 1700000002000` + "\n" +
+		`agentrepl_test_governor_load_cores{part="ramp",trigger="merge_queue"} 1.5 1700000002000` + "\n" +
+		`agentrepl_test_governor_load_cores{part="other",trigger="merge_queue"} 2 1700000002000` + "\n" +
+		`agentrepl_test_governor_limit_cores{bound="target",limits="base",trigger="merge_queue"} 5.6 1700000002000` + "\n" +
+		`agentrepl_test_governor_limit_cores{bound="ceiling",limits="base",trigger="merge_queue"} 8 1700000002000` + "\n" +
+		`agentrepl_test_governor_waiting_units{trigger="merge_queue"} 2 1700000002000` + "\n" +
+		`agentrepl_test_governor_admitted_units{trigger="merge_queue"} 0 1700000002000` + "\n" +
+		`agentrepl_test_governor_held_units{reason="behind",trigger="merge_queue"} 1 1700000002000` + "\n" +
+		`agentrepl_test_governor_held_units{reason="ramp",trigger="merge_queue"} 1 1700000002000` + "\n" +
+		`agentrepl_test_governor_decisions{cause="start",trigger="merge_queue"} 1 1700000009000` + "\n" +
+		`agentrepl_test_governor_decisions{cause="tick",trigger="merge_queue"} 1 1700000009000` + "\n"
+	if got != want {
+		t.Fatalf("Encode =\n%s\nwant\n%s", got, want)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"agentrepl/testrun/internal/cores"
 	"agentrepl/testrun/internal/events"
 	"agentrepl/testrun/internal/gobuild"
 	"agentrepl/testrun/internal/ramdisk"
@@ -1042,6 +1043,7 @@ func withTestTimes(h *harness, target testtimes.Target, err error) *[]pushed {
 		return u, berr
 	}
 	h.deps.Metrics = target
+	h.deps.Admission = noAdmission
 	h.deps.PushTimes = func(_ context.Context, target testtimes.Target, report testtimes.Report, _ time.Time) error {
 		*calls = append(*calls, pushed{target: target, report: report})
 		return err
@@ -1122,9 +1124,10 @@ func TestAPushLeavesOutACancelledUnit(t *testing.T) {
 	}
 	var got testtimes.Report
 	d := Deps{
-		Log:     &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
-		Metrics: testtimes.Target{Root: "/m", Trigger: "merge_queue"},
-		Roster:  fakeRoster,
+		Log:       &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Metrics:   testtimes.Target{Root: "/m", Trigger: "merge_queue"},
+		Roster:    fakeRoster,
+		Admission: noAdmission,
 		PushTimes: func(_ context.Context, _ testtimes.Target, report testtimes.Report, _ time.Time) error {
 			got = report
 			return nil
@@ -1155,6 +1158,7 @@ func TestAPushPanicsOnASuiteTheRosterDoesNotHold(t *testing.T) {
 		Log:       &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
 		Metrics:   testtimes.Target{Root: "/m", Trigger: "merge_queue"},
 		Roster:    func(string) (roster.Suite, bool) { return roster.Suite{}, false },
+		Admission: noAdmission,
 		PushTimes: func(context.Context, testtimes.Target, testtimes.Report, time.Time) error { return nil },
 	}
 	defer func() {
@@ -1189,9 +1193,10 @@ func TestAPushReportsTheWholeRunAndEachSuitesUnitsUnderItsBatching(t *testing.T)
 				Units: []reuse.UnitVerdict{{}, {}, {Reused: &reuse.Record{}}}}
 			var got testtimes.Report
 			d := Deps{
-				Log:     &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
-				Metrics: testtimes.Target{Root: "/m", Trigger: "merge_queue"},
-				Roster:  fakeRoster,
+				Log:       &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+				Metrics:   testtimes.Target{Root: "/m", Trigger: "merge_queue"},
+				Roster:    fakeRoster,
+				Admission: noAdmission,
 				PushTimes: func(_ context.Context, _ testtimes.Target, report testtimes.Report, _ time.Time) error {
 					got = report
 					return nil
@@ -1902,4 +1907,122 @@ func TestRunAProfilingRunThatCannotProfileAbortsBeforeItPlans(t *testing.T) {
 			}
 		})
 	}
+}
+
+// noAdmission measures no admission at all.
+func noAdmission([]cores.Completion, time.Time, time.Time) (cores.AdmissionReport, error) {
+	return cores.AdmissionReport{}, nil
+}
+
+func TestAPushCarriesEachUnitsAdmissionAndTheGovernorsDecisions(t *testing.T) {
+	// Arrange: unit a completed, and b was admitted after it; c completed
+	// and another run's unit was admitted after it; d was cancelled.
+	start := time.Unix(100, 0)
+	results := []run.Result{
+		{Spec: run.Spec{Unit: sched.Unit{ID: "a", Suite: "daemon"}}, Outcome: run.Passed, Start: start, End: start.Add(time.Second)},
+		{Spec: run.Spec{Unit: sched.Unit{ID: "b", Suite: "webapp"}}, Outcome: run.Passed, Start: start.Add(2 * time.Second), End: start.Add(3 * time.Second)},
+		{Spec: run.Spec{Unit: sched.Unit{ID: "c", Suite: "daemon"}}, Outcome: run.Failed, Start: start, End: start.Add(4 * time.Second)},
+		{Spec: run.Spec{Unit: sched.Unit{ID: "d", Suite: "daemon"}}, Outcome: run.Cancelled},
+	}
+	var asked []cores.Completion
+	var from, to time.Time
+	var got testtimes.Report
+	d := Deps{
+		Log:     &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Metrics: testtimes.Target{Root: "/m", Trigger: "merge_queue"},
+		Roster:  fakeRoster,
+		Admission: func(completed []cores.Completion, f, t time.Time) (cores.AdmissionReport, error) {
+			asked, from, to = completed, f, t
+			return cores.AdmissionReport{
+				Units: map[string]cores.UnitAdmission{"b": {Wait: 2 * time.Second, IdleGap: time.Second, HasIdleGap: true,
+					Holds: map[string]int{cores.HoldRamp: 1}, Held: map[string]time.Duration{cores.HoldRamp: 500 * time.Millisecond}}},
+				Gaps: map[string]cores.CompletionGap{
+					"a": {Gap: time.Second, Admitted: "b", Own: true},
+					"c": {Gap: 250 * time.Millisecond, Admitted: "99/theirs"},
+				},
+				IdleCapacity: 3 * time.Second,
+				Decisions: []cores.JournalEntry{{At: start, Kind: cores.EntryDecided, Cause: cores.CauseTick, Took: time.Millisecond, Since: time.Second,
+					Measured: true, HostCores: 6, TestsCores: 4, Limits: "base", TargetCores: 5.6, CeilingCores: 8, Waiting: 1,
+					HeldUnits: map[string]string{"x": cores.HoldTarget}}},
+			}, nil
+		},
+		PushTimes: func(_ context.Context, _ testtimes.Target, report testtimes.Report, _ time.Time) error {
+			got = report
+			return nil
+		},
+	}
+
+	// Act
+	err := pushTimes(context.Background(), d, results, nil, runTimes{start: start, end: start.Add(5 * time.Second)})
+
+	// Assert
+	wantAsked := []cores.Completion{{Unit: "a", End: start.Add(time.Second)}, {Unit: "b", End: start.Add(3 * time.Second)}, {Unit: "c", End: start.Add(4 * time.Second)}}
+	if err != nil || !reflect.DeepEqual(asked, wantAsked) || !from.Equal(start) || !to.Equal(start.Add(5*time.Second)) {
+		t.Fatalf("pushTimes = %v, asked %+v over %v-%v; want every completed unit over the run's window", err, asked, from, to)
+	}
+	byID := map[string]testtimes.Unit{}
+	for _, u := range got.Units {
+		byID[u.ID] = u
+	}
+	if g := byID["a"].CompletionGap; g == nil || *g != (testtimes.CompletionGap{Seconds: 1, AdmittedSuite: "webapp"}) {
+		t.Fatalf("a's completion gap = %+v; want 1s to webapp's b", g)
+	}
+	if g := byID["c"].CompletionGap; g == nil || *g != (testtimes.CompletionGap{Seconds: 0.25, AdmittedSuite: testtimes.AnotherRun}) {
+		t.Fatalf("c's completion gap = %+v; want 0.25s to another run's unit", g)
+	}
+	wantB := &testtimes.Admission{Wait: 2, IdleGap: 1, HasIdleGap: true, Holds: map[string]int{cores.HoldRamp: 1}, Held: map[string]float64{cores.HoldRamp: 0.5}}
+	if !reflect.DeepEqual(byID["b"].Admission, wantB) || byID["a"].Admission != nil || byID["b"].CompletionGap != nil {
+		t.Fatalf("units = %+v; want b's admission alone, and no gap for b", byID)
+	}
+	wantDecision := testtimes.Decision{At: start, Cause: cores.CauseTick, Took: 0.001, Since: 1, HasSince: true, Measured: true,
+		Host: 6, Tests: 4, Other: 2, Limits: "base", Target: 5.6, Ceiling: 8, Waiting: 1, Held: map[string]int{cores.HoldTarget: 1}}
+	if got.Run.IdleCapacitySeconds != 3 || len(got.Decisions) != 1 || !reflect.DeepEqual(got.Decisions[0], wantDecision) {
+		t.Fatalf("run %+v, decisions %+v; want 3s of idle capacity and the one decision", got.Run, got.Decisions)
+	}
+}
+
+func TestAPushFailsWhenTheAdmissionCannotBeMeasured(t *testing.T) {
+	// Arrange
+	pushed := false
+	d := Deps{
+		Log:     &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Metrics: testtimes.Target{Root: "/m", Trigger: "merge_queue"},
+		Roster:  fakeRoster,
+		Admission: func([]cores.Completion, time.Time, time.Time) (cores.AdmissionReport, error) {
+			return cores.AdmissionReport{}, errors.New("the journal does not read")
+		},
+		PushTimes: func(context.Context, testtimes.Target, testtimes.Report, time.Time) error { pushed = true; return nil },
+	}
+
+	// Act
+	err := pushTimes(context.Background(), d, nil, nil, runTimes{})
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "measure how the CPU governor admitted the run's units: the journal does not read") || pushed {
+		t.Fatalf("pushTimes = %v, pushed %v; want the measurement's failure and no push", err, pushed)
+	}
+}
+
+func TestAPushPanicsOnAnAdmittedUnitTheRunNeverReported(t *testing.T) {
+	// Arrange
+	at := time.Unix(100, 0)
+	d := Deps{
+		Log:     &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}},
+		Metrics: testtimes.Target{Root: "/m", Trigger: "merge_queue"},
+		Roster:  fakeRoster,
+		Admission: func([]cores.Completion, time.Time, time.Time) (cores.AdmissionReport, error) {
+			return cores.AdmissionReport{Gaps: map[string]cores.CompletionGap{"a": {Admitted: "ghost", Own: true}}}, nil
+		},
+		PushTimes: func(context.Context, testtimes.Target, testtimes.Report, time.Time) error { return nil },
+	}
+	results := []run.Result{{Spec: run.Spec{Unit: sched.Unit{ID: "a", Suite: "s"}}, Outcome: run.Passed, Start: at, End: at}}
+	defer func() {
+		// Assert
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "unit ghost was admitted after unit a completed, and the run reported no result for it") {
+			t.Fatalf("recovered %v; want the unreported unit named", r)
+		}
+	}()
+
+	// Act
+	_ = pushTimes(context.Background(), d, results, nil, runTimes{start: at, end: at})
 }
