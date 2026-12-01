@@ -10,7 +10,9 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/prose"
 	"agent-repld/internal/pullrefs"
+	"agent-repld/internal/usersetup"
 
+	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 )
@@ -577,3 +579,78 @@ func TestLinkPullsLinksAPromptMirroredOutsideTheResolver(t *testing.T) {
 // not about pull request references: DrawUserBlocks links every text block
 // it draws, so a case hands it one that links nothing.
 func linksNoPulls(*frontendv1.ParsedProse) {}
+
+// recordingConfiguration records every unconfigured feature a workspace's
+// text reports.
+type recordingConfiguration struct {
+	reported map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature
+}
+
+func (c *recordingConfiguration) For(ws ids.WorkspaceID) usersetup.Gaps {
+	return recordingGaps{c: c, ws: ws}
+}
+
+// recordingGaps is recordingConfiguration.For's answer.
+type recordingGaps struct {
+	c  *recordingConfiguration
+	ws ids.WorkspaceID
+}
+
+func (g recordingGaps) Unconfigured(feature *agentreplv1.UnconfiguredFeature) {
+	if g.c.reported == nil {
+		g.c.reported = map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature{}
+	}
+	g.c.reported[g.ws] = append(g.c.reported[g.ws], feature)
+}
+
+func TestAnUnownedWorkspacesReferenceReportsTheMissingOwner(t *testing.T) {
+	cases := []struct {
+		name     string
+		bind     func(h *harness)
+		markdown string
+		want     string
+	}{
+		{name: "an unowned workspace's reference reports its account",
+			bind: func(h *harness) { h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude") }, markdown: "landed in #12", want: "/home/u/.claude"},
+		{name: "an unowned workspace's text naming no reference reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude") }, markdown: "landed"},
+		{name: "an owned workspace reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTarget(testWorkspace, chessComTarget) }, markdown: "landed in #12"},
+		{name: "a target installed after the gap clears it",
+			bind: func(h *harness) {
+				h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude")
+				h.resolver.SetPullTarget(testWorkspace, chessComTarget)
+			}, markdown: "landed in #12"},
+		{name: "a workspace off GitHub reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTarget(testWorkspace, nil) }, markdown: "landed in #12"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			config := &recordingConfiguration{}
+			h.resolver.deps.Configuration = config
+			tc.bind(h)
+
+			// Act.
+			settleResponse(h, tc.markdown)
+
+			// Assert.
+			got := config.reported[testWorkspace]
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("reported %v, want nothing", got)
+				}
+				return
+			}
+			if len(got) == 0 {
+				t.Fatal("no missing owner was reported")
+			}
+			for _, f := range got {
+				if f.GetGithubOwner().GetConfigDir() != tc.want {
+					t.Fatalf("reported %v, want the missing owner of %s", got, tc.want)
+				}
+			}
+		})
+	}
+}

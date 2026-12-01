@@ -166,3 +166,17 @@ func (l Links) inRepo(repo, number string) (Ref, bool) {
 	}
 	return Ref{Target: Target{Owner: l.Home.Owner, Repo: repo}, Number: number}, true
 }
+
+// Unhomed reports whether MARKDOWN holds a reference LINKS leaves as written
+// only because it has no Home: one Linkify would link were the workspace's
+// account given a GitHub owner. A Links with a Home leaves no reference
+// unhomed. It is Linkify run again with a stand-in Home, so the two can
+// never disagree about what a reference is.
+func Unhomed(markdown string, links Links, arriving bool) bool {
+	if links.Home != nil {
+		return false
+	}
+	without, _ := Linkify(markdown, links, arriving)
+	withHome, _ := Linkify(markdown, Links{Home: &Target{Owner: "owner", Repo: "repo"}, Known: links.Known}, arriving)
+	return without != withHome
+}

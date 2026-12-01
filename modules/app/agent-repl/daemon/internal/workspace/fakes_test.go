@@ -3022,10 +3022,23 @@ type fakeFeed struct {
 	// pullTargets is the latest pull request target installed per workspace,
 	// nil for one installed as none.
 	pullTargets map[ids.WorkspaceID]*pullrefs.Target
+	// pullUnowned is the account root each workspace's references lack a
+	// GitHub owner for (SetPullTargetUnowned).
+	pullUnowned map[ids.WorkspaceID]string
 }
 
 // RecentCodeSpans answers no spans.
 func (f *fakeFeed) RecentCodeSpans(ids.WorkspaceID) []string { return nil }
+
+// SetPullTargetUnowned records the account root a workspace's references
+// lack an owner for, and installs no target.
+func (f *fakeFeed) SetPullTargetUnowned(ws ids.WorkspaceID, configDir string) {
+	f.SetPullTarget(ws, nil)
+	if f.pullUnowned == nil {
+		f.pullUnowned = map[ids.WorkspaceID]string{}
+	}
+	f.pullUnowned[ws] = configDir
+}
 
 // SetPullTarget records the pull request target installed for a workspace.
 func (f *fakeFeed) SetPullTarget(ws ids.WorkspaceID, target *pullrefs.Target) {

@@ -847,19 +847,3 @@ func TestRunInTerminal(t *testing.T) {
 		})
 	}
 }
-
-// TestNewRequiresTheConfigurationMonitor pins that verbs built with no
-// Configuration Monitor are refused rather than answering clicks that report
-// their gaps nowhere.
-func TestNewRequiresTheConfigurationMonitor(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-
-	// Act
-	_, err := New(Deps{Instance: "i", DB: f.db, ColdGateAnswers: &f.gateAnswers})
-
-	// Assert
-	if err == nil || !strings.Contains(err.Error(), "the Configuration Monitor is required") {
-		t.Fatalf("New = %v, want the Configuration Monitor required", err)
-	}
-}

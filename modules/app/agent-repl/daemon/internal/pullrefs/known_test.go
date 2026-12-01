@@ -248,3 +248,32 @@ func TestPullPathIsThePullPathPattern(t *testing.T) {
 		t.Fatalf("pullPath = %q, want it built on PullPathPattern", pullPath.String())
 	}
 }
+
+func TestUnhomed(t *testing.T) {
+	home := &Target{Owner: "acme", Repo: "app"}
+	known := NewKnown([]Ref{{Target: Target{Owner: "acme", Repo: "lib"}, Number: "7"}})
+	tests := []struct {
+		name     string
+		markdown string
+		links    Links
+		want     bool
+	}{
+		{name: "a bare reference with no home", markdown: "see #12", links: Links{Known: NewKnown(nil)}, want: true},
+		{name: "a repository reference with no home", markdown: "see app#12", links: Links{Known: NewKnown(nil)}, want: true},
+		{name: "a bare reference with a home", markdown: "see #12", links: Links{Home: home, Known: NewKnown(nil)}},
+		{name: "a known pull request needs no home", markdown: "see #7", links: Links{Known: known}},
+		{name: "a reference in a code span is never linked", markdown: "see `#12`", links: Links{Known: NewKnown(nil)}},
+		{name: "no reference at all", markdown: "nothing here", links: Links{Known: NewKnown(nil)}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := Unhomed(tc.markdown, tc.links, false)
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("Unhomed(%q) = %v, want %v", tc.markdown, got, tc.want)
+			}
+		})
+	}
+}

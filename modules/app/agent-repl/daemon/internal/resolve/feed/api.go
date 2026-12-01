@@ -27,6 +27,7 @@ import (
 	"agent-repld/internal/pullrefs"
 	"agent-repld/internal/resolve/holds"
 	"agent-repld/internal/sessionwatcher"
+	"agent-repld/internal/usersetup"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/wsm"
 )
@@ -156,6 +157,12 @@ type Resolver interface {
 	// verbs install it as they bind the workspace's views, before anything
 	// is drawn for it.
 	SetPullTarget(ws ids.WorkspaceID, target *pullrefs.Target)
+	// SetPullTargetUnowned records that WS's `#<number>` references link
+	// nowhere because the account CONFIG_DIR its work is routed to has no
+	// GitHub owner (AGENT_REPL_GITHUB_OWNERS), though its repository is on
+	// GitHub: a configuration gap, which the first such reference its text
+	// holds reports to the Configuration Monitor.
+	SetPullTargetUnowned(ws ids.WorkspaceID, configDir string)
 	// SetWorkspaceName records WS's new display NAME, which every later row
 	// naming WS draws (names.go): a rename's push, so the feed never reads a
 	// name under its lock.
@@ -600,6 +607,12 @@ type Deps struct {
 	// `#<number>` as the one before it did. nil records and loads nothing,
 	// which is what a test that is not about surviving a restart wants.
 	PullReferences PullReferenceStore
+	// Configuration is the Configuration Monitor (configmonitor.Monitor):
+	// the text of a workspace whose account has no GitHub owner reports the
+	// gap through the workspace's Gaps when it holds a reference only an
+	// owner would link. nil reports nothing, which is what a test that is not
+	// about configuration wants.
+	Configuration Configuration
 	// SlackChannels answers the user's Slack channels by name
 	// (slackchannels.Directory), which a `#<channel-name>` of a workspace's
 	// text links to on SlackSubdomain (linkChannels). nil links no channel,
@@ -754,4 +767,10 @@ type DurableRows interface {
 	// DurableFeedRowRank answers the plane and order key one durable row is
 	// recorded at, found false for a row never recorded.
 	DurableFeedRowRank(ctx context.Context, id ids.WorkspaceID, rowID string) (plane int, key string, found bool, err error)
+}
+
+// Configuration answers the Gaps a workspace's text reports unconfigured
+// features through (configmonitor.Monitor).
+type Configuration interface {
+	For(ws ids.WorkspaceID) usersetup.Gaps
 }

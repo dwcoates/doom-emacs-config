@@ -942,6 +942,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// A CONNECTION FAILURE THE NETWORK ANSWERED stays answered too.
 		Reconnected:    p.DB,
 		PullReferences: p.DB,
+		Configuration:  configMonitor,
 		// A `#<channel-name>` OF A WORKSPACE'S TEXT links to the channel on
 		// the one Slack team whose links open in the Slack app.
 		SlackChannels:  slackChannels,

@@ -79,6 +79,10 @@ type resolver struct {
 	// references link into (pullrefs.go). It lives here rather than on
 	// wsState so a reset, which empties the feed, keeps it.
 	pullTargets map[ids.WorkspaceID]pullrefs.Target
+	// pullUnowned is the account root of each workspace whose references
+	// link nowhere for want of a GitHub owner (pullrefs.go). It lives here
+	// for the reason pullTargets does.
+	pullUnowned map[ids.WorkspaceID]string
 	// pullKnown is the pull requests each workspace's text has named, which
 	// its bare references resolve against (pullrefs.go, knownPulls). It lives
 	// here for the reason pullTargets does.
@@ -735,6 +739,7 @@ func newResolver(deps Deps) (*resolver, error) {
 		hostAsks:          map[ids.WorkspaceID]*agentreplv1.HostAsk{},
 		deliveries:        map[string]*peerDelivery{},
 		pullTargets:       map[ids.WorkspaceID]pullrefs.Target{},
+		pullUnowned:       map[ids.WorkspaceID]string{},
 		pullKnown:         map[ids.WorkspaceID]*pullrefs.Known{},
 		responseLinksSeen: map[ids.WorkspaceID]map[string]bool{},
 	}
