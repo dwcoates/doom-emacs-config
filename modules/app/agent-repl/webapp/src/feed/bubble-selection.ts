@@ -168,12 +168,13 @@ export type BubbleClick =
   | { case: "answer"; prompt: string; label: string }
   | { case: "entry"; row: string; label: string }
   | { case: "branch"; row: string; label: string }
-  | { case: "ignore"; reason: "not-landed" | "interactive" | "text-selection" };
+  | { case: "ignore"; reason: "not-landed" | "interactive" | "text-selection" | "outside-bubble" };
 
 /**
  * The whole click decision for a governed ROW. A click on a link or a control
  * belongs to it, and a click that ends a text highlight is a selection
- * gesture; a row the daemon has not made selectable yet does nothing; any
+ * gesture; a click on the row's own wrapper, outside its bubble, selects
+ * nothing; a row the daemon has not made selectable yet does nothing; any
  * selectable row, the selected one included, is sent as selected (the daemon
  * toggles the selected one off).
  */
@@ -185,6 +186,10 @@ export function bubbleClick(opts: {
   clientX: number;
   resolve?: LengthResolver;
 }): BubbleClick {
+  // THE ROW'S FULL-WIDTH WRAPPER IS NOT THE BUBBLE: a click beside a narrower
+  // bubble lands on the wrapper itself and selects nothing (the feed background,
+  // background-click.ts, clears the selection instead).
+  if (opts.target === opts.row) return { case: "ignore", reason: "outside-bubble" };
   if (opts.target.closest(CLICK_THROUGH_SELECTOR) !== null) return { case: "ignore", reason: "interactive" };
   if (opts.selectedText.trim() !== "") return { case: "ignore", reason: "text-selection" };
   // A LINKED LABEL SELECTS THE PROMPT THAT ANSWERED IT, not the response it is
