@@ -240,27 +240,20 @@ func (v *verbs) create(ctx context.Context, spec CreateSpec) (_ wsm.Workspace, e
 		global.Error(opCreate, "could not resolve the repository default branch", dlog.Context{"cause": err.Error()})
 		return wsm.Workspace{}, fmt.Errorf("create %q: default branch: %w", branch, err)
 	}
-	// A CHILD INHERITS ITS PARENT'S PRIORITY. A WORKSPACE IS CUT FROM WHAT IT
+	// A CHILD DOES NOT INHERIT ITS PARENT'S PRIORITY: it has the priority the
+	// spec gives it, or none. A WORKSPACE IS CUT FROM WHAT IT
 	// MERGES INTO -- the tip of the workspace it lands into, or of the primary
 	// branch -- unless a source branch names another cut point.
 	parent := spec.Parent
 	priority := spec.Priority
 	baseRef := ""
 	if parent != nil {
-		parentRecord, err := v.deps.DB.Workspace(ctx, *parent)
-		if err != nil {
-			global.Error(opCreate, "could not read the parent workspace", dlog.Context{"parent": string(*parent), "cause": err.Error()})
-			return wsm.Workspace{}, fmt.Errorf("create %q: parent workspace %q: %w", branch, *parent, err)
-		}
 		// A CHILD IS MADE ONLY UNDER AN OPEN PARENT (wsm/family.go). Asked
 		// before the worktree is materialized, so a refused create leaves
 		// nothing behind; registration checks again in its own transaction,
 		// which is the guarantee.
 		if err := v.requireOpenParent(ctx, global, opCreate, *parent); err != nil {
 			return wsm.Workspace{}, fmt.Errorf("create %q: %w", branch, err)
-		}
-		if priority == nil {
-			priority = parentRecord.Priority
 		}
 	}
 	landsInto, err := v.landingWorkspace(ctx, global, spec, repoDir)

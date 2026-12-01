@@ -1414,7 +1414,7 @@ func TestCreateCutsAChildFromItsParentsTip(t *testing.T) {
 	}
 }
 
-func TestCreateChildInheritsItsParentsPriority(t *testing.T) {
+func TestCreateChildDoesNotInheritItsParentsPriority(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	spec := standardSpec(t, f)
@@ -1433,8 +1433,8 @@ func TestCreateChildInheritsItsParentsPriority(t *testing.T) {
 	}
 
 	// Assert.
-	if got := f.db.byDir[created.Dir].Priority; got == nil || *got != wsm.PriorityP1 {
-		t.Fatalf("child priority = %v, want the parent's P1", got)
+	if got := f.db.byDir[created.Dir].Priority; got != nil {
+		t.Fatalf("child priority = %v, want none", *got)
 	}
 }
 
