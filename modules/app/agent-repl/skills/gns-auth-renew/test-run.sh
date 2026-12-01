@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hermetic tests for skills/gns-auth-renew/run.sh: gns and open are stubs
+# Hermetic tests for skills/gns-auth-renew/run.sh: gns and chrome are stubs
 # that record their argv and answer from the case's settings; the work
 # account's config and Chrome's Local State are fixtures. Nothing reaches a
 # real GNS, browser or account.
@@ -46,12 +46,11 @@ case " $* " in
   *" status "*) cat "$CASE_DIR/status-out" ;;
 esac
 STUB
-  cat >"$CASE/bin/open" <<'STUB'
+  cat >"$CASE/bin/chrome" <<'STUB'
 #!/usr/bin/env bash
-printf 'open %s\n' "$*" >>"$CASE_DIR/transcript"
-exit "${STUB_OPEN_RC:-0}"
+printf 'chrome %s\n' "$*" >>"$CASE_DIR/transcript"
 STUB
-  chmod +x "$CASE/bin/gns" "$CASE/bin/open"
+  chmod +x "$CASE/bin/gns" "$CASE/bin/chrome"
   : >"$CASE/transcript"
 }
 
@@ -62,10 +61,18 @@ run() {
   set +e
   OUT="$(CASE_DIR="$CASE" PATH="$CASE/bin:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin" \
     GNS_AUTH_RENEW_WORK_CONFIG="$CASE/work.json" GNS_AUTH_RENEW_CHROME_STATE="$CASE/local-state" \
-    GNS_AUTH_RENEW_POLL_SECONDS=0 GNS_AUTH_RENEW_POLL_BOUND_SECONDS="${BOUND:-60}" \
+    GNS_AUTH_RENEW_CHROME_BIN="${STUB_CHROME_BIN:-$CASE/bin/chrome}" GNS_AUTH_RENEW_POLL_SECONDS=0 GNS_AUTH_RENEW_POLL_BOUND_SECONDS="${BOUND:-60}" \
     bash "$RUN" "$@" 2>&1)"
   RC=$?
   set -e
+  # Chrome is launched detached, so its stub may still be writing: wait for its
+  # record, bounded at 50 x 0.1s (the stub's one printf takes milliseconds).
+  local i
+  for i in $(seq 50); do
+    grep -q '^chrome ' "$CASE/transcript" && break
+    [ "$RC" -ne 0 ] && break
+    sleep 0.1
+  done
 }
 
 test_a_completed_sign_in_renews_and_exits_zero() {
@@ -75,7 +82,7 @@ test_a_completed_sign_in_renews_and_exits_zero() {
 
 test_the_sign_in_page_opens_in_the_work_accounts_profile() {
   new_case; run --renew
-  if grep -qF 'open -na Google Chrome --args --profile-directory=Profile 3 https://auth.example/device?code=ABCD' "$CASE/transcript"; then
+  if grep -qF 'chrome --profile-directory=Profile 3 https://auth.example/device?code=ABCD' "$CASE/transcript"; then
     pass "the sign-in page opens in the work account's Chrome profile"
   else
     fail "sign-in page profile" "$(cat "$CASE/transcript")"
@@ -118,7 +125,7 @@ test_a_sign_in_with_no_page_exits_two() {
 }
 
 test_a_page_that_cannot_open_exits_two() {
-  new_case; STUB_OPEN_RC=1 run --renew
+  new_case; STUB_CHROME_BIN=/nonexistent/chrome run --renew
   if [ "$RC" -eq 2 ] && grep -qF 'could not be opened' <<<"$OUT"; then pass "a page that cannot open exits 2"; else fail "open failure" "rc=$RC" "$OUT"; fi
 }
 
