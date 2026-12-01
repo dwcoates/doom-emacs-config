@@ -814,10 +814,10 @@ func (r *resolver) thinking(s *wsState, log dlog.Logger) *frontendv1.FooterStatu
 	case !s.sawActivity:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case !s.sawActivity", dlog.Context{"function": "status", "branch": "case !s.sawActivity"})
 		arm.Substatus = &frontendv1.FooterStatusWorking_Submitting{
-			Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{}}
+			Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{WithinGrace: r.withinGrace(s)}}
 	default:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: default", dlog.Context{"function": "status", "branch": "default"})
-		arm.Substatus = workingStep(s, r.vendorWait(s)).Substatus
+		arm.Substatus = workingStep(s, r.vendorWait(s), r.withinGrace(s)).Substatus
 	}
 	arm.Activity = r.workingActivity(s, arm)
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: arm}}
@@ -979,13 +979,19 @@ func statusStep(status *frontendv1.FooterStatus) (string, protoreflect.Message) 
 // step's own set arm when the step carries a oneof (`waiting/silent`): a move
 // between two readings of one step is a move the roster projects, so it is
 // told as one.
+//
+// A wait on the vendor still within its grace is a reading of its own
+// ("submitting+grace"), so the grace passing is a move the roster projects,
+// whose row turns blue with it.
 func substatusKey(status *frontendv1.FooterStatus) string {
 	name, step := statusStep(status)
-	if step == nil || step.Descriptor().Oneofs().Len() != 1 {
-		return name
+	if step != nil && step.Descriptor().Oneofs().Len() == 1 {
+		if reading := step.WhichOneof(step.Descriptor().Oneofs().Get(0)); reading != nil {
+			name += "/" + string(reading.Name())
+		}
 	}
-	if reading := step.WhichOneof(step.Descriptor().Oneofs().Get(0)); reading != nil {
-		return name + "/" + string(reading.Name())
+	if ladder.WithinGrace(status) {
+		name += "+grace"
 	}
 	return name
 }

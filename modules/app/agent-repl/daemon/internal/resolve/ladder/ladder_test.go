@@ -352,3 +352,37 @@ func TestAwaitingBringUp(t *testing.T) {
 		})
 	}
 }
+
+func TestWithinGraceReadsTheWaitStepsFlag(t *testing.T) {
+	working := func(sub *frontendv1.FooterStatusWorking) *frontendv1.FooterStatus {
+		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: sub}}
+	}
+	waiting := func(grace bool) *frontendv1.FooterStatusWorking {
+		return &frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_AwaitingResponse{AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{WithinGrace: grace}}}}}
+	}
+	tests := []struct {
+		name   string
+		status *frontendv1.FooterStatus
+		want   bool
+	}{
+		{name: "submitting within grace", status: working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Submitting{Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{WithinGrace: true}}}), want: true},
+		{name: "submitting past grace", status: working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Submitting{Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{}}}), want: false},
+		{name: "awaiting response within grace", status: working(waiting(true)), want: true},
+		{name: "awaiting response past grace", status: working(waiting(false)), want: false},
+		{name: "silent vendor", status: working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_Silent{Silent: &frontendv1.FooterSubStatusWorkingWaitingSilent{}}}}}), want: false},
+		{name: "a status that is not working", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{}}}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := WithinGrace(tt.status)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("WithinGrace = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

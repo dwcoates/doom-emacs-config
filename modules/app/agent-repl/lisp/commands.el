@@ -125,6 +125,7 @@
 (defvar agent-repl-roster-merged-page-size)
 (declare-function agent-repl-roster-repository-of "agent-repl-roster" (id &optional roster))
 (declare-function agent-repl-roster-row-status "agent-repl-roster" (row))
+(declare-function agent-repl-roster-row-drawn-status "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-row-merged-at "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-closed-by-user-at "agent-repl-roster" (row))
@@ -1164,10 +1165,10 @@ carries yet has no status to show, and draws the default glyph, grey."
       (propertize (agent-repl-status--glyph-char agent-repl-status-dot-glyph)
                   'face 'shadow))
      ((eq (plist-get entry :section) :backlog)
-      (agent-repl-status-roster-mark (agent-repl-roster-row-status row)
+      (agent-repl-status-roster-mark (agent-repl-roster-row-drawn-status row)
                                      agent-repl--switch-backlogged-glyph))
      (t
-      (agent-repl-status-roster-mark (agent-repl-roster-row-status row))))))
+      (agent-repl-status-roster-mark (agent-repl-roster-row-drawn-status row))))))
 
 (defun agent-repl--switch-state-label (entry)
   "Return the state column's word for ENTRY.

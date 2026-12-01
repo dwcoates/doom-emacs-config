@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 )
@@ -1202,5 +1203,40 @@ func TestFooterSubstatusArmsRefusesAnUnknownStatus(t *testing.T) {
 	// Assert.
 	if err == nil {
 		t.Fatalf("an unknown footer status was given steps")
+	}
+}
+
+func TestLoadRenderColorsReadsTheVendorWaitGrace(t *testing.T) {
+	// Act.
+	c, err := LoadRenderColors(writeColors(t, func(map[string]any) {}))
+
+	// Assert.
+	if err != nil || c.VendorWaitGrace.Duration() != 10*time.Second || c.VendorWaitGrace.Color != "red" {
+		t.Fatalf("vendor_wait_grace = %+v, %v; want 10s red", c.VendorWaitGrace, err)
+	}
+}
+
+func TestLoadRenderColorsRefusesABadVendorWaitGrace(t *testing.T) {
+	tests := []struct {
+		name  string
+		value any
+	}{
+		{name: "no seconds", value: map[string]any{"seconds": 0, "color": "red"}},
+		{name: "a color nobody paints", value: map[string]any{"seconds": 10, "color": "mauve"}},
+		{name: "the none color", value: map[string]any{"seconds": 10, "color": "none"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			dir := writeColors(t, func(m map[string]any) { m["vendor_wait_grace"] = tc.value })
+
+			// Act.
+			_, err := LoadRenderColors(dir)
+
+			// Assert.
+			if err == nil {
+				t.Fatalf("LoadRenderColors accepted vendor_wait_grace = %v", tc.value)
+			}
+		})
 	}
 }

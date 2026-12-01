@@ -84,6 +84,7 @@ const FOOTER_STEPS: Readonly<Record<string, Readonly<Record<string, Color>>>> = 
   string,
   Record<string, Color>
 >;
+const VENDOR_WAIT_GRACE: Readonly<{ seconds: number; color: string }> = renderColors.vendor_wait_grace;
 const TOPBAR_CONNECTIVITY: Readonly<Record<string, Color>> = renderColors.topbar_connectivity as Record<string, Color>;
 const MERGE_GLYPHS: Readonly<Record<string, string>> = renderColors.merge_glyphs;
 const GATE_GLYPHS: Readonly<Record<string, string>> = renderColors.gate_glyphs;
@@ -202,9 +203,22 @@ export function footerStatusColor(arm: string): Color {
  * when it has one (owner ruling, 2026-11-30: `working · submitting` and
  * `working · waiting` are blue), else the arm's `footer_status` color.
  */
-export function footerStepColor(arm: string, step?: string): Color {
+export function footerStepColor(arm: string, step?: string, withinGrace = false): Color {
+  if (withinGrace) return vendorWaitGraceColor();
   const own = step === undefined ? undefined : FOOTER_STEPS[protoArmName(arm)]?.[protoArmName(step)];
   return own ?? footerStatusColor(arm);
+}
+
+/**
+ * The color a wait on the vendor draws while it is younger than the grace
+ * (`render-colors.json#vendor_wait_grace`, owner ruling 2026-12-01): the
+ * footer's `working · submitting` and `working · waiting · awaiting_response`
+ * steps and the roster's `submitting` and `awaiting_response` arms carry
+ * `within_grace` for it, and this renderer paints a state carrying it this
+ * color instead of the blue their own rows name. The daemon holds the clock.
+ */
+export function vendorWaitGraceColor(): Color {
+  return VENDOR_WAIT_GRACE.color as Color;
 }
 
 /** Every `footer_steps` row, as `arm/step` in the proto spelling, for the row-for-row assertion. */

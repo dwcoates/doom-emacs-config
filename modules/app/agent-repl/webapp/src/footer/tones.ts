@@ -20,7 +20,11 @@
  * vocabulary convention: a FIGURE the reader is tracking takes yellow (the
  * context figure's colour), and an IDENTITY takes blue.
  */
-import { FooterStatusSchema } from "../../../proto/gen/ts/frontend/v1/footer_pb";
+import {
+  FooterStatusSchema,
+  type FooterSubStatusWorkingSubmitting,
+  type FooterSubStatusWorkingWaiting,
+} from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import { footerStatusColor, footerStepColor, toneClass, type Color } from "../vocab.js";
 import { oneofArms } from "../rpc/oneof.js";
 
@@ -50,8 +54,22 @@ export const STATUS_ARM_CLASS: Readonly<Record<string, Color>> = Object.freeze(
  * directly, so there is exactly one call path from an arm and its step to a
  * class. A step `render-colors.json#footer_steps` colors takes its own color.
  */
-export function statusArmClass(arm: string, step?: string): string {
-  return toneClass(footerStepColor(arm, step));
+export function statusArmClass(arm: string, step?: string, withinGrace = false): string {
+  return toneClass(footerStepColor(arm, step, withinGrace));
+}
+
+/**
+ * Whether the working step STEP is a wait on the vendor still within its
+ * grace: `FooterSubStatusWorkingSubmitting.within_grace`, or the same field on
+ * a `waiting` step's `awaiting_response` reason. The daemon holds the clock,
+ * and a step so marked is drawn in the working color instead of its blue.
+ */
+export function stepWithinGrace(step: { case: string; value?: unknown } | undefined): boolean {
+  if (step?.case === "submitting") return (step.value as FooterSubStatusWorkingSubmitting).withinGrace;
+  if (step?.case !== "waiting") return false;
+  // A waiting step may carry no reason (the contract's oneof is optional).
+  const reason = (step.value as FooterSubStatusWorkingWaiting).reason;
+  return reason?.case === "awaitingResponse" && reason.value.withinGrace;
 }
 
 /** The typed datums an activity line colours. */

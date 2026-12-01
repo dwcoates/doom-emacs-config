@@ -85,7 +85,7 @@ import { drawFooterStatusActivity, type ActivityDeps, type FooterActivity } from
 import { activityCell } from "./activity-cell.js";
 import { CHIP_PANELS, type FooterChipPanel, type FooterPanel } from "./expanded.js";
 import { statusCellWord, textLine } from "./parts.js";
-import { activityDatumClass, statusArmClass, type ActivityDatum } from "./tones.js";
+import { activityDatumClass, statusArmClass, stepWithinGrace, type ActivityDatum } from "./tones.js";
 import type { StopControls } from "./stop.js";
 import { countNoun } from "../count-noun.js";
 import { decorativeElement } from "../dom.js";
@@ -295,7 +295,7 @@ export function drawFooterStatusWord(
   held = false,
 ): HTMLElement {
   const cell = document.createElement("div");
-  cell.className = `pfooter-cell pfooter-phase footer-status arm-${armCase} ${statusArmClass(armCase, step?.case)}`;
+  cell.className = `pfooter-cell pfooter-phase footer-status arm-${armCase} ${statusArmClass(armCase, step?.case, stepWithinGrace(step))}`;
   cell.setAttribute("data-arm", armCase);
   if (step !== undefined) cell.setAttribute("data-substatus", step.case);
   if (held) cell.setAttribute("data-held", "");

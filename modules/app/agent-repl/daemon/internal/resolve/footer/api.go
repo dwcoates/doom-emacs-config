@@ -581,10 +581,13 @@ type Option func(*options)
 type options struct {
 	// quiet is the lid-closed quiet state's view gate; nil is a gate that is
 	// never quiet (WithQuiet).
-	quiet           *viewquiet.Gate
-	clock           Clock
-	dwell           time.Duration
-	vendorSilence   time.Duration
+	quiet         *viewquiet.Gate
+	clock         Clock
+	dwell         time.Duration
+	vendorSilence time.Duration
+	// vendorWaitGrace is how long a wait on the vendor draws the working color
+	// before its own blue, read from the vocabulary (vocab.VendorWaitGrace).
+	vendorWaitGrace time.Duration
 	alarmTokens     uint64
 	rateNewsworth   float64
 	transientWindow time.Duration
@@ -679,6 +682,10 @@ func WithMomentaryDwell(d time.Duration) Option { return func(o *options) { o.dw
 // WithVendorSilence sets how long a turn hears nothing from the vendor before
 // its `thinking` step reads `waiting`.
 func WithVendorSilence(d time.Duration) Option { return func(o *options) { o.vendorSilence = d } }
+
+// WithVendorWaitGrace sets how long a wait on the vendor draws the working
+// color before it turns blue; tests compress the vocabulary's grace with it.
+func WithVendorWaitGrace(d time.Duration) Option { return func(o *options) { o.vendorWaitGrace = d } }
 
 // WithTransientWindow sets how long a transient line is drawn: its expiry is
 // the event's instant plus this window. The daemon only STAMPS the expiry; the

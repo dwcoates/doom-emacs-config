@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
@@ -84,6 +85,9 @@ type RenderColors struct {
 	// other step takes its status's FooterStatus color (owner ruling,
 	// 2026-11-30: `working · submitting` and `working · waiting` are blue).
 	FooterSteps map[string]map[string]string
+	// VendorWaitGrace is how long a wait on the vendor stays the working
+	// color before it draws its own blue (owner ruling, 2026-12-01).
+	VendorWaitGrace VendorWaitGrace
 	// ComposerClosedColors are the footer status colors under which a
 	// composer is CLOSED (owner ruling, 2026-09-28): blue, an unusable
 	// workspace, and purple, a merge holding it. Every other color is a
@@ -116,6 +120,18 @@ type PausedMergeMark struct {
 	Motion string `json:"motion"`
 }
 
+// VendorWaitGrace is the grace a wait on the vendor gets before it draws
+// blue: the daemon times Seconds and sets within_grace on the submitting and
+// awaiting-response states, and every renderer paints a state carrying it
+// Color.
+type VendorWaitGrace struct {
+	Seconds int    `json:"seconds"`
+	Color   string `json:"color"`
+}
+
+// Duration is the grace as a time.Duration.
+func (g VendorWaitGrace) Duration() time.Duration { return time.Duration(g.Seconds) * time.Second }
+
 // markMotions are the motions a mark may take: the rail's one animation, or
 // none.
 var markMotions = []string{"breathes", "still"}
@@ -136,6 +152,7 @@ type renderColorsJSON struct {
 	PausedMergeMark         PausedMergeMark              `json:"paused_merge_mark"`
 	FooterStatus            map[string]string            `json:"footer_status"`
 	FooterSteps             map[string]map[string]string `json:"footer_steps"`
+	VendorWaitGrace         VendorWaitGrace              `json:"vendor_wait_grace"`
 	ComposerClosedColors    []string                     `json:"composer_closed_colors"`
 	ComposerOpenSubstatuses map[string][]string          `json:"composer_open_substatuses"`
 	TopbarConnectivity      map[string]string            `json:"topbar_connectivity"`
@@ -288,6 +305,12 @@ func (c RenderColors) validate() error {
 				return fmt.Errorf("footer_steps[%q][%q] = %q, which is not a color", status, step, color)
 			}
 		}
+	}
+	if c.VendorWaitGrace.Seconds <= 0 {
+		return fmt.Errorf("vendor_wait_grace.seconds = %d, which is not a positive number of seconds", c.VendorWaitGrace.Seconds)
+	}
+	if c.VendorWaitGrace.Color == ColorNone || !c.knownColor(c.VendorWaitGrace.Color) {
+		return fmt.Errorf("vendor_wait_grace.color = %q, which is not a color", c.VendorWaitGrace.Color)
 	}
 	if len(c.ComposerClosedColors) == 0 {
 		return fmt.Errorf("composer_closed_colors is empty")

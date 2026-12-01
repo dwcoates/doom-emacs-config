@@ -589,6 +589,12 @@ type wsState struct {
 	// the order in which the session stream and the turn's own edges arrive
 	// never matters.
 	responseWait *responseWaitLevel
+	// waitSince is when the wait on the vendor the turn stands on began, the
+	// zero time before any (beginVendorWait); the grace is counted from it.
+	waitSince time.Time
+	// waitGrace republishes the strip when the wait outlives the vendor-wait
+	// grace.
+	waitGrace Timer
 	// responseWaitStated reports a shim that states the level
 	// (SESSION_CONTRACT_RESPONSE_WAIT_LEVEL or later). An earlier shim never
 	// says the vendor answered, so its turns draw no such wait.

@@ -37,6 +37,7 @@ import {
   failureSideColor,
   footerStatusColor,
   footerStepColor,
+  vendorWaitGraceColor,
   mergeGlyph,
   glyphInk,
   oneShotGlyphArm,
@@ -263,6 +264,14 @@ describe("footerStepColor", () => {
 
   it("refuses an arm the shared vocabulary has no color for", () => {
     expect(() => footerStepColor("hibernated", "waiting")).toThrow(MalformedView);
+  });
+
+  it.each(["submitting", "waiting"])("paints %s the vendor-wait grace's color within the grace", (step) => {
+    expect(footerStepColor("working", step, true)).toBe(renderColors.vendor_wait_grace.color);
+  });
+
+  it("names the working color as the grace's color", () => {
+    expect(vendorWaitGraceColor()).toBe(footerStepColor("working", "thinking"));
   });
 });
 

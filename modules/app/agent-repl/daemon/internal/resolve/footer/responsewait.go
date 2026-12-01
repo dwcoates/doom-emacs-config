@@ -68,11 +68,14 @@ func (s *wsState) awaitingResponse() bool {
 }
 
 // waitingStep is the `waiting` step for WAIT, or nil for no wait.
-func waitingStep(wait vendorWait) *frontendv1.FooterSubStatusWorkingWaiting {
+// WITHINGRACE is the wait being younger than the vendor-wait grace
+// (vendorwaitgrace.go): an unanswered request carries it, a silent vendor
+// never does, since the silence threshold exceeds the grace.
+func waitingStep(wait vendorWait, withinGrace bool) *frontendv1.FooterSubStatusWorkingWaiting {
 	switch wait {
 	case waitAwaitingResponse:
 		return &frontendv1.FooterSubStatusWorkingWaiting{Reason: &frontendv1.FooterSubStatusWorkingWaiting_AwaitingResponse{
-			AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{}}}
+			AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{WithinGrace: withinGrace}}}
 	case waitSilent:
 		return &frontendv1.FooterSubStatusWorkingWaiting{Reason: &frontendv1.FooterSubStatusWorkingWaiting_Silent{
 			Silent: &frontendv1.FooterSubStatusWorkingWaitingSilent{}}}
@@ -89,6 +92,7 @@ func (r *resolver) takeResponseWait(ws ids.WorkspaceID, s *wsState, wait *conver
 	switch wait.GetState().(type) {
 	case *conversationv1.SessionResponseWait_Awaiting:
 		s.responseWait = &responseWaitLevel{turn: turn, awaiting: true}
+		r.beginVendorWait(ws, s)
 	case *conversationv1.SessionResponseWait_Answered:
 		s.responseWait = &responseWaitLevel{turn: turn, awaiting: false}
 	default:

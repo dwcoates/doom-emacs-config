@@ -731,19 +731,26 @@ repeated field: absent (protojson omits an empty list) decodes to nil."
 ;; would be a second place for the status to disagree with itself.
 
 (defun agent-repl-wire-decode-roster-row-status-submitting (value)
-  "Decode VALUE as the empty `RosterRowStatusSubmitting'."
-  (agent-repl-wire--decode-empty "RosterRowStatusSubmitting" value))
+  "Decode VALUE as `RosterRowStatusSubmitting'.
+Returns t while the prompt\='s wait on the vendor is younger than the
+daemon\='s vendor-wait grace (`render-colors.json#vendor_wait_grace\='), nil
+once it has passed.  The daemon holds the clock; Emacs times nothing."
+  (let ((object (agent-repl-wire--object "RosterRowStatusSubmitting" value)))
+    (agent-repl-wire--check-keys "RosterRowStatusSubmitting" object '(withinGrace))
+    (agent-repl-wire--decode-bool "RosterRowStatusSubmitting" 'withinGrace object)))
 
 (defun agent-repl-wire-decode-roster-row-status-thinking (value)
   "Decode VALUE as the empty `RosterRowStatusThinking'."
   (agent-repl-wire--decode-empty "RosterRowStatusThinking" value))
 
 (defun agent-repl-wire-decode-roster-row-status-awaiting-response (value)
-  "Decode VALUE as the empty `RosterRowStatusAwaitingResponse'.
+  "Decode VALUE as `RosterRowStatusAwaitingResponse'.
 A turn runs and its current request to the vendor API has not been
-answered yet: the footer's `working · waiting' step with its
-`awaiting_response' reason."
-  (agent-repl-wire--decode-empty "RosterRowStatusAwaitingResponse" value))
+answered yet: the footer\='s `working · waiting\=' step with its
+`awaiting_response\=' reason.  Returns t within the vendor-wait grace."
+  (let ((object (agent-repl-wire--object "RosterRowStatusAwaitingResponse" value)))
+    (agent-repl-wire--check-keys "RosterRowStatusAwaitingResponse" object '(withinGrace))
+    (agent-repl-wire--decode-bool "RosterRowStatusAwaitingResponse" 'withinGrace object)))
 
 (defun agent-repl-wire-decode-roster-row-status-vendor-silent (value)
   "Decode VALUE as the empty `RosterRowStatusVendorSilent'.

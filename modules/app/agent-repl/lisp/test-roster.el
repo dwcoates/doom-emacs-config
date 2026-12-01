@@ -5782,3 +5782,27 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
                (lambda (_roster) (list '(:name "n" :ref (:id "first")) '(:name "n" :ref (:id "second"))))))
       ;; Act / Assert
       (should (equal (plist-get (plist-get (agent-repl-roster-open-entry-named "n") :ref) :id) "first")))))
+
+(ert-deftest agent-repl-test-roster-row-drawn-status-draws-a-wait-within-grace-as-thinking ()
+  "A wait on the vendor within the daemon's grace is drawn with the working arm."
+  (dolist (case '((:submitting t :thinking)
+                  (:awaiting-response t :thinking)
+                  (:submitting nil :submitting)
+                  (:awaiting-response nil :awaiting-response)
+                  (:vendor-silent nil :vendor-silent)
+                  (:thinking nil :thinking)))
+    (should (equal (agent-repl-roster-row-drawn-status
+                    (list :status (list :arm (nth 0 case) :value (nth 1 case))))
+                   (nth 2 case)))))
+
+(ert-deftest agent-repl-test-roster-row-drawn-status-leaves-the-rows-own-status-alone ()
+  "The row's own status stays the arm the daemon set, grace or not."
+  (should (equal (agent-repl-roster-row-status
+                  (list :status (list :arm :submitting :value t)))
+                 :submitting)))
+
+(ert-deftest agent-repl-test-roster-the-grace-color-is-the-working-arms ()
+  "The vocabulary's grace color is the color `:thinking' is painted."
+  (let* ((json (json-read-file agent-repl-test--render-colors-path))
+         (grace (alist-get 'color (alist-get 'vendor_wait_grace json))))
+    (should (equal grace (alist-get :thinking agent-repl-status-color-table)))))
