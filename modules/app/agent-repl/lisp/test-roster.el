@@ -163,6 +163,7 @@ whose calls are the observation."
            (agent-repl-roster--status-by-id (make-hash-table :test 'equal))
            (agent-repl-roster--viewed-by-id (make-hash-table :test 'equal))
            (agent-repl-roster--entries-by-id (make-hash-table :test 'equal))
+           (agent-repl-roster--open-index nil)
            (agent-repl-roster-viewed-cleared-functions nil)
            (agent-repl-roster-finish-functions nil)
            (agent-repl-roster-status-change-functions nil)
@@ -5631,3 +5632,112 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
         (funcall accept)
         ;; Assert
         (should (equal (gethash 'the-stream agent-repl-roster--stream-addresses) "\"127.0.0.1:7801\""))))))
+
+;;;; ---- The open entries: indexed once per push, read once per name ----
+
+(defun agent-repl-test-roster--interacted (row ms)
+  "Return ROW carrying the durable interaction instant MS."
+  (plist-put row :last-interacted (list :at-ms ms)))
+
+(defun agent-repl-test-roster--interacted-roster (instants)
+  "Return a roster of one repository whose rows are INSTANTS' names.
+INSTANTS is an alist name -> interaction ms; each row's id is its name."
+  (agent-repl-test-roster--roster
+   :sections (list (agent-repl-test-roster--section
+                    "repo" (mapcar (lambda (instant)
+                                     (agent-repl-test-roster--interacted
+                                      (agent-repl-test-roster--row (car instant) (car instant) :ready)
+                                      (cdr instant)))
+                                   instants)))))
+
+(ert-deftest agent-repl-test-roster-recency-order-reads-each-instant-once ()
+  "The order reads every name\='s interaction instant exactly once, the lead\='s never."
+  (agent-repl-test-roster--with-instants
+      (mapcar (lambda (i) (cons (format "w%d" i) (* 7 (% (* i 37) 101)))) (number-sequence 1 40))
+      "w1" nil
+    ;; Arrange
+    (let ((names (mapcar (lambda (i) (format "w%d" i)) (number-sequence 1 40))))
+      ;; Act
+      (let ((counts (agent-repl-test-roster--counting-calls (agent-repl-roster-last-interacted-ms)
+                      (agent-repl-roster-selection-recency-order names))))
+        ;; Assert
+        (should (equal counts '((agent-repl-roster-last-interacted-ms . 39))))))))
+
+(ert-deftest agent-repl-test-roster-recency-order-is-the-same-for-held-and-unheld-names ()
+  "A name this editor holds a tab for and one it does not order by the same instant."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let* ((agent-repl--recency-walk-origin nil)
+           (instants '(("a" . 300) ("b" . 900) ("c" . 100) ("d" . 600)))
+           (agent-repl-roster-view (agent-repl-test-roster--interacted-roster instants))
+           (rows (mapcar (lambda (entry) (cons (plist-get entry :name) (plist-get entry :row)))
+                         (agent-repl-roster-open-entries)))
+           (held nil))
+      (cl-letf (((symbol-function 'agent-repl-roster-row-for-ws)
+                 (lambda (ws) (and held (cdr (assoc ws rows))))))
+        ;; Act
+        (let ((unheld-order (agent-repl-roster-selection-recency-order '("a" "b" "c" "d")))
+              (held-order (progn (setq held t)
+                                 (agent-repl-roster-selection-recency-order '("a" "b" "c" "d")))))
+          ;; Assert
+          (should (equal (list unheld-order held-order)
+                         '(("b" "d" "a" "c") ("b" "d" "a" "c")))))))))
+
+(ert-deftest agent-repl-test-roster-open-entries-are-derived-once-per-push ()
+  "Every lookup after a push reads one index: the roster is walked for it once."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    ;; Act
+    (let ((counts (agent-repl-test-roster--counting-calls (agent-repl-roster--derive-open-entries)
+                    (agent-repl-roster-open-entry-named "one")
+                    (agent-repl-roster-open-entry-named "two")
+                    (agent-repl-roster-open-entry-named "absent")
+                    (agent-repl-roster-open-entries))))
+      ;; Assert
+      (should (equal counts '((agent-repl-roster--derive-open-entries . 1)))))))
+
+(ert-deftest agent-repl-test-roster-open-index-is-rebuilt-by-a-push ()
+  "A push that adds a workspace makes it an open entry at the next lookup."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--one-row :ready "one") 4))
+    (agent-repl-roster-open-entry-named "one")
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 5))
+    ;; Assert
+    (should (equal (plist-get (plist-get (agent-repl-roster-open-entry-named "two") :ref) :id) "b"))))
+
+(ert-deftest agent-repl-test-roster-open-index-holds-no-workspace-that-left ()
+  "A workspace a push no longer lists open is no open entry, though the last index held it."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (agent-repl-roster-open-entry-named "two")
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--one-row :ready "one") 5))
+    ;; Assert
+    (should (equal (list (agent-repl-roster-open-entry-named "two")
+                         (mapcar (lambda (entry) (plist-get entry :name)) (agent-repl-roster-open-entries)))
+                   '(nil ("one"))))))
+
+(ert-deftest agent-repl-test-roster-open-index-carries-a-row-a-row-change-replaced ()
+  "A row-only change replaces the row in place, and the open entry carries the new row."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
+    (agent-repl-roster-open-entry-named "two")
+    ;; Act
+    (agent-repl-roster-apply-push
+     (agent-repl-test-roster--change
+      5 4 (agent-repl-test-roster--interacted (agent-repl-test-roster--row "b" "two" :ready) 4242)))
+    ;; Assert
+    (should (equal (agent-repl-roster-row-instant-ms
+                    (plist-get (agent-repl-roster-open-entry-named "two") :row) :last-interacted)
+                   4242))))
