@@ -861,13 +861,12 @@ for every unheld workspace at every comparison of its sort.")
 See `agent-repl-roster--open-index' for its shape."
   (unless (and agent-repl-roster--open-index
                (eq (plist-get agent-repl-roster--open-index :view) agent-repl-roster-view))
-    (let ((entries (agent-repl-roster--derive-open-entries agent-repl-roster-view))
-          (by-name (make-hash-table :test 'equal)))
-      (dolist (entry entries)
-        (unless (gethash (plist-get entry :name) by-name)
-          (puthash (plist-get entry :name) entry by-name)))
+    (let ((entries (agent-repl-roster--derive-open-entries agent-repl-roster-view)))
       (setq agent-repl-roster--open-index
-            (list :view agent-repl-roster-view :entries entries :by-name by-name))))
+            (list :view agent-repl-roster-view :entries entries
+                  ;; Reversed, so the first entry carrying a name is kept.
+                  :by-name (agent-repl-roster--table-by (lambda (entry) (plist-get entry :name))
+                                                        (reverse entries))))))
   agent-repl-roster--open-index)
 
 (defun agent-repl-roster-open-entries (&optional roster)
@@ -2356,19 +2355,23 @@ tree is read."
       (visit (plist-get (plist-get (plist-get workspaces :backlog) :backlog-rows) :rows)))
     (nreverse acc)))
 
+(defun agent-repl-roster--table-by (key items)
+  "Return an `equal' hash of ITEMS, each under what KEY answers for it.
+When two items share a key, the later one is kept.  The one shape every
+roster table built from a list shares."
+  (let ((table (make-hash-table :test 'equal)))
+    (dolist (item items)
+      (puthash (funcall key item) item table))
+    table))
+
 (defun agent-repl-roster--nodes-table (workspaces)
   "Return the hash of the WORKSPACES tree\='s nodes, by their rows\=' ref id."
-  (let ((table (make-hash-table :test 'equal)))
-    (dolist (node (agent-repl-roster--tree-nodes workspaces))
-      (puthash (agent-repl-roster-row-id (plist-get node :row)) node table))
-    table))
+  (agent-repl-roster--table-by (lambda (node) (agent-repl-roster-row-id (plist-get node :row)))
+                               (agent-repl-roster--tree-nodes workspaces)))
 
 (defun agent-repl-roster--rows-table (rows)
   "Return the hash of the whole ROWS a push carries, by ref id."
-  (let ((table (make-hash-table :test 'equal)))
-    (dolist (row rows)
-      (puthash (agent-repl-roster-row-id row) row table))
-    table))
+  (agent-repl-roster--table-by #'agent-repl-roster-row-id rows))
 
 (defun agent-repl-roster--join-tree (workspaces rows held-nodes)
   "Fill every node of the WORKSPACES tree with the whole row of its identity.

@@ -5741,3 +5741,44 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
     (should (equal (agent-repl-roster-row-instant-ms
                     (plist-get (agent-repl-roster-open-entry-named "two") :row) :last-interacted)
                    4242))))
+
+;;;; ---- Tables built from a list ----
+
+(ert-deftest agent-repl-test-roster-table-by-keys-every-item ()
+  "Every item is found under the key its KEY function answers."
+  (let ((table (agent-repl-roster--table-by #'car '(("a" . 1) ("b" . 2)))))
+    (should (equal (list (gethash "a" table) (gethash "b" table) (hash-table-count table))
+                   '(("a" . 1) ("b" . 2) 2)))))
+
+(ert-deftest agent-repl-test-roster-table-by-keeps-the-later-of-a-shared-key ()
+  "Two items under one key leave the later one."
+  (should (equal (gethash "a" (agent-repl-roster--table-by #'car '(("a" . 1) ("a" . 2))))
+                 '("a" . 2))))
+
+(ert-deftest agent-repl-test-roster-table-by-compares-keys-by-equal ()
+  "A key read back as a fresh but `equal' string finds its item."
+  (should (equal (gethash (concat "a" "b") (agent-repl-roster--table-by #'car '(("ab" . 1))))
+                 '("ab" . 1))))
+
+(ert-deftest agent-repl-test-roster-tables-from-lists-share-table-by ()
+  "The rows table, the nodes table and the open-entries index are each built by `agent-repl-roster--table-by'."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (let* ((roster (agent-repl-test-roster--two-tabs-with :ready))
+           (agent-repl-roster-view roster))
+      ;; Act
+      (let ((counts (agent-repl-test-roster--counting-calls (agent-repl-roster--table-by)
+                      (agent-repl-roster--rows-table (list (agent-repl-test-roster--row "a" "one" :ready)))
+                      (agent-repl-roster--nodes-table roster)
+                      (agent-repl-roster-open-entry-named "one"))))
+        ;; Assert
+        (should (equal counts '((agent-repl-roster--table-by . 3))))))))
+
+(ert-deftest agent-repl-test-roster-open-index-keeps-the-first-entry-of-a-shared-name ()
+  "Two open entries carrying one name: the lookup answers the first in walk order."
+  (agent-repl-test-roster--with-editor
+    ;; Arrange
+    (cl-letf (((symbol-function 'agent-repl-roster--derive-open-entries)
+               (lambda (_roster) (list '(:name "n" :ref (:id "first")) '(:name "n" :ref (:id "second"))))))
+      ;; Act / Assert
+      (should (equal (plist-get (plist-get (agent-repl-roster-open-entry-named "n") :ref) :id) "first")))))
