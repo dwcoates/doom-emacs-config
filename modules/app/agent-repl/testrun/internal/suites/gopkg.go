@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"agentrepl/testrun/gofunc"
 	"agentrepl/testrun/internal/gotest"
@@ -247,6 +248,15 @@ func (p goPkg) units() (*run.Spec, *Split, error) {
 		}
 		sp.Display = QuietGoTestOutput
 		sp.Profiler = run.GoTestProfiler
+		// A CHUNK KILLED AT ITS BOUND SAYS WHERE IT HUNG. The binary answers
+		// SIGQUIT by writing every goroutine's stack to its standard error,
+		// the unit's output, before it exits; SIGTERM ended it silently, so a
+		// hung unit's output was only its `=== RUN` lines (2026-12-01:
+		// daemon:internal/rollout#00, killed so in at least three gates). The
+		// group's signal reaches the binary directly, so it is SIGQUIT
+		// itself: a wrapper translating a group SIGTERM would lose the race
+		// to the SIGTERM the binary is sent alongside it.
+		sp.KillSignal = syscall.SIGQUIT
 		return sp
 	}
 	chunk := func(id string, items []string) run.Spec { return named(id, items, nil) }

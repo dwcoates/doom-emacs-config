@@ -347,3 +347,4 @@ Its brief names this file, and it is the mediator's to write.
   two gates' `[safe-test-run] HEAD before the run:` lines and the member
   digests in the `*-events.log` files, because a race finding is only as good
   as the digest's coverage of the code the test runs.
+- 2026-12-01: `daemon:internal/rollout#00` was killed at its bound in gates `2379d968fa9043e7-tests-1`, `2d8733810571467e-tests-2` and `9e9ccb0bae024ebd-tests-2`, each time inside `TestTheTakeoverTellsTheMergeQueueOfWhatItMadeOwnedOnceItIsOwned` (its elder subtest had started and never ended), and passed on its own run every time. The archives hold no stacks, because the runner's kill reached the binary as SIGTERM. From the runner change landed with this note, a Go unit killed at its bound dumps every goroutine's stack into its output: the next kill of this unit is diagnosed from that dump, never rerun away.

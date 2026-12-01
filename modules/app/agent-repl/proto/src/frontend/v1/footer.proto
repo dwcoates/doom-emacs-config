@@ -1691,6 +1691,12 @@ message FooterStatusActivityUpdateComponent {
     // The Login service, which owns the vendor's login terminal per account
     // root.
     FooterStatusActivityUpdateComponentLogin login = 11;
+    // The chess board service, which builds and runs the CEE CLI webapp for
+    // the feed's chess boards.
+    FooterStatusActivityUpdateComponentChessboard chessboard = 12;
+    // The news digest service, which makes and stands the daily Claude news
+    // digest.
+    FooterStatusActivityUpdateComponentNewsDigest news_digest = 13;
   }
 }
 // The record store service.
@@ -1717,6 +1723,11 @@ message FooterStatusActivityUpdateComponentPersistentWifi {}
 message FooterStatusActivityUpdateComponentWatcher {}
 // The Login service, which owns the vendor's login terminal per account root.
 message FooterStatusActivityUpdateComponentLogin {}
+// The chess board service, which builds and runs the CEE CLI webapp for the
+// feed's chess boards.
+message FooterStatusActivityUpdateComponentChessboard {}
+// The news digest service, which makes and stands the daily Claude news digest.
+message FooterStatusActivityUpdateComponentNewsDigest {}
 // One thing the deploy deferred on this workspace.
 message FooterStatusActivityUpdateNote {
   oneof note {

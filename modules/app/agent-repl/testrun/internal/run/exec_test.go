@@ -89,6 +89,14 @@ func runHelper(mode string) int {
 			return 2
 		}
 		return 0
+	case "name-signal":
+		// Catch the termination signals, say so, and print the first one
+		// that arrives.
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, syscall.SIGTERM, syscall.SIGQUIT)
+		announce()
+		fmt.Fprintf(os.Stdout, "got %v\n", <-signals)
+		return 0
 	case "ignore-term":
 		signal.Ignore(syscall.SIGTERM)
 		announce()
@@ -297,6 +305,47 @@ func TestOSExecKillStopsTheUnitsWholeProcessGroup(t *testing.T) {
 	}
 	if errs.Len() != 0 {
 		t.Fatalf("logged %q", errs)
+	}
+}
+
+func TestOSExecKillSendsTheUnitsKillSignal(t *testing.T) {
+	tests := []struct {
+		name string
+		kill syscall.Signal
+		want syscall.Signal
+	}{
+		{name: "a unit naming none gets SIGTERM", kill: 0, want: syscall.SIGTERM},
+		{name: "a unit naming SIGQUIT gets it", kill: syscall.SIGQUIT, want: syscall.SIGQUIT},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a unit that prints the signal it is sent.
+			f := newFifos(t)
+			log, errs := newExecLog()
+			spec := helperSpec(f.env("name-signal"))
+			spec.KillSignal = tt.kill
+			out := &bytes.Buffer{}
+			p, err := OSExec{Log: log, Grace: KillGrace, TmpParent: t.TempDir()}.Start(spec, out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.awaitReady(t)
+
+			// Act
+			p.Kill()
+			exit, err := waitBounded(t, p)
+
+			// Assert
+			if err != nil || exit != 0 {
+				t.Fatalf("Wait = %d, %v; want the unit's own exit 0", exit, err)
+			}
+			if want := fmt.Sprintf("got %v\n", tt.want); out.String() != want {
+				t.Fatalf("output = %q, want %q", out.String(), want)
+			}
+			if errs.Len() != 0 {
+				t.Fatalf("logged %q", errs)
+			}
+		})
 	}
 }
 

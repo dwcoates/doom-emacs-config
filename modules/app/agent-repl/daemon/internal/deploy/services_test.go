@@ -16,6 +16,7 @@ import (
 
 	"agentrepl/logging/buildreport"
 
+	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/restarttiming"
@@ -1948,6 +1949,50 @@ func TestRestartHolderKickstartsItThenProvesItServes(t *testing.T) {
 			}
 			if tc.wantMsg != "" && !loggedTo(h.log, map[bool]string{true: "error", false: "info"}[failed], tc.wantMsg) {
 				t.Fatalf("records = %+v, want %q", h.log.Records(), tc.wantMsg)
+			}
+		})
+	}
+}
+
+// standaloneProgress is every standalone service's update-line component.
+func standaloneProgress() []deployprogress.Component {
+	out := make([]deployprogress.Component, 0, len(Standalones))
+	for _, s := range Standalones {
+		out = append(out, s.Progress)
+	}
+	return out
+}
+
+// TestEveryDeployedComponentIsInTheProgressVocabulary pins that every component
+// a deploy names on the update line is one deployprogress.All holds, so the
+// footer's arm test, which walks that vocabulary, covers it.
+func TestEveryDeployedComponentIsInTheProgressVocabulary(t *testing.T) {
+	tests := []struct {
+		name       string
+		components []deployprogress.Component
+	}{
+		{"the standalone services a restart names", standaloneProgress()},
+		{"the components a build names", builtComponents},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			vocabulary := deployprogress.All()
+
+			// Act
+			var missing []deployprogress.Component
+			for _, c := range tt.components {
+				if !slices.Contains(vocabulary, c) {
+					missing = append(missing, c)
+				}
+			}
+
+			// Assert
+			if len(tt.components) == 0 {
+				t.Fatal("the deploy names no component")
+			}
+			if len(missing) > 0 {
+				t.Fatalf("components %q are not in deployprogress.All() %q", missing, vocabulary)
 			}
 		})
 	}
