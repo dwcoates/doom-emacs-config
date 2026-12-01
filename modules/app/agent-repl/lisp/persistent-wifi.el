@@ -11,7 +11,9 @@
 ;;     `persistent_wifi' arm (`agent-repl-persistent-wifi-handle'), echoed
 ;;     whenever it changes; while the daemon cannot reach the
 ;;     persistent-wifi service the standing is that alone
-;;     (`:service-unreachable'), every other fact unset;
+;;     (`:service-unreachable'), every other fact unset; while AC power
+;;     holds the mode on, the standing names that hold (`:ac-hold') and
+;;     the user's stored choice, which applies again on battery;
 ;;   - `agent-repl-persistent-wifi-mode-toggle' (`SPC j w'), which sends
 ;;     UpdatePersistentWifiMode{toggle} over the daemon-level connection and
 ;;     reports what the change left.
@@ -56,11 +58,14 @@ take far longer than an ordinary verb's deadline."
   "The machine's persistent-wifi standing as the daemon last stated it.
 A decoded `PersistentWifiState' plist
 `(:wifi ONEOF :mode ONEOF :lid ONEOF :quiet QUIET
-:service-unreachable UNREACHABLE)', each ONEOF nil when the daemon could
-not read (or, for the lid, has not yet heard) that fact, QUIET nil while
-the lid-closed quiet state does not stand, UNREACHABLE `(:detail TEXT)'
-while the daemon cannot reach the persistent-wifi service (every other
-fact then unset) and nil otherwise; nil before the daemon has stated any.")
+:service-unreachable UNREACHABLE :ac-hold HOLD)', each ONEOF nil when the
+daemon could not read (or, for the lid, has not yet heard) that fact, QUIET
+nil while the lid-closed quiet state does not stand, UNREACHABLE
+`(:detail TEXT)' while the daemon cannot reach the persistent-wifi service
+\(every other fact then unset) and nil otherwise, HOLD `(:stored-on BOOL)'
+while AC power holds the mode on (BOOL the user's stored choice, which
+applies again on battery) and nil otherwise; nil before the daemon has
+stated any.")
 
 (defconst agent-repl-persistent-wifi-quiet-timer-keys '(:state-poll :stall-sampler)
   "The keyed timers the lid-closed quiet state pauses: the tab-bar repaint
@@ -91,11 +96,17 @@ views (webhost.el) and the page-unload pass (page-unload.el) follow it.")
     (:not-joined "no Wi-Fi")
     (arm (error "agent-repl-persistent-wifi: wifi arm %S has no wording" arm))))
 
-(defun agent-repl-persistent-wifi--mode-text (mode)
-  "Return the words for the decoded MODE oneof, nil being unread."
+(defun agent-repl-persistent-wifi--mode-text (mode ac-hold)
+  "Return the words for the decoded MODE oneof, nil being unread.
+AC-HOLD is the decoded `(:stored-on BOOL)' while AC power holds the mode
+on, else nil; the on wording then names the hold and the stored choice."
   (pcase (plist-get mode :arm)
     ('nil "persistent wifi could not be read")
-    (:on "persistent wifi on: the lid can close")
+    (:on (cond ((null ac-hold) "persistent wifi on: the lid can close")
+               ((plist-get ac-hold :stored-on)
+                "persistent wifi on: the lid can close (held on by AC power; stored on)")
+               (t (concat "persistent wifi on: the lid can close "
+                          "(held on by AC power; stored off, so battery turns it off)"))))
     (:off "persistent wifi off: closing the lid sleeps")
     (arm (error "agent-repl-persistent-wifi: mode arm %S has no wording" arm))))
 
@@ -135,7 +146,8 @@ no other fact then."
   (if-let ((unreachable (plist-get state :service-unreachable)))
       (format "persistent-wifi service unreachable: %s" (plist-get unreachable :detail))
     (string-join
-     (delq nil (list (agent-repl-persistent-wifi--mode-text (plist-get state :mode))
+     (delq nil (list (agent-repl-persistent-wifi--mode-text (plist-get state :mode)
+                                                            (plist-get state :ac-hold))
                      (agent-repl-persistent-wifi--wifi-text (plist-get state :wifi))
                      (agent-repl-persistent-wifi--lid-text (plist-get state :lid)
                                                            (plist-get state :quiet))))
