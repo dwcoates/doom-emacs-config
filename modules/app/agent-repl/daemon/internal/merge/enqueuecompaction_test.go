@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -237,6 +238,56 @@ func TestAModelSwitchCutByTheRequestsWithdrawalIsNoError(t *testing.T) {
 	}
 	if state, _ := h.entryState(); state != wsm.MergeRequested {
 		t.Fatalf("queue entry state = %v, want still only requested", state)
+	}
+}
+
+// TestAnEnqueueCompactionTheWorkspaceMovedAwayFromIsNoError pins that a step
+// of the enqueue compaction refused because the workspace moved to the
+// successor daemon (bounce.ErrMovedAway) is a handover, not a failure: the
+// successor carries the request on, so this daemon records it at info, puts
+// nothing in line, and records no error.
+func TestAnEnqueueCompactionTheWorkspaceMovedAwayFromIsNoError(t *testing.T) {
+	const (
+		movedHere = "the workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on"
+		withdrawn = "the merge request's workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on, and it is not put in line here"
+	)
+	movedAway := fmt.Errorf("session act \"compact\" on %q: %w", theWorkspace, bounce.ErrMovedAway)
+	tests := []struct {
+		name       string
+		arrange    func(h *harness)
+		wantSwitch bool
+	}{
+		{name: "the compaction is refused", arrange: func(h *harness) { h.queueCompactionErr = movedAway }},
+		{name: "the model switch is refused", arrange: func(h *harness) { h.modelSwitchErr = fmt.Errorf("set model: %w", movedAway) }, wantSwitch: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tt.arrange(h)
+
+			// Act
+			requestAndWait(t, h)
+
+			// Assert
+			if state, _ := h.entryState(); state != wsm.MergeRequested {
+				t.Fatalf("queue entry state = %v, want still only requested", state)
+			}
+			if got := len(h.modelSwitches) == 1; got != tt.wantSwitch {
+				t.Fatalf("switches = %v, want switched %v", h.modelSwitches, tt.wantSwitch)
+			}
+			for _, op := range []string{opEnqueueCompaction, "daemon.merge.request"} {
+				if _, logged := h.recordFor("error", op); logged {
+					t.Fatalf("records = %v, want no error under %s for a workspace moved away", h.logs.Records(), op)
+				}
+			}
+			if recs := h.recordsFor("info", opEnqueueCompaction, movedHere); len(recs) != 1 || recs[0].Context["workspace"] != string(theWorkspace) {
+				t.Fatalf("records = %v, want the move recorded once at info naming the workspace", h.logs.Records())
+			}
+			if recs := h.recordsFor("info", "daemon.merge.request", withdrawn); len(recs) != 1 {
+				t.Fatalf("records = %v, want the request's withdrawal recorded once at info", h.logs.Records())
+			}
+		})
 	}
 }
 

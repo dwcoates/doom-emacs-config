@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
@@ -395,6 +396,13 @@ func (o *orchestrator) waitThenQueue(wait *requestWait) {
 	if err := o.compactForQueue(ctx, ws); err != nil {
 		if ctx.Err() != nil {
 			log.Info(op, "the merge request was withdrawn during its enqueue compaction", dlog.Context{"workspace": string(ws), "cause": err.Error()})
+			return
+		}
+		// THE WORKSPACE MOVED TO THE SUCCESSOR DAEMON mid-compaction (a
+		// deploy's handover): the successor re-runs the request on adoption,
+		// so it is withdrawn here, not failed.
+		if errors.Is(err, bounce.ErrMovedAway) {
+			log.Info(op, "the merge request's workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on, and it is not put in line here", dlog.Context{"workspace": string(ws), "cause": err.Error()})
 			return
 		}
 		log.Error(op, "the enqueue compaction failed; the request stays recorded for the next boot", dlog.Context{"workspace": string(ws), "error": err.Error()})
