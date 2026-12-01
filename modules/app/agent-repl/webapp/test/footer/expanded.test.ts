@@ -1293,8 +1293,8 @@ describe("the children panel", () => {
 
 /**
  * A CHILD ROW IS A SUBAGENT ROW'S SHAPE (owner request, 2026-11-27): the
- * summary leads in the main cell, the status follows in a column of its own,
- * then the agents panel's tokens, duration, model and caret columns, filled
+ * glyph and name lead in the main cell as the row's title, the summary and
+ * the status follow in columns of their own (owner request, 2026-11-30), then the agents panel's tokens, duration, model and caret columns, filled
  * with the child's own figures.
  */
 describe("the children panel's columns", () => {
@@ -1325,13 +1325,13 @@ describe("the children panel's columns", () => {
     return out;
   }
 
-  it("draws each row as the grid's seven cells: summary, main, status, tokens, duration, model, close X", () => {
+  it("draws each row as the grid's seven cells: main, summary, status, tokens, duration, model, close X", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
     expect(cells(row)).toEqual([
-      "footer-row-description",
       "footer-row-main",
+      "footer-row-description",
       "footer-row-state",
       "footer-row-tokens",
       "footer-row-clock",
@@ -1370,27 +1370,40 @@ describe("the children panel's columns", () => {
     const row = document.createElement("div");
     const x = document.createElement("button");
     // Act
-    layFigureColumns(row, document.createElement("span"), [], { tokens: document.createElement("i"), runtime: document.createElement("b"), model: document.createElement("u") }, undefined, x);
+    layFigureColumns(row, document.createElement("span"), [], { tokens: document.createElement("i"), runtime: document.createElement("b"), model: document.createElement("u") }, x);
     // Assert
     expect(row.lastElementChild).toBe(x);
   });
 
-  it("heads the columns 'summary', 'status', 'tokens', 'duration' then 'model' with 'summary' leftmost over an empty main cell", () => {
+  it("heads the columns 'summary', 'status', 'tokens', 'duration' then 'model' right of an empty main cell", () => {
     // Arrange / Act
     const { header } = drawn();
     // Assert
-    expect([cells(header), header.firstElementChild?.textContent, header.children[1]?.textContent]).toEqual([
-      ["summary", "", "status", "tokens", "duration", "model", ""],
-      "summary",
+    expect([cells(header), header.firstElementChild?.textContent]).toEqual([
+      ["", "summary", "status", "tokens", "duration", "model", ""],
       "",
     ]);
   });
 
-  it("draws the child's summary in the leftmost cell, verbatim", () => {
+  it("draws the child's glyph and name as the title in the leftmost cell", () => {
     // Arrange / Act
     const { row } = drawn();
+    const main = row.firstElementChild;
     // Assert
-    expect([row.firstElementChild?.classList.contains("footer-row-summary"), row.firstElementChild?.textContent]).toEqual([
+    expect([
+      main?.classList.contains("footer-row-main"),
+      main?.querySelector('[data-glyph="children"]') !== null,
+      main?.querySelector(".footer-row-label")?.textContent,
+      main?.querySelector(".footer-row-summary"),
+    ]).toEqual([true, true, CHILD_ROW.name.text, null]);
+  });
+
+  it("draws the child's summary in the column right of the title, verbatim", () => {
+    // Arrange / Act
+    const { row } = drawn();
+    const summary = row.children[1];
+    // Assert
+    expect([summary?.classList.contains("footer-row-summary"), summary?.textContent]).toEqual([
       true,
       "Fix the flaky reconnect test",
     ]);
@@ -1481,7 +1494,7 @@ describe("the children panel's columns", () => {
     // Assert
     expect(grid).toEqual([
       "grid",
-      "minmax(0, 1fr) max-content max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
+      "minmax(0, max-content) minmax(0, 1fr) max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
     ]);
   });
 
@@ -1499,6 +1512,10 @@ describe("the children panel's columns", () => {
   });
 
   it.each([
+    ["the summary header", '[data-column="summary"]'],
+    ["a row's summary cell", ".footer-child-row > .footer-row-summary"],
+    ["the status header", '[data-column="status"]'],
+    ["a row's status cell", ".footer-child-row > .footer-row-state"],
     ["the tokens header", '[data-column="tokens"]'],
     ["a row's tokens cell", ".footer-child-row > .footer-row-tokens"],
     ["the duration header", '[data-column="duration"]'],
@@ -1516,6 +1533,8 @@ describe("the children panel's columns", () => {
   });
 
   it.each([
+    ["the summary header", '[data-column="summary"]'],
+    ["a row's summary cell", ".footer-child-row > .footer-row-summary"],
     ["the status header", '[data-column="status"]'],
     ["a row's status cell", ".footer-child-row > .footer-row-state"],
   ])("reads %s left to right", (_name, selector) => {
@@ -1560,17 +1579,6 @@ describe("the figure columns", () => {
       ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-caret"],
       ["footer-row-tokens", "footer-row-clock", "footer-row-model", "footer-row-close"],
     ]);
-  });
-
-  it("places a first cell left of the main cell, and a first header left of the lead", () => {
-    // Arrange
-    const first = document.createElement("span");
-    const main = document.createElement("span");
-    // Act
-    const row = layFigureColumns(document.createElement("div"), main, [], { tokens: document.createElement("span"), runtime: document.createElement("span"), model: document.createElement("span") }, first);
-    const header = figureColumnsHeader(document.createElement("span"), [], "summary");
-    // Assert
-    expect([row.firstElementChild === first, row.children[1] === main, header.firstElementChild?.getAttribute("data-column")]).toEqual([true, true, "summary"]);
   });
 
   it("lays a row out as main, the leading cells, then tokens, duration, model and caret", () => {

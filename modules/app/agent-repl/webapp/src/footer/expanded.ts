@@ -770,21 +770,20 @@ interface FigureColumns {
 export const FIGURE_COLUMNS_ATTRIBUTE = "data-figure-columns";
 
 /**
- * Lay ROW out as a figure-columns row: FIRST when given (a column left of
- * the main cell), MAIN, each of LEADING, then the figures and the caret. The main cell holds everything before the columns,
- * so the row is exactly the grid's cells whatever optional parts it carries.
+ * Lay ROW out as a figure-columns row: MAIN, each of LEADING, then the
+ * figures and TRAILING (the caret unless given). The main cell holds
+ * everything before the columns, so the row is exactly the grid's cells
+ * whatever optional parts it carries.
  */
 export function layFigureColumns(
   row: HTMLElement,
   main: HTMLElement,
   leading: readonly HTMLElement[],
   figures: FigureColumns,
-  first?: HTMLElement,
   trailing: HTMLElement = caret(),
 ): HTMLElement {
   row.classList.add(COLUMNS_ROW_CLASS);
   row.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
-  if (first !== undefined) row.appendChild(first);
   row.appendChild(main);
   for (const cell of leading) row.appendChild(cell);
   row.appendChild(figures.tokens);
@@ -799,11 +798,10 @@ export function layFigureColumns(
  * of LEADING's columns, then "tokens", "duration" and "model", then the
  * caret's empty cell.
  */
-export function figureColumnsHeader(lead: HTMLElement, leading: readonly string[], first?: string): HTMLElement {
+export function figureColumnsHeader(lead: HTMLElement, leading: readonly string[]): HTMLElement {
   const header = document.createElement("div");
   header.className = `footer-panel-header ${COLUMNS_ROW_CLASS}`;
   header.setAttribute(FIGURE_COLUMNS_ATTRIBUTE, "");
-  if (first !== undefined) header.appendChild(columnHeader(first));
   header.appendChild(lead);
   for (const name of [...leading, "tokens", "duration", "model"]) header.appendChild(columnHeader(name));
   header.appendChild(document.createElement("span"));
@@ -1016,14 +1014,14 @@ export function drawFooterExpandedChildren(
   path: string,
 ): HTMLElement[] {
   return [
-    figureColumnsHeader(document.createElement("span"), ["status"], "summary"),
+    figureColumnsHeader(document.createElement("span"), ["summary", "status"]),
     ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`)),
   ];
 }
 
 /**
  * One open child, laid out as a subagent row is (owner request, 2026-11-27):
- * summary · [⇄ · name] · status, in its canonical color · tokens ·
+ * [⇄ · name] · summary · status, in its canonical color · tokens ·
  * duration · model · ▸, and beneath those columns what the child's last turn
  * did (`FooterChildRowActivity`) when its agent set one.
  */
@@ -1036,17 +1034,18 @@ export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: 
   const main = rowMain();
   main.appendChild(glyph("children", MERGE_GLYPH));
   main.appendChild(rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text));
-  // The summary is a column of its own, the leftmost, drawn empty while the
-  // child has set none so every row keeps the grid's cells.
+  // The icon and name are the row's title, in the main cell on the far left.
+  // The summary is a column of its own right of the title, drawn empty while
+  // the child has set none so every row keeps the grid's cells.
   const summary = rowText("footer-row-description", u.shortSummary?.text ?? "");
   summary.classList.add("footer-row-summary");
   const state = rowText("footer-row-state", status.text);
   state.classList.add(toneClass(wireColor(status.tone, `${path}.status.tone`)));
-  layFigureColumns(row, main, [state], {
+  layFigureColumns(row, main, [summary, state], {
     tokens: drawFooterChildRowTokens(u.tokens),
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
-  }, summary, drawFooterChildRowClose(target, deps));
+  }, drawFooterChildRowClose(target, deps));
   // The activity spans every column, so it wraps beneath the row's cells.
   if (u.activity !== undefined) row.appendChild(rowText("footer-child-row-activity", u.activity.text));
   row.addEventListener("click", () => {
