@@ -3,6 +3,8 @@ package sidebar_test
 import (
 	"testing"
 
+	frontendv1 "agentrepl/proto/frontend/v1"
+
 	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
@@ -153,6 +155,38 @@ func TestAParentWhoseChildIsCurrentHoldsTheSelection(t *testing.T) {
 
 			// Assert.
 			if got := childrenFoldArm(t, r, "p"); got != tt.want {
+				t.Fatalf("children fold of p = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAColdGatedParentsChildrenAreFoldedWhileItsGateStands(t *testing.T) {
+	tests := []struct {
+		name     string
+		registry func() sidebar.Registry
+		gated    bool
+		want     string
+	}{
+		{name: "a gated parent with expanded children is collapsed", registry: numberingRegistry, gated: true, want: "collapsed"},
+		{name: "a gated parent with folded children stays collapsed", registry: childrenFoldedRegistry, gated: true, want: "collapsed"},
+		{name: "an answered gate restores the expanded children", registry: numberingRegistry, gated: false, want: "collapsible"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			r, _ := newResolver(t)
+			r.SetRegistry(tt.registry())
+			r.SetColdGate("p", &frontendv1.FeedId{Value: "cold-gate:p"}, gateCard(1))
+			if !tt.gated {
+				r.SetColdGate("p", nil, nil)
+			}
+
+			// Act.
+			got := childrenFoldArm(t, r, "p")
+
+			// Assert.
+			if got != tt.want {
 				t.Fatalf("children fold of p = %s, want %s", got, tt.want)
 			}
 		})

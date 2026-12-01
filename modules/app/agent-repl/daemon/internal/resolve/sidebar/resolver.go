@@ -697,7 +697,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	// THE ARMS AND THE VISIBILITY COME FIRST, before any row is drawn: a row's
 	// tab is numbered by whether it is visible, which reads every row's arm
 	// and the Open tree's folds (visibility.go).
-	reg := r.state.reg
+	reg := r.coldGatedFolded(r.state.reg)
 	reg.Current = r.state.selected
 	repos, orphans := openTree(reg, log)
 	var judged map[ids.WorkspaceID]string
@@ -1123,6 +1123,26 @@ func (r *resolver) SetColdGate(ws ids.WorkspaceID, row *frontendv1.FeedId, gate 
 			}
 			r.state.gates[ws] = coldGate{row: row, gate: gate}
 		})
+}
+
+// coldGatedFolded answers REG with the children of every workspace standing at
+// its cold gate folded (owner request, 2026-12-01): a cold-gated workspace is
+// always a folded container, as its struck-through name says. The fold is
+// derived from the standing gate, never written, so answering the gate
+// restores the fold the user last chose.
+func (r *resolver) coldGatedFolded(reg Registry) Registry {
+	if len(r.state.gates) == 0 {
+		return reg
+	}
+	out := make([]wsm.Workspace, len(reg.Workspaces))
+	copy(out, reg.Workspaces)
+	for i := range out {
+		if _, gated := r.state.gates[out[i].ID]; gated {
+			out[i].ChildrenFolded = true
+		}
+	}
+	reg.Workspaces = out
+	return reg
 }
 
 // coldGates resolves the shown cold gates of the workspaces listed open, in
