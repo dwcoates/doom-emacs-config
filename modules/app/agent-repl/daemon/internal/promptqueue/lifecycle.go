@@ -282,7 +282,7 @@ func (q *queue) OnTurnAdopted(ws ids.WorkspaceID, adopted sessionwatcher.Adopted
 	}
 	// THE TURN FACT IS THE DAEMON'S OWN. Taken and acknowledged in one step:
 	// the vendor is already answering, so there is no submitting window.
-	q.setTurn(ws, &footer.TurnStarted{At: at, Act: footer.ActPrompt})
+	q.setTurn(ws, &footer.TurnStarted{ID: turn, At: at, Act: footer.ActPrompt})
 	q.ackTurn(ws)
 	log.Info(opTurnAdopted, "recorded a turn the shim adopted; what is held waits behind it", dlog.Context{"origin": record.Origin})
 }

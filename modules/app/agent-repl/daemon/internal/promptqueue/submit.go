@@ -492,7 +492,7 @@ func (q *queue) holdAndRevive(ctx context.Context, sub Submission, cause revival
 	// outranks this while the route is coming up, so the walk is now
 	// `none` -> `init` -> `submitting` -> `thinking`.
 	if cause != revivalSettings {
-		q.setTurn(sub.WS, &footer.TurnStarted{At: q.deps.Now(), Act: act})
+		q.setTurn(sub.WS, &footer.TurnStarted{ID: sub.Turn, At: q.deps.Now(), Act: act})
 	}
 	q.reviveInBackground(context.WithoutCancel(ctx), sub.WS, cause, log)
 	return disposition, nil

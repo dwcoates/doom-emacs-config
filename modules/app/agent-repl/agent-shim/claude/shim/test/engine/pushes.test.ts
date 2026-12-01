@@ -911,6 +911,29 @@ describe("the vendor's activity level", () => {
   });
 });
 
+describe("the turn's wait on the vendor's response", () => {
+  it("restates the wait in force to a consumer that opens later", async () => {
+    // Arrange
+    const pushes = new SessionPushes(() => 1, "test-build-sha");
+    const wait = create(conversationv1.SessionUpdateSchema, {
+      update: {
+        case: "responseWait",
+        value: create(conversationv1.SessionResponseWaitSchema, {
+          turn: create(conversationv1.TurnIdSchema, { value: "turn-a" }),
+          state: { case: "awaiting", value: create(conversationv1.SessionResponseWaitAwaitingSchema, {}) },
+        }),
+      },
+    });
+    pushes.push(wait);
+
+    // Act
+    const opening = await take(pushes.subscribe(), 2);
+
+    // Assert
+    expect(opening[1]).toEqual(wait);
+  });
+});
+
 describe("withdrawing a standing fact", () => {
   function cacheLapse(atMs: bigint): conversationv1.SessionUpdate {
     return create(conversationv1.SessionUpdateSchema, {

@@ -11,8 +11,6 @@ import (
 	"testing"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
-
-	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // repoVocabDir is the checked-in vocabulary directory, which is the contract
@@ -767,16 +765,9 @@ func TestTheDeclaredComposerOpenSubstatuses(t *testing.T) {
 func TestComposerOpenSubstatusesNameRealSubstatusArms(t *testing.T) {
 	// Arrange.
 	c := loadColors(t)
-	armsOf := func(status string) ([]string, error) {
-		fd := (&frontendv1.FooterStatus{}).ProtoReflect().Descriptor().Fields().ByName(protoreflect.Name(status))
-		if fd == nil || fd.Message() == nil {
-			return nil, fmt.Errorf("FooterStatus has no %q arm", status)
-		}
-		return OneofArmNames(fd.Message(), "substatus")
-	}
 
 	// Act.
-	err := c.AssertComposerOpenSubstatusArms(armsOf)
+	err := c.AssertComposerOpenSubstatusArms(FooterSubstatusArms)
 
 	// Assert.
 	if err != nil {
@@ -845,7 +836,7 @@ func TestTheOneShotGlyphDrawsOnlyWhileTheOneShotWorks(t *testing.T) {
 	sort.Strings(got)
 
 	// Assert.
-	want := []string{"clearing", "submitting", "thinking"}
+	want := []string{"awaiting_response", "clearing", "submitting", "thinking"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("one_shot_glyph_arms = %v, want %v (owner ruling, 2026-10-13)", got, want)
 	}
@@ -1086,5 +1077,130 @@ func TestLoadRenderColorsRefusesMalformedColorValues(t *testing.T) {
 				t.Fatalf("LoadRenderColors error = %v, want a color_values refusal", err)
 			}
 		})
+	}
+}
+
+func TestTheFooterStepsGreyEveryWaitOnTheVendor(t *testing.T) {
+	// Arrange.
+	c := loadColors(t)
+	want := map[string]map[string]string{"working": {"submitting": ColorNone, "waiting": ColorNone}}
+
+	// Act.
+	got := c.FooterSteps
+
+	// Assert.
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("footer_steps = %v, want exactly %v", got, want)
+	}
+}
+
+func TestFooterStepColorAnswersAStepsOwnColorElseItsStatuss(t *testing.T) {
+	tests := []struct {
+		name string
+		arm  string
+		step string
+		want string
+	}{
+		{name: "a step with a color of its own", arm: "working", step: "waiting", want: ColorNone},
+		{name: "a step that takes its status's color", arm: "working", step: "thinking", want: "red"},
+		{name: "a status with no step", arm: "idle", step: "", want: "green"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			c := loadColors(t)
+
+			// Act.
+			got, err := c.FooterStepColor(tc.arm, tc.step)
+
+			// Assert.
+			if err != nil || got != tc.want {
+				t.Fatalf("FooterStepColor(%q, %q) = %q, %v; want %q", tc.arm, tc.step, got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestFooterStepColorRefusesAnUnknownStatus(t *testing.T) {
+	// Arrange.
+	c := loadColors(t)
+
+	// Act.
+	_, err := c.FooterStepColor("invented", "waiting")
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("an unknown footer status was given a color")
+	}
+}
+
+func TestFooterStepsNameRealSubstatusArms(t *testing.T) {
+	// Arrange.
+	c := loadColors(t)
+
+	// Act.
+	err := c.AssertFooterStepArms(FooterSubstatusArms)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("footer_steps diverges from the footer protos: %v", err)
+	}
+}
+
+func TestAssertFooterStepArmsRefusesAnInventedStep(t *testing.T) {
+	// Arrange.
+	c := RenderColors{FooterSteps: map[string]map[string]string{"working": {"invented": ColorNone}}}
+
+	// Act.
+	err := c.AssertFooterStepArms(func(string) ([]string, error) { return []string{"waiting"}, nil })
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("an invented step was accepted")
+	}
+}
+
+func TestLoadRenderColorsRefusesBadFooterSteps(t *testing.T) {
+	tests := []struct {
+		name  string
+		value any
+	}{
+		{name: "a status that is not a footer arm", value: map[string]any{"invented": map[string]any{"waiting": "none"}}},
+		{name: "an empty step table", value: map[string]any{"working": map[string]any{}}},
+		{name: "a step colored by no color", value: map[string]any{"working": map[string]any{"waiting": "mauve"}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			dir := writeColors(t, func(m map[string]any) { m["footer_steps"] = tc.value })
+
+			// Act.
+			_, err := LoadRenderColors(dir)
+
+			// Assert.
+			if err == nil {
+				t.Fatalf("LoadRenderColors accepted footer_steps = %v", tc.value)
+			}
+		})
+	}
+}
+
+func TestFooterSubstatusArmsReadsAStatussSteps(t *testing.T) {
+	// Act.
+	got, err := FooterSubstatusArms("working")
+
+	// Assert.
+	if err != nil || !contains(got, "waiting") || !contains(got, "submitting") {
+		t.Fatalf("FooterSubstatusArms(working) = %v, %v; want its steps", got, err)
+	}
+}
+
+func TestFooterSubstatusArmsRefusesAnUnknownStatus(t *testing.T) {
+	// Act.
+	_, err := FooterSubstatusArms("invented")
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("an unknown footer status was given steps")
 	}
 }

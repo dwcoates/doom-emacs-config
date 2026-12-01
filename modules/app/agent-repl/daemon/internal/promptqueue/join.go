@@ -557,7 +557,7 @@ func (q *queue) rewaitWithdrawnArrival(ctx context.Context, ws ids.WorkspaceID, 
 // prompt that now runs as its own turn: the turn it was sent to join ended
 // without folding it in.
 func (q *queue) onJoinedTurnStood(ws ids.WorkspaceID, joined joiningPrompt, log dlog.Logger) {
-	started := &footer.TurnStarted{At: q.deps.Now(), Act: footer.ActPrompt}
+	started := &footer.TurnStarted{ID: joined.turn, At: q.deps.Now(), Act: footer.ActPrompt}
 	q.deps.Footer.SetTurn(ws, started)
 	q.deps.Sidebar.SetTurn(ws, started)
 	q.ackTurn(ws)

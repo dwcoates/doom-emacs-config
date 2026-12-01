@@ -2649,6 +2649,11 @@ in the same shape (still leftmost, nil-name still at head)."
   ;; Act / Assert
   (should (equal (alist-get :clearing agent-repl-ws-state-icons) "🧹")))
 
+(ert-deftest agent-repl-test-ws-state-icon-awaiting-response ()
+  ":awaiting-response has a glyph of its own in `agent-repl-ws-state-icons'."
+  ;; Act / Assert
+  (should (equal (alist-get :awaiting-response agent-repl-ws-state-icons) "📡")))
+
 (ert-deftest agent-repl-test-ws-state-icon-compacting ()
   ":compacting has a glyph of its own in `agent-repl-ws-state-icons'."
   ;; Act / Assert

@@ -61,6 +61,9 @@ func newResolver(colors vocab.RenderColors, log dlog.Surfaces, opts ...Option) (
 	if err := colors.AssertFooterStatusArms(vocab.FooterStatusArms()); err != nil {
 		return nil, fmt.Errorf("footer resolver refuses to serve an unpainted state: %w", err)
 	}
+	if err := colors.AssertFooterStepArms(vocab.FooterSubstatusArms); err != nil {
+		return nil, fmt.Errorf("footer resolver refuses to serve a step colored by no contract arm: %w", err)
+	}
 	o := options{
 		clock:           SystemClock{},
 		dwell:           DefaultMomentaryDwell,
@@ -731,7 +734,7 @@ func (r *resolver) OnTurnOpened(ws ids.WorkspaceID, turn ids.TurnID) {
 					dlog.Context{"turn_id": string(turn), "saw_activity": s.sawActivity})
 				return
 			}
-			r.applyTurnStarted(ws, s, &TurnStarted{At: r.opts.clock.Now(), Act: ActPrompt})
+			r.applyTurnStarted(ws, s, &TurnStarted{ID: turn, At: r.opts.clock.Now(), Act: ActPrompt})
 		})
 }
 
@@ -796,7 +799,7 @@ func (r *resolver) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, st
 			if startedAt != nil {
 				at = *startedAt
 			}
-			r.applyTurnStarted(ws, s, &TurnStarted{At: at, Act: ActPrompt})
+			r.applyTurnStarted(ws, s, &TurnStarted{ID: turn, At: at, Act: ActPrompt})
 			s.sawActivity = true
 		})
 }
@@ -1158,6 +1161,9 @@ func (r *resolver) OnSessionStarted(ws ids.WorkspaceID, started *conversationv1.
 	r.mutate(ws, "daemon.footer.on_session_started", logsite.Msg("the footer took a session start"),
 		dlog.Context{"vendor_session_id": started.GetVendorSessionId()}, func(s *wsState) {
 			s.sessionStarted = true
+			// A SHIM THAT STATES THE VENDOR'S ANSWER draws a request it has
+			// not answered as waiting; an earlier one never states it.
+			s.responseWaitStated = started.GetContract() >= conversationv1.SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL
 			s.blocked = nil
 			s.rateLimits.Clear()
 			// THE SCHEDULE IS THE SESSION'S: a (re)started one states its own.
@@ -1307,6 +1313,11 @@ func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.Session
 		return "network_resume_outcome", func(s *wsState) {
 			r.logSessionArm(ws, s, "network_resume_outcome")
 			r.observeResumeOutcome(ws, s, u.NetworkResumeOutcome)
+		}
+	case *conversationv1.SessionUpdate_ResponseWait:
+		return "response_wait", func(s *wsState) {
+			r.logSessionArm(ws, s, "response_wait")
+			r.takeResponseWait(ws, s, u.ResponseWait)
 		}
 	case *conversationv1.SessionUpdate_IdentityRotated:
 		return "identity_rotated", func(s *wsState) { r.logSessionArm(ws, s, "identity_rotated") }

@@ -206,6 +206,10 @@ export class SessionPushes {
   // `vendorActivity` is whether the vendor is doing or owes anything, a LEVEL
   // the daemon counts toward freeness: a daemon that attaches while the vendor
   // is busy must not read the session as free until it hears idle.
+  //
+  // `responseWait` is whether the turn's request to the vendor has been
+  // answered, a LEVEL: a daemon that attaches while a request waits must draw
+  // the wait rather than the model thinking.
   private static readonly REPLAYED = [
     "contextUsage",
     "modelChanged",
@@ -219,6 +223,7 @@ export class SessionPushes {
     "vendorErrorRetry",
     "skillsChanged",
     "vendorActivity",
+    "responseWait",
   ];
 
   /**

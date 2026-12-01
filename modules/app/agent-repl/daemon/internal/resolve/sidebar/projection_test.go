@@ -191,9 +191,10 @@ func TestAProjectedRowRecordsNoClaimViolation(t *testing.T) {
 	}
 }
 
-// THE VENDOR-SILENT HYBRID (owner ruling, 2026-11-08): the footer's `working
-// · waiting` step, and only that step, projects onto `vendor_silent`; every
-// other working step keeps the arm it had.
+// THE FOOTER'S `working · waiting` STEP projects by its reason: the silence
+// onto `vendor_silent` (owner ruling, 2026-11-08), an unanswered request onto
+// `awaiting_response` (owner ruling, 2026-11-30); every other working step
+// keeps the arm it had.
 func TestEveryWorkingStepProjectsOntoItsRosterArm(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -201,7 +202,11 @@ func TestEveryWorkingStepProjectsOntoItsRosterArm(t *testing.T) {
 		want    string
 	}{
 		{name: "the vendor silent past the threshold", want: "vendor_silent", working: &frontendv1.FooterStatusWorking{
-			Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{}}}},
+			Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+				Reason: &frontendv1.FooterSubStatusWorkingWaiting_Silent{Silent: &frontendv1.FooterSubStatusWorkingWaitingSilent{}}}}}},
+		{name: "a request the vendor has not answered", want: "awaiting_response", working: &frontendv1.FooterStatusWorking{
+			Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+				Reason: &frontendv1.FooterSubStatusWorkingWaiting_AwaitingResponse{AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{}}}}}},
 		{name: "an inference call the vendor is answering", want: "thinking", working: &frontendv1.FooterStatusWorking{
 			Substatus: &frontendv1.FooterStatusWorking_Thinking{Thinking: &frontendv1.FooterSubStatusWorkingThinking{}}}},
 		{name: "a tool call running", want: "thinking", working: &frontendv1.FooterStatusWorking{
@@ -226,5 +231,30 @@ func TestEveryWorkingStepProjectsOntoItsRosterArm(t *testing.T) {
 				t.Fatalf("arm = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAWaitingStepWithNoReasonProjectsOntoNoArm(t *testing.T) {
+	// Arrange.
+	status := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{
+		Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{}}}}}
+	logs := dlog.NewTestSurfaces()
+
+	// Act.
+	got := sidebar.ProjectArm(status, logs.Global())
+
+	// Assert.
+	if got != "" {
+		t.Fatalf("arm = %q, want none", got)
+	}
+	var found bool
+	for _, rec := range logs.Records() {
+		if rec.Operation == "daemon.sidebar.project_arm" && rec.Level == "error" &&
+			rec.Context["invariant_violation"] == "frontend.v1.FooterSubStatusWorkingWaiting sets exactly one reason" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("records = %+v, want the reasonless wait recorded at error", logs.Records())
 	}
 }

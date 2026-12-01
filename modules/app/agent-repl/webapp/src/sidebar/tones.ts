@@ -187,7 +187,8 @@ const OWN_MERGE_ARMS: ReadonlySet<string> = new Set(["merging", "mergeQueued"]);
  *
  * A one-shot draws its glyph in place of the arm's own mark ONLY while it
  * works (`render-colors.json#one_shot_glyph_arms`, owner ruling 2026-10-13):
- * submitting, thinking or clearing, never compacting, a gate, a merge or any
+ * submitting, awaiting the vendor's answer, thinking or clearing, never
+ * compacting, a gate, a merge or any
  * other arm. The row's name breathes, as the work it stands for does, and
  * the row keeps the arm's tone.
  *
@@ -249,7 +250,10 @@ export function armMotion(arm: RosterStatusCase): MarkMotion {
   switch (arm) {
     // A SILENT VENDOR (`vendorSilent`) still breathes (owner ruling,
     // 2026-11-08): the turn is still trying, though its dot is inked blue.
+    // A request awaiting the vendor's answer (`awaitingResponse`) is a turn
+    // underway too, though grey.
     case "submitting":
+    case "awaitingResponse":
     case "thinking":
     case "vendorSilent":
     case "clearing":

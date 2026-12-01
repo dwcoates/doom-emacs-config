@@ -632,6 +632,7 @@ touched and the agent is not contacted."
 (defvar agent-repl-ws-state-icon-default)
 (defvar agent-repl-status-dot-glyph)
 (defvar agent-repl-status-color-table)
+(defvar agent-repl-status-vendor-wait-arms)
 
 (defun agent-repl--record-last-file-visit ()
   "Cache the visited file as `:last-file' on the current workspace.
@@ -1858,11 +1859,14 @@ else nil (`agent-repl-roster-family-of', `agent-repl--adjacent-drawn')."
   (agent-repl--aunt-walk 1))
 
 (defconst agent-repl--working-states
-  (mapcar #'car (seq-filter (lambda (row) (equal (cdr row) "red"))
-                            agent-repl-status-color-table))
-  "Roster status arms that paint a tab red: a turn is running in the workspace.
-Read off `agent-repl-status-color-table\=' rather than restated, so an arm the
-shared vocabulary paints red joins the working ring by itself.")
+  (append (mapcar #'car (seq-filter (lambda (row) (equal (cdr row) "red"))
+                                    agent-repl-status-color-table))
+          (copy-sequence agent-repl-status-vendor-wait-arms))
+  "Roster status arms of a turn running in the workspace.
+The arms that paint a tab red, read off `agent-repl-status-color-table\='
+rather than restated, so an arm the shared vocabulary paints red joins the
+working ring by itself, and the turn\='s waits on the vendor
+\(`agent-repl-status-vendor-wait-arms\='), which take no color.")
 
 (defconst agent-repl--recently-prompted-seconds 900
   "How long a workspace stays in the working ring after a composer send.")

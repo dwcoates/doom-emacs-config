@@ -521,8 +521,9 @@ message FooterStatusWorking {
   oneof substatus {
     // The prompt is being delivered.
     FooterSubStatusWorkingSubmitting submitting = 1;
-    // An inference call is running and no tool call of the main agent is: the
-    // model is reasoning or writing its response.
+    // An inference call is running, its response has started coming back, and
+    // no tool call of the main agent is: the model is reasoning or writing its
+    // response.
     FooterSubStatusWorkingThinking thinking = 2;
     // A /clear is being applied.
     FooterSubStatusWorkingClearing clearing = 3;
@@ -541,11 +542,11 @@ message FooterStatusWorking {
     FooterSubStatusWorkingFetching fetching = 10;
     // A subagent runs that the main agent waits on.
     FooterSubStatusWorkingDelegating delegating = 11;
-    // An inference call is running and nothing has come back from the vendor
-    // for a while (the daemon's vendor-silence threshold, 45s): no token, no
-    // tool call, no notice from any agent. Where `thinking` would stand, so a
-    // request the API never answered no longer reads as the model thinking
-    // (owner ruling, 2026-10-21). It clears with the vendor's next update.
+    // The turn waits on the vendor API where `thinking` would stand: its
+    // current request has not been answered yet, or the vendor has said
+    // nothing past the daemon's vendor-silence threshold (45s). A request the
+    // API has not answered never reads as the model thinking (owner rulings,
+    // 2026-10-21 and 2026-11-30). The step's `reason` says which wait it is.
     FooterSubStatusWorkingWaiting waiting = 13;
   }
   // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
@@ -601,8 +602,9 @@ message FooterStatusWorkingSalient {
     // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
     // it.
     FooterStatusActivityNotification notification = 6;
-    // NOTHING HAS COME BACK FROM THE VENDOR past the silence threshold: the
-    // line that explains the `waiting` step (FooterSubStatusWorkingWaiting),
+    // THE TURN WAITS ON THE VENDOR, its request unanswered or the vendor
+    // silent past the silence threshold: the line that explains the `waiting`
+    // step (FooterSubStatusWorkingWaiting), whichever its reason,
     // standing EXACTLY while that step does, so the step never stands without
     // it. The salient's `at` is the instant the vendor was last heard from,
     // so the age the client ticks IS the time since the last API response.
@@ -675,7 +677,8 @@ message FooterStatusActivityVendorSilenceLastHeard {
 
 // The prompt is being delivered.
 message FooterSubStatusWorkingSubmitting {}
-// An inference call is running and no tool call of the main agent is.
+// An inference call is running, its response has started coming back, and no
+// tool call of the main agent is.
 message FooterSubStatusWorkingThinking {}
 // A /clear is being applied.
 message FooterSubStatusWorkingClearing {}
@@ -693,8 +696,29 @@ message FooterSubStatusWorkingSearching {}
 message FooterSubStatusWorkingFetching {}
 // A subagent the main agent waits on is running.
 message FooterSubStatusWorkingDelegating {}
-// The waiting-on-the-vendor step.
-message FooterSubStatusWorkingWaiting {}
+// The waiting-on-the-vendor step. Every status indicator draws it grey, as it
+// draws `submitting`: the workspace turns red only once the vendor answers
+// (owner ruling, 2026-11-30).
+message FooterSubStatusWorkingWaiting {
+  // Which wait the step is. Exactly one arm is set. When both hold, the
+  // silence is named: it is the stronger claim that something is wrong.
+  oneof reason {
+    // The turn's current request went to the vendor and its first response
+    // event has not arrived (conversation.v1.SessionResponseWait). It covers
+    // the prompt's request and each later request of the turn, so the step
+    // returns after every round of tool calls until the next response starts.
+    FooterSubStatusWorkingWaitingAwaitingResponse awaiting_response = 1;
+    // The vendor has said nothing past the vendor-silence threshold: no
+    // token, no tool call, no notice from any agent.
+    FooterSubStatusWorkingWaitingSilent silent = 2;
+  }
+}
+
+// The turn's current request has not been answered by the vendor yet.
+message FooterSubStatusWorkingWaitingAwaitingResponse {}
+
+// The vendor has been silent past the vendor-silence threshold.
+message FooterSubStatusWorkingWaitingSilent {}
 
 // A permission gate stands: a tool call waits on the user's consent. When
 // several consent asks are open, the earliest one is named.

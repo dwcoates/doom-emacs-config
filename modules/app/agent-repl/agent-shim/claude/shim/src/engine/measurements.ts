@@ -7,7 +7,9 @@
  * `vendor_first_output` is from a prompt registered with the send ledger,
  * just before it is pushed into the vendor, to the first top-level reply frame
  * the vendor stamps with that prompt's uuid; the shim's own keep-alive sends
- * are not prompts and are not counted. `shim_event_loop_delay` is how late a
+ * are not prompts and are not counted. `vendor_update_gap` is the silence
+ * between two vendor messages while a prompt runs (engine/update-gaps.ts).
+ * `shim_event_loop_delay` is how late a
  * steady timer ran (sampleEventLoop). The heap is read as each frame is built.
  *
  * EVERYTHING IS CUMULATIVE FROM ONE COUNTING INSTANT. A frame states every
@@ -46,6 +48,9 @@ export const MEASUREMENTS_INTERVAL_MS = 15_000;
  * test/engine/measurements.test.ts compares the two.
  */
 export const VENDOR_FIRST_OUTPUT_BUCKETS: readonly number[] = [0.5, 1, 2, 3, 5, 8, 13, 21, 34, 60];
+
+/** `vendor_update_gap`'s histogram bounds, in seconds, as the vocabulary states them. */
+export const UPDATE_GAP_BUCKETS: readonly number[] = [0.1, 0.25, 0.5, 1, 2, 3, 5, 8, 13, 21, 34, 45, 60, 90, 120];
 
 /** `shim_event_loop_delay`'s histogram bounds, in seconds, as the vocabulary states them. */
 export const EVENT_LOOP_DELAY_BUCKETS: readonly number[] = [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5];
@@ -126,6 +131,7 @@ export class Measurements {
   readonly countedSinceMs: number;
   private readonly firstOutput = new CumulativeHistogram(shimv1.ShimLatencyKind.FIRST_OUTPUT, VENDOR_FIRST_OUTPUT_BUCKETS);
   private readonly eventLoopDelay = new CumulativeHistogram(shimv1.ShimLatencyKind.EVENT_LOOP_DELAY, EVENT_LOOP_DELAY_BUCKETS);
+  private readonly updateGap = new CumulativeHistogram(shimv1.ShimLatencyKind.UPDATE_GAP, UPDATE_GAP_BUCKETS);
   private changes = 0;
   /** Every vendor call this session made, by what it was. */
   readonly vendorSpend = new VendorSpendLedger();
@@ -153,6 +159,12 @@ export class Measurements {
     this.changes += 1;
   }
 
+  /** One silence between two vendor SDK messages of a running prompt, in seconds, on a monotonic clock. */
+  observeUpdateGap(seconds: number): void {
+    this.updateGap.observe(seconds, "a vendor update gap");
+    this.changes += 1;
+  }
+
   /** One event-loop delay sample, in seconds, measured on a monotonic clock. */
   observeEventLoopDelay(seconds: number): void {
     this.eventLoopDelay.observe(seconds, "an event-loop delay");
@@ -161,7 +173,7 @@ export class Measurements {
 
   /** Every figure as the session stream's measurements arm states it, the heap read now. */
   snapshot(): shimv1.ShimMeasurements {
-    const latencies = [this.firstOutput.snapshot(), this.eventLoopDelay.snapshot()].filter(
+    const latencies = [this.firstOutput.snapshot(), this.updateGap.snapshot(), this.eventLoopDelay.snapshot()].filter(
       (h): h is shimv1.ShimLatencyHistogram => h !== undefined,
     );
     const heap = this.readHeap();

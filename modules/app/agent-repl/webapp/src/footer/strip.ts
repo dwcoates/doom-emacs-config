@@ -295,7 +295,7 @@ export function drawFooterStatusWord(
   held = false,
 ): HTMLElement {
   const cell = document.createElement("div");
-  cell.className = `pfooter-cell pfooter-phase footer-status arm-${armCase} ${statusArmClass(armCase)}`;
+  cell.className = `pfooter-cell pfooter-phase footer-status arm-${armCase} ${statusArmClass(armCase, step?.case)}`;
   cell.setAttribute("data-arm", armCase);
   if (step !== undefined) cell.setAttribute("data-substatus", step.case);
   if (held) cell.setAttribute("data-held", "");

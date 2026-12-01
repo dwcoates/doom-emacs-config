@@ -218,6 +218,8 @@ import {
   type RecordTurn,
   type RewindObligation,
 } from "./keepalive.js";
+import { UpdateGaps } from "./update-gaps.js";
+import { ResponseWait } from "./response-wait.js";
 import { SendLedger, type AbsorbedTurn, type Send, type SendVerdict, type VendorTurn } from "./sends.js";
 import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
 import {
@@ -852,6 +854,28 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * that uuid, once, in {@link onSdkMessage}. Arrival order attributes nothing.
    */
   const sends = new SendLedger((_send, seconds) => measurements.observeFirstOutput(seconds));
+  /** THE SILENCE BETWEEN VENDOR MESSAGES while a prompt runs (engine/update-gaps.ts). */
+  const updateGaps = new UpdateGaps((seconds) => measurements.observeUpdateGap(seconds), () => performance.now());
+  /**
+   * WHETHER THE VENDOR'S SERVERS HAVE ANSWERED THE TURN'S CURRENT REQUEST
+   * (engine/response-wait.ts), pushed as the `response_wait` level.
+   */
+  const responseWait = new ResponseWait((turn, awaiting) => {
+    LOGGER.debug({ turn_id: turn, awaiting }, "the turn's request to the vendor changed its wait; the level was pushed");
+    pushes.push(
+      create(conversationv1.SessionUpdateSchema, {
+        update: {
+          case: "responseWait",
+          value: create(conversationv1.SessionResponseWaitSchema, {
+            turn: create(conversationv1.TurnIdSchema, { value: turn }),
+            state: awaiting
+              ? { case: "awaiting", value: create(conversationv1.SessionResponseWaitAwaitingSchema, {}) }
+              : { case: "answered", value: create(conversationv1.SessionResponseWaitAnsweredSchema, {}) },
+          }),
+        },
+      }),
+    );
+  });
   /**
    * EVERY UUID THE SHIM SENT UNDER (engine/replays.ts): the vendor echoes each
    * send under `--replay-user-messages`, and an echo of one of these is
@@ -1425,7 +1449,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       permissionMode = mode;
       pushPermissionMode();
     },
-    onAskOpened: () => withdrawJoinsForAsk(),
+    onAskOpened: () => {
+      updateGaps.askOpened();
+      withdrawJoinsForAsk();
+    },
     unattended: () => open?.unattended === true,
     remoteControl: () => remoteControl.enabled,
   });
@@ -2637,6 +2664,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // writes it into every row (the writer stores nothing tagged), and the push
       // plane drops every tagged session fact.
       const attribution = keepaliveScope.attribute(message, verdict);
+      if (!attribution.keepalive) updateGaps.heard();
       // A TURN THE VENDOR ABSORBED ENDS BEFORE THE SEND THAT ABSORBED IT GOES ON,
       // so its terminal is its last row and the send's rows follow it.
       // Awaited ONLY when there is something to conclude or adopt, so an
@@ -2648,6 +2676,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // A PROMPT TYPED ON claude.ai THAT WAITED FOR ITS TURN joins the turn this
       // frame names, when no adoption took it.
       if (remotePromptsWaiting.length > 0 && !attribution.keepalive) foldWaitingRemotePrompts(verdict.turn);
+      // AFTER THE ADOPTION, so a response that opens a vendor turn is that
+      // turn's answer.
+      if (!attribution.keepalive) {
+        const served = servedOpenTurn();
+        if (served !== undefined) responseWait.heard(served.id.value, message);
+      }
       // AFTER the adoption: the adopting message's own instant is the new
       // turn's, so it must not lift the bound its prompt is placed at.
       noteMainRecordInstant(message);
@@ -2719,6 +2753,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // open real turn (see engine/keepalive.ts).
       noteConversationRecord(message, recordTurn(attribution, verdict.turn));
       if (output.turnEnded === undefined) return;
+      if (!attribution.keepalive) {
+        updateGaps.turnEnded();
+        responseWait.turnEnded();
+      }
       // THE TURN IS THE UNIT OF RECOVERY. A defective turn is degraded for its
       // WHOLE length: the messages that follow the refused one are the same
       // turn's own remainder, and recovering on the next of them closed the
@@ -4566,6 +4604,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    */
   function pushSend(queue: PromptQueue, content: SaidContent, send: Send, join = false, peer?: PeerDeclaration): void {
     sends.sent(send);
+    if (!send.keepalive) updateGaps.promptSent();
+    // A JOIN rides the running turn's next request, so it starts no wait.
+    if (!send.keepalive && !join) responseWait.promptSent(send.turnId);
     try {
       queue.push(userMessage(content, send.uuid, peer));
     } catch (err) {
@@ -6245,7 +6286,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       liveWork,
       vendorActivity: vendorActivity(),
       mainAgent: identity.agentId,
-      contract: conversationv1.SessionContract.VENDOR_ACTIVITY_LEVEL,
+      contract: conversationv1.SessionContract.RESPONSE_WAIT_LEVEL,
     });
     // KEPT SO A LATER WATCH CAN BE TOLD. A daemon that adopts an already-started
     // shim (crash boot, handover) was not there for this announcement, and the
@@ -8092,7 +8133,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       openAsks: gate.openAsks(),
       vendorActivity: vendorActivity(),
       mainAgent: identity.agentId,
-      contract: conversationv1.SessionContract.VENDOR_ACTIVITY_LEVEL,
+      contract: conversationv1.SessionContract.RESPONSE_WAIT_LEVEL,
     });
   }
 

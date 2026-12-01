@@ -43,6 +43,7 @@ var (
 	navigationBuckets = []float64{0.016, 0.033, 0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5}
 	pageBootBuckets   = []float64{0.05, 0.1, 0.2, 0.3, 0.5, 1, 2, 5, 10, 30}
 	vendorBuckets     = []float64{0.5, 1, 2, 3, 5, 8, 13, 21, 34, 60}
+	updateGapBuckets  = []float64{0.1, 0.25, 0.5, 1, 2, 3, 5, 8, 13, 21, 34, 45, 60, 90, 120}
 	eventLoopBuckets  = []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5}
 	// stallBuckets bound the waits a person sits through: a stalled loop, a
 	// blank page, a reload the editor runs nothing else during.
@@ -86,6 +87,7 @@ var DaemonKinds = map[string]LatencyKind{
 // ShimKinds are the latencies the shim measures.
 var ShimKinds = map[shimv1.ShimLatencyKind]LatencyKind{
 	shimv1.ShimLatencyKind_SHIM_LATENCY_KIND_FIRST_OUTPUT:     {Name: "vendor_first_output", Buckets: vendorBuckets},
+	shimv1.ShimLatencyKind_SHIM_LATENCY_KIND_UPDATE_GAP:       {Name: "vendor_update_gap", Buckets: updateGapBuckets},
 	shimv1.ShimLatencyKind_SHIM_LATENCY_KIND_EVENT_LOOP_DELAY: {Name: "shim_event_loop_delay", Buckets: eventLoopBuckets},
 }
 

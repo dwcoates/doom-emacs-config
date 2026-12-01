@@ -123,6 +123,13 @@ enum ShimLatencyKind {
   // loop delays every frame the shim sends and every call it answers, so a
   // shim that feels stuck shows here first.
   SHIM_LATENCY_KIND_EVENT_LOOP_DELAY = 2;
+  // The gap between two consecutive messages the vendor SDK sent while a
+  // prompt of the shim's was running: from the prompt handed to the vendor,
+  // or from the previous message, to the next one. A gap an open ask spans
+  // is not counted, since the vendor waits on the user then. Its quantiles
+  // are how long the SDK is ordinarily silent, which is what the footer's
+  // `waiting` threshold must exceed.
+  SHIM_LATENCY_KIND_UPDATE_GAP = 3;
 }
 
 // One latency kind's distribution since the counting instant, in the shape of

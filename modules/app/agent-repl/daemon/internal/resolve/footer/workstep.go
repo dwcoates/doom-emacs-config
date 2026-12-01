@@ -291,11 +291,12 @@ func (r *resolver) leaveTurn(s *wsState, unit string) {
 	delete(s.motion.open, unit)
 }
 
-// workingStep resolves the working status's step once the turn has said
-// anything: the latest running tool call's step, else thinking, or waiting
-// once the vendor has been SILENT past the threshold (owner ruling,
-// 2026-10-21): a request the API never answered is not the model thinking.
-func workingStep(s *wsState, silent bool) *frontendv1.FooterStatusWorking {
+// workingStep resolves the working status's step once the shim has taken the
+// turn: the latest running tool call's step, else thinking, or waiting while
+// the turn waits on the vendor (WAIT): its request unanswered, or the vendor
+// silent past the threshold (owner rulings, 2026-10-21 and 2026-11-30). A
+// request the API has not answered is not the model thinking.
+func workingStep(s *wsState, wait vendorWait) *frontendv1.FooterStatusWorking {
 	arm := &frontendv1.FooterStatusWorking{}
 	switch s.motion.step() {
 	case stepExecuting:
@@ -311,8 +312,8 @@ func workingStep(s *wsState, silent bool) *frontendv1.FooterStatusWorking {
 	case stepDelegating:
 		arm.Substatus = &frontendv1.FooterStatusWorking_Delegating{Delegating: &frontendv1.FooterSubStatusWorkingDelegating{}}
 	default:
-		if silent {
-			arm.Substatus = &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{}}
+		if step := waitingStep(wait); step != nil {
+			arm.Substatus = &frontendv1.FooterStatusWorking_Waiting{Waiting: step}
 			break
 		}
 		arm.Substatus = &frontendv1.FooterStatusWorking_Thinking{Thinking: &frontendv1.FooterSubStatusWorkingThinking{}}

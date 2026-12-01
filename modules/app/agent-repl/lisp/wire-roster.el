@@ -738,10 +738,18 @@ repeated field: absent (protojson omits an empty list) decodes to nil."
   "Decode VALUE as the empty `RosterRowStatusThinking'."
   (agent-repl-wire--decode-empty "RosterRowStatusThinking" value))
 
+(defun agent-repl-wire-decode-roster-row-status-awaiting-response (value)
+  "Decode VALUE as the empty `RosterRowStatusAwaitingResponse'.
+A turn runs and its current request to the vendor API has not been
+answered yet: the footer's `working · waiting' step with its
+`awaiting_response' reason."
+  (agent-repl-wire--decode-empty "RosterRowStatusAwaitingResponse" value))
+
 (defun agent-repl-wire-decode-roster-row-status-vendor-silent (value)
   "Decode VALUE as the empty `RosterRowStatusVendorSilent'.
 A turn runs but the vendor has been silent past the daemon's
-vendor-silence threshold: the footer's `working · waiting' step."
+vendor-silence threshold: the footer's `working · waiting' step with
+its `silent' reason."
   (agent-repl-wire--decode-empty "RosterRowStatusVendorSilent" value))
 
 (defun agent-repl-wire-decode-roster-row-status-clearing (value)
@@ -878,6 +886,8 @@ The session is parked on its cold gate's answer."
 (defconst agent-repl-wire-roster-row-status-arms
   '((submitting :submitting agent-repl-wire-decode-roster-row-status-submitting)
     (thinking :thinking agent-repl-wire-decode-roster-row-status-thinking)
+    (awaitingResponse :awaiting-response
+                      agent-repl-wire-decode-roster-row-status-awaiting-response)
     (vendorSilent :vendor-silent
                   agent-repl-wire-decode-roster-row-status-vendor-silent)
     (clearing :clearing agent-repl-wire-decode-roster-row-status-clearing)

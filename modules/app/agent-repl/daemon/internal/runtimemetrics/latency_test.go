@@ -508,3 +508,36 @@ func TestTheSurfaceAnswersTheRootItWasOpenedUnder(t *testing.T) {
 		t.Fatalf("Root() = %q and off %q, want %q and empty", s.Root(), off.Root(), root)
 	}
 }
+
+func TestAShimsUpdateGapHistogramFoldsUnderItsOwnLatencyName(t *testing.T) {
+	// Arrange
+	s, log := openSurface(t)
+	h := &shimv1.ShimLatencyHistogram{Kind: shimv1.ShimLatencyKind_SHIM_LATENCY_KIND_UPDATE_GAP, Count: 3, SumSeconds: 7.5}
+	for _, b := range updateGapBuckets {
+		var n uint64
+		switch {
+		case b >= 5:
+			n = 3
+		case b >= 0.5:
+			n = 2
+		}
+		h.Buckets = append(h.Buckets, &shimv1.ShimLatencyBucket{UpperBoundSeconds: b, CumulativeCount: n})
+	}
+
+	// Act
+	s.FoldShimMeasurements("ws1", &shimv1.ShimMeasurements{CountedSinceUnixMs: 100, Latencies: []*shimv1.ShimLatencyHistogram{h}})
+	body := scrape(t, s)
+
+	// Assert
+	mustContain(t, body,
+		`agentrepl_latency_seconds_count{latency="vendor_update_gap",workspace="ws1"} 3`,
+		`agentrepl_latency_seconds_sum{latency="vendor_update_gap",workspace="ws1"} 7.5`,
+		`agentrepl_latency_seconds_bucket{latency="vendor_update_gap",workspace="ws1",le="45"} 3`,
+		`agentrepl_latency_seconds_bucket{latency="vendor_update_gap",workspace="ws1",le="0.5"} 2`,
+	)
+	for _, r := range log.Records() {
+		if r.Level == "error" {
+			t.Fatalf("a valid update-gap frame logged an error: %+v", r)
+		}
+	}
+}

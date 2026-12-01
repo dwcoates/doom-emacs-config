@@ -348,6 +348,10 @@ const (
 // the shim's streams states it — the first frame of a turn is an activity, by
 // which time `submitting` is already over — so the footer is told directly.
 type TurnStarted struct {
+	// ID is the turn's own id, which the shim's statement of whether the
+	// vendor has answered the turn's request names (responseWaitLevel). Every
+	// production turn carries it.
+	ID ids.TurnID
 	// At is when the turn was accepted; the strip's clock ticks from it.
 	At time.Time
 	// Act is what the turn carries.

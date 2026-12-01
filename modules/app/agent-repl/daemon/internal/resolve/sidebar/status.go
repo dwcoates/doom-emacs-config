@@ -172,11 +172,24 @@ func projectArm(status *frontendv1.FooterStatus, log dlog.Logger) string {
 			return "clearing"
 		case arm.Working.GetCompacting() != nil:
 			return "compacting"
-		case arm.Working.GetWaiting() != nil:
+		case arm.Working.GetWaiting().GetSilent() != nil:
 			// THE VENDOR HAS GONE SILENT (owner ruling, 2026-11-08): the
 			// footer's own vendor-silence decision, so the row needs no
 			// timer of its own.
 			return "vendor_silent"
+		case arm.Working.GetWaiting().GetAwaitingResponse() != nil:
+			// THE VENDOR HAS NOT ANSWERED THE TURN'S REQUEST (owner ruling,
+			// 2026-11-30): the footer's own reading of the shim's level.
+			return "awaiting_response"
+		case arm.Working.GetWaiting() != nil:
+			// A WAIT WITH NO REASON names no roster arm: the broken
+			// projection is reported by statusArm.
+			log.Error("daemon.sidebar.project_arm", "the footer drew a waiting step with no reason",
+				dlog.Context{
+					"invariant_violation": "frontend.v1.FooterSubStatusWorkingWaiting sets exactly one reason",
+					"remediation":         "set the reason in footer.waitingStep",
+				})
+			return ""
 		default:
 			return "thinking"
 		}
@@ -496,6 +509,9 @@ func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
 	case "vendor_silent":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"vendor_silent\"", dlog.Context{"function": "status", "branch": "case \"vendor_silent\""})
 		row.Status = &frontendv1.RosterRow_VendorSilent{VendorSilent: &frontendv1.RosterRowStatusVendorSilent{}}
+	case "awaiting_response":
+		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"awaiting_response\"", dlog.Context{"function": "status", "branch": "case \"awaiting_response\""})
+		row.Status = &frontendv1.RosterRow_AwaitingResponse{AwaitingResponse: &frontendv1.RosterRowStatusAwaitingResponse{}}
 	case "waiting":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"waiting\"", dlog.Context{"function": "status", "branch": "case \"waiting\""})
 		row.Status = &frontendv1.RosterRow_Waiting{Waiting: &frontendv1.RosterRowStatusWaiting{}}
