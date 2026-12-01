@@ -181,6 +181,62 @@ func TestRefreshUndoesAnEarlierBuildsLidDim(t *testing.T) {
 	}
 }
 
+func TestUndoingAnEarlierBuildsLidDimAbandonedByItsCaller(t *testing.T) {
+	const msgAbandoned = "undoing an earlier build's lid dim was abandoned by its caller at its {step}; nothing is recorded"
+	steps := []struct {
+		step   string
+		script func(h *harness)
+	}{
+		{step: "read", script: func(h *harness) { h.dims.getErr = context.Canceled }},
+		{step: "set", script: func(h *harness) { h.r.on(argBrightness("0.6"), answer{err: context.Canceled}) }},
+		{step: "clear", script: func(h *harness) {
+			h.r.on(argBrightness("0.6"), answer{})
+			h.dims.clearErr = context.Canceled
+		}},
+	}
+	asserts := []struct {
+		name   string
+		assert func(t *testing.T, h *harness, step string)
+	}{
+		{name: "records no ERROR", assert: func(t *testing.T, h *harness, _ string) {
+			if errs := h.records(dlog.LevelError, opDisplay); len(errs) != 0 {
+				t.Fatalf("ERROR records = %+v, want none", errs)
+			}
+		}},
+		{name: "records one abandonment naming its step and the context's end", assert: func(t *testing.T, h *harness, step string) {
+			var got []dlog.Record
+			for _, r := range h.records(dlog.LevelInfo, opDisplay) {
+				if r.Template == msgAbandoned {
+					got = append(got, r)
+				}
+			}
+			if len(got) != 1 || got[0].Context["step"] != step || got[0].Context["cause"] != context.Canceled.Error() {
+				t.Fatalf("INFO records = %+v, want one abandonment at its %s", h.records(dlog.LevelInfo, opDisplay), step)
+			}
+		}},
+	}
+	for _, st := range steps {
+		for _, a := range asserts {
+			t.Run(st.step+" "+a.name, func(t *testing.T) {
+				// Arrange: the boot's context has ended, the daemon standing
+				// down while it undoes the dim.
+				h := newHarness(t).standing(pmsetOff, summary(true, "Home"))
+				h.dims.level = ptr(0.6)
+				h.exists[tools.Brightness] = true
+				st.script(h)
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+
+				// Act
+				h.c.Refresh(ctx)
+
+				// Assert
+				a.assert(t, h, st.step)
+			})
+		}
+	}
+}
+
 func ptr(f float64) *float64 { return &f }
 
 func TestADisplayStepItsCallerAbandonedIsRecordedAsAbandoned(t *testing.T) {

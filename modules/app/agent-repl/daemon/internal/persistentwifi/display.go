@@ -115,10 +115,14 @@ func (c *Controller) wakeDisplayLocked(ctx context.Context, trigger string) *per
 // restoreLegacyDimLocked undoes a lid dim an earlier build left in force:
 // the display is set back to the kept level and the level is forgotten. A
 // level that cannot be read, set or cleared is recorded at ERROR and kept, so
-// the next boot tries again. Caller holds mu.
+// the next boot tries again; one whose step its caller abandoned is recorded
+// at INFO (legacyDimAbandoned) and kept the same way. Caller holds mu.
 func (c *Controller) restoreLegacyDimLocked(ctx context.Context) {
 	level, ok, err := c.legacy.LidDimLevel(ctx)
 	if err != nil {
+		if c.legacyDimAbandoned(ctx, "read") {
+			return
+		}
 		c.log.Error(opDisplay, "a lid dim an earlier build kept could not be read; the display is left as it is", dlog.Context{"cause": err.Error()})
 		return
 	}
@@ -131,16 +135,37 @@ func (c *Controller) restoreLegacyDimLocked(ctx context.Context) {
 		c.log.Error(opDisplay, "a lid dim an earlier build left in force cannot be undone: the brightness tool is not installed; set the brightness by hand", fields)
 		return
 	} else if err != nil {
+		if c.legacyDimAbandoned(ctx, "set") {
+			return
+		}
 		fields["cause"] = err.Error()
 		c.log.Error(opDisplay, "a lid dim an earlier build left in force could not be undone; it is tried again at the next boot", fields)
 		return
 	}
 	if err := c.legacy.ClearLidDimLevel(ctx); err != nil {
+		if c.legacyDimAbandoned(ctx, "clear") {
+			return
+		}
 		fields["cause"] = err.Error()
 		c.log.Error(opDisplay, "the display was set back from an earlier build's lid dim, but the kept level could not be cleared", fields)
 		return
 	}
 	c.log.Info(opDisplay, "a lid dim an earlier build left in force was undone; the display sleeps for a closed lid from now on", fields)
+}
+
+// legacyDimAbandoned reports whether ctx ended, which makes the failed STEP
+// of undoing an earlier build's lid dim one its caller abandoned (the daemon
+// standing down mid-boot): it says nothing about whether the dim can be
+// undone, so it is recorded at INFO with nothing kept, and the dim stays for
+// the next boot.
+func (c *Controller) legacyDimAbandoned(ctx context.Context, step string) bool {
+	ctxErr := ctx.Err()
+	if ctxErr == nil {
+		return false
+	}
+	c.log.Info(opDisplay, "undoing an earlier build's lid dim was abandoned by its caller at its {step}; nothing is recorded",
+		dlog.Context{"step": step, "cause": ctxErr.Error()})
+	return true
 }
 
 func displayFailed(detail string) *persistentwifiv1.UpdatePersistentWifiModeDisplay {
