@@ -1,8 +1,8 @@
-// Package usersetuptest is the test double of the Configuration Monitor's
+// Package unconfiguredtest is the test double of the Configuration Monitor's
 // reporting side: a Recorder records every unconfigured feature reported to
-// it, whether through a workspace's Gaps (usersetup.Monitor) or directly
+// it, whether through a workspace's Gaps (unconfigured.Monitor) or directly
 // (Report), so every package's tests read the reports the same way.
-package usersetuptest
+package unconfiguredtest
 
 import (
 	"sync"
@@ -10,7 +10,8 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/ids"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/protoarm"
+	"agent-repld/internal/unconfigured"
 )
 
 // Reported is one unconfigured feature reported for a workspace.
@@ -25,10 +26,10 @@ type Recorder struct {
 	reported []Reported
 }
 
-var _ usersetup.Monitor = (*Recorder)(nil)
+var _ unconfigured.Monitor = (*Recorder)(nil)
 
 // For answers the Gaps whose reports are recorded for WS.
-func (r *Recorder) For(ws ids.WorkspaceID) usersetup.Gaps { return gaps{r: r, ws: ws} }
+func (r *Recorder) For(ws ids.WorkspaceID) unconfigured.Gaps { return gaps{r: r, ws: ws} }
 
 // Report records FEATURE for WS, as the monitor's own Report takes it.
 func (r *Recorder) Report(ws ids.WorkspaceID, feature *agentreplv1.UnconfiguredFeature) {
@@ -57,12 +58,8 @@ func (r *Recorder) Of(ws ids.WorkspaceID) []*agentreplv1.UnconfiguredFeature {
 
 // Arm answers the name of FEATURE's set arm ("slack_team"), empty for none.
 func Arm(feature *agentreplv1.UnconfiguredFeature) string {
-	m := feature.ProtoReflect()
-	field := m.WhichOneof(m.Descriptor().Oneofs().ByName("feature"))
-	if field == nil {
-		return ""
-	}
-	return string(field.Name())
+	name, _ := protoarm.Name(feature.ProtoReflect(), "feature")
+	return string(name)
 }
 
 // gaps is For's answer.

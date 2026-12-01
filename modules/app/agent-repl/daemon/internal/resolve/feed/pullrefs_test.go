@@ -10,7 +10,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/prose"
 	"agent-repld/internal/pullrefs"
-	"agent-repld/internal/usersetup/usersetuptest"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -604,7 +604,7 @@ func TestAnUnownedWorkspacesReferenceReportsTheMissingOwner(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			h := newHarness(t)
-			config := &usersetuptest.Recorder{}
+			config := &unconfiguredtest.Recorder{}
 			h.resolver.deps.Configuration = config
 			tc.bind(h)
 

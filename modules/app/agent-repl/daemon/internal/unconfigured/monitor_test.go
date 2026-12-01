@@ -1,4 +1,4 @@
-package usersetup_test
+package unconfigured_test
 
 import (
 	"io/fs"
@@ -9,12 +9,12 @@ import (
 	"testing"
 )
 
-// handRolledMonitor is an interface spelling usersetup.Monitor's one method
+// handRolledMonitor is an interface spelling unconfigured.Monitor's one method
 // in a package of its own.
-var handRolledMonitor = regexp.MustCompile(`interface\s*\{\s*For\(\w+ ids\.WorkspaceID\) usersetup\.Gaps\s*\}`)
+var handRolledMonitor = regexp.MustCompile(`interface\s*\{\s*For\(\w+ ids\.WorkspaceID\) unconfigured\.Gaps\s*\}`)
 
 // TestNoPackageRedeclaresTheMonitor pins that every consumer of the
-// Configuration Monitor's per-workspace Gaps names usersetup.Monitor, so a
+// Configuration Monitor's per-workspace Gaps names unconfigured.Monitor, so a
 // second spelling of it cannot drift apart from the first.
 func TestNoPackageRedeclaresTheMonitor(t *testing.T) {
 	// Arrange
@@ -41,6 +41,6 @@ func TestNoPackageRedeclaresTheMonitor(t *testing.T) {
 		t.Fatalf("walking the daemon's packages: %v", err)
 	}
 	if len(found) != 0 {
-		t.Fatalf("packages redeclare usersetup.Monitor: %v", found)
+		t.Fatalf("packages redeclare unconfigured.Monitor: %v", found)
 	}
 }

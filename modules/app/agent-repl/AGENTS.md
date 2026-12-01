@@ -2115,7 +2115,7 @@ who wrote it, and no person's value is a default.
   - A missing or unmatched value fails loudly and points at that section. In the daemon, build the error with `usersetup.Errorf`.
 - A per-user value or permission whose absence leaves a feature undone is watched by the Configuration Monitor (`daemon/internal/configmonitor`).
   - It gets an `agentrepl.v1.UnconfiguredFeature` arm and its words in `configmonitor.Describe`.
-  - The site that meets it unconfigured while serving a workspace reports it, in addition to its own outcome: a daemon site through the `usersetup.Gaps` its caller hands it, any other system through `agentrepl.v1.ReportUnconfiguredFeature`.
+  - The site that meets it unconfigured while serving a workspace reports it, in addition to its own outcome: a daemon site through the `unconfigured.Gaps` its caller hands it (`daemon/internal/unconfigured`, which no service imports), any other system through `agentrepl.v1.ReportUnconfiguredFeature`.
   - It gets a row in the user guide's Configuration Monitor table, in the same change.
   - A value whose default is complete is not watched: leaving it unset is a choice.
 - Home paths are never written into code or tests.

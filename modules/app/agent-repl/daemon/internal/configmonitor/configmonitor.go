@@ -38,6 +38,7 @@ import (
 	"agent-repld/internal/merge"
 	"agent-repld/internal/noticeloop"
 	"agent-repld/internal/prompthandler"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/usersetup"
 	"agent-repld/internal/wsm"
 )
@@ -146,10 +147,10 @@ func (m *Monitor) forget(key reportKey) {
 	m.mu.Unlock()
 }
 
-var _ usersetup.Monitor = (*Monitor)(nil)
+var _ unconfigured.Monitor = (*Monitor)(nil)
 
 // For answers the Gaps a site serving workspace WS reports through.
-func (m *Monitor) For(ws ids.WorkspaceID) usersetup.Gaps {
+func (m *Monitor) For(ws ids.WorkspaceID) unconfigured.Gaps {
 	return gaps{m: m, ws: ws}
 }
 
@@ -159,7 +160,7 @@ type gaps struct {
 	ws ids.WorkspaceID
 }
 
-// Unconfigured implements usersetup.Gaps.
+// Unconfigured implements unconfigured.Gaps.
 func (g gaps) Unconfigured(feature *agentreplv1.UnconfiguredFeature) { g.m.Report(g.ws, feature) }
 
 // Run delivers every reported meeting until ctx ends, then every one still

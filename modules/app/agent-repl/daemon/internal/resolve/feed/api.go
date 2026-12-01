@@ -27,7 +27,7 @@ import (
 	"agent-repld/internal/pullrefs"
 	"agent-repld/internal/resolve/holds"
 	"agent-repld/internal/sessionwatcher"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/wsm"
 )
@@ -612,7 +612,7 @@ type Deps struct {
 	// gap through the workspace's Gaps when it holds a reference only an
 	// owner would link. nil reports nothing, which is what a test that is not
 	// about configuration wants.
-	Configuration usersetup.Monitor
+	Configuration unconfigured.Monitor
 	// SlackChannels answers the user's Slack channels by name
 	// (slackchannels.Directory), which a `#<channel-name>` of a workspace's
 	// text links to on SlackSubdomain (linkChannels). nil links no channel,

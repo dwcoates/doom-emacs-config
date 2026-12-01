@@ -41,7 +41,7 @@ import (
 	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/sessionwatcher"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/wsm"
 )
 
@@ -999,7 +999,7 @@ type Deps struct {
 	// Configuration is the Configuration Monitor: a verb serving a workspace
 	// reports every unconfigured feature it meets through the workspace's
 	// Gaps (configmonitor.Monitor.For). Required.
-	Configuration usersetup.Monitor
+	Configuration unconfigured.Monitor
 	// Lifecycle reads a repository's `.agent-repl/lifecycle.yaml` at every
 	// create, for its creation stage. nil means the real filesystem
 	// (lifecycleconfig.OnDisk).

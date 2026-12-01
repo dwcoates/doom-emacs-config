@@ -12,6 +12,7 @@ import (
 
 	"agent-repld/internal/childproc"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/usersetup"
 )
 
@@ -29,7 +30,7 @@ type opener struct {
 	slackTeams     SlackTeams
 	// gaps is the caller's (Open): every unconfigured feature one open meets
 	// is reported to it.
-	gaps         usersetup.Gaps
+	gaps         unconfigured.Gaps
 	slackOpenBin string
 	launchWindow time.Duration
 	log          dlog.Logger
@@ -121,7 +122,7 @@ func ActivateArgv(app string) []string {
 
 // Open implements Opener: the open runs on a copy of the opener whose every
 // record goes through LOG, the caller's.
-func (o *opener) Open(ctx context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error {
+func (o *opener) Open(ctx context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, accountEmail string) error {
 	call := *o
 	call.log = log
 	call.gaps = gaps

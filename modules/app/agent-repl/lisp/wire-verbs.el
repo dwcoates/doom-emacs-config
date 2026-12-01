@@ -5402,8 +5402,9 @@ REQUEST is (:workspace REF :feature FEATURE), FEATURE being
                                    #'agent-repl-wire-encode-unconfigured-multi-repo-root))))))))
 
 (defun agent-repl-wire-decode-report-unconfigured-feature-error (json)
-  "Decode ReportUnconfiguredFeatureError from JSON into (:cause (:arm ARM :value V)).
-Its arms are the four handover arms."
+  "Decode ReportUnconfiguredFeatureError from JSON.
+The answer is (:cause (:arm ARM :value V)); its arms are the four
+handover arms."
   (let ((message "ReportUnconfiguredFeatureError"))
     (agent-repl-wire-verbs--check-keys
      message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted))

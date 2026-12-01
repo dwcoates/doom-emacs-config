@@ -9,7 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/usersetup/usersetuptest"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 )
 
 // fakeBackend records each posted banner and its target, reports the banner
@@ -153,7 +153,7 @@ func newNotifierFixture(t *testing.T, workspaces Workspaces) notifierFixture {
 	t.Helper()
 	log := dlog.NewTestLogger()
 	f := notifierFixture{focus: NewFocus(log), backend: &fakeBackend{}, chime: &fakeChime{}, clicks: &fakeClicks{}, log: log}
-	f.notifier = New(Deps{Focus: f.focus, Backend: f.backend, Chime: f.chime, Speech: quietSpeech(), Clicks: f.clicks, Workspaces: workspaces, Configuration: &usersetuptest.Recorder{}, Log: log})
+	f.notifier = New(Deps{Focus: f.focus, Backend: f.backend, Chime: f.chime, Speech: quietSpeech(), Clicks: f.clicks, Workspaces: workspaces, Configuration: &unconfiguredtest.Recorder{}, Log: log})
 	return f
 }
 
@@ -407,7 +407,7 @@ func TestNotifierRecordsAMissingProgram(t *testing.T) {
 	log := dlog.NewTestLogger()
 	n := New(Deps{
 		Focus: NewFocus(log), BackendErr: errors.New("alerter is not installed"), Chime: &fakeChime{}, Speech: quietSpeech(),
-		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &usersetuptest.Recorder{}, Log: log,
+		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &unconfiguredtest.Recorder{}, Log: log,
 	})
 
 	// Act
@@ -531,7 +531,7 @@ func TestNotifierRingsNothingForABannerNotMade(t *testing.T) {
 			focus := NewFocus(log)
 			focus.Attach(tc.focused)
 			chime := &fakeChime{}
-			config := &usersetuptest.Recorder{}
+			config := &unconfiguredtest.Recorder{}
 			deps := Deps{Focus: focus, Chime: chime, Speech: quietSpeech(), Clicks: &fakeClicks{}, Workspaces: tc.workspaces, Configuration: config, Log: log}
 			if tc.noProgram {
 				deps.BackendErr = errors.New("notify-send is not installed")
@@ -565,7 +565,7 @@ func TestNotifierRingsNothingForABannerNotMade(t *testing.T) {
 				if g.WS != "ws1" {
 					t.Fatalf("a gap was reported for %q, want the banner's workspace", g.WS)
 				}
-				gaps = append(gaps, usersetuptest.Arm(g.Feature))
+				gaps = append(gaps, unconfiguredtest.Arm(g.Feature))
 			}
 			if want := tc.wantGap; (want == "" && len(gaps) != 0) || (want != "" && (len(gaps) != 1 || gaps[0] != want)) {
 				t.Fatalf("gaps = %v, want %q", gaps, want)
@@ -666,7 +666,7 @@ func TestNotifierRecordsAMissingChime(t *testing.T) {
 	log := dlog.NewTestLogger()
 	n := New(Deps{
 		Focus: NewFocus(log), Backend: &fakeBackend{}, ChimeErr: errors.New("afplay is not installed"), Speech: quietSpeech(),
-		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &usersetuptest.Recorder{}, Log: log,
+		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &unconfiguredtest.Recorder{}, Log: log,
 	})
 
 	// Act
@@ -769,7 +769,7 @@ func TestNotifierPostAnswersItsDecision(t *testing.T) {
 			focus := NewFocus(log)
 			focus.Attach(tc.focused)
 			backend := &fakeBackend{}
-			deps := Deps{Focus: focus, Chime: &fakeChime{}, Speech: quietSpeech(), Clicks: &fakeClicks{}, Workspaces: named, Configuration: &usersetuptest.Recorder{}, Log: log}
+			deps := Deps{Focus: focus, Chime: &fakeChime{}, Speech: quietSpeech(), Clicks: &fakeClicks{}, Workspaces: named, Configuration: &unconfiguredtest.Recorder{}, Log: log}
 			if tc.noProgram {
 				deps.BackendErr = errors.New("notify-send is not installed")
 			} else {
@@ -848,7 +848,7 @@ func TestNotifierNoProgramCauseAnswersTheBootCause(t *testing.T) {
 	log := dlog.NewTestLogger()
 	n := New(Deps{
 		Focus: NewFocus(log), BackendErr: errors.New("notify-send is not installed"), Chime: &fakeChime{}, Speech: quietSpeech(),
-		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &usersetuptest.Recorder{}, Log: log,
+		Clicks: &fakeClicks{}, Workspaces: named, Configuration: &unconfiguredtest.Recorder{}, Log: log,
 	})
 
 	// Act

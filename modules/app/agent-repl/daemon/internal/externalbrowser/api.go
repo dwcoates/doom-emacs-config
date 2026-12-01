@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/unconfigured"
 )
 
 // EnvBrowserCmd overrides the launcher command. It is the operator/test knob
@@ -64,7 +64,7 @@ type Opener interface {
 	// a click's records are its workspace's. An unconfigured feature the open
 	// meets (no profile signed in as the account, a Slack subdomain with no
 	// team) is reported to GAPS as well as answered as it always was.
-	Open(ctx context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error
+	Open(ctx context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, accountEmail string) error
 }
 
 // Config assembles an Opener.

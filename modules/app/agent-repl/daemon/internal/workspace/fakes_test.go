@@ -46,8 +46,8 @@ import (
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/shimlife"
 	"agent-repld/internal/turnlatch"
-	"agent-repld/internal/usersetup"
-	"agent-repld/internal/usersetup/usersetuptest"
+	"agent-repld/internal/unconfigured"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 	"agent-repld/internal/wsm"
 )
 
@@ -3935,7 +3935,7 @@ func (l *fakeLifecycle) Load(root string) (*repoconfigv1.LifecycleConfig, error)
 type fakeBrowser struct {
 	opened []string
 	// gaps records the Gaps every Open was handed, in order.
-	gaps []usersetup.Gaps
+	gaps []unconfigured.Gaps
 	// openedEmails records the account email every Open was handed, in order,
 	// so a test can assert the verb routes by the session's account.
 	openedEmails []string
@@ -3945,7 +3945,7 @@ type fakeBrowser struct {
 	recordThrough bool
 }
 
-func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error {
+func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, accountEmail string) error {
 	b.gaps = append(b.gaps, gaps)
 	if b.recordThrough {
 		log.Info("fake.browser.open", "the fake browser was handed this logger", dlog.Context{"url": url})
@@ -4313,7 +4313,7 @@ type fixture struct {
 	banners    *fakeBanners
 	browser    *fakeBrowser
 	// configuration is the Configuration Monitor the verbs report through.
-	configuration *usersetuptest.Recorder
+	configuration *unconfiguredtest.Recorder
 	hooks         *fakeHookRunner
 	lifecycle     *fakeLifecycle
 	stateDir      string
@@ -4419,7 +4419,7 @@ func newFixture(t *testing.T) *fixture {
 		host:           &fakeHost{},
 		banners:        &fakeBanners{},
 		browser:        &fakeBrowser{},
-		configuration:  &usersetuptest.Recorder{},
+		configuration:  &unconfiguredtest.Recorder{},
 		hooks:          &fakeHookRunner{},
 		lifecycle:      &fakeLifecycle{},
 		stateDir:       t.TempDir(),

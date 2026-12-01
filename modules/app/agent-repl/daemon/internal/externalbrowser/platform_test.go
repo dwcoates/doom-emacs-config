@@ -9,7 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/externalbrowser"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/unconfigured"
 )
 
 func TestPlatformFor(t *testing.T) {
@@ -56,7 +56,7 @@ func TestOpenDefaultOnAPlatformThatRaisesNothingOnlyHandsTheURLOver(t *testing.T
 	o, logger := newOpenerLogged(t, externalbrowser.Config{Platform: &platform, LocalStatePath: writeLocalState(t, dir, twoProfiles)})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, usersetup.NoWorkspace{}, "https://example.com/page", "work@example.com")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", "work@example.com")
 
 	// Assert.
 	if err != nil {
@@ -92,7 +92,7 @@ func TestEmptyFieldsTakeThePlatforms(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{Platform: &platform})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, usersetup.NoWorkspace{}, "https://example.com/page", "personal@example.com")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", "personal@example.com")
 
 	// Assert.
 	if err != nil {

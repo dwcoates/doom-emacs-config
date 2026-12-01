@@ -1,4 +1,4 @@
-package usersetuptest
+package unconfiguredtest
 
 import (
 	"testing"

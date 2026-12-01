@@ -12,7 +12,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/standdown"
-	"agent-repld/internal/usersetup"
+	"agent-repld/internal/unconfigured"
 )
 
 // opPost is the operation a banner's records carry.
@@ -79,7 +79,7 @@ type Deps struct {
 	// Configuration is told when a banner meets an unconfigured feature:
 	// Zettel not allowed to notify, or a Focus that does not allow it. The
 	// banner's workspace is the one told (configmonitor.Monitor.For).
-	Configuration usersetup.Monitor
+	Configuration unconfigured.Monitor
 	// Log is the notifier's canonical logger.
 	Log dlog.Logger
 }
