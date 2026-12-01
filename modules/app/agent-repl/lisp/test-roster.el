@@ -5533,7 +5533,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
         ;; Act
         (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1)))
       ;; Assert: newest first, so the closing record sits ahead of the start.
-      (let ((order (seq-filter (lambda (text) (string-prefix-p "elisp.roster.tab-open" text)) infos)))
+      (let ((order (seq-filter (lambda (text) (string-match-p "\\`elisp\\.roster\\.tab-\\(open\\|birth-cost\\):" text)) infos)))
         (should (string-prefix-p "elisp.roster.tab-birth-cost: ws=" (car order)))
         (should (string-prefix-p "elisp.roster.tab-open: ws=" (car (last order))))))))
 
