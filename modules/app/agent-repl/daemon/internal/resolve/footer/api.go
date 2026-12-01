@@ -399,6 +399,10 @@ type Resolver interface {
 	// they were created (children.go). Its sole producer is the children
 	// tracker (internal/children).
 	SetOpenChildren(parent ids.WorkspaceID, children []OpenChild)
+	// SetSubscriptions installs the workspaces SUBSCRIBER is subscribed to
+	// WHOLE, oldest subscription first (subscriptions.go). Its sole producer
+	// is the children tracker (internal/children).
+	SetSubscriptions(subscriber ids.WorkspaceID, followed []OpenChild)
 	// Sink is the ONE entry point a deploy's progress reaches the footer
 	// through: the update line, stood on every workspace's strip (update.go).
 	deployprogress.Sink

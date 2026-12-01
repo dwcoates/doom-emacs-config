@@ -621,6 +621,7 @@ describe("the chips' tooltips", () => {
     monitors: { count: 1 },
     crons: { count: 1 },
     children: { count: 1 },
+    subscriptions: { count: 1 },
   };
 
   it.each([
@@ -630,6 +631,7 @@ describe("the chips' tooltips", () => {
     ["monitors", "Background monitors"],
     ["crons", "Scheduled jobs"],
     ["children", "Open children"],
+    ["subscriptions", "Subscribed workspaces"],
   ])("tooltips the %s chip with what it is for", (chip, text) => {
     // Arrange / Act
     const { row } = drawStrip({ liveWork: ALL_CHIPS });
@@ -719,6 +721,7 @@ describe("drawFooterLiveWorkChips", () => {
     ["monitors", { monitors: { count: 1 } }],
     ["crons", { crons: { count: 1 } }],
     ["children", { children: { count: 1 } }],
+    ["subscriptions", { subscriptions: { count: 1 } }],
   ])("draws the chips cell when the %s chip alone is set", (_chip, liveWork) => {
     const { row } = drawStrip({ liveWork });
     expect(row.querySelector(".footer-chips")).not.toBeNull();
@@ -730,6 +733,7 @@ describe("drawFooterLiveWorkChips", () => {
     ["monitors", { monitors: { count: 1 } }, "1"],
     ["crons", { crons: { count: 4 } }, "4"],
     ["children", { children: { count: 2 } }, "2"],
+    ["subscriptions", { subscriptions: { count: 5 } }, "5"],
   ])("draws the %s chip's count verbatim", (chip, liveWork, expected) => {
     const { row } = drawStrip({ liveWork });
     expect(row.querySelector(`[data-chip="${chip}"]`)?.textContent).toContain(expected);
@@ -747,6 +751,7 @@ describe("drawFooterLiveWorkChips", () => {
     ["monitors", { monitors: { count: 1 } }],
     ["crons", { crons: { count: 1 } }],
     ["children", { children: { count: 1 } }],
+    ["subscriptions", { subscriptions: { count: 1 } }],
   ])("gives the %s chip a glyph rather than a bare number", (chip, liveWork) => {
     const { row } = drawStrip({ liveWork });
     expect(row.querySelector(`[data-chip="${chip}"] [data-glyph]`)?.textContent).not.toBe("");
@@ -760,6 +765,7 @@ describe("drawFooterLiveWorkChips", () => {
   it("draws every chip in CHIP_PANELS order, the chip panels' one precedence", () => {
     const { row } = drawStrip({
       liveWork: {
+        subscriptions: { count: 1 },
         children: { count: 1 },
         crons: { count: 1 },
         monitors: { count: 1 },

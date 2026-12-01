@@ -1019,6 +1019,33 @@ func (f *childrenForwarder) SetSessionFigures(ws ids.WorkspaceID, figures topbar
 	f.tracker().SetSessionFigures(ws, figures)
 }
 
+// followingsDB is the server's state client, which tells the children tracker
+// every workspace subscription it takes or ends, so the subscriber's
+// subscriptions panel lists the followed workspace, and stops listing it, at
+// once.
+type followingsDB struct {
+	wsm.DB
+	tracker *children.Tracker
+}
+
+// SubscribeWorkspace records the subscription, then lists it in the panel.
+func (d followingsDB) SubscribeWorkspace(ctx context.Context, sub wsm.WorkspaceSubscription) (bool, error) {
+	replaced, err := d.DB.SubscribeWorkspace(ctx, sub)
+	if err == nil {
+		d.tracker.Follow(sub.Subscriber, sub.Followed, sub.SubscribedAt)
+	}
+	return replaced, err
+}
+
+// UnsubscribeWorkspace ends the subscription, then drops it from the panel.
+func (d followingsDB) UnsubscribeWorkspace(ctx context.Context, subscriber, followed wsm.WorkspaceID) (bool, error) {
+	ended, err := d.DB.UnsubscribeWorkspace(ctx, subscriber, followed)
+	if err == nil {
+		d.tracker.Unfollow(subscriber, followed)
+	}
+	return ended, err
+}
+
 // summaryFan installs every summary in the topbar and hands it to the
 // children tracker, the summary keeper's one Topbar.
 type summaryFan struct {

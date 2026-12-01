@@ -657,6 +657,10 @@ type wsState struct {
 	// children are the workspace's open children, as the children tracker
 	// last handed them (children.go).
 	children []OpenChild
+	// subscriptions are the workspaces this workspace is subscribed to, in
+	// the order the subscriptions began, as the children tracker last handed
+	// them (subscriptions.go). Each is drawn as a child row is.
+	subscriptions []OpenChild
 	// tasks are the tracker's tasks, by task id.
 	tasks map[string]*taskRow
 	// crons are the scheduled jobs, by job id.

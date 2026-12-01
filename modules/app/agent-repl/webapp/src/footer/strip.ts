@@ -41,6 +41,7 @@ import type {
   FooterChipAgents,
   FooterChipCrons,
   FooterChipChildren,
+  FooterChipSubscriptions,
   FooterChipMonitors,
   FooterChipShells,
   FooterChipTasks,
@@ -83,7 +84,7 @@ import { heatColor } from "../heat.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { drawFooterStatusActivity, type ActivityDeps, type FooterActivity } from "./activity.js";
 import { activityCell } from "./activity-cell.js";
-import { CHIP_PANELS, type FooterChipPanel, type FooterPanel } from "./expanded.js";
+import { CHIP_PANELS, SUBSCRIPTION_GLYPH, type FooterChipPanel, type FooterPanel } from "./expanded.js";
 import { statusCellWord, textLine } from "./parts.js";
 import { activityDatumClass, statusArmClass, stepWithinGrace, type ActivityDatum } from "./tones.js";
 import type { StopControls } from "./stop.js";
@@ -666,6 +667,8 @@ const LIVE_WORK_CHIPS: Readonly<
     u.monitors === undefined ? null : drawFooterChipMonitors(u.monitors, deps),
   crons: (u, deps) => (u.crons === undefined ? null : drawFooterChipCrons(u.crons, deps)),
   children: (u, deps) => (u.children === undefined ? null : drawFooterChipChildren(u.children, deps)),
+  subscriptions: (u, deps) =>
+    u.subscriptions === undefined ? null : drawFooterChipSubscriptions(u.subscriptions, deps),
 };
 
 /**
@@ -737,6 +740,11 @@ export function drawFooterChipChildren(u: FooterChipChildren, deps: StripDeps): 
   return el;
 }
 
+/** ⇉ N — the workspaces this workspace is subscribed to. */
+export function drawFooterChipSubscriptions(u: FooterChipSubscriptions, deps: StripDeps): HTMLElement {
+  return chip("subscriptions", SUBSCRIPTION_GLYPH, String(u.count), deps);
+}
+
 /** The waiting-on-you glyph: a plain question mark, never the emoji. */
 export const WAITING_ON_USER_GLYPH = "?";
 
@@ -759,6 +767,7 @@ export const CHIP_TOOLTIPS: Readonly<Record<FooterChipPanel, string>> = {
   monitors: "Background monitors",
   crons: "Scheduled jobs",
   children: "Open children",
+  subscriptions: "Subscribed workspaces",
 };
 
 /** One chip: glyph, count, tooltip, and the click that opens its panel. */

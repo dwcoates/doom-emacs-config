@@ -52,6 +52,7 @@ import type {
   FooterExpandedAgents,
   FooterExpandedCrons,
   FooterExpandedChildren,
+  FooterExpandedSubscriptions,
   FooterExpandedMonitors,
   FooterExpandedShells,
   FooterExpandedTasks,
@@ -112,7 +113,8 @@ export type FooterPanel =
   | "shells"
   | "monitors"
   | "crons"
-  | "children";
+  | "children"
+  | "subscriptions";
 
 /** The panels a live-work chip opens: every panel but the tokens cell's. */
 export type FooterChipPanel = Exclude<FooterPanel, "tokens">;
@@ -131,6 +133,7 @@ export const CHIP_PANELS: readonly FooterChipPanel[] = [
   "monitors",
   "crons",
   "children",
+  "subscriptions",
 ];
 
 /** Every panel name, for the suite and for the persisted-selection check. */
@@ -246,6 +249,8 @@ export function panelHasEntries(u: FooterExpanded, panel: FooterPanel, stops: St
     }
     case "children":
       return requireMessage(u.children, `${path}.children`).rows.length > 0;
+    case "subscriptions":
+      return requireMessage(u.subscriptions, `${path}.subscriptions`).rows.length > 0;
     default:
       return unreachableArm(`${path}.panel`, panel);
   }
@@ -374,6 +379,15 @@ export function drawFooterExpanded(
       return panel(
         shown,
         drawFooterExpandedChildren(requireMessage(u.children, `${path}.children`), deps, `${path}.children`),
+      );
+    case "subscriptions":
+      return panel(
+        shown,
+        drawFooterExpandedSubscriptions(
+          requireMessage(u.subscriptions, `${path}.subscriptions`),
+          deps,
+          `${path}.subscriptions`,
+        ),
       );
     default:
       return unreachableArm(`${path}.selection`, shown);
@@ -1003,6 +1017,51 @@ const CHILD_JUMP: JumpSite = {
   refusalClass: "footer-row-refusal",
 };
 
+/** What differs between a child's row and a subscription's, which is otherwise the same row. */
+interface ChildRowKind {
+  readonly panel: "children" | "subscriptions";
+  readonly glyph: string;
+  readonly jump: JumpSite;
+  /** Whether the row's trailing X closes the workspace: a child's, never a followed workspace's. */
+  readonly closable: boolean;
+}
+
+const CHILD_ROW_KIND: ChildRowKind = { panel: "children", glyph: MERGE_GLYPH, jump: CHILD_JUMP, closable: true };
+
+/** Where a subscription row's jump is recorded and its refusal drawn. */
+const SUBSCRIPTION_JUMP: JumpSite = {
+  describe: "a subscribed workspace",
+  operation: "footer.subscriptions.select",
+  refusalClass: "footer-row-refusal",
+};
+
+/** The glyph of the subscriptions chip and of each subscription row. */
+export const SUBSCRIPTION_GLYPH = "⇉";
+
+const SUBSCRIPTION_ROW_KIND: ChildRowKind = {
+  panel: "subscriptions",
+  glyph: SUBSCRIPTION_GLYPH,
+  jump: SUBSCRIPTION_JUMP,
+  closable: false,
+};
+
+/**
+ * The workspaces this workspace is SUBSCRIBED to, oldest subscription first:
+ * the children panel's very columns and rows (`FooterChildRow`), whose clock
+ * ticks from when the subscription began. A click on a row selects the
+ * followed workspace.
+ */
+export function drawFooterExpandedSubscriptions(
+  u: FooterExpandedSubscriptions,
+  deps: ExpandedDeps,
+  path: string,
+): HTMLElement[] {
+  return [
+    figureColumnsHeader(document.createElement("span"), ["summary", "status"]),
+    ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`, SUBSCRIPTION_ROW_KIND)),
+  ];
+}
+
 /**
  * The workspace's OPEN children, in the order they were created. A click on
  * a row selects the child (`FooterChildRowSelect`), the same switch its
@@ -1026,14 +1085,19 @@ export function drawFooterExpandedChildren(
  * here (owner ruling, 2026-12-01), so the summary column is the only words
  * the row carries beside the name.
  */
-export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: string): HTMLElement {
+export function drawFooterChildRow(
+  u: FooterChildRow,
+  deps: ExpandedDeps,
+  path: string,
+  kind: ChildRowKind = CHILD_ROW_KIND,
+): HTMLElement {
   const target = requireMessage(requireMessage(u.select, `${path}.select`).target, `${path}.select.target`);
   const status = requireMessage(u.status, `${path}.status`);
   const row = document.createElement("div");
   row.className = "footer-row footer-child-row";
   row.setAttribute("data-child", target.id);
   const main = rowMain();
-  main.appendChild(glyph("children", MERGE_GLYPH));
+  main.appendChild(glyph(kind.panel, kind.glyph));
   main.appendChild(rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text));
   // The icon and name are the row's title, in the main cell on the far left.
   // The summary is a column of its own right of the title, drawn empty while
@@ -1046,9 +1110,9 @@ export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: 
     tokens: drawFooterChildRowTokens(u.tokens),
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
-  }, drawFooterChildRowClose(target, deps));
+  }, kind.closable ? drawFooterChildRowClose(target, deps) : document.createElement("span"));
   row.addEventListener("click", () => {
-    void guardMalformed(deps.ctx, "footer.children.select", jumpToWorkspace(row, deps.ctx, target, CHILD_JUMP));
+    void guardMalformed(deps.ctx, kind.jump.operation, jumpToWorkspace(row, deps.ctx, target, kind.jump));
   });
   return row;
 }

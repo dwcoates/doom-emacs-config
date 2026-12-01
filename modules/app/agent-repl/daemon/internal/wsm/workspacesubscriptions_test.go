@@ -369,3 +369,37 @@ func TestWorkspaceEventsMembersAreInDeclaredOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkspaceSubscriptionsReadsEveryStoredSubscription(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	subscriber := testWorkspace(t, s)
+	followedA := testWorkspaceNamed(t, s, "followed-a")
+	followedB := testWorkspaceNamed(t, s, "followed-b")
+	for _, sub := range []WorkspaceSubscription{
+		following(subscriber.ID, followedA.ID, WorkspaceEventLanded),
+		following(subscriber.ID, followedB.ID, WorkspaceEventClosed),
+	} {
+		if _, err := s.SubscribeWorkspace(context.Background(), sub); err != nil {
+			t.Fatalf("SubscribeWorkspace: %v", err)
+		}
+	}
+
+	// Act
+	got, err := s.WorkspaceSubscriptions(context.Background())
+
+	// Assert
+	if err != nil {
+		t.Fatalf("WorkspaceSubscriptions: %v", err)
+	}
+	if len(got) != 2 || got[0].Subscriber != subscriber.ID || got[0].SubscribedAt.IsZero() {
+		t.Fatalf("subscriptions = %+v, want both of %s's with their instants", got, subscriber.ID)
+	}
+	followed := []WorkspaceID{got[0].Followed, got[1].Followed}
+	slices.Sort(followed)
+	want := []WorkspaceID{followedA.ID, followedB.ID}
+	slices.Sort(want)
+	if !slices.Equal(followed, want) {
+		t.Fatalf("followed = %v, want %v", followed, want)
+	}
+}

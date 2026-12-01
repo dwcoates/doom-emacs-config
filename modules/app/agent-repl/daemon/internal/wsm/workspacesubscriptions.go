@@ -285,6 +285,45 @@ func (s *store) UnsubscribeWorkspace(ctx context.Context, subscriber, followed W
 	return ended, err
 }
 
+// WorkspaceSubscriptions loads every stored subscription, all-or-nothing,
+// ordered by subscriber and followed. A child's implicit parent following is
+// never stored, so it is not among them. A row whose events are undeclared
+// refuses the whole read.
+func (s *store) WorkspaceSubscriptions(ctx context.Context) ([]WorkspaceSubscription, error) {
+	var out []WorkspaceSubscription
+	err := s.read(ctx, "daemon.wsm.workspace_subscriptions", dlog.Context{}, func(ctx context.Context) error {
+		rows, err := s.q(ctx).QueryContext(ctx,
+			`SELECT subscriber, followed, events, subscribed_at FROM workspace_subscriptions ORDER BY subscriber, followed`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var loaded []WorkspaceSubscription
+		for rows.Next() {
+			var (
+				sub    WorkspaceSubscription
+				events int64
+				at     int64
+			)
+			if err := rows.Scan(&sub.Subscriber, &sub.Followed, &events, &at); err != nil {
+				return err
+			}
+			sub.Events = WorkspaceEvents(events)
+			if !sub.Events.Valid() {
+				return fmt.Errorf("wsm: workspace subscription of %s to %s holds undeclared events %b", sub.Subscriber, sub.Followed, events)
+			}
+			sub.SubscribedAt = sqlrows.FromNanos(at)
+			loaded = append(loaded, sub)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		out = loaded
+		return nil
+	})
+	return out, err
+}
+
 // WorkspaceSubscribers loads every subscription that follows FOLLOWED, by
 // subscriber, all-or-nothing. A row whose events are undeclared refuses the
 // whole read: it would otherwise be told events nobody asked for.

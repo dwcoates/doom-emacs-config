@@ -979,6 +979,14 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Feed: feedResolver, Footer: footerResolver, Topbar: topbarResolver,
 		Now: time.Now, Log: log,
 	}))
+	// THE SUBSCRIPTIONS PANEL LISTS THE WORKSPACES EACH WORKSPACE IS SUBSCRIBED
+	// TO: the stored subscriptions are handed to the tracker once here, and
+	// followingsDB hands it each one the daemon's server takes or ends.
+	storedSubscriptions, err := p.DB.WorkspaceSubscriptions(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: read the stored workspace subscriptions: %w", err)
+	}
+	childrenRef.tracker().SetFollowings(storedSubscriptions)
 	// A CHILD'S SESSION FIGURES reach its parent's footer row OFF THE
 	// TOPBAR'S LOCK: the topbar tells its sinks under that lock, and the
 	// tracker calls back into the topbar (SetClosedChildren), so the sink
@@ -2239,7 +2247,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			SlackChannels:     slackChannels,
 			Mentions:          mentions,
 			Selections:        selections,
-			DB:                p.DB,
+			DB:                followingsDB{DB: p.DB, tracker: childrenRef.tracker()},
 			Prompts:           handler,
 			Queue:             queue,
 			HeldRollback:      queue,

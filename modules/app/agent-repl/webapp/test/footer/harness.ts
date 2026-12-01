@@ -289,6 +289,7 @@ export interface ExpandedInit {
   shells?: readonly MessageInitShape<typeof FooterShellRowSchema>[];
   monitors?: readonly MessageInitShape<typeof FooterMonitorRowSchema>[];
   children?: readonly MessageInitShape<typeof FooterChildRowSchema>[];
+  subscriptions?: readonly MessageInitShape<typeof FooterChildRowSchema>[];
   crons?: readonly MessageInitShape<typeof FooterCronRowSchema>[];
   wakeup?: MessageInitShape<typeof FooterWakeupRowSchema>;
 }
@@ -315,6 +316,7 @@ export function expanded(init: ExpandedInit = {}): FooterExpanded {
     monitors: { rows: [...(init.monitors ?? [])] },
     crons: { rows: [...(init.crons ?? [])], wakeup: init.wakeup },
     children: { rows: [...(init.children ?? [])] },
+    subscriptions: { rows: [...(init.subscriptions ?? [])] },
   });
 }
 

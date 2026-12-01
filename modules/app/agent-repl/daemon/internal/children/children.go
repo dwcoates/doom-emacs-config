@@ -82,6 +82,9 @@ type Feed interface {
 // Footer takes a parent's open children.
 type Footer interface {
 	SetOpenChildren(parent ids.WorkspaceID, children []footer.OpenChild)
+	// SetSubscriptions takes the workspaces a workspace is subscribed to,
+	// each drawn as a child row.
+	SetSubscriptions(subscriber ids.WorkspaceID, followed []footer.OpenChild)
 }
 
 // Topbar takes a parent's children that are not open.
@@ -130,6 +133,12 @@ type Tracker struct {
 	// handed, so an unchanged list is not handed again.
 	open   map[ids.WorkspaceID][]footer.OpenChild
 	closed map[ids.WorkspaceID][]topbar.ClosedChild
+	// followings are the workspaces each workspace is subscribed to, with
+	// when each subscription began. A workspace's entry is dropped when it
+	// closes, as the daemon ends its subscriptions then.
+	followings map[ids.WorkspaceID]map[ids.WorkspaceID]time.Time
+	// subscribed is each subscriber's panel as last handed.
+	subscribed map[ids.WorkspaceID][]footer.OpenChild
 }
 
 // New builds the tracker.
@@ -141,7 +150,110 @@ func New(deps Deps) *Tracker {
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
 		marks: map[ids.WorkspaceID]sidebar.Mark{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
-		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
+		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{},
+		followings: map[ids.WorkspaceID]map[ids.WorkspaceID]time.Time{}, subscribed: map[ids.WorkspaceID][]footer.OpenChild{}}
+}
+
+// SetFollowings installs every stored workspace subscription, whole, at the
+// daemon's boot; a workspace's panel is drawn when it opens.
+func (t *Tracker) SetFollowings(subs []wsm.WorkspaceSubscription) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.followings = map[ids.WorkspaceID]map[ids.WorkspaceID]time.Time{}
+	for _, sub := range subs {
+		t.followLocked(sub.Subscriber, sub.Followed, sub.SubscribedAt)
+	}
+	for subscriber := range t.followings {
+		t.redrawSubscriptionsLocked(subscriber)
+	}
+}
+
+// Follow takes SUBSCRIBER's new or renewed subscription to FOLLOWED, begun at AT.
+func (t *Tracker) Follow(subscriber, followed ids.WorkspaceID, at time.Time) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.followLocked(subscriber, followed, at)
+	t.redrawSubscriptionsLocked(subscriber)
+}
+
+// Unfollow takes SUBSCRIBER's ended subscription to FOLLOWED.
+func (t *Tracker) Unfollow(subscriber, followed ids.WorkspaceID) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.followings[subscriber], followed)
+	t.redrawSubscriptionsLocked(subscriber)
+}
+
+func (t *Tracker) followLocked(subscriber, followed ids.WorkspaceID, at time.Time) {
+	if t.followings[subscriber] == nil {
+		t.followings[subscriber] = map[ids.WorkspaceID]time.Time{}
+	}
+	t.followings[subscriber][followed] = at
+}
+
+// redrawSubscriptionsLocked hands SUBSCRIBER's footer its subscriptions when
+// they changed: every followed workspace the registry still holds, oldest
+// subscription first. A followed workspace that is open waits, as a child
+// does, until the sidebar has decided its arm; one that is not open reads
+// "merged" or "closed" in the muted grey. A subscriber that is not open
+// draws nothing, and is forgotten.
+func (t *Tracker) redrawSubscriptionsLocked(subscriber ids.WorkspaceID) {
+	if !t.openLocked(subscriber) {
+		if len(t.subscribed[subscriber]) > 0 {
+			delete(t.subscribed, subscriber)
+			t.deps.Footer.SetSubscriptions(subscriber, nil)
+		}
+		return
+	}
+	type row struct {
+		open footer.OpenChild
+		at   time.Time
+	}
+	var rows []row
+	for followed, since := range t.followings[subscriber] {
+		record, ok := t.records[followed]
+		if _, gone := t.removed[followed]; !ok || gone {
+			continue
+		}
+		figures := t.figures[followed]
+		open := footer.OpenChild{Ref: record.Ref(), Name: record.Name, ShortSummary: t.summaries[followed].Short,
+			SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown,
+			Model: figures.Model, OpenedAt: since}
+		switch m, marked := t.marks[followed]; {
+		case record.Closed && record.MergedAt != nil:
+			open.Status, open.Tone = "merged", "none"
+		case record.Closed:
+			open.Status, open.Tone = "closed", "none"
+		case !marked:
+			continue
+		default:
+			open.Status, open.Tone, open.WaitingOnUser = t.statusWordLocked(followed, m), footerTone(m), m.Arm == "permission" || m.Arm == "question"
+		}
+		rows = append(rows, row{open: open, at: since})
+	}
+	slices.SortFunc(rows, func(a, b row) int {
+		if c := a.at.Compare(b.at); c != 0 {
+			return c
+		}
+		return strings.Compare(a.open.Name, b.open.Name)
+	})
+	list := make([]footer.OpenChild, 0, len(rows))
+	for _, r := range rows {
+		list = append(list, r.open)
+	}
+	if !slices.EqualFunc(list, t.subscribed[subscriber], sameOpen) {
+		t.subscribed[subscriber] = list
+		t.deps.Footer.SetSubscriptions(subscriber, list)
+	}
+}
+
+// redrawFollowersLocked redraws every workspace subscribed to WS.
+func (t *Tracker) redrawFollowersLocked(ws ids.WorkspaceID) {
+	for subscriber, followed := range t.followings {
+		if _, ok := followed[ws]; ok {
+			t.redrawSubscriptionsLocked(subscriber)
+		}
+	}
 }
 
 // SetRegistry takes the registry the roster just installed
@@ -152,6 +264,7 @@ func (t *Tracker) SetRegistry(reg sidebar.Registry) {
 	defer t.mu.Unlock()
 	seen := map[ids.WorkspaceID]bool{}
 	parents := map[ids.WorkspaceID]bool{}
+	var closing []ids.WorkspaceID
 	for _, ws := range reg.Workspaces {
 		seen[ws.ID] = true
 		prev, ok := t.records[ws.ID]
@@ -160,6 +273,10 @@ func (t *Tracker) SetRegistry(reg sidebar.Registry) {
 		}
 		if t.openLocked(ws.ID) != !ws.Closed {
 			parents[ws.ID] = true
+		}
+		if ws.Closed {
+			delete(t.followings, ws.ID)
+			closing = append(closing, ws.ID)
 		}
 		t.records[ws.ID] = ws
 		delete(t.removed, ws.ID)
@@ -189,6 +306,12 @@ func (t *Tracker) SetRegistry(reg sidebar.Registry) {
 	}
 	for parent := range parents {
 		t.redrawLocked(parent)
+	}
+	for subscriber := range t.followings {
+		t.redrawSubscriptionsLocked(subscriber)
+	}
+	for _, subscriber := range closing {
+		t.redrawSubscriptionsLocked(subscriber)
 	}
 }
 
@@ -263,6 +386,7 @@ func (t *Tracker) forgetLocked(parent ids.WorkspaceID) {
 
 // redrawParentLocked redraws the parent of WS, if WS is a child.
 func (t *Tracker) redrawParentLocked(ws ids.WorkspaceID) {
+	t.redrawFollowersLocked(ws)
 	if record, ok := t.records[ws]; ok && record.Parent != nil {
 		t.redrawLocked(*record.Parent)
 	}
