@@ -2291,6 +2291,10 @@ type fakeFeed struct {
 	// an interim response) by row, each with its text: BubbleText answers them
 	// and SelectableText misses them, as the resolver does.
 	unselectable map[string]string
+	// beforeCompaction names the rows said before the workspace's most recent
+	// compaction: SelectableText and BubbleText report RowText.BeforeCompaction
+	// for them.
+	beforeCompaction map[string]bool
 	// mergeHeads names the merge bubble heads SetMergeFold accepts, and
 	// mergeFolds records each fold it was told, keyed by row.
 	mergeHeads map[string]bool
@@ -2472,6 +2476,13 @@ func (f *fakeFeed) ResponseNode(_ ids.WorkspaceID, id *frontendv1.FeedId, label 
 }
 
 func (f *fakeFeed) SelectableText(_ ids.WorkspaceID, id *frontendv1.FeedId) (feed.RowText, bool) {
+	text, ok := f.selectableText(id)
+	text.BeforeCompaction = f.beforeCompaction[id.GetValue()]
+	return text, ok
+}
+
+// selectableText is SelectableText's answer before BeforeCompaction is stamped.
+func (f *fakeFeed) selectableText(id *frontendv1.FeedId) (feed.RowText, bool) {
 	prompt := indexOfFeedID(f.prompts, id) >= 0 || f.promptRows[id.GetValue()]
 	if f.unreadable[id.GetValue()] {
 		return feed.RowText{}, false
@@ -2495,7 +2506,7 @@ func (f *fakeFeed) CardText(_ ids.WorkspaceID, row *frontendv1.FeedId) (feed.Car
 // SelectableText does: every selectable row is a bubble with text.
 func (f *fakeFeed) BubbleText(ws ids.WorkspaceID, id *frontendv1.FeedId) (feed.RowText, bool) {
 	if md, ok := f.unselectable[id.GetValue()]; ok {
-		return feed.RowText{Markdown: md}, true
+		return feed.RowText{Markdown: md, BeforeCompaction: f.beforeCompaction[id.GetValue()]}, true
 	}
 	return f.SelectableText(ws, id)
 }

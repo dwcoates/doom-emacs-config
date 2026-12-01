@@ -2,6 +2,7 @@ package replyquote
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -305,6 +306,110 @@ func TestSplit(t *testing.T) {
 				t.Fatalf("Split(%q) = %+v, want %+v", composed, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestBlockWithNote(t *testing.T) {
+	cases := []struct {
+		name     string
+		markdown string
+		note     string
+		want     string
+	}{
+		{
+			name:     "a note sits between the fenced quote and the closing marker",
+			markdown: "Paris.",
+			note:     "a note",
+			want:     openingResponse + "```\nParis.\n```\n\na note" + closing,
+		},
+		{
+			name:     "no note composes exactly what Block composes",
+			markdown: "Paris.",
+			want:     Block("Paris.", false, "").GetQuote().GetText(),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got := BlockWithNote(tc.markdown, false, "row-p1", tc.note).GetQuote()
+
+			// Assert.
+			if got.GetText() != tc.want {
+				t.Fatalf("quote text =\n%q\nwant\n%q", got.GetText(), tc.want)
+			}
+			if got.GetQuotedRow() != "row-p1" {
+				t.Fatalf("quoted row = %q, want row-p1", got.GetQuotedRow())
+			}
+		})
+	}
+}
+
+func TestPrecompactionNoteNamesTheTranscriptAndSaysItCanBeSearched(t *testing.T) {
+	// Act.
+	got := PrecompactionNote("/home/x/.claude/projects/p/abc.jsonl")
+
+	// Assert.
+	for _, want := range []string{"before this conversation's most recent compaction", "/home/x/.claude/projects/p/abc.jsonl", "search it there"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("PrecompactionNote = %q, want it to contain %q", got, want)
+		}
+	}
+}
+
+func TestSplitReturnsTheNote(t *testing.T) {
+	cases := []struct {
+		name     string
+		markdown string
+		note     string
+	}{
+		{name: "a note after a plain quote", markdown: "Paris.", note: "a note"},
+		{name: "a note after a quote holding a code fence", markdown: "```sh\nmake\n```", note: "a note"},
+		{name: "a multi-line note", markdown: "Paris.", note: "line one\n\nline two"},
+		{name: "a precompaction note", markdown: "Paris.", note: PrecompactionNote("/t/x.jsonl")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			composed := BlockWithNote(tc.markdown, false, "", tc.note).GetQuote().GetText()
+
+			// Act.
+			got, err := Split(composed)
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("Split(%q) error = %v, want none", composed, err)
+			}
+			if want := (Parts{Heading: LabelResponse, Quoted: tc.markdown, Note: tc.note, Closing: ClosingMarker}); got != want {
+				t.Fatalf("Split(%q) = %+v, want %+v", composed, got, want)
+			}
+		})
+	}
+}
+
+func TestSplitRefusesAnEmptyNote(t *testing.T) {
+	// Arrange.
+	text := openingResponse + "```\nParis.\n```\n\n" + closing
+
+	// Act.
+	got, err := Split(text)
+
+	// Assert.
+	if !errors.Is(err, ErrNotComposed) {
+		t.Fatalf("Split(%q) error = %v, want ErrNotComposed", text, err)
+	}
+	if got != (Parts{}) {
+		t.Fatalf("Split(%q) = %+v, want the zero Parts", text, got)
+	}
+}
+
+func TestQuoteWithNote(t *testing.T) {
+	// Act.
+	got := QuoteWithNote(said(text("and its population?")), "Paris.", false, "row-p1", "a note")
+
+	// Assert.
+	want := said(BlockWithNote("Paris.", false, "row-p1", "a note"), text("and its population?"))
+	if !proto.Equal(got, want) {
+		t.Fatalf("QuoteWithNote = %v, want %v", got, want)
 	}
 }
 

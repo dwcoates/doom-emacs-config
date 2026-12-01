@@ -130,6 +130,33 @@ describe("drawFeedQuoteBlock", () => {
     expect(hidden).toEqual([":", "Paris.", "⟢ My message:"]);
   });
 
+  describe("with a note", () => {
+    const noted = () =>
+      drawFeedQuoteBlock(
+        create(FeedQuoteBlockSchema, {
+          heading: "⟢ Replying to earlier response",
+          quoted: "Paris.",
+          note: "⟢ Note: from before the compaction",
+          closing: "⟢ My message",
+        }),
+      );
+
+    it("draws the note between the quoted text and the closing marker", () => {
+      expect(noted().textContent).toBe(
+        "⟢ Replying to earlier response:Paris.⟢ Note: from before the compaction⟢ My message:",
+      );
+    });
+
+    it("hides the note with the fold, as it hides the quoted text", () => {
+      const hidden = [...noted().querySelectorAll(`.${BUBBLE_QUOTE_CLASS}`)].map((el) => el.textContent);
+      expect(hidden).toEqual([":", "Paris.", "⟢ Note: from before the compaction", "⟢ My message:"]);
+    });
+  });
+
+  it("draws no note part when the quote carries none", () => {
+    expect(quote("Paris.").querySelectorAll(`.${BUBBLE_QUOTE_CLASS}`)).toHaveLength(3);
+  });
+
   it("is not itself hidden by the fold, so its heading shows collapsed", () => {
     const el = quote("Paris.");
     expect([el.classList.contains(BUBBLE_QUOTE_CLASS), el.classList.contains(QUOTE_PARTS_CLASS)]).toEqual([false, true]);
@@ -351,6 +378,20 @@ describe("promptBlockCopyText", () => {
     const quote = create(FeedQuoteBlockSchema, { heading: "⟢ Replying", quoted: "Paris.", closing: "⟢ My message" });
     // Act / Assert
     expect(promptBlockCopyText({ case: "quote", value: quote }, "b")).toBe("⟢ Replying:\n\nParis.\n\n⟢ My message:");
+  });
+
+  it("copies a quote's note between its quoted text and closing marker", () => {
+    // Arrange
+    const quote = create(FeedQuoteBlockSchema, {
+      heading: "⟢ Replying",
+      quoted: "Paris.",
+      note: "a note",
+      closing: "⟢ My message",
+    });
+    // Act / Assert
+    expect(promptBlockCopyText({ case: "quote", value: quote }, "b")).toBe(
+      "⟢ Replying:\n\nParis.\n\na note\n\n⟢ My message:",
+    );
   });
 
   it("leaves an empty quoted text out of a quote's copy", () => {

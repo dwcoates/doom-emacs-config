@@ -143,7 +143,8 @@ export function drawFeedUnsupportedBlock(block: FeedUnsupportedBlock): HTMLEleme
  * apart into (src/bubble/quote.ts): the heading, shown folded and open alike,
  * then, only while the bubble is expanded, the heading's colon, the quoted
  * text as a code block (never as markdown, so a quoted tree is the code it was
- * fenced as), and the closing marker.
+ * fenced as), the daemon's note about the quoted bubble when it carries one
+ * (the bubble predates a compaction), and the closing marker.
  */
 export function drawFeedQuoteBlock(block: FeedQuoteBlock): HTMLElement {
   log.info("drawing a prompt quote block", {
@@ -160,7 +161,13 @@ export function drawFeedQuoteBlock(block: FeedQuoteBlock): HTMLElement {
   quoted.innerHTML = codeBlockHtml(block.quoted, "");
   const closing = expandOnly("div", `${block.closing}:`);
   closing.classList.add(QUOTE_MARKER_CLASS);
-  el.append(heading, quoted, closing);
+  el.append(heading, quoted);
+  if (block.note !== "") {
+    const note = expandOnly("div", block.note);
+    note.classList.add(QUOTE_MARKER_CLASS);
+    el.append(note);
+  }
+  el.append(closing);
   return el;
 }
 
@@ -212,7 +219,7 @@ export function promptBlockCopyText(arm: PromptBlockArm, path: string): string {
     case "unsupported":
       return `[unsupported block: ${block.value.kind}]`;
     case "quote":
-      return [`${block.value.heading}:`, block.value.quoted, `${block.value.closing}:`]
+      return [`${block.value.heading}:`, block.value.quoted, block.value.note, `${block.value.closing}:`]
         .filter((part) => part !== "")
         .join("\n\n");
     default:

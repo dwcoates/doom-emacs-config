@@ -636,7 +636,7 @@ func drawQuote(quote *conversationv1.UserQuoteBlock, log dlog.Logger) *frontendv
 			dlog.Context{"characters": len(quote.GetText()), "cause": err.Error()})
 		panic(fmt.Sprintf("feed: a quote block did not split: %v", err))
 	}
-	drawn := &frontendv1.FeedQuoteBlock{Heading: parts.Heading, Quoted: parts.Quoted, Closing: parts.Closing}
+	drawn := &frontendv1.FeedQuoteBlock{Heading: parts.Heading, Quoted: parts.Quoted, Note: parts.Note, Closing: parts.Closing}
 	if row := quote.GetQuotedRow(); row != "" {
 		drawn.QuotedRow = &frontendv1.FeedId{Value: row}
 	}

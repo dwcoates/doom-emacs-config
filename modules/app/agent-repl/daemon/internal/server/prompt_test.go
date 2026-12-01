@@ -15,6 +15,8 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
+	"agent-repld/internal/account"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/refusalarm"
@@ -111,6 +113,101 @@ func TestSubmitPromptPrependsTheReferencedResponse(t *testing.T) {
 		want.Content.Blocks...)
 	if !proto.Equal(h.Prompts.lastSaid, want) {
 		t.Fatalf("delivered prompt =\n%v\nwant\n%v", h.Prompts.lastSaid, want)
+	}
+}
+
+// seedPrecompactionReply selects "resp-1", said before the workspace's most
+// recent compaction, with SESSION recorded for the workspace (nil records none).
+func seedPrecompactionReply(t *testing.T, h *harness, session *wsm.Session) {
+	t.Helper()
+	h.Feed.finals = feedIDs("resp-1")
+	h.Feed.markdown = map[string]string{"resp-1": "The capital is Paris."}
+	h.Feed.beforeCompaction = map[string]bool{"resp-1": true}
+	h.Prompts.outcome = prompthandler.Outcome{
+		Recognition: prompthandler.RecognizedNone,
+		Turn:        "turn-9",
+		Disposition: promptqueue.Disposition{Delivered: true},
+	}
+	if session != nil {
+		h.DB.sessions = map[ids.WorkspaceID]wsm.Session{testWorkspaceID: *session}
+	}
+	clickRow(t, h, "resp-1")
+}
+
+// TestSubmitPromptNamesThePrecompactionTranscriptForAReplyToAnOlderBubble
+// pins that a reply to a bubble said before the most recent compaction carries
+// the note naming the session's transcript in its quote block.
+func TestSubmitPromptNamesThePrecompactionTranscriptForAReplyToAnOlderBubble(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	seedPrecompactionReply(t, h, &wsm.Session{Workspace: testWorkspaceID, ConfigDir: "/home/u/.claude", VendorSessionID: "vendor-abc"})
+	req := submitRequest()
+	req.Said = said("Why Paris?")
+
+	// Act.
+	if _, err := h.Client.SubmitPrompt(context.Background(), connect.NewRequest(req)); err != nil {
+		t.Fatalf("SubmitPrompt: %v", err)
+	}
+
+	// Assert.
+	transcript := account.TranscriptPath("/home/u/.claude", testWorkspaceDir, "vendor-abc")
+	want := replyquote.QuoteWithNote(said("Why Paris?"), "The capital is Paris.", false, "resp-1", replyquote.PrecompactionNote(transcript))
+	if !proto.Equal(h.Prompts.lastSaid, want) {
+		t.Fatalf("delivered prompt =\n%v\nwant\n%v", h.Prompts.lastSaid, want)
+	}
+}
+
+// TestSubmitPromptAddsNoNoteForAReplyToABubbleAfterTheCompaction pins that a
+// bubble said after the compaction is quoted without a note.
+func TestSubmitPromptAddsNoNoteForAReplyToABubbleAfterTheCompaction(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	seedPrecompactionReply(t, h, &wsm.Session{Workspace: testWorkspaceID, ConfigDir: "/home/u/.claude", VendorSessionID: "vendor-abc"})
+	h.Feed.beforeCompaction = nil
+	req := submitRequest()
+	req.Said = said("Why Paris?")
+
+	// Act.
+	if _, err := h.Client.SubmitPrompt(context.Background(), connect.NewRequest(req)); err != nil {
+		t.Fatalf("SubmitPrompt: %v", err)
+	}
+
+	// Assert.
+	want := replyquote.Quote(said("Why Paris?"), "The capital is Paris.", false, "resp-1")
+	if !proto.Equal(h.Prompts.lastSaid, want) {
+		t.Fatalf("delivered prompt =\n%v\nwant\n%v", h.Prompts.lastSaid, want)
+	}
+}
+
+// TestSubmitPromptFailsLoudlyWhenAPrecompactionReplyHasNoTranscriptToName pins
+// the error cases of the note: no recorded session, or one naming no config
+// root or no vendor session, fails the rpc and delivers nothing.
+func TestSubmitPromptFailsLoudlyWhenAPrecompactionReplyHasNoTranscriptToName(t *testing.T) {
+	tests := []struct {
+		name    string
+		session *wsm.Session
+	}{
+		{name: "no session is recorded", session: nil},
+		{name: "the session names no config root", session: &wsm.Session{Workspace: testWorkspaceID, VendorSessionID: "vendor-abc"}},
+		{name: "the session names no vendor session", session: &wsm.Session{Workspace: testWorkspaceID, ConfigDir: "/home/u/.claude"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			seedPrecompactionReply(t, h, tt.session)
+
+			// Act.
+			_, err := h.Client.SubmitPrompt(context.Background(), connect.NewRequest(submitRequest()))
+
+			// Assert.
+			if connectCode(t, err) != connect.CodeInternal {
+				t.Fatalf("code = %v, want Internal", connectCode(t, err))
+			}
+			if h.Prompts.lastSaid != nil {
+				t.Fatalf("the prompt was delivered despite the missing transcript: %v", h.Prompts.lastSaid)
+			}
+		})
 	}
 }
 
