@@ -522,6 +522,10 @@ func writeExecutable(t testing.TB, path, content string) {
 // FakeHostNetwork is the Wi-Fi network the fake host tools report joined.
 const FakeHostNetwork = "Harness Net"
 
+// FakeHostAddress is the IPv4 address the fake host's Wi-Fi link holds, which
+// makes the link joined.
+const FakeHostAddress = "192.168.50.2"
+
 // FakeHotspot is the hotspot the daemon is told to join
 // (AGENT_REPL_PERSISTENT_WIFI_HOTSPOT); joining it changes nothing the fakes
 // report.
@@ -563,8 +567,12 @@ exit 0
 [ "$1" = -listallhardwareports ] && printf 'Hardware Port: Wi-Fi\nDevice: en9\n'
 exit 0
 `,
+	// The Wi-Fi link: active on FakeHostNetwork, holding FakeHostAddress.
 	"ipconfig": `#!/bin/sh
-printf '<dictionary> {\n  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n  SSID : ` + FakeHostNetwork + `\n}\n'
+case "$1" in
+  getifaddr) printf '%s\n' "` + FakeHostAddress + `" ;;
+  *) printf '<dictionary> {\n  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n  SSID : ` + FakeHostNetwork + `\n}\n' ;;
+esac
 `,
 	"wifi-util": "#!/bin/sh\nexit 0\n",
 	// The deploy's stop of the Wi-Fi helper's waiting asks (persistentwifi

@@ -31,7 +31,13 @@ that every protobuf decision be made without their input (2026-10-01).
     script's `status` verb uses; `networkoversleep` and `womp` are written by the
     change but not read back.
   - "Joined" is read as `LinkStatusActive : TRUE` on the Wi-Fi interface in
-    `ipconfig getsummary`, NOT from the network name. Verified on this host
+    `ipconfig getsummary` AND an IPv4 address from `ipconfig getifaddr
+    <device>` outside 169.254.0.0/16, NOT from the network name. The address
+    joined the test on 2026-12-01: the phone's hotspot took every association
+    from 12:15 to 12:34 and answered no DHCP (`status = 'no server'`), and the
+    failover, reading the active link as joined, stood down while the Mac was
+    offline. An active link with no routable address is not joined, so the
+    failover keeps acting on it, and the loss record names the address. Verified on this host
     (macOS 26.2): `ipconfig getsummary`, `system_profiler SPAirPortDataType` and
     `wifi-util ssid` all withhold the name (`<redacted>` / empty), and
     `networksetup -getairportnetwork en0` wrongly answers "not associated" while

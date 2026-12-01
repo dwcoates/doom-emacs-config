@@ -221,7 +221,10 @@ export const PersistentWifiServiceUnreachableSchema: GenMessage<PersistentWifiSe
   messageDesc(file_persistentwifi_v1_standing, 2);
 
 /**
- * The Wi-Fi interface has an active link to a network.
+ * The Wi-Fi interface has an active link to a network, and holds an IPv4
+ * address that network gave it. An active link with no address, or only a
+ * self-assigned link-local one (169.254.0.0/16), is NOT joined: the machine is
+ * offline on it.
  *
  * @generated from message persistentwifi.v1.PersistentWifiJoined
  */
@@ -245,8 +248,8 @@ export const PersistentWifiJoinedSchema: GenMessage<PersistentWifiJoined> = /*@_
   messageDesc(file_persistentwifi_v1_standing, 3);
 
 /**
- * The Wi-Fi interface has no active link: the radio is off, or on and joined
- * to nothing.
+ * The Wi-Fi interface has no active link (the radio is off, or on and joined
+ * to nothing), or an active link that holds no address a network gave it.
  *
  * @generated from message persistentwifi.v1.PersistentWifiNotJoined
  */

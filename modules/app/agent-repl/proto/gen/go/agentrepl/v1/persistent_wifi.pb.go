@@ -414,7 +414,10 @@ func (x *PersistentWifiServiceUnreachable) GetDetail() string {
 	return ""
 }
 
-// The Wi-Fi interface has an active link to a network.
+// The Wi-Fi interface has an active link to a network, and holds an IPv4
+// address that network gave it. An active link with no address, or only a
+// self-assigned link-local one (169.254.0.0/16), is NOT joined: the machine is
+// offline on it.
 type PersistentWifiJoined struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The network's name, verbatim. UNSET when the operating system withholds
@@ -463,8 +466,8 @@ func (x *PersistentWifiJoined) GetNetworkName() string {
 	return ""
 }
 
-// The Wi-Fi interface has no active link: the radio is off, or on and joined
-// to nothing.
+// The Wi-Fi interface has no active link (the radio is off, or on and joined
+// to nothing), or an active link that holds no address a network gave it.
 type PersistentWifiNotJoined struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

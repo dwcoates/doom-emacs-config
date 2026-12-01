@@ -408,12 +408,13 @@ func (c *Controller) endFailoverLocked() {
 // first finds Wi-Fi lost with the mode on, it records what the machine stood at
 // when the link dropped, so a loss nobody saw says whether macOS powered the
 // radio down or only disassociated it: the radio's power, the link summary
-// ipconfig gave, the lid, the quiet state, the display and the energy mode. A
-// radio power that cannot be read is named in the record with its cause, since
-// the record is the only place the loss is seen. Caller holds mu.
+// ipconfig gave, the address the link held (an active link with no routable
+// address is a loss), the lid, the quiet state, the display and the energy
+// mode. A radio power that cannot be read is named in the record with its
+// cause, since the record is the only place the loss is seen. Caller holds mu.
 func (c *Controller) recordLossLocked(ctx context.Context, rd reading) {
 	fields := dlog.Context{
-		"device": rd.device, "link_active": rd.link.joined, "link_summary": strings.TrimSpace(rd.summary),
+		"device": rd.device, "link_active": rd.link.joined, "address": rd.address, "link_summary": strings.TrimSpace(rd.summary),
 		"lid": c.lid.name(), "quiet": c.quiet, "display_asleep": c.displayAsleep,
 		"display_cause": c.displayCause, "energy_mode": rd.energy,
 	}

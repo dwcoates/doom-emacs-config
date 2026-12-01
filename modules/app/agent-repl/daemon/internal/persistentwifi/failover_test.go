@@ -465,6 +465,38 @@ func TestTickRecordsWhatTheMachineStoodAtWhenWifiWasLost(t *testing.T) {
 	}
 }
 
+func TestTickTreatsAnActiveLinkWithNoRoutableAddressAsALoss(t *testing.T) {
+	cases := []struct {
+		name        string
+		address     answer
+		wantAddress string
+	}{
+		{name: "no address", address: answer{code: 1}, wantAddress: ""},
+		{name: "a self-assigned link-local address", address: answer{out: "169.254.65.28\n"}, wantAddress: "169.254.65.28"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the lid closed into the quiet state, the link active on a
+			// network that answered no DHCP.
+			h := lostClosed(t)
+			h.r.on(argSummary, answer{out: summary(true, redactedName)})
+			h.r.on(argAddress, tc.address)
+
+			// Act.
+			h.c.tick(context.Background())
+
+			// Assert.
+			losses := h.lossRecords()
+			if len(losses) != 1 || losses[0]["link_active"] != true || losses[0]["address"] != tc.wantAddress {
+				t.Fatalf("loss records = %+v, want one naming the active link and address %q", losses, tc.wantAddress)
+			}
+			if n := h.r.count(argJoin); n != 1 {
+				t.Fatalf("hotspot joins = %d, want the failover to act on the link with no address", n)
+			}
+		})
+	}
+}
+
 func TestTickRecordsTheLinkSummaryOfTheLoss(t *testing.T) {
 	// Arrange.
 	h := lostClosed(t)

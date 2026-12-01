@@ -240,6 +240,11 @@ const (
 	argPmsetRead = "/t/pmset -g"
 	argPorts     = "/t/networksetup -listallhardwareports"
 	argSummary   = "/t/ipconfig getsummary en0"
+	// argAddress reads the interface's IPv4 address once its link is active.
+	argAddress = "/t/ipconfig getifaddr en0"
+	// heldAddress is the address an active link holds unless a test says
+	// otherwise.
+	heldAddress = "192.168.4.40"
 	// argJoin is the Wi-Fi helper's hotspot join.
 	argJoin       = "/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name " + hotspot + " --out OUT"
 	argDisconnect = "/t/wifi-util disconnect"

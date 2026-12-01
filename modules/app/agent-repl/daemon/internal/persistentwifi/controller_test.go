@@ -86,6 +86,8 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	// THE MACHINE IS ON BATTERY POWER unless a test says otherwise
 	// (withPowerSource, hearSource): a closed lid then sets Low Power Mode.
 	h.c.powerSource = powerSourceFact{kind: powerSourceBattery}
+	// An active link holds an address unless a test says otherwise.
+	h.r.on(argAddress, answer{out: heldAddress + "\n"})
 	// A loss's record reads the radio's power; it is powered unless a test
 	// says otherwise.
 	h.r.on(argRadioPower, answer{out: radioPowered})
@@ -792,7 +794,7 @@ func TestUpdateToggleRefusesAnUnreadableModeAndChangesNothing(t *testing.T) {
 		t.Fatalf("Update() = %v, want mode_unreadable", resp)
 	}
 	for _, c := range h.r.ran() {
-		if c != argPmsetRead && c != argPorts && c != argSummary {
+		if c != argPmsetRead && c != argPorts && c != argSummary && c != argAddress {
 			t.Fatalf("a change step ran: %q", c)
 		}
 	}
