@@ -449,6 +449,17 @@ func statedExitFromText(text string) *int32 {
 	return nil
 }
 
+// returnedText is a result block's text for an optional `returned_text` field:
+// carried verbatim, and UNSET when the tool returned no text at all, never an
+// empty string (presence, never sentinels).
+func returnedText(block map[string]any) *string {
+	text := resultText(block["content"])
+	if text == "" {
+		return nil
+	}
+	return &text
+}
+
 // resultText flattens a result block's content down to the text the tool
 // returned, in the two shapes the vendor uses for it.
 func resultText(raw any) string {
@@ -925,11 +936,31 @@ func pushSuccess(call openCall, result map[string]any, ts int64) *conversationv1
 // reworded sentence must not become a different claim. A result with no text
 // leaves it unset.
 func readNotificationsSuccess(call openCall, block map[string]any, ts int64) *conversationv1.AgentReadNotificationsSuccess {
-	success := &conversationv1.AgentReadNotificationsSuccess{SettledAt: settledAt(ts, call.startedAt)}
-	if text := resultText(block["content"]); text != "" {
-		success.ReturnedText = &text
+	return &conversationv1.AgentReadNotificationsSuccess{
+		ReturnedText: returnedText(block),
+		SettledAt:    settledAt(ts, call.startedAt),
 	}
-	return success
+}
+
+// sendUserFileRequest reads what a SendUserFile call asked to send: its paths
+// in the call's order and its caption when it gave one. The input's `status`
+// and `display` literals are not carried, because a constant is not a fact.
+func sendUserFileRequest(input map[string]any) *conversationv1.AgentSendUserFileRequest {
+	return &conversationv1.AgentSendUserFileRequest{
+		Files:   stringList(input["files"]),
+		Caption: optionalString(input["caption"]),
+	}
+}
+
+// sendUserFileSuccess restates the request and carries what the delivery
+// returned VERBATIM: the vendor's own sentence naming the files it delivered,
+// never parsed. A result with no text leaves it unset.
+func sendUserFileSuccess(call openCall, block map[string]any, ts int64) *conversationv1.AgentSendUserFileSuccess {
+	return &conversationv1.AgentSendUserFileSuccess{
+		Request:      sendUserFileRequest(call.input),
+		ReturnedText: returnedText(block),
+		SettledAt:    settledAt(ts, call.startedAt),
+	}
 }
 
 // sentAtMs reads the vendor's send instant. It is an ISO string on the wire,

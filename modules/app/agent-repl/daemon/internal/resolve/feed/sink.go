@@ -126,6 +126,9 @@ func (r *resolver) drawActivity(s *wsState, agent *conversationv1.AgentId, act *
 	case *conversationv1.AgentActivity_ReadNotifications:
 		r.logger(s.id).Debug("daemon.feed.row_decision", "selected a feed row decision: case *conversationv1.AgentActivity_ReadNotifications", dlog.Context{"function": "drawActivity", "branch": "case *conversationv1.AgentActivity_ReadNotifications"})
 		row, err = r.drawReadNotifications(s, at, act, item.ReadNotifications)
+	case *conversationv1.AgentActivity_SendUserFile:
+		r.logger(s.id).Debug("daemon.feed.row_decision", "selected a feed row decision: case *conversationv1.AgentActivity_SendUserFile", dlog.Context{"function": "drawActivity", "branch": "case *conversationv1.AgentActivity_SendUserFile"})
+		row, err = r.drawSendUserFile(s, at, act, item.SendUserFile)
 	case *conversationv1.AgentActivity_SkillUse:
 		r.logger(s.id).Debug("daemon.feed.row_decision", "selected a feed row decision: case *conversationv1.AgentActivity_SkillUse", dlog.Context{"function": "drawActivity", "branch": "case *conversationv1.AgentActivity_SkillUse"})
 		row, err = r.drawSkill(s, at, act, item.SkillUse)

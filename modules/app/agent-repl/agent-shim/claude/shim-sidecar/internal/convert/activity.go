@@ -267,6 +267,13 @@ func (c *Converter) callItem(kind toolKind, name string, input map[string]any, t
 				StartedAt: startedAt(ts),
 			}},
 		}})
+	case kindSendUserFile:
+		return item(&conversationv1.AgentActivity_SendUserFile{SendUserFile: &conversationv1.AgentSendUserFile{
+			Result: &conversationv1.AgentSendUserFile_Start{Start: &conversationv1.AgentSendUserFileStart{
+				Request:   sendUserFileRequest(input),
+				StartedAt: startedAt(ts),
+			}},
+		}})
 	default:
 		return nil
 	}
@@ -552,6 +559,8 @@ func item(arm any) *conversationv1.AgentActivity {
 	case *conversationv1.AgentActivity_PushNotification:
 		activity.Item = a
 	case *conversationv1.AgentActivity_ReadNotifications:
+		activity.Item = a
+	case *conversationv1.AgentActivity_SendUserFile:
 		activity.Item = a
 	case *conversationv1.AgentActivity_Subagent:
 		activity.Item = a

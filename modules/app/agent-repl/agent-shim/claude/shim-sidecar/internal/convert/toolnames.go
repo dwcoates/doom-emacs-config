@@ -39,6 +39,7 @@ const (
 	kindCron
 	kindPushNotification
 	kindReadNotifications
+	kindSendUserFile
 	kindChessBoard
 )
 
@@ -72,6 +73,7 @@ var builtinTools = map[string]toolKind{
 	"CronList":          kindCron,
 	"PushNotification":  kindPushNotification,
 	"ReadNotifications": kindReadNotifications,
+	"SendUserFile":      kindSendUserFile,
 }
 
 // showChessBoardToolName is agent-repl's OWN board tool, served by the shim's

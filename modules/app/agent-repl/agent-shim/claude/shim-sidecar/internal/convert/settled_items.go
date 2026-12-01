@@ -307,6 +307,18 @@ func (c *Converter) settledItem(kind toolKind, call openCall, result, block map[
 		return item(&conversationv1.AgentActivity_ReadNotifications{ReadNotifications: &conversationv1.AgentReadNotifications{
 			Result: &conversationv1.AgentReadNotifications_Success{Success: readNotificationsSuccess(call, block, ts)},
 		}})
+	case kindSendUserFile:
+		if failed {
+			return item(&conversationv1.AgentActivity_SendUserFile{SendUserFile: &conversationv1.AgentSendUserFile{
+				Result: &conversationv1.AgentSendUserFile_Failure{Failure: &conversationv1.AgentSendUserFileFailure{
+					Error:   failure,
+					Request: sendUserFileRequest(call.input),
+				}},
+			}})
+		}
+		return item(&conversationv1.AgentActivity_SendUserFile{SendUserFile: &conversationv1.AgentSendUserFile{
+			Result: &conversationv1.AgentSendUserFile_Success{Success: sendUserFileSuccess(call, block, ts)},
+		}})
 	default:
 		return nil
 	}

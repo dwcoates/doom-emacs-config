@@ -221,6 +221,11 @@ message AgentActivity {
     // Drawn as the ordinary tool card, with what the read returned as its
     // output.
     AgentReadNotifications read_notifications = 38;
+    // The agent sending the user files through the vendor's own delivery
+    // (Claude Code's `SendUserFile` tool), which hands them to the user's
+    // Claude app. Drawn as the ordinary tool card, with the paths as its input
+    // and what the delivery returned as its output.
+    AgentSendUserFile send_user_file = 39;
   }
 }
 
@@ -787,6 +792,65 @@ message AgentReadNotificationsSuccess {
 message AgentReadNotificationsFailure {
   // What the call said when it failed, and when it settled.
   AgentToolFailure error = 1;
+}
+
+// ---- Sending files to the user: the vendor's own file delivery ----
+
+// One SendUserFile tool call. The vendor uploads each named file and hands it
+// to the user's Claude app with the agent's caption; agent-repl delivers
+// nothing itself and only records the call.
+message AgentSendUserFile {
+  // Where the call stands: the tool-call lifecycle every call shares. The set
+  // arm IS the state.
+  oneof result {
+    // The call was issued.
+    AgentSendUserFileStart start = 1;
+    // The call returned: the vendor answered the delivery.
+    AgentSendUserFileSuccess success = 2;
+    // The call could not be performed.
+    AgentSendUserFileFailure failure = 3;
+  }
+}
+
+// What the agent asked to send. The input's `status` and `display` literals
+// (observed only as "normal" and "render") are deliberately not carried: a
+// constant is not a fact, as AgentPushNotificationStart rules for its own
+// `status`.
+message AgentSendUserFileRequest {
+  // The files to send, as the call named them, in its order.
+  repeated string files = 1;
+  // The agent's caption for the delivery, verbatim. UNSET when the call gave
+  // none.
+  optional string caption = 2;
+}
+
+// A delivery this stream has begun carrying.
+message AgentSendUserFileStart {
+  // What the agent asked to send.
+  AgentSendUserFileRequest request = 1;
+  // When the call was issued.
+  AgentActivityStartedAt started_at = 2;
+}
+
+// The delivery returned.
+message AgentSendUserFileSuccess {
+  // What the agent asked to send, restated from the start so the settled
+  // frame alone draws the card.
+  AgentSendUserFileRequest request = 1;
+  // What the delivery returned, verbatim: the vendor's own sentence naming the
+  // files it delivered. Carried as the vendor's text and never parsed. UNSET
+  // when the vendor returned no text at all.
+  optional string returned_text = 2;
+  // When the call settled. UNSET when the producer observed no instant.
+  optional AgentActivitySettledAt settled_at = 3;
+}
+
+// The call could not be performed.
+message AgentSendUserFileFailure {
+  // What the call said when it failed, and when it settled.
+  AgentToolFailure error = 1;
+  // What the agent asked to send, restated from the start.
+  AgentSendUserFileRequest request = 2;
 }
 
 // ---- The push notification: the agent reaching an absent user ----
