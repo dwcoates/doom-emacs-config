@@ -1136,6 +1136,143 @@ func TestAnOpenHeadersUnfoldedCountsTheRowsNoFoldHides(t *testing.T) {
 	}
 }
 
+func TestAFoldIndicatorCountsOnlyTheWorkspacesItsFoldHides(t *testing.T) {
+	child := func(id, name string, parent ids.WorkspaceID) wsm.Workspace {
+		ws := workspace(id, name)
+		ws.Parent = &parent
+		return ws
+	}
+	foldedParent := func() wsm.Workspace {
+		parent := workspace("w-p", "parent")
+		parent.ChildrenFolded = true
+		return parent
+	}
+	foldedSub := func() wsm.Subsection {
+		sub := subsection("sub", "sub", 1)
+		sub.Folded = true
+		return sub
+	}
+	tests := []struct {
+		name    string
+		reg     func() sidebar.Registry
+		working []ids.WorkspaceID
+		// wantRepo, wantSub and wantParent are each box's indicator, 0 for
+		// none; wantSub is read only when the section has a subsection, and
+		// wantParent only when it holds w-p.
+		wantRepo, wantSub, wantParent uint32
+	}{
+		{
+			name: "an empty folded subsection draws none",
+			reg: func() sidebar.Registry {
+				reg := registry(workspace("w1", "one"))
+				reg.Subsections = []wsm.Subsection{foldedSub()}
+				return reg
+			},
+		},
+		{
+			name: "a folded parent whose children are all visible draws none",
+			reg: func() sidebar.Registry {
+				return registry(foldedParent(), child("w-a", "a", "w-p"), child("w-b", "b", "w-p"))
+			},
+			working: []ids.WorkspaceID{"w-a", "w-b"},
+		},
+		{
+			name: "a folded parent with two of three children visible hides one",
+			reg: func() sidebar.Registry {
+				return registry(foldedParent(), child("w-a", "a", "w-p"), child("w-b", "b", "w-p"), child("w-c", "c", "w-p"))
+			},
+			working:    []ids.WorkspaceID{"w-a", "w-b"},
+			wantParent: 1,
+		},
+		{
+			name: "a folded parent counts its hidden grandchild",
+			reg: func() sidebar.Registry {
+				return registry(foldedParent(), child("w-a", "a", "w-p"), child("w-b", "b", "w-p"), child("w-c", "c", "w-p"),
+					child("w-d", "d", "w-c"))
+			},
+			working:    []ids.WorkspaceID{"w-a", "w-b"},
+			wantParent: 2,
+		},
+		{
+			name: "an expanded parent draws none",
+			reg: func() sidebar.Registry {
+				return registry(workspace("w-p", "parent"), child("w-a", "a", "w-p"))
+			},
+		},
+		{
+			name: "a folded subsection counts its hidden members",
+			reg: func() sidebar.Registry {
+				reg := registry(in(workspace("w1", "one"), foldedSub()), in(workspace("w2", "two"), foldedSub()), workspace("w3", "three"))
+				reg.Subsections = []wsm.Subsection{foldedSub()}
+				return reg
+			},
+			working: []ids.WorkspaceID{"w1"},
+			wantSub: 1,
+		},
+		{
+			name: "a folded subsection whose members are all visible draws none",
+			reg: func() sidebar.Registry {
+				reg := registry(in(workspace("w1", "one"), foldedSub()))
+				reg.Subsections = []wsm.Subsection{foldedSub()}
+				return reg
+			},
+			working: []ids.WorkspaceID{"w1"},
+		},
+		{
+			name: "a folded repository counts its hidden workspaces at every depth",
+			reg: func() sidebar.Registry {
+				reg := registry(workspace("w-p", "parent"), child("w-a", "a", "w-p"), child("w-b", "b", "w-p"), workspace("w1", "one"))
+				reg.Repositories[0].Folded = true
+				return reg
+			},
+			working:  []ids.WorkspaceID{"w1"},
+			wantRepo: 3,
+		},
+		{
+			name: "a folded repository whose workspaces are all visible draws none",
+			reg: func() sidebar.Registry {
+				reg := registry(workspace("w1", "one"), workspace("w2", "two"))
+				reg.Repositories[0].Folded = true
+				return reg
+			},
+			working: []ids.WorkspaceID{"w1", "w2"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			r := arrange(t)
+			r.SetRegistry(tt.reg())
+			liveRegistry(r, tt.reg())
+
+			// Act.
+			for _, ws := range tt.working {
+				working(r, ws)
+			}
+
+			// Assert.
+			section := latest(t, r).GetRepository().GetSections()[0]
+			if got := section.GetHeader().GetFoldHides().GetWorkspaces(); got != tt.wantRepo {
+				t.Errorf("repository fold indicator = %d, want %d", got, tt.wantRepo)
+			}
+			for _, sub := range rosterwalk.Subsections(section) {
+				if got := sub.GetHeader().GetFoldHides().GetWorkspaces(); got != tt.wantSub {
+					t.Errorf("subsection fold indicator = %d, want %d", got, tt.wantSub)
+				}
+			}
+			for _, row := range rosterwalk.FlattenOpen(rosterwalk.SectionOpenRows(section)) {
+				want := uint32(0)
+				if row.GetRow().GetWorkspace().GetWorkspace().GetId() == "w-p" {
+					want = tt.wantParent
+				}
+				if got := row.GetFoldHides().GetWorkspaces(); got != want {
+					t.Errorf("row %s fold indicator = %d, want %d", row.GetRow().GetWorkspace().GetWorkspace().GetId(), got, want)
+				}
+			}
+		})
+	}
+}
+
 // countText is COUNT as "unfolded/workspaces".
 func countText(count *frontendv1.RosterOpenCount) string {
 	return fmt.Sprintf("%d/%d", count.GetUnfolded(), count.GetWorkspaces())

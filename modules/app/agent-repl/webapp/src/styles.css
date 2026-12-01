@@ -1047,10 +1047,11 @@ body {
    is plain text, a step smaller than its label (0.85em).
    - The folded count "(N)" (frontend.v1.RosterSectionHeader.count) sits
      between the label and the add control, in the label's color, present
-     while the section is folded (owner request, 2026-10-02). A repository
-     section under OPEN shows it folded or not (owner request, 2026-10-15),
-     and so does Backlog, whose count is every row it holds,
-     scrolled out of its viewport or not (owner request, 2026-10-19).
+     while the section is folded (owner request, 2026-10-02). Backlog shows
+     it folded or not, its count every row it holds, scrolled out of its
+     viewport or not (owner request, 2026-10-19). A repository section under
+     OPEN draws no count, only its fold indicator (owner ruling, 2026-12-01;
+     the .sb-fold-hides rule below).
    - The Merge Queue and Recently Merged sections' headers carry no "(N)"
      (owner requests, 2026-10-27 and 2026-11-01): each Recently Merged group
      counts its merges of today on its own header, and the Recently Merged
@@ -1068,7 +1069,6 @@ body {
   color: inherit;
 }
 #ws-sidebar .repo.folded > .repo-head .sb-count,
-#ws-sidebar .repo.repo-section > .repo-head .sb-count,
 #ws-sidebar .repo.backlog-section > .repo-head .sb-count { display: inline; }
 #ws-sidebar .repo-head .sb-open-count,
 #ws-sidebar .merged-group-head .sb-open-count,
@@ -1213,10 +1213,6 @@ body {
      mixed in, across the whole row. */
   background: var(--sidebar-ground);
 }
-#ws-sidebar .sb-subsection-head .sb-count { font-size: 0.85em; color: var(--repo-head-expanded); display: none; }
-/* A SUBSECTION'S MEMBER COUNT SHOWS ONLY WHILE IT IS FOLDED (owner request,
-   2026-11-23): an open subsection shows its members. */
-#ws-sidebar .sb-subsection.folded > .sb-subsection-head .sb-count { display: inline; }
 /* A SUBSECTION'S NAME WEARS THE REPOSITORY NAMES' INK (owner request,
    2026-10-30, superseding the canonical orange it wore earlier that day):
    --repo-head-expanded open, --repo-head-collapsed folded or empty, as a
@@ -1812,15 +1808,19 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 }
 #ws-sidebar .sb-deploys-more[hidden] { display: none; }
 
-/* A ROW'S CHILD COUNT (owner request, 2026-11-15) is a subsection header's
-   count (owner request, 2026-11-20: the one parenthetical, drawn by
-   showWorkspaceCountParenthetical): slightly smaller, its parentheses, slashes
-   and total in the subsection count's ink, never shrunk away by a long name.
-   Its merging number wears its own tone (.tone-purple). */
-#ws-sidebar .row .sb-child-count { font-size: 0.85em; color: var(--repo-head-expanded); flex: none; margin-left: 0.3em; display: none; }
-/* A ROW'S CHILD COUNT SHOWS ONLY WHILE ITS CHILDREN ARE FOLDED (owner request,
-   2026-11-23). */
-#ws-sidebar .ws.folded > .row .sb-child-count { display: inline; }
+/* THE FOLD INDICATOR'S "(N)" (owner ruling, 2026-12-01; src/sidebar/fold-hides.ts):
+   how many workspaces a fold hides, beside a repository's, a subsection's or
+   a row's name, slightly smaller and in the subsection names' ink, never
+   shrunk away by a long name. It shows only while its box is folded, so an
+   unfold this page asked for hides it before the daemon answers. */
+#ws-sidebar .sb-fold-hides { font-size: 0.85em; color: var(--repo-head-expanded); display: none; }
+/* A repository's takes its label's color, as its count did; a row's keeps
+   its own room beside the name. */
+#ws-sidebar .repo-head > .sb-fold-hides { color: inherit; }
+#ws-sidebar .row > .sb-fold-hides { flex: none; margin-left: 0.3em; }
+#ws-sidebar .repo.folded[data-fold-hides] > .repo-head > .sb-fold-hides,
+#ws-sidebar .sb-subsection.folded[data-fold-hides] > .sb-subsection-head > .sb-fold-hides,
+#ws-sidebar .ws.folded[data-fold-hides] > .row > .sb-fold-hides { display: inline; }
 #ws-sidebar .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A NAME'S PREFIX (src/name-prefix.ts) stands right before the name, its
    marks never taller than the name: each takes the line's em and no line
@@ -7156,15 +7156,16 @@ bubble-body.bubble-body { display: block; }
   text-decoration: line-through;
   color: color-mix(in srgb, var(--muted) 55%, transparent);
 }
-/* A FOLDED CONTAINER'S NAME IS STRUCK THROUGH (owner request, 2026-12-01): a
+/* A FOLDED CONTAINER'S NAME IS STRUCK THROUGH (owner request, 2026-12-01)
+   ONLY WHILE ITS FOLD HIDES A WORKSPACE (owner ruling, 2026-12-01): a
    repository or subsection header's label and a workspace row's name, while
-   its box wears the folded class (src/sidebar/folded-class.ts). Only the name
-   is struck, never the count "(N)" beside it. A workspace at its cold gate is
-   always folded (the daemon folds its children while the gate stands), so a
-   strike through a name always means folded. */
-#ws-sidebar .repo.folded > .repo-head .sb-label,
-#ws-sidebar .sb-subsection.folded > .sb-subsection-head .sb-subsection-label,
-#ws-sidebar .ws.folded > .row > .name {
+   its box wears the folded class (src/sidebar/folded-class.ts) and the
+   daemon's fold indicator (src/sidebar/fold-hides.ts). A fold whose every
+   workspace is drawn anyway, or that holds none, strikes nothing. Only the
+   name is struck, never the count "(N)" beside it. */
+#ws-sidebar .repo.folded[data-fold-hides] > .repo-head .sb-label,
+#ws-sidebar .sb-subsection.folded[data-fold-hides] > .sb-subsection-head .sb-subsection-label,
+#ws-sidebar .ws.folded[data-fold-hides] > .row > .name {
   text-decoration: line-through;
 }
 /* AN UNVIEWED ROW'S STRUCK NAME KEEPS ITS STATUS TONE (owner request,

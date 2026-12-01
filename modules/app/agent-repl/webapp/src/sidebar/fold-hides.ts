@@ -1,0 +1,54 @@
+/**
+ * fold-hides — THE FOLD INDICATOR (owner ruling, 2026-12-01): a folded
+ * repository section, subsection or workspace row strikes its name and draws
+ * "(N)" beside it ONLY while its fold actually hides a workspace, N being how
+ * many it hides at every depth. A fold that hides nothing (an empty box, or
+ * one whose every workspace is drawn anyway) draws neither.
+ *
+ * THE DAEMON COUNTS (frontend.v1.RosterFoldHides), so this module only draws
+ * its number, and every box paints it through `paintFoldHides`: the box wears
+ * `data-fold-hides`, which the stylesheet strikes the name under, and its
+ * header carries the one "(N)". The fold itself is still the box's folded
+ * class (`folded-class.ts`).
+ */
+import type { RosterFoldHides } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { MalformedView } from "../rpc/malformed.js";
+
+/** The attribute a box wears while its fold hides a workspace; the stylesheet strikes its name under it. */
+export const FOLD_HIDES_ATTRIBUTE = "data-fold-hides";
+
+/** The class of the "(N)" a box's header draws while its fold hides a workspace. */
+export const FOLD_HIDES_CLASS = "sb-fold-hides";
+
+/**
+ * How many workspaces the fold indicator U at PATH says the fold hides, or
+ * undefined for none. An indicator hiding no workspace is malformed: the
+ * daemon sends none instead.
+ */
+export function drawRosterFoldHides(u: RosterFoldHides | undefined, path: string): number | undefined {
+  if (u === undefined) return undefined;
+  if (u.workspaces === 0) throw new MalformedView(`${path}.workspaces`, "a fold indicator hides no workspace");
+  return u.workspaces;
+}
+
+/**
+ * Paint the fold indicator U, at PATH, on BOX: its `data-fold-hides`, and the
+ * "(N)" right after NAME, the box's name in its header. Answers whether the
+ * drawing changed; an unchanged indicator is left untouched.
+ */
+export function paintFoldHides(box: HTMLElement, name: HTMLElement, u: RosterFoldHides | undefined, path: string): boolean {
+  const hides = drawRosterFoldHides(u, path);
+  const text = hides === undefined ? null : `(${hides})`;
+  const next = name.nextElementSibling;
+  const drawn = next !== null && next.classList.contains(FOLD_HIDES_CLASS) ? next : null;
+  if ((drawn?.textContent ?? null) === text) return false;
+  box.toggleAttribute(FOLD_HIDES_ATTRIBUTE, text !== null);
+  drawn?.remove();
+  if (text !== null) {
+    const count = document.createElement("span");
+    count.className = FOLD_HIDES_CLASS;
+    count.textContent = text;
+    name.after(count);
+  }
+  return true;
+}

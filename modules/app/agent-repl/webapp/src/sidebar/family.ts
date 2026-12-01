@@ -9,6 +9,7 @@
  * an import cycle (test/import-cycles.test.ts).
  */
 import type {
+  RosterFoldHides,
   RosterOpenRowChildrenFold,
   RosterOpenRowFoldCover,
   RosterOpenRowRepositoryBlock,
@@ -43,6 +44,11 @@ export interface RowFamily {
    * own-repository or in a block (frontend.v1.RosterOpenRow.children_fold).
    */
   childrenFold?: RosterOpenRowChildrenFold;
+  /**
+   * An open row's fold indicator: how many workspaces its collapsed children
+   * fold hides, set only while it hides one (frontend.v1.RosterOpenRow.fold_hides).
+   */
+  foldHides?: RosterFoldHides;
   /**
    * An open row's standing under the folds: uncovered, hidden by a fold, or
    * drawn although a fold covers it (frontend.v1.RosterOpenRow.fold_cover).

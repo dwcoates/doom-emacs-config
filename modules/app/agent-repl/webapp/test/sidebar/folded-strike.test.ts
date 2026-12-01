@@ -2,50 +2,66 @@
 import { describe, expect, it } from "vitest";
 import { cascadedValue, inRail } from "../stylesheet.js";
 
-/** The painted text-decoration of the element at SELECTOR inside DRAWN, mounted in the rail. */
-function strikeOf(drawn: HTMLElement, selector: string): string {
+/** The painted value of PROPERTY on the element at SELECTOR inside DRAWN, mounted in the rail. */
+function paintedOf(drawn: HTMLElement, selector: string, property: string): string {
   return inRail(drawn, () => {
     const el = drawn.querySelector(selector);
     if (el === null) throw new Error(`the drawing has no ${selector}`);
-    return cascadedValue(el, "text-decoration");
+    return cascadedValue(el, property);
   });
 }
 
-/** A repository section box whose header holds a label and a count. */
-function repoSection(folded: boolean): HTMLElement {
+/** BOX's classes: its kind, plus the folded class when FOLDED. */
+function boxOf(kind: string, folded: boolean, hides: boolean, inner: string): HTMLElement {
   const box = document.createElement("div");
-  box.className = folded ? "repo repo-section folded" : "repo repo-section";
-  box.innerHTML = `<div class="repo-head"><span class="sb-label">doom</span><span class="sb-count">(3)</span></div>`;
+  box.className = folded ? `${kind} folded` : kind;
+  if (hides) box.setAttribute("data-fold-hides", "");
+  box.innerHTML = inner;
   return box;
 }
 
-/** A subsection box whose header holds a label and a count. */
-function subsection(folded: boolean): HTMLElement {
-  const box = document.createElement("div");
-  box.className = folded ? "sb-subsection folded" : "sb-subsection";
-  box.innerHTML = `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-count">(2)</span></div>`;
-  return box;
-}
+/** A repository section box whose header holds a label and a fold indicator. */
+const repoSection = (folded: boolean, hides: boolean): HTMLElement =>
+  boxOf("repo repo-section", folded, hides, `<div class="repo-head"><span class="sb-label">doom</span><span class="sb-fold-hides">(3)</span></div>`);
 
-/** A workspace row whose box does or does not wear the folded class. */
-function workspaceRow(folded: boolean): HTMLElement {
-  const box = document.createElement("div");
-  box.className = folded ? "ws folded" : "ws";
-  box.innerHTML = `<div class="row"><span class="name">feature</span></div>`;
-  return box;
-}
+/** A subsection box whose header holds a label and a fold indicator. */
+const subsection = (folded: boolean, hides: boolean): HTMLElement =>
+  boxOf("sb-subsection", folded, hides, `<div class="sb-subsection-head"><span class="sb-subsection-label">mine</span><span class="sb-fold-hides">(2)</span></div>`);
+
+/** A workspace row whose name holds a fold indicator beside it. */
+const workspaceRow = (folded: boolean, hides: boolean): HTMLElement =>
+  boxOf("ws", folded, hides, `<div class="row"><span class="name">feature</span><span class="sb-fold-hides">(1)</span></div>`);
+
+const BOXES = [
+  ["repository section's label", repoSection, ".sb-label"],
+  ["subsection's label", subsection, ".sb-subsection-label"],
+  ["workspace row's name", workspaceRow, ".name"],
+] as const;
 
 describe("a folded container's name", () => {
-  it.each([
-    ["a folded repository section's label", () => repoSection(true), ".sb-label", true],
-    ["an open repository section's label", () => repoSection(false), ".sb-label", false],
-    ["a folded repository section's count", () => repoSection(true), ".sb-count", false],
-    ["a folded subsection's label", () => subsection(true), ".sb-subsection-label", true],
-    ["an open subsection's label", () => subsection(false), ".sb-subsection-label", false],
-    ["a folded subsection's count", () => subsection(true), ".sb-count", false],
-    ["a folded workspace row's name", () => workspaceRow(true), ".name", true],
-    ["an open workspace row's name", () => workspaceRow(false), ".name", false],
-  ])("%s is struck through = %s", (_what, build, selector, struck) => {
-    expect(strikeOf(build(), selector).includes("line-through")).toBe(struck);
+  it.each(
+    BOXES.flatMap(([what, build, selector]) => [
+      [`a folded ${what} whose fold hides a workspace`, () => build(true, true), selector, true],
+      [`a folded ${what} whose fold hides nothing`, () => build(true, false), selector, false],
+      [`an open ${what}`, () => build(false, false), selector, false],
+    ]),
+  )("%s is struck through = %s", (_what, build, selector, struck) => {
+    expect(paintedOf(build(), selector, "text-decoration").includes("line-through")).toBe(struck);
+  });
+
+  it.each(BOXES.map(([what, build]) => [what, build] as const))("leaves a folded %s's fold indicator unstruck", (_what, build) => {
+    expect(paintedOf(build(true, true), ".sb-fold-hides", "text-decoration").includes("line-through")).toBe(false);
+  });
+});
+
+describe("a container's fold indicator", () => {
+  it.each(
+    BOXES.flatMap(([what, build]) => [
+      [`a folded ${what} whose fold hides a workspace`, () => build(true, true), "inline"],
+      // An unfold this page asked for leaves the box unfolded before the daemon answers.
+      [`an unfolded ${what} still carrying the daemon's indicator`, () => build(false, true), "none"],
+    ]),
+  )("%s shows its count: display %s", (_what, build, display) => {
+    expect(paintedOf(build(), ".sb-fold-hides", "display")).toBe(display);
   });
 });

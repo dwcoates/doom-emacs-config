@@ -98,6 +98,18 @@ refuses unknown fields."
            :unfolded (agent-repl-wire--decode-uint32
                       "RosterOpenCount" 'unfolded object)))))
 
+(defun agent-repl-wire-decode-roster-fold-hides (value)
+  "Decode VALUE as `RosterFoldHides', a plist `(:workspaces N)'.
+The fold indicator of a collapsed repository section, subsection or open
+row: how many workspaces its fold hides, at every depth, never 0.  The
+webview draws it.  Decoded because the codec refuses unknown fields."
+  (let ((object (agent-repl-wire--object "RosterFoldHides" value)))
+    (agent-repl-wire--check-keys "RosterFoldHides" object '(workspaces))
+    (let ((workspaces (agent-repl-wire--decode-uint32 "RosterFoldHides" 'workspaces object)))
+      (when (zerop workspaces)
+        (agent-repl-wire--fail "RosterFoldHides" 'workspaces "a fold indicator hides at least one workspace"))
+      (agent-repl-wire--decoded "RosterFoldHides" (list :workspaces workspaces)))))
+
 (defun agent-repl-wire-roster--decode-repository-name (message value)
   "Decode VALUE as MESSAGE, a repository message whose only field is `name'.
 Answers the plist `(:name NAME)'.  Every roster message that names a
@@ -1293,7 +1305,8 @@ gutter the sidebar draws, from the reach Emacs itself reported
   "Decode VALUE as `RosterOpenRow'.  ITS ROW CARRIES ITS IDENTITY ALONE
 \(`agent-repl-wire-decode-roster-row-identity'): the content is the push\='s.
 The plist is `(:row ROW :tab TAB :children ROWS :repository-blocks BLOCKS
-:children-fold FOLD :fold-cover COVER :recency-gutter GUTTER)'.  CHILDREN are
+:children-fold FOLD :fold-cover COVER :recency-gutter GUTTER
+:fold-hides HIDES)'.  CHILDREN are
 the row's open children of its own repository, each itself an open row, in
 drawn order; BLOCKS are
 its children of other repositories, one `RosterOpenRowRepositoryBlock' per
@@ -1301,9 +1314,11 @@ repository, drawn after CHILDREN.  FOLD is set exactly when the row has a
 child of either kind, and folds them all.  COVER is the row's standing under
 the folds (`agent-repl-wire-decode-roster-open-row-fold-cover').  GUTTER is
 the recency gutter (`agent-repl-wire-decode-roster-open-row-recency-gutter'),
-nil when the recency walk reaches no tab of the row soon."
+nil when the recency walk reaches no tab of the row soon.  HIDES is the
+row's fold indicator (`agent-repl-wire-decode-roster-fold-hides'), nil
+unless its collapsed children fold hides a workspace."
   (let ((object (agent-repl-wire--object "RosterOpenRow" value)))
-    (agent-repl-wire--check-keys "RosterOpenRow" object '(row tab children repositoryBlocks childrenFold foldCover recencyGutter))
+    (agent-repl-wire--check-keys "RosterOpenRow" object '(row tab children repositoryBlocks childrenFold foldCover recencyGutter foldHides))
     (agent-repl-wire--decoded
      "RosterOpenRow"
      (list :row (agent-repl-wire--decode-message
@@ -1323,7 +1338,10 @@ nil when the recency walk reaches no tab of the row soon."
                         #'agent-repl-wire-decode-roster-open-row-fold-cover)
            :recency-gutter (agent-repl-wire--decode-optional-message
                             "RosterOpenRow" 'recencyGutter object
-                            #'agent-repl-wire-decode-roster-open-row-recency-gutter)))))
+                            #'agent-repl-wire-decode-roster-open-row-recency-gutter)
+           :fold-hides (agent-repl-wire--decode-optional-message
+                        "RosterOpenRow" 'foldHides object
+                        #'agent-repl-wire-decode-roster-fold-hides)))))
 
 (defun agent-repl-wire-decode-roster-open-rows (value)
   "Decode VALUE as `RosterOpenRows', a plist `(:rows OPEN-ROWS)'."
@@ -1399,11 +1417,13 @@ Fold state is WEBVIEW-LOCAL and is no element of this view."
                    #'agent-repl-wire-decode-roster-section-header-count)))))
 
 (defun agent-repl-wire-decode-roster-open-header (value)
-  "Decode VALUE as `RosterOpenHeader', a plist `(:label :count)'.
+  "Decode VALUE as `RosterOpenHeader', a plist `(:label :count :fold-hides)'.
 A repository section's or a subsection's header, whose count is an
-Open-section count (`RosterOpenCount')."
+Open-section count (`RosterOpenCount') and whose fold indicator
+\(`agent-repl-wire-decode-roster-fold-hides') is nil unless its collapsed
+fold hides a workspace."
   (let ((object (agent-repl-wire--object "RosterOpenHeader" value)))
-    (agent-repl-wire--check-keys "RosterOpenHeader" object '(label count))
+    (agent-repl-wire--check-keys "RosterOpenHeader" object '(label count foldHides))
     (agent-repl-wire--decoded
      "RosterOpenHeader"
      (list :label (agent-repl-wire--decode-message
@@ -1411,7 +1431,10 @@ Open-section count (`RosterOpenCount')."
                    #'agent-repl-wire-decode-roster-label)
            :count (agent-repl-wire--decode-message
                    "RosterOpenHeader" 'count object
-                   #'agent-repl-wire-decode-roster-open-count)))))
+                   #'agent-repl-wire-decode-roster-open-count)
+           :fold-hides (agent-repl-wire--decode-optional-message
+                        "RosterOpenHeader" 'foldHides object
+                        #'agent-repl-wire-decode-roster-fold-hides)))))
 
 (defun agent-repl-wire-decode-roster-repo-key-repository (value)
   "Decode `RosterRepoKey''s `repository' field VALUE as a RepositoryRef."

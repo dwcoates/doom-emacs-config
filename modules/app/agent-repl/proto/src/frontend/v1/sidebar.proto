@@ -601,6 +601,10 @@ message RosterOpenRow {
   // alone decides which fold covers a row, so the sidebar draws or hides the
   // row by this arm and never re-derives coverage from the folds it draws.
   RosterOpenRowFoldCover fold_cover = 9;
+  // THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when the row's
+  // children are collapsed (`children_fold`) and at least one workspace of
+  // its family, at any depth, is hidden; UNSET otherwise.
+  optional RosterFoldHides fold_hides = 10;
 }
 
 // WHETHER A FOLD COVERS AN OPEN ROW, and if it does, whether the row is drawn
@@ -1244,9 +1248,10 @@ message RosterOpenSectionCollapsed {}
 
 // AN OPEN-SECTION COUNT: how many rows a part of the Open section lists, and
 // how many of them are not folded. It is the count of the Open section's
-// heading (RosterRepositoryView.open_count), of every repository section's
-// header and of every subsection's (RosterOpenHeader). Every count in the
-// Open section is drawn "(unfolded/workspaces)" (owner request, 2026-11-19).
+// heading (RosterRepositoryView.open_count), drawn "(unfolded/workspaces)"
+// (owner request, 2026-11-19), and the tally of every repository section's
+// and every subsection's rows (RosterOpenHeader.count), which no client draws:
+// a header draws its fold indicator instead (RosterFoldHides).
 //
 // The Open heading's is the sum of the repository sections' counts, so it is
 // the number a person arrives at by counting every entry, a folded section's
@@ -1265,11 +1270,32 @@ message RosterOpenCount {
 }
 
 // A header inside the Open section, as a repository section and a subsection
-// draw it: the label and the Open-section count beside it.
+// draw it: the label and, while the part's fold hides a workspace, its fold
+// indicator.
 message RosterOpenHeader {
   RosterLabel label = 1;
   // The rows the part lists and how many of them are not folded. Always set.
+  // Not drawn: the header's fold indicator is `fold_hides`.
   RosterOpenCount count = 2;
+  // THE PART'S FOLD INDICATOR (RosterFoldHides). SET exactly when the part
+  // (the repository section or the subsection) is collapsed and at least one
+  // workspace it lists, at any depth, is hidden; UNSET otherwise.
+  optional RosterFoldHides fold_hides = 3;
+}
+
+// THE FOLD INDICATOR (owner ruling, 2026-12-01): a collapsed box (a
+// repository section, a subsection, or an open row's children) strikes its
+// name and draws "(N)" beside it ONLY while its fold actually hides a
+// workspace. N counts the workspaces under the box, at every depth, whose tab
+// is folded (RosterOpenRowTabFolded): a workspace a covering fold still draws
+// (RosterOpenRowFoldCoverSurfaced: working, unread, selected, or above one of
+// those) is not hidden and is not counted. A collapsed box that hides nothing,
+// empty or with every workspace surfaced, carries none and draws neither. THE
+// DAEMON ALONE COUNTS, so every client draws the one number.
+message RosterFoldHides {
+  // How many workspaces the fold hides. Never 0: a fold that hides none
+  // carries no indicator.
+  uint32 workspaces = 1;
 }
 
 // One repository's section: identity, header, rows.

@@ -29,7 +29,7 @@ import { addRowMemory, showRowMemory } from "./memory.js";
 import { createControl } from "../control.js";
 import { renameOnDoubleClick } from "./rename.js";
 import { swallowChildlessMarkClick, wireChildrenFold } from "./children-fold.js";
-import { drawChildCount } from "./child-count.js";
+import { paintFoldHides } from "./fold-hides.js";
 import { pathedFamilies, type RowFamily, type RowKin } from "./family.js";
 import type {
   RosterRow,
@@ -64,6 +64,7 @@ import type {
   RosterOpenRowRepositoryBlock,
   RosterOpenRowRepositoryDivider,
   RosterOpenRowChildrenFold,
+  RosterFoldHides,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import {
   SelectInEditorResponseSchema,
@@ -125,7 +126,7 @@ const log = createLogger("webapp.sidebar.row");
 
 /** Draw FAMILY, a row of one list and its family, at PATH (`drawRosterRow`). */
 export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: string, place: RowPlace = "grouping"): HTMLElement {
-  const drawn = drawRosterRow(requireMessage(family.row, `${path}.row`), sc, `${path}.row`, place, family, path, family.childrenFold);
+  const drawn = drawRosterRow(requireMessage(family.row, `${path}.row`), sc, `${path}.row`, place, family, path, family.childrenFold, family.foldHides);
   const cover = foldCoverOf(family, place, path);
   if (cover !== "uncovered") drawn.classList.add(COVERED_ROW_CLASS);
   if (cover === "surfaced") drawn.classList.add(SURFACED_ROW_CLASS);
@@ -206,6 +207,7 @@ export function drawRosterRow(
   kin: RowKin = {},
   familyPath: string = path,
   childrenFold?: RosterOpenRowChildrenFold,
+  foldHides?: RosterFoldHides,
 ): HTMLElement {
   const merged = place === "merged";
   const backlog = place === "backlog";
@@ -388,9 +390,9 @@ export function drawRosterRow(
   drawNameInk(label, name);
   if (place === "grouping") renameOnDoubleClick(label, sc, workspace, name);
   line.appendChild(label);
-  // A ROW WITH CHILDREN SAYS HOW MANY, in grey after its name.
-  const childCount = place === "grouping" ? drawChildCount(kin, familyPath) : undefined;
-  if (childCount !== undefined) line.appendChild(childCount);
+  // A ROW WHOSE FOLDED CHILDREN HIDE A WORKSPACE SAYS HOW MANY, after its
+  // name, and its name is struck (`fold-hides.ts`).
+  paintFoldHides(ws, label, foldHides, `${familyPath}.foldHides`);
 
   // PRESENCE, NEVER A SENTINEL: an absent marker or badge draws nothing at
   // all rather than an empty element holding its place.

@@ -97,7 +97,7 @@ import {
   drawCreateSubsectionControl,
   drawRosterSubsection,
   installArrangeDrag,
-  paintSubsectionCount,
+  paintSubsectionFoldHides,
   REPOSITORY_ATTRIBUTE,
   requireDrawnBucket,
   stampBucket,
@@ -139,6 +139,7 @@ import { formatAge } from "../duration.js";
 import { paintRecencyGutters, recencyGutters } from "./recency-gutters.js";
 import { paintTabNumbers, tabNumbers } from "./tab-numbers.js";
 import { drawRosterOpenCount, openCountText } from "./open-count.js";
+import { paintFoldHides } from "./fold-hides.js";
 
 const log = createLogger("webapp.sidebar.roster");
 
@@ -641,13 +642,19 @@ function sameButRows(a: RosterRepoSection, b: RosterRepoSection): boolean {
     // between repositories, and the patch repaints it
     // (`paintRepoSection`), so it is no reason to redraw the section.
     if (section.fold.case === "expanded") section.fold.value.collapse = { case: undefined };
-    if (section.header !== undefined) section.header.count = undefined;
+    if (section.header !== undefined) {
+      section.header.count = undefined;
+      section.header.foldHides = undefined;
+    }
     section.entries = section.entries.filter((entry) => entry.entry.case === "subsection");
     for (const entry of section.entries) {
       if (entry.entry.case !== "subsection") continue;
       const sub = entry.entry.value;
       sub.openRows = undefined;
-      if (sub.header !== undefined) sub.header.count = undefined;
+      if (sub.header !== undefined) {
+        sub.header.count = undefined;
+        sub.header.foldHides = undefined;
+      }
       if (sub.fold.case === "expanded") sub.fold.value.collapse = { case: undefined };
     }
   }
@@ -687,7 +694,7 @@ export function paintRepoSection(element: HTMLElement, u: RosterRepoSection, pat
   wire.forEach(({ subsection: sub, path: subPath }, index) => {
     requireDrawnBucket(drawn[index], subsectionBucket(sub, subPath), subPath);
     paintHoldsCurrent(drawn[index], drawRosterHoldsCurrent(sub.fold, `${subPath}.fold`));
-    if (paintSubsectionCount(drawn[index], sub, subPath)) repainted += 1;
+    if (paintSubsectionFoldHides(drawn[index], sub, subPath)) repainted += 1;
   });
   return repainted;
 }
@@ -699,6 +706,11 @@ export function paintRepoSection(element: HTMLElement, u: RosterRepoSection, pat
  * count changed.
  */
 function paintSectionCount(section: HTMLElement, u: SectionHeader, path: string): boolean {
+  if (u.$typeName === "frontend.v1.RosterOpenHeader") {
+    const label = section.querySelector<HTMLElement>(`:scope > .repo-head > .${SECTION_LABEL_CLASS}`);
+    if (label === null) throw new Error(`invariant: ${path}'s section is drawn with no label`);
+    return paintFoldHides(section, label, u.foldHides, `${path}.foldHides`);
+  }
   const count = section.querySelector<HTMLElement>(":scope > .repo-head > [data-section-count]");
   if (count === null) throw new Error(`invariant: ${path}'s section is drawn with no count`);
   const text = sectionCountText(u, path);
@@ -1465,20 +1477,23 @@ export function drawRosterSectionHeader(
   path: string,
   countless = false,
 ): HTMLElement {
-  const header = drawFoldHeader(
-    drawSectionLabel(requireMessage(u.label, `${path}.label`), `${path}.label`),
-    section,
-    gesture,
-  );
+  const label = drawSectionLabel(requireMessage(u.label, `${path}.label`), `${path}.label`);
+  const header = drawFoldHeader(label, section, gesture);
   if (countless) {
     if (u.count !== undefined) throw new MalformedView(`${path}.count`, "this section's header carries no count");
     return header;
   }
-  // THE FOLDED COUNT sits between the label and the add control the repo
-  // section appends after this header. The daemon resolves it (the rows the
-  // unfolded section shows, nested family rows included); the stylesheet
-  // shows the count under the section's `.folded` only, and nothing here
-  // counts or hides it.
+  // A REPOSITORY SECTION'S HEADER DRAWS ITS FOLD INDICATOR (`fold-hides.ts`)
+  // after the label, and no count: "(N)" only while its fold hides a
+  // workspace.
+  if (u.$typeName === "frontend.v1.RosterOpenHeader") {
+    paintFoldHides(section, label, u.foldHides, `${path}.foldHides`);
+    return header;
+  }
+  // THE FOLDED COUNT sits between the label and the add control the section
+  // appends after this header. The daemon resolves it; the stylesheet shows
+  // the count under the section's `.folded` only, and nothing here counts or
+  // hides it.
   const count = document.createElement("span");
   count.className = "sb-count";
   count.setAttribute("data-section-count", "");
@@ -1503,15 +1518,8 @@ export function drawFoldHeader(label: HTMLElement, section: HTMLElement, gesture
   return header;
 }
 
-/**
- * The count U, the header at PATH, draws: an Open-section count as every
- * count in the Open section is spelled, "(U/N)" (`open-count.ts`), and any
- * other section's as "(N)".
- */
-function sectionCountText(u: SectionHeader, path: string): string {
-  if (u.$typeName === "frontend.v1.RosterOpenHeader") {
-    return openCountText(drawRosterOpenCount(requireMessage(u.count, `${path}.count`), `${path}.count`));
-  }
+/** The count U, the header at PATH outside the Open section, draws: "(N)". */
+function sectionCountText(u: RosterSectionHeader, path: string): string {
   return `(${drawRosterSectionCount(requireMessage(u.count, `${path}.count`), `${path}.count`)})`;
 }
 
