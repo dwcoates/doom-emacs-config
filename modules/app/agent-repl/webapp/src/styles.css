@@ -9814,7 +9814,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-queue-bypass[data-mode="held-elsewhere"] { opacity: 0.45; }
 .topbar-queue-bypass[data-mode="held-elsewhere"] .topbar-queue-bypass-button { cursor: default; }
 /* A TOGGLE IN FLIGHT PULSES, subtly: turning the wifi mode on runs the whole
-   change (hotspot, power settings, display), and turning remote control on may
+   change (power settings, display), and turning remote control on may
    start a shim, before the daemon answers, which takes seconds. The attribute
    is set while the call stands and removed at its answer. */
 .topbar-queue-bypass[data-settling],
