@@ -270,6 +270,7 @@ const defaultLoginSocket = "~/.cache/agent-repl/sock/login.sock"
 // the flag nor the environment (chessboardrpc.EnvSocket) names one: the
 // service's own default.
 const defaultChessboardSocket = "~/.cache/agent-repl/sock/chessboard.sock"
+
 // defaultNewsDigestSocket is the news digest service's socket when neither the
 // flag nor the environment (newsdigestfront.EnvSocket) names one: the service's
 // own default.
