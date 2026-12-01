@@ -839,35 +839,24 @@ func repoGroupHeader(repo wsm.Repository) *frontendv1.RosterMergedRepoGroupHeade
 }
 
 // backlogSection resolves the backlog: the open workspaces
-// the user hid (SetWorkspaceBacklogged), which have NO TAB. Its rows nest by
-// lineage among the backlogged workspaces alone, so a backlogged family keeps its
-// shape (a workspace with open children cannot be backlogged, so a backlogged row's
-// family is backlogged too); its top-level rows go in HIDE ORDER, the latest hide
-// first (sortBackloggedNewestFirst, owner request 2026-10-13), and its count is
-// the rows it draws.
+// the user hid (SetWorkspaceBacklogged), which have NO TAB. Its rows are all
+// top-level, since a move into the backlog clears the workspace's parent
+// (wsm's backlogRow, owner ruling 2026-12-01), so no row nests; they go in
+// HIDE ORDER, the latest hide first (sortBackloggedNewestFirst, owner request
+// 2026-10-13), and its count is the rows it draws.
 func (r *resolver) backlogSection(backlogged []wsm.Workspace, rc rowContext, log dlog.Logger) *frontendv1.RosterBacklogSection {
 	log = log.With(dlog.Context{"section": "backlog"})
-	tree := nest(backlogged, log)
 	rows := &frontendv1.RosterBacklogRows{}
-	for _, ws := range sortBackloggedNewestFirst(tree.roots) {
-		rows.Rows = append(rows.Rows, r.backlogRow(ws, tree, rc, log))
+	for _, ws := range sortBackloggedNewestFirst(backlogged) {
+		rows.Rows = append(rows.Rows, &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)})
 	}
 	section := &frontendv1.RosterBacklogSection{
-		Header:      sectionHeader(BacklogSectionLabel, len(rosterwalk.FlattenBacklog(rows.GetRows()))),
+		Header:      sectionHeader(BacklogSectionLabel, len(rows.GetRows())),
 		BacklogRows: rows,
 	}
 	setBacklogFold(section, r.state.reg.View.BacklogFolded)
 	setBacklogHeight(section, r.state.reg.View.BacklogHeight)
 	return section
-}
-
-// backlogRow composes one backlogged row and its backlogged family below it.
-func (r *resolver) backlogRow(ws wsm.Workspace, tree forest, rc rowContext, log dlog.Logger) *frontendv1.RosterBacklogRow {
-	out := &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)}
-	for _, child := range tree.children[ws.ID] {
-		out.Children = append(out.Children, r.backlogRow(child, tree, rc, log))
-	}
-	return out
 }
 
 // closedRows resolves the closed list: the closed workspaces that never
