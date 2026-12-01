@@ -540,13 +540,16 @@ func TestAKeepDrainingBounceLeavesTheWorkspaceDrained(t *testing.T) {
 	g.finish(h, nil)
 	disposition, err := h.q.Submit(context.Background(), submission("after", "sent after the transfer"))
 
-	// Assert
-	if err != nil {
-		t.Fatalf("Submit: %v", err)
+	// Assert: the workspace stays drained, and a prompt sent to it here is
+	// refused for its new owner rather than held for a shim this daemon never
+	// starts (movedAway).
+	if !errors.Is(err, bounce.ErrMovedAway) {
+		t.Fatalf("Submit = (%+v, %v), want ErrMovedAway", disposition, err)
 	}
 	if !h.q.isDraining(theWorkspace) || disposition.Delivered {
-		t.Fatalf("draining=%v disposition=%+v, want the workspace to stay drained and hold the prompt", h.q.isDraining(theWorkspace), disposition)
+		t.Fatalf("draining=%v disposition=%+v, want the workspace to stay drained and nothing delivered", h.q.isDraining(theWorkspace), disposition)
 	}
+	noHolds(t, h)
 }
 
 // TestEndingAKeptDrainResumesDispatch pins the handover reclaim's queue half:
@@ -2795,5 +2798,91 @@ func TestBouncingAnswersWhetherABounceDrainsTheWorkspace(t *testing.T) {
 	// Assert
 	if before || !during {
 		t.Fatalf("Bouncing = (before %v, during %v), want (false, true)", before, during)
+	}
+}
+
+// moveOff takes the workspace off this daemon as a handover does: a
+// dispatch-quiet move over work in flight, sealed (SealMove), and, when KEPT,
+// finished so its drain is kept for the new owner. A move left sealed has its
+// transfer finished at the test's end.
+func moveOff(t *testing.T, h *harness, kept bool) {
+	t.Helper()
+	busy(t, h)
+	transfer := newGate()
+	startQuietMove(t, h, transfer)
+	if _, _, err := h.q.SealMove(context.Background(), theWorkspace); err != nil {
+		t.Fatalf("SealMove: %v", err)
+	}
+	if kept {
+		transfer.finish(h, nil)
+		return
+	}
+	t.Cleanup(func() { transfer.finish(h, nil) })
+}
+
+func TestMovedAwayIsASealedMoveOrAKeptDrain(t *testing.T) {
+	tests := []struct {
+		name    string
+		pending *pendingBounce
+		want    bool
+	}{
+		{name: "no bounce stands", pending: nil, want: false},
+		{name: "a bounce drains, neither sealed nor kept", pending: &pendingBounce{draining: true}, want: false},
+		{name: "a move has sealed what it carries", pending: &pendingBounce{draining: true, sealed: true}, want: true},
+		{name: "a finished move keeps the drain", pending: &pendingBounce{draining: true, kept: true}, want: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.q.state(theWorkspace).bounce = tc.pending
+
+			// Act
+			got := h.q.movedAway(theWorkspace)
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("movedAway = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMovedAwayIsFalseForAWorkspaceNeverSeen(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	got := h.q.movedAway(theWorkspace)
+
+	// Assert
+	if got {
+		t.Fatal("movedAway = true for a workspace the queue never saw, want false")
+	}
+}
+
+// TestEndingAKeptDrainTakesIntakeAgain pins that a workspace taken back
+// (EndKeptDrain) is this daemon's again: a session act sent then is run here,
+// not refused as moved away.
+func TestEndingAKeptDrainTakesIntakeAgain(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, g.moving("handover_transfer")); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	g.awaitStart(t)
+	g.finish(h, nil)
+
+	// Act
+	h.q.EndKeptDrain(theWorkspace)
+	err := h.q.SubmitSessionAct(context.Background(), theWorkspace, Act{Kind: ActSetModel, Value: "opus", Turn: "t-model"})
+
+	// Assert
+	if err != nil {
+		t.Fatalf("SubmitSessionAct after the reclaim = %v, want it run", err)
+	}
+	if h.q.movedAway(theWorkspace) {
+		t.Fatal("movedAway = true after the reclaim, want false")
 	}
 }

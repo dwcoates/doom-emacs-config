@@ -1358,6 +1358,20 @@ func (q *queue) releaseDrainHoldsLocked(ctx context.Context, ws ids.WorkspaceID,
 	return true
 }
 
+// movedAway reports whether the workspace was moved off this daemon: a move
+// has sealed what its queue carries (SealMove), or a move finished and keeps
+// the workspace drained for its new owner (kept). Either way nothing asked of
+// this daemon can reach the workspace, so every intake -- a prompt, a session
+// act, a bounce, an exclusive call -- is refused with bounce.ErrMovedAway and
+// asked of the daemon it moved to. EndKeptDrain (the workspace taken back)
+// makes it false again.
+func (q *queue) movedAway(ws ids.WorkspaceID) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	state, ok := q.states[ws]
+	return ok && state.bounce != nil && (state.bounce.sealed || state.bounce.kept)
+}
+
 // isDraining reports whether a workspace's dispatch is suspended by a bounce.
 func (q *queue) isDraining(ws ids.WorkspaceID) bool {
 	q.mu.Lock()

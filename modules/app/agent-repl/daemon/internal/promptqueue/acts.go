@@ -99,6 +99,17 @@ func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	d := q.lockDelivery(ws)
 	defer d.unlock()
 
+	// A WORKSPACE MOVED OFF THIS DAEMON TAKES NO ACT HERE (movedAway): held,
+	// it would be run by no daemon, and with the shim handed over it would
+	// start a revival the successor's ownership refuses. This is decided
+	// before the shim is looked for: in a deploy's handover an enqueue compaction
+	// reached the outgoing daemon after its handover, found no shim, and
+	// recorded a failed revival for a workspace the successor served.
+	if q.movedAway(ws) {
+		log.Log(refusalLevel(ctx, dlog.LevelInfo), opAct, logsite.Msg("the workspace was moved off this daemon; the act is refused so it is asked of the daemon it moved to"), nil)
+		return false, fmt.Errorf("session act %q on %q: %w", act.Kind, ws, bounce.ErrMovedAway)
+	}
+
 	// AN ACT WITH NO SHIM IS ITS SESSION'S REVIVAL, WHATEVER ITS KIND, exactly
 	// as a prompt is (Submit): a hibernated session is idle, not dead. It is
 	// held, as a prompt would be, and the shim started for it; the session
@@ -137,13 +148,6 @@ func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	}
 	if !ahead {
 		return false, q.runAct(ctx, d, act, nil, log)
-	}
-	if q.sealedForMove(ws) {
-		// THE MOVE HAS SEALED WHAT IT CARRIES: an act held here now would be
-		// run by no daemon. It is refused so the caller asks the daemon the
-		// workspace moves to.
-		log.Log(refusalLevel(ctx, dlog.LevelInfo), opAct, logsite.Msg("the workspace's move has sealed what it carries; the act is refused so it is asked of the daemon the workspace moves to"), nil)
-		return false, fmt.Errorf("session act %q on %q: %w", act.Kind, ws, bounce.ErrMovedAway)
 	}
 	sub := heldActSubmission(ws, act)
 	if _, err := q.hold(ctx, sub, running, nil, log); err != nil {
@@ -265,15 +269,6 @@ func (q *queue) whatIsAhead(ctx context.Context, d *delivery, log dlog.Logger) (
 		return "", false, fmt.Errorf("read the holds for %q: %w", ws, err)
 	}
 	return "", len(standing) > 0, nil
-}
-
-// sealedForMove reports whether a move has sealed what the workspace's queue
-// carries.
-func (q *queue) sealedForMove(ws ids.WorkspaceID) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	state, ok := q.states[ws]
-	return ok && state.bounce != nil && state.bounce.sealed
 }
 
 // runAct performs one act against the shim now, with the delivery lock

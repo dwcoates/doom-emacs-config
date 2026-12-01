@@ -8,6 +8,7 @@ import (
 	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
@@ -78,6 +79,15 @@ func (q *queue) submit(ctx context.Context, sub Submission) (Disposition, error)
 	// 2026-10-31).
 	d := q.lockDelivery(sub.WS)
 	defer d.unlock()
+
+	// A WORKSPACE MOVED OFF THIS DAEMON TAKES NO PROMPT HERE (movedAway):
+	// held for "the new shim", it would wait on a shim this daemon never
+	// starts, and with the shim handed over it would start a revival the
+	// successor's ownership refuses. The sender asks the daemon it moved to.
+	if q.movedAway(sub.WS) {
+		log.Log(refusalLevel(ctx, dlog.LevelInfo), opSubmit, logsite.Msg("the workspace was moved off this daemon; the submission is refused so it is asked of the daemon it moved to"), nil)
+		return Disposition{}, fmt.Errorf("submit to %q: %w", sub.WS, bounce.ErrMovedAway)
+	}
 
 	// A PROMPT DELIVERED ON ARRIVAL IS NEVER HELD: it goes now, or waits
 	// under the named wait that keeps it (arrival.go).
