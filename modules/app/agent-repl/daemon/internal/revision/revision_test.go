@@ -342,6 +342,22 @@ func TestARevisionsInstructionIsTheBriefAheadOfWhatTheUserSaid(t *testing.T) {
 	}
 }
 
+func TestARevisionsBriefLimitsAddedSubbranchesToOneDepthPerChangedBranch(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, &fakeShim{answer: succeeded}, repoPromptsDir)
+
+	// Act.
+	h.reviseAndWait(t, ask("entropy", "what does this mean"))
+
+	// Assert.
+	brief := h.shim.asked()[0].GetInstruction().GetContent().GetBlocks()[0].GetText().GetText()
+	for _, want := range []string{"no deeper than one level beneath any branch you change", "never grandchildren", "Pruning branches is always fine"} {
+		if !strings.Contains(brief, want) {
+			t.Fatalf("the brief lacks %q: %q", want, brief)
+		}
+	}
+}
+
 func TestASucceededRevisionLeavesThePendingStateToThePageLine(t *testing.T) {
 	// Arrange.
 	h := newHarness(t, &fakeShim{answer: succeeded}, repoPromptsDir)
