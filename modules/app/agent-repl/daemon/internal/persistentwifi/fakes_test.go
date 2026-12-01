@@ -547,3 +547,35 @@ func (p *fakePower) source(context.Context) (<-chan error, func()) {
 	p.once.Do(func() { close(p.watching) })
 	return p.changes, func() {}
 }
+
+// fakeStoredMode is the user's stored mode choice in memory, with an error for
+// each operation.
+type fakeStoredMode struct {
+	mu               sync.Mutex
+	rec              *StoredMode
+	loadErr, saveErr error
+	saves            int
+}
+
+func (f *fakeStoredMode) Load() (StoredMode, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.loadErr != nil {
+		return StoredMode{}, false, f.loadErr
+	}
+	if f.rec == nil {
+		return StoredMode{}, false, nil
+	}
+	return *f.rec, true, nil
+}
+
+func (f *fakeStoredMode) Save(m StoredMode) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	f.saves++
+	f.rec = &m
+	return nil
+}

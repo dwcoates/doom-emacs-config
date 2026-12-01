@@ -185,6 +185,12 @@ func TestStateFromServiceTranslatesEveryArm(t *testing.T) {
 		{"service unreachable", st(func(s *persistentwifiv1.PersistentWifiState) {
 			s.ServiceUnreachable = &persistentwifiv1.PersistentWifiServiceUnreachable{Detail: "not yet answered"}
 		})},
+		{"ac hold over a stored choice of off", st(func(s *persistentwifiv1.PersistentWifiState) {
+			s.AcHold = &persistentwifiv1.PersistentWifiAcHold{StoredOn: false}
+		})},
+		{"ac hold over a stored choice of on", st(func(s *persistentwifiv1.PersistentWifiState) {
+			s.AcHold = &persistentwifiv1.PersistentWifiAcHold{StoredOn: true}
+		})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -58,11 +58,20 @@ func TestAnEmacsStreamIsToldTheStandingAndAToggleTurnsItOver(t *testing.T) {
 	// EACH WAIT TAKES ITS OWN BOUND (harness.Daemon.WaitCtx): the toggle
 	// spent whatever the boot standing's wait had left, and under a
 	// concurrent suite run its host tools outran the remainder (2026-10-20).
+	// The harness's host draws AC power, which holds the mode on over the
+	// stored choice of off the host booted with, so the machine moves onto
+	// its battery first: there the stored choice alone decides.
+	awaitPowerSource(d, "ac")
+	d.PowerSource.Unplug()
+	awaitPowerSource(d, "battery")
 	bootCtx, cancelBoot := d.WaitCtx()
 	defer cancelBoot()
-	first := harness.AwaitBootWifiStanding(t, bootCtx, stream)
-	if first.GetOff() == nil || first.GetJoined().GetNetworkName() != harness.FakeHostNetwork {
-		t.Fatalf("boot standing = %v, want off and joined to %q", first, harness.FakeHostNetwork)
+	first := harness.AwaitView(t, bootCtx, stream, "the standing off on battery, joined, with the lid heard", func(r *agentreplv1.WatchDaemonResponse) bool {
+		s := r.GetPersistentWifi()
+		return s.GetOff() != nil && s.GetLidOpen() != nil && s.GetAcHold() == nil
+	}).GetPersistentWifi()
+	if first.GetJoined().GetNetworkName() != harness.FakeHostNetwork {
+		t.Fatalf("battery standing = %v, want off and joined to %q", first, harness.FakeHostNetwork)
 	}
 
 	// Act.

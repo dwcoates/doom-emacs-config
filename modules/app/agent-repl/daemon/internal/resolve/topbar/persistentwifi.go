@@ -61,6 +61,19 @@ func persistentWifiChip(state *agentreplv1.PersistentWifiState) *frontendv1.Topb
 		unread = append(unread, "persistent wifi mode")
 	}
 	text := persistentWifiTooltip
+	if hold := state.GetAcHold(); hold != nil {
+		text += ". Held on by AC power"
+		if hold.GetStoredOn() {
+			text += "."
+		} else {
+			text += ": your choice of off applies on battery."
+		}
+		if lid := persistentWifiLid(chip, state); lid != "" {
+			text += " " + lid
+		}
+		chip.Tooltip = &frontendv1.TopbarPersistentWifiTooltip{Text: text}
+		return chip
+	}
 	if len(unread) > 0 {
 		subject := strings.Join(unread, " and ")
 		text += ". " + strings.ToUpper(subject[:1]) + subject[1:] + " could not be read."

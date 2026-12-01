@@ -32,6 +32,7 @@ type harness struct {
 	freezer   *fakeFreezer
 	telemetry *fakeQuietTelemetry
 	energy    *fakeEnergyStore
+	stored    *fakeStoredMode
 }
 
 // withPowerSource stands the power source as heard, without a read.
@@ -59,7 +60,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	t.Helper()
 	r := newFakeRunner(t)
 	h := &harness{
-		r: r, log: dlog.NewTestLogger(), clock: newFakeClock(), energy: &fakeEnergyStore{r: r},
+		r: r, log: dlog.NewTestLogger(), clock: newFakeClock(), energy: &fakeEnergyStore{r: r}, stored: &fakeStoredMode{},
 		exists: map[string]bool{tools.WifiUtil: true, tools.Brightness: true},
 		dims:   &fakeLidDims{}, lid: newFakeLidWatcher(), source: newFakePowerSourceWatcher(),
 		freezer: &fakeFreezer{}, telemetry: &fakeQuietTelemetry{},
@@ -69,7 +70,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	c, err := New(Deps{
 		Config: Config{Platform: "darwin", Tools: tools, Hotspot: configured},
 		Runner: h.r, Clock: h.clock, Log: h.log, Lid: h.lid, PowerSource: h.source, LegacyLidDims: h.dims,
-		Freezer: h.freezer, Telemetry: h.telemetry, EnergyRecord: h.energy,
+		Freezer: h.freezer, Telemetry: h.telemetry, EnergyRecord: h.energy, StoredMode: h.stored,
 		NetworkChanged: h.network.changed, PowerChanges: h.power.source,
 		Exists:  func(p string) bool { return h.exists[p] },
 		ScanDir: t.TempDir(),
@@ -139,7 +140,7 @@ func TestNewRefusesAnIncompleteDeps(t *testing.T) {
 	full := func() Deps {
 		return Deps{Config: Config{Platform: "darwin", Tools: tools, Hotspot: hotspot}, Runner: newFakeRunner(t), Clock: newFakeClock(), Log: dlog.NewTestLogger(),
 			Lid: newFakeLidWatcher(), PowerSource: newFakePowerSourceWatcher(), LegacyLidDims: &fakeLidDims{},
-			Freezer: &fakeFreezer{}, EnergyRecord: &fakeEnergyStore{},
+			Freezer: &fakeFreezer{}, EnergyRecord: &fakeEnergyStore{}, StoredMode: &fakeStoredMode{},
 			NetworkChanged: newFakeNetwork().changed, PowerChanges: newFakePower().source}
 	}
 	cases := []struct {
@@ -156,6 +157,7 @@ func TestNewRefusesAnIncompleteDeps(t *testing.T) {
 		{name: "no network change signal", break_: func(d *Deps) { d.NetworkChanged = nil }},
 		{name: "no power change signal", break_: func(d *Deps) { d.PowerChanges = nil }},
 		{name: "no store of the recorded energy mode", break_: func(d *Deps) { d.EnergyRecord = nil }},
+		{name: "no store of the stored mode choice", break_: func(d *Deps) { d.StoredMode = nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
