@@ -7760,15 +7760,17 @@ bubble-body.bubble-body { display: block; }
     auto;
 }
 /* THE CHILDREN PANEL IS THE SAME TABLE (owner request, 2026-11-27): a child
-   row is the agents panel's row with one more column, the child's status,
-   between the main cell (glyph, name, summary) and tokens. Tokens, duration
+   row is the agents panel's row with two more columns, the child's summary
+   and its status, between the main cell and tokens. The main cell is the
+   row's title (glyph and name) on the far left, sized to the name; the
+   summary is the elastic column (owner request, 2026-11-30). Tokens, duration
    and model take the agents panel's floors, so a child's figures read in the
    same widths a subagent's do. The tokens column follows a text column here
    rather than the elastic main cell, so it takes the bar too. */
 .pfooter-sheet[data-panel="children"] {
   grid-template-columns:
+    minmax(0, max-content)
     minmax(0, 1fr)
-    max-content
     max-content
     minmax(var(--footer-tokens-col-min), max-content)
     minmax(var(--footer-duration-col-min), max-content)
@@ -7810,7 +7812,9 @@ bubble-body.bubble-body { display: block; }
 .footer-columns > .footer-row-model,
 .footer-column-header[data-column="model"],
 .footer-columns > .footer-row-state,
-.footer-column-header[data-column="status"] {
+.footer-column-header[data-column="status"],
+.footer-columns > .footer-row-summary,
+.footer-column-header[data-column="summary"] {
   text-align: left;
 }
 .footer-columns > .footer-row-state { white-space: nowrap; }
@@ -7820,7 +7824,11 @@ bubble-body.bubble-body { display: block; }
 .footer-column-header[data-column="duration"],
 .footer-column-header[data-column="model"],
 .pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-tokens,
-.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="tokens"] {
+.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="tokens"],
+.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-summary,
+.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="summary"],
+.pfooter-sheet[data-panel="children"] > .footer-columns > .footer-row-state,
+.pfooter-sheet[data-panel="children"] > .footer-panel-header > .footer-column-header[data-column="status"] {
   /* LONGHANDS, as the strip's partition writes them: a `var()` inside the
      shorthand is not readable back through `getComputedStyle` under jsdom. */
   border-left-width: 1px;
