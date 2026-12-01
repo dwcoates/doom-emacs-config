@@ -501,3 +501,45 @@ func TestJournalEntrySaidNamesEverythingTheDecisionCounted(t *testing.T) {
 		t.Fatalf("Said =\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestDecisionEnd(t *testing.T) {
+	decided := []JournalEntry{held(1, HoldRamp, true), held(3, HoldRamp, true)}
+	cases := []struct {
+		name  string
+		i     int
+		limit time.Time
+		want  time.Time
+	}{
+		{name: "a decision stands until the next begins", i: 0, limit: at(5), want: at(3)},
+		{name: "a decision stands no later than the limit", i: 0, limit: at(2), want: at(2)},
+		{name: "the last decision stands until the limit", i: 1, limit: at(5), want: at(5)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := decisionEnd(decided, tc.i, tc.limit)
+
+			// Assert
+			if !got.Equal(tc.want) {
+				t.Fatalf("decisionEnd(%d, %v) = %v; want %v", tc.i, tc.limit, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestJournalPathsListsOnlyJournals(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	journal := writeJournal(t, dir, "1-1", "")
+	if err := os.WriteFile(filepath.Join(dir, ledgerRunPrefix+"7.1.lock"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	got, err := journalPaths(dir)
+
+	// Assert
+	if err != nil || !reflect.DeepEqual(got, []string{journal}) {
+		t.Fatalf("journalPaths = %v, %v; want only %s", got, err, journal)
+	}
+}

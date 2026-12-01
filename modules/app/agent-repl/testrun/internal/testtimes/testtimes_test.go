@@ -531,3 +531,26 @@ func TestEncodeLandsEveryGovernorDecisionAtItsOwnInstant(t *testing.T) {
 		t.Fatalf("Encode =\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestNumFormatsASampleValueAtItsShortestExactForm(t *testing.T) {
+	cases := []struct {
+		name string
+		v    float64
+		want string
+	}{
+		{name: "a whole number has no point", v: 95, want: "95"},
+		{name: "a fraction keeps its digits", v: 0.004, want: "0.004"},
+		{name: "a large value is in exponent form", v: 1.5e21, want: "1.5e+21"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got := num(tc.v)
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("num(%v) = %q; want %q", tc.v, got, tc.want)
+			}
+		})
+	}
+}

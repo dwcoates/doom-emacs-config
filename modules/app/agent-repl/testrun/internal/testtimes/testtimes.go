@@ -532,6 +532,9 @@ func OfItems(suite string, items map[string]float64, outcome string) []Test {
 	return tests
 }
 
+// num formats V as a Prometheus text exposition sample value.
+func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
+
 // labelValue escapes V for a Prometheus text exposition label value.
 func labelValue(v string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
@@ -543,7 +546,6 @@ func labelValue(v string) string {
 func Encode(report Report, trigger string, at time.Time) []byte {
 	var b bytes.Buffer
 	ms := at.UnixMilli()
-	num := func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 	for _, t := range report.Tests {
 		labels := fmt.Sprintf("suite=\"%s\",test=\"%s\",outcome=\"%s\",trigger=\"%s\"",
 			labelValue(t.Suite), labelValue(t.Name), t.Outcome, labelValue(trigger))
@@ -624,7 +626,6 @@ func Encode(report Report, trigger string, at time.Time) []byte {
 // encodeDecisions writes every decision's samples, each stamped at its
 // beginning, and the count of DECISIONS by cause, stamped MS.
 func encodeDecisions(b *bytes.Buffer, decisions []Decision, trigger string, ms int64) {
-	num := func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 	counts := map[string]int{}
 	for _, d := range decisions {
 		counts[d.Cause]++

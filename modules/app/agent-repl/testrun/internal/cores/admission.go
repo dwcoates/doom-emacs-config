@@ -200,9 +200,9 @@ func pruneJournals(dir string) error {
 	if err != nil {
 		return err
 	}
-	paths, err := filepath.Glob(filepath.Join(dir, journalPrefix+"*"+journalSuffix))
+	paths, err := journalPaths(dir)
 	if err != nil {
-		return fmt.Errorf("list the admission journals under %s: %w", dir, err)
+		return err
 	}
 	var errs []error
 	for _, p := range paths {
@@ -219,6 +219,15 @@ func pruneJournals(dir string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// journalPaths lists every governor tenure's journal under dir.
+func journalPaths(dir string) ([]string, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, journalPrefix+"*"+journalSuffix))
+	if err != nil {
+		return nil, fmt.Errorf("list the admission journals under %s: %w", dir, err)
+	}
+	return paths, nil
 }
 
 // oldestLiveRun answers when the oldest run alive on the ledger began (its
@@ -269,9 +278,9 @@ func appendEntry(f *os.File, entry JournalEntry) error {
 // after anything a run that ends now asks about, and is left for the next
 // reader.
 func ReadJournal(dir string) ([]JournalEntry, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, journalPrefix+"*"+journalSuffix))
+	paths, err := journalPaths(dir)
 	if err != nil {
-		return nil, fmt.Errorf("list the admission journals under %s: %w", dir, err)
+		return nil, err
 	}
 	var out []JournalEntry
 	for _, p := range paths {
@@ -438,10 +447,7 @@ func Summarize(admitted, others []Admission, journal []JournalEntry, completed [
 			if reason == "" || e.At.Before(a.Asked) || !e.At.Before(a.Admitted) {
 				continue
 			}
-			until := a.Admitted
-			if i+1 < len(decided) && decided[i+1].At.Before(until) {
-				until = decided[i+1].At
-			}
+			until := decisionEnd(decided, i, a.Admitted)
 			if e.Cause != CauseTurnstile {
 				u.Holds[reason]++
 			}
@@ -490,6 +496,15 @@ func completionGaps(own, others []Admission, completed []Completion) map[string]
 	return out
 }
 
+// decisionEnd is when DECIDED[i] stopped standing, no later than LIMIT: the
+// next decision's beginning, or LIMIT when none begins before it.
+func decisionEnd(decided []JournalEntry, i int, limit time.Time) time.Time {
+	if i+1 < len(decided) && decided[i+1].At.Before(limit) {
+		return decided[i+1].At
+	}
+	return limit
+}
+
 // waits merges the admissions' waits into disjoint intervals, in order.
 func waits(admitted []Admission) [][2]time.Time {
 	sorted := slices.Clone(admitted)
@@ -515,10 +530,7 @@ func belowTarget(decided []JournalEntry, from, to time.Time) time.Duration {
 		if !e.BelowTarget || !e.At.Before(to) {
 			continue
 		}
-		end := to
-		if i+1 < len(decided) && decided[i+1].At.Before(end) {
-			end = decided[i+1].At
-		}
+		end := decisionEnd(decided, i, to)
 		start := e.At
 		if start.Before(from) {
 			start = from
