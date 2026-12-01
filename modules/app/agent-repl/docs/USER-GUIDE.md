@@ -968,6 +968,10 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - The repository or subsection holding the workspace you are in does not fold.
     - Folding it would stand that workspace's session down and hide its tab.
     - Unfolding it always works.
+  - A folded repository, subsection or workspace has its name struck through, with "(N)" beside it, only while the fold hides a workspace.
+    - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.
+    - A workspace the fold still shows (working, unread, selected, or above one of those) is not counted.
+    - A folded box that hides nothing, empty or with every workspace shown, shows neither.
 - **"OPEN" shows how many workspaces it lists, folded or not.**
   - The number counts every row, children of other workspaces included, and the rows of a folded repository too.
 - **"DEPLOYS", below "OPEN", shows every repository's merge queue, then what recently deployed.**
