@@ -83,6 +83,7 @@ var feedKinds = map[protoreflect.Name]feedKind{
 	"push_notification": {step: stepExecuting},
 	// The agent reading its own notification queue is a read.
 	"read_notifications": {step: stepReading},
+	"send_user_file":     {step: stepExecuting},
 	"mcp_tool_call":      {step: stepExecuting},
 	"subagent_handback":  {step: stepExecuting},
 }
