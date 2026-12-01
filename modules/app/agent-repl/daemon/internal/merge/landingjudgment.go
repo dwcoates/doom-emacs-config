@@ -92,18 +92,15 @@ func (o *orchestrator) LandingAwaitsJudgment(ctx context.Context, ws ids.Workspa
 	if err != nil {
 		return false, fmt.Errorf("merge: reading %s's workspace to find %s: %w", ws, what, err)
 	}
-	repositories, err := o.deps.DB.ListRepositories(ctx)
+	queues, err := o.registeredQueues(ctx, opJudgment)
 	if err != nil {
-		return false, fmt.Errorf("merge: listing the repositories to find %s of %s: %w", what, ws, err)
+		return false, fmt.Errorf("merge: listing the queues to find %s of %s: %w", what, ws, err)
 	}
-	for _, repository := range repositories {
-		if repository.ID != record.Repo {
+	for _, queue := range queues {
+		if queue.repository.ID != record.Repo {
 			continue
 		}
-		key, err := o.repoKeyFor(ctx, repository.Dir)
-		if err != nil {
-			return false, err
-		}
+		key := queue.key
 		_, checked, err := o.checkedQueueOf(ctx, key)
 		if err != nil || !checked {
 			return false, err
