@@ -899,3 +899,89 @@ func TestHotspotJoinRecord(t *testing.T) {
 		})
 	}
 }
+
+func TestBoundedCall(t *testing.T) {
+	refused := errors.New("refused")
+	cases := []struct {
+		name    string
+		call    func(context.Context) error
+		wantErr string
+		wantCut bool
+	}{
+		{name: "a call that answers in time answers itself", call: func(context.Context) error { return nil }},
+		{name: "a call's own error is answered as is", call: func(context.Context) error { return refused }, wantErr: "refused"},
+		{name: "a call its bound cut names what, the bound and the expected time",
+			call:    func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
+			wantErr: "the thing did not answer within 10ms (expected 4ms): context deadline exceeded", wantCut: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			err := boundedCall(context.Background(), 10*time.Millisecond, 4*time.Millisecond, "the thing", tc.call)
+
+			// Assert.
+			gotErr := ""
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if gotErr != tc.wantErr || errors.Is(err, context.DeadlineExceeded) != tc.wantCut {
+				t.Fatalf("boundedCall() = %v, want %q (cut %v)", err, tc.wantErr, tc.wantCut)
+			}
+		})
+	}
+}
+
+func TestBoundedCallLeavesACallerCancellationUnnamed(t *testing.T) {
+	// Arrange.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// Act.
+	err := boundedCall(ctx, time.Second, time.Millisecond, "the thing", func(ctx context.Context) error { return ctx.Err() })
+
+	// Assert.
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "did not answer") {
+		t.Fatalf("boundedCall() = %v, want the caller's own cancellation", err)
+	}
+}
+
+// TestEveryJoinDiagnosticReadIsABoundedCall pins that each bounded read of a
+// join (Bluetooth, the saved networks, macOS's DHCP log) names its cut
+// through boundedCall's one wording.
+func TestEveryJoinDiagnosticReadIsABoundedCall(t *testing.T) {
+	cases := []struct {
+		name string
+		hang string
+		act  func(h *harness) string
+		want string
+	}{
+		{name: "the Bluetooth read", hang: argBluetooth, act: func(h *harness) string {
+			_, err := h.c.bluetoothPower(context.Background())
+			return err.Error()
+		}, want: "the Bluetooth read did not answer within 10ms (expected 640ms): context deadline exceeded"},
+		{name: "the saved networks", hang: argSaved, act: func(h *harness) string {
+			return h.c.hotspotSaved(context.Background(), "en0")["cause"].(string)
+		}, want: "the saved networks did not answer within 10ms (expected 60ms): context deadline exceeded"},
+		{name: "macOS's DHCP log", hang: argDHCPLog, act: func(h *harness) string {
+			steps := dlog.Context{"address_came": false}
+			h.c.recordJoinAftermath(context.Background(), "en0", time.Unix(0, 0), dlog.Context{"saved": true}, steps)
+			return steps["dhcp_log_cause"].(string)
+		}, want: "macOS's DHCP log did not answer within 10ms (expected 990ms): context deadline exceeded"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.c.bluetoothBound, h.c.savedNetworksBound, h.c.dhcpLogBound = 10*time.Millisecond, 10*time.Millisecond, 10*time.Millisecond
+			h.r.hangPrefix(tc.hang)
+
+			// Act.
+			got := tc.act(h)
+
+			// Assert.
+			if got != tc.want {
+				t.Fatalf("cut read = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

@@ -126,6 +126,9 @@ type Controller struct {
 	// hotspotAddressBound bounds the wait for a joined hotspot's address
 	// (hotspotAddressBound, the constant; a test shortens it).
 	hotspotAddressBound time.Duration
+	// savedNetworksBound and dhcpLogBound bound a join's diagnostic reads
+	// (the constants; a test shortens them).
+	savedNetworksBound, dhcpLogBound time.Duration
 	// scanCause is why the last Wi-Fi scan named no networks; empty while
 	// scans name them (recordStandingCause).
 	scanCause string
@@ -190,7 +193,7 @@ func New(d Deps) (*Controller, error) {
 		lidWatch: d.Lid, sourceWatch: d.PowerSource, legacy: d.LegacyLidDims, freezer: d.Freezer,
 		telemetry: d.Telemetry, energyStore: d.EnergyRecord, modeStore: d.StoredMode,
 		scanBound: scanBound, bluetoothBound: bluetoothBound, hotspotJoinBound: hotspotJoinBound,
-		hotspotAddressBound: hotspotAddressBound,
+		hotspotAddressBound: hotspotAddressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
 	}
 	d.Freezer.OnChange(c.frozenChanged)
 	return c, nil

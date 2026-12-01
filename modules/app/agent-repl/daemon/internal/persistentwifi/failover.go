@@ -213,18 +213,32 @@ func (c *Controller) surveyAttempt(attempt failoverAttempt, rd reading) failover
 // bluetoothPower reads Bluetooth's power, bounded by bluetoothBound:
 // "on", "off", or "unreadable" with why.
 func (c *Controller) bluetoothPower(ctx context.Context) (string, error) {
-	bounded, cancel := context.WithTimeout(ctx, c.bluetoothBound)
-	defer cancel()
-	power, err := c.host.BluetoothPower(bounded)
+	var power string
+	err := boundedCall(ctx, c.bluetoothBound, bluetoothExpected, "the Bluetooth read", func(bounded context.Context) error {
+		var err error
+		power, err = c.host.BluetoothPower(bounded)
+		return err
+	})
 	switch {
 	case ctx.Err() != nil:
 		return "", ctx.Err()
-	case bounded.Err() != nil:
-		return "unreadable", fmt.Errorf("the Bluetooth read did not answer within %s (expected %s): %w", c.bluetoothBound, bluetoothExpected, bounded.Err())
 	case err != nil:
 		return "unreadable", err
 	}
 	return power, nil
+}
+
+// boundedCall runs CALL bounded by BOUND. A call the bound cut while CTX
+// itself still stood answers an error naming WHAT, the bound and the call's
+// EXPECTED time; any other answer is CALL's own.
+func boundedCall(ctx context.Context, bound, expected time.Duration, what string, call func(bounded context.Context) error) error {
+	bounded, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
+	err := call(bounded)
+	if bounded.Err() != nil && ctx.Err() == nil {
+		return fmt.Errorf("%s did not answer within %s (expected %s): %w", what, bound, expected, bounded.Err())
+	}
+	return err
 }
 
 // hotspotSighting is the survey's say on HOTSPOT in SCAN: "visible" with the

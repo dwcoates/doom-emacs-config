@@ -213,13 +213,13 @@ const (
 // saved networks, for a join's record: true or false, or "unreadable" with
 // why.
 func (c *Controller) hotspotSaved(ctx context.Context, device string) dlog.Context {
-	bounded, cancel := context.WithTimeout(ctx, savedNetworksBound)
-	defer cancel()
-	names, err := c.host.SavedNetworks(bounded, device)
-	switch {
-	case bounded.Err() != nil && ctx.Err() == nil:
-		return dlog.Context{"saved": "unreadable", "cause": fmt.Sprintf("the saved networks did not answer within %s (expected %s)", savedNetworksBound, savedNetworksExpected)}
-	case err != nil:
+	var names []string
+	err := boundedCall(ctx, c.savedNetworksBound, savedNetworksExpected, "the saved networks", func(bounded context.Context) error {
+		var err error
+		names, err = c.host.SavedNetworks(bounded, device)
+		return err
+	})
+	if err != nil {
 		return dlog.Context{"saved": "unreadable", "cause": err.Error()}
 	}
 	return dlog.Context{"saved": slices.ContainsFunc(names, func(n string) bool { return sameNetwork(n, c.cfg.Hotspot) })}
@@ -239,17 +239,17 @@ func (c *Controller) recordJoinAftermath(ctx context.Context, device string, sta
 	if steps["address_came"] != false {
 		return
 	}
-	bounded, cancel := context.WithTimeout(ctx, dhcpLogBound)
-	defer cancel()
-	out, err := c.host.DHCPLog(bounded, started)
-	switch {
-	case bounded.Err() != nil && ctx.Err() == nil:
-		steps["dhcp_log_cause"] = fmt.Sprintf("macOS's DHCP log did not answer within %s (expected %s)", dhcpLogBound, dhcpLogExpected)
-	case err != nil:
+	var out string
+	err := boundedCall(ctx, c.dhcpLogBound, dhcpLogExpected, "macOS's DHCP log", func(bounded context.Context) error {
+		var err error
+		out, err = c.host.DHCPLog(bounded, started)
+		return err
+	})
+	if err != nil {
 		steps["dhcp_log_cause"] = err.Error()
-	default:
-		steps["dhcp_log"] = lastLines(out, dhcpLogLines, dhcpLogLineMax)
+		return
 	}
+	steps["dhcp_log"] = lastLines(out, dhcpLogLines, dhcpLogLineMax)
 }
 
 // lastLines keeps OUT's last N non-empty lines, each cut at MAXBYTES bytes.
