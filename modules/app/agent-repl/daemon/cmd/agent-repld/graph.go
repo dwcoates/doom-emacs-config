@@ -445,11 +445,13 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	})
 	// THE QUEUE IS BUILT BELOW; its Supersede is bound into holdsRef there.
 	holdsRef := &holdsForwarder{}
+	judgingRef := &judgingForwarder{}
 	followNotices := workspacesubs.New(workspacesubs.Deps{
 		Notices:     p.Metrics,
 		Subscribers: p.DB,
 		Records:     p.DB,
 		Holds:       holdsRef,
+		Judging:     judgingRef,
 		Untold:      p.DB,
 		Status:      verbsRef.status,
 		Briefs:      merge.BriefsFrom(paths.PromptsDir),
@@ -1802,6 +1804,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		DeployConfig:  deployConfig,
 		Meter:         p.Metrics,
 		QueueEvents:   merge.QueueObservers{queueNotices, edges},
+		Judgments:     followNotices,
 		HandBacks:     reportsRef,
 		Names:         verbsRef,
 		InterruptTurn: verbsRef.interruptTurn,
@@ -1862,6 +1865,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the merge orchestrator: %w", err)
 	}
 	mediation.bind(mergeOrchestrator)
+	judgingRef.bind(mergeOrchestrator)
 
 	// Every merge's test log is aged by the daemon's log retention pass, like
 	// every other log the daemon writes.

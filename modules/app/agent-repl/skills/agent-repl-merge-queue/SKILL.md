@@ -143,7 +143,12 @@ Either kind (a landing child's placement and version go on its own
   report of a landing
   on agent-repl's master arrives once the build carrying it runs; a report that
   the repository's deploy stage is held or the rollout failed means the
-  running build does NOT carry it.
+  running build does NOT carry it. The line for a child that landed in agent-repl
+  itself arrives only once the deploy mediator approves the landing's deploy,
+  never at the landing, since the mediator may hold and remediate the deploy
+  first; if it never approves, you are told as for a failed deploy ("workspace
+  `X`: deploy failed", naming the mediator's rejection) instead. A child landed
+  in any other repository is told at its landing.
 - d. A notice that a subscribed queue depleted, was paused or was resumed: act
   only as far as the work the subscription was taken for calls for; otherwise
   report it in one line and STOP. A paused notice means the queue is held; the

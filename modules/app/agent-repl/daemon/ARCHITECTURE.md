@@ -579,7 +579,11 @@ land is handed back, in place, to its own open workspace; `CoverLandings` and
 `DeployEnded` tell every workspace whose landing a deploy carries how that
 deploy ended. A landed merge hands nothing back: its workspace closed, and
 the child's landing reaches its parent as one line
-(`prompts/workspace-child-landed.md`, `internal/workspacesubs`), after which
+(`prompts/workspace-child-landed.md`, `internal/workspacesubs`), at the landing, or,
+for a landing in a repository whose deploys the deploy mediator checks (agent-repl's
+own), once the check that covers it is released (`merge.DeployJudgments`, from
+`releaseCheck`): an approval tells the line, a check released as escalated tells a
+failed-deploy notice instead. After either
 a requested `-compact-requester-after` compacts the parent.
 
 ### rollout (`internal/rollout`)

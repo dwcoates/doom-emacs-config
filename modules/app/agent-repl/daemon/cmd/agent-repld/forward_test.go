@@ -956,6 +956,43 @@ func TestHoldsForwarderRefusesASupersessionBeforeTheQueue(t *testing.T) {
 	}
 }
 
+// judgingOrchestrator answers every landing's wait as awaits.
+type judgingOrchestrator struct {
+	merge.Orchestrator
+	awaits bool
+}
+
+func (o judgingOrchestrator) LandingAwaitsJudgment(context.Context, ids.WorkspaceID) (bool, error) {
+	return o.awaits, nil
+}
+
+func TestJudgingForwarderAnswersThroughTheBoundOrchestrator(t *testing.T) {
+	// Arrange
+	f := &judgingForwarder{}
+	f.bind(judgingOrchestrator{awaits: true})
+
+	// Act
+	awaits, err := f.LandingAwaitsJudgment(context.Background(), "ws-a")
+
+	// Assert
+	if err != nil || !awaits {
+		t.Fatalf("LandingAwaitsJudgment = (%v, %v), want the bound orchestrator's answer", awaits, err)
+	}
+}
+
+func TestJudgingForwarderRefusesAQuestionBeforeTheOrchestrator(t *testing.T) {
+	// Arrange
+	f := &judgingForwarder{}
+
+	// Act
+	awaits, err := f.LandingAwaitsJudgment(context.Background(), "ws-a")
+
+	// Assert
+	if err == nil || awaits {
+		t.Fatalf("LandingAwaitsJudgment = (%v, %v), want a refusal before the orchestrator is bound", awaits, err)
+	}
+}
+
 // discardDeploys tells nobody of a deploy's end.
 type discardDeploys struct{}
 

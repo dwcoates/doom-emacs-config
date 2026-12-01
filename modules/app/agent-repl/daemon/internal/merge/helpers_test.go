@@ -4031,6 +4031,7 @@ type harness struct {
 	db *fakeDB
 	// events records every queue change the orchestrator reports.
 	events  *fakeQueueEvents
+	judged  *fakeJudgments
 	git     *fakeGit
 	queue   *fakeQueue
 	feed    *fakeFeed
@@ -4510,6 +4511,7 @@ func newHarness(t *testing.T) *harness {
 	h.handBacks = &fakeHandBacks{}
 	h.hooks = &fakeHookRunner{h: h, exits: map[string]int{}, timeouts: map[string]bool{}, lines: map[string][]string{}, outputs: map[string]string{}}
 	h.events = &fakeQueueEvents{}
+	h.judged = &fakeJudgments{}
 	h.names = &fakeNames{}
 	h.banners = &fakeBanners{told: func() int { return len(h.handBacks.sent()) }}
 	h.queue = &fakeQueue{db: h.db, fixing: func(promptqueue.Submission) { h.git.fixCommitted() }}
@@ -4566,6 +4568,7 @@ func (h *harness) deps() Deps {
 	return Deps{
 		Meter:       h.meter,
 		QueueEvents: h.events,
+		Judgments:   h.judged,
 		DB:          h.db, Git: h.git, Queue: h.queue, Feed: h.feed, Footer: h.footer,
 		Sidebar: h.sidebar, Asks: h.asks, Banners: h.banners, PromptsDir: "prompts",
 		DeployConfig: harnessConfig{h: h},
@@ -5272,6 +5275,26 @@ func attemptsUpTo(n int) []int {
 		out[i] = i + 1
 	}
 	return out
+}
+
+// fakeJudgments records every deploy verdict told, in order.
+type fakeJudgments struct {
+	mu   sync.Mutex
+	told []DeployJudgment
+}
+
+// DeployJudged records J.
+func (f *fakeJudgments) DeployJudged(j DeployJudgment) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.told = append(f.told, j)
+}
+
+// verdicts answers every verdict told so far.
+func (f *fakeJudgments) verdicts() []DeployJudgment {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.told)
 }
 
 // fakeQueueEvents records every reported queue change, in order.

@@ -59,7 +59,8 @@ const op = "daemon.workspacesubs"
 const BriefNotice = "workspace-notice"
 
 // BriefChildLanded is the brief a one-shot child's landing is told its parent
-// by: ONE LINE (owner ruling, 2026-11-26: landing reports are brief), as the
+// by, at the landing, or at the deploy mediator's approval of its deploy when
+// the repository's deploys are checked (DeployJudged): ONE LINE (owner ruling, 2026-11-26: landing reports are brief), as the
 // child's own feed and its bubble in the parent's feed say the rest.
 const BriefChildLanded = "workspace-child-landed"
 
@@ -87,6 +88,12 @@ type Records interface {
 	Workspace(ctx context.Context, id wsm.WorkspaceID) (wsm.Workspace, error)
 }
 
+// Judging answers whether a workspace's landing waits for its deploy's
+// verdict (merge.Orchestrator.LandingAwaitsJudgment).
+type Judging interface {
+	LandingAwaitsJudgment(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+}
+
 // Deps are the service's collaborators: everything but the prompt handler,
 // which is handed to Run.
 type Deps struct {
@@ -101,6 +108,9 @@ type Deps struct {
 	// Status answers a workspace's status as an agent reads it
 	// (workspace.Verbs.Status).
 	Status func(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error)
+	// Judging says which landings a parent's one update waits on the deploy
+	// mediator's verdict for.
+	Judging Judging
 	// Briefs loads and splices a brief at use time.
 	Briefs merge.BriefLoader
 	// Notices measures every notice this service submits
@@ -124,6 +134,10 @@ type edge struct {
 	// (closed, killed or nuked), why a merge was evicted, why a deploy failed
 	// (empty for a build that is running). Empty for every other event.
 	detail string
+	// judged marks an edge that is a deploy check's verdict on a landing
+	// (DeployJudged): it is told only to a parent whose one update is still
+	// unspent, the landing's own edge having withheld it.
+	judged bool
 }
 
 // Service is the notifier. It implements wsedges.Observer.
@@ -165,6 +179,21 @@ func (s *Service) Landed(ws ids.WorkspaceID) {
 	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventLanded})
 }
 
+// DeployJudged implements merge.DeployJudgments: a parent's one update about
+// each landing the check covers is told now, the landing's own edge having
+// withheld it for this verdict. An approved deploy tells it as a landing,
+// and a deploy the mediator never approved as a failed deploy.
+func (s *Service) DeployJudged(j merge.DeployJudgment) {
+	for _, ws := range j.Landed {
+		e := edge{ws: ws, event: wsm.WorkspaceEventLanded, judged: true}
+		if !j.Approved {
+			e = edge{ws: ws, event: wsm.WorkspaceEventDeployed, judged: true,
+				detail: "the deploy mediator did not approve the deploy that carries its landing (" + strings.ReplaceAll(j.Outcome, "_", " ") + ")"}
+		}
+		s.loop.Report(e)
+	}
+}
+
 // Closed implements wsedges.Observer.
 func (s *Service) Closed(before wsm.Workspace, how wsm.CloseHow) {
 	s.loop.Report(edge{ws: before.ID, event: wsm.WorkspaceEventClosed, detail: how.String()})
@@ -202,15 +231,42 @@ func (s *Service) Run(ctx context.Context, prompts prompthandler.Submitter) {
 // deliver tells E to every subscriber of its workspace that asked for it, and
 // then, for a landing, compacts the requester that asked for it
 // (compactRequester): behind any notice the landing gave it.
+//
+// A LANDING THE DEPLOY MEDIATOR JUDGES waits for the verdict (awaitsVerdict):
+// its parent's one update and the requester's compaction both follow it, so
+// the compaction still comes behind the notice. The verdict's own edge (E.judged)
+// then tells the parent and compacts.
 func (s *Service) deliver(ctx context.Context, prompts prompthandler.Submitter, e edge) {
-	s.tell(ctx, prompts, e)
-	if e.event == wsm.WorkspaceEventLanded {
+	waits := false
+	if e.event == wsm.WorkspaceEventLanded && !e.judged {
+		waits = s.awaitsVerdict(ctx, e)
+	}
+	s.tell(ctx, prompts, e, waits)
+	if (e.event == wsm.WorkspaceEventLanded && !waits) || e.judged {
 		s.compactRequester(ctx, prompts, e.ws)
 	}
 }
 
-// tell tells E to every subscriber of its workspace that asked for it.
-func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, e edge) {
+// awaitsVerdict reports whether landing edge E waits for its deploy's verdict.
+// A landing whose wait cannot be read waits too, recorded at ERROR: the
+// verdict covers it if one comes.
+func (s *Service) awaitsVerdict(ctx context.Context, e edge) bool {
+	log := s.deps.Log.Global()
+	fields := edgeFields(e)
+	awaits, err := s.deps.Judging.LandingAwaitsJudgment(ctx, e.ws)
+	switch {
+	case err != nil:
+		log.Error(op, "could not read whether the landing awaits its deploy's verdict; its parent is not told and its requester not compacted at the landing, and the verdict tells them if one comes", dlog.WithCause(fields, err))
+		return true
+	case awaits:
+		log.Info(op, "the landing's parent update and requester compaction wait for the deploy mediator's verdict on its deploy", fields)
+	}
+	return awaits
+}
+
+// tell tells E to every subscriber of its workspace that asked for it, except
+// a parent's one update when WITHHOLDPARENT: it waits for the verdict.
+func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, e edge, withholdParent bool) {
 	log := s.deps.Log.Global()
 	fields := edgeFields(e)
 	subs, err := s.deps.Subscribers.WorkspaceSubscribers(ctx, e.ws)
@@ -220,7 +276,7 @@ func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, e e
 	}
 	var told []wsm.WorkspaceSubscription
 	for _, sub := range subs {
-		if sub.Events.Has(e.event) {
+		if asked(sub, e, withholdParent) {
 			told = append(told, sub)
 		}
 	}
@@ -235,6 +291,25 @@ func (s *Service) tell(ctx context.Context, prompts prompthandler.Submitter, e e
 	for _, sub := range told {
 		s.notify(ctx, prompts, sub, e, status, fields)
 	}
+}
+
+// asked reports whether SUB is told edge E.
+//
+// A PARENT'S ONE UPDATE ABOUT A LANDING THE DEPLOY MEDIATOR JUDGES IS TOLD AT
+// THE VERDICT, never at the landing: the deploy may be held and remediated
+// (2026-12-01: a parent was told its child landed while the mediator was still
+// remediating that deploy). The update stays unspent until then
+// (WITHHOLDPARENT), and a verdict edge (E.judged) is told only to a parent
+// whose update is. An explicit subscriber hears every landing at once, as it
+// asked.
+func asked(sub wsm.WorkspaceSubscription, e edge, withholdParent bool) bool {
+	switch {
+	case e.judged:
+		return sub.ParentFollows && sub.Events.Has(wsm.WorkspaceEventLanded)
+	case sub.ParentFollows && withholdParent:
+		return false
+	}
+	return sub.Events.Has(e.event)
 }
 
 // notify composes and submits one notice of edge E to SUBSCRIBER, saying first

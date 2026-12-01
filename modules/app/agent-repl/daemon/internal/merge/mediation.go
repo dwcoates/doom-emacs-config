@@ -711,6 +711,7 @@ func (o *orchestrator) releaseCheck(ctx context.Context, repo wsm.RepoKey, m wsm
 		return false, err
 	}
 	o.endChain(ctx, repo, m, outcome)
+	o.judgeLandings(ctx, repo, m, outcome)
 	// THE LANDED MERGE THE CHECK WAS OWED OF ENDED IN THE RELEASE'S OWN
 	// WRITE (wsm.ReleaseMediation), so the head is never held by it once
 	// the check is released; its stage is measured here.
