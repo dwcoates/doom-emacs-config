@@ -2832,6 +2832,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   async function endVendorTurn(running: VendorTurn): Promise<void> {
     switch (running.kind) {
       case "send":
+        if (joins.some((join) => join.turn.id.value === running.send.turnId)) {
+          // A JOIN'S SEND RAN AS ITS OWN TURN, which ended while the join still
+          // waits: no path took it out of the waiting joins when it started.
+          // The ledger concludes every send the vendor passed over, and a
+          // stopped turn's owed result is retired when the join starts, so
+          // the slot's turn left and the join opened before its first frame;
+          // reaching here means that chain broke (cee-triage-skill,
+          // 2026-11-30: such joins stood forever, and wedged the teardown).
+          throw new Error(
+            `shim session: the vendor turn answering join ${running.send.turnId} ended while the join still waits; ` +
+              "a join whose send runs must leave the waiting joins when it starts, and this is unreachable",
+          );
+        }
         if (open?.id.value === running.send.turnId) {
           await closeTurn(open);
           return;
@@ -3844,9 +3857,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const waiting = joins[0];
     if (waiting === undefined) return undefined;
     const behind = joins.slice(1).map((join) => ({ ...join, into: waiting.turn }));
+    // THE LEDGER IS ASKED FIRST, so a refusal leaves the session as it was
+    // rather than holding a slot turn the ledger does not (cee-triage-skill,
+    // 2026-12-01: a half-opened join refused every later KillSession).
+    if (behind.length > 0) sends.batched(waiting.turn.id.value, behind.map((join) => join.turn.id.value));
     joins = behind;
     setOpen(waiting.turn);
-    if (behind.length > 0) sends.batched(waiting.turn.id.value, behind.map((join) => join.turn.id.value));
     // The join runs after the turn it waited on, so its record lies past that
     // turn's every anchor: it is in the span until its own reply anchors.
     noteSendRecord(promptUuid(waiting.turn.id.value), { turnId: waiting.turn.id.value, keepalive: false });
