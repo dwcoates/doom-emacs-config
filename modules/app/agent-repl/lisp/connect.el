@@ -84,6 +84,7 @@
 (declare-function agent-repl--capture-log-scope "core" (scope))
 (declare-function agent-repl-stall-culprit-wrap "stall-culprit" (source method fn))
 (declare-function agent-repl--global-state-file "core" (relative))
+(declare-function agent-repl--now "core" ())
 
 ;;;; ---- Errors and customization ----
 
@@ -97,6 +98,17 @@ whenever the caller does not pass its own timeout.  Streams are standing
 and are never timed out here."
   :type 'number
   :group 'agent-repl)
+
+(defconst agent-repl-connect-unary-timeout-step 1.0
+  "The most seconds one turn of a unary bound's wait counts toward it.
+A bound is a span the daemon had to answer in while the editor could read
+the answer, so it is counted in turns of the editor's loop, each counting
+its own wait however late it ran, and never more than this.  The wall
+clock keeps running while
+the host sleeps and while one filter or collection holds the loop, and
+neither is time the editor could read an answer in (2026-11-28: three calls
+were timed out across a 9s collection and two host sleeps, one of them
+answered before the collection began).")
 
 (defconst agent-repl-connect--service-path "/agentrepl.v1.AgentRepl/"
   "Path prefix of every `agentrepl.v1.AgentRepl' rpc.
@@ -734,6 +746,16 @@ close is never an error."
 
 ;;;; ---- Unary ----
 
+(defun agent-repl-connect--drain (process)
+  "Read whatever PROCESS\='s socket already holds, running no timer.
+An answer that reached the socket while the loop was held is read here, so
+a bound deciding the call is never decided ahead of an answer that already
+arrived: Emacs runs due timers before it reads process output, so a timer
+due across a stall would otherwise run first.  An integer JUST-THIS-ONE
+reads PROCESS alone and runs no timer, so no other exchange is serviced
+from inside the bound\='s timer."
+  (accept-process-output process 0 nil 1))
+
 (cl-defun agent-repl-connect-unary (conn method json-string
                                          &key on-response on-failure timeout)
   "POST JSON-STRING to METHOD on CONN and answer asynchronously.
@@ -852,24 +874,42 @@ the call is idempotent.  Returns the socket process."
       (when (eq timeout :none)
         (agent-repl--log log-scope "elisp.connect.unary-untimed method={method} address={address}"
                          :method (prin1-to-string method) :address (prin1-to-string address)))
+      ;; THE BOUND COUNTS ONLY TURNS THE LOOP RAN.  Each run of the timer
+      ;; counts its own wait, however late it ran, and arms the next while
+      ;; any of the bound is left; the last first reads what the socket
+      ;; already holds.  So time the loop could not run never times a call
+      ;; out, and an answer that arrived during it is read, not lost.  The
+      ;; last turn waits exactly what is left, so the count ends at zero.
       (unless (or settled (eq timeout :none))
-        (setq timer
-              (run-at-time (or timeout agent-repl-connect-unary-timeout-seconds) nil
-                           (lambda ()
-                             (when (process-live-p process)
-                               (setq timed-out t)
-                               ;; WHAT HAD ARRIVED SAYS WHICH SIDE LOST THE
-                               ;; ANSWER: no status is a reply that never
-                               ;; reached this socket, a status with a short
-                               ;; body is one cut mid-way (2026-11-13: 14
-                               ;; handover adoptions timed out though the
-                               ;; daemon had answered them).
-                               (agent-repl--warn log-scope "elisp.connect.unary-timeout method={method} address={address} status={status} received={received} request-id={request_id}"
-                                                 :method (prin1-to-string method) :address (prin1-to-string address)
-                                                 :status (prin1-to-string (agent-repl-connect--reader-status reader))
-                                                 :received (string-bytes body)
-                                                 :request_id (prin1-to-string request-id))
-                               (delete-process process))))))
+        (cl-labels
+            ((arm (left)
+               (let ((wait (min left agent-repl-connect-unary-timeout-step)))
+                 (setq timer
+                       (run-at-time
+                        wait nil
+                        (lambda ()
+                          (setq timer nil)
+                          (when (process-live-p process)
+                            (if (> (- left wait) 0)
+                                (arm (- left wait))
+                              (agent-repl-connect--drain process)
+                              (expire))))))))
+             (expire ()
+               (when (process-live-p process)
+                 (setq timed-out t)
+                 ;; WHAT HAD ARRIVED SAYS WHICH SIDE LOST THE
+                 ;; ANSWER: no status is a reply that never
+                 ;; reached this socket, a status with a short
+                 ;; body is one cut mid-way (2026-11-13: 14
+                 ;; handover adoptions timed out though the
+                 ;; daemon had answered them).
+                 (agent-repl--warn log-scope "elisp.connect.unary-timeout method={method} address={address} status={status} received={received} request-id={request_id}"
+                                   :method (prin1-to-string method) :address (prin1-to-string address)
+                                   :status (prin1-to-string (agent-repl-connect--reader-status reader))
+                                   :received (string-bytes body)
+                                   :request_id (prin1-to-string request-id))
+                 (delete-process process))))
+          (arm (or timeout agent-repl-connect-unary-timeout-seconds))))
       process))))
 
 (defun agent-repl-connect-unary-sync (conn method json-string &optional timeout)
@@ -892,11 +932,17 @@ slot, and every synchronous call in the editor paid it."
      :timeout timeout
      :on-response (lambda (alist) (setq outcome (cons :response alist)))
      :on-failure (lambda (detail) (setq outcome (cons :failure detail))))
-    (let ((deadline (+ (float-time)
-                       (* 2 (or timeout agent-repl-connect-unary-timeout-seconds))
-                       1)))
-      (while (and (null outcome) (< (float-time) deadline))
-        (accept-process-output nil 0.002)))
+    ;; THE BACKSTOP COUNTS AS THE CALL'S OWN BOUND DOES: each turn of the
+    ;; wait counts what it waited, but at most one step
+    ;; (`agent-repl-connect-unary-timeout-step'), so a host sleep across the
+    ;; wait leaves the call's own timer, not this, to decide it.
+    (let ((left (+ (* 2 (or timeout agent-repl-connect-unary-timeout-seconds)) 1))
+          (last (agent-repl--now)))
+      (while (and (null outcome) (> left 0))
+        (accept-process-output nil 0.002)
+        (let ((now (agent-repl--now)))
+          (setq left (- left (min (- now last) agent-repl-connect-unary-timeout-step))
+                last now))))
     (cond
      ((null outcome)
       (agent-repl--error log-scope "elisp.connect.unary-sync-abandoned method={method}" :method (prin1-to-string method))
