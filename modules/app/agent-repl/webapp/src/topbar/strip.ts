@@ -59,12 +59,18 @@ import { guardMalformed } from "../rpc/guard.js";
 import { toneClass, topbarTone } from "../vocab.js";
 import { drawNamePrefix } from "../name-prefix.js";
 import type { TopbarContext } from "./context.js";
+import { ANCHOR_ATTRIBUTE } from "./reveal.js";
 
 const log = createLogger("webapp.topbar.strip");
 
-/** Mark an element as a reveal's anchor, so the layer's outside-click spares it. */
+/**
+ * Mark an element as a reveal's anchor, so the layer's outside-click spares it.
+ * The name joins any the element already anchors rather than replacing them.
+ */
 export function asAnchor(element: HTMLElement, name: string): HTMLElement {
-  element.setAttribute("data-reveal-anchor", name);
+  const names = (element.getAttribute(ANCHOR_ATTRIBUTE) ?? "").split(" ").filter((n) => n !== "");
+  if (!names.includes(name)) names.push(name);
+  element.setAttribute(ANCHOR_ATTRIBUTE, names.join(" "));
   return element;
 }
 
@@ -176,6 +182,7 @@ export function drawTopbarHeading(
   heading.className = "topbar-heading";
   if (title !== undefined) heading.append(drawTopbarTitle(title, tc));
   heading.append(drawTopbarWorkspaceName(name, tc));
+  if (title?.description !== undefined) bindHeadingDescription(heading, title.description, tc);
   return heading;
 }
 
@@ -194,7 +201,7 @@ export function drawHeadingLine(className: string, text: string): HTMLElement {
 /** The name's link menu's name in the strip's one reveal layer. */
 export const LINKS_REVEAL = "links";
 
-/** The summary's hover popup's name in the strip's one reveal layer. */
+/** The long summary's hover popup's name in the strip's one reveal layer. */
 export const DESCRIPTION_REVEAL = "description";
 
 /** The summary's click menu of children's name in the strip's one reveal layer. */
@@ -209,12 +216,15 @@ export const LINK_HEAD_CLASS = "topbar-name-link-head";
 
 /**
  * The title: the workspace's short summary, drawn verbatim, always in the
- * summary's purple. With a description, a hover on it shows the long summary
- * beneath it, and the popup replaces the line's own tooltip.
+ * summary's purple. With a description, the heading's hover popup
+ * (`bindHeadingDescription`) stands in for the line's own tooltip.
  */
 export function drawTopbarTitle(u: TopbarTitle, tc: TopbarContext): HTMLElement {
   const element = drawHeadingLine("topbar-title", u.text);
-  if (u.description !== undefined) bindTitleDescription(element, u.description, tc);
+  if (u.description !== undefined) {
+    element.classList.add("topbar-title-described");
+    element.removeAttribute("title");
+  }
   if (u.childMenu !== undefined) bindTitleChildMenu(element, u.childMenu, tc);
   return element;
 }
@@ -278,23 +288,16 @@ export function drawTitleChildMenu(menu: TopbarTitleChildMenu, tc: TopbarContext
 }
 
 /**
- * Wire the summary's hover to its long summary: the popup opens while the
- * pointer rests on the summary and closes when it leaves. It is registered as
- * it is drawn, so a push arriving while it is open re-opens it with THIS
- * push's text.
+ * Wire the heading's hover to the long summary (owner ruling, 2026-12-01).
+ * The hover box is the heading, the smallest box holding both the workspace
+ * name and the short summary: the popup opens beneath it once the pointer has
+ * rested there for `HOVER_REVEAL_DELAY_MS`, and closes when the pointer leaves
+ * both the heading and the popup. It is registered as it is drawn, so a push
+ * arriving while it is open re-opens it with THIS push's text.
  */
-export function bindTitleDescription(element: HTMLElement, description: TopbarTitleDescription, tc: TopbarContext): void {
-  element.classList.add("topbar-title-described");
-  element.removeAttribute("title");
-  asAnchor(element, DESCRIPTION_REVEAL);
-  const body = (): HTMLElement => drawTitleDescription(description);
-  tc.reveals.register(DESCRIPTION_REVEAL, DESCRIPTION_REVEAL, body);
-  element.addEventListener("pointerenter", () => {
-    tc.reveals.open(DESCRIPTION_REVEAL, DESCRIPTION_REVEAL, body);
-  });
-  element.addEventListener("pointerleave", () => {
-    if (tc.reveals.current() === DESCRIPTION_REVEAL) tc.reveals.close();
-  });
+export function bindHeadingDescription(heading: HTMLElement, description: TopbarTitleDescription, tc: TopbarContext): void {
+  asAnchor(heading, DESCRIPTION_REVEAL);
+  tc.reveals.hover(heading, DESCRIPTION_REVEAL, DESCRIPTION_REVEAL, () => drawTitleDescription(description));
 }
 
 /**

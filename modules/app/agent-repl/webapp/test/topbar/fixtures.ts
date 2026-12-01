@@ -96,3 +96,8 @@ export function topbarContext(
 export function openPanel(host: HTMLElement): HTMLElement | null {
   return host.querySelector<HTMLElement>("[data-reveal]");
 }
+
+/** Move the pointer across EL's edge, RELATEDTARGET being where it comes from or goes to. */
+export function pointer(el: Element, type: "pointerenter" | "pointerleave", relatedTarget: EventTarget | null = null): void {
+  el.dispatchEvent(new MouseEvent(type, { relatedTarget }));
+}

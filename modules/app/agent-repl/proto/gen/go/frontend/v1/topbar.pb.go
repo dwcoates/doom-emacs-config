@@ -12,8 +12,9 @@
 // stand off each other. The flanks and the summary share the strip's top
 // band; the name line is a band below it, and is centered under the summary
 // text rather than under the strip. A workspace with no summary draws its
-// name in the summary's place on the top band. A hover on the summary shows
-// the workspace's long summary beneath it, and a click on it drops the menu
+// name in the summary's place on the top band. Resting the pointer for a
+// second on the heading, the box holding the summary and the name, shows the
+// workspace's long summary beneath it, and a click on the summary drops the menu
 // of the workspace's children that are not open; a click on the name,
 // underlined while the workspace shows links, opens them.
 //
@@ -2598,7 +2599,7 @@ type TopbarTitle struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The short summary sentence, verbatim. Never empty when the title is set.
 	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	// The popup a hover on the summary shows: the workspace's long summary.
+	// The popup a hover on the heading shows: the workspace's long summary.
 	// UNSET when no long summary stands (the title is the vendor's own
 	// conversation title), and a hover then shows nothing.
 	Description *TopbarTitleDescription `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
@@ -3094,7 +3095,7 @@ func (x *TopbarTitleChildMenuItemSelect) GetTarget() *v1.WorkspaceRef {
 	return nil
 }
 
-// The popup a hover on the summary shows beneath it: the long summary the
+// The popup a hover on the heading shows beneath it: the long summary the
 // workspace's agent set (agentrepl.v1.SetWorkspaceSummaryRequest.long_summary),
 // two to four sentences describing the workspace's task in more detail than
 // the one-sentence title can.
