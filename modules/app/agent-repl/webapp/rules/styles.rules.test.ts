@@ -5988,15 +5988,29 @@ describe("the ask cards' square controls", () => {
  * EVERY ROW IS LAID OUT AT ITS REAL HEIGHT (owner ruling, 2026-10-11). A row
  * skipped under `content-visibility: auto` stood in a guessed height, so a new
  * row at the tail drew a frame of blank placeholder and the scrollbar was sized
- * from guesses. No rule may skip a box's layout or stand in a guessed size.
+ * from guesses. No rule a reader can see may skip a box's layout or stand in
+ * a guessed size. The one skip is a page the webhost is not showing, which
+ * nobody sees: its body keeps its own `100vh` box, and its rows answer layout
+ * reads at their real heights (owner approval, 2026-11-30).
  */
 describe("the stylesheet's real-height contract", () => {
-  it.each(["content-visibility", "contain-intrinsic-size"])("declares %s nowhere", (property) => {
-    // Arrange
+  /** The selectors of every rule declaring PROPERTY. */
+  const declaringSelectors = (property: string): string[] => {
     const declaring = new RegExp(`(?:^|[\\s;])${property}\\s*:`);
+    return rulesOf(stylesheet).filter((rule) => declaring.test(rule.declarations)).flatMap((rule) => rule.selectors);
+  };
 
-    // Act
-    const selectors = rulesOf(stylesheet).filter((rule) => declaring.test(rule.declarations)).flatMap((rule) => rule.selectors);
+  it("declares content-visibility only on the body of a page the webhost is not showing", () => {
+    // Arrange / Act
+    const selectors = declaringSelectors("content-visibility");
+
+    // Assert
+    expect(selectors).toEqual(["html[data-page-unshown] body"]);
+  });
+
+  it("declares contain-intrinsic-size nowhere", () => {
+    // Arrange / Act
+    const selectors = declaringSelectors("contain-intrinsic-size");
 
     // Assert
     expect(selectors).toEqual([]);
@@ -7208,5 +7222,23 @@ describe("the walk's hold on the feed", () => {
     const rules = rulesOf(stylesheet).filter((rule) => rule.selectors.includes(selector));
     // Assert
     expect(rules.map((rule) => rule.declarations.trim())).toEqual(["overflow-y: hidden;"]);
+  });
+});
+
+describe("a page the webhost is not showing gives up its graphics layers", () => {
+  it("skips the body's rendering while the page is unshown", () => {
+    // Arrange / Act
+    const rule = rulesOfSelector("html[data-page-unshown] body");
+
+    // Assert
+    expect(rule).toMatch(/content-visibility:\s*hidden/);
+  });
+
+  it("keeps the body's own height, so the skipped page keeps its size", () => {
+    // Arrange / Act
+    const rule = rulesOfSelector("body");
+
+    // Assert
+    expect(rule).toMatch(/(?:^|;|\n)\s*height:\s*100vh/);
   });
 });

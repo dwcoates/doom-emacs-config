@@ -2,11 +2,17 @@
    The host is the webapp's own page at `?host=1`, so the workspace page's
    stylesheet applies here too; these rules, under the host's root class, put
    its page-level layout back to a plain full-window box.
-   A page not shown is `visibility: hidden`, never `display: none`: it keeps its
-   full size and layout, so showing it needs no reflow, and its timers and
-   animation frames keep running (measured in WebKit, 2026-10-12). Its CSS
-   animations would keep running too, so the page pauses them itself while
-   not shown (host/unshown-animations.ts). */
+   A page not shown is `visibility: hidden`: its frame keeps its full size, and
+   its timers and animation frames keep running (measured in WebKit,
+   2026-10-12). Hiding the frame alone does not free its graphics: WebKit
+   kept an unshown frame's layers and backing stores under `visibility:
+   hidden`, `display: none` and `content-visibility: hidden` alike (measured
+   in the Emacs web view, 2026-11-30), and they held the one web content
+   process every page shares above WebKit's memory-pressure threshold. So the
+   page drops them itself: while not shown it skips its body's rendering and
+   pauses its CSS animations (styles.css, `html[data-page-unshown]`;
+   host/unshown-animations.ts), and pays a repaint on its show (owner
+   approval, 2026-11-30). */
 html.agent-repl-host,
 html.agent-repl-host body {
   margin: 0;

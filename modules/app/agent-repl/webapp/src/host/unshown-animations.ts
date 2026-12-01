@@ -12,7 +12,9 @@
  * HOW IT PAUSES. While the page is not shown the root wears
  * {@link PAGE_UNSHOWN_ATTRIBUTE}, and the stylesheet pauses every animation
  * under it (`animation-play-state: paused`). A paused animation holds its
- * current time and costs nothing per frame.
+ * current time and costs nothing per frame. The same flag skips the body's
+ * rendering, so the page gives up its graphics layers while not shown
+ * (styles.css, the rule above the pause).
  *
  * HOW IT RESUMES WITHOUT A JUMP. The loops follow a fixed start time
  * (breathing.ts), so resuming one from where it paused would put it behind,

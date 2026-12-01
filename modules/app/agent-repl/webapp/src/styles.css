@@ -3064,6 +3064,23 @@ pre {
    and the peer message — wears NO border (owner spec, 2026-10-17): its header
    alone marks it, the other end's name beside an arrow icon whose side and
    direction say which way it went (`.peer-arrow`). */
+/* A PAGE THE WEBHOST IS NOT SHOWING GIVES UP ITS GRAPHICS LAYERS (owner
+   approval, 2026-11-30). Every page is an iframe of the one webhost document,
+   so all of them share one WebKit web content process, and the layers and
+   backing stores of the pages nobody sees kept that process above WebKit's
+   memory-pressure threshold. The webhost cannot drop them: an unshown iframe
+   kept its layers under `visibility: hidden`, `display: none` and
+   `content-visibility: hidden` alike (measured in the Emacs web view,
+   2026-11-30). Only the page's own content letting go of its rendering does:
+   `content-visibility: hidden` on the body dropped about 40 layers, 30 backing
+   store sets and 22MB of graphics from a 2,500-row page, as `display: none`
+   did, while every scroll position and every layout read survives, which
+   `display: none` would lose. The body keeps its own `100vh` box, so the page
+   keeps its size. The cost is paid on the show: that page painted its first
+   frame 48-57ms after its show, against 7-15ms with its layers kept. */
+html[data-page-unshown] body {
+  content-visibility: hidden;
+}
 /* A PAGE THE WEBHOST IS NOT SHOWING RUNS NO ANIMATIONS. Hidden in the webhost
    it is `visibility: hidden`, which WebKit keeps animating, so every loop of
    every working workspace forced a style pass a frame on a page nobody saw.
