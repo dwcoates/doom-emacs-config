@@ -126,6 +126,113 @@
     ;; Assert
     (should (equal (agent-repl-test--remapped-backgrounds 'default) '("#123456")))))
 
+;;;; ---- An idle minibuffer is never empty (regression fix 2026-12-01) ----
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-fills-an-empty-buffer ()
+  "An empty buffer is given one space, the text the flash needs never to lose."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Act
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Assert
+    (should (equal (buffer-string) " "))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-makes-the-space-read-only ()
+  "The held space is read-only, so a plain deletion cannot empty the buffer."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Act + Assert
+    (should-error (delete-region (point-min) (point-max)) :type 'text-read-only)
+    (should (equal (buffer-string) " "))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-refuses-erase-buffer ()
+  "A Lisp `erase-buffer' without `inhibit-read-only' leaves the space too."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Act + Assert
+    (should-error (erase-buffer) :type 'text-read-only)
+    (should (= (buffer-size) 1))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-yields-to-emacs-erasure ()
+  "Emacs's own erasure, which binds `inhibit-read-only', still empties it."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Act
+    (let ((inhibit-read-only t))
+      (erase-buffer))
+    ;; Assert
+    (should (= (buffer-size) 0))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-keeps-existing-text ()
+  "A buffer already holding text (solaire's space) gains no second space."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (insert " ")
+    ;; Act
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Assert
+    (should (equal (buffer-string) " "))
+    (should (get-text-property (point-min) 'read-only))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-logs-a-fill ()
+  "A fill records the buffer it filled through the canonical log."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (rename-buffer " *test-minibuffer-ground*" t)
+    ;; Act
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Assert
+    (should (equal (length logs) 1))
+    (should (string-match-p
+             "elisp\\.minibuffer-ground\\.hold-space buffer= \\*test-minibuffer-ground\\*.* outcome=filled"
+             (car logs)))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-logs-nothing-without-a-fill ()
+  "Holding a space a buffer already has logs nothing."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Arrange
+    (insert " ")
+    ;; Act
+    (agent-repl-minibuffer-ground-hold-space)
+    ;; Assert
+    (should (null logs))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-going-idle-holds-the-space ()
+  "Each minibuffer going idle holds its space (`minibuffer-inactive-mode-hook')."
+  (should (memq #'agent-repl-minibuffer-ground-hold-space minibuffer-inactive-mode-hook)))
+
+(ert-deftest agent-repl-test-minibuffer-ground-inactive-mode-holds-the-space ()
+  "A buffer put in `minibuffer-inactive-mode' after an erasure holds a space again."
+  (agent-repl-test-minibuffer-ground--with-buffer
+    ;; Act
+    (minibuffer-inactive-mode)
+    ;; Assert
+    (should (equal (buffer-string) " "))
+    (should (get-text-property (point-min) 'read-only))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-hold-space-all-holds-the-idle-minibuffer ()
+  "The load's hold-all leaves \" *Minibuf-0*\" holding a read-only space."
+  (let ((buf (get-buffer " *Minibuf-0*")))
+    (should buf)
+    (with-current-buffer buf
+      (let ((saved (buffer-string)))
+        (unwind-protect
+            (progn
+              ;; Arrange
+              (let ((inhibit-read-only t))
+                (erase-buffer))
+              ;; Act
+              (cl-letf (((symbol-function 'agent-repl--emit-log) #'ignore))
+                (agent-repl-minibuffer-ground-hold-space-all))
+              ;; Assert
+              (should (equal (buffer-string) " "))
+              (should (get-text-property (point-min) 'read-only)))
+          (let ((inhibit-read-only t))
+            (erase-buffer)
+            (insert saved)))))))
+
 ;;;; ---- One color ----
 
 (ert-deftest agent-repl-test-minibuffer-ground-repaints-on-a-ground-change ()
