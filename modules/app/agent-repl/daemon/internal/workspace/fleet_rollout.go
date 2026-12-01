@@ -241,6 +241,12 @@ func (f *Fleet) awaitTurn(ctx context.Context, ws ids.WorkspaceID, turn ids.Turn
 func (f *Fleet) turnHeld(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (bool, error) {
 	hold, found, err := f.deps.DB.HeldPromptByTurn(ctx, turn)
 	if err != nil {
+		// A caller that left (its context ended) is not a failed read: the
+		// wait ends with the caller's own cancellation, recorded at INFO.
+		if ctx.Err() != nil {
+			f.logFor(ctx, ws).Info("daemon.workspace.await_turn_end", "the caller left before the hold read answered; the wait ends", dlog.Context{"turn": string(turn), "error": err.Error()})
+			return false, fmt.Errorf("workspace: read whether turn %q of %q stands held: %w", turn, ws, err)
+		}
 		f.logFor(ctx, ws).Error("daemon.workspace.await_turn_end", "could not read whether the turn awaited stands held; the wait is refused", dlog.Context{"turn": string(turn), "error": err.Error()})
 		return false, fmt.Errorf("workspace: read whether turn %q of %q stands held: %w", turn, ws, err)
 	}
