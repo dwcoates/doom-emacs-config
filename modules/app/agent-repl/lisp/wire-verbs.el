@@ -3522,7 +3522,8 @@ empty, so the arm is the whole action."
 
 (defconst agent-repl-wire-persistent-wifi-error-arms
   '((powerSettingsRefused :power-settings-refused ((detail :detail)))
-    (modeUnreadable :mode-unreadable ((detail :detail))))
+    (modeUnreadable :mode-unreadable ((detail :detail)))
+    (choiceUnkept :choice-unkept ((detail :detail))))
   "UpdatePersistentWifiModeError's cause arms: (WIRE KEYWORD FIELDS).")
 
 (defun agent-repl-wire-verbs--decode-scalar-arms (message field json arms)
@@ -5372,6 +5373,51 @@ Beside the four handover arms, `:unservable' (V (:detail STRING)) and
    "OpenFeedImageResponse" json
    (agent-repl-wire-verbs--empty-arm "OpenFeedImageSuccess")
    #'agent-repl-wire-decode-open-feed-image-error))
+
+;;;; ---- ReportUnconfiguredFeature --------------------------------------
+;;
+;; Say a workspace met a feature the user has not configured, so the
+;; daemon's Configuration Monitor tells it.  Emacs reports one feature: the
+;; `multi_repo_root' a command refused for want of `MULTI_REPO_ROOT'.  See
+;; endpoint_report_unconfigured_feature.proto and unconfigured_feature.proto.
+
+(defun agent-repl-wire-encode-unconfigured-multi-repo-root (value)
+  "Encode UnconfiguredMultiRepoRoot from VALUE (:refused STRING)."
+  (list (cons 'refused (agent-repl-wire-verbs--require "UnconfiguredMultiRepoRoot" "refused"
+                                                       (plist-get value :refused)))))
+
+(defun agent-repl-wire-encode-report-unconfigured-feature-request (request)
+  "Encode ReportUnconfiguredFeatureRequest from REQUEST.
+REQUEST is (:workspace REF :feature FEATURE), FEATURE being
+\(:arm :multi-repo-root :value (:refused STRING)).  Both are required."
+  (let ((message "ReportUnconfiguredFeatureRequest"))
+    (list (cons 'workspace
+                (agent-repl-wire-encode-workspace-ref
+                 (agent-repl-wire-verbs--require message "workspace" (plist-get request :workspace))))
+          (cons 'feature
+                (list (agent-repl-wire-verbs--encode-oneof
+                       "UnconfiguredFeature" "feature"
+                       (agent-repl-wire-verbs--require message "feature" (plist-get request :feature))
+                       (list (list :multi-repo-root 'multiRepoRoot
+                                   #'agent-repl-wire-encode-unconfigured-multi-repo-root))))))))
+
+(defun agent-repl-wire-decode-report-unconfigured-feature-error (json)
+  "Decode ReportUnconfiguredFeatureError from JSON into (:cause (:arm ARM :value V)).
+Its arms are the four handover arms."
+  (let ((message "ReportUnconfiguredFeatureError"))
+    (agent-repl-wire-verbs--check-keys
+     message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted))
+    (list :cause
+          (agent-repl-wire-verbs--decode-oneof
+           message "cause" json
+           (agent-repl-wire-verbs--handover-arms "ReportUnconfiguredFeature")))))
+
+(defun agent-repl-wire-decode-report-unconfigured-feature-response (json)
+  "Decode ReportUnconfiguredFeatureResponse from JSON into (:arm ARM :value V)."
+  (agent-repl-wire-verbs--decode-result
+   "ReportUnconfiguredFeatureResponse" json
+   (agent-repl-wire-verbs--empty-arm "ReportUnconfiguredFeatureSuccess")
+   #'agent-repl-wire-decode-report-unconfigured-feature-error))
 
 ;;;; ---- ReportComposerEntries ------------------------------------------
 ;;
