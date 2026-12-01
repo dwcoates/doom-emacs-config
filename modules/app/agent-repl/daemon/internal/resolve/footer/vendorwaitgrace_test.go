@@ -144,3 +144,48 @@ func TestTheGraceEndsWithTheTurn(t *testing.T) {
 func statusWithinGrace(status *frontendv1.FooterStatus) bool {
 	return status.GetWorking().GetWaiting().GetAwaitingResponse().GetWithinGrace()
 }
+
+// TestTheNoAPIResponseLineStandsExactlyWhenTheVendorWaitIsBlue pins the
+// invariant (owner ruling, 2026-12-01): the vendor-silence line, the blue
+// name and the blue status indicator all begin together once the grace has
+// passed, never before.
+func TestTheNoAPIResponseLineStandsExactlyWhenTheVendorWaitIsBlue(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(h *harness)
+		advance time.Duration
+		blue    bool
+	}{
+		{name: "submitting within the grace", arrange: func(h *harness) { submittingTurn(h) }, advance: testVendorWaitGrace - time.Millisecond},
+		{name: "submitting past the grace", arrange: func(h *harness) { submittingTurn(h) }, advance: testVendorWaitGrace, blue: true},
+		{name: "awaiting response within the grace", arrange: func(h *harness) { waitStatingSession(h); ackedTurn(h, testTurnID) }, advance: testVendorWaitGrace - time.Millisecond},
+		{name: "awaiting response past the grace", arrange: func(h *harness) { waitStatingSession(h); ackedTurn(h, testTurnID) }, advance: testVendorWaitGrace, blue: true},
+		{name: "silent vendor", arrange: func(h *harness) { waitStatingSession(h); ackedTurn(h, testTurnID) }, advance: DefaultVendorSilence, blue: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tt.arrange(h)
+
+			// Act
+			h.clock.Advance(tt.advance)
+
+			// Assert
+			arm := working(t, h)
+			_, grace := graceOf(t, h)
+			if blue := !grace; blue != tt.blue {
+				t.Fatalf("within_grace = %v, want blue = %v", grace, tt.blue)
+			}
+			if got := arm.GetActivity().GetSalient().GetVendorSilence() != nil; got != tt.blue {
+				t.Fatalf("vendor-silence line standing = %v, want %v (blue = %v)", got, tt.blue, tt.blue)
+			}
+		})
+	}
+}
+
+// submittingTurn opens a turn the shim has taken nothing of.
+func submittingTurn(h *harness) {
+	connected(h)
+	h.r.SetTurn(testWS, &TurnStarted{ID: testTurnID, At: instant, Act: ActPrompt})
+}

@@ -124,3 +124,22 @@ func WithinGrace(status *frontendv1.FooterStatus) bool {
 	return working.GetSubmitting().GetWithinGrace() ||
 		working.GetWaiting().GetAwaitingResponse().GetWithinGrace()
 }
+
+// VendorWaitBlue reports a working step standing on a wait on the vendor that
+// has outlived the vendor-wait grace: the one fact that turns the workspace's
+// name and status indicator blue AND starts the footer's "no API response"
+// line (owner ruling, 2026-12-01). The footer resolves its activity cell from
+// this predicate and every renderer paints blue from the same step's
+// within_grace, so the three can only appear together. A `submitting` or
+// `awaiting_response` step is blue once its within_grace has cleared, and a
+// silent vendor is always blue, its threshold exceeding the grace.
+func VendorWaitBlue(working *frontendv1.FooterStatusWorking) bool {
+	switch {
+	case working.GetSubmitting() != nil:
+		return !working.GetSubmitting().GetWithinGrace()
+	case working.GetWaiting().GetAwaitingResponse() != nil:
+		return !working.GetWaiting().GetAwaitingResponse().GetWithinGrace()
+	default:
+		return working.GetWaiting().GetSilent() != nil
+	}
+}
