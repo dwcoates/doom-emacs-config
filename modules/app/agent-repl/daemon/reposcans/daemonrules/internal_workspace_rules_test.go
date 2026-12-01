@@ -647,11 +647,11 @@ func TestNoRefusalHandRollsAWorkspaceRefField(t *testing.T) {
 func TestTheBackloggedFlagHasOneWrite(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Act
-	sites := sourcescan.Sites(t, internalWorkspaceDir, "v.deps.DB.SetBacklogged(")
+	sites := sourcescan.Sites(t, internalWorkspaceDir, "v.deps.DB.HideFamily(")
 
 	// Assert
 	if len(sites) != 1 || sites[0] != "select.go" {
-		t.Fatalf("the backlogged flag is written at %v, want only recordBacklogged in select.go", sites)
+		t.Fatalf("the backlogged flag is written (HideFamily) at %v, want only recordBacklogged in select.go", sites)
 	}
 }
 
@@ -672,7 +672,7 @@ func TestSwapAndMoveShareThePlaceRefusal(t *testing.T) {
 func TestEveryBacklogMoveEndsInBackloggedRecorded(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Act
-	sites := sourcescan.Sites(t, internalWorkspaceDir, "v.backloggedRecorded(ctx, log, ws, ")
+	sites := sourcescan.Sites(t, internalWorkspaceDir, "v.backloggedRecorded(ctx, log, root, ")
 
 	// Assert
 	if !slices.Equal(sites, []string{"select.go"}) {

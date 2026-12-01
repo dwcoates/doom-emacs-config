@@ -426,45 +426,11 @@ func (v *verbs) ResumeDeployCheck(ctx context.Context, ws wsm.WorkspaceID) error
 	if err != nil {
 		return err
 	}
-	if err := v.showFamily(ctx, log, ws); err != nil {
+	if _, err := v.recordBacklogged(ctx, log, ws, false); err != nil {
 		return fmt.Errorf("resume the deploy check %s: show: %w", ws, err)
 	}
 	log.Info(opDeployChecks, "the deploy check workspace is shown again; its brief brings its session up", nil)
 	return nil
-}
-
-// showFamily shows standing deploy check WS and the workspaces backlogged with
-// it: a mediator an earlier build hid, with the workspaces it made (owner
-// ruling, 2026-11-17: "hide its kids too").
-func (v *verbs) showFamily(ctx context.Context, log dlog.Logger, ws wsm.WorkspaceID) error {
-	members, err := v.deps.DB.ShowFamily(ctx, ws)
-	if err != nil {
-		if refusedByFamily(log, opSetBacklogged, err) {
-			return err
-		}
-		log.Error(opSetBacklogged, "could not show the deploy check workspace with its family", dlog.Context{"cause": err.Error()})
-		return err
-	}
-	log.Info(opSetBacklogged, "showed the deploy check workspace with its family", dlog.Context{"backlogged": false, "family": familyIDs(members)})
-	v.familyMoved(ctx, log, ws, members)
-	return nil
-}
-
-// familyMoved is backloggedRecorded for ROOT and every member moved with it.
-func (v *verbs) familyMoved(ctx context.Context, log dlog.Logger, root wsm.WorkspaceID, members []wsm.WorkspaceID) {
-	v.backloggedRecorded(ctx, log, root, opSetBacklogged)
-	for _, member := range members {
-		v.deps.CacheLapses.VisibilityChanged(member)
-	}
-}
-
-// familyIDs names a family's members for a record.
-func familyIDs(members []wsm.WorkspaceID) []string {
-	out := make([]string, len(members))
-	for i, id := range members {
-		out[i] = string(id)
-	}
-	return out
 }
 
 // withWorkspace is FIELDS naming workspace WS.

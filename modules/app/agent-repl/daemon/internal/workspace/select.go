@@ -346,6 +346,23 @@ func (v *verbs) recordBacklogged(ctx context.Context, log dlog.Logger, ws ids.Wo
 	return members, nil
 }
 
+// familyMoved is backloggedRecorded for ROOT and every member moved with it.
+func (v *verbs) familyMoved(ctx context.Context, log dlog.Logger, root wsm.WorkspaceID, members []wsm.WorkspaceID) {
+	v.backloggedRecorded(ctx, log, root, opSetBacklogged)
+	for _, member := range members {
+		v.deps.CacheLapses.VisibilityChanged(member)
+	}
+}
+
+// familyIDs names a family's members for a record.
+func familyIDs(members []wsm.WorkspaceID) []string {
+	out := make([]string, len(members))
+	for i, id := range members {
+		out[i] = string(id)
+	}
+	return out
+}
+
 // backloggedRecorded is what follows every recorded move into or out of the
 // backlog (recordBacklogged, familyMoved): the roster push and the
 // cache keeper's visibility edge.

@@ -613,7 +613,7 @@ func TestAFamilyShowThatFailsIsRecordedAndChangesNothing(t *testing.T) {
 		act     func(v *verbs, ws ids.WorkspaceID) error
 		message string
 	}{
-		{name: "a resume", message: "could not show the deploy check workspace with its family", act: func(v *verbs, ws ids.WorkspaceID) error {
+		{name: "a resume", message: "could not record whether the workspace is backlogged", act: func(v *verbs, ws ids.WorkspaceID) error {
 			return v.ResumeDeployCheck(context.Background(), ws)
 		}},
 	}
