@@ -1587,7 +1587,7 @@ Nil before WS\='s first push: no verdict holds a page."
   (agent-repl-roster--for-ws ws #'agent-repl-roster-row-page-loaded-p))
 
 (defun agent-repl-roster-status-for-ws (ws)
-  "Return the status arm keyword WS's row is drawn with, or nil before its first push.
+  "Return the status arm WS's row is drawn with, or nil before its first push.
 See `agent-repl-roster-row-drawn-status'."
   (agent-repl-roster--for-ws ws #'agent-repl-roster-row-drawn-status))
 
