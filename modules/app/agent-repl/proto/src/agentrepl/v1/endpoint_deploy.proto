@@ -103,6 +103,11 @@ enum DeployComponent {
   // and stands the daily Claude news digest, run by the platform's service
   // manager as com.agentrepl.news-digest.
   DEPLOY_COMPONENT_NEWS_DIGEST = 14;
+  // The Resource Manager service (daemon/cmd/agent-repl-resources), which
+  // measures every agent-repl process and runs the daily storage sweep and
+  // landed-worktree reaper, run by the platform's service manager as
+  // com.agentrepl.resources.
+  DEPLOY_COMPONENT_RESOURCES = 15;
 }
 
 // What the deploy decided for one component.

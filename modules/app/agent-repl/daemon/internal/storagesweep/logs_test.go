@@ -8,7 +8,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // discardCall is one DiscardWorkspace the sweep made.
@@ -32,9 +32,9 @@ func (f *fakeLogs) DiscardWorkspace(dir, id string, judgeOnly bool) (dlog.Discar
 
 // logged registers a workspace last touched ago before now, with one log file
 // of its own in the logs directory, and scripts what its discard answers.
-func (w *world) logged(id string, ago time.Duration, report dlog.DiscardReport) wsm.Workspace {
+func (w *world) logged(id string, ago time.Duration, report dlog.DiscardReport) wsrecord.Workspace {
 	w.t.Helper()
-	ws := wsm.Workspace{ID: ids.WorkspaceID(id), Name: "ws-" + id, Dir: "/ws/" + id, CreatedAt: now.Add(-ago), Closed: true}
+	ws := wsrecord.Workspace{ID: ids.WorkspaceID(id), Name: "ws-" + id, Dir: "/ws/" + id, CreatedAt: now.Add(-ago), Closed: true}
 	w.reg.workspaces = append(w.reg.workspaces, ws)
 	w.write(filepath.Join(w.logsDir(), "agent-repl-"+id+"-daemon-1.log"), "x", now)
 	if w.logs.reports == nil {
@@ -108,7 +108,7 @@ func TestTheLogsRuleCountsFromTheNewestStamp(t *testing.T) {
 	w := newWorld(t)
 	ws := w.logged("00000000000000aa", 40*day, removedLog("/logs/a.log", 7))
 	selected := now.Add(-day)
-	w.reg.workspaces[0] = wsm.Workspace{ID: ws.ID, Dir: ws.Dir, Closed: true, CreatedAt: ws.CreatedAt, LastSelectedAt: &selected}
+	w.reg.workspaces[0] = wsrecord.Workspace{ID: ws.ID, Dir: ws.Dir, Closed: true, CreatedAt: ws.CreatedAt, LastSelectedAt: &selected}
 
 	// Act.
 	report := w.sweep(false)
@@ -123,7 +123,7 @@ func TestTheLogsRuleAsksOnlyAboutWorkspacesWithLogFiles(t *testing.T) {
 	// Arrange: an untouched workspace with no file in the logs directory, and
 	// a file of a workspace the registry does not know.
 	w := newWorld(t)
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000bb", Dir: "/ws/b", CreatedAt: now.Add(-40 * day)})
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{ID: "00000000000000bb", Dir: "/ws/b", CreatedAt: now.Add(-40 * day)})
 	w.write(filepath.Join(w.logsDir(), "agent-repl-00000000000000cc-daemon-1.log"), "x", now)
 	w.write(filepath.Join(w.logsDir(), "daemon.run.log"), "x", now)
 
@@ -139,7 +139,7 @@ func TestTheLogsRuleAsksOnlyAboutWorkspacesWithLogFiles(t *testing.T) {
 func TestTheLogsRuleReadsTheIdOfAGeneration(t *testing.T) {
 	// Arrange: the workspace's only file is a rolled generation.
 	w := newWorld(t)
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
 	w.write(filepath.Join(w.logsDir(), "agent-repl-00000000000000aa-webapp-9Zx.log.2"), "x", now)
 
 	// Act.
@@ -247,7 +247,7 @@ func TestAnUnreadableRegistryLeavesTheLogsAlone(t *testing.T) {
 func TestAMissingLogsDirectoryIsNothingToSweep(t *testing.T) {
 	// Arrange: no logs directory at all.
 	w := newWorld(t)
-	w.reg.workspaces = append(w.reg.workspaces, wsm.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
+	w.reg.workspaces = append(w.reg.workspaces, wsrecord.Workspace{ID: "00000000000000aa", Dir: "/ws/a", Closed: true, CreatedAt: now.Add(-40 * day)})
 
 	// Act.
 	report := w.sweep(false)

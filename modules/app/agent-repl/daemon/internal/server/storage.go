@@ -1,111 +1,82 @@
 package server
 
 import (
-	"cmp"
 	"context"
-	"errors"
-	"slices"
+	"fmt"
 
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	rmv1 "agentrepl/proto/resourcemanager/v1"
 
-	"agent-repld/internal/storagesweep"
+	"agent-repld/internal/dlog"
 )
 
-// StorageSweep is the storage sweep PruneStorage runs (internal/storagesweep).
-type StorageSweep interface {
-	// Sweep runs one sweep, or with dryRun judges one; it refuses with
-	// storagesweep.ErrSweepRunning or storagesweep.ErrHeldElsewhere, and any
-	// other error ended the sweep early, already recorded at ERROR.
-	Sweep(ctx context.Context, dryRun bool) (storagesweep.Report, error)
+// Resources is the Resource Manager service the storage prune and the
+// worktree reap pass through (internal/resourcesclient.Client). THE DAEMON
+// HOLDS NO SWEEP LOGIC: each request and answer is translated one to one
+// between agentrepl.v1 and the service's own resourcemanager.v1. An error is a
+// service the call could not reach, already recorded by the client.
+type Resources interface {
+	PruneStorage(ctx context.Context, req *rmv1.PruneStorageRequest) (*rmv1.PruneStorageResponse, error)
+	ReapWorktrees(ctx context.Context, req *rmv1.ReapWorktreesRequest) (*rmv1.ReapWorktreesResponse, error)
 }
 
-// PruneStorage runs the storage sweep now, or judges one without deleting.
+// opResources is the operation of a passthrough's own records.
+const opResources = "daemon.server.resources"
+
+// PruneStorage passes the storage prune through to the Resource Manager.
 func (s *server) PruneStorage(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.PruneStorageRequest],
 ) (*connect.Response[agentreplv1.PruneStorageResponse], error) {
-	report, err := s.deps.Storage.Sweep(ctx, req.Msg.GetDryRun())
-	resp := &agentreplv1.PruneStorageResponse{}
-	switch {
-	case errors.Is(err, storagesweep.ErrSweepRunning):
-		resp.Result = pruneStorageError(&agentreplv1.PruneStorageError{Cause: &agentreplv1.PruneStorageError_AlreadyRunning{AlreadyRunning: &agentreplv1.PruneStorageAlreadyRunning{}}})
-	case errors.Is(err, storagesweep.ErrHeldElsewhere):
-		resp.Result = pruneStorageError(&agentreplv1.PruneStorageError{Cause: &agentreplv1.PruneStorageError_HeldElsewhere{HeldElsewhere: &agentreplv1.PruneStorageHeldElsewhere{}}})
-	case err != nil:
-		resp.Result = pruneStorageError(&agentreplv1.PruneStorageError{Cause: &agentreplv1.PruneStorageError_Failed{Failed: &agentreplv1.PruneStorageFailed{Detail: err.Error()}}})
-	default:
-		resp.Result = &agentreplv1.PruneStorageResponse_Success{Success: pruneStorageSuccess(report)}
+	resp, err := s.deps.Resources.PruneStorage(ctx, pruneStorageToService(req.Msg))
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	return connect.NewResponse(resp), nil
+	out, err := pruneStorageFromService(resp)
+	if err != nil {
+		s.log.Error(opResources, "the Resource Manager answered a storage prune the contract does not draw", dlog.Context{"verb": "PruneStorage", "cause": err.Error()})
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(out), nil
 }
 
-// pruneStorageError is an error arm.
-func pruneStorageError(e *agentreplv1.PruneStorageError) *agentreplv1.PruneStorageResponse_Error {
-	return &agentreplv1.PruneStorageResponse_Error{Error: e}
+// pruneStorageToService translates the request one to one.
+func pruneStorageToService(req *agentreplv1.PruneStorageRequest) *rmv1.PruneStorageRequest {
+	return &rmv1.PruneStorageRequest{DryRun: req.GetDryRun()}
 }
 
-// pruneStorageSuccess renders a sweep's report. The kept counts are ordered
-// by the contract's reason order, so the answer reads the same however the
-// map iterates.
-func pruneStorageSuccess(r storagesweep.Report) *agentreplv1.PruneStorageSuccess {
-	out := &agentreplv1.PruneStorageSuccess{DryRun: r.DryRun, Bytes: uint64(r.Bytes()), Failures: uint32(r.Failures)}
-	for _, rm := range r.Removed {
-		out.Removed = append(out.Removed, &agentreplv1.PruneStorageRemoval{Path: rm.Path, Reason: pruneStorageReason(rm.Reason), Bytes: uint64(rm.Bytes), Entries: uint32(rm.Entries)})
+// pruneStorageFromService translates the service's answer one to one. An
+// answer carrying no arm is the service and the daemon out of step, refused.
+func pruneStorageFromService(resp *rmv1.PruneStorageResponse) (*agentreplv1.PruneStorageResponse, error) {
+	switch r := resp.GetResult().(type) {
+	case *rmv1.PruneStorageResponse_Success:
+		in := r.Success
+		out := &agentreplv1.PruneStorageSuccess{DryRun: in.GetDryRun(), Bytes: in.GetBytes(), Failures: in.GetFailures()}
+		for _, rm := range in.GetRemoved() {
+			out.Removed = append(out.Removed, &agentreplv1.PruneStorageRemoval{Path: rm.GetPath(), Reason: agentreplv1.PruneStorageReason(rm.GetReason()), Bytes: rm.GetBytes(), Entries: rm.GetEntries()})
+		}
+		for _, k := range in.GetKept() {
+			out.Kept = append(out.Kept, &agentreplv1.PruneStorageKept{Reason: agentreplv1.PruneStorageKeepReason(k.GetReason()), Count: k.GetCount()})
+		}
+		for _, m := range in.GetMeasured() {
+			out.Measured = append(out.Measured, &agentreplv1.PruneStorageMeasured{Name: m.GetName(), Dir: m.GetDir(), Bytes: m.GetBytes(), Bound: m.GetBound()})
+		}
+		return &agentreplv1.PruneStorageResponse{Result: &agentreplv1.PruneStorageResponse_Success{Success: out}}, nil
+	case *rmv1.PruneStorageResponse_Error:
+		e := &agentreplv1.PruneStorageError{}
+		switch c := r.Error.GetCause().(type) {
+		case *rmv1.PruneStorageError_AlreadyRunning:
+			e.Cause = &agentreplv1.PruneStorageError_AlreadyRunning{AlreadyRunning: &agentreplv1.PruneStorageAlreadyRunning{}}
+		case *rmv1.PruneStorageError_HeldElsewhere:
+			e.Cause = &agentreplv1.PruneStorageError_HeldElsewhere{HeldElsewhere: &agentreplv1.PruneStorageHeldElsewhere{}}
+		case *rmv1.PruneStorageError_Failed:
+			e.Cause = &agentreplv1.PruneStorageError_Failed{Failed: &agentreplv1.PruneStorageFailed{Detail: c.Failed.GetDetail()}}
+		default:
+			return nil, fmt.Errorf("a storage prune error with no cause: %v", r.Error)
+		}
+		return &agentreplv1.PruneStorageResponse{Result: &agentreplv1.PruneStorageResponse_Error{Error: e}}, nil
 	}
-	for reason, n := range r.Kept {
-		out.Kept = append(out.Kept, &agentreplv1.PruneStorageKept{Reason: pruneStorageKeepReason(reason), Count: uint32(n)})
-	}
-	slices.SortFunc(out.Kept, func(a, b *agentreplv1.PruneStorageKept) int { return cmp.Compare(a.Reason, b.Reason) })
-	for _, m := range r.Measured {
-		out.Measured = append(out.Measured, &agentreplv1.PruneStorageMeasured{Name: m.Name, Dir: m.Dir, Bytes: uint64(m.Bytes), Bound: uint64(m.Bound)})
-	}
-	return out
-}
-
-// pruneStorageReason is a deletion reason's wire value.
-func pruneStorageReason(r storagesweep.Reason) agentreplv1.PruneStorageReason {
-	switch r {
-	case storagesweep.ReasonNoWorkspace:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_NO_WORKSPACE
-	case storagesweep.ReasonLanded:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_LANDED
-	case storagesweep.ReasonClosedBackups:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_CLOSED_BACKUPS
-	case storagesweep.ReasonAged:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_AGED
-	case storagesweep.ReasonOverBound:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_OVER_BOUND
-	case storagesweep.ReasonUntouchedLogs:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_UNTOUCHED_LOGS
-	case storagesweep.ReasonUnusedBuildCache:
-		return agentreplv1.PruneStorageReason_PRUNE_STORAGE_REASON_UNUSED_BUILD_CACHE
-	}
-	panic("server: a storage sweep deleted for a reason the contract does not draw: " + string(r))
-}
-
-// pruneStorageKeepReason is a keep reason's wire value.
-func pruneStorageKeepReason(r storagesweep.KeepReason) agentreplv1.PruneStorageKeepReason {
-	switch r {
-	case storagesweep.KeepOpenWorkspace:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_OPEN_WORKSPACE
-	case storagesweep.KeepRecentlyClosed:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_RECENTLY_CLOSED
-	case storagesweep.KeepNotADirectory:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_NOT_A_DIRECTORY
-	case storagesweep.KeepNoBackups:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_NO_BACKUPS
-	case storagesweep.KeepYoung:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_YOUNG
-	case storagesweep.KeepKeptByDirectory:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_KEPT_BY_DIRECTORY
-	case storagesweep.KeepRecentlyTouched:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_RECENTLY_TOUCHED
-	case storagesweep.KeepHeldLogs:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_HELD_LOGS
-	case storagesweep.KeepRecentlyUsedBuildCache:
-		return agentreplv1.PruneStorageKeepReason_PRUNE_STORAGE_KEEP_REASON_RECENTLY_USED_BUILD_CACHE
-	}
-	panic("server: a storage sweep kept an entry for a reason the contract does not draw: " + string(r))
+	return nil, fmt.Errorf("a storage prune answer with no result: %v", resp)
 }

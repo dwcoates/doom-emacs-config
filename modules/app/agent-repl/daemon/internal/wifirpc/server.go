@@ -13,7 +13,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -25,6 +24,7 @@ import (
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/persistentwifi"
 	"agent-repld/internal/publish"
+	"agent-repld/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness
@@ -41,16 +41,6 @@ const (
 	opUpdate = "daemon.wifirpc.update"
 	opWatch  = "daemon.wifirpc.watch"
 )
-
-// readHeaderTimeout bounds a client's request headers on the unix socket. The
-// headers arrive inside the measured connect-to-first-standing time (worst
-// 1.31ms over 300 fresh connections on an idle-host measurement, 2026-11-26,
-// under the test runner's CPU governor), and a bound of five times that
-// (7ms) was too tight for the same reason the service's stop bounds were
-// (cmd/agent-repl-wifi, main.go): under a gate's host load a stall of tens of
-// milliseconds is plausible. 100ms is five times a 20ms stall. The only caller
-// is the local daemon, so this bound only ever ends a connection that is stuck.
-const readHeaderTimeout = 100 * time.Millisecond
 
 // Controller is the slice of the persistent-wifi controller the service
 // serves.
@@ -93,7 +83,7 @@ func NewServer(controller Controller, log dlog.Logger, peers *Peers) *Server {
 	mux := http.NewServeMux()
 	path, handler := persistentwifiv1connect.NewPersistentWifiHandler(s)
 	mux.Handle(path, handler)
-	s.h2c = h2cserver.New(mux, readHeaderTimeout, s.admit)
+	s.h2c = h2cserver.New(mux, servicemain.ReadHeaderTimeout, s.admit)
 	return s
 }
 

@@ -91,9 +91,9 @@ func TestAttachEmacsMeasuresTheEmacsUntilItsRelease(t *testing.T) {
 
 	// Act
 	release := s.AttachEmacs(4242)
-	during, standing := s.emacs.PID()
+	during, standing := s.EmacsPID()
 	release()
-	_, after := s.emacs.PID()
+	_, after := s.EmacsPID()
 
 	// Assert
 	if !standing || during != 4242 || after {
@@ -105,6 +105,12 @@ func TestTheOffSurfaceMeasuresNoEmacs(t *testing.T) {
 	// Arrange
 	var s *Surface
 
-	// Act / Assert: the release is callable and nothing panics.
+	// Act
 	s.AttachEmacs(4242)()
+	_, standing := s.EmacsPID()
+
+	// Assert
+	if standing {
+		t.Fatal("the off surface answered a standing Emacs")
+	}
 }

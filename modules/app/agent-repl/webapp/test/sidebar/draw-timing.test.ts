@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { frameQueue, type FrameQueue } from "../frame-queue.js";
 import { captureLogRecords, type LogCapture } from "../log-capture.js";
-import { ROSTER_DRAW_SLOW_MS, timeRosterDraw, type DrawTimingEnv, type RosterDrawCounts, type RosterDrawOutcome } from "../../src/sidebar/draw-timing.js";
+import { ROSTER_DRAW_SLOW_MS, drawTimingEnv, timeRosterDraw, type DrawTimingEnv, type RosterDrawCounts, type RosterDrawOutcome } from "../../src/sidebar/draw-timing.js";
 
 let capture: LogCapture;
 /** One push, and no local cause. */
@@ -172,5 +172,20 @@ describe("timeRosterDraw", () => {
     expect(records.map((record) => [record.operation, record.level.case, record.context?.pushes])).toEqual([
       ["sidebar.roster-draw-skipped", "debug", 1],
     ]);
+  });
+});
+
+describe("drawTimingEnv", () => {
+  it("waits on the frame it is given, so a draw's record is written at that frame and no other", async () => {
+    // Arrange
+    const given = drawTimingEnv(frames.frame);
+
+    // Act
+    timeRosterDraw(rail(2), "webhost", PUSH, drew(() => undefined), given);
+    const waiting = frames.pending();
+    frames.run();
+
+    // Assert
+    expect([waiting, (await drawRecords("debug")).length]).toEqual([1, 1]);
   });
 });

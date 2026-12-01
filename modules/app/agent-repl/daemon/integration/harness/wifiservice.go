@@ -21,12 +21,12 @@ import (
 // adopts the fake host (its tools, lid and power source) the service was
 // started over, since those are what the service reads.
 //
-// THE HARNESS BINDS THE SOCKET AND HANDS IT OVER (--listen-fd), so a daemon's
+// THE HARNESS BINDS THE SOCKET AND HANDS IT OVER (startServiceOnSocket), so a daemon's
 // first connect queues in the socket's backlog until the service accepts:
 // there is no readiness to wait for.
 
 // wifiServiceStopBound bounds the service's exit on SIGTERM: its orderly
-// drain (cmd/agent-repl-wifi's shutdownGrace) and the process's own exit.
+// drain (servicemain.ShutdownGrace) and the process's own exit.
 const wifiServiceStopBound = 2 * 5 * time.Second
 
 // wifiHost is the fake host a state root's service was started over.

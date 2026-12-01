@@ -151,10 +151,8 @@ type harness struct {
 	reg     *prometheus.Registry
 	battery bool
 	powErr  error
-	// emacs is the stream-scoped Emacs holder, standing testEmacs; release
-	// ends that stream.
-	emacs   *EmacsProcess
-	release func()
+	// host is the daemon's answer, standing testSelf and testEmacs.
+	host *fakeHost
 	// collector is the collector under test, for its Latest snapshot.
 	collector *Collector
 }
@@ -162,10 +160,9 @@ type harness struct {
 func newHarness(t *testing.T, reader *fakeReader) *harness {
 	t.Helper()
 	h := &harness{reader: reader, log: dlog.NewTestLogger(), reg: prometheus.NewRegistry()}
-	h.emacs = NewEmacsProcess(h.log)
-	h.release = h.emacs.Attach(testEmacs)
+	h.host = &fakeHost{processes: HostProcesses{Daemon: testSelf, Emacs: testEmacs}}
 	c, err := New(Deps{
-		Reader: reader, Self: testSelf, Emacs: h.emacs, SockDir: testSock, DiskPath: "/state",
+		Reader: reader, Self: testService, Peer: h.host, SockDir: testSock, DiskPath: "/state",
 		OnBattery: func() (bool, error) { return h.battery, h.powErr },
 		Log:       h.log,
 	})
@@ -176,6 +173,11 @@ func newHarness(t *testing.T, reader *fakeReader) *harness {
 	h.collector = c
 	return h
 }
+
+// fakeHost is the daemon's answer of its own pid and the standing Emacs.
+type fakeHost struct{ processes HostProcesses }
+
+func (f *fakeHost) Processes() HostProcesses { return f.processes }
 
 // scrape gathers once and answers value lookups by name and label pairs.
 func (h *harness) scrape(t *testing.T) func(name string, labels ...string) (float64, bool) {
@@ -285,27 +287,27 @@ func TestAProcessTheLastSampleListedTakesItsBaselineWhenItJoinsAGroup(t *testing
 		group         []string
 	}{
 		{
-			name:   "an Emacs whose stream stood only after the last sample",
-			before: func(_ *testing.T, h *harness) { h.release() },
-			after:  func(_ *testing.T, h *harness) { h.release = h.emacs.Attach(testEmacs) },
+			name:   "an Emacs the daemon answered only after the last sample",
+			before: func(_ *testing.T, h *harness) { h.host.processes.Emacs = 0 },
+			after:  func(_ *testing.T, h *harness) { h.host.processes.Emacs = testEmacs },
 			group:  []string{"process", ProcessEmacs},
 		},
 		{
-			name: "a WebKit process of an Emacs whose stream stood only after the last sample",
+			name: "a WebKit process of an Emacs the daemon answered only after the last sample",
 			before: func(_ *testing.T, h *harness) {
 				h.reader.addProcess(webContent, Usage{CPUSeconds: 900})
-				h.release()
+				h.host.processes.Emacs = 0
 			},
-			after: func(_ *testing.T, h *harness) { h.release = h.emacs.Attach(testEmacs) },
+			after: func(_ *testing.T, h *harness) { h.host.processes.Emacs = testEmacs },
 			group: []string{"process", ProcessWebKitWebContent},
 		},
 		{
-			name:   "an Emacs whose stream stood again",
+			name:   "an Emacs the daemon answered again",
 			before: func(*testing.T, *harness) {},
 			after: func(t *testing.T, h *harness) {
-				h.release()
+				h.host.processes.Emacs = 0
 				h.scrape(t)
-				h.release = h.emacs.Attach(testEmacs)
+				h.host.processes.Emacs = testEmacs
 			},
 			group: []string{"process", ProcessEmacs},
 		},
@@ -862,4 +864,51 @@ func TestRunsFailedListingLeavesAFailedSnapshotAndIsRecorded(t *testing.T) {
 	if err := r.stop(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run = %v, want context.Canceled once stopped", err)
 	}
+}
+
+func TestTheEmacsGroupLeavesWhenTheDaemonStatesNone(t *testing.T) {
+	// Arrange
+	h := newHarness(t, newWorld())
+	h.scrape(t)
+
+	// Act
+	h.host.processes.Emacs = 0
+	get := h.scrape(t)
+
+	// Assert: the group keeps its counters, and its gauges read nothing live.
+	mustValue(t, get, 0, "agentrepl_process_resident_bytes", "process", ProcessEmacs)
+	mustValue(t, get, 0, "agentrepl_process_count", "process", ProcessEmacs)
+}
+
+func TestTheServiceAndItsToolsAreTheResourcesGroup(t *testing.T) {
+	// Arrange
+	reader := newWorld()
+	reader.ids[testService] = Identity{PID: testService, PPID: 1, Name: "agent-repl-resources", StartUnixMicros: 9}
+	reader.ids[testService+1] = Identity{PID: testService + 1, PPID: testService, Name: "git", StartUnixMicros: 10}
+	reader.usage[testService] = Usage{ResidentBytes: 70}
+	reader.usage[testService+1] = Usage{ResidentBytes: 30}
+	h := newHarness(t, reader)
+
+	// Act
+	get := h.scrape(t)
+
+	// Assert
+	mustValue(t, get, 100, "agentrepl_process_resident_bytes", "process", ProcessResources)
+	mustValue(t, get, 2, "agentrepl_process_count", "process", ProcessResources)
+}
+
+func TestADaemonThatIsDownIsNoGroup(t *testing.T) {
+	// Arrange
+	h := newHarness(t, newWorld())
+	h.host.processes.Daemon = 0
+
+	// Act
+	get := h.scrape(t)
+
+	// Assert: the daemon's process is no group, and the shim it runs keeps
+	// its own.
+	if got, ok := get("agentrepl_process_count", "process", ProcessDaemon); ok && got != 0 {
+		t.Fatalf("the daemon group counts %v processes with no daemon stated", got)
+	}
+	mustValue(t, get, 1, "agentrepl_process_count", shim()...)
 }

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // leftover makes a directory NAME beside the worktrees holding a link per
@@ -130,7 +130,7 @@ func TestALeftoverAnOpenWorkspaceNamesIsKept(t *testing.T) {
 	w := newWorld(t)
 	repo := w.addRepo("repo")
 	dir := w.leftover("open", ".claude/emacs/emacs.log")
-	w.register(repo, dir, wsm.Workspace{})
+	w.register(repo, dir, wsrecord.Workspace{})
 
 	// Act.
 	report := w.sweep()

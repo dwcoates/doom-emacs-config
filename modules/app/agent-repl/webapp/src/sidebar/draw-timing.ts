@@ -11,7 +11,6 @@
  * Every record names its cause and what the draw changed.
  */
 import { createLogger } from "../log.js";
-import { nextFrame } from "../frame.js";
 import { queryAll } from "../dom.js";
 
 const log = createLogger("webapp.sidebar.draw-timing");
@@ -27,9 +26,9 @@ export interface DrawTimingEnv {
   readonly frame: (callback: () => void) => void;
 }
 
-/** The default environment: the page itself. */
-export function drawTimingEnv(): DrawTimingEnv {
-  return { now: () => performance.now(), frame: nextFrame };
+/** The default environment: the page's clock, waiting on FRAME, the frame its draws are drawn in. */
+export function drawTimingEnv(frame: (callback: () => void) => void): DrawTimingEnv {
+  return { now: () => performance.now(), frame };
 }
 
 /**

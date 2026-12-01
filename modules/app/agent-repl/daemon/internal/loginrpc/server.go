@@ -13,19 +13,17 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"sync"
-	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 
 	loginv1 "agentrepl/proto/login/v1"
 	"agentrepl/proto/login/v1/loginv1connect"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/h2cserver"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/loginpty"
+	"agent-repld/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness
@@ -46,14 +44,6 @@ const (
 	opWatchFlows = "login.rpc.watch_flows"
 )
 
-// readHeaderTimeout bounds a client's request headers on the unix socket. The
-// only caller is the local daemon, so this bound only ever ends a connection
-// that is stuck: 100ms is the persistent-wifi service's own (wifirpc), whose
-// measurement (worst 1.31ms over 300 fresh connections, 2026-11-26, under the
-// test runner's CPU governor, with a 20ms stall plausible under a gate's load)
-// holds for the same transport.
-const readHeaderTimeout = 100 * time.Millisecond
-
 // Server serves login.v1.Login over Connect.
 //
 // LOGGING OWNERSHIP. The manager records every spawn, join, close and refusal
@@ -63,13 +53,10 @@ type Server struct {
 	manager loginpty.Manager
 	flows   *Flows
 	log     dlog.Logger
-	http    *http.Server
-	// draining is closed by Shutdown, which ends every stream: a stream
-	// outlives its request otherwise, and the drain would wait on it.
-	draining     chan struct{}
-	drainingOnce sync.Once
-	connsMu      sync.Mutex
-	conns        map[net.Conn]struct{}
+	// h2c serves the handler, tracks every connection and closes each still
+	// open at Shutdown, whose Draining ends every stream: a stream outlives
+	// its request otherwise, and the drain would wait on it (internal/h2cserver).
+	h2c *h2cserver.Server
 }
 
 var _ loginv1connect.LoginHandler = (*Server)(nil)
@@ -80,70 +67,20 @@ func NewServer(manager loginpty.Manager, flows *Flows, log dlog.Logger) *Server 
 	if manager == nil || flows == nil || log == nil {
 		panic("loginrpc: a manager, a flow feed and a logger are required")
 	}
-	s := &Server{manager: manager, flows: flows, log: log, draining: make(chan struct{}), conns: map[net.Conn]struct{}{}}
+	s := &Server{manager: manager, flows: flows, log: log}
 	mux := http.NewServeMux()
 	path, handler := loginv1connect.NewLoginHandler(s)
 	mux.Handle(path, handler)
-	s.http = &http.Server{Handler: h2c.NewHandler(mux, &http2.Server{}), ReadHeaderTimeout: readHeaderTimeout}
+	s.h2c = h2cserver.New(mux, servicemain.ReadHeaderTimeout, nil)
 	return s
 }
 
 // Serve serves on ln until Shutdown; it returns http.ErrServerClosed then.
-func (s *Server) Serve(ln net.Listener) error {
-	return s.http.Serve(trackingListener{Listener: ln, server: s})
-}
-
-// trackingListener hands every accepted connection to its Server, which
-// closes the ones still open at Shutdown (the h2c handler hijacks each one,
-// so the HTTP server's own drain never sees it).
-type trackingListener struct {
-	net.Listener
-	server *Server
-}
-
-func (t trackingListener) Accept() (net.Conn, error) {
-	conn, err := t.Listener.Accept()
-	if err != nil {
-		return nil, err
-	}
-	tracked := trackedConn{Conn: conn, server: t.server, once: &sync.Once{}}
-	t.server.connsMu.Lock()
-	t.server.conns[tracked] = struct{}{}
-	t.server.connsMu.Unlock()
-	return tracked, nil
-}
-
-type trackedConn struct {
-	net.Conn
-	server *Server
-	once   *sync.Once
-}
-
-func (c trackedConn) Close() error {
-	c.once.Do(func() {
-		c.server.connsMu.Lock()
-		delete(c.server.conns, c)
-		c.server.connsMu.Unlock()
-	})
-	return c.Conn.Close()
-}
+func (s *Server) Serve(ln net.Listener) error { return s.h2c.Serve(ln) }
 
 // Shutdown ends every stream in flight and drains the remaining requests
 // within ctx. The login ptys are the manager's to close.
-func (s *Server) Shutdown(ctx context.Context) error {
-	s.drainingOnce.Do(func() { close(s.draining) })
-	err := s.http.Shutdown(ctx)
-	s.connsMu.Lock()
-	open := make([]net.Conn, 0, len(s.conns))
-	for conn := range s.conns {
-		open = append(open, conn)
-	}
-	s.connsMu.Unlock()
-	for _, conn := range open {
-		_ = conn.Close()
-	}
-	return err
-}
+func (s *Server) Shutdown(ctx context.Context) error { return s.h2c.Shutdown(ctx) }
 
 // requireConfigDir refuses a request naming no account root: the daemon
 // resolves it before it calls, so an empty one is a defect of the caller.
@@ -208,14 +145,14 @@ func (s *Server) Close(ctx context.Context, req *connect.Request[loginv1.CloseRe
 // streamContext ends with the request, or when the server drains.
 func (s *Server) streamContext(ctx context.Context) (context.Context, context.CancelFunc, error) {
 	select {
-	case <-s.draining:
+	case <-s.h2c.Draining():
 		return nil, nil, connect.NewError(connect.CodeUnavailable, errDraining)
 	default:
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	inflight.Standing(func() {
 		select {
-		case <-s.draining:
+		case <-s.h2c.Draining():
 			cancel()
 		case <-ctx.Done():
 		}

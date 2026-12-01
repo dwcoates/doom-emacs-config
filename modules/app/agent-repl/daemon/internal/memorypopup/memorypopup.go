@@ -3,8 +3,8 @@
 // says what agent-repl holds in memory taken as a whole, and a workspace
 // row's hover, which says what that one workspace holds.
 //
-// EVERY FIGURE IS MEASURED. The process collector's latest sample
-// (procmetrics.Collector.Latest) gives each process group's physical
+// EVERY FIGURE IS MEASURED. The Resource Manager's latest process sample
+// (resourcesclient.Processes.Latest, procmetrics.Collector.Latest) gives each process group's physical
 // footprint and the stall detector (stallbeat) the page process's recent
 // stalls. EVERY COUNT READS THE ONE FACT ITS METRIC READS, so the hover and
 // the metrics never disagree: a workspace is visible by its visibility
@@ -24,7 +24,8 @@ import (
 
 	"agent-repld/internal/ids"
 	"agent-repld/internal/pageheld"
-	"agent-repld/internal/procmetrics"
+	"agent-repld/internal/resourcesclient"
+	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/sessionwhy"
 	"agent-repld/internal/wsm"
 )
@@ -33,7 +34,7 @@ import (
 type Deps struct {
 	// Processes is the collector's latest sample.
 	Processes interface {
-		Latest() (procmetrics.Snapshot, bool)
+		Latest() (resourcesclient.Snapshot, bool)
 	}
 	// Stalls is the page process's stall detector.
 	Stalls interface {
@@ -68,9 +69,10 @@ func New(deps Deps) (*Popups, error) {
 	return &Popups{deps: deps}, nil
 }
 
-// ErrMeasurementFailed is the latest sample having failed to list the host's
-// processes; the collector logged its cause.
-var ErrMeasurementFailed = errors.New("memorypopup: the latest process sample could not list the host's processes")
+// ErrMeasurementFailed is the latest sample having measured nothing: the
+// service could not list the host's processes, or the daemon could not reach
+// the service; each logged its own cause.
+var ErrMeasurementFailed = errors.New("memorypopup: the latest process sample measured nothing")
 
 // labelled is one listed process: its line's label and the groups it sums.
 type labelled struct {
@@ -81,15 +83,15 @@ type labelled struct {
 // listed is the overview's process lines, in drawn order. A process's tools
 // (its child processes) count as the process.
 var listed = []labelled{
-	{"daemon", []string{procmetrics.ProcessDaemon, procmetrics.ProcessDaemonTools}},
-	{"Emacs", []string{procmetrics.ProcessEmacs}},
-	{"store", []string{procmetrics.ProcessStore}},
-	{"sidecar", []string{procmetrics.ProcessSidecar}},
+	{"daemon", []string{restarttiming.ProcessDaemon, restarttiming.ProcessDaemonTools}},
+	{"Emacs", []string{restarttiming.ProcessEmacs}},
+	{"store", []string{restarttiming.ProcessStore}},
+	{"sidecar", []string{restarttiming.ProcessSidecar}},
 }
 
 // isShim reports whether a group is a workspace's shim or its vendor child.
 func isShim(process string) bool {
-	return process == procmetrics.ProcessShim || process == procmetrics.ProcessShimTools
+	return process == restarttiming.ProcessShim || process == restarttiming.ProcessShimTools
 }
 
 // Overview answers the version hover's popup, nil when no sample has run yet.
@@ -112,7 +114,7 @@ func (p *Popups) Overview(open []ids.WorkspaceID) (*frontendv1.SidebarMemoryOver
 		}
 	}
 	pages := &frontendv1.SidebarMemoryWorkspacesPages{Loaded: uint32(len(p.deps.Pages.Snapshot()))}
-	if bytes, ok := sumOf(snap, procmetrics.ProcessWebKitWebContent); ok {
+	if bytes, ok := sumOf(snap, restarttiming.ProcessWebKitWebContent); ok {
 		pages.FootprintBytes = &bytes
 		total += bytes
 	}
@@ -149,7 +151,7 @@ func (p *Popups) Overview(open []ids.WorkspaceID) (*frontendv1.SidebarMemoryOver
 
 // shimsUp answers the shims line: every session the census holds up, and the
 // footprints SNAP measured of those shims.
-func (p *Popups) shimsUp(snap procmetrics.Snapshot) *frontendv1.SidebarMemoryWorkspacesShims {
+func (p *Popups) shimsUp(snap resourcesclient.Snapshot) *frontendv1.SidebarMemoryWorkspacesShims {
 	up := p.deps.Census.Up()
 	out := &frontendv1.SidebarMemoryWorkspacesShims{Up: uint32(len(up))}
 	measured := map[string]uint64{}
@@ -174,7 +176,7 @@ func (p *Popups) shimsUp(snap procmetrics.Snapshot) *frontendv1.SidebarMemoryWor
 }
 
 // sumOf sums every live group of PROCESS in SNAP, false when none is live.
-func sumOf(snap procmetrics.Snapshot, process string) (uint64, bool) {
+func sumOf(snap resourcesclient.Snapshot, process string) (uint64, bool) {
 	var sum uint64
 	found := false
 	for g, bytes := range snap.Footprints {

@@ -10,14 +10,14 @@ import (
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/worktreereap"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // noRegistry is a registry nothing reads: these tests only build.
 type noRegistry struct{}
 
-func (noRegistry) ListRepositories(context.Context) ([]wsm.Repository, error) { return nil, nil }
-func (noRegistry) ListWorkspaces(context.Context) ([]wsm.Workspace, error)    { return nil, nil }
+func (noRegistry) ListRepositories(context.Context) ([]wsrecord.Repository, error) { return nil, nil }
+func (noRegistry) ListWorkspaces(context.Context) ([]wsrecord.Workspace, error)    { return nil, nil }
 
 // buildTestReaper builds the reaper against the real git leaf (never run by
 // these tests) and a registry nothing reads.
@@ -28,7 +28,7 @@ func buildTestReaper(t *testing.T) (*worktreereap.Reaper, *dlog.TestLogger, erro
 	if err != nil {
 		t.Fatalf("gitclient.New: %v", err)
 	}
-	reaper, err := buildWorktreeReaper(git, noRegistry{}, func() []ids.WorkspaceID { return nil }, t.TempDir(), log)
+	reaper, err := buildWorktreeReaper(git, noRegistry{}, func() ([]ids.WorkspaceID, error) { return nil, nil }, t.TempDir(), log)
 	return reaper, log, err
 }
 
@@ -103,7 +103,7 @@ func TestAMalformedReaperClosedExpiryIsABootFatalRecordedAtError(t *testing.T) {
 		t.Fatalf("buildWorktreeReaper = %v, want the closed expiry refused by name", err)
 	}
 	for _, r := range log.Records() {
-		if r.Level == "error" && r.Operation == graphOperation && strings.Contains(r.Context["cause"].(string), envWorktreeReapClosedExpire) {
+		if r.Level == "error" && r.Operation == opBuild && strings.Contains(r.Context["cause"].(string), envWorktreeReapClosedExpire) {
 			return
 		}
 	}
@@ -125,7 +125,7 @@ func TestAMalformedReaperExpiryIsABootFatalRecordedAtError(t *testing.T) {
 		t.Fatalf("buildWorktreeReaper = %v, want the expiry refused by name", err)
 	}
 	for _, r := range log.Records() {
-		if r.Level == "error" && r.Operation == graphOperation && strings.Contains(r.Context["cause"].(string), envWorktreeReapExpire) {
+		if r.Level == "error" && r.Operation == opBuild && strings.Contains(r.Context["cause"].(string), envWorktreeReapExpire) {
 			return
 		}
 	}
@@ -163,7 +163,7 @@ func TestARefusedReaperKnobIsABootFatalRecordedAtError(t *testing.T) {
 	}
 	found := false
 	for _, r := range log.Records() {
-		if r.Level == "error" && r.Operation == graphOperation {
+		if r.Level == "error" && r.Operation == opBuild {
 			found = true
 		}
 	}

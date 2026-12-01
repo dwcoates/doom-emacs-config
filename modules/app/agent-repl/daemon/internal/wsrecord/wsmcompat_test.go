@@ -1,0 +1,96 @@
+package wsrecord_test
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"agent-repld/internal/tempdirs/tempdirstest"
+	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
+)
+
+// TestTheReaderReadsWhatWsmWrites holds the reader's named columns to the
+// daemon's real schema: a database wsm opened, migrated and wrote reads back
+// through wsrecord as wsm reads it. A column wsm renames or drops fails here.
+func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "wsm.db")
+	db, err := wsm.Open(ctx, path, wsm.WithUnsyncedWrites(), wsm.WithTemporaryGuard(tempdirstest.Guard(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, _, err := db.RegisterWorkspace(ctx, "/repo", wsm.RegisterFacts{Name: "repo", Branch: "master", RepoDir: "/repo", DefaultBranch: "master"}); err != nil {
+		t.Fatal(err)
+	}
+	ws, _, err := db.RegisterWorkspace(ctx, "/repo/wt", wsm.RegisterFacts{Name: "wt", Branch: "feat", ParentBranch: "master", RepoDir: "/repo", DefaultBranch: "master"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	if err := db.SetMergedAt(ctx, ws.ID, merged, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MarkClosed(ctx, ws.ID, wsm.Closure{At: merged.Add(time.Minute), By: wsm.CloseByMerge}); err != nil {
+		t.Fatal(err)
+	}
+	wantWorkspaces, err := db.ListWorkspaces(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRepos, err := db.ListRepositories(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := wsrecord.Reader{Path: path}
+
+	// Act
+	gotWorkspaces, errWorkspaces := reader.ListWorkspaces(ctx)
+	gotRepos, errRepos := reader.ListRepositories(ctx)
+
+	// Assert
+	if errWorkspaces != nil || errRepos != nil {
+		t.Fatalf("read: %v, %v", errWorkspaces, errRepos)
+	}
+	if len(gotWorkspaces) != len(wantWorkspaces) || len(gotRepos) != len(wantRepos) {
+		t.Fatalf("read %d workspaces and %d repositories, wsm %d and %d", len(gotWorkspaces), len(gotRepos), len(wantWorkspaces), len(wantRepos))
+	}
+	got, want := gotWorkspaces[1], wantWorkspaces[1]
+	if want.ID != ws.ID {
+		t.Fatalf("wsm listed %s second, want the closed workspace %s", want.ID, ws.ID)
+	}
+	if got.ID != want.ID || got.Repo != want.Repo || got.Dir != want.Dir || got.Name != want.Name || got.Branch != want.Branch ||
+		got.ParentBranch != want.ParentBranch || got.Closed != want.Closed || !got.CreatedAt.Equal(want.CreatedAt) {
+		t.Errorf("read %+v, wsm %+v", got, want)
+	}
+	if got.MergedAt == nil || !got.MergedAt.Equal(*want.MergedAt) {
+		t.Errorf("read merged %v, wsm %v", got.MergedAt, want.MergedAt)
+	}
+	if got.Closure == nil || !got.Closure.At.Equal(want.Closure.At) || string(got.Closure.By) != string(want.Closure.By) {
+		t.Errorf("read closure %+v, wsm %+v", got.Closure, want.Closure)
+	}
+	if got.LastTouched().At != want.LastTouched().At || got.LastTouched().Signal != want.LastTouched().Signal {
+		t.Errorf("LastTouched %+v, wsm %+v", got.LastTouched(), want.LastTouched())
+	}
+	repo := gotRepos[0]
+	if repo.ID != wantRepos[0].ID || repo.Dir != wantRepos[0].Dir || repo.Name != wantRepos[0].Name || repo.DefaultBranch != wantRepos[0].DefaultBranch {
+		t.Errorf("read %+v, wsm %+v", repo, wantRepos[0])
+	}
+}
+
+// TestTheCloseCausesAreWsms holds the respelled closed set to wsm's.
+func TestTheCloseCausesAreWsms(t *testing.T) {
+	for _, pair := range [][2]string{
+		{string(wsrecord.CloseByUser), string(wsm.CloseByUser)},
+		{string(wsrecord.CloseByAgent), string(wsm.CloseByAgent)},
+		{string(wsrecord.CloseByMerge), string(wsm.CloseByMerge)},
+		{string(wsrecord.CloseByDaemon), string(wsm.CloseByDaemon)},
+	} {
+		if pair[0] != pair[1] {
+			t.Errorf("wsrecord spells %q, wsm %q", pair[0], pair[1])
+		}
+	}
+}

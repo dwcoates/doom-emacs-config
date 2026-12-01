@@ -99,6 +99,11 @@ const (
 	// and stands the daily Claude news digest, run by the platform's service
 	// manager as com.agentrepl.news-digest.
 	DeployComponent_DEPLOY_COMPONENT_NEWS_DIGEST DeployComponent = 14
+	// The Resource Manager service (daemon/cmd/agent-repl-resources), which
+	// measures every agent-repl process and runs the daily storage sweep and
+	// landed-worktree reaper, run by the platform's service manager as
+	// com.agentrepl.resources.
+	DeployComponent_DEPLOY_COMPONENT_RESOURCES DeployComponent = 15
 )
 
 // Enum value maps for DeployComponent.
@@ -119,6 +124,7 @@ var (
 		12: "DEPLOY_COMPONENT_LOGIN",
 		13: "DEPLOY_COMPONENT_CHESSBOARD",
 		14: "DEPLOY_COMPONENT_NEWS_DIGEST",
+		15: "DEPLOY_COMPONENT_RESOURCES",
 	}
 	DeployComponent_value = map[string]int32{
 		"DEPLOY_COMPONENT_UNSPECIFIED":     0,
@@ -136,6 +142,7 @@ var (
 		"DEPLOY_COMPONENT_LOGIN":           12,
 		"DEPLOY_COMPONENT_CHESSBOARD":      13,
 		"DEPLOY_COMPONENT_NEWS_DIGEST":     14,
+		"DEPLOY_COMPONENT_RESOURCES":       15,
 	}
 )
 
@@ -1629,7 +1636,7 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"j\n" +
 	"\x13DeployInstallFailed\x12;\n" +
 	"\tcomponent\x18\x01 \x01(\x0e2\x1d.agentrepl.v1.DeployComponentR\tcomponent\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail*\xd9\x03\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\xf9\x03\n" +
 	"\x0fDeployComponent\x12 \n" +
 	"\x1cDEPLOY_COMPONENT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DEPLOY_COMPONENT_DAEMON\x10\x01\x12\x19\n" +
@@ -1646,7 +1653,8 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x18DEPLOY_COMPONENT_WATCHER\x10\v\x12\x1a\n" +
 	"\x16DEPLOY_COMPONENT_LOGIN\x10\f\x12\x1f\n" +
 	"\x1bDEPLOY_COMPONENT_CHESSBOARD\x10\r\x12 \n" +
-	"\x1cDEPLOY_COMPONENT_NEWS_DIGEST\x10\x0eB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x1cDEPLOY_COMPONENT_NEWS_DIGEST\x10\x0e\x12\x1e\n" +
+	"\x1aDEPLOY_COMPONENT_RESOURCES\x10\x0fB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_deploy_proto_rawDescOnce sync.Once

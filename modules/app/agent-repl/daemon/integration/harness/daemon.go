@@ -583,6 +583,10 @@ type Daemon struct {
 	// NewsDigestSocket is the socket of the real news digest service the
 	// daemon follows, one per state root (NewsDigestSocketFor).
 	NewsDigestSocket string
+	// ResourcesSocket is the socket of the real Resource Manager the
+	// daemon's measures and sweeps go through, shared by every daemon over
+	// its state root (ResourcesSocketFor).
+	ResourcesSocket string
 	// Git is the fake git world every scripted `git` answers from.
 	Git *GitWorld
 
@@ -893,6 +897,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		Login:      LoginServiceBinary(t),
 		Chessboard: ChessboardServiceBinary(t),
 		NewsDigest: NewsDigestServiceBinary(t),
+		Resources:  ResourcesServiceBinary(t),
 	})
 	fakeClaude := NewFakeClaude(t, fakeBin)
 	d.LoginSocket = ensureLoginService(t, d, fakeClaude, opts.NoFake)
@@ -902,6 +907,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	d.Git = World(t)
 	d.Git.tagPinnedCheckout(d.Checkout)
 	InstallFakeGit(t, fakeBin)
+	d.ResourcesSocket = ensureResourcesService(t, d, root, fakeBin, opts.ExtraEnv)
 
 	multiRoot := opts.MultiRepoRoot
 	if multiRoot == "" {
@@ -956,6 +962,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"--login-socket", d.LoginSocket,
 		"--chessboard-socket", d.ChessboardSocket,
 		"--newsdigest-socket", d.NewsDigestSocket,
+		"--resources-socket", d.ResourcesSocket,
 		"--prompts-dir", d.PromptsDir,
 		"--default-config-dir", d.DefaultConfigDir,
 		"--multi-repo-config-dir", d.MultiRepoConfigDir,
@@ -990,12 +997,6 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 
 	env := append(os.Environ(),
 		"AGENT_REPL_STATE_DIR="+d.StateDir,
-		// The integration suite asserts debug request and transition records.
-		// Production's empty setting is info; the suite states debug explicitly,
-		// and, debug being a window rather than a standing level
-		// (proto/vocab/log-level-window.json), for the longest window there is.
-		"AGENT_REPL_LOG_LEVEL=debug",
-		fmt.Sprintf("AGENT_REPL_LOG_LEVEL_UNTIL=%d", time.Now().Add(5*time.Minute).Unix()),
 		"AGENT_REPL_FORBID_VENDOR_CALLS=1",
 		// The state database is thrown away with the test: no forced flushes.
 		wsm.EnvTestUnsyncedWrites+"=1",
@@ -1028,6 +1029,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"HOME="+root,
 		"PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"),
 	)
+	env = append(env, debugLogEnv()...)
 	if d.Launcher != nil {
 		env = append(env, "AGENT_REPL_LAUNCHER_SOCKET="+d.Launcher.Socket)
 	}
@@ -2841,4 +2843,16 @@ func (r *peersByRoot) others(d *Daemon) []*Daemon {
 		}
 	}
 	return out
+}
+
+// debugLogEnv is the log level every process the harness starts runs at. The
+// integration suite asserts debug request and transition records.
+// Production's empty setting is info; the suite states debug explicitly, and,
+// debug being a window rather than a standing level
+// (proto/vocab/log-level-window.json), for the longest window there is.
+func debugLogEnv() []string {
+	return []string{
+		"AGENT_REPL_LOG_LEVEL=debug",
+		fmt.Sprintf("AGENT_REPL_LOG_LEVEL_UNTIL=%d", time.Now().Add(5*time.Minute).Unix()),
+	}
 }

@@ -23,6 +23,7 @@ import (
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	rmv1 "agentrepl/proto/resourcemanager/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 	testrunv1 "agentrepl/proto/testrun/v1"
 	watcherv1 "agentrepl/proto/watcher/v1"
@@ -55,19 +56,18 @@ import (
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
+	"agent-repld/internal/resourcesclient"
 	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/restarttiming/restarttimingtest"
 	"agent-repld/internal/revision"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/runtimemetrics"
 	"agent-repld/internal/stallbeat"
-	"agent-repld/internal/storagesweep"
 	"agent-repld/internal/streamslot"
 	"agent-repld/internal/subagentmaker"
 	"agent-repld/internal/testcases"
 	"agent-repld/internal/vendorspend"
 	"agent-repld/internal/workspace"
-	"agent-repld/internal/worktreereap"
 	"agent-repld/internal/wsm"
 )
 
@@ -2865,9 +2865,7 @@ type harness struct {
 	NewsDigest *fakeNewsDigest
 	// Revisions records every revision a highlighted prompt asked for.
 	Revisions *fakeRevisions
-	Storage   *fakeStorageSweep
-	// Worktrees is the landed-worktree reaper ReapWorktrees delegates to.
-	Worktrees *fakeWorktreeReaper
+	Resources *fakeResources
 	// ClassifierPrompt is the routing brief's updater the rpc delegates to.
 	ClassifierPrompt *fakeClassifierPrompt
 	EditorInstances  *fakeEditorInstances
@@ -3053,8 +3051,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		ReconnectRecords:     &restarttimingtest.Recorder{},
 		NewsDigest:           &fakeNewsDigest{},
 		Revisions:            &fakeRevisions{},
-		Storage:              &fakeStorageSweep{},
-		Worktrees:            &fakeWorktreeReaper{},
+		Resources:            &fakeResources{},
 		ClassifierPrompt:     &fakeClassifierPrompt{},
 		EditorInstances:      &fakeEditorInstances{},
 		OpenWorld:            newFakeOpenWorld(),
@@ -3144,8 +3141,8 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		KeepLives:            h.KeepLives,
 		NewsDigest:           h.NewsDigest,
 		Revisions:            h.Revisions,
-		Storage:              h.Storage,
-		Worktrees:            h.Worktrees,
+		Resources:            h.Resources,
+		ResourcesHost:        resourcesclient.Host{Self: 1, Emacs: noEmacs{}},
 		ClassifierPrompt:     h.ClassifierPrompt,
 		EditorInstances:      h.EditorInstances,
 		Opens:                h.Opens,
@@ -3512,37 +3509,35 @@ func (f *fakePersistentWifi) Topic() *publish.Topic[*agentreplv1.PersistentWifiS
 
 // fakeNewsDigest records every dismiss and refresh and answers scripted
 // responses or failures.
-// fakeStorageSweep answers PruneStorage's sweep with a scripted report and
-// error, recording each dry-run flag it was asked with.
-type fakeStorageSweep struct {
-	mu     sync.Mutex
-	report storagesweep.Report
-	err    error
-	asked  []bool
+// fakeResources is a scripted Resource Manager, recording what the
+// passthroughs sent it.
+type fakeResources struct {
+	mu         sync.Mutex
+	prune      *rmv1.PruneStorageResponse
+	reap       *rmv1.ReapWorktreesResponse
+	err        error
+	pruneAsked []*rmv1.PruneStorageRequest
+	reapAsked  []*rmv1.ReapWorktreesRequest
 }
 
-func (f *fakeStorageSweep) Sweep(_ context.Context, dryRun bool) (storagesweep.Report, error) {
+func (f *fakeResources) PruneStorage(_ context.Context, req *rmv1.PruneStorageRequest) (*rmv1.PruneStorageResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = append(f.asked, dryRun)
-	return f.report, f.err
+	f.pruneAsked = append(f.pruneAsked, req)
+	return f.prune, f.err
 }
 
-// fakeWorktreeReaper answers ReapWorktrees' sweep with a scripted report and
-// error, recording the options it was asked with.
-type fakeWorktreeReaper struct {
-	mu     sync.Mutex
-	report worktreereap.Report
-	err    error
-	asked  []worktreereap.Options
-}
-
-func (f *fakeWorktreeReaper) SweepWith(_ context.Context, opts worktreereap.Options) (worktreereap.Report, error) {
+func (f *fakeResources) ReapWorktrees(_ context.Context, req *rmv1.ReapWorktreesRequest) (*rmv1.ReapWorktreesResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = append(f.asked, opts)
-	return f.report, f.err
+	f.reapAsked = append(f.reapAsked, req)
+	return f.reap, f.err
 }
+
+// noEmacs is a daemon with no Emacs standing.
+type noEmacs struct{}
+
+func (noEmacs) EmacsPID() (int, bool) { return 0, false }
 
 type fakeNewsDigest struct {
 	mu           sync.Mutex

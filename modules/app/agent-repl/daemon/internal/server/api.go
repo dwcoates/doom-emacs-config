@@ -22,6 +22,7 @@ import (
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/proto/resourcemanager/v1/resourcemanagerv1connect"
 	"agentrepl/proto/watcher/v1/watcherv1connect"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
@@ -254,10 +255,12 @@ type Deps struct {
 	// is the `news_digest` state every WEBVIEW WatchDaemon stream subscribes
 	// to (an Emacs stream's never does: only a webview draws the overlay).
 	NewsDigest NewsDigest
-	// Storage backs PruneStorage: the storage sweep.
-	Storage StorageSweep
-	// Worktrees backs ReapWorktrees: the landed-worktree reaper.
-	Worktrees WorktreeReaper
+	// Resources backs PruneStorage and ReapWorktrees: the Resource Manager
+	// service, which owns the storage sweep and the landed-worktree reaper.
+	Resources Resources
+	// ResourcesHost is the host verb the daemon serves the Resource Manager
+	// alone (resourcesclient.Host), mounted beside the agent API.
+	ResourcesHost resourcemanagerv1connect.ResourceManagerHostHandler
 	// ClassifierPrompt backs UpdateClassifierPrompt: the routing brief's
 	// rewrite and its commit (internal/classifierupdate).
 	ClassifierPrompt ClassifierPrompt
@@ -747,10 +750,10 @@ func New(deps Deps) (Server, error) {
 		return nil, missing("the cache keeper's keep-live")
 	case deps.NewsDigest == nil:
 		return nil, missing("the news digest")
-	case deps.Storage == nil:
-		return nil, missing("the storage sweep")
-	case deps.Worktrees == nil:
-		return nil, missing("the landed-worktree reaper")
+	case deps.Resources == nil:
+		return nil, missing("the Resource Manager")
+	case deps.ResourcesHost == nil:
+		return nil, missing("the Resource Manager's host verb")
 	case deps.ClassifierPrompt == nil:
 		return nil, missing("the classifier prompt updater")
 	case deps.EditorInstances == nil:
@@ -859,6 +862,9 @@ func New(deps Deps) (Server, error) {
 	// prefixes, so http.ServeMux gives them precedence over the asset origin
 	// at "/".
 	mux.Handle(imageorigin.Route, deps.ImageOrigin)
+	// THE RESOURCE MANAGER'S HOST VERB is the one route a service calls: it
+	// answers this daemon's pid and its standing Emacs (resourcesclient.Host).
+	mux.Handle(resourcemanagerv1connect.NewResourceManagerHostHandler(deps.ResourcesHost))
 	mux.Handle(chessboardrpc.BundleRoute, deps.ChessWidgetBundle)
 	mux.Handle("/", s.assets())
 	s.mux = withAcceptWriter(mux, &s.frames)

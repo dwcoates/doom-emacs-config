@@ -84,6 +84,9 @@ const (
 	// NewsDigest is the news digest service, which makes and stands the daily
 	// Claude news digest.
 	NewsDigest Component = "news_digest"
+	// Resources is the Resource Manager service, which measures every
+	// agent-repl process and runs the storage sweep and the worktree reaper.
+	Resources Component = "resources"
 	// Launcher is the launcher, Zettel.app, which posts every macOS desktop
 	// banner.
 	Launcher Component = "launcher"
@@ -97,7 +100,7 @@ const (
 func All() []Component {
 	return []Component{
 		Store, Sidecar, Daemon, Shim, Webapp, Zettel, Tests, PersistentWifi,
-		Watcher, Login, Chessboard, NewsDigest, Launcher,
+		Watcher, Login, Chessboard, NewsDigest, Resources, Launcher,
 	}
 }
 

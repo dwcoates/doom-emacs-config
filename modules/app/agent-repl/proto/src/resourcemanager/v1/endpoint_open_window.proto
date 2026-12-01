@@ -1,0 +1,31 @@
+// endpoint_open_window.proto — OpenWindow: a restart window the daemon times.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+message OpenWindowRequest {
+  // The window's id, made by the daemon, which CloseWindow names. A request
+  // repeated with the same id opens one window.
+  string window_id = 1;
+  // The kind of restart the window measures (the series' restart label).
+  string restart = 2;
+  // The restart's phase (the series' phase label).
+  string phase = 3;
+  // The bound, in nanoseconds, after which a window still open is closed
+  // unrecorded.
+  uint64 bound_nanos = 4;
+  // The process groups the window watches.
+  repeated WatchedGroup watch = 5;
+}
+
+// One process group a window watches.
+message WatchedGroup {
+  string process = 1;
+  // The workspace's minted id, empty for a process kind with none.
+  string workspace = 2;
+}
+
+message OpenWindowResponse {}

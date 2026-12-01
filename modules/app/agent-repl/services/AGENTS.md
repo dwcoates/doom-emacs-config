@@ -3,7 +3,7 @@
 The services the platform's service manager keeps running: the shim-ecosystem
 services `com.agentrepl.shim-store` and `com.agentrepl.shim-claude-sidecar`,
 the knowledge-graph service `com.agentrepl.zettel`, the test service
-`com.agentrepl.tests`, the Login service `com.agentrepl.login` (the vendor's login terminal per account root, with its socket holder), the news digest service `com.agentrepl.news-digest` (`daemon/AGENTS.md`, "The news digest is its own service"), the metrics store `com.agentrepl.victoriametrics`, and,
+`com.agentrepl.tests`, the Login service `com.agentrepl.login` (the vendor's login terminal per account root, with its socket holder), the news digest service `com.agentrepl.news-digest` (`daemon/AGENTS.md`, "The news digest is its own service"), the Resource Manager `com.agentrepl.resources`, the metrics store `com.agentrepl.victoriametrics`, and,
 on macOS alone, the launcher `app.zettel.launcher` (Zettel.app; `launcher/AGENTS.md`)
 with its socket holder `app.zettel.sockethold.launcher`. launchd runs them on macOS and the user's own systemd
 manager (`systemctl --user`) on Linux; on both they start at login and are
@@ -180,6 +180,24 @@ passed; every other flag keeps its default.
   `pkill`), and the two variables that name the checkout
   (`CEE_AGENT_EXPLANATION_ENGINE_DIR`, `MULTI_REPO_ROOT`) through
   `env_passthrough`, since no service manager inherits a shell profile.
+- `com.agentrepl.resources` — the Resource Manager: `--socket` (the
+  Connect-over-UDS server path, `~/.cache/agent-repl/sock/resources.sock`),
+  `--holder` (its socket holder's control socket,
+  `~/.cache/agent-repl/sock/resources-holder.sock`, from which it takes the
+  listening socket, so the daemon's connects queue until it accepts),
+  `--state-dir` (`~/.claude-emacs`: the daemon's database it reads through a
+  read-only connection of its own, the shim sockets it finds live sessions
+  by, the logs it ages and its run log `logs/resources.run.log`) and
+  `--metrics-root`. `--listen-fd` serves an already-listening socket a test
+  harness hands over, and `AGENT_REPL_RESOURCES_SOCKET` is the daemon's
+  test-only socket override, deliberately not set. The service owns the
+  process collector and its restart windows, the web-content sampler, the
+  storage sweep and the landed-worktree reaper
+  (`docs/protobuf-design/resource-manager.md`); the daemon passes
+  `PruneStorage` and `ReapWorktrees` through to it and serves it one host verb.
+  Its source stamp is its own package closure (`bin/lib-deploy-stamp.sh`).
+  The reaper's `AGENT_REPL_WORKTREE_REAP_*` knobs are read from its
+  environment, not the daemon's.
 - `app.zettel.launcher` — `--resident` (started by launchd, so the app
   stays in the background rather than opening Emacs as an open by hand does),
   `--log` (`~/.cache/agent-repl/log/launcher.log`) and `--holder` (the

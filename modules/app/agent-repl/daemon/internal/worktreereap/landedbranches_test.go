@@ -9,7 +9,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // landedHead is the tip every arranged landed branch points at.
@@ -18,15 +18,15 @@ const landedHead = "1a2d000000000000000000000000000000000001"
 // landedWorkspace registers a MERGED workspace whose worktree is gone, on
 // BRANCH, cut from PARENT, and makes its branch exist at landedHead and its
 // parent exist.
-func landedWorkspace(w *world, repoDir, name, branch, parent string) wsm.Workspace {
+func landedWorkspace(w *world, repoDir, name, branch, parent string) wsrecord.Workspace {
 	w.t.Helper()
 	return landedWorkspaceAt(w, repoDir, name, branch, parent, longAgo.Add(time.Hour))
 }
 
 // landedWorkspaceAt is landedWorkspace merged at MERGED.
-func landedWorkspaceAt(w *world, repoDir, name, branch, parent string, merged time.Time) wsm.Workspace {
+func landedWorkspaceAt(w *world, repoDir, name, branch, parent string, merged time.Time) wsrecord.Workspace {
 	w.t.Helper()
-	ws := w.register(repoDir, filepath.Join(w.root, "trees", name), wsm.Workspace{
+	ws := w.register(repoDir, filepath.Join(w.root, "trees", name), wsrecord.Workspace{
 		Name: name, Branch: branch, ParentBranch: parent, Closed: true, MergedAt: &merged,
 	})
 	w.git.branches[branch] = true
@@ -116,7 +116,7 @@ func TestTheSweepDeletesTheBranchesLandedWorkspacesLeftBehind(t *testing.T) {
 			name: "a landed name reused by an unmerged workspace keeps its branch",
 			arrange: func(w *world, repoDir string) {
 				landedWorkspace(w, repoDir, "inv", "ramdisk-leak-investigation", "master")
-				w.register(repoDir, filepath.Join(w.root, "trees", "inv-again"), wsm.Workspace{
+				w.register(repoDir, filepath.Join(w.root, "trees", "inv-again"), wsrecord.Workspace{
 					Name: "ramdisk-leak-investigation", Branch: "ramdisk-leak-investigation", ParentBranch: "master", Closed: true,
 				})
 			},

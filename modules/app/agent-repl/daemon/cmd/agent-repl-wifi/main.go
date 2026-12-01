@@ -28,12 +28,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"sync"
 	"syscall"
-	"time"
 
 	"agentrepl/logging/buildreport"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
 
 	"agent-repld/internal/clock"
@@ -50,33 +47,6 @@ import (
 // holderSocketName is the name of the listener the service takes from its
 // socket holder (the holder's `sockets` entry in daemon/requirements.json).
 const holderSocketName = "persistent-wifi"
-
-// THE THREE BOUNDS BELOW WERE SIZED FIRST AT FIVE TIMES AN IDLE-HOST
-// MEASUREMENT, AND THAT WAS TOO TIGHT UNDER THE GATE'S LOAD: a stop of the
-// controller's loops ran past 2ms in a merge gate at 90% host load (2026-11-26),
-// where the same stop took at worst 0.19ms over 12 services under the test
-// runner's CPU governor. Until the loaded stops are measured they are 100ms:
-// 5x of a 20ms stop, a stall the gate's load makes plausible and a stuck loop
-// does not. Every stop records its own times (`drain_us`, `loops_us` on the
-// service's "stop steps ended" record), so the bounds are re-sized from real
-// stops under load.
-
-// shutdownGrace bounds the orderly drain of in-flight requests: a standing
-// watch is one and ends with the drain, and the daemon opens it again. Idle
-// worst 0.33ms over 50 drains on 2026-11-26 (see above for the loaded bound).
-const shutdownGrace = 100 * time.Millisecond
-
-// probeTimeout bounds the dial that decides whether an existing socket has a
-// live service behind it, when the service binds its own socket. Idle worst
-// 24us over 300 dials on 2026-11-26 (see above for the loaded bound).
-const probeTimeout = 100 * time.Millisecond
-
-// stopGrace bounds the controller's loops ending once the service is told to
-// stop. Idle worst 0.25ms over 200 stops over the loop's fakes and 0.19ms over
-// 12 real services on 2026-11-26 (see above for the loaded bound). The
-// operating system's own lid and network watchers are bounded by the same
-// constant.
-const stopGrace = 100 * time.Millisecond
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == thawGuardVerb {
@@ -154,11 +124,11 @@ func run(o options) (err error) {
 		return fmt.Errorf("agent-repl-wifi: build the tool runner: %w", err)
 	}
 	telemetry := wifimetrics.New()
-	surface, err := metrics.OpenService(metrics.ProgramPersistentWifi, o.metricsRoot, metricsRecord(log), telemetry.Collectors()...)
+	surface, err := metrics.OpenService(metrics.ProgramPersistentWifi, o.metricsRoot, service.MetricsRecord(log), telemetry.Collectors()...)
 	if err != nil {
 		return fmt.Errorf("agent-repl-wifi: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
+	defer metrics.CloseService(surface, service.MetricsRecord(log))
 
 	peers := wifirpc.NewPeers()
 	freezer, err := buildFreezer(cfg, runner, o.layout.Dir(), selfExe, peers.PIDs, telemetry, log)
@@ -206,35 +176,13 @@ func run(o options) (err error) {
 	// any watch sends is a standing somebody read.
 	controller.Refresh(ctx)
 
-	var loops sync.WaitGroup
-	loopErrs := make(chan error, 4)
-	for name, run := range map[string]func(context.Context) error{
-		"persistent_wifi":              controller.Run,
-		"persistent_wifi_lid":          controller.WatchLid,
-		"persistent_wifi_power_source": controller.WatchPowerSource,
-		"network_watch":                network.Run,
-	} {
-		loops.Add(1)
-		// inflight: joined: waitFor ends the service's stop on the group.
-		go func() {
-			defer loops.Done()
-			if err := run(ctx); err != nil {
-				log.Error(op, "a persistent-wifi loop ended on a failure", dlog.Context{"loop": name, "cause": err.Error()})
-				loopErrs <- fmt.Errorf("agent-repl-wifi: loop %s: %w", name, err)
-			}
-		}()
-	}
-	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, LoopErrs: loopErrs, Stop: stop, Loops: &loops,
-		ShutdownGrace: shutdownGrace, LoopsGrace: stopGrace}, log)
-}
-
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "daemon.persistentwifi.service.metrics", message, dlog.Context(values))
-	}
+	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
+		{Name: "persistent_wifi", Run: controller.Run},
+		{Name: "persistent_wifi_lid", Run: controller.WatchLid},
+		{Name: "persistent_wifi_power_source", Run: controller.WatchPowerSource},
+		{Name: "network_watch", Run: network.Run},
+	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
 }
 
 // service names this command to the auxiliary services' shared steps.
-var service = servicemain.Service{Program: "agent-repl-wifi", Op: "daemon.persistentwifi.service", HolderSocket: holderSocketName, Build: buildreport.ServicePersistentWifi, ProbeTimeout: probeTimeout}
+var service = servicemain.Service{Program: "agent-repl-wifi", Op: "daemon.persistentwifi.service", HolderSocket: holderSocketName, Build: buildreport.ServicePersistentWifi, ProbeTimeout: servicemain.ProbeTimeout}

@@ -1711,6 +1711,9 @@ message FooterStatusActivityUpdateComponent {
     // The news digest service, which makes and stands the daily Claude news
     // digest.
     FooterStatusActivityUpdateComponentNewsDigest news_digest = 13;
+    // The Resource Manager service, which measures every agent-repl process
+    // and runs the daily storage sweep and landed-worktree reaper.
+    FooterStatusActivityUpdateComponentResources resources = 14;
   }
 }
 // The record store service.
@@ -1742,6 +1745,9 @@ message FooterStatusActivityUpdateComponentLogin {}
 message FooterStatusActivityUpdateComponentChessboard {}
 // The news digest service, which makes and stands the daily Claude news digest.
 message FooterStatusActivityUpdateComponentNewsDigest {}
+// The Resource Manager service, which measures every agent-repl process and
+// runs the daily storage sweep and landed-worktree reaper.
+message FooterStatusActivityUpdateComponentResources {}
 // One thing the deploy deferred on this workspace.
 message FooterStatusActivityUpdateNote {
   oneof note {

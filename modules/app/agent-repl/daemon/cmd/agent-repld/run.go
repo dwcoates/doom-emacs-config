@@ -25,6 +25,7 @@ import (
 	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/pprofsurface"
 	"agent-repld/internal/procmetrics"
+	"agent-repld/internal/resourcesclient"
 	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/runtimemetrics"
@@ -64,6 +65,10 @@ type process struct {
 	// Metrics is the always-on metrics surface, nil when it is off. Its
 	// target is advertised exactly when daemon.addr is published.
 	Metrics *runtimemetrics.Surface
+	// Resources is the Resource Manager service's client: the storage prune
+	// and the worktree reap pass through it, and the memory popups and the
+	// stall beat read its samples.
+	Resources *resourcesclient.Client
 	// Reconnects times each workspace's client streams coming back after a
 	// restart (restarttiming.Reconnects), recording onto the metrics surface.
 	Reconnects *restarttiming.Reconnects
@@ -276,10 +281,11 @@ func run(ctx context.Context, opts options, h hooks) error {
 	if joining {
 		timedAs = restarttiming.BootSuccessor
 	}
-	if err := metricsSurface.RegisterProcesses(procmetrics.Kernel{}, layout.SockDir(), layout.Dir(), hostOnBattery); err != nil {
-		log.Error(runtimemetrics.Operation, "the process collector was refused", dlog.Context{"error": err.Error()})
-		return fmt.Errorf("agent-repld: %w", err)
-	}
+	// THE RESOURCE MANAGER (cmd/agent-repl-resources) measures every process
+	// agent-repl runs, this daemon included, so the restart windows go to
+	// it from the first one, the boot's own (docs/protobuf-design/resource-manager.md).
+	resources := resourcesclient.New(resourcesclient.Dial(opts.resourcesSocket), log)
+	metricsSurface.SetWindows(resources)
 	var bootWindows restarttiming.Windows = metricsSurface
 	if h.Windows != nil {
 		bootWindows = h.Windows
@@ -653,6 +659,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 		Claim:      claim,
 		Shared:     shared,
 		Metrics:    metricsSurface,
+		Resources:  resources,
 		Reconnects: reconnects,
 		Instance:   instance,
 		Exit: func(reason standDownReason) {
@@ -1390,12 +1397,6 @@ func bootModeFor(opts options) daemonaddr.BootMode {
 		return daemonaddr.BootReplacing
 	}
 	return daemonaddr.BootOrdinary
-}
-
-// hostOnBattery answers whether the host runs on battery, read the
-// platform's own way (hostpower).
-func hostOnBattery() (bool, error) {
-	return hostpower.OnBattery(&hostpower.Host{})
 }
 
 // expectBootReconnects expects the host and webview streams of every open,

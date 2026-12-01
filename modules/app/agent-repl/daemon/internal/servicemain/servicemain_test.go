@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"agentrepl/logging/buildreport"
+	"agentrepl/logging/logsite"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/tempdirs/tempdirstest"
@@ -233,46 +234,123 @@ func (f *fakeServer) Shutdown(context.Context) error {
 	return f.shutdownErr
 }
 
+// untilStopped is a loop that runs until the service stops, answering ANSWER.
+func untilStopped(answer error) Loop {
+	return Loop{Name: "steady", Run: func(ctx context.Context) error {
+		<-ctx.Done()
+		return answer
+	}}
+}
+
 func TestServeStopsOnEachOfItsEnds(t *testing.T) {
 	boom := errors.New("boom")
 	tests := []struct {
 		name    string
-		arrange func(signals chan os.Signal, loopErrs chan error, srv *fakeServer)
-		want    error
+		arrange func(signals chan os.Signal, srv *fakeServer) []Loop
+		want    string
 		record  string
 	}{
-		{name: "a termination signal", arrange: func(signals chan os.Signal, _ chan error, _ *fakeServer) { signals <- syscall.SIGTERM },
+		{name: "a termination signal", arrange: func(signals chan os.Signal, _ *fakeServer) []Loop { signals <- syscall.SIGTERM; return nil },
 			record: "received a termination signal"},
-		{name: "a loop's failure", arrange: func(_ chan os.Signal, loopErrs chan error, _ *fakeServer) { loopErrs <- boom }, want: boom},
-		{name: "the server's own failure", arrange: func(_ chan os.Signal, _ chan error, srv *fakeServer) { srv.serveErr = boom }, want: boom,
+		{name: "a loop's failure", arrange: func(chan os.Signal, *fakeServer) []Loop {
+			return []Loop{{Name: "broken", Run: func(context.Context) error { return boom }}}
+		}, want: "agent-repl-test: loop broken: boom", record: "a service loop ended on a failure"},
+		{name: "the server's own failure", arrange: func(_ chan os.Signal, srv *fakeServer) []Loop { srv.serveErr = boom; return nil }, want: "boom",
 			record: "serving ended on a failure"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			signals, loopErrs, srv := make(chan os.Signal, 1), make(chan error, 1), newFakeServer()
-			tt.arrange(signals, loopErrs, srv)
-			stopped := false
+			signals, srv := make(chan os.Signal, 1), newFakeServer()
+			loops := append(tt.arrange(signals, srv), untilStopped(nil))
 			log := dlog.NewTestLogger()
 
 			// Act
-			err := testService.Serve(Run{Server: srv, Signals: signals, LoopErrs: loopErrs, Stop: func() { stopped = true }, Loops: &sync.WaitGroup{},
-				ShutdownGrace: time.Second, LoopsGrace: time.Second}, log)
+			err := testService.Serve(Run{Server: srv, Signals: signals, Loops: loops, ShutdownGrace: time.Second, LoopsGrace: time.Second}, log)
 
 			// Assert
-			if !errors.Is(err, tt.want) && !(tt.want == nil && err == nil) {
-				t.Fatalf("Serve = %v, want %v", err, tt.want)
+			if (tt.want == "" && err != nil) || (tt.want != "" && (err == nil || err.Error() != tt.want)) {
+				t.Fatalf("Serve = %v, want %q", err, tt.want)
 			}
-			if !stopped || srv.shutdowns != 1 {
-				t.Fatalf("stopped %v, shutdowns %d; want the loops stopped and the server drained once", stopped, srv.shutdowns)
+			if srv.shutdowns != 1 {
+				t.Fatalf("shutdowns %d; want the server drained once", srv.shutdowns)
 			}
-			if tt.record != "" && len(dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "test.service", Message: tt.record})) != 1 {
+			if len(dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "test.service", Message: tt.record})) != 1 {
 				t.Fatalf("records = %+v, want %q", log.Records(), tt.record)
 			}
 			if len(dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: "test.service", Message: "the service's stop steps ended"})) != 1 {
 				t.Fatalf("records = %+v, want the stop recorded", log.Records())
 			}
 		})
+	}
+}
+
+func TestServeRecordsALoopFailureWithItsLoopAndCause(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	broken := Loop{Name: "broken", Run: func(context.Context) error { return errors.New("the watcher died") }}
+
+	// Act
+	_ = testService.Serve(Run{Server: newFakeServer(), Signals: make(chan os.Signal), Loops: []Loop{broken}, ShutdownGrace: time.Second, LoopsGrace: time.Second}, log)
+
+	// Assert
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "test.service", Message: "a service loop ended on a failure"})
+	if !ok || rec.Context["loop"] != "broken" || rec.Context["cause"] != "the watcher died" {
+		t.Fatalf("records = %+v, want the failure recorded with its loop and cause", log.Records())
+	}
+}
+
+func TestServeStopsCleanlyOnEachCleanEndOfALoop(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		loop Loop
+	}{
+		{"a loop that ends with nil", untilStopped(nil)},
+		{"a loop that ends with its context's cancellation", untilStopped(context.Canceled)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			signals := make(chan os.Signal, 1)
+			signals <- syscall.SIGTERM
+			log := dlog.NewTestLogger()
+
+			// Act
+			err := testService.Serve(Run{Server: newFakeServer(), Signals: signals, Loops: []Loop{tc.loop}, ShutdownGrace: time.Second, LoopsGrace: time.Second}, log)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Serve = %v, want a clean stop", err)
+			}
+			if errs := records(log, dlog.LevelError, "test.service"); len(errs) != 0 {
+				t.Fatalf("ERROR records = %+v, want none", errs)
+			}
+			if len(dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: dlog.LevelDebug, Operation: "test.service", Message: "a service loop ended with its context"})) != 1 {
+				t.Fatalf("records = %+v, want the loop's end recorded", log.Records())
+			}
+		})
+	}
+}
+
+func TestServeRunsTheLoopsUnderTheGivenContext(t *testing.T) {
+	// Arrange: a parent context carrying a value the loop reads.
+	type key struct{}
+	parent := context.WithValue(context.Background(), key{}, "parent")
+	seen := make(chan any, 1)
+	loop := Loop{Name: "reader", Run: func(ctx context.Context) error { seen <- ctx.Value(key{}); <-ctx.Done(); return nil }}
+	signals := make(chan os.Signal, 1)
+	srv := newFakeServer()
+
+	// Act
+	done := make(chan error, 1)
+	go func() {
+		done <- testService.Serve(Run{Server: srv, Signals: signals, Context: parent, Loops: []Loop{loop}, ShutdownGrace: time.Second, LoopsGrace: time.Second}, dlog.NewTestLogger())
+	}()
+	got := <-seen
+	signals <- syscall.SIGTERM
+
+	// Assert
+	if err := <-done; err != nil || got != "parent" {
+		t.Fatalf("Serve = %v, loop saw %v; want a clean stop under the parent context", err, got)
 	}
 }
 
@@ -283,15 +361,13 @@ func TestServeAnswersAStopThatOverranItsBounds(t *testing.T) {
 	signals <- syscall.SIGTERM
 	srv := newFakeServer()
 	srv.shutdownErr = boom
-	var loops sync.WaitGroup
-	loops.Add(1)
 	release := make(chan struct{})
-	go func() { <-release; loops.Done() }()
 	defer close(release)
+	stuck := Loop{Name: "stuck", Run: func(context.Context) error { <-release; return nil }}
 	log := dlog.NewTestLogger()
 
 	// Act
-	err := testService.Serve(Run{Server: srv, Signals: signals, Stop: func() {}, Loops: &loops, ShutdownGrace: time.Second, LoopsGrace: 20 * time.Millisecond}, log)
+	err := testService.Serve(Run{Server: srv, Signals: signals, Loops: []Loop{stuck}, ShutdownGrace: time.Second, LoopsGrace: 20 * time.Millisecond}, log)
 
 	// Assert
 	if !errors.Is(err, boom) || !strings.Contains(err.Error(), "the loops did not end in time") {
@@ -301,5 +377,18 @@ func TestServeAnswersAStopThatOverranItsBounds(t *testing.T) {
 		if len(dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "test.service", Message: message})) != 1 {
 			t.Fatalf("records = %+v, want %q at ERROR", log.Records(), message)
 		}
+	}
+}
+
+func TestMetricsRecordWritesUnderTheServicesOperation(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+
+	// Act
+	testService.MetricsRecord(log)(dlog.LevelInfo, logsite.Msg("the surface is listening"), map[string]any{"address": "a"})
+
+	// Assert
+	if r := records(log, dlog.LevelInfo, "test.service.metrics"); len(r) != 1 || r[0].Context["address"] != "a" {
+		t.Fatalf("records = %+v, want the one metrics record with its values", log.Records())
 	}
 }

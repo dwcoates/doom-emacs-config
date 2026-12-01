@@ -10,7 +10,7 @@ import (
 
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/recordlock"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // sweepWith runs one sweep shaped by OPTS, failing on an error.
@@ -106,7 +106,7 @@ func forcedTree(t *testing.T, closed, landed, registered bool) (*world, string) 
 	}
 	dir := w.addTree(repo, spec)
 	if registered {
-		w.register(repo, dir, wsm.Workspace{Closed: closed})
+		w.register(repo, dir, wsrecord.Workspace{Closed: closed})
 	}
 	return w, dir
 }
@@ -245,10 +245,10 @@ func TestAClosedOnlySweepSkipsARepositoryWithNoIdleClosedWorkspace(t *testing.T)
 		register func(w *world, repo, dir string)
 	}{
 		{"no workspace at all", func(*world, string, string) {}},
-		{"only an open workspace", func(w *world, repo, dir string) { w.register(repo, dir, wsm.Workspace{}) }},
+		{"only an open workspace", func(w *world, repo, dir string) { w.register(repo, dir, wsrecord.Workspace{}) }},
 		{"only a closed workspace touched inside the idle window", func(w *world, repo, dir string) {
-			closure := wsm.Closure{At: now.Add(-time.Hour), By: wsm.CloseByUser}
-			w.register(repo, dir, wsm.Workspace{Closed: true, Closure: &closure})
+			closure := wsrecord.Closure{At: now.Add(-time.Hour), By: wsrecord.CloseByUser}
+			w.register(repo, dir, wsrecord.Workspace{Closed: true, Closure: &closure})
 		}},
 	}
 	for _, tt := range tests {

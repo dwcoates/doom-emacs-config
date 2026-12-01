@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/webfootprint"
+	"agent-repld/internal/resourcesclient"
 )
 
 // base is a moment on phase 0 of the cycle.
@@ -31,11 +31,11 @@ func onBeat(start time.Time, n int, off time.Duration) []time.Time {
 
 // fakeFootprint answers a fixed reading, or none.
 type fakeFootprint struct {
-	reading webfootprint.Reading
+	reading resourcesclient.WebReading
 	read    bool
 }
 
-func (f fakeFootprint) Latest() (webfootprint.Reading, bool) { return f.reading, f.read }
+func (f fakeFootprint) Latest() (resourcesclient.WebReading, bool) { return f.reading, f.read }
 
 func newDetector(t *testing.T) (*Detector, *dlog.TestLogger) {
 	t.Helper()
@@ -369,7 +369,7 @@ func TestTheErrorStatesTheWebFootprint(t *testing.T) {
 		footprint fakeFootprint
 		want      map[string]any
 	}{
-		{name: "a sampled footprint", footprint: fakeFootprint{read: true, reading: webfootprint.Reading{At: lastBeat.Add(-20 * time.Second), Processes: 3, LargestBytes: 2 << 30}},
+		{name: "a sampled footprint", footprint: fakeFootprint{read: true, reading: resourcesclient.WebReading{At: lastBeat.Add(-20 * time.Second), Processes: 3, LargestBytes: 2 << 30}},
 			want: map[string]any{"largest_web_content_footprint_mb": int64(2048), "web_content_processes": 3, "footprint_age_s": int64(20)}},
 		{name: "no footprint sampled yet", footprint: fakeFootprint{}, want: map[string]any{"footprint_sampled": false}},
 	}

@@ -275,8 +275,7 @@ func TestShutdownEndsAStandingWatchInFlight(t *testing.T) {
 func TestAWatchAskedOfADrainingServerIsRefusedAsUnavailable(t *testing.T) {
 	// Arrange
 	srv := NewServer(&fakeDigest{}, dlog.NewTestLogger())
-	close(srv.draining)
-	srv.drainingOnce.Do(func() {})
+	srv.h2c.BeginDrain()
 	// Act
 	err := srv.WatchDigest(context.Background(), connect.NewRequest(&newsdigestv1.WatchDigestRequest{}), nil)
 	// Assert

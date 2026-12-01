@@ -25,7 +25,6 @@ import {
 } from "../../src/sidebar/sidebar.js";
 import { RosterVersionSchema, type RosterPush } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import type { RosterStreams } from "../../src/sidebar/roster-streams.js";
-import type { DrawTimingEnv } from "../../src/sidebar/draw-timing.js";
 import type {
   ListMergedWorkspacesRequest,
   ListMergedWorkspacesResponse,
@@ -151,16 +150,7 @@ beforeEach(() => {
 
 /** Mount the rail drawing on the suite's frames. */
 function mountSidebar(host: HTMLElement, ctx: AppContext, deps: SidebarDeps = {}): ReturnType<typeof mountSidebarNow> {
-  return mountSidebarNow(host, ctx, { frame: frames.frame, drawTiming: drawTimingOn(deps.frame ?? frames.frame), ...deps });
-}
-
-/**
- * The draw timing on FRAME, the rail's own frames: each draw's record is
- * written at a frame its test drains, never at a real animation frame that
- * comes after its test ended, inside the next one.
- */
-function drawTimingOn(frame: (callback: () => void) => void): DrawTimingEnv {
-  return { now: () => performance.now(), frame };
+  return mountSidebarNow(host, ctx, { frame: frames.frame, ...deps });
 }
 
 /** Mount the webhost's sidebar drawing on the suite's frames. */
@@ -169,7 +159,7 @@ function mountWebhostSidebar(
   ctx: Parameters<typeof mountWebhostSidebarNow>[1],
   deps: WebhostSidebarDeps = {},
 ): ReturnType<typeof mountWebhostSidebarNow> {
-  return mountWebhostSidebarNow(host, ctx, { frame: frames.frame, drawTiming: drawTimingOn(deps.frame ?? frames.frame), ...deps });
+  return mountWebhostSidebarNow(host, ctx, { frame: frames.frame, ...deps });
 }
 
 /** Let the stream deliver its pushes, and the rail draw them. */
@@ -1702,6 +1692,24 @@ describe("mounting the rail: a push that changes nothing draws nothing", () => {
     expect(await drawRecords(capture)).toEqual([
       { operation: "sidebar.roster-draw-skipped", context: expect.objectContaining({ pushes: 1, local_causes: [] }) },
     ]);
+  });
+
+  it("writes a draw's record at the rail's own frame when it is given no draw timing", async () => {
+    // Arrange: the page's animation frame counts every callback handed to it.
+    const capture = captureLogRecords("debug");
+    let pageFrames = 0;
+    vi.stubGlobal("requestAnimationFrame", () => (pageFrames += 1));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const stream = pushedRosters();
+    const handle = mountSidebarNow(document.createElement("nav"), ctxFor([], stream.impl), { frame: frames.frame, storage: null, timers: fakeTimers() });
+    onTestFinished(() => handle?.dispose());
+
+    // Act
+    stream.push(twoRows("ws-1"));
+    await settle();
+
+    // Assert
+    expect([(await drawRecords(capture)).map((record) => record.operation), pageFrames]).toEqual([["sidebar.roster-draw"], 0]);
   });
 
   it("draws a push that changed rows, naming its cause and the rows it drew", async () => {

@@ -43,7 +43,7 @@ import (
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/sweepguard"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 	"agentrepl/logging/logsite"
 )
 
@@ -135,8 +135,8 @@ type Git interface {
 // Registry is the part of the state client the reaper reads: the repositories
 // whose worktrees the daemon manages, and the workspaces it knows.
 type Registry interface {
-	ListRepositories(ctx context.Context) ([]wsm.Repository, error)
-	ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error)
+	ListRepositories(ctx context.Context) ([]wsrecord.Repository, error)
+	ListWorkspaces(ctx context.Context) ([]wsrecord.Workspace, error)
 }
 
 // Deps are the reaper's collaborators and windows.
@@ -145,9 +145,11 @@ type Deps struct {
 	Git Git
 	// Registry is the state client.
 	Registry Registry
-	// LiveSessions answers every workspace this daemon holds a live session
-	// for (the fleet's in-memory map). It is read once per sweep.
-	LiveSessions func() []ids.WorkspaceID
+	// LiveSessions answers every workspace whose shim is running, read from
+	// the host's process table (procmetrics.LiveShims) once per sweep. A
+	// table that could not be read ends the sweep: a session it would have
+	// named must never lose its worktree.
+	LiveSessions func() ([]ids.WorkspaceID, error)
 	// Clock is the reaper's view of time.
 	Clock clock.Clock
 	// LockPath is the kernel lock one sweep holds for its whole run, so two
@@ -302,7 +304,11 @@ func (r *Reaper) sweep(ctx context.Context, opts Options) (Report, error) {
 	if err != nil {
 		return report, r.registryFailure(ctx, logsite.Msg("the workspaces could not be read; nothing is swept"), err)
 	}
-	known := newRegistryView(workspaces, r.deps.LiveSessions())
+	live, err := r.deps.LiveSessions()
+	if err != nil {
+		return report, r.registryFailure(ctx, logsite.Msg("the live sessions could not be read; nothing is swept"), err)
+	}
+	known := newRegistryView(workspaces, live)
 
 	// A CLOSED-ONLY SWEEP HAS ITS OWN RECORDS, so a reader counting the
 	// schedule's sweeps never counts a start's pass among them.
@@ -332,6 +338,10 @@ func (r *Reaper) sweep(ctx context.Context, opts Options) (Report, error) {
 // registryFailure records a registry read that ended the sweep: at INFO when
 // the daemon's exit took it away, at ERROR otherwise.
 func (r *Reaper) registryFailure(ctx context.Context, message logsite.Message, err error) error {
+	if errors.Is(err, wsrecord.ErrNoDatabase) {
+		r.deps.Log.Info(opSweep, "the daemon has written no workspace records yet; nothing is swept", dlog.Context{"cause": err.Error()})
+		return nil
+	}
 	if ctx.Err() != nil {
 		r.deps.Log.Info(opSweep, "the sweep stopped with the daemon", dlog.Context{"cause": err.Error()})
 		return ctx.Err()
@@ -365,7 +375,7 @@ func summary(report Report) dlog.Context {
 // sweep.
 type registryView struct {
 	// byDir is every registered workspace, by canonical directory.
-	byDir map[string]wsm.Workspace
+	byDir map[string]wsrecord.Workspace
 	// live is the canonical directory of every workspace with a live session.
 	live map[string]bool
 	// parents is, per repository, every branch an OPEN workspace was cut
@@ -373,13 +383,13 @@ type registryView struct {
 	parents map[ids.RepoID]map[string]bool
 }
 
-func newRegistryView(workspaces []wsm.Workspace, live []ids.WorkspaceID) registryView {
+func newRegistryView(workspaces []wsrecord.Workspace, live []ids.WorkspaceID) registryView {
 	view := registryView{
-		byDir:   map[string]wsm.Workspace{},
+		byDir:   map[string]wsrecord.Workspace{},
 		live:    map[string]bool{},
 		parents: map[ids.RepoID]map[string]bool{},
 	}
-	byID := map[ids.WorkspaceID]wsm.Workspace{}
+	byID := map[ids.WorkspaceID]wsrecord.Workspace{}
 	for _, ws := range workspaces {
 		view.byDir[canonical(ws.Dir)] = ws
 		byID[ws.ID] = ws
@@ -403,9 +413,9 @@ func newRegistryView(workspaces []wsm.Workspace, live []ids.WorkspaceID) registr
 type repoSweep struct {
 	r          *Reaper
 	opts       Options
-	repo       wsm.Repository
+	repo       wsrecord.Repository
 	known      registryView
-	workspaces []wsm.Workspace
+	workspaces []wsrecord.Workspace
 	now        time.Time
 	report     *Report
 
@@ -615,7 +625,7 @@ func (s *repoSweep) judge(ctx context.Context, wt gitclient.Worktree) {
 
 	// ACTIVITY IS READ BEFORE ANY PROBE, so nothing this sweep runs can be
 	// mistaken for somebody working in the tree.
-	var record *wsm.Workspace
+	var record *wsrecord.Workspace
 	if registered {
 		record = &ws
 	}
@@ -685,7 +695,7 @@ func (s *repoSweep) judge(ctx context.Context, wt gitclient.Worktree) {
 		return
 	}
 	fields["unlanded_reason"] = unlandedReason
-	var owner *wsm.Workspace
+	var owner *wsrecord.Workspace
 	if registered {
 		owner = &ws
 	}
@@ -738,7 +748,7 @@ const (
 //
 // A FORCED tree is preserved and removed exactly as an expired one, and
 // listed apart.
-func (s *repoSweep) expire(ctx context.Context, wt gitclient.Worktree, admin string, clean bool, rule expiryRule, owner *wsm.Workspace, fields dlog.Context) {
+func (s *repoSweep) expire(ctx context.Context, wt gitclient.Worktree, admin string, clean bool, rule expiryRule, owner *wsrecord.Workspace, fields dlog.Context) {
 	ref := preservedRef(owner, admin, s.now)
 	fields["preserved_ref"] = ref
 	fields["expiry_rule"] = string(rule)

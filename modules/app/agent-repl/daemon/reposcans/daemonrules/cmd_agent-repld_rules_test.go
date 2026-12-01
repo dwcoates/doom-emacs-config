@@ -489,31 +489,6 @@ func TestProfilingTakesTheSharedShape(t *testing.T) {
 	}
 }
 
-// TestTheWorktreeLockSitesShareOnePath fails a site that spells the worktree
-// lock's path by hand: the reaper and the merge workspace sweep exclude each
-// other only while both name the same file.
-func TestTheWorktreeLockSitesShareOnePath(t *testing.T) {
-	sourcescan.InPackage(t, cmdAgentRepldDir)
-	// Arrange
-	var text strings.Builder
-	for _, name := range []string{"reaper.go", "graph.go"} {
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
-		}
-		text.Write(src)
-	}
-
-	// Act
-	shared := strings.Count(text.String(), "worktreeLockPath(")
-	byHand := strings.Count(text.String(), "worktreeReapLockName)")
-
-	// Assert: the helper's definition and the reaper.
-	if shared != 2 || byHand != 1 {
-		t.Fatalf("the worktree lock is named through the helper %d times and by hand %d times, want 2 and 1 (the helper's own body)", shared, byHand)
-	}
-}
-
 func TestEveryNotOnGithubSentenceIsSaidBySayNotOnGithub(t *testing.T) {
 	sourcescan.InPackage(t, cmdAgentRepldDir)
 	// Arrange

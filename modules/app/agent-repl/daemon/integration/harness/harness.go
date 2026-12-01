@@ -88,6 +88,7 @@ var (
 	loginBinary      string
 	chessboardBinary string
 	newsDigestBinary string
+	resourcesBinary  string
 	buildErr         error
 	// checkoutRepo is the real repository root every daemon's own pinned
 	// checkout is laid from (newDaemonCheckout); runPinned sets it once.
@@ -227,6 +228,11 @@ func mainIn(m *testing.M, module, root string) int {
 		// (newsdigestservice.go): a real one over the test's own sources, never
 		// the owner's.
 		{&newsDigestBinary, "agent-repl-newsdigest", "./cmd/agent-repl-newsdigest", "", false, nil},
+		// THE RESOURCE MANAGER EVERY DAEMON'S MEASURES AND SWEEPS GO
+		// THROUGH (resourcesservice.go): a real one, never the owner's. Its
+		// reaper runs git, so it is linked to the mocked git as the daemon
+		// is: no PATH a test or a child sets can reach the host's git.
+		{&resourcesBinary, "agent-repl-resources", "./cmd/agent-repl-resources", "", false, func() []string { return []string{MockedGitLink(gitBinary)} }},
 	} {
 		path, err := testenv.ProgramOr(os.Getenv, b.name, func() (string, error) {
 			d, err := binDir()
@@ -496,6 +502,15 @@ func ChessboardServiceBinary(t testing.TB) string {
 		t.Fatal("harness: the suite's TestMain must call harness.Main")
 	}
 	return chessboardBinary
+}
+
+// ResourcesServiceBinary is the built Resource Manager.
+func ResourcesServiceBinary(t testing.TB) string {
+	t.Helper()
+	if resourcesBinary == "" {
+		t.Fatal("harness: the suite's TestMain must call harness.Main")
+	}
+	return resourcesBinary
 }
 
 // FakeGitBinary is the built scripted `git`.

@@ -1,6 +1,7 @@
 // Package servicemain is what every auxiliary service's command does the same
 // way (services/AGENTS.md, "An auxiliary service is isolated from the
-// daemon"): take its listener, report its build, and bound its loops' drain.
+// daemon"): take its listener, report its build, record its metrics surface's
+// decisions, serve its Connect server over h2c, and run and stop its loops.
 // It names no proto, so any service's closure may link it.
 package servicemain
 
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"agentrepl/logging/buildreport"
+	"agentrepl/logging/logsite"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/inflight"
@@ -123,6 +125,14 @@ type Server interface {
 	Shutdown(ctx context.Context) error
 }
 
+// Loop is one of a service's background loops. Its end with nil, or with its
+// context's cancellation once the service stops, is clean; any other answer
+// is its failure, which stops the service.
+type Loop struct {
+	Name string
+	Run  func(context.Context) error
+}
+
 // Run is one serving of a service: its server on its listener, its loops,
 // and the bounds of its stop.
 type Run struct {
@@ -130,23 +140,44 @@ type Run struct {
 	Listener net.Listener
 	// Signals ends the serving on a termination signal.
 	Signals <-chan os.Signal
-	// LoopErrs ends it on a loop's failure, recorded by the loop; nil for
-	// loops that end only with their context.
-	LoopErrs <-chan error
-	// Stop cancels the loops' context, and Loops is their group.
-	Stop  context.CancelFunc
-	Loops *sync.WaitGroup
+	// Context is the loops' parent context, cancelled for them at the stop;
+	// nil is context.Background.
+	Context context.Context
+	Loops   []Loop
 	// ShutdownGrace bounds the drain of in-flight requests, and LoopsGrace
 	// the loops' end after it.
 	ShutdownGrace, LoopsGrace time.Duration
 }
 
-// Serve serves R until a termination signal, a loop's failure or the server's
-// own end, then stops it: the loops' context cancelled, in-flight requests
-// drained, the loops awaited. Each stop step is timed and recorded, so its
-// bound is re-sized from real stops. It answers every failure, each recorded.
+// Serve runs R's loops and serves R until a termination signal, a loop's
+// failure or the server's own end, then stops it: the loops' context
+// cancelled, in-flight requests drained, the loops awaited. Each stop step is
+// timed and recorded, so its bound is re-sized from real stops. It answers
+// every failure, each recorded.
 func (s Service) Serve(r Run, log dlog.Logger) error {
 	op := s.Op
+	parent := r.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, stop := context.WithCancel(parent)
+	defer stop()
+	var loops sync.WaitGroup
+	loopErrs := make(chan error, len(r.Loops))
+	for _, l := range r.Loops {
+		loops.Add(1)
+		// inflight: joined: WaitFor ends the service's stop on the group.
+		go func() {
+			defer loops.Done()
+			err := l.Run(ctx)
+			if err == nil || (errors.Is(err, context.Canceled) && ctx.Err() != nil) {
+				log.Debug(op, "a service loop ended with its context", dlog.Context{"loop": l.Name})
+				return
+			}
+			log.Error(op, "a service loop ended on a failure", dlog.Context{"loop": l.Name, "cause": err.Error()})
+			loopErrs <- fmt.Errorf("%s: loop %s: %w", s.Program, l.Name, err)
+		}()
+	}
 	serveErr := make(chan error, 1)
 	inflight.Standing(func() { serveErr <- r.Server.Serve(r.Listener) })
 
@@ -154,14 +185,14 @@ func (s Service) Serve(r Run, log dlog.Logger) error {
 	select {
 	case sig := <-r.Signals:
 		log.Info(op, "received a termination signal", dlog.Context{"signal": sig.String()})
-	case result = <-r.LoopErrs:
+	case result = <-loopErrs:
 	case err := <-serveErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error(op, "serving ended on a failure", dlog.Context{"cause": err.Error()})
 			result = err
 		}
 	}
-	r.Stop()
+	stop()
 	drain, cancel := context.WithTimeout(context.Background(), r.ShutdownGrace)
 	defer cancel()
 	began := time.Now()
@@ -171,10 +202,21 @@ func (s Service) Serve(r Run, log dlog.Logger) error {
 	}
 	drained := time.Since(began)
 	began = time.Now()
-	if !WaitFor(r.Loops, r.LoopsGrace) {
+	if !WaitFor(&loops, r.LoopsGrace) {
 		log.Error(op, "the service's loops did not end within their bound", dlog.Context{"bound": r.LoopsGrace.String()})
 		result = errors.Join(result, fmt.Errorf("%s: the loops did not end in time", s.Program))
 	}
 	log.Info(op, "the service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loops_us": time.Since(began).Microseconds()})
 	return result
+}
+
+// MetricsRecord is the service's canonical logger as its metrics surface
+// records its decisions through it, under OP.metrics: a metrics.Record,
+// spelled by its shape so this package does not pull the metrics module (and
+// Prometheus) into every module that links a service's server.
+func (s Service) MetricsRecord(log dlog.Logger) func(level string, message logsite.Message, values map[string]any) {
+	op := s.Op + ".metrics"
+	return func(level string, message logsite.Message, values map[string]any) {
+		log.Log(level, op, message, dlog.Context(values))
+	}
 }

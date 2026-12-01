@@ -1,0 +1,44 @@
+// endpoint_snapshot.proto — Snapshot: the latest process and web-content
+// sample.
+
+syntax = "proto3";
+
+package resourcemanager.v1;
+
+option go_package = "agentrepl/proto/resourcemanager/v1;resourcemanagerv1";
+
+message SnapshotRequest {}
+
+message SnapshotResponse {
+  // False before the first process sample ran.
+  bool processes_sampled = 1;
+  // Set when the sample could not list the host's processes, so it measured
+  // nothing and footprints is empty. Empty while the sample succeeded.
+  string processes_failed = 2;
+  // Every group a live process was in, summed.
+  repeated GroupFootprint footprints = 3;
+  // False before the first web-content sample read every process.
+  bool web_sampled = 4;
+  // The last web-content sample that read every process. Meaningful only
+  // while web_sampled.
+  WebFootprint web = 5;
+}
+
+// One process group's summed physical footprint.
+message GroupFootprint {
+  // The process kind (for example daemon, store, sidecar, shim).
+  string process = 1;
+  // The workspace's minted id for a per-workspace process kind, else empty.
+  string workspace = 2;
+  uint64 bytes = 3;
+}
+
+// One web-content sample.
+message WebFootprint {
+  // When it was read, in microseconds since the Unix epoch.
+  int64 at_unix_micros = 1;
+  // How many web content processes the host ran.
+  int64 processes = 2;
+  // The largest one's footprint in bytes.
+  int64 largest_bytes = 3;
+}

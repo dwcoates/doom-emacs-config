@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"agent-repld/internal/durationknob"
 )
 
 func TestParsePositiveDurationReadsADuration(t *testing.T) {
@@ -47,7 +49,8 @@ func TestParsePositiveDurationRefusesANegativeValue(t *testing.T) {
 }
 
 // TestEveryDurationKnobRefusesInTheSharedWords pins that the knobs actually go
-// through the one parse: a knob that hand-rolled its own would refuse in
+// through the one parse (internal/durationknob, which the Resource Manager's
+// knobs share: cmd/agent-repl-resources' knob_test.go): a knob that hand-rolled its own would refuse in
 // words of its own, and this table would catch the divergence.
 func TestEveryDurationKnobRefusesInTheSharedWords(t *testing.T) {
 	cases := []struct {
@@ -65,9 +68,6 @@ func TestEveryDurationKnobRefusesInTheSharedWords(t *testing.T) {
 			t.Setenv(HoldoutWarnEnv, v)
 			return resolveHoldoutWarnEvery()
 		}},
-		{"worktree reap idle threshold", envWorktreeReapIdle, resolveWorktreeReapIdle},
-		{"worktree reap start delay", envWorktreeReapStartDelay, resolveWorktreeReapStartDelay},
-		{"worktree reap cadence", envWorktreeReapEvery, resolveWorktreeReapEvery},
 	}
 	for _, tc := range cases {
 		for _, value := range []string{"soon", "0s"} {
@@ -104,5 +104,18 @@ func TestResolveDurationKnobParsesASetValue(t *testing.T) {
 	// Assert.
 	if err != nil || got != 3*time.Second {
 		t.Fatalf("resolveDurationKnob(3s) = (%v, %v), want 3s", got, err)
+	}
+}
+
+func TestTheDaemonsParseIsTheSharedOneNamingTheDaemon(t *testing.T) {
+	// Arrange.
+	_, shared := durationknob.Parse("KNOB", "soon")
+
+	// Act.
+	_, got := parsePositiveDuration("KNOB", "soon")
+
+	// Assert.
+	if got == nil || got.Error() != "agent-repld: "+shared.Error() {
+		t.Fatalf("parsePositiveDuration refused with %v, want the shared refusal %v naming agent-repld", got, shared)
 	}
 }

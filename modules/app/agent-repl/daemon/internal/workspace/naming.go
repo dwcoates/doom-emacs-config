@@ -13,6 +13,7 @@ import (
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/refusalarm"
+	"agent-repld/internal/worktreedir"
 )
 
 // The naming rule's constants. The rule itself — lowercase, hyphenated, at
@@ -31,9 +32,9 @@ const (
 	// SlugMaxLen bounds the slug's length in characters.
 	SlugMaxLen = slugrule.MaxLen
 	// WorktreeDirSuffix is appended to a repository's own directory name to
-	// form the SIBLING worktrees directory new worktrees are created in. It is
-	// the spelling `agent-repl-worktree-dir-suffix' has carried all along.
-	WorktreeDirSuffix = "-worktrees"
+	// form the SIBLING worktrees directory new worktrees are created in
+	// (worktreedir.Suffix).
+	WorktreeDirSuffix = worktreedir.Suffix
 	// PrefixEnv names the workspace-name prefix. A prefix makes names
 	// "<prefix>/<slug>" (the "ABC/" convention), and the worktree directory is
 	// still the bare slug.
@@ -242,33 +243,13 @@ func WorktreeDir(repoDir, branch string) (string, error) {
 }
 
 // WorktreeParent answers the directory repoDir's new worktrees are made in,
-// by WorktreeDir's placement rule: the SIBLING "<repo basename>-worktrees" of
-// a main worktree, or a linked worktree's own parent. The landed-worktree
-// reaper reads it for the leftovers that lie beside the worktrees.
-func WorktreeParent(repoDir string) (string, error) {
-	repoDir = MainWorktreeDir(repoDir)
-	gitPath := filepath.Join(repoDir, ".git")
-	info, err := os.Stat(gitPath)
-	if err != nil {
-		return "", fmt.Errorf("stat %s: %w", gitPath, err)
-	}
-	parent := filepath.Dir(repoDir)
-	if !info.Mode().IsRegular() {
-		parent = filepath.Join(parent, filepath.Base(repoDir)+WorktreeDirSuffix)
-	}
-	return parent, nil
-}
+// by WorktreeDir's placement rule: the one rule the landed-worktree reaper
+// reads too (internal/worktreedir).
+var WorktreeParent = worktreedir.Parent
 
-// MainWorktreeDir answers the worktree a repository directory names: a common
-// dir ("<repo>/.git", the spelling the registry keys repositories by) reads
-// back to "<repo>"; anything else is already a worktree and is answered as it
-// stands.
-func MainWorktreeDir(repoDir string) string {
-	if filepath.Base(repoDir) == ".git" {
-		return filepath.Dir(repoDir)
-	}
-	return repoDir
-}
+// MainWorktreeDir answers the worktree a repository directory names
+// (worktreedir.Main).
+var MainWorktreeDir = worktreedir.Main
 
 // IsWorktree reports whether dir is a git worktree at all: it holds a .git
 // entry, either the main worktree's directory or a linked worktree's file. A

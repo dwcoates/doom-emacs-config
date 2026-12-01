@@ -16,7 +16,7 @@ const internalStreamslotDir = "internal/streamslot"
 // generations would drift from the superseding rule.
 func TestEveryStreamScopedHolderIsBuiltOnSlot(t *testing.T) {
 	sourcescan.InPackage(t, internalStreamslotDir)
-	for _, file := range []string{"../desktopnotify/focus.go", "../procmetrics/emacs.go"} {
+	for _, file := range []string{"../desktopnotify/focus.go", "../runtimemetrics/emacs.go"} {
 		t.Run(file, func(t *testing.T) {
 			src, err := os.ReadFile(file)
 			if err != nil {

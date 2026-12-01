@@ -376,6 +376,8 @@ deploy_stamp_system_files() {
         # The news digest service is the same: its closure holds newsdigest.v1
         # and no core proto, so a core proto change never rebuilds it.
         agent-repl-newsdigest) deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-newsdigest ;;
+        # So is the Resource Manager, on the same terms.
+        agent-repl-resources) deploy_stamp_go_files "$repo" "$mod/daemon" ./cmd/agent-repl-resources ;;
         # Its build script and bundle plist belong to it; the bindings it
         # links come out of the package's own source list.
         launcher)            files="$(deploy_stamp_swift_files "$repo" "$mod/launcher" \

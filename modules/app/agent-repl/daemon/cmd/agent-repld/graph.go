@@ -81,7 +81,6 @@ import (
 	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wifitranslate"
 
-	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/prompts"
@@ -92,6 +91,7 @@ import (
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
+	"agent-repld/internal/resourcesclient"
 	"agent-repld/internal/retarget"
 	"agent-repld/internal/revealpace"
 	"agent-repld/internal/revision"
@@ -119,7 +119,6 @@ import (
 	"agent-repld/internal/vendorspend"
 	"agent-repld/internal/viewquiet"
 	"agent-repld/internal/vocab"
-	"agent-repld/internal/webfootprint"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/workspacenotice"
 	"agent-repld/internal/workspacesubs"
@@ -1458,16 +1457,11 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the persistent-wifi client: %w", err)
 	}
 	wifiStanding.bind(wifi.Topic())
-	// THE WEB CONTENT PROCESS'S FOOTPRINT, once a minute: every workspace
-	// page lives in it, and its size is what its main-thread stalls follow.
-	footprints, err := webfootprint.New(webfootprint.Deps{Reader: procmetrics.Kernel{}, Clock: clock.System{}, Log: log})
-	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the web footprint sampler: %w", err)
-	}
 	// THE WEB CONTENT PROCESS UNDER MEMORY PRESSURE, read from the webhost's
 	// stalls: a stall on every beat of WebKit's 30-second memory-pressure poll
-	// is raised as an error (internal/stallbeat).
-	stallBeat, err := stallbeat.New(stallbeat.Deps{Log: log, Footprint: footprints})
+	// is raised as an error (internal/stallbeat), naming the web content
+	// process's footprint the Resource Manager last sampled.
+	stallBeat, err := stallbeat.New(stallbeat.Deps{Log: log, Footprint: p.Resources.Web()})
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the stall beat detector: %w", err)
 	}
@@ -1659,6 +1653,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		LoginSocket:      p.Opts.loginSocket,
 		ChessboardSocket: p.Opts.chessboardSocket,
 		NewsDigestSocket: p.Opts.newsDigestSocket,
+		ResourcesSocket:  p.Opts.resourcesSocket,
 		Surfaces:         p.Surfaces,
 		Checkout:         paths.Checkout,
 		WorkConfigRoot:   p.Opts.multiRepoConfigDir,
@@ -2054,20 +2049,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the held-prompt ingress: %w", err)
 	}
 
-	// THE LANDED-WORKTREE REAPER reads the registry and the fleet's live set
-	// and takes no lock any interactive path takes: it is background work.
-	reaper, err := buildWorktreeReaper(git, p.DB, fleet.Workspaces, paths.RunDir, log)
-	if err != nil {
-		return nil, err
-	}
-
-	// THE STORAGE SWEEP deletes the shim state, cache entries and logs nothing
-	// will read again; it reads the registry and is background work too.
-	storageSweep, err := buildStorageSweep(p.DB, p.Surfaces, p.Layout, paths.RunDir, os.Getenv, log)
-	if err != nil {
-		return nil, err
-	}
-
 	// THE REPOSITORY DIVERGENCE MEASURER fetches each registered repository's
 	// primary-branch upstream once now and every minute after, and hands each
 	// ahead/behind count to the roster, which draws it as the repository
@@ -2166,11 +2147,11 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the editor instance tracker: %w", err)
 	}
 
-	// THE RAIL'S MEMORY POPUPS (owner request, 2026-10-29): the collector's
-	// latest sample, the page process's stalls and the residency Emacs
-	// reports, resolved per hover (internal/memorypopup).
+	// THE RAIL'S MEMORY POPUPS (owner request, 2026-10-29): the Resource
+	// Manager's latest process sample, the page process's stalls and the
+	// residency Emacs reports, resolved per hover (internal/memorypopup).
 	memoryPopups, err := memorypopup.New(memorypopup.Deps{
-		Processes:   p.Metrics,
+		Processes:   p.Resources.Processes(),
 		Stalls:      stallBeat,
 		StallWindow: stallbeat.Window,
 		Running: func(ws ids.WorkspaceID) bool {
@@ -2194,8 +2175,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "shim_log_roll", Run: func(ctx context.Context) error {
 			return runShimLogRolls(ctx, p.Surfaces.ShimRollRequests(), p.DB, rolloutController)
 		}},
-		{Name: "worktree_reaper", Run: reaper.Run},
-		{Name: "storage_sweep", Run: storageSweep.Run},
 		{Name: "repo_divergence", Run: divergence.Run},
 		{Name: "selection_follow", Run: selectionFollower.Run},
 		{Name: "lock_watchdog", Run: stalls.Run},
@@ -2215,16 +2194,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "network_watch", Run: networkWatch.Run},
 		{Name: "network_changed", Run: func(ctx context.Context) error {
 			netwatch.Follow(ctx, networkWatch.Changed, fleet.NetworkChanged)
-			return nil
-		}},
-		// THE MEMORY POPUPS' SAMPLE: at once, then every minute, so the
-		// version's hover is measured from just after startup whether or not
-		// the metrics store has scraped this daemon yet.
-		{Name: "process_sample", Run: func(ctx context.Context) error {
-			return p.Metrics.SampleProcesses(ctx, clock.System{})
-		}},
-		{Name: "web_footprint", Run: func(ctx context.Context) error {
-			footprints.Run(ctx)
 			return nil
 		}},
 		{Name: "branch_commits", Run: commitRecounter.Run},
@@ -2326,8 +2295,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			BackloggedKeepalives: cacheKeeper,
 			KeepLives:            cacheKeeper,
 			NewsDigest:           digest,
-			Storage:              storageSweep,
-			Worktrees:            reaper,
+			Resources:            p.Resources,
+			ResourcesHost:        resourcesclient.Host{Self: os.Getpid(), Emacs: p.Metrics},
 			ClassifierPrompt:     classifierPrompt,
 			EditorInstances:      editors,
 			Opens:                opens,

@@ -1,18 +1,21 @@
-// Package procmetrics is the daemon's PROCESS COLLECTOR
-// (docs/PLAN-runtime-metrics.md): CPU, memory, disk, energy, threads and
-// descriptors for every process agent-repl runs, and the host's own CPU,
-// memory, disk and power, read from the kernel at scrape time.
+// Package procmetrics is the Resource Manager's PROCESS COLLECTOR
+// (docs/PLAN-runtime-metrics.md; docs/protobuf-design/resource-manager.md):
+// CPU, memory, disk, energy, threads and descriptors for every process
+// agent-repl runs, and the host's own CPU, memory, disk and power, read from
+// the kernel at scrape time.
 //
-// It runs only inside the /metrics handler, on the scrape's goroutine, and
-// reads nothing but the kernel: no daemon lock, no state client, no
-// subprocess. A slow kernel read therefore never stalls a prompt or a
-// switch, and the daemon's own request handling never waits on it.
+// It runs in the Resource Manager service (daemon/cmd/agent-repl-resources),
+// never in the daemon, and reads the kernel and, once per sample, the two pids
+// only the daemon knows (Host). A slow kernel read therefore never stalls a
+// prompt or a switch, and a daemon deploy never cuts its counters.
 //
 // WHAT IS AGENT-REPL'S is decided from the kernel's own records, so a shim
 // adopted from a previous daemon or a process a successor inherited is
 // counted exactly like one this daemon spawned:
-//   - the daemon is this process;
-//   - Emacs is the process whose WatchDaemon stream stands (EmacsProcess);
+//   - the Resource Manager is this process, and the daemon the pid the daemon
+//     states (DaemonPeer);
+//   - Emacs is the process whose WatchDaemon stream stands, which the daemon
+//     states too;
 //   - the WebKit processes are the ones macOS holds Emacs responsible for,
 //     or on Linux WebKitGTK's processes descending from Emacs (Platform);
 //   - the store and the sidecar are the processes named for their binaries
@@ -20,7 +23,8 @@
 //   - a shim is a node process whose argv listens on
 //     a shim socket, and the socket's name is its workspace;
 //   - a shim's descendants are its tools (the vendor CLI, shim-lock, every
-//     command the agent runs), the daemon's other descendants are its tools.
+//     command the agent runs), the daemon's other descendants are its tools,
+//     and the Resource Manager's are its own.
 package procmetrics
 
 import (

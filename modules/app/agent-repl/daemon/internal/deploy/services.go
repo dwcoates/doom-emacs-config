@@ -38,6 +38,8 @@ const (
 	ChessboardLabel = "com.agentrepl.chessboard"
 	// NewsDigestLabel is the news digest service.
 	NewsDigestLabel = "com.agentrepl.news-digest"
+	// ResourcesLabel is the Resource Manager service.
+	ResourcesLabel = "com.agentrepl.resources"
 	// LauncherLabel is the launcher's launchd agent.
 	LauncherLabel = "app.zettel.launcher"
 	// RetiredNotifierLabel is the launch agent the launcher replaced. Both
@@ -48,10 +50,11 @@ const (
 )
 
 // Standalone is a service no other service's restart moves, and that moves
-// none: zettel, the test service, the persistent-wifi service, the Watcher service, the chess
-// board service and the news digest service. Every one is built, installed, judged,
-// restarted, rolled back and kept current at boot by the same code, from its
-// entry in Standalones.
+// none: zettel, the test service, the persistent-wifi service, the Watcher
+// service, the login service, the chess board service, the news digest service
+// and the Resource Manager. Every one is built, installed, judged, restarted,
+// rolled back and kept current at boot by the same code, from its entry in
+// Standalones.
 type Standalone struct {
 	// Component names it in a deploy's outcomes.
 	Component Component
@@ -93,10 +96,13 @@ var (
 	NewsDigest = Standalone{Component: ComponentNewsDigest, Label: NewsDigestLabel, Service: buildreport.ServiceNewsDigest,
 		Progress: deployprogress.NewsDigest, Short: "news digest service", Display: "the news digest service",
 		Held: true, Timing: restarttiming.NewsDigest}
+	Resources = Standalone{Component: ComponentResources, Label: ResourcesLabel, Service: buildreport.ServiceResources,
+		Progress: deployprogress.Resources, Short: "Resource Manager", Display: "the Resource Manager",
+		Held: true, Timing: restarttiming.Resources}
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
-var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login, Chessboard, NewsDigest}
+var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login, Chessboard, NewsDigest, Resources}
 
 // restartWith is S's restart through services, in the one shape a deploy's
 // restartOnto and its rollbackRestart take.
@@ -571,7 +577,8 @@ func (r *Restarter) ensureStandaloneInstalled(ctx context.Context, s Standalone,
 
 // ensureStandaloneHolder ensures the socket holder of standalone service S,
 // when S is Held, before anything starts S: its definition takes its socket
-// from the holder: the persistent-wifi, Watcher, login and news digest services.
+// from the holder, S's own (Holders): the persistent-wifi, Watcher, login and
+// news digest services and the Resource Manager.
 func (r *Restarter) ensureStandaloneHolder(ctx context.Context, s Standalone, fields dlog.Context) error {
 	if !s.Held {
 		return nil

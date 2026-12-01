@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"agent-repld/internal/gitclient"
-	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsrecord"
 )
 
 // activity is a worktree's most recent sign of life and where it was read.
@@ -46,7 +46,7 @@ var adminFiles = []struct {
 //
 // Files in the TREE itself are not read: a tree only qualifies when it is
 // clean, and a clean tree's content is what its HEAD records.
-func lastActivity(ctx context.Context, git Git, repoDir, admin string, wt gitclient.Worktree, record *wsm.Workspace) (activity, error) {
+func lastActivity(ctx context.Context, git Git, repoDir, admin string, wt gitclient.Worktree, record *wsrecord.Workspace) (activity, error) {
 	var newest activity
 	consider := func(at time.Time, signal string) {
 		if at.After(newest.At) {
