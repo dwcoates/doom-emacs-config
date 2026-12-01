@@ -650,7 +650,7 @@ type Verbs interface {
 	// answering the summary the workspace now has.
 	SetSummary(ctx context.Context, ws ids.WorkspaceID, summary wsm.WorkspaceSummary) (wsm.WorkspaceSummary, error)
 	// SetActivity records the one sentence saying what the workspace's last
-	// turn did and draws it in its parent's footer
+	// turn did, which its status reads answer
 	// (agentrepl.v1.SetWorkspaceActivity), answering the activity the
 	// workspace now has.
 	SetActivity(ctx context.Context, ws ids.WorkspaceID, activity string) (string, error)
@@ -1134,8 +1134,7 @@ type Summaries interface {
 	Restore(ctx context.Context, ws ids.WorkspaceID) error
 	// Set records the summary the workspace's agent set and draws it.
 	Set(ctx context.Context, ws ids.WorkspaceID, summary wsm.WorkspaceSummary) error
-	// SetActivity records the activity the workspace's agent set and draws
-	// it.
+	// SetActivity records the activity the workspace's agent set.
 	SetActivity(ctx context.Context, ws ids.WorkspaceID, activity string) error
 	// OwedNote answers the note a prompt closes with while the workspace has
 	// no summary, and false while one stands.

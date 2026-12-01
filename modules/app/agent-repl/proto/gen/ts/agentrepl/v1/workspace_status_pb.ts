@@ -170,8 +170,8 @@ export type WorkspaceStatus = Message<"agentrepl.v1.WorkspaceStatus"> & {
 
   /**
    * The one short sentence the workspace's agent set to say what its last
-   * turn did (SetWorkspaceActivity), drawn on its row in its parent's footer.
-   * The agent's own words about a finished turn, never the session's state
+   * turn did (SetWorkspaceActivity). Status reads are where it is read: no
+   * view draws it. The agent's own words about a finished turn, never the session's state
    * (`standing`'s activity arm). UNSET while none stands: a new workspace, or
    * one whose /clear dropped it.
    *

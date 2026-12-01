@@ -195,23 +195,3 @@ func TestAChildRowCarriesItsSessionFigures(t *testing.T) {
 		})
 	}
 }
-
-func TestAChildRowDrawsItsActivityOnlyWhenSet(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	busy := openChild("a", false)
-	busy.Activity = "Fixed the footer."
-
-	// Act
-	h.r.SetOpenChildren(testWS, []OpenChild{busy, openChild("b", false)})
-
-	// Assert
-	rows := h.view(t).GetExpanded().GetChildren().GetRows()
-	if len(rows) != 2 || rows[0].GetActivity().GetText() != "Fixed the footer." {
-		t.Fatalf("rows = %v, want the first row carrying its activity", rows)
-	}
-	if rows[1].Activity != nil {
-		t.Fatalf("row without an activity drew %v, want none", rows[1].GetActivity())
-	}
-}

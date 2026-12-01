@@ -1372,11 +1372,11 @@ func workspaceSummary(c *cliCall, args []string) int {
 }
 
 // workspaceActivity sets the one short sentence saying what a workspace's
-// last turn did, which its parent's footer draws on its child row
+// last turn did, which its status reads answer
 // (agentrepl.v1.SetWorkspaceActivity).
 func workspaceActivity(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
-	text := fs.String("text", "", "what the last turn did: one sentence of two to fifteen words; the parent's footer draws it on this workspace's row")
+	text := fs.String("text", "", "what the last turn did: one sentence of two to fifteen words; the workspace's status answers it")
 	named, ref, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
 	if !ok {
 		return exitFailure

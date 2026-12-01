@@ -895,8 +895,7 @@ type AgentReplClient interface {
 	// draws. See endpoint_set_workspace_summary.proto.
 	SetWorkspaceSummary(context.Context, *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error)
 	// Set the one short sentence saying what a workspace's last turn did, which
-	// its parent's footer draws on the workspace's child row. See
-	// endpoint_set_workspace_activity.proto.
+	// its status reads answer. See endpoint_set_workspace_activity.proto.
 	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.
@@ -3717,8 +3716,7 @@ type AgentReplHandler interface {
 	// draws. See endpoint_set_workspace_summary.proto.
 	SetWorkspaceSummary(context.Context, *connect.Request[v1.SetWorkspaceSummaryRequest]) (*connect.Response[v1.SetWorkspaceSummaryResponse], error)
 	// Set the one short sentence saying what a workspace's last turn did, which
-	// its parent's footer draws on the workspace's child row. See
-	// endpoint_set_workspace_activity.proto.
+	// its status reads answer. See endpoint_set_workspace_activity.proto.
 	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.

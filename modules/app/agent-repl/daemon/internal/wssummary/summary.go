@@ -3,9 +3,9 @@
 // from it that a workspace's own agent sets to state its task
 // (agentrepl.v1.SetWorkspaceSummary). It keeps the workspace's ACTIVITY too:
 // the summary at turn resolution, the one short sentence the agent sets to
-// say what its last turn did (agentrepl.v1.SetWorkspaceActivity), which its
-// parent's footer draws (activity.go). Both ride one lifecycle: drawn again
-// at registration, dropped at a /clear.
+// say what its last turn did (agentrepl.v1.SetWorkspaceActivity), which no
+// view draws and its status reads answer (activity.go). Both are dropped at a
+// /clear.
 //
 // THE AGENT OWNS THE SUMMARY; THE DAEMON DISTILLS NOTHING. The keeper stores
 // what the agent set, installs it in the topbar, draws it again at every
@@ -55,11 +55,10 @@ const (
 	opReset   = "daemon.wssummary.context_reset"
 	opOwed    = "daemon.wssummary.owed"
 	opTitle   = "daemon.wssummary.vendor_title"
-	// opActivity is SetActivity's operation, and opRestoreActivity and
-	// opResetActivity the activity's branches of Restore and OnContextReset.
-	opActivity        = "daemon.wssummary.set_activity"
-	opRestoreActivity = "daemon.wssummary.restore_activity"
-	opResetActivity   = "daemon.wssummary.context_reset_activity"
+	// opActivity is SetActivity's operation, and opResetActivity the
+	// activity's branch of OnContextReset.
+	opActivity      = "daemon.wssummary.set_activity"
+	opResetActivity = "daemon.wssummary.context_reset_activity"
 )
 
 // clauseMarks are the marks a summary never carries: each joins what would
@@ -111,9 +110,6 @@ type Store interface {
 	// DropWorkspaceActivity deletes the activity, reporting whether one
 	// stood.
 	DropWorkspaceActivity(ctx context.Context, ws ids.WorkspaceID) (bool, error)
-	// WorkspaceActivityOf loads the activity; the bool is false when none
-	// stands.
-	WorkspaceActivityOf(ctx context.Context, ws ids.WorkspaceID) (string, bool, error)
 }
 
 // Topbar installs the summary the title line draws.
@@ -128,8 +124,6 @@ type Deps struct {
 	Store Store
 	// Topbar draws them.
 	Topbar Topbar
-	// Activities draws each workspace's activity.
-	Activities Activities
 	// PromptsDir is where BriefOwed is read from AT USE TIME, so an edit
 	// takes effect without a daemon bounce.
 	PromptsDir string
@@ -145,22 +139,18 @@ type Keeper struct {
 // New builds a keeper. It panics on a missing collaborator, because a
 // half-wired keeper is a boot defect, not a runtime condition.
 func New(deps Deps) *Keeper {
-	if deps.Store == nil || deps.Topbar == nil || deps.Activities == nil || deps.Log == nil || deps.PromptsDir == "" {
-		panic("wssummary: New requires Store, Topbar, Activities, PromptsDir and Log")
+	if deps.Store == nil || deps.Topbar == nil || deps.Log == nil || deps.PromptsDir == "" {
+		panic("wssummary: New requires Store, Topbar, PromptsDir and Log")
 	}
 	return &Keeper{deps: deps}
 }
 
-// Restore installs the workspace's stored summary into the topbar and its
-// stored activity into its parent's footer. The daemon calls it at the
-// workspace's registration, so a restart draws both at once, however long
+// Restore installs the workspace's stored summary into the topbar. The daemon
+// calls it at the workspace's registration, so a restart draws it at once, however long
 // the session stays down. A summary with no long summary is installed too:
 // its short summary is still the title, and the workspace owes the whole
 // summary at its next prompt. A failed read is recorded and returned.
 func (k *Keeper) Restore(ctx context.Context, ws ids.WorkspaceID) error {
-	if err := k.restoreActivity(ctx, ws); err != nil {
-		return err
-	}
 	fields := dlog.Context{"workspace": string(ws)}
 	summary, found, err := k.deps.Store.WorkspaceSummaryOf(ctx, ws)
 	if err != nil {

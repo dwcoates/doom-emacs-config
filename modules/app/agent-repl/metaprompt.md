@@ -346,7 +346,8 @@
 ### Before ending a turn whose response is a tree, the workspace sets its activity
 
 - The workspace's activity is its summary at turn resolution: one short sentence saying what the turn just finished did.
-  - Its parent's expanded footer draws it on the workspace's child row, so the parent sees what each open child just did without opening it.
+  - No view draws it: the parent's expanded footer shows each child row's name and short summary only (owner ruling, 2026-12-01).
+  - It is read through the workspace's status (`agent-repld workspace status`, its `turnActivity`), so a parent sees what each child's last turn did without opening it.
   - It is the agent's own words, never derived by the daemon, and it stands until the next one replaces it.
 - Before ending every turn whose response is a TLDR tree, the workspace sets its activity, without asking.
   - It is set as the turn's last tool call, once the turn's work is done, so it describes the whole turn.

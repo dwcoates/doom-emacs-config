@@ -418,8 +418,7 @@ service AgentRepl {
   // draws. See endpoint_set_workspace_summary.proto.
   rpc SetWorkspaceSummary(SetWorkspaceSummaryRequest) returns (SetWorkspaceSummaryResponse);
   // Set the one short sentence saying what a workspace's last turn did, which
-  // its parent's footer draws on the workspace's child row. See
-  // endpoint_set_workspace_activity.proto.
+  // its status reads answer. See endpoint_set_workspace_activity.proto.
   rpc SetWorkspaceActivity(SetWorkspaceActivityRequest) returns (SetWorkspaceActivityResponse);
 
 

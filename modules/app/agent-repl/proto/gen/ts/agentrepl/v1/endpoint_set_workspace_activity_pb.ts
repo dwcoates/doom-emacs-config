@@ -9,10 +9,11 @@
 // response is a full tree, and never for a short plain-prose reply, so the
 // activity always names the last turn that did substantial work.
 //
-// WHERE IT IS DRAWN. A child's activity is drawn on its row in its parent's
-// expanded footer children panel (frontend.v1.FooterChildRowActivity), so a
-// parent reads what each open child just did without opening it. Every status
-// read answers it (WorkspaceStatus.turn_activity).
+// WHERE IT IS READ. Nothing draws it (owner ruling, 2026-12-01: the parent's
+// expanded footer children panel no longer does, so a child row shows only its
+// name and short summary). Every status read answers it
+// (WorkspaceStatus.turn_activity), so a parent coordinating its children reads
+// what each one's last turn did through `agent-repld workspace status`.
 //
 // NOT THE SESSION'S STATE. What a session is doing right now (idle, a turn
 // running, waiting on the user) is the daemon's own reading
@@ -101,14 +102,14 @@ export const SetWorkspaceActivityResponseSchema: GenMessage<SetWorkspaceActivity
   messageDesc(file_agentrepl_v1_endpoint_set_workspace_activity, 1);
 
 /**
- * Recorded, and the workspace's parent's footer republished with it. Setting
+ * Recorded, and answered by the workspace's status reads from now on. Setting
  * the activity the workspace already has is no change and succeeds.
  *
  * @generated from message agentrepl.v1.SetWorkspaceActivitySuccess
  */
 export type SetWorkspaceActivitySuccess = Message<"agentrepl.v1.SetWorkspaceActivitySuccess"> & {
   /**
-   * The activity the workspace now has, exactly as its parent's footer draws
+   * The activity the workspace now has, exactly as its status reads answer
    * it.
    *
    * @generated from field: string activity = 1;
@@ -266,7 +267,7 @@ export const SetWorkspaceActivityNotYetAdoptedSchema: GenMessage<SetWorkspaceAct
   messageDesc(file_agentrepl_v1_endpoint_set_workspace_activity, 7);
 
 /**
- * The activity is not one the footer's child row draws.
+ * The activity is not one short sentence.
  *
  * @generated from message agentrepl.v1.SetWorkspaceActivityInvalidActivity
  */
