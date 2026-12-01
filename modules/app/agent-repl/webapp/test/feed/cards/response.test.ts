@@ -1783,7 +1783,10 @@ describe("the one-line cap", () => {
     Object.defineProperty(scroll, "clientHeight", {
       configurable: true,
       get: () => {
-        if (cascadedValue(scroll, "max-height") === "50vh") return lines * LINE_PX;
+        // A collapsed ellipsis box lifts its max-height to the 50vh ceiling and is sized by
+        // its body's line clamp instead, so only an expanded box holds every line.
+        const lifted = cascadedValue(scroll, "max-height") === "50vh";
+        if (lifted && scroll.classList.contains("expanded")) return lines * LINE_PX;
         return Math.min(lines, resolvedNumber(cascadedValue(scroll, "--bubble-cap-lines"))) * LINE_PX;
       },
     });
