@@ -272,7 +272,7 @@ func (v *verbs) answerColdGate(ctx context.Context, ws ids.WorkspaceID, answer *
 	// A STANDING DEPLOY CHECK STAYS WHERE IT IS: it runs and is kept warm
 	// backlogged or not (wsm.Workspace.Runs), so the backlogged intake is never shown.
 	if record.InBacklog() && !record.IsMediator() {
-		if err := v.recordBacklogged(ctx, log, ws, false); err != nil {
+		if _, err := v.recordBacklogged(ctx, log, ws, false); err != nil {
 			// recordBacklogged recorded the failure at ERROR as its owner.
 			v.reraiseRefusedColdGate(log, ws, served.VendorSessionID, choice, logsite.Msg("the workspace could not be shown; the answer is refused"), err)
 			return fmt.Errorf("show the workspace whose cold gate was answered, %q: %w", ws, err)

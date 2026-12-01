@@ -1507,6 +1507,9 @@ func (d *fakeDB) HideFamily(_ context.Context, root ids.WorkspaceID, at time.Tim
 	if d.familyBackloggedErr != nil {
 		return nil, d.familyBackloggedErr
 	}
+	if d.setBackloggedErr != nil {
+		return nil, d.setBackloggedErr
+	}
 	if _, ok := d.workspaces[root]; !ok {
 		return nil, wsm.ErrNotFound
 	}
@@ -1536,6 +1539,9 @@ func (d *fakeDB) HideFamily(_ context.Context, root ids.WorkspaceID, at time.Tim
 func (d *fakeDB) ShowFamily(_ context.Context, root ids.WorkspaceID) ([]ids.WorkspaceID, error) {
 	if d.familyBackloggedErr != nil {
 		return nil, d.familyBackloggedErr
+	}
+	if d.setBackloggedErr != nil {
+		return nil, d.setBackloggedErr
 	}
 	ws, ok := d.workspaces[root]
 	if !ok {

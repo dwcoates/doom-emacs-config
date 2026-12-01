@@ -342,8 +342,8 @@ sentence the shim and the daemon word it with."
   (if (string-empty-p stderr) "" (format " (%s)" stderr)))
 
 ;; A FAMILY STAYS IN ONE LIST OF THE ROSTER (agentrepl.v1 family.proto): a
-;; workspace with open children is not closed, killed, nuked, backlogged or
-;; merged closed, and no open child is made, re-opened or shown under a parent
+;; workspace with open children is not closed, killed, nuked or merged closed
+;; (a close or kill offers to take the children too; a backlog hides them), and no open child is made, re-opened or shown under a parent
 ;; that is backlogged, closed or closing.  Both refusals are ANSWERS, not faults,
 ;; and every verb that can meet one words it here, naming the workspaces in
 ;; the way, as the sidebar words it (webapp `rpc/family-refusal.ts').
@@ -616,8 +616,41 @@ obvious answer is the repo the user is already working in."
 
 ;;;; ---- The workspace verbs ----------------------------------------------
 
-(defun agent-repl-verb-close (ws)
+(defun agent-repl-verbs--offer-family-cascade (ws op fields cascade verb resend)
+  "Offer to carry OP through WS's open family, answering whether it was offered.
+FIELDS are a `WorkspaceHasOpenChildren' refusal's: the children and the
+workspaces landing into WS.  Unless CASCADE already says yes, the user is
+asked y or n.  On yes every one of them is taken through VERB (called with
+the member's directory, CASCADE t and a continuation), one after another,
+the last listed first so a child goes before its parent, and RESEND then
+asks for WS's own OP again.  On no nothing is sent."
+  (let* ((open (reverse (append (plist-get fields :children) (plist-get fields :landing-into))))
+         (names (mapconcat #'agent-repl-verbs--ref-label open ", ")))
+    (cond
+     ((not (or cascade
+               (y-or-n-p (format "%s has %d open child workspace(s) (%s).  %s them too? "
+                                 (agent-repl-verbs--ref-label (plist-get fields :parent))
+                                 (length open) names (capitalize op)))))
+      (agent-repl--info ws "elisp.verbs.{op}-family-declined ws={ws} children={children}"
+                        :op op :ws ws :children names)
+      (message "agent-repl: %s of %s cancelled; its children stay open" op
+               (agent-repl-verbs--ref-label (plist-get fields :parent))))
+     (t
+      (agent-repl--info ws "elisp.verbs.{op}-family-cascade ws={ws} children={children}"
+                        :op op :ws ws :children names)
+      (letrec ((next (lambda (rest)
+                       (if rest
+                           (funcall verb (plist-get (car rest) :dir) t
+                                    (lambda () (funcall next (cdr rest))))
+                         (funcall resend)))))
+        (funcall next open))))
+    t))
+
+(defun agent-repl-verb-close (ws &optional cascade done)
   "Close WS: a VIEW act.  The daemon-shim session is untouched.
+A workspace with open children offers to close them too (y or n) rather
+than refusing; CASCADE answers that offer in advance and DONE is called
+once WS is closed.
 A BLOCKED refusal draws NO dialog and leaves the tab in place.  The
 reasons are composed by the daemon onto the workspace footer, which is
 where the user reads them; the refusal also carries the daemon\='s own
@@ -628,7 +661,9 @@ front of it can still say why."
      #'agent-repl-rpc-close-workspace (agent-repl-verbs--conn ws)
      (list :workspace ref :requester (list :arm :user))
      :ws ws :op "close"
-     :on-success (lambda (_) (agent-repl-verbs--teardown-tab ws "close"))
+     :on-success (lambda (_)
+                   (agent-repl-verbs--teardown-tab ws "close")
+                   (when done (funcall done)))
      :on-error
      (lambda (value)
        ;; `blocked' is the ONE arm this verb draws itself, because its
@@ -637,7 +672,12 @@ front of it can still say why."
        ;; other arm is not claimed, and falls through to the generic
        ;; refusal handling.
        (let ((refusal (agent-repl-verbs--refusal-arm value)))
-         (when (eq (plist-get refusal :arm) :blocked)
+         (cond
+          ((eq (plist-get refusal :arm) :has-open-children)
+           (agent-repl-verbs--offer-family-cascade
+            ws "close" (plist-get refusal :value) cascade #'agent-repl-verb-close
+            (lambda () (agent-repl-verb-close ws cascade done))))
+          ((eq (plist-get refusal :arm) :blocked)
            (let* ((blocked (plist-get refusal :value))
                   (summary (plist-get blocked :summary)))
              (agent-repl--info
@@ -651,7 +691,7 @@ front of it can still say why."
                       (if (and (stringp summary) (not (string-empty-p summary)))
                           summary
                         "see the workspace footer")))
-           t))))))
+           t)))))))
 
 (defconst agent-repl-verbs--teardown-scope
   '(:agent-repl-central "a teardown's end arrives after its workspace's tab is gone")
@@ -659,7 +699,7 @@ front of it can still say why."
 The tab, and with it the workspace's own log routing, is gone by the time
 the daemon pushes the end, so the end is recorded centrally.")
 
-(cl-defun agent-repl-verbs--send-teardown (ws op rpc &key on-error)
+(cl-defun agent-repl-verbs--send-teardown (ws op rpc &key on-error done)
   "Send the teardown verb OP (\"kill\" or \"nuke\") for WS through RPC.
 THE TAB CLOSES ON THE DAEMON\='S ACK, NOT ON THE TEARDOWN\='S END (owner
 ruling, 2026-09-29).  The request carries a minted op id, so the daemon
@@ -693,8 +733,12 @@ progress push forgets it."
      op-id rpc (agent-repl-verbs--conn ws)
      (list :workspace ref :op-id op-id)
      :ws ws :op op
-     :on-accepted (lambda (_) (agent-repl-verbs--teardown-tab ws op))
-     :on-success (lambda (_) (agent-repl-verbs--teardown-tab ws op))
+     :on-accepted (lambda (_)
+                    (agent-repl-verbs--teardown-tab ws op)
+                    (when done (funcall done)))
+     :on-success (lambda (_)
+                   (agent-repl-verbs--teardown-tab ws op)
+                   (when done (funcall done)))
      :on-error on-error)))
 
 (defun agent-repl-verbs--teardown-failure-sentence (arm value)
@@ -711,10 +755,22 @@ worded as the refusal dispatcher words one."
                (agent-repl-verbs--refusal-fields refusal))))
     (_ (format "%S %S" arm value))))
 
-(defun agent-repl-verb-kill (ws)
+(defun agent-repl-verb-kill (ws &optional cascade done)
   "Kill WS's session by force.  The worktree and branch survive.
-The tab closes on the daemon\='s ack (`agent-repl-verbs--send-teardown')."
-  (agent-repl-verbs--send-teardown ws "kill" #'agent-repl-rpc-kill-workspace))
+The tab closes on the daemon\='s ack (`agent-repl-verbs--send-teardown').
+A workspace with open children offers to kill them too (y or n) rather
+than refusing; CASCADE answers that offer in advance and DONE is called
+once WS is killed."
+  (agent-repl-verbs--send-teardown
+   ws "kill" #'agent-repl-rpc-kill-workspace
+   :done done
+   :on-error
+   (lambda (value)
+     (let ((refusal (agent-repl-verbs--refusal-arm value)))
+       (when (eq (plist-get refusal :arm) :has-open-children)
+         (agent-repl-verbs--offer-family-cascade
+          ws "kill" (plist-get refusal :value) cascade #'agent-repl-verb-kill
+          (lambda () (agent-repl-verb-kill ws cascade done))))))))
 
 (defun agent-repl-verb-nuke (ws)
   "Destroy WS: its session, its worktree and its branch.  Unrecoverable.
