@@ -4,19 +4,19 @@ import (
 	"errors"
 	"testing"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 )
 
 func TestValidateUpdate(t *testing.T) {
 	tests := []struct {
 		name    string
-		req     *agentreplv1.UpdatePersistentWifiModeRequest
+		req     *persistentwifiv1.UpdatePersistentWifiModeRequest
 		wantErr error
 	}{
-		{"on is valid", &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_On{On: &agentreplv1.UpdatePersistentWifiModeOn{}}}, nil},
-		{"off is valid", &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_Off{Off: &agentreplv1.UpdatePersistentWifiModeOff{}}}, nil},
-		{"toggle is valid", &agentreplv1.UpdatePersistentWifiModeRequest{Action: &agentreplv1.UpdatePersistentWifiModeRequest_Toggle{Toggle: &agentreplv1.UpdatePersistentWifiModeToggle{}}}, nil},
-		{"no action is refused", &agentreplv1.UpdatePersistentWifiModeRequest{}, ErrNoAction},
+		{"on is valid", &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_On{On: &persistentwifiv1.UpdatePersistentWifiModeOn{}}}, nil},
+		{"off is valid", &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_Off{Off: &persistentwifiv1.UpdatePersistentWifiModeOff{}}}, nil},
+		{"toggle is valid", &persistentwifiv1.UpdatePersistentWifiModeRequest{Action: &persistentwifiv1.UpdatePersistentWifiModeRequest_Toggle{Toggle: &persistentwifiv1.UpdatePersistentWifiModeToggle{}}}, nil},
+		{"no action is refused", &persistentwifiv1.UpdatePersistentWifiModeRequest{}, ErrNoAction},
 		{"no request is refused", nil, ErrNoAction},
 	}
 	for _, tt := range tests {

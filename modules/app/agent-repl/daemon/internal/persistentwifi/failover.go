@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -459,7 +459,7 @@ func (c *Controller) recordStandingCause(standing *string, cause string, record 
 
 // failoverWants answers whether a standing is one the failover acts on: the
 // mode on and no network joined.
-func failoverWants(s *agentreplv1.PersistentWifiState) bool {
+func failoverWants(s *persistentwifiv1.PersistentWifiState) bool {
 	return s.GetOn() != nil && s.GetNotJoined() != nil
 }
 

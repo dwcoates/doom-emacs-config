@@ -5,7 +5,7 @@ syntax = "proto3";
 
 package persistentwifi.v1;
 
-import "agentrepl/v1/persistent_wifi.proto";
+import "persistentwifi/v1/standing.proto";
 
 option go_package = "agentrepl/proto/persistentwifi/v1;persistentwifiv1";
 
@@ -20,5 +20,5 @@ message WatchStandingResponse {
   // The lid-closed quiet state is `standing.quiet`: the daemon follows it to
   // stop and resume its own views, and a service that is not yet reading the
   // lid publishes a standing whose lid is unassigned, never a quiet one.
-  agentrepl.v1.PersistentWifiState standing = 1;
+  PersistentWifiState standing = 1;
 }

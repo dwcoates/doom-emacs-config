@@ -7,19 +7,19 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { UpdatePersistentWifiModeRequest, UpdatePersistentWifiModeResponse } from "../../agentrepl/v1/endpoint_update_persistent_wifi_mode_pb";
-import { file_agentrepl_v1_endpoint_update_persistent_wifi_mode } from "../../agentrepl/v1/endpoint_update_persistent_wifi_mode_pb";
+import type { UpdatePersistentWifiModeRequest, UpdatePersistentWifiModeResponse } from "./update_mode_messages_pb";
+import { file_persistentwifi_v1_update_mode_messages } from "./update_mode_messages_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file persistentwifi/v1/endpoint_update_mode.proto.
  */
 export const file_persistentwifi_v1_endpoint_update_mode: GenFile = /*@__PURE__*/
-  fileDesc("CixwZXJzaXN0ZW50d2lmaS92MS9lbmRwb2ludF91cGRhdGVfbW9kZS5wcm90bxIRcGVyc2lzdGVudHdpZmkudjEiUwoRVXBkYXRlTW9kZVJlcXVlc3QSPgoHcmVxdWVzdBgBIAEoCzItLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVSZXF1ZXN0IlYKElVwZGF0ZU1vZGVSZXNwb25zZRJACghyZXNwb25zZRgBIAEoCzIuLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVSZXNwb25zZUI0WjJhZ2VudHJlcGwvcHJvdG8vcGVyc2lzdGVudHdpZmkvdjE7cGVyc2lzdGVudHdpZml2MWIGcHJvdG8z", [file_agentrepl_v1_endpoint_update_persistent_wifi_mode]);
+  fileDesc("CixwZXJzaXN0ZW50d2lmaS92MS9lbmRwb2ludF91cGRhdGVfbW9kZS5wcm90bxIRcGVyc2lzdGVudHdpZmkudjEiWAoRVXBkYXRlTW9kZVJlcXVlc3QSQwoHcmVxdWVzdBgBIAEoCzIyLnBlcnNpc3RlbnR3aWZpLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVJlcXVlc3QiWwoSVXBkYXRlTW9kZVJlc3BvbnNlEkUKCHJlc3BvbnNlGAEgASgLMjMucGVyc2lzdGVudHdpZmkudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlUmVzcG9uc2VCNFoyYWdlbnRyZXBsL3Byb3RvL3BlcnNpc3RlbnR3aWZpL3YxO3BlcnNpc3RlbnR3aWZpdjFiBnByb3RvMw", [file_persistentwifi_v1_update_mode_messages]);
 
 /**
  * One persistent-wifi mode change, exactly as the daemon's
- * agentrepl.v1.UpdatePersistentWifiModeRequest carries it.
+ * UpdatePersistentWifiModeRequest carries it.
  *
  * @generated from message persistentwifi.v1.UpdateModeRequest
  */
@@ -28,7 +28,7 @@ export type UpdateModeRequest = Message<"persistentwifi.v1.UpdateModeRequest"> &
    * The validated request the daemon received from the topbar. The daemon
    * refuses an invalid one before it reaches the service.
    *
-   * @generated from field: agentrepl.v1.UpdatePersistentWifiModeRequest request = 1;
+   * @generated from field: persistentwifi.v1.UpdatePersistentWifiModeRequest request = 1;
    */
   request?: UpdatePersistentWifiModeRequest | undefined;
 };
@@ -42,16 +42,15 @@ export const UpdateModeRequestSchema: GenMessage<UpdateModeRequest> = /*@__PURE_
 
 /**
  * What the change left standing, or why it was refused, exactly as the
- * agentrepl.v1.UpdatePersistentWifiModeResponse the daemon answers.
+ * UpdatePersistentWifiModeResponse the daemon answers.
  *
  * @generated from message persistentwifi.v1.UpdateModeResponse
  */
 export type UpdateModeResponse = Message<"persistentwifi.v1.UpdateModeResponse"> & {
   /**
-   * The service's whole answer. The daemon returns it to the topbar
-   * unchanged, so no outcome is respelled between the two.
+   * The service's whole answer. The daemon translates it into the topbar's answer.
    *
-   * @generated from field: agentrepl.v1.UpdatePersistentWifiModeResponse response = 1;
+   * @generated from field: persistentwifi.v1.UpdatePersistentWifiModeResponse response = 1;
    */
   response?: UpdatePersistentWifiModeResponse | undefined;
 };

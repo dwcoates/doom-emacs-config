@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"agentrepl/logging/hostpower"
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 )
 
 // Runner runs one host tool and answers its combined output and exit code. An
@@ -111,7 +111,7 @@ func parseSummary(out string) link {
 
 // reading is one read of both facts, with why each one could not be read.
 type reading struct {
-	state *agentreplv1.PersistentWifiState
+	state *persistentwifiv1.PersistentWifiState
 	// device is the Wi-Fi interface; empty when there is none or it could not
 	// be found.
 	device string
@@ -131,7 +131,7 @@ type reading struct {
 // probe reads both facts. A fact that cannot be read is left unassigned and
 // its cause returned in the reading; the other fact is still read.
 func probe(ctx context.Context, r Runner, tools Tools) reading {
-	rd := reading{state: &agentreplv1.PersistentWifiState{}}
+	rd := reading{state: &persistentwifiv1.PersistentWifiState{}}
 
 	out, err := run(ctx, r, tools.Pmset, "-g")
 	rd.energy = hostpower.ParseEnergyMode(out)
@@ -140,9 +140,9 @@ func probe(ctx context.Context, r Runner, tools Tools) reading {
 	} else if on, ok := parseMode(out); !ok {
 		rd.modeErr = fmt.Errorf("%s -g printed no SleepDisabled line", tools.Pmset)
 	} else if on {
-		rd.state.Mode = &agentreplv1.PersistentWifiState_On{On: &agentreplv1.PersistentWifiModeOn{}}
+		rd.state.Mode = &persistentwifiv1.PersistentWifiState_On{On: &persistentwifiv1.PersistentWifiModeOn{}}
 	} else {
-		rd.state.Mode = &agentreplv1.PersistentWifiState_Off{Off: &agentreplv1.PersistentWifiModeOff{}}
+		rd.state.Mode = &persistentwifiv1.PersistentWifiState_Off{Off: &persistentwifiv1.PersistentWifiModeOff{}}
 	}
 
 	rd.device, rd.summary, rd.wifiErr = readLink(ctx, r, tools)
@@ -150,13 +150,13 @@ func probe(ctx context.Context, r Runner, tools Tools) reading {
 	switch {
 	case rd.wifiErr != nil:
 	case rd.link.joined:
-		joined := &agentreplv1.PersistentWifiJoined{}
+		joined := &persistentwifiv1.PersistentWifiJoined{}
 		if rd.link.name != "" {
 			joined.NetworkName = &rd.link.name
 		}
-		rd.state.Wifi = &agentreplv1.PersistentWifiState_Joined{Joined: joined}
+		rd.state.Wifi = &persistentwifiv1.PersistentWifiState_Joined{Joined: joined}
 	default:
-		rd.state.Wifi = &agentreplv1.PersistentWifiState_NotJoined{NotJoined: &agentreplv1.PersistentWifiNotJoined{}}
+		rd.state.Wifi = &persistentwifiv1.PersistentWifiState_NotJoined{NotJoined: &persistentwifiv1.PersistentWifiNotJoined{}}
 	}
 	return rd
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -34,7 +34,7 @@ const (
 )
 
 // modeOf reads the mode out of a standing.
-func modeOf(s *agentreplv1.PersistentWifiState) modeKnown {
+func modeOf(s *persistentwifiv1.PersistentWifiState) modeKnown {
 	switch {
 	case s.GetOn() != nil:
 		return modeIsOn
@@ -60,7 +60,7 @@ func modeName(m modeKnown) string {
 // wakes at the level it had. A failure is recorded at ERROR and answered as
 // the failed arm; the standing then says the display is awake, and the next
 // lid or mode change tries again. Caller holds mu.
-func (c *Controller) sleepDisplayLocked(ctx context.Context, trigger string) *agentreplv1.UpdatePersistentWifiModeDisplay {
+func (c *Controller) sleepDisplayLocked(ctx context.Context, trigger string) *persistentwifiv1.UpdatePersistentWifiModeDisplay {
 	if err := c.host.SleepDisplay(ctx); err != nil {
 		c.displayCause = err.Error()
 		c.log.Error(opDisplay, "the display could not be put to sleep for the closed lid; it stays awake", dlog.Context{
@@ -69,8 +69,8 @@ func (c *Controller) sleepDisplayLocked(ctx context.Context, trigger string) *ag
 	}
 	c.displayAsleep, c.displayCause = true, ""
 	c.log.Info(opDisplay, "the display was put to sleep for the closed lid", dlog.Context{"trigger": trigger})
-	return &agentreplv1.UpdatePersistentWifiModeDisplay{Outcome: &agentreplv1.UpdatePersistentWifiModeDisplay_Slept{
-		Slept: &agentreplv1.UpdatePersistentWifiModeDisplaySlept{},
+	return &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Slept{
+		Slept: &persistentwifiv1.UpdatePersistentWifiModeDisplaySlept{},
 	}}
 }
 
@@ -78,7 +78,7 @@ func (c *Controller) sleepDisplayLocked(ctx context.Context, trigger string) *ag
 // user activity (`caffeinate -u -t 1`). Opening the lid wakes it as well, so
 // this is what wakes it when the mode is turned off with the lid closed.
 // Caller holds mu.
-func (c *Controller) wakeDisplayLocked(ctx context.Context, trigger string) *agentreplv1.UpdatePersistentWifiModeDisplay {
+func (c *Controller) wakeDisplayLocked(ctx context.Context, trigger string) *persistentwifiv1.UpdatePersistentWifiModeDisplay {
 	if !c.displayAsleep {
 		c.displayCause = ""
 		return displayUnchanged()
@@ -91,8 +91,8 @@ func (c *Controller) wakeDisplayLocked(ctx context.Context, trigger string) *age
 	}
 	c.displayAsleep = false
 	c.log.Info(opDisplay, "the display was woken from the quiet state's sleep", dlog.Context{"trigger": trigger})
-	return &agentreplv1.UpdatePersistentWifiModeDisplay{Outcome: &agentreplv1.UpdatePersistentWifiModeDisplay_Woke{
-		Woke: &agentreplv1.UpdatePersistentWifiModeDisplayWoke{},
+	return &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Woke{
+		Woke: &persistentwifiv1.UpdatePersistentWifiModeDisplayWoke{},
 	}}
 }
 
@@ -127,15 +127,15 @@ func (c *Controller) restoreLegacyDimLocked(ctx context.Context) {
 	c.log.Info(opDisplay, "a lid dim an earlier build left in force was undone; the display sleeps for a closed lid from now on", fields)
 }
 
-func displayFailed(detail string) *agentreplv1.UpdatePersistentWifiModeDisplay {
-	return &agentreplv1.UpdatePersistentWifiModeDisplay{Outcome: &agentreplv1.UpdatePersistentWifiModeDisplay_Failed{
-		Failed: &agentreplv1.UpdatePersistentWifiModeDisplayFailed{Detail: detail},
+func displayFailed(detail string) *persistentwifiv1.UpdatePersistentWifiModeDisplay {
+	return &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Failed{
+		Failed: &persistentwifiv1.UpdatePersistentWifiModeDisplayFailed{Detail: detail},
 	}}
 }
 
-func displayUnchanged() *agentreplv1.UpdatePersistentWifiModeDisplay {
-	return &agentreplv1.UpdatePersistentWifiModeDisplay{Outcome: &agentreplv1.UpdatePersistentWifiModeDisplay_Unchanged{
-		Unchanged: &agentreplv1.UpdatePersistentWifiModeDisplayUnchanged{},
+func displayUnchanged() *persistentwifiv1.UpdatePersistentWifiModeDisplay {
+	return &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Unchanged{
+		Unchanged: &persistentwifiv1.UpdatePersistentWifiModeDisplayUnchanged{},
 	}}
 }
 

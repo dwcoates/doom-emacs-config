@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"agentrepl/logging/logsite"
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -47,7 +47,7 @@ type Deps struct {
 	Exists func(path string) bool
 	// OnChange is handed every standing that differs from the last one, after
 	// it is published. The topbar takes the standing through it. Optional.
-	OnChange func(*agentreplv1.PersistentWifiState)
+	OnChange func(*persistentwifiv1.PersistentWifiState)
 	// Log is the package's canonical logger. REQUIRED.
 	Log dlog.Logger
 	// Lid hears the built-in display's lid (WatchLid). REQUIRED.
@@ -81,7 +81,7 @@ type Controller struct {
 	clock       clock.Clock
 	network     func() <-chan struct{}
 	power       kernelevent.Source
-	onChange    func(*agentreplv1.PersistentWifiState)
+	onChange    func(*persistentwifiv1.PersistentWifiState)
 	log         dlog.Logger
 	lidWatch    LidWatcher
 	sourceWatch PowerSourceWatcher
@@ -89,11 +89,11 @@ type Controller struct {
 	freezer     AppFreezer
 	telemetry   QuietTelemetry
 	energyStore EnergyStore
-	topic       publish.Topic[*agentreplv1.PersistentWifiState]
+	topic       publish.Topic[*persistentwifiv1.PersistentWifiState]
 
 	mu sync.Mutex
 	// last is the standing last published; nil before the first read.
-	last *agentreplv1.PersistentWifiState
+	last *persistentwifiv1.PersistentWifiState
 	// wifiCause and modeCause are the last read failure recorded for each
 	// fact, so a failure that persists is recorded once rather than on every
 	// re-read.
@@ -189,7 +189,7 @@ func regularFile(path string) bool {
 }
 
 // Topic is the standing's publication: WatchDaemon's `persistent_wifi` push.
-func (c *Controller) Topic() *publish.Topic[*agentreplv1.PersistentWifiState] { return &c.topic }
+func (c *Controller) Topic() *publish.Topic[*persistentwifiv1.PersistentWifiState] { return &c.topic }
 
 // Refresh reads the standing once and publishes it. The composition root calls
 // it before anything is served, so no stream or topbar is ever drawn from a
@@ -271,7 +271,7 @@ func (c *Controller) readLocked(ctx context.Context) reading {
 
 // publishLocked stamps the lid facts the controller holds onto a standing
 // and publishes it when it differs from the last. Caller holds mu.
-func (c *Controller) publishLocked(state *agentreplv1.PersistentWifiState, fields dlog.Context) {
+func (c *Controller) publishLocked(state *persistentwifiv1.PersistentWifiState, fields dlog.Context) {
 	c.lid.stamp(state)
 	c.stampQuiet(state)
 	if c.last != nil && proto.Equal(c.last, state) {
@@ -297,7 +297,7 @@ func (c *Controller) republishLocked() {
 	if c.last == nil {
 		return
 	}
-	c.publishLocked(proto.Clone(c.last).(*agentreplv1.PersistentWifiState), dlog.Context{})
+	c.publishLocked(proto.Clone(c.last).(*persistentwifiv1.PersistentWifiState), dlog.Context{})
 }
 
 // recordCause logs a fact's read failing (ERROR, once per distinct cause) or
@@ -320,7 +320,7 @@ func (c *Controller) recordCause(fact, was string, err error) string {
 
 // Update runs one UpdatePersistentWifiMode action and answers the response.
 // It takes only a ValidUpdate, whose action is set by construction.
-func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1.UpdatePersistentWifiModeResponse {
+func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentwifiv1.UpdatePersistentWifiModeResponse {
 	req := valid.req
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -328,17 +328,17 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1
 	before := c.readLocked(ctx)
 	var on bool
 	switch req.GetAction().(type) {
-	case *agentreplv1.UpdatePersistentWifiModeRequest_On:
+	case *persistentwifiv1.UpdatePersistentWifiModeRequest_On:
 		on = true
-	case *agentreplv1.UpdatePersistentWifiModeRequest_Off:
+	case *persistentwifiv1.UpdatePersistentWifiModeRequest_Off:
 		on = false
-	case *agentreplv1.UpdatePersistentWifiModeRequest_Toggle:
+	case *persistentwifiv1.UpdatePersistentWifiModeRequest_Toggle:
 		if before.modeErr != nil {
 			c.log.Error(opUpdate, "a toggle could not read the mode it was to turn over; nothing was changed",
 				dlog.Context{"action": "toggle", "cause": before.modeErr.Error()})
-			return errorResponse(&agentreplv1.UpdatePersistentWifiModeError{
-				Cause: &agentreplv1.UpdatePersistentWifiModeError_ModeUnreadable{
-					ModeUnreadable: &agentreplv1.UpdatePersistentWifiModeModeUnreadable{Detail: before.modeErr.Error()},
+			return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
+				Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ModeUnreadable{
+					ModeUnreadable: &persistentwifiv1.UpdatePersistentWifiModeModeUnreadable{Detail: before.modeErr.Error()},
 				},
 			})
 		}
@@ -347,7 +347,7 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1
 		panic(fmt.Sprintf("persistentwifi: Update was handed an unvalidated action %T", req.GetAction()))
 	}
 
-	var hotspotOutcome *agentreplv1.UpdatePersistentWifiModeHotspot
+	var hotspotOutcome *persistentwifiv1.UpdatePersistentWifiModeHotspot
 	switch {
 	case c.cfg.Hotspot == "":
 		hotspotOutcome = c.noHotspotConfigured(on)
@@ -365,9 +365,9 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1
 		c.log.Error(opUpdate, "the power settings change was refused; the mode is as it was",
 			dlog.Context{"on": on, "hotspot_outcome": hotspotArm(hotspotOutcome), "cause": err.Error()})
 		c.readLocked(ctx)
-		return errorResponse(&agentreplv1.UpdatePersistentWifiModeError{
-			Cause: &agentreplv1.UpdatePersistentWifiModeError_PowerSettingsRefused{
-				PowerSettingsRefused: &agentreplv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: err.Error()},
+		return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
+			Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{
+				PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: err.Error()},
 			},
 		})
 	}
@@ -392,9 +392,9 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1
 		"energy_mode_outcome": energyModeArm(energy), "display_outcome": displayArm(display),
 		"wifi": wifiArm(after.state), "mode": modeArm(after.state),
 	})
-	return &agentreplv1.UpdatePersistentWifiModeResponse{
-		Result: &agentreplv1.UpdatePersistentWifiModeResponse_Success{
-			Success: &agentreplv1.UpdatePersistentWifiModeSuccess{
+	return &persistentwifiv1.UpdatePersistentWifiModeResponse{
+		Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Success{
+			Success: &persistentwifiv1.UpdatePersistentWifiModeSuccess{
 				State: after.state, Hotspot: hotspotOutcome, Display: display, EnergyMode: energy,
 			},
 		},
@@ -402,15 +402,15 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *agentreplv1
 }
 
 // errorResponse wraps an error arm.
-func errorResponse(e *agentreplv1.UpdatePersistentWifiModeError) *agentreplv1.UpdatePersistentWifiModeResponse {
-	return &agentreplv1.UpdatePersistentWifiModeResponse{
-		Result: &agentreplv1.UpdatePersistentWifiModeResponse_Error{Error: e},
+func errorResponse(e *persistentwifiv1.UpdatePersistentWifiModeError) *persistentwifiv1.UpdatePersistentWifiModeResponse {
+	return &persistentwifiv1.UpdatePersistentWifiModeResponse{
+		Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Error{Error: e},
 	}
 }
 
 // wifiArm, modeArm, hotspotArm, energyModeArm and displayArm name a oneof's set arm for a
 // record; "unknown" is an unassigned one.
-func wifiArm(s *agentreplv1.PersistentWifiState) string {
+func wifiArm(s *persistentwifiv1.PersistentWifiState) string {
 	switch {
 	case s.GetJoined() != nil:
 		return "joined"
@@ -420,7 +420,7 @@ func wifiArm(s *agentreplv1.PersistentWifiState) string {
 	return "unknown"
 }
 
-func modeArm(s *agentreplv1.PersistentWifiState) string {
+func modeArm(s *persistentwifiv1.PersistentWifiState) string {
 	switch {
 	case s.GetOn() != nil:
 		return "on"
@@ -430,11 +430,13 @@ func modeArm(s *agentreplv1.PersistentWifiState) string {
 	return "unknown"
 }
 
-func hotspotArm(h *agentreplv1.UpdatePersistentWifiModeHotspot) string { return outcomeArm(h) }
+func hotspotArm(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) string { return outcomeArm(h) }
 
-func energyModeArm(e *agentreplv1.UpdatePersistentWifiModeEnergyMode) string { return outcomeArm(e) }
+func energyModeArm(e *persistentwifiv1.UpdatePersistentWifiModeEnergyMode) string {
+	return outcomeArm(e)
+}
 
-func displayArm(d *agentreplv1.UpdatePersistentWifiModeDisplay) string { return outcomeArm(d) }
+func displayArm(d *persistentwifiv1.UpdatePersistentWifiModeDisplay) string { return outcomeArm(d) }
 
 // outcomeArm names the set arm of m's `outcome` oneof. Every step outcome the
 // controller builds sets one, so an unset or absent oneof is a bug in this

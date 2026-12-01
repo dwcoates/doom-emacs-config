@@ -418,11 +418,15 @@ quiet state, not the switch.
     watches (`agentrepl.v1.WatchDaemonResponse.persistent_wifi`), and
     passes both through to the service (`daemon/internal/wifirpc`).
   - New contract `persistentwifi.v1.PersistentWifi`
-    (`proto/src/persistentwifi/v1/`): `UpdateMode` carries the existing
-    `agentrepl.v1.UpdatePersistentWifiModeRequest` and
-    `UpdatePersistentWifiModeResponse` whole, and `WatchStanding` streams
-    `agentrepl.v1.PersistentWifiState` (the current standing first, then
-    every change). No message of the topbar's wire changed; one
+    (`proto/src/persistentwifi/v1/`): `UpdateMode` carries the service's own
+    `UpdatePersistentWifiModeRequest` and `UpdatePersistentWifiModeResponse`
+    (`update_mode_messages.proto`), and `WatchStanding` streams its own
+    `PersistentWifiState` (`standing.proto`; the current standing first, then
+    every change). The package imports no core proto package: the messages
+    are the topbar's respelled one to one with the same field numbers, and the
+    daemon translates between them (`daemon/internal/wifitranslate`), so a
+    change to a core proto never rebuilds or redeploys the service. No message
+    of the topbar's wire changed; one
     `DEPLOY_COMPONENT_PERSISTENT_WIFI` value and one footer
     `persistent_wifi` arm were added so the deploy's progress line names the
     service.
@@ -468,7 +472,7 @@ quiet state, not the switch.
     kept level and clears the row, with `restoreLegacyDimLocked`'s error
     records and tests unchanged.
   - A SERVICE THE DAEMON CANNOT REACH IS A STANDING, NEVER A STALE ONE. New
-    arm `agentrepl.v1.PersistentWifiState.service_unreachable` (field 11, a
+    arm `PersistentWifiState.service_unreachable` (in both packages) (field 11, a
     `detail` string), set only then, with every other field unset. The
     client publishes it from daemon start until the first connection serves
     and the moment a serving connection ends, before reopening; it carries no

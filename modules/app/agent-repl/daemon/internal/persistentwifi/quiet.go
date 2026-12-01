@@ -3,7 +3,7 @@ package persistentwifi
 import (
 	"context"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/appfreeze"
 	"agent-repld/internal/dlog"
@@ -67,8 +67,8 @@ func quietWanted(lid lidKind, mode modeKnown, standing bool) bool {
 // quietSteps are the outcomes of the quiet state's two steps an Update
 // reports.
 type quietSteps struct {
-	display *agentreplv1.UpdatePersistentWifiModeDisplay
-	energy  *agentreplv1.UpdatePersistentWifiModeEnergyMode
+	display *persistentwifiv1.UpdatePersistentWifiModeDisplay
+	energy  *persistentwifiv1.UpdatePersistentWifiModeEnergyMode
 }
 
 // holdQuietLocked holds the quiet state to quietWanted, entering or leaving
@@ -145,19 +145,19 @@ func (c *Controller) leaveQuietLocked(ctx context.Context, mode modeKnown, energ
 
 // stampQuiet sets the standing's quiet message from what the controller
 // holds. Caller holds mu.
-func (c *Controller) stampQuiet(state *agentreplv1.PersistentWifiState) {
+func (c *Controller) stampQuiet(state *persistentwifiv1.PersistentWifiState) {
 	state.Quiet = nil
 	if !c.quiet {
 		return
 	}
-	q := &agentreplv1.PersistentWifiQuiet{}
+	q := &persistentwifiv1.PersistentWifiQuiet{}
 	for _, f := range c.freezer.Frozen() {
-		q.FrozenApps = append(q.FrozenApps, &agentreplv1.PersistentWifiFrozenApp{Name: f.Name, Processes: uint32(f.Processes)})
+		q.FrozenApps = append(q.FrozenApps, &persistentwifiv1.PersistentWifiFrozenApp{Name: f.Name, Processes: uint32(f.Processes)})
 	}
 	if c.displayAsleep {
-		q.Display = &agentreplv1.PersistentWifiQuiet_DisplayAsleep{DisplayAsleep: &agentreplv1.PersistentWifiQuietDisplayAsleep{}}
+		q.Display = &persistentwifiv1.PersistentWifiQuiet_DisplayAsleep{DisplayAsleep: &persistentwifiv1.PersistentWifiQuietDisplayAsleep{}}
 	} else {
-		q.Display = &agentreplv1.PersistentWifiQuiet_DisplayAwake{DisplayAwake: &agentreplv1.PersistentWifiQuietDisplayAwake{Detail: c.displayCause}}
+		q.Display = &persistentwifiv1.PersistentWifiQuiet_DisplayAwake{DisplayAwake: &persistentwifiv1.PersistentWifiQuietDisplayAwake{Detail: c.displayCause}}
 	}
 	state.Quiet = q
 }

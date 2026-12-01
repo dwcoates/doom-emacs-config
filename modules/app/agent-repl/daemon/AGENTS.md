@@ -755,10 +755,19 @@ so it steers no later return to Emacs.
   a command of this module, so a daemon restart or deploy never stops the
   failover and a fault in the Wi-Fi code never takes the daemon down.
   `docs/protobuf-design/persistent-wifi.md`, section 15, is the record.
+- THE SERVICE KEEPS THE ISOLATION CONTRACT: `persistentwifi.v1` holds both
+  directions in its own messages (`UpdatePersistentWifiMode*`, `PersistentWifi*`,
+  respelled one to one) and imports no core proto package, so the Go closure of
+  `cmd/agent-repl-wifi` reaches none. The daemon translates `agentrepl.v1` to and
+  from them in `internal/wifitranslate` (a unit test per translation, and a
+  descriptor test that both packages keep one shape); `wifirpc` and
+  `persistentwifi` speak only `persistentwifi.v1`.
+  `TestNoServiceImportsACoreProtoPackage` (`reposcans/daemonrules`) refuses a core
+  proto package in the closure of every command under `cmd` but `agent-repld`.
 - THE DAEMON KEEPS THE API SURFACE AND ITS OWN REACTION. `UpdatePersistentWifiMode`
   is validated by `persistentwifi.ValidateUpdate` (the one validator, whose
   `ValidUpdate` is the only request `persistentwifi.Controller.Update` takes) and
-  passed through `wifirpc.Client.Update`; the standing the topbar and the Emacs
+  passed through `wifitranslate.Client.Update`; the standing the topbar and the Emacs
   streams show is the one `wifirpc.Client` follows (`persistentwifi.v1.WatchStanding`)
   on a socket a socket holder owns, so a connect queues until the service
   accepts. The standing watch dials only once the boot's standalone step, which

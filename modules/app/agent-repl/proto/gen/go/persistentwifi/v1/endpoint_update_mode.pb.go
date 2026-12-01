@@ -10,7 +10,6 @@
 package persistentwifiv1
 
 import (
-	v1 "agentrepl/proto/agentrepl/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -26,12 +25,12 @@ const (
 )
 
 // One persistent-wifi mode change, exactly as the daemon's
-// agentrepl.v1.UpdatePersistentWifiModeRequest carries it.
+// UpdatePersistentWifiModeRequest carries it.
 type UpdateModeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The validated request the daemon received from the topbar. The daemon
 	// refuses an invalid one before it reaches the service.
-	Request       *v1.UpdatePersistentWifiModeRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	Request       *UpdatePersistentWifiModeRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -66,7 +65,7 @@ func (*UpdateModeRequest) Descriptor() ([]byte, []int) {
 	return file_persistentwifi_v1_endpoint_update_mode_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *UpdateModeRequest) GetRequest() *v1.UpdatePersistentWifiModeRequest {
+func (x *UpdateModeRequest) GetRequest() *UpdatePersistentWifiModeRequest {
 	if x != nil {
 		return x.Request
 	}
@@ -74,12 +73,11 @@ func (x *UpdateModeRequest) GetRequest() *v1.UpdatePersistentWifiModeRequest {
 }
 
 // What the change left standing, or why it was refused, exactly as the
-// agentrepl.v1.UpdatePersistentWifiModeResponse the daemon answers.
+// UpdatePersistentWifiModeResponse the daemon answers.
 type UpdateModeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The service's whole answer. The daemon returns it to the topbar
-	// unchanged, so no outcome is respelled between the two.
-	Response      *v1.UpdatePersistentWifiModeResponse `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
+	// The service's whole answer. The daemon translates it into the topbar's answer.
+	Response      *UpdatePersistentWifiModeResponse `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -114,7 +112,7 @@ func (*UpdateModeResponse) Descriptor() ([]byte, []int) {
 	return file_persistentwifi_v1_endpoint_update_mode_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *UpdateModeResponse) GetResponse() *v1.UpdatePersistentWifiModeResponse {
+func (x *UpdateModeResponse) GetResponse() *UpdatePersistentWifiModeResponse {
 	if x != nil {
 		return x.Response
 	}
@@ -125,11 +123,11 @@ var File_persistentwifi_v1_endpoint_update_mode_proto protoreflect.FileDescripto
 
 const file_persistentwifi_v1_endpoint_update_mode_proto_rawDesc = "" +
 	"\n" +
-	",persistentwifi/v1/endpoint_update_mode.proto\x12\x11persistentwifi.v1\x1a7agentrepl/v1/endpoint_update_persistent_wifi_mode.proto\"\\\n" +
-	"\x11UpdateModeRequest\x12G\n" +
-	"\arequest\x18\x01 \x01(\v2-.agentrepl.v1.UpdatePersistentWifiModeRequestR\arequest\"`\n" +
-	"\x12UpdateModeResponse\x12J\n" +
-	"\bresponse\x18\x01 \x01(\v2..agentrepl.v1.UpdatePersistentWifiModeResponseR\bresponseB4Z2agentrepl/proto/persistentwifi/v1;persistentwifiv1b\x06proto3"
+	",persistentwifi/v1/endpoint_update_mode.proto\x12\x11persistentwifi.v1\x1a,persistentwifi/v1/update_mode_messages.proto\"a\n" +
+	"\x11UpdateModeRequest\x12L\n" +
+	"\arequest\x18\x01 \x01(\v22.persistentwifi.v1.UpdatePersistentWifiModeRequestR\arequest\"e\n" +
+	"\x12UpdateModeResponse\x12O\n" +
+	"\bresponse\x18\x01 \x01(\v23.persistentwifi.v1.UpdatePersistentWifiModeResponseR\bresponseB4Z2agentrepl/proto/persistentwifi/v1;persistentwifiv1b\x06proto3"
 
 var (
 	file_persistentwifi_v1_endpoint_update_mode_proto_rawDescOnce sync.Once
@@ -145,14 +143,14 @@ func file_persistentwifi_v1_endpoint_update_mode_proto_rawDescGZIP() []byte {
 
 var file_persistentwifi_v1_endpoint_update_mode_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_persistentwifi_v1_endpoint_update_mode_proto_goTypes = []any{
-	(*UpdateModeRequest)(nil),                   // 0: persistentwifi.v1.UpdateModeRequest
-	(*UpdateModeResponse)(nil),                  // 1: persistentwifi.v1.UpdateModeResponse
-	(*v1.UpdatePersistentWifiModeRequest)(nil),  // 2: agentrepl.v1.UpdatePersistentWifiModeRequest
-	(*v1.UpdatePersistentWifiModeResponse)(nil), // 3: agentrepl.v1.UpdatePersistentWifiModeResponse
+	(*UpdateModeRequest)(nil),                // 0: persistentwifi.v1.UpdateModeRequest
+	(*UpdateModeResponse)(nil),               // 1: persistentwifi.v1.UpdateModeResponse
+	(*UpdatePersistentWifiModeRequest)(nil),  // 2: persistentwifi.v1.UpdatePersistentWifiModeRequest
+	(*UpdatePersistentWifiModeResponse)(nil), // 3: persistentwifi.v1.UpdatePersistentWifiModeResponse
 }
 var file_persistentwifi_v1_endpoint_update_mode_proto_depIdxs = []int32{
-	2, // 0: persistentwifi.v1.UpdateModeRequest.request:type_name -> agentrepl.v1.UpdatePersistentWifiModeRequest
-	3, // 1: persistentwifi.v1.UpdateModeResponse.response:type_name -> agentrepl.v1.UpdatePersistentWifiModeResponse
+	2, // 0: persistentwifi.v1.UpdateModeRequest.request:type_name -> persistentwifi.v1.UpdatePersistentWifiModeRequest
+	3, // 1: persistentwifi.v1.UpdateModeResponse.response:type_name -> persistentwifi.v1.UpdatePersistentWifiModeResponse
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -165,6 +163,7 @@ func file_persistentwifi_v1_endpoint_update_mode_proto_init() {
 	if File_persistentwifi_v1_endpoint_update_mode_proto != nil {
 		return
 	}
+	file_persistentwifi_v1_update_mode_messages_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
