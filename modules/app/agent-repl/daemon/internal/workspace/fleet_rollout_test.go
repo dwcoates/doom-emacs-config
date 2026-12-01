@@ -2496,6 +2496,34 @@ func TestAwaitTurnEndSurfacesAHoldReadFailureBeforeAWatchersWait(t *testing.T) {
 	}
 }
 
+// TestAwaitTurnEndRecordsACallerThatLeftDuringTheHoldReadAsNoError pins that a
+// hold read cut short by the caller's own cancelled context ends the wait with
+// that cancellation and writes no ERROR record, only an INFO one.
+func TestAwaitTurnEndRecordsACallerThatLeftDuringTheHoldReadAsNoError(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	f.db.holdErr = context.Canceled
+	w := &fakeWatcher{turnEnded: make(chan wsm.TurnClose, 1)}
+	f.fleet.remember("ws-1", &live{client: f.client, watcher: w})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// Act
+	_, err := f.fleet.AwaitTurnEnd(ctx, "ws-1", "t-1")
+
+	// Assert
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("AwaitTurnEnd = %v, want the caller's cancellation", err)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.workspace.await_turn_end"}); ok {
+		t.Fatalf("records = %+v, want no ERROR record for a caller that left", f.log.logger.Records())
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.workspace.await_turn_end",
+		Message: "the caller left before the hold read answered; the wait ends"}); !ok {
+		t.Fatalf("records = %+v, want the INFO record of the caller leaving", f.log.logger.Records())
+	}
+}
+
 func TestARelaunchedShimIsPutBackAtThePickedEffort(t *testing.T) {
 	tests := []struct {
 		name        string

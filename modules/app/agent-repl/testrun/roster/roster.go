@@ -288,6 +288,7 @@ var Programs = []Program{
 	{Name: "agent-repl-wifi", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-wifi"},
 	{Name: "agent-repl-login", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-login"},
 	{Name: "agent-repl-chessboard", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-chessboard"},
+	{Name: "agent-repl-newsdigest", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-newsdigest"},
 }
 
 // CoverageSystems are the suites whose code is a system the coverage
@@ -414,7 +415,7 @@ var Suites = []Suite{
 	{Name: "daemon", Kind: GoModule, Path: "daemon",
 		IntegrationTags: "integration", IntegrationPackages: "./integration",
 		TestParallel: map[string]Parallel{"integration": {Tests: 8, Slots: 2}},
-		Programs:     map[string][]string{"integration": {"agent-repld", "fakeshim", "git", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard"}},
+		Programs:     map[string][]string{"integration": {"agent-repld", "fakeshim", "git", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest"}},
 		// EACH PACKAGE IS REUSED ON ITS OWN, keyed on the build graph `go list
 		// -deps -test` names for it; what its tests read beyond that graph is
 		// declared per package, and every other read in the checkout is
@@ -568,7 +569,7 @@ var Suites = []Suite{
 		// harness.MainAt, which takes the daemon and its fakes from the
 		// run's programs rather than building them; the rest are the
 		// programs a world spawns.
-		Programs: map[string][]string{"stack": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard"}},
+		Programs: map[string][]string{"stack": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest"}},
 		Reuse: &Reuse{Units: map[string][]string{
 			// The webapp layer's boot budget is held to its driver's.
 			".": {"webapp/test/webapp-layer/drive.ts"},
@@ -587,7 +588,7 @@ var Suites = []Suite{
 				"daemon/integration/", "agent-shim/claude/shim/test/"},
 		}}},
 	{Name: "e2e", Kind: E2E, Path: "e2e", TestParallel: map[string]Parallel{".": {Tests: 8, Slots: 2}}, VetTags: []string{"perf", "realtest"},
-		Programs:    map[string][]string{".": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard"}},
+		Programs:    map[string][]string{".": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest"}},
 		NeverReused: "its worlds build and run every system of the module from its source, every untracked build output in it included, so no input set short of the checkout covers it"},
 }
 

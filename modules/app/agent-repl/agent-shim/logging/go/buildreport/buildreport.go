@@ -55,6 +55,10 @@ const (
 	// (daemon/cmd/agent-repl-chessboard), which builds and runs the CEE CLI
 	// webapp for the feed's chess boards.
 	ServiceChessboard = "agent-repl-chessboard"
+	// ServiceNewsDigest is the news digest service
+	// (daemon/cmd/agent-repl-newsdigest), which makes and stands the daily
+	// Claude news digest.
+	ServiceNewsDigest = "agent-repl-newsdigest"
 	// ServiceLauncher is the launcher, Zettel.app (launcher/), which writes
 	// its report from Swift in this same shape (Sources/ZettelLauncher/
 	// BuildReport.swift).

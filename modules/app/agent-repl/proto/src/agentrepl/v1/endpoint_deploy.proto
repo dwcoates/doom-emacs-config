@@ -99,6 +99,10 @@ enum DeployComponent {
   // and runs the CEE CLI webapp for the feed's chess boards, run by the
   // platform's service manager as com.agentrepl.chessboard.
   DEPLOY_COMPONENT_CHESSBOARD = 13;
+  // The news digest service (daemon/cmd/agent-repl-newsdigest), which makes
+  // and stands the daily Claude news digest, run by the platform's service
+  // manager as com.agentrepl.news-digest.
+  DEPLOY_COMPONENT_NEWS_DIGEST = 14;
 }
 
 // What the deploy decided for one component.

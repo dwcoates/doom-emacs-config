@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/intakegate"
 )
 
 // Run drives the schedule for the daemon's whole serving lifetime. It first
@@ -28,7 +27,6 @@ func (d *Digester) Run(ctx context.Context) error {
 	d.deps.Log.Debug(opSchedule, "the news digest is scheduled", dlog.Context{
 		"start_delay": d.deps.StartDelay.String(), "every": d.deps.Every.String(), "recheck": d.deps.Recheck.String(),
 	})
-	gate := intakegate.NewFor(d.deps.Serves, d.deps.Log, opSchedule, "the news digest's scheduled runs")
 	wait := d.deps.StartDelay
 	for {
 		select {
@@ -37,7 +35,7 @@ func (d *Digester) Run(ctx context.Context) error {
 			return ctx.Err()
 		case <-d.deps.Clock.After(wait):
 		}
-		next, err := d.tick(ctx, gate)
+		next, err := d.tick(ctx)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -52,16 +50,13 @@ func (d *Digester) Run(ctx context.Context) error {
 
 // tick looks at the cadence once, runs when a run is due and this daemon may
 // start it, and answers how long to wait before the next look.
-func (d *Digester) tick(ctx context.Context, gate *intakegate.Gate) (time.Duration, error) {
-	state, err := d.deps.Store.NewsDigestState(ctx)
+func (d *Digester) tick(ctx context.Context) (time.Duration, error) {
+	state, err := d.deps.Store.State(ctx)
 	if err != nil {
 		return d.deps.Recheck, err
 	}
 	if wait := d.untilDue(state.LastRunEnd); wait > 0 {
 		return min(wait, d.deps.Recheck), nil
-	}
-	if !gate.Admits() {
-		return d.deps.Recheck, nil
 	}
 	_, err = d.run(ctx, triggerScheduled, true)
 	var modelFailed *ModelFailedError
@@ -86,7 +81,7 @@ func (d *Digester) tick(ctx context.Context, gate *intakegate.Gate) (time.Durati
 // cadence still due (a record that did not move it) waits Recheck, so nothing
 // is retried in a burst.
 func (d *Digester) nextLook(ctx context.Context) (time.Duration, error) {
-	state, err := d.deps.Store.NewsDigestState(ctx)
+	state, err := d.deps.Store.State(ctx)
 	if err != nil {
 		return d.deps.Recheck, err
 	}

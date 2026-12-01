@@ -3,7 +3,7 @@
 The services the platform's service manager keeps running: the shim-ecosystem
 services `com.agentrepl.shim-store` and `com.agentrepl.shim-claude-sidecar`,
 the knowledge-graph service `com.agentrepl.zettel`, the test service
-`com.agentrepl.tests`, the Login service `com.agentrepl.login` (the vendor's login terminal per account root, with its socket holder), the metrics store `com.agentrepl.victoriametrics`, and,
+`com.agentrepl.tests`, the Login service `com.agentrepl.login` (the vendor's login terminal per account root, with its socket holder), the news digest service `com.agentrepl.news-digest` (`daemon/AGENTS.md`, "The news digest is its own service"), the metrics store `com.agentrepl.victoriametrics`, and,
 on macOS alone, the launcher `app.zettel.launcher` (Zettel.app; `launcher/AGENTS.md`)
 with its socket holder `app.zettel.sockethold.launcher`. launchd runs them on macOS and the user's own systemd
 manager (`systemctl --user`) on Linux; on both they start at login and are

@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
+
+	"agent-repld/internal/vendorcall"
 )
 
 // Call is one vendor call of a one-shot run: its model and its usage.
@@ -57,4 +59,18 @@ func Tally(calls []Call, agent conversationv1.VendorCallAgent, cause conversatio
 		out[i] = entries[key]
 	}
 	return out
+}
+
+// TallyHeadless files the calls of one headless run (headless.SpendSink) as
+// spend entries of the headless agent under the headless-question cause, by
+// the one tally (Tally).
+func TallyHeadless(calls []vendorcall.Call) []*conversationv1.VendorSpend {
+	proto := make([]Call, len(calls))
+	for i, c := range calls {
+		proto[i] = Call{Model: c.Model, Tokens: &conversationv1.VendorTokens{
+			UncachedInput: c.Tokens.UncachedInput, CacheRead: c.Tokens.CacheRead,
+			CacheWrite_5M: c.Tokens.CacheWrite5M, CacheWrite_1H: c.Tokens.CacheWrite1H, Output: c.Tokens.Output,
+		}}
+	}
+	return Tally(proto, conversationv1.VendorCallAgent_VENDOR_CALL_AGENT_HEADLESS, conversationv1.VendorCallCause_VENDOR_CALL_CAUSE_HEADLESS_QUESTION)
 }

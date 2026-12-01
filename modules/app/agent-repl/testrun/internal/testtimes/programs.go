@@ -39,6 +39,8 @@ var programs = map[string]string{
 	// The chess board service is a command of the daemon's module, and was the
 	// daemon's own CPU before it became a service.
 	"agent-repl-chessboard": ProgramDaemon,
+	// The news digest service is a command of the daemon's module as well.
+	"agent-repl-newsdigest": ProgramDaemon,
 	"fakeshim":              ProgramFakeShim,
 	"git":                   ProgramGit,
 	"covdata":               ProgramCovdata,

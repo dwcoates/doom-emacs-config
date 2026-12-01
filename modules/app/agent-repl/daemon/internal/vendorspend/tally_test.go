@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
+
+	"agent-repld/internal/vendorcall"
 )
 
 func TestTally(t *testing.T) {
@@ -50,5 +52,33 @@ func TestTallySumsTokensAndFilesTheBucket(t *testing.T) {
 	// Assert
 	if len(got) != 1 || got[0].GetTokens().GetCacheRead() != 60_000 || got[0].GetTokens().GetCacheWrite_1H() != 30 || got[0].GetTokens().GetOutput() != 12 || got[0].GetContextLeTokens() != 50_000 {
 		t.Fatalf("Tally = %v, want one entry summing both calls in the 50k bucket", got)
+	}
+}
+
+func TestTallyHeadlessFilesAHeadlessQuestion(t *testing.T) {
+	// Arrange
+	calls := []vendorcall.Call{{Model: "m", Tokens: vendorcall.Tokens{UncachedInput: 3, CacheWrite5M: 2000, Output: 9}}}
+	// Act
+	got := TallyHeadless(calls)
+	// Assert
+	if len(got) != 1 {
+		t.Fatalf("TallyHeadless = %d entries, want 1", len(got))
+	}
+	e := got[0]
+	if e.GetCalls() != 1 || e.GetTokens().GetOutput() != 9 || e.GetTokens().GetCacheWrite_5M() != 2000 ||
+		e.GetAgent() != conversationv1.VendorCallAgent_VENDOR_CALL_AGENT_HEADLESS ||
+		e.GetCause() != conversationv1.VendorCallCause_VENDOR_CALL_CAUSE_HEADLESS_QUESTION ||
+		e.GetCacheOutcome() != conversationv1.VendorCacheOutcome_VENDOR_CACHE_OUTCOME_COLD_REWRITE ||
+		e.GetColdReason() != conversationv1.VendorColdReason_VENDOR_COLD_REASON_FIRST_CALL || e.GetContextLeTokens() != 25_000 {
+		t.Fatalf("entry = %v, want one cold first call of a headless question filed in the 25k bucket", e)
+	}
+	if err := Validate(e); err != nil {
+		t.Fatalf("entry does not validate: %v", err)
+	}
+}
+
+func TestTallyHeadlessOfNoCallsIsNone(t *testing.T) {
+	if got := TallyHeadless(nil); len(got) != 0 {
+		t.Fatalf("TallyHeadless(nil) = %v, want none", got)
 	}
 }

@@ -287,12 +287,23 @@ func TestEveryHostNeutralEnvIsBuiltByStatedEmpty(t *testing.T) {
 	}
 }
 
-func TestStartDaemonAppliesHostNeutralNewsDigestEnvAfterTheInheritedEnvironment(t *testing.T) {
+func TestTheNewsDigestServiceStartsWithHostNeutralNewsDigestEnvAfterTheInheritedEnvironment(t *testing.T) {
 	sourcescan.InPackage(t, integrationHarnessDir)
-	// The one call site must state the delayed schedule after os.Environ()
-	// and before ExtraEnv, so it beats the host's value and a digest test can
-	// still set its own.
-	assertAppendedBetweenInheritedAndExtra(t, "HostNeutralNewsDigestEnv")
+	// The service's schedule is the one the harness delays, so the one start
+	// site states the delayed schedule after os.Environ() and before the test's
+	// own environment: it beats the host's value and a digest test can still set
+	// its own.
+	src, err := os.ReadFile("newsdigestservice.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(src)
+	inherited := strings.Index(body, "cmd.Env = append(cleanGitEnv(os.Environ()),")
+	neutral := strings.Index(body, "cmd.Env = append(cmd.Env, HostNeutralNewsDigestEnv()...)")
+	extra := strings.Index(body, "cmd.Env = append(cmd.Env, extraEnv...)")
+	if inherited < 0 || neutral < 0 || extra < 0 || !(inherited < neutral && neutral < extra) {
+		t.Fatalf("the news digest service must start with HostNeutralNewsDigestEnv() between os.Environ() and the test's env (offsets %d, %d, %d)", inherited, neutral, extra)
+	}
 }
 
 func TestStartDaemonAppliesHostNeutralSlackEnvAfterTheInheritedEnvironment(t *testing.T) {

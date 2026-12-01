@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"agent-repld/internal/envc"
-	conversationv1 "agentrepl/proto/conversation/v1"
+	"agent-repld/internal/vendorcall"
 )
 
 // discardSpend is the spend sink of a test whose subject is not the spend.
-func discardSpend(string, []*conversationv1.VendorSpend) {}
+func discardSpend(string, []vendorcall.Call) {}
 
 // permissiveGuard permits the vendor call, which is what every subject
 // exercising the run path needs.

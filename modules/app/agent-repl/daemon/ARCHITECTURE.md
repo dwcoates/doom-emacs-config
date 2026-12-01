@@ -117,9 +117,10 @@ daemon/
                    workspace); the roster's `opening` arm
     worktreereap/  the landed-worktree reaper: a daily low-priority sweep that removes linked
                    worktrees whose changes landed on the default branch (see AGENTS.md)
-    newsdigest/    the daily Claude news digest: reads the watched sources, keeps what is new, has
-                   Sonnet condense it (through headless/), stands it over every webview's feed until
-                   dismissed; a durable daily cadence, one run at a time across processes (see AGENTS.md)
+    newsdigest/    the news digest service's digest (cmd/agent-repl-newsdigest): reads the watched sources,
+                   keeps what is new, has Sonnet condense it (through headless/), stands it until dismissed;
+                   a durable daily cadence in its own file (newsdigeststore/), served over newsdigestrpc/;
+                   the daemon's side is newsdigestfront/, a translating passthrough (see AGENTS.md)
     agentreplsession/ agent-repl's session (since the later of an agent-repl login and the editor's
                    start), durable in wsm; the topbar's
                    connectivity dropdown states it (see AGENTS.md)

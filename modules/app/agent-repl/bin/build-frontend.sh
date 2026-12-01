@@ -191,7 +191,7 @@
 #
 # Usage:
 #   build-frontend.sh [--force] [--dry-run] [-v] [--out DIR]
-#                     [shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|proto|deps|gc ...]
+#                     [shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|proto|deps|gc ...]
 #     --force            rebuild the selected artifacts unconditionally
 #     --out DIR          staging mode: build every selected target into the
 #                        layout above under the ABSOLUTE DIR, never in place
@@ -245,6 +245,9 @@ LOGIN_PACKAGE="./cmd/agent-repl-login"
 # The chess board service is a command of the daemon's module.
 CHESSBOARD_DIR="$ROOT/daemon"
 CHESSBOARD_PACKAGE="./cmd/agent-repl-chessboard"
+# The news digest service is a command of the daemon's module too.
+NEWSDIGEST_DIR="$ROOT/daemon"
+NEWSDIGEST_PACKAGE="./cmd/agent-repl-newsdigest"
 SHARED_LOGGING_DIR="$ROOT/agent-shim/logging/go"
 PROTO_DIR="$ROOT/proto"
 PROTO_GO_DIR="$ROOT/proto/gen/go"
@@ -289,7 +292,7 @@ while [ $# -gt 0 ]; do
             OUT_DIR="$2"
             shift
             ;;
-        shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|launcher|proto|deps|gc) TARGETS+=("$1") ;;
+        shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|launcher|proto|deps|gc) TARGETS+=("$1") ;;
         -h|--help)
             # The whole header comment, however long it grows.
             sed -n '2,/^set -euo pipefail/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -359,6 +362,7 @@ WIFI_ARTIFACT="$CACHE_BIN/agent-repl-wifi"
 WATCHER_ARTIFACT="$CACHE_BIN/agent-repl-watcher"
 LOGIN_ARTIFACT="$CACHE_BIN/agent-repl-login"
 CHESSBOARD_ARTIFACT="$CACHE_BIN/agent-repl-chessboard"
+NEWSDIGEST_ARTIFACT="$CACHE_BIN/agent-repl-newsdigest"
 # Staged, the bundle keeps the name the running daemon (previous revision)
 # reads; the staging directory is transient and removed by the deploy. In
 # place, in the persistent cache bin, it is NOT NAMED *.app: macOS registers
@@ -395,6 +399,7 @@ WIFI_SHA_STAMP="$CACHE_BIN/.agent-repl-wifi.built-sha"
 WATCHER_SHA_STAMP="$CACHE_BIN/.agent-repl-watcher.built-sha"
 LOGIN_SHA_STAMP="$CACHE_BIN/.agent-repl-login.built-sha"
 CHESSBOARD_SHA_STAMP="$CACHE_BIN/.agent-repl-chessboard.built-sha"
+NEWSDIGEST_SHA_STAMP="$CACHE_BIN/.agent-repl-newsdigest.built-sha"
 LAUNCHER_SHA_STAMP="$CACHE_BIN/.Zettel.app.built-sha"
 
 # Source-tree stamps, beside each artifact and shaped exactly like the built-sha
@@ -415,6 +420,7 @@ WIFI_TREE_STAMP="$CACHE_BIN/.agent-repl-wifi.source-tree"
 WATCHER_TREE_STAMP="$CACHE_BIN/.agent-repl-watcher.source-tree"
 LOGIN_TREE_STAMP="$CACHE_BIN/.agent-repl-login.source-tree"
 CHESSBOARD_TREE_STAMP="$CACHE_BIN/.agent-repl-chessboard.source-tree"
+NEWSDIGEST_TREE_STAMP="$CACHE_BIN/.agent-repl-newsdigest.source-tree"
 LAUNCHER_TREE_STAMP="$CACHE_BIN/.Zettel.app.source-tree"
 # Beside the bindings it describes, in the checkout, in both modes: the
 # bindings are never staged (build_proto). proto/.gitignore ignores it.
@@ -1107,6 +1113,7 @@ for target in "${TARGETS[@]}"; do
         watcher) build_service agent-repl-watcher "$WATCHER_DIR" "$WATCHER_ARTIFACT" "$WATCHER_SHA_STAMP" "$WATCHER_TREE_STAMP" "$WATCHER_PACKAGE" ;;
         login) build_service agent-repl-login "$LOGIN_DIR" "$LOGIN_ARTIFACT" "$LOGIN_SHA_STAMP" "$LOGIN_TREE_STAMP" "$LOGIN_PACKAGE" ;;
         chessboard) build_service agent-repl-chessboard "$CHESSBOARD_DIR" "$CHESSBOARD_ARTIFACT" "$CHESSBOARD_SHA_STAMP" "$CHESSBOARD_TREE_STAMP" "$CHESSBOARD_PACKAGE" ;;
+        news-digest) build_service agent-repl-newsdigest "$NEWSDIGEST_DIR" "$NEWSDIGEST_ARTIFACT" "$NEWSDIGEST_SHA_STAMP" "$NEWSDIGEST_TREE_STAMP" "$NEWSDIGEST_PACKAGE" ;;
         launcher) build_launcher ;;
         gc)     EXPLICIT_GC=1 ;;
         # Unreachable: the argument parser allowlists these same names. It is

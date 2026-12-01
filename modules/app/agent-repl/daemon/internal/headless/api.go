@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"agent-repld/internal/envc"
-	conversationv1 "agentrepl/proto/conversation/v1"
+	"agent-repld/internal/vendorcall"
 )
 
 // EnvClaudeBin names the vendor binary every headless run execs. AGENTS.md
@@ -193,7 +193,7 @@ func New(guard envc.VendorGuard, bin string, spend SpendSink) *Client {
 	return &Client{guard: guard, bin: ResolveBin(bin), exec: execCLI, now: time.Now, spend: spend}
 }
 
-// SpendSink is told the vendor calls one run made, billed to configDir, as
-// spend entries (conversation.v1.VendorSpend) the metrics surface folds
-// (runtimemetrics.Surface.ObserveVendorSpend).
-type SpendSink func(configDir string, entries []*conversationv1.VendorSpend)
+// SpendSink is told the vendor calls one run made, billed to configDir. The
+// daemon files them as spend entries the metrics surface folds
+// (vendorspend.TallyHeadless, runtimemetrics.Surface.ObserveVendorSpend).
+type SpendSink func(configDir string, calls []vendorcall.Call)

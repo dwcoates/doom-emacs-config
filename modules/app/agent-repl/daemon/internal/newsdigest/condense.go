@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"agent-repld/internal/headless"
 	"agent-repld/internal/mdfence"
@@ -47,28 +47,28 @@ func (e *ModelFailedError) Error() string { return "the model failed: " + e.Reas
 type kindSpec struct {
 	token   string
 	heading string
-	arm     func() *frontendv1.NewsDigestSectionKind
+	arm     func() *newsdigestv1.DigestSectionKind
 }
 
 // kinds are the section kinds, most important first.
 var kinds = []kindSpec{
-	{token: "backend", heading: "Affects the agent-repl backend", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Backend{Backend: &frontendv1.NewsDigestKindBackend{}}}
+	{token: "backend", heading: "Affects the agent-repl backend", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Backend{Backend: &newsdigestv1.DigestKindBackend{}}}
 	}},
-	{token: "deprecation", heading: "Deprecations", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Deprecation{Deprecation: &frontendv1.NewsDigestKindDeprecation{}}}
+	{token: "deprecation", heading: "Deprecations", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Deprecation{Deprecation: &newsdigestv1.DigestKindDeprecation{}}}
 	}},
-	{token: "policy", heading: "Pricing and policy", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Policy{Policy: &frontendv1.NewsDigestKindPolicy{}}}
+	{token: "policy", heading: "Pricing and policy", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Policy{Policy: &newsdigestv1.DigestKindPolicy{}}}
 	}},
-	{token: "feature", heading: "New features", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Feature{Feature: &frontendv1.NewsDigestKindFeature{}}}
+	{token: "feature", heading: "New features", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Feature{Feature: &newsdigestv1.DigestKindFeature{}}}
 	}},
-	{token: "release", heading: "Releases", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Release{Release: &frontendv1.NewsDigestKindRelease{}}}
+	{token: "release", heading: "Releases", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Release{Release: &newsdigestv1.DigestKindRelease{}}}
 	}},
-	{token: "incident", heading: "Incidents", arm: func() *frontendv1.NewsDigestSectionKind {
-		return &frontendv1.NewsDigestSectionKind{Kind: &frontendv1.NewsDigestSectionKind_Incident{Incident: &frontendv1.NewsDigestKindIncident{}}}
+	{token: "incident", heading: "Incidents", arm: func() *newsdigestv1.DigestSectionKind {
+		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Incident{Incident: &newsdigestv1.DigestKindIncident{}}}
 	}},
 }
 
@@ -100,7 +100,7 @@ type answerItem struct {
 
 // risks are the regression-risk reasons the model gave, by the item it
 // marked. An item the model did not mark is absent.
-type risks map[*frontendv1.NewsDigestItem]string
+type risks map[*newsdigestv1.DigestItem]string
 
 type answerLink struct {
 	Label string `json:"label"`
@@ -120,7 +120,7 @@ type condenser struct {
 // sections in rank order with the regression risks the model marked among
 // their items. Empty sections mean the model judged nothing worth reporting.
 // Every failure is a *ModelFailedError.
-func (c condenser) condense(ctx context.Context, period string, material []sourceNews, carried []*frontendv1.NewsDigestSection) ([]*frontendv1.NewsDigestSection, risks, error) {
+func (c condenser) condense(ctx context.Context, period string, material []sourceNews, carried []*newsdigestv1.DigestSection) ([]*newsdigestv1.DigestSection, risks, error) {
 	brief, err := prompts.Load(c.promptsDir, Brief)
 	if err != nil {
 		return nil, nil, &ModelFailedError{Reason: "the brief could not be read: " + err.Error()}
@@ -172,7 +172,7 @@ func renderMaterial(material []sourceNews) string {
 
 // renderCarried tells the model about the standing digest nobody has
 // dismissed yet: its items are still unread, so the new digest keeps them.
-func renderCarried(carried []*frontendv1.NewsDigestSection) string {
+func renderCarried(carried []*newsdigestv1.DigestSection) string {
 	if len(carried) == 0 {
 		return "No earlier digest is still unread."
 	}
@@ -195,7 +195,7 @@ func renderCarried(carried []*frontendv1.NewsDigestSection) string {
 
 // allowedLinks is every URL an item may link to: each source's own page, each
 // new entry's link, and every link the carried digest already holds.
-func allowedLinks(material []sourceNews, carried []*frontendv1.NewsDigestSection) map[string]bool {
+func allowedLinks(material []sourceNews, carried []*newsdigestv1.DigestSection) map[string]bool {
 	allowed := map[string]bool{}
 	for _, m := range material {
 		allowed[m.src.Home] = true
@@ -219,7 +219,7 @@ func allowedLinks(material []sourceNews, carried []*frontendv1.NewsDigestSection
 // risk reason, and a link that is not an absolute https URL from the allowed
 // set each refuse the whole answer. The one leniency is a single enclosing
 // markdown code fence, which carries no meaning of its own.
-func parseAnswer(text string, allowed map[string]bool) ([]*frontendv1.NewsDigestSection, risks, error) {
+func parseAnswer(text string, allowed map[string]bool) ([]*newsdigestv1.DigestSection, risks, error) {
 	var a answer
 	if err := decodeAnswer(text, &a); err != nil {
 		return nil, nil, err
@@ -227,7 +227,7 @@ func parseAnswer(text string, allowed map[string]bool) ([]*frontendv1.NewsDigest
 	if a.Sections == nil {
 		return nil, nil, errors.New("the answer carries no sections list")
 	}
-	byToken := map[string]*frontendv1.NewsDigestSection{}
+	byToken := map[string]*newsdigestv1.DigestSection{}
 	marked := risks{}
 	for i, s := range a.Sections {
 		spec, ok := kindByToken(s.Kind)
@@ -240,8 +240,8 @@ func parseAnswer(text string, allowed map[string]bool) ([]*frontendv1.NewsDigest
 		if len(s.Items) == 0 {
 			return nil, nil, fmt.Errorf("the %q section has no items", s.Kind)
 		}
-		section := &frontendv1.NewsDigestSection{
-			Heading: &frontendv1.NewsDigestSectionHeading{Text: spec.heading},
+		section := &newsdigestv1.DigestSection{
+			Heading: &newsdigestv1.DigestSectionHeading{Text: spec.heading},
 			Kind:    spec.arm(),
 		}
 		for j, it := range s.Items {
@@ -260,7 +260,7 @@ func parseAnswer(text string, allowed map[string]bool) ([]*frontendv1.NewsDigest
 		}
 		byToken[s.Kind] = section
 	}
-	var out []*frontendv1.NewsDigestSection
+	var out []*newsdigestv1.DigestSection
 	for _, spec := range kinds {
 		if section := byToken[spec.token]; section != nil {
 			out = append(out, section)
@@ -299,7 +299,7 @@ func oneLine(text, what string) (string, error) {
 }
 
 // validItem converts one answered item, refusing one that is not whole.
-func validItem(it answerItem, allowed map[string]bool) (*frontendv1.NewsDigestItem, error) {
+func validItem(it answerItem, allowed map[string]bool) (*newsdigestv1.DigestItem, error) {
 	title, summary := strings.TrimSpace(it.Title), strings.TrimSpace(it.Summary)
 	switch {
 	case title == "":
@@ -309,16 +309,16 @@ func validItem(it answerItem, allowed map[string]bool) (*frontendv1.NewsDigestIt
 	case len(it.Links) == 0:
 		return nil, errors.New("it links to no source")
 	}
-	item := &frontendv1.NewsDigestItem{
-		Title:   &frontendv1.NewsDigestItemTitle{Text: title},
-		Summary: &frontendv1.NewsDigestItemSummary{Text: summary},
+	item := &newsdigestv1.DigestItem{
+		Title:   &newsdigestv1.DigestItemTitle{Text: title},
+		Summary: &newsdigestv1.DigestItemSummary{Text: summary},
 	}
 	if it.Effective != nil {
 		effective := strings.TrimSpace(*it.Effective)
 		if effective == "" {
 			return nil, errors.New("its effective date is blank")
 		}
-		item.Effective = &frontendv1.NewsDigestItemEffective{Text: effective}
+		item.Effective = &newsdigestv1.DigestItemEffective{Text: effective}
 	}
 	for _, l := range it.Links {
 		link, err := validLink(l)
@@ -335,7 +335,7 @@ func validItem(it answerItem, allowed map[string]bool) (*frontendv1.NewsDigestIt
 
 // validLink converts one answered link, refusing one with a blank label or a
 // url that is not absolute https. Every link the model writes passes here.
-func validLink(l answerLink) (*frontendv1.NewsDigestLink, error) {
+func validLink(l answerLink) (*newsdigestv1.DigestLink, error) {
 	label := strings.TrimSpace(l.Label)
 	if label == "" {
 		return nil, fmt.Errorf("the link %q has no label", l.URL)
@@ -344,7 +344,7 @@ func validLink(l answerLink) (*frontendv1.NewsDigestLink, error) {
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return nil, fmt.Errorf("the link %q is not an absolute https url", l.URL)
 	}
-	return &frontendv1.NewsDigestLink{Label: label, Url: l.URL}, nil
+	return &newsdigestv1.DigestLink{Label: label, Url: l.URL}, nil
 }
 
 // stripFence removes one markdown code fence enclosing the whole text: its
@@ -378,19 +378,19 @@ func kindByToken(token string) (kindSpec, bool) {
 
 // kindToken names a section's kind arm by its answer token. A section with
 // no arm is a digest this daemon never makes, so it panics.
-func kindToken(k *frontendv1.NewsDigestSectionKind) string {
+func kindToken(k *newsdigestv1.DigestSectionKind) string {
 	switch k.GetKind().(type) {
-	case *frontendv1.NewsDigestSectionKind_Backend:
+	case *newsdigestv1.DigestSectionKind_Backend:
 		return "backend"
-	case *frontendv1.NewsDigestSectionKind_Deprecation:
+	case *newsdigestv1.DigestSectionKind_Deprecation:
 		return "deprecation"
-	case *frontendv1.NewsDigestSectionKind_Policy:
+	case *newsdigestv1.DigestSectionKind_Policy:
 		return "policy"
-	case *frontendv1.NewsDigestSectionKind_Feature:
+	case *newsdigestv1.DigestSectionKind_Feature:
 		return "feature"
-	case *frontendv1.NewsDigestSectionKind_Release:
+	case *newsdigestv1.DigestSectionKind_Release:
 		return "release"
-	case *frontendv1.NewsDigestSectionKind_Incident:
+	case *newsdigestv1.DigestSectionKind_Incident:
 		return "incident"
 	default:
 		panic(fmt.Sprintf("newsdigest: a section carries no known kind: %v", k))

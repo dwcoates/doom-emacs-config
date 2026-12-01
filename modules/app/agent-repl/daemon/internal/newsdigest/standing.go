@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -20,7 +19,7 @@ import (
 func (d *Digester) Republish(ctx context.Context) error {
 	d.standingMu.Lock()
 	defer d.standingMu.Unlock()
-	state, err := d.deps.Store.NewsDigestState(ctx)
+	state, err := d.deps.Store.State(ctx)
 	if err != nil {
 		d.deps.Log.Error(opStanding, "the standing news digest could not be read", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("newsdigest: read the standing digest: %w", err)
@@ -39,30 +38,30 @@ func (d *Digester) Republish(ctx context.Context) error {
 	return nil
 }
 
-// Dismiss answers DismissNewsDigest: the standing digest is taken down in
+// Dismiss answers DismissDigest: the standing digest is taken down in
 // every webview when the request names it (or names it again); any other id
 // is unknown_digest and changes nothing. An error is the store failing.
-func (d *Digester) Dismiss(ctx context.Context, req *agentreplv1.DismissNewsDigestRequest) (*agentreplv1.DismissNewsDigestResponse, error) {
+func (d *Digester) Dismiss(ctx context.Context, req *newsdigestv1.DismissDigestRequest) (*newsdigestv1.DismissDigestResponse, error) {
 	id := req.GetId().GetValue()
 	d.standingMu.Lock()
 	defer d.standingMu.Unlock()
-	matched, err := d.deps.Store.DismissNewsDigest(ctx, id)
+	matched, err := d.deps.Store.Dismiss(ctx, id)
 	if err != nil {
 		d.deps.Log.Error(opDismiss, "the news digest could not be dismissed", dlog.Context{"digest": id, "cause": err.Error()})
 		return nil, fmt.Errorf("newsdigest: dismiss %q: %w", id, err)
 	}
 	if !matched {
 		d.deps.Log.Info(opDismiss, "a dismiss named no standing news digest", dlog.Context{"digest": id})
-		return &agentreplv1.DismissNewsDigestResponse{Result: &agentreplv1.DismissNewsDigestResponse_Error{
-			Error: &agentreplv1.DismissNewsDigestError{Cause: &agentreplv1.DismissNewsDigestError_UnknownDigest{
-				UnknownDigest: &agentreplv1.DismissNewsDigestUnknownDigest{},
+		return &newsdigestv1.DismissDigestResponse{Result: &newsdigestv1.DismissDigestResponse_Error{
+			Error: &newsdigestv1.DismissDigestError{Cause: &newsdigestv1.DismissDigestError_UnknownDigest{
+				UnknownDigest: &newsdigestv1.DismissDigestUnknownDigest{},
 			}},
 		}}, nil
 	}
 	d.publishLocked(nil)
 	d.deps.Log.Info(opDismiss, "dismissed the news digest in every webview", dlog.Context{"digest": id})
-	return &agentreplv1.DismissNewsDigestResponse{Result: &agentreplv1.DismissNewsDigestResponse_Success{
-		Success: &agentreplv1.DismissNewsDigestSuccess{},
+	return &newsdigestv1.DismissDigestResponse{Result: &newsdigestv1.DismissDigestResponse_Success{
+		Success: &newsdigestv1.DismissDigestSuccess{},
 	}}, nil
 }
 
@@ -76,7 +75,7 @@ func (d *Digester) Dismiss(ctx context.Context, req *agentreplv1.DismissNewsDige
 func (d *Digester) Redisplay(ctx context.Context) error {
 	d.standingMu.Lock()
 	defer d.standingMu.Unlock()
-	state, err := d.deps.Store.NewsDigestState(ctx)
+	state, err := d.deps.Store.State(ctx)
 	if err != nil {
 		d.deps.Log.Error(opRestand, "the news digest could not be read to redisplay it", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("newsdigest: read the digest to redisplay: %w", err)
@@ -101,7 +100,7 @@ func (d *Digester) Redisplay(ctx context.Context) error {
 		})
 		return err
 	}
-	stood, err := d.deps.Store.RestandNewsDigest(ctx, state.LatestID)
+	stood, err := d.deps.Store.Restand(ctx, state.LatestID)
 	if err != nil {
 		d.deps.Log.Error(opRestand, "the day's digest could not be stood again", dlog.Context{
 			"digest": state.LatestID, "cause": err.Error(),
@@ -133,24 +132,24 @@ func sameLocalDay(a, b time.Time) bool {
 
 // publishLocked publishes overlay as the standing, or none when it is nil.
 // standingMu is held.
-func (d *Digester) publishLocked(overlay *frontendv1.NewsDigestOverlay) {
+func (d *Digester) publishLocked(overlay *newsdigestv1.DigestOverlay) {
 	if overlay == nil {
-		d.topic.Publish(&agentreplv1.NewsDigestStanding{Standing: &agentreplv1.NewsDigestStanding_None{
-			None: &agentreplv1.NewsDigestNone{},
+		d.topic.Publish(&newsdigestv1.WatchDigestResponse{Standing: &newsdigestv1.WatchDigestResponse_None{
+			None: &newsdigestv1.DigestNone{},
 		}})
 		return
 	}
-	d.topic.Publish(&agentreplv1.NewsDigestStanding{Standing: &agentreplv1.NewsDigestStanding_Shown{Shown: overlay}})
+	d.topic.Publish(&newsdigestv1.WatchDigestResponse{Standing: &newsdigestv1.WatchDigestResponse_Shown{Shown: overlay}})
 }
 
 // decodeStanding decodes a stored overlay; nil stays nil (none stands). An
 // overlay that does not decode, or whose sections are not ones this daemon
 // makes, is refused rather than drawn.
-func decodeStanding(stored []byte) (*frontendv1.NewsDigestOverlay, error) {
+func decodeStanding(stored []byte) (*newsdigestv1.DigestOverlay, error) {
 	if stored == nil {
 		return nil, nil
 	}
-	overlay := &frontendv1.NewsDigestOverlay{}
+	overlay := &newsdigestv1.DigestOverlay{}
 	if err := proto.Unmarshal(stored, overlay); err != nil {
 		return nil, fmt.Errorf("newsdigest: the stored overlay did not decode: %w", err)
 	}
@@ -169,8 +168,8 @@ func decodeStanding(stored []byte) (*frontendv1.NewsDigestOverlay, error) {
 	// carries it carries it whole.
 	if week := overlay.GetWeek(); week != nil {
 		switch outcome := week.GetOutcome().(type) {
-		case *frontendv1.NewsDigestWeek_Quiet:
-		case *frontendv1.NewsDigestWeek_Risks:
+		case *newsdigestv1.DigestWeek_Quiet:
+		case *newsdigestv1.DigestWeek_Risks:
 			if len(outcome.Risks.GetItems()) == 0 {
 				return nil, errors.New("newsdigest: the stored overlay's week holds no risks")
 			}

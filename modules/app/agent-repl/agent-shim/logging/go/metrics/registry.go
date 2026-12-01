@@ -26,10 +26,13 @@ const (
 	// ProgramChessboard is the chess board service, which resolves the feed's
 	// chess boards.
 	ProgramChessboard = "chessboard"
+	// ProgramNewsDigest is the news digest service, which makes and stands
+	// the daily Claude news digest.
+	ProgramNewsDigest = "news-digest"
 )
 
 // Programs lists every program in the closed set, in a stable order.
-var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin, ProgramChessboard}
+var Programs = []string{ProgramDaemon, ProgramStore, ProgramSidecar, ProgramPersistentWifi, ProgramWatcher, ProgramLogin, ProgramChessboard, ProgramNewsDigest}
 
 // BuildInfoName is the series every runtime exposes with value 1, labeled by
 // its program and the content hash of the binary it runs. Grouping any other

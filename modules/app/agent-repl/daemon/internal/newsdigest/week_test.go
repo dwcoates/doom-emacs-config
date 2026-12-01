@@ -7,31 +7,31 @@ import (
 	"testing"
 	"time"
 
-	frontendv1 "agentrepl/proto/frontend/v1"
+	newsdigestv1 "agentrepl/proto/newsdigest/v1"
 
 	"google.golang.org/protobuf/proto"
 
 	"agent-repld/internal/headless"
+	store "agent-repld/internal/newsdigeststore"
 	"agent-repld/internal/prompts"
-	"agent-repld/internal/wsm"
 )
 
 // newsItem is a digest item titled title linking url, with an effective date
 // when effective is not empty.
-func newsItem(title, url, effective string) *frontendv1.NewsDigestItem {
-	item := &frontendv1.NewsDigestItem{
-		Title:   &frontendv1.NewsDigestItemTitle{Text: title},
-		Summary: &frontendv1.NewsDigestItemSummary{Text: title + " summary."},
-		Links:   []*frontendv1.NewsDigestLink{{Label: title + " link", Url: url}},
+func newsItem(title, url, effective string) *newsdigestv1.DigestItem {
+	item := &newsdigestv1.DigestItem{
+		Title:   &newsdigestv1.DigestItemTitle{Text: title},
+		Summary: &newsdigestv1.DigestItemSummary{Text: title + " summary."},
+		Links:   []*newsdigestv1.DigestLink{{Label: title + " link", Url: url}},
 	}
 	if effective != "" {
-		item.Effective = &frontendv1.NewsDigestItemEffective{Text: effective}
+		item.Effective = &newsdigestv1.DigestItemEffective{Text: effective}
 	}
 	return item
 }
 
 // risk is a marked item of the run that ended at runEnd.
-func risk(item *frontendv1.NewsDigestItem, runEnd time.Time) riskItem {
+func risk(item *newsdigestv1.DigestItem, runEnd time.Time) riskItem {
 	return riskItem{item: item, reason: "Breaks " + item.GetTitle().GetText() + ".", runEnd: runEnd}
 }
 
@@ -42,11 +42,11 @@ func keep(t *testing.T, s *fakeStore, r riskItem) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	s.kept = append(s.kept, wsm.NewsDigestRisk{RunEnd: r.runEnd, Item: encoded, Reason: r.reason})
+	s.kept = append(s.kept, store.Risk{RunEnd: r.runEnd, Item: encoded, Reason: r.reason})
 }
 
 // weekOf computes the weekly section of a run ending now.
-func weekOf(t *testing.T, w *world, current ...riskItem) (*frontendv1.NewsDigestWeek, error) {
+func weekOf(t *testing.T, w *world, current ...riskItem) (*newsdigestv1.DigestWeek, error) {
 	t.Helper()
 	return w.digester().week(context.Background(), weekInput{
 		ended: now, coversFrom: now.Add(-24 * time.Hour), historySince: now.Add(-30 * 24 * time.Hour), current: current,
@@ -242,7 +242,7 @@ func TestAnUnreadableStoreFailsTheWeekLoudly(t *testing.T) {
 func TestAnUndecodableKeptItemFailsTheWeekLoudly(t *testing.T) {
 	// Arrange
 	w := newWorld(t)
-	w.store.kept = []wsm.NewsDigestRisk{{RunEnd: now.Add(-time.Hour), Item: []byte{0xff, 0xff}, Reason: "R."}}
+	w.store.kept = []store.Risk{{RunEnd: now.Add(-time.Hour), Item: []byte{0xff, 0xff}, Reason: "R."}}
 
 	// Act
 	_, err := weekOf(t, w)
@@ -352,7 +352,7 @@ func TestParseWeekAnswerRefusesAMalformedAnswer(t *testing.T) {
 func TestKeptHistoryKeepsEveryItemWithItsMark(t *testing.T) {
 	// Arrange
 	a, b := newsItem("A", "https://fixture.test/a", ""), newsItem("B", "https://fixture.test/b", "")
-	sections := []*frontendv1.NewsDigestSection{{Items: []*frontendv1.NewsDigestItem{a}}, {Items: []*frontendv1.NewsDigestItem{b}}}
+	sections := []*newsdigestv1.DigestSection{{Items: []*newsdigestv1.DigestItem{a}}, {Items: []*newsdigestv1.DigestItem{b}}}
 	from := now.Add(-24 * time.Hour)
 
 	// Act
@@ -365,7 +365,7 @@ func TestKeptHistoryKeepsEveryItemWithItsMark(t *testing.T) {
 	if !h.CoversFrom.Equal(from) || !h.KeepSince.Equal(now.Add(-14*24*time.Hour)) {
 		t.Fatalf("history spans %v, prunes before %v, want %v and fourteen days back", h.CoversFrom, h.KeepSince, from)
 	}
-	decoded := &frontendv1.NewsDigestItem{}
+	decoded := &newsdigestv1.DigestItem{}
 	if err := proto.Unmarshal(h.Items[1].Item, decoded); err != nil || !proto.Equal(decoded, b) {
 		t.Fatalf("kept item = (%v, %v), want B encoded", decoded, err)
 	}

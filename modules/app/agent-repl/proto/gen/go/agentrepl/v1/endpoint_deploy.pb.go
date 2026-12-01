@@ -95,6 +95,10 @@ const (
 	// and runs the CEE CLI webapp for the feed's chess boards, run by the
 	// platform's service manager as com.agentrepl.chessboard.
 	DeployComponent_DEPLOY_COMPONENT_CHESSBOARD DeployComponent = 13
+	// The news digest service (daemon/cmd/agent-repl-newsdigest), which makes
+	// and stands the daily Claude news digest, run by the platform's service
+	// manager as com.agentrepl.news-digest.
+	DeployComponent_DEPLOY_COMPONENT_NEWS_DIGEST DeployComponent = 14
 )
 
 // Enum value maps for DeployComponent.
@@ -114,6 +118,7 @@ var (
 		11: "DEPLOY_COMPONENT_WATCHER",
 		12: "DEPLOY_COMPONENT_LOGIN",
 		13: "DEPLOY_COMPONENT_CHESSBOARD",
+		14: "DEPLOY_COMPONENT_NEWS_DIGEST",
 	}
 	DeployComponent_value = map[string]int32{
 		"DEPLOY_COMPONENT_UNSPECIFIED":     0,
@@ -130,6 +135,7 @@ var (
 		"DEPLOY_COMPONENT_WATCHER":         11,
 		"DEPLOY_COMPONENT_LOGIN":           12,
 		"DEPLOY_COMPONENT_CHESSBOARD":      13,
+		"DEPLOY_COMPONENT_NEWS_DIGEST":     14,
 	}
 )
 
@@ -1623,7 +1629,7 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"j\n" +
 	"\x13DeployInstallFailed\x12;\n" +
 	"\tcomponent\x18\x01 \x01(\x0e2\x1d.agentrepl.v1.DeployComponentR\tcomponent\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail*\xb7\x03\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\xd9\x03\n" +
 	"\x0fDeployComponent\x12 \n" +
 	"\x1cDEPLOY_COMPONENT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DEPLOY_COMPONENT_DAEMON\x10\x01\x12\x19\n" +
@@ -1639,7 +1645,8 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x12\x1c\n" +
 	"\x18DEPLOY_COMPONENT_WATCHER\x10\v\x12\x1a\n" +
 	"\x16DEPLOY_COMPONENT_LOGIN\x10\f\x12\x1f\n" +
-	"\x1bDEPLOY_COMPONENT_CHESSBOARD\x10\rB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x1bDEPLOY_COMPONENT_CHESSBOARD\x10\r\x12 \n" +
+	"\x1cDEPLOY_COMPONENT_NEWS_DIGEST\x10\x0eB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_deploy_proto_rawDescOnce sync.Once

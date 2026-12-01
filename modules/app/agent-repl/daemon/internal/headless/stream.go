@@ -5,15 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	"agent-repld/internal/vendorspend"
-	conversationv1 "agentrepl/proto/conversation/v1"
+	"agent-repld/internal/vendorcall"
 )
 
 // EVERY RUN IS READ AS THE CLI'S EVENT STREAM (`--output-format stream-json
 // --verbose`): one JSON object per line, the vendor's every assistant message
 // with its own usage, and the result envelope last. The stream is the one
 // shape that states each vendor call's usage, which the spend series count
-// (vendorspend), and its result envelope is the answer a run returns.
+// (vendorcall), and its result envelope is the answer a run returns.
 
 // streamFormat is the one output format every run asks the CLI for.
 const streamFormat = "stream-json"
@@ -49,16 +48,16 @@ type streamUsage struct {
 // call is one vendor call's usage, by message id.
 type call struct {
 	model  string
-	tokens *conversationv1.VendorTokens
+	tokens vendorcall.Tokens
 }
 
 // readStream reads a run's stdout: the result envelope, when the stream
 // carried one, and every vendor call it states, each counted once (one per
 // message id, its largest restatement). A line that does not parse is a
 // broken stream, answered as an error with whatever was read before it.
-func readStream(stdout string) (*envelope, []vendorspend.Call, error) {
+func readStream(stdout string) (*envelope, []vendorcall.Call, error) {
 	var result *envelope
-	var calls []vendorspend.Call
+	var calls []vendorcall.Call
 	byID := map[string]int{}
 	for n, line := range strings.Split(stdout, "\n") {
 		line = strings.TrimSpace(line)
@@ -76,7 +75,7 @@ func readStream(stdout string) (*envelope, []vendorspend.Call, error) {
 			if l.Message == nil || l.Message.Usage == nil || l.Message.ID == "" || l.Message.Model == syntheticModel {
 				continue
 			}
-			c := vendorspend.Call{Model: l.Message.Model, Tokens: tokensOf(l.Message.Usage)}
+			c := vendorcall.Call{Model: l.Message.Model, Tokens: tokensOf(l.Message.Usage)}
 			if i, seen := byID[l.Message.ID]; seen {
 				calls[i] = larger(calls[i], c)
 				continue
@@ -90,7 +89,7 @@ func readStream(stdout string) (*envelope, []vendorspend.Call, error) {
 
 // tokensOf answers a usage's tokens by kind: a write with no tier split is
 // the five-minute tier's, as the shim reads it.
-func tokensOf(u *streamUsage) *conversationv1.VendorTokens {
+func tokensOf(u *streamUsage) vendorcall.Tokens {
 	var oneHour uint64
 	if u.Split != nil {
 		oneHour = u.Split.OneHour
@@ -99,16 +98,16 @@ func tokensOf(u *streamUsage) *conversationv1.VendorTokens {
 	if u.CacheCreation > oneHour {
 		fiveMin = u.CacheCreation - oneHour
 	}
-	return &conversationv1.VendorTokens{UncachedInput: u.InputTokens, CacheRead: u.CacheRead, CacheWrite_5M: fiveMin, CacheWrite_1H: oneHour, Output: u.OutputTokens}
+	return vendorcall.Tokens{UncachedInput: u.InputTokens, CacheRead: u.CacheRead, CacheWrite5M: fiveMin, CacheWrite1H: oneHour, Output: u.OutputTokens}
 }
 
 // larger is a call's restatement: each figure the larger of the two.
-func larger(a, b vendorspend.Call) vendorspend.Call {
-	return vendorspend.Call{Model: a.Model, Tokens: &conversationv1.VendorTokens{
-		UncachedInput: max(a.Tokens.GetUncachedInput(), b.Tokens.GetUncachedInput()),
-		CacheRead:     max(a.Tokens.GetCacheRead(), b.Tokens.GetCacheRead()),
-		CacheWrite_5M: max(a.Tokens.GetCacheWrite_5M(), b.Tokens.GetCacheWrite_5M()),
-		CacheWrite_1H: max(a.Tokens.GetCacheWrite_1H(), b.Tokens.GetCacheWrite_1H()),
-		Output:        max(a.Tokens.GetOutput(), b.Tokens.GetOutput()),
+func larger(a, b vendorcall.Call) vendorcall.Call {
+	return vendorcall.Call{Model: a.Model, Tokens: vendorcall.Tokens{
+		UncachedInput: max(a.Tokens.UncachedInput, b.Tokens.UncachedInput),
+		CacheRead:     max(a.Tokens.CacheRead, b.Tokens.CacheRead),
+		CacheWrite5M:  max(a.Tokens.CacheWrite5M, b.Tokens.CacheWrite5M),
+		CacheWrite1H:  max(a.Tokens.CacheWrite1H, b.Tokens.CacheWrite1H),
+		Output:        max(a.Tokens.Output, b.Tokens.Output),
 	}}
 }

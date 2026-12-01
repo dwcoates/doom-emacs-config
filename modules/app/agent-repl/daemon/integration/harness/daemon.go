@@ -279,13 +279,13 @@ func HostNeutralUserEnvEnv() []string {
 // fires inside a test process and no test daemon reads a real source.
 const NeutralNewsDigestStartDelay = 24 * time.Hour
 
-// HostNeutralNewsDigestEnv keeps a test daemon's news digest schedule from
+// HostNeutralNewsDigestEnv keeps a test's news digest service's schedule from
 // ever running (newsdigest.EnvStartDelay). Left at the production two
 // minutes, any test daemon that lives longer -- the e2e suite's shared one --
 // fetches the real sources, which the vendor guard refuses, and logs that no
 // source could be read. A test of the digest drives it through
-// RefreshNewsDigest and sets its own knobs through ExtraEnv, which StartDaemon
-// appends after this.
+// RefreshNewsDigest and sets its own knobs through ExtraEnv, which the service's
+// start appends after this (newsdigestservice.go).
 func HostNeutralNewsDigestEnv() []string {
 	return []string{newsdigest.EnvStartDelay + "=" + NeutralNewsDigestStartDelay.String()}
 }
@@ -580,6 +580,9 @@ type Daemon struct {
 	// verbs pass through to: one per state root, over the fake vendor binary
 	// (loginservice.go).
 	LoginSocket string
+	// NewsDigestSocket is the socket of the real news digest service the
+	// daemon follows, one per state root (NewsDigestSocketFor).
+	NewsDigestSocket string
 	// Git is the fake git world every scripted `git` answers from.
 	Git *GitWorld
 
@@ -870,6 +873,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	}
 	d.TestsSocket = ensureTestService(t, d.StateDir, d.LockDir)
 	d.WifiSocket = ensureWifiService(t, d)
+	d.NewsDigestSocket = ensureNewsDigestService(t, d, opts.ExtraEnv)
 	// ON MACOS THE LAUNCHER POSTS EVERY BANNER, on its own socket: the fake
 	// one accepts before the daemon boots, so every banner reaches it.
 	if runtime.GOOS == "darwin" {
@@ -888,6 +892,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		Wifi:       WifiServiceBinary(t),
 		Login:      LoginServiceBinary(t),
 		Chessboard: ChessboardServiceBinary(t),
+		NewsDigest: NewsDigestServiceBinary(t),
 	})
 	fakeClaude := NewFakeClaude(t, fakeBin)
 	d.LoginSocket = ensureLoginService(t, d, fakeClaude, opts.NoFake)
@@ -950,6 +955,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"--watcher-socket", WatcherSocketFor(d.StateDir),
 		"--login-socket", d.LoginSocket,
 		"--chessboard-socket", d.ChessboardSocket,
+		"--newsdigest-socket", d.NewsDigestSocket,
 		"--prompts-dir", d.PromptsDir,
 		"--default-config-dir", d.DefaultConfigDir,
 		"--multi-repo-config-dir", d.MultiRepoConfigDir,
@@ -1039,7 +1045,6 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	env = append(env, NoHomeRepositoryEnv()...)
 	env = append(env, NoBuildCacheEnv()...)
 	env = append(env, HostNeutralCheckoutEnv()...)
-	env = append(env, HostNeutralNewsDigestEnv()...)
 	env = append(env, HostNeutralSlackEnv()...)
 	env = append(env, HostNeutralUserEnvEnv()...)
 	env = append(env, TemporaryRegistrationEnv(t)...)

@@ -182,7 +182,7 @@ import "agentrepl/logging"
 
 func main() { _ = logging.Log() }'
     # The daemon's module holds three commands: the daemon, the persistent-wifi
-    # service and the chess board service, each importing a package of its own.
+    # service and the chess board and news digest services, each importing a package of its own.
     write "$root" daemon/go.mod 'module agentrepl/daemon
 
 go 1.24.0'
@@ -217,6 +217,14 @@ var L = 1'
 import "agentrepl/daemon/internal/chessboard"
 
 func main() { _ = chessboard.C }'
+    write "$root" daemon/cmd/agent-repl-newsdigest/main.go 'package main
+
+import "agentrepl/daemon/internal/newsdigest"
+
+func main() { _ = newsdigest.N }'
+    write "$root" daemon/internal/newsdigest/newsdigest.go 'package newsdigest
+
+var N = 1'
     write "$root" daemon/internal/merge/merge.go 'package merge
 
 var M = 1'
@@ -300,6 +308,12 @@ test_the_persistent_wifi_service_id_is_its_own_closure_and_not_the_daemons() {
         "$root" agent-repl-wifi daemon/internal/wifi/wifi.go
     assert_edit_effect changes "go: a change in the persistent-wifi service's own command changes its id" \
         "$root" agent-repl-wifi daemon/cmd/agent-repl-wifi/main.go
+    assert_edit_effect keeps "go: a change in a daemon package the news digest service does not import keeps its id" \
+        "$root" agent-repl-newsdigest daemon/internal/merge/merge.go
+    assert_edit_effect changes "go: a change in a package the news digest service imports changes its id" \
+        "$root" agent-repl-newsdigest daemon/internal/newsdigest/newsdigest.go
+    assert_edit_effect changes "go: a change in the news digest service's own command changes its id" \
+        "$root" agent-repl-newsdigest daemon/cmd/agent-repl-newsdigest/main.go
 }
 
 # THE WATCHER SERVICE IS A COMMAND OF THE DAEMON'S MODULE too, on the same
@@ -557,7 +571,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard; do
+    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then

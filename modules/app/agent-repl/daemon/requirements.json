@@ -138,6 +138,25 @@
       "log": "sockethold-login.log"
     },
     {
+      "id": "socket-holder-news-digest",
+      "kind": "socket_holder",
+      "why": "keeps the news digest service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.agentrepl.sockethold.news-digest",
+      "control": "~/.cache/agent-repl/sock/news-digest-holder.sock",
+      "sockets": [
+        {
+          "name": "news-digest",
+          "unix": "~/.cache/agent-repl/sock/news-digest.sock"
+        }
+      ],
+      "log": "sockethold-news-digest.log"
+    },
+    {
       "id": "service-login",
       "kind": "service",
       "why": "the Login service, which holds the vendor's login terminal per account root, kept running by the platform's service manager so a daemon deploy never ends a login in progress",
@@ -217,6 +236,38 @@
       ],
       "build_target": "chessboard",
       "binary": "agent-repl-chessboard"
+    },
+    {
+      "id": "service-news-digest",
+      "kind": "service",
+      "why": "the news digest service, which makes and stands the daily Claude news digest and keeps its cadence, kept running by the platform's service manager so a daemon deploy never interrupts a run",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.agentrepl.news-digest",
+      "args": [
+        "--socket",
+        "~/.cache/agent-repl/sock/news-digest.sock",
+        "--holder",
+        "~/.cache/agent-repl/sock/news-digest-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--prompts-dir",
+        "{module}/prompts",
+        "--metrics-root",
+        "~/.cache/agent-repl/metrics"
+      ],
+      "log": {
+        "stdout": "news-digest.out.log",
+        "stderr": "news-digest.err.log"
+      },
+      "env_passthrough": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "build_target": "news-digest",
+      "binary": "agent-repl-newsdigest"
     },
     {
       "id": "go",

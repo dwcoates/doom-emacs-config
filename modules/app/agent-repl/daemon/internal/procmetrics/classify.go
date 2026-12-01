@@ -19,6 +19,7 @@ const (
 	ProcessPersistentWifi = restarttiming.ProcessPersistentWifi
 	ProcessWatcher        = restarttiming.ProcessWatcher
 	ProcessChessboard     = restarttiming.ProcessChessboard
+	ProcessNewsDigest     = restarttiming.ProcessNewsDigest
 	ProcessShim           = restarttiming.ProcessShim
 	ProcessShimTools      = restarttiming.ProcessShimTools
 	ProcessEmacs          = restarttiming.ProcessEmacs
@@ -52,6 +53,9 @@ const (
 	// chessboardName is the chess board service's binary
 	// (buildreport.ServiceChessboard names the same one).
 	chessboardName = "agent-repl-chessboard"
+	// newsDigestName is the news digest service's binary
+	// (buildreport.ServiceNewsDigest names the same one).
+	newsDigestName = "agent-repl-newsdigest"
 	nodeName       = "node"
 )
 
@@ -116,6 +120,8 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 			servicesGroup[pid] = out.groups[pid]
 		case id.Name == chessboardName && platform.ServiceParent(ids, id.PPID):
 			out.groups[pid] = Group{Process: ProcessChessboard}
+		case id.Name == newsDigestName && platform.ServiceParent(ids, id.PPID):
+			out.groups[pid] = Group{Process: ProcessNewsDigest}
 			services = append(services, pid)
 			servicesGroup[pid] = out.groups[pid]
 		case emacs != 0 && webkit:
@@ -145,7 +151,7 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 		claimDescendants(out.groups, children, shim, Group{Process: ProcessShimTools, Workspace: out.groups[shim].Workspace})
 	}
 	// AN AUXILIARY SERVICE'S DESCENDANTS ARE ITS OWN: the tools the
-	// persistent-wifi, Watcher and chess board services run are measured with each, not
+	// persistent-wifi, Watcher, chess board and news digest services run are measured with each, not
 	// with the daemon.
 	for _, service := range services {
 		claimDescendants(out.groups, children, service, servicesGroup[service])

@@ -398,6 +398,9 @@ const (
 	// ProcessChessboard is the chess board service and every command it runs
 	// (npm, go, gns, cee-webapp's launcher).
 	ProcessChessboard = "chessboard"
+	// ProcessNewsDigest is the news digest service and the vendor CLI runs it
+	// starts for the digest's model calls.
+	ProcessNewsDigest = "news_digest"
 	ProcessShim       = "shim"
 	ProcessShimTools  = "shim_tools"
 	ProcessEmacs      = "emacs"

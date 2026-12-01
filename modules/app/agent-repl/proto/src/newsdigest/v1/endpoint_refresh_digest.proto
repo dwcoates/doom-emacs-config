@@ -1,0 +1,74 @@
+// endpoint_refresh_digest.proto — RefreshDigest: make a digest now instead of
+// at the daily cadence. The cadence is measured from this run afterwards,
+// exactly as from a scheduled one.
+
+syntax = "proto3";
+
+package newsdigest.v1;
+
+option go_package = "agentrepl/proto/newsdigest/v1;newsdigestv1";
+
+message RefreshDigestRequest {}
+
+// THE ARM IS THE OUTCOME; exactly one is set.
+message RefreshDigestResponse {
+  oneof result {
+    // The run finished.
+    RefreshDigestSuccess success = 1;
+    // No run completed.
+    RefreshDigestError error = 2;
+  }
+}
+
+// The run finished.
+message RefreshDigestSuccess {
+  // THE ARM IS WHAT THE RUN PRODUCED; exactly one is set.
+  oneof produced {
+    // A digest was made and now stands.
+    RefreshDigestShown shown = 1;
+    // Nothing new was found; no digest stands for this run.
+    RefreshDigestNothingNew nothing_new = 2;
+  }
+}
+
+// A digest now stands.
+message RefreshDigestShown {
+  // How many items it holds.
+  uint32 items = 1;
+}
+
+// Nothing was new since the previous digest.
+message RefreshDigestNothingNew {}
+
+// Why no run completed.
+message RefreshDigestError {
+  // THE ARM IS THE CAUSE; exactly one is set.
+  oneof cause {
+    // A digest run is already in progress.
+    RefreshDigestAlreadyRunning already_running = 1;
+    // The model could not condense the news.
+    RefreshDigestModelFailed model_failed = 2;
+    // Every source failed to read.
+    RefreshDigestNoSourceRead no_source_read = 3;
+    // The service's own state could not be read or written.
+    RefreshDigestFailed failed = 4;
+  }
+}
+
+// A run is already in progress.
+message RefreshDigestAlreadyRunning {}
+
+// The model failed.
+message RefreshDigestModelFailed {
+  // The failure in the model call's words.
+  string reason = 1;
+}
+
+// No source could be read.
+message RefreshDigestNoSourceRead {}
+
+// The service failed outside the arms above.
+message RefreshDigestFailed {
+  // What failed, in the service's words, already recorded in its log.
+  string reason = 1;
+}

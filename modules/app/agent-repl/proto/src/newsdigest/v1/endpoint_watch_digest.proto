@@ -1,0 +1,30 @@
+// endpoint_watch_digest.proto — WatchDigest: the standing digest, current
+// value first, then every change.
+
+syntax = "proto3";
+
+package newsdigest.v1;
+
+import "newsdigest/v1/digest.proto";
+
+option go_package = "agentrepl/proto/newsdigest/v1;newsdigestv1";
+
+// Opens the standing watch. It carries nothing: the standing is the
+// machine's, never a caller's.
+message WatchDigestRequest {}
+
+// One publication of the standing. The first message of a stream is the
+// current standing, and each later one is a change from the last, so a
+// caller that joins late is told what stands at once.
+message WatchDigestResponse {
+  // THE ARM IS THE STANDING; exactly one is set.
+  oneof standing {
+    // A digest stands until dismissed.
+    DigestOverlay shown = 1;
+    // No digest stands: none was made, or the last one was dismissed.
+    DigestNone none = 2;
+  }
+}
+
+// No digest stands.
+message DigestNone {}

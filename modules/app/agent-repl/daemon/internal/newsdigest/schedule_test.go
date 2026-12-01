@@ -124,23 +124,6 @@ func TestARunFarFromDueLooksAgainAfterTheRecheck(t *testing.T) {
 	}
 }
 
-func TestADaemonThatDoesNotServeStartsNoRun(t *testing.T) {
-	// Arrange
-	w := newWorld(t)
-	w.serves = false
-
-	// Act
-	next := pastStartDelay(t, w)
-
-	// Assert
-	if next != DefaultRecheck || len(w.store.recorded()) != 0 {
-		t.Fatalf("wait = %v with %d runs, want the recheck and no run", next, len(w.store.recorded()))
-	}
-	if len(records(w.log, "info", opSchedule)) != 1 {
-		t.Fatalf("records = %v, want the gate's one INFO", w.log.Records())
-	}
-}
-
 func TestARunAnotherDaemonHoldsIsLookedAtAgainAfterTheRecheck(t *testing.T) {
 	// Arrange
 	w := newWorld(t)
