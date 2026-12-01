@@ -1220,6 +1220,22 @@ The row is uncovered: no fold covers it, and it carries its identity alone."
                               :recency-gutter)
                    '(:reach (:arm :newer :value (:presses 2)))))))
 
+(ert-deftest agent-repl-test-wire-roster-open-row-decodes-its-fold-indicator ()
+  "A row whose collapsed children fold hides workspaces carries how many."
+  (let ((open (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":3}")))
+    (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                               #'agent-repl-wire-decode-roster-open-row
+                               (concat (substring open 0 -1) ",\"foldHides\":{\"workspaces\":2}}"))
+                              :fold-hides)
+                   '(:workspaces 2)))))
+
+(ert-deftest agent-repl-test-wire-roster-open-row-without-a-fold-indicator-decodes-none ()
+  "A row whose fold hides nothing carries no indicator."
+  (should-not (plist-get (agent-repl-test-wire-roster--decode
+                          #'agent-repl-wire-decode-roster-open-row
+                          (agent-repl-test-wire-roster--open-row "\"numbered\":{\"number\":3}"))
+                         :fold-hides)))
+
 (ert-deftest agent-repl-test-wire-roster-open-row-without-a-gutter-decodes-none ()
   "A row the walk does not reach soon carries no gutter."
   (should-not (plist-get (agent-repl-test-wire-roster--decode
@@ -1415,7 +1431,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
                           "\"header\":{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":2}},"
                           "\"expanded\":{\"collapsible\":{}}}"))
                  '(:key (:repository (:id "r1" :dir "/src"))
-                   :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0))
+                   :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0) :fold-hides nil)
                    :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil)))
                    :divergence (:state (:arm :pending :value nil))
                    :entries nil))))
@@ -1458,7 +1474,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
                   :entry)
                  '(:arm :subsection
                    :value (:kind (:arm :named :value (:key (:subsection-id "s1")))
-                           :header (:label (:text "later") :count (:workspaces 0 :unfolded 0))
+                           :header (:label (:text "later") :count (:workspaces 0 :unfolded 0) :fold-hides nil)
                            :open-rows (:rows nil)
                            :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil))))))))
 
@@ -1790,7 +1806,7 @@ A hand-rolled list decoder would skip the shared helper and fail here."
                   #'agent-repl-wire-decode-workspace-roster
                   agent-repl-test-wire-roster--roster-json)
                  '(:repository (:sections ((:key (:repository (:id "r1" :dir "/src"))
-                                            :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0))
+                                            :header (:label (:text "doom") :count (:workspaces 2 :unfolded 0) :fold-hides nil)
                                             :fold (:arm :expanded :value (:collapse (:arm :collapsible :value nil)))
                                             :divergence (:state (:arm :pending :value nil))
                                             :entries nil))
@@ -2894,7 +2910,28 @@ are retired with the async merge: a subject carrying either is refused."
   (should (equal (agent-repl-test-wire-roster--decode
                   #'agent-repl-wire-decode-roster-open-header
                   "{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":4,\"unfolded\":1}}")
-                 '(:label (:text "doom") :count (:workspaces 4 :unfolded 1)))))
+                 '(:label (:text "doom") :count (:workspaces 4 :unfolded 1) :fold-hides nil))))
+
+(ert-deftest agent-repl-test-wire-roster-open-header-decodes-its-fold-indicator ()
+  "A header whose collapsed fold hides workspaces carries how many."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-header
+                             (concat "{\"label\":{\"text\":\"doom\"},\"count\":{\"workspaces\":4,\"unfolded\":1},"
+                                     "\"foldHides\":{\"workspaces\":3}}"))
+                            :fold-hides)
+                 '(:workspaces 3))))
+
+(ert-deftest agent-repl-test-wire-roster-a-fold-indicator-hiding-none-is-a-breach ()
+  "A fold that hides nothing carries no indicator, so one of 0 is a breach."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-fold-hides "{}")
+                 '("RosterFoldHides" workspaces "a fold indicator hides at least one workspace"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-fold-indicator-refuses-an-unknown-field ()
+  "An unknown key on the fold indicator is refused at the indicator."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-fold-hides "{\"workspaces\":1,\"rows\":2}")
+                 '("RosterFoldHides" rows "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-roster-open-header-without-a-count-is-a-breach ()
   "The open header's count is always set, so its absence is a contract breach."

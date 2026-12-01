@@ -71,14 +71,14 @@ func (r *resolver) repositoryView(repos []openRepo, orphans map[ids.RepoID][]wsm
 				Kind: &frontendv1.RosterSubsection_Named{Named: &frontendv1.RosterSubsectionNamed{
 					Key: &frontendv1.RosterSubsectionKey{SubsectionId: string(region.subsection.ID)},
 				}},
-				Header:   openHeader(region.subsection.Name, regionCount),
+				Header:   openHeader(region.subsection.Name, regionCount, region.subsection.Folded),
 				OpenRows: rows,
 			}
 			setSubsectionFold(sub, region.subsection.Folded, holdsCurrent(r.state.reg, tabs, current, wsm.SubsectionMembers(region.subsection.ID)))
 			section.Entries = append(section.Entries, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Subsection{Subsection: sub}})
 		}
 		addOpenCount(shown, count)
-		section.Header = openHeader(placed.repo.Name, count)
+		section.Header = openHeader(placed.repo.Name, count, placed.repo.Folded)
 		setRepoFold(section, placed.repo.Folded, holdsCurrent(r.state.reg, tabs, current, wsm.RepositoryMembers(filed, placed.repo.ID)))
 		out.Sections = append(out.Sections, section)
 	}
@@ -114,14 +114,31 @@ func addOpenCount(total, part *frontendv1.RosterOpenCount) {
 }
 
 // openHeader composes a repository section's or a subsection's header: its
-// label and its count, which its caller reads off the very rows the part
-// carries (openCount), so it can never disagree with them, and no client
-// counts rows for itself.
-func openHeader(label string, count *frontendv1.RosterOpenCount) *frontendv1.RosterOpenHeader {
+// label, its count, which its caller reads off the very rows the part
+// carries (openCount), so it can never disagree with them, and the fold
+// indicator the part's own fold, FOLDED, draws over those rows (foldHides).
+// No client counts rows for itself.
+func openHeader(label string, count *frontendv1.RosterOpenCount, folded bool) *frontendv1.RosterOpenHeader {
 	return &frontendv1.RosterOpenHeader{
-		Label: &frontendv1.RosterLabel{Text: label},
-		Count: count,
+		Label:     &frontendv1.RosterLabel{Text: label},
+		Count:     count,
+		FoldHides: foldHides(folded, count),
 	}
+}
+
+// foldHides states the fold indicator (frontendv1.RosterFoldHides, owner
+// ruling 2026-12-01) of a box whose own fold is FOLDED over the rows COUNT
+// counts (openCount), at every depth: how many of them are hidden, their tab
+// folded. It is THE ONE count of a fold indicator, for a repository section,
+// a subsection and a row's children alike, and it is nil while the box is
+// expanded or its fold hides nothing (empty, or every row surfaced), so a
+// fold that hides nothing draws neither the strike nor the count.
+func foldHides(folded bool, count *frontendv1.RosterOpenCount) *frontendv1.RosterFoldHides {
+	hidden := count.GetWorkspaces() - count.GetUnfolded()
+	if !folded || hidden == 0 {
+		return nil
+	}
+	return &frontendv1.RosterFoldHides{Workspaces: hidden}
 }
 
 // repoQueue is one repository's merge queue as the merge queue section draws
@@ -610,6 +627,10 @@ func (r *resolver) openRow(node openNode, folded bool, numbers *tabNumberer, rc 
 		}
 		out.RepositoryBlocks = append(out.RepositoryBlocks, composed)
 	}
+	// THE ROW'S FOLD INDICATOR counts its whole family under its children
+	// fold, the own-repository children and every block's rows, at every
+	// depth (frontend.v1.RosterOpenRow.fold_hides).
+	out.FoldHides = foldHides(node.ws.ChildrenFolded, openCount(rosterwalk.OpenFamily(out)))
 	return out
 }
 
