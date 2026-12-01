@@ -18,6 +18,7 @@ const (
 	ProcessSidecar        = restarttiming.ProcessSidecar
 	ProcessPersistentWifi = restarttiming.ProcessPersistentWifi
 	ProcessWatcher        = restarttiming.ProcessWatcher
+	ProcessChessboard     = restarttiming.ProcessChessboard
 	ProcessShim           = restarttiming.ProcessShim
 	ProcessShimTools      = restarttiming.ProcessShimTools
 	ProcessEmacs          = restarttiming.ProcessEmacs
@@ -48,7 +49,10 @@ const (
 	// watcherName is the Watcher service's binary (buildreport.ServiceWatcher
 	// names the same one).
 	watcherName = "agent-repl-watcher"
-	nodeName    = "node"
+	// chessboardName is the chess board service's binary
+	// (buildreport.ServiceChessboard names the same one).
+	chessboardName = "agent-repl-chessboard"
+	nodeName       = "node"
 )
 
 // Group is a set of processes measured together. Workspace is set for a
@@ -110,6 +114,10 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 			out.groups[pid] = Group{Process: ProcessWatcher}
 			services = append(services, pid)
 			servicesGroup[pid] = out.groups[pid]
+		case id.Name == chessboardName && platform.ServiceParent(ids, id.PPID):
+			out.groups[pid] = Group{Process: ProcessChessboard}
+			services = append(services, pid)
+			servicesGroup[pid] = out.groups[pid]
 		case emacs != 0 && webkit:
 			group, ok := webkitRoles[role]
 			if !ok {
@@ -137,7 +145,7 @@ func classify(platform Platform, ids map[int]Identity, self, emacs int, sockDir 
 		claimDescendants(out.groups, children, shim, Group{Process: ProcessShimTools, Workspace: out.groups[shim].Workspace})
 	}
 	// AN AUXILIARY SERVICE'S DESCENDANTS ARE ITS OWN: the tools the
-	// persistent-wifi service and the Watcher run are measured with each, not
+	// persistent-wifi, Watcher and chess board services run are measured with each, not
 	// with the daemon.
 	for _, service := range services {
 		claimDescendants(out.groups, children, service, servicesGroup[service])

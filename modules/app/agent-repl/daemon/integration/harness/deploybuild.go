@@ -108,6 +108,10 @@ type DeploySources struct {
 	// Login, when set, is the Login service binary the world really runs
 	// (loginservice.go), staged the way Wifi is.
 	Login string
+	// Chessboard, when set, is the chess board service binary the world
+	// really runs (chessboardservice.go), staged the way Tests is. Unset, the
+	// staged service is a placeholder whose report the harness states itself.
+	Chessboard string
 }
 
 // realServices reports whether the staged services are real binaries.
@@ -133,6 +137,9 @@ func (s DeploySources) placeholderServices() []string {
 	}
 	if s.Login == "" {
 		out = append(out, buildreport.ServiceLogin)
+	}
+	if s.Chessboard == "" {
+		out = append(out, buildreport.ServiceChessboard)
 	}
 	return out
 }
@@ -201,6 +208,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
   ` + service(buildreport.ServicePersistentWifi, src.Wifi) + `
   ` + service(buildreport.ServiceWatcher, "") + `
   ` + service(buildreport.ServiceLogin, src.Login) + `
+  ` + service(buildreport.ServiceChessboard, src.Chessboard) + `
   printf 'harness shim-lock\n' > "$out/cache-bin/shim-lock"
   printf 'harness sockethold\n' > "$out/cache-bin/sockethold"
   mkdir -p "$out/wifi-helper/` + persistentwifi.WifiAppName + `/Contents/Resources"
@@ -210,7 +218,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
     printf ` + shellword.Quote(strings.TrimSuffix(fakeLauncherExecutable, "\n")+"\n") + ` > "$out/cache-bin/Zettel.app/Contents/MacOS/Zettel"
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.Zettel.app.$f"; done
   fi
-  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login shim-lock sockethold; do
+  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard shim-lock sockethold; do
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.$n.$f"; done
   done
   exit 0

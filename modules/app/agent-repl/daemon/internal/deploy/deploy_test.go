@@ -1706,7 +1706,7 @@ func TestAStaleStandaloneRestartsAloneAndIsReported(t *testing.T) {
 		{name: "reports the fresh build: nothing restarts", want: UpToDate},
 		{name: "reports an older build: it alone restarts", stale: true, want: Restarted},
 	}
-	builds := map[Component][2]string{ComponentZettel: {theOld.zettel, theFresh.zettel}, ComponentTests: {theOld.tests, theFresh.tests}, ComponentPersistentWifi: {theOld.wifiService, theFresh.wifiService}, ComponentWatcher: {theOld.watcherService, theFresh.watcherService}, ComponentLogin: {theOld.loginService, theFresh.loginService}}
+	builds := map[Component][2]string{ComponentZettel: {theOld.zettel, theFresh.zettel}, ComponentTests: {theOld.tests, theFresh.tests}, ComponentPersistentWifi: {theOld.wifiService, theFresh.wifiService}, ComponentWatcher: {theOld.watcherService, theFresh.watcherService}, ComponentLogin: {theOld.loginService, theFresh.loginService}, ComponentChessboard: {theOld.chessboardService, theFresh.chessboardService}}
 	for _, sv := range Standalones {
 		for _, tc := range cases {
 			t.Run(sv.Short+" "+tc.name, func(t *testing.T) {
@@ -2188,8 +2188,8 @@ func TestADeployTellsItsHotReloadEveryStep(t *testing.T) {
 		want    []string
 	}{
 		{"a deploy whose daemon stays", func(*testing.T, *harness) {}, []string{
-			"begin", "built:11", "install_began", "install_ended",
-			"current:store", "current:sidecar", "current:zettel", "current:test service", "current:persistent-wifi service", "current:Watcher service", "current:login service",
+			"begin", "built:12", "install_began", "install_ended",
+			"current:store", "current:sidecar", "current:zettel", "current:test service", "current:persistent-wifi service", "current:Watcher service", "current:login service", "current:chess board service",
 			"daemon_current", "shims_judging", "shims_judged", "webapp_judged",
 		}},
 		{"a stale store restarts the sidecar with it", func(t *testing.T, h *harness) {

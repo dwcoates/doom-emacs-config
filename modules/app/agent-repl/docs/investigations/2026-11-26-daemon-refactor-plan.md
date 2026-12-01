@@ -187,7 +187,7 @@ This item is cleanup for the test work, not a refactor item.
 
 Owner direction, 2026-11-27: alongside the in-process modules, code that talks to the rest of the daemon very little and rarely changes leaves the daemon for a service of its own, so it stops rebuilding and redeploying with the daemon.
 The procedure is `/agent-repl-extract-service`. The contracts are in `AGENTS.md` ("Frontends connect only to the daemon; auxiliary services sit behind it"), `proto/AGENTS.md` ("An auxiliary service's protos are its own, and import no core package") and `services/AGENTS.md` ("An auxiliary service is isolated from the daemon").
-The persistent-wifi service was the first, and it still imports `agentrepl.v1`; the fix goes back to the workspace that made it.
+The persistent-wifi service was the first, and it still imports `agentrepl.v1`; the fix goes back to the workspace that made it. The chess board service (5.4) was the second, and it imports no core package.
 
 Which core protos each candidate's closure pulls in today, from `go list -deps` on 2026-11-27:
 
@@ -195,7 +195,7 @@ Which core protos each candidate's closure pulls in today, from `go list -deps` 
 | --- | --- |
 | `procmetrics`, `webfootprint`, `login` (landed as the Login service), `gnsclient` | none |
 | `storagesweep`, `worktreereap` | through `wsm`: `conversation.v1`, `frontend.v1`, `workspace.v1` and others |
-| `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` |
+| `chessboard` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1` (before it moved: now `chessboard.v1` alone) |
 | `newsdigest` | `agentrepl.v1`, `frontend.v1` and others |
 | `slackwatch`, `prwatch` | nearly every core package, through `merge` and `prompthandler` |
 
@@ -228,8 +228,15 @@ The plan as first written follows.
 
 ### 5.4 Chess boards (`chessboard.v1`)
 
+LANDED 2026-11-27 as `daemon/cmd/agent-repl-chessboard` (`com.agentrepl.chessboard`). The record is `docs/protobuf-design/chessboard.md`.
+
 - Holds `chessboard`, which builds and runs `cee-webapp` and answers widget data and square clicks.
-- The daemon translates its answers into the feed's `frontend.v1` board.
+- The daemon translates its answers into the feed's `frontend.v1` board, in `internal/chessboardrpc`.
+- Its API is `GetBoard`, a `WatchChanges` stream that opens with an `opened` message, `InspectSquare` and `ReadBundleFile`. It declares no host service, because it never calls the daemon, and it owns no database table.
+- The daemon serves the `/chess-widget/` route by reading each file from the service, so the two share no directory.
+- A board is never shown from before a restart: the daemon marks every drawn board unreachable when the watch ends and asks for each again after `opened`.
+- The service's boot recovery serves the widget build already on disk (`Boards.RecoverBuilt`).
+- Its closure imports only `chessboard.v1`: `go list -deps ./cmd/agent-repl-chessboard | grep proto/` names `chessboard/v1` and `chessboard/v1/chessboardv1connect`.
 
 ### 5.5 News digest (`newsdigest.v1`)
 

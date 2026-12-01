@@ -1,0 +1,41 @@
+// endpoint_watch_changes.proto — WatchChanges: the open acknowledgement,
+// then every board whose state changed, as it now stands.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+import "chessboard/v1/board.proto";
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// Opens the change watch. It carries nothing: the changes are every board's.
+message WatchChangesRequest {}
+
+// One event of the change watch.
+message WatchChangesResponse {
+  // The first message of every stream is `opened`, and every later one is a
+  // `changed`. The set arm is the event.
+  oneof event {
+    // The watch is registered: every change from this point on reaches it.
+    WatchChangesOpened opened = 1;
+    // A board changed.
+    WatchChangesChanged changed = 2;
+  }
+}
+
+// The watch is open. A caller that holds boards asks for each with GetBoard
+// after it receives this and not before, so no change falls between its ask
+// and the watch: a change made after the ask is on the stream, and a change
+// made before it is in the state the ask answers. A service that restarted
+// holds no boards, so a reconnecting caller asks for all of its boards again.
+message WatchChangesOpened {}
+
+// One board whose state changed.
+message WatchChangesChanged {
+  // The board that changed.
+  BoardSession board_session = 1;
+  // The board's state after the change. Several changes to one board between
+  // two sends arrive as one message holding its latest state.
+  BoardState board_state = 2;
+}

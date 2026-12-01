@@ -63,6 +63,12 @@ func (d *Daemon) RunLogPath() string {
 	return filepath.Join(d.StateDir, "logs", "daemon.run.log")
 }
 
+// ChessboardRunLogPath is the chess board service's run log, under the state
+// root.
+func (d *Daemon) ChessboardRunLogPath() string {
+	return filepath.Join(d.StateDir, "logs", "chessboard.run.log")
+}
+
 // WifiRunLogPath is the persistent-wifi service's run log, under the state
 // root's logs directory beside the daemon's.
 func (d *Daemon) WifiRunLogPath() string {

@@ -7,42 +7,42 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 )
 
 // fakeChessBoards answers each session's bubble from a table the test sets,
 // and records which sessions Board was asked for.
 type fakeChessBoards struct {
 	mu      sync.Mutex
-	bubbles map[chessboard.Session]*frontendv1.FeedChessBoard
-	asked   []chessboard.Session
+	bubbles map[chessboardrpc.Session]*frontendv1.FeedChessBoard
+	asked   []chessboardrpc.Session
 }
 
 func newFakeChessBoards() *fakeChessBoards {
-	return &fakeChessBoards{bubbles: map[chessboard.Session]*frontendv1.FeedChessBoard{}}
+	return &fakeChessBoards{bubbles: map[chessboardrpc.Session]*frontendv1.FeedChessBoard{}}
 }
 
 // set makes s's bubble say text in the given arm-builder's shape.
-func (f *fakeChessBoards) set(s chessboard.Session, bubble *frontendv1.FeedChessBoard) {
+func (f *fakeChessBoards) set(s chessboardrpc.Session, bubble *frontendv1.FeedChessBoard) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.bubbles[s] = bubble
 }
 
-func (f *fakeChessBoards) Board(s chessboard.Session) *frontendv1.FeedChessBoard {
+func (f *fakeChessBoards) Board(s chessboardrpc.Session) *frontendv1.FeedChessBoard {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked = append(f.asked, s)
 	return f.bubbles[s]
 }
 
-func (f *fakeChessBoards) View(s chessboard.Session) *frontendv1.FeedChessBoard {
+func (f *fakeChessBoards) View(s chessboardrpc.Session) *frontendv1.FeedChessBoard {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.bubbles[s]
 }
 
-var boardSession = chessboard.Session{ID: "agent-a", GameID: "g-1"}
+var boardSession = chessboardrpc.Session{ID: "agent-a", GameID: "g-1"}
 
 // preparingBubble is a board still being readied, saying step.
 func preparingBubble(step string) *frontendv1.FeedChessBoard {
@@ -176,7 +176,7 @@ func TestRefreshChessBoardsRepublishesTheBoardWithItsNewState(t *testing.T) {
 	h.boards.set(boardSession, preparingBubble("Loading the game…"))
 
 	// Act.
-	h.resolver.RefreshChessBoards([]chessboard.Session{boardSession})
+	h.resolver.RefreshChessBoards([]chessboardrpc.Session{boardSession})
 
 	// Assert.
 	if got := h.chessBoard().GetPreparing().GetStep().GetText(); got != "Loading the game…" {
@@ -192,7 +192,7 @@ func TestRefreshChessBoardsLeavesOtherSessionsBoardsAlone(t *testing.T) {
 	h.boards.set(boardSession, preparingBubble("Loading the game…"))
 
 	// Act.
-	h.resolver.RefreshChessBoards([]chessboard.Session{{ID: "agent-b", GameID: "g-2"}})
+	h.resolver.RefreshChessBoards([]chessboardrpc.Session{{ID: "agent-b", GameID: "g-2"}})
 
 	// Assert.
 	if got := h.chessBoard().GetPreparing().GetStep().GetText(); got != "Building the chess widget…" {
@@ -210,7 +210,7 @@ func TestRefreshChessBoardsForgetsABoardWhoseRowLeftItsFeed(t *testing.T) {
 	delete(h.resolver.feed(s, board.at.feed).rows, board.row.GetValue())
 
 	// Act.
-	h.resolver.RefreshChessBoards([]chessboard.Session{boardSession})
+	h.resolver.RefreshChessBoards([]chessboardrpc.Session{boardSession})
 
 	// Assert.
 	if _, ok := s.chessBoards["unit-1"]; ok {

@@ -14,7 +14,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 )
 
 // fakeChessSquares answers square clicks from a fixed answer or error, and
@@ -25,12 +25,12 @@ type fakeChessSquares struct {
 	asked  []string
 }
 
-func (f *fakeChessSquares) InspectSquare(_ context.Context, s chessboard.Session, gamePoint int64, square uint32) ([]byte, error) {
+func (f *fakeChessSquares) InspectSquare(_ context.Context, s chessboardrpc.Session, gamePoint int64, square uint32) ([]byte, error) {
 	f.asked = append(f.asked, fmt.Sprintf("%s/%s@%d:%d", s.ID, s.GameID, gamePoint, square))
 	return f.answer, f.err
 }
 
-var squareSession = chessboard.Session{ID: "agent-a", GameID: "g-1"}
+var squareSession = chessboardrpc.Session{ID: "agent-a", GameID: "g-1"}
 
 // inspect sends one square click through the server.
 func inspect(t *testing.T, h *harness, token *frontendv1.FeedChessBoardSquareToken) (*agentreplv1.InspectChessBoardSquareResponse, error) {
@@ -77,7 +77,7 @@ func TestInspectChessBoardSquareRefusesATokenItDidNotMint(t *testing.T) {
 func TestInspectChessBoardSquareAnswersAGoneSessionWithItsArm(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.ChessBoards.err = fmt.Errorf("%w: swept", chessboard.ErrSessionGone)
+	h.ChessBoards.err = fmt.Errorf("%w: swept", chessboardrpc.ErrSessionGone)
 
 	// Act.
 	resp, err := inspect(t, h, squareSession.Token())
@@ -91,7 +91,7 @@ func TestInspectChessBoardSquareAnswersAGoneSessionWithItsArm(t *testing.T) {
 func TestInspectChessBoardSquareAnswersAnUnreachableBackendWithItsArm(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
-	h.ChessBoards.err = fmt.Errorf("%w: connection refused", chessboard.ErrBackend)
+	h.ChessBoards.err = fmt.Errorf("%w: connection refused", chessboardrpc.ErrBackend)
 
 	// Act.
 	resp, err := inspect(t, h, squareSession.Token())
@@ -125,7 +125,7 @@ func TestTheChessWidgetBundleIsMountedOnItsRoute(t *testing.T) {
 	rec := httptest.NewRecorder()
 
 	// Act.
-	h.Server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, chessboard.BundleRoute+"stamp/cee-web-widget.js", nil))
+	h.Server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, chessboardrpc.BundleRoute+"stamp/cee-web-widget.js", nil))
 
 	// Assert.
 	if rec.Body.String() != "bundle" {

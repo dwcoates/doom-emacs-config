@@ -27,6 +27,7 @@ func TestFakeDeployBuilderStagesTheServicesTheWorldRuns(t *testing.T) {
 		realTests bool
 		realWifi  bool
 		realLogin bool
+		realChess bool
 		service   string
 		want      func(store, sidecar, tests string) string
 	}{
@@ -52,6 +53,10 @@ func TestFakeDeployBuilderStagesTheServicesTheWorldRuns(t *testing.T) {
 			want: func(_, _, _ string) string { return "the real login service\n" }},
 		{name: "no real login service stages the placeholder", service: "agent-repl-login",
 			want: func(_, _, _ string) string { return fakeServiceBinary("agent-repl-login") }},
+		{name: "a real chess board service is staged as a link to its binary", realChess: true, service: "agent-repl-chessboard",
+			want: func(_, _, _ string) string { return "the real chess board service\n" }},
+		{name: "no real chess board service stages the placeholder", service: "agent-repl-chessboard",
+			want: func(_, _, _ string) string { return fakeServiceBinary("agent-repl-chessboard") }},
 		{name: "zettel stages the placeholder beside placeholder services", service: "zettel",
 			want: func(_, _, _ string) string { return fakeServiceBinary("zettel") }},
 	}
@@ -78,6 +83,9 @@ func TestFakeDeployBuilderStagesTheServicesTheWorldRuns(t *testing.T) {
 			tests := writeStandIn(t, dir, "real-tests", "the real test service\n")
 			if tc.realTests {
 				src.Tests = tests
+			}
+			if tc.realChess {
+				src.Chessboard = writeStandIn(t, dir, "real-chessboard", "the real chess board service\n")
 			}
 			if tc.realWifi {
 				src.Wifi = writeStandIn(t, dir, "real-wifi", "the real persistent-wifi service\n")
@@ -125,6 +133,7 @@ func TestFakeDeployBuilderLinksEveryRealBinaryItStages(t *testing.T) {
 		Tests:      writeStandIn(t, dir, "real-tests", "the real test service\n"),
 		Wifi:       writeStandIn(t, dir, "real-wifi", "the real persistent-wifi service\n"),
 		Login:      writeStandIn(t, dir, "real-login", "the real login service\n"),
+		Chessboard: writeStandIn(t, dir, "real-chessboard", "the real chess board service\n"),
 	}
 	b := NewFakeDeployBuilder(t, filepath.Join(dir, "bin"), src)
 	b.Stage(DeployCurrent)
@@ -143,6 +152,7 @@ func TestFakeDeployBuilderLinksEveryRealBinaryItStages(t *testing.T) {
 		filepath.Join(out, "cache-bin", buildreport.ServiceTests):          src.Tests,
 		filepath.Join(out, "cache-bin", buildreport.ServicePersistentWifi): src.Wifi,
 		filepath.Join(out, "cache-bin", buildreport.ServiceLogin):          src.Login,
+		filepath.Join(out, "cache-bin", buildreport.ServiceChessboard):     src.Chessboard,
 	} {
 		a, err := os.Stat(staged)
 		if err != nil {
@@ -212,12 +222,13 @@ func TestPlaceholderServicesAreTheOnesNoWorldRunsForReal(t *testing.T) {
 		sources DeploySources
 		want    []string
 	}{
-		{name: "no real services", sources: DeploySources{}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin}},
-		{name: "a real store and sidecar", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin}},
-		{name: "a real test service", sources: DeploySources{Tests: "/bin/tests"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServicePersistentWifi, buildreport.ServiceLogin}},
-		{name: "a real persistent-wifi service", sources: DeploySources{Wifi: "/bin/wifi"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServiceLogin}},
-		{name: "a real login service", sources: DeploySources{Login: "/bin/login"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi}},
-		{name: "every service real but zettel and the Watcher", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar", Tests: "/bin/tests", Wifi: "/bin/wifi", Login: "/bin/login"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher}},
+		{name: "no real services", sources: DeploySources{}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard}},
+		{name: "a real store and sidecar", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard}},
+		{name: "a real test service", sources: DeploySources{Tests: "/bin/tests"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard}},
+		{name: "a real persistent-wifi service", sources: DeploySources{Wifi: "/bin/wifi"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServiceLogin, buildreport.ServiceChessboard}},
+		{name: "a real login service", sources: DeploySources{Login: "/bin/login"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceChessboard}},
+		{name: "a real chess board service", sources: DeploySources{Chessboard: "/bin/chessboard"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin}},
+		{name: "every service real but zettel and the Watcher", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar", Tests: "/bin/tests", Wifi: "/bin/wifi", Login: "/bin/login", Chessboard: "/bin/chessboard"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

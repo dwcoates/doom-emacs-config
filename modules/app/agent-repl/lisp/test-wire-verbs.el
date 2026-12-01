@@ -1584,7 +1584,8 @@ wire."
                     ("DEPLOY_COMPONENT_LAUNCHER" :launcher)
                     ("DEPLOY_COMPONENT_PERSISTENT_WIFI" :persistent-wifi)
                     ("DEPLOY_COMPONENT_WATCHER" :watcher)
-                    ("DEPLOY_COMPONENT_LOGIN" :login)))
+                    ("DEPLOY_COMPONENT_LOGIN" :login)
+                    ("DEPLOY_COMPONENT_CHESSBOARD" :chessboard)))
       (should (equal (plist-get
                       (car (plist-get
                             (plist-get (agent-repl-test-wire-verbs--deploy

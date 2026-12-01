@@ -15,8 +15,7 @@ import (
 // THE CEE CALLS, over Connect's unary protocol with its binary codec. The two
 // requests are tiny and are encoded here with protowire against CEE's field
 // numbers, because CEE's schema lives in another repository whose bindings
-// this module does not import (docs/protobuf-design/chess-board-feed.md; the
-// numbers are vetting item V1). The answers are relayed as bytes: the widget
+// this module does not import (docs/protobuf-design/chessboard.md). The answers are relayed as bytes: the widget
 // data and the square answer reach the widget exactly as cee-webapp sent them.
 
 // The two procedures, as Connect routes them.

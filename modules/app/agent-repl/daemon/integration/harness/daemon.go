@@ -569,6 +569,9 @@ type Daemon struct {
 	// TestsSocket is the socket of the real test service its merge gates run
 	// on, shared by every daemon over its state root (TestsSocketFor).
 	TestsSocket string
+	// ChessboardSocket is the socket of the real chess board service the
+	// daemon's boards run on, one per state root (ChessboardSocketFor).
+	ChessboardSocket string
 	// WifiSocket is the socket of the real persistent-wifi service the
 	// topbar's mode change passes through, shared by every daemon over its
 	// state root (WifiSocketFor).
@@ -881,9 +884,10 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	d.Deploy = NewFakeDeployBuilder(t, fakeBin, DeploySources{
 		ShimMain: mainJS, WebappDist: d.WebappDir,
 		Store: opts.ServiceBinaries.Store, Sidecar: opts.ServiceBinaries.Sidecar,
-		Tests: TestServiceBinary(t),
-		Wifi:  WifiServiceBinary(t),
-		Login: LoginServiceBinary(t),
+		Tests:      TestServiceBinary(t),
+		Wifi:       WifiServiceBinary(t),
+		Login:      LoginServiceBinary(t),
+		Chessboard: ChessboardServiceBinary(t),
 	})
 	fakeClaude := NewFakeClaude(t, fakeBin)
 	d.LoginSocket = ensureLoginService(t, d, fakeClaude, opts.NoFake)
@@ -930,6 +934,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	if node == "" {
 		node = FakeShimBinary(t)
 	}
+	d.ChessboardSocket = ensureChessboardService(t, d, root, multiRoot)
 	args := []string{
 		"--state-dir", d.StateDir,
 		"--node", node,
@@ -944,6 +949,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		// is answered Unavailable, as a Watcher that is down is.
 		"--watcher-socket", WatcherSocketFor(d.StateDir),
 		"--login-socket", d.LoginSocket,
+		"--chessboard-socket", d.ChessboardSocket,
 		"--prompts-dir", d.PromptsDir,
 		"--default-config-dir", d.DefaultConfigDir,
 		"--multi-repo-config-dir", d.MultiRepoConfigDir,

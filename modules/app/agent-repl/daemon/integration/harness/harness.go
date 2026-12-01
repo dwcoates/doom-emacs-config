@@ -80,13 +80,14 @@ import (
 
 // Binaries built once per `go test` run by Main.
 var (
-	daemonBinary   string
-	fakeshimBinary string
-	gitBinary      string
-	testsBinary    string
-	wifiBinary     string
-	loginBinary    string
-	buildErr       error
+	daemonBinary     string
+	fakeshimBinary   string
+	gitBinary        string
+	testsBinary      string
+	wifiBinary       string
+	loginBinary      string
+	chessboardBinary string
+	buildErr         error
 	// checkoutRepo is the real repository root every daemon's own pinned
 	// checkout is laid from (newDaemonCheckout); runPinned sets it once.
 	checkoutRepo string
@@ -217,6 +218,10 @@ func mainIn(m *testing.M, module, root string) int {
 		// (loginservice.go): a real one over the fake vendor binary, never the
 		// owner's.
 		{&loginBinary, "agent-repl-login", "./cmd/agent-repl-login", "", false, nil},
+		// THE CHESS BOARD SERVICE EVERY DAEMON'S FEED BOARDS RUN ON
+		// (chessboardservice.go): a real one with no checkout to resolve,
+		// never the owner's.
+		{&chessboardBinary, "agent-repl-chessboard", "./cmd/agent-repl-chessboard", "", false, nil},
 	} {
 		path, err := testenv.ProgramOr(os.Getenv, b.name, func() (string, error) {
 			d, err := binDir()
@@ -468,6 +473,15 @@ func LoginServiceBinary(t testing.TB) string {
 		t.Fatal("harness: the suite's TestMain must call harness.Main")
 	}
 	return loginBinary
+}
+
+// ChessboardServiceBinary is the built chess board service.
+func ChessboardServiceBinary(t testing.TB) string {
+	t.Helper()
+	if chessboardBinary == "" {
+		t.Fatal("harness: the suite's TestMain must call harness.Main")
+	}
+	return chessboardBinary
 }
 
 // FakeGitBinary is the built scripted `git`.

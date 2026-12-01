@@ -1,0 +1,50 @@
+// endpoint_get_board.proto — GetBoard: a board as it stands, started
+// resolving when no resolution of it is under way.
+
+syntax = "proto3";
+
+package chessboard.v1;
+
+import "chessboard/v1/board.proto";
+
+option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
+
+// Asks for a board. The ask starts the board's resolution when none is under
+// way, and every later change arrives on WatchChanges.
+message GetBoardRequest {
+  // The board asked for. Both ids must be non-empty.
+  BoardSession board_session = 1;
+}
+
+// The board as it stands at the ask.
+message GetBoardResponse {
+  // The outcome of the ask.
+  oneof result {
+    // The board's state at the ask. A board never asked for before is
+    // preparing.
+    GetBoardSuccess success = 1;
+    // The ask could not be served.
+    GetBoardError error = 2;
+  }
+}
+
+// A served ask.
+message GetBoardSuccess {
+  // The board's state at the ask.
+  BoardState board_state = 1;
+}
+
+// An ask that could not be served.
+message GetBoardError {
+  // Why it could not.
+  oneof cause {
+    // The ask named no session or no game.
+    GetBoardErrorInvalidSession invalid_session = 1;
+  }
+}
+
+// The ask's session or game id was empty.
+message GetBoardErrorInvalidSession {
+  // What was empty.
+  string detail_text = 1;
+}

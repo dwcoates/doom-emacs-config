@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,7 +24,7 @@ import (
 	"agent-repld/internal/cachelapse"
 	"agent-repld/internal/chat"
 	"agent-repld/internal/checkout"
-	"agent-repld/internal/chessboard"
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/children"
 	"agent-repld/internal/classifier"
 	"agent-repld/internal/classifierupdate"
@@ -722,19 +721,19 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	}
 
 	// THE CHESS BOARDS are built before the feed that draws them: a board's
-	// body is their state, and a change to it re-publishes the board's row
-	// (the chess_boards loop below). They build, start and call the CEE CLI's
-	// widget backend through the one script runner, for the serving lifetime.
+	// body is the chess board service's state for it, and a change to it
+	// re-publishes the board's row (the chess_boards loop below). The service
+	// (cmd/agent-repl-chessboard) builds, starts and calls the CEE CLI's
+	// widget backend; the daemon only passes the boards through.
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: resolve the home directory for the gns cee plugin: %w", err)
+		return nil, fmt.Errorf("agent-repld: resolve the home directory: %w", err)
 	}
-	chessBoards, err := chessboard.New(chessboard.Deps{
+	chessRPC, chessCloseIdle := chessboardrpc.Dial(p.Opts.chessboardSocket)
+	chessBoards, err := chessboardrpc.New(chessboardrpc.Deps{
+		RPC:       chessRPC,
+		CloseIdle: chessCloseIdle,
 		Log:       log,
-		Run:       scripts,
-		Getenv:    os.Getenv,
-		PluginDir: filepath.Join(home, ".gns", "plugins", "cee"),
-		HTTP:      &http.Client{},
 		Life:      ctx,
 	})
 	if err != nil {
@@ -1650,38 +1649,39 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// The metrics surface's version series and the rail's header state it.
 	deployedVersion := deployedversion.NewLoop(git, paths.Checkout, log, p.Metrics, sidebarResolver)
 	deployer, restarter, err := buildDeployer(ctx, deployerParams{
-		WifiTools:      wifiTools,
-		WifiSocket:     p.Opts.wifiSocket,
-		WatcherSocket:  p.Opts.watcherSocket,
-		LoginSocket:    p.Opts.loginSocket,
-		Surfaces:       p.Surfaces,
-		Checkout:       paths.Checkout,
-		WorkConfigRoot: p.Opts.multiRepoConfigDir,
-		ShimMain:       paths.ShimMain,
-		WebappDist:     paths.WebappDist,
-		StateDir:       p.Layout.Dir(),
-		SelfExe:        selfExe,
-		Bundle:         shimBundle,
-		Rollout:        rolloutController,
-		Reports:        reportsRef,
-		Clients:        clients,
-		Runner:         scripts,
-		Store:          p.Opts.storeSocket,
-		TestsSocket:    p.Opts.testsSocket,
-		TestRuns:       mergeMover,
-		Workspace:      fleet.Workspaces,
-		Progress:       deployEdges,
-		Faults:         p.DB,
-		Joining:        p.Opts.joining != "",
-		Getenv:         os.Getenv,
-		Deployed:       deployedVersion.Kick,
-		Restarts:       p.Metrics,
-		Windows:        p.Metrics,
-		Reconnects:     p.Reconnects,
-		FoldSweep:      foldSweepRef,
-		HotReload:      hotReload,
-		Launcher:       launcherDeployed(runtime.GOOS),
-		LauncherSocket: p.Opts.launcherSocket,
+		WifiTools:        wifiTools,
+		WifiSocket:       p.Opts.wifiSocket,
+		WatcherSocket:    p.Opts.watcherSocket,
+		LoginSocket:      p.Opts.loginSocket,
+		ChessboardSocket: p.Opts.chessboardSocket,
+		Surfaces:         p.Surfaces,
+		Checkout:         paths.Checkout,
+		WorkConfigRoot:   p.Opts.multiRepoConfigDir,
+		ShimMain:         paths.ShimMain,
+		WebappDist:       paths.WebappDist,
+		StateDir:         p.Layout.Dir(),
+		SelfExe:          selfExe,
+		Bundle:           shimBundle,
+		Rollout:          rolloutController,
+		Reports:          reportsRef,
+		Clients:          clients,
+		Runner:           scripts,
+		Store:            p.Opts.storeSocket,
+		TestsSocket:      p.Opts.testsSocket,
+		TestRuns:         mergeMover,
+		Workspace:        fleet.Workspaces,
+		Progress:         deployEdges,
+		Faults:           p.DB,
+		Joining:          p.Opts.joining != "",
+		Getenv:           os.Getenv,
+		Deployed:         deployedVersion.Kick,
+		Restarts:         p.Metrics,
+		Windows:          p.Metrics,
+		Reconnects:       p.Reconnects,
+		FoldSweep:        foldSweepRef,
+		HotReload:        hotReload,
+		Launcher:         launcherDeployed(runtime.GOOS),
+		LauncherSocket:   p.Opts.launcherSocket,
 	})
 	if err != nil {
 		return nil, err
@@ -2238,10 +2238,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			}
 			return gnsRenewer.Watch(ctx)
 		}},
-		{Name: "chess_boards", Run: func(ctx context.Context) error {
-			chessBoards.Run(ctx, feedResolver.RefreshChessBoards)
-			return nil
-		}},
+		{Name: "chess_boards", Run: afterGate(standalones, func(ctx context.Context) error {
+			return chessBoards.Run(ctx, feedResolver.RefreshChessBoards)
+		})},
 	}
 	log.Debug(graphOperation, "the component graph is built", dlog.Context{
 		"joining": p.Opts.joining != "",

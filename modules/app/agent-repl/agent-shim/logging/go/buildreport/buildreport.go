@@ -51,6 +51,10 @@ const (
 	// ServiceLogin is the Login service (daemon/cmd/agent-repl-login), which
 	// owns the vendor's login terminal per account root.
 	ServiceLogin = "agent-repl-login"
+	// ServiceChessboard is the chess board service
+	// (daemon/cmd/agent-repl-chessboard), which builds and runs the CEE CLI
+	// webapp for the feed's chess boards.
+	ServiceChessboard = "agent-repl-chessboard"
 	// ServiceLauncher is the launcher, Zettel.app (launcher/), which writes
 	// its report from Swift in this same shape (Sources/ZettelLauncher/
 	// BuildReport.swift).

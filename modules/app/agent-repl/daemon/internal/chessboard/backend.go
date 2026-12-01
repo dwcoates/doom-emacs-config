@@ -148,7 +148,7 @@ func (b *backend) ensure(ctx context.Context) (serving, *failure) {
 	case <-run.done:
 		return run.serving, run.failed
 	case <-ctx.Done():
-		return serving{}, &failure{reason: "The daemon stopped before the chess widget's backend was ready."}
+		return serving{}, &failure{reason: "The chess board service stopped before the chess widget's backend was ready."}
 	}
 }
 
@@ -322,6 +322,16 @@ func (b *backend) webappURL(ctx context.Context) (string, *failure) {
 		return "", b.unmet("checkout", fmt.Sprintf("The explanation-engine checkout was not found: set %s or %s.", EngineDirEnv, MultiRepoRootEnv), err, nil)
 	}
 	return b.startWebapp(ctx, checkout)
+}
+
+// recover installs a widget build found on disk at boot as the one the bundle
+// route serves, unless a readying run has already served one.
+func (b *backend) recover(built serving) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.built.widgetStamp == "" {
+		b.built = built
+	}
 }
 
 // builtWidget answers the widget build the last successful readying run

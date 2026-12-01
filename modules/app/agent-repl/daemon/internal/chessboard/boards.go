@@ -8,14 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
-	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
+	chessboardv1 "agentrepl/proto/chessboard/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/inflight"
@@ -25,22 +23,40 @@ import (
 // tree, which a large analysis makes slow but never this slow.
 const callTimeout = 2 * time.Minute
 
-// Deps is what Boards needs from the daemon.
+// Deps is what Boards needs from its host.
 type Deps struct {
-	// Log is the daemon's global logger. Required.
+	// Log is the service's global logger. Required.
 	Log dlog.Logger
 	// Run runs the backend's commands (npm, go, pkill, gns). Required;
 	// production binds internal/scriptrunner.
 	Run Runner
-	// Getenv reads the daemon's environment, for the checkout. Required.
+	// Getenv reads the service's environment, for the checkout. Required.
 	Getenv func(string) string
 	// PluginDir is the gns cee plugin's install directory. Required.
 	PluginDir string
 	// HTTP makes the CEE calls. Required.
 	HTTP *http.Client
-	// Life is the daemon's lifetime: it bounds every readying run and CEE
-	// call, and ends Changed. Required.
+	// Life is the service's lifetime: it bounds every readying run and CEE
+	// call. Required.
 	Life context.Context
+	// Telemetry counts each finished resolution. Required.
+	Telemetry Telemetry
+}
+
+// The outcomes a finished resolution has, as Telemetry counts them.
+const (
+	// OutcomeReady is a resolution that left the board ready to mount.
+	OutcomeReady = "ready"
+	// OutcomeUnavailable is a resolution that left the board unavailable.
+	OutcomeUnavailable = "unavailable"
+)
+
+// Telemetry is the service's metrics, as Boards reports to them
+// (internal/chessboardmetrics implements it).
+type Telemetry interface {
+	// CountResolution counts one finished resolution by its outcome
+	// (OutcomeReady or OutcomeUnavailable).
+	CountResolution(outcome string)
 }
 
 // Boards is every board's state, keyed by its session. A board is resolved
@@ -54,13 +70,10 @@ type Boards struct {
 	mu sync.Mutex
 	// boards is each session's state.
 	boards map[Session]*board
-	// changed is every session whose bubble changed since Changed last
-	// answered.
-	changed map[Session]struct{}
-	// wake is signalled when changed gains a session.
-	wake chan struct{}
+	// watchers is every open change watch (Watch).
+	watchers map[*Watcher]struct{}
 	// resolutions counts every resolution goroutine under way, so Wait (and
-	// Run, when it stops) joins them: no resolution outlives the boards'
+	// the service's stop) joins them: no resolution outlives the boards'
 	// owner, writing into a plugin dir or checkout its owner is tearing down.
 	resolutions sync.WaitGroup
 	// settled is told each session whose resolution ended, after its body is
@@ -71,17 +84,17 @@ type Boards struct {
 
 // board is one session's state.
 type board struct {
-	// body is the bubble's state arm as it stands.
-	body isBody
+	// state is the board's state as it stands.
+	state *chessboardv1.BoardState
 	// resolving is set while a resolution of this board is under way.
 	resolving bool
 }
 
-// isBody is one of the bubble's three state arms: *FeedChessBoardPreparing,
-// *FeedChessBoardUnavailable or *FeedChessBoardReady. The generated oneof
-// interface is unexported, so the arms are held as their messages and
-// bubble() refuses anything else.
-type isBody = any
+// Change is one board whose state changed, and the state it changed to.
+type Change struct {
+	Session Session
+	State   *chessboardv1.BoardState
+}
 
 // New builds the boards.
 func New(deps Deps) (*Boards, error) {
@@ -98,12 +111,13 @@ func New(deps Deps) (*Boards, error) {
 		return nil, errors.New("chessboard: Deps.HTTP is required")
 	case deps.Life == nil:
 		return nil, errors.New("chessboard: Deps.Life is required")
+	case deps.Telemetry == nil:
+		return nil, errors.New("chessboard: Deps.Telemetry is required")
 	}
 	b := &Boards{
-		deps:    deps,
-		boards:  map[Session]*board{},
-		changed: map[Session]struct{}{},
-		wake:    make(chan struct{}, 1),
+		deps:     deps,
+		boards:   map[Session]*board{},
+		watchers: map[*Watcher]struct{}{},
 	}
 	b.backend = &backend{
 		log:       deps.Log,
@@ -116,14 +130,14 @@ func New(deps Deps) (*Boards, error) {
 	return b, nil
 }
 
-// Board answers the bubble for a session as it stands, and starts resolving
-// the board when no resolution of it is under way.
-func (b *Boards) Board(s Session) *frontendv1.FeedChessBoard {
+// Board answers a session's state as it stands, and starts resolving the
+// board when no resolution of it is under way.
+func (b *Boards) Board(s Session) *chessboardv1.BoardState {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e, ok := b.boards[s]
 	if !ok {
-		e = &board{body: preparing(stepGettingReady)}
+		e = &board{state: preparing(stepGettingReady)}
 		b.boards[s] = e
 	}
 	if !e.resolving {
@@ -134,78 +148,67 @@ func (b *Boards) Board(s Session) *frontendv1.FeedChessBoard {
 			b.resolve(s)
 		})
 	}
-	return bubble(headingFor(s), e.body)
+	return proto.Clone(e.state).(*chessboardv1.BoardState)
 }
 
-// View answers a session's bubble as it stands without starting a resolution:
-// what a re-publication after a change draws. A session never drawn is an
-// invariant violation (only drawn boards change), and panics.
-func (b *Boards) View(s Session) *frontendv1.FeedChessBoard {
+// Watch opens a change watch: every board whose state changes after it opens
+// is handed to its Changed. It sends nothing at its start, so the watch is
+// scoped to its caller's connection and a caller that reconnects asks for
+// each board it holds again (Board). Close it when the caller goes away.
+func (b *Boards) Watch() *Watcher {
+	w := &Watcher{boards: b, pending: map[Session]*chessboardv1.BoardState{}, wake: make(chan struct{}, 1)}
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	e, ok := b.boards[s]
-	if !ok {
-		panic(fmt.Sprintf("chessboard: View of session %v, which was never drawn", s))
-	}
-	return bubble(headingFor(s), e.body)
+	b.watchers[w] = struct{}{}
+	b.mu.Unlock()
+	return w
 }
 
-// FailedRequest answers the bubble for an agent's board call that failed:
-// unavailable, saying what the call said. named may name no session.
-func FailedRequest(named *conversationv1.AgentChessBoardSession, said string) *frontendv1.FeedChessBoard {
-	heading := "Chess board"
-	if s, ok := SessionOf(named); ok {
-		heading = headingFor(s).GetText()
-	}
-	reason := "The agent's board request failed."
-	if said != "" {
-		reason = "The agent's board request failed: " + said
-	}
-	return bubble(&frontendv1.FeedChessBoardHeading{Text: heading}, unavailable(reason))
+// Watcher is one open change watch.
+type Watcher struct {
+	boards *Boards
+	// pending is every session whose state changed since Changed last
+	// answered, with its latest state. Guarded by boards.mu.
+	pending map[Session]*chessboardv1.BoardState
+	// wake is signalled when pending gains a session.
+	wake chan struct{}
 }
 
-// Changed blocks until at least one board's bubble has changed, and answers
-// every changed session. It answers ctx's error when ctx ends first.
-func (b *Boards) Changed(ctx context.Context) ([]Session, error) {
+// Changed blocks until at least one board's state has changed, and answers
+// every changed board with its latest state, ordered by session. It answers
+// ctx's error when ctx ends first.
+func (w *Watcher) Changed(ctx context.Context) ([]Change, error) {
+	b := w.boards
 	for {
 		b.mu.Lock()
-		if len(b.changed) > 0 {
-			out := make([]Session, 0, len(b.changed))
-			for s := range b.changed {
-				out = append(out, s)
+		if len(w.pending) > 0 {
+			out := make([]Change, 0, len(w.pending))
+			for s, state := range w.pending {
+				out = append(out, Change{Session: s, State: state})
 			}
-			b.changed = map[Session]struct{}{}
+			w.pending = map[Session]*chessboardv1.BoardState{}
 			b.mu.Unlock()
 			sort.Slice(out, func(i, j int) bool {
-				if out[i].ID != out[j].ID {
-					return out[i].ID < out[j].ID
+				if out[i].Session.ID != out[j].Session.ID {
+					return out[i].Session.ID < out[j].Session.ID
 				}
-				return out[i].GameID < out[j].GameID
+				return out[i].Session.GameID < out[j].Session.GameID
 			})
 			return out, nil
 		}
 		b.mu.Unlock()
 		select {
-		case <-b.wake:
+		case <-w.wake:
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	}
 }
 
-// Run hands every change to apply until ctx ends: the loop the feed resolver
-// is driven by. It returns only once every resolution under way has ended
-// (Wait), so the component that runs it stops with no board still resolving.
-func (b *Boards) Run(ctx context.Context, apply func([]Session)) {
-	defer b.Wait()
-	for {
-		sessions, err := b.Changed(ctx)
-		if err != nil {
-			b.deps.Log.Info(opBoard, "stopped re-publishing chess boards: the daemon is standing down", dlog.Context{"cause": err.Error()})
-			return
-		}
-		apply(sessions)
-	}
+// Close ends the watch: the boards stop recording changes for it.
+func (w *Watcher) Close() {
+	w.boards.mu.Lock()
+	defer w.boards.mu.Unlock()
+	delete(w.boards.watchers, w)
 }
 
 // Wait blocks until every resolution under way has ended. Each one is bounded
@@ -246,21 +249,27 @@ func (b *Boards) resolve(s Session) {
 		b.settle(s, unavailable("The chess widget's backend did not answer: "+err.Error()))
 	default:
 		log.Info(opBoard, "the board's widget data arrived; the board is ready", dlog.Context{"widget_bytes": len(widget), "widget_stamp": srv.widgetStamp})
-		b.settle(s, &frontendv1.FeedChessBoardReady{
-			Widget:        &frontendv1.FeedChessBoardWidget{CeeWebWidget: widget},
-			Bundle:        bundleFor(srv.widgetStamp),
-			SquareToken:   s.Token(),
-			StartPosition: &frontendv1.FeedChessBoardStartPosition{GamePoint: poll.root},
-		})
+		b.settle(s, ready(&chessboardv1.BoardStateReady{
+			CeeWebWidget:       widget,
+			WidgetStamp:        srv.widgetStamp,
+			ScriptFileName:     WidgetScript,
+			StylesheetFileName: WidgetStylesheet,
+			RootGamePoint:      poll.root,
+		}))
 	}
 }
 
 // settle records a board's resolved body, ending its resolution.
-func (b *Boards) settle(s Session, body isBody) {
+func (b *Boards) settle(s Session, state *chessboardv1.BoardState) {
 	b.mu.Lock()
 	e := b.boards[s]
 	e.resolving = false
-	b.setLocked(s, e, body)
+	b.setLocked(s, e, state)
+	outcome := OutcomeUnavailable
+	if state.GetReady() != nil {
+		outcome = OutcomeReady
+	}
+	b.deps.Telemetry.CountResolution(outcome)
 	settled := b.settled
 	b.mu.Unlock()
 	if settled != nil {
@@ -274,7 +283,7 @@ func (b *Boards) setIfPreparing(s Session, step string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e := b.boards[s]
-	if _, ok := e.body.(*frontendv1.FeedChessBoardPreparing); ok {
+	if e.state.GetPreparing() != nil {
 		b.setLocked(s, e, preparing(step))
 	}
 }
@@ -284,24 +293,25 @@ func (b *Boards) onStep(step string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for s, e := range b.boards {
-		if _, ok := e.body.(*frontendv1.FeedChessBoardPreparing); ok && e.resolving {
+		if e.state.GetPreparing() != nil && e.resolving {
 			b.setLocked(s, e, preparing(step))
 		}
 	}
 }
 
-// setLocked replaces a board's body and, when that changes its bubble, marks
-// the board changed. Called with mu held.
-func (b *Boards) setLocked(s Session, e *board, body isBody) {
-	before := bubble(headingFor(s), e.body)
-	e.body = body
-	if proto.Equal(before, bubble(headingFor(s), body)) {
+// setLocked replaces a board's state and, when that changes it, records the
+// change for every open watch. Called with mu held.
+func (b *Boards) setLocked(s Session, e *board, state *chessboardv1.BoardState) {
+	if proto.Equal(e.state, state) {
 		return
 	}
-	b.changed[s] = struct{}{}
-	select {
-	case b.wake <- struct{}{}:
-	default:
+	e.state = state
+	for w := range b.watchers {
+		w.pending[s] = state
+		select {
+		case w.wake <- struct{}{}:
+		default:
+		}
 	}
 }
 
@@ -338,69 +348,71 @@ func (b *Boards) InspectSquare(ctx context.Context, s Session, gamePoint int64, 
 	return answer, nil
 }
 
-// bundleFor answers a widget build's bundle URLs.
-func bundleFor(stamp string) *frontendv1.FeedChessBoardBundle {
-	return &frontendv1.FeedChessBoardBundle{
-		ScriptUrl:     BundleRoute + stamp + "/" + WidgetScript,
-		StylesheetUrl: BundleRoute + stamp + "/" + WidgetStylesheet,
-	}
-}
+// ErrBundleNotServed is a bundle file the service does not serve: another
+// build's stamp, a name the build does not name, or no build yet.
+var ErrBundleNotServed = errors.New("chessboard: the bundle file is not the current build's")
 
-// BundleRoute is where the daemon serves the widget bundle, on its own origin.
-const BundleRoute = "/chess-widget/"
+// ErrBundleMissing is a bundle file the current build lost on disk.
+var ErrBundleMissing = errors.New("chessboard: the current widget build is missing a bundle file")
 
-// ServeHTTP serves the widget bundle: BundleRoute, a build stamp, and one of
-// the two bundle files. Only the build the backend last served is answered; a
-// stale stamp is 404, which a page re-reading its board's current URLs never
-// asks for.
-func (b *Boards) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	rest := r.URL.Path[len(BundleRoute):]
-	stamp, name, _ := strings.Cut(rest, "/")
+// ReadBundleFile answers one file of the widget build the backend last
+// served. A stale stamp or any other name is ErrBundleNotServed; the daemon
+// answers it as a 404 a page re-reading its board's current names never asks
+// for.
+func (b *Boards) ReadBundleFile(stamp, name string) ([]byte, error) {
 	built, ok := b.backend.builtWidget()
 	if !ok || stamp != built.widgetStamp || (name != WidgetScript && name != WidgetStylesheet) {
 		b.deps.Log.Info(opBundle, "refused a chess widget bundle request for no current build file", dlog.Context{
-			"path": r.URL.Path, "current_stamp": built.widgetStamp,
+			"stamp": stamp, "name": name, "current_stamp": built.widgetStamp,
 		})
-		http.NotFound(w, r)
-		return
+		return nil, fmt.Errorf("%w: stamp %q, file %q", ErrBundleNotServed, stamp, name)
 	}
 	path := filepath.Join(built.widgetDist, name)
-	if _, err := os.Stat(path); err != nil {
+	content, err := os.ReadFile(path)
+	if err != nil {
 		b.deps.Log.Error(opBundle, "the current chess widget build is missing a bundle file", dlog.Context{"path": path, "cause": err.Error()})
-		http.NotFound(w, r)
+		return nil, fmt.Errorf("%w: %v", ErrBundleMissing, err)
+	}
+	return content, nil
+}
+
+// RecoverBuilt is the service's boot recovery of what a restart loses: the
+// widget build the previous run served. It reads the checkout's widget output
+// and, when it stands under the stamp of its current sources, serves it, so a
+// bundle URL a feed row drew before the restart resolves again before any
+// board does. A machine with no checkout, or no build yet, recovers nothing.
+func (b *Boards) RecoverBuilt() {
+	checkout, err := resolveCheckout(b.deps.Getenv)
+	if err != nil {
+		b.deps.Log.Info(opBackend, "no explanation-engine checkout to recover a widget build from", dlog.Context{"cause": err.Error()})
 		return
 	}
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFile(w, r, path)
-}
-
-// headingFor composes a board's heading.
-func headingFor(s Session) *frontendv1.FeedChessBoardHeading {
-	return &frontendv1.FeedChessBoardHeading{Text: "Chess board · CEE session " + s.ID}
-}
-
-// preparing composes the progress arm.
-func preparing(step string) *frontendv1.FeedChessBoardPreparing {
-	return &frontendv1.FeedChessBoardPreparing{Step: &frontendv1.FeedChessBoardPreparingStep{Text: step}}
-}
-
-// unavailable composes the unavailable arm.
-func unavailable(reason string) *frontendv1.FeedChessBoardUnavailable {
-	return &frontendv1.FeedChessBoardUnavailable{Reason: &frontendv1.FeedChessBoardUnavailableReason{Text: reason}}
-}
-
-// bubble composes the whole bubble from its heading and state arm.
-func bubble(heading *frontendv1.FeedChessBoardHeading, body isBody) *frontendv1.FeedChessBoard {
-	out := &frontendv1.FeedChessBoard{Heading: heading}
-	switch arm := body.(type) {
-	case *frontendv1.FeedChessBoardPreparing:
-		out.State = &frontendv1.FeedChessBoard_Preparing{Preparing: arm}
-	case *frontendv1.FeedChessBoardUnavailable:
-		out.State = &frontendv1.FeedChessBoard_Unavailable{Unavailable: arm}
-	case *frontendv1.FeedChessBoardReady:
-		out.State = &frontendv1.FeedChessBoard_Ready{Ready: arm}
-	default:
-		panic(fmt.Sprintf("chessboard: a board body of type %T has no bubble arm", body))
+	cli := filepath.Join(checkout, cliDir)
+	stamp, err := widgetStamp(cli)
+	if err != nil {
+		b.deps.Log.Error(opBackend, "the checkout's widget sources could not be read to recover its build", dlog.Context{"cli_dir": cli, "cause": err.Error()})
+		return
 	}
-	return out
+	dist := widgetDist(cli)
+	if !widgetBuilt(dist, stamp) {
+		b.deps.Log.Info(opBackend, "the checkout's widget is not built under its current sources; nothing to recover", dlog.Context{"stamp": stamp, "dist": dist})
+		return
+	}
+	b.backend.recover(serving{checkout: checkout, widgetStamp: stamp, widgetDist: dist})
+	b.deps.Log.Info(opBackend, "recovered the checkout's widget build", dlog.Context{"stamp": stamp, "dist": dist})
+}
+
+// preparing composes the progress state.
+func preparing(step string) *chessboardv1.BoardState {
+	return &chessboardv1.BoardState{State: &chessboardv1.BoardState_Preparing{Preparing: &chessboardv1.BoardStatePreparing{StepText: step}}}
+}
+
+// unavailable composes the unavailable state.
+func unavailable(reason string) *chessboardv1.BoardState {
+	return &chessboardv1.BoardState{State: &chessboardv1.BoardState_Unavailable{Unavailable: &chessboardv1.BoardStateUnavailable{ReasonText: reason}}}
+}
+
+// ready composes the ready state.
+func ready(r *chessboardv1.BoardStateReady) *chessboardv1.BoardState {
+	return &chessboardv1.BoardState{State: &chessboardv1.BoardState_Ready{Ready: r}}
 }

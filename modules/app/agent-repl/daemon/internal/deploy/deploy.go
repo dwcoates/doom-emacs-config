@@ -77,6 +77,9 @@ const (
 	// ComponentLogin is the Login service, which holds the vendor's login
 	// terminal per account root.
 	ComponentLogin Component = "login"
+	// ComponentChessboard is the chess board service, which builds and runs
+	// the CEE CLI webapp for the feed's chess boards.
+	ComponentChessboard Component = "chessboard"
 	// ComponentLauncher is the launcher, Zettel.app, which posts every macOS
 	// desktop banner.
 	ComponentLauncher Component = "launcher"
@@ -111,6 +114,8 @@ func (c Component) Arm() agentreplv1.DeployComponent {
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_WATCHER
 	case ComponentLogin:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LOGIN
+	case ComponentChessboard:
+		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_CHESSBOARD
 	case ComponentLauncher:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LAUNCHER
 	default:
@@ -289,6 +294,8 @@ func hotReloadService(c Component) string {
 		return hotreload.ServiceWatcher
 	case ComponentLogin:
 		return hotreload.ServiceLogin
+	case ComponentChessboard:
+		return hotreload.ServiceChessboard
 	case ComponentLauncher:
 		return hotreload.ServiceLauncher
 	case ComponentDaemon:

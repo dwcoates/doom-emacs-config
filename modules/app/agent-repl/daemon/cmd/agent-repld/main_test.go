@@ -18,6 +18,36 @@ import (
 	"agent-repld/internal/wsm"
 )
 
+// TestTheChessboardSocketPrecedence pins the chess board service's socket's
+// three-way precedence: the flag beats the environment (chessboardrpc.EnvSocket's
+// value), which beats the default, which is the socket the service's own
+// requirements entry and its socket holder serve.
+func TestTheChessboardSocketPrecedence(t *testing.T) {
+	// Arrange.
+	home := func() (string, error) { return "/home/tester", nil }
+	tests := []struct {
+		name      string
+		flagValue string
+		envValue  string
+		want      string
+	}{
+		{name: "the flag beats the environment", flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
+		{name: "the environment beats the default", envValue: "/run/env.sock", want: "/run/env.sock"},
+		{name: "the default is the service's own socket", want: "/home/tester/.cache/agent-repl/sock/chessboard.sock"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Act.
+			got, err := resolveSocket("chessboard", test.flagValue, test.envValue, defaultChessboardSocket, home)
+
+			// Assert.
+			if err != nil || got != test.want {
+				t.Fatalf("resolveSocket(%q, %q) = (%q, %v), want %q", test.flagValue, test.envValue, got, err, test.want)
+			}
+		})
+	}
+}
+
 // TestTheStoreSocketPrecedence pins the store socket's three-way precedence:
 // the flag beats the environment, which beats the default under the home
 // directory. The socket ALWAYS rides argv to the shim, so whichever wins here
