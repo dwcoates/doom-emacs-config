@@ -156,7 +156,7 @@ func (f *fanned) AckTurn(ws ids.WorkspaceID) {
 
 func (f *fanned) OnTurnRunningAtAttach(ws ids.WorkspaceID, turn ids.TurnID, startedAt *time.Time) {
 	f.bindFooter(ws)
-	f.footer.OnTurnRunningAtAttach(ws, turn, startedAt)
+	f.footer.OnTurnRunningAtAttach(ws, turn, startedAt, nil)
 	f.Resolver.OnTurnRunningAtAttach(ws, turn, startedAt)
 }
 

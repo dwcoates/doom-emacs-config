@@ -183,7 +183,8 @@ import {
 import { TranscriptTitleTail } from "./title.js";
 import { sessionTitleUpdate } from "../convert/session-title.js";
 import { commandCatalogOf, commandCatalogUpdate, sameSkillFiles, skillFilesOf, type SkillFiles } from "../convert/command-catalog.js";
-import { ForegroundUnitTable } from "./foreground.js";
+import { ForegroundUnitTable, activitySettled } from "./foreground.js";
+import { OpenActivity } from "./open-activity.js";
 import { LiveWorkTable, ShellRunStarts, type LiveWorkEntry } from "./detached.js";
 import {
   createAgentIdentityStore,
@@ -839,6 +840,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   /** Each detached shell run's start row, for `WatchBash`'s durability barrier. */
   const shellRunStarts = new ShellRunStarts();
   const foreground = new ForegroundUnitTable();
+  /** The main agent's items of the turn in flight still open, for a re-announcement. */
+  const openActivity = new OpenActivity(deps.nowMs);
   const rewind = new KeepaliveRewind();
   /** Where a fork of this conversation would end (engine/fork-point.ts). */
   const forkPoints = new ForkPointTracker();
@@ -3681,6 +3684,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       if (update.case !== "activity") continue;
       const activity = update.value;
       const item = activity.item;
+      // THE MAIN AGENT'S OWN, of a real turn: a keep-alive's rows are never
+      // served, and a subagent's items run inside its own feed item.
+      if (!entry.keepalive && identity !== undefined && entry.agentId?.value === identity.agentId.value) {
+        openActivity.note(entry.turn?.value, activity);
+      }
       // AN ANNOUNCEMENT IS A PROMISE THE ID IS ADDRESSABLE. `created_agent_id`
       // is the key a consumer draws a container under and opens its own
       // WatchAgent on — the daemon does exactly that, the instant it sees the
@@ -3691,13 +3699,6 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         const created = item.value.result.value.createdAgentId?.value ?? "";
         if (created !== "") announcedAgents.add(created);
       }
-      // NOT EVERY ITEM HAS A LIFECYCLE. `AgentTaskAct`, `AgentPlanMode`,
-      // `AgentWorktree`, `AgentCron`, `AgentContextInjected`,
-      // `AgentReportFindings` and `AgentPushNotification` carry no `result`
-      // oneof at all: the act IS the whole unit, and there is no "start" of it
-      // to be waiting on. Reading settledness off a `result` those items do not
-      // have left every one of them in flight forever, so `DetachForeground`
-      // answered `not_detachable` for a unit that had plainly concluded.
       // THE ADJACENCY the IDE-diagnostics join is made on. Remembered from the
       // fold's own frames, so the id is the one the diagnostics report has to
       // name -- the unit a consumer was shown.
@@ -3710,12 +3711,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           lastChange = { unit: activityId, kind: item.case };
         }
       }
-      const inner = item.value as { result?: { case?: string } } | undefined;
-      const settled =
-        inner === undefined || !("result" in inner)
-          ? true
-          : inner.result?.case !== undefined && inner.result.case !== "start";
-      foreground.note(activity.activityId?.value ?? "", item.case ?? "", settled);
+      foreground.note(activity.activityId?.value ?? "", item.case ?? "", activitySettled(item));
     }
   }
 
@@ -8259,6 +8255,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // being asked stands the gate it never saw open, rather than drawing the
       // turn in flight as working while a card waits on the user.
       openAsks: gate.openAsks(),
+      // EVERY ITEM OF THE MAIN AGENT'S TURN IN FLIGHT STILL RUNNING, so an
+      // attaching daemon reads a running tool call as the work it is, not as
+      // the vendor gone silent.
+      openActivity: openActivity.open(servedOpenTurn()?.id.value),
       vendorActivity: vendorActivity(),
       mainAgent: identity.agentId,
       contract: conversationv1.SessionContract.RESPONSE_WAIT_LEVEL,

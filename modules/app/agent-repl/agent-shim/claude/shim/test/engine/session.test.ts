@@ -2735,6 +2735,66 @@ describe("a turn the vendor started on its own", () => {
     ]);
   });
 
+  it.each([
+    { name: "a main-agent call still running", agent: "main", keepalive: false, want: [["toolu_bash", "start"]] },
+    { name: "a subagent's call", agent: "sub", keepalive: false, want: [] },
+    { name: "a keep-alive's call", agent: "main", keepalive: true, want: [] },
+  ])("re-announces the open items of the turn in flight, stating $name accordingly", async ({ agent, keepalive, want }) => {
+    // Arrange
+    const h = harness();
+    const response = await started(h);
+    const main = response.result.case === "success" ? response.result.value.session?.mainAgent : undefined;
+    if (main === undefined) throw new Error("no main agent");
+    h.fold.entriesFor = (message) =>
+      message.type === "assistant"
+        ? [
+            {
+              ...foldEntry(
+                {
+                  kind: "frame",
+                  frame: create(conversationv1.AgentFrameSchema, {
+                    result: {
+                      case: "update",
+                      value: create(conversationv1.AgentUpdateSchema, {
+                        update: {
+                          case: "activity",
+                          value: create(conversationv1.AgentActivitySchema, {
+                            activityId: { value: "toolu_bash" },
+                            item: {
+                              case: "bash",
+                              value: create(conversationv1.AgentBashSchema, {
+                                result: { case: "start", value: create(conversationv1.AgentBashStartSchema, {}) },
+                              }),
+                            },
+                          }),
+                        },
+                      }),
+                    },
+                  }),
+                },
+                "bash",
+              ),
+              agentId: agent === "main" ? main : create(conversationv1.AgentIdSchema, { value: "toolu_spawn" }),
+              keepalive,
+              turn: create(conversationv1.TurnIdSchema, { value: "turn-1" }),
+            } as PersistEntry,
+          ]
+        : [];
+    await realPrompt(h, "turn-1");
+    await h.engine.onSdkMessage(answering(h, assistantMessage("00000000-0000-4000-8000-0000000000c1")));
+
+    // Act
+    const start = await reannounced(h);
+
+    // Assert
+    expect(
+      start?.openActivity.map((open) => [
+        open.activity?.activityId?.value,
+        (open.activity?.item.value as { result?: { case?: string } } | undefined)?.result?.case,
+      ]),
+    ).toEqual(want);
+  });
+
   it("charges a killed turn's stop result to the killed turn and adopts nothing", async () => {
     // Arrange
     const h = harness();

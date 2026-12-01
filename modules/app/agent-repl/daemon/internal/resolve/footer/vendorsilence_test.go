@@ -6,6 +6,8 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"agent-repld/internal/dlog"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 )
@@ -20,6 +22,18 @@ func silenceLine(t *testing.T, h *harness) (*frontendv1.FooterStatusWorkingSalie
 		t.Fatalf("activity = %v, want the vendor-silence line", working(t, h).GetActivity())
 	}
 	return salient, line
+}
+
+// silenceRecords is every record of the step turning to waiting: the
+// vendor_silence INFO record, not the mutation's own record of the same name.
+func silenceRecords(h *harness) []dlog.Record {
+	var out []dlog.Record
+	for _, rec := range recordsOf(h.log.Records(), "daemon.footer.vendor_silence") {
+		if rec.Level == "info" {
+			out = append(out, rec)
+		}
+	}
+	return out
 }
 
 func TestHeardOfWordsTheFrameAndReadsWhereTheResponseStands(t *testing.T) {
@@ -258,5 +272,26 @@ func TestAnAnsweredAskStartsTheSilenceClockAgainFromItsAnswer(t *testing.T) {
 				t.Fatalf("silence line at %d (%v), want it from the answer at %d", salient.GetAt().GetAtMs(), line, answered.UnixMilli())
 			}
 		})
+	}
+}
+
+func TestARunningCallIsNotTheVendorsSilence(t *testing.T) {
+	// Arrange: the main agent's Bash call surfaced and runs on.
+	h := newHarness(t)
+	inTurn(h)
+	h.r.OnActivity(testWS, mainAgent, itemFrame(t, "u-1", "bash", "start"))
+
+	// Act
+	h.clock.Advance(19 * time.Minute)
+
+	// Assert
+	if got := stepName(working(t, h)); got != "executing" {
+		t.Fatalf("step = %q, want executing", got)
+	}
+	if records := silenceRecords(h); len(records) != 0 {
+		t.Fatalf("records = %+v, want no vendor_silence over a running call", records)
+	}
+	if records := recordsOf(h.log.Records(), "daemon.footer.vendor_silence_over_call"); len(records) != 1 || records[0].Context["step"] != "executing" {
+		t.Fatalf("records = %+v, want one naming the running call's step", records)
 	}
 }

@@ -2,6 +2,7 @@ package footer
 
 import (
 	"strings"
+	"time"
 
 	"agentrepl/logging/logsite"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -76,10 +77,18 @@ func heardOf(f classifiedFrame, subagent bool) lastHeard {
 // its end is recorded. Nothing on the wire ticks: the timer's only effect is
 // one more whole-view publication.
 func (r *resolver) heardFromVendor(ws ids.WorkspaceID, s *wsState, heard lastHeard) {
+	r.heardFromVendorAt(ws, s, heard, r.opts.clock.Now())
+}
+
+// heardFromVendorAt is heardFromVendor for a word heard at AT, which may lie
+// in the past (an item a shim states open at attach surfaced before this
+// daemon watched): the threshold counts from AT, not from now.
+func (r *resolver) heardFromVendorAt(ws ids.WorkspaceID, s *wsState, heard lastHeard, at time.Time) {
 	r.endSilence(ws, s, heard.cause)
-	s.heardAt = r.opts.clock.Now()
+	s.heardAt = at
 	s.heard = heard
-	s.silence = r.opts.clock.AfterFunc(r.opts.vendorSilence, func() { r.vendorSilenceElapsed(ws) })
+	remaining := max(at.Add(r.opts.vendorSilence).Sub(r.opts.clock.Now()), 0)
+	s.silence = r.opts.clock.AfterFunc(remaining, func() { r.vendorSilenceElapsed(ws) })
 }
 
 // askOpened stops the silence clock while a question or a consent ask is
@@ -134,6 +143,14 @@ func (r *resolver) vendorSilenceElapsed(ws ids.WorkspaceID) {
 		logsite.Msg("the vendor-silence threshold passed; the footer republished its working step"),
 		nil, func(s *wsState) {
 			s.silence = nil
+			// A CALL STILL RUNNING IS NOT THE VENDOR'S SILENCE: the turn waits
+			// on the call, and the step names it, so nothing turns to waiting.
+			if s.turn != nil && s.motion.step() > stepThinking {
+				r.logOf(ws, s).Debug("daemon.footer.vendor_silence_over_call",
+					"the vendor-silence threshold passed while a call of the turn runs; the step stays the call's",
+					dlog.Context{"step": stepLabel(s.motion.step()), "heard_at": s.heardAt, "last_heard_edge": s.heard.cause})
+				return
+			}
 			if s.turn != nil && r.vendorSilent(s) {
 				s.silenceDrawn = true
 				r.logOf(ws, s).Info("daemon.footer.vendor_silence",
