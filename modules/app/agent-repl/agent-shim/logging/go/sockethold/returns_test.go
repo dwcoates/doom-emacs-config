@@ -109,9 +109,23 @@ func TestAHandedBackConnectionReachesTheNextAcceptStream(t *testing.T) {
 }
 
 func TestANewerAcceptStreamEndsTheOlder(t *testing.T) {
-	// Arrange
+	// Arrange: Subscribe returns once its request is written, not once the
+	// holder has registered the stream, so two Subscribes in a row may be
+	// registered in either order. A connection handed back and received on the
+	// older stream proves the holder registered it before the newer one opens.
 	h := startHolder(t)
 	older := subscribe(t, h, "data")
+	olderClient, olderFile := acceptedUnread(t, h)
+	if err := handBack(t, h, olderFile); err != nil {
+		t.Fatalf("Return to the older stream: %v", err)
+	}
+	olderFile.Close()
+	olderConn, err := older.Next()
+	if err != nil {
+		t.Fatalf("the older stream's first Next: %v", err)
+	}
+	defer olderConn.Close()
+	readsTheCall(t, olderClient, olderConn)
 
 	// Act
 	newer := subscribe(t, h, "data")
