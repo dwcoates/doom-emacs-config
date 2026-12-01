@@ -1028,12 +1028,12 @@ this file's verb — so the tab's whole birth is a perspective plus the
 `WatchHostWorkspace' subscription (`agent-repl-roster--birth-tab').
 
 The birth's cost, its milliseconds and the kilobytes it allocated, is
-recorded once it is done (`elisp.roster.tab-open-done'), apart from the
+recorded once it is done (`elisp.roster.tab-birth-cost'), apart from the
 record its start makes (`elisp.roster.tab-open'), which is the start edge
 of the workspace open latency."
   (let* ((name (plist-get desired :name))
          (cost (cdr (agent-repl-stall-culprit-cost #'agent-repl-roster--birth-tab desired decided))))
-    (agent-repl--info name "elisp.roster.tab-open-done: ws={ws} elapsed-ms={elapsed_ms} allocated-kb={allocated_kb}"
+    (agent-repl--info name "elisp.roster.tab-birth-cost: ws={ws} elapsed-ms={elapsed_ms} allocated-kb={allocated_kb}"
                       :ws name
                       :elapsed_ms (plist-get cost :elapsed-ms)
                       :allocated_kb (plist-get cost :allocated-kb))

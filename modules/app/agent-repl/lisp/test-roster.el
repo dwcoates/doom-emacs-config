@@ -5522,8 +5522,8 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
         ;; Act
         (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1)))
       ;; Assert
-      (should (equal (agent-repl-test-roster--record-text infos "elisp.roster.tab-open-done: ws=one")
-                     "elisp.roster.tab-open-done: ws=one elapsed-ms=6.5 allocated-kb=42")))))
+      (should (equal (agent-repl-test-roster--record-text infos "elisp.roster.tab-birth-cost: ws=one")
+                     "elisp.roster.tab-birth-cost: ws=one elapsed-ms=6.5 allocated-kb=42")))))
 
 (ert-deftest agent-repl-test-roster-a-tab-open-records-its-start-before-its-birth ()
   "The open's start record is made inside the measured birth, ahead of its closing record."
@@ -5534,7 +5534,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
         (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1)))
       ;; Assert: newest first, so the closing record sits ahead of the start.
       (let ((order (seq-filter (lambda (text) (string-prefix-p "elisp.roster.tab-open" text)) infos)))
-        (should (string-prefix-p "elisp.roster.tab-open-done: ws=" (car order)))
+        (should (string-prefix-p "elisp.roster.tab-birth-cost: ws=" (car order)))
         (should (string-prefix-p "elisp.roster.tab-open: ws=" (car (last order))))))))
 
 (ert-deftest agent-repl-test-roster-tab-open-and-teardown-measure-through-the-one-cost-helper ()
