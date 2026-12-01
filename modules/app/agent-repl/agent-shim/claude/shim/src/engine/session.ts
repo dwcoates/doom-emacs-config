@@ -221,7 +221,7 @@ import {
 import { UpdateGaps } from "./update-gaps.js";
 import { ResponseWait } from "./response-wait.js";
 import { SendLedger, type AbsorbedTurn, type Send, type SendVerdict, type VendorTurn } from "./sends.js";
-import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
+import { PEER_ADMISSION_BUDGET_MS, PeerAdmissions, commandLifecycleOf, peerContent, peerDeclarationOf, type PeerDeclaration } from "./peer-send.js";
 import {
   DEFAULT_PERMISSION_MODE,
   fromVendorPermissionMode,
@@ -2681,6 +2681,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // Awaited ONLY when there is something to conclude or adopt, so an
       // ordinary message reaches the fold in the same step it always did.
       if (verdict.absorbed.length > 0) await concludeAbsorbedTurns(verdict);
+      // A SEND THE VENDOR ENDED WITHOUT RUNNING IT ends its turn unrun, or
+      // hands its join back to the daemon (engine/sends.ts, a dropped send).
+      if (verdict.dropped.length > 0) await concludeDroppedSends(verdict, commandLifecycleOf(message)?.state);
       // A turn the keep-alive's own rewind set off is the keep-alive's: tagged,
       // never adopted (engine/keepalive.ts `attribute`).
       if (verdict.openedVendorTurn && !attribution.keepalive) await adoptVendorTurn(message, verdict);
@@ -3159,6 +3162,35 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         continue;
       }
       await concludeAbsorbed(turn);
+    }
+  }
+
+  /**
+   * THE SENDS THE VENDOR ENDED WITHOUT RUNNING THEM (engine/sends.ts): a
+   * waiting join is withdrawn, so the daemon holds it again and re-delivers
+   * it; the slot's turn or the adopted turn is concluded as a skipped send's
+   * is, which frees its slot (and opens a join waiting on it as its own
+   * turn). The ledger reports only open sends, and every open send is one of
+   * those, so any other is an invariant violation.
+   */
+  async function concludeDroppedSends(verdict: SendVerdict, state: string | undefined): Promise<void> {
+    for (const send of verdict.dropped) {
+      const join = joins.find((waiting) => waiting.turn.id.value === send.turnId);
+      if (join !== undefined) {
+        withdrawGivenBackJoin(join, `the vendor stated the prompt waiting to join the running turn ${state ?? "ended"} without running it`);
+        continue;
+      }
+      if (open?.id.value === send.turnId) {
+        await concludeAbsorbed(open);
+        continue;
+      }
+      if (adopted?.id.value === send.turnId) {
+        await concludeAbsorbed(adopted);
+        continue;
+      }
+      throw new Error(
+        `shim session: the vendor dropped the send of turn ${send.turnId}, which neither waits to join nor holds a slot`,
+      );
     }
   }
 
@@ -3950,16 +3982,30 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       );
       return;
     }
-    if (!takeJoinBack(join, "an ask opened before the vendor took the prompt in")) {
+    withdrawGivenBackJoin(join, "an ask opened before the vendor took the prompt in");
+  }
+
+  /**
+   * A join the vendor gave back, unrun, is WITHDRAWN: taken back
+   * ({@link takeJoinBack}) and stated to the daemon
+   * (conversation.v1.SessionJoinWithdrawn), which holds the prompt again and
+   * re-delivers it. WHY names how the vendor gave it back. Answers whether
+   * the session still held the join; one it no longer held is an invariant
+   * violation, recorded at ERROR, and nothing is withdrawn.
+   */
+  function withdrawGivenBackJoin(join: Join, why: string): boolean {
+    if (!takeJoinBack(join, why)) {
       LOGGER.error(
         {
-          ...fields,
-          detail: "the vendor cancelled the join's send, but it neither waits to join nor holds the send slot",
+          turn_id: join.turn.id.value,
+          running_turn: join.into.id.value,
+          cause: why,
+          detail: "the vendor gave the join's send back, but it neither waits to join nor holds the send slot",
           invariant_violation: "a join the vendor gave back is one the session still holds",
         },
         "the vendor gave back a prompt waiting to join the running turn that the session no longer held; nothing is withdrawn",
       );
-      return;
+      return false;
     }
     pushes.push(
       create(conversationv1.SessionUpdateSchema, {
@@ -3969,7 +4015,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         },
       }),
     );
-    LOGGER.info(fields, "an ask opened before the vendor took in the prompt waiting to join the running turn; the vendor gave it back and it is withdrawn");
+    LOGGER.info(
+      { turn_id: join.turn.id.value, running_turn: join.into.id.value, cause: why },
+      "a prompt waiting to join the running turn was given back by the vendor; it is withdrawn",
+    );
+    return true;
   }
 
   /** A turn in the send slot the shim sent on its own: its keep-alive, or the network-resume prompt. */
