@@ -220,7 +220,7 @@ func (t *Tracker) redrawSubscriptionsLocked(subscriber ids.WorkspaceID) {
 			SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown,
 			Model: figures.Model, OpenedAt: since}
 		switch m, marked := t.marks[followed]; {
-		case record.Closed && record.MergedAt != nil:
+		case record.MergeSettled():
 			open.Status, open.Tone = "merged", "none"
 		case record.Closed:
 			open.Status, open.Tone = "closed", "none"
