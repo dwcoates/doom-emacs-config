@@ -3147,12 +3147,20 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * so each is concluded here, before the absorbing send's rows.
    */
   async function concludeAbsorbedTurns(verdict: SendVerdict): Promise<void> {
+    // AN ABSORBED JOIN LEAVES THE WAITING JOINS FIRST, so a slot turn concluded
+    // below opens the join the vendor runs now as its own turn, never one it
+    // already absorbed (whose send the ledger retired, so a batch headed by it
+    // is refused). Its row is written LAST, once the turn it went into holds
+    // the slot, so that turn's prompt row precedes it.
+    const folded: Join[] = [];
     for (const absorbed of verdict.absorbed) {
       const join = absorbed.kind === "send" ? joins.find((waiting) => waiting.turn.id.value === absorbed.send.turnId) : undefined;
-      if (join !== undefined) {
-        noteJoinFolded(join, turnFor(false, verdict.turn));
-        continue;
-      }
+      if (join === undefined) continue;
+      joins = joins.filter((waiting) => waiting !== join);
+      folded.push(join);
+    }
+    for (const absorbed of verdict.absorbed) {
+      if (absorbed.kind === "send" && folded.some((join) => join.turn.id.value === absorbed.send.turnId)) continue;
       const turn = absorbedShimTurn(absorbed);
       if (turn === undefined) {
         LOGGER.debug(
@@ -3163,6 +3171,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       }
       await concludeAbsorbed(turn);
     }
+    for (const join of folded) noteJoinFolded(join, turnFor(false, verdict.turn));
   }
 
   /**

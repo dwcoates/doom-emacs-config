@@ -19961,6 +19961,37 @@ describe("an agent's prompt delivered as a peer message", () => {
     expect(response.result.case).not.toBe("failure");
   });
 
+  it("opens the later join the vendor started past an earlier one as its own turn, the earlier one folded into it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+
+    // Act
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Assert
+    expect(promptRows(h)).toEqual([
+      ["turn-1", undefined],
+      ["turn-3", undefined],
+      ["turn-2", "turn-3"],
+    ]);
+  });
+
+  it("stands down on an unforced KillSession once a join started past an earlier one ended", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [, third] = await unrunPeerTurnWithJoins(h, sends, ["turn-2", "turn-3"]);
+    await vendorRuns(h, third ?? "", "turn-3");
+
+    // Act
+    const response = await killSession(h);
+
+    // Assert
+    expect(response.result.case).not.toBe("failure");
+  });
+
 });
 
 // THE WORKSPACE'S BOOK, NAMED ON EVERY StartSession ANSWER: the daemon records it
