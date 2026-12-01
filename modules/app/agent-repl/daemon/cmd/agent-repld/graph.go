@@ -1151,7 +1151,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	notifier := desktopnotify.New(desktopnotify.Deps{
 		Focus: focus, Backend: backend, BackendErr: backendErr,
 		Chime: chime, ChimeErr: chimeErr, Speech: buildSpeech(wifiStanding, selfExe),
-		Clicks: clicks, Workspaces: bannerWorkspaces{db: p.DB}, Log: log,
+		Clicks: clicks, Workspaces: bannerWorkspaces{db: p.DB}, Configuration: configMonitor, Log: log,
 	})
 	// EVERY CLOSE AND FORGET LETS GO OF THE WORKSPACE'S HELD BANNER
 	// (desktopnotify.DropBannersOnEnd), so a later focus gain never claims a

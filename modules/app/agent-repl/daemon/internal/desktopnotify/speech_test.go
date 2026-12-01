@@ -246,7 +246,7 @@ func newSpeechFixture(goos string, standing WifiStanding, runner *speechRunner) 
 	f.speech = NewSpeech(goos, SpeechPlatformFor(goos, "/bin/agent-repld"), runner, standing)
 	f.notifier = New(Deps{
 		Focus: NewFocus(log), Backend: f.backend, Chime: &fakeChime{},
-		Speech: f.speech, Clicks: &fakeClicks{}, Workspaces: named, Log: log,
+		Speech: f.speech, Clicks: &fakeClicks{}, Workspaces: named, Configuration: &fakeConfiguration{}, Log: log,
 	})
 	return f
 }

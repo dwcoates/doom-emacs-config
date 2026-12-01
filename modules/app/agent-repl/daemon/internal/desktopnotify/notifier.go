@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"sync"
 
+	agentreplv1 "agentrepl/proto/agentrepl/v1"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/standdown"
+	"agent-repld/internal/usersetup"
 )
 
 // opPost is the operation a banner's records carry.
@@ -47,6 +50,12 @@ func bannerContext(ws ids.WorkspaceID, extra dlog.Context) dlog.Context {
 	return dlog.Merge(extra, dlog.Context{"workspace": string(ws), dlog.KeyWorkspaceID: string(ws)})
 }
 
+// Configuration answers the Gaps a banner's workspace reports unconfigured
+// features through (configmonitor.Monitor).
+type Configuration interface {
+	For(ws ids.WorkspaceID) usersetup.Gaps
+}
+
 // Compose builds one banner from the workspace's name. It runs on the banner's
 // own goroutine, so it may take its time (a model call summarizing the turn).
 type Compose func(ctx context.Context, name string) Banner
@@ -73,6 +82,10 @@ type Deps struct {
 	Clicks ClickSink
 	// Workspaces titles each banner and names its click's target.
 	Workspaces Workspaces
+	// Configuration is told when a banner meets an unconfigured feature:
+	// Zettel not allowed to notify, or a Focus that does not allow it. The
+	// banner's workspace is the one told (configmonitor.Monitor.For).
+	Configuration Configuration
 	// Log is the notifier's canonical logger.
 	Log dlog.Logger
 }
@@ -102,8 +115,8 @@ type Notifier struct {
 // New builds a notifier. It panics on a missing collaborator, because a
 // half-wired notifier is a boot defect, not a runtime condition.
 func New(deps Deps) *Notifier {
-	if deps.Focus == nil || deps.Clicks == nil || deps.Workspaces == nil || deps.Speech == nil || deps.Log == nil {
-		panic("desktopnotify: New requires Focus, Clicks, Workspaces, Speech and Log")
+	if deps.Focus == nil || deps.Clicks == nil || deps.Workspaces == nil || deps.Configuration == nil || deps.Speech == nil || deps.Log == nil {
+		panic("desktopnotify: New requires Focus, Clicks, Workspaces, Configuration, Speech and Log")
 	}
 	if (deps.Backend == nil) == (deps.BackendErr == nil) {
 		panic("desktopnotify: New requires exactly one of Backend and BackendErr")
@@ -334,10 +347,18 @@ func (n *Notifier) show(ws ids.WorkspaceID, log dlog.Logger, compose Compose, he
 	case standdown.CutShort(n.ctx, err):
 		log.Info(opPost, "the daemon stood down while a banner awaited its click", dlog.Context{"cause": err.Error()})
 	case errors.As(err, &silenced) && silenced.Focus != "":
+		n.deps.Configuration.For(ws).Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_FocusAllowance{
+			FocusAllowance: &agentreplv1.UnconfiguredFocusAllowance{Focus: silenced.Focus},
+		}})
 		log.Warn(opPost, "a Focus silences Zettel; the banner went to Notification Center unseen and rang no chime", dlog.Context{
 			"title": banner.Title, "focus": silenced.Focus, "cause": err.Error(),
 		})
 	case err != nil:
+		if errors.Is(err, ErrNotAllowed) {
+			n.deps.Configuration.For(ws).Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_NotificationPermission{
+				NotificationPermission: &agentreplv1.UnconfiguredNotificationPermission{},
+			}})
+		}
 		log.Error(opPost, "the desktop banner program failed", dlog.Context{
 			"program": n.deps.Backend.Program(), "title": banner.Title, "cause": err.Error(),
 		})
