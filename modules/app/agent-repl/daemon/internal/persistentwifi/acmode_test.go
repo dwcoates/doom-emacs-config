@@ -201,8 +201,8 @@ func TestAnUpdateWhoseChoiceCannotBeKeptChangesNothing(t *testing.T) {
 	resp := h.c.Update(context.Background(), update("off"))
 
 	// Assert
-	if resp.GetError().GetPowerSettingsRefused() == nil || h.r.count(argPower("disablesleep", "0")) != 0 {
-		t.Fatalf("Update() = %v with calls %v, want a refusal and no write", resp, h.r.ran())
+	if unkept := resp.GetError().GetChoiceUnkept(); unkept == nil || unkept.GetDetail() != "read-only" || h.r.count(argPower("disablesleep", "0")) != 0 {
+		t.Fatalf("Update() = %v with calls %v, want the choice unkept and no write", resp, h.r.ran())
 	}
 	errs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opUpdate})
 	if len(errs) != 1 || errs[0].Context["cause"] != "read-only" {

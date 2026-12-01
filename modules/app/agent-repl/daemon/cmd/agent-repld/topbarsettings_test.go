@@ -405,6 +405,8 @@ var topbarSettingRefusals = func() []describedRefusal {
 					want: "changing the power settings was refused (sudo: no grant); the passwordless sudo grant for the exact pmset invocations is absent or refused"},
 				{name: "mode_unreadable", err: armedWith(wifi, "mode_unreadable", map[string]any{"detail": "pmset failed"}),
 					want: "the current persistent wifi mode could not be read (pmset failed), so nothing was changed"},
+				{name: "choice_unkept", err: armedWith(wifi, "choice_unkept", map[string]any{"detail": "read-only"}),
+					want: "the new persistent wifi mode could not be recorded as your choice (read-only), so nothing was changed"},
 			},
 			describe: func(e proto.Message) (string, error) {
 				return describePersistentWifiRefusal(e.(*agentreplv1.UpdatePersistentWifiModeError))

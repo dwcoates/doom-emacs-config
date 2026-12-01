@@ -75,6 +75,7 @@ func TestResponseFromServiceTranslatesEveryOutcome(t *testing.T) {
 		{"an empty response", &persistentwifiv1.UpdatePersistentWifiModeResponse{}},
 		{"an error with no cause", failure(&persistentwifiv1.UpdatePersistentWifiModeError{})},
 		{"power settings refused", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: "sudo: a password is required"}}})},
+		{"choice unkept", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ChoiceUnkept{ChoiceUnkept: &persistentwifiv1.UpdatePersistentWifiModeChoiceUnkept{Detail: "read-only"}}})},
 		{"mode unreadable", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ModeUnreadable{ModeUnreadable: &persistentwifiv1.UpdatePersistentWifiModeModeUnreadable{Detail: "pmset unreadable"}}})},
 		{"a success carrying only the standing", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{State: &persistentwifiv1.PersistentWifiState{}})},
 		{"display failed", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Display: &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Failed{Failed: &persistentwifiv1.UpdatePersistentWifiModeDisplayFailed{Detail: "no display"}}}})},

@@ -202,6 +202,8 @@ func describePersistentWifiRefusal(e *agentreplv1.UpdatePersistentWifiModeError)
 		return fmt.Sprintf("changing the power settings was refused (%s); the passwordless sudo grant for the exact pmset invocations is absent or refused", r.PowerSettingsRefused.GetDetail()), nil
 	case *agentreplv1.UpdatePersistentWifiModeError_ModeUnreadable:
 		return fmt.Sprintf("the current persistent wifi mode could not be read (%s), so nothing was changed", r.ModeUnreadable.GetDetail()), nil
+	case *agentreplv1.UpdatePersistentWifiModeError_ChoiceUnkept:
+		return fmt.Sprintf("the new persistent wifi mode could not be recorded as your choice (%s), so nothing was changed", r.ChoiceUnkept.GetDetail()), nil
 	}
 	return "", undescribed("the persistent wifi mode", e)
 }

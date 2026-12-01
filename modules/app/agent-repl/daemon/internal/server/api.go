@@ -245,6 +245,10 @@ type Deps struct {
 	// `persistent_wifi` state every Emacs WatchDaemon stream subscribes to (a
 	// webview's never does: its topbar view carries the same standing).
 	PersistentWifi PersistentWifi
+	// Configuration is the Configuration Monitor: ReportUnconfiguredFeature
+	// hands it another system's report, and the daemon's own sites (a
+	// persistent wifi change that met no hotspot) report to it directly.
+	Configuration ConfigurationMonitor
 	// BackloggedKeepalives backs SendBackloggedKeepalives: one keep-alive to every
 	// backlogged workspace's session (internal/cachelapse).
 	BackloggedKeepalives BackloggedKeepalives

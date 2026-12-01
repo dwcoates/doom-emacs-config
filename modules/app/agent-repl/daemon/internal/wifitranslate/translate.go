@@ -85,6 +85,10 @@ func errorFromService(e *persistentwifiv1.UpdatePersistentWifiModeError) (*agent
 		out.Cause = &agentreplv1.UpdatePersistentWifiModeError_ModeUnreadable{
 			ModeUnreadable: &agentreplv1.UpdatePersistentWifiModeModeUnreadable{Detail: c.ModeUnreadable.GetDetail()},
 		}
+	case *persistentwifiv1.UpdatePersistentWifiModeError_ChoiceUnkept:
+		out.Cause = &agentreplv1.UpdatePersistentWifiModeError_ChoiceUnkept{
+			ChoiceUnkept: &agentreplv1.UpdatePersistentWifiModeChoiceUnkept{Detail: c.ChoiceUnkept.GetDetail()},
+		}
 	default:
 		return nil, fmt.Errorf("wifitranslate: error cause %T has no agentrepl.v1 counterpart", c)
 	}

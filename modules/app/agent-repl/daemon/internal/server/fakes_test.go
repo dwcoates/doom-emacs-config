@@ -2857,6 +2857,9 @@ type harness struct {
 	Banners *fakeBanners
 	// PersistentWifi is the persistent-wifi controller the rpc delegates to.
 	PersistentWifi *fakePersistentWifi
+	// Configuration is the Configuration Monitor every reported meeting
+	// reaches.
+	Configuration *fakeConfiguration
 	// BackloggedKeepalives is the cache keeper SendBackloggedKeepalives delegates to.
 	BackloggedKeepalives *fakeBackloggedKeepalives
 	// KeepLives is the cache keeper KeepLiveWorkspace delegates to.
@@ -3042,6 +3045,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		WebappDist: dist,
 
 		PersistentWifi:       &fakePersistentWifi{},
+		Configuration:        &fakeConfiguration{},
 		BackloggedKeepalives: &fakeBackloggedKeepalives{},
 		KeepLives:            &fakeKeepLives{},
 		Latencies:            &fakeLatencies{enabled: true},
@@ -3137,6 +3141,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Emacs:                h.Emacs,
 		Banners:              h.Banners,
 		PersistentWifi:       h.PersistentWifi,
+		Configuration:        h.Configuration,
 		BackloggedKeepalives: h.BackloggedKeepalives,
 		KeepLives:            h.KeepLives,
 		NewsDigest:           h.NewsDigest,
@@ -4396,4 +4401,29 @@ func (w *fakeWatcher) UpdateSlackReactionSettings(_ context.Context, req *watche
 // LinkFollowsOf answers follows.
 func (v *fakeVerbs) LinkFollowsOf(context.Context, ids.WorkspaceID, []wsm.WorkspaceLink) workspace.LinkFollows {
 	return v.follows
+}
+
+// reportedGap is one meeting the fake Configuration Monitor was told of.
+type reportedGap struct {
+	ws      ids.WorkspaceID
+	feature *agentreplv1.UnconfiguredFeature
+}
+
+// fakeConfiguration records every meeting reported to it.
+type fakeConfiguration struct {
+	mu       sync.Mutex
+	reported []reportedGap
+}
+
+func (f *fakeConfiguration) Report(ws ids.WorkspaceID, feature *agentreplv1.UnconfiguredFeature) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reported = append(f.reported, reportedGap{ws: ws, feature: feature})
+}
+
+// gaps answers the meetings reported so far.
+func (f *fakeConfiguration) gaps() []reportedGap {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]reportedGap(nil), f.reported...)
 }

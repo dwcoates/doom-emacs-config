@@ -102,6 +102,7 @@ func TestADaemonSentPromptNamesTheSubsystemThatSentIt(t *testing.T) {
 		{"a workspace notice is the workspace monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_NOTICE, "Workspace Monitor"},
 		{"a failed workspace create is the workspace creator's", conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATE_FAILED, "Workspace Creator"},
 		{"a main sync repair is the main sync monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_MAIN_SYNC_REPAIR, "Main Sync Monitor"},
+		{"a configuration notice is the configuration monitor's", conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE, "Configuration Monitor"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -112,6 +113,29 @@ func TestADaemonSentPromptNamesTheSubsystemThatSentIt(t *testing.T) {
 			got := row.GetUserPrompt().GetDaemonSender().GetSubsystem()
 			if got != tc.want {
 				t.Fatalf("daemon sender = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestOnlyAConfigurationNoticeIsMarkedForItsRedBorder(t *testing.T) {
+	tests := []struct {
+		name   string
+		origin conversationv1.PromptOrigin
+		want   bool
+	}{
+		{"a configuration notice is marked", conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE, true},
+		{"another daemon notice is not", conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_NOTICE, false},
+		{"a person's prompt is not", conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			row := PromptRow(tc.origin, nil, SaidText("x"), nil)
+
+			// Assert.
+			if got := row.GetUserPrompt().GetConfigurationNotice() != nil; got != tc.want {
+				t.Fatalf("configuration notice marked = %v, want %v", got, tc.want)
 			}
 		})
 	}

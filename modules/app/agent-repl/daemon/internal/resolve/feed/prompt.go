@@ -252,6 +252,11 @@ func PromptRow(origin conversationv1.PromptOrigin, header *frontendv1.FeedAgentP
 	if subsystem, ok := DaemonSubsystem(origin); ok {
 		user.DaemonSender = &frontendv1.FeedUserPromptDaemonSender{Subsystem: subsystem}
 	}
+	// A CONFIGURATION NOTICE IS DRAWN WITH A RED BORDER, stated here so the
+	// client holds no rule about which daemon notices are red.
+	if origin == conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE {
+		user.ConfigurationNotice = &frontendv1.FeedUserPromptConfigurationNotice{}
+	}
 	return &frontendv1.FeedRow{Row: &frontendv1.FeedRow_UserPrompt{UserPrompt: user}}
 }
 
@@ -297,6 +302,8 @@ func DaemonSubsystem(origin conversationv1.PromptOrigin) (string, bool) {
 		return "Main Sync Monitor", true
 	case conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT:
 		return "Sidebar Placement", true
+	case conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:
+		return "Configuration Monitor", true
 	}
 	return "", false
 }

@@ -2,11 +2,13 @@ package server
 
 import (
 	"context"
+	"runtime"
 
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/ids"
 	"agent-repld/internal/publish"
 )
 
@@ -34,6 +36,13 @@ func (s *server) UpdatePersistentWifiMode(
 	resp, err := s.deps.PersistentWifi.Update(ctx, req.Msg)
 	if err != nil {
 		return nil, err
+	}
+	// THE WORKSPACE THAT ASKED IS TOLD of a gap the change met; a change no
+	// workspace asked for tells none, and its outcome still names the gap.
+	if asked := req.Msg.GetAskedFrom(); asked != nil {
+		for _, gap := range persistentWifiGaps(resp, runtime.GOOS) {
+			s.deps.Configuration.Report(ids.WorkspaceID(asked.GetId()), gap)
+		}
 	}
 	return connect.NewResponse(resp), nil
 }
