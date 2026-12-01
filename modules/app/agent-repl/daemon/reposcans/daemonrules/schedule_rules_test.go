@@ -9,7 +9,7 @@ import (
 // TestTheScheduleIsClockRepeat pins each periodic package's loop to the one
 // shared schedule: a hand-rolled wait-and-run loop beside it fails here.
 func TestTheScheduleIsClockRepeat(t *testing.T) {
-	for _, dir := range []string{internalColdbacklogDir, internalRepodivergenceDir, internalWorktreereapDir} {
+	for _, dir := range []string{internalRepodivergenceDir, internalWorktreereapDir} {
 		t.Run(dir, func(t *testing.T) {
 			// Act.
 			repeats := sourcescan.Count(t, dir, "clock.Repeat(")

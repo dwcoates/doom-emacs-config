@@ -675,8 +675,8 @@ func TestEveryBacklogMoveEndsInBackloggedRecorded(t *testing.T) {
 	sites := sourcescan.Sites(t, internalWorkspaceDir, "v.backloggedRecorded(ctx, log, ws, ")
 
 	// Assert
-	if !slices.Equal(sites, []string{"select.go", "select.go"}) {
-		t.Fatalf("backloggedRecorded is called at %v, want recordBacklogged and BacklogColdGate in select.go", sites)
+	if !slices.Equal(sites, []string{"select.go"}) {
+		t.Fatalf("backloggedRecorded is called at %v, want recordBacklogged in select.go", sites)
 	}
 }
 

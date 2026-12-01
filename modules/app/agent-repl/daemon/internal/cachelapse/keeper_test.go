@@ -1463,6 +1463,30 @@ func TestReconcileLeavesAStandingColdGateOfAWorkspaceNotLeftToLapse(t *testing.T
 	}
 }
 
+// A STANDING COLD GATE NEVER BACKLOGS A WORKSPACE (owner ruling, 2026-12-01):
+// the keeper dates every standing gate against its clock, and a shown
+// workspace whose gate has stood for days stays shown, with nothing written.
+func TestAColdGateStandingPastADayNeverBacklogsAShownWorkspace(t *testing.T) {
+	// Arrange: a gate whose cache lapsed three weekdays before the clock.
+	h := newHarness(t, visible())
+	h.gate = &conversationv1.SessionCold{
+		ContextTokens:   139_359,
+		LastRequestAtMs: now.Add(-73 * time.Hour).UnixMilli(),
+		Reason:          &conversationv1.SessionCold_Lapsed{Lapsed: &conversationv1.SessionColdLapsed{CacheTtlMs: time.Hour.Milliseconds()}},
+	}
+
+	// Act
+	h.keeper.reconcile(context.Background(), theWorkspace, "test")
+
+	// Assert
+	if got := h.db.records[theWorkspace]; got.Backlogged || got.BackloggedAt != nil {
+		t.Fatalf("backlogged = %v at %v, want the workspace left shown", got.Backlogged, got.BackloggedAt)
+	}
+	if len(h.db.setLapses) != 0 || h.publishes != 0 {
+		t.Fatalf("wrote %v with %d publishes, want nothing written", h.db.setLapses, h.publishes)
+	}
+}
+
 func TestReconcileDoesNotRewriteTheGatesLapseItRecorded(t *testing.T) {
 	// Arrange
 	rec := backlogged()

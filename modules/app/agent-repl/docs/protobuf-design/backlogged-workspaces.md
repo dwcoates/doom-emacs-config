@@ -9,16 +9,12 @@ section already uses. The section itself is not drawn when nothing is backlogged
 still draws. Clicking a row in the backlog shows it again, and so does
 `SPC TAB H`, which picks a backlogged workspace in Emacs and switches to it.
 
-The section is drawn as the BACKLOG (owner request, 2026-10-26), and the
-daemon moves workspaces into it on its own: a shown workspace whose cold gate
-has stood for over a day of weekday time (weekends never count) is moved in as
-a hide would move it (`coldbacklog.Sweeper`, `workspace.Verbs.BacklogColdGate`),
-once per gate. The row records the gate it was moved for
-(`workspaces.cold_gate_backlogged_at`, layout 106), so a workspace the user
-shows again stays shown until a new conversation goes cold into a new gate.
-The workspace the user is looking at is never moved from under them; the first
-sweep after they move off it moves it. Answering the gate shows it again, as
-it does for any backlogged workspace.
+The section is drawn as the BACKLOG (owner request, 2026-10-26). Only the
+user moves a workspace into it: the daemon never backlogs a workspace because
+its cold gate has stood, however long (owner ruling, 2026-12-01). The daemon
+did so from 2026-10-26 until that ruling, after a gate stood a day of weekday
+time; layout 233 drops the column that recorded the gate it moved a workspace
+for, and the workspaces it moved stay backlogged.
 
 The owner asked for the work to be planned and executed without waiting on
 design rounds, so the shapes below were settled by following the nearest

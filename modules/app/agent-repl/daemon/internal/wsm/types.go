@@ -205,11 +205,6 @@ type Workspace struct {
 	// BackloggedAt is when the user moved the workspace into the backlog,
 	// set exactly while Backlogged is (SetBacklogged).
 	BackloggedAt *time.Time
-	// BackloggedGateAt is the lapse instant of the cold gate the daemon last
-	// moved the workspace into the backlog for (BacklogColdGate); nil when it
-	// never has. A workspace is backlogged at most once per gate, so one the
-	// user shows again stays shown.
-	BackloggedGateAt *time.Time
 	// CacheLapse is a BACKLOGGED workspace's projected cache lapse, as its shim
 	// last stated it (SetCacheLapse); nil when none is known. Never set on a
 	// workspace that is not backlogged.
