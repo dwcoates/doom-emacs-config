@@ -116,6 +116,13 @@ const (
 	// there is one per account root, and every case's workspace signs in as
 	// the same default account.
 	groupLoginTerminal daemonGroup = "the login terminal"
+	// groupSignInRequest is the daemon whose account a case refuses with a
+	// failure a sign-in cures (authentication_failed, oauth_org_not_allowed):
+	// the refusal makes the daemon ask every strip spending as the account
+	// root to sign in again (topbar RequestSignIn), and every case's
+	// workspace signs in as the daemon's one default account, so one case's
+	// refusal republishes every other case's topbar.
+	groupSignInRequest daemonGroup = "the account's sign-in request"
 	// groupDaemonStream is the daemon whose daemon-wide stream a case reads
 	// whole and then waits on for quiet: the barrier that wait takes is the
 	// daemon's, so no other case may be submitting on it.
