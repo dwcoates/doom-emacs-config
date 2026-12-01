@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"agentrepl/testrun/internal/sched"
@@ -27,6 +28,12 @@ type Spec struct {
 	Dir  string
 	// Env is added to the runner's own environment.
 	Env []string
+	// KillSignal is the signal the unit's process group is sent when it is
+	// killed, at its bound or at the run's interrupt; SIGKILL follows after
+	// the grace (OSExec.Grace). Zero is SIGTERM. A Go test unit's is SIGQUIT
+	// (suites' Go chunks), so a unit killed where it hung prints every
+	// goroutine's stack.
+	KillSignal syscall.Signal
 	// Bound is the unit's time limit: a unit still running at it is killed
 	// and fails. REQUIRED, positive: every unit is bounded (plan.Build sizes
 	// it from the unit's expected time), and a run refuses a unit without

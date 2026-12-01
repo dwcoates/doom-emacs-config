@@ -777,9 +777,11 @@ func execTestCmd(log *run.Log, argv []string) int {
 		return 2
 	}
 	// The termination signals are the binary's to act on: this process
-	// forwards them and outlives it (gobuild.ExecTest).
+	// forwards them and outlives it (gobuild.ExecTest). SIGQUIT is caught
+	// too, so the runner's kill of the unit's group makes the binary dump its
+	// goroutines, not this process.
 	signals := make(chan os.Signal, 4)
-	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT)
 	code, err := gobuild.ExecTest(argv[0], argv[1:], os.Stdout, os.Stderr, time.Now, signals)
 	if err != nil {
 		log.Errorf("exec-test %s: %v", argv[0], err)

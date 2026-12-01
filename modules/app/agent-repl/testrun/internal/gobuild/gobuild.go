@@ -373,8 +373,23 @@ func Check(bin string, out io.Writer) error {
 // no one to kill them (2026-11-20: an e2e binary orphaned at its unit's
 // bound burned about 11 cores for over an hour). SIGNALS are the termination
 // signals this process received, which the caller has stopped from ending it
-// (signal.Notify): each is forwarded to the binary, and this process exits
-// only once the binary has, so the runner's SIGKILL still reaches both.
+// (signal.Notify): each is forwarded to the binary (forwardAs), and this
+// process exits only once the binary has, so the runner's SIGKILL still
+// reaches both.
+//
+// A TERMINATION REACHES THE BINARY AS SIGQUIT. A Go test binary ends on
+// SIGTERM or SIGINT silently, but answers SIGQUIT by writing every
+// goroutine's stack to its standard error, which is the unit's output, and
+// exiting 2, so a unit killed where it hung names the hung test and every
+// goroutine's wait (2026-12-01: the gate of 9e9ccb0bae024ebd killed
+// daemon:internal/rollout#00 at its bound, as at least two earlier gates
+// had, and each archived only its `=== RUN` lines). The runner's own kill of
+// a Go unit is SIGQUIT to the whole group (run.Spec.KillSignal), which
+// reaches the binary directly: a group SIGTERM would kill it before any
+// translation here arrived. The binary is sent ONE SIGQUIT at most, since a
+// second cuts its dump short (measured 2026-12-01: a second SIGQUIT 100ms
+// into a 3.4s dump of 30,000 goroutines ended it after 1,754 lines of
+// headers). SIGHUP is forwarded as it is.
 func ExecTest(bin string, args []string, out, stderr io.Writer, now func() time.Time, signals <-chan os.Signal) (int, error) {
 	if err := Check(bin, out); err != nil {
 		return 0, err
@@ -392,15 +407,20 @@ func ExecTest(bin string, args []string, out, stderr io.Writer, now func() time.
 	forwarded := make(chan struct{})
 	go func() {
 		defer close(forwarded)
+		quitSent := false
 		for {
 			select {
 			case <-exited:
 				return
-			case sig := <-signals:
+			case got := <-signals:
+				sig, forward := forwardAs(got, &quitSent)
+				if !forward {
+					continue
+				}
 				// A binary already gone answers ErrProcessDone: nothing left
 				// to tell.
 				if err := cmd.Process.Signal(sig); err != nil && !errors.Is(err, os.ErrProcessDone) {
-					fmt.Fprintf(stderr, "gobuild: forward %v to %s (pid %d): %v\n", sig, bin, cmd.Process.Pid, err)
+					fmt.Fprintf(stderr, "gobuild: forward %v as %v to %s (pid %d): %v\n", got, sig, bin, cmd.Process.Pid, err)
 				}
 			}
 		}
@@ -423,6 +443,28 @@ func ExecTest(bin string, args []string, out, stderr io.Writer, now func() time.
 		return exitErr.ExitCode(), nil
 	default:
 		return 0, fmt.Errorf("gobuild: wait for %s: %w", bin, waitErr)
+	}
+}
+
+// forwardAs is what ExecTest sends the binary for a signal it received, and
+// whether it sends anything: SIGTERM and SIGINT become SIGQUIT, the first
+// time only; a SIGQUIT is the runner's kill of the whole group, which already
+// sent the binary its own, so it is never forwarded and no SIGQUIT follows
+// it; any other signal is forwarded as it is. QUITSENT records that the
+// binary has had its SIGQUIT.
+func forwardAs(sig os.Signal, quitSent *bool) (os.Signal, bool) {
+	switch sig {
+	case syscall.SIGQUIT:
+		*quitSent = true
+		return nil, false
+	case syscall.SIGTERM, syscall.SIGINT:
+		if *quitSent {
+			return nil, false
+		}
+		*quitSent = true
+		return syscall.SIGQUIT, true
+	default:
+		return sig, true
 	}
 }
 

@@ -11,8 +11,15 @@ import (
 	"time"
 )
 
-// KillGrace is how long a unit's process group has to exit after SIGTERM
-// before it is SIGKILLed.
+// KillGrace is how long a unit's process group has to exit after its kill
+// signal (Spec.KillSignal) before it is SIGKILLed.
+//
+// IT BOUNDS A GO UNIT'S GOROUTINE DUMP. A Go test unit's kill signal is
+// SIGQUIT, which the binary answers by writing every goroutine's stack before
+// it exits. Measured 2026-12-01 (go1.24, darwin/arm64, a test binary blocked
+// forever, stderr to a file as a unit's is): 300 goroutines dumped and exited
+// in 39ms, 3,000 in 333ms, 30,000 in 3.4s, about 0.11ms a goroutine. Ten
+// seconds holds the dump of about 90,000 goroutines, far past any unit's.
 const KillGrace = 10 * time.Second
 
 // OSExec runs units as real processes, each the leader of its own process
@@ -33,7 +40,8 @@ const KillGrace = 10 * time.Second
 type OSExec struct {
 	// Log records a kill that failed: Kill has no caller to return it to.
 	Log *Log
-	// Grace is how long a killed group has between SIGTERM and SIGKILL.
+	// Grace is how long a killed group has between its kill signal and
+	// SIGKILL.
 	Grace time.Duration
 	// TmpParent is where each unit's temp root is made. It is kept short
 	// (DefaultTmpParent): a unix socket path is capped at 104 bytes on macOS,
@@ -55,6 +63,7 @@ type osProcess struct {
 	done  chan struct{}
 	log   *Log
 	grace time.Duration
+	kill  syscall.Signal
 	id    string
 	root  string
 }
@@ -101,7 +110,11 @@ func (e OSExec) start(spec Spec, out *bytes.Buffer, root string) (Process, error
 		f.Close()
 		return nil, fmt.Errorf("run: start %s (%v in %s): %w", spec.ID, spec.Argv, spec.Dir, err)
 	}
-	return &osProcess{cmd: cmd, file: f, out: out, done: make(chan struct{}), log: e.Log, grace: e.Grace, id: spec.ID, root: root}, nil
+	kill := spec.KillSignal
+	if kill == 0 {
+		kill = syscall.SIGTERM
+	}
+	return &osProcess{cmd: cmd, file: f, out: out, done: make(chan struct{}), log: e.Log, grace: e.Grace, kill: kill, id: spec.ID, root: root}, nil
 }
 
 // Wait implements Process. The unit's temp root is removed once it has exited;
@@ -154,10 +167,11 @@ func (p *osProcess) wait() (int, Usage, error) {
 	}
 }
 
-// Kill implements Process: SIGTERM to the group, SIGKILL after the grace.
+// Kill implements Process: the unit's kill signal (SIGTERM unless its Spec
+// names another) to the group, SIGKILL after the grace.
 func (p *osProcess) Kill() {
 	pgid := p.cmd.Process.Pid
-	p.signalGroup(pgid, syscall.SIGTERM)
+	p.signalGroup(pgid, p.kill)
 	go func() {
 		select {
 		case <-p.done:

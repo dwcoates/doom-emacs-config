@@ -4,12 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -448,13 +448,101 @@ exit 3
 }
 
 func TestExecTestForwardsATerminationSignalAndOutlivesTheBinary(t *testing.T) {
-	// Arrange: a binary that traps SIGTERM, says it is ready, and exits 7
-	// only once the trapped signal arrives.
-	bin := script(t, `trap 'echo got-term; kill $!; exit 7' TERM
-echo ready
+	tests := []struct {
+		name string
+		sent syscall.Signal
+		want string
+	}{
+		{name: "SIGTERM reaches the binary as SIGQUIT", sent: syscall.SIGTERM, want: "got-QUIT"},
+		{name: "SIGINT reaches the binary as SIGQUIT", sent: syscall.SIGINT, want: "got-QUIT"},
+		{name: "SIGHUP reaches the binary as it is", sent: syscall.SIGHUP, want: "got-HUP"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a binary that traps each signal, says it is ready,
+			// and exits 7 only once a trapped signal arrives, naming it. Its
+			// sleep is started before it says ready, so the trap's $! names
+			// it, and is SIGKILLed: it holds the output pipe, and a SIGTERM
+			// left it running out its 60s (measured 2026-12-01, every case).
+			bin := script(t, `trap 'echo got-QUIT; kill -KILL $!; exit 7' QUIT
+trap 'echo got-HUP; kill -KILL $!; exit 7' HUP
+trap 'echo got-TERM; kill -KILL $!; exit 7' TERM
+trap 'echo got-INT; kill -KILL $!; exit 7' INT
 sleep 60 &
+echo ready
 wait
 `)
+			now, _ := stampedAt()
+			r, w := io.Pipe()
+			signals := make(chan os.Signal, 1)
+			type result struct {
+				code int
+				err  error
+			}
+			done := make(chan result, 1)
+
+			// Act: the wrapper receives the signal once the binary is ready.
+			go func() {
+				code, err := ExecTest(bin, nil, w, &bytes.Buffer{}, now, signals)
+				w.Close()
+				done <- result{code, err}
+			}()
+			lines := bufio.NewScanner(r)
+			if !lines.Scan() || lines.Text() != "ready" {
+				t.Fatalf("first line %q, want ready", lines.Text())
+			}
+			signals <- tt.sent
+			var rest []string
+			for lines.Scan() {
+				rest = append(rest, lines.Text())
+			}
+			got := <-done
+
+			// Assert: the binary got the forwarded signal, and the wrapper
+			// answered only with its exit.
+			if got.err != nil || got.code != 7 {
+				t.Fatalf("ExecTest = %d, %v; want the binary's own exit 7", got.code, got.err)
+			}
+			if !reflect.DeepEqual(rest, []string{tt.want}) {
+				t.Fatalf("the binary printed %q after ready; want only %s", rest, tt.want)
+			}
+		})
+	}
+}
+
+// hungEnv makes this test binary act as a Go test binary hung in its test
+// (TestMain): blockedFixtureTest says ready, then blocks forever.
+const hungEnv = "GOBUILD_TEST_ACT_AS_HUNG_TEST"
+
+// blockedFixtureTest is the hung test: it blocks forever on a channel no one
+// sends on. A second goroutine blocks opening the never-written FIFO NEVER,
+// in the kernel, so the runtime never reads the process as deadlocked.
+func blockedFixtureTest(never string) {
+	go func() {
+		f, err := os.Open(never)
+		panic(fmt.Sprintf("the never-written FIFO opened: %v, %v", f, err))
+	}()
+	os.Stdout.WriteString("ready\n")
+	<-make(chan struct{})
+}
+
+func TestExecTestForwardsTheRunnersKillAsSIGQUITSoAHungTestDumpsItsGoroutines(t *testing.T) {
+	// Arrange: this test binary, hung in blockedFixtureTest, its standard
+	// error a file as a unit's is.
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	never := filepath.Join(t.TempDir(), "never")
+	if err := syscall.Mkfifo(never, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(hungEnv, never)
+	stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stderr.Close()
 	now, _ := stampedAt()
 	r, w := io.Pipe()
 	signals := make(chan os.Signal, 1)
@@ -464,9 +552,9 @@ wait
 	}
 	done := make(chan result, 1)
 
-	// Act: the wrapper receives SIGTERM once the binary is ready.
+	// Act: the runner's SIGTERM reaches the wrapper once the test is hung.
 	go func() {
-		code, err := ExecTest(bin, nil, w, &bytes.Buffer{}, now, signals)
+		code, err := ExecTest(self, nil, w, stderr, now, signals)
 		w.Close()
 		done <- result{code, err}
 	}()
@@ -475,19 +563,61 @@ wait
 		t.Fatalf("first line %q, want ready", lines.Text())
 	}
 	signals <- syscall.SIGTERM
-	var rest []string
+	var output strings.Builder
 	for lines.Scan() {
-		rest = append(rest, lines.Text())
+		output.WriteString(lines.Text() + "\n")
 	}
 	got := <-done
-
-	// Assert: the binary got the signal, and the wrapper answered only with
-	// its exit.
-	if got.err != nil || got.code != 7 {
-		t.Fatalf("ExecTest = %d, %v; want the binary's own exit 7", got.code, got.err)
+	dump, err := os.ReadFile(stderr.Name())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !slices.Contains(rest, "got-term") {
-		t.Fatalf("the binary printed %q after ready; want got-term", rest)
+	output.Write(dump)
+
+	// Assert: the binary died of SIGQUIT, which the Go runtime answers with
+	// every goroutine's stack and exit status 2.
+	if got.err != nil || got.code != 2 {
+		t.Fatalf("ExecTest = %d, %v; want the Go runtime's exit 2 after SIGQUIT", got.code, got.err)
+	}
+	for _, want := range []string{"SIGQUIT", "goroutine ", "blockedFixtureTest"} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("the hung binary's output lacks %q:\n%s", want, output.String())
+		}
+	}
+}
+
+func TestForwardAs(t *testing.T) {
+	tests := []struct {
+		name     string
+		received []os.Signal
+		want     []os.Signal
+	}{
+		{name: "SIGTERM becomes SIGQUIT", received: []os.Signal{syscall.SIGTERM}, want: []os.Signal{syscall.SIGQUIT}},
+		{name: "SIGINT becomes SIGQUIT", received: []os.Signal{syscall.SIGINT}, want: []os.Signal{syscall.SIGQUIT}},
+		{name: "SIGHUP is forwarded as it is", received: []os.Signal{syscall.SIGHUP}, want: []os.Signal{syscall.SIGHUP}},
+		{name: "a second termination sends no second SIGQUIT", received: []os.Signal{syscall.SIGTERM, syscall.SIGINT}, want: []os.Signal{syscall.SIGQUIT}},
+		{name: "the group's SIGQUIT is never forwarded", received: []os.Signal{syscall.SIGQUIT}, want: nil},
+		{name: "no SIGQUIT follows the group's", received: []os.Signal{syscall.SIGQUIT, syscall.SIGTERM}, want: nil},
+		{name: "SIGHUP still follows a SIGQUIT", received: []os.Signal{syscall.SIGQUIT, syscall.SIGHUP}, want: []os.Signal{syscall.SIGHUP}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			quitSent := false
+			var got []os.Signal
+
+			// Act
+			for _, sig := range tt.received {
+				if fwd, ok := forwardAs(sig, &quitSent); ok {
+					got = append(got, fwd)
+				}
+			}
+
+			// Assert
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("forwarded %v for %v, want %v", got, tt.received, tt.want)
+			}
+		})
 	}
 }
 
@@ -652,6 +782,9 @@ func TestParseBuildArgsRefuses(t *testing.T) {
 const stashEnv = "GOBUILD_TEST_ACT_AS_STASH"
 
 func TestMain(m *testing.M) {
+	if never := os.Getenv(hungEnv); never != "" {
+		blockedFixtureTest(never)
+	}
 	if os.Getenv(stashEnv) == "1" {
 		// os.Args: stash-test -module DIR -bindir DIR BINARY ARGS...
 		cwd, err := os.Getwd()

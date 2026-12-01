@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1993,6 +1994,42 @@ func TestEveryChunkNamesItsProfiler(t *testing.T) {
 			// Assert
 			if got != tt.want {
 				t.Fatalf("%s's Profiler = %d, want %d", tt.spec.ID, got, tt.want)
+			}
+		})
+	}
+}
+
+// A GO CHUNK IS KILLED WITH SIGQUIT, so one killed where it hung prints every
+// goroutine's stack; every other unit keeps SIGTERM (zero).
+func TestEveryChunkNamesItsKillSignal(t *testing.T) {
+	dir := t.TempDir()
+	l := Layout{Module: dir, Work: t.TempDir()}
+	goModule := goPackageFixture(t, "func TestA(t *testing.T) {}\n")
+	_, goSplit, err := goPkg{Suite: "m", Module: goModule, Rel: "p", Bin: "/b", Self: "/testrun", After: "m:build"}.units()
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, err := vitestUnitsForBatches(l, roster.Suite{Name: "webapp"}, dir, soloBatches([]string{"src/a.test.ts"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		spec run.Spec
+		want syscall.Signal
+	}{
+		{name: "a Go chunk is SIGQUIT", spec: goSplit.Chunk("m:p#00", []string{"TestA"}), want: syscall.SIGQUIT},
+		{name: "a named Go chunk too", spec: goSplit.Named("m:p#01", []string{"TestA"}, nil), want: syscall.SIGQUIT},
+		{name: "a vitest batch keeps the default", spec: units.Splits[0].Chunk("webapp#00", []string{"src/a.test.ts"}), want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := tt.spec.KillSignal
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("%s's KillSignal = %v, want %v", tt.spec.ID, got, tt.want)
 			}
 		})
 	}
