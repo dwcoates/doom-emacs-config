@@ -639,6 +639,15 @@ func (w *fakeWatcher) TurnInFlight() *ids.TurnID { return w.turn }
 
 func (w *fakeWatcher) RetryOwed() bool { return false }
 
+// OnStandDownRefusedLive takes nothing up: no fixture here refuses a
+// stand-down through the queue.
+func (w *fakeWatcher) OnStandDownRefusedLive(*conversationv1.SessionLive) {}
+
+// ShimLive answers no statement, as nothing here takes one.
+func (w *fakeWatcher) ShimLive() (sessionwatcher.ShimLive, bool) {
+	return sessionwatcher.ShimLive{}, false
+}
+
 func (w *fakeWatcher) OnTurnOpening(ids.WorkspaceID, ids.TurnID) {}
 
 func (w *fakeWatcher) OnTurnJoining(ids.WorkspaceID, ids.TurnID) bool { return false }

@@ -760,9 +760,21 @@ type Watcher interface {
 	// being made, or none, owes nothing the session's own turns do not carry.
 	// It stays readable after the shim departs, which is when it is asked.
 	RetryOwed() bool
-	// Free reports freeness: no turn in flight AND an empty live-work set.
-	// Never judged except while holding the workspace's lease.
+	// Free reports freeness: no turn in flight, an empty live-work set, an
+	// idle vendor, and no standing statement of the shim's that work is live
+	// in it (ShimLive). Never judged except while holding the workspace's
+	// lease.
 	Free() bool
+	// OnStandDownRefusedLive takes the shim's refusal of an unforced
+	// stand-down as `live` (shim.v1.KillSessionFailure.live) as a fact: the
+	// shim is the sole authority on its own liveness, so the workspace is not
+	// free until the shim itself states a change -- the named turn's end, a
+	// re-announcement or session update leaving the refusal's facts behind, or
+	// this watcher's close or departure. Never on a timer (shimlive.go).
+	OnStandDownRefusedLive(live *conversationv1.SessionLive)
+	// ShimLive reports the shim's standing statement of work live in it, and
+	// false when none stands.
+	ShimLive() (ShimLive, bool)
 	// AwaitFree blocks until the workspace is free, or until ctx ends. It is
 	// driven by the stream edges — OnTurnEnded and OnLiveWorkChanged — so a
 	// lease holder waits on an EVENT rather than on a poll. A watcher closed
