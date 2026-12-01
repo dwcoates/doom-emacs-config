@@ -1860,15 +1860,21 @@ func TestTheSuccessorBouncesAnAdoptedShimOnAnOlderBuild(t *testing.T) {
 
 func TestAReportBeforeTheAdoptionIsNotActedOn(t *testing.T) {
 	// Arrange: a joining successor hears a stale build from a shim it has not
-	// adopted yet.
+	// adopted yet. The outgoing daemon holds the workspace's serving row, so
+	// the join's own adoption of it waits on that release and cannot finish
+	// before the report: on a row nobody holds, the adoption runs at the join
+	// and may own the workspace first, making the report one after it.
 	h := newHarness(t)
-	stale, _ := joinedWithOneOfTwo(t, h)
+	stale, _ := joinedWithOneOfTwoServedBy(t, h, previousInstance)
 
 	// Act
 	h.c.ShimReported(stale, "0ldbu1ld")
 	h.c.staleChecks.Wait()
 
 	// Assert
+	if got := h.c.Standing(stale); got != StandingNotYetAdopted {
+		t.Fatalf("standing = %v, want not yet adopted: the report must come before the adoption", got)
+	}
 	if got := h.registry.Requests(); len(got) != 0 {
 		t.Fatalf("requests = %+v, want no bounce before the adoption", got)
 	}
