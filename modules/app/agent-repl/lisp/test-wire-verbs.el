@@ -2220,7 +2220,7 @@ refuse only an agent\='s prompt and so never answer the editor\='s."
                    "fanOutRefused" "feedNotInWorkspace" "feedUndecodable" "merging"
                    "modelNotInCatalog" "modelRefused" "noSession"
                    "notYetAdopted" "slashCommandFromAgent" "threadAwaitingFirstAnswer" "transferringAway"
-                   "unknownSender" "unknownWorkspace" "workspaceRefMismatch"))))
+                   "unknownSender" "unknownWorkspace" "updateResponseRefused" "workspaceRefMismatch"))))
 
 (ert-deftest agent-repl-test-wire-verbs-shutdown-action-arms-pinned ()
   "UpdateShutdownScheduleRequest's action oneof has exactly the three arms
@@ -3658,12 +3658,25 @@ decodes."
                        #'string<)
                  '("agentBusy" "notDeliverable"))))
 
+(ert-deftest agent-repl-test-wire-verbs-submit-error-update-response-refused-arm ()
+  "SubmitPromptError's `update_response_refused' arm decodes with its detail."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-submit-prompt-error
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"updateResponseRefused\":{\"detail\":\"no entry\"}}"))
+                   '(:reason (:arm :update-response-refused :value (:detail "no entry")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-submit-delivery-update-response-encodes ()
+  "The update delivery keyword encodes as its protojson enum name."
+  (should (equal (agent-repl-wire-encode-submit-prompt-delivery :update-response)
+                 "SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE")))
+
 (ert-deftest agent-repl-test-wire-verbs-submit-error-arms-pinned ()
   "SubmitPromptError's arm set is exactly what the frozen schema declares."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_submit_prompt.pb.go" "SubmitPromptError")
                        #'string<)
-                 (sort (list "merging" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "feedNotInWorkspace" "feedUndecodable" "noSession" "duplicateSubmission" "bubbleRefused" "coldGate" "modelNotInCatalog" "modelRefused" "askNotStanding" "askSessionEnded" "slashCommandFromAgent" "unknownSender" "threadAwaitingFirstAnswer" "fanOutRefused")
+                 (sort (list "merging" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "feedNotInWorkspace" "feedUndecodable" "noSession" "duplicateSubmission" "bubbleRefused" "coldGate" "modelNotInCatalog" "modelRefused" "askNotStanding" "askSessionEnded" "slashCommandFromAgent" "unknownSender" "threadAwaitingFirstAnswer" "fanOutRefused" "updateResponseRefused")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-shutdown-error-nothing-scheduled-arm ()

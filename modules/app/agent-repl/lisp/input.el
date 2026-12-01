@@ -2355,6 +2355,9 @@ started.  The text stays in the composer.  It used to read \"no session;
 the daemon is starting it\", which on 2026-11-09 was false for a
 /compact sent to a hibernated workspace.")
 
+(defconst agent-repl--input-update-response-flash "response not updated"
+  "The flash and echo of a refused update of a response (`M-s-RET').")
+
 (defun agent-repl--input-refusal-detail (reason)
   "The daemon's `detail' sentence a refusal REASON carries, or \"\".
 REASON is a decoded `SubmitPromptError' reason, (:arm ARM :value VALUE).
@@ -2460,6 +2463,17 @@ arms in `agent-repl--input-deferred-held-arms' rather than refused by them."
          ;; text stays so the user decides what to do with it.
          (agent-repl--info ws "elisp.input.refused-ask-not-standing ws={ws} origin={origin} arm={arm}" :ws ws :origin (prin1-to-string origin) :arm (prin1-to-string arm))
          (agent-repl--input-say-refusal ws agent-repl--input-ask-not-standing-flash))
+        (:update-response-refused
+         ;; `M-s-RET' ASKED TO UPDATE A RESPONSE FROM THE PROMPT'S ENTRIES and
+         ;; they name no one response (none answered, a label no response
+         ;; holds, two responses, a prompt selected).  An ANSWER, recorded at
+         ;; INFO and not queued: a re-drive would meet the same refusal, and
+         ;; the text is restored so the entries can be corrected.  The
+         ;; daemon's `detail' says which, echoed verbatim.
+         (let ((detail (agent-repl--input-refusal-detail reason)))
+           (agent-repl--info ws "elisp.input.refused-update-response ws={ws} origin={origin} arm={arm} detail={detail}"
+                             :ws ws :origin (prin1-to-string origin) :arm (prin1-to-string arm) :detail detail)
+           (agent-repl--input-say-refusal ws agent-repl--input-update-response-flash detail)))
         (:ask-session-ended
          ;; The send was routed as a standing ask's TYPED ANSWER and the
          ;; session that posed the ask is gone: the daemon settled the card
@@ -2500,6 +2514,18 @@ arms in `agent-repl--input-deferred-held-arms' rather than refused by them."
          (agent-repl--error ws "elisp.input.unknown-error-arm ws={ws} arm={arm}" :ws ws :arm (prin1-to-string arm))
          (message "agent-repl: submission refused (%S)" arm))))))
 
+(defun agent-repl--input-on-update-response-failure (ws origin raw detail key)
+  "Handle a TRANSPORT failure of WS's update of a response.
+An update is a request about the response as it stands NOW, so it is never
+written to the held-prompt ingress: a re-drive after a restart would revise
+a response the person may have moved on from, or be sent as the ordinary
+prompt it is not.  The words stay in the input history (RAW), and the
+person is told, so they send the update again once the daemon answers."
+  (agent-repl--error ws "elisp.input.update-response-transport-failure ws={ws} origin={origin} key={key} detail={detail}"
+                     :ws ws :origin (prin1-to-string origin) :key key :detail (prin1-to-string detail))
+  (agent-repl--input-flash ws "update failed -- send it again")
+  (message "agent-repl: the daemon did not answer the update; it was not held (input history keeps: %s)" raw))
+
 (defun agent-repl--input-on-failure (ws said origin raw detail key &optional delivery)
   "Handle a TRANSPORT failure for WS's submission.
 The daemon never answered, so nothing is known about whether the prompt
@@ -2514,11 +2540,13 @@ KEY is THIS attempt\='s idempotency key and rides into the entry: the
 re-drive is a RETRY of this submission, not a second turn, so the daemon
 answers an attempt that did land as a duplicate and delivers it once.
 DELIVERY rides with it, so a deferred prompt is re-driven deferred."
-  (agent-repl--error ws "elisp.input.transport-failure ws={ws} origin={origin} key={key} detail={detail}"
-                     :ws ws :origin (prin1-to-string origin) :key key :detail (prin1-to-string detail))
-  (when (agent-repl--input-hold ws said origin raw key delivery)
-    (agent-repl--input-flash ws "send failed -- held until the daemon is back")
-    (message "agent-repl: the daemon did not answer; the prompt is held")))
+  (if (eq delivery :update-response)
+      (agent-repl--input-on-update-response-failure ws origin raw detail key)
+    (agent-repl--error ws "elisp.input.transport-failure ws={ws} origin={origin} key={key} detail={detail}"
+                       :ws ws :origin (prin1-to-string origin) :key key :detail (prin1-to-string detail))
+    (when (agent-repl--input-hold ws said origin raw key delivery)
+      (agent-repl--input-flash ws "send failed -- held until the daemon is back")
+      (message "agent-repl: the daemon did not answer; the prompt is held"))))
 
 (defun agent-repl--input-hold (ws said origin raw key &optional delivery)
   "Hold SAID for WS in the durable ingress under ORIGIN, KEY and DELIVERY.
@@ -2554,8 +2582,8 @@ the composer.  A canned command, a metaprompt read and a queue re-drive
 all compose their own text and leave the user\='s draft alone.
 
 DELIVERY is the `SubmitPromptDelivery' keyword the submission asks for
-(`:deferred' for `SPC j RET', `:now' for `C-RET'), nil for the ordinary
-delivery.  It rides the
+(`:deferred' for `SPC j RET', `:now' for `C-RET', `:update-response' for
+`M-s-RET'), nil for the ordinary delivery.  It rides the
 request and every path that holds the prompt on disk.
 
 The ref is REQUIRED on every submit: it names WHICH workspace the
@@ -3015,6 +3043,17 @@ would hold them, they go as a held prompt released by
   (interactive)
   (agent-repl--send :user-sent nil ws nil :now))
 
+(defun agent-repl-send-update-response (&optional ws)
+  "Update the response WS's composer entries answer, instead of sending a turn.
+The composer's entries (`3.1.2 - my answer') name branches of a response, and
+the prompt revises that response exactly as if those branches were
+highlighted in the feed and the prompt sent with `RET': the daemon rewrites
+the response's bubble in place and mints no turn.  A prompt whose entries
+name no one response is refused, with the daemon's reason said, and the
+words are restored.  WS defaults to the current workspace."
+  (interactive)
+  (agent-repl--send :user-sent nil ws nil :update-response))
+
 (defun agent-repl-input-control-return ()
   "Confirm a standing multi-select, else send now.
 `C-RET' finalizes the ticks a multi-select question was given by number,
@@ -3036,6 +3075,7 @@ is sent now (`agent-repl-send-held-now')."
       :ni "RET"       #'agent-repl-send
       :ni "S-RET"     #'newline
       :ni "C-RET"     #'agent-repl-input-control-return
+      :ni "M-s-<return>" #'agent-repl-send-update-response
       ;; Deferred-prompt enqueue lives on `SPC j RET' in the leader map
       ;; (keybindings.el) so it is reachable from any context with one
       ;; canonical chord.  Prefix-send stays reachable on macOS via
@@ -3078,6 +3118,7 @@ is sent now (`agent-repl-send-held-now')."
 (define-key agent-repl-input-mode-map (kbd "RET") #'agent-repl-send)
 (define-key agent-repl-input-mode-map (kbd "S-RET") #'newline)
 (define-key agent-repl-input-mode-map (kbd "C-<return>") #'agent-repl-input-control-return)
+(define-key agent-repl-input-mode-map (kbd "M-s-<return>") #'agent-repl-send-update-response)
 
 ;; ONLY `TAB' TAKES A COMPLETION.  Company's active map binds `RET' to
 ;; `company-complete-selection' and Doom binds `C-SPC' there to

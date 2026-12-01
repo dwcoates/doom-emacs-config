@@ -225,7 +225,13 @@ func validateSubmitPromptRequest(req *agentreplv1.SubmitPromptRequest) *connect.
 	// AN ABSENT delivery is the ordinary one; a present one must name a
 	// delivery the daemon honors. UNSPECIFIED is never sent, and a value this
 	// build does not know is never read as the ordinary delivery.
-	if _, err := prompthandler.DeliveryOf(req.Delivery); err != nil {
+	if isUpdateResponse(req) {
+		// A REVISION OF THE USER'S OWN RESPONSE: an agent's prompt and a
+		// subagent bubble's prompt revise nothing (update_response.go).
+		if req.SentBy != nil || req.Feed != nil {
+			return invalid("delivery", "an update of a response is the user's prompt to the root feed")
+		}
+	} else if _, err := prompthandler.DeliveryOf(req.Delivery); err != nil {
 		return invalid("delivery", err.Error())
 	}
 	if req.SlackForward != nil {

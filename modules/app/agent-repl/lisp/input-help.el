@@ -59,6 +59,8 @@
      :bindings ((agent-repl-send "Send the composer's contents.")
                 (agent-repl-input-control-return
                  "Send now, past the held prompts and never classified. From an empty composer, send the latest held prompt now, or confirm a standing multi-select's ticks.")
+                (agent-repl-send-update-response
+                 "Update the response the composer's entries answer, as if their branches were highlighted and RET pressed.")
                 (agent-repl-send-with-prefix "Send with the send prefix prepended."
                                              :variables (agent-repl-send-prefix))
                 (agent-repl-queue-deferred-prompt "Defer the prompt until the current turn ends.")

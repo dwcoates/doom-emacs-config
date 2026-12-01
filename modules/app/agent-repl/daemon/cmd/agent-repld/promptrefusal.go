@@ -69,6 +69,8 @@ func describePromptRefusal(ws string, e *agentreplv1.SubmitPromptError) (string,
 		f := r.FanOutRefused
 		return fmt.Sprintf("this workspace already prompted %d unrelated workspaces in the last %s; send with -as-user only when the user asked for this send",
 			f.GetCap(), windowPhrase(f.GetWindowMinutes())), nil
+	case *agentreplv1.SubmitPromptError_UpdateResponseRefused:
+		return fmt.Sprintf("the update of a response was refused: %s", r.UpdateResponseRefused.GetDetail()), nil
 	case nil:
 		return "", fmt.Errorf("%w: the error names no reason", errUndescribedRefusal)
 	default:

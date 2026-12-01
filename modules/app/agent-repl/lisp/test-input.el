@@ -6478,3 +6478,72 @@ the composer took the keyboard for."
         (should (equal (agent-repl--input-parts)
                        '("look " (:path "/a.png" :media-type "image/png"))))
         (should (equal-including-properties read-text (buffer-string)))))))
+
+;;;; ---- `M-s-RET': update the response the entries answer ---------------
+
+(ert-deftest agent-repl-test-input-update-response-asks-for-the-update-delivery ()
+  "`agent-repl-send-update-response' submits the composer as a user send asking
+for the `:update-response' delivery."
+  (agent-repl-test-input--with
+    (with-current-buffer agent-repl-test-input--buffer
+      (insert "1.1 - say more")
+      ;; Act
+      (agent-repl-send-update-response)
+      ;; Assert
+      (let ((request (car agent-repl-test-input--submitted)))
+        (should (eq (plist-get request :delivery) :update-response))
+        (should (eq (plist-get request :origin) :user-sent))))))
+
+(ert-deftest agent-repl-test-input-update-response-is-bound-to-meta-super-return ()
+  "`M-s-RET' in the composer updates the response."
+  (should (eq (lookup-key agent-repl-input-mode-map (kbd "M-s-<return>"))
+              #'agent-repl-send-update-response)))
+
+(ert-deftest agent-repl-test-input-update-response-refusal-keeps-the-text ()
+  "A refused update restores the composer so the entries can be corrected."
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer
+          '(:response (:arm :error :value (:reason (:arm :update-response-refused
+                                                    :value (:detail "the prompt has no entry"))))))
+    (agent-repl-test-input--type "just words")
+    (agent-repl-send-update-response)
+    (should (equal (agent-repl-test-input--composer-text) "just words"))))
+
+(ert-deftest agent-repl-test-input-update-response-refusal-is-not-queued ()
+  "A re-drive would meet the same refusal, so nothing is held."
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer
+          '(:response (:arm :error :value (:reason (:arm :update-response-refused
+                                                    :value (:detail "no entry"))))))
+    (agent-repl-test-input--type "just words")
+    (agent-repl-send-update-response)
+    (should-not agent-repl-test-input--queued)))
+
+(ert-deftest agent-repl-test-input-update-response-refusal-says-the-daemons-reason ()
+  "The echo names the daemon's detail, and the refusal is recorded at INFO."
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer
+          '(:response (:arm :error :value (:reason (:arm :update-response-refused
+                                                    :value (:detail "the prompt has no entry"))))))
+    (agent-repl-test-input--type "just words")
+    (agent-repl-test-input--capturing-rungs
+      (agent-repl-send-update-response)
+      (should (agent-repl-test-input--rung-has-p
+               agent-repl-test-input--info "elisp.input.refused-update-response"))
+      (should-not (agent-repl-test-input--rung-has-p
+                   agent-repl-test-input--error "elisp.input.unknown-error-arm")))
+    (should (seq-some (lambda (m) (string-match-p "response not updated (the prompt has no entry)" m))
+                      agent-repl-test-input--messages))))
+
+(ert-deftest agent-repl-test-input-update-response-transport-failure-is-not-held ()
+  "An update is about the response as it stands now: it is never written to
+the held-prompt ingress, and the person is told it was not sent."
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer '(:failure (:kind :transport :message "gone")))
+    (agent-repl-test-input--type "1.1 - more")
+    (agent-repl-test-input--capturing-rungs
+      (agent-repl-send-update-response)
+      (should (agent-repl-test-input--rung-has-p
+               agent-repl-test-input--error "elisp.input.update-response-transport-failure")))
+    (should-not agent-repl-test-input--queued)
+    (should (seq-some (lambda (m) (string-match-p "not held" m)) agent-repl-test-input--messages))))

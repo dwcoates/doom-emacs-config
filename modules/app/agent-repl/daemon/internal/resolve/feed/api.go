@@ -400,6 +400,11 @@ type Resolver interface {
 	// REPLY (nil for none), or nil where it targets nothing: the rule a sent
 	// prompt's entries are bound by (composer.go).
 	ComposerTargets(ws ids.WorkspaceID, reply *frontendv1.FeedId, labels []string) []*frontendv1.FeedId
+	// ResponseBranches answers the branches LABELS name in the root-feed
+	// response row ID as the unicode tree they make with their ancestors
+	// (branches.go). ok is false for a row that is no such response, empty
+	// LABELS, or a label the response's trees hold no node of.
+	ResponseBranches(ws ids.WorkspaceID, id *frontendv1.FeedId, labels []string) (string, bool)
 	// ResponseNode answers whether the root-feed response row ID's tree holds
 	// a node labelled LABEL, as last published: false for a row that is no
 	// such response, or holds no such node (composer.go).

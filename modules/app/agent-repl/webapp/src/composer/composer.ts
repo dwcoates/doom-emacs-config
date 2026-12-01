@@ -509,6 +509,12 @@ export function submitPromptRefusal(reason: SubmitPromptReason): string {
       return "the ask was already answered before your answer reached it — your text is kept";
     case "askSessionEnded":
       return "the question's session ended before it was answered; nothing was sent — your text is kept";
+    case "updateResponseRefused":
+      // THE DAEMON'S ACCOUNT of why no response could be updated, echoed
+      // verbatim and never switched on.
+      return reason.value.detail === ""
+        ? "the response was not updated — your text is kept"
+        : `the response was not updated (${reason.value.detail}) — your text is kept`;
     case "threadAwaitingFirstAnswer":
       return "the thread's first answer is still coming — send this once it lands; your text is kept";
     default: {

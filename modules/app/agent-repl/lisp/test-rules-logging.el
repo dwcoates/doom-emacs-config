@@ -332,6 +332,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("input.el" agent-repl--input-on-error
      "agent-repl: submission refused (%S)"
      "reports why the user's prompt was not accepted")
+    ("input.el" agent-repl--input-on-update-response-failure
+     "agent-repl: the daemon did not answer the update; it was not held (input history keeps: %s)"
+     "tells the user their update of a response was not sent or held, with its words")
     ("input.el" agent-repl--input-on-failure
      "agent-repl: the daemon did not answer; the prompt is held"
      "tells the user their submitted text is held for the daemon")

@@ -48,6 +48,16 @@ enum SubmitPromptDelivery {
   // other held prompt. A release refusal (an edit standing ahead of it) leaves
   // it held, queued in order and still never classified.
   SUBMIT_PROMPT_DELIVERY_NOW = 2;
+  // UPDATE_RESPONSE (`M-s-RET` in the composer): the prompt revises the final
+  // response whose tree branches its entries answer, exactly as if the person
+  // had highlighted those branches (SelectResponseText) and sent it with `RET`.
+  // The highlight is the branches the entries answer, in the response they
+  // target (the selected response, else the nearest one holding each label).
+  // No turn is minted: the answer is `response_revising`. A prompt with no
+  // entry answering a branch of one final response is refused
+  // (`update_response_needs_entries`), and so is one whose entries answer
+  // branches of more than one response (`update_response_ambiguous`).
+  SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE = 3;
 }
 
 // What the user typed, submitted whole.
@@ -363,6 +373,10 @@ message SubmitPromptError {
     // to 33 of them at once (owner's report, 2026-10-30). Lifted only by
     // `as_user`.
     SubmitPromptFanOutRefused fan_out_refused = 19;
+    // The prompt asked to UPDATE A RESPONSE from its entries
+    // (SUBMIT_PROMPT_DELIVERY_UPDATE_RESPONSE) and its entries name no one
+    // revisable response. Nothing was sent or revised.
+    SubmitPromptUpdateResponseRefused update_response_refused = 21;
   }
 }
 // The fan-out refusal.
@@ -388,6 +402,14 @@ message SubmitPromptSlashCommandFromAgent {
 message SubmitPromptThreadAwaitingFirstAnswer {}
 // The settled-ask refusal. Empty: the arm is the whole fact.
 message SubmitPromptAskNotStanding {}
+
+// The update of a response was refused (SubmitPromptError.update_response_refused).
+message SubmitPromptUpdateResponseRefused {
+  // WHY, in the user's words: the prompt holds no entry, an entry answers no
+  // response, the entries answer more than one, a prompt is selected, or the
+  // response no longer holds the branches. Never switched on.
+  string detail = 1;
+}
 
 // The abandoned-ask refusal. Empty: the arm is the whole fact.
 message SubmitPromptAskSessionEnded {}
