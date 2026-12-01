@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
 )
 
@@ -22,8 +23,81 @@ func TestSetModelGoesThroughTheQueue(t *testing.T) {
 
 	// Assert.
 	acts := f.queue.acts["w1"]
-	if len(acts) != 1 || acts[0].Kind != actSetModel || acts[0].Value != "opus" {
-		t.Fatalf("session acts = %+v, want one set_model act naming opus", acts)
+	if len(acts) != 1 || acts[0].Kind != actSetModel || acts[0].Value != "opus" || acts[0].AwaitApplied {
+		t.Fatalf("session acts = %+v, want one set_model act naming opus, answered once queued", acts)
+	}
+}
+
+func TestApplyModelAwaitsTheSwitchThroughTheQueue(t *testing.T) {
+	// Arrange: the merge's enqueue switch is answered only once the session
+	// runs on the model, so the merge is never put in line ahead of it.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.cards.models, f.cards.hasModels = []string{"opus", "sonnet"}, true
+
+	// Act.
+	if err := f.verbs.ApplyModel(context.Background(), "w1", "sonnet"); err != nil {
+		t.Fatalf("ApplyModel: %v", err)
+	}
+
+	// Assert.
+	acts := f.queue.acts["w1"]
+	if len(acts) != 1 || acts[0].Kind != actSetModel || acts[0].Value != "sonnet" || !acts[0].AwaitApplied {
+		t.Fatalf("session acts = %+v, want one awaited set_model act naming sonnet", acts)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opSetModel, Message: "the model change was applied"}); !ok {
+		t.Fatalf("records = %v, want the applied switch recorded", f.log.logger.Records())
+	}
+}
+
+func TestApplyModelRefusesAModelOutsideTheServedCatalog(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.cards.models, f.cards.hasModels = []string{"opus"}, true
+
+	// Act.
+	err := f.verbs.ApplyModel(context.Background(), "w1", "sonnet")
+
+	// Assert.
+	asRefusal(t, err, ArmNotInCatalog)
+	if acts := f.queue.acts["w1"]; len(acts) != 0 {
+		t.Fatalf("session acts = %+v, want none for a model outside the catalog", acts)
+	}
+}
+
+func TestApplyModelFailureIsRecordedByItsCause(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	tests := []struct {
+		name    string
+		ctx     context.Context
+		level   string
+		message string
+	}{
+		{name: "the queue refuses the switch", ctx: context.Background(), level: dlog.LevelError, message: "the model change was not accepted"},
+		{name: "the caller withdrew while it waited", ctx: cancelled, level: dlog.LevelInfo, message: "the model change was withdrawn before it was applied"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.cards.models, f.cards.hasModels = []string{"sonnet"}, true
+			f.queue.actErr = errors.New("the held act was retired dropped without being applied")
+
+			// Act.
+			err := f.verbs.ApplyModel(tt.ctx, "w1", "sonnet")
+
+			// Assert.
+			if err == nil {
+				t.Fatal("ApplyModel() = nil error, want the failure surfaced")
+			}
+			rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: tt.level, Operation: opSetModel, Message: tt.message})
+			if !ok || rec.Context["model"] != "sonnet" || rec.Context["awaited"] != true {
+				t.Fatalf("records = %v, want %s %q naming the awaited model", f.log.logger.Records(), tt.level, tt.message)
+			}
+		})
 	}
 }
 

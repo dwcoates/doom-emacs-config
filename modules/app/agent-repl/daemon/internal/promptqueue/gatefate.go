@@ -137,7 +137,7 @@ func (q *queue) discardAtGate(ctx context.Context, d *delivery, at []wsm.HeldPro
 	for i, h := range at {
 		turns[i] = h.Turn
 	}
-	if err := q.deps.DB.TombstoneHeldPrompts(ctx, turns, wsm.Tombstone{Kind: tombstoneCleared, At: q.deps.Now()}); err != nil {
+	if err := q.retireHolds(ctx, turns, wsm.Tombstone{Kind: tombstoneCleared, At: q.deps.Now()}); err != nil {
 		log.Error(opColdGate, "the prompts held at the cold gate could not be discarded; the clear is refused", dlog.Context{
 			"held": len(turns), "cause": err.Error(),
 		})

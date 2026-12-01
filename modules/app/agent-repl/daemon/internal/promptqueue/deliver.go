@@ -39,7 +39,9 @@ func (q *queue) deliver(ctx context.Context, d *delivery, sub Submission, sender
 		log.Info(opDeliver, "the entry is a held session act; it is applied now", dlog.Context{
 			"session_act": sub.Act.Kind, "value": sub.Act.Value,
 		})
-		if err := q.runAct(ctx, d, actOfHeld(sub), sub.claims(), log); err != nil {
+		err := q.runAct(ctx, d, actOfHeld(sub), sub.claims(), log)
+		q.actWaits.settle(sub.Turn, err)
+		if err != nil {
 			return Disposition{}, err
 		}
 		return Disposition{Delivered: true}, nil

@@ -114,3 +114,16 @@ func TestVerbsForwarderSetModelBeforeTheVerbsIsAWiringDefect(t *testing.T) {
 		t.Fatalf("setModel = %v, want the wiring defect", err)
 	}
 }
+
+func TestVerbsForwarderApplyModelBeforeTheVerbsIsAWiringDefect(t *testing.T) {
+	// Arrange
+	f := &verbsForwarder{}
+
+	// Act
+	err := f.applyModel(context.Background(), "ws-1", "sonnet")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "before the workspace verbs existed") {
+		t.Fatalf("applyModel = %v, want the wiring defect", err)
+	}
+}

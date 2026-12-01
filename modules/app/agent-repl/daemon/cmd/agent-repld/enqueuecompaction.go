@@ -55,3 +55,13 @@ func (f *verbsForwarder) setModel(ctx context.Context, ws ids.WorkspaceID, model
 	}
 	return verbs.SetModel(ctx, ws, model)
 }
+
+// applyModel is the workspace verbs' model switch answered once applied, for
+// the merge orchestrator, which is built before the verbs.
+func (f *verbsForwarder) applyModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
+	verbs, err := f.bound("a merge applied a workspace's model")
+	if err != nil {
+		return err
+	}
+	return verbs.ApplyModel(ctx, ws, model)
+}

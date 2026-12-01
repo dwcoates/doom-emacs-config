@@ -37,23 +37,47 @@ import (
 // THE DECISION IS TAKEN UNDER THE DELIVERY LOCK, the lock a turn end pops
 // under, so an act can neither start beside a turn that begins in the instant
 // after the check nor be missed by a turn end that pops in that instant.
+//
+// AN AWAITED ACT (Act.AwaitApplied) answers once the session has applied it:
+// it names its own turn, and its wait is registered before it can be held, so
+// a delivery in the instant after the hold cannot be missed (actwait.go).
 func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Act) error {
 	log, err := q.logger(ctx, ws)
 	if err != nil {
 		return err
 	}
 	log = log.With(dlog.Context{"act": act.Kind, "value": act.Value})
+	if !act.AwaitApplied {
+		_, err := q.submitSessionAct(ctx, ws, act, log)
+		return err
+	}
+	turn := act.Turn
+	if turn == "" {
+		turn = wsm.NewTurnID()
+	}
+	act.Turn = turn
+	answer := q.actWaits.await(act.Turn)
+	held, err := q.submitSessionAct(ctx, ws, act, log)
+	if err != nil || !held {
+		q.actWaits.forget(act.Turn)
+		return err
+	}
+	return q.awaitApplied(ctx, act.Turn, answer, log)
+}
 
+// submitSessionAct is SubmitSessionAct's one delivery decision, answering
+// whether the act was held rather than applied (or refused) at once.
+func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Act, log dlog.Logger) (bool, error) {
 	if !slices.Contains(actKinds, act.Kind) {
 		log.Error(opAct, "the act names a kind the one delivery path does not carry", nil)
-		return fmt.Errorf("session act %q on %q is not a kind the queue carries", act.Kind, ws)
+		return false, fmt.Errorf("session act %q on %q is not a kind the queue carries", act.Kind, ws)
 	}
 
 	if act.Turn != "" {
 		if watcher, ok := q.deps.Watcher(ws); ok {
 			if running := watcher.TurnInFlight(); running != nil && *running == act.Turn {
 				q.logRepeatedStart(log, "session_act", act.Turn)
-				return nil
+				return false, nil
 			}
 		}
 	}
@@ -68,7 +92,7 @@ func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	cut := act.Kind == ActClear || act.Kind == ActCompact
 	if cut {
 		if err := q.refuseAtColdGate(ctx, ws, opAct, "the context cut", log); err != nil {
-			return err
+			return false, err
 		}
 	}
 
@@ -82,7 +106,7 @@ func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	// (owner request, 2026-10-29), and a /compact sent to a hibernated
 	// workspace was refused `no_session` and never woke it.
 	if _, shim := q.deps.Client(ws); !shim {
-		return q.holdActForRevival(ctx, ws, act, cut, log)
+		return true, q.holdActForRevival(ctx, ws, act, cut, log)
 	}
 
 	// A PERMISSION-MODE CHANGE NEVER WAITS: unlike a model or effort change it
@@ -90,18 +114,18 @@ func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	// shim at once, ahead of a running turn, a standing hold, and every held
 	// entry, and is never held or classified.
 	if act.Kind == ActSetPermissionMode {
-		return q.runAct(ctx, d, act, nil, log)
+		return false, q.runAct(ctx, d, act, nil, log)
 	}
 
 	if cut {
 		if kind, why, waiting := q.sessionWait(ws); waiting {
 			sub := heldActSubmission(ws, act)
 			if _, err := q.hold(ctx, sub, "", &leaseHold{kind: kind}, log); err != nil {
-				return err
+				return false, err
 			}
 			log.Info(opAct, "the workspace's session does not serve yet; the context cut is held until it comes up",
 				dlog.Context{"held_turn": string(sub.Turn), "hold": kind.String(), "why": why})
-			return nil
+			return true, nil
 		}
 	}
 
@@ -109,25 +133,25 @@ func (q *queue) SubmitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	if err != nil {
 		log.Error(opAct, "could not tell whether anything is ahead of the act",
 			dlog.Context{"cause": err.Error()})
-		return err
+		return false, err
 	}
 	if !ahead {
-		return q.runAct(ctx, d, act, nil, log)
+		return false, q.runAct(ctx, d, act, nil, log)
 	}
 	if q.sealedForMove(ws) {
 		// THE MOVE HAS SEALED WHAT IT CARRIES: an act held here now would be
 		// run by no daemon. It is refused so the caller asks the daemon the
 		// workspace moves to.
 		log.Log(refusalLevel(ctx, dlog.LevelInfo), opAct, logsite.Msg("the workspace's move has sealed what it carries; the act is refused so it is asked of the daemon the workspace moves to"), nil)
-		return fmt.Errorf("session act %q on %q: %w", act.Kind, ws, bounce.ErrMovedAway)
+		return false, fmt.Errorf("session act %q on %q: %w", act.Kind, ws, bounce.ErrMovedAway)
 	}
 	sub := heldActSubmission(ws, act)
 	if _, err := q.hold(ctx, sub, running, nil, log); err != nil {
-		return err
+		return false, err
 	}
 	log.Info(opAct, "the act is held behind the work already in the path, in order with the prompts around it",
 		dlog.Context{"held_turn": string(sub.Turn), "running_turn": string(running)})
-	return nil
+	return true, nil
 }
 
 // holdActForRevival holds an act whose workspace has no shim under the

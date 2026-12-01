@@ -84,7 +84,7 @@ func (q *queue) RollBack(ctx context.Context, ws ids.WorkspaceID, since time.Tim
 	if len(drop) > 0 {
 		// ALL OR NOTHING: the vendor conversation is already cut, so a partial
 		// drop would leave some queued prompts gone and others standing.
-		if err := q.deps.DB.TombstoneHeldPrompts(ctx, drop, wsm.Tombstone{Kind: tombstoneRolledBack, At: q.deps.Now()}); err != nil {
+		if err := q.retireHolds(ctx, drop, wsm.Tombstone{Kind: tombstoneRolledBack, At: q.deps.Now()}); err != nil {
 			log.Error(opRollBack, "the held prompts the rollback dropped could not be retired; they stay queued",
 				dlog.Context{"cause": err.Error()})
 			return fmt.Errorf("drop holds on %q: %w", ws, err)
