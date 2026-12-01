@@ -124,7 +124,6 @@ const success = (): UpdatePersistentWifiModeResponse =>
       case: "success",
       value: {
         state: { wifi: { case: "joined", value: { networkName: "phone" } }, mode: { case: "on", value: {} } },
-        hotspot: { outcome: { case: "joined", value: { networkName: "phone" } } },
         energyMode: { outcome: { case: "lowPower", value: {} } },
         display: { outcome: { case: "slept", value: {} } },
       },
@@ -186,7 +185,7 @@ describe("clicking the persistent-wifi chip", () => {
     const record = await forwardedRecord(capture, "topbar.persistent-wifi-toggled");
     expect([record.level.case, record.context]).toEqual([
       "info",
-      expect.objectContaining({ mode: "on", wifi: "joined", hotspot: "joined", energyMode: "lowPower", display: "slept" }),
+      expect.objectContaining({ mode: "on", wifi: "joined", energyMode: "lowPower", display: "slept" }),
     ]);
   });
 

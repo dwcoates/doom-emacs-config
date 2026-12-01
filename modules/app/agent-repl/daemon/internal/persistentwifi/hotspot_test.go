@@ -26,18 +26,15 @@ func TestHotspotJoinFailed(t *testing.T) {
 		{name: "the phone did not start its hotspot", answer: hotspotAnswer{Authorization: "authorized",
 			Hotspot: &helperHotspotJoin{Stage: "enable_failed", Error: "the phone did not start its hotspot: kNetworkErr"}},
 			want: "the hotspot join stopped at enable_failed: the phone did not start its hotspot: kNetworkErr"},
-		{name: "the hotspot out of range", answer: hotspotAnswer{Authorization: "authorized",
-			Hotspot: &helperHotspotJoin{Stage: "not_visible", Network: "Test’s Phone", Error: "no network named Test’s Phone is in range"}},
-			want: "the hotspot join stopped at not_visible: the phone started its hotspot, but Test’s Phone was not in range: no network named Test’s Phone is in range"},
-		{name: "the join refused", answer: hotspotAnswer{Authorization: "authorized",
-			Hotspot: &helperHotspotJoin{Stage: "join_failed", Network: "Test’s Phone", Error: "the join failed: tmpErr"}},
-			want: "the hotspot join stopped at join_failed: Test’s Phone could not be joined: the join failed: tmpErr"},
+		{name: "macOS did not join the hotspot the phone started", answer: hotspotAnswer{Authorization: "authorized",
+			Hotspot: &helperHotspotJoin{Stage: "not_joined", Network: "Test’s Phone", Error: "macOS did not join Test’s Phone within 5.0s of the phone starting its hotspot"}},
+			want: "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join Test’s Phone: macOS did not join Test’s Phone within 5.0s of the phone starting its hotspot"},
 		{name: "a stage this daemon does not know is named", answer: hotspotAnswer{Authorization: "authorized",
 			Hotspot: &helperHotspotJoin{Stage: "paused", Error: "why"}},
 			want: `the hotspot join stopped at paused: the Wi-Fi helper named a stage this daemon does not know ("paused"): why`},
 		{name: "a helper without Location Services says so", answer: hotspotAnswer{Authorization: "denied",
-			Hotspot: &helperHotspotJoin{Stage: "not_visible", Network: "P", Error: "no network named P is in range"}},
-			want: "the hotspot join stopped at not_visible: the phone started its hotspot, but P was not in range: no network named P is in range; the Wi-Fi helper is not allowed Location Services (denied), so it names no network"},
+			Hotspot: &helperHotspotJoin{Stage: "not_joined", Network: "P", Error: "macOS did not join P within 5.0s of the phone starting its hotspot"}},
+			want: "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join P: macOS did not join P within 5.0s of the phone starting its hotspot; the Wi-Fi helper is not allowed Location Services (denied), so it names no network"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -60,13 +57,14 @@ func TestDarwinJoinHotspot(t *testing.T) {
 		wantSteps   dlog.Context
 		wantErr     string
 	}{
-		{name: "a join answers the network the helper joined and each step's time",
-			said:        answer{file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"Test’s Phone","browse_ms":3,"enable_ms":1300,"scan_ms":4100,"join_ms":5000}}`},
+		{name: "a join macOS made names the network, that macOS joined, and each step's time",
+			said:        answer{file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"Test’s Phone","browse_ms":3,"enable_ms":1300,"join_wait_ms":2000}}`},
 			wantNetwork: "Test’s Phone",
-			wantSteps:   dlog.Context{"stage": "joined", "browse_ms": int64(3), "enable_ms": int64(1300), "scan_ms": int64(4100), "join_ms": int64(5000)}},
-		{name: "a hotspot macOS joined first names macOS as its joiner",
-			said:        answer{file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"P","joined_by":"macos","enable_ms":1900}}`},
-			wantNetwork: "P", wantSteps: dlog.Context{"stage": "joined", "joined_by": "macos", "enable_ms": int64(1900)}},
+			wantSteps:   dlog.Context{"stage": "joined", "macos_joined": true, "browse_ms": int64(3), "enable_ms": int64(1300), "join_wait_ms": int64(2000)}},
+		{name: "a join macOS did not make says so with its error",
+			said:        answer{file: `{"authorization":"authorized","hotspot":{"stage":"not_joined","network":"P","error":"macOS did not join P within 5.0s of the phone starting its hotspot","enable_ms":1900,"join_wait_ms":5000}}`},
+			wantNetwork: "P", wantSteps: dlog.Context{"stage": "not_joined", "macos_joined": false, "enable_ms": int64(1900), "join_wait_ms": int64(5000)},
+			wantErr: "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join P"},
 		{name: "a join that stopped is its stage's error, with the steps it took",
 			said:        answer{file: `{"authorization":"authorized","hotspot":{"stage":"no_phone","browse_ms":6000}}`},
 			wantNetwork: hotspot, wantSteps: dlog.Context{"stage": "no_phone", "browse_ms": int64(6000)},
@@ -82,7 +80,7 @@ func TestDarwinJoinHotspot(t *testing.T) {
 			wantNetwork: hotspot, wantErr: "the Wi-Fi helper could not be run"},
 		{name: "a helper that answered before open waited keeps the lost wait",
 			said:        answer{out: openWaitLostSaid, code: 1, file: `{"authorization":"authorized","hotspot":{"stage":"joined","network":"P"}}`},
-			wantNetwork: "P", wantSteps: dlog.Context{"stage": "joined", "launch_wait_lost": "/t/open exited 1: " + openWaitLostSaid}},
+			wantNetwork: "P", wantSteps: dlog.Context{"stage": "joined", "macos_joined": true, "launch_wait_lost": "/t/open exited 1: " + openWaitLostSaid}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -120,8 +118,7 @@ func TestAHotspotJoinPastItsBoundIsAFailedOutcomeNamingTheBound(t *testing.T) {
 	step := h.c.joinHotspot(context.Background(), before)
 
 	// Assert.
-	failed := step.outcome.GetFailed()
-	if !step.cut || failed == nil || !strings.Contains(failed.GetDetail(), "the hotspot join did not answer within 10ms (measured 14s)") {
+	if !step.cut || step.outcome.arm != hotspotFailedArm || !strings.Contains(step.outcome.detail, "the hotspot join did not answer within 10ms (measured 6.6s)") {
 		t.Fatalf("joinHotspot = %+v, want a failed outcome cut by its bound", step)
 	}
 }

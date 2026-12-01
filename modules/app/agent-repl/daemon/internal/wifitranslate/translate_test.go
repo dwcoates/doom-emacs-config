@@ -61,27 +61,6 @@ func TestRequestToServiceTranslatesEveryAction(t *testing.T) {
 	}
 }
 
-func hotspot(o interface{}) *persistentwifiv1.UpdatePersistentWifiModeHotspot {
-	h := &persistentwifiv1.UpdatePersistentWifiModeHotspot{}
-	switch v := o.(type) {
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_AlreadyJoined:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Left:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface:
-		h.Outcome = v
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Failed:
-		h.Outcome = v
-	}
-	return h
-}
-
 func TestResponseFromServiceTranslatesEveryOutcome(t *testing.T) {
 	success := func(s *persistentwifiv1.UpdatePersistentWifiModeSuccess) *persistentwifiv1.UpdatePersistentWifiModeResponse {
 		return &persistentwifiv1.UpdatePersistentWifiModeResponse{Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Success{Success: s}}
@@ -98,14 +77,6 @@ func TestResponseFromServiceTranslatesEveryOutcome(t *testing.T) {
 		{"power settings refused", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: "sudo: a password is required"}}})},
 		{"mode unreadable", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ModeUnreadable{ModeUnreadable: &persistentwifiv1.UpdatePersistentWifiModeModeUnreadable{Detail: "pmset unreadable"}}})},
 		{"a success carrying only the standing", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{State: &persistentwifiv1.PersistentWifiState{}})},
-		{"hotspot joined", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined{Joined: &persistentwifiv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: "phone"}})})},
-		{"hotspot already joined", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_AlreadyJoined{AlreadyJoined: &persistentwifiv1.UpdatePersistentWifiModeHotspotAlreadyJoined{NetworkName: "phone"}})})},
-		{"hotspot left", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_Left{Left: &persistentwifiv1.UpdatePersistentWifiModeHotspotLeft{NetworkName: "phone"}})})},
-		{"hotspot not on hotspot", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{NotOnHotspot: &persistentwifiv1.UpdatePersistentWifiModeHotspotNotOnHotspot{}})})},
-		{"hotspot network unreadable", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable{NetworkUnreadable: &persistentwifiv1.UpdatePersistentWifiModeHotspotNetworkUnreadable{}})})},
-		{"hotspot no wifi interface", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}})})},
-		{"hotspot failed", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: hotspot(&persistentwifiv1.UpdatePersistentWifiModeHotspot_Failed{Failed: &persistentwifiv1.UpdatePersistentWifiModeHotspotFailed{NetworkName: "phone", Detail: "timed out"}})})},
-		{"hotspot with no outcome", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Hotspot: &persistentwifiv1.UpdatePersistentWifiModeHotspot{}})},
 		{"display failed", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Display: &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Failed{Failed: &persistentwifiv1.UpdatePersistentWifiModeDisplayFailed{Detail: "no display"}}}})},
 		{"display unchanged", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Display: &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Unchanged{Unchanged: &persistentwifiv1.UpdatePersistentWifiModeDisplayUnchanged{}}}})},
 		{"display slept", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Display: &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Slept{Slept: &persistentwifiv1.UpdatePersistentWifiModeDisplaySlept{}}}})},

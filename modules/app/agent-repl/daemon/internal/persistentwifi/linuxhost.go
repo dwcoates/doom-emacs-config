@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
@@ -281,6 +282,16 @@ func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot string) (ho
 	return join, nil
 }
 
+// SavedNetworks: NetworkManager's saved Wi-Fi connections (savedNetworks).
+func (h *linuxHost) SavedNetworks(ctx context.Context, _ string) ([]string, error) {
+	return h.savedNetworks(ctx)
+}
+
+// DHCPLog: NetworkManager keeps no DHCP log this host reads.
+func (h *linuxHost) DHCPLog(context.Context, time.Time) (string, error) {
+	return "", errNoDHCPLog
+}
+
 // savedNetworks lists the SSIDs of NetworkManager's saved Wi-Fi
 // connections: `nmcli -t -f NAME,TYPE connection show`, then each Wi-Fi
 // connection's SSID (`nmcli -g 802-11-wireless.ssid connection show id NAME`).
@@ -310,25 +321,6 @@ func (h *linuxHost) savedNetworks(ctx context.Context) ([]string, error) {
 // saved connection for the SSID.
 func (h *linuxHost) joinSaved(ctx context.Context, device, ssid string) error {
 	_, err := run(ctx, h.runner, h.tools.Nmcli, "device", "wifi", "connect", ssid, "ifname", device)
-	return err
-}
-
-// CanDisconnect: nmcli always can.
-func (h *linuxHost) CanDisconnect() error { return nil }
-
-// Disconnect: `nmcli device disconnect DEVICE`, the radio left on.
-func (h *linuxHost) Disconnect(ctx context.Context, device string) error {
-	_, err := run(ctx, h.runner, h.tools.Nmcli, "device", "disconnect", device)
-	return err
-}
-
-// SetRadio: `nmcli radio wifi on|off`.
-func (h *linuxHost) SetRadio(ctx context.Context, _ string, on bool) error {
-	power := "off"
-	if on {
-		power = "on"
-	}
-	_, err := run(ctx, h.runner, h.tools.Nmcli, "radio", "wifi", power)
 	return err
 }
 

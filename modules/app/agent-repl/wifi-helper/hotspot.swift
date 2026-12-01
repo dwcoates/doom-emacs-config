@@ -3,15 +3,17 @@
 // two things it drives: sharingd's Instant Hotspot (HotspotPhones) and the
 // Wi-Fi radio (HotspotRadio). sharing.swift is the real pair.
 //
-// THE PHONE IS ASKED FIRST, THEN JOINED (owner ruling, 2026-11-26). An idle
-// iPhone stops broadcasting its hotspot, so a join by name alone found
-// nothing ("Could not find network"), and the password the Mac had saved for
-// it in 2023 no longer joined (-3900 tmpErr). sharingd asks the phone over
-// Bluetooth to start the hotspot, which it did with the lid closed and the
-// screen off, and answers the hotspot's network name and current password;
-// the radio then joins that network with that password. Measured 2026-11-26
-// 13:04-13:07 on this host, lid closed: the ask took 1.1-1.6s in five tries,
-// the scan for the name 4.1-4.2s, and a join with the password 9.0s.
+// THE PHONE IS ASKED, AND MACOS JOINS (owner rulings, 2026-11-26 and
+// 2026-12-01). An idle iPhone stops broadcasting its hotspot, so sharingd
+// asks the phone over Bluetooth to start it (as the Wi-Fi menu's Instant
+// Hotspot does), which it did with the lid closed and the screen off. macOS
+// then joins the hotspot itself, through its own saved profile; the helper
+// never joins a network, so it never rewrites that profile. The helper waits
+// for macOS's join, heard as the Wi-Fi interface's network changing.
+// Measured on this host: the ask took 1.1-1.6s in five tries (2026-11-26
+// 13:04-13:07, lid closed); macOS joined 2.0s after the phone started its
+// hotspot (2026-11-26 14:20:42.8-14:20:44.8), and had already joined when
+// the ask answered after 1.6s (2026-12-01 12:15:22).
 
 import Foundation
 
@@ -22,10 +24,10 @@ struct HotspotPhone {
     let handle: AnyObject?
 }
 
-// What sharingd answers once the phone's hotspot is on.
-struct HotspotCredentials {
+// What sharingd answers once the phone's hotspot is on: the network macOS
+// then joins. Its password is never read: macOS joins with its own.
+struct HotspotCredentials: Equatable {
     let ssid: String
-    let password: String?
     let channel: Int?
 }
 
@@ -37,12 +39,11 @@ protocol HotspotPhones {
     func enable(_ phone: HotspotPhone, within: TimeInterval) -> Result<HotspotCredentials, HotspotFailure>
 }
 
-// HotspotRadio is the Wi-Fi interface: the network it is joined to, a scan
-// for one network by name, and a join of the network it found.
+// HotspotRadio is the Wi-Fi interface: the network it is joined to, and a
+// wait, bounded by WITHIN, for macOS to join the network named SSID.
 protocol HotspotRadio {
     func current() -> String?
-    func find(ssid: String, within: TimeInterval) -> Result<AnyObject, HotspotFailure>
-    func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure>
+    func awaitJoin(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure>
 }
 
 struct HotspotFailure: Error, Equatable {
@@ -59,19 +60,16 @@ struct HotspotAnswer: Encodable, Equatable {
     var error: String?
     // phones_heard names every phone sharingd heard, when none matched.
     var phones_heard: [String]?
-    // joined_by is "macos" when macOS's own auto-join took the hotspot once
-    // the phone started it, before the helper's join; nil when the helper
-    // joined it, or nothing did.
-    var joined_by: String?
     var browse_ms: Int?
     var enable_ms: Int?
-    var scan_ms: Int?
-    var join_ms: Int?
+    // join_wait_ms is how long the helper waited for macOS's join once the
+    // phone started its hotspot.
+    var join_wait_ms: Int?
 }
 
 // HotspotStage is where a hotspot join ended.
 enum HotspotStage: String {
-    // joined: the hotspot's network was joined.
+    // joined: macOS joined the hotspot's network once the phone started it.
     case joined
     // browse_failed: sharingd could not be asked which phones it hears.
     case browseFailed = "browse_failed"
@@ -79,20 +77,18 @@ enum HotspotStage: String {
     case noPhone = "no_phone"
     // enable_failed: the phone did not start its hotspot.
     case enableFailed = "enable_failed"
-    // not_visible: the radio did not see the hotspot's network once it was on.
-    case notVisible = "not_visible"
-    // join_failed: the radio did not join it.
-    case joinFailed = "join_failed"
+    // not_joined: the phone started its hotspot, and macOS did not join it.
+    case notJoined = "not_joined"
 }
 
 // HotspotBounds bound each step: two to three times its measured time (the
 // header's measurements), the browse twice the 3.0s sharingd took to hear a
-// phone that had just come back in range (2026-11-26 13:01:03-13:01:06).
+// phone that had just come back in range (2026-11-26 13:01:03-13:01:06), and
+// the wait for macOS's join 2.5 times the 2.0s it took.
 struct HotspotBounds {
     var browse: TimeInterval = 6
     var enable: TimeInterval = 4
-    var scan: TimeInterval = 9
-    var join: TimeInterval = 20
+    var joinWait: TimeInterval = 5
 }
 
 // sameHotspotName matches two names as macOS writes them: an iPhone names its
@@ -103,9 +99,9 @@ func sameHotspotName(_ a: String, _ b: String) -> Bool {
     return !a.isEmpty && plain(a) == plain(b)
 }
 
-// joinHotspot asks the phone named NAME to start its hotspot, then joins the
-// network it names with the password it gives. Each step's duration is
-// measured on ELAPSED, which answers the milliseconds since its own call.
+// joinHotspot asks the phone named NAME to start its hotspot, then waits for
+// macOS to join the network sharingd names. Each step's duration is measured
+// on ELAPSED, which answers the milliseconds since its own call.
 func joinHotspot(named name: String, phones: HotspotPhones, radio: HotspotRadio,
                  bounds: HotspotBounds = HotspotBounds(), elapsed: () -> () -> Int) -> HotspotAnswer {
     let browse = elapsed()
@@ -128,31 +124,12 @@ func joinHotspot(named name: String, phones: HotspotPhones, radio: HotspotRadio,
             return answer.at(.enableFailed)
         }
         answer.network = credentials.ssid
-        // MACOS'S OWN AUTO-JOIN MAY TAKE THE HOTSPOT FIRST: the hotspot is a
-        // saved network, and macOS joined it 2.1s after the phone started it
-        // (2026-11-26 14:20:42.8-14:20:44.8), before this scan would have
-        // ended. A second join of the network already joined is never made.
-        if alreadyOn(credentials.ssid, radio) {
-            answer.joined_by = "macos"
-            return answer.at(.joined)
-        }
-        let scan = elapsed()
-        let found = radio.find(ssid: credentials.ssid, within: bounds.scan)
-        answer.scan_ms = scan()
-        guard case .success(let network) = found else {
-            if case .failure(let why) = found { answer.error = why.detail }
-            return answer.at(.notVisible)
-        }
-        if alreadyOn(credentials.ssid, radio) {
-            answer.joined_by = "macos"
-            return answer.at(.joined)
-        }
-        let join = elapsed()
-        let joined = radio.join(network, password: credentials.password, within: bounds.join)
-        answer.join_ms = join()
+        let wait = elapsed()
+        let joined = radio.awaitJoin(ssid: credentials.ssid, within: bounds.joinWait)
+        answer.join_wait_ms = wait()
         if case .failure(let why) = joined {
             answer.error = why.detail
-            return answer.at(.joinFailed)
+            return answer.at(.notJoined)
         }
         return answer.at(.joined)
     }
@@ -162,13 +139,24 @@ extension HotspotAnswer {
     // at answers this answer ended at STAGE.
     func at(_ stage: HotspotStage) -> HotspotAnswer {
         HotspotAnswer(stage: stage.rawValue, network: network, error: error, phones_heard: phones_heard,
-                      joined_by: joined_by, browse_ms: browse_ms, enable_ms: enable_ms, scan_ms: scan_ms, join_ms: join_ms)
+                      browse_ms: browse_ms, enable_ms: enable_ms, join_wait_ms: join_wait_ms)
     }
 }
 
-// alreadyOn reports whether RADIO is joined to SSID now.
-func alreadyOn(_ ssid: String, _ radio: HotspotRadio) -> Bool {
-    radio.current().map { sameHotspotName($0, ssid) } ?? false
+// awaitNetwork waits, bounded by WITHIN, until CURRENT names SSID: it reads
+// CURRENT once, then again each time CHANGED is signalled (the interface's
+// network changed), so a join is heard as an event and never polled. The
+// caller starts the events CHANGED stands for BEFORE this first read, so a
+// join between the two is never missed.
+func awaitNetwork(_ ssid: String, current: () -> String?, changed: DispatchSemaphore,
+                  within: TimeInterval) -> Result<Void, HotspotFailure> {
+    let deadline = DispatchTime.now() + within
+    while !(current().map { sameHotspotName($0, ssid) } ?? false) {
+        if changed.wait(timeout: deadline) == .timedOut {
+            return .failure(HotspotFailure(detail: "macOS did not join \(ssid) within \(within)s of the phone starting its hotspot"))
+        }
+    }
+    return .success(())
 }
 
 // hotspotCredentials reads sharingd's enable answer: the hotspot's info, or why not.
@@ -180,8 +168,7 @@ func hotspotCredentials(info: AnyObject?, error: AnyObject?) -> Result<HotspotCr
     guard let ssid = info.value(forKey: "name") as? String, !ssid.isEmpty else {
         return .failure(HotspotFailure(detail: "sharingd's hotspot info names no network: \(info)"))
     }
-    return .success(HotspotCredentials(ssid: ssid, password: info.value(forKey: "password") as? String,
-                                       channel: (info.value(forKey: "channel") as? NSNumber)?.intValue))
+    return .success(HotspotCredentials(ssid: ssid, channel: (info.value(forKey: "channel") as? NSNumber)?.intValue))
 }
 
 // awaiting starts work through START, handing it the one callback that

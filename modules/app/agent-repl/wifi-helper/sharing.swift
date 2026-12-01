@@ -1,5 +1,5 @@
 // The real pair hotspot.swift's join drives: sharingd's Instant Hotspot
-// (SharingPhones) and the Wi-Fi radio through CoreWLAN (CoreWLANRadio).
+// (SharingPhones) and the Wi-Fi interface through CoreWLAN (CoreWLANRadio).
 //
 // SHARINGD'S INSTANT HOTSPOT IS A PRIVATE API (Sharing.framework's
 // SFRemoteHotspotSession, the one the Wi-Fi menu uses), reached through the
@@ -108,37 +108,35 @@ final class SharingPhones: NSObject, HotspotPhones {
     }
 }
 
-// CoreWLANRadio scans for and joins one network on the Wi-Fi interface. The
-// helper's Location Services permission is what lets a scan name networks.
-struct CoreWLANRadio: HotspotRadio {
+// CoreWLANRadio reads the Wi-Fi interface's network and waits for macOS to
+// join one, heard through CoreWLAN's network-change event. It never joins a
+// network itself. The helper's Location Services permission is what lets it
+// read the network's name.
+final class CoreWLANRadio: NSObject, HotspotRadio, CWEventDelegate {
+    let client: CWWiFiClient
     let iface: CWInterface
+    // changed is signalled on every change of the interface's network.
+    private let changed = DispatchSemaphore(value: 0)
+
+    init(client: CWWiFiClient, iface: CWInterface) {
+        self.client = client
+        self.iface = iface
+        super.init()
+    }
 
     func current() -> String? { iface.ssid() }
 
-    func find(ssid: String, within: TimeInterval) -> Result<AnyObject, HotspotFailure> {
-        bounded("the scan for \(ssid)", within: within) {
-            do {
-                let strongest = try iface.scanForNetworks(withName: ssid).max { $0.rssiValue < $1.rssiValue }
-                guard let network = strongest else {
-                    return .failure(HotspotFailure(detail: "no network named \(ssid) is in range"))
-                }
-                return .success(network)
-            } catch {
-                return .failure(HotspotFailure(detail: "the scan for \(ssid) failed: \(error.localizedDescription)"))
-            }
+    func awaitJoin(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure> {
+        client.delegate = self
+        do {
+            try client.startMonitoringEvent(with: .ssidDidChange)
+        } catch {
+            return .failure(HotspotFailure(detail: "CoreWLAN's network-change events could not be followed: \(error.localizedDescription)"))
         }
+        return awaitNetwork(ssid, current: current, changed: changed, within: within)
     }
 
-    func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure> {
-        // The network is find's own answer.
-        let network = network as! CWNetwork
-        return bounded("the join of \(network.ssid ?? "the hotspot")", within: within) {
-            do {
-                try iface.associate(to: network, password: password)
-                return .success(())
-            } catch {
-                return .failure(HotspotFailure(detail: "the join failed: \(error.localizedDescription)"))
-            }
-        }
+    func ssidDidChangeForWiFiInterface(withName interfaceName: String) {
+        changed.signal()
     }
 }

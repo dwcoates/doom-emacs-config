@@ -4,7 +4,9 @@
 
 ;; PERSISTENT WIFI MODE is the laptop's lid-closed operation: system sleep
 ;; disabled, so closing the lid neither sleeps the machine nor drops its
-;; network or the phone hotspot it is on.  The DAEMON owns both the reading
+;; network or the phone hotspot it is on.  Turning it on or off touches no
+;; network: only the daemon's failover joins the hotspot, with the lid
+;; closed and Wi-Fi lost.  The DAEMON owns both the reading
 ;; and the change (internal/persistentwifi); this file is Emacs's half:
 ;;
 ;;   - the standing, as the daemon pushes it on WatchDaemon's
@@ -46,13 +48,6 @@
 (declare-function agent-repl--cancel-timer-key "core" (key))
 (defvar agent-repl--required-timer-keys)
 (defvar agent-repl--quiet-paused-timer-keys)
-
-(defcustom agent-repl-persistent-wifi-timeout-seconds 60
-  "Seconds `agent-repl-persistent-wifi-mode-toggle' waits for the answer.
-Turning the mode on joins the phone hotspot first, and a Wi-Fi join can
-take far longer than an ordinary verb's deadline."
-  :type 'number
-  :group 'agent-repl)
 
 (defvar agent-repl-persistent-wifi-state nil
   "The machine's persistent-wifi standing as the daemon last stated it.
@@ -153,20 +148,6 @@ no other fact then."
                                                            (plist-get state :quiet))))
      " · ")))
 
-(defun agent-repl-persistent-wifi--hotspot-text (hotspot)
-  "Return the words for the decoded HOTSPOT step outcome."
-  (let ((v (plist-get hotspot :value)))
-    (pcase (plist-get hotspot :arm)
-      (:joined (format "hotspot: joined %s" (plist-get v :network-name)))
-      (:already-joined (format "hotspot: already on %s" (plist-get v :network-name)))
-      (:left (format "hotspot: left %s" (plist-get v :network-name)))
-      (:not-on-hotspot "hotspot: not on it")
-      (:network-unreadable "hotspot: left nothing (network name withheld by macOS)")
-      (:no-wifi-interface "hotspot: no Wi-Fi interface")
-      (:failed (format "hotspot: %s did not take (%s)"
-                       (plist-get v :network-name) (plist-get v :detail)))
-      (arm (error "agent-repl-persistent-wifi: hotspot arm %S has no wording" arm)))))
-
 (defun agent-repl-persistent-wifi--power-mode-text (power-mode)
   "Return the words for POWER-MODE, the host's energy mode verbatim.
 macOS names it by `pmset''s powermode value, Linux by its power profile."
@@ -258,25 +239,25 @@ push of the same standing then reads as unchanged."
   (let ((state (plist-get value :state)))
     (setq agent-repl-persistent-wifi-state state)
     (agent-repl--info agent-repl-persistent-wifi--log-scope
-                      "elisp.persistent-wifi.toggled standing={standing} hotspot={hotspot} energy-mode={energy_mode} display={display}"
-                      :standing (prin1-to-string state) :hotspot (prin1-to-string (plist-get value :hotspot)) :energy_mode (prin1-to-string (plist-get value :energy-mode))
+                      "elisp.persistent-wifi.toggled standing={standing} energy-mode={energy_mode} display={display}"
+                      :standing (prin1-to-string state) :energy_mode (prin1-to-string (plist-get value :energy-mode))
                       :display (prin1-to-string (plist-get value :display)))
-    (message "agent-repl: %s · %s · %s · %s"
+    (message "agent-repl: %s · %s · %s"
              (agent-repl-persistent-wifi-describe state)
-             (agent-repl-persistent-wifi--hotspot-text (plist-get value :hotspot))
              (agent-repl-persistent-wifi--energy-mode-text (plist-get value :energy-mode))
              (agent-repl-persistent-wifi--display-text (plist-get value :display)))))
 
 (defun agent-repl-persistent-wifi-mode-toggle ()
   "Turn the machine's persistent wifi mode (lid-closed operation) over.
-On: join the phone hotspot and disable system sleep; while on, the daemon
-rejoins the hotspot whenever Wi-Fi is lost, and a closed lid puts the
-machine in the lid-closed quiet state (Low Power Mode on battery power,
+Toggling touches no network.  On: disable system sleep; while on, a
+closed lid puts the
+machine in the lid-closed quiet state, where the daemon joins the phone
+hotspot whenever Wi-Fi is lost (Low Power Mode on battery power,
 High Power Mode on AC power, the display sleeps, the configured
 applications freeze, nothing draws) until it opens, when the energy mode
 in use before the quiet state set one is restored.  The energy mode is
-never changed with the lid open.  Off: leave the hotspot,
-enable sleep, and leave the quiet state if it stands.  The daemon reads
+never changed with the lid open.  Off: enable sleep, and leave the
+quiet state if it stands.  The daemon reads
 the mode and turns it; a refusal (no sudo grant for pmset) is reported as
 the daemon's refusal."
   (interactive)
@@ -284,7 +265,6 @@ the daemon's refusal."
    #'agent-repl-rpc-update-persistent-wifi-mode (agent-repl-verbs--conn)
    (list :action (list :arm :toggle))
    :op "persistent-wifi-mode"
-   :timeout agent-repl-persistent-wifi-timeout-seconds
    :on-success #'agent-repl-persistent-wifi--on-success))
 
 (provide 'agent-repl-persistent-wifi)

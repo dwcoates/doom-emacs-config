@@ -222,6 +222,25 @@ func pmsetIn(on bool, energy string) string {
 	return out
 }
 
+// savedList is `networksetup -listpreferredwirelessnetworks en0` naming NAMES.
+func savedList(names ...string) string {
+	out := "Preferred networks on en0:\n"
+	for _, n := range names {
+		out += "\t" + n + "\n"
+	}
+	return out
+}
+
+// dhcpSummary is an `ipconfig getsummary` dictionary of an active link whose
+// first IPv4 service's DHCP stands at STATE with LASTFAILURE, the DHCP
+// packet macOS dumps unindented inside it.
+func dhcpSummary(state, lastFailure string) string {
+	return "<dictionary> {\n  IPv4 : <array> {\n    0 : <dictionary> {\n      ConfigMethod : DHCP\n      DHCP : <dictionary> {\n" +
+		"        Packet : op = BOOTREPLY\nState : NOT-THIS\n\n        State : " + state + "\n      }\n" +
+		"      LastFailureStatus : " + lastFailure + "\n    }\n    1 : <dictionary> {\n      LastFailureStatus : second\n    }\n  }\n" +
+		"  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n}\n"
+}
+
 // summary composes an `ipconfig getsummary` dictionary.
 func summary(active bool, ssid string) string {
 	status := "FALSE"
@@ -240,11 +259,19 @@ const (
 	argPmsetRead = "/t/pmset -g"
 	argPorts     = "/t/networksetup -listallhardwareports"
 	argSummary   = "/t/ipconfig getsummary en0"
+	// argSaved lists the interface's saved networks.
+	argSaved = "/t/networksetup -listpreferredwirelessnetworks en0"
+	// argDHCPLog is the prefix of every read of macOS's DHCP log.
+	argDHCPLog = "/t/log show --start "
+	// argStopHelper is the prefix of every pkill of a Wi-Fi helper.
+	argStopHelper = "/t/pkill -f "
+	// argAddress reads the interface's IPv4 address once its link is active.
+	argAddress = "/t/ipconfig getifaddr en0"
+	// heldAddress is the address an active link holds unless a test says
+	// otherwise.
+	heldAddress = "192.168.4.40"
 	// argJoin is the Wi-Fi helper's hotspot join.
-	argJoin       = "/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name " + hotspot + " --out OUT"
-	argDisconnect = "/t/wifi-util disconnect"
-	argRadioOff   = "/t/networksetup -setairportpower en0 off"
-	argRadioOn    = "/t/networksetup -setairportpower en0 on"
+	argJoin = "/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name " + hotspot + " --out OUT"
 	// argRadioPower reads whether the radio is powered.
 	argRadioPower = "/t/networksetup -getairportpower en0"
 	// radioPowered and radioUnpowered are its answers.
@@ -275,16 +302,17 @@ func hotspotSays(stage, network, detail string) answer {
 	return answer{file: string(raw)}
 }
 
-// hotspotJoins and hotspotOutOfSight are the helper's two usual hotspot
-// answers: the join took, or the phone started its hotspot out of range.
+// hotspotJoins and hotspotUnjoined are the helper's two usual hotspot
+// answers: macOS joined the hotspot, or the phone started its hotspot and
+// macOS did not join it.
 var (
-	hotspotJoins      = hotspotSays("joined", hotspot, "")
-	hotspotOutOfSight = hotspotSays("not_visible", hotspot, "no network named "+hotspot+" is in range")
+	hotspotJoins    = hotspotSays("joined", hotspot, "")
+	hotspotUnjoined = hotspotSays("not_joined", hotspot, "macOS did not join "+hotspot+" within 5.0s of the phone starting its hotspot")
 )
 
-// outOfSightDetail is the hotspot step's detail for hotspotOutOfSight.
-const outOfSightDetail = "the hotspot join stopped at not_visible: the phone started its hotspot, but " + hotspot +
-	" was not in range: no network named " + hotspot + " is in range"
+// unjoinedDetail is the hotspot step's detail for hotspotUnjoined.
+const unjoinedDetail = "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join " + hotspot +
+	": macOS did not join " + hotspot + " within 5.0s of the phone starting its hotspot"
 
 // argPower is one `sudo -n pmset -a <setting> <value>` call.
 func argPower(setting, value string) string {

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"net"
 	"regexp"
 	"strings"
 
@@ -109,6 +110,47 @@ func parseSummary(out string) link {
 	return l
 }
 
+// dhcpStanding is what `ipconfig getsummary` says of the interface's first
+// IPv4 service's DHCP: its client's state (BOUND, INIT, INACTIVE) and its
+// last failure ("no server", "media inactive"); each empty when unsaid.
+type dhcpStanding struct {
+	state, lastFailure string
+}
+
+// parseDHCP reads the first IPv4 service's DHCP dictionary out of `ipconfig
+// getsummary`: its `State` (eight-space indent, inside `DHCP`) and the
+// service's `LastFailureStatus` (six-space indent). The DHCP packet macOS
+// dumps inside the dictionary is unindented and never read.
+func parseDHCP(summary string) dhcpStanding {
+	var d dhcpStanding
+	inIPv4, inFirst, inDHCP := false, false, false
+	sc := bufio.NewScanner(strings.NewReader(summary))
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == "  IPv4 : <array> {":
+			inIPv4 = true
+		case !inIPv4:
+		case line == "  }":
+			return d
+		case line == "    0 : <dictionary> {":
+			inFirst = true
+		case strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "     "):
+			inFirst = false
+		case !inFirst:
+		case line == "      DHCP : <dictionary> {":
+			inDHCP = true
+		case line == "      }":
+			inDHCP = false
+		case inDHCP && strings.HasPrefix(line, "        State : "):
+			d.state = strings.TrimPrefix(line, "        State : ")
+		case strings.HasPrefix(line, "      LastFailureStatus : "):
+			d.lastFailure = strings.TrimPrefix(line, "      LastFailureStatus : ")
+		}
+	}
+	return d
+}
+
 // reading is one read of both facts, with why each one could not be read.
 type reading struct {
 	state *persistentwifiv1.PersistentWifiState
@@ -120,6 +162,11 @@ type reading struct {
 	// summary is `ipconfig getsummary`'s whole answer the link was parsed from,
 	// kept for the record of a loss (lossLocked); empty when device is empty.
 	summary string
+	// address is the IPv4 address `ipconfig getifaddr` printed for an active
+	// link (readAddress), link-local included; empty when it printed none, the
+	// link is inactive, or the host's own link standing already includes its
+	// address (linux).
+	address string
 	// energy is the energy mode in use, `pmset`'s powermode value verbatim
 	// (energyModeLowPower among them); empty when the machine names none or it could not
 	// be read.
@@ -147,9 +194,17 @@ func probe(ctx context.Context, r Runner, tools Tools) reading {
 
 	rd.device, rd.summary, rd.wifiErr = readLink(ctx, r, tools)
 	rd.link = parseSummary(rd.summary)
+	if rd.wifiErr == nil && rd.link.joined {
+		rd.address, rd.wifiErr = readAddress(ctx, r, tools, rd.device)
+	}
 	switch {
 	case rd.wifiErr != nil:
-	case rd.link.joined:
+	// JOINED IS A LINK WITH AN ADDRESS (2026-12-01 12:19-12:34: the phone's
+	// hotspot took every association and answered no DHCP, and the failover,
+	// reading the active link as joined, stood down while the Mac was
+	// offline). An active link with no routable address is not joined, so
+	// the failover keeps acting on it.
+	case rd.link.joined && routable(rd.address):
 		joined := &persistentwifiv1.PersistentWifiJoined{}
 		if rd.link.name != "" {
 			joined.NetworkName = &rd.link.name
@@ -178,6 +233,36 @@ func readLink(ctx context.Context, r Runner, tools Tools) (string, string, error
 		return device, "", err
 	}
 	return device, summary, nil
+}
+
+// readAddress reads DEVICE's IPv4 address: `ipconfig getifaddr <device>`,
+// which prints it and exits 0, or prints nothing and exits 1 when the device
+// holds none. Any other answer is an error naming it.
+func readAddress(ctx context.Context, r Runner, tools Tools, device string) (string, error) {
+	out, code, err := r.Run(ctx, runDir, []string{tools.Ipconfig, "getifaddr", device})
+	if err != nil {
+		return "", fmt.Errorf("%s could not be run: %w", tools.Ipconfig, err)
+	}
+	addr := strings.TrimSpace(out)
+	switch {
+	case code == 1 && addr == "":
+		return "", nil
+	case code != 0:
+		return "", fmt.Errorf("%s getifaddr %s exited %d: %s", tools.Ipconfig, device, code, addr)
+	}
+	if ip := net.ParseIP(addr); ip == nil || ip.To4() == nil {
+		return "", fmt.Errorf("%s getifaddr %s printed no IPv4 address: %q", tools.Ipconfig, device, addr)
+	}
+	return addr, nil
+}
+
+// routable reports whether ADDR (readAddress's answer) is one a network gave:
+// set, and outside 169.254.0.0/16, which macOS assigns itself when no DHCP
+// server answers (2026-12-01 12:19:23: 169.254.65.28 on the hotspot that
+// answered none).
+func routable(addr string) bool {
+	ip := net.ParseIP(addr)
+	return ip != nil && !ip.IsLinkLocalUnicast()
 }
 
 // radioPowerLine matches `networksetup -getairportpower <device>`'s answer,

@@ -86,9 +86,9 @@ func TestAnEmacsStreamIsToldTheStandingAndAToggleTurnsItOver(t *testing.T) {
 		t.Fatalf("UpdatePersistentWifiMode() error = %v", err)
 	}
 	success := resp.Msg.GetSuccess()
-	if success.GetState().GetOn() == nil || success.GetHotspot().GetJoined().GetNetworkName() != harness.FakeHotspot ||
+	if success.GetState().GetOn() == nil || success.GetState().GetJoined().GetNetworkName() != harness.FakeHostNetwork ||
 		success.GetEnergyMode().GetUnchanged() == nil || success.GetDisplay().GetUnchanged() == nil {
-		t.Fatalf("response = %v, want on, the hotspot joined, and the energy mode and the display left alone with the lid open", resp.Msg)
+		t.Fatalf("response = %v, want on, still on the host's own network, and the energy mode and the display left alone with the lid open", resp.Msg)
 	}
 	if got := harness.FakeEnergyModeIn(t, d.HostToolsDir); got != harness.FakeEnergyMode {
 		t.Fatalf("energy mode = %s, want the user's own %s with the lid open", got, harness.FakeEnergyMode)

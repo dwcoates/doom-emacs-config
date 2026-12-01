@@ -9,15 +9,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
 
 // darwinHost is macOS's Host: pmset for the power settings, the energy mode
 // and the display's sleep, networksetup and ipconfig for the Wi-Fi interface,
-// wifi-util to disassociate, caffeinate to wake the display, mac-brightness to
+// caffeinate to wake the display, mac-brightness to
 // undo an old dim, and agent-repl's Wi-Fi helper app for the scan. Every tool
 // runs through the one injected Runner, by absolute path. It is free of a
 // build tag so its parsing and its argv are proven on every platform.
@@ -35,14 +37,6 @@ type darwinHost struct {
 }
 
 func (h *darwinHost) Read(ctx context.Context) reading { return probe(ctx, h.runner, h.tools) }
-
-func (h *darwinHost) ReadLink(ctx context.Context, device string) (link, string, error) {
-	summary, err := run(ctx, h.runner, h.tools.Ipconfig, "getsummary", device)
-	if err != nil {
-		return link{}, summary, err
-	}
-	return parseSummary(summary), summary, nil
-}
 
 func (h *darwinHost) RadioPower(ctx context.Context, device string) (string, error) {
 	return readRadioPower(ctx, h.runner, h.tools, device)
@@ -88,9 +82,11 @@ func parseBluetoothPower(out string) (string, error) {
 
 // JoinHotspot is the helper's hotspot verb (runHelper; wifi-helper/
 // hotspot.swift): it asks the phone through sharingd to start its hotspot,
-// then joins the network sharingd names with the password it gives, which
-// never leaves the helper. An idle iPhone stops broadcasting its hotspot, so
-// a join by name alone found nothing (owner ruling, 2026-11-26).
+// then waits for macOS to join the network sharingd names. An idle iPhone
+// stops broadcasting its hotspot, so a join by name alone found nothing
+// (owner ruling, 2026-11-26); the helper never joins a network itself, so
+// macOS's saved profile of the hotspot is never rewritten (owner ruling,
+// 2026-12-01).
 func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspotJoin, error) {
 	var answer hotspotAnswer
 	waitLost, err := h.runHelper(ctx, verbHotspot, []string{"--name", hotspot}, &answer)
@@ -112,10 +108,12 @@ func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspo
 		join.network = j.Network
 	}
 	join.steps["stage"] = j.Stage
-	if j.JoinedBy != "" {
-		join.steps["joined_by"] = j.JoinedBy
+	// WHETHER MACOS JOINED AFTER THE PHONE STARTED ITS HOTSPOT is recorded on
+	// every join that got that far: the helper never joins a network itself.
+	if j.Stage == hotspotJoined || j.Stage == hotspotNotJoined {
+		join.steps["macos_joined"] = j.Stage == hotspotJoined
 	}
-	for key, ms := range map[string]*int64{"browse_ms": j.BrowseMs, "enable_ms": j.EnableMs, "scan_ms": j.ScanMs, "join_ms": j.JoinMs} {
+	for key, ms := range map[string]*int64{"browse_ms": j.BrowseMs, "enable_ms": j.EnableMs, "join_wait_ms": j.JoinWaitMs} {
 		if ms != nil {
 			join.steps[key] = *ms
 		}
@@ -126,28 +124,38 @@ func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspo
 	return join, hotspotJoinFailed(hotspot, answer)
 }
 
-func (h *darwinHost) CanDisconnect() error {
-	if !h.exists(h.tools.WifiUtil) {
-		return fmt.Errorf("%s is not installed", h.tools.WifiUtil)
+// SavedNetworks reads `networksetup -listpreferredwirelessnetworks <device>`
+// (parsePreferredNetworks).
+func (h *darwinHost) SavedNetworks(ctx context.Context, device string) ([]string, error) {
+	out, err := run(ctx, h.runner, h.tools.Networksetup, "-listpreferredwirelessnetworks", device)
+	if err != nil {
+		return nil, err
 	}
-	return nil
+	return parsePreferredNetworks(out), nil
 }
 
-func (h *darwinHost) Disconnect(ctx context.Context, _ string) error {
-	if err := h.CanDisconnect(); err != nil {
-		return fmt.Errorf("%w: %v", errNoDisconnect, err)
+// parsePreferredNetworks reads `networksetup -listpreferredwirelessnetworks`:
+// a header line, then one tab-indented network name per line.
+func parsePreferredNetworks(out string) []string {
+	var names []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if name, ok := strings.CutPrefix(line, "\t"); ok && strings.TrimSpace(name) != "" {
+			names = append(names, strings.TrimSpace(name))
+		}
 	}
-	_, err := run(ctx, h.runner, h.tools.WifiUtil, "disconnect")
-	return err
+	return names
 }
 
-func (h *darwinHost) SetRadio(ctx context.Context, device string, on bool) error {
-	power := "off"
-	if on {
-		power = "on"
-	}
-	_, err := run(ctx, h.runner, h.tools.Networksetup, "-setairportpower", device, power)
-	return err
+// dhcpLogTime is the time layout `log show --start` reads.
+const dhcpLogTime = "2006-01-02 15:04:05"
+
+// DHCPLog reads configd's IPConfiguration lines since SINCE from the unified
+// log: `log show --start <since> --style compact --predicate 'subsystem ==
+// "com.apple.IPConfiguration"'`, where macOS says whether a DHCP server
+// answered ("no server") and which address it bound.
+func (h *darwinHost) DHCPLog(ctx context.Context, since time.Time) (string, error) {
+	return run(ctx, h.runner, h.tools.Log, "show", "--start", since.Local().Format(dhcpLogTime), "--style", "compact",
+		"--predicate", `subsystem == "com.apple.IPConfiguration"`)
 }
 
 // Scan is the helper's scan verb (runHelper): the joined network and every
@@ -190,6 +198,9 @@ func (h *darwinHost) runHelper(ctx context.Context, verb string, flags []string,
 	}
 	defer os.Remove(out)
 	said, launchErr := run(ctx, h.runner, helperLaunch(h.tools, helperWaits, verb, out, flags...)...)
+	if ctx.Err() != nil {
+		return "", h.stopHelperLaunch(ctx, verb, out)
+	}
 	lost := launchErr != nil && strings.Contains(said, openWaitLost)
 	if launchErr != nil && !lost {
 		return "", fmt.Errorf("the Wi-Fi helper could not be run: %w", launchErr)
@@ -208,6 +219,24 @@ func (h *darwinHost) runHelper(ctx context.Context, verb string, flags []string,
 		return launchErr.Error(), nil
 	}
 	return "", nil
+}
+
+// stopHelperLaunch ends the helper process of the VERB launch whose answer
+// file is OUT, once CTX, the launch's wait, has ended: its error, joined with
+// errHelperNotStopped when the helper could not be stopped.
+//
+// THE HELPER DIES WITH ITS WAIT. `open` hands the app to LaunchServices, so
+// ending `open -W` leaves the helper running, and a hotspot join abandoned
+// when the lid opened could still join the hotspot after it (2026-12-01).
+// Each launch's argv names its own answer file, so the pkill matches that one
+// launch and no other helper.
+func (h *darwinHost) stopHelperLaunch(ctx context.Context, verb, out string) error {
+	ended := fmt.Errorf("the Wi-Fi helper's %s was abandoned before it answered: %w", verb, ctx.Err())
+	_, err := pkillHelper(context.WithoutCancel(ctx), h.runner, h.tools, verb+" launch", verb, " .*--out "+regexp.QuoteMeta(out)+"$")
+	if err != nil {
+		return errors.Join(ended, fmt.Errorf("%w: %w", errHelperNotStopped, err))
+	}
+	return ended
 }
 
 // AskScanPermission launches the helper's authorize verb, left running: macOS

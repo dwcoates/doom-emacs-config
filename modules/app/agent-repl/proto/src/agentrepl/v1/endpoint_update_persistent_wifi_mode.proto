@@ -3,25 +3,28 @@
 // over. HOST MACHINE section. Daemon-scoped: nothing here names a workspace,
 // and Emacs calls it over its one daemon-level connection.
 //
+// THE CHANGE TOUCHES NO NETWORK. Turning the mode on or off never joins,
+// leaves or disconnects from any network, the phone hotspot included: the
+// hotspot is joined only by the Wi-Fi failover, while the lid-closed quiet
+// state stands with the mode on and Wi-Fi is lost. The change moves only the
+// power settings and what follows from them.
+//
 // THE CHANGE RUNS IN THIS ORDER, and the order is the contract:
-//   1. the hotspot — joined when turning on, left when turning off — FIRST, so
-//      the network is settled before anything else;
-//   2. the power settings — sleep disabled (on) or enabled (off), together
+//   1. the power settings — sleep disabled (on) or enabled (off), together
 //      with network-over-sleep and wake-on-network — the one step that
-//      decides whether the change happened at all;
-//   3. the energy mode — moved only where the change moves the lid-closed
+//      decides whether the change happened at all, and FIRST;
+//   2. the energy mode — moved only where the change moves the lid-closed
 //      quiet state: put in Low Power Mode when turning on with the lid closed
 //      on battery power (the mode in use recorded first), restored to that
 //      recorded mode when turning off leaves the quiet state, and left alone
 //      otherwise, so the user's own choice with the lid open or on AC power
 //      is never overridden;
-//   4. the display — LAST, and only where the change moves it: put to sleep
+//   3. the display — LAST, and only where the change moves it: put to sleep
 //      when turning on with the lid closed, woken when turning off with the
 //      display asleep for the quiet state (UpdatePersistentWifiModeDisplay).
-// A failed hotspot, energy mode or display step never stops the change:
-// staying awake on whatever network is present is still the outcome asked
-// for, so those three steps report how they went inside the SUCCESS, and only
-// a refused power step is a failure.
+// A failed energy mode or display step never stops the change: staying awake
+// is still the outcome asked for, so those two steps report how they went
+// inside the SUCCESS, and only a refused power step is a failure.
 
 syntax = "proto3";
 
@@ -67,64 +70,13 @@ message UpdatePersistentWifiModeSuccess {
   // The standing re-read after the change: the same state the daemon-level
   // stream pushes, so a caller can report it without waiting for that push.
   PersistentWifiState state = 1;
-  // How the hotspot step went.
-  UpdatePersistentWifiModeHotspot hotspot = 2;
+  // Field 2 is reserved: the change runs no network step to report.
+  reserved 2;
+  reserved "hotspot";
   // How the display step went.
   UpdatePersistentWifiModeDisplay display = 3;
   // How the energy mode step went.
   UpdatePersistentWifiModeEnergyMode energy_mode = 4;
-}
-
-// The hotspot step's outcome. THE ARM IS THE OUTCOME. None of these is a
-// failure of the request: the power step ran regardless.
-message UpdatePersistentWifiModeHotspot {
-  oneof outcome {
-    // Turning on: the machine joined the hotspot.
-    UpdatePersistentWifiModeHotspotJoined joined = 1;
-    // Turning on: the machine was already on the hotspot; nothing was done.
-    UpdatePersistentWifiModeHotspotAlreadyJoined already_joined = 2;
-    // Turning off: the machine left the hotspot.
-    UpdatePersistentWifiModeHotspotLeft left = 3;
-    // Turning off: the machine was not on the hotspot; nothing was done.
-    UpdatePersistentWifiModeHotspotNotOnHotspot not_on_hotspot = 4;
-    // Turning off: the operating system withholds the joined network's name,
-    // so the daemon cannot tell whether it is the hotspot and left nothing.
-    UpdatePersistentWifiModeHotspotNetworkUnreadable network_unreadable = 5;
-    // The machine has no Wi-Fi interface; the step was skipped.
-    UpdatePersistentWifiModeHotspotNoWifiInterface no_wifi_interface = 6;
-    // Joining or leaving was attempted and did not take.
-    UpdatePersistentWifiModeHotspotFailed failed = 7;
-  }
-}
-// Joined.
-message UpdatePersistentWifiModeHotspotJoined {
-  // The hotspot's network name, verbatim.
-  string network_name = 1;
-}
-// Already joined.
-message UpdatePersistentWifiModeHotspotAlreadyJoined {
-  // The hotspot's network name, verbatim.
-  string network_name = 1;
-}
-// Left.
-message UpdatePersistentWifiModeHotspotLeft {
-  // The hotspot's network name, verbatim.
-  string network_name = 1;
-}
-// Not on the hotspot, so nothing to leave.
-message UpdatePersistentWifiModeHotspotNotOnHotspot {}
-// The joined network's name is withheld, so nothing was left.
-message UpdatePersistentWifiModeHotspotNetworkUnreadable {}
-// No Wi-Fi interface.
-message UpdatePersistentWifiModeHotspotNoWifiInterface {}
-// Attempted, and it did not take.
-message UpdatePersistentWifiModeHotspotFailed {
-  // The hotspot's network name, verbatim.
-  string network_name = 1;
-  // What went wrong, composed by the daemon from the tool's own output
-  // ("the hotspot is not visible", "still joined after a disconnect and a
-  // radio restart").
-  string detail = 2;
 }
 
 // The energy mode step's outcome: macOS's energy mode (`pmset -a powermode`:
@@ -225,9 +177,9 @@ message UpdatePersistentWifiModeDisplayFailed {
   string detail = 1;
 }
 
-// The power step did not take effect, so the mode is as it was. The hotspot
-// step may already have run; the state re-read after the failure is not
-// carried because the mode, the one fact the request was about, did not move.
+// The power step did not take effect, so the mode is as it was. Nothing else
+// ran; the state re-read after the failure is not carried because the mode,
+// the one fact the request was about, did not move.
 message UpdatePersistentWifiModeError {
   oneof cause {
     // Changing the power settings needs a passwordless sudo grant for the

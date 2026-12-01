@@ -52,13 +52,6 @@ struct SharingTests {
         }
     }
 
-    static func describe(_ r: Result<HotspotCredentials, HotspotFailure>) -> String {
-        switch r {
-        case .success(let c): return "ok \(c.ssid) \(c.password ?? "-") \(c.channel.map(String.init) ?? "-")"
-        case .failure(let why): return "failed \(why.detail)"
-        }
-    }
-
     static func main() {
         do {
             let fake = FakeSession()
@@ -80,7 +73,7 @@ struct SharingTests {
             let phones = SharingPhones(session: fake)
             let got = phones.enable(HotspotPhone(name: "Dodge\u{2019}s iPhone", handle: FakeDevice("x")), within: 1)
             check("an enable sharingd keeps the block of, then answers, answers the hotspot",
-                  describe(got), "ok Dodge\u{2019}s iPhone secret 149")
+                  got, .success(HotspotCredentials(ssid: "Dodge\u{2019}s iPhone", channel: 149)))
             check("sharingd kept the enable's block", fake.kept.count, 1)
         }
         do {
@@ -88,20 +81,20 @@ struct SharingTests {
             fake.info = nil
             fake.error = NSError(domain: "RPErrorDomain", code: -71143, userInfo: [NSLocalizedDescriptionKey: "kNetworkErr (Connect failed)"])
             let got = SharingPhones(session: fake).enable(HotspotPhone(name: "P", handle: FakeDevice("x")), within: 1)
-            check("an enable sharingd refuses names its error", describe(got),
-                  "failed the phone did not start its hotspot: kNetworkErr (Connect failed)")
+            check("an enable sharingd refuses names its error", got,
+                  .failure(HotspotFailure(detail: "the phone did not start its hotspot: kNetworkErr (Connect failed)")))
         }
         do {
             let fake = FakeSession()
             fake.answers = false
             let got = SharingPhones(session: fake).enable(HotspotPhone(name: "P", handle: FakeDevice("x")), within: 0.01)
-            check("an enable sharingd never answers names the bound", describe(got),
-                  "failed sharingd's ask to enable P's hotspot did not answer within 0.01s")
+            check("an enable sharingd never answers names the bound", got,
+                  .failure(HotspotFailure(detail: "sharingd's ask to enable P's hotspot did not answer within 0.01s")))
         }
         do {
             let got = SharingPhones(session: FakeSession()).enable(HotspotPhone(name: "P", handle: nil), within: 1)
-            check("a phone with no sharingd device is a failure", describe(got),
-                  "failed the phone P carries no sharingd device to enable")
+            check("a phone with no sharingd device is a failure", got,
+                  .failure(HotspotFailure(detail: "the phone P carries no sharingd device to enable")))
         }
         exit(failures == 0 ? 0 : 1)
     }

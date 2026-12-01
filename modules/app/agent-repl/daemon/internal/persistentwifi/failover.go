@@ -213,18 +213,32 @@ func (c *Controller) surveyAttempt(attempt failoverAttempt, rd reading) failover
 // bluetoothPower reads Bluetooth's power, bounded by bluetoothBound:
 // "on", "off", or "unreadable" with why.
 func (c *Controller) bluetoothPower(ctx context.Context) (string, error) {
-	bounded, cancel := context.WithTimeout(ctx, c.bluetoothBound)
-	defer cancel()
-	power, err := c.host.BluetoothPower(bounded)
+	var power string
+	err := boundedCall(ctx, c.bluetoothBound, bluetoothExpected, "the Bluetooth read", func(bounded context.Context) error {
+		var err error
+		power, err = c.host.BluetoothPower(bounded)
+		return err
+	})
 	switch {
 	case ctx.Err() != nil:
 		return "", ctx.Err()
-	case bounded.Err() != nil:
-		return "unreadable", fmt.Errorf("the Bluetooth read did not answer within %s (expected %s): %w", c.bluetoothBound, bluetoothExpected, bounded.Err())
 	case err != nil:
 		return "unreadable", err
 	}
 	return power, nil
+}
+
+// boundedCall runs CALL bounded by BOUND. A call the bound cut while CTX
+// itself still stood answers an error naming WHAT, the bound and the call's
+// EXPECTED time; any other answer is CALL's own.
+func boundedCall(ctx context.Context, bound, expected time.Duration, what string, call func(bounded context.Context) error) error {
+	bounded, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
+	err := call(bounded)
+	if bounded.Err() != nil && ctx.Err() == nil {
+		return fmt.Errorf("%s did not answer within %s (expected %s): %w", what, bound, expected, bounded.Err())
+	}
+	return err
 }
 
 // hotspotSighting is the survey's say on HOTSPOT in SCAN: "visible" with the
@@ -307,10 +321,10 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 	c.log.Info(opFailover, "joined the hotspot, or tried to", hotspotJoinRecord(rd.device, attempt.number, c.cfg.Hotspot, step, took))
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if joined := outcome.GetJoined(); joined != nil {
+	if outcome.arm == hotspotJoinedArm {
 		after := c.readLocked(ctx)
 		c.log.Info(opFailover, "the hotspot was joined after Wi-Fi was lost", dlog.Context{
-			"hotspot": joined.GetNetworkName(), "wifi": wifiArm(after.state), "was": c.failoverCause,
+			"hotspot": outcome.network, "wifi": wifiArm(after.state), "was": c.failoverCause,
 			"attempts": attempt.number,
 		})
 		// THE HOTSPOT STAYS while the lid is closed (owner ruling, 2026-11-18):
@@ -320,9 +334,9 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 		c.endFailoverLocked()
 		return
 	}
-	cause := hotspotArm(outcome)
-	if failed := outcome.GetFailed(); failed != nil {
-		cause = failed.GetDetail()
+	cause := string(outcome.arm)
+	if outcome.arm == hotspotFailedArm {
+		cause = outcome.detail
 	}
 	failedAt := c.clock.Now()
 	every, backedOff := c.failover.failed(failedAt)
@@ -333,7 +347,7 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 	// (2026-11-17 14:30: `Could not find network Dodge's iPhone.`).
 	c.recordFailoverCause(cause, func(cause string) {
 		c.log.Info(opFailover, "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule",
-			dlog.AsTransient(dlog.Context{"hotspot": c.cfg.Hotspot, "outcome": hotspotArm(outcome), "cause": cause,
+			dlog.AsTransient(dlog.Context{"hotspot": c.cfg.Hotspot, "outcome": string(outcome.arm), "cause": cause,
 				"retry_every": every.String()}))
 	})
 	if backedOff {
@@ -378,16 +392,16 @@ func (c *Controller) stillLost(attempt failoverAttempt) (reading, bool) {
 func hotspotJoinRecord(device string, attempt int, hotspot string, step hotspotStep, took time.Duration) dlog.Context {
 	outcome := step.outcome
 	network, cause := "", ""
-	switch {
-	case outcome.GetJoined() != nil:
-		network = outcome.GetJoined().GetNetworkName()
-	case outcome.GetFailed() != nil:
-		network, cause = outcome.GetFailed().GetNetworkName(), outcome.GetFailed().GetDetail()
+	switch outcome.arm {
+	case hotspotJoinedArm:
+		network = outcome.network
+	case hotspotFailedArm:
+		network, cause = outcome.network, outcome.detail
 	default:
-		cause = hotspotArm(outcome)
+		cause = string(outcome.arm)
 	}
 	record := dlog.Context{"device": device, "network": network, "took_ms": took.Milliseconds(), "took_bound": step.cut,
-		"joined": cause == "", "attempt": attempt, "hotspot": hotspot, "outcome": hotspotArm(outcome)}
+		"joined": cause == "", "attempt": attempt, "hotspot": hotspot, "outcome": string(outcome.arm)}
 	for k, v := range step.steps {
 		record[k] = v
 	}
@@ -408,12 +422,13 @@ func (c *Controller) endFailoverLocked() {
 // first finds Wi-Fi lost with the mode on, it records what the machine stood at
 // when the link dropped, so a loss nobody saw says whether macOS powered the
 // radio down or only disassociated it: the radio's power, the link summary
-// ipconfig gave, the lid, the quiet state, the display and the energy mode. A
-// radio power that cannot be read is named in the record with its cause, since
-// the record is the only place the loss is seen. Caller holds mu.
+// ipconfig gave, the address the link held (an active link with no routable
+// address is a loss), the lid, the quiet state, the display and the energy
+// mode. A radio power that cannot be read is named in the record with its
+// cause, since the record is the only place the loss is seen. Caller holds mu.
 func (c *Controller) recordLossLocked(ctx context.Context, rd reading) {
 	fields := dlog.Context{
-		"device": rd.device, "link_active": rd.link.joined, "link_summary": strings.TrimSpace(rd.summary),
+		"device": rd.device, "link_active": rd.link.joined, "address": rd.address, "link_summary": strings.TrimSpace(rd.summary),
 		"lid": c.lid.name(), "quiet": c.quiet, "display_asleep": c.displayAsleep,
 		"display_cause": c.displayCause, "energy_mode": rd.energy,
 	}

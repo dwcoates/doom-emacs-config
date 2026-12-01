@@ -31,7 +31,13 @@ that every protobuf decision be made without their input (2026-10-01).
     script's `status` verb uses; `networkoversleep` and `womp` are written by the
     change but not read back.
   - "Joined" is read as `LinkStatusActive : TRUE` on the Wi-Fi interface in
-    `ipconfig getsummary`, NOT from the network name. Verified on this host
+    `ipconfig getsummary` AND an IPv4 address from `ipconfig getifaddr
+    <device>` outside 169.254.0.0/16, NOT from the network name. The address
+    joined the test on 2026-12-01: the phone's hotspot took every association
+    from 12:15 to 12:34 and answered no DHCP (`status = 'no server'`), and the
+    failover, reading the active link as joined, stood down while the Mac was
+    offline. An active link with no routable address is not joined, so the
+    failover keeps acting on it, and the loss record names the address. Verified on this host
     (macOS 26.2): `ipconfig getsummary`, `system_profiler SPAirPortDataType` and
     `wifi-util ssid` all withhold the name (`<redacted>` / empty), and
     `networksetup -getairportnetwork en0` wrongly answers "not associated" while
@@ -517,3 +523,63 @@ quiet state, not the switch.
     (`persistentwifi.StopAsks`) with the tools it resolves itself
     (`persistentwifi.ToolsFromEnv`); the helper app is still launched per job
     with `open`, now by the service.
+
+### 16. Joined needs an address; the mode change touches no network (2026-12-01)
+
+- WHAT: `PersistentWifiJoined` (both `persistentwifi.v1` and `agentrepl.v1`)
+  now means an active link that holds an IPv4 address a network gave it; an
+  active link with no address, or only a self-assigned 169.254.0.0/16 one, is
+  `not_joined` (comments only). `UpdatePersistentWifiModeSuccess.hotspot = 2`
+  is removed and reserved in both packages, and every
+  `UpdatePersistentWifiModeHotspot*` message is deleted: turning the mode on
+  or off never joins, leaves or disconnects from any network. The contract's
+  step order is now power, energy mode, display.
+- WHY (owner rulings, 2026-12-01): the hotspot was diagnosed broken since at
+  least 2026-11-26. The phone took every association and answered no DHCP,
+  and the failover read the active link as joined and stood down while the
+  Mac was offline. The owner then ruled that toggling the mode must only arm
+  the failover and change the power settings: "toggling the mode should just
+  enable autoconnect to hotspot if wifi is lost", and turning it off must not
+  touch Wi-Fi either. With no network step left, the hotspot outcome had no
+  producer on the wire.
+- Consequences:
+  - The failover still joins the hotspot, and its join outcome (joined,
+    already joined, no Wi-Fi interface, failed) is now a Go-internal
+    `persistentwifi.hotspotOutcome` rather than a proto message: it was only
+    ever recorded in the failover's log records, never sent.
+  - `wifitranslate`'s hotspot mapping, the elisp wire decoder's hotspot arms
+    and `agent-repl-persistent-wifi--hotspot-text` are deleted with the
+    field; the toggle's echo names the power, energy and display steps only.
+  - `leaveHotspot`, `restartRadio`, `stillOnHotspot` and the `Host`'s
+    `Disconnect`, `CanDisconnect` and `SetRadio` lose their only caller and
+    are removed, with wifi-util's tool path where nothing else reads it.
+  - A topbar Wi-Fi chip now reads not joined while a link has no address,
+    which is a visible change the owner was told of.
+
+### 17. macOS joins the hotspot; a join is a join with an address (2026-12-01, no wire change)
+
+- WHAT: the Wi-Fi helper's hotspot verb still asks the phone through
+  sharingd to start its hotspot, but no longer joins it with CoreWLAN's
+  `associate(to:password:)`: it waits for macOS's own join, heard through
+  CoreWLAN's network-change event, bounded at 5s (2.5 times the 2.0s macOS
+  took, 2026-11-26 14:20:42.8-44.8). Its stages `not_visible` and
+  `join_failed` become `not_joined`. The daemon then waits for the hotspot's
+  address, bounded at 6s (2.6 times the 2.3s DHCP bind measured 2026-12-01),
+  and only an address makes the join's outcome `joined`. Abandoning a helper
+  launch (the lid opening, a bound) kills that launch's helper.
+- WHY (owner rulings, 2026-12-01): the helper's own associate wrote the
+  saved `Dodge’s iPhone` profile that macOS's auto-join and manual joins
+  use, and from 2026-11-26 every join of the hotspot, the daemon's, macOS's
+  and the owner's own, got no address. Whether that profile caused it is not
+  proven; the owner chose that agent-repl never write it. The failover also
+  recorded each of those joins as joined.
+- Consequences:
+  - The hotspot's password is no longer read from sharingd's answer at all.
+  - The join's record says whether macOS joined (`macos_joined`) and, once
+    it did, whether the address came, the address and its time, the DHCP
+    client's `State` and `LastFailureStatus` from `ipconfig getsummary`,
+    whether the hotspot was in `networksetup -listpreferredwirelessnetworks`
+    before and after the join, and, when no address came, configd's own
+    IPConfiguration log lines for the join's window (`log show`, the last 60).
+  - A hotspot that connects and gives no address is a failed join, retried on
+    the failover's schedule.

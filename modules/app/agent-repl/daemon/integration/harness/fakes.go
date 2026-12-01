@@ -522,6 +522,10 @@ func writeExecutable(t testing.TB, path, content string) {
 // FakeHostNetwork is the Wi-Fi network the fake host tools report joined.
 const FakeHostNetwork = "Harness Net"
 
+// FakeHostAddress is the IPv4 address the fake host's Wi-Fi link holds, which
+// makes the link joined.
+const FakeHostAddress = "192.168.50.2"
+
 // FakeHotspot is the hotspot the daemon is told to join
 // (AGENT_REPL_PERSISTENT_WIFI_HOTSPOT); joining it changes nothing the fakes
 // report.
@@ -561,20 +565,24 @@ exit 0
 `,
 	"networksetup": `#!/bin/sh
 [ "$1" = -listallhardwareports ] && printf 'Hardware Port: Wi-Fi\nDevice: en9\n'
+[ "$1" = -listpreferredwirelessnetworks ] && printf 'Preferred networks on en9:\n\t%s\n' "` + FakeHostNetwork + `"
 exit 0
 `,
+	// The Wi-Fi link: active on FakeHostNetwork, holding FakeHostAddress.
 	"ipconfig": `#!/bin/sh
-printf '<dictionary> {\n  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n  SSID : ` + FakeHostNetwork + `\n}\n'
+case "$1" in
+  getifaddr) printf '%s\n' "` + FakeHostAddress + `" ;;
+  *) printf '<dictionary> {\n  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n  SSID : ` + FakeHostNetwork + `\n}\n' ;;
+esac
 `,
-	"wifi-util": "#!/bin/sh\nexit 0\n",
 	// The deploy's stop of the Wi-Fi helper's waiting asks (persistentwifi
 	// StopAsks): pkill answers 1, nothing matched, so no test ever signals a
 	// process of the host's.
 	"pkill": "#!/bin/sh\nexit 1\n",
 	// The Wi-Fi helper's launch: it answers, in the file --out names. A scan
 	// is joined to FakeHostNetwork with it alone in sight; a hotspot join
-	// (the hotspot verb) joins the network --name names, which changes
-	// nothing the other fakes report.
+	// (the hotspot verb) answers that macOS joined the network --name names,
+	// which changes nothing the other fakes report.
 	"open": `#!/bin/sh
 verb="" name=""
 while [ $# -gt 0 ]; do
@@ -583,7 +591,7 @@ while [ $# -gt 0 ]; do
     --name) name="$2"; shift ;;
     --out)
       if [ "$verb" = hotspot ]; then
-        printf '{"verb":"hotspot","authorization":"authorized","current":"%s","visible":[],"hotspot":{"stage":"joined","network":"%s","browse_ms":1,"enable_ms":1,"scan_ms":1,"join_ms":1}}' "` + FakeHostNetwork + `" "$name" > "$2"
+        printf '{"verb":"hotspot","authorization":"authorized","current":"%s","visible":[],"hotspot":{"stage":"joined","network":"%s","browse_ms":1,"enable_ms":1,"join_wait_ms":1}}' "` + FakeHostNetwork + `" "$name" > "$2"
       else
         printf '{"authorization":"authorized","current":"%s","visible":[{"ssid":"%s","rssi":-40}]}' "` + FakeHostNetwork + `" "` + FakeHostNetwork + `" > "$2"
       fi
@@ -593,6 +601,8 @@ while [ $# -gt 0 ]; do
 done
 exit 1
 `,
+	// macOS's unified log, read for a failed hotspot join's DHCP lines: empty.
+	"log": "#!/bin/sh\nexit 0\n",
 	// Bluetooth's power, which each failover attempt records: on.
 	"system_profiler": `#!/bin/sh
 printf '{"SPBluetoothDataType":[{"controller_properties":{"controller_state":"attrib_on"}}]}'

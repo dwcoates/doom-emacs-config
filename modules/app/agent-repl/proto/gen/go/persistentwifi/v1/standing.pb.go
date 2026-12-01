@@ -7,7 +7,8 @@
 // PERSISTENT WIFI MODE is the laptop's lid-closed operation: system sleep is
 // disabled outright, so closing the lid neither sleeps the machine nor drops
 // its network, its sessions or a phone hotspot it is joined to. Turning the
-// mode on also joins the configured phone hotspot; turning it off leaves it.
+// mode on or off touches no network; while it is on and the lid is closed, a
+// lost Wi-Fi connection is answered by joining the configured phone hotspot.
 // While the mode is on, a closed lid puts the machine in the LID-CLOSED QUIET
 // STATE (quiet): the display sleeps, the configured applications are frozen,
 // and agent-repl stops drawing views nobody can see, so the battery goes to
@@ -415,7 +416,10 @@ func (x *PersistentWifiServiceUnreachable) GetDetail() string {
 	return ""
 }
 
-// The Wi-Fi interface has an active link to a network.
+// The Wi-Fi interface has an active link to a network, and holds an IPv4
+// address that network gave it. An active link with no address, or only a
+// self-assigned link-local one (169.254.0.0/16), is NOT joined: the machine is
+// offline on it.
 type PersistentWifiJoined struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The network's name, verbatim. UNSET when the operating system withholds
@@ -464,8 +468,8 @@ func (x *PersistentWifiJoined) GetNetworkName() string {
 	return ""
 }
 
-// The Wi-Fi interface has no active link: the radio is off, or on and joined
-// to nothing.
+// The Wi-Fi interface has no active link (the radio is off, or on and joined
+// to nothing), or an active link that holds no address a network gave it.
 type PersistentWifiNotJoined struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

@@ -137,6 +137,7 @@ func (c *Controller) scanWifi(ctx context.Context) (wifiScan, error) {
 	defer cancel()
 	start := c.clock.Now()
 	scan, err := c.host.Scan(bounded)
+	c.recordHelperNotStopped("scan", err)
 	took := c.clock.Now().Sub(start)
 	switch {
 	case ctx.Err() != nil:
@@ -197,7 +198,7 @@ func (c *Controller) askAuthorization(ctx context.Context) {
 	c.log.Info(opFailover, "asked macOS for the Wi-Fi helper's Location Services permission; its prompt waits for the owner", fields)
 }
 
-// Expected time and bound of StopAsks' pkill, spawned the way the daemon
+// Expected time and bound of pkillHelper's pkill, spawned the way the daemon
 // spawns it. The live daemon deploys on the same host the merge queue's test
 // gate runs on, so the healthy worst case is the one under that gate's load.
 // Measured 2026-11-17 19:07 in the gate's full run of the selected suites
@@ -208,8 +209,8 @@ func (c *Controller) askAuthorization(ctx context.Context) {
 // earlier 140ms bound, measured 2026-11-16 at load average 4 to 6 (1500
 // pkills, worst 56ms), fired under that gate.
 const (
-	stopAsksExpected = 200 * time.Millisecond
-	stopAsksBound    = 500 * time.Millisecond
+	pkillHelperExpected = 200 * time.Millisecond
+	pkillHelperBound    = 500 * time.Millisecond
 )
 
 // StopAsks stops every authorize ask of the helper app installed in TOOLS
@@ -221,20 +222,28 @@ const (
 // standing (2026-11-16 02:53). The next scan asks again, from the installed
 // helper. A scan is never stopped: it ends on its own within scanBound.
 func StopAsks(ctx context.Context, r Runner, tools Tools) (bool, error) {
-	bounded, cancel := context.WithTimeout(ctx, stopAsksBound)
+	return pkillHelper(ctx, r, tools, "asks", verbAuthorize, "( |$)")
+}
+
+// pkillHelper is THE ONE stop of Wi-Fi helper processes: `pkill -f` of the
+// helper executable installed in TOOLS (TOOLS.WifiApp) running VERB, the rest
+// of its argv matching TAIL (a regexp), bounded by pkillHelperBound. It
+// reports whether one was running; WHAT names the processes in an error.
+func pkillHelper(ctx context.Context, r Runner, tools Tools, what, verb, tail string) (bool, error) {
+	bounded, cancel := context.WithTimeout(ctx, pkillHelperBound)
 	defer cancel()
 	exe := filepath.Join(tools.WifiApp, wifiAppExecutable)
-	pattern := "^" + regexp.QuoteMeta(exe) + " " + verbAuthorize + "( |$)"
+	pattern := "^" + regexp.QuoteMeta(exe) + " " + verb + tail
 	out, code, err := r.Run(bounded, runDir, []string{tools.Pkill, "-f", pattern})
 	switch {
 	case bounded.Err() != nil:
-		return false, fmt.Errorf("pkill of the Wi-Fi helper's asks did not end within %s (expected %s): %w", stopAsksBound, stopAsksExpected, bounded.Err())
+		return false, fmt.Errorf("pkill of the Wi-Fi helper's %s did not end within %s (expected %s): %w", what, pkillHelperBound, pkillHelperExpected, bounded.Err())
 	case err != nil:
 		return false, fmt.Errorf("pkill could not be run: %w", err)
 	case code == 0:
 		return true, nil
 	case code == 1:
-		// pkill answers 1 when nothing matched: no ask was waiting.
+		// pkill answers 1 when nothing matched: no such helper was running.
 		return false, nil
 	default:
 		return false, fmt.Errorf("pkill exited %d: %s", code, strings.TrimSpace(out))

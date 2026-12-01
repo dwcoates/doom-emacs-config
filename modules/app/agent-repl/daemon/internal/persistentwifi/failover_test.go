@@ -21,7 +21,7 @@ func lostClosed(t *testing.T) *harness {
 	h := newHarness(t).standing(pmsetOn, summary(false, "")).withLid(lidClosed)
 	h.c.quiet = true
 	// The hotspot is out of reach unless a test says otherwise.
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	return h
 }
 
@@ -228,7 +228,7 @@ func TestTheHotspotIsJoinedWhenTheReadBeforeTheJoinStillFindsWifiLost(t *testing
 func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 	// Arrange: nothing ever joins.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.sight(inSight(""))
 
 	// Act: the loss, then attempts over ten minutes.
@@ -237,8 +237,10 @@ func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 	}
 
 	// Assert.
-	if h.r.count(argRadioOff) != 0 || h.r.count(argRadioOn) != 0 {
-		t.Fatalf("radio power calls = %d off, %d on, want none", h.r.count(argRadioOff), h.r.count(argRadioOn))
+	for _, call := range h.r.ran() {
+		if strings.Contains(call, "-setairportpower") {
+			t.Fatalf("calls = %v, want no radio power change: %q ran", h.r.ran(), call)
+		}
 	}
 	if h.r.count(argJoin) == 0 {
 		t.Fatal("no attempt was made")
@@ -248,7 +250,7 @@ func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 func TestTheLidOpeningStandsTheFailoverDown(t *testing.T) {
 	// Arrange: one failed attempt with the lid closed.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.tickAt(0)
 
 	// Act: the lid opens, Wi-Fi still lost.
@@ -268,7 +270,7 @@ func TestTheLidOpeningStandsTheFailoverDown(t *testing.T) {
 func TestAFailedAttemptIsRetriedOnTheScheduleAndRecordedOnceAsTransient(t *testing.T) {
 	// Arrange.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.tickAt(0)
 
 	// Act: a beat before the retry is due, then the beat it falls due.
@@ -281,7 +283,7 @@ func TestAFailedAttemptIsRetriedOnTheScheduleAndRecordedOnceAsTransient(t *testi
 		t.Fatalf("joins = %d before the retry and %d after, want 1 and 2", before, h.r.count(argJoin))
 	}
 	infos := h.failoverRecords("info", "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule")
-	if len(infos) != 1 || infos[0]["cause"] != outOfSightDetail || infos[0][dlog.TransientKey] != true {
+	if len(infos) != 1 || infos[0]["cause"] != unjoinedDetail || infos[0][dlog.TransientKey] != true {
 		t.Fatalf("records = %+v, want one transient INFO for the standing cause", infos)
 	}
 	if warns := h.failoverRecords("warn", "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule"); len(warns) != 0 {
@@ -465,6 +467,38 @@ func TestTickRecordsWhatTheMachineStoodAtWhenWifiWasLost(t *testing.T) {
 	}
 }
 
+func TestTickTreatsAnActiveLinkWithNoRoutableAddressAsALoss(t *testing.T) {
+	cases := []struct {
+		name        string
+		address     answer
+		wantAddress string
+	}{
+		{name: "no address", address: answer{code: 1}, wantAddress: ""},
+		{name: "a self-assigned link-local address", address: answer{out: "169.254.65.28\n"}, wantAddress: "169.254.65.28"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the lid closed into the quiet state, the link active on a
+			// network that answered no DHCP.
+			h := lostClosed(t)
+			h.r.on(argSummary, answer{out: summary(true, redactedName)})
+			h.r.on(argAddress, tc.address)
+
+			// Act.
+			h.c.tick(context.Background())
+
+			// Assert.
+			losses := h.lossRecords()
+			if len(losses) != 1 || losses[0]["link_active"] != true || losses[0]["address"] != tc.wantAddress {
+				t.Fatalf("loss records = %+v, want one naming the active link and address %q", losses, tc.wantAddress)
+			}
+			if n := h.r.count(argJoin); n != 1 {
+				t.Fatalf("hotspot joins = %d, want the failover to act on the link with no address", n)
+			}
+		})
+	}
+}
+
 func TestTickRecordsTheLinkSummaryOfTheLoss(t *testing.T) {
 	// Arrange.
 	h := lostClosed(t)
@@ -501,7 +535,7 @@ func TestTickRecordsALossOncePerLoss(t *testing.T) {
 func TestAFailoverJoinRunsWithTheControllerLockFree(t *testing.T) {
 	// Arrange: the hotspot join looks at the lock as it runs.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.sight(inSight(""))
 	held := false
 	h.r.whileRunning(argJoin, func(context.Context) {
@@ -572,10 +606,68 @@ func TestALidOpeningCancelsTheJoinInFlight(t *testing.T) {
 	}
 }
 
+func TestALidOpeningDuringAHotspotJoinStopsThatJoinsHelper(t *testing.T) {
+	// Arrange: the lid opens while the helper is joining the hotspot.
+	h := lostClosed(t)
+	h.sight(inSight(""))
+	h.r.on(argDisplayWake, answer{})
+	var stopped []string
+	h.r.onPrefix(argStopHelper, func(argv []string) answer {
+		stopped = append(stopped, argv[len(argv)-1])
+		return answer{code: 0}
+	})
+	h.r.whileRunning(argJoin, func(context.Context) { h.hear(LidOpen) })
+
+	// Act
+	h.tickAt(0)
+
+	// Assert
+	if len(stopped) != 1 || !strings.HasPrefix(stopped[0], `^/t/AgentReplWifi\.app/Contents/MacOS/agent-repl-wifi hotspot .*--out `) {
+		t.Fatalf("helper stops = %q, want the abandoned join's one helper stopped", stopped)
+	}
+	if errs := h.failoverRecords("error", "an abandoned Wi-Fi helper could not be stopped; it may still act on the network"); len(errs) != 0 {
+		t.Fatalf("ERROR records = %+v, want none for a helper that was stopped", errs)
+	}
+}
+
+func TestAnAbandonedHelperThatCouldNotBeStoppedIsRecordedAtError(t *testing.T) {
+	cases := []struct {
+		name string
+		verb string
+		act  func(h *harness, ctx context.Context)
+	}{
+		{name: "a hotspot join", verb: "hotspot", act: func(h *harness, ctx context.Context) {
+			h.c.joinHotspot(ctx, reading{device: "en0"})
+		}},
+		{name: "a scan", verb: "scan", act: func(h *harness, ctx context.Context) {
+			_, _ = h.c.scanWifi(ctx)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the helper's wait ends at once, and pkill is refused.
+			h := newHarness(t)
+			h.r.hangPrefix("/t/open -W")
+			h.r.onPrefix(argStopHelper, func([]string) answer { return answer{out: "pkill: denied", code: 2} })
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+
+			// Act
+			tc.act(h, ctx)
+
+			// Assert
+			errs := h.failoverRecords("error", "an abandoned Wi-Fi helper could not be stopped; it may still act on the network")
+			if len(errs) != 1 || errs[0]["verb"] != tc.verb || !strings.Contains(errs[0]["cause"].(string), "pkill exited 2: pkill: denied") {
+				t.Fatalf("ERROR records = %+v, want one naming the %s and the refused pkill", errs, tc.verb)
+			}
+		})
+	}
+}
+
 func TestEachFailoverAttemptRecordsItsStart(t *testing.T) {
 	// Arrange
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 
 	// Act
 	h.tickAt(0)
@@ -714,7 +806,7 @@ func TestEachAttemptsSurveyRecordsBluetooth(t *testing.T) {
 func TestEveryHotspotJoinRecordsItsExactOutcome(t *testing.T) {
 	// Arrange: the hotspot will not join on the first attempt, then joins.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight, hotspotJoins)
+	h.r.on(argJoin, hotspotUnjoined, hotspotJoins)
 	h.r.on(argSummary, answer{out: summary(false, "")}, answer{out: summary(false, "")},
 		answer{out: summary(false, "")}, answer{out: summary(false, "")}, answer{out: summary(true, hotspot)})
 
@@ -727,7 +819,7 @@ func TestEveryHotspotJoinRecordsItsExactOutcome(t *testing.T) {
 	if len(tries) != 2 {
 		t.Fatalf("hotspot join records = %+v, want one per attempt", tries)
 	}
-	if tries[0]["outcome"] != "failed" || tries[0]["joined"] != false || tries[0]["error"] != outOfSightDetail ||
+	if tries[0]["outcome"] != "failed" || tries[0]["joined"] != false || tries[0]["error"] != unjoinedDetail ||
 		tries[0]["network"] != hotspot || tries[0]["attempt"] != 1 || tries[0]["took_bound"] != false {
 		t.Fatalf("failed join record = %+v, want the failure and its detail", tries[0])
 	}
@@ -759,8 +851,7 @@ func TestEveryHotspotJoinIsRecordedWhileItsCauseIsRecordedOnce(t *testing.T) {
 
 func TestHotspotJoinRecordNamesAnOutcomeWithoutAJoin(t *testing.T) {
 	// Arrange.
-	outcome := &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
-		NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}}}
+	outcome := hotspotOutcome{arm: hotspotNoWifiInterfaceArm}
 
 	// Act.
 	got := hotspotJoinRecord("", 3, hotspot, hotspotStep{outcome: outcome}, 0)
@@ -778,17 +869,16 @@ func TestHotspotJoinRecord(t *testing.T) {
 		want map[string]any
 	}{
 		{name: "a join names the network joined and each step's time",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined{
-				Joined: &persistentwifiv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: hotspot}}},
+			step: hotspotStep{outcome: hotspotOutcome{arm: hotspotJoinedArm, network: hotspot},
 				steps: dlog.Context{"stage": "joined", "enable_ms": int64(1300)}},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": true,
 				"attempt": 2, "hotspot": hotspot, "outcome": "joined", "stage": "joined", "enable_ms": int64(1300)}},
 		{name: "a failed join names the network and its error",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, outOfSightDetail)}},
+			step: hotspotStep{outcome: hotspotFailed(hotspot, unjoinedDetail)},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": false,
-				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": outOfSightDetail}},
+				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": unjoinedDetail}},
 		{name: "a join its bound cut says so",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, "cut")}, cut: true},
+			step: hotspotStep{outcome: hotspotFailed(hotspot, "cut"), cut: true},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": true, "joined": false,
 				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": "cut"}},
 	}
@@ -805,6 +895,92 @@ func TestHotspotJoinRecord(t *testing.T) {
 				if got[k] != v {
 					t.Fatalf("hotspotJoinRecord[%s] = %v, want %v", k, got[k], v)
 				}
+			}
+		})
+	}
+}
+
+func TestBoundedCall(t *testing.T) {
+	refused := errors.New("refused")
+	cases := []struct {
+		name    string
+		call    func(context.Context) error
+		wantErr string
+		wantCut bool
+	}{
+		{name: "a call that answers in time answers itself", call: func(context.Context) error { return nil }},
+		{name: "a call's own error is answered as is", call: func(context.Context) error { return refused }, wantErr: "refused"},
+		{name: "a call its bound cut names what, the bound and the expected time",
+			call:    func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
+			wantErr: "the thing did not answer within 10ms (expected 4ms): context deadline exceeded", wantCut: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			err := boundedCall(context.Background(), 10*time.Millisecond, 4*time.Millisecond, "the thing", tc.call)
+
+			// Assert.
+			gotErr := ""
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if gotErr != tc.wantErr || errors.Is(err, context.DeadlineExceeded) != tc.wantCut {
+				t.Fatalf("boundedCall() = %v, want %q (cut %v)", err, tc.wantErr, tc.wantCut)
+			}
+		})
+	}
+}
+
+func TestBoundedCallLeavesACallerCancellationUnnamed(t *testing.T) {
+	// Arrange.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	// Act.
+	err := boundedCall(ctx, time.Second, time.Millisecond, "the thing", func(ctx context.Context) error { return ctx.Err() })
+
+	// Assert.
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "did not answer") {
+		t.Fatalf("boundedCall() = %v, want the caller's own cancellation", err)
+	}
+}
+
+// TestEveryJoinDiagnosticReadIsABoundedCall pins that each bounded read of a
+// join (Bluetooth, the saved networks, macOS's DHCP log) names its cut
+// through boundedCall's one wording.
+func TestEveryJoinDiagnosticReadIsABoundedCall(t *testing.T) {
+	cases := []struct {
+		name string
+		hang string
+		act  func(h *harness) string
+		want string
+	}{
+		{name: "the Bluetooth read", hang: argBluetooth, act: func(h *harness) string {
+			_, err := h.c.bluetoothPower(context.Background())
+			return err.Error()
+		}, want: "the Bluetooth read did not answer within 10ms (expected 640ms): context deadline exceeded"},
+		{name: "the saved networks", hang: argSaved, act: func(h *harness) string {
+			return h.c.hotspotSaved(context.Background(), "en0")["cause"].(string)
+		}, want: "the saved networks did not answer within 10ms (expected 60ms): context deadline exceeded"},
+		{name: "macOS's DHCP log", hang: argDHCPLog, act: func(h *harness) string {
+			steps := dlog.Context{"address_came": false}
+			h.c.recordJoinAftermath(context.Background(), "en0", time.Unix(0, 0), dlog.Context{"saved": true}, steps)
+			return steps["dhcp_log_cause"].(string)
+		}, want: "macOS's DHCP log did not answer within 10ms (expected 990ms): context deadline exceeded"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.c.bluetoothBound, h.c.savedNetworksBound, h.c.dhcpLogBound = 10*time.Millisecond, 10*time.Millisecond, 10*time.Millisecond
+			h.r.hangPrefix(tc.hang)
+
+			// Act.
+			got := tc.act(h)
+
+			// Assert.
+			if got != tc.want {
+				t.Fatalf("cut read = %q, want %q", got, tc.want)
 			}
 		})
 	}
