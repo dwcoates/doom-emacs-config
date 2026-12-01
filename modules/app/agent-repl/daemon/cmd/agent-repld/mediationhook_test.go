@@ -327,13 +327,18 @@ func TestWsmEndingNamesEveryEnding(t *testing.T) {
 type fixerTurns struct {
 	mediationOrchestrator
 	ended chan ids.WorkspaceID
+	// steppedAside receives each workspace whose stepped-aside merge is told
+	// its turn ended.
+	steppedAside chan ids.WorkspaceID
 }
 
 func (o *fixerTurns) FixerTurnEnded(_ context.Context, ws ids.WorkspaceID) { o.ended <- ws }
 
+func (o *fixerTurns) StepAsideTurnEnded(_ context.Context, ws ids.WorkspaceID) { o.steppedAside <- ws }
+
 func TestATurnsEndReachesTheBoundOrchestrator(t *testing.T) {
 	// Arrange
-	o := &fixerTurns{ended: make(chan ids.WorkspaceID, 1)}
+	o := &fixerTurns{ended: make(chan ids.WorkspaceID, 1), steppedAside: make(chan ids.WorkspaceID, 1)}
 	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
 	h.bind(o)
 
@@ -343,6 +348,21 @@ func TestATurnsEndReachesTheBoundOrchestrator(t *testing.T) {
 	// Assert
 	if got := <-o.ended; got != "ws-fixer" {
 		t.Fatalf("told %q, want ws-fixer's turn end", got)
+	}
+}
+
+func TestATurnsEndReachesTheStepAsideOfTheBoundOrchestrator(t *testing.T) {
+	// Arrange
+	o := &fixerTurns{ended: make(chan ids.WorkspaceID, 1), steppedAside: make(chan ids.WorkspaceID, 1)}
+	h := &mediationHook{ctx: context.Background(), now: time.Now, log: dlog.NewTestLogger()}
+	h.bind(o)
+
+	// Act
+	h.turnEnded("ws-queued")
+
+	// Assert
+	if got := <-o.steppedAside; got != "ws-queued" {
+		t.Fatalf("told %q, want ws-queued's turn end", got)
 	}
 }
 

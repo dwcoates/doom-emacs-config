@@ -443,6 +443,7 @@ var exitCauses = map[string]string{
 	"CauseColdGate":             string(CauseColdGate),
 	"CauseBackloggedAtColdGate": string(CauseBackloggedAtColdGate),
 	"CauseColdGateAnswerFailed": string(CauseColdGateAnswerFailed),
+	"CausePromptStepAside":      string(CausePromptStepAside),
 }
 
 // notQueueExits are the causes that never take a queue row off: a run taken

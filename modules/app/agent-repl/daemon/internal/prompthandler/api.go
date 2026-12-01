@@ -15,6 +15,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/classifier"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
@@ -192,6 +193,12 @@ type Deps struct {
 	// Placements answers the subsection placement note a prompt-less root's
 	// first prompt closes with (workspace.Verbs.TakeOwedPlacementNote).
 	Placements OwedPlacements
+	// Merge steps a waiting merge off its queue for an imperative prompt and
+	// puts it back (merge.Orchestrator).
+	Merge StepAsider
+	// Imperative judges whether a prompt to a workspace whose merge waits in
+	// line is purely imperative (classifier.ImperativeJudge).
+	Imperative classifier.ImperativeJudge
 	// PromptsDir is where the briefs are read from: the BriefContextSummary
 	// note a prompt opens with is composed from it.
 	PromptsDir string
@@ -216,6 +223,20 @@ type Deps struct {
 	Now func() time.Time
 	// Log is the handler's logger.
 	Log dlog.Surfaces
+}
+
+// StepAsider is the merge queue's step aside for a prompt, seen from the
+// handler (merge.Orchestrator).
+type StepAsider interface {
+	// StandsWaiting reports whether the workspace has an own-branch merge
+	// waiting in line.
+	StandsWaiting(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// StepAsideForPrompt takes that merge off its queue, answering whether it
+	// did.
+	StepAsideForPrompt(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// RequeueSteppedAside puts a merge that stepped aside back in line,
+	// answering whether it did.
+	RequeueSteppedAside(ctx context.Context, ws ids.WorkspaceID) (bool, error)
 }
 
 // OwedPlacements is the workspace verbs' owed placement note, seen from the

@@ -52,6 +52,12 @@ var offQueueCauses = map[string]func() *agentreplv1.MergeQueueStatusOffQueueCaus
 	string(CauseUserDequeue): func() *agentreplv1.MergeQueueStatusOffQueueCause {
 		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Dequeued{Dequeued: &agentreplv1.MergeQueueStatusOffQueueCauseDequeued{}}}
 	},
+	// A STEP ASIDE FOR A PROMPT READS AS A DEQUEUE: the request left its
+	// line at the workspace's own instance, and the protobuf declares no arm
+	// of its own for it (the store keeps the distinct cause).
+	string(CausePromptStepAside): func() *agentreplv1.MergeQueueStatusOffQueueCause {
+		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Dequeued{Dequeued: &agentreplv1.MergeQueueStatusOffQueueCauseDequeued{}}}
+	},
 	causeFailed: func() *agentreplv1.MergeQueueStatusOffQueueCause {
 		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Failed{Failed: &agentreplv1.MergeQueueStatusOffQueueCauseFailed{}}}
 	},

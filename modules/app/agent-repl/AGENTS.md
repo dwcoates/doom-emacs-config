@@ -1386,6 +1386,32 @@ lands is `/agent-repl-merge-queue`'s. This section is the code that holds it.
   `git config agentrepl.mergeQueueEnforce true` (off, the hook is a silent no-op).
   Until then the hand merges the next section describes still land.
 
+## An imperative prompt steps a waiting merge off its queue
+
+Owner request, 2026-11-30. Code: `daemon/internal/prompthandler/handler.go`
+(`openWithStepAside`), `daemon/internal/merge/stepaside.go`,
+`daemon/internal/classifier/imperative.go`, `prompts/queue-step-aside.md`,
+`prompts/imperative-prompt-classifier.md`.
+
+- A prompt that carries a directive (the user's, or another workspace's agent's)
+  to a workspace whose own-branch merge WAITS in line is judged by the
+  imperative judge. Only such a workspace is judged, so every other prompt
+  costs no vendor call.
+- A purely imperative prompt (no question in it, nothing it asks but work)
+  takes the merge off its queue (`merge.CausePromptStepAside`, a request kept
+  off the queue), and opens with the `queue-step-aside` note: the agent does the
+  work itself and creates no child workspace. Any other prompt, and a judge that
+  fails (recorded at ERROR), leaves the merge in line and takes the path it
+  always took.
+- THE STORE'S RECORD IS THE MARK. The merge is owed back in line exactly while
+  its request stands off its queue for that cause, so a restart cannot lose it.
+  The workspace's turn end (`merge.Orchestrator.StepAsideTurnEnded`, called
+  from the turn-end hook `cmd/agent-repld/mediationhook.go`) requeues it as
+  itself at the back, unless the workspace still holds a prompt to deliver. A
+  prompt the queue refuses puts it back at once.
+- A merge that is admitted or running is never stepped aside: its lease holds
+  the prompt as it always did.
+
 ## The merge queue's test gate and remediation contract
 
 Owner rulings, 2026-10-12, amended 2026-10-14 (end-to-end suites ride along

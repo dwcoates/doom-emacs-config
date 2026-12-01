@@ -46,6 +46,10 @@ const BriefTreeWrapWidth = "tree-wrap-width"
 // name is composed from.
 const BriefRenameTold = "workspace-renamed"
 
+// BriefStepAside is the brief the note telling the agent its waiting merge
+// stepped off the queue for the imperative prompt is composed from.
+const BriefStepAside = "queue-step-aside"
+
 const (
 	opNew       = "daemon.prompthandler.new"
 	opSubmit    = "daemon.prompthandler.submit"
@@ -70,6 +74,9 @@ const (
 	// opPlacementTold files the subsection placement note a prompt-less
 	// root's next prompt carries.
 	opPlacementTold = "daemon.prompthandler.placement_told"
+	// opStepAside files the step aside of a waiting merge for an imperative
+	// prompt, and every way it did not happen.
+	opStepAside = "daemon.prompthandler.step_aside"
 )
 
 // handler is SubmitPrompt's body: thin, stateless, done at submission. It owns
@@ -100,6 +107,10 @@ func newHandler(deps Deps) (*handler, error) {
 		return nil, fmt.Errorf("the prompt handler needs the workspace summaries' keeper")
 	case deps.Placements == nil:
 		return nil, fmt.Errorf("the prompt handler needs the owed placement notes")
+	case deps.Merge == nil:
+		return nil, fmt.Errorf("the prompt handler needs the merge queue's step aside")
+	case deps.Imperative == nil:
+		return nil, fmt.Errorf("the prompt handler needs the imperative-prompt judge")
 	case deps.PromptsDir == "":
 		return nil, fmt.Errorf("the prompt handler needs the briefs' directory")
 	}
@@ -237,7 +248,7 @@ func (h *handler) submit(ctx context.Context, ws ids.WorkspaceID, said *conversa
 		}
 	}
 	for _, open := range []func(context.Context, ids.WorkspaceID, *conversationv1.UserSaid, bool, dlog.Logger) (*conversationv1.UserSaid, func(), error){
-		h.closeWithOwedPlacement, h.openWithContextSummary, h.openWithOwedRevisions, h.openWithOwedRename, h.openWithProductionPause, h.openWithTreeWrap,
+		h.closeWithOwedPlacement, h.openWithContextSummary, h.openWithOwedRevisions, h.openWithOwedRename, h.openWithProductionPause, h.openWithTreeWrap, h.openWithStepAside,
 	} {
 		opened, restore, err := open(ctx, ws, said, carries, log)
 		if err != nil {
@@ -585,6 +596,87 @@ func (h *handler) openWithTreeWrap(ctx context.Context, ws ids.WorkspaceID, said
 	}
 	log.Info(opTreeWrapTold, "the prompt opens with the note telling the agent its trees' width", dlog.Context{"columns": columns, "brief": BriefTreeWrapWidth})
 	return withNote(said, note, noteOpens), none, nil
+}
+
+// openWithStepAside takes the workspace's waiting own-branch merge off its
+// queue when SAID is a purely imperative request (owner request, 2026-11-30),
+// and opens it with the note telling the agent to do the work itself, with no
+// child workspace: the merge returns to line when the workspace's turn ends
+// (merge.Orchestrator.StepAsideTurnEnded). The judge is asked only for a
+// workspace whose merge waits, so every other prompt costs no vendor call. A
+// judge that fails is recorded and the prompt takes the path it always took,
+// leaving the merge where it stands. A prompt the queue refuses puts the merge
+// back (RESTORE), so a refused prompt leaves the queue as it found it.
+func (h *handler) openWithStepAside(ctx context.Context, ws ids.WorkspaceID, said *conversationv1.UserSaid, carries bool, log dlog.Logger) (*conversationv1.UserSaid, func(), error) {
+	none := func() {}
+	if !carries {
+		return said, none, nil
+	}
+	waiting, err := h.deps.Merge.StandsWaiting(ctx, ws)
+	if err != nil {
+		return nil, none, fmt.Errorf("read whether %q's merge waits in line: %w", ws, err)
+	}
+	if !waiting {
+		return said, none, nil
+	}
+	words, err := prompts.StripSentinels(saidText(said))
+	if err != nil {
+		log.Error(opStepAside, "the prompt's injected spans are unbalanced; the prompt was not forwarded", dlog.WithCause(nil, err))
+		return nil, none, fmt.Errorf("read the words of the prompt to %q: %w", ws, err)
+	}
+	verdict, err := h.deps.Imperative.Imperative(ctx, words)
+	if err != nil {
+		log.Error(opStepAside, "could not judge whether the prompt is imperative; the merge keeps its place in line and the prompt takes the ordinary path", dlog.WithCause(nil, err))
+		return said, none, nil
+	}
+	fields := dlog.Context{"imperative": verdict.Imperative, "reason": verdict.Reason}
+	if !verdict.Imperative {
+		log.Info(opStepAside, "the prompt is not purely imperative; the merge keeps its place in line", fields)
+		return said, none, nil
+	}
+	note, err := stepAsideNote(h.deps.PromptsDir)
+	if err != nil {
+		log.Error(opStepAside, "could not compose the note telling the agent its merge stepped aside; the prompt was not forwarded", dlog.WithCause(fields, err))
+		return nil, none, err
+	}
+	stepped, err := h.deps.Merge.StepAsideForPrompt(ctx, ws)
+	if err != nil {
+		return nil, none, fmt.Errorf("step %q's merge aside for the prompt: %w", ws, err)
+	}
+	if !stepped {
+		log.Info(opStepAside, "the merge no longer waits in line; the prompt takes the ordinary path", fields)
+		return said, none, nil
+	}
+	restore := func() {
+		if _, err := h.deps.Merge.RequeueSteppedAside(context.WithoutCancel(ctx), ws); err != nil {
+			log.Error(opStepAside, "could not put the merge back in line for a prompt the queue refused", dlog.WithCause(fields, err))
+		}
+	}
+	log.Info(opStepAside, "the prompt took the workspace's waiting merge off the queue; its turn end puts it back", withBrief(fields, BriefStepAside))
+	return withNote(said, note, noteOpens), restore, nil
+}
+
+// withBrief names BRIEF among a record's fields.
+func withBrief(fields dlog.Context, brief string) dlog.Context {
+	out := dlog.Context{"brief": brief}
+	for key, value := range fields {
+		out[key] = value
+	}
+	return out
+}
+
+// stepAsideNote composes the meta-wrapped note telling the agent its waiting
+// merge stepped off the queue for the prompt.
+func stepAsideNote(promptsDir string) (string, error) {
+	brief, err := prompts.Load(promptsDir, BriefStepAside)
+	if err != nil {
+		return "", fmt.Errorf("read the %s brief: %w", BriefStepAside, err)
+	}
+	note, err := brief.Splice(map[string]string{})
+	if err != nil {
+		return "", fmt.Errorf("splice the %s brief: %w", BriefStepAside, err)
+	}
+	return prompts.Wrap(note + "\n\n"), nil
 }
 
 // treeWrapNote composes the meta-wrapped note telling the agent its response

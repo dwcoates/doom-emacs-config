@@ -155,7 +155,8 @@ func (h *mediationHook) rounds() {
 
 // turnEnded settles, off the caller's goroutine, the check a fixer is
 // dispatched for when WS, whose turn just ended, is that fixer
-// (merge.Orchestrator.FixerTurnEnded). A turn that ends before the merge
+// (merge.Orchestrator.FixerTurnEnded), and puts back in line the merge WS
+// stepped aside for an imperative prompt (merge.Orchestrator.StepAsideTurnEnded). A turn that ends before the merge
 // queue is built is no loss and no error: the queue's first pass reads every
 // turn's recorded close.
 func (h *mediationHook) turnEnded(ws ids.WorkspaceID) {
@@ -163,7 +164,13 @@ func (h *mediationHook) turnEnded(ws ids.WorkspaceID) {
 	if o == nil {
 		return
 	}
-	inflight.Go(func() { o.FixerTurnEnded(h.ctx, ws) })
+	inflight.Go(func() {
+		o.FixerTurnEnded(h.ctx, ws)
+		// THE REQUEUE OUTLIVES A SHUTDOWN: the turn already ended, and a
+		// cancelled context would leave the merge off its queue with nothing
+		// left to put it back. The tracker's drain waits for this goroutine.
+		o.StepAsideTurnEnded(context.WithoutCancel(h.ctx), ws)
+	})
 }
 
 // turnSpent meters, off the caller's goroutine, what WS's turn that just

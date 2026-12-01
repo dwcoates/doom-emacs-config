@@ -501,6 +501,11 @@ const (
 	// (causeFailed, whose off-queue arm and queue change it shares) for the
 	// user to answer the gate and requeue it.
 	CauseColdGateAnswerFailed AbandonCause = causeFailed
+	// CausePromptStepAside is a waiting merge stepping off its queue for an
+	// imperative prompt its workspace was sent (stepaside.go). The request
+	// stands off the queue, and the workspace's next turn end puts it back in
+	// line as itself (StepAsideTurnEnded).
+	CausePromptStepAside AbandonCause = "prompt_step_aside"
 )
 
 // The causes a queue entry leaves its queue for that are NOT abandonments:
@@ -535,6 +540,7 @@ var abandonSummaries = map[AbandonCause]string{
 	CauseAgentGaveUp:          "the merge's own agent gave it up",
 	CauseColdGate:             "the workspace's session parked at its cold gate; the merge waits at its place in line until the gate is passed",
 	CauseBackloggedAtColdGate: "the workspace was backlogged at its cold gate while this merge was waiting in the queue",
+	CausePromptStepAside:      "the workspace was sent an imperative prompt, so this merge stepped off the queue until the workspace has done the work",
 	CauseColdGateAnswerFailed: "the queue could not answer the workspace's cold gate by a compaction; the merge left the queue, and the gate stands for the user to answer before the merge is requeued",
 }
 
@@ -557,7 +563,7 @@ var runningSummaries = map[AbandonCause]string{
 // ending (its workspace closing, the daemon shutting down). A released merge's
 // bubble is closed (closeReleasedBubble).
 func (c AbandonCause) releases() bool {
-	return c == CauseUserDrop || c == CauseUserDequeue || c == CauseBackloggedAtColdGate
+	return c == CauseUserDrop || c == CauseUserDequeue || c == CauseBackloggedAtColdGate || c == CausePromptStepAside
 }
 
 // returnsSession reports whether a waiting merge leaving its line for C
