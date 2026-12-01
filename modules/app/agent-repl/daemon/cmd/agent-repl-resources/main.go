@@ -73,6 +73,21 @@ const (
 	opBuild = "daemon.resources.service.build"
 )
 
+// gitRunWorst is the longest one git call of the reaper took under a merge
+// gate's load: 119ms over 29 calls (median 9ms, p90 36ms) in an integration
+// run of TestTheReaperRemovesALandedIdleWorktreeAndKeepsTheRest on
+// 2026-11-30, the run where the shared 100ms loops bound fired.
+const gitRunWorst = 119 * time.Millisecond
+
+// loopsGrace bounds the service's loops ending at its stop. The reaper's
+// sweep ends at its next step once its context is cancelled, but a git call
+// in flight ends only once it is killed and reaped, which under load takes as
+// long as a git call does: so the bound is about 2.5 times the worst git call
+// measured (gitRunWorst), not the persistent-wifi service's 100ms, whose
+// loops run no child process. Every stop records its own `loops_us`, so the
+// bound is re-sized from real stops.
+const loopsGrace = 300 * time.Millisecond
+
 // resourcesService names this command to the auxiliary services' shared steps
 // (internal/servicemain).
 var resourcesService = servicemain.Service{Program: "agent-repl-resources", Op: "daemon.resources.service", HolderSocket: holderSocketName, Build: buildreport.ServiceResources, ProbeTimeout: servicemain.ProbeTimeout}
@@ -154,7 +169,7 @@ func run(o options) (err error) {
 
 	log.Info(op, "the Resource Manager is serving", dlog.Context{"state_dir": o.layout.Dir()})
 	return resourcesService.Serve(servicemain.Run{Server: built.server, Listener: ln, Signals: sigc, Loops: built.loops,
-		ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
+		ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: loopsGrace}, log)
 }
 
 // built is everything the service runs.
