@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 
+	conversationv1 "agentrepl/proto/conversation/v1"
+
 	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -1165,7 +1167,7 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 // holds the delivery lock and has already reset the stage.
 func (q *queue) deferReplacementLocked(d *delivery, pending *pendingBounce, edge bool, runErr error, log dlog.Logger) {
 	ws := d.ws
-	current, _ := q.deps.Watcher(ws)
+	current, served := q.deps.Watcher(ws)
 	q.mu.Lock()
 	pending.waitsOn = current
 	// THE SHIM THAT REFUSED SERVES THE WORKSPACE: a rerun waits in line again.
@@ -1174,19 +1176,40 @@ func (q *queue) deferReplacementLocked(d *delivery, pending *pendingBounce, edge
 	quiet := pending.quietMove()
 	overtook := quiet && pending.overtake()
 	q.mu.Unlock()
-	// THE DAEMON'S OWN READING BESIDE THE SHIM'S REFUSAL: a refusal the
-	// watcher reads as free is the two ledgers disagreeing, and this record is
-	// where that shows.
+	// THE DAEMON'S OWN READING BESIDE THE SHIM'S REFUSAL, read before the
+	// refusal is handed over: a refusal the watcher reads as free is the two
+	// ledgers disagreeing, and this record is where that shows.
 	turn, detached, free := q.inFlight(ws)
+	fields := dlog.Context{
+		"reason": reason, "cause": runErr.Error(), "edge_while_running": edge,
+		"watcher_turn_in_flight": turn, "watcher_detached_work": detached, "watcher_free": free,
+		"state": "draining", "before": true, "after": false,
+	}
+	// THE SHIM'S REFUSAL BECOMES THE WATCHER'S FACT before anything below
+	// re-judges freeness: the shim just contradicted the watcher's reading, so
+	// neither the swallowed edge re-judged here nor any later edge may take the
+	// bounce on that reading until the shim states a change. Regression,
+	// 2026-12-01 (cee-triage-skill): a refusal over a turn the watcher had
+	// closed was re-taken every ~170ms, spawning and killing ~900 shims.
+	var refusal standDownLiveRefusal
+	if errors.As(runErr, &refusal) {
+		live := refusal.RefusedLive()
+		fields["shim_turn_in_flight"] = live.GetTurnInFlight().GetValue()
+		fields["shim_live_work"] = len(live.GetLiveWork())
+		fields["shim_vendor_busy"] = live.GetVendorActivity() != nil && live.GetVendorActivity().GetIdle() == nil
+		if served {
+			current.OnStandDownRefusedLive(live)
+		} else {
+			log.Error(opBounce, "the shim refused a stand-down as live but the workspace has no watcher to hold its statement", dlog.Context{
+				"invariant_violation": "live_refusal_without_watcher", "reason": reason, "cause": runErr.Error(),
+			})
+		}
+	}
 	message := logsite.Msg("the shim refused to stand down over live work; the bounce is re-registered behind that work and dispatch resumes on the shim that keeps serving")
 	if errors.Is(runErr, bounce.ErrDeferredBehindLease) {
 		message = logsite.Msg("another holder's lease holds the workspace; the bounce is re-registered behind it and dispatch resumes on the shim that keeps serving")
 	}
-	log.Log(dlog.LevelInfo, opBounce, message, dlog.Context{
-		"reason": reason, "cause": runErr.Error(), "edge_while_running": edge,
-		"watcher_turn_in_flight": turn, "watcher_detached_work": detached, "watcher_free": free,
-		"state": "draining", "before": true, "after": false,
-	})
+	log.Log(dlog.LevelInfo, opBounce, message, fields)
 	switch {
 	case quiet:
 		log.Info(opBounce, "a dispatch-quiet move stands behind the deferred replacement; moving the workspace now and carrying the replacement with it", dlog.Context{
@@ -1199,6 +1222,15 @@ func (q *queue) deferReplacementLocked(d *delivery, pending *pendingBounce, edge
 	default:
 		q.resumeDispatchLocked(context.Background(), d, log)
 	}
+}
+
+// standDownLiveRefusal is a run error carrying the shim's own statement of
+// what is live in it, from its refusal of an unforced stand-down
+// (rollout.StandDownLiveError), matched structurally as the queue matches
+// every refusal it reads.
+type standDownLiveRefusal interface {
+	error
+	RefusedLive() *conversationv1.SessionLive
 }
 
 // errMoveNeverSealed is what a replacement's requester is told when the
@@ -1363,6 +1395,12 @@ func (q *queue) inFlight(ws ids.WorkspaceID) (turn bool, detached int, free bool
 			return false, 0, true
 		}
 		if watcher.TurnInFlight() != nil {
+			turn = true
+		}
+		// THE SHIM'S OWN STATEMENT NAMES A TURN the watcher may not hold: the
+		// shim refused a stand-down over it, and it is in flight until the shim
+		// states its end (sessionwatcher shimlive.go).
+		if stated, ok := watcher.ShimLive(); ok && stated.Turn != nil {
 			turn = true
 		}
 		live := watcher.LiveWork()

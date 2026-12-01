@@ -964,6 +964,51 @@ type fakeWatcher struct {
 	// retire it on a refused open, as the real watcher does (OnTurnOpening,
 	// OnTurnOpenFailed).
 	standOnOpening bool
+	// refusedLive is every stand-down refusal the queue handed the watcher
+	// (OnStandDownRefusedLive).
+	refusedLive []*conversationv1.SessionLive
+	// shimLive is the shim's standing statement of live work, which Free
+	// honors as the real watcher does; clearShimLive drops it.
+	shimLive *sessionwatcher.ShimLive
+}
+
+// OnStandDownRefusedLive records the refusal and holds the statement, as the
+// real watcher does.
+func (w *fakeWatcher) OnStandDownRefusedLive(live *conversationv1.SessionLive) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.refusedLive = append(w.refusedLive, live)
+	stated := sessionwatcher.ShimLive{LiveWork: len(live.GetLiveWork())}
+	if value := live.GetTurnInFlight().GetValue(); value != "" {
+		turn := ids.TurnID(value)
+		stated.Turn = &turn
+	}
+	w.shimLive = &stated
+}
+
+// ShimLive answers the standing statement.
+func (w *fakeWatcher) ShimLive() (sessionwatcher.ShimLive, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.shimLive == nil {
+		return sessionwatcher.ShimLive{}, false
+	}
+	return *w.shimLive, true
+}
+
+// clearShimLive drops the standing statement, as the shim's own statement of
+// a change does in the real watcher.
+func (w *fakeWatcher) clearShimLive() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.shimLive = nil
+}
+
+// refusals answers every refusal handed over so far.
+func (w *fakeWatcher) refusals() []*conversationv1.SessionLive {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]*conversationv1.SessionLive(nil), w.refusedLive...)
 }
 
 // SessionFactsIn answers whether the facts are in, as the real watcher does.
@@ -1008,11 +1053,12 @@ func (w *fakeWatcher) takeFacts(running *ids.TurnID) {
 	close(w.factsIn)
 }
 
-// Free answers the real watcher's judgement: facts in, no turn, no live work.
+// Free answers the real watcher's judgement: facts in, no turn, no live work,
+// and no standing statement of the shim's.
 func (w *fakeWatcher) Free() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return !w.factsPending && w.inFlight == nil && len(w.live.Agents)+len(w.live.Shells)+len(w.live.Monitors) == 0
+	return !w.factsPending && w.inFlight == nil && len(w.live.Agents)+len(w.live.Shells)+len(w.live.Monitors) == 0 && w.shimLive == nil
 }
 
 // RetryOwed answers the fixture's retry statement.

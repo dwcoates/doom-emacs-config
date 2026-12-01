@@ -1917,6 +1917,200 @@ func TestADeferralRecordsTheWatchersOwnReadingBesideTheRefusal(t *testing.T) {
 	}
 }
 
+// liveStatementRun is a replacement run's live refusal carrying the shim's
+// statement, as rollout.StandDownLiveError carries it: a deferral
+// (errDeferredRun) the queue matches structurally.
+type liveStatementRun struct{ live *conversationv1.SessionLive }
+
+func (e liveStatementRun) Error() string {
+	return "rollout: relaunch: stand down: " + errDeferredRun.Error()
+}
+func (e liveStatementRun) Unwrap() error                            { return errDeferredRun }
+func (e liveStatementRun) RefusedLive() *conversationv1.SessionLive { return e.live }
+
+// refusedOverTurn is the 2026-12-01 refusal: the shim names a turn in flight
+// the watcher no longer holds.
+func refusedOverTurn(turn string) liveStatementRun {
+	return liveStatementRun{live: &conversationv1.SessionLive{TurnInFlight: &conversationv1.TurnId{Value: turn}}}
+}
+
+// refuseFreeReplacement starts a stale-build replacement on a workspace the
+// watcher reads free and finishes its run with REFUSAL. A spare refusal is
+// queued, so a wrong rerun is refused again rather than hanging the test.
+func refuseFreeReplacement(t *testing.T, h *harness, g *gate, refusal error) {
+	t.Helper()
+	g.release = make(chan error, 2)
+	startFreeReplacement(t, h, g)
+	g.finish(h, refusal)
+	g.release <- refusal
+}
+
+// takeSpare takes back the spare refusal refuseFreeReplacement queued, failing
+// the test when a rerun already spent it.
+func takeSpare(t *testing.T, g *gate) {
+	t.Helper()
+	select {
+	case <-g.release:
+	default:
+		t.Fatalf("the spare refusal was spent: the replacement ran again before the shim stated a change")
+	}
+}
+
+// A SHIM'S LIVE REFUSAL HOLDS THE BOUNCE UNTIL THE SHIM STATES A CHANGE.
+// Regression, 2026-12-01 (cee-triage-skill): the shim refused over a turn the
+// watcher had closed, and every later edge -- the cold park's lease change,
+// the killed replacement's departure -- read the watcher free and took the
+// bounce again, about every 170ms for over ten minutes.
+func TestAReplacementRefusedAsLiveIsNotRetakenOnTheWatchersReading(t *testing.T) {
+	tests := []struct {
+		name string
+		edge func(h *harness)
+	}{
+		{name: "a lease change after the run", edge: func(h *harness) { h.q.OnLeaseChanged(theWorkspace) }},
+		{name: "a freeness edge", edge: func(h *harness) { h.q.OnFree(theWorkspace) }},
+		{name: "a departure of a shim the bounce does not wait on", edge: func(h *harness) {
+			depart(h, &fakeWatcher{}, sessionwatcher.Departure{Cause: sessionwatcher.DepartureLinkDead})
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			g := newGate()
+			refuseFreeReplacement(t, h, g, refusedOverTurn("6cd940bda1eb40af"))
+
+			// Act
+			tc.edge(h)
+			h.q.bouncing.Wait()
+
+			// Assert
+			if got := g.runs.Load(); got != 1 {
+				t.Fatalf("the replacement ran %d times, want once: the shim still states its turn", got)
+			}
+			if stage := registeredReplacement(h); stage == nil || stage.started {
+				t.Fatalf("replacement = %+v, want it registered, unstarted", stage)
+			}
+		})
+	}
+}
+
+func TestALiveRefusalIsHandedToTheWatcher(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	refusal := refusedOverTurn("6cd940bda1eb40af")
+
+	// Act
+	refuseFreeReplacement(t, h, g, refusal)
+
+	// Assert
+	if got := h.watcher.refusals(); len(got) != 1 || got[0] != refusal.live {
+		t.Fatalf("refusals handed over = %v, want the shim's statement once", got)
+	}
+}
+
+func TestARefusalWithNoStatementHandsTheWatcherNothing(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+
+	// Act
+	refuseFreeReplacement(t, h, g, errDeferredRun)
+
+	// Assert
+	if got := h.watcher.refusals(); len(got) != 0 {
+		t.Fatalf("refusals handed over = %v, want none", got)
+	}
+}
+
+func TestARegisteredBounceWaitingOnTheShimsStatedTurnRecordsIt(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	refuseFreeReplacement(t, h, g, refusedOverTurn("6cd940bda1eb40af"))
+
+	// Act
+	h.q.OnFree(theWorkspace)
+
+	// Assert
+	r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{
+		Operation: opBounce, Message: "a registered bounce is still waiting on the workspace's work",
+	})
+	if !ok || r.Context["turn_in_flight"] != true {
+		t.Fatalf("record = %+v (found %v), want the wait recorded with the shim's turn in flight", r.Context, ok)
+	}
+}
+
+func TestADeferralRecordsTheShimsStatementBesideTheWatchersReading(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+
+	// Act
+	refuseFreeReplacement(t, h, g, refusedOverTurn("6cd940bda1eb40af"))
+
+	// Assert
+	r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{
+		Operation: opBounce,
+		Message:   "the shim refused to stand down over live work; the bounce is re-registered behind that work and dispatch resumes on the shim that keeps serving",
+	})
+	if !ok || r.Context["watcher_free"] != true || r.Context["shim_turn_in_flight"] != "6cd940bda1eb40af" {
+		t.Fatalf("context = %+v (found %v), want the watcher's free reading beside the shim's turn", r.Context, ok)
+	}
+}
+
+func TestAReplacementRefusedAsLiveRunsOnceTheShimStatesTheChange(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	refuseFreeReplacement(t, h, g, refusedOverTurn("6cd940bda1eb40af"))
+	takeSpare(t, g)
+
+	// Act: the shim states the turn's end, which clears its statement and
+	// raises the watcher's freeness edge.
+	h.watcher.clearShimLive()
+	h.q.OnFree(theWorkspace)
+
+	// Assert
+	g.awaitStart(t)
+	g.finish(h, nil)
+	if err := g.awaitDone(t); err != nil {
+		t.Fatalf("done = %v, want the rerun's clean finish", err)
+	}
+}
+
+// THE 2026-12-01 SPIN, END TO END: refusals in a row, each followed by the
+// lease edges that re-took the bounce, run the replacement exactly once per
+// change the shim states.
+func TestRepeatedLiveRefusalsRunOncePerShimStatedChange(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+	refusal := refusedOverTurn("6cd940bda1eb40af")
+	refuseFreeReplacement(t, h, g, refusal)
+	takeSpare(t, g)
+
+	for change := 1; change <= 3; change++ {
+		// Act: the cold park's lease edges, then the shim's stated change.
+		h.q.OnLeaseChanged(theWorkspace)
+		h.q.OnLeaseChanged(theWorkspace)
+		h.q.bouncing.Wait()
+		ranBeforeChange := g.runs.Load()
+		h.watcher.clearShimLive()
+		h.q.OnFree(theWorkspace)
+		g.awaitStart(t)
+		g.finish(h, refusal)
+
+		// Assert
+		if ranBeforeChange != int32(change) {
+			t.Fatalf("before change %d the replacement ran %d times, want %d: a lease edge took it", change, ranBeforeChange, change)
+		}
+		if got := g.runs.Load(); got != int32(change+1) {
+			t.Fatalf("after change %d the replacement ran %d times, want %d", change, got, change+1)
+		}
+	}
+}
+
 func TestADeferredReplacementWithADispatchQuietMoveBehindItIsCarriedAcross(t *testing.T) {
 	// Arrange: a transfer is asked while the replacement runs, and the vendor
 	// starts a turn of its own.

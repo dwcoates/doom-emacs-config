@@ -886,6 +886,13 @@ type Watcher interface {
 	// they leave no turn in flight, no live work and no vendor activity. A pure attach whose
 	// facts have not arrived is NOT free, whatever TurnInFlight answers.
 	Free() bool
+	// OnStandDownRefusedLive takes the shim's refusal of an unforced
+	// stand-down as live as a fact that holds the workspace busy until the
+	// shim states a change (sessionwatcher.Watcher.OnStandDownRefusedLive).
+	OnStandDownRefusedLive(live *conversationv1.SessionLive)
+	// ShimLive reports the shim's standing statement of work live in it
+	// (sessionwatcher.Watcher.ShimLive).
+	ShimLive() (sessionwatcher.ShimLive, bool)
 	// SessionFactsIn reports, without waiting, whether the session facts are
 	// in. Before they are, TurnInFlight's nil does NOT mean no turn runs: an
 	// adopted shim's turn is not yet known.
