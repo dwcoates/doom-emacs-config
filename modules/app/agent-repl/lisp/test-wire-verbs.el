@@ -2220,7 +2220,7 @@ refuse only an agent\='s prompt and so never answer the editor\='s."
                    "fanOutRefused" "feedNotInWorkspace" "feedUndecodable" "merging"
                    "modelNotInCatalog" "modelRefused" "noSession"
                    "notYetAdopted" "slashCommandFromAgent" "threadAwaitingFirstAnswer" "transferringAway"
-                   "unknownSender" "unknownWorkspace" "workspaceRefMismatch"))))
+                   "unknownSender" "unknownWorkspace" "updateResponseRefused" "workspaceRefMismatch"))))
 
 (ert-deftest agent-repl-test-wire-verbs-shutdown-action-arms-pinned ()
   "UpdateShutdownScheduleRequest's action oneof has exactly the three arms
