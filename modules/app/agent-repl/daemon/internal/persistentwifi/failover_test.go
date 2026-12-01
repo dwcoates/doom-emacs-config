@@ -21,7 +21,7 @@ func lostClosed(t *testing.T) *harness {
 	h := newHarness(t).standing(pmsetOn, summary(false, "")).withLid(lidClosed)
 	h.c.quiet = true
 	// The hotspot is out of reach unless a test says otherwise.
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	return h
 }
 
@@ -228,7 +228,7 @@ func TestTheHotspotIsJoinedWhenTheReadBeforeTheJoinStillFindsWifiLost(t *testing
 func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 	// Arrange: nothing ever joins.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.sight(inSight(""))
 
 	// Act: the loss, then attempts over ten minutes.
@@ -250,7 +250,7 @@ func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 func TestTheLidOpeningStandsTheFailoverDown(t *testing.T) {
 	// Arrange: one failed attempt with the lid closed.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.tickAt(0)
 
 	// Act: the lid opens, Wi-Fi still lost.
@@ -270,7 +270,7 @@ func TestTheLidOpeningStandsTheFailoverDown(t *testing.T) {
 func TestAFailedAttemptIsRetriedOnTheScheduleAndRecordedOnceAsTransient(t *testing.T) {
 	// Arrange.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.tickAt(0)
 
 	// Act: a beat before the retry is due, then the beat it falls due.
@@ -283,7 +283,7 @@ func TestAFailedAttemptIsRetriedOnTheScheduleAndRecordedOnceAsTransient(t *testi
 		t.Fatalf("joins = %d before the retry and %d after, want 1 and 2", before, h.r.count(argJoin))
 	}
 	infos := h.failoverRecords("info", "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule")
-	if len(infos) != 1 || infos[0]["cause"] != outOfSightDetail || infos[0][dlog.TransientKey] != true {
+	if len(infos) != 1 || infos[0]["cause"] != unjoinedDetail || infos[0][dlog.TransientKey] != true {
 		t.Fatalf("records = %+v, want one transient INFO for the standing cause", infos)
 	}
 	if warns := h.failoverRecords("warn", "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule"); len(warns) != 0 {
@@ -535,7 +535,7 @@ func TestTickRecordsALossOncePerLoss(t *testing.T) {
 func TestAFailoverJoinRunsWithTheControllerLockFree(t *testing.T) {
 	// Arrange: the hotspot join looks at the lock as it runs.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.sight(inSight(""))
 	held := false
 	h.r.whileRunning(argJoin, func(context.Context) {
@@ -667,7 +667,7 @@ func TestAnAbandonedHelperThatCouldNotBeStoppedIsRecordedAtError(t *testing.T) {
 func TestEachFailoverAttemptRecordsItsStart(t *testing.T) {
 	// Arrange
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 
 	// Act
 	h.tickAt(0)
@@ -806,7 +806,7 @@ func TestEachAttemptsSurveyRecordsBluetooth(t *testing.T) {
 func TestEveryHotspotJoinRecordsItsExactOutcome(t *testing.T) {
 	// Arrange: the hotspot will not join on the first attempt, then joins.
 	h := lostClosed(t)
-	h.r.on(argJoin, hotspotOutOfSight, hotspotJoins)
+	h.r.on(argJoin, hotspotUnjoined, hotspotJoins)
 	h.r.on(argSummary, answer{out: summary(false, "")}, answer{out: summary(false, "")},
 		answer{out: summary(false, "")}, answer{out: summary(false, "")}, answer{out: summary(true, hotspot)})
 
@@ -819,7 +819,7 @@ func TestEveryHotspotJoinRecordsItsExactOutcome(t *testing.T) {
 	if len(tries) != 2 {
 		t.Fatalf("hotspot join records = %+v, want one per attempt", tries)
 	}
-	if tries[0]["outcome"] != "failed" || tries[0]["joined"] != false || tries[0]["error"] != outOfSightDetail ||
+	if tries[0]["outcome"] != "failed" || tries[0]["joined"] != false || tries[0]["error"] != unjoinedDetail ||
 		tries[0]["network"] != hotspot || tries[0]["attempt"] != 1 || tries[0]["took_bound"] != false {
 		t.Fatalf("failed join record = %+v, want the failure and its detail", tries[0])
 	}
@@ -874,9 +874,9 @@ func TestHotspotJoinRecord(t *testing.T) {
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": true,
 				"attempt": 2, "hotspot": hotspot, "outcome": "joined", "stage": "joined", "enable_ms": int64(1300)}},
 		{name: "a failed join names the network and its error",
-			step: hotspotStep{outcome: hotspotFailed(hotspot, outOfSightDetail)},
+			step: hotspotStep{outcome: hotspotFailed(hotspot, unjoinedDetail)},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": false,
-				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": outOfSightDetail}},
+				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": unjoinedDetail}},
 		{name: "a join its bound cut says so",
 			step: hotspotStep{outcome: hotspotFailed(hotspot, "cut"), cut: true},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": true, "joined": false,

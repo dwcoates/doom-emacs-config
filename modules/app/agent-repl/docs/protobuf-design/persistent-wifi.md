@@ -555,3 +555,27 @@ quiet state, not the switch.
     are removed, with wifi-util's tool path where nothing else reads it.
   - A topbar Wi-Fi chip now reads not joined while a link has no address,
     which is a visible change the owner was told of.
+
+### 17. macOS joins the hotspot; a join is a join with an address (2026-12-01, no wire change)
+
+- WHAT: the Wi-Fi helper's hotspot verb still asks the phone through
+  sharingd to start its hotspot, but no longer joins it with CoreWLAN's
+  `associate(to:password:)`: it waits for macOS's own join, heard through
+  CoreWLAN's network-change event, bounded at 5s (2.5 times the 2.0s macOS
+  took, 2026-11-26 14:20:42.8-44.8). Its stages `not_visible` and
+  `join_failed` become `not_joined`. The daemon then waits for the hotspot's
+  address, bounded at 6s (2.6 times the 2.3s DHCP bind measured 2026-12-01),
+  and only an address makes the join's outcome `joined`. Abandoning a helper
+  launch (the lid opening, a bound) kills that launch's helper.
+- WHY (owner rulings, 2026-12-01): the helper's own associate wrote the
+  saved `Dodge’s iPhone` profile that macOS's auto-join and manual joins
+  use, and from 2026-11-26 every join of the hotspot, the daemon's, macOS's
+  and the owner's own, got no address. Whether that profile caused it is not
+  proven; the owner chose that agent-repl never write it. The failover also
+  recorded each of those joins as joined.
+- Consequences:
+  - The hotspot's password is no longer read from sharingd's answer at all.
+  - The join's record says whether macOS joined (`macos_joined`) and, once
+    it did, whether the address came, the address and its time.
+  - A hotspot that connects and gives no address is a failed join, retried on
+    the failover's schedule.

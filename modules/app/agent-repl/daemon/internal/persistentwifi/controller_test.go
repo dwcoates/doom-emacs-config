@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
@@ -97,7 +98,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	h.r.on(argBluetooth, answer{out: bluetoothOn})
 	// The hotspot is out of reach, and every scan sees nothing with the
 	// machine on no hotspot, unless a test says otherwise.
-	h.r.on(argJoin, hotspotOutOfSight)
+	h.r.on(argJoin, hotspotUnjoined)
 	h.sight(inSight(""))
 	return h
 }
@@ -711,8 +712,9 @@ const (
 )
 
 func TestJoinHotspotHandsTheHelperTheConfiguredSpellingAndKeepsTheNetworkItJoined(t *testing.T) {
-	// Arrange: configured straight; the helper joins the phone's curly network.
-	h := newHarnessFor(t, straightHotspot)
+	// Arrange: configured straight; macOS joins the phone's curly network,
+	// which gives an address.
+	h := newHarnessFor(t, straightHotspot).standing(pmsetOn, summary(true, curlyHotspot))
 	h.r.on("/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name "+straightHotspot+" --out OUT",
 		hotspotSays("joined", curlyHotspot, ""))
 
@@ -722,6 +724,72 @@ func TestJoinHotspotHandsTheHelperTheConfiguredSpellingAndKeepsTheNetworkItJoine
 	// Assert: the helper matches the spelling; the outcome names what it joined.
 	if step.outcome.arm != hotspotJoinedArm || step.outcome.network != curlyHotspot {
 		t.Fatalf("outcome = %+v, want joined to the phone's %q", step.outcome, curlyHotspot)
+	}
+}
+
+func TestAJoinedHotspotThatGivesAnAddressIsJoined(t *testing.T) {
+	cases := []struct {
+		name string
+		// addresses answer each address read in turn.
+		addresses []answer
+	}{
+		{name: "an address already held at the first read", addresses: []answer{{out: heldAddress + "\n"}}},
+		{name: "an address that comes at a network change", addresses: []answer{{code: 1}, {out: heldAddress + "\n"}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: each address read with none reports a network change, as
+			// the DHCP lease landing would.
+			h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+			h.r.on(argJoin, hotspotJoins)
+			h.r.on(argAddress, tc.addresses...)
+			h.r.whileRunning(argAddress, func(context.Context) { h.network.fire() })
+
+			// Act.
+			step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+			// Assert.
+			if step.outcome.arm != hotspotJoinedArm || step.steps["address_came"] != true || step.steps["address"] != heldAddress {
+				t.Fatalf("joinHotspot = %+v, want joined with the address that came", step)
+			}
+			if n := h.r.count(argAddress); n != len(tc.addresses) {
+				t.Fatalf("address reads = %d, want one per network change until it came (%d)", n, len(tc.addresses))
+			}
+		})
+	}
+}
+
+func TestAJoinedHotspotThatGivesNoAddressIsAFailedJoinNamingTheBound(t *testing.T) {
+	// Arrange: macOS joins the hotspot, which gives only a self-assigned address.
+	h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+	h.c.hotspotAddressBound = 10 * time.Millisecond
+	h.r.on(argJoin, hotspotJoins)
+	h.r.on(argAddress, answer{out: "169.254.65.28\n"})
+
+	// Act.
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+	// Assert.
+	want := "macOS joined " + hotspot + ", but it gave the Mac no address within 10ms (measured 2.3s)"
+	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != want || step.steps["address_came"] != false ||
+		step.steps["address"] != "169.254.65.28" {
+		t.Fatalf("joinHotspot = %+v, want failed with %q and the self-assigned address recorded", step, want)
+	}
+}
+
+func TestAJoinedHotspotWhoseLinkCannotBeReadIsAFailedJoin(t *testing.T) {
+	// Arrange.
+	h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+	h.r.on(argJoin, hotspotJoins)
+	h.r.on(argAddress, answer{code: 2})
+
+	// Act.
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+	// Assert.
+	want := "macOS joined the hotspot, but the link could not be read: /t/ipconfig getifaddr en0 exited 2: "
+	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != want {
+		t.Fatalf("joinHotspot = %+v, want failed with %q", step, want)
 	}
 }
 

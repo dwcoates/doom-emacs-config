@@ -279,16 +279,17 @@ func hotspotSays(stage, network, detail string) answer {
 	return answer{file: string(raw)}
 }
 
-// hotspotJoins and hotspotOutOfSight are the helper's two usual hotspot
-// answers: the join took, or the phone started its hotspot out of range.
+// hotspotJoins and hotspotUnjoined are the helper's two usual hotspot
+// answers: macOS joined the hotspot, or the phone started its hotspot and
+// macOS did not join it.
 var (
-	hotspotJoins      = hotspotSays("joined", hotspot, "")
-	hotspotOutOfSight = hotspotSays("not_visible", hotspot, "no network named "+hotspot+" is in range")
+	hotspotJoins    = hotspotSays("joined", hotspot, "")
+	hotspotUnjoined = hotspotSays("not_joined", hotspot, "macOS did not join "+hotspot+" within 5.0s of the phone starting its hotspot")
 )
 
-// outOfSightDetail is the hotspot step's detail for hotspotOutOfSight.
-const outOfSightDetail = "the hotspot join stopped at not_visible: the phone started its hotspot, but " + hotspot +
-	" was not in range: no network named " + hotspot + " is in range"
+// unjoinedDetail is the hotspot step's detail for hotspotUnjoined.
+const unjoinedDetail = "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join " + hotspot +
+	": macOS did not join " + hotspot + " within 5.0s of the phone starting its hotspot"
 
 // argPower is one `sudo -n pmset -a <setting> <value>` call.
 func argPower(setting, value string) string {

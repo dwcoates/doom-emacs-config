@@ -34,16 +34,28 @@ func errNoHotspot() error {
 	return usersetup.Errorf("persistentwifi: no hotspot is configured; set %s to the phone hotspot's name", EnvHotspot)
 }
 
-// hotspotJoinBound bounds one hotspot join (Host.JoinHotspot). Measured
-// 2026-11-26 13:07:49-13:08:03 on this host, lid closed: the helper's ask of
-// the phone, its scan for the hotspot and its join took 14s together; the
-// bound is three times that. The helper bounds each of its steps inside it
-// (wifi-helper/hotspot.swift's HotspotBounds).
-const hotspotJoinBound = 42 * time.Second
+// hotspotJoinBound bounds one hotspot join (Host.JoinHotspot): the helper's
+// browse for the phone, its ask that the phone start its hotspot, and its
+// wait for macOS's join. Measured on this host: the browse 3.0s at worst
+// (2026-11-26 13:01:03-13:01:06), the ask 1.6s at worst (2026-11-26
+// 13:04-13:07, lid closed), macOS's join 2.0s (2026-11-26 14:20:42.8-44.8),
+// 6.6s together; the bound is 2.6 times that, above the 15s the helper's own
+// step bounds sum to (wifi-helper/hotspot.swift's HotspotBounds).
+const hotspotJoinBound = 17 * time.Second
 
 // hotspotJoinMeasured is the join's measured healthy time hotspotJoinBound is
 // sized from.
-const hotspotJoinMeasured = "14s"
+const hotspotJoinMeasured = "6.6s"
+
+// hotspotAddressBound bounds the wait, once macOS joined the hotspot, for the
+// address the hotspot gives the Mac. Measured 2026-12-01 on this host from
+// configd's "link ACTIVE" to "DHCP en0: BOUND": 1.06s and 2.3s; the bound is
+// 2.6 times the worst. macOS's own DHCP gives up at about 68s.
+const hotspotAddressBound = 6 * time.Second
+
+// hotspotAddressMeasured is the address's measured healthy time
+// hotspotAddressBound is sized from.
+const hotspotAddressMeasured = "2.3s"
 
 // hotspotOutcome is how one failover hotspot join ended. THE ARM IS THE
 // OUTCOME; network and detail are set only by the arms that name them.
@@ -108,10 +120,43 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotSte
 		case err != nil:
 			step.outcome = hotspotFailed(join.network, err.Error())
 		default:
-			step.outcome = hotspotOutcome{arm: hotspotJoinedArm, network: join.network}
+			step.outcome = c.awaitHotspotAddress(ctx, join.network, step.steps)
 		}
 	}
 	return step
+}
+
+// awaitHotspotAddress waits, bounded by hotspotAddressBound, for the hotspot
+// macOS joined (NETWORK) to give the Mac an address: the standing read as
+// joined (probe). A JOIN IS ONLY A JOIN WITH AN ADDRESS (2026-12-01: the
+// phone's hotspot took every association and answered no DHCP, and the
+// failover recorded each as joined). Each read follows taking the network's
+// change signal, so an address that comes between the two wakes the wait.
+// STEPS gains whether the address came, the address, and how long it took.
+func (c *Controller) awaitHotspotAddress(ctx context.Context, network string, steps dlog.Context) hotspotOutcome {
+	bounded, cancel := context.WithTimeout(ctx, c.hotspotAddressBound)
+	defer cancel()
+	start := c.clock.Now()
+	for {
+		changed := c.network()
+		rd := c.host.Read(bounded)
+		steps["address"] = rd.address
+		switch {
+		case rd.wifiErr != nil:
+			steps["address_came"] = false
+			return hotspotFailed(network, "macOS joined the hotspot, but the link could not be read: "+rd.wifiErr.Error())
+		case rd.state.GetJoined() != nil:
+			steps["address_came"], steps["address_ms"] = true, c.clock.Now().Sub(start).Milliseconds()
+			return hotspotOutcome{arm: hotspotJoinedArm, network: network}
+		}
+		select {
+		case <-changed:
+		case <-bounded.Done():
+			steps["address_came"] = false
+			return hotspotFailed(network, fmt.Sprintf("macOS joined %s, but it gave the Mac no address within %s (measured %s)",
+				network, c.hotspotAddressBound, hotspotAddressMeasured))
+		}
+	}
 }
 
 // apostrophes folds the apostrophe spellings a network name takes -- the ASCII
