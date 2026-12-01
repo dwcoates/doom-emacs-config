@@ -71,6 +71,16 @@ message SessionStarted {
   // the user. EMPTY when nothing is asked. An ask a keep-alive raised on the
   // main agent is never listed, as its turn is never served.
   repeated SessionOpenAsk open_asks = 11;
+  // Every item of the main agent's turn in flight that has surfaced and not
+  // landed (a tool call still running, a response still streaming), each as
+  // the frame that surfaced it, in the order they surfaced. A daemon that
+  // attaches mid-call was not there for the call's start, and no watch
+  // replays it, so without this it reads the running turn as waiting on the
+  // vendor while a tool runs (2026-12-01: a handover's successor drew
+  // `waiting` over a nineteen-minute Bash call). EMPTY whenever
+  // turn_in_flight is unset, and from a shim that predates the field. A
+  // subagent's items are never listed: they run inside its own feed item.
+  repeated SessionOpenActivity open_activity = 14;
   // Whether the vendor process is doing anything at the opening, as the level
   // SessionUpdate.vendor_activity carries afterwards (see
   // SessionVendorActivity). A daemon that attaches to a running shim learns
@@ -93,6 +103,18 @@ message SessionStarted {
   // The session contract this shim speaks. UNSPECIFIED means it predates the
   // stamp. See SessionContract.
   SessionContract contract = 10;
+}
+
+// One item of the main agent's turn in flight that has surfaced and not
+// landed: the frame that surfaced it, and when it did.
+message SessionOpenActivity {
+  // The frame that surfaced the item, exactly as the main agent's stream
+  // carried it: its `start` arm, or its first frame for an item whose first
+  // frame is already a running one.
+  AgentActivity activity = 1;
+  // When the shim saw the item surface, in milliseconds since the Unix
+  // epoch: the moment the vendor was last heard from about it.
+  int64 surfaced_at_ms = 2;
 }
 
 // One ask blocking the vendor: whose it is, and the ask as its stream
