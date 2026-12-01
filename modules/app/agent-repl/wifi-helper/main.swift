@@ -154,7 +154,7 @@ final class Listener: NSObject, CLLocationManagerDelegate {
                 // THE JOIN RUNS OFF THE MAIN THREAD, so its waits never hold
                 // the run loop a callback it waits on may be delivered to.
                 DispatchQueue.global().async {
-                    write(hotspot(verb: verb, name: name, authorization: authorization), to: out)
+                    write(hotspot(verb: self.verb, name: name, authorization: authorization), to: self.out)
                     exit(0)
                 }
                 return
