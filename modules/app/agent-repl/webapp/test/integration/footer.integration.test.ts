@@ -699,38 +699,19 @@ describe("the tokens cell", () => {
     expect(harness.text(".footer-tokens")).toContain("77.7k");
   });
 
-  it("draws the alarm glyph when the alarm marker is present", async () => {
+  it("draws no alarm glyph when the alarm marker is present", async () => {
     // Arrange / Act
     await withFooter({ status: "idle", alarm: true });
-    // Assert
-    expect(harness.$(".footer-tokens [data-alarm]")).not.toBeNull();
-  });
-
-  it("draws no alarm glyph when the marker is absent", async () => {
-    // Arrange / Act
-    await withFooter({ status: "idle", alarm: false });
     // Assert
     expect(harness.$(".footer-tokens [data-alarm]")).toBeNull();
   });
 
-  it("draws the complete verdict badge", async () => {
+  it.each(FOOTER_TOKENS_VERDICTS)("draws no badge for the %s verdict", async (verdict) => {
     // Arrange / Act
-    await withFooter({ status: "idle", verdict: "complete" });
+    await withFooter({ status: "idle", verdict });
     // Assert
-    expect(harness.$('.footer-tokens [data-verdict="complete"]')).not.toBeNull();
+    expect(harness.$(".footer-tokens [data-verdict]")).toBeNull();
   });
-
-  // OWNER RULING, 2026-10-08: no red ✗ in the tokens cell; a failing verdict's
-  // evidence is the token panel's line alone.
-  it.each(FOOTER_TOKENS_VERDICTS.filter((v) => v !== "complete"))(
-    "draws no badge for the %s verdict",
-    async (verdict) => {
-      // Arrange / Act
-      await withFooter({ status: "idle", verdict });
-      // Assert
-      expect(harness.$(".footer-tokens [data-verdict]")).toBeNull();
-    },
-  );
 
   it("draws no verdict badge when none is served", async () => {
     // Arrange / Act

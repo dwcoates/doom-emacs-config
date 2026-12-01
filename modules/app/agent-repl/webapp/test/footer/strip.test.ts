@@ -482,32 +482,20 @@ describe("drawFooterTokensCell", () => {
     expect(row.querySelector(".footer-tokens-input")?.textContent).toBe("18.2k in");
   });
 
-  it("draws the alarm glyph only when the alarm tripped", () => {
+  it("draws no alarm glyph when the alarm tripped, only the figure", () => {
     const { row } = drawStrip({ tokens: { input: { text: "18.2k in" }, alarm: {} } });
-    expect(row.querySelector(".footer-tokens [data-alarm]")).not.toBeNull();
+    expect(row.querySelector(".footer-tokens")?.textContent).toBe("18.2k in");
   });
 
-  it("draws no alarm glyph when it did not", () => {
-    const { row } = drawStrip({ tokens: { input: { text: "18.2k in" } } });
-    expect(row.querySelector(".footer-tokens [data-alarm]")).toBeNull();
-  });
-
-  it("draws no verdict badge while the turn runs", () => {
-    const { row } = drawStrip({ tokens: { input: { text: "18.2k in" } } });
-    expect(row.querySelector("[data-verdict]")).toBeNull();
-  });
-
-  it("draws the complete verdict as ✓", () => {
+  it("draws no verdict glyph for the complete verdict, only the figure", () => {
     const { row } = drawStrip({
       tokens: { input: { text: "18.2k in" }, verdict: { verdict: { case: "complete", value: {} } } },
     });
-    const badge = row.querySelector("[data-verdict]");
-    expect(badge?.getAttribute("data-verdict")).toBe("complete");
-    expect(badge?.textContent).toBe("✓");
+    expect(row.querySelector(".footer-tokens")?.textContent).toBe("18.2k in");
   });
 
-  // OWNER RULING, 2026-10-08: no red ✗ in the tokens cell. A failing verdict's
-  // evidence is the token panel's line, never a glyph on the strip.
+  // OWNER RULING, 2026-10-08 and 2026-12-01: no glyph of any kind in the
+  // tokens cell. A verdict's evidence is the token panel's line alone.
   it.each(["incomplete", "invalid"])("draws the %s verdict as no glyph at all, only the figure", (arm) => {
     const { row } = drawStrip({
       tokens: { input: { text: "18.2k in" }, verdict: { verdict: { case: arm as never, value: {} } } },

@@ -572,12 +572,11 @@ export function drawFooterClock(u: FooterClock, deps: StripDeps): HTMLElement {
 }
 
 /**
- * The tokens cell: one figure and two glyphs, and the click that opens the
- * breakdown panel.
+ * The tokens cell: one figure, and the click that opens the breakdown panel.
  *
  * The figure is daemon-formatted and drawn verbatim — no arithmetic, no unit
- * rounding — and both glyphs are PRESENCE facts: the alarm's evidence and the
- * verdict's evidence are the panel's lines, never a second copy here.
+ * rounding. The cell draws no glyph beside it: the alarm's and the verdict's
+ * evidence are the panel's lines alone (owner request, 2026-12-01).
  */
 export function drawFooterTokensCell(u: FooterTokensCell, deps: StripDeps): HTMLElement {
   const path = "FooterTokensCell";
@@ -588,18 +587,7 @@ export function drawFooterTokensCell(u: FooterTokensCell, deps: StripDeps): HTML
   if (deps.selection === "tokens") cell.setAttribute("data-selected", "true");
   cell.appendChild(drawFooterTokensCellInput(requireMessage(u.input, `${path}.input`)));
 
-  if (u.alarm !== undefined) {
-    const alarm = document.createElement("span");
-    alarm.className = "footer-tokens-alarm";
-    alarm.setAttribute("data-alarm", "");
-    alarm.title = "this turn crossed the cost threshold";
-    alarm.textContent = "⚠";
-    cell.appendChild(alarm);
-  }
-  if (u.verdict !== undefined) {
-    const badge = drawFooterTokensCellVerdict(u.verdict, `${path}.verdict`);
-    if (badge !== null) cell.appendChild(badge);
-  }
+  if (u.verdict !== undefined) requireTokensCellVerdictArm(u.verdict, `${path}.verdict`);
   cell.addEventListener("click", (event: MouseEvent) => {
     event.preventDefault();
     deps.onSelect("tokens");
@@ -621,27 +609,18 @@ export function drawFooterTokensCellInput(u: FooterTokensCellInput): HTMLElement
 }
 
 /**
- * The accounting badge. THE ARM PICKS THE GLYPH, and only a reconciled turn has
- * one: the cell draws ✓ for `complete` and NOTHING for `incomplete` or
- * `invalid` (owner ruling, 2026-10-08: no red ✗ in the tokens cell). A failing
- * verdict's evidence is the token panel's verdict line, reached by clicking the
- * cell. Every arm is still read, so a malformed or unknown arm is refused here
- * whether or not it would draw.
+ * The accounting verdict draws NO glyph (owner rulings, 2026-10-08 and
+ * 2026-12-01): its evidence is the token panel's verdict line, reached by
+ * clicking the cell. Every arm is still read, so a malformed or unknown arm is
+ * refused here though none would draw.
  */
-export function drawFooterTokensCellVerdict(u: FooterTokensCellVerdict, path: string): HTMLElement | null {
+export function requireTokensCellVerdictArm(u: FooterTokensCellVerdict, path: string): void {
   const verdict = requireCase(u.verdict, `${path}.verdict`);
   switch (verdict.case) {
-    case "complete": {
-      const badge = document.createElement("span");
-      badge.className = `footer-tokens-verdict arm-${verdict.case}`;
-      badge.setAttribute("data-verdict", verdict.case);
-      badge.textContent = "✓";
-      badge.title = "every response's usage reconciled";
-      return badge;
-    }
+    case "complete":
     case "incomplete":
     case "invalid":
-      return null;
+      return;
     default: {
       const other: { case: string } = verdict;
       return unreachableArm(`${path}.verdict`, other.case);
