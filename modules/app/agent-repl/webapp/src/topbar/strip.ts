@@ -59,12 +59,18 @@ import { guardMalformed } from "../rpc/guard.js";
 import { toneClass, topbarTone } from "../vocab.js";
 import { drawNamePrefix } from "../name-prefix.js";
 import type { TopbarContext } from "./context.js";
+import { ANCHOR_ATTRIBUTE } from "./reveal.js";
 
 const log = createLogger("webapp.topbar.strip");
 
-/** Mark an element as a reveal's anchor, so the layer's outside-click spares it. */
+/**
+ * Mark an element as a reveal's anchor, so the layer's outside-click spares it.
+ * The name joins any the element already anchors rather than replacing them.
+ */
 export function asAnchor(element: HTMLElement, name: string): HTMLElement {
-  element.setAttribute("data-reveal-anchor", name);
+  const names = (element.getAttribute(ANCHOR_ATTRIBUTE) ?? "").split(" ").filter((n) => n !== "");
+  if (!names.includes(name)) names.push(name);
+  element.setAttribute(ANCHOR_ATTRIBUTE, names.join(" "));
   return element;
 }
 

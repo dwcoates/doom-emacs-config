@@ -3,6 +3,7 @@ import { overlayDismissal } from "../../src/overlay/dismiss.js";
 import { createControl } from "../../src/control.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountRevealLayer, type RevealGeometry } from "../../src/topbar/reveal.js";
+import { asAnchor } from "../../src/topbar/strip.js";
 import { FOCUS_LEFT_COMPOSER, pageFocusLeft } from "../../src/focus-left.js";
 import { boxRect } from "../dom-rect.js";
 import { cascadedValue, installStylesheet } from "../stylesheet.js";
@@ -309,5 +310,42 @@ describe("mountRevealLayer: stacking", () => {
     } finally {
       teardown();
     }
+  });
+});
+
+describe("mountRevealLayer: one element anchoring several reveals", () => {
+  it("opens each reveal an element anchors, the second anchoring not displacing the first", () => {
+    // Arrange: the summary was anchored for its hover popup and then for its
+    // child menu (strip.ts), and the second mark overwrote the first.
+    const summary = createControl();
+    host.append(summary);
+    asAnchor(summary, "description");
+    asAnchor(summary, "children");
+    const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
+
+    // Act
+    layer.open("description", "description", body("long summary"));
+    const description = layer.current();
+    layer.open("children", "children", body("children"));
+
+    // Assert
+    expect([description, layer.current()]).toEqual(["description", "children"]);
+    layer.dispose();
+  });
+});
+
+describe("asAnchor", () => {
+  it("joins a second name to the element's first rather than replacing it", () => {
+    const element = createControl();
+    asAnchor(element, "description");
+    asAnchor(element, "children");
+    expect(element.getAttribute("data-reveal-anchor")).toBe("description children");
+  });
+
+  it("names a reveal once however often it is marked", () => {
+    const element = createControl();
+    asAnchor(element, "session");
+    asAnchor(element, "session");
+    expect(element.getAttribute("data-reveal-anchor")).toBe("session");
   });
 });

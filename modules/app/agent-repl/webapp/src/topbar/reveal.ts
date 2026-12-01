@@ -43,7 +43,13 @@ const log = createLogger("webapp.topbar.reveal");
 /** What a reveal draws, built fresh from the current view each time. */
 export type RevealBody = () => HTMLElement;
 
-/** The attribute a reveal's anchor carries, so the layer can find it again. */
+/**
+ * The attribute a reveal's anchor carries, so the layer can find it again. Its
+ * value is a space-separated list of reveal names, because one element may
+ * anchor several reveals (the heading anchors its session line and the long
+ * summary's hover popup), and a single name would let the second mark erase
+ * the first.
+ */
 export const ANCHOR_ATTRIBUTE = "data-reveal-anchor";
 
 export interface RevealLayer {
@@ -111,7 +117,7 @@ export function mountRevealLayer(
   };
 
   const anchorFor = (anchorName: string): HTMLElement | null =>
-    host.querySelector<HTMLElement>(`[${ANCHOR_ATTRIBUTE}="${anchorName}"]`);
+    host.querySelector<HTMLElement>(`[${ANCHOR_ATTRIBUTE}~="${anchorName}"]`);
 
   /** Draw NAME's registered body under its anchor. */
   const render = (name: string): void => {
