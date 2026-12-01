@@ -2,6 +2,7 @@ package persistentwifi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -98,6 +99,7 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotSte
 		bounded, cancel := context.WithTimeout(ctx, c.hotspotJoinBound)
 		defer cancel()
 		join, err := c.host.JoinHotspot(bounded, before.device, c.cfg.Hotspot)
+		c.recordHelperNotStopped("hotspot", err)
 		step.steps, step.cut = join.steps, bounded.Err() != nil && ctx.Err() == nil
 		switch {
 		case step.cut:
@@ -123,6 +125,17 @@ var apostrophes = strings.NewReplacer("\u2019", "'", "\u2018", "'")
 // disagree about which network the hotspot is.
 func sameNetwork(a, b string) bool {
 	return a != "" && apostrophes.Replace(a) == apostrophes.Replace(b)
+}
+
+// recordHelperNotStopped records, at ERROR, a Wi-Fi helper launch (VERB)
+// whose wait ended and whose helper could not be stopped (errHelperNotStopped
+// in ERR), so it may still act on the network unasked. Every other error is
+// its caller's to record.
+func (c *Controller) recordHelperNotStopped(verb string, err error) {
+	if errors.Is(err, errHelperNotStopped) {
+		c.log.Error(opFailover, "an abandoned Wi-Fi helper could not be stopped; it may still act on the network",
+			dlog.Context{"verb": verb, "cause": err.Error()})
+	}
 }
 
 // withNote appends a note to a failure's detail, when there is one.

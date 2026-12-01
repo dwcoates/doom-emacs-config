@@ -2,7 +2,10 @@ package persistentwifi
 
 import (
 	"context"
+	"errors"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -146,6 +149,55 @@ func TestRunHelperDecodesAnyVerbsAnswer(t *testing.T) {
 			// Assert.
 			if err != nil || got.Value != 3 || waitLost != tc.wantWaitLost {
 				t.Fatalf("runHelper = (%+v, %q, %v), want the answer decoded and the wait %q", got, waitLost, err, tc.wantWaitLost)
+			}
+		})
+	}
+}
+
+// abandonedLaunch runs a hotspot join on a darwin host whose `open -W` wait
+// ends at once, its context already cancelled, with STOP as the pkill's
+// answer: the join's error and the pkill pattern it ran.
+func abandonedLaunch(t *testing.T, stop answer) (error, string) {
+	t.Helper()
+	dir := t.TempDir()
+	var pattern string
+	r := newFakeRunner(t).hangPrefix("/t/open -W").onPrefix(argStopHelper, func(argv []string) answer {
+		pattern = argv[len(argv)-1]
+		return stop
+	})
+	h := &darwinHost{runner: r, tools: tools, exists: func(string) bool { return true }, scanDir: dir}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := h.JoinHotspot(ctx, "en0", hotspot)
+	want := `^/t/AgentReplWifi\.app/Contents/MacOS/agent-repl-wifi hotspot .*--out ` +
+		regexp.QuoteMeta(filepath.Join(dir, "agent-repl-wifi-hotspot-"+strconv.Itoa(os.Getpid())+"-1.json")) + "$"
+	if pattern != want {
+		t.Fatalf("pkill pattern = %q, want the one launch's %q", pattern, want)
+	}
+	return err, pattern
+}
+
+func TestAnAbandonedHelperLaunchStopsItsHelper(t *testing.T) {
+	cases := []struct {
+		name        string
+		stop        answer
+		wantStopErr bool
+	}{
+		{name: "a helper still running is stopped", stop: answer{code: 0}},
+		{name: "a helper that already exited needs no stop", stop: answer{code: 1}},
+		{name: "a helper that could not be stopped says so", stop: answer{out: "pkill: denied\n", code: 2}, wantStopErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			err, _ := abandonedLaunch(t, tc.stop)
+
+			// Assert.
+			if err == nil || !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "the Wi-Fi helper's hotspot was abandoned before it answered") {
+				t.Fatalf("JoinHotspot error = %v, want the abandoned launch named", err)
+			}
+			if errors.Is(err, errHelperNotStopped) != tc.wantStopErr {
+				t.Fatalf("JoinHotspot error = %v, want errHelperNotStopped %v", err, tc.wantStopErr)
 			}
 		})
 	}

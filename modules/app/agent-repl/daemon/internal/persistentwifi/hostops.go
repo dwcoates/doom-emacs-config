@@ -66,6 +66,10 @@ var (
 	// errNoBluetoothReader is a host with no way to read Bluetooth's power;
 	// a failover attempt's record names it unreadable.
 	errNoBluetoothReader = errors.New("persistentwifi: this host has no way to read Bluetooth's power")
+	// errHelperNotStopped is a Wi-Fi helper launch whose wait ended and whose
+	// helper could not be stopped, so it may still act; the controller
+	// records it (recordHelperNotStopped).
+	errHelperNotStopped = errors.New("persistentwifi: the abandoned Wi-Fi helper could not be stopped")
 )
 
 // NewHost builds the Host cfg's platform drives, its tools run through runner.

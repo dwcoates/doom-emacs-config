@@ -606,6 +606,64 @@ func TestALidOpeningCancelsTheJoinInFlight(t *testing.T) {
 	}
 }
 
+func TestALidOpeningDuringAHotspotJoinStopsThatJoinsHelper(t *testing.T) {
+	// Arrange: the lid opens while the helper is joining the hotspot.
+	h := lostClosed(t)
+	h.sight(inSight(""))
+	h.r.on(argDisplayWake, answer{})
+	var stopped []string
+	h.r.onPrefix(argStopHelper, func(argv []string) answer {
+		stopped = append(stopped, argv[len(argv)-1])
+		return answer{code: 0}
+	})
+	h.r.whileRunning(argJoin, func(context.Context) { h.hear(LidOpen) })
+
+	// Act
+	h.tickAt(0)
+
+	// Assert
+	if len(stopped) != 1 || !strings.HasPrefix(stopped[0], `^/t/AgentReplWifi\.app/Contents/MacOS/agent-repl-wifi hotspot .*--out `) {
+		t.Fatalf("helper stops = %q, want the abandoned join's one helper stopped", stopped)
+	}
+	if errs := h.failoverRecords("error", "an abandoned Wi-Fi helper could not be stopped; it may still act on the network"); len(errs) != 0 {
+		t.Fatalf("ERROR records = %+v, want none for a helper that was stopped", errs)
+	}
+}
+
+func TestAnAbandonedHelperThatCouldNotBeStoppedIsRecordedAtError(t *testing.T) {
+	cases := []struct {
+		name string
+		verb string
+		act  func(h *harness, ctx context.Context)
+	}{
+		{name: "a hotspot join", verb: "hotspot", act: func(h *harness, ctx context.Context) {
+			h.c.joinHotspot(ctx, reading{device: "en0"})
+		}},
+		{name: "a scan", verb: "scan", act: func(h *harness, ctx context.Context) {
+			_, _ = h.c.scanWifi(ctx)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the helper's wait ends at once, and pkill is refused.
+			h := newHarness(t)
+			h.r.hangPrefix("/t/open -W")
+			h.r.onPrefix(argStopHelper, func([]string) answer { return answer{out: "pkill: denied", code: 2} })
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+
+			// Act
+			tc.act(h, ctx)
+
+			// Assert
+			errs := h.failoverRecords("error", "an abandoned Wi-Fi helper could not be stopped; it may still act on the network")
+			if len(errs) != 1 || errs[0]["verb"] != tc.verb || !strings.Contains(errs[0]["cause"].(string), "pkill exited 2: pkill: denied") {
+				t.Fatalf("ERROR records = %+v, want one naming the %s and the refused pkill", errs, tc.verb)
+			}
+		})
+	}
+}
+
 func TestEachFailoverAttemptRecordsItsStart(t *testing.T) {
 	// Arrange
 	h := lostClosed(t)

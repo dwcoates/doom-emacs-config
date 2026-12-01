@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -158,6 +159,9 @@ func (h *darwinHost) runHelper(ctx context.Context, verb string, flags []string,
 	}
 	defer os.Remove(out)
 	said, launchErr := run(ctx, h.runner, helperLaunch(h.tools, helperWaits, verb, out, flags...)...)
+	if ctx.Err() != nil {
+		return "", h.stopHelperLaunch(ctx, verb, out)
+	}
 	lost := launchErr != nil && strings.Contains(said, openWaitLost)
 	if launchErr != nil && !lost {
 		return "", fmt.Errorf("the Wi-Fi helper could not be run: %w", launchErr)
@@ -176,6 +180,24 @@ func (h *darwinHost) runHelper(ctx context.Context, verb string, flags []string,
 		return launchErr.Error(), nil
 	}
 	return "", nil
+}
+
+// stopHelperLaunch ends the helper process of the VERB launch whose answer
+// file is OUT, once CTX, the launch's wait, has ended: its error, joined with
+// errHelperNotStopped when the helper could not be stopped.
+//
+// THE HELPER DIES WITH ITS WAIT. `open` hands the app to LaunchServices, so
+// ending `open -W` leaves the helper running, and a hotspot join abandoned
+// when the lid opened could still join the hotspot after it (2026-12-01).
+// Each launch's argv names its own answer file, so the pkill matches that one
+// launch and no other helper.
+func (h *darwinHost) stopHelperLaunch(ctx context.Context, verb, out string) error {
+	ended := fmt.Errorf("the Wi-Fi helper's %s was abandoned before it answered: %w", verb, ctx.Err())
+	_, err := pkillHelper(context.WithoutCancel(ctx), h.runner, h.tools, verb+" launch", verb, " .*--out "+regexp.QuoteMeta(out)+"$")
+	if err != nil {
+		return errors.Join(ended, fmt.Errorf("%w: %w", errHelperNotStopped, err))
+	}
+	return ended
 }
 
 // AskScanPermission launches the helper's authorize verb, left running: macOS

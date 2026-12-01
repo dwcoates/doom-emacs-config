@@ -85,6 +85,8 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	// THE MACHINE IS ON BATTERY POWER unless a test says otherwise
 	// (withPowerSource, hearSource): a closed lid then sets Low Power Mode.
 	h.c.powerSource = powerSourceFact{kind: powerSourceBattery}
+	// No abandoned Wi-Fi helper is left to stop unless a test says otherwise.
+	h.r.onPrefix(argStopHelper, func([]string) answer { return answer{code: 1} })
 	// An active link holds an address unless a test says otherwise.
 	h.r.on(argAddress, answer{out: heldAddress + "\n"})
 	// A loss's record reads the radio's power; it is powered unless a test

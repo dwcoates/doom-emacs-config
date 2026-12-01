@@ -137,6 +137,7 @@ func (c *Controller) scanWifi(ctx context.Context) (wifiScan, error) {
 	defer cancel()
 	start := c.clock.Now()
 	scan, err := c.host.Scan(bounded)
+	c.recordHelperNotStopped("scan", err)
 	took := c.clock.Now().Sub(start)
 	switch {
 	case ctx.Err() != nil:

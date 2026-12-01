@@ -240,6 +240,8 @@ const (
 	argPmsetRead = "/t/pmset -g"
 	argPorts     = "/t/networksetup -listallhardwareports"
 	argSummary   = "/t/ipconfig getsummary en0"
+	// argStopHelper is the prefix of every pkill of a Wi-Fi helper.
+	argStopHelper = "/t/pkill -f "
 	// argAddress reads the interface's IPv4 address once its link is active.
 	argAddress = "/t/ipconfig getifaddr en0"
 	// heldAddress is the address an active link holds unless a test says
