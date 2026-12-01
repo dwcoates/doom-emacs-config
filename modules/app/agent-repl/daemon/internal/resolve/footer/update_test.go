@@ -103,11 +103,7 @@ func TestTheBuildNamesEveryComponentItBuilds(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	components := []deployprogress.Component{
-		deployprogress.Shim, deployprogress.Webapp, deployprogress.Daemon,
-		deployprogress.Store, deployprogress.Sidecar, deployprogress.Zettel, deployprogress.Tests, deployprogress.Launcher,
-		deployprogress.PersistentWifi, deployprogress.Watcher, deployprogress.Login,
-	}
+	components := deployprogress.All()
 
 	// Act
 	h.r.SetDeployProgress(&deployprogress.Progress{Phase: deployprogress.Building, Components: components})
@@ -317,11 +313,12 @@ func TestTheGatedCallOutranksTheUpdateLineUnderAPermissionGate(t *testing.T) {
 	}
 }
 
+// TestEveryComponentDrawsAnArm walks the whole vocabulary, so a component
+// added to deployprogress without an arm here fails it. Each component draws
+// the arm its own spelling names: the vocabulary is spelled as the wire's
+// component arms.
 func TestEveryComponentDrawsAnArm(t *testing.T) {
-	for _, c := range []deployprogress.Component{
-		deployprogress.Store, deployprogress.Sidecar, deployprogress.Daemon,
-		deployprogress.Shim, deployprogress.Webapp,
-	} {
+	for _, c := range deployprogress.All() {
 		t.Run(string(c), func(t *testing.T) {
 			// Arrange
 			component := c
@@ -332,6 +329,11 @@ func TestEveryComponentDrawsAnArm(t *testing.T) {
 			// Assert
 			if drawn.GetComponent() == nil {
 				t.Fatalf("component %q drew no arm", component)
+			}
+			message := drawn.ProtoReflect()
+			arm := message.WhichOneof(message.Descriptor().Oneofs().ByName("component"))
+			if got := string(arm.Name()); got != string(component) {
+				t.Fatalf("component %q drew the %q arm, want the arm it spells", component, got)
 			}
 		})
 	}

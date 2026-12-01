@@ -141,9 +141,10 @@ func updateComponents(components []deployprogress.Component) []*frontendv1.Foote
 }
 
 // updateComponent renders one component. Every component the vocabulary
-// spells has an arm; a spelling outside it is a caller's bug that would draw
-// an unset arm, which every client refuses, so it is caught by the test that
-// walks the vocabulary rather than defaulted to something else here.
+// spells (deployprogress.All) has an arm; a spelling outside it, or a
+// component added to it without an arm here, would draw an unset arm, which
+// every client refuses, so it is caught by TestEveryComponentDrawsAnArm, which
+// walks deployprogress.All, rather than defaulted to something else here.
 func updateComponent(c deployprogress.Component) *frontendv1.FooterStatusActivityUpdateComponent {
 	out := &frontendv1.FooterStatusActivityUpdateComponent{}
 	switch c {
@@ -169,6 +170,10 @@ func updateComponent(c deployprogress.Component) *frontendv1.FooterStatusActivit
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_PersistentWifi{PersistentWifi: &frontendv1.FooterStatusActivityUpdateComponentPersistentWifi{}}
 	case deployprogress.Watcher:
 		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Watcher{Watcher: &frontendv1.FooterStatusActivityUpdateComponentWatcher{}}
+	case deployprogress.Chessboard:
+		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_Chessboard{Chessboard: &frontendv1.FooterStatusActivityUpdateComponentChessboard{}}
+	case deployprogress.NewsDigest:
+		out.Component = &frontendv1.FooterStatusActivityUpdateComponent_NewsDigest{NewsDigest: &frontendv1.FooterStatusActivityUpdateComponentNewsDigest{}}
 	}
 	return out
 }
