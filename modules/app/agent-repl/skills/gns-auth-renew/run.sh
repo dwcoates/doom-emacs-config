@@ -20,6 +20,11 @@ set -uo pipefail
 
 WORK_CONFIG="${GNS_AUTH_RENEW_WORK_CONFIG:-$HOME/.claude-chesscom/.claude.json}"
 CHROME_STATE="${GNS_AUTH_RENEW_CHROME_STATE:-$HOME/Library/Application Support/Google/Chrome/Local State}"
+# Chrome is invoked directly, never through `open -n`: `-n` starts a new Chrome
+# instance, which always opens a new window. Invoked directly, Chrome hands the
+# url and profile to the running browser, which opens a tab in that profile's
+# existing window (the daemon's externalbrowser package launches it the same way).
+CHROME_BIN="${GNS_AUTH_RENEW_CHROME_BIN:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 POLL_SECONDS="${GNS_AUTH_RENEW_POLL_SECONDS:-3}"
 # A device code lasts minutes, not hours; the poll gives up at this bound
 # rather than waiting on a sign-in nobody is completing.
@@ -49,7 +54,9 @@ renew() {
   printf '%s\n' "$started"
   url="$(grep -Eo 'https://[^[:space:]]+' <<<"$started" | sed -n 1p)"
   [ -n "$url" ] || die "the device-code sign-in printed no sign-in page: $started"
-  open -na "Google Chrome" --args --profile-directory="$profile" "$url" || die "the sign-in page could not be opened in Chrome profile $profile"
+  [ -x "$CHROME_BIN" ] || die "the sign-in page could not be opened in Chrome profile $profile: $CHROME_BIN is not executable"
+  # Detached: a cold start makes this process the browser and never exits.
+  "$CHROME_BIN" --profile-directory="$profile" "$url" >/dev/null 2>&1 &
   log "opened the sign-in page in $email's Chrome profile ($profile); waiting for it to complete"
 
   while :; do
