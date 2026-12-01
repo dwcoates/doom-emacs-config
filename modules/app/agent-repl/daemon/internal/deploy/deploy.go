@@ -335,10 +335,13 @@ type LandingReports interface {
 }
 
 type Deps struct {
-	// Holders are the declared socket holders (holderensure.Declared), each
-	// restarted before the daemon rolls out when it does not run the fresh
-	// sockethold build.
-	Holders []holderensure.Holder
+	// Holders answers the socket holders the checkout declares NOW
+	// (holderensure.Declared over the fresh source tree the deploy builds
+	// from), each restarted before the daemon rolls out when it does not run
+	// the fresh sockethold build. Every deploy reads it anew, so a holder a
+	// landing added since this daemon booted is installed before the daemon
+	// rolls out. REQUIRED.
+	Holders func() ([]holderensure.Holder, error)
 	// Live names the installed artifacts.
 	Live Live
 	// Reports are the landing reports a deploy covers when it commits and
@@ -468,6 +471,8 @@ func New(deps Deps) (*Deployer, error) {
 		return nil, errors.New("deploy: the connected clients are required")
 	case deps.Services == nil:
 		return nil, errors.New("deploy: the service restarter is required")
+	case deps.Holders == nil:
+		return nil, errors.New("deploy: the declared socket holders are required; every deploy restarts them before the daemon rolls out")
 	case deps.Progress == nil:
 		return nil, errors.New("deploy: the progress sink is required")
 	case deps.Faults == nil:
@@ -1250,7 +1255,16 @@ func (d *Deployer) services(ctx context.Context, fresh builds, prev *previous) (
 	// above all before the daemon rolls out (daemonShimWebapp runs after this
 	// returns): a fresh daemon asks its holder for requests an older holder
 	// refuses, and would fail to take the shared address.
-	for _, h := range d.deps.Holders {
+	//
+	// THE HOLDERS ARE THE ONES THE CHECKOUT DECLARES NOW, never a list read
+	// when this daemon booted: a holder a landing adds is installed here,
+	// before the fresh daemon that serves through it rolls out.
+	holders, err := d.deps.Holders()
+	if err != nil {
+		d.log.Error(opDecide, "the declared socket holders could not be read; the daemon is not rolled out", dlog.WithCause(dlog.Context{}, err))
+		return outcomes(), &ServiceRestartFailed{Component: ComponentDaemon, Detail: "read the declared socket holders: " + err.Error()}
+	}
+	for _, h := range holders {
 		fields := dlog.Context{"holder": h.ID, "label": h.Label, "holder_build": fresh.holder}
 		if !d.serviceStale(ComponentDaemon, h.Service, fresh.holder) {
 			d.log.Debug(opDecide, "the socket holder runs the fresh build", fields)

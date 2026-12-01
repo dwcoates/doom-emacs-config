@@ -430,7 +430,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 	// Deferred here, it runs before claim_close and before the log's close.
 	defer teardown.step("accept_close", func() { accept.Close() })
 	shared := &sharedTake{holder: holder, accept: accept, claim: claim, log: log,
-		ensure: (&holderensure.Ensurer{Holders: holders, Probe: sockethold.Probe, Install: installHolder, Log: log}).Ensure}
+		ensure: (&holderensure.Ensurer{Holders: func() ([]holderensure.Holder, error) { return holders, nil }, Probe: sockethold.Probe, Install: installHolder, Log: log}).Ensure}
 	if err := shared.acquire(); err != nil {
 		return fmt.Errorf("agent-repld: %w", err)
 	}

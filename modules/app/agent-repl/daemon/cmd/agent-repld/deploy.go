@@ -286,14 +286,19 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent-repld: the home directory a holder's control socket expands against: %w", err)
 	}
+	// THE BOOT-TIME READ NAMES THE HOLDERS OF THE SERVICES THIS BINARY RUNS
+	// (the store's, the launcher's, each standalone's). The deploy and the
+	// ensurer read the checkout anew at each use (declaredNow), since a
+	// landing may declare a holder this daemon never knew.
 	holders, err := holderensure.Declared(p.Checkout, home)
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent-repld: the socket holders the deploy brings up: %w", err)
 	}
+	declaredNow := func() ([]holderensure.Holder, error) { return holderensure.Declared(p.Checkout, home) }
 	// The store takes its sockets from the holder that holds its socket, if
 	// one is declared (holderensure.HolderOfSocket).
 	storeHolder, _ := holderensure.HolderOfSocket(holders, p.Store)
-	ensurer := &holderensure.Ensurer{Holders: holders, Probe: sockethold.Probe, Install: requirements.EnsureHolder, Log: log}
+	ensurer := &holderensure.Ensurer{Holders: declaredNow, Probe: sockethold.Probe, Install: requirements.EnsureHolder, Log: log}
 	restarter := &deploy.Restarter{
 		Services:        services,
 		StoreSocket:     p.Store,
@@ -353,8 +358,9 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		Clients:  p.Clients,
 		Services: restarter,
 		// EVERY HOLDER IS RESTARTED ONTO THE FRESH BUILD before the daemon
-		// rolls out (deploy.Deployer.services).
-		Holders: holders,
+		// rolls out (deploy.Deployer.services), read from the checkout at
+		// each deploy.
+		Holders: declaredNow,
 		StopWifiAsks: func(ctx context.Context) (bool, error) {
 			tools := p.WifiTools
 			tools.WifiApp = where.wifiApp

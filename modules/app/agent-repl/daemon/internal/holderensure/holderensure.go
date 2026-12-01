@@ -167,8 +167,11 @@ func HolderOfSocket(holders []Holder, socket string) (string, bool) {
 // Ensurer proves a holder serves a control socket, and installs a declared
 // holder a probe finds missing.
 type Ensurer struct {
-	// Holders are the declared holders (Declared): only these are installed.
-	Holders []Holder
+	// Holders answers the declared holders (Declared): only these are
+	// installed. Every Ensure, EnsureID and ServingID reads it anew, so a
+	// holder the checkout declared after this Ensurer was built is found.
+	// REQUIRED.
+	Holders func() ([]Holder, error)
 	// Probe is sockethold.Probe; a seam for the tests.
 	Probe sockethold.ProbeFunc
 	// Install runs the installer for the holder ID (`requirements.sh
@@ -196,8 +199,12 @@ func (e *Ensurer) Ensure(ctx context.Context, control string) error {
 		e.Log.Error(op, "the holder's control socket did not answer its probe; it is the holder's failure, and nothing was installed", fields)
 		return fmt.Errorf("holderensure: probe %s: %w", control, err)
 	}
+	holders, err := e.declared(fields)
+	if err != nil {
+		return err
+	}
 	var id string
-	for _, h := range e.Holders {
+	for _, h := range holders {
 		if h.Control == control {
 			id = h.ID
 		}
@@ -227,7 +234,11 @@ func (e *Ensurer) Ensure(ctx context.Context, control string) error {
 // EnsureID is Ensure for the declared holder ID's control socket. An id no
 // requirement declares is an error.
 func (e *Ensurer) EnsureID(ctx context.Context, id string) error {
-	control, err := ControlOf(e.Holders, id)
+	holders, err := e.declared(dlog.Context{"holder": id})
+	if err != nil {
+		return err
+	}
+	control, err := ControlOf(holders, id)
 	if err != nil {
 		e.Log.Error(op, "the holder to ensure is one no requirement declares", dlog.Context{"holder": id, "error": err.Error()})
 		return err
@@ -240,7 +251,11 @@ func (e *Ensurer) EnsureID(ctx context.Context, id string) error {
 // serves is false; any other probe failure is the holder's, recorded and
 // answered.
 func (e *Ensurer) ServingID(ctx context.Context, id string) (bool, error) {
-	control, err := ControlOf(e.Holders, id)
+	holders, err := e.declared(dlog.Context{"holder": id})
+	if err != nil {
+		return false, err
+	}
+	control, err := ControlOf(holders, id)
 	if err != nil {
 		e.Log.Error(op, "the holder to probe is one no requirement declares", dlog.Context{"holder": id, "error": err.Error()})
 		return false, err
@@ -260,4 +275,16 @@ func (e *Ensurer) ServingID(ctx context.Context, id string) (bool, error) {
 		e.Log.Error(op, "the holder's control socket did not answer its probe; it is the holder's failure", fields)
 		return false, fmt.Errorf("holderensure: probe %s: %w", control, err)
 	}
+}
+
+// declared reads the holders the requirements declare now, recording a
+// failed read with FIELDS: nothing is installed or probed against a list
+// that could not be read.
+func (e *Ensurer) declared(fields dlog.Context) ([]Holder, error) {
+	holders, err := e.Holders()
+	if err != nil {
+		e.Log.Error(op, "the declared socket holders could not be read; nothing is installed", dlog.WithCause(fields, err))
+		return nil, fmt.Errorf("holderensure: read the declared holders: %w", err)
+	}
+	return holders, nil
 }

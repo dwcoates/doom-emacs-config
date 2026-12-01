@@ -364,6 +364,42 @@ func TestTheDeployersHeldStandaloneHoldersAreEachTheOneHoldingItsSocket(t *testi
 	}
 }
 
+func TestTheDeployersHolderProbeReadsTheCheckoutAtEachCall(t *testing.T) {
+	// Arrange: the checkout declares a new holder after the deployer is built,
+	// as a landing that adds a service and its holder does.
+	exe := filepath.Join(t.TempDir(), "agent-repld")
+	if err := os.WriteFile(exe, []byte("binary"), 0o755); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	p := deployerParamsFor(t, exe)
+	p.Rollout, p.Progress, p.Faults = idleRollout{}, noProgress{}, &deployFaults{}
+	p.Reports = &reportsForwarder{}
+	sockets := shortRoot(t)
+	manifest := filepath.Join(p.Checkout, "requirements.json")
+	declare := func(body string) {
+		t.Helper()
+		if err := os.WriteFile(manifest, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := `{"id": "store-holder", "kind": "socket_holder", "control": "` + filepath.Join(sockets, "s.sock") + `", "sockets": [{"name": "store", "unix": "/sock/store.sock"}]}`
+	declare(`{"requirements": [` + store + `]}`)
+	_, restarter, err := buildDeployer(context.Background(), p)
+	if err != nil {
+		t.Fatalf("buildDeployer: %v", err)
+	}
+	declare(`{"requirements": [` + store + `,
+  {"id": "resources-holder", "kind": "socket_holder", "control": "` + filepath.Join(sockets, "r.sock") + `", "sockets": [{"name": "resources", "unix": "/sock/resources.sock"}]}]}`)
+
+	// Act
+	serving, err := restarter.HolderServing(context.Background(), "resources-holder")
+
+	// Assert: the new holder is declared, and nothing serves its socket yet.
+	if err != nil || serving {
+		t.Fatalf("HolderServing = (%v, %v), want the newly declared holder found and not serving", serving, err)
+	}
+}
+
 func TestADeployerIsNotBuiltWithoutItsOwnBuild(t *testing.T) {
 	// Arrange: the binary this daemon claims to run from does not exist.
 	p := deployerParamsFor(t, filepath.Join(t.TempDir(), "gone"))
