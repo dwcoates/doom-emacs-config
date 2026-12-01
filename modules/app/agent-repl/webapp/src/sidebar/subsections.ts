@@ -62,7 +62,6 @@
 import { FOLDED_CLASS } from "./folded-class.js";
 import { CONTROL_SELECTOR, createControl, type Control } from "../control.js";
 import type { RosterOpenRows, RosterSubsection } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import { familyRows, pathedOpenRows } from "./entries.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { childrenMatching, queryAll } from "../dom.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE, OPEN_REGION_CLASS } from "./band-fit.js";
@@ -81,7 +80,7 @@ import {
   REPOSITORY_BLOCK_CLASS,
   REPOSITORY_DIVIDER_CLASS,
 } from "./row.js";
-import { drawRosterOpenCount, showWorkspaceCountParenthetical, statusCountOf, WORKSPACE_COUNT_CLASS } from "./open-count.js";
+import { paintFoldHides } from "./fold-hides.js";
 
 /** The class of one subsection. */
 export const SUBSECTION_CLASS = "sb-subsection";
@@ -168,7 +167,7 @@ export interface DrawnSubsection {
 }
 
 /**
- * One subsection: its header (fold, name, count and delete) and its rows. It
+ * One subsection: its header (fold, name, fold indicator and delete) and its rows. It
  * renames on a double-click of its name.
  */
 export function drawRosterSubsection(
@@ -189,7 +188,6 @@ export function drawRosterSubsection(
   const label = document.createElement("span");
   label.className = SUBSECTION_LABEL_CLASS;
   label.textContent = name;
-  const shown = drawSubsectionCount(u, path);
   if (bucket.case !== "named") throw new Error("invariant: a drawn subsection is a named one");
   const id = bucket.id;
   const foldKey = subsectionFoldKey(id);
@@ -217,7 +215,8 @@ export function drawRosterSubsection(
     event.stopPropagation();
     void sendArrangement(sc, sc.arrange.status, { case: "deleteSubsection", value: { subsection: { id } } });
   });
-  head.append(label, ...(shown === null ? [] : [shown]), remove);
+  head.append(label, remove);
+  paintFoldHides(element, label, header.foldHides, `${path}.header.foldHides`);
   element.appendChild(head);
 
   const rows = drawRows(requireMessage(u.openRows, `${path}.open_rows`), `${path}.open_rows`);
@@ -228,40 +227,16 @@ export function drawRosterSubsection(
 }
 
 /**
- * The count subsection U's header draws, or null for a count of no
- * workspaces, which draws nothing: the daemon's count, with how many of its
- * rows are in a synchronous merge (`statusCountOf`).
+ * Repaint on ELEMENT, the drawn subsection U, its fold indicator
+ * (`fold-hides.ts`), in place: a row patch keeps the subsection's box while
+ * its rows, and so what its fold hides, change. Answers whether the indicator
+ * drawn changed; an unchanged one is left untouched.
  */
-function drawSubsectionCount(u: RosterSubsection, path: string): HTMLElement | null {
+export function paintSubsectionFoldHides(element: HTMLElement, u: RosterSubsection, path: string): boolean {
+  const label = element.querySelector<HTMLElement>(`:scope > .${SUBSECTION_HEAD_CLASS} > .${SUBSECTION_LABEL_CLASS}`);
+  if (label === null) throw new Error(`invariant: ${path} is drawn with no label`);
   const header = requireMessage(u.header, `${path}.header`);
-  const count = drawRosterOpenCount(requireMessage(header.count, `${path}.header.count`), `${path}.header.count`);
-  if (count.workspaces === 0) return null;
-  return showWorkspaceCountParenthetical(
-    count.workspaces,
-    statusCountOf(
-      pathedOpenRows(requireMessage(u.openRows, `${path}.open_rows`), `${path}.open_rows`)
-        .flatMap(({ row, path: rowPath }) => familyRows(row, rowPath))
-        .map(({ row, path: rowPath }) => ({ row: row.row, path: `${rowPath}.row` })),
-    ),
-  );
-}
-
-/**
- * Repaint on ELEMENT, the drawn subsection U, the count its header draws
- * (`drawSubsectionCount`), in place: a row patch keeps the subsection's box
- * while its rows, and so its count, change. Answers whether the count drawn
- * changed; an unchanged one is left untouched.
- */
-export function paintSubsectionCount(element: HTMLElement, u: RosterSubsection, path: string): boolean {
-  const head = element.querySelector<HTMLElement>(`:scope > .${SUBSECTION_HEAD_CLASS}`);
-  if (head === null) throw new Error(`invariant: ${path} is drawn with no head`);
-  const drawn = head.querySelector<HTMLElement>(`:scope > .${WORKSPACE_COUNT_CLASS}`);
-  const next = drawSubsectionCount(u, path);
-  if (drawn === null && next === null) return false;
-  if (drawn !== null && next !== null && drawn.isEqualNode(next)) return false;
-  drawn?.remove();
-  if (next !== null) head.insertBefore(next, head.querySelector(":scope > .sb-subsection-delete"));
-  return true;
+  return paintFoldHides(element, label, header.foldHides, `${path}.header.foldHides`);
 }
 
 /** The class of a subsection's name. */

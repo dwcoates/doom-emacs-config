@@ -57,6 +57,7 @@ import { withRepositoryBlocks } from "../roster-families.js";
 import type { RosterOpenRow } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { REPOSITORY_BLOCK_CLASS } from "../../src/sidebar/row.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE } from "../../src/sidebar/band-fit.js";
+import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
 
 /**
  * Every ArrangeSidebar and SetWorkspaceParent request the daemon received,
@@ -184,7 +185,7 @@ describe("a repository's subsections", () => {
     expect(drawnEntries(sectionList(pane))).toEqual(["a"]);
   });
 
-  it("draw in the section's list, each with its name, count and rows", () => {
+  it("draw in the section's list, each with its name and rows", () => {
     const pane = mount(
       roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", label: "later", rows: [row({ id: "ws-1" })] }] })] }),
       sidebarContext(),
@@ -193,48 +194,32 @@ describe("a repository's subsections", () => {
     expect([
       sub.getAttribute("data-subsection"),
       sub.querySelector(".sb-subsection-label")?.textContent,
-      sub.querySelector(".sb-count")?.textContent,
       sub.querySelector(":scope > .rows > [data-roster-row='ws-1']") !== null,
-    ]).toEqual(["sub-1", "later", "(1)", true]);
+    ]).toEqual(["sub-1", "later", true]);
   });
 
-  it("draw their count as the synchronously merging and every row, folded or not", () => {
+  it("draw a folded one's fold indicator: how many workspaces its fold hides", () => {
     // Arrange
-    const rows = [
-      row({ id: "ws-1", status: { case: "thinking", value: {} } }),
-      row({ id: "ws-2", status: { case: "merging", value: {} } }),
-      row({ id: "ws-3" }),
-    ];
-    const sub = { id: "sub-1", rows, collapsed: true, unfolded: 0 };
+    const sub = { id: "sub-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" }), row({ id: "ws-3" })], collapsed: true, unfolded: 1, foldHides: 2 };
 
     // Act
     const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [sub] })] }), sidebarContext());
 
     // Assert
-    const count = pane.querySelector(".sb-subsection .sb-count") as HTMLElement;
-    expect([
-      count.textContent,
-      count.querySelector(".sb-count-merging")?.className,
-    ]).toEqual(["(1/3)", "sb-count-merging tone-purple"]);
+    const drawn = pane.querySelector(".sb-subsection") as HTMLElement;
+    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent]).toEqual([true, "(2)"]);
   });
 
-  it("count a nested working child as no merge and draw no working number", () => {
-    // Arrange
-    const sub = { id: "sub-1", rows: [row({ id: "p", children: [row({ id: "c", status: { case: "thinking", value: {} } })] })] };
+  it("draw no fold indicator for a folded one whose fold hides nothing", () => {
+    // Arrange: every member is drawn anyway, so the daemon sends no indicator.
+    const sub = { id: "sub-1", rows: [row({ id: "ws-1" })], collapsed: true };
 
     // Act
     const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [sub] })] }), sidebarContext());
 
     // Assert
-    expect(pane.querySelector(".sb-subsection .sb-count")?.textContent).toBe("(1)");
-  });
-
-  it("refuse a count with more unfolded rows than rows", () => {
-    // Arrange
-    const sub = { id: "sub-1", rows: [row({ id: "ws-1" })], unfolded: 2 };
-
-    // Act / Assert
-    expect(() => mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [sub] })] }), sidebarContext())).toThrow(MalformedView);
+    const drawn = pane.querySelector(".sb-subsection") as HTMLElement;
+    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`), drawn.querySelector(".sb-count")]).toEqual([false, null, null]);
   });
 
   it("draw where the wire stands them, between two rows", () => {
@@ -274,23 +259,12 @@ describe("a repository's subsections", () => {
     expect(pane.querySelector(".sb-subsection")?.hasAttribute("data-empty")).toBe(false);
   });
 
-  it("draw no count for a subsection with no workspaces", () => {
+  it("draw no fold indicator for an empty folded one", () => {
     // Arrange / Act
-    const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1" }] })] }), sidebarContext());
+    const pane = mount(roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", collapsed: true }] })] }), sidebarContext());
 
     // Assert
-    expect(pane.querySelector(".sb-subsection .sb-count")).toBeNull();
-  });
-
-  it("draw the count of a subsection with workspaces, though none work", () => {
-    // Arrange / Act
-    const pane = mount(
-      roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", rows: [row({ id: "ws-1" })] }] })] }),
-      sidebarContext(),
-    );
-
-    // Assert
-    expect(pane.querySelector(".sb-subsection .sb-count")?.textContent).toBe("(1)");
+    expect(pane.querySelector(`.sb-subsection .${FOLD_HIDES_CLASS}`)).toBeNull();
   });
 
   it("delete through the header's remove control", async () => {
@@ -1853,22 +1827,28 @@ describe("a subsection whose workspaces work", () => {
     });
   });
 
-  // A SUBSECTION'S COUNT IS DRAWN FROM ITS ROWS too (`statusCountOf`), so a
-  // row patch repaints it in place: a row entering a synchronous merge is
-  // counted at once, its section kept.
+  // A SUBSECTION'S FOLD INDICATOR moves with its rows, so a row patch
+  // repaints it in place: a row whose turn ends under the fold is counted at
+  // once, its section kept.
   it.each([
-    { name: "repaints a kept subsection's count once a row enters a merge", from: "ready", to: "merging", count: "(1/1)" },
-    { name: "keeps a kept subsection's count while no row merges", from: "ready", to: "thinking", count: "(1)" },
-  ])("$name", ({ from, to, count }) => {
+    { name: "repaints a kept subsection's indicator once its fold hides a row", from: undefined, to: 1, want: ["(1)", true] },
+    { name: "takes a kept subsection's indicator away once its fold hides none", from: 1, to: undefined, want: [undefined, false] },
+  ])("$name", ({ from, to, want }) => {
     // Arrange
+    const over = (hides: number | undefined, arm: string) =>
+      roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", label: "later", rows: [on("a", arm)], collapsed: true, foldHides: hides }] })] });
     const drawer = createRosterDrawer(sidebarContext());
-    const section = drawer.draw(sectionOver([on("a", from)], false)).querySelector(".repo-section");
+    const section = drawer.draw(over(from, from === undefined ? "thinking" : "ready")).querySelector(".repo-section");
 
     // Act
-    const after = drawer.draw(sectionOver([on("a", to)], false));
+    const after = drawer.draw(over(to, to === undefined ? "thinking" : "ready"));
 
     // Assert
-    expect([after.querySelector(".repo-section") === section, subOf(after).querySelector(".sb-count")?.textContent]).toEqual([true, count]);
+    expect([
+      after.querySelector(".repo-section") === section,
+      subOf(after).querySelector(`.${FOLD_HIDES_CLASS}`)?.textContent,
+      subOf(after).hasAttribute(FOLD_HIDES_ATTRIBUTE),
+    ]).toEqual([true, ...want]);
   });
 
   it("moves a row from the section's own rows into a subsection, drawing no row", () => {
@@ -1895,11 +1875,10 @@ describe("a subsection whose workspaces work", () => {
     expect([
       draw.element.querySelector(".repo-section") === section,
       subOf(draw.element).querySelector("[data-roster-row='b']") === b,
-      subOf(draw.element).querySelector(".sb-count")?.textContent,
       subOf(draw.element).hasAttribute(EMPTY_SUBSECTION_ATTRIBUTE),
       draw.rowsDrawn,
       draw.rowsMoved,
-    ]).toEqual([true, true, "(1)", false, 0, 1]);
+    ]).toEqual([true, true, false, 0, 1]);
   });
 
   // A push that changed only rows keeps the section (`roster.ts`'s row

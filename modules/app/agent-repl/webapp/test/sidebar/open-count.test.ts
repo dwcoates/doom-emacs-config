@@ -2,20 +2,11 @@
 // Every workspace count in the Open section. See src/sidebar/open-count.ts.
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { RosterOpenCountSchema, RosterOpenRowTabSchema, RosterRowSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import {
-  MERGING_COUNT_CLASS,
-  WORKSPACE_COUNT_CLASS,
-  drawRosterOpenCount,
-  openCountText,
-  showWorkspaceCountParenthetical,
-  statusCountOf,
-  tabUnfolded,
-} from "../../src/sidebar/open-count.js";
+import { RosterOpenCountSchema, RosterOpenRowTabSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { drawRosterOpenCount, openCountText, tabUnfolded } from "../../src/sidebar/open-count.js";
 import { tabNumber } from "../../src/sidebar/tab-numbers.js";
 import { drawWorkspaceRoster } from "../../src/sidebar/roster.js";
 import { OPEN_COUNT_CLASS } from "../../src/sidebar/roster.js";
-import { CHILD_COUNT_CLASS } from "../../src/sidebar/child-count.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { repoSection, roster, row, sidebarContext } from "./harness.js";
 
@@ -58,106 +49,15 @@ describe("tabUnfolded", () => {
   });
 });
 
-describe("every count in the Open section", () => {
-  it("is spelled unfolded over total at the heading and repository, and merging, total at a subsection and a row", () => {
-    // Arrange: the Open heading's count, a repository's, a subsection's and a row's child count.
-    const kids = Array.from({ length: 6 }, (_, i) => row({ id: `kid-${i}` }));
-    const wire = roster({
-      repos: [
-        repoSection({
-          id: "repo-1",
-          rows: [row({ id: "p", children: kids })],
-          count: 9,
-          unfolded: 8,
-          subsections: [{ id: "sub-1", rows: [row({ id: "s-1" }), row({ id: "s-2" })], collapsed: true, unfolded: 0 }],
-        }),
-      ],
-    });
-
-    // Act
-    const drawn = drawWorkspaceRoster(wire, sidebarContext());
-
-    // Assert
-    expect([
-      drawn.querySelector(`.${OPEN_COUNT_CLASS}`)?.textContent,
-      drawn.querySelector(".repo-section > .repo-head [data-section-count]")?.textContent,
-      drawn.querySelector(".sb-subsection .sb-count")?.textContent,
-      drawn.querySelector(`.${CHILD_COUNT_CLASS}`)?.textContent,
-    ]).toEqual(["(8/9)", "(8/9)", "(2)", "(6)"]);
-  });
-});
-
-const rowOf = (arm: "thinking" | "merging" | "ready" | "mergeQueued" | "idleAsync") => row({ id: arm, status: { case: arm, value: {} } });
-const pathed = (arms: Array<Parameters<typeof rowOf>[0]>) => arms.map((arm, i) => ({ row: rowOf(arm), path: `rows[${i}].row` }));
-
-describe("statusCountOf", () => {
-  it("counts a working row as not merging", () => {
-    expect(statusCountOf(pathed(["thinking", "thinking", "ready"]))).toEqual({ syncMerging: 0 });
-  });
-  it("counts the synchronously merging rows", () => {
-    expect(statusCountOf(pathed(["merging", "thinking", "ready"]))).toEqual({ syncMerging: 1 });
-  });
-  it("counts a queued merge and async work as neither", () => {
-    expect(statusCountOf(pathed(["mergeQueued", "idleAsync"]))).toEqual({ syncMerging: 0 });
-  });
-  it("counts no rows as none", () => {
-    expect(statusCountOf([])).toEqual({ syncMerging: 0 });
-  });
-  it("refuses a missing row", () => {
-    expect(() => statusCountOf([{ row: undefined, path: "r" }])).toThrow(MalformedView);
-  });
-  it("refuses a row with no status", () => {
-    expect(() => statusCountOf([{ row: create(RosterRowSchema, {}), path: "r" }])).toThrow(MalformedView);
-  });
-});
-
-describe("showWorkspaceCountParenthetical", () => {
-  it.each([
-    [{ syncMerging: 1 }, "(1/2)", ["sb-count-merging"]],
-    [{ syncMerging: 0 }, "(2)", []],
-  ])("omits a zero number: %j", (status, text, classes) => {
-    const drawn = showWorkspaceCountParenthetical(2, status);
-    expect([drawn.textContent, [...drawn.querySelectorAll("span")].map((s) => s.classList[0])]).toEqual([text, classes]);
-  });
-
-  it("spells merging and total in one parenthetical, with no working number", () => {
-    const drawn = showWorkspaceCountParenthetical(9, { syncMerging: 1 });
-    expect([drawn.textContent, drawn.querySelector(".sb-count-working")]).toEqual(["(1/9)", null]);
-  });
-  it("inks the merging number purple, leaving the rest to the host's ink", () => {
-    // Act
-    const drawn = showWorkspaceCountParenthetical(3, { syncMerging: 1 });
-
-    // Assert
-    expect([
-      drawn.className,
-      drawn.querySelector(`.${MERGING_COUNT_CLASS}`)?.className,
-      drawn.querySelectorAll("[class*='tone-']").length,
-    ]).toEqual([WORKSPACE_COUNT_CLASS, `${MERGING_COUNT_CLASS} tone-purple`, 1]);
-  });
-  it("is the one shape a subsection and a row both draw", () => {
+describe("the Open heading's count", () => {
+  it("is spelled unfolded over total", () => {
     // Arrange
-    const working = { case: "thinking", value: {} } as Parameters<typeof row>[0]["status"];
-    const merging = { case: "merging", value: {} } as Parameters<typeof row>[0]["status"];
-    const kids = [row({ id: "kid-w", status: working }), row({ id: "kid-m", status: merging }), ...Array.from({ length: 4 }, (_, i) => row({ id: `kid-${i}` }))];
-    const wire = roster({
-      repos: [
-        repoSection({
-          id: "repo-1",
-          rows: [row({ id: "p", children: kids })],
-          subsections: [{ id: "sub-1", rows: [row({ id: "s-w", status: working }), row({ id: "s-m", status: merging })] }],
-        }),
-      ],
-    });
+    const wire = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "p" })], count: 9, unfolded: 8 })] });
 
     // Act
     const drawn = drawWorkspaceRoster(wire, sidebarContext());
 
     // Assert
-    const shapes = [drawn.querySelector(".sb-subsection .sb-count"), drawn.querySelector(`.${CHILD_COUNT_CLASS}`)].map((count) =>
-      Array.from(count?.children ?? []).map((child) => child.className.split(" ")[0]),
-    );
-    expect(shapes[0]).toEqual([MERGING_COUNT_CLASS]);
-    expect(shapes[1]).toEqual(shapes[0]);
+    expect(drawn.querySelector(`.${OPEN_COUNT_CLASS}`)?.textContent).toBe("(8/9)");
   });
 });

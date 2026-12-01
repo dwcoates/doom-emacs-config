@@ -374,7 +374,11 @@ export function repoSection(init: {
     before?: string;
     /** The daemon-resolved count of rows no fold hides; every row unless said. */
     unfolded?: number;
+    /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
+    foldHides?: number;
   }>;
+  /** The daemon's fold indicator: how many workspaces the fold hides; none unless said. */
+  foldHides?: number;
 }): RosterRepoSection {
   const rows = init.rows ?? [];
   const entries = rowEntries(rows);
@@ -387,6 +391,7 @@ export function repoSection(init: {
           header: {
             label: { text: sub.label ?? sub.id },
             count: { workspaces: sub.rows?.length ?? 0, unfolded: sub.unfolded ?? sub.rows?.length ?? 0 },
+            ...(sub.foldHides === undefined ? {} : { foldHides: { workspaces: sub.foldHides } }),
           },
           openRows: { rows: (sub.rows ?? []).map(openRow) },
           fold: sectionFold(sub.collapsed, sub.holdsCurrent),
@@ -402,6 +407,7 @@ export function repoSection(init: {
     header: {
       label: { text: init.label ?? init.id },
       count: { workspaces: init.count ?? rows.length, unfolded: init.unfolded ?? init.count ?? rows.length },
+      ...(init.foldHides === undefined ? {} : { foldHides: { workspaces: init.foldHides } }),
     },
     fold: sectionFold(init.collapsed, init.holdsCurrent),
     divergence: init.divergence ?? { state: { case: "pending", value: {} } },
