@@ -57,11 +57,18 @@ func modeName(m modeKnown) string {
 // sleepDisplayLocked puts the built-in display to sleep (`pmset
 // displaysleepnow`, which needs no sudo), so nothing is composited for a
 // screen nobody sees. Sleeping never touches the brightness, so the display
-// wakes at the level it had. A failure is recorded at ERROR and answered as
-// the failed arm; the standing then says the display is awake, and the next
+// wakes at the level it had. A failure is recorded at ERROR (one its caller
+// abandoned at INFO, with no cause kept) and answered as the failed arm; the standing then says the display is awake, and the next
 // lid or mode change tries again. Caller holds mu.
 func (c *Controller) sleepDisplayLocked(ctx context.Context, trigger string) *persistentwifiv1.UpdatePersistentWifiModeDisplay {
 	if err := c.host.SleepDisplay(ctx); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			// A sleep its caller abandoned (the daemon standing down) says
+			// nothing about whether the display can sleep: nothing is recorded.
+			c.log.Info(opDisplay, "the display sleep was abandoned by its caller; nothing is recorded", dlog.Context{
+				"trigger": trigger, "cause": ctxErr.Error()})
+			return displayFailed(err.Error())
+		}
 		c.displayCause = err.Error()
 		c.log.Error(opDisplay, "the display could not be put to sleep for the closed lid; it stays awake", dlog.Context{
 			"trigger": trigger, "cause": err.Error()})
@@ -84,6 +91,15 @@ func (c *Controller) wakeDisplayLocked(ctx context.Context, trigger string) *per
 		return displayUnchanged()
 	}
 	if err := c.host.WakeDisplay(ctx); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			// A wake its caller abandoned says nothing about whether the
+			// display can wake: nothing is recorded, and the display is taken
+			// as awake as a failed wake's is.
+			c.log.Info(opDisplay, "the display wake was abandoned by its caller; nothing is recorded", dlog.Context{
+				"trigger": trigger, "cause": ctxErr.Error()})
+			c.displayAsleep = false
+			return displayFailed(err.Error())
+		}
 		c.log.Error(opDisplay, "the display could not be woken from the quiet state's sleep", dlog.Context{
 			"trigger": trigger, "cause": err.Error()})
 		c.displayAsleep = false
