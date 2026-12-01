@@ -6,18 +6,20 @@ import (
 	"agent-repld/reposcans/internal/sourcescan"
 )
 
-// servicemainCommands are the auxiliary service commands that take the
-// shared steps of internal/servicemain. A new one joins this list in the
-// change that adds it.
-var servicemainCommands = []string{"cmd/agent-repl-wifi", "cmd/agent-repl-watcher", "cmd/agent-repl-login", "cmd/agent-repl-chessboard", "cmd/agent-repl-resources"}
-
 // TestEveryServiceCommandListensReportsAndRecordsThroughServicemain pins every
 // service command to the shared steps (internal/servicemain): one that took
 // its listener, wrote its build report, recorded its metrics surface's
 // decisions, or ran and stopped its loops and server by hand would drift from
 // the others' records and refusals.
 func TestEveryServiceCommandListensReportsAndRecordsThroughServicemain(t *testing.T) {
-	for _, dir := range servicemainCommands {
+	// Every command under cmd but the daemon's (serviceCommands), so a new
+	// service is held without being registered here.
+	cmds, err := serviceCommands(sourcescan.DaemonRoot(t))
+	if err != nil || len(cmds) == 0 {
+		t.Fatalf("serviceCommands = %v, %v; want every service command under cmd", cmds, err)
+	}
+	for _, cmd := range cmds {
+		dir := "cmd/" + cmd
 		t.Run(dir, func(t *testing.T) {
 			// Act
 			shared := map[string]int{}
