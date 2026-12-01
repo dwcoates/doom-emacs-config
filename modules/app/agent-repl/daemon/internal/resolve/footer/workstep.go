@@ -295,8 +295,9 @@ func (r *resolver) leaveTurn(s *wsState, unit string) {
 // turn: the latest running tool call's step, else thinking, or waiting while
 // the turn waits on the vendor (WAIT): its request unanswered, or the vendor
 // silent past the threshold (owner rulings, 2026-10-21 and 2026-11-30). A
-// request the API has not answered is not the model thinking.
-func workingStep(s *wsState, wait vendorWait) *frontendv1.FooterStatusWorking {
+// request the API has not answered is not the model thinking. WITHINGRACE
+// is the vendor-wait grace the waiting step carries (vendorwaitgrace.go).
+func workingStep(s *wsState, wait vendorWait, withinGrace bool) *frontendv1.FooterStatusWorking {
 	arm := &frontendv1.FooterStatusWorking{}
 	switch s.motion.step() {
 	case stepExecuting:
@@ -312,7 +313,7 @@ func workingStep(s *wsState, wait vendorWait) *frontendv1.FooterStatusWorking {
 	case stepDelegating:
 		arm.Substatus = &frontendv1.FooterStatusWorking_Delegating{Delegating: &frontendv1.FooterSubStatusWorkingDelegating{}}
 	default:
-		if step := waitingStep(wait); step != nil {
+		if step := waitingStep(wait, withinGrace); step != nil {
 			arm.Substatus = &frontendv1.FooterStatusWorking_Waiting{Waiting: step}
 			break
 		}

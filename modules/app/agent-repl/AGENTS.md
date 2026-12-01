@@ -3081,6 +3081,19 @@ refines the idle rung's detail (an unread turn end).
 | Blue | The workspace is unusable right now. | No: the composer is closed (except under `turn_died` and a standing close's `closing · waiting`, declared in `composer_open_substatuses`). | every AGENT-REPL FAULT: roster `severed`, `dead`, `start_failed`, `turn_died`, `daemon_impaired` / footer `agent_repl_fault · degraded`, `severed`, `dead`, `start_failed`, `daemon_impaired`, `turn_died` (the last turn's vendor query or agent process died, until the next turn starts); every NETWORK FAULT: roster `network_fault` / footer `network_fault · offline`; a refused close: roster and footer `closing`; a standing close request waiting on its blockers: footer `closing · waiting` (`waiting to close`), which yields to a turn in flight and to a wait on the user |
 | Grey (uncolored) | Nothing is wrong and nothing runs. | Yes | `none` (never had a session); `inactive`, incidentally inactive (no open perspective, or being opened, the row's `opening` marker, which takes no click); a booting session, roster `init` / footer `starting` (owner ruling 2026-10-13: an expected step, never a fault, so the composer stays open and a prompt is held until the session is up) |
 
+### The vendor-wait grace
+
+Owner ruling, 2026-12-01. A wait on the vendor draws its blue only once it has
+lasted `render-colors.json#vendor_wait_grace` (10 seconds); until then the
+workspace is red. It covers the footer's `working · submitting` and `working ·
+waiting` (`awaiting_response`) steps and the roster's `submitting` and
+`awaiting_response` arms, right after a prompt is sent and again after each
+tool call of a turn. The daemon owns the clock (`resolve/footer/vendorwaitgrace.go`)
+and sets `within_grace` on those messages; the webapp reads it
+(`footerStepColor`, `rosterRowMark`) and Emacs draws a row carrying it with
+the working arm (`agent-repl-roster-row-drawn-status`). A silent vendor
+(`vendor_silent`) is always blue, its threshold exceeding the grace.
+
 ### The canonical purple
 
 "The canonical purple" (owner term, 2026-11-08) is the purple status color

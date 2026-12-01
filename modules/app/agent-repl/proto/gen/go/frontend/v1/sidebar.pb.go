@@ -13694,7 +13694,11 @@ func (x *RosterRowClosed) GetClosed() bool {
 }
 
 type RosterRowStatusSubmitting struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True while the footer's `working · submitting` step is within its
+	// vendor-wait grace (FooterSubStatusWorkingSubmitting.within_grace): the
+	// row is drawn red, the working color, until the grace passes.
+	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13727,6 +13731,13 @@ func (x *RosterRowStatusSubmitting) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RosterRowStatusSubmitting.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusSubmitting) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{202}
+}
+
+func (x *RosterRowStatusSubmitting) GetWithinGrace() bool {
+	if x != nil {
+		return x.WithinGrace
+	}
+	return false
 }
 
 type RosterRowStatusThinking struct {
@@ -13768,7 +13779,12 @@ func (*RosterRowStatusThinking) Descriptor() ([]byte, []int) {
 // The row's status while a turn runs and its current request to the vendor
 // API has not been answered yet.
 type RosterRowStatusAwaitingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True while the footer's `working · waiting` step is within its
+	// vendor-wait grace
+	// (FooterSubStatusWorkingWaitingAwaitingResponse.within_grace): the row is
+	// drawn red, the working color, until the grace passes.
+	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13801,6 +13817,13 @@ func (x *RosterRowStatusAwaitingResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RosterRowStatusAwaitingResponse.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusAwaitingResponse) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{204}
+}
+
+func (x *RosterRowStatusAwaitingResponse) GetWithinGrace() bool {
+	if x != nil {
+		return x.WithinGrace
+	}
+	return false
 }
 
 // The row's status while a turn runs and the vendor has been silent past the
@@ -15648,10 +15671,12 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x16RosterRowDetailCommits\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\rR\x05count\")\n" +
 	"\x0fRosterRowClosed\x12\x16\n" +
-	"\x06closed\x18\x01 \x01(\bR\x06closed\"\x1b\n" +
-	"\x19RosterRowStatusSubmitting\"\x19\n" +
-	"\x17RosterRowStatusThinking\"!\n" +
-	"\x1fRosterRowStatusAwaitingResponse\"\x1d\n" +
+	"\x06closed\x18\x01 \x01(\bR\x06closed\">\n" +
+	"\x19RosterRowStatusSubmitting\x12!\n" +
+	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\"\x19\n" +
+	"\x17RosterRowStatusThinking\"D\n" +
+	"\x1fRosterRowStatusAwaitingResponse\x12!\n" +
+	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\"\x1d\n" +
 	"\x1bRosterRowStatusVendorSilent\"\x19\n" +
 	"\x17RosterRowStatusClearing\"\x1b\n" +
 	"\x19RosterRowStatusCompacting\"\x1b\n" +

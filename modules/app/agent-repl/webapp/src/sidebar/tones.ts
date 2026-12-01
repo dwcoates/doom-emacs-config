@@ -29,6 +29,7 @@ import {
   gateGlyph,
   glyphInk,
   oneShotGlyphArm,
+  vendorWaitGraceColor,
   pausedMergeMark,
   protoArmName,
 } from "../vocab.js";
@@ -140,8 +141,8 @@ export interface RosterArmMark {
  * default: a build that has never heard of a status cannot honestly draw one,
  * and the vocabulary check in the suite is what keeps that unreachable.
  */
-export function rosterArmMark(arm: string): RosterArmMark {
-  const tone = ROSTER_ARM_CLASS[arm as RosterStatusCase];
+export function rosterArmMark(arm: string, withinGrace = false): RosterArmMark {
+  const tone = withinGrace ? toneClass(vendorWaitGraceColor()) : ROSTER_ARM_CLASS[arm as RosterStatusCase];
   if (tone === undefined) {
     throw new MalformedView(
       "RosterRow.status",
@@ -156,6 +157,16 @@ export function rosterArmMark(arm: string): RosterArmMark {
     ink: glyphInk(arm),
     motion: armMotion(arm as RosterStatusCase),
   };
+}
+
+/**
+ * Whether a received row's STATUS is a wait on the vendor still within its
+ * grace (`within_grace` on `RosterRowStatusSubmitting` and
+ * `RosterRowStatusAwaitingResponse`, the daemon's clock): such a row is drawn
+ * in the working color instead of the blue its arm names.
+ */
+export function statusWithinGrace(status: RosterRow["status"]): boolean {
+  return (status.case === "submitting" || status.case === "awaitingResponse") && status.value.withinGrace;
 }
 
 /**
@@ -199,8 +210,8 @@ const OWN_MERGE_ARMS: ReadonlySet<string> = new Set(["merging", "mergeQueued"]);
  * stands, so the name keeps its color. The marker on a row drawing no merge
  * of its own breaks the contract and is refused.
  */
-export function rosterRowMark(arm: string, markers: RowMarkers): RosterArmMark {
-  const mark = rosterArmMark(arm);
+export function rosterRowMark(arm: string, markers: RowMarkers, withinGrace = false): RosterArmMark {
+  const mark = rosterArmMark(arm, withinGrace);
   const ownMerge = OWN_MERGE_ARMS.has(arm) || markers.mergeTurn;
   if (markers.mergePaused && !ownMerge) {
     throw new MalformedView(

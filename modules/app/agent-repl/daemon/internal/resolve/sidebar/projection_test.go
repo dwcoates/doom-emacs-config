@@ -258,3 +258,43 @@ func TestAWaitingStepWithNoReasonProjectsOntoNoArm(t *testing.T) {
 		t.Fatalf("records = %+v, want the reasonless wait recorded at error", logs.Records())
 	}
 }
+
+// TestAWaitOnTheVendorWithinItsGraceCarriesItOnTheRow: the footer's
+// within_grace is copied onto the roster's `submitting` and
+// `awaiting_response` arms, so a row draws red until the daemon's clock ends
+// the grace (owner ruling, 2026-12-01).
+func TestAWaitOnTheVendorWithinItsGraceCarriesItOnTheRow(t *testing.T) {
+	tests := []struct {
+		name  string
+		ack   bool
+		grace func(*frontendv1.RosterRow) (bool, bool)
+	}{
+		{name: "a prompt the shim has not taken", ack: false, grace: func(row *frontendv1.RosterRow) (bool, bool) {
+			return row.GetSubmitting().GetWithinGrace(), row.GetSubmitting() != nil
+		}},
+		{name: "a request the vendor has not answered", ack: true, grace: func(row *frontendv1.RosterRow) (bool, bool) {
+			return row.GetAwaitingResponse().GetWithinGrace(), row.GetAwaitingResponse() != nil
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := live(t, arrange(t))
+			footerOf(t, r).OnSessionStarted(theWS, &conversationv1.SessionStarted{
+				Contract: conversationv1.SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL,
+			})
+
+			// Act
+			r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
+			if tt.ack {
+				r.AckTurn(theWS)
+			}
+
+			// Assert
+			withinGrace, armSet := tt.grace(onlyRow(t, r))
+			if !armSet || !withinGrace {
+				t.Fatalf("arm set = %v within_grace = %v, want both true", armSet, withinGrace)
+			}
+		})
+	}
+}

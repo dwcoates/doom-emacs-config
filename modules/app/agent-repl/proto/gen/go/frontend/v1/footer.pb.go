@@ -2395,7 +2395,13 @@ func (x *FooterStatusActivityVendorSilenceLastHeard) GetText() string {
 
 // The prompt is being delivered.
 type FooterSubStatusWorkingSubmitting struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True while the delivery is younger than the vendor-wait grace
+	// (render-colors.json#vendor_wait_grace): the step is still drawn red, the
+	// working color, and turns blue only once the grace has passed with the turn
+	// still undelivered (owner ruling, 2026-12-01). The daemon holds the clock;
+	// a client never times anything itself.
+	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2428,6 +2434,13 @@ func (x *FooterSubStatusWorkingSubmitting) ProtoReflect() protoreflect.Message {
 // Deprecated: Use FooterSubStatusWorkingSubmitting.ProtoReflect.Descriptor instead.
 func (*FooterSubStatusWorkingSubmitting) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *FooterSubStatusWorkingSubmitting) GetWithinGrace() bool {
+	if x != nil {
+		return x.WithinGrace
+	}
+	return false
 }
 
 // An inference call is running, its response has started coming back, and no
@@ -2860,7 +2873,13 @@ func (*FooterSubStatusWorkingWaiting_Silent) isFooterSubStatusWorkingWaiting_Rea
 
 // The turn's current request has not been answered by the vendor yet.
 type FooterSubStatusWorkingWaitingAwaitingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True while the wait is younger than the vendor-wait grace
+	// (render-colors.json#vendor_wait_grace): the step is still drawn red, and
+	// turns blue only once the grace has passed with the vendor still silent
+	// on this request (owner ruling, 2026-12-01). The clock restarts with every
+	// request of the turn, so it holds after each round of tool calls too.
+	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2893,6 +2912,13 @@ func (x *FooterSubStatusWorkingWaitingAwaitingResponse) ProtoReflect() protorefl
 // Deprecated: Use FooterSubStatusWorkingWaitingAwaitingResponse.ProtoReflect.Descriptor instead.
 func (*FooterSubStatusWorkingWaitingAwaitingResponse) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *FooterSubStatusWorkingWaitingAwaitingResponse) GetWithinGrace() bool {
+	if x != nil {
+		return x.WithinGrace
+	}
+	return false
 }
 
 // The vendor has been silent past the vendor-silence threshold.
@@ -20283,8 +20309,9 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\n" +
 	"last_heard\x18\x01 \x01(\v27.frontend.v1.FooterStatusActivityVendorSilenceLastHeardR\tlastHeard\"@\n" +
 	"*FooterStatusActivityVendorSilenceLastHeard\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\"\n" +
-	" FooterSubStatusWorkingSubmitting\" \n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"E\n" +
+	" FooterSubStatusWorkingSubmitting\x12!\n" +
+	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\" \n" +
 	"\x1eFooterSubStatusWorkingThinking\" \n" +
 	"\x1eFooterSubStatusWorkingClearing\"\"\n" +
 	" FooterSubStatusWorkingCompacting\"!\n" +
@@ -20297,8 +20324,9 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x1dFooterSubStatusWorkingWaiting\x12i\n" +
 	"\x11awaiting_response\x18\x01 \x01(\v2:.frontend.v1.FooterSubStatusWorkingWaitingAwaitingResponseH\x00R\x10awaitingResponse\x12J\n" +
 	"\x06silent\x18\x02 \x01(\v20.frontend.v1.FooterSubStatusWorkingWaitingSilentH\x00R\x06silentB\b\n" +
-	"\x06reason\"/\n" +
-	"-FooterSubStatusWorkingWaitingAwaitingResponse\"%\n" +
+	"\x06reason\"R\n" +
+	"-FooterSubStatusWorkingWaitingAwaitingResponse\x12!\n" +
+	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\"%\n" +
 	"#FooterSubStatusWorkingWaitingSilent\"a\n" +
 	"\x16FooterStatusPermission\x12G\n" +
 	"\bactivity\x18\x01 \x01(\v2+.frontend.v1.FooterStatusPermissionActivityR\bactivity\"f\n" +

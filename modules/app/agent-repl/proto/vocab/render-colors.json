@@ -398,6 +398,22 @@
       "waiting": "blue"
     }
   },
+  "_vendor_wait_grace_comment": [
+    "THE VENDOR-WAIT GRACE (owner ruling, 2026-12-01): a wait on the vendor",
+    "draws blue only once it has lasted 'seconds'. Until then the workspace",
+    "is the working color, 'color' (red): right after a prompt is sent, and",
+    "after each tool call within a turn, the footer's 'working · submitting'",
+    "and 'working · waiting' (awaiting_response) steps and the roster's",
+    "'submitting' and 'awaiting_response' arms carry within_grace and draw",
+    "'color' instead of the blue their own rows name. The DAEMON holds the",
+    "clock and sets within_grace; no renderer times anything. A silent vendor",
+    "('vendor_silent', 'waiting · silent') is past the daemon's vendor-silence",
+    "threshold, which exceeds the grace, so it is always blue."
+  ],
+  "vendor_wait_grace": {
+    "seconds": 10,
+    "color": "red"
+  },
   "_composer_closed_colors_comment": [
     "THE COMPOSER INVARIANT (owner ruling, 2026-09-28): a composer is",
     "CLOSED exactly when its footer status arm's color (footer_status) is",

@@ -676,7 +676,14 @@ message FooterStatusActivityVendorSilenceLastHeard {
 }
 
 // The prompt is being delivered.
-message FooterSubStatusWorkingSubmitting {}
+message FooterSubStatusWorkingSubmitting {
+  // True while the delivery is younger than the vendor-wait grace
+  // (render-colors.json#vendor_wait_grace): the step is still drawn red, the
+  // working color, and turns blue only once the grace has passed with the turn
+  // still undelivered (owner ruling, 2026-12-01). The daemon holds the clock;
+  // a client never times anything itself.
+  bool within_grace = 1;
+}
 // An inference call is running, its response has started coming back, and no
 // tool call of the main agent is.
 message FooterSubStatusWorkingThinking {}
@@ -715,7 +722,14 @@ message FooterSubStatusWorkingWaiting {
 }
 
 // The turn's current request has not been answered by the vendor yet.
-message FooterSubStatusWorkingWaitingAwaitingResponse {}
+message FooterSubStatusWorkingWaitingAwaitingResponse {
+  // True while the wait is younger than the vendor-wait grace
+  // (render-colors.json#vendor_wait_grace): the step is still drawn red, and
+  // turns blue only once the grace has passed with the vendor still silent
+  // on this request (owner ruling, 2026-12-01). The clock restarts with every
+  // request of the turn, so it holds after each round of tool calls too.
+  bool within_grace = 1;
+}
 
 // The vendor has been silent past the vendor-silence threshold.
 message FooterSubStatusWorkingWaitingSilent {}

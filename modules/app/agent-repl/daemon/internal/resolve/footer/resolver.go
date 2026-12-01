@@ -68,6 +68,7 @@ func newResolver(colors vocab.RenderColors, log dlog.Surfaces, opts ...Option) (
 		clock:           SystemClock{},
 		dwell:           DefaultMomentaryDwell,
 		vendorSilence:   DefaultVendorSilence,
+		vendorWaitGrace: colors.VendorWaitGrace.Duration(),
 		alarmTokens:     DefaultTokenAlarmThreshold,
 		rateNewsworth:   DefaultRateLimitNewsworthyThreshold,
 		transientWindow: DefaultTransientWindow,
@@ -828,6 +829,7 @@ func (s *wsState) endTurn(at time.Time) {
 func (r *resolver) endTurn(ws ids.WorkspaceID, s *wsState, cause string) {
 	s.endTurn(r.opts.clock.Now())
 	r.endSilence(ws, s, cause)
+	r.endVendorWait(s)
 }
 
 // noteServed records a turn's edge crossing the link while a client hop is
@@ -842,10 +844,12 @@ func (r *resolver) applyTurnStarted(ws ids.WorkspaceID, s *wsState, turn *TurnSt
 	s.turn = turn
 	if turn == nil {
 		r.endSilence(ws, s, "turn_cleared")
+		r.endVendorWait(s)
 		return
 	}
 	s.noteServed()
 	r.heardFromVendor(ws, s, heardTurnOpened)
+	r.beginVendorWait(ws, s)
 	s.turnEverRan = true
 	// A NEW TURN ENDS THE LAST ONE'S CLOCK, as its reset ends the last one's
 	// tokens figure.

@@ -112,3 +112,15 @@ func FooterClaim(status *frontendv1.FooterStatus) (Claim, bool) {
 		return "", false
 	}
 }
+
+// WithinGrace reports a footer status standing on a wait on the vendor still
+// younger than the vendor-wait grace (render-colors.json#vendor_wait_grace):
+// its `working · submitting` or `working · waiting · awaiting_response` step
+// carries within_grace. The footer decides it with the daemon's one clock, and
+// the roster's submitting and awaiting_response arms copy it, so the two never
+// disagree about which red or blue to draw.
+func WithinGrace(status *frontendv1.FooterStatus) bool {
+	working := status.GetWorking()
+	return working.GetSubmitting().GetWithinGrace() ||
+		working.GetWaiting().GetAwaitingResponse().GetWithinGrace()
+}

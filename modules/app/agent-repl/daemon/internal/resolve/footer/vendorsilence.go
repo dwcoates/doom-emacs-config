@@ -98,6 +98,7 @@ func (r *resolver) askClosed(ws ids.WorkspaceID, s *wsState) {
 		return
 	}
 	r.heardFromVendor(ws, s, heardAskAnswered)
+	r.beginVendorWait(ws, s)
 }
 
 // endSilence stops the silence timer and, when the strip had turned to

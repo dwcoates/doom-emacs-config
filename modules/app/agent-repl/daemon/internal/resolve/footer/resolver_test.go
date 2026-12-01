@@ -106,8 +106,11 @@ func testColors() vocab.RenderColors {
 	for _, arm := range vocab.FooterStatusArms() {
 		status[arm] = "grey"
 	}
-	return vocab.RenderColors{FooterStatus: status}
+	return vocab.RenderColors{FooterStatus: status, VendorWaitGrace: vocab.VendorWaitGrace{Seconds: 10, Color: "red"}}
 }
+
+// testVendorWaitGrace is testColors' vendor-wait grace.
+const testVendorWaitGrace = 10 * time.Second
 
 // newHarness builds a bound resolver on the fake clock.
 func newHarness(t *testing.T, opts ...Option) *harness {

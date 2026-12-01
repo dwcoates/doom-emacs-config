@@ -208,7 +208,7 @@ func TestSubstatusKeyNamesAStepsOwnReading(t *testing.T) {
 		want   string
 	}{
 		{name: "a step with a reading", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{
-			Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: waitingStep(waitSilent)}}}}, want: "waiting/silent"},
+			Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: waitingStep(waitSilent, false)}}}}, want: "waiting/silent"},
 		{name: "a step with no reading", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{
 			Substatus: &frontendv1.FooterStatusWorking_Thinking{Thinking: &frontendv1.FooterSubStatusWorkingThinking{}}}}}, want: "thinking"},
 		{name: "a status with no step", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{}}}, want: "unset"},

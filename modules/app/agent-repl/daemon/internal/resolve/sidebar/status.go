@@ -420,11 +420,14 @@ func mergePausedMarker(state *rosterState, ws ids.WorkspaceID, arm string, ownMe
 //
 // AN UNSET ONEOF IS A CONTRACT BREACH, so an unrecognized name is recorded
 // loudly and the row takes `none` — the arm that says the resolver looked.
-func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
+//
+// WITHINGRACE is the footer's vendor-wait grace (ladder.WithinGrace), which
+// only `submitting` and `awaiting_response` carry.
+func setStatus(row *frontendv1.RosterRow, arm string, withinGrace bool, log dlog.Logger) {
 	switch arm {
 	case "submitting":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"submitting\"", dlog.Context{"function": "status", "branch": "case \"submitting\""})
-		row.Status = &frontendv1.RosterRow_Submitting{Submitting: &frontendv1.RosterRowStatusSubmitting{}}
+		row.Status = &frontendv1.RosterRow_Submitting{Submitting: &frontendv1.RosterRowStatusSubmitting{WithinGrace: withinGrace}}
 	case "thinking":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"thinking\"", dlog.Context{"function": "status", "branch": "case \"thinking\""})
 		row.Status = &frontendv1.RosterRow_Thinking{Thinking: &frontendv1.RosterRowStatusThinking{}}
@@ -511,7 +514,7 @@ func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
 		row.Status = &frontendv1.RosterRow_VendorSilent{VendorSilent: &frontendv1.RosterRowStatusVendorSilent{}}
 	case "awaiting_response":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"awaiting_response\"", dlog.Context{"function": "status", "branch": "case \"awaiting_response\""})
-		row.Status = &frontendv1.RosterRow_AwaitingResponse{AwaitingResponse: &frontendv1.RosterRowStatusAwaitingResponse{}}
+		row.Status = &frontendv1.RosterRow_AwaitingResponse{AwaitingResponse: &frontendv1.RosterRowStatusAwaitingResponse{WithinGrace: withinGrace}}
 	case "waiting":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"waiting\"", dlog.Context{"function": "status", "branch": "case \"waiting\""})
 		row.Status = &frontendv1.RosterRow_Waiting{Waiting: &frontendv1.RosterRowStatusWaiting{}}

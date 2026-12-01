@@ -730,20 +730,30 @@ repeated field: absent (protojson omits an empty list) decodes to nil."
 ;; Each is EMPTY BY DESIGN: being set is the entire assertion, and a payload
 ;; would be a second place for the status to disagree with itself.
 
+(defun agent-repl-wire--decode-within-grace (message-name value)
+  "Decode VALUE as MESSAGE-NAME, whose one field is `within_grace'.
+Returns t while the wait on the vendor the status stands for is younger
+than the daemon's vendor-wait grace, nil once it has passed.  The daemon
+holds the clock (`render-colors.json#vendor_wait_grace'); Emacs times
+nothing."
+  (let ((object (agent-repl-wire--object message-name value)))
+    (agent-repl-wire--check-keys message-name object '(withinGrace))
+    (agent-repl-wire--decode-bool message-name 'withinGrace object)))
+
 (defun agent-repl-wire-decode-roster-row-status-submitting (value)
-  "Decode VALUE as the empty `RosterRowStatusSubmitting'."
-  (agent-repl-wire--decode-empty "RosterRowStatusSubmitting" value))
+  "Decode VALUE as `RosterRowStatusSubmitting', t within the vendor-wait grace."
+  (agent-repl-wire--decode-within-grace "RosterRowStatusSubmitting" value))
 
 (defun agent-repl-wire-decode-roster-row-status-thinking (value)
   "Decode VALUE as the empty `RosterRowStatusThinking'."
   (agent-repl-wire--decode-empty "RosterRowStatusThinking" value))
 
 (defun agent-repl-wire-decode-roster-row-status-awaiting-response (value)
-  "Decode VALUE as the empty `RosterRowStatusAwaitingResponse'.
+  "Decode VALUE as `RosterRowStatusAwaitingResponse'.
 A turn runs and its current request to the vendor API has not been
 answered yet: the footer's `working · waiting' step with its
-`awaiting_response' reason."
-  (agent-repl-wire--decode-empty "RosterRowStatusAwaitingResponse" value))
+`awaiting_response' reason.  Returns t within the vendor-wait grace."
+  (agent-repl-wire--decode-within-grace "RosterRowStatusAwaitingResponse" value))
 
 (defun agent-repl-wire-decode-roster-row-status-vendor-silent (value)
   "Decode VALUE as the empty `RosterRowStatusVendorSilent'.

@@ -9,6 +9,7 @@ import {
   STATUS_ARM_CLASS,
   activityDatumClass,
   statusArmClass,
+  stepWithinGrace,
   type ActivityDatum,
 } from "../../src/footer/tones.js";
 
@@ -113,6 +114,37 @@ describe("statusArmClass", () => {
     ["working", "reading", "tone-red"],
   ])("gives %s · %s the class %s", (arm, step, expected) => {
     expect(statusArmClass(arm, step)).toBe(expected);
+  });
+});
+
+// THE VENDOR-WAIT GRACE (owner ruling, 2026-12-01): a wait younger than the
+// grace draws the working color instead of its blue.
+describe("statusArmClass within the vendor-wait grace", () => {
+  it.each([
+    ["working", "submitting", true, "tone-red"],
+    ["working", "waiting", true, "tone-red"],
+    ["working", "submitting", false, "tone-blue"],
+    ["working", "waiting", false, "tone-blue"],
+  ])("gives %s · %s with within_grace %s the class %s", (arm, step, grace, expected) => {
+    expect(statusArmClass(arm, step, grace)).toBe(expected);
+  });
+});
+
+describe("stepWithinGrace", () => {
+  const awaiting = (withinGrace: boolean) => ({
+    case: "waiting",
+    value: { reason: { case: "awaitingResponse", value: { withinGrace } } },
+  });
+  it.each([
+    ["submitting within grace", { case: "submitting", value: { withinGrace: true } }, true],
+    ["submitting past grace", { case: "submitting", value: { withinGrace: false } }, false],
+    ["an unanswered request within grace", awaiting(true), true],
+    ["an unanswered request past grace", awaiting(false), false],
+    ["a silent vendor", { case: "waiting", value: { reason: { case: "silent", value: {} } } }, false],
+    ["a thinking step", { case: "thinking", value: {} }, false],
+    ["no step", undefined, false],
+  ])("reads %s", (_name, step, expected) => {
+    expect(stepWithinGrace(step)).toBe(expected);
   });
 });
 
