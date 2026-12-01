@@ -2,6 +2,7 @@ package reuse
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -304,7 +305,8 @@ func TestGoGroupUnit(t *testing.T) {
 }
 
 // webFixture adds a vitest package web/ to f's checkout: two test files
-// importing their own sources, a config naming a setup file, and the
+// importing their own sources, a config naming a setup file, an integration
+// build whose script and bundle entry import what they compile, and the
 // runner's reporter.
 func webFixture(t *testing.T, f fixture) roster.Suite {
 	t.Helper()
@@ -325,10 +327,15 @@ func webFixture(t *testing.T, f fixture) roster.Suite {
 		"/web/node_modules/dep/index.js":        "x",
 		"/web/test/integration/fixture.json":    "{}",
 		"/web/test/integration/unimported.json": "{}",
+		"/web/build.mjs":                        `import { opts } from "./build-options.mjs";`,
+		"/web/build-options.mjs":                "export const opts = {}",
+		"/web/src/main.ts":                      `import "./engine.ts";`,
+		"/web/src/engine.ts":                    "export {}",
 	} {
 		write(t, f.d.Repo, fixtureModule+p, body)
 	}
 	return roster.Suite{Name: "web", Kind: roster.Vitest, Path: "web", IntegrationConfig: "vitest.integration.config.ts",
+		IntegrationBuild: []string{"npm", "run", "build"}, IntegrationEntries: []string{"build.mjs", "src/main.ts"},
 		Reuse: &roster.Reuse{Generated: []string{"web/node_modules/"}, Units: map[string][]string{"test/integration/i.test.ts": {"web/test/integration/fixture.json"}}}}
 }
 
@@ -479,6 +486,46 @@ func TestDeriveVitestKeysEachFileOnItsOwnImportGraph(t *testing.T) {
 	}
 }
 
+func TestDeriveVitestKeysEachIntegrationMemberOnWhatItsBuildCompiles(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	s := webFixture(t, f)
+	compiled := []string{"build.mjs", "build-options.mjs", "src/main.ts", "src/engine.ts"}
+
+	// Act
+	su, err := Derive(f.d, s, webBatchUnits(), true)
+
+	// Assert: the integration file reads the bundle's entry and the build
+	// script by their graphs, which its own imports never reach; the unit
+	// files read neither.
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := unitsByName(su)
+	integration := byName["test/integration/i.test.ts"]
+	for _, tc := range []struct {
+		name string
+		set  *InputSet
+		has  bool
+	}{
+		{"the integration member", integration.MemberSets["test/integration/i.test.ts"], true},
+		{"the integration batch", integration.Set, true},
+		{"the unit member a.test.ts", byName["both"].MemberSets["test/a.test.ts"], false},
+		{"the unit member b.test.ts", byName["both"].MemberSets["test/b.test.ts"], false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.set == nil {
+				t.Fatal("no set")
+			}
+			for _, p := range compiled {
+				if got := tc.set.Contains(fixtureModule + "/web/" + p); got != tc.has {
+					t.Errorf("the set places %s = %v, want %v", p, got, tc.has)
+				}
+			}
+		})
+	}
+}
+
 func TestDeriveVitestFailures(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -496,6 +543,11 @@ func TestDeriveVitestFailures(t *testing.T) {
 		{"a setup file that is not there", func(f fixture, _ *suites.Units) {
 			write(t, f.d.Repo, fixtureModule+"/web/vitest.config.ts", `export default { test: { setupFiles: ["./test/gone.ts"] } }`)
 		}, "names the setup file"},
+		{"an integration entry that is not a file", func(f fixture, _ *suites.Units) {
+			if err := os.Remove(filepath.Join(f.d.Repo, fixtureModule, "web", "src", "main.ts")); err != nil {
+				t.Fatal(err)
+			}
+		}, "web declares the integration entry src/main.ts, which is not a file"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

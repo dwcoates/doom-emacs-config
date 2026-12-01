@@ -36,6 +36,7 @@ dispatches their fixes as it dispatches a deploy-caused problem.
 - Why: a remediation reruns a gate's failed test alone, as its brief tells it to, and the runner then batches that one file by itself. The batch's digest hashes every member it ran, so the rerun's never matched the gate's, and no race was ever found from a targeted rerun (2026-11-25, merge `prod-mediator-children`: the gate's `shim/engine.2` batch ran 28 files under one digest, the rerun one). A file's own key is the same whichever batch runs it.
 - Consequences:
   - The daemon keys each test by the test's digest alone; the unit's digest decides nothing about races.
+  - A vitest integration file's own key covers what its integration build compiles the bundle it spawns from (the roster's `IntegrationEntries`), so a change to that bundle moves the digest and its fix is never read as a race (2026-12-01: 18 shim integration failures fixed by `4525f94b6e` were promoted as races under unchanged digests).
   - A vitest result names its file. An ERT result is the file whose `TESTRUN-ITEM` line follows it, since the driver runs a batch's files one at a time and ends each with that line; a result after the last such line (a file that crashed) names no file and carries no digest.
   - A run from a script older than the field carries no per-test digest, so its results prove nothing.
 

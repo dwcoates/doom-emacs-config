@@ -478,8 +478,14 @@ func addVitestGraph(graph *ImportGraph, set *InputSet, roots []string, suite, ba
 // its batch, confined as a whole: its inputs are every member's import graph,
 // with its config's and the config's setup files', the package's manifests,
 // and the runner's reporter, so a member reading what no member declares
-// fails loudly. The typecheck and knip are each one unit over the package's
-// tree and every file's graph; the integration bundle is infra.
+// fails loudly. The integration batch's members also read what the
+// integration build compiles, named by the roster's IntegrationEntries (the
+// bundle's entry and the build script, by their graphs): the integration
+// files spawn that bundle, and each member's set is its digest, which decides
+// its reuse and the merge queue's race findings, so a change to the code
+// under test must change it even where the member's own imports never reach.
+// The typecheck and knip are each one unit over the package's tree and every
+// file's graph; the integration bundle's build is infra.
 
 // vitestManifests are the package files every vitest unit reads when present.
 var vitestManifests = []string{"package.json", "package-lock.json", "tsconfig.json"}
@@ -576,6 +582,22 @@ func deriveVitest(d Deps, s roster.Suite, u suites.Units, env *InputSet) ([]Unit
 		// the config's and its setup files' graphs.
 		if _, err := addVitestGraph(graph, set, append([]string{configRel}, setup...), s.Name, name, unit.Members); err != nil {
 			return nil, nil, err
+		}
+		// An integration file runs the bundle the integration build compiles,
+		// which its own graph never reaches: every member reads the build's
+		// entries' graphs.
+		if s.IntegrationConfig != "" && config == s.IntegrationConfig {
+			for _, e := range s.IntegrationEntries {
+				entry := path.Join(pkgRel, e)
+				if ok, err := graph.isFile(entry); err != nil {
+					return nil, nil, err
+				} else if !ok {
+					return nil, nil, fmt.Errorf("reuse: %s declares the integration entry %s, which is not a file", s.Name, e)
+				}
+				if _, err := addVitestGraph(graph, set, []string{entry}, s.Name, name, unit.Members); err != nil {
+					return nil, nil, err
+				}
+			}
 		}
 		common := NewInputSet()
 		common.AddAll(set)
