@@ -1,6 +1,7 @@
 package runtimemetrics
 
 import (
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"context"
 	"errors"
 	"math"
@@ -20,7 +21,7 @@ import (
 func openSurface(t *testing.T) (*Surface, *dlog.TestLogger) {
 	t.Helper()
 	log := dlog.NewTestLogger()
-	s, err := Open(log, t.TempDir())
+	s, err := Open(log, t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -496,7 +497,7 @@ func TestTheSurfaceAnswersTheRootItWasOpenedUnder(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	root := t.TempDir()
-	s, err := Open(log, root)
+	s, err := Open(log, root, powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

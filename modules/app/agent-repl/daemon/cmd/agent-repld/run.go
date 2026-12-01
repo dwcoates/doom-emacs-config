@@ -22,6 +22,7 @@ import (
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/pprofsurface"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
@@ -254,7 +255,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 		log.Error(runtimemetrics.Operation, "refused a test run's metrics root", dlog.Context{"metrics_root": opts.metricsRoot, "error": err.Error()})
 		return fmt.Errorf("agent-repld: %w", err)
 	}
-	metricsSurface, err := runtimemetrics.Open(log, opts.metricsRoot)
+	metricsSurface, err := runtimemetrics.Open(log, opts.metricsRoot, powerlabels.NewHost(&hostpower.Host{}, log))
 	if err != nil {
 		log.Error(runtimemetrics.Operation, "the metrics surface was refused", dlog.Context{
 			"metrics_root": opts.metricsRoot,

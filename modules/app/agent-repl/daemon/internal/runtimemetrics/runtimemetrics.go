@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/procmetrics"
 	"agent-repld/internal/restarttiming"
 
@@ -34,7 +35,9 @@ const Operation = "daemon.metrics"
 type Surface struct {
 	// root is the metrics root the surface advertises under, which the merge
 	// queue hands its test runs so they push their timings to the same store.
-	root           string
+	root string
+	// power reads the host's power for the labels of every deployment series.
+	power          powerlabels.Reader
 	srv            *metrics.Server
 	log            dlog.Logger
 	version        *deployedVersion
@@ -63,9 +66,9 @@ type Surface struct {
 }
 
 // Open opens, without advertising, the daemon's metrics surface under root.
-// An empty root is OFF and answers (nil, nil); every method of a nil Surface
+// POWER labels the deployment series. An empty root is OFF and answers (nil, nil); every method of a nil Surface
 // is the off surface's.
-func Open(log dlog.Logger, root string) (*Surface, error) {
+func Open(log dlog.Logger, root string, power powerlabels.Reader) (*Surface, error) {
 	if root == "" {
 		log.Info(Operation, "the metrics surface is off: no metrics root was configured", nil)
 		return nil, nil
@@ -73,7 +76,7 @@ func Open(log dlog.Logger, root string) (*Surface, error) {
 	version := newDeployedVersion()
 	lat := newLatencies(log)
 	spend := newVendorSpend(log)
-	rst := newRestarts()
+	rst := newRestarts(power)
 	rpcs := newRPCs()
 	records := newRecords()
 	mrg := newMerges()
@@ -96,7 +99,7 @@ func Open(log dlog.Logger, root string) (*Surface, error) {
 		"address": srv.Addr(),
 		"target":  srv.TargetPath(),
 	})
-	return &Surface{root: root, srv: srv, log: log, version: version, latencies: lat, spend: spend, restarts: rst, rpcs: rpcs, records: records, merges: mrg, cache: cache, shimLife: life, quiet: quiet, prompts: prompts, visibility: visibility, idleBeforePark: idleBeforePark, pages: pages,
+	return &Surface{power: power, root: root, srv: srv, log: log, version: version, latencies: lat, spend: spend, restarts: rst, rpcs: rpcs, records: records, merges: mrg, cache: cache, shimLife: life, quiet: quiet, prompts: prompts, visibility: visibility, idleBeforePark: idleBeforePark, pages: pages,
 		emacs: procmetrics.NewEmacsProcess(log)}, nil
 }
 
@@ -168,7 +171,7 @@ func (s *Surface) RegisterProcesses(reader procmetrics.Reader, sockDir, diskPath
 	if err := s.srv.Registry().Register(c); err != nil {
 		return fmt.Errorf("runtimemetrics: register the process collector: %w", err)
 	}
-	windows := procmetrics.NewWindows(c, clock.System{})
+	windows := procmetrics.NewWindows(c, clock.System{}, s.power)
 	for _, collector := range windows.Collectors() {
 		if err := s.srv.Registry().Register(collector); err != nil {
 			return fmt.Errorf("runtimemetrics: register the restart windows' series: %w", err)

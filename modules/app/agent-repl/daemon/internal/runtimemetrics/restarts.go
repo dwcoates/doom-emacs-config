@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"agent-repld/internal/ids"
+	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/restarttiming"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -52,11 +53,13 @@ type restartKey struct {
 	phase   string
 	cause   string
 	outcome restarttiming.Outcome
+	power   powerlabels.Labels
 }
 
 type affectedKey struct {
 	kind  restarttiming.AffectedKind
 	cause restarttiming.ReconnectCause
+	power powerlabels.Labels
 }
 
 type workspaceRestartKey struct {
@@ -65,40 +68,53 @@ type workspaceRestartKey struct {
 	workspace ids.WorkspaceID
 }
 
+// lastRestart is a workspace's latest duration of a restart phase and the
+// host's power when it was observed, so the one latest duration stays one
+// series however the power changed between restarts.
+type lastRestart struct {
+	seconds float64
+	power   powerlabels.Labels
+}
+
 // restarts holds the restart histograms and each workspace's last restart
 // durations. Like latencies, it is a prometheus.Collector reading only its
 // own state.
 type restarts struct {
+	// power reads the host's power at each observation, which labels the
+	// observation's series.
+	power  powerlabels.Reader
 	mu     sync.Mutex
 	series map[restartKey]*histogram
-	last   map[workspaceRestartKey]float64
+	last   map[workspaceRestartKey]lastRestart
 	// affected is each restart's affected count.
 	affected map[affectedKey]*histogram
 
 	seriesDesc, lastDesc, affectedDesc *prometheus.Desc
 }
 
-func newRestarts() *restarts {
+func newRestarts(power powerlabels.Reader) *restarts {
 	return &restarts{
+		power:    power,
 		series:   map[restartKey]*histogram{},
-		last:     map[workspaceRestartKey]float64{},
+		last:     map[workspaceRestartKey]lastRestart{},
 		affected: map[affectedKey]*histogram{},
 		affectedDesc: prometheus.NewDesc(RestartAffectedName,
 			"How many workspaces (host, web) or shim sessions (shim) one restart affected, by cause and phase.",
-			[]string{"cause", "phase"}, nil),
+			powerlabels.WithNames("cause", "phase"), nil),
 		seriesDesc: prometheus.NewDesc(RestartName,
 			"How long a restart or one of its phases took (internal/restarttiming), by restart, phase, cause and outcome.",
-			[]string{"restart", "phase", "cause", "outcome"}, nil),
+			powerlabels.WithNames("restart", "phase", "cause", "outcome"), nil),
 		lastDesc: prometheus.NewDesc(WorkspaceRestartLastName,
 			"How long a workspace's latest restart phase took, by restart, phase and workspace.",
-			[]string{"restart", "phase", "workspace"}, nil),
+			powerlabels.WithNames("restart", "phase", "workspace"), nil),
 	}
 }
 
 func (r *restarts) observe(o restarttiming.Observation) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	key := restartKey{restart: o.Restart(), phase: o.Phase(), cause: o.Cause(), outcome: o.Outcome()}
+	power := r.power.Read()
+	key := restartKey{restart: o.Restart(), phase: o.Phase(), cause: o.Cause(), outcome: o.Outcome(), power: power}
 	h := r.series[key]
 	if h == nil {
 		h = newHistogram(bucketsOf(o.Restart()))
@@ -106,14 +122,14 @@ func (r *restarts) observe(o restarttiming.Observation) {
 	}
 	h.observe(o.Seconds())
 	if ws := o.Workspace(); ws != "" {
-		r.last[workspaceRestartKey{restart: o.Restart(), phase: o.Phase(), workspace: ws}] = o.Seconds()
+		r.last[workspaceRestartKey{restart: o.Restart(), phase: o.Phase(), workspace: ws}] = lastRestart{seconds: o.Seconds(), power: power}
 	}
 }
 
 func (r *restarts) observeAffected(a restarttiming.Affected) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	key := affectedKey{kind: a.Kind(), cause: a.Cause()}
+	key := affectedKey{kind: a.Kind(), cause: a.Cause(), power: r.power.Read()}
 	h := r.affected[key]
 	if h == nil {
 		h = newHistogram(affectedBuckets)
@@ -145,10 +161,10 @@ func (r *restarts) Collect(ch chan<- prometheus.Metric) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for key, h := range r.series {
-		ch <- h.metric(r.seriesDesc, string(key.restart), key.phase, key.cause, string(key.outcome))
+		ch <- h.metric(r.seriesDesc, key.power.Append(string(key.restart), key.phase, key.cause, string(key.outcome))...)
 	}
 	for key, h := range r.affected {
-		ch <- h.metric(r.affectedDesc, string(key.cause), string(key.kind))
+		ch <- h.metric(r.affectedDesc, key.power.Append(string(key.cause), string(key.kind))...)
 	}
 	keys := make([]workspaceRestartKey, 0, len(r.last))
 	for k := range r.last {
@@ -164,7 +180,7 @@ func (r *restarts) Collect(ch chan<- prometheus.Metric) {
 		return keys[i].workspace < keys[j].workspace
 	})
 	for _, k := range keys {
-		ch <- prometheus.MustNewConstMetric(r.lastDesc, prometheus.GaugeValue, r.last[k], string(k.restart), k.phase, string(k.workspace))
+		ch <- prometheus.MustNewConstMetric(r.lastDesc, prometheus.GaugeValue, r.last[k].seconds, r.last[k].power.Append(string(k.restart), k.phase, string(k.workspace))...)
 	}
 }
 

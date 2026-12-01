@@ -8,6 +8,8 @@ import (
 
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/powerlabels"
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"agent-repld/internal/restarttiming"
 )
 
@@ -19,7 +21,7 @@ func newWindowsHarness(t *testing.T) (*harness, *Windows, *clocktest.Scripted) {
 	t.Helper()
 	h := newHarness(t, newWorld())
 	clk := clocktest.New(windowEpoch)
-	ws := NewWindows(h.collector, clk)
+	ws := NewWindows(h.collector, clk, powerlabelstest.AC())
 	for _, c := range ws.Collectors() {
 		h.reg.MustRegister(c)
 	}
@@ -49,7 +51,7 @@ func (h *harness) histogram(t *testing.T, name string, labels ...string) (sum fl
 
 // windowLabels are a daemon_boot window's labels for one stat.
 func windowLabels(process, stat string) []string {
-	return []string{"restart", "daemon_boot", "phase", "sessions_up", "process", process, "stat", stat}
+	return []string{"restart", "daemon_boot", "phase", "sessions_up", "process", process, "stat", stat, "power_source", "ac", "power_mode", "standard"}
 }
 
 func mustObserved(t *testing.T, h *harness, name string, want float64, labels ...string) {
@@ -202,5 +204,30 @@ func TestRunReadsAtOnceWhenAWindowOpensAndAgainEveryHalfSecond(t *testing.T) {
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run = %v, want the context's end", err)
+	}
+}
+
+func TestAClosedWindowIsLabelledByThePowerWhenItCloses(t *testing.T) {
+	// Arrange: the window opens on AC and the host is on battery in low power
+	// mode when it closes.
+	h, ws, clk := newWindowsHarness(t)
+	power := powerlabelstest.AC()
+	ws.power = power
+	closeWindow := ws.OpenWindow(restarttiming.DaemonBoot, "sessions_up", time.Minute, restarttiming.Watched{Process: ProcessDaemon})
+	ws.Sample()
+	clk.Set(windowEpoch.Add(time.Second))
+	power.Labels = powerlabels.Labels{Source: "battery", Mode: powerlabels.ModeLow}
+
+	// Act
+	closeWindow()
+	ws.Sample()
+
+	// Assert
+	labels := []string{"restart", "daemon_boot", "phase", "sessions_up", "process", ProcessDaemon, "stat", statMax, "power_source", "battery", "power_mode", "low"}
+	if _, count := h.histogram(t, WindowResidentName, labels...); count != 1 {
+		t.Fatalf("%s%v observed %d times, want once", WindowResidentName, labels, count)
+	}
+	if _, count := h.histogram(t, WindowResidentName, windowLabels(ProcessDaemon, statMax)...); count != 0 {
+		t.Fatalf("the window was also recorded under the power it opened in")
 	}
 }

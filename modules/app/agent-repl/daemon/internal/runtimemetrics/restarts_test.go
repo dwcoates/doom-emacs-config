@@ -19,11 +19,11 @@ func TestARestartIsServedInItsBuckets(t *testing.T) {
 
 	// Assert
 	mustContain(t, body,
-		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",restart="deploy",le="1"} 0`,
-		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",restart="deploy",le="2"} 1`,
-		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",restart="deploy",le="5"} 2`,
-		`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="build",restart="deploy"} 2`,
-		`agentrepl_restart_seconds_sum{cause="",outcome="ok",phase="build",restart="deploy"} 5.5`,
+		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",power_mode="standard",power_source="ac",restart="deploy",le="1"} 0`,
+		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",power_mode="standard",power_source="ac",restart="deploy",le="2"} 1`,
+		`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="build",power_mode="standard",power_source="ac",restart="deploy",le="5"} 2`,
+		`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="build",power_mode="standard",power_source="ac",restart="deploy"} 2`,
+		`agentrepl_restart_seconds_sum{cause="",outcome="ok",phase="build",power_mode="standard",power_source="ac",restart="deploy"} 5.5`,
 	)
 }
 
@@ -38,8 +38,8 @@ func TestOutcomesAndCausesAreSeparateSeries(t *testing.T) {
 
 	// Assert
 	mustContain(t, body,
-		`agentrepl_restart_seconds_count{cause="build_stale",outcome="ok",phase="run",restart="shim_restart"} 1`,
-		`agentrepl_restart_seconds_count{cause="restart_verb",outcome="failed",phase="run",restart="shim_restart"} 1`,
+		`agentrepl_restart_seconds_count{cause="build_stale",outcome="ok",phase="run",power_mode="standard",power_source="ac",restart="shim_restart"} 1`,
+		`agentrepl_restart_seconds_count{cause="restart_verb",outcome="failed",phase="run",power_mode="standard",power_source="ac",restart="shim_restart"} 1`,
 	)
 }
 
@@ -53,7 +53,7 @@ func TestAWorkspaceRestartKeepsItsLatestDuration(t *testing.T) {
 	body := scrape(t, s)
 
 	// Assert
-	mustContain(t, body, `agentrepl_workspace_restart_last_seconds{phase="start",restart="workspace_start",workspace="ws1"} 3`)
+	mustContain(t, body, `agentrepl_workspace_restart_last_seconds{phase="start",power_mode="standard",power_source="ac",restart="workspace_start",workspace="ws1"} 3`)
 }
 
 func TestARestartOfNoWorkspaceHasNoLatestDuration(t *testing.T) {
@@ -85,8 +85,8 @@ func TestAForgottenWorkspaceLosesItsLatestDurationsButNotTheHistogram(t *testing
 		t.Fatalf("ws1's latest duration outlived it:\n%s", body)
 	}
 	mustContain(t, body,
-		`agentrepl_workspace_restart_last_seconds{phase="run",restart="handover_transfer",workspace="ws2"} 1`,
-		`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="run",restart="handover_transfer"} 2`,
+		`agentrepl_workspace_restart_last_seconds{phase="run",power_mode="standard",power_source="ac",restart="handover_transfer",workspace="ws2"} 1`,
+		`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="run",power_mode="standard",power_source="ac",restart="handover_transfer"} 2`,
 	)
 }
 
@@ -111,13 +111,13 @@ func TestAffectedCountsAreServedPerCauseAndPhase(t *testing.T) {
 
 	// Assert
 	mustContain(t, body,
-		`agentrepl_restart_affected_bucket{cause="successor",phase="host",le="13"} 0`,
-		`agentrepl_restart_affected_bucket{cause="successor",phase="host",le="21"} 1`,
-		`agentrepl_restart_affected_bucket{cause="successor",phase="host",le="144"} 2`,
-		`agentrepl_restart_affected_count{cause="successor",phase="host"} 2`,
-		`agentrepl_restart_affected_sum{cause="successor",phase="host"} 140`,
-		`agentrepl_restart_affected_count{cause="cold",phase="web"} 1`,
-		`agentrepl_restart_affected_count{cause="cold",phase="shim"} 1`,
+		`agentrepl_restart_affected_bucket{cause="successor",phase="host",power_mode="standard",power_source="ac",le="13"} 0`,
+		`agentrepl_restart_affected_bucket{cause="successor",phase="host",power_mode="standard",power_source="ac",le="21"} 1`,
+		`agentrepl_restart_affected_bucket{cause="successor",phase="host",power_mode="standard",power_source="ac",le="144"} 2`,
+		`agentrepl_restart_affected_count{cause="successor",phase="host",power_mode="standard",power_source="ac"} 2`,
+		`agentrepl_restart_affected_sum{cause="successor",phase="host",power_mode="standard",power_source="ac"} 140`,
+		`agentrepl_restart_affected_count{cause="cold",phase="web",power_mode="standard",power_source="ac"} 1`,
+		`agentrepl_restart_affected_count{cause="cold",phase="shim",power_mode="standard",power_source="ac"} 1`,
 	)
 }
 
@@ -135,13 +135,13 @@ func TestWorkspaceReconnectBucketsReachPastTheOldTopBucket(t *testing.T) {
 		wantTop string
 	}{
 		{"a cold web reconnect resolves 500s", restarttiming.OfReconnect("w1", restarttiming.ReconnectWeb, restarttiming.ReconnectCold, 500*time.Second),
-			`agentrepl_restart_seconds_bucket{cause="cold",outcome="ok",phase="web",restart="workspace_reconnect",le="610"} 1`},
+			`agentrepl_restart_seconds_bucket{cause="cold",outcome="ok",phase="web",power_mode="standard",power_source="ac",restart="workspace_reconnect",le="610"} 1`},
 		{"a cold web reconnect has its 233s bucket empty of 500s", restarttiming.OfReconnect("w1", restarttiming.ReconnectWeb, restarttiming.ReconnectCold, 500*time.Second),
-			`agentrepl_restart_seconds_bucket{cause="cold",outcome="ok",phase="web",restart="workspace_reconnect",le="233"} 0`},
+			`agentrepl_restart_seconds_bucket{cause="cold",outcome="ok",phase="web",power_mode="standard",power_source="ac",restart="workspace_reconnect",le="233"} 0`},
 		{"a handover host reconnect keeps its fine buckets", restarttiming.OfReconnect("w1", restarttiming.ReconnectHost, restarttiming.ReconnectSuccessor, 9500*time.Millisecond),
-			`agentrepl_restart_seconds_bucket{cause="successor",outcome="ok",phase="host",restart="workspace_reconnect",le="13"} 1`},
+			`agentrepl_restart_seconds_bucket{cause="successor",outcome="ok",phase="host",power_mode="standard",power_source="ac",restart="workspace_reconnect",le="13"} 1`},
 		{"another restart keeps the old top bucket", restarttiming.OfDeploy(restarttiming.DeployTotal, restarttiming.OK, 500*time.Second),
-			`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="total",restart="deploy",le="233"} 0`},
+			`agentrepl_restart_seconds_bucket{cause="",outcome="ok",phase="total",power_mode="standard",power_source="ac",restart="deploy",le="233"} 0`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

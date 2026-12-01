@@ -3,6 +3,8 @@ package runtimemetrics
 import (
 	"time"
 
+	"agent-repld/internal/powerlabels"
+
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -113,19 +115,19 @@ func newMerges() merges {
 		}, []string{"span", "outcome"}),
 		mediations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediationSpanName, Help: "A deploy check's rollout, assessment and total spans, by span and how it ended.", Buckets: mergeBuckets,
-		}, []string{"span", "outcome"}),
+		}, powerlabels.WithNames("span", "outcome")),
 		remediations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: RemediationSpanName, Help: "A deploy remediation, from its dispatch to the check that ended it, by how it ended.", Buckets: mergeBuckets,
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		remediationGates: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: RemediationGateRoundsName, Help: "Failed gates of a deploy remediation's finish before it landed or was given up, by which.", Buckets: roundCountBuckets,
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		chainRedeploys: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediationChainRedeploysName, Help: "Remediations deployed in a row before the queue advanced, per chain, by how its last mediation ended.", Buckets: roundCountBuckets,
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		chainSpans: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediationChainSpanName, Help: "How long a chain of mediations held the queue, from its first deploy, by how its last ended.", Buckets: mergeBuckets,
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		inARow: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: RemediationsInARowName, Help: "Remediations deployed in a row since the queue last advanced; 0 when no mediation is owed.",
 		}),
@@ -149,13 +151,13 @@ func newMerges() merges {
 		}, []string{"notice"}),
 		mediatorTurnTokens: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediatorTurnTokensName, Help: "Tokens a deploy mediator's turn spent, by the phase of its run the turn ended in and the kind of token.", Buckets: turnTokenBuckets,
-		}, []string{"phase", "kind"}),
+		}, powerlabels.WithNames("phase", "kind")),
 		mediatorCompactions: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediatorCompactionName, Help: "How long a compaction of a deploy mediator, or owing it to its next start, took, by how it ended.", Buckets: mergeBuckets,
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		mediatorRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MediatorRunsName, Help: "Deploy mediator runs, from a deploy's hot reload to the approval or finish that ended it, by how it ended.",
-		}, []string{"outcome"}),
+		}, powerlabels.WithNames("outcome")),
 		productionChecks: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: ProductionChecksName, Help: "Production checks decided, by how each ended, and spans a pause left unreviewed.",
 		}, []string{"outcome"}),
@@ -190,7 +192,7 @@ func (s *Surface) ObserveMediationSpan(span, outcome string, took time.Duration)
 	if s == nil {
 		return
 	}
-	s.merges.mediations.WithLabelValues(span, outcome).Observe(took.Seconds())
+	s.merges.mediations.WithLabelValues(s.power.Read().Append(span, outcome)...).Observe(took.Seconds())
 }
 
 // ObserveMediationChain implements merge.Meter. The off surface records
@@ -199,8 +201,9 @@ func (s *Surface) ObserveMediationChain(outcome string, redeploys int, took time
 	if s == nil {
 		return
 	}
-	s.merges.chainRedeploys.WithLabelValues(outcome).Observe(float64(redeploys))
-	s.merges.chainSpans.WithLabelValues(outcome).Observe(took.Seconds())
+	power := s.power.Read()
+	s.merges.chainRedeploys.WithLabelValues(power.Append(outcome)...).Observe(float64(redeploys))
+	s.merges.chainSpans.WithLabelValues(power.Append(outcome)...).Observe(took.Seconds())
 }
 
 // ObserveRemediation implements merge.Meter. The off surface records
@@ -209,7 +212,7 @@ func (s *Surface) ObserveRemediation(outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.remediations.WithLabelValues(outcome).Observe(took.Seconds())
+	s.merges.remediations.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
 }
 
 // ObserveRemediationGateRounds implements merge.Meter. The off surface
@@ -218,7 +221,7 @@ func (s *Surface) ObserveRemediationGateRounds(outcome string, n int) {
 	if s == nil {
 		return
 	}
-	s.merges.remediationGates.WithLabelValues(outcome).Observe(float64(n))
+	s.merges.remediationGates.WithLabelValues(s.power.Read().Append(outcome)...).Observe(float64(n))
 }
 
 // SetRemediationsInARow implements merge.Meter. The off surface records
@@ -269,7 +272,7 @@ func (s *Surface) ObserveMediatorTurnTokens(phase, kind string, tokens uint64) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorTurnTokens.WithLabelValues(phase, kind).Observe(float64(tokens))
+	s.merges.mediatorTurnTokens.WithLabelValues(s.power.Read().Append(phase, kind)...).Observe(float64(tokens))
 }
 
 // ObserveMediatorCompaction implements merge.Meter. The off surface records
@@ -278,7 +281,7 @@ func (s *Surface) ObserveMediatorCompaction(outcome string, took time.Duration) 
 	if s == nil {
 		return
 	}
-	s.merges.mediatorCompactions.WithLabelValues(outcome).Observe(took.Seconds())
+	s.merges.mediatorCompactions.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
 }
 
 // CountMediatorRun implements merge.Meter. The off surface records nothing.
@@ -286,7 +289,7 @@ func (s *Surface) CountMediatorRun(outcome string) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorRuns.WithLabelValues(outcome).Inc()
+	s.merges.mediatorRuns.WithLabelValues(s.power.Read().Append(outcome)...).Inc()
 }
 
 // CountRaceFinding implements merge.Meter: one race finding found, by

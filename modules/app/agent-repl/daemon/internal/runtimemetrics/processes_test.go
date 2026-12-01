@@ -1,6 +1,7 @@
 package runtimemetrics
 
 import (
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"context"
 	"errors"
 	"os"
@@ -34,7 +35,7 @@ func onAC() (bool, error) { return false, nil }
 
 func TestRegisterProcessesServesTheDaemonsProcess(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -61,7 +62,7 @@ func TestRegisterProcessesServesTheDaemonsProcess(t *testing.T) {
 
 func TestRegisterProcessesRefusesAnIncompleteCollector(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -88,7 +89,7 @@ func TestTheOffSurfaceRegistersNoProcesses(t *testing.T) {
 
 func TestLatestAnswersTheRegisteredCollectorsScrape(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -109,7 +110,7 @@ func TestLatestAnswersTheRegisteredCollectorsScrape(t *testing.T) {
 
 func TestLatestIsUnsampledWithNoCollector(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -139,7 +140,7 @@ func TestTheOffSurfaceHasNoSample(t *testing.T) {
 
 func TestSampleProcessesSamplesTheRegisteredCollectorAtOnce(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -174,7 +175,7 @@ func TestSampleProcessesSamplesTheRegisteredCollectorAtOnce(t *testing.T) {
 
 func TestSampleProcessesWithNothingToSampleWaitsForTheEnd(t *testing.T) {
 	open := func(t *testing.T) *Surface {
-		s, err := Open(dlog.NewTestLogger(), t.TempDir())
+		s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}
@@ -215,7 +216,7 @@ func TestSampleProcessesWithNothingToSampleWaitsForTheEnd(t *testing.T) {
 
 func TestAWindowWithNoProcessCollectorMeasuresNothing(t *testing.T) {
 	open := func(t *testing.T) *Surface {
-		s, err := Open(dlog.NewTestLogger(), t.TempDir())
+		s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}

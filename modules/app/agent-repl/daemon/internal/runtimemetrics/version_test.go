@@ -1,6 +1,7 @@
 package runtimemetrics
 
 import (
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestTheSurfaceServesTheDeployedVersion(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			s, err := Open(dlog.NewTestLogger(), t.TempDir())
+			s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 			if err != nil {
 				t.Fatalf("Open: %v", err)
 			}
@@ -41,7 +42,7 @@ func TestTheSurfaceServesTheDeployedVersion(t *testing.T) {
 
 func TestAWithdrawnVersionLeavesNoSeries(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
