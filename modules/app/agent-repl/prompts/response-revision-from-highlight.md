@@ -17,6 +17,7 @@ Rewrite the response whole so it answers their message about those words.
 
 - Keep the response's shape. If it is a TLDR tree, answer with the same tree, its header line included.
 - Put the answer where the highlighted words are: add new branches beneath the branch that holds them, or update that branch, whichever answers the message best.
+- Add no deeper than one level beneath any branch you change: a changed branch may gain several children but never grandchildren, so a child you add is a leaf. Keep additions brief, and prefer one child over several. Pruning branches is always fine.
 - Keep every other branch exactly as it was, word for word. Renumber a sibling only when a branch you added before it shifts its number.
 - Follow every formatting rule the original response followed.
 
