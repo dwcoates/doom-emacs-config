@@ -3169,11 +3169,14 @@ The buffer and the prior window configuration are both restored after."
   "Blue is every way the workspace is UNUSABLE right now (owner ruling,
 2026-10-02): an agent-repl fault, a network fault and a refused close.  A
 turn that died with agent-repl's machinery is one (owner ruling,
-2026-10-06), and so is the daemon itself being impaired."
+2026-10-06), and so is the daemon itself being impaired.  Every wait on
+the vendor (submitting, awaiting a response, a silent vendor) is blue too
+(owner ruling, 2026-12-01), which leaves the composer open."
   ;; Act / Assert
   (should (equal (sort (agent-repl-test-status--arms-taking "blue") #'string<)
                  (sort (list :severed :dead :start-failed :turn-died :network-fault
-                             :closing :daemon-impaired)
+                             :closing :daemon-impaired
+                             :submitting :awaiting-response :vendor-silent)
                        #'string<))))
 
 (ert-deftest agent-repl-test-tab-spec-turn-died-is-blue ()
