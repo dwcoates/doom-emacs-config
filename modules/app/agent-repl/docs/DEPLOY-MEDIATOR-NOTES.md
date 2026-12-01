@@ -320,3 +320,22 @@ Its brief names this file, and it is the mediator's to write.
   unchanged. The gate spawns the host's Emacs.app, so any concurrent Emacs
   reinstall fails it: whether the gate should run a pinned copy of its own is a
   design question for the owner, not a remediation.
+- `elisp.wire.contract-breach message=PersistentWifiState field=acHold`, logged
+  by the 2026-12-01T04:19:45Z deploy, was a proto `optional` message field
+  (`ac_hold`) the hand-written elisp codec never learned: the codec's pin test
+  then covered only oneof arms, so an added optional field passed the gate.
+  The fix (`066919e648`) pins the codec's full field list against the generated
+  binding, so the next such gap fails the gate rather than the deploy.
+- A gate failure of `daemon.persistentwifi.mode` "could not be held to its
+  effective state" with cause `context canceled (signal: killed)` in a boot
+  refusal test (`TestBootRefusesWithoutAnAccountRoot`, 2026-12-01T04:56Z) was
+  the daemon standing down while its `pmset` write ran: the controller recorded
+  the abandoned write as a failed hold. The fix (`ffb2742f7b` and its siblings
+  for the display and legacy-dim writes) records a write whose context ended at
+  INFO as abandoned, as `readLocked` already did for reads. The pattern to look
+  for in any future race of this shape is a host write under the run context
+  logging ERROR without checking `ctx.Err()`; `Update`'s request-context write
+  and `askAuthorization` still have that gap, on paths no shutdown cancels.
+- A warning burst is assessed as an event, not by its operation name: the
+  2026-11-30T22:37Z summarizer burst (`daemon.workspace.summarize_before_start`)
+  was one network outage touching every workspace at once, not many defects.

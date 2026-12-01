@@ -244,7 +244,8 @@ func (c *Controller) loadStoredModeLocked(rd reading) {
 // holdModeLocked holds the host's mode to the effective one (effectiveMode)
 // when it differs: AC power forces it on over any stored choice, and the
 // stored choice is applied again once the machine leaves AC power. Each such
-// write is recorded at INFO. A source that is not heard is left alone, and so
+// write is recorded at INFO; one that fails is recorded at ERROR, unless its
+// caller abandoned it, which is recorded at INFO as abandoned. A source that is not heard is left alone, and so
 // is a mode that could not be read. Answers the reading after the write.
 // Caller holds mu.
 func (c *Controller) holdModeLocked(ctx context.Context, rd reading, trigger string) reading {
@@ -261,6 +262,14 @@ func (c *Controller) holdModeLocked(ctx context.Context, rd reading, trigger str
 	}
 	fields := dlog.Context{"trigger": trigger, "power_source": c.powerSource.name(), "stored_on": c.storedOn, "effective_on": want, "lid": c.lid.name()}
 	if err := c.host.SetSleepDisabled(ctx, want); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			// A write its caller abandoned (the daemon standing down
+			// mid-write) says nothing about whether the mode can be held:
+			// nothing is recorded (readLocked).
+			fields["cause"] = ctxErr.Error()
+			c.log.Info(opMode, "the persistent wifi mode write was abandoned by its caller; nothing is recorded", fields)
+			return rd
+		}
 		fields["cause"] = err.Error()
 		c.log.Error(opMode, "the persistent wifi mode could not be held to its effective state; it is tried again on the next change", fields)
 		return rd

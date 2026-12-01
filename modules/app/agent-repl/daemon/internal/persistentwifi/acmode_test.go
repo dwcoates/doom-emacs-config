@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	msgForcedOn   = "AC power forced persistent wifi mode on over the stored choice"
-	msgStoredBack = "the machine left AC power; the stored persistent wifi mode choice applies again"
+	msgForcedOn      = "AC power forced persistent wifi mode on over the stored choice"
+	msgStoredBack    = "the machine left AC power; the stored persistent wifi mode choice applies again"
+	msgHoldFailed    = "the persistent wifi mode could not be held to its effective state; it is tried again on the next change"
+	msgHoldAbandoned = "the persistent wifi mode write was abandoned by its caller; nothing is recorded"
 )
 
 func modeInfos(h *harness, msg string) []dlog.Record {
@@ -205,5 +207,58 @@ func TestAnUpdateWhoseChoiceCannotBeKeptChangesNothing(t *testing.T) {
 	errs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opUpdate})
 	if len(errs) != 1 || errs[0].Context["cause"] != "read-only" {
 		t.Fatalf("ERROR records = %+v, want one naming the cause", errs)
+	}
+}
+
+// hearACWhileTheHoldIsAbandoned hears AC power over a stored off on a host
+// running off, with the caller's context ending while the forcing write runs:
+// the daemon standing down mid-write.
+func hearACWhileTheHoldIsAbandoned(t *testing.T) *harness {
+	t.Helper()
+	h := acHarness(t, false, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h.r.whileRunning(argPower("disablesleep", "1"), func(context.Context) { cancel() })
+	h.r.on(argPower("disablesleep", "1"), answer{err: context.Canceled})
+	h.c.powerSourceHeard(ctx, heardPowerSource(PowerAC))
+	return h
+}
+
+func TestAnAbandonedModeHoldRecordsNoError(t *testing.T) {
+	// Arrange and act
+	h := hearACWhileTheHoldIsAbandoned(t)
+
+	// Assert
+	if errs := h.records(dlog.LevelError, opMode); len(errs) != 0 {
+		t.Fatalf("ERROR records = %+v, want none for a write its caller abandoned", errs)
+	}
+}
+
+func TestAnAbandonedModeHoldIsRecordedAsAbandoned(t *testing.T) {
+	// Arrange and act
+	h := hearACWhileTheHoldIsAbandoned(t)
+
+	// Assert
+	abandoned := modeInfos(h, msgHoldAbandoned)
+	if len(abandoned) != 1 || abandoned[0].Context["cause"] != context.Canceled.Error() || abandoned[0].Context["trigger"] != "power_source_ac" {
+		t.Fatalf("INFO records = %+v, want one abandonment naming the context's end", h.records(dlog.LevelInfo, opMode))
+	}
+}
+
+func TestAFailedModeHoldUnderALiveContextIsRecordedAtError(t *testing.T) {
+	// Arrange: the forcing write is refused while the daemon runs on.
+	h := acHarness(t, false, false)
+	h.r.on(argPower("disablesleep", "1"), answer{out: "sudo: a password is required", code: 1})
+
+	// Act
+	h.hearSource(PowerAC)
+
+	// Assert
+	errs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opMode, Message: msgHoldFailed})
+	if len(errs) != 1 || errs[0].Context["trigger"] != "power_source_ac" || errs[0].Context["cause"] == "" {
+		t.Fatalf("ERROR records = %+v, want one failed hold naming its cause", h.records(dlog.LevelError, opMode))
+	}
+	if abandoned := modeInfos(h, msgHoldAbandoned); len(abandoned) != 0 {
+		t.Fatalf("INFO records = %+v, want no abandonment under a live context", abandoned)
 	}
 }

@@ -181,4 +181,123 @@ func TestRefreshUndoesAnEarlierBuildsLidDim(t *testing.T) {
 	}
 }
 
+func TestUndoingAnEarlierBuildsLidDimAbandonedByItsCaller(t *testing.T) {
+	const msgAbandoned = "undoing an earlier build's lid dim was abandoned by its caller at its {step}; nothing is recorded"
+	steps := []struct {
+		step   string
+		script func(h *harness)
+	}{
+		{step: "read", script: func(h *harness) { h.dims.getErr = context.Canceled }},
+		{step: "set", script: func(h *harness) { h.r.on(argBrightness("0.6"), answer{err: context.Canceled}) }},
+		{step: "clear", script: func(h *harness) {
+			h.r.on(argBrightness("0.6"), answer{})
+			h.dims.clearErr = context.Canceled
+		}},
+	}
+	asserts := []struct {
+		name   string
+		assert func(t *testing.T, h *harness, step string)
+	}{
+		{name: "records no ERROR", assert: func(t *testing.T, h *harness, _ string) {
+			if errs := h.records(dlog.LevelError, opDisplay); len(errs) != 0 {
+				t.Fatalf("ERROR records = %+v, want none", errs)
+			}
+		}},
+		{name: "records one abandonment naming its step and the context's end", assert: func(t *testing.T, h *harness, step string) {
+			var got []dlog.Record
+			for _, r := range h.records(dlog.LevelInfo, opDisplay) {
+				if r.Template == msgAbandoned {
+					got = append(got, r)
+				}
+			}
+			if len(got) != 1 || got[0].Context["step"] != step || got[0].Context["cause"] != context.Canceled.Error() {
+				t.Fatalf("INFO records = %+v, want one abandonment at its %s", h.records(dlog.LevelInfo, opDisplay), step)
+			}
+		}},
+	}
+	for _, st := range steps {
+		for _, a := range asserts {
+			t.Run(st.step+" "+a.name, func(t *testing.T) {
+				// Arrange: the boot's context has ended, the daemon standing
+				// down while it undoes the dim.
+				h := newHarness(t).standing(pmsetOff, summary(true, "Home"))
+				h.dims.level = ptr(0.6)
+				h.exists[tools.Brightness] = true
+				st.script(h)
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+
+				// Act
+				h.c.Refresh(ctx)
+
+				// Assert
+				a.assert(t, h, st.step)
+			})
+		}
+	}
+}
+
 func ptr(f float64) *float64 { return &f }
+
+func TestADisplayStepItsCallerAbandonedIsRecordedAsAbandoned(t *testing.T) {
+	const (
+		msgSleepAbandoned = "the display sleep was abandoned by its caller; nothing is recorded"
+		msgWakeAbandoned  = "the display wake was abandoned by its caller; nothing is recorded"
+	)
+	tests := []struct {
+		name   string
+		step   string
+		assert func(t *testing.T, h *harness)
+	}{
+		{name: "an abandoned sleep records no ERROR", step: argDisplaySleep, assert: func(t *testing.T, h *harness) {
+			if errs := h.records(dlog.LevelError, opDisplay); len(errs) != 0 {
+				t.Fatalf("ERROR records = %+v, want none", errs)
+			}
+		}},
+		{name: "an abandoned sleep records one abandonment naming the context's end", step: argDisplaySleep, assert: func(t *testing.T, h *harness) {
+			got := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opDisplay, Message: msgSleepAbandoned})
+			if len(got) != 1 || got[0].Context["cause"] != context.Canceled.Error() || got[0].Context["trigger"] != "lid_closed" {
+				t.Fatalf("INFO records = %+v, want one abandonment", h.records(dlog.LevelInfo, opDisplay))
+			}
+		}},
+		{name: "an abandoned sleep keeps no cause", step: argDisplaySleep, assert: func(t *testing.T, h *harness) {
+			if h.c.displayCause != "" {
+				t.Fatalf("display cause = %q, want none kept", h.c.displayCause)
+			}
+		}},
+		{name: "an abandoned wake records no ERROR", step: argDisplayWake, assert: func(t *testing.T, h *harness) {
+			if errs := h.records(dlog.LevelError, opDisplay); len(errs) != 0 {
+				t.Fatalf("ERROR records = %+v, want none", errs)
+			}
+		}},
+		{name: "an abandoned wake records one abandonment naming the context's end", step: argDisplayWake, assert: func(t *testing.T, h *harness) {
+			got := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opDisplay, Message: msgWakeAbandoned})
+			if len(got) != 1 || got[0].Context["cause"] != context.Canceled.Error() || got[0].Context["trigger"] != "lid_open" {
+				t.Fatalf("INFO records = %+v, want one abandonment", h.records(dlog.LevelInfo, opDisplay))
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the step's call ends its caller's context while it
+			// runs, the daemon standing down mid-step.
+			h := newHarness(t).standing(pmsetOn, summary(true, "Home"))
+			h.r.on(argDisplaySleep, answer{})
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			h.r.whileRunning(tt.step, func(context.Context) { cancel() })
+			h.r.on(tt.step, answer{err: context.Canceled})
+			lid := LidClosed
+			if tt.step == argDisplayWake {
+				h.hear(LidClosed)
+				lid = LidOpen
+			}
+
+			// Act
+			h.c.lidHeard(ctx, heardLid(lid))
+
+			// Assert
+			tt.assert(t, h)
+		})
+	}
+}
