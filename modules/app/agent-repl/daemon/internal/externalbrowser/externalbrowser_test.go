@@ -13,11 +13,10 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/externalbrowser"
 	"agent-repld/internal/usersetup"
+	"agent-repld/internal/usersetup/usersetuptest"
 )
 
 func TestValidate(t *testing.T) {
@@ -337,10 +336,10 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 			// Arrange.
 			cfg, record := recordingLauncher(t, tc.localState(t))
 			o, logger := newOpenerLogged(t, cfg)
-			gaps := &recordingGaps{}
+			rec := &usersetuptest.Recorder{}
 
 			// Act.
-			err := o.Open(context.Background(), o.log, gaps, "https://example.com/page", "stranger@example.com")
+			err := o.Open(context.Background(), o.log, rec.For(""), "https://example.com/page", "stranger@example.com")
 
 			// Assert.
 			if err == nil || !strings.Contains(err.Error(), usersetup.Doc) {
@@ -353,7 +352,7 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 				t.Fatalf("records = %+v, want an ERROR on branch %q naming the email", logger.Records(), tc.wantBranch)
 			}
 			var reported []string
-			for _, g := range gaps.reported {
+			for _, g := range rec.Of("") {
 				reported = append(reported, g.GetChromeProfile().GetAccountEmail())
 			}
 			if tc.wantGap == "" && len(reported) != 0 || tc.wantGap != "" && (len(reported) != 1 || reported[0] != tc.wantGap) {
@@ -660,10 +659,10 @@ func TestOpenSendsAnUnroutedSlackLinkToTheBrowser(t *testing.T) {
 	// Arrange.
 	cfg, record, marker := slackOpener(t, "exit 0")
 	o, logger := newOpenerLogged(t, cfg)
-	gaps := &recordingGaps{}
+	rec := &usersetuptest.Recorder{}
 
 	// Act.
-	err := o.Open(context.Background(), o.log, gaps, "https://other.slack.com/archives/C04FPU3L4JG", "")
+	err := o.Open(context.Background(), o.log, rec.For(""), "https://other.slack.com/archives/C04FPU3L4JG", "")
 
 	// Assert.
 	if err != nil {
@@ -678,8 +677,8 @@ func TestOpenSendsAnUnroutedSlackLinkToTheBrowser(t *testing.T) {
 	if !loggedBranch(logger.Records(), dlog.LevelDebug, "slack-unrouted") {
 		t.Fatalf("records = %+v, want a debug record on branch slack-unrouted", logger.Records())
 	}
-	if len(gaps.reported) != 1 || gaps.reported[0].GetSlackTeam().GetSubdomain() != "other" {
-		t.Fatalf("gaps = %v, want the one Slack team gap naming the subdomain", gaps.reported)
+	if got := rec.Of(""); len(got) != 1 || got[0].GetSlackTeam().GetSubdomain() != "other" {
+		t.Fatalf("gaps = %v, want the one Slack team gap naming the subdomain", got)
 	}
 }
 
@@ -699,26 +698,17 @@ func TestOpenReportsNoSlackGapForALinkItsTeamsName(t *testing.T) {
 			// Arrange.
 			cfg, _, _ := slackOpener(t, "exit 0")
 			o, _ := newOpenerLogged(t, cfg)
-			gaps := &recordingGaps{}
+			rec := &usersetuptest.Recorder{}
 
 			// Act.
-			_ = o.Open(context.Background(), o.log, gaps, tc.url, "")
+			_ = o.Open(context.Background(), o.log, rec.For(""), tc.url, "")
 
 			// Assert.
-			if len(gaps.reported) != 0 {
-				t.Fatalf("gaps = %v, want none", gaps.reported)
+			if got := rec.Of(""); len(got) != 0 {
+				t.Fatalf("gaps = %v, want none", got)
 			}
 		})
 	}
-}
-
-// recordingGaps records every unconfigured feature an open reports.
-type recordingGaps struct {
-	reported []*agentreplv1.UnconfiguredFeature
-}
-
-func (g *recordingGaps) Unconfigured(f *agentreplv1.UnconfiguredFeature) {
-	g.reported = append(g.reported, f)
 }
 
 // loggedBranch reports whether a record at level carries branch.

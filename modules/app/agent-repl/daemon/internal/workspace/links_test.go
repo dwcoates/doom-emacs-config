@@ -80,7 +80,7 @@ func TestOpenExternalHandsTheBrowserTheWorkspacesGaps(t *testing.T) {
 	f.browser.gaps[0].Unconfigured(slack)
 
 	// Assert
-	if got := f.configuration.gapsOf("w1"); len(got) != 1 || got[0] != slack {
+	if got := f.configuration.Of("w1"); len(got) != 1 || got[0] != slack {
 		t.Fatalf("gaps of w1 = %v, want the browser's report", got)
 	}
 }

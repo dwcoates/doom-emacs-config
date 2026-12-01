@@ -50,12 +50,6 @@ func bannerContext(ws ids.WorkspaceID, extra dlog.Context) dlog.Context {
 	return dlog.Merge(extra, dlog.Context{"workspace": string(ws), dlog.KeyWorkspaceID: string(ws)})
 }
 
-// Configuration answers the Gaps a banner's workspace reports unconfigured
-// features through (configmonitor.Monitor).
-type Configuration interface {
-	For(ws ids.WorkspaceID) usersetup.Gaps
-}
-
 // Compose builds one banner from the workspace's name. It runs on the banner's
 // own goroutine, so it may take its time (a model call summarizing the turn).
 type Compose func(ctx context.Context, name string) Banner
@@ -85,7 +79,7 @@ type Deps struct {
 	// Configuration is told when a banner meets an unconfigured feature:
 	// Zettel not allowed to notify, or a Focus that does not allow it. The
 	// banner's workspace is the one told (configmonitor.Monitor.For).
-	Configuration Configuration
+	Configuration usersetup.Monitor
 	// Log is the notifier's canonical logger.
 	Log dlog.Logger
 }

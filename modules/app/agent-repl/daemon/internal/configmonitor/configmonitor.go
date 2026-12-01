@@ -146,6 +146,8 @@ func (m *Monitor) forget(key reportKey) {
 	m.mu.Unlock()
 }
 
+var _ usersetup.Monitor = (*Monitor)(nil)
+
 // For answers the Gaps a site serving workspace WS reports through.
 func (m *Monitor) For(ws ids.WorkspaceID) usersetup.Gaps {
 	return gaps{m: m, ws: ws}

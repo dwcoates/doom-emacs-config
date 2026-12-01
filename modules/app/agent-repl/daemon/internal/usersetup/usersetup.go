@@ -9,6 +9,8 @@ import (
 	"fmt"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+
+	"agent-repld/internal/ids"
 )
 
 // Doc is the Setup section every per-user value is documented in.
@@ -35,3 +37,10 @@ type NoWorkspace struct{}
 
 // Unconfigured implements Gaps.
 func (NoWorkspace) Unconfigured(*agentreplv1.UnconfiguredFeature) {}
+
+// Monitor answers the Gaps a site serving workspace WS reports through: the
+// Configuration Monitor (configmonitor.Monitor), as every consumer of it
+// names it.
+type Monitor interface {
+	For(ws ids.WorkspaceID) Gaps
+}

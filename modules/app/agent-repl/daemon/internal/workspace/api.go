@@ -999,7 +999,7 @@ type Deps struct {
 	// Configuration is the Configuration Monitor: a verb serving a workspace
 	// reports every unconfigured feature it meets through the workspace's
 	// Gaps (configmonitor.Monitor.For). Required.
-	Configuration ConfigurationGaps
+	Configuration usersetup.Monitor
 	// Lifecycle reads a repository's `.agent-repl/lifecycle.yaml` at every
 	// create, for its creation stage. nil means the real filesystem
 	// (lifecycleconfig.OnDisk).
@@ -1623,10 +1623,4 @@ func (h SelectionHistory) String() string {
 // be judged again (StandingCloses implements it). It only appends.
 type CloseRequestReporter interface {
 	Reconsider(ws ids.WorkspaceID)
-}
-
-// ConfigurationGaps answers the Gaps a site serving one workspace reports
-// unconfigured features through (configmonitor.Monitor).
-type ConfigurationGaps interface {
-	For(ws ids.WorkspaceID) usersetup.Gaps
 }

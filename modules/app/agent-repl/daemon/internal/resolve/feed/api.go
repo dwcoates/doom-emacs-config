@@ -612,7 +612,7 @@ type Deps struct {
 	// gap through the workspace's Gaps when it holds a reference only an
 	// owner would link. nil reports nothing, which is what a test that is not
 	// about configuration wants.
-	Configuration Configuration
+	Configuration usersetup.Monitor
 	// SlackChannels answers the user's Slack channels by name
 	// (slackchannels.Directory), which a `#<channel-name>` of a workspace's
 	// text links to on SlackSubdomain (linkChannels). nil links no channel,
@@ -767,10 +767,4 @@ type DurableRows interface {
 	// DurableFeedRowRank answers the plane and order key one durable row is
 	// recorded at, found false for a row never recorded.
 	DurableFeedRowRank(ctx context.Context, id ids.WorkspaceID, rowID string) (plane int, key string, found bool, err error)
-}
-
-// Configuration answers the Gaps a workspace's text reports unconfigured
-// features through (configmonitor.Monitor).
-type Configuration interface {
-	For(ws ids.WorkspaceID) usersetup.Gaps
 }

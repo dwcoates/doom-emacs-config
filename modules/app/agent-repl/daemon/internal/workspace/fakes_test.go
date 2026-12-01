@@ -47,6 +47,7 @@ import (
 	"agent-repld/internal/shimlife"
 	"agent-repld/internal/turnlatch"
 	"agent-repld/internal/usersetup"
+	"agent-repld/internal/usersetup/usersetuptest"
 	"agent-repld/internal/wsm"
 )
 
@@ -4312,7 +4313,7 @@ type fixture struct {
 	banners    *fakeBanners
 	browser    *fakeBrowser
 	// configuration is the Configuration Monitor the verbs report through.
-	configuration *fakeConfiguration
+	configuration *usersetuptest.Recorder
 	hooks         *fakeHookRunner
 	lifecycle     *fakeLifecycle
 	stateDir      string
@@ -4418,7 +4419,7 @@ func newFixture(t *testing.T) *fixture {
 		host:           &fakeHost{},
 		banners:        &fakeBanners{},
 		browser:        &fakeBrowser{},
-		configuration:  &fakeConfiguration{},
+		configuration:  &usersetuptest.Recorder{},
 		hooks:          &fakeHookRunner{},
 		lifecycle:      &fakeLifecycle{},
 		stateDir:       t.TempDir(),
@@ -5758,38 +5759,4 @@ func (d *fakeDB) SetTreeWrapColumns(_ context.Context, id ids.WorkspaceID, colum
 	}
 	d.treeWrap[id] = *columns
 	return nil
-}
-
-// fakeConfiguration records every unconfigured feature reported for each
-// workspace.
-type fakeConfiguration struct {
-	mu       sync.Mutex
-	reported map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature
-}
-
-// For implements ConfigurationGaps.
-func (f *fakeConfiguration) For(ws ids.WorkspaceID) usersetup.Gaps {
-	return fakeGaps{f: f, ws: ws}
-}
-
-// gapsOf answers the features reported for WS.
-func (f *fakeConfiguration) gapsOf(ws ids.WorkspaceID) []*agentreplv1.UnconfiguredFeature {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]*agentreplv1.UnconfiguredFeature(nil), f.reported[ws]...)
-}
-
-// fakeGaps is For's answer.
-type fakeGaps struct {
-	f  *fakeConfiguration
-	ws ids.WorkspaceID
-}
-
-func (g fakeGaps) Unconfigured(feature *agentreplv1.UnconfiguredFeature) {
-	g.f.mu.Lock()
-	defer g.f.mu.Unlock()
-	if g.f.reported == nil {
-		g.f.reported = map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature{}
-	}
-	g.f.reported[g.ws] = append(g.f.reported[g.ws], feature)
 }

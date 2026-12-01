@@ -33,8 +33,8 @@ func TestReportUnconfiguredFeatureHandsTheMeetingToTheMonitor(t *testing.T) {
 	if resp.Msg.GetSuccess() == nil {
 		t.Fatalf("result = %v, want success", resp.Msg.GetResult())
 	}
-	gaps := h.Configuration.gaps()
-	if len(gaps) != 1 || gaps[0].ws != testWorkspaceID || gaps[0].feature.GetSlackTeam().GetSubdomain() != "acme" {
+	gaps := h.Configuration.All()
+	if len(gaps) != 1 || gaps[0].WS != testWorkspaceID || gaps[0].Feature.GetSlackTeam().GetSubdomain() != "acme" {
 		t.Fatalf("reported %+v, want the one meeting", gaps)
 	}
 }
@@ -54,7 +54,7 @@ func TestReportUnconfiguredFeatureRefusesAnUnknownWorkspace(t *testing.T) {
 	if resp.Msg.GetError().GetUnknownWorkspace() == nil {
 		t.Fatalf("result = %v, want unknown_workspace", resp.Msg.GetResult())
 	}
-	if gaps := h.Configuration.gaps(); len(gaps) != 0 {
+	if gaps := h.Configuration.All(); len(gaps) != 0 {
 		t.Fatalf("reported %+v, want none", gaps)
 	}
 }
@@ -82,7 +82,7 @@ func TestReportUnconfiguredFeatureRefusesAMalformedRequest(t *testing.T) {
 			if got := connectCode(t, err); got != connect.CodeInvalidArgument {
 				t.Fatalf("code = %v, want InvalidArgument", got)
 			}
-			if gaps := h.Configuration.gaps(); len(gaps) != 0 {
+			if gaps := h.Configuration.All(); len(gaps) != 0 {
 				t.Fatalf("reported %+v, want none", gaps)
 			}
 		})
@@ -162,11 +162,11 @@ func TestAPersistentWifiChangeTellsTheWorkspaceThatAskedOfAGap(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UpdatePersistentWifiMode: %v", err)
 			}
-			gaps := h.Configuration.gaps()
+			gaps := h.Configuration.All()
 			if len(gaps) != tt.want {
 				t.Fatalf("reported %+v, want %d", gaps, tt.want)
 			}
-			if tt.want == 1 && (gaps[0].ws != testWorkspaceID || gaps[0].feature.GetPmsetSudoGrant() == nil) {
+			if tt.want == 1 && (gaps[0].WS != testWorkspaceID || gaps[0].Feature.GetPmsetSudoGrant() == nil) {
 				t.Fatalf("reported %+v, want the pmset gap to the asking workspace", gaps)
 			}
 		})
