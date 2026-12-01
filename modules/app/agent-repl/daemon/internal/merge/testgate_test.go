@@ -342,8 +342,8 @@ func TestARunningSuiteSaysWhatItsTestsHaveSaidSoFar(t *testing.T) {
 		want   string
 	}{
 		{name: "nothing reported", output: "[agent-repl-tests] webapp: starting\n", want: "unreported"},
-		{name: "planned, nothing reported", output: "[agent-repl-tests] webapp: 3 units planned\n", want: "unreported"},
-		{name: "every verdict a pass", output: "[agent-repl-tests] webapp: 3 units planned\n[agent-repl-tests] unit webapp#00 [webapp] ok, 1.000s wall, 1.000s cpu\n", want: "passing"},
+		{name: "planned, nothing reported", output: "[agent-repl-tests] webapp: starting\n[agent-repl-tests] webapp: 3 units planned\n", want: "unreported"},
+		{name: "every verdict a pass", output: "[agent-repl-tests] webapp: starting\n[agent-repl-tests] webapp: 3 units planned\n[agent-repl-tests] unit webapp#00 [webapp] ok, 1.000s wall, 1.000s cpu\n", want: "passing"},
 		{name: "a failure among them", output: countsOutput, want: "failing"},
 	}
 	for _, tc := range tests {
