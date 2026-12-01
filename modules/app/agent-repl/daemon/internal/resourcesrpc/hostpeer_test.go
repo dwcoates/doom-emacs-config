@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	rmv1 "agentrepl/proto/resourcemanager/v1"
 
@@ -118,5 +119,23 @@ func TestHostPeerRecordsOnlyEachChange(t *testing.T) {
 	// Assert
 	if n := len(log.Records()); n != 2 || len(asked) != 4 {
 		t.Fatalf("%d records over %d asks, want one failure and one recovery: %+v", n, len(asked), log.Records())
+	}
+}
+
+func TestHostBoundIsThreeTimesTheMeasuredBootToServing(t *testing.T) {
+	// Arrange: the worst production boot measured from process start to serving.
+	measured := measuredBootToServing
+
+	// Act
+	ratio := float64(HostBound) / float64(measured)
+
+	// Assert: a bound under twice the boot fires on a booting daemon; one over
+	// three times it holds a sample on a dead daemon for longer than the
+	// measurement warrants.
+	if ratio < 2 || ratio > 3 {
+		t.Fatalf("HostBound = %s, %.2fx the measured boot %s; want two to three times", HostBound, ratio, measured)
+	}
+	if HostBound < 5039*time.Millisecond {
+		t.Fatalf("HostBound = %s is under the worst measured boot to serving", HostBound)
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
@@ -2257,5 +2258,55 @@ func TestAStandDownBeforeTheRevivalBeganDoesNotExcuseIt(t *testing.T) {
 	// Assert
 	if !logged(h.log.Records(), "error", opSubmit, "the revival reported success but the workspace still has no session") {
 		t.Fatalf("records = %+v, want the lying revival at ERROR", h.log.Records())
+	}
+}
+
+// TestSubmitToAMovedOffWorkspaceIsRefusedAsMovedAway pins that a workspace
+// moved off this daemon takes no prompt here, of any delivery: held "for the
+// new shim", it waited on a shim this daemon never starts, and with the shim
+// handed over it started a revival the successor's ownership refused.
+func TestSubmitToAMovedOffWorkspaceIsRefusedAsMovedAway(t *testing.T) {
+	const movedAway = "the workspace was moved off this daemon; the submission is refused so it is asked of the daemon it moved to"
+	tests := []struct {
+		name     string
+		kept     bool
+		shimGone bool
+		sub      Submission
+	}{
+		{name: "sealed, the shim still answering", sub: submission("t-after", "sent after the seal")},
+		{name: "sealed, the shim handed over", shimGone: true, sub: submission("t-after", "sent after the seal")},
+		{name: "kept, the shim still answering", kept: true, sub: submission("t-after", "sent after the move")},
+		{name: "kept, the shim handed over", kept: true, shimGone: true, sub: submission("t-after", "sent after the move")},
+		{name: "a prompt delivered on arrival, kept, the shim handed over", kept: true, shimGone: true, sub: notice("t-notice")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			moveOff(t, h, tc.kept)
+			h.clientReaped = tc.shimGone
+
+			// Act
+			disposition, err := h.q.Submit(context.Background(), tc.sub)
+
+			// Assert
+			if !errors.Is(err, bounce.ErrMovedAway) {
+				t.Fatalf("Submit = (%+v, %v), want ErrMovedAway", disposition, err)
+			}
+			if disposition.Delivered {
+				t.Fatalf("disposition = %+v, want nothing delivered", disposition)
+			}
+			h.waitRevivals()
+			if h.revivals != 0 {
+				t.Fatalf("revivals = %d, want none started for a workspace moved away", h.revivals)
+			}
+			noHolds(t, h)
+			if waits := h.db.arrivalWaits(t); len(waits) != 0 {
+				t.Fatalf("arrival waits = %+v, want none recorded", waits)
+			}
+			if !logged(h.log.Records(), "info", opSubmit, movedAway) {
+				t.Fatalf("records = %+v, want %q at info", h.log.Records(), movedAway)
+			}
+		})
 	}
 }

@@ -3,8 +3,10 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/wsm"
 )
@@ -69,14 +71,17 @@ func TestApplyModelRefusesAModelOutsideTheServedCatalog(t *testing.T) {
 func TestApplyModelFailureIsRecordedByItsCause(t *testing.T) {
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
+	dropped := errors.New("the held act was retired dropped without being applied")
 	tests := []struct {
 		name    string
 		ctx     context.Context
+		actErr  error
 		level   string
 		message string
 	}{
-		{name: "the queue refuses the switch", ctx: context.Background(), level: dlog.LevelError, message: "the model change was not accepted"},
-		{name: "the caller withdrew while it waited", ctx: cancelled, level: dlog.LevelInfo, message: "the model change was withdrawn before it was applied"},
+		{name: "the queue refuses the switch", ctx: context.Background(), actErr: dropped, level: dlog.LevelError, message: "the model change was not accepted"},
+		{name: "the caller withdrew while it waited", ctx: cancelled, actErr: dropped, level: dlog.LevelInfo, message: "the model change was withdrawn before it was applied"},
+		{name: "the workspace moved off this daemon", ctx: context.Background(), actErr: fmt.Errorf("session act on w1: %w", bounce.ErrMovedAway), level: dlog.LevelInfo, message: "the workspace was moved off this daemon; the model change is refused so it is asked of the daemon it moved to"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -84,14 +89,14 @@ func TestApplyModelFailureIsRecordedByItsCause(t *testing.T) {
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
 			f.cards.models, f.cards.hasModels = []string{"sonnet"}, true
-			f.queue.actErr = errors.New("the held act was retired dropped without being applied")
+			f.queue.actErr = tt.actErr
 
 			// Act.
 			err := f.verbs.ApplyModel(tt.ctx, "w1", "sonnet")
 
 			// Assert.
-			if err == nil {
-				t.Fatal("ApplyModel() = nil error, want the failure surfaced")
+			if !errors.Is(err, tt.actErr) {
+				t.Fatalf("ApplyModel() = %v, want the failure surfaced wrapping %v", err, tt.actErr)
 			}
 			rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: tt.level, Operation: opSetModel, Message: tt.message})
 			if !ok || rec.Context["model"] != "sonnet" || rec.Context["awaited"] != true {

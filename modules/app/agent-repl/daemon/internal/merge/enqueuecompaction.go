@@ -2,8 +2,10 @@ package merge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agentrepl/logging/logsite"
@@ -56,8 +58,10 @@ const opEnqueueCompaction = "daemon.merge.enqueue_compaction"
 // context it was meant to leave behind. A failure is recorded here as an
 // error while the request stands; a withdrawn request's failure (its context
 // ended, as a deploy handover's transfer of the workspace ends it) is
-// recorded by the caller as a withdrawal, not here as an error
-// (enqueueFailed).
+// recorded by the caller as a withdrawal, not here as an error, and one the
+// workspace's move to the successor daemon answered (bounce.ErrMovedAway) is
+// recorded here and by the caller at INFO, the successor carrying the request
+// on (enqueueFailed).
 func (o *orchestrator) compactForQueue(ctx context.Context, ws ids.WorkspaceID) error {
 	log := o.log(ctx, ws)
 	fields := dlog.Context{"workspace": string(ws)}
@@ -96,8 +100,18 @@ func (o *orchestrator) compactForQueue(ctx context.Context, ws ids.WorkspaceID) 
 // it. When CTX has ended the request was withdrawn mid-compaction: nothing is
 // recorded here, since the caller's withdrawal record is the one record of
 // that designed outcome, and the error is still answered.
+//
+// AN ERR OF bounce.ErrMovedAway IS A HANDOVER, NOT A FAILURE: the workspace
+// moved to the successor daemon while its enqueue compaction was asked of
+// this one, and the successor, which re-runs the request on adoption, carries
+// it on. It is recorded at INFO and still answered, so the caller puts
+// nothing in line here.
 func (o *orchestrator) enqueueFailed(ctx context.Context, log dlog.Logger, message logsite.Message, fields dlog.Context, err error) error {
-	if ctx.Err() == nil {
+	switch {
+	case ctx.Err() != nil:
+	case errors.Is(err, bounce.ErrMovedAway):
+		log.Info(opEnqueueCompaction, "the workspace moved to the successor daemon during its enqueue compaction; the successor carries the request on", withField(fields, "cause", err.Error()))
+	default:
 		log.Log(dlog.LevelError, opEnqueueCompaction, message, withField(fields, "error", err.Error()))
 	}
 	return err

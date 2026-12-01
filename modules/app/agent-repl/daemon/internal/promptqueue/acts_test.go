@@ -650,6 +650,49 @@ func TestSubmitSessionActAfterTheMoveSealedIsRefusedAsMovedAway(t *testing.T) {
 	transfer.finish(h, nil)
 }
 
+// TestSubmitSessionActOnAMovedOffWorkspaceIsRefusedAsMovedAway pins that a
+// workspace moved off this daemon takes no act here, whether or not its shim
+// still answers: with the shim handed over, the act used to be held and a
+// revival started, which the successor's ownership refused
+// (OpenWorkspaceError.transferring_away) and recorded as a failed delivery.
+func TestSubmitSessionActOnAMovedOffWorkspaceIsRefusedAsMovedAway(t *testing.T) {
+	const movedAway = "the workspace was moved off this daemon; the act is refused so it is asked of the daemon it moved to"
+	tests := []struct {
+		name     string
+		kept     bool
+		shimGone bool
+	}{
+		{name: "sealed, the shim still answering", kept: false, shimGone: false},
+		{name: "sealed, the shim handed over", kept: false, shimGone: true},
+		{name: "kept, the shim still answering", kept: true, shimGone: false},
+		{name: "kept, the shim handed over", kept: true, shimGone: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			moveOff(t, h, tc.kept)
+			h.clientReaped = tc.shimGone
+
+			// Act
+			err := h.q.SubmitSessionAct(context.Background(), theWorkspace, Act{Kind: ActCompact, Turn: "t-compact"})
+
+			// Assert
+			if !errors.Is(err, bounce.ErrMovedAway) {
+				t.Fatalf("SubmitSessionAct = %v, want ErrMovedAway", err)
+			}
+			h.waitRevivals()
+			if h.revivals != 0 {
+				t.Fatalf("revivals = %d, want none started for a workspace moved away", h.revivals)
+			}
+			noHolds(t, h)
+			if !logged(h.log.Records(), "info", opAct, movedAway) {
+				t.Fatalf("records = %+v, want %q at info", h.log.Records(), movedAway)
+			}
+		})
+	}
+}
+
 // TestAContextCutBehindAnotherRunningTurnStillQueues pins that only the SAME
 // turn is answered without delivery: a cut behind a different running turn
 // queues and starts at that turn's end.
@@ -673,7 +716,7 @@ func TestAContextCutBehindAnotherRunningTurnStillQueues(t *testing.T) {
 func TestSubmitSessionActRecordsAStandingRefusalAtItsLevelOrDebugForARedrive(t *testing.T) {
 	const (
 		noSession = "the workspace has no session to act on and none can be started"
-		movedAway = "the workspace's move has sealed what it carries; the act is refused so it is asked of the daemon the workspace moves to"
+		movedAway = "the workspace was moved off this daemon; the act is refused so it is asked of the daemon it moved to"
 	)
 	tests := []struct {
 		name      string
