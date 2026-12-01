@@ -1002,6 +1002,13 @@ type Meter interface {
 	// ObserveProductionChild records one production child's event
 	// (ProductionChildFolded, ProductionChildLanded, ProductionChildClosed).
 	ObserveProductionChild(event string)
+	// ObserveMediatorActivity records how long a deploy mediator's remediation
+	// finish spent on one activity (the MediatorActivity constants), by how
+	// the activity ended.
+	ObserveMediatorActivity(activity, outcome string, took time.Duration)
+	// ObserveDeployHold records one deploy hold a user took on a repository's
+	// deploys, from the hold to its release.
+	ObserveDeployHold(took time.Duration)
 	// CountMediatorRun records one deploy mediator run, by how it ended (the
 	// MediatorRun constants).
 	CountMediatorRun(outcome string)

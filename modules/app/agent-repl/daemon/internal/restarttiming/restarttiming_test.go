@@ -31,6 +31,14 @@ func TestConstructorsLabelEachRestart(t *testing.T) {
 		{"editor start", restarttiming.OfEditorStart(restarttiming.EditorFirstTab, restarttiming.EditorRunning, 7*time.Second), restarttiming.EditorStart, "first_tab", "running", restarttiming.OK, "", 7},
 		{"reconnect wave", restarttiming.OfReconnectWave(restarttiming.ReconnectHost, restarttiming.WaveLast, restarttiming.ReconnectSuccessor, 6*time.Second), restarttiming.ReconnectWave, "host_last", "successor", restarttiming.OK, "", 6},
 		{"deploy build step", restarttiming.OfBuildStep("webapp", restarttiming.Failed, 9*time.Second), restarttiming.DeployBuildStep, "webapp", "", restarttiming.Failed, "", 9},
+		{"deploy setup glue", restarttiming.OfDeploy(restarttiming.DeploySetup, restarttiming.OK, time.Second), restarttiming.Deploy, "setup", "", restarttiming.OK, "", 1},
+		{"deploy gap", restarttiming.OfDeploy(restarttiming.DeployGap, restarttiming.OK, 3*time.Second), restarttiming.Deploy, "gap", "", restarttiming.OK, "", 3},
+		{"deploy queued", restarttiming.OfDeploy(restarttiming.DeployQueued, restarttiming.OK, 4*time.Second), restarttiming.Deploy, "queued", "", restarttiming.OK, "", 4},
+		{"deploy landed total", restarttiming.OfDeploy(restarttiming.DeployLandedTotal, restarttiming.OK, 5*time.Second), restarttiming.Deploy, "landed_total", "", restarttiming.OK, "", 5},
+		{"deploy install step", restarttiming.OfInstallStep("shim-lock", restarttiming.Failed, 2*time.Second), restarttiming.DeployInstallStep, "shim-lock", "", restarttiming.Failed, "", 2},
+		{"deploy decide step", restarttiming.OfDeployDecide(restarttiming.DecideShimJudgement, restarttiming.OK, 6*time.Second), restarttiming.DeployDecideStep, "shim_judgement", "", restarttiming.OK, "", 6},
+		{"launcher service", restarttiming.OfService(restarttiming.Launcher, restarttiming.OK, 2*time.Second), restarttiming.ServiceRestart, "launcher", "", restarttiming.OK, "", 2},
+		{"persistent-wifi service", restarttiming.OfService(restarttiming.PersistentWifi, restarttiming.OK, 2*time.Second), restarttiming.ServiceRestart, "persistent_wifi", "", restarttiming.OK, "", 2},
 		{"session start", restarttiming.OfSessionStart(ws, restarttiming.SessionVendor, restarttiming.SessionWake, restarttiming.Failed, 5*time.Second), restarttiming.SessionStart, "vendor", "wake", restarttiming.Failed, ws, 5},
 	}
 	for _, tc := range cases {
@@ -45,6 +53,29 @@ func TestConstructorsLabelEachRestart(t *testing.T) {
 					o, tc.restart, tc.phase, tc.cause, tc.outcome, tc.workspace, tc.seconds)
 			}
 		})
+	}
+}
+
+func TestEveryDeployDecideStepAndServiceHasItsOwnLabel(t *testing.T) {
+	// Arrange
+	decide := []restarttiming.DecideStep{restarttiming.DecideLayout, restarttiming.DecideHandoverAccepted,
+		restarttiming.DecideShimJudgement, restarttiming.DecideWebappReload, restarttiming.DecideElispPush}
+	services := []restarttiming.Service{restarttiming.Store, restarttiming.Sidecar, restarttiming.Holder, restarttiming.Zettel,
+		restarttiming.Tests, restarttiming.PersistentWifi, restarttiming.Watcher, restarttiming.Login, restarttiming.Chessboard,
+		restarttiming.NewsDigest, restarttiming.Launcher}
+
+	// Act
+	seen := map[string]bool{}
+	for _, s := range decide {
+		seen["decide:"+string(s)] = true
+	}
+	for _, s := range services {
+		seen["service:"+string(s)] = true
+	}
+
+	// Assert
+	if len(seen) != len(decide)+len(services) {
+		t.Fatalf("labels collide: %v", seen)
 	}
 }
 

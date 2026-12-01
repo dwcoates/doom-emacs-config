@@ -59,6 +59,13 @@ const (
 	// start (outcome "owed"), by how it ended. Its count per outcome is how
 	// many compactions ended so.
 	MediatorCompactionName = "agentrepl_deploy_mediator_compaction_seconds"
+	// MediatorActivityName is how long a deploy mediator's remediation
+	// finish spent on each activity it distinguishes (testing its fix's
+	// gate, the workspace fixing between gates, landing), by how it ended.
+	MediatorActivityName = "agentrepl_deploy_mediator_activity_seconds"
+	// DeployHoldName is how long each deploy hold a user took on a
+	// repository's deploys stood, from the hold to its release.
+	DeployHoldName = "agentrepl_deploy_hold_seconds"
 	// MediatorRunsName counts the deploy mediator's runs, from a deploy's
 	// hot reload to the approval or the finish that ended the run, by how
 	// it ended.
@@ -99,7 +106,7 @@ type merges struct {
 	changes                                                                   *prometheus.CounterVec
 	noticeSizes                                                               *prometheus.HistogramVec
 	noticesSuppressed                                                         *prometheus.CounterVec
-	mediatorTurnTokens, mediatorCompactions                                   *prometheus.HistogramVec
+	mediatorTurnTokens, mediatorCompactions, mediatorActivities, deployHolds  *prometheus.HistogramVec
 	mediatorRuns                                                              *prometheus.CounterVec
 	productionChecks, productionChildren                                      *prometheus.CounterVec
 	raceFindings                                                              *prometheus.CounterVec
@@ -155,6 +162,12 @@ func newMerges() merges {
 		mediatorCompactions: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MediatorCompactionName, Help: "How long a compaction of a deploy mediator, or owing it to its next start, took, by how it ended.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames("outcome")),
+		mediatorActivities: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: MediatorActivityName, Help: "How long a deploy mediator's remediation finish spent on one activity (testing, fixing, landing), by how it ended.", Buckets: mergeBuckets,
+		}, powerlabels.WithNames("activity", "outcome")),
+		deployHolds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: DeployHoldName, Help: "How long a repository's deploy hold stood, from the hold to its release.", Buckets: mergeBuckets,
+		}, powerlabels.WithNames()),
 		mediatorRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: MediatorRunsName, Help: "Deploy mediator runs, from a deploy's hot reload to the approval or finish that ended it, by how it ended.",
 		}, powerlabels.WithNames("outcome")),
@@ -282,6 +295,23 @@ func (s *Surface) ObserveMediatorCompaction(outcome string, took time.Duration) 
 		return
 	}
 	s.merges.mediatorCompactions.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
+}
+
+// ObserveMediatorActivity implements merge.Meter. The off surface records
+// nothing.
+func (s *Surface) ObserveMediatorActivity(activity, outcome string, took time.Duration) {
+	if s == nil {
+		return
+	}
+	s.merges.mediatorActivities.WithLabelValues(s.power.Read().Append(activity, outcome)...).Observe(took.Seconds())
+}
+
+// ObserveDeployHold implements merge.Meter. The off surface records nothing.
+func (s *Surface) ObserveDeployHold(took time.Duration) {
+	if s == nil {
+		return
+	}
+	s.merges.deployHolds.WithLabelValues(s.power.Read().Append()...).Observe(took.Seconds())
 }
 
 // CountMediatorRun implements merge.Meter. The off surface records nothing.

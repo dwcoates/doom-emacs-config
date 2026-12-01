@@ -45,6 +45,13 @@ func (c *stepClock) Now() time.Time {
 	return c.now
 }
 
+// advance moves Now forward by d, as work that took d would.
+func (c *stepClock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
 func (c *stepClock) After(d time.Duration) <-chan time.Time {
 	c.mu.Lock()
 	c.now = c.now.Add(d)
@@ -217,6 +224,8 @@ type fakeBuilder struct {
 	builds       int
 	started      chan struct{}
 	gate         chan struct{}
+	// during runs inside the build, as the work it takes.
+	during func()
 }
 
 func (b *fakeBuilder) Build(_ context.Context, staging string) error {
@@ -229,6 +238,9 @@ func (b *fakeBuilder) Build(_ context.Context, staging string) error {
 	}
 	if gate != nil {
 		<-gate
+	}
+	if b.during != nil {
+		b.during()
 	}
 	if fail != nil {
 		return fail
@@ -558,6 +570,8 @@ type fakeReports struct {
 	// buildsAtCover is how many builds had started when the reports were
 	// covered.
 	buildsAtCover int
+	// onCover runs inside the cover, as the work it takes.
+	onCover func()
 }
 
 func (r *fakeReports) CoverLandings(context.Context) error {
@@ -568,6 +582,9 @@ func (r *fakeReports) CoverLandings(context.Context) error {
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, "cover")
 	r.buildsAtCover = builds
+	if r.onCover != nil {
+		r.onCover()
+	}
 	return nil
 }
 

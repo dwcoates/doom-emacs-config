@@ -22,6 +22,8 @@ func observeEveryDeploymentSeries(s *Surface) {
 	s.ObserveRemediationGateRounds("landed", 1)
 	s.ObserveMediatorTurnTokens("assessing", "output", 3000)
 	s.ObserveMediatorCompaction("compacted", time.Second)
+	s.ObserveMediatorActivity("testing", "passed", time.Second)
+	s.ObserveDeployHold(time.Minute)
 	s.CountMediatorRun("finished_remediation")
 }
 

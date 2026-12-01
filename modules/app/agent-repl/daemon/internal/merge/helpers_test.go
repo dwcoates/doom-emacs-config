@@ -5355,6 +5355,10 @@ type fakeMeter struct {
 	// compactionTook is each recorded mediator compaction's duration, in
 	// order.
 	compactionTook []time.Duration
+	// activityTook is each recorded mediator activity's duration, in order;
+	// holdTook each deploy hold's.
+	activityTook []time.Duration
+	holdTook     []time.Duration
 }
 
 func (f *fakeMeter) ObserveProductionCheck(outcome string, children int) {
@@ -5517,6 +5521,35 @@ func (f *fakeMeter) ObserveMediatorCompaction(outcome string, took time.Duration
 	defer f.mu.Unlock()
 	f.got = append(f.got, "mediator_compaction:"+outcome)
 	f.compactionTook = append(f.compactionTook, took)
+}
+
+func (f *fakeMeter) ObserveMediatorActivity(activity, outcome string, took time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.got = append(f.got, "mediator_activity:"+activity+":"+outcome)
+	f.activityTook = append(f.activityTook, took)
+}
+
+func (f *fakeMeter) ObserveDeployHold(took time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.got = append(f.got, "deploy_hold")
+	f.holdTook = append(f.holdTook, took)
+}
+
+// activityDurations answers every recorded mediator activity's duration, in
+// order.
+func (f *fakeMeter) activityDurations() []time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]time.Duration(nil), f.activityTook...)
+}
+
+// holdDurations answers every recorded deploy hold's duration, in order.
+func (f *fakeMeter) holdDurations() []time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]time.Duration(nil), f.holdTook...)
 }
 
 func (f *fakeMeter) CountRaceFinding(event string) {

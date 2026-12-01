@@ -183,3 +183,35 @@ func equalFloats(a, b []float64) bool {
 	}
 	return true
 }
+
+func TestTheDeployGlueInstallAndDecideRestartsAreServed(t *testing.T) {
+	tests := []struct {
+		name    string
+		observe restarttiming.Observation
+		want    string
+	}{
+		{"a deploy's gap", restarttiming.OfDeploy(restarttiming.DeployGap, restarttiming.OK, 3*time.Second),
+			`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="gap",power_mode="standard",power_source="ac",restart="deploy"} 1`},
+		{"a landing's wait", restarttiming.OfDeploy(restarttiming.DeployQueued, restarttiming.OK, 3*time.Second),
+			`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="queued",power_mode="standard",power_source="ac",restart="deploy"} 1`},
+		{"an artifact's install", restarttiming.OfInstallStep("store", restarttiming.OK, time.Second),
+			`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="store",power_mode="standard",power_source="ac",restart="deploy_install"} 1`},
+		{"a decide step", restarttiming.OfDeployDecide(restarttiming.DecideElispPush, restarttiming.Failed, time.Second),
+			`agentrepl_restart_seconds_count{cause="",outcome="failed",phase="elisp_push",power_mode="standard",power_source="ac",restart="deploy_decide"} 1`},
+		{"the watcher's restart", restarttiming.OfService(restarttiming.Watcher, restarttiming.OK, time.Second),
+			`agentrepl_restart_seconds_count{cause="",outcome="ok",phase="watcher",power_mode="standard",power_source="ac",restart="service_restart"} 1`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s, _ := openSurface(t)
+
+			// Act
+			s.ObserveRestart(tc.observe)
+			body := scrape(t, s)
+
+			// Assert
+			mustContain(t, body, tc.want)
+		})
+	}
+}

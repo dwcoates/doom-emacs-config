@@ -1629,19 +1629,19 @@ func TestEachDeployPhaseIsTimed(t *testing.T) {
 		{
 			name:    "a deploy that stays is timed to its end",
 			arrange: func(*testing.T, *harness) {},
-			want:    []string{"build:ok", "install:ok", "restart_services:ok", "decide:ok", "total:ok"},
+			want:    []string{"setup:ok", "build:ok", "install:ok", "restart_services:ok", "decide:ok", "total:ok", "gap:ok"},
 		},
 		{
 			name:    "a deploy that hands over leaves its total to the successor",
 			arrange: func(t *testing.T, h *harness) { h.d.deps.DaemonBuild = hashOf(t, theOld.daemon) },
-			want:    []string{"build:ok", "install:ok", "restart_services:ok", "decide:ok"},
+			want:    []string{"setup:ok", "build:ok", "install:ok", "restart_services:ok", "decide:ok", "gap:ok"},
 		},
 		{
 			name: "a failed build is timed to its failure",
 			arrange: func(_ *testing.T, h *harness) {
 				h.builder.fail = &BuildFailed{Step: "webapp", Detail: "tsc: 3 errors"}
 			},
-			want: []string{"build:failed", "total:failed"},
+			want: []string{"setup:ok", "build:failed", "total:failed"},
 		},
 		{
 			name: "a refused handover fails the decision and the deploy",
@@ -1649,7 +1649,7 @@ func TestEachDeployPhaseIsTimed(t *testing.T) {
 				h.d.deps.DaemonBuild = hashOf(t, theOld.daemon)
 				h.rollout.handErr = errors.New("refused")
 			},
-			want: []string{"build:ok", "install:ok", "restart_services:ok", "decide:failed", "total:failed"},
+			want: []string{"setup:ok", "build:ok", "install:ok", "restart_services:ok", "decide:failed", "total:failed"},
 		},
 	}
 	for _, tc := range tests {

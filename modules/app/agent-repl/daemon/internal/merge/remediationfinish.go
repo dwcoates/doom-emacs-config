@@ -171,6 +171,13 @@ func (o *orchestrator) FinishRemediation(ctx context.Context, ws ids.WorkspaceID
 	if err := o.endLeakedGivenUpFinish(ctx, ws, fields); err != nil {
 		return err
 	}
+	// A FINISH SENT BACK TO FIX stood at fixing since its workspace was sent
+	// back: its fixing ends as the workspace finishes again.
+	prior, err := o.deps.DB.RemediationFinishOf(ctx, ws)
+	if err != nil {
+		o.deps.Log.Global().Error(opRemediationFinish, "could not read the finish recorded for the workspace finishing", withField(fields, "error", err.Error()))
+		return err
+	}
 	f, err := o.deps.DB.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: ws, Repo: repo, StartedAt: o.deps.Now(), Version: version, ServesEscalation: servesEscalation})
 	if errors.Is(err, wsm.ErrRemediationFinishing) {
 		o.deps.Log.Global().Info(opRemediationFinish, "refused a remediation finish while its finish runs", fields)
@@ -179,6 +186,9 @@ func (o *orchestrator) FinishRemediation(ctx context.Context, ws ids.WorkspaceID
 	if err != nil {
 		o.deps.Log.Global().Error(opRemediationFinish, "could not record the remediation's finish", withField(fields, "error", err.Error()))
 		return err
+	}
+	if prior != nil && prior.Step == wsm.RemediationFixing {
+		o.observeActivity(MediatorActivityFixing, ActivityRefinished, prior.StepAt)
 	}
 	o.deps.Log.Global().Info(opRemediationFinish, "the remediation finished; its gate runs, and the finish holds the queue until its deploy is approved", withField(fields, "gate_rounds", f.GateRounds))
 	o.holdForFinish(context.WithoutCancel(ctx), repo, fields)
@@ -496,18 +506,22 @@ func (o *orchestrator) remediationGate(ctx context.Context, f wsm.RemediationFin
 		return fmt.Errorf("merge: make the remediation gate's log directory: %w", err)
 	}
 	o.deps.Log.Global().Info(opRemediationFinish, "the remediation's full gate started", withField(fields, "archive", archive))
+	testing := o.deps.Now()
 	result, err := o.runRemediationGate(ctx, record.Dir, argv, archive, card.line)
 	if err != nil {
+		o.observeActivity(MediatorActivityTesting, ActivityDidNotRun, testing)
 		card.failed("the gate could not run: " + err.Error())
 		return err
 	}
 	if why, broken := gateDidNotRun(result.ExitCode); broken {
+		o.observeActivity(MediatorActivityTesting, ActivityDidNotRun, testing)
 		card.failed("the gate did not run: " + why)
 		return fmt.Errorf("merge: the remediation's gate did not run: %s; the whole run is archived at %s", why, archive)
 	}
 	// THE REMEDIATION'S GATE IS READ FOR RACES as a merge's is.
 	o.observeGateRaces(ctx, f.Repo, record.Name, card.log.events, archive, o.deps.Now())
 	if !result.Passed {
+		o.observeActivity(MediatorActivityTesting, ActivityFailed, testing)
 		found := readFailingTests(result.Tail, record.Dir)
 		if err := o.recordFailingCases(ctx, f.Workspace, found, dlog.Merge(fields, dlog.Context{"archive": archive})); err != nil {
 			card.failed("the suite failed, and its failing cases could not be recorded: " + err.Error())
@@ -518,6 +532,7 @@ func (o *orchestrator) remediationGate(ctx context.Context, f wsm.RemediationFin
 		o.deps.Log.Global().Info(opRemediationFinish, "the remediation's full gate failed", withField(withField(fields, "archive", archive), "exit_code", result.ExitCode))
 		return o.resumeRemediation(ctx, f, BriefRemediationGateFailed, map[string]string{"archive_path": archive, "failing_tests": failing}, fields)
 	}
+	o.observeActivity(MediatorActivityTesting, ActivityPassed, testing)
 	card.passed()
 	after, err := o.deps.Git.ResolveRef(ctx, target.repoRoot, record.Branch)
 	if err != nil {
@@ -827,8 +842,10 @@ func (o *orchestrator) remediationLand(ctx context.Context, f wsm.RemediationFin
 		why := fmt.Sprintf("your branch moved from %s, the commit its gate passed on, to %s before it landed, so what passed is not what would land", shortSHA(f.GatedHead), shortSHA(head))
 		return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": why}, withField(fields, "gated", f.GatedHead))
 	}
+	landing := o.deps.Now()
 	kept := RunKeptScript(ctx, o.deps.HookRunner, target.repoRoot, script, nil, logPath, "--gated-at", f.GatedHead, target.repoRoot, part, line, record.Branch)
 	if kept.Err != nil {
+		o.observeActivity(MediatorActivityLanding, ActivityFailed, landing)
 		return fmt.Errorf("merge: run the remediation's direct landing: %w", kept.Err)
 	}
 	if kept.LogErr != nil {
@@ -837,6 +854,7 @@ func (o *orchestrator) remediationLand(ctx context.Context, f wsm.RemediationFin
 	run := kept.Run
 	switch {
 	case run.TimedOut:
+		o.observeActivity(MediatorActivityLanding, ActivityFailed, landing)
 		return fmt.Errorf("merge: the remediation's direct landing outlived its bound of %ds (three times the 5.3s healthy worst case measured 2026-11-27): %s", landDirectBoundSeconds, strings.TrimSpace(run.Output))
 	case run.ExitCode == landDirectUnrecorded:
 		// THE BRANCH LANDED; only the script's report of it was not
@@ -849,10 +867,13 @@ func (o *orchestrator) remediationLand(ctx context.Context, f wsm.RemediationFin
 	// failed gate round exactly as the other sent-back finishes do, so
 	// the MaxFixAttempts bound still ends a chain that never lands.
 	case run.ExitCode == 1 || run.ExitCode == landDirectRefused:
+		o.observeActivity(MediatorActivityLanding, ActivityRefused, landing)
 		return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": strings.TrimSpace(run.Output)}, fields)
 	case run.ExitCode != 0:
+		o.observeActivity(MediatorActivityLanding, ActivityFailed, landing)
 		return fmt.Errorf("merge: the remediation's direct landing failed (exit %d): %s", run.ExitCode, strings.TrimSpace(run.Output))
 	}
+	o.observeActivity(MediatorActivityLanding, ActivityLanded, landing)
 	after, err := o.deps.Git.ResolveRef(ctx, target.repoRoot, "HEAD")
 	if err != nil {
 		return err

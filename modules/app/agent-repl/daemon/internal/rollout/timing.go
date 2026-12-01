@@ -57,7 +57,7 @@ func (c *controller) shimStep(ws ids.WorkspaceID, reason RelaunchReason, step re
 // deploy's handover, the handover (from its manifest until now) and the whole
 // deploy (from its start until now). An instant the manifest did not carry
 // (an older daemon wrote it) is not timed, and the record says so.
-func (c *controller) timeDeployTakeover(deployStarted, handoverStarted time.Time, fields dlog.Context) {
+func (c *controller) timeDeployTakeover(deployStarted, handoverStarted time.Time, queued time.Duration, fields dlog.Context) {
 	now := c.deps.Clock.Now()
 	if handoverStarted.IsZero() || deployStarted.IsZero() {
 		c.log.Info(opProgress, "the deploy's manifest did not say when it began; this deploy is not timed", dlog.Merge(fields, dlog.Context{
@@ -66,5 +66,9 @@ func (c *controller) timeDeployTakeover(deployStarted, handoverStarted time.Time
 		return
 	}
 	c.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployHandover, restarttiming.OK, now.Sub(handoverStarted)))
-	c.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployTotal, restarttiming.OK, now.Sub(deployStarted)))
+	total := now.Sub(deployStarted)
+	c.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployTotal, restarttiming.OK, total))
+	if queued > 0 {
+		c.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployLandedTotal, restarttiming.OK, queued+total))
+	}
 }

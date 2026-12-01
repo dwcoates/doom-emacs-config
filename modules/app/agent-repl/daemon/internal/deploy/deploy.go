@@ -429,6 +429,10 @@ type Deployer struct {
 	// deploy was running and none could start, or while one was already past
 	// its start.
 	landed bool
+	// landedAt is when the first landing no deploy has covered yet reached
+	// the deployer, zero when none is owed: the deploy that covers it times
+	// how long the landing waited for it (restarttiming.DeployQueued).
+	landedAt time.Time
 	// awaitingTakeover is true while a landing's deploy, refused because this
 	// successor is still joining, waits for the takeover: a landing that
 	// arrives meanwhile is covered by that deploy rather than starting another.
@@ -529,13 +533,27 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 	// THE DEPLOY IS COMMITTED: it builds the checkout as it stands, so it
 	// covers every landing before this instant. A deploy refused above covered
 	// none, so a landing it was asked for stays owed.
-	d.commit()
+	landedAt := d.commit()
 	committed = true
 	// THE DEPLOY IS TIMED FROM ITS COMMIT. A deploy that fails is timed to
 	// its failure here; one that stays is timed to `updated` below; one that
 	// moves the daemon hands this instant to its successor, which times it
 	// once it has taken over.
 	began := d.deps.Clock.Now()
+	// A DEPLOY A LANDING ASKED FOR TIMES THE LANDING'S WAIT FOR IT, and its
+	// whole stretch from the landing to `updated` (landed_total).
+	var queued time.Duration
+	if !landedAt.IsZero() {
+		queued = began.Sub(landedAt)
+		d.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployQueued, restarttiming.OK, queued))
+	}
+	// accounted is the sum of the phases that partition the deploy (setup,
+	// build, install, restart_services, decide), so the deploy's gap is the
+	// time no phase covers.
+	var accounted time.Duration
+	account := func(phase restarttiming.DeployPhase, since time.Time, err error) {
+		accounted += d.timePhase(phase, since, err)
+	}
 	defer func() {
 		if err != nil {
 			d.timePhase(restarttiming.DeployTotal, began, err)
@@ -594,9 +612,11 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 		rollback = rolledBack{ran: true, err: d.rollback(ctx, prev, nonce, err)}
 	}()
 	d.log.Info(opDeploy, "deploying: building every component into staging", fields)
+	building := d.deps.Clock.Now()
+	account(restarttiming.DeploySetup, began, nil)
 
 	if err = d.deps.Builder.Build(ctx, staging); err != nil {
-		d.timePhase(restarttiming.DeployBuild, began, err)
+		account(restarttiming.DeployBuild, building, err)
 		var failed *BuildFailed
 		if !errors.As(err, &failed) {
 			failed = &BuildFailed{Step: "build", Detail: err.Error()}
@@ -612,7 +632,7 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 		d.log.Error(opDeploy, "a staged artifact could not be hashed; NOTHING WAS DEPLOYED", dlog.WithCause(fields, err))
 		return Result{}, err
 	}
-	d.timePhase(restarttiming.DeployBuild, began, nil)
+	account(restarttiming.DeployBuild, building, nil)
 	d.log.Info(opDeploy, "built", dlog.Merge(fields, dlog.Context{"builds": fresh.fields()}))
 	d.deps.HotReload.Built(fresh.byService())
 	d.stepSucceeded(ctx, health.DeployStepBuild)
@@ -624,7 +644,7 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 	if err == nil {
 		d.deps.HotReload.InstallEnded()
 	}
-	d.timePhase(restarttiming.DeployInstall, installing, err)
+	account(restarttiming.DeployInstall, installing, err)
 	if err != nil {
 		d.log.Error(opDeploy, "the staged build could not be installed; nothing was restarted", dlog.WithCause(fields, err))
 		return Result{}, err
@@ -633,15 +653,15 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 
 	restarting := d.deps.Clock.Now()
 	services, err := d.services(ctx, fresh, prev)
-	d.timePhase(restarttiming.DeployServices, restarting, err)
+	account(restarttiming.DeployServices, restarting, err)
 	result.Outcomes = append(result.Outcomes, services...)
 	if err != nil {
 		return result, err
 	}
 	d.stepSucceeded(ctx, health.DeployStepRestartServices)
 	deciding := d.deps.Clock.Now()
-	rest, err := d.daemonShimWebapp(ctx, Staged{Dir: staging}, fresh, rollout.Ask{Force: force, DeployStartedAt: began})
-	d.timePhase(restarttiming.DeployDecide, deciding, err)
+	rest, err := d.daemonShimWebapp(ctx, Staged{Dir: staging}, fresh, rollout.Ask{Force: force, DeployStartedAt: began, Queued: queued})
+	account(restarttiming.DeployDecide, deciding, err)
 	if err != nil {
 		// THE ELISP IS NOT PUSHED onto a daemon that is not the fresh build:
 		// the reloaded editor would speak a contract the serving daemon does
@@ -650,7 +670,9 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 		result.Outcomes = append(result.Outcomes, rest...)
 		return result, err
 	}
+	elisping := d.deps.Clock.Now()
 	result.Outcomes = append(result.Outcomes, d.elispAfter(rest, fresh))
+	d.timeDecideStep(restarttiming.DecideElispPush, elisping, nil)
 	result.Outcomes = append(result.Outcomes, rest...)
 	// A DEPLOY THAT GOT ALL THE WAY THROUGH installed and decided every
 	// component, so no earlier rollback's partial state stands.
@@ -662,16 +684,46 @@ func (d *Deployer) Deploy(ctx context.Context, force bool) (result Result, err e
 	if !movesDaemon(result) {
 		// THIS DAEMON STAYS, so it ends its own story. A daemon that moves
 		// leaves `updated` to its successor, whose streams are the ones left.
-		d.timePhase(restarttiming.DeployTotal, began, nil)
+		total := d.timePhase(restarttiming.DeployTotal, began, nil)
+		d.timeGap(total, accounted)
+		if queued > 0 {
+			d.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployLandedTotal, restarttiming.OK, queued+total))
+		}
 		d.progress(&deployprogress.Progress{Phase: deployprogress.Updated, Notes: deferredNotes(result), Unchanged: unchanged(result)})
+	} else {
+		// A MOVING DAEMON'S TOTAL IS THE SUCCESSOR'S, so its glue here is
+		// what its own phases left from the commit to the decision's end;
+		// the time after it is the handover's.
+		d.timeGap(d.deps.Clock.Now().Sub(began), accounted)
 	}
 	return result, nil
 }
 
 // timePhase records how long a deploy phase that began at since took, and
-// how it ended.
-func (d *Deployer) timePhase(phase restarttiming.DeployPhase, since time.Time, err error) {
-	d.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(phase, restarttiming.OutcomeOf(err), d.deps.Clock.Now().Sub(since)))
+// how it ended, and answers the duration.
+func (d *Deployer) timePhase(phase restarttiming.DeployPhase, since time.Time, err error) time.Duration {
+	took := d.deps.Clock.Now().Sub(since)
+	d.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(phase, restarttiming.OutcomeOf(err), took))
+	return took
+}
+
+// timeGap records the deploy's gap: the part of TOTAL that the phases it
+// timed (ACCOUNTED, their sum) do not cover. A gap is never negative: the
+// phases run back to back inside the total on one clock, so a sum over the
+// total is a broken invariant, recorded at ERROR and not timed.
+func (d *Deployer) timeGap(total, accounted time.Duration) {
+	if accounted > total {
+		d.log.Error(opDeploy, "the deploy's timed phases outlast its total; its gap is not timed", dlog.Context{
+			"total_seconds": total.Seconds(), "phases_seconds": accounted.Seconds()})
+		return
+	}
+	d.deps.Restarts.ObserveRestart(restarttiming.OfDeploy(restarttiming.DeployGap, restarttiming.OK, total-accounted))
+}
+
+// timeDecideStep records how long one step inside the decide phase that began
+// at since took, and how it ended.
+func (d *Deployer) timeDecideStep(step restarttiming.DecideStep, since time.Time, err error) {
+	d.deps.Restarts.ObserveRestart(restarttiming.OfDeployDecide(step, restarttiming.OutcomeOf(err), d.deps.Clock.Now().Sub(since)))
 }
 
 // builtComponents are the running components a deploy's build stages, named
@@ -734,6 +786,9 @@ func (d *Deployer) Landed(ctx context.Context, commits []gitclient.Commit) {
 	}
 	d.mu.Lock()
 	d.landed = true
+	if d.landedAt.IsZero() {
+		d.landedAt = d.deps.Clock.Now()
+	}
 	running, awaiting := d.running, d.awaitingTakeover
 	d.mu.Unlock()
 	if running {
@@ -849,11 +904,16 @@ func (d *Deployer) begin() bool {
 }
 
 // commit marks the slot's deploy as one that BUILDS: it covers every landing
-// before it, because it builds the checkout as it stands.
-func (d *Deployer) commit() {
+// before it, because it builds the checkout as it stands. It answers when the
+// first landing it covers reached the deployer, zero for a deploy no landing
+// asked for.
+func (d *Deployer) commit() time.Time {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.landed = false
+	landedAt := d.landedAt
+	d.landedAt = time.Time{}
+	return landedAt
 }
 
 // end releases the slot, and starts the one deploy owed to landings that
@@ -1146,9 +1206,12 @@ func (d *Deployer) install(ctx context.Context, s Staged, fresh builds, nonce st
 				return &InstallFailed{Component: a.component, Detail: err.Error()}
 			}
 		}
-		if err := a.install(); err != nil {
-			d.log.Error(opInstall, "could not install the fresh build", dlog.WithCause(fields, err))
-			return &InstallFailed{Component: a.component, Detail: err.Error()}
+		installingArtifact := d.deps.Clock.Now()
+		installErr := a.install()
+		d.deps.Restarts.ObserveRestart(restarttiming.OfInstallStep(a.name, restarttiming.OutcomeOf(installErr), d.deps.Clock.Now().Sub(installingArtifact)))
+		if installErr != nil {
+			d.log.Error(opInstall, "could not install the fresh build", dlog.WithCause(fields, installErr))
+			return &InstallFailed{Component: a.component, Detail: installErr.Error()}
 		}
 		d.log.Info(opInstall, "installed the fresh build", fields)
 		previous := ""
@@ -1430,7 +1493,9 @@ func (d *Deployer) daemonShimWebapp(ctx context.Context, staged Staged, fresh bu
 		// a successor that dies at boot (2026-09-27), so a breaking one is
 		// rolled out stop-then-start instead (restartsAcrossLayout). A binary
 		// that cannot answer is not handed over on a guess.
+		laying := d.deps.Clock.Now()
 		layout, err := d.deps.StateLayout(ctx, staged.DaemonBin())
+		d.timeDecideStep(restarttiming.DecideLayout, laying, err)
 		fields := dlog.Context{"running": d.deps.DaemonBuild, "fresh": fresh.daemon, "forced": force}
 		if err != nil {
 			d.log.Error(opDecide, "the fresh daemon's state layout could not be read; the daemon is neither handed over nor restarted", dlog.WithCause(fields, err))
@@ -1446,7 +1511,9 @@ func (d *Deployer) daemonShimWebapp(ctx context.Context, staged Staged, fresh bu
 			d.progress(&deployprogress.Progress{Phase: deployprogress.RestartingServices,
 				Components: []deployprogress.Component{deployprogress.Daemon}, Draining: !force})
 			ask.HotReload = d.handOffHotReload(ctx, "restarting across a state layout change", fresh)
+			accepting := d.deps.Clock.Now()
 			accepted, err := d.deps.Rollout.Restart(ctx, ask)
+			d.timeDecideStep(restarttiming.DecideHandoverAccepted, accepting, err)
 			if err != nil {
 				d.log.Error(opDecide, "the restart was not accepted", dlog.WithCause(fields, err))
 				d.deps.HotReload.HandoverFailed("the daemon's restart was not accepted: " + err.Error())
@@ -1463,7 +1530,9 @@ func (d *Deployer) daemonShimWebapp(ctx context.Context, staged Staged, fresh bu
 		d.log.Info(opDecide, "this daemon runs an older build; handing over", fields)
 		d.progress(&deployprogress.Progress{Phase: deployprogress.HandingOver, Draining: !force})
 		ask.HotReload = d.handOffHotReload(ctx, "handing over every workspace", fresh)
+		accepting := d.deps.Clock.Now()
 		accepted, err := d.deps.Rollout.HandOver(ctx, ask)
+		d.timeDecideStep(restarttiming.DecideHandoverAccepted, accepting, err)
 		if err != nil {
 			d.log.Error(opDecide, "the handover was not accepted", dlog.WithCause(dlog.Context{"forced": force}, err))
 			d.deps.HotReload.HandoverFailed("the handover was not accepted: " + err.Error())
@@ -1478,11 +1547,16 @@ func (d *Deployer) daemonShimWebapp(ctx context.Context, staged Staged, fresh bu
 	}
 	d.log.Debug(opDecide, "this daemon runs the fresh build", dlog.Context{"fresh": fresh.daemon})
 	d.deps.HotReload.DaemonCurrent()
+	judging := d.deps.Clock.Now()
 	shims, err := d.shims(ctx, fresh, force)
+	d.timeDecideStep(restarttiming.DecideShimJudgement, judging, err)
 	if err != nil {
 		return []Outcome{daemon}, err
 	}
-	return []Outcome{daemon, shims, d.webapp(fresh)}, nil
+	reloading := d.deps.Clock.Now()
+	webapp := d.webapp(fresh)
+	d.timeDecideStep(restarttiming.DecideWebappReload, reloading, nil)
+	return []Outcome{daemon, shims, webapp}, nil
 }
 
 // handOffHotReload tells the hot reload that the daemon moves, with WORDS,

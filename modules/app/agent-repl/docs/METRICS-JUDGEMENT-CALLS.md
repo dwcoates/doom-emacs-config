@@ -289,3 +289,39 @@ Each entry says what was decided, why, and what it departs from.
 - Not timed: an elisp reload, which is no new startup, so the milestones
   survive it.
 
+
+## 18. Every phase of a deploy is timed, and what no phase covers is a phase of its own
+
+- Asked (2026-11-30): every phase of a deploy timed and queryable, nothing
+  between them uncovered, and the glue itself visible.
+- Built, each beside what was already measured and never over it:
+  - `deploy`: `setup` (commit to the build's start), `gap` (what no other
+    phase covers), `queued` (a landing's wait for its deploy) and
+    `landed_total` (landing to `updated`).
+  - `deploy_install`, one row per artifact installed, and `deploy_decide`,
+    one row per step inside `decide`.
+  - `service_restart` for the holder, zettel, tests, persistent-wifi,
+    watcher, login, chess board, news digest and launcher, which only the
+    store and the sidecar had.
+  - `agentrepl_deploy_mediator_activity_seconds` (`testing`, `fixing`,
+    `landing`) and `agentrepl_deploy_hold_seconds`.
+- `build` is timed from the build's own start. It was timed from the deploy's
+  commit before, so it included the glue now in `setup`; a deploy's `build`
+  from before this change reads longer than its after, by the setup.
+- A moving daemon's `gap` is stated by the daemon that moves, over what its
+  five phases left from the commit to the decision. Its time after the
+  decision is the successor's `handover`, which already spans it, so the
+  successor adds no gap of its own and the manifest carries only the
+  landing's wait.
+- The buckets are the merge queue's (`mergeBuckets`) for the mediator
+  activity and the hold, and the restart series' own for every deploy row:
+  none needed a new set, since each lies inside the measured range of the
+  series it joins.
+- An escalation is not its own activity. The check's record keeps no
+  instant for the escalation (adding one is a schema migration of the
+  merge queue's repository row), so the time the queue waits on the user is
+  the `escalated` rows of `agentrepl_deploy_remediation_chain_seconds`, whose
+  chain ends when the user releases the queue.
+- The queue's hold for a deploy is two existing series, each from its own
+  start: the deploying merge step (landing teardown to the check's end) and
+  the chain (first deploy to the queue advancing). Neither was duplicated.

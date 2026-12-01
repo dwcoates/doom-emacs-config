@@ -105,6 +105,7 @@ func (o *orchestrator) ReleaseDeploys(ctx context.Context, scope RepositoryScope
 		return DeployRelease{}, err
 	}
 	fields["skipped"] = hold.Skipped
+	o.deps.Meter.ObserveDeployHold(o.deps.Now().Sub(hold.Since))
 	release := DeployRelease{Skipped: hold.Skipped}
 	if hold.Skipped == 0 {
 		log.Info(opReleaseDeploys, "released the repository's deploy stage; no deploy skipped its hook during the hold", fields)

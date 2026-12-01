@@ -13,6 +13,8 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/restarttiming"
+	"agent-repld/internal/restarttiming/restarttimingtest"
 )
 
 func TestTheLauncherIsInstalledAndRestartedWhenItsReportedBuildIsStale(t *testing.T) {
@@ -241,7 +243,9 @@ func TestRestartLauncherRegistersThenRestartsTheService(t *testing.T) {
 				holder, wantEnsured = "", nil
 			}
 			var registered, ensured, broughtUp []string
+			restarts := &restarttimingtest.Recorder{}
 			r := &Restarter{Services: services, Log: log, LauncherApp: "/Apps/Zettel.app", LauncherHolder: holder,
+				Clock: newBoundClock(), Restarts: restarts,
 				EnsureHolder: func(_ context.Context, id string) error {
 					ensured = append(ensured, id)
 					return tc.holderErr
@@ -285,6 +289,11 @@ func TestRestartLauncherRegistersThenRestartsTheService(t *testing.T) {
 				if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Message: tc.wantRecord}); !ok {
 					t.Fatalf("no error record %q", tc.wantRecord)
 				}
+			}
+			wantOutcome := restarttiming.OutcomeOf(map[bool]error{true: errors.New("failed"), false: nil}[tc.wantErr != ""])
+			timed := restarts.Of(restarttiming.ServiceRestart)
+			if len(timed) != 1 || timed[0].Phase() != string(restarttiming.Launcher) || timed[0].Outcome() != wantOutcome {
+				t.Fatalf("service restarts timed = %+v, want one launcher restart ending %s", timed, wantOutcome)
 			}
 		})
 	}
@@ -462,6 +471,7 @@ func TestRestartLauncherRetiresTheOldNotifierAgent(t *testing.T) {
 			}
 			services := &restartRecorder{loaded: true, dir: dir, retiredHeld: tc.held, retiredStopErr: tc.stopErr, retiredStatusErr: tc.statusErr}
 			r := &Restarter{Services: services, Log: log, LauncherApp: "/Apps/Zettel.app",
+				Clock: newBoundClock(), Restarts: &restarttimingtest.Recorder{},
 				RegisterApp: func(context.Context, string) error { return nil }}
 
 			// Act
