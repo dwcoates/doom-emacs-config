@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # safe-test-run.sh — run the agent-repl ERT suite with a git-state safety net.
 #
-# Drops a timestamped checkpoint tag at HEAD before invoking the suite.
-# Every ref the run's OWN git processes move, anywhere in the repository,
-# HEAD included, is drift: the reference-transaction hook journals them (see
-# "Ref drift" below).  On any drift the checkpoint tag is LEFT IN PLACE and
-# the user is told exactly how to roll back; on a clean run the tag is
-# auto-removed.
+# Notes HEAD before invoking the suite.  Every ref the run's OWN git
+# processes move, anywhere in the repository, HEAD included, is drift: the
+# reference-transaction hook journals them (see "Ref drift" below).  On any
+# drift a timestamped checkpoint tag is put at the noted HEAD and the user is
+# told exactly how to roll back; a clean run writes no ref at all.
+#
+# A CLEAN RUN WRITES AND DELETES NO REF.  Every worktree shares one ref store,
+# and every ref deletion takes its one packed-refs.lock: when the clean path
+# made and deleted a checkpoint tag and a canary ref, ten workspaces' runs
+# ending at once failed on that lock, so passed runs were relayed as failed
+# (2026-11-28).  The canary is a transaction prepared and aborted, and the
+# checkpoint tag is made only for a run that drifted.
 #
 # Why this exists: the agent-repl runtime guards catch unmocked-WRAPPER
 # call paths, but a raw `(shell-command-to-string "git ...")` in
@@ -88,8 +94,10 @@ fi
 # AGENT_REPL_SAFE_TEST_RUN=RUN_ID (exported to the wrapped command) or descends
 # from that pid. Another session's git is neither, so its activity can never
 # fail a run, while a ref the run moves is caught whatever its name. A canary
-# ref the run moves itself proves the journal is live before the suite starts;
-# a hook that is not installed is an environment error, never a blind pass.
+# ref the run prepares and aborts itself, which the hook journals to the run's
+# `aborted` file, proves the hook is live and attributes the run's git before
+# the suite starts; a hook that is not installed is an environment error,
+# never a blind pass.
 
 GIT_COMMON_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
 REGISTRY="$GIT_COMMON_DIR/agent-repl-safe-test-runs"
@@ -115,14 +123,16 @@ prune_gone_runs() {
   done
 }
 
-# prove_journal moves the canary ref as the wrapped command's git would, and
-# refuses to run the suite unless the hook journaled it.
+# prove_journal prepares and aborts a transaction creating the canary ref, as
+# the wrapped command's git would, and refuses to run the suite unless the
+# hook journaled it. The aborted transaction writes no ref, so it takes no
+# lock any other run's git contends for.
 prove_journal() {
   local head journaled
   head="$(git rev-parse HEAD)"
-  AGENT_REPL_SAFE_TEST_RUN="$RUN_ID" git update-ref "$CANARY_REF" "$head"
-  journaled="$(awk -v ref="$CANARY_REF" '$3 == ref' "$RUN_DIR/journal")"
-  AGENT_REPL_SAFE_TEST_RUN="$RUN_ID" git update-ref -d "$CANARY_REF"
+  printf 'start\ncreate %s %s\nprepare\nabort\n' "$CANARY_REF" "$head" \
+    | AGENT_REPL_SAFE_TEST_RUN="$RUN_ID" git update-ref --stdin >/dev/null
+  journaled="$(awk -v ref="$CANARY_REF" '$3 == ref' "$RUN_DIR/aborted")"
   if [ -z "$journaled" ]; then
     echo "[safe-test-run] FATAL: the reference-transaction hook did not journal this run's canary ref $CANARY_REF," >&2
     echo "[safe-test-run] so no ref the run moves could be attributed to it. Install .githooks/reference-transaction:" >&2
@@ -131,11 +141,11 @@ prove_journal() {
   fi
 }
 
-# run_ref_moves prints the journal's real moves, the run's own bookkeeping
-# refs (the canary, the checkpoint tag) left out.
+# run_ref_moves prints the journal's real moves. The run's own bookkeeping
+# never reaches the journal: the canary is aborted, and the checkpoint tag is
+# made only after the journal is read.
 run_ref_moves() {
-  awk -v canary="$CANARY_REF" -v tag="refs/tags/$CHECKPOINT_TAG" \
-    '$3 != canary && $3 != tag && $1 != $2' "$RUN_DIR/journal"
+  awk '$1 != $2' "$RUN_DIR/journal"
 }
 
 prune_gone_runs
@@ -143,15 +153,14 @@ mkdir -p "$REGISTRY"
 mkdir "$RUN_DIR"
 trap 'rm -rf "$RUN_DIR"' EXIT
 : >"$RUN_DIR/journal"
+: >"$RUN_DIR/aborted"
 prove_journal
 
 # ---- Capture pre-test state ------------------------------------------------
 
 PRE_HEAD="$(git rev-parse HEAD)"
 
-git tag "$CHECKPOINT_TAG" "$PRE_HEAD"
-
-echo "[safe-test-run] Checkpoint tag: $CHECKPOINT_TAG @ $PRE_HEAD"
+echo "[safe-test-run] HEAD before the run: $PRE_HEAD (tagged $CHECKPOINT_TAG only if the run drifts)"
 echo "[safe-test-run] Ref journal: $RUN_DIR/journal"
 echo ""
 
@@ -203,8 +212,6 @@ fi
 echo ""
 if [ "$DRIFT" -eq 0 ]; then
   echo "[safe-test-run] OK: zero git-state drift across the test run."
-  git tag -d "$CHECKPOINT_TAG" >/dev/null
-  echo "[safe-test-run] Checkpoint $CHECKPOINT_TAG auto-removed."
   if [ "$TEST_RC" -ne 0 ]; then
     echo "[safe-test-run] (The command itself failed; see its output above.)"
     exit "$TEST_RC"
@@ -216,7 +223,11 @@ fi
 echo "[safe-test-run] DRIFT DETECTED:"
 printf '%b' "$DRIFT_REPORT" >&2
 echo ""
-echo "[safe-test-run] Checkpoint tag preserved: $CHECKPOINT_TAG @ $PRE_HEAD" >&2
+if ! git tag "$CHECKPOINT_TAG" "$PRE_HEAD"; then
+  echo "[safe-test-run] FATAL: the run drifted, and its checkpoint tag $CHECKPOINT_TAG could not be put at $PRE_HEAD; roll back with: git reset --hard $PRE_HEAD" >&2
+  exit 3
+fi
+echo "[safe-test-run] Checkpoint tag: $CHECKPOINT_TAG @ $PRE_HEAD" >&2
 echo "[safe-test-run] To roll back the worktree + HEAD to pre-test state:" >&2
 echo "[safe-test-run]     git reset --hard $CHECKPOINT_TAG" >&2
 if [ -n "${RESTORE:-}" ]; then

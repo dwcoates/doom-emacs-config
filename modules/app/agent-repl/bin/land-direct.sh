@@ -54,7 +54,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib-land-gate.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib-land-record.sh"
 
 die() { echo "land-direct: $*" >&2; exit 2; }
-log() { echo "[land-direct] $*" >&2; }
+# Each step's line carries the seconds since the script began, so a kept log
+# measures every step of a landing (the daemon's bound on it is sized from them).
+log() { echo "[land-direct] (+${SECONDS}s) $*" >&2; }
 
 gated=""
 if [[ "${1:-}" == --gated-at ]]; then
@@ -168,6 +170,7 @@ fi
 # the landing ends on: the tag below moves no branch.
 record=0
 unrecorded=$(land_record "$main" "$branch") || record=$?
+log "reported the landing to the daemon (exit $record)"
 
 version=""
 # version_tags — the version tags on stdin, oldest version first.

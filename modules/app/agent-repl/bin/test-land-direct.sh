@@ -432,6 +432,22 @@ test_the_script_reports_its_landing_once_after_its_merge() {
   fi
 }
 
+# 2026-11-28: a landing under concurrent test load outlived the daemon's bound
+# with no step's time in its kept log. Every step line is stamped with the
+# seconds since the script began, and reports once each step is done.
+test_every_step_line_is_stamped_with_its_elapsed_seconds() {
+  local stamped unstamped steps
+  # shellcheck disable=SC2016 # the pattern names the script's own variables
+  stamped="$(grep -c '^log() { echo "\[land-direct\] (+${SECONDS}s) \$\*" >&2; }$' "$SCRIPT")"
+  unstamped="$(grep -n 'echo "\[land-direct\]' "$SCRIPT" | grep -v '^[0-9]*:log() ' || true)"
+  steps="$(grep -c '^ *log "\(merged\|appended the changelog line\|reported the landing\|tagged\)' "$SCRIPT")"
+  if [ "$stamped" -eq 1 ] && [ -z "$unstamped" ] && [ "$steps" -eq 4 ]; then
+    pass "land-direct.sh stamps each step's line (merge, changelog, report, tag) with its elapsed seconds"
+  else
+    fail "land-direct.sh stamps each step's line (merge, changelog, report, tag) with its elapsed seconds" "stamped log(): $stamped" "unstamped: $unstamped" "steps: $steps"
+  fi
+}
+
 echo "test-land-direct.sh"
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   "$t"
