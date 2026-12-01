@@ -8,6 +8,7 @@ import (
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/powerlabels"
 	"agent-repld/internal/restarttiming"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -90,9 +91,10 @@ func (w *window) watches(g Group) bool {
 // and peak CPU in cores and resident memory of every watched group, so the
 // store keeps one record per window however fast the reads ran.
 type Windows struct {
-	c   *Collector
-	clk clock.Clock
-	log dlog.Logger
+	c     *Collector
+	clk   clock.Clock
+	log   dlog.Logger
+	power powerlabels.Reader
 
 	cores, resident *prometheus.HistogramVec
 
@@ -108,10 +110,10 @@ var _ restarttiming.Windows = (*Windows)(nil)
 
 // NewWindows answers the windows measuring through c's reader and its
 // classification, on clk.
-func NewWindows(c *Collector, clk clock.Clock) *Windows {
-	labels := []string{"restart", "phase", "process", "stat"}
+func NewWindows(c *Collector, clk clock.Clock, power powerlabels.Reader) *Windows {
+	labels := powerlabels.WithNames("restart", "phase", "process", "stat")
 	return &Windows{
-		c: c, clk: clk, log: c.deps.Log,
+		c: c, clk: clk, log: c.deps.Log, power: power,
 		cores: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: WindowCPUName, Help: "A process group's CPU in cores while a restart's phase ran, its mean and its peak sample.", Buckets: coreBuckets,
 		}, labels),
@@ -304,8 +306,9 @@ func watchedByAny(windows []*window, g Group) bool {
 
 // record observes a closed window's stats, one per process group it read.
 func (ws *Windows) record(w *window) {
+	power := ws.power.Read()
 	for process, st := range w.stats {
-		labels := func(stat string) []string { return []string{string(w.restart), w.phase, process, stat} }
+		labels := func(stat string) []string { return power.Append(string(w.restart), w.phase, process, stat) }
 		if st.coreSamples > 0 {
 			ws.cores.WithLabelValues(labels(statMean)...).Observe(st.coreSum / float64(st.coreSamples))
 			ws.cores.WithLabelValues(labels(statMax)...).Observe(st.coreMax)

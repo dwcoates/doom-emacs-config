@@ -33,8 +33,8 @@ func TestDeployMediationsAreServed(t *testing.T) {
 
 	// Assert
 	mustContain(t, body,
-		`agentrepl_deploy_mediation_seconds_bucket{outcome="redeployed",span="assessment",le="600"} 1`,
-		`agentrepl_deploy_mediation_seconds_count{outcome="redeployed",span="assessment"} 1`,
+		`agentrepl_deploy_mediation_seconds_bucket{outcome="redeployed",power_mode="standard",power_source="ac",span="assessment",le="600"} 1`,
+		`agentrepl_deploy_mediation_seconds_count{outcome="redeployed",power_mode="standard",power_source="ac",span="assessment"} 1`,
 	)
 }
 
@@ -46,9 +46,9 @@ func TestMergeQueueSeriesAreServed(t *testing.T) {
 	}{
 		{name: "a chain of remediations", observe: func(s *Surface) { s.ObserveMediationChain("approved", 2, 9*time.Minute) },
 			want: []string{
-				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",le="2"} 1`,
-				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",le="1"} 0`,
-				`agentrepl_deploy_remediation_chain_seconds_bucket{outcome="approved",le="600"} 1`,
+				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",power_mode="standard",power_source="ac",le="2"} 1`,
+				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",power_mode="standard",power_source="ac",le="1"} 0`,
+				`agentrepl_deploy_remediation_chain_seconds_bucket{outcome="approved",power_mode="standard",power_source="ac",le="600"} 1`,
 			}},
 		{name: "remediations in a row", observe: func(s *Surface) { s.SetRemediationsInARow(3) },
 			want: []string{`agentrepl_deploy_remediations_in_a_row 3`}},
@@ -67,13 +67,13 @@ func TestMergeQueueSeriesAreServed(t *testing.T) {
 		{name: "a notice suppressed", observe: func(s *Surface) { s.CountSuppressedNotice("workspace-sibling-notice") },
 			want: []string{`agentrepl_workspace_notices_suppressed_total{notice="workspace-sibling-notice"} 1`}},
 		{name: "a deploy mediator's turn tokens", observe: func(s *Surface) { s.ObserveMediatorTurnTokens("assessing", "output", 3000) },
-			want: []string{`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",le="4000"} 1`,
-				`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",le="2000"} 0`}},
+			want: []string{`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",power_mode="standard",power_source="ac",le="4000"} 1`,
+				`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",power_mode="standard",power_source="ac",le="2000"} 0`}},
 		{name: "a deploy mediator's compaction", observe: func(s *Surface) { s.ObserveMediatorCompaction("compacted", 40*time.Second) },
-			want: []string{`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",le="60"} 1`,
-				`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",le="30"} 0`}},
+			want: []string{`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="60"} 1`,
+				`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="30"} 0`}},
 		{name: "a deploy mediator's run", observe: func(s *Surface) { s.CountMediatorRun("finished_remediation") },
-			want: []string{`agentrepl_deploy_mediator_runs_total{outcome="finished_remediation"} 1`}},
+			want: []string{`agentrepl_deploy_mediator_runs_total{outcome="finished_remediation",power_mode="standard",power_source="ac"} 1`}},
 		{name: "a production check that dispatched", observe: func(s *Surface) { s.ObserveProductionCheck("dispatched", 2) },
 			want: []string{`agentrepl_production_checks_total{outcome="dispatched"} 1`, `agentrepl_production_children_total{event="dispatched"} 2`}},
 		{name: "a production check with nothing to do counts no child", observe: func(s *Surface) { s.ObserveProductionCheck("nothing_to_do", 0) },

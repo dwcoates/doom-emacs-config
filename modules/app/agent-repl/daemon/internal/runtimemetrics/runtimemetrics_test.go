@@ -1,6 +1,7 @@
 package runtimemetrics
 
 import (
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"io"
 	"net/http"
 	"os"
@@ -34,7 +35,7 @@ func TestOpenWithoutRootIsOffAndSaysSo(t *testing.T) {
 	log := dlog.NewTestLogger()
 
 	// Act
-	s, err := Open(log, "")
+	s, err := Open(log, "", powerlabelstest.AC())
 
 	// Assert
 	if err != nil || s != nil {
@@ -54,7 +55,7 @@ func TestOpenServesBuildInfoAndAdvertises(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	root := t.TempDir()
-	s, err := Open(log, root)
+	s, err := Open(log, root, powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -82,7 +83,7 @@ func TestOpenServesBuildInfoAndAdvertises(t *testing.T) {
 
 func TestAttachEmacsMeasuresTheEmacsUntilItsRelease(t *testing.T) {
 	// Arrange
-	s, err := Open(dlog.NewTestLogger(), t.TempDir())
+	s, err := Open(dlog.NewTestLogger(), t.TempDir(), powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

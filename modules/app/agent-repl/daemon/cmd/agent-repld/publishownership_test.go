@@ -1,6 +1,7 @@
 package main
 
 import (
+	"agent-repld/internal/powerlabels/powerlabelstest"
 	"context"
 	"errors"
 	"net"
@@ -34,7 +35,7 @@ func (c *recordingClaim) Departed() bool { return c.departed }
 
 func openOwnershipSurface(t *testing.T, root string) *runtimemetrics.Surface {
 	t.Helper()
-	s, err := runtimemetrics.Open(dlog.NewTestLogger(), root)
+	s, err := runtimemetrics.Open(dlog.NewTestLogger(), root, powerlabelstest.AC())
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
