@@ -48,7 +48,7 @@ func TestEveryServiceCommandListensReportsAndRecordsThroughServicemain(t *testin
 
 // serviceServers are the auxiliary services' servers. A new one joins this
 // list in the change that adds it.
-var serviceServers = []string{"internal/wifirpc", "internal/watcherrpc", "internal/loginrpc", "internal/chessboard", "internal/resourcesrpc"}
+var serviceServers = []string{"internal/wifirpc", "internal/watcherrpc", "internal/loginrpc", "internal/chessboard", "internal/newsdigestrpc", "internal/resourcesrpc"}
 
 // TestEveryServiceServerServesThroughH2cserver pins every service server to
 // the one h2c server (internal/h2cserver), which tracks the connections it
