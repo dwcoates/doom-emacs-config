@@ -420,6 +420,12 @@ interface EngineDeps {
   readonly scheduler?: KeepaliveScheduler;
   /** Injected so a suite never waits on a clock while the start waits for pending MCP servers. */
   readonly mcpSettleSleep?: (ms: number) => Promise<void>;
+  /**
+   * Set under `--fake`: the offline vendor's `slow` server is a fixture that
+   * stays `pending` forever to exercise the status listing, not a connector
+   * mid-connect, so waiting on it would only burn the bound.
+   */
+  readonly skipMcpSettle?: boolean;
   /** Injected so a suite can fire the pending-server bound; production uses `MCP_SETTLE_BOUND_MS`. */
   readonly mcpSettleBoundMs?: number;
   /** Injected so a suite substitutes a temp directory without a state dir. */
@@ -6217,7 +6223,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // STILL CONNECTING (engine/mcp-settle.ts): it would re-render the history's
     // tool announcements and miss the prompt cache. A fresh conversation has
     // no history to re-render.
-    if (query !== undefined && source.case !== "fresh") {
+    if (query !== undefined && source.case !== "fresh" && deps.skipMcpSettle !== true) {
       const active = query;
       await awaitMcpSettled({
         read: () => active.mcpServerStatus(),

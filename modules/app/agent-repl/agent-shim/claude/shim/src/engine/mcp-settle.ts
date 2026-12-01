@@ -81,7 +81,7 @@ export async function awaitMcpSettled(deps: McpSettleDeps): Promise<McpSettleOut
     }
     if (waitedMs >= boundMs) {
       LOGGER.error(
-        { waited_ms: waitedMs, bound_ms: boundMs, expected_ms: 17_000, polls, pending: pending.join(",") },
+        { waited_ms: waitedMs, bound_ms: boundMs, expected_ms: 17_000, polls, pending: pending.join(","), cause: "the servers did not finish connecting within the bound" },
         "MCP servers were still pending at the bound; the first request will leave with them unconnected and may miss the prompt cache",
       );
       return { kind: "bound_exceeded", waitedMs, polls, pending };

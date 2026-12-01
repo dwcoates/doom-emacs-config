@@ -217,6 +217,8 @@ function harness(
     liveSignalTimeoutMs?: number;
     /** The sleep a start waits on while MCP servers are pending; a suite's own, so no clock is waited on. */
     mcpSettleSleep?: (ms: number) => Promise<void>;
+    /** The `--fake` run's switch: no wait for the offline vendor's permanently pending fixture. */
+    skipMcpSettle?: boolean;
     /**
      * HOLD THE PROVEN-LIVE SIGNAL on every scripted query.
      *
@@ -393,6 +395,7 @@ function harness(
       ? {}
       : { liveSignalTimeoutMs: options.liveSignalTimeoutMs }),
     ...(options.mcpSettleSleep === undefined ? {} : { mcpSettleSleep: options.mcpSettleSleep }),
+    ...(options.skipMcpSettle === true ? { skipMcpSettle: true } : {}),
     ...(options.coldGateLaterMs === undefined ? {} : { coldGateLaterMs: options.coldGateLaterMs }),
     ...(options.watcherConclusionBudgetMs === undefined
       ? {}
@@ -1719,6 +1722,26 @@ describe("StartSession, resume", () => {
 
       // Act.
       const response = await started(h);
+
+      // Assert.
+      expect(response.result.case).toBe("success");
+      expect(slept).toEqual([]);
+    });
+
+    it("does not hold a RESUME's start under --fake, whose pending server never connects", async () => {
+      // Arrange.
+      const slept: number[] = [];
+      const h = harness({
+        mcpSettleSleep: async (ms) => void slept.push(ms),
+        skipMcpSettle: true,
+        onQueryCreated: scripted([pendingDocs]),
+      });
+      writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine()]);
+
+      // Act.
+      const pending = h.engine.startSession(resumeRequest("resume-1"));
+      (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "resume-1" }));
+      const response = await pending;
 
       // Assert.
       expect(response.result.case).toBe("success");
