@@ -3347,8 +3347,9 @@ arm this codec does not know is refused as an unknown field."
 (defun agent-repl-wire-verbs--decode-scalar-fields (message json fields)
   "Decode MESSAGE out of JSON as a message whose every field is a scalar.
 FIELDS is a list of (WIRE-SYMBOL KEYWORD [TYPE]), TYPE being :double for a
-double and absent for a string.  Returns a plist of KEYWORD to the
-decoded value, after refusing any key not among FIELDS."
+double, :bool for a bool (t or nil, protojson omitting a false one) and
+absent for a string.  Returns a plist of KEYWORD to the decoded value,
+after refusing any key not among FIELDS."
   (agent-repl-wire-verbs--check-keys message json (mapcar #'car fields))
   (let (out)
     (dolist (field fields)
@@ -3356,6 +3357,7 @@ decoded value, after refusing any key not among FIELDS."
                            (pcase (nth 2 field)
                              ('nil (agent-repl-wire-verbs--decode-string message (nth 0 field) json))
                              (:double (agent-repl-wire--decode-double message (nth 0 field) json))
+                             (:bool (agent-repl-wire--decode-bool message (nth 0 field) json))
                              (type (error "agent-repl-wire-verbs: field type %S is not decoded" type))))))
     out))
 
@@ -3417,10 +3419,18 @@ or (:arm :display-awake :value (:detail TEXT))."
     (lidUnwatched :lid-unwatched ((detail :detail))))
   "PersistentWifiState's lid arms: (WIRE KEYWORD FIELDS).")
 
+(defconst agent-repl-wire-persistent-wifi-state-fields
+  (append '(joined notJoined on off quiet serviceUnreachable acHold)
+          (mapcar #'car agent-repl-wire-persistent-wifi-lid-arms))
+  "Every top-level protojson field of PersistentWifiState, oneof arms included.
+The decoder refuses any other key, and a test pins this list against the
+generated Go binding, so a field the proto gains fails the gate until the
+decoder knows it.")
+
 (defun agent-repl-wire-decode-persistent-wifi-state (json)
   "Decode PersistentWifiState from JSON.
 Returns (:wifi ONEOF :mode ONEOF :lid ONEOF :quiet QUIET
-:service-unreachable UNREACHABLE).  Each ONEOF is
+:service-unreachable UNREACHABLE :ac-hold HOLD).  Each ONEOF is
 \(:arm ARM :value V), or nil when the daemon could not read that fact (for
 the lid: has not heard it yet) -- the facts are independent, and an
 unassigned one is the daemon saying it does not know, never a contract
@@ -3428,13 +3438,14 @@ breach.  QUIET is `agent-repl-wire-decode-persistent-wifi-quiet''s plist
 while the lid-closed quiet state stands, else nil.  UNREACHABLE is
 \(:detail TEXT) while the daemon cannot reach the persistent-wifi service
 \(from its start until the service first answers, and whenever the watch
-ends), and every other fact is then unset; else nil.  Shared by the
-WatchDaemon push and UpdatePersistentWifiMode's success."
+ends), and every other fact is then unset; else nil.  HOLD is
+\(:stored-on BOOL) while AC power holds the mode on, and then :mode is :on
+because of it, BOOL being the user's stored choice, which applies again on
+battery; else nil.  Shared by the WatchDaemon push and
+UpdatePersistentWifiMode's success."
   (let ((message "PersistentWifiState")
         (object (agent-repl-wire--object "PersistentWifiState" json)))
-    (agent-repl-wire--check-keys message object
-                                 (append '(joined notJoined on off quiet serviceUnreachable)
-                                         (mapcar #'car agent-repl-wire-persistent-wifi-lid-arms)))
+    (agent-repl-wire--check-keys message object agent-repl-wire-persistent-wifi-state-fields)
     (agent-repl-wire--decoded
      message
      (list :wifi (agent-repl-wire--decode-oneof
@@ -3463,7 +3474,13 @@ WatchDaemon push and UpdatePersistentWifiMode's success."
             message 'serviceUnreachable object
             (lambda (value)
               (agent-repl-wire-verbs--decode-scalar-fields
-               (format "%s.serviceUnreachable" message) value '((detail :detail)))))))))
+               (format "%s.serviceUnreachable" message) value '((detail :detail)))))
+           :ac-hold
+           (agent-repl-wire--decode-optional-message
+            message 'acHold object
+            (lambda (value)
+              (agent-repl-wire-verbs--decode-scalar-fields
+               (format "%s.acHold" message) value '((storedOn :stored-on :bool)))))))))
 
 (defun agent-repl-wire-encode-update-persistent-wifi-mode-request (request)
   "Encode UpdatePersistentWifiModeRequest from plist REQUEST (:action ONEOF).

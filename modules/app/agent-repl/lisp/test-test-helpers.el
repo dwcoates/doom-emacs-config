@@ -321,6 +321,31 @@ every vocabulary assertion built on it pass vacuously."
     (should (member "turnRunning" arms))
     (should-not (member "idleAsync" arms))))
 
+(ert-deftest agent-repl-test-helpers-generated-message-fields-reads-every-field ()
+  "The field reader returns tagged fields, optional ones included, and oneof arms."
+  ;; Act
+  (let ((fields (agent-repl-test--generated-message-fields
+                 "agentrepl/v1/persistent_wifi.pb.go" "PersistentWifiState")))
+    ;; Assert
+    (should (equal (sort fields #'string<)
+                   '("acHold" "joined" "lidClosed" "lidOpen" "lidUnwatched" "noLid"
+                     "notJoined" "off" "on" "quiet" "serviceUnreachable")))))
+
+(ert-deftest agent-repl-test-helpers-generated-message-fields-are-message-scoped ()
+  "Fields are read per message: a sibling message's field is not reported here."
+  ;; Act
+  (let ((fields (agent-repl-test--generated-message-fields
+                 "agentrepl/v1/persistent_wifi.pb.go" "PersistentWifiQuiet")))
+    ;; Assert
+    (should (member "frozenApps" fields))
+    (should-not (member "acHold" fields))))
+
+(ert-deftest agent-repl-test-helpers-generated-message-fields-signals-an-absent-message ()
+  "A message the binding does not hold signals rather than answering no fields."
+  ;; Act / Assert
+  (should-error (agent-repl-test--generated-message-fields
+                 "agentrepl/v1/persistent_wifi.pb.go" "PersistentWifiNope")))
+
 (ert-deftest agent-repl-test-helpers-generated-enum-names-reads-a-value-name ()
   "The enum reader recovers a prefixed value name from the generated bindings."
   ;; Act

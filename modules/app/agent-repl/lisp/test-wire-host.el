@@ -1929,7 +1929,7 @@ OpenTabs streams."
                   "{\"persistentWifi\":{\"notJoined\":{},\"on\":{}}}")
                  '(:arm :persistent-wifi
                    :value (:wifi (:arm :not-joined :value nil) :mode (:arm :on :value nil)
-                           :lid nil :quiet nil :service-unreachable nil)))))
+                           :lid nil :quiet nil :service-unreachable nil :ac-hold nil)))))
 
 (ert-deftest agent-repl-test-wire-host-persistent-wifi-push-decodes-the-unreachable-service ()
   "The persistent-wifi push of an unreachable service decodes its detail."
@@ -1938,7 +1938,18 @@ OpenTabs streams."
                   "{\"persistentWifi\":{\"serviceUnreachable\":{\"detail\":\"not answered\"}}}")
                  '(:arm :persistent-wifi
                    :value (:wifi nil :mode nil :lid nil :quiet nil
-                           :service-unreachable (:detail "not answered"))))))
+                           :service-unreachable (:detail "not answered") :ac-hold nil)))))
+
+(ert-deftest agent-repl-test-wire-host-persistent-wifi-push-decodes-the-ac-hold ()
+  "The persistent-wifi push of a mode AC power holds on decodes the hold."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-watch-daemon-response
+                  "{\"persistentWifi\":{\"joined\":{},\"on\":{},\"lidOpen\":{},\"acHold\":{\"storedOn\":true}}}")
+                 '(:arm :persistent-wifi
+                   :value (:wifi (:arm :joined :value (:network-name nil))
+                           :mode (:arm :on :value nil)
+                           :lid (:arm :lid-open :value nil) :quiet nil
+                           :service-unreachable nil :ac-hold (:stored-on t))))))
 
 (ert-deftest agent-repl-test-wire-host-reload-webhost-push-decodes-its-build ()
   "The web view host's reload push decodes to the build it names."
