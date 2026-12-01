@@ -191,10 +191,11 @@ const OWN_MERGE_ARMS: ReadonlySet<string> = new Set(["merging", "mergeQueued"]);
  * The mark for a row standing on ARM with MARKERS.
  *
  * A MERGE IN FLIGHT RUNNING A TURN (`merge_turn`, owner request 2026-11-15)
- * draws the merge glyph the `merging` arm draws, in the `merging` arm's ink,
- * in place of whatever mark the turn's arm draws, the one-shot glyph
- * included. The row keeps the turn's tone and motion, so its NAME is the
- * turn's color and breathes with the turn.
+ * draws the merge glyph the `merging` arm draws, in the `merging` arm's ink
+ * and the `merging` arm's tone (purple, owner request 2026-12-01), in place
+ * of whatever mark the turn's arm draws, the one-shot glyph included. The
+ * row keeps the turn's motion, so its name breathes with the turn, and
+ * `name-tint.ts` inks that name in the turn's red.
  *
  * A one-shot draws its glyph in place of the arm's own mark ONLY while it
  * works (`render-colors.json#one_shot_glyph_arms`, owner ruling 2026-10-13):
@@ -222,7 +223,7 @@ export function rosterRowMark(arm: string, markers: RowMarkers, withinGrace = fa
   const paused = pausedMergeMark();
   if (markers.mergeTurn) {
     const glyph = glyphName("merging");
-    const drawn = { ...mark, glyph, image: GLYPH_IMAGES[glyph], ink: rosterStatusColor("merging") };
+    const drawn = { ...mark, toneClass: rosterArmMark("merging").toneClass, glyph, image: GLYPH_IMAGES[glyph], ink: rosterStatusColor("merging") };
     return markers.mergePaused ? { ...drawn, ink: paused.ink } : drawn;
   }
   if (markers.oneShot && oneShotGlyphArm(arm)) {

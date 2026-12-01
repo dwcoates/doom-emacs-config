@@ -4,6 +4,10 @@
  *
  * The rules, first match wins:
  *
+ * - A MERGE'S OWN TURN DRAWS THE NAME RED (owner request, 2026-12-01): while
+ *   the row carries `frontend.v1.RosterRowMergeTurn` (remediation, conflict
+ *   resolution), the row's dot is the merge's purple and the name is the
+ *   turn's red, returning to purple when the merge waits in the queue again.
  * - A SYNC MERGE HOLDS THE NAME AT THE MERGE'S PURPLE (owner request,
  *   2026-10-31): while the row's when-column counts a sync merge
  *   (`frontend.v1.RosterRowWhen.sync_merging`), the name wears the merge
@@ -54,6 +58,8 @@ export interface NameFacts {
   arm: string;
   /** The row's `.tone-<color>` class. */
   tone: string;
+  /** Whether the row carries the merge-turn marker (a merge in flight running a turn). */
+  mergeTurn: boolean;
   /** Whether the row draws in the PARTIAL (viewed) display mode. */
   viewed: boolean;
   /** The arm of the unread turn end under a background row, if one stands. */
@@ -65,6 +71,7 @@ const HELD_TONES: ReadonlySet<string> = new Set([toneClass("red"), toneClass("pu
 
 /** The ink a row's name draws, by the rules above. */
 export function nameTint(f: NameFacts): NameTint {
+  if (f.mergeTurn) return { kind: "toned", tone: toneClass("red") };
   if (f.shown === "syncMerging") return { kind: "toned", tone: toneClass(rosterStatusColor("merging")) };
   if (HELD_TONES.has(f.tone)) return { kind: "steady" };
   if (f.viewed) return { kind: "viewed" };

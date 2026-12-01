@@ -261,9 +261,10 @@ describe("a row's mark with its merge-turn marker", () => {
   const MERGE_TURN: RowMarkers = { oneShot: false, mergeTurn: true, mergePaused: false };
   const TURN_ARMS = ["submitting", "thinking", "vendorSilent", "clearing", "compacting"] as const;
 
-  it.each(TURN_ARMS)("draws the merging glyph in the merging ink over the %s arm's mark on its own tone and motion", (arm) => {
+  it.each(TURN_ARMS)("draws the merging glyph in the merging ink over the %s arm's mark on the merging tone and its own motion", (arm) => {
     expect(rosterRowMark(arm, MERGE_TURN)).toEqual({
       ...rosterArmMark(arm),
+      toneClass: rosterArmMark("merging").toneClass,
       glyph: rosterArmMark("merging").glyph,
       image: rosterArmMark("merging").image,
       ink: "purple",
@@ -274,8 +275,8 @@ describe("a row's mark with its merge-turn marker", () => {
     expect(rosterRowMark("thinking", MERGE_TURN).motion).toBe("breathes");
   });
 
-  it("keeps the turn's tone, so the name is the turn's color", () => {
-    expect(rosterRowMark("thinking", MERGE_TURN).toneClass).toBe(rosterArmMark("thinking").toneClass);
+  it("takes the merging arm's purple tone for the dot", () => {
+    expect(rosterRowMark("thinking", MERGE_TURN).toneClass).toBe(rosterArmMark("merging").toneClass);
   });
 
   it("outranks a working one-shot's target", () => {
