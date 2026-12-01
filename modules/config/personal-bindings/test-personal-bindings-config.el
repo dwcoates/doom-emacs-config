@@ -235,3 +235,7 @@ in order as (NAME . ARGS)."
   (let ((plist (cdr +dwc/vterm-popup-rule)))
     ;; Assert
     (should (equal (plist-get plist :size) 0.2))))
+
+(ert-deftest test-personal-bindings-inactive-minibuffer-click-does-nothing ()
+  "`mouse-1' in `minibuffer-inactive-mode-map' is `ignore', not the messages view."
+  (should (eq (lookup-key minibuffer-inactive-mode-map [mouse-1]) #'ignore)))
