@@ -23,6 +23,7 @@
  * the history of the session, and this must never become a second one.
  */
 import { bindLog } from "../log.js";
+import type { conversationv1 } from "../proto.js";
 
 const LOGGER = bindLog("shim.engine.foreground", { component: "shim-engine-foreground", operation: "shim.engine.foreground" });
 
@@ -56,6 +57,24 @@ const DETACHABLE_KINDS = new Set(["subagent", "bash", "workflow", "monitor"]);
  * `not_detachable`, which is the fact about them that does not change.
  */
 const NEVER_A_CALL = new Set(["response", "thinking"]);
+
+/**
+ * Whether ITEM, one `AgentActivity.item` as a frame carries it, has landed.
+ *
+ * NOT EVERY ITEM HAS A LIFECYCLE. `AgentTaskAct`, `AgentPlanMode`,
+ * `AgentWorktree`, `AgentCron`, `AgentContextInjected`, `AgentReportFindings`
+ * and `AgentPushNotification` carry no `result` oneof at all: the act IS the
+ * whole unit, and there is no "start" of it to be waiting on, so it is settled
+ * at its one frame: reading settledness off a `result` those items do not have
+ * left every one of them in flight forever, so `DetachForeground` answered
+ * `not_detachable` for a unit that had plainly concluded. An item with a lifecycle is running while its `result` is
+ * unset or `start`, and settled once any other arm is set.
+ */
+export function activitySettled(item: conversationv1.AgentActivity["item"]): boolean {
+  const inner = item.value as { result?: { case?: string } } | undefined;
+  if (inner === undefined || !("result" in inner)) return true;
+  return inner.result?.case !== undefined && inner.result.case !== "start";
+}
 
 /** What the table can say about one addressed unit. */
 type ForegroundVerdict =

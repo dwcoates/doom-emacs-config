@@ -5,8 +5,10 @@
  * consumer: retry later, stop retrying, stop offering the affordance, or you
  * pointed at nothing.
  */
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { ForegroundUnitTable, SETTLED_MEMORY } from "../../src/engine/foreground.js";
+import { ForegroundUnitTable, SETTLED_MEMORY, activitySettled } from "../../src/engine/foreground.js";
+import { conversationv1 } from "../../src/proto.js";
 
 describe("ForegroundUnitTable", () => {
   it("calls an id it has never seen unknown", () => {
@@ -142,5 +144,33 @@ describe("settling a unit twice", () => {
 
     // Assert: the record did not change, so the verdict did not either.
     expect(table.verdict("act-1")).toEqual({ kind: "settled" });
+  });
+});
+
+describe("activitySettled", () => {
+  it.each([
+    {
+      name: "a bash at its start is running",
+      item: { case: "bash", value: create(conversationv1.AgentBashSchema, { result: { case: "start", value: create(conversationv1.AgentBashStartSchema, {}) } }) },
+      settled: false,
+    },
+    {
+      name: "a bash with no result arm set is running",
+      item: { case: "bash", value: create(conversationv1.AgentBashSchema, {}) },
+      settled: false,
+    },
+    {
+      name: "a bash at its success is settled",
+      item: { case: "bash", value: create(conversationv1.AgentBashSchema, { result: { case: "success", value: create(conversationv1.AgentBashSuccessSchema, {}) } }) },
+      settled: true,
+    },
+    {
+      name: "an item with no lifecycle is settled at its one frame",
+      item: { case: "taskAct", value: create(conversationv1.AgentTaskActSchema, {}) },
+      settled: true,
+    },
+  ] as const)("reads that $name", ({ item, settled }) => {
+    // Act, Assert.
+    expect(activitySettled(item as conversationv1.AgentActivity["item"])).toBe(settled);
   });
 });

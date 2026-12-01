@@ -183,7 +183,7 @@ import {
 import { TranscriptTitleTail } from "./title.js";
 import { sessionTitleUpdate } from "../convert/session-title.js";
 import { commandCatalogOf, commandCatalogUpdate, sameSkillFiles, skillFilesOf, type SkillFiles } from "../convert/command-catalog.js";
-import { ForegroundUnitTable } from "./foreground.js";
+import { ForegroundUnitTable, activitySettled } from "./foreground.js";
 import { LiveWorkTable, ShellRunStarts, type LiveWorkEntry } from "./detached.js";
 import {
   createAgentIdentityStore,
@@ -3691,13 +3691,6 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         const created = item.value.result.value.createdAgentId?.value ?? "";
         if (created !== "") announcedAgents.add(created);
       }
-      // NOT EVERY ITEM HAS A LIFECYCLE. `AgentTaskAct`, `AgentPlanMode`,
-      // `AgentWorktree`, `AgentCron`, `AgentContextInjected`,
-      // `AgentReportFindings` and `AgentPushNotification` carry no `result`
-      // oneof at all: the act IS the whole unit, and there is no "start" of it
-      // to be waiting on. Reading settledness off a `result` those items do not
-      // have left every one of them in flight forever, so `DetachForeground`
-      // answered `not_detachable` for a unit that had plainly concluded.
       // THE ADJACENCY the IDE-diagnostics join is made on. Remembered from the
       // fold's own frames, so the id is the one the diagnostics report has to
       // name -- the unit a consumer was shown.
@@ -3710,12 +3703,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           lastChange = { unit: activityId, kind: item.case };
         }
       }
-      const inner = item.value as { result?: { case?: string } } | undefined;
-      const settled =
-        inner === undefined || !("result" in inner)
-          ? true
-          : inner.result?.case !== undefined && inner.result.case !== "start";
-      foreground.note(activity.activityId?.value ?? "", item.case ?? "", settled);
+      foreground.note(activity.activityId?.value ?? "", item.case ?? "", activitySettled(item));
     }
   }
 
