@@ -342,7 +342,9 @@ unit".
   (each package's directory, testdata and embedded files, the go.mod and
   go.sum) and the programs its tests start; a vitest file's import graph
   with its config's and the config's setup files' (`tsimports.go`), and the
-  package's manifests; an ERT file, the helpers and the modules `config.el`
+  package's manifests, and an integration file's also the graphs of what its
+  integration build compiles the bundle it spawns from (the roster's
+  `IntegrationEntries`), since its own imports never reach that code; an ERT file, the helpers and the modules `config.el`
   loads, and what the file loads (`ertloads.go`); a script suite's script.
   Every unit adds the runner's own code, but for `testrun/roster`, and what
   its suite's `Reuse` declares (`Inputs` for every unit, `Units["<unit>"]`

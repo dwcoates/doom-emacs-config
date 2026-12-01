@@ -339,3 +339,11 @@ Its brief names this file, and it is the mediator's to write.
 - A warning burst is assessed as an event, not by its operation name: the
   2026-11-30T22:37Z summarizer burst (`daemon.workspace.summarize_before_start`)
   was one network outage touching every workspace at once, not many defects.
+- On 2026-12-01 the queue handed 18 shim integration "races" from
+  `fork-child-cache-fix` whose failing gate and passing gate ran different
+  commits (`c49e2a739f` vs `4525f94b6e`): the integration files' digests did
+  not cover the bundle they spawn, so the fix left them unchanged (fixed by
+  the roster's `IntegrationEntries`). Before dispatching a race, compare the
+  two gates' `[safe-test-run] HEAD before the run:` lines and the member
+  digests in the `*-events.log` files, because a race finding is only as good
+  as the digest's coverage of the code the test runs.
