@@ -29,31 +29,25 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
-	"time"
 
 	"agentrepl/logging/buildreport"
-	"agentrepl/logging/logsite"
 	"agentrepl/logging/metrics"
-	"agentrepl/logging/singletonsocket"
-	"agentrepl/logging/sockethold"
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/headless"
-	"agent-repld/internal/inflight"
 	"agent-repld/internal/newsdigest"
 	"agent-repld/internal/newsdigestrpc"
 	store "agent-repld/internal/newsdigeststore"
+	"agent-repld/internal/servicemain"
 	"agent-repld/internal/stateroot"
 	"agent-repld/internal/vendorcall"
 )
@@ -67,28 +61,6 @@ const stateFileName = "news-digest.db"
 
 // lockFileName is the digest run's cross-process lock, under the state root.
 const lockFileName = "news-digest.lock"
-
-// shutdownGrace bounds the orderly drain of in-flight requests: a standing
-// watch is one and ends with the drain, and the daemon opens it again. A
-// refresh in flight is one too, and a model call outlives any bound sized for
-// a drain, so the drain ends it by cancelling the run's context (the run
-// records nothing). 100ms is the persistent-wifi service's bound for the same
-// drain (cmd/agent-repl-wifi, main.go), whose idle worst was 0.33ms over 50
-// drains on 2026-11-26 and which was sized at the stall a gate's load makes
-// plausible.
-const shutdownGrace = 100 * time.Millisecond
-
-// probeTimeout bounds the dial that decides whether an existing socket has a
-// live service behind it, when the service binds its own socket. It is the
-// persistent-wifi service's bound for the same dial (idle worst 24us over 300
-// dials on 2026-11-26).
-const probeTimeout = 100 * time.Millisecond
-
-// stopGrace bounds the schedule loop ending once the service is told to stop.
-// The loop selects on its context at every wait, so it ends in the time of one
-// goroutine switch; 100ms is the persistent-wifi service's bound for its
-// loops (idle worst 0.25ms over 200 stops on 2026-11-26).
-const stopGrace = 100 * time.Millisecond
 
 func main() {
 	home, err := os.UserHomeDir()
@@ -163,11 +135,11 @@ func run(o options) (err error) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	surface, err := metrics.OpenService(metrics.ProgramNewsDigest, o.metricsRoot, metricsRecord(log))
+	surface, err := metrics.OpenService(metrics.ProgramNewsDigest, o.metricsRoot, service.MetricsRecord(log))
 	if err != nil {
 		return fmt.Errorf("agent-repl-newsdigest: open the metrics surface: %w", err)
 	}
-	defer metrics.CloseService(surface, metricsRecord(log))
+	defer metrics.CloseService(surface, service.MetricsRecord(log))
 
 	digest, closeStore, err := build(ctx, o, log)
 	if err != nil {
@@ -186,47 +158,13 @@ func run(o options) (err error) {
 		return fmt.Errorf("agent-repl-newsdigest: read the standing digest: %w", err)
 	}
 
-	loopDone := make(chan error, 1)
-	// inflight: joined: the stop below waits on loopDone.
-	go func() { loopDone <- digest.Run(ctx) }()
-	serveErr := make(chan error, 1)
-	inflight.Standing(func() { serveErr <- srv.Serve(ln) })
-
-	var result error
-	select {
-	case sig := <-sigc:
-		log.Info(op, "the news digest service received a termination signal", dlog.Context{"signal": sig.String()})
-	case err := <-loopDone:
-		if err != nil && !errors.Is(err, context.Canceled) {
-			log.Error(op, "the digest schedule ended on a failure", dlog.Context{"cause": err.Error()})
-			result = err
-		}
-	case err := <-serveErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Error(op, "news digest serving ended on a failure", dlog.Context{"cause": err.Error()})
-			result = err
-		}
-	}
-	// THE RUN IN FLIGHT ENDS WITH ITS CONTEXT, and records nothing: the cadence
-	// stays where it was, so the next start runs it again.
-	stop()
-	drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
-	defer cancel()
-	began := time.Now()
-	if err := srv.Shutdown(drain); err != nil {
-		log.Error(op, "draining the news digest service's in-flight requests failed", dlog.Context{"cause": err.Error(), "bound": shutdownGrace.String()})
-		result = errors.Join(result, err)
-	}
-	drained := time.Since(began)
-	began = time.Now()
-	select {
-	case <-loopDone:
-	case <-time.After(stopGrace):
-		log.Error(op, "the digest schedule did not end within its bound", dlog.Context{"bound": stopGrace.String()})
-		result = errors.Join(result, errors.New("agent-repl-newsdigest: the schedule did not end in time"))
-	}
-	log.Info(op, "the news digest service's stop steps ended", dlog.Context{"drain_us": drained.Microseconds(), "loop_us": time.Since(began).Microseconds()})
-	return result
+	// THE RUN IN FLIGHT ENDS WITH ITS CONTEXT at the stop, and records
+	// nothing: the cadence stays where it was, so the next start runs it again.
+	// A refresh in flight is a request too, and a model call outlives any bound
+	// sized for a drain, so cancelling the run's context is what ends it.
+	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
+		{Name: "news_digest_schedule", Run: digest.Run},
+	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
 }
 
 // build opens the service's own state file (importing the daemon's copy on
@@ -303,68 +241,15 @@ func spendRecord(log dlog.Logger) headless.SpendSink {
 	}
 }
 
-// listen answers the listener the service serves on: the inherited socket
-// (a harness's), else the one its socket holder hands it, else SOCKET bound
-// as the host's one service. A failure is recorded before it is answered.
+// listen answers the listener the service serves on (servicemain.Service.Listen).
 func listen(o options, log dlog.Logger) (net.Listener, error) {
-	const op = "daemon.newsdigest.service.listen"
-	switch {
-	case o.listenFD >= 0:
-		file := os.NewFile(uintptr(o.listenFD), "news-digest-listener")
-		defer func() { _ = file.Close() }()
-		ln, err := net.FileListener(file)
-		if err != nil {
-			log.Error(op, "the news digest service's inherited listener could not be opened", dlog.Context{"fd": o.listenFD, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-newsdigest: --listen-fd %d: %w", o.listenFD, err)
-		}
-		log.Info(op, "serving the news digest on the inherited listener", dlog.Context{"fd": o.listenFD})
-		return ln, nil
-	case o.holder != "":
-		ln, took, err := sockethold.TakeTimed(sockethold.Take, o.holder, holderSocketName)
-		if err != nil {
-			log.Error(op, "the news digest service could not take its listener from the socket holder within {bound} after {elapsed}", dlog.Context{
-				"holder": o.holder, "name": holderSocketName, "bound": sockethold.TakeBound.String(), "measured": sockethold.TakeMeasured.String(), "elapsed": took.String(), "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-newsdigest: take the %q listener from the holder %s: %w", holderSocketName, o.holder, err)
-		}
-		log.Info(op, "the news digest service took its listener from the socket holder in {elapsed}", dlog.Context{"holder": o.holder, "name": holderSocketName, "elapsed": took.String()})
-		return ln, nil
-	default:
-		ln, _, err := singletonsocket.Listen(o.socket, probeTimeout)
-		if err != nil {
-			log.Error(op, "binding the news digest service socket failed", dlog.Context{"socket": o.socket, "cause": err.Error()})
-			return nil, fmt.Errorf("agent-repl-newsdigest: bind %s: %w", o.socket, err)
-		}
-		log.Info(op, "serving the news digest on its own socket", dlog.Context{"socket": o.socket})
-		return ln, nil
-	}
+	return service.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 }
 
-// announceBuild writes the service's own build report, so the daemon's deploy
-// can tell whether it runs the fresh build. A failure is recorded and serving
-// goes on: a missing report only makes the deploy restart the service.
+// announceBuild writes the service's own build report (servicemain.Service.AnnounceBuild).
 func announceBuild(log dlog.Logger, getenv func(string) string) {
-	const op = "daemon.newsdigest.service.buildreport"
-	report, err := buildreport.Self()
-	if err != nil {
-		log.Error(op, "the news digest service could not determine its own build", dlog.Context{"cause": err.Error()})
-		return
-	}
-	dir, err := buildreport.ResolveDir(getenv)
-	if err != nil {
-		log.Error(op, "the news digest service could not resolve its build report directory", dlog.Context{"cause": err.Error()})
-		return
-	}
-	if err := buildreport.Write(dir, buildreport.ServiceNewsDigest, report); err != nil {
-		log.Error(op, "the news digest service failed to write its build report", dlog.Context{"cause": err.Error(), "dir": dir})
-		return
-	}
-	log.Info(op, "the news digest service reported its build", dlog.Context{"build": report.Build, "path": buildreport.Path(dir, buildreport.ServiceNewsDigest)})
+	service.AnnounceBuild(log, getenv)
 }
 
-// metricsRecord is the service's canonical logger as the metrics surface
-// records its decisions through it.
-func metricsRecord(log dlog.Logger) metrics.Record {
-	return func(level string, message logsite.Message, values map[string]any) {
-		log.Log(level, "daemon.newsdigest.service.metrics", message, dlog.Context(values))
-	}
-}
+// service names this command to the auxiliary services' shared steps.
+var service = servicemain.Service{Program: "agent-repl-newsdigest", Op: "daemon.newsdigest.service", HolderSocket: holderSocketName, Build: buildreport.ServiceNewsDigest, ProbeTimeout: servicemain.ProbeTimeout}
