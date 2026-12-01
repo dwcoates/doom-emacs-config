@@ -2846,7 +2846,19 @@ message FeedUserPrompt {
   // (a left arrow, then a name, in the same font, size and place), with the
   // name "Zettel <subsystem>". UNSET for a prompt a person said.
   optional FeedUserPromptDaemonSender daemon_sender = 6;
+  // SET WHEN THIS PROMPT IS THE CONFIGURATION MONITOR'S NOTICE that the
+  // workspace met a feature the user has not configured
+  // (conversation.v1.PromptOrigin.PROMPT_ORIGIN_CONFIGURATION_NOTICE). The
+  // bubble is drawn with a red border, so an unconfigured feature stands out
+  // in the feed from every other daemon notice. Set only together with
+  // `daemon_sender`. UNSET for every other prompt.
+  optional FeedUserPromptConfigurationNotice configuration_notice = 7;
 }
+
+// The mark of a Configuration Monitor notice (FeedUserPrompt.configuration_notice):
+// its presence is the whole fact, and the notice's words are the bubble's
+// body. DELIBERATELY EMPTY.
+message FeedUserPromptConfigurationNotice {}
 
 // The daemon subsystem that sent a user-prompt row.
 message FeedUserPromptDaemonSender {

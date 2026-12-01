@@ -314,4 +314,16 @@ enum PromptOrigin {
   // `/compact`: no prompt bubble, and the compaction's status, footer and
   // separator drawn as for one the user typed.
   PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION = 56 [(spend_cause) = VENDOR_CALL_CAUSE_COMPACTION];
+  // The Configuration Monitor's notice to a workspace's session that
+  // something the workspace just did met a feature of agent-repl the user has
+  // not configured (agentrepl.v1.UnconfiguredFeature): what is missing, what
+  // it left undone, and the user guide's Setup row for it. It asks the agent
+  // to tell the user, and to offer the /agent-repl-install skill to set it up
+  // if the user agrees. Sent at most once per workspace per feature, however
+  // often the workspace meets it. Delivered on arrival (see the enum's
+  // header): it joins a running turn and wakes an idle agent. The feed draws
+  // it as a prompt the daemon sent, headed "Zettel Configuration Monitor",
+  // with the red border of a configuration notice
+  // (frontend.v1.FeedUserPrompt.configuration_notice).
+  PROMPT_ORIGIN_CONFIGURATION_NOTICE = 57 [(spend_cause) = VENDOR_CALL_CAUSE_AUTOMATED];
 }

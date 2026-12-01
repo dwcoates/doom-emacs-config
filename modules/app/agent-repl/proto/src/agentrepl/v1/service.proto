@@ -190,6 +190,7 @@ import "agentrepl/v1/endpoint_watch_workspace_mentions.proto";
 import "agentrepl/v1/endpoint_watch_web_workspace.proto";
 import "agentrepl/v1/endpoint_watch_workspace_roster.proto";
 import "agentrepl/v1/endpoint_list_merged_workspaces.proto";
+import "agentrepl/v1/endpoint_report_unconfigured_feature.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -420,6 +421,10 @@ service AgentRepl {
   // Set the one short sentence saying what a workspace's last turn did, which
   // its status reads answer. See endpoint_set_workspace_activity.proto.
   rpc SetWorkspaceActivity(SetWorkspaceActivityRequest) returns (SetWorkspaceActivityResponse);
+  // Say a workspace met a feature the user has not configured, so the
+  // Configuration Monitor tells it. See
+  // endpoint_report_unconfigured_feature.proto.
+  rpc ReportUnconfiguredFeature(ReportUnconfiguredFeatureRequest) returns (ReportUnconfiguredFeatureResponse);
 
 
 

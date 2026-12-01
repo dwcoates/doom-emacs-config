@@ -318,6 +318,18 @@ const (
 	// `/compact`: no prompt bubble, and the compaction's status, footer and
 	// separator drawn as for one the user typed.
 	PromptOrigin_PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION PromptOrigin = 56
+	// The Configuration Monitor's notice to a workspace's session that
+	// something the workspace just did met a feature of agent-repl the user has
+	// not configured (agentrepl.v1.UnconfiguredFeature): what is missing, what
+	// it left undone, and the user guide's Setup row for it. It asks the agent
+	// to tell the user, and to offer the /agent-repl-install skill to set it up
+	// if the user agrees. Sent at most once per workspace per feature, however
+	// often the workspace meets it. Delivered on arrival (see the enum's
+	// header): it joins a running turn and wakes an idle agent. The feed draws
+	// it as a prompt the daemon sent, headed "Zettel Configuration Monitor",
+	// with the red border of a configuration notice
+	// (frontend.v1.FeedUserPrompt.configuration_notice).
+	PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE PromptOrigin = 57
 )
 
 // Enum value maps for PromptOrigin.
@@ -378,6 +390,7 @@ var (
 		54: "PROMPT_ORIGIN_SLACK_THREAD_NOTICE",
 		55: "PROMPT_ORIGIN_PRODUCTION_MEDIATION",
 		56: "PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION",
+		57: "PROMPT_ORIGIN_CONFIGURATION_NOTICE",
 	}
 	PromptOrigin_value = map[string]int32{
 		"PROMPT_ORIGIN_UNSPECIFIED":                 0,
@@ -435,6 +448,7 @@ var (
 		"PROMPT_ORIGIN_SLACK_THREAD_NOTICE":         54,
 		"PROMPT_ORIGIN_PRODUCTION_MEDIATION":        55,
 		"PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION":    56,
+		"PROMPT_ORIGIN_CONFIGURATION_NOTICE":        57,
 	}
 )
 
@@ -469,7 +483,7 @@ var File_conversation_v1_prompt_origin_proto protoreflect.FileDescriptor
 
 const file_conversation_v1_prompt_origin_proto_rawDesc = "" +
 	"\n" +
-	"#conversation/v1/prompt_origin.proto\x12\x0fconversation.v1\x1a\"conversation/v1/vendor_spend.proto*\xa9\x13\n" +
+	"#conversation/v1/prompt_origin.proto\x12\x0fconversation.v1\x1a\"conversation/v1/vendor_spend.proto*\xd7\x13\n" +
 	"\fPromptOrigin\x12\x1d\n" +
 	"\x19PROMPT_ORIGIN_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x17PROMPT_ORIGIN_USER_SENT\x10\x01\x1a\x04\x98\xa6\x1d\x02\x12*\n" +
@@ -526,7 +540,8 @@ const file_conversation_v1_prompt_origin_proto_rawDesc = "" +
 	"(PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE\x105\x1a\x04\x98\xa6\x1d\x06\x12+\n" +
 	"!PROMPT_ORIGIN_SLACK_THREAD_NOTICE\x106\x1a\x04\x98\xa6\x1d\x06\x12,\n" +
 	"\"PROMPT_ORIGIN_PRODUCTION_MEDIATION\x107\x1a\x04\x98\xa6\x1d\x06\x120\n" +
-	"&PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION\x108\x1a\x04\x98\xa6\x1d\b\"\x04\b!\x10!*\x18PROMPT_ORIGIN_MERGE_PICKB0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
+	"&PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION\x108\x1a\x04\x98\xa6\x1d\b\x12,\n" +
+	"\"PROMPT_ORIGIN_CONFIGURATION_NOTICE\x109\x1a\x04\x98\xa6\x1d\x06\"\x04\b!\x10!*\x18PROMPT_ORIGIN_MERGE_PICKB0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
 
 var (
 	file_conversation_v1_prompt_origin_proto_rawDescOnce sync.Once
