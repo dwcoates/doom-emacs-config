@@ -857,6 +857,7 @@ describe("the row hover gesture with a popup mirror", () => {
       hide: (key) => void told.push(`hide:${key}`),
       onDismissed: () => () => undefined,
       pointerOnCopy: () => false,
+      dismissKey: () => undefined,
       dispose: () => undefined,
     };
   }
@@ -921,6 +922,7 @@ describe("the row hover gesture with a popup mirror", () => {
       hide: () => undefined,
       onDismissed: () => () => undefined,
       pointerOnCopy: () => false,
+      dismissKey: () => undefined,
       dispose: () => undefined,
     });
     hover.drawn("ws-a", hidden);

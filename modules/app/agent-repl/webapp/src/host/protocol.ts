@@ -70,10 +70,10 @@ interface PresenceMessage {
   readonly downtimeStartedAtMs?: number;
 }
 
-/** host -> page: close the standing news digest, as its close control does. */
-interface DismissDigestMessage {
+/** host -> page: close every overlay over the feed (overlay/dismiss.ts): RET or escape in Emacs's composer, a sent prompt, an answered gate, or a dismiss key outside the page. */
+interface DismissOverlaysMessage {
   readonly channel: typeof HOST_CHANNEL;
-  readonly kind: "dismissDigest";
+  readonly kind: "dismissOverlays";
 }
 
 /**
@@ -178,7 +178,7 @@ export type HostToPage =
   | EditorNoticeMessage
   | LogLevelMessage
   | PresenceMessage
-  | DismissDigestMessage
+  | DismissOverlaysMessage
   | FocusMovedMessage
   | QuietMessage
   | WebhostPressedMessage;
@@ -254,6 +254,16 @@ interface PressedMessage {
   readonly kind: "pressed";
 }
 
+/**
+ * page -> host: the reader pressed a dismiss key in the page (Enter or Escape,
+ * overlay/dismiss.ts). The page closed its own overlays; the webhost closes
+ * the sidebar's popups it draws over the pages, which the page cannot see.
+ */
+interface DismissKeyMessage {
+  readonly channel: typeof HOST_CHANNEL;
+  readonly kind: "dismissKey";
+}
+
 /** page -> host: the page's restyle turn is over; the next page's may begin. */
 interface RestyledMessage {
   readonly channel: typeof HOST_CHANNEL;
@@ -270,7 +280,8 @@ export type PageToHost =
   | BubbleOverlayMessage
   | RestyleTurnMessage
   | RestyledMessage
-  | PressedMessage;
+  | PressedMessage
+  | DismissKeyMessage;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -302,8 +313,8 @@ export function parseHostToPage(data: unknown): HostToPage | null {
         ...(downtimeStartedAtMs === undefined ? {} : { downtimeStartedAtMs }),
       };
     }
-    case "dismissDigest":
-      return { channel: HOST_CHANNEL, kind: "dismissDigest" };
+    case "dismissOverlays":
+      return { channel: HOST_CHANNEL, kind: "dismissOverlays" };
     case "restyleGranted":
       return { channel: HOST_CHANNEL, kind: "restyleGranted" };
     case "focusMoved": {
@@ -380,6 +391,8 @@ export function parsePageToHost(data: unknown): PageToHost | null {
       return { channel: HOST_CHANNEL, kind: "restyled" };
     case "pressed":
       return { channel: HOST_CHANNEL, kind: "pressed" };
+    case "dismissKey":
+      return { channel: HOST_CHANNEL, kind: "dismissKey" };
     default:
       return null;
   }

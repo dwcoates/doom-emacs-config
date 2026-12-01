@@ -10,8 +10,9 @@
  * news; every title, summary, heading and source row is the daemon's.
  *
  * A DISMISS IS AN RPC, and only the daemon's push takes the overlay down. The
- * close control and Escape call `DismissNewsDigest` with the id the overlay
- * was served with; the daemon then pushes `none` to EVERY webview, this one
+ * close control, and Enter or Escape pressed anywhere (overlay/dismiss.ts),
+ * call `DismissNewsDigest` with the id the overlay was served with, once
+ * while a call for that id is in flight; the daemon then pushes `none` to EVERY webview, this one
  * included, which is what removes it. A refusal (`unknown_digest`: a newer
  * digest stands) is drawn at the close control, per the call-site rule.
  *
@@ -21,6 +22,7 @@
  * re-laid out: its scroll position and its anchoring are exactly where the
  * reader left them when the overlay comes down.
  */
+import { boxedOverlay, closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { followBox } from "../overlay/follow-box.js";
 import {
   DismissNewsDigestResponseSchema,
@@ -85,7 +87,8 @@ export const CLOSE_LABEL = "close";
  * by clicking that control: the one dismissal path, so the daemon is told the
  * same way whoever closes it. Answers whether one stood. Used where the user
  * moves on to the conversation (owner, 2026-10-06): answering the cold gate.
- * (Emacs closes it the same way on escape and on a send: lisp/input.el.)
+ * (Emacs closes every overlay, this one among them, on escape and on every
+ * RET in its composer: lisp/input.el, through overlay/dismiss.ts.)
  */
 export function closeStandingNewsDigest(doc: Document): boolean {
   const close = doc.querySelector<HTMLElement>('[data-component="news-digest"]:not([hidden]) [data-news-digest-close]');
@@ -116,18 +119,25 @@ export function mountNewsDigest(
   // markdown is drawn by the same renderer, so its anchors take the same route.
   const unrouteLinks = installProseLinkRouting(ctx, host);
 
+  /** The id a dismiss is in flight for; null while none is. */
+  let dismissing: string | null = null;
+
   const dismiss = (): void => {
-    if (drawnId === null || actions === null) return;
-    void guardMalformed(ctx, "news-digest.dismiss", dismissNewsDigest(ctx, actions, drawnId));
+    if (drawnId === null || actions === null || dismissing === drawnId) return;
+    const id = drawnId;
+    dismissing = id;
+    void guardMalformed(ctx, "news-digest.dismiss", dismissNewsDigest(ctx, actions, id)).finally(() => {
+      if (dismissing === id) dismissing = null;
+    });
   };
 
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || drawnId === null) return;
-    event.preventDefault();
-    log.debug("Escape dismisses the news digest", { operation: "news-digest.escape" });
-    dismiss();
-  };
-  document.addEventListener("keydown", onKeydown);
+  const unregister = overlayDismissal(host.ownerDocument).register(
+    boxedOverlay(
+      "news-digest",
+      host,
+      closeWhileOpen(() => drawnId !== null, dismiss),
+    ),
+  );
 
   const show = (overlay: NewsDigestOverlay): void => {
     const drawn = drawOverlay(ctx, overlay, dismiss);
@@ -171,7 +181,7 @@ export function mountNewsDigest(
       log.debug("disposing the news digest overlay", { operation: "news-digest.dispose" });
       unrouteLinks();
       box.dispose();
-      document.removeEventListener("keydown", onKeydown);
+      unregister();
       drawnId = null;
       actions = null;
       host.hidden = true;

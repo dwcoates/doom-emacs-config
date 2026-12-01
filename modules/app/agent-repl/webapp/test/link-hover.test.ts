@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { installLinkHoverPopup } from "../src/link-hover.js";
+import { overlayDismissal } from "../src/overlay/dismiss.js";
 
 function mount(href: string): { root: HTMLElement; anchor: HTMLAnchorElement; off: () => void } {
   const root = document.createElement("div");
@@ -43,6 +44,25 @@ describe("installLinkHoverPopup", () => {
     fire(anchor, "mouseover");
     fire(anchor, "click");
     expect(popup()!.hidden).toBe(true);
+  });
+
+  it("hides on Enter pressed anywhere", () => {
+    const { anchor } = mount("https://example.test/");
+    fire(anchor, "mouseover");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(popup()!.hidden).toBe(true);
+  });
+
+  it("closes nothing on Enter while it is hidden", () => {
+    mount("https://example.test/");
+    expect(overlayDismissal(document).dismiss("RET in Emacs")).toEqual([]);
+  });
+
+  it("leaves the document's dismissal when uninstalled", () => {
+    const { off } = mount("https://example.test/");
+    const before = overlayDismissal(document).registered().length;
+    off();
+    expect(overlayDismissal(document).registered().length).toBe(before - 1);
   });
 
   it("ignores a non-http(s) href", () => {

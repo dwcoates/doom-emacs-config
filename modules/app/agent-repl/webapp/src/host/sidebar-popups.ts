@@ -60,6 +60,12 @@
  * which the sidebar heeds only while it has not taken the focus back itself:
  * a press back in the rail is the rail's to judge (`dropdowns.ts`).
  *
+ * A DISMISS KEY ANYWHERE CLOSES IT (owner request, 2026-11-27): the layer is
+ * an overlay of the webhost's document (overlay/dismiss.ts), so Enter or
+ * Escape pressed in the webhost, or relayed from a page, answers `dismiss`.
+ * A dismiss key pressed in the sidebar is posted here (`dismissKey`), so the
+ * webhost can tell the shown page, which the sidebar cannot reach.
+ *
  * The markup is the sidebar's own drawing of the panel, from the same bundle,
  * and is drawn into the host verbatim: nothing in it comes from outside the
  * webapp's own DOM.
@@ -67,6 +73,7 @@
 import { pageMutationObserver, queryAll } from "../dom.js";
 import { createListeners } from "../listeners.js";
 import { createLogger } from "../log.js";
+import { closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { scrollKept } from "../scroll.js";
 import type { Rect } from "../topbar/clamp.js";
 import { placeBeside, viewportOf } from "../placement.js";
@@ -137,7 +144,12 @@ export interface DismissPopupMessage {
   readonly why: string;
 }
 
-export type SidebarPopupMessage = ShowPopupMessage | HidePopupMessage;
+/** sidebar -> host: the reader pressed a dismiss key in the sidebar (overlay/dismiss.ts). */
+export interface DismissKeyPopupMessage {
+  readonly kind: "dismissKey";
+}
+
+export type SidebarPopupMessage = ShowPopupMessage | HidePopupMessage | DismissKeyPopupMessage;
 
 /** Every message the host sends the sidebar. */
 export type HostPopupMessage = PopupPointerMessage | PopupClickMessage | PopupInputMessage | DismissPopupMessage;
@@ -204,6 +216,7 @@ export function elementAt(root: Element, path: readonly number[]): Element | nul
 
 /** DATA as a sidebar popup message, or null for anything else. */
 export function parseSidebarPopupMessage(data: unknown): SidebarPopupMessage | null {
+  if (isRecord(data) && data.kind === "dismissKey") return { kind: "dismissKey" };
   if (!isRecord(data) || typeof data.key !== "string" || data.key === "") return null;
   if (data.kind === "hide") return { kind: "hide", key: data.key };
   if (
@@ -272,6 +285,8 @@ export interface PopupLayerEnv {
    * answers the stop. No page presses when omitted.
    */
   readonly onPagePressed?: (listener: () => void) => () => void;
+  /** Told every dismiss key the sidebar posts (`dismissKey`). Nothing is told when omitted. */
+  readonly sidebarDismissKey?: () => void;
 }
 
 /** Draw the sidebar's popups over the host, from what CHANNEL carries. */
@@ -460,7 +475,8 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
       });
       return;
     }
-    if (message.kind === "show") show(message);
+    if (message.kind === "dismissKey") env.sidebarDismissKey?.();
+    else if (message.kind === "show") show(message);
     else if (message.key === key) {
       clear();
       last = null;
@@ -474,6 +490,11 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
   const stopPagePresses = (env.onPagePressed ?? (() => () => undefined))(() => {
     dismiss(DISMISS_PAGE_PRESS);
   });
+  const unregister = overlayDismissal(doc).register({
+    name: "sidebar-popup",
+    holds: (node) => layer.contains(node),
+    close: closeWhileOpen(() => key !== null, dismiss),
+  });
   const stopOffset = (env.onOffset ?? (() => () => undefined))((pixels) => {
     offset = pixels;
     if (last !== null && key === last.key) show(last);
@@ -484,6 +505,7 @@ export function installPopupLayer(env: PopupLayerEnv): PopupLayer {
     dispose() {
       stopOffset();
       stopPagePresses();
+      unregister();
       doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
       win.removeEventListener("blur", onBlur);
       layer.removeEventListener("click", onClick);
@@ -511,6 +533,8 @@ export interface PopupMirror {
   onDismissed(listener: (why: string) => void): () => void;
   /** Whether the host last said the pointer is on its copy of the open panel. */
   pointerOnCopy(): boolean;
+  /** Tell the host the reader pressed a dismiss key in the sidebar, so it closes the shown page's overlays. */
+  dismissKey(): void;
   dispose(): void;
 }
 
@@ -653,6 +677,10 @@ export function createPopupMirror(env: PopupMirrorEnv): PopupMirror {
     },
     pointerOnCopy() {
       return open?.onCopy ?? false;
+    },
+    dismissKey() {
+      const message: DismissKeyPopupMessage = { kind: "dismissKey" };
+      channel.postMessage(message);
     },
     dispose() {
       close();

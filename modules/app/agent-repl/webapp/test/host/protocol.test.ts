@@ -14,7 +14,7 @@ describe("parseHostToPage", () => {
       { channel: HOST_CHANNEL, kind: "presence", shown: true, switchStartedAtMs: 1_700_000_000_123, reloadStartedAtMs: 1_700_000_000_100 },
     ],
     ["presence a daemon change preceded", { channel: HOST_CHANNEL, kind: "presence", shown: true, downtimeStartedAtMs: 1_700_000_000_400 }],
-    ["dismissDigest", { channel: HOST_CHANNEL, kind: "dismissDigest" }],
+    ["dismissOverlays", { channel: HOST_CHANNEL, kind: "dismissOverlays" }],
     ["focusMoved for a window", { channel: HOST_CHANNEL, kind: "focusMoved", cause: "window" }],
     ["focusMoved for the composer", { channel: HOST_CHANNEL, kind: "focusMoved", cause: "composer" }],
     ["quiet beginning", { channel: HOST_CHANNEL, kind: "quiet", quiet: true }],
@@ -99,6 +99,7 @@ describe("parsePageToHost", () => {
     ["restyleTurn", { channel: HOST_CHANNEL, kind: "restyleTurn" }],
     ["restyled", { channel: HOST_CHANNEL, kind: "restyled" }],
     ["pressed", { channel: HOST_CHANNEL, kind: "pressed" }],
+    ["dismissKey", { channel: HOST_CHANNEL, kind: "dismissKey" }],
     ["bubbleOverlay open", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: true }],
     ["bubbleOverlay closed", { channel: HOST_CHANNEL, kind: "bubbleOverlay", open: false }],
   ])("reads a %s message", (_name, data) => {

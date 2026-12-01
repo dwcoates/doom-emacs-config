@@ -47,6 +47,7 @@ import {
 } from "./protocol.js";
 import { isDaemonOrigin, type DaemonOrigin } from "../rpc/daemon-origin.js";
 import { createListeners } from "../listeners.js";
+import { overlayDismissal } from "../overlay/dismiss.js";
 import { createCallAnswers } from "./answers.js";
 import { nextFrame } from "../frame.js";
 
@@ -196,6 +197,12 @@ export interface Host {
   /** Tell LISTENER every press the reader makes inside a workspace page; answers the stop. */
   onPagePressed(listener: (id: string) => void): () => void;
   /**
+   * Ask the shown page to close every overlay over its feed, for a dismiss
+   * key pressed outside it (the webhost's own document, the sidebar).
+   * Answers `none` while no page is shown.
+   */
+  dismissShownOverlays(): string;
+  /**
    * Tell ID's page the editor's held-prompt ingress entries for its
    * workspace, the whole list. An entry that is not one (host/protocol.ts
    * `parseHeldIngressEntry`) refuses the call whole, answered `refused`.
@@ -206,8 +213,8 @@ export interface Host {
    * draws as a transient line. An empty or non-string TEXT is refused.
    */
   showEditorNotice(id: string, text: unknown): string;
-  /** Ask ID's page to close its standing news digest. */
-  dismissDigest(id: string): string;
+  /** Ask ID's page to close every overlay over its feed (overlay/dismiss.ts), its news digest among them. */
+  dismissOverlays(id: string): string;
   /**
    * Tell every page Emacs moved its focus over CAUSE (`window`: the selected
    * window changed, or the frame lost the focus; `composer`: the user typed
@@ -328,6 +335,13 @@ export function createHost(env: HostEnv): Host {
   const sidebarOffsets = createListeners<[number]>();
   /** Who is told every press inside a page (`onPagePressed`): the popup layer. */
   const pagePresses = createListeners<[string]>();
+  /**
+   * A DISMISS KEY ANYWHERE CLOSES EVERY OVERLAY OVER THE FEED
+   * (overlay/dismiss.ts): one pressed in a page closes this document's own
+   * (the sidebar's popups, sidebar-popups.ts), and one pressed here asks the
+   * shown page to close its (`dismissShownOverlays`).
+   */
+  const dismissal = overlayDismissal(doc);
   /** Who is told every page shown (`onShown`): the webhost's gate. */
   const shownListeners = createListeners<[string]>();
   /**
@@ -625,6 +639,9 @@ export function createHost(env: HostEnv): Host {
       case "pressed":
         pagePresses.notify(frame.id);
         return;
+      case "dismissKey":
+        dismissal.dismiss(`a dismiss key in workspace ${frame.id}'s page`);
+        return;
     }
   };
 
@@ -788,6 +805,17 @@ export function createHost(env: HostEnv): Host {
     if (waiting !== undefined) act(waiting.fresh);
     return answer(op, id, outcome);
   };
+
+  const dismissShownOverlays = (): string => {
+    if (shownId === null) return answer("dismissShownOverlays", null, "none");
+    return withFrame("dismissShownOverlays", shownId, (frame) => {
+      post(frame, { channel: HOST_CHANNEL, kind: "dismissOverlays" });
+      return "sent";
+    });
+  };
+  const stopDismissKeys = dismissal.onDismissKey(() => {
+    dismissShownOverlays();
+  });
 
   return {
     ensure(id, url, lane, reloadStartedAtMs = null, downtimeStartedAtMs = null) {
@@ -953,6 +981,7 @@ export function createHost(env: HostEnv): Host {
     onPagePressed(listener) {
       return pagePresses.add(listener);
     },
+    dismissShownOverlays,
     onSidebarOffset(listener) {
       listener(sidebarOffset);
       return sidebarOffsets.add(listener);
@@ -979,9 +1008,9 @@ export function createHost(env: HostEnv): Host {
         return "sent";
       });
     },
-    dismissDigest(id) {
-      return withFrame("dismissDigest", id, (frame) => {
-        post(frame, { channel: HOST_CHANNEL, kind: "dismissDigest" });
+    dismissOverlays(id) {
+      return withFrame("dismissOverlays", id, (frame) => {
+        post(frame, { channel: HOST_CHANNEL, kind: "dismissOverlays" });
         return "sent";
       });
     },
@@ -1084,6 +1113,7 @@ export function createHost(env: HostEnv): Host {
       for (const id of [...incoming.keys()]) dropIncoming(id);
       for (const frame of frames.values()) frame.iframe.remove();
       doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      stopDismissKeys();
       frames.clear();
       heldBack.clear();
       shownId = null;

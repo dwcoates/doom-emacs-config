@@ -15,12 +15,13 @@
  * it does. The sidebar is a web view of its own (host/sidebar-page.ts), in
  * another Emacs window, which the overlay does not cover.
  *
- * Escape closes it, pressed here or in Emacs's composer (the host relays the
- * composer's escape as `dismissDigest`, which `closeStandingBubbleOverlay`
- * answers). A click on the scrim or on the close control closes it too.
+ * Enter or Escape closes it, pressed anywhere (overlay/dismiss.ts), Emacs's
+ * composer included. A click on the scrim or on the close control closes it
+ * too.
  */
 import { createControl } from "../control.js";
 import { createLogger } from "../log.js";
+import { boxedOverlay, overlayDismissal } from "../overlay/dismiss.js";
 import { BUBBLE_ROLE_ATTRIBUTE, BUBBLE_SELECTOR } from "./draw.js";
 
 const log = createLogger("webapp.bubble.overlay");
@@ -93,34 +94,18 @@ export function mountBubbleOverlay(doc: Document, feedScroll: HTMLElement): Bubb
   const onHostClick = (event: MouseEvent): void => {
     if (event.target === host) close("a click on the scrim");
   };
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || host.hidden) return;
-    event.preventDefault();
-    close("Escape");
-  };
   feedScroll.addEventListener("dblclick", onDoubleClick);
   host.addEventListener("click", onHostClick);
-  doc.addEventListener("keydown", onKeydown);
+  const unregister = overlayDismissal(doc).register(boxedOverlay("bubble-overlay", host, close));
 
   return {
     close,
     dispose(): void {
       feedScroll.removeEventListener("dblclick", onDoubleClick);
       host.removeEventListener("click", onHostClick);
-      doc.removeEventListener("keydown", onKeydown);
+      unregister();
       close("dispose");
       host.remove();
     },
   };
-}
-
-/**
- * Close the page's standing overlay, as Emacs's escape asks of it. Answers
- * whether one stood. The one dismissal path is the overlay's own close control.
- */
-export function closeStandingBubbleOverlay(doc: Document): boolean {
-  const control = doc.querySelector<HTMLElement>(`[${BUBBLE_OVERLAY_CLOSE_ATTRIBUTE}]`);
-  if (control === null) return false;
-  control.click();
-  return true;
 }

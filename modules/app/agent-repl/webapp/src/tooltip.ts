@@ -19,9 +19,11 @@
  * the key and re-anchors the tooltip to it, or hides it when the key is gone.
  *
  * The tooltip is drawn on `document.body`, fixed-positioned above its anchor,
- * because the footer dock clips its own overflow.
+ * because the footer dock clips its own overflow. Enter or Escape pressed
+ * anywhere hides it as a press does (overlay/dismiss.ts).
  */
 import { createLogger } from "./log.js";
+import { overlayDismissal } from "./overlay/dismiss.js";
 import { queryAll } from "./dom.js";
 
 const log = createLogger("webapp.tooltip");
@@ -122,6 +124,17 @@ export function mountTooltips(host: HTMLElement): Tooltips {
   host.addEventListener("mouseover", onOver);
   host.addEventListener("mouseleave", onLeave);
   host.addEventListener("mousedown", onDown);
+  // A DISMISS KEY IS A PRESS: the key stays hovered, so the tooltip does not
+  // come back until the pointer moves on.
+  const unregister = overlayDismissal(host.ownerDocument).register({
+    name: "tooltip",
+    holds: (node) => tip?.contains(node) === true,
+    close: () => {
+      const stood = tip !== null;
+      hide();
+      return stood;
+    },
+  });
 
   return {
     refresh(): void {
@@ -137,6 +150,7 @@ export function mountTooltips(host: HTMLElement): Tooltips {
       host.removeEventListener("mouseover", onOver);
       host.removeEventListener("mouseleave", onLeave);
       host.removeEventListener("mousedown", onDown);
+      unregister();
       onLeave();
     },
   };

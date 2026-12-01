@@ -1347,9 +1347,9 @@ pointed the host and the sidebar back at it, and it had exited 240ms before."
   ;; Arrange
   (agent-repl-test-wh--with-host
     ;; Act
-    (agent-repl-webhost-dismiss-digest "alpha")
+    (agent-repl-webhost-dismiss-overlays "alpha")
     ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "dismissDigest"))))))
+    (should (= 1 (length (agent-repl-test-wh--sent "dismissOverlays"))))))
 
 (ert-deftest agent-repl-test-wh-emacs-moving-its-focus-tells-the-pages ()
   "The selected window changing is relayed to every page of the host as a window's."

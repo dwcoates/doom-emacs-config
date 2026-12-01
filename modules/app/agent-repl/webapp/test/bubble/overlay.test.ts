@@ -4,10 +4,10 @@ import {
   BUBBLE_OVERLAY_ATTRIBUTE,
   BUBBLE_OVERLAY_HOST_CLASS,
   BUBBLE_OVERLAY_PANEL_CLASS,
-  closeStandingBubbleOverlay,
   mountBubbleOverlay,
   type BubbleOverlayHandle,
 } from "../../src/bubble/overlay.js";
+import { overlayDismissal } from "../../src/overlay/dismiss.js";
 
 let feed: HTMLElement;
 let overlay: BubbleOverlayHandle;
@@ -102,13 +102,25 @@ describe("mountBubbleOverlay", () => {
   });
 });
 
-describe("closeStandingBubbleOverlay", () => {
-  it("closes a standing overlay and says so", () => {
+describe("the bubble overlay's dismissal", () => {
+  it("closes on Enter pressed anywhere", () => {
     dbl(bubble("response"));
-    expect([closeStandingBubbleOverlay(document), host().hidden]).toEqual([true, true]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(host().hidden).toBe(true);
   });
 
-  it("answers false when none stands", () => {
-    expect(closeStandingBubbleOverlay(document)).toBe(false);
+  it("closes on the document's dismissal and says so", () => {
+    dbl(bubble("response"));
+    expect([overlayDismissal(document).dismiss("RET in Emacs"), host().hidden]).toEqual([["bubble-overlay"], true]);
+  });
+
+  it("answers nothing closed when none stands", () => {
+    expect(overlayDismissal(document).dismiss("RET in Emacs")).toEqual([]);
+  });
+
+  it("leaves the dismissal once disposed", () => {
+    overlay.dispose();
+    expect(overlayDismissal(document).registered()).not.toContain("bubble-overlay");
+    overlay = mountBubbleOverlay(document, feed);
   });
 });

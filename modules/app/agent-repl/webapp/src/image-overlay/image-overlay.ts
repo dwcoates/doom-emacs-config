@@ -5,7 +5,8 @@
  * The daemon holds each workspace's overlay and pushes it on the root feed's
  * watch; this component draws exactly what the push says. A click on an image
  * in Emacs's input window or anywhere in the feed asks the daemon to open it
- * (feed-image.ts); a click on the overlay, or Escape, asks to close it.
+ * (feed-image.ts); a click on the overlay, or Enter or Escape pressed
+ * anywhere (overlay/dismiss.ts), asks to close it.
  *
  * IT COVERS THE FEED'S STREAMING AREA, JUST SHY OF IT (owner ruling,
  * 2026-10-22): the fixed host follows #feed-scroll's rectangle (followBox),
@@ -18,6 +19,7 @@ import type { FeedImageOverlay } from "../../../proto/gen/ts/frontend/v1/feed_im
 import { closeFeedImage } from "../feed/feed-image.js";
 import { drawFeedImageBlock, type FeedImageClasses } from "../feed/rows/blocks.js";
 import { createLogger } from "../log.js";
+import { boxedOverlay, overlayDismissal } from "../overlay/dismiss.js";
 import { followBox } from "../overlay/follow-box.js";
 import type { AppContext } from "../rpc/context.js";
 import { guardMalformed } from "../rpc/guard.js";
@@ -58,23 +60,19 @@ export function mountImageOverlay(host: HTMLElement, ctx: AppContext, deps: Imag
   host.replaceChildren();
   const box = followBox(host, deps.feedScroll);
 
-  const close = (cause: string): void => {
-    if (host.hidden) return;
+  const close = (cause: string): boolean => {
+    if (host.hidden) return false;
     log.info("the image overlay closes on {cause}", { operation: "image-overlay.close", context: {} }, { cause });
     void guardMalformed(ctx, "image-overlay.close", closeFeedImage(ctx));
+    return true;
   };
   const onClick = (event: MouseEvent): void => {
     event.preventDefault();
     event.stopPropagation();
     close("a click");
   };
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || host.hidden) return;
-    event.preventDefault();
-    close("Escape");
-  };
   host.addEventListener("click", onClick);
-  document.addEventListener("keydown", onKeydown);
+  const unregister = overlayDismissal(host.ownerDocument).register(boxedOverlay("image-overlay", host, close));
 
   const show = (src: string, alt: string, frame: HTMLElement): void => {
     host.replaceChildren(frame);
@@ -117,20 +115,9 @@ export function mountImageOverlay(host: HTMLElement, ctx: AppContext, deps: Imag
       log.debug("disposing the image overlay", { operation: "image-overlay.dispose" });
       box.dispose();
       host.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKeydown);
+      unregister();
       host.hidden = true;
       host.replaceChildren();
     },
   };
-}
-
-/**
- * Close the page's standing image overlay, as Emacs's escape asks of it.
- * Answers whether one stood. The one dismissal path is the overlay's own click.
- */
-export function closeStandingImageOverlay(doc: Document): boolean {
-  const host = doc.getElementById(IMAGE_OVERLAY_HOST_ID);
-  if (host === null || host.hidden) return false;
-  host.click();
-  return true;
 }

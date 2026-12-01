@@ -21,9 +21,10 @@
  * a strip only a few hundred pixels wide, and the reader has no way to say
  * which one they meant.
  *
- * IT CLOSES ON A CLICK OUTSIDE AND ON ESCAPE, the two gestures every dropdown
- * answers to. The click listener is on the document because the point is to
- * catch clicks the layer never sees.
+ * IT CLOSES ON A CLICK OUTSIDE, AND ON ENTER OR ESCAPE pressed anywhere
+ * (overlay/dismiss.ts, which owns the keys for every overlay over the feed).
+ * The click listener is on the document because the point is to catch clicks
+ * the layer never sees.
  *
  * AND WHEN THE USER'S FOCUS LEAVES THE PAGE (focus-left.ts; owner request,
  * 2026-11-19): a click into another web view or Emacs window, the page
@@ -33,6 +34,7 @@
 import { stopTicking } from "../feed/ticking.js";
 import type { FocusLeft } from "../focus-left.js";
 import { createLogger } from "../log.js";
+import { boxedOverlay, closeWhileOpen, overlayDismissal } from "../overlay/dismiss.js";
 import { clampReveal, type Rect } from "./clamp.js";
 import { viewportOf } from "../placement.js";
 
@@ -164,13 +166,14 @@ export function mountRevealLayer(
     close();
   };
 
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape") return;
-    close();
-  };
-
   document.addEventListener("click", onDocumentClick);
-  document.addEventListener("keydown", onKeydown);
+  const unregister = overlayDismissal(host.ownerDocument).register(
+    boxedOverlay(
+      "topbar-reveal",
+      layer,
+      closeWhileOpen(() => openName !== null, close),
+    ),
+  );
   const stopFocusLeft = focusLeft.onLeft(close);
 
   return {
@@ -211,7 +214,7 @@ export function mountRevealLayer(
 
     dispose(): void {
       document.removeEventListener("click", onDocumentClick);
-      document.removeEventListener("keydown", onKeydown);
+      unregister();
       stopFocusLeft();
       openName = null;
       entries.clear();

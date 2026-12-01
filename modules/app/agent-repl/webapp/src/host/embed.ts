@@ -13,9 +13,8 @@
 import { CONVERSATION_DRAWN_ATTRIBUTE } from "../feed/conversation-drawn.js";
 import { LEVEL_WINDOW_OPERATION, createLogger } from "../log.js";
 import type { AppliedLevel, LevelWindow, WindowLevel } from "../../../agent-shim/logging/ts/level-window.js";
-import { BUBBLE_OVERLAY_ATTRIBUTE, closeStandingBubbleOverlay } from "../bubble/overlay.js";
-import { closeStandingImageOverlay } from "../image-overlay/image-overlay.js";
-import { closeStandingNewsDigest } from "../news-digest/news-digest.js";
+import { BUBBLE_OVERLAY_ATTRIBUTE } from "../bubble/overlay.js";
+import { overlayDismissal } from "../overlay/dismiss.js";
 import type { PresenceSource } from "../presence.js";
 import type { QuietSource } from "../quiet.js";
 import { FOCUS_LEFT_EMACS, focusLeftReason, type FocusLeftSource } from "../focus-left.js";
@@ -99,6 +98,10 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
     host.postMessage(message, "*");
   };
   restyleTurns.connect((kind) => send({ channel: HOST_CHANNEL, kind }));
+  // A DISMISS KEY IN THE PAGE closes the sidebar's popups the webhost draws
+  // over it too (sidebar-popups.ts), which this document cannot see.
+  const dismissal = overlayDismissal(doc);
+  const stopDismissKeys = dismissal.onDismissKey(() => send({ channel: HOST_CHANNEL, kind: "dismissKey" }));
 
   const apply = (message: HostToPage): void => {
     switch (message.kind) {
@@ -141,31 +144,14 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
       case "restyleGranted":
         restyleTurns.granted();
         return;
-      case "dismissDigest": {
-        // Escape in Emacs's composer (or a sent prompt) closing the digest is
-        // a person's action, recorded at INFO; a page with none standing has
-        // nothing to record above DEBUG.
-        // The same escape closes a bubble expanded over the webapp, and an image opened large over the feed.
-        if (closeStandingBubbleOverlay(doc)) {
-          log.info("escape in Emacs closed the standing bubble overlay", {
-            operation: "page.host-dismissed-bubble-overlay",
-            context: {},
-          });
-        }
-        if (closeStandingImageOverlay(doc)) {
-          log.info("escape in Emacs closed the standing image overlay", {
-            operation: "page.host-dismissed-image-overlay",
-            context: {},
-          });
-        }
-        if (closeStandingNewsDigest(doc)) {
-          log.info("escape in Emacs closed the standing news digest", {
-            operation: "page.host-dismissed-digest",
-            context: {},
-          });
-        } else {
-          log.debug("the host asked to close a news digest none stands", {
-            operation: "page.host-dismiss-digest-none",
+      case "dismissOverlays": {
+        // RET or escape in Emacs's composer (or a sent prompt), or a dismiss
+        // key in the webhost or the sidebar, closes every overlay over the
+        // feed (overlay/dismiss.ts); the dismissal records what it closed.
+        const closed = dismissal.dismiss("a dismiss key outside the page");
+        if (closed.length === 0) {
+          log.debug("the host asked to close the overlays over the feed, and none stands", {
+            operation: "page.host-dismiss-overlays-none",
             context: {},
           });
         }
@@ -295,6 +281,7 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
     dispose() {
       drawnWatch.disconnect();
       overlayWatch.disconnect();
+      stopDismissKeys();
       win.removeEventListener("message", onMessage);
       doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
       stopHighlightWords();

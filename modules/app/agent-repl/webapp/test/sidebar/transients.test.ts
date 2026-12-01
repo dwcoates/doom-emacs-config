@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dismissKeyCause, overlayDismissal } from "../../src/overlay/dismiss.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDropdowns, type Dropdowns } from "../../src/sidebar/dropdowns.js";
 import { createRowHover } from "../../src/sidebar/row-hover.js";
@@ -182,6 +183,46 @@ describe("the rail's transients", () => {
       dismissals.notify(DISMISS_PAGE_PRESS);
       // ASSERT
       expect(dismiss).toHaveBeenCalledWith(DISMISS_PAGE_PRESS);
+    });
+  });
+
+  describe("a dismiss key in the rail's document", () => {
+    it("closes every open dropdown on Enter", () => {
+      // ARRANGE
+      openDropdown();
+      // ACT
+      host.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      // ASSERT
+      expect([closes, suspended()]).toEqual([[dismissKeyCause("Enter")], true]);
+    });
+
+    it("leaves Enter typed into a dropdown's own text field to the field", () => {
+      // ARRANGE
+      const box = document.createElement("div");
+      const field = document.createElement("input");
+      box.append(field);
+      host.append(box);
+      dropdowns.opened({ kind: "test", element: box, openers: [], close: (why) => closes.push(why) });
+      // ACT
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      // ASSERT
+      expect(closes).toEqual([]);
+    });
+
+    it("suspends nothing when no dropdown stands", () => {
+      // ACT
+      const closed = overlayDismissal(document).dismiss("RET in Emacs");
+      // ASSERT
+      expect([closed, suspended()]).toEqual([[], false]);
+    });
+
+    it("leaves the document's dismissal once disposed", () => {
+      // ARRANGE
+      const held = overlayDismissal(document).registered().length;
+      // ACT
+      transients.dispose();
+      // ASSERT
+      expect(overlayDismissal(document).registered().length).toBe(held - 1);
     });
   });
 

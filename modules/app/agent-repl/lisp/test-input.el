@@ -1309,7 +1309,7 @@ ring (owner ruling overrides the old keep-the-text contract)."
   (agent-repl-test-input--with
     ;; Arrange
     (let ((dismissed nil))
-      (cl-letf (((symbol-function 'agent-repl--input-dismiss-digest)
+      (cl-letf (((symbol-function 'agent-repl--input-dismiss-overlays)
                  (lambda (ws) (push ws dismissed))))
         ;; Act
         (agent-repl--input-submit "ws-1" (list :content (list :blocks nil))
@@ -1322,7 +1322,7 @@ ring (owner ruling overrides the old keep-the-text contract)."
   (agent-repl-test-input--with
     ;; Arrange
     (let ((dismissed nil))
-      (cl-letf (((symbol-function 'agent-repl--input-dismiss-digest)
+      (cl-letf (((symbol-function 'agent-repl--input-dismiss-overlays)
                  (lambda (ws) (push ws dismissed))))
         ;; Act
         (agent-repl--input-submit "ws-1" (list :content (list :blocks nil))
@@ -4786,7 +4786,7 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((asked nil))
       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
-                ((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (ws) (push ws asked)))
+                ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws asked)))
                 ((symbol-function 'agent-repl--input-selection-active-p) (lambda (_) nil))
                 ((symbol-function 'agent-repl--input-escape-default) #'ignore))
         ;; Act
@@ -4800,7 +4800,7 @@ The record is bound as `ran'."
     ;; Arrange
     (let ((events nil))
       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
-                ((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (&rest _) (push 'dismiss events)))
+                ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (&rest _) (push 'dismiss events)))
                 ((symbol-function 'evil-normal-state) (lambda (&rest _) (push 'normal events))))
         ;; Act
         (agent-repl-input-insert-escape)
@@ -4812,11 +4812,104 @@ The record is bound as `ran'."
   (agent-repl-test--with-clean-state
     ;; Arrange
     (let ((asked nil))
-      (cl-letf (((symbol-function 'agent-repl-webhost-dismiss-digest) (lambda (ws) (push ws asked))))
+      (cl-letf (((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws asked))))
         ;; Act
-        (agent-repl--input-dismiss-digest nil)
+        (agent-repl--input-dismiss-overlays nil)
         ;; Assert
         (should-not asked)))))
+
+;;;; ---- Tests: every RET closes the overlays over the feed ----
+
+(defmacro agent-repl-test-input--asking (asked &rest body)
+  "Run BODY in workspace \"ws\" with no dismissal asked, pushing each page asked into ASKED."
+  (declare (indent 1))
+  `(agent-repl-test--with-clean-state
+     (let ((,asked nil)
+           (agent-repl--input-overlays-dismissed nil))
+       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
+                 ((symbol-function 'agent-repl-webhost-dismiss-overlays) (lambda (ws) (push ws ,asked))))
+         ,@body))))
+
+(ert-deftest agent-repl-test-input-return-asks-the-page-to-close-its-overlays ()
+  "A `RET' about to run in the composer asks the page to close its overlays."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((last-command-event 13))
+      ;; Act
+      (agent-repl--input-return-dismisses)
+      ;; Assert
+      (should (equal asked '("ws"))))))
+
+(ert-deftest agent-repl-test-input-return-key-reads-both-spellings ()
+  "`RET' is the character 13 or the `return' function key, and nothing else."
+  (should (equal (mapcar (lambda (e) (and (agent-repl--input-return-key-p e) t)) (list 13 'return ?a 'C-return))
+                 '(t t nil nil))))
+
+(ert-deftest agent-repl-test-input-another-key-asks-nothing ()
+  "A key that is not `RET' asks the page nothing."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((last-command-event ?a))
+      ;; Act
+      (agent-repl--input-return-dismisses)
+      ;; Assert
+      (should-not asked))))
+
+(ert-deftest agent-repl-test-input-a-return-send-asks-once ()
+  "Within one command, the send a `RET' runs finds the page already asked."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((last-command-event 13)
+          (this-command 'agent-repl-send))
+      ;; Act
+      (agent-repl--input-return-dismisses)
+      (agent-repl--input-dismiss-overlays "ws")
+      ;; Assert
+      (should (equal asked '("ws"))))))
+
+(ert-deftest agent-repl-test-input-another-workspace-is-asked-in-the-same-command ()
+  "Within one command, a second workspace's page is still asked."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((this-command 'agent-repl-send))
+      ;; Act
+      (agent-repl--input-dismiss-overlays "ws")
+      (agent-repl--input-dismiss-overlays "other")
+      ;; Assert
+      (should (equal asked '("other" "ws"))))))
+
+(ert-deftest agent-repl-test-input-the-next-key-asks-again ()
+  "A later key sequence asks the same page again."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((this-command 'agent-repl-send))
+      (agent-repl--input-dismiss-overlays "ws")
+      ;; Act
+      (let ((num-input-keys (1+ num-input-keys)))
+        (agent-repl--input-dismiss-overlays "ws"))
+      ;; Assert
+      (should (equal asked '("ws" "ws"))))))
+
+(ert-deftest agent-repl-test-input-outside-a-command-always-asks ()
+  "Outside any command (a timer's send) every ask reaches the page."
+  (agent-repl-test-input--asking asked
+    ;; Arrange
+    (let ((this-command nil))
+      ;; Act
+      (agent-repl--input-dismiss-overlays "ws")
+      (agent-repl--input-dismiss-overlays "ws")
+      ;; Assert
+      (should (equal asked '("ws" "ws"))))))
+
+(ert-deftest agent-repl-input-mode-runs-the-return-dismissal-before-each-command ()
+  "The composer asks for the dismissal before each command, in its own buffer alone."
+  ;; Arrange.
+  (with-temp-buffer
+    ;; Act.
+    (agent-repl-input-mode)
+    ;; Assert.
+    (should (memq #'agent-repl--input-return-dismisses pre-command-hook))
+    (should-not (memq #'agent-repl--input-return-dismisses (default-value 'pre-command-hook)))))
 
 (provide 'test-input)
 
