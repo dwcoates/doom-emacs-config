@@ -7156,6 +7156,17 @@ bubble-body.bubble-body { display: block; }
   text-decoration: line-through;
   color: color-mix(in srgb, var(--muted) 55%, transparent);
 }
+/* A FOLDED CONTAINER'S NAME IS STRUCK THROUGH (owner request, 2026-12-01): a
+   repository or subsection header's label and a workspace row's name, while
+   its box wears the folded class (src/sidebar/folded-class.ts). Only the name
+   is struck, never the count "(N)" beside it. A workspace at its cold gate is
+   always folded (the daemon folds its children while the gate stands), so a
+   strike through a name always means folded. */
+#ws-sidebar .repo.folded > .repo-head .sb-label,
+#ws-sidebar .sb-subsection.folded > .sb-subsection-head .sb-subsection-label,
+#ws-sidebar .ws.folded > .row > .name {
+  text-decoration: line-through;
+}
 /* AN UNVIEWED ROW'S STRUCK NAME KEEPS ITS STATUS TONE (owner request,
    2026-11-23), as every unviewed name does (src/sidebar/name-tint.ts marks it
    tinted); viewed, it falls back to the shared rule's dimmer grey. A merge

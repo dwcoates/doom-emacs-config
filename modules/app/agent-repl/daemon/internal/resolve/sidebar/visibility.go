@@ -373,7 +373,7 @@ func (r *resolver) Standing(ws ids.WorkspaceID) (wsm.Visibility, *Fold) {
 	}
 	folds := r.state.folds
 	if folds == nil {
-		reg := r.state.reg
+		reg := r.coldGatedFolded(r.state.reg)
 		reg.Current = r.state.selected
 		folds = CollapsedFolds(Tabs(reg, r.log.Global()))
 	}
