@@ -92,7 +92,8 @@ const (
 // All is every component the line can name, in declaration order. It is the
 // vocabulary every renderer's arm test walks, so a component a renderer has
 // no arm for fails that test rather than reaching a client as an unset arm.
-// A constant left out of it fails TestAllNamesEveryComponentConstant.
+// A constant left out of it fails TestAllNamesEveryComponentConstant, a rule
+// test in reposcans/daemonrules.
 func All() []Component {
 	return []Component{
 		Store, Sidecar, Daemon, Shim, Webapp, Zettel, Tests, PersistentWifi,
