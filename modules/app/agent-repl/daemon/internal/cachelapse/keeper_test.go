@@ -1350,11 +1350,11 @@ func TestGateLapsedAt(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := GateLapsedAt(tt.cold)
+			got := gateLapsedAt(tt.cold)
 
 			// Assert
 			if !got.Equal(tt.want) || got.Location() != time.UTC {
-				t.Fatalf("GateLapsedAt = %v, want %v in UTC", got, tt.want)
+				t.Fatalf("gateLapsedAt = %v, want %v in UTC", got, tt.want)
 			}
 		})
 	}
