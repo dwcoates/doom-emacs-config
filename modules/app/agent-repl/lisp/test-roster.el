@@ -5803,8 +5803,6 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
 
 (ert-deftest agent-repl-test-roster-the-grace-color-is-the-working-arms ()
   "The vocabulary's grace color is the color `:thinking' is painted."
-  (let* ((json (json-read-file
-                (expand-file-name "proto/vocab/render-colors.json"
-                                  (locate-dominating-file default-directory "proto"))))
+  (let* ((json (json-read-file agent-repl-test--render-colors-path))
          (grace (alist-get 'color (alist-get 'vendor_wait_grace json))))
     (should (equal grace (alist-get :thinking agent-repl-status-color-table)))))
