@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The Linux host is proven against scripted nmcli, systemd-inhibit,
@@ -364,11 +365,12 @@ func TestLinuxHostConstants(t *testing.T) {
 
 	// Act
 	low, high, bright := h.LowPowerEnergy(), h.HighPowerEnergy(), h.SetBrightness(context.Background(), 0.5)
+	_, logErr := h.DHCPLog(context.Background(), time.Unix(0, 0))
 	_, askErr := h.AskScanPermission(context.Background())
 
 	// Assert
-	if low != "power-saver" || high != "performance" || !errors.Is(bright, errNoBrightness) || askErr != nil {
-		t.Fatalf("low %q, high %q, brightness %v, ask %v", low, high, bright, askErr)
+	if low != "power-saver" || high != "performance" || !errors.Is(bright, errNoBrightness) || askErr != nil || !errors.Is(logErr, errNoDHCPLog) {
+		t.Fatalf("low %q, high %q, brightness %v, ask %v, DHCP log %v", low, high, bright, askErr, logErr)
 	}
 }
 

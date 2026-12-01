@@ -110,6 +110,47 @@ func parseSummary(out string) link {
 	return l
 }
 
+// dhcpStanding is what `ipconfig getsummary` says of the interface's first
+// IPv4 service's DHCP: its client's state (BOUND, INIT, INACTIVE) and its
+// last failure ("no server", "media inactive"); each empty when unsaid.
+type dhcpStanding struct {
+	state, lastFailure string
+}
+
+// parseDHCP reads the first IPv4 service's DHCP dictionary out of `ipconfig
+// getsummary`: its `State` (eight-space indent, inside `DHCP`) and the
+// service's `LastFailureStatus` (six-space indent). The DHCP packet macOS
+// dumps inside the dictionary is unindented and never read.
+func parseDHCP(summary string) dhcpStanding {
+	var d dhcpStanding
+	inIPv4, inFirst, inDHCP := false, false, false
+	sc := bufio.NewScanner(strings.NewReader(summary))
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == "  IPv4 : <array> {":
+			inIPv4 = true
+		case !inIPv4:
+		case line == "  }":
+			return d
+		case line == "    0 : <dictionary> {":
+			inFirst = true
+		case strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "     "):
+			inFirst = false
+		case !inFirst:
+		case line == "      DHCP : <dictionary> {":
+			inDHCP = true
+		case line == "      }":
+			inDHCP = false
+		case inDHCP && strings.HasPrefix(line, "        State : "):
+			d.state = strings.TrimPrefix(line, "        State : ")
+		case strings.HasPrefix(line, "      LastFailureStatus : "):
+			d.lastFailure = strings.TrimPrefix(line, "      LastFailureStatus : ")
+		}
+	}
+	return d
+}
+
 // reading is one read of both facts, with why each one could not be read.
 type reading struct {
 	state *persistentwifiv1.PersistentWifiState

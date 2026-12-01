@@ -79,6 +79,9 @@ type Tools struct {
 	// SystemProfiler reads Bluetooth's power for each failover attempt's
 	// record: Instant Hotspot finds the phone over Bluetooth.
 	SystemProfiler string
+	// Log reads macOS's unified log: a failed hotspot join's record carries
+	// macOS's own DHCP lines for its window.
+	Log string
 	// WifiApp is agent-repl's Wi-Fi helper app (wifi-helper/), the one
 	// reader of the joined network's name and the visible networks' names:
 	// macOS names Wi-Fi networks only to an app allowed Location Services.
@@ -100,6 +103,7 @@ func DefaultTools() Tools {
 		Open:         "/usr/bin/open",
 		// The path is the one macOS ships.
 		SystemProfiler: "/usr/sbin/system_profiler",
+		Log:            "/usr/bin/log",
 	}
 }
 
@@ -132,6 +136,7 @@ func ToolsIn(dir string) Tools {
 		Pkill:          in(d.Pkill),
 		Open:           in(d.Open),
 		SystemProfiler: in(d.SystemProfiler),
+		Log:            in(d.Log),
 		WifiApp:        filepath.Join(dir, WifiAppName),
 	}
 }

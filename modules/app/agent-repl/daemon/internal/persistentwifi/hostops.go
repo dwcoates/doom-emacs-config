@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
@@ -33,6 +34,13 @@ type Host interface {
 	// apostrophe spelling), answering the network it joined or tried and
 	// each step's record; an error is why it did not join.
 	JoinHotspot(ctx context.Context, device, hotspot string) (hotspotJoin, error)
+	// SavedNetworks names the networks device's host has saved, which it
+	// joins on its own.
+	SavedNetworks(ctx context.Context, device string) ([]string, error)
+	// DHCPLog answers the host's own DHCP log lines since SINCE, for the
+	// record of a join that got no address; errNoDHCPLog when the host has
+	// no such log.
+	DHCPLog(ctx context.Context, since time.Time) (string, error)
 	// Scan names the networks visible now and the one joined.
 	Scan(ctx context.Context) (wifiScan, error)
 	// AskScanPermission asks the owner, once, for the permission a scan whose
@@ -66,6 +74,9 @@ var (
 	// errNoBluetoothReader is a host with no way to read Bluetooth's power;
 	// a failover attempt's record names it unreadable.
 	errNoBluetoothReader = errors.New("persistentwifi: this host has no way to read Bluetooth's power")
+	// errNoDHCPLog is a host with no DHCP log to read; a failed join's
+	// record names it unread.
+	errNoDHCPLog = errors.New("persistentwifi: this host has no DHCP log to read")
 	// errHelperNotStopped is a Wi-Fi helper launch whose wait ended and whose
 	// helper could not be stopped, so it may still act; the controller
 	// records it (recordHelperNotStopped).

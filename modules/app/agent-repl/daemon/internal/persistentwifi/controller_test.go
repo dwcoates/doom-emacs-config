@@ -86,6 +86,10 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	// THE MACHINE IS ON BATTERY POWER unless a test says otherwise
 	// (withPowerSource, hearSource): a closed lid then sets Low Power Mode.
 	h.c.powerSource = powerSourceFact{kind: powerSourceBattery}
+	// The hotspot is a saved network, and macOS's DHCP log reads empty,
+	// unless a test says otherwise.
+	h.r.on(argSaved, answer{out: savedList("Home", hotspot)})
+	h.r.onPrefix(argDHCPLog, func([]string) answer { return answer{} })
 	// No abandoned Wi-Fi helper is left to stop unless a test says otherwise.
 	h.r.onPrefix(argStopHelper, func([]string) answer { return answer{code: 1} })
 	// An active link holds an address unless a test says otherwise.
@@ -790,6 +794,105 @@ func TestAJoinedHotspotWhoseLinkCannotBeReadIsAFailedJoin(t *testing.T) {
 	want := "macOS joined the hotspot, but the link could not be read: /t/ipconfig getifaddr en0 exited 2: "
 	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != want {
 		t.Fatalf("joinHotspot = %+v, want failed with %q", step, want)
+	}
+}
+
+func TestAJoinsRecordNamesWhetherTheHotspotWasSavedBeforeAndAfter(t *testing.T) {
+	cases := []struct {
+		name      string
+		saved     []answer
+		wantSteps map[string]any
+	}{
+		{name: "saved before and after", saved: []answer{{out: savedList("Home", hotspot)}},
+			wantSteps: map[string]any{"hotspot_saved_before": true, "hotspot_saved_after": true}},
+		{name: "saved only after the join", saved: []answer{{out: savedList("Home")}, {out: savedList("Home", hotspot)}},
+			wantSteps: map[string]any{"hotspot_saved_before": false, "hotspot_saved_after": true}},
+		{name: "an unreadable list names why", saved: []answer{{out: "denied", code: 4}},
+			wantSteps: map[string]any{"hotspot_saved_before": "unreadable", "hotspot_saved_before_cause": "/t/networksetup exited 4: denied",
+				"hotspot_saved_after": "unreadable", "hotspot_saved_after_cause": "/t/networksetup exited 4: denied"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+			h.r.on(argJoin, hotspotJoins)
+			h.r.on(argSaved, tc.saved...)
+
+			// Act.
+			step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+			// Assert.
+			for k, want := range tc.wantSteps {
+				if step.steps[k] != want {
+					t.Fatalf("steps[%q] = %v, want %v (steps %+v)", k, step.steps[k], want, step.steps)
+				}
+			}
+		})
+	}
+}
+
+func TestAJoinWithNoAddressCarriesMacOSsDHCPStandingAndLines(t *testing.T) {
+	// Arrange: macOS joins; the hotspot answers no DHCP.
+	h := newHarness(t).standing(pmsetOn, dhcpSummary("INIT", "no server"))
+	h.c.hotspotAddressBound = 10 * time.Millisecond
+	h.r.on(argJoin, hotspotJoins)
+	h.r.on(argAddress, answer{code: 1})
+	var logArgv []string
+	h.r.onPrefix(argDHCPLog, func(argv []string) answer {
+		logArgv = argv
+		return answer{out: "Timestamp\nDHCP en0: INIT waiting\n\nDHCP en0: status = 'no server'\n"}
+	})
+
+	// Act.
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+	// Assert.
+	if step.steps["dhcp_state"] != "INIT" || step.steps["dhcp_last_failure"] != "no server" {
+		t.Fatalf("steps = %+v, want the DHCP client's state and last failure", step.steps)
+	}
+	if step.steps["dhcp_log"] != "Timestamp\nDHCP en0: INIT waiting\nDHCP en0: status = 'no server'" {
+		t.Fatalf("dhcp_log = %q, want macOS's DHCP lines", step.steps["dhcp_log"])
+	}
+	wantArgv := []string{"/t/log", "show", "--start", time.Unix(0, 0).Local().Format(dhcpLogTime), "--style", "compact",
+		"--predicate", `subsystem == "com.apple.IPConfiguration"`}
+	if !slices.Equal(logArgv, wantArgv) {
+		t.Fatalf("log argv = %q, want the join's window from its start %q", logArgv, wantArgv)
+	}
+}
+
+func TestAJoinWhoseDHCPLogCannotBeReadNamesWhy(t *testing.T) {
+	// Arrange.
+	h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+	h.c.hotspotAddressBound = 10 * time.Millisecond
+	h.r.on(argJoin, hotspotJoins)
+	h.r.on(argAddress, answer{code: 1})
+	h.r.onPrefix(argDHCPLog, func([]string) answer { return answer{out: "log: denied", code: 64} })
+
+	// Act.
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+	// Assert.
+	if step.steps["dhcp_log_cause"] != "/t/log exited 64: log: denied" || step.steps["dhcp_log"] != nil {
+		t.Fatalf("steps = %+v, want the unread log's cause", step.steps)
+	}
+}
+
+func TestAJoinThatGotAnAddressReadsNoDHCPLog(t *testing.T) {
+	// Arrange.
+	h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
+	h.r.on(argJoin, hotspotJoins)
+
+	// Act.
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
+
+	// Assert.
+	for _, call := range h.r.ran() {
+		if strings.HasPrefix(call, argDHCPLog) {
+			t.Fatalf("calls = %v, want no DHCP log read for a join that got an address", h.r.ran())
+		}
+	}
+	if _, ok := step.steps["dhcp_log"]; ok {
+		t.Fatalf("steps = %+v, want no DHCP log", step.steps)
 	}
 }
 

@@ -57,7 +57,7 @@ func TestConfigFromEnv(t *testing.T) {
 				Sudo: "/fake/bin/sudo", Pmset: "/fake/bin/pmset", Ipconfig: "/fake/bin/ipconfig",
 				Networksetup: "/fake/bin/networksetup",
 				Caffeinate:   "/fake/bin/caffeinate", Brightness: "/fake/bin/mac-brightness", Ps: "/fake/bin/ps",
-				Pkill: "/fake/bin/pkill", Open: "/fake/bin/open", SystemProfiler: "/fake/bin/system_profiler",
+				Pkill: "/fake/bin/pkill", Open: "/fake/bin/open", SystemProfiler: "/fake/bin/system_profiler", Log: "/fake/bin/log",
 				WifiApp: "/fake/bin/AgentReplWifi.app",
 			}, FakeLid: "/fake/lid", FakePowerSource: "ac"},
 		},

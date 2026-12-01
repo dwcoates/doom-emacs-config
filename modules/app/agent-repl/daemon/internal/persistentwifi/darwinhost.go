@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"agent-repld/internal/dlog"
 )
@@ -121,6 +122,40 @@ func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspo
 		return join, nil
 	}
 	return join, hotspotJoinFailed(hotspot, answer)
+}
+
+// SavedNetworks reads `networksetup -listpreferredwirelessnetworks <device>`
+// (parsePreferredNetworks).
+func (h *darwinHost) SavedNetworks(ctx context.Context, device string) ([]string, error) {
+	out, err := run(ctx, h.runner, h.tools.Networksetup, "-listpreferredwirelessnetworks", device)
+	if err != nil {
+		return nil, err
+	}
+	return parsePreferredNetworks(out), nil
+}
+
+// parsePreferredNetworks reads `networksetup -listpreferredwirelessnetworks`:
+// a header line, then one tab-indented network name per line.
+func parsePreferredNetworks(out string) []string {
+	var names []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if name, ok := strings.CutPrefix(line, "\t"); ok && strings.TrimSpace(name) != "" {
+			names = append(names, strings.TrimSpace(name))
+		}
+	}
+	return names
+}
+
+// dhcpLogTime is the time layout `log show --start` reads.
+const dhcpLogTime = "2006-01-02 15:04:05"
+
+// DHCPLog reads configd's IPConfiguration lines since SINCE from the unified
+// log: `log show --start <since> --style compact --predicate 'subsystem ==
+// "com.apple.IPConfiguration"'`, where macOS says whether a DHCP server
+// answered ("no server") and which address it bound.
+func (h *darwinHost) DHCPLog(ctx context.Context, since time.Time) (string, error) {
+	return run(ctx, h.runner, h.tools.Log, "show", "--start", since.Local().Format(dhcpLogTime), "--style", "compact",
+		"--predicate", `subsystem == "com.apple.IPConfiguration"`)
 }
 
 // Scan is the helper's scan verb (runHelper): the joined network and every

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,11 +109,14 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotSte
 	case sameNetwork(before.link.name, c.cfg.Hotspot):
 		step.outcome = hotspotOutcome{arm: hotspotAlreadyJoinedArm, network: before.link.name}
 	default:
+		started := c.clock.Now()
+		saved := c.hotspotSaved(ctx, before.device)
 		bounded, cancel := context.WithTimeout(ctx, c.hotspotJoinBound)
 		defer cancel()
 		join, err := c.host.JoinHotspot(bounded, before.device, c.cfg.Hotspot)
 		c.recordHelperNotStopped("hotspot", err)
 		step.steps, step.cut = join.steps, bounded.Err() != nil && ctx.Err() == nil
+		defer c.recordJoinAftermath(ctx, before.device, started, saved, step.steps)
 		switch {
 		case step.cut:
 			step.outcome = hotspotFailed(join.network, fmt.Sprintf("the hotspot join did not answer within %s (measured %s): %v",
@@ -141,6 +145,8 @@ func (c *Controller) awaitHotspotAddress(ctx context.Context, network string, st
 		changed := c.network()
 		rd := c.host.Read(bounded)
 		steps["address"] = rd.address
+		dhcp := parseDHCP(rd.summary)
+		steps["dhcp_state"], steps["dhcp_last_failure"] = dhcp.state, dhcp.lastFailure
 		switch {
 		case rd.wifiErr != nil:
 			steps["address_came"] = false
@@ -181,6 +187,84 @@ func (c *Controller) recordHelperNotStopped(verb string, err error) {
 		c.log.Error(opFailover, "an abandoned Wi-Fi helper could not be stopped; it may still act on the network",
 			dlog.Context{"verb": verb, "cause": err.Error()})
 	}
+}
+
+// Expected times and bounds of a join's diagnostic reads. Measured
+// 2026-12-01 16:10 on this host at load average 12: `networksetup
+// -listpreferredwirelessnetworks en0` took 60ms at worst over five reads, and
+// `log show` of configd's IPConfiguration lines over a 30s window 0.99s. Each
+// bound is 2.5 times its measurement.
+const (
+	savedNetworksExpected = 60 * time.Millisecond
+	savedNetworksBound    = 150 * time.Millisecond
+	dhcpLogExpected       = 990 * time.Millisecond
+	dhcpLogBound          = 2500 * time.Millisecond
+)
+
+// dhcpLogLines is how many of macOS's DHCP log lines a join's record keeps,
+// the last ones, each cut at dhcpLogLineMax bytes: a hotspot that answers no
+// DHCP logs about one line a second for each retry of its client.
+const (
+	dhcpLogLines   = 60
+	dhcpLogLineMax = 240
+)
+
+// hotspotSaved answers whether the configured hotspot is one of DEVICE's
+// saved networks, for a join's record: true or false, or "unreadable" with
+// why.
+func (c *Controller) hotspotSaved(ctx context.Context, device string) dlog.Context {
+	bounded, cancel := context.WithTimeout(ctx, savedNetworksBound)
+	defer cancel()
+	names, err := c.host.SavedNetworks(bounded, device)
+	switch {
+	case bounded.Err() != nil && ctx.Err() == nil:
+		return dlog.Context{"saved": "unreadable", "cause": fmt.Sprintf("the saved networks did not answer within %s (expected %s)", savedNetworksBound, savedNetworksExpected)}
+	case err != nil:
+		return dlog.Context{"saved": "unreadable", "cause": err.Error()}
+	}
+	return dlog.Context{"saved": slices.ContainsFunc(names, func(n string) bool { return sameNetwork(n, c.cfg.Hotspot) })}
+}
+
+// recordJoinAftermath adds to a join's STEPS what stood around it: whether
+// the configured hotspot was saved before the join (SAVED, hotspotSaved's
+// answer then) and after it, and, when macOS joined but no address came,
+// macOS's own DHCP lines since the join STARTED.
+func (c *Controller) recordJoinAftermath(ctx context.Context, device string, started time.Time, saved dlog.Context, steps dlog.Context) {
+	for when, fields := range map[string]dlog.Context{"before": saved, "after": c.hotspotSaved(ctx, device)} {
+		steps["hotspot_saved_"+when] = fields["saved"]
+		if cause, ok := fields["cause"]; ok {
+			steps["hotspot_saved_"+when+"_cause"] = cause
+		}
+	}
+	if steps["address_came"] != false {
+		return
+	}
+	bounded, cancel := context.WithTimeout(ctx, dhcpLogBound)
+	defer cancel()
+	out, err := c.host.DHCPLog(bounded, started)
+	switch {
+	case bounded.Err() != nil && ctx.Err() == nil:
+		steps["dhcp_log_cause"] = fmt.Sprintf("macOS's DHCP log did not answer within %s (expected %s)", dhcpLogBound, dhcpLogExpected)
+	case err != nil:
+		steps["dhcp_log_cause"] = err.Error()
+	default:
+		steps["dhcp_log"] = lastLines(out, dhcpLogLines, dhcpLogLineMax)
+	}
+}
+
+// lastLines keeps OUT's last N non-empty lines, each cut at MAXBYTES bytes.
+func lastLines(out string, n, maxBytes int) string {
+	var lines []string
+	for line := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
+		if line == "" {
+			continue
+		}
+		if len(line) > maxBytes {
+			line = line[:maxBytes]
+		}
+		lines = append(lines, line)
+	}
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
 }
 
 // withNote appends a note to a failure's detail, when there is one.

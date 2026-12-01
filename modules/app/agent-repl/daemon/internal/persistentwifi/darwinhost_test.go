@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -198,6 +199,28 @@ func TestAnAbandonedHelperLaunchStopsItsHelper(t *testing.T) {
 			}
 			if errors.Is(err, errHelperNotStopped) != tc.wantStopErr {
 				t.Fatalf("JoinHotspot error = %v, want errHelperNotStopped %v", err, tc.wantStopErr)
+			}
+		})
+	}
+}
+
+func TestParsePreferredNetworks(t *testing.T) {
+	cases := []struct {
+		name string
+		out  string
+		want []string
+	}{
+		{name: "each tab-indented line is a network", out: savedList("Home", "Dodge\u2019s iPhone"), want: []string{"Home", "Dodge\u2019s iPhone"}},
+		{name: "a list naming none is empty", out: savedList(), want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got := parsePreferredNetworks(tc.out)
+
+			// Assert.
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("parsePreferredNetworks() = %q, want %q", got, tc.want)
 			}
 		})
 	}

@@ -222,6 +222,25 @@ func pmsetIn(on bool, energy string) string {
 	return out
 }
 
+// savedList is `networksetup -listpreferredwirelessnetworks en0` naming NAMES.
+func savedList(names ...string) string {
+	out := "Preferred networks on en0:\n"
+	for _, n := range names {
+		out += "\t" + n + "\n"
+	}
+	return out
+}
+
+// dhcpSummary is an `ipconfig getsummary` dictionary of an active link whose
+// first IPv4 service's DHCP stands at STATE with LASTFAILURE, the DHCP
+// packet macOS dumps unindented inside it.
+func dhcpSummary(state, lastFailure string) string {
+	return "<dictionary> {\n  IPv4 : <array> {\n    0 : <dictionary> {\n      ConfigMethod : DHCP\n      DHCP : <dictionary> {\n" +
+		"        Packet : op = BOOTREPLY\nState : NOT-THIS\n\n        State : " + state + "\n      }\n" +
+		"      LastFailureStatus : " + lastFailure + "\n    }\n    1 : <dictionary> {\n      LastFailureStatus : second\n    }\n  }\n" +
+		"  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n}\n"
+}
+
 // summary composes an `ipconfig getsummary` dictionary.
 func summary(active bool, ssid string) string {
 	status := "FALSE"
@@ -240,6 +259,10 @@ const (
 	argPmsetRead = "/t/pmset -g"
 	argPorts     = "/t/networksetup -listallhardwareports"
 	argSummary   = "/t/ipconfig getsummary en0"
+	// argSaved lists the interface's saved networks.
+	argSaved = "/t/networksetup -listpreferredwirelessnetworks en0"
+	// argDHCPLog is the prefix of every read of macOS's DHCP log.
+	argDHCPLog = "/t/log show --start "
 	// argStopHelper is the prefix of every pkill of a Wi-Fi helper.
 	argStopHelper = "/t/pkill -f "
 	// argAddress reads the interface's IPv4 address once its link is active.

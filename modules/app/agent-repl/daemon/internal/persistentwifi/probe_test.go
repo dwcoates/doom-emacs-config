@@ -217,3 +217,29 @@ func TestProbeCountsALinkJoinedOnlyWithARoutableAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestParseDHCP(t *testing.T) {
+	cases := []struct {
+		name    string
+		summary string
+		want    dhcpStanding
+	}{
+		{name: "a client that heard no server", summary: dhcpSummary("INIT", "no server"), want: dhcpStanding{state: "INIT", lastFailure: "no server"}},
+		{name: "a bound client", summary: dhcpSummary("BOUND", ""), want: dhcpStanding{state: "BOUND"}},
+		{name: "a summary with no IPv4 says nothing", summary: summary(true, "Home"), want: dhcpStanding{}},
+		{name: "a lost link's summary names its failure", summary: "<dictionary> {\n  Active : FALSE\n  IPv4 : <array> {\n    0 : <dictionary> {\n" +
+			"      ConfigMethod : DHCP\n      DHCP : <dictionary> {\n        State : INACTIVE\n      }\n      LastFailureStatus : media inactive\n    }\n  }\n}\n",
+			want: dhcpStanding{state: "INACTIVE", lastFailure: "media inactive"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got := parseDHCP(tc.summary)
+
+			// Assert.
+			if got != tc.want {
+				t.Fatalf("parseDHCP() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

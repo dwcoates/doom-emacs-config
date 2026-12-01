@@ -74,3 +74,30 @@ func TestErrNoHotspotIsAUserSetupErrorNamingTheVariable(t *testing.T) {
 		t.Fatalf("errNoHotspot() = %v, want a user-setup error naming %s", err, EnvHotspot)
 	}
 }
+
+func TestLastLines(t *testing.T) {
+	cases := []struct {
+		name string
+		out  string
+		n    int
+		max  int
+		want string
+	}{
+		{name: "fewer lines than kept are all kept", out: "a\nb\n", n: 3, max: 10, want: "a\nb"},
+		{name: "only the last lines are kept", out: "a\nb\nc\nd", n: 2, max: 10, want: "c\nd"},
+		{name: "blank lines are dropped", out: "a\n\n\nb", n: 5, max: 10, want: "a\nb"},
+		{name: "a long line is cut", out: "abcdef", n: 5, max: 3, want: "abc"},
+		{name: "nothing is nothing", out: "", n: 5, max: 3, want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got := lastLines(tc.out, tc.n, tc.max)
+
+			// Assert.
+			if got != tc.want {
+				t.Fatalf("lastLines() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

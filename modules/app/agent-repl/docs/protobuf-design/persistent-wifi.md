@@ -576,6 +576,10 @@ quiet state, not the switch.
 - Consequences:
   - The hotspot's password is no longer read from sharingd's answer at all.
   - The join's record says whether macOS joined (`macos_joined`) and, once
-    it did, whether the address came, the address and its time.
+    it did, whether the address came, the address and its time, the DHCP
+    client's `State` and `LastFailureStatus` from `ipconfig getsummary`,
+    whether the hotspot was in `networksetup -listpreferredwirelessnetworks`
+    before and after the join, and, when no address came, configd's own
+    IPConfiguration log lines for the join's window (`log show`, the last 60).
   - A hotspot that connects and gives no address is a failed join, retried on
     the failover's schedule.

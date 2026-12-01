@@ -565,6 +565,7 @@ exit 0
 `,
 	"networksetup": `#!/bin/sh
 [ "$1" = -listallhardwareports ] && printf 'Hardware Port: Wi-Fi\nDevice: en9\n'
+[ "$1" = -listpreferredwirelessnetworks ] && printf 'Preferred networks on en9:\n\t%s\n' "` + FakeHostNetwork + `"
 exit 0
 `,
 	// The Wi-Fi link: active on FakeHostNetwork, holding FakeHostAddress.
@@ -600,6 +601,8 @@ while [ $# -gt 0 ]; do
 done
 exit 1
 `,
+	// macOS's unified log, read for a failed hotspot join's DHCP lines: empty.
+	"log": "#!/bin/sh\nexit 0\n",
 	// Bluetooth's power, which each failover attempt records: on.
 	"system_profiler": `#!/bin/sh
 printf '{"SPBluetoothDataType":[{"controller_properties":{"controller_state":"attrib_on"}}]}'

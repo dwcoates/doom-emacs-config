@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
@@ -279,6 +280,16 @@ func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot string) (ho
 		return join, errors.New(withNote(err.Error(), note))
 	}
 	return join, nil
+}
+
+// SavedNetworks: NetworkManager's saved Wi-Fi connections (savedNetworks).
+func (h *linuxHost) SavedNetworks(ctx context.Context, _ string) ([]string, error) {
+	return h.savedNetworks(ctx)
+}
+
+// DHCPLog: NetworkManager keeps no DHCP log this host reads.
+func (h *linuxHost) DHCPLog(context.Context, time.Time) (string, error) {
+	return "", errNoDHCPLog
 }
 
 // savedNetworks lists the SSIDs of NetworkManager's saved Wi-Fi
