@@ -129,6 +129,14 @@ type Suite struct {
 	// IntegrationBuild is the command (run in Path) that builds what the
 	// integration files spawn, run once before any of them. Empty means none.
 	IntegrationBuild []string
+	// IntegrationEntries are the files (relative to Path) the integration
+	// build compiles what the integration files spawn from: the bundle's
+	// entry and the build script. Each is read by its import graph, and every
+	// integration file's own input set reads them, so a change to what the
+	// files spawn changes each file's key. Required whenever IntegrationBuild
+	// is declared, and refused without it, on any kind but Vitest, or without
+	// an IntegrationConfig (Check).
+	IntegrationEntries []string
 	// Slots is a Script suite's width: the core slots its one unit holds.
 	// Zero is one slot. A wider suite is told its width in
 	// AGENT_REPL_UNIT_SLOTS and must cap itself to exactly that many cores.
@@ -501,9 +509,14 @@ var Suites = []Suite{
 		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
 	// The shim's integration files spawn its bundle and its lock helper
 	// (dist/main.js, dist/shim-lock): `pretest:integration` builds both, as
-	// `npm run test:integration` always has.
+	// `npm run test:integration` always has. The bundle is compiled from
+	// build.mjs's entry src/main.ts, so each integration file reads both
+	// graphs (IntegrationEntries); the lock helper is built from
+	// agent-shim/shim-lock/ and agent-shim/logging/go/, among the suite's
+	// Inputs.
 	{Name: "shim", Kind: Vitest, Path: "agent-shim/claude/shim", IntegrationConfig: "vitest.integration.config.ts",
-		IntegrationBuild: []string{"npm", "run", "pretest:integration"},
+		IntegrationBuild:   []string{"npm", "run", "pretest:integration"},
+		IntegrationEntries: []string{"build.mjs", "src/main.ts"},
 		Reuse: &Reuse{Inputs: append([]string{
 			// The vocabulary, the lock helper its integration build compiles
 			// with the logging module it imports,
@@ -867,6 +880,7 @@ func Check(suites []Suite) error {
 			}
 		}
 		errs = append(errs, checkVitestConfig(s)...)
+		errs = append(errs, checkIntegrationBuild(s)...)
 		if s.Reuse == nil {
 			continue
 		}
@@ -906,6 +920,32 @@ func checkVitestConfig(s Suite) []error {
 		return []error{fmt.Errorf("roster: %s declares both its own VitestConfig and an IntegrationConfig: an integration config runs beside the package's ordinary one", s.Name)}
 	}
 	return nil
+}
+
+// checkIntegrationBuild refuses an integration build without the entries it
+// compiles from (or entries without it), either on any kind but Vitest or
+// without an integration config, and an entry outside Path.
+func checkIntegrationBuild(s Suite) []error {
+	if len(s.IntegrationBuild) == 0 && len(s.IntegrationEntries) == 0 {
+		return nil
+	}
+	switch {
+	case s.Kind != Vitest:
+		return []error{fmt.Errorf("roster: %s declares IntegrationBuild or IntegrationEntries, but only a vitest suite's integration files spawn a build", s.Name)}
+	case s.IntegrationConfig == "":
+		return []error{fmt.Errorf("roster: %s declares IntegrationBuild or IntegrationEntries without an IntegrationConfig: only integration files spawn what the build makes", s.Name)}
+	case len(s.IntegrationEntries) == 0:
+		return []error{fmt.Errorf("roster: %s declares an IntegrationBuild without IntegrationEntries: what the build compiles would be left out of every integration file's key", s.Name)}
+	case len(s.IntegrationBuild) == 0:
+		return []error{fmt.Errorf("roster: %s declares IntegrationEntries %q without an IntegrationBuild: nothing compiles them", s.Name, s.IntegrationEntries)}
+	}
+	var errs []error
+	for _, e := range s.IntegrationEntries {
+		if e == "" || strings.HasPrefix(e, "/") || strings.HasPrefix(e, "../") {
+			errs = append(errs, fmt.Errorf("roster: %s declares the IntegrationEntries entry %q, which is no file inside its Path", s.Name, e))
+		}
+	}
+	return errs
 }
 
 // DefaultVitestConfig is the config `vitest run` reads when given none: a

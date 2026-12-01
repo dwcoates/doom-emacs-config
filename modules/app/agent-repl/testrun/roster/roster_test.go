@@ -333,6 +333,26 @@ func TestCheck(t *testing.T) {
 			`s declares VitestDir "/rules/", which is no "/"-ended directory inside its Path`},
 		{"an own config beside an integration config", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, VitestConfig: "c.ts", VitestDir: "rules/", IntegrationConfig: "i.ts"},
 			"s declares both its own VitestConfig and an IntegrationConfig"},
+		{"an integration build with the entries it compiles", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationBuild: []string{"npm", "run", "build"}, IntegrationEntries: []string{"build.mjs", "src/main.ts"}}, ""},
+		{"an integration build without its entries", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationBuild: []string{"npm", "run", "build"}},
+			"s declares an IntegrationBuild without IntegrationEntries: what the build compiles would be left out of every integration file's key"},
+		{"integration entries without a build", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationEntries: []string{"src/main.ts"}},
+			`s declares IntegrationEntries ["src/main.ts"] without an IntegrationBuild`},
+		{"integration entries on a suite that is not vitest", Suite{Name: "s", Kind: ERT, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationBuild: []string{"make"}, IntegrationEntries: []string{"src/main.ts"}},
+			"s declares IntegrationBuild or IntegrationEntries, but only a vitest suite's integration files spawn a build"},
+		{"integration entries without an integration config", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{},
+			IntegrationBuild: []string{"npm", "run", "build"}, IntegrationEntries: []string{"src/main.ts"}},
+			"s declares IntegrationBuild or IntegrationEntries without an IntegrationConfig"},
+		{"an integration entry outside the package", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationBuild: []string{"npm", "run", "build"}, IntegrationEntries: []string{"../x.ts"}},
+			`s declares the IntegrationEntries entry "../x.ts", which is no file inside its Path`},
+		{"an integration entry from the root", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, IntegrationConfig: "i.ts",
+			IntegrationBuild: []string{"npm", "run", "build"}, IntegrationEntries: []string{"/x.ts"}},
+			`s declares the IntegrationEntries entry "/x.ts", which is no file inside its Path`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -449,6 +469,35 @@ func TestEverySuiteDeclaresItsInputs(t *testing.T) {
 	// Assert
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestTheShimsIntegrationEntriesAreItsBundlesEntryAndBuildScript pins the
+// shim's IntegrationEntries to what its build script bundles: the integration
+// files spawn that bundle, and a src-only change once left every integration
+// file's key unchanged, so the merge queue read the files it fixed as races
+// (2026-12-01). A renamed entry fails here.
+func TestTheShimsIntegrationEntriesAreItsBundlesEntryAndBuildScript(t *testing.T) {
+	// Arrange
+	s, ok := Lookup("shim")
+	if !ok {
+		t.Fatal("the roster holds no shim suite")
+	}
+	pkg := Resolve(testdir.RepoRoot(t), testdir.ModuleRoot(t), s.Path)
+	script, err := os.ReadFile(filepath.Join(pkg, "build.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	bundles := strings.Contains(string(script), `"src/main.ts"`)
+
+	// Assert
+	if !bundles {
+		t.Fatal("the shim's build.mjs no longer names src/main.ts as its entry")
+	}
+	if !slices.Equal(s.IntegrationEntries, []string{"build.mjs", "src/main.ts"}) {
+		t.Fatalf("shim IntegrationEntries = %v, want [build.mjs src/main.ts]", s.IntegrationEntries)
 	}
 }
 
