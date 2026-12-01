@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recorded } from "../events.js";
 import { create } from "@bufbuild/protobuf";
 import { drawNamePrefix } from "../../src/name-prefix.js";
@@ -35,9 +35,10 @@ import {
   OWNED_LINK_CLASS,
 } from "../../src/topbar/strip.js";
 import { drawLinkIcon } from "../../src/topbar/link-icon.js";
+import { HOVER_REVEAL_DELAY_MS } from "../../src/topbar/reveal.js";
 import { LINK_BADGE_CLASS, LINK_MARK_CLASS } from "../../src/topbar/link-badge.js";
 import { cascadedValue, cascadedValueIn, installStylesheet } from "../stylesheet.js";
-import { appContext, openPanel, topbarContext } from "./fixtures.js";
+import { appContext, openPanel, pointer, topbarContext } from "./fixtures.js";
 
 const loggedIn = (email: string) =>
   create(TopbarAccountSchema, { state: { case: "loggedIn", value: { email } } });
@@ -355,64 +356,94 @@ function plainNamePaint(): Record<string, string> {
   return paint(heading.querySelector(".topbar-workspace-name")!);
 }
 
-describe("drawTopbarTitle's long summary", () => {
-  const LONG = "- The reconnect backoff retries too fast.\n- Fix its schedule.";
-  const described = () => create(TopbarTitleSchema, { text: "Fix the reconnect backoff", description: { text: LONG } });
-  const hover = (el: Element, type: "pointerenter" | "pointerleave"): void => {
-    el.dispatchEvent(new Event(type));
-  };
+/** A summary's child menu: one merged child with a summary, one closed child without. */
+const MENU = {
+  items: [
+    { title: { text: "Fix the flaky test" }, name: { text: "fix-flaky" }, badge: { standing: { case: "merged" as const, value: {} } }, select: { target: { id: "ws-merged" } } },
+    { name: { text: "try-idea" }, badge: { standing: { case: "closed" as const, value: {} } }, select: { target: { id: "ws-closed" } } },
+  ],
+};
 
-  it("draws the long summary beneath the strip while the pointer rests on the summary", () => {
+describe("the heading's long summary hover", () => {
+  const LONG = "- The reconnect backoff retries too fast.\n- Fix its schedule.";
+  const described = (childMenu?: typeof MENU) =>
+    create(TopbarTitleSchema, { text: "Fix the reconnect backoff", description: { text: LONG }, childMenu });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The heading as the strip draws it: the summary, the name, and the session line's reveal. */
+  function drawn(title = described()) {
     const { host, tc } = topbarContext();
-    const title = drawTopbarTitle(described(), tc);
-    host.append(title);
-    hover(title, "pointerenter");
+    const heading = drawTopbarHeading(title, workspaceName("fix-reconnect"), tc);
+    host.append(heading);
+    bindHeadingSessionReveal(heading, create(TopbarSessionLineSchema, { text: "session abc" }), tc);
+    return { host, tc, heading, title: heading.querySelector<HTMLElement>(".topbar-title")! };
+  }
+
+  it("opens the long summary once the pointer has rested on a summary that also has a child menu", () => {
+    // The owner's report (2026-12-01): the child menu's anchor mark replaced
+    // the popup's, so the popup's anchor was never found and it never opened.
+    const { host, heading } = drawn(described(MENU));
+    pointer(heading, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
     const items = openPanel(host)?.querySelectorAll(".topbar-title-description li") ?? [];
     expect([...items].map((li) => li.textContent)).toEqual(["The reconnect backoff retries too fast.", "Fix its schedule."]);
   });
 
-  it("closes the long summary when the pointer leaves the summary", () => {
-    const { host, tc } = topbarContext();
-    const title = drawTopbarTitle(described(), tc);
-    host.append(title);
-    hover(title, "pointerenter");
-    hover(title, "pointerleave");
+  it("opens nothing before the pointer has rested for the delay", () => {
+    const { host, heading } = drawn();
+    pointer(heading, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS - 1);
     expect(openPanel(host)).toBeNull();
   });
 
-  it("leaves another open reveal standing when the pointer leaves the summary", () => {
-    const { host, tc } = topbarContext();
-    const title = drawTopbarTitle(described(), tc);
-    host.append(title);
-    bindHeadingSessionReveal(title, create(TopbarSessionLineSchema, { text: "session abc" }), tc);
-    click(title);
-    hover(title, "pointerleave");
-    expect(openPanel(host)?.textContent).toBe("session abc");
+  it("anchors the popup on the heading, the box holding both the name and the summary", () => {
+    const { heading } = drawn();
+    expect(heading.getAttribute("data-reveal-anchor")?.split(" ")).toEqual(["description", "session"]);
   });
 
-  it("marks the summary as the popup's anchor", () => {
-    expect(drawTopbarTitle(described(), topbarContext().tc).getAttribute("data-reveal-anchor")).toBe("description");
+  it("closes the long summary when the pointer leaves the heading", () => {
+    const { host, heading } = drawn();
+    pointer(heading, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(heading, "pointerleave");
+    expect(openPanel(host)).toBeNull();
+  });
+
+  it("still opens the child menu on a click of the summary, a second click closing it", () => {
+    const { host, title } = drawn(described(MENU));
+    click(title);
+    const opened = openPanel(host)?.getAttribute("data-reveal");
+    click(title);
+    expect([opened, openPanel(host)]).toEqual(["children", null]);
   });
 
   it("drops the line's own tooltip, which the popup stands in for", () => {
-    expect(drawTopbarTitle(described(), topbarContext().tc).hasAttribute("title")).toBe(false);
+    expect(drawn().title.hasAttribute("title")).toBe(false);
   });
 
-  it("opens nothing on a hover of a summary with no long summary", () => {
-    const { host, tc } = topbarContext();
-    const title = drawTopbarTitle(create(TopbarTitleSchema, { text: "t" }), tc);
-    host.append(title);
-    hover(title, "pointerenter");
-    expect(openPanel(host)).toBeNull();
+  it("opens nothing on a hover of a heading whose summary has no long summary", () => {
+    const { host, heading } = drawn(create(TopbarTitleSchema, { text: "t" }));
+    pointer(heading, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect([heading.getAttribute("data-reveal-anchor"), openPanel(host)]).toEqual(["session", null]);
   });
 
   it("re-opens the popup with a later push's long summary", () => {
-    const { host, tc } = topbarContext();
-    const first = drawTopbarTitle(described(), tc);
-    host.append(first);
-    hover(first, "pointerenter");
-    const later = drawTopbarTitle(create(TopbarTitleSchema, { text: "t", description: { text: "- Later.\n- Text." } }), tc);
-    first.replaceWith(later);
+    const { host, tc, heading } = drawn();
+    pointer(heading, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    const later = drawTopbarHeading(
+      create(TopbarTitleSchema, { text: "t", description: { text: "- Later.\n- Text." } }),
+      workspaceName("fix-reconnect"),
+      tc,
+    );
+    heading.replaceWith(later);
     tc.reveals.refresh();
     expect([...(openPanel(host)?.querySelectorAll("li") ?? [])].map((li) => li.textContent)).toEqual(["Later.", "Text."]);
   });
@@ -890,13 +921,6 @@ describe("a summary menu row's owned and subscribed marks and its untinted icon"
 });
 
 describe("the summary's child menu", () => {
-  const MENU = {
-    items: [
-      { title: { text: "Fix the flaky test" }, name: { text: "fix-flaky" }, badge: { standing: { case: "merged" as const, value: {} } }, select: { target: { id: "ws-merged" } } },
-      { name: { text: "try-idea" }, badge: { standing: { case: "closed" as const, value: {} } }, select: { target: { id: "ws-closed" } } },
-    ],
-  };
-
   /** The title with MENU, mounted, its menu opened by a click, the selects it asked recorded. */
   function openMenu(): { host: HTMLElement; title: HTMLElement; asked: string[] } {
     const asked: string[] = [];

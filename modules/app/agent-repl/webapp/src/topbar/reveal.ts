@@ -52,6 +52,13 @@ export type RevealBody = () => HTMLElement;
  */
 export const ANCHOR_ATTRIBUTE = "data-reveal-anchor";
 
+/**
+ * How long the pointer must rest on a hover reveal's box before the reveal
+ * opens: one second (owner ruling, 2026-12-01). A pointer that merely crosses
+ * the box on its way elsewhere opens nothing.
+ */
+export const HOVER_REVEAL_DELAY_MS = 1000;
+
 export interface RevealLayer {
   /** The open reveal's name, or null. */
   current(): string | null;
@@ -64,6 +71,13 @@ export interface RevealLayer {
   open(name: string, anchorName: string, body: RevealBody): void;
   /** Open NAME, or close it if it is already the open one. */
   toggle(name: string, anchorName: string, body: RevealBody): void;
+  /**
+   * Register NAME as BOX's hover reveal: it opens once the pointer has rested
+   * on BOX for `HOVER_REVEAL_DELAY_MS`, and closes when the pointer leaves
+   * both BOX and the reveal's panel. Leaving before the delay cancels it. A
+   * hover never replaces another reveal the reader has open.
+   */
+  hover(box: HTMLElement, name: string, anchorName: string, body: RevealBody): void;
   /** Re-open whatever is open, from the entries the latest draw registered. */
   refresh(): void;
   /** Close whatever is open. */
@@ -96,7 +110,23 @@ export function mountRevealLayer(
   host.append(layer);
 
   let openName: string | null = null;
-  const entries = new Map<string, { anchorName: string; body: RevealBody }>();
+  // An entry registered by `hover` carries the box whose pointer keeps it open,
+  // the latest draw's box, since every push replaces the strip whole.
+  const entries = new Map<string, { anchorName: string; body: RevealBody; hoverBox?: HTMLElement }>();
+  // The one hover waiting out its delay. It is the layer's rather than the
+  // box's, so a push that replaces the box mid-wait still leaves one timer
+  // that the new box's leave cancels.
+  let pendingHover: { name: string; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  const cancelHover = (why: string): void => {
+    if (pendingHover === null) return;
+    log.debug("cancelling the {name} hover reveal before its delay", {
+      operation: "topbar.reveal-hover-cancel",
+      context: { reveal: pendingHover.name, why },
+    }, { name: pendingHover.name });
+    clearTimeout(pendingHover.timer);
+    pendingHover = null;
+  };
 
   const clear = (): void => {
     // A reveal's rows may hold clock subscriptions (a detached tool's age, a
@@ -145,6 +175,13 @@ export function mountRevealLayer(
     panel.setAttribute("data-reveal", name);
     panel.append(entry.body());
     layer.replaceChildren(panel);
+    const hoverBox = entry.hoverBox;
+    if (hoverBox !== undefined) {
+      panel.addEventListener("pointerleave", (event) => {
+        if (within(event.relatedTarget, hoverBox)) return;
+        closeHover(name);
+      });
+    }
 
     // Measured AFTER the panel is in the document, because its own width is
     // what decides whether it has to slide left to stay on screen.
@@ -159,6 +196,16 @@ export function mountRevealLayer(
     panel.style.left = `${placement.left - hostRect.left}px`;
     panel.style.top = `${placement.top - hostRect.top}px`;
     panel.style.maxHeight = `${placement.maxHeight}px`;
+  };
+
+  /** Whether NODE lies inside ELEMENT, the pointer's next target being null off the page. */
+  const within = (node: EventTarget | null, element: Element | null): boolean =>
+    node instanceof Node && element !== null && element.contains(node);
+
+  /** Close NAME's hover reveal if it is the open one, leaving any other standing. */
+  const closeHover = (name: string): void => {
+    cancelHover("left");
+    if (openName === name) close();
   };
 
   const onDocumentClick = (event: MouseEvent): void => {
@@ -194,11 +241,13 @@ export function mountRevealLayer(
         operation: "topbar.reveal-open",
         context: { reveal: name },
       }, { name });
+      cancelHover("opened");
       entries.set(name, { anchorName, body });
       render(name);
     },
 
     toggle(name, anchorName, body): void {
+      cancelHover("toggled");
       if (openName === name) {
         close();
         return;
@@ -211,6 +260,27 @@ export function mountRevealLayer(
       render(name);
     },
 
+    hover(box, name, anchorName, body): void {
+      entries.set(name, { anchorName, body, hoverBox: box });
+      box.addEventListener("pointerenter", () => {
+        if (openName !== null || pendingHover !== null) return;
+        const timer = setTimeout(() => {
+          pendingHover = null;
+          log.debug("opening the {name} reveal after the pointer rested on its box", {
+            operation: "topbar.reveal-open",
+            context: { reveal: name, delay_ms: HOVER_REVEAL_DELAY_MS },
+          }, { name });
+          render(name);
+        }, HOVER_REVEAL_DELAY_MS);
+        pendingHover = { name, timer };
+      });
+      box.addEventListener("pointerleave", (event) => {
+        const panel = layer.querySelector(`[data-reveal="${name}"]`);
+        if (within(event.relatedTarget, panel)) return;
+        closeHover(name);
+      });
+    },
+
     refresh(): void {
       if (openName === null) return;
       render(openName);
@@ -219,6 +289,7 @@ export function mountRevealLayer(
     close,
 
     dispose(): void {
+      cancelHover("disposed");
       document.removeEventListener("click", onDocumentClick);
       unregister();
       stopFocusLeft();

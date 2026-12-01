@@ -12,8 +12,9 @@
 // stand off each other. The flanks and the summary share the strip's top
 // band; the name line is a band below it, and is centered under the summary
 // text rather than under the strip. A workspace with no summary draws its
-// name in the summary's place on the top band. A hover on the summary shows
-// the workspace's long summary beneath it, and a click on it drops the menu
+// name in the summary's place on the top band. Resting the pointer for a
+// second on the heading, the box holding the summary and the name, shows the
+// workspace's long summary beneath it, and a click on the summary drops the menu
 // of the workspace's children that are not open; a click on the name,
 // underlined while the workspace shows links, opens them.
 //
@@ -1290,7 +1291,7 @@ export type TopbarTitle = Message<"frontend.v1.TopbarTitle"> & {
   text: string;
 
   /**
-   * The popup a hover on the summary shows: the workspace's long summary.
+   * The popup a hover on the heading shows: the workspace's long summary.
    * UNSET when no long summary stands (the title is the vendor's own
    * conversation title), and a hover then shows nothing.
    *
@@ -1524,7 +1525,7 @@ export const TopbarTitleChildMenuItemSelectSchema: GenMessage<TopbarTitleChildMe
   messageDesc(file_frontend_v1_topbar, 46);
 
 /**
- * The popup a hover on the summary shows beneath it: the long summary the
+ * The popup a hover on the heading shows beneath it: the long summary the
  * workspace's agent set (agentrepl.v1.SetWorkspaceSummaryRequest.long_summary),
  * two to four sentences describing the workspace's task in more detail than
  * the one-sentence title can.

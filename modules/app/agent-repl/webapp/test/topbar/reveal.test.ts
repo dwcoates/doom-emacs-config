@@ -2,8 +2,9 @@
 import { overlayDismissal } from "../../src/overlay/dismiss.js";
 import { createControl } from "../../src/control.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mountRevealLayer, type RevealGeometry } from "../../src/topbar/reveal.js";
+import { HOVER_REVEAL_DELAY_MS, mountRevealLayer, type RevealGeometry } from "../../src/topbar/reveal.js";
 import { asAnchor } from "../../src/topbar/strip.js";
+import { pointer } from "./fixtures.js";
 import { FOCUS_LEFT_COMPOSER, pageFocusLeft } from "../../src/focus-left.js";
 import { boxRect } from "../dom-rect.js";
 import { cascadedValue, installStylesheet } from "../stylesheet.js";
@@ -331,6 +332,110 @@ describe("mountRevealLayer: one element anchoring several reveals", () => {
     // Assert
     expect([description, layer.current()]).toEqual(["description", "children"]);
     layer.dispose();
+  });
+});
+
+describe("mountRevealLayer: a hover reveal", () => {
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A box anchoring the "description" hover reveal, and an unrelated spot outside it. */
+  function hovered() {
+    const box = anchor("description");
+    const outside = anchor("model");
+    const layer = mountRevealLayer(host, pageFocusLeft(), GEOMETRY);
+    layer.hover(box, "description", "description", body("long summary"));
+    const panel = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-reveal="description"]');
+    return { box, outside, layer, panel };
+  }
+
+  it("opens once the pointer has rested on its box for the delay", () => {
+    const { box, layer } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect(panels()).toEqual(["description"]);
+    layer.dispose();
+  });
+
+  it("opens nothing when the pointer leaves the box before the delay", () => {
+    const { box, outside, layer } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS - 1);
+    pointer(box, "pointerleave", outside);
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect(panels()).toEqual([]);
+    layer.dispose();
+  });
+
+  it("closes when the pointer leaves the box for somewhere outside the reveal", () => {
+    const { box, outside, layer } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(box, "pointerleave", outside);
+    expect(panels()).toEqual([]);
+    layer.dispose();
+  });
+
+  it("stays open while the pointer moves from the box into the reveal", () => {
+    const { box, layer, panel } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(box, "pointerleave", panel()!.firstElementChild);
+    expect(panels()).toEqual(["description"]);
+    layer.dispose();
+  });
+
+  it("closes when the pointer leaves the reveal for somewhere outside the box", () => {
+    const { box, outside, layer, panel } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(box, "pointerleave", panel());
+    pointer(panel()!, "pointerleave", outside);
+    expect(panels()).toEqual([]);
+    layer.dispose();
+  });
+
+  it("stays open while the pointer moves from the reveal back onto the box", () => {
+    const { box, layer, panel } = hovered();
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(panel()!, "pointerleave", box);
+    pointer(box, "pointerenter", panel());
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect(panels()).toEqual(["description"]);
+    layer.dispose();
+  });
+
+  it("leaves a reveal the reader opened standing, neither replacing it nor closing it", () => {
+    const { box, outside, layer } = hovered();
+    layer.open("model", "model", body("options"));
+    pointer(box, "pointerenter");
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    pointer(box, "pointerleave", outside);
+    expect(panels()).toEqual(["model"]);
+    layer.dispose();
+  });
+
+  it("gives way to a reveal opened while its delay runs", () => {
+    const { box, layer } = hovered();
+    pointer(box, "pointerenter");
+    layer.toggle("model", "model", body("options"));
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect(panels()).toEqual(["model"]);
+    layer.dispose();
+  });
+
+  it("opens nothing once disposed mid-delay", () => {
+    const { box, layer } = hovered();
+    pointer(box, "pointerenter");
+    layer.dispose();
+    vi.advanceTimersByTime(HOVER_REVEAL_DELAY_MS);
+    expect(host.querySelector(".topbar-reveal")).toBeNull();
   });
 });
 
