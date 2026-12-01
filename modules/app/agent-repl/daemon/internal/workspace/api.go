@@ -657,10 +657,6 @@ type Verbs interface {
 	// SetBacklogged moves the workspace into the roster's backlog, or back
 	// out of it, and republishes the roster.
 	SetBacklogged(ctx context.Context, ws ids.WorkspaceID, backlogged bool) error
-	// BacklogColdGate moves a shown workspace whose cold gate, lapsed at
-	// gateLapsedAt, has stood too long into the backlog, once per gate
-	// (coldbacklog.Sweeper), and republishes the roster.
-	BacklogColdGate(ctx context.Context, ws ids.WorkspaceID, gateLapsedAt time.Time) error
 	// SetParent retargets the workspace's merge to parent's checkout (nil:
 	// the repository's main checkout), records parent as its roster parent,
 	// and republishes the roster. It tells the workspace's session NOTHING:

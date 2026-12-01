@@ -42,7 +42,6 @@ const (
 	opAddResponseLinks = "daemon.workspace.add_response_links"
 	opSetName          = "daemon.workspace.set_name"
 	opSetBacklogged    = "daemon.workspace.set_backlogged"
-	opBacklogColdGate  = "daemon.workspace.backlog_cold_gate"
 	opSwap             = "daemon.workspace.swap"
 	opMove             = "daemon.workspace.move"
 	opCreateTask       = "daemon.workspace.create_task"

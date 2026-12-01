@@ -65,7 +65,7 @@ func TestAGateIsDatedOnlyByGateLapsedAt(t *testing.T) {
 
 	// Assert
 	if len(sites) != 1 || sites[0] != "keeper.go" {
-		t.Fatalf("a gate is dated by its cache lifetime at %v, want only GateLapsedAt in keeper.go", sites)
+		t.Fatalf("a gate is dated by its cache lifetime at %v, want only gateLapsedAt in keeper.go", sites)
 	}
 }
 

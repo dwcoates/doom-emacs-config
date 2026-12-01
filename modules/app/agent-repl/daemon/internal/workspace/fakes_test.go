@@ -242,10 +242,6 @@ type fakeDB struct {
 	familyBackloggedErr error
 	// backloggedWith is which family hide hid each workspace (HideFamily).
 	backloggedWith map[ids.WorkspaceID]ids.WorkspaceID
-	// backlogErr fails the cold-gate backlog write; backlogs records the
-	// gate each backlog was asked for.
-	backlogErr error
-	backlogs   []time.Time
 	// setParentChange is what SetParent answers on success; setParentErr
 	// fails it. parentWrites records each retarget asked for.
 	setParentChange wsm.ParentChange
@@ -1572,25 +1568,6 @@ func (d *fakeDB) descends(id, root ids.WorkspaceID) bool {
 		id = *parent
 	}
 	return false
-}
-
-// BacklogColdGate judges as the store does (wsm.Workspace.BacklogsColdGate).
-func (d *fakeDB) BacklogColdGate(_ context.Context, id ids.WorkspaceID, gateLapsedAt, at time.Time) (bool, error) {
-	d.backlogs = append(d.backlogs, gateLapsedAt)
-	if d.backlogErr != nil {
-		return false, d.backlogErr
-	}
-	ws, ok := d.workspaces[id]
-	if !ok {
-		return false, wsm.ErrNotFound
-	}
-	if !ws.BacklogsColdGate(gateLapsedAt) {
-		return false, nil
-	}
-	stamped, gate := at, gateLapsedAt
-	ws.Backlogged, ws.BackloggedAt, ws.BackloggedGateAt = true, &stamped, &gate
-	d.workspaces[id] = ws
-	return true, nil
 }
 
 func (d *fakeDB) SetPriority(_ context.Context, id ids.WorkspaceID, p *wsm.Priority) error {

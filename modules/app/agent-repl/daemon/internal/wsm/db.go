@@ -169,9 +169,6 @@ type DB interface {
 	// ShowFamily shows a workspace and the members HideFamily hid with it,
 	// and answers the members shown (familyhide.go).
 	ShowFamily(ctx context.Context, root WorkspaceID) ([]WorkspaceID, error)
-	// BacklogColdGate moves a shown workspace whose cold gate stood too long
-	// into the backlog, once per gate, and answers whether it moved it.
-	BacklogColdGate(ctx context.Context, id WorkspaceID, gateLapsedAt, at time.Time) (bool, error)
 	// SetCacheLapse records a backlogged workspace's projected cache lapse, and
 	// answers whether it was recorded: a workspace not backlogged takes none.
 	SetCacheLapse(ctx context.Context, id WorkspaceID, lapse CacheLapse) (bool, error)

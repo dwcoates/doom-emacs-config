@@ -27,7 +27,6 @@ func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 		"agent-repld/internal/workspace",
 		"agent-repld/internal/cachelapse",
 		"agent-repld/internal/standdown",
-		"agent-repld/internal/coldbacklog",
 	}
 
 	// Act
