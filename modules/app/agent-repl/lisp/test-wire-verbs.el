@@ -6416,7 +6416,7 @@ instead diverges from it unseen."
                   #'agent-repl-wire-decode-persistent-wifi-state
                   "{\"joined\":{\"networkName\":\"Home\"},\"on\":{}}")
                  '(:wifi (:arm :joined :value (:network-name "Home"))
-                   :mode (:arm :on :value nil) :lid nil :quiet nil :service-unreachable nil))))
+                   :mode (:arm :on :value nil) :lid nil :quiet nil :service-unreachable nil :ac-hold nil))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-withheld-name-is-nil ()
   "A joined network whose name macOS withholds decodes with no name."
@@ -6424,13 +6424,13 @@ instead diverges from it unseen."
                   #'agent-repl-wire-decode-persistent-wifi-state
                   "{\"joined\":{},\"off\":{}}")
                  '(:wifi (:arm :joined :value (:network-name nil))
-                   :mode (:arm :off :value nil) :lid nil :quiet nil :service-unreachable nil))))
+                   :mode (:arm :off :value nil) :lid nil :quiet nil :service-unreachable nil :ac-hold nil))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-unread-facts-are-nil ()
   "Facts the daemon could not read are unassigned oneofs, never a breach."
   (should (equal (agent-repl-test-wire-verbs--decode-quietly
                   #'agent-repl-wire-decode-persistent-wifi-state "{}")
-                 '(:wifi nil :mode nil :lid nil :quiet nil :service-unreachable nil))))
+                 '(:wifi nil :mode nil :lid nil :quiet nil :service-unreachable nil :ac-hold nil))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-decodes-each-lid-arm ()
   "Each lid arm decodes arm for arm, the unwatched one with its detail."
@@ -6462,7 +6462,7 @@ instead diverges from it unseen."
                   #'agent-repl-wire-decode-persistent-wifi-state
                   "{\"serviceUnreachable\":{\"detail\":\"has not answered\"}}")
                  '(:wifi nil :mode nil :lid nil :quiet nil
-                   :service-unreachable (:detail "has not answered")))))
+                   :service-unreachable (:detail "has not answered") :ac-hold nil))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-reachable-service-is-nil ()
   "A standing read from the service carries no unreachable arm."
@@ -6477,6 +6477,37 @@ instead diverges from it unseen."
                   #'agent-repl-wire-decode-persistent-wifi-state
                   "{\"serviceUnreachable\":{\"detail\":\"x\",\"since\":1}}")
                  '("PersistentWifiState.serviceUnreachable" "since" "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-decodes-an-ac-hold-over-a-stored-on ()
+  "An AC hold over a stored choice of on decodes the stored choice as t."
+  (should (equal (plist-get (agent-repl-test-wire-verbs--decode-quietly
+                            #'agent-repl-wire-decode-persistent-wifi-state
+                            "{\"on\":{},\"acHold\":{\"storedOn\":true}}")
+                           :ac-hold)
+                 '(:stored-on t))))
+
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-decodes-an-ac-hold-over-a-stored-off ()
+  "An empty AC hold is a stored choice of off: protojson omits a false bool."
+  (should (equal (plist-get (agent-repl-test-wire-verbs--decode-quietly
+                            #'agent-repl-wire-decode-persistent-wifi-state
+                            "{\"on\":{},\"acHold\":{}}")
+                           :ac-hold)
+                 '(:stored-on nil))))
+
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-without-an-ac-hold-is-nil ()
+  "A standing on battery carries no AC hold."
+  (let ((state (agent-repl-test-wire-verbs--decode-quietly
+                #'agent-repl-wire-decode-persistent-wifi-state
+                "{\"joined\":{},\"on\":{},\"lidOpen\":{}}")))
+    (should (plist-member state :ac-hold))
+    (should (null (plist-get state :ac-hold)))))
+
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-ac-hold-unknown-field-refused ()
+  "An AC hold carrying a field the codec does not hold is a breach."
+  (should (equal (agent-repl-test-wire-verbs--decode-breach
+                  #'agent-repl-wire-decode-persistent-wifi-state
+                  "{\"acHold\":{\"storedOn\":true,\"since\":1}}")
+                 '("PersistentWifiState.acHold" "since" "unknown field"))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-quiet-without-a-display-refused ()
   "A quiet state that names no display arm is a breach."
@@ -6499,6 +6530,16 @@ instead diverges from it unseen."
                  (sort (append '("joined" "notJoined" "on" "off")
                                (mapcar (lambda (arm) (symbol-name (car arm)))
                                        agent-repl-wire-persistent-wifi-lid-arms))
+                       #'string<))))
+
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-fields-pinned ()
+  "The codec's field list is exactly PersistentWifiState's fields in the binding.
+A field the proto gains without the codec learning it fails here, oneof arm
+or optional message alike."
+  (should (equal (sort (agent-repl-test--generated-message-fields
+                        "agentrepl/v1/persistent_wifi.pb.go" "PersistentWifiState")
+                       #'string<)
+                 (sort (mapcar #'symbol-name agent-repl-wire-persistent-wifi-state-fields)
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-state-unknown-field-refused ()
@@ -6532,7 +6573,7 @@ instead diverges from it unseen."
                           "\"display\":{\"slept\":{}}}}"))
                  '(:arm :success
                    :value (:state (:wifi (:arm :joined :value (:network-name nil))
-                                   :mode (:arm :on :value nil) :lid nil :quiet nil :service-unreachable nil)
+                                   :mode (:arm :on :value nil) :lid nil :quiet nil :service-unreachable nil :ac-hold nil)
                            :hotspot (:arm :failed :value (:network-name "Phone" :detail "not visible"))
                            :energy-mode (:arm :failed :value (:detail "refused"))
                            :display (:arm :slept :value nil))))))
@@ -6547,7 +6588,7 @@ instead diverges from it unseen."
                                                 "\"display\":{\"woke\":{}}}}"))
                                        :value)
                             :state)
-                 '(:wifi nil :mode nil :lid nil :quiet nil :service-unreachable nil))))
+                 '(:wifi nil :mode nil :lid nil :quiet nil :service-unreachable nil :ac-hold nil))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-energy-mode-decodes-each-arm ()
   "Each energy mode outcome arm decodes arm for arm, the restored one with its mode."
@@ -6664,6 +6705,14 @@ instead diverges from it unseen."
                     "M" (agent-repl-test-wire-verbs--parse "{\"a\":0.5}")
                     '((a :a :double) (b :b :double)))
                    '(:a 0.5 :b 0.0)))))
+
+(ert-deftest agent-repl-test-wire-verbs-decode-scalar-fields-reads-a-bool ()
+  "A :bool field decodes as t, absent (protojson's false) as nil."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-verbs--decode-scalar-fields
+                    "M" (agent-repl-test-wire-verbs--parse "{\"a\":true}")
+                    '((a :a :bool) (b :b :bool)))
+                   '(:a t :b nil)))))
 
 (ert-deftest agent-repl-test-wire-verbs-decode-scalar-fields-refuses-an-unknown-type ()
   "A field type the decoder does not know fails hard."

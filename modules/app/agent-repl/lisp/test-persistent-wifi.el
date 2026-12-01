@@ -16,13 +16,20 @@
 
 (defconst agent-repl-test-pwifi--unreachable
   '(:wifi nil :mode nil :lid nil :quiet nil
-    :service-unreachable (:detail "the persistent-wifi service has not answered since this daemon started"))
+    :service-unreachable (:detail "the persistent-wifi service has not answered since this daemon started")
+    :ac-hold nil)
   "A decoded standing of an unreachable persistent-wifi service.")
 
 (defun agent-repl-test-pwifi--state (wifi mode &optional name)
   "A decoded standing: WIFI and MODE arm keywords (nil = unread), joined NAME."
   (list :wifi (and wifi (list :arm wifi :value (and (eq wifi :joined) (list :network-name name))))
         :mode (and mode (list :arm mode :value nil))))
+
+(defun agent-repl-test-pwifi--held-state (wifi stored-on)
+  "A decoded standing of the mode AC power holds on over WIFI.
+STORED-ON is the user's stored choice the hold carries."
+  (append (agent-repl-test-pwifi--state wifi :on)
+          (list :ac-hold (list :stored-on stored-on))))
 
 (defmacro agent-repl-test-pwifi--capturing (&rest body)
   "Run BODY with a fresh standing, capturing echoes and log records.
@@ -74,6 +81,17 @@ written inside BODY after the act."
       (should (equal (agent-repl-persistent-wifi-describe state)
                      (concat "persistent wifi on: the lid can close · no Wi-Fi · "
                              (nthcdr 2 case)))))))
+
+(ert-deftest agent-repl-test-pwifi-describe-names-the-ac-hold ()
+  "A mode AC power holds on names the hold and the stored choice; no hold, no words."
+  (dolist (case `((,(agent-repl-test-pwifi--held-state :not-joined t)
+                   . "persistent wifi on: the lid can close (held on by AC power; stored on) · no Wi-Fi")
+                  (,(agent-repl-test-pwifi--held-state :not-joined nil)
+                   . ,(concat "persistent wifi on: the lid can close (held on by AC power; "
+                              "stored off, so battery turns it off) · no Wi-Fi"))
+                  (,(append (agent-repl-test-pwifi--state :not-joined :off) '(:ac-hold nil))
+                   . "persistent wifi off: closing the lid sleeps · no Wi-Fi")))
+    (should (equal (agent-repl-persistent-wifi-describe (car case)) (cdr case)))))
 
 (ert-deftest agent-repl-test-pwifi-describe-names-an-unreachable-service-alone ()
   "A standing of an unreachable service reads as that one line."

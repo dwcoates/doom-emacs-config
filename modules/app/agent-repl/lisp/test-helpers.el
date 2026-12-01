@@ -1044,6 +1044,34 @@ tag inside the struct body rather than to the next line."
       (setq start (match-end 0)))
     (delete-dups names)))
 
+(defun agent-repl-test--generated-message-fields (relative message)
+  "Return the protojson names of MESSAGE's fields in generated Go RELATIVE.
+A pin built on this fails when the proto gains a field its codec does not
+know, oneof arm or not.  Two kinds of field make up the set:
+- the tagged fields inside `type MESSAGE struct { ... }': each carries a
+  `protobuf:\"...,name=X[,json=Y]...\"' tag, and the protojson name is Y
+  when present, else X.  A proto3 `optional' field is tagged `oneof' too,
+  but it sits here in the struct, with no MESSAGE_Arm wrapper;
+- the oneof arms, from `agent-repl-test--generated-oneof-arms': a oneof is
+  an untagged interface field in the struct (`Wifi isMESSAGE_Wifi'), whose
+  arms carry their tags in their own wrapper structs.
+Signals when MESSAGE's struct is absent from RELATIVE, since an empty set
+would make every pin built on it pass vacuously."
+  (let* ((text (agent-repl-test--generated-go-text relative))
+         (head (concat "^type " (regexp-quote message) " struct {\n"))
+         (start (or (string-match head text)
+                    (error "agent-repl test: no struct %s in %s" message relative)))
+         (end (or (string-match "^}" text (match-end 0))
+                  (error "agent-repl test: struct %s in %s does not close" message relative)))
+         (body (substring text start end))
+         (re "protobuf:\"[^\"]*?,name=\\([a-z0-9_]+\\)\\(?:,json=\\([A-Za-z0-9]+\\)\\)?")
+         (pos 0)
+         names)
+    (while (string-match re body pos)
+      (push (or (match-string 2 body) (match-string 1 body)) names)
+      (setq pos (match-end 0)))
+    (delete-dups (append names (agent-repl-test--generated-oneof-arms relative message)))))
+
 (defun agent-repl-test--generated-enum-names (relative prefix)
   "Return every PREFIX-prefixed enum value name spelled in generated file RELATIVE."
   (let ((text (agent-repl-test--generated-go-text relative))
