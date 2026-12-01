@@ -76,6 +76,28 @@ else
   fail "a build of changed sources compiles anew rather than reusing the installed app" "$out"
 fi
 
+# THE WHOLE APP COMPILES AS THE DEPLOY BUILDS IT (build.sh --compile-only, the
+# build's own compile_app): main.swift is the app's entry and has no unit
+# tests, so only this compile covers it (2026-12-01: a closure there without
+# explicit self passed every per-source compile above and failed the deploy).
+if out="$(bash "$HELPER_DIR/build.sh" --compile-only "$TMP/agent-repl-wifi" 2>&1)" && [ -x "$TMP/agent-repl-wifi" ]; then
+  pass "the helper's app compiles from every source as the deploy builds it"
+else
+  fail "the helper's app compiles from every source as the deploy builds it" "$out"
+fi
+# --compile-only runs the compiler alone: the stubs record swiftc and fail
+# codesign, so signing in this mode fails the case.
+rm -rf "$TMP/stubs"; mkdir -p "$TMP/stubs"
+printf '#!/bin/sh\necho "swiftc ran" >&2\nexit 0\n' >"$TMP/stubs/swiftc"
+printf '#!/bin/sh\necho "codesign ran" >&2\nexit 1\n' >"$TMP/stubs/codesign"
+chmod +x "$TMP/stubs/swiftc" "$TMP/stubs/codesign"
+if out="$(PATH="$TMP/stubs:$PATH" bash "$HELPER_DIR/build.sh" --compile-only "$TMP/compile-only-bin" 2>&1)" \
+  && [[ $out == *"swiftc ran"* ]] && [[ $out != *"codesign ran"* ]]; then
+  pass "a compile-only build runs the compiler and signs nothing"
+else
+  fail "a compile-only build runs the compiler and signs nothing" "$out"
+fi
+
 run_tests standing CoreLocation
 run_tests seats Foundation
 run_tests args Foundation

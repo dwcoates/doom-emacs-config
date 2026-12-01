@@ -21,6 +21,21 @@ if [ "${1:-}" = --source-hash ]; then
   source_hash "$here"
   exit 0
 fi
+# compile_app BINARY: every helper source compiled into BINARY, with the flags
+# the app ships with. THE ONE COMPILE of the helper: the build below and the
+# harness's whole-app case (bin/test-wifi-helper.sh, --compile-only) both run
+# it, so a source only the app's entry compiles (main.swift) can no longer pass
+# the per-source unit compiles and fail at deploy (2026-12-01: a closure in
+# main.swift without explicit self failed the deploy's wifi step).
+compile_app() {
+  swiftc -O -swift-version 5 -o "$1" "$here/main.swift" "$here/args.swift" "$here/standing.swift" "$here/seats.swift" \
+    "$here/hotspot.swift" "$here/sharing.swift" -framework CoreWLAN -framework CoreLocation
+}
+# --compile-only BINARY: compile_app alone; nothing is bundled or signed.
+if [ "${1:-}" = --compile-only ]; then
+  compile_app "${2:?wifi-helper/build.sh: --compile-only needs the binary to write}"
+  exit 0
+fi
 out="${1:-$HOME/.cache/agent-repl/AgentReplWifi.app}"
 # --reuse APP: an app already built from these same sources (the deploy hands
 # the installed one) is copied to OUT as it stands, signature and all. A build
@@ -46,8 +61,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/AgentReplWifi.app/Contents/MacOS"
 cp "$here/Info.plist" "$work/AgentReplWifi.app/Contents/Info.plist"
-swiftc -O -swift-version 5 -o "$work/AgentReplWifi.app/Contents/MacOS/agent-repl-wifi" "$here/main.swift" "$here/args.swift" "$here/standing.swift" "$here/seats.swift" \
-  "$here/hotspot.swift" "$here/sharing.swift" -framework CoreWLAN -framework CoreLocation
+compile_app "$work/AgentReplWifi.app/Contents/MacOS/agent-repl-wifi"
 mkdir -p "$work/AgentReplWifi.app/Contents/Resources"
 source_hash "$here" >"$work/AgentReplWifi.app/Contents/Resources/source-sha256"
 # SIGNED WITH THE ONE LOCAL IDENTITY, never ad hoc: macOS keys an ad hoc
