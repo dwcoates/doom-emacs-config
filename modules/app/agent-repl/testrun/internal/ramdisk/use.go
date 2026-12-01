@@ -19,6 +19,11 @@ func MountUsed(mount string) (uint64, error) {
 	return (st.Blocks - st.Bfree) * uint64(st.Bsize), nil
 }
 
+// FullPercent is how much of its size a RAM disk's use must reach to count as
+// exhausted: the filesystem's own reserve and the writes in flight leave a
+// disk that reports itself full a little short of its whole size.
+const FullPercent = 98
+
 // use is the record of a RAM disk's space in use over its run: the most it
 // held at once, which is what the disk must be sized to (DefaultSizeMiB).
 type use struct {
@@ -27,6 +32,9 @@ type use struct {
 	samples  int
 	failures int
 	firstErr error
+	// exhausted is set once the disk's use reached FullPercent of its size
+	// and the one ERROR record naming it was written.
+	exhausted bool
 	// published is the peak, in MiB, the disk's seat last published
 	// (seats.Seat.Publish), so the next run's admission counts only what
 	// the disk can still take; publishFailures counts the publishes that
@@ -74,6 +82,19 @@ func (v *Volume) sampleUse() {
 	v.use.samples++
 	v.use.peak = max(v.use.peak, used)
 	v.publishPeak()
+	v.noteExhausted(used)
+}
+
+// noteExhausted writes, once per run, the ERROR record that names a RAM disk
+// that filled: every unit then fails with "no space left on device", so this
+// one record, with the disk's size and peak, is the cause to read instead of
+// those failures. Called with v.use.mu held.
+func (v *Volume) noteExhausted(used uint64) {
+	if v.use.exhausted || used>>20 < uint64(v.SizeMiB)*FullPercent/100 {
+		return
+	}
+	v.use.exhausted = true
+	v.m.Log.Errorf("RAM disk exhausted: %s at %s is full, %d MiB in use of its %d MiB, so writes fail with \"no space left on device\" and the suite failures that follow are this disk's, not the code's; DefaultSizeMiB or %s must be raised", v.Device, v.Mount, used>>20, v.SizeMiB, EnvSizeMiB)
 }
 
 // publishPeak states the disk's peak use in its memory seat when it grew by a

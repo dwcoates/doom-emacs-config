@@ -76,11 +76,17 @@ const EnvSizeMiB = "AGENT_REPL_TEST_RAMDISK_MIB"
 // DefaultSizeMiB is the volume's size. A RAM disk's memory is taken as blocks
 // are first written and is never handed back before the detach, so the size
 // is also the most memory a run can hold, and since APFS writes changed data
-// to fresh blocks a busy disk tends toward its whole size. It is sized from
-// measurement: a full run's peak use was 2511 MiB (2026-10-23, the run's own
-// "RAM disk use" line, use.go), and 4 GiB is that with headroom a run
-// growing its footprint has before it fills the disk.
-const DefaultSizeMiB = 4096
+// to fresh blocks a busy disk tends toward its whole size. It is sized to
+// the repository's bounds rule, two to three times the measured healthy worst
+// case: a full run's peak use was 3863 MiB (2026-12-01, the merge gate's own
+// "RAM disk use" line, use.go, in the resource-manager-service merge), the
+// worst of the night's full runs (3019 to 3863 MiB), and 8 GiB is 2.1 times
+// it. At 4 GiB (sized from a 2511 MiB peak measured 2026-10-23) that run
+// filled the disk and failed every suite with "no space left on device".
+// Memory is wired only as blocks are written, and a seat counts an
+// unfilled disk as what it can still take (seats.go), so the larger size
+// holds no more memory than the runs use.
+const DefaultSizeMiB = 8192
 
 // UnitIOTier is the disk I/O tier every unit of a RAM-disk run runs at.
 //
