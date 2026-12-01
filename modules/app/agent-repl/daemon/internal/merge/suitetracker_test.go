@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	frontendv1 "agentrepl/proto/frontend/v1"
+
 	"agentrepl/testrun/seatwait"
 )
 
@@ -46,7 +48,7 @@ func TestTheSuiteTrackerFollowsEachLine(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			tr := newSuiteTracker(func() int64 { return 7 })
+			tr := newSuiteTracker(func() int64 { return 7 }, nil)
 			for _, line := range tt.before {
 				if _, err := tr.take(line); err != nil {
 					t.Fatal(err)
@@ -68,7 +70,7 @@ func TestTheSuiteTrackerFollowsEachLine(t *testing.T) {
 func TestTheSuiteTrackerKeepsASeatWaitsStartAndClearsItOnTheSeat(t *testing.T) {
 	// Arrange
 	now := int64(7)
-	tr := newSuiteTracker(func() int64 { return now })
+	tr := newSuiteTracker(func() int64 { return now }, nil)
 
 	// Act
 	_, _ = tr.take(seatWaitLine())
@@ -95,7 +97,7 @@ func TestTheSuiteTrackerNamesALineItCannotRead(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			tr := newSuiteTracker(func() int64 { return 7 })
+			tr := newSuiteTracker(func() int64 { return 7 }, nil)
 
 			// Act
 			got, err := tr.take(tt.line)
@@ -110,7 +112,7 @@ func TestTheSuiteTrackerNamesALineItCannotRead(t *testing.T) {
 
 func TestResettingTheSuiteTrackerForgetsEverySuiteAndWait(t *testing.T) {
 	// Arrange
-	tr := newSuiteTracker(func() int64 { return 7 })
+	tr := newSuiteTracker(func() int64 { return 7 }, nil)
 	for _, line := range []string{"[agent-repl-tests] daemon: starting", seatWaitLine()} {
 		if _, err := tr.take(line); err != nil {
 			t.Fatal(err)
@@ -123,5 +125,98 @@ func TestResettingTheSuiteTrackerForgetsEverySuiteAndWait(t *testing.T) {
 	// Assert
 	if view := tr.view(nil); len(view.GetSuites()) != 0 || view.GetSeatWait() != nil {
 		t.Fatalf("view = %v; want nothing left", view)
+	}
+}
+
+// suiteStanding names a tracked row's state, for comparing a whole view.
+func suiteStanding(suite *frontendv1.FeedMergeTestSuite) string {
+	switch {
+	case suite.GetWaiting() != nil:
+		return suite.GetName() + "=waiting"
+	case suite.GetRunning() != nil:
+		return suite.GetName() + "=running"
+	case suite.GetPassed() != nil:
+		return suite.GetName() + "=passed"
+	case suite.GetFailed() != nil:
+		return suite.GetName() + "=failed"
+	case suite.GetReused() != nil:
+		return suite.GetName() + "=reused"
+	}
+	return suite.GetName() + "=unset"
+}
+
+// THE TRACKER LISTS EVERY ANTICIPATED SUITE FROM ITS START, each waiting
+// until the runner starts it, in the anticipated order; a suite the runner
+// starts that was not anticipated follows them.
+func TestTheSuiteTrackerListsEveryAnticipatedSuiteWaitingUntilItStarts(t *testing.T) {
+	tests := []struct {
+		name  string
+		lines []string
+		want  []string
+	}{
+		{name: "before any line every anticipated suite waits",
+			want: []string{"daemon=waiting", "webapp=waiting", "e2e=waiting"}},
+		{name: "a suite starting moves its own row in place",
+			lines: []string{"[agent-repl-tests] webapp: starting"},
+			want:  []string{"daemon=waiting", "webapp=running", "e2e=waiting"}},
+		{name: "a seat wait leaves every anticipated suite waiting",
+			lines: []string{seatWaitLine()},
+			want:  []string{"daemon=waiting", "webapp=waiting", "e2e=waiting"}},
+		{name: "a reused suite settles from waiting",
+			lines: []string{reusedLine},
+			want:  []string{"daemon=reused", "webapp=waiting", "e2e=waiting"}},
+		{name: "an unanticipated suite follows the anticipated ones",
+			lines: []string{"[agent-repl-tests] shellcheck: starting"},
+			want:  []string{"daemon=waiting", "webapp=waiting", "e2e=waiting", "shellcheck=running"}},
+		{name: "a waiting suite's planned total moves nothing",
+			lines: []string{"[agent-repl-tests] daemon: 3 units planned"},
+			want:  []string{"daemon=waiting", "webapp=waiting", "e2e=waiting"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			tr := newSuiteTracker(func() int64 { return 7 }, []string{"daemon", "webapp", "e2e"})
+
+			// Act
+			for _, line := range tt.lines {
+				if _, err := tr.take(line); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Assert
+			var got []string
+			for _, suite := range tr.view(nil).GetSuites() {
+				got = append(got, suiteStanding(suite))
+				if suite.GetWaiting() != nil && (suite.GetCounts() != nil || len(suite.GetOutput()) != 0) {
+					t.Fatalf("waiting suite %v carries counts or output", suite)
+				}
+			}
+			if !equal(got, tt.want) {
+				t.Fatalf("suites = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestResettingTheSuiteTrackerListsEveryAnticipatedSuiteWaitingAgain(t *testing.T) {
+	// Arrange
+	tr := newSuiteTracker(func() int64 { return 7 }, []string{"daemon", "webapp"})
+	for _, line := range []string{"[agent-repl-tests] daemon: starting", "[agent-repl-tests] daemon: passed in 2s"} {
+		if _, err := tr.take(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Act
+	tr.reset()
+
+	// Assert
+	var got []string
+	for _, suite := range tr.view(nil).GetSuites() {
+		got = append(got, suiteStanding(suite))
+	}
+	if want := []string{"daemon=waiting", "webapp=waiting"}; !equal(got, want) {
+		t.Fatalf("suites = %v, want %v", got, want)
 	}
 }

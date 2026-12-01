@@ -29,7 +29,7 @@ func (h *harness) streamingGate(suites ...string) {
 	h.runner.runs = append(h.runner.runs, scriptedRun{Output: out, Code: 0})
 }
 
-func TestTheTestsTabFollowsEachSuiteFromRunningToPassed(t *testing.T) {
+func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	landing(h, 1)
@@ -47,17 +47,14 @@ func TestTheTestsTabFollowsEachSuiteFromRunningToPassed(t *testing.T) {
 			if suite.GetName() != "daemon" {
 				continue
 			}
-			name := "running"
-			if suite.GetPassed() != nil {
-				name = "passed"
-			}
+			name := suiteStanding(suite)
 			if len(states) == 0 || states[len(states)-1] != name {
 				states = append(states, name)
 			}
 		}
 	}
 	h.feed.mu.Unlock()
-	if want := []string{"running", "passed"}; !equal(states, want) {
+	if want := []string{"daemon=waiting", "daemon=running", "daemon=passed"}; !equal(states, want) {
 		t.Fatalf("tab suite states = %v, want %v", states, want)
 	}
 }
@@ -659,7 +656,7 @@ func TestTheTestsTabDrawsTheRunnersSeatWaitUntilItTakesASeat(t *testing.T) {
 func TestAnUnreadableSeatWaitLineIsRecordedAtError(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	g := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS)}
+	g := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS, nil)}
 	line := "[agent-repl-tests] " + seatwait.Marker + "waiting, reason=gremlins (x); holders=[]; available=1MiB wired=0MiB ceiling=1MiB floor=1MiB rank=0"
 
 	// Act

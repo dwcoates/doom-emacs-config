@@ -268,7 +268,8 @@ mechanics (`integration/shareddaemon_test.go`).
   and the arrangement lists them all), `groupDesktopBanner` (a banner
   turns on the one editor's focus, and a focus gain claims the newest held
   banner of any workspace), `groupLoginTerminal` (one login terminal per
-  account root), `groupDefaultModel` (the one login's default model) and
+  account root), `groupSignInRequest` (a turn ending on a failure a sign-in
+  cures asks every strip of the one login to sign in), `groupDefaultModel` (the one login's default model) and
   `groupEditorSession` (a new editor begins agent-repl's one session) and
   `groupDerived` (a case creating a child or a fork, whose notice reaches its
   source after the case: `newDerivingDaemon`, `newDerivingOpened`). A new

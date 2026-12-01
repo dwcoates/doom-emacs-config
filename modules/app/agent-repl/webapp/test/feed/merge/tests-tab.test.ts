@@ -41,7 +41,7 @@ const REUSED_SOURCE = "passed 2026-10-14 23:37 on master 0123456789";
  */
 function suite(
   name: string,
-  state: "running" | "passed" | "failed" | "reused",
+  state: "running" | "waiting" | "passed" | "failed" | "reused",
   output: readonly { text: string; paintClass: string }[] = [],
 ): FeedMergeTestSuite {
   return create(FeedMergeTestSuiteSchema, {
@@ -89,6 +89,30 @@ describe("drawFeedMergeTestSuite: the running dot says what the tests said so fa
   it("refuses a running suite whose so-far oneof is unset", () => {
     const bare = create(FeedMergeTestSuiteSchema, { name: "unit", state: { case: "running", value: {} } });
     expect(() => drawFeedMergeTestSuite(bare)).toThrow(MalformedView);
+  });
+});
+
+describe("drawFeedMergeTestSuite: a waiting suite is grey and still", () => {
+  it("draws its dot waiting, never the live yellow", () => {
+    const glyph = drawFeedMergeTestSuite(suite("unit", "waiting")).querySelector(".merge-suite-glyph");
+    expect(glyph?.classList.contains("is-waiting")).toBe(true);
+    expect(glyph?.classList.contains("is-live")).toBe(false);
+  });
+
+  it("repaints the dot live in place once the suite starts", () => {
+    const el = drawTestSuites([suite("unit", "waiting")]);
+    const before = el.querySelector(".merge-suite-glyph");
+    updateTestSuites(el, [suite("unit", "running")]);
+    const after = el.querySelector(".merge-suite-glyph");
+    expect(after).toBe(before);
+    expect(after?.classList.contains("is-live")).toBe(true);
+    expect(after?.classList.contains("is-waiting")).toBe(false);
+  });
+
+  it("drops the running so-far stamp", () => {
+    const el = drawTestSuites([runningSuite("failing")]);
+    updateTestSuites(el, [create(FeedMergeTestSuiteSchema, { name: "unit", state: { case: "waiting", value: {} } })]);
+    expect(el.querySelector(".merge-suite")?.hasAttribute("data-so-far")).toBe(false);
   });
 });
 
@@ -151,6 +175,7 @@ describe("drawTestSuites: one block per suite, in list order", () => {
 describe("drawFeedMergeTestSuite: every state arm", () => {
   it.each([
     ["running", "●"],
+    ["waiting", "●"],
     ["passed", "✓"],
     ["failed", "✗"],
     ["reused", "✓"],
@@ -166,6 +191,7 @@ describe("drawFeedMergeTestSuite: every state arm", () => {
       "passed",
       "reused",
       "running",
+      "waiting",
     ]);
   });
 
@@ -406,6 +432,11 @@ describe("suitesInListOrder: the failed lead, the passed trail", () => {
   it("lists the failed, then the running, then the passed", () => {
     const listed = suitesInListOrder([suite("p", "passed"), suite("r", "running"), suite("f", "failed")]);
     expect(namesOf(listed)).toEqual(["f", "r", "p"]);
+  });
+
+  it("lists a waiting suite after the running and before the passed", () => {
+    const listed = suitesInListOrder([suite("p", "passed"), suite("w", "waiting"), suite("r", "running")]);
+    expect(namesOf(listed)).toEqual(["r", "w", "p"]);
   });
 
   it("keeps served order within a group", () => {

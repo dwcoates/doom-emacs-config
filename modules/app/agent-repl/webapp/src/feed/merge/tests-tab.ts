@@ -13,8 +13,13 @@
  * given inside the block rather than growing the bubble without bound.
  *
  * FAILED SUITES LEAD THE LIST (owner request, 2026-10-14): the failed first,
- * then the still running, then the passed, then the reused, each group in
- * served order (`suitesInListOrder`).
+ * then the still running, then the waiting, then the passed, then the reused,
+ * each group in served order (`suitesInListOrder`).
+ *
+ * EVERY SUITE THE RUN WILL RUN IS LISTED FROM ITS START (owner request,
+ * 2026-11-30): a suite the runner has not admitted yet, its units held back
+ * by the host's CPU governor or the run's seat, is served waiting and draws a
+ * grey, still dot, apart from the breathing yellow of a suite that started.
  *
  * A REUSED SUITE DID NOT RUN IN THIS GATE: the runner found an earlier run
  * that passed its exact inputs. It draws the settled green ✓ and names that
@@ -64,6 +69,7 @@ const PATH = "FeedMergeTestSuite";
 /** The glyph a suite reports its own state with. */
 const SUITE_GLYPHS = {
   running: "●",
+  waiting: "●",
   passed: "✓",
   failed: "✗",
   reused: "✓",
@@ -189,13 +195,14 @@ export function drawFeedMergeTestLog(u: FeedMergeTestLog, ctx: AppContext, path:
 const SUITE_LIST_RANK = {
   failed: 0,
   running: 1,
-  passed: 2,
-  reused: 3,
+  waiting: 2,
+  passed: 3,
+  reused: 4,
 } as const satisfies Record<keyof typeof SUITE_GLYPHS, number>;
 
 /**
  * SUITES as a run lists them: the failed, then the still running, then the
- * passed, each group in served order.
+ * waiting, then the passed, then the reused, each group in served order.
  */
 export function suitesInListOrder(suites: readonly FeedMergeTestSuite[]): FeedMergeTestSuite[] {
   const rank = (suite: FeedMergeTestSuite): number => {
@@ -203,6 +210,7 @@ export function suitesInListOrder(suites: readonly FeedMergeTestSuite[]): FeedMe
     switch (state.case) {
       case "failed":
       case "running":
+      case "waiting":
       case "passed":
       case "reused":
         return SUITE_LIST_RANK[state.case];
@@ -313,6 +321,12 @@ function paintSuite(el: HTMLElement, suite: FeedMergeTestSuite): void {
       setAttribute(el, "data-so-far", soFar.case);
       break;
     }
+    case "waiting":
+      // NOT YET ADMITTED: grey and still, never the yellow of a suite whose
+      // units hold their cores.
+      repaintMark(glyph, "merge-suite-glyph is-waiting", SUITE_GLYPHS.waiting);
+      el.removeAttribute("data-so-far");
+      break;
     case "passed":
       repaintMark(glyph, "merge-suite-glyph is-succeeded", SUITE_GLYPHS.passed);
       el.removeAttribute("data-so-far");

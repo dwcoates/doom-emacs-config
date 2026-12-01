@@ -2,6 +2,7 @@ package merge
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -71,6 +72,12 @@ func TestParseSuiteStatesReadsTheScriptsOwnLines(t *testing.T) {
 			suite: "daemon",
 			want:  suiteStateReused,
 		},
+		{
+			name:  "a starting line",
+			line:  "[agent-repl-tests] daemon: starting",
+			suite: "daemon",
+			want:  suiteStateRunning,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -81,8 +88,8 @@ func TestParseSuiteStatesReadsTheScriptsOwnLines(t *testing.T) {
 			states := parseSuiteStates(output)
 
 			// Assert.
-			if states[tc.suite] != tc.want {
-				t.Fatalf("%q parsed to %v, want %v", tc.line, states[tc.suite], tc.want)
+			if got, seen := states[tc.suite]; !seen || got != tc.want {
+				t.Fatalf("%q parsed to %v (seen %v), want %v", tc.line, got, seen, tc.want)
 			}
 		})
 	}
@@ -111,31 +118,47 @@ func TestParseSuiteStatesLetsALaterLineWin(t *testing.T) {
 	}
 }
 
-// TestUnsettledSuiteStaysRunning covers a selected suite the output never
-// settled: the script was killed or never reached it, and neither is a pass.
-func TestUnsettledSuiteStaysRunning(t *testing.T) {
-	// Arrange: a gate whose output settles only one of two selected suites.
-	h := newHarness(t)
-	rows, err := h.o.paintSuites([]string{"daemon", "webapp"},
-		"[agent-repl-tests] daemon: passed in 3s\n")
-	if err != nil {
-		t.Fatalf("painting: %v", err)
+// TestAnUnsettledSuiteKeepsItsStandingAtTheRunsEnd covers a selected suite
+// the output never settled: one the script was killed under stays running,
+// and one the runner never started stays waiting. Neither is a pass.
+func TestAnUnsettledSuiteKeepsItsStandingAtTheRunsEnd(t *testing.T) {
+	tests := []struct {
+		name   string
+		output string
+		want   any
+	}{
+		{name: "a suite started and never settled stays running",
+			output: "[agent-repl-tests] webapp: starting\n[agent-repl-tests] daemon: passed in 3s\n",
+			want:   &frontendv1.FeedMergeTestSuite_Running{}},
+		{name: "a suite never started stays waiting",
+			output: "[agent-repl-tests] daemon: passed in 3s\n",
+			want:   &frontendv1.FeedMergeTestSuite_Waiting{}},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a gate whose output settles only one of two selected suites.
+			h := newHarness(t)
 
-	// Act.
-	var webapp *frontendv1.FeedMergeTestSuite
-	for _, row := range rows {
-		if row.GetName() == "webapp" {
-			webapp = row
-		}
-	}
+			// Act.
+			rows, err := h.o.paintSuites([]string{"daemon", "webapp"}, tt.output)
 
-	// Assert.
-	if webapp == nil {
-		t.Fatal("the unsettled suite drew no row")
-	}
-	if _, running := webapp.GetState().(*frontendv1.FeedMergeTestSuite_Running); !running {
-		t.Fatalf("the unsettled suite is %T, want running", webapp.GetState())
+			// Assert.
+			if err != nil {
+				t.Fatalf("painting: %v", err)
+			}
+			var webapp *frontendv1.FeedMergeTestSuite
+			for _, row := range rows {
+				if row.GetName() == "webapp" {
+					webapp = row
+				}
+			}
+			if webapp == nil {
+				t.Fatal("the unsettled suite drew no row")
+			}
+			if fmt.Sprintf("%T", webapp.GetState()) != fmt.Sprintf("%T", tt.want) {
+				t.Fatalf("the unsettled suite is %T, want %T", webapp.GetState(), tt.want)
+			}
+		})
 	}
 }
 
@@ -319,8 +342,8 @@ func TestARunningSuiteSaysWhatItsTestsHaveSaidSoFar(t *testing.T) {
 		want   string
 	}{
 		{name: "nothing reported", output: "[agent-repl-tests] webapp: starting\n", want: "unreported"},
-		{name: "planned, nothing reported", output: "[agent-repl-tests] webapp: 3 units planned\n", want: "unreported"},
-		{name: "every verdict a pass", output: "[agent-repl-tests] webapp: 3 units planned\n[agent-repl-tests] unit webapp#00 [webapp] ok, 1.000s wall, 1.000s cpu\n", want: "passing"},
+		{name: "planned, nothing reported", output: "[agent-repl-tests] webapp: starting\n[agent-repl-tests] webapp: 3 units planned\n", want: "unreported"},
+		{name: "every verdict a pass", output: "[agent-repl-tests] webapp: starting\n[agent-repl-tests] webapp: 3 units planned\n[agent-repl-tests] unit webapp#00 [webapp] ok, 1.000s wall, 1.000s cpu\n", want: "passing"},
 		{name: "a failure among them", output: countsOutput, want: "failing"},
 	}
 	for _, tc := range tests {
@@ -419,7 +442,7 @@ func TestAPlannedTotalThatDoesNotReadFailsThePaint(t *testing.T) {
 func TestALiveLineThatDoesNotCountIsRecordedAtWarn(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	g := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS)}
+	g := &gateRun{r: &run{o: h.o, ws: theWorkspace}, tracker: newSuiteTracker(h.o.nowMS, nil)}
 
 	// Act
 	g.edge(strings.TrimSuffix(unreadableTotal, "\n"))

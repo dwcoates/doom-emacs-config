@@ -12,7 +12,8 @@ import (
 )
 
 // suiteTracker follows one test run's lines into the tests view the client
-// draws (frontend.v1.FeedMergeTestsRunOutput): each suite's standing and
+// draws (frontend.v1.FeedMergeTestsRunOutput): every suite the run is
+// anticipated to run, listed waiting from its start, then each suite's standing and
 // counts, the earlier runs its reused suites name, and the runner's wait for
 // a RAM disk seat. THE ONE READER OF A RUN'S LINES for every gate that draws
 // its tests: a queue merge's (gateRun, its bubble's tests tab) and a deploy
@@ -21,11 +22,16 @@ import (
 type suiteTracker struct {
 	// nowMS stamps the start of a seat wait.
 	nowMS func() int64
+	// anticipated are the suites the run is expected to run, in the gate's
+	// selection order: each stands as a waiting row until the runner starts it.
+	anticipated []string
 
 	mu sync.Mutex
-	// suites are the view's rows, in the order the suites started.
+	// suites are the view's rows: the anticipated suites in their order, then
+	// any other suite in the order it started.
 	suites []*frontendv1.FeedMergeTestSuite
-	// states are each started suite's standing, by name.
+	// states are each started suite's standing, by name; an anticipated suite
+	// not yet started has none.
 	states map[string]suiteState
 	// sources are the earlier runs the reused suites name, by suite.
 	sources map[string]string
@@ -36,19 +42,23 @@ type suiteTracker struct {
 	seatWait *frontendv1.FeedMergeTestsRunSeatWait
 }
 
-// newSuiteTracker answers a tracker that has seen no line, stamping seat
-// waits by NOWMS.
-func newSuiteTracker(nowMS func() int64) *suiteTracker {
-	t := &suiteTracker{nowMS: nowMS}
+// newSuiteTracker answers a tracker that has seen no line, listing every
+// ANTICIPATED suite waiting and stamping seat waits by NOWMS.
+func newSuiteTracker(nowMS func() int64, anticipated []string) *suiteTracker {
+	t := &suiteTracker{nowMS: nowMS, anticipated: append([]string(nil), anticipated...)}
 	t.reset()
 	return t
 }
 
-// reset puts the tracker back to its start: no suite seen, no seat wait.
+// reset puts the tracker back to its start: every anticipated suite
+// waiting, no suite seen, no seat wait.
 func (t *suiteTracker) reset() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.suites, t.states, t.sources, t.counts, t.seatWait = nil, map[string]suiteState{}, map[string]string{}, newSuiteCounts(), nil
+	for _, name := range t.anticipated {
+		t.suites = append(t.suites, tabSuite(name, suiteStateWaiting, nil, ""))
+	}
 }
 
 // trackedLine is what one line moved.
