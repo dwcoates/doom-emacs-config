@@ -2,8 +2,10 @@ package workspace
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"agent-repld/internal/bounce"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/promptqueue"
@@ -59,6 +61,11 @@ func (v *verbs) switchModel(ctx context.Context, ws ids.WorkspaceID, model strin
 		if ctx.Err() != nil {
 			// A WITHDRAWN CALLER is its own record's to say (merge.enqueueFailed).
 			log.Info(opSetModel, "the model change was withdrawn before it was applied", fields)
+		} else if errors.Is(err, bounce.ErrMovedAway) {
+			// A WORKSPACE MOVED OFF THIS DAEMON (a deploy's handover) takes
+			// its model change from the daemon it moved to; the refusal is
+			// the caller's to carry there.
+			log.Info(opSetModel, "the workspace was moved off this daemon; the model change is refused so it is asked of the daemon it moved to", fields)
 		} else {
 			log.Error(opSetModel, "the model change was not accepted", fields)
 		}
