@@ -6,7 +6,7 @@ import type { FailureKind } from "../../../proto/gen/ts/frontend/v1/failure_pb";
 import {
   CLEAR_REQUEST,
   installBackgroundClear,
-  isFeedBackground,
+  isOutsideSelection,
 } from "../../src/feed/background-click.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { harness, type FeedScript } from "./harness.js";
@@ -36,11 +36,14 @@ function zone() {
   box.innerHTML = `
     <main id="feed" data-feed="root">
       <ar-button role="button" class="load-more">load more</ar-button>
-      <article class="feed-item" data-feed-row="r1">
+      <article class="feed-item" data-feed-row="r1" data-selected-row="response">
         <div class="bubble" data-role="response">
           <div class="bubble-scroll"><div class="bubble-body"><p><span id="prose">words</span></p></div></div>
           <div class="bubble-subfeed"><article class="feed-item" data-feed-row="n1"></article></div>
         </div>
+      </article>
+      <article class="feed-item" data-feed-row="p2" data-selection-governed data-selectable>
+        <div class="bubble" data-role="prompt"><span id="other-prose">other</span></div>
       </article>
       <article class="feed-item" data-feed-row="t1">
         <div class="tool-card"><ar-button role="button" id="card-control">stop</ar-button></div>
@@ -57,19 +60,20 @@ function zone() {
   return { box, outside, at };
 }
 
-describe("isFeedBackground", () => {
+describe("isOutsideSelection", () => {
   const cases: ReadonlyArray<{ name: string; pick: (z: ReturnType<typeof zone>) => EventTarget | null; want: boolean }> = [
     { name: "the scroll box itself", pick: (z) => z.box, want: true },
     { name: "the feed host, between rows", pick: (z) => z.at("#feed"), want: true },
     { name: "the hold tray host", pick: (z) => z.at("#hold-tray"), want: true },
-    { name: "a root row's wrapper, beside its bubble", pick: (z) => z.at('[data-feed-row="r1"]'), want: true },
-    { name: "a bubble", pick: (z) => z.at(".bubble"), want: false },
-    { name: "the prose inside a bubble", pick: (z) => z.at("#prose"), want: false },
-    { name: "a tool card", pick: (z) => z.at(".tool-card"), want: false },
+    { name: "the selected row's wrapper, beside its bubble", pick: (z) => z.at('[data-feed-row="r1"]'), want: true },
+    { name: "a tool card of another row", pick: (z) => z.at(".tool-card"), want: true },
+    { name: "a held card in the tray", pick: (z) => z.at('[data-held-turn="h1"]'), want: true },
+    { name: "the selected bubble", pick: (z) => z.at(".bubble"), want: false },
+    { name: "the prose inside the selected bubble", pick: (z) => z.at("#prose"), want: false },
+    { name: "a row nested in the selected bubble's sub-feed", pick: (z) => z.at('[data-feed-row="n1"]'), want: false },
+    { name: "another selectable bubble, which moves the selection", pick: (z) => z.at("#other-prose"), want: false },
     { name: "a control inside a card", pick: (z) => z.at("#card-control"), want: false },
     { name: "a control standing in the feed host", pick: (z) => z.at(".load-more"), want: false },
-    { name: "a row nested in a bubble's sub-feed", pick: (z) => z.at('[data-feed-row="n1"]'), want: false },
-    { name: "a held card in the tray", pick: (z) => z.at('[data-held-turn="h1"]'), want: false },
     { name: "an element outside the scroll box", pick: (z) => z.outside, want: false },
     { name: "no target at all", pick: () => null, want: false },
   ];
@@ -79,7 +83,7 @@ describe("isFeedBackground", () => {
       // Arrange
       const z = zone();
       // Act
-      const hit = isFeedBackground(c.pick(z), z.box);
+      const hit = isOutsideSelection(c.pick(z), z.box);
       // Assert
       expect(hit).toBe(c.want);
     });
@@ -123,11 +127,31 @@ describe("installBackgroundClear", () => {
     expect(a.h.calls.selectFeedRow[0]?.workspace?.id).toBe("ws-1");
   });
 
-  it("sends nothing for a click on a bubble", async () => {
+  it("asks the daemon to clear the selection on a click inside another card", async () => {
+    // Arrange
+    const a = armed();
+    // Act
+    click(a.at(".tool-card"));
+    await settle();
+    // Assert
+    expect(a.h.calls.selectFeedRow.map((r) => r.move.case)).toEqual(["clear"]);
+  });
+
+  it("sends nothing for a click on the selected bubble", async () => {
     // Arrange
     const a = armed();
     // Act
     click(a.at("#prose"));
+    await settle();
+    // Assert
+    expect(a.h.calls.selectFeedRow).toEqual([]);
+  });
+
+  it("sends nothing for a click on another selectable bubble", async () => {
+    // Arrange
+    const a = armed();
+    // Act
+    click(a.at("#other-prose"));
     await settle();
     // Assert
     expect(a.h.calls.selectFeedRow).toEqual([]);

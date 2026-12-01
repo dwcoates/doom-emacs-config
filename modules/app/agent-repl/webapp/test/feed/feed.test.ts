@@ -3373,7 +3373,7 @@ describe.each([
     m.feed.dispose();
   });
 
-  it("leaves the selection on the row it was on", async () => {
+  it("asks the daemon to clear a selection on another row, since the click is outside it", async () => {
     // Arrange
     const m = await mounted();
     m.channel.push(pushSelection({ response: "r1" }));
@@ -3383,8 +3383,8 @@ describe.each([
     // Assert
     expect([
       m.row("r1").getAttribute(SELECTED_ROW_ATTRIBUTE),
-      m.h.calls.selectFeedRow.length,
-    ]).toEqual(["response", 0]);
+      m.h.calls.selectFeedRow.map((r) => r.move.case),
+    ]).toEqual(["response", ["clear"]]);
     m.feed.dispose();
   });
 
