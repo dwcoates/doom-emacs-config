@@ -62,6 +62,29 @@ func TestOpenExternalHandsTheBrowserTheWorkspacesLogger(t *testing.T) {
 	t.Fatalf("the browser wrote no record through the logger it was handed: %v", f.log.logger.Records())
 }
 
+// TestOpenExternalHandsTheBrowserTheWorkspacesGaps pins that an unconfigured
+// feature the browser meets is reported for the workspace whose link it
+// opened.
+func TestOpenExternalHandsTheBrowserTheWorkspacesGaps(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	slack := &agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_SlackTeam{
+		SlackTeam: &agentreplv1.UnconfiguredSlackTeam{Subdomain: "acme"},
+	}}
+
+	// Act
+	if err := f.verbs.OpenExternal(context.Background(), "w1", "https://acme.slack.com/archives/C1"); err != nil {
+		t.Fatalf("OpenExternal: %v", err)
+	}
+	f.browser.gaps[0].Unconfigured(slack)
+
+	// Assert
+	if got := f.configuration.gapsOf("w1"); len(got) != 1 || got[0] != slack {
+		t.Fatalf("gaps of w1 = %v, want the browser's report", got)
+	}
+}
+
 // TestOpenExternalRoutesByTheSessionAccount pins that a link opens in the SAME
 // Chrome window — personal or work — the session's account signs in as: the
 // verb reads the account in force and hands the browser its email.
@@ -822,5 +845,21 @@ func TestRunInTerminal(t *testing.T) {
 			}
 			t.Fatalf("records = %+v, want an INFO naming the command's length", f.log.logger.Records())
 		})
+	}
+}
+
+// TestNewRequiresTheConfigurationMonitor pins that verbs built with no
+// Configuration Monitor are refused rather than answering clicks that report
+// their gaps nowhere.
+func TestNewRequiresTheConfigurationMonitor(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+
+	// Act
+	_, err := New(Deps{Instance: "i", DB: f.db, ColdGateAnswers: &f.gateAnswers})
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "the Configuration Monitor is required") {
+		t.Fatalf("New = %v, want the Configuration Monitor required", err)
 	}
 }

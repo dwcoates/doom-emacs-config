@@ -46,6 +46,7 @@ import (
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/shimlife"
 	"agent-repld/internal/turnlatch"
+	"agent-repld/internal/usersetup"
 	"agent-repld/internal/wsm"
 )
 
@@ -3919,6 +3920,8 @@ func (l *fakeLifecycle) Load(root string) (*repoconfigv1.LifecycleConfig, error)
 // fakeBrowser is an externalbrowser.Opener.
 type fakeBrowser struct {
 	opened []string
+	// gaps records the Gaps every Open was handed, in order.
+	gaps []usersetup.Gaps
 	// openedEmails records the account email every Open was handed, in order,
 	// so a test can assert the verb routes by the session's account.
 	openedEmails []string
@@ -3928,7 +3931,8 @@ type fakeBrowser struct {
 	recordThrough bool
 }
 
-func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, url, accountEmail string) error {
+func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error {
+	b.gaps = append(b.gaps, gaps)
 	if b.recordThrough {
 		log.Info("fake.browser.open", "the fake browser was handed this logger", dlog.Context{"url": url})
 	}
@@ -4294,9 +4298,11 @@ type fixture struct {
 	host       *fakeHost
 	banners    *fakeBanners
 	browser    *fakeBrowser
-	hooks      *fakeHookRunner
-	lifecycle  *fakeLifecycle
-	stateDir   string
+	// configuration is the Configuration Monitor the verbs report through.
+	configuration *fakeConfiguration
+	hooks         *fakeHookRunner
+	lifecycle     *fakeLifecycle
+	stateDir      string
 	// follows is the Watcher the verbs reach through its passthrough.
 	follows *fakeWatcherFollows
 	fleet   *fakeSessions
@@ -4399,6 +4405,7 @@ func newFixture(t *testing.T) *fixture {
 		host:           &fakeHost{},
 		banners:        &fakeBanners{},
 		browser:        &fakeBrowser{},
+		configuration:  &fakeConfiguration{},
 		hooks:          &fakeHookRunner{},
 		lifecycle:      &fakeLifecycle{},
 		stateDir:       t.TempDir(),
@@ -4455,7 +4462,7 @@ func newFixture(t *testing.T) *fixture {
 			return rec
 		},
 		DB: f.db, Derived: f.derived, Git: f.git, Creates: f.creates, Accounts: f.account, PullOwners: f.pullOwners, Queue: f.queue, TurnStops: f.queue, Merge: f.merge,
-		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
+		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, Configuration: f.configuration, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
 		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers,
 		Headless:   f.headless,
 		Health:     f.health,
@@ -5738,4 +5745,38 @@ func (d *fakeDB) SetTreeWrapColumns(_ context.Context, id ids.WorkspaceID, colum
 	}
 	d.treeWrap[id] = *columns
 	return nil
+}
+
+// fakeConfiguration records every unconfigured feature reported for each
+// workspace.
+type fakeConfiguration struct {
+	mu       sync.Mutex
+	reported map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature
+}
+
+// For implements ConfigurationGaps.
+func (f *fakeConfiguration) For(ws ids.WorkspaceID) usersetup.Gaps {
+	return fakeGaps{f: f, ws: ws}
+}
+
+// gapsOf answers the features reported for WS.
+func (f *fakeConfiguration) gapsOf(ws ids.WorkspaceID) []*agentreplv1.UnconfiguredFeature {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]*agentreplv1.UnconfiguredFeature(nil), f.reported[ws]...)
+}
+
+// fakeGaps is For's answer.
+type fakeGaps struct {
+	f  *fakeConfiguration
+	ws ids.WorkspaceID
+}
+
+func (g fakeGaps) Unconfigured(feature *agentreplv1.UnconfiguredFeature) {
+	g.f.mu.Lock()
+	defer g.f.mu.Unlock()
+	if g.f.reported == nil {
+		g.f.reported = map[ids.WorkspaceID][]*agentreplv1.UnconfiguredFeature{}
+	}
+	g.f.reported[g.ws] = append(g.f.reported[g.ws], feature)
 }

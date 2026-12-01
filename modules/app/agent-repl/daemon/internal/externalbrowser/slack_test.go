@@ -121,3 +121,30 @@ func TestSlackDeepLink(t *testing.T) {
 		})
 	}
 }
+
+func TestSlackSubdomain(t *testing.T) {
+	tests := []struct {
+		name   string
+		url    string
+		want   string
+		wantOK bool
+	}{
+		{name: "a workspace's subdomain", url: "https://acme.slack.com/archives/C1", want: "acme", wantOK: true},
+		{name: "an uppercase host is lowered", url: "https://ACME.slack.com/", want: "acme", wantOK: true},
+		{name: "a nested subdomain is no workspace's", url: "https://a.b.slack.com/"},
+		{name: "slack.com itself names no workspace", url: "https://slack.com/"},
+		{name: "another host", url: "https://example.com/"},
+		{name: "an unparsable url", url: "://"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act.
+			got, ok := externalbrowser.SlackSubdomain(tc.url)
+
+			// Assert.
+			if got != tc.want || ok != tc.wantOK {
+				t.Fatalf("SlackSubdomain(%q) = (%q, %v), want (%q, %v)", tc.url, got, ok, tc.want, tc.wantOK)
+			}
+		})
+	}
+}

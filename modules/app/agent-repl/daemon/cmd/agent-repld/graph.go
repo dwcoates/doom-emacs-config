@@ -1936,6 +1936,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Sessions:          fleet,
 		Headless:          headlessClient,
 		Browser:           browser,
+		Configuration:     configMonitor,
 		HookRunner:        scripts,
 		StateDir:          p.Layout.Dir(),
 		Watcher:           watcherClient,

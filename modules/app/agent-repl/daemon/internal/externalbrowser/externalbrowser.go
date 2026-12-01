@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	agentreplv1 "agentrepl/proto/agentrepl/v1"
+
 	"agent-repld/internal/childproc"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/usersetup"
@@ -25,9 +27,12 @@ type opener struct {
 	activateArgv   []string
 	localStatePath string
 	slackTeams     SlackTeams
-	slackOpenBin   string
-	launchWindow   time.Duration
-	log            dlog.Logger
+	// gaps is the caller's (Open): every unconfigured feature one open meets
+	// is reported to it.
+	gaps         usersetup.Gaps
+	slackOpenBin string
+	launchWindow time.Duration
+	log          dlog.Logger
 }
 
 // newOpener resolves every default and builds the opener.
@@ -116,9 +121,10 @@ func ActivateArgv(app string) []string {
 
 // Open implements Opener: the open runs on a copy of the opener whose every
 // record goes through LOG, the caller's.
-func (o *opener) Open(ctx context.Context, log dlog.Logger, url, accountEmail string) error {
+func (o *opener) Open(ctx context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error {
 	call := *o
 	call.log = log
+	call.gaps = gaps
 	return call.open(ctx, url, accountEmail)
 }
 
@@ -185,6 +191,9 @@ func (o *opener) profileFor(url, email string) (string, error) {
 	}
 	profile, matched := ProfileForEmail(data, email)
 	if !matched {
+		o.gaps.Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_ChromeProfile{
+			ChromeProfile: &agentreplv1.UnconfiguredChromeProfile{AccountEmail: email},
+		}})
 		return fail("no-profile-match",
 			usersetup.Errorf("externalbrowser: no Chrome profile is signed in as %s", email),
 			dlog.Context{"local_state_path": o.localStatePath})
@@ -202,6 +211,12 @@ func (o *opener) profileFor(url, email string) (string, error) {
 // a slack.com link that has none goes to the browser instead.
 func (o *opener) slackDeepLink(url string) (string, bool) {
 	deep, ok, why := SlackDeepLink(url, o.slackTeams)
+	if why == whySubdomainUnconfigured {
+		subdomain, _ := SlackSubdomain(url)
+		o.gaps.Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_SlackTeam{
+			SlackTeam: &agentreplv1.UnconfiguredSlackTeam{Subdomain: subdomain},
+		}})
+	}
 	if !ok && why != "" {
 		o.log.Debug("daemon.externalbrowser.open", "Slack link goes to the browser, not the Slack app", dlog.Context{
 			"url":    url,

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/usersetup"
 )
 
 // EnvBrowserCmd overrides the launcher command. It is the operator/test knob
@@ -60,8 +61,10 @@ type Opener interface {
 	// whole launch. A Slack permalink on a configured subdomain is not a
 	// browser's at all: it opens in the Slack app, whatever the browser.
 	// Every record the open writes goes through LOG, the caller's logger, so
-	// a click's records are its workspace's.
-	Open(ctx context.Context, log dlog.Logger, url, accountEmail string) error
+	// a click's records are its workspace's. An unconfigured feature the open
+	// meets (no profile signed in as the account, a Slack subdomain with no
+	// team) is reported to GAPS as well as answered as it always was.
+	Open(ctx context.Context, log dlog.Logger, gaps usersetup.Gaps, url, accountEmail string) error
 }
 
 // Config assembles an Opener.

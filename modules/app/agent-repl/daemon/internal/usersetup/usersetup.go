@@ -27,3 +27,11 @@ func Errorf(format string, args ...any) error {
 type Gaps interface {
 	Unconfigured(feature *agentreplv1.UnconfiguredFeature)
 }
+
+// NoWorkspace is the Gaps of a site that serves no workspace (a machine-wide
+// renewal): a gap it meets tells no workspace, and the site's own outcome
+// still names the gap.
+type NoWorkspace struct{}
+
+// Unconfigured implements Gaps.
+func (NoWorkspace) Unconfigured(*agentreplv1.UnconfiguredFeature) {}
