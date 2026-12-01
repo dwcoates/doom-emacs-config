@@ -22,6 +22,12 @@ thread has no separate title: its NAME is its first question's abbreviation
 (`daemon/internal/chat/naming.go`), "Loading…" until that arrives. The fake
 vendor recognizes that file by its first line, "Abbreviate the chat question".
 
+Each web link a settled response names is stored as one of the workspace's
+links under a title from `workspace-link-titles.md`: brief, specific to what
+the link is of, and distinct from the workspace's other links, which the same
+call may retitle (`daemon/internal/workspace/linktitles.go`). The fake vendor
+recognizes it by its first line, "Title the links of a workspace's link menu".
+
 **This directory is doom's own policy, not everyone's.** These files are the
 one-shot and merge policy of the ONE repository this checkout lives in. Every
 other repository states its own in `.agent-repl/prompts/` at its main checkout

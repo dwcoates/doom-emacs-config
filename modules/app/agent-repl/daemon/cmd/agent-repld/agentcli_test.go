@@ -1534,6 +1534,11 @@ func TestLinkSendsTheChange(t *testing.T) {
 		{name: "-clear clears them", args: []string{"-clear"},
 			want: &agentreplv1.ChangeWorkspaceLinksRequest{Change: &agentreplv1.ChangeWorkspaceLinksRequest_Clear{
 				Clear: &agentreplv1.ChangeWorkspaceLinksClear{}}}},
+		{name: "-relabel pairs each url with the -to after it, in order",
+			args: []string{"-relabel", "https://a", "-to", "Game Review with Marcos", "-relabel", "https://b", "-to", "Game Review with Dmitry"},
+			want: &agentreplv1.ChangeWorkspaceLinksRequest{Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{
+				Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: []*agentreplv1.ChangeWorkspaceLinksRelabeling{
+					{Url: "https://a", Label: "Game Review with Marcos"}, {Url: "https://b", Label: "Game Review with Dmitry"}}}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1574,6 +1579,10 @@ func TestLinkRefusesAMalformedChange(t *testing.T) {
 		{name: "a reference that announces", args: []string{"-url", "https://w.slack.com/archives/C1/p1", "-label", "The announcement", "-reference", "-announces", "https://example.com/pr/3"}},
 		{name: "an announcement beside a removal", args: []string{"-remove", "https://a", "-announces", "https://b"}},
 		{name: "a positional argument", args: []string{"-clear", "extra"}},
+		{name: "a -relabel with no -to", args: []string{"-relabel", "https://a"}},
+		{name: "a -to with no -relabel before it", args: []string{"-to", "The design doc", "-relabel", "https://a"}},
+		{name: "two -relabels before their -tos", args: []string{"-relabel", "https://a", "-relabel", "https://b", "-to", "The a doc", "-to", "The b doc"}},
+		{name: "a relabel beside a removal", args: []string{"-relabel", "https://a", "-to", "The a doc", "-remove", "https://b"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

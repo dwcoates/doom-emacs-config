@@ -17,12 +17,13 @@ var statePR = PullRequestKey{Owner: "ChessCom", Repo: "doom", Number: 7}
 // stateReadAt is the instant the state tests' reads are made at.
 var stateReadAt = time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 
-// linkPR stores a reference link on WS naming PR, keyed as the verb keys it.
+// linkPR stores a reference link on WS naming PR, keyed as the verb keys it
+// and labeled by its URL so no two of its links read alike.
 func linkPR(t *testing.T, s *rig, ws WorkspaceID, pr PullRequestKey) {
 	t.Helper()
 	key := pr
 	url := "https://github.com/" + pr.Owner + "/" + pr.Repo + "/pull/" + strconv.FormatUint(uint64(pr.Number), 10)
-	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: url, Label: "The pull request", PullRequest: &key}); err != nil {
+	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: url, Label: "The pull request at " + url, PullRequest: &key}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }
@@ -30,7 +31,13 @@ func linkPR(t *testing.T, s *rig, ws WorkspaceID, pr PullRequestKey) {
 // recordState records STATE for PR and fails the test on an error.
 func recordState(t *testing.T, s *rig, pr PullRequestKey, state PullRequestState) []WorkspaceID {
 	t.Helper()
-	got, err := s.RecordPullRequestState(context.Background(), pr, state, stateReadAt)
+	return recordTitled(t, s, pr, state, "")
+}
+
+// recordTitled records STATE and TITLE for PR and fails the test on an error.
+func recordTitled(t *testing.T, s *rig, pr PullRequestKey, state PullRequestState, title string) []WorkspaceID {
+	t.Helper()
+	got, err := s.RecordPullRequestState(context.Background(), pr, state, title, stateReadAt)
 	if err != nil {
 		t.Fatalf("RecordPullRequestState(%s, %s): %v", pr, state, err)
 	}
@@ -85,6 +92,39 @@ func TestRecordPullRequestStateAnswersTheWorkspacesToRedraw(t *testing.T) {
 	}
 }
 
+func TestRecordPullRequestStateAnswersAChangedTitle(t *testing.T) {
+	tests := []struct {
+		name       string
+		priorTitle string
+		title      string
+		wantRedraw bool
+	}{
+		{name: "a title read for the first time redraws the links", priorTitle: "", title: "Fix the backoff", wantRedraw: true},
+		{name: "a renamed pull request redraws the links", priorTitle: "Fix the backoff", title: "Fix the reconnect backoff", wantRedraw: true},
+		{name: "a title that stands redraws none", priorTitle: "Fix the backoff", title: "Fix the backoff", wantRedraw: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			linking := testWorkspaceNamed(t, s, "linking")
+			linkPR(t, s, linking.ID, statePR)
+			recordTitled(t, s, statePR, PullRequestStateOpen, tt.priorTitle)
+
+			// Act
+			got := recordTitled(t, s, statePR, PullRequestStateOpen, tt.title)
+
+			// Assert
+			if redrawn := len(got) == 1 && got[0] == linking.ID; redrawn != tt.wantRedraw {
+				t.Fatalf("RecordPullRequestState = %v, want a redraw of %v: %v", got, linking.ID, tt.wantRedraw)
+			}
+			if stored := scalar[string](t, s, `SELECT title FROM pull_request_states WHERE number = 7`); stored != tt.title {
+				t.Fatalf("stored title = %q, want %q", stored, tt.title)
+			}
+		})
+	}
+}
+
 func TestRecordPullRequestStateRefusesWhatNoReadFinds(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -101,7 +141,7 @@ func TestRecordPullRequestStateRefusesWhatNoReadFinds(t *testing.T) {
 			s, logs := testStore(t)
 
 			// Act
-			_, err := s.RecordPullRequestState(context.Background(), tt.pr, tt.state, stateReadAt)
+			_, err := s.RecordPullRequestState(context.Background(), tt.pr, tt.state, "", stateReadAt)
 
 			// Assert
 			if err == nil {

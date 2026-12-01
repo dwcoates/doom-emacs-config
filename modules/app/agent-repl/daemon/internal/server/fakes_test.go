@@ -1122,6 +1122,14 @@ func (f *fakeVerbs) ClearLinks(_ context.Context, _ ids.WorkspaceID) ([]wsm.Work
 	return f.linkChange("clear")
 }
 
+func (f *fakeVerbs) RelabelLinks(_ context.Context, _ ids.WorkspaceID, labels []wsm.LinkLabel) ([]wsm.WorkspaceLink, error) {
+	named := make([]string, len(labels))
+	for i, l := range labels {
+		named[i] = l.URL + "=" + l.Label
+	}
+	return f.linkChange("relabel " + strings.Join(named, ","))
+}
+
 func (f *fakeVerbs) SetName(_ context.Context, _ ids.WorkspaceID, name string) (workspace.Renamed, error) {
 	f.names = append(f.names, name)
 	if f.setNameErr != nil {

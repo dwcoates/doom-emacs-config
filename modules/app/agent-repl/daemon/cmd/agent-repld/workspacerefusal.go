@@ -355,6 +355,9 @@ func describeLinksRefusal(ws string, e *agentreplv1.ChangeWorkspaceLinksError) (
 	case *agentreplv1.ChangeWorkspaceLinksError_OwnedLinkUnshown:
 		o := r.OwnedLinkUnshown
 		return fmt.Sprintf("the show leaves the owned link %s out while it names the reference %s: show every owned link first", o.GetOwnedUrl(), o.GetReferenceUrl()), nil
+	case *agentreplv1.ChangeWorkspaceLinksError_DuplicateLabel:
+		o := r.DuplicateLabel
+		return fmt.Sprintf("the label %q for %s is already the label of %s: relabel them together (-relabel) so each says which link it is", o.GetLabel(), o.GetUrl(), o.GetOtherUrl()), nil
 	}
 	return "", undescribed("the links of "+ws, e)
 }

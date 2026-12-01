@@ -405,6 +405,10 @@ type Link struct {
 	// pull-request watcher last read it; empty for any other url and for a
 	// pull request not yet read. A menu row draws it as its badge.
 	State wsm.PullRequestState
+	// Title is the title GitHub gives the pull request the url names; empty
+	// for any other url and for a pull request not yet read. It replaces
+	// Label as the row's text.
+	Title string
 	// Subscribed is whether the workspace is told about the link's updates
 	// (wsm.WorkspaceLink.Subscribed). A menu row draws it as its
 	// "subscribed" badge.

@@ -1,12 +1,12 @@
 // endpoint_change_workspace_links.proto — ChangeWorkspaceLinks: store, relabel
-// or remove one of a workspace's links, choose which of them the topbar's
-// link menu shows, or clear them all. AGENT API section.
+// or remove one of a workspace's links, relabel several at once, choose which
+// of them the topbar's link menu shows, or clear them all. AGENT API section.
 //
 // THE LINKS ARE THE TOPBAR NAME'S MENU. While the menu shows any link, the
-// workspace's name beneath the topbar's summary is drawn underlined. While it
-// shows one link, a click on the name opens it; while it shows several, the
-// click drops a menu of their labels, most recently set first, and a pick
-// opens that link the way every outward link opens: OpenExternal, in the
+// workspace's name beneath the topbar's summary is drawn underlined, and a
+// click on the name drops a menu of their labels (a pull request's row reads
+// its GitHub title), owned links first, however many it shows; a pick opens
+// that link the way every outward link opens: OpenExternal, in the
 // Chrome profile of the account the workspace's session spends as.
 //
 // OWNED OR A REFERENCE. Every link says whether the workspace's work made
@@ -17,6 +17,15 @@
 // THE AGENT KEEPS THEM CURRENT. An agent stores, without asking anyone, every
 // link supplied in its conversation that bears on the workspace's task (a pull
 // request, a ticket, a design doc, a dashboard), each under a short label.
+//
+// EVERY LABEL SAYS WHICH LINK IT IS. A label is brief but specific to what the
+// link is of ("Discussing determinism of Game Review"), never generic ("Slack
+// thread"), and no two of a workspace's links carry the same label
+// (`duplicate_label`). When a new link would read like one already held, the
+// older ones are relabeled with it (the relabel arm) so every row stays
+// distinguishable. A web link a settled response names is stored by the
+// daemon as a reference, titled by a headless model call that may retitle the
+// workspace's other links in the same write for the same reason.
 //
 // DURABLE: the daemon records the links on the workspace, so they stand across
 // a daemon restart, and every change republishes the workspace's topbar.
@@ -59,6 +68,7 @@ type ChangeWorkspaceLinksRequest struct {
 	//	*ChangeWorkspaceLinksRequest_Remove
 	//	*ChangeWorkspaceLinksRequest_Show
 	//	*ChangeWorkspaceLinksRequest_Clear
+	//	*ChangeWorkspaceLinksRequest_Relabel
 	Change        isChangeWorkspaceLinksRequest_Change `protobuf_oneof:"change"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -144,6 +154,15 @@ func (x *ChangeWorkspaceLinksRequest) GetClear() *ChangeWorkspaceLinksClear {
 	return nil
 }
 
+func (x *ChangeWorkspaceLinksRequest) GetRelabel() *ChangeWorkspaceLinksRelabel {
+	if x != nil {
+		if x, ok := x.Change.(*ChangeWorkspaceLinksRequest_Relabel); ok {
+			return x.Relabel
+		}
+	}
+	return nil
+}
+
 type isChangeWorkspaceLinksRequest_Change interface {
 	isChangeWorkspaceLinksRequest_Change()
 }
@@ -169,6 +188,11 @@ type ChangeWorkspaceLinksRequest_Clear struct {
 	Clear *ChangeWorkspaceLinksClear `protobuf:"bytes,5,opt,name=clear,proto3,oneof"`
 }
 
+type ChangeWorkspaceLinksRequest_Relabel struct {
+	// Relabel several stored links at once.
+	Relabel *ChangeWorkspaceLinksRelabel `protobuf:"bytes,6,opt,name=relabel,proto3,oneof"`
+}
+
 func (*ChangeWorkspaceLinksRequest_Set) isChangeWorkspaceLinksRequest_Change() {}
 
 func (*ChangeWorkspaceLinksRequest_Remove) isChangeWorkspaceLinksRequest_Change() {}
@@ -176,6 +200,8 @@ func (*ChangeWorkspaceLinksRequest_Remove) isChangeWorkspaceLinksRequest_Change(
 func (*ChangeWorkspaceLinksRequest_Show) isChangeWorkspaceLinksRequest_Change() {}
 
 func (*ChangeWorkspaceLinksRequest_Clear) isChangeWorkspaceLinksRequest_Change() {}
+
+func (*ChangeWorkspaceLinksRequest_Relabel) isChangeWorkspaceLinksRequest_Change() {}
 
 // Store a link, or relabel one already stored. Either way the link becomes the
 // most recently set. OWNED LINKS COME FIRST: a new link is shown while the menu
@@ -398,6 +424,113 @@ func (*ChangeWorkspaceLinksClear) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{4}
 }
 
+// Give several stored links new labels in one write, so labels that must
+// change together to stay distinguishable never read alike in between. Each
+// link keeps its ownership, its placement in the menu and its recency. A url
+// the workspace does not hold is refused (`unknown_link`), a label that is not
+// two to eight words in one sentence `invalid_label`, and a label another link
+// carries `duplicate_label`; nothing is relabeled on any refusal.
+type ChangeWorkspaceLinksRelabel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The links and their new labels. At least one, each url once, none blank,
+	// or the request is malformed (Connect InvalidArgument).
+	Labels        []*ChangeWorkspaceLinksRelabeling `protobuf:"bytes,1,rep,name=labels,proto3" json:"labels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeWorkspaceLinksRelabel) Reset() {
+	*x = ChangeWorkspaceLinksRelabel{}
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeWorkspaceLinksRelabel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeWorkspaceLinksRelabel) ProtoMessage() {}
+
+func (x *ChangeWorkspaceLinksRelabel) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeWorkspaceLinksRelabel.ProtoReflect.Descriptor instead.
+func (*ChangeWorkspaceLinksRelabel) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ChangeWorkspaceLinksRelabel) GetLabels() []*ChangeWorkspaceLinksRelabeling {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
+}
+
+// One link's new label.
+type ChangeWorkspaceLinksRelabeling struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The stored link's url, exactly as it was set.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// What the menu draws for it from now on.
+	Label         string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeWorkspaceLinksRelabeling) Reset() {
+	*x = ChangeWorkspaceLinksRelabeling{}
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeWorkspaceLinksRelabeling) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeWorkspaceLinksRelabeling) ProtoMessage() {}
+
+func (x *ChangeWorkspaceLinksRelabeling) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeWorkspaceLinksRelabeling.ProtoReflect.Descriptor instead.
+func (*ChangeWorkspaceLinksRelabeling) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ChangeWorkspaceLinksRelabeling) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *ChangeWorkspaceLinksRelabeling) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
 // THE ARM IS THE OUTCOME.
 type ChangeWorkspaceLinksResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -412,7 +545,7 @@ type ChangeWorkspaceLinksResponse struct {
 
 func (x *ChangeWorkspaceLinksResponse) Reset() {
 	*x = ChangeWorkspaceLinksResponse{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -424,7 +557,7 @@ func (x *ChangeWorkspaceLinksResponse) String() string {
 func (*ChangeWorkspaceLinksResponse) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -437,7 +570,7 @@ func (x *ChangeWorkspaceLinksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksResponse.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksResponse) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ChangeWorkspaceLinksResponse) GetResult() isChangeWorkspaceLinksResponse_Result {
@@ -493,7 +626,7 @@ type ChangeWorkspaceLinksSuccess struct {
 
 func (x *ChangeWorkspaceLinksSuccess) Reset() {
 	*x = ChangeWorkspaceLinksSuccess{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +638,7 @@ func (x *ChangeWorkspaceLinksSuccess) String() string {
 func (*ChangeWorkspaceLinksSuccess) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksSuccess) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +651,7 @@ func (x *ChangeWorkspaceLinksSuccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksSuccess.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksSuccess) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ChangeWorkspaceLinksSuccess) GetLinks() *WorkspaceLinks {
@@ -547,6 +680,7 @@ type ChangeWorkspaceLinksError struct {
 	//	*ChangeWorkspaceLinksError_PullRequestOwnedElsewhere
 	//	*ChangeWorkspaceLinksError_SubpageOfOwnedLink
 	//	*ChangeWorkspaceLinksError_OwnedLinkUnshown
+	//	*ChangeWorkspaceLinksError_DuplicateLabel
 	Cause         isChangeWorkspaceLinksError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -554,7 +688,7 @@ type ChangeWorkspaceLinksError struct {
 
 func (x *ChangeWorkspaceLinksError) Reset() {
 	*x = ChangeWorkspaceLinksError{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -566,7 +700,7 @@ func (x *ChangeWorkspaceLinksError) String() string {
 func (*ChangeWorkspaceLinksError) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -579,7 +713,7 @@ func (x *ChangeWorkspaceLinksError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksError.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ChangeWorkspaceLinksError) GetCause() isChangeWorkspaceLinksError_Cause {
@@ -697,6 +831,15 @@ func (x *ChangeWorkspaceLinksError) GetOwnedLinkUnshown() *ChangeWorkspaceLinksO
 	return nil
 }
 
+func (x *ChangeWorkspaceLinksError) GetDuplicateLabel() *ChangeWorkspaceLinksDuplicateLabel {
+	if x != nil {
+		if x, ok := x.Cause.(*ChangeWorkspaceLinksError_DuplicateLabel); ok {
+			return x.DuplicateLabel
+		}
+	}
+	return nil
+}
+
 type isChangeWorkspaceLinksError_Cause interface {
 	isChangeWorkspaceLinksError_Cause()
 }
@@ -769,6 +912,12 @@ type ChangeWorkspaceLinksError_OwnedLinkUnshown struct {
 	OwnedLinkUnshown *ChangeWorkspaceLinksOwnedLinkUnshown `protobuf:"bytes,12,opt,name=owned_link_unshown,json=ownedLinkUnshown,proto3,oneof"`
 }
 
+type ChangeWorkspaceLinksError_DuplicateLabel struct {
+	// A set or a relabel gave a link the label another of the workspace's
+	// links carries, compared without regard to case.
+	DuplicateLabel *ChangeWorkspaceLinksDuplicateLabel `protobuf:"bytes,13,opt,name=duplicate_label,json=duplicateLabel,proto3,oneof"`
+}
+
 func (*ChangeWorkspaceLinksError_UnknownWorkspace) isChangeWorkspaceLinksError_Cause() {}
 
 func (*ChangeWorkspaceLinksError_WorkspaceRefMismatch) isChangeWorkspaceLinksError_Cause() {}
@@ -793,6 +942,8 @@ func (*ChangeWorkspaceLinksError_SubpageOfOwnedLink) isChangeWorkspaceLinksError
 
 func (*ChangeWorkspaceLinksError_OwnedLinkUnshown) isChangeWorkspaceLinksError_Cause() {}
 
+func (*ChangeWorkspaceLinksError_DuplicateLabel) isChangeWorkspaceLinksError_Cause() {}
+
 // The workspace id is not in the daemon's registry. DELIBERATELY EMPTY.
 type ChangeWorkspaceLinksUnknownWorkspace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -802,7 +953,7 @@ type ChangeWorkspaceLinksUnknownWorkspace struct {
 
 func (x *ChangeWorkspaceLinksUnknownWorkspace) Reset() {
 	*x = ChangeWorkspaceLinksUnknownWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +965,7 @@ func (x *ChangeWorkspaceLinksUnknownWorkspace) String() string {
 func (*ChangeWorkspaceLinksUnknownWorkspace) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksUnknownWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +978,7 @@ func (x *ChangeWorkspaceLinksUnknownWorkspace) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ChangeWorkspaceLinksUnknownWorkspace.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksUnknownWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{10}
 }
 
 // The echoed dir disagrees with the registry's dir for this id.
@@ -841,7 +992,7 @@ type ChangeWorkspaceLinksWorkspaceRefMismatch struct {
 
 func (x *ChangeWorkspaceLinksWorkspaceRefMismatch) Reset() {
 	*x = ChangeWorkspaceLinksWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +1004,7 @@ func (x *ChangeWorkspaceLinksWorkspaceRefMismatch) String() string {
 func (*ChangeWorkspaceLinksWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +1017,7 @@ func (x *ChangeWorkspaceLinksWorkspaceRefMismatch) ProtoReflect() protoreflect.M
 
 // Deprecated: Use ChangeWorkspaceLinksWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ChangeWorkspaceLinksWorkspaceRefMismatch) GetRegistryDir() string {
@@ -887,7 +1038,7 @@ type ChangeWorkspaceLinksTransferringAway struct {
 
 func (x *ChangeWorkspaceLinksTransferringAway) Reset() {
 	*x = ChangeWorkspaceLinksTransferringAway{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +1050,7 @@ func (x *ChangeWorkspaceLinksTransferringAway) String() string {
 func (*ChangeWorkspaceLinksTransferringAway) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksTransferringAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +1063,7 @@ func (x *ChangeWorkspaceLinksTransferringAway) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ChangeWorkspaceLinksTransferringAway.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksTransferringAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ChangeWorkspaceLinksTransferringAway) GetAddress() string {
@@ -938,7 +1089,7 @@ type ChangeWorkspaceLinksNotYetAdopted struct {
 
 func (x *ChangeWorkspaceLinksNotYetAdopted) Reset() {
 	*x = ChangeWorkspaceLinksNotYetAdopted{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1101,7 @@ func (x *ChangeWorkspaceLinksNotYetAdopted) String() string {
 func (*ChangeWorkspaceLinksNotYetAdopted) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksNotYetAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1114,7 @@ func (x *ChangeWorkspaceLinksNotYetAdopted) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ChangeWorkspaceLinksNotYetAdopted.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksNotYetAdopted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ChangeWorkspaceLinksNotYetAdopted) GetAddress() string {
@@ -987,7 +1138,7 @@ type ChangeWorkspaceLinksInvalidLink struct {
 
 func (x *ChangeWorkspaceLinksInvalidLink) Reset() {
 	*x = ChangeWorkspaceLinksInvalidLink{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1150,7 @@ func (x *ChangeWorkspaceLinksInvalidLink) String() string {
 func (*ChangeWorkspaceLinksInvalidLink) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksInvalidLink) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1163,7 @@ func (x *ChangeWorkspaceLinksInvalidLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksInvalidLink.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksInvalidLink) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ChangeWorkspaceLinksInvalidLink) GetUrl() string {
@@ -1044,7 +1195,7 @@ type ChangeWorkspaceLinksInvalidLabel struct {
 
 func (x *ChangeWorkspaceLinksInvalidLabel) Reset() {
 	*x = ChangeWorkspaceLinksInvalidLabel{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1056,7 +1207,7 @@ func (x *ChangeWorkspaceLinksInvalidLabel) String() string {
 func (*ChangeWorkspaceLinksInvalidLabel) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksInvalidLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1069,7 +1220,7 @@ func (x *ChangeWorkspaceLinksInvalidLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksInvalidLabel.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksInvalidLabel) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ChangeWorkspaceLinksInvalidLabel) GetLabel() string {
@@ -1097,7 +1248,7 @@ type ChangeWorkspaceLinksUnknownLink struct {
 
 func (x *ChangeWorkspaceLinksUnknownLink) Reset() {
 	*x = ChangeWorkspaceLinksUnknownLink{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1109,7 +1260,7 @@ func (x *ChangeWorkspaceLinksUnknownLink) String() string {
 func (*ChangeWorkspaceLinksUnknownLink) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksUnknownLink) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1122,7 +1273,7 @@ func (x *ChangeWorkspaceLinksUnknownLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksUnknownLink.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksUnknownLink) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ChangeWorkspaceLinksUnknownLink) GetUrl() string {
@@ -1145,7 +1296,7 @@ type ChangeWorkspaceLinksTooManyShown struct {
 
 func (x *ChangeWorkspaceLinksTooManyShown) Reset() {
 	*x = ChangeWorkspaceLinksTooManyShown{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1157,7 +1308,7 @@ func (x *ChangeWorkspaceLinksTooManyShown) String() string {
 func (*ChangeWorkspaceLinksTooManyShown) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksTooManyShown) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1170,7 +1321,7 @@ func (x *ChangeWorkspaceLinksTooManyShown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeWorkspaceLinksTooManyShown.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksTooManyShown) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ChangeWorkspaceLinksTooManyShown) GetNamed() uint32 {
@@ -1198,7 +1349,7 @@ type ChangeWorkspaceLinksUnknownAnnouncedLink struct {
 
 func (x *ChangeWorkspaceLinksUnknownAnnouncedLink) Reset() {
 	*x = ChangeWorkspaceLinksUnknownAnnouncedLink{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1210,7 +1361,7 @@ func (x *ChangeWorkspaceLinksUnknownAnnouncedLink) String() string {
 func (*ChangeWorkspaceLinksUnknownAnnouncedLink) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksUnknownAnnouncedLink) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1223,7 +1374,7 @@ func (x *ChangeWorkspaceLinksUnknownAnnouncedLink) ProtoReflect() protoreflect.M
 
 // Deprecated: Use ChangeWorkspaceLinksUnknownAnnouncedLink.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksUnknownAnnouncedLink) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ChangeWorkspaceLinksUnknownAnnouncedLink) GetUrl() string {
@@ -1250,7 +1401,7 @@ type ChangeWorkspaceLinksPullRequestOwnedElsewhere struct {
 
 func (x *ChangeWorkspaceLinksPullRequestOwnedElsewhere) Reset() {
 	*x = ChangeWorkspaceLinksPullRequestOwnedElsewhere{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1262,7 +1413,7 @@ func (x *ChangeWorkspaceLinksPullRequestOwnedElsewhere) String() string {
 func (*ChangeWorkspaceLinksPullRequestOwnedElsewhere) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksPullRequestOwnedElsewhere) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1275,7 +1426,7 @@ func (x *ChangeWorkspaceLinksPullRequestOwnedElsewhere) ProtoReflect() protorefl
 
 // Deprecated: Use ChangeWorkspaceLinksPullRequestOwnedElsewhere.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksPullRequestOwnedElsewhere) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ChangeWorkspaceLinksPullRequestOwnedElsewhere) GetUrl() string {
@@ -1321,7 +1472,7 @@ type ChangeWorkspaceLinksSubpageOfOwnedLink struct {
 
 func (x *ChangeWorkspaceLinksSubpageOfOwnedLink) Reset() {
 	*x = ChangeWorkspaceLinksSubpageOfOwnedLink{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1484,7 @@ func (x *ChangeWorkspaceLinksSubpageOfOwnedLink) String() string {
 func (*ChangeWorkspaceLinksSubpageOfOwnedLink) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksSubpageOfOwnedLink) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1497,7 @@ func (x *ChangeWorkspaceLinksSubpageOfOwnedLink) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ChangeWorkspaceLinksSubpageOfOwnedLink.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksSubpageOfOwnedLink) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ChangeWorkspaceLinksSubpageOfOwnedLink) GetUrl() string {
@@ -1380,7 +1531,7 @@ type ChangeWorkspaceLinksOwnedLinkUnshown struct {
 
 func (x *ChangeWorkspaceLinksOwnedLinkUnshown) Reset() {
 	*x = ChangeWorkspaceLinksOwnedLinkUnshown{}
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1543,7 @@ func (x *ChangeWorkspaceLinksOwnedLinkUnshown) String() string {
 func (*ChangeWorkspaceLinksOwnedLinkUnshown) ProtoMessage() {}
 
 func (x *ChangeWorkspaceLinksOwnedLinkUnshown) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1556,7 @@ func (x *ChangeWorkspaceLinksOwnedLinkUnshown) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ChangeWorkspaceLinksOwnedLinkUnshown.ProtoReflect.Descriptor instead.
 func (*ChangeWorkspaceLinksOwnedLinkUnshown) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ChangeWorkspaceLinksOwnedLinkUnshown) GetOwnedUrl() string {
@@ -1422,17 +1573,83 @@ func (x *ChangeWorkspaceLinksOwnedLinkUnshown) GetReferenceUrl() string {
 	return ""
 }
 
+// The label is already another link's. Nothing was written: the agent
+// relabels the two so each says which link it is.
+type ChangeWorkspaceLinksDuplicateLabel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The url the request labeled.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// The label it named.
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// The link already carrying that label.
+	OtherUrl      string `protobuf:"bytes,3,opt,name=other_url,json=otherUrl,proto3" json:"other_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) Reset() {
+	*x = ChangeWorkspaceLinksDuplicateLabel{}
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeWorkspaceLinksDuplicateLabel) ProtoMessage() {}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeWorkspaceLinksDuplicateLabel.ProtoReflect.Descriptor instead.
+func (*ChangeWorkspaceLinksDuplicateLabel) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ChangeWorkspaceLinksDuplicateLabel) GetOtherUrl() string {
+	if x != nil {
+		return x.OtherUrl
+	}
+	return ""
+}
+
 var File_agentrepl_v1_endpoint_change_workspace_links_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc = "" +
 	"\n" +
-	"2agentrepl/v1/endpoint_change_workspace_links.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/workspace_links.proto\x1a\x1cworkspace/v1/workspace.proto\"\xdf\x02\n" +
+	"2agentrepl/v1/endpoint_change_workspace_links.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/workspace_links.proto\x1a\x1cworkspace/v1/workspace.proto\"\xa6\x03\n" +
 	"\x1bChangeWorkspaceLinksRequest\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x129\n" +
 	"\x03set\x18\x02 \x01(\v2%.agentrepl.v1.ChangeWorkspaceLinksSetH\x00R\x03set\x12B\n" +
 	"\x06remove\x18\x03 \x01(\v2(.agentrepl.v1.ChangeWorkspaceLinksRemoveH\x00R\x06remove\x12<\n" +
 	"\x04show\x18\x04 \x01(\v2&.agentrepl.v1.ChangeWorkspaceLinksShowH\x00R\x04show\x12?\n" +
-	"\x05clear\x18\x05 \x01(\v2'.agentrepl.v1.ChangeWorkspaceLinksClearH\x00R\x05clearB\b\n" +
+	"\x05clear\x18\x05 \x01(\v2'.agentrepl.v1.ChangeWorkspaceLinksClearH\x00R\x05clear\x12E\n" +
+	"\arelabel\x18\x06 \x01(\v2).agentrepl.v1.ChangeWorkspaceLinksRelabelH\x00R\arelabelB\b\n" +
 	"\x06change\"\x85\x01\n" +
 	"\x17ChangeWorkspaceLinksSet\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
@@ -1442,13 +1659,19 @@ const file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc = "" +
 	"\x03url\x18\x01 \x01(\tR\x03url\".\n" +
 	"\x18ChangeWorkspaceLinksShow\x12\x12\n" +
 	"\x04urls\x18\x01 \x03(\tR\x04urls\"\x1b\n" +
-	"\x19ChangeWorkspaceLinksClear\"\xb0\x01\n" +
+	"\x19ChangeWorkspaceLinksClear\"c\n" +
+	"\x1bChangeWorkspaceLinksRelabel\x12D\n" +
+	"\x06labels\x18\x01 \x03(\v2,.agentrepl.v1.ChangeWorkspaceLinksRelabelingR\x06labels\"H\n" +
+	"\x1eChangeWorkspaceLinksRelabeling\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\"\xb0\x01\n" +
 	"\x1cChangeWorkspaceLinksResponse\x12E\n" +
 	"\asuccess\x18\x01 \x01(\v2).agentrepl.v1.ChangeWorkspaceLinksSuccessH\x00R\asuccess\x12?\n" +
 	"\x05error\x18\x02 \x01(\v2'.agentrepl.v1.ChangeWorkspaceLinksErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"Q\n" +
 	"\x1bChangeWorkspaceLinksSuccess\x122\n" +
-	"\x05links\x18\x01 \x01(\v2\x1c.agentrepl.v1.WorkspaceLinksR\x05links\"\xcb\t\n" +
+	"\x05links\x18\x01 \x01(\v2\x1c.agentrepl.v1.WorkspaceLinksR\x05links\"\xa8\n" +
+	"\n" +
 	"\x19ChangeWorkspaceLinksError\x12a\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v22.agentrepl.v1.ChangeWorkspaceLinksUnknownWorkspaceH\x00R\x10unknownWorkspace\x12n\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v26.agentrepl.v1.ChangeWorkspaceLinksWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12a\n" +
@@ -1462,7 +1685,8 @@ const file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc = "" +
 	"\x1cpull_request_owned_elsewhere\x18\n" +
 	" \x01(\v2;.agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhereH\x00R\x19pullRequestOwnedElsewhere\x12i\n" +
 	"\x15subpage_of_owned_link\x18\v \x01(\v24.agentrepl.v1.ChangeWorkspaceLinksSubpageOfOwnedLinkH\x00R\x12subpageOfOwnedLink\x12b\n" +
-	"\x12owned_link_unshown\x18\f \x01(\v22.agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshownH\x00R\x10ownedLinkUnshownB\a\n" +
+	"\x12owned_link_unshown\x18\f \x01(\v22.agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshownH\x00R\x10ownedLinkUnshown\x12[\n" +
+	"\x0fduplicate_label\x18\r \x01(\v20.agentrepl.v1.ChangeWorkspaceLinksDuplicateLabelH\x00R\x0eduplicateLabelB\a\n" +
 	"\x05cause\"&\n" +
 	"$ChangeWorkspaceLinksUnknownWorkspace\"M\n" +
 	"(ChangeWorkspaceLinksWorkspaceRefMismatch\x12!\n" +
@@ -1496,7 +1720,11 @@ const file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc = "" +
 	"\x0eowned_page_url\x18\x02 \x01(\tR\fownedPageUrl\"h\n" +
 	"$ChangeWorkspaceLinksOwnedLinkUnshown\x12\x1b\n" +
 	"\towned_url\x18\x01 \x01(\tR\bownedUrl\x12#\n" +
-	"\rreference_url\x18\x02 \x01(\tR\freferenceUrlB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\rreference_url\x18\x02 \x01(\tR\freferenceUrl\"i\n" +
+	"\"ChangeWorkspaceLinksDuplicateLabel\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1b\n" +
+	"\tother_url\x18\x03 \x01(\tR\botherUrlB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescOnce sync.Once
@@ -1510,60 +1738,66 @@ func file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescGZIP() []byt
 	return file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_agentrepl_v1_endpoint_change_workspace_links_proto_goTypes = []any{
 	(*ChangeWorkspaceLinksRequest)(nil),                   // 0: agentrepl.v1.ChangeWorkspaceLinksRequest
 	(*ChangeWorkspaceLinksSet)(nil),                       // 1: agentrepl.v1.ChangeWorkspaceLinksSet
 	(*ChangeWorkspaceLinksRemove)(nil),                    // 2: agentrepl.v1.ChangeWorkspaceLinksRemove
 	(*ChangeWorkspaceLinksShow)(nil),                      // 3: agentrepl.v1.ChangeWorkspaceLinksShow
 	(*ChangeWorkspaceLinksClear)(nil),                     // 4: agentrepl.v1.ChangeWorkspaceLinksClear
-	(*ChangeWorkspaceLinksResponse)(nil),                  // 5: agentrepl.v1.ChangeWorkspaceLinksResponse
-	(*ChangeWorkspaceLinksSuccess)(nil),                   // 6: agentrepl.v1.ChangeWorkspaceLinksSuccess
-	(*ChangeWorkspaceLinksError)(nil),                     // 7: agentrepl.v1.ChangeWorkspaceLinksError
-	(*ChangeWorkspaceLinksUnknownWorkspace)(nil),          // 8: agentrepl.v1.ChangeWorkspaceLinksUnknownWorkspace
-	(*ChangeWorkspaceLinksWorkspaceRefMismatch)(nil),      // 9: agentrepl.v1.ChangeWorkspaceLinksWorkspaceRefMismatch
-	(*ChangeWorkspaceLinksTransferringAway)(nil),          // 10: agentrepl.v1.ChangeWorkspaceLinksTransferringAway
-	(*ChangeWorkspaceLinksNotYetAdopted)(nil),             // 11: agentrepl.v1.ChangeWorkspaceLinksNotYetAdopted
-	(*ChangeWorkspaceLinksInvalidLink)(nil),               // 12: agentrepl.v1.ChangeWorkspaceLinksInvalidLink
-	(*ChangeWorkspaceLinksInvalidLabel)(nil),              // 13: agentrepl.v1.ChangeWorkspaceLinksInvalidLabel
-	(*ChangeWorkspaceLinksUnknownLink)(nil),               // 14: agentrepl.v1.ChangeWorkspaceLinksUnknownLink
-	(*ChangeWorkspaceLinksTooManyShown)(nil),              // 15: agentrepl.v1.ChangeWorkspaceLinksTooManyShown
-	(*ChangeWorkspaceLinksUnknownAnnouncedLink)(nil),      // 16: agentrepl.v1.ChangeWorkspaceLinksUnknownAnnouncedLink
-	(*ChangeWorkspaceLinksPullRequestOwnedElsewhere)(nil), // 17: agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere
-	(*ChangeWorkspaceLinksSubpageOfOwnedLink)(nil),        // 18: agentrepl.v1.ChangeWorkspaceLinksSubpageOfOwnedLink
-	(*ChangeWorkspaceLinksOwnedLinkUnshown)(nil),          // 19: agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshown
-	(*v1.WorkspaceRef)(nil),                               // 20: workspace.v1.WorkspaceRef
-	(*WorkspaceLinkOwnership)(nil),                        // 21: agentrepl.v1.WorkspaceLinkOwnership
-	(*WorkspaceLinks)(nil),                                // 22: agentrepl.v1.WorkspaceLinks
+	(*ChangeWorkspaceLinksRelabel)(nil),                   // 5: agentrepl.v1.ChangeWorkspaceLinksRelabel
+	(*ChangeWorkspaceLinksRelabeling)(nil),                // 6: agentrepl.v1.ChangeWorkspaceLinksRelabeling
+	(*ChangeWorkspaceLinksResponse)(nil),                  // 7: agentrepl.v1.ChangeWorkspaceLinksResponse
+	(*ChangeWorkspaceLinksSuccess)(nil),                   // 8: agentrepl.v1.ChangeWorkspaceLinksSuccess
+	(*ChangeWorkspaceLinksError)(nil),                     // 9: agentrepl.v1.ChangeWorkspaceLinksError
+	(*ChangeWorkspaceLinksUnknownWorkspace)(nil),          // 10: agentrepl.v1.ChangeWorkspaceLinksUnknownWorkspace
+	(*ChangeWorkspaceLinksWorkspaceRefMismatch)(nil),      // 11: agentrepl.v1.ChangeWorkspaceLinksWorkspaceRefMismatch
+	(*ChangeWorkspaceLinksTransferringAway)(nil),          // 12: agentrepl.v1.ChangeWorkspaceLinksTransferringAway
+	(*ChangeWorkspaceLinksNotYetAdopted)(nil),             // 13: agentrepl.v1.ChangeWorkspaceLinksNotYetAdopted
+	(*ChangeWorkspaceLinksInvalidLink)(nil),               // 14: agentrepl.v1.ChangeWorkspaceLinksInvalidLink
+	(*ChangeWorkspaceLinksInvalidLabel)(nil),              // 15: agentrepl.v1.ChangeWorkspaceLinksInvalidLabel
+	(*ChangeWorkspaceLinksUnknownLink)(nil),               // 16: agentrepl.v1.ChangeWorkspaceLinksUnknownLink
+	(*ChangeWorkspaceLinksTooManyShown)(nil),              // 17: agentrepl.v1.ChangeWorkspaceLinksTooManyShown
+	(*ChangeWorkspaceLinksUnknownAnnouncedLink)(nil),      // 18: agentrepl.v1.ChangeWorkspaceLinksUnknownAnnouncedLink
+	(*ChangeWorkspaceLinksPullRequestOwnedElsewhere)(nil), // 19: agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere
+	(*ChangeWorkspaceLinksSubpageOfOwnedLink)(nil),        // 20: agentrepl.v1.ChangeWorkspaceLinksSubpageOfOwnedLink
+	(*ChangeWorkspaceLinksOwnedLinkUnshown)(nil),          // 21: agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshown
+	(*ChangeWorkspaceLinksDuplicateLabel)(nil),            // 22: agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel
+	(*v1.WorkspaceRef)(nil),                               // 23: workspace.v1.WorkspaceRef
+	(*WorkspaceLinkOwnership)(nil),                        // 24: agentrepl.v1.WorkspaceLinkOwnership
+	(*WorkspaceLinks)(nil),                                // 25: agentrepl.v1.WorkspaceLinks
 }
 var file_agentrepl_v1_endpoint_change_workspace_links_proto_depIdxs = []int32{
-	20, // 0: agentrepl.v1.ChangeWorkspaceLinksRequest.workspace:type_name -> workspace.v1.WorkspaceRef
+	23, // 0: agentrepl.v1.ChangeWorkspaceLinksRequest.workspace:type_name -> workspace.v1.WorkspaceRef
 	1,  // 1: agentrepl.v1.ChangeWorkspaceLinksRequest.set:type_name -> agentrepl.v1.ChangeWorkspaceLinksSet
 	2,  // 2: agentrepl.v1.ChangeWorkspaceLinksRequest.remove:type_name -> agentrepl.v1.ChangeWorkspaceLinksRemove
 	3,  // 3: agentrepl.v1.ChangeWorkspaceLinksRequest.show:type_name -> agentrepl.v1.ChangeWorkspaceLinksShow
 	4,  // 4: agentrepl.v1.ChangeWorkspaceLinksRequest.clear:type_name -> agentrepl.v1.ChangeWorkspaceLinksClear
-	21, // 5: agentrepl.v1.ChangeWorkspaceLinksSet.ownership:type_name -> agentrepl.v1.WorkspaceLinkOwnership
-	6,  // 6: agentrepl.v1.ChangeWorkspaceLinksResponse.success:type_name -> agentrepl.v1.ChangeWorkspaceLinksSuccess
-	7,  // 7: agentrepl.v1.ChangeWorkspaceLinksResponse.error:type_name -> agentrepl.v1.ChangeWorkspaceLinksError
-	22, // 8: agentrepl.v1.ChangeWorkspaceLinksSuccess.links:type_name -> agentrepl.v1.WorkspaceLinks
-	8,  // 9: agentrepl.v1.ChangeWorkspaceLinksError.unknown_workspace:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownWorkspace
-	9,  // 10: agentrepl.v1.ChangeWorkspaceLinksError.workspace_ref_mismatch:type_name -> agentrepl.v1.ChangeWorkspaceLinksWorkspaceRefMismatch
-	10, // 11: agentrepl.v1.ChangeWorkspaceLinksError.transferring_away:type_name -> agentrepl.v1.ChangeWorkspaceLinksTransferringAway
-	11, // 12: agentrepl.v1.ChangeWorkspaceLinksError.not_yet_adopted:type_name -> agentrepl.v1.ChangeWorkspaceLinksNotYetAdopted
-	12, // 13: agentrepl.v1.ChangeWorkspaceLinksError.invalid_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksInvalidLink
-	13, // 14: agentrepl.v1.ChangeWorkspaceLinksError.invalid_label:type_name -> agentrepl.v1.ChangeWorkspaceLinksInvalidLabel
-	14, // 15: agentrepl.v1.ChangeWorkspaceLinksError.unknown_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownLink
-	15, // 16: agentrepl.v1.ChangeWorkspaceLinksError.too_many_shown:type_name -> agentrepl.v1.ChangeWorkspaceLinksTooManyShown
-	16, // 17: agentrepl.v1.ChangeWorkspaceLinksError.unknown_announced_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownAnnouncedLink
-	17, // 18: agentrepl.v1.ChangeWorkspaceLinksError.pull_request_owned_elsewhere:type_name -> agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere
-	18, // 19: agentrepl.v1.ChangeWorkspaceLinksError.subpage_of_owned_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksSubpageOfOwnedLink
-	19, // 20: agentrepl.v1.ChangeWorkspaceLinksError.owned_link_unshown:type_name -> agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshown
-	20, // 21: agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere.owner:type_name -> workspace.v1.WorkspaceRef
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	5,  // 5: agentrepl.v1.ChangeWorkspaceLinksRequest.relabel:type_name -> agentrepl.v1.ChangeWorkspaceLinksRelabel
+	24, // 6: agentrepl.v1.ChangeWorkspaceLinksSet.ownership:type_name -> agentrepl.v1.WorkspaceLinkOwnership
+	6,  // 7: agentrepl.v1.ChangeWorkspaceLinksRelabel.labels:type_name -> agentrepl.v1.ChangeWorkspaceLinksRelabeling
+	8,  // 8: agentrepl.v1.ChangeWorkspaceLinksResponse.success:type_name -> agentrepl.v1.ChangeWorkspaceLinksSuccess
+	9,  // 9: agentrepl.v1.ChangeWorkspaceLinksResponse.error:type_name -> agentrepl.v1.ChangeWorkspaceLinksError
+	25, // 10: agentrepl.v1.ChangeWorkspaceLinksSuccess.links:type_name -> agentrepl.v1.WorkspaceLinks
+	10, // 11: agentrepl.v1.ChangeWorkspaceLinksError.unknown_workspace:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownWorkspace
+	11, // 12: agentrepl.v1.ChangeWorkspaceLinksError.workspace_ref_mismatch:type_name -> agentrepl.v1.ChangeWorkspaceLinksWorkspaceRefMismatch
+	12, // 13: agentrepl.v1.ChangeWorkspaceLinksError.transferring_away:type_name -> agentrepl.v1.ChangeWorkspaceLinksTransferringAway
+	13, // 14: agentrepl.v1.ChangeWorkspaceLinksError.not_yet_adopted:type_name -> agentrepl.v1.ChangeWorkspaceLinksNotYetAdopted
+	14, // 15: agentrepl.v1.ChangeWorkspaceLinksError.invalid_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksInvalidLink
+	15, // 16: agentrepl.v1.ChangeWorkspaceLinksError.invalid_label:type_name -> agentrepl.v1.ChangeWorkspaceLinksInvalidLabel
+	16, // 17: agentrepl.v1.ChangeWorkspaceLinksError.unknown_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownLink
+	17, // 18: agentrepl.v1.ChangeWorkspaceLinksError.too_many_shown:type_name -> agentrepl.v1.ChangeWorkspaceLinksTooManyShown
+	18, // 19: agentrepl.v1.ChangeWorkspaceLinksError.unknown_announced_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksUnknownAnnouncedLink
+	19, // 20: agentrepl.v1.ChangeWorkspaceLinksError.pull_request_owned_elsewhere:type_name -> agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere
+	20, // 21: agentrepl.v1.ChangeWorkspaceLinksError.subpage_of_owned_link:type_name -> agentrepl.v1.ChangeWorkspaceLinksSubpageOfOwnedLink
+	21, // 22: agentrepl.v1.ChangeWorkspaceLinksError.owned_link_unshown:type_name -> agentrepl.v1.ChangeWorkspaceLinksOwnedLinkUnshown
+	22, // 23: agentrepl.v1.ChangeWorkspaceLinksError.duplicate_label:type_name -> agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel
+	23, // 24: agentrepl.v1.ChangeWorkspaceLinksPullRequestOwnedElsewhere.owner:type_name -> workspace.v1.WorkspaceRef
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_change_workspace_links_proto_init() }
@@ -1577,12 +1811,13 @@ func file_agentrepl_v1_endpoint_change_workspace_links_proto_init() {
 		(*ChangeWorkspaceLinksRequest_Remove)(nil),
 		(*ChangeWorkspaceLinksRequest_Show)(nil),
 		(*ChangeWorkspaceLinksRequest_Clear)(nil),
+		(*ChangeWorkspaceLinksRequest_Relabel)(nil),
 	}
-	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7].OneofWrappers = []any{
 		(*ChangeWorkspaceLinksResponse_Success)(nil),
 		(*ChangeWorkspaceLinksResponse_Error)(nil),
 	}
-	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[7].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[9].OneofWrappers = []any{
 		(*ChangeWorkspaceLinksError_UnknownWorkspace)(nil),
 		(*ChangeWorkspaceLinksError_WorkspaceRefMismatch)(nil),
 		(*ChangeWorkspaceLinksError_TransferringAway)(nil),
@@ -1595,15 +1830,16 @@ func file_agentrepl_v1_endpoint_change_workspace_links_proto_init() {
 		(*ChangeWorkspaceLinksError_PullRequestOwnedElsewhere)(nil),
 		(*ChangeWorkspaceLinksError_SubpageOfOwnedLink)(nil),
 		(*ChangeWorkspaceLinksError_OwnedLinkUnshown)(nil),
+		(*ChangeWorkspaceLinksError_DuplicateLabel)(nil),
 	}
-	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[11].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_change_workspace_links_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc), len(file_agentrepl_v1_endpoint_change_workspace_links_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

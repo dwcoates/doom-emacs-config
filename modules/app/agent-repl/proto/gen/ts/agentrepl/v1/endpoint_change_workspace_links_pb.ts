@@ -1,12 +1,12 @@
 // endpoint_change_workspace_links.proto — ChangeWorkspaceLinks: store, relabel
-// or remove one of a workspace's links, choose which of them the topbar's
-// link menu shows, or clear them all. AGENT API section.
+// or remove one of a workspace's links, relabel several at once, choose which
+// of them the topbar's link menu shows, or clear them all. AGENT API section.
 //
 // THE LINKS ARE THE TOPBAR NAME'S MENU. While the menu shows any link, the
-// workspace's name beneath the topbar's summary is drawn underlined. While it
-// shows one link, a click on the name opens it; while it shows several, the
-// click drops a menu of their labels, most recently set first, and a pick
-// opens that link the way every outward link opens: OpenExternal, in the
+// workspace's name beneath the topbar's summary is drawn underlined, and a
+// click on the name drops a menu of their labels (a pull request's row reads
+// its GitHub title), owned links first, however many it shows; a pick opens
+// that link the way every outward link opens: OpenExternal, in the
 // Chrome profile of the account the workspace's session spends as.
 //
 // OWNED OR A REFERENCE. Every link says whether the workspace's work made
@@ -17,6 +17,15 @@
 // THE AGENT KEEPS THEM CURRENT. An agent stores, without asking anyone, every
 // link supplied in its conversation that bears on the workspace's task (a pull
 // request, a ticket, a design doc, a dashboard), each under a short label.
+//
+// EVERY LABEL SAYS WHICH LINK IT IS. A label is brief but specific to what the
+// link is of ("Discussing determinism of Game Review"), never generic ("Slack
+// thread"), and no two of a workspace's links carry the same label
+// (`duplicate_label`). When a new link would read like one already held, the
+// older ones are relabeled with it (the relabel arm) so every row stays
+// distinguishable. A web link a settled response names is stored by the
+// daemon as a reference, titled by a headless model call that may retitle the
+// workspace's other links in the same write for the same reason.
 //
 // DURABLE: the daemon records the links on the workspace, so they stand across
 // a daemon restart, and every change republishes the workspace's topbar.
@@ -38,7 +47,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_change_workspace_links.proto.
  */
 export const file_agentrepl_v1_endpoint_change_workspace_links: GenFile = /*@__PURE__*/
-  fileDesc("CjJhZ2VudHJlcGwvdjEvZW5kcG9pbnRfY2hhbmdlX3dvcmtzcGFjZV9saW5rcy5wcm90bxIMYWdlbnRyZXBsLnYxIroCChtDaGFuZ2VXb3Jrc3BhY2VMaW5rc1JlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhI0CgNzZXQYAiABKAsyJS5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NTZXRIABI6CgZyZW1vdmUYAyABKAsyKC5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NSZW1vdmVIABI2CgRzaG93GAQgASgLMiYuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzU2hvd0gAEjgKBWNsZWFyGAUgASgLMicuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzQ2xlYXJIAEIICgZjaGFuZ2UibgoXQ2hhbmdlV29ya3NwYWNlTGlua3NTZXQSCwoDdXJsGAEgASgJEg0KBWxhYmVsGAIgASgJEjcKCW93bmVyc2hpcBgDIAEoCzIkLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VMaW5rT3duZXJzaGlwIikKGkNoYW5nZVdvcmtzcGFjZUxpbmtzUmVtb3ZlEgsKA3VybBgBIAEoCSIoChhDaGFuZ2VXb3Jrc3BhY2VMaW5rc1Nob3cSDAoEdXJscxgBIAMoCSIbChlDaGFuZ2VXb3Jrc3BhY2VMaW5rc0NsZWFyIqABChxDaGFuZ2VXb3Jrc3BhY2VMaW5rc1Jlc3BvbnNlEjwKB3N1Y2Nlc3MYASABKAsyKS5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NTdWNjZXNzSAASOAoFZXJyb3IYAiABKAsyJy5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NFcnJvckgAQggKBnJlc3VsdCJKChtDaGFuZ2VXb3Jrc3BhY2VMaW5rc1N1Y2Nlc3MSKwoFbGlua3MYASABKAsyHC5hZ2VudHJlcGwudjEuV29ya3NwYWNlTGlua3Mi9QcKGUNoYW5nZVdvcmtzcGFjZUxpbmtzRXJyb3ISTwoRdW5rbm93bl93b3Jrc3BhY2UYASABKAsyMi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NVbmtub3duV29ya3NwYWNlSAASWAoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzI2LmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1dvcmtzcGFjZVJlZk1pc21hdGNoSAASTwoRdHJhbnNmZXJyaW5nX2F3YXkYAyABKAsyMi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NUcmFuc2ZlcnJpbmdBd2F5SAASSgoPbm90X3lldF9hZG9wdGVkGAQgASgLMi8uYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzTm90WWV0QWRvcHRlZEgAEkUKDGludmFsaWRfbGluaxgFIAEoCzItLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc0ludmFsaWRMaW5rSAASRwoNaW52YWxpZF9sYWJlbBgGIAEoCzIuLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc0ludmFsaWRMYWJlbEgAEkUKDHVua25vd25fbGluaxgHIAEoCzItLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1Vua25vd25MaW5rSAASSAoOdG9vX21hbnlfc2hvd24YCCABKAsyLi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NUb29NYW55U2hvd25IABJYChZ1bmtub3duX2Fubm91bmNlZF9saW5rGAkgASgLMjYuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bkFubm91bmNlZExpbmtIABJjChxwdWxsX3JlcXVlc3Rfb3duZWRfZWxzZXdoZXJlGAogASgLMjsuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzUHVsbFJlcXVlc3RPd25lZEVsc2V3aGVyZUgAElUKFXN1YnBhZ2Vfb2Zfb3duZWRfbGluaxgLIAEoCzI0LmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1N1YnBhZ2VPZk93bmVkTGlua0gAElAKEm93bmVkX2xpbmtfdW5zaG93bhgMIAEoCzIyLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc093bmVkTGlua1Vuc2hvd25IAEIHCgVjYXVzZSImCiRDaGFuZ2VXb3Jrc3BhY2VMaW5rc1Vua25vd25Xb3Jrc3BhY2UiQAooQ2hhbmdlV29ya3NwYWNlTGlua3NXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiNwokQ2hhbmdlV29ya3NwYWNlTGlua3NUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiRQohQ2hhbmdlV29ya3NwYWNlTGlua3NOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzcyI+Ch9DaGFuZ2VXb3Jrc3BhY2VMaW5rc0ludmFsaWRMaW5rEgsKA3VybBgBIAEoCRIOCgZyZWFzb24YAiABKAkiQQogQ2hhbmdlV29ya3NwYWNlTGlua3NJbnZhbGlkTGFiZWwSDQoFbGFiZWwYASABKAkSDgoGcmVhc29uGAIgASgJIi4KH0NoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bkxpbmsSCwoDdXJsGAEgASgJIkAKIENoYW5nZVdvcmtzcGFjZUxpbmtzVG9vTWFueVNob3duEg0KBW5hbWVkGAEgASgNEg0KBWxpbWl0GAIgASgNIjcKKENoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bkFubm91bmNlZExpbmsSCwoDdXJsGAEgASgJInsKLUNoYW5nZVdvcmtzcGFjZUxpbmtzUHVsbFJlcXVlc3RPd25lZEVsc2V3aGVyZRILCgN1cmwYASABKAkSKQoFb3duZXIYAiABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEhIKCm93bmVyX25hbWUYAyABKAkiTQomQ2hhbmdlV29ya3NwYWNlTGlua3NTdWJwYWdlT2ZPd25lZExpbmsSCwoDdXJsGAEgASgJEhYKDm93bmVkX3BhZ2VfdXJsGAIgASgJIlAKJENoYW5nZVdvcmtzcGFjZUxpbmtzT3duZWRMaW5rVW5zaG93bhIRCglvd25lZF91cmwYASABKAkSFQoNcmVmZXJlbmNlX3VybBgCIAEoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_agentrepl_v1_workspace_links, file_workspace_v1_workspace]);
+  fileDesc("CjJhZ2VudHJlcGwvdjEvZW5kcG9pbnRfY2hhbmdlX3dvcmtzcGFjZV9saW5rcy5wcm90bxIMYWdlbnRyZXBsLnYxIvgCChtDaGFuZ2VXb3Jrc3BhY2VMaW5rc1JlcXVlc3QSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhI0CgNzZXQYAiABKAsyJS5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NTZXRIABI6CgZyZW1vdmUYAyABKAsyKC5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NSZW1vdmVIABI2CgRzaG93GAQgASgLMiYuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzU2hvd0gAEjgKBWNsZWFyGAUgASgLMicuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzQ2xlYXJIABI8CgdyZWxhYmVsGAYgASgLMikuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzUmVsYWJlbEgAQggKBmNoYW5nZSJuChdDaGFuZ2VXb3Jrc3BhY2VMaW5rc1NldBILCgN1cmwYASABKAkSDQoFbGFiZWwYAiABKAkSNwoJb3duZXJzaGlwGAMgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxpbmtPd25lcnNoaXAiKQoaQ2hhbmdlV29ya3NwYWNlTGlua3NSZW1vdmUSCwoDdXJsGAEgASgJIigKGENoYW5nZVdvcmtzcGFjZUxpbmtzU2hvdxIMCgR1cmxzGAEgAygJIhsKGUNoYW5nZVdvcmtzcGFjZUxpbmtzQ2xlYXIiWwobQ2hhbmdlV29ya3NwYWNlTGlua3NSZWxhYmVsEjwKBmxhYmVscxgBIAMoCzIsLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1JlbGFiZWxpbmciPAoeQ2hhbmdlV29ya3NwYWNlTGlua3NSZWxhYmVsaW5nEgsKA3VybBgBIAEoCRINCgVsYWJlbBgCIAEoCSKgAQocQ2hhbmdlV29ya3NwYWNlTGlua3NSZXNwb25zZRI8CgdzdWNjZXNzGAEgASgLMikuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzU3VjY2Vzc0gAEjgKBWVycm9yGAIgASgLMicuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzRXJyb3JIAEIICgZyZXN1bHQiSgobQ2hhbmdlV29ya3NwYWNlTGlua3NTdWNjZXNzEisKBWxpbmtzGAEgASgLMhwuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxpbmtzIsIIChlDaGFuZ2VXb3Jrc3BhY2VMaW5rc0Vycm9yEk8KEXVua25vd25fd29ya3NwYWNlGAEgASgLMjIuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bldvcmtzcGFjZUgAElgKFndvcmtzcGFjZV9yZWZfbWlzbWF0Y2gYAiABKAsyNi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEk8KEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMjIuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzVHJhbnNmZXJyaW5nQXdheUgAEkoKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIvLmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc05vdFlldEFkb3B0ZWRIABJFCgxpbnZhbGlkX2xpbmsYBSABKAsyLS5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NJbnZhbGlkTGlua0gAEkcKDWludmFsaWRfbGFiZWwYBiABKAsyLi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NJbnZhbGlkTGFiZWxIABJFCgx1bmtub3duX2xpbmsYByABKAsyLS5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NVbmtub3duTGlua0gAEkgKDnRvb19tYW55X3Nob3duGAggASgLMi4uYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzVG9vTWFueVNob3duSAASWAoWdW5rbm93bl9hbm5vdW5jZWRfbGluaxgJIAEoCzI2LmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1Vua25vd25Bbm5vdW5jZWRMaW5rSAASYwoccHVsbF9yZXF1ZXN0X293bmVkX2Vsc2V3aGVyZRgKIAEoCzI7LmFnZW50cmVwbC52MS5DaGFuZ2VXb3Jrc3BhY2VMaW5rc1B1bGxSZXF1ZXN0T3duZWRFbHNld2hlcmVIABJVChVzdWJwYWdlX29mX293bmVkX2xpbmsYCyABKAsyNC5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NTdWJwYWdlT2ZPd25lZExpbmtIABJQChJvd25lZF9saW5rX3Vuc2hvd24YDCABKAsyMi5hZ2VudHJlcGwudjEuQ2hhbmdlV29ya3NwYWNlTGlua3NPd25lZExpbmtVbnNob3duSAASSwoPZHVwbGljYXRlX2xhYmVsGA0gASgLMjAuYWdlbnRyZXBsLnYxLkNoYW5nZVdvcmtzcGFjZUxpbmtzRHVwbGljYXRlTGFiZWxIAEIHCgVjYXVzZSImCiRDaGFuZ2VXb3Jrc3BhY2VMaW5rc1Vua25vd25Xb3Jrc3BhY2UiQAooQ2hhbmdlV29ya3NwYWNlTGlua3NXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiNwokQ2hhbmdlV29ya3NwYWNlTGlua3NUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiRQohQ2hhbmdlV29ya3NwYWNlTGlua3NOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzcyI+Ch9DaGFuZ2VXb3Jrc3BhY2VMaW5rc0ludmFsaWRMaW5rEgsKA3VybBgBIAEoCRIOCgZyZWFzb24YAiABKAkiQQogQ2hhbmdlV29ya3NwYWNlTGlua3NJbnZhbGlkTGFiZWwSDQoFbGFiZWwYASABKAkSDgoGcmVhc29uGAIgASgJIi4KH0NoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bkxpbmsSCwoDdXJsGAEgASgJIkAKIENoYW5nZVdvcmtzcGFjZUxpbmtzVG9vTWFueVNob3duEg0KBW5hbWVkGAEgASgNEg0KBWxpbWl0GAIgASgNIjcKKENoYW5nZVdvcmtzcGFjZUxpbmtzVW5rbm93bkFubm91bmNlZExpbmsSCwoDdXJsGAEgASgJInsKLUNoYW5nZVdvcmtzcGFjZUxpbmtzUHVsbFJlcXVlc3RPd25lZEVsc2V3aGVyZRILCgN1cmwYASABKAkSKQoFb3duZXIYAiABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEhIKCm93bmVyX25hbWUYAyABKAkiTQomQ2hhbmdlV29ya3NwYWNlTGlua3NTdWJwYWdlT2ZPd25lZExpbmsSCwoDdXJsGAEgASgJEhYKDm93bmVkX3BhZ2VfdXJsGAIgASgJIlAKJENoYW5nZVdvcmtzcGFjZUxpbmtzT3duZWRMaW5rVW5zaG93bhIRCglvd25lZF91cmwYASABKAkSFQoNcmVmZXJlbmNlX3VybBgCIAEoCSJTCiJDaGFuZ2VXb3Jrc3BhY2VMaW5rc0R1cGxpY2F0ZUxhYmVsEgsKA3VybBgBIAEoCRINCgVsYWJlbBgCIAEoCRIRCglvdGhlcl91cmwYAyABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_workspace_links, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.ChangeWorkspaceLinksRequest
@@ -90,6 +99,14 @@ export type ChangeWorkspaceLinksRequest = Message<"agentrepl.v1.ChangeWorkspaceL
      */
     value: ChangeWorkspaceLinksClear;
     case: "clear";
+  } | {
+    /**
+     * Relabel several stored links at once.
+     *
+     * @generated from field: agentrepl.v1.ChangeWorkspaceLinksRelabel relabel = 6;
+     */
+    value: ChangeWorkspaceLinksRelabel;
+    case: "relabel";
   } | { case: undefined; value?: undefined };
 };
 
@@ -221,6 +238,61 @@ export const ChangeWorkspaceLinksClearSchema: GenMessage<ChangeWorkspaceLinksCle
   messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 4);
 
 /**
+ * Give several stored links new labels in one write, so labels that must
+ * change together to stay distinguishable never read alike in between. Each
+ * link keeps its ownership, its placement in the menu and its recency. A url
+ * the workspace does not hold is refused (`unknown_link`), a label that is not
+ * two to eight words in one sentence `invalid_label`, and a label another link
+ * carries `duplicate_label`; nothing is relabeled on any refusal.
+ *
+ * @generated from message agentrepl.v1.ChangeWorkspaceLinksRelabel
+ */
+export type ChangeWorkspaceLinksRelabel = Message<"agentrepl.v1.ChangeWorkspaceLinksRelabel"> & {
+  /**
+   * The links and their new labels. At least one, each url once, none blank,
+   * or the request is malformed (Connect InvalidArgument).
+   *
+   * @generated from field: repeated agentrepl.v1.ChangeWorkspaceLinksRelabeling labels = 1;
+   */
+  labels: ChangeWorkspaceLinksRelabeling[];
+};
+
+/**
+ * Describes the message agentrepl.v1.ChangeWorkspaceLinksRelabel.
+ * Use `create(ChangeWorkspaceLinksRelabelSchema)` to create a new message.
+ */
+export const ChangeWorkspaceLinksRelabelSchema: GenMessage<ChangeWorkspaceLinksRelabel> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 5);
+
+/**
+ * One link's new label.
+ *
+ * @generated from message agentrepl.v1.ChangeWorkspaceLinksRelabeling
+ */
+export type ChangeWorkspaceLinksRelabeling = Message<"agentrepl.v1.ChangeWorkspaceLinksRelabeling"> & {
+  /**
+   * The stored link's url, exactly as it was set.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * What the menu draws for it from now on.
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.ChangeWorkspaceLinksRelabeling.
+ * Use `create(ChangeWorkspaceLinksRelabelingSchema)` to create a new message.
+ */
+export const ChangeWorkspaceLinksRelabelingSchema: GenMessage<ChangeWorkspaceLinksRelabeling> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 6);
+
+/**
  * THE ARM IS THE OUTCOME.
  *
  * @generated from message agentrepl.v1.ChangeWorkspaceLinksResponse
@@ -249,7 +321,7 @@ export type ChangeWorkspaceLinksResponse = Message<"agentrepl.v1.ChangeWorkspace
  * Use `create(ChangeWorkspaceLinksResponseSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksResponseSchema: GenMessage<ChangeWorkspaceLinksResponse> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 5);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 7);
 
 /**
  * Recorded; the workspace's topbar push carries the new menu.
@@ -271,7 +343,7 @@ export type ChangeWorkspaceLinksSuccess = Message<"agentrepl.v1.ChangeWorkspaceL
  * Use `create(ChangeWorkspaceLinksSuccessSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksSuccessSchema: GenMessage<ChangeWorkspaceLinksSuccess> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 6);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 8);
 
 /**
  * The daemon's refusals; nothing was recorded. Validation failures (an unset
@@ -388,6 +460,15 @@ export type ChangeWorkspaceLinksError = Message<"agentrepl.v1.ChangeWorkspaceLin
      */
     value: ChangeWorkspaceLinksOwnedLinkUnshown;
     case: "ownedLinkUnshown";
+  } | {
+    /**
+     * A set or a relabel gave a link the label another of the workspace's
+     * links carries, compared without regard to case.
+     *
+     * @generated from field: agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel duplicate_label = 13;
+     */
+    value: ChangeWorkspaceLinksDuplicateLabel;
+    case: "duplicateLabel";
   } | { case: undefined; value?: undefined };
 };
 
@@ -396,7 +477,7 @@ export type ChangeWorkspaceLinksError = Message<"agentrepl.v1.ChangeWorkspaceLin
  * Use `create(ChangeWorkspaceLinksErrorSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksErrorSchema: GenMessage<ChangeWorkspaceLinksError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 7);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 9);
 
 /**
  * The workspace id is not in the daemon's registry. DELIBERATELY EMPTY.
@@ -411,7 +492,7 @@ export type ChangeWorkspaceLinksUnknownWorkspace = Message<"agentrepl.v1.ChangeW
  * Use `create(ChangeWorkspaceLinksUnknownWorkspaceSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksUnknownWorkspaceSchema: GenMessage<ChangeWorkspaceLinksUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 8);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 10);
 
 /**
  * The echoed dir disagrees with the registry's dir for this id.
@@ -432,7 +513,7 @@ export type ChangeWorkspaceLinksWorkspaceRefMismatch = Message<"agentrepl.v1.Cha
  * Use `create(ChangeWorkspaceLinksWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksWorkspaceRefMismatchSchema: GenMessage<ChangeWorkspaceLinksWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 9);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 11);
 
 /**
  * This daemon released the workspace to a successor.
@@ -453,7 +534,7 @@ export type ChangeWorkspaceLinksTransferringAway = Message<"agentrepl.v1.ChangeW
  * Use `create(ChangeWorkspaceLinksTransferringAwaySchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksTransferringAwaySchema: GenMessage<ChangeWorkspaceLinksTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 10);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 12);
 
 /**
  * A joining daemon has not finished adopting this workspace yet.
@@ -479,7 +560,7 @@ export type ChangeWorkspaceLinksNotYetAdopted = Message<"agentrepl.v1.ChangeWork
  * Use `create(ChangeWorkspaceLinksNotYetAdoptedSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksNotYetAdoptedSchema: GenMessage<ChangeWorkspaceLinksNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 11);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 13);
 
 /**
  * The url is not one the external browser opens.
@@ -508,7 +589,7 @@ export type ChangeWorkspaceLinksInvalidLink = Message<"agentrepl.v1.ChangeWorksp
  * Use `create(ChangeWorkspaceLinksInvalidLinkSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksInvalidLinkSchema: GenMessage<ChangeWorkspaceLinksInvalidLink> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 12);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 14);
 
 /**
  * The label is not one the menu draws.
@@ -538,7 +619,7 @@ export type ChangeWorkspaceLinksInvalidLabel = Message<"agentrepl.v1.ChangeWorks
  * Use `create(ChangeWorkspaceLinksInvalidLabelSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksInvalidLabelSchema: GenMessage<ChangeWorkspaceLinksInvalidLabel> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 13);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 15);
 
 /**
  * A remove or a show named a url the workspace does not hold.
@@ -559,7 +640,7 @@ export type ChangeWorkspaceLinksUnknownLink = Message<"agentrepl.v1.ChangeWorksp
  * Use `create(ChangeWorkspaceLinksUnknownLinkSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksUnknownLinkSchema: GenMessage<ChangeWorkspaceLinksUnknownLink> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 14);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 16);
 
 /**
  * A show named more links than the menu shows.
@@ -587,7 +668,7 @@ export type ChangeWorkspaceLinksTooManyShown = Message<"agentrepl.v1.ChangeWorks
  * Use `create(ChangeWorkspaceLinksTooManyShownSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksTooManyShownSchema: GenMessage<ChangeWorkspaceLinksTooManyShown> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 15);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 17);
 
 /**
  * The announced url is not a link the workspace holds.
@@ -608,7 +689,7 @@ export type ChangeWorkspaceLinksUnknownAnnouncedLink = Message<"agentrepl.v1.Cha
  * Use `create(ChangeWorkspaceLinksUnknownAnnouncedLinkSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksUnknownAnnouncedLinkSchema: GenMessage<ChangeWorkspaceLinksUnknownAnnouncedLink> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 16);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 18);
 
 /**
  * The pull request is already owned by another open workspace. Nothing was
@@ -645,7 +726,7 @@ export type ChangeWorkspaceLinksPullRequestOwnedElsewhere = Message<"agentrepl.v
  * Use `create(ChangeWorkspaceLinksPullRequestOwnedElsewhereSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksPullRequestOwnedElsewhereSchema: GenMessage<ChangeWorkspaceLinksPullRequestOwnedElsewhere> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 17);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 19);
 
 /**
  * The owned link names a GNS subpage of a page the workspace already owns.
@@ -682,7 +763,7 @@ export type ChangeWorkspaceLinksSubpageOfOwnedLink = Message<"agentrepl.v1.Chang
  * Use `create(ChangeWorkspaceLinksSubpageOfOwnedLinkSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksSubpageOfOwnedLinkSchema: GenMessage<ChangeWorkspaceLinksSubpageOfOwnedLink> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 18);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 20);
 
 /**
  * A show named a reference while it left an owned link out, and the owned
@@ -714,5 +795,41 @@ export type ChangeWorkspaceLinksOwnedLinkUnshown = Message<"agentrepl.v1.ChangeW
  * Use `create(ChangeWorkspaceLinksOwnedLinkUnshownSchema)` to create a new message.
  */
 export const ChangeWorkspaceLinksOwnedLinkUnshownSchema: GenMessage<ChangeWorkspaceLinksOwnedLinkUnshown> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 19);
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 21);
+
+/**
+ * The label is already another link's. Nothing was written: the agent
+ * relabels the two so each says which link it is.
+ *
+ * @generated from message agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel
+ */
+export type ChangeWorkspaceLinksDuplicateLabel = Message<"agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel"> & {
+  /**
+   * The url the request labeled.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * The label it named.
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * The link already carrying that label.
+   *
+   * @generated from field: string other_url = 3;
+   */
+  otherUrl: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.ChangeWorkspaceLinksDuplicateLabel.
+ * Use `create(ChangeWorkspaceLinksDuplicateLabelSchema)` to create a new message.
+ */
+export const ChangeWorkspaceLinksDuplicateLabelSchema: GenMessage<ChangeWorkspaceLinksDuplicateLabel> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_change_workspace_links, 22);
 

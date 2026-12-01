@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	neturl "net/url"
 
 	"agentrepl/logging/logsite"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
@@ -51,7 +50,8 @@ type WatcherFollows interface {
 // anchors it, so the verb answers at once whether GitHub is up or not. A url the
 // external browser would refuse to open is refused invalid_link, and a label
 // that is not two to eight words in one sentence invalid_label, before
-// anything is written. An owned link may name ANNOUNCES, a link the workspace
+// anything is written, and a label another link carries duplicate_label,
+// nothing stored. An owned link may name ANNOUNCES, a link the workspace
 // already holds that it announces (agentrepl.v1.WorkspaceLinkOwned.announces);
 // an announced url it does not hold is refused unknown_announced_link. An
 // owned GNS subpage of a GNS page the workspace already owns is refused
@@ -156,6 +156,25 @@ func (v *verbs) ShowLinks(ctx context.Context, ws ids.WorkspaceID, urls []string
 	})
 }
 
+// RelabelLinks gives each of LABELS' links its new label in one write
+// (agentrepl.v1.ChangeWorkspaceLinksRelabel), keeping each link's ownership,
+// placement and recency. A label that is not two to eight words in one
+// sentence is refused invalid_label, a url the workspace does not hold
+// unknown_link, and a label another link carries duplicate_label, with
+// nothing changed.
+func (v *verbs) RelabelLinks(ctx context.Context, ws ids.WorkspaceID, labels []wsm.LinkLabel) ([]wsm.WorkspaceLink, error) {
+	return v.changeLinks(ctx, ws, dlog.Context{"labels": labels}, logsite.Msg("relabeled links"), func(log dlog.Logger) ([]wsm.WorkspaceLink, error) {
+		for _, l := range labels {
+			if err := validLinkLabel(l.Label); err != nil {
+				return nil, refuseWith(log, rpcChangeWorkspaceLinks, ArmInvalidLabel,
+					fmt.Sprintf("%q is not a label the menu draws: %v", l.Label, err), false,
+					map[string]any{"label": l.Label, "reason": err.Error()})
+			}
+		}
+		return v.deps.DB.RelabelWorkspaceLinks(ctx, ws, labels)
+	})
+}
+
 // ClearLinks removes every stored link (agentrepl.v1.ChangeWorkspaceLinksClear).
 func (v *verbs) ClearLinks(ctx context.Context, ws ids.WorkspaceID) ([]wsm.WorkspaceLink, error) {
 	return v.changeLinks(ctx, ws, dlog.Context{}, logsite.Msg("cleared the links"), func(dlog.Logger) ([]wsm.WorkspaceLink, error) {
@@ -179,6 +198,7 @@ func (v *verbs) changeLinks(ctx context.Context, ws ids.WorkspaceID, fields dlog
 	var ownedElsewhere *wsm.PullRequestOwnedElsewhereError
 	var subpage *wsm.SubpageOfOwnedLinkError
 	var ownedUnshown *wsm.OwnedLinkUnshownError
+	var duplicate *wsm.DuplicateLabelError
 	_, refused := AsRefusal(err)
 	switch {
 	case errors.As(err, &ownedElsewhere):
@@ -197,6 +217,10 @@ func (v *verbs) changeLinks(ctx context.Context, ws ids.WorkspaceID, fields dlog
 		return nil, refuseWith(log, rpcChangeWorkspaceLinks, ArmOwnedLinkUnshown,
 			fmt.Sprintf("the show leaves the owned link %q unshown while it shows the reference %q; owned links come first", ownedUnshown.OwnedURL, ownedUnshown.ReferenceURL), false,
 			map[string]any{"owned_url": ownedUnshown.OwnedURL, "reference_url": ownedUnshown.ReferenceURL})
+	case errors.As(err, &duplicate):
+		return nil, refuseWith(log, rpcChangeWorkspaceLinks, ArmDuplicateLabel,
+			fmt.Sprintf("the label %q is already the label of %q; every link's label says which link it is", duplicate.Label, duplicate.OtherURL), false,
+			map[string]any{"url": duplicate.URL, "label": duplicate.Label, "other_url": duplicate.OtherURL})
 	case refused:
 		return nil, err
 	case err != nil:
@@ -236,51 +260,6 @@ func (v *verbs) RepublishLinks(ctx context.Context, ws ids.WorkspaceID) error {
 	}
 	v.publishLinks(ws, links)
 	log.Debug(opRepublishLinks, "republished the workspace's links", dlog.Context{"links": len(links), "open_owned_pull_request": wsm.OwnedPullRequestOpen(links)})
-	return nil
-}
-
-// responseLinkLabel is the label a link read out of a response is stored
-// under: two to eight words, naming the host it points at.
-func responseLinkLabel(rawURL string) string {
-	host := rawURL
-	if parsed, err := neturl.Parse(rawURL); err == nil && parsed.Host != "" {
-		host = parsed.Host
-	}
-	return "Response link " + host
-}
-
-// AddResponseLinks stores each of URLS as a reference link of WS unless WS
-// already holds a link to it, whatever its label or ownership, so a link the
-// workspace stored itself is never touched, and a later owned set of the url
-// takes the stored one over (SetLink relabels it and sets its ownership). The
-// links are republished when any was stored.
-func (v *verbs) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) error {
-	_, log, err := v.record(ctx, rpcChangeWorkspaceLinks, ws)
-	if err != nil {
-		return err
-	}
-	stored := 0
-	for _, url := range urls {
-		var pr *wsm.PullRequestKey
-		if key, ok := ghrefs.ParseURL(url); ok {
-			pr = &key
-		}
-		added, err := v.deps.DB.AddWorkspaceLinkIfAbsent(ctx, ws, url, responseLinkLabel(url), pr)
-		if err != nil {
-			log.Error(opAddResponseLinks, "could not store a link a response named", dlog.Context{"url": url, "cause": err.Error()})
-			return fmt.Errorf("store the response link %q of %q: %w", url, ws, err)
-		}
-		if added {
-			stored++
-		}
-	}
-	if stored == 0 {
-		return nil
-	}
-	if err := v.RepublishLinks(ctx, ws); err != nil {
-		return err
-	}
-	log.Info(opAddResponseLinks, "stored the web links a response named as the workspace's reference links", dlog.Context{"urls": urls, "stored": stored})
 	return nil
 }
 
@@ -335,7 +314,7 @@ func ShownLinks(links []wsm.WorkspaceLink) []topbar.Link {
 	var shown []topbar.Link
 	for _, link := range links {
 		if link.Shown {
-			shown = append(shown, topbar.Link{Label: link.Label, URL: link.URL, Owned: link.Owned, State: link.State, Subscribed: link.Subscribed()})
+			shown = append(shown, topbar.Link{Label: link.Label, URL: link.URL, Owned: link.Owned, State: link.State, Title: link.Title, Subscribed: link.Subscribed()})
 		}
 	}
 	return shown

@@ -311,6 +311,10 @@ const (
 	// link unshown while it shows a reference, when the owned links alone fit
 	// the menu. Its `owned_url` and `reference_url` fields name the two.
 	ArmOwnedLinkUnshown = "owned_link_unshown"
+	// ArmDuplicateLabel is a ChangeWorkspaceLinks set or relabel giving a
+	// link the label another of the workspace's links carries. Its `url`,
+	// `label` and `other_url` fields name the two.
+	ArmDuplicateLabel = "duplicate_label"
 	// ArmNoBrowserConfigured is an OpenExternal on a daemon that resolved no
 	// external browser launcher at all.
 	ArmNoBrowserConfigured = "no_browser_configured"

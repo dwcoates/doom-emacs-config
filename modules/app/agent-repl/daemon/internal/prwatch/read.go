@@ -157,18 +157,19 @@ func (r *reader) read(ctx context.Context, pr watcherstore.PullRequestKey, check
 }
 
 // readState reads PR itself and nothing of its lists: the state of a linked
-// pull request no subscription reads (Watcher.pollLinked). It shares read's
-// conditional page, so a pull request both kinds read costs one request.
-func (r *reader) readState(ctx context.Context, pr watcherstore.PullRequestKey) (watcherstore.PullRequestState, error) {
+// pull request no subscription reads (Watcher.pollLinked), and its title. It
+// shares read's conditional page, so a pull request both kinds read costs one
+// request.
+func (r *reader) readState(ctx context.Context, pr watcherstore.PullRequestKey) (watcherstore.PullRequestState, string, error) {
 	body, err := r.get(ctx, fmt.Sprintf("repos/%s/%s/pulls/%d", pr.Owner, pr.Repo, pr.Number))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	remote, err := decodePR(body)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return stateOf(remote), nil
+	return stateOf(remote), remote.Title, nil
 }
 
 // get reads one resource conditionally, answering its body: the fresh one,

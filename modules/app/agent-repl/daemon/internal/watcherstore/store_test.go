@@ -192,6 +192,49 @@ func TestOpenRefusesAFileOfAnotherLayout(t *testing.T) {
 	}
 }
 
+func TestOpenCarriesALayoutOneFileForward(t *testing.T) {
+	// Arrange: a file as the previous build left it, without the title column.
+	s, logs := testStore(t)
+	corrupt(t, s, `ALTER TABLE main.pull_request_states DROP COLUMN title`)
+	corrupt(t, s, `INSERT INTO main.pull_request_states (owner, repo, number, state, read_at) VALUES ('ChessCom', 'doom', 7, 'open', 1)`)
+	corrupt(t, s, `UPDATE main.layout SET version = 1`)
+	s.Close()
+
+	// Act
+	got, err := Open(context.Background(), filepath.Join(s.dir, stateroot.WatcherDBName), filepath.Join(s.dir, "wsm.db"), logs)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Open refused a layout one file: %v", err)
+	}
+	defer got.Close()
+	rig := &rig{Store: got, dir: s.dir}
+	if v := scalar[int](t, rig, `SELECT version FROM main.layout`); v != LayoutVersion {
+		t.Fatalf("layout = %d, want %d", v, LayoutVersion)
+	}
+	if title := scalar[string](t, rig, `SELECT title FROM main.pull_request_states WHERE number = 7`); title != "" {
+		t.Fatalf("title of the carried row = %q, want empty until the next read", title)
+	}
+	if !hasRecord(logs, "info", "watcher.store.migrate", "carried the Watcher's state file one layout forward") {
+		t.Fatalf("no record of the step: %+v", logs.Records())
+	}
+}
+
+func TestOpenRefusesAFileOfLayoutZero(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	corrupt(t, s, `UPDATE main.layout SET version = 0`)
+	s.Close()
+
+	// Act
+	_, err := Open(context.Background(), filepath.Join(s.dir, stateroot.WatcherDBName), filepath.Join(s.dir, "wsm.db"), dlog.Nowhere())
+
+	// Assert
+	if err == nil {
+		t.Fatal("Open read a file of layout zero")
+	}
+}
+
 func TestOpenRefusesADaemonStateFileThatIsNotThere(t *testing.T) {
 	// Act
 	_, err := Open(context.Background(), filepath.Join(t.TempDir(), stateroot.WatcherDBName), filepath.Join(t.TempDir(), "absent.db"), dlog.Nowhere())

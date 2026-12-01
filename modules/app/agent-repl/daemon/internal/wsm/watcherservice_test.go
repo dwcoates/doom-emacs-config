@@ -297,7 +297,7 @@ func TestALinkDrawsItsPullRequestsStateThroughTheAttach(t *testing.T) {
 	r := withWatcher(t)
 	ws := testWorkspace(t, r.store).ID
 	mustSetLink(t, r.store, ws, LinkSet{URL: ownedURL, Label: "the pull request", PullRequest: &prKey})
-	if _, err := r.watcher.RecordPullRequestState(context.Background(), prKey, watcherstore.PullRequestStateMerged, instant); err != nil {
+	if _, err := r.watcher.RecordPullRequestState(context.Background(), prKey, watcherstore.PullRequestStateMerged, "", instant); err != nil {
 		t.Fatal(err)
 	}
 
@@ -307,6 +307,24 @@ func TestALinkDrawsItsPullRequestsStateThroughTheAttach(t *testing.T) {
 	// Assert
 	if len(links) != 1 || links[0].State != PullRequestStateMerged {
 		t.Fatalf("links = %+v, want the merged state", links)
+	}
+}
+
+func TestALinkDrawsItsPullRequestsTitleThroughTheAttach(t *testing.T) {
+	// Arrange
+	r := withWatcher(t)
+	ws := testWorkspace(t, r.store).ID
+	mustSetLink(t, r.store, ws, LinkSet{URL: ownedURL, Label: "the agent's label", PullRequest: &prKey})
+	if _, err := r.watcher.RecordPullRequestState(context.Background(), prKey, watcherstore.PullRequestStateOpen, "Fix the backoff", instant); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	links := linksNow(t, r.store, ws)
+
+	// Assert
+	if len(links) != 1 || links[0].Title != "Fix the backoff" || links[0].Label != "the agent's label" {
+		t.Fatalf("links = %+v, want the pull request's title beside the agent's label", links)
 	}
 }
 
@@ -396,7 +414,7 @@ func TestAReadOnlyHandleDrawsTheWatchersViewsAndStillWritesNothing(t *testing.T)
 	r := withWatcher(t)
 	ws := testWorkspace(t, r.store).ID
 	mustSetLink(t, r.store, ws, LinkSet{URL: ownedURL, Label: "the pull request", PullRequest: &prKey})
-	if _, err := r.watcher.RecordPullRequestState(context.Background(), prKey, watcherstore.PullRequestStateMerged, instant); err != nil {
+	if _, err := r.watcher.RecordPullRequestState(context.Background(), prKey, watcherstore.PullRequestStateMerged, "", instant); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(filepath.Dir(r.watcherPath), "wsm.db")

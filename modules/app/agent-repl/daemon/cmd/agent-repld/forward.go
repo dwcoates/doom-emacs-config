@@ -434,12 +434,12 @@ func (h watcherHostVerbs) CreateIntake(ctx context.Context, spec workspace.Intak
 
 // AddResponseLinks is the feed's reach into the verbs
 // (feed.ResponseLinkSink), read out of them, which are built after the feed.
-func (f *verbsForwarder) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) error {
+func (f *verbsForwarder) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string, response string) error {
 	verbs, err := f.bound("a response named web links")
 	if err != nil {
 		return err
 	}
-	return verbs.AddResponseLinks(ctx, ws, urls)
+	return verbs.AddResponseLinks(ctx, ws, urls, response)
 }
 
 // letQueueThroughAfterBypassTurn is the turn-end edge's queue resume

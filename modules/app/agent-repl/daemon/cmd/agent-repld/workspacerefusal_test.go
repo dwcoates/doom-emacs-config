@@ -325,7 +325,10 @@ var workspaceSettingRefusals = func() []describedRefusal {
 					want: "https://gns/key/a.b is a subpage of the GNS page https://gns/key/a, which ws already owns: store it as a reference, or leave it out"},
 				refusalCase{name: "owned_link_unshown", err: armed(links, "owned_link_unshown", &agentreplv1.ChangeWorkspaceLinksOwnedLinkUnshown{
 					OwnedUrl: "https://o", ReferenceUrl: "https://r"}),
-					want: "the show leaves the owned link https://o out while it names the reference https://r: show every owned link first"}),
+					want: "the show leaves the owned link https://o out while it names the reference https://r: show every owned link first"},
+				refusalCase{name: "duplicate_label", err: armed(links, "duplicate_label", &agentreplv1.ChangeWorkspaceLinksDuplicateLabel{
+					Url: "https://n", Label: "Game Review thread", OtherUrl: "https://o"}),
+					want: `the label "Game Review thread" for https://n is already the label of https://o: relabel them together (-relabel) so each says which link it is`}),
 			describe: func(e proto.Message) (string, error) {
 				return describeLinksRefusal("ws", e.(*agentreplv1.ChangeWorkspaceLinksError))
 			}},

@@ -292,10 +292,10 @@ func (r *rig) link(t *testing.T) {
 }
 
 // setLink stores a link of the rig's workspace to PR in the daemon's store,
-// OWNED or a reference.
+// OWNED or a reference, labeled by its URL so no two of its links read alike.
 func (r *rig) setLink(t *testing.T, pr watcherstore.PullRequestKey, owned bool) {
 	t.Helper()
-	if _, err := r.daemon.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: ghrefs.URLOf(pr), Label: "The pull request", Owned: owned, PullRequest: &pr}); err != nil {
+	if _, err := r.daemon.SetWorkspaceLink(context.Background(), r.ws, wsm.LinkSet{URL: ghrefs.URLOf(pr), Label: "The pull request at " + ghrefs.URLOf(pr), Owned: owned, PullRequest: &pr}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }
@@ -324,6 +324,16 @@ func (r *rig) linkState(t *testing.T) watcherstore.PullRequestState {
 		t.Fatalf("WorkspaceLinks = %+v, %v; want the one link", links, err)
 	}
 	return links[0].State
+}
+
+// linkTitle answers the title the rig's workspace's link to prK carries.
+func (r *rig) linkTitle(t *testing.T) string {
+	t.Helper()
+	links, err := r.daemon.WorkspaceLinks(context.Background(), r.ws)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("WorkspaceLinks = %+v, %v; want the one link", links, err)
+	}
+	return links[0].Title
 }
 
 // briefs splices the notice's placeholders in order, so a test reads them.

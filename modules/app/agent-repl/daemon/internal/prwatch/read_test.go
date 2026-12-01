@@ -190,10 +190,11 @@ func TestReadStateReadsOnlyThePullRequest(t *testing.T) {
 		name      string
 		answer    any
 		wantState watcherstore.PullRequestState
+		wantTitle string
 		wantErr   bool
 	}{
-		{name: "a draft", answer: pullJSON("open", true, false, "h"), wantState: watcherstore.PullRequestStateDraft},
-		{name: "a merge", answer: pullJSON("closed", false, true, "h"), wantState: watcherstore.PullRequestStateMerged},
+		{name: "a draft", answer: pullJSON("open", true, false, "h"), wantState: watcherstore.PullRequestStateDraft, wantTitle: "Fix the thing"},
+		{name: "a merge", answer: pullJSON("closed", false, true, "h"), wantState: watcherstore.PullRequestStateMerged, wantTitle: "Fix the thing"},
 		{name: "a failed read is the leaf's failure", answer: &ghclient.Failure{Kind: ghclient.KindNotFound}, wantErr: true},
 		{name: "an unreadable answer", answer: "{", wantErr: true},
 	}
@@ -204,11 +205,11 @@ func TestReadStateReadsOnlyThePullRequest(t *testing.T) {
 			gh.set(pathPull(), tt.answer)
 
 			// Act
-			got, err := readerOf(gh).readState(context.Background(), prK)
+			got, title, err := readerOf(gh).readState(context.Background(), prK)
 
 			// Assert
-			if (err != nil) != tt.wantErr || got != tt.wantState {
-				t.Fatalf("readState = %q, %v; want %q, error %v", got, err, tt.wantState, tt.wantErr)
+			if (err != nil) != tt.wantErr || got != tt.wantState || title != tt.wantTitle {
+				t.Fatalf("readState = %q, %q, %v; want %q, %q, error %v", got, title, err, tt.wantState, tt.wantTitle, tt.wantErr)
 			}
 			var gf *ghclient.Failure
 			if _, isFailure := tt.answer.(*ghclient.Failure); isFailure && !errors.As(err, &gf) {
@@ -231,7 +232,7 @@ func TestReadStateSharesReadsConditionalPage(t *testing.T) {
 	}
 
 	// Act: GitHub answers the unchanged page 304, from the cache.
-	got, err := r.readState(context.Background(), prK)
+	got, _, err := r.readState(context.Background(), prK)
 
 	// Assert
 	if err != nil || got != watcherstore.PullRequestStateOpen {

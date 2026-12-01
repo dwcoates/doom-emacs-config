@@ -32,11 +32,10 @@
  * beneath it (`TopbarTitle.description`).
  *
  * THE NAME OPENS THE WORKSPACE'S SHOWN LINKS, when it carries them, and is
- * then the one underlined line. The daemon's arm says how: one link is opened
- * directly, through the one external-link component, so the click is
- * OpenExternal (the Chrome profile of the session's account) and never a
- * navigation; several drop a menu under the heading whose rows are that same
- * component. Either click stops propagating, so the heading's session-line
+ * then the one underlined line. Its click drops a menu under the heading,
+ * even for one link, whose rows are the one external-link component, so a pick
+ * is OpenExternal (the Chrome profile of the session's account) and never a
+ * navigation. The click stops propagating, so the heading's session-line
  * reveal does not also open.
  */
 import { createControl } from "../control.js";
@@ -383,30 +382,15 @@ export function drawNameLinkMenu(menu: TopbarWorkspaceNameLinkMenu, tc: TopbarCo
 /**
  * The workspace's name, drawn verbatim on the heading's second line, after
  * the marks the daemon puts before it (`name-prefix.ts`), always in the
- * foreground white. With shown links it is underlined and its click opens
- * them: one directly, with the tooltip naming its label and url beneath the
- * name, several through their menu. The tooltip is otherwise the name alone.
+ * foreground white. With shown links it is underlined and its click drops
+ * their menu, even for one link. The tooltip is the name alone.
  */
 export function drawTopbarWorkspaceName(u: TopbarWorkspaceName, tc: TopbarContext): HTMLElement {
   const line = drawHeadingLine("topbar-workspace-name", u.text);
   if (u.links !== undefined) {
     line.classList.add("topbar-name-linked");
     const opens = requireCase(u.links.opens, "TopbarWorkspaceNameLinks.opens");
-    switch (opens.case) {
-      case "single": {
-        line.title = `${u.text}\n${opens.value.label}\n${opens.value.url}`;
-        line.replaceChildren(renderExternalLink(tc.ctx, { text: u.text, url: opens.value.url }));
-        line.addEventListener("click", (event) => event.stopPropagation());
-        break;
-      }
-      case "menu":
-        bindNameLinkMenu(line, opens.value, tc);
-        break;
-      default: {
-        const other: { case: string } = opens;
-        return unreachableArm("TopbarWorkspaceNameLinks.opens", other.case);
-      }
-    }
+    bindNameLinkMenu(line, opens.value, tc);
   }
   const prefix = drawNamePrefix(u.prefix, "TopbarWorkspaceName.prefix");
   if (prefix !== undefined) line.prepend(prefix);

@@ -1151,9 +1151,13 @@ type DB interface {
 	// relabels a stored one, keeping an owned pull request's subscription in
 	// step, and answers every link the workspace then holds.
 	SetWorkspaceLink(ctx context.Context, id WorkspaceID, set LinkSet) ([]WorkspaceLink, error)
-	// AddWorkspaceLinkIfAbsent stores a reference link only when the
-	// workspace holds none to the url, answering whether it did.
-	AddWorkspaceLinkIfAbsent(ctx context.Context, id WorkspaceID, url, label string, pullRequest *PullRequestKey) (bool, error)
+	// RelabelWorkspaceLinks gives several stored links new labels at once,
+	// keeping their ownership, placement and recency, and answers every link
+	// the workspace then holds.
+	RelabelWorkspaceLinks(ctx context.Context, id WorkspaceID, labels []LinkLabel) ([]WorkspaceLink, error)
+	// TitleWorkspaceLinks writes a link titling call's answer: the new
+	// reference links a response named, and the held links it retitled.
+	TitleWorkspaceLinks(ctx context.Context, id WorkspaceID, adds []LinkAdd, retitles []LinkRetitle) (Titled, error)
 	// RemoveWorkspaceLink removes a stored link, answering the rest; a url
 	// the workspace does not hold is an *UnknownLinkError.
 	RemoveWorkspaceLink(ctx context.Context, id WorkspaceID, url string) ([]WorkspaceLink, error)

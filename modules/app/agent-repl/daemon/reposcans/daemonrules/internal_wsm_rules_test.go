@@ -1262,3 +1262,23 @@ func TestTheHandRolledRefPatternMatchesTheShapeItForbids(t *testing.T) {
 		})
 	}
 }
+
+// TestTheLinkLabelWritesShareRelabelInTx pins that every label-only write of
+// the link store goes through relabelInTx, so a hand-rolled UPDATE of a
+// label fails here rather than drifting.
+func TestTheLinkLabelWritesShareRelabelInTx(t *testing.T) {
+	sourcescan.InPackage(t, internalWsmDir)
+	// Arrange
+	source, err := os.ReadFile("workspacelinks.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	updates := strings.Count(string(source), "UPDATE workspace_links SET label")
+
+	// Assert
+	if updates != 1 {
+		t.Errorf("%d label UPDATEs in workspacelinks.go, want relabelInTx's one", updates)
+	}
+}

@@ -18,7 +18,7 @@ const anchorTold = "anchor-on-read"
 func ownLink(t *testing.T, s *rig, ws WorkspaceID, owned bool) {
 	t.Helper()
 	pr := prKey
-	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: prURL, Label: "The pull request", Owned: owned, PullRequest: &pr}); err != nil {
+	if _, err := s.daemon.SetWorkspaceLink(context.Background(), ws, wsm.LinkSet{URL: prURL, Label: "The pull request at " + prURL, Owned: owned, PullRequest: &pr}); err != nil {
 		t.Fatalf("SetWorkspaceLink: %v", err)
 	}
 }

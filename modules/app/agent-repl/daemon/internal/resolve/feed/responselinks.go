@@ -18,7 +18,7 @@ import (
 
 // ResponseLinkSink stores the web links a workspace's responses named as
 // reference links of the workspace (workspace.Verbs, through the daemon's
-// graph). A url the workspace already holds is left exactly as it is, so a
+// graph), titled from the response that named them. A url the workspace already holds is left exactly as it is, so a
 // link the workspace stored itself, owned or not, is never interfered with.
 //
 // IT IS CALLED OFF THE RESOLVER'S LOCK, by one drainer, in the order the
@@ -28,7 +28,7 @@ import (
 // and every OpenFeed behind it (2026-11-23, lockwatch stall on
 // feed.resolver).
 type ResponseLinkSink interface {
-	AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) error
+	AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string, response string) error
 }
 
 // opResponseLinks is the operation storing a response's links is recorded
@@ -36,10 +36,12 @@ type ResponseLinkSink interface {
 const opResponseLinks = "daemon.feed.response_links"
 
 // responseLinkBatch is the fresh urls one settled response's draw handed the
-// outbox for workspace ws.
+// outbox for workspace ws, and the response's text, which the links are
+// titled from.
 type responseLinkBatch struct {
-	ws   ids.WorkspaceID
-	urls []string
+	ws       ids.WorkspaceID
+	urls     []string
+	response string
 }
 
 // responseLinkOutbox is the batches drawn but not yet handed to the sink, in
@@ -93,7 +95,7 @@ func (r *resolver) noteResponseLinks(ws ids.WorkspaceID, text string) {
 	for _, u := range fresh {
 		seen[u] = true
 	}
-	r.handResponseLinks(responseLinkBatch{ws: ws, urls: fresh})
+	r.handResponseLinks(responseLinkBatch{ws: ws, urls: fresh, response: text})
 }
 
 // handResponseLinks puts BATCH on the outbox and starts the drainer unless
@@ -129,7 +131,7 @@ func (r *resolver) drainResponseLinks() {
 		batch := o.batches[0]
 		o.batches = o.batches[1:]
 		o.mu.Unlock()
-		err := r.deps.ResponseLinks.AddResponseLinks(context.Background(), batch.ws, batch.urls)
+		err := r.deps.ResponseLinks.AddResponseLinks(context.Background(), batch.ws, batch.urls, batch.response)
 		r.settleResponseLinks(batch, err)
 	}
 }

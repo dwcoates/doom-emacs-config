@@ -97,8 +97,8 @@ var watcherViews = []struct {
 }{
 	{
 		name:  "watcher_pull_request_states",
-		over:  `SELECT owner, repo, number, state FROM watcher.pull_request_states`,
-		empty: `SELECT '' AS owner, '' AS repo, 0 AS number, '' AS state WHERE 0`,
+		over:  `SELECT owner, repo, number, state, title FROM watcher.pull_request_states`,
+		empty: `SELECT '' AS owner, '' AS repo, 0 AS number, '' AS state, '' AS title WHERE 0`,
 	},
 	{
 		// A link's follow standing: the subscription its workspace holds to

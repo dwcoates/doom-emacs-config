@@ -1204,13 +1204,16 @@ func TestARetractedSummaryWithNoVendorSummaryLeavesNoTitle(t *testing.T) {
 
 // docLink and ticketLink are two links the name's menu may show.
 var (
+	prLink     = Link{Label: "The agent's summary of the pull request", URL: "https://github.com/ChessCom/doom/pull/7"}
 	docLink    = Link{Label: "The design doc", URL: "https://example.com/doc"}
 	ticketLink = Link{Label: "The tracking ticket", URL: "https://example.com/ticket"}
 )
 
 func TestTheShownLinksRideTheName(t *testing.T) {
-	single := &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Single{
-		Single: &frontendv1.TopbarWorkspaceNameLink{Label: docLink.Label, Url: docLink.URL}}}
+	single := &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Menu{Menu: &frontendv1.TopbarWorkspaceNameLinkMenu{
+		Items: []*frontendv1.TopbarWorkspaceNameLinkMenuItem{{Label: docLink.Label, Url: docLink.URL}}}}}
+	titled := &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Menu{Menu: &frontendv1.TopbarWorkspaceNameLinkMenu{
+		Items: []*frontendv1.TopbarWorkspaceNameLinkMenuItem{{Label: "Fix the backoff", Url: prLink.URL, Icon: frontendv1.TopbarWorkspaceNameLinkIcon_TOPBAR_WORKSPACE_NAME_LINK_ICON_GITHUB}}}}}
 	menu := &frontendv1.TopbarWorkspaceNameLinks{Opens: &frontendv1.TopbarWorkspaceNameLinks_Menu{Menu: &frontendv1.TopbarWorkspaceNameLinkMenu{
 		Items: []*frontendv1.TopbarWorkspaceNameLinkMenuItem{
 			{Label: ticketLink.Label, Url: ticketLink.URL}, {Label: docLink.Label, Url: docLink.URL}}}}}
@@ -1219,10 +1222,13 @@ func TestTheShownLinksRideTheName(t *testing.T) {
 		arrange   func(h *harness)
 		wantLinks *frontendv1.TopbarWorkspaceNameLinks
 	}{
-		{name: "one shown link is opened directly", arrange: func(h *harness) {
+		{name: "one shown link still drops a menu of one row", arrange: func(h *harness) {
 			h.r.SetSummary(testWS, wsm.WorkspaceSummary{Short: "Wire up the reconnect backoff"})
 			h.r.SetLinks(testWS, []Link{docLink})
 		}, wantLinks: single},
+		{name: "a pull request row's text is the pull request's title, never the agent's label", arrange: func(h *harness) {
+			h.r.SetLinks(testWS, []Link{{Label: prLink.Label, URL: prLink.URL, Title: "Fix the backoff"}})
+		}, wantLinks: titled},
 		{name: "two shown links drop a menu in the order given", arrange: func(h *harness) {
 			h.r.SetSummary(testWS, wsm.WorkspaceSummary{Short: "Wire up the reconnect backoff"})
 			h.r.SetLinks(testWS, []Link{ticketLink, docLink})
@@ -1449,7 +1455,7 @@ func TestSetLinksKeepsItsOwnCopy(t *testing.T) {
 	h.r.SetSummary(testWS, wsm.WorkspaceSummary{Short: "Wire up the reconnect backoff again"})
 
 	// Assert
-	if got := h.view(t).GetWorkspaceName().GetLinks().GetSingle().GetUrl(); got != docLink.URL {
+	if got := h.view(t).GetWorkspaceName().GetLinks().GetMenu().GetItems()[0].GetUrl(); got != docLink.URL {
 		t.Fatalf("name link = %q, want %q: the resolver read the caller's later write", got, docLink.URL)
 	}
 }
@@ -1466,7 +1472,7 @@ func TestSettingTheLinksRepublishesTheStrip(t *testing.T) {
 
 	// Assert: a NEW view was published, carrying the link.
 	after := h.view(t)
-	if after == before || after.GetWorkspaceName().GetLinks().GetSingle().GetUrl() != docLink.URL {
+	if after == before || after.GetWorkspaceName().GetLinks().GetMenu().GetItems()[0].GetUrl() != docLink.URL {
 		t.Fatalf("published view = %v, want a fresh view whose name links the doc", after.GetWorkspaceName())
 	}
 }

@@ -1045,6 +1045,9 @@ func TestChangeWorkspaceLinksHandsTheChangeToTheVerb(t *testing.T) {
 		{"show", &agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Show{Show: &agentreplv1.ChangeWorkspaceLinksShow{Urls: []string{"https://a", "https://b"}}}},
 			"show https://a,https://b"},
 		{"clear", &agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Clear{Clear: &agentreplv1.ChangeWorkspaceLinksClear{}}}, "clear"},
+		{"relabel", &agentreplv1.ChangeWorkspaceLinksRequest{Workspace: ref(), Change: &agentreplv1.ChangeWorkspaceLinksRequest_Relabel{Relabel: &agentreplv1.ChangeWorkspaceLinksRelabel{Labels: []*agentreplv1.ChangeWorkspaceLinksRelabeling{
+			{Url: "https://a", Label: "Game Review with Marcos"}, {Url: "https://b", Label: "Game Review with Dmitry"}}}}},
+			"relabel https://a=Game Review with Marcos,https://b=Game Review with Dmitry"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

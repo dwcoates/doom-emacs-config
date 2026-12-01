@@ -203,9 +203,9 @@ type guardedResponseLinks struct {
 	inner ResponseLinkSink
 }
 
-func (l guardedResponseLinks) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string) error {
+func (l guardedResponseLinks) AddResponseLinks(ctx context.Context, ws ids.WorkspaceID, urls []string, response string) error {
 	l.g.check("AddResponseLinks")
-	return l.inner.AddResponseLinks(ctx, ws, urls)
+	return l.inner.AddResponseLinks(ctx, ws, urls, response)
 }
 
 type guardedHistory struct {
