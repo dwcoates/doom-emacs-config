@@ -30,8 +30,11 @@ import (
 //     re-opened (Reopen) or shown (SetBacklogged) under a parent that is backlogged,
 //     closed, or CLOSING (a merge waiting in its queue closes it on landing).
 //
-// A BACKLOGGED CHILD COUNTS AS OPEN: hiding keeps its session, so a family is
-// hidden child first.
+// A BACKLOGGED WORKSPACE IS NO ONE'S CHILD: moving a workspace into the
+// backlog clears its parent for good (backlogRow, owner ruling 2026-12-01),
+// so a hidden former child never holds its former parent open. A row hidden
+// behind the rules' back that still names a parent counts as open, as any
+// open descendant does.
 //
 // The daemon's own closes (CloseByMerge, CloseByDaemon) are not refused: they
 // record what already happened (a branch landed, a directory vanished). A

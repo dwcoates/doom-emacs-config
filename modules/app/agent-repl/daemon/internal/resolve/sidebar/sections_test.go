@@ -532,6 +532,33 @@ func TestTheBacklogCarriesTheBackloggedRow(t *testing.T) {
 	}
 }
 
+func TestEveryBacklogRowIsTopLevel(t *testing.T) {
+	// Arrange: two backlogged rows, one still naming the other as its
+	// parent, as a row the store backlogged before a hide cleared its parent.
+	r, _ := newResolver(t)
+	parent := backloggedAt(placed(workspace("w-parent", "parent"), 0), 0)
+	child := backloggedAt(placed(workspace("w-child", "child"), 1), time.Minute)
+	parentID := ids.WorkspaceID("w-parent")
+	child.Parent = &parentID
+
+	// Act.
+	r.SetRegistry(registry(parent, child))
+
+	// Assert: both rows are top-level, the latest hide first, and none nests.
+	rows := latest(t, r).GetBacklog().GetBacklogRows().GetRows()
+	if got := rowNames(topBacklog(latest(t, r))); !equal(got, []string{"child", "parent"}) {
+		t.Fatalf("backlog rows = %v, want child then parent, both top-level", got)
+	}
+	for _, row := range rows {
+		if len(row.GetChildren()) != 0 {
+			t.Fatalf("backlog row %q nests %d rows, want none", row.GetRow().GetName(), len(row.GetChildren()))
+		}
+	}
+	if got := latest(t, r).GetBacklog().GetHeader().GetCount().GetWorkspaces(); got != 2 {
+		t.Fatalf("backlog count = %d, want 2", got)
+	}
+}
+
 func TestTheBacklogIsOnTheWireWithNothingBacklogged(t *testing.T) {
 	// Arrange.
 	r, _ := newResolver(t)

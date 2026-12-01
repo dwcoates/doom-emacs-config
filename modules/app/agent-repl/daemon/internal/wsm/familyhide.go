@@ -31,9 +31,15 @@ CREATE INDEX workspaces_by_hidden_with ON workspaces(hidden_with) WHERE hidden_w
 // THE FAMILY GOES TOGETHER, SO NO OPEN CHILD IS LEFT UNDER A BACKLOGGED
 // PARENT: the rule refuseOpenChildren holds for one workspace's hide holds
 // here for the whole family at once.
+//
+// EVERY WORKSPACE IT BACKLOGS LEAVES ITS FAMILY (backlogRow): ROOT and each
+// member is top-level from then on, and ShowFamily brings them back so.
 func (s *store) HideFamily(ctx context.Context, root WorkspaceID, at time.Time) ([]WorkspaceID, error) {
+	const op = "daemon.wsm.hide_family"
 	var backlogged []WorkspaceID
-	err := s.write(ctx, "daemon.wsm.hide_family", dlog.Context{"workspace": string(root), "backlogged_at": at}, func(ctx context.Context, tx *sql.Tx) error {
+	var unparented []*unparenting
+	err := s.write(ctx, op, dlog.Context{"workspace": string(root), "backlogged_at": at}, func(ctx context.Context, tx *sql.Tx) error {
+		backlogged, unparented = nil, nil
 		members, err := familyOf(ctx, tx, root)
 		if err != nil {
 			return err
@@ -46,14 +52,24 @@ func (s *store) HideFamily(ctx context.Context, root WorkspaceID, at time.Time) 
 			if was {
 				continue
 			}
-			if err := updateWorkspaceColumns(ctx, tx, id, append(hideColumns(true, at), workspaceColumn{name: "backlogged_with", value: string(root)})...); err != nil {
+			u, err := backlogRow(ctx, tx, id, at, workspaceColumn{name: "backlogged_with", value: string(root)})
+			if err != nil {
 				return err
 			}
-			backlogged = append(backlogged, id)
+			backlogged, unparented = append(backlogged, id), append(unparented, u)
 		}
-		return updateWorkspaceColumns(ctx, tx, root, hideColumns(true, at)...)
+		u, err := backlogRow(ctx, tx, root, at)
+		if err != nil {
+			return err
+		}
+		unparented = append(unparented, u)
+		return nil
 	})
-	return backlogged, err
+	if err != nil {
+		return nil, err
+	}
+	s.recordUnparented(op, unparented...)
+	return backlogged, nil
 }
 
 // ShowFamily shows ROOT and then every open workspace HideFamily hid with

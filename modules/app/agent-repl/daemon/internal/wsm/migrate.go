@@ -455,6 +455,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: one new table the previous build never names.
 	{To: 232, Name: "workspace_activities", Kind: MigrationAdditive, DDL: workspaceActivitiesDDL},
 	{To: 233, Name: "retired_cold_gate_backlog", Kind: MigrationContract, DDL: retiredColdGateBacklogDDL},
+	// IT IS ADDITIVE: backlogged rows lose a parent, which the previous build
+	// reads as any top-level row (unparentbacklogged.go).
+	{To: 234, Name: "unparent_backlogged_children", Kind: MigrationAdditive, Rewrite: unparentBackloggedChildren},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

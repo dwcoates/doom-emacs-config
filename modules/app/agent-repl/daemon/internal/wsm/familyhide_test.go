@@ -20,6 +20,15 @@ func backloggedWith(t *testing.T, s *store, id WorkspaceID) string {
 	return *with
 }
 
+// legacyReparent records PARENT as ID's parent behind the hide's back, as a
+// row backlogged before a hide cleared its parent.
+func legacyReparent(t *testing.T, s *store, id, parent WorkspaceID) {
+	t.Helper()
+	if _, err := s.db().Exec(`UPDATE workspaces SET parent_id = ? WHERE id = ?`, parent, id); err != nil {
+		t.Fatalf("reparent %s: %v", id, err)
+	}
+}
+
 // threeGenerations is a parent with a child and a grandchild, all open.
 func threeGenerations(t *testing.T) (f family, grandchild Workspace) {
 	t.Helper()
@@ -89,8 +98,10 @@ func TestShowFamilyShowsTheParentAndWhatWasBackloggedWithIt(t *testing.T) {
 	members, err := f.s.ShowFamily(context.Background(), f.parent.ID)
 
 	// Assert
-	if err != nil || !slices.Equal(members, []WorkspaceID{f.child.ID, grandchild.ID}) {
-		t.Fatalf("ShowFamily = %v, %v; want the child, then the grandchild", members, err)
+	// Both members are top-level since the hide, so no parent-first order holds.
+	want := []WorkspaceID{f.child.ID, grandchild.ID}
+	if err != nil || !slices.Equal(slices.Sorted(slices.Values(members)), slices.Sorted(slices.Values(want))) {
+		t.Fatalf("ShowFamily = %v, %v; want the child and the grandchild", members, err)
 	}
 	for _, ws := range []Workspace{f.parent, f.child, grandchild} {
 		if workspaceNow(t, f.s, ws.ID).Backlogged || backloggedWith(t, f.s, ws.ID) != "" {
@@ -100,7 +111,8 @@ func TestShowFamilyShowsTheParentAndWhatWasBackloggedWithIt(t *testing.T) {
 }
 
 func TestShowFamilyShowsAChildBeforeTheGrandchildWhateverTheirPlaces(t *testing.T) {
-	// Arrange: the grandchild sits ahead of its own parent.
+	// Arrange: the grandchild sits ahead of its own parent, both hidden with
+	// the root before a hide cleared their parents.
 	f, grandchild := threeGenerations(t)
 	if _, err := f.s.db().Exec(`UPDATE workspaces SET place = (SELECT MIN(place) - 1 FROM workspaces) WHERE id = ?`, grandchild.ID); err != nil {
 		t.Fatal(err)
@@ -108,6 +120,8 @@ func TestShowFamilyShowsAChildBeforeTheGrandchildWhateverTheirPlaces(t *testing.
 	if _, err := f.s.HideFamily(context.Background(), f.parent.ID, time.Unix(10, 0)); err != nil {
 		t.Fatal(err)
 	}
+	legacyReparent(t, f.s, f.child.ID, f.parent.ID)
+	legacyReparent(t, f.s, grandchild.ID, f.child.ID)
 
 	// Act
 	members, err := f.s.ShowFamily(context.Background(), f.parent.ID)
@@ -155,11 +169,13 @@ func TestShowFamilyLeavesWhatTheUserHidOrClosedAsItIs(t *testing.T) {
 }
 
 func TestShowFamilyRefusesARootWhoseParentIsNotOpen(t *testing.T) {
-	// Arrange: the root is a child of a backlogged workspace.
+	// Arrange: the root is a child of a backlogged workspace, hidden with it
+	// before a hide cleared its parent.
 	f, grandchild := threeGenerations(t)
 	if _, err := f.s.HideFamily(context.Background(), f.parent.ID, time.Unix(10, 0)); err != nil {
 		t.Fatal(err)
 	}
+	legacyReparent(t, f.s, f.child.ID, f.parent.ID)
 
 	// Act
 	members, err := f.s.ShowFamily(context.Background(), f.child.ID)
