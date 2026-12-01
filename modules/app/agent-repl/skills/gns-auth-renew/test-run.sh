@@ -67,8 +67,7 @@ run() {
   set -e
   # Chrome is launched detached, so its stub may still be writing: wait for its
   # record, bounded at 50 x 0.1s (the stub's one printf takes milliseconds).
-  local i
-  for i in $(seq 50); do
+  for _ in $(seq 50); do
     grep -q '^chrome ' "$CASE/transcript" && break
     [ "$RC" -ne 0 ] && break
     sleep 0.1
