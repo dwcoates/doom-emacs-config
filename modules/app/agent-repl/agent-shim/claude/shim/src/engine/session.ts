@@ -234,6 +234,7 @@ import { causeOfOrigin, MAIN_AGENT, UNSTATED_SUBAGENT_TYPE } from "./vendor-spen
 import { spawnsSubagent } from "../convert/tools/registry.js";
 import { SessionPushes } from "./pushes.js";
 import { probeVendorFact } from "./vendor-probe.js";
+import { awaitMcpSettled } from "./mcp-settle.js";
 import { VendorCadence } from "./vendor-cadence.js";
 import { type LoopPark, loopParkFields } from "./loop-park.js";
 import {
@@ -417,6 +418,10 @@ interface EngineDeps {
   readonly promptUuid?: (turnId: string) => string;
   /** Injected so a suite never waits on a clock. */
   readonly scheduler?: KeepaliveScheduler;
+  /** Injected so a suite never waits on a clock while the start waits for pending MCP servers. */
+  readonly mcpSettleSleep?: (ms: number) => Promise<void>;
+  /** Injected so a suite can fire the pending-server bound; production uses `MCP_SETTLE_BOUND_MS`. */
+  readonly mcpSettleBoundMs?: number;
   /** Injected so a suite substitutes a temp directory without a state dir. */
   readonly identityStore?: AgentIdentityStore;
   /** Injected so a suite can take no kernel lock. */
@@ -6208,6 +6213,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // started` was 8.5s to 21.4s per shim, and nothing said which step spent
     // it. The durations ride the `session started` record.
     const mcpStatusFrom = deps.nowMs();
+    // A RESUMED CONVERSATION'S FIRST REQUEST MUST NOT LEAVE WHILE A SERVER IS
+    // STILL CONNECTING (engine/mcp-settle.ts): it would re-render the history's
+    // tool announcements and miss the prompt cache. A fresh conversation has
+    // no history to re-render.
+    if (query !== undefined && source.case !== "fresh") {
+      const active = query;
+      await awaitMcpSettled({
+        read: () => active.mcpServerStatus(),
+        sleep: deps.mcpSettleSleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
+        nowMs: deps.nowMs,
+        ...(deps.mcpSettleBoundMs === undefined ? {} : { boundMs: deps.mcpSettleBoundMs }),
+      });
+    }
     if (query !== undefined) await pushMcpServerStatus();
     const liveWorkFrom = deps.nowMs();
     const liveWork = await reconcile();
