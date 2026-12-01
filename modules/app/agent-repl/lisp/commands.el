@@ -1309,7 +1309,7 @@ this, and reads the highlighted candidate from the `current' slot of
 rewritten from the index when the display updates.  An empty INPUT keeps
 ivy's preselect, and a read with no ivy running has nothing to clear."
   (when (and (not (string-empty-p input)) (bound-and-true-p ivy-last))
-    (setf (cl-struct-slot-value 'ivy-state 'current ivy-last) nil)))
+    (setf (cl-struct-slot-value (intern "ivy-state") 'current ivy-last) nil)))
 
 (defun agent-repl--switch-ivy-sort (main)
   "Return the `ivy-sort-matches-functions-alist' sorter ranking by MAIN.
