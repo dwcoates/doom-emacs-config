@@ -810,7 +810,7 @@ func TestAFailingRunsCasesAreEachTestItNamesAndEachUnitItCouldNot(t *testing.T) 
 		{name: "an unnamed unit of a suite that is not Go, as its suite", out: failedUnit("webapp:typecheck", "webapp", "error TS2322"),
 			want: []*testrunv1.TestSelection{testcases.Suite("webapp")}},
 		{name: "a vitest unit whose every test passed but for an unhandled error, as its suite",
-			out: failedUnit("webapp/sidebar.2#00", "webapp", " \u2713 test/sidebar/roster.test.ts (373 tests) 6242ms", " Unhandled Errors ", "Error: the webapp logger is not installed", " Test Files  26 passed (26)", "      Tests  1515 passed (1515)", "     Errors  1 error"),
+			out:  failedUnit("webapp/sidebar.2#00", "webapp", " \u2713 test/sidebar/roster.test.ts (373 tests) 6242ms", " Unhandled Errors ", "Error: the webapp logger is not installed", " Test Files  26 passed (26)", "      Tests  1515 passed (1515)", "     Errors  1 error"),
 			want: []*testrunv1.TestSelection{testcases.Suite("webapp")}},
 	}
 	for _, tt := range tests {
