@@ -585,6 +585,27 @@ func TestTheFixingAttemptBriefHandsAFailingTestThatCannotRunAloneToAnInvestigati
 	}
 }
 
+func TestTheFixingAttemptBriefSaysAnUnnamedUnitIsNeverARace(t *testing.T) {
+	// Arrange.
+	want := []string{
+		"`unnamed`",
+		"is never a race, whatever its rerun does",
+		"unhandled error",
+		"ending the turn without a commit fails the merge",
+	}
+
+	// Act.
+	got, err := Load(repoPromptsDir, "merge-test-failure-resolve")
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if phrase, missing := unsaid(got.Body, want); missing {
+		t.Fatalf("merge-test-failure-resolve does not say %q", phrase)
+	}
+}
+
 func TestPathNamesTheBriefsFile(t *testing.T) {
 	// Act.
 	got := Path("/p", "b")

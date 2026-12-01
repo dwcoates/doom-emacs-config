@@ -23,6 +23,7 @@ A FAILING CASE THAT PASSES WHEN YOU RERUN IT, WITH NOTHING CHANGED, IS A RACE, N
 - Do not change the code or the test to make it pass: never loosen a bound, add a retry, or add a sleep. Do not count it as fixed.
 - Name each such case in your reply as a race.
 - When every failing case is such a race, end your turn without a commit: the queue finds each one recorded as a race and runs the suites again. A case you only believe is a race, but whose rerun has not passed, is not one: fix it, or give the merge up.
+- A unit {{failing_tests_file}} lists as `unnamed` (its tests could not be named) is never a race, whatever its rerun does: the queue reads a race only off a failed test it can name, so a unit that passed every test but failed for an unhandled error, a crash, a timeout or a build, vet or typecheck failure is a failure to fix. Passing on your rerun does not make it one, and ending the turn without a commit fails the merge: find the cause in the archive and commit a fix.
 
 IF A FAILING TEST CANNOT BE RUN ON ITS OWN (its suite has no targeted invocation, or the test only fails inside the whole suite), do not stop, and do not weaken the test or the code to get around it:
 - Run the smallest selection that does reach it (its package, its file, `-suite NAME`) through `agent-repld test run`, and keep fixing until it passes there, then commit and end your turn as above.
