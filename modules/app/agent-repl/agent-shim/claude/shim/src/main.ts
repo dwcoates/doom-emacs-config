@@ -1111,6 +1111,7 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     eventLoopSampling: { wait: backgroundTimerWait, monoMs: () => performance.now(), signal: new AbortController().signal },
     ...(coldGateLaterMs === undefined ? {} : { coldGateLaterMs }),
     ...(watcherConclusionBudgetMs === undefined ? {} : { watcherConclusionBudgetMs }),
+    ...(args.fake ? { skipMcpSettle: true } : {}),
     probeApiReachable,
     ...(networkResumeIntervalMs === undefined ? {} : { networkResumeIntervalMs }),
     ...(networkResumeWindowMs === undefined ? {} : { networkResumeWindowMs }),

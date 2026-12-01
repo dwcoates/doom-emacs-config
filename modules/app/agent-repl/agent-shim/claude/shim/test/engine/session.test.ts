@@ -215,6 +215,10 @@ function harness(
     skillWatchFs?: SkillWatchFs;
     /** How long StartSession waits for its one control round-trip to answer. */
     liveSignalTimeoutMs?: number;
+    /** The sleep a start waits on while MCP servers are pending; a suite's own, so no clock is waited on. */
+    mcpSettleSleep?: (ms: number) => Promise<void>;
+    /** The `--fake` run's switch: no wait for the offline vendor's permanently pending fixture. */
+    skipMcpSettle?: boolean;
     /**
      * HOLD THE PROVEN-LIVE SIGNAL on every scripted query.
      *
@@ -390,6 +394,8 @@ function harness(
     ...(options.liveSignalTimeoutMs === undefined
       ? {}
       : { liveSignalTimeoutMs: options.liveSignalTimeoutMs }),
+    ...(options.mcpSettleSleep === undefined ? {} : { mcpSettleSleep: options.mcpSettleSleep }),
+    ...(options.skipMcpSettle === true ? { skipMcpSettle: true } : {}),
     ...(options.coldGateLaterMs === undefined ? {} : { coldGateLaterMs: options.coldGateLaterMs }),
     ...(options.watcherConclusionBudgetMs === undefined
       ? {}
@@ -1680,6 +1686,94 @@ describe("a start REFUSED after the vendor already wrote rows", () => {
 });
 
 describe("StartSession, resume", () => {
+  describe("waiting for pending MCP servers", () => {
+    /** Statuses the scripted query answers one read at a time; the last repeats. */
+    function scripted(...reads: McpServerStatusLike[][]): (query: { mcpServerStatus: () => Promise<McpServerStatusLike[]> }) => void {
+      return (query) => {
+        query.mcpServerStatus = async () => (reads.length > 1 ? (reads.shift() ?? []) : (reads[0] ?? []));
+      };
+    }
+    const pendingDocs = { name: "claude.ai Docs", status: "pending", scope: "claudeai" } as McpServerStatusLike;
+    const connectedDocs = { name: "claude.ai Docs", status: "connected", scope: "claudeai" } as McpServerStatusLike;
+
+    it("holds a RESUME's start until the pending server connects", async () => {
+      // Arrange.
+      const slept: number[] = [];
+      const h = harness({
+        mcpSettleSleep: async (ms) => void slept.push(ms),
+        onQueryCreated: scripted([pendingDocs], [pendingDocs], [connectedDocs]),
+      });
+      writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine()]);
+
+      // Act.
+      const pending = h.engine.startSession(resumeRequest("resume-1"));
+      (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "resume-1" }));
+      const response = await pending;
+
+      // Assert.
+      expect(response.result.case).toBe("success");
+      expect(slept).toHaveLength(2);
+    });
+
+    it("does not hold a FRESH start for a pending server", async () => {
+      // Arrange.
+      const slept: number[] = [];
+      const h = harness({ mcpSettleSleep: async (ms) => void slept.push(ms), onQueryCreated: scripted([pendingDocs]) });
+
+      // Act.
+      const response = await started(h);
+
+      // Assert.
+      expect(response.result.case).toBe("success");
+      expect(slept).toEqual([]);
+    });
+
+    it("does not hold a RESUME's start under --fake, whose pending server never connects", async () => {
+      // Arrange.
+      const slept: number[] = [];
+      const h = harness({
+        mcpSettleSleep: async (ms) => void slept.push(ms),
+        skipMcpSettle: true,
+        onQueryCreated: scripted([pendingDocs]),
+      });
+      writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine()]);
+
+      // Act.
+      const pending = h.engine.startSession(resumeRequest("resume-1"));
+      (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "resume-1" }));
+      const response = await pending;
+
+      // Assert.
+      expect(response.result.case).toBe("success");
+      expect(slept).toEqual([]);
+    });
+
+    it("starts a RESUME anyway, stating the bound at error, when a server never connects", async () => {
+      // Arrange.
+      let now = 1_000_100;
+      const h = harness({
+        clock: () => now,
+        mcpSettleSleep: async (ms) => void (now += ms),
+        onQueryCreated: scripted([pendingDocs]),
+      });
+      writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine()]);
+      const before = logSinkMark();
+
+      // Act.
+      const pending = h.engine.startSession(resumeRequest("resume-1"));
+      (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "resume-1" }));
+      const response = await pending;
+
+      // Assert.
+      expect(response.result.case).toBe("success");
+      expect(
+        logRecordsSince(before)
+          .filter((r) => r.level === "error" && String(r.message).includes("still pending at the bound"))
+          .map((r) => r.context.pending),
+      ).toEqual(["claude.ai Docs"]);
+    });
+  });
+
   it("refuses an id with no transcript in this workspace", async () => {
     const h = harness();
 
