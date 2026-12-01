@@ -821,11 +821,11 @@ describe("a name link-menu row's owned tint and service icon", () => {
 describe("a summary menu row's pull request badge and owned label", () => {
   const PR = "https://github.com/o/r/pull/7";
 
-  it("draws a pull request's badge after its label and url, and reserves the row's margin", () => {
+  it("ends the row's first line with a pull request's badge, which right-aligns it", () => {
     // Act
     const [row] = rowsOf([{ label: "The fix", url: PR, badge: { state: { case: "merged", value: {} } } }]);
     // Assert
-    const last = row.lastElementChild as HTMLElement;
+    const last = row.querySelector(".topbar-name-link-head")!.lastElementChild as HTMLElement;
     expect([row.classList.contains(BADGED_LINK_CLASS), last.className, last.dataset.badge, last.textContent]).toEqual([
       true,
       LINK_BADGE_CLASS,
@@ -946,7 +946,7 @@ describe("the summary's child menu", () => {
   it("titles a row by the child's summary over its name, or by its name alone", () => {
     const { host } = openMenu();
     const rows = [...(openPanel(host)?.querySelectorAll<HTMLElement>(".topbar-child-option") ?? [])];
-    expect(rows.map((r) => [r.querySelector(`.${LINK_HEAD_CLASS}`)?.textContent, r.querySelector(".topbar-name-link-url")?.textContent ?? null])).toEqual([
+    expect(rows.map((r) => [r.querySelector(`.${LINK_HEAD_CLASS}`)?.firstChild?.textContent, r.querySelector(".topbar-name-link-url")?.textContent ?? null])).toEqual([
       ["Fix the flaky test", "fix-flaky"],
       ["try-idea", null],
     ]);
@@ -956,6 +956,12 @@ describe("the summary's child menu", () => {
     const { host } = openMenu();
     const badges = [...(openPanel(host)?.querySelectorAll(".topbar-child-badge") ?? [])];
     expect(badges.map((b) => b.getAttribute("data-badge"))).toEqual(["merged", "closed"]);
+  });
+
+  it("ends each row's first line with its badge, which right-aligns it", () => {
+    const { host } = openMenu();
+    const heads = [...(openPanel(host)?.querySelectorAll(`.${LINK_HEAD_CLASS}`) ?? [])];
+    expect(heads.map((h) => (h.lastElementChild as HTMLElement).classList.contains("topbar-child-badge"))).toEqual([true, true]);
   });
 
   it("selects the child a row names and closes the menu", async () => {
