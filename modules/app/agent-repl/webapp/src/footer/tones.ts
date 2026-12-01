@@ -67,8 +67,9 @@ export function statusArmClass(arm: string, step?: string, withinGrace = false):
 export function stepWithinGrace(step: { case: string; value?: unknown } | undefined): boolean {
   if (step?.case === "submitting") return (step.value as FooterSubStatusWorkingSubmitting).withinGrace;
   if (step?.case !== "waiting") return false;
+  // A waiting step may carry no reason (the contract's oneof is optional).
   const reason = (step.value as FooterSubStatusWorkingWaiting).reason;
-  return reason.case === "awaitingResponse" && reason.value.withinGrace;
+  return reason?.case === "awaitingResponse" && reason.value.withinGrace;
 }
 
 /** The typed datums an activity line colours. */
