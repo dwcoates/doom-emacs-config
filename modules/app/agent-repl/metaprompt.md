@@ -703,11 +703,13 @@ Response (👀 no changes made)
 │   │   ├── 1.1.1.1 The copy happens at fork time
 │   │   └── 1.1.1.2 The parent's record IDs never exist in the fork
 │   └── 1.1.2 The prefix therefore differs from the parent's
-└── 1.2 The miss shows as a thinking_drop attachment
+├── 1.2 The miss shows as a thinking_drop attachment
+└── 1.3 📌 Compacted forks miss the cache because the shim copies the parent's boundary verbatim.
 
 2 🔧 Remap the boundary to the forked records
 ├── 2.1 The shim remaps each boundary record at fork time
-└── 2.2 A unit test pins the remapped boundary
+├── 2.2 A unit test pins the remapped boundary
+└── 2.3 📌 The shim will remap the boundary at fork time, with a unit test pinning it.
 
 3 📌 Summary
 └── 3.1 TLDR
@@ -812,6 +814,7 @@ Response (👀 no changes made)
 - The tree's branches MUST be MECE
   - Mutually exclusive (no overlap between siblings) 
   - Collectively exhaustive (children fully cover their parent).
+  - A branch summary (see "Branch summaries" below) is the one exception, since it restates its siblings by design.
 - The tree's content MUST NOT prioritize effort vs. impact or time tradeoffs.
   - Instead, focus on completeness and ideal future outcomes.
   - Anchor leaves with fully grounded pragmatic references to code (file:line) or GNS knowledge at the leaves.
@@ -846,6 +849,16 @@ Response (👀 no changes made)
   - Each TLDR node cites the dotted number of the root branch or node it summarizes, per the cross-referencing section above.
   - No question, fix, or memory proposal appears only in the TLDR branch.
 - The summary branch does not count toward the tree's soft node cap in the size section above.
+
+### Branch summaries
+
+- Every root branch other than the special ones ends with a branch summary: its last child, which opens with the pushpin icon 📌 after its label.
+  - The special root branches are the summary, memory, questions and setup branches, and none of them carries a branch summary.
+- A branch summary is one short sentence, and it has no subbranches.
+- A branch summary sums up the pertinent information of its root branch's other children, and adds nothing new.
+  - A reader who reads only a root branch's line and its branch summary knows that branch's outcome.
+- Branch summaries do not count toward the tree's soft node cap, nor toward the three or four child entries a point's supporting detail is capped at.
+- The summary branch stays as the summary section above specifies, summarizing the whole response.
 
 ### Per-bullet constraints
 
@@ -893,7 +906,7 @@ Response (👀 no changes made)
 ### Emoji prefixing
 
 - Each root branch (AKA depth-1 node, AKA top-level bullet) MUST be prefixed with a relevant prefixing emoji for top-level bullets, placed immediately after its numeric label (e.g., '1 🔧 ...').
-  - Non-root nodes are NOT emoji-prefixed.
+  - Non-root nodes are NOT emoji-prefixed, except a branch summary's 📌 (see "Branch summaries" above).
 - Whenever the response presents a fix for a problem (i.e., a concrete fix is available), the TLDR tree MUST contain a dedicated fix section rendered as its own root branch.
   - That fix section's root branch MUST be prefixed with the wrench icon 🔧 immediately after its numeric label (in place of a freely-chosen emoji).
   - This lets the reader always locate the actionable fix at a glance.
@@ -901,7 +914,7 @@ Response (👀 no changes made)
   - 🧠 is the one standard memory emoji, and no other emoji may stand in for it.
   - 🧠 is reserved for the memory section, so no other root branch uses it.
 - Every response's summary branch MUST be prefixed with the pushpin icon 📌 immediately after its numeric label (in place of a freely-chosen emoji).
-  - 📌 is reserved for the summary section, so no other root branch uses it.
+  - 📌 is reserved for the summary section and branch summaries, so no other root branch or node uses it.
 
 ### Response header
 

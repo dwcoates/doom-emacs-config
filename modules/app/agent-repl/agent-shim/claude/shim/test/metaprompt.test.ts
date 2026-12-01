@@ -522,6 +522,22 @@ describe("this repository's committed metaprompt", () => {
     expect(text).not.toContain("it is ALWAYS the LAST root branch of the tree.");
   });
 
+  it("ends every ordinary root branch with a one-sentence pinned branch summary, and no special root branch", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readMetaprompt(home);
+    // Assert
+    expect(text).toContain("Every root branch other than the special ones ends with a branch summary: its last child, which opens with the pushpin icon 📌 after its label.");
+    expect(text).toContain("The special root branches are the summary, memory, questions and setup branches, and none of them carries a branch summary.");
+    expect(text).toContain("A branch summary is one short sentence, and it has no subbranches.");
+    expect(text).toContain("A branch summary sums up the pertinent information of its root branch's other children, and adds nothing new.");
+    expect(text).toContain("└── 1.3 📌 Compacted forks miss the cache");
+    expect(text).toContain("└── 2.3 📌 The shim will remap the boundary at fork time");
+    expect(text).toContain("📌 is reserved for the summary section and branch summaries, so no other root branch or node uses it.");
+    expect(text).not.toContain("📌 is reserved for the summary section, so no other root branch uses it.");
+  });
+
   it("keeps a reply as plain prose only when it fits in a few short sentences", () => {
     // Arrange
     const text = readMetaprompt(homeOnThisRepository()) ?? "";
