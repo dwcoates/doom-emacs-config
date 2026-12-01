@@ -5467,6 +5467,11 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
     (should (= (length hits) 1))
     (car hits)))
 
+(defun agent-repl-test-roster--fixed-cost (fn &rest args)
+  "Run FN on ARGS as `agent-repl-stall-culprit-cost' does, at a fixed cost."
+  (cons (apply fn args)
+        '(:elapsed-ms "6.5" :allocated-kb 42)))
+
 (ert-deftest agent-repl-test-roster-a-tab-open-records-the-row-it-was-opened-for ()
   "The open names the row's section and visibility before and after, and each roster."
   (agent-repl-test-roster--with-editor
@@ -5496,7 +5501,8 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
      (let ((infos nil))
        ;; Arrange
        (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 7))
-       (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
+       (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos))
+                 ((symbol-function 'agent-repl-stall-culprit-cost) #'agent-repl-test-roster--fixed-cost))
          ;; Act
          (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster t) :revision 8)))
        ;; Assert
@@ -5504,7 +5510,48 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
                       (concat "elisp.roster.tab-teardown: ws=two released=t"
                               " section=:repository visibility=:not-visible"
                               " was-section=:repository was-visibility=:unselected-visible"
-                              " daemon=nil revision=8 was-daemon=nil was-revision=7")))))))
+                              " daemon=nil revision=8 was-daemon=nil was-revision=7"
+                              " elapsed-ms=6.5 allocated-kb=42")))))))
+
+(ert-deftest agent-repl-test-roster-a-tab-open-records-its-cost-once-done ()
+  "The open's closing record names what the whole birth took, its panels and stream included."
+  (agent-repl-test-roster--with-editor
+    (let ((infos nil))
+      (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos))
+                ((symbol-function 'agent-repl-stall-culprit-cost) #'agent-repl-test-roster--fixed-cost))
+        ;; Act
+        (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1)))
+      ;; Assert
+      (should (equal (agent-repl-test-roster--record-text infos "elisp.roster.tab-birth-cost: ws=one")
+                     "elisp.roster.tab-birth-cost: ws=one elapsed-ms=6.5 allocated-kb=42")))))
+
+(ert-deftest agent-repl-test-roster-a-tab-open-records-its-start-before-its-birth ()
+  "The open's start record is made inside the measured birth, ahead of its closing record."
+  (agent-repl-test-roster--with-editor
+    (let ((infos nil))
+      (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into infos)))
+        ;; Act
+        (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1)))
+      ;; Assert: newest first, so the closing record sits ahead of the start.
+      (let ((order (seq-filter (lambda (text) (string-match-p "\\`elisp\\.roster\\.tab-\\(open\\|birth-cost\\):" text)) infos)))
+        (should (string-prefix-p "elisp.roster.tab-birth-cost: ws=" (car order)))
+        (should (string-prefix-p "elisp.roster.tab-open: ws=" (car (last order))))))))
+
+(ert-deftest agent-repl-test-roster-tab-open-and-teardown-measure-through-the-one-cost-helper ()
+  "The open's birth and the teardown's dismantling are each measured by `agent-repl-stall-culprit-cost'."
+  (agent-repl-test-roster--with-editor
+    (agent-repl-test-roster--recording-saves
+     (let ((measured nil))
+       (cl-letf (((symbol-function 'agent-repl-stall-culprit-cost)
+                  (lambda (fn &rest args)
+                    (push fn measured)
+                    (apply #'agent-repl-test-roster--fixed-cost fn args))))
+         ;; Act
+         (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster nil) :revision 1))
+         (agent-repl-roster-apply (plist-put (agent-repl-test-roster--fold-roster t) :revision 2)))
+       ;; Assert
+       (should (memq #'agent-repl-roster--birth-tab measured))
+       (should (memq #'agent-repl-roster--dismantle-tab measured))))))
 
 (ert-deftest agent-repl-test-roster-a-tab-closed-by-its-row-records-the-closed-section ()
   "A row that closed is recorded in the closed section, the tab torn down unreleased."
