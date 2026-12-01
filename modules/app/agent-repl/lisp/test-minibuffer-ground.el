@@ -69,6 +69,29 @@
              "elisp\\.minibuffer-ground\\.paint buffer= \\*test-minibuffer-ground\\*.* color=#abcdef from=\"#123456\""
              (car logs)))))
 
+;;;; ---- The minibuffer list ----
+
+(ert-deftest agent-repl-test-minibuffer-ground-minibuffers-lists-only-minibuffers ()
+  "The list holds \" *Minibuf-0*\" and no buffer that is not a minibuffer."
+  ;; Act
+  (let ((listed (agent-repl--minibuffer-ground-minibuffers)))
+    ;; Assert
+    (should (memq (get-buffer " *Minibuf-0*") listed))
+    (should (seq-every-p #'minibufferp listed))))
+
+(ert-deftest agent-repl-test-minibuffer-ground-every-walk-shares-the-minibuffer-list ()
+  "The paint-all and hold-all walks both take the one minibuffer list, never their own."
+  ;; Arrange
+  (let ((calls 0))
+    (cl-letf (((symbol-function 'agent-repl--minibuffer-ground-minibuffers)
+               (lambda () (setq calls (1+ calls)) nil))
+              ((symbol-function 'agent-repl--emit-log) #'ignore))
+      ;; Act
+      (agent-repl-minibuffer-ground-paint-all)
+      (agent-repl-minibuffer-ground-hold-space-all))
+    ;; Assert
+    (should (= calls 2))))
+
 ;;;; ---- Painting every minibuffer and echo area ----
 
 (ert-deftest agent-repl-test-minibuffer-ground-paint-all-paints-each-echo-area ()

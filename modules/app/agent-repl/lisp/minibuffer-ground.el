@@ -73,11 +73,15 @@ color has that remap taken back first (`agent-repl--ground-swap')."
                                  agent-repl-input-background
                                  #'agent-repl--set-buffer-background)))
 
+(defun agent-repl--minibuffer-ground-minibuffers ()
+  "Return every live minibuffer, active or idle."
+  (seq-filter #'minibufferp (buffer-list)))
+
 (defun agent-repl-minibuffer-ground-paint-all ()
   "Paint every minibuffer and both echo area buffers.
 An echo area buffer Emacs has not made yet is made under its name, the
 way Emacs itself makes it, so the first message finds it painted."
-  (dolist (buf (append (seq-filter #'minibufferp (buffer-list))
+  (dolist (buf (append (agent-repl--minibuffer-ground-minibuffers)
                        (mapcar #'get-buffer-create agent-repl--minibuffer-ground-echo-buffers)))
     (with-current-buffer buf
       (agent-repl-minibuffer-ground-paint))))
@@ -101,7 +105,7 @@ regression fix for why the row must never show an empty minibuffer."
 
 (defun agent-repl-minibuffer-ground-hold-space-all ()
   "Hold a space in every minibuffer that is idle now."
-  (dolist (buf (seq-filter #'minibufferp (buffer-list)))
+  (dolist (buf (agent-repl--minibuffer-ground-minibuffers))
     (with-current-buffer buf
       (when (eq major-mode 'minibuffer-inactive-mode)
         (agent-repl-minibuffer-ground-hold-space)))))
