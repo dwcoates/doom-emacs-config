@@ -19992,6 +19992,57 @@ describe("an agent's prompt delivered as a peer message", () => {
     expect(response.result.case).not.toBe("failure");
   });
 
+  /** Kill turn-1, stating the user's interjection as the command. */
+  const killFirst = (h: Harness): Promise<shimv1.KillTurnResponse> =>
+    h.engine.killTurn(
+      create(shimv1.KillTurnRequestSchema, {
+        turn: create(conversationv1.TurnIdSchema, { value: "turn-1" }),
+        commandedBy: create(conversationv1.AgentInterruptedByUserSchema, {
+          command: { case: "interjection", value: create(conversationv1.AgentInterruptedByUserInterjectionSchema, {}) },
+        }),
+      }),
+    );
+
+  it("opens a join the vendor started past a stopped turn whose stop result never came ahead of the join's reply", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+    let rowsAtReply: [string, string | undefined][] = [];
+    h.fold.entriesFor = (message) => {
+      if (message.type === "assistant") rowsAtReply = promptRows(h);
+      return [];
+    };
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(rowsAtReply).toEqual([
+      ["turn-1", undefined],
+      ["turn-2", undefined],
+    ]);
+  });
+
+  it("hands the stopped turn's command to no frame of a join the vendor started past it", async () => {
+    // Arrange
+    const sends: SdkUserMessage[] = [];
+    const h = harness({ drainSends: sends });
+    const [joined] = await unrunPeerTurnWithJoins(h, sends, ["turn-2"]);
+    await killFirst(h);
+    const mark = h.fold.contexts.length;
+
+    // Act
+    await vendorRuns(h, joined ?? "", "turn-2");
+
+    // Assert
+    expect(h.fold.contexts.slice(mark).map((context) => [context.turnId?.value, context.stopCommand])).toEqual([
+      ["turn-2", undefined],
+      ["turn-2", undefined],
+      ["turn-2", undefined],
+    ]);
+  });
 });
 
 // THE WORKSPACE'S BOOK, NAMED ON EVERY StartSession ANSWER: the daemon records it

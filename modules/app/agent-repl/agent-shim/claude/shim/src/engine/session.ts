@@ -2684,6 +2684,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // A SEND THE VENDOR ENDED WITHOUT RUNNING IT ends its turn unrun, or
       // hands its join back to the daemon (engine/sends.ts, a dropped send).
       if (verdict.dropped.length > 0) await concludeDroppedSends(verdict, commandLifecycleOf(message)?.state);
+      // A JOIN THE VENDOR STARTED PAST A STOPPED TURN takes the slot before its
+      // first frame is charged.
+      openJoinStartedPastStoppedTurn(verdict.turn);
       // A turn the keep-alive's own rewind set off is the keep-alive's: tagged,
       // never adopted (engine/keepalive.ts `attribute`).
       if (verdict.openedVendorTurn && !attribution.keepalive) await adoptVendorTurn(message, verdict);
@@ -3171,7 +3174,33 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       }
       await concludeAbsorbed(turn);
     }
+    openJoinStartedPastStoppedTurn(verdict.turn);
     for (const join of folded) noteJoinFolded(join, turnFor(false, verdict.turn));
+  }
+
+  /**
+   * THE VENDOR STARTED A WAITING JOIN WHILE THE TURN IT JOINED STILL OWES ITS
+   * STOP RESULT. The vendor runs its commands in order, so a stopped turn's
+   * result comes before the next command starts; once a join starts, that
+   * result will never come (the vendor never ran the stopped turn). The stop
+   * command is retired and the join takes the slot as its own turn, so its
+   * frames and its result are its own. Nothing happens for any other frame.
+   */
+  function openJoinStartedPastStoppedTurn(running: VendorTurn): void {
+    if (running.kind !== "send" || running.retired) return;
+    const waiting = joins[0];
+    if (waiting?.turn.id.value !== running.send.turnId || open !== undefined) return;
+    if (!stopResultOwed(waiting.into)) return;
+    LOGGER.error(
+      {
+        turn_id: waiting.turn.id.value,
+        joined_turn: waiting.into.id.value,
+        detail: "the vendor answers a stop before it starts its next command; the stopped turn never ran",
+      },
+      "the vendor started a prompt sent to join a stopped turn whose stop result never came; the join runs as its own turn",
+    );
+    retireStopCommand("the vendor started the next command; the stopped turn's result will never come");
+    openJoinAsOwnTurn("the vendor started it past a stopped turn whose stop result never came");
   }
 
   /**
