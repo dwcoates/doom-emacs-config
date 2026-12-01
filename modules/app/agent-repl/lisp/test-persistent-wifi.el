@@ -114,19 +114,6 @@ written inside BODY after the act."
   "An arm the wording does not know fails hard rather than reading as unread."
   (should-error (agent-repl-persistent-wifi-describe '(:wifi (:arm :radio-off) :mode nil))))
 
-(ert-deftest agent-repl-test-pwifi-hotspot-text-words-every-arm ()
-  "Every hotspot outcome arm has its own words."
-  (dolist (case '(((:arm :joined :value (:network-name "P")) . "hotspot: joined P")
-                  ((:arm :already-joined :value (:network-name "P")) . "hotspot: already on P")
-                  ((:arm :left :value (:network-name "P")) . "hotspot: left P")
-                  ((:arm :not-on-hotspot :value nil) . "hotspot: not on it")
-                  ((:arm :network-unreadable :value nil)
-                   . "hotspot: left nothing (network name withheld by macOS)")
-                  ((:arm :no-wifi-interface :value nil) . "hotspot: no Wi-Fi interface")
-                  ((:arm :failed :value (:network-name "P" :detail "gone"))
-                   . "hotspot: P did not take (gone)")))
-    (should (equal (agent-repl-persistent-wifi--hotspot-text (car case)) (cdr case)))))
-
 (ert-deftest agent-repl-test-pwifi-energy-mode-text-words-every-arm ()
   "Every energy mode outcome arm has its own words."
   (dolist (case '(((:arm :low-power :value nil) . "energy: low power")
@@ -306,7 +293,7 @@ cancelled, and re-arming one records it."
 ;;;; ---- The toggle ------------------------------------------------------
 
 (ert-deftest agent-repl-test-pwifi-toggle-sends-the-toggle-arm ()
-  "The command sends UpdatePersistentWifiMode{toggle} with its own deadline."
+  "The command sends UpdatePersistentWifiMode{toggle} under the ordinary unary deadline."
   ;; Arrange
   (let (sent)
     (cl-letf (((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _) 'conn))
@@ -318,7 +305,7 @@ cancelled, and re-arming one records it."
     (should (eq (nth 0 sent) #'agent-repl-rpc-update-persistent-wifi-mode))
     (should (eq (nth 1 sent) 'conn))
     (should (equal (nth 2 sent) '(:action (:arm :toggle))))
-    (should (equal (plist-get (nth 3 sent) :timeout) agent-repl-persistent-wifi-timeout-seconds))
+    (should-not (plist-member (nth 3 sent) :timeout))
     (should (eq (plist-get (nth 3 sent) :on-success) #'agent-repl-persistent-wifi--on-success))))
 
 (ert-deftest agent-repl-test-pwifi-toggle-is-interactive ()
@@ -331,12 +318,11 @@ cancelled, and re-arming one records it."
     ;; Act
     (agent-repl-persistent-wifi--on-success
      (list :state (agent-repl-test-pwifi--state :joined :on "Phone")
-           :hotspot '(:arm :joined :value (:network-name "Phone"))
            :energy-mode '(:arm :low-power :value nil)
            :display '(:arm :unchanged :value nil)))
     ;; Assert
     (should (equal (echoed)
-                   '("agent-repl: persistent wifi on: the lid can close · Wi-Fi joined to Phone · hotspot: joined Phone · energy: low power · display: unchanged")))))
+                   '("agent-repl: persistent wifi on: the lid can close · Wi-Fi joined to Phone · energy: low power · display: unchanged")))))
 
 (ert-deftest agent-repl-test-pwifi-a-success-is-not-echoed-again-by-its-push ()
   "The success adopts its standing, so the daemon's push of it is silent."
@@ -345,7 +331,6 @@ cancelled, and re-arming one records it."
     (agent-repl-persistent-wifi-handle (agent-repl-test-pwifi--state :joined :off))
     (agent-repl-persistent-wifi--on-success
      (list :state (agent-repl-test-pwifi--state :joined :on)
-           :hotspot '(:arm :not-on-hotspot :value nil)
            :energy-mode '(:arm :low-power :value nil)
            :display '(:arm :slept :value nil)))
     ;; Act

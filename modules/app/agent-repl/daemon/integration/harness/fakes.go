@@ -574,7 +574,6 @@ case "$1" in
   *) printf '<dictionary> {\n  InterfaceType : WiFi\n  LinkStatusActive : TRUE\n  SSID : ` + FakeHostNetwork + `\n}\n' ;;
 esac
 `,
-	"wifi-util": "#!/bin/sh\nexit 0\n",
 	// The deploy's stop of the Wi-Fi helper's waiting asks (persistentwifi
 	// StopAsks): pkill answers 1, nothing matched, so no test ever signals a
 	// process of the host's.

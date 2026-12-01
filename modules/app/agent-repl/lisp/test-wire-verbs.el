@@ -6584,13 +6584,11 @@ or optional message alike."
   (should (equal (agent-repl-test-wire-verbs--decode-quietly
                   #'agent-repl-wire-decode-update-persistent-wifi-mode-response
                   (concat "{\"success\":{\"state\":{\"joined\":{},\"on\":{}},"
-                          "\"hotspot\":{\"failed\":{\"networkName\":\"Phone\",\"detail\":\"not visible\"}},"
                           "\"energyMode\":{\"failed\":{\"detail\":\"refused\"}},"
                           "\"display\":{\"slept\":{}}}}"))
                  '(:arm :success
                    :value (:state (:wifi (:arm :joined :value (:network-name nil))
                                    :mode (:arm :on :value nil) :lid nil :quiet nil :service-unreachable nil :ac-hold nil)
-                           :hotspot (:arm :failed :value (:network-name "Phone" :detail "not visible"))
                            :energy-mode (:arm :failed :value (:detail "refused"))
                            :display (:arm :slept :value nil))))))
 
@@ -6599,8 +6597,7 @@ or optional message alike."
   (should (equal (plist-get (plist-get (agent-repl-test-wire-verbs--decode-quietly
                                         #'agent-repl-wire-decode-update-persistent-wifi-mode-response
                                         (concat "{\"success\":{\"state\":{},"
-                                                "\"hotspot\":{\"notOnHotspot\":{}},"
-                                                "\"energyMode\":{\"unchanged\":{}},"
+                                                                                                "\"energyMode\":{\"unchanged\":{}},"
                                                 "\"display\":{\"woke\":{}}}}"))
                                        :value)
                             :state)
@@ -6616,8 +6613,7 @@ or optional message alike."
     (should (equal (plist-get (plist-get (agent-repl-test-wire-verbs--decode-quietly
                                           #'agent-repl-wire-decode-update-persistent-wifi-mode-response
                                           (concat "{\"success\":{\"state\":{},"
-                                                  "\"hotspot\":{\"notOnHotspot\":{}},"
-                                                  "\"energyMode\":" (car case) ","
+                                                                                                    "\"energyMode\":" (car case) ","
                                                   "\"display\":{\"woke\":{}}}}"))
                                          :value)
                               :energy-mode)
@@ -6632,25 +6628,24 @@ or optional message alike."
     (should (equal (plist-get (plist-get (agent-repl-test-wire-verbs--decode-quietly
                                           #'agent-repl-wire-decode-update-persistent-wifi-mode-response
                                           (concat "{\"success\":{\"state\":{},"
-                                                  "\"hotspot\":{\"notOnHotspot\":{}},"
-                                                  "\"energyMode\":{\"unchanged\":{}},"
+                                                                                                    "\"energyMode\":{\"unchanged\":{}},"
                                                   "\"display\":" (car case) "}}"))
                                          :value)
                               :display)
                    (cdr case)))))
 
-(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-success-without-hotspot-refused ()
-  "A success missing its required hotspot outcome is a breach."
-  (should (equal (agent-repl-test-wire-verbs--decode-breach
-                  #'agent-repl-wire-decode-update-persistent-wifi-mode-response
-                  "{\"success\":{\"state\":{},\"display\":{\"slept\":{}}}}")
-                 '("UpdatePersistentWifiModeSuccess" hotspot "required message field is absent"))))
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-success-with-a-hotspot-step-refused ()
+  "A success still carrying a hotspot step is a breach: the change touches no network."
+  (should (equal (car (agent-repl-test-wire-verbs--decode-breach
+                       #'agent-repl-wire-decode-update-persistent-wifi-mode-response
+                       "{\"success\":{\"state\":{},\"hotspot\":{\"notOnHotspot\":{}},\"energyMode\":{\"unchanged\":{}},\"display\":{\"slept\":{}}}}"))
+                 "UpdatePersistentWifiModeSuccess")))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-success-without-energy-mode-refused ()
   "A success missing its required energy mode outcome is a breach."
   (should (equal (agent-repl-test-wire-verbs--decode-breach
                   #'agent-repl-wire-decode-update-persistent-wifi-mode-response
-                  "{\"success\":{\"state\":{},\"hotspot\":{\"notOnHotspot\":{}},\"display\":{\"slept\":{}}}}")
+                  "{\"success\":{\"state\":{},\"display\":{\"slept\":{}}}}")
                  '("UpdatePersistentWifiModeSuccess" energyMode "required message field is absent"))))
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-error-decodes-its-cause ()
@@ -6704,7 +6699,7 @@ or optional message alike."
               ((symbol-function 'agent-repl-wire-verbs--check-keys) #'ignore))
       (agent-repl-wire-decode-update-persistent-wifi-mode-success nil))
     (should (equal (sort (mapcar #'symbol-name calls) #'string<)
-                   '("display" "energyMode" "hotspot")))))
+                   '("display" "energyMode")))))
 
 (ert-deftest agent-repl-test-wire-verbs-decode-scalar-fields-reads-every-named-string ()
   "The scalar decoder answers each named string field, absent ones as empty."
@@ -6738,8 +6733,7 @@ or optional message alike."
 
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-arm-tables-pinned ()
   "Each outcome table names exactly the arms the frozen schema declares."
-  (dolist (case `(("UpdatePersistentWifiModeHotspot" . ,agent-repl-wire-persistent-wifi-hotspot-arms)
-                  ("UpdatePersistentWifiModeDisplay" . ,agent-repl-wire-persistent-wifi-display-arms)
+  (dolist (case `(("UpdatePersistentWifiModeDisplay" . ,agent-repl-wire-persistent-wifi-display-arms)
                   ("UpdatePersistentWifiModeEnergyMode" . ,agent-repl-wire-persistent-wifi-energy-mode-arms)
                   ("UpdatePersistentWifiModeError" . ,agent-repl-wire-persistent-wifi-error-arms)))
     (should (equal (sort (agent-repl-test--generated-oneof-arms

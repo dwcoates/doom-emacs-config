@@ -3505,17 +3505,6 @@ empty, so the arm is the whole action."
                (list :off 'off #'ignore)
                (list :toggle 'toggle #'ignore)))))
 
-(defconst agent-repl-wire-persistent-wifi-hotspot-arms
-  '((joined :joined ((networkName :network-name)))
-    (alreadyJoined :already-joined ((networkName :network-name)))
-    (left :left ((networkName :network-name)))
-    (notOnHotspot :not-on-hotspot nil)
-    (networkUnreadable :network-unreadable nil)
-    (noWifiInterface :no-wifi-interface nil)
-    (failed :failed ((networkName :network-name) (detail :detail))))
-  "UpdatePersistentWifiModeHotspot's outcome arms: (WIRE KEYWORD FIELDS).
-Every arm's message is all strings, so FIELDS is its whole schema.")
-
 (defconst agent-repl-wire-persistent-wifi-display-arms
   '((slept :slept nil)
     (woke :woke nil)
@@ -3539,7 +3528,7 @@ Every arm's message is all strings, so FIELDS is its whole schema.")
 (defun agent-repl-wire-verbs--decode-scalar-arms (message field json arms)
   "Decode MESSAGE's required oneof FIELD from JSON over scalar-only ARMS.
 ARMS is a list of (WIRE KEYWORD FIELDS) as in
-`agent-repl-wire-persistent-wifi-hotspot-arms'; each arm decodes with
+`agent-repl-wire-persistent-wifi-display-arms'; each arm decodes with
 `agent-repl-wire-verbs--decode-scalar-fields' named WIRE."
   (agent-repl-wire-verbs--check-keys message json (mapcar #'car arms))
   (agent-repl-wire-verbs--decode-oneof
@@ -3555,7 +3544,7 @@ ARMS is a list of (WIRE KEYWORD FIELDS) as in
 (defun agent-repl-wire-verbs--decode-step-outcome (message field json step arms)
   "Decode MESSAGE's required step FIELD from JSON.
 The step is a STEP message whose required `outcome' oneof is over the
-scalar-only ARMS, as in `agent-repl-wire-persistent-wifi-hotspot-arms'."
+scalar-only ARMS, as in `agent-repl-wire-persistent-wifi-display-arms'."
   (agent-repl-wire--decode-message
    message field json
    (lambda (value)
@@ -3563,19 +3552,16 @@ scalar-only ARMS, as in `agent-repl-wire-persistent-wifi-hotspot-arms'."
 
 (defun agent-repl-wire-decode-update-persistent-wifi-mode-success (json)
   "Decode UpdatePersistentWifiModeSuccess from JSON.
-Returns (:state STATE :hotspot ONEOF :energy-mode ONEOF :display ONEOF):
-the standing re-read after the change, and how the hotspot, energy mode
-and display steps went."
+Returns (:state STATE :energy-mode ONEOF :display ONEOF): the standing
+re-read after the change, and how the energy mode and display steps went.
+The change touches no network, so it carries no hotspot step."
   (let ((message "UpdatePersistentWifiModeSuccess"))
-    (agent-repl-wire-verbs--check-keys message json '(state hotspot energyMode display))
+    (agent-repl-wire-verbs--check-keys message json '(state energyMode display))
     ;; Presence, not value: protojson spells a message with nothing set as
     ;; `{}', which parses to nil, and a standing with both facts unread is
     ;; exactly that.
     (list :state (agent-repl-wire--decode-message
                   message 'state json #'agent-repl-wire-decode-persistent-wifi-state)
-          :hotspot (agent-repl-wire-verbs--decode-step-outcome
-                    message 'hotspot json "UpdatePersistentWifiModeHotspot"
-                    agent-repl-wire-persistent-wifi-hotspot-arms)
           :energy-mode (agent-repl-wire-verbs--decode-step-outcome
                         message 'energyMode json "UpdatePersistentWifiModeEnergyMode"
                         agent-repl-wire-persistent-wifi-energy-mode-arms)

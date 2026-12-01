@@ -17,7 +17,7 @@ import (
 
 // darwinHost is macOS's Host: pmset for the power settings, the energy mode
 // and the display's sleep, networksetup and ipconfig for the Wi-Fi interface,
-// wifi-util to disassociate, caffeinate to wake the display, mac-brightness to
+// caffeinate to wake the display, mac-brightness to
 // undo an old dim, and agent-repl's Wi-Fi helper app for the scan. Every tool
 // runs through the one injected Runner, by absolute path. It is free of a
 // build tag so its parsing and its argv are proven on every platform.
@@ -35,14 +35,6 @@ type darwinHost struct {
 }
 
 func (h *darwinHost) Read(ctx context.Context) reading { return probe(ctx, h.runner, h.tools) }
-
-func (h *darwinHost) ReadLink(ctx context.Context, device string) (link, string, error) {
-	summary, err := run(ctx, h.runner, h.tools.Ipconfig, "getsummary", device)
-	if err != nil {
-		return link{}, summary, err
-	}
-	return parseSummary(summary), summary, nil
-}
 
 func (h *darwinHost) RadioPower(ctx context.Context, device string) (string, error) {
 	return readRadioPower(ctx, h.runner, h.tools, device)
@@ -124,30 +116,6 @@ func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspo
 		return join, nil
 	}
 	return join, hotspotJoinFailed(hotspot, answer)
-}
-
-func (h *darwinHost) CanDisconnect() error {
-	if !h.exists(h.tools.WifiUtil) {
-		return fmt.Errorf("%s is not installed", h.tools.WifiUtil)
-	}
-	return nil
-}
-
-func (h *darwinHost) Disconnect(ctx context.Context, _ string) error {
-	if err := h.CanDisconnect(); err != nil {
-		return fmt.Errorf("%w: %v", errNoDisconnect, err)
-	}
-	_, err := run(ctx, h.runner, h.tools.WifiUtil, "disconnect")
-	return err
-}
-
-func (h *darwinHost) SetRadio(ctx context.Context, device string, on bool) error {
-	power := "off"
-	if on {
-		power = "on"
-	}
-	_, err := run(ctx, h.runner, h.tools.Networksetup, "-setairportpower", device, power)
-	return err
 }
 
 // Scan is the helper's scan verb (runHelper): the joined network and every

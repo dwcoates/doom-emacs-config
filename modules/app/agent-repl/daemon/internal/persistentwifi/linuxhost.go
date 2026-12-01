@@ -313,25 +313,6 @@ func (h *linuxHost) joinSaved(ctx context.Context, device, ssid string) error {
 	return err
 }
 
-// CanDisconnect: nmcli always can.
-func (h *linuxHost) CanDisconnect() error { return nil }
-
-// Disconnect: `nmcli device disconnect DEVICE`, the radio left on.
-func (h *linuxHost) Disconnect(ctx context.Context, device string) error {
-	_, err := run(ctx, h.runner, h.tools.Nmcli, "device", "disconnect", device)
-	return err
-}
-
-// SetRadio: `nmcli radio wifi on|off`.
-func (h *linuxHost) SetRadio(ctx context.Context, _ string, on bool) error {
-	power := "off"
-	if on {
-		power = "on"
-	}
-	_, err := run(ctx, h.runner, h.tools.Nmcli, "radio", "wifi", power)
-	return err
-}
-
 // Scan: `nmcli -t -f IN-USE,SSID,SIGNAL device wifi list --rescan yes`. Linux
 // names networks to any user, so the scan is always authorized.
 // BluetoothPower: Linux's host reads no Bluetooth power; Instant Hotspot, the

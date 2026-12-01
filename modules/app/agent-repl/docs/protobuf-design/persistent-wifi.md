@@ -523,3 +523,35 @@ quiet state, not the switch.
     (`persistentwifi.StopAsks`) with the tools it resolves itself
     (`persistentwifi.ToolsFromEnv`); the helper app is still launched per job
     with `open`, now by the service.
+
+### 16. Joined needs an address; the mode change touches no network (2026-12-01)
+
+- WHAT: `PersistentWifiJoined` (both `persistentwifi.v1` and `agentrepl.v1`)
+  now means an active link that holds an IPv4 address a network gave it; an
+  active link with no address, or only a self-assigned 169.254.0.0/16 one, is
+  `not_joined` (comments only). `UpdatePersistentWifiModeSuccess.hotspot = 2`
+  is removed and reserved in both packages, and every
+  `UpdatePersistentWifiModeHotspot*` message is deleted: turning the mode on
+  or off never joins, leaves or disconnects from any network. The contract's
+  step order is now power, energy mode, display.
+- WHY (owner rulings, 2026-12-01): the hotspot was diagnosed broken since at
+  least 2026-11-26. The phone took every association and answered no DHCP,
+  and the failover read the active link as joined and stood down while the
+  Mac was offline. The owner then ruled that toggling the mode must only arm
+  the failover and change the power settings: "toggling the mode should just
+  enable autoconnect to hotspot if wifi is lost", and turning it off must not
+  touch Wi-Fi either. With no network step left, the hotspot outcome had no
+  producer on the wire.
+- Consequences:
+  - The failover still joins the hotspot, and its join outcome (joined,
+    already joined, no Wi-Fi interface, failed) is now a Go-internal
+    `persistentwifi.hotspotOutcome` rather than a proto message: it was only
+    ever recorded in the failover's log records, never sent.
+  - `wifitranslate`'s hotspot mapping, the elisp wire decoder's hotspot arms
+    and `agent-repl-persistent-wifi--hotspot-text` are deleted with the
+    field; the toggle's echo names the power, energy and display steps only.
+  - `leaveHotspot`, `restartRadio`, `stillOnHotspot` and the `Host`'s
+    `Disconnect`, `CanDisconnect` and `SetRadio` lose their only caller and
+    are removed, with wifi-util's tool path where nothing else reads it.
+  - A topbar Wi-Fi chip now reads not joined while a link has no address,
+    which is a visible change the owner was told of.

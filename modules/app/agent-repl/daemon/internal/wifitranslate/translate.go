@@ -62,10 +62,6 @@ func successFromService(s *persistentwifiv1.UpdatePersistentWifiModeSuccess) (*a
 	if err != nil {
 		return nil, err
 	}
-	hotspot, err := hotspotFromService(s.GetHotspot())
-	if err != nil {
-		return nil, err
-	}
 	display, err := displayFromService(s.GetDisplay())
 	if err != nil {
 		return nil, err
@@ -74,7 +70,7 @@ func successFromService(s *persistentwifiv1.UpdatePersistentWifiModeSuccess) (*a
 	if err != nil {
 		return nil, err
 	}
-	return &agentreplv1.UpdatePersistentWifiModeSuccess{State: state, Hotspot: hotspot, Display: display, EnergyMode: energy}, nil
+	return &agentreplv1.UpdatePersistentWifiModeSuccess{State: state, Display: display, EnergyMode: energy}, nil
 }
 
 func errorFromService(e *persistentwifiv1.UpdatePersistentWifiModeError) (*agentreplv1.UpdatePersistentWifiModeError, error) {
@@ -91,33 +87,6 @@ func errorFromService(e *persistentwifiv1.UpdatePersistentWifiModeError) (*agent
 		}
 	default:
 		return nil, fmt.Errorf("wifitranslate: error cause %T has no agentrepl.v1 counterpart", c)
-	}
-	return out, nil
-}
-
-func hotspotFromService(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) (*agentreplv1.UpdatePersistentWifiModeHotspot, error) {
-	if h == nil {
-		return nil, nil
-	}
-	out := &agentreplv1.UpdatePersistentWifiModeHotspot{}
-	switch o := h.GetOutcome().(type) {
-	case nil:
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_Joined{Joined: &agentreplv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: o.Joined.GetNetworkName()}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_AlreadyJoined:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_AlreadyJoined{AlreadyJoined: &agentreplv1.UpdatePersistentWifiModeHotspotAlreadyJoined{NetworkName: o.AlreadyJoined.GetNetworkName()}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Left:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_Left{Left: &agentreplv1.UpdatePersistentWifiModeHotspotLeft{NetworkName: o.Left.GetNetworkName()}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{NotOnHotspot: &agentreplv1.UpdatePersistentWifiModeHotspotNotOnHotspot{}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NetworkUnreadable{NetworkUnreadable: &agentreplv1.UpdatePersistentWifiModeHotspotNetworkUnreadable{}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{NoWifiInterface: &agentreplv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}}
-	case *persistentwifiv1.UpdatePersistentWifiModeHotspot_Failed:
-		out.Outcome = &agentreplv1.UpdatePersistentWifiModeHotspot_Failed{Failed: &agentreplv1.UpdatePersistentWifiModeHotspotFailed{NetworkName: o.Failed.GetNetworkName(), Detail: o.Failed.GetDetail()}}
-	default:
-		return nil, fmt.Errorf("wifitranslate: hotspot outcome %T has no agentrepl.v1 counterpart", o)
 	}
 	return out, nil
 }

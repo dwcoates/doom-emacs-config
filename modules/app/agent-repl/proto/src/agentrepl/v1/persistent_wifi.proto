@@ -6,7 +6,8 @@
 // PERSISTENT WIFI MODE is the laptop's lid-closed operation: system sleep is
 // disabled outright, so closing the lid neither sleeps the machine nor drops
 // its network, its sessions or a phone hotspot it is joined to. Turning the
-// mode on also joins the configured phone hotspot; turning it off leaves it.
+// mode on or off touches no network; while it is on and the lid is closed, a
+// lost Wi-Fi connection is answered by joining the configured phone hotspot.
 // While the mode is on, a closed lid puts the machine in the LID-CLOSED QUIET
 // STATE (quiet): the display sleeps, the configured applications are frozen,
 // and agent-repl stops drawing views nobody can see, so the battery goes to

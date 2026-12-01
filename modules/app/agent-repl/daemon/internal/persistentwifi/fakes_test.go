@@ -246,10 +246,7 @@ const (
 	// otherwise.
 	heldAddress = "192.168.4.40"
 	// argJoin is the Wi-Fi helper's hotspot join.
-	argJoin       = "/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name " + hotspot + " --out OUT"
-	argDisconnect = "/t/wifi-util disconnect"
-	argRadioOff   = "/t/networksetup -setairportpower en0 off"
-	argRadioOn    = "/t/networksetup -setairportpower en0 on"
+	argJoin = "/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name " + hotspot + " --out OUT"
 	// argRadioPower reads whether the radio is powered.
 	argRadioPower = "/t/networksetup -getairportpower en0"
 	// radioPowered and radioUnpowered are its answers.

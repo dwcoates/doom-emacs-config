@@ -55,8 +55,8 @@ func TestConfigFromEnv(t *testing.T) {
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "/fake/lid", EnvPowerSource: "ac"},
 			want: Config{Platform: "darwin", Tools: Tools{
 				Sudo: "/fake/bin/sudo", Pmset: "/fake/bin/pmset", Ipconfig: "/fake/bin/ipconfig",
-				Networksetup: "/fake/bin/networksetup", WifiUtil: "/fake/bin/wifi-util",
-				Caffeinate: "/fake/bin/caffeinate", Brightness: "/fake/bin/mac-brightness", Ps: "/fake/bin/ps",
+				Networksetup: "/fake/bin/networksetup",
+				Caffeinate:   "/fake/bin/caffeinate", Brightness: "/fake/bin/mac-brightness", Ps: "/fake/bin/ps",
 				Pkill: "/fake/bin/pkill", Open: "/fake/bin/open", SystemProfiler: "/fake/bin/system_profiler",
 				WifiApp: "/fake/bin/AgentReplWifi.app",
 			}, FakeLid: "/fake/lid", FakePowerSource: "ac"},

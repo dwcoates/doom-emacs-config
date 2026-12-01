@@ -39,9 +39,9 @@ import (
 // sibling of AGENT_REPL_BROWSER_CMD; unset is the production layout.
 const EnvToolsDir = "AGENT_REPL_PERSISTENT_WIFI_TOOLS_DIR"
 
-// EnvHotspot names the phone hotspot turning the mode on joins and turning it
-// off leaves. It is per-user and has no default: unset leaves the hotspot step
-// unconfigured, which every mode change answers as a failed hotspot step
+// EnvHotspot names the phone hotspot the failover joins when Wi-Fi is lost
+// with the lid closed and the mode on. It is per-user and has no default:
+// unset leaves the failover nothing to join, which it records at ERROR
 // pointing at the user guide. Either apostrophe spelling joins: the Wi-Fi
 // helper matches the phone's name either way (wifi-helper/hotspot.swift), as
 // Linux matches the saved connections (linuxHost.JoinHotspot).
@@ -57,13 +57,9 @@ type Tools struct {
 	Pmset string
 	// Ipconfig reads the Wi-Fi interface's link state and network name.
 	Ipconfig string
-	// Networksetup finds the Wi-Fi interface, joins a network, and powers the
-	// radio.
+	// Networksetup finds the Wi-Fi interface and reads whether its radio is
+	// powered.
 	Networksetup string
-	// WifiUtil disassociates from a network with the radio left on, which
-	// macOS has no built-in command for. Optional: absent, leaving the hotspot
-	// goes straight to a radio restart.
-	WifiUtil string
 	// Caffeinate wakes the display the quiet state put to sleep (`-u`,
 	// declared user activity).
 	Caffeinate string
@@ -97,7 +93,6 @@ func DefaultTools() Tools {
 		Pmset:        "/usr/bin/pmset",
 		Ipconfig:     "/usr/sbin/ipconfig",
 		Networksetup: "/usr/sbin/networksetup",
-		WifiUtil:     "/opt/homebrew/bin/wifi-util",
 		Caffeinate:   "/usr/bin/caffeinate",
 		Brightness:   "/opt/homebrew/bin/mac-brightness",
 		Ps:           "/bin/ps",
@@ -131,7 +126,6 @@ func ToolsIn(dir string) Tools {
 		Pmset:          in(d.Pmset),
 		Ipconfig:       in(d.Ipconfig),
 		Networksetup:   in(d.Networksetup),
-		WifiUtil:       in(d.WifiUtil),
 		Caffeinate:     in(d.Caffeinate),
 		Brightness:     in(d.Brightness),
 		Ps:             in(d.Ps),

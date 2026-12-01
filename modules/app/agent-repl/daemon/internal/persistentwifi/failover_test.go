@@ -237,8 +237,10 @@ func TestTheFailoverNeverPowerCyclesTheRadio(t *testing.T) {
 	}
 
 	// Assert.
-	if h.r.count(argRadioOff) != 0 || h.r.count(argRadioOn) != 0 {
-		t.Fatalf("radio power calls = %d off, %d on, want none", h.r.count(argRadioOff), h.r.count(argRadioOn))
+	for _, call := range h.r.ran() {
+		if strings.Contains(call, "-setairportpower") {
+			t.Fatalf("calls = %v, want no radio power change: %q ran", h.r.ran(), call)
+		}
 	}
 	if h.r.count(argJoin) == 0 {
 		t.Fatal("no attempt was made")
@@ -791,8 +793,7 @@ func TestEveryHotspotJoinIsRecordedWhileItsCauseIsRecordedOnce(t *testing.T) {
 
 func TestHotspotJoinRecordNamesAnOutcomeWithoutAJoin(t *testing.T) {
 	// Arrange.
-	outcome := &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_NoWifiInterface{
-		NoWifiInterface: &persistentwifiv1.UpdatePersistentWifiModeHotspotNoWifiInterface{}}}
+	outcome := hotspotOutcome{arm: hotspotNoWifiInterfaceArm}
 
 	// Act.
 	got := hotspotJoinRecord("", 3, hotspot, hotspotStep{outcome: outcome}, 0)
@@ -810,17 +811,16 @@ func TestHotspotJoinRecord(t *testing.T) {
 		want map[string]any
 	}{
 		{name: "a join names the network joined and each step's time",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_Joined{
-				Joined: &persistentwifiv1.UpdatePersistentWifiModeHotspotJoined{NetworkName: hotspot}}},
+			step: hotspotStep{outcome: hotspotOutcome{arm: hotspotJoinedArm, network: hotspot},
 				steps: dlog.Context{"stage": "joined", "enable_ms": int64(1300)}},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": true,
 				"attempt": 2, "hotspot": hotspot, "outcome": "joined", "stage": "joined", "enable_ms": int64(1300)}},
 		{name: "a failed join names the network and its error",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, outOfSightDetail)}},
+			step: hotspotStep{outcome: hotspotFailed(hotspot, outOfSightDetail)},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": false, "joined": false,
 				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": outOfSightDetail}},
 		{name: "a join its bound cut says so",
-			step: hotspotStep{outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot{Outcome: hotspotFailed(hotspot, "cut")}, cut: true},
+			step: hotspotStep{outcome: hotspotFailed(hotspot, "cut"), cut: true},
 			want: map[string]any{"device": "en0", "network": hotspot, "took_ms": int64(1500), "took_bound": true, "joined": false,
 				"attempt": 2, "hotspot": hotspot, "outcome": "failed", "error": "cut"}},
 	}

@@ -10,7 +10,6 @@ import (
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/usersetup"
 )
 
 // harness is one controller over a fake runner.
@@ -61,7 +60,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	r := newFakeRunner(t)
 	h := &harness{
 		r: r, log: dlog.NewTestLogger(), clock: newFakeClock(), energy: &fakeEnergyStore{r: r}, stored: &fakeStoredMode{},
-		exists: map[string]bool{tools.WifiUtil: true, tools.Brightness: true},
+		exists: map[string]bool{tools.Brightness: true},
 		dims:   &fakeLidDims{}, lid: newFakeLidWatcher(), source: newFakePowerSourceWatcher(),
 		freezer: &fakeFreezer{}, telemetry: &fakeQuietTelemetry{},
 		published: make(chan *persistentwifiv1.PersistentWifiState, 256),
@@ -94,10 +93,6 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	// A failover attempt's survey reads Bluetooth powered unless a test says
 	// otherwise.
 	h.r.on(argBluetooth, answer{out: bluetoothOn})
-	// The failover's radio cycle and a leave's radio restart take unless a
-	// test says otherwise.
-	h.r.on(argRadioOff, answer{})
-	h.r.on(argRadioOn, answer{})
 	// The hotspot is out of reach, and every scan sees nothing with the
 	// machine on no hotspot, unless a test says otherwise.
 	h.r.on(argJoin, hotspotOutOfSight)
@@ -407,14 +402,13 @@ func TestRunRecordsAFailedPowerWatchAtErrorAndKeepsHearingTheNetwork(t *testing.
 	}
 }
 
-func TestUpdateOnWithTheLidClosedJoinsTheHotspotDisablesSleepAndSleepsTheDisplay(t *testing.T) {
+func TestUpdateOnWithTheLidClosedDisablesSleepThenSetsTheEnergyModeThenSleepsTheDisplay(t *testing.T) {
 	// Arrange.
 	h := newHarness(t).withLid(lidClosed)
 	h.r.on(argDisplaySleep, answer{})
 	h.r.on(argPmsetRead, answer{out: pmsetIn(false, energyModeHighPower)}, answer{out: pmsetIn(true, energyModeLowPower)})
 	h.r.on(argPorts, answer{out: ports})
-	h.r.on(argSummary, answer{out: summary(true, "Home")}, answer{out: summary(true, hotspot)})
-	h.r.on(argJoin, hotspotJoins)
+	h.r.on(argSummary, answer{out: summary(true, "Home")})
 	scriptPower(h.r, "1")
 
 	// Act.
@@ -425,17 +419,60 @@ func TestUpdateOnWithTheLidClosedJoinsTheHotspotDisablesSleepAndSleepsTheDisplay
 	if s == nil {
 		t.Fatalf("Update() = %v, want success", resp)
 	}
-	if s.GetHotspot().GetJoined().GetNetworkName() != hotspot || s.GetDisplay().GetSlept() == nil {
-		t.Fatalf("outcomes = (%v, %v), want (joined, slept)", s.GetHotspot(), s.GetDisplay())
+	if s.GetDisplay().GetSlept() == nil {
+		t.Fatalf("display = %v, want slept", s.GetDisplay())
 	}
-	if modeArm(s.GetState()) != "on" || s.GetState().GetJoined().GetNetworkName() != hotspot {
-		t.Fatalf("state = %v, want on and joined to the hotspot", s.GetState())
+	if modeArm(s.GetState()) != "on" || s.GetState().GetJoined().GetNetworkName() != "Home" {
+		t.Fatalf("state = %v, want on and still joined to Home", s.GetState())
 	}
 	calls := h.r.ran()
-	join, power, energy, dim := slices.Index(calls, argJoin), slices.Index(calls, argPower("disablesleep", "1")),
-		slices.Index(calls, argLowPower), slices.Index(calls, argDisplaySleep)
-	if !(join < power && power < energy && energy < dim) {
-		t.Fatalf("step order = %v, want hotspot, power, energy mode, display", calls)
+	power, energy, dim := slices.Index(calls, argPower("disablesleep", "1")), slices.Index(calls, argLowPower), slices.Index(calls, argDisplaySleep)
+	if !(power >= 0 && power < energy && energy < dim) {
+		t.Fatalf("step order = %v, want power, energy mode, display", calls)
+	}
+}
+
+// TestUpdateTouchesNoNetwork pins the owner's ruling of 2026-12-01: turning
+// the mode on or off, with the lid open or closed, on the hotspot or off it,
+// never joins, leaves or disconnects from a network, and never powers the
+// radio.
+func TestUpdateTouchesNoNetwork(t *testing.T) {
+	cases := []struct {
+		name   string
+		action string
+		pmset  string
+		lid    lidKind
+		link   string
+	}{
+		{name: "on with the lid open, on a home network", action: "on", pmset: pmsetOff, lid: lidOpen, link: summary(true, "Home")},
+		{name: "on with the lid closed, joined to nothing", action: "on", pmset: pmsetOff, lid: lidClosed, link: summary(false, "")},
+		{name: "off with the lid open, on the hotspot", action: "off", pmset: pmsetOn, lid: lidOpen, link: summary(true, hotspot)},
+		{name: "off with the lid closed, on the hotspot", action: "off", pmset: pmsetOn, lid: lidClosed, link: summary(true, hotspot)},
+		{name: "a toggle off, on a network whose name is withheld", action: "toggle", pmset: pmsetOn, lid: lidOpen, link: summary(true, redactedName)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t).standing(tc.pmset, tc.link).withLid(tc.lid)
+			h.r.on(argDisplaySleep, answer{})
+			h.r.on(argDisplayWake, answer{})
+			scriptPower(h.r, "1")
+			scriptPower(h.r, "0")
+			h.r.on(argPowerMode(energyModeHighPower), answer{})
+
+			// Act.
+			resp := h.c.Update(context.Background(), update(tc.action))
+
+			// Assert.
+			if resp.GetSuccess() == nil {
+				t.Fatalf("Update() = %v, want success", resp)
+			}
+			for _, call := range h.r.ran() {
+				if strings.Contains(call, "--args hotspot") || strings.Contains(call, "-setairportpower") || strings.Contains(call, "disconnect") {
+					t.Fatalf("calls = %v, want no network step: %q ran", h.r.ran(), call)
+				}
+			}
+		})
 	}
 }
 
@@ -535,199 +572,6 @@ func TestUpdateReportsAFailedEnergyModeWithoutFailingTheRequest(t *testing.T) {
 	errs := h.records(dlog.LevelError, opEnergy)
 	if len(errs) != 1 || errs[0].Context["trigger"] != "update" {
 		t.Fatalf("energy ERROR records = %+v, want the refusal once", errs)
-	}
-}
-
-func TestUpdateOnSkipsAJoinWhenAlreadyOnTheHotspot(t *testing.T) {
-	// Arrange.
-	h := newHarness(t).standing(pmsetOff, summary(true, hotspot))
-	scriptPower(h.r, "1")
-
-	// Act.
-	resp := h.c.Update(context.Background(), update("on"))
-
-	// Assert.
-	if resp.GetSuccess().GetHotspot().GetAlreadyJoined() == nil {
-		t.Fatalf("hotspot = %v, want already_joined", resp.GetSuccess().GetHotspot())
-	}
-	if h.r.count(argJoin) != 0 {
-		t.Fatal("a join ran for a hotspot already joined")
-	}
-}
-
-func TestUpdateOnRunsThePowerStepWhenTheJoinFails(t *testing.T) {
-	// Arrange.
-	h := newHarness(t).standing(pmsetOff, summary(true, "Home"))
-	h.r.on(argJoin, hotspotOutOfSight)
-	scriptPower(h.r, "1")
-
-	// Act.
-	resp := h.c.Update(context.Background(), update("on"))
-
-	// Assert.
-	failed := resp.GetSuccess().GetHotspot().GetFailed()
-	if failed == nil || failed.GetDetail() != outOfSightDetail {
-		t.Fatalf("hotspot = %v, want failed with the tool's sentence", resp.GetSuccess().GetHotspot())
-	}
-	if h.r.count(argPower("disablesleep", "1")) != 1 {
-		t.Fatal("the power step did not run after a failed join")
-	}
-	if len(h.records("warn", opUpdate)) != 1 {
-		t.Fatalf("WARN records = %v, want one for the hotspot", h.records("warn", opUpdate))
-	}
-}
-
-func TestUpdateOnWithNoWifiInterfaceSkipsTheHotspot(t *testing.T) {
-	// Arrange.
-	h := newHarness(t)
-	h.r.on(argPmsetRead, answer{out: pmsetOff})
-	h.r.on(argPorts, answer{out: noWifi})
-	scriptPower(h.r, "1")
-
-	// Act.
-	resp := h.c.Update(context.Background(), update("on"))
-
-	// Assert.
-	if resp.GetSuccess().GetHotspot().GetNoWifiInterface() == nil {
-		t.Fatalf("hotspot = %v, want no_wifi_interface", resp.GetSuccess().GetHotspot())
-	}
-}
-
-func TestUpdateOffLeavesTheHotspot(t *testing.T) {
-	cases := []struct {
-		name        string
-		wifiUtil    bool
-		links       []answer
-		disconnect  bool
-		wantRestart bool
-		wantLeft    bool
-	}{
-		{
-			name: "the disconnect takes", wifiUtil: true, disconnect: true,
-			links:    []answer{{out: summary(true, hotspot)}, {out: summary(false, "")}},
-			wantLeft: true,
-		},
-		{
-			name: "the disconnect is refused and the radio restart takes", wifiUtil: true, disconnect: true,
-			links:       []answer{{out: summary(true, hotspot)}, {out: summary(true, hotspot)}, {out: summary(false, "")}},
-			wantRestart: true, wantLeft: true,
-		},
-		{
-			name: "no wifi-util goes straight to the radio restart", wifiUtil: false,
-			links:       []answer{{out: summary(true, hotspot)}, {out: summary(false, "")}},
-			wantRestart: true, wantLeft: true,
-		},
-		{
-			name: "still joined after both is a failed outcome", wifiUtil: true, disconnect: true,
-			links:       []answer{{out: summary(true, hotspot)}},
-			wantRestart: true, wantLeft: false,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			h := newHarness(t)
-			h.exists[tools.WifiUtil] = tc.wifiUtil
-			h.r.on(argPmsetRead, answer{out: pmsetOn})
-			h.r.on(argPorts, answer{out: ports})
-			h.r.on(argSummary, tc.links...)
-			h.r.on(argDisconnect, answer{})
-			h.r.on(argRadioOff, answer{})
-			h.r.on(argRadioOn, answer{})
-			scriptPower(h.r, "0")
-
-			// Act.
-			resp := h.c.Update(context.Background(), update("off"))
-
-			// Assert.
-			hs := resp.GetSuccess().GetHotspot()
-			if (hs.GetLeft() != nil) != tc.wantLeft || (hs.GetFailed() != nil) == tc.wantLeft {
-				t.Fatalf("hotspot = %v, want left=%v", hs, tc.wantLeft)
-			}
-			if (h.r.count(argRadioOff) == 1) != tc.wantRestart {
-				t.Fatalf("radio restarted = %v, want %v (calls %v)", h.r.count(argRadioOff) == 1, tc.wantRestart, h.r.ran())
-			}
-			if (h.r.count(argDisconnect) == 1) != tc.disconnect {
-				t.Fatalf("disconnect ran = %v, want %v", h.r.count(argDisconnect) == 1, tc.disconnect)
-			}
-			if resp.GetSuccess().GetDisplay().GetUnchanged() == nil {
-				t.Fatalf("display = %v, want unchanged with no lid dim in force", resp.GetSuccess().GetDisplay())
-			}
-		})
-	}
-}
-
-// TestUpdateWithNoHotspotConfiguredFailsTheHotspotStepOnly pins that a host
-// that named no hotspot runs no network tool, answers the hotspot step as
-// failed with a detail naming the variable and the user guide, records it at
-// ERROR, and still changes the mode.
-func TestUpdateWithNoHotspotConfiguredFailsTheHotspotStepOnly(t *testing.T) {
-	cases := []struct {
-		name   string
-		action string
-		pmset  string
-		power  string
-	}{
-		{name: "turning on", action: "on", pmset: pmsetOff, power: "1"},
-		{name: "turning off", action: "off", pmset: pmsetOn, power: "0"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			h := newHarnessFor(t, "")
-			h.standing(tc.pmset, summary(true, "Home"))
-			scriptPower(h.r, tc.power)
-
-			// Act.
-			resp := h.c.Update(context.Background(), update(tc.action))
-
-			// Assert.
-			failed := resp.GetSuccess().GetHotspot().GetFailed()
-			if failed == nil || !strings.Contains(failed.GetDetail(), EnvHotspot) || !strings.Contains(failed.GetDetail(), usersetup.Doc) {
-				t.Fatalf("hotspot = %v, want failed naming %s and the user guide", resp.GetSuccess().GetHotspot(), EnvHotspot)
-			}
-			for _, ran := range h.r.ran() {
-				if strings.Contains(ran, "networksetup -setairport") || strings.Contains(ran, "wifi-util") {
-					t.Fatalf("ran %q with no hotspot configured", ran)
-				}
-			}
-			if len(h.records(dlog.LevelError, opUpdate)) != 1 {
-				t.Fatalf("records = %+v, want one ERROR under %s", h.log.Records(), opUpdate)
-			}
-		})
-	}
-}
-
-func TestUpdateOffLeavesNothingItCannotIdentify(t *testing.T) {
-	cases := []struct {
-		name string
-		link string
-		want func(*persistentwifiv1.UpdatePersistentWifiModeHotspot) bool
-	}{
-		{name: "a withheld name is network_unreadable", link: summary(true, redactedName),
-			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNetworkUnreadable() != nil }},
-		{name: "another network is not_on_hotspot", link: summary(true, "Home"),
-			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
-		{name: "no network is not_on_hotspot", link: summary(false, ""),
-			want: func(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) bool { return h.GetNotOnHotspot() != nil }},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange.
-			h := newHarness(t).standing(pmsetOn, tc.link)
-			scriptPower(h.r, "0")
-
-			// Act.
-			resp := h.c.Update(context.Background(), update("off"))
-
-			// Assert.
-			if !tc.want(resp.GetSuccess().GetHotspot()) {
-				t.Fatalf("hotspot = %v", resp.GetSuccess().GetHotspot())
-			}
-			if h.r.count(argDisconnect)+h.r.count(argRadioOff) != 0 {
-				t.Fatalf("a leave step ran: %v", h.r.ran())
-			}
-		})
 	}
 }
 
@@ -864,72 +708,57 @@ const (
 	curlyHotspot    = "Someone\u2019s iPhone"
 )
 
-func TestUpdateOnHandsTheHelperTheConfiguredSpellingAndKeepsTheNetworkItJoined(t *testing.T) {
+func TestJoinHotspotHandsTheHelperTheConfiguredSpellingAndKeepsTheNetworkItJoined(t *testing.T) {
 	// Arrange: configured straight; the helper joins the phone's curly network.
-	h := newHarnessFor(t, straightHotspot).standing(pmsetOff, summary(true, "Home"))
+	h := newHarnessFor(t, straightHotspot)
 	h.r.on("/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name "+straightHotspot+" --out OUT",
 		hotspotSays("joined", curlyHotspot, ""))
-	scriptPower(h.r, "1")
 
 	// Act.
-	resp := h.c.Update(context.Background(), update("on"))
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
 
 	// Assert: the helper matches the spelling; the outcome names what it joined.
-	if got := resp.GetSuccess().GetHotspot().GetJoined().GetNetworkName(); got != curlyHotspot {
-		t.Fatalf("hotspot = %v, want joined to the phone's %q", resp.GetSuccess().GetHotspot(), curlyHotspot)
+	if step.outcome.arm != hotspotJoinedArm || step.outcome.network != curlyHotspot {
+		t.Fatalf("outcome = %+v, want joined to the phone's %q", step.outcome, curlyHotspot)
 	}
 }
 
-func TestUpdateOnSeesTheOtherSpellingAsAlreadyJoined(t *testing.T) {
+func TestJoinHotspotSeesTheOtherSpellingAsAlreadyJoined(t *testing.T) {
 	// Arrange: configured straight, joined to the curly one.
-	h := newHarnessFor(t, straightHotspot).standing(pmsetOff, summary(true, curlyHotspot))
-	scriptPower(h.r, "1")
+	h := newHarnessFor(t, straightHotspot)
 
 	// Act.
-	resp := h.c.Update(context.Background(), update("on"))
+	step := h.c.joinHotspot(context.Background(), reading{device: "en0", link: link{joined: true, name: curlyHotspot}})
 
 	// Assert.
-	if resp.GetSuccess().GetHotspot().GetAlreadyJoined() == nil {
-		t.Fatalf("hotspot = %v, want already_joined", resp.GetSuccess().GetHotspot())
+	if step.outcome.arm != hotspotAlreadyJoinedArm || h.r.count(argJoin) != 0 {
+		t.Fatalf("outcome = %+v with %d joins, want already_joined and no join", step.outcome, h.r.count(argJoin))
 	}
 }
 
-func TestUpdateOffLeavesAHotspotJoinedUnderTheOtherSpelling(t *testing.T) {
-	// Arrange: configured straight, joined curly; the disconnect takes.
-	h := newHarnessFor(t, straightHotspot)
-	h.r.on(argPmsetRead, answer{out: pmsetOn})
-	h.r.on(argPorts, answer{out: ports})
-	h.r.on(argSummary, answer{out: summary(true, curlyHotspot)}, answer{out: summary(false, "")})
-	h.r.on(argDisconnect, answer{})
-	scriptPower(h.r, "0")
+func TestJoinHotspotWithNoWifiInterfaceJoinsNothing(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
 
 	// Act.
-	resp := h.c.Update(context.Background(), update("off"))
+	step := h.c.joinHotspot(context.Background(), reading{})
 
 	// Assert.
-	if resp.GetSuccess().GetHotspot().GetLeft() == nil {
-		t.Fatalf("hotspot = %v, want left", resp.GetSuccess().GetHotspot())
+	if step.outcome.arm != hotspotNoWifiInterfaceArm || h.r.count(argJoin) != 0 {
+		t.Fatalf("outcome = %+v with %d joins, want no_wifi_interface and no join", step.outcome, h.r.count(argJoin))
 	}
 }
 
-func TestStillOnHotspotReadsTheOtherSpellingAsStillJoined(t *testing.T) {
-	// Arrange: the disconnect is refused, the link still names the curly
-	// spelling, and the radio restart then takes.
-	h := newHarnessFor(t, straightHotspot)
-	h.r.on(argPmsetRead, answer{out: pmsetOn})
-	h.r.on(argPorts, answer{out: ports})
-	h.r.on(argSummary, answer{out: summary(true, curlyHotspot)}, answer{out: summary(true, curlyHotspot)}, answer{out: summary(false, "")})
-	h.r.on(argDisconnect, answer{})
-	h.r.on(argRadioOff, answer{})
-	h.r.on(argRadioOn, answer{})
-	scriptPower(h.r, "0")
+func TestJoinHotspotNamesAnUnreadableInterfaceAsFailed(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
 
 	// Act.
-	h.c.Update(context.Background(), update("off"))
+	step := h.c.joinHotspot(context.Background(), reading{wifiErr: errors.New("ipconfig exited 2")})
 
-	// Assert: still joined was seen, so the radio was restarted.
-	if h.r.count(argRadioOff) != 1 {
-		t.Fatalf("calls = %v, want a radio restart after the refused disconnect", h.r.ran())
+	// Assert.
+	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != "the Wi-Fi interface could not be read: ipconfig exited 2" {
+		t.Fatalf("outcome = %+v, want failed naming the unreadable interface", step.outcome)
 	}
 }
 

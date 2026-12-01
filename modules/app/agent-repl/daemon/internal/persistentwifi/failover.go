@@ -307,10 +307,10 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 	c.log.Info(opFailover, "joined the hotspot, or tried to", hotspotJoinRecord(rd.device, attempt.number, c.cfg.Hotspot, step, took))
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if joined := outcome.GetJoined(); joined != nil {
+	if outcome.arm == hotspotJoinedArm {
 		after := c.readLocked(ctx)
 		c.log.Info(opFailover, "the hotspot was joined after Wi-Fi was lost", dlog.Context{
-			"hotspot": joined.GetNetworkName(), "wifi": wifiArm(after.state), "was": c.failoverCause,
+			"hotspot": outcome.network, "wifi": wifiArm(after.state), "was": c.failoverCause,
 			"attempts": attempt.number,
 		})
 		// THE HOTSPOT STAYS while the lid is closed (owner ruling, 2026-11-18):
@@ -320,9 +320,9 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 		c.endFailoverLocked()
 		return
 	}
-	cause := hotspotArm(outcome)
-	if failed := outcome.GetFailed(); failed != nil {
-		cause = failed.GetDetail()
+	cause := string(outcome.arm)
+	if outcome.arm == hotspotFailedArm {
+		cause = outcome.detail
 	}
 	failedAt := c.clock.Now()
 	every, backedOff := c.failover.failed(failedAt)
@@ -333,7 +333,7 @@ func (c *Controller) joinHotspotStep(attempt failoverAttempt, rd reading) {
 	// (2026-11-17 14:30: `Could not find network Dodge's iPhone.`).
 	c.recordFailoverCause(cause, func(cause string) {
 		c.log.Info(opFailover, "the hotspot could not be joined after Wi-Fi was lost; the failover is tried again on the retry schedule",
-			dlog.AsTransient(dlog.Context{"hotspot": c.cfg.Hotspot, "outcome": hotspotArm(outcome), "cause": cause,
+			dlog.AsTransient(dlog.Context{"hotspot": c.cfg.Hotspot, "outcome": string(outcome.arm), "cause": cause,
 				"retry_every": every.String()}))
 	})
 	if backedOff {
@@ -378,16 +378,16 @@ func (c *Controller) stillLost(attempt failoverAttempt) (reading, bool) {
 func hotspotJoinRecord(device string, attempt int, hotspot string, step hotspotStep, took time.Duration) dlog.Context {
 	outcome := step.outcome
 	network, cause := "", ""
-	switch {
-	case outcome.GetJoined() != nil:
-		network = outcome.GetJoined().GetNetworkName()
-	case outcome.GetFailed() != nil:
-		network, cause = outcome.GetFailed().GetNetworkName(), outcome.GetFailed().GetDetail()
+	switch outcome.arm {
+	case hotspotJoinedArm:
+		network = outcome.network
+	case hotspotFailedArm:
+		network, cause = outcome.network, outcome.detail
 	default:
-		cause = hotspotArm(outcome)
+		cause = string(outcome.arm)
 	}
 	record := dlog.Context{"device": device, "network": network, "took_ms": took.Milliseconds(), "took_bound": step.cut,
-		"joined": cause == "", "attempt": attempt, "hotspot": hotspot, "outcome": hotspotArm(outcome)}
+		"joined": cause == "", "attempt": attempt, "hotspot": hotspot, "outcome": string(outcome.arm)}
 	for k, v := range step.steps {
 		record[k] = v
 	}

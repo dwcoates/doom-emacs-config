@@ -275,15 +275,6 @@ func TestLinuxWifiSteps(t *testing.T) {
 		{name: "a join connects the SSID on the device", act: func(h *linuxHost) error {
 			return h.joinSaved(context.Background(), "wlp2s0", "Home Net")
 		}, want: "/t/nmcli device wifi connect Home Net ifname wlp2s0"},
-		{name: "a disconnect leaves the radio on", act: func(h *linuxHost) error {
-			return h.Disconnect(context.Background(), "wlp2s0")
-		}, want: "/t/nmcli device disconnect wlp2s0"},
-		{name: "the radio powers off", act: func(h *linuxHost) error {
-			return h.SetRadio(context.Background(), "wlp2s0", false)
-		}, want: "/t/nmcli radio wifi off"},
-		{name: "the radio powers on", act: func(h *linuxHost) error {
-			return h.SetRadio(context.Background(), "wlp2s0", true)
-		}, want: "/t/nmcli radio wifi on"},
 		{name: "the energy profile is set", act: func(h *linuxHost) error {
 			return h.SetEnergy(context.Background(), "power-saver")
 		}, want: "/t/powerprofilesctl set power-saver"},
@@ -372,12 +363,12 @@ func TestLinuxHostConstants(t *testing.T) {
 	h, _, _ := newLinuxHostFor(t)
 
 	// Act
-	low, high, can, bright := h.LowPowerEnergy(), h.HighPowerEnergy(), h.CanDisconnect(), h.SetBrightness(context.Background(), 0.5)
+	low, high, bright := h.LowPowerEnergy(), h.HighPowerEnergy(), h.SetBrightness(context.Background(), 0.5)
 	_, askErr := h.AskScanPermission(context.Background())
 
 	// Assert
-	if low != "power-saver" || high != "performance" || can != nil || !errors.Is(bright, errNoBrightness) || askErr != nil {
-		t.Fatalf("low %q, can disconnect %v, brightness %v, ask %v", low, can, bright, askErr)
+	if low != "power-saver" || high != "performance" || !errors.Is(bright, errNoBrightness) || askErr != nil {
+		t.Fatalf("low %q, high %q, brightness %v, ask %v", low, high, bright, askErr)
 	}
 }
 

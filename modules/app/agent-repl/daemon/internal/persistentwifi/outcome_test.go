@@ -12,9 +12,6 @@ func TestOutcomeArmNamesTheSetArm(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"a hotspot outcome", hotspotArm(&persistentwifiv1.UpdatePersistentWifiModeHotspot{
-			Outcome: &persistentwifiv1.UpdatePersistentWifiModeHotspot_NotOnHotspot{NotOnHotspot: &persistentwifiv1.UpdatePersistentWifiModeHotspotNotOnHotspot{}},
-		}), "not_on_hotspot"},
 		{"an energy mode outcome", energyModeArm(&persistentwifiv1.UpdatePersistentWifiModeEnergyMode{
 			Outcome: &persistentwifiv1.UpdatePersistentWifiModeEnergyMode_Restored{Restored: &persistentwifiv1.UpdatePersistentWifiModeEnergyModeRestored{PowerMode: "2"}},
 		}), "restored"},

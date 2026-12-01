@@ -456,23 +456,12 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 	}
 	c.storedOn, c.storedKnown = on, true
 
-	var hotspotOutcome *persistentwifiv1.UpdatePersistentWifiModeHotspot
-	switch {
-	case c.cfg.Hotspot == "":
-		hotspotOutcome = c.noHotspotConfigured(effective)
-	case effective:
-		hotspotOutcome = c.joinHotspot(ctx, before).outcome
-	default:
-		hotspotOutcome = c.leaveHotspot(ctx, before)
-	}
-	if failed := hotspotOutcome.GetFailed(); failed != nil && c.cfg.Hotspot != "" {
-		c.log.Warn(opUpdate, "the hotspot step did not take; the power step runs regardless",
-			dlog.Context{"on": effective, "hotspot": failed.GetNetworkName(), "cause": failed.GetDetail()})
-	}
-
+	// THE CHANGE TOUCHES NO NETWORK (owner ruling, 2026-12-01): turning the
+	// mode on or off never joins, leaves or disconnects from a network. Only
+	// the failover joins the hotspot, with the lid closed and Wi-Fi lost.
 	if err := c.host.SetSleepDisabled(ctx, effective); err != nil {
 		c.log.Error(opUpdate, "the power settings change was refused; the mode is as it was",
-			dlog.Context{"on": effective, "stored_on": on, "hotspot_outcome": hotspotArm(hotspotOutcome), "cause": err.Error()})
+			dlog.Context{"on": effective, "stored_on": on, "cause": err.Error()})
 		c.storedOn, c.storedKnown = wasStored, wasKnown
 		if wasKnown {
 			if err := c.modeStore.Save(StoredMode{On: wasStored}); err != nil {
@@ -503,14 +492,14 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 
 	after := c.readLocked(ctx)
 	c.log.Info(opUpdate, "persistent wifi mode was changed", dlog.Context{
-		"on": effective, "stored_on": on, "power_source": c.powerSource.name(), "hotspot_outcome": hotspotArm(hotspotOutcome),
+		"on": effective, "stored_on": on, "power_source": c.powerSource.name(),
 		"energy_mode_outcome": energyModeArm(energy), "display_outcome": displayArm(display),
 		"wifi": wifiArm(after.state), "mode": modeArm(after.state),
 	})
 	return &persistentwifiv1.UpdatePersistentWifiModeResponse{
 		Result: &persistentwifiv1.UpdatePersistentWifiModeResponse_Success{
 			Success: &persistentwifiv1.UpdatePersistentWifiModeSuccess{
-				State: after.state, Hotspot: hotspotOutcome, Display: display, EnergyMode: energy,
+				State: after.state, Display: display, EnergyMode: energy,
 			},
 		},
 	}
@@ -523,7 +512,7 @@ func errorResponse(e *persistentwifiv1.UpdatePersistentWifiModeError) *persisten
 	}
 }
 
-// wifiArm, modeArm, hotspotArm, energyModeArm and displayArm name a oneof's set arm for a
+// wifiArm, modeArm, energyModeArm and displayArm name a oneof's set arm for a
 // record; "unknown" is an unassigned one.
 func wifiArm(s *persistentwifiv1.PersistentWifiState) string {
 	switch {
@@ -544,8 +533,6 @@ func modeArm(s *persistentwifiv1.PersistentWifiState) string {
 	}
 	return "unknown"
 }
-
-func hotspotArm(h *persistentwifiv1.UpdatePersistentWifiModeHotspot) string { return outcomeArm(h) }
 
 func energyModeArm(e *persistentwifiv1.UpdatePersistentWifiModeEnergyMode) string {
 	return outcomeArm(e)

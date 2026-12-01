@@ -120,8 +120,7 @@ func TestAHotspotJoinPastItsBoundIsAFailedOutcomeNamingTheBound(t *testing.T) {
 	step := h.c.joinHotspot(context.Background(), before)
 
 	// Assert.
-	failed := step.outcome.GetFailed()
-	if !step.cut || failed == nil || !strings.Contains(failed.GetDetail(), "the hotspot join did not answer within 10ms (measured 14s)") {
+	if !step.cut || step.outcome.arm != hotspotFailedArm || !strings.Contains(step.outcome.detail, "the hotspot join did not answer within 10ms (measured 14s)") {
 		t.Fatalf("joinHotspot = %+v, want a failed outcome cut by its bound", step)
 	}
 }
