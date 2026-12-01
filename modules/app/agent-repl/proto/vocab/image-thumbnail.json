@@ -1,7 +1,7 @@
 {
   "_comment": [
-    "THE cross-language look of a pasted image: the one thumbnail height every",
-    "image is drawn at, large or small, and what an image whose file is gone",
+    "THE cross-language look of a pasted image: the feed's thumbnail height",
+    "(the composer draws a third of it), and what an image whose file is gone",
     "(its worktree was deleted) is drawn as instead (owner ruling, 2026-10-14).",
     "",
     "Emacs draws images in the composer (lisp/clipboard-image.el) and the",
