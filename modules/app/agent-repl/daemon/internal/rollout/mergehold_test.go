@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"testing"
 
+	conversationv1 "agentrepl/proto/conversation/v1"
+
 	"agent-repld/internal/bounce"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
@@ -272,6 +274,7 @@ func TestAStandDownRefusalIsNeverADeferralBehindALease(t *testing.T) {
 		err  error
 	}{
 		{name: "refused as live", err: ErrStandDownLive},
+		{name: "refused as live, carrying the shim's statement", err: &StandDownLiveError{Workspace: "ws-1", Live: &conversationv1.SessionLive{}}},
 		{name: "unanswered", err: ErrStandDownUnanswered},
 	}
 	for _, tc := range tests {

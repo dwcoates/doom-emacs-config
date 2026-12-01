@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	conversationv1 "agentrepl/proto/conversation/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/bounce"
@@ -497,6 +498,32 @@ func (c *controller) publishHost(ws ids.WorkspaceID) {
 // detached subagent resumed inside the window.
 var ErrStandDownLive = fmt.Errorf("rollout: the shim refused the unforced stand-down because work is live in it: %w", bounce.ErrDeferred)
 
+// StandDownLiveError is the run's answer to a `live` refusal, carrying the
+// shim's own statement of what is live in it (shim.v1.KillSessionFailure.live).
+// It wraps ErrStandDownLive, so it is a deferral (bounce.ErrDeferred) like the
+// sentinel alone. The bounce registry hands the statement to the workspace's
+// watcher, which holds the workspace busy on it until the shim states a change
+// (sessionwatcher.Watcher.OnStandDownRefusedLive): the refusal contradicts the
+// daemon's own reading, and a reading the shim just contradicted re-took the
+// bounce at every later edge (2026-12-01, cee-triage-skill).
+type StandDownLiveError struct {
+	// Workspace is the workspace whose shim refused.
+	Workspace ids.WorkspaceID
+	// Live is the shim's statement, as the refusal carried it.
+	Live *conversationv1.SessionLive
+}
+
+// Error implements error.
+func (e *StandDownLiveError) Error() string {
+	return fmt.Sprintf("rollout: relaunch %q: stand down: %v", e.Workspace, ErrStandDownLive)
+}
+
+// Unwrap answers ErrStandDownLive, which wraps bounce.ErrDeferred.
+func (e *StandDownLiveError) Unwrap() error { return ErrStandDownLive }
+
+// RefusedLive answers the shim's statement of what is live in it.
+func (e *StandDownLiveError) RefusedLive() *conversationv1.SessionLive { return e.Live }
+
 // ErrStandDownUnanswered is the run's answer when an unforced stand-down call
 // FAILED and the shim did not leave inside the stand-down window. A shim that
 // never answered never vouched that nothing is live in it, so it is not forced
@@ -547,7 +574,7 @@ func (c *controller) standDown(ctx context.Context, old shimclient.Client, ws id
 				"live_work_ids":  named,
 				"detail":         answer.GetFailure().GetDetail(),
 			}))
-		return fmt.Errorf("rollout: relaunch %q: stand down: %w", ws, ErrStandDownLive)
+		return &StandDownLiveError{Workspace: ws, Live: live}
 	case err != nil:
 		// A FORCED STAND-DOWN THE SHIM DID NOT ANSWER inside a bound that
 		// contains its own teardown is a hung shim: unless it has already
