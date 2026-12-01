@@ -327,6 +327,57 @@ func TestAStopAsksThatOutlivesItsBoundSaysSo(t *testing.T) {
 	}
 }
 
+func TestPkillHelper(t *testing.T) {
+	// argv is the pkill of the helper at /t running VERB with the tail " x$".
+	const argv = `/t/pkill -f ^/t/AgentReplWifi\.app/Contents/MacOS/agent-repl-wifi verb x$`
+	cases := []struct {
+		name        string
+		answer      answer
+		wantStopped bool
+		wantErr     string
+	}{
+		{name: "a running helper is stopped", answer: answer{code: 0}, wantStopped: true},
+		{name: "no helper running stops nothing", answer: answer{code: 1}},
+		{name: "a pkill that failed says how", answer: answer{out: "pkill: bad pattern\n", code: 2}, wantErr: "pkill exited 2: pkill: bad pattern"},
+		{name: "a pkill that could not run says why", answer: answer{err: errors.New("no such file")}, wantErr: "pkill could not be run: no such file"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			r := newFakeRunner(t).on(argv, tc.answer)
+
+			// Act
+			stopped, err := pkillHelper(context.Background(), r, Tools{Pkill: "/t/pkill", WifiApp: "/t/AgentReplWifi.app"}, "things", "verb", " x$")
+
+			// Assert
+			gotErr := ""
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if stopped != tc.wantStopped || gotErr != tc.wantErr {
+				t.Fatalf("pkillHelper = (%v, %q), want (%v, %q)", stopped, gotErr, tc.wantStopped, tc.wantErr)
+			}
+			if got := r.ran(); len(got) != 1 || got[0] != argv {
+				t.Fatalf("ran %q, want the one pkill %q", got, argv)
+			}
+		})
+	}
+}
+
+func TestAPkillHelperThatOutlivesItsBoundNamesWhatItStopped(t *testing.T) {
+	// Arrange
+	r := newFakeRunner(t).hangPrefix("/t/pkill")
+
+	// Act
+	_, err := pkillHelper(context.Background(), r, Tools{Pkill: "/t/pkill", WifiApp: "/t/AgentReplWifi.app"}, "things", "verb", "$")
+
+	// Assert
+	if err == nil || !errors.Is(err, context.DeadlineExceeded) ||
+		!strings.Contains(err.Error(), "pkill of the Wi-Fi helper's things did not end within 500ms (expected 200ms)") {
+		t.Fatalf("pkillHelper error = %v, want what it stopped, the bound and its measurement named", err)
+	}
+}
+
 func TestScanContextCarriesTheHelpersStandingTime(t *testing.T) {
 	standing := int64(23)
 	cases := []struct {
