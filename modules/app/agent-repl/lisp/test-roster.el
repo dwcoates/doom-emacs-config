@@ -1199,6 +1199,28 @@ over for the landing the daemon names."
       ;; Assert
       (should (equal torn-down '("first"))))))
 
+(ert-deftest agent-repl-test-roster-teardown-forgets-the-open-before-the-kill ()
+  "The roster's tab teardown forgets the tab's open before the kill drops its page."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (agent-repl-roster-apply
+     (agent-repl-test-roster--roster
+      :sections (list (agent-repl-test-roster--section
+                       "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
+                                    (agent-repl-test-roster--row "b" "second" :ready))))))
+    (let (events)
+      (cl-letf (((symbol-function 'agent-repl-open-tabs-forget)
+                 (lambda (ws) (push (list :forget ws) events)))
+                ((symbol-function 'agent-repl--ws-land-then-kill)
+                 (lambda (ws) (push (list :kill ws) events) t)))
+        ;; Act
+        (agent-repl-roster-apply
+         (agent-repl-test-roster--roster
+          :sections (list (agent-repl-test-roster--section
+                           "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
+      ;; Assert
+      (should (equal (reverse events) '((:forget "first") (:kill "first")))))))
+
 (ert-deftest agent-repl-test-roster-teardown-of-the-current-tab-lands-before-the-kill ()
   "A roster teardown of the tab the user STANDS ON switches to the survivor
 BEFORE the persp is killed, so the kill never runs on the current persp."
