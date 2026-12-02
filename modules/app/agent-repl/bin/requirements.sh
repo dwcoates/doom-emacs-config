@@ -702,6 +702,16 @@ check_env() {
   fi
 }
 
+# built_or_needs_user BINARY WHAT: succeeds when BINARY, a program install
+# builds, exists; otherwise sets the needs-user STATUS, DETAIL and FIX every
+# check reading WHAT through it reports, and fails.
+built_or_needs_user() {
+  [ -x "$1" ] && return 0
+  STATUS=needs-user; DETAIL="$2 cannot be read until $1 is built"
+  FIX="run install so $1 is built, then check again"
+  return 1
+}
+
 # check_freeze_apps: what the configured freeze list freezes, as the built
 # service program reads it (the same refusals the service starts under). The
 # value is the user's, so nothing is ever missing: a list is ok, and `none`,
@@ -711,11 +721,7 @@ check_freeze_apps() {
   name="$(field "$e" .name)"
   binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
   FIX="set $name in your shell profile to the applications to freeze, comma-separated (see $(field "$e" .doc)); the install skill's survey (\`$(field "$e" .binary) freeze-survey\`) proposes high-energy applications"
-  if [ ! -x "$binary" ]; then
-    STATUS=needs-user; DETAIL="$name cannot be read until $binary is built"
-    FIX="run install so $binary is built, then check again"
-    return
-  fi
+  if ! built_or_needs_user "$binary" "$name"; then return; fi
   rc=0
   out="$("$binary" freeze-config 2>&1)" || rc=$?
   case "$rc" in
@@ -736,11 +742,7 @@ check_hotspot_low_data() {
   name="$(field "$e" .name)"
   binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
   FIX="mark the hotspot named by $name low-data: on macOS open System Settings > Wi-Fi, click Details next to the hotspot, turn on Low data mode, then run \`$binary hotspot-data confirm\`; on Linux run \`nmcli connection modify <connection> connection.metered yes\` (see $(field "$e" .doc))"
-  if [ ! -x "$binary" ]; then
-    STATUS=needs-user; DETAIL="the hotspot's low-data setting cannot be read until $binary is built"
-    FIX="run install so $binary is built, then check again"
-    return
-  fi
+  if ! built_or_needs_user "$binary" "the hotspot's low-data setting"; then return; fi
   rc=0
   out="$("$binary" hotspot-data check 2>&1)" || rc=$?
   case "$rc" in
