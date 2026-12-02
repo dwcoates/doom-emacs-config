@@ -32,8 +32,14 @@ type Host interface {
 	BluetoothPower(ctx context.Context) (string, error)
 	// JoinHotspot joins device to the phone hotspot named hotspot (either
 	// apostrophe spelling), answering the network it joined or tried and
-	// each step's record; an error is why it did not join.
-	JoinHotspot(ctx context.Context, device, hotspot string) (hotspotJoin, error)
+	// each step's record; an error is why it did not join. It associates only
+	// while device is on the network from (the one the controller read it on
+	// when it chose the join; empty, none) or on none, and answers
+	// errOnOtherNetwork otherwise.
+	JoinHotspot(ctx context.Context, device, hotspot, from string) (hotspotJoin, error)
+	// JoinKnown joins device to the known network named network with the
+	// credentials the host holds for it, under JoinHotspot's guard on from.
+	JoinKnown(ctx context.Context, device, network, from string) (hotspotJoin, error)
 	// SavedNetworks names the networks device's host has saved, which it
 	// joins on its own.
 	SavedNetworks(ctx context.Context, device string) ([]string, error)
@@ -81,6 +87,10 @@ var (
 	// helper could not be stopped, so it may still act; the controller
 	// records it (recordHelperNotStopped).
 	errHelperNotStopped = errors.New("persistentwifi: the abandoned Wi-Fi helper could not be stopped")
+	// errOnOtherNetwork is a join refused because the interface was on a
+	// network other than the one the controller read it on when it chose the
+	// join: nothing was joined, and nothing was dropped.
+	errOnOtherNetwork = errors.New("persistentwifi: the interface was on another network, so nothing was joined")
 )
 
 // NewHost builds the Host cfg's platform drives, its tools run through runner.

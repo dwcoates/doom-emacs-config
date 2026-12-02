@@ -114,6 +114,7 @@ const (
 	verbScan      = "scan"
 	verbAuthorize = "authorize"
 	verbHotspot   = "hotspot"
+	verbJoin      = "join"
 )
 
 // helperLaunch is the one argv that runs the Wi-Fi helper's VERB with FLAGS,

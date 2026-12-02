@@ -2,9 +2,13 @@ package persistentwifi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/usersetup"
 )
 
@@ -99,5 +103,63 @@ func TestLastLines(t *testing.T) {
 				t.Fatalf("lastLines() = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestJoinOutcome pins the one reading of a helper join's answer that the
+// hotspot join and the known join share.
+func TestJoinOutcome(t *testing.T) {
+	cases := []struct {
+		name       string
+		err        error
+		cut        bool
+		wantArm    hotspotOutcomeArm
+		wantDetail string
+	}{
+		{name: "a join its bound cut fails naming the bound and its measurement", err: errors.New("abandoned"), cut: true,
+			wantArm: hotspotFailedArm, wantDetail: "the join of Home did not answer within 42s (measured 14.1s): abandoned"},
+		{name: "a refusal for another network is its own arm", err: fmt.Errorf("%w: the interface was on Cafe", errOnOtherNetwork),
+			wantArm: hotspotOnOtherNetworkArm, wantDetail: "persistentwifi: the interface was on another network, so nothing was joined: the interface was on Cafe"},
+		{name: "any other error fails with it", err: errors.New("the join failed"), wantArm: hotspotFailedArm, wantDetail: "the join failed"},
+		{name: "a join with an address is joined", wantArm: hotspotJoinedArm},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: an active link with an address.
+			h := newHarness(t).standing(pmsetOn, summary(true, ""))
+
+			// Act.
+			step := h.c.joinOutcome(context.Background(), hotspotJoin{network: home, steps: dlog.Context{}}, tc.err, tc.cut,
+				"the join of Home", knownJoinBound, knownJoinMeasured)
+
+			// Assert.
+			if step.outcome.arm != tc.wantArm || step.outcome.detail != tc.wantDetail || step.outcome.network != home || step.cut != tc.cut {
+				t.Fatalf("joinOutcome = %+v, want arm %s with detail %q", step, tc.wantArm, tc.wantDetail)
+			}
+		})
+	}
+}
+
+// TestEveryHelperJoinRecordSharesOneShape pins joinStepRecord as the record
+// both joins keep: the hotspot's adds only the hotspot it named.
+func TestEveryHelperJoinRecordSharesOneShape(t *testing.T) {
+	// Arrange.
+	step := hotspotStep{outcome: hotspotFailed(home, "no address"), steps: dlog.Context{"scan_ms": int64(4100)}}
+
+	// Act.
+	known := joinStepRecord("en0", 3, step, 2*time.Second)
+	hot := hotspotJoinRecord("en0", 3, hotspot, step, 2*time.Second)
+
+	// Assert.
+	if len(hot) != len(known)+1 || hot["hotspot"] != hotspot {
+		t.Fatalf("hotspot record %+v, want the known record %+v and the hotspot", hot, known)
+	}
+	for k, v := range known {
+		if hot[k] != v {
+			t.Fatalf("hotspot record[%s] = %v, want %v", k, hot[k], v)
+		}
+	}
+	if known["joined"] != false || known["error"] != "no address" || known["took_ms"] != int64(2000) || known["scan_ms"] != int64(4100) {
+		t.Fatalf("known record = %+v, want the failure, its time and its steps", known)
 	}
 }

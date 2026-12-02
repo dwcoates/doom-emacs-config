@@ -153,10 +153,10 @@ func TestAScanThatNamesNoNetworkIsAnErrorOnceAndTheHotspotIsStillTried(t *testin
 	}
 }
 
-// TestAJoinedHotspotEndsTheFailoverAndIsKept pins the owner's 2026-11-18
-// ruling: with the lid closed the hotspot is never left for a known network,
-// so nothing is scheduled once it is joined.
-func TestAJoinedHotspotEndsTheFailoverAndIsKept(t *testing.T) {
+// TestAJoinedHotspotEndsTheFailover pins the failover's end once the hotspot
+// is joined: nothing more is retried, and leaving the hotspot for known Wi-Fi
+// is the hotspot watch's (supersede.go).
+func TestAJoinedHotspotEndsTheFailover(t *testing.T) {
 	// Arrange: no saved network but the hotspot, which joins.
 	h := lostClosed(t)
 	h.r.on(argSummary, answer{out: summary(false, "")}, answer{out: summary(false, "")}, answer{out: summary(true, hotspot)})
@@ -637,7 +637,7 @@ func TestAnAbandonedHelperThatCouldNotBeStoppedIsRecordedAtError(t *testing.T) {
 		act  func(h *harness, ctx context.Context)
 	}{
 		{name: "a hotspot join", verb: "hotspot", act: func(h *harness, ctx context.Context) {
-			h.c.joinHotspot(ctx, reading{device: "en0"})
+			h.c.joinHotspot(ctx, reading{device: "en0"}, "")
 		}},
 		{name: "a scan", verb: "scan", act: func(h *harness, ctx context.Context) {
 			_, _ = h.c.scanWifi(ctx)

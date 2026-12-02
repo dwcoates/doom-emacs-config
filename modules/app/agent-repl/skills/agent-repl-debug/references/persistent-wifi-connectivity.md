@@ -1,8 +1,10 @@
 # Persistent wifi connectivity
 
 Question: why does the Mac have no internet on Wi-Fi or the phone hotspot
-under persistent wifi? Select it for no internet, a hotspot join that gets no
-address, or hotspot failover that does not recover. Everything here is
+under persistent wifi, or why is it on the hotspot rather than saved Wi-Fi?
+Select it for no internet, a hotspot join that gets no address, hotspot
+failover that does not recover, or a Mac that stays on (or keeps leaving)
+the hotspot beside a saved network. Everything here is
 read-only: diagnosis never joins or leaves a network; the owner makes network
 changes.
 
@@ -28,14 +30,45 @@ changes.
 - Optional capture: `sudo tcpdump -i en0 -n 'port 67 or port 68'`. The Mac
   broadcasts Discover/Request; zero replies means the access point is silent.
 
-## 2. Mac side or phone side
+## 2. Known Wi-Fi versus the hotspot
+
+With the lid closed and the mode on, a saved network wins over the hotspot
+(source: `daemon/internal/persistentwifi/supersede.go`; design:
+`docs/protobuf-design/persistent-wifi.md` section 18). Read the
+`daemon.persistentwifi.failover` records in this order:
+
+- `the Wi-Fi failover chose between known Wi-Fi and the hotspot`: each
+  attempt's `choice` (`join_hotspot`, `wait_for_known`, `join_known`) and
+  `why`, with `known_in_sight` (each saved network in range, its time in
+  range and signal) and `known_barred`. A `known_in_sight: unread` means the
+  scan or the saved list could not be read, so the hotspot was joined.
+- `the Mac stays on the hotspot: ...` and `the hotspot watch found the Mac on
+  a network other than the hotspot`: the watch's scans while joined, every
+  10s on the hotspot. A saved network is joined only after more than 30s in
+  range without a break.
+- `joining a known network`, then `joined a known network, or tried to`
+  (`stage`, `scan_ms`, `join_ms`, `address_came`) and `a known network was
+  joined; it supersedes the hotspot`.
+- `a known network could not be joined; it is barred ...`: that network is
+  not tried again until `a known network whose join did not take left sight`
+  or the lid opens, so the Mac staying on the hotspot beside it is intended.
+- `stage: on_other_network` (either join), with `current`: the helper found
+  the interface on a network other than the one the daemon chose from, and
+  joined nothing. That is macOS's own join being kept, not a fault.
+
+A Mac on the hotspot beside a saved network in range with no `joining a known
+network` record: check that the network is in
+`networksetup -listpreferredwirelessnetworks en0` and not barred, and that
+the watch's scans read (a scan that fails restarts the 30s).
+
+## 3. Mac side or phone side
 
 If the hotspot accepts the join but gives no address, join a second device
 (an iPad) to it. If that fails too (its Wi-Fi details show a `169.254.x.x`
 address, not `172.20.10.x`), the fault is on the phone, not the Mac or
 agent-repl. Ordinary Wi-Fi binding in 1-2 seconds also points away from the Mac.
 
-## 3. Phone-side checklist, in order
+## 4. Phone-side checklist, in order
 
 1. FIRST SUSPECT: a VPN app, iCloud Private Relay, or a configuration profile
    (Settings > General > VPN & Device Management; Settings > [name] > iCloud >

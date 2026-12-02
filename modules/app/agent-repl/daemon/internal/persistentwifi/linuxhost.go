@@ -260,7 +260,12 @@ func (h *linuxHost) RadioPower(ctx context.Context, _ string) (string, error) {
 // a saved name may spell the apostrophe either way), or the configured name
 // as given when none matches or the saved list cannot be read, the error
 // then saying why.
-func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot string) (hotspotJoin, error) {
+//
+// THE GUARD IS A READ BEFORE THE JOIN (onlyFrom): nmcli joins in one call
+// with no check of its own, so a network NetworkManager joins between the
+// read and the call is dropped. That is only UNLIKELY, where macOS's helper
+// checks in the process that associates (wifi-helper/hotspot.swift).
+func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot, from string) (hotspotJoin, error) {
 	ssid, note := hotspot, ""
 	saved, err := h.savedNetworks(ctx)
 	switch {
@@ -276,10 +281,37 @@ func (h *linuxHost) JoinHotspot(ctx context.Context, device, hotspot string) (ho
 		}
 	}
 	join := hotspotJoin{network: ssid, steps: dlog.Context{}}
+	if err := h.onlyFrom(ctx, device, from); err != nil {
+		return join, err
+	}
 	if err := h.joinSaved(ctx, device, ssid); err != nil {
 		return join, errors.New(withNote(err.Error(), note))
 	}
 	return join, nil
+}
+
+// JoinKnown joins NetworkManager's saved connection for network, under
+// JoinHotspot's guard on from (onlyFrom).
+func (h *linuxHost) JoinKnown(ctx context.Context, device, network, from string) (hotspotJoin, error) {
+	join := hotspotJoin{network: network, steps: dlog.Context{}}
+	if err := h.onlyFrom(ctx, device, from); err != nil {
+		return join, err
+	}
+	return join, h.joinSaved(ctx, device, network)
+}
+
+// onlyFrom answers nil while device is on from (sameNetwork) or on no
+// network, else errOnOtherNetwork naming the network it is on, or why the
+// link could not be read.
+func (h *linuxHost) onlyFrom(ctx context.Context, device, from string) error {
+	l, _, err := h.ReadLink(ctx, device)
+	switch {
+	case err != nil:
+		return fmt.Errorf("the link could not be read before the join: %w", err)
+	case !l.joined || l.name == "" || sameNetwork(l.name, from):
+		return nil
+	}
+	return fmt.Errorf("%w: the interface was on %s", errOnOtherNetwork, l.name)
 }
 
 // SavedNetworks: NetworkManager's saved Wi-Fi connections (savedNetworks).
