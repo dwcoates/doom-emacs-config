@@ -29,6 +29,13 @@
 #                            per platform) with its configuration features
 #                            (`configuration_features`, and the platform block's)
 #   env                      an environment variable the user sets
+#   freeze_apps              the applications persistent wifi freezes while the lid
+#                            is closed (`name`, the variable naming them):
+#                            `binary`, a built program in the cache's bin dir,
+#                            answers `freeze-config` with what the value
+#                            freezes (exit 0 a list, 3 nothing, 1 refused).
+#                            Never installed: the value is the user's, and the
+#                            install skill's survey proposes additions
 #   group                    the user belongs to a group (`name`), which only an
 #                            administrator grants
 #   app_permission           macOS allows an app one `permission`
@@ -405,6 +412,7 @@ validate_entries() {
                (select($p == "darwin" and $e.install.source[$p] != null and $e.install.source[$p].app == null)
                  | "\($e._file): \($e.id): an emacs install.source.darwin needs \"app\"")))
        elif $e.kind == "env" then need($e; ["name", "doc"])
+       elif $e.kind == "freeze_apps" then need($e; ["name", "binary", "doc"])
        elif $e.kind == "group" then need($e; ["name", "platforms"])
        elif $e.kind == "app_permission" then need($e; ["command", "permission", "platforms"]),
          (select($e.permission != null and ($e.permission | IN("notifications", "accessibility") | not))
@@ -682,6 +690,31 @@ check_env() {
     STATUS=needs-user; DETAIL="$name is not set"
   fi
 }
+
+# check_freeze_apps: what the configured freeze list freezes, as the built
+# service program reads it (the same refusals the service starts under). The
+# value is the user's, so nothing is ever missing: a list is ok, and `none`,
+# a platform with no default and a refused value are needs-user, each said.
+check_freeze_apps() {
+  local e="$1" name binary out rc
+  name="$(field "$e" .name)"
+  binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+  FIX="set $name in your shell profile to the applications to freeze, comma-separated (see $(field "$e" .doc)); the install skill's survey (\`$(field "$e" .binary) freeze-survey\`) proposes high-energy applications"
+  if [ ! -x "$binary" ]; then
+    STATUS=needs-user; DETAIL="$name cannot be read until $binary is built"
+    FIX="run install so $binary is built, then check again"
+    return
+  fi
+  rc=0
+  out="$("$binary" freeze-config 2>&1)" || rc=$?
+  case "$rc" in
+    0) STATUS=ok; DETAIL="$out" ;;
+    3) STATUS=needs-user; DETAIL="$out" ;;
+    *) STATUS=needs-user; DETAIL="${out:-freeze-config exited $rc}" ;;
+  esac
+}
+
+install_freeze_apps() { return 1; }
 
 # check_group: the user's groups, as the kernel holds them for this login
 # (`id -nG`). A group granted since takes a new login, which the fix says.

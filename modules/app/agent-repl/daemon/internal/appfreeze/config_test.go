@@ -2,6 +2,7 @@ package appfreeze
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -71,5 +72,37 @@ func TestAppsFromEnvOnLinuxFreezesNothingUnlessNamed(t *testing.T) {
 	// Assert
 	if unsetErr != nil || unset != nil || namedErr != nil || !reflect.DeepEqual(named, []string{"slack", "chrome"}) || editorErr == nil {
 		t.Fatalf("unset %v (%v), named %v (%v), editor %v", unset, unsetErr, named, namedErr, editorErr)
+	}
+}
+
+func TestDescribe(t *testing.T) {
+	tests := []struct {
+		name      string
+		goos      string
+		value     string
+		wantApps  int
+		wantLine  string
+		wantError bool
+	}{
+		{name: "none says it freezes nothing", goos: "darwin", value: "none", wantLine: "=none: no application is frozen"},
+		{name: "linux unset says it has no default", goos: "linux", wantLine: "no default list"},
+		{name: "darwin unset reports the defaults", goos: "darwin", wantApps: len(DefaultApps), wantLine: "the default list is frozen: Slack"},
+		{name: "a list reports its entries", goos: "darwin", value: "Slack,Zoom", wantApps: 2, wantLine: "freezes: Slack, Zoom"},
+		{name: "a refused value is an error", goos: "darwin", value: "Emacs", wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			getenv := func(string) string { return tt.value }
+			apps, line, err := Describe(tt.goos, getenv)
+			if tt.wantError {
+				if err == nil {
+					t.Fatalf("Describe() = %q, want a refusal", line)
+				}
+				return
+			}
+			if err != nil || len(apps) != tt.wantApps || !strings.Contains(line, tt.wantLine) {
+				t.Fatalf("Describe() = %v, %q, %v", apps, line, err)
+			}
+		})
 	}
 }

@@ -650,6 +650,53 @@ test_an_unset_variable_needs_the_user() {
 }
 
 # ---------------------------------------------------------------------------
+# freeze_apps.
+# ---------------------------------------------------------------------------
+
+FREEZE_ENTRY='{"id": "freeze", "kind": "freeze_apps", "why": "w", "profile": "run", "optional": true, "platforms": ["darwin"], "name": "FREEZE_VAR", "binary": "freezer", "doc": "docs/X.md"}'
+
+# freeze_binary BODY: the built program in the case's cache bin dir.
+freeze_binary() {
+  mkdir -p "$CASE/home/.cache/agent-repl/bin"
+  printf '#!/bin/sh\n%s\n' "$1" >"$CASE/home/.cache/agent-repl/bin/freezer"
+  chmod +x "$CASE/home/.cache/agent-repl/bin/freezer"
+}
+
+test_a_freeze_list_is_ok_and_reported() {
+  new_case; manifest "[$FREEZE_ENTRY]"
+  freeze_binary 'echo "FREEZE_VAR freezes: Slack"; exit 0'
+  run check
+  if [ "$RC" -eq 0 ] && has "ok          freeze: FREEZE_VAR freezes: Slack"; then pass "a freeze list is ok and reported"; else fail "freeze list" "rc=$RC" "$OUT"; fi
+}
+
+test_a_freeze_value_of_none_is_flagged_as_freezing_nothing() {
+  new_case; manifest "[$FREEZE_ENTRY]"
+  freeze_binary 'echo "FREEZE_VAR=none: no application is frozen while the lid is closed"; exit 3'
+  run check
+  if [ "$RC" -eq 0 ] && has "optional    freeze (needs-user): FREEZE_VAR=none: no application is frozen" && has "freeze-survey"; then pass "none is flagged as freezing nothing"; else fail "freeze none" "rc=$RC" "$OUT"; fi
+}
+
+test_a_refused_freeze_value_is_reported() {
+  new_case; manifest "[$FREEZE_ENTRY]"
+  freeze_binary 'echo "FREEZE_VAR entry Emacs is never frozen" >&2; exit 1'
+  run check
+  if has "freeze (needs-user): FREEZE_VAR entry Emacs is never frozen"; then pass "a refused freeze value is reported"; else fail "freeze refused" "rc=$RC" "$OUT"; fi
+}
+
+test_an_unbuilt_freeze_program_is_reported_not_guessed() {
+  new_case; manifest "[$FREEZE_ENTRY]"
+  run check
+  if has "freeze (needs-user): FREEZE_VAR cannot be read until" && has "run install so"; then pass "an unbuilt freeze program is reported"; else fail "freeze unbuilt" "rc=$RC" "$OUT"; fi
+}
+
+test_install_never_installs_a_freeze_value() {
+  new_case; manifest "[$FREEZE_ENTRY]"
+  freeze_binary 'echo "FREEZE_VAR=none: no application is frozen"; exit 3'
+  run install
+  if ! has "installing"; then pass "install never installs a freeze value"; else fail "freeze install" "rc=$RC" "$OUT"; fi
+}
+
+# ---------------------------------------------------------------------------
 # group.
 # ---------------------------------------------------------------------------
 

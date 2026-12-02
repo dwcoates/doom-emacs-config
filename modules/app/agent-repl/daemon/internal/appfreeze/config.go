@@ -96,3 +96,23 @@ func isNeverFrozen(name string) bool {
 	}
 	return false
 }
+
+// Describe is the install check's report of the configured list: the
+// resolved applications (nil when nothing is frozen), and one line saying
+// what the value freezes. A value AppsFromEnv refuses is its error.
+func Describe(goos string, getenv func(string) string) (apps []string, line string, err error) {
+	apps, err = AppsFromEnv(goos, getenv)
+	if err != nil {
+		return nil, "", err
+	}
+	raw := strings.TrimSpace(getenv(EnvApps))
+	switch {
+	case len(apps) == 0 && raw == NoApps:
+		return nil, EnvApps + "=none: no application is frozen while the lid is closed", nil
+	case len(apps) == 0:
+		return nil, EnvApps + " is unset and this platform has no default list: no application is frozen while the lid is closed", nil
+	case raw == "":
+		return apps, EnvApps + " is unset: the default list is frozen: " + strings.Join(apps, ", "), nil
+	}
+	return apps, EnvApps + " freezes: " + strings.Join(apps, ", "), nil
+}

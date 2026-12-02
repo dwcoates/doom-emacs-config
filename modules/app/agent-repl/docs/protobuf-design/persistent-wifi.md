@@ -471,6 +471,15 @@ quiet state, not the switch.
     launchd or systemd definition from the environment the installer or the
     deploy renders it in (`env_passthrough`). A changed value takes effect
     when the definition is rendered again.
+  - THE INSTALLER CHECKS AND PROPOSES THE FREEZE LIST. The `freeze_apps`
+    requirement (`persistent-wifi-freeze-apps`) runs `agent-repl-wifi
+    freeze-config`, which reports what the value freezes through the same
+    refusals the service starts under (`none` exits 3: nothing frozen). The
+    install skill then runs `agent-repl-wifi freeze-survey`
+    (`appfreeze.Survey`: macOS `top -l 2 -s 3 -o power`, Linux two `ps` CPU
+    samples, bounded at 13s, three times the 4.4s measured on 2026-12-01),
+    which prints the ranked applications minus those configured or
+    `neverFrozen`, and writes the user's chosen list as the variable.
   - THE ONE-TIME UNDO OF AN EARLIER BUILD'S LID DIM STAYS (owner ruling,
     2026-11-26): at startup the service reads the `persistent_wifi_lid_dim`
     row from the daemon's state database (`cmd/agent-repl-wifi/lidim.go`,
