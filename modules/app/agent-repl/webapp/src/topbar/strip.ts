@@ -266,6 +266,11 @@ export function drawTitleChildMenu(menu: TopbarTitleChildMenu, tc: TopbarContext
     const head = document.createElement("div");
     head.className = LINK_HEAD_CLASS;
     head.textContent = item.title?.text ?? name;
+    const mark = document.createElement("span");
+    mark.className = "topbar-name-link-badge topbar-child-badge";
+    mark.setAttribute("data-badge", badge.case);
+    mark.textContent = badge.case;
+    head.append(mark);
     row.append(head);
     if (item.title !== undefined) {
       const second = document.createElement("span");
@@ -273,11 +278,6 @@ export function drawTitleChildMenu(menu: TopbarTitleChildMenu, tc: TopbarContext
       second.textContent = name;
       row.append(second);
     }
-    const mark = document.createElement("span");
-    mark.className = "topbar-name-link-badge topbar-child-badge";
-    mark.setAttribute("data-badge", badge.case);
-    mark.textContent = badge.case;
-    row.append(mark);
     row.addEventListener("click", () => {
       tc.reveals.close();
       void guardMalformed(tc.ctx, "topbar.child-menu.select", tc.jumpTo(row, target));
@@ -372,10 +372,11 @@ export function drawNameLinkMenu(menu: TopbarWorkspaceNameLinkMenu, tc: TopbarCo
     url.className = "topbar-name-link-url";
     url.textContent = item.url;
     row.append(head, url);
+    // The badge ends the first line, so the line's flex right-aligns it.
     const badge = drawLinkBadge(item.badge);
     if (badge !== null) {
       row.classList.add(BADGED_LINK_CLASS);
-      row.append(badge);
+      head.append(badge);
     }
     list.append(row);
   }

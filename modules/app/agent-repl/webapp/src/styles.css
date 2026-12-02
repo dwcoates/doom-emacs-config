@@ -9026,20 +9026,17 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-name-link-option.is-owned .external-link {
   color: var(--tool-title);
 }
-/* A PULL REQUEST'S BADGE (owner request, 2026-11-18): small, subtle text in
-   the row's right margin saying how the pull request stands. OUT OF FLOW,
-   pinned inside the row's padding like a model row's corner mark, and a row
-   that carries one reserves the margin so a long label never runs under it.
-   Open is the foreground white, a draft the muted grey, a merge the status
-   green, a close the status red. */
-.topbar-name-link-option.has-badge {
-  position: relative;
-  padding-right: 4.2rem;
+/* A PULL REQUEST'S BADGE (owner request, 2026-11-18; aligned 2026-12-01):
+   small, subtle text ending the row's first line, pushed to the line's right
+   edge by an auto margin so every badge, open or merged, shares one right
+   edge, and drawn smaller than the title beside it. Open is the foreground
+   white, a draft the muted grey, a merge the status green, a close the
+   status red. */
+.topbar-name-link-option.has-badge .topbar-name-link-head {
+  align-self: stretch;
 }
 .topbar-name-link-badge {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.7rem;
+  margin-left: auto;
   font-size: 0.75em;
   line-height: 1.2;
   white-space: nowrap;
