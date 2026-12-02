@@ -720,6 +720,12 @@ describe("backlogged workspaces", () => {
 });
 
 describe("the create controls", () => {
+  it("offers a new project at the right of the Open section's header", () => {
+    const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1" })] }), sidebarContext());
+    const head = pane(drawn).querySelector(".open-section > .repo-head") as HTMLElement;
+    expect(head.lastElementChild?.hasAttribute("data-new-project")).toBe(true);
+  });
+
   it("offers a new subsection per repository section", () => {
     const drawn = drawWorkspaceRoster(
       roster({ repos: [repoSection({ id: "repo-1" })] }),

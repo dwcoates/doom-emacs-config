@@ -30,6 +30,7 @@
 import { drawRosterSectionHeight, drawSectionHeight, type RosterSectionHeight } from "./section-resize.js";
 import { FOLDED_CLASS } from "./folded-class.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE, MERGED_AT_ATTRIBUTE, OPEN_REGION_CLASS } from "./band-fit.js";
+import { drawNewProjectControl } from "./new-project.js";
 import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
 import {
   RosterBacklogSectionSchema,
@@ -772,7 +773,9 @@ export const OPEN_COUNT_CLASS = "sb-open-count";
  * requests, 2026-10-13 and 2026-11-19). N is the daemon's sum of the
  * sections' counts, so it is what a person counting the section's entries
  * arrives at, a folded section's entries included, and U the sum of the
- * rows no fold hides (`open-count.ts`).
+ * rows no fold hides (`open-count.ts`). Its header's right edge carries the
+ * new-project "+" (`new-project.ts`), where a repository's header carries its
+ * new-subsection "+".
  *
  * Its fold is the daemon's, like every section's.
  */
@@ -792,7 +795,7 @@ export function drawRosterOpenSection(
   const count = document.createElement("span");
   count.className = OPEN_COUNT_CLASS;
   paintOpenCountText(count, view.openCount);
-  header.appendChild(count);
+  header.append(count, drawNewProjectControl(sc));
   section.appendChild(header);
   section.appendChild(view.body);
   return section;
