@@ -383,6 +383,14 @@ func (q *queue) popAndDeliver(ctx context.Context, d *delivery, log dlog.Logger)
 		if next.Act == nil {
 			return true, nil
 		}
+		// A MODEL CHANGE THE USER FORCED IS FOLLOWED BY A HIDDEN `continue`
+		// (forcedmodel.go), a turn like any prompt: it ends the pop.
+		if forcedModelAct(next, false) {
+			continued, err := q.continueAfterForcedModel(ctx, d, next, log)
+			if err != nil || continued {
+				return true, err
+			}
+		}
 	}
 }
 

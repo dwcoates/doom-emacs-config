@@ -254,6 +254,7 @@ var noAgentTurnOrigins = map[conversationv1.PromptOrigin]bool{
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_COMPACT:           true,
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_COMPACT_AFTER:         true,
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION:    true,
+	conversationv1.PromptOrigin_PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE:       true,
 }
 
 func TestStartsAgentTurnClassifiesEveryNamedOrigin(t *testing.T) {

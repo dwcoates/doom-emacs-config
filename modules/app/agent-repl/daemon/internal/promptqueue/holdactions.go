@@ -265,10 +265,16 @@ func (q *queue) decideRelease(ctx context.Context, d *delivery, held wsm.HeldPro
 // reconnect, and waits for it.
 func (q *queue) releaseByDelivery(ctx context.Context, d *delivery, held wsm.HeldPrompt, log dlog.Logger) releaseDecision {
 	delivered, err := q.deliverHeld(ctx, d, held, log)
-	if err != nil || delivered {
-		return sentOrFailed(err)
+	if err != nil {
+		return failed(err)
 	}
-	return waits(waitsForReconnect)
+	if !delivered {
+		return waits(waitsForReconnect)
+	}
+	if forcedModelAct(held, true) {
+		_, err = q.continueAfterForcedModel(ctx, d, held, log)
+	}
+	return sentOrFailed(err)
 }
 
 // releaseByJoin sends the released prompt HELD to join RUNNING (joinLocked).
