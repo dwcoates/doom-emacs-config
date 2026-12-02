@@ -6766,22 +6766,28 @@ describe("the response subtree box (feed/subtree-box.ts)", () => {
     expect([strength("--composer-entry-bg"), strength("--code-bg")]).toEqual([12, 4]);
   });
 
-  // Owner request, 2026-11-30: every highlighted tree line is the canonical
-  // orange as its text color, never a grey background.
+  // Owner requests, 2026-11-30 and 2026-12-01: every highlighted tree line is
+  // the canonical orange on its numeral, never on its content text, and never
+  // a grey background.
   it.each([
     ".mp-line.mp-line-composing",
     ".mp-line.mp-line-revealed",
     ".mp-line.mp-line-hovered",
     ".mp-line.mp-line-referenced",
     ".mp-line.mp-line-composing-cited",
-  ])("%s colors its text orange and paints no background", (selector) => {
+  ])("%s colors its numeral orange, not its content, and paints no background", (selector) => {
     // Arrange / Act
     const sheet = withoutBlockComments(stylesheet);
     const ink = rulesOfSelector(selector);
-    const text = new RegExp(`${selector.replaceAll(".", "\\.")} \\.mp-content[^{]*\\{ color: var\\(--line-hl-ink\\); \\}`);
+    const lit = (part: string): boolean =>
+      new RegExp(`${selector.replaceAll(".", "\\.")} \\.${part}[,\\s][^{]*\\{ color: var\\(--line-hl-ink\\); \\}`).test(sheet);
 
     // Assert
-    expect([ink, text.test(sheet)]).toEqual([expect.stringContaining("--line-hl-ink: var(--canonical-orange)"), true]);
+    expect([ink, lit("mp-label"), lit("mp-content")]).toEqual([
+      expect.stringContaining("--line-hl-ink: var(--canonical-orange)"),
+      true,
+      false,
+    ]);
     expect(ink).not.toMatch(/background/);
   });
 
