@@ -2737,6 +2737,38 @@ is a contract breach and the user is owed the reason nothing came up."
     (should-not agent-repl-test-verbs--selected)
     (should (agent-repl-test-verbs--messaged-p "no directory to switch to"))))
 
+;;;; ---- The sidebar's new project ----
+
+(ert-deftest agent-repl-verbs-a-made-project-lands-through-the-minted-landing-on-its-tab ()
+  "A made project lands as a registered main worktree does: by its tab.
+The switch count is the one standing as the push arrives, so a later
+switch in Emacs withdraws the landing."
+  ;; Arrange.
+  (agent-repl-test-verbs--with nil
+    (let ((landed nil)
+          (ref (agent-repl-test-verbs--ref "fresh" "/work/fresh")))
+      (cl-letf (((symbol-function 'agent-repl-host-editor-switch-count) (lambda () 7))
+                ((symbol-function 'agent-repl--panels-note-arrival-reason) #'ignore)
+                ((symbol-function 'agent-repl-verbs-select-minted)
+                 (lambda (r at lander) (push (list r at lander) landed))))
+        ;; Act.
+        (agent-repl-verbs-project-created ref))
+      ;; Assert.
+      (should (equal landed (list (list ref 7 #'agent-repl-verbs--land-on-tab)))))))
+
+(ert-deftest agent-repl-verbs-a-made-project-arrives-as-a-registered-workspace ()
+  "The made project's workspace arrives on its panels as a registered one."
+  ;; Arrange.
+  (agent-repl-test-verbs--with nil
+    (let ((noted nil))
+      (cl-letf (((symbol-function 'agent-repl--panels-note-arrival-reason)
+                 (lambda (id reason) (push (cons id reason) noted)))
+                ((symbol-function 'agent-repl-verbs-select-minted) #'ignore))
+        ;; Act.
+        (agent-repl-verbs-project-created (agent-repl-test-verbs--ref "fresh" "/work/fresh")))
+      ;; Assert.
+      (should (equal noted '(("fresh" . "registered")))))))
+
 ;;;; ---- Create: the one-shot form ----
 
 (ert-deftest agent-repl-verbs-oneshot-sends-no-finish ()

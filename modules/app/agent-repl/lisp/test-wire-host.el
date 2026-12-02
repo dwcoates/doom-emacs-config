@@ -938,6 +938,21 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
                   (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json ",\"row\":\"r\"}"))
                  '("DaemonWorkspaceSelectRequested" row "unknown field"))))
 
+;;;; ---- The made project push ----
+
+(ert-deftest agent-repl-test-wire-host-project-created-decodes-its-workspace ()
+  "The daemon stream's made project names its main worktree's workspace."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-watch-daemon-response
+                  (concat "{\"projectCreated\":{\"workspace\":" agent-repl-test-wire-host--ref-json "}}"))
+                 '(:arm :project-created :value (:workspace (:id "w1" :dir "/t/w1"))))))
+
+(ert-deftest agent-repl-test-wire-host-project-created-without-a-workspace-is-a-breach ()
+  "A made project naming no workspace lands nowhere: a contract breach."
+  (should (equal (agent-repl-test-wire-host--breach
+                  #'agent-repl-wire-decode-daemon-project-created "{}")
+                 '("DaemonProjectCreated" workspace "required message field is absent"))))
+
 ;;;; ---- The load button push ----
 
 (ert-deftest agent-repl-test-wire-host-load-page-requested-decodes-empty ()
@@ -984,7 +999,8 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
   "Each workspace event decoder is the shared one under its message's name:
 a breach names the event's own message."
   (dolist (case '((agent-repl-wire-decode-daemon-workspace-notification-clicked . "DaemonWorkspaceNotificationClicked")
-                  (agent-repl-wire-decode-daemon-workspace-select-requested . "DaemonWorkspaceSelectRequested")))
+                  (agent-repl-wire-decode-daemon-workspace-select-requested . "DaemonWorkspaceSelectRequested")
+                  (agent-repl-wire-decode-daemon-project-created . "DaemonProjectCreated")))
     (should (equal (car (agent-repl-test-wire-host--breach (car case) "{\"extra\":1}"))
                    (cdr case)))))
 

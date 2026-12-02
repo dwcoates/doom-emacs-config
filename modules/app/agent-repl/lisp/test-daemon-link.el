@@ -1528,6 +1528,18 @@ as if it were understood."
       ;; Assert
       (should (equal clicked '((:id "w1" :dir "/w/1")))))))
 
+(ert-deftest agent-repl-test-link-a-made-project-reaches-the-verbs-with-its-ref ()
+  "A `project_created' push hands verbs.el the workspace it names."
+  (agent-repl-test-link--with-harness
+    ;; Arrange
+    (let ((conn (agent-repl-test-link--connect "127.0.0.1:9001"))
+          (made nil))
+      (cl-letf (((symbol-function 'agent-repl-verbs-project-created) (lambda (ref) (push ref made))))
+        ;; Act
+        (agent-repl-test-link--push conn (list :arm :project-created :value '(:workspace (:id "w1" :dir "/w/1")))))
+      ;; Assert
+      (should (equal made '((:id "w1" :dir "/w/1")))))))
+
 (ert-deftest agent-repl-test-link-an-evaluation-is-answered-on-the-connection-it-came-on ()
   "An `evaluate' push hands host.el the evaluation and the stream's own connection."
   (agent-repl-test-link--with-harness

@@ -1744,6 +1744,26 @@ new workspace did not come up."
                          "elisp.verbs.select-minted-no-dir ref={ref}" :ref (prin1-to-string ref))
       (message "agent-repl: the new workspace carries no directory to switch to"))))
 
+(defun agent-repl-verbs-project-created (ref)
+  "Stand on the workspace REF names: the sidebar\='s new-project form made it.
+The daemon made the project -- its directory, its repository and first
+commit -- and registered the repository exactly as `agent-repl-add-project\='
+does, so REF is the repository\='s MAIN worktree, and the landing is the
+one a registered workspace takes (`agent-repl-verbs-select-minted\=').
+The lander is `agent-repl-verbs--land-on-tab\=': a main worktree\='s tab
+carries the daemon\='s name, not its directory\='s basename.
+
+The gesture was made in a page, so the switch count is taken as the push
+arrives: a switch the user makes in Emacs from then on withdraws the
+landing.  An event, never replayed, so a reconnect never lands."
+  (agent-repl--info '(:agent-repl-central
+                      "a minted workspace awaiting its roster row has no sink")
+                    "elisp.verbs.project-created id={id} dir={dir}"
+                    :id (plist-get ref :id) :dir (plist-get ref :dir))
+  (agent-repl--panels-note-arrival-reason (plist-get ref :id) "registered")
+  (agent-repl-verbs-select-minted ref (agent-repl-host-editor-switch-count)
+                                  #'agent-repl-verbs--land-on-tab))
+
 (defvar agent-repl-verbs--pending-landing nil
   "The `WorkspaceRef' of a minted workspace whose tab has not arrived yet.
 LATEST WINS, and there is only ever one: a landing moves the user, and

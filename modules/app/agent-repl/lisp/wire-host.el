@@ -902,8 +902,9 @@ The token is REQUIRED: an evaluation that cannot be answered is a breach."
 
 (defun agent-repl-wire--decode-workspace-event (message value)
   "Decode VALUE as MESSAGE, a daemon-stream event naming one workspace.
-The plist (:workspace REF): the one shape a banner click and a rail click
-share, each naming the workspace, held by this editor or not.  The
+The plist (:workspace REF): the one shape a banner click, a rail click
+and a made project share, each naming the workspace, held by this editor
+or not.  The
 workspace is REQUIRED: an event naming none switches nowhere."
   (let ((object (agent-repl-wire--object message value)))
     (agent-repl-wire--check-keys message object '(workspace))
@@ -922,6 +923,12 @@ The user clicked REF's desktop banner, held by this editor or not."
   "Decode VALUE as `DaemonWorkspaceSelectRequested', (:workspace REF).
 The user clicked REF's row in a page's rail, held by this editor or not."
   (agent-repl-wire--decode-workspace-event "DaemonWorkspaceSelectRequested" value))
+
+(defun agent-repl-wire-decode-daemon-project-created (value)
+  "Decode VALUE as `DaemonProjectCreated', (:workspace REF).
+The sidebar's new-project form made a project; REF is its main worktree's
+workspace, which this editor does not hold yet."
+  (agent-repl-wire--decode-workspace-event "DaemonProjectCreated" value))
 
 (defun agent-repl-wire-encode-editor-evaluation-value (value)
   "Encode the `EditorEvaluationValue' plist VALUE (:printed P :readable B).
@@ -2669,7 +2676,9 @@ THE ARM IS THE FRAME; an unset one is a contract breach."
                           agent-repl-wire-decode-daemon-workspace-notification-clicked)
      (selectRequested :select-requested
                       agent-repl-wire-decode-daemon-workspace-select-requested)
-     (evaluate :evaluate agent-repl-wire-decode-daemon-evaluate))))
+     (evaluate :evaluate agent-repl-wire-decode-daemon-evaluate)
+     (projectCreated :project-created
+                     agent-repl-wire-decode-daemon-project-created))))
 
 (defun agent-repl-wire-decode-watch-daemon-response-persistent-wifi (value)
   "Decode `WatchDaemonResponse''s `persistent_wifi' push arm VALUE.
@@ -2692,7 +2701,7 @@ UpdatePersistentWifiMode's success)."
      "WatchDaemonResponse" object
      '(shutdownAnnounced drainScheduled drainCancelled mutationProgress reloadElisp
        elispCurrent ending faultsStanding persistentWifi reloadWebhost newThreadRequested
-       notificationClicked selectRequested evaluate))
+       notificationClicked selectRequested evaluate projectCreated))
     (agent-repl-wire--decoded
      "WatchDaemonResponse"
      (agent-repl-wire-decode-watch-daemon-response-push object))))
