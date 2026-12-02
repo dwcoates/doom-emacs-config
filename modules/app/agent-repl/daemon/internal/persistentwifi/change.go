@@ -50,16 +50,19 @@ const hotspotJoinBound = 42 * time.Second
 const hotspotJoinMeasured = "14s"
 
 // knownJoinBound bounds one join of a known network (Host.JoinKnown): the
-// helper's launch, its scan for the network and its associate with the
-// credentials macOS holds. Its two steps are measured apart on this host: the
+// helper's launch and its `networksetup -setairportnetwork`, which scans for
+// the network and joins it with the credentials macOS holds (the helper's
+// CoreWLAN associate with no password failed with tmpErr after 843ms and had
+// dropped the hotspot, 2026-12-02 17:46:14, so it is not used). Its two steps are measured apart on this host: the
 // helper's CoreWLAN scan for one network by name 4.1-4.2s (2026-11-26
 // 13:04-13:07), and airportd's join of a saved network with the credentials
 // it holds 0.57s to 9.9s over five auto-joins (2026-12-02 13:56-15:38,
 // airportd's "AUTO-JOIN: Join SUCCEEDED (duration=...)"), the associate the
-// helper asks airportd for. Together 14.1s at worst; the bound is three times
-// that. The helper bounds each step inside it (wifi-helper/hotspot.swift's
-// HotspotBounds: scan 9s, knownJoin 25s). Every known join's record keeps
-// scan_ms and join_ms, which measure the helper's own join.
+// networksetup asks airportd for. Together 14.1s at worst; the bound is three
+// times that. networksetup's own time is not yet measured whole (no known join
+// has succeeded): every known join's record keeps join_ms, which measures it.
+// The helper bounds the join inside this bound (wifi-helper/hotspot.swift's
+// HotspotBounds: knownJoin 35s).
 const knownJoinBound = 42 * time.Second
 
 // knownJoinMeasured is the known join's measured worst healthy time

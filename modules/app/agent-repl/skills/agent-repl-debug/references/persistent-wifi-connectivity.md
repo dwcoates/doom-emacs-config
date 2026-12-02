@@ -47,8 +47,14 @@ With the lid closed and the mode on, a saved network wins over the hotspot
   10s on the hotspot. A saved network is joined only after more than 30s in
   range without a break.
 - `joining a known network`, then `joined a known network, or tried to`
-  (`stage`, `scan_ms`, `join_ms`, `address_came`) and `a known network was
-  joined; it supersedes the hotspot`.
+  (`stage`, `join_ms`, `address_came`) and `a known network was joined; it
+  supersedes the hotspot`. The helper joins it with `networksetup
+  -setairportnetwork` and no password, so macOS supplies its stored
+  credentials; CoreWLAN's `associate` with no password failed `tmpErr` in
+  under a second and dropped the hotspot (2026-12-02 17:46:14), so it is not
+  used. A `join_failed` whose error is `networksetup`'s output means macOS
+  would not join that network unattended; the network is barred and the
+  failover returns the Mac to the hotspot.
 - `a known network could not be joined; it is barred ...`: that network is
   not tried again until `a known network whose join did not take left sight`
   or the lid opens, so the Mac staying on the hotspot beside it is intended.

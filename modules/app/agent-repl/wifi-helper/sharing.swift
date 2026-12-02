@@ -141,4 +141,35 @@ struct CoreWLANRadio: HotspotRadio {
             }
         }
     }
+
+    // joinSaved runs `networksetup -setairportnetwork` for SSID with no
+    // password, which joins a network macOS holds credentials for with them,
+    // and ends the run past WITHIN. networksetup prints nothing when it joined
+    // and a line (exiting 0 or not) when it did not, so any output is the
+    // failure's detail.
+    func joinSaved(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure> {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        process.arguments = ["-setairportnetwork", iface.interfaceName ?? "en0", ssid]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
+        do {
+            try process.run()
+        } catch {
+            return .failure(HotspotFailure(detail: "networksetup could not be run: \(error.localizedDescription)"))
+        }
+        if ended.wait(timeout: .now() + within) == .timedOut {
+            process.terminate()
+            return .failure(HotspotFailure(detail: "the join of \(ssid) did not answer within \(within)s"))
+        }
+        let said = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !said.isEmpty || process.terminationStatus != 0 {
+            return .failure(HotspotFailure(detail: "the join failed: networksetup exited \(process.terminationStatus): \(said)"))
+        }
+        return .success(())
+    }
 }
