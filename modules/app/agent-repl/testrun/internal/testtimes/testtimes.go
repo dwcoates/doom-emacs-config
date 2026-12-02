@@ -82,6 +82,85 @@ const (
 	UnitPhaseCPUSeriesName = "agentrepl_test_unit_phase_cpu_seconds"
 )
 
+// CompletionToAdmissionSeriesName is the gauge the time from a unit's
+// completion to the governor's next admission of any unit lands in, one
+// sample per run for each unit that completed while a unit waited
+// (Unit.CompletionGap), labeled as the unit series and with the admitted
+// unit's suite (admitted_suite; AnotherRun for another run's unit).
+const CompletionToAdmissionSeriesName = "agentrepl_test_completion_to_admission_seconds"
+
+// AnotherRun is the admitted_suite of a unit another run on the host holds.
+const AnotherRun = "(another run)"
+
+// The gauges a unit's admission by the CPU governor lands in, one sample per
+// run each (Unit.Admission; cores.Summarize measures them).
+const (
+	// UnitAdmissionWaitSeriesName is from the unit's ask for core seats to
+	// its admission.
+	UnitAdmissionWaitSeriesName = "agentrepl_test_unit_admission_wait_seconds"
+	// UnitAdmissionIdleGapSeriesName is from the last unit end during the
+	// wait to the admission; no sample when no unit ended during it.
+	UnitAdmissionIdleGapSeriesName = "agentrepl_test_unit_admission_idle_gap_seconds"
+	// UnitAdmissionHoldsSeriesName counts the governor's decisions that held
+	// the waiting unit back, labeled with each reason (cores.HoldReason).
+	UnitAdmissionHoldsSeriesName = "agentrepl_test_unit_admission_holds"
+	// UnitAdmissionHeldSeriesName is how long each reason held it.
+	UnitAdmissionHeldSeriesName = "agentrepl_test_unit_admission_held_seconds"
+)
+
+// The gauges every CPU governor decision over the run's window lands in, one
+// sample per decision stamped at its beginning (Report.Decisions), and the
+// count of the window's decisions by cause, one sample per run. Every label
+// set is bounded: the cause, the limits' name, a load's part, a bound and a
+// hold's reason.
+const (
+	// GovernorDecisionSeriesName is how long each decision took, its reads
+	// included, labeled with its cause.
+	GovernorDecisionSeriesName = "agentrepl_test_governor_decision_seconds"
+	// GovernorIntervalSeriesName is the time since the decision before,
+	// labeled with its cause; no sample for a governor's first.
+	GovernorIntervalSeriesName = "agentrepl_test_governor_decision_interval_seconds"
+	// GovernorLoadSeriesName is the load each measured decision decided on,
+	// labeled with its part (LoadParts).
+	GovernorLoadSeriesName = "agentrepl_test_governor_load_cores"
+	// GovernorLimitSeriesName is the limits in force, labeled with the
+	// bound (target or ceiling) and the limits' name.
+	GovernorLimitSeriesName = "agentrepl_test_governor_limit_cores"
+	// GovernorWaitingSeriesName is how many units waited at each decision.
+	GovernorWaitingSeriesName = "agentrepl_test_governor_waiting_units"
+	// GovernorAdmittedSeriesName is how many each decision admitted.
+	GovernorAdmittedSeriesName = "agentrepl_test_governor_admitted_units"
+	// GovernorHeldSeriesName is how many waiting units each decision held
+	// back, labeled with the reason; no sample for a reason holding none.
+	GovernorHeldSeriesName = "agentrepl_test_governor_held_units"
+	// GovernorDecisionsSeriesName is how many decisions the run's window
+	// held, labeled with their cause, one sample per run.
+	GovernorDecisionsSeriesName = "agentrepl_test_governor_decisions"
+)
+
+// Decision is one CPU governor decision (cores.JournalEntry), in seconds and
+// cores.
+type Decision struct {
+	At       time.Time
+	Cause    string
+	Took     float64
+	Since    float64
+	HasSince bool
+	Measured bool
+	// Host, Tests, Ramp and Other are the load's parts in cores.
+	Host, Tests, Ramp, Other float64
+	Limits                   string
+	Target, Ceiling          float64
+	Waiting, Admitted        int
+	// Held is how many waiting units it held back, by reason.
+	Held map[string]int
+}
+
+// RunIdleCapacitySeriesName is the gauge a run's idle capacity lands in: how
+// long any of its units waited while the tests' measured cores were under
+// their target (Run.IdleCapacitySeconds), labeled as RunSeriesName.
+const RunIdleCapacitySeriesName = "agentrepl_test_run_idle_capacity_seconds"
+
 // RunSeriesName is the gauge a whole run's wall time lands in, from its
 // first unit's start to its last unit's end, one sample per run;
 // RunPredictedSeriesName the plan's predicted makespan beside it.
@@ -167,6 +246,30 @@ type Unit struct {
 	// Phases is the CPU its harness told apart by phase (testenv.ReadPhases);
 	// nil where it recorded none.
 	Phases map[string]float64
+	// Admission is how the CPU governor admitted the unit; nil for a unit
+	// the run's core seats never admitted.
+	Admission *Admission
+	// CompletionGap is the time from the unit's completion to the next
+	// admission; nil when nothing waited as it completed.
+	CompletionGap *CompletionGap
+}
+
+// CompletionGap is the time from a unit's completion to the next admission,
+// and the admitted unit's suite.
+type CompletionGap struct {
+	Seconds       float64
+	AdmittedSuite string
+}
+
+// Admission is one unit's admission, in seconds (cores.UnitAdmission).
+type Admission struct {
+	Wait float64
+	// IdleGap is set when HasIdleGap.
+	IdleGap    float64
+	HasIdleGap bool
+	// Holds and Held are by reason.
+	Holds map[string]int
+	Held  map[string]float64
 }
 
 // Run is a whole run's time: its wall time, its plan's prediction, and
@@ -174,6 +277,9 @@ type Unit struct {
 type Run struct {
 	Seconds, PredictedSeconds float64
 	Outcome                   string
+	// IdleCapacitySeconds is how long any of the run's units waited while
+	// the tests' measured cores were under their target.
+	IdleCapacitySeconds float64
 }
 
 // SuiteUnits is how many of a suite's units a run ran and reused.
@@ -188,6 +294,8 @@ type SuiteUnits struct {
 // run's suites were cut under (suites.BatchingLabel); it labels the run, suite
 // and unit-count series so runs under different batch sizes compare.
 type Report struct {
+	// Decisions are the CPU governor's over the run's window.
+	Decisions  []Decision
 	Tests      []Test
 	Suites     []Suite
 	Units      []Unit
@@ -424,6 +532,9 @@ func OfItems(suite string, items map[string]float64, outcome string) []Test {
 	return tests
 }
 
+// num formats V as a Prometheus text exposition sample value.
+func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
+
 // labelValue escapes V for a Prometheus text exposition label value.
 func labelValue(v string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`)
@@ -435,7 +546,6 @@ func labelValue(v string) string {
 func Encode(report Report, trigger string, at time.Time) []byte {
 	var b bytes.Buffer
 	ms := at.UnixMilli()
-	num := func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 	for _, t := range report.Tests {
 		labels := fmt.Sprintf("suite=\"%s\",test=\"%s\",outcome=\"%s\",trigger=\"%s\"",
 			labelValue(t.Suite), labelValue(t.Name), t.Outcome, labelValue(trigger))
@@ -460,7 +570,7 @@ func Encode(report Report, trigger string, at time.Time) []byte {
 		for _, v := range []struct {
 			name  string
 			value float64
-		}{{RunSeriesName, r.Seconds}, {RunPredictedSeriesName, r.PredictedSeconds}} {
+		}{{RunSeriesName, r.Seconds}, {RunPredictedSeriesName, r.PredictedSeconds}, {RunIdleCapacitySeriesName, r.IdleCapacitySeconds}} {
 			fmt.Fprintf(&b, "%s{outcome=\"%s\",trigger=\"%s\",batching=\"%s\"} %s %d\n",
 				v.name, r.Outcome, labelValue(trigger), batching, num(v.value), ms)
 		}
@@ -495,8 +605,59 @@ func Encode(report Report, trigger string, at time.Time) []byte {
 		for _, phase := range slices.Sorted(maps.Keys(u.Phases)) {
 			fmt.Fprintf(&b, "%s{%s,phase=\"%s\"} %s %d\n", UnitPhaseCPUSeriesName, labels, labelValue(phase), num(u.Phases[phase]), ms)
 		}
+		if c := u.CompletionGap; c != nil {
+			fmt.Fprintf(&b, "%s{%s,admitted_suite=\"%s\"} %s %d\n", CompletionToAdmissionSeriesName, labels, labelValue(c.AdmittedSuite), num(c.Seconds), ms)
+		}
+		if a := u.Admission; a != nil {
+			fmt.Fprintf(&b, "%s{%s} %s %d\n", UnitAdmissionWaitSeriesName, labels, num(a.Wait), ms)
+			if a.HasIdleGap {
+				fmt.Fprintf(&b, "%s{%s} %s %d\n", UnitAdmissionIdleGapSeriesName, labels, num(a.IdleGap), ms)
+			}
+			for _, reason := range slices.Sorted(maps.Keys(a.Holds)) {
+				fmt.Fprintf(&b, "%s{%s,reason=\"%s\"} %d %d\n", UnitAdmissionHoldsSeriesName, labels, labelValue(reason), a.Holds[reason], ms)
+				fmt.Fprintf(&b, "%s{%s,reason=\"%s\"} %s %d\n", UnitAdmissionHeldSeriesName, labels, labelValue(reason), num(a.Held[reason]), ms)
+			}
+		}
 	}
+	encodeDecisions(&b, report.Decisions, labelValue(trigger), ms)
 	return b.Bytes()
+}
+
+// encodeDecisions writes every decision's samples, each stamped at its
+// beginning, and the count of DECISIONS by cause, stamped MS.
+func encodeDecisions(b *bytes.Buffer, decisions []Decision, trigger string, ms int64) {
+	counts := map[string]int{}
+	for _, d := range decisions {
+		counts[d.Cause]++
+		at := d.At.UnixMilli()
+		cause := fmt.Sprintf("cause=\"%s\",trigger=\"%s\"", labelValue(d.Cause), trigger)
+		fmt.Fprintf(b, "%s{%s} %s %d\n", GovernorDecisionSeriesName, cause, num(d.Took), at)
+		if d.HasSince {
+			fmt.Fprintf(b, "%s{%s} %s %d\n", GovernorIntervalSeriesName, cause, num(d.Since), at)
+		}
+		if d.Measured {
+			for _, p := range []struct {
+				part  string
+				cores float64
+			}{{"host", d.Host}, {"tests", d.Tests}, {"ramp", d.Ramp}, {"other", d.Other}} {
+				fmt.Fprintf(b, "%s{part=\"%s\",trigger=\"%s\"} %s %d\n", GovernorLoadSeriesName, p.part, trigger, num(p.cores), at)
+			}
+		}
+		for _, l := range []struct {
+			bound string
+			cores float64
+		}{{"target", d.Target}, {"ceiling", d.Ceiling}} {
+			fmt.Fprintf(b, "%s{bound=\"%s\",limits=\"%s\",trigger=\"%s\"} %s %d\n", GovernorLimitSeriesName, l.bound, labelValue(d.Limits), trigger, num(l.cores), at)
+		}
+		fmt.Fprintf(b, "%s{trigger=\"%s\"} %d %d\n", GovernorWaitingSeriesName, trigger, d.Waiting, at)
+		fmt.Fprintf(b, "%s{trigger=\"%s\"} %d %d\n", GovernorAdmittedSeriesName, trigger, d.Admitted, at)
+		for _, reason := range slices.Sorted(maps.Keys(d.Held)) {
+			fmt.Fprintf(b, "%s{reason=\"%s\",trigger=\"%s\"} %d %d\n", GovernorHeldSeriesName, labelValue(reason), trigger, d.Held[reason], at)
+		}
+	}
+	for _, cause := range slices.Sorted(maps.Keys(counts)) {
+		fmt.Fprintf(b, "%s{cause=\"%s\",trigger=\"%s\"} %d %d\n", GovernorDecisionsSeriesName, labelValue(cause), trigger, counts[cause], ms)
+	}
 }
 
 // pushBound bounds the push, so a store that does not answer cannot hold the

@@ -547,6 +547,7 @@ func runIn(ctx context.Context, log *run.Log, args cli.Args, self, histPath, roo
 		RunLog:      os.Getenv(ramdisk.EnvRunLog),
 		Metrics:     metricsTarget,
 		Roster:      roster.Lookup,
+		Admission:   host.Admission,
 		PushTimes: func(ctx context.Context, target testtimes.Target, report testtimes.Report, at time.Time) error {
 			return testtimes.Push(ctx, http.DefaultClient, target, report, at)
 		},

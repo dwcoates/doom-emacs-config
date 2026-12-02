@@ -142,12 +142,13 @@ type Host struct {
 	WaitingForCPU func(id string, state CPUState)
 	CPUWaitEnded  func(id string, waited time.Duration)
 	ledger        *ledger
+	admitted      *admissions
 }
 
 // NewHost is the host's core pool of budget seats under dir, taken at rank
 // by the run whose process is pid.
 func NewHost(dir string, budget, rank, pid int, log Logger) Host {
-	return Host{Pool: seats.Pool{Dir: dir, Prefix: "core", N: budget, What: "core"}, Rank: rank, Pid: pid, Log: log, Now: time.Now, ledger: &ledger{dir: dir}}
+	return Host{Pool: seats.Pool{Dir: dir, Prefix: "core", N: budget, What: "core"}, Rank: rank, Pid: pid, Log: log, Now: time.Now, ledger: &ledger{dir: dir}, admitted: &admissions{}}
 }
 
 // Hold takes width core seats for unit id, which is expected to use cores
@@ -157,7 +158,8 @@ func NewHost(dir string, budget, rank, pid int, log Logger) Host {
 // (ledger.go), and every change wakes the governor. A wait says whether it is
 // for the CPU.
 func (h Host) Hold(id string, width int, cores float64) (func() error, error) {
-	rec := UnitRecord{Unit: id, Rank: h.Rank, Width: width, Cores: cores, Tag: UnitTag(h.Pid, id)}
+	asked := h.Now()
+	rec := UnitRecord{Unit: id, Rank: h.Rank, Width: width, Cores: cores, Tag: UnitTag(h.Pid, id), Asked: asked}
 	path, err := h.ledger.post(rec)
 	if err != nil {
 		return nil, fmt.Errorf("state unit %s on the core ledger: %w", id, err)
@@ -202,6 +204,7 @@ func (h Host) Hold(id string, width int, cores float64) (func() error, error) {
 		return nil, unlist(errors.Join(fmt.Errorf("state unit %s's start on the core ledger: %w", id, err), held.Release()))
 	}
 	h.wake(id)
+	h.admitted.add(Admission{Unit: id, Tag: rec.Tag, Asked: asked, Admitted: rec.Started})
 	if waited {
 		took := h.Now().Sub(start)
 		h.Log.Infof("core seats: unit %s took %d after %s", id, width, took.Round(time.Millisecond))
@@ -210,6 +213,32 @@ func (h Host) Hold(id string, width int, cores float64) (func() error, error) {
 		}
 	}
 	return func() error { return unlist(held.Release()) }, nil
+}
+
+// Admission measures the admissions of the COMPLETED units against the
+// governor's journal (admission.go): every other run's admissions come from
+// the journal, this run's from what this Host saw. A unit this Host never
+// admitted (its hold failed, so it never started) has no admission, and is
+// not in the report.
+// The report's Decisions are the governor's over [FROM, TO].
+func (h Host) Admission(completed []Completion, from, to time.Time) (AdmissionReport, error) {
+	byUnit := map[string]Admission{}
+	for _, a := range h.admitted.all() {
+		byUnit[a.Unit] = a
+	}
+	picked := make([]Admission, 0, len(completed))
+	for _, c := range completed {
+		if a, ok := byUnit[c.Unit]; ok {
+			picked = append(picked, a)
+		}
+	}
+	journal, err := ReadJournal(h.Pool.Dir)
+	if err != nil {
+		return AdmissionReport{}, err
+	}
+	rep := Summarize(picked, othersAdmitted(journal, UnitTag(h.Pid, "")), journal, completed)
+	rep.Decisions = DecisionsBetween(journal, from, to)
+	return rep, nil
 }
 
 // wake wakes the governor. A governor not woken still decides at its next

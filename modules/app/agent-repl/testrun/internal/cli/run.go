@@ -16,6 +16,7 @@ import (
 
 	testrunv1 "agentrepl/proto/testrun/v1"
 
+	"agentrepl/testrun/internal/cores"
 	"agentrepl/testrun/internal/cover"
 	"agentrepl/testrun/internal/events"
 	"agentrepl/testrun/internal/history"
@@ -76,6 +77,9 @@ type Deps struct {
 	// Roster finds a suite by name (roster.Lookup): the push labels each
 	// suite's series with its own batching.
 	Roster func(name string) (roster.Suite, bool)
+	// Admission measures how the CPU governor admitted the run's units
+	// (cores.Host.Admission), for the push.
+	Admission func(completed []cores.Completion, from, to time.Time) (cores.AdmissionReport, error)
 	// PushTimes sends the run's report, stamped AT, to TARGET (testtimes.Push).
 	PushTimes func(ctx context.Context, target testtimes.Target, report testtimes.Report, at time.Time) error
 	// CPU measures each unit's CPU over time, for each test's share
@@ -510,7 +514,20 @@ func pushTimes(ctx context.Context, d Deps, results []run.Result, suiteResults [
 			outcome = testtimes.Fail
 		}
 	}
-	report.Run = &testtimes.Run{Seconds: rt.end.Sub(rt.start).Seconds(), PredictedSeconds: rt.predicted, Outcome: outcome}
+	var completed []cores.Completion
+	suiteOf := map[string]string{}
+	for _, r := range results {
+		if r.Outcome != run.Cancelled {
+			completed = append(completed, cores.Completion{Unit: r.Spec.ID, End: r.End})
+			suiteOf[r.Spec.ID] = r.Spec.Suite
+		}
+	}
+	admission, err := d.Admission(completed, rt.start, rt.end)
+	if err != nil {
+		return fmt.Errorf("measure how the CPU governor admitted the run's units: %w", err)
+	}
+	report.Decisions = decisions(admission.Decisions)
+	report.Run = &testtimes.Run{Seconds: rt.end.Sub(rt.start).Seconds(), PredictedSeconds: rt.predicted, Outcome: outcome, IdleCapacitySeconds: admission.IdleCapacity.Seconds()}
 	for _, v := range rt.verdicts {
 		report.SuiteUnits = append(report.SuiteUnits, testtimes.SuiteUnits{Suite: v.Suite.Name, Run: len(v.Units) - v.Reused(), Reused: v.Reused(), Batching: suiteBatching(d.Roster, v.Suite.Name)})
 	}
@@ -524,6 +541,8 @@ func pushTimes(ctx context.Context, d Deps, results []run.Result, suiteResults [
 			Wall: r.Wall(), CPU: r.Usage.CPU, MaxRSSBytes: r.Usage.MaxRSSBytes,
 			BlockReads: r.Usage.BlockReads, BlockWrites: r.Usage.BlockWrites,
 			Programs: r.Programs, Phases: r.Phases,
+			Admission:     unitAdmission(admission, r.Spec.ID),
+			CompletionGap: completionGap(admission, r.Spec.ID, suiteOf),
 		})
 	}
 	for _, s := range suiteResults {
@@ -535,6 +554,52 @@ func pushTimes(ctx context.Context, d Deps, results []run.Result, suiteResults [
 	d.Log.Infof("metrics: pushed %d test, %d suite and %d unit records, the run's %.1fs and %d suites' unit counts (trigger %s, batching %s)",
 		len(report.Tests), len(report.Suites), len(report.Units), report.Run.Seconds, len(report.SuiteUnits), d.Metrics.Trigger, report.Batching)
 	return nil
+}
+
+// unitAdmission is unit ID's admission in REP, in seconds; nil for a unit
+// the run's core seats never admitted.
+func unitAdmission(rep cores.AdmissionReport, id string) *testtimes.Admission {
+	u, ok := rep.Units[id]
+	if !ok {
+		return nil
+	}
+	a := &testtimes.Admission{Wait: u.Wait.Seconds(), IdleGap: u.IdleGap.Seconds(), HasIdleGap: u.HasIdleGap, Holds: u.Holds, Held: map[string]float64{}}
+	for reason, d := range u.Held {
+		a.Held[reason] = d.Seconds()
+	}
+	return a
+}
+
+// decisions is each governor decision, in seconds and cores.
+func decisions(entries []cores.JournalEntry) []testtimes.Decision {
+	out := make([]testtimes.Decision, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, testtimes.Decision{
+			At: e.At, Cause: e.Cause, Took: e.Took.Seconds(), Since: e.Since.Seconds(), HasSince: e.Since > 0,
+			Measured: e.Measured, Host: e.HostCores, Tests: e.TestsCores, Ramp: e.RampCores, Other: e.OtherCores(),
+			Limits: e.Limits, Target: e.TargetCores, Ceiling: e.CeilingCores, Waiting: e.Waiting, Admitted: e.Admitted,
+			Held: e.HeldCounts(),
+		})
+	}
+	return out
+}
+
+// completionGap is unit ID's completion gap in REP, the admitted unit's
+// suite read from SUITEOF; nil when nothing waited as it completed. A unit of
+// this run's admitted next that SUITEOF does not hold is a unit the run
+// admitted and never reported, a broken invariant.
+func completionGap(rep cores.AdmissionReport, id string, suiteOf map[string]string) *testtimes.CompletionGap {
+	g, ok := rep.Gaps[id]
+	if !ok {
+		return nil
+	}
+	suite := testtimes.AnotherRun
+	if g.Own {
+		if suite, ok = suiteOf[g.Admitted]; !ok {
+			panic(fmt.Sprintf("cli: unit %s was admitted after unit %s completed, and the run reported no result for it", g.Admitted, id))
+		}
+	}
+	return &testtimes.CompletionGap{Seconds: g.Gap.Seconds(), AdmittedSuite: suite}
 }
 
 // suiteBatching is the batching label of the roster suite NAME, found by
