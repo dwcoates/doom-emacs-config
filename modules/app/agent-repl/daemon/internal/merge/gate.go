@@ -57,9 +57,14 @@ type gateVerdict struct {
 // tip, in the tests round the caller opened (or, on a resume, the round the
 // restart left live: the gate runs again from its start in it): the rule
 // suites the selection holds first, then, once they pass, the rest in a new
-// tests round recorded by CHECKPOINT. It answers the first verdict that is not
-// a pass, or the last pass.
-func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, checkpoint func() error) (gateVerdict, error) {
+// tests round recorded by CHECKPOINT, which is given the phase's index.
+// It answers the first verdict that is not a pass, or the last pass.
+//
+// A RESUME STARTS AT THE PHASE THE RECORD NAMES (progressDoc.GatePhase), in
+// the round the restart left live: the run the record holds belongs to that
+// phase, so an earlier phase, which passed, is not run again and never
+// watches another phase's run.
+func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, checkpoint func(phase int) error) (gateVerdict, error) {
 	const op = "daemon.merge.tests"
 	r.o.requireTestingSlot(ctx, r, round)
 	begun := r.o.deps.Now()
@@ -89,11 +94,18 @@ func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, 
 		return r.gateNothing(ctx, round, paths, selection, begun)
 	}
 	phases := rulesFirst(selection, r.o.deps.RuleSuites())
+	r.mu.Lock()
+	first := r.prog.GatePhase
+	r.mu.Unlock()
+	if first >= len(phases) {
+		panic(fmt.Sprintf("merge: the gate of %s resumes at phase %d of a selection of %d phases (%s)", r.ws, first, len(phases), selection.Reason))
+	}
 	var verdict gateVerdict
-	for i, phase := range phases {
-		if i > 0 {
+	for i := first; i < len(phases); i++ {
+		phase := phases[i]
+		if i > first {
 			round = r.openTab(ctx, TabTests)
-			if err := checkpoint(); err != nil {
+			if err := checkpoint(i); err != nil {
 				return gateVerdict{}, err
 			}
 		}

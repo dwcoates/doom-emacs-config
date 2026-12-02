@@ -1009,7 +1009,7 @@ func TestAGateProfilesOnlyWhenItsMergeAsked(t *testing.T) {
 
 // noCheckpoint is the checkpoint of a gate's later tests rounds, for a test
 // that does not read the merge's record.
-func noCheckpoint() error { return nil }
+func noCheckpoint(int) error { return nil }
 
 // shimChange is a change selecting rule suites (repo-scans, shellcheck) and
 // others (the shim's).
@@ -1101,10 +1101,10 @@ func TestAGateRunsItsRuleSuitesFirstThenTheRestInANewRound(t *testing.T) {
 	h.gatePasses("repo-scans", "shellcheck")
 	h.gatePasses("shim")
 	first := r.openTab(context.Background(), TabTests)
-	checkpoints := 0
+	var checkpoints []int
 
 	// Act
-	verdict, err := r.gatePhases(context.Background(), first, "tip", "head", func() error { checkpoints++; return nil })
+	verdict, err := r.gatePhases(context.Background(), first, "tip", "head", func(phase int) error { checkpoints = append(checkpoints, phase); return nil })
 
 	// Assert
 	if err != nil || !verdict.result.Passed {
@@ -1113,8 +1113,34 @@ func TestAGateRunsItsRuleSuitesFirstThenTheRestInANewRound(t *testing.T) {
 	if got := h.suitesOf(); len(got) != 2 || got[0] != "repo-scans,shellcheck" || strings.Contains(got[1], "repo-scans") || strings.Contains(got[1], "shellcheck") || !strings.Contains(got[1], "shim") {
 		t.Fatalf("runs = %v, want the rule suites alone, then the rest", got)
 	}
-	if checkpoints != 1 || verdict.round == first.n {
-		t.Fatalf("checkpoints = %d, verdict round = %d (first %d); want the rest recorded in a round of its own", checkpoints, verdict.round, first.n)
+	if !slices.Equal(checkpoints, []int{1}) || verdict.round == first.n {
+		t.Fatalf("checkpoints = %v, verdict round = %d (first %d); want the rest, phase 1, recorded in a round of its own", checkpoints, verdict.round, first.n)
+	}
+}
+
+func TestAGateResumedInItsSecondPhaseRunsOnlyTheRestInTheLiveRound(t *testing.T) {
+	// Arrange: the restart left the rest's round live, its record naming phase 1.
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	h.gatePasses("shim")
+	round := r.openTab(context.Background(), TabTests)
+	r.mu.Lock()
+	r.prog.GatePhase = 1
+	r.mu.Unlock()
+	checkpoints := 0
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", func(int) error { checkpoints++; return nil })
+
+	// Assert
+	if err != nil || !verdict.result.Passed || verdict.round != round.n {
+		t.Fatalf("gate = %+v, %v; want a pass in the live round", verdict, err)
+	}
+	if got := h.suitesOf(); len(got) != 1 || strings.Contains(got[0], "repo-scans") || !strings.Contains(got[0], "shim") {
+		t.Fatalf("runs = %v, want one run of the rest, the rule suites not run again", got)
+	}
+	if checkpoints != 0 {
+		t.Fatalf("checkpoints = %d, want none: the live round is already recorded", checkpoints)
 	}
 }
 
