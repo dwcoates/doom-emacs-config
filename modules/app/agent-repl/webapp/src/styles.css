@@ -961,7 +961,9 @@ body {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: transparent;
-  color: var(--info-ws);
+  /* EVERY SIDEBAR "+" IS GREY (owner request, 2026-12-02): the ink of an
+     unfolded repository's name, the same variable that rule reads. */
+  color: var(--repo-head-expanded);
   font: inherit;
   font-size: 0.95rem;
   line-height: 1;
