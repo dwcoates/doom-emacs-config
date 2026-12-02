@@ -251,13 +251,24 @@ func (r *resolver) concludedOutcome(s *wsState, turn string, success *conversati
 		// EVERY WAY THIS FAILS IS A FAULT NOW, not a silence. See
 		// finalanswer.go: a turn that concluded with no green answer standing
 		// is a fact the reader is owed, and the footer's fault chip is where
-		// they are told it. A CONTEXT-CUT DIRECTIVE is excluded outright — its
-		// response draws no bubble at all, so it never had an answer to lose.
+		// they are told it. A CONTEXT-CUT DIRECTIVE and a ROLLED-BACK TURN are
+		// excluded outright — neither draws an answering bubble at all, so
+		// neither ever had an answer to lose.
 		answer := outcome.Completed.GetAnswer().GetValue()
 		switch {
 		case s.directiveTurns[ids.TurnID(turn)] || s.directiveUnits[answer]:
 			r.logger(s.id).Debug("daemon.feed.final_answer_directive_turn",
 				"a context-cut directive's turn concluded; it draws no answering bubble and owes no final answer",
+				dlog.Context{"turn": turn, "unit": answer})
+		case s.rolledBack[ids.TurnID(turn)]:
+			// A ROLLED-BACK TURN DRAWS NO ROW AT ALL (rollback.go): the upsert
+			// door refuses its response as it refuses this terminal, so its
+			// answer has no row to resolve to by design. Its terminal replays
+			// from the store's abandoned branch on every boot, and judging it
+			// raised a fault about a turn the user had removed (2026-12-02,
+			// `child-landed-after-deploy`).
+			r.logger(s.id).Debug("daemon.feed.final_answer_rolled_back_turn",
+				"a rolled-back turn concluded; none of its rows are drawn and it owes no final answer",
 				dlog.Context{"turn": turn, "unit": answer})
 		case answer == "":
 			// NOT LANDED (a): the producer named nothing while this turn's
