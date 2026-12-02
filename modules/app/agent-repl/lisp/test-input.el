@@ -3730,19 +3730,10 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
   "The `C-c C-RET' target is a real interactive command."
   (should (commandp #'agent-repl-rollback-keep-files)))
 
-(ert-deftest agent-repl-test-input-rollback-restore-files-is-a-command ()
-  "The `C-c M-RET' target is a real interactive command."
-  (should (commandp #'agent-repl-rollback-restore-files)))
-
 (ert-deftest agent-repl-test-input-c-c-c-return-rolls-back-keeping-files ()
   "`C-c C-RET' in the composer rolls back keeping files."
   (should (eq (lookup-key agent-repl-input-mode-map (kbd "C-c C-<return>"))
               #'agent-repl-rollback-keep-files)))
-
-(ert-deftest agent-repl-test-input-c-c-m-return-rolls-back-restoring-files ()
-  "`C-c M-RET' in the composer rolls back restoring files."
-  (should (eq (lookup-key agent-repl-input-mode-map (kbd "C-c M-<return>"))
-              #'agent-repl-rollback-restore-files)))
 
 (ert-deftest agent-repl-test-input-rollback-leaves-c-c-c-k-alone ()
   "`C-c C-k' still only interrupts."
@@ -3759,16 +3750,6 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     (should (equal (plist-get (cadr (assq :plan agent-repl-test-input--rollback-calls)) :files)
                    '(:arm :keep-files :value nil)))))
 
-(ert-deftest agent-repl-test-input-rollback-restore-plans-restore-files ()
-  "`C-c M-RET' asks for a plan that restores files."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
-    ;; Act
-    (agent-repl-rollback-restore-files)
-    ;; Assert
-    (should (equal (plist-get (cadr (assq :plan agent-repl-test-input--rollback-calls)) :files)
-                   '(:arm :restore-files :value nil)))))
-
 (ert-deftest agent-repl-test-input-rollback-nothing-flashes ()
   "Nothing to roll back says so and asks nothing."
   (agent-repl-test-input--with-rollback
@@ -3780,176 +3761,28 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     (should (equal (list (agent-repl-test-input--notice) agent-repl-test-input--asked)
                    '("rollback: no prompt to roll back to" nil)))))
 
-(ert-deftest agent-repl-test-input-rollback-confirm-latest-opens-on-the-files-sentence ()
-  "With nothing selected the question opens on the files sentence, naming no prompt."
+(ert-deftest agent-repl-test-input-rollback-asks-nothing ()
+  "A rollback asks no y/n question."
   (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
+      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil
+      (agent-repl-test-input--done (agent-repl-test-input--said))
     ;; Act
     (agent-repl-rollback-keep-files)
     ;; Assert
-    (should (equal agent-repl-test-input--asked
-                   "Files are not restored (C-c M-RET restores them). Roll back? "))))
+    (should-not agent-repl-test-input--asked)))
 
-(ert-deftest agent-repl-test-input-rollback-confirm-selected-opens-on-the-files-sentence ()
-  "With a prompt selected the question opens on the files sentence, naming no prompt."
+(ert-deftest agent-repl-test-input-rollback-without-answer-still-rolls-back ()
+  "A rollback sends RollBack at once, whatever a y/n stub would answer."
   (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer
-       (agent-repl-test-input--plan
-        :target '(:chosen :selected :excerpt "add tests" :prompts-dropped 3)))
-      nil nil
+      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil
+      (agent-repl-test-input--done (agent-repl-test-input--said))
     ;; Act
     (agent-repl-rollback-keep-files)
     ;; Assert
-    (should (equal agent-repl-test-input--asked
-                   "Files are not restored (C-c M-RET restores them). Roll back? "))))
+    (should (agent-repl-test-input--roll-back-sent))))
 
-(ert-deftest agent-repl-test-input-rollback-confirm-keep-arm-is-the-files-sentence-alone ()
-  "Keeping files, the question opens on its files sentence and ends on \"Roll back? \", with no excerpt."
-  (let ((asked (agent-repl--input-rollback-confirmation
-                (agent-repl-test-input--plan
-                 :target '(:chosen :selected :excerpt "add tests" :prompts-dropped 3)))))
-    (should (string-prefix-p "Files are not restored (C-c M-RET restores them)." asked))
-    (should-not (string-search "add tests" asked))
-    (should-not (string-search "Roll back to before" asked))
-    (should (string-suffix-p "Roll back? " asked))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-restore-arm-is-the-files-sentence-alone ()
-  "Restoring files, the question opens on its files sentence and ends on \"Roll back? \", with no excerpt."
-  (let ((asked (agent-repl--input-rollback-confirmation
-                (agent-repl-test-input--plan
-                 :target '(:chosen :named :excerpt "add tests" :prompts-dropped 3)
-                 :files '(:arm :restored :value (:cancel-detached nil))))))
-    (should (string-prefix-p "Files the agent's edit tools changed are restored; shell changes and git commits are not (C-c C-RET leaves files alone)."
-                             asked))
-    (should-not (string-search "add tests" asked))
-    (should-not (string-search "Roll back to before" asked))
-    (should (string-suffix-p "Roll back? " asked))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-side-effect-follows-the-files-sentence ()
-  "A side effect comes after the files sentence and before \"Roll back? \"."
-  (should (equal (substring-no-properties
-                  (agent-repl--input-rollback-confirmation
-                   (agent-repl-test-input--plan :interrupt t)))
-                 "Files are not restored (C-c M-RET restores them). The running turn will be interrupted. Roll back? ")))
-
-(ert-deftest agent-repl-test-input-rollback-extras-empty-without-side-effects ()
-  "A plan that destroys nothing more, and no resend, adds nothing."
-  (should (equal (agent-repl--input-rollback-extras (agent-repl-test-input--plan) nil) "")))
-
-(ert-deftest agent-repl-test-input-rollback-extras-lists-side-effects-then-resend ()
-  "Side effects come in order, each led by a space, the resend note last."
-  (should (equal (substring-no-properties
-                  (agent-repl--input-rollback-extras
-                   (agent-repl-test-input--plan :interrupt t :drop-queued '(:prompts 2))
-                   (agent-repl-test-input--resend-of "x")))
-                 " The running turn will be interrupted. 2 queued prompts will be dropped. The composer's words are sent in its place.")))
-
-(ert-deftest agent-repl-test-input-rollback-extras-side-effects-in-red-resend-not ()
-  "The side effects wear the `error' face and the resend note does not."
-  (let ((extras (agent-repl--input-rollback-extras
-                 (agent-repl-test-input--plan :interrupt t)
-                 (agent-repl-test-input--resend-of "x"))))
-    (should (eq (agent-repl-test-input--face-of extras "The running turn") 'error))
-    (should-not (agent-repl-test-input--face-of extras "The composer's words"))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-keep-names-the-other-key ()
-  "Keeping files says so and names the key that restores them."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should (string-search "Files are not restored (C-c M-RET restores them)."
-                           agent-repl-test-input--asked))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-restore-names-the-other-key ()
-  "Restoring files states its limits and names the key that leaves them."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer
-       (agent-repl-test-input--plan :files '(:arm :restored :value (:cancel-detached nil))))
-      nil nil
-    ;; Act
-    (agent-repl-rollback-restore-files)
-    ;; Assert
-    (should (string-search "Files the agent's edit tools changed are restored; shell changes and git commits are not (C-c C-RET leaves files alone)."
-                           agent-repl-test-input--asked))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-interrupt-in-red ()
-  "An interrupt is stated, in the `error' face."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan :interrupt t)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should (eq (agent-repl-test-input--face-of
-                 agent-repl-test-input--asked "The running turn will be interrupted.")
-                'error))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-drop-queued-in-red ()
-  "Queued prompts dropped are counted, in the `error' face."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan :drop-queued '(:prompts 2)))
-      nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should (eq (agent-repl-test-input--face-of
-                 agent-repl-test-input--asked "2 queued prompts will be dropped.")
-                'error))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-cancel-detached-in-red ()
-  "Detached work stopped by a restore is counted, in the `error' face."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer
-       (agent-repl-test-input--plan :files '(:arm :restored :value (:cancel-detached (:items 1)))))
-      nil nil
-    ;; Act
-    (agent-repl-rollback-restore-files)
-    ;; Assert
-    (should (eq (agent-repl-test-input--face-of
-                 agent-repl-test-input--asked
-                 "1 background agent or shell started since then will be stopped.")
-                'error))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-files-sentence-not-red ()
-  "The files sentence is not a side effect and wears no red."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan :interrupt t)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should-not (agent-repl-test-input--face-of agent-repl-test-input--asked "Files are not"))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-without-side-effects-has-no-red ()
-  "A plan with no side effects lists none."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should-not (text-property-any 0 (length agent-repl-test-input--asked)
-                                   'face 'error agent-repl-test-input--asked))))
-
-(ert-deftest agent-repl-test-input-rollback-declined-sends-nothing ()
-  "A no sends no RollBack."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should-not (agent-repl-test-input--roll-back-sent))))
-
-(ert-deftest agent-repl-test-input-rollback-declined-says-cancelled ()
-  "A no says the rollback was cancelled."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) nil nil
-    ;; Act
-    (agent-repl-rollback-keep-files)
-    ;; Assert
-    (should (member "rollback: cancelled" agent-repl-test-input--messages))))
-
-(ert-deftest agent-repl-test-input-rollback-confirmed-echoes-the-token ()
-  "A yes sends RollBack with the plan's token, verbatim."
+(ert-deftest agent-repl-test-input-rollback-echoes-the-token ()
+  "RollBack carries the plan's token, verbatim."
   (agent-repl-test-input--with-rollback
       (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
       (agent-repl-test-input--done (agent-repl-test-input--said))
@@ -4013,17 +3846,6 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     (agent-repl-rollback-keep-files)
     ;; Assert
     (should (member "rollback: done" agent-repl-test-input--messages))))
-
-(ert-deftest agent-repl-test-input-rollback-done-counts-files-restored ()
-  "A restore says how many files it changed back."
-  (agent-repl-test-input--with-rollback
-      (agent-repl-test-input--plan-answer
-       (agent-repl-test-input--plan :files '(:arm :restored :value (:cancel-detached nil))))
-      t (agent-repl-test-input--done (agent-repl-test-input--said) 3)
-    ;; Act
-    (agent-repl-rollback-restore-files)
-    ;; Assert
-    (should (member "rollback: done, 3 files restored" agent-repl-test-input--messages))))
 
 (ert-deftest agent-repl-test-input-rollback-done-drops-a-url-image-with-a-flash ()
   "An image by URL cannot be attached: the composer says it was dropped."
@@ -4280,8 +4102,7 @@ The candidates offered are kept in `agent-repl-test-input--offered'."
     ;; Assert
     (should (equal (plist-get (cadr (assq :plan agent-repl-test-input--rollback-calls)) :prompt)
                    '(:value "p1")))
-    (should (string-prefix-p "Files are not restored (C-c M-RET restores them)."
-                             agent-repl-test-input--asked))
+    (should-not agent-repl-test-input--asked)
     (should (agent-repl-test-input--roll-back-sent))))
 
 ;; A QUIT IN THE PICKER IS THE READER CANCELLING (2026-11-16: escape in the
@@ -6097,14 +5918,6 @@ ON-SUCCESS receives the success value; it defaults to ignoring it."
     (agent-repl--input-rollback "ws-one" :keep-files nil (agent-repl-test-input--resend-of "new words"))
     ;; Assert
     (should-not (string-match-p "old words" (agent-repl-test-input--composer-text)))))
-
-(ert-deftest agent-repl-test-input-rollback-confirm-names-a-whole-resend ()
-  "The confirmation says the composer's words are sent in the prompt's place."
-  (should (string-match-p "The composer's words are sent in its place."
-                          (agent-repl--input-rollback-confirmation
-                           (agent-repl-test-input--plan) (agent-repl-test-input--resend-of "x")))))
-
-;;;; ---- Setting the composer's contents aside ----
 
 (ert-deftest agent-repl-input-set-aside-erases-the-composer ()
   "Setting aside leaves the composer empty."
