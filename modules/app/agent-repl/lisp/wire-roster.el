@@ -40,6 +40,7 @@
 (declare-function agent-repl-wire--decode-uint64 "wire-common")
 (declare-function agent-repl-wire--decode-message "wire-common")
 (declare-function agent-repl-wire--decode-oneof "wire-common")
+(declare-function agent-repl-wire--decode-oneof-message "wire-common")
 (declare-function agent-repl-wire--decode-optional-message "wire-common")
 (declare-function agent-repl-wire--decode-optional-string "wire-common")
 (declare-function agent-repl-wire--decode-optional-int64 "wire-common")
