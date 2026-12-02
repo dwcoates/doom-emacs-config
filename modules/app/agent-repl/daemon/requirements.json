@@ -90,6 +90,20 @@
       "binary": "agent-repl-wifi"
     },
     {
+      "id": "persistent-wifi-freeze-apps",
+      "kind": "freeze_apps",
+      "why": "names the applications persistent wifi freezes while the lid is closed; unset keeps the default list, and none freezes nothing",
+      "profile": "run",
+      "optional": true,
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "name": "AGENT_REPL_PERSISTENT_WIFI_FREEZE_APPS",
+      "binary": "agent-repl-wifi",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
       "id": "service-watcher",
       "kind": "service",
       "why": "the Watcher service, which follows pull requests, GitHub merge queues and workflow runs, and Slack threads for the workspaces, kept running by the platform's service manager so a daemon deploy never interrupts a follow (docs/protobuf-design/watcher.md)",
