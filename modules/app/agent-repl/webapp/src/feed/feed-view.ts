@@ -1565,7 +1565,25 @@ export function createFeedController(
       operation: "feed.unshown-trim",
       context: { feed: feedName(), cut, kept: order.length },
     }, { dropped });
-    if (dropped > 0) announce();
+    if (dropped === 0) return;
+    announce();
+    parkOnFreed(dropped);
+  }
+
+  /**
+   * THE FREED ROWS WERE ABOVE THE VIEW, so the view parks at the tail, where
+   * a switch back lands anyway: a click hold the reader left on the page
+   * would otherwise keep its floor, and the view, below the rows that remain
+   * (`TailFollow.olderRowsFreed`). Root feed only, like every other move of
+   * the scroll box.
+   */
+  function parkOnFreed(dropped: number): void {
+    if (opts.scroll === undefined) return;
+    log.debug("a hidden page freed {dropped} older rows; the feed parks at its tail", {
+      operation: "feed.unshown-trim-parked",
+      context: { feed: feedName() },
+    }, { dropped });
+    opts.scroll.tail.olderRowsFreed();
   }
 
   /** The state of held row ID; a row in the order is always held. */

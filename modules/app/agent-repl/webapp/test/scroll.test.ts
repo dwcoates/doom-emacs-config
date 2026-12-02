@@ -414,7 +414,7 @@ async function moves(capture: LogCapture): Promise<Array<Record<string, unknown>
  * the owner offers can move it.
  */
 describe("SCROLL_CAUSES", () => {
-  it("names exactly the fifteen causes the owner rules allow", () => {
+  it("names exactly the sixteen causes the owner rules allow", () => {
     // Arrange + Act + Assert
     expect([...SCROLL_CAUSES]).toEqual([
       "promptSent",
@@ -426,6 +426,7 @@ describe("SCROLL_CAUSES", () => {
       "initialPlacement",
       "replaceRestore",
       "rolledBack",
+      "olderRowsFreed",
       "workspaceSelected",
       "tailJumped",
       "prependCompensation",
@@ -443,7 +444,7 @@ describe("SCROLL_CAUSES", () => {
 
 /**
  * THE CAUSES THAT LAND THE FEED AT ITS TAIL (owner rulings, 2026-11-20):
- * exactly these seven, so a new one cannot slip in unnoticed.
+ * exactly these eight, so a new one cannot slip in unnoticed.
  */
 describe("tailGap", () => {
   it("is the content below the view's bottom", () => {
@@ -470,13 +471,14 @@ describe("atTail (imported as viewAtTail beside the fixture of that name)", () =
 });
 
 describe("TAIL_LANDING_CAUSES", () => {
-  it("is exactly the seven explicit acts that land the feed at its tail", () => {
+  it("is exactly the eight explicit acts that land the feed at its tail", () => {
     // Arrange + Act + Assert
     expect([...TAIL_LANDING_CAUSES]).toEqual([
       "promptSent",
       "promptHeld",
       "workspaceSelected",
       "rolledBack",
+      "olderRowsFreed",
       "tailJumped",
       "initialPlacement",
       "replaceRestore",
@@ -491,6 +493,7 @@ describe("TailFollow's parking causes", () => {
     ["a first placement", (tail) => tail.initialPlacement(), "initialPlacement"],
     ["a replace restore", (tail) => tail.replaceRestore(), "replaceRestore"],
     ["a rolled-back row's removal", (tail) => tail.rolledBack(), "rolledBack"],
+    ["a hidden page freeing its older rows", (tail) => tail.olderRowsFreed(), "olderRowsFreed"],
     ["a switch to this workspace", (tail) => tail.workspaceSelected(), "workspaceSelected"],
     ["the jump-to-tail control", (tail) => tail.jumpToTail(), "tailJumped"],
   ];
@@ -2115,6 +2118,7 @@ describe("TailFollow leaves a reader scrolling up in control", () => {
     ["initialPlacement", (s) => s.tail.initialPlacement()],
     ["replaceRestore", (s) => s.tail.replaceRestore()],
     ["rolledBack", (s) => s.tail.rolledBack()],
+    ["olderRowsFreed", (s) => s.tail.olderRowsFreed()],
     ["workspaceSelected", (s) => s.tail.workspaceSelected()],
     ["tailJumped", (s) => s.tail.jumpToTail()],
   ];
@@ -4692,6 +4696,7 @@ describe("TailFollow: the scroll floor under a click-held view", () => {
     ["initialPlacement", (tail) => tail.initialPlacement()],
     ["replaceRestore", (tail) => tail.replaceRestore()],
     ["rolledBack", (tail) => tail.rolledBack()],
+    ["olderRowsFreed", (tail) => tail.olderRowsFreed()],
     ["workspaceSelected", (tail) => tail.workspaceSelected()],
     ["tailJumped", (tail) => tail.jumpToTail()],
   ])("ends a standing hold under %s and parks at the tail", async (cause, act) => {
@@ -4704,6 +4709,19 @@ describe("TailFollow: the scroll floor under a click-held view", () => {
     // Assert
     const record = await forwardedRecord(capture, "scroll.click-hold-ended");
     expect([record.context, f.tail.isFollowing()]).toMatchObject([{ by: cause }, true]);
+  });
+
+  it("lands a held view at the tail with the floor lifted once a hidden page frees the rows above it", () => {
+    // Arrange -- 2026-12-02 16:43: a "load previous page" press held the
+    // view at 3346; the hidden page then freed every row but its last 653px.
+    const f = floored(3346, 4236);
+    f.tail.readerClicked(document.createElement("div"));
+    f.state.content = 653;
+    f.layout();
+    // Act
+    f.tail.olderRowsFreed();
+    // Assert -- the one row left fills the view from its top.
+    expect([f.box.scrollTop, f.state.floorTop, f.tail.isFollowing()]).toEqual([353, null, true]);
   });
 
   it("records no hold ending when no hold stands", async () => {

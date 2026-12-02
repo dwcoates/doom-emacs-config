@@ -653,7 +653,10 @@ hand any more:
   `initialPlacement`,
   `replaceRestore`, `rolledBack` (a row removal the daemon marks
   `frontend.v1.FeedRowRemoved.rolled_back` parks the feed at its tail and
-  follows), `workspaceSelected` (the roster's `current` moved to this
+  follows), `olderRowsFreed` (a page the host stopped showing freed the rows
+  older than its newest daemon page, `src/feed/unshown-trim.ts`: the feed parks
+  at its tail and follows, ending any click hold and lifting its floor),
+  `workspaceSelected` (the roster's `current` moved to this
   page's workspace, by any switch path: `src/sidebar/selection-edge.ts` parks
   the feed at its tail and follows; returning to Emacs from another
   application is not a switch), `tailJumped` (the reader pressed the feed's
