@@ -716,7 +716,7 @@ const (
 )
 
 func TestJoinHotspotHandsTheHelperTheConfiguredSpellingAndKeepsTheNetworkItJoined(t *testing.T) {
-	// Arrange: configured straight; macOS joins the phone's curly network,
+	// Arrange: configured straight; the helper joins the phone's curly network,
 	// which gives an address.
 	h := newHarnessFor(t, straightHotspot).standing(pmsetOn, summary(true, curlyHotspot))
 	h.r.on("/t/open -W -n -g -a /t/AgentReplWifi.app --args hotspot --name "+straightHotspot+" --out OUT",
@@ -764,7 +764,7 @@ func TestAJoinedHotspotThatGivesAnAddressIsJoined(t *testing.T) {
 }
 
 func TestAJoinedHotspotThatGivesNoAddressIsAFailedJoinNamingTheBound(t *testing.T) {
-	// Arrange: macOS joins the hotspot, which gives only a self-assigned address.
+	// Arrange: the helper joins the hotspot, which gives only a self-assigned address.
 	h := newHarness(t).standing(pmsetOn, summary(true, redactedName))
 	h.c.hotspotAddressBound = 10 * time.Millisecond
 	h.r.on(argJoin, hotspotJoins)
@@ -774,7 +774,7 @@ func TestAJoinedHotspotThatGivesNoAddressIsAFailedJoinNamingTheBound(t *testing.
 	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
 
 	// Assert.
-	want := "macOS joined " + hotspot + ", but it gave the Mac no address within 10ms (measured 2.3s)"
+	want := "the Mac joined " + hotspot + ", but it gave the Mac no address within 10ms (measured 2.3s)"
 	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != want || step.steps["address_came"] != false ||
 		step.steps["address"] != "169.254.65.28" {
 		t.Fatalf("joinHotspot = %+v, want failed with %q and the self-assigned address recorded", step, want)
@@ -791,7 +791,7 @@ func TestAJoinedHotspotWhoseLinkCannotBeReadIsAFailedJoin(t *testing.T) {
 	step := h.c.joinHotspot(context.Background(), reading{device: "en0"})
 
 	// Assert.
-	want := "macOS joined the hotspot, but the link could not be read: /t/ipconfig getifaddr en0 exited 2: "
+	want := "the Mac joined the hotspot, but the link could not be read: /t/ipconfig getifaddr en0 exited 2: "
 	if step.outcome.arm != hotspotFailedArm || step.outcome.detail != want {
 		t.Fatalf("joinHotspot = %+v, want failed with %q", step, want)
 	}
@@ -832,7 +832,7 @@ func TestAJoinsRecordNamesWhetherTheHotspotWasSavedBeforeAndAfter(t *testing.T) 
 }
 
 func TestAJoinWithNoAddressCarriesMacOSsDHCPStandingAndLines(t *testing.T) {
-	// Arrange: macOS joins; the hotspot answers no DHCP.
+	// Arrange: the helper joins; the hotspot answers no DHCP.
 	h := newHarness(t).standing(pmsetOn, dhcpSummary("INIT", "no server"))
 	h.c.hotspotAddressBound = 10 * time.Millisecond
 	h.r.on(argJoin, hotspotJoins)

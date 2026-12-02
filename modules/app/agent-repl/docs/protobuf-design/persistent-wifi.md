@@ -565,30 +565,35 @@ quiet state, not the switch.
   - A topbar Wi-Fi chip now reads not joined while a link has no address,
     which is a visible change the owner was told of.
 
-### 17. macOS joins the hotspot; a join is a join with an address (2026-12-01, no wire change)
+### 17. A join is a join with an address; the helper joins explicitly (2026-12-01, reworked 2026-12-02, no wire change)
 
-- WHAT: the Wi-Fi helper's hotspot verb still asks the phone through
-  sharingd to start its hotspot, but no longer joins it with CoreWLAN's
-  `associate(to:password:)`: it waits for macOS's own join, heard through
-  CoreWLAN's network-change event, bounded at 5s (2.5 times the 2.0s macOS
-  took, 2026-11-26 14:20:42.8-44.8). Its stages `not_visible` and
-  `join_failed` become `not_joined`. The daemon then waits for the hotspot's
-  address, bounded at 6s (2.6 times the 2.3s DHCP bind measured 2026-12-01),
-  and only an address makes the join's outcome `joined`. Abandoning a helper
-  launch (the lid opening, a bound) kills that launch's helper.
-- WHY (owner rulings, 2026-12-01): the helper's own associate wrote the
-  saved `Dodge’s iPhone` profile that macOS's auto-join and manual joins
-  use, and from 2026-11-26 every join of the hotspot, the daemon's, macOS's
-  and the owner's own, got no address. Whether that profile caused it is not
-  proven; the owner chose that agent-repl never write it. The failover also
-  recorded each of those joins as joined.
+- WHAT: the Wi-Fi helper's hotspot verb asks the phone through sharingd to
+  start its hotspot, scans for it and joins it with CoreWLAN's
+  `associate(to:password:)` and the password sharingd gives, as before
+  2026-12-01 (stages `joined`, `not_visible`, `join_failed`; `joined_by:
+  macos` when macOS's own auto-join took it first). The daemon then waits for
+  the hotspot's address, bounded at 6s (2.6 times the 2.3s DHCP bind measured
+  2026-12-01), and only an address makes the join's outcome `joined`.
+  Abandoning a helper launch (the lid opening, a bound) kills that launch's
+  helper. The join's bound is 42s, 3 times the 14s the ask, scan and
+  associate took together (2026-11-26 13:07:49-13:08:03).
+- WHY: for one day (2026-12-01) the helper waited for macOS's own join
+  instead, because its associate was suspected of rewriting the saved
+  `Dodge’s iPhone` profile behind the hotspot's DHCP silence. That was
+  wrong: the silence was a VPN, Private Relay or profile on the phone. And
+  macOS does not join the hotspot by itself after sharingd starts it: 22
+  attempts with the regular Wi-Fi forgotten (2026-12-02 15:40-15:49) each
+  saw the hotspot at -38 dBm, started it, and ended at `not_joined` after the
+  5s wait, with the saved profile present. Every real success (2026-11-30
+  10:53:37, 2026-12-01 12:15:22) came from the helper's associate. The
+  `joined` records of 2026-12-01 21:42 came from a link still associated.
 - Consequences:
-  - The hotspot's password is no longer read from sharingd's answer at all.
-  - The join's record says whether macOS joined (`macos_joined`) and, once
-    it did, whether the address came, the address and its time, the DHCP
-    client's `State` and `LastFailureStatus` from `ipconfig getsummary`,
-    whether the hotspot was in `networksetup -listpreferredwirelessnetworks`
-    before and after the join, and, when no address came, configd's own
-    IPConfiguration log lines for the join's window (`log show`, the last 60).
+  - The join's record names, besides each step's time (`browse_ms`,
+    `enable_ms`, `scan_ms`, `join_ms`), whether the address came, the
+    address and its time, the DHCP client's `State` and `LastFailureStatus`
+    from `ipconfig getsummary`, whether the hotspot was in
+    `networksetup -listpreferredwirelessnetworks` before and after the join,
+    and, when no address came, configd's own IPConfiguration log lines for
+    the join's window (`log show`, the last 60).
   - A hotspot that connects and gives no address is a failed join, retried on
     the failover's schedule.
