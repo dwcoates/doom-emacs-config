@@ -129,6 +129,7 @@ func (c *Controller) leaveQuietLocked(ctx context.Context, mode modeKnown, energ
 	// state is left.
 	c.quiet = false
 	c.abandonFailoverLocked()
+	c.resetSupersedeLocked()
 	c.republishLocked()
 	display := c.wakeDisplayLocked(ctx, trigger)
 	thawed := c.freezer.Frozen()

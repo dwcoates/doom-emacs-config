@@ -169,7 +169,7 @@ func abandonedLaunch(t *testing.T, stop answer) (error, string) {
 	h := &darwinHost{runner: r, tools: tools, exists: func(string) bool { return true }, scanDir: dir}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := h.JoinHotspot(ctx, "en0", hotspot)
+	_, err := h.JoinHotspot(ctx, "en0", hotspot, "")
 	want := `^/t/AgentReplWifi\.app/Contents/MacOS/agent-repl-wifi hotspot .*--out ` +
 		regexp.QuoteMeta(filepath.Join(dir, "agent-repl-wifi-hotspot-"+strconv.Itoa(os.Getpid())+"-1.json")) + "$"
 	if pattern != want {

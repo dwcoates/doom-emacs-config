@@ -60,7 +60,7 @@ the symptom crosses planes.
 | State investigation | Why is a workspace this color or state? | `references/state-investigation.md` | identity, logs |
 | Conversation investigation | Why is conversation data missing or malformed? | `references/conversation-investigation.md` | identity, logs, health |
 | Performance investigation | Where is the time going — latency, stalls, hitching? | `references/performance-investigation.md` | logs, identity, observability |
-| Persistent wifi connectivity | Why does the Mac have no internet on Wi-Fi or the phone hotspot under persistent wifi? | `references/persistent-wifi-connectivity.md` | logs, health |
+| Persistent wifi connectivity | Why does the Mac have no internet on Wi-Fi or the phone hotspot under persistent wifi, or sit on the hotspot beside saved Wi-Fi? | `references/persistent-wifi-connectivity.md` | logs, health |
 | Testing and coverage | What tests or coverage exercise this path? | `references/testing-coverage.md` | observability |
 | Observability gaps | Is the evidence itself adequate for a diagnosis? | `references/observability-gaps.md` | the active runbooks |
 | Critical-path observability loop | Must the path be instrumented, reloaded, provoked, and inspected iteratively to expose and verify the bug? | `references/critical-path-observability-loop.md` | logs, observability, testing |

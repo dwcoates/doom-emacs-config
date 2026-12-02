@@ -581,8 +581,9 @@ esac
 	"pkill": "#!/bin/sh\nexit 1\n",
 	// The Wi-Fi helper's launch: it answers, in the file --out names. A scan
 	// is joined to FakeHostNetwork with it alone in sight; a hotspot join
-	// (the hotspot verb) answers that the helper joined the network --name names,
-	// which changes nothing the other fakes report.
+	// (the hotspot verb) or a known join (the join verb) answers that the
+	// helper joined the network --name names, which changes nothing the other
+	// fakes report.
 	"open": `#!/bin/sh
 verb="" name=""
 while [ $# -gt 0 ]; do
@@ -590,8 +591,8 @@ while [ $# -gt 0 ]; do
     --args) verb="$2"; shift ;;
     --name) name="$2"; shift ;;
     --out)
-      if [ "$verb" = hotspot ]; then
-        printf '{"verb":"hotspot","authorization":"authorized","current":"%s","visible":[],"hotspot":{"stage":"joined","network":"%s","browse_ms":1,"enable_ms":1,"scan_ms":1,"join_ms":1}}' "` + FakeHostNetwork + `" "$name" > "$2"
+      if [ "$verb" = hotspot ] || [ "$verb" = join ]; then
+        printf '{"verb":"%s","authorization":"authorized","current":"%s","visible":[],"%s":{"stage":"joined","network":"%s","scan_ms":1,"join_ms":1}}' "$verb" "` + FakeHostNetwork + `" "$verb" "$name" > "$2"
       else
         printf '{"authorization":"authorized","current":"%s","visible":[{"ssid":"%s","rssi":-40}]}' "` + FakeHostNetwork + `" "` + FakeHostNetwork + `" > "$2"
       fi

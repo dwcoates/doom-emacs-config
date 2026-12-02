@@ -123,9 +123,12 @@ type Controller struct {
 	// hotspotJoinBound bounds each hotspot join (hotspotJoinBound, the
 	// constant; a test shortens it).
 	hotspotJoinBound time.Duration
-	// hotspotAddressBound bounds the wait for a joined hotspot's address
-	// (hotspotAddressBound, the constant; a test shortens it).
-	hotspotAddressBound time.Duration
+	// knownJoinBound bounds each known join (knownJoinBound, the constant; a
+	// test shortens it).
+	knownJoinBound time.Duration
+	// addressBound bounds the wait for a joined network's address
+	// (addressBound, the constant; a test shortens it).
+	addressBound time.Duration
 	// savedNetworksBound and dhcpLogBound bound a join's diagnostic reads
 	// (the constants; a test shortens them).
 	savedNetworksBound, dhcpLogBound time.Duration
@@ -136,9 +139,14 @@ type Controller struct {
 	// Services permission since a scan last heard it allowed
 	// (askAuthorization).
 	authorizeAsked bool
-	// failoverCancel cancels the failover attempt in flight; nil while none
-	// runs (attemptFailover).
+	// failoverCancel cancels the failover attempt or hotspot watch scan in
+	// flight; nil while none runs (attemptFailover, watchStep).
 	failoverCancel context.CancelFunc
+	// known is what the scans saw of the known networks while the quiet state
+	// stands, and which are barred (supersede.go).
+	known knownSightings
+	// watch is the hotspot watch's schedule (supersede.go).
+	watch hotspotWatch
 	// lid is the lid as last heard (WatchLid), or why it is not heard.
 	lid lidFact
 	// powerSource is the power source as last heard (WatchPowerSource), or
@@ -193,7 +201,7 @@ func New(d Deps) (*Controller, error) {
 		lidWatch: d.Lid, sourceWatch: d.PowerSource, legacy: d.LegacyLidDims, freezer: d.Freezer,
 		telemetry: d.Telemetry, energyStore: d.EnergyRecord, modeStore: d.StoredMode,
 		scanBound: scanBound, bluetoothBound: bluetoothBound, hotspotJoinBound: hotspotJoinBound,
-		hotspotAddressBound: hotspotAddressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
+		knownJoinBound: knownJoinBound, addressBound: addressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
 	}
 	d.Freezer.OnChange(c.frozenChanged)
 	return c, nil
@@ -299,15 +307,18 @@ func (c *Controller) stampAcHold(state *persistentwifiv1.PersistentWifiState) {
 }
 
 // Run re-reads the standing on every change the host reports until ctx ends,
-// and on each read holds the Wi-Fi failover to what it read (tick): with the
-// mode on and no network joined, a network macOS knows is rejoined, else the
-// hotspot is joined.
+// and on each read holds the Wi-Fi failover and the hotspot watch to what it
+// read (tick): with the lid closed, the mode on and no network joined, a
+// known network in sight is left to macOS and then joined, else the hotspot
+// is joined; on the hotspot, a known network in sight for over 30s is joined
+// (supersede.go).
 //
 // THE WATCHES ARE TAKEN FIRST, then the standing read once, so a change
 // between Refresh and the watches is never missed. Between changes nothing
-// runs, save the Wi-Fi failover's own retry when one is due: that schedule
-// (failoverBackoff) is the failover's design, and its timer is armed only
-// while a failed join waits for its next try.
+// runs, save the Wi-Fi failover's own retry and the hotspot watch's next scan
+// when one is due: those schedules (failoverBackoff, hotspotWatchEvery) are
+// their design, and the one timer is armed only while one of them waits
+// (nextStepIn).
 //
 // A power-settings watch that fails is recorded at ERROR and the mode is then
 // re-read only on network changes and Update; the network keeps being heard.
@@ -318,7 +329,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	c.tick(ctx)
 	for {
 		var retry <-chan time.Time
-		if wait, ok := c.failoverRetryIn(); ok {
+		if wait, ok := c.nextStepIn(); ok {
 			retry = c.clock.After(wait)
 		}
 		select {
@@ -326,6 +337,7 @@ func (c *Controller) Run(ctx context.Context) error {
 			return nil
 		case <-network:
 			network = c.network()
+			c.networkChanged()
 			c.tick(ctx)
 		case err := <-power:
 			if err != nil {

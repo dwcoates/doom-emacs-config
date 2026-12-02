@@ -448,10 +448,11 @@ func TestLinuxJoinHotspot(t *testing.T) {
 			h, r, _ := newLinuxHostFor(t)
 			r.on(lConnections, tc.saved)
 			r.on("/t/nmcli -g 802-11-wireless.ssid connection show id Phone profile", answer{out: "Dodge’s iPhone\n"})
+			r.on(lState, answer{out: "GENERAL.STATE:30 (disconnected)\n"})
 			r.on(tc.joinArgv, tc.joinSays)
 
 			// Act
-			join, err := h.JoinHotspot(context.Background(), "wlp2s0", "Dodge's iPhone")
+			join, err := h.JoinHotspot(context.Background(), "wlp2s0", "Dodge's iPhone", "")
 
 			// Assert
 			if join.network != tc.wantNetwork || r.count(tc.joinArgv) != 1 {
@@ -459,6 +460,52 @@ func TestLinuxJoinHotspot(t *testing.T) {
 			}
 			if (tc.wantErr == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) {
 				t.Fatalf("JoinHotspot() error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// TestLinuxJoinsAreGuardedByTheNetworkTheControllerRead pins
+// linuxHost.onlyFrom: a join runs only while the interface is on the network
+// the controller read it on, or on none.
+func TestLinuxJoinsAreGuardedByTheNetworkTheControllerRead(t *testing.T) {
+	const joinHome = "/t/nmcli device wifi connect Home ifname wlp2s0"
+	cases := []struct {
+		name     string
+		state    answer
+		inUse    string
+		from     string
+		wantJoin bool
+		wantErr  string
+	}{
+		{name: "on no network, the known join runs", state: answer{out: "GENERAL.STATE:30 (disconnected)\n"}, wantJoin: true},
+		{name: "on the network the controller read, the known join leaves it", state: answer{out: "GENERAL.STATE:100 (connected)\n"},
+			inUse: "*:Dodge’s iPhone\n", from: "Dodge's iPhone", wantJoin: true},
+		{name: "on another network, nothing is joined", state: answer{out: "GENERAL.STATE:100 (connected)\n"},
+			inUse: "*:Cafe\n", from: "Dodge's iPhone", wantErr: "persistentwifi: the interface was on another network, so nothing was joined: the interface was on Cafe"},
+		{name: "a link that cannot be read joins nothing", state: answer{out: "denied", code: 1},
+			wantErr: "the link could not be read before the join: /t/nmcli exited 1: denied"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h, r, _ := newLinuxHostFor(t)
+			r.on(lState, tc.state)
+			r.on(lInUse, answer{out: tc.inUse})
+			r.on(joinHome, answer{})
+
+			// Act
+			_, err := h.JoinKnown(context.Background(), "wlp2s0", "Home", tc.from)
+
+			// Assert
+			if got := r.count(joinHome) == 1; got != tc.wantJoin {
+				t.Fatalf("JoinKnown() joined = %v (calls %v), want %v", got, r.ran(), tc.wantJoin)
+			}
+			if (tc.wantErr == "") != (err == nil) || (err != nil && err.Error() != tc.wantErr) {
+				t.Fatalf("JoinKnown() error = %v, want %q", err, tc.wantErr)
+			}
+			if tc.wantErr != "" && strings.Contains(tc.wantErr, "another network") && !errors.Is(err, errOnOtherNetwork) {
+				t.Fatalf("JoinKnown() error = %v, want errOnOtherNetwork", err)
 			}
 		})
 	}

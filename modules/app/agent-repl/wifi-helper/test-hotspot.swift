@@ -178,6 +178,102 @@ struct HotspotTests {
             check("a hotspot macOS joined during the scan answers joined by macOS", got,
                   HotspotAnswer(stage: "joined", network: "Dodge\u{2019}s iPhone", joined_by: "macos", browse_ms: 5, enable_ms: 5, scan_ms: 5))
         }
+        do {
+            let (phones, radio) = ready()
+            radio.currents = ["282 Burger Guest"]
+            let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(5))
+            check("a network macOS joined while the phone woke is kept: nothing is scanned for or joined",
+                  radio.scanned + radio.passwords.map { $0 ?? "-" }, [])
+            check("a network macOS joined while the phone woke answers on_other_network naming it", got,
+                  HotspotAnswer(stage: "on_other_network", network: "Dodge\u{2019}s iPhone", current: "282 Burger Guest", browse_ms: 5, enable_ms: 5))
+        }
+        do {
+            let (phones, radio) = ready()
+            radio.currents = [nil, "282 Burger Guest"]
+            let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(5))
+            check("a network macOS joined during the hotspot's scan is kept: the hotspot is not associated", radio.passwords.count, 0)
+            check("a network macOS joined during the hotspot's scan answers on_other_network naming it", got,
+                  HotspotAnswer(stage: "on_other_network", network: "Dodge\u{2019}s iPhone", current: "282 Burger Guest",
+                                browse_ms: 5, enable_ms: 5, scan_ms: 5))
+        }
+        do {
+            let (phones, radio) = ready()
+            radio.currents = ["Cafe"]
+            let got = joinHotspot(named: "Dodge's iPhone", from: "Cafe", phones: phones, radio: radio, elapsed: ticks(1))
+            check("the hotspot join leaves the network the daemon read the interface on", got.stage, "joined")
+            check("the hotspot join that leaves the daemon's network associates once", radio.passwords, ["secret"])
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .success(NSObject())
+            radio.joined = .success(())
+            radio.currents = ["Dodge\u{2019}s iPhone"]
+            let got = joinKnown("282 Burger Guest", from: "Dodge's iPhone", radio: radio, elapsed: ticks(3))
+            check("a known join scans for the known network", radio.scanned, ["282 Burger Guest"])
+            check("a known join hands the associate no password: macOS holds the credentials", radio.passwords, [nil])
+            check("a known join is bounded by the scan's and the known associate's bounds", radio.bounds, [9, 25])
+            check("a known join that took answers joined with the network and each step's time", got,
+                  HotspotAnswer(stage: "joined", network: "282 Burger Guest", scan_ms: 3, join_ms: 3))
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .success(NSObject())
+            radio.joined = .success(())
+            radio.currents = [nil]
+            let got = joinKnown("Home", from: nil, radio: radio, elapsed: ticks(1))
+            check("a known join from no network joins", got.stage, "joined")
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .success(NSObject())
+            radio.joined = .success(())
+            radio.currents = ["Dodge\u{2019}s iPhone", nil]
+            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(1))
+            check("a known join whose hotspot dropped during the scan still joins: nothing is dropped", got.stage, "joined")
+        }
+        do {
+            let radio = FakeRadio()
+            radio.currents = ["Cafe"]
+            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(1))
+            check("a known join while on a network other than the daemon's scans nothing", radio.scanned, [])
+            check("a known join while on a network other than the daemon's answers on_other_network", got,
+                  HotspotAnswer(stage: "on_other_network", network: "Home", current: "Cafe"))
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .success(NSObject())
+            radio.currents = ["Dodge\u{2019}s iPhone", "Cafe"]
+            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(2))
+            check("a network macOS joined during the known join's scan is kept: nothing is associated", radio.passwords.count, 0)
+            check("a network macOS joined during the known join's scan answers on_other_network", got,
+                  HotspotAnswer(stage: "on_other_network", network: "Home", current: "Cafe", scan_ms: 2))
+        }
+        do {
+            let radio = FakeRadio()
+            radio.currents = ["Home"]
+            let got = joinKnown("Home", from: "Dodge's iPhone", radio: radio, elapsed: ticks(1))
+            check("a known network macOS already joined is not joined again", radio.scanned + radio.passwords.map { $0 ?? "-" }, [])
+            check("a known network macOS already joined answers joined by macOS", got,
+                  HotspotAnswer(stage: "joined", network: "Home", joined_by: "macos"))
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .failure(HotspotFailure(detail: "no network named Home is in range"))
+            radio.currents = [nil]
+            let got = joinKnown("Home", from: nil, radio: radio, elapsed: ticks(4))
+            check("a known network out of sight answers not_visible with why", got,
+                  HotspotAnswer(stage: "not_visible", network: "Home", error: "no network named Home is in range", scan_ms: 4))
+        }
+        do {
+            let radio = FakeRadio()
+            radio.found = .success(NSObject())
+            radio.joined = .failure(HotspotFailure(detail: "the join failed: The operation couldn't be completed. (-3925)"))
+            radio.currents = [nil]
+            let got = joinKnown("Home", from: nil, radio: radio, elapsed: ticks(4))
+            check("a known join the radio refuses answers join_failed with why", got,
+                  HotspotAnswer(stage: "join_failed", network: "Home", error: "the join failed: The operation couldn't be completed. (-3925)",
+                                scan_ms: 4, join_ms: 4))
+        }
         check("names match across apostrophes", sameHotspotName("Dodge\u{2019}s iPhone", "Dodge's iPhone"), true)
         check("different names do not match", sameHotspotName("Dodge's iPad", "Dodge's iPhone"), false)
         check("an empty name matches nothing", sameHotspotName("", ""), false)

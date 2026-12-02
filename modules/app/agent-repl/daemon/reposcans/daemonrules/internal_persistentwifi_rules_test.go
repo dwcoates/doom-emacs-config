@@ -36,3 +36,32 @@ func TestTheNoHotspotFaultIsBuiltOnce(t *testing.T) {
 		t.Fatalf("usersetup.Errorf( appears %d times; want only errNoHotspot's", built)
 	}
 }
+
+// TestTheSavedNetworksAreReadAtOneSite pins every read of the saved networks
+// to persistentwifi's savedNetworks, so the join's record and the choice
+// between known Wi-Fi and the hotspot cannot read them with different bounds.
+func TestTheSavedNetworksAreReadAtOneSite(t *testing.T) {
+	sourcescan.InPackage(t, internalPersistentwifiDir)
+	// Act.
+	reads := sourcescan.Count(t, internalPersistentwifiDir, "c.host.SavedNetworks(")
+
+	// Assert.
+	if reads != 1 {
+		t.Fatalf("c.host.SavedNetworks( appears %d times; want only savedNetworks'", reads)
+	}
+}
+
+// TestEveryAttemptStartsAndEndsAtOneSite pins the failover's attempts and the
+// hotspot watch's scans to startAttemptLocked and endAttempt, so leaving the
+// quiet state cancels every one of them.
+func TestEveryAttemptStartsAndEndsAtOneSite(t *testing.T) {
+	sourcescan.InPackage(t, internalPersistentwifiDir)
+	// Act.
+	starts := sourcescan.Count(t, internalPersistentwifiDir, "c.failoverCancel = cancel")
+	ends := sourcescan.Count(t, internalPersistentwifiDir, "c.failoverCancel = nil")
+
+	// Assert.
+	if starts != 1 || ends != 1 {
+		t.Fatalf("the attempt cancel is set at %d sites and cleared at %d; want only startAttemptLocked's and endAttempt's", starts, ends)
+	}
+}

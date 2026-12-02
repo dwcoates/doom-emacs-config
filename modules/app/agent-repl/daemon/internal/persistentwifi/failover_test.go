@@ -153,10 +153,10 @@ func TestAScanThatNamesNoNetworkIsAnErrorOnceAndTheHotspotIsStillTried(t *testin
 	}
 }
 
-// TestAJoinedHotspotEndsTheFailoverAndIsKept pins the owner's 2026-11-18
-// ruling: with the lid closed the hotspot is never left for a known network,
-// so nothing is scheduled once it is joined.
-func TestAJoinedHotspotEndsTheFailoverAndIsKept(t *testing.T) {
+// TestAJoinedHotspotEndsTheFailover pins the failover's end once the hotspot
+// is joined: nothing more is retried, and leaving the hotspot for known Wi-Fi
+// is the hotspot watch's (supersede.go).
+func TestAJoinedHotspotEndsTheFailover(t *testing.T) {
 	// Arrange: no saved network but the hotspot, which joins.
 	h := lostClosed(t)
 	h.r.on(argSummary, answer{out: summary(false, "")}, answer{out: summary(false, "")}, answer{out: summary(true, hotspot)})
@@ -637,7 +637,7 @@ func TestAnAbandonedHelperThatCouldNotBeStoppedIsRecordedAtError(t *testing.T) {
 		act  func(h *harness, ctx context.Context)
 	}{
 		{name: "a hotspot join", verb: "hotspot", act: func(h *harness, ctx context.Context) {
-			h.c.joinHotspot(ctx, reading{device: "en0"})
+			h.c.joinHotspot(ctx, reading{device: "en0"}, "")
 		}},
 		{name: "a scan", verb: "scan", act: func(h *harness, ctx context.Context) {
 			_, _ = h.c.scanWifi(ctx)
@@ -983,5 +983,29 @@ func TestEveryJoinDiagnosticReadIsABoundedCall(t *testing.T) {
 				t.Fatalf("cut read = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAnAttemptStartsCancellableByTheQuietStateAndEndsClean(t *testing.T) {
+	// Arrange.
+	h := lostClosed(t)
+
+	// Act: start, then leave the quiet state.
+	h.c.mu.Lock()
+	attempt := h.c.startAttemptLocked(context.Background(), 4, watchWants, "watch")
+	h.c.abandonFailoverLocked()
+	h.c.mu.Unlock()
+
+	// Assert: leaving the quiet state cancelled it.
+	if attempt.ctx.Err() == nil || attempt.number != 4 || attempt.by != "watch" {
+		t.Fatalf("attempt = %+v (err %v), want number 4 by the watch, cancelled", attempt, attempt.ctx.Err())
+	}
+
+	// Act: end it.
+	h.c.endAttempt(attempt)
+
+	// Assert: nothing is left to cancel.
+	if h.c.failoverCancel != nil {
+		t.Fatal("failoverCancel is still set once the attempt ended")
 	}
 }

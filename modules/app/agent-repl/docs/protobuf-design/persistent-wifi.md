@@ -315,8 +315,9 @@ quiet state, not the switch.
   of sight is tried, and no unknown network ever is
   (`joinVisibleKnown` in `daemon/internal/persistentwifi/failover.go`). The
   hotspot is never left with the lid closed (owner ruling, 2026-11-18, which
-  retired the one-minute dwell that left it for a saved network in sight):
-  macOS's own auto-join takes a saved network once the lid opens.
+  retired the one-minute dwell that left it for a saved network in sight;
+  SUPERSEDED by section 18: macOS never leaves a working network for a known
+  one, so it did not take a saved network once the lid opened either).
 - WHY: on 2026-11-14 an attempt joined every saved network in turn, each
   unbounded and recorded only at DEBUG; it ran three minutes with the lid
   closed, never reached the hotspot, and the owner lost the connection. The
@@ -353,7 +354,7 @@ quiet state, not the switch.
     the hotspot, and not at all otherwise.
   - Supersedes section 11's saved-network walk and the 20s grace.
 
-### 13. The failover joins only the hotspot; saved networks are macOS's (2026-11-26, no wire change)
+### 13. The failover joins only the hotspot; saved networks are macOS's (2026-11-26, no wire change; a known network in sight for over 30s SUPERSEDED by section 18)
 
 - WHAT: with the lid closed and the mode on, a Wi-Fi interface joined to
   nothing is answered by joining the configured hotspot, and nothing else.
@@ -597,3 +598,74 @@ quiet state, not the switch.
     the join's window (`log show`, the last 60).
   - A hotspot that connects and gives no address is a failed join, retried on
     the failover's schedule.
+
+### 18. Known Wi-Fi supersedes the hotspot (2026-12-02, no wire change)
+
+- WHAT (owner ruling, 2026-12-02): with the lid closed and the mode on, a
+  known network (one in `networksetup -listpreferredwirelessnetworks`, other
+  than the hotspot) wins over the phone hotspot
+  (`daemon/internal/persistentwifi/supersede.go`).
+  - An attempt of the failover never joins the hotspot while a known network
+    is in sight (`chooseOnLoss`): it leaves the network to macOS's auto-join,
+    and joins it itself once it has been in sight for more than 30s.
+  - While the Mac is on the hotspot, the hotspot watch scans every 10s and
+    joins a known network once it has been in sight for more than 30s
+    without a break (`watchStep`). A scan that does not see it, or one that
+    could not be read, restarts its wait. The watch scans once when the Mac
+    is joined, to learn whether the network is the hotspot, and not again
+    until the network changes while it is not.
+  - Every join names the network the daemon read the interface on when it
+    chose the join (`--from`), and the helper associates only while the
+    interface is still on it or on none (`wifi-helper/hotspot.swift`'s
+    `joinGuard`): the hotspot join checks right after the phone's wake and
+    right before its associate, the known join before its scan and right
+    before its associate. A refusal is the stage `on_other_network`, never a
+    failure.
+  - The known join is the helper's `join` verb: CoreWLAN's
+    `associate(to:password:)` handed no password, so airportd joins with the
+    credentials macOS holds. Its bound is 42s, three times the 14.1s of its
+    two steps measured apart: the helper's scan for one network 4.2s
+    (2026-11-26) and airportd's join of a saved network with its stored
+    credentials 0.57s to 9.9s over five auto-joins (2026-12-02). The wait for
+    the address is the hotspot's, 6s (`addressBound`; known networks bound in
+    0.99s to 2.15s over ten joins, 2026-12-02).
+- WHY: on 2026-12-02 the Mac stayed on the hotspot with 282 Burger Guest
+  saved, set to auto-join and in range: macOS never leaves a working network
+  for a known one, lid open or closed, so section 12's "the hotspot stays"
+  left the Mac on the phone indefinitely. Its reason, an idle hotspot that
+  stops broadcasting and cannot be rejoined unattended, no longer holds,
+  because the failover wakes the phone through sharingd (section 14). And a
+  known network macOS joined during the hotspot join's 2-8s of wake and scan
+  was dropped by the hotspot's associate, whose only check was whether the
+  hotspot itself was already joined.
+- WHICH GUARANTEE IS STRUCTURAL:
+  - IMPOSSIBLE: the hotspot is joined while the attempt's own scan saw a
+    known network in sight; the hotspot's associate drops a network macOS
+    joined before the helper's last check.
+  - Only UNLIKELY: macOS finishing a join in the microseconds between the
+    helper's last check and CoreWLAN's associate, or a known network coming
+    into sight after the survey. Both land the Mac on the hotspot, and the
+    watch leaves it for the known network 30s later, so every interleaving
+    ends on the known network.
+  - On Linux the guard is a read before `nmcli device wifi connect`
+    (`linuxHost.onlyFrom`): only UNLIKELY across the whole call.
+  - The guard reads the interface's network through CoreWLAN, which names it
+    only to a helper allowed Location Services; without the permission the
+    scans fail too, which is recorded at ERROR once.
+- NO PING-PONG: a known join that does not take (the helper fails, or no
+  address comes within 6s) bars that network. A barred network is never
+  chosen, by the watch or as a reason to keep off the hotspot, until a scan
+  finds it out of sight (recorded) or the quiet state ends. The failover's
+  loss handling then takes the Mac to the hotspot even with the barred
+  network in sight, and the Mac stays there.
+- Consequences:
+  - Every decision is recorded through the controller's logger: each
+    attempt's choice (`join_hotspot`, `wait_for_known`, `join_known`) with
+    every known network in sight, its time in sight and signal, the barred
+    ones and why; each watch decision (INFO on a change, DEBUG while it
+    repeats); each known join's one record (`joinStepRecord`, as the
+    hotspot's, with `scan_ms` and `join_ms`); a bar, and its lift.
+  - With the lid open, or the mode off, neither the failover nor the watch
+    runs, and every sighting and bar is forgotten.
+  - The Run loop keeps its one timer: the sooner of the failover's retry and
+    the watch's next scan (`nextStepIn`).
