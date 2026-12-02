@@ -451,3 +451,19 @@ func TestThePushedSourceIsRecorded(t *testing.T) {
 		t.Errorf("last effort record = %v, want high:vendor_push", last)
 	}
 }
+
+func TestTheEffortSelectorStaysDrawnAtAColdGate(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.ready(t)
+	h.r.SetEffortSettings(testWS, settingsDefault(effortMedium))
+	h.r.SetModelCatalog(testWS, []*conversationv1.ModelOption{effortCatalogOption("claude-opus-5", effortLow, effortMedium)})
+
+	// Act.
+	h.r.SetColdGate(testWS, ColdGate{Standing: true, ContextTokens: 100_000})
+
+	// Assert: the remembered level is drawn rather than a dash.
+	if got := supportedSelector(t, h.view(t)).GetCurrent().GetLevel(); got != effortMedium {
+		t.Errorf("current = %v, want the remembered medium at the cold gate", got)
+	}
+}

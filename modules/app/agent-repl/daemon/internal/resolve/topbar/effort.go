@@ -134,9 +134,6 @@ func effortCurrent(s *wsState) (conversationv1.AgentEffortLevel, string) {
 // show: no session, a model whose capabilities were never stated, or a model
 // that takes a level with no level known to be in force.
 func effortSelector(s *wsState) *frontendv1.TopbarEffortSelector {
-	if s.controlsWithheld() {
-		return nil
-	}
 	option := selectedOption(s)
 	if option.GetCapabilities().GetEffortUnsupported() != nil {
 		return &frontendv1.TopbarEffortSelector{
@@ -177,9 +174,6 @@ func effortDisplayName(level conversationv1.AgentEffortLevel) string {
 // effortStanding is what the selector states and why, for the edge record: a
 // change in it is what a reader asking "why does the selector show this" needs.
 func effortStanding(s *wsState) string {
-	if s.controlsWithheld() {
-		return "cold_gate"
-	}
 	option := selectedOption(s)
 	switch {
 	case option.GetCapabilities().GetEffortUnsupported() != nil:

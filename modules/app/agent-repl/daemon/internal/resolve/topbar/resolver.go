@@ -419,10 +419,11 @@ func (r *resolver) sessionLine(s *wsState) string {
 // is a daemon defect refused here rather than served as a selector with no
 // default row: every login has a default (the reader's, else the built-in).
 func (r *resolver) modelSelector(s *wsState) (*frontendv1.TopbarModelSelector, error) {
-	// ABSENT AT A COLD GATE, whose answer comes first, and while nothing is
-	// known: a workspace with no shim draws the model it last ran and the
-	// catalog its login last served (selections.go), and a pick starts it.
-	if s.controlsWithheld() || (s.model == "" && len(s.catalog) == 0) {
+	// ABSENT only while nothing is known: a workspace with no shim, a cold
+	// gate included, draws the model it last ran and the catalog its login
+	// last served (selections.go). A pick is refused at the gate
+	// (ModelCatalog), whose answer comes first.
+	if s.model == "" && len(s.catalog) == 0 {
 		return nil, nil
 	}
 	if s.defaultModel == "" {
@@ -456,9 +457,10 @@ func (r *resolver) modelSelector(s *wsState) (*frontendv1.TopbarModelSelector, e
 // — it IS what is running — while staying absent from the options, so the
 // picker never offers a switch the daemon would refuse.
 func (r *resolver) permissionModePicker(s *wsState) *frontendv1.TopbarPermissionModePicker {
-	// ABSENT AT A COLD GATE, for the same reason the model selector is, and
-	// absent until the served set exists at all.
-	if s.controlsWithheld() || s.picker == nil {
+	// ABSENT until the served set exists at all. A cold gate draws the
+	// remembered mode like any other session-less strip, and refuses a pick
+	// (PermissionModes).
+	if s.picker == nil {
 		return nil
 	}
 	out := &frontendv1.TopbarPermissionModePicker{
@@ -1229,7 +1231,7 @@ func (r *resolver) ModelCatalog(ws ids.WorkspaceID) ([]string, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.stateLocked(ws)
-	if len(s.catalog) == 0 {
+	if s.controlsWithheld() || len(s.catalog) == 0 {
 		return nil, false
 	}
 	models := make([]string, 0, len(s.catalog))
@@ -1243,7 +1245,7 @@ func (r *resolver) PermissionModes(ws ids.WorkspaceID) ([]string, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.stateLocked(ws)
-	if s.picker == nil {
+	if s.controlsWithheld() || s.picker == nil {
 		return nil, false
 	}
 	options := s.picker.GetOptions()

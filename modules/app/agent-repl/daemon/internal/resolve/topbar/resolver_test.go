@@ -816,19 +816,41 @@ func TestTheParkedStripKeepsItsTwoControls(t *testing.T) {
 	}
 }
 
-func TestTheColdGatedStripLeavesItsTwoControlsAbsent(t *testing.T) {
-	// Arrange: the gate's answer comes before anything else the workspace does.
+func TestTheColdGatedStripDrawsTheRememberedModelAndMode(t *testing.T) {
+	// Arrange: the controls the workspace last knew are what a cold page load
+	// must still show, not dashes.
 	h := newHarness(t)
 	h.ready(t)
+	wantModel := h.view(t).GetModelSelector().GetSelected().GetModel().GetName()
+	wantMode := h.view(t).GetPermissionModePicker().GetCurrent().GetMode()
 
 	// Act
 	h.r.SetColdGate(testWS, ColdGate{Standing: true, ContextTokens: 100_000})
 
 	// Assert
 	view := h.view(t)
-	if view.GetModelSelector() != nil || view.GetPermissionModePicker() != nil {
-		t.Fatalf("model selector %v, permission picker %v: want both absent at the cold gate",
-			view.GetModelSelector(), view.GetPermissionModePicker())
+	if got := view.GetModelSelector().GetSelected().GetModel().GetName(); got == "" || got != wantModel {
+		t.Errorf("model = %q, want the remembered %q at the cold gate", got, wantModel)
+	}
+	if got := view.GetPermissionModePicker().GetCurrent().GetMode(); got == "" || got != wantMode {
+		t.Errorf("mode = %q, want the remembered %q at the cold gate", got, wantMode)
+	}
+}
+
+func TestAPickIsNotServedAtAColdGate(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.ready(t)
+
+	// Act
+	h.r.SetColdGate(testWS, ColdGate{Standing: true, ContextTokens: 100_000})
+
+	// Assert: the gate's answer comes before a pick can start the shim.
+	if models, ok := h.r.ModelCatalog(testWS); ok {
+		t.Errorf("ModelCatalog = %v, true; want none served at the cold gate", models)
+	}
+	if modes, ok := h.r.PermissionModes(testWS); ok {
+		t.Errorf("PermissionModes = %v, true; want none served at the cold gate", modes)
 	}
 }
 
