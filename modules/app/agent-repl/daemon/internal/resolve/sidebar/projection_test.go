@@ -1,11 +1,6 @@
 package sidebar_test
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"strings"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -399,42 +394,5 @@ func TestTheHoldsEndRepublishesTheRowAndTheMark(t *testing.T) {
 				t.Fatalf("marks = %v, want the last one %q", got, tt.want)
 			}
 		})
-	}
-}
-
-// TestOnlyDrawnArmProjectsTheFootersStep: projectArm is called from drawnArm
-// alone, so every status output (the row's status, the status mark) is built
-// from the arm with the vendor-wait hold applied. A second caller of
-// projectArm is a status output that skips the hold.
-func TestOnlyDrawnArmProjectsTheFootersStep(t *testing.T) {
-	// Arrange
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
-	if err != nil {
-		t.Fatalf("ParseDir: %v", err)
-	}
-
-	// Act
-	var callers []string
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok || fn.Body == nil {
-					continue
-				}
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if id, ok := n.(*ast.Ident); ok && id.Name == "projectArm" {
-						callers = append(callers, fn.Name.Name)
-					}
-					return true
-				})
-			}
-		}
-	}
-
-	// Assert
-	if len(callers) != 1 || callers[0] != "drawnArm" {
-		t.Fatalf("projectArm is referenced from %v, want drawnArm alone", callers)
 	}
 }

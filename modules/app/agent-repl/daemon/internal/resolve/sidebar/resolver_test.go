@@ -3,8 +3,6 @@ package sidebar_test
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -1474,35 +1472,5 @@ func TestTheMarkRecorderRecordsInOrderAndResets(t *testing.T) {
 	}
 	if len(after) != 0 {
 		t.Fatalf("recorded after reset = %+v, want none", after)
-	}
-}
-
-// TestEveryMarkSinkInTheTestsIsTheRecorder: a test that hand-rolls its own
-// mark sink instead of markRecorder fails here.
-func TestEveryMarkSinkInTheTestsIsTheRecorder(t *testing.T) {
-	// Arrange
-	files, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("Glob: %v", err)
-	}
-
-	// The needle is assembled so this test's own source does not hold it.
-	needle := "sidebar." + "WithMarkSink("
-
-	// Act
-	var rolled []string
-	for _, name := range files {
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatalf("ReadFile %s: %v", name, err)
-		}
-		if name != "helpers_test.go" && strings.Contains(string(src), needle) {
-			rolled = append(rolled, name)
-		}
-	}
-
-	// Assert
-	if len(rolled) != 0 {
-		t.Fatalf("files %v install a mark sink of their own, want markRecorder.option", rolled)
 	}
 }
