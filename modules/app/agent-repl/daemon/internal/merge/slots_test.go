@@ -334,7 +334,7 @@ func TestTheGateFailsHardForARunNotHoldingTheTestingSlot(t *testing.T) {
 	// Act
 	panicked := func() (recovered any) {
 		defer func() { recovered = recover() }()
-		_, _ = r.gate(context.Background(), round, "tip", "head")
+		_, _ = r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
 		return nil
 	}()
 

@@ -358,7 +358,7 @@ func TestAGateWhosePathsReadIsCutByTheRunsEndRunsNothing(t *testing.T) {
 	h.o.mu.Unlock()
 
 	// Act.
-	_, err := r.gate(ctx, round, "tip", "head")
+	_, err := r.gatePhases(ctx, round, "tip", "head", noCheckpoint)
 
 	// Assert.
 	if !errors.Is(err, context.Canceled) {
@@ -958,7 +958,7 @@ func TestAGateWhoseWorkspaceNameCannotBeReadRunsNothing(t *testing.T) {
 	h.db.mu.Unlock()
 
 	// Act.
-	_, err := r.gate(context.Background(), round, "tip", "head")
+	_, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
 
 	// Assert.
 	if !errors.Is(err, wsm.ErrNotFound) {
@@ -1004,5 +1004,186 @@ func TestAGateProfilesOnlyWhenItsMergeAsked(t *testing.T) {
 				t.Fatalf("%d records of the profiled gate, want one exactly when asked", got)
 			}
 		})
+	}
+}
+
+// noCheckpoint is the checkpoint of a gate's later tests rounds, for a test
+// that does not read the merge's record.
+func noCheckpoint() error { return nil }
+
+// shimChange is a change selecting rule suites (repo-scans, shellcheck) and
+// others (the shim's).
+var shimChange = []string{"modules/app/agent-repl/agent-shim/claude/shim/src/x.ts"}
+
+// phasedGateRun answers a run heading its queue, whose roster names the rule
+// suites repo-scans and shellcheck, and whose branch changes PATHS.
+func phasedGateRun(t *testing.T, h *harness, paths []string) *run {
+	t.Helper()
+	r := failingTestsRun(t, h)
+	r.target = deployTarget{cfg: localMergeConfig()}
+	h.mu.Lock()
+	h.ruleSuites = []string{"repo-scans", "shellcheck"}
+	h.mu.Unlock()
+	h.git.changed = paths
+	h.o.mu.Lock()
+	h.o.takeHeadLocked(r)
+	h.o.mu.Unlock()
+	return r
+}
+
+// suitesOf answers the --suites value of each runner invocation.
+func (h *harness) suitesOf() []string {
+	h.runner.mu.Lock()
+	defer h.runner.mu.Unlock()
+	var out []string
+	for _, argv := range h.runner.argv {
+		if i := slices.Index(argv, "--suites"); i >= 0 && i+1 < len(argv) {
+			out = append(out, argv[i+1])
+		} else {
+			out = append(out, "")
+		}
+	}
+	return out
+}
+
+func TestRulesFirstSplitsTheRuleSuitesIntoTheirOwnPhase(t *testing.T) {
+	rules := []string{"repo-scans", "shellcheck"}
+	tests := []struct {
+		name   string
+		suites []string
+		want   [][]string
+	}{
+		{name: "rule suites and others", suites: []string{"daemon", "repo-scans", "shim", "shellcheck"},
+			want: [][]string{{"repo-scans", "shellcheck"}, {"daemon", "shim"}}},
+		{name: "only rule suites", suites: []string{"repo-scans", "shellcheck"}, want: [][]string{{"repo-scans", "shellcheck"}}},
+		{name: "no rule suite", suites: []string{"daemon", "shim"}, want: [][]string{{"daemon", "shim"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			selection := SuiteSelection{Suites: tt.suites, Reason: "paths select them"}
+
+			// Act
+			phases := rulesFirst(selection, rules)
+
+			// Assert
+			var got [][]string
+			for _, phase := range phases {
+				got = append(got, phase.Suites)
+				if phase.Full {
+					t.Fatalf("phase %v is full, want its suites named", phase.Suites)
+				}
+			}
+			if !slices.EqualFunc(got, tt.want, slices.Equal) {
+				t.Fatalf("phases = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRulesFirstNamesTheSuitesOfAFullSelectionInEachPhase(t *testing.T) {
+	// Arrange
+	selection := FullSelection("every suite runs")
+
+	// Act
+	phases := rulesFirst(selection, []string{"repo-scans"})
+
+	// Assert
+	if len(phases) != 2 || !slices.Equal(phases[0].Suites, []string{"repo-scans"}) || phases[1].Full || slices.Contains(phases[1].Suites, "repo-scans") {
+		t.Fatalf("phases = %+v, want repo-scans alone first, then every other suite named", phases)
+	}
+}
+
+func TestAGateRunsItsRuleSuitesFirstThenTheRestInANewRound(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	h.gatePasses("repo-scans", "shellcheck")
+	h.gatePasses("shim")
+	first := r.openTab(context.Background(), TabTests)
+	checkpoints := 0
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), first, "tip", "head", func() error { checkpoints++; return nil })
+
+	// Assert
+	if err != nil || !verdict.result.Passed {
+		t.Fatalf("gate = %+v, %v; want a pass", verdict, err)
+	}
+	if got := h.suitesOf(); len(got) != 2 || got[0] != "repo-scans,shellcheck" || strings.Contains(got[1], "repo-scans") || strings.Contains(got[1], "shellcheck") || !strings.Contains(got[1], "shim") {
+		t.Fatalf("runs = %v, want the rule suites alone, then the rest", got)
+	}
+	if checkpoints != 1 || verdict.round == first.n {
+		t.Fatalf("checkpoints = %d, verdict round = %d (first %d); want the rest recorded in a round of its own", checkpoints, verdict.round, first.n)
+	}
+}
+
+func TestAGateWhoseRuleSuitesFailRunsNoOtherSuite(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	h.gateFails("repo-scans")
+	round := r.openTab(context.Background(), TabTests)
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert
+	if err != nil || verdict.result.Passed || verdict.broken != "" || verdict.round != round.n {
+		t.Fatalf("gate = %+v, %v; want the rule suites' failure in the first round", verdict, err)
+	}
+	if got := h.suitesOf(); len(got) != 1 || got[0] != "repo-scans,shellcheck" {
+		t.Fatalf("runs = %v, want the rule suites alone", got)
+	}
+	rec := gateRecord(t, h, "the merge's rule suites did not pass")
+	if rec["rule_suites"] != "repo-scans,shellcheck" || !strings.Contains(fmt.Sprint(rec["not_run"]), "shim") {
+		t.Fatalf("record = %v, want the rule suites and the suites not run", rec)
+	}
+}
+
+func TestAGateSelectingOnlyRuleSuitesRunsThemOnce(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r := phasedGateRun(t, h, []string{"modules/app/agent-repl/daemon/reposcans/scan_test.go"})
+	h.gatePasses("repo-scans")
+	round := r.openTab(context.Background(), TabTests)
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert
+	if err != nil || !verdict.result.Passed {
+		t.Fatalf("gate = %+v, %v; want a pass", verdict, err)
+	}
+	if got := h.suitesOf(); len(got) != 1 || got[0] != "repo-scans" {
+		t.Fatalf("runs = %v, want one run holding the selection", got)
+	}
+}
+
+func TestAnAgentsMergeRequestStartsNoTestRun(t *testing.T) {
+	// Arrange: the roster names rule suites, which the queued merge's gate
+	// runs; asking for the merge runs nothing.
+	h := newHarness(t)
+	h.mu.Lock()
+	h.config = localMergeConfig()
+	h.config.GetPreDeploy().GetLocalMerge().VersionTag = nil
+	h.ruleSuites = []string{"repo-scans", "shellcheck"}
+	h.mu.Unlock()
+
+	// Act
+	err := h.o.Enqueue(context.Background(), Request{Workspace: theWorkspace, Source: ownBranch, By: RequestedByAgent, Asker: theWorkspace})
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	h.tests.mu.Lock()
+	starts := len(h.tests.starts)
+	h.tests.mu.Unlock()
+	if starts != 0 {
+		t.Fatalf("test service runs = %d, want none before the merge is queued", starts)
+	}
+	if state, ok := h.entryState(); !ok || state != wsm.MergeRequested {
+		t.Fatalf("queue entry = %v, %v; want the merge recorded at once", state, ok)
 	}
 }

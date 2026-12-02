@@ -118,11 +118,6 @@ func (o *orchestrator) Enqueue(ctx context.Context, req Request) error {
 		logRefusal(log, op, logsite.Msg("refused a deploy request for its version increment"), fields, err)
 		return err
 	}
-	// AN AGENT'S FINISH RUNS ITS RULE SUITES FIRST (rulecheck.go), once every
-	// cheaper refusal has been asked, and before anything is recorded.
-	if err := o.checkRules(ctx, record, req, source, deploy, fields); err != nil {
-		return err
-	}
 	if source.Branch != "" {
 		fields["branch"] = source.Branch
 	}

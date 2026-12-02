@@ -748,8 +748,9 @@ type Deps struct {
 	// run names itself by in the RAM disk seat it holds.
 	TestCommand func(tree, script, workspace string) []string
 	// RuleSuites answers the repository's rule suites, by roster name
-	// (roster.RuleSuites): what an agent's merge runs on its branch before it
-	// is admitted (rulecheck.go). None means no rule check runs.
+	// (roster.RuleSuites): what the gate runs first, in a tests round of
+	// their own, before the rest of its selection (gatePhases). None means the
+	// gate runs its selection in one round.
 	RuleSuites func() []string
 	// TestMetricsRoot is the metrics root every gate's test runner pushes its
 	// tests' times under (gateArgv); empty when the daemon records no metrics.

@@ -95,10 +95,9 @@ type Suite struct {
 	Harness bool
 	// Rules marks a suite of repository-wide rule checks: tests that read the
 	// module's sources and hold them to a structural rule (gofmt, one home per
-	// pattern, the byte-compiler, shellcheck). A branch runs every rule suite,
-	// in the workspace that made it, before its merge is admitted to the queue
-	// (`workspace async-merge`, `workspace finished`), since no workspace's own
-	// targeted run ever names them.
+	// pattern, the byte-compiler, shellcheck). A merge's gate runs the rule
+	// suites it selects first, in a tests round of their own, and the rest only
+	// once they pass, since no workspace's own targeted run ever names them.
 	Rules bool
 	// IntegrationTags, with IntegrationPackages, adds a GoModule suite's
 	// build-tagged integration package to the suite: its tests compile only
@@ -1046,7 +1045,7 @@ var ertInputs = []string{
 }
 
 // RuleSuites is the names of the rule suites (Suite.Rules), in roster
-// order: what a branch runs before its merge is admitted to the queue.
+// order: what a merge's gate runs first, before the rest of its suites.
 func RuleSuites() []string {
 	var out []string
 	for _, s := range Suites {
