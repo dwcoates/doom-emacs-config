@@ -298,13 +298,10 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "explains why the user's switch request went nowhere")
     ("input.el" agent-repl--input-resent
      "rollback: done, the prompt was sent again"
-     "tells the user the rollback they confirmed is done and their words were sent in the prompt's place")
+     "tells the user the rollback they asked for is done and their words were sent in the prompt's place")
     ("input.el" agent-repl--input-refilled
-     "%s"
-     "tells the user the rollback they confirmed is done, with the files it restored")
-    ("input.el" agent-repl--input-rollback
-     "rollback: cancelled"
-     "confirms the user declined the rollback confirmation, so nothing was rolled back")
+     "rollback: done"
+     "tells the user the rollback they asked for is done")
     ("input.el" agent-repl-input-selection-escape
      "%s"
      "warns, in the minibuffer, that a second consecutive command-mode escape clears the feed selection")

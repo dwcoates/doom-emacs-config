@@ -715,27 +715,19 @@ Every card in the feed has a question-mark icon: responses, tool cards, merge bu
   - When something has answered it, a selection list opens instead, in your completion framework.
     - It holds every prompt a rollback can reach, newest at the top.
     - Each line shows how long ago the prompt was sent and how full the context was just before it.
-    - Picking one rolls back to just before it, after the usual confirmation, keeping files.
+    - Picking one rolls back to just before it at once, keeping files.
   - With no prompt to roll back, it says there is nothing to interrupt.
   - While your workspace's sync merge is queued, it asks about the merge instead (see the merge bubble section).
-- **Every rollback asks for confirmation in the minibuffer.**
-  - It names the prompt and says whether files are restored.
-  - It names the other key, so you can switch.
-  - Side effects are listed in red:
-    - a running turn is interrupted;
-    - queued prompts sent after that prompt are dropped;
-    - with `C-c M-RET`, background agents and shells that those prompts started are stopped. Monitors started then are stopped too.
+- **A rollback never asks for confirmation.**
+  - It acts at once and keeps files: only the conversation is rolled back.
+  - A running turn is interrupted and queued prompts sent after that prompt are dropped.
 - **After a rollback:**
   - the dropped prompts and everything after them are gone from the feed, for good;
   - the input window's previous contents are saved to its history;
   - the input window holds the rolled-back prompt's text and images, in their places, ready to edit and send again.
-- **Limits of `C-c M-RET` (file restore):**
-  - Only changes made by the agent's own file-editing tools are restored. Changes made by shell commands (`sed -i`, a build, `git checkout`) are not.
-  - Git commits are not undone, so files and history can disagree after a restore.
-  - Only prompts sent while file checkpointing was on can restore files. It is on for every session from this version on.
 - **Refusals:**
   - The first prompt of a conversation cannot be rolled back. `/clear` starts over.
-  - If anything changed between planning the rollback and confirming it (a prompt was sent or queued, a turn started or ended), the rollback is refused and nothing happens. Press the key again.
+  - If anything changed between planning the rollback and performing it (a prompt was sent or queued, a turn started or ended), the rollback is refused and nothing happens. Press the key again.
   - If the vendor refuses to cut the conversation, nothing is rolled back and its reason is shown.
 
 ## The selected workspace across a restart

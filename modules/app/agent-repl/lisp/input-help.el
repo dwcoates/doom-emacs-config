@@ -75,11 +75,9 @@
                 (agent-repl-input-selection-return
                  "On a selected prompt, roll back to it: an empty composer gets the prompt back to edit, words in the composer resend it edited. On a selected response, reply quoting it.")
                 (agent-repl-rollback-keep-files "Roll back to before the selected prompt, keeping files.")
-                (agent-repl-rollback-restore-files "Roll back to before the selected prompt, restoring files.")
                 (agent-repl-input-selection-escape "Clear the feed selection."))
      :features ("With no prompt selected, a rollback cancels the latest prompt."
-                "A rollback asks before it acts."
-                "Restoring files restores only the files the agent's edit tools changed."))
+                "A rollback acts at once, with no question, and keeps files."))
     (:id history
      :group "Composer"
      :title "Prompt history"

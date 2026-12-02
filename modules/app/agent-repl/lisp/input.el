@@ -1245,12 +1245,10 @@ to the oldest."
 ;;
 ;; ROLLING THE CONVERSATION BACK to just before a prompt: the selected one,
 ;; or the latest (which cancels it).  The DAEMON plans it (PlanRollback):
-;; Emacs shows the plan as a y/n question in the minibuffer (its files
-;; sentence, then its side effects in red), and on a yes hands the plan's
-;; opaque token back (RollBack).  On
-;; success the composer's contents go to its history and the composer holds
-;; the rolled-back prompt again.  `C-c C-RET' keeps the files, `C-c M-RET'
-;; restores the ones the agent's edit tools changed.
+;; Emacs hands the plan's opaque token straight back (RollBack) with no
+;; question asked.  On success the composer's contents go to its history
+;; and the composer holds the rolled-back prompt again.  Files are always
+;; kept: a rollback only rolls the conversation back.
 
 (defconst agent-repl--input-rollback-refusals
   '((:unknown-workspace . "the daemon does not know this workspace")
@@ -1276,47 +1274,6 @@ A vendor refusal carries the vendor's own words, which are appended."
     (if (and vendor (not (string-empty-p vendor)))
         (format "rollback: %s: %s" said vendor)
       (format "rollback: %s" said))))
-
-(defun agent-repl--input-rollback-side-effects (plan)
-  "Return PLAN's side effects as sentences.
-They come in the order the confirmation lists them."
-  (let* ((files (plist-get plan :files))
-         (cancel (and (eq (plist-get files :arm) :restored)
-                      (plist-get (plist-get files :value) :cancel-detached)))
-         (queued (plist-get plan :drop-queued)))
-    (delq nil
-          (list (when (plist-get plan :interrupt)
-                  "The running turn will be interrupted.")
-                (when queued
-                  (format "%s will be dropped."
-                          (agent-repl-count-noun
-                           (plist-get queued :prompts) "queued prompt" "queued prompts")))
-                (when cancel
-                  (format "%s started since then will be stopped."
-                          (agent-repl-count-noun
-                           (plist-get cancel :items)
-                           "background agent or shell" "background agents and shells")))))))
-
-(defun agent-repl--input-rollback-extras (plan resend)
-  "Return PLAN's side effects and RESEND's note, each led by a space.
-The side effects wear the `error' face.  RESEND, when the composer's
-words are sent in the prompt's place, is named after them.  The string
-is empty when the rollback destroys nothing more."
-  (mapconcat (lambda (sentence) (concat " " sentence))
-             (append (mapcar (lambda (sentence) (propertize sentence 'face 'error))
-                             (agent-repl--input-rollback-side-effects plan))
-                     (when resend (list "The composer's words are sent in its place.")))
-             ""))
-
-(defun agent-repl--input-rollback-confirmation (plan &optional resend)
-  "Return the y/n question for PLAN: its files sentence, then \"Roll back?\".
-`agent-repl--input-rollback-extras' (PLAN's side effects and RESEND's
-note) sits between the two."
-  (concat (if (eq (plist-get (plist-get plan :files) :arm) :restored)
-              "Files the agent's edit tools changed are restored; shell changes and git commits are not (C-c C-RET leaves files alone)."
-            "Files are not restored (C-c M-RET restores them).")
-          (agent-repl--input-rollback-extras plan resend)
-          " Roll back? "))
 
 (defun agent-repl--input-rollback-refused (ws verb cause)
   "Log and flash WS's VERB (`plan', `roll-back' or `list') refusal CAUSE.
@@ -1376,7 +1333,6 @@ logged at WARN and flashed, never silently lost."
          (filled (agent-repl--input-said-parts said))
          (parts (plist-get filled :parts))
          (dropped (plist-get filled :dropped))
-         (restored (plist-get success :files-restored))
          (buf (agent-repl--input-buffer ws)))
     (if (null buf)
         (agent-repl--warn ws "elisp.input.rollback-no-composer ws={ws}" :ws ws)
@@ -1389,14 +1345,9 @@ logged at WARN and flashed, never silently lost."
        ws (format "rollback: %s could not be attached and %s dropped"
                   (agent-repl-count-noun dropped "image" "images")
                   (if (= dropped 1) "was" "were"))))
-    (agent-repl--info ws "elisp.input.rollback-done ws={ws} images={images} dropped={dropped} files-restored={files_restored}"
-                      :ws ws :images (length (agent-repl--input-parts-images parts)) :dropped dropped
-                      :files_restored (prin1-to-string (and restored (plist-get restored :files))))
-    (message "%s" (if restored
-                      (format "rollback: done, %s restored"
-                              (agent-repl-count-noun
-                               (plist-get restored :files) "file" "files"))
-                    "rollback: done"))))
+    (agent-repl--info ws "elisp.input.rollback-done ws={ws} images={images} dropped={dropped}"
+                      :ws ws :images (length (agent-repl--input-parts-images parts)) :dropped dropped)
+    (message "rollback: done")))
 
 (defun agent-repl--input-rollback-perform (ws conn ref token &optional resend)
   "Send RollBack for WS on CONN with the plan TOKEN, echoed verbatim.
@@ -1434,14 +1385,13 @@ The one guard every rollback rpc sends behind (`agent-repl--input-endpoints')."
   (agent-repl--input-endpoints ws "rollback" "rollback" "context" context))
 
 (defun agent-repl--input-rollback (ws files &optional prompt resend)
-  "Plan a rollback of WS's conversation, confirm it, and perform it.
-FILES is `:keep-files' or `:restore-files'.  PROMPT, a FeedId plist as
+  "Plan a rollback of WS's conversation and perform it at once.
+FILES is `:keep-files'.  PROMPT, a FeedId plist as
 ListRollbackPrompts served it, names the prompt to roll back to; nil
 plans the selected prompt, else the latest.  RESEND, as
 `agent-repl--input-resend' builds it, is sent in the rolled-back prompt's
 place in the same call; nil only rolls back.  The plan is asked for
-synchronously, so the confirmation is read in the command loop of the key
-that asked for it."
+synchronously and its token handed straight back: nothing is asked."
   (when-let* ((endpoints (agent-repl--input-rollback-endpoints
                           ws (list :files files :prompt prompt))))
     (let ((ref (car endpoints))
@@ -1466,13 +1416,9 @@ that asked for it."
                   (agent-repl--input-flash ws "rollback: no prompt to roll back to"))
                  (:plan
                   (let ((plan (plist-get outcome :value)))
-                    (if (y-or-n-p (agent-repl--input-rollback-confirmation plan resend))
-                        (progn
-                          (agent-repl--info ws "elisp.input.rollback-confirmed ws={ws} resend={resend}"
-                                            :ws ws :resend (prin1-to-string (and resend (plist-get (plist-get resend :edit) :arm))))
-                          (agent-repl--input-rollback-perform ws conn ref (plist-get plan :token) resend))
-                      (agent-repl--info ws "elisp.input.rollback-declined ws={ws}" :ws ws)
-                      (message "rollback: cancelled"))))
+                    (agent-repl--info ws "elisp.input.rollback-performing ws={ws} resend={resend}"
+                                      :ws ws :resend (prin1-to-string (and resend (plist-get (plist-get resend :edit) :arm))))
+                    (agent-repl--input-rollback-perform ws conn ref (plist-get plan :token) resend)))
                  (other
                   (agent-repl--error ws "elisp.input.rollback-unknown-outcome ws={ws} outcome={outcome}"
                                      :ws ws :outcome (prin1-to-string other))))))
@@ -1490,7 +1436,7 @@ that asked for it."
 ;; dropped, and the daemon minted the plan's token itself, refusing it as
 ;; stale if a bubble lands first.  With a response bubble or a card after
 ;; it, the reader picks which prompt to roll back to from a completion list,
-;; newest first, and that rollback is confirmed as any other.
+;; newest first, and the pick is rolled back to at once.
 
 (defun agent-repl--input-rollback-offer (ws offer)
   "Act on the stop key's rollback OFFER for WS, `(:arm ARM :value V)'.
@@ -1630,7 +1576,7 @@ the list (`agent-repl--input-rollback-ivy-format')."
   "List the prompts a rollback of WS can reach, read one, and roll back to it.
 The list is asked for synchronously, so the pick is read in the command
 loop of the key that asked for it; the rollback is then planned by naming
-the pick and confirmed as any other."
+the pick and performed at once."
   (when-let* ((endpoints (agent-repl--input-rollback-endpoints ws (list :offer :choose))))
     (let ((response
            (condition-case err
@@ -1656,16 +1602,10 @@ the pick and confirmed as any other."
 
 (defun agent-repl-rollback-keep-files ()
   "Roll the conversation back to before the selected prompt, keeping files.
-With no prompt selected, cancel the latest prompt.  Asks first."
+With no prompt selected, cancel the latest prompt.  Asks nothing."
   (interactive)
   (agent-repl--input-rollback (agent-repl--ws-current-name) :keep-files))
 
-(defun agent-repl-rollback-restore-files ()
-  "Roll the conversation back to before the selected prompt, restoring files.
-Only files the agent's edit tools changed are restored.  With no prompt
-selected, cancel the latest prompt.  Asks first."
-  (interactive)
-  (agent-repl--input-rollback (agent-repl--ws-current-name) :restore-files))
 
 ;; FEED TEXT ZOOM (`C-+' or `C-=' / `C--').  The daemon owns and persists a single
 ;; global feed text scale; Emacs only sends a DIRECTION per keypress and the
@@ -3214,7 +3154,6 @@ On a response tree entry line that opens or advances the entry
 ;; evil state map, so it is live in both states, and the binding is
 ;; observable under `emacs -Q'.  `RET' and `C-c C-k' keep their meanings.
 (define-key agent-repl-input-mode-map (kbd "C-c C-<return>") #'agent-repl-rollback-keep-files)
-(define-key agent-repl-input-mode-map (kbd "C-c M-<return>") #'agent-repl-rollback-restore-files)
 
 ;; A load (and a reload) finds the composers already made, each drawn by the
 ;; code it was made under, so each is drawn as this load's code draws it.
