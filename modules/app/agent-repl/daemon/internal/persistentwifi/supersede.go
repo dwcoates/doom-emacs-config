@@ -134,18 +134,6 @@ func (v knownView) fields() dlog.Context {
 	return dlog.Context{"known_in_sight": strings.Join(sighted, "; "), "known_barred": strings.Join(barred, "; ")}
 }
 
-// knownNetworks reads DEVICE's saved networks, bounded by savedNetworksBound,
-// for the choice between known Wi-Fi and the hotspot. It runs off the lock.
-func (c *Controller) knownNetworks(ctx context.Context, device string) ([]string, error) {
-	var names []string
-	err := boundedCall(ctx, c.savedNetworksBound, savedNetworksExpected, "the saved networks", func(bounded context.Context) error {
-		var err error
-		names, err = c.host.SavedNetworks(bounded, device)
-		return err
-	})
-	return names, err
-}
-
 // observeKnownLocked takes one scan of the known networks at NOW: SCAN (nil
 // when it could not be read, SCANERR why) and the SAVED networks (SAVEDERR
 // why not). A known network in sight starts or extends its run; one out of
@@ -304,9 +292,7 @@ func (c *Controller) watchDueLocked(ctx context.Context, rd reading) (failoverAt
 	if c.watch.settled || now.Before(c.watch.next) {
 		return failoverAttempt{}, false
 	}
-	attemptCtx, cancel := context.WithCancel(ctx)
-	c.failoverCancel = cancel
-	return failoverAttempt{ctx: attemptCtx, cancel: cancel, wants: watchWants, by: "watch"}, true
+	return c.startAttemptLocked(ctx, 0, watchWants, "watch"), true
 }
 
 // watchIn answers how long until the hotspot watch's next scan, and whether
@@ -324,17 +310,12 @@ func (c *Controller) watchIn() (time.Duration, bool) {
 // the saved networks, then, when the Mac is on the hotspot, the switch to a
 // known network due.
 func (c *Controller) watchStep(attempt failoverAttempt, rd reading) {
-	defer attempt.cancel()
-	defer func() {
-		c.mu.Lock()
-		c.failoverCancel = nil
-		c.mu.Unlock()
-	}()
+	defer c.endAttempt(attempt)
 	if !c.stillWanted(attempt, "watch_scan") {
 		return
 	}
 	scan, scanErr := c.scanWifi(attempt.ctx)
-	saved, savedErr := c.knownNetworks(attempt.ctx, rd.device)
+	saved, savedErr := c.savedNetworks(attempt.ctx, rd.device)
 	if attempt.ctx.Err() != nil {
 		c.stillWanted(attempt, "watch_scan")
 		return

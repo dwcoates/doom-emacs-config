@@ -245,16 +245,25 @@ const (
 	dhcpLogLineMax = 240
 )
 
-// hotspotSaved answers whether the configured hotspot is one of DEVICE's
-// saved networks, for a join's record: true or false, or "unreadable" with
-// why.
-func (c *Controller) hotspotSaved(ctx context.Context, device string) dlog.Context {
+// savedNetworks is THE ONE read of DEVICE's saved networks
+// (Host.SavedNetworks), bounded by savedNetworksBound: for a join's record
+// (hotspotSaved) and for the choice between known Wi-Fi and the hotspot. It
+// runs off the lock.
+func (c *Controller) savedNetworks(ctx context.Context, device string) ([]string, error) {
 	var names []string
 	err := boundedCall(ctx, c.savedNetworksBound, savedNetworksExpected, "the saved networks", func(bounded context.Context) error {
 		var err error
 		names, err = c.host.SavedNetworks(bounded, device)
 		return err
 	})
+	return names, err
+}
+
+// hotspotSaved answers whether the configured hotspot is one of DEVICE's
+// saved networks, for a join's record: true or false, or "unreadable" with
+// why.
+func (c *Controller) hotspotSaved(ctx context.Context, device string) dlog.Context {
+	names, err := c.savedNetworks(ctx, device)
 	if err != nil {
 		return dlog.Context{"saved": "unreadable", "cause": err.Error()}
 	}

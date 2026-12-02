@@ -123,9 +123,7 @@ func (c *Controller) failoverDueLocked(ctx context.Context, rd reading) (failove
 		return failoverAttempt{}, false
 	}
 	c.failover.attempts++
-	attemptCtx, cancel := context.WithCancel(ctx)
-	c.failoverCancel = cancel
-	attempt := failoverAttempt{ctx: attemptCtx, cancel: cancel, number: c.failover.attempts, wants: failoverWants, by: "failover"}
+	attempt := c.startAttemptLocked(ctx, c.failover.attempts, failoverWants, "failover")
 	c.log.Info(opFailover, "a Wi-Fi failover attempt starts", dlog.Context{
 		"device": rd.device, "attempt": attempt.number, "lost_for": now.Sub(c.failover.lost).String()})
 	return attempt, true
@@ -141,6 +139,26 @@ type failoverAttempt struct {
 	number int
 	wants  func(*persistentwifiv1.PersistentWifiState) bool
 	by     string
+}
+
+// startAttemptLocked is THE ONE start of a failover attempt or hotspot watch
+// scan: its context, a child of CTX that leaving the quiet state cancels
+// (failoverCancel, abandonFailoverLocked), NUMBER, the standing WANTS it
+// acts on, and BY, which runs it. Caller holds mu.
+func (c *Controller) startAttemptLocked(ctx context.Context, number int, wants func(*persistentwifiv1.PersistentWifiState) bool, by string) failoverAttempt {
+	attemptCtx, cancel := context.WithCancel(ctx)
+	c.failoverCancel = cancel
+	return failoverAttempt{ctx: attemptCtx, cancel: cancel, number: number, wants: wants, by: by}
+}
+
+// endAttempt is THE ONE end of what startAttemptLocked started: its context
+// cancelled, and nothing left for the quiet state to cancel. It takes the
+// lock.
+func (c *Controller) endAttempt(attempt failoverAttempt) {
+	attempt.cancel()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.failoverCancel = nil
 }
 
 // failoverStep is how one failover step ended.
@@ -163,12 +181,7 @@ const (
 // join first checks that the quiet state still stands (stillWanted); and
 // leaving the quiet state cancels the attempt, which ends the join in flight.
 func (c *Controller) attemptFailover(attempt failoverAttempt, rd reading) {
-	defer attempt.cancel()
-	defer func() {
-		c.mu.Lock()
-		c.failoverCancel = nil
-		c.mu.Unlock()
-	}()
+	defer c.endAttempt(attempt)
 	survey, step := c.surveyAttempt(attempt, rd)
 	if step == stepAbandoned {
 		return
@@ -254,7 +267,7 @@ func (c *Controller) surveyAttempt(attempt failoverAttempt, rd reading) (attempt
 			c.stillWanted(attempt, "scan")
 			return survey, stepAbandoned
 		}
-		survey.saved, survey.savedErr = c.knownNetworks(ctx, rd.device)
+		survey.saved, survey.savedErr = c.savedNetworks(ctx, rd.device)
 		if ctx.Err() != nil {
 			c.stillWanted(attempt, "saved_networks")
 			return survey, stepAbandoned

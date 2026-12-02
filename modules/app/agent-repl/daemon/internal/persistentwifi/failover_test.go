@@ -985,3 +985,27 @@ func TestEveryJoinDiagnosticReadIsABoundedCall(t *testing.T) {
 		})
 	}
 }
+
+func TestAnAttemptStartsCancellableByTheQuietStateAndEndsClean(t *testing.T) {
+	// Arrange.
+	h := lostClosed(t)
+
+	// Act: start, then leave the quiet state.
+	h.c.mu.Lock()
+	attempt := h.c.startAttemptLocked(context.Background(), 4, watchWants, "watch")
+	h.c.abandonFailoverLocked()
+	h.c.mu.Unlock()
+
+	// Assert: leaving the quiet state cancelled it.
+	if attempt.ctx.Err() == nil || attempt.number != 4 || attempt.by != "watch" {
+		t.Fatalf("attempt = %+v (err %v), want number 4 by the watch, cancelled", attempt, attempt.ctx.Err())
+	}
+
+	// Act: end it.
+	h.c.endAttempt(attempt)
+
+	// Assert: nothing is left to cancel.
+	if h.c.failoverCancel != nil {
+		t.Fatal("failoverCancel is still set once the attempt ended")
+	}
+}

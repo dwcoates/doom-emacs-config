@@ -163,3 +163,42 @@ func TestEveryHelperJoinRecordSharesOneShape(t *testing.T) {
 		t.Fatalf("known record = %+v, want the failure, its time and its steps", known)
 	}
 }
+
+func TestSavedNetworksIsTheOneBoundedReadOfTheSavedList(t *testing.T) {
+	cases := []struct {
+		name      string
+		said      answer
+		hang      bool
+		wantNames []string
+		wantErr   string
+	}{
+		{name: "the saved list is read", said: answer{out: savedList(home, hotspot)}, wantNames: []string{home, hotspot}},
+		{name: "a list networksetup refuses is its error", said: answer{out: "denied", code: 1},
+			wantErr: "/t/networksetup exited 1: denied"},
+		{name: "a read past its bound names the bound and its expected time", hang: true,
+			wantErr: "the saved networks did not answer within 10ms (expected 60ms)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.c.savedNetworksBound = 10 * time.Millisecond
+			if tc.hang {
+				h.r.hangPrefix(argSaved)
+			} else {
+				h.r.on(argSaved, tc.said)
+			}
+
+			// Act.
+			names, err := h.c.savedNetworks(context.Background(), "en0")
+
+			// Assert.
+			if strings.Join(names, ",") != strings.Join(tc.wantNames, ",") {
+				t.Fatalf("savedNetworks = %v, want %v", names, tc.wantNames)
+			}
+			if (tc.wantErr == "") != (err == nil) || (err != nil && !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("savedNetworks error = %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
