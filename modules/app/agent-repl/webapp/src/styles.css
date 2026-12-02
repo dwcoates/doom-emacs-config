@@ -3689,15 +3689,44 @@ html[data-page-unshown] {
 .mp-line.mp-line-composing-cited {
   --line-hl-ink: var(--canonical-orange);
 }
+/* Each box's own left edge is the column its highlight starts at. The
+   pointer's box is declared last, so it wins on a line two boxes cover, as it
+   is drawn over the others. */
+.mp-line.mp-line-composing { --line-hl-left: var(--composer-left); }
+.mp-line.mp-line-revealed { --line-hl-left: var(--reveal-left); }
+.mp-line.mp-line-composing-cited { --line-hl-left: var(--composer-cited-left); }
+.mp-line.mp-line-referenced { --line-hl-left: var(--reference-left); }
+.mp-line.mp-line-hovered { --line-hl-left: var(--hover-left); }
 .mp-line.mp-line-hovered { cursor: pointer; }
-/* Every highlight is the canonical orange as the CONTENT text's color, never a
-   grey background (owner request, 2026-11-30), and never the entry numeral's:
-   the label keeps its own color (owner request, 2026-12-01). */
-.mp-line.mp-line-composing .mp-content,
-.mp-line.mp-line-revealed .mp-content,
-.mp-line.mp-line-hovered .mp-content,
-.mp-line.mp-line-referenced .mp-content,
-.mp-line.mp-line-composing-cited .mp-content { color: var(--line-hl-ink); }
+/* EVERY HIGHLIGHT IS THE CANONICAL ORANGE ON THE TREE'S BRANCHES AND
+   NUMERALS, never on the content text, which keeps its own color (owner
+   request, 2026-12-01), and never a grey background (owner request,
+   2026-11-30). A boxed line's numeral (and a wrap line's rule under it) is
+   inside the box, so it is lit whole. Its rails are one span, which also
+   draws the rails of the nodes above the box, so they are lit only from the
+   box's left edge on: the rails' text is painted by a gradient that keeps
+   their own ink up to that column and turns orange at it. The rails span
+   opens its line, so the line's columns are the gradient's. */
+.mp-line.mp-line-composing .mp-label,
+.mp-line.mp-line-revealed .mp-label,
+.mp-line.mp-line-hovered .mp-label,
+.mp-line.mp-line-referenced .mp-label,
+.mp-line.mp-line-composing-cited .mp-label,
+.mp-line.mp-line-composing .mp-label-pad,
+.mp-line.mp-line-revealed .mp-label-pad,
+.mp-line.mp-line-hovered .mp-label-pad,
+.mp-line.mp-line-referenced .mp-label-pad,
+.mp-line.mp-line-composing-cited .mp-label-pad { color: var(--line-hl-ink); }
+.mp-line.mp-line-composing .mp-connectors,
+.mp-line.mp-line-revealed .mp-connectors,
+.mp-line.mp-line-hovered .mp-connectors,
+.mp-line.mp-line-referenced .mp-connectors,
+.mp-line.mp-line-composing-cited .mp-connectors {
+  background-image: linear-gradient(to right, currentColor var(--line-hl-left), var(--line-hl-ink) var(--line-hl-left));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .mp-ref { color: var(--reference); }
 /* The entry a linked label revealed flashes once, as a coalesced held card does. */
 .mp-entry-flash { animation: mp-entry-flash 1.2s ease-out; }
