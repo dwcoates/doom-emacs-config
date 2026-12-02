@@ -1296,6 +1296,21 @@ keeps the recency order."
                      (cycle-sort-function . identity))
         (complete-with-action action names string predicate)))))
 
+(defvar ivy-last)
+
+(defun agent-repl--switch-forget-highlight (input)
+  "Make ivy's next index pick the first row when INPUT is not empty.
+`ivy--recompute-index' keeps the previously highlighted candidate
+selected whenever it still matches, ahead of the caller's index function,
+so a candidate matching only through hidden text stayed highlighted
+beneath the best-ranked row.  It runs right after the sorter, which calls
+this, and reads the highlighted candidate from the `current' slot of
+`ivy-last'; clearing the slot sends it to its default, row 0.  The slot is
+rewritten from the index when the display updates.  An empty INPUT keeps
+ivy's preselect, and a read with no ivy running has nothing to clear."
+  (when (and (not (string-empty-p input)) (bound-and-true-p ivy-last))
+    (setf (cl-struct-slot-value (intern "ivy-state") 'current ivy-last) nil)))
+
 (defun agent-repl--switch-ivy-sort (main)
   "Return the `ivy-sort-matches-functions-alist' sorter ranking by MAIN.
 Ivy ignores a table's `display-sort-function' and re-sorts the matches
@@ -1303,6 +1318,7 @@ after every change of input with this sorter, which also sees the input.
 It ranks as the table does (`agent-repl--switch-rank'), matching names
 by ivy's words (`agent-repl--switch-name-holds-words-p')."
   (lambda (input candidates)
+    (agent-repl--switch-forget-highlight input)
     (agent-repl--switch-rank candidates input main
                              #'agent-repl--switch-name-holds-words-p)))
 

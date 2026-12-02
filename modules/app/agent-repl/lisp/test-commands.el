@@ -3491,6 +3491,31 @@ keys its section by \"/tmp\"), which is what makes it the main one."
                           (list "main-guard" "main (r)"))
                  '("main (r)" "main-guard"))))
 
+(defvar ivy-last)
+
+(unless (featurep 'ivy)
+  (cl-defstruct ivy-state current))
+
+(ert-deftest agent-repl-test-commands-switch-ivy-sort-clears-highlight-on-input ()
+  "With input typed, the previously highlighted candidate is forgotten."
+  ;; Arrange
+  (let ((ivy-last (make-ivy-state :current "deploy-mediator")))
+    ;; Act
+    (funcall (agent-repl--switch-ivy-sort "main (doom)") "doom"
+             (list "deploy-mediator" "main (doom)"))
+    ;; Assert
+    (should (null (ivy-state-current ivy-last)))))
+
+(ert-deftest agent-repl-test-commands-switch-ivy-sort-keeps-highlight-on-empty-input ()
+  "With empty input, ivy's preselect behavior is untouched."
+  ;; Arrange
+  (let ((ivy-last (make-ivy-state :current "deploy-mediator")))
+    ;; Act
+    (funcall (agent-repl--switch-ivy-sort "main (doom)") ""
+             (list "deploy-mediator" "main (doom)"))
+    ;; Assert
+    (should (equal (ivy-state-current ivy-last) "deploy-mediator"))))
+
 (ert-deftest agent-repl-test-commands-switch-sorts-share-the-rank ()
   "The table's display sort and ivy's sorter both rank through one helper.
 Each hands `agent-repl--switch-rank' the matches, the input, the main
