@@ -629,17 +629,25 @@ quiet state, not the switch.
     chose the join (`--from`), and the helper associates only while the
     interface is still on it or on none (`wifi-helper/hotspot.swift`'s
     `joinGuard`): the hotspot join checks right after the phone's wake and
-    right before its associate, the known join before its scan and right
-    before its associate. A refusal is the stage `on_other_network`, never a
+    right before its associate, the known join right before its join. A refusal is the stage `on_other_network`, never a
     failure.
-  - The known join is the helper's `join` verb: CoreWLAN's
-    `associate(to:password:)` handed no password, so airportd joins with the
-    credentials macOS holds. Its bound is 42s, three times the 14.1s of its
-    two steps measured apart: the helper's scan for one network 4.2s
-    (2026-11-26) and airportd's join of a saved network with its stored
-    credentials 0.57s to 9.9s over five auto-joins (2026-12-02). The wait for
-    the address is the hotspot's, 6s (`addressBound`; known networks bound in
-    0.99s to 2.15s over ten joins, 2026-12-02).
+  - The known join is the helper's `join` verb, run as `networksetup
+    -setairportnetwork <device> <ssid>` with no password, which scans for the
+    network and joins it with the credentials macOS holds. CoreWLAN's
+    `associate(to:password: nil)` was tried first and failed with `tmpErr`
+    after 843ms on SpectrumSetup-9D, having dropped the hotspot (2026-12-02
+    17:46:14); macOS's own auto-join then took the network. Whether
+    `networksetup` joins a secured saved network unattended is unverified (no
+    network may be switched while developing): a failure is a `join_failed`
+    that bars the network, and the failover takes the Mac back to the hotspot.
+    A failed join may leave the Mac on no network, and that is left to the
+    failover, which already handles every loss of Wi-Fi, instead of a second
+    recovery path in the join. Its bound is 42s, three times the 14.1s of its
+    two steps measured apart: a scan for one network 4.2s (2026-11-26) and
+    airportd's join of a saved network 0.57s to 9.9s over five auto-joins
+    (2026-12-02); the helper's own bound is 35s. The wait for the address is
+    the hotspot's, 6s (`addressBound`; known networks bound in 0.99s to 2.15s
+    over ten joins, 2026-12-02).
 - WHY: on 2026-12-02 the Mac stayed on the hotspot with 282 Burger Guest
   saved, set to auto-join and in range: macOS never leaves a working network
   for a known one, lid open or closed, so section 12's "the hotspot stays"

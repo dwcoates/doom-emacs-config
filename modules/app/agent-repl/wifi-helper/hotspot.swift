@@ -61,6 +61,9 @@ protocol HotspotRadio {
     func current() -> String?
     func find(ssid: String, within: TimeInterval) -> Result<AnyObject, HotspotFailure>
     func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure>
+    // joinSaved joins the network SSID macOS already holds credentials for,
+    // those credentials supplied by macOS itself.
+    func joinSaved(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure>
 }
 
 struct HotspotFailure: Error, Equatable {
@@ -111,15 +114,18 @@ enum HotspotStage: String {
 // HotspotBounds bound each step: two to three times its measured time (the
 // header's measurements), the browse twice the 3.0s sharingd took to hear a
 // phone that had just come back in range (2026-11-26 13:01:03-13:01:06).
-// knownJoin bounds the known join's associate: 2.5 times the 9.9s airportd
-// took at worst to join a saved network with the credentials it holds (five
-// auto-joins, 2026-12-02 13:56-15:38 on this host: 0.57s to 9.9s).
+// knownJoin bounds the known join (a scan and a join in one): 2.5 times the
+// 14.1s a scan and a join take at worst, the 4.2s scan plus the 9.9s airportd
+// took to join a saved network with the credentials it holds (five auto-joins,
+// 2026-12-02 13:56-15:38 on this host: 0.57s to 9.9s). The measurement is of
+// the parts: no known join has been measured whole, since the first one
+// failed (joinKnown).
 struct HotspotBounds {
     var browse: TimeInterval = 6
     var enable: TimeInterval = 4
     var scan: TimeInterval = 9
     var join: TimeInterval = 20
-    var knownJoin: TimeInterval = 25
+    var knownJoin: TimeInterval = 35
 }
 
 // sameHotspotName matches two names as macOS writes them: an iPhone names its
@@ -182,26 +188,29 @@ func joinHotspot(named name: String, from: String? = nil, phones: HotspotPhones,
 }
 
 // joinKnown joins the known network SSID with the credentials macOS holds for
-// it (no password is handed to the associate), unless the interface is on a
-// network other than FROM (joinGuard): a scan for SSID, then the associate.
-// Each step's duration is measured on ELAPSED.
+// it, unless the interface is on a network other than FROM (joinGuard): the
+// guard, then HotspotRadio.joinSaved, which scans and joins in one step.
+//
+// THE ASSOCIATE OF A SCANNED CWNetwork WITH NO PASSWORD IS NOT USED: it failed
+// with tmpErr after 843ms on a secured known network, having already dropped
+// the hotspot (2026-12-02 17:46:14, the first live known join), because
+// CoreWLAN's associate takes no credentials from the keychain. joinSaved goes
+// through macOS's own join, which does.
 func joinKnown(_ ssid: String, from: String?, radio: HotspotRadio,
                bounds: HotspotBounds = HotspotBounds(), elapsed: () -> () -> Int) -> HotspotAnswer {
     var answer = HotspotAnswer(stage: "", network: ssid)
+    // THE GUARD RIGHT BEFORE THE JOIN: a network macOS joined meanwhile is kept.
     if let stop = joinGuard(ssid, from: from, radio, &answer) {
         return stop
     }
-    let scan = elapsed()
-    let found = radio.find(ssid: ssid, within: bounds.scan)
-    answer.scan_ms = scan()
-    guard case .success(let network) = found else {
-        if case .failure(let why) = found { answer.error = why.detail }
-        return answer.at(.notVisible)
+    let join = elapsed()
+    let joined = radio.joinSaved(ssid: ssid, within: bounds.knownJoin)
+    answer.join_ms = join()
+    if case .failure(let why) = joined {
+        answer.error = why.detail
+        return answer.at(.joinFailed)
     }
-    if let stop = joinGuard(ssid, from: from, radio, &answer) {
-        return stop
-    }
-    return associate(network, password: nil, radio: radio, within: bounds.knownJoin, answer: answer, elapsed: elapsed)
+    return answer.at(.joined)
 }
 
 // associate is either join's last step: RADIO joins NETWORK (find's answer)
