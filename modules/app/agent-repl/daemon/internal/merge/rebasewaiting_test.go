@@ -176,21 +176,42 @@ func TestAWaitingMergeWithNoQueueInstantIsNotRebasedAndSaysSo(t *testing.T) {
 }
 
 func TestWaitingMergesAreRebasedOneAtATimeInQueueOrder(t *testing.T) {
-	// Arrange
-	w := newWaitingWorld(t, "ws-c", "ws-d")
+	// Arrange: the head's deploy hook is held, so the head stands committed
+	// and still in line while the pass reads the queue. Without the hold the
+	// head can leave the line first, and the pass then starts at ws-b as the
+	// new head and never rebases it.
+	c := newChain(t)
+	c.h.mu.Lock()
+	c.h.config.Deploy = forUsers(anyTarget(scriptHookOf(checkScript)))
+	c.h.mu.Unlock()
+	rebased := make(chan ids.WorkspaceID, 16)
+	passes := make(chan wsm.RepoKey, 16)
+	c.h.o.onWaitingRebased = func(ws ids.WorkspaceID) { rebased <- ws }
+	c.h.o.onWaitingPass = func(repo wsm.RepoKey) { passes <- repo }
+	enqueue(t, c.h)
+	c.queue(t, "ws-b", "b1")
+	c.queue(t, "ws-c", "w1")
+	c.queue(t, "ws-d", "w2")
+	deploying, release := c.h.hooks.hold(c.h.scriptAt(checkScript), c.dirs[theWorkspace])
+	done := admitAsync(c.h, context.Background())
+	receiveWithin(t, deploying, "the head's deploy hook starting")
 
-	// Act
-	w.land(t)
-	w.awaitPass(t)
+	// Act: a pass's end is reported after every rebase of that pass, so the
+	// three notifications are already buffered once it ends.
+	receiveWithin(t, passes, "a pass over the waiting members ending while the head deploys")
 
 	// Assert
-	// The head stays in line while it deploys, so the merge next in line
-	// (ws-b) is rebased first, then the members behind it.
-	first, second, third := <-w.rebased, <-w.rebased, <-w.rebased
+	first := receiveWithin(t, rebased, "the first waiting merge's rebase")
+	second := receiveWithin(t, rebased, "the second waiting merge's rebase")
+	third := receiveWithin(t, rebased, "the third waiting merge's rebase")
 	if first != "ws-b" || second != "ws-c" || third != "ws-d" {
 		t.Fatalf("rebased %s, %s, %s, want ws-b, ws-c, ws-d", first, second, third)
 	}
-	w.finish(t)
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("the head ended on: %v", err)
+	}
+	c.drain(t)
 }
 
 func TestAWaitingMergeRunsNoTests(t *testing.T) {
