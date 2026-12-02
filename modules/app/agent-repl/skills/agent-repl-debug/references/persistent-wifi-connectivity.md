@@ -43,7 +43,7 @@ agent-repl. Ordinary Wi-Fi binding in 1-2 seconds also points away from the Mac.
 5. Reset Network Settings (Settings > General > Transfer or Reset iPhone >
    Reset). The hotspot name is the phone's name (Settings > General > About >
    Name) and must match the configured hotspot name exactly, curly apostrophe
-   included; a reset renames it to "iPhone" only if the name was lost.
+   included. A reset can rename the phone to "iPhone", so check the name after.
 6. Carrier last: plan or usage limits throttle hotspot speed or grey out the
    toggle; they don't stop devices getting an address. Check usage and plan in
    the carrier's app, and whether the phone's own cellular data works.
