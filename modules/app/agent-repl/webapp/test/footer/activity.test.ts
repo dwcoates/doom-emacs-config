@@ -22,6 +22,7 @@ import {
   formatMoney,
   orderedAllowances,
   salientKind,
+  weeklyPace,
   type FooterActivity,
 } from "../../src/footer/activity.js";
 import { TRANSIENT_WINDOW_MS, type EditorNotice } from "../../src/footer/editor-notice.js";
@@ -1290,7 +1291,7 @@ describe("the enduring line", () => {
       },
     });
     expect(cell.querySelector(".footer-activity-enduring")?.textContent).toBe(
-      `weekly 31% · resets in 3d${FOOTER_RATE_SEPARATOR_GAP}|${FOOTER_RATE_SEPARATOR_GAP}overage 72% · resets in 1h 5m`,
+      `weekly 31% · pace 0.54x · resets in 3d${FOOTER_RATE_SEPARATOR_GAP}|${FOOTER_RATE_SEPARATOR_GAP}overage 72% · resets in 1h 5m`,
     );
   });
 
@@ -1599,7 +1600,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
     // Assert
     expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
-      "weekly 40% (overall) (12% opus 30% sonnet) · resets in 3d",
+      "weekly 40% (overall) (12% opus 30% sonnet) · pace 0.70x · resets in 3d",
     );
   });
 
@@ -1609,7 +1610,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
     // Assert
     expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
-      "weekly 40% · resets in 3d",
+      "weekly 40% · pace 0.70x · resets in 3d",
     );
   });
 
@@ -1621,7 +1622,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
     // Assert
     expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
-      "weekly 40% (overall) (12% opus) · resets in 3d",
+      "weekly 40% (overall) (12% opus) · pace 0.70x · resets in 3d",
     );
   });
 
@@ -1695,7 +1696,7 @@ describe("drawFooterWeeklyAllowance", () => {
       "true",
       "footer-weekly-model",
       false,
-      "weekly 40% (overall) (opus reset 30% sonnet) · resets in 2d 23h 59m",
+      "weekly 40% (overall) (opus reset 30% sonnet) · pace 0.70x · resets in 2d 23h 59m",
     ]);
   });
 
@@ -2142,5 +2143,69 @@ describe("the vendor's silence line", () => {
 
   it("refuses a silence line with nothing last heard", () => {
     expect(() => silenceCell({ case: "stalled", value: {} })).toThrow(MalformedView);
+  });
+});
+
+describe("the weekly pace", () => {
+  const DAY = 86_400_000;
+  const paceOf = (utilization: number, remainingMs: number): Element | null =>
+    enduringCell({ usage: { weekly: { overall: allowance(utilization, false, remainingMs) } } }).querySelector(
+      ".footer-weekly-pace",
+    );
+  const figureOf = (pace: Element | null): HTMLElement =>
+    pace?.querySelector(".footer-weekly-pace-figure") as HTMLElement;
+
+  it("reads 2 sevenths used one seventh into the week as 2.00x, in red", () => {
+    // Arrange + Act
+    const pace = paceOf(2 / 7, 6 * DAY);
+
+    // Assert
+    expect([pace?.textContent, figureOf(pace).textContent, figureOf(pace).style.color]).toEqual([
+      " · pace 2.00x",
+      "2.00x",
+      "rgb(207, 23, 23)",
+    ]);
+  });
+
+  it("reads an even burn as 1.00x, in green", () => {
+    // Arrange + Act
+    const figure = figureOf(paceOf(3 / 7, 4 * DAY));
+
+    // Assert
+    expect([figure.textContent, figure.style.color]).toEqual(["1.00x", "rgb(23, 207, 84)"]);
+  });
+
+  it("reads a burn under the week as 0.<two decimals>x, in red at 0.40x", () => {
+    // Arrange + Act
+    const figure = figureOf(paceOf(0.4 * (3 / 7), 4 * DAY));
+
+    // Assert
+    expect([figure.textContent, figure.style.color]).toEqual(["0.40x", "rgb(207, 23, 23)"]);
+  });
+
+  it("sits between the weekly percentage and the reset countdown", () => {
+    // Arrange + Act
+    const cell = enduringCell({ usage: { weekly: { overall: allowance(3 / 7, false, 4 * DAY) } } });
+
+    // Assert
+    expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
+      "weekly 43% · pace 1.00x · resets in 4d",
+    );
+  });
+
+  it("draws no pace on the overage allowance", () => {
+    // Arrange + Act
+    const cell = enduringCell({ usage: { overage: allowance(0.5, false, 3 * DAY) } });
+
+    // Assert
+    expect(cell.querySelector(".footer-weekly-pace")).toBeNull();
+  });
+
+  it.each([
+    ["the window has not begun", 0.5, 7 * DAY],
+    ["the window has ended", 0.5, 0],
+  ])("computes no ratio when %s", (_name, utilization, remainingMs) => {
+    // Act + Assert
+    expect(weeklyPace(utilization, remainingMs)).toBeNull();
   });
 });

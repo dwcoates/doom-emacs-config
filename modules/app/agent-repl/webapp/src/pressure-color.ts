@@ -78,3 +78,25 @@ export function coldGatePercentColor(percent: number): string {
 export function coldGateFigureColor(windowFill: number, path: string): string {
   return coldGatePercentColor(windowFillPercent(windowFill, path));
 }
+
+/**
+ * Where the weekly pace's colors sit (owner, 2026-12-01): green at 1x, yellow
+ * at 1.25x, orange at 1.5x and red from 2x up, and on the slow side yellow at
+ * 0.8x, orange at 0.6x and red at 0.4x and under, blended between stops
+ * exactly as the pressure gradient blends. Both a burn ahead of the week and
+ * one well behind it are out of correspondence, so only 1x is green.
+ */
+const PACE_STOPS: readonly PercentStop[] = [
+  { at: 0.4, hue: HUE_RED },
+  { at: 0.6, hue: HUE_ORANGE },
+  { at: 0.8, hue: HUE_YELLOW },
+  { at: 1, hue: HUE_GREEN },
+  { at: 1.25, hue: HUE_YELLOW },
+  { at: 1.5, hue: HUE_ORANGE },
+  { at: 2, hue: HUE_RED },
+];
+
+/** The colour a weekly pace ratio takes. PACE is the "<number>x" figure. */
+export function paceColor(pace: number): string {
+  return percentGradientColor(pace, PACE_STOPS);
+}
