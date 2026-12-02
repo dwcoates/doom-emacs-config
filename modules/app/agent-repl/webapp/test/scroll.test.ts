@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SCROLL_CAUSES,
   TAIL_LANDING_CAUSES,
+  type TailLanding,
   tailGap,
   atTail as viewAtTail,
   armedWheelAction,
@@ -414,7 +415,7 @@ async function moves(capture: LogCapture): Promise<Array<Record<string, unknown>
  * the owner offers can move it.
  */
 describe("SCROLL_CAUSES", () => {
-  it("names exactly the fifteen causes the owner rules allow", () => {
+  it("names exactly the sixteen causes the owner rules allow", () => {
     // Arrange + Act + Assert
     expect([...SCROLL_CAUSES]).toEqual([
       "promptSent",
@@ -426,6 +427,7 @@ describe("SCROLL_CAUSES", () => {
       "initialPlacement",
       "replaceRestore",
       "rolledBack",
+      "olderRowsFreed",
       "workspaceSelected",
       "tailJumped",
       "prependCompensation",
@@ -443,7 +445,7 @@ describe("SCROLL_CAUSES", () => {
 
 /**
  * THE CAUSES THAT LAND THE FEED AT ITS TAIL (owner rulings, 2026-11-20):
- * exactly these seven, so a new one cannot slip in unnoticed.
+ * exactly these eight, so a new one cannot slip in unnoticed.
  */
 describe("tailGap", () => {
   it("is the content below the view's bottom", () => {
@@ -470,13 +472,14 @@ describe("atTail (imported as viewAtTail beside the fixture of that name)", () =
 });
 
 describe("TAIL_LANDING_CAUSES", () => {
-  it("is exactly the seven explicit acts that land the feed at its tail", () => {
+  it("is exactly the eight explicit acts that land the feed at its tail", () => {
     // Arrange + Act + Assert
     expect([...TAIL_LANDING_CAUSES]).toEqual([
       "promptSent",
       "promptHeld",
       "workspaceSelected",
       "rolledBack",
+      "olderRowsFreed",
       "tailJumped",
       "initialPlacement",
       "replaceRestore",
@@ -484,16 +487,40 @@ describe("TAIL_LANDING_CAUSES", () => {
   });
 });
 
+/**
+ * EVERY TAIL LANDING, named as a case reads it, with the act that makes it:
+ * one entry per `TAIL_LANDING_CAUSES` cause, so the table every tail-landing
+ * case runs over covers a new landing as soon as the cause exists.
+ */
+const TAIL_LANDINGS: Record<TailLanding, { name: string; act: (tail: TailFollow) => void }> = {
+  promptSent: { name: "a sent prompt", act: (tail) => tail.promptSent() },
+  promptHeld: { name: "a newly held prompt", act: (tail) => tail.promptHeld() },
+  workspaceSelected: { name: "a switch to this workspace", act: (tail) => tail.workspaceSelected() },
+  rolledBack: { name: "a rolled-back row's removal", act: (tail) => tail.rolledBack() },
+  olderRowsFreed: { name: "a hidden page freeing its older rows", act: (tail) => tail.olderRowsFreed() },
+  tailJumped: { name: "the jump-to-tail control", act: (tail) => tail.jumpToTail() },
+  initialPlacement: { name: "a first placement", act: (tail) => tail.initialPlacement() },
+  replaceRestore: { name: "a replace restore", act: (tail) => tail.replaceRestore() },
+};
+
+/** TAIL_LANDINGS as `it.each` rows of cause and act, in `TAIL_LANDING_CAUSES` order. */
+function tailLandingActs(): Array<[TailLanding, (tail: TailFollow) => void]> {
+  return TAIL_LANDING_CAUSES.map((cause) => [cause, TAIL_LANDINGS[cause].act]);
+}
+
+describe("TAIL_LANDINGS", () => {
+  it("holds exactly the causes of TAIL_LANDING_CAUSES", () => {
+    // Arrange + Act + Assert
+    expect(Object.keys(TAIL_LANDINGS).sort()).toEqual([...TAIL_LANDING_CAUSES].sort());
+  });
+});
+
 describe("TailFollow's parking causes", () => {
-  const parks: Array<[string, (tail: TailFollow) => void, string]> = [
-    ["a sent prompt", (tail) => tail.promptSent(), "promptSent"],
-    ["a newly held prompt", (tail) => tail.promptHeld(), "promptHeld"],
-    ["a first placement", (tail) => tail.initialPlacement(), "initialPlacement"],
-    ["a replace restore", (tail) => tail.replaceRestore(), "replaceRestore"],
-    ["a rolled-back row's removal", (tail) => tail.rolledBack(), "rolledBack"],
-    ["a switch to this workspace", (tail) => tail.workspaceSelected(), "workspaceSelected"],
-    ["the jump-to-tail control", (tail) => tail.jumpToTail(), "tailJumped"],
-  ];
+  const parks: Array<[string, (tail: TailFollow) => void, TailLanding]> = TAIL_LANDING_CAUSES.map((cause) => [
+    TAIL_LANDINGS[cause].name,
+    TAIL_LANDINGS[cause].act,
+    cause,
+  ]);
 
   it.each(parks)("%s lands a scrolled-up box at its tail", (_name, act) => {
     // Arrange
@@ -2109,17 +2136,7 @@ describe("TailFollow leaves a reader scrolling up in control", () => {
     expect([s.tail.isFollowing(), s.box.scrollTop]).toEqual([false, 650]);
   });
 
-  const parks: Array<[string, (s: Streaming) => void]> = [
-    ["promptSent", (s) => s.tail.promptSent()],
-    ["promptHeld", (s) => s.tail.promptHeld()],
-    ["initialPlacement", (s) => s.tail.initialPlacement()],
-    ["replaceRestore", (s) => s.tail.replaceRestore()],
-    ["rolledBack", (s) => s.tail.rolledBack()],
-    ["workspaceSelected", (s) => s.tail.workspaceSelected()],
-    ["tailJumped", (s) => s.tail.jumpToTail()],
-  ];
-
-  it.each(parks)("%s still lands a reader who scrolled up at the tail, and follows", (_cause, act) => {
+  it.each(tailLandingActs())("%s still lands a reader who scrolled up at the tail, and follows", (_cause, act) => {
     // Arrange
     const s = streaming();
     s.box.scrollTop = 400;
@@ -2127,7 +2144,7 @@ describe("TailFollow leaves a reader scrolling up in control", () => {
     s.grow(100);
     s.tail.follow();
     // Act
-    act(s);
+    act(s.tail);
     // Assert
     expect([s.box.scrollTop, s.tail.isFollowing()]).toEqual([800, true]);
   });
@@ -4686,15 +4703,7 @@ describe("TailFollow: the scroll floor under a click-held view", () => {
     expect(record.context).toMatchObject({ by: "workspaceSelected", held_top: 700 });
   });
 
-  it.each<[string, (tail: TailFollow) => void]>([
-    ["promptSent", (tail) => tail.promptSent()],
-    ["promptHeld", (tail) => tail.promptHeld()],
-    ["initialPlacement", (tail) => tail.initialPlacement()],
-    ["replaceRestore", (tail) => tail.replaceRestore()],
-    ["rolledBack", (tail) => tail.rolledBack()],
-    ["workspaceSelected", (tail) => tail.workspaceSelected()],
-    ["tailJumped", (tail) => tail.jumpToTail()],
-  ])("ends a standing hold under %s and parks at the tail", async (cause, act) => {
+  it.each(tailLandingActs())("ends a standing hold under %s and parks at the tail", async (cause, act) => {
     // Arrange
     const f = floored(700);
     f.tail.readerClicked(document.createElement("div"));
@@ -4704,6 +4713,19 @@ describe("TailFollow: the scroll floor under a click-held view", () => {
     // Assert
     const record = await forwardedRecord(capture, "scroll.click-hold-ended");
     expect([record.context, f.tail.isFollowing()]).toMatchObject([{ by: cause }, true]);
+  });
+
+  it("lands a held view at the tail with the floor lifted once a hidden page frees the rows above it", () => {
+    // Arrange -- 2026-12-02 16:43: a "load previous page" press held the
+    // view at 3346; the hidden page then freed every row but its last 653px.
+    const f = floored(3346, 4236);
+    f.tail.readerClicked(document.createElement("div"));
+    f.state.content = 653;
+    f.layout();
+    // Act
+    f.tail.olderRowsFreed();
+    // Assert -- the one row left fills the view from its top.
+    expect([f.box.scrollTop, f.state.floorTop, f.tail.isFollowing()]).toEqual([353, null, true]);
   });
 
   it("records no hold ending when no hold stands", async () => {

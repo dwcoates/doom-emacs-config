@@ -744,6 +744,11 @@ function removedRow(id: string): FeedRow {
 }
 
 /** A removal the daemon made because the row's turn is being rolled back. */
+/** The daemon's newest page, holding ROWS, with older rows above it. */
+function newestPageAnswer(rows: readonly FeedRow[]) {
+  return create(GetFeedPageResponseSchema, { result: { case: "success", value: page(rows, { hasMore: true }) } });
+}
+
 function rolledBackRow(id: string): FeedRow {
   return create(FeedRowSchema, {
     id: feedId(id),
@@ -1607,14 +1612,14 @@ describe("createFeedController: following the tail", () => {
       initialPlacement: park("initialPlacement"),
       replaceRestore: park("replaceRestore"),
       rolledBack: park("rolledBack"),
+      olderRowsFreed: park("olderRowsFreed"),
       prependCompensation: (grown: number) => shifts.push(grown),
     };
     return { box, tail, acts, parkedOver, shifts };
   }
 
   /** A controller wired to that box. */
-  function scrolled(following: boolean) {
-    const h = harness();
+  function scrolled(following: boolean, h: Harness = harness()) {
     const host = document.createElement("div");
     document.body.replaceChildren(host);
     const scroll = scrollStub(following, host);
@@ -1696,6 +1701,44 @@ describe("createFeedController: following the tail", () => {
     // Assert
     expect(acts).toEqual(["rolledBack"]);
     expect(parkedOver).toEqual([["a"]]);
+  });
+
+  it("parks at the tail as olderRowsFreed once a hidden page frees its older rows", async () => {
+    // Arrange
+    const h = harness({ getFeedPage: () => newestPageAnswer([withOrder(responseRow("k3"), "k3")]) });
+    const { controller, acts, parkedOver } = scrolled(false, h);
+    controller.applyPage(page(["k1", "k2", "k3", "k4"].map((key) => withOrder(responseRow(key), key))), "replace");
+    acts.length = 0;
+    parkedOver.length = 0;
+    // Act
+    await controller.freeOlderThanNewestPage();
+    // Assert
+    expect([acts, parkedOver]).toEqual([["olderRowsFreed"], [["k3", "k4"]]]);
+  });
+
+  it("records the park after a hidden page's trim at debug, with how many rows it freed", async () => {
+    // Arrange
+    const capture = captureLogRecords("debug");
+    const h = harness({ getFeedPage: () => newestPageAnswer([withOrder(responseRow("k3"), "k3")]) });
+    const { controller } = scrolled(false, h);
+    controller.applyPage(page(["k1", "k2", "k3", "k4"].map((key) => withOrder(responseRow(key), key))), "replace");
+    // Act
+    await controller.freeOlderThanNewestPage();
+    // Assert
+    const record = await forwardedRecord(capture, "feed.unshown-trim-parked");
+    expect([record.level.case, record.context]).toMatchObject(["debug", { feed: "root", dropped: 2 }]);
+  });
+
+  it("does not park when a hidden page's trim frees nothing", async () => {
+    // Arrange
+    const h = harness({ getFeedPage: () => newestPageAnswer([withOrder(responseRow("k1"), "k1")]) });
+    const { controller, acts } = scrolled(false, h);
+    controller.applyPage(page(["k1", "k2"].map((key) => withOrder(responseRow(key), key))), "replace");
+    acts.length = 0;
+    // Act
+    await controller.freeOlderThanNewestPage();
+    // Assert
+    expect(acts).toEqual([]);
   });
 
   it("does not park for a removal no rollback made", () => {
@@ -4926,11 +4969,6 @@ describe("createFeedController: selected and expanded are one state", () => {
 // PAGE (owner ruling, 2026-10-15); every row at or after that page's oldest
 // row stays, pushed ones included.
 describe("createFeedController: freeing rows older than the newest daemon page", () => {
-  /** The daemon's newest page, holding ROWS, with older rows above it. */
-  function newestPageAnswer(rows: readonly FeedRow[]) {
-    return create(GetFeedPageResponseSchema, { result: { case: "success", value: page(rows, { hasMore: true }) } });
-  }
-
   /** A feed holding rows k1..k4, oldest first, at its start. */
   function heldFeed(h: ReturnType<typeof harness>) {
     const f = fixture(h);

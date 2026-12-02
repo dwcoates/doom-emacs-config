@@ -10,9 +10,10 @@
  *   - Its stream stays open, so every update made while it is hidden is drawn
  *     as it arrives and is there when the reader switches back.
  *
- * A switch back lands at the tail (the switch ruling), so the freed history
- * is never on screen when the reader returns; "load previous page" brings it
- * back. Each switch away trims again, so visiting a workspace is what bounds it.
+ * The hidden page parks at its tail once the rows go, and a switch back lands
+ * at the tail (the switch ruling), so the freed history is never on screen
+ * when the reader returns; "load previous page" brings it back. Each switch
+ * away trims again, so visiting a workspace is what bounds it.
  *
  * THE SWITCH NEVER WAITS ON IT. The host has already shown another page when
  * this page hears it was hidden; the trim runs here, on the hidden page, on

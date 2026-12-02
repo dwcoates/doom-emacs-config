@@ -120,6 +120,12 @@ export function atTail(box: ScrollPosition): boolean {
  *   back (`frontend.v1.FeedRowRemoved.rolled_back`); the feed parks at its
  *   tail and follows, so the reader lands where the conversation now ends
  *   (owner request, 2026-10-20).
+ * - `olderRowsFreed`: a page the host stopped showing freed the rows older
+ *   than its newest daemon page (`feed/unshown-trim.ts`); the feed parks at
+ *   its tail and follows, ending any click hold and lifting its floor, so the
+ *   view never stands on the blank the freed rows leave above the floor
+ *   (2026-12-02 16:43: a trim under the hold a "load previous page" press
+ *   took left a hidden page's view at 3346 over its one 653px row).
  * - `workspaceSelected`: the user switched TO this page's workspace, by any
  *   path (`sidebar/selection-edge.ts`); the feed parks at its tail and
  *   follows (owner ruling, 2026-10-02). Returning to Emacs from another
@@ -165,6 +171,7 @@ export const SCROLL_CAUSES = [
   "initialPlacement",
   "replaceRestore",
   "rolledBack",
+  "olderRowsFreed",
   "workspaceSelected",
   "tailJumped",
   "prependCompensation",
@@ -187,13 +194,14 @@ export const TAIL_LANDING_CAUSES = [
   "promptHeld",
   "workspaceSelected",
   "rolledBack",
+  "olderRowsFreed",
   "tailJumped",
   "initialPlacement",
   "replaceRestore",
 ] as const satisfies readonly ScrollCause[];
 
 /** A cause that lands the feed at its tail (`TAIL_LANDING_CAUSES`). */
-type TailLanding = (typeof TAIL_LANDING_CAUSES)[number];
+export type TailLanding = (typeof TAIL_LANDING_CAUSES)[number];
 
 /**
  * The causes that latch the follow: every tail landing, and `latestVisible`,
@@ -637,6 +645,11 @@ export class TailFollow {
   /** A row was removed because its turn is being rolled back: land at the tail and follow. */
   rolledBack(): void {
     this.parkSuperseding("rolledBack");
+  }
+
+  /** A hidden page freed the rows older than its newest daemon page: land at the tail and follow. */
+  olderRowsFreed(): void {
+    this.parkSuperseding("olderRowsFreed");
   }
 
   /** The user switched to this page's workspace: land at the tail and follow. */
