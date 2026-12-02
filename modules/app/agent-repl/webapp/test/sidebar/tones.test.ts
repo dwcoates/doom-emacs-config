@@ -14,7 +14,6 @@ import {
   rosterArmMark,
   rosterRowMark,
   rosterStatusCaseOf,
-  statusWithinGrace,
   NO_MARKERS,
   type RosterStatusCase,
   type RowMarkers,
@@ -136,26 +135,10 @@ describe("the status mark", () => {
     expect(rosterArmMark("vendorSilent")).toEqual({ toneClass: "tone-blue", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
   });
 
-  // THE VENDOR-WAIT GRACE (owner ruling, 2026-12-01): within it the wait is red.
-  it.each(["submitting", "awaitingResponse"] as const)("draws %s within the grace as a breathing red workspace", (arm) => {
-    expect(rosterArmMark(arm, true)).toEqual({ toneClass: "tone-red", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
-  });
-
-  it.each(["submitting", "awaitingResponse"] as const)("draws %s past the grace as a breathing blue workspace", (arm) => {
-    expect(rosterArmMark(arm, false).toneClass).toBe("tone-blue");
-  });
-
-  it.each([
-    ["submitting", { case: "submitting", value: { withinGrace: true } }, true],
-    ["submitting past the grace", { case: "submitting", value: { withinGrace: false } }, false],
-    ["awaitingResponse", { case: "awaitingResponse", value: { withinGrace: true } }, true],
-    ["thinking", { case: "thinking", value: {} }, false],
-  ] as const)("reads within_grace off a %s status", (_name, status, expected) => {
-    expect(statusWithinGrace(status as never)).toBe(expected);
-  });
-
-  it("carries the grace through a one-shot's mark, which keeps the arm's tone", () => {
-    expect(rosterRowMark("submitting", ONE_SHOT, true).toneClass).toBe("tone-red");
+  // THE VENDOR-WAIT HOLD IS THE DAEMON'S (owner ruling, 2026-12-01): a wait
+  // inside it arrives as `thinking`, so the wait arms are always drawn blue.
+  it.each(["submitting", "awaitingResponse"] as const)("draws %s as a breathing blue workspace", (arm) => {
+    expect(rosterArmMark(arm)).toEqual({ toneClass: "tone-blue", glyph: "dot", image: "", ink: undefined, motion: "breathes" });
   });
 
   it("draws a request awaiting the vendor's answer as a breathing blue workspace", () => {

@@ -86,7 +86,7 @@ import type { SidebarContext } from "./context.js";
 import { toggleHiddenDropdown } from "./dropdowns.js";
 import { markReviving } from "./reviving.js";
 import { viewedMode } from "./viewed.js";
-import { rosterRowMark, statusWithinGrace, type RosterStatusCase, type RowMarkers } from "./tones.js";
+import { rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.js";
 import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
@@ -249,7 +249,7 @@ export function drawRosterRow(
     mergeTurn: u.mergeTurn !== undefined && drawRosterRowMergeTurn(u.mergeTurn, `${path}.mergeTurn`),
     mergePaused: u.mergePaused !== undefined && drawRosterRowMergePaused(u.mergePaused, `${path}.mergePaused`),
   };
-  const mark = rosterRowMark(status.case, markers, statusWithinGrace(status));
+  const mark = rosterRowMark(status.case, markers);
   const ws = document.createElement("div");
   // A BACKLOGGED ROW WEARS NO STATUS COLOR (owner request, 2026-10-13): its name
   // takes the rail's plain text; `data-arm` still carries the arm, and the

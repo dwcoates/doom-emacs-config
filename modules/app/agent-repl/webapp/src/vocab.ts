@@ -213,9 +213,10 @@ export function footerStepColor(arm: string, step?: string, withinGrace = false)
  * The color a wait on the vendor draws while it is younger than the grace
  * (`render-colors.json#vendor_wait_grace`, owner ruling 2026-12-01): the
  * footer's `working · submitting` and `working · waiting · awaiting_response`
- * steps and the roster's `submitting` and `awaiting_response` arms carry
- * `within_grace` for it, and this renderer paints a state carrying it this
- * color instead of the blue their own rows name. The daemon holds the clock.
+ * steps carry `within_grace` for it, and the strip paints a step carrying it
+ * this color instead of the blue its own row names. The daemon holds the
+ * clock, and draws the roster row and every status mark `thinking` while the
+ * grace stands, so no roster surface reads this.
  */
 export function vendorWaitGraceColor(): Color {
   return VENDOR_WAIT_GRACE.color as Color;
