@@ -10,14 +10,13 @@ import (
 	"agent-repld/reposcans/internal/sourcescan"
 )
 
-// TestBothSurfacesDrawTheirStepWordsFromTheTable holds internal/mergestepword's
-// two readers, the merge bubble's tabs (internal/merge) and the children
-// panel (internal/children): each draws its step words through
-// mergestepword.Of, and neither spells a step-only word of the table itself,
-// so a hand-rolled word cannot drift from the other surface's.
-func TestBothSurfacesDrawTheirStepWordsFromTheTable(t *testing.T) {
+// TestTheMergeBubbleDrawsItsStepWordsFromTheTable holds internal/mergestepword's
+// reader, the merge bubble's tabs (internal/merge): it draws its step words
+// through mergestepword.Of and never spells a step-only word of the table
+// itself, so a hand-rolled word cannot drift from the table's.
+func TestTheMergeBubbleDrawsItsStepWordsFromTheTable(t *testing.T) {
 	stepOnly := map[string]bool{"resolving conflicts": true, "fixing tests": true}
-	for _, dir := range []string{"internal/merge", "internal/children"} {
+	for _, dir := range []string{"internal/merge"} {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			// Arrange
 			calls := 0

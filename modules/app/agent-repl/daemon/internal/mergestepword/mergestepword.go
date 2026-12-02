@@ -1,8 +1,7 @@
 // Package mergestepword is THE ONE TABLE of the words a merge step is drawn
-// in. The merge bubble's tab labels (internal/merge) and a child's status
-// word in its parent's footer children panel (internal/children) both read
-// it, so the two surfaces can never draw one step in different words (owner
-// ruling, 2026-11-27).
+// in. The merge bubble's tab labels (internal/merge) read it, so a step is
+// drawn in one word (owner ruling, 2026-11-27; a child's footer row no longer
+// draws a status word, owner request, 2026-12-02).
 package mergestepword
 
 import (

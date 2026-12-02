@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	workspacev1 "agentrepl/proto/workspace/v1"
+
 	"google.golang.org/protobuf/proto"
 )
 
@@ -75,13 +77,13 @@ func TestEmptyingTheSubscriptionsRetiresTheChipAndEmptiesThePanel(t *testing.T) 
 	}
 }
 
-func TestASubscribedWorkspaceWithoutAStatusWordOrToneFailsHard(t *testing.T) {
+func TestASubscribedWorkspaceWithNeitherAMarkNorTheSettledFlagOrBothFailsHard(t *testing.T) {
 	tests := []struct {
 		name string
 		row  OpenChild
 	}{
-		{"no status word", OpenChild{Name: "a", Tone: "red"}},
-		{"no tone", OpenChild{Name: "a", Status: "working"}},
+		{"neither a mark nor settled", OpenChild{Name: "a"}},
+		{"both a mark and settled", OpenChild{Name: "a", Settled: true, Mark: openChild("a", false).Mark}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -97,5 +99,20 @@ func TestASubscribedWorkspaceWithoutAStatusWordOrToneFailsHard(t *testing.T) {
 			}()
 			h.r.SetSubscriptions(testWS, []OpenChild{tt.row})
 		})
+	}
+}
+
+func TestASettledSubscribedWorkspaceDrawsARowWithNoMark(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	connected(h)
+
+	// Act
+	h.r.SetSubscriptions(testWS, []OpenChild{{Ref: &workspacev1.WorkspaceRef{Id: "ws-a"}, Name: "a", Settled: true}})
+
+	// Assert
+	rows := h.view(t).GetExpanded().GetSubscriptions().GetRows()
+	if len(rows) != 1 || rows[0].Mark != nil {
+		t.Fatalf("rows = %v, want the one row with no mark", rows)
 	}
 }

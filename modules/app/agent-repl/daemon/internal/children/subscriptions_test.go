@@ -31,17 +31,17 @@ func TestSubscriptionsPanel(t *testing.T) {
 	since := epoch.Add(2 * time.Hour)
 	merged := epoch.Add(time.Hour)
 	tests := []struct {
-		name       string
-		followed   wsm.Workspace
-		mark       *sidebar.Mark
-		wantStatus string
-		wantTone   string
-		wantListed bool
+		name        string
+		followed    wsm.Workspace
+		mark        *sidebar.Mark
+		wantArm     string
+		wantSettled bool
+		wantListed  bool
 	}{
-		{"an open followed workspace reads its arm", followed(nil), &sidebar.Mark{Arm: "working", Tone: "red"}, "working", "red", true},
-		{"an open workspace with no arm yet waits", followed(nil), nil, "", "", false},
-		{"a merged followed workspace reads merged in grey", followed(func(w *wsm.Workspace) { w.Closed, w.MergedAt = true, &merged }), nil, "merged", "none", true},
-		{"a closed followed workspace reads closed in grey", followed(func(w *wsm.Workspace) { w.Closed = true }), nil, "closed", "none", true},
+		{"an open followed workspace reads its arm", followed(nil), &sidebar.Mark{Arm: "working", Tone: "red"}, "working", false, true},
+		{"an open workspace with no arm yet waits", followed(nil), nil, "", false, false},
+		{"a merged followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Closed, w.MergedAt = true, &merged }), nil, "", true, true},
+		{"a closed followed workspace is settled with no mark", followed(func(w *wsm.Workspace) { w.Closed = true }), nil, "", true, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,8 +66,8 @@ func TestSubscriptionsPanel(t *testing.T) {
 			if len(got) != 1 {
 				t.Fatalf("listed %v, want one row", names(got))
 			}
-			if got[0].Status != tc.wantStatus || got[0].Tone != tc.wantTone || got[0].Name != "followed" {
-				t.Errorf("row = %q %q %q, want followed %q %q", got[0].Name, got[0].Status, got[0].Tone, tc.wantStatus, tc.wantTone)
+			if got[0].Mark.GetArm().GetName() != tc.wantArm || got[0].Settled != tc.wantSettled || got[0].Name != "followed" {
+				t.Errorf("row = %q arm %q settled %v, want followed arm %q settled %v", got[0].Name, got[0].Mark.GetArm().GetName(), got[0].Settled, tc.wantArm, tc.wantSettled)
 			}
 			if !got[0].OpenedAt.Equal(since) {
 				t.Errorf("clock ticks from %v, want the subscription's %v", got[0].OpenedAt, since)

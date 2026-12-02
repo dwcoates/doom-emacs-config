@@ -33,8 +33,7 @@ import type {
 import { renderMarkdown } from "../markdown.js";
 import { guardMalformed } from "../rpc/guard.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
-import { drawStatusMark } from "../status-mark.js";
-import { rosterStatusCaseOf } from "../sidebar/tones.js";
+import { drawStatusMark, markFacts } from "../status-mark.js";
 import { jumpToWorkspace, type JumpSite } from "./merge/jump.js";
 import { drawBranchTarget, liveMergeClock, mergeBadge, settledMergeClock } from "./merge/merge.js";
 import { armName } from "./renderers.js";
@@ -125,12 +124,8 @@ export function drawFeedChildHead(u: FeedChildHead, rc: RowContext): HTMLElement
 
 /** The child's status mark, drawn as its sidebar row draws its own. */
 export function drawFeedChildMark(u: FeedChildMark): HTMLElement {
-  const arm = rosterStatusCaseOf(requireMessage(u.arm, `${PATH}.head.mark.arm`).name, `${PATH}.head.mark.arm.name`);
-  return drawStatusMark(arm, `${PATH}.head.mark`, {
-    oneShot: u.oneShot !== undefined,
-    mergeTurn: u.mergeTurn !== undefined,
-    mergePaused: u.mergePaused !== undefined,
-  });
+  const { arm, markers } = markFacts(u, `${PATH}.head.mark`);
+  return drawStatusMark(arm, `${PATH}.head.mark`, markers);
 }
 
 /** The standing's badge: none while open, else its word in its tone. */

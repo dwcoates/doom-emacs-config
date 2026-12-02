@@ -316,8 +316,8 @@ func TestEachChildIsInExactlyOneOfTheFooterAndTheMenu(t *testing.T) {
 	if got := names(f.footer.last()); !slices.Equal(got, []string{"reopened", "working"}) {
 		t.Fatalf("footer = %v, want the reopened and the working child", got)
 	}
-	if w := f.footer.last()[1]; !w.WaitingOnUser || w.Status != "permission" || w.Tone != "green" {
-		t.Fatalf("working child = %+v, want it waiting on the user, green", w)
+	if w := f.footer.last()[1]; !w.WaitingOnUser || w.Mark.GetArm().GetName() != "permission" {
+		t.Fatalf("working child = %+v, want it waiting on the user, on the permission arm", w)
 	}
 	menu := f.topbar.last()
 	if len(menu) != 2 || menu[0].Name != "abandoned" || menu[0].Merged || menu[1].Name != "landed" || !menu[1].Merged {
@@ -536,15 +536,15 @@ func TestAChildWhoseArmIsUndecidedIsNotListedInTheFooter(t *testing.T) {
 				t.Fatalf("footer sets = %+v, want %d set listing %v", f.footer.sets, tt.wantSets, tt.wantNames)
 			}
 			for _, c := range f.footer.last() {
-				if c.Status == "" || c.Tone == "" {
-					t.Fatalf("footer child = %+v, want its status word and tone", c)
+				if c.Mark.GetArm().GetName() == "" {
+					t.Fatalf("footer child = %+v, want its status mark", c)
 				}
 			}
 		})
 	}
 }
 
-func TestAnArmsArrivalListsTheChildWithItsStatusAndTone(t *testing.T) {
+func TestAnArmsArrivalListsTheChildWithItsStatusMark(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
@@ -554,8 +554,8 @@ func TestAnArmsArrivalListsTheChildWithItsStatusAndTone(t *testing.T) {
 
 	// Assert
 	got := f.footer.last()
-	if len(f.footer.sets) != 1 || len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "queued" || got[0].Tone != "purple" {
-		t.Fatalf("footer sets = %+v, want one list carrying the child, merge queued and purple", f.footer.sets)
+	if len(f.footer.sets) != 1 || len(got) != 1 || got[0].Name != "fix-a" || got[0].Mark.GetArm().GetName() != "merge_queued" {
+		t.Fatalf("footer sets = %+v, want one list carrying the child with the merge_queued mark", f.footer.sets)
 	}
 }
 
@@ -576,8 +576,8 @@ func TestAChildWhoseArmNeverChangesIsListedAfterADaemonRestart(t *testing.T) {
 
 	// Assert.
 	got := after.footer.last()
-	if len(got) != 1 || got[0].Name != "fix-a" || got[0].Status != "thinking" || got[0].Tone != "red" {
-		t.Fatalf("footer after the restart = %+v, want fix-a, thinking and red", after.footer.sets)
+	if len(got) != 1 || got[0].Name != "fix-a" || got[0].Mark.GetArm().GetName() != "thinking" {
+		t.Fatalf("footer after the restart = %+v, want fix-a, thinking", after.footer.sets)
 	}
 }
 
@@ -678,71 +678,6 @@ func TestAChildsBubbleIsPlacedAtItsChildsCreation(t *testing.T) {
 	}
 }
 
-func TestAChildInAMergeReadsItsStepsWord(t *testing.T) {
-	tests := []struct {
-		name string
-		arm  string
-		step footer.MergeStep
-		want string
-	}{
-		{name: "waiting in line", arm: "merge_queued", step: footer.StepEnqueued, want: "waiting"},
-		{name: "in the merge's test run", arm: "merging", step: footer.StepTesting, want: "testing"},
-		{name: "rebasing", arm: "merging", step: footer.StepRebasing, want: "rebasing"},
-		{name: "deploying", arm: "merging", step: footer.StepDeploying, want: "deploying"},
-		{name: "fixing tests in the merge's own turn", arm: "thinking", step: footer.StepFixing, want: "fixing tests"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			f := newFixture()
-			f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-			f.t.SetMark(childA, sidebar.Mark{Arm: tt.arm, Tone: "purple"})
-
-			// Act
-			f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: tt.step})
-
-			// Assert
-			if got := f.footer.last(); len(got) != 1 || got[0].Status != tt.want {
-				t.Fatalf("footer = %+v, want the child drawn %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestAMergesEndReturnsTheChildToItsArmsWord(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "merging", Tone: "purple"})
-	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepCommitting})
-
-	// Act
-	f.t.SetMerge(childA, footer.MergeFacts{State: "failed"})
-	f.t.SetMark(childA, sidebar.Mark{Arm: "merge_failed", Tone: "blue"})
-
-	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Status != "failed" {
-		t.Fatalf("footer = %+v, want the child drawn in its arm's word", got)
-	}
-}
-
-func TestAnUnmovedStepHandsNoNewList(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "merging", Tone: "purple"})
-	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepTesting})
-	before := f.handed()
-
-	// Act
-	f.t.SetMerge(childA, footer.MergeFacts{State: "merging", Step: footer.StepTesting})
-
-	// Assert
-	if after := f.handed(); after != before {
-		t.Fatalf("handed %v after %v, want nothing handed for an unmoved step", after, before)
-	}
-}
-
 func TestAChildsSessionFiguresAndOpeningInstantReachItsFooterRow(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -817,39 +752,51 @@ func TestAChildsChangedSessionFiguresHandTheFooterANewList(t *testing.T) {
 	}
 }
 
-func TestAFooterChildRowDrawsOneWordPerStatus(t *testing.T) {
-	for _, tc := range []struct{ arm, tone, word string }{
-		{"idle_async", "yellow", "detached"},
-		{"vendor_fault", "turquoise", "vendor"},
-		{"thinking", "red", "thinking"},
-		{"permission", "green", "permission"},
-	} {
-		t.Run(tc.arm, func(t *testing.T) {
+func TestAFooterChildRowCarriesItsSidebarRowsMark(t *testing.T) {
+	tests := []struct {
+		name string
+		mark sidebar.Mark
+		want string
+	}{
+		{name: "a bare arm", mark: sidebar.Mark{Arm: "thinking", Tone: "red"}, want: `arm:{name:"thinking"}`},
+		{name: "a cold gate keeps the sidebar's arm", mark: sidebar.Mark{Arm: "cold_gate", Tone: "green"}, want: `arm:{name:"cold_gate"}`},
+		{name: "a one-shot", mark: sidebar.Mark{Arm: "thinking", Tone: "red", OneShot: true}, want: `arm:{name:"thinking"} one_shot:{}`},
+		{name: "a merge turn", mark: sidebar.Mark{Arm: "thinking", Tone: "red", MergeTurn: true}, want: `arm:{name:"thinking"} merge_turn:{}`},
+		{name: "a paused merge", mark: sidebar.Mark{Arm: "merge_queued", Tone: "purple", MergePaused: true}, want: `arm:{name:"merge_queued"} merge_paused:{}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture()
 			f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
 
 			// Act
-			f.t.SetMark(childA, sidebar.Mark{Arm: tc.arm, Tone: tc.tone})
+			f.t.SetMark(childA, tt.mark)
 
 			// Assert
-			if got := f.footer.last(); len(got) != 1 || got[0].Status != tc.word || got[0].Tone != tc.tone {
-				t.Fatalf("footer = %+v, want %q in %q", got, tc.word, tc.tone)
+			want := &frontendv1.FeedChildMark{}
+			if err := prototext.Unmarshal([]byte(tt.want), want); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.footer.last(); len(got) != 1 || !proto.Equal(got[0].Mark, want) || got[0].Settled {
+				t.Fatalf("footer = %+v, want the one child with the mark %s", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestAFooterChildRowDrawsAColdGateAsColdInGrey(t *testing.T) {
+func TestAChangedMarkFlagHandsTheFooterANewList(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red"})
+	sets := len(f.footer.sets)
 
 	// Act
-	f.t.SetMark(childA, sidebar.Mark{Arm: "cold_gate", Tone: "green"})
+	f.t.SetMark(childA, sidebar.Mark{Arm: "thinking", Tone: "red", OneShot: true})
 
 	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Status != "cold" || got[0].Tone != "none" {
-		t.Fatalf("footer = %+v, want cold in none (grey)", got)
+	if len(f.footer.sets) != sets+1 || f.footer.last()[0].Mark.GetOneShot() == nil {
+		t.Fatalf("footer sets = %+v, want one more list whose child carries the one-shot marker", f.footer.sets)
 	}
 }

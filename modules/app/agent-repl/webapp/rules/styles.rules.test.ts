@@ -64,10 +64,10 @@ import { REVEAL_HIGHLIGHT_MS } from "../src/feed/feed.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE } from "../src/sidebar/band-fit.js";
 
 /**
- * The scope the status mark's rules are written under: the sidebar and a
- * child's feed bubble head, which both draw it through `status-mark.ts`.
+ * The scope the status mark's rules are written under: the sidebar, a
+ * child's feed bubble head and an expanded footer child row, which all draw it through `status-mark.ts`.
  */
-const MARK_SCOPE = ":is(#ws-sidebar, .feed-child-head)";
+const MARK_SCOPE = ":is(#ws-sidebar, .feed-child-head, .footer-child-row)";
 
 /** The selectors on which any `user-select`/`-webkit-user-select` is `none`. */
 function selectorsSuppressingSelection(css: string): string[] {

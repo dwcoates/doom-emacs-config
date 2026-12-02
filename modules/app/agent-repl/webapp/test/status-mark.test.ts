@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { FeedChildSchema } from "../../proto/gen/ts/frontend/v1/feed_pb";
-import { drawStatusMark } from "../src/status-mark.js";
+import { FeedChildMarkSchema, FeedChildSchema } from "../../proto/gen/ts/frontend/v1/feed_pb";
+import { FooterChildRowSchema } from "../../proto/gen/ts/frontend/v1/footer_pb";
+import { drawStatusMark, markFacts, statusNameTone } from "../src/status-mark.js";
+import { MalformedView } from "../src/rpc/malformed.js";
+import { drawFooterChildRow } from "../src/footer/expanded.js";
 import { drawRosterRow } from "../src/sidebar/row.js";
 import { drawFeedChild } from "../src/feed/child.js";
 import { GLYPH_IMAGES, NO_MARKERS, ROSTER_ARM_CLASS, ROSTER_STATUS_CASES, type RosterStatusCase, type RowMarkers } from "../src/sidebar/tones.js";
@@ -107,6 +110,66 @@ const STANDINGS: ReadonlyArray<[string, RosterStatusCase, RowMarkers]> = [
 describe("a child bubble's mark against its sidebar row's", () => {
   it.each(STANDINGS)("draws %s exactly as the sidebar row does", (_name, arm, markers) => {
     expect(bubbleMark(arm, markers).outerHTML).toBe(sidebarMark(arm, markers).outerHTML);
+  });
+});
+
+/** The status mark a footer child row for a child on ARM with MARKERS draws. */
+function footerRowMark(arm: RosterStatusCase, markers: RowMarkers): HTMLElement {
+  const u = create(FooterChildRowSchema, {
+    name: { text: "fix-a" },
+    select: { target: { id: "ws-1" } },
+    runtime: { startedAtMs: 0n },
+    mark: {
+      arm: { name: protoArmName(arm) },
+      ...(markers.oneShot ? { oneShot: {} } : {}),
+      ...(markers.mergeTurn ? { mergeTurn: {} } : {}),
+      ...(markers.mergePaused ? { mergePaused: {} } : {}),
+    },
+  });
+  const ctx = scriptedAppContext({}, { workspace: WORKSPACE, failures: new RecordingSink() });
+  return drawFooterChildRow(u, { ctx } as never, "R.rows[0]").querySelector<HTMLElement>(".footer-row-main > .st")!;
+}
+
+describe("a footer child row's mark against its sidebar row's", () => {
+  it.each(STANDINGS)("draws %s exactly as the sidebar row does", (_name, arm, markers) => {
+    expect(footerRowMark(arm, markers).outerHTML).toBe(sidebarMark(arm, markers).outerHTML);
+  });
+});
+
+describe("markFacts", () => {
+  it("reads the arm and each marker's presence off a wire mark", () => {
+    const mark = create(FeedChildMarkSchema, { arm: { name: "merge_queued" }, mergePaused: {} });
+    expect(markFacts(mark, "R.mark")).toEqual({
+      arm: "mergeQueued",
+      markers: { oneShot: false, mergeTurn: false, mergePaused: true },
+    });
+  });
+
+  it("refuses a mark with no arm, naming the field", () => {
+    expect(() => markFacts(create(FeedChildMarkSchema, {}), "R.mark")).toThrow(MalformedView);
+  });
+
+  it("refuses an arm the schema does not spell, naming the field", () => {
+    expect(() => markFacts(create(FeedChildMarkSchema, { arm: { name: "chartreuse" } }), "R.mark")).toThrow(MalformedView);
+  });
+});
+
+describe("statusNameTone", () => {
+  it.each([
+    ["a turn in flight holds its red", "thinking", NO_MARKERS, "tone-red"],
+    ["a merge turn is the turn's red beside the purple mark", "thinking", { ...NO_MARKERS, mergeTurn: true }, "tone-red"],
+    ["an idle workspace wears its status color", "ready", NO_MARKERS, "tone-green"],
+    ["a cold gate wears its status color", "coldGate", NO_MARKERS, "tone-green"],
+  ] as const)("%s", (_name, arm, markers, want) => {
+    expect(statusNameTone({ arm, markers })).toBe(want);
+  });
+
+  it("answers the resting ink for an arm the vocabulary colors none", () => {
+    expect(statusNameTone({ arm: "inactive", markers: NO_MARKERS })).toBeUndefined();
+  });
+
+  it("answers the resting ink for a background row with no unread turn end", () => {
+    expect(statusNameTone({ arm: "idleAsync", markers: NO_MARKERS })).toBeUndefined();
   });
 });
 

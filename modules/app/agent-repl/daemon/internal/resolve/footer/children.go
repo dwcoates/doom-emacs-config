@@ -29,11 +29,13 @@ type OpenChild struct {
 	Ref *workspacev1.WorkspaceRef
 	// Name is the child's workspace name.
 	Name string
-	// Status is the child's status word, as its sidebar row draws it.
-	Status string
-	// Tone is the child's canonical status color name, from
-	// render-colors.json's `colors`, as its sidebar row draws it.
-	Tone string
+	// Mark is the facts the child's sidebar row draws its status mark from,
+	// so the footer row's icon and name color are the sidebar row's. Nil
+	// exactly when Settled.
+	Mark *frontendv1.FeedChildMark
+	// Settled marks a followed workspace that is no longer open (merged or
+	// closed): a subscription row with no arm, so no Mark.
+	Settled bool
 	// ShortSummary is the child's short summary, empty while it has none.
 	ShortSummary string
 	// WaitingOnUser reports that the child has a permission or a question
@@ -58,30 +60,28 @@ type OpenChild struct {
 // were created, oldest first. An empty list retires the chip and empties the
 // panel.
 //
-// EVERY CHILD HANDED HAS A STATUS WORD AND A TONE. The children tracker lists
-// a child only once the sidebar has decided its arm, and a row's tone is a
-// color name of render-colors.json, which the webapp refuses when empty
+// EVERY CHILD HANDED HAS A MARK. The children tracker lists a child only once
+// the sidebar has decided its arm, and the webapp refuses a mark without one
 // (2026-11-26: every WatchFooter push carrying a child the tracker had no arm
-// for was skipped). A child without either is recorded at ERROR and the
-// resolver fails hard rather than draw it.
+// for was skipped). A child without it is recorded at ERROR and the resolver
+// fails hard rather than draw it.
 func (r *resolver) SetOpenChildren(parent ids.WorkspaceID, children []OpenChild) {
 	for _, child := range children {
-		if child.Status != "" && child.Tone != "" {
+		if child.Mark.GetArm().GetName() != "" {
 			continue
 		}
 		r.mu.Lock()
 		log := r.logOf(parent, r.stateLocked(parent))
 		r.mu.Unlock()
-		log.Error("daemon.footer.set_open_children", "an open child was handed to the footer without its status word or its tone",
+		log.Error("daemon.footer.set_open_children", "an open child was handed to the footer without its status mark",
 			dlog.Context{
 				"parent":              string(parent),
 				"child_id":            child.Ref.GetId(),
 				"child_name":          child.Name,
-				"status":              child.Status,
-				"tone":                child.Tone,
+				"mark":                child.Mark.String(),
 				"invariant_violation": "the children tracker hands only children whose arm is decided",
 			})
-		panic(fmt.Sprintf("footer: open child %q of %q handed without its status word or its tone", child.Ref.GetId(), parent))
+		panic(fmt.Sprintf("footer: open child %q of %q handed without its status mark", child.Ref.GetId(), parent))
 	}
 	r.mutate(parent, "daemon.footer.set_open_children", logsite.Msg("the footer took the workspace's open children"),
 		dlog.Context{"children": len(children)}, func(s *wsState) { s.children = append([]OpenChild(nil), children...) })
@@ -119,9 +119,9 @@ func childRows(children []OpenChild) []*frontendv1.FooterChildRow {
 	for _, child := range children {
 		row := &frontendv1.FooterChildRow{
 			Name:    &frontendv1.FooterChildRowName{Text: child.Name},
-			Status:  &frontendv1.FooterChildRowStatus{Text: child.Status, Tone: child.Tone},
 			Select:  &frontendv1.FooterChildRowSelect{Target: child.Ref},
 			Runtime: &frontendv1.FooterChildRowRuntime{StartedAtMs: epochMs(child.OpenedAt)},
+			Mark:    child.Mark,
 		}
 		if child.ShortSummary != "" {
 			row.ShortSummary = &frontendv1.FooterChildRowShortSummary{Text: child.ShortSummary}

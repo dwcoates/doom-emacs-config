@@ -19,25 +19,25 @@ import (
 
 // SetSubscriptions installs SUBSCRIBER's followed workspaces WHOLE, oldest
 // subscription first. An empty list retires the chip and empties the panel.
-// Every row has a status word and a tone, as a child's does.
+// Every row has a status mark, as a child's does, or is Settled and has none.
 func (r *resolver) SetSubscriptions(subscriber ids.WorkspaceID, followed []OpenChild) {
 	for _, row := range followed {
-		if row.Status != "" && row.Tone != "" {
+		if (row.Mark.GetArm().GetName() != "") != row.Settled {
 			continue
 		}
 		r.mu.Lock()
 		log := r.logOf(subscriber, r.stateLocked(subscriber))
 		r.mu.Unlock()
-		log.Error("daemon.footer.set_subscriptions", "a subscribed workspace was handed to the footer without its status word or its tone",
+		log.Error("daemon.footer.set_subscriptions", "a subscribed workspace was handed to the footer with neither a status mark nor the settled flag, or with both",
 			dlog.Context{
 				"subscriber":          string(subscriber),
 				"followed_id":         row.Ref.GetId(),
 				"followed_name":       row.Name,
-				"status":              row.Status,
-				"tone":                row.Tone,
+				"mark":                row.Mark.String(),
+				"settled":             row.Settled,
 				"invariant_violation": "the children tracker hands only subscriptions whose status is decided",
 			})
-		panic(fmt.Sprintf("footer: subscribed workspace %q of %q handed without its status word or its tone", row.Ref.GetId(), subscriber))
+		panic(fmt.Sprintf("footer: subscribed workspace %q of %q handed with neither a status mark nor the settled flag, or with both", row.Ref.GetId(), subscriber))
 	}
 	r.mutate(subscriber, "daemon.footer.set_subscriptions", logsite.Msg("the footer took the workspace's subscriptions"),
 		dlog.Context{"subscriptions": len(followed)}, func(s *wsState) { s.subscriptions = append([]OpenChild(nil), followed...) })

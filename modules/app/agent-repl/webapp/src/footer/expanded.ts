@@ -89,7 +89,7 @@ import { createLogger } from "../log.js";
 import { jumpToWorkspace, type JumpSite } from "../feed/merge/jump.js";
 import { MERGE_GLYPH } from "../merge-glyph.js";
 import { guardMalformed } from "../rpc/guard.js";
-import { toneClass, wireColor } from "../vocab.js";
+import { drawStatusMark, markFacts, statusNameTone } from "../status-mark.js";
 import type { AppContext } from "../rpc/context.js";
 import { isMalformedView } from "../rpc/malformed.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
@@ -770,7 +770,7 @@ export function drawFooterAgentRowModel(u: FooterAgentRowModel | undefined): HTM
  * THE FIGURE COLUMNS (owner requests, 2026-10-01, 2026-10-22, 2026-11-27):
  * the agents panel's subagent rows and the children panel's child rows are
  * ONE row shape, laid out here so the two cannot drift. A row is its main
- * cell, then the kind's own LEADING columns (a child's status), then tokens ·
+ * cell, then the kind's own LEADING columns (a child's summary), then tokens ·
  * duration · model · caret, the cells the panel's grid takes through
  * `subgrid` (styles.css, "shared column tables").
  */
@@ -1019,14 +1019,12 @@ const CHILD_JUMP: JumpSite = {
 
 /** What differs between a child's row and a subscription's, which is otherwise the same row. */
 interface ChildRowKind {
-  readonly panel: "children" | "subscriptions";
-  readonly glyph: string;
   readonly jump: JumpSite;
   /** Whether the row's trailing X closes the workspace: a child's, never a followed workspace's. */
   readonly closable: boolean;
 }
 
-const CHILD_ROW_KIND: ChildRowKind = { panel: "children", glyph: MERGE_GLYPH, jump: CHILD_JUMP, closable: true };
+const CHILD_ROW_KIND: ChildRowKind = { jump: CHILD_JUMP, closable: true };
 
 /** Where a subscription row's jump is recorded and its refusal drawn. */
 const SUBSCRIPTION_JUMP: JumpSite = {
@@ -1035,12 +1033,10 @@ const SUBSCRIPTION_JUMP: JumpSite = {
   refusalClass: "footer-row-refusal",
 };
 
-/** The glyph of the subscriptions chip and of each subscription row. */
+/** The glyph of the subscriptions chip. */
 export const SUBSCRIPTION_GLYPH = "⇉";
 
 const SUBSCRIPTION_ROW_KIND: ChildRowKind = {
-  panel: "subscriptions",
-  glyph: SUBSCRIPTION_GLYPH,
   jump: SUBSCRIPTION_JUMP,
   closable: false,
 };
@@ -1057,7 +1053,7 @@ export function drawFooterExpandedSubscriptions(
   path: string,
 ): HTMLElement[] {
   return [
-    figureColumnsHeader(document.createElement("span"), ["summary", "status"]),
+    figureColumnsHeader(document.createElement("span"), ["summary"]),
     ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`, SUBSCRIPTION_ROW_KIND)),
   ];
 }
@@ -1073,15 +1069,19 @@ export function drawFooterExpandedChildren(
   path: string,
 ): HTMLElement[] {
   return [
-    figureColumnsHeader(document.createElement("span"), ["summary", "status"]),
+    figureColumnsHeader(document.createElement("span"), ["summary"]),
     ...u.rows.map((row, index) => drawFooterChildRow(row, deps, `${path}.rows[${index}]`)),
   ];
 }
 
 /**
  * One open child, laid out as a subagent row is (owner request, 2026-11-27):
- * [⇄ · name] · summary · status, in its canonical color · tokens ·
- * duration · model · ▸. One row tall: the child's turn activity is not drawn
+ * [status icon · name] · summary · tokens · duration · model · ▸. The
+ * icon and the name's color are the child's sidebar row's (owner request,
+ * 2026-12-02): the one status mark (`drawStatusMark`) and the sidebar's own
+ * name ink (`statusNameTone`), drawn from `FooterChildRow.mark`. A followed
+ * workspace that has merged or closed has no mark: no icon, and its name in
+ * the muted grey. One row tall: the child's turn activity is not drawn
  * here (owner ruling, 2026-12-01), so the summary column is the only words
  * the row carries beside the name.
  */
@@ -1092,21 +1092,26 @@ export function drawFooterChildRow(
   kind: ChildRowKind = CHILD_ROW_KIND,
 ): HTMLElement {
   const target = requireMessage(requireMessage(u.select, `${path}.select`).target, `${path}.select.target`);
-  const status = requireMessage(u.status, `${path}.status`);
   const row = document.createElement("div");
   row.className = "footer-row footer-child-row";
   row.setAttribute("data-child", target.id);
   const main = rowMain();
-  main.appendChild(glyph(kind.panel, kind.glyph));
-  main.appendChild(rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text));
+  const name = rowText("footer-row-label", requireMessage(u.name, `${path}.name`).text);
+  if (u.mark === undefined) {
+    row.setAttribute("data-settled", "");
+  } else {
+    const facts = markFacts(u.mark, `${path}.mark`);
+    main.appendChild(drawStatusMark(facts.arm, `${path}.mark`, facts.markers));
+    const tone = statusNameTone(facts);
+    if (tone !== undefined) name.classList.add(tone);
+  }
+  main.appendChild(name);
   // The icon and name are the row's title, in the main cell on the far left.
   // The summary is a column of its own right of the title, drawn empty while
   // the child has set none so every row keeps the grid's cells.
   const summary = rowText("footer-row-description", u.shortSummary?.text ?? "");
   summary.classList.add("footer-row-summary");
-  const state = rowText("footer-row-state", status.text);
-  state.classList.add(toneClass(wireColor(status.tone, `${path}.status.tone`)));
-  layFigureColumns(row, main, [summary, state], {
+  layFigureColumns(row, main, [summary], {
     tokens: drawFooterChildRowTokens(u.tokens),
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
