@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
+	"agentrepl/testrun/roster"
 	"agentrepl/testrun/seatwait"
 
 	"agent-repld/internal/dlog"
@@ -1211,5 +1212,46 @@ func TestAnAgentsMergeRequestStartsNoTestRun(t *testing.T) {
 	}
 	if state, ok := h.entryState(); !ok || state != wsm.MergeRequested {
 		t.Fatalf("queue entry = %v, %v; want the merge recorded at once", state, ok)
+	}
+}
+
+// TestRulesFirstSplitsAFullSelectionIntoPhasesAFullRunRuns covers the gate's
+// two phases of a full selection: the rule suites, then the rest, which the
+// gate names with --suites. Neither phase may name a suite a full run does not
+// run, because the runner refuses a named coverage-only suite outside a
+// coverage run and the rest round then ran nothing.
+func TestRulesFirstSplitsAFullSelectionIntoPhasesAFullRunRuns(t *testing.T) {
+	// Arrange.
+	rules := roster.RuleSuites()
+	selection := FullSelection("the paths could not be read")
+
+	// Act.
+	phases := rulesFirst(selection, rules)
+
+	// Assert.
+	if len(phases) != 2 {
+		t.Fatalf("phases = %d, want the rule suites then the rest", len(phases))
+	}
+	for i, phase := range phases {
+		for _, suite := range phase.Suites {
+			s, ok := roster.Lookup(suite)
+			if !ok || s.Runs != roster.RunsAlways {
+				t.Fatalf("phase %d names %q, which a full run does not run", i, suite)
+			}
+		}
+	}
+	for _, suite := range phases[0].Suites {
+		if !slices.Contains(rules, suite) {
+			t.Fatalf("the first phase names %q, which is no rule suite", suite)
+		}
+	}
+	var rest []string
+	for _, suite := range FullRunSuites {
+		if !slices.Contains(rules, suite) {
+			rest = append(rest, suite)
+		}
+	}
+	if strings.Join(phases[1].Suites, ",") != strings.Join(rest, ",") {
+		t.Fatalf("the rest phase = %v, want every full-run suite that is no rule %v", phases[1].Suites, rest)
 	}
 }

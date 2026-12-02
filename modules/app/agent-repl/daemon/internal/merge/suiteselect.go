@@ -44,6 +44,28 @@ import (
 // drifted seven suites behind it.
 var AllSuites = roster.Names()
 
+// FullRunSuites are the suites a full run runs, in roster order: the roster
+// less the suites that run only in a coverage run or only when named. A
+// full selection names THESE and never AllSuites: the gate's rest round
+// names its suites with --suites, and the runner refuses a named
+// coverage-only suite outside a coverage run (naming it and running nothing
+// would read as a pass), so a round naming the whole roster ran nothing.
+var FullRunSuites = fullRunSuites()
+
+func fullRunSuites() []string {
+	var names []string
+	for _, name := range roster.Names() {
+		s, ok := roster.Lookup(name)
+		if !ok {
+			panic(fmt.Sprintf("merge: roster.Names holds %q, which roster.Lookup does not know", name))
+		}
+		if s.Runs == roster.RunsAlways {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // scriptHarnessSuites are the suites that test the module's own bin/ scripts.
 var scriptHarnessSuites = roster.Harnesses()
 
@@ -253,9 +275,10 @@ const maxReasonPaths = 6
 
 // SuiteSelection is the gate's decision for one merge.
 type SuiteSelection struct {
-	// Suites are the selected suite names, in AllSuites order. It holds the FULL
-	// roster when Full is true, so a caller never has to special-case the
-	// conservative answer into an empty argument list. It is EMPTY when nothing
+	// Suites are the selected suite names, in AllSuites order. It holds every
+	// suite a full run runs (FullRunSuites) when Full is true, so a caller
+	// never has to special-case the conservative answer into an empty
+	// argument list. It is EMPTY when nothing
 	// the merge changed is something a suite tests: the gate then runs nothing.
 	Suites []string
 	// Full reports that the complete set was chosen, because a touched module
@@ -288,9 +311,9 @@ func (r suiteRule) matches(path string) bool {
 
 // FullSelection is the conservative answer for a change whose paths could not
 // be read: a gate that narrowed itself on an unread change would be narrowing
-// on nothing.
+// on nothing. It names the suites a full run runs (FullRunSuites).
 func FullSelection(reason string) SuiteSelection {
-	return SuiteSelection{Suites: append([]string(nil), AllSuites...), Full: true, Reason: reason}
+	return SuiteSelection{Suites: append([]string(nil), FullRunSuites...), Full: true, Reason: reason}
 }
 
 // SelectSuites decides which suites the gate runs for a change touching paths.

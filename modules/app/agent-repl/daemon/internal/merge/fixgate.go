@@ -44,9 +44,9 @@ type fixGateRun struct {
 
 // newFixGateRun answers finish F's next gate attempt, begun now, and draws
 // its card live. The attempt runs the full suite, so its card lists every
-// suite (AllSuites) waiting from its start.
+// suite a full run runs (FullRunSuites) waiting from its start.
 func (o *orchestrator) newFixGateRun(f wsm.RemediationFinish, fields dlog.Context) *fixGateRun {
-	g := &fixGateRun{o: o, f: f, attempt: f.GateRounds + 1, begun: o.deps.Now(), tracker: newSuiteTracker(o.nowMS, AllSuites), fields: fields}
+	g := &fixGateRun{o: o, f: f, attempt: f.GateRounds + 1, begun: o.deps.Now(), tracker: newSuiteTracker(o.nowMS, FullRunSuites), fields: fields}
 	g.log = o.fixGateLog(f.Workspace, g.attempt)
 	g.publish(g.live(), false)
 	return g

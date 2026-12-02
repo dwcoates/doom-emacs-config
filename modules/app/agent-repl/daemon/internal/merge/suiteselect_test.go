@@ -2,6 +2,7 @@ package merge
 
 import (
 	"agentrepl/testrun/roster"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -240,8 +241,8 @@ func TestSelectSuitesUnknownPathSelectsEverything(t *testing.T) {
 	if !got.Full {
 		t.Fatalf("an unmapped path did not select the full set: %v", got.Suites)
 	}
-	if len(got.Suites) != len(AllSuites) {
-		t.Fatalf("full selection has %d suites, want the whole roster of %d", len(got.Suites), len(AllSuites))
+	if strings.Join(got.Suites, ",") != strings.Join(FullRunSuites, ",") {
+		t.Fatalf("full selection = %v, want every suite a full run runs %v", got.Suites, FullRunSuites)
 	}
 	if !strings.Contains(got.Reason, "modules/app/agent-repl/newthing/main.go") {
 		t.Fatalf("the reason does not name the unmapped path: %q", got.Reason)
@@ -392,15 +393,62 @@ func TestSelectSuitesNamesWhyNothingRuns(t *testing.T) {
 	}
 }
 
-// TestFullSelectionIsTheWholeRoster covers the unread change's answer.
-func TestFullSelectionIsTheWholeRoster(t *testing.T) {
+// TestFullSelectionIsEverySuiteAFullRunRuns covers the unread change's
+// answer: every suite a full run runs, and not the roster's coverage-only or
+// named-only suites.
+func TestFullSelectionIsEverySuiteAFullRunRuns(t *testing.T) {
 	// Act.
 	got := FullSelection("the paths could not be read")
 
 	// Assert.
-	if !got.Full || strings.Join(got.Suites, ",") != strings.Join(AllSuites, ",") || got.Empty() {
-		t.Fatalf("FullSelection = %+v, want the whole roster", got)
+	if !got.Full || strings.Join(got.Suites, ",") != strings.Join(FullRunSuites, ",") || got.Empty() {
+		t.Fatalf("FullSelection = %+v, want every suite a full run runs", got)
 	}
+}
+
+// TestFullRunSuitesAreTheRosterLessTheConditionalSuites covers what a full
+// selection may name: the gate passes a non-full phase with --suites, and the
+// runner refuses a named coverage-only suite outside a coverage run, so a
+// phase naming one ran nothing (eight merges gave up on it on 2026-12-02).
+func TestFullRunSuitesAreTheRosterLessTheConditionalSuites(t *testing.T) {
+	tests := []struct {
+		name  string
+		suite string
+		runs  roster.RunCondition
+		want  bool
+	}{
+		{name: "an always-run suite is named", suite: "daemon", runs: roster.RunsAlways, want: true},
+		{name: "a coverage-only suite is left out", suite: "webapp-coverage-honesty", runs: roster.RunsInCoverage, want: false},
+		{name: "a named-only suite is left out", suite: "e2e-perf", runs: roster.RunsWhenNamed, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the case's suite is in the roster under the condition it says.
+			s, ok := roster.Lookup(tt.suite)
+			if !ok || s.Runs != tt.runs {
+				t.Fatalf("roster.Lookup(%q) = %+v, %v; want a suite with Runs %v", tt.suite, s, ok, tt.runs)
+			}
+
+			// Act.
+			got := slices.Contains(FullRunSuites, tt.suite)
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("FullRunSuites holds %q: %v, want %v", tt.suite, got, tt.want)
+			}
+		})
+	}
+	t.Run("every full-run suite is in the roster, in its order", func(t *testing.T) {
+		var want []string
+		for _, name := range roster.Names() {
+			if s, _ := roster.Lookup(name); s.Runs == roster.RunsAlways {
+				want = append(want, name)
+			}
+		}
+		if strings.Join(FullRunSuites, ",") != strings.Join(want, ",") {
+			t.Fatalf("FullRunSuites = %v, want %v", FullRunSuites, want)
+		}
+	})
 }
 
 // TestSelectSuitesReportsInRosterOrder covers the ordering contract: a
