@@ -1,6 +1,6 @@
 ---
 name: agent-repl-install
-description: Set up everything agent-repl needs on a computer — check every requirement, install what is missing or outdated (zettel-emacs, Emacs built from a pinned fork commit, toolchains, the Zettel launcher app, the store, sidecar, persistent-wifi, chess board, Resource Manager and metrics-store services, skills, the `agent-repld` command on PATH, the git hook), walk the user through what only they can provide (environment variables, the notification and Accessibility permissions, Slack's and Zettel's notification time, the passwordless `pmset` sudo grant on macOS), and fix the requirement manifests generically when a run finds them inadequate. Use when setting up or bootstrapping agent-repl on a new machine, when an error points at the installer or a missing dependency, when the user asks whether this machine has everything agent-repl needs, or when invoked as /agent-repl-install. Any change to what agent-repl or zettel needs to build, install or run (a new or changed toolchain, dependency, version pin, build flag, or patched program such as Emacs) updates this skill and its requirement manifests in the same change.
+description: The comprehensive, living guide to installing agent-repl, surveying what a machine still needs, and configuring every configurable agent-repl feature. Sets up everything agent-repl needs on a computer — check every requirement, install what is missing or outdated (zettel-emacs, Emacs built from a pinned fork commit, toolchains, the Zettel launcher app, the store, sidecar, persistent-wifi, chess board, Resource Manager and metrics-store services, skills, the `agent-repld` command on PATH, the git hook), walk the user through what only they can provide (environment variables, the notification and Accessibility permissions, Slack's and Zettel's notification time, the passwordless `pmset` sudo grant on macOS), and fix the requirement manifests generically when a run finds them inadequate. Use when setting up or bootstrapping agent-repl on a new machine, when an error points at the installer or a missing dependency, when the user asks whether this machine has everything agent-repl needs, or when invoked as /agent-repl-install. Any change to what agent-repl or zettel needs to build, install or run (a new or changed toolchain, dependency, version pin, build flag, or patched program such as Emacs, or a configurable feature added or changed) updates this skill and its requirement manifests in the same change.
 argument-hint: "[check]"
 allowed-tools: Bash(.claude/skills/agent-repl-install/run.sh:*), Bash(~/.claude/skills/agent-repl-install/run.sh:*)
 lineage_root: user.dodge.skills.agent-repl-install
@@ -29,6 +29,16 @@ Every skill agent-repl ships, and where agents can load it. A GLOBAL skill is li
 | `/agent-repl-workspaces` | global | creates, prompts, marks, lands and follows workspaces from any session |
 | `/gns-auth-renew` | global | renews an expired GNS token in any session |
 | `/show-chess-game` | global | draws a CEE session's game in the feed |
+
+## Configuring features
+
+- A configurable feature reads an environment variable named `AGENT_REPL_<FEATURE>_<SETTING>`, with a sane default in code when it is unset.
+- The user sets it in their shell profile.
+- A launchd or systemd service that needs it receives it through its manifest entry's `env_passthrough` in `daemon/requirements.json` (see step 3b's note on `AGENT_REPL_PERSISTENT_WIFI_FREEZE_APPS`).
+- A requirement reports the variable's value.
+- Where the right value depends on the machine, the install run surveys the machine and proposes values for the user to choose; the persistent-wifi freeze list survey (workspace `freeze-apps-install-survey`) is the first instance.
+- A change that adds or changes a configurable feature updates this skill and the manifests in the same change.
+- Features are configurable where possible and never specific to one user's machine: that rule lives in the agent-repl module's `AGENTS.md`, section "agent-repl names no person: per-user values are configuration".
 
 ## Arguments
 
