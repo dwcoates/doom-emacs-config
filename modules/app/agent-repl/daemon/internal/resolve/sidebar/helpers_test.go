@@ -639,3 +639,40 @@ func hasRecord(records []dlog.Record, level, operation string) bool {
 
 // ptr answers a pointer to V.
 func ptr[T any](v T) *T { return &v }
+
+// markRecorder is a mark sink that records every move it is told, in order.
+// Every test of the mark sink records through it, so the recording is
+// written once.
+type markRecorder struct {
+	mu      sync.Mutex
+	reports []markReport
+}
+
+// markReport is one move the mark sink was told.
+type markReport struct {
+	ws   ids.WorkspaceID
+	mark sidebar.Mark
+}
+
+// option installs the recorder as the resolver's mark sink.
+func (m *markRecorder) option() sidebar.Option {
+	return sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.reports = append(m.reports, markReport{ws: ws, mark: mark})
+	})
+}
+
+// recorded answers a copy of every move recorded since the last reset.
+func (m *markRecorder) recorded() []markReport {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]markReport(nil), m.reports...)
+}
+
+// reset drops every move recorded so far.
+func (m *markRecorder) reset() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reports = nil
+}

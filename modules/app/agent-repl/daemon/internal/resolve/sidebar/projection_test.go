@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"io/fs"
 	"strings"
-	"sync"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -15,7 +14,6 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
-	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 )
@@ -314,28 +312,23 @@ func TestDrawnArmAppliesTheVendorWaitHold(t *testing.T) {
 }
 
 // holdingResolver is a live one-workspace roster whose footer holds a wait on
-// CLOCK, with the status marks the mark sink was told after bring-up.
+// CLOCK, with the status mark arms the mark sink was told after bring-up.
 func holdingResolver(t *testing.T, clock *clocktest.Manual) (sidebarResolver, func() []string) {
 	t.Helper()
-	var mu sync.Mutex
-	var arms []string
-	r, surfaces := newResolverHolding(t, clock, sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
-		mu.Lock()
-		defer mu.Unlock()
-		arms = append(arms, mark.Arm)
-	}))
+	marks := &markRecorder{}
+	r, surfaces := newResolverHolding(t, clock, marks.option())
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	sr := live(t, sidebarResolver{Resolver: r, surfaces: surfaces})
 	footerOf(t, sr).OnSessionStarted(theWS, &conversationv1.SessionStarted{
 		Contract: conversationv1.SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL,
 	})
-	mu.Lock()
-	arms = nil
-	mu.Unlock()
+	marks.reset()
 	return sr, func() []string {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]string(nil), arms...)
+		var arms []string
+		for _, report := range marks.recorded() {
+			arms = append(arms, report.mark.Arm)
+		}
+		return arms
 	}
 }
 
