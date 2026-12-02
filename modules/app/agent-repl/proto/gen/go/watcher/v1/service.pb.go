@@ -41,7 +41,7 @@ var File_watcher_v1_service_proto protoreflect.FileDescriptor
 const file_watcher_v1_service_proto_rawDesc = "" +
 	"\n" +
 	"\x18watcher/v1/service.proto\x12\n" +
-	"watcher.v1\x1a1watcher/v1/endpoint_comment_on_pull_request.proto\x1a'watcher/v1/endpoint_create_intake.proto\x1a*watcher/v1/endpoint_get_slack_status.proto\x1a?watcher/v1/endpoint_list_github_merge_queue_subscriptions.proto\x1a@watcher/v1/endpoint_list_github_workflow_run_subscriptions.proto\x1a9watcher/v1/endpoint_list_pull_request_subscriptions.proto\x1a9watcher/v1/endpoint_list_slack_thread_subscriptions.proto\x1a.watcher/v1/endpoint_post_to_slack_thread.proto\x1a*watcher/v1/endpoint_read_gate_checks.proto\x1a+watcher/v1/endpoint_read_slack_thread.proto\x1a+watcher/v1/endpoint_reconcile_follows.proto\x1a)watcher/v1/endpoint_report_comments.proto\x1a3watcher/v1/endpoint_report_github_deployments.proto\x1a.watcher/v1/endpoint_report_links_changed.proto\x1a3watcher/v1/endpoint_report_pull_request_ended.proto\x1a/watcher/v1/endpoint_set_slack_thread_mode.proto\x1a'watcher/v1/endpoint_submit_notice.proto\x1a6watcher/v1/endpoint_subscribe_github_merge_queue.proto\x1a7watcher/v1/endpoint_subscribe_github_workflow_run.proto\x1a0watcher/v1/endpoint_subscribe_pull_request.proto\x1a0watcher/v1/endpoint_subscribe_slack_thread.proto\x1a*watcher/v1/endpoint_supersede_notice.proto\x1a8watcher/v1/endpoint_unsubscribe_github_merge_queue.proto\x1a9watcher/v1/endpoint_unsubscribe_github_workflow_run.proto\x1a2watcher/v1/endpoint_unsubscribe_pull_request.proto\x1a2watcher/v1/endpoint_unsubscribe_slack_thread.proto\x1a8watcher/v1/endpoint_update_slack_reaction_settings.proto2\xb3\x11\n" +
+	"watcher.v1\x1a1watcher/v1/endpoint_comment_on_pull_request.proto\x1a'watcher/v1/endpoint_create_intake.proto\x1a*watcher/v1/endpoint_get_slack_status.proto\x1a?watcher/v1/endpoint_list_github_merge_queue_subscriptions.proto\x1a@watcher/v1/endpoint_list_github_workflow_run_subscriptions.proto\x1a9watcher/v1/endpoint_list_pull_request_subscriptions.proto\x1a9watcher/v1/endpoint_list_slack_thread_subscriptions.proto\x1a.watcher/v1/endpoint_post_to_slack_thread.proto\x1a*watcher/v1/endpoint_read_gate_checks.proto\x1a+watcher/v1/endpoint_read_slack_thread.proto\x1a+watcher/v1/endpoint_reconcile_follows.proto\x1a)watcher/v1/endpoint_report_comments.proto\x1a3watcher/v1/endpoint_report_github_deployments.proto\x1a.watcher/v1/endpoint_report_links_changed.proto\x1a3watcher/v1/endpoint_report_pull_request_ended.proto\x1a/watcher/v1/endpoint_set_slack_thread_mode.proto\x1a'watcher/v1/endpoint_submit_notice.proto\x1a6watcher/v1/endpoint_subscribe_github_merge_queue.proto\x1a7watcher/v1/endpoint_subscribe_github_workflow_run.proto\x1a0watcher/v1/endpoint_subscribe_pull_request.proto\x1a0watcher/v1/endpoint_subscribe_slack_thread.proto\x1a*watcher/v1/endpoint_supersede_notice.proto\x1a8watcher/v1/endpoint_unsubscribe_github_merge_queue.proto\x1a9watcher/v1/endpoint_unsubscribe_github_workflow_run.proto\x1a2watcher/v1/endpoint_unsubscribe_pull_request.proto\x1a2watcher/v1/endpoint_unsubscribe_slack_thread.proto\x1a8watcher/v1/endpoint_update_slack_reaction_settings.proto\x1a'watcher/v1/endpoint_watch_hotspot.proto2\xb3\x11\n" +
 	"\aWatcher\x12i\n" +
 	"\x14SubscribePullRequest\x12'.watcher.v1.SubscribePullRequestRequest\x1a(.watcher.v1.SubscribePullRequestResponse\x12o\n" +
 	"\x16UnsubscribePullRequest\x12).watcher.v1.UnsubscribePullRequestRequest\x1a*.watcher.v1.UnsubscribePullRequestResponse\x12\x81\x01\n" +
@@ -61,7 +61,7 @@ const file_watcher_v1_service_proto_rawDesc = "" +
 	"\x0fReadSlackThread\x12\".watcher.v1.ReadSlackThreadRequest\x1a#.watcher.v1.ReadSlackThreadResponse\x12`\n" +
 	"\x11PostToSlackThread\x12$.watcher.v1.PostToSlackThreadRequest\x1a%.watcher.v1.PostToSlackThreadResponse\x12W\n" +
 	"\x0eGetSlackStatus\x12!.watcher.v1.GetSlackStatusRequest\x1a\".watcher.v1.GetSlackStatusResponse\x12~\n" +
-	"\x1bUpdateSlackReactionSettings\x12..watcher.v1.UpdateSlackReactionSettingsRequest\x1a/.watcher.v1.UpdateSlackReactionSettingsResponse2\x8b\x06\n" +
+	"\x1bUpdateSlackReactionSettings\x12..watcher.v1.UpdateSlackReactionSettingsRequest\x1a/.watcher.v1.UpdateSlackReactionSettingsResponse2\xe0\x06\n" +
 	"\vWatcherHost\x12Q\n" +
 	"\fSubmitNotice\x12\x1f.watcher.v1.SubmitNoticeRequest\x1a .watcher.v1.SubmitNoticeResponse\x12Z\n" +
 	"\x0fSupersedeNotice\x12\".watcher.v1.SupersedeNoticeRequest\x1a#.watcher.v1.SupersedeNoticeResponse\x12o\n" +
@@ -70,7 +70,8 @@ const file_watcher_v1_service_proto_rawDesc = "" +
 	"\x12ReportLinksChanged\x12%.watcher.v1.ReportLinksChangedRequest\x1a&.watcher.v1.ReportLinksChangedResponse\x12r\n" +
 	"\x17ReportGithubDeployments\x12*.watcher.v1.ReportGithubDeploymentsRequest\x1a+.watcher.v1.ReportGithubDeploymentsResponse\x12W\n" +
 	"\x0eReportComments\x12!.watcher.v1.ReportCommentsRequest\x1a\".watcher.v1.ReportCommentsResponse\x12W\n" +
-	"\x0eReadGateChecks\x12!.watcher.v1.ReadGateChecksRequest\x1a\".watcher.v1.ReadGateChecksResponseB&Z$agentrepl/proto/watcher/v1;watcherv1b\x06proto3"
+	"\x0eReadGateChecks\x12!.watcher.v1.ReadGateChecksRequest\x1a\".watcher.v1.ReadGateChecksResponse\x12S\n" +
+	"\fWatchHotspot\x12\x1f.watcher.v1.WatchHotspotRequest\x1a .watcher.v1.WatchHotspotResponse0\x01B&Z$agentrepl/proto/watcher/v1;watcherv1b\x06proto3"
 
 var file_watcher_v1_service_proto_goTypes = []any{
 	(*SubscribePullRequestRequest)(nil),                // 0: watcher.v1.SubscribePullRequestRequest
@@ -100,33 +101,35 @@ var file_watcher_v1_service_proto_goTypes = []any{
 	(*ReportGithubDeploymentsRequest)(nil),             // 24: watcher.v1.ReportGithubDeploymentsRequest
 	(*ReportCommentsRequest)(nil),                      // 25: watcher.v1.ReportCommentsRequest
 	(*ReadGateChecksRequest)(nil),                      // 26: watcher.v1.ReadGateChecksRequest
-	(*SubscribePullRequestResponse)(nil),               // 27: watcher.v1.SubscribePullRequestResponse
-	(*UnsubscribePullRequestResponse)(nil),             // 28: watcher.v1.UnsubscribePullRequestResponse
-	(*ListPullRequestSubscriptionsResponse)(nil),       // 29: watcher.v1.ListPullRequestSubscriptionsResponse
-	(*CommentOnPullRequestResponse)(nil),               // 30: watcher.v1.CommentOnPullRequestResponse
-	(*SubscribeGithubMergeQueueResponse)(nil),          // 31: watcher.v1.SubscribeGithubMergeQueueResponse
-	(*UnsubscribeGithubMergeQueueResponse)(nil),        // 32: watcher.v1.UnsubscribeGithubMergeQueueResponse
-	(*ListGithubMergeQueueSubscriptionsResponse)(nil),  // 33: watcher.v1.ListGithubMergeQueueSubscriptionsResponse
-	(*SubscribeGithubWorkflowRunResponse)(nil),         // 34: watcher.v1.SubscribeGithubWorkflowRunResponse
-	(*UnsubscribeGithubWorkflowRunResponse)(nil),       // 35: watcher.v1.UnsubscribeGithubWorkflowRunResponse
-	(*ListGithubWorkflowRunSubscriptionsResponse)(nil), // 36: watcher.v1.ListGithubWorkflowRunSubscriptionsResponse
-	(*ReconcileFollowsResponse)(nil),                   // 37: watcher.v1.ReconcileFollowsResponse
-	(*SubscribeSlackThreadResponse)(nil),               // 38: watcher.v1.SubscribeSlackThreadResponse
-	(*UnsubscribeSlackThreadResponse)(nil),             // 39: watcher.v1.UnsubscribeSlackThreadResponse
-	(*SetSlackThreadModeResponse)(nil),                 // 40: watcher.v1.SetSlackThreadModeResponse
-	(*ListSlackThreadSubscriptionsResponse)(nil),       // 41: watcher.v1.ListSlackThreadSubscriptionsResponse
-	(*ReadSlackThreadResponse)(nil),                    // 42: watcher.v1.ReadSlackThreadResponse
-	(*PostToSlackThreadResponse)(nil),                  // 43: watcher.v1.PostToSlackThreadResponse
-	(*GetSlackStatusResponse)(nil),                     // 44: watcher.v1.GetSlackStatusResponse
-	(*UpdateSlackReactionSettingsResponse)(nil),        // 45: watcher.v1.UpdateSlackReactionSettingsResponse
-	(*SubmitNoticeResponse)(nil),                       // 46: watcher.v1.SubmitNoticeResponse
-	(*SupersedeNoticeResponse)(nil),                    // 47: watcher.v1.SupersedeNoticeResponse
-	(*ReportPullRequestEndedResponse)(nil),             // 48: watcher.v1.ReportPullRequestEndedResponse
-	(*CreateIntakeResponse)(nil),                       // 49: watcher.v1.CreateIntakeResponse
-	(*ReportLinksChangedResponse)(nil),                 // 50: watcher.v1.ReportLinksChangedResponse
-	(*ReportGithubDeploymentsResponse)(nil),            // 51: watcher.v1.ReportGithubDeploymentsResponse
-	(*ReportCommentsResponse)(nil),                     // 52: watcher.v1.ReportCommentsResponse
-	(*ReadGateChecksResponse)(nil),                     // 53: watcher.v1.ReadGateChecksResponse
+	(*WatchHotspotRequest)(nil),                        // 27: watcher.v1.WatchHotspotRequest
+	(*SubscribePullRequestResponse)(nil),               // 28: watcher.v1.SubscribePullRequestResponse
+	(*UnsubscribePullRequestResponse)(nil),             // 29: watcher.v1.UnsubscribePullRequestResponse
+	(*ListPullRequestSubscriptionsResponse)(nil),       // 30: watcher.v1.ListPullRequestSubscriptionsResponse
+	(*CommentOnPullRequestResponse)(nil),               // 31: watcher.v1.CommentOnPullRequestResponse
+	(*SubscribeGithubMergeQueueResponse)(nil),          // 32: watcher.v1.SubscribeGithubMergeQueueResponse
+	(*UnsubscribeGithubMergeQueueResponse)(nil),        // 33: watcher.v1.UnsubscribeGithubMergeQueueResponse
+	(*ListGithubMergeQueueSubscriptionsResponse)(nil),  // 34: watcher.v1.ListGithubMergeQueueSubscriptionsResponse
+	(*SubscribeGithubWorkflowRunResponse)(nil),         // 35: watcher.v1.SubscribeGithubWorkflowRunResponse
+	(*UnsubscribeGithubWorkflowRunResponse)(nil),       // 36: watcher.v1.UnsubscribeGithubWorkflowRunResponse
+	(*ListGithubWorkflowRunSubscriptionsResponse)(nil), // 37: watcher.v1.ListGithubWorkflowRunSubscriptionsResponse
+	(*ReconcileFollowsResponse)(nil),                   // 38: watcher.v1.ReconcileFollowsResponse
+	(*SubscribeSlackThreadResponse)(nil),               // 39: watcher.v1.SubscribeSlackThreadResponse
+	(*UnsubscribeSlackThreadResponse)(nil),             // 40: watcher.v1.UnsubscribeSlackThreadResponse
+	(*SetSlackThreadModeResponse)(nil),                 // 41: watcher.v1.SetSlackThreadModeResponse
+	(*ListSlackThreadSubscriptionsResponse)(nil),       // 42: watcher.v1.ListSlackThreadSubscriptionsResponse
+	(*ReadSlackThreadResponse)(nil),                    // 43: watcher.v1.ReadSlackThreadResponse
+	(*PostToSlackThreadResponse)(nil),                  // 44: watcher.v1.PostToSlackThreadResponse
+	(*GetSlackStatusResponse)(nil),                     // 45: watcher.v1.GetSlackStatusResponse
+	(*UpdateSlackReactionSettingsResponse)(nil),        // 46: watcher.v1.UpdateSlackReactionSettingsResponse
+	(*SubmitNoticeResponse)(nil),                       // 47: watcher.v1.SubmitNoticeResponse
+	(*SupersedeNoticeResponse)(nil),                    // 48: watcher.v1.SupersedeNoticeResponse
+	(*ReportPullRequestEndedResponse)(nil),             // 49: watcher.v1.ReportPullRequestEndedResponse
+	(*CreateIntakeResponse)(nil),                       // 50: watcher.v1.CreateIntakeResponse
+	(*ReportLinksChangedResponse)(nil),                 // 51: watcher.v1.ReportLinksChangedResponse
+	(*ReportGithubDeploymentsResponse)(nil),            // 52: watcher.v1.ReportGithubDeploymentsResponse
+	(*ReportCommentsResponse)(nil),                     // 53: watcher.v1.ReportCommentsResponse
+	(*ReadGateChecksResponse)(nil),                     // 54: watcher.v1.ReadGateChecksResponse
+	(*WatchHotspotResponse)(nil),                       // 55: watcher.v1.WatchHotspotResponse
 }
 var file_watcher_v1_service_proto_depIdxs = []int32{
 	0,  // 0: watcher.v1.Watcher.SubscribePullRequest:input_type -> watcher.v1.SubscribePullRequestRequest
@@ -156,35 +159,37 @@ var file_watcher_v1_service_proto_depIdxs = []int32{
 	24, // 24: watcher.v1.WatcherHost.ReportGithubDeployments:input_type -> watcher.v1.ReportGithubDeploymentsRequest
 	25, // 25: watcher.v1.WatcherHost.ReportComments:input_type -> watcher.v1.ReportCommentsRequest
 	26, // 26: watcher.v1.WatcherHost.ReadGateChecks:input_type -> watcher.v1.ReadGateChecksRequest
-	27, // 27: watcher.v1.Watcher.SubscribePullRequest:output_type -> watcher.v1.SubscribePullRequestResponse
-	28, // 28: watcher.v1.Watcher.UnsubscribePullRequest:output_type -> watcher.v1.UnsubscribePullRequestResponse
-	29, // 29: watcher.v1.Watcher.ListPullRequestSubscriptions:output_type -> watcher.v1.ListPullRequestSubscriptionsResponse
-	30, // 30: watcher.v1.Watcher.CommentOnPullRequest:output_type -> watcher.v1.CommentOnPullRequestResponse
-	31, // 31: watcher.v1.Watcher.SubscribeGithubMergeQueue:output_type -> watcher.v1.SubscribeGithubMergeQueueResponse
-	32, // 32: watcher.v1.Watcher.UnsubscribeGithubMergeQueue:output_type -> watcher.v1.UnsubscribeGithubMergeQueueResponse
-	33, // 33: watcher.v1.Watcher.ListGithubMergeQueueSubscriptions:output_type -> watcher.v1.ListGithubMergeQueueSubscriptionsResponse
-	34, // 34: watcher.v1.Watcher.SubscribeGithubWorkflowRun:output_type -> watcher.v1.SubscribeGithubWorkflowRunResponse
-	35, // 35: watcher.v1.Watcher.UnsubscribeGithubWorkflowRun:output_type -> watcher.v1.UnsubscribeGithubWorkflowRunResponse
-	36, // 36: watcher.v1.Watcher.ListGithubWorkflowRunSubscriptions:output_type -> watcher.v1.ListGithubWorkflowRunSubscriptionsResponse
-	37, // 37: watcher.v1.Watcher.ReconcileFollows:output_type -> watcher.v1.ReconcileFollowsResponse
-	38, // 38: watcher.v1.Watcher.SubscribeSlackThread:output_type -> watcher.v1.SubscribeSlackThreadResponse
-	39, // 39: watcher.v1.Watcher.UnsubscribeSlackThread:output_type -> watcher.v1.UnsubscribeSlackThreadResponse
-	40, // 40: watcher.v1.Watcher.SetSlackThreadMode:output_type -> watcher.v1.SetSlackThreadModeResponse
-	41, // 41: watcher.v1.Watcher.ListSlackThreadSubscriptions:output_type -> watcher.v1.ListSlackThreadSubscriptionsResponse
-	42, // 42: watcher.v1.Watcher.ReadSlackThread:output_type -> watcher.v1.ReadSlackThreadResponse
-	43, // 43: watcher.v1.Watcher.PostToSlackThread:output_type -> watcher.v1.PostToSlackThreadResponse
-	44, // 44: watcher.v1.Watcher.GetSlackStatus:output_type -> watcher.v1.GetSlackStatusResponse
-	45, // 45: watcher.v1.Watcher.UpdateSlackReactionSettings:output_type -> watcher.v1.UpdateSlackReactionSettingsResponse
-	46, // 46: watcher.v1.WatcherHost.SubmitNotice:output_type -> watcher.v1.SubmitNoticeResponse
-	47, // 47: watcher.v1.WatcherHost.SupersedeNotice:output_type -> watcher.v1.SupersedeNoticeResponse
-	48, // 48: watcher.v1.WatcherHost.ReportPullRequestEnded:output_type -> watcher.v1.ReportPullRequestEndedResponse
-	49, // 49: watcher.v1.WatcherHost.CreateIntake:output_type -> watcher.v1.CreateIntakeResponse
-	50, // 50: watcher.v1.WatcherHost.ReportLinksChanged:output_type -> watcher.v1.ReportLinksChangedResponse
-	51, // 51: watcher.v1.WatcherHost.ReportGithubDeployments:output_type -> watcher.v1.ReportGithubDeploymentsResponse
-	52, // 52: watcher.v1.WatcherHost.ReportComments:output_type -> watcher.v1.ReportCommentsResponse
-	53, // 53: watcher.v1.WatcherHost.ReadGateChecks:output_type -> watcher.v1.ReadGateChecksResponse
-	27, // [27:54] is the sub-list for method output_type
-	0,  // [0:27] is the sub-list for method input_type
+	27, // 27: watcher.v1.WatcherHost.WatchHotspot:input_type -> watcher.v1.WatchHotspotRequest
+	28, // 28: watcher.v1.Watcher.SubscribePullRequest:output_type -> watcher.v1.SubscribePullRequestResponse
+	29, // 29: watcher.v1.Watcher.UnsubscribePullRequest:output_type -> watcher.v1.UnsubscribePullRequestResponse
+	30, // 30: watcher.v1.Watcher.ListPullRequestSubscriptions:output_type -> watcher.v1.ListPullRequestSubscriptionsResponse
+	31, // 31: watcher.v1.Watcher.CommentOnPullRequest:output_type -> watcher.v1.CommentOnPullRequestResponse
+	32, // 32: watcher.v1.Watcher.SubscribeGithubMergeQueue:output_type -> watcher.v1.SubscribeGithubMergeQueueResponse
+	33, // 33: watcher.v1.Watcher.UnsubscribeGithubMergeQueue:output_type -> watcher.v1.UnsubscribeGithubMergeQueueResponse
+	34, // 34: watcher.v1.Watcher.ListGithubMergeQueueSubscriptions:output_type -> watcher.v1.ListGithubMergeQueueSubscriptionsResponse
+	35, // 35: watcher.v1.Watcher.SubscribeGithubWorkflowRun:output_type -> watcher.v1.SubscribeGithubWorkflowRunResponse
+	36, // 36: watcher.v1.Watcher.UnsubscribeGithubWorkflowRun:output_type -> watcher.v1.UnsubscribeGithubWorkflowRunResponse
+	37, // 37: watcher.v1.Watcher.ListGithubWorkflowRunSubscriptions:output_type -> watcher.v1.ListGithubWorkflowRunSubscriptionsResponse
+	38, // 38: watcher.v1.Watcher.ReconcileFollows:output_type -> watcher.v1.ReconcileFollowsResponse
+	39, // 39: watcher.v1.Watcher.SubscribeSlackThread:output_type -> watcher.v1.SubscribeSlackThreadResponse
+	40, // 40: watcher.v1.Watcher.UnsubscribeSlackThread:output_type -> watcher.v1.UnsubscribeSlackThreadResponse
+	41, // 41: watcher.v1.Watcher.SetSlackThreadMode:output_type -> watcher.v1.SetSlackThreadModeResponse
+	42, // 42: watcher.v1.Watcher.ListSlackThreadSubscriptions:output_type -> watcher.v1.ListSlackThreadSubscriptionsResponse
+	43, // 43: watcher.v1.Watcher.ReadSlackThread:output_type -> watcher.v1.ReadSlackThreadResponse
+	44, // 44: watcher.v1.Watcher.PostToSlackThread:output_type -> watcher.v1.PostToSlackThreadResponse
+	45, // 45: watcher.v1.Watcher.GetSlackStatus:output_type -> watcher.v1.GetSlackStatusResponse
+	46, // 46: watcher.v1.Watcher.UpdateSlackReactionSettings:output_type -> watcher.v1.UpdateSlackReactionSettingsResponse
+	47, // 47: watcher.v1.WatcherHost.SubmitNotice:output_type -> watcher.v1.SubmitNoticeResponse
+	48, // 48: watcher.v1.WatcherHost.SupersedeNotice:output_type -> watcher.v1.SupersedeNoticeResponse
+	49, // 49: watcher.v1.WatcherHost.ReportPullRequestEnded:output_type -> watcher.v1.ReportPullRequestEndedResponse
+	50, // 50: watcher.v1.WatcherHost.CreateIntake:output_type -> watcher.v1.CreateIntakeResponse
+	51, // 51: watcher.v1.WatcherHost.ReportLinksChanged:output_type -> watcher.v1.ReportLinksChangedResponse
+	52, // 52: watcher.v1.WatcherHost.ReportGithubDeployments:output_type -> watcher.v1.ReportGithubDeploymentsResponse
+	53, // 53: watcher.v1.WatcherHost.ReportComments:output_type -> watcher.v1.ReportCommentsResponse
+	54, // 54: watcher.v1.WatcherHost.ReadGateChecks:output_type -> watcher.v1.ReadGateChecksResponse
+	55, // 55: watcher.v1.WatcherHost.WatchHotspot:output_type -> watcher.v1.WatchHotspotResponse
+	28, // [28:56] is the sub-list for method output_type
+	0,  // [0:28] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
@@ -222,6 +227,7 @@ func file_watcher_v1_service_proto_init() {
 	file_watcher_v1_endpoint_unsubscribe_pull_request_proto_init()
 	file_watcher_v1_endpoint_unsubscribe_slack_thread_proto_init()
 	file_watcher_v1_endpoint_update_slack_reaction_settings_proto_init()
+	file_watcher_v1_endpoint_watch_hotspot_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

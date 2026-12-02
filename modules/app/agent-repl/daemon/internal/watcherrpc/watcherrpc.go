@@ -134,3 +134,26 @@ func (c *HostClient) ReportComments(ctx context.Context, req *watcherv1.ReportCo
 func (c *HostClient) ReadGateChecks(ctx context.Context, req *watcherv1.ReadGateChecksRequest) (*watcherv1.ReadGateChecksResponse, error) {
 	return unwrap(c.rpc.ReadGateChecks(ctx, connect.NewRequest(req)))
 }
+
+// ErrHotspotWatchEnded is a hotspot watch the daemon ended cleanly, as a
+// daemon draining for a restart does.
+var ErrHotspotWatchEnded = errors.New("watcherrpc: the daemon ended the hotspot watch")
+
+// WatchHotspot follows the daemon's hotspot reading (watcher.v1.WatchHotspot),
+// handing each reading to take (true on the hotspot), until the stream ends:
+// it answers the Connect error that ended it, or ErrHotspotWatchEnded when the
+// daemon ended it cleanly. CTX ending ends it too, answering CTX's error.
+func (c *HostClient) WatchHotspot(ctx context.Context, take func(on bool)) error {
+	stream, err := c.rpc.WatchHotspot(ctx, connect.NewRequest(&watcherv1.WatchHotspotRequest{}))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	for stream.Receive() {
+		take(stream.Msg().GetOn() != nil)
+	}
+	if err := stream.Err(); err != nil {
+		return err
+	}
+	return ErrHotspotWatchEnded
+}

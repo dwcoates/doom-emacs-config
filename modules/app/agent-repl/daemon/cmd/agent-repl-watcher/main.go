@@ -35,7 +35,6 @@ import (
 
 	"agentrepl/logging/buildreport"
 	"agentrepl/logging/metrics"
-	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
@@ -50,7 +49,6 @@ import (
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/watcherserver"
 	"agent-repld/internal/watcherstore"
-	"agent-repld/internal/wifirpc"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -81,14 +79,13 @@ func main() {
 	stateDir := flag.String("state-dir", "", "the state root (default $AGENT_REPL_STATE_DIR, else ~/.claude-emacs)")
 	promptsDir := flag.String("prompts-dir", "", "the prompt corpus the notices are composed from (required)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
-	wifiSocket := flag.String("wifi-socket", wifiSocketDefault(os.Getenv(wifirpc.EnvSocket), home), "the persistent-wifi service's unix socket, whose standing paces the polls on the phone hotspot")
 	flag.Parse()
 	layout, err := stateroot.Root(*stateDir, os.Getenv("AGENT_REPL_STATE_DIR"))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "agent-repl-watcher: resolve the state root: %v\n", err)
 		os.Exit(1)
 	}
-	if err := run(options{socket: *socketPath, holder: *holderPath, listenFD: *listenFD, layout: layout, promptsDir: *promptsDir, metricsRoot: *metricsRoot, wifiSocket: *wifiSocket}); err != nil {
+	if err := run(options{socket: *socketPath, holder: *holderPath, listenFD: *listenFD, layout: layout, promptsDir: *promptsDir, metricsRoot: *metricsRoot}); err != nil {
 		os.Exit(1)
 	}
 }
@@ -101,38 +98,53 @@ type options struct {
 	layout      stateroot.Layout
 	promptsDir  string
 	metricsRoot string
-	wifiSocket  string
 }
 
-// wifiSocketDefault is the persistent-wifi socket: the environment's
-// (wifirpc.EnvSocket), else the service's own default under HOME.
-func wifiSocketDefault(env, home string) string {
-	if env != "" {
-		return env
-	}
-	return wifirpc.SocketUnder(home)
-}
+// hotspotRedial is how long the hotspot follow waits before it reopens a
+// watch that ended. A daemon restart ends the watch, and the daemon's
+// address is held across the handover, so the expected time to the next
+// accepting daemon is the handover's; the wait is the owned tier's own
+// interval (prwatch.DefaultOwnedEvery, 5s), so a watch that cannot open costs
+// no more than one owned poll's worth of attempts.
+const hotspotRedial = prwatch.DefaultOwnedEvery
 
-// hotspotStanding is what the service does with each persistent-wifi
-// standing it follows: the pace follows whether the Mac is on the hotspot. A
-// standing the service did not serve (service_unreachable) carries no
-// on_hotspot, so the polls keep their normal pace.
-func hotspotStanding(pace *hotspotpace.Pace) func(*persistentwifiv1.PersistentWifiState) {
-	return func(standing *persistentwifiv1.PersistentWifiState) {
-		pace.Set(standing.GetOnHotspot() != nil)
-	}
-}
+// hotspotWatch follows the daemon's hotspot reading, handing each reading to
+// take until the watch ends (watcherrpc.HostClient.WatchHotspot).
+type hotspotWatch func(ctx context.Context, take func(on bool)) error
 
-// followStanding is the standing's follow as a service loop. A follow the
-// client ends on a failure (a socket nothing ever served, recorded at ERROR
-// by the client) ends this loop alone: the polls keep their normal pace and
-// every follow keeps running, since pacing is no part of what they deliver.
-func followStanding(run func(context.Context) error, log dlog.Logger) func(context.Context) error {
+// followHotspot is the hotspot follow as a service loop: the pace follows
+// the daemon's reading of whether the Mac is on the phone hotspot.
+//
+// THE FOLLOW IS CONNECTION-SCOPED. Each watch begins with the current
+// reading, so a daemon that restarted is read again from its first message.
+// While no watch is open the polls keep their normal pace, since a reading
+// that is not being served is no reading. A watch that ended after serving
+// is the daemon restarting under it (INFO) and one that never served is a
+// fault (ERROR); both are reopened after hotspotRedial, and pacing is no
+// part of what the other follows deliver, so none ends the service.
+func followHotspot(watch hotspotWatch, pace *hotspotpace.Pace, clk clock.Clock, log dlog.Logger) func(context.Context) error {
 	return func(ctx context.Context) error {
-		if err := run(ctx); err != nil {
-			log.Error(op, "the persistent-wifi standing is not followed; the polls keep their normal pace on the phone hotspot until the service restarts", dlog.Context{"cause": err.Error()})
+		for {
+			served := false
+			err := watch(ctx, func(on bool) {
+				served = true
+				pace.Set(on)
+			})
+			pace.Set(false)
+			if ctx.Err() != nil {
+				return nil
+			}
+			if served {
+				log.Info(op, "the daemon's hotspot watch ended; the polls keep their normal pace until it is reopened", dlog.Context{"cause": err.Error()})
+			} else {
+				log.Error(op, "the daemon served no hotspot reading; the polls keep their normal pace on the phone hotspot until a watch is served", dlog.Context{"cause": err.Error()})
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-clk.After(hotspotRedial):
+			}
 		}
-		return nil
 	}
 }
 
@@ -191,15 +203,8 @@ func run(o options) (err error) {
 	host, closeIdle := watcherrpc.DialHost(o.layout.DaemonAddr())
 	defer closeIdle()
 	// THE PHONE HOTSPOT SLOWS THE POLLS (hotspotpace): the pace follows the
-	// persistent-wifi service's standing.
+	// daemon's reading of the persistent-wifi standing (followHotspot).
 	pace := hotspotpace.New(log)
-	wifiRPC, closeWifi := wifirpc.Dial(o.wifiSocket)
-	defer closeWifi()
-	wifi, err := wifirpc.New(wifirpc.Deps{RPC: wifiRPC, CloseIdle: closeWifi, Log: log, Clock: clock.System{}, OnStanding: hotspotStanding(pace)})
-	if err != nil {
-		return fmt.Errorf("agent-repl-watcher: build the persistent-wifi follow: %w", err)
-	}
-	wifi.Start()
 	parts, err := build(store, host, pace, o.promptsDir, log)
 	if err != nil {
 		return err
@@ -213,7 +218,7 @@ func run(o options) (err error) {
 	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
 		{Name: "pull_requests", Run: endsWithItsContext(parts.pullRequests.Run)},
 		{Name: "slack_threads", Run: endsWithItsContext(parts.slack.Run)},
-		{Name: "persistent_wifi_standing", Run: followStanding(wifi.Run, log)},
+		{Name: "hotspot_pace", Run: followHotspot(host.WatchHotspot, pace, clock.System{}, log)},
 	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: loopsGrace}, log)
 }
 

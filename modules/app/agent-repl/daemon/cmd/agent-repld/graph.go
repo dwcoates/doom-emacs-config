@@ -2014,6 +2014,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Verbs:       watcherHostVerbs{verbs: verbsRef},
 		Deployments: mergeOrchestrator,
 		Comments:    desktopnotify.NewCommentBanners(notifier, bannerSummaries),
+		Hotspot:     hotspot,
 		Log:         log,
 	})
 	if err != nil {

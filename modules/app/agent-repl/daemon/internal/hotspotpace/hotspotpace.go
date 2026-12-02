@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"agent-repld/internal/changesignal"
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 )
@@ -49,9 +50,11 @@ func (c Cadence) Validate() error {
 type Pace struct {
 	log dlog.Logger
 
+	// mu guards on, and Changed and Notify are called under it
+	// (changesignal).
 	mu      sync.Mutex
 	on      bool
-	changed chan struct{}
+	changed changesignal.Signal
 }
 
 // New answers a Pace off the hotspot, recording each change through log.
@@ -59,7 +62,7 @@ func New(log dlog.Logger) *Pace {
 	if log == nil {
 		panic("hotspotpace: a logger is required")
 	}
-	return &Pace{log: log, changed: make(chan struct{})}
+	return &Pace{log: log}
 }
 
 // Set takes whether the standing says the Mac is on the hotspot. A change is
@@ -71,8 +74,7 @@ func (p *Pace) Set(on bool) {
 		return
 	}
 	p.on = on
-	close(p.changed)
-	p.changed = make(chan struct{})
+	p.changed.Notify()
 	if on {
 		p.log.Info(opPace, "the Mac joined the phone hotspot; background network work slows to its hotspot cadence", nil)
 	} else {
@@ -91,7 +93,7 @@ func (p *Pace) On() bool {
 func (p *Pace) Changed() <-chan struct{} {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.changed
+	return p.changed.Changed()
 }
 
 // Every answers c's interval for the pace now.

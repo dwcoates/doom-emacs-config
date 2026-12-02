@@ -707,10 +707,13 @@ cannot reach.
 the Mac is on the hotspot, and paces a job between its normal cadence and a
 slower hotspot one. A wait starts again the moment the pace changes, so
 leaving the hotspot never waits out a slow interval. The daemon's standing
-receiver moves the daemon's pace; the Watcher service follows the standing
-itself (`--wifi-socket`, else `AGENT_REPL_PERSISTENT_WIFI_SOCKET`, else the
-service's socket) and moves its own. A Watcher follow that fails is recorded
-at ERROR and leaves the polls at their normal pace; it never stops a follow.
+receiver moves the daemon's pace. The Watcher service links no core proto
+(`services/AGENTS.md`), so it follows the daemon's reading rather than the
+service's standing: `watcher.v1.WatcherHost.WatchHotspot`, a stream scoped to
+its connection that sends the current reading first and then every change.
+The Watcher reopens it after a daemon restart, and while none is open its
+polls keep their normal pace. A watch that never served is recorded at ERROR,
+and one that ended after serving at INFO; neither stops a follow.
 
 **The inventory.** Every periodic job agent-repl runs that reaches the
 network rather than loopback, as of 2026-12-02, and what happens on the

@@ -1,0 +1,38 @@
+// endpoint_watch_hotspot.proto — WatchHotspot: whether the Mac is on the phone
+// hotspot, followed by the Watcher.
+//
+// THE WATCHER PACES ITS POLLS BY IT. On the phone hotspot every byte is the
+// phone's data, so the Watcher slows its GitHub and Slack polls there
+// (docs/protobuf-design/persistent-wifi.md, "On the hotspot"). The daemon
+// follows the persistent-wifi service's standing and serves its reading
+// of it here, because the Watcher links no core proto (service.proto).
+//
+// THE STREAM IS SCOPED TO ITS CONNECTION. It sends the current reading first
+// and then every change, so a Watcher that reconnects after a daemon restart
+// is told the current reading again, and no change is ever missed between a
+// read and a subscription.
+
+syntax = "proto3";
+
+package watcher.v1;
+
+option go_package = "agentrepl/proto/watcher/v1;watcherv1";
+
+// The follow. It carries nothing.
+message WatchHotspotRequest {}
+
+// One reading. THE ARM IS WHICH.
+message WatchHotspotResponse {
+  oneof reading {
+    // The Mac is on the configured phone hotspot.
+    WatchHotspotOn on = 1;
+    // The Mac is not on it, or the daemon cannot tell.
+    WatchHotspotOff off = 2;
+  }
+}
+
+// On the hotspot.
+message WatchHotspotOn {}
+
+// Off the hotspot.
+message WatchHotspotOff {}

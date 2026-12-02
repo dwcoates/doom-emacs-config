@@ -45,6 +45,7 @@ import "watcher/v1/endpoint_unsubscribe_github_workflow_run.proto";
 import "watcher/v1/endpoint_unsubscribe_pull_request.proto";
 import "watcher/v1/endpoint_unsubscribe_slack_thread.proto";
 import "watcher/v1/endpoint_update_slack_reaction_settings.proto";
+import "watcher/v1/endpoint_watch_hotspot.proto";
 
 option go_package = "agentrepl/proto/watcher/v1;watcherv1";
 
@@ -140,4 +141,10 @@ service WatcherHost {
 
   // Parse a lifecycle config's gate checks.
   rpc ReadGateChecks(ReadGateChecksRequest) returns (ReadGateChecksResponse);
+
+  // ---- The phone hotspot ----
+
+  // Whether the Mac is on the phone hotspot: the current reading first, then
+  // every change. Scoped to its connection.
+  rpc WatchHotspot(WatchHotspotRequest) returns (stream WatchHotspotResponse);
 }

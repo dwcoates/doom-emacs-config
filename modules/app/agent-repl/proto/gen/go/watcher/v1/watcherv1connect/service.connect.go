@@ -130,6 +130,9 @@ const (
 	// WatcherHostReadGateChecksProcedure is the fully-qualified name of the WatcherHost's
 	// ReadGateChecks RPC.
 	WatcherHostReadGateChecksProcedure = "/watcher.v1.WatcherHost/ReadGateChecks"
+	// WatcherHostWatchHotspotProcedure is the fully-qualified name of the WatcherHost's WatchHotspot
+	// RPC.
+	WatcherHostWatchHotspotProcedure = "/watcher.v1.WatcherHost/WatchHotspot"
 )
 
 // These variables are the protoreflect.Descriptor objects for the RPCs defined in this package.
@@ -163,6 +166,7 @@ var (
 	watcherHostReportGithubDeploymentsMethodDescriptor        = watcherHostServiceDescriptor.Methods().ByName("ReportGithubDeployments")
 	watcherHostReportCommentsMethodDescriptor                 = watcherHostServiceDescriptor.Methods().ByName("ReportComments")
 	watcherHostReadGateChecksMethodDescriptor                 = watcherHostServiceDescriptor.Methods().ByName("ReadGateChecks")
+	watcherHostWatchHotspotMethodDescriptor                   = watcherHostServiceDescriptor.Methods().ByName("WatchHotspot")
 )
 
 // WatcherClient is a client for the watcher.v1.Watcher service.
@@ -759,6 +763,9 @@ type WatcherHostClient interface {
 	ReportComments(context.Context, *connect.Request[v1.ReportCommentsRequest]) (*connect.Response[v1.ReportCommentsResponse], error)
 	// Parse a lifecycle config's gate checks.
 	ReadGateChecks(context.Context, *connect.Request[v1.ReadGateChecksRequest]) (*connect.Response[v1.ReadGateChecksResponse], error)
+	// Whether the Mac is on the phone hotspot: the current reading first, then
+	// every change. Scoped to its connection.
+	WatchHotspot(context.Context, *connect.Request[v1.WatchHotspotRequest]) (*connect.ServerStreamForClient[v1.WatchHotspotResponse], error)
 }
 
 // NewWatcherHostClient constructs a client for the watcher.v1.WatcherHost service. By default, it
@@ -819,6 +826,12 @@ func NewWatcherHostClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(watcherHostReadGateChecksMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		watchHotspot: connect.NewClient[v1.WatchHotspotRequest, v1.WatchHotspotResponse](
+			httpClient,
+			baseURL+WatcherHostWatchHotspotProcedure,
+			connect.WithSchema(watcherHostWatchHotspotMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -832,6 +845,7 @@ type watcherHostClient struct {
 	reportGithubDeployments *connect.Client[v1.ReportGithubDeploymentsRequest, v1.ReportGithubDeploymentsResponse]
 	reportComments          *connect.Client[v1.ReportCommentsRequest, v1.ReportCommentsResponse]
 	readGateChecks          *connect.Client[v1.ReadGateChecksRequest, v1.ReadGateChecksResponse]
+	watchHotspot            *connect.Client[v1.WatchHotspotRequest, v1.WatchHotspotResponse]
 }
 
 // SubmitNotice calls watcher.v1.WatcherHost.SubmitNotice.
@@ -874,6 +888,11 @@ func (c *watcherHostClient) ReadGateChecks(ctx context.Context, req *connect.Req
 	return c.readGateChecks.CallUnary(ctx, req)
 }
 
+// WatchHotspot calls watcher.v1.WatcherHost.WatchHotspot.
+func (c *watcherHostClient) WatchHotspot(ctx context.Context, req *connect.Request[v1.WatchHotspotRequest]) (*connect.ServerStreamForClient[v1.WatchHotspotResponse], error) {
+	return c.watchHotspot.CallServerStream(ctx, req)
+}
+
 // WatcherHostHandler is an implementation of the watcher.v1.WatcherHost service.
 type WatcherHostHandler interface {
 	// Submit a notice to a workspace as a prompt.
@@ -892,6 +911,9 @@ type WatcherHostHandler interface {
 	ReportComments(context.Context, *connect.Request[v1.ReportCommentsRequest]) (*connect.Response[v1.ReportCommentsResponse], error)
 	// Parse a lifecycle config's gate checks.
 	ReadGateChecks(context.Context, *connect.Request[v1.ReadGateChecksRequest]) (*connect.Response[v1.ReadGateChecksResponse], error)
+	// Whether the Mac is on the phone hotspot: the current reading first, then
+	// every change. Scoped to its connection.
+	WatchHotspot(context.Context, *connect.Request[v1.WatchHotspotRequest], *connect.ServerStream[v1.WatchHotspotResponse]) error
 }
 
 // NewWatcherHostHandler builds an HTTP handler from the service implementation. It returns the path
@@ -948,6 +970,12 @@ func NewWatcherHostHandler(svc WatcherHostHandler, opts ...connect.HandlerOption
 		connect.WithSchema(watcherHostReadGateChecksMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	watcherHostWatchHotspotHandler := connect.NewServerStreamHandler(
+		WatcherHostWatchHotspotProcedure,
+		svc.WatchHotspot,
+		connect.WithSchema(watcherHostWatchHotspotMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/watcher.v1.WatcherHost/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WatcherHostSubmitNoticeProcedure:
@@ -966,6 +994,8 @@ func NewWatcherHostHandler(svc WatcherHostHandler, opts ...connect.HandlerOption
 			watcherHostReportCommentsHandler.ServeHTTP(w, r)
 		case WatcherHostReadGateChecksProcedure:
 			watcherHostReadGateChecksHandler.ServeHTTP(w, r)
+		case WatcherHostWatchHotspotProcedure:
+			watcherHostWatchHotspotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1005,4 +1035,8 @@ func (UnimplementedWatcherHostHandler) ReportComments(context.Context, *connect.
 
 func (UnimplementedWatcherHostHandler) ReadGateChecks(context.Context, *connect.Request[v1.ReadGateChecksRequest]) (*connect.Response[v1.ReadGateChecksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("watcher.v1.WatcherHost.ReadGateChecks is not implemented"))
+}
+
+func (UnimplementedWatcherHostHandler) WatchHotspot(context.Context, *connect.Request[v1.WatchHotspotRequest], *connect.ServerStream[v1.WatchHotspotResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("watcher.v1.WatcherHost.WatchHotspot is not implemented"))
 }

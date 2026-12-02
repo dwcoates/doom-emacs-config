@@ -5,10 +5,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"testing"
+	"time"
 
 	"agentrepl/logging/buildreport"
-	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
+	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/hotspotpace"
 )
@@ -34,81 +35,132 @@ func TestTheServiceIsTheWatchersOwn(t *testing.T) {
 	}
 }
 
-func TestWifiSocketDefault(t *testing.T) {
-	tests := []struct {
-		name, env, want string
-	}{
-		{"the environment's", "/tmp/w.sock", "/tmp/w.sock"},
-		{"the service's own under HOME", "", "/home/u/.cache/agent-repl/sock/persistent-wifi.sock"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Act
-			got := wifiSocketDefault(tt.env, "/home/u")
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("wifiSocketDefault() = %q, want %q", got, tt.want)
-			}
-		})
-	}
+// hotspotRig runs followHotspot over a scripted watch: each call of the watch
+// is handed to calls, and answers what the test sends on its end channel.
+type hotspotRig struct {
+	pace   *hotspotpace.Pace
+	log    *dlog.TestLogger
+	clk    *clocktest.Scripted
+	opened chan func(on bool)
+	end    chan error
+	done   chan error
+	cancel context.CancelFunc
 }
 
-func TestHotspotStandingMovesThePace(t *testing.T) {
-	tests := []struct {
-		name     string
-		standing *persistentwifiv1.PersistentWifiState
-		want     bool
-	}{
-		{"on the hotspot", &persistentwifiv1.PersistentWifiState{OnHotspot: &persistentwifiv1.PersistentWifiOnHotspot{}}, true},
-		{"off it", &persistentwifiv1.PersistentWifiState{}, false},
-		{"the service unreachable", &persistentwifiv1.PersistentWifiState{ServiceUnreachable: &persistentwifiv1.PersistentWifiServiceUnreachable{Detail: "down"}}, false},
+func newHotspotRig(t *testing.T) *hotspotRig {
+	t.Helper()
+	r := &hotspotRig{log: dlog.NewTestLogger(), clk: clocktest.New(time.Unix(0, 0)), opened: make(chan func(bool)), end: make(chan error), done: make(chan error, 1)}
+	r.pace = hotspotpace.New(r.log)
+	ctx, cancel := context.WithCancel(context.Background())
+	r.cancel = cancel
+	t.Cleanup(cancel)
+	watch := func(ctx context.Context, take func(bool)) error {
+		r.opened <- take
+		select {
+		case err := <-r.end:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			pace := hotspotpace.New(dlog.NewTestLogger())
-			pace.Set(!tt.want)
-
-			// Act
-			hotspotStanding(pace)(tt.standing)
-
-			// Assert
-			if pace.On() != tt.want {
-				t.Fatalf("pace on the hotspot = %v, want %v", pace.On(), tt.want)
-			}
-		})
-	}
+	go func() { r.done <- followHotspot(watch, r.pace, r.clk, r.log)(ctx) }()
+	return r
 }
 
-func TestFollowStandingEndsAloneOnAFailureAndRecordsIt(t *testing.T) {
+func TestFollowHotspotMovesThePaceWithEachReading(t *testing.T) {
 	// Arrange
-	log := dlog.NewTestLogger()
-	run := followStanding(func(context.Context) error { return errors.New("no socket") }, log)
+	r := newHotspotRig(t)
+	take := <-r.opened
+
+	// Act and Assert
+	for _, on := range []bool{true, false, true} {
+		take(on)
+		if r.pace.On() != on {
+			t.Fatalf("pace on the hotspot = %v after the reading %v", r.pace.On(), on)
+		}
+	}
+}
+
+func TestFollowHotspotAWatchThatServedEndsAtInfoAndIsReopenedAtTheNormalPace(t *testing.T) {
+	// Arrange
+	r := newHotspotRig(t)
+	take := <-r.opened
+	take(true)
 
 	// Act
-	err := run(context.Background())
+	r.end <- errors.New("the daemon restarted")
+	redial := <-r.clk.Asked
+	r.clk.Fire <- time.Time{}
+	<-r.opened
 
 	// Assert
-	if err != nil {
-		t.Fatalf("the loop = %v, want nil so the service keeps serving", err)
+	if r.pace.On() {
+		t.Fatal("the pace stayed on the hotspot with no watch open")
 	}
-	recs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op})
-	if len(recs) != 1 || recs[0].Context["cause"] != "no socket" {
-		t.Fatalf("records = %v, want one ERROR naming the cause", recs)
+	if redial != hotspotRedial {
+		t.Fatalf("redial wait = %v, want %v", redial, hotspotRedial)
+	}
+	infos := dlog.FilterRecords(r.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op})
+	errs := dlog.FilterRecords(r.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op})
+	if len(infos) != 1 || infos[0].Context["cause"] != "the daemon restarted" || len(errs) != 0 {
+		t.Fatalf("records = %v, want one INFO naming the cause and no ERROR", r.log.Records())
 	}
 }
 
-func TestFollowStandingEndingWithItsContextRecordsNothing(t *testing.T) {
+func TestFollowHotspotAWatchThatNeverServedIsRecordedAtError(t *testing.T) {
 	// Arrange
-	log := dlog.NewTestLogger()
-	run := followStanding(func(context.Context) error { return nil }, log)
+	r := newHotspotRig(t)
+	<-r.opened
 
 	// Act
-	err := run(context.Background())
+	r.end <- errors.New("no daemon")
+	<-r.clk.Asked
+	r.clk.Fire <- time.Time{}
+	<-r.opened
 
 	// Assert
-	if err != nil || len(log.Records()) != 0 {
-		t.Fatalf("the loop = %v with records %v, want nil and none", err, log.Records())
+	errs := dlog.FilterRecords(r.log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op})
+	if len(errs) != 1 || errs[0].Context["cause"] != "no daemon" {
+		t.Fatalf("records = %v, want one ERROR naming the cause", r.log.Records())
+	}
+	if r.pace.On() {
+		t.Fatal("the pace is on the hotspot though no reading was served")
+	}
+}
+
+func TestFollowHotspotEndsWithItsContextAndRecordsNothing(t *testing.T) {
+	// Arrange
+	r := newHotspotRig(t)
+	take := <-r.opened
+	take(true)
+
+	// Act
+	r.cancel()
+
+	// Assert
+	if err := <-r.done; err != nil {
+		t.Fatalf("the loop = %v, want nil", err)
+	}
+	if r.pace.On() {
+		t.Fatal("the pace stayed on the hotspot after the watch ended")
+	}
+	if recs := dlog.FilterRecords(r.log.Records(), dlog.RecordQuery{Operation: op}); len(recs) != 0 {
+		t.Fatalf("records = %v, want none", recs)
+	}
+}
+
+func TestFollowHotspotEndsWhileWaitingToReopen(t *testing.T) {
+	// Arrange
+	r := newHotspotRig(t)
+	<-r.opened
+	r.end <- errors.New("no daemon")
+	<-r.clk.Asked
+
+	// Act
+	r.cancel()
+
+	// Assert
+	if err := <-r.done; err != nil {
+		t.Fatalf("the loop = %v, want nil", err)
 	}
 }

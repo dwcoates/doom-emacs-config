@@ -133,12 +133,18 @@ func (h hostHandler) SubmitNotice(context.Context, *connect.Request[watcherv1.Su
 // daemon.addr, answering the file's path.
 func daemonAt(t *testing.T, turn string) string {
 	t.Helper()
+	return daemonServing(t, hostHandler{turn: turn})
+}
+
+// daemonServing is daemonAt for any host handler.
+func daemonServing(t *testing.T, handler watcherv1connect.WatcherHostHandler) string {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	path, h := watcherv1connect.NewWatcherHostHandler(hostHandler{turn: turn})
+	path, h := watcherv1connect.NewWatcherHostHandler(handler)
 	mux.Handle(path, h)
 	srv := h2cserver.New(mux, servicemain.ReadHeaderTimeout, nil)
 	go func() { _ = srv.Serve(ln) }()
@@ -193,5 +199,76 @@ func TestAHostCallTheDaemonRefusesAnswersItsError(t *testing.T) {
 	// Assert
 	if resp != nil || connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("SupersedeNotice = %v, %v; want the daemon's error alone", resp, err)
+	}
+}
+
+// hotspotHandler serves WatchHotspot as the readings it names, then ends the
+// stream cleanly.
+type hotspotHandler struct {
+	watcherv1connect.UnimplementedWatcherHostHandler
+	readings []bool
+}
+
+func (h hotspotHandler) WatchHotspot(_ context.Context, _ *connect.Request[watcherv1.WatchHotspotRequest], stream *connect.ServerStream[watcherv1.WatchHotspotResponse]) error {
+	for _, on := range h.readings {
+		resp := &watcherv1.WatchHotspotResponse{Reading: &watcherv1.WatchHotspotResponse_Off{Off: &watcherv1.WatchHotspotOff{}}}
+		if on {
+			resp = &watcherv1.WatchHotspotResponse{Reading: &watcherv1.WatchHotspotResponse_On{On: &watcherv1.WatchHotspotOn{}}}
+		}
+		if err := stream.Send(resp); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TestWatchHotspotHandsEveryReadingThenReportsTheCleanEnd(t *testing.T) {
+	// Arrange
+	host, closeIdle := DialHost(daemonServing(t, hotspotHandler{readings: []bool{false, true, false}}))
+	defer closeIdle()
+	var got []bool
+
+	// Act
+	err := host.WatchHotspot(context.Background(), func(on bool) { got = append(got, on) })
+
+	// Assert
+	if !errors.Is(err, ErrHotspotWatchEnded) {
+		t.Fatalf("WatchHotspot = %v, want ErrHotspotWatchEnded", err)
+	}
+	if len(got) != 3 || got[0] || !got[1] || got[2] {
+		t.Fatalf("readings = %v, want [false true false]", got)
+	}
+}
+
+func TestWatchHotspotAnswersTheDaemonsRefusal(t *testing.T) {
+	// Arrange: the host serves no WatchHotspot.
+	host, closeIdle := DialHost(daemonAt(t, "turn-9"))
+	defer closeIdle()
+	called := false
+
+	// Act
+	err := host.WatchHotspot(context.Background(), func(bool) { called = true })
+
+	// Assert
+	if connect.CodeOf(err) != connect.CodeUnimplemented || called {
+		t.Fatalf("WatchHotspot = %v (readings handed: %v), want the daemon's Unimplemented and no reading", err, called)
+	}
+}
+
+func TestWatchHotspotWhileNoDaemonIsAdvertisedFails(t *testing.T) {
+	// Arrange
+	addrPath := filepath.Join(t.TempDir(), "daemon.addr")
+	if err := os.WriteFile(addrPath, []byte("\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	host, closeIdle := DialHost(addrPath)
+	defer closeIdle()
+
+	// Act
+	err := host.WatchHotspot(context.Background(), func(bool) {})
+
+	// Assert
+	if !errors.Is(err, ErrNoDaemon) {
+		t.Fatalf("WatchHotspot = %v, want ErrNoDaemon", err)
 	}
 }
