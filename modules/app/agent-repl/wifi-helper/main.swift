@@ -93,10 +93,9 @@ func scan(verb: String, authorization: String) -> Answer {
 }
 
 // hotspot is the hotspot verb's answer: the join of the hotspot named NAME.
-// The answer names the network only.
+// Its password never leaves this process: the answer names the network only.
 func hotspot(verb: String, name: String, authorization: String) -> Answer {
-    let client = CWWiFiClient.shared()
-    guard let iface = client.interface() else {
+    guard let iface = CWWiFiClient.shared().interface() else {
         return Answer(verb: verb, authorization: authorization, interface: nil, current: nil, visible: [], error: "no Wi-Fi interface")
     }
     let joined: HotspotAnswer
@@ -104,7 +103,7 @@ func hotspot(verb: String, name: String, authorization: String) -> Answer {
     case .failure(let why):
         joined = HotspotAnswer(stage: HotspotStage.browseFailed.rawValue, error: why.detail)
     case .success(let phones):
-        joined = joinHotspot(named: name, phones: phones, radio: CoreWLANRadio(client: client, iface: iface), elapsed: {
+        joined = joinHotspot(named: name, phones: phones, radio: CoreWLANRadio(iface: iface), elapsed: {
             let start = DispatchTime.now()
             return { Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) }
         })
@@ -123,9 +122,6 @@ final class Listener: NSObject, CLLocationManagerDelegate {
     let out: String
     var requested = false
     var heard = false
-    // answering is set once the verb's answer is under way, so a later
-    // standing change never starts a second one.
-    var answering = false
     let created = DispatchTime.now()
     init(verb: String, name: String?, out: String) {
         self.verb = verb
@@ -147,17 +143,9 @@ final class Listener: NSObject, CLLocationManagerDelegate {
         case .wait:
             break
         case .answer:
-            guard !answering else { return }
-            answering = true
             let authorization = authorizationName(status)
             if verb == "hotspot", let name {
-                // THE JOIN RUNS OFF THE MAIN THREAD, so its waits never hold
-                // the run loop a callback it waits on may be delivered to.
-                DispatchQueue.global().async {
-                    write(hotspot(verb: self.verb, name: name, authorization: authorization), to: self.out)
-                    exit(0)
-                }
-                return
+                write(hotspot(verb: verb, name: name, authorization: authorization), to: out)
             } else {
                 write(scan(verb: verb, authorization: authorization), to: out)
             }

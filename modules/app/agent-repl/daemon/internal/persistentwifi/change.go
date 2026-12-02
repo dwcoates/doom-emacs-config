@@ -36,19 +36,20 @@ func errNoHotspot() error {
 }
 
 // hotspotJoinBound bounds one hotspot join (Host.JoinHotspot): the helper's
-// browse for the phone, its ask that the phone start its hotspot, and its
-// wait for macOS's join. Measured on this host: the browse 3.0s at worst
-// (2026-11-26 13:01:03-13:01:06), the ask 1.6s at worst (2026-11-26
-// 13:04-13:07, lid closed), macOS's join 2.0s (2026-11-26 14:20:42.8-44.8),
-// 6.6s together; the bound is 2.6 times that, above the 15s the helper's own
-// step bounds sum to (wifi-helper/hotspot.swift's HotspotBounds).
-const hotspotJoinBound = 17 * time.Second
+// ask of the phone, its scan for the hotspot and its associate. Measured
+// 2026-11-26 13:07:49-13:08:03 on this host, lid closed: the three took 14s
+// together, the worst the failover has recorded (the associate alone 9.0s);
+// the bound is three times that. The best case, 2026-11-30 10:53:30-10:53:37,
+// was the ask 2.5s, the scan 3.9s and the associate 0.65s, 7.2s together. The
+// helper bounds each of its steps inside it (wifi-helper/hotspot.swift's
+// HotspotBounds).
+const hotspotJoinBound = 42 * time.Second
 
-// hotspotJoinMeasured is the join's measured healthy time hotspotJoinBound is
-// sized from.
-const hotspotJoinMeasured = "6.6s"
+// hotspotJoinMeasured is the join's measured worst healthy time
+// hotspotJoinBound is sized from.
+const hotspotJoinMeasured = "14s"
 
-// hotspotAddressBound bounds the wait, once macOS joined the hotspot, for the
+// hotspotAddressBound bounds the wait, once the hotspot is joined, for the
 // address the hotspot gives the Mac. Measured 2026-12-01 on this host from
 // configd's "link ACTIVE" to "DHCP en0: BOUND": 1.06s and 2.3s; the bound is
 // 2.6 times the worst. macOS's own DHCP gives up at about 68s.
@@ -131,7 +132,7 @@ func (c *Controller) joinHotspot(ctx context.Context, before reading) hotspotSte
 }
 
 // awaitHotspotAddress waits, bounded by hotspotAddressBound, for the hotspot
-// macOS joined (NETWORK) to give the Mac an address: the standing read as
+// the Mac joined (NETWORK) to give it an address: the standing read as
 // joined (probe). A JOIN IS ONLY A JOIN WITH AN ADDRESS (2026-12-01: the
 // phone's hotspot took every association and answered no DHCP, and the
 // failover recorded each as joined). Each read follows taking the network's
@@ -150,7 +151,7 @@ func (c *Controller) awaitHotspotAddress(ctx context.Context, network string, st
 		switch {
 		case rd.wifiErr != nil:
 			steps["address_came"] = false
-			return hotspotFailed(network, "macOS joined the hotspot, but the link could not be read: "+rd.wifiErr.Error())
+			return hotspotFailed(network, "the Mac joined the hotspot, but the link could not be read: "+rd.wifiErr.Error())
 		case rd.state.GetJoined() != nil:
 			steps["address_came"], steps["address_ms"] = true, c.clock.Now().Sub(start).Milliseconds()
 			return hotspotOutcome{arm: hotspotJoinedArm, network: network}
@@ -159,7 +160,7 @@ func (c *Controller) awaitHotspotAddress(ctx context.Context, network string, st
 		case <-changed:
 		case <-bounded.Done():
 			steps["address_came"] = false
-			return hotspotFailed(network, fmt.Sprintf("macOS joined %s, but it gave the Mac no address within %s (measured %s)",
+			return hotspotFailed(network, fmt.Sprintf("the Mac joined %s, but it gave the Mac no address within %s (measured %s)",
 				network, c.hotspotAddressBound, hotspotAddressMeasured))
 		}
 	}
@@ -227,7 +228,7 @@ func (c *Controller) hotspotSaved(ctx context.Context, device string) dlog.Conte
 
 // recordJoinAftermath adds to a join's STEPS what stood around it: whether
 // the configured hotspot was saved before the join (SAVED, hotspotSaved's
-// answer then) and after it, and, when macOS joined but no address came,
+// answer then) and after it, and, when the Mac joined but no address came,
 // macOS's own DHCP lines since the join STARTED.
 func (c *Controller) recordJoinAftermath(ctx context.Context, device string, started time.Time, saved dlog.Context, steps dlog.Context) {
 	for when, fields := range map[string]dlog.Context{"before": saved, "after": c.hotspotSaved(ctx, device)} {

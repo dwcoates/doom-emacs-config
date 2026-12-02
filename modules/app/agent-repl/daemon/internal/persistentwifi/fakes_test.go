@@ -303,16 +303,15 @@ func hotspotSays(stage, network, detail string) answer {
 }
 
 // hotspotJoins and hotspotUnjoined are the helper's two usual hotspot
-// answers: macOS joined the hotspot, or the phone started its hotspot and
-// macOS did not join it.
+// answers: the helper joined the hotspot, or the phone started its hotspot
+// and the helper's associate failed.
 var (
 	hotspotJoins    = hotspotSays("joined", hotspot, "")
-	hotspotUnjoined = hotspotSays("not_joined", hotspot, "macOS did not join "+hotspot+" within 5.0s of the phone starting its hotspot")
+	hotspotUnjoined = hotspotSays("join_failed", hotspot, "the join failed: Failed to join network")
 )
 
 // unjoinedDetail is the hotspot step's detail for hotspotUnjoined.
-const unjoinedDetail = "the hotspot join stopped at not_joined: the phone started its hotspot, but macOS did not join " + hotspot +
-	": macOS did not join " + hotspot + " within 5.0s of the phone starting its hotspot"
+const unjoinedDetail = "the hotspot join stopped at join_failed: " + hotspot + " could not be joined: the join failed: Failed to join network"
 
 // argPower is one `sudo -n pmset -a <setting> <value>` call.
 func argPower(setting, value string) string {

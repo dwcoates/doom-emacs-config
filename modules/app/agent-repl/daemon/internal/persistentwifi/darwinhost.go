@@ -82,11 +82,13 @@ func parseBluetoothPower(out string) (string, error) {
 
 // JoinHotspot is the helper's hotspot verb (runHelper; wifi-helper/
 // hotspot.swift): it asks the phone through sharingd to start its hotspot,
-// then waits for macOS to join the network sharingd names. An idle iPhone
-// stops broadcasting its hotspot, so a join by name alone found nothing
-// (owner ruling, 2026-11-26); the helper never joins a network itself, so
-// macOS's saved profile of the hotspot is never rewritten (owner ruling,
-// 2026-12-01).
+// then joins the network sharingd names with the password it gives, which
+// never leaves the helper. An idle iPhone stops broadcasting its hotspot, so
+// a join by name alone found nothing (owner ruling, 2026-11-26). macOS does
+// not join the hotspot on its own once the phone starts it: 22 attempts with
+// the regular Wi-Fi forgotten each ended at not_joined (2026-12-02
+// 15:40-15:49), so the helper's own associate is the join (owner ruling,
+// 2026-12-02).
 func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspotJoin, error) {
 	var answer hotspotAnswer
 	waitLost, err := h.runHelper(ctx, verbHotspot, []string{"--name", hotspot}, &answer)
@@ -108,12 +110,10 @@ func (h *darwinHost) JoinHotspot(ctx context.Context, _, hotspot string) (hotspo
 		join.network = j.Network
 	}
 	join.steps["stage"] = j.Stage
-	// WHETHER MACOS JOINED AFTER THE PHONE STARTED ITS HOTSPOT is recorded on
-	// every join that got that far: the helper never joins a network itself.
-	if j.Stage == hotspotJoined || j.Stage == hotspotNotJoined {
-		join.steps["macos_joined"] = j.Stage == hotspotJoined
+	if j.JoinedBy != "" {
+		join.steps["joined_by"] = j.JoinedBy
 	}
-	for key, ms := range map[string]*int64{"browse_ms": j.BrowseMs, "enable_ms": j.EnableMs, "join_wait_ms": j.JoinWaitMs} {
+	for key, ms := range map[string]*int64{"browse_ms": j.BrowseMs, "enable_ms": j.EnableMs, "scan_ms": j.ScanMs, "join_ms": j.JoinMs} {
 		if ms != nil {
 			join.steps[key] = *ms
 		}

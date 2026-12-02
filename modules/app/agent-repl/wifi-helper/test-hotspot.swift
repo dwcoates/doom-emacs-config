@@ -20,14 +20,27 @@ final class FakePhones: HotspotPhones {
     }
 }
 
-// FakeRadio answers a scripted wait for macOS's join, recording each call.
+// FakeRadio answers a scripted scan and join, recording each call.
 final class FakeRadio: HotspotRadio {
+    var found: Result<AnyObject, HotspotFailure> = .failure(HotspotFailure(detail: "unscripted"))
     var joined: Result<Void, HotspotFailure> = .failure(HotspotFailure(detail: "unscripted"))
-    var awaited: [String] = []
+    // currents answers current() in turn, repeating the last; nil, on no network.
+    var currents: [String?] = [nil]
+    var scanned: [String] = []
+    var passwords: [String?] = []
+    func current() -> String? {
+        let c = currents[0]
+        if currents.count > 1 { currents.removeFirst() }
+        return c
+    }
     var bounds: [TimeInterval] = []
-    func current() -> String? { nil }
-    func awaitJoin(ssid: String, within: TimeInterval) -> Result<Void, HotspotFailure> {
-        awaited.append(ssid)
+    func find(ssid: String, within: TimeInterval) -> Result<AnyObject, HotspotFailure> {
+        scanned.append(ssid)
+        bounds.append(within)
+        return found
+    }
+    func join(_ network: AnyObject, password: String?, within: TimeInterval) -> Result<Void, HotspotFailure> {
+        passwords.append(password)
         bounds.append(within)
         return joined
     }
@@ -45,10 +58,11 @@ final class FakeInfo: NSObject {
     }
 }
 
-// waited names a wait's result: "joined", or "failed" and why.
-func waited(_ r: Result<Void, HotspotFailure>) -> String {
+// creds names a credentials result by its parts, since Result of a struct
+// holding a password is compared field by field.
+func creds(_ r: Result<HotspotCredentials, HotspotFailure>) -> String {
     switch r {
-    case .success: return "joined"
+    case .success(let c): return "ok \(c.ssid) \(c.password ?? "-") \(c.channel.map(String.init) ?? "-")"
     case .failure(let why): return "failed \(why.detail)"
     }
 }
@@ -70,7 +84,7 @@ struct HotspotTests {
     static func ticks(_ ms: Int) -> () -> () -> Int { { { ms } } }
 
     static let phone = HotspotPhone(name: "Dodge\u{2019}s iPhone", handle: nil)
-    static let credentials = HotspotCredentials(ssid: "Dodge\u{2019}s iPhone", channel: 149)
+    static let credentials = HotspotCredentials(ssid: "Dodge\u{2019}s iPhone", password: "secret", channel: 149)
 
     // ready answers fakes scripted through every step to a join.
     static func ready() -> (FakePhones, FakeRadio) {
@@ -78,6 +92,7 @@ struct HotspotTests {
         phones.heard = .success([HotspotPhone(name: "Other iPad", handle: nil), phone])
         phones.enabled = .success(credentials)
         let radio = FakeRadio()
+        radio.found = .success(NSObject())
         radio.joined = .success(())
         return (phones, radio)
     }
@@ -87,10 +102,11 @@ struct HotspotTests {
             let (phones, radio) = ready()
             let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(7))
             check("a join asks the phone of the configured name, either apostrophe", phones.asked, ["Dodge\u{2019}s iPhone"])
-            check("a join waits for macOS to join the network sharingd named", radio.awaited, ["Dodge\u{2019}s iPhone"])
-            check("a join macOS made answers joined with the network and every step's time", got,
-                  HotspotAnswer(stage: "joined", network: "Dodge\u{2019}s iPhone", browse_ms: 7, enable_ms: 7, join_wait_ms: 7))
-            check("each step is bounded by its own bound", phones.bounds + radio.bounds, [6, 4, 5])
+            check("a join scans for the network sharingd named", radio.scanned, ["Dodge\u{2019}s iPhone"])
+            check("a join joins with the password sharingd gave", radio.passwords, ["secret"])
+            check("a join answers joined with the network and every step's time", got,
+                  HotspotAnswer(stage: "joined", network: "Dodge\u{2019}s iPhone", browse_ms: 7, enable_ms: 7, scan_ms: 7, join_ms: 7))
+            check("each step is bounded by its own bound", phones.bounds + radio.bounds, [6, 4, 9, 20])
         }
         do {
             let (phones, radio) = ready()
@@ -106,7 +122,7 @@ struct HotspotTests {
             let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(1))
             check("no phone of the name answers no_phone naming the phones heard", got,
                   HotspotAnswer(stage: "no_phone", phones_heard: ["Other iPad"], browse_ms: 1))
-            check("no phone of the name waits for no join", radio.awaited, [])
+            check("no phone of the name scans nothing", radio.scanned, [])
         }
         do {
             let (phones, radio) = ready()
@@ -114,51 +130,53 @@ struct HotspotTests {
             let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(2))
             check("a phone that does not start its hotspot answers enable_failed with why", got,
                   HotspotAnswer(stage: "enable_failed", error: "BLE client connect timeout", browse_ms: 2, enable_ms: 2))
-            check("a phone that does not start its hotspot waits for no join", radio.awaited, [])
+            check("a phone that does not start its hotspot scans nothing", radio.scanned, [])
         }
         do {
             let (phones, radio) = ready()
-            radio.joined = .failure(HotspotFailure(detail: "macOS did not join Dodge\u{2019}s iPhone within 5.0s of the phone starting its hotspot"))
+            radio.found = .failure(HotspotFailure(detail: "no network named Dodge\u{2019}s iPhone is in range"))
             let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(3))
-            check("a hotspot macOS does not join answers not_joined with why", got,
-                  HotspotAnswer(stage: "not_joined", network: "Dodge\u{2019}s iPhone",
-                                error: "macOS did not join Dodge\u{2019}s iPhone within 5.0s of the phone starting its hotspot",
-                                browse_ms: 3, enable_ms: 3, join_wait_ms: 3))
+            check("a network out of sight answers not_visible with why", got,
+                  HotspotAnswer(stage: "not_visible", network: "Dodge\u{2019}s iPhone", error: "no network named Dodge\u{2019}s iPhone is in range",
+                                browse_ms: 3, enable_ms: 3, scan_ms: 3))
+            check("a network out of sight is not joined", radio.passwords, [])
         }
-        check("sharingd's info is the network and its channel",
-              hotspotCredentials(info: FakeInfo(name: "Phone", password: "secret", channel: 149), error: nil),
-              .success(HotspotCredentials(ssid: "Phone", channel: 149)))
-        check("sharingd's info without a channel names none",
-              hotspotCredentials(info: FakeInfo(name: "Phone", password: nil, channel: nil), error: nil),
-              .success(HotspotCredentials(ssid: "Phone", channel: nil)))
+        do {
+            let (phones, radio) = ready()
+            radio.joined = .failure(HotspotFailure(detail: "tmpErr"))
+            let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(4))
+            check("a join the radio refuses answers join_failed with why", got,
+                  HotspotAnswer(stage: "join_failed", network: "Dodge\u{2019}s iPhone", error: "tmpErr",
+                                browse_ms: 4, enable_ms: 4, scan_ms: 4, join_ms: 4))
+        }
+        check("sharingd's info is the network, its password and its channel",
+              creds(hotspotCredentials(info: FakeInfo(name: "Phone", password: "secret", channel: 149), error: nil)), "ok Phone secret 149")
+        check("sharingd's info without a password joins without one",
+              creds(hotspotCredentials(info: FakeInfo(name: "Phone", password: nil, channel: nil), error: nil)), "ok Phone - -")
         check("sharingd's error is the failure's detail",
-              hotspotCredentials(info: nil, error: NSError(domain: "RPErrorDomain", code: -71143,
-                                                          userInfo: [NSLocalizedDescriptionKey: "kNetworkErr (Connect failed)"])),
-              .failure(HotspotFailure(detail: "the phone did not start its hotspot: kNetworkErr (Connect failed)")))
+              creds(hotspotCredentials(info: nil, error: NSError(domain: "RPErrorDomain", code: -71143,
+                                                          userInfo: [NSLocalizedDescriptionKey: "kNetworkErr (Connect failed)"]))),
+              "failed the phone did not start its hotspot: kNetworkErr (Connect failed)")
         check("neither info nor error is a failure saying so",
-              hotspotCredentials(info: nil, error: nil),
-              .failure(HotspotFailure(detail: "the phone did not start its hotspot: no hotspot and no error")))
+              creds(hotspotCredentials(info: nil, error: nil)), "failed the phone did not start its hotspot: no hotspot and no error")
         check("info naming no network is a failure",
-              (try? hotspotCredentials(info: FakeInfo(name: "", password: "secret", channel: nil), error: nil).get()) == nil, true)
+              creds(hotspotCredentials(info: FakeInfo(name: "", password: "secret", channel: nil), error: nil)).hasPrefix("failed sharingd's hotspot info names no network"), true)
         do {
-            let changed = DispatchSemaphore(value: 0)
-            check("a network already joined is joined without waiting",
-                  waited(awaitNetwork("Dodge\u{2019}s iPhone", current: { "Dodge's iPhone" }, changed: changed, within: 0.01)), "joined")
+            let (phones, radio) = ready()
+            radio.currents = ["Dodge's iPhone"]
+            let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(5))
+            check("a hotspot macOS joined once the phone started it is not scanned for or joined again",
+                  radio.scanned + radio.passwords.map { $0 ?? "-" }, [])
+            check("a hotspot macOS joined first answers joined by macOS", got,
+                  HotspotAnswer(stage: "joined", network: "Dodge\u{2019}s iPhone", joined_by: "macos", browse_ms: 5, enable_ms: 5))
         }
         do {
-            let changed = DispatchSemaphore(value: 0)
-            var currents: [String?] = [nil, "Other Net", "Dodge\u{2019}s iPhone"]
-            changed.signal()
-            changed.signal()
-            check("a join is heard at the network change that names it",
-                  waited(awaitNetwork("Dodge\u{2019}s iPhone", current: { currents.removeFirst() }, changed: changed, within: 1)), "joined")
-            check("each network change reads the network once", currents.count, 0)
-        }
-        do {
-            let changed = DispatchSemaphore(value: 0)
-            check("no change naming the network within the bound is a failure naming both",
-                  waited(awaitNetwork("Dodge\u{2019}s iPhone", current: { nil }, changed: changed, within: 0.01)),
-                  "failed macOS did not join Dodge\u{2019}s iPhone within 0.01s of the phone starting its hotspot")
+            let (phones, radio) = ready()
+            radio.currents = [nil, "Dodge\u{2019}s iPhone"]
+            let got = joinHotspot(named: "Dodge's iPhone", phones: phones, radio: radio, elapsed: ticks(5))
+            check("a hotspot macOS joined during the scan is not joined again", radio.passwords.count, 0)
+            check("a hotspot macOS joined during the scan answers joined by macOS", got,
+                  HotspotAnswer(stage: "joined", network: "Dodge\u{2019}s iPhone", joined_by: "macos", browse_ms: 5, enable_ms: 5, scan_ms: 5))
         }
         check("names match across apostrophes", sameHotspotName("Dodge\u{2019}s iPhone", "Dodge's iPhone"), true)
         check("different names do not match", sameHotspotName("Dodge's iPad", "Dodge's iPhone"), false)
