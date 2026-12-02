@@ -12,6 +12,24 @@
 // the radio then joins that network with that password. Measured 2026-11-26
 // 13:04-13:07 on this host, lid closed: the ask took 1.1-1.6s in five tries,
 // the scan for the name 4.1-4.2s, and a join with the password 9.0s.
+//
+// THE JOIN VERB JOINS A KNOWN NETWORK (owner ruling, 2026-12-02): a network
+// in macOS's preferred list, with the credentials macOS holds for it
+// (joinKnown). The daemon asks for it once a known network has been in sight
+// for over 30 seconds while the Mac is on the hotspot or on nothing.
+//
+// NEITHER JOIN TAKES A NETWORK FROM UNDER ANOTHER (owner ruling, 2026-12-02;
+// joinGuard): each names the network the daemon read the interface on when it
+// chose the join (`--from`, or none), and associates only while the
+// interface is still on that network or on none. The hotspot join checks
+// right after the phone's wake and right before its associate; the known
+// join before its scan and right before its associate. A known network macOS
+// joined during the 2-8s of wake and scan (2026-12-02: it stayed on the
+// hotspot with 282 Burger Guest saved and in range) is therefore never
+// dropped by the hotspot's associate: IMPOSSIBLE for a join macOS finished
+// before the last check. One macOS finishes in the microseconds between that
+// check and CoreWLAN's associate is only UNLIKELY; the daemon's switch
+// (supersede.go) leaves the hotspot for it once it has been in sight 30s.
 
 import Foundation
 
@@ -59,10 +77,12 @@ struct HotspotAnswer: Encodable, Equatable {
     var error: String?
     // phones_heard names every phone sharingd heard, when none matched.
     var phones_heard: [String]?
-    // joined_by is "macos" when macOS's own auto-join took the hotspot once
-    // the phone started it, before the helper's join; nil when the helper
-    // joined it, or nothing did.
+    // joined_by is "macos" when macOS's own auto-join took the network
+    // before the helper's join; nil when the helper joined it, or nothing did.
     var joined_by: String?
+    // current is the network the interface was on when joinGuard refused the
+    // join (on_other_network); nil otherwise.
+    var current: String?
     var browse_ms: Int?
     var enable_ms: Int?
     var scan_ms: Int?
@@ -83,16 +103,23 @@ enum HotspotStage: String {
     case notVisible = "not_visible"
     // join_failed: the radio did not join it.
     case joinFailed = "join_failed"
+    // on_other_network: the interface was on a network the daemon did not
+    // read it on, so nothing was joined (joinGuard).
+    case onOtherNetwork = "on_other_network"
 }
 
 // HotspotBounds bound each step: two to three times its measured time (the
 // header's measurements), the browse twice the 3.0s sharingd took to hear a
 // phone that had just come back in range (2026-11-26 13:01:03-13:01:06).
+// knownJoin bounds the known join's associate: 2.5 times the 9.9s airportd
+// took at worst to join a saved network with the credentials it holds (five
+// auto-joins, 2026-12-02 13:56-15:38 on this host: 0.57s to 9.9s).
 struct HotspotBounds {
     var browse: TimeInterval = 6
     var enable: TimeInterval = 4
     var scan: TimeInterval = 9
     var join: TimeInterval = 20
+    var knownJoin: TimeInterval = 25
 }
 
 // sameHotspotName matches two names as macOS writes them: an iPhone names its
@@ -104,9 +131,10 @@ func sameHotspotName(_ a: String, _ b: String) -> Bool {
 }
 
 // joinHotspot asks the phone named NAME to start its hotspot, then joins the
-// network it names with the password it gives. Each step's duration is
-// measured on ELAPSED, which answers the milliseconds since its own call.
-func joinHotspot(named name: String, phones: HotspotPhones, radio: HotspotRadio,
+// network it names with the password it gives, unless the interface is on a
+// network other than FROM (joinGuard). Each step's duration is measured on
+// ELAPSED, which answers the milliseconds since its own call.
+func joinHotspot(named name: String, from: String? = nil, phones: HotspotPhones, radio: HotspotRadio,
                  bounds: HotspotBounds = HotspotBounds(), elapsed: () -> () -> Int) -> HotspotAnswer {
     let browse = elapsed()
     let heard = phones.phones(within: bounds.browse)
@@ -131,10 +159,11 @@ func joinHotspot(named name: String, phones: HotspotPhones, radio: HotspotRadio,
         // MACOS'S OWN AUTO-JOIN MAY TAKE THE HOTSPOT FIRST: the hotspot is a
         // saved network, and macOS joined it 2.1s after the phone started it
         // (2026-11-26 14:20:42.8-14:20:44.8), before this scan would have
-        // ended. A second join of the network already joined is never made.
-        if alreadyOn(credentials.ssid, radio) {
-            answer.joined_by = "macos"
-            return answer.at(.joined)
+        // ended. A second join of the network already joined is never made,
+        // and THE GUARD RIGHT AFTER THE WAKE keeps any other network macOS
+        // joined while the phone woke (joinGuard).
+        if let stop = joinGuard(credentials.ssid, from: from, radio, &answer) {
+            return stop
         }
         let scan = elapsed()
         let found = radio.find(ssid: credentials.ssid, within: bounds.scan)
@@ -143,32 +172,80 @@ func joinHotspot(named name: String, phones: HotspotPhones, radio: HotspotRadio,
             if case .failure(let why) = found { answer.error = why.detail }
             return answer.at(.notVisible)
         }
-        if alreadyOn(credentials.ssid, radio) {
-            answer.joined_by = "macos"
-            return answer.at(.joined)
+        // THE GUARD RIGHT BEFORE THE ASSOCIATE: a network macOS joined during
+        // the scan is kept.
+        if let stop = joinGuard(credentials.ssid, from: from, radio, &answer) {
+            return stop
         }
-        let join = elapsed()
-        let joined = radio.join(network, password: credentials.password, within: bounds.join)
-        answer.join_ms = join()
-        if case .failure(let why) = joined {
-            answer.error = why.detail
-            return answer.at(.joinFailed)
-        }
+        return associate(network, password: credentials.password, radio: radio, within: bounds.join, answer: answer, elapsed: elapsed)
+    }
+}
+
+// joinKnown joins the known network SSID with the credentials macOS holds for
+// it (no password is handed to the associate), unless the interface is on a
+// network other than FROM (joinGuard): a scan for SSID, then the associate.
+// Each step's duration is measured on ELAPSED.
+func joinKnown(_ ssid: String, from: String?, radio: HotspotRadio,
+               bounds: HotspotBounds = HotspotBounds(), elapsed: () -> () -> Int) -> HotspotAnswer {
+    var answer = HotspotAnswer(stage: "", network: ssid)
+    if let stop = joinGuard(ssid, from: from, radio, &answer) {
+        return stop
+    }
+    let scan = elapsed()
+    let found = radio.find(ssid: ssid, within: bounds.scan)
+    answer.scan_ms = scan()
+    guard case .success(let network) = found else {
+        if case .failure(let why) = found { answer.error = why.detail }
+        return answer.at(.notVisible)
+    }
+    if let stop = joinGuard(ssid, from: from, radio, &answer) {
+        return stop
+    }
+    return associate(network, password: nil, radio: radio, within: bounds.knownJoin, answer: answer, elapsed: elapsed)
+}
+
+// associate is either join's last step: RADIO joins NETWORK (find's answer)
+// with PASSWORD within WITHIN, ANSWER gaining the step's time and, when it
+// fails, why.
+func associate(_ network: AnyObject, password: String?, radio: HotspotRadio, within: TimeInterval,
+               answer: HotspotAnswer, elapsed: () -> () -> Int) -> HotspotAnswer {
+    var answer = answer
+    let join = elapsed()
+    let joined = radio.join(network, password: password, within: within)
+    answer.join_ms = join()
+    if case .failure(let why) = joined {
+        answer.error = why.detail
+        return answer.at(.joinFailed)
+    }
+    return answer.at(.joined)
+}
+
+// joinGuard is THE ONE check each join makes before it may associate with
+// SSID: the answer that ends the join, or nil when it may go on. The
+// interface already on SSID answers joined by macOS: a second join of the
+// network joined is never made. The interface on any network other than FROM
+// (the network the daemon read it on when it chose the join; nil, none)
+// answers on_other_network naming that network, and nothing is joined. On no
+// network, it may go on: no join is dropped.
+func joinGuard(_ ssid: String, from: String?, _ radio: HotspotRadio, _ answer: inout HotspotAnswer) -> HotspotAnswer? {
+    guard let on = radio.current() else { return nil }
+    if sameHotspotName(on, ssid) {
+        answer.joined_by = "macos"
         return answer.at(.joined)
     }
+    if let from, sameHotspotName(on, from) {
+        return nil
+    }
+    answer.current = on
+    return answer.at(.onOtherNetwork)
 }
 
 extension HotspotAnswer {
     // at answers this answer ended at STAGE.
     func at(_ stage: HotspotStage) -> HotspotAnswer {
         HotspotAnswer(stage: stage.rawValue, network: network, error: error, phones_heard: phones_heard,
-                      joined_by: joined_by, browse_ms: browse_ms, enable_ms: enable_ms, scan_ms: scan_ms, join_ms: join_ms)
+                      joined_by: joined_by, current: current, browse_ms: browse_ms, enable_ms: enable_ms, scan_ms: scan_ms, join_ms: join_ms)
     }
-}
-
-// alreadyOn reports whether RADIO is joined to SSID now.
-func alreadyOn(_ ssid: String, _ radio: HotspotRadio) -> Bool {
-    radio.current().map { sameHotspotName($0, ssid) } ?? false
 }
 
 // hotspotCredentials reads sharingd's enable answer: the hotspot's info, or why not.

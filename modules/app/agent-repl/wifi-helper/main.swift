@@ -2,9 +2,9 @@
 // macOS names Wi-Fi networks only to an app the owner allowed Location
 // Services, and persistent wifi's hotspot join needs them named. This app is
 // that app: it reads the joined network and the visible ones through
-// CoreWLAN, and joins the phone hotspot by asking the phone through sharingd
-// to start it (hotspot.swift, sharing.swift), writing each answer as one JSON
-// document.
+// CoreWLAN, joins the phone hotspot by asking the phone through sharingd to
+// start it (hotspot.swift, sharing.swift), and joins a known network with the
+// credentials macOS holds, writing each answer as one JSON document.
 //
 // IT RUNS AS ITS OWN APP, launched with `open`, so macOS attributes the
 // Location Services permission to this bundle and not to the daemon that
@@ -13,9 +13,14 @@
 //
 // Verbs:
 //   scan --out FILE        the joined network and every visible one
-//   hotspot --name NAME --out FILE
+//   hotspot --name NAME [--from NETWORK] --out FILE
 //                          ask the phone hotspot named NAME to start, and
 //                          join it (hotspot.swift's joinHotspot)
+//   join --name NAME [--from NETWORK] --out FILE
+//                          join the known network NAME (hotspot.swift's
+//                          joinKnown)
+//                          Both joins associate only while the interface is on
+//                          NETWORK or on none (hotspot.swift's joinGuard).
 //   authorize --out FILE   ask for Location Services (the one prompt), and
 //                          write the answer once the owner gave it
 //
@@ -47,6 +52,9 @@ struct Answer: Encodable {
     let error: String?
     // hotspot is the hotspot verb's join; nil for every other verb.
     var hotspot: HotspotAnswer? = nil
+    // join is the join verb's join of a known network; nil for every other
+    // verb.
+    var join: HotspotAnswer? = nil
     // standing_ms is how long CoreLocation took to tell the standing, from
     // the manager's creation; nil when it was never heard. It measures
     // standingBound under the host's real load.
@@ -92,9 +100,10 @@ func scan(verb: String, authorization: String) -> Answer {
     return Answer(verb: verb, authorization: authorization, interface: iface.interfaceName, current: iface.ssid(), visible: visible, error: scanError)
 }
 
-// hotspot is the hotspot verb's answer: the join of the hotspot named NAME.
-// Its password never leaves this process: the answer names the network only.
-func hotspot(verb: String, name: String, authorization: String) -> Answer {
+// hotspot is the hotspot verb's answer: the join of the hotspot named NAME,
+// leaving at most FROM. Its password never leaves this process: the answer
+// names the network only.
+func hotspot(verb: String, name: String, from: String?, authorization: String) -> Answer {
     guard let iface = CWWiFiClient.shared().interface() else {
         return Answer(verb: verb, authorization: authorization, interface: nil, current: nil, visible: [], error: "no Wi-Fi interface")
     }
@@ -103,13 +112,27 @@ func hotspot(verb: String, name: String, authorization: String) -> Answer {
     case .failure(let why):
         joined = HotspotAnswer(stage: HotspotStage.browseFailed.rawValue, error: why.detail)
     case .success(let phones):
-        joined = joinHotspot(named: name, phones: phones, radio: CoreWLANRadio(iface: iface), elapsed: {
-            let start = DispatchTime.now()
-            return { Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) }
-        })
+        joined = joinHotspot(named: name, from: from, phones: phones, radio: CoreWLANRadio(iface: iface), elapsed: elapsed)
     }
     return Answer(verb: verb, authorization: authorization, interface: iface.interfaceName, current: iface.ssid(),
                   visible: [], error: nil, hotspot: joined)
+}
+
+// join is the join verb's answer: the join of the known network NAME,
+// leaving at most FROM, with the credentials macOS holds for it.
+func join(verb: String, name: String, from: String?, authorization: String) -> Answer {
+    guard let iface = CWWiFiClient.shared().interface() else {
+        return Answer(verb: verb, authorization: authorization, interface: nil, current: nil, visible: [], error: "no Wi-Fi interface")
+    }
+    let joined = joinKnown(name, from: from, radio: CoreWLANRadio(iface: iface), elapsed: elapsed)
+    return Answer(verb: verb, authorization: authorization, interface: iface.interfaceName, current: iface.ssid(),
+                  visible: [], error: nil, join: joined)
+}
+
+// elapsed starts a step's clock: the milliseconds since its call.
+func elapsed() -> () -> Int {
+    let start = DispatchTime.now()
+    return { Int((DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) }
 }
 
 // Listener hears the helper's standing (standing.swift) and does VERB's step:
@@ -119,13 +142,15 @@ final class Listener: NSObject, CLLocationManagerDelegate {
     let manager = CLLocationManager()
     let verb: String
     let name: String?
+    let from: String?
     let out: String
     var requested = false
     var heard = false
     let created = DispatchTime.now()
-    init(verb: String, name: String?, out: String) {
+    init(verb: String, name: String?, from: String?, out: String) {
         self.verb = verb
         self.name = name
+        self.from = from
         self.out = out
         super.init()
         manager.delegate = self
@@ -145,7 +170,9 @@ final class Listener: NSObject, CLLocationManagerDelegate {
         case .answer:
             let authorization = authorizationName(status)
             if verb == "hotspot", let name {
-                write(hotspot(verb: verb, name: name, authorization: authorization), to: out)
+                write(hotspot(verb: verb, name: name, from: from, authorization: authorization), to: out)
+            } else if verb == "join", let name {
+                write(join(verb: verb, name: name, from: from, authorization: authorization), to: out)
             } else {
                 write(scan(verb: verb, authorization: authorization), to: out)
             }
@@ -188,7 +215,7 @@ func fail(verb: String, out: String, _ error: String, code: Int32) -> Never {
 
 let args = CommandLine.arguments
 guard let parsed = parseArgs(Array(args.dropFirst())) else {
-    FileHandle.standardError.write("usage: agent-repl-wifi scan|authorize --out FILE | hotspot --name NAME --out FILE\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: agent-repl-wifi scan|authorize --out FILE | hotspot|join --name NAME [--from NETWORK] --out FILE\n".data(using: .utf8)!)
     exit(2)
 }
 let verb = parsed.verb
@@ -222,7 +249,7 @@ do {
 } catch {
     fail(verb: verb, out: out, "its Location Services seat could not be taken: \(error)", code: 3)
 }
-let listener = Listener(verb: verb, name: parsed.name, out: out)
+let listener = Listener(verb: verb, name: parsed.name, from: parsed.from, out: out)
 DispatchQueue.main.asyncAfter(deadline: .now() + standingBound) {
     if !listener.heard {
         fail(verb: verb, out: out, "Location Services did not tell the standing within \(standingBound)s", code: 4)
