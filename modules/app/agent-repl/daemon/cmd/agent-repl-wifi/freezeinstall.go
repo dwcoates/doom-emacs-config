@@ -43,8 +43,10 @@ func runFreezeConfig(goos string, getenv func(string) string, out, errOut io.Wri
 }
 
 // runFreezeSurvey prints the applications worth proposing, one per line as
-// `<name><TAB><score>`, ranked, with what is configured or never frozen
-// dropped. The value is read through the same refusal as the service's.
+// `<name><TAB><energy score><TAB><network MB>`, the heaviest network traffic
+// first, with what is configured, never frozen, agent-repl's own, claude or a
+// VPN dropped, and one `# note` line for each VPN that carried traffic. The
+// value is read through the same refusal as the service's.
 func runFreezeSurvey(ctx context.Context, goos string, getenv func(string) string, run appfreeze.Exec, sleep func(context.Context, int) error, out, errOut io.Writer) int {
 	configured, err := appfreeze.AppsFromEnv(goos, getenv)
 	if err != nil {
@@ -53,11 +55,20 @@ func runFreezeSurvey(ctx context.Context, goos string, getenv func(string) strin
 	}
 	ranked, err := appfreeze.Survey(ctx, goos, run, sleep)
 	if err != nil {
-		fmt.Fprintf(errOut, "agent-repl-wifi freeze-survey: the sample failed: %v\n", err)
+		fmt.Fprintf(errOut, "agent-repl-wifi freeze-survey: the energy sample failed: %v\n", err)
 		return 1
 	}
-	for _, c := range appfreeze.Propose(ranked, configured) {
-		fmt.Fprintf(out, "%s\t%.1f\n", c.Name, c.Score)
+	traffic, err := appfreeze.SurveyTraffic(ctx, goos, run, sleep)
+	if err != nil {
+		fmt.Fprintf(errOut, "agent-repl-wifi freeze-survey: the network traffic sample failed: %v\n", err)
+		return 1
+	}
+	heaviest, notes := appfreeze.ProposeTraffic(traffic, configured)
+	for _, n := range notes {
+		fmt.Fprintf(out, "# %s\n", n)
+	}
+	for _, p := range appfreeze.Merge(appfreeze.Propose(ranked, configured), heaviest) {
+		fmt.Fprintf(out, "%s\t%.1f\t%.1f\n", p.Name, p.Energy, float64(p.Bytes)/1e6)
 	}
 	return 0
 }
@@ -84,10 +95,12 @@ func sleepFor(ctx context.Context, seconds int) error {
 	}
 }
 
-func freezeInstallMain(verb string) int {
+func freezeInstallMain(verb string, args []string) int {
 	switch verb {
 	case freezeConfigVerb:
 		return runFreezeConfig(runtime.GOOS, os.Getenv, os.Stdout, os.Stderr)
+	case hotspotDataVerb:
+		return hotspotDataMain(args)
 	default:
 		ctx, cancel := context.WithTimeout(context.Background(), appfreeze.SurveyTimeout)
 		defer cancel()

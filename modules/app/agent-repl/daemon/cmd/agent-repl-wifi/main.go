@@ -52,8 +52,8 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == thawGuardVerb {
 		os.Exit(runThawGuard(os.Args[2:], os.Stderr))
 	}
-	if len(os.Args) > 1 && (os.Args[1] == freezeConfigVerb || os.Args[1] == freezeSurveyVerb) {
-		os.Exit(freezeInstallMain(os.Args[1]))
+	if len(os.Args) > 1 && (os.Args[1] == freezeConfigVerb || os.Args[1] == freezeSurveyVerb || os.Args[1] == hotspotDataVerb) {
+		os.Exit(freezeInstallMain(os.Args[1], os.Args[2:]))
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

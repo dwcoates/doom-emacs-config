@@ -224,8 +224,8 @@ func TestSurveyErrorsSurface(t *testing.T) {
 }
 
 func TestSurveyTimeoutIsThreeTimesTheMeasuredSample(t *testing.T) {
-	// 4.4s measured (2026-12-01); 2-3x is 8.8s to 13.2s.
-	if s := SurveyTimeout.Seconds(); s < 8.8 || s > 13.2 {
+	// top 3.8s plus nettop 3.0s measured (2026-12-02); 2-3x of 6.8s is 13.6s to 20.4s.
+	if s := SurveyTimeout.Seconds(); s < 13.6 || s > 20.4 {
 		t.Fatalf("SurveyTimeout = %v", SurveyTimeout)
 	}
 }

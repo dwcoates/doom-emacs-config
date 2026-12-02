@@ -697,6 +697,46 @@ test_install_never_installs_a_freeze_value() {
 }
 
 # ---------------------------------------------------------------------------
+# hotspot_low_data.
+# ---------------------------------------------------------------------------
+
+HOTSPOT_ENTRY='{"id": "hotspot", "kind": "hotspot_low_data", "why": "w", "profile": "run", "optional": true, "platforms": ["darwin"], "name": "HOTSPOT_VAR", "binary": "freezer", "doc": "docs/X.md"}'
+
+test_a_marked_hotspot_is_ok() {
+  new_case; manifest "[$HOTSPOT_ENTRY]"
+  freeze_binary 'echo "connection Phone is marked metered"; exit 0'
+  run check
+  if [ "$RC" -eq 0 ] && has "ok          hotspot: connection Phone is marked metered"; then pass "a marked hotspot is ok"; else fail "hotspot ok" "rc=$RC" "$OUT"; fi
+}
+
+test_an_unmarked_hotspot_is_installed_with_set() {
+  new_case; manifest "[$HOTSPOT_ENTRY]"
+  freeze_binary 'if [ "$2" = set ]; then touch "$(dirname "$0")/set-ran"; echo marked; exit 0; fi; if [ -e "$(dirname "$0")/set-ran" ]; then echo marked; exit 0; fi; echo "not marked"; exit 4'
+  run install
+  if [ -e "$CASE/home/.cache/agent-repl/bin/set-ran" ] && has "ok          hotspot: marked"; then pass "an unmarked hotspot is installed with set"; else fail "hotspot set" "rc=$RC" "$OUT"; fi
+}
+
+test_a_hotspot_only_the_owner_can_mark_needs_the_user() {
+  new_case; manifest "[$HOTSPOT_ENTRY]"
+  freeze_binary 'echo "Low Data Mode cannot be read without administrator rights"; exit 3'
+  run install
+  if [ "$RC" -eq 0 ] && has "optional    hotspot (needs-user): Low Data Mode cannot be read" && has "hotspot-data confirm" && ! has "installing"; then pass "an owner-only hotspot needs the user and is never installed"; else fail "hotspot owner" "rc=$RC" "$OUT"; fi
+}
+
+test_a_failed_hotspot_check_is_reported() {
+  new_case; manifest "[$HOTSPOT_ENTRY]"
+  freeze_binary 'echo "nmcli: no such connection" >&2; exit 1'
+  run check
+  if has "hotspot (needs-user): nmcli: no such connection"; then pass "a failed hotspot check is reported"; else fail "hotspot failed" "rc=$RC" "$OUT"; fi
+}
+
+test_an_unbuilt_hotspot_program_is_reported_not_guessed() {
+  new_case; manifest "[$HOTSPOT_ENTRY]"
+  run check
+  if has "hotspot (needs-user): the hotspot's low-data setting cannot be read until" && has "run install so"; then pass "an unbuilt hotspot program is reported"; else fail "hotspot unbuilt" "rc=$RC" "$OUT"; fi
+}
+
+# ---------------------------------------------------------------------------
 # group.
 # ---------------------------------------------------------------------------
 
