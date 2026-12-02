@@ -1424,29 +1424,22 @@ like an improvement still needs that conversation. Code:
 `daemon/internal/merge/suiteselect.go`, `gate.go`, `failingtests.go`,
 `process.go`, `chain.go`, `queue.go`.
 
-- **The rule suites run before an agent's merge is admitted** (owner
-  approval, 2026-11-25). The roster's rule suites (`Rules: true`,
+- **The gate runs the rule suites first, in a tests round of their own**
+  (owner ruling, 2026-12-01). The roster's rule suites (`Rules: true`,
   `roster.RuleSuites`: `repo-scans`, `byte-compile`, `shellcheck`,
   `ert-rules`, `webapp-rules`) are the checks that read the module's sources
   and hold them to a structural rule, which no workspace's targeted run ever
-  names; before 2026-11-25 they first ran in the gate, where they failed 44 of
-  the 93 failed gates in the 3.5 days before. `workspace finished`, asked by an agent
-  (a landing child's own finish included), now runs them on the branch's
-  worktree (the finishing workspace's own), in the maker's
-  name and on the test
-  service, before anything is recorded (`daemon/internal/merge/rulecheck.go`).
-  A failure refuses the merge (`MergeRuleChecksFailed`: the failing cases,
-  each group with the command that reruns it, recorded for the maker's
-  `agent-repld test run -rerun`, and the run archived as
-  `<state>/merge-logs/rule_check-<ns>-0.log`); the maker fixes them, commits
-  and asks again. The user's own finish from the editor is not checked; the
-  gate still runs every selected suite on every merge.
-  - MEASURED (2026-11-25, this branch, nothing reused, governed, other
-    workspaces' runs going): 86 CPU-seconds of units and 6m48s of wall, most
-    of it waiting for CPU and a RAM disk seat. A rerun reuses every rule
-    suite but `repo-scans` (about 21 CPU-seconds). The check is bounded at
-    twice that wall (`ruleCheckBound`); a run that outlives it is stopped and
-    the merge is not admitted.
+  names; they failed 44 of the 93 failed gates between 2026-11-22 and
+  2026-11-25. A gate whose selection holds rule suites and others runs the
+  rule suites alone first, and the rest in a new tests round only once they
+  pass (`gatePhases`, `rulesFirst` in `daemon/internal/merge/gate.go`), so a
+  rule failure goes to its fixing attempt without the cost of the whole run.
+  - ASKING FOR A MERGE RUNS NOTHING. From 2026-11-25 to 2026-12-01 an
+    agent's `workspace finished` ran the rule
+    suites on the branch before the merge was admitted, holding the call for
+    minutes (6m48s measured, nothing reused, under a loaded host). The
+    queued merge owns them now, so the call answers at once, and a failure
+    reaches the workspace as the gate's fixing attempt.
   - EVERY RULE TEST LIVES IN ITS LANGUAGE'S RULE SUITE, never beside the code
     it holds: the daemon's in `daemon/reposcans/daemonrules` (through
     `reposcans/internal/sourcescan`), the elisp's in `lisp/test-rules-*.el`

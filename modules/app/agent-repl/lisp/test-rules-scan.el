@@ -5,11 +5,11 @@
 ;; THE RULE TESTS LIVE IN ONE SUITE.  A rule test reads the module's elisp
 ;; sources from disk as data and holds them to a structural rule ("no file
 ;; calls X but Y", "every Z goes through one helper").  Every one of them
-;; lives in a `test-rules-*.el' file, the `ert-rules' suite, which every
-;; branch runs before its merge is admitted to the queue (lisp/AGENTS.md,
-;; "Rule tests").  A rule test left in a module's suite runs only in the
-;; merge gate, after the branch has queued, which is what this suite exists
-;; to avoid.
+;; lives in a `test-rules-*.el' file, the `ert-rules' suite, which the merge
+;; gate runs first, in a tests round of its own (lisp/AGENTS.md, "Rule
+;; tests").  A rule test left in a module's suite runs only with the rest of
+;; the gate's suites, after the whole run, which is what this suite exists to
+;; avoid.
 ;;
 ;; So this file scans every other `test-*.el' for an `ert-deftest' that
 ;; reads elisp source from disk, and fails naming each one.  The detector

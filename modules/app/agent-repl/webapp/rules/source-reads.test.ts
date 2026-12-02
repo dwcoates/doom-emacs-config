@@ -1,11 +1,11 @@
 /**
  * A TEST THAT READS THE WEBAPP'S SOURCE IS A RULE, AND RULES LIVE IN `rules/`.
  *
- * The `webapp-rules` suite (this directory) runs before a branch's merge is
- * admitted to the queue, cheaply, because it holds every test that reads the
- * webapp's own source to hold it to a structural rule. A source-reading test
- * left under `test/` would run only in the queue's gate, so this scan fails
- * it, naming the file and the read (`sourceReads`, `source-reads.ts`).
+ * The `webapp-rules` suite (this directory) runs first in the merge gate, in
+ * a tests round of its own, cheaply, because it holds every test that reads
+ * the webapp's own source to hold it to a structural rule. A source-reading
+ * test left under `test/` would run only with the rest of the gate's suites,
+ * so this scan fails it, naming the file and the read (`sourceReads`, `source-reads.ts`).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

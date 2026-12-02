@@ -4,7 +4,7 @@
  * A test that reads the webapp's source (`src/`, its stylesheets, the page
  * shell, the app's own `.ts`, the test code itself) to hold it to a structural
  * rule is a RULE test, and rule tests live in `rules/` as the `webapp-rules`
- * suite, which every branch runs before its merge is admitted to the queue.
+ * suite, which the merge gate runs first.
  * `sourceReads` finds such a read in one file's text, so the rule in
  * `source-reads.test.ts` can fail a source-reading test anywhere under
  * `test/`.

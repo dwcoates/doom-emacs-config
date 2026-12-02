@@ -1261,8 +1261,8 @@ func TestTheExitCauseTableNamesEveryDeclaredCause(t *testing.T) {
 }
 
 // TestEveryBranchWorktreeLookupGoesThroughWorktreeHolding holds the merge
-// package to its one lookup of a branch's worktree: a cleanup, a rule check
-// or a subject that listed the worktrees itself could drift from it.
+// package to its one lookup of a branch's worktree: a cleanup or a subject
+// that listed the worktrees itself could drift from it.
 func TestEveryBranchWorktreeLookupGoesThroughWorktreeHolding(t *testing.T) {
 	// Act
 	sites := sourcescan.Sites(t, internalMergeDir, ".ListWorktrees(ctx, main)")

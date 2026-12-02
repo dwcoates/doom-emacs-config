@@ -64,7 +64,7 @@ export default defineConfig({
     // other unit test. Excluding the whole directory left them untestable.
     //
     // The rule tests (rules/) have their own config too (vitest.rules.config.ts,
-    // testrun's `webapp-rules` suite), run before a merge is admitted.
+    // testrun's `webapp-rules` suite), which the merge gate runs first.
     exclude: ["**/node_modules/**", "**/dist/**", "rules/**", "test/integration/**", "test/webkit/**", "test/webapp-layer/**/*.layer.test.ts"],
     // TIGHT ON PURPOSE, RE-MEASURED after the 300ms bound tripped three times
     // under load on otherwise-passing tests (question.test.ts, shell.test.ts,

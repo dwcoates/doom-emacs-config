@@ -376,9 +376,8 @@ var Suites = []Suite{
 	}, Inputs: ertInputs}},
 	// THE ELISP RULE TESTS: every ert-deftest that reads the module's elisp
 	// sources as data and holds them to a structural rule ("no file calls X
-	// but Y", "every Z goes through one helper"). Their own suite, so a
-	// branch runs them before its merge is admitted (Rules) without the whole
-	// ERT suite; lisp/test-rules-scan.el fails a source-reading test anywhere
+	// but Y", "every Z goes through one helper"). Their own suite, so the
+	// merge gate runs them first (Rules) without the whole ERT suite; lisp/test-rules-scan.el fails a source-reading test anywhere
 	// else. They read every elisp source and suite in lisp/, and the Doom
 	// module files at the root, as data.
 	{Name: "ert-rules", Kind: ERT, Path: "lisp", ERTFiles: "test-rules-*.el", Rules: true,
@@ -498,8 +497,8 @@ var Suites = []Suite{
 	// THE WEBAPP'S RULE TESTS: every test that reads the webapp's own source
 	// (src/, its stylesheets, the page shell, its test code) to hold it to a
 	// structural rule ("no source calls X but Y", "the one maker"). Their own
-	// suite, so a branch runs them before its merge is admitted (Rules)
-	// without the whole webapp suite; webapp/rules/source-reads.test.ts fails
+	// suite, so the merge gate runs them first (Rules) without the whole
+	// webapp suite; webapp/rules/source-reads.test.ts fails
 	// a source-reading test anywhere else. They run under their own config
 	// over rules/ alone, and read the package's sources, tests, rules and page
 	// shell as data.

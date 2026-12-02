@@ -16,10 +16,10 @@ import (
 )
 
 // EVERY RULE TEST OF THE DAEMON LIVES IN REPOSCANS. A rule test, one that
-// reads Go sources to hold them to a structural rule, runs on every branch
-// before its merge is admitted to the queue (the roster's rule suites), and a
-// rule test beside the package it holds would run only in the gate, which is
-// where it failed merge after merge. The source-reading helpers
+// reads Go sources to hold them to a structural rule, runs first in every
+// merge gate, in the round of the roster's rule suites, and a rule test
+// beside the package it holds would run only with the rest of the gate's
+// suites, after the whole run. The source-reading helpers
 // (sourcescan, mdinlinetest) are internal to reposcans, so no test elsewhere
 // can call them; these scans catch the two other ways a test reads source.
 

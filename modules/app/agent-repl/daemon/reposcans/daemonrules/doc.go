@@ -5,11 +5,9 @@
 // rules that span packages.
 //
 // They live here, in reposcans, rather than beside the packages they hold,
-// because the rule suites run on every branch before its merge is admitted to
-// the queue (testrun/roster's Rules suites, which `workspace async-merge` and
-// `workspace finished` run in the maker's workspace): a rule test beside its
-// package ran only in the merge gate, so no workspace ever saw it fail before
-// landing. Each test runs in the directory of the package it holds
+// because the merge gate runs the rule suites first, in a tests round of
+// their own (testrun/roster's Rules suites): a rule test beside its package
+// would run only with the rest of the gate's suites, after the whole run. Each test runs in the directory of the package it holds
 // (sourcescan.InPackage), so the paths it reads keep their meaning, and
 // TestNoDaemonCodeOutsideReposcansReadsGoSource fails a source-reading test
 // anywhere else in the daemon module.

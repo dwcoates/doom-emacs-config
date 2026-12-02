@@ -964,8 +964,8 @@ maker", "no source calls X but Y", the stylesheet's own shape. Every rule test
 lives in `rules/`, mirroring `test/` (`test/feed/bubble.test.ts`'s rules are
 `rules/feed/bubble.rules.test.ts`), with the readers they share
 (`rules/files-under.ts`, `rules/stylesheet-text.ts`). They run as their own
-suite, `webapp-rules` (`vitest.rules.config.ts`), which every branch runs
-before its merge is admitted to the queue; the ordinary config excludes
+suite, `webapp-rules` (`vitest.rules.config.ts`), which the merge gate runs
+first, in a tests round of its own; the ordinary config excludes
 `rules/`. A behavior test that needs the real stylesheet or shell loads it
 through `test/stylesheet.ts` or `test/shell-html.ts`.
 `rules/source-reads.test.ts` fails any file under `test/` that reads the
