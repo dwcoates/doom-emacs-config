@@ -3087,9 +3087,13 @@ workspace is red. It covers the footer's `working · submitting` and `working ·
 waiting` (`awaiting_response`) steps and the roster's `submitting` and
 `awaiting_response` arms, right after a prompt is sent and again after each
 tool call of a turn. The daemon owns the clock (`resolve/footer/vendorwaitgrace.go`)
-and sets `within_grace` on those messages; the webapp reads it
-(`footerStepColor`, `rosterRowMark`) and Emacs draws a row carrying it with
-the working arm (`agent-repl-roster-row-drawn-status`). A silent vendor
+and sets `within_grace` on the footer strip's steps, which the webapp paints
+(`footerStepColor`). Every other surface draws the arm the daemon resolves with
+the hold already applied: `sidebar.drawnArm` turns a wait inside the hold into
+`thinking` for the roster row and for the status mark every child and
+subscription row is drawn from (`frontend.v1.FeedChildMark`), and the footer's
+grace timer redraws both when the hold ends. No client maps one arm onto
+another. A silent vendor
 (`vendor_silent`) is always blue, its threshold exceeding the grace.
 The footer's "no API response" line starts with that blue and never before:
 `ladder.VendorWaitBlue` is the one predicate the footer resolves its activity
