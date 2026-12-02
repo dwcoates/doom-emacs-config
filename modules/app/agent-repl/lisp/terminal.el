@@ -218,10 +218,11 @@ sent to its workspace's agent, whatever STATUS."
       (remhash buffer agent-repl-terminal--runs)
       (agent-repl--info ws "elisp.terminal.finished ws={ws} buffer={buffer} token={token} status={status}"
                         :ws ws :buffer (prin1-to-string (buffer-name buffer)) :token token :status status)
-      (if (string-empty-p status)
-          (message "agent-repl: the command was interrupted; SPC o t shows its output")
-        (unless (equal status "0")
-          (message "agent-repl: the command exited with status %s; SPC o t shows its output" status)))
+      (unless (equal status "0")
+        (message "agent-repl: the command %s; SPC o t shows its output"
+                 (if (string-empty-p status)
+                     "was interrupted"
+                   (format "exited with status %s" status))))
       (when-let* ((window (get-buffer-window buffer)))
         (delete-window window))
       (agent-repl-terminal--deliver run status))))
