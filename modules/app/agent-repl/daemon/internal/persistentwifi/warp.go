@@ -2,19 +2,13 @@ package persistentwifi
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"agentrepl/logging/logsite"
 	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
-	"agent-repld/internal/atomicfile"
 	"agent-repld/internal/dlog"
 )
 
@@ -104,50 +98,23 @@ type WarpPauseStore interface {
 // directory, beside the energy mode's record (EnergyRecordFile).
 const WarpPauseFile = "warp-paused.json"
 
-// WarpPauseFileStore keeps the record as one JSON file, replaced atomically
-// and synced, read by the thaw guard after the service is gone, exactly as
-// the energy mode's record is (EnergyFileStore).
+// WarpPauseFileStore keeps the record as one JSON file (jsonRecord), read by
+// the thaw guard after the service is gone, exactly as the energy mode's
+// record is (EnergyFileStore).
 type WarpPauseFileStore struct{ Path string }
 
-// Load implements WarpPauseStore.
-func (s WarpPauseFileStore) Load() (WarpPause, bool, error) {
-	body, err := os.ReadFile(s.Path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return WarpPause{}, false, nil
-	}
-	if err != nil {
-		return WarpPause{}, false, fmt.Errorf("read the WARP pause record %s: %w", s.Path, err)
-	}
-	var p WarpPause
-	if err := json.Unmarshal(body, &p); err != nil {
-		return WarpPause{}, false, fmt.Errorf("the WARP pause record %s is not a record: %w", s.Path, err)
-	}
-	return p, true, nil
+func (s WarpPauseFileStore) file() jsonRecord[WarpPause] {
+	return jsonRecord[WarpPause]{path: s.Path, what: "the WARP pause record"}
 }
+
+// Load implements WarpPauseStore.
+func (s WarpPauseFileStore) Load() (WarpPause, bool, error) { return s.file().load() }
 
 // Save implements WarpPauseStore.
-func (s WarpPauseFileStore) Save(p WarpPause) error {
-	body, err := json.Marshal(p)
-	if err != nil {
-		// A WarpPause is one string; one that does not marshal is a bug.
-		panic(fmt.Sprintf("persistentwifi: a WARP pause record did not marshal: %v", err))
-	}
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return fmt.Errorf("make the WARP pause record's directory: %w", err)
-	}
-	if err := atomicfile.Replace(s.Path, body, atomicfile.Options{Sync: true}); err != nil {
-		return fmt.Errorf("keep the WARP pause record %s: %w", s.Path, err)
-	}
-	return nil
-}
+func (s WarpPauseFileStore) Save(p WarpPause) error { return s.file().save(p) }
 
 // Clear implements WarpPauseStore.
-func (s WarpPauseFileStore) Clear() error {
-	if err := os.Remove(s.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("clear the WARP pause record %s: %w", s.Path, err)
-	}
-	return nil
-}
+func (s WarpPauseFileStore) Clear() error { return s.file().clear() }
 
 // Warp drives warp-cli through the runner, each call bounded by
 // warpCallBound.
