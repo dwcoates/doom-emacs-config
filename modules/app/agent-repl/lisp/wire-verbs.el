@@ -3418,12 +3418,13 @@ or (:arm :display-awake :value (:detail TEXT))."
   "PersistentWifiState's lid arms: (WIRE KEYWORD FIELDS).")
 
 (defconst agent-repl-wire-persistent-wifi-state-fields
-  (append '(joined notJoined on off quiet serviceUnreachable acHold)
+  (append '(joined notJoined on off quiet serviceUnreachable acHold onHotspot)
           (mapcar #'car agent-repl-wire-persistent-wifi-lid-arms))
   "Every top-level protojson field of PersistentWifiState, oneof arms included.
 The decoder refuses any other key, and a test pins this list against the
 generated Go binding, so a field the proto gains fails the gate until the
-decoder knows it.")
+decoder knows it.  `onHotspot' is known and unread: the editor shows nothing
+of it, because the daemon's background work follows it, never the chip.")
 
 (defun agent-repl-wire-decode-persistent-wifi-state (json)
   "Decode PersistentWifiState from JSON.

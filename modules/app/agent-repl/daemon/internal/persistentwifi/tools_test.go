@@ -28,12 +28,12 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "unset is the production layout and no hotspot",
 			env:  map[string]string{"HOME": "/home/owner"},
-			want: Config{Platform: "darwin", Tools: homeTools(), FreezeApps: appfreeze.DefaultApps},
+			want: Config{Platform: "darwin", Tools: homeTools(), WarpCli: "/usr/local/bin/warp-cli", FreezeApps: appfreeze.DefaultApps},
 		},
 		{
 			name: "the freeze list names the applications",
 			env:  map[string]string{"HOME": "/home/owner", appfreeze.EnvApps: "Slack, Discord"},
-			want: Config{Platform: "darwin", Tools: homeTools(), FreezeApps: []string{"Slack", "Discord"}},
+			want: Config{Platform: "darwin", Tools: homeTools(), WarpCli: "/usr/local/bin/warp-cli", FreezeApps: []string{"Slack", "Discord"}},
 		},
 		{
 			name:    "a freeze list naming a terminal is refused",
@@ -43,12 +43,12 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "a fake host freezes nothing unless told to",
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "ac"},
-			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "ac"},
+			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "ac"},
 		},
 		{
 			name: "a fake host freezes what it is told to",
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "ac", appfreeze.EnvApps: "Slack"},
-			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "ac", FreezeApps: []string{"Slack"}},
+			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "ac", FreezeApps: []string{"Slack"}},
 		},
 		{
 			name: "a tools dir resolves every tool there by its base name, with its fake lid",
@@ -59,7 +59,7 @@ func TestConfigFromEnv(t *testing.T) {
 				Caffeinate:   "/fake/bin/caffeinate", Brightness: "/fake/bin/mac-brightness", Ps: "/fake/bin/ps",
 				Pkill: "/fake/bin/pkill", Open: "/fake/bin/open", SystemProfiler: "/fake/bin/system_profiler", Log: "/fake/bin/log",
 				WifiApp: "/fake/bin/AgentReplWifi.app",
-			}, FakeLid: "/fake/lid", FakePowerSource: "ac"},
+			}, WarpCli: "/fake/bin/warp-cli", FakeLid: "/fake/lid", FakePowerSource: "ac"},
 		},
 		{
 			name:    "a tools dir without a fake lid is refused",
@@ -84,12 +84,12 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "a power source state is a fixed power source",
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "battery"},
-			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "battery"},
+			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "battery"},
 		},
 		{
 			name: "an absolute power source socket is a socket power source",
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "/fake/power"},
-			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "/fake/power"},
+			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "/fake/power"},
 		},
 		{
 			name:    "a relative power source socket is refused",
@@ -99,7 +99,7 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "a lid state is a fixed lid",
 			env:  map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "ac"},
-			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "ac"},
+			want: Config{Platform: "darwin", Tools: ToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "ac"},
 		},
 		{
 			name:    "a relative lid socket is refused",
@@ -109,7 +109,7 @@ func TestConfigFromEnv(t *testing.T) {
 		{
 			name: "a hotspot override names the hotspot",
 			env:  map[string]string{"HOME": "/home/owner", EnvHotspot: "Other Phone"},
-			want: Config{Platform: "darwin", Tools: homeTools(), Hotspot: "Other Phone", FreezeApps: appfreeze.DefaultApps},
+			want: Config{Platform: "darwin", Tools: homeTools(), WarpCli: "/usr/local/bin/warp-cli", Hotspot: "Other Phone", FreezeApps: appfreeze.DefaultApps},
 		},
 		{
 			name:    "a relative tools dir is refused",
@@ -196,9 +196,9 @@ func TestConfigFromEnvOnLinux(t *testing.T) {
 		want Config
 	}{
 		{name: "the freedesktop tools", env: map[string]string{appfreeze.EnvApps: "none"},
-			want: Config{Platform: "linux", Linux: DefaultLinuxTools()}},
+			want: Config{Platform: "linux", Linux: DefaultLinuxTools(), WarpCli: "/usr/bin/warp-cli"}},
 		{name: "fake tools from one directory", env: map[string]string{EnvToolsDir: "/fake/bin", EnvLid: "open", EnvPowerSource: "ac"},
-			want: Config{Platform: "linux", Linux: LinuxToolsIn("/fake/bin"), FakeLid: "open", FakePowerSource: "ac"}},
+			want: Config{Platform: "linux", Linux: LinuxToolsIn("/fake/bin"), WarpCli: "/fake/bin/warp-cli", FakeLid: "open", FakePowerSource: "ac"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
