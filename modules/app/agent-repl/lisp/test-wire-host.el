@@ -1741,7 +1741,7 @@ OpenTabs streams."
                  (sort (list "shutdownAnnounced" "drainScheduled" "drainCancelled"
                              "mutationProgress" "reloadElisp" "elispCurrent" "ending" "faultsStanding"
                              "persistentWifi" "newsDigest" "reloadWebhost" "newThreadRequested"
-                             "notificationClicked" "selectRequested" "evaluate")
+                             "notificationClicked" "selectRequested" "evaluate" "projectCreated")
                        #'string<))))
 
 ;;;; ---- OpenTabs ----
