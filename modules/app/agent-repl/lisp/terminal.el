@@ -27,8 +27,8 @@
 ;; this file adds its own one entry there.
 ;;
 ;; ONE RUN PER TERMINAL BUFFER IS AWAITED.  A second click while a run is
-;; outstanding replaces it, because an interrupted command (C-c) never prints
-;; its finish and must not leave the terminal unclosable; the stale token's
+;; outstanding replaces it, because a command whose shell was killed outright
+;; never prints its finish and must not leave the terminal unclosable; the stale token's
 ;; finish, should it ever arrive, closes nothing and is recorded.
 ;;
 ;; THE OUTPUT IS TEED TO A FILE, NOT SCRAPED FROM THE SCREEN.  The group's
@@ -38,6 +38,11 @@
 ;; exit status travels through a second temp file because a pipeline's own
 ;; status is the last stage's.  Output piped this way is not a tty to the
 ;; command; the person still sees it stream, as `tee' prints it.
+;;
+;; AN INTERRUPTED COMMAND IS REPORTED TOO (owner request, 2026-12-01).  C-c
+;; kills the group before it writes its status, so the finish arrives with an
+;; empty status and the agent is told the command was interrupted, with the
+;; output teed so far.
 ;;
 ;; THE POPUP CLOSES WHATEVER THE EXIT STATUS, as asked.  A non-zero status is
 ;; echoed in the minibuffer and recorded, and the output stays in the
@@ -84,12 +89,14 @@ A plist (:ws :token :command :output :status).")
   "COMMAND as the shell text that runs it whole, then reports TOKEN's finish.
 The command runs inside a `( ... )' subshell, so an `exit' in it ends only
 the command, and a multi-line command, one ending in a comment, or one ending
-in `&' cannot swallow the report.  The
+in `&' cannot swallow the report.  The whole is itself a subshell that traps
+SIGINT, so an interrupted command (C-c) still reaches the report, with an empty
+status because the group died before writing one.  The
 group's output, both streams, is teed into OUTPUT-FILE and its exit status
 written to STATUS-FILE; the report is vterm's OSC 51;E escape calling
 `agent-repl-terminal-finished-command' with TOKEN and that status, printed
 once the pipeline, and so the tee, has ended."
-  (format "{ ( %s\n); echo $? >%s; } 2>&1 | tee %s; printf '\\033]51;E%s \"%%s\" \"%%s\"\\033\\\\' %s \"$(cat %s)\""
+  (format "( trap : INT; { ( %s\n); echo $? >%s; } 2>&1 | tee %s; printf '\\033]51;E%s \"%%s\" \"%%s\"\\033\\\\' %s \"$(cat %s)\" )"
           (string-trim-right command)
           (shell-quote-argument status-file)
           (shell-quote-argument output-file)
@@ -175,8 +182,11 @@ a cons (REPORT . INLINED): INLINED is non-nil when OUTPUT-FILE may be deleted."
   (let* ((output (agent-repl-terminal--read output-file))
          (words (agent-repl-terminal--word-count output))
          (success (equal status "0"))
-         (head (format "I ran this shell command from your response in the terminal. It %s (exit status %s).\n\nCommand:\n```sh\n%s\n```\n\n"
-                       (if success "succeeded" "failed") status
+         (interrupted (string-empty-p status))
+         (head (format "I ran this shell command from your response in the terminal. It %s.\n\nCommand:\n```sh\n%s\n```\n\n"
+                       (cond (interrupted "was interrupted before it exited, so it has no exit status")
+                             (success "succeeded (exit status 0)")
+                             (t (format "failed (exit status %s)" status)))
                        (string-trim-right command))))
     (if (< words agent-repl-terminal-inline-word-limit)
         (cons (concat head (if (string-empty-p output)
@@ -187,9 +197,11 @@ a cons (REPORT . INLINED): INLINED is non-nil when OUTPUT-FILE may be deleted."
                     (format "Its output is large: %d words, %d bytes, saved to %s\n\n%s"
                             words (file-attribute-size (file-attributes output-file))
                             output-file
-                            (if success
-                                "The command succeeded, so you do not need to read the file."
-                              "The command failed; read the file to find out why.")))
+                            (cond (success
+                                   "The command succeeded, so you do not need to read the file.")
+                                  (interrupted
+                                   "The command was interrupted; read the file for the output it produced before then.")
+                                  (t "The command failed; read the file to find out why."))))
             nil))))
 
 (defun agent-repl-terminal-finished (token status)
@@ -206,8 +218,10 @@ sent to its workspace's agent, whatever STATUS."
       (remhash buffer agent-repl-terminal--runs)
       (agent-repl--info ws "elisp.terminal.finished ws={ws} buffer={buffer} token={token} status={status}"
                         :ws ws :buffer (prin1-to-string (buffer-name buffer)) :token token :status status)
-      (unless (equal status "0")
-        (message "agent-repl: the command exited with status %s; SPC o t shows its output" status))
+      (if (string-empty-p status)
+          (message "agent-repl: the command was interrupted; SPC o t shows its output")
+        (unless (equal status "0")
+          (message "agent-repl: the command exited with status %s; SPC o t shows its output" status)))
       (when-let* ((window (get-buffer-window buffer)))
         (delete-window window))
       (agent-repl-terminal--deliver run status))))

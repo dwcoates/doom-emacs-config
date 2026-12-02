@@ -98,13 +98,54 @@ TOGGLE is a function of the shown list answering the buffer it toggles."
 (ert-deftest agent-repl-test-terminal-wrap-groups-tees-and-reports-the-command ()
   "The command runs in a group teed to the output file, then printf reports the token and status."
   (should (equal (agent-repl-terminal-wrap "ls -la" "7" "/tmp/o u" "/tmp/s")
-                 (concat "{ ( ls -la\n); echo $? >/tmp/s; } 2>&1 | tee /tmp/o\\ u; "
+                 (concat "( trap : INT; { ( ls -la\n); echo $? >/tmp/s; } 2>&1 | tee /tmp/o\\ u; "
                          "printf '\\033]51;Eagent-repl-terminal-finished "
-                         "\"%s\" \"%s\"\\033\\\\' 7 \"$(cat /tmp/s)\""))))
+                         "\"%s\" \"%s\"\\033\\\\' 7 \"$(cat /tmp/s)\" )"))))
 
 (ert-deftest agent-repl-test-terminal-wrap-drops-the-command-s-trailing-newline ()
   "A code block's trailing newline does not leave an empty line in the group."
-  (should (string-prefix-p "{ ( make all\n); " (agent-repl-terminal-wrap "make all\n\n" "1" "/o" "/s"))))
+  (should (string-prefix-p "( trap : INT; { ( make all\n); " (agent-repl-terminal-wrap "make all\n\n" "1" "/o" "/s"))))
+
+;; A real shell, a real SIGINT to the foreground group: the wrapped command's
+;; finish still prints, with an empty status.
+(defun agent-repl-test-terminal--interrupt-wrapped (shell)
+  "Run a sleeping wrapped command under interactive SHELL, interrupt it, answer the finish line."
+  (let* ((out (make-temp-file "ar-term-" nil ".out"))
+         (st (make-temp-file "ar-term-" nil ".status"))
+         (wrapped (agent-repl-terminal-wrap "sleep 30" "9" out st))
+         (script (make-temp-file "ar-term-" nil ".py"))
+         (result nil))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (insert "import pty, os, sys, time, select\n"
+                    "pid, fd = pty.fork()\n"
+                    "if pid == 0: os.execvp(sys.argv[1], [sys.argv[1], '-i'])\n"
+                    "def rd(t):\n out=b''\n end=time.time()+t\n"
+                    " while time.time()<end:\n"
+                    "  r,_,_=select.select([fd],[],[],0.1)\n"
+                    "  if r:\n"
+                    "   try: out+=os.read(fd,4096)\n"
+                    "   except OSError: break\n"
+                    " return out\n"
+                    "rd(1.5)\nos.write(fd, sys.argv[2].encode()+b'\\n')\nrd(1.0)\n"
+                    "os.write(fd, b'\\x03')\nprint(rd(2.0).decode(errors='replace'))\n"
+                    "os.write(fd, b'exit\\n')\n"))
+          (setq result (with-temp-buffer
+                         (call-process "python3" nil t nil "-I" script shell wrapped)
+                         (buffer-string))))
+      (mapc #'delete-file (list out st script)))
+    result))
+
+(ert-deftest agent-repl-test-terminal-wrap-interrupted-under-bash-still-reports-an-empty-status ()
+  "C-c on the running command still prints the finish escape, with no status."
+  (should (string-match-p "51;Eagent-repl-terminal-finished \"9\" \"\"\e"
+                          (or (agent-repl-test-terminal--interrupt-wrapped "/bin/bash") ""))))
+
+(ert-deftest agent-repl-test-terminal-wrap-interrupted-under-zsh-still-reports-an-empty-status ()
+  "The same under zsh, the shell the terminal popup runs."
+  (should (string-match-p "51;Eagent-repl-terminal-finished \"9\" \"\"\e"
+                          (or (agent-repl-test-terminal--interrupt-wrapped "/bin/zsh") ""))))
 
 ;;;; ---- Running a command ----
 
@@ -232,6 +273,43 @@ Answers the finished run's plist."
         (should (equal agent-repl-test-terminal--deleted (list buffer)))
         (should (equal agent-repl-test-terminal--messages
                        '("agent-repl: the command exited with status 1; SPC o t shows its output")))))))
+
+(ert-deftest agent-repl-test-terminal-finished-interrupted-closes-and-says-so ()
+  "An empty status closes the popup and the minibuffer says it was interrupted."
+  (agent-repl-test-terminal--with-buffer buffer
+    (agent-repl-test-terminal--with-harness (agent-repl-test-terminal--toggling buffer)
+      ;; Arrange
+      (agent-repl-terminal-run "ws-1" "sleep 30")
+      (let ((token (plist-get (gethash buffer agent-repl-terminal--runs) :token)))
+        ;; Act
+        (with-current-buffer buffer (agent-repl-terminal-finished token ""))
+        ;; Assert
+        (should (equal agent-repl-test-terminal--deleted (list buffer)))
+        (should (equal agent-repl-test-terminal--messages
+                       '("agent-repl: the command was interrupted; SPC o t shows its output")))))))
+
+(ert-deftest agent-repl-test-terminal-finished-interrupted-sends-the-agent-a-report ()
+  "An interrupted run reaches the agent with its output so far, like a finished one."
+  (agent-repl-test-terminal--with-buffer buffer
+    (agent-repl-test-terminal--with-harness (agent-repl-test-terminal--toggling buffer)
+      ;; Act
+      (agent-repl-test-terminal--finish buffer "" "partial line")
+      (let ((text (cadr (car agent-repl-test-terminal--agent-sends))))
+        ;; Assert
+        (should (string-match-p "It was interrupted before it exited" text))
+        (should (string-match-p "partial line" text))
+        (should-not (string-match-p "exit status \\(?:0\\|1\\)" text))))))
+
+(ert-deftest agent-repl-test-terminal-finished-large-interrupted-tells-the-agent-to-read ()
+  "A large interrupted output names its file and says it was interrupted."
+  (agent-repl-test-terminal--with-buffer buffer
+    (agent-repl-test-terminal--with-harness (agent-repl-test-terminal--toggling buffer)
+      ;; Act
+      (let* ((run (agent-repl-test-terminal--finish buffer "" (agent-repl-test-terminal--words 800)))
+             (text (cadr (car agent-repl-test-terminal--agent-sends))))
+        ;; Assert
+        (should (string-match-p "The command was interrupted; read the file" text))
+        (delete-file (plist-get run :output))))))
 
 (ert-deftest agent-repl-test-terminal-finished-of-a-stale-run-closes-nothing ()
   "A finish naming a run no longer awaited leaves the popup and the run alone."
