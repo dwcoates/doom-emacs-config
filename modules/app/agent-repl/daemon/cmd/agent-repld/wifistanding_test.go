@@ -5,6 +5,8 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/viewquiet"
 )
 
@@ -34,7 +36,7 @@ func TestWifiStandingReceiverMovesTheViewGateWithTheQuietStateAndHandsTheChipEve
 			// Arrange
 			gate := viewquiet.New(nil)
 			topbar := &recordingTopbar{}
-			receive := wifiStandingReceiver(gate, topbar)
+			receive := wifiStandingReceiver(gate, hotspotpace.New(dlog.NewTestLogger()), topbar)
 
 			// Act
 			for _, s := range tt.standings {
@@ -47,6 +49,38 @@ func TestWifiStandingReceiverMovesTheViewGateWithTheQuietStateAndHandsTheChipEve
 			}
 			if len(topbar.took) != len(tt.standings) || topbar.took[len(topbar.took)-1] != tt.standings[len(tt.standings)-1] {
 				t.Fatalf("the chip took %v, want every standing in order", topbar.took)
+			}
+		})
+	}
+}
+
+func TestWifiStandingReceiverMovesTheHotspotPace(t *testing.T) {
+	onHotspot := &agentreplv1.PersistentWifiState{OnHotspot: &agentreplv1.PersistentWifiOnHotspot{}}
+	off := &agentreplv1.PersistentWifiState{}
+	unreachable := &agentreplv1.PersistentWifiState{ServiceUnreachable: &agentreplv1.PersistentWifiServiceUnreachable{Detail: "down"}}
+	tests := []struct {
+		name      string
+		standings []*agentreplv1.PersistentWifiState
+		wantOn    bool
+	}{
+		{"a standing on the hotspot slows the pace", []*agentreplv1.PersistentWifiState{onHotspot}, true},
+		{"a standing off the hotspot restores it", []*agentreplv1.PersistentWifiState{onHotspot, off}, false},
+		{"an unreachable service restores it", []*agentreplv1.PersistentWifiState{onHotspot, unreachable}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			pace := hotspotpace.New(dlog.NewTestLogger())
+			receive := wifiStandingReceiver(viewquiet.New(nil), pace, &recordingTopbar{})
+
+			// Act
+			for _, s := range tt.standings {
+				receive(s)
+			}
+
+			// Assert
+			if pace.On() != tt.wantOn {
+				t.Fatalf("pace on the hotspot = %v, want %v", pace.On(), tt.wantOn)
 			}
 		})
 	}

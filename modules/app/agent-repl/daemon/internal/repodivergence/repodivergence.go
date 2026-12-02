@@ -26,15 +26,20 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
 
-// DefaultEvery is the cadence between sweeps: a minute, because the sweep's
-// outcome also drives the main checkout's sync (internal/mainsync), whose
-// latency the owner set at a minute (2026-10-30). A fetch that finds nothing
-// new costs one round trip to the remote, as an `ls-remote` probe would.
-const DefaultEvery = time.Minute
+// DefaultCadence is the cadence between sweeps: a minute, because the
+// sweep's outcome also drives the main checkout's sync (internal/mainsync),
+// whose latency the owner set at a minute (2026-10-30). A fetch that finds
+// nothing new costs one round trip to the remote, as an `ls-remote` probe
+// would. On the phone hotspot it is fifteen minutes: one fetch per
+// registered repository a minute is the daemon's most frequent call to a
+// remote, and no running agent turn waits on the main checkout's sync
+// (hotspotpace).
+var DefaultCadence = hotspotpace.Cadence{Normal: time.Minute, OnHotspot: 15 * time.Minute}
 
 // DefaultTimeout bounds one repository's measurement. A fetch from a remote
 // that never answers would otherwise stall every later repository's sweep.
@@ -111,8 +116,10 @@ type Deps struct {
 	Sink Sink
 	// Clock is the schedule's view of time.
 	Clock clock.Clock
-	// Every is the cadence between sweeps; Timeout bounds one repository.
-	Every   time.Duration
+	// Cadence is the cadence between sweeps, paced by Pace; Timeout bounds
+	// one repository.
+	Cadence hotspotpace.Cadence
+	Pace    *hotspotpace.Pace
 	Timeout time.Duration
 	// Log is the global logger: a repository is no workspace's.
 	Log dlog.Logger
@@ -137,20 +144,25 @@ func New(deps Deps) (*Measurer, error) {
 		return nil, errors.New("repodivergence: Clock is required")
 	case deps.Log == nil:
 		return nil, errors.New("repodivergence: Log is required")
-	case deps.Every <= 0, deps.Timeout <= 0:
-		return nil, fmt.Errorf("repodivergence: the windows must be positive (every %v, timeout %v)", deps.Every, deps.Timeout)
+	case deps.Pace == nil:
+		return nil, errors.New("repodivergence: Pace is required")
+	case deps.Timeout <= 0:
+		return nil, fmt.Errorf("repodivergence: the timeout must be positive (%v)", deps.Timeout)
+	}
+	if err := deps.Cadence.Validate(); err != nil {
+		return nil, fmt.Errorf("repodivergence: %w", err)
 	}
 	return &Measurer{deps: deps}, nil
 }
 
 // Run drives the schedule for the daemon's whole serving lifetime: one sweep
-// at once, then one every Every. Sweeps run one after the other on this
+// at once, then one every Cadence for the pace. Sweeps run one after the other on this
 // goroutine, so the schedule never overlaps itself, and a sweep's failures
 // never end the loop.
 func (m *Measurer) Run(ctx context.Context) error {
-	m.deps.Log.Debug(opRun, "the repository divergence measurer is scheduled", dlog.Context{"every": m.deps.Every.String()})
-	m.Sweep(ctx)
-	err := clock.Repeat(ctx, m.deps.Clock, m.deps.Every, m.deps.Every, m.Sweep)
+	m.deps.Log.Debug(opRun, "the repository divergence measurer is scheduled",
+		dlog.Context{"every": m.deps.Cadence.Normal.String(), "on_hotspot_every": m.deps.Cadence.OnHotspot.String()})
+	err := m.deps.Pace.Loop(ctx, m.deps.Clock, m.deps.Cadence, m.Sweep)
 	m.deps.Log.Debug(opRun, "the repository divergence measurer stopped with its context", nil)
 	return err
 }
