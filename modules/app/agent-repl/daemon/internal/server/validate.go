@@ -1946,6 +1946,11 @@ func validateUpdatePersistentWifiModeRequest(req *agentreplv1.UpdatePersistentWi
 	if _, err := persistentwifi.ValidateUpdate(forService); err != nil {
 		return invalid("action", err.Error())
 	}
+	if asked := req.GetAskedFrom(); asked != nil {
+		if err := validateWorkspaceRef("asked_from", asked); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

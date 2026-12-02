@@ -32,6 +32,7 @@ import (
 	"agent-repld/internal/commandcatalog"
 	"agent-repld/internal/composermentions"
 	"agent-repld/internal/composerselections"
+	"agent-repld/internal/configmonitor"
 	"agent-repld/internal/creategate"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/deployedversion"
@@ -426,6 +427,16 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Briefs:        merge.BriefsFrom(paths.PromptsDir),
 		MintKey:       prompthandler.MintKey,
 		Log:           p.Surfaces,
+	})
+	// THE CONFIGURATION MONITOR tells a workspace, once per feature, that it
+	// met a feature the user has not configured. Every site reports through
+	// it and never waits; its loop runs on the notice lifetime.
+	configMonitor := configmonitor.New(configmonitor.Deps{
+		Store:   p.DB,
+		Briefs:  merge.BriefsFrom(paths.PromptsDir),
+		Notices: p.Metrics,
+		MintKey: prompthandler.MintKey,
+		Log:     p.Surfaces,
 	})
 	// THE QUEUE IS BUILT BELOW; its Supersede is bound into holdsRef there.
 	holdsRef := &holdsForwarder{}
@@ -931,6 +942,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		// A CONNECTION FAILURE THE NETWORK ANSWERED stays answered too.
 		Reconnected:    p.DB,
 		PullReferences: p.DB,
+		Configuration:  configMonitor,
 		// A `#<channel-name>` OF A WORKSPACE'S TEXT links to the channel on
 		// the one Slack team whose links open in the Slack app.
 		SlackChannels:  slackChannels,
@@ -1140,7 +1152,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	notifier := desktopnotify.New(desktopnotify.Deps{
 		Focus: focus, Backend: backend, BackendErr: backendErr,
 		Chime: chime, ChimeErr: chimeErr, Speech: buildSpeech(wifiStanding, selfExe),
-		Clicks: clicks, Workspaces: bannerWorkspaces{db: p.DB}, Log: log,
+		Clicks: clicks, Workspaces: bannerWorkspaces{db: p.DB}, Configuration: configMonitor, Log: log,
 	})
 	// EVERY CLOSE AND FORGET LETS GO OF THE WORKSPACE'S HELD BANNER
 	// (desktopnotify.DropBannersOnEnd), so a later focus gain never claims a
@@ -1925,6 +1937,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Sessions:          fleet,
 		Headless:          headlessClient,
 		Browser:           browser,
+		Configuration:     configMonitor,
 		HookRunner:        scripts,
 		StateDir:          p.Layout.Dir(),
 		Watcher:           watcherClient,
@@ -2273,6 +2286,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Emacs:                p.Metrics,
 			Banners:              notifier,
 			PersistentWifi:       wifi,
+			Configuration:        configMonitor,
 			BackloggedKeepalives: cacheKeeper,
 			KeepLives:            cacheKeeper,
 			NewsDigest:           digest,
@@ -2387,6 +2401,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			runNotifiers(ctx,
 				func(ctx context.Context) { queueNotices.Run(ctx, handler) },
 				func(ctx context.Context) { derivedNotices.Run(ctx, handler) },
+				func(ctx context.Context) { configMonitor.Run(ctx, handler) },
 				func(ctx context.Context) { followNotices.Run(ctx, handler) },
 				func(ctx context.Context) { gathers.Run(ctx, handler) },
 				func(ctx context.Context) { mainSync.Run(ctx, handler) },

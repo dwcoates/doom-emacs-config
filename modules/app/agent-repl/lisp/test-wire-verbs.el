@@ -6657,6 +6657,48 @@ or optional message alike."
                    :value (:cause (:arm :power-settings-refused
                                    :value (:detail "sudo: a password is required")))))))
 
+(ert-deftest agent-repl-test-wire-verbs-persistent-wifi-error-decodes-an-unkept-choice ()
+  "A choice the service could not record decodes as its own cause."
+  (should (equal (agent-repl-test-wire-verbs--decode-quietly
+                  #'agent-repl-wire-decode-update-persistent-wifi-mode-response
+                  "{\"error\":{\"choiceUnkept\":{\"detail\":\"read-only\"}}}")
+                 '(:arm :error
+                   :value (:cause (:arm :choice-unkept :value (:detail "read-only")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-report-unconfigured-feature-shape ()
+  "A report carries the echoed ref and the multi-repo root arm with what was refused."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (json-serialize
+                    (agent-repl-wire-encode-report-unconfigured-feature-request
+                     (list :workspace agent-repl-test-wire-verbs--ref
+                           :feature (list :arm :multi-repo-root :value (list :refused "SPC TAB O")))))
+                   "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"feature\":{\"multiRepoRoot\":{\"refused\":\"SPC TAB O\"}}}"))))
+
+(ert-deftest agent-repl-test-wire-verbs-report-unconfigured-feature-refuses-a-missing-part ()
+  "The workspace, the feature and what was refused are each REQUIRED."
+  (agent-repl-test-wire-verbs--with-common
+    (dolist (request (list (list :feature (list :arm :multi-repo-root :value (list :refused "x")))
+                           (list :workspace agent-repl-test-wire-verbs--ref)
+                           (list :workspace agent-repl-test-wire-verbs--ref
+                                 :feature (list :arm :multi-repo-root :value nil))
+                           (list :workspace agent-repl-test-wire-verbs--ref
+                                 :feature (list :arm :slack-team :value (list :subdomain "x")))))
+      (should-error (agent-repl-wire-encode-report-unconfigured-feature-request request)
+                    :type 'agent-repl-wire-error))))
+
+(ert-deftest agent-repl-test-wire-verbs-report-unconfigured-feature-answers-decode ()
+  "The empty success and each handover refusal decode as their arms."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (plist-get (agent-repl-wire-decode-report-unconfigured-feature-response
+                               (json-parse-string "{\"success\":{}}" :object-type 'alist))
+                              :arm)
+                   :success))
+    (let ((cause (plist-get (plist-get (agent-repl-wire-decode-report-unconfigured-feature-response
+                                        (json-parse-string "{\"error\":{\"unknownWorkspace\":{}}}" :object-type 'alist))
+                                       :value)
+                            :cause)))
+      (should (eq (plist-get cause :arm) :unknown-workspace)))))
+
 (ert-deftest agent-repl-test-wire-verbs-persistent-wifi-arm-with-an-unknown-field-refused ()
   "An outcome arm carrying a field its table does not name is refused."
   (should (equal (agent-repl-test-wire-verbs--decode-breach

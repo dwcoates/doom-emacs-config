@@ -1,6 +1,7 @@
 package externalbrowser
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -71,6 +72,24 @@ func SlackTeamsFromEnv(getenv func(string) string) (SlackTeams, error) {
 	return teams, nil
 }
 
+// whySubdomainUnconfigured is SlackDeepLink's why for a link on a
+// subdomain EnvSlackTeams names no team for: a configuration gap.
+const whySubdomainUnconfigured = "subdomain-unconfigured"
+
+// SlackSubdomain answers the subdomain before `.slack.com` of rawURL, and
+// whether rawURL is a link on one Slack workspace's subdomain at all.
+func SlackSubdomain(rawURL string) (string, bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", false
+	}
+	subdomain, isSlack := strings.CutSuffix(strings.ToLower(u.Hostname()), ".slack.com")
+	if !isSlack || subdomain == "" || strings.Contains(subdomain, ".") {
+		return "", false
+	}
+	return subdomain, true
+}
+
 // SlackDeepLink answers the `slack://` deep link that opens rawURL in the
 // Slack app, and whether there is one.
 //
@@ -79,17 +98,17 @@ func SlackTeamsFromEnv(getenv func(string) string) (SlackTeams, error) {
 // teams names. When it has none, why says what kept a slack.com link from the
 // app, for the record; why is empty for a link that is not Slack's at all.
 func SlackDeepLink(rawURL string, teams SlackTeams) (deep string, ok bool, why string) {
-	u, err := url.Parse(rawURL)
-	if err != nil {
+	subdomain, isSlack := SlackSubdomain(rawURL)
+	if !isSlack {
 		return "", false, ""
 	}
-	subdomain, isSlack := strings.CutSuffix(strings.ToLower(u.Hostname()), ".slack.com")
-	if !isSlack || strings.Contains(subdomain, ".") {
-		return "", false, ""
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		panic(fmt.Sprintf("externalbrowser: %q parsed as a Slack link and then did not parse: %v", rawURL, err))
 	}
 	team, named := teams[subdomain]
 	if !named {
-		return "", false, "subdomain-unconfigured"
+		return "", false, whySubdomainUnconfigured
 	}
 	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
 	if len(segments) < 2 || len(segments) > 3 || segments[0] != "archives" || !slackChannelShape.MatchString(segments[1]) {

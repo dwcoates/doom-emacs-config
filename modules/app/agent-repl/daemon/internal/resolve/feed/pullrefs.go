@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	agentreplv1 "agentrepl/proto/agentrepl/v1"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/pullrefs"
@@ -37,7 +39,21 @@ func (r *resolver) SetPullTarget(ws ids.WorkspaceID, target *pullrefs.Target) {
 	r.setPullTarget(ws, target)
 }
 
+// SetPullTargetUnowned records that a workspace's references link nowhere
+// for want of a GitHub owner for its account CONFIG_DIR.
+func (r *resolver) SetPullTargetUnowned(ws ids.WorkspaceID, configDir string) {
+	r.prime(ws)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.setPullTarget(ws, nil)
+	r.pullUnowned[ws] = configDir
+	r.logger(ws).Debug("daemon.feed.pull_target", "the workspace's account has no GitHub owner; its pull request references link nowhere", dlog.Context{
+		"config_dir": configDir,
+	})
+}
+
 func (r *resolver) setPullTarget(ws ids.WorkspaceID, target *pullrefs.Target) {
+	delete(r.pullUnowned, ws)
 	if target == nil {
 		delete(r.pullTargets, ws)
 		r.logger(ws).Debug("daemon.feed.pull_target", "the workspace's pull request references link nowhere", dlog.Context{})
@@ -133,7 +149,15 @@ func (r *resolver) linkPulls(ws ids.WorkspaceID, parsed *frontendv1.ParsedProse,
 		return markdown
 	})
 	links := pullrefs.Links{Home: r.pullTarget(ws), Known: known}
+	configDir, unowned := r.pullUnowned[ws]
 	eachDrawnMarkdown(parsed, true, func(markdown string, ends bool) string {
+		if unowned && r.deps.Configuration != nil && pullrefs.Unhomed(markdown, links, arriving && ends) {
+			// THE GAP IS MET where a reference stays plain text only for want
+			// of an owner; the monitor tells the workspace once.
+			r.deps.Configuration.For(ws).Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_GithubOwner{
+				GithubOwner: &agentreplv1.UnconfiguredGithubOwner{ConfigDir: configDir},
+			}})
+		}
 		linked, named := pullrefs.Linkify(markdown, links, arriving && ends)
 		r.learnPulls(ws, known, named)
 		return linked

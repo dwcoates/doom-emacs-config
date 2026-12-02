@@ -436,6 +436,13 @@ func (s *requestLoggingServer) SetWorkspaceActivity(
 	return serveUnary(s, ctx, "SetWorkspaceActivity", req, s.server.SetWorkspaceActivity)
 }
 
+func (s *requestLoggingServer) ReportUnconfiguredFeature(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.ReportUnconfiguredFeatureRequest],
+) (*connect.Response[agentreplv1.ReportUnconfiguredFeatureResponse], error) {
+	return serveUnary(s, ctx, "ReportUnconfiguredFeature", req, s.server.ReportUnconfiguredFeature)
+}
+
 func (s *requestLoggingServer) SetWorkspaceName(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.SetWorkspaceNameRequest],

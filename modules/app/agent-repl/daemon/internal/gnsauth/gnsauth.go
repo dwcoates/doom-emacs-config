@@ -40,6 +40,7 @@ import (
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/outputtext"
 	"agent-repld/internal/scriptrunner"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/usersetup"
 )
 
@@ -123,7 +124,7 @@ type Runner interface {
 // Opener opens a page in the Chrome profile an account signs in as
 // (externalbrowser.Opener).
 type Opener interface {
-	Open(ctx context.Context, log dlog.Logger, url, accountEmail string) error
+	Open(ctx context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, accountEmail string) error
 }
 
 // Deps is what a Renewer works with. Every field is required.
@@ -300,7 +301,9 @@ func (r *Renewer) renew(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := r.deps.Open.Open(ctx, r.deps.Log, url, email); err != nil {
+	// THE RENEWAL SERVES NO WORKSPACE, so a gap it meets tells none; its error
+	// still names it.
+	if err := r.deps.Open.Open(ctx, r.deps.Log, unconfigured.NoWorkspace{}, url, email); err != nil {
 		return fmt.Errorf("opening the sign-in page in %s's Chrome profile: %w", email, err)
 	}
 	r.deps.Log.Info(opRenew, "opened the GNS sign-in page in the work account's Chrome profile", dlog.Context{

@@ -16,8 +16,9 @@ const opPullTarget = "daemon.workspace.pull_target"
 // bindPullTarget installs on the feed the GitHub repository RECORD's
 // `#<number>` references link into: the owner of the account its directory is
 // routed to (Deps.PullOwners), and the repository's name as its `origin`
-// remote gives it. A thread, an account with no owner, or a repository whose
-// origin is unreadable or off github.com links nowhere. A git workspace whose repository the
+// remote gives it. A thread, or a repository whose origin is unreadable or off
+// github.com, links nowhere; so does a repository on github.com whose account
+// has no owner, which the feed records as a configuration gap. A git workspace whose repository the
 // registry does not hold is an error.
 func (v *verbs) bindPullTarget(ctx context.Context, log dlog.Logger, record wsm.Workspace) error {
 	if record.IsThread() {
@@ -37,14 +38,6 @@ func (v *verbs) bindPullTarget(ctx context.Context, log dlog.Logger, record wsm.
 			"workspace": string(record.ID), "repository": string(record.Repo),
 		})
 		return fmt.Errorf("bind the pull request target of %q: repository %q is not in the registry", record.ID, record.Repo)
-	}
-	configDir := v.deps.Accounts.ConfigDirFor(record.Dir)
-	if _, owned := v.deps.PullOwners.OwnerFor(configDir); !owned {
-		log.Debug(opPullTarget, "the workspace's account has no GitHub owner; its references link nowhere", dlog.Context{
-			"workspace": string(record.ID), "config_dir": configDir, "repository_dir": repo.Dir,
-		})
-		v.deps.Feed.SetPullTarget(record.ID, nil)
-		return nil
 	}
 	// THE GITHUB NAME IS THE ORIGIN'S, never the checkout directory's: the
 	// two differ (the `doom` checkout's origin is `doom-emacs-config`), and a
@@ -74,7 +67,18 @@ func (v *verbs) bindPullTarget(ctx context.Context, log dlog.Logger, record wsm.
 		v.deps.Feed.SetPullTarget(record.ID, nil)
 		return nil
 	}
-	target, _ := v.deps.PullOwners.TargetFor(configDir, name)
+	// AN ACCOUNT WITH NO OWNER IS A CONFIGURATION GAP only once the
+	// repository is known to be on GitHub: an owner is what its references
+	// would then lack.
+	configDir := v.deps.Accounts.ConfigDirFor(record.Dir)
+	target, owned := v.deps.PullOwners.TargetFor(configDir, name)
+	if !owned {
+		log.Debug(opPullTarget, "the workspace's account has no GitHub owner; its references link nowhere", dlog.Context{
+			"workspace": string(record.ID), "config_dir": configDir, "repository_dir": repo.Dir,
+		})
+		v.deps.Feed.SetPullTargetUnowned(record.ID, configDir)
+		return nil
+	}
 	v.deps.Feed.SetPullTarget(record.ID, &target)
 	return nil
 }

@@ -75,6 +75,7 @@ func TestResponseFromServiceTranslatesEveryOutcome(t *testing.T) {
 		{"an empty response", &persistentwifiv1.UpdatePersistentWifiModeResponse{}},
 		{"an error with no cause", failure(&persistentwifiv1.UpdatePersistentWifiModeError{})},
 		{"power settings refused", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: "sudo: a password is required"}}})},
+		{"choice unkept", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ChoiceUnkept{ChoiceUnkept: &persistentwifiv1.UpdatePersistentWifiModeChoiceUnkept{Detail: "read-only"}}})},
 		{"mode unreadable", failure(&persistentwifiv1.UpdatePersistentWifiModeError{Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ModeUnreadable{ModeUnreadable: &persistentwifiv1.UpdatePersistentWifiModeModeUnreadable{Detail: "pmset unreadable"}}})},
 		{"a success carrying only the standing", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{State: &persistentwifiv1.PersistentWifiState{}})},
 		{"display failed", success(&persistentwifiv1.UpdatePersistentWifiModeSuccess{Display: &persistentwifiv1.UpdatePersistentWifiModeDisplay{Outcome: &persistentwifiv1.UpdatePersistentWifiModeDisplay_Failed{Failed: &persistentwifiv1.UpdatePersistentWifiModeDisplayFailed{Detail: "no display"}}}})},
@@ -204,6 +205,12 @@ func TestEveryTranslatedMessageHasTheSameShapeInBothPackages(t *testing.T) {
 		{(&agentreplv1.UpdatePersistentWifiModeResponse{}).ProtoReflect().Descriptor(), (&persistentwifiv1.UpdatePersistentWifiModeResponse{}).ProtoReflect().Descriptor()},
 		{(&agentreplv1.PersistentWifiState{}).ProtoReflect().Descriptor(), (&persistentwifiv1.PersistentWifiState{}).ProtoReflect().Descriptor()},
 	}
+	// asked_from names the workspace whose topbar asked, which the daemon
+	// reports to the Configuration Monitor itself; the service never sees it
+	// (RequestToService does not carry it), so it has no counterpart.
+	daemonOnly := map[protoreflect.FullName]bool{
+		"agentrepl.v1.UpdatePersistentWifiModeRequest.asked_from": true,
+	}
 	seen := map[protoreflect.FullName]bool{}
 	var compare func(d, s protoreflect.MessageDescriptor)
 	compare = func(d, s protoreflect.MessageDescriptor) {
@@ -214,11 +221,20 @@ func TestEveryTranslatedMessageHasTheSameShapeInBothPackages(t *testing.T) {
 		if d.Name() != s.Name() {
 			t.Errorf("%s pairs with %s: the names differ", d.FullName(), s.FullName())
 		}
-		if d.Fields().Len() != s.Fields().Len() {
-			t.Errorf("%s has %d fields, %s has %d", d.FullName(), d.Fields().Len(), s.FullName(), s.Fields().Len())
+		shared := 0
+		for i := 0; i < d.Fields().Len(); i++ {
+			if !daemonOnly[d.Fields().Get(i).FullName()] {
+				shared++
+			}
+		}
+		if shared != s.Fields().Len() {
+			t.Errorf("%s has %d shared fields, %s has %d", d.FullName(), shared, s.FullName(), s.Fields().Len())
 			return
 		}
 		for i := 0; i < d.Fields().Len(); i++ {
+			if daemonOnly[d.Fields().Get(i).FullName()] {
+				continue
+			}
 			df, sf := d.Fields().Get(i), s.Fields().ByNumber(d.Fields().Get(i).Number())
 			if sf == nil {
 				t.Errorf("%s.%s (field %d) has no counterpart in %s", d.FullName(), df.Name(), df.Number(), s.FullName())

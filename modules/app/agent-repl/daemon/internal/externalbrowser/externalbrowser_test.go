@@ -15,6 +15,8 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/unconfigured"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 	"agent-repld/internal/usersetup"
 )
 
@@ -87,7 +89,7 @@ exit 0`)
 	o := newOpener(t, externalbrowser.Config{LauncherCmd: script})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com/page", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", "")
 
 	// Assert.
 	if err != nil {
@@ -106,7 +108,7 @@ func TestOpenSurfacesANonZeroLauncherExit(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{LauncherCmd: script})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err == nil {
@@ -119,7 +121,7 @@ func TestOpenSurfacesAMissingLauncher(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{LauncherCmd: filepath.Join(t.TempDir(), "not-installed")})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err == nil {
@@ -138,7 +140,7 @@ exec tail -f /dev/null`)
 	o := newOpener(t, externalbrowser.Config{LauncherCmd: script, LaunchWindow: 20 * time.Millisecond})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err != nil {
@@ -154,7 +156,7 @@ func TestOpenRefusesAnInvalidURLWithoutLaunching(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{LauncherCmd: script})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "file:///etc/passwd", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "file:///etc/passwd", "")
 
 	// Assert.
 	if err == nil {
@@ -174,7 +176,7 @@ func TestOpenUsesTheEnvironmentLauncherWhenTheConfigNamesNone(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com/env", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/env", "")
 
 	// Assert.
 	if err != nil {
@@ -192,7 +194,7 @@ func TestOpenHonorsACancelledContext(t *testing.T) {
 	cancel()
 
 	// Act.
-	err := o.Open(ctx, o.log, "https://example.com", "")
+	err := o.Open(ctx, o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err == nil {
@@ -269,7 +271,7 @@ func TestOpenDefaultRoutesTheAccountToItsChromeProfile(t *testing.T) {
 			o := newOpener(t, cfg)
 
 			// Act.
-			if err := o.Open(context.Background(), o.log, "https://example.com/page", tc.email); err != nil {
+			if err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", tc.email); err != nil {
 				t.Fatalf("Open() = %v, want nil", err)
 			}
 
@@ -291,7 +293,7 @@ func TestOpenDefaultWithNoAccountPassesNoProfileFlag(t *testing.T) {
 	o, logger := newOpenerLogged(t, cfg)
 
 	// Act.
-	if err := o.Open(context.Background(), o.log, "https://example.com/page", ""); err != nil {
+	if err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", ""); err != nil {
 		t.Fatalf("Open() = %v, want nil", err)
 	}
 
@@ -314,6 +316,9 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 		name       string
 		localState func(t *testing.T) string
 		wantBranch string
+		// wantGap is the account email the Chrome profile gap names, empty
+		// when no gap is reported.
+		wantGap string
 	}{
 		{
 			name:       "Local State is unreadable",
@@ -324,6 +329,7 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 			name:       "no profile is signed in as the account",
 			localState: func(t *testing.T) string { return writeLocalState(t, t.TempDir(), twoProfiles) },
 			wantBranch: "no-profile-match",
+			wantGap:    "stranger@example.com",
 		},
 	}
 	for _, tc := range tests {
@@ -331,9 +337,10 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 			// Arrange.
 			cfg, record := recordingLauncher(t, tc.localState(t))
 			o, logger := newOpenerLogged(t, cfg)
+			rec := &unconfiguredtest.Recorder{}
 
 			// Act.
-			err := o.Open(context.Background(), o.log, "https://example.com/page", "stranger@example.com")
+			err := o.Open(context.Background(), o.log, rec.For(""), "https://example.com/page", "stranger@example.com")
 
 			// Assert.
 			if err == nil || !strings.Contains(err.Error(), usersetup.Doc) {
@@ -344,6 +351,13 @@ func TestOpenDefaultFailsAnAccountItCannotRoute(t *testing.T) {
 			}
 			if !loggedError(logger.Records(), "daemon.externalbrowser.profile_for_account", tc.wantBranch, "stranger@example.com") {
 				t.Fatalf("records = %+v, want an ERROR on branch %q naming the email", logger.Records(), tc.wantBranch)
+			}
+			var reported []string
+			for _, g := range rec.Of("") {
+				reported = append(reported, g.GetChromeProfile().GetAccountEmail())
+			}
+			if tc.wantGap == "" && len(reported) != 0 || tc.wantGap != "" && (len(reported) != 1 || reported[0] != tc.wantGap) {
+				t.Fatalf("Chrome profile gaps = %q, want %q", reported, tc.wantGap)
 			}
 		})
 	}
@@ -360,7 +374,7 @@ func TestOpenOverriddenSkipsTheProfileRouting(t *testing.T) {
 	})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com/page", "stranger@example.com")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", "stranger@example.com")
 
 	// Assert.
 	if err != nil {
@@ -439,7 +453,7 @@ func TestOpenDefaultRaisesTheBrowserBeforeHandingOverTheURL(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{ActivateBin: activate, DefaultLauncherBin: launch})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com/page", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com/page", "")
 
 	// Assert.
 	if err != nil {
@@ -460,7 +474,7 @@ func TestOpenDefaultSurfacesAFailedRaise(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{ActivateBin: activate, DefaultLauncherBin: launch})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err == nil {
@@ -482,7 +496,7 @@ func TestOpenDefaultDoesNotHandOverAfterAFailedRaise(t *testing.T) {
 	o := newOpener(t, externalbrowser.Config{ActivateBin: activate, DefaultLauncherBin: launch})
 
 	// Act.
-	if err := o.Open(context.Background(), o.log, "https://example.com", ""); err == nil {
+	if err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", ""); err == nil {
 		t.Fatal("Open() = nil error, want the failed raise surfaced")
 	}
 
@@ -505,7 +519,7 @@ func TestOpenDefaultSurfacesAFailedHandOff(t *testing.T) {
 	})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "work@example.com")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "work@example.com")
 
 	// Assert.
 	if err == nil {
@@ -527,7 +541,7 @@ func TestOpenDefaultSurfacesAnAbsentBrowser(t *testing.T) {
 	})
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://example.com", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://example.com", "")
 
 	// Assert.
 	if err == nil {
@@ -557,7 +571,7 @@ exec tail -f /dev/null`)
 
 	// Act.
 	done := make(chan error, 1)
-	go func() { done <- o.Open(ctx, o.log, "https://example.com", "") }()
+	go func() { done <- o.Open(ctx, o.log, unconfigured.NoWorkspace{}, "https://example.com", "") }()
 	fifo, err := os.Open(started) //nolint:gosec // test-owned path
 	if err != nil {
 		t.Fatalf("open the fifo: %v", err)
@@ -600,7 +614,7 @@ func TestOpenHandsASlackPermalinkToTheSlackApp(t *testing.T) {
 	o, logger := newOpenerLogged(t, cfg)
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://acme.slack.com/archives/C04FPU3L4JG/p1792730535549649", "a@example.com")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://acme.slack.com/archives/C04FPU3L4JG/p1792730535549649", "a@example.com")
 
 	// Assert.
 	if err != nil {
@@ -625,7 +639,7 @@ func TestOpenSurfacesAFailedSlackLaunch(t *testing.T) {
 	o, logger := newOpenerLogged(t, cfg)
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://acme.slack.com/archives/C04FPU3L4JG", "")
+	err := o.Open(context.Background(), o.log, unconfigured.NoWorkspace{}, "https://acme.slack.com/archives/C04FPU3L4JG", "")
 
 	// Assert.
 	if err == nil || !strings.Contains(err.Error(), "slack://channel?team=T0123ABCD&id=C04FPU3L4JG") {
@@ -646,9 +660,10 @@ func TestOpenSendsAnUnroutedSlackLinkToTheBrowser(t *testing.T) {
 	// Arrange.
 	cfg, record, marker := slackOpener(t, "exit 0")
 	o, logger := newOpenerLogged(t, cfg)
+	rec := &unconfiguredtest.Recorder{}
 
 	// Act.
-	err := o.Open(context.Background(), o.log, "https://other.slack.com/archives/C04FPU3L4JG", "")
+	err := o.Open(context.Background(), o.log, rec.For(""), "https://other.slack.com/archives/C04FPU3L4JG", "")
 
 	// Assert.
 	if err != nil {
@@ -662,6 +677,38 @@ func TestOpenSendsAnUnroutedSlackLinkToTheBrowser(t *testing.T) {
 	}
 	if !loggedBranch(logger.Records(), dlog.LevelDebug, "slack-unrouted") {
 		t.Fatalf("records = %+v, want a debug record on branch slack-unrouted", logger.Records())
+	}
+	if got := rec.Of(""); len(got) != 1 || got[0].GetSlackTeam().GetSubdomain() != "other" {
+		t.Fatalf("gaps = %v, want the one Slack team gap naming the subdomain", got)
+	}
+}
+
+// TestOpenReportsNoSlackGapForALinkItsTeamsName pins that a Slack link on a
+// subdomain the teams name meets no gap, whether or not it is a permalink.
+func TestOpenReportsNoSlackGapForALinkItsTeamsName(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+	}{
+		{name: "a permalink", url: "https://acme.slack.com/archives/C04FPU3L4JG"},
+		{name: "not a permalink", url: "https://acme.slack.com/team/U123"},
+		{name: "not a Slack link", url: "https://example.com/page"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			cfg, _, _ := slackOpener(t, "exit 0")
+			o, _ := newOpenerLogged(t, cfg)
+			rec := &unconfiguredtest.Recorder{}
+
+			// Act.
+			_ = o.Open(context.Background(), o.log, rec.For(""), tc.url, "")
+
+			// Assert.
+			if got := rec.Of(""); len(got) != 0 {
+				t.Fatalf("gaps = %v, want none", got)
+			}
+		})
 	}
 }
 
@@ -682,7 +729,7 @@ func TestOpenRecordsThroughTheCallersLogger(t *testing.T) {
 	caller := dlog.NewTestLogger()
 
 	// Act
-	err := o.Open(context.Background(), caller, "https://example.com/page", "")
+	err := o.Open(context.Background(), caller, unconfigured.NoWorkspace{}, "https://example.com/page", "")
 
 	// Assert: the failure is the caller's record, at ERROR, and none is the
 	// opener's own.

@@ -11,6 +11,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/scriptrunner"
+	"agent-repld/internal/unconfigured"
 )
 
 const (
@@ -85,13 +86,16 @@ type openCall struct{ url, email string }
 type fakeOpener struct {
 	mu    sync.Mutex
 	calls []openCall
-	err   error
+	// gaps is the Gaps every open was handed, in order.
+	gaps []unconfigured.Gaps
+	err  error
 }
 
-func (f *fakeOpener) Open(ctx context.Context, log dlog.Logger, url, email string) error {
+func (f *fakeOpener) Open(ctx context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, email string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, openCall{url, email})
+	f.gaps = append(f.gaps, gaps)
 	return f.err
 }
 
@@ -279,6 +283,12 @@ func TestARefusedProbeRenewsInTheWorkAccountsProfile(t *testing.T) {
 	}
 	if got := f.open.opened(); len(got) != 1 || got[0] != (openCall{signInURL, workEmail}) {
 		t.Fatalf("opened = %v, want the sign-in page once, in the work account's profile", got)
+	}
+	f.open.mu.Lock()
+	gaps := append([]unconfigured.Gaps(nil), f.open.gaps...)
+	f.open.mu.Unlock()
+	if _, none := gaps[0].(unconfigured.NoWorkspace); !none {
+		t.Fatalf("the renewal handed %T, want unconfigured.NoWorkspace: it serves no workspace", gaps[0])
 	}
 	if got := f.run.count("gns auth login --env production --device-poll"); got != 2 {
 		t.Fatalf("polls = %d, want 2 (one pending, one done)", got)

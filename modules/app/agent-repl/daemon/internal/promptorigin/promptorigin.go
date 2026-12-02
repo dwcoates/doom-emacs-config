@@ -49,7 +49,8 @@ func CheckSenderNamed(origin string, named bool) error {
 // workspace subscription's notice, the brief notice that a workspace derived
 // from this one was created, landed or closed, a GitHub pull request's,
 // GitHub merge queue's or GitHub workflow run's notice to the workspace
-// following it, and the brief asking a workspace that left its one-shot state
+// following it, the Configuration Monitor's notice that the workspace met an
+// unconfigured feature, and the brief asking a workspace that left its one-shot state
 // to file itself into a subsection.
 //
 // A NOTICE IS DRAWN IN THE FEED (owner ruling, 2026-11-21, reversing the
@@ -66,7 +67,8 @@ func DaemonNotice(origin conversationv1.PromptOrigin) bool {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_MERGE_QUEUE_NOTICE,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE,
-		conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT:
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:
 		return true
 	}
 	return false
@@ -91,7 +93,8 @@ func DaemonNoticeNamed(origin string) bool {
 // workspace's, a GitHub pull request's and a GitHub merge queue's notice, an
 // async merge's handback, a retarget's notice, a failed create's report to
 // the main workspace, the main checkout's sync repair, an unresolved link's
-// question, a GitHub workflow run's notice, and the retired
+// question, a GitHub workflow run's notice, the Configuration Monitor's
+// notice, and the retired
 // subsection-placement brief. A merge's own briefs
 // (its repairs, its actions, its hooks, its revert) drive the merge's work
 // and are not notices, nor is a deploy mediator's brief, which drives its own
@@ -110,6 +113,7 @@ func DeliveredOnArrival(origin conversationv1.PromptOrigin) bool {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MAIN_SYNC_REPAIR,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_LINK_UNRESOLVED,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_AGENT_SENT:
 		return true
 	}
@@ -228,7 +232,8 @@ func StartsAgentTurn(origin conversationv1.PromptOrigin) bool {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_REMOTE_CONTROL,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MAIN_SYNC_REPAIR,
-		conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE:
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:
 		return true
 	}
 	panic(fmt.Sprintf("promptorigin: origin %s is not classified as starting an agent turn or not", origin))

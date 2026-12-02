@@ -257,6 +257,8 @@ answers a bare success, which is what almost every verb's success is."
                  (agent-repl-test-verbs--stub :shutdown-schedule))
                 ((symbol-function 'agent-repl-rpc-update-merge-queue)
                  (agent-repl-test-verbs--stub :merge-queue))
+                ((symbol-function 'agent-repl-rpc-report-unconfigured-feature)
+                 (agent-repl-test-verbs--stub :report-unconfigured-feature))
                 ((symbol-function 'agent-repl-rpc-deploy)
                  (agent-repl-test-verbs--stub :deploy))
                 ((symbol-function 'agent-repl-rpc-daemon-health)
@@ -3071,7 +3073,8 @@ directories need not exist."
         (should (agent-repl-test-verbs--request :create))))))
 
 (ert-deftest agent-repl-verbs-explanation-engine-oneshot-refuses-without-multi-repo-root ()
-  "An unset `MULTI_REPO_ROOT\=' is refused, logged as an error, before the commission is read."
+  "An unset `MULTI_REPO_ROOT\=' is refused and logged as an error before the commission is read.
+The one request it sends tells the current workspace of the unset root."
   ;; Arrange.
   (let (logged)
     (agent-repl-test-verbs--with nil
@@ -3084,7 +3087,11 @@ directories need not exist."
           (let ((err (should-error (agent-repl-create-explanation-engine-oneshot nil) :type 'user-error)))
             ;; Assert.
             (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
-            (should-not agent-repl-test-verbs--sent)
+            (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
+            (should (string-match-p "SPC TAB O"
+                                    (plist-get (plist-get (plist-get (cdr (car agent-repl-test-verbs--sent)) :feature)
+                                                          :value)
+                                               :refused)))
             (should (member "elisp.verbs.explanation-engine-repository-unresolved cause=multi-repo-root-unset"
                             logged))))))))
 
@@ -3693,7 +3700,9 @@ and the current workspace sits in the other repository."
           (should-not (plist-get request :model)))))))
 
 (ert-deftest agent-repl-verbs-create-workspace-explanation-engine-refuses-without-multi-repo-root ()
-  "`SPC TAB N\=' refuses, and sends nothing, when `MULTI_REPO_ROOT\=' is unset."
+  "`SPC TAB N\=' refuses, creating nothing, when `MULTI_REPO_ROOT\=' is unset.
+The one request it sends tells the current workspace of the unset root
+\(ReportUnconfiguredFeature), so the Configuration Monitor tells it."
   ;; Arrange.
   (agent-repl-test-verbs--with nil
     (let ((agent-repl-daemon-multi-repo-root nil))
@@ -3701,7 +3710,27 @@ and the current workspace sits in the other repository."
       (let ((err (should-error (agent-repl-create-workspace-explanation-engine) :type 'user-error)))
         ;; Assert.
         (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
-        (should-not agent-repl-test-verbs--sent)))))
+        (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
+        (let ((request (cdr (car agent-repl-test-verbs--sent))))
+          (should (equal (plist-get request :workspace) (agent-repl-verbs--ref "ws-one")))
+          (should (eq (plist-get (plist-get request :feature) :arm) :multi-repo-root))
+          (should (string-match-p "SPC TAB N" (plist-get (plist-get (plist-get request :feature) :value)
+                                                         :refused))))))))
+
+(ert-deftest agent-repl-verbs-multi-repo-root-unset-with-no-workspace-tells-none ()
+  "With no current workspace the unset root is told to no workspace, and logged."
+  ;; Arrange.
+  (agent-repl-test-verbs--with nil
+    (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil)))
+      (let ((logged nil))
+        (cl-letf (((symbol-function 'agent-repl--emit-info)
+                   (agent-repl-test--record-into logged)))
+          ;; Act.
+          (agent-repl-verbs--report-multi-repo-root-unset "SPC TAB O")
+          ;; Assert.
+          (should-not agent-repl-test-verbs--sent)
+          (should (member "elisp.verbs.report-unconfigured-feature-skipped feature=multi_repo_root cause=no-current-workspace"
+                          logged)))))))
 
 (ert-deftest agent-repl-verbs-create-workspace-in-repository-sends-repository-prompt-and-model ()
   "`SPC TAB C-n\=' sends the picked repository, the prompt and the picked model."

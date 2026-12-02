@@ -46,6 +46,8 @@ import (
 	"agent-repld/internal/sessionwatcher"
 	"agent-repld/internal/shimlife"
 	"agent-repld/internal/turnlatch"
+	"agent-repld/internal/unconfigured"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 	"agent-repld/internal/wsm"
 )
 
@@ -3021,10 +3023,23 @@ type fakeFeed struct {
 	// pullTargets is the latest pull request target installed per workspace,
 	// nil for one installed as none.
 	pullTargets map[ids.WorkspaceID]*pullrefs.Target
+	// pullUnowned is the account root each workspace's references lack a
+	// GitHub owner for (SetPullTargetUnowned).
+	pullUnowned map[ids.WorkspaceID]string
 }
 
 // RecentCodeSpans answers no spans.
 func (f *fakeFeed) RecentCodeSpans(ids.WorkspaceID) []string { return nil }
+
+// SetPullTargetUnowned records the account root a workspace's references
+// lack an owner for, and installs no target.
+func (f *fakeFeed) SetPullTargetUnowned(ws ids.WorkspaceID, configDir string) {
+	f.SetPullTarget(ws, nil)
+	if f.pullUnowned == nil {
+		f.pullUnowned = map[ids.WorkspaceID]string{}
+	}
+	f.pullUnowned[ws] = configDir
+}
 
 // SetPullTarget records the pull request target installed for a workspace.
 func (f *fakeFeed) SetPullTarget(ws ids.WorkspaceID, target *pullrefs.Target) {
@@ -3919,6 +3934,8 @@ func (l *fakeLifecycle) Load(root string) (*repoconfigv1.LifecycleConfig, error)
 // fakeBrowser is an externalbrowser.Opener.
 type fakeBrowser struct {
 	opened []string
+	// gaps records the Gaps every Open was handed, in order.
+	gaps []unconfigured.Gaps
 	// openedEmails records the account email every Open was handed, in order,
 	// so a test can assert the verb routes by the session's account.
 	openedEmails []string
@@ -3928,7 +3945,8 @@ type fakeBrowser struct {
 	recordThrough bool
 }
 
-func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, url, accountEmail string) error {
+func (b *fakeBrowser) Open(_ context.Context, log dlog.Logger, gaps unconfigured.Gaps, url, accountEmail string) error {
+	b.gaps = append(b.gaps, gaps)
 	if b.recordThrough {
 		log.Info("fake.browser.open", "the fake browser was handed this logger", dlog.Context{"url": url})
 	}
@@ -4294,9 +4312,11 @@ type fixture struct {
 	host       *fakeHost
 	banners    *fakeBanners
 	browser    *fakeBrowser
-	hooks      *fakeHookRunner
-	lifecycle  *fakeLifecycle
-	stateDir   string
+	// configuration is the Configuration Monitor the verbs report through.
+	configuration *unconfiguredtest.Recorder
+	hooks         *fakeHookRunner
+	lifecycle     *fakeLifecycle
+	stateDir      string
 	// follows is the Watcher the verbs reach through its passthrough.
 	follows *fakeWatcherFollows
 	fleet   *fakeSessions
@@ -4399,6 +4419,7 @@ func newFixture(t *testing.T) *fixture {
 		host:           &fakeHost{},
 		banners:        &fakeBanners{},
 		browser:        &fakeBrowser{},
+		configuration:  &unconfiguredtest.Recorder{},
 		hooks:          &fakeHookRunner{},
 		lifecycle:      &fakeLifecycle{},
 		stateDir:       t.TempDir(),
@@ -4455,7 +4476,7 @@ func newFixture(t *testing.T) *fixture {
 			return rec
 		},
 		DB: f.db, Derived: f.derived, Git: f.git, Creates: f.creates, Accounts: f.account, PullOwners: f.pullOwners, Queue: f.queue, TurnStops: f.queue, Merge: f.merge,
-		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
+		Rollout: f.rollout, Feed: f.feed, Footer: f.footer, Topbar: stubTopbar{picked: &f.topbarPicked, parked: &f.topbarParked, coldGates: &f.topbarColdGates, accounts: &f.topbarAccounts, loginDefaults: &f.topbarLoginDefaults, effortSettings: &f.topbarEffortSettings, links: &f.topbarLinks, names: &f.topbarNames, namings: &f.topbarNamings, namePrefixes: &f.topbarNamePrefixes, productionChecks: &f.topbarProductionChecks}, Browser: f.browser, Configuration: f.configuration, HookRunner: f.hooks, Lifecycle: f.lifecycle, StateDir: f.stateDir, Watcher: f.follows,
 		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers,
 		Headless:   f.headless,
 		Health:     f.health,

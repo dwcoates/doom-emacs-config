@@ -183,6 +183,9 @@ const (
 	// AgentReplSetWorkspaceActivityProcedure is the fully-qualified name of the AgentRepl's
 	// SetWorkspaceActivity RPC.
 	AgentReplSetWorkspaceActivityProcedure = "/agentrepl.v1.AgentRepl/SetWorkspaceActivity"
+	// AgentReplReportUnconfiguredFeatureProcedure is the fully-qualified name of the AgentRepl's
+	// ReportUnconfiguredFeature RPC.
+	AgentReplReportUnconfiguredFeatureProcedure = "/agentrepl.v1.AgentRepl/ReportUnconfiguredFeature"
 	// AgentReplRestartWorkspaceProcedure is the fully-qualified name of the AgentRepl's
 	// RestartWorkspace RPC.
 	AgentReplRestartWorkspaceProcedure = "/agentrepl.v1.AgentRepl/RestartWorkspace"
@@ -595,6 +598,7 @@ var (
 	agentReplSetWorkspaceNameMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceName")
 	agentReplSetWorkspaceSummaryMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceSummary")
 	agentReplSetWorkspaceActivityMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("SetWorkspaceActivity")
+	agentReplReportUnconfiguredFeatureMethodDescriptor          = agentReplServiceDescriptor.Methods().ByName("ReportUnconfiguredFeature")
 	agentReplRestartWorkspaceMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("RestartWorkspace")
 	agentReplParkWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("ParkWorkspace")
 	agentReplSetWorkspacePriorityMethodDescriptor               = agentReplServiceDescriptor.Methods().ByName("SetWorkspacePriority")
@@ -897,6 +901,10 @@ type AgentReplClient interface {
 	// Set the one short sentence saying what a workspace's last turn did, which
 	// its status reads answer. See endpoint_set_workspace_activity.proto.
 	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
+	// Say a workspace met a feature the user has not configured, so the
+	// Configuration Monitor tells it. See
+	// endpoint_report_unconfigured_feature.proto.
+	ReportUnconfiguredFeature(context.Context, *connect.Request[v1.ReportUnconfiguredFeatureRequest]) (*connect.Response[v1.ReportUnconfiguredFeatureResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.
 	RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error)
@@ -1651,6 +1659,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplSetWorkspaceActivityProcedure,
 			connect.WithSchema(agentReplSetWorkspaceActivityMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		reportUnconfiguredFeature: connect.NewClient[v1.ReportUnconfiguredFeatureRequest, v1.ReportUnconfiguredFeatureResponse](
+			httpClient,
+			baseURL+AgentReplReportUnconfiguredFeatureProcedure,
+			connect.WithSchema(agentReplReportUnconfiguredFeatureMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		restartWorkspace: connect.NewClient[v1.RestartWorkspaceRequest, v1.RestartWorkspaceResponse](
@@ -2510,6 +2524,7 @@ type agentReplClient struct {
 	setWorkspaceName                   *connect.Client[v1.SetWorkspaceNameRequest, v1.SetWorkspaceNameResponse]
 	setWorkspaceSummary                *connect.Client[v1.SetWorkspaceSummaryRequest, v1.SetWorkspaceSummaryResponse]
 	setWorkspaceActivity               *connect.Client[v1.SetWorkspaceActivityRequest, v1.SetWorkspaceActivityResponse]
+	reportUnconfiguredFeature          *connect.Client[v1.ReportUnconfiguredFeatureRequest, v1.ReportUnconfiguredFeatureResponse]
 	restartWorkspace                   *connect.Client[v1.RestartWorkspaceRequest, v1.RestartWorkspaceResponse]
 	parkWorkspace                      *connect.Client[v1.ParkWorkspaceRequest, v1.ParkWorkspaceResponse]
 	setWorkspacePriority               *connect.Client[v1.SetWorkspacePriorityRequest, v1.SetWorkspacePriorityResponse]
@@ -2895,6 +2910,11 @@ func (c *agentReplClient) SetWorkspaceSummary(ctx context.Context, req *connect.
 // SetWorkspaceActivity calls agentrepl.v1.AgentRepl.SetWorkspaceActivity.
 func (c *agentReplClient) SetWorkspaceActivity(ctx context.Context, req *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error) {
 	return c.setWorkspaceActivity.CallUnary(ctx, req)
+}
+
+// ReportUnconfiguredFeature calls agentrepl.v1.AgentRepl.ReportUnconfiguredFeature.
+func (c *agentReplClient) ReportUnconfiguredFeature(ctx context.Context, req *connect.Request[v1.ReportUnconfiguredFeatureRequest]) (*connect.Response[v1.ReportUnconfiguredFeatureResponse], error) {
+	return c.reportUnconfiguredFeature.CallUnary(ctx, req)
 }
 
 // RestartWorkspace calls agentrepl.v1.AgentRepl.RestartWorkspace.
@@ -3718,6 +3738,10 @@ type AgentReplHandler interface {
 	// Set the one short sentence saying what a workspace's last turn did, which
 	// its status reads answer. See endpoint_set_workspace_activity.proto.
 	SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error)
+	// Say a workspace met a feature the user has not configured, so the
+	// Configuration Monitor tells it. See
+	// endpoint_report_unconfigured_feature.proto.
+	ReportUnconfiguredFeature(context.Context, *connect.Request[v1.ReportUnconfiguredFeatureRequest]) (*connect.Response[v1.ReportUnconfiguredFeatureResponse], error)
 	// Bounce the workspace's shim (rebuild if stale); graceful unless forced.
 	// See endpoint_restart_workspace.proto.
 	RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error)
@@ -4468,6 +4492,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplSetWorkspaceActivityProcedure,
 		svc.SetWorkspaceActivity,
 		connect.WithSchema(agentReplSetWorkspaceActivityMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplReportUnconfiguredFeatureHandler := connect.NewUnaryHandler(
+		AgentReplReportUnconfiguredFeatureProcedure,
+		svc.ReportUnconfiguredFeature,
+		connect.WithSchema(agentReplReportUnconfiguredFeatureMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplRestartWorkspaceHandler := connect.NewUnaryHandler(
@@ -5375,6 +5405,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplSetWorkspaceSummaryHandler.ServeHTTP(w, r)
 		case AgentReplSetWorkspaceActivityProcedure:
 			agentReplSetWorkspaceActivityHandler.ServeHTTP(w, r)
+		case AgentReplReportUnconfiguredFeatureProcedure:
+			agentReplReportUnconfiguredFeatureHandler.ServeHTTP(w, r)
 		case AgentReplRestartWorkspaceProcedure:
 			agentReplRestartWorkspaceHandler.ServeHTTP(w, r)
 		case AgentReplParkWorkspaceProcedure:
@@ -5846,6 +5878,10 @@ func (UnimplementedAgentReplHandler) SetWorkspaceSummary(context.Context, *conne
 
 func (UnimplementedAgentReplHandler) SetWorkspaceActivity(context.Context, *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetWorkspaceActivity is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) ReportUnconfiguredFeature(context.Context, *connect.Request[v1.ReportUnconfiguredFeatureRequest]) (*connect.Response[v1.ReportUnconfiguredFeatureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ReportUnconfiguredFeature is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) RestartWorkspace(context.Context, *connect.Request[v1.RestartWorkspaceRequest]) (*connect.Response[v1.RestartWorkspaceResponse], error) {

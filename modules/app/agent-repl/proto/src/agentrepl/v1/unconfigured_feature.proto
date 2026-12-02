@@ -1,0 +1,107 @@
+// unconfigured_feature.proto — THE CONFIGURATION MONITOR'S VOCABULARY: each
+// feature of agent-repl that works only once the person running it has set
+// something up (a value in their shell profile, a macOS permission, a sudo
+// grant, a browser sign-in), as the user guide's Setup section and the
+// /agent-repl-install skill's requirement manifests name them.
+//
+// WHO MEETS ONE. Whichever system meets the feature unconfigured while serving
+// a workspace says so: the daemon from its own sites (opening a link, linking
+// a `#<number>`, posting a banner, changing persistent wifi), and every other
+// system through ReportUnconfiguredFeature (Emacs refusing a command that
+// needs MULTI_REPO_ROOT). The daemon then tells that workspace, once per
+// feature: a red-bordered notice in its feed that is also a prompt to its
+// agent (conversation.v1.PromptOrigin.PROMPT_ORIGIN_CONFIGURATION_NOTICE),
+// asking it to tell the user and to offer /agent-repl-install.
+//
+// ONLY A GAP THAT LEAVES SOMETHING UNDONE IS A FEATURE HERE. A setting whose
+// default is a complete answer (AGENT_WORKSPACE_PREFIX, AGENT_REPL_PERSISTENT_
+// WIFI_FREEZE_APPS, NotificationSeconds) is never reported: leaving it unset
+// is a choice, not a gap.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+// One unconfigured feature a workspace met. THE ARM IS THE FEATURE, and the
+// feature is what a workspace is told about at most once: two meetings of one
+// arm with different details are one gap. Each arm carries what the notice
+// names besides the feature itself. A set message whose oneof is unassigned
+// is a feature this schema revision does not name, and the daemon refuses it.
+message UnconfiguredFeature {
+  // Which feature, and what about it was missing.
+  oneof feature {
+    // AGENT_REPL_PERSISTENT_WIFI_HOTSPOT names no hotspot, so persistent wifi
+    // joined nothing when it needed the hotspot.
+    UnconfiguredPersistentWifiHotspot persistent_wifi_hotspot = 1;
+    // The passwordless sudo grant for `pmset` is missing or incomplete, so
+    // persistent wifi could not change the power settings.
+    UnconfiguredPmsetSudoGrant pmset_sudo_grant = 2;
+    // No Chrome profile is signed in as the workspace's account, so a link
+    // the workspace opened failed.
+    UnconfiguredChromeProfile chrome_profile = 3;
+    // AGENT_REPL_SLACK_TEAMS names no team for a Slack link's workspace, so
+    // the link went to the browser instead of the Slack app.
+    UnconfiguredSlackTeam slack_team = 4;
+    // AGENT_REPL_GITHUB_OWNERS names no GitHub owner for the workspace's
+    // account, so its `#<number>` references stayed plain text.
+    UnconfiguredGithubOwner github_owner = 5;
+    // MULTI_REPO_ROOT is unset, so a command that needs the explanation-engine
+    // checkout was refused.
+    UnconfiguredMultiRepoRoot multi_repo_root = 6;
+    // Zettel is not allowed to post notifications, so the workspace's
+    // desktop banner was refused by macOS.
+    UnconfiguredNotificationPermission notification_permission = 7;
+    // A Focus in use does not allow Zettel, so the workspace's desktop banner
+    // went to Notification Center unseen.
+    UnconfiguredFocusAllowance focus_allowance = 8;
+  }
+}
+
+// AGENT_REPL_PERSISTENT_WIFI_HOTSPOT is unset. DELIBERATELY EMPTY: the
+// variable's name is the whole fact.
+message UnconfiguredPersistentWifiHotspot {}
+
+// The sudoers grant for `pmset` refused a power setting.
+message UnconfiguredPmsetSudoGrant {
+  // The refusal as the persistent-wifi service stated it, naming the pmset
+  // invocation sudo would not run. Prose to be read, quoted in the notice.
+  string refusal = 1;
+}
+
+// No Chrome profile is signed in as an account.
+message UnconfiguredChromeProfile {
+  // The account's email, which the user signs in to a Chrome profile.
+  string account_email = 1;
+}
+
+// A Slack link's subdomain has no team in AGENT_REPL_SLACK_TEAMS.
+message UnconfiguredSlackTeam {
+  // The subdomain before `.slack.com` whose team the variable does not name.
+  string subdomain = 1;
+}
+
+// An account root has no GitHub owner in AGENT_REPL_GITHUB_OWNERS.
+message UnconfiguredGithubOwner {
+  // The account's Claude config dir, which a `<config-dir>=<owner>` pair
+  // names.
+  string config_dir = 1;
+}
+
+// MULTI_REPO_ROOT is unset.
+message UnconfiguredMultiRepoRoot {
+  // What was refused for want of it, in the reporter's words ("SPC TAB O,
+  // which makes its one-shot in the explanation-engine checkout").
+  string refused = 1;
+}
+
+// Zettel may not post notifications. DELIBERATELY EMPTY: System Settings
+// holds the whole fact.
+message UnconfiguredNotificationPermission {}
+
+// A Focus does not allow Zettel's notifications.
+message UnconfiguredFocusAllowance {
+  // The Focus's name as macOS reports it ("Work").
+  string focus = 1;
+}

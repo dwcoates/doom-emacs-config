@@ -630,6 +630,13 @@ type DB interface {
 	// WorkspaceActivityOf loads a workspace's activity; the bool is false
 	// when none stands.
 	WorkspaceActivityOf(ctx context.Context, id WorkspaceID) (string, bool, error)
+	// ClaimConfigurationNotice records that a workspace is told of an
+	// unconfigured feature, answering false when it already was
+	// (configurationnotices.go).
+	ClaimConfigurationNotice(ctx context.Context, id WorkspaceID, feature string) (bool, error)
+	// ReleaseConfigurationNotice deletes a workspace's claim on a feature
+	// whose notice was never submitted.
+	ReleaseConfigurationNotice(ctx context.Context, id WorkspaceID, feature string) error
 	// ListWorkspaceSummaries loads every stored summary by workspace; a
 	// workspace with none is absent.
 	ListWorkspaceSummaries(ctx context.Context) (map[WorkspaceID]WorkspaceSummary, error)

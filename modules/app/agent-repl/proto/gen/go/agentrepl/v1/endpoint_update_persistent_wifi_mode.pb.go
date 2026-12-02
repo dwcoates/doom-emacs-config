@@ -1,7 +1,8 @@
 // endpoint_update_persistent_wifi_mode.proto — UpdatePersistentWifiMode: turn
 // the host machine's persistent wifi mode (lid-closed operation) on, off, or
-// over. HOST MACHINE section. Daemon-scoped: nothing here names a workspace,
-// and Emacs calls it over its one daemon-level connection.
+// over. HOST MACHINE section. Daemon-scoped: the change is the machine's, and
+// Emacs calls it over its one daemon-level connection; the request names a
+// workspace only as the one that asked (asked_from).
 //
 // THE CHANGE TOUCHES NO NETWORK. Turning the mode on or off never joins,
 // leaves or disconnects from any network, the phone hotspot included: the
@@ -35,6 +36,7 @@
 package agentreplv1
 
 import (
+	v1 "agentrepl/proto/workspace/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -59,7 +61,13 @@ type UpdatePersistentWifiModeRequest struct {
 	//	*UpdatePersistentWifiModeRequest_On
 	//	*UpdatePersistentWifiModeRequest_Off
 	//	*UpdatePersistentWifiModeRequest_Toggle
-	Action        isUpdatePersistentWifiModeRequest_Action `protobuf_oneof:"action"`
+	Action isUpdatePersistentWifiModeRequest_Action `protobuf_oneof:"action"`
+	// The workspace whose topbar or agent asked for the change, which the
+	// Configuration Monitor tells when the change meets an unconfigured
+	// feature (no hotspot named, the pmset grant refused). UNSET when no
+	// workspace asked, such as Emacs's daemon-level command: such a change
+	// tells no workspace, and its outcome still names the gap.
+	AskedFrom     *v1.WorkspaceRef `protobuf:"bytes,4,opt,name=asked_from,json=askedFrom,proto3,oneof" json:"asked_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -124,6 +132,13 @@ func (x *UpdatePersistentWifiModeRequest) GetToggle() *UpdatePersistentWifiModeT
 		if x, ok := x.Action.(*UpdatePersistentWifiModeRequest_Toggle); ok {
 			return x.Toggle
 		}
+	}
+	return nil
+}
+
+func (x *UpdatePersistentWifiModeRequest) GetAskedFrom() *v1.WorkspaceRef {
+	if x != nil {
+		return x.AskedFrom
 	}
 	return nil
 }
@@ -1072,6 +1087,7 @@ type UpdatePersistentWifiModeError struct {
 	//
 	//	*UpdatePersistentWifiModeError_PowerSettingsRefused
 	//	*UpdatePersistentWifiModeError_ModeUnreadable
+	//	*UpdatePersistentWifiModeError_ChoiceUnkept
 	Cause         isUpdatePersistentWifiModeError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1132,13 +1148,23 @@ func (x *UpdatePersistentWifiModeError) GetModeUnreadable() *UpdatePersistentWif
 	return nil
 }
 
+func (x *UpdatePersistentWifiModeError) GetChoiceUnkept() *UpdatePersistentWifiModeChoiceUnkept {
+	if x != nil {
+		if x, ok := x.Cause.(*UpdatePersistentWifiModeError_ChoiceUnkept); ok {
+			return x.ChoiceUnkept
+		}
+	}
+	return nil
+}
+
 type isUpdatePersistentWifiModeError_Cause interface {
 	isUpdatePersistentWifiModeError_Cause()
 }
 
 type UpdatePersistentWifiModeError_PowerSettingsRefused struct {
 	// Changing the power settings needs a passwordless sudo grant for the
-	// exact `pmset` invocations, and the grant refused or is absent.
+	// exact `pmset` invocations, and the grant refused or is absent. Set
+	// only when the power write itself was refused.
 	PowerSettingsRefused *UpdatePersistentWifiModePowerSettingsRefused `protobuf:"bytes,1,opt,name=power_settings_refused,json=powerSettingsRefused,proto3,oneof"`
 }
 
@@ -1148,9 +1174,64 @@ type UpdatePersistentWifiModeError_ModeUnreadable struct {
 	ModeUnreadable *UpdatePersistentWifiModeModeUnreadable `protobuf:"bytes,2,opt,name=mode_unreadable,json=modeUnreadable,proto3,oneof"`
 }
 
+type UpdatePersistentWifiModeError_ChoiceUnkept struct {
+	// The new mode could not be recorded as the user's choice, so nothing
+	// was changed: no power setting was touched.
+	ChoiceUnkept *UpdatePersistentWifiModeChoiceUnkept `protobuf:"bytes,3,opt,name=choice_unkept,json=choiceUnkept,proto3,oneof"`
+}
+
 func (*UpdatePersistentWifiModeError_PowerSettingsRefused) isUpdatePersistentWifiModeError_Cause() {}
 
 func (*UpdatePersistentWifiModeError_ModeUnreadable) isUpdatePersistentWifiModeError_Cause() {}
+
+func (*UpdatePersistentWifiModeError_ChoiceUnkept) isUpdatePersistentWifiModeError_Cause() {}
+
+// The choice could not be recorded.
+type UpdatePersistentWifiModeChoiceUnkept struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Why the record failed, composed by the daemon from the write's own
+	// failure.
+	Detail        string `protobuf:"bytes,1,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdatePersistentWifiModeChoiceUnkept) Reset() {
+	*x = UpdatePersistentWifiModeChoiceUnkept{}
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdatePersistentWifiModeChoiceUnkept) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdatePersistentWifiModeChoiceUnkept) ProtoMessage() {}
+
+func (x *UpdatePersistentWifiModeChoiceUnkept) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdatePersistentWifiModeChoiceUnkept.ProtoReflect.Descriptor instead.
+func (*UpdatePersistentWifiModeChoiceUnkept) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *UpdatePersistentWifiModeChoiceUnkept) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
 
 // The power settings change was refused.
 type UpdatePersistentWifiModePowerSettingsRefused struct {
@@ -1163,7 +1244,7 @@ type UpdatePersistentWifiModePowerSettingsRefused struct {
 
 func (x *UpdatePersistentWifiModePowerSettingsRefused) Reset() {
 	*x = UpdatePersistentWifiModePowerSettingsRefused{}
-	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1256,7 @@ func (x *UpdatePersistentWifiModePowerSettingsRefused) String() string {
 func (*UpdatePersistentWifiModePowerSettingsRefused) ProtoMessage() {}
 
 func (x *UpdatePersistentWifiModePowerSettingsRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1269,7 @@ func (x *UpdatePersistentWifiModePowerSettingsRefused) ProtoReflect() protorefle
 
 // Deprecated: Use UpdatePersistentWifiModePowerSettingsRefused.ProtoReflect.Descriptor instead.
 func (*UpdatePersistentWifiModePowerSettingsRefused) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdatePersistentWifiModePowerSettingsRefused) GetDetail() string {
@@ -1209,7 +1290,7 @@ type UpdatePersistentWifiModeModeUnreadable struct {
 
 func (x *UpdatePersistentWifiModeModeUnreadable) Reset() {
 	*x = UpdatePersistentWifiModeModeUnreadable{}
-	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1221,7 +1302,7 @@ func (x *UpdatePersistentWifiModeModeUnreadable) String() string {
 func (*UpdatePersistentWifiModeModeUnreadable) ProtoMessage() {}
 
 func (x *UpdatePersistentWifiModeModeUnreadable) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1234,7 +1315,7 @@ func (x *UpdatePersistentWifiModeModeUnreadable) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpdatePersistentWifiModeModeUnreadable.ProtoReflect.Descriptor instead.
 func (*UpdatePersistentWifiModeModeUnreadable) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdatePersistentWifiModeModeUnreadable) GetDetail() string {
@@ -1248,12 +1329,15 @@ var File_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto protoreflect.Fi
 
 const file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDesc = "" +
 	"\n" +
-	"7agentrepl/v1/endpoint_update_persistent_wifi_mode.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/persistent_wifi.proto\"\xee\x01\n" +
+	"7agentrepl/v1/endpoint_update_persistent_wifi_mode.proto\x12\fagentrepl.v1\x1a\"agentrepl/v1/persistent_wifi.proto\x1a\x1cworkspace/v1/workspace.proto\"\xbd\x02\n" +
 	"\x1fUpdatePersistentWifiModeRequest\x12:\n" +
 	"\x02on\x18\x01 \x01(\v2(.agentrepl.v1.UpdatePersistentWifiModeOnH\x00R\x02on\x12=\n" +
 	"\x03off\x18\x02 \x01(\v2).agentrepl.v1.UpdatePersistentWifiModeOffH\x00R\x03off\x12F\n" +
-	"\x06toggle\x18\x03 \x01(\v2,.agentrepl.v1.UpdatePersistentWifiModeToggleH\x00R\x06toggleB\b\n" +
-	"\x06action\"\x1c\n" +
+	"\x06toggle\x18\x03 \x01(\v2,.agentrepl.v1.UpdatePersistentWifiModeToggleH\x00R\x06toggle\x12>\n" +
+	"\n" +
+	"asked_from\x18\x04 \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x01R\taskedFrom\x88\x01\x01B\b\n" +
+	"\x06actionB\r\n" +
+	"\v_asked_from\"\x1c\n" +
 	"\x1aUpdatePersistentWifiModeOn\"\x1d\n" +
 	"\x1bUpdatePersistentWifiModeOff\" \n" +
 	"\x1eUpdatePersistentWifiModeToggle\"\xbc\x01\n" +
@@ -1292,11 +1376,14 @@ const file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDesc = "" 
 	"#UpdatePersistentWifiModeDisplayWoke\"*\n" +
 	"(UpdatePersistentWifiModeDisplayUnchanged\"?\n" +
 	"%UpdatePersistentWifiModeDisplayFailed\x12\x16\n" +
-	"\x06detail\x18\x01 \x01(\tR\x06detail\"\xfd\x01\n" +
+	"\x06detail\x18\x01 \x01(\tR\x06detail\"\xd8\x02\n" +
 	"\x1dUpdatePersistentWifiModeError\x12r\n" +
 	"\x16power_settings_refused\x18\x01 \x01(\v2:.agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefusedH\x00R\x14powerSettingsRefused\x12_\n" +
-	"\x0fmode_unreadable\x18\x02 \x01(\v24.agentrepl.v1.UpdatePersistentWifiModeModeUnreadableH\x00R\x0emodeUnreadableB\a\n" +
-	"\x05cause\"F\n" +
+	"\x0fmode_unreadable\x18\x02 \x01(\v24.agentrepl.v1.UpdatePersistentWifiModeModeUnreadableH\x00R\x0emodeUnreadable\x12Y\n" +
+	"\rchoice_unkept\x18\x03 \x01(\v22.agentrepl.v1.UpdatePersistentWifiModeChoiceUnkeptH\x00R\fchoiceUnkeptB\a\n" +
+	"\x05cause\">\n" +
+	"$UpdatePersistentWifiModeChoiceUnkept\x12\x16\n" +
+	"\x06detail\x18\x01 \x01(\tR\x06detail\"F\n" +
 	",UpdatePersistentWifiModePowerSettingsRefused\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\"@\n" +
 	"&UpdatePersistentWifiModeModeUnreadable\x12\x16\n" +
@@ -1314,7 +1401,7 @@ func file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescGZIP() 
 	return file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_goTypes = []any{
 	(*UpdatePersistentWifiModeRequest)(nil),                 // 0: agentrepl.v1.UpdatePersistentWifiModeRequest
 	(*UpdatePersistentWifiModeOn)(nil),                      // 1: agentrepl.v1.UpdatePersistentWifiModeOn
@@ -1334,35 +1421,39 @@ var file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_goTypes = []any
 	(*UpdatePersistentWifiModeDisplayUnchanged)(nil),        // 15: agentrepl.v1.UpdatePersistentWifiModeDisplayUnchanged
 	(*UpdatePersistentWifiModeDisplayFailed)(nil),           // 16: agentrepl.v1.UpdatePersistentWifiModeDisplayFailed
 	(*UpdatePersistentWifiModeError)(nil),                   // 17: agentrepl.v1.UpdatePersistentWifiModeError
-	(*UpdatePersistentWifiModePowerSettingsRefused)(nil),    // 18: agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefused
-	(*UpdatePersistentWifiModeModeUnreadable)(nil),          // 19: agentrepl.v1.UpdatePersistentWifiModeModeUnreadable
-	(*PersistentWifiState)(nil),                             // 20: agentrepl.v1.PersistentWifiState
+	(*UpdatePersistentWifiModeChoiceUnkept)(nil),            // 18: agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept
+	(*UpdatePersistentWifiModePowerSettingsRefused)(nil),    // 19: agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefused
+	(*UpdatePersistentWifiModeModeUnreadable)(nil),          // 20: agentrepl.v1.UpdatePersistentWifiModeModeUnreadable
+	(*v1.WorkspaceRef)(nil),                                 // 21: workspace.v1.WorkspaceRef
+	(*PersistentWifiState)(nil),                             // 22: agentrepl.v1.PersistentWifiState
 }
 var file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_depIdxs = []int32{
 	1,  // 0: agentrepl.v1.UpdatePersistentWifiModeRequest.on:type_name -> agentrepl.v1.UpdatePersistentWifiModeOn
 	2,  // 1: agentrepl.v1.UpdatePersistentWifiModeRequest.off:type_name -> agentrepl.v1.UpdatePersistentWifiModeOff
 	3,  // 2: agentrepl.v1.UpdatePersistentWifiModeRequest.toggle:type_name -> agentrepl.v1.UpdatePersistentWifiModeToggle
-	5,  // 3: agentrepl.v1.UpdatePersistentWifiModeResponse.success:type_name -> agentrepl.v1.UpdatePersistentWifiModeSuccess
-	17, // 4: agentrepl.v1.UpdatePersistentWifiModeResponse.error:type_name -> agentrepl.v1.UpdatePersistentWifiModeError
-	20, // 5: agentrepl.v1.UpdatePersistentWifiModeSuccess.state:type_name -> agentrepl.v1.PersistentWifiState
-	12, // 6: agentrepl.v1.UpdatePersistentWifiModeSuccess.display:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplay
-	6,  // 7: agentrepl.v1.UpdatePersistentWifiModeSuccess.energy_mode:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyMode
-	7,  // 8: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.low_power:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeLowPower
-	11, // 9: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.failed:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeFailed
-	9,  // 10: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.restored:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeRestored
-	10, // 11: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.unchanged:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeUnchanged
-	8,  // 12: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.high_power_held:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeHighPowerHeld
-	16, // 13: agentrepl.v1.UpdatePersistentWifiModeDisplay.failed:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayFailed
-	15, // 14: agentrepl.v1.UpdatePersistentWifiModeDisplay.unchanged:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayUnchanged
-	13, // 15: agentrepl.v1.UpdatePersistentWifiModeDisplay.slept:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplaySlept
-	14, // 16: agentrepl.v1.UpdatePersistentWifiModeDisplay.woke:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayWoke
-	18, // 17: agentrepl.v1.UpdatePersistentWifiModeError.power_settings_refused:type_name -> agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefused
-	19, // 18: agentrepl.v1.UpdatePersistentWifiModeError.mode_unreadable:type_name -> agentrepl.v1.UpdatePersistentWifiModeModeUnreadable
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	21, // 3: agentrepl.v1.UpdatePersistentWifiModeRequest.asked_from:type_name -> workspace.v1.WorkspaceRef
+	5,  // 4: agentrepl.v1.UpdatePersistentWifiModeResponse.success:type_name -> agentrepl.v1.UpdatePersistentWifiModeSuccess
+	17, // 5: agentrepl.v1.UpdatePersistentWifiModeResponse.error:type_name -> agentrepl.v1.UpdatePersistentWifiModeError
+	22, // 6: agentrepl.v1.UpdatePersistentWifiModeSuccess.state:type_name -> agentrepl.v1.PersistentWifiState
+	12, // 7: agentrepl.v1.UpdatePersistentWifiModeSuccess.display:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplay
+	6,  // 8: agentrepl.v1.UpdatePersistentWifiModeSuccess.energy_mode:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyMode
+	7,  // 9: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.low_power:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeLowPower
+	11, // 10: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.failed:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeFailed
+	9,  // 11: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.restored:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeRestored
+	10, // 12: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.unchanged:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeUnchanged
+	8,  // 13: agentrepl.v1.UpdatePersistentWifiModeEnergyMode.high_power_held:type_name -> agentrepl.v1.UpdatePersistentWifiModeEnergyModeHighPowerHeld
+	16, // 14: agentrepl.v1.UpdatePersistentWifiModeDisplay.failed:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayFailed
+	15, // 15: agentrepl.v1.UpdatePersistentWifiModeDisplay.unchanged:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayUnchanged
+	13, // 16: agentrepl.v1.UpdatePersistentWifiModeDisplay.slept:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplaySlept
+	14, // 17: agentrepl.v1.UpdatePersistentWifiModeDisplay.woke:type_name -> agentrepl.v1.UpdatePersistentWifiModeDisplayWoke
+	19, // 18: agentrepl.v1.UpdatePersistentWifiModeError.power_settings_refused:type_name -> agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefused
+	20, // 19: agentrepl.v1.UpdatePersistentWifiModeError.mode_unreadable:type_name -> agentrepl.v1.UpdatePersistentWifiModeModeUnreadable
+	18, // 20: agentrepl.v1.UpdatePersistentWifiModeError.choice_unkept:type_name -> agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_init() }
@@ -1396,6 +1487,7 @@ func file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_init() {
 	file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_msgTypes[17].OneofWrappers = []any{
 		(*UpdatePersistentWifiModeError_PowerSettingsRefused)(nil),
 		(*UpdatePersistentWifiModeError_ModeUnreadable)(nil),
+		(*UpdatePersistentWifiModeError_ChoiceUnkept)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1403,7 +1495,7 @@ func file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDesc), len(file_agentrepl_v1_endpoint_update_persistent_wifi_mode_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

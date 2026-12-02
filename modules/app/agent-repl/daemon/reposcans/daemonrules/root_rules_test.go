@@ -1061,11 +1061,23 @@ const submitterHome = "internal/prompthandler"
 // instead.
 func TestNoPackageHandRollsTheSubmitterInterface(t *testing.T) {
 	sourcescan.InPackage(t, daemonRootDir)
-	// Arrange.
+	// Act.
+	copies := handRolledCopies(t, submitterHome, handRolledSubmitters)
+
+	// Assert.
+	if len(copies) != 0 {
+		t.Fatalf("interfaces hand-roll the submission path; alias prompthandler.Submitter instead:\n%s", strings.Join(copies, "\n"))
+	}
+}
+
+// handRolledCopies walks every non-test Go file of the daemon's cmd and
+// internal trees outside HOME, the package that owns an interface, and
+// answers each copy DETECT finds, as "<path>: <name>". It is the one walk
+// every hand-rolled-interface scan shares.
+func handRolledCopies(t *testing.T, home string, detect func(*ast.File) []string) []string {
+	t.Helper()
 	files := token.NewFileSet()
 	var copies []string
-
-	// Act.
 	for _, root := range []string{"cmd", "internal"} {
 		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
@@ -1074,14 +1086,14 @@ func TestNoPackageHandRollsTheSubmitterInterface(t *testing.T) {
 			if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
-			if filepath.Dir(path) == submitterHome {
+			if filepath.Dir(path) == home {
 				return nil
 			}
 			parsed, err := parser.ParseFile(files, path, nil, 0)
 			if err != nil {
 				return err
 			}
-			for _, name := range handRolledSubmitters(parsed) {
+			for _, name := range detect(parsed) {
 				copies = append(copies, path+": "+name)
 			}
 			return nil
@@ -1090,11 +1102,105 @@ func TestNoPackageHandRollsTheSubmitterInterface(t *testing.T) {
 			t.Fatalf("walk %s: %v", root, err)
 		}
 	}
+	return copies
+}
+
+// monitorHome is the package that owns unconfigured.Monitor.
+const monitorHome = "internal/unconfigured"
+
+// TestNoPackageHandRollsTheMonitorInterface pins that every consumer of the
+// Configuration Monitor's per-workspace Gaps names unconfigured.Monitor, so a
+// second spelling of it cannot drift apart from the first.
+func TestNoPackageHandRollsTheMonitorInterface(t *testing.T) {
+	sourcescan.InPackage(t, daemonRootDir)
+
+	// Act.
+	copies := handRolledCopies(t, monitorHome, handRolledMonitors)
 
 	// Assert.
 	if len(copies) != 0 {
-		t.Fatalf("interfaces hand-roll the submission path; alias prompthandler.Submitter instead:\n%s", strings.Join(copies, "\n"))
+		t.Fatalf("interfaces hand-roll the Configuration Monitor; name unconfigured.Monitor instead:\n%s", strings.Join(copies, "\n"))
 	}
+}
+
+func TestTheMonitorGuardRecognizesAHandRolledCopy(t *testing.T) {
+	sourcescan.InPackage(t, daemonRootDir)
+	tests := []struct {
+		name string
+		src  string
+		want []string
+	}{
+		{
+			name: "an interface declaring For answering unconfigured.Gaps is a copy",
+			src: `package p
+type Configuration interface {
+	For(ws ids.WorkspaceID) unconfigured.Gaps
+}`,
+			want: []string{"Configuration"},
+		},
+		{
+			name: "a field naming unconfigured.Monitor is not",
+			src: `package p
+type Deps struct {
+	Configuration unconfigured.Monitor
+}`,
+		},
+		{
+			name: "a For answering another type is not",
+			src: `package p
+type Lookup interface {
+	For(ws ids.WorkspaceID) dlog.Logger
+}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			parsed, err := parser.ParseFile(token.NewFileSet(), "p.go", tt.src, 0)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+
+			// Act.
+			got := handRolledMonitors(parsed)
+
+			// Assert.
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Fatalf("handRolledMonitors = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// handRolledMonitors answers the interfaces FILE declares with a method For
+// answering unconfigured.Gaps: hand-rolled copies of unconfigured.Monitor.
+func handRolledMonitors(file *ast.File) []string {
+	var names []string
+	ast.Inspect(file, func(node ast.Node) bool {
+		spec, ok := node.(*ast.TypeSpec)
+		if !ok || spec.Assign.IsValid() {
+			return true
+		}
+		iface, ok := spec.Type.(*ast.InterfaceType)
+		if !ok {
+			return true
+		}
+		for _, method := range iface.Methods.List {
+			fn, ok := method.Type.(*ast.FuncType)
+			if !ok || len(method.Names) != 1 || method.Names[0].Name != "For" || fn.Results == nil || len(fn.Results.List) != 1 {
+				continue
+			}
+			sel, ok := fn.Results.List[0].Type.(*ast.SelectorExpr)
+			if !ok {
+				continue
+			}
+			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "unconfigured" && sel.Sel.Name == "Gaps" {
+				names = append(names, spec.Name.Name)
+			}
+		}
+		return true
+	})
+	return names
 }
 
 func TestTheSubmitterGuardRecognizesAHandRolledCopy(t *testing.T) {

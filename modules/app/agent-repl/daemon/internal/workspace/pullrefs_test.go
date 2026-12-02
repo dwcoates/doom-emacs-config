@@ -20,6 +20,9 @@ func TestBindPullTarget(t *testing.T) {
 		record    wsm.Workspace
 		want      *pullrefs.Target
 		wantLog   string
+		// wantUnowned is the account root the feed is told has no owner,
+		// empty when it is told no such gap.
+		wantUnowned string
 	}{
 		{name: "an owned account links into the repository its origin names",
 			owners: pullrefs.Owners{"/config": "ChessCom"}, origin: "git@github.com:ChessCom/explanation-engine.git", record: gitRecord,
@@ -36,7 +39,12 @@ func TestBindPullTarget(t *testing.T) {
 		{name: "an unreadable origin links nowhere",
 			owners: pullrefs.Owners{"/config": "ChessCom"}, originErr: errors.New("No such remote 'origin'"), record: gitRecord,
 			wantLog: "could not read the repository's origin remote; its references link nowhere"},
-		{name: "an account with no owner links nowhere", owners: pullrefs.Owners{}, record: gitRecord},
+		{name: "an account with no owner links nowhere, and the feed records the gap",
+			owners: pullrefs.Owners{}, origin: "git@github.com:dwcoates/doom-emacs-config.git", record: gitRecord,
+			wantLog: "the workspace's account has no GitHub owner; its references link nowhere", wantUnowned: "/config"},
+		{name: "an unowned account off github.com is no gap",
+			owners: pullrefs.Owners{}, origin: "git@gitlab.com:x/y.git", record: gitRecord,
+			wantLog: "the repository's origin is not on github.com; its references link nowhere"},
 		{name: "a thread links nowhere", owners: pullrefs.Owners{"/config": "ChessCom"},
 			record: wsm.Workspace{ID: "w1", Kind: wsm.WorkspaceKindThread, Dir: "/work/zettel/thread"}},
 	}
@@ -64,6 +72,9 @@ func TestBindPullTarget(t *testing.T) {
 			}
 			if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
 				t.Fatalf("installed target = %v, want %v", got, tc.want)
+			}
+			if got := f.feed.pullUnowned["w1"]; got != tc.wantUnowned {
+				t.Fatalf("unowned account root = %q, want %q", got, tc.wantUnowned)
 			}
 			if tc.wantLog != "" && !loggedPullTarget(f, tc.wantLog) {
 				t.Fatalf("no %s record %q; records = %+v", opPullTarget, tc.wantLog, f.log.logger.Records())

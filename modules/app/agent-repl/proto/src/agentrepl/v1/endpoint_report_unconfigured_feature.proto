@@ -1,0 +1,78 @@
+// endpoint_report_unconfigured_feature.proto — ReportUnconfiguredFeature: a
+// system other than the daemon says a workspace met a feature the user has
+// not configured (unconfigured_feature.proto), so the Configuration Monitor
+// tells that workspace. AGENT API section.
+//
+// The daemon reports its own meetings directly; this is the door for every
+// other system (Emacs refusing a command for want of MULTI_REPO_ROOT). It
+// answers once the meeting is accepted, never once the workspace is told: the
+// notice is delivered on arrival, after this call returns.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "agentrepl/v1/unconfigured_feature.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message ReportUnconfiguredFeatureRequest {
+  // The workspace that met the feature, and is told about it.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The feature it met. REQUIRED, with its arm set: an unset feature, or one
+  // whose arm this daemon does not know, is a malformed request (Connect
+  // InvalidArgument).
+  UnconfiguredFeature feature = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReportUnconfiguredFeatureResponse {
+  oneof result {
+    ReportUnconfiguredFeatureSuccess success = 1;
+    ReportUnconfiguredFeatureError error = 2;
+  }
+}
+
+// The meeting is accepted. Whether the workspace is told is the Configuration
+// Monitor's: a workspace already told of this feature is not told again.
+message ReportUnconfiguredFeatureSuccess {}
+
+// The daemon's refusals; nothing was accepted. Validation failures are
+// Connect InvalidArgument, never an arm.
+message ReportUnconfiguredFeatureError {
+  oneof cause {
+    // The workspace id is not in the daemon's registry.
+    ReportUnconfiguredFeatureUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    ReportUnconfiguredFeatureWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // This daemon released the workspace to a successor; dial `address`.
+    ReportUnconfiguredFeatureTransferringAway transferring_away = 3;
+    // A joining daemon has not finished adopting this workspace yet.
+    ReportUnconfiguredFeatureNotYetAdopted not_yet_adopted = 4;
+  }
+}
+
+// The workspace id is not in the daemon's registry. DELIBERATELY EMPTY.
+message ReportUnconfiguredFeatureUnknownWorkspace {}
+
+// The echoed dir disagrees with the registry's dir for this id.
+message ReportUnconfiguredFeatureWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+
+// This daemon released the workspace to a successor.
+message ReportUnconfiguredFeatureTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
+  string address = 1;
+}
+
+// A joining daemon has not finished adopting this workspace yet.
+message ReportUnconfiguredFeatureNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it: the handover's incumbent. UNSET when no live
+  // daemon serves the workspace, in which case the client waits for the
+  // adoption.
+  optional string address = 1;
+}

@@ -16,6 +16,7 @@ var daemonNoticeOrigins = map[conversationv1.PromptOrigin]bool{
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_MERGE_QUEUE_NOTICE:  true,
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE: true,
 	conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT:       true,
+	conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:       true,
 }
 
 func TestOnlyTheDaemonsNoticesAreNotices(t *testing.T) {
@@ -186,6 +187,7 @@ func TestOnlyTheNoticesAndAgentPromptsAreDeliveredOnArrival(t *testing.T) {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MAIN_SYNC_REPAIR:           true,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_LINK_UNRESOLVED:            true,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE: true,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:       true,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_AGENT_SENT:                 true,
 	}
 	for value := range conversationv1.PromptOrigin_name {

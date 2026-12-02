@@ -66,6 +66,7 @@ import (
 	"agent-repld/internal/streamslot"
 	"agent-repld/internal/subagentmaker"
 	"agent-repld/internal/testcases"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 	"agent-repld/internal/vendorspend"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
@@ -2857,6 +2858,9 @@ type harness struct {
 	Banners *fakeBanners
 	// PersistentWifi is the persistent-wifi controller the rpc delegates to.
 	PersistentWifi *fakePersistentWifi
+	// Configuration is the Configuration Monitor every reported meeting
+	// reaches.
+	Configuration *unconfiguredtest.Recorder
 	// BackloggedKeepalives is the cache keeper SendBackloggedKeepalives delegates to.
 	BackloggedKeepalives *fakeBackloggedKeepalives
 	// KeepLives is the cache keeper KeepLiveWorkspace delegates to.
@@ -3042,6 +3046,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		WebappDist: dist,
 
 		PersistentWifi:       &fakePersistentWifi{},
+		Configuration:        &unconfiguredtest.Recorder{},
 		BackloggedKeepalives: &fakeBackloggedKeepalives{},
 		KeepLives:            &fakeKeepLives{},
 		Latencies:            &fakeLatencies{enabled: true},
@@ -3137,6 +3142,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Emacs:                h.Emacs,
 		Banners:              h.Banners,
 		PersistentWifi:       h.PersistentWifi,
+		Configuration:        h.Configuration,
 		BackloggedKeepalives: h.BackloggedKeepalives,
 		KeepLives:            h.KeepLives,
 		NewsDigest:           h.NewsDigest,

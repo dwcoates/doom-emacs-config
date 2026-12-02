@@ -456,8 +456,8 @@ func (c *Controller) Update(ctx context.Context, valid ValidUpdate) *persistentw
 		c.log.Error(opUpdate, "the persistent wifi mode choice could not be kept; nothing was changed",
 			dlog.Context{"on": on, "cause": err.Error()})
 		return errorResponse(&persistentwifiv1.UpdatePersistentWifiModeError{
-			Cause: &persistentwifiv1.UpdatePersistentWifiModeError_PowerSettingsRefused{
-				PowerSettingsRefused: &persistentwifiv1.UpdatePersistentWifiModePowerSettingsRefused{Detail: "the choice could not be kept: " + err.Error()},
+			Cause: &persistentwifiv1.UpdatePersistentWifiModeError_ChoiceUnkept{
+				ChoiceUnkept: &persistentwifiv1.UpdatePersistentWifiModeChoiceUnkept{Detail: err.Error()},
 			},
 		})
 	}

@@ -10,6 +10,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/prose"
 	"agent-repld/internal/pullrefs"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -577,3 +578,55 @@ func TestLinkPullsLinksAPromptMirroredOutsideTheResolver(t *testing.T) {
 // not about pull request references: DrawUserBlocks links every text block
 // it draws, so a case hands it one that links nothing.
 func linksNoPulls(*frontendv1.ParsedProse) {}
+
+func TestAnUnownedWorkspacesReferenceReportsTheMissingOwner(t *testing.T) {
+	cases := []struct {
+		name     string
+		bind     func(h *harness)
+		markdown string
+		want     string
+	}{
+		{name: "an unowned workspace's reference reports its account",
+			bind: func(h *harness) { h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude") }, markdown: "landed in #12", want: "/home/u/.claude"},
+		{name: "an unowned workspace's text naming no reference reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude") }, markdown: "landed"},
+		{name: "an owned workspace reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTarget(testWorkspace, chessComTarget) }, markdown: "landed in #12"},
+		{name: "a target installed after the gap clears it",
+			bind: func(h *harness) {
+				h.resolver.SetPullTargetUnowned(testWorkspace, "/home/u/.claude")
+				h.resolver.SetPullTarget(testWorkspace, chessComTarget)
+			}, markdown: "landed in #12"},
+		{name: "a workspace off GitHub reports nothing",
+			bind: func(h *harness) { h.resolver.SetPullTarget(testWorkspace, nil) }, markdown: "landed in #12"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			config := &unconfiguredtest.Recorder{}
+			h.resolver.deps.Configuration = config
+			tc.bind(h)
+
+			// Act.
+			settleResponse(h, tc.markdown)
+
+			// Assert.
+			got := config.Of(testWorkspace)
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("reported %v, want nothing", got)
+				}
+				return
+			}
+			if len(got) == 0 {
+				t.Fatal("no missing owner was reported")
+			}
+			for _, f := range got {
+				if f.GetGithubOwner().GetConfigDir() != tc.want {
+					t.Fatalf("reported %v, want the missing owner of %s", got, tc.want)
+				}
+			}
+		})
+	}
+}

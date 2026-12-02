@@ -819,7 +819,8 @@ no client ever sends them.")
     "PROMPT_ORIGIN_GITHUB_MERGE_QUEUE_NOTICE" "PROMPT_ORIGIN_DEPLOY_MEDIATION"
     "PROMPT_ORIGIN_GITHUB_WORKFLOW_RUN_NOTICE"
     "PROMPT_ORIGIN_SLACK_THREAD_NOTICE" "PROMPT_ORIGIN_PRODUCTION_MEDIATION"
-    "PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION")
+    "PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION"
+    "PROMPT_ORIGIN_CONFIGURATION_NOTICE")
   "PromptOrigin values no client ever sends: only the shim or the daemon does.
 VENDOR_STARTED names a turn the vendor began on its own, which the shim
 adopts; an editor submit carrying it would claim the vendor started a
@@ -853,6 +854,8 @@ its deploy is put in line.
 SLACK_THREAD_NOTICE is its digest of a subscribed Slack thread's new
 messages.  MERGE_ENQUEUE_COMPACTION is the daemon's /compact of a
 workspace whose merge is about to enter the merge queue.
+CONFIGURATION_NOTICE is the Configuration Monitor's notice that a
+workspace met a feature the user has not configured.
 None has an elisp spelling at all.")
 
 (defun agent-repl-wire-encode-prompt-origin (value)

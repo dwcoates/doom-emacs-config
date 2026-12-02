@@ -1,7 +1,8 @@
 // endpoint_update_persistent_wifi_mode.proto — UpdatePersistentWifiMode: turn
 // the host machine's persistent wifi mode (lid-closed operation) on, off, or
-// over. HOST MACHINE section. Daemon-scoped: nothing here names a workspace,
-// and Emacs calls it over its one daemon-level connection.
+// over. HOST MACHINE section. Daemon-scoped: the change is the machine's, and
+// Emacs calls it over its one daemon-level connection; the request names a
+// workspace only as the one that asked (asked_from).
 //
 // THE CHANGE TOUCHES NO NETWORK. Turning the mode on or off never joins,
 // leaves or disconnects from any network, the phone hotspot included: the
@@ -34,13 +35,15 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { PersistentWifiState } from "./persistent_wifi_pb";
 import { file_agentrepl_v1_persistent_wifi } from "./persistent_wifi_pb";
+import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
+import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file agentrepl/v1/endpoint_update_persistent_wifi_mode.proto.
  */
 export const file_agentrepl_v1_endpoint_update_persistent_wifi_mode: GenFile = /*@__PURE__*/
-  fileDesc("CjdhZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3BlcnNpc3RlbnRfd2lmaV9tb2RlLnByb3RvEgxhZ2VudHJlcGwudjEi3QEKH1VwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVJlcXVlc3QSNgoCb24YASABKAsyKC5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlT25IABI4CgNvZmYYAiABKAsyKS5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlT2ZmSAASPgoGdG9nZ2xlGAMgASgLMiwuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVRvZ2dsZUgAQggKBmFjdGlvbiIcChpVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVPbiIdChtVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVPZmYiIAoeVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlVG9nZ2xlIqwBCiBVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVSZXNwb25zZRJACgdzdWNjZXNzGAEgASgLMi0uYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVN1Y2Nlc3NIABI8CgVlcnJvchgCIAEoCzIrLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFcnJvckgAQggKBnJlc3VsdCLpAQofVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlU3VjY2VzcxIwCgVzdGF0ZRgBIAEoCzIhLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVN0YXRlEj4KB2Rpc3BsYXkYAyABKAsyLS5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheRJFCgtlbmVyZ3lfbW9kZRgEIAEoCzIwLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlSgQIAhADUgdob3RzcG90ItIDCiJVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlEk0KCWxvd19wb3dlchgBIAEoCzI4LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlTG93UG93ZXJIABJICgZmYWlsZWQYAyABKAsyNi5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZUZhaWxlZEgAEkwKCHJlc3RvcmVkGAQgASgLMjguYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVSZXN0b3JlZEgAEk4KCXVuY2hhbmdlZBgFIAEoCzI5LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlVW5jaGFuZ2VkSAASWAoPaGlnaF9wb3dlcl9oZWxkGAYgASgLMj0uYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVIaWdoUG93ZXJIZWxkSABCCQoHb3V0Y29tZUoECAIQA1IKaGlnaF9wb3dlciIsCipVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlTG93UG93ZXIiMQovVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZUhpZ2hQb3dlckhlbGQiQAoqVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZVJlc3RvcmVkEhIKCnBvd2VyX21vZGUYASABKAkiLQorVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZVVuY2hhbmdlZCI6CihVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlRmFpbGVkEg4KBmRldGFpbBgBIAEoCSL6AgofVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheRJFCgZmYWlsZWQYBCABKAsyMy5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheUZhaWxlZEgAEksKCXVuY2hhbmdlZBgFIAEoCzI2LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5VW5jaGFuZ2VkSAASQwoFc2xlcHQYBiABKAsyMi5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheVNsZXB0SAASQQoEd29rZRgHIAEoCzIxLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5V29rZUgAQgkKB291dGNvbWVKBAgBEAJKBAgCEANKBAgDEARSBmRpbW1lZFIIcmVzdG9yZWRSDHRvb2xfbWlzc2luZyImCiRVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5U2xlcHQiJQojVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheVdva2UiKgooVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRGlzcGxheVVuY2hhbmdlZCI3CiVVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5RmFpbGVkEg4KBmRldGFpbBgBIAEoCSLXAQodVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRXJyb3ISXAoWcG93ZXJfc2V0dGluZ3NfcmVmdXNlZBgBIAEoCzI6LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVQb3dlclNldHRpbmdzUmVmdXNlZEgAEk8KD21vZGVfdW5yZWFkYWJsZRgCIAEoCzI0LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVNb2RlVW5yZWFkYWJsZUgAQgcKBWNhdXNlIj4KLFVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVBvd2VyU2V0dGluZ3NSZWZ1c2VkEg4KBmRldGFpbBgBIAEoCSI4CiZVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVNb2RlVW5yZWFkYWJsZRIOCgZkZXRhaWwYASABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_persistent_wifi]);
+  fileDesc("CjdhZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX3BlcnNpc3RlbnRfd2lmaV9tb2RlLnByb3RvEgxhZ2VudHJlcGwudjEioQIKH1VwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVJlcXVlc3QSNgoCb24YASABKAsyKC5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlT25IABI4CgNvZmYYAiABKAsyKS5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlT2ZmSAASPgoGdG9nZ2xlGAMgASgLMiwuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVRvZ2dsZUgAEjMKCmFza2VkX2Zyb20YBCABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAGIAQFCCAoGYWN0aW9uQg0KC19hc2tlZF9mcm9tIhwKGlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZU9uIh0KG1VwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZU9mZiIgCh5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVUb2dnbGUirAEKIFVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVJlc3BvbnNlEkAKB3N1Y2Nlc3MYASABKAsyLS5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlU3VjY2Vzc0gAEjwKBWVycm9yGAIgASgLMisuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVycm9ySABCCAoGcmVzdWx0IukBCh9VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVTdWNjZXNzEjAKBXN0YXRlGAEgASgLMiEuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpU3RhdGUSPgoHZGlzcGxheRgDIAEoCzItLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5EkUKC2VuZXJneV9tb2RlGAQgASgLMjAuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVKBAgCEANSB2hvdHNwb3Qi0gMKIlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGUSTQoJbG93X3Bvd2VyGAEgASgLMjguYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVMb3dQb3dlckgAEkgKBmZhaWxlZBgDIAEoCzI2LmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlRmFpbGVkSAASTAoIcmVzdG9yZWQYBCABKAsyOC5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZVJlc3RvcmVkSAASTgoJdW5jaGFuZ2VkGAUgASgLMjkuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVVbmNoYW5nZWRIABJYCg9oaWdoX3Bvd2VyX2hlbGQYBiABKAsyPS5hZ2VudHJlcGwudjEuVXBkYXRlUGVyc2lzdGVudFdpZmlNb2RlRW5lcmd5TW9kZUhpZ2hQb3dlckhlbGRIAEIJCgdvdXRjb21lSgQIAhADUgpoaWdoX3Bvd2VyIiwKKlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVMb3dQb3dlciIxCi9VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlSGlnaFBvd2VySGVsZCJACipVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlUmVzdG9yZWQSEgoKcG93ZXJfbW9kZRgBIAEoCSItCitVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFbmVyZ3lNb2RlVW5jaGFuZ2VkIjoKKFVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZUVuZXJneU1vZGVGYWlsZWQSDgoGZGV0YWlsGAEgASgJIvoCCh9VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5EkUKBmZhaWxlZBgEIAEoCzIzLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5RmFpbGVkSAASSwoJdW5jaGFuZ2VkGAUgASgLMjYuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZURpc3BsYXlVbmNoYW5nZWRIABJDCgVzbGVwdBgGIAEoCzIyLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5U2xlcHRIABJBCgR3b2tlGAcgASgLMjEuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZURpc3BsYXlXb2tlSABCCQoHb3V0Y29tZUoECAEQAkoECAIQA0oECAMQBFIGZGltbWVkUghyZXN0b3JlZFIMdG9vbF9taXNzaW5nIiYKJFVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZURpc3BsYXlTbGVwdCIlCiNVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5V29rZSIqCihVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVEaXNwbGF5VW5jaGFuZ2VkIjcKJVVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZURpc3BsYXlGYWlsZWQSDgoGZGV0YWlsGAEgASgJIqQCCh1VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVFcnJvchJcChZwb3dlcl9zZXR0aW5nc19yZWZ1c2VkGAEgASgLMjouYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVBvd2VyU2V0dGluZ3NSZWZ1c2VkSAASTwoPbW9kZV91bnJlYWRhYmxlGAIgASgLMjQuYWdlbnRyZXBsLnYxLlVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZU1vZGVVbnJlYWRhYmxlSAASSwoNY2hvaWNlX3Vua2VwdBgDIAEoCzIyLmFnZW50cmVwbC52MS5VcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVDaG9pY2VVbmtlcHRIAEIHCgVjYXVzZSI2CiRVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVDaG9pY2VVbmtlcHQSDgoGZGV0YWlsGAEgASgJIj4KLFVwZGF0ZVBlcnNpc3RlbnRXaWZpTW9kZVBvd2VyU2V0dGluZ3NSZWZ1c2VkEg4KBmRldGFpbBgBIAEoCSI4CiZVcGRhdGVQZXJzaXN0ZW50V2lmaU1vZGVNb2RlVW5yZWFkYWJsZRIOCgZkZXRhaWwYASABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_persistent_wifi, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.UpdatePersistentWifiModeRequest
@@ -71,6 +74,17 @@ export type UpdatePersistentWifiModeRequest = Message<"agentrepl.v1.UpdatePersis
     value: UpdatePersistentWifiModeToggle;
     case: "toggle";
   } | { case: undefined; value?: undefined };
+
+  /**
+   * The workspace whose topbar or agent asked for the change, which the
+   * Configuration Monitor tells when the change meets an unconfigured
+   * feature (no hotspot named, the pmset grant refused). UNSET when no
+   * workspace asked, such as Emacs's daemon-level command: such a change
+   * tells no workspace, and its outcome still names the gap.
+   *
+   * @generated from field: optional workspace.v1.WorkspaceRef asked_from = 4;
+   */
+  askedFrom?: WorkspaceRef | undefined;
 };
 
 /**
@@ -507,7 +521,8 @@ export type UpdatePersistentWifiModeError = Message<"agentrepl.v1.UpdatePersiste
   cause: {
     /**
      * Changing the power settings needs a passwordless sudo grant for the
-     * exact `pmset` invocations, and the grant refused or is absent.
+     * exact `pmset` invocations, and the grant refused or is absent. Set
+     * only when the power write itself was refused.
      *
      * @generated from field: agentrepl.v1.UpdatePersistentWifiModePowerSettingsRefused power_settings_refused = 1;
      */
@@ -522,6 +537,15 @@ export type UpdatePersistentWifiModeError = Message<"agentrepl.v1.UpdatePersiste
      */
     value: UpdatePersistentWifiModeModeUnreadable;
     case: "modeUnreadable";
+  } | {
+    /**
+     * The new mode could not be recorded as the user's choice, so nothing
+     * was changed: no power setting was touched.
+     *
+     * @generated from field: agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept choice_unkept = 3;
+     */
+    value: UpdatePersistentWifiModeChoiceUnkept;
+    case: "choiceUnkept";
   } | { case: undefined; value?: undefined };
 };
 
@@ -531,6 +555,28 @@ export type UpdatePersistentWifiModeError = Message<"agentrepl.v1.UpdatePersiste
  */
 export const UpdatePersistentWifiModeErrorSchema: GenMessage<UpdatePersistentWifiModeError> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 17);
+
+/**
+ * The choice could not be recorded.
+ *
+ * @generated from message agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept
+ */
+export type UpdatePersistentWifiModeChoiceUnkept = Message<"agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept"> & {
+  /**
+   * Why the record failed, composed by the daemon from the write's own
+   * failure.
+   *
+   * @generated from field: string detail = 1;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.UpdatePersistentWifiModeChoiceUnkept.
+ * Use `create(UpdatePersistentWifiModeChoiceUnkeptSchema)` to create a new message.
+ */
+export const UpdatePersistentWifiModeChoiceUnkeptSchema: GenMessage<UpdatePersistentWifiModeChoiceUnkept> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 18);
 
 /**
  * The power settings change was refused.
@@ -551,7 +597,7 @@ export type UpdatePersistentWifiModePowerSettingsRefused = Message<"agentrepl.v1
  * Use `create(UpdatePersistentWifiModePowerSettingsRefusedSchema)` to create a new message.
  */
 export const UpdatePersistentWifiModePowerSettingsRefusedSchema: GenMessage<UpdatePersistentWifiModePowerSettingsRefused> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 18);
+  messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 19);
 
 /**
  * The current mode could not be read.
@@ -572,5 +618,5 @@ export type UpdatePersistentWifiModeModeUnreadable = Message<"agentrepl.v1.Updat
  * Use `create(UpdatePersistentWifiModeModeUnreadableSchema)` to create a new message.
  */
 export const UpdatePersistentWifiModeModeUnreadableSchema: GenMessage<UpdatePersistentWifiModeModeUnreadable> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 19);
+  messageDesc(file_agentrepl_v1_endpoint_update_persistent_wifi_mode, 20);
 

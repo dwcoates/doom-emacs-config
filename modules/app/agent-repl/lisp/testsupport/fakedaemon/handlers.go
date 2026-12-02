@@ -662,6 +662,10 @@ func (s *fakeServer) SetWorkspaceSummary(ctx context.Context, req *connect.Reque
 	return handleUnary[v1.SetWorkspaceSummaryRequest, v1.SetWorkspaceSummaryResponse](ctx, s, "SetWorkspaceSummary", req.Msg)
 }
 
+func (s *fakeServer) ReportUnconfiguredFeature(ctx context.Context, req *connect.Request[v1.ReportUnconfiguredFeatureRequest]) (*connect.Response[v1.ReportUnconfiguredFeatureResponse], error) {
+	return handleUnary[v1.ReportUnconfiguredFeatureRequest, v1.ReportUnconfiguredFeatureResponse](ctx, s, "ReportUnconfiguredFeature", req.Msg)
+}
+
 func (s *fakeServer) SetWorkspaceActivity(ctx context.Context, req *connect.Request[v1.SetWorkspaceActivityRequest]) (*connect.Response[v1.SetWorkspaceActivityResponse], error) {
 	return handleUnary[v1.SetWorkspaceActivityRequest, v1.SetWorkspaceActivityResponse](ctx, s, "SetWorkspaceActivity", req.Msg)
 }

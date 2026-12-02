@@ -65,6 +65,8 @@
 (declare-function agent-repl-wire-encode-send-backlogged-keepalives-request "wire-verbs" (&optional request))
 (declare-function agent-repl-wire-decode-send-backlogged-keepalives-response "wire-verbs" (json))
 (declare-function agent-repl-wire-encode-update-persistent-wifi-mode-request "wire-verbs" (request))
+(declare-function agent-repl-wire-encode-report-unconfigured-feature-request "wire-verbs" (request))
+(declare-function agent-repl-wire-decode-report-unconfigured-feature-response "wire-verbs" (json))
 (declare-function agent-repl-wire-decode-update-persistent-wifi-mode-response "wire-verbs" (json))
 (declare-function agent-repl-wire-encode-update-remote-control-mode-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-update-remote-control-mode-response "wire-verbs" (json))
@@ -784,6 +786,15 @@ Daemon-scoped: nothing names a workspace.  A toggle is resolved by the
 daemon from the mode it reads under its own lock.  Only a refused power
 step is an error; the hotspot and display steps report how they went
 inside the success.")
+
+(agent-repl-rpc--defverb agent-repl-rpc-report-unconfigured-feature
+  "ReportUnconfiguredFeature"
+  agent-repl-wire-encode-report-unconfigured-feature-request
+  agent-repl-wire-decode-report-unconfigured-feature-response
+  "Say a workspace met a feature the user has not configured.
+The daemon's Configuration Monitor tells that workspace once per feature:
+a red-bordered notice in its feed that its agent reads too.  The success
+is empty; the four handover arms are its refusals.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-update-remote-control-mode
   "UpdateRemoteControlMode"

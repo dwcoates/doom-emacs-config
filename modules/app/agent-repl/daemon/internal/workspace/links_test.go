@@ -62,6 +62,29 @@ func TestOpenExternalHandsTheBrowserTheWorkspacesLogger(t *testing.T) {
 	t.Fatalf("the browser wrote no record through the logger it was handed: %v", f.log.logger.Records())
 }
 
+// TestOpenExternalHandsTheBrowserTheWorkspacesGaps pins that an unconfigured
+// feature the browser meets is reported for the workspace whose link it
+// opened.
+func TestOpenExternalHandsTheBrowserTheWorkspacesGaps(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	slack := &agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_SlackTeam{
+		SlackTeam: &agentreplv1.UnconfiguredSlackTeam{Subdomain: "acme"},
+	}}
+
+	// Act
+	if err := f.verbs.OpenExternal(context.Background(), "w1", "https://acme.slack.com/archives/C1"); err != nil {
+		t.Fatalf("OpenExternal: %v", err)
+	}
+	f.browser.gaps[0].Unconfigured(slack)
+
+	// Assert
+	if got := f.configuration.Of("w1"); len(got) != 1 || got[0] != slack {
+		t.Fatalf("gaps of w1 = %v, want the browser's report", got)
+	}
+}
+
 // TestOpenExternalRoutesByTheSessionAccount pins that a link opens in the SAME
 // Chrome window — personal or work — the session's account signs in as: the
 // verb reads the account in force and hands the browser its email.

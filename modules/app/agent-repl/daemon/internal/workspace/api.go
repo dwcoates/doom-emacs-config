@@ -41,6 +41,7 @@ import (
 	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/sessionwatcher"
+	"agent-repld/internal/unconfigured"
 	"agent-repld/internal/wsm"
 )
 
@@ -995,6 +996,10 @@ type Deps struct {
 	ColdGateAnswers ColdGateAnswerTelemetry
 	// Browser opens a clicked link in the pinned external browser.
 	Browser externalbrowser.Opener
+	// Configuration is the Configuration Monitor: a verb serving a workspace
+	// reports every unconfigured feature it meets through the workspace's
+	// Gaps (configmonitor.Monitor.For). Required.
+	Configuration unconfigured.Monitor
 	// Lifecycle reads a repository's `.agent-repl/lifecycle.yaml` at every
 	// create, for its creation stage. nil means the real filesystem
 	// (lifecycleconfig.OnDisk).
@@ -1444,6 +1449,8 @@ func New(deps Deps) (Verbs, error) {
 		return nil, missing("a state client")
 	case deps.ColdGateAnswers == nil:
 		return nil, missing("the cold gate answers' telemetry")
+	case deps.Configuration == nil:
+		return nil, missing("the Configuration Monitor")
 	case deps.Derived == nil:
 		return nil, missing("a derived-workspace reporter")
 	case deps.Git == nil:
