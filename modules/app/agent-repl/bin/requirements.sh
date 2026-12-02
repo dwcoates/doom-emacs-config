@@ -1326,7 +1326,10 @@ check_service() {
   done < <(service_files "$e")
   if [ -n "$command" ] && ! find_program "$command" >/dev/null; then
     STATUS=missing; DETAIL="$command is not on PATH"
-  elif [ -z "$command" ] && [ ! -x "$binary" ]; then
+  elif [ -z "$command" ] && [ -z "$program" ] && [ ! -x "$binary" ]; then
+    # A service with a program runs from where its build installs it, so the
+    # cache copy (the launcher's stands at Zettel.app.staged, never as a
+    # second Zettel.app) is not what it needs.
     STATUS=missing; DETAIL="$binary is not built"
   elif [ -n "$program" ] && [ ! -x "$program" ]; then
     STATUS=missing; DETAIL="$program is not installed"
