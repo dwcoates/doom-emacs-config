@@ -1811,7 +1811,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Feed:            feedResolver,
 		Footer:          footerResolver,
 		Sidebar:         sidebarResolver,
-		Children:        childrenRef.tracker(),
 		Banners:         desktopnotify.NewMergeBanners(notifier, log),
 		PromptsDir:      paths.PromptsDir,
 		Briefs:          merge.BriefsFrom(paths.PromptsDir),

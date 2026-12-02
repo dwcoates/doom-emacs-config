@@ -50,12 +50,6 @@ import (
 // footer's spelling so the two surfaces cannot disagree about a merge.
 type MergeFacts = footer.MergeFacts
 
-// MergeFactsSink is told every workspace's merge facts, as the footer and the
-// roster are.
-type MergeFactsSink interface {
-	SetMerge(ws ids.WorkspaceID, facts MergeFacts)
-}
-
 // The brief names the orchestrator reads from the prompts directory at use
 // time. A missing brief is LOUD: the round refuses rather than sending an
 // empty prompt.
@@ -695,12 +689,9 @@ type Deps struct {
 	QueueEvents QueueObserver
 	// Names resolves a merge's name as an agent may spell it.
 	Names Names
-	// Footer, Sidebar and Children receive the merge facts.
+	// Footer and Sidebar receive the merge facts.
 	Footer  footer.Resolver
 	Sidebar sidebar.Resolver
-	// Children draws a child's merge step as its status word in its
-	// parent's footer children panel (internal/children).
-	Children MergeFactsSink
 	// Banners raises the merge queue's only two desktop banners: one as a
 	// merge is put in line, one as it leaves the queue for good.
 	Banners Banners

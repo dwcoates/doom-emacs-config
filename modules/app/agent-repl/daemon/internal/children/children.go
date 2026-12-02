@@ -32,12 +32,6 @@
 // WatchFooter push). The mark's arrival (SetMark) hands the list with the
 // child. Its bubble is drawn meanwhile, with no mark.
 //
-// A CHILD WHOSE MERGE IS IN LINE OR IN FLIGHT READS ITS MERGE STEP'S WORD
-// (mergestepword), the very word the merge bubble's tab draws, rather than its
-// arm's: the step is finer than the arm (one `merging` arm stands for rebasing,
-// testing, fixing tests and the rest), and a merge's own agentic turn moves
-// the arm off `merging` while the merge still stands on its step.
-//
 // THE BUBBLE'S MARK IS THE ROW'S MARK: the head carries exactly the facts the
 // child's sidebar row draws its status mark from (frontend.v1.FeedChildMark),
 // and only while that row draws one (open and not backlogged), so the webapp
@@ -57,7 +51,6 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/mergestepword"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/resolve/topbar"
@@ -118,9 +111,6 @@ type Tracker struct {
 	summaries map[ids.WorkspaceID]wsm.WorkspaceSummary
 	// marks are each workspace's published status mark.
 	marks map[ids.WorkspaceID]sidebar.Mark
-	// steps are the merge step of each workspace whose merge is in line or
-	// in flight.
-	steps map[ids.WorkspaceID]footer.MergeStep
 	// figures are each workspace's session figures, as its topbar states
 	// them.
 	figures map[ids.WorkspaceID]topbar.SessionFigures
@@ -149,7 +139,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		marks: map[ids.WorkspaceID]sidebar.Mark{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		marks: map[ids.WorkspaceID]sidebar.Mark{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{},
 		followings: map[ids.WorkspaceID]map[ids.WorkspaceID]time.Time{}, subscribed: map[ids.WorkspaceID][]footer.OpenChild{}}
 }
@@ -220,14 +210,12 @@ func (t *Tracker) redrawSubscriptionsLocked(subscriber ids.WorkspaceID) {
 			SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown,
 			Model: figures.Model, OpenedAt: since}
 		switch m, marked := t.marks[followed]; {
-		case record.MergeSettled():
-			open.Status, open.Tone = "merged", "none"
-		case record.Closed:
-			open.Status, open.Tone = "closed", "none"
+		case record.MergeSettled(), record.Closed:
+			open.Settled = true
 		case !marked:
 			continue
 		default:
-			open.Status, open.Tone, open.WaitingOnUser = t.statusWordLocked(followed, m), footerTone(m), m.Arm == "permission" || m.Arm == "question"
+			open.Mark, open.WaitingOnUser = markOf(m), m.Arm == "permission" || m.Arm == "question"
 		}
 		rows = append(rows, row{open: open, at: since})
 	}
@@ -320,23 +308,6 @@ func (t *Tracker) SetMark(ws ids.WorkspaceID, mark sidebar.Mark) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.marks[ws] = mark
-	t.redrawParentLocked(ws)
-}
-
-// SetMerge takes WS's merge facts (merge.MergeFactsSink). Their step is set
-// while the merge is in line or in flight and empty otherwise
-// (footer.MergeFacts.Step), so an empty step retracts it.
-func (t *Tracker) SetMerge(ws ids.WorkspaceID, facts footer.MergeFacts) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.steps[ws] == facts.Step {
-		return
-	}
-	if facts.Step == "" {
-		delete(t.steps, ws)
-	} else {
-		t.steps[ws] = facts.Step
-	}
 	t.redrawParentLocked(ws)
 }
 
@@ -471,7 +442,7 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 }
 
 func sameOpen(a, b footer.OpenChild) bool {
-	return a.Ref.GetId() == b.Ref.GetId() && a.Name == b.Name && a.Status == b.Status && a.Tone == b.Tone &&
+	return a.Ref.GetId() == b.Ref.GetId() && a.Name == b.Name && proto.Equal(a.Mark, b.Mark) && a.Settled == b.Settled &&
 		a.ShortSummary == b.ShortSummary && a.WaitingOnUser == b.WaitingOnUser &&
 		a.SessionTokens == b.SessionTokens && a.SessionTokensKnown == b.SessionTokensKnown &&
 		a.Model == b.Model && a.OpenedAt.Equal(b.OpenedAt)
@@ -502,57 +473,10 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 		return footer.OpenChild{}, false
 	}
 	figures := t.figures[child.ID]
-	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, m), Tone: footerTone(m),
+	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Mark: markOf(m),
 		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
 		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
 		OpenedAt: child.CreatedAt}, true
-}
-
-// statusWordLocked is the word WS's footer row draws: its merge step's word
-// while its merge is in line or in flight (the bubble tab's own word, which the
-// merge package pins), else its arm's as ONE word (oneWord).
-func (t *Tracker) statusWordLocked(ws ids.WorkspaceID, m sidebar.Mark) string {
-	if step, ok := t.steps[ws]; ok {
-		return mergestepword.Of(step)
-	}
-	return oneWord(strings.ReplaceAll(m.Arm, "_", " "))
-}
-
-// oneWords are the footer row's one-word status words (owner request,
-// 2026-11-30), for every arm whose own word is more than one.
-var oneWords = map[string]string{
-	"turn died":       "died",
-	"start failed":    "failed",
-	"vendor blocked":  "blocked",
-	"vendor fault":    "vendor",
-	"network fault":   "network",
-	"api retrying":    "retrying",
-	"daemon impaired": "impaired",
-	"vendor silent":   "silent",
-	"turn failed":     "failed",
-	"idle async":      "detached",
-	"merge queued":    "queued",
-	"merge failed":    "failed",
-	"cold gate":       "cold",
-}
-
-// oneWord is WORD as the footer's child row draws it: one word.
-func oneWord(word string) string {
-	if one, ok := oneWords[word]; ok {
-		return one
-	}
-	return word
-}
-
-// footerTone is M's color as the footer's child row draws its status word: the
-// arm's canonical color, except a cold gate, which reads grey (owner request,
-// 2026-11-30) where the roster's own color for it is green. "none" is the
-// wire's grey, which the webapp draws muted.
-func footerTone(m sidebar.Mark) string {
-	if m.Arm == "cold_gate" {
-		return "none"
-	}
-	return m.Tone
 }
 
 // bubbleLocked is CHILD's bubble as it stands.

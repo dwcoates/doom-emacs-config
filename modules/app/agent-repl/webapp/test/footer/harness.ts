@@ -375,7 +375,7 @@ export const MONITOR_ROW = {
 /** One open child row. */
 export const CHILD_ROW = {
   name: { text: "fix-flaky" },
-  status: { text: "thinking", tone: "red" },
+  mark: { arm: { name: "thinking" } },
   shortSummary: { text: "Fix the flaky reconnect test" },
   select: { target: { id: "ws-child" } },
   tokens: { text: "88.1k" },

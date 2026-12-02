@@ -1236,11 +1236,14 @@ describe("the children panel", () => {
     expect(panel.querySelector(".footer-row-label")?.textContent).toBe("fix-flaky");
   });
 
-  it("draws the child's status in its canonical color", () => {
+  it("draws the child's name in the color its sidebar row's name wears", () => {
     const { panel } = drawPanel("children", { children: [CHILD_ROW] });
-    const state = panel.querySelector(".footer-row-state");
-    expect(state?.textContent).toBe("thinking");
-    expect(state?.classList.contains("tone-red")).toBe(true);
+    expect(panel.querySelector(".footer-row-label")?.classList.contains("tone-red")).toBe(true);
+  });
+
+  it("draws no status word, since the name's color and the icon carry the status", () => {
+    const { panel } = drawPanel("children", { children: [CHILD_ROW] });
+    expect(panel.querySelector(".footer-row-state")).toBeNull();
   });
 
   it("draws the child's short summary verbatim", () => {
@@ -1289,9 +1292,34 @@ describe("the children panel", () => {
     expect(drawn?.children.length).toBe(plain?.children.length);
   });
 
-  it("draws the merge glyph", () => {
+  it("draws the status mark the sidebar row draws, in place of a glyph", () => {
     const { panel } = drawPanel("children", { children: [CHILD_ROW] });
-    expect(panel.querySelector('[data-glyph="children"]')?.textContent).toBe("⇄");
+    const mark = panel.querySelector(".footer-row-main > .st");
+    expect([mark?.getAttribute("data-glyph"), mark?.classList.contains("tone-red"), panel.querySelector(".footer-glyph")]).toEqual([
+      "dot",
+      true,
+      null,
+    ]);
+  });
+
+  it.each([
+    ["a cold gate draws the snowflake", { arm: { name: "cold_gate" } }, "snowflake", "tone-green"],
+    ["a one-shot at work draws the target", { arm: { name: "thinking" }, oneShot: {} }, "target", "tone-red"],
+    ["a merge turn draws the exchange arrows in the merge's purple", { arm: { name: "thinking" }, mergeTurn: {} }, "exchange", "tone-purple"],
+  ])("%s, as the sidebar row does", (_name, mark, glyph, tone) => {
+    const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, mark }] });
+    const drawnMark = panel.querySelector(".footer-row-main > .st");
+    expect([drawnMark?.getAttribute("data-glyph"), drawnMark?.classList.contains(tone)]).toEqual([glyph, true]);
+  });
+
+  it("draws a merge turn's name in the turn's red, beside the merge's purple mark", () => {
+    const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, mark: { arm: { name: "thinking" }, mergeTurn: {} } }] });
+    expect(panel.querySelector(".footer-row-label")?.classList.contains("tone-red")).toBe(true);
+  });
+
+  it("draws a name whose arm the vocabulary colors none in the resting ink", () => {
+    const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, mark: { arm: { name: "inactive" } } }] });
+    expect([...(panel.querySelector(".footer-row-label")?.classList ?? [])].filter((c) => c.startsWith("tone-"))).toEqual([]);
   });
 
   it("names the child the row selects", () => {
@@ -1299,8 +1327,12 @@ describe("the children panel", () => {
     expect(panel.querySelector(".footer-child-row")?.getAttribute("data-child")).toBe("ws-child");
   });
 
-  it("refuses a status color the vocabulary does not declare", () => {
-    expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, status: { text: "thinking", tone: "chartreuse" } }] })).toThrow(MalformedView);
+  it("refuses a mark naming an arm the vocabulary does not declare", () => {
+    expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, mark: { arm: { name: "chartreuse" } } }] })).toThrow(MalformedView);
+  });
+
+  it("refuses a mark with no arm", () => {
+    expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, mark: {} }] })).toThrow(MalformedView);
   });
 
   it("refuses a row with no select", () => {
@@ -1328,10 +1360,31 @@ describe("the subscriptions panel", () => {
     expect(cells("subscriptions")).toHaveLength(cells("children").length);
   });
 
-  it("draws the subscription glyph in place of the merge glyph", () => {
+  it("draws the same status mark a child row draws, with no chip glyph", () => {
     const { panel } = drawPanel("subscriptions", { subscriptions: [CHILD_ROW] });
-    expect(panel.querySelector('[data-glyph="subscriptions"]')?.textContent).toBe("⇉");
-    expect(panel.querySelector('[data-glyph="children"]')).toBeNull();
+    expect([panel.querySelector(".footer-row-main > .st")?.getAttribute("data-glyph"), panel.querySelector(".footer-glyph")]).toEqual([
+      "dot",
+      null,
+    ]);
+  });
+
+  it("draws a followed workspace that has merged or closed with no mark and its name muted", () => {
+    // Arrange
+    const uninstall = installStylesheet();
+    const { panel } = drawPanel("subscriptions", { subscriptions: [{ ...CHILD_ROW, mark: undefined }] });
+    document.body.append(panel);
+
+    // Act
+    const row = panel.querySelector<HTMLElement>(".footer-child-row") as HTMLElement;
+    const label = row.querySelector<HTMLElement>(".footer-row-label") as HTMLElement;
+
+    // Assert
+    expect([row.hasAttribute("data-settled"), row.querySelector(".st"), cascadedValue(label, "color")]).toEqual([
+      true,
+      null,
+      "var(--muted)",
+    ]);
+    uninstall();
   });
 
   it("draws no close control, so a followed workspace is never closed from it", () => {
@@ -1339,10 +1392,10 @@ describe("the subscriptions panel", () => {
     expect(panel.querySelector(".footer-row-close")).toBeNull();
   });
 
-  it("draws the followed workspace's name and status in its color", () => {
+  it("draws the followed workspace's name in its sidebar color", () => {
     const { panel } = drawPanel("subscriptions", { subscriptions: [CHILD_ROW] });
     expect(panel.querySelector(".footer-row-label")?.textContent).toBe("fix-flaky");
-    expect(panel.querySelector(".footer-row-state")?.classList.contains("tone-red")).toBe(true);
+    expect(panel.querySelector(".footer-row-label")?.classList.contains("tone-red")).toBe(true);
   });
 
   it("refuses a row with no runtime", () => {
@@ -1352,9 +1405,10 @@ describe("the subscriptions panel", () => {
 
 /**
  * A CHILD ROW IS A SUBAGENT ROW'S SHAPE (owner request, 2026-11-27): the
- * glyph and name lead in the main cell as the row's title, the summary and
- * the status follow in columns of their own (owner request, 2026-11-30), then the agents panel's tokens, duration, model and caret columns, filled
- * with the child's own figures.
+ * status icon and name lead in the main cell as the row's title, the summary
+ * follows in a column of its own (owner request, 2026-11-30), then the agents panel's tokens, duration, model and caret columns, filled
+ * with the child's own figures. The status column was dropped (owner request,
+ * 2026-12-02).
  */
 describe("the children panel's columns", () => {
   let uninstall: () => void = () => undefined;
@@ -1384,14 +1438,13 @@ describe("the children panel's columns", () => {
     return out;
   }
 
-  it("draws each row as the grid's seven cells: main, summary, status, tokens, duration, model, close X", () => {
+  it("draws each row as the grid's six cells: main, summary, tokens, duration, model, close X", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
     expect(cells(row)).toEqual([
       "footer-row-main",
       "footer-row-description",
-      "footer-row-state",
       "footer-row-tokens",
       "footer-row-clock",
       "footer-row-model",
@@ -1434,24 +1487,24 @@ describe("the children panel's columns", () => {
     expect(row.lastElementChild).toBe(x);
   });
 
-  it("heads the columns 'summary', 'status', 'tokens', 'duration' then 'model' right of an empty main cell", () => {
+  it("heads the columns 'summary', 'tokens', 'duration' then 'model' right of an empty main cell", () => {
     // Arrange / Act
     const { header } = drawn();
     // Assert
     expect([cells(header), header.firstElementChild?.textContent]).toEqual([
-      ["", "summary", "status", "tokens", "duration", "model", ""],
+      ["", "summary", "tokens", "duration", "model", ""],
       "",
     ]);
   });
 
-  it("draws the child's glyph and name as the title in the leftmost cell", () => {
+  it("draws the child's status icon and name as the title in the leftmost cell", () => {
     // Arrange / Act
     const { row } = drawn();
     const main = row.firstElementChild;
     // Assert
     expect([
       main?.classList.contains("footer-row-main"),
-      main?.querySelector('[data-glyph="children"]') !== null,
+      main?.querySelector(".st") !== null,
       main?.querySelector(".footer-row-label")?.textContent,
       main?.querySelector(".footer-row-summary"),
     ]).toEqual([true, true, CHILD_ROW.name.text, null]);
@@ -1468,46 +1521,23 @@ describe("the children panel's columns", () => {
     ]);
   });
 
-  it("draws the child's name in the canonical purple", () => {
+  it("draws a name whose arm the vocabulary colors in that color", () => {
     // Arrange
     const { row } = styled();
     // Act
     const label = row.querySelector<HTMLElement>(".footer-row-label") as HTMLElement;
     // Assert
-    expect(cascadedValue(label, "color")).toBe("var(--blocked)");
+    expect(cascadedValue(label, "color")).toBe("var(--err)");
   });
 
-  it("draws a status of the wire's none tone muted grey, as a cold gate arrives", () => {
-    // Arrange
-    uninstall = installStylesheet();
-    const { panel, row } = drawn([{ ...CHILD_ROW, status: { text: "cold", tone: "none" } }]);
-    document.body.append(panel);
-    // Act
-    const state = row.querySelector<HTMLElement>(".footer-row-state") as HTMLElement;
-    // Assert
-    expect([state.textContent, state.classList.contains("tone-none"), cascadedValue(state, "color")]).toEqual([
-      "cold",
-      true,
-      "var(--muted)",
-    ]);
-  });
-
-  it("leads the main cell with the glyph then the name", () => {
+  it("leads the main cell with the status mark then the name", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
     expect(cells(row.querySelector(".footer-row-main") as HTMLElement)).toEqual([
-      "footer-glyph",
+      "st",
       "footer-row-label",
     ]);
-  });
-
-  it("draws the child's status right of the main cell in its canonical color", () => {
-    // Arrange / Act
-    const { row } = drawn();
-    const status = row.children[2] as HTMLElement;
-    // Assert
-    expect([status.textContent, status.classList.contains("tone-red")]).toEqual(["thinking", true]);
   });
 
   it("draws the child's session tokens verbatim", () => {
@@ -1517,11 +1547,11 @@ describe("the children panel's columns", () => {
     expect(row.querySelector(".footer-row-tokens")?.textContent).toBe("88.1k");
   });
 
-  it("keeps a child with no token data yet at seven cells, its tokens cell empty", () => {
+  it("keeps a child with no token data yet at six cells, its tokens cell empty", () => {
     // Arrange / Act
     const { row } = drawn([{ ...CHILD_ROW, tokens: undefined }]);
     // Assert
-    expect([row.children.length, row.querySelector(".footer-row-tokens")?.textContent]).toEqual([7, ""]);
+    expect([row.children.length, row.querySelector(".footer-row-tokens")?.textContent]).toEqual([6, ""]);
   });
 
   it("ticks the child's duration from its creation instant", () => {
@@ -1538,14 +1568,14 @@ describe("the children panel's columns", () => {
     expect(row.querySelector(".footer-row-model")?.textContent).toBe("claude-opus-5");
   });
 
-  it("keeps a modelless child at seven cells, its model cell empty", () => {
+  it("keeps a modelless child at six cells, its model cell empty", () => {
     // Arrange / Act
     const { row } = drawn([{ ...CHILD_ROW, model: undefined }]);
     // Assert
-    expect([row.children.length, row.querySelector(".footer-row-model")?.textContent]).toEqual([7, ""]);
+    expect([row.children.length, row.querySelector(".footer-row-model")?.textContent]).toEqual([6, ""]);
   });
 
-  it("lays the panel out as one grid of seven columns", () => {
+  it("lays the panel out as one grid of six columns", () => {
     // Arrange
     const { panel } = styled();
     // Act
@@ -1553,7 +1583,7 @@ describe("the children panel's columns", () => {
     // Assert
     expect(grid).toEqual([
       "grid",
-      "minmax(0, max-content) minmax(0, 1fr) max-content minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
+      "minmax(0, max-content) minmax(0, 1fr) minmax(var(--footer-tokens-col-min), max-content) minmax(var(--footer-duration-col-min), max-content) max-content auto",
     ]);
   });
 
@@ -1573,8 +1603,6 @@ describe("the children panel's columns", () => {
   it.each([
     ["the summary header", '[data-column="summary"]'],
     ["a row's summary cell", ".footer-child-row > .footer-row-summary"],
-    ["the status header", '[data-column="status"]'],
-    ["a row's status cell", ".footer-child-row > .footer-row-state"],
     ["the tokens header", '[data-column="tokens"]'],
     ["a row's tokens cell", ".footer-child-row > .footer-row-tokens"],
     ["the duration header", '[data-column="duration"]'],
@@ -1594,8 +1622,6 @@ describe("the children panel's columns", () => {
   it.each([
     ["the summary header", '[data-column="summary"]'],
     ["a row's summary cell", ".footer-child-row > .footer-row-summary"],
-    ["the status header", '[data-column="status"]'],
-    ["a row's status cell", ".footer-child-row > .footer-row-state"],
   ])("reads %s left to right", (_name, selector) => {
     // Arrange
     const { panel } = styled();

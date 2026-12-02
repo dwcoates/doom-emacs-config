@@ -7,12 +7,15 @@ import (
 
 	workspacev1 "agentrepl/proto/workspace/v1"
 
+	frontendv1 "agentrepl/proto/frontend/v1"
+
 	"agent-repld/internal/dlog"
 )
 
 // openChild is an open child named NAME, waiting on the user when WAITING.
 func openChild(name string, waiting bool) OpenChild {
-	return OpenChild{Ref: &workspacev1.WorkspaceRef{Id: "ws-" + name}, Name: name, Status: "thinking", Tone: "red",
+	return OpenChild{Ref: &workspacev1.WorkspaceRef{Id: "ws-" + name}, Name: name,
+		Mark:         &frontendv1.FeedChildMark{Arm: &frontendv1.FeedChildMarkArm{Name: "thinking"}},
 		ShortSummary: "Summary of " + name, WaitingOnUser: waiting}
 }
 
@@ -61,9 +64,9 @@ func TestTheChildrenPanelListsEachOpenChildInTheTrackersOrder(t *testing.T) {
 	// Assert
 	var got []string
 	for _, row := range h.view(t).GetExpanded().GetChildren().GetRows() {
-		got = append(got, row.GetName().GetText()+"|"+row.GetStatus().GetText()+"|"+row.GetStatus().GetTone()+"|"+row.GetShortSummary().GetText()+"|"+row.GetSelect().GetTarget().GetId())
+		got = append(got, row.GetName().GetText()+"|"+row.GetMark().GetArm().GetName()+"|"+row.GetShortSummary().GetText()+"|"+row.GetSelect().GetTarget().GetId())
 	}
-	want := []string{"b|thinking|red|Summary of b|ws-b", "a|thinking|red|Summary of a|ws-a", "c|thinking|red||ws-c"}
+	want := []string{"b|thinking|Summary of b|ws-b", "a|thinking|Summary of a|ws-a", "c|thinking||ws-c"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
 	}
@@ -107,13 +110,13 @@ func TestTheOpenChildrenAreCopiedNotShared(t *testing.T) {
 	}
 }
 
-func TestAnOpenChildWithoutItsStatusOrToneIsRecordedAndFailsHard(t *testing.T) {
+func TestAnOpenChildWithoutItsStatusMarkIsRecordedAndFailsHard(t *testing.T) {
 	tests := []struct {
 		name  string
 		blank func(*OpenChild)
 	}{
-		{name: "empty tone", blank: func(c *OpenChild) { c.Tone = "" }},
-		{name: "empty status", blank: func(c *OpenChild) { c.Status = "" }},
+		{name: "no mark", blank: func(c *OpenChild) { c.Mark = nil }},
+		{name: "a mark with no arm", blank: func(c *OpenChild) { c.Mark = &frontendv1.FeedChildMark{} }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -125,7 +128,7 @@ func TestAnOpenChildWithoutItsStatusOrToneIsRecordedAndFailsHard(t *testing.T) {
 			defer func() {
 				// Assert
 				if recover() == nil {
-					t.Fatal("a child without its status or tone did not fail hard")
+					t.Fatal("a child without its status mark did not fail hard")
 				}
 				errs := recordsOf(h.log.Records(), "daemon.footer.set_open_children")
 				var got []dlog.Record

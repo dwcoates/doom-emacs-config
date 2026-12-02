@@ -462,7 +462,6 @@ func (d Deps) validate() error {
 	check(d.Feed != nil, "Feed")
 	check(d.Footer != nil, "Footer")
 	check(d.Sidebar != nil, "Sidebar")
-	check(d.Children != nil, "Children")
 	check(d.Banners != nil, "Banners")
 	check(d.Asks != nil, "Asks")
 	check(d.Names != nil, "Names")

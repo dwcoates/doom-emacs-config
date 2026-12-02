@@ -3089,10 +3089,10 @@ message FooterExpandedChildren {
 // The ⇉ panel: one row per workspace this workspace is subscribed to, the
 // subscription oldest first. It is the children panel's EXACT format, so a
 // row is the very FooterChildRow a child's is: the followed workspace's name,
-// status, short summary, tokens, model and activity, and a clock that ticks
+// status mark, short summary, tokens and model, and a clock that ticks
 // from when the SUBSCRIPTION began rather than from the workspace's creation.
-// A followed workspace need not be open: one that has landed or closed reads
-// "merged" or "closed" in the muted grey. A row leaves the moment its
+// A followed workspace need not be open: one that has landed or closed has no
+// mark, and its name reads in the muted grey. A row leaves the moment its
 // subscription ends. A row's click selects the followed workspace.
 message FooterExpandedSubscriptions {
   // The rows. Empty when the workspace follows nothing — the chip is then
@@ -3101,9 +3101,9 @@ message FooterExpandedSubscriptions {
 }
 
 // One open child's line, drawn in the agents panel's column table so a child
-// reads like a subagent: [⇄ · name · short summary] · status · tokens ·
-// duration · model · ▸. The leading cell holds the glyph, the name and the
-// summary; every later element is a column of its own, and the tokens,
+// reads like a subagent: [status icon · name · short summary] · tokens ·
+// duration · model · ▸. The leading cell holds the status icon, the name and
+// the summary; every later element is a column of its own, and the tokens,
 // duration and model columns mean what the agents panel's columns of the same
 // name mean, for the child's own session. The row is one row tall: the
 // child's turn activity (agentrepl.v1.SetWorkspaceActivity) is not drawn here
@@ -3111,10 +3111,11 @@ message FooterExpandedSubscriptions {
 message FooterChildRow {
   // The child's name, drawn verbatim in the canonical purple.
   FooterChildRowName name = 1;
-  // The child's status: the same word and canonical color its sidebar row
-  // draws, resolved by the daemon from the one status ladder the roster
-  // projects. Drawn in the column right of the leading cell.
-  FooterChildRowStatus status = 2;
+  // Tag 2 is RETIRED: the status word and its color, once drawn in a column
+  // of their own (owner ruling, 2026-12-02). The status now rides the name
+  // cell, as `mark`.
+  reserved 2;
+  reserved "status";
   // The child's short summary. UNSET until the child's agent has set one.
   optional FooterChildRowShortSummary short_summary = 3;
   // What a click on the row does: selects the child.
@@ -3134,6 +3135,13 @@ message FooterChildRow {
   // row's columns (owner ruling, 2026-12-01).
   reserved 8;
   reserved "activity";
+  // The child's status mark: everything the sidebar's status mark for the
+  // child's row is drawn from (frontend.v1.FeedChildMark), so the row's
+  // icon and the color of its name are the sidebar row's, drawn through the
+  // client's one mark table. UNSET exactly when the row's workspace is a
+  // followed one that is no longer open (merged or closed), which has no
+  // arm: the name then draws in the muted grey with no icon.
+  optional FeedChildMark mark = 9;
 }
 // The row's token element.
 message FooterChildRowTokens {
@@ -3156,15 +3164,6 @@ message FooterChildRowModel {
 message FooterChildRowName {
   // The child's workspace name, drawn verbatim.
   string text = 1;
-}
-// The row's status element.
-message FooterChildRowStatus {
-  // The status word ("working", "idle", "merging"), daemon-composed and
-  // drawn verbatim.
-  string text = 1;
-  // A color name from proto/vocab/render-colors.json's `colors` section; the
-  // client paints that color's token and holds no table.
-  string tone = 2;
 }
 // The row's short summary element.
 message FooterChildRowShortSummary {
