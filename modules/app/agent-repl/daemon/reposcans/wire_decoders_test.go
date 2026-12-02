@@ -39,10 +39,10 @@ var anyCheck = regexp.MustCompile(`\(agent-repl-wire--check-keys\b`)
 // the test until it is counted here and its decoder is checked by hand (or,
 // better, written with a literal list).
 var computed = map[string]int{
-	"wire-common.el": 3,
-	"wire-host.el":   16,
-	// 19: the roster row's identity-only decoder, which narrows RosterRow on purpose.
-	"wire-roster.el": 19,
+	"wire-common.el": 4,
+	"wire-host.el":   13,
+	// 15: the roster row's identity-only decoder, which narrows RosterRow on purpose.
+	"wire-roster.el": 15,
 	"wire-verbs.el":  1,
 }
 

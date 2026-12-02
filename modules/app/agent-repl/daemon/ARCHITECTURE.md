@@ -620,7 +620,10 @@ queue + resolvers: `Register`, `RegisterRepository` (a repository ON ITS OWN,
 with no workspace: resolved from ANY path inside it through `RepositoryOf`,
 idempotent by the resolved main-worktree dir, answering whether the registry
 already held it; it republishes the roster so the new repository's EMPTY
-section draws), `Create` (standard + one-shot; a one-shot with `SourceBranch` is a LANDING CHILD, its branch cut with `git worktree add -b` at that branch's tip, carrying its `wsm.LandingEffects`; slug from the
+section draws), `CreateProject` (a NEW project from the sidebar's form:
+the directory under `~/workspace` or `$MULTI_REPO_ROOT`, `gitclient.Init`
+and `CommitEmpty`, then `RegisterRepository`; any refusal or failure after
+the directory exists removes it), `Create` (standard + one-shot; a one-shot with `SourceBranch` is a LANDING CHILD, its branch cut with `git worktree add -b` at that branch's tip, carrying its `wsm.LandingEffects`; slug from the
 initial prompt via the naming rule; branch; worktree; layout facts recorded;
 registration only after materialization; consent check for ungated modes;
 fork = the create records a pending fork; the bring-up asks the parent's shim

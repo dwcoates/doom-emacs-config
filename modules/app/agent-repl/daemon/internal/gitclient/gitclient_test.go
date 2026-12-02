@@ -3599,3 +3599,77 @@ func TestFormattedRecordsRefusesALineWithAnotherFieldCount(t *testing.T) {
 		t.Fatalf("refusal record = %+v (logged %v), want an ERROR carrying the line, its field count, the dir and the caller's context", record, logged)
 	}
 }
+
+func TestInitMakesTheSelectedDirectoryARepository(t *testing.T) {
+	// Arrange: `-C dir` selects the directory, so the repository is made
+	// exactly there.
+	git, _ := newTestClient(t)
+	fake := newFakeGit(t, ok(""))
+
+	// Act.
+	if err := git.Init(context.Background(), "/projects/fresh"); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+
+	// Assert.
+	fake.assertSubject(0, "init")
+	if got := fake.call(0).dashCDir(); got != "/projects/fresh" {
+		t.Fatalf("-C dir = %q, want /projects/fresh", got)
+	}
+}
+
+func TestInitFailureCarriesGitsEvidence(t *testing.T) {
+	// Arrange.
+	git, _ := newTestClient(t)
+	newFakeGit(t, fails(128, "fatal: cannot mkdir .git: Permission denied\n"))
+
+	// Act.
+	err := git.Init(context.Background(), "/projects/fresh")
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) {
+		t.Fatalf("Init error = %v (%T), want a *gitclient.Error", err, err)
+	}
+	if !strings.Contains(failure.Stderr, "Permission denied") {
+		t.Fatalf("Stderr = %q, want git's own words as evidence", failure.Stderr)
+	}
+}
+
+func TestCommitEmptyAllowsACommitWithNoChange(t *testing.T) {
+	// Arrange: a new repository's index holds nothing, so the commit must be
+	// allowed to be empty.
+	git, _ := newTestClient(t)
+	fake := newFakeGit(t, ok("aaaabbbbccccdddd", "rev-parse"), ok(""))
+
+	// Act.
+	sha, err := git.CommitEmpty(context.Background(), "/projects/fresh", "Initial commit")
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("CommitEmpty: %v", err)
+	}
+	fake.assertSubject(0, "commit", "--allow-empty", "-m", "Initial commit")
+	fake.assertSubject(1, "rev-parse", "HEAD")
+	if sha != "aaaabbbbccccdddd" {
+		t.Fatalf("CommitEmpty sha = %q, want the rev-parse answer", sha)
+	}
+}
+
+func TestCommitEmptyFailureCarriesGitsEvidence(t *testing.T) {
+	// Arrange: a git with no identity configured refuses the commit.
+	git, _ := newTestClient(t)
+	newFakeGit(t, fails(128, "Author identity unknown\n"))
+
+	// Act.
+	_, err := git.CommitEmpty(context.Background(), "/projects/fresh", "Initial commit")
+
+	// Assert.
+	var failure *Error
+	if !errors.As(err, &failure) {
+		t.Fatalf("CommitEmpty error = %v (%T), want a *gitclient.Error", err, err)
+	}
+	if !strings.Contains(failure.Stderr, "Author identity unknown") {
+		t.Fatalf("Stderr = %q, want git's own words as evidence", failure.Stderr)
+	}
+}

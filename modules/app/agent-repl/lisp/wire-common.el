@@ -386,6 +386,17 @@ message's own key check, which is the same breach seen from the key side."
               :value (funcall (nth 2 arm)
                               (agent-repl-wire--raw object (nth 0 arm)))))))))
 
+(defun agent-repl-wire--decode-oneof-message (message-name oneof value arms &optional unset-legal)
+  "Decode VALUE as MESSAGE-NAME, a message whose ONLY fields are ONEOF\='s ARMS.
+ARMS is the oneof\='s (WIRE-KEY ARM-KEYWORD DECODER) table, and it is also
+the message\='s whole key list, so the key check and the decode read ONE
+table and can never disagree: an arm the decode knows is never refused as
+an unknown field, and one it does not know always is.  UNSET-LEGAL is as
+`agent-repl-wire--decode-oneof\=' takes it.  Returns the oneof plist."
+  (let ((object (agent-repl-wire--object message-name value)))
+    (agent-repl-wire--check-keys message-name object (mapcar #'car arms))
+    (agent-repl-wire--decode-oneof message-name oneof object arms unset-legal)))
+
 ;;;; ---- Shared encode primitives ----
 
 (defun agent-repl-wire--encode-string (message-name field value)

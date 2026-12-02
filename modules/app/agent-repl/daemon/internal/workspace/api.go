@@ -365,6 +365,12 @@ type Verbs interface {
 	// which of them the registry already held, each an ANSWER rather than a
 	// refusal.
 	RegisterRepository(ctx context.Context, path string) (RegisteredRepository, error)
+	// CreateProject makes a NEW project from nothing: the directory NAME under
+	// the tree KIND names, `git init` with an empty first commit, and then the
+	// repository registered exactly as RegisterRepository registers one, its
+	// main worktree opened as a workspace. A refusal or failure after the
+	// directory was made removes it, so nothing is left half made.
+	CreateProject(ctx context.Context, name string, kind ProjectKind) (RegisteredRepository, error)
 	// PublishRegistry publishes the roster's durable half once, from what the
 	// registry holds right now. The boot spine calls it before anything is
 	// served: the roster is otherwise published only as a side effect of a
@@ -1026,6 +1032,12 @@ type Deps struct {
 	// HomeDir is the user's home directory, absolute: a feed link's leading
 	// `~` expands to it (resolveFeedLink).
 	HomeDir string
+	// MultiRepoRoot is the tree a WORK project is made under: the daemon's
+	// $MULTI_REPO_ROOT, the same value the account resolver routes a
+	// workspace to the work account by, so a project made under it runs under
+	// the work account. Empty when the daemon was launched without one, which
+	// CreateProject refuses for a work project (multi_repo_root_unset).
+	MultiRepoRoot string
 	// Policy probes a repository's policy directory. nil means the real
 	// filesystem (prompts.OnDisk).
 	Policy prompts.Files

@@ -2371,6 +2371,31 @@ carried, KEY's decoded value, and the push revision."
     ;; Assert.
     (should (equal (car breach) "RosterRow"))))
 
+;;;; ---- Oneof-only messages share one decoder ----
+
+(defun agent-repl-test-wire-roster--oneof-message-callers (decoders)
+  "Return the message names DECODERS hand `agent-repl-wire--decode-oneof-message'.
+Each decoder is run on a message carrying an unknown key, which the
+shared helper refuses, so no valid sample is needed."
+  (let ((seen nil)
+        (helper (symbol-function 'agent-repl-wire--decode-oneof-message)))
+    (cl-letf (((symbol-function 'agent-repl-wire--decode-oneof-message)
+               (lambda (name &rest args) (push name seen) (apply helper name args))))
+      (dolist (decoder decoders)
+        (agent-repl-test-wire-roster--breach decoder "{\"extra\":1}")))
+    (nreverse seen)))
+
+(ert-deftest agent-repl-test-wire-roster-every-oneof-only-message-decodes-through-the-shared-helper ()
+  "Each roster message whose only fields are a oneof\'s arms reads ONE table
+for its keys and its decode, through the shared helper."
+  (should (equal (agent-repl-test-wire-roster--oneof-message-callers
+                  '(agent-repl-wire-decode-roster-row-visibility
+                    agent-repl-wire-decode-roster-row-availability
+                    agent-repl-wire-decode-roster-thread-outline-breadcrumb
+                    agent-repl-wire-decode-roster-thread-outline-place))
+                 '("RosterRowVisibility" "RosterRowAvailability"
+                   "RosterThreadOutlineBreadcrumb" "RosterThreadOutlinePlace"))))
+
 (provide 'test-wire-roster)
 
 

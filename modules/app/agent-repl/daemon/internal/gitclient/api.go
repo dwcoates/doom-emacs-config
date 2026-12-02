@@ -108,6 +108,13 @@ type Git interface {
 	// It is how a RESOLVED conflict is completed: the resolution flow leaves
 	// the merge's index staged, and this is the one call that closes it.
 	Commit(ctx context.Context, dir, message string) (string, error)
+	// Init makes the EXISTING directory dir a new repository (`git init`),
+	// whose main worktree is dir itself. Its branch has no commit yet.
+	Init(ctx context.Context, dir string) error
+	// CommitEmpty records a commit with no change on dir's checked-out branch
+	// (`git commit --allow-empty`) and answers its full sha. It is a new
+	// repository's first commit, which gives its branch a head.
+	CommitEmpty(ctx context.Context, dir, message string) (string, error)
 	// ConflictedFiles lists the paths currently in conflict.
 	ConflictedFiles(ctx context.Context, dir string) ([]string, error)
 	// AbortMerge aborts an in-progress merge.

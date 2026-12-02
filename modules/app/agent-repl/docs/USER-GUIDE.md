@@ -885,7 +885,7 @@ No way of creating a workspace switches you to it.
 A project agent-repl knows always has a workspace for its main worktree.
 
 - Adding a project by any means registers its main worktree as a workspace.
-  - This covers `SPC TAB p` on any of the project's worktrees, `SPC j .`, and creating a workspace in it.
+  - This covers `SPC TAB p` on any of the project's worktrees, `SPC j .`, the sidebar's new-project "+", and creating a workspace in it.
   - Adding a linked worktree registers the main worktree as well, closed rather than opened.
     - It is in the switcher (`SPC p p`) as a closed workspace, and opening it is an ordinary open.
   - Adding the main worktree itself opens it, as before.
@@ -1030,6 +1030,20 @@ The top bar's phone chip, on the left after the account and just left of the wif
 
 ## Arranging the sidebar and the tab bar
 
+- **The "+" at the right of the "OPEN" heading makes a new project.**
+  - A box asks for the project's name, and whether it is personal or work.
+    - Personal is chosen when the box opens.
+    - The name is letters, digits, `.`, `_` and `-`, starting with a letter or a digit.
+  - Pressing Enter makes the project, with no agent and no model involved.
+    - A personal project is made at `~/workspace/<name>`, and a work project at `$MULTI_REPO_ROOT/<name>`.
+    - The directory gets `git init` and an empty first commit.
+    - The project is then added as `SPC j .` adds one, its main worktree opened as a workspace.
+    - Emacs lands on that workspace once it arrives.
+  - A work project runs under the work account, because every project under `$MULTI_REPO_ROOT` does.
+  - When the project cannot be made, the box stays open and says why.
+    - The name is not allowed, the directory already exists, `$MULTI_REPO_ROOT` is not set for a work project, or git failed.
+    - Nothing is left behind: a directory made before the failure is removed.
+  - Escape, or a click outside the box, closes it.
 - **The "+" in a repository's header adds a subsection to it.**
   - A box asks for the subsection's name, and the subsection appears at the bottom of the repository.
   - Clicking anywhere outside the box closes it, a click into Emacs included.

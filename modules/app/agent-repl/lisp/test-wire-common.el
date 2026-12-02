@@ -1257,6 +1257,42 @@ RECORDS names a variable the caller has bound."
                                 (car case))))))
                    (list (cdr case) 'extra "unknown field")))))
 
+;;;; ---- A message whose only fields are one oneof's arms ----
+
+(ert-deftest agent-repl-test-wire-common-oneof-message-decodes-the-set-arm ()
+  "The arms table is the key list, and the one set arm decodes."
+  (should (equal (agent-repl-test-wire-common--quiet
+                   (agent-repl-wire--decode-oneof-message
+                    "M" 'kind (agent-repl-test-wire-common--parse "{\"operator\":{\"note\":\"rollout\"}}")
+                    agent-repl-test-wire-common--oneof-arms))
+                 '(:arm :operator :value (:note "rollout")))))
+
+(ert-deftest agent-repl-test-wire-common-oneof-message-refuses-a-key-no-arm-names ()
+  "A key the arms table does not hold is refused as an unknown field."
+  (should (equal (agent-repl-test-wire-common--breach
+                  (lambda ()
+                    (agent-repl-wire--decode-oneof-message
+                     "M" 'kind (agent-repl-test-wire-common--parse "{\"other\":{}}")
+                     agent-repl-test-wire-common--oneof-arms)))
+                 '("M" other "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-common-oneof-message-unset-is-a-breach-by-default ()
+  "An empty message is an unset oneof, a breach unless unset is legal."
+  (should (equal (agent-repl-test-wire-common--breach
+                  (lambda ()
+                    (agent-repl-wire--decode-oneof-message
+                     "M" 'kind (agent-repl-test-wire-common--parse "{}")
+                     agent-repl-test-wire-common--oneof-arms)))
+                 '("M" kind "oneof is unset"))))
+
+(ert-deftest agent-repl-test-wire-common-oneof-message-unset-is-nil-where-legal ()
+  "Where unset is legal, an empty message decodes to nil."
+  (should (equal (agent-repl-test-wire-common--quiet
+                   (agent-repl-wire--decode-oneof-message
+                    "M" 'kind (agent-repl-test-wire-common--parse "{}")
+                    agent-repl-test-wire-common--oneof-arms t))
+                 nil)))
+
 (provide 'test-wire-common)
 
 ;;; test-wire-common.el ends here

@@ -961,7 +961,9 @@ body {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: transparent;
-  color: var(--info-ws);
+  /* EVERY SIDEBAR "+" IS GREY (owner request, 2026-12-02): the ink of an
+     unfolded repository's name, the same variable that rule reads. */
+  color: var(--repo-head-expanded);
   font: inherit;
   font-size: 0.95rem;
   line-height: 1;
@@ -1353,6 +1355,18 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
 #ws-sidebar .sb-subsection-name::placeholder { color: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
 #ws-sidebar .sb-subsection-name:focus { border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); }
 #ws-sidebar .sb-subsection-popup .sb-form-go { align-self: center; }
+/* A POPUP THAT ASKS A CHOICE (a new project's personal or work;
+   src/sidebar/name-popup.ts) draws its radio buttons on a row of their own
+   under the name and the button. */
+#ws-sidebar .sb-subsection-popup:has(.sb-popup-choice) { flex-wrap: wrap; }
+#ws-sidebar .sb-popup-choice {
+  flex: 1 0 100%;
+  display: flex;
+  gap: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--fg);
+}
+#ws-sidebar .sb-popup-choice label { display: flex; align-items: center; gap: 0.25rem; cursor: pointer; }
 #ws-sidebar .sb-arrange-status:empty { display: none; }
 
 /* Workspace rows. Children nest inside .kids, which draws the family guide

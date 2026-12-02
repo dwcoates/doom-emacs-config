@@ -109,6 +109,7 @@ import "agentrepl/v1/endpoint_requeue_merge.proto";
 import "agentrepl/v1/endpoint_discard_merge.proto";
 import "agentrepl/v1/endpoint_refresh_news_digest.proto";
 import "agentrepl/v1/endpoint_register_repository.proto";
+import "agentrepl/v1/endpoint_create_project.proto";
 import "agentrepl/v1/endpoint_register_workspace.proto";
 import "agentrepl/v1/endpoint_register_workspaces.proto";
 import "agentrepl/v1/endpoint_report_chat_sightings.proto";
@@ -364,6 +365,11 @@ service AgentRepl {
   // it and idempotent by the resolved dir. See
   // endpoint_register_repository.proto.
   rpc RegisterRepository(RegisterRepositoryRequest) returns (RegisterRepositoryResponse);
+
+  // A NEW project made from nothing: its directory, `git init` with an empty
+  // first commit, and its repository registered with its main worktree open.
+  // The sidebar's new-project form asks it. See endpoint_create_project.proto.
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
 
   // Open a registered-but-closed workspace.
   rpc OpenWorkspace(OpenWorkspaceRequest) returns (OpenWorkspaceResponse);

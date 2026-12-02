@@ -99,4 +99,71 @@ describe("openNamePopup", () => {
     await settled();
     expect(info).toHaveBeenCalledWith("naming a sidebar workspace", { operation: "sidebar.workspace.name", context: { length: 3, subject: "workspace" } });
   });
+
+  it("draws no choice when it asks the name alone", () => {
+    const { popup } = opened("workspace");
+    expect(popup.querySelector(".sb-popup-choice")).toBeNull();
+  });
+});
+
+describe("openNamePopup with a choice", () => {
+  /** Open a popup asking a choice of a, b with VALUE chosen, recording every send. */
+  function choosing(value = "a") {
+    const sc = sidebarContext();
+    contexts.push(sc);
+    const anchor = document.createElement("span");
+    document.body.appendChild(anchor);
+    const sent: Array<{ name: string; choice: string | undefined }> = [];
+    const popup = openNamePopup(sc, anchor, {
+      subject: "thing",
+      placeholder: "a name",
+      value: "",
+      submitLabel: "Make",
+      choice: { options: [{ value: "a", label: "A" }, { value: "b", label: "B" }], value },
+      send: (name, _control, choice) => {
+        sent.push({ name, choice });
+        return Promise.resolve(true);
+      },
+    });
+    const input = popup.querySelector("[data-thing-name]") as HTMLInputElement;
+    const option = (v: string) => popup.querySelector(`[data-thing-option='${v}']`) as HTMLInputElement;
+    return { popup, input, option, sent };
+  }
+
+  it("draws the choice's options on a row under the name and the button, the opening one checked", () => {
+    const { popup, option } = choosing("b");
+    expect([
+      [...popup.children].map((child) => child.className),
+      option("a").checked,
+      option("b").checked,
+      popup.querySelector("[data-thing-choice]")?.getAttribute("role"),
+    ]).toEqual([["sb-subsection-name", "sb-form-go", "sb-popup-choice"], false, true, "radiogroup"]);
+  });
+
+  it("sends the option chosen when it is sent", async () => {
+    const { input, option, sent } = choosing();
+    input.value = "named";
+    option("b").click();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settled();
+    expect(sent).toEqual([{ name: "named", choice: "b" }]);
+  });
+
+  it("sends on Enter pressed on an option", async () => {
+    const { input, option, sent } = choosing();
+    input.value = "named";
+    option("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settled();
+    expect(sent).toEqual([{ name: "named", choice: "a" }]);
+  });
+
+  it("closes on Escape pressed on an option", () => {
+    const { popup, option } = choosing();
+    option("a").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(popup.isConnected).toBe(false);
+  });
+
+  it("refuses to open on a value none of its options is", () => {
+    expect(() => choosing("c")).toThrow(/none of its options/);
+  });
 });

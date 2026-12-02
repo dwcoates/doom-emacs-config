@@ -40,6 +40,7 @@
 (declare-function agent-repl-wire--decode-uint64 "wire-common")
 (declare-function agent-repl-wire--decode-message "wire-common")
 (declare-function agent-repl-wire--decode-oneof "wire-common")
+(declare-function agent-repl-wire--decode-oneof-message "wire-common")
 (declare-function agent-repl-wire--decode-optional-message "wire-common")
 (declare-function agent-repl-wire--decode-optional-string "wire-common")
 (declare-function agent-repl-wire--decode-optional-int64 "wire-common")
@@ -368,13 +369,10 @@ workspace -- a perspective, a composer, a host stream and a page -- exactly
 while it is not `:not-visible' (`agent-repl-roster-row-visible-p').  Rows
 and threads carry the one message alike.  An unset arm is a contract
 breach, never a default."
-  (let ((object (agent-repl-wire--object "RosterRowVisibility" value)))
-    (agent-repl-wire--check-keys "RosterRowVisibility" object
-                                 (mapcar #'car agent-repl-wire--roster-row-visibility-arms))
-    (plist-get (agent-repl-wire--decode-oneof
-                "RosterRowVisibility" 'visibility object
-                agent-repl-wire--roster-row-visibility-arms)
-               :arm)))
+  (plist-get (agent-repl-wire--decode-oneof-message
+              "RosterRowVisibility" 'visibility value
+              agent-repl-wire--roster-row-visibility-arms)
+             :arm))
 
 (defun agent-repl-wire-decode-roster-row-open-owned-pull-request (value)
   "Decode VALUE as `RosterRowOpenOwnedPullRequest' and return t.
@@ -439,14 +437,11 @@ Each entry is (WIRE-KEY ARM-KEYWORD DECODER).")
 Whether the daemon has this workspace's session to offer: the roster opens
 a workspace's tab only once its row leaves `:pending'.  AN UNSET ONEOF IS
 INVALID and is rejected loudly, as for the status."
-  (let ((object (agent-repl-wire--object "RosterRowAvailability" value)))
-    (agent-repl-wire--check-keys "RosterRowAvailability" object
-                                 (mapcar #'car agent-repl-wire-roster-row-availability-arms))
-    (agent-repl-wire--decoded
-     "RosterRowAvailability"
-     (agent-repl-wire--decode-oneof
-      "RosterRowAvailability" 'availability object
-      agent-repl-wire-roster-row-availability-arms))))
+  (agent-repl-wire--decoded
+   "RosterRowAvailability"
+   (agent-repl-wire--decode-oneof-message
+    "RosterRowAvailability" 'availability value
+    agent-repl-wire-roster-row-availability-arms)))
 
 (defun agent-repl-wire-roster--decode-instant (message value)
   "Decode VALUE as MESSAGE, an instant message whose only field is `atMs'.
@@ -2558,12 +2553,8 @@ The result is `(:first C :omitted N :last C)'."
 
 (defun agent-repl-wire-decode-roster-thread-outline-breadcrumb (value)
   "Decode VALUE as `RosterThreadOutlineBreadcrumb', its extent oneof."
-  (let ((object (agent-repl-wire--object "RosterThreadOutlineBreadcrumb" value)))
-    (agent-repl-wire--check-keys
-     "RosterThreadOutlineBreadcrumb" object
-     (mapcar #'car agent-repl-wire-roster-thread-outline-breadcrumb-arms))
-    (agent-repl-wire--decode-oneof "RosterThreadOutlineBreadcrumb" 'extent object
-                                   agent-repl-wire-roster-thread-outline-breadcrumb-arms)))
+  (agent-repl-wire--decode-oneof-message "RosterThreadOutlineBreadcrumb" 'extent value
+                                         agent-repl-wire-roster-thread-outline-breadcrumb-arms))
 
 (defun agent-repl-wire-decode-roster-thread-outline-folded (value)
   "Decode VALUE as `RosterThreadOutlineFolded', the folded runs' count."
@@ -2579,12 +2570,9 @@ The result is `(:first C :omitted N :last C)'."
 
 (defun agent-repl-wire-decode-roster-thread-outline-place (value)
   "Decode VALUE as `RosterThreadOutlinePlace', its place arm's keyword."
-  (let ((object (agent-repl-wire--object "RosterThreadOutlinePlace" value)))
-    (agent-repl-wire--check-keys
-     "RosterThreadOutlinePlace" object (mapcar #'car agent-repl-wire-roster-thread-outline-place-arms))
-    (plist-get (agent-repl-wire--decode-oneof "RosterThreadOutlinePlace" 'place object
-                                              agent-repl-wire-roster-thread-outline-place-arms)
-               :arm)))
+  (plist-get (agent-repl-wire--decode-oneof-message "RosterThreadOutlinePlace" 'place value
+                                                    agent-repl-wire-roster-thread-outline-place-arms)
+             :arm))
 
 (defun agent-repl-wire-decode-roster-thread-outline-row (value)
   "Decode VALUE as `RosterThreadOutlineRow',

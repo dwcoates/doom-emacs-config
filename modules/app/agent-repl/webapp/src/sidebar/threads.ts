@@ -41,6 +41,7 @@ import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import type { RailContext, SidebarContext } from "./context.js";
 import { openScope, type DrawScope } from "./scope.js";
 import type { Dropdowns } from "./dropdowns.js";
+import { drawAddControl } from "./add-control.js";
 import { drawMenuControl } from "./row.js";
 import { buildSelectInEditorRequest, drawThreadMenu, type VerbTarget } from "./verbs.js";
 
@@ -171,25 +172,26 @@ export function drawThreadSection(section: RosterThreadSection, sc: SidebarConte
   box.className = "sb-threads";
   box.setAttribute("data-thread-section", "");
 
-  const button = createControl();
-  button.className = "sb-add";
-  button.setAttribute("data-new-thread", "");
-  button.textContent = "+";
-  button.title = requireMessage(section.newThread, "RosterThreadSection.new_thread").label;
   const note = document.createElement("div");
   note.className = "sb-new-thread-note";
   note.hidden = true;
-  button.addEventListener("click", () => {
-    log.info("asking the editor for a new thread", { operation: "sidebar.new-thread" });
-    note.hidden = true;
-    void sendGesture(ctx, "RequestNewThread", GESTURE_REFUSED, (client) => client.requestNewThread({}), RequestNewThreadResponseSchema).then(
-      (arm) => {
-        if (arm === "noEditor") {
-          note.textContent = "no Emacs is connected to type the question in";
-          note.hidden = false;
-        }
-      },
-    );
+  const button = drawAddControl({
+    attribute: ["data-new-thread", ""],
+    title: requireMessage(section.newThread, "RosterThreadSection.new_thread").label,
+    // The Open threads heading folds nothing, so the click is left to bubble.
+    ownsClick: false,
+    onClick: () => {
+      log.info("asking the editor for a new thread", { operation: "sidebar.new-thread" });
+      note.hidden = true;
+      void sendGesture(ctx, "RequestNewThread", GESTURE_REFUSED, (client) => client.requestNewThread({}), RequestNewThreadResponseSchema).then(
+        (arm) => {
+          if (arm === "noEditor") {
+            note.textContent = "no Emacs is connected to type the question in";
+            note.hidden = false;
+          }
+        },
+      );
+    },
   });
 
   const open = document.createElement("div");

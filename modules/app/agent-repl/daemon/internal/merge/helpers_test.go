@@ -2906,6 +2906,19 @@ func (g *fakeGit) ConflictedFiles(context.Context, string) ([]string, error) {
 	return files, nil
 }
 
+// Init and CommitEmpty make a new repository, which no merge ever does: the
+// merge fake answers them only so it satisfies gitclient.Git, recording the
+// call so a merge that reached either would show it.
+func (g *fakeGit) Init(context.Context, string) error {
+	g.record("init")
+	return nil
+}
+
+func (g *fakeGit) CommitEmpty(context.Context, string, string) (string, error) {
+	g.record("commit_empty")
+	return "", nil
+}
+
 func (g *fakeGit) Commit(_ context.Context, _, message string) (string, error) {
 	g.record("commit")
 	g.mu.Lock()

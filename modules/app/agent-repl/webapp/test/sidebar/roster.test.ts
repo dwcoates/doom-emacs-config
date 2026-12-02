@@ -22,6 +22,7 @@ import {
   type RosterOpenRow,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS } from "../../src/sidebar/fold-hides.js";
+import { ADD_CONTROL_CLASS } from "../../src/sidebar/add-control.js";
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import type { MergedPages } from "../../src/sidebar/context.js";
@@ -720,6 +721,12 @@ describe("backlogged workspaces", () => {
 });
 
 describe("the create controls", () => {
+  it("offers a new project at the right of the Open section's header", () => {
+    const drawn = drawWorkspaceRoster(roster({ repos: [repoSection({ id: "repo-1" })] }), sidebarContext());
+    const head = pane(drawn).querySelector(".open-section > .repo-head") as HTMLElement;
+    expect(head.lastElementChild?.hasAttribute("data-new-project")).toBe(true);
+  });
+
   it("offers a new subsection per repository section", () => {
     const drawn = drawWorkspaceRoster(
       roster({ repos: [repoSection({ id: "repo-1" })] }),
@@ -1892,9 +1899,9 @@ describe("the Merge Queue section's queues", () => {
   const withQueues = (queues: ReturnType<typeof queueGroup>[], groups: ReturnType<typeof mergedGroup>[] = []) =>
     roster({ mergeQueue: mergeQueueBand(queues), merged: mergedBand(groups, false) });
 
-  it("draws no merge-queue control on the OPEN header line", () => {
+  it("draws only the new-project plus beside the count on the OPEN header line, no merge-queue control", () => {
     const drawn = drawWorkspaceRoster(roster(), sidebarContext());
-    expect([...openHead(drawn).children].map((el) => el.className)).toEqual([SECTION_LABEL_CLASS, OPEN_COUNT_CLASS]);
+    expect([...openHead(drawn).children].map((el) => el.className)).toEqual([SECTION_LABEL_CLASS, OPEN_COUNT_CLASS, ADD_CONTROL_CLASS]);
   });
 
   it("draws a repository section's workspaces, never its queue", () => {

@@ -938,6 +938,21 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
                   (concat "{\"workspace\":" agent-repl-test-wire-host--ref-json ",\"row\":\"r\"}"))
                  '("DaemonWorkspaceSelectRequested" row "unknown field"))))
 
+;;;; ---- The made project push ----
+
+(ert-deftest agent-repl-test-wire-host-project-created-decodes-its-workspace ()
+  "The daemon stream's made project names its main worktree's workspace."
+  (should (equal (agent-repl-test-wire-host--decode
+                  #'agent-repl-wire-decode-watch-daemon-response
+                  (concat "{\"projectCreated\":{\"workspace\":" agent-repl-test-wire-host--ref-json "}}"))
+                 '(:arm :project-created :value (:workspace (:id "w1" :dir "/t/w1"))))))
+
+(ert-deftest agent-repl-test-wire-host-project-created-without-a-workspace-is-a-breach ()
+  "A made project naming no workspace lands nowhere: a contract breach."
+  (should (equal (agent-repl-test-wire-host--breach
+                  #'agent-repl-wire-decode-daemon-project-created "{}")
+                 '("DaemonProjectCreated" workspace "required message field is absent"))))
+
 ;;;; ---- The load button push ----
 
 (ert-deftest agent-repl-test-wire-host-load-page-requested-decodes-empty ()
@@ -984,7 +999,8 @@ A hand-rolled copy of either would drift from the shared shape and fail here."
   "Each workspace event decoder is the shared one under its message's name:
 a breach names the event's own message."
   (dolist (case '((agent-repl-wire-decode-daemon-workspace-notification-clicked . "DaemonWorkspaceNotificationClicked")
-                  (agent-repl-wire-decode-daemon-workspace-select-requested . "DaemonWorkspaceSelectRequested")))
+                  (agent-repl-wire-decode-daemon-workspace-select-requested . "DaemonWorkspaceSelectRequested")
+                  (agent-repl-wire-decode-daemon-project-created . "DaemonProjectCreated")))
     (should (equal (car (agent-repl-test-wire-host--breach (car case) "{\"extra\":1}"))
                    (cdr case)))))
 
@@ -1725,7 +1741,7 @@ OpenTabs streams."
                  (sort (list "shutdownAnnounced" "drainScheduled" "drainCancelled"
                              "mutationProgress" "reloadElisp" "elispCurrent" "ending" "faultsStanding"
                              "persistentWifi" "newsDigest" "reloadWebhost" "newThreadRequested"
-                             "notificationClicked" "selectRequested" "evaluate")
+                             "notificationClicked" "selectRequested" "evaluate" "projectCreated")
                        #'string<))))
 
 ;;;; ---- OpenTabs ----
@@ -2865,6 +2881,30 @@ replaces it."
                   #'agent-repl-wire-decode-report-composer-selection-response
                   "{\"error\":{}}")
                  '("ReportComposerSelectionError" cause "oneof is unset"))))
+
+;;;; ---- Oneof-only messages share one decoder ----
+
+(defun agent-repl-test-wire-host--oneof-message-callers (decoders)
+  "Return the message names DECODERS hand `agent-repl-wire--decode-oneof-message'.
+Each decoder is run on a message carrying an unknown key, which the
+shared helper refuses, so no valid sample is needed."
+  (let ((seen nil)
+        (helper (symbol-function 'agent-repl-wire--decode-oneof-message)))
+    (cl-letf (((symbol-function 'agent-repl-wire--decode-oneof-message)
+               (lambda (name &rest args) (push name seen) (apply helper name args))))
+      (dolist (decoder decoders)
+        (agent-repl-test-wire-host--breach decoder "{\"extra\":1}")))
+    (nreverse seen)))
+
+(ert-deftest agent-repl-test-wire-host-every-oneof-only-message-decodes-through-the-shared-helper ()
+  "Each host message whose only fields are a oneof\'s arms reads ONE table
+for its keys and its decode, through the shared helper."
+  (should (equal (agent-repl-test-wire-host--oneof-message-callers
+                  '(agent-repl-wire-decode-host-gate
+                    agent-repl-wire-decode-open-tabs-opened-refused
+                    agent-repl-wire-decode-open-tabs-response
+                    agent-repl-wire-decode-watch-daemon-response))
+                 '("HostGate" "OpenTabsOpenedRefused" "OpenTabsResponse" "WatchDaemonResponse"))))
 
 (provide 'test-wire-host)
 

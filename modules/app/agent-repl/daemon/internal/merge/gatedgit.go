@@ -370,6 +370,24 @@ func (g *gatedGit) MergeNoFF(ctx context.Context, targetDir, sourceBranch, messa
 	return g.inner.MergeNoFF(ctx, targetDir, sourceBranch, message)
 }
 
+func (g *gatedGit) Init(ctx context.Context, dir string) error {
+	ctx, err := g.enter(ctx, "Init")
+	if err != nil {
+		return err
+	}
+	defer g.leave()
+	return g.inner.Init(ctx, dir)
+}
+
+func (g *gatedGit) CommitEmpty(ctx context.Context, dir, message string) (string, error) {
+	ctx, err := g.enter(ctx, "CommitEmpty")
+	if err != nil {
+		return "", err
+	}
+	defer g.leave()
+	return g.inner.CommitEmpty(ctx, dir, message)
+}
+
 func (g *gatedGit) Commit(ctx context.Context, dir, message string) (string, error) {
 	ctx, err := g.enter(ctx, "Commit")
 	if err != nil {

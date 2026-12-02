@@ -1,7 +1,9 @@
 // The sidebar's ONE name popup: a text box and a button under the control
 // that opened it, which asks for a name and sends it. A subsection's create
-// and rename, and a workspace's rename, all open it, so every name the
-// sidebar asks for is asked the same way.
+// and rename, a workspace's rename and a new project all open it, so every
+// name the sidebar asks for is asked the same way. A popup may also ask one
+// choice beside the name (a new project's personal or work), drawn as radio
+// buttons on a row of their own under the text box and the button.
 
 import { createControl } from "../control.js";
 import { windowOf } from "../dom.js";
@@ -12,6 +14,22 @@ const log = createLogger("webapp.sidebar.name-popup");
 
 /** The class of the popup that asks for a name. */
 export const NAME_POPUP_CLASS = "sb-subsection-popup";
+
+/** One option of a popup's choice. */
+export interface NamePopupOption {
+  /** What the send is handed when this option is chosen. */
+  value: string;
+  /** What the option is labelled. */
+  label: string;
+}
+
+/** A choice a name popup asks beside the name. */
+export interface NamePopupChoice {
+  /** The options, drawn in order. */
+  options: readonly NamePopupOption[];
+  /** The value of the option chosen when the popup opens. */
+  value: string;
+}
 
 /** What a name popup asks for and how it sends it. */
 export interface NamePopupSpec {
@@ -25,17 +43,21 @@ export interface NamePopupSpec {
   placeholder: string;
   value: string;
   submitLabel: string;
+  /** A choice asked beside the name; a popup without one asks the name alone. */
+  choice?: NamePopupChoice;
   /**
-   * Send NAME, with CONTROL the element a refusal is drawn beside. Answers
-   * whether the daemon took it; a refusal keeps the popup open.
+   * Send NAME, with CONTROL the element a refusal is drawn beside, and CHOICE
+   * the chosen option's value when the popup asks a choice. Answers whether
+   * the daemon took it; a refusal keeps the popup open.
    */
-  send: (name: string, control: HTMLElement) => Promise<boolean>;
+  send: (name: string, control: HTMLElement, choice?: string) => Promise<boolean>;
 }
 
 /**
  * Open the name popup under ANCHOR, replacing any open one.
  *
- * Enter or the button sends; Escape or a press anywhere outside it closes it.
+ * Enter in the text box or on a choice's option, or the button, sends;
+ * Escape there, or a press anywhere outside it, closes it.
  * It is one of the rail's dropdowns (`dropdowns.ts`), so opening another
  * dropdown closes it, and so does the rail losing the user (`transients.ts`:
  * the page losing focus, as a click into Emacs outside the page does, which
@@ -61,7 +83,9 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
   submit.className = "sb-form-go";
   submit.setAttribute(`data-${subject}-submit`, "");
   submit.textContent = spec.submitLabel;
+  const choice = spec.choice === undefined ? null : drawChoice(subject, spec.choice);
   popup.append(input, submit);
+  if (choice !== null) popup.appendChild(choice.element);
 
   const win = windowOf(anchor);
   const outside = (event: PointerEvent): void => {
@@ -77,7 +101,7 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
     const name = input.value.trim();
     if (name === "") return;
     log.info("naming a sidebar {subject}", { operation: `sidebar.${subject}.name`, context: { length: name.length } }, { subject });
-    void spec.send(name, submit).then((ok) => {
+    void spec.send(name, submit, choice?.chosen()).then((ok) => {
       if (ok) close("the name was sent");
     });
   };
@@ -85,10 +109,17 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
     event.preventDefault();
     send();
   });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") send();
+  // THE CHOICE TAKES THE TEXT BOX'S KEYS, so Enter sends from a focused
+  // option as it does from the name, and Escape closes from either.
+  const keys = (event: KeyboardEvent): void => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      send();
+    }
     if (event.key === "Escape") close("Escape");
-  });
+  };
+  input.addEventListener("keydown", keys);
+  choice?.element.addEventListener("keydown", keys);
   win.document.addEventListener("pointerdown", outside, true);
   // Registered before it is drawn, so the popup it replaces is closed (and
   // stops listening) first.
@@ -100,4 +131,39 @@ export function openNamePopup(sc: SidebarContext, anchor: HTMLElement, spec: Nam
   sc.arrange.layer.appendChild(popup);
   input.focus();
   return popup;
+}
+
+/** The class of a popup's choice. */
+export const NAME_POPUP_CHOICE_CLASS = "sb-popup-choice";
+
+/**
+ * A popup's CHOICE as radio buttons, one per option, the opening value
+ * checked: the element, and the value chosen now.
+ */
+function drawChoice(subject: string, choice: NamePopupChoice): { element: HTMLElement; chosen: () => string } {
+  if (!choice.options.some((option) => option.value === choice.value)) {
+    throw new Error(`invariant: the ${subject} popup opens on ${choice.value}, which none of its options is`);
+  }
+  const element = document.createElement("div");
+  element.className = NAME_POPUP_CHOICE_CLASS;
+  element.setAttribute("role", "radiogroup");
+  element.setAttribute(`data-${subject}-choice`, "");
+  const radios = choice.options.map((option) => {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = `sb-${subject}-choice`;
+    radio.value = option.value;
+    radio.checked = option.value === choice.value;
+    radio.setAttribute(`data-${subject}-option`, option.value);
+    label.append(radio, option.label);
+    element.appendChild(label);
+    return radio;
+  });
+  const chosen = (): string => {
+    const checked = radios.find((radio) => radio.checked);
+    if (checked === undefined) throw new Error(`invariant: the ${subject} popup's choice has no option checked`);
+    return checked.value;
+  };
+  return { element, chosen };
 }

@@ -80,6 +80,7 @@
 (declare-function agent-repl-host-notification-clicked "host" (ref))
 (declare-function agent-repl-host-select-requested "host" (ref))
 (declare-function agent-repl-host-evaluate "host" (conn request))
+(declare-function agent-repl-verbs-project-created "verbs" (ref))
 (declare-function agent-repl-persistent-wifi-handle "persistent-wifi" (state))
 
 (declare-function agent-repl-connect-read-daemon-addr "connect" ())
@@ -965,6 +966,9 @@ non-nil says the daemon announced the ending first; the hooks read it as
       (:notification-clicked (agent-repl-host-notification-clicked (plist-get value :workspace)))
       (:select-requested (agent-repl-host-select-requested (plist-get value :workspace)))
       (:evaluate (agent-repl-host-evaluate conn value))
+      ;; The sidebar's new-project form made a project: stand on its main
+      ;; worktree's workspace once its tab arrives (verbs.el).
+      (:project-created (agent-repl-verbs-project-created (plist-get value :workspace)))
       ;; The daemon is standing down on purpose and this was the stream's
       ;; last frame; `agent-repl-link--handle-close' reads the mark.
       (:ending

@@ -5515,6 +5515,34 @@ describe("the rail's marks", () => {
 });
 
 /**
+ * EVERY SIDEBAR "+" IS GREY (owner request, 2026-12-02): the ink an unfolded
+ * repository's name wears, read from the same variable, never a copied value.
+ */
+describe("the sidebar's add controls", () => {
+  it("wear the unfolded repository name's ink", () => {
+    // Arrange
+    const repositoryName = /color:\s*(var\(--[a-z-]+\))/.exec(declarationsOf("#ws-sidebar .repo.repo-section > .repo-head") ?? "")?.[1];
+
+    // Act
+    const plus = /color:\s*([^;]+);/.exec(declarationsOf("#ws-sidebar .sb-add") ?? "")?.[1]?.trim();
+
+    // Assert
+    expect([repositoryName, plus]).toEqual(["var(--repo-head-expanded)", "var(--repo-head-expanded)"]);
+  });
+
+  it("are given their ink by the one shared rule only", () => {
+    // Arrange / Act: no other rule naming a "+" sets its own color.
+    const others = [...stylesheet.matchAll(/([^{}]*\.sb-add[^{}]*)\{([^}]*)\}/g)]
+      .filter(([, selector]) => selector.trim() !== "#ws-sidebar .sb-add")
+      .filter(([, , body]) => /(^|[;\s])color:/.test(body))
+      .map(([, selector]) => selector.trim());
+
+    // Assert
+    expect(others).toEqual([]);
+  });
+});
+
+/**
  * A REPOSITORY'S "+" SITS AT THE RIGHT EDGE (owner request, 2026-10-13), over
  * the when-column of the rows beneath it.
  */
