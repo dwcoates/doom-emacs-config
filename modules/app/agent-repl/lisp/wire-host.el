@@ -478,14 +478,11 @@ that tells a new edit from the one the composer already took."
 The arm is the gate's kind.  SET-BUT-UNASSIGNED is legal: it is a gate this
 build does not name, decoded as `(:arm nil :value nil)' so the gate's
 presence still stands."
-  (let ((object (agent-repl-wire--object "HostGate" value)))
-    (agent-repl-wire--check-keys "HostGate" object
-                                 (mapcar #'car agent-repl-wire-host-gate-arms))
-    (agent-repl-wire--decoded
-     "HostGate"
-     (or (agent-repl-wire--decode-oneof "HostGate" 'kind object
-                                        agent-repl-wire-host-gate-arms t)
-         (list :arm nil :value nil)))))
+  (agent-repl-wire--decoded
+   "HostGate"
+   (or (agent-repl-wire--decode-oneof-message "HostGate" 'kind value
+                                              agent-repl-wire-host-gate-arms t)
+       (list :arm nil :value nil))))
 
 ;;;; ---- The standing ask ----
 
@@ -2588,12 +2585,9 @@ Returns `(:reason S :listing ONEOF :roster-revision N)', LISTING as in
 
 (defun agent-repl-wire-decode-open-tabs-opened-refused (value)
   "Decode VALUE as `OpenTabsOpenedRefused', a plist `(:cause ONEOF)'."
-  (let ((object (agent-repl-wire--object "OpenTabsOpenedRefused" value)))
-    (agent-repl-wire--check-keys
-     "OpenTabsOpenedRefused" object (mapcar #'car agent-repl-wire-open-tabs-refused-arms))
-    (list :cause (agent-repl-wire--decode-oneof
-                  "OpenTabsOpenedRefused" 'cause object
-                  agent-repl-wire-open-tabs-refused-arms))))
+  (list :cause (agent-repl-wire--decode-oneof-message
+                "OpenTabsOpenedRefused" 'cause value
+                agent-repl-wire-open-tabs-refused-arms)))
 
 (defconst agent-repl-wire-open-tabs-opened-arms
   '((ready :ready agent-repl-wire-decode-open-tabs-opened-ready)
@@ -2644,41 +2638,37 @@ Returns `(:reason S :listing ONEOF :roster-revision N)', LISTING as in
 (defun agent-repl-wire-decode-open-tabs-response (value)
   "Decode VALUE as `OpenTabsResponse', the frame oneof plist.
 THE ARM IS THE FRAME; an unset one is a contract breach."
-  (let ((object (agent-repl-wire--object "OpenTabsResponse" value)))
-    (agent-repl-wire--check-keys
-     "OpenTabsResponse" object (mapcar #'car agent-repl-wire-open-tabs-frame-arms))
-    (agent-repl-wire--decoded
-     "OpenTabsResponse"
-     (agent-repl-wire--decode-oneof
-      "OpenTabsResponse" 'frame object agent-repl-wire-open-tabs-frame-arms))))
+  (agent-repl-wire--decoded
+   "OpenTabsResponse"
+   (agent-repl-wire--decode-oneof-message
+    "OpenTabsResponse" 'frame value agent-repl-wire-open-tabs-frame-arms)))
 
-(defun agent-repl-wire-decode-watch-daemon-response-push (value)
-  "Decode `WatchDaemonResponse''s `push' oneof from the object VALUE."
-  (agent-repl-wire--decode-oneof
-   "WatchDaemonResponse" 'push value
-   '((shutdownAnnounced :shutdown-announced
-                        agent-repl-wire-decode-daemon-shutdown-announced)
-     (drainScheduled :drain-scheduled agent-repl-wire-decode-daemon-drain-scheduled)
-     (drainCancelled :drain-cancelled agent-repl-wire-decode-daemon-drain-cancelled)
-     (mutationProgress :mutation-progress
-                       agent-repl-wire-decode-workspace-mutation-progress)
-     (reloadElisp :reload-elisp agent-repl-wire-decode-watch-daemon-response-reload-elisp)
-     (elispCurrent :elisp-current agent-repl-wire-decode-daemon-elisp-current)
-     (ending :ending agent-repl-wire-decode-watch-daemon-response-ending)
-     (faultsStanding :faults-standing
-                     agent-repl-wire-decode-watch-daemon-response-faults-standing)
-     (persistentWifi :persistent-wifi
-                     agent-repl-wire-decode-watch-daemon-response-persistent-wifi)
-     (reloadWebhost :reload-webhost agent-repl-wire-decode-daemon-reload-webhost)
-     (newThreadRequested :new-thread-requested
-                         agent-repl-wire-decode-daemon-new-thread-requested)
-     (notificationClicked :notification-clicked
-                          agent-repl-wire-decode-daemon-workspace-notification-clicked)
-     (selectRequested :select-requested
-                      agent-repl-wire-decode-daemon-workspace-select-requested)
-     (evaluate :evaluate agent-repl-wire-decode-daemon-evaluate)
-     (projectCreated :project-created
-                     agent-repl-wire-decode-daemon-project-created))))
+(defconst agent-repl-wire-watch-daemon-push-arms
+  '((shutdownAnnounced :shutdown-announced
+                       agent-repl-wire-decode-daemon-shutdown-announced)
+    (drainScheduled :drain-scheduled agent-repl-wire-decode-daemon-drain-scheduled)
+    (drainCancelled :drain-cancelled agent-repl-wire-decode-daemon-drain-cancelled)
+    (mutationProgress :mutation-progress
+                      agent-repl-wire-decode-workspace-mutation-progress)
+    (reloadElisp :reload-elisp agent-repl-wire-decode-watch-daemon-response-reload-elisp)
+    (elispCurrent :elisp-current agent-repl-wire-decode-daemon-elisp-current)
+    (ending :ending agent-repl-wire-decode-watch-daemon-response-ending)
+    (faultsStanding :faults-standing
+                    agent-repl-wire-decode-watch-daemon-response-faults-standing)
+    (persistentWifi :persistent-wifi
+                    agent-repl-wire-decode-watch-daemon-response-persistent-wifi)
+    (reloadWebhost :reload-webhost agent-repl-wire-decode-daemon-reload-webhost)
+    (newThreadRequested :new-thread-requested
+                        agent-repl-wire-decode-daemon-new-thread-requested)
+    (notificationClicked :notification-clicked
+                         agent-repl-wire-decode-daemon-workspace-notification-clicked)
+    (selectRequested :select-requested
+                     agent-repl-wire-decode-daemon-workspace-select-requested)
+    (evaluate :evaluate agent-repl-wire-decode-daemon-evaluate)
+    (projectCreated :project-created
+                    agent-repl-wire-decode-daemon-project-created))
+  "`WatchDaemonResponse.push''s arms: (WIRE-KEY ARM-KEYWORD DECODER).
+They are the message's only fields, so the same table is its key list.")
 
 (defun agent-repl-wire-decode-watch-daemon-response-persistent-wifi (value)
   "Decode `WatchDaemonResponse''s `persistent_wifi' push arm VALUE.
@@ -2696,15 +2686,10 @@ UpdatePersistentWifiMode's success)."
 
 (defun agent-repl-wire-decode-watch-daemon-response (value)
   "Decode VALUE as `WatchDaemonResponse', the push oneof plist."
-  (let ((object (agent-repl-wire--object "WatchDaemonResponse" value)))
-    (agent-repl-wire--check-keys
-     "WatchDaemonResponse" object
-     '(shutdownAnnounced drainScheduled drainCancelled mutationProgress reloadElisp
-       elispCurrent ending faultsStanding persistentWifi reloadWebhost newThreadRequested
-       notificationClicked selectRequested evaluate projectCreated))
-    (agent-repl-wire--decoded
-     "WatchDaemonResponse"
-     (agent-repl-wire-decode-watch-daemon-response-push object))))
+  (agent-repl-wire--decoded
+   "WatchDaemonResponse"
+   (agent-repl-wire--decode-oneof-message
+    "WatchDaemonResponse" 'push value agent-repl-wire-watch-daemon-push-arms)))
 
 ;;;; ---- ListSlashCommands ----
 

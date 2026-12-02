@@ -2882,6 +2882,30 @@ replaces it."
                   "{\"error\":{}}")
                  '("ReportComposerSelectionError" cause "oneof is unset"))))
 
+;;;; ---- Oneof-only messages share one decoder ----
+
+(defun agent-repl-test-wire-host--oneof-message-callers (decoders)
+  "Return the message names DECODERS hand `agent-repl-wire--decode-oneof-message'.
+Each decoder is run on a message carrying an unknown key, which the
+shared helper refuses, so no valid sample is needed."
+  (let ((seen nil)
+        (helper (symbol-function 'agent-repl-wire--decode-oneof-message)))
+    (cl-letf (((symbol-function 'agent-repl-wire--decode-oneof-message)
+               (lambda (name &rest args) (push name seen) (apply helper name args))))
+      (dolist (decoder decoders)
+        (agent-repl-test-wire-host--breach decoder "{\"extra\":1}")))
+    (nreverse seen)))
+
+(ert-deftest agent-repl-test-wire-host-every-oneof-only-message-decodes-through-the-shared-helper ()
+  "Each host message whose only fields are a oneof\'s arms reads ONE table
+for its keys and its decode, through the shared helper."
+  (should (equal (agent-repl-test-wire-host--oneof-message-callers
+                  '(agent-repl-wire-decode-host-gate
+                    agent-repl-wire-decode-open-tabs-opened-refused
+                    agent-repl-wire-decode-open-tabs-response
+                    agent-repl-wire-decode-watch-daemon-response))
+                 '("HostGate" "OpenTabsOpenedRefused" "OpenTabsResponse" "WatchDaemonResponse"))))
+
 (provide 'test-wire-host)
 
 ;;; test-wire-host.el ends here
