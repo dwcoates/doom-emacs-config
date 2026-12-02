@@ -885,6 +885,32 @@ func (c *client) Commit(ctx context.Context, dir, message string) (string, error
 	return sha, nil
 }
 
+// Init makes the existing directory dir a new repository. `-C dir` selects
+// the directory as every call does, so the repository is made exactly there.
+func (c *client) Init(ctx context.Context, dir string) error {
+	const operation = "daemon.gitclient.init"
+
+	if _, err := c.run(ctx, operation, dir, "init"); err != nil {
+		return err
+	}
+	c.log.Global().Debug(operation, "the directory was made a new repository", dlog.Context{"dir": dir})
+	return nil
+}
+
+// CommitEmpty records a commit with no change on dir's checked-out branch:
+// `--allow-empty` because a new repository's index holds nothing, and the
+// commit exists only to give its branch a head.
+func (c *client) CommitEmpty(ctx context.Context, dir, message string) (string, error) {
+	const operation = "daemon.gitclient.commit_empty"
+
+	sha, err := c.recordCommit(ctx, operation, dir, "commit", "--allow-empty", "-m", message)
+	if err != nil {
+		return "", err
+	}
+	c.log.Global().Debug(operation, "an empty commit was recorded", dlog.Context{"dir": dir, "sha": sha})
+	return sha, nil
+}
+
 // recordCommit runs one `git commit` (COMMIT is its whole argument vector)
 // and answers the new HEAD's full sha. The sha is read back with a separate
 // `rev-parse HEAD` rather than parsed out of commit's own chatter, whose shape

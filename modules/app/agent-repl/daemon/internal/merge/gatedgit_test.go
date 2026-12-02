@@ -245,3 +245,20 @@ func TestARefusedCommandLeavesNoCommandInFlight(t *testing.T) {
 		t.Fatalf("a refused command is named in flight (%q), want none", running.name)
 	}
 }
+
+func TestAStoppedGateStartsNoRepositoryCreation(t *testing.T) {
+	// Arrange: Init and CommitEmpty enter the gate like every other command.
+	inner := newFakeGit(counter())
+	gate := newGatedGit(inner, time.Now)
+	gate.stop()
+
+	// Act.
+	initErr := gate.Init(context.Background(), "/repo")
+	_, commitErr := gate.CommitEmpty(context.Background(), "/repo", "first")
+
+	// Assert.
+	if !errors.Is(initErr, errMergeStopping) || !errors.Is(commitErr, errMergeStopping) ||
+		slices.Contains(inner.calls, "init") || slices.Contains(inner.calls, "commit_empty") {
+		t.Fatalf("Init = %v, CommitEmpty = %v with calls %v, want errMergeStopping and no git", initErr, commitErr, inner.calls)
+	}
+}
