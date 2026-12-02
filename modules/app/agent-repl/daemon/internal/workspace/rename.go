@@ -35,7 +35,8 @@ const (
 	// holds already has, carrying the `branch`.
 	ArmBranchExists = "branch_exists"
 	// ArmDirectoryExists refuses a rename whose worktree directory already
-	// exists, carrying the `dir`.
+	// exists, or a CreateProject whose directory already has something
+	// standing at it, carrying the `dir`.
 	ArmDirectoryExists = "directory_exists"
 	// ArmMoving refuses a rename while the workspace's previous rename moves
 	// its branch and directory.

@@ -2089,6 +2089,19 @@ type fakeGit struct {
 	// name answers mainWorktree.
 	mainOf       map[string]string
 	commonDirErr error
+	// inits and emptyCommits record every Init and CommitEmpty, by directory
+	// (and, for a commit, its message). Init makes the directory a fake
+	// repository: it gains a `.git` so registration finds a worktree, and it
+	// becomes the main worktree every probe answers. initErr and
+	// commitEmptyErr fail the step instead.
+	inits          []string
+	emptyCommits   []string
+	initErr        error
+	commitEmptyErr error
+	// onInit runs after a successful Init, for a test that must change the
+	// disk under the verb at that point.
+	onInit func(dir string)
+
 	// outsideEveryRepository makes the RepositoryOf probe answer "not in a
 	// repository", which is an ordinary answer and never an error.
 	outsideEveryRepository bool
@@ -2320,6 +2333,33 @@ func (g *fakeGit) belongsTo(t testing.TB, dir, main string) {
 	if err := g.recordCut(main, dir); err != nil {
 		t.Fatalf("record %q as a worktree of %q: %v", dir, main, err)
 	}
+}
+
+func (g *fakeGit) Init(_ context.Context, dir string) error {
+	g.inits = append(g.inits, dir)
+	if g.initErr != nil {
+		return g.initErr
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+		return err
+	}
+	normalized, err := normalizeDir(dir)
+	if err != nil {
+		return err
+	}
+	g.mainWorktree = normalized
+	if g.onInit != nil {
+		g.onInit(dir)
+	}
+	return nil
+}
+
+func (g *fakeGit) CommitEmpty(_ context.Context, dir, message string) (string, error) {
+	g.emptyCommits = append(g.emptyCommits, dir+": "+message)
+	if g.commitEmptyErr != nil {
+		return "", g.commitEmptyErr
+	}
+	return "0123456789abcdef0123456789abcdef01234567", nil
 }
 
 // RepositoryOf is the PROBE half: `outsideEveryRepository` is the ordinary
@@ -4300,11 +4340,14 @@ type fixture struct {
 	// life is the daemon's lifetime, ended at the test's cleanup.
 	life context.Context
 	// home is the home directory a feed link's leading `~` expands to.
-	home    string
-	verbs   Verbs
-	db      *fakeDB
-	git     *fakeGit
-	account *fakeAccounts
+	home string
+	// multiRepoRoot is the daemon's $MULTI_REPO_ROOT, the tree a work project
+	// is made under.
+	multiRepoRoot string
+	verbs         Verbs
+	db            *fakeDB
+	git           *fakeGit
+	account       *fakeAccounts
 	// pullOwners is the GitHub owner of each account root; empty, so no
 	// workspace's references link anywhere until a test names an owner.
 	pullOwners pullrefs.Owners
@@ -4409,7 +4452,9 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{
 		creates: creategate.New(),
 		home:    t.TempDir(),
-		db:      newFakeDB(),
+		// THE WORK TREE IS A REAL DIRECTORY, so a work project is made in it.
+		multiRepoRoot: t.TempDir(),
+		db:            newFakeDB(),
 		// The main worktree is a REAL worktree directory: every registration
 		// of a linked worktree registers it first.
 		git:            &fakeGit{defaultBranch: "master", currentBranch: "feature", commonDir: "/repo", mainWorktree: worktreeDir(t), defaultOrigin: "git@github.com:ChessCom/fixture-repo.git"},
@@ -4486,7 +4531,7 @@ func newFixture(t *testing.T) *fixture {
 		Sidebar: f.sidebar, Host: f.host, Banners: f.banners, Sessions: f.fleet, Threads: f.threads, ColdGateAnswers: &f.gateAnswers,
 		Headless:   f.headless,
 		Health:     f.health,
-		PromptsDir: "/prompts", CheckoutRoot: fixtureCheckoutRoot, HomeDir: f.home, Log: f.log,
+		PromptsDir: "/prompts", CheckoutRoot: fixtureCheckoutRoot, HomeDir: f.home, MultiRepoRoot: f.multiRepoRoot, Log: f.log,
 		// The policy probe answers from the SAME brief table the loader
 		// answers from, so a fixture that registers a brief has it in the
 		// repository's policy and one that does not has neither.

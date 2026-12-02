@@ -97,6 +97,9 @@ const (
 	// all -- it is not there, or it cannot be stat'ed -- so there is nothing to
 	// ask git about.
 	ArmUnreadablePath = "unreadable_path"
+	// ArmMultiRepoRootUnset is a CreateProject of a WORK project on a daemon
+	// launched without $MULTI_REPO_ROOT.
+	ArmMultiRepoRootUnset = "multi_repo_root_unset"
 	// ArmUngatedWithoutConsent is a model/mode combination that disables the
 	// permission gate with no consent recorded.
 	ArmUngatedWithoutConsent = "ungated_without_consent"
@@ -322,7 +325,9 @@ const (
 	// carries the launcher's own account of the failure as `detail`.
 	ArmLaunchFailed = "launch_failed"
 	// ArmGitFailed is a NukeWorkspace whose destruction of the worktree and
-	// branch failed in git. It carries git's OWN account as `detail`.
+	// branch failed in git, or a CreateProject whose `git init` or empty first
+	// commit failed (its directory removed). It carries git's OWN account as
+	// `detail`.
 	ArmGitFailed = "git_failed"
 	// ArmThreadDeleteFailed is a NukeWorkspace of a zettel chat thread whose
 	// graph or directory could not be deleted. It carries the failure's own
