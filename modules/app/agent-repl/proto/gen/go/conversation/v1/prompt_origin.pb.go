@@ -330,6 +330,14 @@ const (
 	// with the red border of a configuration notice
 	// (frontend.v1.FeedUserPrompt.configuration_notice).
 	PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE PromptOrigin = 57
+	// The daemon's `continue` to a workspace whose model change was FORCED
+	// through the held tray ("Send now", or the keys that mean it): the
+	// forced change interrupts the running turn, applies the model, and this
+	// prompt has the agent carry on with the work the interrupt cut. It is the
+	// daemon's own instruction and no one's words, so the feed draws no prompt
+	// bubble for it (feed.PromptRowHidden). Delivered as a turn that starts no
+	// agent work of its own accounting (promptorigin.StartsAgentTurn).
+	PromptOrigin_PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE PromptOrigin = 58
 )
 
 // Enum value maps for PromptOrigin.
@@ -391,6 +399,7 @@ var (
 		55: "PROMPT_ORIGIN_PRODUCTION_MEDIATION",
 		56: "PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION",
 		57: "PROMPT_ORIGIN_CONFIGURATION_NOTICE",
+		58: "PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE",
 	}
 	PromptOrigin_value = map[string]int32{
 		"PROMPT_ORIGIN_UNSPECIFIED":                 0,
@@ -449,6 +458,7 @@ var (
 		"PROMPT_ORIGIN_PRODUCTION_MEDIATION":        55,
 		"PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION":    56,
 		"PROMPT_ORIGIN_CONFIGURATION_NOTICE":        57,
+		"PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE":       58,
 	}
 )
 
@@ -483,7 +493,7 @@ var File_conversation_v1_prompt_origin_proto protoreflect.FileDescriptor
 
 const file_conversation_v1_prompt_origin_proto_rawDesc = "" +
 	"\n" +
-	"#conversation/v1/prompt_origin.proto\x12\x0fconversation.v1\x1a\"conversation/v1/vendor_spend.proto*\xd7\x13\n" +
+	"#conversation/v1/prompt_origin.proto\x12\x0fconversation.v1\x1a\"conversation/v1/vendor_spend.proto*\x86\x14\n" +
 	"\fPromptOrigin\x12\x1d\n" +
 	"\x19PROMPT_ORIGIN_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x17PROMPT_ORIGIN_USER_SENT\x10\x01\x1a\x04\x98\xa6\x1d\x02\x12*\n" +
@@ -541,7 +551,8 @@ const file_conversation_v1_prompt_origin_proto_rawDesc = "" +
 	"!PROMPT_ORIGIN_SLACK_THREAD_NOTICE\x106\x1a\x04\x98\xa6\x1d\x06\x12,\n" +
 	"\"PROMPT_ORIGIN_PRODUCTION_MEDIATION\x107\x1a\x04\x98\xa6\x1d\x06\x120\n" +
 	"&PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION\x108\x1a\x04\x98\xa6\x1d\b\x12,\n" +
-	"\"PROMPT_ORIGIN_CONFIGURATION_NOTICE\x109\x1a\x04\x98\xa6\x1d\x06\"\x04\b!\x10!*\x18PROMPT_ORIGIN_MERGE_PICKB0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
+	"\"PROMPT_ORIGIN_CONFIGURATION_NOTICE\x109\x1a\x04\x98\xa6\x1d\x06\x12-\n" +
+	"#PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE\x10:\x1a\x04\x98\xa6\x1d\x06\"\x04\b!\x10!*\x18PROMPT_ORIGIN_MERGE_PICKB0Z.agentrepl/proto/conversation/v1;conversationv1b\x06proto3"
 
 var (
 	file_conversation_v1_prompt_origin_proto_rawDescOnce sync.Once

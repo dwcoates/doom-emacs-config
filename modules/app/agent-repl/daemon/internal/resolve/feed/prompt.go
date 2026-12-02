@@ -532,13 +532,15 @@ func AuthorLabel(origin conversationv1.PromptOrigin) string {
 }
 
 // PromptRowHidden reports whether a prompt of origin draws no user-prompt row
-// in the feed: the daemon's resumption after restart, which is an instruction
-// the daemon gives, not words anyone said. A daemon NOTICE is drawn
+// in the feed: the daemon's resumption after restart and its `continue` after a
+// forced model change, which are instructions the daemon gives, not words
+// anyone said. A daemon NOTICE is drawn
 // (promptorigin.DaemonNotice), headed by the subsystem that sent it
 // (DaemonSubsystem). The queue's mirror of an accepted prompt reads the SAME
 // answer, so the mirror and the replayed draw agree.
 func PromptRowHidden(origin conversationv1.PromptOrigin) bool {
-	return origin == conversationv1.PromptOrigin_PROMPT_ORIGIN_RESUME_AFTER_RESTART
+	return origin == conversationv1.PromptOrigin_PROMPT_ORIGIN_RESUME_AFTER_RESTART ||
+		origin == conversationv1.PromptOrigin_PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE
 }
 
 // drawUserBlocks resolves what a person composed into drawable blocks, with

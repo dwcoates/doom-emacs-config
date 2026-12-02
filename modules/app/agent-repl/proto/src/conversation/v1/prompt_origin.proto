@@ -326,4 +326,13 @@ enum PromptOrigin {
   // with the red border of a configuration notice
   // (frontend.v1.FeedUserPrompt.configuration_notice).
   PROMPT_ORIGIN_CONFIGURATION_NOTICE = 57 [(spend_cause) = VENDOR_CALL_CAUSE_AUTOMATED];
+
+  // The daemon's `continue` to a workspace whose model change was FORCED
+  // through the held tray ("Send now", or the keys that mean it): the
+  // forced change interrupts the running turn, applies the model, and this
+  // prompt has the agent carry on with the work the interrupt cut. It is the
+  // daemon's own instruction and no one's words, so the feed draws no prompt
+  // bubble for it (feed.PromptRowHidden). Delivered as a turn that starts no
+  // agent work of its own accounting (promptorigin.StartsAgentTurn).
+  PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE = 58 [(spend_cause) = VENDOR_CALL_CAUSE_AUTOMATED];
 }
