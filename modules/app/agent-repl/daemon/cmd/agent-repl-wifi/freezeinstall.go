@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 	"time"
 
 	"agent-repld/internal/appfreeze"
+	"agent-repld/internal/childproc"
 )
 
 // The install skill's two verbs. They are run by hand from a shell
@@ -63,7 +63,7 @@ func runFreezeSurvey(ctx context.Context, goos string, getenv func(string) strin
 }
 
 func execTool(ctx context.Context, argv []string) (string, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := childproc.CommandContext(ctx, "/", argv[0], argv[1:]...)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
