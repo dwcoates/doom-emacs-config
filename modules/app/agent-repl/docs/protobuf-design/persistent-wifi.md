@@ -478,9 +478,20 @@ quiet state, not the switch.
     refusals the service starts under (`none` exits 3: nothing frozen). The
     install skill then runs `agent-repl-wifi freeze-survey`
     (`appfreeze.Survey`: macOS `top -l 2 -s 3 -o power`, Linux two `ps` CPU
-    samples, bounded at 13s, three times the 4.4s measured on 2026-12-01),
-    which prints the ranked applications minus those configured or
-    `neverFrozen`, and writes the user's chosen list as the variable.
+    samples, plus `appfreeze.SurveyTraffic`: macOS `nettop -P -L 2 -s 3 -d
+    -x -t wifi`, Linux two `ss -tinp` samples, bounded at 17s, 2.5 times the
+    6.8s the macOS samples took together on 2026-12-02), which prints the
+    applications ranked by network traffic then energy, minus those
+    configured, `neverFrozen`, agent-repl's own, `claude` or a VPN (a VPN's
+    bytes are other applications' and are noted, never attributed), and
+    writes the user's chosen list as the variable.
+  - THE INSTALLER CHECKS THE HOTSPOT'S LOW-DATA SETTING. The
+    `hotspot_low_data` requirement (`persistent-wifi-hotspot-low-data`) runs
+    `agent-repl-wifi hotspot-data check|set|confirm`
+    (`hotspotdata.Check`, `Set`, `Confirm`). Linux reads and sets
+    NetworkManager's `connection.metered` on the hotspot's connection. macOS's
+    per-network Low Data Mode is in a root-only plist and has no command, so
+    the owner switches it in System Settings and `confirm` records it.
   - THE ONE-TIME UNDO OF AN EARLIER BUILD'S LID DIM STAYS (owner ruling,
     2026-11-26): at startup the service reads the `persistent_wifi_lid_dim`
     row from the daemon's state database (`cmd/agent-repl-wifi/lidim.go`,

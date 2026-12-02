@@ -16,10 +16,12 @@ import (
 // that.
 const SurveyWindowSeconds = 3
 
-// SurveyTimeout bounds the whole survey (its sample and its process listing):
-// three times the 4.4s measured for the macOS sample (2026-12-01). The survey
-// fails loudly when it fires, never retries.
-const SurveyTimeout = 13 * time.Second
+// SurveyTimeout bounds the whole survey (the energy sample, the traffic
+// sample and their process listings): 2.5 times the 6.8s the macOS samples
+// took together, `top -l 2 -s 3` 3.8s and `nettop -L 2 -s 3` 3.0s, measured on
+// the owner's machine (2026-12-02). The survey fails loudly when it fires,
+// never retries.
+const SurveyTimeout = 17 * time.Second
 
 // Candidate is one application the survey proposes freezing, named as
 // EnvApps names it, with the energy or CPU it used over the sampled window.
@@ -192,21 +194,58 @@ func rank(byName map[string]float64) []Candidate {
 	return out
 }
 
-// Propose drops what the survey must not propose: an application neverFrozen
-// refuses, and one already configured (the case ignored), keeping the ranking.
+// Propose drops what the survey must not propose: an application never
+// proposed (neverFrozen, agent-repl's own processes, claude), a VPN, and one
+// already configured (the case ignored), keeping the ranking.
 func Propose(ranked []Candidate, configured []string) []Candidate {
-	have := map[string]bool{}
-	for _, c := range configured {
-		have[strings.ToLower(c)] = true
-	}
+	have := configuredSet(configured)
 	var out []Candidate
 	for _, c := range ranked {
-		if isNeverFrozen(c.Name) || have[strings.ToLower(c.Name)] {
+		if isNeverProposed(c.Name) || isVPN(c.Name) || have[strings.ToLower(c.Name)] {
 			continue
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+func configuredSet(configured []string) map[string]bool {
+	have := map[string]bool{}
+	for _, c := range configured {
+		have[strings.ToLower(c)] = true
+	}
+	return have
+}
+
+// ownPrefixes name agent-repl's own processes and claude, which the agents
+// need running: the daemon and services (agent-repl*), the shims (shim-*),
+// and claude, its desktop app and its helpers. Prefixes, since Linux's `comm`
+// truncates names to 15 characters.
+var ownPrefixes = []string{"agent-repl", "shim-", "claude"}
+
+// vpns are the VPN clients whose traffic is other applications'.
+var vpns = []string{"Cloudflare WARP", "CloudflareWARP", "warp-svc", "warp-taskbar", "Tailscale", "tailscaled", "WireGuard", "wireguard-go", "openvpn"}
+
+func isNeverProposed(name string) bool {
+	if isNeverFrozen(name) {
+		return true
+	}
+	lower := strings.ToLower(name)
+	for _, p := range ownPrefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func isVPN(name string) bool {
+	for _, v := range vpns {
+		if strings.EqualFold(v, name) {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(name), "vpn")
 }
 
 // Exec runs one host tool and answers its stdout; a non-zero exit is an error.

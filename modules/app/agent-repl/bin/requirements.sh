@@ -36,6 +36,16 @@
 #                            freezes (exit 0 a list, 3 nothing, 1 refused).
 #                            Never installed: the value is the user's, and the
 #                            install skill's survey proposes additions
+#   hotspot_low_data         the phone hotspot (`name`, the variable naming it) is
+#                            marked low-data so the machine sends less over it:
+#                            `binary`, a built program in the cache's bin dir,
+#                            answers `hotspot-data check` (exit 0 marked, 4 not
+#                            marked and `hotspot-data set` can mark it, 3 only
+#                            the owner can, 1 the check failed). Installed
+#                            where `set` can (Linux's NetworkManager metered
+#                            flag); macOS's per-network Low Data Mode cannot be
+#                            read or set unattended, so the owner switches it
+#                            and runs `hotspot-data confirm`
 #   group                    the user belongs to a group (`name`), which only an
 #                            administrator grants
 #   app_permission           macOS allows an app one `permission`
@@ -413,6 +423,7 @@ validate_entries() {
                  | "\($e._file): \($e.id): an emacs install.source.darwin needs \"app\"")))
        elif $e.kind == "env" then need($e; ["name", "doc"])
        elif $e.kind == "freeze_apps" then need($e; ["name", "binary", "doc"])
+       elif $e.kind == "hotspot_low_data" then need($e; ["name", "binary", "doc"])
        elif $e.kind == "group" then need($e; ["name", "platforms"])
        elif $e.kind == "app_permission" then need($e; ["command", "permission", "platforms"]),
          (select($e.permission != null and ($e.permission | IN("notifications", "accessibility") | not))
@@ -691,6 +702,16 @@ check_env() {
   fi
 }
 
+# built_or_needs_user BINARY WHAT: succeeds when BINARY, a program install
+# builds, exists; otherwise sets the needs-user STATUS, DETAIL and FIX every
+# check reading WHAT through it reports, and fails.
+built_or_needs_user() {
+  [ -x "$1" ] && return 0
+  STATUS=needs-user; DETAIL="$2 cannot be read until $1 is built"
+  FIX="run install so $1 is built, then check again"
+  return 1
+}
+
 # check_freeze_apps: what the configured freeze list freezes, as the built
 # service program reads it (the same refusals the service starts under). The
 # value is the user's, so nothing is ever missing: a list is ok, and `none`,
@@ -700,11 +721,7 @@ check_freeze_apps() {
   name="$(field "$e" .name)"
   binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
   FIX="set $name in your shell profile to the applications to freeze, comma-separated (see $(field "$e" .doc)); the install skill's survey (\`$(field "$e" .binary) freeze-survey\`) proposes high-energy applications"
-  if [ ! -x "$binary" ]; then
-    STATUS=needs-user; DETAIL="$name cannot be read until $binary is built"
-    FIX="run install so $binary is built, then check again"
-    return
-  fi
+  if ! built_or_needs_user "$binary" "$name"; then return; fi
   rc=0
   out="$("$binary" freeze-config 2>&1)" || rc=$?
   case "$rc" in
@@ -715,6 +732,32 @@ check_freeze_apps() {
 }
 
 install_freeze_apps() { return 1; }
+
+# check_hotspot_low_data: the hotspot's low-data standing, as the built service
+# program reads it (`hotspot-data check`). Marked is ok, a hotspot the program
+# can mark itself is missing (install runs `hotspot-data set`), and one only
+# the owner can mark, an unnamed hotspot or a failed check is needs-user.
+check_hotspot_low_data() {
+  local e="$1" name binary out rc
+  name="$(field "$e" .name)"
+  binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+  FIX="mark the hotspot named by $name low-data: on macOS open System Settings > Wi-Fi, click Details next to the hotspot, turn on Low data mode, then run \`$binary hotspot-data confirm\`; on Linux run \`nmcli connection modify <connection> connection.metered yes\` (see $(field "$e" .doc))"
+  if ! built_or_needs_user "$binary" "the hotspot's low-data setting"; then return; fi
+  rc=0
+  out="$("$binary" hotspot-data check 2>&1)" || rc=$?
+  case "$rc" in
+    0) STATUS=ok; DETAIL="$out" ;;
+    4) STATUS=missing; DETAIL="$out" ;;
+    *) STATUS=needs-user; DETAIL="${out:-hotspot-data check exited $rc}" ;;
+  esac
+}
+
+# install_hotspot_low_data: `hotspot-data set`, which only Linux's metered flag
+# allows; a refusal is the owner's, and the fix names what they do.
+install_hotspot_low_data() {
+  local e="$1"
+  "$CACHE_ROOT/bin/$(field "$e" .binary)" hotspot-data set
+}
 
 # check_group: the user's groups, as the kernel holds them for this login
 # (`id -nG`). A group granted since takes a new login, which the fix says.
