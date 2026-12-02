@@ -180,7 +180,7 @@ describe("drawFooterUsageRows: what the strip could not fit", () => {
 
     // Assert
     expect(panel.querySelector('[data-usage-allowance="weekly"]')?.textContent).toBe(
-      "weekly 63% (overall) (12% opus 30% sonnet) · resets in 3d",
+      "weekly 63% (overall) (12% opus 30% sonnet) · pace 1.10x · resets in 3d",
     );
   });
 

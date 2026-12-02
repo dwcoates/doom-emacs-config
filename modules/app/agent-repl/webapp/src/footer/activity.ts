@@ -125,7 +125,7 @@ import { withEditorNotice, type EditorNotice } from "./editor-notice.js";
 import { footerAgeSpan, footerClockSpan } from "./clock-span.js";
 import { drawFooterStatusActivityMergeStep } from "./merge-step.js";
 import { coldGateFiguredLine, statusWords, textLine } from "./parts.js";
-import { pressurePercentColor } from "../pressure-color.js";
+import { paceColor, pressurePercentColor } from "../pressure-color.js";
 import { MalformedView } from "../rpc/malformed.js";
 import { activityDatumClass } from "./tones.js";
 import { pluralNoun } from "../count-noun.js";
@@ -1425,7 +1425,7 @@ export function drawFooterAllowance(
   deps: AllowanceDeps,
   path: string,
 ): HTMLElement {
-  return drawAllowanceCell(u, label, [], deps, path);
+  return drawAllowanceCell(u, label, [], false, deps, path);
 }
 
 /**
@@ -1468,7 +1468,7 @@ export function drawFooterWeeklyAllowance(
     overallMark.textContent = WEEKLY_OVERALL_TEXT;
     between.push(overallMark, document.createTextNode(" "), models);
   }
-  return drawAllowanceCell(u.overall, "weekly", between, deps, `${path}.overall`);
+  return drawAllowanceCell(u.overall, "weekly", between, true, deps, `${path}.overall`);
 }
 
 /** What marks the account-wide weekly figure when per-model ones stand beside it. */
@@ -1580,6 +1580,7 @@ function drawAllowanceCell(
   u: FooterAllowance,
   label: string,
   between: Node[],
+  paced: boolean,
   deps: AllowanceDeps,
   path: string,
 ): HTMLElement {
@@ -1591,6 +1592,13 @@ function drawAllowanceCell(
   const percent = drawFooterPercent(u.utilization);
   span.append(labelNode, percent, ...between);
   const resetsAtMs = msOf(u.resetsAtS, `${path}.resets_at_s`) * 1000;
+  if (paced) {
+    span.appendChild(
+      footerClockSpan(deps.ctx.ticker, "pace", "footer-weekly-pace", (pace, nowMs) => {
+        drawWeeklyPace(pace, u.utilization, resetsAtMs - nowMs);
+      }),
+    );
+  }
   span.appendChild(
     footerClockSpan(deps.ctx.ticker, "countdown", undefined, (countdown, nowMs) => {
       const remaining = resetsAtMs - nowMs;
@@ -1603,6 +1611,38 @@ function drawAllowanceCell(
     }),
   );
   return span;
+}
+
+/** The usage week's length, the span of the weekly window. */
+export const WEEKLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * How far the weekly usage runs ahead of an even burn: the share of the
+ * allowance used over the share of the usage week elapsed, so a figure at 2
+ * sevenths used one seventh into the week reads 2. Null when the window has
+ * not begun, or has ended, so no ratio stands.
+ */
+export function weeklyPace(utilization: number, remainingMs: number): number | null {
+  if (remainingMs <= 0 || remainingMs >= WEEKLY_WINDOW_MS) return null;
+  return utilization / (1 - remainingMs / WEEKLY_WINDOW_MS);
+}
+
+/**
+ * Paint the weekly pace into PACE: " · pace 1.25x", the "<number>x" colored
+ * by `paceColor`, to two decimals. Empty while no ratio stands, so a lapsed
+ * window draws nothing here.
+ */
+function drawWeeklyPace(pace: HTMLElement, utilization: number, remainingMs: number): void {
+  const ratio = weeklyPace(utilization, remainingMs);
+  if (ratio === null) {
+    pace.replaceChildren();
+    return;
+  }
+  const figure = document.createElement("span");
+  figure.className = "footer-weekly-pace-figure";
+  figure.textContent = `${ratio.toFixed(2)}x`;
+  figure.style.color = paceColor(ratio);
+  pace.replaceChildren(document.createTextNode(" · pace "), figure);
 }
 
 /**

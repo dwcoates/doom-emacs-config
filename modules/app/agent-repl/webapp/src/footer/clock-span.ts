@@ -10,9 +10,10 @@ import { tick } from "../feed/ticking.js";
 
 /**
  * What a clock span counts, stamped as `data-countdown`, `data-age`, or
- * `data-elapsed` (a span still running, counted up from its start).
+ * `data-elapsed` (a span still running, counted up from its start), or
+ * `data-pace` (the weekly usage's ratio to the week elapsed).
  */
-export type FooterClock = "countdown" | "age" | "elapsed";
+export type FooterClock = "countdown" | "age" | "elapsed" | "pace";
 
 /**
  * A span that counts CLOCK, wearing CLASSNAME when one is given, painted by
