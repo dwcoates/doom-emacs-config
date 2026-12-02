@@ -275,8 +275,11 @@ func rosterStatusName(row *frontendv1.RosterRow) string {
 
 // TestRosterBringUpWalkIsMonotoneFromAColdSubmit pins the arm walk a workspace
 // is published through when its FIRST prompt brings its session up: none ->
-// init -> submitting -> thinking, each step no earlier than the one before,
-// and never `ready`.
+// init -> thinking, each step no earlier than the one before, and never
+// `ready`. The cold submit's wait on the vendor sits inside the vendor-wait
+// hold, which the daemon draws as `thinking` (sidebar.drawnArm), so
+// `submitting` is a step the walk may take once the hold has ended and is
+// never required.
 //
 // Two defects sat in that walk, both found in a headless run's cold start. The
 // rpc mints the turn and parks it under the revival hold, and the roster
@@ -328,14 +331,14 @@ func TestRosterBringUpWalkIsMonotoneFromAColdSubmit(t *testing.T) {
 	for _, arm := range walk {
 		r, known := rank[arm]
 		if !known {
-			t.Fatalf("the bring-up walk published %q; the walk is none -> init -> submitting -> thinking, and the whole walk was %v", arm, walk)
+			t.Fatalf("the bring-up walk published %q; the walk is none -> init -> (submitting) -> thinking, and the whole walk was %v", arm, walk)
 		}
 		if r < last {
 			t.Fatalf("the bring-up walk stepped back to %q; the whole walk was %v", arm, walk)
 		}
 		last = r
 	}
-	for _, want := range []string{"init", "submitting"} {
+	for _, want := range []string{"init"} {
 		seen := false
 		for _, arm := range walk {
 			if arm == want {
