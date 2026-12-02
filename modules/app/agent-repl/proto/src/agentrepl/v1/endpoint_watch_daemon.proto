@@ -204,12 +204,25 @@ message WatchDaemonResponse {
     // replayed to a late subscriber: an evaluation not answered in time has
     // already been answered `timed_out`.
     DaemonEvaluate evaluate = 16;
+    // A NEW PROJECT WAS MADE (CreateProject, the sidebar's new-project form):
+    // stand on its main worktree's workspace, through the same landing a
+    // registered repository's main worktree takes. The editor makes the
+    // switch, never the daemon. Sent ONLY on an Emacs stream. An event, not
+    // state: never replayed to a late subscriber, because a landing belongs
+    // to the moment the project was made.
+    DaemonProjectCreated project_created = 17;
   }
 }
 
 // A workspace's desktop banner was clicked (WatchDaemonResponse.notification_clicked).
 message DaemonWorkspaceNotificationClicked {
   // The workspace the banner was posted for, which Emacs switches to.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// A project was made (WatchDaemonResponse.project_created).
+message DaemonProjectCreated {
+  // The new repository's main-worktree workspace, which Emacs lands on.
   workspace.v1.WorkspaceRef workspace = 1;
 }
 

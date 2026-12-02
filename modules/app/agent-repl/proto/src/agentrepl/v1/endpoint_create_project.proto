@@ -1,0 +1,136 @@
+// endpoint_create_project.proto — CreateProject: a NEW project made from
+// nothing, from the sidebar's new-project form. SIDEBAR section.
+//
+// THE DAEMON MAKES THE WHOLE PROJECT ITSELF, in one call and in this order:
+// it makes the project's directory, runs `git init` in it and records an
+// empty first commit, then registers the repository through the SAME path
+// RegisterRepository runs, which registers its MAIN WORKTREE as an open
+// workspace. No agent and no model takes part: the user typed the name, and
+// every step after it is mechanical.
+//
+// NOTHING IS LEFT HALF MADE. A refusal or failure after the directory was
+// made removes that directory before the answer is sent, so a project either
+// exists whole (directory, repository, first commit, registered workspace) or
+// not at all.
+//
+// THE EDITOR LANDS ON THE NEW WORKSPACE. On success the daemon pushes
+// agentrepl.v1.DaemonProjectCreated on every Emacs's WatchDaemon stream, and
+// Emacs stands on the workspace through the same minted-workspace landing a
+// registered repository's main worktree takes. The answer itself moves
+// nobody: the form that asked only closes.
+//
+// THE ACCOUNT NEEDS NO HANDLING OF ITS OWN. A work project lives under
+// $MULTI_REPO_ROOT, and every session under that tree already runs under the
+// work account, so where the directory is made decides the account.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "agentrepl/v1/endpoint_register_repository.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+message CreateProjectRequest {
+  // The project's name exactly as the user typed it. It becomes the
+  // directory's basename under the tree `kind` names, so it must be one path
+  // component: ASCII letters, digits, `.`, `_` and `-`, beginning with a
+  // letter or a digit. A name breaking that rule is the invalid_name arm; a
+  // blank name is a validation failure (Connect InvalidArgument), never an
+  // arm, because a blank string names nothing at all.
+  string name = 1;
+  // Which tree the project is made in, and so which account its sessions run
+  // under. Exactly one arm must be set; an unset choice is a validation
+  // failure.
+  oneof kind {
+    // A personal project: made under ~/workspace.
+    CreateProjectPersonal personal = 2;
+    // A work project: made under $MULTI_REPO_ROOT, whose sessions run under
+    // the work account.
+    CreateProjectWork work = 3;
+  }
+}
+// A personal project, made at ~/workspace/<name>. The tree is created when it
+// does not exist yet.
+message CreateProjectPersonal {}
+// A work project, made at $MULTI_REPO_ROOT/<name>. A daemon launched without
+// $MULTI_REPO_ROOT refuses it (multi_repo_root_unset).
+message CreateProjectWork {}
+
+// THE ARM IS THE OUTCOME.
+message CreateProjectResponse {
+  // Success or the refusal; exactly one is set.
+  oneof result {
+    CreateProjectSuccess success = 1;
+    CreateProjectError error = 2;
+  }
+}
+// The project exists whole: its directory, its repository with one empty
+// commit, and its main worktree registered as an open workspace.
+message CreateProjectSuccess {
+  // The repository's daemon-minted identity and its normalized main-worktree
+  // directory, which is the project's directory.
+  workspace.v1.RepositoryRef repository = 1;
+  // The repository's MAIN WORKTREE, registered as an open workspace exactly as
+  // RegisterRepository registers one. It is the workspace Emacs lands on
+  // (agentrepl.v1.DaemonProjectCreated). Always set on success.
+  workspace.v1.WorkspaceRef workspace = 2;
+}
+// THE ARM IS THE REFUSAL. Each is recorded once in the daemon's log, with the
+// name, the tree and the directory it was about. Nothing a refusal answers
+// leaves a directory behind.
+message CreateProjectError {
+  // Why the project was not made.
+  oneof cause {
+    // The name is not one path component of the allowed characters.
+    CreateProjectInvalidName invalid_name = 1;
+    // Something already stands at the project's directory.
+    CreateProjectDirectoryExists directory_exists = 2;
+    // A work project was asked for, and the daemon has no $MULTI_REPO_ROOT.
+    CreateProjectMultiRepoRootUnset multi_repo_root_unset = 3;
+    // `git init` or the empty first commit failed; the directory was removed.
+    CreateProjectGitFailed git_failed = 4;
+    // The project's directory lies inside a temporary directory, which
+    // agent-repl never registers; the directory was removed. The same refusal
+    // RegisterRepository answers, because the registration is the same one.
+    RegisterRepositoryInsideTemporaryDirectory inside_temporary_directory = 5;
+  }
+}
+// The name breaks the one-path-component rule CreateProjectRequest.name
+// states, so a client words the refusal from the rule alone.
+message CreateProjectInvalidName {
+  // The name as supplied.
+  string name = 1;
+}
+// Something (a directory, a file, a link) already stands at the project's
+// directory. Nothing was touched: an existing directory is never adopted, so
+// a typo never turns someone's checkout into a fresh repository.
+message CreateProjectDirectoryExists {
+  // The directory the project would have been made at, absolute.
+  string dir = 1;
+}
+// A work project was asked for, and the daemon was launched without
+// $MULTI_REPO_ROOT, so there is no work tree to make it in.
+message CreateProjectMultiRepoRootUnset {}
+// Git refused a step of making the repository. The directory was removed.
+message CreateProjectGitFailed {
+  // The directory the repository was being made in, absolute; it no longer
+  // exists.
+  string dir = 1;
+  // Which git step failed.
+  oneof step {
+    // `git init` failed.
+    CreateProjectGitFailedInit init = 2;
+    // The empty first commit failed: typically a git with no user.name or
+    // user.email configured.
+    CreateProjectGitFailedFirstCommit first_commit = 3;
+  }
+  // Git's own account of the failure (its stderr and stdout), for the form to
+  // show beside the step.
+  string detail = 4;
+}
+// `git init` failed in the new directory.
+message CreateProjectGitFailedInit {}
+// The empty first commit failed after `git init` succeeded.
+message CreateProjectGitFailedFirstCommit {}
