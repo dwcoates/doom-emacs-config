@@ -1,5 +1,5 @@
-// endpoint_get_board.proto — GetBoard: a board as it stands, started
-// resolving when no resolution of it is under way.
+// endpoint_get_board.proto — GetBoard: a board started resolving when no
+// resolution of it is under way, and announced on every open WatchChanges.
 
 syntax = "proto3";
 
@@ -10,28 +10,35 @@ import "chessboard/v1/board.proto";
 option go_package = "agentrepl/proto/chessboard/v1;chessboardv1";
 
 // Asks for a board. The ask starts the board's resolution when none is under
-// way, and every later change arrives on WatchChanges.
+// way, and the service announces the board's state as it stands on every open
+// WatchChanges, where every later change arrives too. THE WATCH IS THE ONE
+// CHANNEL A BOARD'S STATE TRAVELS ON: an answer here carries none, so a state
+// cannot arrive out of order with the watch's and overwrite a newer one
+// (2026-12-01: an ask's "preparing" answer landed after the watch's
+// "unavailable" and the daemon drew the board preparing for good).
 message GetBoardRequest {
   // The board asked for. Both ids must be non-empty.
   BoardSession board_session = 1;
 }
 
-// The board as it stands at the ask.
+// Whether the ask was served.
 message GetBoardResponse {
   // The outcome of the ask.
   oneof result {
-    // The board's state at the ask. A board never asked for before is
-    // preparing.
+    // The ask was served: the board's state arrives on WatchChanges.
     GetBoardSuccess success = 1;
     // The ask could not be served.
     GetBoardError error = 2;
   }
 }
 
-// A served ask.
+// A served ask. It carries no state: the board's state, as it stands and as
+// it changes, arrives on WatchChanges alone.
 message GetBoardSuccess {
-  // The board's state at the ask.
-  BoardState board_state = 1;
+  // board_state was the board's state at the ask, retired for the reason the
+  // request states.
+  reserved 1;
+  reserved "board_state";
 }
 
 // An ask that could not be served.

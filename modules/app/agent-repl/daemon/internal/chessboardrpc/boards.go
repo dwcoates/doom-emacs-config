@@ -142,7 +142,8 @@ func New(deps Deps) (*Boards, error) {
 }
 
 // Board answers the bubble for a session as it stands, and asks the service
-// for the board's state in the background: the answer arrives as a change.
+// for the board in the background: the board's state arrives on the watch,
+// as every change to it does.
 func (b *Boards) Board(s Session) *frontendv1.FeedChessBoard {
 	b.mu.Lock()
 	state, ok := b.boards[s]
@@ -177,8 +178,12 @@ func (b *Boards) View(s Session) *frontendv1.FeedChessBoard {
 // returns promptly.
 func (b *Boards) Wait() { b.asks.Wait() }
 
-// ask asks the service for a board's state and records the answer. A failure
-// is recorded at ERROR and the board shows the service unreachable.
+// ask asks the service for a board. A served ask carries no state: THE WATCH
+// IS THE ONE CHANNEL A BOARD'S STATE TRAVELS ON (follow), so an ask's answer
+// can never land after a change the watch carried and overwrite it
+// (2026-12-01: an answer saying "preparing" landed after the watch's
+// "unavailable", and the board stayed preparing for good). A failure is
+// recorded at ERROR and the board shows the service unreachable.
 func (b *Boards) ask(s Session) {
 	began := time.Now()
 	ctx, cancel := context.WithTimeout(b.deps.Life, b.bound)
@@ -195,8 +200,7 @@ func (b *Boards) ask(s Session) {
 	}
 	switch result := resp.Msg.GetResult().(type) {
 	case *chessboardv1.GetBoardResponse_Success:
-		log.Debug(opAsk, "the chess board service answered a board ask", dlog.Context{"took_ms": time.Since(began).Milliseconds()})
-		b.set(s, result.Success.GetBoardState())
+		log.Debug(opAsk, "the chess board service took a board ask; the board's state arrives on the watch", dlog.Context{"took_ms": time.Since(began).Milliseconds()})
 	case *chessboardv1.GetBoardResponse_Error:
 		detail := result.Error.GetInvalidSession().GetDetailText()
 		log.Error(opAsk, "the chess board service refused a board ask", dlog.Context{"detail": detail})
