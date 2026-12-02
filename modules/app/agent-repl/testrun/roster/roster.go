@@ -95,10 +95,9 @@ type Suite struct {
 	Harness bool
 	// Rules marks a suite of repository-wide rule checks: tests that read the
 	// module's sources and hold them to a structural rule (gofmt, one home per
-	// pattern, the byte-compiler, shellcheck). A branch runs every rule suite,
-	// in the workspace that made it, before its merge is admitted to the queue
-	// (`workspace async-merge`, `workspace finished`), since no workspace's own
-	// targeted run ever names them.
+	// pattern, the byte-compiler, shellcheck). A merge's gate runs the rule
+	// suites it selects first, in a tests round of their own, and the rest only
+	// once they pass, since no workspace's own targeted run ever names them.
 	Rules bool
 	// IntegrationTags, with IntegrationPackages, adds a GoModule suite's
 	// build-tagged integration package to the suite: its tests compile only
@@ -377,9 +376,8 @@ var Suites = []Suite{
 	}, Inputs: ertInputs}},
 	// THE ELISP RULE TESTS: every ert-deftest that reads the module's elisp
 	// sources as data and holds them to a structural rule ("no file calls X
-	// but Y", "every Z goes through one helper"). Their own suite, so a
-	// branch runs them before its merge is admitted (Rules) without the whole
-	// ERT suite; lisp/test-rules-scan.el fails a source-reading test anywhere
+	// but Y", "every Z goes through one helper"). Their own suite, so the
+	// merge gate runs them first (Rules) without the whole ERT suite; lisp/test-rules-scan.el fails a source-reading test anywhere
 	// else. They read every elisp source and suite in lisp/, and the Doom
 	// module files at the root, as data.
 	{Name: "ert-rules", Kind: ERT, Path: "lisp", ERTFiles: "test-rules-*.el", Rules: true,
@@ -499,8 +497,8 @@ var Suites = []Suite{
 	// THE WEBAPP'S RULE TESTS: every test that reads the webapp's own source
 	// (src/, its stylesheets, the page shell, its test code) to hold it to a
 	// structural rule ("no source calls X but Y", "the one maker"). Their own
-	// suite, so a branch runs them before its merge is admitted (Rules)
-	// without the whole webapp suite; webapp/rules/source-reads.test.ts fails
+	// suite, so the merge gate runs them first (Rules) without the whole
+	// webapp suite; webapp/rules/source-reads.test.ts fails
 	// a source-reading test anywhere else. They run under their own config
 	// over rules/ alone, and read the package's sources, tests, rules and page
 	// shell as data.
@@ -1046,7 +1044,7 @@ var ertInputs = []string{
 }
 
 // RuleSuites is the names of the rule suites (Suite.Rules), in roster
-// order: what a branch runs before its merge is admitted to the queue.
+// order: what a merge's gate runs first, before the rest of its suites.
 func RuleSuites() []string {
 	var out []string
 	for _, s := range Suites {

@@ -7,8 +7,8 @@
 // test's own mention of the pattern and pass or fail for the wrong reason.
 //
 // EVERY RULE TEST LIVES IN REPOSCANS (daemonrules), never beside the package
-// it holds: the rule suites run on a branch before its merge is admitted to
-// the queue, and a rule test anywhere else would only ever run in the gate.
+// it holds: the merge gate runs the rule suites first, in a tests round of
+// their own, and a rule test anywhere else would run only after the whole run.
 // So each call names the package it reads, by its path under the daemon
 // module's root (DaemonRoot), and the package is internal to reposcans.
 package sourcescan

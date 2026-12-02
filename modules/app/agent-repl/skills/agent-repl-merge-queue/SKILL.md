@@ -263,12 +263,10 @@ Either kind (a landing child's placement and version go on its own
 - `merge-queue discard MERGE|here` ends a request off the queue, closing no
   workspace. No branch is ever deleted. A merge still in line is refused
   `still_queued` (dequeue first).
-- An agent's `workspace finished` first runs the
-  repository's rule suites (`repo-scans`, `byte-compile`, `shellcheck`,
-  `ert-rules`, `webapp-rules`) on the branch's worktree through the daemon,
-  and the call waits for them. A failure is refused, recording nothing:
-  `rule_checks_failed` names the failing cases with the command that reruns each group and the
-  archived run; fix them, commit, and ask again. The contract is
+- `workspace finished` answers at once: the
+  queued merge's gate runs the repository's rule suites (`repo-scans`,
+  `byte-compile`, `shellcheck`, `ert-rules`, `webapp-rules`) first, and a
+  failure reaches the workspace as the gate's fixing attempt. The contract is
   `modules/app/agent-repl/AGENTS.md`, "The merge queue's test gate and
   remediation contract".
 - `merge-queue pause -repository here|DIR|all` and `merge-queue resume

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,22 +41,35 @@ type gateVerdict struct {
 	broken string
 }
 
-// gate runs the test gate on the rebased branch at head, rebased onto tip, in
-// the tests round the caller opened (or, on a resume, the round the restart
-// left live: the gate runs again from its start in it).
+// THE RULE SUITES RUN FIRST, AS THE GATE'S OWN ROUND (owner ruling,
+// 2026-12-01). The repository's rule suites (Deps.RuleSuites, roster.RuleSuites
+// in production: the checks that read the module's sources, such as gofmt,
+// the source scans, the byte-compiler and shellcheck) failed about half of all
+// failed gates (44 of 93 between 2026-11-22 and 2026-11-25). A gate whose
+// selection holds rule suites and others runs the rule suites alone first,
+// and the others in a tests round of their own only once those pass, so a
+// rule failure goes to its fixing attempt without the cost of the whole run.
+// Until 2026-12-01 they ran on the branch before its merge was admitted,
+// holding the asking agent's call for minutes; the queued merge now owns them,
+// so asking for a merge answers at once.
+
+// gatePhases runs the test gate on the rebased branch at head, rebased onto
+// tip, in the tests round the caller opened (or, on a resume, the round the
+// restart left live: the gate runs again from its start in it): the rule
+// suites the selection holds first, then, once they pass, the rest in a new
+// tests round recorded by CHECKPOINT, which is given the phase's index.
+// It answers the first verdict that is not a pass, or the last pass.
 //
-// ONE GATE OF A REPOSITORY RUNS AT A TIME, STRUCTURALLY: only the merge
-// holding its queue's testing slot -- the head, which the pump alone grants
-// (slot.go) -- runs one, and a gate of any other run is the defect
-// requireTestingSlot fails on.
-func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdict gateVerdict, err error) {
+// A RESUME STARTS AT THE PHASE THE RECORD NAMES (progressDoc.GatePhase), in
+// the round the restart left live: the run the record holds belongs to that
+// phase, so an earlier phase, which passed, is not run again and never
+// watches another phase's run.
+func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, checkpoint func(phase int) error) (gateVerdict, error) {
 	const op = "daemon.merge.tests"
 	r.o.requireTestingSlot(ctx, r, round)
 	begun := r.o.deps.Now()
-	dir := r.subject.dir
 	rangeSpec := tip + ".." + head
-	g := &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n), begun: begun}
-	paths, err := r.git.ChangedPaths(ctx, dir, rangeSpec)
+	paths, err := r.git.ChangedPaths(ctx, r.subject.dir, rangeSpec)
 	if err != nil && (r.stopping(err) || r.cut(err)) {
 		return gateVerdict{}, err
 	}
@@ -63,7 +77,7 @@ func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdi
 	// ahead moved, or the gate's admission was taken back, and the gate ends
 	// the way a cut wait for its turn does, with nothing to run.
 	if err != nil && cutUnder(ctx, err) {
-		return gateVerdict{}, g.unrun(ctx, err)
+		return gateVerdict{}, r.newGateRun(round, begun, nil).unrun(ctx, err)
 	}
 	var selection SuiteSelection
 	if err != nil {
@@ -79,9 +93,77 @@ func (r *run) gate(ctx context.Context, round tabRound, tip, head string) (verdi
 	if selection.Empty() {
 		return r.gateNothing(ctx, round, paths, selection, begun)
 	}
-	// EVERY SELECTED SUITE IS LISTED FROM THE GATE'S START, waiting until the
-	// runner admits its first unit.
-	g.tracker = newSuiteTracker(r.o.nowMS, selection.Suites)
+	phases := rulesFirst(selection, r.o.deps.RuleSuites())
+	r.mu.Lock()
+	first := r.prog.GatePhase
+	r.mu.Unlock()
+	if first >= len(phases) {
+		panic(fmt.Sprintf("merge: the gate of %s resumes at phase %d of a selection of %d phases (%s)", r.ws, first, len(phases), selection.Reason))
+	}
+	var verdict gateVerdict
+	for i := first; i < len(phases); i++ {
+		phase := phases[i]
+		if i > first {
+			round = r.openTab(ctx, TabTests)
+			if err := checkpoint(i); err != nil {
+				return gateVerdict{}, err
+			}
+		}
+		if verdict, err = r.gate(ctx, round, phase); err != nil {
+			return gateVerdict{}, err
+		}
+		if verdict.broken != "" || !verdict.result.Passed {
+			if i+1 < len(phases) {
+				r.o.log(ctx, r.ws).Info(op, "the merge's rule suites did not pass, so the rest of its suites do not run", dlog.Context{
+					"workspace": string(r.ws), "round": round.n, "rule_suites": strings.Join(phase.Suites, ","),
+					"not_run": strings.Join(phases[i+1].Suites, ","), "archive": verdict.result.ArchivePath})
+			}
+			return verdict, nil
+		}
+	}
+	return verdict, nil
+}
+
+// rulesFirst splits SELECTION into the gate's phases: the RULES it holds,
+// then the rest, each a selection of its own naming its suites. A selection
+// holding only rule suites or none is one phase, itself.
+func rulesFirst(selection SuiteSelection, rules []string) []SuiteSelection {
+	var first, rest []string
+	for _, suite := range selection.Suites {
+		if slices.Contains(rules, suite) {
+			first = append(first, suite)
+		} else {
+			rest = append(rest, suite)
+		}
+	}
+	if len(first) == 0 || len(rest) == 0 {
+		return []SuiteSelection{selection}
+	}
+	return []SuiteSelection{
+		{Suites: first, Reason: selection.Reason + "; the rule suites run first"},
+		{Suites: rest, Reason: selection.Reason + "; the rule suites passed"},
+	}
+}
+
+// newGateRun answers the live account of a gate run in ROUND, begun at BEGUN,
+// listing every one of SUITES from the gate's start, waiting until the runner
+// admits its first unit.
+func (r *run) newGateRun(round tabRound, begun time.Time, suites []string) *gateRun {
+	return &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n),
+		tracker: newSuiteTracker(r.o.nowMS, suites), begun: begun}
+}
+
+// gate runs SELECTION, which is never empty, on the rebased branch in ROUND.
+//
+// ONE GATE OF A REPOSITORY RUNS AT A TIME, STRUCTURALLY: only the merge
+// holding its queue's testing slot -- the head, which the pump alone grants
+// (slot.go) -- runs one, and a gate of any other run is the defect
+// requireTestingSlot fails on.
+func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection) (verdict gateVerdict, err error) {
+	const op = "daemon.merge.tests"
+	r.o.requireTestingSlot(ctx, r, round)
+	dir := r.subject.dir
+	g := r.newGateRun(round, r.o.deps.Now(), selection.Suites)
 	r.setStep(ctx, footer.StepTesting, nil)
 	// THE RUN IS A SUBTAB OF THE ONE TESTS TAB, which stands live again for it.
 	r.openTesting(round)

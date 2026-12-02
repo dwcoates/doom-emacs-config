@@ -1141,14 +1141,26 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 			round = r.openTab(ctx, TabTests)
 		}
 		// EVERY STEP'S RECORD NAMES ITS ATTEMPT'S TIP AND TARGET: a branch
-		// already on the tip took no rebasing step to record them.
-		if err := r.checkpoint(ctx, TabTests, func(d *progressDoc) {
-			d.TargetBranch, d.Tip = targetBranch, tip
-			d.FixAttempt, d.Turn, d.FailingSuites, d.FailingArchive, d.FailingTail = attempt, "", nil, "", ""
-		}); err != nil {
+		// already on the tip took no rebasing step to record them. Each tests
+		// round of the gate's phases is recorded the same way.
+		checkpoint := func(phase int) error {
+			return r.checkpoint(ctx, TabTests, func(d *progressDoc) {
+				d.TargetBranch, d.Tip, d.GatePhase = targetBranch, tip, phase
+				d.FixAttempt, d.Turn, d.FailingSuites, d.FailingArchive, d.FailingTail = attempt, "", nil, "", ""
+			})
+		}
+		// A RESUMED GATE KEEPS THE PHASE ITS RECORD NAMES, and every other
+		// gate starts at its first.
+		phase := 0
+		if resumeTests && attempt == fromAttempt {
+			r.mu.Lock()
+			phase = r.prog.GatePhase
+			r.mu.Unlock()
+		}
+		if err := checkpoint(phase); err != nil {
 			return "", nil, err
 		}
-		verdict, err := r.gate(ctx, round, tip, head)
+		verdict, err := r.gatePhases(ctx, round, tip, head, checkpoint)
 		if err == nil {
 			err = stillWanted(ctx)
 		}

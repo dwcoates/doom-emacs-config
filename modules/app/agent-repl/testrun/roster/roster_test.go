@@ -706,9 +706,9 @@ func TestRuleSuitesAreTheRulesSuitesInRosterOrder(t *testing.T) {
 	}
 }
 
-// A rule suite runs before every merge is admitted, so it must run in every
-// run that selects it: one gated on a mode (coverage, naming) would pass the
-// pre-queue check by never running.
+// A rule suite runs first in every merge gate, so it must run in every run
+// that selects it: one gated on a mode (coverage, naming) would pass the
+// gate's first round by never running.
 func TestEveryRuleSuiteRunsInEveryRunThatSelectsIt(t *testing.T) {
 	for _, s := range Suites {
 		if !s.Rules {

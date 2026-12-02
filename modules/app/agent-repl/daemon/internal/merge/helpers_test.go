@@ -4017,8 +4017,8 @@ func writeRunEvents(argv []string, units []*testrunv1.TestRunUnitEnded) error {
 
 // harness is one orchestrator with every fake it was built from.
 type harness struct {
-	// ruleSuites is what Deps.RuleSuites answers: none, so no rule check
-	// runs, unless a rule check test names some.
+	// ruleSuites is what Deps.RuleSuites answers: none, so every gate runs
+	// its selection in one round, unless a test names some.
 	ruleSuites []string
 	// meter keeps every metric the orchestrator recorded.
 	meter *fakeMeter

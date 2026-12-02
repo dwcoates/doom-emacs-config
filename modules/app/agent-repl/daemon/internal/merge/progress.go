@@ -103,7 +103,11 @@ type progressDoc struct {
 	Replayed      int         `json:"replayed"`
 	ConflictFiles []string    `json:"conflict_files,omitempty"`
 	FixAttempt    int         `json:"fix_attempt"`
-	FailingSuites []string    `json:"failing_suites,omitempty"`
+	// GatePhase is the phase of the tests round's gate the live round runs
+	// (gatePhases: 0 the rule suites, 1 the rest), so a resume watches the
+	// run it recorded as the phase it belongs to, never as another.
+	GatePhase     int      `json:"gate_phase,omitempty"`
+	FailingSuites []string `json:"failing_suites,omitempty"`
 	// FailingArchive and FailingTail are the failing gate run a fixing
 	// attempt's brief names, kept so a brief the restart cut off before it
 	// reached the session is composed again whole.

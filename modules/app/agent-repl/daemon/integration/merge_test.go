@@ -643,23 +643,29 @@ func TestTheTestsTabPaintsANSISpansFromTheScriptedOutput(t *testing.T) {
 	// this test's concern, only that the ANSI escape was parsed into a span
 	// wherever it landed, and that no raw escape reached the wire on any of
 	// them.
-	runRow := f.awaitRowInFeed(mergeRow.GetId(), "the settled run", func(row *frontendv1.FeedRow) bool {
-		return row.GetMergeTab().GetTestsRun().GetSettled() != nil
-	})
-	suites := runRow.GetMergeTab().GetTestsRun().GetOutput().GetSuites()
-	var found bool
-	for _, suite := range suites {
-		for _, span := range suite.GetOutput() {
-			if span.GetPaintClass() == "ansi-fg-green" && strings.Contains(span.GetText(), "all green") {
-				found = true
+	// The gate runs the rule suites in a tests round of their own before the
+	// rest, so the run that carries the scripted output is the settled round
+	// whose suites hold a green span, not the first settled round.
+	carriesGreen := func(row *frontendv1.FeedRow) bool {
+		if row.GetMergeTab().GetTestsRun().GetSettled() == nil {
+			return false
+		}
+		for _, suite := range row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+			for _, span := range suite.GetOutput() {
+				if span.GetPaintClass() == "ansi-fg-green" && strings.Contains(span.GetText(), "all green") {
+					return true
+				}
 			}
+		}
+		return false
+	}
+	runRow := f.awaitRowInFeed(mergeRow.GetId(), "the settled run carrying the green span", carriesGreen)
+	for _, suite := range runRow.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+		for _, span := range suite.GetOutput() {
 			if strings.ContainsAny(span.GetText(), "\x1b") {
 				t.Fatalf("a raw ANSI escape reached the wire: span = %+v, want the daemon to have parsed it", span)
 			}
 		}
-	}
-	if !found {
-		t.Fatalf("tests tab suites = %v, want some suite's output to carry a span {text: contains %q, paint_class: ansi-fg-green}", suites, "all green")
 	}
 }
 

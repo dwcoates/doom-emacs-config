@@ -9,6 +9,6 @@
 //
 // It is also the home of every rule test of the daemon module (daemonrules)
 // and of the helpers that read the daemon's sources for them (internal/), so
-// the whole rule suite runs on a branch before its merge is admitted to the
-// queue rather than only in the gate.
+// the whole rule suite runs first in the merge gate, in a tests round of its
+// own, before the rest of the gate's suites.
 package reposcans

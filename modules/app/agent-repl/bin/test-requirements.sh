@@ -1969,6 +1969,14 @@ test_a_service_with_a_program_runs_from_it() {
   else fail "service program" "rc=$RC" "$OUT" "$(cat "$plist" 2>/dev/null)"; fi
 }
 
+test_a_service_with_a_program_needs_no_cache_binary() {
+  program_service_case 'mkdir -p "$HOME/Applications/Svc.app/Contents/MacOS" && printf "#!/bin/sh\n" >"$HOME/Applications/Svc.app/Contents/MacOS/Svc" && chmod +x "$HOME/Applications/Svc.app/Contents/MacOS/Svc"'
+  run install
+  if [ "$RC" -eq 0 ] && ! has "is not built"; then
+    pass "a service with a program installs without a cache copy of its binary"
+  else fail "program without cache binary" "rc=$RC" "$OUT"; fi
+}
+
 test_a_service_whose_program_is_not_installed_is_missing() {
   program_service_case ''
   mkdir -p "$CASE/home/.cache/agent-repl/bin/Svc.app/Contents/MacOS"

@@ -8,8 +8,8 @@
 ;;
 ;; A rule test reads the module's elisp sources as data and holds them to a
 ;; structural rule.  Rule tests are no one module's tests, so they live by
-;; rule area in `test-rules-*.el', the `ert-rules' suite every branch runs
-;; before its merge is admitted (lisp/AGENTS.md, "Rule tests").
+;; rule area in `test-rules-*.el', the `ert-rules' suite the merge gate
+;; runs first (lisp/AGENTS.md, "Rule tests").
 
 ;;; Code:
 

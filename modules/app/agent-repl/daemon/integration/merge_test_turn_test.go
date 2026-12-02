@@ -36,8 +36,25 @@ type turnGate struct {
 
 // turnGateScript is the gate's body: record the start, tell the test where
 // it runs, wait for its verdict, record the end, and exit with it.
+//
+// THE GATE RUNS THE RULE SUITES IN A RUN OF THEIR OWN FIRST (merge.gatePhases),
+// so a selection holding both kinds invokes this script twice. A run naming
+// only the rule suites passes at once, without taking part in the turn; the
+// turn is held by the run of the rest, which is the run this test sees.
 const turnGateScript = `#!/bin/bash
 ctl=%q
+suites=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "--suites" ]; then suites="$2"; fi
+  shift
+done
+if [ -n "$suites" ]; then
+  onlyrules=1
+  for suite in ${suites//,/ }; do
+    case "$suite" in repo-scans|byte-compile|shellcheck|ert-rules|webapp-rules) ;; *) onlyrules=0 ;; esac
+  done
+  if [ "$onlyrules" = 1 ]; then echo "daemon: passed in 1s"; exit 0; fi
+fi
 printf 'start %%s\n' "$PWD" >> "$ctl/log"
 printf '%%s\n' "$PWD" > "$ctl/started"
 read -r code < "$ctl/release"

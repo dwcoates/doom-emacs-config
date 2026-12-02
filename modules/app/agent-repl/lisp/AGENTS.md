@@ -292,8 +292,8 @@ A rule test reads the module's elisp sources from disk as data and holds them
 to a structural rule ("no file calls X but Y", "every Z goes through one
 helper"). Rule tests are no one module's tests, so the one-file-per-source
 rule does not place them: they live by rule area in `test-rules-*.el`, the
-`ert-rules` suite (`testrun/roster/roster.go`), which every branch runs before
-its merge is admitted to the queue: `test-rules-logging.el`,
+`ert-rules` suite (`testrun/roster/roster.go`), which the merge gate runs
+first, in a tests round of its own: `test-rules-logging.el`,
 `test-rules-modules.el`, `test-rules-wire.el`, `test-rules-views.el`,
 `test-rules-suites.el` (rules over the suites themselves),
 `test-rules-declarations.el`, `test-rules-no-throw-on-input.el` and

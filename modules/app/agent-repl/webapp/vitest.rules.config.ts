@@ -7,9 +7,9 @@ import unit from "./vitest.config";
 /**
  * THE RULE SUITE'S CONFIG (testrun's `webapp-rules` suite): the tests in
  * `rules/`, each reading the webapp's own source (`src/`, its stylesheets,
- * the page shell, the test code) to hold it to a structural rule. Every branch
- * runs this suite before its merge is admitted to the queue, so it holds
- * only rules and stays cheap; `rules/source-reads.test.ts` fails a
+ * the page shell, the test code) to hold it to a structural rule. The merge
+ * gate runs this suite first, in a tests round of its own, so it holds only
+ * rules and stays cheap; `rules/source-reads.test.ts` fails a
  * source-reading test anywhere else.
  *
  * It is the unit config (its environment, setup files, aliases and bounds)
