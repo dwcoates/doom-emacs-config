@@ -333,22 +333,13 @@ reach-through lives here once instead of at every reader."
   (plist-get (plist-get row :name) :text))
 
 (defun agent-repl-roster-row-status (row)
-  "Return ROW's status arm keyword — the set arm IS the status."
+  "Return ROW's status arm keyword — the set arm IS the status.
+It is the arm ROW is DRAWN with, its tab, mark and color alike: the daemon
+has already applied the vendor-wait hold, drawing a wait on the vendor
+younger than the hold `:thinking\=' and republishing the row with its own
+`:submitting\=' or `:awaiting-response\=' arm when the hold ends, so Emacs
+maps nothing."
   (plist-get (plist-get row :status) :arm))
-
-(defun agent-repl-roster-row-drawn-status (row)
-  "Return the status arm keyword ROW is DRAWN with: its tab, mark and color.
-The row\='s own arm (`agent-repl-roster-row-status\=') except while its
-`:submitting\=' or `:awaiting-response\=' arm carries `within_grace': a wait on
-the vendor younger than the daemon\='s vendor-wait grace (owner ruling,
-2026-12-01) draws the working color, which is `:thinking\='s, the red the
-vocabulary\='s `vendor_wait_grace\=' names, and turns blue when the daemon
-clears the flag."
-  (let ((status (plist-get row :status)))
-    (if (and (memq (plist-get status :arm) '(:submitting :awaiting-response))
-             (plist-get status :value))
-        :thinking
-      (plist-get status :arm))))
 
 (defun agent-repl-roster-row-availability (row)
   "Return ROW's availability arm keyword.
@@ -1588,8 +1579,8 @@ Nil before WS\='s first push: no verdict holds a page."
 
 (defun agent-repl-roster-status-for-ws (ws)
   "Return the status arm WS's row is drawn with, or nil before its first push.
-See `agent-repl-roster-row-drawn-status'."
-  (agent-repl-roster--for-ws ws #'agent-repl-roster-row-drawn-status))
+See `agent-repl-roster-row-status'."
+  (agent-repl-roster--for-ws ws #'agent-repl-roster-row-status))
 
 (defun agent-repl-roster--for-ws (ws reader)
   "Return READER applied to WS's current roster row, or nil.

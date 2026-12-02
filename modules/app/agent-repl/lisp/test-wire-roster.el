@@ -3217,31 +3217,25 @@ are retired with the async merge: a subject carrying either is refused."
                  '(("error" "success") ("last" "more") ("notReady" "unknownRepository")
                    ("mostRecentlyCreated" "mostRecentlyMerged")))))
 
-;;; test-wire-roster.el ends here
 
-(ert-deftest agent-repl-test-wire-roster-submitting-and-awaiting-response-carry-within-grace ()
-  "Within the vendor-wait grace the two wait arms decode their flag as t."
-  (dolist (case '((submitting :submitting "{\"withinGrace\":true}" t)
-                  (submitting :submitting "{\"withinGrace\":false}" nil)
-                  (submitting :submitting "{}" nil)
-                  (awaitingResponse :awaiting-response "{\"withinGrace\":true}" t)
-                  (awaitingResponse :awaiting-response "{}" nil)))
+(ert-deftest agent-repl-test-wire-roster-submitting-and-awaiting-response-are-empty ()
+  "The two wait arms carry nothing: the daemon applies the vendor-wait hold."
+  (dolist (case '((submitting :submitting) (awaitingResponse :awaiting-response)))
     (should (equal (plist-get (agent-repl-test-wire-roster--decode
                                #'agent-repl-wire-decode-roster-row
                                (agent-repl-test-wire-roster--row
-                                (format "\"%s\":%s" (nth 0 case) (nth 2 case))))
+                                (format "\"%s\":{}" (nth 0 case))))
                               :status)
-                   (list :arm (nth 1 case) :value (nth 3 case))))))
+                   (list :arm (nth 1 case) :value nil)))))
 
-(ert-deftest agent-repl-test-wire-roster-within-grace-refuses-an-unknown-field ()
-  "The wait arms state `within_grace' alone; any other field is refused."
-  (should (equal (agent-repl-test-wire-roster--breach
-                  #'agent-repl-wire-decode-roster-row-status-submitting
-                  "{\"late\":true}")
-                 '("RosterRowStatusSubmitting" late "unknown field"))))
+(ert-deftest agent-repl-test-wire-roster-wait-arms-refuse-the-retired-within-grace ()
+  "A wait arm carrying the retired `within_grace' field is a breach."
+  (dolist (case '(("RosterRowStatusSubmitting"
+                   agent-repl-wire-decode-roster-row-status-submitting)
+                  ("RosterRowStatusAwaitingResponse"
+                   agent-repl-wire-decode-roster-row-status-awaiting-response)))
+    (should (equal (agent-repl-test-wire-roster--breach
+                    (nth 1 case) "{\"withinGrace\":true}")
+                   (list (nth 0 case) 'withinGrace "unknown field")))))
 
-(ert-deftest agent-repl-test-wire-roster-within-grace-refuses-a-non-boolean ()
-  "A within_grace that is no boolean is a breach."
-  (should (car (agent-repl-test-wire-roster--breach
-                #'agent-repl-wire-decode-roster-row-status-awaiting-response
-                "{\"withinGrace\":\"yes\"}"))))
+;;; test-wire-roster.el ends here
