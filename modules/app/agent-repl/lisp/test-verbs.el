@@ -3073,7 +3073,8 @@ directories need not exist."
         (should (agent-repl-test-verbs--request :create))))))
 
 (ert-deftest agent-repl-verbs-explanation-engine-oneshot-refuses-without-multi-repo-root ()
-  "An unset `MULTI_REPO_ROOT\=' is refused, logged as an error, before the commission is read."
+  "An unset `MULTI_REPO_ROOT\=' is refused and logged as an error before the commission is read.
+The one request it sends tells the current workspace of the unset root."
   ;; Arrange.
   (let (logged)
     (agent-repl-test-verbs--with nil
@@ -3086,7 +3087,11 @@ directories need not exist."
           (let ((err (should-error (agent-repl-create-explanation-engine-oneshot nil) :type 'user-error)))
             ;; Assert.
             (should (string-match-p "MULTI_REPO_ROOT is unset" (cadr err)))
-            (should-not agent-repl-test-verbs--sent)
+            (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
+            (should (string-match-p "SPC TAB O"
+                                    (plist-get (plist-get (plist-get (cdr (car agent-repl-test-verbs--sent)) :feature)
+                                                          :value)
+                                               :refused)))
             (should (member "elisp.verbs.explanation-engine-repository-unresolved cause=multi-repo-root-unset"
                             logged))))))))
 

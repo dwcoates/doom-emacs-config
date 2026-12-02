@@ -232,7 +232,8 @@ func StartsAgentTurn(origin conversationv1.PromptOrigin) bool {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_SUBSECTION_PLACEMENT,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_REMOTE_CONTROL,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MAIN_SYNC_REPAIR,
-		conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE:
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_CONFIGURATION_NOTICE:
 		return true
 	}
 	panic(fmt.Sprintf("promptorigin: origin %s is not classified as starting an agent turn or not", origin))
