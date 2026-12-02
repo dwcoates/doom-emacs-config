@@ -59,6 +59,8 @@ const (
 	openingQuestion = HeadingQuestion + ":\n\n"
 	// openingQuestionPrompt introduces a prompt asked about.
 	openingQuestionPrompt = HeadingQuestionPrompt + ":\n\n"
+	// noteSeparator sets a quote's note apart from the fenced quote before it.
+	noteSeparator = "\n\n"
 	// closing introduces the person's own words. It ENDS IN A NEWLINE because
 	// the blocks of a prompt are delivered joined by one, so the person's words
 	// follow it after a blank line.
@@ -124,17 +126,40 @@ func questionText(opening, quoted, words string) string {
 // fence, and the marker introducing the person's words. QUOTEDROW is the
 // quoted bubble's feed row id, kept so a reply's entries answer it.
 func Block(markdown string, prompt bool, quotedRow string) *conversationv1.UserContentBlock {
+	return BlockWithNote(markdown, prompt, quotedRow, "")
+}
+
+// BlockWithNote is Block with NOTE, the daemon's own words about the quoted
+// bubble, between the fenced quote and the marker introducing the person's
+// words. An empty NOTE is Block.
+func BlockWithNote(markdown string, prompt bool, quotedRow, note string) *conversationv1.UserContentBlock {
 	opening := openingResponse
 	if prompt {
 		opening = openingPrompt
 	}
-	return quoteBlock(opening, markdown, quotedRow)
+	return quoteBlock(opening, markdown, quotedRow, note)
+}
+
+// PrecompactionNote is the note a quote carries when the quoted bubble was
+// said before the workspace's most recent compaction: it names the transcript
+// TRANSCRIPT, which still holds the conversation the compaction summarized.
+// The feed draws it in the expanded bubble beside the quote, and the agent
+// reads it with the quote.
+func PrecompactionNote(transcript string) string {
+	return "⟢ Note: the quoted bubble is from before this conversation's most recent compaction." +
+		" The transcript of that earlier conversation is at " + transcript +
+		" — if you need more context than the quote gives, search it there."
 }
 
 // quoteBlock is THE quote block: OPENING, the quoted text inside its code
-// fence, and the marker introducing the person's words, naming QUOTEDROW.
-func quoteBlock(opening, quoted, quotedRow string) *conversationv1.UserContentBlock {
-	text := opening + Fenced(quoted) + closing
+// fence, NOTE when there is one, and the marker introducing the person's
+// words, naming QUOTEDROW.
+func quoteBlock(opening, quoted, quotedRow, note string) *conversationv1.UserContentBlock {
+	text := opening + Fenced(quoted)
+	if note != "" {
+		text += noteSeparator + note
+	}
+	text += closing
 	return &conversationv1.UserContentBlock{
 		Block: &conversationv1.UserContentBlock_Quote{Quote: &conversationv1.UserQuoteBlock{Text: text, QuotedRow: quotedRow}},
 	}
@@ -150,6 +175,9 @@ func quoteBlock(opening, quoted, quotedRow string) *conversationv1.UserContentBl
 type Parts struct {
 	Heading string
 	Quoted  string
+	// Note is the daemon's note about the quoted bubble (BlockWithNote), empty
+	// when the quote carries none.
+	Note    string
 	Closing string
 }
 
@@ -177,14 +205,26 @@ func Split(text string) (Parts, error) {
 		return Parts{}, ErrNotComposed
 	}
 	fence, body, ok := strings.Cut(fencedText, "\n")
-	if !ok || !strings.HasSuffix(body, "\n"+fence) {
+	if !ok {
 		return Parts{}, ErrNotComposed
 	}
-	quoted := body[:len(body)-len("\n"+fence)]
-	if Fenced(quoted) != fencedText {
+	// The fence is longer than any run of backticks inside the quoted text, so
+	// the first line holding it is the one that closes it.
+	quoted, after, ok := strings.Cut(body, "\n"+fence)
+	if !ok {
 		return Parts{}, ErrNotComposed
 	}
-	return Parts{Heading: heading, Quoted: quoted, Closing: ClosingMarker}, nil
+	var note string
+	if after != "" {
+		note, ok = strings.CutPrefix(after, noteSeparator)
+		if !ok || note == "" {
+			return Parts{}, ErrNotComposed
+		}
+	}
+	if Fenced(quoted)+after != fencedText {
+		return Parts{}, ErrNotComposed
+	}
+	return Parts{Heading: heading, Quoted: quoted, Note: note, Closing: ClosingMarker}, nil
 }
 
 // Quote is SAID replying to a selected bubble: the bubble's quote ahead of
@@ -192,14 +232,19 @@ func Split(text string) (Parts, error) {
 // naming QUOTEDROW, the quoted bubble's feed row. SAID itself
 // is not modified.
 func Quote(said *conversationv1.UserSaid, markdown string, prompt bool, quotedRow string) *conversationv1.UserSaid {
-	return prepend(said, Block(markdown, prompt, quotedRow))
+	return QuoteWithNote(said, markdown, prompt, quotedRow, "")
+}
+
+// QuoteWithNote is Quote with NOTE in the quote block (BlockWithNote).
+func QuoteWithNote(said *conversationv1.UserSaid, markdown string, prompt bool, quotedRow, note string) *conversationv1.UserSaid {
+	return prepend(said, BlockWithNote(markdown, prompt, quotedRow, note))
 }
 
 // Highlighted is SAID asking about WORDS the person highlighted in one of the
 // agent's responses: the words' quote ahead of every block the person
 // composed. The highlight quotes no feed row. SAID itself is not modified.
 func Highlighted(said *conversationv1.UserSaid, words string) *conversationv1.UserSaid {
-	return prepend(said, quoteBlock(openingHighlight, words, ""))
+	return prepend(said, quoteBlock(openingHighlight, words, "", ""))
 }
 
 // prepend is SAID with QUOTE ahead of its blocks.

@@ -17679,7 +17679,12 @@ type FeedQuoteBlock struct {
 	// The quoted bubble's row (conversation.v1.UserQuoteBlock.quoted_row),
 	// absent on a quote recorded before it was kept. The daemon binds a reply's
 	// entries to it (FeedResponse.answers).
-	QuotedRow     *FeedId `protobuf:"bytes,5,opt,name=quoted_row,json=quotedRow,proto3,oneof" json:"quoted_row,omitempty"`
+	QuotedRow *FeedId `protobuf:"bytes,5,opt,name=quoted_row,json=quotedRow,proto3,oneof" json:"quoted_row,omitempty"`
+	// The daemon's own note about the quoted bubble, drawn in the bubble's
+	// EXPANDED view only, between the quoted text and the closing marker: that
+	// the bubble is from before the workspace's most recent compaction, and the
+	// transcript that still holds it. Empty when the quote carries none.
+	Note          string `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17740,6 +17745,13 @@ func (x *FeedQuoteBlock) GetQuotedRow() *FeedId {
 		return x.QuotedRow
 	}
 	return nil
+}
+
+func (x *FeedQuoteBlock) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 // ①b A prompt one agent addressed to another — the user kind's sibling,
@@ -32530,13 +32542,14 @@ const file_frontend_v1_feed_proto_rawDesc = "" +
 	"\x03src\x18\x01 \x01(\tR\x03src\x12\x10\n" +
 	"\x03alt\x18\x02 \x01(\tR\x03alt\"*\n" +
 	"\x14FeedUnsupportedBlock\x12\x12\n" +
-	"\x04kind\x18\x01 \x01(\tR\x04kind\"\xb0\x01\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\"\xc4\x01\n" +
 	"\x0eFeedQuoteBlock\x12\x18\n" +
 	"\aheading\x18\x02 \x01(\tR\aheading\x12\x16\n" +
 	"\x06quoted\x18\x03 \x01(\tR\x06quoted\x12\x18\n" +
 	"\aclosing\x18\x04 \x01(\tR\aclosing\x127\n" +
 	"\n" +
-	"quoted_row\x18\x05 \x01(\v2\x13.frontend.v1.FeedIdH\x00R\tquotedRow\x88\x01\x01B\r\n" +
+	"quoted_row\x18\x05 \x01(\v2\x13.frontend.v1.FeedIdH\x00R\tquotedRow\x88\x01\x01\x12\x12\n" +
+	"\x04note\x18\x06 \x01(\tR\x04noteB\r\n" +
 	"\v_quoted_rowJ\x04\b\x01\x10\x02R\x04text\"\xc1\x03\n" +
 	"\x0fFeedAgentPrompt\x12=\n" +
 	"\aaddress\x18\x01 \x01(\v2#.frontend.v1.FeedAgentPromptAddressR\aaddress\x124\n" +

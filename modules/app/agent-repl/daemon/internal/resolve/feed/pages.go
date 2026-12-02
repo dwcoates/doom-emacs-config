@@ -422,6 +422,13 @@ func cutsContext(row *frontendv1.FeedRow) bool {
 	return false
 }
 
+// compactsContext reports whether a row is a separation that COMPACTED the
+// context, as cutsContext reports for a clear too.
+func compactsContext(row *frontendv1.FeedRow) bool {
+	_, compacted := row.GetSeparation().GetKind().(*frontendv1.FeedSessionSeparation_Compacted)
+	return compacted
+}
+
 // endsHistory reports whether a row is a separation the feed's history ends
 // at: a clear, which nothing survived.
 func endsHistory(row *frontendv1.FeedRow) bool {

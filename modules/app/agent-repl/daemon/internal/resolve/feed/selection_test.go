@@ -409,6 +409,77 @@ func TestBubbleTextReadsAnInterimResponse(t *testing.T) {
 	}
 }
 
+// TestBubbleTextReportsWhetherARowPredatesTheNewestCompaction pins
+// RowText.BeforeCompaction: true for a bubble above the newest compaction
+// divider, false for one below it, and false while no compaction stands.
+func TestBubbleTextReportsWhetherARowPredatesTheNewestCompaction(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(h *harness)
+		want  map[string]bool
+	}{
+		{
+			name:  "no compaction stands",
+			setup: func(h *harness) {},
+			want:  map[string]bool{"prose-before": false},
+		},
+		{
+			name: "a bubble above the compaction predates it and one below does not",
+			setup: func(h *harness) {
+				h.cutAt("entry-1", compactedCut("summary"))
+				h.deliverPrompt("turn-2", "next")
+				h.send(responseSuccessActivity("prose-after", "after"))
+			},
+			want: map[string]bool{"prose-before": true, "prose-after": false},
+		},
+		{
+			name: "a second compaction moves the bound past the first one's later bubble",
+			setup: func(h *harness) {
+				h.cutAt("entry-1", compactedCut("summary"))
+				h.deliverPrompt("turn-2", "next")
+				h.send(responseSuccessActivity("prose-after", "after"))
+				h.cutAt("entry-2", compactedCut("summary two"))
+			},
+			want: map[string]bool{"prose-before": true, "prose-after": true},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.deliverPrompt("turn-1", "do the thing")
+			h.send(responseSuccessActivity("prose-before", "before"))
+			tt.setup(h)
+
+			// Act / Assert.
+			for unit, want := range tt.want {
+				text, ok := h.resolver.BubbleText(testWorkspace, &frontendv1.FeedId{Value: h.responseRowID(unit)})
+				if !ok || text.BeforeCompaction != want {
+					t.Fatalf("BubbleText(%s) = (%+v, %v), want BeforeCompaction %v", unit, text, ok, want)
+				}
+			}
+		})
+	}
+}
+
+// TestBubbleTextIgnoresAClearWhenReportingCompaction pins that only a
+// compaction divider bounds BeforeCompaction, never a clear.
+func TestBubbleTextIgnoresAClearWhenReportingCompaction(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.deliverPrompt("turn-1", "do the thing")
+	h.send(responseSuccessActivity("prose-1", "before"))
+	h.cutAt("entry-1", &conversationv1.ContextCut{Cut: &conversationv1.ContextCut_Cleared{Cleared: &conversationv1.ContextCleared{}}})
+
+	// Act.
+	text, ok := h.resolver.BubbleText(testWorkspace, &frontendv1.FeedId{Value: h.responseRowID("prose-1")})
+
+	// Assert.
+	if !ok || text.BeforeCompaction {
+		t.Fatalf("BubbleText = (%+v, %v), want BeforeCompaction false after only a clear", text, ok)
+	}
+}
+
 // TestBubbleTextMissesAnUnknownRow pins the miss a quote falls back on.
 func TestBubbleTextMissesAnUnknownRow(t *testing.T) {
 	// Arrange.

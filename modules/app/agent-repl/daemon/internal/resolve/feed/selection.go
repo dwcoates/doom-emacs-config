@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"slices"
 	"strings"
 
 	"agentrepl/logging/logsite"
@@ -211,6 +212,10 @@ type RowText struct {
 	// Prompt is true for a prompt (a user's, or one agent's to another) and
 	// false for an agent's response bubble, so a quote can say which it quotes.
 	Prompt bool
+	// BeforeCompaction is true when the row sits above the feed's newest
+	// compaction divider: it was said before the workspace's most recent
+	// compaction. False when the feed holds no compaction divider.
+	BeforeCompaction bool
 }
 
 // SelectableText answers the text of one selectable root-feed row as
@@ -251,7 +256,19 @@ func (r *resolver) rootRowText(ws ids.WorkspaceID, id *frontendv1.FeedId, rule f
 		return RowText{}, false
 	}
 	markdown, ok := rule(row)
-	return RowText{Markdown: markdown, Prompt: isPromptRow(row)}, ok
+	return RowText{Markdown: markdown, Prompt: isPromptRow(row), BeforeCompaction: beforeCompaction(root, id.GetValue())}, ok
+}
+
+// beforeCompaction reports whether the row ID sits above F's newest compaction
+// divider (the newest separation that compacted, not one that cleared).
+func beforeCompaction(f *feedState, id string) bool {
+	order := durableOrder(f)
+	compacted := newestIndex(f, order, compactsContext)
+	if compacted < 0 {
+		return false
+	}
+	at := slices.Index(order, id)
+	return at >= 0 && at < compacted
 }
 
 // bubbleMarkdown is THE ONE RULE for which rows are bubbles with text, and

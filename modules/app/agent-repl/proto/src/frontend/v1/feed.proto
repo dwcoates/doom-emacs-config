@@ -2954,6 +2954,11 @@ message FeedQuoteBlock {
   // absent on a quote recorded before it was kept. The daemon binds a reply's
   // entries to it (FeedResponse.answers).
   optional FeedId quoted_row = 5;
+  // The daemon's own note about the quoted bubble, drawn in the bubble's
+  // EXPANDED view only, between the quoted text and the closing marker: that
+  // the bubble is from before the workspace's most recent compaction, and the
+  // transcript that still holds it. Empty when the quote carries none.
+  string note = 6;
 }
 
 // ①b A prompt one agent addressed to another — the user kind's sibling,

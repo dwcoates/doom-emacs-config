@@ -19,7 +19,6 @@ import (
 	"agent-repld/internal/promptorigin"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/refusalarm"
-	"agent-repld/internal/replyquote"
 	"agent-repld/internal/resolve/feed"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
@@ -193,7 +192,10 @@ func (s *server) SubmitPrompt(
 				NotFound: true,
 			})))
 		}
-		said = replyquote.Quote(said, quoted.Markdown, quoted.Prompt, ref.GetValue())
+		var err error
+		if said, err = s.quoteBubble(ctx, subject.Record.ID, said, quoted, ref); err != nil {
+			return nil, fail(subject.Log, rpc, err)
+		}
 	}
 
 	// VALIDATED ABOVE through the same mapping, so a failure here is a

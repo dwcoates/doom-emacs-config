@@ -14,6 +14,8 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"agent-repld/internal/account"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/replyquote"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
@@ -134,6 +136,25 @@ func TestAnUnresolvedFeedLinksQuestionQuotesTheSourceBubble(t *testing.T) {
 	// Assert: quoted exactly as a reply to a selected response is — the
 	// quote its own leading block, the question the block after it.
 	want := replyquote.Quote(said("which file is nowhere.md?"), "see [AGENTS](nowhere.md)", false, "row-1")
+	if !proto.Equal(h.Prompts.lastSaid, want) {
+		t.Fatalf("question = %v, want %v", h.Prompts.lastSaid, want)
+	}
+}
+
+func TestAnUnresolvedFeedLinksQuestionNamesThePrecompactionTranscriptForAnOlderSourceBubble(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.Feed.markdown = map[string]string{"row-1": "see [AGENTS](nowhere.md)"}
+	h.Feed.beforeCompaction = map[string]bool{"row-1": true}
+	h.DB.sessions = map[ids.WorkspaceID]wsm.Session{testWorkspaceID: {Workspace: testWorkspaceID, ConfigDir: "/home/u/.claude", VendorSessionID: "vendor-abc"}}
+	unresolvedLink(h, "nowhere.md")
+
+	// Act.
+	openFeedLink(t, h, "nowhere.md", "row-1")
+
+	// Assert: the same quote a reply to the bubble carries (quoteBubble).
+	transcript := account.TranscriptPath("/home/u/.claude", testWorkspaceDir, "vendor-abc")
+	want := replyquote.QuoteWithNote(said("which file is nowhere.md?"), "see [AGENTS](nowhere.md)", false, "row-1", replyquote.PrecompactionNote(transcript))
 	if !proto.Equal(h.Prompts.lastSaid, want) {
 		t.Fatalf("question = %v, want %v", h.Prompts.lastSaid, want)
 	}
