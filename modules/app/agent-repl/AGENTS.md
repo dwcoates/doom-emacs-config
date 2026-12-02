@@ -3091,6 +3091,9 @@ and sets `within_grace` on those messages; the webapp reads it
 (`footerStepColor`, `rosterRowMark`) and Emacs draws a row carrying it with
 the working arm (`agent-repl-roster-row-drawn-status`). A silent vendor
 (`vendor_silent`) is always blue, its threshold exceeding the grace.
+The footer's "no API response" line starts with that blue and never before:
+`ladder.VendorWaitBlue` is the one predicate the footer resolves its activity
+cell from, so the line, the blue name and the blue status indicator appear together.
 
 ### The canonical purple
 

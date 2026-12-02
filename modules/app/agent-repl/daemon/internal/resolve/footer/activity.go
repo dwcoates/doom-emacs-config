@@ -11,6 +11,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
 	"agent-repld/internal/protoarm"
+	"agent-repld/internal/resolve/ladder"
 )
 
 // THE ACTIVITY CELL is the strip's finest cell, and every status arm ALWAYS
@@ -76,7 +77,7 @@ func (r *resolver) idleActivity(s *wsState) *frontendv1.FooterStatusIdleActivity
 // the `compacting` step; then the shared salient lines; then unpinned, which
 // is most of a turn.
 func (r *resolver) workingActivity(s *wsState, step *frontendv1.FooterStatusWorking) *frontendv1.FooterStatusWorkingActivity {
-	if step.GetWaiting() != nil {
+	if ladder.VendorWaitBlue(step) {
 		return silenceActivity(s)
 	}
 	salient := func(at time.Time) *frontendv1.FooterStatusWorkingSalient {

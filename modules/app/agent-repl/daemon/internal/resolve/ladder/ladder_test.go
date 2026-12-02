@@ -386,3 +386,37 @@ func TestWithinGraceReadsTheWaitStepsFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestVendorWaitBlueIsTheWaitPastTheGrace(t *testing.T) {
+	submitting := func(grace bool) *frontendv1.FooterStatusWorking {
+		return &frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Submitting{Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{WithinGrace: grace}}}
+	}
+	awaiting := func(grace bool) *frontendv1.FooterStatusWorking {
+		return &frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_AwaitingResponse{AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{WithinGrace: grace}}}}}
+	}
+	tests := []struct {
+		name    string
+		working *frontendv1.FooterStatusWorking
+		want    bool
+	}{
+		{name: "submitting within grace", working: submitting(true)},
+		{name: "submitting past grace", working: submitting(false), want: true},
+		{name: "awaiting response within grace", working: awaiting(true)},
+		{name: "awaiting response past grace", working: awaiting(false), want: true},
+		{name: "silent vendor", working: &frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_Silent{Silent: &frontendv1.FooterSubStatusWorkingWaitingSilent{}}}}}, want: true},
+		{name: "thinking", working: &frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Thinking{Thinking: &frontendv1.FooterSubStatusWorkingThinking{}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := VendorWaitBlue(tt.working)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("VendorWaitBlue = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

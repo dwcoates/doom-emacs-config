@@ -1930,8 +1930,8 @@ type FooterStatusWorkingSalient struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When this line began standing; the client ticks the relative age.
 	At *FooterStatusActivityAt `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
-	// The one salient line. Under the `waiting` step it is ALWAYS the vendor's
-	// silence, the line that explains that step. Otherwise a compaction ranks
+	// The one salient line. Under a wait on the vendor past the grace it is
+	// ALWAYS the vendor's silence, the line that explains the blue. Otherwise a compaction ranks
 	// first, because it explains the `compacting` step; a retry next; then a
 	// deploy's progress and the push notification, in that order.
 	//
@@ -2072,11 +2072,11 @@ type FooterStatusWorkingSalient_Notification struct {
 }
 
 type FooterStatusWorkingSalient_VendorSilence struct {
-	// THE TURN WAITS ON THE VENDOR, its request unanswered or the vendor
-	// silent past the silence threshold: the line that explains the `waiting`
-	// step (FooterSubStatusWorkingWaiting), whichever its reason,
-	// standing EXACTLY while that step does, so the step never stands without
-	// it. The salient's `at` is the instant the vendor was last heard from,
+	// THE TURN WAITS ON THE VENDOR past the vendor-wait grace, its request
+	// unanswered or the vendor silent past the silence threshold: the line
+	// that explains the blue `submitting` or `waiting` step, standing EXACTLY
+	// while that step is blue (owner ruling, 2026-12-01), so the blue never
+	// stands without it and it never starts within the grace. The salient's `at` is the instant the vendor was last heard from,
 	// so the age the client ticks IS the time since the last API response.
 	// A retry outranks it: a call the vendor retries leaves `working` for the
 	// vendor fault status's `api_retrying` step, whose line is the retry's.
