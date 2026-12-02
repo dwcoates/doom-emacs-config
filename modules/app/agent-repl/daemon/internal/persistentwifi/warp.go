@@ -267,13 +267,11 @@ func (c *Controller) pauseWarpLocked(ctx context.Context, network, trigger strin
 // mu.
 func (c *Controller) resumeWarpLocked(ctx context.Context, pause WarpPause, trigger, why string) {
 	fields := dlog.Context{"trigger": trigger, "paused_on": pause.Network, "why": why}
-	took, err := c.warp.Connect(ctx)
-	fields["connect_ms"] = took.Milliseconds()
-	if err != nil {
+	switch step, err := resumeKept(ctx, c.warp, c.warpStore, fields); step {
+	case resumeConnect:
 		c.warpFailedLocked(ctx, logsite.Msg("WARP could not be connected again; the pause is kept and tried again"), trigger, err, fields)
 		return
-	}
-	if err := c.warpStore.Clear(); err != nil {
+	case resumeClear:
 		c.warpFailedLocked(ctx, logsite.Msg("WARP was connected again but its pause record could not be cleared"), trigger, err, fields)
 		return
 	}
@@ -317,6 +315,33 @@ func (c *Controller) ResumeWarp(ctx context.Context) {
 	}
 }
 
+// resumeStep is where resumeKept stopped: resumeDone when it did both
+// steps.
+type resumeStep int
+
+const (
+	resumeDone resumeStep = iota
+	resumeConnect
+	resumeClear
+)
+
+// resumeKept is THE ONE RESUME of a kept pause, the service's and the thaw
+// guard's alike: WARP is connected, and only then is the record cleared, so
+// a failed connect keeps the record for the next try. The connect's time
+// goes in fields; the step that failed and its error are answered for the
+// caller to record.
+func resumeKept(ctx context.Context, warp Warp, store WarpPauseStore, fields dlog.Context) (resumeStep, error) {
+	took, err := warp.Connect(ctx)
+	fields["connect_ms"] = took.Milliseconds()
+	if err != nil {
+		return resumeConnect, err
+	}
+	if err := store.Clear(); err != nil {
+		return resumeClear, err
+	}
+	return resumeDone, nil
+}
+
 // GuardResumeWarp is the thaw guard's settling of the WARP pause no service
 // is left to settle: a kept pause is connected again and its record cleared.
 // A failure is recorded at ERROR and keeps the record for the next service.
@@ -331,14 +356,13 @@ func GuardResumeWarp(ctx context.Context, warp Warp, store WarpPauseStore, log d
 		return nil
 	}
 	fields := dlog.Context{"trigger": trigger, "paused_on": pause.Network}
-	took, err := warp.Connect(ctx)
-	fields["connect_ms"] = took.Milliseconds()
-	if err != nil {
+	step, err := resumeKept(ctx, warp, store, fields)
+	switch step {
+	case resumeConnect:
 		fields["cause"] = err.Error()
 		log.Error(opWarp, "the thaw guard could not connect WARP again; the pause is kept for the next service", fields)
 		return err
-	}
-	if err := store.Clear(); err != nil {
+	case resumeClear:
 		fields["cause"] = err.Error()
 		log.Error(opWarp, "the thaw guard connected WARP again but could not clear its pause record", fields)
 		return err

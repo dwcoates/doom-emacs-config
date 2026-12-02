@@ -661,3 +661,39 @@ func TestTheStandingSaysWhetherTheMacIsOnTheHotspot(t *testing.T) {
 		})
 	}
 }
+
+func TestResumeKeptConnectsBeforeItClears(t *testing.T) {
+	cases := []struct {
+		name     string
+		connect  answer
+		clrErr   error
+		want     resumeStep
+		wantKept bool
+	}{
+		{name: "both steps", connect: answer{}, want: resumeDone},
+		{name: "a failed connect keeps the record", connect: answer{code: 1}, want: resumeConnect, wantKept: true},
+		{name: "a failed clear after the connect", connect: answer{}, clrErr: errors.New("read-only"), want: resumeClear, wantKept: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			r := newFakeRunner(t).on(argWarpConnect, tc.connect)
+			store := &fakeWarpStore{rec: &WarpPause{Network: hotspot}, clrErr: tc.clrErr}
+			fields := dlog.Context{}
+
+			// Act.
+			step, err := resumeKept(context.Background(), NewWarp(r, "/t/warp-cli"), store, fields)
+
+			// Assert.
+			if step != tc.want || (err != nil) != (tc.want != resumeDone) {
+				t.Fatalf("resumeKept() = (%v, %v), want step %v", step, err, tc.want)
+			}
+			if store.kept() != tc.wantKept {
+				t.Fatalf("kept = %v, want %v", store.kept(), tc.wantKept)
+			}
+			if _, ok := fields["connect_ms"]; !ok {
+				t.Fatal("the connect's time is not in the record's fields")
+			}
+		})
+	}
+}
