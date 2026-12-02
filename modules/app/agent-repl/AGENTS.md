@@ -2940,7 +2940,7 @@ A workspace the user has interacted with since its status last changed is
 status colour) and an idle sidebar row's name greys to `--muted`. A **full**
 idle row's sidebar name wears its status colour, with no fade. A working (red)
 or merging (purple) row's sidebar name holds its colour in either mode, the whole rule is
-`webapp/src/sidebar/name-tint.ts`'s. **The status itself never recedes**: the
+`webapp/src/sidebar/name-tint.ts`'s. A merge's own turn (remediation) draws the dot purple and the name red, back to purple when the merge waits in line again. **The status itself never recedes**: the
 bracket and the sidebar dot keep their colour in either mode. The mode says
 what the user has acted on; the colour says what the workspace is DOING.
 

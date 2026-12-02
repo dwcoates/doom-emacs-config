@@ -7,6 +7,7 @@ const IDLE: NameFacts = {
   shown: "noTurnRunning",
   arm: "done",
   tone: "tone-green",
+  mergeTurn: false,
   viewed: false,
   unreadTurnEnd: undefined,
 };
@@ -29,6 +30,9 @@ describe("nameTint", () => {
     // Sync merges: the merge's purple over any arm.
     { name: "holds a sync merge's name at the merge's purple", facts: { shown: "syncMerging", arm: "merging", tone: "tone-purple" }, want: { kind: "toned", tone: "tone-purple" } },
     { name: "holds a sync merge's own turn at the merge's purple", facts: { shown: "syncMerging", arm: "thinking", tone: "tone-red" }, want: { kind: "toned", tone: "tone-purple" } },
+    // A merge's own turn (remediation): the turn's red name over the purple dot.
+    { name: "draws a merge's own turn's name red", facts: { shown: "syncMerging", arm: "thinking", tone: "tone-purple", mergeTurn: true }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "draws a viewed merge turn's name red", facts: { arm: "thinking", tone: "tone-purple", mergeTurn: true, viewed: true }, want: { kind: "toned", tone: "tone-red" } },
     { name: "holds a viewed sync merge's name at the merge's purple", facts: { shown: "syncMerging", arm: "mergeQueued", tone: "tone-purple", viewed: true }, want: { kind: "toned", tone: "tone-purple" } },
     { name: "holds a toneless sync merge's name at the merge's purple", facts: { shown: "syncMerging", tone: "tone-none" }, want: { kind: "toned", tone: "tone-purple" } },
     // Background rows: the unread turn end's color, else rest; viewed grey.

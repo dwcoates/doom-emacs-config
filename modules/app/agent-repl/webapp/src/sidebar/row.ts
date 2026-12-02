@@ -380,6 +380,7 @@ export function drawRosterRow(
         shown: shown.case,
         arm: status.case,
         tone: mark.toneClass,
+        mergeTurn: markers.mergeTurn,
         viewed: mode === "partial",
         unreadTurnEnd,
       }),
