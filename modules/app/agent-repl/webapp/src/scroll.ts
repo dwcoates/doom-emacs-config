@@ -201,7 +201,7 @@ export const TAIL_LANDING_CAUSES = [
 ] as const satisfies readonly ScrollCause[];
 
 /** A cause that lands the feed at its tail (`TAIL_LANDING_CAUSES`). */
-type TailLanding = (typeof TAIL_LANDING_CAUSES)[number];
+export type TailLanding = (typeof TAIL_LANDING_CAUSES)[number];
 
 /**
  * The causes that latch the follow: every tail landing, and `latestVisible`,
