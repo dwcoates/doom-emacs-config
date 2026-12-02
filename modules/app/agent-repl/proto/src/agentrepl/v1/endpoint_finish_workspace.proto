@@ -47,7 +47,6 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "agentrepl/v1/lifecycle_config_refusal.proto";
-import "agentrepl/v1/merge_rule_checks_refusal.proto";
 import "agentrepl/v1/family.proto";
 import "agentrepl/v1/merge_queue_status.proto";
 import "agentrepl/v1/merge_version_increment.proto";
@@ -121,8 +120,12 @@ message FinishWorkspaceSuccessLandingDirectly {}
 message FinishWorkspaceError {
   // Tag 12 (`owner_lands`) is RETIRED with FinishWorkspaceOwnerLands: every
   // workspace may finish itself, so no child is refused its own finish.
-  reserved 12;
-  reserved "owner_lands";
+  // Tag 20 (`rule_checks_failed`) is RETIRED (owner ruling, 2026-12-01): a
+  // finish no longer runs the repository's rule suites before it is
+  // admitted, so it answers at once; the queued merge's gate runs them
+  // first, and a failure reaches the workspace as its fixing attempt.
+  reserved 12, 20;
+  reserved "owner_lands", "rule_checks_failed";
   oneof cause {
     // The workspace id is not in the daemon's registry.
     FinishWorkspaceUnknownWorkspace unknown_workspace = 1;
@@ -179,10 +182,6 @@ message FinishWorkspaceError {
     // one-shot was created (CreateWorkspaceOneShot.finish_placement).
     // Nothing was recorded.
     FinishWorkspacePlacementConflictsWithStored placement_conflicts_with_stored = 19;
-    // The workspace's branch failed its repository's rule suites, run in its
-    // worktree before an agent's finish is admitted to the queue. Nothing
-    // was recorded.
-    MergeRuleChecksFailed rule_checks_failed = 20;
   }
 }
 // A finish whose placement differs from its one-shot's stored placement.
