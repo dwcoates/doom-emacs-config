@@ -2820,6 +2820,17 @@ message FooterLiveWorkChips {
   // ⇄ — this workspace's OPEN children. Set iff the children panel holds at
   // least one row.
   optional FooterChipChildren children = 8;
+  // ⇉ — the workspaces this workspace is SUBSCRIBED to
+  // (agentrepl.v1.SubscribeWorkspace), open or not. Set iff the
+  // subscriptions panel holds at least one row. It sits after the children
+  // chip, so the strip's fallback reaches it last.
+  optional FooterChipSubscriptions subscriptions = 9;
+}
+// The subscriptions chip's props.
+message FooterChipSubscriptions {
+  // How many rows the subscriptions panel holds. At least 1 when this chip
+  // is set (a zero-count chip is expressed by leaving the chip unset).
+  uint32 count = 1;
 }
 // The children chip's props.
 message FooterChipChildren {
@@ -2921,6 +2932,8 @@ message FooterExpanded {
   reserved "merges";
   // The open children — the ⇄ chip's expansion.
   FooterExpandedChildren children = 9;
+  // The subscribed workspaces — the ⇉ chip's expansion.
+  FooterExpandedSubscriptions subscriptions = 10;
 }
 
 // ---- The daemon's focus ----------------------------------------------------
@@ -3067,6 +3080,22 @@ message FooterWakeupRowWakeAt {
 // agent launched into this turn.
 message FooterExpandedChildren {
   // The rows. Empty when the workspace has no open child — the chip is then
+  // unset and the panel unreachable.
+  repeated FooterChildRow rows = 1;
+}
+
+// ---- The subscriptions panel -----------------------------------------------
+
+// The ⇉ panel: one row per workspace this workspace is subscribed to, the
+// subscription oldest first. It is the children panel's EXACT format, so a
+// row is the very FooterChildRow a child's is: the followed workspace's name,
+// status, short summary, tokens, model and activity, and a clock that ticks
+// from when the SUBSCRIPTION began rather than from the workspace's creation.
+// A followed workspace need not be open: one that has landed or closed reads
+// "merged" or "closed" in the muted grey. A row leaves the moment its
+// subscription ends. A row's click selects the followed workspace.
+message FooterExpandedSubscriptions {
+  // The rows. Empty when the workspace follows nothing — the chip is then
   // unset and the panel unreachable.
   repeated FooterChildRow rows = 1;
 }

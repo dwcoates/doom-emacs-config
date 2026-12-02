@@ -50,7 +50,21 @@ func (f *fakeFeed) bubble(child ids.WorkspaceID) *frontendv1.FeedChild {
 	return nil
 }
 
-type fakeFooter struct{ sets [][]footer.OpenChild }
+type fakeFooter struct {
+	sets [][]footer.OpenChild
+	subs [][]footer.OpenChild
+}
+
+func (f *fakeFooter) SetSubscriptions(_ ids.WorkspaceID, followed []footer.OpenChild) {
+	f.subs = append(f.subs, followed)
+}
+
+func (f *fakeFooter) lastSubs() []footer.OpenChild {
+	if len(f.subs) == 0 {
+		return nil
+	}
+	return f.subs[len(f.subs)-1]
+}
 
 func (f *fakeFooter) SetOpenChildren(_ ids.WorkspaceID, children []footer.OpenChild) {
 	f.sets = append(f.sets, children)

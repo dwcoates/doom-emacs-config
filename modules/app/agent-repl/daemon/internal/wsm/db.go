@@ -1249,6 +1249,8 @@ type DB interface {
 	MarkGatherFirstTold(ctx context.Context, id GatherID, told GatherFirstTold) error
 	// MarkGatherTargetTold records one target's later notice told.
 	MarkGatherTargetTold(ctx context.Context, id GatherID, ws WorkspaceID, at time.Time) error
+	// WorkspaceSubscriptions loads every stored workspace subscription.
+	WorkspaceSubscriptions(ctx context.Context) ([]WorkspaceSubscription, error)
 	// WorkspaceSubscribers loads every subscription following a workspace.
 	WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) ([]WorkspaceSubscription, error)
 	// MainSyncTold answers the main-sync failure a repository's main

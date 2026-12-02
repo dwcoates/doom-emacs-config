@@ -1,0 +1,127 @@
+package children
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/wsm"
+)
+
+const followedWS = ids.WorkspaceID("ws-followed")
+
+func wantNames(t *testing.T, f *fixture, want []string) {
+	t.Helper()
+	if got := names(f.footer.lastSubs()); !slices.Equal(got, want) {
+		t.Errorf("subscriptions panel = %v, want %v", got, want)
+	}
+}
+
+func followed(mutate func(*wsm.Workspace)) wsm.Workspace {
+	ws := wsm.Workspace{ID: followedWS, Name: "followed", Repo: "repo-1", CreatedAt: epoch}
+	if mutate != nil {
+		mutate(&ws)
+	}
+	return ws
+}
+
+func TestSubscriptionsPanel(t *testing.T) {
+	since := epoch.Add(2 * time.Hour)
+	merged := epoch.Add(time.Hour)
+	tests := []struct {
+		name       string
+		followed   wsm.Workspace
+		mark       *sidebar.Mark
+		wantStatus string
+		wantTone   string
+		wantListed bool
+	}{
+		{"an open followed workspace reads its arm", followed(nil), &sidebar.Mark{Arm: "working", Tone: "red"}, "working", "red", true},
+		{"an open workspace with no arm yet waits", followed(nil), nil, "", "", false},
+		{"a merged followed workspace reads merged in grey", followed(func(w *wsm.Workspace) { w.Closed, w.MergedAt = true, &merged }), nil, "merged", "none", true},
+		{"a closed followed workspace reads closed in grey", followed(func(w *wsm.Workspace) { w.Closed = true }), nil, "closed", "none", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.t.SetRegistry(registry(tc.followed))
+			if tc.mark != nil {
+				f.t.SetMark(followedWS, *tc.mark)
+			}
+
+			// Act
+			f.t.Follow(parent, followedWS, since)
+
+			// Assert
+			got := f.footer.lastSubs()
+			if !tc.wantListed {
+				if len(got) != 0 {
+					t.Fatalf("listed %v, want none", names(got))
+				}
+				return
+			}
+			if len(got) != 1 {
+				t.Fatalf("listed %v, want one row", names(got))
+			}
+			if got[0].Status != tc.wantStatus || got[0].Tone != tc.wantTone || got[0].Name != "followed" {
+				t.Errorf("row = %q %q %q, want followed %q %q", got[0].Name, got[0].Status, got[0].Tone, tc.wantStatus, tc.wantTone)
+			}
+			if !got[0].OpenedAt.Equal(since) {
+				t.Errorf("clock ticks from %v, want the subscription's %v", got[0].OpenedAt, since)
+			}
+		})
+	}
+}
+
+func TestSubscriptionsAreOrderedOldestFirstAndEndWithUnfollow(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	other := wsm.Workspace{ID: "ws-other", Name: "other", Repo: "repo-1", Closed: true}
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true }), other))
+
+	// Act
+	f.t.Follow(parent, followedWS, epoch.Add(2*time.Hour))
+	f.t.Follow(parent, "ws-other", epoch.Add(time.Hour))
+
+	// Assert
+	wantNames(t, f, []string{"other", "followed"})
+	f.t.Unfollow(parent, "ws-other")
+	wantNames(t, f, []string{"followed"})
+	f.t.Unfollow(parent, followedWS)
+	wantNames(t, f, nil)
+}
+
+func TestStoredSubscriptionsDrawWhenTheSubscriberOpensAndDropWhenItCloses(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetFollowings([]wsm.WorkspaceSubscription{{Subscriber: parent, Followed: followedWS, SubscribedAt: epoch}})
+	if len(f.footer.subs) != 0 {
+		t.Fatal("a subscriber the registry has not opened drew a panel")
+	}
+
+	// Act
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true })))
+
+	// Assert
+	wantNames(t, f, []string{"followed"})
+	f.t.SetRegistry(closedRegistry(followed(func(w *wsm.Workspace) { w.Closed = true })))
+	f.t.SetRegistry(registry(followed(func(w *wsm.Workspace) { w.Closed = true })))
+	wantNames(t, f, nil)
+}
+
+func TestAFollowedWorkspacesMarkRedrawsItsSubscribers(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(followed(nil)))
+	f.t.Follow(parent, followedWS, epoch)
+	wantNames(t, f, nil)
+
+	// Act
+	f.t.SetMark(followedWS, sidebar.Mark{Arm: "working", Tone: "red"})
+
+	// Assert
+	wantNames(t, f, []string{"followed"})
+}

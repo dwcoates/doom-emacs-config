@@ -108,8 +108,15 @@ func (s *wsState) childrenChip() *frontendv1.FooterChipChildren {
 // childrenPanel is the ⇄ panel: one row per open child, in the tracker's
 // order.
 func (s *wsState) childrenPanel() *frontendv1.FooterExpandedChildren {
-	panel := &frontendv1.FooterExpandedChildren{}
-	for _, child := range s.children {
+	return &frontendv1.FooterExpandedChildren{Rows: childRows(s.children)}
+}
+
+// childRows draws CHILDREN as the panel's rows, one each, in the order given.
+// The subscriptions panel draws its rows through it too, so the two panels'
+// rows are one shape.
+func childRows(children []OpenChild) []*frontendv1.FooterChildRow {
+	var rows []*frontendv1.FooterChildRow
+	for _, child := range children {
 		row := &frontendv1.FooterChildRow{
 			Name:    &frontendv1.FooterChildRowName{Text: child.Name},
 			Status:  &frontendv1.FooterChildRowStatus{Text: child.Status, Tone: child.Tone},
@@ -127,7 +134,7 @@ func (s *wsState) childrenPanel() *frontendv1.FooterExpandedChildren {
 		if child.Model != "" {
 			row.Model = &frontendv1.FooterChildRowModel{Name: child.Model}
 		}
-		panel.Rows = append(panel.Rows, row)
+		rows = append(rows, row)
 	}
-	return panel
+	return rows
 }

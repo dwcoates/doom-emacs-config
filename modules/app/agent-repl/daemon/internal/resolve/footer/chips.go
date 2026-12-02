@@ -903,6 +903,7 @@ func (r *resolver) chips(s *wsState) *frontendv1.FooterLiveWorkChips {
 		out.Crons = &frontendv1.FooterChipCrons{Count: uint32(scheduled)}
 	}
 	out.Children = s.childrenChip()
+	out.Subscriptions = s.subscriptionsChip()
 	return out
 }
 
@@ -910,13 +911,14 @@ func (r *resolver) chips(s *wsState) *frontendv1.FooterLiveWorkChips {
 // because the selection is webview-local and the daemon never learns it.
 func (r *resolver) expanded(ws ids.WorkspaceID, s *wsState) *frontendv1.FooterExpanded {
 	return &frontendv1.FooterExpanded{
-		Tokens:   s.tok.panel(),
-		Agents:   r.agentsPanel(ws, s),
-		Tasks:    r.tasksPanel(s),
-		Shells:   r.shellsPanel(ws, s),
-		Monitors: r.monitorsPanel(s),
-		Crons:    r.cronsPanel(s),
-		Children: s.childrenPanel(),
+		Tokens:        s.tok.panel(),
+		Agents:        r.agentsPanel(ws, s),
+		Tasks:         r.tasksPanel(s),
+		Shells:        r.shellsPanel(ws, s),
+		Monitors:      r.monitorsPanel(s),
+		Crons:         r.cronsPanel(s),
+		Children:      s.childrenPanel(),
+		Subscriptions: s.subscriptionsPanel(),
 	}
 }
 

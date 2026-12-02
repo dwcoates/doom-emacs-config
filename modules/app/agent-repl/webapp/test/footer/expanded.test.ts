@@ -265,6 +265,8 @@ function oneEntryOf(panel: FooterPanel): ExpandedInit {
       return { crons: [CRON_ROW] };
     case "children":
       return { children: [CHILD_ROW] };
+    case "subscriptions":
+      return { subscriptions: [CHILD_ROW] };
   }
 }
 
@@ -1310,6 +1312,41 @@ describe("the children panel", () => {
 
   it("refuses a row with no runtime", () => {
     expect(() => drawPanel("children", { children: [{ ...CHILD_ROW, runtime: undefined }] })).toThrow(MalformedView);
+  });
+});
+
+// ---- the subscriptions panel -----------------------------------------------
+
+describe("the subscriptions panel", () => {
+  it("draws the same cells a child row draws, in the same order, but for the close control's cell", () => {
+    const cells = (panel: "children" | "subscriptions"): string[] => {
+      const { panel: drawn } = drawPanel(panel, { [panel]: [CHILD_ROW] });
+      const row = drawn.querySelector(".footer-child-row") as HTMLElement;
+      return [...row.children].map((c) => c.getAttribute("data-column") ?? c.classList[0] ?? "");
+    };
+    expect(cells("subscriptions").slice(0, -1)).toEqual(cells("children").slice(0, -1));
+    expect(cells("subscriptions")).toHaveLength(cells("children").length);
+  });
+
+  it("draws the subscription glyph in place of the merge glyph", () => {
+    const { panel } = drawPanel("subscriptions", { subscriptions: [CHILD_ROW] });
+    expect(panel.querySelector('[data-glyph="subscriptions"]')?.textContent).toBe("⇉");
+    expect(panel.querySelector('[data-glyph="children"]')).toBeNull();
+  });
+
+  it("draws no close control, so a followed workspace is never closed from it", () => {
+    const { panel } = drawPanel("subscriptions", { subscriptions: [CHILD_ROW] });
+    expect(panel.querySelector(".footer-row-close")).toBeNull();
+  });
+
+  it("draws the followed workspace's name and status in its color", () => {
+    const { panel } = drawPanel("subscriptions", { subscriptions: [CHILD_ROW] });
+    expect(panel.querySelector(".footer-row-label")?.textContent).toBe("fix-flaky");
+    expect(panel.querySelector(".footer-row-state")?.classList.contains("tone-red")).toBe(true);
+  });
+
+  it("refuses a row with no runtime", () => {
+    expect(() => drawPanel("subscriptions", { subscriptions: [{ ...CHILD_ROW, runtime: undefined }] })).toThrow(MalformedView);
   });
 });
 

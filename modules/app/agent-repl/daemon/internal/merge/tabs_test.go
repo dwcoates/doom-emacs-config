@@ -807,6 +807,8 @@ type childPanelFooter struct{ last []footer.OpenChild }
 
 func (f *childPanelFooter) SetOpenChildren(_ ids.WorkspaceID, open []footer.OpenChild) { f.last = open }
 
+func (*childPanelFooter) SetSubscriptions(ids.WorkspaceID, []footer.OpenChild) {}
+
 type childPanelTopbar struct{}
 
 func (childPanelTopbar) SetClosedChildren(ids.WorkspaceID, []topbar.ClosedChild) {}

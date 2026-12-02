@@ -1207,6 +1207,8 @@ type discardOpenChildren struct{}
 
 func (discardOpenChildren) SetOpenChildren(ids.WorkspaceID, []footer.OpenChild) {}
 
+func (discardOpenChildren) SetSubscriptions(ids.WorkspaceID, []footer.OpenChild) {}
+
 type discardClosedChildren struct{}
 
 func (discardClosedChildren) SetClosedChildren(ids.WorkspaceID, []topbar.ClosedChild) {}
