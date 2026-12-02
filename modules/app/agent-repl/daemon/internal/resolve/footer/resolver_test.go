@@ -1,6 +1,7 @@
 package footer
 
 import (
+	"agent-repld/internal/clock/clocktest"
 	"context"
 	"errors"
 	"fmt"
@@ -30,73 +31,10 @@ var instant = time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
 // testWS is the workspace every test resolves for.
 const testWS = ids.WorkspaceID("ws-1")
 
-// fakeClock is the injected clock: it never advances on its own, and a dwell
-// fires only when a test advances past it. Nothing in these tests sleeps.
-type fakeClock struct {
-	mu      sync.Mutex
-	now     time.Time
-	pending []*fakeTimer
-}
-
-// fakeTimer is one scheduled dwell.
-type fakeTimer struct {
-	at      time.Time
-	f       func()
-	stopped bool
-}
-
-// Stop cancels the dwell.
-func (t *fakeTimer) Stop() bool {
-	t.stopped = true
-	return true
-}
-
-// newFakeClock builds a clock pinned at instant.
-func newFakeClock() *fakeClock { return &fakeClock{now: instant} }
-
-// Now is the pinned instant.
-func (c *fakeClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-// AfterFunc records a dwell rather than running one.
-func (c *fakeClock) AfterFunc(d time.Duration, f func()) Timer {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t := &fakeTimer{at: c.now.Add(d), f: f}
-	c.pending = append(c.pending, t)
-	return t
-}
-
-// Advance moves the clock and runs every dwell that came due, which is how a
-// test observes the R1 successor push without waiting on anything.
-func (c *fakeClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	c.now = c.now.Add(d)
-	due := make([]*fakeTimer, 0, len(c.pending))
-	keep := c.pending[:0]
-	for _, t := range c.pending {
-		switch {
-		case t.stopped:
-		case !t.at.After(c.now):
-			due = append(due, t)
-		default:
-			keep = append(keep, t)
-		}
-	}
-	c.pending = keep
-	c.mu.Unlock()
-	for _, t := range due {
-		t.f()
-	}
-}
-
 // harness is one resolver under test with its clock and its log records.
 type harness struct {
 	r     *resolver
-	clock *fakeClock
+	clock *clocktest.Manual
 	log   *dlog.TestSurfaces
 }
 
@@ -117,7 +55,7 @@ const testVendorWaitGrace = 10 * time.Second
 // newHarness builds a bound resolver on the fake clock.
 func newHarness(t *testing.T, opts ...Option) *harness {
 	t.Helper()
-	clock := newFakeClock()
+	clock := clocktest.NewManual(instant)
 	log := dlog.NewTestSurfaces()
 	all := append([]Option{
 		WithClock(clock),
@@ -1102,7 +1040,7 @@ func unboundErrors(log *dlog.TestSurfaces, operation string) int {
 func TestAFrameForAnUnboundWorkspaceIsRecordedNotACrash(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestSurfaces()
-	r, err := newResolver(testColors(), log, WithClock(newFakeClock()))
+	r, err := newResolver(testColors(), log, WithClock(clocktest.NewManual(instant)))
 	if err != nil {
 		t.Fatalf("newResolver: %v", err)
 	}
@@ -1424,7 +1362,7 @@ func TestAnUnboundWorkspaceIsResolvedThroughTheRegistry(t *testing.T) {
 			if tt.idLookup != nil {
 				log.BindWorkspaceIDs(tt.idLookup)
 			}
-			r, err := newResolver(testColors(), log, WithClock(newFakeClock()), WithWorkspaceDir(tt.resolve))
+			r, err := newResolver(testColors(), log, WithClock(clocktest.NewManual(instant)), WithWorkspaceDir(tt.resolve))
 			if err != nil {
 				t.Fatalf("newResolver: %v", err)
 			}

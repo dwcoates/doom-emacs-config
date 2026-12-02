@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -1358,53 +1357,29 @@ func TestTheCurrentWorkspaceStatesItsDepartureLanding(t *testing.T) {
 	}
 }
 
-// markReport is one move the mark sink was told.
-type markReport struct {
-	ws   ids.WorkspaceID
-	mark sidebar.Mark
-}
-
 // markSinkResolver builds a live resolver of one ready workspace whose mark
 // moves it records, the bring-up's own dropped.
 func markSinkResolver(t *testing.T) (sidebar.Resolver, func() []markReport) {
 	t.Helper()
-	var mu sync.Mutex
-	var reports []markReport
-	r, _ := newResolver(t, sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
-		mu.Lock()
-		defer mu.Unlock()
-		reports = append(reports, markReport{ws: ws, mark: mark})
-	}))
+	marks := &markRecorder{}
+	r, _ := newResolver(t, marks.option())
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	r.OnLink(theWS, shimclient.LinkConnected)
 	r.OnSessionStarted(theWS, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
-	mu.Lock()
-	reports = nil
-	mu.Unlock()
-	return r, func() []markReport {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]markReport(nil), reports...)
-	}
+	marks.reset()
+	return r, marks.recorded
 }
 
 func TestTheMarkSinkIsToldAWorkspacesFirstMark(t *testing.T) {
 	// Arrange
-	var mu sync.Mutex
-	var reports []markReport
-	r, _ := newResolver(t, sidebar.WithMarkSink(func(ws ids.WorkspaceID, mark sidebar.Mark) {
-		mu.Lock()
-		defer mu.Unlock()
-		reports = append(reports, markReport{ws: ws, mark: mark})
-	}))
+	marks := &markRecorder{}
+	r, _ := newResolver(t, marks.option())
 
 	// Act: the first registry draws the workspace's first row.
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 
 	// Assert
-	mu.Lock()
-	defer mu.Unlock()
-	if len(reports) == 0 || reports[0].ws != theWS {
+	if reports := marks.recorded(); len(reports) == 0 || reports[0].ws != theWS {
 		t.Fatalf("reports = %+v, want the workspace's first mark reported", reports)
 	}
 }
@@ -1477,5 +1452,25 @@ func TestTheRegistrySinkIsToldEveryWholeRegistryInstalled(t *testing.T) {
 				t.Fatalf("told = %+v, want the one registry installed", told)
 			}
 		})
+	}
+}
+
+func TestTheMarkRecorderRecordsInOrderAndResets(t *testing.T) {
+	// Arrange
+	marks := &markRecorder{}
+	r, _ := newResolver(t, marks.option())
+	r.SetRegistry(registry(workspace("ws-a", "a"), workspace("ws-b", "b")))
+
+	// Act
+	before := marks.recorded()
+	marks.reset()
+	after := marks.recorded()
+
+	// Assert
+	if len(before) != 2 || before[0].ws != "ws-a" || before[1].ws != "ws-b" {
+		t.Fatalf("recorded = %+v, want ws-a then ws-b", before)
+	}
+	if len(after) != 0 {
+		t.Fatalf("recorded after reset = %+v, want none", after)
 	}
 }

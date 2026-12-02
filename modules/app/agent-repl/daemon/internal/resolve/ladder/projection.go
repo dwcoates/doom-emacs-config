@@ -117,8 +117,9 @@ func FooterClaim(status *frontendv1.FooterStatus) (Claim, bool) {
 // younger than the vendor-wait grace (render-colors.json#vendor_wait_grace):
 // its `working · submitting` or `working · waiting · awaiting_response` step
 // carries within_grace. The footer decides it with the daemon's one clock, and
-// the roster's submitting and awaiting_response arms copy it, so the two never
-// disagree about which red or blue to draw.
+// the roster draws such a wait `thinking` (sidebar.drawnArm), so the strip,
+// the row and every status mark built from the row's arm never disagree about
+// which red or blue to draw.
 func WithinGrace(status *frontendv1.FooterStatus) bool {
 	working := status.GetWorking()
 	return working.GetSubmitting().GetWithinGrace() ||
@@ -129,8 +130,9 @@ func WithinGrace(status *frontendv1.FooterStatus) bool {
 // has outlived the vendor-wait grace: the one fact that turns the workspace's
 // name and status indicator blue AND starts the footer's "no API response"
 // line (owner ruling, 2026-12-01). The footer resolves its activity cell from
-// this predicate and every renderer paints blue from the same step's
-// within_grace, so the three can only appear together. A `submitting` or
+// this predicate, the strip paints blue from the same step's within_grace, and
+// the roster's arm leaves `thinking` from the same flag (sidebar.drawnArm), so
+// the three can only appear together. A `submitting` or
 // `awaiting_response` step is blue once its within_grace has cleared, and a
 // silent vendor is always blue, its threshold exceeding the grace.
 func VendorWaitBlue(working *frontendv1.FooterStatusWorking) bool {

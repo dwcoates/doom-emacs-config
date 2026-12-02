@@ -6,6 +6,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
 	"agent-repld/internal/resolve/footer"
@@ -259,30 +260,89 @@ func TestAWaitingStepWithNoReasonProjectsOntoNoArm(t *testing.T) {
 	}
 }
 
-// TestAWaitOnTheVendorWithinItsGraceCarriesItOnTheRow: the footer's
-// within_grace is copied onto the roster's `submitting` and
-// `awaiting_response` arms, so a row draws red until the daemon's clock ends
-// the grace (owner ruling, 2026-12-01).
-func TestAWaitOnTheVendorWithinItsGraceCarriesItOnTheRow(t *testing.T) {
+// TestDrawnArmAppliesTheVendorWaitHold: a `submitting` or `awaiting_response`
+// wait the footer still holds within its grace is drawn `thinking`, and every
+// other step draws its own projection (owner ruling, 2026-12-01).
+func TestDrawnArmAppliesTheVendorWaitHold(t *testing.T) {
+	working := func(w *frontendv1.FooterStatusWorking) *frontendv1.FooterStatus {
+		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: w}}
+	}
+	submitting := func(grace bool) *frontendv1.FooterStatus {
+		return working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Submitting{
+			Submitting: &frontendv1.FooterSubStatusWorkingSubmitting{WithinGrace: grace}}})
+	}
+	awaiting := func(grace bool) *frontendv1.FooterStatus {
+		return working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_AwaitingResponse{AwaitingResponse: &frontendv1.FooterSubStatusWorkingWaitingAwaitingResponse{WithinGrace: grace}}}}})
+	}
 	tests := []struct {
-		name  string
-		ack   bool
-		grace func(*frontendv1.RosterRow) (bool, bool)
+		name   string
+		status *frontendv1.FooterStatus
+		want   string
 	}{
-		{name: "a prompt the shim has not taken", ack: false, grace: func(row *frontendv1.RosterRow) (bool, bool) {
-			return row.GetSubmitting().GetWithinGrace(), row.GetSubmitting() != nil
-		}},
-		{name: "a request the vendor has not answered", ack: true, grace: func(row *frontendv1.RosterRow) (bool, bool) {
-			return row.GetAwaitingResponse().GetWithinGrace(), row.GetAwaitingResponse() != nil
-		}},
+		{name: "submitting inside the hold", status: submitting(true), want: "thinking"},
+		{name: "submitting past the hold", status: submitting(false), want: "submitting"},
+		{name: "awaiting a response inside the hold", status: awaiting(true), want: "thinking"},
+		{name: "awaiting a response past the hold", status: awaiting(false), want: "awaiting_response"},
+		{name: "a silent vendor", status: working(&frontendv1.FooterStatusWorking{Substatus: &frontendv1.FooterStatusWorking_Waiting{Waiting: &frontendv1.FooterSubStatusWorkingWaiting{
+			Reason: &frontendv1.FooterSubStatusWorkingWaiting_Silent{Silent: &frontendv1.FooterSubStatusWorkingWaitingSilent{}}}}}), want: "vendor_silent"},
+		{name: "thinking", status: working(&frontendv1.FooterStatusWorking{}), want: "thinking"},
+		{name: "a permission ask", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Permission{Permission: &frontendv1.FooterStatusPermission{}}}, want: "permission"},
+		{name: "a merge in flight", status: &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Merging{Merging: &frontendv1.FooterStatusMerging{}}}, want: "merging"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			r := live(t, arrange(t))
-			footerOf(t, r).OnSessionStarted(theWS, &conversationv1.SessionStarted{
-				Contract: conversationv1.SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL,
-			})
+			logs := dlog.NewTestSurfaces()
+
+			// Act
+			got := sidebar.DrawnArm(tt.status, logs.Global())
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("arm = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// holdingResolver is a live one-workspace roster whose footer holds a wait on
+// CLOCK, with the status mark arms the mark sink was told after bring-up.
+func holdingResolver(t *testing.T, clock *clocktest.Manual) (sidebarResolver, func() []string) {
+	t.Helper()
+	marks := &markRecorder{}
+	r, surfaces := newResolverHolding(t, clock, marks.option())
+	r.SetRegistry(registry(workspace(string(theWS), "one")))
+	sr := live(t, sidebarResolver{Resolver: r, surfaces: surfaces})
+	footerOf(t, sr).OnSessionStarted(theWS, &conversationv1.SessionStarted{
+		Contract: conversationv1.SessionContract_SESSION_CONTRACT_RESPONSE_WAIT_LEVEL,
+	})
+	marks.reset()
+	return sr, func() []string {
+		var arms []string
+		for _, report := range marks.recorded() {
+			arms = append(arms, report.mark.Arm)
+		}
+		return arms
+	}
+}
+
+// TestAWaitInsideTheHoldIsDrawnThinkingOnEveryOutput: the roster row and the
+// status mark the children tracker draws child and subscription rows from
+// both carry `thinking` while the footer holds the wait, so no surface flashes
+// the wait's own arm (owner ruling, 2026-12-01).
+func TestAWaitInsideTheHoldIsDrawnThinkingOnEveryOutput(t *testing.T) {
+	tests := []struct {
+		name string
+		ack  bool
+	}{
+		{name: "a prompt the shim has not taken", ack: false},
+		{name: "a request the vendor has not answered", ack: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, marks := holdingResolver(t, clocktest.NewManual(epoch))
 
 			// Act
 			r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
@@ -291,9 +351,47 @@ func TestAWaitOnTheVendorWithinItsGraceCarriesItOnTheRow(t *testing.T) {
 			}
 
 			// Assert
-			withinGrace, armSet := tt.grace(onlyRow(t, r))
-			if !armSet || !withinGrace {
-				t.Fatalf("arm set = %v within_grace = %v, want both true", armSet, withinGrace)
+			if got := statusName(onlyRow(t, r)); got != "thinking" {
+				t.Fatalf("row status = %q, want thinking", got)
+			}
+			if got := marks(); len(got) == 0 || got[len(got)-1] != "thinking" {
+				t.Fatalf("marks = %v, want the last one thinking", got)
+			}
+		})
+	}
+}
+
+// TestTheHoldsEndRepublishesTheRowAndTheMark: the footer's grace timer alone
+// ends the hold, and the row and the status mark move to the wait's own arm
+// with no other fact arriving.
+func TestTheHoldsEndRepublishesTheRowAndTheMark(t *testing.T) {
+	tests := []struct {
+		name string
+		ack  bool
+		want string
+	}{
+		{name: "a prompt the shim has not taken", ack: false, want: "submitting"},
+		{name: "a request the vendor has not answered", ack: true, want: "awaiting_response"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			clock := clocktest.NewManual(epoch)
+			r, marks := holdingResolver(t, clock)
+			r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
+			if tt.ack {
+				r.AckTurn(theWS)
+			}
+
+			// Act: no fact changes, only the clock.
+			clock.Advance(testVendorWaitGrace)
+
+			// Assert
+			if got := statusName(onlyRow(t, r)); got != tt.want {
+				t.Fatalf("row status = %q, want %q", got, tt.want)
+			}
+			if got := marks(); len(got) == 0 || got[len(got)-1] != tt.want {
+				t.Fatalf("marks = %v, want the last one %q", got, tt.want)
 			}
 		})
 	}

@@ -383,7 +383,7 @@ func TestAFinishedDeployArmsNoTimer(t *testing.T) {
 	h.r.SetDeployProgress(&deployprogress.Progress{Phase: deployprogress.Updated})
 
 	// Assert: the transient's expiry is the client's; nothing is scheduled.
-	if n := len(h.clock.pending); n != 0 {
+	if n := h.clock.Pending(); n != 0 {
 		t.Fatalf("%d timers pending, want none: a transient is never retired by the daemon", n)
 	}
 }

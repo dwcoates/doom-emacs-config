@@ -3,6 +3,7 @@ package daemonrules
 import (
 	"go/ast"
 	"go/token"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -116,5 +117,63 @@ func TestEveryReadOfTheTabBarsFoldsGoesThroughCollapsedFolds(t *testing.T) {
 	// Assert
 	if !slices.Equal(sidebarSites, []string{"taborder.go"}) || len(bringupSites) != 0 {
 		t.Fatalf("sites = %v in sidebar and %v in bringup, want sidebar.CollapsedFolds alone to read a tab's collapse", sidebarSites, bringupSites)
+	}
+}
+
+// TestOnlyDrawnArmProjectsTheFootersStep: projectArm is called from drawnArm
+// alone, so every status output (the row's status, the status mark) is built
+// from the arm with the vendor-wait hold applied. A second caller of
+// projectArm is a status output that skips the hold.
+func TestOnlyDrawnArmProjectsTheFootersStep(t *testing.T) {
+	sourcescan.InPackage(t, internalResolveSidebarDir)
+	// Arrange
+	var callers []string
+
+	// Act
+	sourcescan.EachSourceIn(t, ".", false, func(_ *token.FileSet, file *ast.File) {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && id.Name == "projectArm" {
+					callers = append(callers, fn.Name.Name)
+				}
+				return true
+			})
+		}
+	})
+
+	// Assert
+	if len(callers) != 1 || callers[0] != "drawnArm" {
+		t.Fatalf("projectArm is referenced from %v, want drawnArm alone", callers)
+	}
+}
+
+// TestEveryMarkSinkInTheSidebarTestsIsTheRecorder: a test that hand-rolls its
+// own mark sink instead of markRecorder (helpers_test.go) fails here.
+func TestEveryMarkSinkInTheSidebarTestsIsTheRecorder(t *testing.T) {
+	sourcescan.InPackage(t, internalResolveSidebarDir)
+	// Arrange
+	var rolled []string
+
+	// Act
+	sourcescan.EachSourceIn(t, ".", true, func(fset *token.FileSet, file *ast.File) {
+		name := filepath.Base(fset.Position(file.Pos()).Filename)
+		if name == "helpers_test.go" {
+			return
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sourcescan.IsSelector(n, "sidebar", "WithMarkSink") {
+				rolled = append(rolled, fset.Position(n.Pos()).String())
+			}
+			return true
+		})
+	})
+
+	// Assert
+	if len(rolled) != 0 {
+		t.Fatalf("these sites install a mark sink of their own, want markRecorder.option: %v", rolled)
 	}
 }

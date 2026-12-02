@@ -5532,8 +5532,8 @@ describe("the sidebar's add controls", () => {
 
   it("are given their ink by the one shared rule only", () => {
     // Arrange / Act: no other rule naming a "+" sets its own color.
-    const others = [...stylesheet.matchAll(/([^{}]*\.sb-add[^{}]*)\{([^}]*)\}/g)]
-      .filter(([, selector]) => selector.trim() !== "#ws-sidebar .sb-add")
+    const others = [...stylesheet.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(([, selector]) => selector.includes(".sb-add") && selector.trim() !== "#ws-sidebar .sb-add")
       .filter(([, , body]) => /(^|[;\s])color:/.test(body))
       .map(([, selector]) => selector.trim());
 
