@@ -832,6 +832,20 @@ func validateRegisterRepositoryRequest(req *agentreplv1.RegisterRepositoryReques
 	return nil
 }
 
+// validateCreateProjectRequest is CreateProjectRequest's base function. A
+// blank name and an unset kind are VALIDATION failures: neither names a
+// project at all. A name that is present but breaks the name rule is the
+// invalid_name arm, which the verb answers.
+func validateCreateProjectRequest(req *agentreplv1.CreateProjectRequest) *connect.Error {
+	if strings.TrimSpace(req.GetName()) == "" {
+		return invalid("name", "a project needs a name")
+	}
+	if req.GetKind() == nil {
+		return invalid("kind", "a project is personal or work")
+	}
+	return nil
+}
+
 // validateCreateTaskRequest is CreateTaskRequest's base function. A blank title
 // is a REFUSAL arm rather than a validation failure, so only the unset field is
 // checked here.

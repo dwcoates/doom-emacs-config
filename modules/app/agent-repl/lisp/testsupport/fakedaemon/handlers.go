@@ -343,6 +343,10 @@ func (s *fakeServer) RegisterWorkspaces(ctx context.Context, req *connect.Reques
 	return handleUnary[v1.RegisterWorkspacesRequest, v1.RegisterWorkspacesResponse](ctx, s, "RegisterWorkspaces", req.Msg)
 }
 
+func (s *fakeServer) CreateProject(ctx context.Context, req *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
+	return handleUnary[v1.CreateProjectRequest, v1.CreateProjectResponse](ctx, s, "CreateProject", req.Msg)
+}
+
 func (s *fakeServer) RegisterRepository(ctx context.Context, req *connect.Request[v1.RegisterRepositoryRequest]) (*connect.Response[v1.RegisterRepositoryResponse], error) {
 	return handleUnary[v1.RegisterRepositoryRequest, v1.RegisterRepositoryResponse](ctx, s, "RegisterRepository", req.Msg)
 }

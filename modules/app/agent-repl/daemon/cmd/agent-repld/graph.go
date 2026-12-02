@@ -379,7 +379,11 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the git client: %w", err)
 	}
-	accounts, err := account.New(accountRoots(p.Opts, os.Getenv), log)
+	// ONE READING OF THE ROOTS: the resolver routes a workspace to the work
+	// account by roots.MultiRepoRoot, and CreateProject makes a work project
+	// under the very same value.
+	roots := accountRoots(p.Opts, os.Getenv)
+	accounts, err := account.New(roots, log)
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the account resolver: %w", err)
 	}
@@ -1952,6 +1956,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		PromptsDir:        paths.PromptsDir,
 		CheckoutRoot:      paths.Checkout,
 		HomeDir:           paths.Home,
+		MultiRepoRoot:     roots.MultiRepoRoot,
 		Log:               p.Surfaces,
 		Shim:              fleet.Shim,
 		Freeness:          fleet.Running,

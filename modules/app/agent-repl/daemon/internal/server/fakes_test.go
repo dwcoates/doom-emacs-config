@@ -692,6 +692,12 @@ type fakeVerbs struct {
 	registeredPaths          []string
 	registerRepositoryAnswer workspace.RegisteredRepository
 	registerRepositoryErr    error
+	// createdProjects records every CreateProject call, spelled
+	// "<kind> <name>"; createProjectAnswer is what it answers, or
+	// createProjectErr when set.
+	createdProjects     []string
+	createProjectAnswer workspace.RegisteredRepository
+	createProjectErr    error
 	// arrangements records every ArrangeSidebar verb call, spelled
 	// "<method> <args>", and arrangeErr is what each answers instead.
 	arrangements []string
@@ -1174,6 +1180,14 @@ func (f *fakeVerbs) Register(context.Context, string, wsm.RegisterFacts) (wsm.Wo
 func (f *fakeVerbs) RegisterAll(_ context.Context, dirs []string) []workspace.Registered {
 	f.registerAllDirs = append(f.registerAllDirs, dirs)
 	return f.registerAllAnswers
+}
+
+func (f *fakeVerbs) CreateProject(_ context.Context, name string, kind workspace.ProjectKind) (workspace.RegisteredRepository, error) {
+	f.createdProjects = append(f.createdProjects, kind.String()+" "+name)
+	if f.createProjectErr != nil {
+		return workspace.RegisteredRepository{}, f.createProjectErr
+	}
+	return f.createProjectAnswer, nil
 }
 
 func (f *fakeVerbs) RegisterRepository(_ context.Context, path string) (workspace.RegisteredRepository, error) {

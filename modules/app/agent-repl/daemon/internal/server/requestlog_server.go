@@ -726,6 +726,13 @@ func (s *requestLoggingServer) RegisterWorkspaces(
 	return serveUnary(s, ctx, "RegisterWorkspaces", req, s.server.RegisterWorkspaces)
 }
 
+func (s *requestLoggingServer) CreateProject(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.CreateProjectRequest],
+) (*connect.Response[agentreplv1.CreateProjectResponse], error) {
+	return serveUnary(s, ctx, "CreateProject", req, s.server.CreateProject)
+}
+
 func (s *requestLoggingServer) RegisterRepository(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.RegisterRepositoryRequest],

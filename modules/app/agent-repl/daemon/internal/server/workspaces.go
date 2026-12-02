@@ -822,6 +822,54 @@ func (s *server) RegisterRepository(
 	return connect.NewResponse(resp), nil
 }
 
+// CreateProject makes a new project from the sidebar's new-project form: its
+// directory, its repository with an empty first commit, and the repository
+// registered with its main worktree open (workspace.Verbs.CreateProject). On
+// success every Emacs is told to land on the new workspace
+// (agentrepl.v1.DaemonProjectCreated); the answer itself moves nobody.
+func (s *server) CreateProject(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.CreateProjectRequest],
+) (*connect.Response[agentreplv1.CreateProjectResponse], error) {
+	const rpc = "CreateProject"
+	if err := validateCreateProjectRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp := &agentreplv1.CreateProjectResponse{}
+	created, err := s.deps.Verbs.CreateProject(ctx, req.Msg.GetName(), projectKind(req.Msg))
+	if err != nil {
+		return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
+	}
+	ref := created.Workspace.Ref()
+	// THE EDITOR LANDS, NEVER THE DAEMON. An Emacs that is not connected has
+	// no frame to move; the project exists either way, and the roster draws it.
+	reached := s.pushToEditors(rpc, &agentreplv1.WatchDaemonResponse{Push: &agentreplv1.WatchDaemonResponse_ProjectCreated{
+		ProjectCreated: &agentreplv1.DaemonProjectCreated{Workspace: ref},
+	}}, everyEditor, nil)
+	s.log.Info("daemon.server.create_project", "made a project and asked the editors to land on it", dlog.Context{
+		"name": req.Msg.GetName(), "repository": string(created.Repository.ID), "dir": created.Repository.Dir,
+		"workspace": string(created.Workspace.ID), "editors": reached,
+	})
+	resp.Result = &agentreplv1.CreateProjectResponse_Success{
+		Success: &agentreplv1.CreateProjectSuccess{
+			Repository: &workspacev1.RepositoryRef{Id: string(created.Repository.ID), Dir: created.Repository.Dir},
+			Workspace:  ref,
+		},
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// projectKind maps a validated CreateProjectRequest's kind onto the verb's.
+func projectKind(req *agentreplv1.CreateProjectRequest) workspace.ProjectKind {
+	switch req.GetKind().(type) {
+	case *agentreplv1.CreateProjectRequest_Personal:
+		return workspace.ProjectPersonal
+	case *agentreplv1.CreateProjectRequest_Work:
+		return workspace.ProjectWork
+	}
+	panic(fmt.Sprintf("invariant: a validated CreateProjectRequest carries kind %T", req.GetKind()))
+}
+
 // OpenWorkspace spawns a registered-but-closed workspace's session.
 func (s *server) OpenWorkspace(
 	ctx context.Context,
