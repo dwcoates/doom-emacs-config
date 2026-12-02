@@ -128,8 +128,8 @@ export type CreateWorkspaceRequest = Message<"agentrepl.v1.CreateWorkspaceReques
   model?: string | undefined;
 
   /**
-   * The workspace's priority. UNSET = unprioritized, except that a child
-   * inherits its owner's priority. A new workspace lands second-to-last among
+   * The workspace's priority. UNSET = unprioritized, and a child
+   * does not inherit its owner's priority. A new workspace lands second-to-last among
    * the open workspaces of its priority, or second-to-last among all open
    * workspaces when it has none or none share it; changeable later via
    * SetWorkspacePriority.
