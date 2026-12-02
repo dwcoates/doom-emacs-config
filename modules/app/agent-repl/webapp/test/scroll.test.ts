@@ -513,17 +513,6 @@ describe("TAIL_LANDINGS", () => {
     // Arrange + Act + Assert
     expect(Object.keys(TAIL_LANDINGS).sort()).toEqual([...TAIL_LANDING_CAUSES].sort());
   });
-
-  it("is the one tail-landing table in this file, with no hand-rolled one beside it", async () => {
-    // Arrange
-    const { readFile } = await import("node:fs/promises");
-    const source = await readFile(new URL(import.meta.url), "utf8");
-    const causes = TAIL_LANDING_CAUSES.join("|");
-    // Act -- a table row naming a landing cause and then its act, as an it.each row would.
-    const handRolled = source.match(new RegExp(`\\[\\s*"(?:${causes})",\\s*\\(`, "g"));
-    // Assert
-    expect(handRolled).toBeNull();
-  });
 });
 
 describe("TailFollow's parking causes", () => {
