@@ -84,7 +84,8 @@
       },
       "env_passthrough": [
         "AGENT_REPL_PERSISTENT_WIFI_HOTSPOT",
-        "AGENT_REPL_PERSISTENT_WIFI_FREEZE_APPS"
+        "AGENT_REPL_PERSISTENT_WIFI_FREEZE_APPS",
+        "AGENT_REPL_PERSISTENT_WIFI_PAUSE_WARP"
       ],
       "build_target": "persistent-wifi",
       "binary": "agent-repl-wifi"

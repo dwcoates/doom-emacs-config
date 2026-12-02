@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -44,6 +45,12 @@ func energyRecord(stateDir string) persistentwifi.EnergyFileStore {
 // mode's record.
 func storedMode(stateDir string) persistentwifi.StoredModeFileStore {
 	return persistentwifi.StoredModeFileStore{Path: filepath.Join(freezeDir(stateDir), persistentwifi.StoredModeFile)}
+}
+
+// warpPause is the store of the WARP pause the service made, beside the
+// energy mode's record, which the service and its thaw guard both read.
+func warpPause(stateDir string) persistentwifi.WarpPauseFileStore {
+	return persistentwifi.WarpPauseFileStore{Path: filepath.Join(freezeDir(stateDir), persistentwifi.WarpPauseFile)}
 }
 
 // The service keeps these for its whole life, so the kernel releases them only
@@ -225,9 +232,13 @@ func runThawGuard(args []string, stderr io.Writer) int {
 		Log:        log,
 		// THE GUARD UNDOES THE QUIET STATE NO DAEMON IS LEFT TO UNDO: the
 		// energy mode it recorded is restored as well as the frozen set
-		// thawed, since the lid may open with no service to restore it.
+		// thawed, since the lid may open with no service to restore it. A
+		// WARP the service paused on the hotspot is connected again too.
 		AlsoRestore: func() error {
-			return persistentwifi.GuardRestoreEnergy(context.Background(), host, energyRecord(*stateDir), log)
+			ctx := context.Background()
+			return errors.Join(
+				persistentwifi.GuardRestoreEnergy(ctx, host, energyRecord(*stateDir), log),
+				persistentwifi.GuardResumeWarp(ctx, persistentwifi.NewWarp(runner, wifiConfig.WarpCli), warpPause(*stateDir), log))
 		},
 	})
 	if err != nil {

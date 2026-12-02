@@ -161,6 +161,12 @@ type Config struct {
 	// FakePowerSource is EnvPowerSource's value; empty is the operating
 	// system's power source (SystemPowerSource).
 	FakePowerSource string
+	// PauseWarp is EnvPauseWarp: WARP is paused while the Mac is on the
+	// hotspot (warp.go).
+	PauseWarp bool
+	// WarpCli is warp-cli's path: the tools dir's, else where Cloudflare
+	// installs it (warpCliPath).
+	WarpCli string
 }
 
 // Lid is the LidWatcher the config names.
@@ -217,6 +223,15 @@ func configFromEnv(goos string, getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("persistentwifi: %s is blank", EnvHotspot)
 		}
 		cfg.Hotspot = hotspot
+	}
+	pause, err := pauseWarpFromEnv(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.PauseWarp = pause
+	cfg.WarpCli = warpCliPath(goos)
+	if dir != "" {
+		cfg.WarpCli = filepath.Join(dir, warpCliName)
 	}
 	return cfg, nil
 }

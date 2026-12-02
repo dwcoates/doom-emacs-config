@@ -163,10 +163,16 @@ func run(o options) (err error) {
 		Telemetry:      telemetry,
 		EnergyRecord:   energyRecord(o.layout.Dir()),
 		StoredMode:     storedMode(o.layout.Dir()),
+		WarpPause:      warpPause(o.layout.Dir()),
 	})
 	if err != nil {
 		return fmt.Errorf("agent-repl-wifi: build the persistent-wifi controller: %w", err)
 	}
+	// NO WARP PAUSE OUTLIVES THE SERVICE'S OWN STOP: every return from here
+	// on, serving's end included, connects a WARP this service paused. A
+	// death that runs no deferred call is the thaw guard's (GuardResumeWarp).
+	// Each warp-cli call carries its own bound.
+	defer controller.ResumeWarp(context.Background())
 	ln, err := service.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 	if err != nil {
 		return err

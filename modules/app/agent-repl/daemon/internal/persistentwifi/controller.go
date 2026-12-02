@@ -70,6 +70,10 @@ type Deps struct {
 	// StoredMode keeps the user's own mode choice, which AC power forces the
 	// host's mode over without overwriting (effectiveMode). REQUIRED.
 	StoredMode StoredModeStore
+	// WarpPause keeps the record of a WARP pause this service made
+	// (warp.go). REQUIRED, whatever the setting, so a pause an earlier life
+	// made is connected again after the setting is turned off.
+	WarpPause WarpPauseStore
 	// ScanDir is where the Wi-Fi helper writes each scan's answer
 	// (scanWifi); the system temporary directory when empty.
 	ScanDir string
@@ -93,6 +97,8 @@ type Controller struct {
 	telemetry   QuietTelemetry
 	energyStore EnergyStore
 	modeStore   StoredModeStore
+	warp        Warp
+	warpStore   WarpPauseStore
 	topic       publish.Topic[*persistentwifiv1.PersistentWifiState]
 
 	mu sync.Mutex
@@ -162,6 +168,10 @@ type Controller struct {
 	quiet         bool
 	displayAsleep bool
 	displayCause  string
+	// warpCause is why the WARP step last failed; empty while nothing stands
+	// against it (warpFailedLocked). warpLeftAlone is the hotspot WARP was
+	// found not connected on, so it is read once per stint there.
+	warpCause, warpLeftAlone string
 }
 
 // New builds the controller.
@@ -185,6 +195,8 @@ func New(d Deps) (*Controller, error) {
 		return nil, fmt.Errorf("persistentwifi: the store of the recorded energy mode is required")
 	case d.StoredMode == nil:
 		return nil, fmt.Errorf("persistentwifi: the store of the user's mode choice is required")
+	case d.WarpPause == nil:
+		return nil, fmt.Errorf("persistentwifi: the store of the WARP pause record is required")
 	case d.NetworkChanged == nil:
 		return nil, fmt.Errorf("persistentwifi: the network's change signal is required")
 	case d.PowerChanges == nil:
@@ -200,6 +212,7 @@ func New(d Deps) (*Controller, error) {
 		onChange: d.OnChange, log: d.Log,
 		lidWatch: d.Lid, sourceWatch: d.PowerSource, legacy: d.LegacyLidDims, freezer: d.Freezer,
 		telemetry: d.Telemetry, energyStore: d.EnergyRecord, modeStore: d.StoredMode,
+		warp: NewWarp(d.Runner, d.Config.WarpCli), warpStore: d.WarpPause,
 		scanBound: scanBound, bluetoothBound: bluetoothBound, hotspotJoinBound: hotspotJoinBound,
 		knownJoinBound: knownJoinBound, addressBound: addressBound, savedNetworksBound: savedNetworksBound, dhcpLogBound: dhcpLogBound,
 	}
@@ -373,6 +386,10 @@ func (c *Controller) readLocked(ctx context.Context) reading {
 	c.wifiCause = c.recordCause("wifi", c.wifiCause, rd.wifiErr)
 	c.modeCause = c.recordCause("mode", c.modeCause, rd.modeErr)
 	c.publishLocked(rd.state, dlog.Context{"device": rd.device, "took_ms": took.Milliseconds()})
+	// WARP FOLLOWS EVERY READ: the pause is held to the network as read, so
+	// whatever re-read the standing (a network change, a lid, an update, the
+	// boot) settles it (warp.go).
+	c.holdWarpLocked(ctx, rd.state, "read")
 	return rd
 }
 

@@ -33,6 +33,7 @@ type harness struct {
 	telemetry *fakeQuietTelemetry
 	energy    *fakeEnergyStore
 	stored    *fakeStoredMode
+	warp      *fakeWarpStore
 }
 
 // withPowerSource stands the power source as heard, without a read.
@@ -60,7 +61,7 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 	t.Helper()
 	r := newFakeRunner(t)
 	h := &harness{
-		r: r, log: dlog.NewTestLogger(), clock: newFakeClock(), energy: &fakeEnergyStore{r: r}, stored: &fakeStoredMode{},
+		r: r, log: dlog.NewTestLogger(), clock: newFakeClock(), energy: &fakeEnergyStore{r: r}, stored: &fakeStoredMode{}, warp: &fakeWarpStore{r: r},
 		exists: map[string]bool{tools.Brightness: true},
 		dims:   &fakeLidDims{}, lid: newFakeLidWatcher(), source: newFakePowerSourceWatcher(),
 		freezer: &fakeFreezer{}, telemetry: &fakeQuietTelemetry{},
@@ -68,9 +69,9 @@ func newHarnessFor(t *testing.T, configured string) *harness {
 		network:   newFakeNetwork(), power: newFakePower(),
 	}
 	c, err := New(Deps{
-		Config: Config{Platform: "darwin", Tools: tools, Hotspot: configured},
+		Config: Config{Platform: "darwin", Tools: tools, Hotspot: configured, WarpCli: "/t/warp-cli"},
 		Runner: h.r, Clock: h.clock, Log: h.log, Lid: h.lid, PowerSource: h.source, LegacyLidDims: h.dims,
-		Freezer: h.freezer, Telemetry: h.telemetry, EnergyRecord: h.energy, StoredMode: h.stored,
+		Freezer: h.freezer, Telemetry: h.telemetry, EnergyRecord: h.energy, StoredMode: h.stored, WarpPause: h.warp,
 		NetworkChanged: h.network.changed, PowerChanges: h.power.source,
 		Exists:  func(p string) bool { return h.exists[p] },
 		ScanDir: t.TempDir(),
@@ -144,7 +145,7 @@ func TestNewRefusesAnIncompleteDeps(t *testing.T) {
 	full := func() Deps {
 		return Deps{Config: Config{Platform: "darwin", Tools: tools, Hotspot: hotspot}, Runner: newFakeRunner(t), Clock: newFakeClock(), Log: dlog.NewTestLogger(),
 			Lid: newFakeLidWatcher(), PowerSource: newFakePowerSourceWatcher(), LegacyLidDims: &fakeLidDims{},
-			Freezer: &fakeFreezer{}, EnergyRecord: &fakeEnergyStore{}, StoredMode: &fakeStoredMode{},
+			Freezer: &fakeFreezer{}, EnergyRecord: &fakeEnergyStore{}, StoredMode: &fakeStoredMode{}, WarpPause: &fakeWarpStore{},
 			NetworkChanged: newFakeNetwork().changed, PowerChanges: newFakePower().source}
 	}
 	cases := []struct {
@@ -162,6 +163,7 @@ func TestNewRefusesAnIncompleteDeps(t *testing.T) {
 		{name: "no power change signal", break_: func(d *Deps) { d.PowerChanges = nil }},
 		{name: "no store of the recorded energy mode", break_: func(d *Deps) { d.EnergyRecord = nil }},
 		{name: "no store of the stored mode choice", break_: func(d *Deps) { d.StoredMode = nil }},
+		{name: "no store of the WARP pause record", break_: func(d *Deps) { d.WarpPause = nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
