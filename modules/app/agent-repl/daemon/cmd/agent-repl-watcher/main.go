@@ -110,7 +110,7 @@ func wifiSocketDefault(env, home string) string {
 	if env != "" {
 		return env
 	}
-	return filepath.Join(home, ".cache", "agent-repl", "sock", "persistent-wifi.sock")
+	return wifirpc.SocketUnder(home)
 }
 
 // hotspotStanding is what the service does with each persistent-wifi

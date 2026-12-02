@@ -60,7 +60,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "agent-repl-wifi: resolve the home directory: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "agent-repl", "sock", "persistent-wifi.sock"), "UDS path to serve persistentwifi.v1.PersistentWifi on")
+	socketPath := flag.String("socket", wifirpc.SocketUnder(home), "UDS path to serve persistentwifi.v1.PersistentWifi on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
 	stateDir := flag.String("state-dir", "", "the state root (default $AGENT_REPL_STATE_DIR, else ~/.claude-emacs)")

@@ -15,6 +15,7 @@ import (
 	"agent-repld/internal/audiooutput"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/merge"
+	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wsm"
 )
 
@@ -807,5 +808,18 @@ func TestParseFlagsResolvesTheLauncherSocket(t *testing.T) {
 				t.Fatalf("launcherSocket = %q, want %q", opts.launcherSocket, tc.want)
 			}
 		})
+	}
+}
+
+// TestTheDaemonsWifiSocketIsTheServicesOwn holds the daemon's `~` default to
+// the one path the service serves and every follower dials
+// (wifirpc.SocketUnder), so the two spellings never drift apart.
+func TestTheDaemonsWifiSocketIsTheServicesOwn(t *testing.T) {
+	// Act
+	got := strings.Replace(defaultWifiSocket, "~", "/home/u", 1)
+
+	// Assert
+	if want := wifirpc.SocketUnder("/home/u"); got != want {
+		t.Fatalf("defaultWifiSocket names %q, want %q", got, want)
 	}
 }

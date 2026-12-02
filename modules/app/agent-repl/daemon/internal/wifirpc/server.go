@@ -13,6 +13,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
 
 	"connectrpc.com/connect"
 
@@ -31,6 +32,13 @@ import (
 // can point the daemon and the service at a private socket without editing a
 // command line. The daemon's --wifi-socket beats it.
 const EnvSocket = "AGENT_REPL_PERSISTENT_WIFI_SOCKET"
+
+// SocketUnder is THE ONE default path of the service's socket under HOME:
+// the service serves it and every follower dials it (the daemon spells it
+// with `~`, agent-repld's defaultWifiSocket).
+func SocketUnder(home string) string {
+	return filepath.Join(home, ".cache", "agent-repl", "sock", "persistent-wifi.sock")
+}
 
 // errDraining refuses a watch asked of a server that is shutting down.
 var errDraining = errors.New("wifirpc: the persistent-wifi service is shutting down")
