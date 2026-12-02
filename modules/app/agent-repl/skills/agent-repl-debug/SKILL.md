@@ -1,11 +1,15 @@
 ---
 name: agent-repl-debug
-description: Investigate the agent-repl system across Emacs, daemon, shim, webapp, sidecar, store, state, deployment, logging, and test coverage. Use for current or historical workspace failures, wrong colors or stuck states, missing conversation data, service-health questions, source-versus-running readiness, workspace/session/process correlation, structured-log analysis, SSM or store SQL investigation, coverage questions, missing telemetry, iterative critical-path instrumentation, reload, reproduction, and log-analysis loops, and orchestrated bounce-observe-remediate loops that drive the stack to a healthy steady state.
+description: Investigate the agent-repl system across Emacs, daemon, shim, webapp, sidecar, store, state, deployment, logging, and test coverage. Use for current or historical workspace failures, wrong colors or stuck states, missing conversation data, service-health questions, source-versus-running readiness, workspace/session/process correlation, structured-log analysis, SSM or store SQL investigation, coverage questions, missing telemetry, iterative critical-path instrumentation, reload, reproduction, and log-analysis loops, and orchestrated bounce-observe-remediate loops that drive the stack to a healthy steady state. Also use for problems the user hits while using agent-repl and its services on their machine, such as the Mac having no internet under persistent wifi or the phone hotspot failover, or an install or launcher that won't start; the skill is updated with a runbook whenever such a usage problem is worked out.
 ---
 
 # Debug agent-repl
 
-Use this skill as the single front door for agent-repl investigations. Do not
+Use this skill as the single front door for agent-repl investigations, both
+development-side ones and problems the user hits while using agent-repl and
+its services on their machine (no internet under persistent wifi or the phone
+hotspot failover, an install or launcher that won't start). Whenever such a
+usage problem is worked out, add a runbook for it (see "Adding a runbook"). Do not
 assume the failing service from the visible symptom. Derive an evidence plan,
 load only the relevant references, and revise the plan when evidence crosses a
 runtime boundary.
@@ -56,6 +60,7 @@ the symptom crosses planes.
 | State investigation | Why is a workspace this color or state? | `references/state-investigation.md` | identity, logs |
 | Conversation investigation | Why is conversation data missing or malformed? | `references/conversation-investigation.md` | identity, logs, health |
 | Performance investigation | Where is the time going — latency, stalls, hitching? | `references/performance-investigation.md` | logs, identity, observability |
+| Persistent wifi connectivity | Why does the Mac have no internet on Wi-Fi or the phone hotspot under persistent wifi? | `references/persistent-wifi-connectivity.md` | logs, health |
 | Testing and coverage | What tests or coverage exercise this path? | `references/testing-coverage.md` | observability |
 | Observability gaps | Is the evidence itself adequate for a diagnosis? | `references/observability-gaps.md` | the active runbooks |
 | Critical-path observability loop | Must the path be instrumented, reloaded, provoked, and inspected iteratively to expose and verify the bug? | `references/critical-path-observability-loop.md` | logs, observability, testing |
