@@ -101,6 +101,7 @@ func TestFlagsSpellsACaseAsTheCommandLineSelectsIt(t *testing.T) {
 		{name: "a whole Go package", sel: GoPackage(pkg, nil), want: []string{"-go '/w/" + pkg + "'"}},
 		{name: "Go tests and a subtest path", sel: GoPackage(pkg, []string{"TestA", "TestB/x y"}), want: []string{"-go '/w/" + pkg + "=TestA,TestB/x y'"}},
 		{name: "one vitest name", sel: VitestFile("webapp/a.test.ts", "a x"), want: []string{"-vitest '/w/webapp/a.test.ts=a x'"}},
+		{name: "a vitest name holding commas is written as it is, the command line reading it whole", sel: VitestFile("webapp/a.test.ts", "a x, y, and z"), want: []string{"-vitest '/w/webapp/a.test.ts=a x, y, and z'"}},
 		{name: "several vitest names spell one flag each", sel: &testrunv1.TestSelection{Target: &testrunv1.TestSelection_VitestFile{VitestFile: &testrunv1.TestSelectionVitestFile{
 			File: "webapp/a.test.ts", Tests: &testrunv1.TestSelectionVitestFile_Named{Named: &testrunv1.TestSelectionVitestNamedTests{FullNames: []string{"a x", "a y"}}}}}},
 			want: []string{"-vitest '/w/webapp/a.test.ts=a x'", "-vitest '/w/webapp/a.test.ts=a y'"}},

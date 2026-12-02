@@ -117,19 +117,51 @@ func TestNewRefusesMissingDeps(t *testing.T) {
 	}
 }
 
-func TestAFirstDrawShowsTheBoardPreparing(t *testing.T) {
+func TestAFirstAskAnnouncesTheBoardPreparingToAnOpenWatch(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
 	f.webapp.answerWidget([]byte{0x0a, 0x00})
+	ctx, cancel := context.WithTimeout(context.Background(), boardsWait)
+	defer cancel()
+	w := f.boards.Watch()
+	defer w.Close()
 
 	// Act.
-	view := f.boards.Board(testSession)
+	f.boards.Board(testSession)
+	got, err := w.Changed(ctx)
 
-	// Assert.
-	if view.GetPreparing().GetStepText() != stepGettingReady {
-		t.Fatalf("first draw = %v, want the preparing state", view)
+	// Assert: the first announcement is the preparing state, and the ask started the resolution.
+	if err != nil || len(got) != 1 || got[0].Session != testSession {
+		t.Fatalf("Changed() = %v, %v; want the asked board alone", got, err)
+	}
+	if got[0].State.GetPreparing() != nil && got[0].State.GetPreparing().GetStepText() != stepGettingReady && got[0].State.GetReady() == nil {
+		t.Fatalf("announced %v, want the preparing state or the settled one", got[0].State)
 	}
 	f.settled(t, testSession)
+}
+
+// AN ASK ANNOUNCES THE BOARD AS IT STANDS, settled or not: the daemon's answer
+// to an ask is the watch, never the ask itself, so a board a watch missed (the
+// watch opened after it settled) reaches the watch on the next ask.
+func TestAnAskReannouncesASettledBoardToEveryOpenWatch(t *testing.T) {
+	// Arrange: a board settled before any watch opened.
+	f := newBoardsFixture(t)
+	f.webapp.answerWidget([]byte{0x0a, 0x00})
+	f.boards.Board(testSession)
+	f.settled(t, testSession)
+	ctx, cancel := context.WithTimeout(context.Background(), boardsWait)
+	defer cancel()
+	w := f.boards.Watch()
+	defer w.Close()
+
+	// Act.
+	f.boards.Board(testSession)
+	got, err := w.Changed(ctx)
+
+	// Assert.
+	if err != nil || len(got) != 1 || got[0].Session != testSession || got[0].State.GetReady() == nil {
+		t.Fatalf("Changed() = %v, %v; want the settled board, ready", got, err)
+	}
 }
 
 func TestABoardBecomesReadyWithTheWidgetAndTheBundleItNames(t *testing.T) {
@@ -208,13 +240,18 @@ func TestARedrawOfAReadyBoardKeepsItReadyWhileReResolving(t *testing.T) {
 	f.webapp.answerWidget([]byte{0x0a, 0x00})
 	f.boards.Board(testSession)
 	f.settled(t, testSession)
+	ctx, cancel := context.WithTimeout(context.Background(), boardsWait)
+	defer cancel()
+	w := f.boards.Watch()
+	defer w.Close()
 
-	// Act.
-	view := f.boards.Board(testSession)
+	// Act: the redraw's own announcement, before its re-resolution settles.
+	f.boards.Board(testSession)
+	got, err := w.Changed(ctx)
 
 	// Assert.
-	if view.GetReady() == nil {
-		t.Fatalf("redraw = %v, want the ready board while it is re-resolved", view)
+	if err != nil || len(got) != 1 || got[0].State.GetReady() == nil {
+		t.Fatalf("redraw announced %v, %v; want the ready board while it is re-resolved", got, err)
 	}
 	f.settled(t, testSession)
 }

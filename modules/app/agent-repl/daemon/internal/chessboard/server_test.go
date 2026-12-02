@@ -66,7 +66,7 @@ func TestNewServerRefusesMissingDeps(t *testing.T) {
 	}
 }
 
-func TestGetBoardAnswersThePreparingStateAndStartsResolving(t *testing.T) {
+func TestGetBoardAnswersAServedAskWithNoStateAndStartsResolving(t *testing.T) {
 	// Arrange.
 	f := newServerFixture(t)
 	f.webapp.answerWidget([]byte{0x0a, 0x00})
@@ -74,9 +74,9 @@ func TestGetBoardAnswersThePreparingStateAndStartsResolving(t *testing.T) {
 	// Act.
 	resp, err := f.client.GetBoard(context.Background(), connect.NewRequest(&chessboardv1.GetBoardRequest{BoardSession: named(testSession)}))
 
-	// Assert.
-	if err != nil || resp.Msg.GetSuccess().GetBoardState().GetPreparing() == nil {
-		t.Fatalf("GetBoard() = %v, %v; want the preparing state", resp, err)
+	// Assert: the ask is served, and its answer carries no state (the watch does).
+	if err != nil || resp.Msg.GetSuccess() == nil {
+		t.Fatalf("GetBoard() = %v, %v; want a served ask", resp, err)
 	}
 	if ready := f.settled(t, testSession).GetReady(); ready == nil {
 		t.Fatal("the ask did not start the board's resolution")

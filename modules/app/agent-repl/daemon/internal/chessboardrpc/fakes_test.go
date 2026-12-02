@@ -33,9 +33,15 @@ type fakeService struct {
 	// askSignal receives one value per GetBoard answered, so a test waits for
 	// an ask instead of guessing when it lands.
 	askSignal chan struct{}
-	// answer is the state a GetBoard answers, by session; a missing session
-	// answers preparing.
+	// answer is the state a GetBoard announces on the open watch, by session;
+	// a missing session announces nothing, as a real service announces a
+	// board's state as it stands.
 	answer map[Session]*chessboardv1.BoardState
+	// send is the open watch's sender, nil while no watch is open; sendMu
+	// serializes sends on it, since an ask's announcement and the watch's own
+	// script may send at once.
+	send   func(*chessboardv1.WatchChangesResponse) error
+	sendMu sync.Mutex
 	// getBoard, when set, answers GetBoard instead.
 	getBoard func(*chessboardv1.GetBoardRequest) (*chessboardv1.GetBoardResponse, error)
 	// watch is each watch the service is asked for: it is handed the stream
@@ -61,10 +67,23 @@ func (f *fakeService) GetBoard(_ context.Context, req *connect.Request[chessboar
 		}
 		return connect.NewResponse(resp), nil
 	}
-	if state == nil {
-		state = preparingState("working")
+	if state != nil {
+		f.announce(s, state)
 	}
-	return connect.NewResponse(&chessboardv1.GetBoardResponse{Result: &chessboardv1.GetBoardResponse_Success{Success: &chessboardv1.GetBoardSuccess{BoardState: state}}}), nil
+	return connect.NewResponse(&chessboardv1.GetBoardResponse{Result: &chessboardv1.GetBoardResponse_Success{Success: &chessboardv1.GetBoardSuccess{}}}), nil
+}
+
+// announce sends a board's state on the open watch, as the service does for
+// every ask; with no watch open it is lost, as the service's is.
+func (f *fakeService) announce(s Session, state *chessboardv1.BoardState) {
+	f.sendMu.Lock()
+	defer f.sendMu.Unlock()
+	if f.send == nil {
+		return
+	}
+	_ = f.send(&chessboardv1.WatchChangesResponse{Event: &chessboardv1.WatchChangesResponse_Changed{Changed: &chessboardv1.WatchChangesChanged{
+		BoardSession: s.named(), BoardState: state,
+	}}})
 }
 
 func (f *fakeService) WatchChanges(ctx context.Context, _ *connect.Request[chessboardv1.WatchChangesRequest], stream *connect.ServerStream[chessboardv1.WatchChangesResponse]) error {
@@ -75,7 +94,20 @@ func (f *fakeService) WatchChanges(ctx context.Context, _ *connect.Request[chess
 	if watch == nil {
 		return connect.NewError(connect.CodeUnavailable, errString2("no watch scripted"))
 	}
-	return watch(ctx, stream.Send)
+	send := func(msg *chessboardv1.WatchChangesResponse) error {
+		f.sendMu.Lock()
+		defer f.sendMu.Unlock()
+		return stream.Send(msg)
+	}
+	f.sendMu.Lock()
+	f.send = stream.Send
+	f.sendMu.Unlock()
+	defer func() {
+		f.sendMu.Lock()
+		f.send = nil
+		f.sendMu.Unlock()
+	}()
+	return watch(ctx, send)
 }
 
 func (f *fakeService) InspectSquare(_ context.Context, req *connect.Request[chessboardv1.InspectSquareRequest]) (*connect.Response[chessboardv1.InspectSquareResponse], error) {

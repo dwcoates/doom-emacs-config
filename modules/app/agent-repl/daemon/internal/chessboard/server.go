@@ -82,8 +82,9 @@ func (s *Server) GetBoard(
 			}},
 		}}), nil
 	}
+	s.boards.Board(session)
 	return connect.NewResponse(&chessboardv1.GetBoardResponse{Result: &chessboardv1.GetBoardResponse_Success{
-		Success: &chessboardv1.GetBoardSuccess{BoardState: s.boards.Board(session)},
+		Success: &chessboardv1.GetBoardSuccess{},
 	}}), nil
 }
 

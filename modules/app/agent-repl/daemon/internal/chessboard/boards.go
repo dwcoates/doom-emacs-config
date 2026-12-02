@@ -130,9 +130,14 @@ func New(deps Deps) (*Boards, error) {
 	return b, nil
 }
 
-// Board answers a session's state as it stands, and starts resolving the
-// board when no resolution of it is under way.
-func (b *Boards) Board(s Session) *chessboardv1.BoardState {
+// Board takes an ask for a session's board: it starts resolving the board when
+// no resolution of it is under way, and announces the board's state as it
+// stands to every open watch. THE WATCH IS THE ONE CHANNEL A STATE TRAVELS ON:
+// Board answers no state, so an ask's answer can never land after a change
+// the watch carried and overwrite it (2026-12-01: an ask answered "preparing"
+// after the watch had sent "unavailable", and the daemon's board stayed
+// preparing for good).
+func (b *Boards) Board(s Session) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e, ok := b.boards[s]
@@ -148,7 +153,7 @@ func (b *Boards) Board(s Session) *chessboardv1.BoardState {
 			b.resolve(s)
 		})
 	}
-	return proto.Clone(e.state).(*chessboardv1.BoardState)
+	b.announceLocked(s, e)
 }
 
 // Watch opens a change watch: every board whose state changes after it opens
@@ -306,8 +311,16 @@ func (b *Boards) setLocked(s Session, e *board, state *chessboardv1.BoardState) 
 		return
 	}
 	e.state = state
+	b.announceLocked(s, e)
+}
+
+// announceLocked records a board's state as it stands for every open watch,
+// changed or not: what an ask answers, and what a change carries. Each watch
+// holds only a board's latest state, so an announcement never carries an older
+// state than one the watch sent before it. Called with mu held.
+func (b *Boards) announceLocked(s Session, e *board) {
 	for w := range b.watchers {
-		w.pending[s] = state
+		w.pending[s] = e.state
 		select {
 		case w.wake <- struct{}{}:
 		default:

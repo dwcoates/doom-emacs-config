@@ -86,12 +86,13 @@ func TestNewRefusesMissingDeps(t *testing.T) {
 	}
 }
 
-func TestAFirstDrawShowsPreparingAndTheServicesAnswerArrivesAsAChange(t *testing.T) {
-	// Arrange.
+func TestAFirstDrawShowsPreparingAndTheServicesStateArrivesOnTheWatch(t *testing.T) {
+	// Arrange: the watch opens, so an ask made before it is asked again and announced.
 	f := newBoardsFixture(t)
 	f.svc.answer[testSession] = readyState("w")
 	applied := make(chan []Session, 8)
 	f.svc.watch = func(ctx context.Context, send func(*chessboardv1.WatchChangesResponse) error) error {
+		_ = send(&chessboardv1.WatchChangesResponse{Event: &chessboardv1.WatchChangesResponse_Opened{Opened: &chessboardv1.WatchChangesOpened{}}})
 		<-ctx.Done()
 		return nil
 	}
@@ -108,6 +109,41 @@ func TestAFirstDrawShowsPreparingAndTheServicesAnswerArrivesAsAChange(t *testing
 	}
 	if len(got) != 1 || got[0] != testSession || f.boards.View(testSession).GetReady() == nil {
 		t.Fatalf("applied %v, view %v; want the board's session, now ready", got, f.boards.View(testSession))
+	}
+}
+
+// AN ASK'S ANSWER SETS NO STATE: the watch is the one channel a board's state
+// travels on, so an answer that lands after a change the watch carried cannot
+// overwrite it (2026-12-01: a "preparing" answer landed after the watch's
+// "unavailable" and the board stayed preparing).
+func TestAnAsksAnswerSetsNoStateOnlyTheWatchDoes(t *testing.T) {
+	// Arrange: a drawn board the watch has shown ready; the service announces nothing on the next ask.
+	f := newBoardsFixture(t)
+	applied := make(chan []Session, 8)
+	f.svc.watch = func(ctx context.Context, send func(*chessboardv1.WatchChangesResponse) error) error {
+		_ = send(&chessboardv1.WatchChangesResponse{Event: &chessboardv1.WatchChangesResponse_Opened{Opened: &chessboardv1.WatchChangesOpened{}}})
+		_ = send(&chessboardv1.WatchChangesResponse{Event: &chessboardv1.WatchChangesResponse_Changed{Changed: &chessboardv1.WatchChangesChanged{
+			BoardSession: testSession.named(), BoardState: readyState("w"),
+		}}})
+		<-ctx.Done()
+		return nil
+	}
+	f.boards.Board(testSession)
+	stop := runBoards(t, f, collect(applied))
+	defer stop()
+	for f.boards.View(testSession).GetReady() == nil {
+		waitApplied(t, applied)
+	}
+	before := len(f.svc.askedSessions())
+
+	// Act: another ask, answered as served, carrying no state.
+	f.boards.Board(testSession)
+	f.svc.awaitAsks(t, before+1)
+	f.boards.Wait()
+
+	// Assert: the board still shows what the watch last carried.
+	if string(f.boards.View(testSession).GetReady().GetWidget().GetCeeWebWidget()) != "w" {
+		t.Fatalf("view = %v, want the watch's ready state kept", f.boards.View(testSession))
 	}
 }
 

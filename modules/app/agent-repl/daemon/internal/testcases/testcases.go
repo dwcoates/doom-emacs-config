@@ -175,6 +175,10 @@ func Suite(name string) *testrunv1.TestSelection {
 // Flags spells SEL as the `agent-repld test run` flags that select it, its
 // path made absolute under WORKTREE and quoted for the shell. A vitest flag
 // carries one full name, so a selection naming several spells one flag each.
+// THE VITEST NAME IS WRITTEN AS IT IS, never through JoinNames: the command
+// line reads everything after "=" as the one name, so an escaped comma would
+// reach vitest as `\,` and match nothing (2026-12-01: a gate's rerun command
+// for a name holding commas ran none of its tests).
 func Flags(worktree string, sel *testrunv1.TestSelection) []string {
 	kind, names := kindOf(sel), namesOf(sel)
 	if kind == "suite" {
@@ -186,7 +190,10 @@ func Flags(worktree string, sel *testrunv1.TestSelection) []string {
 	}
 	flag := func(names []string) string {
 		value := path
-		if len(names) > 0 {
+		switch {
+		case kind == "vitest" && len(names) > 0:
+			value += "=" + names[0]
+		case len(names) > 0:
 			value += "=" + JoinNames(names)
 		}
 		return "-" + kind + " " + shellword.Quote(value)

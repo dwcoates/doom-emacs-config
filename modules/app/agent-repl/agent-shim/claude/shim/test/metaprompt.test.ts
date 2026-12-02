@@ -295,17 +295,19 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("A deploy that went unchecked is a failure of the checks");
   });
 
-  it("has the deploy mediator diagnose and design a fix itself, and dispatch its implementation to opus subagents", () => {
+  it("has the deploy mediator diagnose and design a fix itself, implement a small one in-session, and dispatch a large one to opus subagents", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-21.
+    // Assert — owner rulings 2026-11-21 and 2026-12-01.
     expect(text).toContain("Diagnose each dispatched problem yourself, from its records, and settle its fix's design.");
-    expect(text).toContain("Then dispatch the implementation to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).");
+    expect(text).toContain("A small fix is implemented by the mediator itself, in this session (owner ruling, 2026-12-01).");
+    expect(text).toContain("A subagent costs more tokens than such a fix, not fewer");
+    expect(text).toContain("A large fix is dispatched to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).");
     expect(text).toContain("They work in this workspace's worktree, on its branch, and commit there.");
     expect(text).toContain("Wait on them in this turn, never in the background: the turn ends only with the finish.");
-    expect(text).toContain("Review what they return, see the named tests pass, and finish. One remediation is still one landing.");
+    expect(text).toContain("See the named tests pass, and finish. One remediation is still one landing.");
   });
 
   it("keeps the deploy mediator from creating a workspace, its subagents being part of its session", () => {

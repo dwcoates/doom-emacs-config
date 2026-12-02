@@ -140,11 +140,15 @@ JSON
 - Its worktree was brought to the main branch's tip for the deploy's brief.
   - If it holds uncommitted work or commits that never landed, it stayed where it was: start by checking `git status` and `git log` against the main branch.
 - Diagnose each dispatched problem yourself, from its records, and settle its fix's design.
-- Then dispatch the implementation to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).
+- A small fix is implemented by the mediator itself, in this session (owner ruling, 2026-12-01).
+  - Small means a few files and no design the mediator has not already settled: a compile error, a missing test case, a wrong bound, a record at the wrong level.
+  - A subagent costs more tokens than such a fix, not fewer: its brief restates what the mediator already knows, and its result is reviewed again.
+- A large fix is dispatched to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).
   - Brief each with the root cause, the records that show it, the settled design and the tests to write, as the repository's rules say.
   - They work in this workspace's worktree, on its branch, and commit there.
   - Wait on them in this turn, never in the background: the turn ends only with the finish.
-- Review what they return, see the named tests pass, and finish. One remediation is still one landing.
+  - Review what they return before finishing.
+- See the named tests pass, and finish. One remediation is still one landing.
 - Then run `agent-repld workspace finished here -version-part patch -changelog-line "<what the fix changes>"`.
   - The finish does not join the merge queue: agent-repl runs the full test gate on the branch rebased onto the main branch, resumes this workspace with any failures to fix and finish again, then lands the branch directly on the main branch and deploys it.
   - This workspace checks that deploy in turn, from its next brief.
