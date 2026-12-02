@@ -3,20 +3,19 @@ package wssummary
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 
 	"agent-repld/internal/textline"
 )
 
-const footerActivity = "Moved the footer's stall detail into its own row."
+const turnActivity = "Moved the footer's stall detail into its own row."
 
 func TestValidateActivityAcceptsOneShortSentence(t *testing.T) {
 	tests := []struct {
 		name     string
 		activity string
 	}{
-		{name: "a sentence with its period", activity: footerActivity},
+		{name: "a sentence with its period", activity: turnActivity},
 		{name: "two words", activity: "Fixed tests."},
 		{name: "fifteen words", activity: "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen."},
 		{name: "a clause-joining comma", activity: "Fixed the footer, then the topbar."},
@@ -34,7 +33,7 @@ func TestValidateActivityAcceptsOneShortSentence(t *testing.T) {
 	}
 }
 
-func TestValidateActivityRefusesWhatTheChildRowDoesNotDraw(t *testing.T) {
+func TestValidateActivityRefusesWhatIsNotOneShortSentence(t *testing.T) {
 	tests := []struct {
 		name     string
 		activity string
@@ -73,107 +72,49 @@ func TestValidateActivitySharesTheOneSentenceRule(t *testing.T) {
 	}
 }
 
-func TestSetActivityRecordsAndDrawsTheActivity(t *testing.T) {
+func TestSetActivityRecordsTheActivity(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
 	// Act
-	err := h.k.SetActivity(context.Background(), testWS, footerActivity)
+	err := h.k.SetActivity(context.Background(), testWS, turnActivity)
 
 	// Assert
 	if err != nil {
 		t.Fatalf("SetActivity: %v", err)
 	}
-	if h.store.activities[testWS] != footerActivity {
+	if h.store.activities[testWS] != turnActivity {
 		t.Fatalf("stored %q, want the activity", h.store.activities[testWS])
 	}
-	if !reflect.DeepEqual(h.activities.installed, []string{footerActivity}) {
-		t.Fatalf("installed %+v, want the activity", h.activities.installed)
-	}
-	if rec := h.recorded(t, "info", opActivity); rec.Context["activity"] != footerActivity {
+	if rec := h.recorded(t, "info", opActivity); rec.Context["activity"] != turnActivity {
 		t.Fatalf("the record = %+v, want the activity", rec.Context)
 	}
 }
 
-func TestAFailedSetActivityDrawsNothingAndIsLogged(t *testing.T) {
+func TestAFailedSetActivityStoresNothingAndIsLogged(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.store.activityPutErr = errors.New("the state database is locked")
 
 	// Act
-	err := h.k.SetActivity(context.Background(), testWS, footerActivity)
+	err := h.k.SetActivity(context.Background(), testWS, turnActivity)
 
 	// Assert
 	if !errors.Is(err, h.store.activityPutErr) {
 		t.Fatalf("SetActivity = %v, want the write's failure", err)
 	}
-	if len(h.activities.installed) != 0 {
-		t.Fatalf("installed %+v after a failed write, want nothing", h.activities.installed)
+	if _, stands := h.store.activities[testWS]; stands {
+		t.Fatalf("an activity stands after a failed write")
 	}
-	if rec := h.recorded(t, "error", opActivity); rec.Context["activity"] != footerActivity || rec.Context["cause"] == nil {
+	if rec := h.recorded(t, "error", opActivity); rec.Context["activity"] != turnActivity || rec.Context["cause"] == nil {
 		t.Fatalf("the record = %+v, want the activity and the cause", rec.Context)
 	}
 }
 
-func TestRestoreDrawsTheStoredActivity(t *testing.T) {
+func TestAClearDropsTheActivity(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.store.activities[testWS] = footerActivity
-
-	// Act
-	err := h.k.Restore(context.Background(), testWS)
-
-	// Assert
-	if err != nil {
-		t.Fatalf("Restore: %v", err)
-	}
-	if !reflect.DeepEqual(h.activities.installed, []string{footerActivity}) {
-		t.Fatalf("installed %+v, want the stored activity", h.activities.installed)
-	}
-}
-
-func TestRestoreWithNoActivityDrawsNoActivity(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	err := h.k.Restore(context.Background(), testWS)
-
-	// Assert
-	if err != nil {
-		t.Fatalf("Restore: %v", err)
-	}
-	if len(h.activities.installed) != 0 {
-		t.Fatalf("installed %+v, want nothing", h.activities.installed)
-	}
-	h.recorded(t, "debug", opRestoreActivity)
-}
-
-func TestAFailedActivityRestoreIsSurfacedAndLogged(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	h.store.summaries[testWS] = footerSummary
-	h.store.activityReadErr = errors.New("the state database is locked")
-
-	// Act
-	err := h.k.Restore(context.Background(), testWS)
-
-	// Assert
-	if !errors.Is(err, h.store.activityReadErr) {
-		t.Fatalf("Restore = %v, want the read's failure", err)
-	}
-	if len(h.activities.installed) != 0 || len(h.topbar.installed) != 0 {
-		t.Fatalf("installed %+v and %+v after a failed read, want nothing", h.activities.installed, h.topbar.installed)
-	}
-	if rec := h.recorded(t, "error", opRestoreActivity); rec.Context["workspace"] != string(testWS) || rec.Context["cause"] == nil {
-		t.Fatalf("the record = %+v, want the workspace and the cause", rec.Context)
-	}
-}
-
-func TestAClearDropsAndRetractsTheActivity(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	h.store.activities[testWS] = footerActivity
+	h.store.activities[testWS] = turnActivity
 
 	// Act
 	h.k.OnContextReset(testWS)
@@ -182,28 +123,22 @@ func TestAClearDropsAndRetractsTheActivity(t *testing.T) {
 	if _, stands := h.store.activities[testWS]; stands {
 		t.Fatalf("the activity still stands after a /clear")
 	}
-	if !reflect.DeepEqual(h.activities.installed, []string{""}) {
-		t.Fatalf("installed %+v, want the retraction", h.activities.installed)
-	}
 	if rec := h.recorded(t, "info", opResetActivity); rec.Context["dropped"] != true {
 		t.Fatalf("the record = %+v, want dropped=true", rec.Context)
 	}
 }
 
-func TestAFailedClearActivityDropKeepsItDrawnAndIsLogged(t *testing.T) {
+func TestAFailedClearActivityDropKeepsItAndIsLogged(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.store.activities[testWS] = footerActivity
+	h.store.activities[testWS] = turnActivity
 	h.store.activityDropErr = errors.New("the state database is locked")
 
 	// Act
 	h.k.OnContextReset(testWS)
 
 	// Assert
-	if len(h.activities.installed) != 0 {
-		t.Fatalf("installed %+v after a failed drop, want the activity left drawn", h.activities.installed)
-	}
-	if h.store.activities[testWS] != footerActivity {
+	if h.store.activities[testWS] != turnActivity {
 		t.Fatalf("the activity was lost by a failed drop")
 	}
 	if rec := h.recorded(t, "error", opResetActivity); rec.Context["workspace"] != string(testWS) || rec.Context["cause"] == nil {

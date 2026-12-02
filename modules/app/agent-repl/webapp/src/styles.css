@@ -5837,11 +5837,12 @@ html[data-page-unshown] {
    `--pfooter-sheet-rows` of them — the count the markup carries in
    (EXPANDED_FOOTER_MAX_ROWS), so the cap has ONE owner rather than a figure
    restated here. Past the ceiling the section scrolls its own content: the
-   page never grows to fit a busy session. The ceiling is in row HEIGHTS, and a
-   row can be taller than one (a child row with an activity line is two), so
+   page never grows to fit a busy session. The ceiling is in row HEIGHTS, and
    whether to scroll is the box's own: `overflow-y: auto` below shows a scroller
    exactly when the drawn content is taller than the ceiling, never by counting
-   elements.
+   elements, so the panel's header line and any row a font or zoom makes taller
+   than one are counted as what they are. `flex-shrink: 0` keeps every row its
+   full height, so content past the ceiling overflows rather than squeezing.
 
    The vertical padding is deliberately zero. A row-count ceiling that has to
    allow for padding is a ceiling expressed in pixels again, so the rows carry
@@ -7692,19 +7693,10 @@ bubble-body.bubble-body { display: block; }
    rather than colored — a finished task is not news. */
 .footer-glyph[data-glyph="completed"] { color: var(--ok); }
 /* AN OPEN CHILD'S ROW opens the child: its state is drawn in the child's
-   canonical status color (its tone class). What the child's last turn did
-   spans every column beneath the row's cells, indented under the name and
-   muted, as news about the row rather than part of it. */
+   canonical status color (its tone class). The row is one row tall: it draws
+   the child's name and short summary, never the child's turn activity (owner
+   ruling, 2026-12-01). */
 .footer-child-row { cursor: pointer; }
-.footer-columns > .footer-child-row-activity {
-  grid-column: 1 / -1;
-  padding-left: 1.4em;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
 /* A child's name is the canonical purple, the purple status --blocked (owner
    request, 2026-11-30). */
 .footer-child-row .footer-row-label { color: var(--blocked); }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { create } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { CloseWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_close_workspace_pb";
 import {
+  FooterChildRowSchema,
   FooterExpandedSchema,
   FooterStatusIdleActivitySchema,
   type FooterExpanded,
@@ -1250,19 +1251,40 @@ describe("the children panel", () => {
     expect(panel.querySelector(".footer-row-summary")?.textContent).toBe("");
   });
 
-  it("draws the child's activity verbatim beneath its main line", () => {
-    const { panel } = drawPanel("children", { children: [{ ...CHILD_ROW, activity: { text: "Fixed the reconnect race." } }] });
+  it("draws a child row as one line ending on its close control, with only the name and the summary as its words", () => {
+    // Arrange / Act
+    const { panel } = drawPanel("children", { children: [CHILD_ROW] });
+
+    // Assert
     const row = panel.querySelector(".footer-child-row");
-    const activity = row?.querySelector(":scope > .footer-child-row-activity");
-    expect(activity?.textContent).toBe("Fixed the reconnect race.");
-    expect(row?.lastElementChild).toBe(activity);
-    expect(activity?.previousElementSibling?.classList.contains("footer-row-close")).toBe(true);
-    expect(row?.querySelector(":scope > .footer-row-main .footer-child-row-activity")).toBeNull();
+    expect({
+      last: row?.lastElementChild?.className,
+      name: row?.querySelector(".footer-row-label")?.textContent,
+      summary: row?.querySelector(".footer-row-summary")?.textContent,
+    }).toEqual({ last: "footer-row-close", name: "fix-flaky", summary: "Fix the flaky reconnect test" });
   });
 
-  it("draws no activity for a child that set none", () => {
-    const { panel } = drawPanel("children", { children: [CHILD_ROW] });
-    expect(panel.querySelector(".footer-child-row-activity")).toBeNull();
+  it("draws no activity line for a child whose push still carries the retired activity (tag 8)", () => {
+    // Arrange: an older daemon's row, carrying FooterChildRow's retired tag 8
+    // (a FooterChildRowActivity of text "Fixed the reconnect race.").
+    const text = new TextEncoder().encode("Fixed the reconnect race.");
+    const activity = [0x0a, text.length, ...text];
+    const wire = new Uint8Array([
+      ...toBinary(FooterChildRowSchema, create(FooterChildRowSchema, CHILD_ROW)),
+      0x42,
+      activity.length,
+      ...activity,
+    ]);
+    const row = fromBinary(FooterChildRowSchema, wire);
+    const plain = drawPanel("children", { children: [CHILD_ROW] }).panel.querySelector(".footer-child-row");
+
+    // Act
+    const { panel } = drawPanel("children", { children: [row] });
+
+    // Assert
+    const drawn = panel.querySelector(".footer-child-row");
+    expect(drawn?.textContent).not.toContain("Fixed the reconnect race.");
+    expect(drawn?.children.length).toBe(plain?.children.length);
   });
 
   it("draws the merge glyph", () => {
@@ -2085,28 +2107,30 @@ describe("the section keeps the reader's scroll", () => {
     expect(panel.style.getPropertyValue("--pfooter-sheet-rows")).toBe("4");
   });
 
-  it("scrolls two child rows with activity lines, which overflow the ceiling though only three elements are drawn", () => {
+  it("scrolls one-row-tall child rows past the ceiling, deciding from the drawn height", () => {
     // Arrange
-    const children = [
-      { ...CHILD_ROW, activity: { text: "Fixed the reconnect race." } },
-      { ...CHILD_ROW, activity: { text: "Moved the footer row." } },
-    ];
+    const children = Array.from({ length: EXPANDED_FOOTER_MAX_ROWS + 1 }, (_unused, index) => ({
+      ...CHILD_ROW,
+      select: { target: { id: `ws-child-${index}` } },
+    }));
     const uninstall = installStylesheet();
 
     // Act
     const { panel } = drawPanel("children", { children });
     document.body.append(panel);
+    const rows = [...panel.querySelectorAll(".footer-child-row")];
     const seen = {
-      elements: panel.children.length,
+      rows: rows.length,
       overflow: cascadedValue(panel, "overflow-y"),
-      shrink: cascadedValue(panel.children[1]!, "flex-shrink"),
-      activityLines: panel.querySelectorAll(".footer-child-row-activity").length,
+      shrinks: [...new Set(rows.map((row) => cascadedValue(row, "flex-shrink")))],
+      ceiling: panel.style.getPropertyValue("--pfooter-sheet-rows"),
     };
     panel.remove();
     uninstall();
 
-    // Assert: 3 elements, under the ceiling's count, yet 5 row heights of content; the box decides.
-    expect(seen).toEqual({ elements: 3, overflow: "auto", shrink: "0", activityLines: 2 });
+    // Assert: five rows plus the header line overflow a ceiling of four row
+    // heights, and no row shrinks to fit it, so the box scrolls.
+    expect(seen).toEqual({ rows: 5, overflow: "auto", shrinks: ["0"], ceiling: "4" });
   });
 
   it("never toggles a scrolls class on the section, at or past the cap", () => {

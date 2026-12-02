@@ -1019,11 +1019,6 @@ func (f *childrenForwarder) SetSessionFigures(ws ids.WorkspaceID, figures topbar
 	f.tracker().SetSessionFigures(ws, figures)
 }
 
-// SetActivity reaches the tracker (wssummary.Activities).
-func (f *childrenForwarder) SetActivity(ws ids.WorkspaceID, activity string) {
-	f.tracker().SetActivity(ws, activity)
-}
-
 // summaryFan installs every summary in the topbar and hands it to the
 // children tracker, the summary keeper's one Topbar.
 type summaryFan struct {

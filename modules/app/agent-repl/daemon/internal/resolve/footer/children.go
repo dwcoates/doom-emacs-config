@@ -36,9 +36,6 @@ type OpenChild struct {
 	Tone string
 	// ShortSummary is the child's short summary, empty while it has none.
 	ShortSummary string
-	// Activity is what the child's last turn did, in its agent's own words,
-	// empty while it has none.
-	Activity string
 	// WaitingOnUser reports that the child has a permission or a question
 	// open for the user.
 	WaitingOnUser bool
@@ -129,9 +126,6 @@ func (s *wsState) childrenPanel() *frontendv1.FooterExpandedChildren {
 		}
 		if child.Model != "" {
 			row.Model = &frontendv1.FooterChildRowModel{Name: child.Model}
-		}
-		if child.Activity != "" {
-			row.Activity = &frontendv1.FooterChildRowActivity{Text: child.Activity}
 		}
 		panel.Rows = append(panel.Rows, row)
 	}

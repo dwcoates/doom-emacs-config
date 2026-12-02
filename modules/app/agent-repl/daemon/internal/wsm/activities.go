@@ -9,10 +9,10 @@ import (
 	"agent-repld/internal/sqlrows"
 )
 
-// THE WORKSPACE ACTIVITY its parent's footer draws: the one short sentence
-// the workspace's own agent set to say what its last turn did
-// (agentrepl.v1.SetWorkspaceActivity). It is kept here so a daemon restart
-// draws every child's activity at once.
+// THE WORKSPACE ACTIVITY its status reads answer: the one short sentence the
+// workspace's own agent set to say what its last turn did
+// (agentrepl.v1.SetWorkspaceActivity). It is kept here so it stands across a
+// daemon restart.
 //
 // NO ROW IS NO ACTIVITY. A new workspace has none, and a /clear drops the one
 // that stood (DropWorkspaceActivity), because the conversation whose turn it

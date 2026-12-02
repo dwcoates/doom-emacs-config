@@ -89,8 +89,8 @@ type WorkspaceStatus struct {
 	// as its title (SetWorkspaceSummary). UNSET while none stands.
 	ShortSummary *string `protobuf:"bytes,16,opt,name=short_summary,json=shortSummary,proto3,oneof" json:"short_summary,omitempty"`
 	// The one short sentence the workspace's agent set to say what its last
-	// turn did (SetWorkspaceActivity), drawn on its row in its parent's footer.
-	// The agent's own words about a finished turn, never the session's state
+	// turn did (SetWorkspaceActivity). Status reads are where it is read: no
+	// view draws it. The agent's own words about a finished turn, never the session's state
 	// (`standing`'s activity arm). UNSET while none stands: a new workspace, or
 	// one whose /clear dropped it.
 	TurnActivity *string `protobuf:"bytes,19,opt,name=turn_activity,json=turnActivity,proto3,oneof" json:"turn_activity,omitempty"`

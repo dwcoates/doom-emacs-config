@@ -72,7 +72,7 @@ func (v *verbs) SetActivity(ctx context.Context, ws ids.WorkspaceID, activity st
 	}
 	if err := wssummary.ValidateActivity(activity); err != nil {
 		return "", refuseWith(log, rpcSetActivity, ArmInvalidActivity,
-			fmt.Sprintf("%q is not an activity the footer's child row draws: %v", activity, err), false,
+			fmt.Sprintf("%q is not an activity: %v", activity, err), false,
 			map[string]any{"activity": activity, "reason": err.Error()})
 	}
 	if err := v.deps.Summaries.SetActivity(ctx, ws, activity); err != nil {

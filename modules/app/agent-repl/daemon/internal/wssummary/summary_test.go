@@ -31,12 +31,11 @@ type fakeStore struct {
 	// titlePutErr and titleDropErr fail the vendor title's writes.
 	titlePutErr  error
 	titleDropErr error
-	// activities are the stored activities; activityPutErr,
-	// activityDropErr and activityReadErr fail their calls.
+	// activities are the stored activities; activityPutErr and
+	// activityDropErr fail their calls.
 	activities      map[ids.WorkspaceID]string
 	activityPutErr  error
 	activityDropErr error
-	activityReadErr error
 }
 
 func newFakeStore() *fakeStore {
@@ -59,14 +58,6 @@ func (s *fakeStore) DropWorkspaceActivity(_ context.Context, ws ids.WorkspaceID)
 	_, stood := s.activities[ws]
 	delete(s.activities, ws)
 	return stood, nil
-}
-
-func (s *fakeStore) WorkspaceActivityOf(_ context.Context, ws ids.WorkspaceID) (string, bool, error) {
-	if s.activityReadErr != nil {
-		return "", false, s.activityReadErr
-	}
-	activity, ok := s.activities[ws]
-	return activity, ok, nil
 }
 
 func (s *fakeStore) PutVendorTitle(_ context.Context, ws ids.WorkspaceID, title string) error {
@@ -120,31 +111,21 @@ func (t *fakeTopbar) SetSummary(_ ids.WorkspaceID, summary wsm.WorkspaceSummary)
 	t.installed = append(t.installed, summary)
 }
 
-// fakeActivities records every activity it is handed.
-type fakeActivities struct {
-	installed []string
-}
-
-func (a *fakeActivities) SetActivity(_ ids.WorkspaceID, activity string) {
-	a.installed = append(a.installed, activity)
-}
-
 // harness is one keeper over fakes, reading its brief from a temp corpus.
 type harness struct {
-	k          *Keeper
-	store      *fakeStore
-	topbar     *fakeTopbar
-	activities *fakeActivities
-	log        *dlog.TestLogger
-	dir        string
+	k      *Keeper
+	store  *fakeStore
+	topbar *fakeTopbar
+	log    *dlog.TestLogger
+	dir    string
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	dir := t.TempDir()
 	writeBrief(t, dir, "<!-- used by: test; placeholders: none -->\nset your summary\n")
-	h := &harness{store: newFakeStore(), topbar: &fakeTopbar{}, activities: &fakeActivities{}, log: dlog.NewTestLogger(), dir: dir}
-	h.k = New(Deps{Store: h.store, Topbar: h.topbar, Activities: h.activities, PromptsDir: dir, Log: h.log})
+	h := &harness{store: newFakeStore(), topbar: &fakeTopbar{}, log: dlog.NewTestLogger(), dir: dir}
+	h.k = New(Deps{Store: h.store, Topbar: h.topbar, PromptsDir: dir, Log: h.log})
 	return h
 }
 
@@ -653,14 +634,13 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 	}{
 		{name: "store", blank: func(d *Deps) { d.Store = nil }},
 		{name: "topbar", blank: func(d *Deps) { d.Topbar = nil }},
-		{name: "activities", blank: func(d *Deps) { d.Activities = nil }},
 		{name: "prompts dir", blank: func(d *Deps) { d.PromptsDir = "" }},
 		{name: "log", blank: func(d *Deps) { d.Log = nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			deps := Deps{Store: newFakeStore(), Topbar: &fakeTopbar{}, Activities: &fakeActivities{}, PromptsDir: "p", Log: dlog.NewTestLogger()}
+			deps := Deps{Store: newFakeStore(), Topbar: &fakeTopbar{}, PromptsDir: "p", Log: dlog.NewTestLogger()}
 			tt.blank(&deps)
 
 			// Act, Assert

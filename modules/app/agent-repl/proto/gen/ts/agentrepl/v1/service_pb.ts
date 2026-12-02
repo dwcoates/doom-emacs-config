@@ -950,8 +950,7 @@ export const AgentRepl: GenService<{
   },
   /**
    * Set the one short sentence saying what a workspace's last turn did, which
-   * its parent's footer draws on the workspace's child row. See
-   * endpoint_set_workspace_activity.proto.
+   * its status reads answer. See endpoint_set_workspace_activity.proto.
    *
    * @generated from rpc agentrepl.v1.AgentRepl.SetWorkspaceActivity
    */

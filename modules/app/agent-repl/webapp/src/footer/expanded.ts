@@ -25,7 +25,7 @@
  * THE PANEL KEEPS ITS OWN SCROLL. It shows at most `EXPANDED_FOOTER_MAX_ROWS`
  * row heights and scrolls past that (the stylesheet's `overflow-y: auto` on
  * the sheet decides, from the drawn height, never from a count of row
- * elements, since a child row with an activity line is two rows tall); the scroll is the reader's, so a push redraws
+ * elements); the scroll is the reader's, so a push redraws
  * the rows INSIDE the section it already drew (`previous`) rather than
  * replacing the section, and nothing here writes a scroll position.
  *
@@ -1022,8 +1022,9 @@ export function drawFooterExpandedChildren(
 /**
  * One open child, laid out as a subagent row is (owner request, 2026-11-27):
  * [⇄ · name] · summary · status, in its canonical color · tokens ·
- * duration · model · ▸, and beneath those columns what the child's last turn
- * did (`FooterChildRowActivity`) when its agent set one.
+ * duration · model · ▸. One row tall: the child's turn activity is not drawn
+ * here (owner ruling, 2026-12-01), so the summary column is the only words
+ * the row carries beside the name.
  */
 export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: string): HTMLElement {
   const target = requireMessage(requireMessage(u.select, `${path}.select`).target, `${path}.select.target`);
@@ -1046,8 +1047,6 @@ export function drawFooterChildRow(u: FooterChildRow, deps: ExpandedDeps, path: 
     runtime: drawFooterChildRowRuntime(requireMessage(u.runtime, `${path}.runtime`), deps, `${path}.runtime`),
     model: drawFooterChildRowModel(u.model),
   }, drawFooterChildRowClose(target, deps));
-  // The activity spans every column, so it wraps beneath the row's cells.
-  if (u.activity !== undefined) row.appendChild(rowText("footer-child-row-activity", u.activity.text));
   row.addEventListener("click", () => {
     void guardMalformed(deps.ctx, "footer.children.select", jumpToWorkspace(row, deps.ctx, target, CHILD_JUMP));
   });

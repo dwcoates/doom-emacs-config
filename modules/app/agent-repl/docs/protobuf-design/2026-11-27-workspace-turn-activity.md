@@ -48,3 +48,9 @@ Design mode: autonomous.
 ## Sweep
 
 No declaration was obviated: every change is additive.
+
+## Retired: FooterChildRow.activity (2026-12-01)
+
+- WHAT: `frontend.v1.FooterChildRow.activity` (8) is retired (`reserved 8; reserved "activity";`) and `frontend.v1.FooterChildRowActivity` is removed. Not breaking: a retired field with `reserved` keeps `frontend.v1`.
+- WHY: owner ruling, 2026-12-01. The activity line drawn as a separate full-width grey line under the child row read as detached and was mistaken for belonging to the wrong row. Each child row now shows only its name and short summary, and is one row tall.
+- Consequences: nothing draws the activity. The children tracker no longer carries it, and the summary keeper no longer hands it to any view (its restore-at-registration draw and its /clear retraction are gone). The activity is still stored, still dropped at a /clear, and still answered by `agentrepl.v1.WorkspaceStatus.turn_activity`, which is where a parent reads what each child's last turn did.

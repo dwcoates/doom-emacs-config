@@ -113,8 +113,6 @@ type Tracker struct {
 	removed map[ids.WorkspaceID]time.Time
 	// summaries are each workspace's summary.
 	summaries map[ids.WorkspaceID]wsm.WorkspaceSummary
-	// activities are each workspace's activity: what its last turn did.
-	activities map[ids.WorkspaceID]string
 	// marks are each workspace's published status mark.
 	marks map[ids.WorkspaceID]sidebar.Mark
 	// steps are the merge step of each workspace whose merge is in line or
@@ -142,8 +140,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		activities: map[ids.WorkspaceID]string{},
-		marks:      map[ids.WorkspaceID]sidebar.Mark{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		marks: map[ids.WorkspaceID]sidebar.Mark{}, steps: map[ids.WorkspaceID]footer.MergeStep{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{}}
 }
 
@@ -243,19 +240,6 @@ func (t *Tracker) SetSessionFigures(ws ids.WorkspaceID, figures topbar.SessionFi
 		return
 	}
 	t.figures[ws] = figures
-	t.redrawParentLocked(ws)
-}
-
-// SetActivity takes WS's activity (wssummary.Activities); the empty activity
-// retracts it. Only the footer draws it, so only an open child's row moves.
-func (t *Tracker) SetActivity(ws ids.WorkspaceID, activity string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if activity == "" {
-		delete(t.activities, ws)
-	} else {
-		t.activities[ws] = activity
-	}
 	t.redrawParentLocked(ws)
 }
 
@@ -364,7 +348,7 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 
 func sameOpen(a, b footer.OpenChild) bool {
 	return a.Ref.GetId() == b.Ref.GetId() && a.Name == b.Name && a.Status == b.Status && a.Tone == b.Tone &&
-		a.ShortSummary == b.ShortSummary && a.Activity == b.Activity && a.WaitingOnUser == b.WaitingOnUser &&
+		a.ShortSummary == b.ShortSummary && a.WaitingOnUser == b.WaitingOnUser &&
 		a.SessionTokens == b.SessionTokens && a.SessionTokensKnown == b.SessionTokensKnown &&
 		a.Model == b.Model && a.OpenedAt.Equal(b.OpenedAt)
 }
@@ -395,7 +379,7 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 	}
 	figures := t.figures[child.ID]
 	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Status: t.statusWordLocked(child.ID, m), Tone: footerTone(m),
-		ShortSummary: t.summaries[child.ID].Short, Activity: t.activities[child.ID], WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
+		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
 		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
 		OpenedAt: child.CreatedAt}, true
 }

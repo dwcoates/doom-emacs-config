@@ -803,69 +803,6 @@ func TestAChildsChangedSessionFiguresHandTheFooterANewList(t *testing.T) {
 	}
 }
 
-func TestAnOpenChildsActivityRidesItsFooterRow(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "idle", Tone: "green"})
-
-	// Act
-	f.t.SetActivity(childA, "Fixed the footer.")
-
-	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Activity != "Fixed the footer." {
-		t.Fatalf("footer = %+v, want the child carrying its activity", got)
-	}
-}
-
-func TestARetractedActivityLeavesTheRowWithout(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "idle", Tone: "green"})
-	f.t.SetActivity(childA, "Fixed the footer.")
-
-	// Act
-	f.t.SetActivity(childA, "")
-
-	// Assert
-	if got := f.footer.last(); len(got) != 1 || got[0].Activity != "" {
-		t.Fatalf("footer = %+v, want the child with no activity", got)
-	}
-}
-
-func TestAnUnchangedActivityIsNotHandedAgain(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry(child(childA, "fix-a", 0)))
-	f.t.SetMark(childA, sidebar.Mark{Arm: "idle", Tone: "green"})
-	f.t.SetActivity(childA, "Fixed the footer.")
-	before := f.handed()
-
-	// Act
-	f.t.SetActivity(childA, "Fixed the footer.")
-
-	// Assert
-	if after := f.handed(); after != before {
-		t.Fatalf("handed %v after the same activity, want %v", after, before)
-	}
-}
-
-func TestAnActivityOfAWorkspaceWithNoParentHandsNothing(t *testing.T) {
-	// Arrange
-	f := newFixture()
-	f.t.SetRegistry(registry())
-	before := f.handed()
-
-	// Act
-	f.t.SetActivity(parent, "Fixed the footer.")
-
-	// Assert
-	if after := f.handed(); after != before {
-		t.Fatalf("handed %v after a parentless activity, want %v", after, before)
-	}
-}
-
 func TestAFooterChildRowDrawsOneWordPerStatus(t *testing.T) {
 	for _, tc := range []struct{ arm, tone, word string }{
 		{"idle_async", "yellow", "detached"},
