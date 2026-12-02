@@ -232,11 +232,13 @@ func (s *wsState) sessionless() bool {
 	return s.coldGate || !s.started
 }
 
-// controlsWithheld reports whether the three session controls (model,
-// permission mode, effort) are withheld. Only a standing cold gate withholds
-// them: its answer comes before anything else the workspace does. A workspace
-// with no shim otherwise draws the controls it last knew, and a pick starts
-// the shim (owner request, 2026-10-29; selections.go).
+// controlsWithheld reports whether a PICK of the three session controls (model,
+// permission mode, effort) is refused. Only a standing cold gate refuses one:
+// its answer comes before anything else the workspace does, so a pick must not
+// start the shim past it. THE STRIP STILL DRAWS the controls the workspace last
+// knew at the gate (owner request, 2026-12-01), and a workspace with no shim
+// otherwise accepts a pick, which starts the shim (owner request, 2026-10-29;
+// selections.go).
 func (s *wsState) controlsWithheld() bool {
 	return s.coldGate
 }
