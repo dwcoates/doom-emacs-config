@@ -121,9 +121,9 @@ type PausedMergeMark struct {
 }
 
 // VendorWaitGrace is the grace a wait on the vendor gets before it draws
-// blue: the daemon times Seconds and sets within_grace on the submitting and
-// awaiting-response states, and every renderer paints a state carrying it
-// Color.
+// blue: the daemon times Seconds, sets within_grace on the footer strip's
+// submitting and awaiting-response steps, which the strip paints Color, and
+// draws the roster row and every status mark `thinking` while it stands.
 type VendorWaitGrace struct {
 	Seconds int    `json:"seconds"`
 	Color   string `json:"color"`

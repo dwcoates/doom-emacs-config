@@ -26,6 +26,9 @@ var RunningTurnStart = runningTurnStart
 // publishes.
 var DepartureArm = departureArm
 
+// DrawnArm exports drawnArm, the one arm a workspace's status is drawn with.
+var DrawnArm = drawnArm
+
 // ProjectArm exports projectArm, the one projection of the footer's status
 // onto a roster arm.
 var ProjectArm = projectArm

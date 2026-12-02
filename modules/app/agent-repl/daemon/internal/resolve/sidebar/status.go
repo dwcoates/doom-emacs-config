@@ -93,7 +93,7 @@ func sessionArm(s *wsState, rec wsm.Workspace, session *wsm.Session, status *fro
 	}
 	arm := idleArm(s, session, status, log)
 	if claim != ladder.Idle {
-		arm = projectArm(status, log)
+		arm = drawnArm(status, log)
 	}
 	if drawn, ok := ladder.RosterArmClaim(arm); !ok || drawn != claim {
 		log.Error("daemon.sidebar.status_claim",
@@ -124,6 +124,30 @@ func backloggedColdGate(rec wsm.Workspace, now time.Time) bool {
 func armReadsClock(rec wsm.Workspace) bool {
 	lapse := rec.CacheLapse
 	return rec.InBacklog() && lapse != nil && lapse.GatedTokens != nil
+}
+
+// drawnArm is THE ONE ARM a workspace's status is DRAWN with on every rung
+// above idle: the footer's step projected (projectArm), with the vendor-wait
+// hold applied (render-colors.json#vendor_wait_grace, owner ruling
+// 2026-12-01). A `submitting` or `awaiting_response` wait the footer still
+// holds within its grace (ladder.WithinGrace) is drawn `thinking`, the working
+// color, and turns its own arm the moment the footer's grace timer
+// republishes the status, which redraws the row (FooterStatusChanged).
+//
+// EVERY STATUS OUTPUT IS BUILT FROM THIS ARM: the roster row's status
+// (setStatus) and the status mark the children tracker draws every child and
+// subscription row from (markOf, MarkSink → frontend.v1.FeedChildMark), so no
+// surface maps a wait onto a color of its own and none can disagree.
+// TestOnlyDrawnArmProjectsTheFootersStep pins projectArm to this one caller.
+func drawnArm(status *frontendv1.FooterStatus, log dlog.Logger) string {
+	arm := projectArm(status, log)
+	if (arm == "submitting" || arm == "awaiting_response") && ladder.WithinGrace(status) {
+		log.Debug("daemon.sidebar.vendor_wait_hold",
+			"the wait on the vendor is still within its hold, so the row draws thinking until the hold ends",
+			dlog.Context{"projected": arm})
+		return "thinking"
+	}
+	return arm
 }
 
 // projectArm names the roster arm that draws the footer's status on every rung
@@ -421,13 +445,12 @@ func mergePausedMarker(state *rosterState, ws ids.WorkspaceID, arm string, ownMe
 // AN UNSET ONEOF IS A CONTRACT BREACH, so an unrecognized name is recorded
 // loudly and the row takes `none` — the arm that says the resolver looked.
 //
-// WITHINGRACE is the footer's vendor-wait grace (ladder.WithinGrace), which
-// only `submitting` and `awaiting_response` carry.
-func setStatus(row *frontendv1.RosterRow, arm string, withinGrace bool, log dlog.Logger) {
+// ARM is the drawn arm (drawnArm), the vendor-wait hold already applied.
+func setStatus(row *frontendv1.RosterRow, arm string, log dlog.Logger) {
 	switch arm {
 	case "submitting":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"submitting\"", dlog.Context{"function": "status", "branch": "case \"submitting\""})
-		row.Status = &frontendv1.RosterRow_Submitting{Submitting: &frontendv1.RosterRowStatusSubmitting{WithinGrace: withinGrace}}
+		row.Status = &frontendv1.RosterRow_Submitting{Submitting: &frontendv1.RosterRowStatusSubmitting{}}
 	case "thinking":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"thinking\"", dlog.Context{"function": "status", "branch": "case \"thinking\""})
 		row.Status = &frontendv1.RosterRow_Thinking{Thinking: &frontendv1.RosterRowStatusThinking{}}
@@ -514,7 +537,7 @@ func setStatus(row *frontendv1.RosterRow, arm string, withinGrace bool, log dlog
 		row.Status = &frontendv1.RosterRow_VendorSilent{VendorSilent: &frontendv1.RosterRowStatusVendorSilent{}}
 	case "awaiting_response":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"awaiting_response\"", dlog.Context{"function": "status", "branch": "case \"awaiting_response\""})
-		row.Status = &frontendv1.RosterRow_AwaitingResponse{AwaitingResponse: &frontendv1.RosterRowStatusAwaitingResponse{WithinGrace: withinGrace}}
+		row.Status = &frontendv1.RosterRow_AwaitingResponse{AwaitingResponse: &frontendv1.RosterRowStatusAwaitingResponse{}}
 	case "waiting":
 		log.Debug("daemon.sidebar.status_decision", "selected a roster status branch: case \"waiting\"", dlog.Context{"function": "status", "branch": "case \"waiting\""})
 		row.Status = &frontendv1.RosterRow_Waiting{Waiting: &frontendv1.RosterRowStatusWaiting{}}

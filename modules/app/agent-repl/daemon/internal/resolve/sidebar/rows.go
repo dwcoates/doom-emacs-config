@@ -8,7 +8,6 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/resolve/ladder"
 	"agent-repld/internal/resolve/nameprefix"
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
@@ -186,7 +185,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 	// THE ROW'S VISIBILITY, as this render derived it (resolveVisibility).
 	out.Visibility = visibilityOf(r.state.visibility[rec.ID])
 	out.Repository = r.rowRepository(rec, rowLog)
-	setStatus(out, armName, ladder.WithinGrace(r.footer.Status(rec.ID)), rowLog)
+	setStatus(out, armName, rowLog)
 	if attention(rec, current) {
 		out.Attention = &frontendv1.RosterRowAttention{}
 	}

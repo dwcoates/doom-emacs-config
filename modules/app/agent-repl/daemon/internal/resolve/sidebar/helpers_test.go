@@ -1,6 +1,7 @@
 package sidebar_test
 
 import (
+	"agent-repld/internal/clock/clocktest"
 	"agentrepl/protohelpers/rosterwalk"
 	"context"
 	"strings"
@@ -67,8 +68,33 @@ func newResolver(t *testing.T, opts ...sidebar.Option) (sidebar.Resolver, *dlog.
 	return newResolverOn(t, surfaces, opts...), surfaces
 }
 
-// newResolverOn is newResolver writing its records to SURFACES.
+// newResolverOn is newResolver writing its records to SURFACES. Its footer
+// holds no wait on the vendor (a zero vendor-wait grace), so a wait draws its
+// own arm at once; a test of the hold builds its pair with
+// newResolverHolding instead.
 func newResolverOn(t *testing.T, surfaces dlog.Surfaces, opts ...sidebar.Option) sidebar.Resolver {
+	t.Helper()
+	return newResolverFooterOn(t, surfaces, []footer.Option{footer.WithVendorWaitGrace(0)}, opts...)
+}
+
+// testVendorWaitGrace is the vendor-wait hold newResolverHolding's footer
+// keeps a wait on the vendor within.
+const testVendorWaitGrace = 10 * time.Second
+
+// newResolverHolding builds the fanned pair with the footer on CLOCK and the
+// vendor-wait hold of testVendorWaitGrace, so a test ends the hold by
+// advancing CLOCK.
+func newResolverHolding(t *testing.T, clock *clocktest.Manual, opts ...sidebar.Option) (sidebar.Resolver, *dlog.TestSurfaces) {
+	t.Helper()
+	surfaces := dlog.NewTestSurfaces()
+	return newResolverFooterOn(t, surfaces, []footer.Option{
+		footer.WithClock(clock), footer.WithVendorWaitGrace(testVendorWaitGrace),
+	}, opts...), surfaces
+}
+
+// newResolverFooterOn is the fanned pair writing its records to SURFACES, its
+// footer built with FOOTEROPTS.
+func newResolverFooterOn(t *testing.T, surfaces dlog.Surfaces, footerOpts []footer.Option, opts ...sidebar.Option) sidebar.Resolver {
 	t.Helper()
 	colors, err := vocab.LoadRenderColors(repoVocabDir)
 	if err != nil {
@@ -76,8 +102,8 @@ func newResolverOn(t *testing.T, surfaces dlog.Surfaces, opts ...sidebar.Option)
 	}
 	// The footer's status edge redraws the roster, as the daemon wires it.
 	var r sidebar.Resolver
-	f, err := footer.New(colors, dlog.NewTestSurfaces(), footer.WithMomentaryDwell(time.Hour),
-		footer.WithStatusChanged(func(ws ids.WorkspaceID) { r.FooterStatusChanged(ws) }))
+	f, err := footer.New(colors, dlog.NewTestSurfaces(), append([]footer.Option{footer.WithMomentaryDwell(time.Hour),
+		footer.WithStatusChanged(func(ws ids.WorkspaceID) { r.FooterStatusChanged(ws) })}, footerOpts...)...)
 	if err != nil {
 		t.Fatalf("footer.New: %v", err)
 	}

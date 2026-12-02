@@ -11706,13 +11706,17 @@ type isRosterRow_Status interface {
 }
 
 type RosterRow_Submitting struct {
-	// A prompt is committed and not yet acked by the shim. GREY: nothing of
-	// the turn has reached the vendor yet (owner ruling, 2026-11-30).
+	// A prompt is committed and not yet acked by the shim, and the wait has
+	// outlived the daemon's vendor-wait hold
+	// (render-colors.json#vendor_wait_grace). Inside the hold the daemon
+	// sets `thinking` instead, so the arm the row carries is the arm every
+	// surface draws and no client maps one onto the other.
 	Submitting *RosterRowStatusSubmitting `protobuf:"bytes,3,opt,name=submitting,proto3,oneof"`
 }
 
 type RosterRow_Thinking struct {
-	// A turn is in flight.
+	// A turn is in flight. Also the arm of a `submitting` or
+	// `awaiting_response` wait still inside the vendor-wait hold.
 	Thinking *RosterRowStatusThinking `protobuf:"bytes,4,opt,name=thinking,proto3,oneof"`
 }
 
@@ -11720,11 +11724,12 @@ type RosterRow_AwaitingResponse struct {
 	// A turn is in flight and its current request to the vendor API has not
 	// been answered yet: the footer's `working · waiting` step with the
 	// `awaiting_response` reason (FooterSubStatusWorkingWaiting), and only
-	// that step. It stands where `thinking` would, after the prompt is acked
-	// and again after each round of tool calls, and gives way to `thinking`
-	// the moment the vendor's response starts. GREY, as `submitting` is: the
-	// workspace turns red only once the vendor answers (owner ruling,
-	// 2026-11-30).
+	// that step, once that wait has outlived the vendor-wait hold. It
+	// stands where `thinking` would, after the prompt is acked and again
+	// after each round of tool calls, and gives way to `thinking` the moment
+	// the vendor's response starts. Inside the hold the daemon sets
+	// `thinking` instead, and republishes the row with this arm the moment
+	// the hold ends.
 	AwaitingResponse *RosterRowStatusAwaitingResponse `protobuf:"bytes,83,opt,name=awaiting_response,json=awaitingResponse,proto3,oneof"`
 }
 
@@ -13774,11 +13779,7 @@ func (x *RosterRowClosed) GetClosed() bool {
 }
 
 type RosterRowStatusSubmitting struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// True while the footer's `working · submitting` step is within its
-	// vendor-wait grace (FooterSubStatusWorkingSubmitting.within_grace): the
-	// row is drawn red, the working color, until the grace passes.
-	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13811,13 +13812,6 @@ func (x *RosterRowStatusSubmitting) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RosterRowStatusSubmitting.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusSubmitting) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{203}
-}
-
-func (x *RosterRowStatusSubmitting) GetWithinGrace() bool {
-	if x != nil {
-		return x.WithinGrace
-	}
-	return false
 }
 
 type RosterRowStatusThinking struct {
@@ -13859,12 +13853,7 @@ func (*RosterRowStatusThinking) Descriptor() ([]byte, []int) {
 // The row's status while a turn runs and its current request to the vendor
 // API has not been answered yet.
 type RosterRowStatusAwaitingResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// True while the footer's `working · waiting` step is within its
-	// vendor-wait grace
-	// (FooterSubStatusWorkingWaitingAwaitingResponse.within_grace): the row is
-	// drawn red, the working color, until the grace passes.
-	WithinGrace   bool `protobuf:"varint,1,opt,name=within_grace,json=withinGrace,proto3" json:"within_grace,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13897,13 +13886,6 @@ func (x *RosterRowStatusAwaitingResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RosterRowStatusAwaitingResponse.ProtoReflect.Descriptor instead.
 func (*RosterRowStatusAwaitingResponse) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{205}
-}
-
-func (x *RosterRowStatusAwaitingResponse) GetWithinGrace() bool {
-	if x != nil {
-		return x.WithinGrace
-	}
-	return false
 }
 
 // The row's status while a turn runs and the vendor has been silent past the
@@ -15762,12 +15744,10 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x16RosterRowDetailCommits\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\rR\x05count\")\n" +
 	"\x0fRosterRowClosed\x12\x16\n" +
-	"\x06closed\x18\x01 \x01(\bR\x06closed\">\n" +
-	"\x19RosterRowStatusSubmitting\x12!\n" +
-	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\"\x19\n" +
-	"\x17RosterRowStatusThinking\"D\n" +
-	"\x1fRosterRowStatusAwaitingResponse\x12!\n" +
-	"\fwithin_grace\x18\x01 \x01(\bR\vwithinGrace\"\x1d\n" +
+	"\x06closed\x18\x01 \x01(\bR\x06closed\"/\n" +
+	"\x19RosterRowStatusSubmittingJ\x04\b\x01\x10\x02R\fwithin_grace\"\x19\n" +
+	"\x17RosterRowStatusThinking\"5\n" +
+	"\x1fRosterRowStatusAwaitingResponseJ\x04\b\x01\x10\x02R\fwithin_grace\"\x1d\n" +
 	"\x1bRosterRowStatusVendorSilent\"\x19\n" +
 	"\x17RosterRowStatusClearing\"\x1b\n" +
 	"\x19RosterRowStatusCompacting\"\x1b\n" +

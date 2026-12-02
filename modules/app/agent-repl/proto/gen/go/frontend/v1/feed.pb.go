@@ -21064,9 +21064,12 @@ type FeedChildMark struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The child's status arm: the `roster_status` key of
 	// proto/vocab/render-colors.json naming the arm its RosterRow.status
-	// carries ("thinking", "merge_queued", "cold_gate"). A vocabulary name, as
-	// every color and glyph name the feed carries is; the client refuses and
-	// reports a name the file does not hold.
+	// carries ("thinking", "merge_queued", "cold_gate"). The daemon has already
+	// applied the vendor-wait hold to it, exactly as to the row: a wait inside
+	// the hold is `thinking`, and the mark is republished with `submitting` or
+	// `awaiting_response` the moment the hold ends, so the client draws the arm
+	// as it arrives. A vocabulary name, as every color and glyph name the feed
+	// carries is; the client refuses and reports a name the file does not hold.
 	Arm *FeedChildMarkArm `protobuf:"bytes,1,opt,name=arm,proto3" json:"arm,omitempty"`
 	// PRESENT exactly when the child's row carries frontend.v1.RosterRowOneShot:
 	// a one-shot draws its glyph in place of the arm's mark while it works.
