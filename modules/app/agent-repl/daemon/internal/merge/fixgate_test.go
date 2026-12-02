@@ -13,6 +13,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"agentrepl/testrun/roster"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
@@ -92,10 +94,16 @@ func TestTheMediatorsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
 	// Assert
 	cards, _ := fixGateCards(h, "ws-fixer")
 	last := cards[len(cards)-1].GetOutput()
-	// The attempt runs the full suite, so its card lists every suite: the one
-	// the scripted run passed, and every other still waiting.
-	if len(last.GetSuites()) != len(AllSuites) {
+	// The attempt runs the full suite, so its card lists every suite a full
+	// run runs: the one the scripted run passed, and every other still
+	// waiting, and never a coverage-only or named-only suite.
+	if len(last.GetSuites()) != len(FullRunSuites) {
 		t.Fatalf("suites %v; want every suite of the full run listed", last.GetSuites())
+	}
+	for _, suite := range last.GetSuites() {
+		if s, _ := roster.Lookup(suite.GetName()); s.Runs != roster.RunsAlways {
+			t.Fatalf("the card lists %q, which a full run does not run", suite.GetName())
+		}
 	}
 	for _, suite := range last.GetSuites() {
 		if suite.GetName() == "daemon" && suite.GetPassed() == nil || suite.GetName() != "daemon" && suite.GetWaiting() == nil {
