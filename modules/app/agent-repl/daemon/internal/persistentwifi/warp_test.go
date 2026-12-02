@@ -629,3 +629,35 @@ func TestWarpPauseFileStore(t *testing.T) {
 		}
 	})
 }
+
+func TestTheStandingSaysWhetherTheMacIsOnTheHotspot(t *testing.T) {
+	cases := []struct {
+		name string
+		link string
+		want bool
+	}{
+		{name: "on the hotspot", link: summary(true, hotspot), want: true},
+		{name: "on another network", link: summary(true, "Home"), want: false},
+		{name: "a withheld name", link: summary(true, redactedName), want: false},
+		{name: "no network", link: summary(false, ""), want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t).standing(pmsetOff, tc.link)
+
+			// Act.
+			h.c.Refresh(context.Background())
+
+			// Assert.
+			got, _ := h.c.Topic().Latest()
+			if (got.OnHotspot != nil) != tc.want {
+				t.Fatalf("on_hotspot set = %v, want %v", got.OnHotspot != nil, tc.want)
+			}
+			recs := h.records(dlog.LevelInfo, opProbe)
+			if len(recs) == 0 || recs[len(recs)-1].Context["on_hotspot"] != tc.want {
+				t.Fatalf("the standing's record = %v, want on_hotspot %v", recs, tc.want)
+			}
+		})
+	}
+}

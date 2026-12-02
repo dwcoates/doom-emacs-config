@@ -189,6 +189,9 @@ func StateFromService(s *persistentwifiv1.PersistentWifiState) (*agentreplv1.Per
 	if s.AcHold != nil {
 		out.AcHold = &agentreplv1.PersistentWifiAcHold{StoredOn: s.AcHold.GetStoredOn()}
 	}
+	if s.OnHotspot != nil {
+		out.OnHotspot = &agentreplv1.PersistentWifiOnHotspot{}
+	}
 	return out, nil
 }
 

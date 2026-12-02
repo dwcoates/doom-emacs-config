@@ -399,6 +399,7 @@ func (c *Controller) publishLocked(state *persistentwifiv1.PersistentWifiState, 
 	c.lid.stamp(state)
 	c.stampQuiet(state)
 	c.stampAcHold(state)
+	c.stampOnHotspot(state)
 	if c.last != nil && proto.Equal(c.last, state) {
 		return
 	}
@@ -407,6 +408,7 @@ func (c *Controller) publishLocked(state *persistentwifiv1.PersistentWifiState, 
 	fields["lid"] = c.lid.name()
 	fields["quiet"] = state.Quiet != nil
 	fields["network_name"] = state.GetJoined().GetNetworkName()
+	fields["on_hotspot"] = state.OnHotspot != nil
 	c.log.Info(opProbe, "the persistent-wifi standing changed", fields)
 	c.last = state
 	c.topic.Publish(state)

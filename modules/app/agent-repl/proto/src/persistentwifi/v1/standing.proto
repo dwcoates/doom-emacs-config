@@ -91,7 +91,19 @@ message PersistentWifiState {
   // the stored choice, derived in one place. UNSET on battery, where the
   // stored choice alone decides, and while the power source is not heard.
   optional PersistentWifiAcHold ac_hold = 12;
+  // The Mac is joined to the configured phone hotspot
+  // (AGENT_REPL_PERSISTENT_WIFI_HOTSPOT), as the service reads its joined
+  // network (persistentwifi.OnHotspot, the one reading). SET exactly then.
+  // UNSET off the hotspot, with no network, with no hotspot configured, and
+  // while the joined network's name is withheld. Every runtime slows the
+  // background network work it can slow while it is set (the persistent-wifi
+  // design doc's "On the hotspot" inventory), and work a running agent turn
+  // needs keeps its pace.
+  optional PersistentWifiOnHotspot on_hotspot = 13;
 }
+
+// The Mac is on the configured phone hotspot.
+message PersistentWifiOnHotspot {}
 
 // AC power holds the persistent-wifi mode on.
 message PersistentWifiAcHold {
