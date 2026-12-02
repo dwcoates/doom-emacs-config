@@ -2857,14 +2857,15 @@ describe("the merge-paused marker", () => {
 });
 
 describe("a row carrying the merge-turn marker", () => {
-  it("draws the purple exchange glyph on a thinking row whose name keeps the turn's red and breath", () => {
+  it("draws the purple exchange glyph on a thinking row whose dot is purple and whose name is red and breathes", () => {
     const drawn = drawRosterRow(row({ id: "ws-1", status: { case: "thinking", value: {} }, mergeTurn: true }), sidebarContext(), "R");
     expect([
       dotOf(drawn).getAttribute("data-glyph"),
       dotOf(drawn).classList.contains("ink-purple"),
-      drawn.classList.contains("tone-red"),
+      drawn.classList.contains("tone-purple"),
+      nameOf(drawn).classList.contains("tone-red"),
       nameOf(drawn).classList.contains("breathes"),
-    ]).toEqual(["exchange", true, true, true]);
+    ]).toEqual(["exchange", true, true, true, true]);
   });
 
   it("answers true for a merge-turn marker that is there", () => {
