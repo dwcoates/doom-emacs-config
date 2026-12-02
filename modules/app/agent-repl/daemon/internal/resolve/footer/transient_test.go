@@ -241,7 +241,7 @@ func TestRaisingATransientArmsNoTimer(t *testing.T) {
 	h.r.OnActivity(testWS, mainAgent, hookFrame("pre-commit", true))
 
 	// Assert
-	if n := len(h.clock.pending); n != 0 {
+	if n := h.clock.Pending(); n != 0 {
 		t.Fatalf("%d timers pending, want none: the client's clock retires a transient", n)
 	}
 }
