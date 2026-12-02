@@ -395,6 +395,53 @@ func TestATurnThatDrewNoProseAndNamedNoAnswerRaisesNothing(t *testing.T) {
 	}
 }
 
+// TestARolledBackTurnsReplayedTerminalRaisesNothing pins that a turn the user
+// rolled back owes no final answer: a successor daemon replays its prompt,
+// response and terminal from the store's abandoned branch, the upsert door
+// refuses every row of it, and its terminal is not judged against a row that
+// is withheld by design.
+func TestARolledBackTurnsReplayedTerminalRaisesNothing(t *testing.T) {
+	tests := []struct {
+		name     string
+		conclude func(h *harness)
+	}{
+		{
+			name: "the terminal names the turn's refused response",
+			conclude: func(h *harness) {
+				turn := ids.TurnID("t3")
+				h.resolver.OnAgentTerminal(testWorkspace, mainAgent(), &turn, completedWith("u-t3"), nil, nil)
+			},
+		},
+		{
+			name:     "the terminal names no answer over the turn's refused prose",
+			conclude: func(h *harness) { h.concludeWithoutAnswer("t3") },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: t3 was rolled back, and a successor replays the
+			// conversation, the dropped branch included.
+			store := &fakeTurnSet{turns: []ids.TurnID{"t3"}}
+			h := newStoredHarness(t, store)
+			threeTurns(h)
+
+			// Act.
+			tt.conclude(h)
+
+			// Assert.
+			if fault := h.standingAnswerFault(); fault != nil {
+				t.Fatalf("a rolled-back turn's terminal raised a fault: %v", fault.Evidence)
+			}
+			if got := h.errorRecords("daemon.feed.final_answer_unresolved"); len(got) != 0 {
+				t.Fatalf("a rolled-back turn's terminal logged %d unresolved records, want none", len(got))
+			}
+			if !h.hasRecord("debug", "daemon.feed.final_answer_rolled_back_turn") {
+				t.Fatalf("records = %+v, want the rolled-back conclusion recorded at DEBUG", h.records())
+			}
+		})
+	}
+}
+
 // TestTurnDrewProseSkipsFoldsThatAreNotThisTurnsAnswerProse pins the fold
 // filter: a fold of another turn, a fold with no markdown yet, and a
 // directive's fold are not prose this turn drew.
