@@ -35,11 +35,13 @@ import (
 
 	"agentrepl/logging/buildreport"
 	"agentrepl/logging/metrics"
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/gnsclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/prwatch"
 	"agent-repld/internal/servicemain"
 	"agent-repld/internal/slackwatch"
@@ -48,6 +50,7 @@ import (
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/watcherserver"
 	"agent-repld/internal/watcherstore"
+	"agent-repld/internal/wifirpc"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -78,13 +81,14 @@ func main() {
 	stateDir := flag.String("state-dir", "", "the state root (default $AGENT_REPL_STATE_DIR, else ~/.claude-emacs)")
 	promptsDir := flag.String("prompts-dir", "", "the prompt corpus the notices are composed from (required)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
+	wifiSocket := flag.String("wifi-socket", wifiSocketDefault(os.Getenv(wifirpc.EnvSocket), home), "the persistent-wifi service's unix socket, whose standing paces the polls on the phone hotspot")
 	flag.Parse()
 	layout, err := stateroot.Root(*stateDir, os.Getenv("AGENT_REPL_STATE_DIR"))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "agent-repl-watcher: resolve the state root: %v\n", err)
 		os.Exit(1)
 	}
-	if err := run(options{socket: *socketPath, holder: *holderPath, listenFD: *listenFD, layout: layout, promptsDir: *promptsDir, metricsRoot: *metricsRoot}); err != nil {
+	if err := run(options{socket: *socketPath, holder: *holderPath, listenFD: *listenFD, layout: layout, promptsDir: *promptsDir, metricsRoot: *metricsRoot, wifiSocket: *wifiSocket}); err != nil {
 		os.Exit(1)
 	}
 }
@@ -97,6 +101,39 @@ type options struct {
 	layout      stateroot.Layout
 	promptsDir  string
 	metricsRoot string
+	wifiSocket  string
+}
+
+// wifiSocketDefault is the persistent-wifi socket: the environment's
+// (wifirpc.EnvSocket), else the service's own default under HOME.
+func wifiSocketDefault(env, home string) string {
+	if env != "" {
+		return env
+	}
+	return filepath.Join(home, ".cache", "agent-repl", "sock", "persistent-wifi.sock")
+}
+
+// hotspotStanding is what the service does with each persistent-wifi
+// standing it follows: the pace follows whether the Mac is on the hotspot. A
+// standing the service did not serve (service_unreachable) carries no
+// on_hotspot, so the polls keep their normal pace.
+func hotspotStanding(pace *hotspotpace.Pace) func(*persistentwifiv1.PersistentWifiState) {
+	return func(standing *persistentwifiv1.PersistentWifiState) {
+		pace.Set(standing.GetOnHotspot() != nil)
+	}
+}
+
+// followStanding is the standing's follow as a service loop. A follow the
+// client ends on a failure (a socket nothing ever served, recorded at ERROR
+// by the client) ends this loop alone: the polls keep their normal pace and
+// every follow keeps running, since pacing is no part of what they deliver.
+func followStanding(run func(context.Context) error, log dlog.Logger) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if err := run(ctx); err != nil {
+			log.Error(op, "the persistent-wifi standing is not followed; the polls keep their normal pace on the phone hotspot until the service restarts", dlog.Context{"cause": err.Error()})
+		}
+		return nil
+	}
 }
 
 // runLog is the service's run log.
@@ -153,7 +190,17 @@ func run(o options) (err error) {
 
 	host, closeIdle := watcherrpc.DialHost(o.layout.DaemonAddr())
 	defer closeIdle()
-	parts, err := build(store, host, o.promptsDir, log)
+	// THE PHONE HOTSPOT SLOWS THE POLLS (hotspotpace): the pace follows the
+	// persistent-wifi service's standing.
+	pace := hotspotpace.New(log)
+	wifiRPC, closeWifi := wifirpc.Dial(o.wifiSocket)
+	defer closeWifi()
+	wifi, err := wifirpc.New(wifirpc.Deps{RPC: wifiRPC, CloseIdle: closeWifi, Log: log, Clock: clock.System{}, OnStanding: hotspotStanding(pace)})
+	if err != nil {
+		return fmt.Errorf("agent-repl-watcher: build the persistent-wifi follow: %w", err)
+	}
+	wifi.Start()
+	parts, err := build(store, host, pace, o.promptsDir, log)
 	if err != nil {
 		return err
 	}
@@ -166,6 +213,7 @@ func run(o options) (err error) {
 	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
 		{Name: "pull_requests", Run: endsWithItsContext(parts.pullRequests.Run)},
 		{Name: "slack_threads", Run: endsWithItsContext(parts.slack.Run)},
+		{Name: "persistent_wifi_standing", Run: followStanding(wifi.Run, log)},
 	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: loopsGrace}, log)
 }
 
@@ -187,7 +235,7 @@ type parts struct {
 
 // build builds both watchers and the server over STORE, reaching the daemon
 // through HOST.
-func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, log dlog.Logger) (parts, error) {
+func build(store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.Pace, promptsDir string, log dlog.Logger) (parts, error) {
 	gh, err := ghclient.New(ghclient.Config{Log: log})
 	if err != nil {
 		return parts{}, fmt.Errorf("agent-repl-watcher: build the GitHub leaf: %w", err)
@@ -207,8 +255,9 @@ func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, 
 		Host:         host,
 		Briefs:       briefs,
 		Clock:        clock.System{},
-		Every:        prwatch.DefaultEvery,
-		OwnedEvery:   prwatch.DefaultOwnedEvery,
+		Cadence:      prwatch.DefaultCadence,
+		OwnedCadence: prwatch.DefaultOwnedCadence,
+		Pace:         pace,
 		Deployments:  reports,
 		Ended:        reports.Ended,
 		Comments:     reports,
@@ -227,6 +276,7 @@ func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, 
 		Intakes:  reports,
 		Links:    reports,
 		Clock:    clock.System{},
+		Pace:     pace,
 		Log:      log,
 	})
 	if err != nil {

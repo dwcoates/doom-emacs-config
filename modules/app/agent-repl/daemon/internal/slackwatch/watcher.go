@@ -32,6 +32,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/watcherhost"
@@ -61,6 +62,11 @@ const StreamWindow = 30 * time.Second
 // message's thread answered in 1.0s, so a poll keeps one `gns` running about
 // a fifteenth of the time; each poll runs under gnsclient.CallBound.
 const ThreadPollEvery = 15 * time.Second
+
+// ThreadPollCadence is ThreadPollEvery, slowed to two minutes on the phone
+// hotspot (hotspotpace): a polled thread's message then waits at most that
+// long, and no running agent turn waits on a poll.
+var ThreadPollCadence = hotspotpace.Cadence{Normal: ThreadPollEvery, OnHotspot: 2 * time.Minute}
 
 // FailureBackoff is how long a worker waits after a failed window before the
 // next, so a `gns` that fails at once is not run in a tight loop: one window.
@@ -111,6 +117,9 @@ type Deps struct {
 	// link's "subscribed" badge exactly while the subscription stands.
 	Links LinksPublisher
 	Clock clock.Clock
+	// Pace slows the thread and reaction polls on the phone hotspot
+	// (ThreadPollCadence, PollCadence).
+	Pace *hotspotpace.Pace
 	// Log is the global logger: a thread is no one workspace's.
 	Log dlog.Logger
 }
@@ -154,7 +163,7 @@ func (k subKey) fields() dlog.Context {
 // New builds the watcher, refusing a missing collaborator.
 func New(deps Deps) (*Watcher, error) {
 	if deps.Store == nil || deps.GNS == nil || deps.Host == nil || deps.Briefs == nil || deps.NewNonce == nil ||
-		deps.Intakes == nil || deps.Links == nil || deps.Clock == nil || deps.Log == nil {
+		deps.Intakes == nil || deps.Links == nil || deps.Clock == nil || deps.Pace == nil || deps.Log == nil {
 		return nil, errors.New("slackwatch: every collaborator is required")
 	}
 	return &Watcher{deps: deps,
@@ -288,7 +297,7 @@ func (w *Watcher) work(ctx context.Context, key subKey) {
 			continue
 		}
 		if sub.Source == watcherstore.SlackThreadSourceThreadPoll {
-			w.wait(ctx, ThreadPollEvery)
+			_ = w.deps.Pace.Wait(ctx, w.deps.Clock, ThreadPollCadence)
 		}
 	}
 }

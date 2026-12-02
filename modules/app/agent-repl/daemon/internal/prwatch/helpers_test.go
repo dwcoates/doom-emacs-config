@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/ghrefs"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/watcherhost/watcherhosttest"
 	"agent-repld/internal/watcherstore"
@@ -181,6 +182,8 @@ func pathChecks(head string) string {
 // rig is one watcher over a real store, a scripted GitHub, a fake host
 // service and a script clock.
 type rig struct {
+	// pace is the hotspot pace the watcher follows.
+	pace *hotspotpace.Pace
 	// ended is every end a workspace was told of its followed pull
 	// requests, and endedErr what the telling answers.
 	ended    []endTold
@@ -247,9 +250,9 @@ func newRig(t *testing.T) *rig {
 	log := dlog.NewTestLogger()
 	db, daemon, _ := watcherstoretest.Open(t, log, watcherstore.Open)
 	record := watcherstoretest.Workspace(t, daemon, "follower")
-	r := &rig{db: db, daemon: daemon, gh: newGH(), host: &watcherhosttest.Host{}, clock: clocktest.New(t0), log: log, ws: record.ID, deploys: &fakeDeployments{}, banners: &fakeComments{}}
+	r := &rig{db: db, daemon: daemon, gh: newGH(), host: &watcherhosttest.Host{}, clock: clocktest.New(t0), log: log, ws: record.ID, deploys: &fakeDeployments{}, banners: &fakeComments{}, pace: hotspotpace.New(log)}
 	r.deps = Deps{Store: db, GH: r.gh, Host: r.host, Briefs: briefs,
-		Clock: r.clock, Every: DefaultEvery, OwnedEvery: DefaultOwnedEvery, Deployments: r.deploys, Comments: r.banners, Log: r.log,
+		Clock: r.clock, Cadence: DefaultCadence, OwnedCadence: DefaultOwnedCadence, Pace: r.pace, Deployments: r.deploys, Comments: r.banners, Log: r.log,
 		Ended: func(_ context.Context, ws ids.WorkspaceID, pr watcherstore.PullRequestKey, merged bool) error {
 			r.ended = append(r.ended, endTold{ws: ws, pr: pr, merged: merged})
 			return r.endedErr

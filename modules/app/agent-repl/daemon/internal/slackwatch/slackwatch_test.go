@@ -30,6 +30,21 @@ func TestNewRefusesAMissingCollaborator(t *testing.T) {
 	}
 }
 
+func TestNewRefusesNoHotspotPace(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	deps := r.w.deps
+	deps.Pace = nil
+
+	// Act
+	_, err := New(deps)
+
+	// Assert
+	if err == nil {
+		t.Fatal("New accepted no hotspot pace")
+	}
+}
+
 func TestUrgent(t *testing.T) {
 	tests := []struct {
 		text string
@@ -565,6 +580,63 @@ func TestAPolledThreadIsPolledAgainAfterThePollInterval(t *testing.T) {
 	defer r.gns.mu.Unlock()
 	if wait != ThreadPollEvery || len(r.gns.afters) != reads+1 {
 		t.Fatalf("the worker waited %v after %d polls; want %v after one", wait, len(r.gns.afters)-reads, ThreadPollEvery)
+	}
+}
+
+func TestAPolledThreadOnTheHotspotWaitsTheHotspotInterval(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	r.pace.Set(true)
+	sub := r.subscribeDM(t, watcherstore.SlackThreadModeInteract)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	// Act
+	go func() {
+		defer close(done)
+		r.w.work(ctx, keyOf(sub))
+	}()
+	wait := <-r.clock.Asked
+	cancel()
+	<-done
+
+	// Assert
+	if wait != ThreadPollCadence.OnHotspot {
+		t.Fatalf("the worker waited %v on the hotspot, want %v", wait, ThreadPollCadence.OnHotspot)
+	}
+}
+
+func TestTheReactionPollWaitsItsCadenceForThePace(t *testing.T) {
+	tests := []struct {
+		name string
+		on   bool
+		want time.Duration
+	}{
+		{"off the hotspot", false, PollEvery},
+		{"on the hotspot", true, PollCadence.OnHotspot},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r := newRig(t)
+			r.pace.Set(tt.on)
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan struct{})
+
+			// Act
+			go func() {
+				defer close(done)
+				r.w.runReactions(ctx)
+			}()
+			wait := <-r.clock.Asked
+			cancel()
+			<-done
+
+			// Assert
+			if wait != tt.want {
+				t.Fatalf("the reaction poll waited %v, want %v", wait, tt.want)
+			}
+		})
 	}
 }
 
