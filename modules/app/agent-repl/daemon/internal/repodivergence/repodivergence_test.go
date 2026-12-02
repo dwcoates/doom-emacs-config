@@ -12,6 +12,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/wsm"
 )
@@ -125,12 +126,13 @@ type world struct {
 	registry *fakeRegistry
 	clock    *clocktest.Scripted
 	log      *dlog.TestLogger
+	pace     *hotspotpace.Pace
 	mu       sync.Mutex
 	sunk     []told
 }
 
 func newWorld(t *testing.T, git *fakeGit, repos ...wsm.Repository) *world {
-	return &world{t: t, git: git, registry: &fakeRegistry{repos: repos}, clock: clocktest.New(time.Time{}), log: dlog.NewTestLogger()}
+	return &world{t: t, git: git, registry: &fakeRegistry{repos: repos}, clock: clocktest.New(time.Time{}), log: dlog.NewTestLogger(), pace: hotspotpace.New(dlog.NewTestLogger())}
 }
 
 func repo(id string) wsm.Repository {
@@ -147,7 +149,8 @@ func (w *world) deps() Deps {
 			w.sunk = append(w.sunk, told{repo: repo, measure: measure})
 		},
 		Clock:   w.clock,
-		Every:   DefaultEvery,
+		Cadence: DefaultCadence,
+		Pace:    w.pace,
 		Timeout: DefaultTimeout,
 		Log:     w.log,
 	}
@@ -191,7 +194,8 @@ func TestNewRefusesAMissingCollaboratorOrWindow(t *testing.T) {
 		{name: "sink", breakDeps: func(d *Deps) { d.Sink = nil }},
 		{name: "clock", breakDeps: func(d *Deps) { d.Clock = nil }},
 		{name: "log", breakDeps: func(d *Deps) { d.Log = nil }},
-		{name: "every", breakDeps: func(d *Deps) { d.Every = 0 }},
+		{name: "pace", breakDeps: func(d *Deps) { d.Pace = nil }},
+		{name: "cadence", breakDeps: func(d *Deps) { d.Cadence = hotspotpace.Cadence{} }},
 		{name: "timeout", breakDeps: func(d *Deps) { d.Timeout = -time.Second }},
 	}
 	for _, tc := range tests {
@@ -425,8 +429,8 @@ func TestTheFirstSweepRunsAtOnce(t *testing.T) {
 	if got := w.told(); len(got) != 1 {
 		t.Fatalf("sink told %+v before the first wait, want the startup sweep", got)
 	}
-	if first != DefaultEvery {
-		t.Fatalf("the first wait = %v, want the cadence %v", first, DefaultEvery)
+	if first != DefaultCadence.Normal {
+		t.Fatalf("the first wait = %v, want the cadence %v", first, DefaultCadence.Normal)
 	}
 }
 
@@ -441,11 +445,26 @@ func TestEverySweepAfterTheFirstWaitsTheCadence(t *testing.T) {
 	second := <-w.clock.Asked
 
 	// Assert.
-	if second != DefaultEvery {
+	if second != DefaultCadence.Normal {
 		t.Fatalf("the second wait = %v, want the cadence", second)
 	}
 	if got := w.told(); len(got) != 2 {
 		t.Fatalf("sink told %d times, want once per sweep", len(got))
+	}
+}
+
+func TestOnTheHotspotEverySweepWaitsTheHotspotCadence(t *testing.T) {
+	// Arrange.
+	w := newWorld(t, tracking(), repo("a"))
+	w.pace.Set(true)
+
+	// Act.
+	startRun(t, w.measurer())
+	first := <-w.clock.Asked
+
+	// Assert.
+	if first != DefaultCadence.OnHotspot {
+		t.Fatalf("the wait on the hotspot = %v, want %v", first, DefaultCadence.OnHotspot)
 	}
 }
 

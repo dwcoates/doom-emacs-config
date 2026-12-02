@@ -40,6 +40,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/gnsclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/prwatch"
 	"agent-repld/internal/servicemain"
 	"agent-repld/internal/slackwatch"
@@ -99,6 +100,54 @@ type options struct {
 	metricsRoot string
 }
 
+// hotspotRedial is how long the hotspot follow waits before it reopens a
+// watch that ended. A daemon restart ends the watch, and the daemon's
+// address is held across the handover, so the expected time to the next
+// accepting daemon is the handover's; the wait is the owned tier's own
+// interval (prwatch.DefaultOwnedEvery, 5s), so a watch that cannot open costs
+// no more than one owned poll's worth of attempts.
+const hotspotRedial = prwatch.DefaultOwnedEvery
+
+// hotspotWatch follows the daemon's hotspot reading, handing each reading to
+// take until the watch ends (watcherrpc.HostClient.WatchHotspot).
+type hotspotWatch func(ctx context.Context, take func(on bool)) error
+
+// followHotspot is the hotspot follow as a service loop: the pace follows
+// the daemon's reading of whether the Mac is on the phone hotspot.
+//
+// THE FOLLOW IS CONNECTION-SCOPED. Each watch begins with the current
+// reading, so a daemon that restarted is read again from its first message.
+// While no watch is open the polls keep their normal pace, since a reading
+// that is not being served is no reading. A watch that ended after serving
+// is the daemon restarting under it (INFO) and one that never served is a
+// fault (ERROR); both are reopened after hotspotRedial, and pacing is no
+// part of what the other follows deliver, so none ends the service.
+func followHotspot(watch hotspotWatch, pace *hotspotpace.Pace, clk clock.Clock, log dlog.Logger) func(context.Context) error {
+	return func(ctx context.Context) error {
+		for {
+			served := false
+			err := watch(ctx, func(on bool) {
+				served = true
+				pace.Set(on)
+			})
+			pace.Set(false)
+			if ctx.Err() != nil {
+				return nil
+			}
+			if served {
+				log.Info(op, "the daemon's hotspot watch ended; the polls keep their normal pace until it is reopened", dlog.Context{"cause": err.Error()})
+			} else {
+				log.Error(op, "the daemon served no hotspot reading; the polls keep their normal pace on the phone hotspot until a watch is served", dlog.Context{"cause": err.Error()})
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-clk.After(hotspotRedial):
+			}
+		}
+	}
+}
+
 // runLog is the service's run log.
 func runLog(layout stateroot.Layout) string {
 	return filepath.Join(layout.LogsDir(), "watcher.run.log")
@@ -153,7 +202,10 @@ func run(o options) (err error) {
 
 	host, closeIdle := watcherrpc.DialHost(o.layout.DaemonAddr())
 	defer closeIdle()
-	parts, err := build(store, host, o.promptsDir, log)
+	// THE PHONE HOTSPOT SLOWS THE POLLS (hotspotpace): the pace follows the
+	// daemon's reading of the persistent-wifi standing (followHotspot).
+	pace := hotspotpace.New(log)
+	parts, err := build(store, host, pace, o.promptsDir, log)
 	if err != nil {
 		return err
 	}
@@ -166,6 +218,7 @@ func run(o options) (err error) {
 	return service.Serve(servicemain.Run{Server: srv, Listener: ln, Signals: sigc, Context: ctx, Loops: []servicemain.Loop{
 		{Name: "pull_requests", Run: endsWithItsContext(parts.pullRequests.Run)},
 		{Name: "slack_threads", Run: endsWithItsContext(parts.slack.Run)},
+		{Name: "hotspot_pace", Run: followHotspot(host.WatchHotspot, pace, clock.System{}, log)},
 	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: loopsGrace}, log)
 }
 
@@ -187,7 +240,7 @@ type parts struct {
 
 // build builds both watchers and the server over STORE, reaching the daemon
 // through HOST.
-func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, log dlog.Logger) (parts, error) {
+func build(store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.Pace, promptsDir string, log dlog.Logger) (parts, error) {
 	gh, err := ghclient.New(ghclient.Config{Log: log})
 	if err != nil {
 		return parts{}, fmt.Errorf("agent-repl-watcher: build the GitHub leaf: %w", err)
@@ -207,8 +260,9 @@ func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, 
 		Host:         host,
 		Briefs:       briefs,
 		Clock:        clock.System{},
-		Every:        prwatch.DefaultEvery,
-		OwnedEvery:   prwatch.DefaultOwnedEvery,
+		Cadence:      prwatch.DefaultCadence,
+		OwnedCadence: prwatch.DefaultOwnedCadence,
+		Pace:         pace,
 		Deployments:  reports,
 		Ended:        reports.Ended,
 		Comments:     reports,
@@ -227,6 +281,7 @@ func build(store *watcherstore.Store, host watcherhost.Host, promptsDir string, 
 		Intakes:  reports,
 		Links:    reports,
 		Clock:    clock.System{},
+		Pace:     pace,
 		Log:      log,
 	})
 	if err != nil {

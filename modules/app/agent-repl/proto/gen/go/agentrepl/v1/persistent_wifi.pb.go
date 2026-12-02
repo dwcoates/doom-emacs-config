@@ -110,7 +110,16 @@ type PersistentWifiState struct {
 	// as AC, and then `on` stands because of it: the effective mode is AC OR
 	// the stored choice, derived in one place. UNSET on battery, where the
 	// stored choice alone decides, and while the power source is not heard.
-	AcHold        *PersistentWifiAcHold `protobuf:"bytes,12,opt,name=ac_hold,json=acHold,proto3,oneof" json:"ac_hold,omitempty"`
+	AcHold *PersistentWifiAcHold `protobuf:"bytes,12,opt,name=ac_hold,json=acHold,proto3,oneof" json:"ac_hold,omitempty"`
+	// The Mac is joined to the configured phone hotspot
+	// (AGENT_REPL_PERSISTENT_WIFI_HOTSPOT), as the service reads its joined
+	// network (persistentwifi.OnHotspot, the one reading). SET exactly then.
+	// UNSET off the hotspot, with no network, with no hotspot configured, and
+	// while the joined network's name is withheld. Every runtime slows the
+	// background network work it can slow while it is set (the persistent-wifi
+	// design doc's "On the hotspot" inventory), and work a running agent turn
+	// needs keeps its pace.
+	OnHotspot     *PersistentWifiOnHotspot `protobuf:"bytes,13,opt,name=on_hotspot,json=onHotspot,proto3,oneof" json:"on_hotspot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -259,6 +268,13 @@ func (x *PersistentWifiState) GetAcHold() *PersistentWifiAcHold {
 	return nil
 }
 
+func (x *PersistentWifiState) GetOnHotspot() *PersistentWifiOnHotspot {
+	if x != nil {
+		return x.OnHotspot
+	}
+	return nil
+}
+
 type isPersistentWifiState_Wifi interface {
 	isPersistentWifiState_Wifi()
 }
@@ -319,6 +335,43 @@ func (*PersistentWifiState_NoLid) isPersistentWifiState_Lid() {}
 
 func (*PersistentWifiState_LidUnwatched) isPersistentWifiState_Lid() {}
 
+// The Mac is on the configured phone hotspot.
+type PersistentWifiOnHotspot struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PersistentWifiOnHotspot) Reset() {
+	*x = PersistentWifiOnHotspot{}
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PersistentWifiOnHotspot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PersistentWifiOnHotspot) ProtoMessage() {}
+
+func (x *PersistentWifiOnHotspot) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PersistentWifiOnHotspot.ProtoReflect.Descriptor instead.
+func (*PersistentWifiOnHotspot) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{1}
+}
+
 // AC power holds the persistent-wifi mode on.
 type PersistentWifiAcHold struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -332,7 +385,7 @@ type PersistentWifiAcHold struct {
 
 func (x *PersistentWifiAcHold) Reset() {
 	*x = PersistentWifiAcHold{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +397,7 @@ func (x *PersistentWifiAcHold) String() string {
 func (*PersistentWifiAcHold) ProtoMessage() {}
 
 func (x *PersistentWifiAcHold) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[1]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +410,7 @@ func (x *PersistentWifiAcHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiAcHold.ProtoReflect.Descriptor instead.
 func (*PersistentWifiAcHold) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{1}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *PersistentWifiAcHold) GetStoredOn() bool {
@@ -380,7 +433,7 @@ type PersistentWifiServiceUnreachable struct {
 
 func (x *PersistentWifiServiceUnreachable) Reset() {
 	*x = PersistentWifiServiceUnreachable{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +445,7 @@ func (x *PersistentWifiServiceUnreachable) String() string {
 func (*PersistentWifiServiceUnreachable) ProtoMessage() {}
 
 func (x *PersistentWifiServiceUnreachable) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[2]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +458,7 @@ func (x *PersistentWifiServiceUnreachable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiServiceUnreachable.ProtoReflect.Descriptor instead.
 func (*PersistentWifiServiceUnreachable) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{2}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PersistentWifiServiceUnreachable) GetDetail() string {
@@ -432,7 +485,7 @@ type PersistentWifiJoined struct {
 
 func (x *PersistentWifiJoined) Reset() {
 	*x = PersistentWifiJoined{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +497,7 @@ func (x *PersistentWifiJoined) String() string {
 func (*PersistentWifiJoined) ProtoMessage() {}
 
 func (x *PersistentWifiJoined) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[3]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +510,7 @@ func (x *PersistentWifiJoined) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiJoined.ProtoReflect.Descriptor instead.
 func (*PersistentWifiJoined) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{3}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PersistentWifiJoined) GetNetworkName() string {
@@ -477,7 +530,7 @@ type PersistentWifiNotJoined struct {
 
 func (x *PersistentWifiNotJoined) Reset() {
 	*x = PersistentWifiNotJoined{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -489,7 +542,7 @@ func (x *PersistentWifiNotJoined) String() string {
 func (*PersistentWifiNotJoined) ProtoMessage() {}
 
 func (x *PersistentWifiNotJoined) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[4]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -502,7 +555,7 @@ func (x *PersistentWifiNotJoined) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiNotJoined.ProtoReflect.Descriptor instead.
 func (*PersistentWifiNotJoined) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{4}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{5}
 }
 
 // System sleep is disabled: the lid can be closed without sleeping the
@@ -515,7 +568,7 @@ type PersistentWifiModeOn struct {
 
 func (x *PersistentWifiModeOn) Reset() {
 	*x = PersistentWifiModeOn{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +580,7 @@ func (x *PersistentWifiModeOn) String() string {
 func (*PersistentWifiModeOn) ProtoMessage() {}
 
 func (x *PersistentWifiModeOn) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +593,7 @@ func (x *PersistentWifiModeOn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiModeOn.ProtoReflect.Descriptor instead.
 func (*PersistentWifiModeOn) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{6}
 }
 
 // System sleep is enabled: closing the lid sleeps the machine and drops its
@@ -553,7 +606,7 @@ type PersistentWifiModeOff struct {
 
 func (x *PersistentWifiModeOff) Reset() {
 	*x = PersistentWifiModeOff{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +618,7 @@ func (x *PersistentWifiModeOff) String() string {
 func (*PersistentWifiModeOff) ProtoMessage() {}
 
 func (x *PersistentWifiModeOff) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +631,7 @@ func (x *PersistentWifiModeOff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiModeOff.ProtoReflect.Descriptor instead.
 func (*PersistentWifiModeOff) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{7}
 }
 
 // The lid is open.
@@ -590,7 +643,7 @@ type PersistentWifiLidOpen struct {
 
 func (x *PersistentWifiLidOpen) Reset() {
 	*x = PersistentWifiLidOpen{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +655,7 @@ func (x *PersistentWifiLidOpen) String() string {
 func (*PersistentWifiLidOpen) ProtoMessage() {}
 
 func (x *PersistentWifiLidOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +668,7 @@ func (x *PersistentWifiLidOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiLidOpen.ProtoReflect.Descriptor instead.
 func (*PersistentWifiLidOpen) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{8}
 }
 
 // The lid is closed.
@@ -627,7 +680,7 @@ type PersistentWifiLidClosed struct {
 
 func (x *PersistentWifiLidClosed) Reset() {
 	*x = PersistentWifiLidClosed{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +692,7 @@ func (x *PersistentWifiLidClosed) String() string {
 func (*PersistentWifiLidClosed) ProtoMessage() {}
 
 func (x *PersistentWifiLidClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +705,7 @@ func (x *PersistentWifiLidClosed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiLidClosed.ProtoReflect.Descriptor instead.
 func (*PersistentWifiLidClosed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{9}
 }
 
 // The machine reports no lid (a desktop Mac): the display never follows a lid.
@@ -664,7 +717,7 @@ type PersistentWifiNoLid struct {
 
 func (x *PersistentWifiNoLid) Reset() {
 	*x = PersistentWifiNoLid{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +729,7 @@ func (x *PersistentWifiNoLid) String() string {
 func (*PersistentWifiNoLid) ProtoMessage() {}
 
 func (x *PersistentWifiNoLid) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +742,7 @@ func (x *PersistentWifiNoLid) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiNoLid.ProtoReflect.Descriptor instead.
 func (*PersistentWifiNoLid) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{10}
 }
 
 // The daemon is NOT hearing the lid: its subscription to the operating
@@ -706,7 +759,7 @@ type PersistentWifiLidUnwatched struct {
 
 func (x *PersistentWifiLidUnwatched) Reset() {
 	*x = PersistentWifiLidUnwatched{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +771,7 @@ func (x *PersistentWifiLidUnwatched) String() string {
 func (*PersistentWifiLidUnwatched) ProtoMessage() {}
 
 func (x *PersistentWifiLidUnwatched) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +784,7 @@ func (x *PersistentWifiLidUnwatched) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiLidUnwatched.ProtoReflect.Descriptor instead.
 func (*PersistentWifiLidUnwatched) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PersistentWifiLidUnwatched) GetDetail() string {
@@ -763,7 +816,7 @@ type PersistentWifiQuiet struct {
 
 func (x *PersistentWifiQuiet) Reset() {
 	*x = PersistentWifiQuiet{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -775,7 +828,7 @@ func (x *PersistentWifiQuiet) String() string {
 func (*PersistentWifiQuiet) ProtoMessage() {}
 
 func (x *PersistentWifiQuiet) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -788,7 +841,7 @@ func (x *PersistentWifiQuiet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiQuiet.ProtoReflect.Descriptor instead.
 func (*PersistentWifiQuiet) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PersistentWifiQuiet) GetFrozenApps() []*PersistentWifiFrozenApp {
@@ -853,7 +906,7 @@ type PersistentWifiFrozenApp struct {
 
 func (x *PersistentWifiFrozenApp) Reset() {
 	*x = PersistentWifiFrozenApp{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -865,7 +918,7 @@ func (x *PersistentWifiFrozenApp) String() string {
 func (*PersistentWifiFrozenApp) ProtoMessage() {}
 
 func (x *PersistentWifiFrozenApp) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -878,7 +931,7 @@ func (x *PersistentWifiFrozenApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiFrozenApp.ProtoReflect.Descriptor instead.
 func (*PersistentWifiFrozenApp) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PersistentWifiFrozenApp) GetName() string {
@@ -905,7 +958,7 @@ type PersistentWifiQuietDisplayAsleep struct {
 
 func (x *PersistentWifiQuietDisplayAsleep) Reset() {
 	*x = PersistentWifiQuietDisplayAsleep{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +970,7 @@ func (x *PersistentWifiQuietDisplayAsleep) String() string {
 func (*PersistentWifiQuietDisplayAsleep) ProtoMessage() {}
 
 func (x *PersistentWifiQuietDisplayAsleep) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +983,7 @@ func (x *PersistentWifiQuietDisplayAsleep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiQuietDisplayAsleep.ProtoReflect.Descriptor instead.
 func (*PersistentWifiQuietDisplayAsleep) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{14}
 }
 
 // The display could not be put to sleep; the daemon logged why at ERROR and
@@ -945,7 +998,7 @@ type PersistentWifiQuietDisplayAwake struct {
 
 func (x *PersistentWifiQuietDisplayAwake) Reset() {
 	*x = PersistentWifiQuietDisplayAwake{}
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +1010,7 @@ func (x *PersistentWifiQuietDisplayAwake) String() string {
 func (*PersistentWifiQuietDisplayAwake) ProtoMessage() {}
 
 func (x *PersistentWifiQuietDisplayAwake) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_persistent_wifi_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,7 +1023,7 @@ func (x *PersistentWifiQuietDisplayAwake) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistentWifiQuietDisplayAwake.ProtoReflect.Descriptor instead.
 func (*PersistentWifiQuietDisplayAwake) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PersistentWifiQuietDisplayAwake) GetDetail() string {
@@ -984,7 +1037,7 @@ var File_agentrepl_v1_persistent_wifi_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_persistent_wifi_proto_rawDesc = "" +
 	"\n" +
-	"\"agentrepl/v1/persistent_wifi.proto\x12\fagentrepl.v1\"\xdb\x06\n" +
+	"\"agentrepl/v1/persistent_wifi.proto\x12\fagentrepl.v1\"\xb5\a\n" +
 	"\x13PersistentWifiState\x12<\n" +
 	"\x06joined\x18\x01 \x01(\v2\".agentrepl.v1.PersistentWifiJoinedH\x00R\x06joined\x12F\n" +
 	"\n" +
@@ -999,15 +1052,19 @@ const file_agentrepl_v1_persistent_wifi_proto_rawDesc = "" +
 	"\x05quiet\x18\n" +
 	" \x01(\v2!.agentrepl.v1.PersistentWifiQuietH\x03R\x05quiet\x88\x01\x01\x12d\n" +
 	"\x13service_unreachable\x18\v \x01(\v2..agentrepl.v1.PersistentWifiServiceUnreachableH\x04R\x12serviceUnreachable\x88\x01\x01\x12@\n" +
-	"\aac_hold\x18\f \x01(\v2\".agentrepl.v1.PersistentWifiAcHoldH\x05R\x06acHold\x88\x01\x01B\x06\n" +
+	"\aac_hold\x18\f \x01(\v2\".agentrepl.v1.PersistentWifiAcHoldH\x05R\x06acHold\x88\x01\x01\x12I\n" +
+	"\n" +
+	"on_hotspot\x18\r \x01(\v2%.agentrepl.v1.PersistentWifiOnHotspotH\x06R\tonHotspot\x88\x01\x01B\x06\n" +
 	"\x04wifiB\x06\n" +
 	"\x04modeB\x05\n" +
 	"\x03lidB\b\n" +
 	"\x06_quietB\x16\n" +
 	"\x14_service_unreachableB\n" +
 	"\n" +
-	"\b_ac_holdJ\x04\b\t\x10\n" +
-	"R\alid_dim\"3\n" +
+	"\b_ac_holdB\r\n" +
+	"\v_on_hotspotJ\x04\b\t\x10\n" +
+	"R\alid_dim\"\x19\n" +
+	"\x17PersistentWifiOnHotspot\"3\n" +
 	"\x14PersistentWifiAcHold\x12\x1b\n" +
 	"\tstored_on\x18\x01 \x01(\bR\bstoredOn\":\n" +
 	" PersistentWifiServiceUnreachable\x12\x16\n" +
@@ -1048,44 +1105,46 @@ func file_agentrepl_v1_persistent_wifi_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_persistent_wifi_proto_rawDescData
 }
 
-var file_agentrepl_v1_persistent_wifi_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_agentrepl_v1_persistent_wifi_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_agentrepl_v1_persistent_wifi_proto_goTypes = []any{
 	(*PersistentWifiState)(nil),              // 0: agentrepl.v1.PersistentWifiState
-	(*PersistentWifiAcHold)(nil),             // 1: agentrepl.v1.PersistentWifiAcHold
-	(*PersistentWifiServiceUnreachable)(nil), // 2: agentrepl.v1.PersistentWifiServiceUnreachable
-	(*PersistentWifiJoined)(nil),             // 3: agentrepl.v1.PersistentWifiJoined
-	(*PersistentWifiNotJoined)(nil),          // 4: agentrepl.v1.PersistentWifiNotJoined
-	(*PersistentWifiModeOn)(nil),             // 5: agentrepl.v1.PersistentWifiModeOn
-	(*PersistentWifiModeOff)(nil),            // 6: agentrepl.v1.PersistentWifiModeOff
-	(*PersistentWifiLidOpen)(nil),            // 7: agentrepl.v1.PersistentWifiLidOpen
-	(*PersistentWifiLidClosed)(nil),          // 8: agentrepl.v1.PersistentWifiLidClosed
-	(*PersistentWifiNoLid)(nil),              // 9: agentrepl.v1.PersistentWifiNoLid
-	(*PersistentWifiLidUnwatched)(nil),       // 10: agentrepl.v1.PersistentWifiLidUnwatched
-	(*PersistentWifiQuiet)(nil),              // 11: agentrepl.v1.PersistentWifiQuiet
-	(*PersistentWifiFrozenApp)(nil),          // 12: agentrepl.v1.PersistentWifiFrozenApp
-	(*PersistentWifiQuietDisplayAsleep)(nil), // 13: agentrepl.v1.PersistentWifiQuietDisplayAsleep
-	(*PersistentWifiQuietDisplayAwake)(nil),  // 14: agentrepl.v1.PersistentWifiQuietDisplayAwake
+	(*PersistentWifiOnHotspot)(nil),          // 1: agentrepl.v1.PersistentWifiOnHotspot
+	(*PersistentWifiAcHold)(nil),             // 2: agentrepl.v1.PersistentWifiAcHold
+	(*PersistentWifiServiceUnreachable)(nil), // 3: agentrepl.v1.PersistentWifiServiceUnreachable
+	(*PersistentWifiJoined)(nil),             // 4: agentrepl.v1.PersistentWifiJoined
+	(*PersistentWifiNotJoined)(nil),          // 5: agentrepl.v1.PersistentWifiNotJoined
+	(*PersistentWifiModeOn)(nil),             // 6: agentrepl.v1.PersistentWifiModeOn
+	(*PersistentWifiModeOff)(nil),            // 7: agentrepl.v1.PersistentWifiModeOff
+	(*PersistentWifiLidOpen)(nil),            // 8: agentrepl.v1.PersistentWifiLidOpen
+	(*PersistentWifiLidClosed)(nil),          // 9: agentrepl.v1.PersistentWifiLidClosed
+	(*PersistentWifiNoLid)(nil),              // 10: agentrepl.v1.PersistentWifiNoLid
+	(*PersistentWifiLidUnwatched)(nil),       // 11: agentrepl.v1.PersistentWifiLidUnwatched
+	(*PersistentWifiQuiet)(nil),              // 12: agentrepl.v1.PersistentWifiQuiet
+	(*PersistentWifiFrozenApp)(nil),          // 13: agentrepl.v1.PersistentWifiFrozenApp
+	(*PersistentWifiQuietDisplayAsleep)(nil), // 14: agentrepl.v1.PersistentWifiQuietDisplayAsleep
+	(*PersistentWifiQuietDisplayAwake)(nil),  // 15: agentrepl.v1.PersistentWifiQuietDisplayAwake
 }
 var file_agentrepl_v1_persistent_wifi_proto_depIdxs = []int32{
-	3,  // 0: agentrepl.v1.PersistentWifiState.joined:type_name -> agentrepl.v1.PersistentWifiJoined
-	4,  // 1: agentrepl.v1.PersistentWifiState.not_joined:type_name -> agentrepl.v1.PersistentWifiNotJoined
-	5,  // 2: agentrepl.v1.PersistentWifiState.on:type_name -> agentrepl.v1.PersistentWifiModeOn
-	6,  // 3: agentrepl.v1.PersistentWifiState.off:type_name -> agentrepl.v1.PersistentWifiModeOff
-	7,  // 4: agentrepl.v1.PersistentWifiState.lid_open:type_name -> agentrepl.v1.PersistentWifiLidOpen
-	8,  // 5: agentrepl.v1.PersistentWifiState.lid_closed:type_name -> agentrepl.v1.PersistentWifiLidClosed
-	9,  // 6: agentrepl.v1.PersistentWifiState.no_lid:type_name -> agentrepl.v1.PersistentWifiNoLid
-	10, // 7: agentrepl.v1.PersistentWifiState.lid_unwatched:type_name -> agentrepl.v1.PersistentWifiLidUnwatched
-	11, // 8: agentrepl.v1.PersistentWifiState.quiet:type_name -> agentrepl.v1.PersistentWifiQuiet
-	2,  // 9: agentrepl.v1.PersistentWifiState.service_unreachable:type_name -> agentrepl.v1.PersistentWifiServiceUnreachable
-	1,  // 10: agentrepl.v1.PersistentWifiState.ac_hold:type_name -> agentrepl.v1.PersistentWifiAcHold
-	12, // 11: agentrepl.v1.PersistentWifiQuiet.frozen_apps:type_name -> agentrepl.v1.PersistentWifiFrozenApp
-	13, // 12: agentrepl.v1.PersistentWifiQuiet.display_asleep:type_name -> agentrepl.v1.PersistentWifiQuietDisplayAsleep
-	14, // 13: agentrepl.v1.PersistentWifiQuiet.display_awake:type_name -> agentrepl.v1.PersistentWifiQuietDisplayAwake
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	4,  // 0: agentrepl.v1.PersistentWifiState.joined:type_name -> agentrepl.v1.PersistentWifiJoined
+	5,  // 1: agentrepl.v1.PersistentWifiState.not_joined:type_name -> agentrepl.v1.PersistentWifiNotJoined
+	6,  // 2: agentrepl.v1.PersistentWifiState.on:type_name -> agentrepl.v1.PersistentWifiModeOn
+	7,  // 3: agentrepl.v1.PersistentWifiState.off:type_name -> agentrepl.v1.PersistentWifiModeOff
+	8,  // 4: agentrepl.v1.PersistentWifiState.lid_open:type_name -> agentrepl.v1.PersistentWifiLidOpen
+	9,  // 5: agentrepl.v1.PersistentWifiState.lid_closed:type_name -> agentrepl.v1.PersistentWifiLidClosed
+	10, // 6: agentrepl.v1.PersistentWifiState.no_lid:type_name -> agentrepl.v1.PersistentWifiNoLid
+	11, // 7: agentrepl.v1.PersistentWifiState.lid_unwatched:type_name -> agentrepl.v1.PersistentWifiLidUnwatched
+	12, // 8: agentrepl.v1.PersistentWifiState.quiet:type_name -> agentrepl.v1.PersistentWifiQuiet
+	3,  // 9: agentrepl.v1.PersistentWifiState.service_unreachable:type_name -> agentrepl.v1.PersistentWifiServiceUnreachable
+	2,  // 10: agentrepl.v1.PersistentWifiState.ac_hold:type_name -> agentrepl.v1.PersistentWifiAcHold
+	1,  // 11: agentrepl.v1.PersistentWifiState.on_hotspot:type_name -> agentrepl.v1.PersistentWifiOnHotspot
+	13, // 12: agentrepl.v1.PersistentWifiQuiet.frozen_apps:type_name -> agentrepl.v1.PersistentWifiFrozenApp
+	14, // 13: agentrepl.v1.PersistentWifiQuiet.display_asleep:type_name -> agentrepl.v1.PersistentWifiQuietDisplayAsleep
+	15, // 14: agentrepl.v1.PersistentWifiQuiet.display_awake:type_name -> agentrepl.v1.PersistentWifiQuietDisplayAwake
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_persistent_wifi_proto_init() }
@@ -1103,8 +1162,8 @@ func file_agentrepl_v1_persistent_wifi_proto_init() {
 		(*PersistentWifiState_NoLid)(nil),
 		(*PersistentWifiState_LidUnwatched)(nil),
 	}
-	file_agentrepl_v1_persistent_wifi_proto_msgTypes[3].OneofWrappers = []any{}
-	file_agentrepl_v1_persistent_wifi_proto_msgTypes[11].OneofWrappers = []any{
+	file_agentrepl_v1_persistent_wifi_proto_msgTypes[4].OneofWrappers = []any{}
+	file_agentrepl_v1_persistent_wifi_proto_msgTypes[12].OneofWrappers = []any{
 		(*PersistentWifiQuiet_DisplayAsleep)(nil),
 		(*PersistentWifiQuiet_DisplayAwake)(nil),
 	}
@@ -1114,7 +1173,7 @@ func file_agentrepl_v1_persistent_wifi_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_persistent_wifi_proto_rawDesc), len(file_agentrepl_v1_persistent_wifi_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

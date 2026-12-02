@@ -53,6 +53,7 @@ import (
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
 	"agent-repld/internal/heldingress"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/imageorigin"
 	"agent-repld/internal/inflight"
@@ -585,6 +586,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// one gate, moved by the persistent-wifi controller, followed by the four
 	// view resolvers.
 	viewGate := viewquiet.New(p.Metrics)
+	// THE PHONE HOTSPOT SLOWS THE DAEMON'S OWN BACKGROUND NETWORK WORK
+	// (hotspotpace): one pace, moved by the persistent-wifi standing,
+	// followed by each paced job.
+	hotspot := hotspotpace.New(log)
 	footerOpts := []footer.Option{
 		footer.WithQuiet(viewGate),
 		footer.WithVendorServes(vendorServes.VendorServes),
@@ -1473,7 +1478,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		CloseIdle:  wifiCloseIdle,
 		Log:        log,
 		Clock:      clock.System{},
-		OnStanding: wifiStandingReceiver(viewGate, topbarResolver),
+		OnStanding: wifiStandingReceiver(viewGate, hotspot, topbarResolver),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the persistent-wifi client: %w", err)
@@ -2009,6 +2014,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Verbs:       watcherHostVerbs{verbs: verbsRef},
 		Deployments: mergeOrchestrator,
 		Comments:    desktopnotify.NewCommentBanners(notifier, bannerSummaries),
+		Hotspot:     hotspot,
 		Log:         log,
 	})
 	if err != nil {
@@ -2100,7 +2106,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			mainSync.Observe(repo, measure)
 		},
 		Clock:   clock.System{},
-		Every:   repodivergence.DefaultEvery,
+		Cadence: repodivergence.DefaultCadence,
+		Pace:    hotspot,
 		Timeout: repodivergence.DefaultTimeout,
 		Log:     log,
 	})

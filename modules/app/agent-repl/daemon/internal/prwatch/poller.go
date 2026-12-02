@@ -13,6 +13,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/untoldnotice"
 	"agent-repld/internal/watcherhost"
@@ -53,6 +54,16 @@ const DefaultEvery = 30 * time.Second
 // DefaultOwnedEvery is the owned tier's cadence between polls (owner ruling,
 // 2026-11-21).
 const DefaultOwnedEvery = 5 * time.Second
+
+// DefaultCadence and DefaultOwnedCadence are the two tiers' cadences, slowed
+// on the phone hotspot (hotspotpace): every followed pull request, queue and
+// run is a `gh` round trip to GitHub per poll, and no running agent turn
+// waits on a poll, only the notices it delivers. The owned tier keeps a
+// minute there, so a queued pull request's notices still arrive within one.
+var (
+	DefaultCadence      = hotspotpace.Cadence{Normal: DefaultEvery, OnHotspot: 5 * time.Minute}
+	DefaultOwnedCadence = hotspotpace.Cadence{Normal: DefaultOwnedEvery, OnHotspot: time.Minute}
+)
 
 // ownedReadsAtOnce is how many owned pull requests one owned poll reads at
 // once: each read is a few `gh` calls of about 0.4s each (measured
@@ -109,8 +120,10 @@ type Deps struct {
 	// ReadGateChecks); nil is the host's.
 	GateChecks GateCheckReader
 	Clock      clock.Clock
-	// Every is the other tier's cadence, OwnedEvery the owned tier's.
-	Every, OwnedEvery time.Duration
+	// Cadence is the other tier's cadence, OwnedCadence the owned tier's,
+	// each paced by Pace.
+	Cadence, OwnedCadence hotspotpace.Cadence
+	Pace                  *hotspotpace.Pace
 	// Deployments is told, after every owned poll, each owned pull request standing
 	// in a GitHub merge queue (deployments.go).
 	Deployments DeploymentSink
@@ -157,10 +170,12 @@ func New(deps Deps) (*Watcher, error) {
 	switch {
 	case deps.Store == nil, deps.GH == nil, deps.Host == nil, deps.Briefs == nil, deps.Clock == nil, deps.Deployments == nil, deps.Ended == nil, deps.Comments == nil, deps.LinksRedrawn == nil, deps.Log == nil:
 		return nil, errors.New("prwatch: every collaborator is required")
-	case deps.Every <= 0:
-		return nil, fmt.Errorf("prwatch: the cadence must be positive, not %v", deps.Every)
-	case deps.OwnedEvery <= 0:
-		return nil, fmt.Errorf("prwatch: the owned cadence must be positive, not %v", deps.OwnedEvery)
+	case deps.Pace == nil:
+		return nil, fmt.Errorf("prwatch: a hotspot pace is required")
+	case deps.Cadence.Validate() != nil:
+		return nil, fmt.Errorf("prwatch: the cadence: %w", deps.Cadence.Validate())
+	case deps.OwnedCadence.Validate() != nil:
+		return nil, fmt.Errorf("prwatch: the owned cadence: %w", deps.OwnedCadence.Validate())
 	}
 	b := &reach{clock: deps.Clock, log: deps.Log}
 	gh := reachClient{gh: deps.GH, reach: b}
@@ -181,11 +196,16 @@ func (w *Watcher) Run(ctx context.Context) {
 	// inflight: joined: Run waits on others before it returns.
 	go func() {
 		defer close(others)
-		w.TickOthers(ctx)
-		_ = clock.Repeat(ctx, w.deps.Clock, w.deps.Every, w.deps.Every, w.TickOthers)
+		_ = w.deps.Pace.Loop(ctx, w.deps.Clock, w.deps.Cadence, w.TickOthers)
 	}()
 	w.TickOwned(ctx)
-	next := w.deps.Clock.After(w.deps.OwnedEvery)
+	// THE OWNED WAIT IS ARMED AGAIN WHEN THE PACE CHANGES, so leaving the
+	// hotspot never waits out its slower interval; a Wake leaves it be.
+	arm := func() (<-chan time.Time, <-chan struct{}) {
+		changed := w.deps.Pace.Changed()
+		return w.deps.Clock.After(w.deps.Pace.Every(w.deps.OwnedCadence)), changed
+	}
+	next, paced := arm()
 	for {
 		select {
 		case <-ctx.Done():
@@ -194,7 +214,9 @@ func (w *Watcher) Run(ctx context.Context) {
 			return
 		case <-next:
 			w.TickOwned(ctx)
-			next = w.deps.Clock.After(w.deps.OwnedEvery)
+			next, paced = arm()
+		case <-paced:
+			next, paced = arm()
 		case <-w.wake:
 			w.DeliverNow(ctx)
 		}
@@ -257,7 +279,7 @@ func (w *Watcher) TickOthers(ctx context.Context) {
 	linked := w.pollLinked(ctx, followed)
 	if n := read + linked; n > othersWarnAbove {
 		w.deps.Log.Warn(opPoll, "one poll of the pull requests no open workspace owns read more of them than its limit; their followings may outlive their use",
-			dlog.Context{"read": n, "followed": read, "linked": linked, "limit": othersWarnAbove, "every": w.deps.Every.String()})
+			dlog.Context{"read": n, "followed": read, "linked": linked, "limit": othersWarnAbove, "every": w.deps.Pace.Every(w.deps.Cadence).String()})
 	}
 	w.pollQueues(ctx, queues)
 	w.pollRuns(ctx)

@@ -60,7 +60,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "agent-repl-wifi: resolve the home directory: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "agent-repl", "sock", "persistent-wifi.sock"), "UDS path to serve persistentwifi.v1.PersistentWifi on")
+	socketPath := flag.String("socket", wifirpc.SocketUnder(home), "UDS path to serve persistentwifi.v1.PersistentWifi on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
 	stateDir := flag.String("state-dir", "", "the state root (default $AGENT_REPL_STATE_DIR, else ~/.claude-emacs)")
@@ -163,10 +163,16 @@ func run(o options) (err error) {
 		Telemetry:      telemetry,
 		EnergyRecord:   energyRecord(o.layout.Dir()),
 		StoredMode:     storedMode(o.layout.Dir()),
+		WarpPause:      warpPause(o.layout.Dir()),
 	})
 	if err != nil {
 		return fmt.Errorf("agent-repl-wifi: build the persistent-wifi controller: %w", err)
 	}
+	// NO WARP PAUSE OUTLIVES THE SERVICE'S OWN STOP: every return from here
+	// on, serving's end included, connects a WARP this service paused. A
+	// death that runs no deferred call is the thaw guard's (GuardResumeWarp).
+	// Each warp-cli call carries its own bound.
+	defer controller.ResumeWarp(context.Background())
 	ln, err := service.Listen(servicemain.Listener{Socket: o.socket, Holder: o.holder, FD: o.listenFD}, log)
 	if err != nil {
 		return err

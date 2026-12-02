@@ -163,6 +163,9 @@ func TestStateFromServiceTranslatesEveryArm(t *testing.T) {
 		{"ac hold over a stored choice of on", st(func(s *persistentwifiv1.PersistentWifiState) {
 			s.AcHold = &persistentwifiv1.PersistentWifiAcHold{StoredOn: true}
 		})},
+		{"on the hotspot", st(func(s *persistentwifiv1.PersistentWifiState) {
+			s.OnHotspot = &persistentwifiv1.PersistentWifiOnHotspot{}
+		})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

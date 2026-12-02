@@ -1,16 +1,5 @@
 package persistentwifi
 
-import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-
-	"agent-repld/internal/atomicfile"
-)
-
 // StoredMode is the user's own persistent-wifi choice, kept apart from what
 // the host runs: AC power forces the host's mode on (effectiveMode) without
 // overwriting the choice, which applies again on battery.
@@ -34,40 +23,18 @@ type StoredModeStore interface {
 // directory, beside the energy mode's record.
 const StoredModeFile = "stored-mode.json"
 
-// StoredModeFileStore keeps the choice as one JSON file, replaced atomically
-// and synced.
+// StoredModeFileStore keeps the choice as one JSON file (jsonRecord).
 type StoredModeFileStore struct{ Path string }
 
-// Load implements StoredModeStore.
-func (s StoredModeFileStore) Load() (StoredMode, bool, error) {
-	body, err := os.ReadFile(s.Path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return StoredMode{}, false, nil
-	}
-	if err != nil {
-		return StoredMode{}, false, fmt.Errorf("read the stored persistent wifi mode %s: %w", s.Path, err)
-	}
-	var m StoredMode
-	if err := json.Unmarshal(body, &m); err != nil {
-		return StoredMode{}, false, fmt.Errorf("the stored persistent wifi mode %s is not a record: %w", s.Path, err)
-	}
-	return m, true, nil
+func (s StoredModeFileStore) file() jsonRecord[StoredMode] {
+	return jsonRecord[StoredMode]{path: s.Path, what: "the stored persistent wifi mode"}
 }
 
+// Load implements StoredModeStore.
+func (s StoredModeFileStore) Load() (StoredMode, bool, error) { return s.file().load() }
+
 // Save implements StoredModeStore.
-func (s StoredModeFileStore) Save(m StoredMode) error {
-	body, err := json.Marshal(m)
-	if err != nil {
-		panic(fmt.Sprintf("persistentwifi: a stored mode did not marshal: %v", err))
-	}
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return fmt.Errorf("make the stored persistent wifi mode's directory: %w", err)
-	}
-	if err := atomicfile.Replace(s.Path, body, atomicfile.Options{Sync: true}); err != nil {
-		return fmt.Errorf("keep the stored persistent wifi mode %s: %w", s.Path, err)
-	}
-	return nil
-}
+func (s StoredModeFileStore) Save(m StoredMode) error { return s.file().save(m) }
 
 // effectiveMode is THE ONE DERIVATION of the mode the host is held to: on
 // whenever the machine draws AC power, whatever the user's stored choice, and

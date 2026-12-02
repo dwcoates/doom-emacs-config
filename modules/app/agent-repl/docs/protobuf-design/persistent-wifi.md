@@ -688,3 +688,83 @@ quiet state, not the switch.
     runs, and every sighting and bar is forgotten.
   - The Run loop keeps its one timer: the sooner of the failover's retry and
     the watch's next scan (`nextStepIn`).
+
+### 19. On the hotspot: slower background network work, and an opt-in WARP pause (2026-12-02)
+
+The owner approved, on 2026-12-02, cutting how much traffic the Mac sends
+while it is on the phone hotspot, from the runtime side.
+
+**The wire.** `persistentwifi.v1.PersistentWifiState.on_hotspot = 13` and
+`agentrepl.v1.PersistentWifiState.on_hotspot = 13` (`PersistentWifiOnHotspot`,
+empty), translated one to one. The service sets it exactly while the joined
+network is the configured hotspot (`AGENT_REPL_PERSISTENT_WIFI_HOTSPOT`), by
+`persistentwifi.OnHotspot`, the one reading of it (either apostrophe
+spelling). A withheld network name, no network and no configured hotspot
+leave it unset, and so does a standing the daemon publishes for a service it
+cannot reach.
+
+**The pace.** `daemon/internal/hotspotpace` holds whether the standing says
+the Mac is on the hotspot, and paces a job between its normal cadence and a
+slower hotspot one. A wait starts again the moment the pace changes, so
+leaving the hotspot never waits out a slow interval. The daemon's standing
+receiver moves the daemon's pace. The Watcher service links no core proto
+(`services/AGENTS.md`), so it follows the daemon's reading rather than the
+service's standing: `watcher.v1.WatcherHost.WatchHotspot`, a stream scoped to
+its connection that sends the current reading first and then every change.
+The Watcher reopens it after a daemon restart, and while none is open its
+polls keep their normal pace. A watch that never served is recorded at ERROR,
+and one that ended after serving at INFO; neither stops a follow.
+
+**The inventory.** Every periodic job agent-repl runs that reaches the
+network rather than loopback, as of 2026-12-02, and what happens on the
+hotspot:
+
+| Program | Job | Normal cadence | On the hotspot | Why |
+| --- | --- | --- | --- | --- |
+| daemon | `repodivergence`: `git fetch` of each registered repository's branch | 1m | **15m** | The daemon's most frequent remote call. It feeds the sidebar's ahead/behind and the main checkout's sync; no running turn waits on it. |
+| Watcher | `prwatch` owned tier: `gh` reads of owned pull requests | 5s | **1m** | Only notices wait on it. A minute keeps a queued pull request's notices within one. |
+| Watcher | `prwatch` other tier: followed and linked pull requests, merge queues, workflow runs | 30s | **5m** | Only notices wait on it. |
+| Watcher | `slackwatch` thread poll (threads no echo pipe carries) | 15s | **2m** | A message in such a thread is read later; no turn waits on it. |
+| Watcher | `slackwatch` reaction poll | 20s | **2m** | A reaction trigger is noticed later; no turn waits on it. |
+| Watcher | `slackwatch` echo-pipe streams (30s window) | held stream | unchanged | A held stream carries only what arrives; its window is the rotation that notices a hung stream, not a poll. |
+| Watcher | `prwatch` reach back-off probe | 5s doubling to 1m | unchanged | Runs only while GitHub is unreachable. |
+| daemon | `gnsauth` probe (`gns whoami`) | 3m | unchanged | Keeps the GNS credential agents' own `gns` calls use mid-turn. |
+| daemon | `cachelapse` prompt-cache keep-alive (a billed vendor call per workspace) | 52m | unchanged | The beat is timed inside the vendor cache's one-hour life, so any slowing lets the cache lapse: the choice is keeping or dropping it, which changes the bill, and is the owner's. |
+| daemon | `netstate` reachability probe | 5s | unchanged | Runs only during an outage, and held session starts wait on its answer. |
+| news digest | daily fetch and condense | 24h | unchanged | Once a day. |
+| shim | network-resume probe, vendor-error retry | 5s, 30s | unchanged | A running turn's own recovery path. |
+
+Emacs's timers, the webapp's intervals, the store, the sidecar, the metrics
+scrape and the persistent-wifi failover's own retries reach no remote host.
+The vendor CLI's own background traffic (its remote-control bridge, OAuth
+refresh and MCP servers) and the gns-sockets plugin's poll are not
+agent-repl's to pace.
+
+**The WARP pause.** `AGENT_REPL_PERSISTENT_WIFI_PAUSE_WARP=on` (default
+off, since an employer can require the VPN; the install asks) disconnects a
+connected Cloudflare WARP while the Mac is on the hotspot (`warp-cli
+disconnect`), and connects it again (`warp-cli connect`) when the Mac is on
+any other network or none, when the setting is turned off, and when the
+service stops (`daemon/internal/persistentwifi/warp.go`).
+
+- The decision reads states after every read of the standing
+  (`warpPauseWanted`), so a restart or a repeated report reaches the same
+  answer. A withheld network name keeps whatever stands.
+- Only a WARP the service disconnected is connected again: the pause is
+  recorded in `persistent-wifi/warp-paused.json` before the disconnect, and a
+  WARP already disconnected on the hotspot is left alone, read once per stint
+  there.
+- No pause outlives the service. Its own stop connects WARP again
+  (`Controller.ResumeWarp`, deferred in the service's `run`), and any other
+  death is the thaw guard's, which connects WARP again from the record when no
+  successor owns it (`GuardResumeWarp`). A successor that boots on the hotspot
+  pauses WARP again through its first read.
+- Each pause and resume is recorded at INFO under
+  `daemon.persistentwifi.warp`, and each failure at ERROR once per distinct
+  cause, then tried again on the next read.
+- Each `warp-cli` call is bounded at 40ms. `warp-cli --accept-tos status`
+  was measured 2026-12-02 at load average 7, 30 runs: median 13ms, worst
+  16ms. `disconnect` and `connect` are the same one request to the WARP
+  daemon, but were not measured, since that changes the machine's WARP state;
+  every call's record carries its time (`status_ms`, `disconnect_ms`,
+  `connect_ms`), so the first live pauses confirm the bound.

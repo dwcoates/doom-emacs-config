@@ -13,6 +13,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ghclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/watcherhost"
 	"agent-repld/internal/watcherstore"
@@ -1069,8 +1070,9 @@ func TestNewRefusesACadenceThatIsNotPositive(t *testing.T) {
 		name  string
 		every func(d *Deps)
 	}{
-		{name: "the other tier's", every: func(d *Deps) { d.Every = 0 }},
-		{name: "the owned tier's", every: func(d *Deps) { d.OwnedEvery = 0 }},
+		{name: "the other tier's", every: func(d *Deps) { d.Cadence = hotspotpace.Cadence{} }},
+		{name: "the owned tier's", every: func(d *Deps) { d.OwnedCadence = hotspotpace.Cadence{} }},
+		{name: "no hotspot pace", every: func(d *Deps) { d.Pace = nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1123,5 +1125,36 @@ func TestANoticeSubmittedAgainBeforeItsRecordIsToldOnce(t *testing.T) {
 	owed, err := r.db.OwedPullRequestNotices(context.Background())
 	if err != nil || len(owed) != 0 {
 		t.Fatalf("owed = %+v, %v; want the notice recorded on its second submission", owed, err)
+	}
+}
+
+func TestRunPacesBothTiersByTheHotspot(t *testing.T) {
+	// Arrange
+	r := newRig(t)
+	r.pace.Set(true)
+	w, err := New(r.deps)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); w.Run(ctx) }()
+	asked := func() map[time.Duration]bool {
+		return map[time.Duration]bool{<-r.clock.Asked: true, <-r.clock.Asked: true}
+	}
+
+	// Act
+	onHotspot := asked()
+	r.pace.Set(false)
+	offHotspot := asked()
+	cancel()
+	<-done
+
+	// Assert
+	if !onHotspot[DefaultCadence.OnHotspot] || !onHotspot[DefaultOwnedCadence.OnHotspot] {
+		t.Fatalf("waits on the hotspot = %v, want %v and %v", onHotspot, DefaultCadence.OnHotspot, DefaultOwnedCadence.OnHotspot)
+	}
+	if !offHotspot[DefaultEvery] || !offHotspot[DefaultOwnedEvery] {
+		t.Fatalf("waits once off the hotspot = %v, want %v and %v", offHotspot, DefaultEvery, DefaultOwnedEvery)
 	}
 }

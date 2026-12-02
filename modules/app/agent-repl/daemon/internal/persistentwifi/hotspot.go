@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	persistentwifiv1 "agentrepl/proto/persistentwifi/v1"
 )
 
 // hotspotAnswer is the Wi-Fi helper's hotspot verb's answer
@@ -85,4 +87,51 @@ func hotspotJoinFailed(what, hotspot string, answer hotspotAnswer, j *helperHots
 		err += fmt.Sprintf("; the Wi-Fi helper is not allowed Location Services (%s), so it names no network", answer.Authorization)
 	}
 	return errors.New(err)
+}
+
+// hotspotKind is whether the standing's network is the configured hotspot.
+type hotspotKind int
+
+const (
+	// hotspotOff: no network is joined, or one that is not the hotspot.
+	hotspotOff hotspotKind = iota
+	// hotspotOn: the joined network is the configured hotspot.
+	hotspotOn
+	// hotspotUnknown: a network is joined whose name macOS withheld, or the
+	// link could not be read, so whether it is the hotspot is not known.
+	hotspotUnknown
+)
+
+// OnHotspot answers whether STATE's joined network is the configured
+// HOTSPOT (sameNetwork), and whether that is known at all. It is THE ONE
+// reading of "the Mac is on the hotspot", for the WARP pause and for every
+// reader of the standing.
+func OnHotspot(state *persistentwifiv1.PersistentWifiState, hotspot string) (on, known bool) {
+	switch k := hotspotOf(state, hotspot); k {
+	case hotspotUnknown:
+		return false, false
+	default:
+		return k == hotspotOn, true
+	}
+}
+
+func hotspotOf(state *persistentwifiv1.PersistentWifiState, hotspot string) hotspotKind {
+	switch {
+	case state.GetNotJoined() != nil:
+		return hotspotOff
+	case state.GetJoined() == nil, state.GetJoined().NetworkName == nil:
+		return hotspotUnknown
+	case sameNetwork(state.GetJoined().GetNetworkName(), hotspot):
+		return hotspotOn
+	}
+	return hotspotOff
+}
+
+// stampOnHotspot sets the standing's on_hotspot from its own joined network:
+// set exactly while OnHotspot answers on.
+func (c *Controller) stampOnHotspot(state *persistentwifiv1.PersistentWifiState) {
+	state.OnHotspot = nil
+	if hotspotOf(state, c.cfg.Hotspot) == hotspotOn {
+		state.OnHotspot = &persistentwifiv1.PersistentWifiOnHotspot{}
+	}
 }

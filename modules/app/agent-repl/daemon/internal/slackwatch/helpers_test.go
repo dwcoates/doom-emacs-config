@@ -13,6 +13,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gnsclient"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/watcherhost/watcherhosttest"
 	"agent-repld/internal/watcherstore"
@@ -179,7 +180,9 @@ func briefs(name string, values map[string]string) (string, error) {
 // rig is one watcher over a real store, a scripted gns, a fake host service
 // and a scripted clock.
 type rig struct {
-	w *Watcher
+	// pace is the hotspot pace the watcher follows.
+	pace *hotspotpace.Pace
+	w    *Watcher
 	// db is the Watcher's store under test; daemon is the daemon's store it
 	// attaches, which registers the rig's workspace.
 	db      *watcherstore.Store
@@ -201,11 +204,11 @@ func newRig(t *testing.T) *rig {
 	db, daemon, _ := watcherstoretest.Open(t, log, watcherstore.Open)
 	record := watcherstoretest.Workspace(t, daemon, "follower")
 	r := &rig{db: db, daemon: daemon, gns: &fakeGNS{username: "dodge", head: 40}, host: &watcherhosttest.Host{}, intakes: &fakeIntakes{}, links: &fakeLinks{},
-		clock: clocktest.New(t0), log: log, ws: Workspace{ID: record.ID, Name: "follower"}, repo: string(record.Repo)}
+		clock: clocktest.New(t0), log: log, ws: Workspace{ID: record.ID, Name: "follower"}, repo: string(record.Repo), pace: hotspotpace.New(log)}
 	var err error
 	r.w, err = New(Deps{Store: db, GNS: r.gns, Host: r.host, Briefs: briefs,
 		NewNonce: func() (string, error) { r.nonces++; return fmt.Sprintf("n%07d", r.nonces), nil },
-		Intakes:  r.intakes, Links: r.links, Clock: r.clock, Log: r.log})
+		Intakes:  r.intakes, Links: r.links, Clock: r.clock, Pace: r.pace, Log: r.log})
 	if err != nil {
 		t.Fatal(err)
 	}

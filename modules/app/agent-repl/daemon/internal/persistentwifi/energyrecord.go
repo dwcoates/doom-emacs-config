@@ -1,15 +1,8 @@
 package persistentwifi
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
-
-	"agent-repld/internal/atomicfile"
 )
 
 // EnergyRecord is the energy mode the machine ran in when the lid-closed
@@ -40,25 +33,20 @@ const EnergyRecordFile = "energy-mode.json"
 // powerModeValue is a well-formed `pmset` powermode value (hostpower.ParseEnergyMode's).
 var powerModeValue = regexp.MustCompile(`^\d+$`)
 
-// EnergyFileStore keeps the record as one JSON file, replaced atomically and
-// synced, so a crash leaves the old record or the new, never half of either.
-// It is a file rather than a state-database row because the thaw guard reads
-// it after every daemon is gone (GuardRestoreEnergy), exactly as it reads the
-// frozen set.
+// EnergyFileStore keeps the record as one JSON file (jsonRecord), which the
+// thaw guard reads after every daemon is gone (GuardRestoreEnergy), exactly
+// as it reads the frozen set.
 type EnergyFileStore struct{ Path string }
+
+func (s EnergyFileStore) file() jsonRecord[EnergyRecord] {
+	return jsonRecord[EnergyRecord]{path: s.Path, what: "the recorded energy mode"}
+}
 
 // Load implements EnergyStore.
 func (s EnergyFileStore) Load() (EnergyRecord, bool, error) {
-	body, err := os.ReadFile(s.Path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return EnergyRecord{}, false, nil
-	}
-	if err != nil {
-		return EnergyRecord{}, false, fmt.Errorf("read the recorded energy mode %s: %w", s.Path, err)
-	}
-	var r EnergyRecord
-	if err := json.Unmarshal(body, &r); err != nil {
-		return EnergyRecord{}, false, fmt.Errorf("the recorded energy mode %s is not a record: %w", s.Path, err)
+	r, ok, err := s.file().load()
+	if err != nil || !ok {
+		return EnergyRecord{}, ok, err
 	}
 	if !powerModeValue.MatchString(r.Mode) {
 		return EnergyRecord{}, false, fmt.Errorf("the recorded energy mode %s names no powermode (%q)", s.Path, r.Mode)
@@ -67,25 +55,7 @@ func (s EnergyFileStore) Load() (EnergyRecord, bool, error) {
 }
 
 // Save implements EnergyStore.
-func (s EnergyFileStore) Save(r EnergyRecord) error {
-	body, err := json.Marshal(r)
-	if err != nil {
-		// An EnergyRecord is one string; one that does not marshal is a bug.
-		panic(fmt.Sprintf("persistentwifi: an energy record did not marshal: %v", err))
-	}
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return fmt.Errorf("make the recorded energy mode's directory: %w", err)
-	}
-	if err := atomicfile.Replace(s.Path, body, atomicfile.Options{Sync: true}); err != nil {
-		return fmt.Errorf("keep the recorded energy mode %s: %w", s.Path, err)
-	}
-	return nil
-}
+func (s EnergyFileStore) Save(r EnergyRecord) error { return s.file().save(r) }
 
 // Clear implements EnergyStore.
-func (s EnergyFileStore) Clear() error {
-	if err := os.Remove(s.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("clear the recorded energy mode %s: %w", s.Path, err)
-	}
-	return nil
-}
+func (s EnergyFileStore) Clear() error { return s.file().clear() }

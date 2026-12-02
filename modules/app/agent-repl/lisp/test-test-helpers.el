@@ -329,7 +329,7 @@ every vocabulary assertion built on it pass vacuously."
     ;; Assert
     (should (equal (sort fields #'string<)
                    '("acHold" "joined" "lidClosed" "lidOpen" "lidUnwatched" "noLid"
-                     "notJoined" "off" "on" "quiet" "serviceUnreachable")))))
+                     "notJoined" "off" "on" "onHotspot" "quiet" "serviceUnreachable")))))
 
 (ert-deftest agent-repl-test-helpers-generated-message-fields-are-message-scoped ()
   "Fields are read per message: a sibling message's field is not reported here."

@@ -30,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/persistent_wifi.proto.
  */
 export const file_agentrepl_v1_persistent_wifi: GenFile = /*@__PURE__*/
-  fileDesc("CiJhZ2VudHJlcGwvdjEvcGVyc2lzdGVudF93aWZpLnByb3RvEgxhZ2VudHJlcGwudjEi8wUKE1BlcnNpc3RlbnRXaWZpU3RhdGUSNAoGam9pbmVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpSm9pbmVkSAASOwoKbm90X2pvaW5lZBgCIAEoCzIlLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaU5vdEpvaW5lZEgAEjAKAm9uGAMgASgLMiIuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTW9kZU9uSAESMgoDb2ZmGAQgASgLMiMuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTW9kZU9mZkgBEjcKCGxpZF9vcGVuGAUgASgLMiMuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTGlkT3BlbkgCEjsKCmxpZF9jbG9zZWQYBiABKAsyJS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlMaWRDbG9zZWRIAhIzCgZub19saWQYByABKAsyIS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlOb0xpZEgCEkEKDWxpZF91bndhdGNoZWQYCCABKAsyKC5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlMaWRVbndhdGNoZWRIAhI1CgVxdWlldBgKIAEoCzIhLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVF1aWV0SAOIAQESUAoTc2VydmljZV91bnJlYWNoYWJsZRgLIAEoCzIuLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVNlcnZpY2VVbnJlYWNoYWJsZUgEiAEBEjgKB2FjX2hvbGQYDCABKAsyIi5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlBY0hvbGRIBYgBAUIGCgR3aWZpQgYKBG1vZGVCBQoDbGlkQggKBl9xdWlldEIWChRfc2VydmljZV91bnJlYWNoYWJsZUIKCghfYWNfaG9sZEoECAkQClIHbGlkX2RpbSIpChRQZXJzaXN0ZW50V2lmaUFjSG9sZBIRCglzdG9yZWRfb24YASABKAgiMgogUGVyc2lzdGVudFdpZmlTZXJ2aWNlVW5yZWFjaGFibGUSDgoGZGV0YWlsGAEgASgJIkIKFFBlcnNpc3RlbnRXaWZpSm9pbmVkEhkKDG5ldHdvcmtfbmFtZRgBIAEoCUgAiAEBQg8KDV9uZXR3b3JrX25hbWUiGQoXUGVyc2lzdGVudFdpZmlOb3RKb2luZWQiFgoUUGVyc2lzdGVudFdpZmlNb2RlT24iFwoVUGVyc2lzdGVudFdpZmlNb2RlT2ZmIhcKFVBlcnNpc3RlbnRXaWZpTGlkT3BlbiIZChdQZXJzaXN0ZW50V2lmaUxpZENsb3NlZCIVChNQZXJzaXN0ZW50V2lmaU5vTGlkIiwKGlBlcnNpc3RlbnRXaWZpTGlkVW53YXRjaGVkEg4KBmRldGFpbBgBIAEoCSLuAQoTUGVyc2lzdGVudFdpZmlRdWlldBI6Cgtmcm96ZW5fYXBwcxgBIAMoCzIlLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaUZyb3plbkFwcBJICg5kaXNwbGF5X2FzbGVlcBgCIAEoCzIuLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVF1aWV0RGlzcGxheUFzbGVlcEgAEkYKDWRpc3BsYXlfYXdha2UYAyABKAsyLS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlRdWlldERpc3BsYXlBd2FrZUgAQgkKB2Rpc3BsYXkiOgoXUGVyc2lzdGVudFdpZmlGcm96ZW5BcHASDAoEbmFtZRgBIAEoCRIRCglwcm9jZXNzZXMYAiABKA0iIgogUGVyc2lzdGVudFdpZmlRdWlldERpc3BsYXlBc2xlZXAiMQofUGVyc2lzdGVudFdpZmlRdWlldERpc3BsYXlBd2FrZRIOCgZkZXRhaWwYASABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z");
+  fileDesc("CiJhZ2VudHJlcGwvdjEvcGVyc2lzdGVudF93aWZpLnByb3RvEgxhZ2VudHJlcGwudjEiwgYKE1BlcnNpc3RlbnRXaWZpU3RhdGUSNAoGam9pbmVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpSm9pbmVkSAASOwoKbm90X2pvaW5lZBgCIAEoCzIlLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaU5vdEpvaW5lZEgAEjAKAm9uGAMgASgLMiIuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTW9kZU9uSAESMgoDb2ZmGAQgASgLMiMuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTW9kZU9mZkgBEjcKCGxpZF9vcGVuGAUgASgLMiMuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpTGlkT3BlbkgCEjsKCmxpZF9jbG9zZWQYBiABKAsyJS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlMaWRDbG9zZWRIAhIzCgZub19saWQYByABKAsyIS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlOb0xpZEgCEkEKDWxpZF91bndhdGNoZWQYCCABKAsyKC5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlMaWRVbndhdGNoZWRIAhI1CgVxdWlldBgKIAEoCzIhLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVF1aWV0SAOIAQESUAoTc2VydmljZV91bnJlYWNoYWJsZRgLIAEoCzIuLmFnZW50cmVwbC52MS5QZXJzaXN0ZW50V2lmaVNlcnZpY2VVbnJlYWNoYWJsZUgEiAEBEjgKB2FjX2hvbGQYDCABKAsyIi5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlBY0hvbGRIBYgBARI+Cgpvbl9ob3RzcG90GA0gASgLMiUuYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpT25Ib3RzcG90SAaIAQFCBgoEd2lmaUIGCgRtb2RlQgUKA2xpZEIICgZfcXVpZXRCFgoUX3NlcnZpY2VfdW5yZWFjaGFibGVCCgoIX2FjX2hvbGRCDQoLX29uX2hvdHNwb3RKBAgJEApSB2xpZF9kaW0iGQoXUGVyc2lzdGVudFdpZmlPbkhvdHNwb3QiKQoUUGVyc2lzdGVudFdpZmlBY0hvbGQSEQoJc3RvcmVkX29uGAEgASgIIjIKIFBlcnNpc3RlbnRXaWZpU2VydmljZVVucmVhY2hhYmxlEg4KBmRldGFpbBgBIAEoCSJCChRQZXJzaXN0ZW50V2lmaUpvaW5lZBIZCgxuZXR3b3JrX25hbWUYASABKAlIAIgBAUIPCg1fbmV0d29ya19uYW1lIhkKF1BlcnNpc3RlbnRXaWZpTm90Sm9pbmVkIhYKFFBlcnNpc3RlbnRXaWZpTW9kZU9uIhcKFVBlcnNpc3RlbnRXaWZpTW9kZU9mZiIXChVQZXJzaXN0ZW50V2lmaUxpZE9wZW4iGQoXUGVyc2lzdGVudFdpZmlMaWRDbG9zZWQiFQoTUGVyc2lzdGVudFdpZmlOb0xpZCIsChpQZXJzaXN0ZW50V2lmaUxpZFVud2F0Y2hlZBIOCgZkZXRhaWwYASABKAki7gEKE1BlcnNpc3RlbnRXaWZpUXVpZXQSOgoLZnJvemVuX2FwcHMYASADKAsyJS5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlGcm96ZW5BcHASSAoOZGlzcGxheV9hc2xlZXAYAiABKAsyLi5hZ2VudHJlcGwudjEuUGVyc2lzdGVudFdpZmlRdWlldERpc3BsYXlBc2xlZXBIABJGCg1kaXNwbGF5X2F3YWtlGAMgASgLMi0uYWdlbnRyZXBsLnYxLlBlcnNpc3RlbnRXaWZpUXVpZXREaXNwbGF5QXdha2VIAEIJCgdkaXNwbGF5IjoKF1BlcnNpc3RlbnRXaWZpRnJvemVuQXBwEgwKBG5hbWUYASABKAkSEQoJcHJvY2Vzc2VzGAIgASgNIiIKIFBlcnNpc3RlbnRXaWZpUXVpZXREaXNwbGF5QXNsZWVwIjEKH1BlcnNpc3RlbnRXaWZpUXVpZXREaXNwbGF5QXdha2USDgoGZGV0YWlsGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw");
 
 /**
  * The machine's persistent-wifi standing as the daemon last read it: whether
@@ -165,6 +165,20 @@ export type PersistentWifiState = Message<"agentrepl.v1.PersistentWifiState"> & 
    * @generated from field: optional agentrepl.v1.PersistentWifiAcHold ac_hold = 12;
    */
   acHold?: PersistentWifiAcHold | undefined;
+
+  /**
+   * The Mac is joined to the configured phone hotspot
+   * (AGENT_REPL_PERSISTENT_WIFI_HOTSPOT), as the service reads its joined
+   * network (persistentwifi.OnHotspot, the one reading). SET exactly then.
+   * UNSET off the hotspot, with no network, with no hotspot configured, and
+   * while the joined network's name is withheld. Every runtime slows the
+   * background network work it can slow while it is set (the persistent-wifi
+   * design doc's "On the hotspot" inventory), and work a running agent turn
+   * needs keeps its pace.
+   *
+   * @generated from field: optional agentrepl.v1.PersistentWifiOnHotspot on_hotspot = 13;
+   */
+  onHotspot?: PersistentWifiOnHotspot | undefined;
 };
 
 /**
@@ -173,6 +187,21 @@ export type PersistentWifiState = Message<"agentrepl.v1.PersistentWifiState"> & 
  */
 export const PersistentWifiStateSchema: GenMessage<PersistentWifiState> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_persistent_wifi, 0);
+
+/**
+ * The Mac is on the configured phone hotspot.
+ *
+ * @generated from message agentrepl.v1.PersistentWifiOnHotspot
+ */
+export type PersistentWifiOnHotspot = Message<"agentrepl.v1.PersistentWifiOnHotspot"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.PersistentWifiOnHotspot.
+ * Use `create(PersistentWifiOnHotspotSchema)` to create a new message.
+ */
+export const PersistentWifiOnHotspotSchema: GenMessage<PersistentWifiOnHotspot> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_persistent_wifi, 1);
 
 /**
  * AC power holds the persistent-wifi mode on.
@@ -195,7 +224,7 @@ export type PersistentWifiAcHold = Message<"agentrepl.v1.PersistentWifiAcHold"> 
  * Use `create(PersistentWifiAcHoldSchema)` to create a new message.
  */
 export const PersistentWifiAcHoldSchema: GenMessage<PersistentWifiAcHold> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 1);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 2);
 
 /**
  * The persistent-wifi service cannot be reached, and why.
@@ -218,7 +247,7 @@ export type PersistentWifiServiceUnreachable = Message<"agentrepl.v1.PersistentW
  * Use `create(PersistentWifiServiceUnreachableSchema)` to create a new message.
  */
 export const PersistentWifiServiceUnreachableSchema: GenMessage<PersistentWifiServiceUnreachable> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 2);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 3);
 
 /**
  * The Wi-Fi interface has an active link to a network, and holds an IPv4
@@ -245,7 +274,7 @@ export type PersistentWifiJoined = Message<"agentrepl.v1.PersistentWifiJoined"> 
  * Use `create(PersistentWifiJoinedSchema)` to create a new message.
  */
 export const PersistentWifiJoinedSchema: GenMessage<PersistentWifiJoined> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 3);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 4);
 
 /**
  * The Wi-Fi interface has no active link (the radio is off, or on and joined
@@ -261,7 +290,7 @@ export type PersistentWifiNotJoined = Message<"agentrepl.v1.PersistentWifiNotJoi
  * Use `create(PersistentWifiNotJoinedSchema)` to create a new message.
  */
 export const PersistentWifiNotJoinedSchema: GenMessage<PersistentWifiNotJoined> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 4);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 5);
 
 /**
  * System sleep is disabled: the lid can be closed without sleeping the
@@ -277,7 +306,7 @@ export type PersistentWifiModeOn = Message<"agentrepl.v1.PersistentWifiModeOn"> 
  * Use `create(PersistentWifiModeOnSchema)` to create a new message.
  */
 export const PersistentWifiModeOnSchema: GenMessage<PersistentWifiModeOn> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 5);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 6);
 
 /**
  * System sleep is enabled: closing the lid sleeps the machine and drops its
@@ -293,7 +322,7 @@ export type PersistentWifiModeOff = Message<"agentrepl.v1.PersistentWifiModeOff"
  * Use `create(PersistentWifiModeOffSchema)` to create a new message.
  */
 export const PersistentWifiModeOffSchema: GenMessage<PersistentWifiModeOff> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 6);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 7);
 
 /**
  * The lid is open.
@@ -308,7 +337,7 @@ export type PersistentWifiLidOpen = Message<"agentrepl.v1.PersistentWifiLidOpen"
  * Use `create(PersistentWifiLidOpenSchema)` to create a new message.
  */
 export const PersistentWifiLidOpenSchema: GenMessage<PersistentWifiLidOpen> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 7);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 8);
 
 /**
  * The lid is closed.
@@ -323,7 +352,7 @@ export type PersistentWifiLidClosed = Message<"agentrepl.v1.PersistentWifiLidClo
  * Use `create(PersistentWifiLidClosedSchema)` to create a new message.
  */
 export const PersistentWifiLidClosedSchema: GenMessage<PersistentWifiLidClosed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 8);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 9);
 
 /**
  * The machine reports no lid (a desktop Mac): the display never follows a lid.
@@ -338,7 +367,7 @@ export type PersistentWifiNoLid = Message<"agentrepl.v1.PersistentWifiNoLid"> & 
  * Use `create(PersistentWifiNoLidSchema)` to create a new message.
  */
 export const PersistentWifiNoLidSchema: GenMessage<PersistentWifiNoLid> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 9);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 10);
 
 /**
  * The daemon is NOT hearing the lid: its subscription to the operating
@@ -362,7 +391,7 @@ export type PersistentWifiLidUnwatched = Message<"agentrepl.v1.PersistentWifiLid
  * Use `create(PersistentWifiLidUnwatchedSchema)` to create a new message.
  */
 export const PersistentWifiLidUnwatchedSchema: GenMessage<PersistentWifiLidUnwatched> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 10);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 11);
 
 /**
  * The lid-closed quiet state, as the daemon holds it.
@@ -406,7 +435,7 @@ export type PersistentWifiQuiet = Message<"agentrepl.v1.PersistentWifiQuiet"> & 
  * Use `create(PersistentWifiQuietSchema)` to create a new message.
  */
 export const PersistentWifiQuietSchema: GenMessage<PersistentWifiQuiet> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 11);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 12);
 
 /**
  * One frozen application.
@@ -435,7 +464,7 @@ export type PersistentWifiFrozenApp = Message<"agentrepl.v1.PersistentWifiFrozen
  * Use `create(PersistentWifiFrozenAppSchema)` to create a new message.
  */
 export const PersistentWifiFrozenAppSchema: GenMessage<PersistentWifiFrozenApp> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 12);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 13);
 
 /**
  * The display was put to sleep when the quiet state began. It wakes at the
@@ -451,7 +480,7 @@ export type PersistentWifiQuietDisplayAsleep = Message<"agentrepl.v1.PersistentW
  * Use `create(PersistentWifiQuietDisplayAsleepSchema)` to create a new message.
  */
 export const PersistentWifiQuietDisplayAsleepSchema: GenMessage<PersistentWifiQuietDisplayAsleep> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 13);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 14);
 
 /**
  * The display could not be put to sleep; the daemon logged why at ERROR and
@@ -473,5 +502,5 @@ export type PersistentWifiQuietDisplayAwake = Message<"agentrepl.v1.PersistentWi
  * Use `create(PersistentWifiQuietDisplayAwakeSchema)` to create a new message.
  */
 export const PersistentWifiQuietDisplayAwakeSchema: GenMessage<PersistentWifiQuietDisplayAwake> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_persistent_wifi, 14);
+  messageDesc(file_agentrepl_v1_persistent_wifi, 15);
 

@@ -60,6 +60,7 @@ type HostDeps struct {
 	Verbs       HostVerbs
 	Deployments DeploymentSink
 	Comments    CommentSink
+	Hotspot     HotspotPace
 	Log         dlog.Logger
 }
 
@@ -74,7 +75,7 @@ var _ watcherv1connect.WatcherHostHandler = (*Host)(nil)
 
 // NewHost builds the host service, refusing a missing collaborator.
 func NewHost(deps HostDeps) (*Host, error) {
-	if deps.DB == nil || deps.Prompts == nil || deps.Holds == nil || deps.Notices == nil || deps.Verbs == nil || deps.Deployments == nil || deps.Comments == nil || deps.Log == nil {
+	if deps.DB == nil || deps.Prompts == nil || deps.Holds == nil || deps.Notices == nil || deps.Verbs == nil || deps.Deployments == nil || deps.Comments == nil || deps.Hotspot == nil || deps.Log == nil {
 		return nil, errors.New("watcherpass: every host collaborator is required")
 	}
 	return &Host{deps: deps}, nil

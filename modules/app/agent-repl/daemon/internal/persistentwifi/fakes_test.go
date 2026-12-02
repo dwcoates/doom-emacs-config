@@ -606,3 +606,56 @@ func (f *fakeStoredMode) Save(m StoredMode) error {
 	f.rec = &m
 	return nil
 }
+
+// fakeWarpStore is the WARP pause record in memory, with an error for each
+// operation. Each Save notes how many tool runs preceded it, so a test
+// orders it against the runner's calls.
+type fakeWarpStore struct {
+	mu                       sync.Mutex
+	r                        *fakeRunner
+	rec                      *WarpPause
+	loadErr, saveErr, clrErr error
+	savedAfter               []int
+}
+
+func (f *fakeWarpStore) Load() (WarpPause, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.loadErr != nil {
+		return WarpPause{}, false, f.loadErr
+	}
+	if f.rec == nil {
+		return WarpPause{}, false, nil
+	}
+	return *f.rec, true, nil
+}
+
+func (f *fakeWarpStore) Save(p WarpPause) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.r != nil {
+		f.savedAfter = append(f.savedAfter, len(f.r.ran()))
+	}
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	f.rec = &p
+	return nil
+}
+
+func (f *fakeWarpStore) Clear() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.clrErr != nil {
+		return f.clrErr
+	}
+	f.rec = nil
+	return nil
+}
+
+// kept answers whether a pause is recorded.
+func (f *fakeWarpStore) kept() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.rec != nil
+}

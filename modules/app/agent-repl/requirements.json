@@ -534,6 +534,15 @@
       "doc": "docs/USER-GUIDE.md#setup"
     },
     {
+      "id": "persistent-wifi-pause-warp",
+      "kind": "env",
+      "why": "says whether persistent wifi pauses Cloudflare WARP while the Mac is on the phone hotspot (on) or never touches it (off); unset never touches it, and the install asks, since an employer can require the VPN",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_REPL_PERSISTENT_WIFI_PAUSE_WARP",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
       "id": "skill-agent-repl-profile",
       "kind": "skill_link",
       "why": "the /agent-repl-profile skill",

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/watcherstore"
 )
 
@@ -102,15 +103,13 @@ func DispatchID(channel, ts, emoji string) string {
 
 // runReactions polls on the cadence until ctx ends, the first poll at once.
 func (w *Watcher) runReactions(ctx context.Context) {
-	for {
-		w.PollReactions(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-w.deps.Clock.After(PollEvery):
-		}
-	}
+	_ = w.deps.Pace.Loop(ctx, w.deps.Clock, PollCadence, func(ctx context.Context) { w.PollReactions(ctx) })
 }
+
+// PollCadence is PollEvery, slowed to two minutes on the phone hotspot
+// (hotspotpace): a reaction trigger is then noticed within that, and no
+// running agent turn waits on a poll.
+var PollCadence = hotspotpace.Cadence{Normal: PollEvery, OnHotspot: 2 * time.Minute}
 
 // PollReactions runs one poll, and answers whether the settings were
 // complete enough to poll.

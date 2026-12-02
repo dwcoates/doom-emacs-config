@@ -13,6 +13,7 @@ import (
 	"agent-repld/internal/briefprompt/briefprompttest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/hotspotpace"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/merge"
@@ -144,6 +145,7 @@ type hostRig struct {
 	verbs       *fakeVerbs
 	deployments *fakeDeployments
 	comments    *fakeComments
+	hotspot     *hotspotpace.Pace
 	notices     *briefprompttest.Meter
 	log         *dlog.TestLogger
 }
@@ -153,10 +155,10 @@ func newHostRig(t *testing.T) *hostRig {
 	r := &hostRig{
 		db: &fakeHostDB{workspaces: map[wsm.WorkspaceID]wsm.Workspace{"w1": {ID: "w1"}, "gone": {ID: "gone", Closed: true}},
 			repositories: []wsm.Repository{{ID: "r1", Dir: "/r1"}}, requests: map[string]wsm.WorkspaceID{}, claims: map[string]bool{}},
-		prompts: &fakePrompts{}, holds: &fakeHolds{}, verbs: &fakeVerbs{}, deployments: &fakeDeployments{}, comments: &fakeComments{},
+		prompts: &fakePrompts{}, holds: &fakeHolds{}, verbs: &fakeVerbs{}, deployments: &fakeDeployments{}, comments: &fakeComments{}, hotspot: hotspotpace.New(dlog.NewTestLogger()),
 		notices: &briefprompttest.Meter{}, log: dlog.NewTestLogger(),
 	}
-	host, err := NewHost(HostDeps{DB: r.db, Prompts: r.prompts, Holds: r.holds, Notices: r.notices, Verbs: r.verbs, Deployments: r.deployments, Comments: r.comments, Log: r.log})
+	host, err := NewHost(HostDeps{DB: r.db, Prompts: r.prompts, Holds: r.holds, Notices: r.notices, Verbs: r.verbs, Deployments: r.deployments, Comments: r.comments, Hotspot: r.hotspot, Log: r.log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,6 +183,21 @@ func notice(ws string) *watcherv1.SubmitNoticeRequest {
 func TestNewHostRefusesAMissingCollaborator(t *testing.T) {
 	if _, err := NewHost(HostDeps{}); err == nil {
 		t.Fatal("NewHost accepted no collaborators")
+	}
+}
+
+func TestNewHostRefusesNoHotspotPace(t *testing.T) {
+	// Arrange: every other collaborator is the rig's.
+	r := newHostRig(t)
+	deps := r.host.deps
+	deps.Hotspot = nil
+
+	// Act
+	_, err := NewHost(deps)
+
+	// Assert
+	if err == nil {
+		t.Fatal("NewHost accepted no hotspot pace")
 	}
 }
 
