@@ -18,10 +18,11 @@ import {
   type CreateProjectError,
   type CreateProjectRequest,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_create_project_pb";
-import { createControl, type Control } from "../control.js";
+import type { Control } from "../control.js";
 import { createLogger } from "../log.js";
 import { requireCase, unreachableArm } from "../rpc/strict.js";
 import type { SidebarContext } from "./context.js";
+import { drawAddControl } from "./add-control.js";
 import { openNamePopup } from "./name-popup.js";
 import { fireVerb } from "./verbs.js";
 
@@ -104,15 +105,11 @@ function isProjectKind(value: string | undefined): value is ProjectKind {
  * click is the control's own, so it never folds the section.
  */
 export function drawNewProjectControl(sc: SidebarContext): Control {
-  const button = createControl();
-  button.className = "sb-add";
-  button.setAttribute("data-new-project", "");
-  button.textContent = "+";
-  button.title = "new project";
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    openNamePopup(sc, button, {
+  const button: Control = drawAddControl({
+    attribute: ["data-new-project", ""],
+    title: "new project",
+    ownsClick: true,
+    onClick: () => openNamePopup(sc, button, {
       subject: "project",
       placeholder: "new project name",
       value: "",
@@ -122,7 +119,7 @@ export function drawNewProjectControl(sc: SidebarContext): Control {
         if (!isProjectKind(choice)) throw new Error(`invariant: the project popup sent the choice ${String(choice)}`);
         return sendCreateProject(sc, control, name, choice);
       },
-    });
+    }),
   });
   return button;
 }

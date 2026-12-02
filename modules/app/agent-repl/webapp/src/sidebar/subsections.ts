@@ -69,6 +69,7 @@ import { requireMessage } from "../rpc/strict.js";
 import { requireCase, unreachableArm } from "../rpc/strict.js";
 import { sendArrangement, type ArrangeChange } from "./arrange.js";
 import { openNamePopup } from "./name-popup.js";
+import { drawAddControl } from "./add-control.js";
 import { subsectionFoldKey, type SidebarContext } from "./context.js";
 import { drawRosterSectionFold, foldOnClick, sectionFold, trackDaemonFold } from "./section-fold.js";
 import { pressToDrag, type DragSpec, type Zone } from "../drag.js";
@@ -247,21 +248,18 @@ export const SUBSECTION_LABEL_CLASS = "sb-subsection-label";
  * subsection at the bottom of the repository's section.
  */
 export function drawCreateSubsectionControl(repository: RepositoryRef, sc: SidebarContext): Control {
-  const button = createControl();
-  button.className = "sb-add";
-  button.setAttribute("data-subsection-create", repository.id);
-  button.textContent = "+";
-  button.title = `new subsection in ${repository.dir}`;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    openNamePopup(sc, button, {
-      subject: "subsection",
-      placeholder: "new subsection name",
-      value: "",
-      submitLabel: "Add",
-      send: (name, control) => sendArrangement(sc, control, { case: "createSubsection", value: { repository, name } }),
-    });
+  const button: Control = drawAddControl({
+    attribute: ["data-subsection-create", repository.id],
+    title: `new subsection in ${repository.dir}`,
+    ownsClick: true,
+    onClick: () =>
+      openNamePopup(sc, button, {
+        subject: "subsection",
+        placeholder: "new subsection name",
+        value: "",
+        submitLabel: "Add",
+        send: (name, control) => sendArrangement(sc, control, { case: "createSubsection", value: { repository, name } }),
+      }),
   });
   return button;
 }
