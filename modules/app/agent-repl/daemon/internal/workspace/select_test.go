@@ -900,7 +900,7 @@ func TestRecordBackloggedWritesRepublishesAndRaisesTheEdge(t *testing.T) {
 			f.db.workspaces["w1"] = prior
 
 			// Act
-			err := f.verbs.(*verbs).recordBacklogged(context.Background(), f.log.Global(), "w1", tt.backlogged)
+			_, err := f.verbs.(*verbs).recordBacklogged(context.Background(), f.log.Global(), "w1", tt.backlogged)
 
 			// Assert
 			if err != nil {
@@ -926,7 +926,7 @@ func TestRecordBackloggedSurfacesAFailedWriteAtError(t *testing.T) {
 	f.db.setBackloggedErr = errors.New("disk I/O error")
 
 	// Act
-	err := f.verbs.(*verbs).recordBacklogged(context.Background(), f.log.Global(), "w1", false)
+	_, err := f.verbs.(*verbs).recordBacklogged(context.Background(), f.log.Global(), "w1", false)
 
 	// Assert
 	if err == nil {
@@ -1779,5 +1779,94 @@ func TestABacklogOfAnIdleWorkspaceInterruptsNothing(t *testing.T) {
 	// Assert
 	if len(f.shim.killedTurns) != 0 {
 		t.Fatalf("killed turns = %+v, want none for an idle workspace", f.shim.killedTurns)
+	}
+}
+
+// childOf registers workspace ID as an open child of PARENT.
+func (f *fixture) childOf(t *testing.T, id, parent ids.WorkspaceID) {
+	t.Helper()
+	f.workspace(id, t.TempDir())
+	ws := f.db.workspaces[id]
+	ws.Parent = &parent
+	f.db.workspaces[id] = ws
+}
+
+func TestHidingAWorkspaceHidesItsOpenChildrenWithIt(t *testing.T) {
+	tests := []struct {
+		name           string
+		explicitChild  bool
+		wantChildHides bool
+		wantMergeTold  []ids.WorkspaceID
+	}{
+		{"an open child is hidden with its parent", false, true, []ids.WorkspaceID{"w1", "c1"}},
+		{"a child already backlogged is left as it was", true, true, []ids.WorkspaceID{"w1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.childOf(t, "c1", "w1")
+			if tt.explicitChild {
+				child := f.db.workspaces["c1"]
+				child.Backlogged = true
+				f.db.workspaces["c1"] = child
+			}
+
+			// Act
+			err := f.verbs.SetBacklogged(context.Background(), "w1", true)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("SetBacklogged: %v", err)
+			}
+			if !f.db.workspaces["w1"].Backlogged || !f.db.workspaces["c1"].Backlogged {
+				t.Fatalf("backlogged w1=%v c1=%v, want both", f.db.workspaces["w1"].Backlogged, f.db.workspaces["c1"].Backlogged)
+			}
+			if !slices.Equal(f.merge.backlogged, tt.wantMergeTold) {
+				t.Fatalf("the merge queue was told of hides %v, want %v", f.merge.backlogged, tt.wantMergeTold)
+			}
+		})
+	}
+}
+
+func TestShowingAWorkspaceShowsOnlyTheChildrenItsHideTook(t *testing.T) {
+	tests := []struct {
+		name           string
+		explicitChild  bool
+		wantChildShown bool
+	}{
+		{"a child hidden with its parent comes back", false, true},
+		{"a child the user backlogged itself stays backlogged", true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.childOf(t, "c1", "w1")
+			if tt.explicitChild {
+				child := f.db.workspaces["c1"]
+				child.Backlogged = true
+				f.db.workspaces["c1"] = child
+			}
+			if err := f.verbs.SetBacklogged(context.Background(), "w1", true); err != nil {
+				t.Fatalf("hide: %v", err)
+			}
+
+			// Act
+			err := f.verbs.SetBacklogged(context.Background(), "w1", false)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("show: %v", err)
+			}
+			if f.db.workspaces["w1"].Backlogged {
+				t.Fatal("the parent is still backlogged after its show")
+			}
+			if shown := !f.db.workspaces["c1"].Backlogged; shown != tt.wantChildShown {
+				t.Fatalf("child shown = %v, want %v", shown, tt.wantChildShown)
+			}
+		})
 	}
 }

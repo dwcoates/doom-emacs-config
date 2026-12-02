@@ -287,34 +287,80 @@ func (v *verbs) SetBacklogged(ctx context.Context, ws ids.WorkspaceID, backlogge
 			return err
 		}
 	}
-	if err := v.recordBacklogged(ctx, log, ws, backlogged); err != nil {
+	members, err := v.recordBacklogged(ctx, log, ws, backlogged)
+	if err != nil {
 		return err
 	}
 	if !backlogged {
 		return nil
 	}
+	// HIDING A WORKSPACE HIDES ITS OPEN FAMILY WITH IT (owner ruling,
+	// 2026-12-01): each member the hide took along is left as the workspace
+	// itself is, its running turn interrupted and its cold gate passed.
+	for _, member := range members {
+		if _, err := v.interruptBeforeLeaving(ctx, log, member, opSetBacklogged, "backlog"); err != nil {
+			return err
+		}
+	}
 	// HIDING PASSES A STANDING COLD GATE WITHOUT AN ANSWER (owner ruling,
 	// 2026-11-11): a merge kept at its place at the gate leaves its queue.
-	v.deps.Merge.OnBacklogged(ws)
-	return v.landAfterHiding(ctx, log, ws)
+	for _, hidden := range append([]ids.WorkspaceID{ws}, members...) {
+		v.deps.Merge.OnBacklogged(hidden)
+	}
+	for _, hidden := range append([]ids.WorkspaceID{ws}, members...) {
+		if err := v.landAfterHiding(ctx, log, hidden); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // recordBacklogged is THE ONE WRITE of a workspace's backlogged flag: the row, the
 // roster push, and the cache keeper's visibility edge. SetBacklogged and an
 // answered cold gate (AnswerColdGate) both reach it.
-func (v *verbs) recordBacklogged(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, backlogged bool) error {
-	if err := v.deps.DB.SetBacklogged(ctx, ws, backlogged, v.now()); err != nil {
-		// A FAMILY IS BACKLOGGED CHILD FIRST AND SHOWN PARENT FIRST
-		// (wsm/family.go): the refusal is the answer.
+//
+// A HIDE TAKES THE WORKSPACE'S OPEN FAMILY WITH IT, and a show brings back
+// the members that hide took (wsm HideFamily, ShowFamily; owner ruling,
+// 2026-12-01). It answers the members moved besides WS, in the order moved.
+func (v *verbs) recordBacklogged(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, backlogged bool) ([]ids.WorkspaceID, error) {
+	var (
+		members []ids.WorkspaceID
+		err     error
+	)
+	if backlogged {
+		members, err = v.deps.DB.HideFamily(ctx, ws, v.now())
+	} else {
+		members, err = v.deps.DB.ShowFamily(ctx, ws)
+	}
+	if err != nil {
+		// A CHILD IS ONLY SHOWN UNDER AN OPEN PARENT (wsm/family.go): the
+		// refusal is the answer.
 		if refusedByFamily(log, opSetBacklogged, err) {
-			return err
+			return nil, err
 		}
 		log.Error(opSetBacklogged, "could not record whether the workspace is backlogged", dlog.Context{"backlogged": backlogged, "cause": err.Error()})
-		return fmt.Errorf("set backlogged on %q: %w", ws, err)
+		return nil, fmt.Errorf("set backlogged on %q: %w", ws, err)
 	}
-	log.Info(opSetBacklogged, "recorded whether the workspace is backlogged", dlog.Context{"backlogged": backlogged})
-	v.backloggedRecorded(ctx, log, ws, opSetBacklogged)
-	return nil
+	log.Info(opSetBacklogged, "recorded whether the workspace is backlogged", dlog.Context{"backlogged": backlogged, "family": familyIDs(members)})
+	v.familyMoved(ctx, log, ws, members)
+	return members, nil
+}
+
+// familyMoved is backloggedRecorded for ROOT and every member moved with it.
+func (v *verbs) familyMoved(ctx context.Context, log dlog.Logger, root wsm.WorkspaceID, members []wsm.WorkspaceID) {
+	v.backloggedRecorded(ctx, log, root, opSetBacklogged)
+	for _, member := range members {
+		v.deps.CacheLapses.VisibilityChanged(member)
+	}
+}
+
+// familyIDs names a family's members for a record.
+func familyIDs(members []wsm.WorkspaceID) []string {
+	out := make([]string, len(members))
+	for i, id := range members {
+		out[i] = string(id)
+	}
+	return out
 }
 
 // backloggedRecorded is what follows every recorded move into or out of the

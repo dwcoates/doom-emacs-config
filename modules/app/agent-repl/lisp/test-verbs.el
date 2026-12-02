@@ -6061,3 +6061,59 @@ Return a plist of the `:text' read, the `:allowed' value of
   "A creation prompt of words alone is one text block, as before images."
   (should (equal (agent-repl-verbs--said "fix it")
                  '(:content (:blocks ((:arm :text :value (:text "fix it"))))))))
+
+;;;; ---- A close or kill of a workspace with open children offers to take them too ----
+
+(defconst agent-repl-test-verbs--family-fields
+  '(:parent (:id "p" :dir "/w/parent")
+    :children ((:id "a" :dir "/w/a") (:id "b" :dir "/w/b"))
+    :landing-into ((:id "l" :dir "/w/l")))
+  "A `WorkspaceHasOpenChildren' refusal's fields: two children and one lander.")
+
+(defun agent-repl-test-verbs--offer (answer cascade)
+  "Offer the family cascade with the user answering ANSWER; return (VERBED RESENT PROMPTS)."
+  (let (verbed (resent 0) (prompts 0))
+    (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) (cl-incf prompts) answer))
+              ((symbol-function 'agent-repl--emit-info) #'ignore)
+              ((symbol-function 'message) #'ignore))
+      (agent-repl-verbs--offer-family-cascade
+       "ws-one" "close" agent-repl-test-verbs--family-fields cascade
+       (lambda (dir cascade done)
+         (push (list dir cascade) verbed)
+         (funcall done))
+       (lambda () (cl-incf resent))))
+    (list (nreverse verbed) resent prompts)))
+
+(ert-deftest agent-repl-verbs-family-cascade-yes-takes-the-last-listed-first-then-resends ()
+  "On y every member goes through the verb, the last listed first, then the parent is asked again."
+  (should (equal (agent-repl-test-verbs--offer t nil)
+                 '((("/w/l" t) ("/w/b" t) ("/w/a" t)) 1 1))))
+
+(ert-deftest agent-repl-verbs-family-cascade-no-sends-nothing ()
+  "On n no member is touched and the parent is not asked again."
+  (should (equal (agent-repl-test-verbs--offer nil nil) '(nil 0 1))))
+
+(ert-deftest agent-repl-verbs-family-cascade-in-advance-asks-nothing ()
+  "A cascade already agreed to is not asked about again."
+  (should (equal (agent-repl-test-verbs--offer nil t)
+                 '((("/w/l" t) ("/w/b" t) ("/w/a" t)) 1 0))))
+
+(ert-deftest agent-repl-verbs-close-with-open-children-declined-leaves-the-tab ()
+  "A close refused for open children, with n answered, tears nothing down and says so."
+  (agent-repl-test-verbs--with
+      `((:close . (:response (:arm :error :value (:cause (:arm :has-open-children
+                                                          :value ,agent-repl-test-verbs--family-fields))))))
+    (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
+      (agent-repl-verb-close "ws-one")
+      (should-not agent-repl-test-verbs--torn-down)
+      (should (agent-repl-test-verbs--messaged-p "close of parent cancelled")))))
+
+(ert-deftest agent-repl-verbs-kill-with-open-children-declined-leaves-the-tab ()
+  "A kill refused for open children, with n answered, tears nothing down and says so."
+  (agent-repl-test-verbs--with
+      `((:kill . (:response (:arm :error :value (:cause (:arm :has-open-children
+                                                         :value ,agent-repl-test-verbs--family-fields))))))
+    (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
+      (agent-repl-verb-kill "ws-one")
+      (should-not agent-repl-test-verbs--torn-down)
+      (should (agent-repl-test-verbs--messaged-p "kill of parent cancelled")))))

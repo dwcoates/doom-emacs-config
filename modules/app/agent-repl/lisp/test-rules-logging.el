@@ -409,6 +409,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("verbs.el" agent-repl-verbs--send
      "agent-repl: %s failed -- the daemon did not answer"
      "reports failure of the user's workspace command")
+    ("verbs.el" agent-repl-verbs--offer-family-cascade
+     "agent-repl: %s of %s cancelled; its children stay open"
+     "confirms the user declined to take a workspace's open children with their close or kill")
     ("verbs.el" agent-repl-verb-close "close blocked -- %s"
      "reports why the user's close command was refused")
     ("verbs.el" agent-repl-verbs--send-teardown

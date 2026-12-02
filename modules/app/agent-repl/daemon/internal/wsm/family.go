@@ -21,7 +21,7 @@ import (
 // under a closed parent:
 //
 //   - A WORKSPACE WITH OPEN CHILDREN STAYS OPEN (refuseOpenChildren): it is
-//     not backlogged (SetBacklogged), closed by the user or an agent (MarkClosed), or
+//     not closed by the user or an agent (MarkClosed), or
 //     queued for a merge whose landing closes it (requestMerge). An open
 //     workspace whose merge LANDS INTO it (Workspace.LandsInto) holds it open
 //     the same way, child or not: its branch is where that work goes.
@@ -34,7 +34,10 @@ import (
 // backlog clears its parent for good (backlogRow, owner ruling 2026-12-01),
 // so a hidden former child never holds its former parent open. A row hidden
 // behind the rules' back that still names a parent counts as open, as any
-// open descendant does.
+// open descendant does. A HIDE OF A PARENT HIDES ITS OPEN FAMILY WITH IT
+// (HideFamily), and its show brings back the members that hide took
+// (ShowFamily); only the store's own SetBacklogged still refuses a parent
+// with open children.
 //
 // The daemon's own closes (CloseByMerge, CloseByDaemon) are not refused: they
 // record what already happened (a branch landed, a directory vanished). A
