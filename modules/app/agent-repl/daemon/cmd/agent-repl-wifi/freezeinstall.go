@@ -63,13 +63,7 @@ func runFreezeSurvey(ctx context.Context, goos string, getenv func(string) strin
 }
 
 func execTool(ctx context.Context, argv []string) (string, error) {
-	cmd := childproc.CommandContext(ctx, "/", argv[0], argv[1:]...)
-	capture, err := childproc.CaptureOutput(cmd)
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", strings.Join(argv, " "), err)
-	}
-	runErr := cmd.Run()
-	stdout, stderr, err := capture.Finish()
+	stdout, stderr, runErr, err := childproc.Run(childproc.CommandContext(ctx, "/", argv[0], argv[1:]...), nil)
 	if err != nil {
 		return "", fmt.Errorf("%s: read its output: %w", strings.Join(argv, " "), err)
 	}
