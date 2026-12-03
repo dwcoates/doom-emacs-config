@@ -112,7 +112,7 @@ func (j *vendorJudge) Imperative(ctx context.Context, text string) (ImperativeVe
 	if err != nil {
 		return ImperativeVerdict{}, fmt.Errorf("run the imperative classifier: %w", err)
 	}
-	switch strings.TrimSpace(out) {
+	switch answerToken(out) {
 	case TokenImperative:
 		return ImperativeVerdict{Imperative: true, Reason: imperativeReason}, nil
 	case TokenOther:

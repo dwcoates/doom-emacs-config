@@ -75,6 +75,7 @@ func TestVendorImperativeReadsTheModelsAnswer(t *testing.T) {
 	}{
 		{name: "the imperative token", out: " " + TokenImperative + "\n", want: true},
 		{name: "the other token", out: TokenOther, want: false},
+		{name: "reasoning before the token", out: "Asks for work only.\n\n" + TokenImperative, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -102,6 +103,7 @@ func TestVendorImperativeFailsLoudly(t *testing.T) {
 		wantErr string
 	}{
 		{name: "an answer that is neither token", out: "maybe", wantErr: "neither"},
+		{name: "a token followed by prose", out: TokenImperative + "\nit asks for work", wantErr: "neither"},
 		{name: "a run that fails", runErr: errors.New("exec died"), wantErr: "exec died"},
 	}
 	for _, tt := range tests {
