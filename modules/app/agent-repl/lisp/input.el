@@ -2046,8 +2046,9 @@ integration scenarios read an empty composer after a refusal.)"
         (agent-repl--history-reset)
         (erase-buffer)))
     (agent-repl--history-save ws)
-    (agent-repl--log ws "elisp.input.optimistic-clear ws={ws} raw-len={raw_len} buffer={buffer}"
-                     :ws ws :raw_len (length raw) :buffer (and buf t))
+    (agent-repl--info ws "elisp.input.optimistic-clear ws={ws} raw-len={raw_len} buffer={buffer} composer-held-text={held}"
+                      :ws ws :raw_len (length raw) :buffer (and buf t)
+                      :held (and snapshot (not (string-empty-p (plist-get snapshot :text)))))
     snapshot))
 
 (defun agent-repl--input-restore (ws snapshot)
@@ -2639,8 +2640,13 @@ Returns the submission's idempotency key, or nil when nothing was sent."
     (unless ws
       (agent-repl--fatal '(:agent-repl-central "the record reports that no workspace exists") "elisp.input.no-workspace origin={origin} prompt-supplied={prompt_supplied}"
                          :origin (prin1-to-string origin) :prompt_supplied (not (null prompt))))
-    (agent-repl--info ws "elisp.input.send ws={ws} origin={origin} force-metaprompt={force_metaprompt} from-buffer={from_buffer} delivery={delivery}"
-                      :ws ws :origin (prin1-to-string origin) :force_metaprompt force-metaprompt :from_buffer (null prompt) :delivery (prin1-to-string delivery))
+    (agent-repl--info ws "elisp.input.send ws={ws} origin={origin} force-metaprompt={force_metaprompt} from-buffer={from_buffer} delivery={delivery} this-command={this_command} last-input-event={last_input_event} kbd-macro={kbd_macro} evil-recording-repeat={evil_recording_repeat} evil-repeat-info-len={evil_repeat_info_len}"
+                      :ws ws :origin (prin1-to-string origin) :force_metaprompt force-metaprompt :from_buffer (null prompt) :delivery (prin1-to-string delivery)
+                      :this_command (prin1-to-string this-command)
+                      :last_input_event (key-description (vector last-input-event))
+                      :kbd_macro (and executing-kbd-macro t)
+                      :evil_recording_repeat (prin1-to-string (bound-and-true-p evil-recording-repeat))
+                      :evil_repeat_info_len (length (bound-and-true-p evil-repeat-info)))
     (agent-repl--input-check-gate ws)
     (let* ((parts (if prompt (list prompt) (agent-repl--read-input-parts ws)))
            (raw (agent-repl--input-parts-text parts))
@@ -3158,6 +3164,33 @@ On a response tree entry line that opens or advances the entry
 ;; A load (and a reload) finds the composers already made, each drawn by the
 ;; code it was made under, so each is drawn as this load's code draws it.
 (agent-repl--input-draw-border-all)
+
+;; A COMPOSER SEND IS NEVER REPEATABLE.  Evil records a whole insert session,
+;; the `RET' that sends included, as one change, so `.' would clear the
+;; composer, retype the prompt and send it again (the 2026-12-03 incident
+;; that sent one prompt eleven times).  Every command in this list aborts the
+;; repeat recording, so no repeat holds a send.  A new command that reaches
+;; `agent-repl--send' joins the list, and a test fails until it does.
+(defconst agent-repl--input-send-commands
+  '(agent-repl--send
+    agent-repl-send
+    agent-repl-send-and-hide
+    agent-repl-send-with-metaprompt
+    agent-repl-send-with-postfix
+    agent-repl-send-with-prefix
+    agent-repl-send-now
+    agent-repl-send-update-response
+    agent-repl-input-control-return
+    agent-repl-input-selection-return
+    agent-repl-input-company-return)
+  "The interactive commands that submit a composer prompt.")
+
+(defun agent-repl--input-declare-send-commands-abort-repeat ()
+  "Make every command of `agent-repl--input-send-commands' abort evil repeat."
+  (mapc #'evil-declare-abort-repeat agent-repl--input-send-commands))
+
+(with-eval-after-load 'evil
+  (agent-repl--input-declare-send-commands-abort-repeat))
 
 (provide 'input)
 

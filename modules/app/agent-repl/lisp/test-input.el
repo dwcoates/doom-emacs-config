@@ -6360,3 +6360,99 @@ the held-prompt ingress, and the person is told it was not sent."
                agent-repl-test-input--error "elisp.input.update-response-transport-failure")))
     (should-not agent-repl-test-input--queued)
     (should (seq-some (lambda (m) (string-match-p "not held" m)) agent-repl-test-input--messages))))
+
+;;;; ---- A composer send is never repeatable by evil's `.' ----------------
+
+(defun agent-repl-test-input--source-defuns ()
+  "Return every top-level `defun' form of input.el."
+  (let ((file (replace-regexp-in-string "\\.elc\\'" ".el" (find-lisp-object-file-name (quote agent-repl--send) (quote defun)))))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (let (forms form)
+        (condition-case nil
+            (while (setq form (read (current-buffer)))
+              (when (eq (car-safe form) 'defun) (push form forms)))
+          (end-of-file nil))
+        (nreverse forms)))))
+
+(defun agent-repl-test-input--mentions-p (form symbols)
+  "Return non-nil when FORM mentions any symbol of SYMBOLS."
+  (cond ((symbolp form) (memq form symbols))
+        ((consp form) (or (agent-repl-test-input--mentions-p (car form) symbols)
+                          (agent-repl-test-input--mentions-p (cdr form) symbols)))))
+
+(defun agent-repl-test-input--send-reaching-commands ()
+  "Return the interactive defuns of input.el that reach `agent-repl--send'."
+  (let ((reaching '(agent-repl--send))
+        (defuns (agent-repl-test-input--source-defuns))
+        (grew t))
+    (while grew
+      (setq grew nil)
+      (dolist (form defuns)
+        (unless (memq (cadr form) reaching)
+          (when (agent-repl-test-input--mentions-p (nthcdr 3 form) reaching)
+            (push (cadr form) reaching)
+            (setq grew t)))))
+    (seq-filter
+     (lambda (name)
+       (let ((form (seq-find (lambda (f) (eq (cadr f) name)) defuns)))
+         (and form (assq 'interactive (nthcdr 3 form)))))
+     reaching)))
+
+(ert-deftest agent-repl-test-input-every-send-reaching-command-is-declared ()
+  "Every interactive command reaching `agent-repl--send' is in the abort-repeat list."
+  (let ((reaching (agent-repl-test-input--send-reaching-commands)))
+    (should reaching)
+    (dolist (cmd reaching)
+      (should (memq cmd agent-repl--input-send-commands)))))
+
+(ert-deftest agent-repl-test-input-declare-aborts-repeat-for-every-send-command ()
+  "The declaring helper hands each listed command to evil's abort declaration."
+  (let (declared)
+    (cl-letf (((symbol-function 'evil-declare-abort-repeat)
+               (lambda (cmd) (push cmd declared))))
+      (agent-repl--input-declare-send-commands-abort-repeat))
+    (should (equal (sort (copy-sequence declared) #'string<)
+                   (sort (copy-sequence agent-repl--input-send-commands) #'string<)))))
+
+(ert-deftest agent-repl-test-input-send-records-what-started-it ()
+  "The send record names the command, key, keyboard macro and evil repeat state."
+  (agent-repl-test-input--with
+    (agent-repl-test-input--type "hello")
+    (agent-repl-test-input--capturing-rungs
+      (let ((this-command 'agent-repl-send)
+            (last-input-event ?\r)
+            (executing-kbd-macro nil))
+        (agent-repl--send :user-sent))
+      (let ((record (seq-find (lambda (m) (string-prefix-p "elisp.input.send ws=" m))
+                              agent-repl-test-input--info)))
+        (should record)
+        (should (string-match-p "this-command=agent-repl-send" record))
+        (should (string-match-p "last-input-event=RET" record))
+        (should (string-match-p "kbd-macro=nil" record))
+        (should (string-match-p "evil-recording-repeat=" record))
+        (should (string-match-p "evil-repeat-info-len=" record))))))
+
+(ert-deftest agent-repl-test-input-send-record-flags-a-keyboard-macro ()
+  "A send run by a keyboard macro says so."
+  (agent-repl-test-input--with
+    (agent-repl-test-input--type "hello")
+    (agent-repl-test-input--capturing-rungs
+      (let ((executing-kbd-macro [?x]))
+        (agent-repl--send :user-sent))
+      (should (seq-some (lambda (m) (string-match-p "kbd-macro=t" m))
+                        agent-repl-test-input--info)))))
+
+(ert-deftest agent-repl-test-input-optimistic-clear-is-recorded-at-info-with-held-text ()
+  "The clear record sits at info and says whether the composer held text."
+  (agent-repl-test-input--with
+    (agent-repl-test-input--type "hello")
+    (agent-repl-test-input--capturing-rungs
+      (agent-repl--input-optimistic-clear "ws-one" "hello")
+      (should (agent-repl-test-input--rung-has-p
+               agent-repl-test-input--info "elisp.input.optimistic-clear ws="))
+      (should (seq-some (lambda (m) (string-match-p "composer-held-text=t" m))
+                        agent-repl-test-input--info))
+      (should-not (agent-repl-test-input--rung-has-p
+                   agent-repl-test-input--debug "elisp.input.optimistic-clear")))))
