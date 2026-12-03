@@ -68,6 +68,7 @@ import "agentrepl/v1/endpoint_finish_workspace.proto";
 import "agentrepl/v1/endpoint_fold_held_prompt.proto";
 import "agentrepl/v1/endpoint_fold_merge_bubble.proto";
 import "agentrepl/v1/endpoint_fold_repository.proto";
+import "agentrepl/v1/endpoint_forget_repository.proto";
 import "agentrepl/v1/endpoint_forget_workspace.proto";
 import "agentrepl/v1/endpoint_get_feed_page.proto";
 import "agentrepl/v1/endpoint_get_memory_overview.proto";
@@ -365,6 +366,11 @@ service AgentRepl {
   // it and idempotent by the resolved dir. See
   // endpoint_register_repository.proto.
   rpc RegisterRepository(RegisterRepositoryRequest) returns (RegisterRepositoryResponse);
+  // The undo for RegisterRepository: every session of the repository's
+  // workspaces stood down, then the repository and every workspace record
+  // under it deleted; no file is touched. See
+  // endpoint_forget_repository.proto.
+  rpc ForgetRepository(ForgetRepositoryRequest) returns (ForgetRepositoryResponse);
 
   // A NEW project made from nothing: its directory, `git init` with an empty
   // first commit, and its repository registered with its main worktree open.
