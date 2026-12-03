@@ -32,6 +32,20 @@ func (s *store) RetireRepository(ctx context.Context, id RepoID) (RetireReport, 
 	}, mergeWorkChecks...))
 }
 
+// ForgetRepository deletes a repository's record and every workspace record
+// registered under it, in ONE transaction, exactly as RetireRepository does,
+// but for a repository the USER asked to forget (the ForgetRepository verb):
+// its workspaces may be open and may hold undelivered prompts, because
+// forgetting the repository is the user discarding them.
+//
+// IT STILL REFUSES MERGE WORK (ErrRepositoryInUse): a lease or a merge-queue
+// entry is a merge some driver is running or will run against these rows,
+// and deleting them under it would leave that driver stepping a workspace
+// that is gone. The caller evicts the merge first.
+func (s *store) ForgetRepository(ctx context.Context, id RepoID) (RetireReport, error) {
+	return s.deleteRepository(ctx, "daemon.wsm.forget_repository", id, mergeWorkChecks)
+}
+
 // inUseCheck is one refusal of a repository deletion: QUERY counts the rows
 // that keep the repository, asked with the repository's id, and its dir as
 // well when withDir is set.
@@ -41,7 +55,7 @@ type inUseCheck struct {
 	withDir bool
 }
 
-// mergeWorkChecks are the refusals of merge work: a merge running
+// mergeWorkChecks are the refusals both deletions share: a merge running
 // (a lease) or waiting (a queue entry) against the repository.
 var mergeWorkChecks = []inUseCheck{
 	{"leases", `SELECT count(*) FROM leases JOIN workspaces ON workspaces.id = leases.workspace_id WHERE workspaces.repo_id = ?`, false},
@@ -49,7 +63,7 @@ var mergeWorkChecks = []inUseCheck{
 	   OR repo_key = ?`, true},
 }
 
-// deleteRepository is the body of a repository deletion: it refuses
+// deleteRepository is the ONE body of both repository deletions: it refuses
 // with ErrRepositoryInUse on the first of CHECKS that counts a row, writing
 // nothing, and otherwise deletes the repository and every workspace under it
 // -- their creation jobs by hand, every dependent row by the schema's
