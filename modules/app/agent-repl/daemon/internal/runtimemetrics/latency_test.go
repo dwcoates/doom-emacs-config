@@ -386,14 +386,42 @@ func (d forgettingDB) Forget(context.Context, wsm.WorkspaceID) (wsm.ForgetReport
 	return wsm.ForgetReport{}, d.err
 }
 
+func (d forgettingDB) RetireRepository(context.Context, wsm.RepoID) (wsm.RetireReport, error) {
+	return d.repository()
+}
+
+func (d forgettingDB) ForgetRepository(context.Context, wsm.RepoID) (wsm.RetireReport, error) {
+	return d.repository()
+}
+
+// repository answers a repository deletion that removed ws1, or err.
+func (d forgettingDB) repository() (wsm.RetireReport, error) {
+	if d.err != nil {
+		return wsm.RetireReport{}, d.err
+	}
+	return wsm.RetireReport{Workspaces: []wsm.WorkspaceID{"ws1"}}, nil
+}
+
 func TestObserveForgets(t *testing.T) {
-	tests := []struct {
+	forgets := []struct {
+		name   string
+		forget func(wsm.DB) error
+	}{
+		{name: "workspace", forget: func(db wsm.DB) error { _, err := db.Forget(context.Background(), "ws1"); return err }},
+		{name: "retired repository", forget: func(db wsm.DB) error { _, err := db.RetireRepository(context.Background(), "repo1"); return err }},
+		{name: "forgotten repository", forget: func(db wsm.DB) error { _, err := db.ForgetRepository(context.Background(), "repo1"); return err }},
+	}
+	type observeCase struct {
 		name      string
 		forgetErr error
 		wantGone  bool
-	}{
-		{name: "a forgotten workspace's series are deleted", wantGone: true},
-		{name: "a failed forget keeps them", forgetErr: errors.New("database is locked")},
+		forget    func(wsm.DB) error
+	}
+	var tests []observeCase
+	for _, f := range forgets {
+		tests = append(tests,
+			observeCase{name: f.name + ": a forgotten workspace's series are deleted", wantGone: true, forget: f.forget},
+			observeCase{name: f.name + ": a failed forget keeps them", forgetErr: errors.New("database is locked"), forget: f.forget})
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -405,7 +433,7 @@ func TestObserveForgets(t *testing.T) {
 			db := s.ObserveForgets(forgettingDB{err: tt.forgetErr})
 
 			// Act
-			_, err := db.Forget(context.Background(), "ws1")
+			err := tt.forget(db)
 
 			// Assert
 			if !errors.Is(err, tt.forgetErr) {

@@ -689,7 +689,14 @@ type fakeVerbs struct {
 	// registeredPaths records every RegisterRepository path the verb received;
 	// registerRepositoryAnswer is what it answers, or registerRepositoryErr
 	// when set.
-	registeredPaths          []string
+	registeredPaths []string
+	// forgetRepositoryCalls records every repository forget the verbs
+	// received ("containing PATH" or "under DIR"); forgetRepositoryAnswer is
+	// what they answer (its first entry for a `containing' forget), or
+	// forgetRepositoryErr instead.
+	forgetRepositoryCalls    []string
+	forgetRepositoryAnswer   []workspace.ForgottenRepository
+	forgetRepositoryErr      error
 	registerRepositoryAnswer workspace.RegisteredRepository
 	registerRepositoryErr    error
 	// createdProjects records every CreateProject call, spelled
@@ -1196,6 +1203,22 @@ func (f *fakeVerbs) RegisterRepository(_ context.Context, path string) (workspac
 		return workspace.RegisteredRepository{}, f.registerRepositoryErr
 	}
 	return f.registerRepositoryAnswer, nil
+}
+
+func (f *fakeVerbs) ForgetRepository(_ context.Context, path string) (workspace.ForgottenRepository, error) {
+	f.forgetRepositoryCalls = append(f.forgetRepositoryCalls, "containing "+path)
+	if f.forgetRepositoryErr != nil {
+		return workspace.ForgottenRepository{}, f.forgetRepositoryErr
+	}
+	return f.forgetRepositoryAnswer[0], nil
+}
+
+func (f *fakeVerbs) ForgetRepositoriesUnder(_ context.Context, dir string) ([]workspace.ForgottenRepository, error) {
+	f.forgetRepositoryCalls = append(f.forgetRepositoryCalls, "under "+dir)
+	if f.forgetRepositoryErr != nil {
+		return nil, f.forgetRepositoryErr
+	}
+	return f.forgetRepositoryAnswer, nil
 }
 
 func (f *fakeVerbs) UpdateTask(_ context.Context, _ ids.TaskID, change wsm.TaskChange) error {

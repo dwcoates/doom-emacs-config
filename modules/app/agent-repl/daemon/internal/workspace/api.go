@@ -365,6 +365,18 @@ type Verbs interface {
 	// which of them the registry already held, each an ANSWER rather than a
 	// refusal.
 	RegisterRepository(ctx context.Context, path string) (RegisteredRepository, error)
+	// ForgetRepository makes agent-repl stop knowing the repository PATH lies
+	// in, resolved as RegisterRepository resolves it: every live session of
+	// its workspaces is stood down, then the repository and every workspace
+	// record under it are deleted in one transaction. No file is touched. A
+	// repository the registry does not hold is unknown_repository; a merge
+	// running or waiting is merge_pending, refused before anything changes.
+	ForgetRepository(ctx context.Context, path string) (ForgottenRepository, error)
+	// ForgetRepositoriesUnder forgets, as ForgetRepository does, every
+	// registered repository whose main worktree is DIR or lies beneath it,
+	// judging every refusal before any session is stood down. A directory
+	// holding no registered repository answers an empty list.
+	ForgetRepositoriesUnder(ctx context.Context, dir string) ([]ForgottenRepository, error)
 	// CreateProject makes a NEW project from nothing: the directory NAME under
 	// the tree KIND names, `git init` with an empty first commit, and then the
 	// repository registered exactly as RegisterRepository registers one, its

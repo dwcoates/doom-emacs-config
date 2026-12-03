@@ -389,7 +389,7 @@ type ForgetReport struct {
 	RepositoryDir string
 }
 
-// RetireReport is what a RetireRepository removed.
+// RetireReport is what a RetireRepository or a ForgetRepository removed.
 type RetireReport struct {
 	// RepositoryDir is the retired repository's directory, carried so the
 	// caller can name the path that stopped being registered.

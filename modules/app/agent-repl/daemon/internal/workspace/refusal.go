@@ -134,6 +134,10 @@ const (
 	// matched nothing, and the same arm the server already refuses a
 	// registry miss with (CreateWorkspaceError.unknown_repository).
 	ArmUnknownRepository = "unknown_repository"
+	// ArmMergePending is a ForgetRepository whose repository has a merge
+	// running or waiting on its queue
+	// (agentrepl.v1.ForgetRepositoryError.merge_pending).
+	ArmMergePending = "merge_pending"
 	// ArmNoSlug is a creation that carries neither a name nor the prompt it
 	// needs. Since the naming call replaced word truncation it has exactly one
 	// site left: the PROMPTLESS ONE-SHOT, which is an argument-validation

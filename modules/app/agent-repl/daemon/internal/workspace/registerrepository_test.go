@@ -513,3 +513,67 @@ func TestRegisterRepositoryMintsTheRepositoryThroughItsMainWorktreesRegistration
 		t.Fatalf("answer = %+v, want the open main worktree under the minted repository", registered)
 	}
 }
+
+func TestResolveRepositoryDir(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(t *testing.T, f *fixture) (path, want string)
+		arm     string
+		failed  error
+	}{
+		{name: "a file inside the repository resolves to git's main worktree", arrange: func(t *testing.T, f *fixture) (string, string) {
+			main := worktreeDir(t)
+			f.git.mainWorktree = main
+			return repoFile(t, worktreeDir(t)), main
+		}},
+		{name: "a path that is not there is unreadable", arm: ArmUnreadablePath, arrange: func(t *testing.T, _ *fixture) (string, string) {
+			return filepath.Join(t.TempDir(), "absent.txt"), ""
+		}},
+		{name: "a path outside every repository is refused", arm: ArmNotInARepository, arrange: func(t *testing.T, f *fixture) (string, string) {
+			f.git.outsideEveryRepository = true
+			return repoFile(t, t.TempDir()), ""
+		}},
+		{name: "a probe git would not answer is surfaced", failed: errFake, arrange: func(t *testing.T, f *fixture) (string, string) {
+			f.git.repositoryOfErr = errFake
+			return repoFile(t, t.TempDir()), ""
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			path, want := tt.arrange(t, f)
+			v := f.verbs.(*verbs)
+
+			// Act
+			got, err := v.resolveRepositoryDir(context.Background(), f.log.logger, "RegisterRepository", opRegisterRepository, path)
+
+			// Assert
+			switch {
+			case tt.arm != "":
+				asRefusal(t, err, tt.arm)
+			case tt.failed != nil:
+				if !errors.Is(err, tt.failed) {
+					t.Fatalf("resolveRepositoryDir = %v, want %v wrapped", err, tt.failed)
+				}
+				requireRecord(t, f, "error", opRegisterRepository, "git could not be asked what repository the path is in")
+			default:
+				if err != nil || got != want {
+					t.Fatalf("resolveRepositoryDir = (%q, %v), want %q", got, err, want)
+				}
+			}
+		})
+	}
+}
+
+// requireRecord fails the test unless the fixture's log holds a record at
+// LEVEL under OP with MESSAGE.
+func requireRecord(t *testing.T, f *fixture, level, op, message string) {
+	t.Helper()
+	for _, r := range f.log.logger.Records() {
+		if r.Level == level && r.Operation == op && r.Message == message {
+			return
+		}
+	}
+	t.Fatalf("no %s record %q under %s in %+v", level, message, op, f.log.logger.Records())
+}

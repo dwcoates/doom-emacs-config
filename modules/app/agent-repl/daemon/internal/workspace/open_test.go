@@ -1642,3 +1642,60 @@ func watchDirGateDuringRestore(f *fixture, ws ids.WorkspaceID) (*bool, *sync.Mut
 	f.git.duringRestore = func() { held = !gate.TryLock() }
 	return &held, gate
 }
+
+func TestPendingMergeOf(t *testing.T) {
+	tests := []struct {
+		name        string
+		arrange     func(f *fixture)
+		wantState   string
+		wantPending bool
+	}{
+		{name: "no merge owes nothing", arrange: func(*fixture) {}},
+		{name: "a finished merge's facts owe nothing", arrange: func(f *fixture) {
+			f.merge.facts["w1"] = footer.MergeFacts{State: "merged"}
+		}},
+		{name: "a pending merge's facts are its state", wantState: "merging", wantPending: true, arrange: func(f *fixture) {
+			f.merge.facts["w1"] = footer.MergeFacts{State: "merging"}
+		}},
+		{name: "a row on its queue with no facts stands for the merge", wantState: wsm.MergeAdmitted.String() + " on its queue", wantPending: true, arrange: func(f *fixture) {
+			f.db.mergeQueues = map[wsm.RepoKey][]wsm.MergeQueueEntry{"/repo/.git": {{Workspace: "w1", State: wsm.MergeAdmitted}}}
+		}},
+		{name: "another workspace's row owes nothing", arrange: func(f *fixture) {
+			f.db.mergeQueues = map[wsm.RepoKey][]wsm.MergeQueueEntry{"/repo/.git": {{Workspace: "w2", State: wsm.MergeAdmitted}}}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			tt.arrange(f)
+
+			// Act
+			state, pending, err := f.verbs.(*verbs).pendingMergeOf(context.Background(), "w1")
+
+			// Assert
+			if err != nil {
+				t.Fatalf("pendingMergeOf: %v", err)
+			}
+			if state != tt.wantState || pending != tt.wantPending {
+				t.Fatalf("pendingMergeOf = (%q, %v), want (%q, %v)", state, pending, tt.wantState, tt.wantPending)
+			}
+		})
+	}
+}
+
+func TestPendingMergeOfSurfacesAnUnreadableQueue(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	f.db.mergeQueuesErr = errors.New("database locked")
+
+	// Act
+	_, pending, err := f.verbs.(*verbs).pendingMergeOf(context.Background(), "w1")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "database locked") || pending {
+		t.Fatalf("pendingMergeOf = (%v, %v), want the read's failure", pending, err)
+	}
+}

@@ -397,6 +397,14 @@ type fakeDB struct {
 	// fake's own map cannot do either on its own.
 	forgetReport wsm.ForgetReport
 	forgetErr    error
+	// forgottenRepositories is every repository ForgetRepository deleted, in
+	// order; forgetRepositoryErr makes it fail, deleting nothing.
+	// lateWorkspaces are workspace ids its report names beside the
+	// registered ones, standing in for a workspace registered under the
+	// repository after the verb listed it.
+	forgottenRepositories []ids.RepoID
+	forgetRepositoryErr   error
+	lateWorkspaces        []ids.WorkspaceID
 	// owedNukes is every nuke OweNuke recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
 	oweNukeErr error
@@ -1622,6 +1630,29 @@ func (d *fakeDB) Forget(_ context.Context, id ids.WorkspaceID) (wsm.ForgetReport
 	d.forgotten = append(d.forgotten, id)
 	delete(d.workspaces, id)
 	return d.forgetReport, nil
+}
+
+func (d *fakeDB) ForgetRepository(_ context.Context, id ids.RepoID) (wsm.RetireReport, error) {
+	if d.forgetRepositoryErr != nil {
+		return wsm.RetireReport{}, d.forgetRepositoryErr
+	}
+	repo, found := wsm.RepositoryWithID(d.repositories, id)
+	if !found {
+		return wsm.RetireReport{}, fmt.Errorf("fake: repository %s: %w", id, wsm.ErrNotFound)
+	}
+	report := wsm.RetireReport{RepositoryDir: repo.Dir}
+	for wsID, ws := range d.workspaces {
+		if ws.Repo == id {
+			report.Workspaces = append(report.Workspaces, wsID)
+			delete(d.workspaces, wsID)
+			delete(d.byDir, ws.Dir)
+		}
+	}
+	report.Workspaces = append(report.Workspaces, d.lateWorkspaces...)
+	slices.Sort(report.Workspaces)
+	d.repositories = slices.DeleteFunc(d.repositories, func(r wsm.Repository) bool { return r.ID == id })
+	d.forgottenRepositories = append(d.forgottenRepositories, id)
+	return report, nil
 }
 
 func (d *fakeDB) PutCreationJob(_ context.Context, job wsm.CreationJob) error {

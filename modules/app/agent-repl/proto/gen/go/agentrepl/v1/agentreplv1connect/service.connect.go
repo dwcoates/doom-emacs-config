@@ -135,6 +135,9 @@ const (
 	// AgentReplRegisterRepositoryProcedure is the fully-qualified name of the AgentRepl's
 	// RegisterRepository RPC.
 	AgentReplRegisterRepositoryProcedure = "/agentrepl.v1.AgentRepl/RegisterRepository"
+	// AgentReplForgetRepositoryProcedure is the fully-qualified name of the AgentRepl's
+	// ForgetRepository RPC.
+	AgentReplForgetRepositoryProcedure = "/agentrepl.v1.AgentRepl/ForgetRepository"
 	// AgentReplCreateProjectProcedure is the fully-qualified name of the AgentRepl's CreateProject RPC.
 	AgentReplCreateProjectProcedure = "/agentrepl.v1.AgentRepl/CreateProject"
 	// AgentReplOpenWorkspaceProcedure is the fully-qualified name of the AgentRepl's OpenWorkspace RPC.
@@ -583,6 +586,7 @@ var (
 	agentReplValidateWorkspaceNameMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("ValidateWorkspaceName")
 	agentReplListCreationModelsMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("ListCreationModels")
 	agentReplRegisterRepositoryMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("RegisterRepository")
+	agentReplForgetRepositoryMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("ForgetRepository")
 	agentReplCreateProjectMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("CreateProject")
 	agentReplOpenWorkspaceMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("OpenWorkspace")
 	agentReplListWorkspaceTranscriptsMethodDescriptor           = agentReplServiceDescriptor.Methods().ByName("ListWorkspaceTranscripts")
@@ -854,6 +858,11 @@ type AgentReplClient interface {
 	// it and idempotent by the resolved dir. See
 	// endpoint_register_repository.proto.
 	RegisterRepository(context.Context, *connect.Request[v1.RegisterRepositoryRequest]) (*connect.Response[v1.RegisterRepositoryResponse], error)
+	// The undo for RegisterRepository: every session of the repository's
+	// workspaces stood down, then the repository and every workspace record
+	// under it deleted; no file is touched. See
+	// endpoint_forget_repository.proto.
+	ForgetRepository(context.Context, *connect.Request[v1.ForgetRepositoryRequest]) (*connect.Response[v1.ForgetRepositoryResponse], error)
 	// A NEW project made from nothing: its directory, `git init` with an empty
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
@@ -1563,6 +1572,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplRegisterRepositoryProcedure,
 			connect.WithSchema(agentReplRegisterRepositoryMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		forgetRepository: connect.NewClient[v1.ForgetRepositoryRequest, v1.ForgetRepositoryResponse](
+			httpClient,
+			baseURL+AgentReplForgetRepositoryProcedure,
+			connect.WithSchema(agentReplForgetRepositoryMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		createProject: connect.NewClient[v1.CreateProjectRequest, v1.CreateProjectResponse](
@@ -2520,6 +2535,7 @@ type agentReplClient struct {
 	validateWorkspaceName              *connect.Client[v1.ValidateWorkspaceNameRequest, v1.ValidateWorkspaceNameResponse]
 	listCreationModels                 *connect.Client[v1.ListCreationModelsRequest, v1.ListCreationModelsResponse]
 	registerRepository                 *connect.Client[v1.RegisterRepositoryRequest, v1.RegisterRepositoryResponse]
+	forgetRepository                   *connect.Client[v1.ForgetRepositoryRequest, v1.ForgetRepositoryResponse]
 	createProject                      *connect.Client[v1.CreateProjectRequest, v1.CreateProjectResponse]
 	openWorkspace                      *connect.Client[v1.OpenWorkspaceRequest, v1.OpenWorkspaceResponse]
 	listWorkspaceTranscripts           *connect.Client[v1.ListWorkspaceTranscriptsRequest, v1.ListWorkspaceTranscriptsResponse]
@@ -2839,6 +2855,11 @@ func (c *agentReplClient) ListCreationModels(ctx context.Context, req *connect.R
 // RegisterRepository calls agentrepl.v1.AgentRepl.RegisterRepository.
 func (c *agentReplClient) RegisterRepository(ctx context.Context, req *connect.Request[v1.RegisterRepositoryRequest]) (*connect.Response[v1.RegisterRepositoryResponse], error) {
 	return c.registerRepository.CallUnary(ctx, req)
+}
+
+// ForgetRepository calls agentrepl.v1.AgentRepl.ForgetRepository.
+func (c *agentReplClient) ForgetRepository(ctx context.Context, req *connect.Request[v1.ForgetRepositoryRequest]) (*connect.Response[v1.ForgetRepositoryResponse], error) {
+	return c.forgetRepository.CallUnary(ctx, req)
 }
 
 // CreateProject calls agentrepl.v1.AgentRepl.CreateProject.
@@ -3707,6 +3728,11 @@ type AgentReplHandler interface {
 	// it and idempotent by the resolved dir. See
 	// endpoint_register_repository.proto.
 	RegisterRepository(context.Context, *connect.Request[v1.RegisterRepositoryRequest]) (*connect.Response[v1.RegisterRepositoryResponse], error)
+	// The undo for RegisterRepository: every session of the repository's
+	// workspaces stood down, then the repository and every workspace record
+	// under it deleted; no file is touched. See
+	// endpoint_forget_repository.proto.
+	ForgetRepository(context.Context, *connect.Request[v1.ForgetRepositoryRequest]) (*connect.Response[v1.ForgetRepositoryResponse], error)
 	// A NEW project made from nothing: its directory, `git init` with an empty
 	// first commit, and its repository registered with its main worktree open.
 	// The sidebar's new-project form asks it. See endpoint_create_project.proto.
@@ -4412,6 +4438,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplRegisterRepositoryProcedure,
 		svc.RegisterRepository,
 		connect.WithSchema(agentReplRegisterRepositoryMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplForgetRepositoryHandler := connect.NewUnaryHandler(
+		AgentReplForgetRepositoryProcedure,
+		svc.ForgetRepository,
+		connect.WithSchema(agentReplForgetRepositoryMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplCreateProjectHandler := connect.NewUnaryHandler(
@@ -5400,6 +5432,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplListCreationModelsHandler.ServeHTTP(w, r)
 		case AgentReplRegisterRepositoryProcedure:
 			agentReplRegisterRepositoryHandler.ServeHTTP(w, r)
+		case AgentReplForgetRepositoryProcedure:
+			agentReplForgetRepositoryHandler.ServeHTTP(w, r)
 		case AgentReplCreateProjectProcedure:
 			agentReplCreateProjectHandler.ServeHTTP(w, r)
 		case AgentReplOpenWorkspaceProcedure:
@@ -5841,6 +5875,10 @@ func (UnimplementedAgentReplHandler) ListCreationModels(context.Context, *connec
 
 func (UnimplementedAgentReplHandler) RegisterRepository(context.Context, *connect.Request[v1.RegisterRepositoryRequest]) (*connect.Response[v1.RegisterRepositoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.RegisterRepository is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) ForgetRepository(context.Context, *connect.Request[v1.ForgetRepositoryRequest]) (*connect.Response[v1.ForgetRepositoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ForgetRepository is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) CreateProject(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {

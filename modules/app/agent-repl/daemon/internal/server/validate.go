@@ -832,6 +832,25 @@ func validateRegisterRepositoryRequest(req *agentreplv1.RegisterRepositoryReques
 	return nil
 }
 
+// validateForgetRepositoryRequest is ForgetRepositoryRequest's base function.
+// An unset target and a blank path or directory are VALIDATION failures: none
+// names a repository at all.
+func validateForgetRepositoryRequest(req *agentreplv1.ForgetRepositoryRequest) *connect.Error {
+	switch target := req.GetTarget().(type) {
+	case *agentreplv1.ForgetRepositoryRequest_Containing:
+		if target.Containing.GetPath() == "" {
+			return invalid("containing.path", "a path inside the repository is required")
+		}
+	case *agentreplv1.ForgetRepositoryRequest_Under:
+		if target.Under.GetDir() == "" {
+			return invalid("under.dir", "the directory to forget the repositories under is required")
+		}
+	default:
+		return invalid("target", "a path inside the repository or a directory of repositories is required")
+	}
+	return nil
+}
+
 // validateCreateProjectRequest is CreateProjectRequest's base function. A
 // blank name and an unset kind are VALIDATION failures: neither names a
 // project at all. A name that is present but breaks the name rule is the

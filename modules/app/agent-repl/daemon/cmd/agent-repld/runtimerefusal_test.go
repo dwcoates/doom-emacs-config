@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -16,6 +17,7 @@ var runtimeRefusals = func() []describedRefusal {
 	prune := &agentreplv1.PruneStorageError{}
 	reap := &agentreplv1.ReapWorktreesError{}
 	register := &agentreplv1.RegisterRepositoryError{}
+	forget := &agentreplv1.ForgetRepositoryError{}
 	eval := &agentreplv1.EvaluateInEditorError{}
 	logSites := &agentreplv1.ListLogSitesError{}
 	return []describedRefusal{
@@ -63,6 +65,24 @@ var runtimeRefusals = func() []describedRefusal {
 			},
 			describe: func(e proto.Message) (string, error) {
 				return describeRegisterRefusal("/p", e.(*agentreplv1.RegisterRepositoryError))
+			}},
+		{name: "forget repository", empty: forget, oneof: "cause",
+			cases: []refusalCase{
+				{name: "not_in_a_repository", err: armed(forget, "not_in_a_repository", nil),
+					want: "the path lies inside no git work tree, or inside a bare repository, which has no main worktree"},
+				{name: "unreadable_path", err: armed(forget, "unreadable_path", nil), want: "the path cannot be read: it is not there, or its directory cannot be stat'ed"},
+				{name: "unknown_repository", err: armedWith(forget, "unknown_repository", map[string]any{"dir": "/r"}),
+					want: "agent-repl does not know the repository at /r, so there is nothing to forget"},
+				{name: "merge_pending", err: armedWith(forget, "merge_pending", map[string]any{
+					"workspace": (&workspacev1.WorkspaceRef{Id: "ws", Dir: "/w/ws"}).ProtoReflect(), "merge_state": "merging"}),
+					want: "workspace /w/ws has a merge merging; evict it from the merge queue first"},
+				{name: "transferring_away", err: armedWith(forget, "transferring_away", map[string]any{"address": "127.0.0.1:9"}),
+					want: "a workspace of the repository is served by the successor daemon at 127.0.0.1:9 now"},
+				{name: "not_yet_adopted", err: armed(forget, "not_yet_adopted", nil),
+					want: "a workspace of the repository is mid-handover; ask again once the joining daemon has adopted it"},
+			},
+			describe: func(e proto.Message) (string, error) {
+				return describeForgetRepositoryRefusal(e.(*agentreplv1.ForgetRepositoryError))
 			}},
 		{name: "eval", empty: eval, oneof: "cause",
 			cases: []refusalCase{

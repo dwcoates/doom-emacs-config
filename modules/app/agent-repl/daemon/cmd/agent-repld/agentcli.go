@@ -258,6 +258,7 @@ var cliNouns = map[string]map[string]cliCommand{
 	},
 	repositoryNoun: {
 		"register": {usage: "register here|PATH", run: repositoryRegister},
+		"forget":   {usage: "forget here|PATH | forget -under DIR", run: repositoryForget},
 	},
 	slackNoun: {
 		"status":     {usage: "status", run: slackStatus},
@@ -3339,25 +3340,75 @@ func repositoryRegister(c *cliCall, args []string) int {
 	if len(positionals) != 1 {
 		return c.usageFailed("the command names the one path inside the repository, or here")
 	}
-	cwd, err := c.deps.getwd()
-	if err != nil {
-		c.failed("read the working directory: %v", err)
+	path, ok := c.pathFromHere(positionals[0])
+	if !ok {
 		return exitFailure
-	}
-	path := cwd
-	if positionals[0] != here {
-		path = positionals[0]
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(cwd, path)
-		}
 	}
 	if !c.dial(*stateDir) {
 		return exitFailure
 	}
-	resp, err := c.client.RegisterRepository(c.ctx, connect.NewRequest(&agentreplv1.RegisterRepositoryRequest{Path: filepath.Clean(path)}))
+	resp, err := c.client.RegisterRepository(c.ctx, connect.NewRequest(&agentreplv1.RegisterRepositoryRequest{Path: path}))
 	return answerDescribed(c, resp, err, func(msg *agentreplv1.RegisterRepositoryResponse) (string, error) {
 		return describeRegisterRefusal(path, msg.GetError())
 	})
+}
+
+// repositoryForget makes agent-repl stop knowing the repository PATH is
+// inside, or with -under DIR every registered repository whose main worktree
+// lies under DIR: every session of their workspaces is stood down and their
+// records are deleted. No file is touched. PATH and DIR are counted from the
+// working directory when relative, and `here` is the working directory
+// itself. It needs no calling workspace; its error arms exit refused.
+func repositoryForget(c *cliCall, args []string) int {
+	fs, stateDir := c.flags()
+	under := fs.String("under", "", "here, or a directory: forget every registered repository under it")
+	positionals, ok := c.parse(fs, args)
+	if !ok {
+		return exitFailure
+	}
+	req := &agentreplv1.ForgetRepositoryRequest{}
+	switch {
+	case *under != "" && len(positionals) == 0:
+		dir, ok := c.pathFromHere(*under)
+		if !ok {
+			return exitFailure
+		}
+		req.Target = &agentreplv1.ForgetRepositoryRequest_Under{Under: &agentreplv1.ForgetRepositoryUnder{Dir: dir}}
+	case *under == "" && len(positionals) == 1:
+		path, ok := c.pathFromHere(positionals[0])
+		if !ok {
+			return exitFailure
+		}
+		req.Target = &agentreplv1.ForgetRepositoryRequest_Containing{Containing: &agentreplv1.ForgetRepositoryContaining{Path: path}}
+	default:
+		return c.usageFailed("the command names the one path inside the repository, or here, or -under a directory, and never both")
+	}
+	if !c.dial(*stateDir) {
+		return exitFailure
+	}
+	resp, err := c.client.ForgetRepository(c.ctx, connect.NewRequest(req))
+	return answerDescribed(c, resp, err, func(msg *agentreplv1.ForgetRepositoryResponse) (string, error) {
+		return describeForgetRepositoryRefusal(msg.GetError())
+	})
+}
+
+// pathFromHere answers ARG as an absolute, cleaned path: `here` is the working
+// directory, and a relative path is counted from it. A working directory that
+// cannot be read is reported and answers false.
+func (c *cliCall) pathFromHere(arg string) (string, bool) {
+	cwd, err := c.deps.getwd()
+	if err != nil {
+		c.failed("read the working directory: %v", err)
+		return "", false
+	}
+	path := cwd
+	if arg != here {
+		path = arg
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(cwd, path)
+		}
+	}
+	return filepath.Clean(path), true
 }
 
 // runtimePruneStorage runs the daemon's storage sweep now. -preview asks the

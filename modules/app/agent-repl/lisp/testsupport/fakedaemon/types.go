@@ -24,6 +24,7 @@ var unaryResponseTypes = map[string]func() proto.Message{
 	"WithdrawWorkspaceClose":     func() proto.Message { return &v1.WithdrawWorkspaceCloseResponse{} },
 	"KillWorkspace":              func() proto.Message { return &v1.KillWorkspaceResponse{} },
 	"NukeWorkspace":              func() proto.Message { return &v1.NukeWorkspaceResponse{} },
+	"ForgetRepository":           func() proto.Message { return &v1.ForgetRepositoryResponse{} },
 	"ForgetWorkspace":            func() proto.Message { return &v1.ForgetWorkspaceResponse{} },
 	"FinishWorkspace":            func() proto.Message { return &v1.FinishWorkspaceResponse{} },
 	"RestartWorkspace":           func() proto.Message { return &v1.RestartWorkspaceResponse{} },
