@@ -4530,3 +4530,164 @@ func TestCreateWorkspaceForksTheSessionThatSpawnedASubagent(t *testing.T) {
 		})
 	}
 }
+
+// TestForgetRepositoryRefusesAMalformedRequest pins an unset target, a blank
+// path and a blank directory as malformed requests that reach no verb.
+func TestForgetRepositoryRefusesAMalformedRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *agentreplv1.ForgetRepositoryRequest
+	}{
+		{name: "no target", req: &agentreplv1.ForgetRepositoryRequest{}},
+		{name: "a blank path", req: &agentreplv1.ForgetRepositoryRequest{Target: &agentreplv1.ForgetRepositoryRequest_Containing{
+			Containing: &agentreplv1.ForgetRepositoryContaining{}}}},
+		{name: "a blank directory", req: &agentreplv1.ForgetRepositoryRequest{Target: &agentreplv1.ForgetRepositoryRequest_Under{
+			Under: &agentreplv1.ForgetRepositoryUnder{}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			_, err := h.Client.ForgetRepository(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("code = %v (%v), want InvalidArgument", connect.CodeOf(err), err)
+			}
+			if len(h.Verbs.forgetRepositoryCalls) != 0 {
+				t.Fatalf("forget calls = %v, want none for a malformed request", h.Verbs.forgetRepositoryCalls)
+			}
+		})
+	}
+}
+
+// TestForgetRepositoryAnswersTheForgottenRepositories pins each target
+// reaching its verb and the success arm's projection of what was forgotten.
+func TestForgetRepositoryAnswersTheForgottenRepositories(t *testing.T) {
+	forgotten := []workspace.ForgottenRepository{
+		{Repository: wsm.Repository{ID: "repo-1", Dir: "/work/one"}, Workspaces: []wsm.Workspace{{ID: "ws-1", Dir: "/work/one"}, {ID: "ws-2", Dir: "/wt/two"}}},
+		{Repository: wsm.Repository{ID: "repo-2", Dir: "/work/two"}, Workspaces: []wsm.Workspace{{ID: "ws-3", Dir: "/work/two"}}},
+	}
+	tests := []struct {
+		name     string
+		req      *agentreplv1.ForgetRepositoryRequest
+		wantCall string
+		want     []workspace.ForgottenRepository
+	}{
+		{name: "a path inside one repository", wantCall: "containing /work/one/README.md", want: forgotten[:1],
+			req: &agentreplv1.ForgetRepositoryRequest{Target: &agentreplv1.ForgetRepositoryRequest_Containing{
+				Containing: &agentreplv1.ForgetRepositoryContaining{Path: "/work/one/README.md"}}}},
+		{name: "a directory of repositories", wantCall: "under /work", want: forgotten,
+			req: &agentreplv1.ForgetRepositoryRequest{Target: &agentreplv1.ForgetRepositoryRequest_Under{
+				Under: &agentreplv1.ForgetRepositoryUnder{Dir: "/work"}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.Verbs.forgetRepositoryAnswer = tt.want
+
+			// Act
+			resp, err := h.Client.ForgetRepository(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ForgetRepository: %v", err)
+			}
+			if len(h.Verbs.forgetRepositoryCalls) != 1 || h.Verbs.forgetRepositoryCalls[0] != tt.wantCall {
+				t.Fatalf("forget calls = %v, want [%s]", h.Verbs.forgetRepositoryCalls, tt.wantCall)
+			}
+			got := resp.Msg.GetSuccess().GetForgotten()
+			if len(got) != len(tt.want) {
+				t.Fatalf("forgotten = %v, want %d repositories", got, len(tt.want))
+			}
+			for i, one := range tt.want {
+				if got[i].GetRepository().GetId() != string(one.Repository.ID) || got[i].GetRepository().GetDir() != one.Repository.Dir {
+					t.Fatalf("forgotten[%d].repository = %v, want %s at %s", i, got[i].GetRepository(), one.Repository.ID, one.Repository.Dir)
+				}
+				if len(got[i].GetWorkspaces()) != len(one.Workspaces) {
+					t.Fatalf("forgotten[%d].workspaces = %v, want %d", i, got[i].GetWorkspaces(), len(one.Workspaces))
+				}
+				for j, ws := range one.Workspaces {
+					if !proto.Equal(got[i].GetWorkspaces()[j], ws.Ref()) {
+						t.Fatalf("forgotten[%d].workspaces[%d] = %v, want %v", i, j, got[i].GetWorkspaces()[j], ws.Ref())
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestForgetRepositoryAnswersTheVerbsRefusalsOnTheirArms pins each refusal the
+// verb raises reaching ForgetRepositoryError by name, with its fields.
+func TestForgetRepositoryAnswersTheVerbsRefusalsOnTheirArms(t *testing.T) {
+	pending := wsm.Workspace{ID: "ws-1", Dir: "/work/one"}
+	tests := []struct {
+		name    string
+		refusal *workspace.Refusal
+		got     func(*agentreplv1.ForgetRepositoryError) bool
+	}{
+		{name: "not in a repository",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmNotInARepository, Reason: "no repository"},
+			got:     func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetNotInARepository() != nil }},
+		{name: "an unreadable path",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmUnreadablePath, Reason: "no such file"},
+			got:     func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetUnreadablePath() != nil }},
+		{name: "an unknown repository",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmUnknownRepository, Reason: "unknown",
+				Fields: map[string]any{"dir": "/work/one"}},
+			got: func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetUnknownRepository().GetDir() == "/work/one" }},
+		{name: "a merge pending",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmMergePending, Reason: "merging",
+				Fields: map[string]any{"workspace": pending.Ref(), "merge_state": "merging"}},
+			got: func(e *agentreplv1.ForgetRepositoryError) bool {
+				arm := e.GetMergePending()
+				return proto.Equal(arm.GetWorkspace(), pending.Ref()) && arm.GetMergeState() == "merging"
+			}},
+		{name: "transferring away",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmTransferringAway, Reason: "handed",
+				Fields: map[string]any{"address": "127.0.0.1:9"}},
+			got: func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetTransferringAway().GetAddress() == "127.0.0.1:9" }},
+		{name: "not yet adopted",
+			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmNotYetAdopted, Reason: "joining"},
+			got:     func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetNotYetAdopted() != nil }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			h.Verbs.forgetRepositoryErr = tt.refusal
+
+			// Act
+			resp, err := h.Client.ForgetRepository(context.Background(), connect.NewRequest(&agentreplv1.ForgetRepositoryRequest{
+				Target: &agentreplv1.ForgetRepositoryRequest_Under{Under: &agentreplv1.ForgetRepositoryUnder{Dir: "/work"}}}))
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ForgetRepository = transport error %v, want the in-band arm", err)
+			}
+			if !tt.got(resp.Msg.GetError()) {
+				t.Fatalf("result = %v, want the %s arm", resp.Msg.GetResult(), tt.refusal.Arm)
+			}
+		})
+	}
+}
+
+// TestForgetRepositorySurfacesAVerbFailureAsAnInternalError pins a failure
+// that is not a refusal reaching the caller as a transport error.
+func TestForgetRepositorySurfacesAVerbFailureAsAnInternalError(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.Verbs.forgetRepositoryErr = errors.New("database is locked")
+
+	// Act
+	_, err := h.Client.ForgetRepository(context.Background(), connect.NewRequest(&agentreplv1.ForgetRepositoryRequest{
+		Target: &agentreplv1.ForgetRepositoryRequest_Containing{Containing: &agentreplv1.ForgetRepositoryContaining{Path: "/work/one"}}}))
+
+	// Assert
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("code = %v (%v), want Internal", connect.CodeOf(err), err)
+	}
+}

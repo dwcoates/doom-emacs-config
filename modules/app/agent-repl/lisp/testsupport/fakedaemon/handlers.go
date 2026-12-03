@@ -351,6 +351,10 @@ func (s *fakeServer) RegisterRepository(ctx context.Context, req *connect.Reques
 	return handleUnary[v1.RegisterRepositoryRequest, v1.RegisterRepositoryResponse](ctx, s, "RegisterRepository", req.Msg)
 }
 
+func (s *fakeServer) ForgetRepository(ctx context.Context, req *connect.Request[v1.ForgetRepositoryRequest]) (*connect.Response[v1.ForgetRepositoryResponse], error) {
+	return handleUnary[v1.ForgetRepositoryRequest, v1.ForgetRepositoryResponse](ctx, s, "ForgetRepository", req.Msg)
+}
+
 func (s *fakeServer) SelectWorkspace(ctx context.Context, req *connect.Request[v1.SelectWorkspaceRequest]) (*connect.Response[v1.SelectWorkspaceResponse], error) {
 	resp, err := handleUnary[v1.SelectWorkspaceRequest, v1.SelectWorkspaceResponse](ctx, s, "SelectWorkspace", req.Msg)
 	if err == nil {

@@ -740,6 +740,13 @@ func (s *requestLoggingServer) RegisterRepository(
 	return serveUnary(s, ctx, "RegisterRepository", req, s.server.RegisterRepository)
 }
 
+func (s *requestLoggingServer) ForgetRepository(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.ForgetRepositoryRequest],
+) (*connect.Response[agentreplv1.ForgetRepositoryResponse], error) {
+	return serveUnary(s, ctx, "ForgetRepository", req, s.server.ForgetRepository)
+}
+
 func (s *requestLoggingServer) SelectWorkspace(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.SelectWorkspaceRequest],

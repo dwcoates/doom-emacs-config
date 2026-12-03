@@ -822,6 +822,55 @@ func (s *server) RegisterRepository(
 	return connect.NewResponse(resp), nil
 }
 
+// ForgetRepository makes agent-repl stop knowing a repository, or every
+// repository under a directory: their sessions stood down, then their records
+// deleted, with no file touched (workspace.Verbs.ForgetRepository). Like
+// RegisterRepository it carries no workspace ref, so the per-workspace
+// refusals are the verb's, raised for the workspaces it found under the
+// repository. The roster's new state arrives on its own stream.
+func (s *server) ForgetRepository(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.ForgetRepositoryRequest],
+) (*connect.Response[agentreplv1.ForgetRepositoryResponse], error) {
+	const rpc = "ForgetRepository"
+	if err := validateForgetRepositoryRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp := &agentreplv1.ForgetRepositoryResponse{}
+	var forgotten []workspace.ForgottenRepository
+	switch target := req.Msg.GetTarget().(type) {
+	case *agentreplv1.ForgetRepositoryRequest_Containing:
+		one, err := s.deps.Verbs.ForgetRepository(ctx, target.Containing.GetPath())
+		if err != nil {
+			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
+		}
+		forgotten = []workspace.ForgottenRepository{one}
+	case *agentreplv1.ForgetRepositoryRequest_Under:
+		under, err := s.deps.Verbs.ForgetRepositoriesUnder(ctx, target.Under.GetDir())
+		if err != nil {
+			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
+		}
+		forgotten = under
+	default:
+		panic(fmt.Sprintf("server: ForgetRepository target %T passed validation", target))
+	}
+	success := &agentreplv1.ForgetRepositorySuccess{}
+	dirs := make([]string, 0, len(forgotten))
+	for _, one := range forgotten {
+		entry := &agentreplv1.ForgottenRepository{
+			Repository: &workspacev1.RepositoryRef{Id: string(one.Repository.ID), Dir: one.Repository.Dir},
+		}
+		for _, ws := range one.Workspaces {
+			entry.Workspaces = append(entry.Workspaces, ws.Ref())
+		}
+		success.Forgotten = append(success.Forgotten, entry)
+		dirs = append(dirs, one.Repository.Dir)
+	}
+	s.log.Info("daemon.server.forget_repository", "forgot repositories", dlog.Context{"repositories": dirs})
+	resp.Result = &agentreplv1.ForgetRepositoryResponse_Success{Success: success}
+	return connect.NewResponse(resp), nil
+}
+
 // CreateProject makes a new project from the sidebar's new-project form: its
 // directory, its repository with an empty first commit, and the repository
 // registered with its main worktree open (workspace.Verbs.CreateProject). On
