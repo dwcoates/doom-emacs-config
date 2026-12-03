@@ -19,6 +19,7 @@ import (
 	testrunv1 "agentrepl/proto/testrun/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/gitlayout"
@@ -173,9 +174,8 @@ func (s *server) RunTests(
 	// surface (Close) now stops the run, and its stream ends with
 	// transferring_away naming the successor, which the caller sends the run
 	// to (streamTestRun), or runner_failed when no successor serves.
-	runCtx, stopRun := context.WithCancel(ctx)
+	runCtx, stopRun := ctxend.WithLife(ctx, s.life)
 	defer stopRun()
-	defer context.AfterFunc(s.life, stopRun)()
 	runs := max(msg.GetRuns(), 1)
 	for run := uint32(1); run <= runs; run++ {
 		var units []*testrunv1.TestRunUnitEnded

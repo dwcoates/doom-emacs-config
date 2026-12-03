@@ -11,10 +11,14 @@ import (
 	"time"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	resourcemanagerv1 "agentrepl/proto/resourcemanager/v1"
+	watcherv1 "agentrepl/proto/watcher/v1"
 
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/publish"
@@ -427,17 +431,29 @@ func (s *Serving) AwaitPushesSent(deadline time.Time) bool {
 // standingStreamPaths are the procedure paths whose handler does not return
 // until its client goes away.
 //
-// DERIVED FROM THE SERVICE DESCRIPTOR, never listed by hand: a streaming verb
-// added to the proto is excluded here on the day it lands, and a list that had
+// DERIVED FROM THE SERVICE DESCRIPTORS, never listed by hand: a streaming verb
+// added to a proto is excluded here on the day it lands, and a list that had
 // drifted would make every orderly exit wait out its whole grace on a stream
 // that was never going to end.
 var standingStreamPaths = serverStreamPaths()
 
+// servedServices are every Connect service the daemon's mux serves: its own,
+// and the host services its auxiliary services dial it on. mountService
+// refuses to mount any other, so a service mounted on the daemon is always one
+// whose streams the exit counts and ends.
+//
+// Regression, 2026-12-03: the set was read from agentrepl.v1 alone, so the
+// Watcher's standing watcher.v1.WatcherHost/WatchHotspot was counted as a call
+// still being answered, and every handover exit cut it.
+var servedServices = []protoreflect.ServiceDescriptor{
+	agentreplv1.File_agentrepl_v1_service_proto.Services().ByName("AgentRepl"),
+	watcherv1.File_watcher_v1_service_proto.Services().ByName("WatcherHost"),
+	resourcemanagerv1.File_resourcemanager_v1_service_proto.Services().ByName("ResourceManagerHost"),
+}
+
 func serverStreamPaths() map[string]bool {
 	out := map[string]bool{}
-	services := agentreplv1.File_agentrepl_v1_service_proto.Services()
-	for i := 0; i < services.Len(); i++ {
-		service := services.Get(i)
+	for _, service := range servedServices {
 		methods := service.Methods()
 		for j := 0; j < methods.Len(); j++ {
 			method := methods.Get(j)
@@ -448,4 +464,35 @@ func serverStreamPaths() map[string]bool {
 		}
 	}
 	return out
+}
+
+// mountService mounts a Connect service's handler on MUX at PATH, which must
+// be one of servedServices': a service mounted outside that set would have
+// its standing streams counted as calls and cut by every exit, so the mount
+// panics instead.
+func mountService(mux *http.ServeMux, path string, handler http.Handler) {
+	for _, service := range servedServices {
+		if path == "/"+string(service.FullName())+"/" {
+			mux.Handle(path, handler)
+			return
+		}
+	}
+	panic(fmt.Sprintf("server: %s is not one of servedServices, so the exit would neither count nor end its streams", path))
+}
+
+// endsWithLife serves HANDLER with each standing stream's request context
+// ended by LIFE too, so a host service's stream, which ends only when its
+// context does, ends with the surface's lifetime (server.Close) and its
+// client reads the stream's end rather than a cut connection. Every other
+// call keeps its own context: the exit waits for those, and never ends them.
+func endsWithLife(life context.Context, handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !standingStreamPaths[r.URL.Path] {
+			handler.ServeHTTP(w, r)
+			return
+		}
+		ctx, release := ctxend.WithLife(r.Context(), life)
+		defer release()
+		handler.ServeHTTP(w, r.WithContext(ctx))
+	})
 }

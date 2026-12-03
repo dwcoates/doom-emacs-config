@@ -14,6 +14,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -348,9 +349,8 @@ func (o *orchestrator) NoteDeployEnding(ctx context.Context, at time.Time, endin
 		return nil
 	}
 	defer leave()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(life, cancel)()
+	ctx, release := ctxend.WithLife(ctx, life)
+	defer release()
 	queues, err := o.checkedQueues(ctx, opMediation)
 	if err != nil {
 		o.mediationFailed(ctx, nil, logsite.Msg("could not list the repositories a deploy's ending is recorded in; its checks are told without it"), err)
@@ -394,9 +394,8 @@ func (o *orchestrator) NoteTakenOverDeployEnding(ctx context.Context, ending wsm
 		return nil
 	}
 	defer leave()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(life, cancel)()
+	ctx, release := ctxend.WithLife(ctx, life)
+	defer release()
 	queues, err := o.checkedQueues(ctx, opMediation)
 	if err != nil {
 		o.mediationFailed(ctx, nil, logsite.Msg("could not list the repositories a taken-over deploy's ending is recorded in; its checks are told without it"), err)
@@ -450,9 +449,8 @@ func (o *orchestrator) ReleaseUnchangedDeploy(ctx context.Context, at time.Time)
 		return nil
 	}
 	defer leave()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(life, cancel)()
+	ctx, release := ctxend.WithLife(ctx, life)
+	defer release()
 	queues, err := o.checkedQueues(ctx, opMediation)
 	if err != nil {
 		o.mediationFailed(ctx, nil, logsite.Msg("could not list the repositories an unchanged deploy owes checks in; its checks stay owed"), err)
@@ -518,9 +516,8 @@ func (o *orchestrator) Mediate(ctx context.Context) {
 		return
 	}
 	defer leave()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(life, cancel)()
+	ctx, release := ctxend.WithLife(ctx, life)
+	defer release()
 	queues, err := o.checkedQueues(ctx, opMediation)
 	if err != nil {
 		o.mediationFailed(ctx, nil, logsite.Msg("could not list the repositories whose checks are owed"), err)

@@ -95,3 +95,43 @@ func TestNoSiteHandRollsTheLogSplit(t *testing.T) {
 		t.Fatalf("these sites spell out ctxend.Log by hand: %v", offenders)
 	}
 }
+
+// handRolledLife is the lifetime binding WithLife replaces, spelled out at a
+// call site: a context.AfterFunc on a lifetime that cancels a context.
+var handRolledLife = regexp.MustCompile(`context\.AfterFunc\(\w+(?:\.\w+)?, \w+\)`)
+
+// TestNoSiteHandRollsTheLifetimeBinding pins that every production site that
+// ends a call with a lifetime goes through ctxend.WithLife, so every such
+// site shares one shape and one release.
+func TestNoSiteHandRollsTheLifetimeBinding(t *testing.T) {
+	sourcescan.InPackage(t, internalCtxendDir)
+	// Arrange.
+	var offenders []string
+	for _, dir := range []string{"..", "../../cmd"} {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			if filepath.Base(filepath.Dir(path)) == "ctxend" {
+				return nil
+			}
+			src, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			// Act.
+			if handRolledLife.Match(src) {
+				offenders = append(offenders, path)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walking %s: %v", dir, err)
+		}
+	}
+
+	// Assert.
+	if len(offenders) > 0 {
+		t.Fatalf("these sites bind a context to a lifetime by hand instead of through ctxend.WithLife: %v", offenders)
+	}
+}

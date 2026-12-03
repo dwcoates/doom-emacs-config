@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"agentrepl/proto/watcher/v1/watcherv1connect"
 )
 
 // TestAwaitQuietWaitsForACallStillBeingAnswered pins the whole point of the
@@ -271,6 +273,101 @@ func TestStandingStreamPathsComeFromTheDescriptor(t *testing.T) {
 	}
 	if paths["/agentrepl.v1.AgentRepl/SelectWorkspace"] {
 		t.Fatal("SelectWorkspace, a unary verb, is in the standing-stream set")
+	}
+}
+
+// TestStandingStreamPathsCoverEveryServedService pins that the set reads every
+// service the daemon serves, not agentrepl.v1 alone: the Watcher's hotspot
+// watch counted as a call was cut by every handover exit (2026-12-03).
+func TestStandingStreamPathsCoverEveryServedService(t *testing.T) {
+	// Arrange, Act
+	paths := serverStreamPaths()
+
+	// Assert
+	if !paths[watcherv1connect.WatcherHostWatchHotspotProcedure] {
+		t.Fatalf("WatchHotspot is not in the standing-stream set: %v", paths)
+	}
+	if paths[watcherv1connect.WatcherHostSubmitNoticeProcedure] {
+		t.Fatal("SubmitNotice, a unary host verb, is in the standing-stream set")
+	}
+}
+
+// TestMountServiceRefusesAServiceTheExitDoesNotKnow pins mountService's
+// two branches: a served service is mounted, and any other path panics, so
+// no service's streams escape the exit's count.
+func TestMountServiceRefusesAServiceTheExitDoesNotKnow(t *testing.T) {
+	tests := []struct {
+		name      string
+		path      string
+		wantPanic bool
+	}{
+		{"the daemon's own service", "/agentrepl.v1.AgentRepl/", false},
+		{"the watcher's host service", "/watcher.v1.WatcherHost/", false},
+		{"the resource manager's host service", "/resourcemanager.v1.ResourceManagerHost/", false},
+		{"a service not in servedServices", "/watcher.v1.Watcher/", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			mux := http.NewServeMux()
+			var recovered any
+
+			// Act
+			func() {
+				defer func() { recovered = recover() }()
+				mountService(mux, tt.path, http.NotFoundHandler())
+			}()
+
+			// Assert
+			if (recovered != nil) != tt.wantPanic {
+				t.Fatalf("panic = %v, want panic %v", recovered, tt.wantPanic)
+			}
+		})
+	}
+}
+
+// TestEndsWithLifeEndsOnlyStandingStreams pins endsWithLife's two branches:
+// a standing stream's context ends when the lifetime does, and a unary
+// call's context is its own, which the lifetime never ends.
+func TestEndsWithLifeEndsOnlyStandingStreams(t *testing.T) {
+	tests := []struct {
+		name     string
+		path     string
+		wantDone bool
+	}{
+		{"a standing stream", watcherv1connect.WatcherHostWatchHotspotProcedure, true},
+		{"a unary call", watcherv1connect.WatcherHostSubmitNoticeProcedure, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			life, end := context.WithCancel(context.Background())
+			var done bool
+			handler := endsWithLife(life, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				end()
+				if !tt.wantDone {
+					// Nothing ties a unary call's context to the lifetime,
+					// so it is read at once.
+					done = r.Context().Err() != nil
+					return
+				}
+				// The lifetime ends the stream's context on its own
+				// goroutine (context.AfterFunc); the bound guards a hang.
+				select {
+				case <-r.Context().Done():
+					done = true
+				case <-time.After(streamReleaseBound):
+				}
+			}))
+
+			// Act
+			handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, tt.path, nil))
+
+			// Assert
+			if done != tt.wantDone {
+				t.Fatalf("request context ended with the lifetime = %v, want %v", done, tt.wantDone)
+			}
+		})
 	}
 }
 

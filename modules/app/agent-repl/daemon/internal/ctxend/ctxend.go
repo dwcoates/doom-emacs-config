@@ -35,3 +35,18 @@ func Log(err error, log dlog.Logger, cutLevel, operation string, cut, failed log
 	}
 	log.Log(dlog.LevelError, operation, failed, fields)
 }
+
+// WithLife answers CTX, ended too when LIFE ends, and the function that
+// releases it. A call that must not outlive a lifetime it does not own (the
+// serving surface's, a merge mediator's) runs under it, so the lifetime's end
+// ends the call without the call watching for it. Every such site goes
+// through WithLife (a source scan in reposcans/daemonrules fails a
+// hand-rolled copy).
+func WithLife(ctx, life context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(life, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
+	}
+}

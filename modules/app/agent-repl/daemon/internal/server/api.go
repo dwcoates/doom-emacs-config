@@ -856,19 +856,21 @@ func New(deps Deps) (Server, error) {
 
 	mux := http.NewServeMux()
 	path, handler := agentreplv1connect.NewAgentReplHandler(&requestLoggingServer{server: s})
-	mux.Handle(path, withWebhostCORS(handler))
+	mountService(mux, path, withWebhostCORS(handler))
 	// THE WATCHER'S HOST SERVICE rides the daemon's own address, which its
 	// socket holder keeps across a handover, so a host call queues for the
-	// daemon that accepts next.
+	// daemon that accepts next. Its standing stream (WatchHotspot) ends with
+	// this surface's lifetime, so the Watcher reads its end at every exit.
 	hostPath, hostHandler := watcherv1connect.NewWatcherHostHandler(deps.WatcherHost)
-	mux.Handle(hostPath, hostHandler)
+	mountService(mux, hostPath, endsWithLife(life, hostHandler))
 	// The Connect routes and the image origin sit on their own longer
 	// prefixes, so http.ServeMux gives them precedence over the asset origin
 	// at "/".
 	mux.Handle(imageorigin.Route, deps.ImageOrigin)
 	// THE RESOURCE MANAGER'S HOST VERB is the one route a service calls: it
 	// answers this daemon's pid and its standing Emacs (resourcesclient.Host).
-	mux.Handle(resourcemanagerv1connect.NewResourceManagerHostHandler(deps.ResourcesHost))
+	resourcesPath, resourcesHandler := resourcemanagerv1connect.NewResourceManagerHostHandler(deps.ResourcesHost)
+	mountService(mux, resourcesPath, endsWithLife(life, resourcesHandler))
 	mux.Handle(chessboardrpc.BundleRoute, deps.ChessWidgetBundle)
 	mux.Handle("/", s.assets())
 	s.mux = withAcceptWriter(mux, &s.frames)
