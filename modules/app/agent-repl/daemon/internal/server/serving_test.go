@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
-	"os"
 	"reflect"
 	"regexp"
 	"strings"
@@ -324,25 +323,6 @@ func TestHeldAnswerKeepsTheAnswerOffTheSocketUntilReleased(t *testing.T) {
 	// Assert
 	if inFlight != 0 || unwritten != 1 {
 		t.Fatalf("(in flight, unwritten) = (%d, %d) before release, want (0, 1)", inFlight, unwritten)
-	}
-}
-
-// TestHeldAnswersAreServedOnlyByHeldAnswer pins that no test hand-rolls
-// heldAnswer's handler again, so the tests of a held answer cannot drift
-// apart.
-func TestHeldAnswersAreServedOnlyByHeldAnswer(t *testing.T) {
-	// Arrange
-	src, err := os.ReadFile("serving_test.go")
-	if err != nil {
-		t.Fatalf("reading serving_test.go: %v", err)
-	}
-
-	// Act
-	n := strings.Count(string(src), "_, _ = io.WriteString(w, \"ok\")\n\t\theld.hold()")
-
-	// Assert
-	if n != 1 {
-		t.Fatalf("held-answer handlers in serving_test.go = %d, want 1 (heldAnswer's own)", n)
 	}
 }
 

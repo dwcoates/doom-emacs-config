@@ -879,3 +879,23 @@ func TestFindTakesSummaryFields(t *testing.T) {
 		t.Fatalf("SummaryFields sites = %v, hand-rolled = %v; want the find read alone", callers, handRolled)
 	}
 }
+
+// TestHeldAnswersAreServedOnlyByHeldAnswer pins that no serving test
+// hand-rolls heldAnswer's handler again, so the tests of a held answer cannot
+// drift apart.
+func TestHeldAnswersAreServedOnlyByHeldAnswer(t *testing.T) {
+	sourcescan.InPackage(t, internalServerDir)
+	// Arrange
+	src, err := os.ReadFile("serving_test.go")
+	if err != nil {
+		t.Fatalf("read serving_test.go: %v", err)
+	}
+
+	// Act
+	n := strings.Count(string(src), "_, _ = io.WriteString(w, \"ok\")\n\t\theld.hold()")
+
+	// Assert
+	if n != 1 {
+		t.Fatalf("held-answer handlers in serving_test.go = %d, want 1 (heldAnswer's own)", n)
+	}
+}
