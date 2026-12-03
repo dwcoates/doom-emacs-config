@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	neturl "net/url"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -161,6 +162,73 @@ func TestAwaitQuietRecordsTheCallsItGaveUpOnAtWarn(t *testing.T) {
 	}
 }
 
+// answeringCallEntry matches one entry of a record's "calls" or "unanswered":
+// the call's procedure, its peer and how long it had been answered.
+var answeringCallEntry = regexp.MustCompile(`^/agentrepl\.v1\.AgentRepl/SelectWorkspace from 127\.0\.0\.1:\d+ for \d+ms$`)
+
+// TestAwaitQuietNamesTheCallsItGaveUpOn pins that the expired bound's record
+// names each call it gives up on by procedure and peer, so the record alone
+// says which call the exit cuts.
+func TestAwaitQuietNamesTheCallsItGaveUpOn(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	release := make(chan struct{})
+	serving, _ := parkedCall(t, log, release)
+	defer close(release)
+
+	// Act
+	serving.AwaitQuiet(0)
+
+	// Assert
+	recs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "daemon.server.await_quiet"})
+	if len(recs) != 1 {
+		t.Fatalf("await_quiet records = %+v, want one", recs)
+	}
+	calls, ok := recs[0].Context["calls"].([]string)
+	if !ok || len(calls) != 1 || !answeringCallEntry.MatchString(calls[0]) {
+		t.Fatalf("calls = %#v, want the one parked call named by procedure, peer and age", recs[0].Context["calls"])
+	}
+}
+
+// TestAStreamUnwrittenUnderACallStillBeingAnsweredNamesTheCall pins that the
+// exit's unwritten-stream record names the call whose handler never returned,
+// so its connection is tied to a procedure (2026-12-03T17:41Z handover: one
+// stream to 127.0.0.1:58241 cut, its call named nowhere).
+func TestAStreamUnwrittenUnderACallStillBeingAnsweredNamesTheCall(t *testing.T) {
+	// Arrange: one call parked in its handler, dialed h2c as the daemon's
+	// clients dial, so the barrier counts its stream.
+	var held writeHold
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	entered := make(chan struct{})
+	log := dlog.NewTestLogger()
+	serving := H2C(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(entered)
+		<-release
+	}), log)
+	url := serveHeld(t, serving, &held, release)
+	go func() {
+		resp, err := h2cClient().Post(url+"/agentrepl.v1.AgentRepl/SelectWorkspace", "application/proto", nil)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+	<-entered
+
+	// Act
+	left := serving.AwaitStreamsEnded(time.Now())
+
+	// Assert
+	recs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "daemon.server.streams_unwritten"})
+	if left != 1 || len(recs) != 1 {
+		t.Fatalf("AwaitStreamsEnded = %d, records %+v, want 1 and one record", left, recs)
+	}
+	unanswered, ok := recs[0].Context["unanswered"].([]string)
+	if !ok || len(unanswered) != 1 || !answeringCallEntry.MatchString(unanswered[0]) {
+		t.Fatalf("unanswered = %#v, want the one parked call named by procedure, peer and age", recs[0].Context["unanswered"])
+	}
+}
+
 // TestAwaitQuietDoesNotWaitForAStandingStream pins the exclusion. A Watch*
 // handler returns only when its client goes away, so counting one would spend
 // the exit's whole grace on every stop and bound nothing.
@@ -282,6 +350,48 @@ func TestAnAnswerNotWrittenByTheExitsDeadlineIsRecordedAtError(t *testing.T) {
 	if len(got) != 1 || got[0].Level != dlog.LevelError || got[0].Context["open"] != 1 ||
 		got[0].Context["deadline"] != deadline.Format(time.RFC3339Nano) {
 		t.Fatalf("records = %+v, want one ERROR naming the one unwritten stream and the deadline", got)
+	}
+}
+
+// TestAStreamUnwrittenAfterItsCallReturnedNamesNoUnansweredCall pins the
+// other half: a handler that returned is no call still being answered, so
+// an unwritten answer names none.
+func TestAStreamUnwrittenAfterItsCallReturnedNamesNoUnansweredCall(t *testing.T) {
+	// Arrange.
+	var held writeHold
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	returned := make(chan struct{})
+	log := dlog.NewTestLogger()
+	serving := H2C(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+		held.hold()
+		close(returned)
+	}), log)
+	url := serveHeld(t, serving, &held, release)
+	go func() {
+		resp, err := h2cClient().Post(url+"/agentrepl.v1.AgentRepl/SelectWorkspace", "application/proto", nil)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+	<-returned
+	// THE HANDLER'S RETURN IS AWAITED AS A LATCH: its call leaves the
+	// count only after the handler returned past `returned`.
+	if n := serving.AwaitQuiet(time.Minute); n != 0 {
+		t.Fatalf("AwaitQuiet = %d after the handler returned, want 0", n)
+	}
+
+	// Act.
+	serving.AwaitStreamsEnded(time.Now())
+
+	// Assert.
+	got := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "daemon.server.streams_unwritten"})
+	if len(got) != 1 {
+		t.Fatalf("records = %+v, want one", got)
+	}
+	if unanswered, ok := got[0].Context["unanswered"].([]string); !ok || len(unanswered) != 0 {
+		t.Fatalf("unanswered = %#v, want none once the handler returned", got[0].Context["unanswered"])
 	}
 }
 

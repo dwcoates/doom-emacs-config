@@ -106,8 +106,10 @@ type Serving struct {
 	// failing stand-in, so the failure's record is pinned.
 	startGoAway func(context.Context) error
 
-	mu       sync.Mutex
-	inFlight int
+	mu sync.Mutex
+	// answering holds the calls in flight: each one's procedure, its peer
+	// and when it was admitted, so an exit that gives up on one names it.
+	answering map[*answeringCall]struct{}
 	// quiet is closed when the count reaches zero. It exists only while
 	// somebody is waiting, so an ordinary call pays one comparison.
 	quiet chan struct{}
@@ -213,22 +215,35 @@ func (s *Serving) counted(inner http.Handler) http.Handler {
 			inner.ServeHTTP(w, r)
 			return
 		}
-		s.enter()
-		defer s.leave()
+		call := s.enter(r)
+		defer s.leave(call)
 		inner.ServeHTTP(w, r)
 	})
 }
 
-func (s *Serving) enter() {
-	s.mu.Lock()
-	s.inFlight++
-	s.mu.Unlock()
+// answeringCall is one call in flight: what an exit that gives up on it
+// names, so the record alone says which procedure and which client it cut.
+type answeringCall struct {
+	path   string
+	remote string
+	began  time.Time
 }
 
-func (s *Serving) leave() {
+func (s *Serving) enter(r *http.Request) *answeringCall {
+	call := &answeringCall{path: r.URL.Path, remote: r.RemoteAddr, began: time.Now()}
 	s.mu.Lock()
-	s.inFlight--
-	if s.inFlight == 0 && s.quiet != nil {
+	if s.answering == nil {
+		s.answering = map[*answeringCall]struct{}{}
+	}
+	s.answering[call] = struct{}{}
+	s.mu.Unlock()
+	return call
+}
+
+func (s *Serving) leave(call *answeringCall) {
+	s.mu.Lock()
+	delete(s.answering, call)
+	if len(s.answering) == 0 && s.quiet != nil {
 		close(s.quiet)
 		s.quiet = nil
 	}
@@ -241,7 +256,7 @@ func (s *Serving) leave() {
 // the streams' end reads a cut connection rather than its answer.
 func (s *Serving) AwaitQuiet(bound time.Duration) int {
 	s.mu.Lock()
-	if s.inFlight == 0 {
+	if len(s.answering) == 0 {
 		s.mu.Unlock()
 		return 0
 	}
@@ -261,11 +276,11 @@ func (s *Serving) AwaitQuiet(bound time.Duration) int {
 		return 0
 	case <-timer.C:
 		s.mu.Lock()
-		left := s.inFlight
+		left, calls := len(s.answering), s.answeringCallsLocked()
 		s.mu.Unlock()
 		if s.log != nil {
 			s.log.Warn("daemon.server.await_quiet", "the exit's grace expired with calls still being answered; the exit ends the daemon's lifetime under them, and a call not answered by the streams' end is cut",
-				dlog.Context{"in_flight": left, "bound_ms": bound.Milliseconds()})
+				dlog.Context{"in_flight": left, "calls": calls, "bound_ms": bound.Milliseconds()})
 		}
 		return left
 	}
@@ -317,9 +332,12 @@ func (s *Serving) AwaitStreamsEnded(deadline time.Time) int {
 	left := s.barrier.AwaitStreamsWritten(deadline)
 	if left > 0 && s.log != nil {
 		_, byConn := s.barrier.Open()
+		s.mu.Lock()
+		unanswered := s.answeringCallsLocked()
+		s.mu.Unlock()
 		s.log.Error("daemon.server.streams_unwritten",
 			"the exit's deadline passed with streams whose end never reached the socket; their clients will read a cut connection rather than an answer or an end frame",
-			dlog.Context{"open": left, "by_connection": byConn, "deadline": deadline.Format(time.RFC3339Nano)})
+			dlog.Context{"open": left, "by_connection": byConn, "unanswered": unanswered, "deadline": deadline.Format(time.RFC3339Nano)})
 	}
 	return left
 }
@@ -364,6 +382,20 @@ func (s *Serving) openStreamPathsLocked() []string {
 	}
 	sort.Strings(paths)
 	return paths
+}
+
+// answeringCallsLocked answers the calls in flight as "path from remote for
+// Nms" entries, sorted, for a record: a count alone left the exits that cut
+// a call from 2026-11-29 on with no way to tell which procedure it was.
+// s.mu is held.
+func (s *Serving) answeringCallsLocked() []string {
+	now := time.Now()
+	calls := make([]string, 0, len(s.answering))
+	for call := range s.answering {
+		calls = append(calls, fmt.Sprintf("%s from %s for %dms", call.path, call.remote, now.Sub(call.began).Milliseconds()))
+	}
+	sort.Strings(calls)
+	return calls
 }
 
 // AwaitPushesSent waits for every push enqueued for a standing stream to

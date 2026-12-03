@@ -156,7 +156,9 @@ every other standing stream, then `Serving.AwaitStreamsEnded`: every standing
 handler returned and every h2 stream's end -- each answer and each end frame
 -- on the socket (`WriteBarrier`). An overrun is ERROR
 `daemon.server.await_streams_ended` (handlers, by procedure path) or
-`daemon.server.streams_unwritten` (ends not written, by connection). Only then
+`daemon.server.streams_unwritten` (ends not written, by connection, with every
+call still unanswered named by procedure, peer and age, as WARN
+`daemon.server.await_quiet` names the calls its grace gave up on). Only then
 does `http.Server.Shutdown` run, which waits for every HTTP/1.1 response to be
 flushed.
 
