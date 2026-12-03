@@ -143,7 +143,12 @@ func TestForgetRepositoryStandsDownEveryLiveSessionAndNoOther(t *testing.T) {
 		}
 		stopped = append(stopped, stop.WS)
 	}
-	if want := []ids.WorkspaceID{workspaces[0].ID, workspaces[2].ID}; !slices.Equal(stopped, want) {
+	// The registry lists workspaces in no promised order, so the stops are
+	// compared as sets.
+	want := []ids.WorkspaceID{workspaces[0].ID, workspaces[2].ID}
+	slices.Sort(stopped)
+	slices.Sort(want)
+	if !slices.Equal(stopped, want) {
 		t.Fatalf("stopped = %v, want exactly the live sessions %v", stopped, want)
 	}
 }
