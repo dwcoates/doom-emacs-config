@@ -86,7 +86,10 @@ events notify, so Slack's per-channel settings hold.
   changes, coalesced to one scan per run-loop turn), and attaches again when
   macOS grants Zettel Accessibility or Notification Center restarts. The tree
   reading itself (`scanWindows`) is pure and unit-tested against the layout
-  measured on macOS 26.2.
+  measured on macOS 26.2. A window on screen holds `widgets-overlay-view`;
+  several alerts of one app stacked on screen sit under
+  `AXNotificationListItems` there, while the panel holds that list without
+  the overlay, so only the panel's history is skipped.
 - Apple does not document that layout, so EVERY WAY IT CAN STOP MATCHING IS
   RECORDED at WARN or ERROR (`launcher.notification_closer`): a window holding
   no notification the launcher recognizes (with its layout; a banner's window
