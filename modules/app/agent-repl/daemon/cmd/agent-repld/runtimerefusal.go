@@ -79,6 +79,27 @@ func describeRegisterRefusal(path string, e *agentreplv1.RegisterRepositoryError
 	return "", undescribed("registering "+path, e)
 }
 
+// describeForgetRepositoryRefusal says in one plain sentence why no
+// repository was forgotten. Every ForgetRepositoryError arm has its own
+// sentence.
+func describeForgetRepositoryRefusal(e *agentreplv1.ForgetRepositoryError) (string, error) {
+	switch r := e.GetCause().(type) {
+	case *agentreplv1.ForgetRepositoryError_NotInARepository:
+		return "the path lies inside no git work tree, or inside a bare repository, which has no main worktree", nil
+	case *agentreplv1.ForgetRepositoryError_UnreadablePath:
+		return "the path cannot be read: it is not there, or its directory cannot be stat'ed", nil
+	case *agentreplv1.ForgetRepositoryError_UnknownRepository:
+		return fmt.Sprintf("agent-repl does not know the repository at %s, so there is nothing to forget", r.UnknownRepository.GetDir()), nil
+	case *agentreplv1.ForgetRepositoryError_MergePending:
+		return fmt.Sprintf("workspace %s has a merge %s; evict it from the merge queue first", r.MergePending.GetWorkspace().GetDir(), r.MergePending.GetMergeState()), nil
+	case *agentreplv1.ForgetRepositoryError_TransferringAway:
+		return fmt.Sprintf("a workspace of the repository is served by the successor daemon at %s now", r.TransferringAway.GetAddress()), nil
+	case *agentreplv1.ForgetRepositoryError_NotYetAdopted:
+		return "a workspace of the repository is mid-handover; ask again once the joining daemon has adopted it", nil
+	}
+	return "", undescribed("forgetting repositories", e)
+}
+
 // describeEvalRefusal says in one plain sentence why the editor did not
 // evaluate the text in WS. Every EvaluateInEditorError arm has its own
 // sentence.

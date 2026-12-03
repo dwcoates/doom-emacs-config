@@ -68,6 +68,8 @@ type cliClient struct {
 	arrange     *agentreplv1.ArrangeSidebarResponse
 	// registered answers RegisterRepository, a new repository's success when nil.
 	registered *agentreplv1.RegisterRepositoryResponse
+	// forgotten answers ForgetRepository, an empty success when nil.
+	forgotten *agentreplv1.ForgetRepositoryResponse
 	// remote answers UpdateRemoteControlMode, a success when nil.
 	remote *agentreplv1.UpdateRemoteControlModeResponse
 	// topbar answers the topbar setters (topbarsettings_test.go), a success when a field is nil.
@@ -90,6 +92,16 @@ func (c *cliClient) RegisterRepository(_ context.Context, req *connect.Request[a
 		return connect.NewResponse(c.registered), nil
 	}
 	return connect.NewResponse(registerSuccess(false)), nil
+}
+
+func (c *cliClient) ForgetRepository(_ context.Context, req *connect.Request[agentreplv1.ForgetRepositoryRequest]) (*connect.Response[agentreplv1.ForgetRepositoryResponse], error) {
+	if err := c.record(req.Msg); err != nil {
+		return nil, err
+	}
+	if c.forgotten != nil {
+		return connect.NewResponse(c.forgotten), nil
+	}
+	return connect.NewResponse(&agentreplv1.ForgetRepositoryResponse{Result: &agentreplv1.ForgetRepositoryResponse_Success{Success: &agentreplv1.ForgetRepositorySuccess{}}}), nil
 }
 
 func registerSuccess(alreadyKnown bool) *agentreplv1.RegisterRepositoryResponse {
@@ -3665,6 +3677,98 @@ func TestRepositoryRegisterNeedsExactlyOnePath(t *testing.T) {
 
 			// Act
 			code := f.run(repositoryNoun, append([]string{"register"}, tt.args...)...)
+
+			// Assert
+			if code != exitFailure || len(f.client.requests) != 0 {
+				t.Fatalf("exit %d with %d request(s), want a usage failure and none", code, len(f.client.requests))
+			}
+		})
+	}
+}
+
+func TestRepositoryForgetSendsItsTarget(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		wantPath  string
+		wantUnder string
+	}{
+		{name: "a repository by an absolute path", args: []string{"/work/one/src"}, wantPath: "/work/one/src"},
+		{name: "here is the working directory", args: []string{"here"}, wantPath: "/wt/caller/src"},
+		{name: "a relative path counts from the working directory", args: []string{"../lib"}, wantPath: "/wt/caller/lib"},
+		{name: "every repository under a directory", args: []string{"-under", "/work"}, wantUnder: "/work"},
+		{name: "a relative directory counts from the working directory", args: []string{"-under", ".."}, wantUnder: "/wt/caller"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(repositoryNoun, append([]string{"forget"}, tt.args...)...)
+
+			// Assert
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q; want success", code, f.errOut.String())
+			}
+			req := only[*agentreplv1.ForgetRepositoryRequest](t, f)
+			if req.GetContaining().GetPath() != tt.wantPath || req.GetUnder().GetDir() != tt.wantUnder {
+				t.Fatalf("request %v, want path %q under %q", req, tt.wantPath, tt.wantUnder)
+			}
+		})
+	}
+}
+
+func TestRepositoryForgetPrintsTheForgottenRepositories(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.forgotten = &agentreplv1.ForgetRepositoryResponse{Result: &agentreplv1.ForgetRepositoryResponse_Success{Success: &agentreplv1.ForgetRepositorySuccess{
+		Forgotten: []*agentreplv1.ForgottenRepository{{Repository: &workspacev1.RepositoryRef{Id: "repo-9", Dir: "/work/one"}}}}}}
+
+	// Act
+	code := f.run(repositoryNoun, "forget", "-under", "/work")
+
+	// Assert
+	var printed agentreplv1.ForgetRepositoryResponse
+	if err := protojson.Unmarshal(f.out.Bytes(), &printed); err != nil || code != exitSuccess {
+		t.Fatalf("exit %d, stdout %q (%v); want a protojson success", code, f.out.String(), err)
+	}
+	if got := printed.GetSuccess().GetForgotten(); len(got) != 1 || got[0].GetRepository().GetId() != "repo-9" {
+		t.Fatalf("printed %v, want repo-9 forgotten", &printed)
+	}
+}
+
+func TestRepositoryForgetSurfacesTheDaemonsErrorArm(t *testing.T) {
+	// Arrange
+	f := newCLIFixture()
+	f.client.forgotten = &agentreplv1.ForgetRepositoryResponse{Result: &agentreplv1.ForgetRepositoryResponse_Error{Error: &agentreplv1.ForgetRepositoryError{
+		Cause: &agentreplv1.ForgetRepositoryError_UnknownRepository{UnknownRepository: &agentreplv1.ForgetRepositoryUnknownRepository{Dir: "/work/one"}}}}}
+
+	// Act
+	code := f.run(repositoryNoun, "forget", "/work/one")
+
+	// Assert
+	if code != exitRefused || !strings.Contains(f.out.String(), "unknownRepository") || !strings.Contains(f.errOut.String(), "does not know the repository at /work/one") {
+		t.Fatalf("exit %d, stdout %q, stderr %q; want refused naming unknownRepository", code, f.out.String(), f.errOut.String())
+	}
+}
+
+func TestRepositoryForgetNeedsExactlyOneTarget(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "nothing", args: nil},
+		{name: "two paths", args: []string{"/a", "/b"}},
+		{name: "a path and a directory", args: []string{"-under", "/work", "/a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(repositoryNoun, append([]string{"forget"}, tt.args...)...)
 
 			// Assert
 			if code != exitFailure || len(f.client.requests) != 0 {
