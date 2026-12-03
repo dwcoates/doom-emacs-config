@@ -107,6 +107,16 @@ func (f *Fleet) retireRecordedGate(ctx context.Context, ws ids.WorkspaceID, why 
 	return nil
 }
 
+// standDownForColdRead ends SESSION, already out of the fleet's map, because
+// its conversation's cache went cold: a gate standing, an answer re-opening
+// through a shim of its own, or a remote-control session compacted at its
+// lapse. It is a graceful teardown counted as the cold gate's stand-down, the
+// one way every such stand-down is made; REASON attributes the kill, and CTX
+// is the caller's, whose bound reaches the kill.
+func (f *Fleet) standDownForColdRead(ctx context.Context, ws ids.WorkspaceID, session *live, reason string) error {
+	return f.teardown(shimlife.WithStandDown(ctx, shimlife.StandDownColdGate), ws, session, false, reason)
+}
+
 // standDownAtGate stands down the shim a standing cold gate leaves held with no
 // session, keeping the gate. A shim a session runs on, a gate an answer has
 // taken (its resume runs through this shim), and a workspace with no gate or no
@@ -135,7 +145,7 @@ func (f *Fleet) standDownAtGate(ctx context.Context, ws ids.WorkspaceID) {
 	}
 	f.removeStoodDownLocked(ws)
 	f.mu.Unlock()
-	if err := f.teardown(shimlife.WithStandDown(ctx, shimlife.StandDownColdGate), ws, session, false, "the workspace stands at its cold gate, which runs no shim until it is answered"); err != nil {
+	if err := f.standDownForColdRead(ctx, ws, session, "the workspace stands at its cold gate, which runs no shim until it is answered"); err != nil {
 		log.Error(opColdGate, "the cold gate's shim could not be stood down", dlog.Context{"cause": err.Error()})
 		return
 	}
@@ -203,7 +213,7 @@ func (f *Fleet) standDownRunningForAnswer(ctx context.Context, log dlog.Logger, 
 	}
 	f.removeStoodDownLocked(ws)
 	f.mu.Unlock()
-	if err := f.teardown(shimlife.WithStandDown(context.WithoutCancel(ctx), shimlife.StandDownColdGate), ws, session, false,
+	if err := f.standDownForColdRead(context.WithoutCancel(ctx), ws, session,
 		"the answered cold gate re-opens its conversation through a shim of its own"); err != nil {
 		log.Error(opColdGate, "the session the answered gate stands over could not be stood down", dlog.Context{
 			"shim_pid": session.client.PID(), "cause": err.Error(),

@@ -3,6 +3,7 @@ package workspace
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/sessionlock"
+	"agent-repld/internal/shimlife"
 	"agent-repld/internal/shimsocket"
 	"agent-repld/internal/wsm"
 )
@@ -475,5 +477,41 @@ func TestAnAnswerWhoseRunningSessionWillNotStandDownFails(t *testing.T) {
 	}
 	if !recordedAt(f, "error", opColdGate, "the session the answered gate stands over could not be stood down") {
 		t.Fatalf("records = %+v, want the failed stand-down at ERROR", f.log.logger.Records())
+	}
+}
+
+func TestStandDownForColdReadEndsTheSessionGracefullyAsTheColdGates(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	session := &live{client: f.client, hostSessionID: "host-1"}
+
+	// Act.
+	err := f.fleet.standDownForColdRead(context.Background(), ws, session, "a reason of the caller's own")
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("standDownForColdRead = %v, want the session ended", err)
+	}
+	if len(f.client.kills) != 1 || f.client.kills[0].Force || f.client.kills[0].Reason != "a reason of the caller's own" {
+		t.Fatalf("kills = %+v, want one graceful kill attributed to the caller's reason", f.client.kills)
+	}
+	if want := string(ws) + " " + string(shimlife.StandDownColdGate); !slices.Contains(f.shimLife.standDowns, want) {
+		t.Fatalf("stand-downs = %v, want %q", f.shimLife.standDowns, want)
+	}
+}
+
+func TestStandDownForColdReadAnswersAFailedKill(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	f.client.killErr = errFake
+
+	// Act.
+	err := f.fleet.standDownForColdRead(context.Background(), ws, &live{client: f.client}, "a reason")
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), errFake.Error()) {
+		t.Fatalf("standDownForColdRead = %v, want the kill's failure", err)
 	}
 }

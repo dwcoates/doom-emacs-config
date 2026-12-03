@@ -45,6 +45,30 @@ func TestARefusedColdGateStandsAgainInOneHome(t *testing.T) {
 	}
 }
 
+// TestEveryColdGateStandDownGoesThroughOneHelper fails when a stand-down the
+// cold gate counts is made by hand instead of through standDownForColdRead,
+// the fleet's one graceful teardown for a conversation whose cache went cold.
+func TestEveryColdGateStandDownGoesThroughOneHelper(t *testing.T) {
+	sourcescan.InPackage(t, internalWorkspaceDir)
+	// Arrange
+	files := sourcescan.Production(t, internalWorkspaceDir)
+
+	// Act
+	sites, helpers := 0, 0
+	for _, file := range files {
+		sites += strings.Count(string(file.Source), "shimlife.StandDownColdGate")
+		helpers += strings.Count(string(file.Source), "f.standDownForColdRead(")
+	}
+
+	// Assert
+	if sites != 1 {
+		t.Fatalf("shimlife.StandDownColdGate is named at %d sites, want only standDownForColdRead's", sites)
+	}
+	if helpers != 3 {
+		t.Fatalf("standDownForColdRead is called at %d sites, want standDownAtGate, standDownRunningForAnswer and the remote-control compaction", helpers)
+	}
+}
+
 // TestEveryCreateSpecBuilderGoesThroughNewCreateSpec pins the one way a
 // production spec is built: no source of the daemon composes a CreateSpec
 // literal with fields (an empty one is only a zero value beside an error),
