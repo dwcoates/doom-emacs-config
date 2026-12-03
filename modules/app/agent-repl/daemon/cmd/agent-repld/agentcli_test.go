@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -3670,6 +3671,44 @@ func TestRepositoryRegisterNeedsExactlyOnePath(t *testing.T) {
 				t.Fatalf("exit %d with %d request(s), want a usage failure and none", code, len(f.client.requests))
 			}
 		})
+	}
+}
+
+func TestPathFromHere(t *testing.T) {
+	tests := []struct {
+		arg, want string
+	}{
+		{arg: "here", want: "/wt/caller/src"},
+		{arg: "/abs/./dir/", want: "/abs/dir"},
+		{arg: "../lib", want: "/wt/caller/lib"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.arg, func(t *testing.T) {
+			// Arrange
+			c := &cliCall{deps: cliDeps{getwd: func() (string, error) { return "/wt/caller/src", nil }}, errOut: io.Discard}
+
+			// Act
+			got, ok := c.pathFromHere(tt.arg)
+
+			// Assert
+			if !ok || got != tt.want {
+				t.Fatalf("pathFromHere(%q) = (%q, %v), want %q", tt.arg, got, ok, tt.want)
+			}
+		})
+	}
+}
+
+func TestPathFromHereReportsAnUnreadableWorkingDirectory(t *testing.T) {
+	// Arrange
+	var errOut bytes.Buffer
+	c := &cliCall{deps: cliDeps{getwd: func() (string, error) { return "", errors.New("gone") }}, errOut: &errOut}
+
+	// Act
+	_, ok := c.pathFromHere("here")
+
+	// Assert
+	if ok || !strings.Contains(errOut.String(), "read the working directory: gone") {
+		t.Fatalf("pathFromHere = %v, stderr %q; want the failure reported", ok, errOut.String())
 	}
 }
 
