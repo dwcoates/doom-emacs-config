@@ -601,27 +601,32 @@ export function mountFeed(
     // waits until a reader sees it, and then resumes from what it holds.
     await ctx.streams.awake(signal);
     if (disposed || signal.aborted) return;
-    const resume = root.resume();
-    const askedAt = performance.now();
-    log.info("asked for the root feed's newest page", {
-      operation: "feed.open-asked",
-      context: { resume: resume !== undefined, held: resume?.held.length ?? 0 },
+    // THE REOPEN IS A STEP OF THE FEED'S WALK QUEUE (FeedController.reopen):
+    // a "load previous page" asked while it is in flight pages above the keys
+    // this daemon's answer placed, never above a predecessor's.
+    const response = await root.reopen(async (resume) => {
+      if (disposed || signal.aborted) return null;
+      const askedAt = performance.now();
+      log.info("asked for the root feed's newest page", {
+        operation: "feed.open-asked",
+        context: { resume: resume !== undefined, held: resume?.held.length ?? 0 },
+      });
+      const answer: OpenFeedResponse = await callUnary(
+        ctx,
+        "OpenFeed",
+        (c) => c.openFeed(buildOpenFeedRequest(ctx.workspace, undefined, resume)),
+        OpenFeedResponseSchema,
+      );
+      log.info("the root feed's newest page arrived", {
+        operation: "feed.open-answered",
+        context: { rpc_ms: Math.round(performance.now() - askedAt) },
+      });
+      return disposed || signal.aborted ? null : answer;
     });
-    const response: OpenFeedResponse = await callUnary(
-      ctx,
-      "OpenFeed",
-      (c) => c.openFeed(buildOpenFeedRequest(ctx.workspace, undefined, resume)),
-      OpenFeedResponseSchema,
-    );
-    log.info("the root feed's newest page arrived", {
-      operation: "feed.open-answered",
-      context: { rpc_ms: Math.round(performance.now() - askedAt) },
-    });
-    if (disposed || signal.aborted) return;
+    if (response === null) return;
     const result = requireCase(response.result, "OpenFeedResponse.result");
     switch (result.case) {
       case "success": {
-        root.applyOpened(requireMessage(result.value.page, "OpenFeedSuccess.page"), result.value.resumed);
         openFirstPage();
         // THE ROOT FEED'S OPEN STATES ITS HELD SECTION, as of the same pin as
         // the page: the tail then carries every later change of it.

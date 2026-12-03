@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { isStill } from "../bubble/still.js";
 import { boxRect as scriptedRect } from "../dom-rect.js";
 import { clone, create, type MessageInitShape } from "@bufbuild/protobuf";
-import { OpenFeedResumedSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
+import {
+  OpenFeedResponseSchema,
+  OpenFeedResumedSchema,
+  type FeedResume,
+  type OpenFeedResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
 import {
   FeedBreadcrumbSchema,
   FeedHoverStampSchema,
@@ -19,7 +24,7 @@ import {
   type FeedResponse,
   type FeedRow,
 } from "../../../proto/gen/ts/frontend/v1/feed_pb";
-import { GetFeedPageResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_get_feed_page_pb";
+import { GetFeedPageResponseSchema, type GetFeedPageResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_get_feed_page_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { hoverStampOf } from "../../src/feed/hover-stamp.js";
 import { installPromptEcho } from "../../src/prompt-echo.js";
@@ -448,6 +453,181 @@ describe("createFeedController: resuming", () => {
     controller.applyPage(page([userPromptRow("a", "1")]), "replace");
     controller.applyOpened(page([userPromptRow("b", "2")]), create(OpenFeedResumedSchema, { standing: [feedId("a"), feedId("b")] }));
     expect(drawnIds(host)).toEqual(["a", "b"]);
+  });
+});
+
+// A REOPEN IS A STEP OF THE WALK QUEUE (FeedController.reopen). Regression,
+// 2026-12-03: a "load previous page" clicked while a resume was in flight
+// paged above the predecessor daemon's key, and its page re-pushed the held
+// prompt row at the successor's key, logged as a broken order invariant
+// 11ms before the resume rekeyed the same row as handled.
+describe("createFeedController: reopening", () => {
+  /** A resumed open's success: PAGE, with STANDING named still on it. */
+  function resumedAnswer(rows: FeedRow[], standing: string[]): OpenFeedResponse {
+    return create(OpenFeedResponseSchema, {
+      result: {
+        case: "success",
+        value: { page: page(rows), resumed: create(OpenFeedResumedSchema, { standing: standing.map(feedId) }) },
+      },
+    });
+  }
+
+  /** A page holding a prompt at k0100 and a response at k0200, with older pages above. */
+  function heldPage(): ReturnType<typeof page> {
+    return page([withOrder(userPromptRow("p", "1"), "k0100"), withOrder(responseRow("r"), "k0200")], { hasMore: true });
+  }
+
+  /** An OPEN whose answer the test hands over, and the resume it was asked with. */
+  function deferredOpen(): {
+    open: (resume: FeedResume | undefined) => Promise<OpenFeedResponse | null>;
+    asked: () => FeedResume | undefined | "unasked";
+    answer: (response: OpenFeedResponse | null) => void;
+  } {
+    let asked: FeedResume | undefined | "unasked" = "unasked";
+    let answer: (response: OpenFeedResponse | null) => void = () => {
+      throw new Error("the open was never asked");
+    };
+    return {
+      open: (resume) => {
+        asked = resume;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+      asked: () => asked,
+      answer: (response) => answer(response),
+    };
+  }
+
+  it("hands OPEN what the feed holds and applies its success", async () => {
+    // Arrange
+    const { controller, host } = fixture();
+    controller.applyPage(heldPage(), "replace");
+    // Act
+    const answered = await controller.reopen(async (resume) => {
+      expect(resume?.held.length).toBe(controller.resume()?.held.length);
+      return resumedAnswer([withOrder(responseRow("n"), "k0300")], ["p", "r", "n"]);
+    });
+    // Assert
+    expect({ drawn: drawnIds(host), answered: answered?.result.case }).toEqual({ drawn: ["p", "r", "n"], answered: "success" });
+  });
+
+  it("applies nothing when OPEN gives up before an answer", async () => {
+    // Arrange
+    const { controller, host } = fixture();
+    controller.applyPage(heldPage(), "replace");
+    // Act
+    const answered = await controller.reopen(async () => null);
+    // Assert
+    expect({ drawn: drawnIds(host), answered }).toEqual({ drawn: ["p", "r"], answered: null });
+  });
+
+  it("applies nothing for a refusal, and answers it to the asker", async () => {
+    // Arrange
+    const { controller, host } = fixture();
+    controller.applyPage(heldPage(), "replace");
+    // Act
+    const answered = await controller.reopen(async () =>
+      create(OpenFeedResponseSchema, { result: { case: "error", value: {} } }),
+    );
+    // Assert
+    expect({ drawn: drawnIds(host), answered: answered?.result.case }).toEqual({ drawn: ["p", "r"], answered: "error" });
+  });
+
+  it("holds a walk asked meanwhile until the reopen's answer is placed", async () => {
+    // Arrange
+    const h = harness({
+      getFeedPage: () =>
+        create(GetFeedPageResponseSchema, { result: { case: "success", value: page([withOrder(responseRow("o"), "k0050")]) } }),
+    });
+    const { controller, host } = fixture(h);
+    controller.applyPage(heldPage(), "replace");
+    const open = deferredOpen();
+    const reopened = controller.reopen(open.open);
+    // Act
+    host.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    // Assert
+    expect(h.calls.getFeedPage).toEqual([]);
+    open.answer(null);
+    await reopened;
+  });
+
+  it("walks above the key the reopen placed, not the predecessor's", async () => {
+    // Arrange
+    const h = harness({
+      getFeedPage: () =>
+        create(GetFeedPageResponseSchema, { result: { case: "success", value: page([withOrder(responseRow("o"), "k0050")]) } }),
+    });
+    const { controller, host } = fixture(h);
+    controller.applyPage(heldPage(), "replace");
+    const open = deferredOpen();
+    const reopened = controller.reopen(open.open);
+    host.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    // Act
+    open.answer(resumedAnswer([withOrder(userPromptRow("p", "1"), "k0300")], ["p", "r"]));
+    await reopened;
+    await settle();
+    // Assert
+    const ask = h.calls.getFeedPage[0]?.page;
+    expect(ask?.case === "olderThan" ? ask.value.oldestHeld?.key : undefined).toBe("k0200");
+  });
+
+  it("records no order violation when the walk's page carries the resumed row's new key", async () => {
+    // Arrange
+    const capture = captureLogRecords();
+    const h = harness({
+      getFeedPage: () =>
+        create(GetFeedPageResponseSchema, {
+          result: {
+            case: "success",
+            value: page([withOrder(responseRow("o"), "k0050"), withOrder(userPromptRow("p", "1"), "k0300")]),
+          },
+        }),
+    });
+    const { controller, host } = fixture(h);
+    controller.applyPage(heldPage(), "replace");
+    const open = deferredOpen();
+    const reopened = controller.reopen(open.open);
+    host.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    // Act
+    open.answer(resumedAnswer([withOrder(userPromptRow("p", "1"), "k0300")], ["p", "r"]));
+    await reopened;
+    await settle();
+    // Assert
+    const records = await forwardedRecords(capture);
+    expect(records.filter((record) => record.operation === "feed.row-order-changed")).toEqual([]);
+  });
+
+  it("names the rows a walk already in flight placed once that walk lands", async () => {
+    // Arrange
+    let landWalk: (response: GetFeedPageResponse) => void = () => undefined;
+    const h = harness({
+      getFeedPage: () =>
+        new Promise((resolve) => {
+          landWalk = resolve;
+        }),
+    });
+    const older = withOrder(responseRow("o"), "k0050");
+    older.revision = create(FeedRowRevisionSchema, { digest: "ro" });
+    const { controller, host } = fixture(h);
+    controller.applyPage(heldPage(), "replace");
+    host.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    const open = deferredOpen();
+    const reopened = controller.reopen(open.open);
+    // Act
+    landWalk(create(GetFeedPageResponseSchema, {
+      result: { case: "success", value: page([older]) },
+    }));
+    await settle();
+    // Assert
+    const asked = open.asked();
+    expect(asked === "unasked" ? "unasked" : asked?.held.map((row) => row.id?.value)).toContain("o");
+    open.answer(null);
+    await reopened;
   });
 });
 
