@@ -574,6 +574,48 @@ func TestCreateSendsEveryChoiceItNames(t *testing.T) {
 	}
 }
 
+func TestCreateSendsTheTranscriptItForks(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		wantPath string
+		wantErr  string
+	}{
+		{name: "an absolute path", args: []string{"-transcript", "/accounts/personal/projects/-w/s.jsonl"}, wantPath: "/accounts/personal/projects/-w/s.jsonl"},
+		{name: "a path relative to the working directory", args: []string{"-transcript", "../s.jsonl"}, wantPath: "/wt/caller/s.jsonl"},
+		{name: "no path", wantErr: "names the transcript it forks with -transcript"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+			args := append([]string{"create", "-repository", "here", "-relationship", "peer", "-context", "transcript", "-name", "restored"}, tt.args...)
+
+			// Act
+			code := f.run(workspaceNoun, args...)
+
+			// Assert
+			if tt.wantErr != "" {
+				for _, req := range f.client.requests {
+					if _, created := req.(*agentreplv1.CreateWorkspaceRequest); created {
+						t.Fatalf("sent %v, want no create for a usage failure", req)
+					}
+				}
+				if code == exitSuccess || !strings.Contains(f.errOut.String(), tt.wantErr) {
+					t.Fatalf("exit %d, stderr %q; want the usage failure %q", code, f.errOut.String(), tt.wantErr)
+				}
+				return
+			}
+			if code != exitSuccess {
+				t.Fatalf("exit %d, stderr %q", code, f.errOut.String())
+			}
+			if got := only[*agentreplv1.CreateWorkspaceRequest](t, f).GetContextOrigin().GetTranscript().GetPath(); got != tt.wantPath {
+				t.Fatalf("transcript = %q, want %q", got, tt.wantPath)
+			}
+		})
+	}
+}
+
 func TestCreateSendsTheNameItNamesInEitherForm(t *testing.T) {
 	tests := []struct {
 		name    string

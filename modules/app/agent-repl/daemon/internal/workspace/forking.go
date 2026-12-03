@@ -132,25 +132,19 @@ func (f *Fleet) makeFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceI
 // workspace has, so nothing drives the copied conversation and no turn of it
 // can be in flight. Its transcript sits under the account root the
 // workspace's session records, which the bind kept.
+//
+// A TRANSCRIPT FILE IS FORKED THE SAME WAY (pending.Transcript): no workspace
+// drives the conversation it holds, so it too is forked whole, under no hold,
+// and only where it is filed differs: the directory it ran in and the root it
+// is filed under, which the create read from the file.
 func (f *Fleet) makeOwnFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, client shimclient.Client, pending wsm.PendingFork) (string, error) {
 	log = log.With(dlog.Context{"parent_vendor_session_id": pending.ParentVendorSessionID})
-	record, err := f.deps.DB.Workspace(ctx, ws)
+	dir, root, err := f.ownForkLocation(ctx, log, ws, pending)
 	if err != nil {
-		log.Error(opBringUp, "the workspace whose own conversation is forked could not be read", dlog.Context{"cause": err.Error()})
-		return "", fmt.Errorf("%w: read the workspace %q: %w", ErrForkRefused, ws, err)
-	}
-	conv, err := readRecordedSession(ctx, f.deps.DB, ws)
-	if err != nil {
-		log.Error(opBringUp, "the session of the workspace whose own conversation is forked could not be read", dlog.Context{"cause": err.Error()})
-		return "", fmt.Errorf("%w: read the workspace's session: %w", ErrForkRefused, err)
-	}
-	root := conv.session.ConfigDir
-	if root == "" {
-		log.Error(opBringUp, "the workspace whose own conversation is forked records no account root", nil)
-		return "", fmt.Errorf("%w: workspace %q records no account root for its conversation", ErrForkRefused, ws)
+		return "", err
 	}
 	point := wholeForkPoint(f.now().UnixMilli())
-	made, err := forkThrough(ctx, log, client, ws, ws, record.Dir, root, pending.ParentVendorSessionID, point)
+	made, err := forkThrough(ctx, log, client, ws, ws, dir, root, pending.ParentVendorSessionID, point)
 	if err != nil {
 		return "", err
 	}
@@ -164,6 +158,33 @@ func (f *Fleet) makeOwnFork(ctx context.Context, log dlog.Logger, ws ids.Workspa
 		"vendor_session_id": made.vendorSessionID, "parent_book": made.lineage.ParentBook, "through_ms": made.lineage.ThroughMs,
 	})
 	return made.vendorSessionID, nil
+}
+
+// ownForkLocation answers where the conversation an own fork copies is
+// filed: the transcript's directory and root for a fork of a transcript file,
+// else WS's own directory and the account root its session records.
+func (f *Fleet) ownForkLocation(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, pending wsm.PendingFork) (string, string, error) {
+	if !pending.Transcript.IsZero() {
+		log.Info(opBringUp, "the own fork copies a transcript file's conversation", dlog.Context{
+			"parent_dir": pending.Transcript.Dir, "parent_account_root": pending.Transcript.AccountRoot,
+		})
+		return pending.Transcript.Dir, pending.Transcript.AccountRoot, nil
+	}
+	record, err := f.deps.DB.Workspace(ctx, ws)
+	if err != nil {
+		log.Error(opBringUp, "the workspace whose own conversation is forked could not be read", dlog.Context{"cause": err.Error()})
+		return "", "", fmt.Errorf("%w: read the workspace %q: %w", ErrForkRefused, ws, err)
+	}
+	conv, err := readRecordedSession(ctx, f.deps.DB, ws)
+	if err != nil {
+		log.Error(opBringUp, "the session of the workspace whose own conversation is forked could not be read", dlog.Context{"cause": err.Error()})
+		return "", "", fmt.Errorf("%w: read the workspace's session: %w", ErrForkRefused, err)
+	}
+	if conv.session.ConfigDir == "" {
+		log.Error(opBringUp, "the workspace whose own conversation is forked records no account root", nil)
+		return "", "", fmt.Errorf("%w: workspace %q records no account root for its conversation", ErrForkRefused, ws)
+	}
+	return record.Dir, conv.session.ConfigDir, nil
 }
 
 // wholeForkPoint is the point of a fork that carries a whole conversation

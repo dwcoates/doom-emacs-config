@@ -4531,6 +4531,103 @@ func TestCreateWorkspaceForksTheSessionThatSpawnedASubagent(t *testing.T) {
 	}
 }
 
+func TestCreateWorkspaceForksATranscriptByItsAbsolutePath(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		want func(t *testing.T, h *harness, resp *agentreplv1.CreateWorkspaceResponse, err error)
+	}{
+		{name: "an absolute path reaches the create", path: "/accounts/personal/projects/-w/s.jsonl",
+			want: func(t *testing.T, h *harness, resp *agentreplv1.CreateWorkspaceResponse, err error) {
+				if err != nil || resp.GetSuccess() == nil {
+					t.Fatalf("CreateWorkspace = %v, %v; want success", resp, err)
+				}
+				spec := h.Verbs.createSpecs[0]
+				if spec.ForkTranscript != "/accounts/personal/projects/-w/s.jsonl" || spec.ForkFrom != nil {
+					t.Fatalf("spec = transcript %q fork %v; want the transcript alone", spec.ForkTranscript, spec.ForkFrom)
+				}
+			}},
+		{name: "a relative path is malformed", path: "projects/-w/s.jsonl",
+			want: func(t *testing.T, h *harness, _ *agentreplv1.CreateWorkspaceResponse, err error) {
+				if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.createSpecs) != 0 {
+					t.Fatalf("code = %v (%v), creates %d; want InvalidArgument and nothing created", connect.CodeOf(err), err, len(h.Verbs.createSpecs))
+				}
+			}},
+		{name: "a blank path is malformed",
+			want: func(t *testing.T, h *harness, _ *agentreplv1.CreateWorkspaceResponse, err error) {
+				if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.createSpecs) != 0 {
+					t.Fatalf("code = %v (%v), creates %d; want InvalidArgument and nothing created", connect.CodeOf(err), err, len(h.Verbs.createSpecs))
+				}
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			repoRef := registeredRepoRef(h)
+			h.Verbs.createRec = wsm.Workspace{ID: "ws-created", Dir: "/tmp/ws", Name: "minted"}
+			req := validCreate(func(r *agentreplv1.CreateWorkspaceRequest) {
+				r.ContextOrigin = &agentreplv1.WorkspaceContextOrigin{Origin: &agentreplv1.WorkspaceContextOrigin_Transcript{
+					Transcript: &agentreplv1.WorkspaceContextOriginTranscript{Path: tt.path}}}
+			})
+			req.Repository = repoRef
+
+			// Act
+			resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+			// Assert
+			var msg *agentreplv1.CreateWorkspaceResponse
+			if resp != nil {
+				msg = resp.Msg
+			}
+			tt.want(t, h, msg, err)
+		})
+	}
+}
+
+func TestCreateWorkspaceAnswersATranscriptRefusalOnItsArm(t *testing.T) {
+	tests := []struct {
+		name   string
+		arm    string
+		fields map[string]any
+		check  func(e *agentreplv1.CreateWorkspaceError) bool
+	}{
+		{name: "missing", arm: workspace.ArmTranscriptMissing, fields: map[string]any{"path": "/p.jsonl"},
+			check: func(e *agentreplv1.CreateWorkspaceError) bool {
+				return e.GetTranscriptMissing().GetPath() == "/p.jsonl"
+			}},
+		{name: "unreadable", arm: workspace.ArmTranscriptUnreadable, fields: map[string]any{"path": "/p.jsonl", "detail": "open: denied"},
+			check: func(e *agentreplv1.CreateWorkspaceError) bool {
+				return e.GetTranscriptUnreadable().GetPath() == "/p.jsonl" && e.GetTranscriptUnreadable().GetDetail() == "open: denied"
+			}},
+		{name: "not a transcript", arm: workspace.ArmNotATranscript, fields: map[string]any{"path": "/p.jsonl", "detail": "not named"},
+			check: func(e *agentreplv1.CreateWorkspaceError) bool {
+				return e.GetNotATranscript().GetPath() == "/p.jsonl" && e.GetNotATranscript().GetDetail() == "not named"
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			repoRef := registeredRepoRef(h)
+			h.Verbs.createErr = &workspace.Refusal{Rpc: "CreateWorkspace", Arm: tt.arm, Reason: "refused", Fields: tt.fields}
+			req := validCreate(func(r *agentreplv1.CreateWorkspaceRequest) {
+				r.ContextOrigin = &agentreplv1.WorkspaceContextOrigin{Origin: &agentreplv1.WorkspaceContextOrigin_Transcript{
+					Transcript: &agentreplv1.WorkspaceContextOriginTranscript{Path: "/p.jsonl"}}}
+			})
+			req.Repository = repoRef
+
+			// Act
+			resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+			// Assert
+			if err != nil || !tt.check(resp.Msg.GetError()) {
+				t.Fatalf("CreateWorkspace = %v, %v; want the %s arm with its evidence", resp, err, tt.arm)
+			}
+		})
+	}
+}
+
 // TestForgetRepositoryRefusesAMalformedRequest pins an unset target, a blank
 // path and a blank directory as malformed requests that reach no verb.
 func TestForgetRepositoryRefusesAMalformedRequest(t *testing.T) {

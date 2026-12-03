@@ -7,6 +7,7 @@ import (
 	"agentrepl/logging/logsite"
 
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -707,8 +708,13 @@ func validateWorkspaceContextOrigin(field string, c *agentreplv1.WorkspaceContex
 			return invalid(field+".subagent.agent_id", "a subagent fork names the subagent")
 		}
 		return nil
+	case *agentreplv1.WorkspaceContextOrigin_Transcript:
+		if !filepath.IsAbs(origin.Transcript.GetPath()) {
+			return invalid(field+".transcript.path", "a transcript fork names its transcript by an absolute path")
+		}
+		return nil
 	}
-	return invalid(field, "a context origin arm (fresh, fork or subagent) is required")
+	return invalid(field, "a context origin arm (fresh, fork, subagent or transcript) is required")
 }
 
 // validateWorkspaceRelationship is WorkspaceRelationship's base function.

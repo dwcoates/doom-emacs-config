@@ -151,6 +151,7 @@ func (s *server) CreateWorkspace(
 		}
 		spec.ForkFrom, spec.ForkSubagent = &spawner, strings.TrimSpace(sub.GetAgentId())
 	}
+	spec.ForkTranscript = req.Msg.GetContextOrigin().GetTranscript().GetPath()
 	spec.SlackThread = req.Msg.GetSlackOrigin().GetThreadUrl()
 	spec.SlackSubscribe = slackSubscribeOf(req.Msg.GetSlackOrigin())
 	spec.Backlogged = req.Msg.GetBacklogged()

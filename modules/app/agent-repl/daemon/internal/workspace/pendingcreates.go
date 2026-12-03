@@ -768,12 +768,15 @@ func createKey(spec CreateSpec) string {
 		Placement  *heldPlacement
 		// The one-shot's source and landing effects, omitted when unset, so a
 		// create with none keys as it did before they existed.
-		SourceBranch string       `json:",omitempty"`
-		ForkSubagent string       `json:",omitempty"`
-		Cleanup      bool         `json:",omitempty"`
-		Effects      *heldEffects `json:",omitempty"`
+		SourceBranch string `json:",omitempty"`
+		ForkSubagent string `json:",omitempty"`
+		// The transcript forked, omitted when unset, so a create forking none
+		// keys as it did before transcript forks existed.
+		ForkTranscript string       `json:",omitempty"`
+		Cleanup        bool         `json:",omitempty"`
+		Effects        *heldEffects `json:",omitempty"`
 	}{
-		SourceBranch: spec.SourceBranch, ForkSubagent: spec.ForkSubagent, Cleanup: spec.CleanupSourceWorktree, Effects: heldEffectsOf(spec.Effects),
+		SourceBranch: spec.SourceBranch, ForkSubagent: spec.ForkSubagent, ForkTranscript: spec.ForkTranscript, Cleanup: spec.CleanupSourceWorktree, Effects: heldEffectsOf(spec.Effects),
 		Backlogged: spec.Backlogged, Placement: heldPlacementOf(spec.Placement),
 		// THE KEY SPELLS THE KIND BY NUMBER, so a spec that names none still
 		// keys, and is refused by the create's validation rather than here.
@@ -860,15 +863,19 @@ type heldSpec struct {
 	Effects               *heldEffects `json:"effects,omitempty"`
 	Parent                string       `json:"parent,omitempty"`
 	ForkFrom              string       `json:"fork_from,omitempty"`
-	Requester             string       `json:"requester,omitempty"`
-	ConsentedUngatedMode  string       `json:"consented_ungated_mode,omitempty"`
-	PreDeploy             []string     `json:"pre_deploy,omitempty"`
-	PostDeploy            []string     `json:"post_deploy,omitempty"`
-	Name                  string       `json:"name,omitempty"`
-	Model                 string       `json:"model,omitempty"`
-	PermissionMode        string       `json:"permission_mode,omitempty"`
-	Priority              *int         `json:"priority,omitempty"`
-	SlackThread           string       `json:"slack_thread,omitempty"`
+	// ForkTranscript is the transcript file the create forks; a row written
+	// before transcript forks existed has none, which is what its create
+	// meant.
+	ForkTranscript       string   `json:"fork_transcript,omitempty"`
+	Requester            string   `json:"requester,omitempty"`
+	ConsentedUngatedMode string   `json:"consented_ungated_mode,omitempty"`
+	PreDeploy            []string `json:"pre_deploy,omitempty"`
+	PostDeploy           []string `json:"post_deploy,omitempty"`
+	Name                 string   `json:"name,omitempty"`
+	Model                string   `json:"model,omitempty"`
+	PermissionMode       string   `json:"permission_mode,omitempty"`
+	Priority             *int     `json:"priority,omitempty"`
+	SlackThread          string   `json:"slack_thread,omitempty"`
 	// SlackSubscribe is the subscription at creation's mode; a row written
 	// before it existed has none, which is what its create meant.
 	SlackSubscribe string `json:"slack_subscribe,omitempty"`
@@ -990,7 +997,7 @@ func encodeHeldSpec(spec CreateSpec) (string, error) {
 		ContextWorkspace: ids.Optional(spec.ContextWorkspace), ContextSelection: heldSelectionOf(spec.ContextSelection),
 		SourceBranch: spec.SourceBranch, Parent: ids.Optional(spec.Parent),
 		ForkSubagent: spec.ForkSubagent, CleanupSourceWorktree: spec.CleanupSourceWorktree, Effects: heldEffectsOf(spec.Effects),
-		ForkFrom: ids.Optional(spec.ForkFrom), Requester: ids.Optional(spec.Requester),
+		ForkFrom: ids.Optional(spec.ForkFrom), ForkTranscript: spec.ForkTranscript, Requester: ids.Optional(spec.Requester),
 		ConsentedUngatedMode: spec.ConsentedUngatedMode, PreDeploy: hookBytes(spec.DeployHooks.PreDeploy),
 		PostDeploy: hookBytes(spec.DeployHooks.PostDeploy), Name: spec.Name, Model: spec.Model, PermissionMode: spec.PermissionMode,
 		SlackThread: spec.SlackThread, SlackSubscribe: string(spec.SlackSubscribe), Originator: spec.originator.String(),
@@ -1041,7 +1048,7 @@ func decodeHeldSpec(encoded string) (CreateSpec, error) {
 	spec.ContextWorkspace, spec.ContextSelection = optionalID(held.ContextWorkspace), contextSelectionOf(held.ContextSelection)
 	spec.SourceBranch, spec.Parent = held.SourceBranch, optionalID(held.Parent)
 	spec.ForkSubagent, spec.CleanupSourceWorktree, spec.Effects = held.ForkSubagent, held.CleanupSourceWorktree, held.Effects.effects()
-	spec.ForkFrom, spec.Requester = optionalID(held.ForkFrom), optionalID(held.Requester)
+	spec.ForkFrom, spec.ForkTranscript, spec.Requester = optionalID(held.ForkFrom), held.ForkTranscript, optionalID(held.Requester)
 	spec.ConsentedUngatedMode, spec.DeployHooks = held.ConsentedUngatedMode, wsm.DeployHooks{PreDeploy: pre, PostDeploy: post}
 	spec.Name, spec.Model, spec.PermissionMode, spec.SlackThread = held.Name, held.Model, held.PermissionMode, held.SlackThread
 	spec.SlackSubscribe = wsm.SlackThreadMode(held.SlackSubscribe)

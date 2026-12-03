@@ -66,6 +66,12 @@ func describeCreateRefusal(e *agentreplv1.CreateWorkspaceError) (string, error) 
 		return fmt.Sprintf("the source branch %s does not exist in the repository", r.UnknownSourceBranch.GetBranch()), nil
 	case *agentreplv1.CreateWorkspaceError_UnknownSubagent:
 		return fmt.Sprintf("no workspace's session of the repository holds the subagent %s", r.UnknownSubagent.GetAgentId()), nil
+	case *agentreplv1.CreateWorkspaceError_TranscriptMissing:
+		return fmt.Sprintf("nothing is on disk at the transcript %s", r.TranscriptMissing.GetPath()), nil
+	case *agentreplv1.CreateWorkspaceError_TranscriptUnreadable:
+		return fmt.Sprintf("the transcript %s could not be read (%s)", r.TranscriptUnreadable.GetPath(), r.TranscriptUnreadable.GetDetail()), nil
+	case *agentreplv1.CreateWorkspaceError_NotATranscript:
+		return fmt.Sprintf("%s is no vendor transcript (%s)", r.NotATranscript.GetPath(), r.NotATranscript.GetDetail()), nil
 	case *agentreplv1.CreateWorkspaceError_UnknownCloseAfter:
 		return fmt.Sprintf("the workspace to close once the one-shot lands, %s, is not open, is in another repository, or is the requester itself", r.UnknownCloseAfter.GetWorkspace().GetDir()), nil
 	case *agentreplv1.CreateWorkspaceError_OriginFetchFailed:

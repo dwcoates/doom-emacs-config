@@ -124,6 +124,13 @@ const (
 	// ArmUnknownSubagent refuses a subagent fork no workspace's session holds
 	// (agentrepl.v1.CreateWorkspaceError.unknown_subagent).
 	ArmUnknownSubagent = "unknown_subagent"
+	// ArmTranscriptUnreadable and ArmNotATranscript refuse a transcript fork
+	// whose file cannot be read, or is no vendor transcript
+	// (agentrepl.v1.CreateWorkspaceError.transcript_unreadable,
+	// not_a_transcript); one whose path names nothing on disk is refused on
+	// ArmTranscriptMissing. Each carries `path`, and these two `detail`.
+	ArmTranscriptUnreadable = "transcript_unreadable"
+	ArmNotATranscript       = "not_a_transcript"
 	// ArmUnknownCloseAfter refuses a one-shot whose close-after workspace is
 	// not open, is of another repository, or is its requester
 	// (agentrepl.v1.CreateWorkspaceError.unknown_close_after).
@@ -211,7 +218,9 @@ const (
 	// is a genuinely VANISHED transcript, named rather than described.
 	ArmUnknownSession = "unknown_session"
 	// ArmTranscriptMissing is a resume whose vendor transcript file is gone —
-	// refused BEFORE any process spawns.
+	// refused BEFORE any process spawns — and a create forking a transcript
+	// path that names nothing on disk
+	// (agentrepl.v1.CreateWorkspaceError.transcript_missing).
 	ArmTranscriptMissing = "transcript_missing"
 	// ArmUnknownTask is a task ref naming no task this daemon minted.
 	ArmUnknownTask = "unknown_task"

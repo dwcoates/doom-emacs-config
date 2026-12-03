@@ -121,6 +121,15 @@ type CreateSpec struct {
 	// branch source (forkedElsewhere), the first message opens with the note
 	// naming it.
 	ForkFrom *ids.WorkspaceID
+	// ForkTranscript, when set, is the absolute path of a vendor transcript
+	// FILE whose conversation is forked into this workspace
+	// (agentrepl.v1.WorkspaceContextOriginTranscript). Exclusive of ForkFrom.
+	// The create reads it (account.ReadTranscriptSource) before anything is
+	// named, refusing a path that is no transcript, and keeps what it read in
+	// transcript.
+	ForkTranscript string
+	// transcript is ForkTranscript as the create read it, nil until then.
+	transcript *account.TranscriptSource
 	// Requester is the workspace whose agent asked for the create, nil when
 	// the user asked (agentrepl.v1.WorkspaceRequester). Recorded on the
 	// workspace; it is never told about its own act.
