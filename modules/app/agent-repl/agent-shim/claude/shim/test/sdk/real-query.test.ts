@@ -615,7 +615,7 @@ describe("the vendor spawner", () => {
     // Arrange.
     const child = new FakeChild();
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -625,11 +625,39 @@ describe("the vendor spawner", () => {
     expect(seen).toEqual([{ code: 137, signal: null }]);
   });
 
+  it("reports the spawn of a child that ran", () => {
+    // Arrange.
+    const child = new FakeChild();
+    child.pid = 4242;
+    let spawns = 0;
+    const spawner = vendorSpawner({ onChildExit: () => undefined, onChildSpawn: () => (spawns += 1) }, () => child as never);
+
+    // Act.
+    spawner(spawnOptions());
+
+    // Assert.
+    expect(spawns).toBe(1);
+  });
+
+  it("reports no spawn for a child whose spawn failed", () => {
+    // Arrange.
+    const child = new FakeChild();
+    let spawns = 0;
+    const spawner = vendorSpawner({ onChildExit: () => undefined, onChildSpawn: () => (spawns += 1) }, () => child as never);
+
+    // Act.
+    spawner(spawnOptions());
+    child.fail(Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }));
+
+    // Assert.
+    expect(spawns).toBe(0);
+  });
+
   it("reports the signal that killed the child", () => {
     // Arrange.
     const child = new FakeChild();
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -643,7 +671,7 @@ describe("the vendor spawner", () => {
     // Arrange.
     const child = new FakeChild();
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
     const err = Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" });
 
     // Act.
@@ -658,7 +686,7 @@ describe("the vendor spawner", () => {
     // Arrange.
     const child = new FakeChild();
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -673,7 +701,7 @@ describe("the vendor spawner", () => {
     const child = new FakeChild();
     child.pid = 4242;
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -687,7 +715,7 @@ describe("the vendor spawner", () => {
     // Arrange.
     const child = new FakeChild();
     const seen: VendorChildExit[] = [];
-    const spawner = vendorSpawner((exit) => seen.push(exit), undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: (exit) => seen.push(exit) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -706,7 +734,7 @@ describe("the vendor spawner", () => {
     // Arrange.
     const child = new FakeChild();
     const said: string[] = [];
-    const spawner = vendorSpawner(() => undefined, (chunk) => said.push(chunk), () => child as never);
+    const spawner = vendorSpawner({ onChildExit: () => undefined, onStderr: (chunk) => said.push(chunk) }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -719,7 +747,7 @@ describe("the vendor spawner", () => {
   it("reads the child's stderr as text", () => {
     // Arrange.
     const child = new FakeChild();
-    const spawner = vendorSpawner(() => undefined, () => undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: () => undefined, onStderr: () => undefined }, () => child as never);
 
     // Act.
     spawner(spawnOptions());
@@ -731,7 +759,7 @@ describe("the vendor spawner", () => {
   it("hands the SDK the child it spawned", () => {
     // Arrange.
     const child = new FakeChild();
-    const spawner = vendorSpawner(() => undefined, undefined, () => child as never);
+    const spawner = vendorSpawner({ onChildExit: () => undefined }, () => child as never);
 
     // Act.
     const spawned = spawner(spawnOptions());

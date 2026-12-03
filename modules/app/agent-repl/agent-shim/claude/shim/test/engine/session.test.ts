@@ -215,6 +215,8 @@ function harness(
     skillWatchFs?: SkillWatchFs;
     /** How long StartSession waits for its one control round-trip to answer. */
     liveSignalTimeoutMs?: number;
+    /** How long a replaced query's vendor child may take to exit. */
+    vendorExitBoundMs?: number;
     /** The sleep a start waits on while MCP servers are pending; a suite's own, so no clock is waited on. */
     mcpSettleSleep?: (ms: number) => Promise<void>;
     /** The `--fake` run's switch: no wait for the offline vendor's permanently pending fixture. */
@@ -394,6 +396,7 @@ function harness(
     ...(options.liveSignalTimeoutMs === undefined
       ? {}
       : { liveSignalTimeoutMs: options.liveSignalTimeoutMs }),
+    ...(options.vendorExitBoundMs === undefined ? {} : { vendorExitBoundMs: options.vendorExitBoundMs }),
     ...(options.mcpSettleSleep === undefined ? {} : { mcpSettleSleep: options.mcpSettleSleep }),
     ...(options.skipMcpSettle === true ? { skipMcpSettle: true } : {}),
     ...(options.coldGateLaterMs === undefined ? {} : { coldGateLaterMs: options.coldGateLaterMs }),
@@ -17120,6 +17123,93 @@ describe("RollBackSession", () => {
         ? restated.frame.value.update.value.outcome.case
         : "none",
     ).toBe("resumedAtCut");
+  });
+
+  describe("the replaced vendor child", () => {
+    // ONE VENDOR PROCESS WRITES THE TRANSCRIPT AT A TIME (2026-12-03): a
+    // replacement spawned before the old child exited loaded the checkpoint
+    // the child before it had left, and the vendor refused the cut.
+
+    it("spawns the restarted vendor only once the replaced child has exited", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      h.queries[0]?.spec.onChildSpawn?.();
+      const settling = settleRollBack(h, rollBack("turn-2", ["turn-2"]));
+      await settledUntil(() => h.queries[0]?.query.calls.includes("close") ?? false);
+      for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+      const spawnedBeforeExit = h.queries.length;
+
+      // Act
+      h.queries[0]?.spec.onChildExit?.({ code: 0, signal: null });
+      await settling;
+
+      // Assert
+      expect({ spawnedBeforeExit, spawned: h.queries.length, settled: lastSettle(h)?.outcome.case }).toEqual({
+        spawnedBeforeExit: 1,
+        spawned: 2,
+        settled: "resumedAtCut",
+      });
+    });
+
+    it("spawns at once when the replaced query never spawned a child", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+
+      // Act
+      await settleRollBack(h, rollBack("turn-2", ["turn-2"]));
+
+      // Assert
+      expect({ spawned: h.queries.length, settled: lastSettle(h)?.outcome.case }).toEqual({
+        spawned: 2,
+        settled: "resumedAtCut",
+      });
+    });
+
+    it("spawns at once when the replaced child already exited", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      h.queries[0]?.spec.onChildSpawn?.();
+      h.queries[0]?.spec.onChildExit?.({ code: 0, signal: null });
+
+      // Act
+      await settleRollBack(h, rollBack("turn-2", ["turn-2"]));
+
+      // Assert
+      expect(lastSettle(h)?.outcome.case).toBe("resumedAtCut");
+    });
+
+    it("settles the rollback failed when the replaced child outlives its bound", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns(), { vendorExitBoundMs: 1 });
+      h.queries[0]?.spec.onChildSpawn?.();
+
+      // Act
+      await settleRollBack(h, rollBack("turn-2", ["turn-2"]));
+
+      // Assert
+      const settled = lastSettle(h)?.outcome;
+      expect(settled?.case === "failed" ? settled.value.detail : settled?.case).toContain(
+        "the replaced vendor child did not exit within 1ms",
+      );
+    });
+
+    it("records the child that outlived its bound with the bound and its expected time", async () => {
+      // Arrange
+      const before = logSinkMark();
+      const h = await withTranscript(threeTurns(), { vendorExitBoundMs: 1 });
+      h.queries[0]?.spec.onChildSpawn?.();
+
+      // Act
+      await settleRollBack(h, rollBack("turn-2", ["turn-2"]));
+
+      // Assert
+      const record = logContextFor(before, "the replaced vendor child did not exit; no replacement is spawned beside it");
+      expect({ bound: record?.bound_ms, expected: record?.expected_ms, outcome: record?.outcome }).toEqual({
+        bound: 1,
+        expected: 254,
+        outcome: "child_outlived_bound",
+      });
+    });
   });
 
   it("plans a second rollback on the conversation the vendor resumed, not on the dropped branch", async () => {

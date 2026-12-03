@@ -175,6 +175,11 @@ export interface RealQuerySpec {
    */
   readonly onChildExit?: (exit: VendorChildExit) => void;
   /**
+   * The vendor child was SPAWNED, so its end is owed through `onChildExit`.
+   * Fed by the same spawner, so it is reported only beside `onChildExit`.
+   */
+  readonly onChildSpawn?: () => void;
+  /**
    * Launch the CLI with `--replay-user-messages`, so it echoes every user
    * message it takes into a turn ({@link REPLAY_USER_MESSAGES_FLAG}). Set for a
    * session's own query (engine/session.ts, `startQuery`), never for a side
@@ -209,6 +214,13 @@ export interface VendorChildExit {
   readonly spawnErrno?: string;
 }
 
+/** What {@link vendorSpawner} reports about the child it spawns. */
+export interface VendorChildHooks {
+  readonly onChildExit: (exit: VendorChildExit) => void;
+  readonly onChildSpawn?: () => void;
+  readonly onStderr?: (data: string) => void;
+}
+
 /** How a child is actually spawned. Injected so a suite spawns nothing. */
 export type SpawnChild = (options: SpawnOptions) => SpawnedProcess;
 
@@ -236,13 +248,13 @@ export type SpawnChild = (options: SpawnOptions) => SpawnedProcess;
  *     stderr ring for the whole life of the child, so the record this exists
  *     to write quotes that ring rather than the SDK's message.
  */
-export function vendorSpawner(
-  onChildExit: (exit: VendorChildExit) => void,
-  onStderr?: (data: string) => void,
-  spawnChild: SpawnChild = defaultSpawn,
-): SpawnChild {
+export function vendorSpawner(hooks: VendorChildHooks, spawnChild: SpawnChild = defaultSpawn): SpawnChild {
+  const { onChildExit, onChildSpawn, onStderr } = hooks;
   return (options: SpawnOptions): SpawnedProcess => {
     const child = spawnChild(options);
+    // A CHILD THAT RAN OWES ITS EXIT; one whose spawn failed has none to owe,
+    // and its `error` below is its end.
+    if ((child as { pid?: number }).pid !== undefined) onChildSpawn?.();
     let spawnFailed = false;
     child.once("exit", (code: number | null, signal: NodeJS.Signals | null) => {
       // ONE END PER CHILD: a spawn that failed has already been reported.
@@ -341,7 +353,13 @@ export function realQueryOptions(spec: RealQuerySpec, mcpServers: Record<string,
     // the two can never double-report the same chunk.
     ...(spec.onChildExit === undefined
       ? { ...(spec.onStderr === undefined ? {} : { stderr: spec.onStderr }) }
-      : { spawnClaudeCodeProcess: vendorSpawner(spec.onChildExit, spec.onStderr) }),
+      : {
+          spawnClaudeCodeProcess: vendorSpawner({
+            onChildExit: spec.onChildExit,
+            ...(spec.onChildSpawn === undefined ? {} : { onChildSpawn: spec.onChildSpawn }),
+            ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
+          }),
+        }),
     ...(spec.replayUserMessages === true ? { extraArgs: { [REPLAY_USER_MESSAGES_FLAG]: null } } : {}),
     ...bindingOptions(spec),
   };

@@ -316,6 +316,13 @@ export interface QuerySpec {
    */
   readonly onChildExit?: (exit: VendorEnd) => void;
   /**
+   * The vendor child was SPAWNED: from here on its end is owed through
+   * `onChildExit`, and a query that replaces this one waits for it
+   * (`replaceQuery`). Optional: the mocked vendor has no child, so nothing
+   * waits on one.
+   */
+  readonly onChildSpawn?: () => void;
+  /**
    * Have the vendor echo every user message it takes into a turn
    * (`--replay-user-messages`, sdk/real-query.ts). Set on every agent
    * session's own query, so Remote Control can be turned on without a new
@@ -339,6 +346,12 @@ export interface VendorEnd {
  * executable): a start that met one is REJECTED, never retried.
  */
 const UNSPAWNABLE_ERRNOS: ReadonlySet<string> = new Set(["ENOENT", "EACCES"]);
+
+/** A session query's vendor child, as its spawner reported it. */
+interface VendorChild {
+  spawned: boolean;
+  readonly ended: Settleable<VendorEnd>;
+}
 
 /** Build one query. `--fake` swaps the implementation and nothing else. */
 export type CreateQuery = (spec: QuerySpec) => Promise<QueryLike>;
@@ -457,6 +470,8 @@ interface EngineDeps {
   readonly initTimeoutMs?: number;
   /** How long StartSession waits for its one control round-trip to answer. */
   readonly liveSignalTimeoutMs?: number;
+  /** How long a replaced query's vendor child may take to exit ({@link VENDOR_EXIT_BOUND_MS}). */
+  readonly vendorExitBoundMs?: number;
   /**
    * How much LATER than now the cold gate judges a transcript, when something
    * overrode the default of zero.
@@ -790,6 +805,30 @@ const NETWORK_COMPONENT = "network";
  */
 const ROLLBACK_STOP_SETTLE_MS = 10_000;
 
+/**
+ * How long a replaced query's vendor child may take to EXIT before its
+ * replacement is spawned (`replaceQuery`).
+ *
+ * ONE VENDOR PROCESS WRITES THE TRANSCRIPT AT A TIME. A closed child is not
+ * done with the file: on its way out it re-appends the session's metadata,
+ * the `last-prompt` checkpoint among it, and the next child's loader starts
+ * its chain at that checkpoint unless the file's last row descends from it
+ * (claude 2.1.311's transcript loader). A replacement spawned before the old
+ * child exited loaded the checkpoint the child BEFORE it had left: on
+ * 2026-12-03 a second rollback one second after a first resumed on the branch
+ * the first had dropped, so its fork point was not on it ("No message found
+ * with message.uuid of ..."), and the vendor refused the cut.
+ *
+ * SIZED ON THE SDK'S OWN ESCALATION. Measured 2026-12-03 on this host: a
+ * closed child exits on its own (exit 0) 125-254ms after `close()` (5 runs).
+ * The SDK gives it 2s before SIGTERM and SIGKILLs it 5s after that, so no
+ * child outlives 7s; this bound is twice that, and reaching it means the
+ * process could not be killed.
+ */
+const VENDOR_EXIT_BOUND_MS = 14_000;
+/** The slowest healthy exit of a closed vendor child measured ({@link VENDOR_EXIT_BOUND_MS}). */
+const VENDOR_EXIT_MEASURED_MS = 254;
+
 /** What a message loop's read answers when the shim let its query go first. */
 const LOOP_STOPPED: unique symbol = Symbol("the shim let the query go");
 
@@ -1045,6 +1084,39 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   function closeQuery(closing: QueryLike): void {
     closedQueries.add(closing);
     closing.close();
+  }
+  /**
+   * EACH SESSION QUERY'S VENDOR CHILD: whether it was spawned, and its end.
+   * Registered by `startQuery`, awaited by `replaceQuery` through
+   * {@link awaitChildExit}.
+   */
+  const childOf = new WeakMap<QueryLike, VendorChild>();
+  /**
+   * Wait for the vendor child of REPLACED, which was just closed, to exit:
+   * until it has, it may still write the transcript the next child loads
+   * ({@link VENDOR_EXIT_BOUND_MS}). A query whose child was never spawned (the
+   * mocked vendor has none) owes no end. A child that outlives the bound is a
+   * process that could not be killed: recorded and thrown, never waited past.
+   */
+  async function awaitChildExit(replaced: QueryLike): Promise<void> {
+    const child = childOf.get(replaced);
+    if (child === undefined || !child.spawned) return;
+    const boundMs = deps.vendorExitBoundMs ?? VENDOR_EXIT_BOUND_MS;
+    const startedMs = performance.now();
+    try {
+      const exit = await withinBound(child.ended.promise, boundMs, "the replaced vendor child's exit");
+      LOGGER.debug(
+        { waited_ms: Math.round(performance.now() - startedMs), vendor_exit_code: exit.code ?? -1, vendor_exit_signal: exit.signal ?? "" },
+        "the replaced vendor child exited; its replacement may load the transcript",
+      );
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      LOGGER.error(
+        { bound_ms: boundMs, expected_ms: VENDOR_EXIT_MEASURED_MS, outcome: "child_outlived_bound", detail },
+        "the replaced vendor child did not exit; no replacement is spawned beside it",
+      );
+      throw new Error(`shim session: the replaced vendor child did not exit within ${boundMs}ms: ${detail}`, { cause: err });
+    }
   }
   function closedBySession(asked: QueryLike): boolean {
     return closedQueries.has(asked);
@@ -5621,6 +5693,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // query whose next word would have said how it ended is gone.
     gate.settleWithdrawn("the vendor query was replaced", "abandoned");
     letRemotePromptsGo("the vendor query was replaced");
+    // THE OLD CHILD'S LAST WRITES LAND BEFORE THE NEW CHILD READS: its exit
+    // re-appends the checkpoint the new child's loader starts from
+    // (VENDOR_EXIT_BOUND_MS).
+    if (previous !== undefined) await awaitChildExit(previous);
     return startQuery(options.binding, options);
   }
 
@@ -5646,6 +5722,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const queue = new PromptQueue();
     const controller = new AbortController();
     const sessionKind = sessionProfile().kind;
+    const child: VendorChild = { spawned: false, ended: settleable<VendorEnd>() };
     const created = await deps.createQuery({
       profile: sessionProfile(),
       // EVERY AGENT SESSION'S QUERY ECHOES ITS USER MESSAGES, so Remote
@@ -5659,11 +5736,18 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       abortController: controller,
       prompt: queue,
       onStderr: noteVendorStderr,
-      onChildExit: noteVendorExit,
+      onChildSpawn: () => {
+        child.spawned = true;
+      },
+      onChildExit: (exit) => {
+        noteVendorExit(exit);
+        child.ended.resolve(exit);
+      },
       ...(effectiveModel === "" ? {} : { model: effectiveModel }),
       ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
       ...(resumeDropsTurn === undefined ? {} : { resumeDropsTurn }),
     });
+    childOf.set(created, child);
     query = created;
     prompts = queue;
     abort = controller;
