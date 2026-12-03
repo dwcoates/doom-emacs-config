@@ -262,8 +262,21 @@ func Decide(d Deps, su SuiteUnits, mode Mode, sandboxErr error) (SuiteVerdict, e
 		// A TARGETED RUN IS NEVER CONFINED: it runs some tests of a unit,
 		// never the unit, so it neither reuses nor records, and a declaration
 		// is proved by the untargeted run that records the unit.
+		//
+		// ITS TESTS STILL NAME THEIR UNIT'S DIGEST (stampDigests), so a pass
+		// of one is evidence for a race finding.
+		tools, err := d.Toolchain(s.Kind)
+		if err != nil {
+			return SuiteVerdict{}, fmt.Errorf("reuse: %s's toolchain: %w", s.Name, err)
+		}
 		for i := range v.Units {
-			v.Units[i].Why = Why{Kind: WhyTargeted}
+			if v.Units[i].Never != "" {
+				v.Units[i].Why = Why{Kind: WhyNever, Detail: v.Units[i].Never}
+				continue
+			}
+			if err := decideUnit(d, &v.Units[i], mode, tools); err != nil {
+				return SuiteVerdict{}, err
+			}
 		}
 		return v, nil
 	}
@@ -617,16 +630,48 @@ func SkipReused(v SuiteVerdict, u suites.Units) suites.Units {
 // place an unconfined build.
 func Confine(self string, v SuiteVerdict, u suites.Units) suites.Units {
 	if !v.Confined {
+		return stampDigests(v, u)
+	}
+	return mapConfinements(v, u, func(c confinement, sp run.Spec) run.Spec {
+		if c.profile == "" {
+			return sp
+		}
+		sp.Argv = ConfineCommand(self, c.profile, sp.Env, sp.Argv)
+		sp.InputsDigest, sp.MemberDigests = c.digest, c.members
+		return sp
+	})
+}
+
+// stampDigests names, on every spec of a keyed unit of an unconfined verdict,
+// the digest of the inputs its tests read, WITHOUT confining it (owner
+// ruling, 2026-12-03). Only a targeted run's verdict holds keyed units it
+// does not confine, and a pass of a test of such a run is the proof a race
+// finding needs: a repair's rerun of a failed gate test is always targeted,
+// so until its tests carried the unit's digest, their passes proved nothing
+// and the merge failed a fix that was only races (2026-12-03,
+// classifier-prose-before-route).
+func stampDigests(v SuiteVerdict, u suites.Units) suites.Units {
+	if !slices.ContainsFunc(v.Units, func(uv UnitVerdict) bool { return uv.Keyed }) {
 		return u
 	}
+	return mapConfinements(v, u, func(c confinement, sp run.Spec) run.Spec {
+		sp.InputsDigest, sp.MemberDigests = c.digest, c.members
+		return sp
+	})
+}
+
+// confinement is one spec's profile and the digest of the inputs it pins: a
+// keyed unit's own, and a keyed batch's each member's, none for infra, which
+// no test of its own runs in.
+type confinement struct {
+	profile, digest string
+	members         map[string]string
+}
+
+// mapConfinements rewrites every spec of U through WRAP, handing it the
+// confinement of the unit the spec belongs to.
+func mapConfinements(v SuiteVerdict, u suites.Units, wrap func(confinement, run.Spec) run.Spec) suites.Units {
 	owner, infra := specOwners(v.SuiteUnits, u)
-	// confinement is one spec's profile and the digest of the inputs it
-	// pins: a keyed unit's own, and a keyed batch's each member's, none for
-	// infra, which no test of its own runs in.
-	type confinement struct {
-		profile, digest string
-		members         map[string]string
-	}
 	confinementOf := func(id string) confinement {
 		if i, ok := owner[id]; ok {
 			c := confinement{profile: v.Units[i].Profile}
@@ -640,14 +685,6 @@ func Confine(self string, v SuiteVerdict, u suites.Units) suites.Units {
 			panic(fmt.Sprintf("reuse: %s's %s belongs to no unit and is no infra", v.Suite.Name, id))
 		}
 		return confinement{profile: v.EnvelopeProfile}
-	}
-	wrap := func(c confinement, sp run.Spec) run.Spec {
-		if c.profile == "" {
-			return sp
-		}
-		sp.Argv = ConfineCommand(self, c.profile, sp.Env, sp.Argv)
-		sp.InputsDigest, sp.MemberDigests = c.digest, c.members
-		return sp
 	}
 	out := suites.Units{Programs: u.Programs}
 	for _, sp := range u.Atomic {

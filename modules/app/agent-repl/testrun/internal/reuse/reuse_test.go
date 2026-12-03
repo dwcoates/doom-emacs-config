@@ -155,7 +155,7 @@ func TestDecide(t *testing.T) {
 		{name: "a failed unit that was edited says what changed", before: ptr(run.Failed), edit: true, mode: Reusing, suite: harnessSuite, keyed: true,
 			want: WhyFailedBefore, changed: fixtureModule + "/bin/lib-x.sh"},
 		{name: "--no-reuse runs a recorded unit", before: ptr(run.Passed), mode: NoReuse, suite: harnessSuite, keyed: true, want: WhyNoReuse},
-		{name: "a targeted run runs a recorded unit, unconfined", before: ptr(run.Passed), mode: Targeted, suite: harnessSuite, want: WhyTargeted},
+		{name: "a targeted run runs a recorded unit, unconfined but keyed for its digest", before: ptr(run.Passed), mode: Targeted, suite: harnessSuite, keyed: true, want: WhyTargeted},
 		{name: "a never-reused suite runs unkeyed", mode: Reusing, suite: roster.Suite{Name: "harness", Kind: roster.Script, Path: "bin/test-x.sh", NeverReused: "it measures"},
 			want: WhyNever},
 		{name: "no sandbox means no reuse", before: ptr(run.Passed), mode: Reusing, suite: harnessSuite, probe: errors.New("nested"), want: WhyNoSandbox},
@@ -625,17 +625,45 @@ func TestMemberDigests(t *testing.T) {
 	}
 }
 
-func TestAnUnconfinedSuitesSpecsCarryNoDigest(t *testing.T) {
+func TestAKeyedUnitOfAnUnconfinedVerdictCarriesItsDigestAndRunsUnwrapped(t *testing.T) {
 	// Arrange
 	su, u := infraUnits()
-	v := SuiteVerdict{SuiteUnits: su, Units: []UnitVerdict{{Unit: su.Units[0], Keyed: true, Key: Key{Digest: "aaaa"}}}}
+	v := SuiteVerdict{SuiteUnits: su, Units: []UnitVerdict{
+		{Unit: su.Units[0], Keyed: true, Key: Key{Digest: "aaaa"}, Profile: "a.sb"},
+		{Unit: su.Units[1], Keyed: true, Key: Key{Digest: "bbbb"}, Profile: "b.sb"}}}
 
 	// Act
 	got := Confine("/bin/testrun", v, u)
 
 	// Assert
-	if d := got.Splits[0].Chunk("s/a#00", nil).InputsDigest; d != "" {
-		t.Fatalf("InputsDigest = %q, want none: an unconfined run pins no inputs", d)
+	sp := got.Splits[0].Chunk("s/a#00", nil)
+	if sp.InputsDigest != "aaaa" {
+		t.Fatalf("InputsDigest = %q, want the unit's digest: a pass of its tests is a race finding's proof", sp.InputsDigest)
+	}
+	if !slices.Equal(sp.Argv, []string{"go", "test"}) {
+		t.Fatalf("argv = %v, want it unwrapped: the verdict confines nothing", sp.Argv)
+	}
+}
+
+func TestATargetedRunsUnitsNameTheDigestAnUntargetedRunKeysThemUnder(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	untargeted := f.decide(t, Reusing, harnessSuite, harnessUnits())
+
+	// Act
+	targeted := f.decide(t, Targeted, harnessSuite, harnessUnits())
+	got := Confine("/bin/testrun", targeted, harnessUnits())
+
+	// Assert
+	want := untargeted.Units[0].Key.Digest
+	if want == "" || targeted.Units[0].Key.Digest != want {
+		t.Fatalf("targeted key = %q, want the untargeted %q", targeted.Units[0].Key.Digest, want)
+	}
+	if d := got.Atomic[0].InputsDigest; d != want {
+		t.Fatalf("spec InputsDigest = %q, want %q", d, want)
+	}
+	if argv := got.Atomic[0].Argv; !slices.Equal(argv, []string{"go", "test"}) {
+		t.Fatalf("argv = %v, want it unconfined", argv)
 	}
 }
 
