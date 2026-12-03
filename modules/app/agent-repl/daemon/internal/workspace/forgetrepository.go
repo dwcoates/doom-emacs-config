@@ -46,14 +46,12 @@ func (v *verbs) ForgetRepository(ctx context.Context, path string) (ForgottenRep
 		})
 		return ForgottenRepository{}, fmt.Errorf("forget the repository of %q: %w", path, err)
 	}
-	for _, repository := range repositories {
-		if repository.Dir == dir {
-			forgotten, err := v.forgetRepositories(ctx, log, []wsm.Repository{repository})
-			if err != nil {
-				return ForgottenRepository{}, err
-			}
-			return forgotten[0], nil
+	if repository, found := wsm.RepositoryAt(repositories, dir); found {
+		forgotten, err := v.forgetRepositories(ctx, log, []wsm.Repository{repository})
+		if err != nil {
+			return ForgottenRepository{}, err
 		}
+		return forgotten[0], nil
 	}
 	return ForgottenRepository{}, refuseWith(log, rpcForgetRepository, ArmUnknownRepository,
 		fmt.Sprintf("%q lies in the repository %q, which agent-repl does not know", path, dir), false,

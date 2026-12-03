@@ -4638,7 +4638,9 @@ func TestForgetRepositoryAnswersTheVerbsRefusalsOnTheirArms(t *testing.T) {
 		{name: "an unknown repository",
 			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmUnknownRepository, Reason: "unknown",
 				Fields: map[string]any{"dir": "/work/one"}},
-			got: func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetUnknownRepository().GetDir() == "/work/one" }},
+			got: func(e *agentreplv1.ForgetRepositoryError) bool {
+				return e.GetUnknownRepository().GetDir() == "/work/one"
+			}},
 		{name: "a merge pending",
 			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmMergePending, Reason: "merging",
 				Fields: map[string]any{"workspace": pending.Ref(), "merge_state": "merging"}},
@@ -4649,7 +4651,9 @@ func TestForgetRepositoryAnswersTheVerbsRefusalsOnTheirArms(t *testing.T) {
 		{name: "transferring away",
 			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmTransferringAway, Reason: "handed",
 				Fields: map[string]any{"address": "127.0.0.1:9"}},
-			got: func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetTransferringAway().GetAddress() == "127.0.0.1:9" }},
+			got: func(e *agentreplv1.ForgetRepositoryError) bool {
+				return e.GetTransferringAway().GetAddress() == "127.0.0.1:9"
+			}},
 		{name: "not yet adopted",
 			refusal: &workspace.Refusal{Rpc: "ForgetRepository", Arm: workspace.ArmNotYetAdopted, Reason: "joining"},
 			got:     func(e *agentreplv1.ForgetRepositoryError) bool { return e.GetNotYetAdopted() != nil }},
