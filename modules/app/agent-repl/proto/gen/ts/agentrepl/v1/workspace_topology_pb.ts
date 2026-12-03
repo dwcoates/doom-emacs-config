@@ -32,7 +32,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/workspace_topology.proto.
  */
 export const file_agentrepl_v1_workspace_topology: GenFile = /*@__PURE__*/
-  fileDesc("CiVhZ2VudHJlcGwvdjEvd29ya3NwYWNlX3RvcG9sb2d5LnByb3RvEgxhZ2VudHJlcGwudjEikwEKEldvcmtzcGFjZVJlcXVlc3RlchI0CgR1c2VyGAEgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlclVzZXJIABI+Cgl3b3Jrc3BhY2UYAiABKAsyKS5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVxdWVzdGVyV29ya3NwYWNlSABCBwoFYXNrZXIiGAoWV29ya3NwYWNlUmVxdWVzdGVyVXNlciJMChtXb3Jrc3BhY2VSZXF1ZXN0ZXJXb3Jrc3BhY2USLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiLaAQoWV29ya3NwYWNlQ29udGV4dE9yaWdpbhI6CgVmcmVzaBgBIAEoCzIpLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VDb250ZXh0T3JpZ2luRnJlc2hIABI4CgRmb3JrGAIgASgLMiguYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNvbnRleHRPcmlnaW5Gb3JrSAASQAoIc3ViYWdlbnQYAyABKAsyLC5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ29udGV4dE9yaWdpblN1YmFnZW50SABCCAoGb3JpZ2luIh0KG1dvcmtzcGFjZUNvbnRleHRPcmlnaW5GcmVzaCJLChpXb3Jrc3BhY2VDb250ZXh0T3JpZ2luRm9yaxItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIjIKHldvcmtzcGFjZUNvbnRleHRPcmlnaW5TdWJhZ2VudBIQCghhZ2VudF9pZBgBIAEoCSInChVXb3Jrc3BhY2VTb3VyY2VCcmFuY2gSDgoGYnJhbmNoGAEgASgJIpMBChVXb3Jrc3BhY2VSZWxhdGlvbnNoaXASOQoFY2hpbGQYASABKAsyKC5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVsYXRpb25zaGlwQ2hpbGRIABI3CgRwZWVyGAIgASgLMicuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlbGF0aW9uc2hpcFBlZXJIAEIGCgRraW5kIkgKGldvcmtzcGFjZVJlbGF0aW9uc2hpcENoaWxkEioKBnBhcmVudBgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiGwoZV29ya3NwYWNlUmVsYXRpb25zaGlwUGVlciKmAQoWV29ya3NwYWNlTGFuZGluZ1RhcmdldBI+CgdwcmltYXJ5GAEgASgLMisuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5SAASQgoJd29ya3NwYWNlGAIgASgLMi0uYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRXb3Jrc3BhY2VIAEIICgZ0YXJnZXQigAEKHVdvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5Ek8KC2Zyb21fb3JpZ2luGAEgASgLMjUuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5RnJvbU9yaWdpbkgAiAEBQg4KDF9mcm9tX29yaWdpbiIpCidXb3Jrc3BhY2VMYW5kaW5nVGFyZ2V0UHJpbWFyeUZyb21PcmlnaW4iUAofV29ya3NwYWNlTGFuZGluZ1RhcmdldFdvcmtzcGFjZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIskBChNNZXJnZVF1ZXVlUGxhY2VtZW50EjUKBGJhY2sYASABKAsyJS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJhY2tIABI3CgVmcm9udBgCIAEoCzImLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlUGxhY2VtZW50RnJvbnRIABI5CgZiZWhpbmQYAyABKAsyJy5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZEgAQgcKBXBsYWNlIhkKF01lcmdlUXVldWVQbGFjZW1lbnRCYWNrIhoKGE1lcmdlUXVldWVQbGFjZW1lbnRGcm9udCIqChlNZXJnZVF1ZXVlUGxhY2VtZW50QmVoaW5kEg0KBW1lcmdlGAEgASgJIjQKIk1lcmdlUXVldWVQbGFjZW1lbnRCZWhpbmROb3RJbkxpbmUSDgoGYmVoaW5kGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+  fileDesc("CiVhZ2VudHJlcGwvdjEvd29ya3NwYWNlX3RvcG9sb2d5LnByb3RvEgxhZ2VudHJlcGwudjEikwEKEldvcmtzcGFjZVJlcXVlc3RlchI0CgR1c2VyGAEgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlclVzZXJIABI+Cgl3b3Jrc3BhY2UYAiABKAsyKS5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVxdWVzdGVyV29ya3NwYWNlSABCBwoFYXNrZXIiGAoWV29ya3NwYWNlUmVxdWVzdGVyVXNlciJMChtXb3Jrc3BhY2VSZXF1ZXN0ZXJXb3Jrc3BhY2USLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiKgAgoWV29ya3NwYWNlQ29udGV4dE9yaWdpbhI6CgVmcmVzaBgBIAEoCzIpLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VDb250ZXh0T3JpZ2luRnJlc2hIABI4CgRmb3JrGAIgASgLMiguYWdlbnRyZXBsLnYxLldvcmtzcGFjZUNvbnRleHRPcmlnaW5Gb3JrSAASQAoIc3ViYWdlbnQYAyABKAsyLC5hZ2VudHJlcGwudjEuV29ya3NwYWNlQ29udGV4dE9yaWdpblN1YmFnZW50SAASRAoKdHJhbnNjcmlwdBgEIAEoCzIuLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VDb250ZXh0T3JpZ2luVHJhbnNjcmlwdEgAQggKBm9yaWdpbiIdChtXb3Jrc3BhY2VDb250ZXh0T3JpZ2luRnJlc2giSwoaV29ya3NwYWNlQ29udGV4dE9yaWdpbkZvcmsSLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiIyCh5Xb3Jrc3BhY2VDb250ZXh0T3JpZ2luU3ViYWdlbnQSEAoIYWdlbnRfaWQYASABKAkiMAogV29ya3NwYWNlQ29udGV4dE9yaWdpblRyYW5zY3JpcHQSDAoEcGF0aBgBIAEoCSInChVXb3Jrc3BhY2VTb3VyY2VCcmFuY2gSDgoGYnJhbmNoGAEgASgJIpMBChVXb3Jrc3BhY2VSZWxhdGlvbnNoaXASOQoFY2hpbGQYASABKAsyKC5hZ2VudHJlcGwudjEuV29ya3NwYWNlUmVsYXRpb25zaGlwQ2hpbGRIABI3CgRwZWVyGAIgASgLMicuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlbGF0aW9uc2hpcFBlZXJIAEIGCgRraW5kIkgKGldvcmtzcGFjZVJlbGF0aW9uc2hpcENoaWxkEioKBnBhcmVudBgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiGwoZV29ya3NwYWNlUmVsYXRpb25zaGlwUGVlciKmAQoWV29ya3NwYWNlTGFuZGluZ1RhcmdldBI+CgdwcmltYXJ5GAEgASgLMisuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5SAASQgoJd29ya3NwYWNlGAIgASgLMi0uYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRXb3Jrc3BhY2VIAEIICgZ0YXJnZXQigAEKHVdvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5Ek8KC2Zyb21fb3JpZ2luGAEgASgLMjUuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxhbmRpbmdUYXJnZXRQcmltYXJ5RnJvbU9yaWdpbkgAiAEBQg4KDF9mcm9tX29yaWdpbiIpCidXb3Jrc3BhY2VMYW5kaW5nVGFyZ2V0UHJpbWFyeUZyb21PcmlnaW4iUAofV29ya3NwYWNlTGFuZGluZ1RhcmdldFdvcmtzcGFjZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIskBChNNZXJnZVF1ZXVlUGxhY2VtZW50EjUKBGJhY2sYASABKAsyJS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJhY2tIABI3CgVmcm9udBgCIAEoCzImLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlUGxhY2VtZW50RnJvbnRIABI5CgZiZWhpbmQYAyABKAsyJy5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZEgAQgcKBXBsYWNlIhkKF01lcmdlUXVldWVQbGFjZW1lbnRCYWNrIhoKGE1lcmdlUXVldWVQbGFjZW1lbnRGcm9udCIqChlNZXJnZVF1ZXVlUGxhY2VtZW50QmVoaW5kEg0KBW1lcmdlGAEgASgJIjQKIk1lcmdlUXVldWVQbGFjZW1lbnRCZWhpbmROb3RJbkxpbmUSDgoGYmVoaW5kGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
 
 /**
  * Who asked. Workspace rpcs act differently for an agent asking from inside a
@@ -169,6 +169,27 @@ export type WorkspaceContextOrigin = Message<"agentrepl.v1.WorkspaceContextOrigi
      */
     value: WorkspaceContextOriginSubagent;
     case: "subagent";
+  } | {
+    /**
+     * A fork of a vendor transcript FILE, named by its path, whose
+     * conversation no workspace holds any more (its workspace's repository
+     * was forgotten, say). The file is forked exactly as a workspace's
+     * conversation is, through the same vendor fork: whole, its working
+     * directory and project remapped to the new workspace's, its compaction
+     * boundaries repaired, and imported from the account root it is filed
+     * under when the new workspace spends from another. THE FILE IS NEVER
+     * MODIFIED OR MOVED: the vendor reads it and writes the fork beside it,
+     * and the fork is what moves. The fork's inherited past is read from the
+     * book the transcript's working directory persisted, so a transcript
+     * agent-repl never ran shows no inherited past. A path that names no
+     * file is refused (`transcript_missing`), one that cannot be read
+     * (`transcript_unreadable`), and one that is no vendor transcript
+     * (`not_a_transcript`), each before anything is named or built.
+     *
+     * @generated from field: agentrepl.v1.WorkspaceContextOriginTranscript transcript = 4;
+     */
+    value: WorkspaceContextOriginTranscript;
+    case: "transcript";
   } | { case: undefined; value?: undefined };
 };
 
@@ -241,6 +262,31 @@ export const WorkspaceContextOriginSubagentSchema: GenMessage<WorkspaceContextOr
   messageDesc(file_agentrepl_v1_workspace_topology, 6);
 
 /**
+ * The transcript file whose conversation is forked.
+ *
+ * @generated from message agentrepl.v1.WorkspaceContextOriginTranscript
+ */
+export type WorkspaceContextOriginTranscript = Message<"agentrepl.v1.WorkspaceContextOriginTranscript"> & {
+  /**
+   * The transcript's absolute path, as the vendor files it:
+   * `<account root>/projects/<project>/<vendor session id>.jsonl`. The
+   * account root, the vendor session id and the project are read from the
+   * path, and the working directory from the records, whose encoding must be
+   * the project's name. REQUIRED: blank or relative is refused as invalid.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.WorkspaceContextOriginTranscript.
+ * Use `create(WorkspaceContextOriginTranscriptSchema)` to create a new message.
+ */
+export const WorkspaceContextOriginTranscriptSchema: GenMessage<WorkspaceContextOriginTranscript> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_workspace_topology, 7);
+
+/**
  * An existing branch a new workspace is cut from, in place of its landing
  * target's tip. THE NEW WORKSPACE'S OWN BRANCH IS A SNAPSHOT: it is cut at
  * the source branch's tip as the create runs, so what the workspace starts
@@ -269,7 +315,7 @@ export type WorkspaceSourceBranch = Message<"agentrepl.v1.WorkspaceSourceBranch"
  * Use `create(WorkspaceSourceBranchSchema)` to create a new message.
  */
 export const WorkspaceSourceBranchSchema: GenMessage<WorkspaceSourceBranch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 7);
+  messageDesc(file_agentrepl_v1_workspace_topology, 8);
 
 /**
  * How a new workspace stands to its creator's work. REQUIRED: a request that
@@ -326,7 +372,7 @@ export type WorkspaceRelationship = Message<"agentrepl.v1.WorkspaceRelationship"
  * Use `create(WorkspaceRelationshipSchema)` to create a new message.
  */
 export const WorkspaceRelationshipSchema: GenMessage<WorkspaceRelationship> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 8);
+  messageDesc(file_agentrepl_v1_workspace_topology, 9);
 
 /**
  * A child of a parent workspace.
@@ -350,7 +396,7 @@ export type WorkspaceRelationshipChild = Message<"agentrepl.v1.WorkspaceRelation
  * Use `create(WorkspaceRelationshipChildSchema)` to create a new message.
  */
 export const WorkspaceRelationshipChildSchema: GenMessage<WorkspaceRelationshipChild> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 9);
+  messageDesc(file_agentrepl_v1_workspace_topology, 10);
 
 /**
  * A peer: no parent. DELIBERATELY EMPTY: the arm is the relationship.
@@ -365,7 +411,7 @@ export type WorkspaceRelationshipPeer = Message<"agentrepl.v1.WorkspaceRelations
  * Use `create(WorkspaceRelationshipPeerSchema)` to create a new message.
  */
 export const WorkspaceRelationshipPeerSchema: GenMessage<WorkspaceRelationshipPeer> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 10);
+  messageDesc(file_agentrepl_v1_workspace_topology, 11);
 
 /**
  * Where a workspace's work is cut from and where it lands. ONE arm names both,
@@ -417,7 +463,7 @@ export type WorkspaceLandingTarget = Message<"agentrepl.v1.WorkspaceLandingTarge
  * Use `create(WorkspaceLandingTargetSchema)` to create a new message.
  */
 export const WorkspaceLandingTargetSchema: GenMessage<WorkspaceLandingTarget> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 11);
+  messageDesc(file_agentrepl_v1_workspace_topology, 12);
 
 /**
  * From the primary branch, onto the primary branch. The repository names its
@@ -443,7 +489,7 @@ export type WorkspaceLandingTargetPrimary = Message<"agentrepl.v1.WorkspaceLandi
  * Use `create(WorkspaceLandingTargetPrimarySchema)` to create a new message.
  */
 export const WorkspaceLandingTargetPrimarySchema: GenMessage<WorkspaceLandingTargetPrimary> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 12);
+  messageDesc(file_agentrepl_v1_workspace_topology, 13);
 
 /**
  * The create is cut from origin's primary branch. DELIBERATELY EMPTY: presence
@@ -459,7 +505,7 @@ export type WorkspaceLandingTargetPrimaryFromOrigin = Message<"agentrepl.v1.Work
  * Use `create(WorkspaceLandingTargetPrimaryFromOriginSchema)` to create a new message.
  */
 export const WorkspaceLandingTargetPrimaryFromOriginSchema: GenMessage<WorkspaceLandingTargetPrimaryFromOrigin> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 13);
+  messageDesc(file_agentrepl_v1_workspace_topology, 14);
 
 /**
  * From a workspace's branch, into that workspace's branch.
@@ -481,7 +527,7 @@ export type WorkspaceLandingTargetWorkspace = Message<"agentrepl.v1.WorkspaceLan
  * Use `create(WorkspaceLandingTargetWorkspaceSchema)` to create a new message.
  */
 export const WorkspaceLandingTargetWorkspaceSchema: GenMessage<WorkspaceLandingTargetWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 14);
+  messageDesc(file_agentrepl_v1_workspace_topology, 15);
 
 /**
  * Where a merge joins its repository's queue once it is put in line.
@@ -542,7 +588,7 @@ export type MergeQueuePlacement = Message<"agentrepl.v1.MergeQueuePlacement"> & 
  * Use `create(MergeQueuePlacementSchema)` to create a new message.
  */
 export const MergeQueuePlacementSchema: GenMessage<MergeQueuePlacement> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 15);
+  messageDesc(file_agentrepl_v1_workspace_topology, 16);
 
 /**
  * The back of the queue. No fields.
@@ -557,7 +603,7 @@ export type MergeQueuePlacementBack = Message<"agentrepl.v1.MergeQueuePlacementB
  * Use `create(MergeQueuePlacementBackSchema)` to create a new message.
  */
 export const MergeQueuePlacementBackSchema: GenMessage<MergeQueuePlacementBack> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 16);
+  messageDesc(file_agentrepl_v1_workspace_topology, 17);
 
 /**
  * The front of the queue. No fields.
@@ -572,7 +618,7 @@ export type MergeQueuePlacementFront = Message<"agentrepl.v1.MergeQueuePlacement
  * Use `create(MergeQueuePlacementFrontSchema)` to create a new message.
  */
 export const MergeQueuePlacementFrontSchema: GenMessage<MergeQueuePlacementFront> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 17);
+  messageDesc(file_agentrepl_v1_workspace_topology, 18);
 
 /**
  * Directly behind a named merge.
@@ -593,7 +639,7 @@ export type MergeQueuePlacementBehind = Message<"agentrepl.v1.MergeQueuePlacemen
  * Use `create(MergeQueuePlacementBehindSchema)` to create a new message.
  */
 export const MergeQueuePlacementBehindSchema: GenMessage<MergeQueuePlacementBehind> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 18);
+  messageDesc(file_agentrepl_v1_workspace_topology, 19);
 
 /**
  * A merge asked to go behind a merge that does not stand in its queue.
@@ -615,5 +661,5 @@ export type MergeQueuePlacementBehindNotInLine = Message<"agentrepl.v1.MergeQueu
  * Use `create(MergeQueuePlacementBehindNotInLineSchema)` to create a new message.
  */
 export const MergeQueuePlacementBehindNotInLineSchema: GenMessage<MergeQueuePlacementBehindNotInLine> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_workspace_topology, 19);
+  messageDesc(file_agentrepl_v1_workspace_topology, 20);
 

@@ -230,6 +230,7 @@ type WorkspaceContextOrigin struct {
 	//	*WorkspaceContextOrigin_Fresh
 	//	*WorkspaceContextOrigin_Fork
 	//	*WorkspaceContextOrigin_Subagent
+	//	*WorkspaceContextOrigin_Transcript
 	Origin        isWorkspaceContextOrigin_Origin `protobuf_oneof:"origin"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -299,6 +300,15 @@ func (x *WorkspaceContextOrigin) GetSubagent() *WorkspaceContextOriginSubagent {
 	return nil
 }
 
+func (x *WorkspaceContextOrigin) GetTranscript() *WorkspaceContextOriginTranscript {
+	if x != nil {
+		if x, ok := x.Origin.(*WorkspaceContextOrigin_Transcript); ok {
+			return x.Transcript
+		}
+	}
+	return nil
+}
+
 type isWorkspaceContextOrigin_Origin interface {
 	isWorkspaceContextOrigin_Origin()
 }
@@ -337,11 +347,31 @@ type WorkspaceContextOrigin_Subagent struct {
 	Subagent *WorkspaceContextOriginSubagent `protobuf:"bytes,3,opt,name=subagent,proto3,oneof"`
 }
 
+type WorkspaceContextOrigin_Transcript struct {
+	// A fork of a vendor transcript FILE, named by its path, whose
+	// conversation no workspace holds any more (its workspace's repository
+	// was forgotten, say). The file is forked exactly as a workspace's
+	// conversation is, through the same vendor fork: whole, its working
+	// directory and project remapped to the new workspace's, its compaction
+	// boundaries repaired, and imported from the account root it is filed
+	// under when the new workspace spends from another. THE FILE IS NEVER
+	// MODIFIED OR MOVED: the vendor reads it and writes the fork beside it,
+	// and the fork is what moves. The fork's inherited past is read from the
+	// book the transcript's working directory persisted, so a transcript
+	// agent-repl never ran shows no inherited past. A path that names no
+	// file is refused (`transcript_missing`), one that cannot be read
+	// (`transcript_unreadable`), and one that is no vendor transcript
+	// (`not_a_transcript`), each before anything is named or built.
+	Transcript *WorkspaceContextOriginTranscript `protobuf:"bytes,4,opt,name=transcript,proto3,oneof"`
+}
+
 func (*WorkspaceContextOrigin_Fresh) isWorkspaceContextOrigin_Origin() {}
 
 func (*WorkspaceContextOrigin_Fork) isWorkspaceContextOrigin_Origin() {}
 
 func (*WorkspaceContextOrigin_Subagent) isWorkspaceContextOrigin_Origin() {}
+
+func (*WorkspaceContextOrigin_Transcript) isWorkspaceContextOrigin_Origin() {}
 
 // A fresh conversation. No fields.
 type WorkspaceContextOriginFresh struct {
@@ -476,6 +506,56 @@ func (x *WorkspaceContextOriginSubagent) GetAgentId() string {
 	return ""
 }
 
+// The transcript file whose conversation is forked.
+type WorkspaceContextOriginTranscript struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The transcript's absolute path, as the vendor files it:
+	// `<account root>/projects/<project>/<vendor session id>.jsonl`. The
+	// account root, the vendor session id and the project are read from the
+	// path, and the working directory from the records, whose encoding must be
+	// the project's name. REQUIRED: blank or relative is refused as invalid.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceContextOriginTranscript) Reset() {
+	*x = WorkspaceContextOriginTranscript{}
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceContextOriginTranscript) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceContextOriginTranscript) ProtoMessage() {}
+
+func (x *WorkspaceContextOriginTranscript) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceContextOriginTranscript.ProtoReflect.Descriptor instead.
+func (*WorkspaceContextOriginTranscript) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WorkspaceContextOriginTranscript) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
 // An existing branch a new workspace is cut from, in place of its landing
 // target's tip. THE NEW WORKSPACE'S OWN BRANCH IS A SNAPSHOT: it is cut at
 // the source branch's tip as the create runs, so what the workspace starts
@@ -497,7 +577,7 @@ type WorkspaceSourceBranch struct {
 
 func (x *WorkspaceSourceBranch) Reset() {
 	*x = WorkspaceSourceBranch{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +589,7 @@ func (x *WorkspaceSourceBranch) String() string {
 func (*WorkspaceSourceBranch) ProtoMessage() {}
 
 func (x *WorkspaceSourceBranch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +602,7 @@ func (x *WorkspaceSourceBranch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceSourceBranch.ProtoReflect.Descriptor instead.
 func (*WorkspaceSourceBranch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WorkspaceSourceBranch) GetBranch() string {
@@ -553,7 +633,7 @@ type WorkspaceRelationship struct {
 
 func (x *WorkspaceRelationship) Reset() {
 	*x = WorkspaceRelationship{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +645,7 @@ func (x *WorkspaceRelationship) String() string {
 func (*WorkspaceRelationship) ProtoMessage() {}
 
 func (x *WorkspaceRelationship) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +658,7 @@ func (x *WorkspaceRelationship) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceRelationship.ProtoReflect.Descriptor instead.
 func (*WorkspaceRelationship) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WorkspaceRelationship) GetKind() isWorkspaceRelationship_Kind {
@@ -653,7 +733,7 @@ type WorkspaceRelationshipChild struct {
 
 func (x *WorkspaceRelationshipChild) Reset() {
 	*x = WorkspaceRelationshipChild{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -665,7 +745,7 @@ func (x *WorkspaceRelationshipChild) String() string {
 func (*WorkspaceRelationshipChild) ProtoMessage() {}
 
 func (x *WorkspaceRelationshipChild) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -678,7 +758,7 @@ func (x *WorkspaceRelationshipChild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceRelationshipChild.ProtoReflect.Descriptor instead.
 func (*WorkspaceRelationshipChild) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WorkspaceRelationshipChild) GetParent() *v1.WorkspaceRef {
@@ -697,7 +777,7 @@ type WorkspaceRelationshipPeer struct {
 
 func (x *WorkspaceRelationshipPeer) Reset() {
 	*x = WorkspaceRelationshipPeer{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +789,7 @@ func (x *WorkspaceRelationshipPeer) String() string {
 func (*WorkspaceRelationshipPeer) ProtoMessage() {}
 
 func (x *WorkspaceRelationshipPeer) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +802,7 @@ func (x *WorkspaceRelationshipPeer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceRelationshipPeer.ProtoReflect.Descriptor instead.
 func (*WorkspaceRelationshipPeer) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{11}
 }
 
 // Where a workspace's work is cut from and where it lands. ONE arm names both,
@@ -751,7 +831,7 @@ type WorkspaceLandingTarget struct {
 
 func (x *WorkspaceLandingTarget) Reset() {
 	*x = WorkspaceLandingTarget{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +843,7 @@ func (x *WorkspaceLandingTarget) String() string {
 func (*WorkspaceLandingTarget) ProtoMessage() {}
 
 func (x *WorkspaceLandingTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +856,7 @@ func (x *WorkspaceLandingTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceLandingTarget.ProtoReflect.Descriptor instead.
 func (*WorkspaceLandingTarget) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WorkspaceLandingTarget) GetTarget() isWorkspaceLandingTarget_Target {
@@ -843,7 +923,7 @@ type WorkspaceLandingTargetPrimary struct {
 
 func (x *WorkspaceLandingTargetPrimary) Reset() {
 	*x = WorkspaceLandingTargetPrimary{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +935,7 @@ func (x *WorkspaceLandingTargetPrimary) String() string {
 func (*WorkspaceLandingTargetPrimary) ProtoMessage() {}
 
 func (x *WorkspaceLandingTargetPrimary) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[12]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +948,7 @@ func (x *WorkspaceLandingTargetPrimary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceLandingTargetPrimary.ProtoReflect.Descriptor instead.
 func (*WorkspaceLandingTargetPrimary) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{12}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WorkspaceLandingTargetPrimary) GetFromOrigin() *WorkspaceLandingTargetPrimaryFromOrigin {
@@ -888,7 +968,7 @@ type WorkspaceLandingTargetPrimaryFromOrigin struct {
 
 func (x *WorkspaceLandingTargetPrimaryFromOrigin) Reset() {
 	*x = WorkspaceLandingTargetPrimaryFromOrigin{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +980,7 @@ func (x *WorkspaceLandingTargetPrimaryFromOrigin) String() string {
 func (*WorkspaceLandingTargetPrimaryFromOrigin) ProtoMessage() {}
 
 func (x *WorkspaceLandingTargetPrimaryFromOrigin) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[13]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +993,7 @@ func (x *WorkspaceLandingTargetPrimaryFromOrigin) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use WorkspaceLandingTargetPrimaryFromOrigin.ProtoReflect.Descriptor instead.
 func (*WorkspaceLandingTargetPrimaryFromOrigin) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{13}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{14}
 }
 
 // From a workspace's branch, into that workspace's branch.
@@ -928,7 +1008,7 @@ type WorkspaceLandingTargetWorkspace struct {
 
 func (x *WorkspaceLandingTargetWorkspace) Reset() {
 	*x = WorkspaceLandingTargetWorkspace{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +1020,7 @@ func (x *WorkspaceLandingTargetWorkspace) String() string {
 func (*WorkspaceLandingTargetWorkspace) ProtoMessage() {}
 
 func (x *WorkspaceLandingTargetWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +1033,7 @@ func (x *WorkspaceLandingTargetWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceLandingTargetWorkspace.ProtoReflect.Descriptor instead.
 func (*WorkspaceLandingTargetWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WorkspaceLandingTargetWorkspace) GetWorkspace() *v1.WorkspaceRef {
@@ -981,7 +1061,7 @@ type MergeQueuePlacement struct {
 
 func (x *MergeQueuePlacement) Reset() {
 	*x = MergeQueuePlacement{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +1073,7 @@ func (x *MergeQueuePlacement) String() string {
 func (*MergeQueuePlacement) ProtoMessage() {}
 
 func (x *MergeQueuePlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1006,7 +1086,7 @@ func (x *MergeQueuePlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeQueuePlacement.ProtoReflect.Descriptor instead.
 func (*MergeQueuePlacement) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MergeQueuePlacement) GetPlace() isMergeQueuePlacement_Place {
@@ -1092,7 +1172,7 @@ type MergeQueuePlacementBack struct {
 
 func (x *MergeQueuePlacementBack) Reset() {
 	*x = MergeQueuePlacementBack{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1184,7 @@ func (x *MergeQueuePlacementBack) String() string {
 func (*MergeQueuePlacementBack) ProtoMessage() {}
 
 func (x *MergeQueuePlacementBack) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1197,7 @@ func (x *MergeQueuePlacementBack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeQueuePlacementBack.ProtoReflect.Descriptor instead.
 func (*MergeQueuePlacementBack) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{17}
 }
 
 // The front of the queue. No fields.
@@ -1129,7 +1209,7 @@ type MergeQueuePlacementFront struct {
 
 func (x *MergeQueuePlacementFront) Reset() {
 	*x = MergeQueuePlacementFront{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1221,7 @@ func (x *MergeQueuePlacementFront) String() string {
 func (*MergeQueuePlacementFront) ProtoMessage() {}
 
 func (x *MergeQueuePlacementFront) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1234,7 @@ func (x *MergeQueuePlacementFront) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeQueuePlacementFront.ProtoReflect.Descriptor instead.
 func (*MergeQueuePlacementFront) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{18}
 }
 
 // Directly behind a named merge.
@@ -1168,7 +1248,7 @@ type MergeQueuePlacementBehind struct {
 
 func (x *MergeQueuePlacementBehind) Reset() {
 	*x = MergeQueuePlacementBehind{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1260,7 @@ func (x *MergeQueuePlacementBehind) String() string {
 func (*MergeQueuePlacementBehind) ProtoMessage() {}
 
 func (x *MergeQueuePlacementBehind) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1273,7 @@ func (x *MergeQueuePlacementBehind) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeQueuePlacementBehind.ProtoReflect.Descriptor instead.
 func (*MergeQueuePlacementBehind) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MergeQueuePlacementBehind) GetMerge() string {
@@ -1215,7 +1295,7 @@ type MergeQueuePlacementBehindNotInLine struct {
 
 func (x *MergeQueuePlacementBehindNotInLine) Reset() {
 	*x = MergeQueuePlacementBehindNotInLine{}
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1227,7 +1307,7 @@ func (x *MergeQueuePlacementBehindNotInLine) String() string {
 func (*MergeQueuePlacementBehindNotInLine) ProtoMessage() {}
 
 func (x *MergeQueuePlacementBehindNotInLine) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_workspace_topology_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1240,7 +1320,7 @@ func (x *MergeQueuePlacementBehindNotInLine) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use MergeQueuePlacementBehindNotInLine.ProtoReflect.Descriptor instead.
 func (*MergeQueuePlacementBehindNotInLine) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_workspace_topology_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MergeQueuePlacementBehindNotInLine) GetBehind() string {
@@ -1261,17 +1341,22 @@ const file_agentrepl_v1_workspace_topology_proto_rawDesc = "" +
 	"\x05asker\"\x18\n" +
 	"\x16WorkspaceRequesterUser\"W\n" +
 	"\x1bWorkspaceRequesterWorkspace\x128\n" +
-	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\xf1\x01\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"\xc3\x02\n" +
 	"\x16WorkspaceContextOrigin\x12A\n" +
 	"\x05fresh\x18\x01 \x01(\v2).agentrepl.v1.WorkspaceContextOriginFreshH\x00R\x05fresh\x12>\n" +
 	"\x04fork\x18\x02 \x01(\v2(.agentrepl.v1.WorkspaceContextOriginForkH\x00R\x04fork\x12J\n" +
-	"\bsubagent\x18\x03 \x01(\v2,.agentrepl.v1.WorkspaceContextOriginSubagentH\x00R\bsubagentB\b\n" +
+	"\bsubagent\x18\x03 \x01(\v2,.agentrepl.v1.WorkspaceContextOriginSubagentH\x00R\bsubagent\x12P\n" +
+	"\n" +
+	"transcript\x18\x04 \x01(\v2..agentrepl.v1.WorkspaceContextOriginTranscriptH\x00R\n" +
+	"transcriptB\b\n" +
 	"\x06origin\"\x1d\n" +
 	"\x1bWorkspaceContextOriginFresh\"V\n" +
 	"\x1aWorkspaceContextOriginFork\x128\n" +
 	"\tworkspace\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\";\n" +
 	"\x1eWorkspaceContextOriginSubagent\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\tR\aagentId\"/\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\"6\n" +
+	" WorkspaceContextOriginTranscript\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"/\n" +
 	"\x15WorkspaceSourceBranch\x12\x16\n" +
 	"\x06branch\x18\x01 \x01(\tR\x06branch\"\xa0\x01\n" +
 	"\x15WorkspaceRelationship\x12@\n" +
@@ -1316,7 +1401,7 @@ func file_agentrepl_v1_workspace_topology_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_workspace_topology_proto_rawDescData
 }
 
-var file_agentrepl_v1_workspace_topology_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_agentrepl_v1_workspace_topology_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_agentrepl_v1_workspace_topology_proto_goTypes = []any{
 	(*WorkspaceRequester)(nil),                      // 0: agentrepl.v1.WorkspaceRequester
 	(*WorkspaceRequesterUser)(nil),                  // 1: agentrepl.v1.WorkspaceRequesterUser
@@ -1325,44 +1410,46 @@ var file_agentrepl_v1_workspace_topology_proto_goTypes = []any{
 	(*WorkspaceContextOriginFresh)(nil),             // 4: agentrepl.v1.WorkspaceContextOriginFresh
 	(*WorkspaceContextOriginFork)(nil),              // 5: agentrepl.v1.WorkspaceContextOriginFork
 	(*WorkspaceContextOriginSubagent)(nil),          // 6: agentrepl.v1.WorkspaceContextOriginSubagent
-	(*WorkspaceSourceBranch)(nil),                   // 7: agentrepl.v1.WorkspaceSourceBranch
-	(*WorkspaceRelationship)(nil),                   // 8: agentrepl.v1.WorkspaceRelationship
-	(*WorkspaceRelationshipChild)(nil),              // 9: agentrepl.v1.WorkspaceRelationshipChild
-	(*WorkspaceRelationshipPeer)(nil),               // 10: agentrepl.v1.WorkspaceRelationshipPeer
-	(*WorkspaceLandingTarget)(nil),                  // 11: agentrepl.v1.WorkspaceLandingTarget
-	(*WorkspaceLandingTargetPrimary)(nil),           // 12: agentrepl.v1.WorkspaceLandingTargetPrimary
-	(*WorkspaceLandingTargetPrimaryFromOrigin)(nil), // 13: agentrepl.v1.WorkspaceLandingTargetPrimaryFromOrigin
-	(*WorkspaceLandingTargetWorkspace)(nil),         // 14: agentrepl.v1.WorkspaceLandingTargetWorkspace
-	(*MergeQueuePlacement)(nil),                     // 15: agentrepl.v1.MergeQueuePlacement
-	(*MergeQueuePlacementBack)(nil),                 // 16: agentrepl.v1.MergeQueuePlacementBack
-	(*MergeQueuePlacementFront)(nil),                // 17: agentrepl.v1.MergeQueuePlacementFront
-	(*MergeQueuePlacementBehind)(nil),               // 18: agentrepl.v1.MergeQueuePlacementBehind
-	(*MergeQueuePlacementBehindNotInLine)(nil),      // 19: agentrepl.v1.MergeQueuePlacementBehindNotInLine
-	(*v1.WorkspaceRef)(nil),                         // 20: workspace.v1.WorkspaceRef
+	(*WorkspaceContextOriginTranscript)(nil),        // 7: agentrepl.v1.WorkspaceContextOriginTranscript
+	(*WorkspaceSourceBranch)(nil),                   // 8: agentrepl.v1.WorkspaceSourceBranch
+	(*WorkspaceRelationship)(nil),                   // 9: agentrepl.v1.WorkspaceRelationship
+	(*WorkspaceRelationshipChild)(nil),              // 10: agentrepl.v1.WorkspaceRelationshipChild
+	(*WorkspaceRelationshipPeer)(nil),               // 11: agentrepl.v1.WorkspaceRelationshipPeer
+	(*WorkspaceLandingTarget)(nil),                  // 12: agentrepl.v1.WorkspaceLandingTarget
+	(*WorkspaceLandingTargetPrimary)(nil),           // 13: agentrepl.v1.WorkspaceLandingTargetPrimary
+	(*WorkspaceLandingTargetPrimaryFromOrigin)(nil), // 14: agentrepl.v1.WorkspaceLandingTargetPrimaryFromOrigin
+	(*WorkspaceLandingTargetWorkspace)(nil),         // 15: agentrepl.v1.WorkspaceLandingTargetWorkspace
+	(*MergeQueuePlacement)(nil),                     // 16: agentrepl.v1.MergeQueuePlacement
+	(*MergeQueuePlacementBack)(nil),                 // 17: agentrepl.v1.MergeQueuePlacementBack
+	(*MergeQueuePlacementFront)(nil),                // 18: agentrepl.v1.MergeQueuePlacementFront
+	(*MergeQueuePlacementBehind)(nil),               // 19: agentrepl.v1.MergeQueuePlacementBehind
+	(*MergeQueuePlacementBehindNotInLine)(nil),      // 20: agentrepl.v1.MergeQueuePlacementBehindNotInLine
+	(*v1.WorkspaceRef)(nil),                         // 21: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_workspace_topology_proto_depIdxs = []int32{
 	1,  // 0: agentrepl.v1.WorkspaceRequester.user:type_name -> agentrepl.v1.WorkspaceRequesterUser
 	2,  // 1: agentrepl.v1.WorkspaceRequester.workspace:type_name -> agentrepl.v1.WorkspaceRequesterWorkspace
-	20, // 2: agentrepl.v1.WorkspaceRequesterWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	21, // 2: agentrepl.v1.WorkspaceRequesterWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
 	4,  // 3: agentrepl.v1.WorkspaceContextOrigin.fresh:type_name -> agentrepl.v1.WorkspaceContextOriginFresh
 	5,  // 4: agentrepl.v1.WorkspaceContextOrigin.fork:type_name -> agentrepl.v1.WorkspaceContextOriginFork
 	6,  // 5: agentrepl.v1.WorkspaceContextOrigin.subagent:type_name -> agentrepl.v1.WorkspaceContextOriginSubagent
-	20, // 6: agentrepl.v1.WorkspaceContextOriginFork.workspace:type_name -> workspace.v1.WorkspaceRef
-	9,  // 7: agentrepl.v1.WorkspaceRelationship.child:type_name -> agentrepl.v1.WorkspaceRelationshipChild
-	10, // 8: agentrepl.v1.WorkspaceRelationship.peer:type_name -> agentrepl.v1.WorkspaceRelationshipPeer
-	20, // 9: agentrepl.v1.WorkspaceRelationshipChild.parent:type_name -> workspace.v1.WorkspaceRef
-	12, // 10: agentrepl.v1.WorkspaceLandingTarget.primary:type_name -> agentrepl.v1.WorkspaceLandingTargetPrimary
-	14, // 11: agentrepl.v1.WorkspaceLandingTarget.workspace:type_name -> agentrepl.v1.WorkspaceLandingTargetWorkspace
-	13, // 12: agentrepl.v1.WorkspaceLandingTargetPrimary.from_origin:type_name -> agentrepl.v1.WorkspaceLandingTargetPrimaryFromOrigin
-	20, // 13: agentrepl.v1.WorkspaceLandingTargetWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	16, // 14: agentrepl.v1.MergeQueuePlacement.back:type_name -> agentrepl.v1.MergeQueuePlacementBack
-	17, // 15: agentrepl.v1.MergeQueuePlacement.front:type_name -> agentrepl.v1.MergeQueuePlacementFront
-	18, // 16: agentrepl.v1.MergeQueuePlacement.behind:type_name -> agentrepl.v1.MergeQueuePlacementBehind
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	7,  // 6: agentrepl.v1.WorkspaceContextOrigin.transcript:type_name -> agentrepl.v1.WorkspaceContextOriginTranscript
+	21, // 7: agentrepl.v1.WorkspaceContextOriginFork.workspace:type_name -> workspace.v1.WorkspaceRef
+	10, // 8: agentrepl.v1.WorkspaceRelationship.child:type_name -> agentrepl.v1.WorkspaceRelationshipChild
+	11, // 9: agentrepl.v1.WorkspaceRelationship.peer:type_name -> agentrepl.v1.WorkspaceRelationshipPeer
+	21, // 10: agentrepl.v1.WorkspaceRelationshipChild.parent:type_name -> workspace.v1.WorkspaceRef
+	13, // 11: agentrepl.v1.WorkspaceLandingTarget.primary:type_name -> agentrepl.v1.WorkspaceLandingTargetPrimary
+	15, // 12: agentrepl.v1.WorkspaceLandingTarget.workspace:type_name -> agentrepl.v1.WorkspaceLandingTargetWorkspace
+	14, // 13: agentrepl.v1.WorkspaceLandingTargetPrimary.from_origin:type_name -> agentrepl.v1.WorkspaceLandingTargetPrimaryFromOrigin
+	21, // 14: agentrepl.v1.WorkspaceLandingTargetWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	17, // 15: agentrepl.v1.MergeQueuePlacement.back:type_name -> agentrepl.v1.MergeQueuePlacementBack
+	18, // 16: agentrepl.v1.MergeQueuePlacement.front:type_name -> agentrepl.v1.MergeQueuePlacementFront
+	19, // 17: agentrepl.v1.MergeQueuePlacement.behind:type_name -> agentrepl.v1.MergeQueuePlacementBehind
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_workspace_topology_proto_init() }
@@ -1378,17 +1465,18 @@ func file_agentrepl_v1_workspace_topology_proto_init() {
 		(*WorkspaceContextOrigin_Fresh)(nil),
 		(*WorkspaceContextOrigin_Fork)(nil),
 		(*WorkspaceContextOrigin_Subagent)(nil),
+		(*WorkspaceContextOrigin_Transcript)(nil),
 	}
-	file_agentrepl_v1_workspace_topology_proto_msgTypes[8].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_topology_proto_msgTypes[9].OneofWrappers = []any{
 		(*WorkspaceRelationship_Child)(nil),
 		(*WorkspaceRelationship_Peer)(nil),
 	}
-	file_agentrepl_v1_workspace_topology_proto_msgTypes[11].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_topology_proto_msgTypes[12].OneofWrappers = []any{
 		(*WorkspaceLandingTarget_Primary)(nil),
 		(*WorkspaceLandingTarget_Workspace)(nil),
 	}
-	file_agentrepl_v1_workspace_topology_proto_msgTypes[12].OneofWrappers = []any{}
-	file_agentrepl_v1_workspace_topology_proto_msgTypes[15].OneofWrappers = []any{
+	file_agentrepl_v1_workspace_topology_proto_msgTypes[13].OneofWrappers = []any{}
+	file_agentrepl_v1_workspace_topology_proto_msgTypes[16].OneofWrappers = []any{
 		(*MergeQueuePlacement_Back)(nil),
 		(*MergeQueuePlacement_Front)(nil),
 		(*MergeQueuePlacement_Behind)(nil),
@@ -1399,7 +1487,7 @@ func file_agentrepl_v1_workspace_topology_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_workspace_topology_proto_rawDesc), len(file_agentrepl_v1_workspace_topology_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
