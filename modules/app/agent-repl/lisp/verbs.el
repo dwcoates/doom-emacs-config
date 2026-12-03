@@ -55,6 +55,7 @@
 (require 'cl-lib)
 (require 'subr-x)
 (require 'seq)
+(defvar agent-repl--color-merging-purple)
 
 (declare-function agent-repl-popup-show "popup" (buffer))
 (declare-function agent-repl--panels-note-arrival-reason "agent-repl-panels"
@@ -2573,10 +2574,19 @@ and the text answered carries each one as its image marker, which
       (agent-repl-verbs--read-prompt-string prompt-text history-file))))
 
 (defun agent-repl-verbs--read-prompt-string (prompt-text history-file)
-  "Read PROMPT-TEXT\='s answer, its history in HISTORY-FILE when given."
-  (if history-file
-      (agent-repl-verbs--read-string-persisted prompt-text nil history-file)
-    (read-string prompt-text nil)))
+  "Read PROMPT-TEXT\='s answer, its history in HISTORY-FILE when given.
+The prompt text is drawn in `agent-repl--color-merging-purple\=', the one
+purple (`agent-repl-verbs--purple-prompt\=')."
+  (let ((prompt-text (agent-repl-verbs--purple-prompt prompt-text)))
+    (if history-file
+        (agent-repl-verbs--read-string-persisted prompt-text nil history-file)
+      (read-string prompt-text nil))))
+
+(defun agent-repl-verbs--purple-prompt (prompt-text)
+  "Return PROMPT-TEXT with its foreground the one purple."
+  (propertize prompt-text 'face
+              (list :inherit 'minibuffer-prompt
+                    :foreground agent-repl--color-merging-purple)))
 
 (defconst agent-repl-verbs--create-log-scope
   '(:agent-repl-central "workspace creation and daemon administration can precede workspace ownership")

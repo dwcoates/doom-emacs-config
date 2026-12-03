@@ -3231,6 +3231,21 @@ The one request it sends tells the current workspace of the unset root."
       ;; Assert.
       (should (equal (cadr err) "agent-repl: it IS its prompt")))))
 
+;;;; ---- Create: the prompt's color ----
+
+(ert-deftest agent-repl-verbs-read-prompt-string-draws-the-prompt-purple ()
+  "The prompt text handed to the minibuffer carries the one purple."
+  ;; Arrange.
+  (let (seen)
+    (cl-letf (((symbol-function 'read-string)
+               (lambda (prompt &rest _) (setq seen prompt) "x")))
+      ;; Act.
+      (agent-repl-verbs--read-prompt-string "One-shot (doom): " nil))
+    ;; Assert.
+    (should (equal (substring-no-properties seen) "One-shot (doom): "))
+    (should (equal (plist-get (get-text-property 0 'face seen) :foreground)
+                   agent-repl--color-merging-purple))))
+
 ;;;; ---- Create: no creation prompt is seeded from the composer ----
 
 (defun agent-repl-test-verbs--read-prompt-with-a-draft ()
