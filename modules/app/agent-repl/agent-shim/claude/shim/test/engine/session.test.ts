@@ -19404,9 +19404,8 @@ describe("the vendor-error retry", () => {
     await settledSoon(sendJoin(h, "turn-2"));
 
     // Assert
-    expect(logRecordsSince(before)).toContainEqual(
-      expect.objectContaining({ message: "a prompt was submitted; the retry chain yields to it", context: expect.objectContaining({ turn_id: "turn-2" }) }),
-    );
+    const record = logRecordsSince(before).find((entry) => entry.message === "a prompt was submitted; the retry chain yields to it");
+    expect(record?.context.turn_id).toBe("turn-2");
   });
 
   it("moves a retry waiting out its interval onto the network latch when the network fault opens", async () => {
