@@ -15,8 +15,8 @@ import (
 // directory AT USE TIME so an edit takes effect without a daemon bounce.
 const BriefRouting = "queue-routing-classifier"
 
-// The three answer tokens the brief instructs the model to reply with, EXACTLY
-// one of them and nothing else. They are spelled here because the brief's
+// The three answer tokens the brief instructs the model to end its reply with,
+// EXACTLY one of them alone on the reply's last line (answerToken). They are spelled here because the brief's
 // {{token_interrupt}} / {{token_after_tool_call}} / {{token_hold}}
 // placeholders are spliced from these: the question and the answer parser can
 // never drift apart.
@@ -106,7 +106,7 @@ func (j *vendorJudge) Judge(ctx context.Context, running, incoming string) (Verd
 	if err != nil {
 		return Verdict{}, fmt.Errorf("run the routing classifier: %w", err)
 	}
-	switch strings.TrimSpace(out) {
+	switch answerToken(out) {
 	case TokenInterrupt:
 		return Verdict{Route: RouteInterrupt, Reason: vendorInterruptReason}, nil
 	case TokenAfterToolCall:

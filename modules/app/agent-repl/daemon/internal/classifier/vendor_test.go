@@ -54,6 +54,7 @@ func TestVendorJudgeRoutesEachAnswerToken(t *testing.T) {
 		{name: "interrupt", answer: TokenInterrupt + "\n", want: RouteInterrupt},
 		{name: "after this tool call", answer: TokenAfterToolCall, want: RouteAfterToolCall},
 		{name: "hold, padded", answer: " " + TokenHold + " ", want: RouteQueue},
+		{name: "reasoning before the token", answer: "Duplicate message; bears on running work, doubt → pass through.\n\n" + TokenAfterToolCall, want: RouteAfterToolCall},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -73,13 +74,24 @@ func TestVendorJudgeRoutesEachAnswerToken(t *testing.T) {
 }
 
 func TestVendorJudgeRefusesAnAnswerThatIsNeitherToken(t *testing.T) {
-	// Arrange
-	j, _ := answering(t, permissiveGuard(t), "maybe interject?", nil)
-	// Act
-	_, err := j.Judge(context.Background(), "running", "an ordinary follow-up")
-	// Assert: a verdict is never guessed from an unrecognized answer.
-	if err == nil {
-		t.Fatal("an unrecognized answer must be an error, never a verdict")
+	tests := []struct {
+		name   string
+		answer string
+	}{
+		{name: "prose alone", answer: "maybe interject?"},
+		{name: "a token followed by prose", answer: TokenHold + "\nbecause it is unrelated"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			j, _ := answering(t, permissiveGuard(t), tt.answer, nil)
+			// Act
+			_, err := j.Judge(context.Background(), "running", "an ordinary follow-up")
+			// Assert: a verdict is never guessed from an unrecognized answer.
+			if err == nil {
+				t.Fatal("an unrecognized answer must be an error, never a verdict")
+			}
+		})
 	}
 }
 
