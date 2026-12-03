@@ -24,6 +24,22 @@ func (e *endingDB) Forget(context.Context, wsm.WorkspaceID) (wsm.ForgetReport, e
 	return wsm.ForgetReport{}, e.err
 }
 
+func (e *endingDB) RetireRepository(context.Context, wsm.RepoID) (wsm.RetireReport, error) {
+	return e.repository()
+}
+
+func (e *endingDB) ForgetRepository(context.Context, wsm.RepoID) (wsm.RetireReport, error) {
+	return e.repository()
+}
+
+// repository answers a repository deletion that removed ws1, or err.
+func (e *endingDB) repository() (wsm.RetireReport, error) {
+	if e.err != nil {
+		return wsm.RetireReport{}, e.err
+	}
+	return wsm.RetireReport{Workspaces: []wsm.WorkspaceID{"ws1"}}, nil
+}
+
 type droppedBanners struct{ dropped []string }
 
 func (d *droppedBanners) Drop(ws ids.WorkspaceID, reason string) {
@@ -43,6 +59,14 @@ func TestDropBannersOnEnd(t *testing.T) {
 			_, err := db.Forget(context.Background(), "ws1")
 			return err
 		}, reason: "ws1: the workspace was forgotten"},
+		{name: "a retired repository", write: func(db wsm.DB) error {
+			_, err := db.RetireRepository(context.Background(), "repo1")
+			return err
+		}, reason: "ws1: the workspace's repository was forgotten"},
+		{name: "a forgotten repository", write: func(db wsm.DB) error {
+			_, err := db.ForgetRepository(context.Background(), "repo1")
+			return err
+		}, reason: "ws1: the workspace's repository was forgotten"},
 	}
 	refused := errors.New("database is locked")
 	for _, w := range writes {

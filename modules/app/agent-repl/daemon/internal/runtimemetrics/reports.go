@@ -101,7 +101,7 @@ func (s *Surface) ForgetWorkspace(ws ids.WorkspaceID) {
 
 // ObserveForgets answers db with Forget also deleting the workspace's
 // series once the registry forgot it. Every way a workspace leaves the
-// registry goes through wsm.DB.Forget, so wrapping the one client the daemon
+// registry goes through wsm.DB.Forget, RetireRepository or ForgetRepository, so wrapping the one client the daemon
 // hands its components makes a forgotten workspace's series unable to
 // outlive it. The off surface answers db itself.
 func (s *Surface) ObserveForgets(db wsm.DB) wsm.DB {
@@ -123,6 +123,28 @@ func (d forgetObservingDB) Forget(ctx context.Context, id wsm.WorkspaceID) (wsm.
 	report, err := d.DB.Forget(ctx, id)
 	if err == nil {
 		d.surface.ForgetWorkspace(id)
+	}
+	return report, err
+}
+
+// RetireRepository implements wsm.DB: every workspace that went with the
+// repository loses its series.
+func (d forgetObservingDB) RetireRepository(ctx context.Context, id wsm.RepoID) (wsm.RetireReport, error) {
+	return d.forgetRepository(d.DB.RetireRepository(ctx, id))
+}
+
+// ForgetRepository implements wsm.DB, as RetireRepository does.
+func (d forgetObservingDB) ForgetRepository(ctx context.Context, id wsm.RepoID) (wsm.RetireReport, error) {
+	return d.forgetRepository(d.DB.ForgetRepository(ctx, id))
+}
+
+// forgetRepository deletes the series of every workspace a repository
+// deletion removed; a deletion that failed removed nothing.
+func (d forgetObservingDB) forgetRepository(report wsm.RetireReport, err error) (wsm.RetireReport, error) {
+	if err == nil {
+		for _, ws := range report.Workspaces {
+			d.surface.ForgetWorkspace(ws)
+		}
 	}
 	return report, err
 }

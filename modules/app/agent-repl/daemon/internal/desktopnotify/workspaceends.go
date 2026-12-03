@@ -48,3 +48,27 @@ func (o *bannerDroppingDB) Forget(ctx context.Context, id wsm.WorkspaceID) (wsm.
 	o.banners.Drop(id, "the workspace was forgotten")
 	return report, nil
 }
+
+// RetireRepository records the retirement, then drops the banner of every
+// workspace that went with the repository.
+func (o *bannerDroppingDB) RetireRepository(ctx context.Context, id wsm.RepoID) (wsm.RetireReport, error) {
+	return o.dropRepository(o.DB.RetireRepository(ctx, id))
+}
+
+// ForgetRepository records the forget, then drops the banner of every
+// workspace that went with the repository.
+func (o *bannerDroppingDB) ForgetRepository(ctx context.Context, id wsm.RepoID) (wsm.RetireReport, error) {
+	return o.dropRepository(o.DB.ForgetRepository(ctx, id))
+}
+
+// dropRepository drops the banner of every workspace a repository deletion
+// removed. A deletion that failed removed nothing, so every banner is kept.
+func (o *bannerDroppingDB) dropRepository(report wsm.RetireReport, err error) (wsm.RetireReport, error) {
+	if err != nil {
+		return report, err
+	}
+	for _, ws := range report.Workspaces {
+		o.banners.Drop(ws, "the workspace's repository was forgotten")
+	}
+	return report, nil
+}
