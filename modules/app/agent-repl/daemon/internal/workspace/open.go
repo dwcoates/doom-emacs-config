@@ -198,27 +198,11 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 		}
 	}
 	blocked.HeldPrompts = uint32(len(held))
-	mergeState := ""
-	if facts, ok := v.deps.Merge.Facts(ws); ok && mergeIsPending(facts.State) {
-		blocked.MergeQueued = true
-		mergeState = facts.State
+	mergeState, merging, err := v.pendingMergeOf(ctx, ws)
+	if err != nil {
+		return nil, err
 	}
-	// THE QUEUE'S OWN ROW STANDS FOR THE MERGE TOO: a merge this daemon has
-	// published no facts for (one a pause suspended mid-step, one a restart
-	// or handover left on its queue) still holds its queue's line, and a
-	// workspace closed under it leaves the queue credited to a workspace whose
-	// session can no longer run the step (2026-10-27,
-	// remove-analyze-position-skill).
-	if !blocked.MergeQueued {
-		entry, standing, err := queuedMergeOf(ctx, v.deps.DB, ws)
-		if err != nil {
-			return nil, fmt.Errorf("read the merge queues: %w", err)
-		}
-		if standing {
-			blocked.MergeQueued = true
-			mergeState = entry.State.String() + " on its queue"
-		}
-	}
+	blocked.MergeQueued = merging
 
 	switch {
 	case blocked.TurnInFlight:
@@ -237,6 +221,29 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 		return nil, nil
 	}
 	return &blocked, nil
+}
+
+// pendingMergeOf answers the state of the merge WS still owes, and whether
+// one is pending at all: one this daemon's merge driver has facts for, or one
+// whose row still stands on a queue.
+func (v *verbs) pendingMergeOf(ctx context.Context, ws ids.WorkspaceID) (string, bool, error) {
+	if facts, ok := v.deps.Merge.Facts(ws); ok && mergeIsPending(facts.State) {
+		return facts.State, true, nil
+	}
+	// THE QUEUE'S OWN ROW STANDS FOR THE MERGE TOO: a merge this daemon has
+	// published no facts for (one a pause suspended mid-step, one a restart
+	// or handover left on its queue) still holds its queue's line, and a
+	// workspace closed under it leaves the queue credited to a workspace whose
+	// session can no longer run the step (2026-10-27,
+	// remove-analyze-position-skill).
+	entry, standing, err := queuedMergeOf(ctx, v.deps.DB, ws)
+	if err != nil {
+		return "", false, fmt.Errorf("read the merge queues: %w", err)
+	}
+	if standing {
+		return entry.State.String() + " on its queue", true, nil
+	}
+	return "", false, nil
 }
 
 // queuedMergeOf answers the merge queue entry WS's own merge holds on any
