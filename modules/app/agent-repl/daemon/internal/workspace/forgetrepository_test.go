@@ -171,8 +171,19 @@ func TestForgetRepositoryFencesEveryWorkspacesStartsUntilTheRecordsAreGone(t *te
 	}
 
 	// Assert
-	want := []string{"fence " + string(workspaces[0].ID), "fence " + string(workspaces[1].ID)}
-	if len(f.fleet.fences) != 4 || !slices.Equal(f.fleet.fences[:2], want) {
+	// The registry lists workspaces in no promised order, and the forget
+	// promises only that every fence is taken before any release, so the
+	// fences and the releases are each compared as sets.
+	if len(f.fleet.fences) != 4 {
+		t.Fatalf("fences = %v, want both workspaces fenced, then released", f.fleet.fences)
+	}
+	fenced, released := slices.Clone(f.fleet.fences[:2]), slices.Clone(f.fleet.fences[2:])
+	wantFenced := []string{"fence " + string(workspaces[0].ID), "fence " + string(workspaces[1].ID)}
+	wantReleased := []string{"release " + string(workspaces[0].ID), "release " + string(workspaces[1].ID)}
+	for _, l := range [][]string{fenced, released, wantFenced, wantReleased} {
+		slices.Sort(l)
+	}
+	if !slices.Equal(fenced, wantFenced) || !slices.Equal(released, wantReleased) {
 		t.Fatalf("fences = %v, want both workspaces fenced, then released", f.fleet.fences)
 	}
 	if recordsAtRelease {
