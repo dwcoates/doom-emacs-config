@@ -56,8 +56,8 @@
   Nothing needs to be relayed by hand.
 - Usage: `agent-repld workspace create -repository here|DIR -relationship
   child|peer [-parent WS] [-lands-into WS|main] [-origin-master]
-  [-source-branch BRANCH] -context fresh|fork|subagent [-fork WS]
-  [-subagent ID] [-one-shot [-close-after WS] [-cleanup-source-worktree]
+  [-source-branch BRANCH] -context fresh|fork|subagent|transcript [-fork WS]
+  [-subagent ID] [-transcript PATH] [-one-shot [-close-after WS] [-cleanup-source-worktree]
   [-compact-requester-after] [-profile-gate]] ...`.
 - `-source-branch BRANCH` cuts the new workspace a NEW branch
   (`git worktree add -b`) at BRANCH's tip as it stands at create time. BRANCH
@@ -66,6 +66,8 @@
   spawned that subagent. It is REFUSED for now, loudly (the shim cannot yet
   fork a subagent's own transcript); an unknown subagent is refused
   `unknown_subagent`. Use `-context fork -fork WS` or `fresh` instead.
+- `-context transcript -transcript PATH` forks a transcript file whose
+  workspace is gone (`create-context-fork`).
 - One-shot landing effects, each only with `-one-shot`:
   - `-close-after WS` closes WS once the one-shot lands. Refused
     `unknown_close_after` when WS is not open, is another repository's, or is
