@@ -31,7 +31,7 @@ import {
 import { SendLedger } from "../../src/engine/sends.js";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { conversationv1 } from "../../src/proto.js";
-import { CACHE_TTL_1H_MS, CACHE_TTL_5M_MS } from "../../src/engine/cold.js";
+import { CACHE_TTL_1H_MS, CACHE_TTL_5M_MS, cacheRequestOf } from "../../src/engine/cold.js";
 import type { SdkMessage } from "../../src/sdk/types.js";
 import { ManualScheduler } from "./fakes.js";
 
@@ -630,7 +630,7 @@ describe("the cadence, anchored to the conversation's last request", () => {
     scheduler.fireTimeout();
     clock.now += 4000;
 
-    cadence.noteRequest({ writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()?.delayMs).toBe(KEEPALIVE_INTERVAL_MS);
   });
@@ -665,7 +665,7 @@ describe("the cadence, anchored to the conversation's last request", () => {
     cadence.pause();
     clock.now += 1000;
 
-    cadence.noteRequest({ writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
     cadence.resume();
 
     expect(scheduler.pendingTimeout()?.delayMs).toBe(KEEPALIVE_INTERVAL_MS);
@@ -687,7 +687,7 @@ describe("the cadence, anchored to the conversation's last request", () => {
     cadence.start(HOUR_CACHE, "restart");
     cadence.pause();
     clock.now = TURN_AT + 30 * MINUTE;
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
     clock.now = TURN_AT + 31 * MINUTE;
 
     cadence.resume();
@@ -696,28 +696,28 @@ describe("the cadence, anchored to the conversation's last request", () => {
   });
 
   it("revives a lapsed cadence on the next request", () => {
-    const { cadence, scheduler } = cadenceAt(TURN_AT + 61 * MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + 61 * MINUTE);
     cadence.start(HOUR_CACHE, "restart");
 
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()?.delayMs).toBe(KEEPALIVE_INTERVAL_MS);
   });
 
   it("keeps the cache's tier across a request that wrote nothing", () => {
-    const { cadence, scheduler } = cadenceAt(TURN_AT + MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + MINUTE);
     cadence.start({ atMs: TURN_AT, ttlMs: CACHE_TTL_5M_MS, contextTokens: 0, cachedTokens: 0 }, "restart");
 
-    cadence.noteRequest({ writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()).toBeUndefined();
   });
 
   it("takes the tier a request bought", () => {
-    const { cadence, scheduler } = cadenceAt(TURN_AT + MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + MINUTE);
     cadence.start({ atMs: TURN_AT, ttlMs: CACHE_TTL_5M_MS, contextTokens: 0, cachedTokens: 0 }, "restart");
 
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()?.delayMs).toBe(KEEPALIVE_INTERVAL_MS);
   });
@@ -733,11 +733,11 @@ describe("the cadence, anchored to the conversation's last request", () => {
   });
 
   it("records a request during a turn without scheduling", () => {
-    const { cadence, scheduler } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(HOUR_CACHE, "restart");
     cadence.pause();
 
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()).toBeUndefined();
   });
@@ -761,11 +761,11 @@ describe("the cadence, anchored to the conversation's last request", () => {
   });
 
   it("schedules nothing after it is stopped, whatever request lands", () => {
-    const { cadence, scheduler } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(HOUR_CACHE, "restart");
     cadence.stop();
 
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     expect(scheduler.pendingTimeout()).toBeUndefined();
   });
@@ -875,13 +875,13 @@ describe("the cadence spares live detached work", () => {
 
   it("schedules no beat on a request answered while detached work is live", () => {
     // Arrange
-    const { cadence, scheduler, detached } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, scheduler, detached, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(HOUR_CACHE, "restart");
     detached.push(WATCHER);
     cadence.detachedWorkChanged();
 
     // Act
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     // Assert
     expect(scheduler.pendingTimeout()).toBeUndefined();
@@ -993,15 +993,15 @@ describe("the cadence spares live detached work", () => {
 
   it("states an unchanged spare once, not at every request", () => {
     // Arrange
-    const { cadence, detached } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, detached, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(HOUR_CACHE, "restart");
     detached.push(WATCHER);
     const mark = logSinkMark();
 
     // Act
     cadence.detachedWorkChanged();
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 0, cachedTokens: 0 });
 
     // Assert
     expect(logRecordsSince(mark).filter((entry) => entry.message === SPARED)).toHaveLength(1);
@@ -1088,7 +1088,7 @@ describe("the cadence held while the workspace is hidden", () => {
     cadence.hold();
 
     // Act
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 130_000, cachedTokens: 130_000 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 130_000, cachedTokens: 130_000 });
 
     // Assert
     expect(lapses.at(-1)).toEqual({ lapsesAtMs: clock.now + CACHE_TTL_1H_MS, contextTokens: 130_000 });
@@ -1096,12 +1096,12 @@ describe("the cadence held while the workspace is hidden", () => {
 
   it("schedules no beat for a request answered while held", () => {
     // Arrange
-    const { cadence, scheduler } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, scheduler, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(HELD_CACHE, "restart");
     cadence.hold();
 
     // Act
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 130_000, cachedTokens: 130_000 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 130_000, cachedTokens: 130_000 });
 
     // Assert
     expect(scheduler.pendingTimeout()).toBeUndefined();
@@ -1258,7 +1258,7 @@ describe("the cadence's last round, when the workspace is closed", () => {
     scheduler.fireTimeout();
 
     // Act
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 121_000, cachedTokens: 121_000 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 121_000, cachedTokens: 121_000 });
 
     // Assert
     expect({ lapse: lapses.at(-1), pending: scheduler.pendingTimeout() }).toEqual({
@@ -1332,7 +1332,7 @@ describe("the cadence's last round, when the workspace is closed", () => {
     cadence.lastRound();
     clock.now = TURN_AT + 52 * MINUTE;
     scheduler.fireTimeout();
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 121_000, cachedTokens: 121_000 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 121_000, cachedTokens: 121_000 });
 
     // Act
     cadence.run();
@@ -1558,7 +1558,7 @@ describe("a cache whose last request left its context uncached", () => {
     const { cadence, clock } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
     clock.now = TURN_AT + 5 * MINUTE;
-    cadence.noteRequest(UNCACHED_REQUEST);
+    cadence.noteRequest({ ...UNCACHED_REQUEST, atMs: clock.now });
     clock.now = TURN_AT + 57 * MINUTE;
 
     // Act
@@ -1570,12 +1570,12 @@ describe("a cache whose last request left its context uncached", () => {
 
   it("records the uncaching request with its coverage when it is noted", () => {
     // Arrange
-    const { cadence } = cadenceAt(TURN_AT);
+    const { cadence, clock } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
     const before = logSinkMark();
 
     // Act
-    cadence.noteRequest(UNCACHED_REQUEST);
+    cadence.noteRequest({ ...UNCACHED_REQUEST, atMs: clock.now });
 
     // Assert
     const record = logRecordsSince(before).find((r) => r.message.includes("left the conversation's context uncached"));
@@ -1584,9 +1584,9 @@ describe("a cache whose last request left its context uncached", () => {
 
   it("allows the asked keep-alive again once a later request caches the context", () => {
     // Arrange
-    const { cadence } = cadenceAt(TURN_AT + 5 * MINUTE);
+    const { cadence, clock } = cadenceAt(TURN_AT + 5 * MINUTE);
     cadence.start(UNCACHED_CACHE, "restart");
-    cadence.noteRequest({ writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 951_600, cachedTokens: 951_598 });
+    cadence.noteRequest({ atMs: clock.now, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 951_600, cachedTokens: 951_598 });
 
     // Act
     const refusal = cadence.askedBeat();
@@ -2424,5 +2424,55 @@ describe("keepaliveFailed", () => {
 
     // Act / Assert.
     expect(detailOf(keepaliveFailed(frame))).toBe("executionError");
+  });
+});
+
+describe("a live request is anchored at the transcript's instant, never the receipt's", () => {
+  const REQUEST_AT = TURN_AT + 10 * MINUTE;
+  const RECEIPT_SKEW_MS = 4;
+
+  it("anchors the held projection at the request's own instant, not the clock at receipt", () => {
+    // Arrange
+    const { cadence, clock, anchors } = cadenceAt(TURN_AT);
+    cadence.start(HOUR_CACHE, "restart");
+    cadence.hold();
+    clock.now = REQUEST_AT + RECEIPT_SKEW_MS;
+    anchors.length = 0;
+
+    // Act
+    cadence.noteRequest({ atMs: REQUEST_AT, writtenTtlMs: CACHE_TTL_1H_MS, contextTokens: 10, cachedTokens: 10 });
+
+    // Assert
+    expect(anchors.at(-1)?.lastRequestAtMs).toBe(REQUEST_AT);
+  });
+
+  it("names the same instant as the transcript reading of the same request", () => {
+    // Arrange
+    const timestamp = new Date(REQUEST_AT).toISOString();
+    const record = { type: "assistant", timestamp, message: { usage: { input_tokens: 1, cache_read_input_tokens: 9, cache_creation_input_tokens: 0 } } };
+    const request = cacheRequestOf(record as never);
+    const { cadence, clock, anchors } = cadenceAt(TURN_AT);
+    cadence.start(HOUR_CACHE, "restart");
+    cadence.hold();
+    clock.now = REQUEST_AT + RECEIPT_SKEW_MS;
+    anchors.length = 0;
+
+    // Act
+    cadence.noteRequest(request as never);
+
+    // Assert
+    expect(anchors.at(-1)?.lastRequestAtMs).toBe(Date.parse(timestamp));
+  });
+
+  it("fails hard when the answered request states no instant", () => {
+    // Arrange
+    const { cadence, clock } = cadenceAt(TURN_AT);
+    cadence.start(HOUR_CACHE, "restart");
+
+    // Act
+    const note = () => cadence.noteRequest({ writtenTtlMs: undefined, contextTokens: 0, cachedTokens: 0 });
+
+    // Assert
+    expect(note).toThrow(/without a timestamp/);
   });
 });

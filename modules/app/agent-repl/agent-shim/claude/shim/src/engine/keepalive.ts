@@ -1002,8 +1002,14 @@ export class KeepaliveCadence {
    */
   noteRequest(request: CacheRequest): void {
     if (this.anchor === undefined) return;
+    // THE TRANSCRIPT'S INSTANT, NEVER THE RECEIPT'S: a gate raised from this
+    // anchor and the next shim's projection from the transcript must name the
+    // same lastRequestAtMs, or the daemon's exact comparison never matches.
+    if (request.atMs === undefined) {
+      throw new Error("an API request answered without a timestamp; the cadence cannot anchor it at the transcript's instant");
+    }
     this.anchor = {
-      atMs: this.nowMs(),
+      atMs: request.atMs,
       ttlMs: request.writtenTtlMs ?? this.anchor.ttlMs,
       contextTokens: request.contextTokens,
       cachedTokens: request.cachedTokens,
