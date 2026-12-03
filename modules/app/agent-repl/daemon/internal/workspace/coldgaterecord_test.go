@@ -11,6 +11,8 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/sessionlock"
+	"agent-repld/internal/shimsocket"
 	"agent-repld/internal/wsm"
 )
 
@@ -372,5 +374,106 @@ func TestAStartOfAWorkspaceWithNoLogSinkRaisesNoRecordedGate(t *testing.T) {
 	}
 	if _, raised := f.fleet.ColdGate(ws); raised || f.footer.coldGates[ws].Standing || f.supervisor.spawnAttempts != 0 {
 		t.Fatalf("gate raised %v, footer %+v, %d spawn attempts; want nothing raised or spawned", raised, f.footer.coldGates[ws], f.supervisor.spawnAttempts)
+	}
+}
+
+// ---- standDownRunningForAnswer: a gate standing over a running session ----
+
+// gateOverRunningSession brings W1 to a gate raised over the session an
+// earlier answer brought up: the shim this daemon spawned runs it, holds the
+// workspace lock and listens on its socket, and its park was not taken (the
+// bring-up hold). The kernel facts follow the process: its kill frees the lock
+// and the socket, as the real shim's exit does.
+func gateOverRunningSession(t *testing.T, f *fleetFixture) wsm.Workspace {
+	t.Helper()
+	ws := f.workspace("w1")
+	parkedGate(t, f, ws)
+	if err := f.fleet.ResumeCold(context.Background(), ws.ID,
+		ColdResume{VendorSessionID: "vendor-1", Remediation: payRemediation()}); err != nil {
+		t.Fatalf("ResumeCold of the first gate: %v", err)
+	}
+	f.probeState, f.socketState = sessionlock.StateHeld, shimsocket.StateLive
+	deregister := f.client.onKill
+	f.client.onKill = func() {
+		deregister()
+		f.probeState, f.socketState = sessionlock.StateFree, shimsocket.StateAbsent
+	}
+	f.fleet.raiseColdGate(ws.ID, "vendor-1", coldResponse().GetFailure().GetCold(), "/accounts/work", RaiseJudged)
+	if _, ours := f.supervisor.SpawnedFor(ws.ID); !ours || !f.fleet.Live(ws.ID) {
+		t.Fatal("no session of this daemon's own shim runs under the gate, so this test could not tell the refusal apart")
+	}
+	return ws
+}
+
+func TestAnAnswerToAGateOverARunningSessionStandsItDownAndReopens(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := gateOverRunningSession(t, f)
+	spawned, killed := len(f.supervisor.spawns), len(f.client.kills)
+
+	// Act.
+	err := f.fleet.ResumeCold(context.Background(), ws.ID,
+		ColdResume{VendorSessionID: "vendor-1", Remediation: payRemediation()})
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("ResumeCold = %v, want the gate's conversation re-opened", err)
+	}
+	if len(f.client.kills) != killed+1 || len(f.supervisor.spawns) != spawned+1 || len(f.supervisor.adopts) != 0 {
+		t.Fatalf("kills %d, spawns %d, adoptions %d; want the running session stood down and one shim spawned for the answer",
+			len(f.client.kills)-killed, len(f.supervisor.spawns)-spawned, len(f.supervisor.adopts))
+	}
+	if exists, serving := f.fleet.Health(ws.ID); !exists || !serving {
+		t.Fatalf("Health() = (%v, %v), want the re-opened session serving", exists, serving)
+	}
+	if !recordedAt(f, "info", opColdGate, "stood down the session the answered gate stands over; its resume spawns the shim it runs through") {
+		t.Fatalf("records = %+v, want the stand-down recorded", f.log.logger.Records())
+	}
+}
+
+func TestAnAnswerToAGateOverABusySessionFailsAndStandsNothingDown(t *testing.T) {
+	// Arrange: a turn runs on the session the gate stands over.
+	f := newFleetFixture(t)
+	ws := gateOverRunningSession(t, f)
+	turn := ids.TurnID("turn-1")
+	f.watcher.turn = &turn
+	spawned, killed := len(f.supervisor.spawns), len(f.client.kills)
+
+	// Act.
+	err := f.fleet.ResumeCold(context.Background(), ws.ID,
+		ColdResume{VendorSessionID: "vendor-1", Remediation: payRemediation()})
+
+	// Assert.
+	if !errors.Is(err, ErrGateOverBusySession) {
+		t.Fatalf("ResumeCold = %v, want %v", err, ErrGateOverBusySession)
+	}
+	if len(f.client.kills) != killed || len(f.supervisor.spawns) != spawned || !f.fleet.Live(ws.ID) {
+		t.Fatalf("kills %d, spawns %d, live %v; want the busy session left running and nothing spawned",
+			len(f.client.kills)-killed, len(f.supervisor.spawns)-spawned, f.fleet.Live(ws.ID))
+	}
+	rec, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "error", Operation: opColdGate,
+		Message: "the answered gate stands over a session still running work; it is not stood down"})
+	if !ok || rec.Context["blockers"] != "turn:turn-1" {
+		t.Fatalf("record %+v found %v; want the refusal at ERROR naming the turn", rec, ok)
+	}
+}
+
+func TestAnAnswerWhoseRunningSessionWillNotStandDownFails(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := gateOverRunningSession(t, f)
+	f.client.killErr = errFake
+	spawned := len(f.supervisor.spawns)
+
+	// Act.
+	err := f.fleet.ResumeCold(context.Background(), ws.ID,
+		ColdResume{VendorSessionID: "vendor-1", Remediation: payRemediation()})
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), errFake.Error()) || len(f.supervisor.spawns) != spawned {
+		t.Fatalf("ResumeCold = %v, spawns %d; want the stand-down's failure and nothing spawned", err, len(f.supervisor.spawns)-spawned)
+	}
+	if !recordedAt(f, "error", opColdGate, "the session the answered gate stands over could not be stood down") {
+		t.Fatalf("records = %+v, want the failed stand-down at ERROR", f.log.logger.Records())
 	}
 }
