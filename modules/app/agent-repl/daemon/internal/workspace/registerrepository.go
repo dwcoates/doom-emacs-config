@@ -69,33 +69,9 @@ type RegisteredRepository struct {
 func (v *verbs) RegisterRepository(ctx context.Context, path string) (RegisteredRepository, error) {
 	global := v.deps.Log.Global().With(dlog.Context{"path": path})
 
-	dir, err := repositoryProbeDir(path)
+	normalized, err := v.resolveRepositoryDir(ctx, global, "RegisterRepository", opRegisterRepository, path)
 	if err != nil {
-		return RegisteredRepository{}, refuse(global, "RegisterRepository", ArmUnreadablePath,
-			fmt.Sprintf("%q cannot be read: %v", path, err), false)
-	}
-	// THE PROBE, NOT THE RESOLUTION. A path outside every repository is the
-	// answer this question was asked to get -- somebody picked the wrong file
-	// -- so it must not be a fault in the log. gitclient.RepositoryOf answers
-	// it as an ordinary false; MainWorktree, which records a refusal at error,
-	// is for a directory already established as a worktree.
-	main, inRepository, err := v.deps.Git.RepositoryOf(ctx, dir)
-	if err != nil {
-		global.Error(opRegisterRepository, "git could not be asked what repository the path is in", dlog.Context{
-			"probe_dir": dir, "cause": err.Error(),
-		})
-		return RegisteredRepository{}, fmt.Errorf("register repository %q: %w", path, err)
-	}
-	if !inRepository {
-		return RegisteredRepository{}, refuse(global, "RegisterRepository", ArmNotInARepository,
-			fmt.Sprintf("%q is not inside a git repository with a main worktree", path), false)
-	}
-	normalized, err := normalizeDir(main)
-	if err != nil {
-		global.Error(opRegisterRepository, "the resolved main worktree cannot be normalized", dlog.Context{
-			"main_worktree": main, "cause": err.Error(),
-		})
-		return RegisteredRepository{}, fmt.Errorf("register repository %q: %w", path, err)
+		return RegisteredRepository{}, err
 	}
 	// The default branch is READ OFF GIT the way registration reads it, because
 	// a repository row with no default branch is a merge target nobody can
@@ -163,6 +139,43 @@ func (v *verbs) RegisterRepository(ctx context.Context, path string) (Registered
 		Workspace:              workspace,
 		WorkspaceAlreadyKnown:  !workspaceCreated,
 	}, nil
+}
+
+// resolveRepositoryDir answers the normalized main-worktree directory of the
+// repository PATH lies in, which is what a repository's record is keyed by.
+// A path that cannot be read, or that lies in no repository with a main
+// worktree, is RPC's typed refusal; a git or normalization failure is
+// recorded under OP at ERROR and returned wrapped.
+func (v *verbs) resolveRepositoryDir(ctx context.Context, log dlog.Logger, rpc, op, path string) (string, error) {
+	dir, err := repositoryProbeDir(path)
+	if err != nil {
+		return "", refuse(log, rpc, ArmUnreadablePath,
+			fmt.Sprintf("%q cannot be read: %v", path, err), false)
+	}
+	// THE PROBE, NOT THE RESOLUTION. A path outside every repository is the
+	// answer this question was asked to get -- somebody picked the wrong file
+	// -- so it must not be a fault in the log. gitclient.RepositoryOf answers
+	// it as an ordinary false; MainWorktree, which records a refusal at error,
+	// is for a directory already established as a worktree.
+	main, inRepository, err := v.deps.Git.RepositoryOf(ctx, dir)
+	if err != nil {
+		log.Error(op, "git could not be asked what repository the path is in", dlog.Context{
+			"probe_dir": dir, "cause": err.Error(),
+		})
+		return "", fmt.Errorf("resolve the repository of %q: %w", path, err)
+	}
+	if !inRepository {
+		return "", refuse(log, rpc, ArmNotInARepository,
+			fmt.Sprintf("%q is not inside a git repository with a main worktree", path), false)
+	}
+	normalized, err := normalizeDir(main)
+	if err != nil {
+		log.Error(op, "the resolved main worktree cannot be normalized", dlog.Context{
+			"main_worktree": main, "cause": err.Error(),
+		})
+		return "", fmt.Errorf("resolve the repository of %q: %w", path, err)
+	}
+	return normalized, nil
 }
 
 // repositoryProbeDir answers the directory git is asked about for PATH: the
