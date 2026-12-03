@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/workspace"
@@ -230,10 +231,8 @@ func forwardUnary[Req, Resp any](ctx context.Context, s *server, rpc, target str
 // address, which the daemon that accepts next answers. Kept open, it held
 // this daemon's exit until the client gave up.
 func forwardStream[Req, Resp any](ctx context.Context, s *server, rpc, target string, req *connect.Request[Req], stream *connect.ServerStream[Resp]) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := context.AfterFunc(s.life, cancel)
-	defer stop()
+	ctx, release := ctxend.WithLife(ctx, s.life)
+	defer release()
 	return pipeStream[Req, Resp](ctx, s, rpc, target, req.Spec().Procedure, forwardRequest(req), stream, func() { s.acceptStream(ctx, rpc) })
 }
 

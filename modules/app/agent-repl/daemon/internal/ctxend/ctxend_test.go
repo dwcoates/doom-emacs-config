@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agentrepl/logging/logsite"
@@ -72,5 +73,76 @@ func TestLogSplitsByWhetherTheContextEnded(t *testing.T) {
 				t.Fatalf("recorded %+v, want %s %q with the fields, site %s", got, tt.wantLevel, tt.wantTemplate, wantSite)
 			}
 		})
+	}
+}
+
+// TestWithLifeEndsWithEitherContext pins WithLife's guarantee to every
+// caller: the answered context ends when its parent ends, when the lifetime
+// ends, and when it is released, and not before any of them.
+func TestWithLifeEndsWithEitherContext(t *testing.T) {
+	tests := []struct {
+		name string
+		end  func(parent, life, release func())
+		want bool
+	}{
+		{name: "nothing ended", end: func(_, _, _ func()) {}, want: false},
+		{name: "the parent ended", end: func(parent, _, _ func()) { parent() }, want: true},
+		{name: "the lifetime ended", end: func(_, life, _ func()) { life() }, want: true},
+		{name: "released", end: func(_, _, release func()) { release() }, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			parent, endParent := context.WithCancel(context.Background())
+			defer endParent()
+			life, endLife := context.WithCancel(context.Background())
+			defer endLife()
+			ctx, release := WithLife(parent, life)
+			defer release()
+
+			// Act.
+			tt.end(endParent, endLife, release)
+
+			// Assert. The lifetime ends the context on its own goroutine
+			// (context.AfterFunc), so an ending is awaited; the bound guards
+			// a hang, and nothing ending is read at once.
+			if !tt.want {
+				if ctx.Err() != nil {
+					t.Fatalf("the context ended with nothing ended: %v", ctx.Err())
+				}
+				return
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(withLifeBound):
+				t.Fatalf("the context did not end within %v", withLifeBound)
+			}
+		})
+	}
+}
+
+// withLifeBound bounds a lifetime's end reaching the context: one goroutine
+// woken by context.AfterFunc, microseconds on an idle host, left at a quarter
+// second for a host the merge gate loads.
+const withLifeBound = 250 * time.Millisecond
+
+// TestWithLifeReleaseLeavesTheLifetime pins that releasing a call's context
+// ends that context alone: the lifetime is its owner's to end, and outlives
+// every call bound to it.
+func TestWithLifeReleaseLeavesTheLifetime(t *testing.T) {
+	// Arrange.
+	life, endLife := context.WithCancel(context.Background())
+	defer endLife()
+	ctx, release := WithLife(context.Background(), life)
+
+	// Act.
+	release()
+
+	// Assert.
+	if !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("released context err = %v, want context.Canceled", ctx.Err())
+	}
+	if life.Err() != nil {
+		t.Fatalf("the lifetime ended on release: %v", life.Err())
 	}
 }

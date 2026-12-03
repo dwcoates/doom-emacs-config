@@ -18,6 +18,7 @@ import (
 	"golang.org/x/net/http2/h2c"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/publish"
@@ -490,10 +491,8 @@ func endsWithLife(life context.Context, handler http.Handler) http.Handler {
 			handler.ServeHTTP(w, r)
 			return
 		}
-		ctx, cancel := context.WithCancel(r.Context())
-		defer cancel()
-		stop := context.AfterFunc(life, cancel)
-		defer stop()
+		ctx, release := ctxend.WithLife(r.Context(), life)
+		defer release()
 		handler.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

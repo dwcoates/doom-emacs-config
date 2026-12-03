@@ -9,6 +9,7 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/resolve/sidebar"
@@ -184,9 +185,8 @@ func (o *orchestrator) DeployUncheckedLandings(ctx context.Context) error {
 		return nil
 	}
 	defer leave()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(life, cancel)()
+	ctx, release := ctxend.WithLife(ctx, life)
+	defer release()
 	unchecked, err := o.deps.DB.UncheckedDeployingMerges(ctx)
 	if err != nil {
 		o.mediationFailedUnder(ctx, op, nil, logsite.Msg("could not read the landed merges whose deploy owes no check; they hold their queues' heads until a deploy checks them"), err)
