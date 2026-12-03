@@ -750,7 +750,9 @@ func TestTheMergeAsksWhetherAContextEndedOnlyThroughItsTwoHelpers(t *testing.T) 
 	var sites []string
 	for _, f := range sourcescan.Production(t, internalMergeDir) {
 		for i, line := range strings.Split(string(f.Source), "\n") {
-			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"agent-repld/internal/ctxend\"") {
+			// ctxend.WithLife binds a context to a lifetime; it asks nothing
+			// about an ended context, so only the asking helpers count here.
+			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"agent-repld/internal/ctxend\"") && !strings.Contains(line, "ctxend.WithLife(") {
 				sites = append(sites, fmt.Sprintf("%s:%d", f.Name, i+1))
 			}
 		}
