@@ -1866,7 +1866,16 @@ func (h *harness) recordContext(t *testing.T, level, operation string) dlog.Cont
 func (h *harness) relink(t *testing.T) *shimv1.WatchAgentRequest {
 	t.Helper()
 	h.session.Fail(errors.New("connection reset"))
-	h.rec.until(t, "sidebar.OnLink")
+	// THE SEVERING'S EDGE IS NAMED BY ITS LINK STATE: a caller that did not
+	// quiet the bring-up still holds its connected edge in the recorder, and
+	// a wait on the name alone took it for the severing's, so the link was
+	// brought back before the severing was seen, which re-opens the fleet
+	// without ever leaving connected (the 2026-12-03 gate's
+	// TestAWatchOfAnAgentWhoseNewestPageWasLoadedCatchesUp waited forever on
+	// a connected edge that was never published).
+	h.rec.untilEvent(t, "the severing's sidebar.OnLink", func(e event) bool {
+		return e.name() == "sidebar.OnLink" && e.link == shimclient.LinkRedialing
+	})
 	// THE SEVERING IS RAISED BEFORE THE LINK IS PUBLISHED (setLinkLocked),
 	// so the sidebar's link edge read above settles whether one was.
 	h.w.mu.Lock()
