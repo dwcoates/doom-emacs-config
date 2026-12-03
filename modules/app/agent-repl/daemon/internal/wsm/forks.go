@@ -60,6 +60,17 @@ const ownForkDDL = `
 ALTER TABLE pending_forks ADD COLUMN parent_vendor_session_id TEXT;
 `
 
+// forkTranscriptDDL is the layout-236 addition: where an own fork of a
+// TRANSCRIPT FILE (agentrepl.v1.WorkspaceContextOriginTranscript) reads the
+// conversation it copies. Every other own fork copies a conversation of its
+// workspace's own, filed under the workspace's directory and the account root
+// its session records, so both stay NULL for it; a transcript's conversation
+// ran in another directory, under the root it is filed under.
+const forkTranscriptDDL = `
+ALTER TABLE pending_forks ADD COLUMN parent_dir TEXT;
+ALTER TABLE pending_forks ADD COLUMN parent_account_root TEXT;
+`
+
 // forkLineageByConversationDDL is the layout-141 step: a lineage describes a
 // CONVERSATION, so it is keyed by the workspace and the conversation the fork
 // continues (vendor_session_id), and a bind to another conversation no longer
@@ -123,6 +134,23 @@ type PendingFork struct {
 	// Workspace), and empty for a fork of another workspace, which forks the
 	// conversation that workspace runs.
 	ParentVendorSessionID string
+	// Transcript is where an own fork of a TRANSCRIPT FILE reads the
+	// conversation it copies, and zero for every other fork, whose
+	// conversation is filed under its workspace's own directory and root.
+	Transcript ForkTranscript
+}
+
+// ForkTranscript is where a transcript file's conversation is filed: the
+// working directory it ran in and the account root it is filed under
+// (account.TranscriptSource).
+type ForkTranscript struct {
+	Dir         string
+	AccountRoot string
+}
+
+// IsZero reports whether T names no transcript.
+func (t ForkTranscript) IsZero() bool {
+	return t == ForkTranscript{}
 }
 
 // Own reports whether FORK copies one of its workspace's own conversations.
@@ -131,8 +159,9 @@ func (fork PendingFork) Own() bool {
 }
 
 // validPendingFork refuses a pending fork whose parts disagree: an own fork
-// names its workspace as its parent and the conversation it copies, and a fork
-// of another workspace names a different parent and no conversation.
+// names its workspace as its parent and the conversation it copies, a fork
+// of another workspace names a different parent and no conversation, and a
+// transcript is an own fork's, naming both its directory and its root.
 func validPendingFork(fork PendingFork) error {
 	switch {
 	case fork.Workspace == "" || fork.Parent == "":
@@ -141,19 +170,26 @@ func validPendingFork(fork PendingFork) error {
 		return errors.New("wsm: a pending fork naming the conversation it copies is a fork of its own workspace")
 	case !fork.Own() && fork.Workspace == fork.Parent:
 		return errors.New("wsm: a pending fork of its own workspace names the conversation it copies")
+	case !fork.Transcript.IsZero() && !fork.Own():
+		return errors.New("wsm: a pending fork of a transcript names the conversation it copies")
+	case !fork.Transcript.IsZero() && (fork.Transcript.Dir == "" || fork.Transcript.AccountRoot == ""):
+		return errors.New("wsm: a pending fork of a transcript names both its directory and its account root")
 	}
 	return nil
 }
 
 // insertPendingFork writes FORK inside the caller's transaction.
 func insertPendingFork(ctx context.Context, tx *sql.Tx, fork PendingFork) error {
-	var parentVendor any
+	var parentVendor, parentDir, parentRoot any
 	if fork.Own() {
 		parentVendor = fork.ParentVendorSessionID
 	}
+	if !fork.Transcript.IsZero() {
+		parentDir, parentRoot = fork.Transcript.Dir, fork.Transcript.AccountRoot
+	}
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO pending_forks (workspace_id, parent_workspace_id, parent_vendor_session_id) VALUES (?, ?, ?)`,
-		fork.Workspace, fork.Parent, parentVendor)
+		`INSERT INTO pending_forks (workspace_id, parent_workspace_id, parent_vendor_session_id, parent_dir, parent_account_root) VALUES (?, ?, ?, ?, ?)`,
+		fork.Workspace, fork.Parent, parentVendor, parentDir, parentRoot)
 	return err
 }
 
@@ -181,7 +217,8 @@ type ForkLineage struct {
 // PutPendingFork records that a workspace is to be forked from its parent.
 func (s *store) PutPendingFork(ctx context.Context, fork PendingFork) error {
 	const op = "daemon.wsm.put_pending_fork"
-	fields := dlog.Context{"workspace": string(fork.Workspace), "parent": string(fork.Parent), "parent_vendor_session_id": fork.ParentVendorSessionID}
+	fields := dlog.Context{"workspace": string(fork.Workspace), "parent": string(fork.Parent), "parent_vendor_session_id": fork.ParentVendorSessionID,
+		"parent_dir": fork.Transcript.Dir, "parent_account_root": fork.Transcript.AccountRoot}
 	if err := validPendingFork(fork); err != nil {
 		s.log.Error(op, "refused a pending fork whose workspace, parent and conversation disagree", withError(fields, err))
 		return err
@@ -199,18 +236,20 @@ func (s *store) PendingFork(ctx context.Context, id WorkspaceID) (PendingFork, b
 	)
 	err := s.read(ctx, "daemon.wsm.pending_fork", dlog.Context{"workspace": string(id)}, func(ctx context.Context) error {
 		var (
-			parent       string
-			parentVendor sql.NullString
+			parent                              string
+			parentVendor, parentDir, parentRoot sql.NullString
 		)
 		err := s.q(ctx).QueryRowContext(ctx,
-			`SELECT parent_workspace_id, parent_vendor_session_id FROM pending_forks WHERE workspace_id = ?`, id).Scan(&parent, &parentVendor)
+			`SELECT parent_workspace_id, parent_vendor_session_id, parent_dir, parent_account_root FROM pending_forks WHERE workspace_id = ?`, id).
+			Scan(&parent, &parentVendor, &parentDir, &parentRoot)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		out, found = PendingFork{Workspace: id, Parent: WorkspaceID(parent), ParentVendorSessionID: parentVendor.String}, true
+		out, found = PendingFork{Workspace: id, Parent: WorkspaceID(parent), ParentVendorSessionID: parentVendor.String,
+			Transcript: ForkTranscript{Dir: parentDir.String, AccountRoot: parentRoot.String}}, true
 		return nil
 	})
 	return out, found, err

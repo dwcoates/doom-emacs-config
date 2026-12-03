@@ -85,6 +85,21 @@ message WorkspaceContextOrigin {
     // under no workspace's session of the create's repository is refused
     // (`unknown_subagent`).
     WorkspaceContextOriginSubagent subagent = 3;
+    // A fork of a vendor transcript FILE, named by its path, whose
+    // conversation no workspace holds any more (its workspace's repository
+    // was forgotten, say). The file is forked exactly as a workspace's
+    // conversation is, through the same vendor fork: whole, its working
+    // directory and project remapped to the new workspace's, its compaction
+    // boundaries repaired, and imported from the account root it is filed
+    // under when the new workspace spends from another. THE FILE IS NEVER
+    // MODIFIED OR MOVED: the vendor reads it and writes the fork beside it,
+    // and the fork is what moves. The fork's inherited past is read from the
+    // book the transcript's working directory persisted, so a transcript
+    // agent-repl never ran shows no inherited past. A path that names no
+    // file is refused (`transcript_missing`), one that cannot be read
+    // (`transcript_unreadable`), and one that is no vendor transcript
+    // (`not_a_transcript`), each before anything is named or built.
+    WorkspaceContextOriginTranscript transcript = 4;
   }
 }
 // A fresh conversation. No fields.
@@ -102,6 +117,15 @@ message WorkspaceContextOriginSubagent {
   // the spawning workspace is a fact read from disk, never stated a second
   // time. REQUIRED: blank is refused as invalid.
   string agent_id = 1;
+}
+// The transcript file whose conversation is forked.
+message WorkspaceContextOriginTranscript {
+  // The transcript's absolute path, as the vendor files it:
+  // `<account root>/projects/<project>/<vendor session id>.jsonl`. The
+  // account root, the vendor session id and the project are read from the
+  // path, and the working directory from the records, whose encoding must be
+  // the project's name. REQUIRED: blank or relative is refused as invalid.
+  string path = 1;
 }
 
 // ---- Source branch: other work a new workspace starts from ----

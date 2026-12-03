@@ -613,6 +613,17 @@ message CreateWorkspaceError {
     // The one-shot's close-after workspace is not open, is in another
     // repository, or is the requester itself. Nothing was named or built.
     CreateWorkspaceUnknownCloseAfter unknown_close_after = 68;
+    // The transcript the context origin forks
+    // (WorkspaceContextOriginTranscript) is not on disk. Nothing was named
+    // or built.
+    CreateWorkspaceTranscriptMissing transcript_missing = 69;
+    // The transcript the context origin forks is on disk but could not be
+    // read. Nothing was named or built.
+    CreateWorkspaceTranscriptUnreadable transcript_unreadable = 70;
+    // The file the context origin forks is no vendor transcript: its path is
+    // not filed as one, or its records name no session and working
+    // directory that agree with that path. Nothing was named or built.
+    CreateWorkspaceNotATranscript not_a_transcript = 71;
     // A primary create cut from origin (WorkspaceLandingTargetPrimary.from_origin)
     // could not fetch origin's primary branch. Nothing was created.
     CreateWorkspaceOriginFetchFailed origin_fetch_failed = 39;
@@ -891,6 +902,26 @@ message CreateWorkspaceUnknownSourceBranch {
 message CreateWorkspaceUnknownSubagent {
   // The subagent id as the request named it.
   string agent_id = 1;
+}
+// Names the transcript that is not on disk.
+message CreateWorkspaceTranscriptMissing {
+  // The path as the request named it.
+  string path = 1;
+}
+// Names the transcript that could not be read, and why.
+message CreateWorkspaceTranscriptUnreadable {
+  // The path as the request named it.
+  string path = 1;
+  // What the read answered, for a human and for logs.
+  string detail = 2;
+}
+// Names the file that is no vendor transcript, and why.
+message CreateWorkspaceNotATranscript {
+  // The path as the request named it.
+  string path = 1;
+  // Which part of the transcript's shape it breaks, for a human and for
+  // logs.
+  string detail = 2;
 }
 // Names the close-after workspace the one-shot cannot close.
 message CreateWorkspaceUnknownCloseAfter {

@@ -190,7 +190,7 @@ type cliCommand struct {
 // cliNouns are every noun's subcommands.
 var cliNouns = map[string]map[string]cliCommand{
 	workspaceNoun: {
-		"create":                 {usage: "create -repository here|DIR -relationship child|peer [-parent WS] [-lands-into WS|main] [-origin-master] [-source-branch BRANCH] -context fresh|fork|subagent [-fork WS] [-subagent ID] [-one-shot [-close-after WS] [-cleanup-source-worktree] [-compact-requester-after] [-profile-gate]] [-prompt TEXT] [-name NAME] [-model M] [-priority p05|p1|p2|p3] [-pre-deploy-prompt TEXT] [-pre-deploy-script PATH:SECONDS] [-post-deploy-prompt TEXT] [-post-deploy-script PATH:SECONDS] [-slack-thread URL [-slack-subscribe " + slackModes + "]] [-originator emoji-ack|user-or-workspace] [-as-user]", run: workspaceCreate},
+		"create":                 {usage: "create -repository here|DIR -relationship child|peer [-parent WS] [-lands-into WS|main] [-origin-master] [-source-branch BRANCH] -context fresh|fork|subagent|transcript [-fork WS] [-subagent ID] [-transcript PATH] [-one-shot [-close-after WS] [-cleanup-source-worktree] [-compact-requester-after] [-profile-gate]] [-prompt TEXT] [-name NAME] [-model M] [-priority p05|p1|p2|p3] [-pre-deploy-prompt TEXT] [-pre-deploy-script PATH:SECONDS] [-post-deploy-prompt TEXT] [-post-deploy-script PATH:SECONDS] [-slack-thread URL [-slack-subscribe " + slackModes + "]] [-originator emoji-ack|user-or-workspace] [-as-user]", run: workspaceCreate},
 		"prompt":                 {usage: "prompt [-as-user] [-slack-forward URL] WS TEXT", run: workspacePrompt},
 		"gather":                 {usage: "gather -workspaces A,B,C -prompt TEXT [-as-user]", run: workspaceGather},
 		"gather-status":          {usage: "gather-status GATHER", run: workspaceGatherStatus},
@@ -812,9 +812,10 @@ func workspaceCreate(c *cliCall, args []string) int {
 	landsInto := fs.String("lands-into", "", "main, or the workspace whose branch the work is cut from and lands into; unset is the relationship's default")
 	originMaster := fs.Bool("origin-master", false, "cut a workspace landing on main from origin's primary branch, fetched now")
 	sourceBranch := fs.String("source-branch", "", "an existing branch the workspace is cut from, in place of its landing target's tip: a snapshot of its tip now")
-	contextOrigin := fs.String("context", "", "fresh, fork of -fork, or subagent of -subagent")
+	contextOrigin := fs.String("context", "", "fresh, fork of -fork, subagent of -subagent, or transcript of -transcript")
 	fork := fs.String("fork", "", "the workspace whose conversation is forked")
 	subagent := fs.String("subagent", "", "the subagent whose own conversation is forked")
+	transcript := fs.String("transcript", "", "the vendor transcript file whose conversation is forked; relative to the working directory")
 	oneShot := fs.Bool("one-shot", false, "a one-shot, which lands itself when done")
 	closeAfter := fs.String("close-after", "", "a one-shot's other workspace, closed once the one-shot lands")
 	cleanupSource := fs.Bool("cleanup-source-worktree", false, "remove the -source-branch's worktree once the one-shot lands")
@@ -909,8 +910,17 @@ func workspaceCreate(c *cliCall, args []string) int {
 			return c.usageFailed("a subagent fork names the subagent it forks with -subagent")
 		}
 		req.ContextOrigin = &agentreplv1.WorkspaceContextOrigin{Origin: &agentreplv1.WorkspaceContextOrigin_Subagent{Subagent: &agentreplv1.WorkspaceContextOriginSubagent{AgentId: *subagent}}}
+	case "transcript":
+		if *transcript == "" {
+			return c.usageFailed("a transcript fork names the transcript it forks with -transcript")
+		}
+		path, ok := c.pathFromHere(*transcript)
+		if !ok {
+			return exitFailure
+		}
+		req.ContextOrigin = &agentreplv1.WorkspaceContextOrigin{Origin: &agentreplv1.WorkspaceContextOrigin_Transcript{Transcript: &agentreplv1.WorkspaceContextOriginTranscript{Path: path}}}
 	default:
-		return c.usageFailed("-context is fresh, fork or subagent, not %q", *contextOrigin)
+		return c.usageFailed("-context is fresh, fork, subagent or transcript, not %q", *contextOrigin)
 	}
 	if *finish != "" && !*oneShot {
 		return c.usageFailed("-finish fixes a one-shot's finish; name -one-shot")

@@ -173,6 +173,17 @@ func (v *verbs) create(ctx context.Context, spec CreateSpec) (_ wsm.Workspace, e
 		return wsm.Workspace{}, err
 	}
 
+	// A TRANSCRIPT IS READ BEFORE ANYTHING IS SPENT TOO: a path that is no
+	// transcript is refused before the naming call and before git is
+	// touched, and what was read names the fork and records it.
+	if spec.ForkTranscript != "" {
+		source, err := readForkTranscript(global, spec.ForkTranscript)
+		if err != nil {
+			return wsm.Workspace{}, err
+		}
+		spec.transcript = &source
+	}
+
 	// THE PLACEMENT IS CHECKED BEFORE ANYTHING IS SPENT TOO: a subsection or a
 	// gathered workspace the registry refuses is answered before git is
 	// touched (createplacement.go).
@@ -532,12 +543,13 @@ func (v *verbs) create(ctx context.Context, spec CreateSpec) (_ wsm.Workspace, e
 		log.Error(opCreate, "could not record the spawn facts", dlog.Context{"cause": err.Error()})
 		return wsm.Workspace{}, fmt.Errorf("create %q: record the spawn facts: %w", branch, err)
 	}
-	if spec.ForkFrom != nil {
+	if fork, owed := spec.pendingFork(record.ID); owed {
 		// THE FORK IS OWED, NOT MADE: the bring-up makes it through the
 		// vendor, while the parent starts no turn, and resumes it (forking.go).
-		if err := v.deps.DB.PutPendingFork(ctx, wsm.PendingFork{Workspace: record.ID, Parent: *spec.ForkFrom}); err != nil {
+		if err := v.deps.DB.PutPendingFork(ctx, fork); err != nil {
 			log.Error(opCreate, "could not record the fork the workspace owes", dlog.Context{
-				"parent": string(*spec.ForkFrom), "cause": err.Error(),
+				"parent": string(fork.Parent), "parent_vendor_session_id": fork.ParentVendorSessionID,
+				"parent_dir": fork.Transcript.Dir, "parent_account_root": fork.Transcript.AccountRoot, "cause": err.Error(),
 			})
 			return wsm.Workspace{}, fmt.Errorf("create %q: record the fork: %w", branch, err)
 		}
@@ -554,9 +566,9 @@ func (v *verbs) create(ctx context.Context, spec CreateSpec) (_ wsm.Workspace, e
 	// fork made while the parent's context is the one it was asked of, and an
 	// initial prompt needs its session.
 	switch {
-	case spec.ForkFrom != nil || strings.TrimSpace(spec.InitialPrompt) != "":
+	case spec.forks() || strings.TrimSpace(spec.InitialPrompt) != "":
 		cause := shimlife.StartCreate
-		if spec.ForkFrom != nil {
+		if spec.forks() {
 			cause = shimlife.StartFork
 		}
 		if err := v.deps.Sessions.Start(shimlife.WithStart(ctx, cause), record.ID); err != nil {
@@ -694,6 +706,15 @@ func (v *verbs) validateCreate(log dlog.Logger, spec CreateSpec) error {
 		log.Error(opCreate, "a create spec forks a subagent with no spawning workspace", dlog.Context{"agent_id": spec.ForkSubagent})
 		return fmt.Errorf("create: the subagent fork of %q names no spawning workspace", spec.ForkSubagent)
 	}
+	// A CREATE FORKS ONE CONVERSATION: the rpc's context origin is one arm,
+	// so a spec naming both a workspace and a transcript is its builder's
+	// defect.
+	if spec.ForkTranscript != "" && (spec.ForkFrom != nil || spec.ForkSubagent != "") {
+		log.Error(opCreate, "a create spec forks both a transcript and a workspace", dlog.Context{
+			"fork_transcript": spec.ForkTranscript, "fork_from": ids.Optional(spec.ForkFrom), "agent_id": spec.ForkSubagent,
+		})
+		return fmt.Errorf("create: the fork of the transcript %q also names a workspace or a subagent to fork", spec.ForkTranscript)
+	}
 	// THE SUBAGENT FORK WAITS ON THE SHIM: the vendor forks a session by its
 	// id, and whether it can fork a subagent's side transcript is unverified
 	// (docs/protobuf-design/2026-11-26-children-replace-async-merges.vetting.md,
@@ -708,10 +729,10 @@ func (v *verbs) validateCreate(log dlog.Logger, spec CreateSpec) error {
 	// contradicts itself is a defect in that caller: it is a named, prompted
 	// peer with a fresh context, and nothing lands from it.
 	if (spec.Intake && (strings.TrimSpace(spec.Name) == "" || strings.TrimSpace(spec.InitialPrompt) == "" || spec.Parent != nil ||
-		spec.ForkFrom != nil || spec.OneShot)) || (spec.IntakeCard != nil && !spec.Intake) {
+		spec.ForkFrom != nil || spec.ForkTranscript != "" || spec.OneShot)) || (spec.IntakeCard != nil && !spec.Intake) {
 		log.Error(opCreate, "an intake workspace's create spec contradicts itself", dlog.Context{
 			"name": spec.Name, "has_prompt": strings.TrimSpace(spec.InitialPrompt) != "", "parent": ids.Optional(spec.Parent),
-			"fork_from": ids.Optional(spec.ForkFrom), "one_shot": spec.OneShot,
+			"fork_from": ids.Optional(spec.ForkFrom), "fork_transcript": spec.ForkTranscript, "one_shot": spec.OneShot,
 			"intake": spec.Intake, "intake_card": spec.IntakeCard != nil,
 		})
 		return fmt.Errorf("create: an intake workspace %q is a named, prompted peer with a fresh context, never a one-shot or a fork, and only an intake workspace records an intake card", spec.Name)
@@ -1043,6 +1064,9 @@ func nameBranchCutByHand(refusal *Refusal) bool {
 // A parent with no conversation is REFUSED HERE, before the naming call is
 // paid for, on the same arm the create refuses it with.
 func (v *verbs) forkNamingConversation(ctx context.Context, log dlog.Logger, spec CreateSpec) (string, error) {
+	if spec.transcript != nil {
+		return transcriptNamingConversation(log, *spec.transcript), nil
+	}
 	if spec.ForkFrom == nil {
 		return "", nil
 	}
@@ -1199,6 +1223,29 @@ func (s CreateSpec) forkRefusalArm() string {
 // other than the branch source, which the first message's note names.
 func (s CreateSpec) forkedElsewhere() bool {
 	return s.ForkFrom != nil && (s.Parent == nil || *s.ForkFrom != *s.Parent)
+}
+
+// forks reports whether the workspace starts with a forked conversation, of
+// a workspace or of a transcript file.
+func (s CreateSpec) forks() bool {
+	return s.ForkFrom != nil || s.ForkTranscript != ""
+}
+
+// pendingFork is the fork a workspace ID created from SPEC owes, and whether
+// it owes one: a fork of the workspace ForkFrom names, or an own fork of the
+// transcript the create read, which no workspace holds.
+func (s CreateSpec) pendingFork(id ids.WorkspaceID) (wsm.PendingFork, bool) {
+	switch {
+	case s.ForkFrom != nil:
+		return wsm.PendingFork{Workspace: id, Parent: *s.ForkFrom}, true
+	case s.ForkTranscript != "":
+		if s.transcript == nil {
+			panic(fmt.Sprintf("workspace: the create of %s forks the transcript %q it never read", id, s.ForkTranscript))
+		}
+		return wsm.PendingFork{Workspace: id, Parent: id, ParentVendorSessionID: s.transcript.VendorSessionID,
+			Transcript: wsm.ForkTranscript{Dir: s.transcript.Dir, AccountRoot: s.transcript.AccountRoot}}, true
+	}
+	return wsm.PendingFork{}, false
 }
 
 // filesItself reports whether the created workspace is told to file itself

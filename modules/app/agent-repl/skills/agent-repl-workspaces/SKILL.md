@@ -32,7 +32,7 @@ BEFORE running its verb for the first time in a session.
 | when | read |
 |---|---|
 | creating a workspace: how it relates to its creator, where it lands, the choice table | `create-relationship-landing` |
-| creating a workspace: fresh or forked context, work in another repository | `create-context-fork` |
+| creating a workspace: fresh or forked context (a workspace's or a transcript file's), work in another repository | `create-context-fork` |
 | creating a workspace: name, priority, backlogged, one-shot and its landing effects, source branch, landing child, hooks, handing over edits | `create-flags` |
 | creating a workspace: filing it into a subsection at birth | `create-placement` |
 | this workspace's work belongs to another repository or touches several | `reorganize` |

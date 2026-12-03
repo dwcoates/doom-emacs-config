@@ -14,6 +14,27 @@
     `waiting_for_requester_turn`, not an error), then the fork is made and
     carries this whole turn. Nothing is built until then. So a workspace can
     read and decide in its first turn, run the fork create, and end its turn.
+- `-context transcript -transcript PATH` forks a vendor transcript FILE whose
+  workspace agent-repl no longer holds, such as the main workspace of a
+  forgotten repository. Use it only when no registered workspace holds the
+  conversation; otherwise fork that workspace.
+  - PATH is `<account root>/projects/<project>/<vendor session id>.jsonl`, the
+    way the vendor files it. A relative PATH counts from the cwd.
+  - The fork is made exactly as a workspace fork is: the whole transcript,
+    remapped to the new workspace's directory, with its compaction boundaries
+    repaired. It is imported from its account root when the new workspace
+    spends from another.
+  - The file is never modified or moved. Nothing needs to be holding it.
+  - The feed shows the old conversation when agent-repl ran it, because its
+    records are read from the book its directory persisted. A transcript
+    agent-repl never ran forks, but shows no inherited past.
+  - It is named from the transcript's own requests when `-name` and
+    `-prompt` are unset. With no `-prompt`, it starts its session at once and
+    waits for one.
+  - Refusals, each before anything is built: `transcript_missing`,
+    `transcript_unreadable` and `not_a_transcript` (a path not filed as a
+    transcript, or records naming no session and working directory that
+    match it).
 - **A workspace created in another repository forks only to MOVE this
   workspace.** `-context fork -fork here` with another `-repository` is the
   move in `reorganize.md`, where this workspace's

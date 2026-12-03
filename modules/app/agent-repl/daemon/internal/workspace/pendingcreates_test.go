@@ -1303,3 +1303,31 @@ func TestATicketNamingNoPendingCreatePanics(t *testing.T) {
 		})
 	}
 }
+
+// TestAHeldRequestKeepsItsTranscriptFork pins that a held create forking a
+// transcript resumes forking the same file, under a key no other create shares.
+func TestAHeldRequestKeepsItsTranscriptFork(t *testing.T) {
+	// Arrange
+	spec := CreateSpec{originator: lifecycleconfig.OriginatorUserOrWorkspace, RepoDir: "/r",
+		ForkTranscript: "/accounts/personal/projects/-w/vendor-old.jsonl"}
+
+	// Act
+	encoded, err := encodeHeldSpec(spec)
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	decoded, err := decodeHeldSpec(encoded)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if decoded.ForkTranscript != spec.ForkTranscript || createKey(decoded) != createKey(spec) {
+		t.Fatalf("decoded %+v, want the transcript fork encoded", decoded)
+	}
+	unforked := spec
+	unforked.ForkTranscript = ""
+	if createKey(unforked) == createKey(spec) {
+		t.Fatal("a transcript fork keys as the same create without it")
+	}
+}

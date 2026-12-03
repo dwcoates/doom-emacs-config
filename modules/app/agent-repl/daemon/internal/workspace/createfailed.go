@@ -111,6 +111,9 @@ var createRefusalArms = map[string]bool{
 	ArmUnknownRequester:             true,
 	ArmUnknownSourceBranch:          true,
 	ArmUnknownSubagent:              true,
+	ArmTranscriptMissing:            true,
+	ArmTranscriptUnreadable:         true,
+	ArmNotATranscript:               true,
 	ArmUnknownCloseAfter:            true,
 	ArmPlacementOnChild:             true,
 	ArmPlacementRequiresWorkspace:   true,
@@ -239,6 +242,7 @@ func describeCreateRequest(spec CreateSpec) string {
 	if spec.ForkFrom != nil {
 		add("forked from workspace id", string(*spec.ForkFrom))
 	}
+	add("forked from transcript", spec.ForkTranscript)
 	add("model", spec.Model)
 	add("permission mode", spec.PermissionMode)
 	if prompt := strings.TrimSpace(spec.InitialPrompt); prompt != "" {

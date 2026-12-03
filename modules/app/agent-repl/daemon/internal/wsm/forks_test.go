@@ -44,6 +44,28 @@ func TestPendingForkRoundTrips(t *testing.T) {
 	}
 }
 
+func TestPendingForkOfATranscriptRoundTrips(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s)
+	want := PendingFork{Workspace: ws.ID, Parent: ws.ID, ParentVendorSessionID: "vendor-old",
+		Transcript: ForkTranscript{Dir: "/Users/someone/work/old", AccountRoot: "/Users/someone/.claude"}}
+	if err := s.PutPendingFork(context.Background(), want); err != nil {
+		t.Fatalf("PutPendingFork: %v", err)
+	}
+
+	// Act
+	got, found, err := s.PendingFork(context.Background(), ws.ID)
+
+	// Assert
+	if err != nil || !found {
+		t.Fatalf("PendingFork = (%v, %v, %v), want found", got, found, err)
+	}
+	if got != want {
+		t.Fatalf("PendingFork = %+v, want %+v", got, want)
+	}
+}
+
 func TestPendingForkAnswersNotFoundForAWorkspaceThatOwesNone(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
@@ -68,6 +90,15 @@ func TestPutPendingForkRefusesAnIncompleteOrSelfFork(t *testing.T) {
 		{name: "forked from itself", fork: func(ws WorkspaceID) PendingFork { return PendingFork{Workspace: ws, Parent: ws} }},
 		{name: "a copied conversation of another workspace", fork: func(ws WorkspaceID) PendingFork {
 			return PendingFork{Workspace: ws, Parent: "ws-other", ParentVendorSessionID: "vendor-queue"}
+		}},
+		{name: "a transcript of a fork of another workspace", fork: func(ws WorkspaceID) PendingFork {
+			return PendingFork{Workspace: ws, Parent: "ws-other", Transcript: ForkTranscript{Dir: "/w", AccountRoot: "/root"}}
+		}},
+		{name: "a transcript with no directory", fork: func(ws WorkspaceID) PendingFork {
+			return PendingFork{Workspace: ws, Parent: ws, ParentVendorSessionID: "vendor-old", Transcript: ForkTranscript{AccountRoot: "/root"}}
+		}},
+		{name: "a transcript with no account root", fork: func(ws WorkspaceID) PendingFork {
+			return PendingFork{Workspace: ws, Parent: ws, ParentVendorSessionID: "vendor-old", Transcript: ForkTranscript{Dir: "/w"}}
 		}},
 	}
 	for _, tc := range cases {

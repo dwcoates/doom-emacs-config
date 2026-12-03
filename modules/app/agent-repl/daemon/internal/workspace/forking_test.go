@@ -550,3 +550,37 @@ func TestAnOwnForkOfASessionRecordingNoAccountRootIsRefused(t *testing.T) {
 		t.Fatalf("records = %+v, want the missing root at error", f.log.logger.Records())
 	}
 }
+
+func TestAnOwnForkOfATranscriptForksItWhereTheTranscriptIsFiled(t *testing.T) {
+	// Arrange
+	f := newFleetFixture(t)
+	ws := ownPendingFork(f)
+	transcript := wsm.ForkTranscript{Dir: "/work/forgotten", AccountRoot: "/accounts/personal"}
+	f.db.pendingForks[ws.ID] = wsm.PendingFork{Workspace: ws.ID, Parent: ws.ID, ParentVendorSessionID: "vendor-old", Transcript: transcript}
+	f.client.response = startedResponse("forked-1")
+
+	// Act
+	err := f.fleet.Start(context.Background(), ws.ID)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if len(f.client.forkSessionAsked) != 1 {
+		t.Fatalf("ForkSession asked %d times, want once", len(f.client.forkSessionAsked))
+	}
+	asked := f.client.forkSessionAsked[0]
+	if asked.GetParentVendorSessionId() != "vendor-old" || asked.GetParentWorkspaceDir() != transcript.Dir ||
+		asked.GetParentAccountRoot() != transcript.AccountRoot || asked.GetPoint().GetWhole() == nil {
+		t.Fatalf("ForkSession asked %v, want the whole transcript where it is filed", asked)
+	}
+	if len(f.deliveries.held) != 0 {
+		t.Fatalf("held = %v, want no deliveries held for a conversation nothing drives", f.deliveries.held)
+	}
+	if len(f.db.resolvedForks) != 1 || f.db.resolvedForks[0].lineage.Parent != ws.ID {
+		t.Fatalf("resolved forks = %+v, want the fork recorded once as the workspace's own", f.db.resolvedForks)
+	}
+	if !fleetLogged(f, "info", opBringUp, "the own fork copies a transcript file's conversation") {
+		t.Fatalf("records = %+v, want the transcript's location at info", f.log.logger.Records())
+	}
+}
