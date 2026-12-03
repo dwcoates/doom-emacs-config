@@ -896,6 +896,24 @@ A project agent-repl knows always has a workspace for its main worktree.
   - Forgetting it as the project's last workspace removes the project.
 - A project registered before this rule existed gets its main-worktree workspace, closed, the next time the daemon starts.
 
+## Forgetting a project
+
+`agent-repld repository forget` makes agent-repl stop knowing a project.
+
+- `agent-repld repository forget PATH` forgets the project PATH is inside.
+  - `here` names the current directory.
+- `agent-repld repository forget -under DIR` forgets every project under DIR.
+- Every session of the project's workspaces is stopped first, open workspaces included.
+- Then the project and all its workspaces' records are deleted, not hidden.
+  - That includes their links, summaries, held prompts, subscriptions and sidebar subsections.
+  - Registering the project again starts it fresh.
+- No file is touched.
+  - The repository, its worktrees and its branches stay on disk exactly as they were.
+- The sidebar, the switcher and the footer drop the project's rows as soon as the forget is done.
+- A project with a merge running or waiting in agent-repl's merge queue is refused.
+  - Take the merge off the queue first.
+  - With `-under`, a refusal for any project forgets none of them.
+
 ## When creating a workspace fails
 
 A workspace that fails to be created is reported in two places.
