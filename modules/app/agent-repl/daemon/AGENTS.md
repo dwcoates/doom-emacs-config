@@ -162,6 +162,16 @@ call still unanswered named by procedure, peer and age, as WARN
 does `http.Server.Shutdown` run, which waits for every HTTP/1.1 response to be
 flushed.
 
+The standing streams are those of EVERY service the daemon's mux serves
+(`server.servedServices`: `agentrepl.v1.AgentRepl` and the host services its
+auxiliary services dial, `watcher.v1.WatcherHost` and
+`resourcemanager.v1.ResourceManagerHost`), read off their descriptors;
+`server.mountService` panics on a service outside that set. A host service's
+streams end with the surface's lifetime through `server.endsWithLife`, since
+their handlers know only their request context. Regression, 2026-12-03: the
+set was read from `agentrepl.v1` alone, so the Watcher's `WatchHotspot` was
+counted as a call and cut at every handover.
+
 Regression, 2026-09-27: the streams were left to `Shutdown`, which waits out
 its grace on an HTTP/1.1 stream that never goes idle and then closes the
 connection, and closes nothing on a hijacked h2c one; the surface's `Close`

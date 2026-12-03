@@ -10,6 +10,8 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	"agentrepl/proto/agentrepl/v1/agentreplv1connect"
+	watcherv1 "agentrepl/proto/watcher/v1"
+	"agentrepl/proto/watcher/v1/watcherv1connect"
 )
 
 // TestNewRefusesAMissingDependency pins that a surface never starts half-wired:
@@ -625,5 +627,51 @@ func TestANotYetAdoptedStreamNamesNoSuccessor(t *testing.T) {
 	// Assert.
 	if got := cerr.Meta().Get(SuccessorHeader); got != "" {
 		t.Fatalf("successor header = %q, want none", got)
+	}
+}
+
+// standingHotspotHost is a watcher host whose hotspot watch sends one
+// reading and then stands until its context ends, as watcherpass.Host's does.
+type standingHotspotHost struct {
+	watcherv1connect.UnimplementedWatcherHostHandler
+}
+
+func (standingHotspotHost) WatchHotspot(ctx context.Context, _ *connect.Request[watcherv1.WatchHotspotRequest], stream *connect.ServerStream[watcherv1.WatchHotspotResponse]) error {
+	if err := stream.Send(&watcherv1.WatchHotspotResponse{Reading: &watcherv1.WatchHotspotResponse_Off{Off: &watcherv1.WatchHotspotOff{}}}); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return nil
+}
+
+// TestServerCloseEndsTheWatchersHotspotWatch pins that the surface's Close,
+// which the exit's EndStreams runs, ends the Watcher's standing hotspot watch
+// with its end, so the Watcher reads a clean end rather than the cut
+// connection every handover exit dealt it (2026-12-03).
+func TestServerCloseEndsTheWatchersHotspotWatch(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, func(deps *Deps) { deps.WatcherHost = standingHotspotHost{} })
+	ctx, cancel := context.WithTimeout(context.Background(), exchangeBound)
+	defer cancel()
+	stream, err := watcherv1connect.NewWatcherHostClient(h2cClient(), h.HTTP.URL).WatchHotspot(ctx, connect.NewRequest(&watcherv1.WatchHotspotRequest{}))
+	if err != nil {
+		t.Fatalf("open the hotspot watch: %v", err)
+	}
+	defer func() { _ = stream.Close() }()
+	if !stream.Receive() {
+		t.Fatalf("the hotspot watch served no reading: %v", stream.Err())
+	}
+
+	// Act.
+	if err := h.Server.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	// Assert.
+	if stream.Receive() {
+		t.Fatal("the hotspot watch sent a reading after the surface closed")
+	}
+	if err := stream.Err(); err != nil {
+		t.Fatalf("the hotspot watch ended on %v, want its clean end", err)
 	}
 }
