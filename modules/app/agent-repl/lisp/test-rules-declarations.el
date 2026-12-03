@@ -121,6 +121,58 @@ after the reason for it went away."
     ;; Assert
     (should (equal (nreverse stale) nil))))
 
+;;;; ---- A composer send is never repeatable by evil's `.' ----
+
+(defconst agent-repl-test-declarations--input-file
+  (expand-file-name "input.el" (file-name-directory (or load-file-name buffer-file-name)))
+  "The path of input.el, fixed when this suite loads.")
+
+(defun agent-repl-test-declarations--send-source-defuns ()
+  "Return every top-level `defun' form of input.el."
+  (let ((file agent-repl-test-declarations--input-file))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (let (forms form)
+        (condition-case nil
+            (while (setq form (read (current-buffer)))
+              (when (eq (car-safe form) 'defun) (push form forms)))
+          (end-of-file nil))
+        (nreverse forms)))))
+
+(defun agent-repl-test-declarations--send-mentions-p (form symbols)
+  "Return non-nil when FORM mentions any symbol of SYMBOLS."
+  (cond ((symbolp form) (memq form symbols))
+        ((consp form) (or (agent-repl-test-declarations--send-mentions-p (car form) symbols)
+                          (agent-repl-test-declarations--send-mentions-p (cdr form) symbols)))))
+
+(defun agent-repl-test-declarations--send-reaching-commands ()
+  "Return the interactive defuns of input.el that reach `agent-repl--send'."
+  (let ((reaching '(agent-repl--send))
+        (defuns (agent-repl-test-declarations--send-source-defuns))
+        (grew t))
+    (while grew
+      (setq grew nil)
+      (dolist (form defuns)
+        (unless (memq (cadr form) reaching)
+          (when (agent-repl-test-declarations--send-mentions-p (nthcdr 3 form) reaching)
+            (push (cadr form) reaching)
+            (setq grew t)))))
+    (seq-filter
+     (lambda (name)
+       (let ((form (seq-find (lambda (f) (eq (cadr f) name)) defuns)))
+         (and form (assq 'interactive (nthcdr 3 form)))))
+     reaching)))
+
+(ert-deftest agent-repl-test-declarations-every-send-reaching-command-is-declared ()
+  "Every interactive command reaching `agent-repl--send' is in the abort-repeat list."
+  (let ((reaching (agent-repl-test-declarations--send-reaching-commands)))
+    (should reaching)
+    (dolist (cmd reaching)
+      (should (memq cmd agent-repl--input-send-commands)))))
+
+
 (provide 'test-rules-declarations)
 
 ;;; test-rules-declarations.el ends here
+

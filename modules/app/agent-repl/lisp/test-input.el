@@ -6363,50 +6363,6 @@ the held-prompt ingress, and the person is told it was not sent."
 
 ;;;; ---- A composer send is never repeatable by evil's `.' ----------------
 
-(defun agent-repl-test-input--source-defuns ()
-  "Return every top-level `defun' form of input.el."
-  (let ((file (replace-regexp-in-string "\\.elc\\'" ".el" (find-lisp-object-file-name (quote agent-repl--send) (quote defun)))))
-    (with-temp-buffer
-      (insert-file-contents file)
-      (goto-char (point-min))
-      (let (forms form)
-        (condition-case nil
-            (while (setq form (read (current-buffer)))
-              (when (eq (car-safe form) 'defun) (push form forms)))
-          (end-of-file nil))
-        (nreverse forms)))))
-
-(defun agent-repl-test-input--mentions-p (form symbols)
-  "Return non-nil when FORM mentions any symbol of SYMBOLS."
-  (cond ((symbolp form) (memq form symbols))
-        ((consp form) (or (agent-repl-test-input--mentions-p (car form) symbols)
-                          (agent-repl-test-input--mentions-p (cdr form) symbols)))))
-
-(defun agent-repl-test-input--send-reaching-commands ()
-  "Return the interactive defuns of input.el that reach `agent-repl--send'."
-  (let ((reaching '(agent-repl--send))
-        (defuns (agent-repl-test-input--source-defuns))
-        (grew t))
-    (while grew
-      (setq grew nil)
-      (dolist (form defuns)
-        (unless (memq (cadr form) reaching)
-          (when (agent-repl-test-input--mentions-p (nthcdr 3 form) reaching)
-            (push (cadr form) reaching)
-            (setq grew t)))))
-    (seq-filter
-     (lambda (name)
-       (let ((form (seq-find (lambda (f) (eq (cadr f) name)) defuns)))
-         (and form (assq 'interactive (nthcdr 3 form)))))
-     reaching)))
-
-(ert-deftest agent-repl-test-input-every-send-reaching-command-is-declared ()
-  "Every interactive command reaching `agent-repl--send' is in the abort-repeat list."
-  (let ((reaching (agent-repl-test-input--send-reaching-commands)))
-    (should reaching)
-    (dolist (cmd reaching)
-      (should (memq cmd agent-repl--input-send-commands)))))
-
 (ert-deftest agent-repl-test-input-declare-aborts-repeat-for-every-send-command ()
   "The declaring helper hands each listed command to evil's abort declaration."
   (let (declared)

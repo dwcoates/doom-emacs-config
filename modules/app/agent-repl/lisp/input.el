@@ -86,6 +86,7 @@
 (declare-function agent-repl-prompt-entries-opening "prompt-entries" (label))
 (declare-function agent-repl--frontend-webview-buffer-name "frontend" (ws))
 (declare-function evil-normal-state "evil-states" (&optional arg))
+(declare-function evil-declare-abort-repeat "evil-common" (command))
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl--user-message "agent-repl-core" (ws fmt args &key detail))
 (declare-function agent-repl-count-noun "agent-repl-core" (n one &optional many))
