@@ -9,8 +9,11 @@ import ApplicationServices
 // whose identifier names it while it is shown, whose description is
 // `<app>, <title>, <body>`, and whose actions include the custom `Close`
 // (`Name:Close\nTarget:...`). A window on screen holds its notifications
-// directly; the panel holds its history under a group identified
-// `AXNotificationListItems`, which the closer never touches.
+// beside a group identified `widgets-overlay-view`: directly while one shows,
+// and under a group identified `AXNotificationListItems` while several alerts
+// of one app stack (measured 2026-12-03, as alerts held on the lock screen
+// show at unlock). The panel holds its history under that same list group
+// but has no overlay group, and the closer never touches it.
 
 /// The bundle identifier of the process that draws every notification.
 public let notificationCenterBundleID = "com.apple.notificationcenterui"
@@ -18,6 +21,10 @@ public let notificationCenterBundleID = "com.apple.notificationcenterui"
 /// The identifier of the group the Notification Center panel lists its
 /// history under.
 public let notificationListIdentifier = "AXNotificationListItems"
+
+/// The identifier of the group every window showing notifications on
+/// screen holds beside them, which the panel never holds.
+public let onScreenOverlayIdentifier = "widgets-overlay-view"
 
 /// The subrole prefix every notification's group carries.
 public let notificationSubrolePrefix = "AXNotificationCenter"
@@ -61,7 +68,7 @@ public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node:
             scan.applicationEntries.insert(window.key)
             continue
         }
-        if holdsPanelList(window.node) { continue }
+        if isPanel(window.node) { continue }
         let found = notificationGroups(in: window.node)
         if found.isEmpty {
             scan.emptyWindows[window.key] = layoutOutline(window.node)
@@ -114,8 +121,15 @@ public func layoutOutline<Node: AccessibilityNode>(_ node: Node) -> String {
     return render(node)
 }
 
-private func holdsPanelList<Node: AccessibilityNode>(_ node: Node) -> Bool {
-    node.identifier == notificationListIdentifier || node.children.contains { holdsPanelList($0) }
+/// Whether `node` is the panel: it holds the notification list but not the
+/// overlay group, since a window on screen holds a stack of alerts under
+/// that same list.
+private func isPanel<Node: AccessibilityNode>(_ node: Node) -> Bool {
+    holds(notificationListIdentifier, node) && !holds(onScreenOverlayIdentifier, node)
+}
+
+private func holds<Node: AccessibilityNode>(_ identifier: String, _ node: Node) -> Bool {
+    node.identifier == identifier || node.children.contains { holds(identifier, $0) }
 }
 
 /// Every notification group under `node`, outermost first; a notification's

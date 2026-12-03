@@ -22,13 +22,29 @@ func notificationGroup(_ identifier: String?, _ description: String, subrole: St
 }
 
 /// A window on screen: Notification Center's hosting groups around a scroll
-/// area holding the notifications directly.
+/// area holding the notifications directly, beside the overlay group
+/// (measured 2026-12-03).
 func bannerWindow(_ groups: [FakeNode]) -> FakeNode {
     FakeNode(role: "AXWindow", subrole: "AXSystemDialog", children: [
         FakeNode(role: "AXGroup", subrole: "AXHostingView", children: [
-            FakeNode(role: "AXGroup", children: [FakeNode(role: "AXScrollArea", children: groups)]),
-            FakeNode(role: "AXGroup", identifier: "widgets-overlay-view"),
+            FakeNode(role: "AXGroup", children: [
+                FakeNode(role: "AXScrollArea", children: groups),
+                FakeNode(role: "AXGroup", identifier: onScreenOverlayIdentifier),
+            ]),
         ]),
+    ])
+}
+
+/// A window on screen while several alerts of one app stack: they sit under
+/// the notification list group, after its heading and buttons (measured on
+/// macOS 26.2, 2026-12-03).
+func stackedAlertsWindow(_ groups: [FakeNode]) -> FakeNode {
+    bannerWindow([
+        FakeNode(role: "AXGroup", identifier: notificationListIdentifier, children: [
+            FakeNode(role: "AXHeading", nodeDescription: "Zettel"),
+            FakeNode(role: "AXButton", nodeDescription: "Confirm Show Less"),
+            FakeNode(role: "AXButton", nodeDescription: "Clear"),
+        ] + groups),
     ])
 }
 
@@ -72,6 +88,22 @@ final class ScanWindowsTests: XCTestCase {
         // Assert
         XCTAssertEqual(result.scan, ScreenScan(notifications: []))
         XCTAssertTrue(result.elements.isEmpty)
+    }
+
+    func testAlertsStackedOnScreenUnderTheListAreFound() {
+        // Arrange
+        let windows = [(key: "w1", node: stackedAlertsWindow([
+            notificationGroup("A", "Zettel, a, b", subrole: "AXNotificationCenterAlert"),
+            notificationGroup("B", "Zettel, c, d", subrole: "AXNotificationCenterAlert"),
+        ]))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan.notifications.map(\.identifier), ["A", "B"])
+        XCTAssertEqual(result.scan.notificationWindows, ["w1"])
+        XCTAssertEqual(Set(result.elements.keys), ["A", "B"])
     }
 
     func testAStackIsOneNotification() {
@@ -159,8 +191,19 @@ final class ScanWindowsTests: XCTestCase {
 
         // Assert
         XCTAssertEqual(result.scan.emptyWindows,
-                       ["w1": "AXWindow/AXSystemDialog(AXGroup/AXHostingView(AXGroup(AXScrollArea(AXGroup)),AXGroup#widgets-overlay-view))"])
+                       ["w1": "AXWindow/AXSystemDialog(AXGroup/AXHostingView(AXGroup(AXScrollArea(AXGroup),AXGroup#widgets-overlay-view)))"])
         XCTAssertTrue(result.scan.notificationWindows.isEmpty)
+    }
+
+    func testAStackedAlertsWindowWithItsAlertsGoneIsEmptyNotThePanel() {
+        // Arrange: the stack's list left with no alert in it.
+        let windows = [(key: "w1", node: stackedAlertsWindow([]))]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [], emptyWindows: ["w1": layoutOutline(windows[0].node)]))
     }
 }
 
