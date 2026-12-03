@@ -26,7 +26,11 @@
  * and every resume of that transcript answered `unreadable`.
  *
  * THE HEAD IS ONE RULE ({@link readLiveChain}). The vendor's head is the last
- * chained record in the file. Right after a rollback nothing new has been
+ * chained record in the file. The vendor itself starts from its `last-prompt`
+ * checkpoint unless the last row descends from it, and the two agree because
+ * one vendor process writes the file at a time: a replaced child's exit,
+ * which re-appends the checkpoint, lands before its replacement loads
+ * (engine/session.ts, `VENDOR_EXIT_BOUND_MS`). Right after a rollback nothing new has been
  * appended yet, so the file's last record is still on the dropped branch; so
  * whenever that record's chain holds a rolled-back turn's prompt, the
  * conversation ends just before the earliest such prompt. The same rule picks
