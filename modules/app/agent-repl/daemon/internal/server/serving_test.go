@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
+	"os"
 	"reflect"
 	"regexp"
 	"strings"
@@ -274,25 +275,19 @@ func TestStandingStreamPathsComeFromTheDescriptor(t *testing.T) {
 	}
 }
 
-// TestAwaitStreamsEndedWaitsForTheAnswerToLeave is the difference this gate
-// has twice got wrong: the handler had returned, the exit proceeded, and the
-// caller still read a cut connection because the response had not been
-// written yet.
-//
-// IT DRIVES A REAL SOCKET, and it has to: the connection's own writes are
-// held, which is the only statement of "the answer has not left" that is not
-// a belief about http2's internals.
-func TestAwaitStreamsEndedWaitsForTheAnswerToLeave(t *testing.T) {
-	// Arrange: one h2c call whose response frames cannot reach the socket
-	// until the test lets them.
+// heldAnswer serves one h2c unary call whose handler writes its answer and
+// returns, over a socket whose writes park from then until release is
+// closed. It answers once the handler returned, with a channel closed once
+// the caller has read the answer.
+func heldAnswer(t *testing.T, log dlog.Logger, release chan struct{}) (*Serving, <-chan struct{}) {
+	t.Helper()
 	var held writeHold
-	release := make(chan struct{})
 	returned := make(chan struct{})
 	serving := H2C(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(w, "ok")
 		held.hold()
 		close(returned)
-	}), nil)
+	}), log)
 	url := serveHeld(t, serving, &held, release)
 	answered := make(chan struct{})
 	go func() {
@@ -304,6 +299,66 @@ func TestAwaitStreamsEndedWaitsForTheAnswerToLeave(t *testing.T) {
 		}
 	}()
 	<-returned
+	return serving, answered
+}
+
+// TestHeldAnswerKeepsTheAnswerOffTheSocketUntilReleased pins heldAnswer's
+// guarantee to its callers: the handler has returned, its call is no longer
+// in flight, and its caller reads the answer only once release is closed.
+func TestHeldAnswerKeepsTheAnswerOffTheSocketUntilReleased(t *testing.T) {
+	// Arrange
+	release := make(chan struct{})
+	serving, answered := heldAnswer(t, nil, release)
+
+	// Act
+	inFlight := serving.AwaitQuiet(time.Minute)
+	unwritten := serving.AwaitStreamsEnded(time.Now())
+	select {
+	case <-answered:
+		t.Fatal("the caller read the answer before release was closed")
+	default:
+	}
+	close(release)
+	<-answered
+
+	// Assert
+	if inFlight != 0 || unwritten != 1 {
+		t.Fatalf("(in flight, unwritten) = (%d, %d) before release, want (0, 1)", inFlight, unwritten)
+	}
+}
+
+// TestHeldAnswersAreServedOnlyByHeldAnswer pins that no test hand-rolls
+// heldAnswer's handler again, so the tests of a held answer cannot drift
+// apart.
+func TestHeldAnswersAreServedOnlyByHeldAnswer(t *testing.T) {
+	// Arrange
+	src, err := os.ReadFile("serving_test.go")
+	if err != nil {
+		t.Fatalf("reading serving_test.go: %v", err)
+	}
+
+	// Act
+	n := strings.Count(string(src), "_, _ = io.WriteString(w, \"ok\")\n\t\theld.hold()")
+
+	// Assert
+	if n != 1 {
+		t.Fatalf("held-answer handlers in serving_test.go = %d, want 1 (heldAnswer's own)", n)
+	}
+}
+
+// TestAwaitStreamsEndedWaitsForTheAnswerToLeave is the difference this gate
+// has twice got wrong: the handler had returned, the exit proceeded, and the
+// caller still read a cut connection because the response had not been
+// written yet.
+//
+// IT DRIVES A REAL SOCKET, and it has to: the connection's own writes are
+// held, which is the only statement of "the answer has not left" that is not
+// a belief about http2's internals.
+func TestAwaitStreamsEndedWaitsForTheAnswerToLeave(t *testing.T) {
+	// Arrange: one h2c call whose response frames cannot reach the socket
+	// until the test lets them.
+	release := make(chan struct{})
+	serving, answered := heldAnswer(t, nil, release)
 	serving.EndStreams(time.Now(), func() {})
 
 	// Act: the wait with the answer parked, then once the socket took it.
@@ -322,24 +377,10 @@ func TestAwaitStreamsEndedWaitsForTheAnswerToLeave(t *testing.T) {
 // half: the record says how many streams were left and on which connection.
 func TestAnAnswerNotWrittenByTheExitsDeadlineIsRecordedAtError(t *testing.T) {
 	// Arrange.
-	var held writeHold
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	returned := make(chan struct{})
 	log := dlog.NewTestLogger()
-	serving := H2C(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, "ok")
-		held.hold()
-		close(returned)
-	}), log)
-	url := serveHeld(t, serving, &held, release)
-	go func() {
-		resp, err := h2cClient().Post(url+"/agentrepl.v1.AgentRepl/SelectWorkspace", "application/proto", nil)
-		if err == nil {
-			_ = resp.Body.Close()
-		}
-	}()
-	<-returned
+	serving, _ := heldAnswer(t, log, release)
 	deadline := time.Now()
 
 	// Act.
@@ -358,24 +399,10 @@ func TestAnAnswerNotWrittenByTheExitsDeadlineIsRecordedAtError(t *testing.T) {
 // an unwritten answer names none.
 func TestAStreamUnwrittenAfterItsCallReturnedNamesNoUnansweredCall(t *testing.T) {
 	// Arrange.
-	var held writeHold
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	returned := make(chan struct{})
 	log := dlog.NewTestLogger()
-	serving := H2C(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, "ok")
-		held.hold()
-		close(returned)
-	}), log)
-	url := serveHeld(t, serving, &held, release)
-	go func() {
-		resp, err := h2cClient().Post(url+"/agentrepl.v1.AgentRepl/SelectWorkspace", "application/proto", nil)
-		if err == nil {
-			_ = resp.Body.Close()
-		}
-	}()
-	<-returned
+	serving, _ := heldAnswer(t, log, release)
 	// THE HANDLER'S RETURN IS AWAITED AS A LATCH: its call leaves the
 	// count only after the handler returned past `returned`.
 	if n := serving.AwaitQuiet(time.Minute); n != 0 {
