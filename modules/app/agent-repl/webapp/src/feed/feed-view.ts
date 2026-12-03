@@ -81,7 +81,7 @@ import { TOPBAR_TONES, toneClass, type Color } from "../vocab.js";
 import { centerTarget, elementsSpan, type ScrollPosition, type TailFollow, type VerticalSpan, type WalkHold } from "../scroll.js";
 import type { AppContext } from "../rpc/context.js";
 import { clone, create, equals } from "@bufbuild/protobuf";
-import { FeedResumeSchema, type FeedResume, type OpenFeedResumed } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
+import { FeedResumeSchema, type FeedResume, type OpenFeedResponse, type OpenFeedResumed } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
 import {
   FeedHoverStampSchema,
   FeedRowSchema,
@@ -290,6 +290,18 @@ export interface FeedController extends Handle {
    */
   applyOpened(page: FeedPage, resumed: OpenFeedResumed | undefined): void;
   /**
+   * Reopen this feed from the rows it holds, as ONE STEP OF THE WALK QUEUE
+   * (`serializeWalk`): OPEN is handed `resume()` once every walk already
+   * queued has landed, and its answer, when a success, is applied
+   * (`applyOpened`) before any walk asked meanwhile runs. So a walk never
+   * pages above a key a predecessor daemon placed while its successor's
+   * resume, which may place the row at another key, is still in flight
+   * (2026-12-03: a "load previous page" raced a resume and logged the
+   * resumed row's new key as a broken order invariant). Answers what OPEN
+   * answered; null when OPEN gave up before an answer.
+   */
+  reopen(open: (resume: FeedResume | undefined) => Promise<OpenFeedResponse | null>): Promise<OpenFeedResponse | null>;
+  /**
    * Apply the daemon's feed selection: mark the selected row (a final response
    * or a prompt), center-scroll it, and suppress tail-follow while a row is
    * selected — returning to the bottom, or staying put, when it ends.
@@ -390,10 +402,8 @@ export function createFeedController(
     upsert,
     resume,
     applyResumed,
-    applyOpened: (page, resumed) => {
-      if (resumed === undefined) applyPage(page, "replace");
-      else applyResumed(page, resumed);
-    },
+    applyOpened,
+    reopen: (open) => serializeWalk(() => reopenStep(open)),
     applySelection,
     selectionActive: () => selectedRow !== null,
     rows,
@@ -674,6 +684,25 @@ export function createFeedController(
         : [{ id: state.row.id, revision: state.row.revision }],
     );
     return create(FeedResumeSchema, { held });
+  }
+
+  /** See FeedController.applyOpened. */
+  function applyOpened(page: FeedPage, resumed: OpenFeedResumed | undefined): void {
+    if (resumed === undefined) applyPage(page, "replace");
+    else applyResumed(page, resumed);
+  }
+
+  /** See FeedController.reopen: the step `serializeWalk` runs. */
+  async function reopenStep(
+    open: (resume: FeedResume | undefined) => Promise<OpenFeedResponse | null>,
+  ): Promise<OpenFeedResponse | null> {
+    const response = await open(resume());
+    if (response === null) return null;
+    const result = requireCase(response.result, "OpenFeedResponse.result");
+    if (result.case === "success") {
+      applyOpened(requireMessage(result.value.page, "OpenFeedSuccess.page"), result.value.resumed);
+    }
+    return response;
   }
 
   /**
@@ -2174,8 +2203,8 @@ export function createFeedController(
 
   /**
    * Run STEP after every walk request already queued, so no two of them —
-   * an older page, a walk to a row, a re-read of the edge at a compaction —
-   * are ever in flight together, and each asks from the oldest row the one
+   * an older page, a walk to a row, a re-read of the edge at a compaction, a
+   * reopen — are ever in flight together, and each asks from the oldest row the one
    * before it left held.
    */
   function serializeWalk<T>(step: () => Promise<T>): Promise<T> {

@@ -22,7 +22,7 @@ import {
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_load_feed_through_pb";
 import { ConnectError, Code } from "@connectrpc/connect";
 import { withOrder } from "../feed-order.js";
-import { OpenFeedResponseSchema, OpenFeedResumedSchema, type OpenFeedRequest, type OpenFeedResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
+import { OpenFeedRequestSchema, OpenFeedResponseSchema, OpenFeedResumedSchema, type OpenFeedRequest, type OpenFeedResponse } from "../../../proto/gen/ts/agentrepl/v1/endpoint_open_feed_pb";
 import { FoldMergeBubbleResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_fold_merge_bubble_pb";
 import {
   clearClientFailures,
@@ -604,6 +604,31 @@ describe("mountFeed: resuming the feed it holds", () => {
     await reopen(channel);
     // Assert
     expect([...host.querySelectorAll("[data-feed-row]")].map((el) => el.getAttribute("data-feed-row"))).toEqual(["p2", "p1"]);
+  });
+
+  it("holds a walk asked during a reopen until the reopen's page is placed", async () => {
+    // Arrange: the reopen's answer is held in flight; the walk would page above P1.
+    let answer: (response: OpenFeedResponse) => void = () => undefined;
+    const p1 = revised(userPromptRow("p1", "cold"), "r1");
+    const { h, channel } = liveRootHarness({
+      openFeed: (req) =>
+        req.resume === undefined
+          ? openSuccess(page([p1], { hasMore: true }), tokenFor(req))
+          : new Promise((resolve) => {
+            answer = (response) => resolve(response);
+          }),
+    });
+    const { host } = mount(h);
+    await settle();
+    await reopen(channel);
+    // Act
+    host.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    const whileReopening = h.calls.getFeedPage.length;
+    answer(resumedOpen([], ["p1"], h.calls.openFeed[1] ?? create(OpenFeedRequestSchema, {})));
+    await settle();
+    // Assert: the walk asked only once the reopen's page was placed.
+    expect([whileReopening, h.calls.getFeedPage.length]).toEqual([0, 1]);
   });
 
   it("asks for nothing while its page is asleep, and resumes once it wakes", async () => {

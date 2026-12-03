@@ -694,19 +694,22 @@ export function mountBubble(opts: BubbleOptions): BubbleLike {
     // resumes from what the sub-feed holds rather than redrawing it.
     await opts.ctx.streams.awake(signal);
     if (disposed || signal.aborted) return null;
-    const resume = child?.resume();
-    const response: OpenFeedResponse = await callUnary(
-      opts.ctx,
-      "OpenFeed",
-      (client) => client.openFeed(buildOpenFeedRequest(opts.ctx.workspace, id, resume)),
-      OpenFeedResponseSchema,
-    );
-    if (disposed || signal.aborted) return null;
+    // THE REOPEN IS A STEP OF THE SUB-FEED'S WALK QUEUE
+    // (FeedController.reopen), so no walk pages above a predecessor's keys.
+    const response = await ensureChild().reopen(async (resume) => {
+      if (disposed || signal.aborted) return null;
+      const answer: OpenFeedResponse = await callUnary(
+        opts.ctx,
+        "OpenFeed",
+        (client) => client.openFeed(buildOpenFeedRequest(opts.ctx.workspace, id, resume)),
+        OpenFeedResponseSchema,
+      );
+      return disposed || signal.aborted ? null : answer;
+    });
+    if (response === null) return null;
     const result = requireCase(response.result, "OpenFeedResponse.result");
     switch (result.case) {
       case "success": {
-        const controller = ensureChild();
-        controller.applyOpened(requireMessage(result.value.page, "OpenFeedSuccess.page"), result.value.resumed);
         return requireMessage(result.value.watch, "OpenFeedSuccess.watch");
       }
       case "error":

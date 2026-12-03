@@ -1029,6 +1029,38 @@ describe("mountBubble: re-opening the tail", () => {
     expect(h.calls.watchFeed.at(-1)?.watch?.value).toBe("tok:b1");
   });
 
+  it("holds a sub-feed walk asked during a reopen until the reopen's page is placed", async () => {
+    // Arrange: the first open pages with older rows above; the reopen is held in flight.
+    const channel = new Channel<WatchFeedResponse>();
+    let answer: () => void = () => undefined;
+    let opens = 0;
+    const h = harness({
+      channels: new Map([["tok:b1", channel]]),
+      openFeed: (req) => {
+        opens += 1;
+        const opened = openSuccess(page([responseRow("r1")], { hasMore: true }), tokenFor(req));
+        if (opens === 1) return opened;
+        return new Promise((resolve) => {
+          answer = () => resolve(opened);
+        });
+      },
+    });
+    const { bubble } = mount(subagentRow("b1"), h);
+    await bubble.expand();
+    await settle();
+    channel.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await settle();
+    // Act
+    bubble.element.querySelector<HTMLElement>("[data-load-more]")?.click();
+    await settle();
+    const whileReopening = h.calls.getFeedPage.length;
+    answer();
+    await settle();
+    // Assert: the walk asked only once the reopen's page was placed.
+    expect([whileReopening, h.calls.getFeedPage.length]).toEqual([0, 1]);
+  });
+
   it("draws no refusal when the REOPEN is refused, there being no click to mark", async () => {
     // Arrange: the expanding open succeeds, every reopen after it is refused.
     const { h, channel } = reopening([[responseRow("r1")]], 1);
