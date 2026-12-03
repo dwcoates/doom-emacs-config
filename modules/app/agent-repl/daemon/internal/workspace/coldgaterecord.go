@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
@@ -106,6 +107,16 @@ func (f *Fleet) retireRecordedGate(ctx context.Context, ws ids.WorkspaceID, why 
 	return nil
 }
 
+// standDownForColdRead ends SESSION, already out of the fleet's map, because
+// its conversation's cache went cold: a gate standing, an answer re-opening
+// through a shim of its own, or a remote-control session compacted at its
+// lapse. It is a graceful teardown counted as the cold gate's stand-down, the
+// one way every such stand-down is made; REASON attributes the kill, and CTX
+// is the caller's, whose bound reaches the kill.
+func (f *Fleet) standDownForColdRead(ctx context.Context, ws ids.WorkspaceID, session *live, reason string) error {
+	return f.teardown(shimlife.WithStandDown(ctx, shimlife.StandDownColdGate), ws, session, false, reason)
+}
+
 // standDownAtGate stands down the shim a standing cold gate leaves held with no
 // session, keeping the gate. A shim a session runs on, a gate an answer has
 // taken (its resume runs through this shim), and a workspace with no gate or no
@@ -134,7 +145,7 @@ func (f *Fleet) standDownAtGate(ctx context.Context, ws ids.WorkspaceID) {
 	}
 	f.removeStoodDownLocked(ws)
 	f.mu.Unlock()
-	if err := f.teardown(shimlife.WithStandDown(ctx, shimlife.StandDownColdGate), ws, session, false, "the workspace stands at its cold gate, which runs no shim until it is answered"); err != nil {
+	if err := f.standDownForColdRead(ctx, ws, session, "the workspace stands at its cold gate, which runs no shim until it is answered"); err != nil {
 		log.Error(opColdGate, "the cold gate's shim could not be stood down", dlog.Context{"cause": err.Error()})
 		return
 	}
@@ -153,6 +164,9 @@ func (f *Fleet) heldForAnswer(ctx context.Context, log dlog.Logger, ws ids.Works
 	if held, ok := f.idleHeldForAnswer(ws); ok {
 		return held, nil
 	}
+	if err := f.standDownRunningForAnswer(ctx, log, ws); err != nil {
+		return nil, fmt.Errorf("re-open session for %q: %w", ws, err)
+	}
 	src := source{VendorSessionID: resume.VendorSessionID, ColdRemediation: resume.Remediation}.withRecord(record)
 	log.Info(opColdGate, "the answered gate has no shim; spawning the one its resume runs through", dlog.Context{"vendor_session_id": resume.VendorSessionID})
 	held, err := f.spawnAtGate(ctx, log, ws, record, previous, src, "AnswerColdGate")
@@ -161,6 +175,54 @@ func (f *Fleet) heldForAnswer(ctx context.Context, log dlog.Logger, ws ids.Works
 		return nil, fmt.Errorf("re-open session for %q: %w", ws, err)
 	}
 	return held, err
+}
+
+// ErrGateOverBusySession is an answer to a gate standing over a session that
+// still runs work: standing it down would kill that work, so the answer fails
+// and the gate stands again for the user to answer once the work is done.
+var ErrGateOverBusySession = errors.New("workspace: the cold gate stands over a session still running work")
+
+// standDownRunningForAnswer stands down the session the fleet still runs under
+// an answered gate, so the answer's spawn starts from no shim at all.
+//
+// A GATE MAY STAND OVER A RUNNING SESSION. A gate raised from the shim's
+// projection leaves a running session to its park, and the park is not taken
+// while the session's own bring-up holds it up (wsm.Session.BringUpHold). An
+// answer then found no idle shim, probed, met the shim this daemon's own
+// supervisor still held, and was refused lock_held six times in 41 seconds
+// (2026-12-03 18:11:40, child-landed-after-deploy, shim pid 91550). The gate
+// says the conversation is re-opened with its remediation, which the shim runs
+// inside StartSession, so the answer stands the running session down as the
+// park would have, and the spawn below re-opens it.
+func (f *Fleet) standDownRunningForAnswer(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID) error {
+	// THE CALLER HOLDS THE WORKSPACE'S START GATE and a standing gate refuses
+	// every prompt, so no session comes up and no turn starts between this
+	// judgment and the stand-down below.
+	if f.busy(ws) {
+		blockers := strings.Join(f.Blockers(ws), ", ")
+		log.Error(opColdGate, "the answered gate stands over a session still running work; it is not stood down", dlog.Context{
+			"blockers": blockers,
+		})
+		return fmt.Errorf("%w (%s)", ErrGateOverBusySession, blockers)
+	}
+	f.mu.Lock()
+	session, held := f.sessions[ws]
+	if !held || !session.sessionStarted {
+		f.mu.Unlock()
+		return nil
+	}
+	f.removeStoodDownLocked(ws)
+	f.mu.Unlock()
+	if err := f.standDownForColdRead(context.WithoutCancel(ctx), ws, session,
+		"the answered cold gate re-opens its conversation through a shim of its own"); err != nil {
+		log.Error(opColdGate, "the session the answered gate stands over could not be stood down", dlog.Context{
+			"shim_pid": session.client.PID(), "cause": err.Error(),
+		})
+		return fmt.Errorf("stand down the session the answered gate stands over: %w", err)
+	}
+	log.Info(opColdGate, "stood down the session the answered gate stands over; its resume spawns the shim it runs through",
+		dlog.Context{"shim_pid": session.client.PID()})
+	return nil
 }
 
 // spawnAtGate spawns the shim a standing gate's conversation is resumed

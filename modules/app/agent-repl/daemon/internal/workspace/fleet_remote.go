@@ -10,7 +10,6 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/shimclient"
-	"agent-repld/internal/shimlife"
 	"agent-repld/internal/wsm"
 )
 
@@ -101,7 +100,7 @@ func (f *Fleet) CompactInSession(ctx context.Context, ws ids.WorkspaceID, cold *
 		log.Info(opRemoteLifecycle, "the remote-control workspace holds no shim; its next bring-up resumes the conversation and compacts it if it is cold", nil)
 		return nil
 	}
-	if err := f.teardown(shimlife.WithStandDown(ctx, shimlife.StandDownColdGate), ws, entry, false, "the remote-control session's cache lapsed; its shim is replaced by one that resumes the conversation compacted"); err != nil {
+	if err := f.standDownForColdRead(ctx, ws, entry, "the remote-control session's cache lapsed; its shim is replaced by one that resumes the conversation compacted"); err != nil {
 		return fmt.Errorf("stand the shim down for the compaction: %w", err)
 	}
 	src := source{VendorSessionID: session.VendorSessionID, ColdRemediation: remediation}.withRecord(record)
