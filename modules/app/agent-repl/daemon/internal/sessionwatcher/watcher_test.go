@@ -4648,3 +4648,26 @@ func TestWorkFirstAnnouncedAtItsConclusionSaysWhetherItsShellWasOpened(t *testin
 		})
 	}
 }
+
+// TestRelinkLeavesNoLinkEdgeForTheNextRoute covers the harness's own bound: a
+// relink returns only once the re-connected link's view edges, delivered after
+// the runLink hold is released, have all been read, so what a test routes next
+// is attributed to its own frame alone (the merge gate of 2026-12-03 saw the
+// topbar's and sidebar's OnLink land among a later cut's routing).
+func TestRelinkLeavesNoLinkEdgeForTheNextRoute(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, Session{Started: sessionStarted("")})
+	h.drainNow()
+	h.relink(t)
+	h.drainNow()
+
+	// Act.
+	got := h.route(h.main, pageFrame(cutEntryAt("ptr-cut", compactedCut())))
+
+	// Assert.
+	for _, e := range got {
+		if e.method == "OnLink" {
+			t.Fatalf("the relink's %s was routed with the cut: %v", e.name(), names(got))
+		}
+	}
+}

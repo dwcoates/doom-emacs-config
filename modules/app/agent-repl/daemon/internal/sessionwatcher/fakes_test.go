@@ -1866,7 +1866,16 @@ func (h *harness) recordContext(t *testing.T, level, operation string) dlog.Cont
 func (h *harness) relink(t *testing.T) *shimv1.WatchAgentRequest {
 	t.Helper()
 	h.session.Fail(errors.New("connection reset"))
-	h.rec.until(t, "sidebar.OnLink")
+	// THE SEVERING'S EDGE IS NAMED BY ITS LINK STATE: a caller that did not
+	// quiet the bring-up still holds its connected edge in the recorder, and
+	// a wait on the name alone took it for the severing's, so the link was
+	// brought back before the severing was seen, which re-opens the fleet
+	// without ever leaving connected (the 2026-12-03 gate's
+	// TestAWatchOfAnAgentWhoseNewestPageWasLoadedCatchesUp waited forever on
+	// a connected edge that was never published).
+	h.rec.untilEvent(t, "the severing's sidebar.OnLink", func(e event) bool {
+		return e.name() == "sidebar.OnLink" && e.link == shimclient.LinkRedialing
+	})
 	// THE SEVERING IS RAISED BEFORE THE LINK IS PUBLISHED (setLinkLocked),
 	// so the sidebar's link edge read above settles whether one was.
 	h.w.mu.Lock()
@@ -1876,10 +1885,22 @@ func (h *harness) relink(t *testing.T) *shimv1.WatchAgentRequest {
 	h.session = h.client.NextSessionOpen(t)
 	open := h.client.NextAgentOpenFor(t, "")
 	h.main, h.mainReq = open.Stream, open.Req
+	// THE RE-CONNECTED LINK'S TOPBAR AND SIDEBAR EDGES ARE DELIVERED AFTER THE
+	// RUNLINK HOLD IS RELEASED, on that goroutine, while the re-opens read
+	// above were served under the hold itself, so the opens returning says
+	// nothing about those edges. The sidebar's is the last one publishLinkLocked
+	// queues and the queue is delivered in order, so reading to it bounds them
+	// (the merge gate of 2026-12-03 saw both land among a later route's cut).
+	// The predicate names the CONNECTED edge, so a severing's edge the caller
+	// has not yet read is never taken for it.
+	seen := h.rec.untilEvent(t, "the re-connected link's sidebar.OnLink", func(e event) bool {
+		return e.name() == "sidebar.OnLink" && e.link == shimclient.LinkConnected
+	})
 	// A RAISED SEVERING ENDS WITH THE RE-OPENED WATCH (linkRestoredLocked):
 	// its telling is awaited here, so it never lands among what a test
-	// routes next.
-	if severed {
+	// routes next. It comes on the agent stream's goroutine, unordered against
+	// the edges above, so one already read is not waited on again.
+	if severed && !slices.Contains(names(seen), "lifecycle.OnLinkRestored") {
 		h.rec.until(t, "lifecycle.OnLinkRestored")
 	}
 	return open.Req
