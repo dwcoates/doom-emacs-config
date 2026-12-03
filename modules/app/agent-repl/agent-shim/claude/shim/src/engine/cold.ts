@@ -162,6 +162,12 @@ export function isCliSynthesized(record: TranscriptLine): boolean {
  */
 export interface CacheRequest extends CacheCoverage {
   readonly writtenTtlMs: number | undefined;
+  /**
+   * The request's instant: its record's own `timestamp`, the ONE instant the
+   * shim states for a request (the transcript reading and a live answer alike),
+   * absent when the record states no legible one.
+   */
+  readonly atMs?: number;
 }
 
 /**
@@ -227,10 +233,12 @@ export function cacheRequestOf(record: TranscriptLine): CacheRequest | undefined
   const usage = record.message?.usage;
   if (usage === undefined) return undefined;
   const cachedTokens = (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
+  const at = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN;
   return {
     writtenTtlMs: writtenCacheTtlMs(usage),
     contextTokens: cachedTokens + (usage.input_tokens ?? 0),
     cachedTokens,
+    ...(Number.isNaN(at) ? {} : { atMs: at }),
   };
 }
 

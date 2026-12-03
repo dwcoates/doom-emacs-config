@@ -6971,6 +6971,7 @@ describe("WatchSession", () => {
     await h.engine.onSdkMessage({
       type: "assistant",
       uuid: "00000000-0000-4000-8000-0000000000a1",
+      timestamp: new Date(1_000_000).toISOString(),
       session_id: "s",
       parent_tool_use_id: null,
       message: { id: "msg_spend", role: "assistant", model: "claude-opus-5-5", content: [], usage: { input_tokens: 3, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } },
@@ -7015,6 +7016,7 @@ describe("WatchSession", () => {
       answering(h, {
         type: "assistant",
         uuid: "00000000-0000-4000-8000-0000000000b1",
+        timestamp: new Date(1_000_000).toISOString(),
         session_id: "s",
         parent_tool_use_id: null,
         message: {
@@ -7030,6 +7032,7 @@ describe("WatchSession", () => {
       answering(h, {
         type: "assistant",
         uuid: "00000000-0000-4000-8000-0000000000b2",
+        timestamp: new Date(1_000_000).toISOString(),
         session_id: "s",
         parent_tool_use_id: "toolu_spawn",
         message: { id: "msg_sub", role: "assistant", model: "claude-haiku-5-5", content: [], usage },
@@ -15506,6 +15509,7 @@ describe("refreshing the context reading after a main-agent API response", () =>
       type: "assistant",
       uuid: "ctx-assistant-uuid",
       session_id: "s",
+      timestamp: new Date(1_000_000).toISOString(),
       parent_tool_use_id: opts.parent ?? null,
       message,
     } as never;

@@ -712,3 +712,17 @@ describe("judging a cache whose last request left its context uncached", () => {
     expect(judgeCold({ ...UNCACHED, contextTokens: 100_000, cachedTokens: 0 }, INSIDE_TIER, "claude-opus-5")).toBeUndefined();
   });
 });
+
+describe("cacheRequestOf's instant", () => {
+  it("states the record's own timestamp as atMs", () => {
+    const record = { type: "assistant", timestamp: "2026-08-29T13:00:00.123Z", message: { usage: { input_tokens: 1 } } };
+
+    expect(cacheRequestOf(record as never)?.atMs).toBe(Date.parse("2026-08-29T13:00:00.123Z"));
+  });
+
+  it("states no instant when the record's timestamp is illegible", () => {
+    const record = { type: "assistant", timestamp: "not a time", message: { usage: { input_tokens: 1 } } };
+
+    expect(cacheRequestOf(record as never)?.atMs).toBeUndefined();
+  });
+});
