@@ -8,6 +8,73 @@ and not yet ruled on) or **open** (a question still to answer).
 A group is what the sidebar calls a container today. A lead is the one agent
 that belongs to a group.
 
+## 0. The two workstreams, and everything settled so far
+
+The project is two consolidations. Both reach every layer: the drawing and its
+gestures, the webapp's code, the wire contract, the agent API, the daemon's
+model and its storage. Neither is only visual (S1).
+
+Every item below is the owner's ruling. The later sections give the detail,
+the proposals built on these, and the open questions.
+
+### Across both
+
+- S1. A consolidation is never only visual. Each abstraction has one model at
+  every layer, so the overhaul is a code consolidation and refactor as well.
+
+### Workstream A: one sidebar design
+
+- A1. A workspace is drawn one way everywhere in the sidebar: as the Open
+  section draws it today.
+- A2. Recently Merged and the Backlog draw workspaces that same way. Only the
+  decoration around a list differs between sections.
+- A3. The standard row changes to make room for the merge queue: the purple
+  text naming the merging workspace's current step, and the re-enter control
+  of a workspace evicted from the queue.
+- A4. The merge queue is part of the overhaul. It becomes a group in the
+  sidebar: a special, repository-specific group of workspaces, the analogue
+  of a subsection.
+- A5. The merge queue keeps a look similar to today's, but lists its
+  workspaces the way the rest of the Open section does. Nothing about how it
+  draws a workspace is special, in the code or anywhere else.
+- A6. Only one of Open, Recently Merged and Backlog is shown at a time. A
+  click on the section label no longer folds: it switches which of the three
+  is shown, and that label is the only way to reach the other two.
+- A7. The merge queue's graphic form is chosen from mock options drawn in the
+  browser (`docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the
+  branch `merge-queue-row-mocks`).
+
+### Workstream B: one group model
+
+- B1. What constitutes a group, and how it behaves, is unified across
+  repositories, subsections, parent workspaces and the merge queue: a
+  foldable thing with a main agent.
+- B2. Every group has a main workspace. A parent workspace is its own. A
+  repository, a subsection and the merge queue each have a hidden one.
+- B3. A hidden main workspace has no representation for the user at all. It is
+  an implementation detail. `SPC p p` lists "Doom", marked as a repository,
+  and never `main (doom)`.
+- B4. The user talks to a group's main workspace through the composer, as
+  with any workspace.
+- B5. The merge queue's main workspace is the deploy mediator. The mediators
+  come under this regime.
+- B6. "Main agent" is one representation in the code, giving a structural
+  invariant for how a group's agent is recorded.
+- B7. The main workspaces share one consolidated prescription (one metaprompt
+  and the rest), differing only in their webapp views.
+- B8. A click on an unselected group selects it. A click on the selected group
+  folds or unfolds it.
+- B9. A selected group shows its own view in place of a workspace feed,
+  whether it is folded or unfolded.
+- B10. Each kind has its own view. A parent workspace's view is settled: its
+  feed. A repository's and a subsection's are dedicated views, not their main
+  workspace's feed, and are not yet designed.
+- B11. A click anywhere outside the sidebar deselects the group.
+- B12. While a group is selected and unfolded, `M-<number>` is confined to its
+  members, whatever kind the group is.
+- B13. "Container" is the wrong word for these, since each is tied to a
+  workspace. A better term is wanted.
+
 ## 1. Where things stand today
 
 - The sidebar has three things that hold workspaces and fold: repository
@@ -34,7 +101,8 @@ that belongs to a group.
   - The merge queue is the exception: its lines are not rows at all, but
     credits naming a workspace (`frontend.v1.RosterMergeQueueSubject`,
     `webapp/src/sidebar/merge-queue-view.ts`).
-  - How far the webapp's drawing differs between the lists is not yet audited.
+  - The webapp draws every list's rows with one drawer that branches on the
+    list (section 5.1).
 - The Open, Merge Queue, Recently Merged and Backlog sections are separate
   bands. Recently Merged and Backlog fold themselves when focus leaves the page.
 - Two kinds of agent already belong to something larger than themselves, and
@@ -240,3 +308,60 @@ queue's lines onto the row.
    gestures, the webapp's code, the wire contract, the agent API, the daemon's
    model and its storage. To be audited next, per abstraction: where one model
    already holds, and where it splits today.
+
+## 7. Approximate sequencing
+
+Ordered by what each step needs to exist first. Steps on one line of a stage
+do not depend on each other.
+
+### Stage 0: decisions and designs
+
+- Rule on the open questions (section 6).
+- Pick the merge queue's form from the mocks (A7), which fixes the standard
+  row (A3).
+- Design the repository view and the subsection view (B10), and the merge
+  queue's view, as mocks.
+
+### Stage 1: one model underneath, nothing visible changes
+
+- The daemon's group model (B1): one way to store membership and the fold
+  for every kind, and the tree built on it.
+- The group-to-main-agent record (B2, B6), with the main workspace and both
+  mediators moved onto it.
+- In parallel, the standard row (A1, A2): the drawer's per-list differences
+  removed, and the row given its queue slots (A3).
+
+### Stage 2: one group on the wire and in the webapp
+
+- One group message and one group drawing and fold in the webapp, replacing
+  the per-kind ones. Still nothing visible changes.
+- One group API for agents and clicks.
+
+### Stage 3: the merge queue as a group of rows
+
+- The queue's lines become standard rows, and the queue becomes a group in
+  its repository (A4, A5), led by the deploy mediator (B5).
+- Needs stages 1 and 2, so the queue is built once, on the final group model.
+
+### Stage 4: one section at a time
+
+- The Open, Recently Merged and Backlog switch (A6).
+- Needs only the standard row from stage 1, so it may move earlier.
+
+### Stage 5: selecting a group
+
+- The selection, owned by the daemon; the click rule (B8); deselecting (B11).
+- The views (B9, B10), with the composer reaching the group's main workspace
+  (B4).
+
+### Stage 6: hidden main workspaces
+
+- The main workspace and the mediators lose their rows and names (B3).
+- Subsections gain main workspaces.
+- The one prescription (B7).
+- Needs stage 5: a hidden workspace is reachable only through its group's view.
+
+### Stage 7: confined keys
+
+- `M-<number>` and the Emacs tab bar follow the selected group (B12).
+- Needs stage 5.
