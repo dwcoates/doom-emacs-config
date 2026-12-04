@@ -2501,9 +2501,8 @@ describe("the row's display mode", () => {
     });
 
     it.each([
-      ["holds a sync-merging row's name at the merge's purple", "merging", false],
-      ["holds a sync merge's own turn's name at the merge's purple", "thinking", false],
-      ["holds a viewed sync-merging row's name at the merge's purple", "mergeQueued", true],
+      ["draws a sync-merging row's name red", "merging", false],
+      ["draws a sync merge's own turn's name red", "thinking", false],
     ] as const)("%s", (_name, status, viewed) => {
       // Arrange, Act.
       const drawn = drawRosterRow(
@@ -2514,7 +2513,20 @@ describe("the row's display mode", () => {
       const name = drawn.querySelector<HTMLElement>(":scope > .row > .name")!;
 
       // Assert.
-      expect([name.classList.contains("tinted"), name.classList.contains("tone-purple")]).toEqual([true, true]);
+      expect([name.classList.contains("tinted"), name.classList.contains("tone-red")]).toEqual([true, true]);
+    });
+
+    it.each([false, true])("greys the name of a sync merge waiting in the queue (viewed %s) beside its purple mark", (viewed) => {
+      // Arrange, Act.
+      const drawn = drawRosterRow(
+        row({ id: "ws-1", status: { case: "mergeQueued", value: {} }, viewed, when: { case: "syncMerging", value: { startedAtMs: 1n } } }),
+        sidebarContext(),
+        "R",
+      );
+      const name = drawn.querySelector<HTMLElement>(":scope > .row > .name")!;
+
+      // Assert.
+      expect([name.classList.contains("viewed"), name.classList.contains("tinted"), drawn.querySelector(":scope > .row > .st")?.classList.contains("tone-purple")]).toEqual([true, false, true]);
     });
 
     it("holds a viewed running turn's name at its red", () => {

@@ -91,6 +91,10 @@ type VisibilityInput struct {
 	// Unviewed reports whether its last turn ended with a result the user has
 	// not read: its name is still drawn full.
 	Unviewed bool
+	// MergeWaiting reports whether its own merge waits in a merge queue (roster
+	// arm `merge_queued`): it is not visible, whatever else holds but the
+	// selection (owner request, 2026-12-04).
+	MergeWaiting bool
 	// Starting reports whether its session is booting or not yet created: the
 	// grey initializing mark (roster arm `init`) or the gap before it (`none`).
 	Starting bool
@@ -118,6 +122,9 @@ const (
 	// closed, a hidden merge workspace, a thread) and not the selection: not
 	// visible.
 	ReasonNotOpen VisibilityReason = iota
+	// ReasonMergeWaiting is an Open workspace whose own merge waits in a
+	// merge queue, covered or not: not visible (owner request, 2026-12-04).
+	ReasonMergeWaiting
 	// ReasonCovered is an Open workspace a fold covers with nothing that
 	// keeps it visible: not visible.
 	ReasonCovered
@@ -147,7 +154,7 @@ const (
 // VisibilityReasonsAll is every reason, in precedence order, for a caller
 // that states a value for each (a gauge set to 0 for a reason none holds).
 var VisibilityReasonsAll = []VisibilityReason{
-	ReasonNotOpen, ReasonCovered, ReasonSelected, ReasonUncovered, ReasonCoveredWorking,
+	ReasonNotOpen, ReasonMergeWaiting, ReasonCovered, ReasonSelected, ReasonUncovered, ReasonCoveredWorking,
 	ReasonCoveredUnviewed, ReasonCoveredStarting, ReasonCoveredTopPriority, ReasonCoveredAlwaysShown, ReasonParentOfVisible,
 }
 
@@ -156,6 +163,8 @@ func (r VisibilityReason) String() string {
 	switch r {
 	case ReasonNotOpen:
 		return "not_open"
+	case ReasonMergeWaiting:
+		return "merge_waiting"
 	case ReasonCovered:
 		return "covered"
 	case ReasonSelected:
@@ -182,7 +191,7 @@ func (r VisibilityReason) String() string {
 // Visibility answers the visibility the reason decides.
 func (r VisibilityReason) Visibility() Visibility {
 	switch r {
-	case ReasonNotOpen, ReasonCovered:
+	case ReasonNotOpen, ReasonMergeWaiting, ReasonCovered:
 		return NotVisible
 	case ReasonSelected:
 		return Selected
@@ -200,6 +209,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 	switch {
 	case !in.Open:
 		return ReasonNotOpen
+	case in.MergeWaiting:
+		return ReasonMergeWaiting
 	case !in.Covered:
 		return ReasonUncovered
 	case in.Working:
@@ -221,6 +232,8 @@ func ownReason(in VisibilityInput) VisibilityReason {
 // DERIVATION (owner-settled, 2026-11-21):
 //
 //   - only an Open workspace can be visible;
+//   - one whose own merge waits in a merge queue (MergeWaiting) is not
+//     visible, covered or not, unless it is the selection;
 //   - an Open workspace no fold covers is visible (every top-level workspace
 //     of an unfolded subsection, or of an unfolded section when it sits in no
 //     subsection, and every child of an uncovered, unfolded parent);

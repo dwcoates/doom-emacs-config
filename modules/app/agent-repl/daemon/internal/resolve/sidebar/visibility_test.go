@@ -973,3 +973,37 @@ func TestAnAlwaysShownWorkspaceIsVisibleUnderAFold(t *testing.T) {
 		})
 	}
 }
+
+func TestAMergeInTheQueueDrawsItsVisibility(t *testing.T) {
+	tests := []struct {
+		name   string
+		folded bool
+		facts  footer.MergeFacts
+		want   string
+	}{
+		{name: "an actively merging workspace under a fold is visible", folded: true,
+			facts: footer.MergeFacts{State: "merging", Step: footer.StepTesting}, want: "unselected_visible"},
+		{name: "a waiting merge under a fold is not visible", folded: true,
+			facts: footer.MergeFacts{State: "queued", Step: footer.StepEnqueued, QueuePlace: 1, QueueWaiting: 1}, want: "not_visible"},
+		{name: "a waiting merge no fold covers is not visible", folded: false,
+			facts: footer.MergeFacts{State: "queued", Step: footer.StepEnqueued, QueuePlace: 1, QueueWaiting: 1}, want: "not_visible"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			reg := registry(workspace(string(theWS), "one"))
+			reg.Repositories[0].Folded = tt.folded
+			r := arrange(t)
+			r.SetRegistry(reg)
+			liveRegistry(r, reg)
+
+			// Act
+			r.SetMerge(theWS, tt.facts)
+
+			// Assert
+			if got := visibilities(t, r)[string(theWS)]; got != tt.want {
+				t.Fatalf("visibility = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}

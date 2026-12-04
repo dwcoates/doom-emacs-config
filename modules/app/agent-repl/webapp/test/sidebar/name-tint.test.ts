@@ -25,16 +25,19 @@ describe("nameTint", () => {
     { name: "holds a running turn's name at its tone", facts: { shown: "turnRunning", arm: "thinking", tone: "tone-red" }, want: { kind: "steady" } },
     { name: "holds a viewed running turn's name at its tone", facts: { shown: "turnRunning", arm: "thinking", tone: "tone-red", viewed: true }, want: { kind: "steady" } },
     { name: "holds a viewed compaction's name at its tone", facts: { shown: "turnRunning", arm: "compacting", tone: "tone-red", viewed: true }, want: { kind: "steady" } },
-    // The row's own merge: purple, viewed or not.
-    { name: "holds a viewed merging row's name at its tone", facts: { arm: "merging", tone: "tone-purple", viewed: true }, want: { kind: "steady" } },
-    // Sync merges: the merge's purple over any arm.
-    { name: "holds a sync merge's name at the merge's purple", facts: { shown: "syncMerging", arm: "merging", tone: "tone-purple" }, want: { kind: "toned", tone: "tone-purple" } },
-    { name: "holds a sync merge's own turn at the merge's purple", facts: { shown: "syncMerging", arm: "thinking", tone: "tone-red" }, want: { kind: "toned", tone: "tone-purple" } },
+    // The row's own merge: red while active, grey while waiting; the mark stays purple.
+    { name: "draws a viewed active merge's name red", facts: { arm: "merging", tone: "tone-purple", viewed: true }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "draws an unviewed active merge's name red", facts: { arm: "merging", tone: "tone-purple" }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "greys an unviewed waiting merge's name", facts: { arm: "mergeQueued", tone: "tone-purple" }, want: { kind: "viewed" } },
+    { name: "greys a viewed waiting merge's name", facts: { arm: "mergeQueued", tone: "tone-purple", viewed: true }, want: { kind: "viewed" } },
+    // Sync merges: the active merge's red over any arm but a waiting one.
+    { name: "draws a sync merge's name red", facts: { shown: "syncMerging", arm: "merging", tone: "tone-purple" }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "draws a sync merge's own turn red", facts: { shown: "syncMerging", arm: "thinking", tone: "tone-red" }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "draws a toneless sync merge's name red", facts: { shown: "syncMerging", tone: "tone-none" }, want: { kind: "toned", tone: "tone-red" } },
+    { name: "greys a sync merge's name while it waits in the queue", facts: { shown: "syncMerging", arm: "mergeQueued", tone: "tone-purple" }, want: { kind: "viewed" } },
     // A merge's own turn (remediation): the turn's red name over the purple dot.
     { name: "draws a merge's own turn's name red", facts: { shown: "syncMerging", arm: "thinking", tone: "tone-purple", mergeTurn: true }, want: { kind: "toned", tone: "tone-red" } },
     { name: "draws a viewed merge turn's name red", facts: { arm: "thinking", tone: "tone-purple", mergeTurn: true, viewed: true }, want: { kind: "toned", tone: "tone-red" } },
-    { name: "holds a viewed sync merge's name at the merge's purple", facts: { shown: "syncMerging", arm: "mergeQueued", tone: "tone-purple", viewed: true }, want: { kind: "toned", tone: "tone-purple" } },
-    { name: "holds a toneless sync merge's name at the merge's purple", facts: { shown: "syncMerging", tone: "tone-none" }, want: { kind: "toned", tone: "tone-purple" } },
     // Background rows: the unread turn end's color, else rest; viewed grey.
     { name: "draws a background row's done turn end in green", facts: { arm: "idleAsync", tone: "tone-yellow", unreadTurnEnd: "done" }, want: { kind: "toned", tone: "tone-green" } },
     { name: "draws a background row's interrupted turn end in green", facts: { arm: "idleAsync", tone: "tone-yellow", unreadTurnEnd: "interrupted" }, want: { kind: "toned", tone: "tone-green" } },
