@@ -3829,6 +3829,24 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     ;; Assert
     (should (equal (agent-repl-test-input--composer-text) "line one\nline two"))))
 
+(ert-deftest agent-repl-test-input-rollback-of-the-first-prompt-refills-the-composer ()
+  "Rolling back a conversation's first prompt, after its turn ended, refills
+the composer with it like any other rollback, and warns nothing."
+  (agent-repl-test-input--with-rollback
+      (agent-repl-test-input--plan-answer
+       (agent-repl-test-input--plan
+        :target '(:chosen :selected :excerpt "the first prompt" :prompts-dropped 3)))
+      t
+      (agent-repl-test-input--done
+       (agent-repl-test-input--said (agent-repl-test-input--text-block "the first prompt")))
+    ;; Arrange
+    (agent-repl-test-input--type "my draft")
+    ;; Act
+    (agent-repl-rollback-keep-files)
+    ;; Assert
+    (should (equal (agent-repl-test-input--composer-text) "the first prompt"))
+    (should-not agent-repl-test-input--warned)))
+
 (ert-deftest agent-repl-test-input-rollback-done-puts-path-images-in-their-place ()
   "The rolled-back prompt's path images return to the composer among its words."
   (agent-repl-test-input--with-rollback
@@ -3887,7 +3905,6 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     (:plan-stale nil "rollback: the conversation changed; press the key again")
     (:no-session nil "rollback: there is no running session to roll back")
     (:prompt-not-recorded nil "rollback: the conversation holds no record of that prompt")
-    (:first-prompt nil "rollback: the first prompt can't be rolled back; /clear starts over")
     (:unseen-prompt nil "rollback: a later prompt the feed never showed would be dropped")
     (:files-not-restorable (:vendor-message "no checkpoint")
      "rollback: files can't be restored to that prompt: no checkpoint"))
@@ -3916,22 +3933,22 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
                      agent-repl-test-input--infoed))
     (should-not agent-repl-test-input--warned)))
 
-(ert-deftest agent-repl-test-input-rollback-first-prompt-refusal-is-ordinary ()
-  "Rolling the first prompt back is refused as an ordinary answer: INFO, never WARN.
+(ert-deftest agent-repl-test-input-rollback-unseen-prompt-refusal-is-ordinary ()
+  "A rollback that would drop an unseen prompt is refused as an ordinary answer: INFO, never WARN.
 The reader asked for it and the flash tells them why it cannot be."
   (agent-repl-test-input--with-rollback
       (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
-      (agent-repl-test-input--refusal :first-prompt)
+      (agent-repl-test-input--refusal :unseen-prompt)
     ;; Arrange
     (agent-repl-test-input--type "new words")
     ;; Act
     (agent-repl--input-rollback "ws-one" :keep-files nil (agent-repl-test-input--resend-of "new words"))
     ;; Assert
-    (should (cl-some (lambda (m) (string-match-p "rollback-refused.*verb=roll-back.*first-prompt" m))
+    (should (cl-some (lambda (m) (string-match-p "rollback-refused.*verb=roll-back.*unseen-prompt" m))
                      agent-repl-test-input--infoed))
     (should-not agent-repl-test-input--warned)
     (should (equal (agent-repl-test-input--notice)
-                   "rollback: the first prompt can't be rolled back; /clear starts over"))))
+                   "rollback: a later prompt the feed never showed would be dropped"))))
 
 (ert-deftest agent-repl-test-input-rollback-disagreement-refusal-is-a-warning ()
   "A RollBack refusal saying the daemon does not know the workspace is logged at WARN."
@@ -3955,7 +3972,6 @@ The reader asked for it and the flash tells them why it cannot be."
     (:no-session info)
     (:prompt-not-reachable info)
     (:prompt-not-recorded warn)
-    (:first-prompt info)
     (:unseen-prompt info)
     (:files-not-restorable info)
     (:an-arm-nobody-knows warn))
@@ -3973,7 +3989,7 @@ The reader asked for it and the flash tells them why it cannot be."
   "A refused rollback leaves the composer as it was."
   (agent-repl-test-input--with-rollback
       (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
-      (agent-repl-test-input--refusal :first-prompt)
+      (agent-repl-test-input--refusal :unseen-prompt)
     ;; Arrange
     (agent-repl-test-input--type "my draft")
     ;; Act
@@ -5933,7 +5949,7 @@ ON-SUCCESS receives the success value; it defaults to ignoring it."
   "A refused rollback sent nothing, so the composer gets its words back."
   (agent-repl-test-input--with-rollback
       (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
-      (agent-repl-test-input--refusal :first-prompt nil)
+      (agent-repl-test-input--refusal :unseen-prompt nil)
     ;; Arrange
     (agent-repl-test-input--type "new words")
     ;; Act

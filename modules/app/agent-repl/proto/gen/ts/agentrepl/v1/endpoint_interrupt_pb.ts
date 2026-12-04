@@ -338,9 +338,9 @@ export const InterruptedTurnSchema: GenMessage<InterruptedTurn> = /*@__PURE__*/
  */
 export type InterruptedTurnNotRolledBack = Message<"agentrepl.v1.InterruptedTurnNotRolledBack"> & {
   /**
-   * Why, exactly as RollBack refuses: the first prompt of a vendor
-   * conversation cannot be cut away, the vendor may not yet hold the prompt's
-   * record, the vendor may refuse the cut.
+   * Why, exactly as RollBack refuses: the vendor may not yet hold the
+   * prompt's record, or the vendor conversation may hold a prompt after it
+   * that the feed never drew.
    *
    * @generated from field: agentrepl.v1.RollBackError cause = 1;
    */

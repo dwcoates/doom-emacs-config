@@ -1046,3 +1046,98 @@ func TestAnsweredSinceCannotVouchForAWorkspaceTheFeedNeverSaw(t *testing.T) {
 		t.Fatal("AnsweredSince() = false for a workspace the feed never saw, want true")
 	}
 }
+
+// deliverCreationPrompt delivers TURN's prompt as the one a workspace was
+// created with (conversation.v1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATED).
+func deliverCreationPrompt(h *harness, turn, text string, atMs int64) {
+	h.t.Helper()
+	h.resolver.OnPrompt(testWorkspace, mainAgent(), &conversationv1.AgentPrompt{
+		Id:     &conversationv1.TurnId{Value: turn},
+		Agent:  mainAgent(),
+		Origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATED,
+		Said: &conversationv1.UserSaid{Content: &conversationv1.UserContent{
+			Blocks: []*conversationv1.UserContentBlock{textBlock(text)},
+		}},
+	}, placeAt(atMs))
+}
+
+func TestRollbackTargetOfTheFirstPromptIsEveryTurn(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	threeTurns(h)
+
+	// Act
+	target, ok := h.resolver.RollbackTarget(testWorkspace, promptRowID("t1"))
+
+	// Assert
+	if !ok {
+		t.Fatal("RollbackTarget(t1) found no target for the conversation's first prompt")
+	}
+	if !slices.Equal(target.Turns, []ids.TurnID{"t1", "t2", "t3"}) {
+		t.Fatalf("turns = %v, want [t1 t2 t3]", target.Turns)
+	}
+}
+
+func TestRollbackTargetReachesAWorkspaceCreationPrompt(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	deliverCreationPrompt(h, "t1", "the task", 1_000)
+
+	// Act
+	target, ok := h.resolver.RollbackTarget(testWorkspace, promptRowID("t1"))
+
+	// Assert
+	if !ok {
+		t.Fatal("RollbackTarget(t1) found no target for the workspace's creation prompt")
+	}
+	if !slices.Equal(target.Turns, []ids.TurnID{"t1"}) {
+		t.Fatalf("turns = %v, want [t1]", target.Turns)
+	}
+	if got := target.Said.GetContent().GetBlocks()[0].GetText().GetText(); got != "the task" {
+		t.Fatalf("said = %q, want the creation prompt as said", got)
+	}
+}
+
+func TestASettledFirstPromptRollbackLeavesTheFeedEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(h *harness)
+		turns   []ids.TurnID
+	}{
+		{name: "after its turns ended", arrange: threeTurns, turns: []ids.TurnID{"t1", "t2", "t3"}},
+		{name: "while its unanswered turn runs", arrange: func(h *harness) {
+			h.deliverPromptAt("t1", "the first prompt", 1_000)
+		}, turns: []ids.TurnID{"t1"}},
+		{name: "of a creation prompt", arrange: func(h *harness) {
+			deliverCreationPrompt(h, "t1", "the task", 1_000)
+			h.liveResponse("u-t1", "answer t1", "t1")
+		}, turns: []ids.TurnID{"t1"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tc.arrange(h)
+			cutMade(h, tc.turns...)
+			dropped := make([]string, 0, len(tc.turns))
+			for _, turn := range tc.turns {
+				dropped = append(dropped, string(turn))
+			}
+
+			// Act
+			settle(h, resumedAtCut, dropped...)
+			h.resolver.OnSessionUpdate(testWorkspace, &conversationv1.SessionUpdate{
+				Update: &conversationv1.SessionUpdate_IdentityRotated{IdentityRotated: &conversationv1.SessionIdentityRotated{
+					PreviousVendorSessionId: "old", VendorSessionId: "fresh",
+				}}})
+
+			// Assert
+			if got := rootOrder(h); len(got) != 0 {
+				t.Fatalf("root rows = %v, want an empty conversation", got)
+			}
+			if got := h.resolver.RollbackPrompts(testWorkspace); len(got) != 0 {
+				t.Fatalf("RollbackPrompts() = %v, want none", values(got))
+			}
+		})
+	}
+}

@@ -12285,7 +12285,25 @@ describe("SummarizeConversation's compact, and the start that follows it", () =>
   });
 
   it("refuses summarizer_failed rejected for a live chain that cannot be read", async () => {
-    // Arrange: a rolled-back prompt that opens the conversation has nothing before it.
+    // Arrange: a chain that loops back on itself.
+    const h = summarizing();
+    writeTranscript(h.configDir, h.cwd, "resume-1", [
+      promptRecord(promptVendorUuid("turn-0"), "a0", "fix the parser", "default"),
+      assistantLine({ uuid: "a0", parentUuid: promptVendorUuid("turn-0") }),
+    ]);
+
+    // Act
+    const response = await h.engine.summarizeConversation(compactRequest("resume-1"));
+
+    // Assert
+    expect([retryLabel(response), response.result.case === "failure" ? response.result.value.detail : ""]).toEqual([
+      "rejected",
+      `the transcript to summarize could not be read: the chain loops back to a0`,
+    ]);
+  });
+
+  it("refuses summarizer_failed rejected for a conversation rolled back to empty", async () => {
+    // Arrange: the rolled-back prompt opens the conversation, so nothing of it is live.
     const h = summarizing();
     writeTranscript(h.configDir, h.cwd, "resume-1", [
       promptRecord(promptVendorUuid("turn-0"), null, "fix the parser", "default"),
@@ -12298,7 +12316,7 @@ describe("SummarizeConversation's compact, and the start that follows it", () =>
     // Assert
     expect([retryLabel(response), response.result.case === "failure" ? response.result.value.detail : ""]).toEqual([
       "rejected",
-      `the transcript to summarize could not be read: rolled-back prompt ${promptVendorUuid("turn-0")} opens the conversation; nothing precedes it to resume at`,
+      "the conversation holds nothing to summarize",
     ]);
   });
 
@@ -16635,6 +16653,9 @@ describe("RollBackSession", () => {
   /** The settles each harness's rollbacks stated, in order. */
   const settles = new WeakMap<Harness, conversationv1.SessionRollbackSettled[]>();
 
+  /** Every session update each harness pushed while a rollback settled, in order. */
+  const updatesSeen = new WeakMap<Harness, conversationv1.SessionUpdate[]>();
+
   /**
    * Roll back, and when the answer is success wait for the restart behind it to
    * settle (SessionRollbackSettled), recording the settle in `settles`.
@@ -16647,6 +16668,7 @@ describe("RollBackSession", () => {
       for (;;) {
         const next = await stream.next();
         if (next.done === true) throw new Error("the session's pushes ended before the rollback settled");
+        updatesSeen.set(h, [...(updatesSeen.get(h) ?? []), next.value]);
         if (next.value.update.case === "rollbackSettled") {
           settles.set(h, [...(settles.get(h) ?? []), next.value.update.value]);
           return response;
@@ -16755,15 +16777,181 @@ describe("RollBackSession", () => {
     expect(outcome(response)).toBe("promptNotRecorded");
   });
 
-  it("refuses first_prompt for the conversation's opening prompt", async () => {
-    // Arrange
-    const h = await withTranscript(threeTurns());
+  describe("the conversation's first prompt", () => {
+    /** The rotations H pushed while its rollbacks settled, as previous -> new ids. */
+    const rotations = (h: Harness): { from: string; to: string }[] =>
+      (updatesSeen.get(h) ?? []).flatMap((update) =>
+        update.update.case === "identityRotated"
+          ? [{ from: update.update.value.previousVendorSessionId, to: update.update.value.vendorSessionId }]
+          : [],
+      );
 
-    // Act
-    const response = await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"]));
+    it("empties the conversation after its turn ended, restarting as a fresh vendor session", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      const original = freshSessionId((await untilQuery(h, 0)).spec);
 
-    // Assert
-    expect(outcome(response)).toBe("firstPrompt");
+      // Act
+      const response = await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"]));
+
+      // Assert
+      const restarted = h.queries[1]?.spec;
+      expect({
+        outcome: outcome(response),
+        settled: lastSettle(h)?.outcome.case,
+        binding: restarted?.binding.kind,
+        minted: restarted !== undefined && freshSessionId(restarted) !== "" && freshSessionId(restarted) !== original,
+        resumeSessionAt: restarted?.resumeSessionAt,
+        resumeDropsTurn: restarted?.resumeDropsTurn,
+      }).toEqual({
+        outcome: "success",
+        settled: "resumedAtCut",
+        binding: "fresh",
+        minted: true,
+        resumeSessionAt: undefined,
+        resumeDropsTurn: undefined,
+      });
+    });
+
+    it("rotates the identity to the fresh session once it booted", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      const original = freshSessionId((await untilQuery(h, 0)).spec);
+
+      // Act
+      await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"]));
+
+      // Assert
+      const restarted = h.queries[1]?.spec;
+      expect(rotations(h)).toEqual([{ from: original, to: restarted === undefined ? "" : freshSessionId(restarted) }]);
+    });
+
+    it("restores the files to the first prompt on the old query before it is closed", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      const before = h.queries[0]?.query;
+      if (before === undefined) throw new Error("no query");
+
+      // Act
+      await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"], "restore"));
+
+      // Assert
+      expect(before.calls.filter((call) => call.startsWith("rewindFiles") || call === "close")).toEqual([
+        `rewindFiles:${promptVendorUuid("turn-0")}:dry`,
+        `rewindFiles:${promptVendorUuid("turn-0")}:real`,
+        "close",
+      ]);
+    });
+
+    it("refuses unseen_prompt and keeps the conversation when a later prompt is not named", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+
+      // Act
+      const response = await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1"]));
+
+      // Assert
+      expect({ outcome: outcome(response), queries: h.queries.length }).toEqual({ outcome: "unseenPrompt", queries: 1 });
+    });
+
+    /**
+     * The stop key on an unanswered first prompt: turn-0 runs, its prompt
+     * delivered and not yet recorded, and the rollback stops the vendor, which
+     * then writes `afterStop` and answers the stop.
+     */
+    async function rollingBackRunningFirst(afterStop: Record<string, unknown>[]): Promise<{
+      h: Harness;
+      response: shimv1.RollBackSessionResponse;
+    }> {
+      const h = harness();
+      await started(h);
+      await realPrompt(h, "turn-0");
+      const before = h.queries[0]?.query;
+      if (before === undefined) throw new Error("no query");
+      const pending = settleRollBack(h, rollBack("turn-0", ["turn-0"]));
+      await settledUntil(() => before.calls.includes("interrupt"));
+      writeTranscript(h.configDir, h.cwd, freshSessionId((await untilQuery(h, 0)).spec), afterStop);
+      await h.engine.onSdkMessage(answering(h, errorResultMessage({ errors: ["Interrupted by user"] })));
+      return { h, response: await pending };
+    }
+
+    it("stops the running first turn and empties the conversation when the vendor recorded its prompt", async () => {
+      // Arrange, Act
+      const { h, response } = await rollingBackRunningFirst([promptLine("turn-0", null)]);
+
+      // Assert
+      expect({ outcome: outcome(response), binding: h.queries[1]?.spec.binding.kind, settled: lastSettle(h)?.outcome.case }).toEqual({
+        outcome: "success",
+        binding: "fresh",
+        settled: "resumedAtCut",
+      });
+    });
+
+    it("stops the running first turn and empties the conversation when the vendor dropped its prompt unrecorded", async () => {
+      // Arrange, Act
+      const { h, response } = await rollingBackRunningFirst([
+        {
+          type: "user",
+          uuid: "m0",
+          parentUuid: null,
+          message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] },
+          droppedPromptUuids: [promptVendorUuid("turn-0")],
+        },
+      ]);
+
+      // Assert
+      expect({ outcome: outcome(response), binding: h.queries[1]?.spec.binding.kind, settled: lastSettle(h)?.outcome.case }).toEqual({
+        outcome: "success",
+        binding: "fresh",
+        settled: "resumedAtCut",
+      });
+    });
+
+    it("settles failed, resumes the old session whole and never rotates, when the fresh session dies at boot", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns(), {
+        onQueryCreated: (query, _spec, index) => {
+          if (index !== 1) return;
+          query.supportedModels = () => Promise.reject(new Error("Claude Code process exited with code 1"));
+          query.end();
+        },
+      });
+      const original = freshSessionId((await untilQuery(h, 0)).spec);
+
+      // Act
+      await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"]));
+
+      // Assert
+      expect({
+        settled: lastSettle(h)?.outcome.case,
+        bindings: h.queries.map((created) => created.spec.binding),
+        rotations: rotations(h),
+      }).toEqual({
+        settled: "failed",
+        bindings: [
+          { kind: "fresh", sessionId: original },
+          { kind: "fresh", sessionId: expect.any(String) as string },
+          { kind: "resume", resumeSessionId: original },
+        ],
+        rotations: [],
+      });
+    });
+
+    it("records the emptied cut at INFO", async () => {
+      // Arrange
+      const h = await withTranscript(threeTurns());
+      const from = logSinkMark();
+
+      // Act
+      await settleRollBack(h, rollBack("turn-0", ["turn-0", "turn-1", "turn-2"]));
+
+      // Assert
+      const message = "ROLLED BACK: the conversation is empty, and the vendor runs it as a fresh session";
+      expect({ level: logLevelFor(from, message), context: logContextFor(from, message) }).toMatchObject({
+        level: "info",
+        context: { empties: true, to_before: "turn-0", outcome: "success" },
+      });
+    });
   });
 
   it("refuses unseen_prompt naming the first later prompt no dropped turn names", async () => {
@@ -17627,20 +17815,68 @@ describe("RollBackSession", () => {
       });
     });
 
-    it("refuses vendor_start_failed when a rolled-back prompt opens the conversation", async () => {
-      // Arrange
+    /**
+     * Resume `resume-1`, whose transcript holds three turns, with turn-0 rolled
+     * back: the conversation was rolled back to empty.
+     */
+    async function resumedEmptied(): Promise<{ h: Harness; response: shimv1.StartSessionResponse; spec: QuerySpec; rotatedTo: string[] }> {
       const h = harness({ nowMs: 1_000_100 });
       writeTranscript(h.configDir, h.cwd, "resume-1", threeTurns());
+      const stream = h.engine.pushes.subscribe()[Symbol.asyncIterator]();
+      const pending = h.engine.startSession(resumeRequest("resume-1", undefined, { rolledBackTurns: ["turn-0"] }));
+      const first = await untilQuery(h, 0);
+      first.query.emit(initMessage({ sessionId: freshSessionId(first.spec) }));
+      const response = await pending;
+      const rotatedTo: string[] = [];
+      for (;;) {
+        const next = await stream.next();
+        if (next.done === true) break;
+        if (next.value.update.case !== "identityRotated") continue;
+        rotatedTo.push(next.value.update.value.vendorSessionId);
+        break;
+      }
+      await stream.return?.();
+      return { h, response, spec: first.spec, rotatedTo };
+    }
 
-      // Act
-      const response = await h.engine.startSession(resumeRequest("resume-1", undefined, { rolledBackTurns: ["turn-0"] }));
+    it("starts a conversation rolled back to empty as a fresh vendor session under a minted id", async () => {
+      // Arrange, Act
+      const { response, spec } = await resumedEmptied();
 
       // Assert
       expect({
-        cause: failureCause(response),
-        queries: h.queries.length,
-        opensConversation: response.result.case === "failure" && response.result.value.detail.includes("opens the conversation"),
-      }).toEqual({ cause: "vendorStartFailed", queries: 0, opensConversation: true });
+        outcome: response.result.case,
+        binding: spec.binding.kind,
+        minted: freshSessionId(spec) !== "" && freshSessionId(spec) !== "resume-1",
+        resumeSessionAt: spec.resumeSessionAt,
+      }).toEqual({ outcome: "success", binding: "fresh", minted: true, resumeSessionAt: undefined });
+    });
+
+    it("announces the rotation to the fresh vendor session", async () => {
+      // Arrange, Act
+      const { spec, rotatedTo } = await resumedEmptied();
+
+      // Assert
+      expect(rotatedTo).toEqual([freshSessionId(spec)]);
+    });
+
+    it("never judges a conversation rolled back to empty cold", async () => {
+      // Arrange: long enough after the last request that a whole resume is
+      // cold, as for the cold resume's compaction below.
+      const h = harness({ nowMs: 1_000_000 + 10 * 60 * 1000 });
+      writeTranscript(h.configDir, h.cwd, "resume-1", [
+        ...threeTurns().slice(0, 5),
+        assistantLine({ uuid: "a2", parentUuid: promptVendorUuid("turn-2") }),
+      ]);
+
+      // Act
+      const pending = h.engine.startSession(resumeRequest("resume-1", undefined, { rolledBackTurns: ["turn-0"] }));
+      const first = await untilQuery(h, 0);
+      first.query.emit(initMessage({ sessionId: freshSessionId(first.spec) }));
+      const response = await pending;
+
+      // Assert
+      expect({ outcome: response.result.case, binding: first.spec.binding.kind }).toEqual({ outcome: "success", binding: "fresh" });
     });
 
     it("summarizes a cold resume's compaction from the cut", async () => {

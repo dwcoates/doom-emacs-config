@@ -651,9 +651,9 @@ func (x *InterruptedTurn) GetNotRolledBack() *InterruptedTurnNotRolledBack {
 // prompts and the files are as they were, and the turn was stopped.
 type InterruptedTurnNotRolledBack struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Why, exactly as RollBack refuses: the first prompt of a vendor
-	// conversation cannot be cut away, the vendor may not yet hold the prompt's
-	// record, the vendor may refuse the cut.
+	// Why, exactly as RollBack refuses: the vendor may not yet hold the
+	// prompt's record, or the vendor conversation may hold a prompt after it
+	// that the feed never drew.
 	Cause         *RollBackError `protobuf:"bytes,1,opt,name=cause,proto3" json:"cause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

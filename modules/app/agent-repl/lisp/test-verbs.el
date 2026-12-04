@@ -584,13 +584,30 @@ composer's rollback refill, and claims no plain stop."
       (should (equal refilled '(("ws-one" (:prompt (:content nil))))))
       (should-not (agent-repl-test-verbs--messaged-p "turn stopped")))))
 
+(ert-deftest agent-repl-verbs-interrupt-rolled-back-unanswered-first-prompt-refills-the-composer ()
+  "The stop key on a workspace's running, unanswered first prompt (its
+creation prompt) rolls it back to an empty conversation: the composer gets
+the prompt back, and no refusal is said."
+  (let ((said '(:content (:blocks ((:arm :text :value (:text "the task")))))))
+    (agent-repl-test-verbs--with
+        `((:interrupt . (:response (:arm :success :value
+                                    (:arm :rolled-back-unanswered :value (:prompt ,said))))))
+      (let ((refilled nil))
+        (cl-letf (((symbol-function 'agent-repl--input-rollback-done)
+                   (lambda (ws success) (push (list ws success) refilled))))
+          ;; Act
+          (agent-repl-verb-interrupt "ws-one"))
+        ;; Assert
+        (should (equal refilled `(("ws-one" (:prompt ,said)))))
+        (should-not (agent-repl-test-verbs--messaged-p "prompt kept"))))))
+
 (ert-deftest agent-repl-verbs-interrupt-not-rolled-back-says-the-prompt-was-kept ()
   "A stop whose rollback was refused says the turn stopped, the prompt was
 kept, and why."
   (agent-repl-test-verbs--with
       '((:interrupt . (:response (:arm :success :value
                                   (:arm :interrupted-turn
-                                   :value (:not-rolled-back (:cause (:arm :first-prompt :value nil))))))))
+                                   :value (:not-rolled-back (:cause (:arm :unseen-prompt :value nil))))))))
     (let ((refilled nil))
       (cl-letf (((symbol-function 'agent-repl--input-rollback-done)
                  (lambda (&rest args) (push args refilled))))
@@ -600,7 +617,7 @@ kept, and why."
       (should-not refilled)
       (should (agent-repl-test-verbs--messaged-p "turn stopped, prompt kept"))
       (should (agent-repl-test-verbs--messaged-p
-               (agent-repl--input-rollback-refusal-text '(:arm :first-prompt :value nil)))))))
+               (agent-repl--input-rollback-refusal-text '(:arm :unseen-prompt :value nil)))))))
 
 (ert-deftest agent-repl-verbs-interrupt-first-ask-does-not-confirm-agents ()
   "The first ask never speculatively sets `confirm_agents'."

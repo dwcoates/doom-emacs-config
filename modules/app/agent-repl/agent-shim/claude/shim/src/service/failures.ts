@@ -785,7 +785,6 @@ export function killTurnKilled(killed: conversationv1.TurnKilled): shimv1.KillTu
 export type RollBackSessionCause =
   | { readonly kind: "noSession" }
   | { readonly kind: "promptNotRecorded" }
-  | { readonly kind: "firstPrompt" }
   | { readonly kind: "unseenPrompt"; readonly vendorPromptUuid: string }
   | { readonly kind: "filesNotRestorable"; readonly vendorMessage: string };
 
@@ -801,8 +800,6 @@ function rollBackSessionFailureArm(cause: RollBackSessionCause): shimv1.RollBack
       return { case: "noSession", value: create(shimv1.RollBackSessionNoSessionSchema, {}) };
     case "promptNotRecorded":
       return { case: "promptNotRecorded", value: create(shimv1.RollBackSessionPromptNotRecordedSchema, {}) };
-    case "firstPrompt":
-      return { case: "firstPrompt", value: create(shimv1.RollBackSessionFirstPromptSchema, {}) };
     case "unseenPrompt":
       return {
         case: "unseenPrompt",

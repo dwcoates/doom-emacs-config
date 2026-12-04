@@ -588,7 +588,7 @@ describe("killTurnFailure", () => {
 });
 
 describe("rollBackSessionFailure", () => {
-  it.each([["noSession"], ["promptNotRecorded"], ["firstPrompt"]] as const)("states the %s arm", (kind) => {
+  it.each([["noSession"], ["promptNotRecorded"]] as const)("states the %s arm", (kind) => {
     // Arrange, Act.
     const failure = failures.rollBackSessionFailure({ kind }, "why");
 
@@ -614,10 +614,10 @@ describe("rollBackSessionFailure", () => {
 
   it("carries the shim's account in the detail", () => {
     // Arrange, Act.
-    const failure = failures.rollBackSessionFailure({ kind: "firstPrompt" }, "the prompt opens it");
+    const failure = failures.rollBackSessionFailure({ kind: "noSession" }, "no session was started");
 
     // Assert.
-    expect(failure.detail).toBe("the prompt opens it");
+    expect(failure.detail).toBe("no session was started");
   });
 });
 
