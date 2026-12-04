@@ -26,10 +26,15 @@ that belongs to a group.
 - `M-1` to `M-9` address one global tab bar. The daemon numbers it
   (`frontend.v1.RosterOpenRowTab`), and the sidebar and the Emacs tab bar both
   paint those numbers (`lisp/keybindings.el`, `webapp/src/sidebar/tab-numbers.ts`).
-- A workspace is drawn four ways: the open row, the merge queue's line
-  (`webapp/src/sidebar/merge-queue-view.ts`), the Recently Merged row
-  (`frontend.v1.RosterMergedRow`, paged, `webapp/src/sidebar/merged-pages.ts`)
-  and the backlog row (`frontend.v1.RosterBacklogRow`).
+- A workspace's row is already one message on the wire, `frontend.v1.RosterRow`
+  ("one workspace as every list draws it"). Each list wraps it in its own row
+  type for the family and state that list carries (`frontend.v1.RosterOpenRow`,
+  `frontend.v1.RosterBacklogRow`, `frontend.v1.RosterMergedRow`,
+  `frontend.v1.RosterClosedRow`).
+  - The merge queue is the exception: its lines are not rows at all, but
+    credits naming a workspace (`frontend.v1.RosterMergeQueueSubject`,
+    `webapp/src/sidebar/merge-queue-view.ts`).
+  - How far the webapp's drawing differs between the lists is not yet audited.
 - The Open, Merge Queue, Recently Merged and Backlog sections are separate
   bands. Recently Merged and Backlog fold themselves when focus leaves the page.
 - Two kinds of agent already belong to something larger than themselves, and
@@ -158,8 +163,9 @@ that belongs to a group.
   time. A click on the label switches between them and no longer folds.
 - **Settled.** The merge queue lists its workspaces inside its repository the
   way the rest of the Open section lists rows, with a look similar to today's.
-- **Proposed.** The consolidation starts at the contract: one row message
-  whose slots a section may leave empty, in place of the four today.
+- **Proposed.** The merge queue's lines become `frontend.v1.RosterRow` rows
+  like every other list's, and the per-list wrappers shrink to what truly
+  differs between lists.
 - **Proposed.** While Recently Merged or Backlog is shown, the Open label
   shows when an open workspace needs the user, and the sidebar returns to Open
   when focus leaves the page.
@@ -187,9 +193,10 @@ that belongs to a group.
 6. What deselecting does (3.1), and whether confined keys survive a click
    into a feed (3.2).
 7. Whether the two-quick-clicks fold (3.1) is acceptable.
-8. Where the boundaries of the unification lie. First cut, to be worked out
-   next:
-   - one workspace representation in the sidebar;
-   - one group representation in the sidebar;
-   - one group API;
-   - one group model in the daemon, the leads included.
+8. How far down each consolidation reaches. The owner's ruling is that a
+   consolidation is never only visual: each abstraction (the workspace, the
+   group, the lead) has ONE model at every layer, so this is a code
+   consolidation and refactor as well. The layers are the drawing and its
+   gestures, the webapp's code, the wire contract, the agent API, the daemon's
+   model and its storage. To be audited next, per abstraction: where one model
+   already holds, and where it splits today.
