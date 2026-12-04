@@ -60,11 +60,12 @@ was offered the immediate rollback (`interrupt-rollback-picker.md`).
 ### 3. `agentrepl.v1.InterruptedTurn.not_rolled_back`
 
 - WHAT: optional, carrying `agentrepl.v1.RollBackError cause`.
-- WHY: the shim refuses some cuts on a prompt with nothing after it. The most
-  common one is the first prompt of a vendor conversation (`first_prompt`),
-  because no chain entry precedes it to resume at. The stop is still what the
-  user asked for, so the turn is stopped by the ordinary kill, and the answer
-  says why the prompt stayed.
+- WHY: the shim refuses some cuts on a prompt with nothing after it (the
+  vendor not holding the prompt's record yet, or a prompt the feed never drew
+  after it). The stop is still what the user asked for, so the turn is
+  stopped by the ordinary kill, and the answer says why the prompt stayed. A
+  conversation's first prompt is no such cut: it rolls back to an empty
+  conversation (owner ruling, 2026-12-04; the `first_prompt` arm is retired).
 - `RollBackError` and its arm messages moved from `endpoint_roll_back.proto`
   to the shared `rollback.proto`, because two endpoints now carry it. The move
   is a move only. The Go package and the message names are unchanged.
@@ -86,6 +87,3 @@ was offered the immediate rollback (`interrupt-rollback-picker.md`).
 - Output from the stopped turn that lands after the press, while the rollback
   runs, is dropped unseen. The press decided on the feed as it stood, and the
   user asked to throw away the turn that output belongs to.
-- A first prompt cannot be rolled back by the shim (`first_prompt`), so the
-  first press on a fresh workspace's first prompt still stops and draws the
-  marker, with the reason stated.

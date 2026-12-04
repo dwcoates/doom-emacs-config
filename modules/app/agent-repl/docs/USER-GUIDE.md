@@ -703,7 +703,8 @@ Every card in the feed has a question-mark icon: responses, tool cards, merge bu
   - A prompt counts as answered once a response bubble or a purple-titled card has landed after the prompt.
   - Once something has answered it, `C-c C-k` only stops the turn, as before.
   - With background agents running, `C-c C-k` only stops the turn, after asking about the agents.
-  - Some prompts cannot be rolled back, such as the first prompt of a conversation. The turn is stopped anyway, the prompt stays, and the echo area says why.
+  - A prompt the vendor cannot cut away, such as one with a later prompt the feed never showed, is not rolled back. The turn is stopped anyway, the prompt stays, and the echo area says why.
+  - The first prompt of a conversation rolls back like any other, including a new workspace's first prompt: the conversation becomes empty.
 - **`C-c C-k` on a held prompt that nothing has answered yet takes it back, and the turn keeps running.**
   - It takes the newest prompt you sent that is waiting in the held section behind the running turn.
   - The prompt leaves the held section and its words land in the input window, as after any rollback.
@@ -724,10 +725,10 @@ Every card in the feed has a question-mark icon: responses, tool cards, merge bu
   - A running turn is interrupted and queued prompts sent after that prompt are dropped.
 - **After a rollback:**
   - the dropped prompts and everything after them are gone from the feed, for good;
+  - rolling back a conversation's first prompt leaves it empty: the agent starts a fresh session in the same workspace, as `/clear` would;
   - the input window's previous contents are saved to its history;
   - the input window holds the rolled-back prompt's text and images, in their places, ready to edit and send again.
 - **Refusals:**
-  - The first prompt of a conversation cannot be rolled back. `/clear` starts over.
   - If anything changed between planning the rollback and performing it (a prompt was sent or queued, a turn started or ended), the rollback is refused and nothing happens. Press the key again.
   - If the vendor refuses to cut the conversation, nothing is rolled back and its reason is shown.
 

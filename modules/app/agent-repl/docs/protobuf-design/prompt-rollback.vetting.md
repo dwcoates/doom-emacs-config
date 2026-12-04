@@ -27,7 +27,8 @@ configuration.
    - Status: OPEN.
 4. **The first prompt of a conversation has a null `parentUuid`, and a
    prompt after a compaction has the compaction's boundary entry as parent.**
-   - Affected: `first_prompt` refusal scope.
+   - Affected: which cut empties the conversation (the retired `first_prompt`
+     refusal's scope, 2026-12-04).
    - Verify: read a fresh and a compacted vendor JSONL.
    - Status: OPEN.
 5. **The vendor's `resumeDropsTurn` guard accepts exactly what the shim's
