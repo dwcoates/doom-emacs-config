@@ -20,9 +20,14 @@
 // Nothing here holds the queue or a deploy: a production check never blocks
 // anything.
 //
-// THE CHECKS CAN BE PAUSED (endpoint_update_production_pause.proto): while
-// they are, the mediator is told no span and every action here is refused
-// (`paused`).
+// AN ON-DEMAND RUN (endpoint_run_production_check.proto) owes no decision: the
+// mediator proposes its dispatches to the user, and dispatches what the user
+// approves with DISPATCH_APPROVED, apart from any span.
+//
+// THE AUTOMATIC CHECKS CAN BE PAUSED (endpoint_update_production_pause.proto):
+// while they are, the mediator is told no span, and `decide` and `fold` are
+// refused (`paused`). `dispatch_approved` is not: a run the user asked for,
+// and what the user approved from it, stand apart from the pause.
 
 syntax = "proto3";
 
@@ -45,6 +50,9 @@ message UpdateProductionMediationRequest {
     ProductionMediationDecision decide = 2;
     // Fold one of the mediator's open children into another.
     ProductionMediationFold fold = 3;
+    // Dispatch the children the user approved from an on-demand run's
+    // proposal, apart from any span. Never refused for a pause.
+    ProductionMediationApprovedDispatch dispatch_approved = 4;
   }
 }
 
@@ -120,6 +128,20 @@ message ProductionFinding {
   repeated string evidence = 3;
 }
 
+// ---- Dispatch approved: children the user approved from a run ----
+
+// Children the user approved from an on-demand run's proposal. They are made
+// and recorded exactly as a span's dispatched children are (sites owned until
+// each lands or closes, siblings named in each commission), but end no span:
+// the check the automatic checks owe, if any, stays owed.
+message ProductionMediationApprovedDispatch {
+  // REQUIRED, never blank. What the user approved, in a sentence or two; the
+  // dispatch is logged with it.
+  string summary = 1;
+  // REQUIRED. The children, all created by this one call.
+  ProductionMediationDispatch dispatch = 2;
+}
+
 // ---- Fold: one child's work moves into another ----
 
 // Fold one open child into another. The surviving child takes over every
@@ -149,7 +171,8 @@ message UpdateProductionMediationSuccess {
   oneof outcome {
     // The check ended with nothing to do.
     ProductionMediationDecidedNothing decided_nothing = 1;
-    // The check ended with these children created and started.
+    // These children were created and started: the check ended with them,
+    // or, for `dispatch_approved`, they were made apart from any check.
     ProductionMediationDispatched dispatched = 2;
     // The fold was done.
     ProductionMediationFolded folded = 3;
@@ -190,9 +213,10 @@ message UpdateProductionMediationError {
     // A child's create was refused. Every child created before it in this
     // dispatch was undone, so nothing was created.
     UpdateProductionMediationChildRefused child_refused = 8;
-    // The repository's production checks are paused
+    // The repository's automatic production checks are paused
     // (UpdateProductionPause): the mediator decides and folds nothing until
-    // they are resumed, and nothing it asked for was done.
+    // they are resumed, and nothing it asked for was done. Never answered to
+    // `dispatch_approved`.
     UpdateProductionMediationPaused paused = 9;
   }
 }

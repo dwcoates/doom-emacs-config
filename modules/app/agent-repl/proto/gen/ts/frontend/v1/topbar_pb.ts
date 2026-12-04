@@ -72,7 +72,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file frontend/v1/topbar.proto.
  */
 export const file_frontend_v1_topbar: GenFile = /*@__PURE__*/
-  fileDesc("Chhmcm9udGVuZC92MS90b3BiYXIucHJvdG8SC2Zyb250ZW5kLnYxIroHCgpUb3BiYXJWaWV3EiwKBXRpdGxlGAEgASgLMhguZnJvbnRlbmQudjEuVG9wYmFyVGl0bGVIAIgBARI0CgxzZXNzaW9uX2xpbmUYAiABKAsyHi5mcm9udGVuZC52MS5Ub3BiYXJTZXNzaW9uTGluZRI9Cg5tb2RlbF9zZWxlY3RvchgDIAEoCzIgLmZyb250ZW5kLnYxLlRvcGJhck1vZGVsU2VsZWN0b3JIAYgBARI1Cgxjb25uZWN0aXZpdHkYBCABKAsyHy5mcm9udGVuZC52MS5Ub3BiYXJDb25uZWN0aXZpdHkSLwoHY29udGV4dBgHIAEoCzIeLmZyb250ZW5kLnYxLlRvcGJhckNvbnRleHRDaGlwEisKB2FjY291bnQYCCABKAsyGi5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50EkwKFnBlcm1pc3Npb25fbW9kZV9waWNrZXIYCSABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJQZXJtaXNzaW9uTW9kZVBpY2tlckgCiAEBEjoKD3BlcnNpc3RlbnRfd2lmaRgNIAEoCzIhLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpEj8KD2VmZm9ydF9zZWxlY3RvchgOIAEoCzIhLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydFNlbGVjdG9ySAOIAQESOAoOd29ya3NwYWNlX25hbWUYDyABKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJXb3Jrc3BhY2VOYW1lEjkKDHF1ZXVlX2J5cGFzcxgRIAEoCzIeLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzSASIAQESOAoOcmVtb3RlX2NvbnRyb2wYECABKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sEkMKEXByb2R1Y3Rpb25fY2hlY2tzGBIgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0gFiAEBQggKBl90aXRsZUIRCg9fbW9kZWxfc2VsZWN0b3JCGQoXX3Blcm1pc3Npb25fbW9kZV9waWNrZXJCEgoQX2VmZm9ydF9zZWxlY3RvckIPCg1fcXVldWVfYnlwYXNzQhQKEl9wcm9kdWN0aW9uX2NoZWNrc0oECAUQBkoECAYQB0oECAoQC0oECAsQDEoECAwQDUoECBMQFFIId2FybmluZ3NSCWZhc3RfbW9kZVIJdHJlZV93cmFwIvwBChFUb3BiYXJRdWV1ZUJ5cGFzcxIuCgJvbhgBIAEoCzIgLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzT25IABIwCgNvZmYYAiABKAsyIS5mcm9udGVuZC52MS5Ub3BiYXJRdWV1ZUJ5cGFzc09mZkgAEkUKDmhlbGRfZWxzZXdoZXJlGAMgASgLMisuZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NIZWxkRWxzZXdoZXJlSAASNgoHdG9vbHRpcBgEIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzVG9vbHRpcEIGCgRtb2RlIhUKE1RvcGJhclF1ZXVlQnlwYXNzT24iVAoUVG9wYmFyUXVldWVCeXBhc3NPZmYSPAoHb3B0aW9ucxgBIAMoCzIrLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dE9wdGlvbiJuCh5Ub3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRPcHRpb24SNgoHY29udGV4dBgBIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dBIUCgxkaXNwbGF5X25hbWUYAiABKAki4gIKGFRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dBJCCglmdWxsX21haW4YASABKAsyLS5mcm9udGVuZC52MS5Ub3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRGdWxsTWFpbkgAEkwKDmNvbXBhY3RlZF9tYWluGAIgASgLMjIuZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0Q29tcGFjdGVkTWFpbkgAEkEKCGV4aXN0aW5nGAMgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RXhpc3RpbmdIABJmChxleGlzdGluZ19wbHVzX2NvbXBhY3RlZF9tYWluGAQgASgLMj4uZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RXhpc3RpbmdQbHVzQ29tcGFjdGVkTWFpbkgAQgkKB2NvbnRleHQiIgogVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RnVsbE1haW4iJwolVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0Q29tcGFjdGVkTWFpbiIiCiBUb3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRFeGlzdGluZyIzCjFUb3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRFeGlzdGluZ1BsdXNDb21wYWN0ZWRNYWluIjgKHlRvcGJhclF1ZXVlQnlwYXNzSGVsZEVsc2V3aGVyZRIWCg53b3Jrc3BhY2VfbmFtZRgBIAEoCSIoChhUb3BiYXJRdWV1ZUJ5cGFzc1Rvb2x0aXASDAoEdGV4dBgBIAEoCSLFAQoTVG9wYmFyUmVtb3RlQ29udHJvbBI0CgJvbhgBIAEoCzImLmZyb250ZW5kLnYxLlRvcGJhclJlbW90ZUNvbnRyb2xNb2RlT25IABI2CgNvZmYYAiABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sTW9kZU9mZkgAEjgKB3Rvb2x0aXAYAyABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sVG9vbHRpcEIGCgRtb2RlIhsKGVRvcGJhclJlbW90ZUNvbnRyb2xNb2RlT24iHAoaVG9wYmFyUmVtb3RlQ29udHJvbE1vZGVPZmYiKgoaVG9wYmFyUmVtb3RlQ29udHJvbFRvb2x0aXASDAoEdGV4dBgBIAEoCSLXBAoUVG9wYmFyUGVyc2lzdGVudFdpZmkSOQoGam9pbmVkGAEgASgLMicuZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlKb2luZWRIABJACgpub3Rfam9pbmVkGAIgASgLMiouZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlOb3RKb2luZWRIABI1CgJvbhgDIAEoCzInLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9uSAESNwoDb2ZmGAQgASgLMiguZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlNb2RlT2ZmSAESOQoHdG9vbHRpcBgFIAEoCzIoLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpVG9vbHRpcBI8CghsaWRfb3BlbhgGIAEoCzIoLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTGlkT3BlbkgCEkAKCmxpZF9jbG9zZWQYByABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJQZXJzaXN0ZW50V2lmaUxpZENsb3NlZEgCEjgKBm5vX2xpZBgIIAEoCzImLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTm9MaWRIAhJGCg1saWRfdW53YXRjaGVkGAkgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlMaWRVbndhdGNoZWRIAkIGCgR3aWZpQgYKBG1vZGVCBQoDbGlkIhwKGlRvcGJhclBlcnNpc3RlbnRXaWZpSm9pbmVkIh8KHVRvcGJhclBlcnNpc3RlbnRXaWZpTm90Sm9pbmVkIhwKGlRvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9uIh0KG1RvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9mZiIdChtUb3BiYXJQZXJzaXN0ZW50V2lmaUxpZE9wZW4iHwodVG9wYmFyUGVyc2lzdGVudFdpZmlMaWRDbG9zZWQiGwoZVG9wYmFyUGVyc2lzdGVudFdpZmlOb0xpZCIiCiBUb3BiYXJQZXJzaXN0ZW50V2lmaUxpZFVud2F0Y2hlZCIrChtUb3BiYXJQZXJzaXN0ZW50V2lmaVRvb2x0aXASDAoEdGV4dBgBIAEoCSKOAgoWVG9wYmFyUHJvZHVjdGlvbkNoZWNrcxI9CgdydW5uaW5nGAEgASgLMiouZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc1J1bm5pbmdIABI7CgZwYXVzZWQYAiABKAsyKS5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzUGF1c2VkSAASLwoKcmVwb3NpdG9yeRgDIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmEjsKB3Rvb2x0aXAYBCABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzVG9vbHRpcEIKCghzdGFuZGluZyIfCh1Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzUnVubmluZyIeChxUb3BiYXJQcm9kdWN0aW9uQ2hlY2tzUGF1c2VkIi0KHVRvcGJhclByb2R1Y3Rpb25DaGVja3NUb29sdGlwEgwKBHRleHQYASABKAkikAEKGlRvcGJhclBlcm1pc3Npb25Nb2RlUGlja2VyEjgKB2N1cnJlbnQYASABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJQZXJtaXNzaW9uTW9kZU9wdGlvbhI4CgdvcHRpb25zGAIgAygLMicuZnJvbnRlbmQudjEuVG9wYmFyUGVybWlzc2lvbk1vZGVPcHRpb24iQAoaVG9wYmFyUGVybWlzc2lvbk1vZGVPcHRpb24SDAoEbW9kZRgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkihgEKEVRvcGJhckNvbnRleHRDaGlwEgwKBHRleHQYASABKAkSMgoJYnJlYWtkb3duGAIgASgLMh8uZnJvbnRlbmQudjEuVG9rZW5CcmVha2Rvd25WaWV3EhMKC3dpbmRvd19maWxsGAMgASgBEhoKEnNlc3Npb25fdG90YWxfdGV4dBgEIAEoCSKaAgoNVG9wYmFyQWNjb3VudBI3Cglsb2dnZWRfaW4YASABKAsyIi5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50TG9nZ2VkSW5IABI5Cgpsb2dnZWRfb3V0GAIgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyQWNjb3VudExvZ2dlZE91dEgAEjEKB29wdGlvbnMYAyADKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50T3B0aW9uEkUKD3NpZ25faW5fcmVxdWVzdBgEIAEoCzInLmZyb250ZW5kLnYxLlRvcGJhckFjY291bnRTaWduSW5SZXF1ZXN0SAGIAQFCBwoFc3RhdGVCEgoQX3NpZ25faW5fcmVxdWVzdCIwChpUb3BiYXJBY2NvdW50U2lnbkluUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIiYKFVRvcGJhckFjY291bnRMb2dnZWRJbhINCgVlbWFpbBgBIAEoCSIYChZUb3BiYXJBY2NvdW50TG9nZ2VkT3V0IrcBChNUb3BiYXJBY2NvdW50T3B0aW9uEhIKCmNvbmZpZ19kaXIYASABKAkSNwoJbG9nZ2VkX2luGAIgASgLMiIuZnJvbnRlbmQudjEuVG9wYmFyQWNjb3VudExvZ2dlZEluSAASOQoKbG9nZ2VkX291dBgDIAEoCzIjLmZyb250ZW5kLnYxLlRvcGJhckFjY291bnRMb2dnZWRPdXRIABIPCgdjdXJyZW50GAQgASgIQgcKBXN0YXRlIs4BCgtUb3BiYXJUaXRsZRIMCgR0ZXh0GAEgASgJEj0KC2Rlc2NyaXB0aW9uGAQgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyVGl0bGVEZXNjcmlwdGlvbkgAiAEBEjoKCmNoaWxkX21lbnUYBSABKAsyIS5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUgBiAEBQg4KDF9kZXNjcmlwdGlvbkINCgtfY2hpbGRfbWVudUoECAIQA0oECAMQBFIEbGlua1IFbGlua3MiTAoUVG9wYmFyVGl0bGVDaGlsZE1lbnUSNAoFaXRlbXMYASADKAsyJS5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW0ilQIKGFRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbRI+CgV0aXRsZRgBIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbVRpdGxlSACIAQESNwoEbmFtZRgCIAEoCzIpLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbU5hbWUSOQoFYmFkZ2UYAyABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZRI7CgZzZWxlY3QYBCABKAsyKy5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1TZWxlY3RCCAoGX3RpdGxlIi0KHVRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbVRpdGxlEgwKBHRleHQYASABKAkiLAocVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtTmFtZRIMCgR0ZXh0GAEgASgJIrMBCh1Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZRJCCgZtZXJnZWQYASABKAsyMC5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZU1lcmdlZEgAEkIKBmNsb3NlZBgCIAEoCzIwLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbUJhZGdlQ2xvc2VkSABCCgoIc3RhbmRpbmciJQojVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtQmFkZ2VNZXJnZWQiJQojVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtQmFkZ2VDbG9zZWQiTAoeVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtU2VsZWN0EioKBnRhcmdldBgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiJgoWVG9wYmFyVGl0bGVEZXNjcmlwdGlvbhIMCgR0ZXh0GAEgASgJImMKGFRvcGJhcldvcmtzcGFjZU5hbWVMaW5rcxI4CgRtZW51GAIgASgLMiguZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SABCBwoFb3BlbnNKBAgBEAIiWgobVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51EjsKBWl0ZW1zGAEgAygLMiwuZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SXRlbSLhAQofVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SXRlbRINCgVsYWJlbBgBIAEoCRILCgN1cmwYAiABKAkSDQoFb3duZWQYAyABKAgSNgoEaWNvbhgEIAEoDjIoLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rSWNvbhI9CgViYWRnZRgFIAEoCzIpLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VIAIgBARISCgpzdWJzY3JpYmVkGAYgASgIQggKBl9iYWRnZSKtAgocVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZRI9CgRvcGVuGAEgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZU9wZW5IABI/CgVkcmFmdBgCIAEoCzIuLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VEcmFmdEgAEkEKBm1lcmdlZBgDIAEoCzIvLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VNZXJnZWRIABJBCgZjbG9zZWQYBCABKAsyLy5mcm9udGVuZC52MS5Ub3BiYXJXb3Jrc3BhY2VOYW1lTGlua0JhZGdlQ2xvc2VkSABCBwoFc3RhdGUiIgogVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZU9wZW4iIwohVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZURyYWZ0IiQKIlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VNZXJnZWQiJAoiVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZUNsb3NlZCKqAQoTVG9wYmFyV29ya3NwYWNlTmFtZRIMCgR0ZXh0GAEgASgJEjUKBnByZWZpeBgCIAEoCzIgLmZyb250ZW5kLnYxLldvcmtzcGFjZU5hbWVQcmVmaXhIAIgBARI5CgVsaW5rcxgDIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rc0gBiAEBQgkKB19wcmVmaXhCCAoGX2xpbmtzIiEKEVRvcGJhclNlc3Npb25MaW5lEgwKBHRleHQYASABKAkiugEKE1RvcGJhck1vZGVsU2VsZWN0b3ISMwoIc2VsZWN0ZWQYASABKAsyHC5jb252ZXJzYXRpb24udjEuTW9kZWxPcHRpb25IAIgBARItCgdvcHRpb25zGAIgAygLMhwuY29udmVyc2F0aW9uLnYxLk1vZGVsT3B0aW9uEjIKDWRlZmF1bHRfbW9kZWwYAyABKAsyGy5jb252ZXJzYXRpb24udjEuQWdlbnRNb2RlbEILCglfc2VsZWN0ZWQipwEKFFRvcGJhckVmZm9ydFNlbGVjdG9yEj8KCXN1cHBvcnRlZBgBIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydFNlbGVjdG9yU3VwcG9ydGVkSAASQwoLdW5zdXBwb3J0ZWQYAiABKAsyLC5mcm9udGVuZC52MS5Ub3BiYXJFZmZvcnRTZWxlY3RvclVuc3VwcG9ydGVkSABCCQoHc3VwcG9ydCKDAQodVG9wYmFyRWZmb3J0U2VsZWN0b3JTdXBwb3J0ZWQSMAoHY3VycmVudBgBIAEoCzIfLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydE9wdGlvbhIwCgdvcHRpb25zGAIgAygLMh8uZnJvbnRlbmQudjEuVG9wYmFyRWZmb3J0T3B0aW9uIiEKH1RvcGJhckVmZm9ydFNlbGVjdG9yVW5zdXBwb3J0ZWQiXAoSVG9wYmFyRWZmb3J0T3B0aW9uEjAKBWxldmVsGAEgASgOMiEuY29udmVyc2F0aW9uLnYxLkFnZW50RWZmb3J0TGV2ZWwSFAoMZGlzcGxheV9uYW1lGAIgASgJIocBChJUb3BiYXJDb25uZWN0aXZpdHkSDAoEdG9uZRgBIAEoCRINCgVnbHlwaBgCIAEoCRINCgV0aXRsZRgDIAEoCRI5CgdzZXNzaW9uGAQgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyQWdlbnRSZXBsU2Vzc2lvbkgAiAEBQgoKCF9zZXNzaW9uItsBChZUb3BiYXJBZ2VudFJlcGxTZXNzaW9uEhUKDXN0YXJ0ZWRfYXRfbXMYASABKAMSNQoFbG9naW4YAiABKAsyJC5mcm9udGVuZC52MS5Ub3BiYXJTZXNzaW9uQmVnYW5Mb2dpbkgAEkIKDGVkaXRvcl9zdGFydBgDIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhclNlc3Npb25CZWdhbkVkaXRvclN0YXJ0SABCBwoFYmVnYW5KBAgEEAVKBAgFEAZSDmJ5dGVzX3JlY2VpdmVkUgpieXRlc19zZW50IhkKF1RvcGJhclNlc3Npb25CZWdhbkxvZ2luIh8KHVRvcGJhclNlc3Npb25CZWdhbkVkaXRvclN0YXJ0IkoKElRva2VuQnJlYWtkb3duVmlldxI0CghzZWN0aW9ucxgBIAMoCzIiLmZyb250ZW5kLnYxLlRva2VuQnJlYWtkb3duU2VjdGlvbiJ6ChVUb2tlbkJyZWFrZG93blNlY3Rpb24SMwoHaGVhZGluZxgBIAEoCzIiLmZyb250ZW5kLnYxLlRva2VuQnJlYWtkb3duSGVhZGluZxIsCgRyb3dzGAIgAygLMh4uZnJvbnRlbmQudjEuVG9rZW5CcmVha2Rvd25Sb3ciJQoVVG9rZW5CcmVha2Rvd25IZWFkaW5nEgwKBHRleHQYASABKAkihQEKEVRva2VuQnJlYWtkb3duUm93Eg0KBWxhYmVsGAEgASgJEg4KBnRva2VucxgCIAEoAxIbCg5zaGFyZV9wZXJtaWxsZRgDIAEoBUgAiAEBEhIKCmVtcGhhc2l6ZWQYBCABKAgSDQoFZGVwdGgYBSABKAVCEQoPX3NoYXJlX3Blcm1pbGxlKvoBChtUb3BiYXJXb3Jrc3BhY2VOYW1lTGlua0ljb24SLworVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9VTlNQRUNJRklFRBAAEioKJlRPUEJBUl9XT1JLU1BBQ0VfTkFNRV9MSU5LX0lDT05fR0lUSFVCEAESKQolVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9TTEFDSxACEicKI1RPUEJBUl9XT1JLU1BBQ0VfTkFNRV9MSU5LX0lDT05fR05TEAMSKgomVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9OT1RJT04QBEIoWiZhZ2VudHJlcGwvcHJvdG8vZnJvbnRlbmQvdjE7ZnJvbnRlbmR2MWIGcHJvdG8z", [file_conversation_v1_api, file_frontend_v1_workspace_name_prefix, file_workspace_v1_workspace]);
+  fileDesc("Chhmcm9udGVuZC92MS90b3BiYXIucHJvdG8SC2Zyb250ZW5kLnYxIroHCgpUb3BiYXJWaWV3EiwKBXRpdGxlGAEgASgLMhguZnJvbnRlbmQudjEuVG9wYmFyVGl0bGVIAIgBARI0CgxzZXNzaW9uX2xpbmUYAiABKAsyHi5mcm9udGVuZC52MS5Ub3BiYXJTZXNzaW9uTGluZRI9Cg5tb2RlbF9zZWxlY3RvchgDIAEoCzIgLmZyb250ZW5kLnYxLlRvcGJhck1vZGVsU2VsZWN0b3JIAYgBARI1Cgxjb25uZWN0aXZpdHkYBCABKAsyHy5mcm9udGVuZC52MS5Ub3BiYXJDb25uZWN0aXZpdHkSLwoHY29udGV4dBgHIAEoCzIeLmZyb250ZW5kLnYxLlRvcGJhckNvbnRleHRDaGlwEisKB2FjY291bnQYCCABKAsyGi5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50EkwKFnBlcm1pc3Npb25fbW9kZV9waWNrZXIYCSABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJQZXJtaXNzaW9uTW9kZVBpY2tlckgCiAEBEjoKD3BlcnNpc3RlbnRfd2lmaRgNIAEoCzIhLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpEj8KD2VmZm9ydF9zZWxlY3RvchgOIAEoCzIhLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydFNlbGVjdG9ySAOIAQESOAoOd29ya3NwYWNlX25hbWUYDyABKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJXb3Jrc3BhY2VOYW1lEjkKDHF1ZXVlX2J5cGFzcxgRIAEoCzIeLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzSASIAQESOAoOcmVtb3RlX2NvbnRyb2wYECABKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sEkMKEXByb2R1Y3Rpb25fY2hlY2tzGBIgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0gFiAEBQggKBl90aXRsZUIRCg9fbW9kZWxfc2VsZWN0b3JCGQoXX3Blcm1pc3Npb25fbW9kZV9waWNrZXJCEgoQX2VmZm9ydF9zZWxlY3RvckIPCg1fcXVldWVfYnlwYXNzQhQKEl9wcm9kdWN0aW9uX2NoZWNrc0oECAUQBkoECAYQB0oECAoQC0oECAsQDEoECAwQDUoECBMQFFIId2FybmluZ3NSCWZhc3RfbW9kZVIJdHJlZV93cmFwIvwBChFUb3BiYXJRdWV1ZUJ5cGFzcxIuCgJvbhgBIAEoCzIgLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzT25IABIwCgNvZmYYAiABKAsyIS5mcm9udGVuZC52MS5Ub3BiYXJRdWV1ZUJ5cGFzc09mZkgAEkUKDmhlbGRfZWxzZXdoZXJlGAMgASgLMisuZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NIZWxkRWxzZXdoZXJlSAASNgoHdG9vbHRpcBgEIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzVG9vbHRpcEIGCgRtb2RlIhUKE1RvcGJhclF1ZXVlQnlwYXNzT24iVAoUVG9wYmFyUXVldWVCeXBhc3NPZmYSPAoHb3B0aW9ucxgBIAMoCzIrLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dE9wdGlvbiJuCh5Ub3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRPcHRpb24SNgoHY29udGV4dBgBIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dBIUCgxkaXNwbGF5X25hbWUYAiABKAki4gIKGFRvcGJhclF1ZXVlQnlwYXNzQ29udGV4dBJCCglmdWxsX21haW4YASABKAsyLS5mcm9udGVuZC52MS5Ub3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRGdWxsTWFpbkgAEkwKDmNvbXBhY3RlZF9tYWluGAIgASgLMjIuZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0Q29tcGFjdGVkTWFpbkgAEkEKCGV4aXN0aW5nGAMgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RXhpc3RpbmdIABJmChxleGlzdGluZ19wbHVzX2NvbXBhY3RlZF9tYWluGAQgASgLMj4uZnJvbnRlbmQudjEuVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RXhpc3RpbmdQbHVzQ29tcGFjdGVkTWFpbkgAQgkKB2NvbnRleHQiIgogVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0RnVsbE1haW4iJwolVG9wYmFyUXVldWVCeXBhc3NDb250ZXh0Q29tcGFjdGVkTWFpbiIiCiBUb3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRFeGlzdGluZyIzCjFUb3BiYXJRdWV1ZUJ5cGFzc0NvbnRleHRFeGlzdGluZ1BsdXNDb21wYWN0ZWRNYWluIjgKHlRvcGJhclF1ZXVlQnlwYXNzSGVsZEVsc2V3aGVyZRIWCg53b3Jrc3BhY2VfbmFtZRgBIAEoCSIoChhUb3BiYXJRdWV1ZUJ5cGFzc1Rvb2x0aXASDAoEdGV4dBgBIAEoCSLFAQoTVG9wYmFyUmVtb3RlQ29udHJvbBI0CgJvbhgBIAEoCzImLmZyb250ZW5kLnYxLlRvcGJhclJlbW90ZUNvbnRyb2xNb2RlT25IABI2CgNvZmYYAiABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sTW9kZU9mZkgAEjgKB3Rvb2x0aXAYAyABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJSZW1vdGVDb250cm9sVG9vbHRpcEIGCgRtb2RlIhsKGVRvcGJhclJlbW90ZUNvbnRyb2xNb2RlT24iHAoaVG9wYmFyUmVtb3RlQ29udHJvbE1vZGVPZmYiKgoaVG9wYmFyUmVtb3RlQ29udHJvbFRvb2x0aXASDAoEdGV4dBgBIAEoCSLXBAoUVG9wYmFyUGVyc2lzdGVudFdpZmkSOQoGam9pbmVkGAEgASgLMicuZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlKb2luZWRIABJACgpub3Rfam9pbmVkGAIgASgLMiouZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlOb3RKb2luZWRIABI1CgJvbhgDIAEoCzInLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9uSAESNwoDb2ZmGAQgASgLMiguZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlNb2RlT2ZmSAESOQoHdG9vbHRpcBgFIAEoCzIoLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpVG9vbHRpcBI8CghsaWRfb3BlbhgGIAEoCzIoLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTGlkT3BlbkgCEkAKCmxpZF9jbG9zZWQYByABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJQZXJzaXN0ZW50V2lmaUxpZENsb3NlZEgCEjgKBm5vX2xpZBgIIAEoCzImLmZyb250ZW5kLnYxLlRvcGJhclBlcnNpc3RlbnRXaWZpTm9MaWRIAhJGCg1saWRfdW53YXRjaGVkGAkgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyUGVyc2lzdGVudFdpZmlMaWRVbndhdGNoZWRIAkIGCgR3aWZpQgYKBG1vZGVCBQoDbGlkIhwKGlRvcGJhclBlcnNpc3RlbnRXaWZpSm9pbmVkIh8KHVRvcGJhclBlcnNpc3RlbnRXaWZpTm90Sm9pbmVkIhwKGlRvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9uIh0KG1RvcGJhclBlcnNpc3RlbnRXaWZpTW9kZU9mZiIdChtUb3BiYXJQZXJzaXN0ZW50V2lmaUxpZE9wZW4iHwodVG9wYmFyUGVyc2lzdGVudFdpZmlMaWRDbG9zZWQiGwoZVG9wYmFyUGVyc2lzdGVudFdpZmlOb0xpZCIiCiBUb3BiYXJQZXJzaXN0ZW50V2lmaUxpZFVud2F0Y2hlZCIrChtUb3BiYXJQZXJzaXN0ZW50V2lmaVRvb2x0aXASDAoEdGV4dBgBIAEoCSLFAgoWVG9wYmFyUHJvZHVjdGlvbkNoZWNrcxI9CgdydW5uaW5nGAEgASgLMiouZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc1J1bm5pbmdIABI7CgZwYXVzZWQYAiABKAsyKS5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzUGF1c2VkSAASLwoKcmVwb3NpdG9yeRgDIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmEjsKB3Rvb2x0aXAYBCABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzVG9vbHRpcBI1CgRtZW51GAUgASgLMicuZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc01lbnVCCgoIc3RhbmRpbmciHwodVG9wYmFyUHJvZHVjdGlvbkNoZWNrc1J1bm5pbmciHgocVG9wYmFyUHJvZHVjdGlvbkNoZWNrc1BhdXNlZCItCh1Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzVG9vbHRpcBIMCgR0ZXh0GAEgASgJIogBChpUb3BiYXJQcm9kdWN0aW9uQ2hlY2tzTWVudRI1CgRhdXRvGAEgASgLMicuZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0F1dG8SMwoDcnVuGAIgASgLMiYuZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc1J1biKcAgoaVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0F1dG8SNwoCb24YASABKAsyKS5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzQXV0b09uSAASOQoDb2ZmGAIgASgLMiouZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0F1dG9PZmZIABI9CgVsYWJlbBgDIAEoCzIuLmZyb250ZW5kLnYxLlRvcGJhclByb2R1Y3Rpb25DaGVja3NPcHRpb25MYWJlbBI/CgZkZXRhaWwYBCABKAsyLy5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzT3B0aW9uRGV0YWlsQgoKCHN0YW5kaW5nIh4KHFRvcGJhclByb2R1Y3Rpb25DaGVja3NBdXRvT24iHwodVG9wYmFyUHJvZHVjdGlvbkNoZWNrc0F1dG9PZmYimwEKGVRvcGJhclByb2R1Y3Rpb25DaGVja3NSdW4SPQoFbGFiZWwYASABKAsyLi5mcm9udGVuZC52MS5Ub3BiYXJQcm9kdWN0aW9uQ2hlY2tzT3B0aW9uTGFiZWwSPwoGZGV0YWlsGAIgASgLMi8uZnJvbnRlbmQudjEuVG9wYmFyUHJvZHVjdGlvbkNoZWNrc09wdGlvbkRldGFpbCIxCiFUb3BiYXJQcm9kdWN0aW9uQ2hlY2tzT3B0aW9uTGFiZWwSDAoEdGV4dBgBIAEoCSIyCiJUb3BiYXJQcm9kdWN0aW9uQ2hlY2tzT3B0aW9uRGV0YWlsEgwKBHRleHQYASABKAkikAEKGlRvcGJhclBlcm1pc3Npb25Nb2RlUGlja2VyEjgKB2N1cnJlbnQYASABKAsyJy5mcm9udGVuZC52MS5Ub3BiYXJQZXJtaXNzaW9uTW9kZU9wdGlvbhI4CgdvcHRpb25zGAIgAygLMicuZnJvbnRlbmQudjEuVG9wYmFyUGVybWlzc2lvbk1vZGVPcHRpb24iQAoaVG9wYmFyUGVybWlzc2lvbk1vZGVPcHRpb24SDAoEbW9kZRgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkihgEKEVRvcGJhckNvbnRleHRDaGlwEgwKBHRleHQYASABKAkSMgoJYnJlYWtkb3duGAIgASgLMh8uZnJvbnRlbmQudjEuVG9rZW5CcmVha2Rvd25WaWV3EhMKC3dpbmRvd19maWxsGAMgASgBEhoKEnNlc3Npb25fdG90YWxfdGV4dBgEIAEoCSKaAgoNVG9wYmFyQWNjb3VudBI3Cglsb2dnZWRfaW4YASABKAsyIi5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50TG9nZ2VkSW5IABI5Cgpsb2dnZWRfb3V0GAIgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyQWNjb3VudExvZ2dlZE91dEgAEjEKB29wdGlvbnMYAyADKAsyIC5mcm9udGVuZC52MS5Ub3BiYXJBY2NvdW50T3B0aW9uEkUKD3NpZ25faW5fcmVxdWVzdBgEIAEoCzInLmZyb250ZW5kLnYxLlRvcGJhckFjY291bnRTaWduSW5SZXF1ZXN0SAGIAQFCBwoFc3RhdGVCEgoQX3NpZ25faW5fcmVxdWVzdCIwChpUb3BiYXJBY2NvdW50U2lnbkluUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIiYKFVRvcGJhckFjY291bnRMb2dnZWRJbhINCgVlbWFpbBgBIAEoCSIYChZUb3BiYXJBY2NvdW50TG9nZ2VkT3V0IrcBChNUb3BiYXJBY2NvdW50T3B0aW9uEhIKCmNvbmZpZ19kaXIYASABKAkSNwoJbG9nZ2VkX2luGAIgASgLMiIuZnJvbnRlbmQudjEuVG9wYmFyQWNjb3VudExvZ2dlZEluSAASOQoKbG9nZ2VkX291dBgDIAEoCzIjLmZyb250ZW5kLnYxLlRvcGJhckFjY291bnRMb2dnZWRPdXRIABIPCgdjdXJyZW50GAQgASgIQgcKBXN0YXRlIs4BCgtUb3BiYXJUaXRsZRIMCgR0ZXh0GAEgASgJEj0KC2Rlc2NyaXB0aW9uGAQgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyVGl0bGVEZXNjcmlwdGlvbkgAiAEBEjoKCmNoaWxkX21lbnUYBSABKAsyIS5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUgBiAEBQg4KDF9kZXNjcmlwdGlvbkINCgtfY2hpbGRfbWVudUoECAIQA0oECAMQBFIEbGlua1IFbGlua3MiTAoUVG9wYmFyVGl0bGVDaGlsZE1lbnUSNAoFaXRlbXMYASADKAsyJS5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW0ilQIKGFRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbRI+CgV0aXRsZRgBIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbVRpdGxlSACIAQESNwoEbmFtZRgCIAEoCzIpLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbU5hbWUSOQoFYmFkZ2UYAyABKAsyKi5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZRI7CgZzZWxlY3QYBCABKAsyKy5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1TZWxlY3RCCAoGX3RpdGxlIi0KHVRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbVRpdGxlEgwKBHRleHQYASABKAkiLAocVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtTmFtZRIMCgR0ZXh0GAEgASgJIrMBCh1Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZRJCCgZtZXJnZWQYASABKAsyMC5mcm9udGVuZC52MS5Ub3BiYXJUaXRsZUNoaWxkTWVudUl0ZW1CYWRnZU1lcmdlZEgAEkIKBmNsb3NlZBgCIAEoCzIwLmZyb250ZW5kLnYxLlRvcGJhclRpdGxlQ2hpbGRNZW51SXRlbUJhZGdlQ2xvc2VkSABCCgoIc3RhbmRpbmciJQojVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtQmFkZ2VNZXJnZWQiJQojVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtQmFkZ2VDbG9zZWQiTAoeVG9wYmFyVGl0bGVDaGlsZE1lbnVJdGVtU2VsZWN0EioKBnRhcmdldBgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiJgoWVG9wYmFyVGl0bGVEZXNjcmlwdGlvbhIMCgR0ZXh0GAEgASgJImMKGFRvcGJhcldvcmtzcGFjZU5hbWVMaW5rcxI4CgRtZW51GAIgASgLMiguZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SABCBwoFb3BlbnNKBAgBEAIiWgobVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51EjsKBWl0ZW1zGAEgAygLMiwuZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SXRlbSLhAQofVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtNZW51SXRlbRINCgVsYWJlbBgBIAEoCRILCgN1cmwYAiABKAkSDQoFb3duZWQYAyABKAgSNgoEaWNvbhgEIAEoDjIoLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rSWNvbhI9CgViYWRnZRgFIAEoCzIpLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VIAIgBARISCgpzdWJzY3JpYmVkGAYgASgIQggKBl9iYWRnZSKtAgocVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZRI9CgRvcGVuGAEgASgLMi0uZnJvbnRlbmQudjEuVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZU9wZW5IABI/CgVkcmFmdBgCIAEoCzIuLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VEcmFmdEgAEkEKBm1lcmdlZBgDIAEoCzIvLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VNZXJnZWRIABJBCgZjbG9zZWQYBCABKAsyLy5mcm9udGVuZC52MS5Ub3BiYXJXb3Jrc3BhY2VOYW1lTGlua0JhZGdlQ2xvc2VkSABCBwoFc3RhdGUiIgogVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZU9wZW4iIwohVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZURyYWZ0IiQKIlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rQmFkZ2VNZXJnZWQiJAoiVG9wYmFyV29ya3NwYWNlTmFtZUxpbmtCYWRnZUNsb3NlZCKqAQoTVG9wYmFyV29ya3NwYWNlTmFtZRIMCgR0ZXh0GAEgASgJEjUKBnByZWZpeBgCIAEoCzIgLmZyb250ZW5kLnYxLldvcmtzcGFjZU5hbWVQcmVmaXhIAIgBARI5CgVsaW5rcxgDIAEoCzIlLmZyb250ZW5kLnYxLlRvcGJhcldvcmtzcGFjZU5hbWVMaW5rc0gBiAEBQgkKB19wcmVmaXhCCAoGX2xpbmtzIiEKEVRvcGJhclNlc3Npb25MaW5lEgwKBHRleHQYASABKAkiugEKE1RvcGJhck1vZGVsU2VsZWN0b3ISMwoIc2VsZWN0ZWQYASABKAsyHC5jb252ZXJzYXRpb24udjEuTW9kZWxPcHRpb25IAIgBARItCgdvcHRpb25zGAIgAygLMhwuY29udmVyc2F0aW9uLnYxLk1vZGVsT3B0aW9uEjIKDWRlZmF1bHRfbW9kZWwYAyABKAsyGy5jb252ZXJzYXRpb24udjEuQWdlbnRNb2RlbEILCglfc2VsZWN0ZWQipwEKFFRvcGJhckVmZm9ydFNlbGVjdG9yEj8KCXN1cHBvcnRlZBgBIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydFNlbGVjdG9yU3VwcG9ydGVkSAASQwoLdW5zdXBwb3J0ZWQYAiABKAsyLC5mcm9udGVuZC52MS5Ub3BiYXJFZmZvcnRTZWxlY3RvclVuc3VwcG9ydGVkSABCCQoHc3VwcG9ydCKDAQodVG9wYmFyRWZmb3J0U2VsZWN0b3JTdXBwb3J0ZWQSMAoHY3VycmVudBgBIAEoCzIfLmZyb250ZW5kLnYxLlRvcGJhckVmZm9ydE9wdGlvbhIwCgdvcHRpb25zGAIgAygLMh8uZnJvbnRlbmQudjEuVG9wYmFyRWZmb3J0T3B0aW9uIiEKH1RvcGJhckVmZm9ydFNlbGVjdG9yVW5zdXBwb3J0ZWQiXAoSVG9wYmFyRWZmb3J0T3B0aW9uEjAKBWxldmVsGAEgASgOMiEuY29udmVyc2F0aW9uLnYxLkFnZW50RWZmb3J0TGV2ZWwSFAoMZGlzcGxheV9uYW1lGAIgASgJIocBChJUb3BiYXJDb25uZWN0aXZpdHkSDAoEdG9uZRgBIAEoCRINCgVnbHlwaBgCIAEoCRINCgV0aXRsZRgDIAEoCRI5CgdzZXNzaW9uGAQgASgLMiMuZnJvbnRlbmQudjEuVG9wYmFyQWdlbnRSZXBsU2Vzc2lvbkgAiAEBQgoKCF9zZXNzaW9uItsBChZUb3BiYXJBZ2VudFJlcGxTZXNzaW9uEhUKDXN0YXJ0ZWRfYXRfbXMYASABKAMSNQoFbG9naW4YAiABKAsyJC5mcm9udGVuZC52MS5Ub3BiYXJTZXNzaW9uQmVnYW5Mb2dpbkgAEkIKDGVkaXRvcl9zdGFydBgDIAEoCzIqLmZyb250ZW5kLnYxLlRvcGJhclNlc3Npb25CZWdhbkVkaXRvclN0YXJ0SABCBwoFYmVnYW5KBAgEEAVKBAgFEAZSDmJ5dGVzX3JlY2VpdmVkUgpieXRlc19zZW50IhkKF1RvcGJhclNlc3Npb25CZWdhbkxvZ2luIh8KHVRvcGJhclNlc3Npb25CZWdhbkVkaXRvclN0YXJ0IkoKElRva2VuQnJlYWtkb3duVmlldxI0CghzZWN0aW9ucxgBIAMoCzIiLmZyb250ZW5kLnYxLlRva2VuQnJlYWtkb3duU2VjdGlvbiJ6ChVUb2tlbkJyZWFrZG93blNlY3Rpb24SMwoHaGVhZGluZxgBIAEoCzIiLmZyb250ZW5kLnYxLlRva2VuQnJlYWtkb3duSGVhZGluZxIsCgRyb3dzGAIgAygLMh4uZnJvbnRlbmQudjEuVG9rZW5CcmVha2Rvd25Sb3ciJQoVVG9rZW5CcmVha2Rvd25IZWFkaW5nEgwKBHRleHQYASABKAkihQEKEVRva2VuQnJlYWtkb3duUm93Eg0KBWxhYmVsGAEgASgJEg4KBnRva2VucxgCIAEoAxIbCg5zaGFyZV9wZXJtaWxsZRgDIAEoBUgAiAEBEhIKCmVtcGhhc2l6ZWQYBCABKAgSDQoFZGVwdGgYBSABKAVCEQoPX3NoYXJlX3Blcm1pbGxlKvoBChtUb3BiYXJXb3Jrc3BhY2VOYW1lTGlua0ljb24SLworVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9VTlNQRUNJRklFRBAAEioKJlRPUEJBUl9XT1JLU1BBQ0VfTkFNRV9MSU5LX0lDT05fR0lUSFVCEAESKQolVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9TTEFDSxACEicKI1RPUEJBUl9XT1JLU1BBQ0VfTkFNRV9MSU5LX0lDT05fR05TEAMSKgomVE9QQkFSX1dPUktTUEFDRV9OQU1FX0xJTktfSUNPTl9OT1RJT04QBEIoWiZhZ2VudHJlcGwvcHJvdG8vZnJvbnRlbmQvdjE7ZnJvbnRlbmR2MWIGcHJvdG8z", [file_conversation_v1_api, file_frontend_v1_workspace_name_prefix, file_workspace_v1_workspace]);
 
 /**
  * One workspace's topbar, resolved completely by the daemon. The client
@@ -874,10 +874,28 @@ export const TopbarPersistentWifiTooltipSchema: GenMessage<TopbarPersistentWifiT
  * is always black, and the standing arm paints the disc it sits on.
  *   standing:  running → a green disc; paused → a white one.
  *
- * A STATUS AND A CONTROL: clicking the chip sends UpdateProductionPause for
- * `repository`, `pause` while running and `resume` while paused. The chip
- * draws nothing on success; it redraws from the push the change causes, and a
- * refusal is stated at the chip.
+ * A STATUS AND A CONTROL: clicking the chip opens its menu, drawn as the
+ * topbar's other menus are, with two rows (TopbarProductionChecksMenu):
+ *   auto → turns the automatic checks off or on: UpdateProductionPause for
+ *          `repository`, `pause` while running and `resume` while paused;
+ *   run  → starts an on-demand production check at once:
+ *          RunProductionCheck for `repository`.
+ * Neither row draws anything on success; the chip redraws from the push a
+ * change causes, and a refusal is stated at the chip.
+ *
+ *   +-TopbarProductionChecks-------------+
+ *   | (pulse glyph on its disc)          |
+ *   +------------------------------------+
+ *   +-TopbarProductionChecksMenu---------+
+ *   | +-TopbarProductionChecksAuto-----+ |
+ *   | | label                          | |
+ *   | | detail                         | |
+ *   | +--------------------------------+ |
+ *   | +-TopbarProductionChecksRun------+ |
+ *   | | label                          | |
+ *   | | detail                         | |
+ *   | +--------------------------------+ |
+ *   +------------------------------------+
  *
  * @generated from message frontend.v1.TopbarProductionChecks
  */
@@ -916,6 +934,13 @@ export type TopbarProductionChecks = Message<"frontend.v1.TopbarProductionChecks
    * @generated from field: frontend.v1.TopbarProductionChecksTooltip tooltip = 4;
    */
   tooltip?: TopbarProductionChecksTooltip | undefined;
+
+  /**
+   * The menu a click opens. ALWAYS SET on a chip the daemon sends.
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksMenu menu = 5;
+   */
+  menu?: TopbarProductionChecksMenu | undefined;
 };
 
 /**
@@ -962,8 +987,8 @@ export const TopbarProductionChecksPausedSchema: GenMessage<TopbarProductionChec
  */
 export type TopbarProductionChecksTooltip = Message<"frontend.v1.TopbarProductionChecksTooltip"> & {
   /**
-   * Drawn verbatim ("Production checks are running, reviewed by
-   * prod-mediator · click to pause them").
+   * Drawn verbatim ("Production checks run automatically, reviewed by
+   * prod-mediator · click to choose auto or run").
    *
    * @generated from field: string text = 1;
    */
@@ -976,6 +1001,193 @@ export type TopbarProductionChecksTooltip = Message<"frontend.v1.TopbarProductio
  */
 export const TopbarProductionChecksTooltipSchema: GenMessage<TopbarProductionChecksTooltip> = /*@__PURE__*/
   messageDesc(file_frontend_v1_topbar, 29);
+
+/**
+ * The chip's menu: the automatic checks' row above the on-demand run's row,
+ * always both, in that order.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksMenu
+ */
+export type TopbarProductionChecksMenu = Message<"frontend.v1.TopbarProductionChecksMenu"> & {
+  /**
+   * The row that turns the automatic checks off or on.
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksAuto auto = 1;
+   */
+  auto?: TopbarProductionChecksAuto | undefined;
+
+  /**
+   * The row that starts an on-demand check now.
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksRun run = 2;
+   */
+  run?: TopbarProductionChecksRun | undefined;
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksMenu.
+ * Use `create(TopbarProductionChecksMenuSchema)` to create a new message.
+ */
+export const TopbarProductionChecksMenuSchema: GenMessage<TopbarProductionChecksMenu> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 30);
+
+/**
+ * THE AUTO ROW: whether each landing's span is told to the production
+ * mediator as it closes. A click turns that over through
+ * UpdateProductionPause, the same standing the chip's disc paints, restated
+ * on the row so the row is drawn from its own message alone.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksAuto
+ */
+export type TopbarProductionChecksAuto = Message<"frontend.v1.TopbarProductionChecksAuto"> & {
+  /**
+   * Whether the automatic checks are on, which marks the row selected.
+   *
+   * @generated from oneof frontend.v1.TopbarProductionChecksAuto.standing
+   */
+  standing: {
+    /**
+     * On: the row is drawn selected, and a click pauses the checks.
+     *
+     * @generated from field: frontend.v1.TopbarProductionChecksAutoOn on = 1;
+     */
+    value: TopbarProductionChecksAutoOn;
+    case: "on";
+  } | {
+    /**
+     * Off: the row is drawn unselected, and a click resumes the checks.
+     *
+     * @generated from field: frontend.v1.TopbarProductionChecksAutoOff off = 2;
+     */
+    value: TopbarProductionChecksAutoOff;
+    case: "off";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * The row's name, drawn verbatim ("auto").
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksOptionLabel label = 3;
+   */
+  label?: TopbarProductionChecksOptionLabel | undefined;
+
+  /**
+   * The row's second line, drawn verbatim: what the automatic checks do and
+   * what a click does now.
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksOptionDetail detail = 4;
+   */
+  detail?: TopbarProductionChecksOptionDetail | undefined;
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksAuto.
+ * Use `create(TopbarProductionChecksAutoSchema)` to create a new message.
+ */
+export const TopbarProductionChecksAutoSchema: GenMessage<TopbarProductionChecksAuto> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 31);
+
+/**
+ * The automatic checks run. No fields.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksAutoOn
+ */
+export type TopbarProductionChecksAutoOn = Message<"frontend.v1.TopbarProductionChecksAutoOn"> & {
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksAutoOn.
+ * Use `create(TopbarProductionChecksAutoOnSchema)` to create a new message.
+ */
+export const TopbarProductionChecksAutoOnSchema: GenMessage<TopbarProductionChecksAutoOn> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 32);
+
+/**
+ * The automatic checks are paused. No fields.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksAutoOff
+ */
+export type TopbarProductionChecksAutoOff = Message<"frontend.v1.TopbarProductionChecksAutoOff"> & {
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksAutoOff.
+ * Use `create(TopbarProductionChecksAutoOffSchema)` to create a new message.
+ */
+export const TopbarProductionChecksAutoOffSchema: GenMessage<TopbarProductionChecksAutoOff> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 33);
+
+/**
+ * THE RUN ROW: a click sends RunProductionCheck, which tells the production
+ * mediator at once to review everything production logged that agent-repl
+ * still keeps and to PROPOSE its dispatches for the user to approve. Offered
+ * whether the automatic checks run or not.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksRun
+ */
+export type TopbarProductionChecksRun = Message<"frontend.v1.TopbarProductionChecksRun"> & {
+  /**
+   * The row's name, drawn verbatim ("run").
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksOptionLabel label = 1;
+   */
+  label?: TopbarProductionChecksOptionLabel | undefined;
+
+  /**
+   * The row's second line, drawn verbatim: what a run does.
+   *
+   * @generated from field: frontend.v1.TopbarProductionChecksOptionDetail detail = 2;
+   */
+  detail?: TopbarProductionChecksOptionDetail | undefined;
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksRun.
+ * Use `create(TopbarProductionChecksRunSchema)` to create a new message.
+ */
+export const TopbarProductionChecksRunSchema: GenMessage<TopbarProductionChecksRun> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 34);
+
+/**
+ * A menu row's name.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksOptionLabel
+ */
+export type TopbarProductionChecksOptionLabel = Message<"frontend.v1.TopbarProductionChecksOptionLabel"> & {
+  /**
+   * Drawn verbatim.
+   *
+   * @generated from field: string text = 1;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksOptionLabel.
+ * Use `create(TopbarProductionChecksOptionLabelSchema)` to create a new message.
+ */
+export const TopbarProductionChecksOptionLabelSchema: GenMessage<TopbarProductionChecksOptionLabel> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 35);
+
+/**
+ * A menu row's second line.
+ *
+ * @generated from message frontend.v1.TopbarProductionChecksOptionDetail
+ */
+export type TopbarProductionChecksOptionDetail = Message<"frontend.v1.TopbarProductionChecksOptionDetail"> & {
+  /**
+   * Drawn verbatim.
+   *
+   * @generated from field: string text = 1;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message frontend.v1.TopbarProductionChecksOptionDetail.
+ * Use `create(TopbarProductionChecksOptionDetailSchema)` to create a new message.
+ */
+export const TopbarProductionChecksOptionDetailSchema: GenMessage<TopbarProductionChecksOptionDetail> = /*@__PURE__*/
+  messageDesc(file_frontend_v1_topbar, 36);
 
 /**
  * The permission-mode picker: the mode in force and the modes this session
@@ -1008,7 +1220,7 @@ export type TopbarPermissionModePicker = Message<"frontend.v1.TopbarPermissionMo
  * Use `create(TopbarPermissionModePickerSchema)` to create a new message.
  */
 export const TopbarPermissionModePickerSchema: GenMessage<TopbarPermissionModePicker> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 30);
+  messageDesc(file_frontend_v1_topbar, 37);
 
 /**
  * One mode the picker offers.
@@ -1036,7 +1248,7 @@ export type TopbarPermissionModeOption = Message<"frontend.v1.TopbarPermissionMo
  * Use `create(TopbarPermissionModeOptionSchema)` to create a new message.
  */
 export const TopbarPermissionModeOptionSchema: GenMessage<TopbarPermissionModeOption> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 31);
+  messageDesc(file_frontend_v1_topbar, 38);
 
 /**
  * THE CHIP IS THE CURRENT CONTEXT SIZE, rendered YELLOW: the one figure
@@ -1096,7 +1308,7 @@ export type TopbarContextChip = Message<"frontend.v1.TopbarContextChip"> & {
  * Use `create(TopbarContextChipSchema)` to create a new message.
  */
 export const TopbarContextChipSchema: GenMessage<TopbarContextChip> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 32);
+  messageDesc(file_frontend_v1_topbar, 39);
 
 /**
  * Which Claude account the session spends as, resolved by the daemon from
@@ -1164,7 +1376,7 @@ export type TopbarAccount = Message<"frontend.v1.TopbarAccount"> & {
  * Use `create(TopbarAccountSchema)` to create a new message.
  */
 export const TopbarAccountSchema: GenMessage<TopbarAccount> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 33);
+  messageDesc(file_frontend_v1_topbar, 40);
 
 /**
  * One determination that the account must sign in again.
@@ -1188,7 +1400,7 @@ export type TopbarAccountSignInRequest = Message<"frontend.v1.TopbarAccountSignI
  * Use `create(TopbarAccountSignInRequestSchema)` to create a new message.
  */
 export const TopbarAccountSignInRequestSchema: GenMessage<TopbarAccountSignInRequest> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 34);
+  messageDesc(file_frontend_v1_topbar, 41);
 
 /**
  * @generated from message frontend.v1.TopbarAccountLoggedIn
@@ -1207,7 +1419,7 @@ export type TopbarAccountLoggedIn = Message<"frontend.v1.TopbarAccountLoggedIn">
  * Use `create(TopbarAccountLoggedInSchema)` to create a new message.
  */
 export const TopbarAccountLoggedInSchema: GenMessage<TopbarAccountLoggedIn> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 35);
+  messageDesc(file_frontend_v1_topbar, 42);
 
 /**
  * @generated from message frontend.v1.TopbarAccountLoggedOut
@@ -1220,7 +1432,7 @@ export type TopbarAccountLoggedOut = Message<"frontend.v1.TopbarAccountLoggedOut
  * Use `create(TopbarAccountLoggedOutSchema)` to create a new message.
  */
 export const TopbarAccountLoggedOutSchema: GenMessage<TopbarAccountLoggedOut> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 36);
+  messageDesc(file_frontend_v1_topbar, 43);
 
 /**
  * One account root the session may spend as. THE ARM IS THE STATE here for
@@ -1268,7 +1480,7 @@ export type TopbarAccountOption = Message<"frontend.v1.TopbarAccountOption"> & {
  * Use `create(TopbarAccountOptionSchema)` to create a new message.
  */
 export const TopbarAccountOptionSchema: GenMessage<TopbarAccountOption> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 37);
+  messageDesc(file_frontend_v1_topbar, 44);
 
 /**
  * The title line the topbar shows: the workspace's short summary, one
@@ -1315,7 +1527,7 @@ export type TopbarTitle = Message<"frontend.v1.TopbarTitle"> & {
  * Use `create(TopbarTitleSchema)` to create a new message.
  */
 export const TopbarTitleSchema: GenMessage<TopbarTitle> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 38);
+  messageDesc(file_frontend_v1_topbar, 45);
 
 /**
  * The summary's click menu: one row per child of this workspace that is NOT
@@ -1343,7 +1555,7 @@ export type TopbarTitleChildMenu = Message<"frontend.v1.TopbarTitleChildMenu"> &
  * Use `create(TopbarTitleChildMenuSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuSchema: GenMessage<TopbarTitleChildMenu> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 39);
+  messageDesc(file_frontend_v1_topbar, 46);
 
 /**
  * One row of the summary's child menu: the child's short summary as the row's
@@ -1389,7 +1601,7 @@ export type TopbarTitleChildMenuItem = Message<"frontend.v1.TopbarTitleChildMenu
  * Use `create(TopbarTitleChildMenuItemSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemSchema: GenMessage<TopbarTitleChildMenuItem> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 40);
+  messageDesc(file_frontend_v1_topbar, 47);
 
 /**
  * The row's title element.
@@ -1410,7 +1622,7 @@ export type TopbarTitleChildMenuItemTitle = Message<"frontend.v1.TopbarTitleChil
  * Use `create(TopbarTitleChildMenuItemTitleSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemTitleSchema: GenMessage<TopbarTitleChildMenuItemTitle> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 41);
+  messageDesc(file_frontend_v1_topbar, 48);
 
 /**
  * The row's name element.
@@ -1431,7 +1643,7 @@ export type TopbarTitleChildMenuItemName = Message<"frontend.v1.TopbarTitleChild
  * Use `create(TopbarTitleChildMenuItemNameSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemNameSchema: GenMessage<TopbarTitleChildMenuItemName> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 42);
+  messageDesc(file_frontend_v1_topbar, 49);
 
 /**
  * The row's badge. THE ARM IS THE STANDING the badge draws: the client draws
@@ -1469,7 +1681,7 @@ export type TopbarTitleChildMenuItemBadge = Message<"frontend.v1.TopbarTitleChil
  * Use `create(TopbarTitleChildMenuItemBadgeSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemBadgeSchema: GenMessage<TopbarTitleChildMenuItemBadge> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 43);
+  messageDesc(file_frontend_v1_topbar, 50);
 
 /**
  * The child landed.
@@ -1484,7 +1696,7 @@ export type TopbarTitleChildMenuItemBadgeMerged = Message<"frontend.v1.TopbarTit
  * Use `create(TopbarTitleChildMenuItemBadgeMergedSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemBadgeMergedSchema: GenMessage<TopbarTitleChildMenuItemBadgeMerged> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 44);
+  messageDesc(file_frontend_v1_topbar, 51);
 
 /**
  * The child closed without landing.
@@ -1499,7 +1711,7 @@ export type TopbarTitleChildMenuItemBadgeClosed = Message<"frontend.v1.TopbarTit
  * Use `create(TopbarTitleChildMenuItemBadgeClosedSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemBadgeClosedSchema: GenMessage<TopbarTitleChildMenuItemBadgeClosed> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 45);
+  messageDesc(file_frontend_v1_topbar, 52);
 
 /**
  * A click on the row selects the child: agentrepl.v1.SelectWorkspace with
@@ -1522,7 +1734,7 @@ export type TopbarTitleChildMenuItemSelect = Message<"frontend.v1.TopbarTitleChi
  * Use `create(TopbarTitleChildMenuItemSelectSchema)` to create a new message.
  */
 export const TopbarTitleChildMenuItemSelectSchema: GenMessage<TopbarTitleChildMenuItemSelect> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 46);
+  messageDesc(file_frontend_v1_topbar, 53);
 
 /**
  * The popup a hover on the heading shows beneath it: the long summary the
@@ -1548,7 +1760,7 @@ export type TopbarTitleDescription = Message<"frontend.v1.TopbarTitleDescription
  * Use `create(TopbarTitleDescriptionSchema)` to create a new message.
  */
 export const TopbarTitleDescriptionSchema: GenMessage<TopbarTitleDescription> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 47);
+  messageDesc(file_frontend_v1_topbar, 54);
 
 /**
  * The workspace's shown links: the workspace's name is drawn underlined, and
@@ -1578,7 +1790,7 @@ export type TopbarWorkspaceNameLinks = Message<"frontend.v1.TopbarWorkspaceNameL
  * Use `create(TopbarWorkspaceNameLinksSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinksSchema: GenMessage<TopbarWorkspaceNameLinks> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 48);
+  messageDesc(file_frontend_v1_topbar, 55);
 
 /**
  * The menu a click on the workspace's name drops beneath the heading: one row per
@@ -1600,7 +1812,7 @@ export type TopbarWorkspaceNameLinkMenu = Message<"frontend.v1.TopbarWorkspaceNa
  * Use `create(TopbarWorkspaceNameLinkMenuSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkMenuSchema: GenMessage<TopbarWorkspaceNameLinkMenu> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 49);
+  messageDesc(file_frontend_v1_topbar, 56);
 
 /**
  * One row of the name's link menu: the label drawn as a link, which a pick
@@ -1674,7 +1886,7 @@ export type TopbarWorkspaceNameLinkMenuItem = Message<"frontend.v1.TopbarWorkspa
  * Use `create(TopbarWorkspaceNameLinkMenuItemSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkMenuItemSchema: GenMessage<TopbarWorkspaceNameLinkMenuItem> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 50);
+  messageDesc(file_frontend_v1_topbar, 57);
 
 /**
  * A menu row's pull request badge. THE ARM IS THE STATE the badge draws, in
@@ -1731,7 +1943,7 @@ export type TopbarWorkspaceNameLinkBadge = Message<"frontend.v1.TopbarWorkspaceN
  * Use `create(TopbarWorkspaceNameLinkBadgeSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkBadgeSchema: GenMessage<TopbarWorkspaceNameLinkBadge> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 51);
+  messageDesc(file_frontend_v1_topbar, 58);
 
 /**
  * The pull request is open. DELIBERATELY EMPTY: the arm is the state.
@@ -1746,7 +1958,7 @@ export type TopbarWorkspaceNameLinkBadgeOpen = Message<"frontend.v1.TopbarWorksp
  * Use `create(TopbarWorkspaceNameLinkBadgeOpenSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkBadgeOpenSchema: GenMessage<TopbarWorkspaceNameLinkBadgeOpen> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 52);
+  messageDesc(file_frontend_v1_topbar, 59);
 
 /**
  * The pull request is a draft. DELIBERATELY EMPTY: the arm is the state.
@@ -1761,7 +1973,7 @@ export type TopbarWorkspaceNameLinkBadgeDraft = Message<"frontend.v1.TopbarWorks
  * Use `create(TopbarWorkspaceNameLinkBadgeDraftSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkBadgeDraftSchema: GenMessage<TopbarWorkspaceNameLinkBadgeDraft> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 53);
+  messageDesc(file_frontend_v1_topbar, 60);
 
 /**
  * The pull request merged. DELIBERATELY EMPTY: the arm is the state.
@@ -1776,7 +1988,7 @@ export type TopbarWorkspaceNameLinkBadgeMerged = Message<"frontend.v1.TopbarWork
  * Use `create(TopbarWorkspaceNameLinkBadgeMergedSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkBadgeMergedSchema: GenMessage<TopbarWorkspaceNameLinkBadgeMerged> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 54);
+  messageDesc(file_frontend_v1_topbar, 61);
 
 /**
  * The pull request closed unmerged. DELIBERATELY EMPTY: the arm is the state.
@@ -1791,7 +2003,7 @@ export type TopbarWorkspaceNameLinkBadgeClosed = Message<"frontend.v1.TopbarWork
  * Use `create(TopbarWorkspaceNameLinkBadgeClosedSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameLinkBadgeClosedSchema: GenMessage<TopbarWorkspaceNameLinkBadgeClosed> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 55);
+  messageDesc(file_frontend_v1_topbar, 62);
 
 /**
  * The workspace's name as the registry holds it: drawn on the heading's
@@ -1836,7 +2048,7 @@ export type TopbarWorkspaceName = Message<"frontend.v1.TopbarWorkspaceName"> & {
  * Use `create(TopbarWorkspaceNameSchema)` to create a new message.
  */
 export const TopbarWorkspaceNameSchema: GenMessage<TopbarWorkspaceName> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 56);
+  messageDesc(file_frontend_v1_topbar, 63);
 
 /**
  * The session identity line, shown in the hover/expanded state.
@@ -1857,7 +2069,7 @@ export type TopbarSessionLine = Message<"frontend.v1.TopbarSessionLine"> & {
  * Use `create(TopbarSessionLineSchema)` to create a new message.
  */
 export const TopbarSessionLineSchema: GenMessage<TopbarSessionLine> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 57);
+  messageDesc(file_frontend_v1_topbar, 64);
 
 /**
  * The model selector: what is selected, and what may be.
@@ -1900,7 +2112,7 @@ export type TopbarModelSelector = Message<"frontend.v1.TopbarModelSelector"> & {
  * Use `create(TopbarModelSelectorSchema)` to create a new message.
  */
 export const TopbarModelSelectorSchema: GenMessage<TopbarModelSelector> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 58);
+  messageDesc(file_frontend_v1_topbar, 65);
 
 /**
  * THE EFFORT SELECTOR: the reasoning effort the workspace's session runs at,
@@ -1944,7 +2156,7 @@ export type TopbarEffortSelector = Message<"frontend.v1.TopbarEffortSelector"> &
  * Use `create(TopbarEffortSelectorSchema)` to create a new message.
  */
 export const TopbarEffortSelectorSchema: GenMessage<TopbarEffortSelector> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 59);
+  messageDesc(file_frontend_v1_topbar, 66);
 
 /**
  * The effort in effect and the levels the selected model accepts.
@@ -1974,7 +2186,7 @@ export type TopbarEffortSelectorSupported = Message<"frontend.v1.TopbarEffortSel
  * Use `create(TopbarEffortSelectorSupportedSchema)` to create a new message.
  */
 export const TopbarEffortSelectorSupportedSchema: GenMessage<TopbarEffortSelectorSupported> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 60);
+  messageDesc(file_frontend_v1_topbar, 67);
 
 /**
  * The selected model takes no effort level.
@@ -1989,7 +2201,7 @@ export type TopbarEffortSelectorUnsupported = Message<"frontend.v1.TopbarEffortS
  * Use `create(TopbarEffortSelectorUnsupportedSchema)` to create a new message.
  */
 export const TopbarEffortSelectorUnsupportedSchema: GenMessage<TopbarEffortSelectorUnsupported> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 61);
+  messageDesc(file_frontend_v1_topbar, 68);
 
 /**
  * One effort level the selector offers.
@@ -2017,7 +2229,7 @@ export type TopbarEffortOption = Message<"frontend.v1.TopbarEffortOption"> & {
  * Use `create(TopbarEffortOptionSchema)` to create a new message.
  */
 export const TopbarEffortOptionSchema: GenMessage<TopbarEffortOption> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 62);
+  messageDesc(file_frontend_v1_topbar, 69);
 
 /**
  * The connectivity indicator, fully resolved: a literal glyph, a literal
@@ -2069,7 +2281,7 @@ export type TopbarConnectivity = Message<"frontend.v1.TopbarConnectivity"> & {
  * Use `create(TopbarConnectivitySchema)` to create a new message.
  */
 export const TopbarConnectivitySchema: GenMessage<TopbarConnectivity> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 63);
+  messageDesc(file_frontend_v1_topbar, 70);
 
 /**
  * agent-repl's session: since the LATER of the last login made through
@@ -2118,7 +2330,7 @@ export type TopbarAgentReplSession = Message<"frontend.v1.TopbarAgentReplSession
  * Use `create(TopbarAgentReplSessionSchema)` to create a new message.
  */
 export const TopbarAgentReplSessionSchema: GenMessage<TopbarAgentReplSession> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 64);
+  messageDesc(file_frontend_v1_topbar, 71);
 
 /**
  * A login made through agent-repl began the session.
@@ -2133,7 +2345,7 @@ export type TopbarSessionBeganLogin = Message<"frontend.v1.TopbarSessionBeganLog
  * Use `create(TopbarSessionBeganLoginSchema)` to create a new message.
  */
 export const TopbarSessionBeganLoginSchema: GenMessage<TopbarSessionBeganLogin> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 65);
+  messageDesc(file_frontend_v1_topbar, 72);
 
 /**
  * This Emacs starting began the session.
@@ -2148,7 +2360,7 @@ export type TopbarSessionBeganEditorStart = Message<"frontend.v1.TopbarSessionBe
  * Use `create(TopbarSessionBeganEditorStartSchema)` to create a new message.
  */
 export const TopbarSessionBeganEditorStartSchema: GenMessage<TopbarSessionBeganEditorStart> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 66);
+  messageDesc(file_frontend_v1_topbar, 73);
 
 /**
  * The token-breakdown menu, fully resolved. Sections and rows arrive in
@@ -2173,7 +2385,7 @@ export type TokenBreakdownView = Message<"frontend.v1.TokenBreakdownView"> & {
  * Use `create(TokenBreakdownViewSchema)` to create a new message.
  */
 export const TokenBreakdownViewSchema: GenMessage<TokenBreakdownView> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 67);
+  messageDesc(file_frontend_v1_topbar, 74);
 
 /**
  * One titled section of the breakdown menu.
@@ -2201,7 +2413,7 @@ export type TokenBreakdownSection = Message<"frontend.v1.TokenBreakdownSection">
  * Use `create(TokenBreakdownSectionSchema)` to create a new message.
  */
 export const TokenBreakdownSectionSchema: GenMessage<TokenBreakdownSection> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 68);
+  messageDesc(file_frontend_v1_topbar, 75);
 
 /**
  * A section's heading.
@@ -2222,7 +2434,7 @@ export type TokenBreakdownHeading = Message<"frontend.v1.TokenBreakdownHeading">
  * Use `create(TokenBreakdownHeadingSchema)` to create a new message.
  */
 export const TokenBreakdownHeadingSchema: GenMessage<TokenBreakdownHeading> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 69);
+  messageDesc(file_frontend_v1_topbar, 76);
 
 /**
  * One row of the breakdown menu — the row IS the element, and these are its
@@ -2276,7 +2488,7 @@ export type TokenBreakdownRow = Message<"frontend.v1.TokenBreakdownRow"> & {
  * Use `create(TokenBreakdownRowSchema)` to create a new message.
  */
 export const TokenBreakdownRowSchema: GenMessage<TokenBreakdownRow> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_topbar, 70);
+  messageDesc(file_frontend_v1_topbar, 77);
 
 /**
  * The service icon a menu row draws before its label, decided by the daemon
