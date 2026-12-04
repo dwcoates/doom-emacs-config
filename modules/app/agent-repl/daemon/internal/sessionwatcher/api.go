@@ -480,6 +480,11 @@ type LifecycleSink interface {
 	// watch -- which is the id a later resume names and so the one the session
 	// record must hold. It is told off the lock, like OnTurnEnded.
 	OnVendorSessionID(ws ids.WorkspaceID, vendorSessionID string)
+	// OnConversationAnnouncedFresh reports that the vendor session id a
+	// rotation just stated is a fresh, empty conversation: it has written no
+	// transcript, so a bring-up that finds none for it has lost nothing. It
+	// is told right after OnVendorSessionID, off the lock.
+	OnConversationAnnouncedFresh(ws ids.WorkspaceID, vendorSessionID string)
 	// OnLiveWorkChanged republishes the live-work set; combined with the
 	// in-flight turn it is the freeness answer every lease holder waits on.
 	OnLiveWorkChanged(ws ids.WorkspaceID, live LiveWorkSet)

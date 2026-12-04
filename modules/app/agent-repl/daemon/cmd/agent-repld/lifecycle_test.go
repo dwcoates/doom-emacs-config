@@ -909,6 +909,17 @@ type fakeVendorSessions struct {
 	stored string
 	err    error
 	set    []string
+	// freshErr fails AnnounceFreshConversation; fresh records its writes.
+	freshErr error
+	fresh    []string
+}
+
+func (f *fakeVendorSessions) AnnounceFreshConversation(_ context.Context, _ wsm.WorkspaceID, id string) error {
+	if f.freshErr != nil {
+		return f.freshErr
+	}
+	f.fresh = append(f.fresh, id)
+	return nil
 }
 
 func (f *fakeVendorSessions) SetVendorSessionID(_ context.Context, _ wsm.WorkspaceID, id string) (string, error) {
@@ -1276,4 +1287,47 @@ func TestATurnsEndReachesTheQueueAndThenTheDeployChecks(t *testing.T) {
 	if !slices.Equal(order.told, []string{"queue ws-1/turn-1", "checks ws-1"}) {
 		t.Fatalf("told %v, want the queue, then the deploy checks", order.told)
 	}
+}
+
+func TestAFreshAnnouncedConversationIsRecorded(t *testing.T) {
+	// Arrange
+	sessions := &fakeVendorSessions{}
+	log := dlog.NewTestLogger()
+	sink := &lifecycleSink{sessions: sessions, log: log}
+
+	// Act
+	sink.OnConversationAnnouncedFresh("ws-1", "vendor-new")
+
+	// Assert
+	if len(sessions.fresh) != 1 || sessions.fresh[0] != "vendor-new" {
+		t.Fatalf("fresh = %v, want the announced id recorded once", sessions.fresh)
+	}
+	for _, r := range log.Records() {
+		if r.Level == "debug" && r.Message == "recorded that the rotated conversation is fresh and empty" && r.Context["vendor_session_id"] == "vendor-new" {
+			return
+		}
+	}
+	t.Fatalf("records = %+v, want the recorded announcement at debug", log.Records())
+}
+
+func TestAFreshAnnouncementThatCannotBeRecordedIsAnError(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	sessions := &fakeVendorSessions{freshErr: errors.New("disk full")}
+	sink := &lifecycleSink{sessions: sessions, log: log}
+
+	// Act
+	sink.OnConversationAnnouncedFresh("ws-1", "vendor-new")
+
+	// Assert
+	if len(sessions.fresh) != 0 {
+		t.Fatalf("fresh = %v, want nothing recorded", sessions.fresh)
+	}
+	for _, r := range log.Records() {
+		if r.Level == "error" && r.Message == "could not record that the rotated conversation is fresh and empty; a replaced shim may restore the conversation the rotation left" &&
+			r.Context["cause"] == "disk full" && r.Context["vendor_session_id"] == "vendor-new" && r.Context["workspace"] == "ws-1" {
+			return
+		}
+	}
+	t.Fatalf("records = %+v, want the failed record at ERROR with its context", log.Records())
 }

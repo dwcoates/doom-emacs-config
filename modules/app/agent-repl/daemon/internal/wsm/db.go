@@ -306,6 +306,14 @@ type DB interface {
 	// SetVendorSessionID records the vendor session id a later resume names
 	// (the id in force after a rotation), answering the one it replaced.
 	SetVendorSessionID(ctx context.Context, id WorkspaceID, vendorSessionID string) (string, error)
+	// AnnounceFreshConversation records that a workspace's conversation was
+	// announced by its shim as fresh and empty (a rotation), so a bring-up
+	// that finds no transcript for it comes up fresh instead of restoring the
+	// directory's newest transcript. A recorded turn retires it.
+	AnnounceFreshConversation(ctx context.Context, id WorkspaceID, vendorSessionID string) error
+	// FreshConversationAnnounced reports whether the conversation is the one
+	// announced fresh and empty, with no turn recorded since.
+	FreshConversationAnnounced(ctx context.Context, id WorkspaceID, vendorSessionID string) (bool, error)
 	// SetSessionModel records the model the user chose for a workspace's
 	// session, the one every later start names. An empty model is refused.
 	SetSessionModel(ctx context.Context, id WorkspaceID, model string) error

@@ -563,6 +563,10 @@ func (s *lifecycleSink) OnVendorSessionID(_ ids.WorkspaceID, vendorSessionID str
 	s.rec.emit(event{sink: "lifecycle", method: "OnVendorSessionID", detail: vendorSessionID})
 }
 
+func (s *lifecycleSink) OnConversationAnnouncedFresh(_ ids.WorkspaceID, vendorSessionID string) {
+	s.rec.emit(event{sink: "lifecycle", method: "OnConversationAnnouncedFresh", detail: vendorSessionID})
+}
+
 func (s *lifecycleSink) OnQueryDied(ids.WorkspaceID) {
 	s.rec.emit(event{sink: "lifecycle", method: "OnQueryDied"})
 }

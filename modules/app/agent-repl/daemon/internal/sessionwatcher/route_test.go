@@ -1126,7 +1126,7 @@ func TestRouteSessionUpdateArms(t *testing.T) {
 		{
 			name:   "identity rotation is the topbar's, and its new id is recorded as the resume handle",
 			update: identityRotatedUpdate(),
-			want:   []string{"topbar.OnSessionUpdate", "lifecycle.OnVendorSessionID"},
+			want:   []string{"topbar.OnSessionUpdate", "lifecycle.OnVendorSessionID", "lifecycle.OnConversationAnnouncedFresh"},
 		},
 		{
 			name:   "fast mode is the topbar's",
@@ -3640,6 +3640,75 @@ func TestARotationTellsTheLifecycleSinkTheNewResumeHandle(t *testing.T) {
 	// Assert.
 	if told := vendorSessionIDsTold(got); len(told) != 1 || told[0] != "vendor-2" {
 		t.Fatalf("told %v, want the rotation's new id once", told)
+	}
+}
+
+// freshAnnouncementsTold answers the ids the lifecycle sink was told were
+// fresh, empty conversations, in order.
+func freshAnnouncementsTold(got []event) []string {
+	var ids []string
+	for _, e := range got {
+		if e.name() == "lifecycle.OnConversationAnnouncedFresh" {
+			ids = append(ids, e.detail)
+		}
+	}
+	return ids
+}
+
+// A ROTATION MINTS A CONVERSATION THAT HAS WRITTEN NOTHING: the lifecycle sink
+// is told so, after the resume handle, so a shim replaced before the next
+// prompt does not read the missing transcript as a loss.
+func TestARotationTellsTheLifecycleSinkTheNewConversationIsFresh(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, Session{Started: sessionStarted("")})
+	h.quiet()
+
+	// Act.
+	got := h.routeNow(func(w *watcher) { w.routeSessionUpdateLocked(identityRotatedUpdate()) })
+
+	// Assert.
+	if told := freshAnnouncementsTold(got); len(told) != 1 || told[0] != "vendor-2" {
+		t.Fatalf("told fresh %v, want the rotation's new id once", told)
+	}
+}
+
+// A RE-ANNOUNCED START DOES NOT SAY WHETHER ITS ID HAS WRITTEN A TRANSCRIPT,
+// so it announces nothing fresh.
+func TestAReannouncedStartAnnouncesNoFreshConversation(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, Session{Started: sessionStarted("")})
+	h.quiet()
+	reannounced := &conversationv1.SessionStarted{VendorSessionId: "vendor-rotated-while-unwatched"}
+
+	// Act.
+	got := h.routeNow(func(w *watcher) { w.reannouncedLocked(reannounced, 0) })
+
+	// Assert.
+	if told := freshAnnouncementsTold(got); len(told) != 0 {
+		t.Fatalf("told fresh %v, want nothing", told)
+	}
+}
+
+// A RE-ANNOUNCED ID THAT SUPERSEDES THE ROTATION'S IS NOT ANNOUNCED FRESH: only
+// the id still in force at the flush is, and it is the re-announced one.
+func TestARotationSupersededBeforeTheFlushAnnouncesNoFreshConversation(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, Session{Started: sessionStarted("")})
+	h.quiet()
+	reannounced := &conversationv1.SessionStarted{VendorSessionId: "vendor-later"}
+
+	// Act.
+	got := h.routeNow(func(w *watcher) {
+		w.routeSessionUpdateLocked(identityRotatedUpdate())
+		w.reannouncedLocked(reannounced, 0)
+	})
+
+	// Assert.
+	if told := vendorSessionIDsTold(got); len(told) != 1 || told[0] != "vendor-later" {
+		t.Fatalf("told %v, want the later id once", told)
+	}
+	if told := freshAnnouncementsTold(got); len(told) != 0 {
+		t.Fatalf("told fresh %v, want nothing for a superseded rotation", told)
 	}
 }
 

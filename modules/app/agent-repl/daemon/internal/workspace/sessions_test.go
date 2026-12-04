@@ -4280,6 +4280,9 @@ type quietLifecycle struct{ sessionwatcher.LifecycleSink }
 // OnVendorSessionID takes the id and does nothing.
 func (*quietLifecycle) OnVendorSessionID(ids.WorkspaceID, string) {}
 
+// OnConversationAnnouncedFresh takes the id and does nothing.
+func (*quietLifecycle) OnConversationAnnouncedFresh(ids.WorkspaceID, string) {}
+
 // A LOCK WHOSE OWNER IS GOING AWAY IS WAITED OUT: held over a stale socket
 // for a moment after a shim died, it reads free once its holder exits, and the
 // bring-up then spawns instead of refusing.
@@ -5716,5 +5719,85 @@ func TestBusyJudgesTheWorkInFlightOnTheSession(t *testing.T) {
 				t.Fatalf("busy = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+const freshAnnouncedMessage = "the recorded conversation was announced fresh and wrote no transcript yet; the session comes up FRESH without restoring the directory's newest transcript"
+
+func TestClassifySourceDoesNotUnClearARotatedConversationWhoseShimWasReplacedBeforeItsFirstPrompt(t *testing.T) {
+	// Arrange: a /clear rotated the session to "vendor-cleared-to", which has
+	// written no transcript. The workspace is engaged, and the directory's
+	// newest transcript is the conversation the user just cleared.
+	f, session := engagedWithLostTranscript(t, fixedNow.Add(-2*TranscriptAdoptionIdleWindow))
+	session.VendorSessionID = "vendor-cleared-to"
+	if err := f.db.AnnounceFreshConversation(context.Background(), "w1", "vendor-cleared-to"); err != nil {
+		t.Fatalf("AnnounceFreshConversation: %v", err)
+	}
+
+	// Act
+	got, err := f.fleet.classifySource(context.Background(), f.log.logger, "w1", "/tree/w1", session, true)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("classifySource: %v", err)
+	}
+	if !got.Fresh || got.VendorSessionID != "" {
+		t.Fatalf("classifySource() = %+v, want a FRESH source, never the cleared conversation", got)
+	}
+	if !recordedAt(f, dlog.LevelInfo, opBringUp, freshAnnouncedMessage) {
+		t.Fatalf("records = %+v, want the fresh-announced notice at info", f.log.logger.Records())
+	}
+	if recordedAt(f, dlog.LevelInfo, opBringUp, restoreMessage) || recordedAt(f, dlog.LevelWarn, opBringUp, abandonedMessage) {
+		t.Fatalf("records = %+v, want neither a restore nor an abandonment", f.log.logger.Records())
+	}
+	if opened := abandonedFaults(f.db); len(opened) != 0 {
+		t.Fatalf("abandoned faults = %+v, want none for a fresh conversation", opened)
+	}
+	if len(f.db.newConversationBound) != 0 {
+		t.Fatalf("bound = %+v, want no write for a conversation that was already new", f.db.newConversationBound)
+	}
+}
+
+func TestClassifySourceStillRestoresWhenTheAnnouncementNamesAnOlderConversation(t *testing.T) {
+	// Arrange: the announcement stands for a conversation the session has
+	// since left (the 2026-09-30 stale id), so it is no proof for this id.
+	f, session := engagedWithLostTranscript(t, fixedNow.Add(-2*TranscriptAdoptionIdleWindow))
+	if err := f.db.AnnounceFreshConversation(context.Background(), "w1", "vendor-older"); err != nil {
+		t.Fatalf("AnnounceFreshConversation: %v", err)
+	}
+
+	// Act
+	got, err := f.fleet.classifySource(context.Background(), f.log.logger, "w1", "/tree/w1", session, true)
+
+	// Assert
+	if err != nil || got.Fresh || got.VendorSessionID != "newest" {
+		t.Fatalf("classifySource() = (%+v, %v), want the stale-id restore", got, err)
+	}
+	if recordedAt(f, dlog.LevelInfo, opBringUp, freshAnnouncedMessage) {
+		t.Fatalf("records = %+v, want no fresh-announced notice", f.log.logger.Records())
+	}
+}
+
+func TestClassifySourceStaysLoudWhenTheFreshAnnouncementCannotBeRead(t *testing.T) {
+	// Arrange: the state client cannot say whether the id was announced fresh,
+	// so the missing transcript keeps the restore path and logs the failure.
+	f, session := engagedWithLostTranscript(t, fixedNow.Add(-2*TranscriptAdoptionIdleWindow))
+	f.db.freshReadErr = errFake
+
+	// Act
+	got, err := f.fleet.classifySource(context.Background(), f.log.logger, "w1", "/tree/w1", session, true)
+
+	// Assert
+	if err != nil || got.VendorSessionID != "newest" {
+		t.Fatalf("classifySource() = (%+v, %v), want the restore path kept", got, err)
+	}
+	var failed *dlog.Record
+	for _, r := range f.log.logger.Records() {
+		if r.Level == dlog.LevelError && r.Message == "could not tell whether the recorded conversation was announced fresh; the missing transcript stays loud" {
+			failed = &r
+		}
+	}
+	if failed == nil || failed.Context["vendor_session_id"] != "vendor-stale" || failed.Context["cause"] != errFake.Error() {
+		t.Fatalf("record = %+v, want the failed read at error with its context", failed)
 	}
 }
