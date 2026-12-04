@@ -55,7 +55,7 @@ func (s *server) UpdateProductionMediation(
 		success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_Dispatched{Dispatched: dispatchedOf(made)}
 	case *agentreplv1.UpdateProductionMediationRequest_DispatchApproved:
 		approved := action.DispatchApproved
-		made, err := s.deps.Merge.DispatchApprovedProduction(ctx, mediator.Record.ID, productionDispatchOf(approved.GetSummary(), approved.GetDispatch()))
+		made, err := s.deps.Merge.DispatchApprovedProduction(ctx, mediator.Record.ID, productionDispatchOf(approved.GetSummary(), approved.GetDispatch().GetChildren()))
 		if err != nil {
 			return s.productionRefusal(mediator.Log, rpc, resp, err)
 		}
@@ -91,15 +91,14 @@ func dispatchedOf(made []wsm.Workspace) *agentreplv1.ProductionMediationDispatch
 
 // productionDecisionOf reads a decision into the orchestrator's request.
 func productionDecisionOf(d *agentreplv1.ProductionMediationDecision) merge.ProductionDecisionRequest {
-	return productionDispatchOf(d.GetSummary(), d.GetDispatch())
+	return productionDispatchOf(d.GetSummary(), d.GetDispatch().GetChildren())
 }
 
-// productionDispatchOf reads SUMMARY and DISPATCH's children (none for a
-// nil dispatch) into the orchestrator's request: a span's decision and an
+// productionDispatchOf reads SUMMARY and CHILDREN (none for a nil dispatch) into the orchestrator's request: a span's decision and an
 // approved dispatch read their children alike.
-func productionDispatchOf(summary string, dispatch *agentreplv1.ProductionMediationDispatch) merge.ProductionDecisionRequest {
+func productionDispatchOf(summary string, children []*agentreplv1.ProductionChild) merge.ProductionDecisionRequest {
 	out := merge.ProductionDecisionRequest{Summary: summary}
-	for _, child := range dispatch.GetChildren() {
+	for _, child := range children {
 		kind := wsm.ProductionRemediation
 		if child.GetInvestigation() != nil {
 			kind = wsm.ProductionInvestigation

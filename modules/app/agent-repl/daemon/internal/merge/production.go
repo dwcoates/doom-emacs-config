@@ -977,7 +977,7 @@ func (o *orchestrator) productionMediatorQueue(ctx context.Context, ws ids.Works
 		return checkedQueue{}, err
 	}
 	if !isMediator {
-		o.deps.Log.Global().Warn(opProduction, "refused {what} from a workspace that is no repository's production mediator", fields)
+		o.deps.Log.Global().Warn(opProduction, "refused a production request from a workspace that is no repository's production mediator", fields)
 		return checkedQueue{}, refuse(ArmNotProductionMediator, ws, "this workspace is no repository's production mediator")
 	}
 	queues, err := o.productionQueues(ctx, opProduction)
@@ -986,7 +986,7 @@ func (o *orchestrator) productionMediatorQueue(ctx context.Context, ws ids.Works
 	}
 	q, found := queueKeyed(queues, repo)
 	if !found {
-		o.deps.Log.Global().Warn(opProduction, "refused {what} in a repository that checks its production no more", withField(fields, "repo", string(repo)))
+		o.deps.Log.Global().Warn(opProduction, "refused a production request in a repository that checks its production no more", withField(fields, "repo", string(repo)))
 		return checkedQueue{}, refuse(ArmNoProductionCheckOwed, ws, "the repository checks its production no more")
 	}
 	return q, nil
