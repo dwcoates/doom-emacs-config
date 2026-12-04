@@ -1264,7 +1264,8 @@ to the oldest."
     (:first-prompt info "the first prompt can't be rolled back; /clear starts over")
     (:unseen-prompt info "a later prompt the feed never showed would be dropped")
     (:files-not-restorable info "files can't be restored to that prompt"))
-  "Each PlanRollback / RollBack / ListRollbackPrompts refusal arm: (ARM LEVEL WORDS).
+  "Each rollback refusal arm of the daemon: (ARM LEVEL WORDS).
+The arms are those of PlanRollback, RollBack and ListRollbackPrompts.
 WORDS are the arm in plain words.  LEVEL is what its log record is
 written at.  An arm that answers the reader's request with the
 conversation's own state (its first prompt, a plan gone stale, a file
