@@ -28,6 +28,10 @@ const startingArm = "init"
 // it visible (owner request, 2026-11-23).
 const noSessionYetArm = "none"
 
+// mergeWaitingArm is the status arm of a workspace whose own merge waits in
+// a merge queue: not visible (owner request, 2026-12-04).
+const mergeWaitingArm = "merge_queued"
+
 // workingArms are the status arms of a workspace that WORKS: a turn or
 // detached work runs, or it asks the user something. A fold leaves such a
 // workspace visible.
@@ -41,7 +45,12 @@ var workingArms = map[string]bool{
 	"permission":        true,
 	"question":          true,
 	"idle_async":        true,
-	"api_retrying":      true,
+	// A merge actively running in its queue (rebasing, testing, resolving
+	// conflicts, remediating) is work (owner request, 2026-12-04), so a fold
+	// leaves it visible. A merge waiting in the queue is the opposite:
+	// mergeWaitingArm.
+	"merging":      true,
+	"api_retrying": true,
 }
 
 // VisibilitySink is told every change of a workspace's visibility a render
@@ -165,13 +174,14 @@ func (r *resolver) visibilityInputs(repos []openRepo, rc rowContext, arms map[id
 		arm := arms[id]
 		s := r.state.workspace(id)
 		return wsm.VisibilityInput{
-			ID:          id,
-			Working:     workingArms[arm],
-			Unviewed:    isTurnEndArm(arm) && !s.viewed(),
-			Starting:    arm == startingArm || arm == noSessionYetArm,
-			TopPriority: topPriority[id],
-			AlwaysShown: alwaysShown[id],
-			Selected:    rc.selected != nil && *rc.selected == id,
+			ID:           id,
+			Working:      workingArms[arm],
+			Unviewed:     isTurnEndArm(arm) && !s.viewed(),
+			MergeWaiting: arm == mergeWaitingArm,
+			Starting:     arm == startingArm || arm == noSessionYetArm,
+			TopPriority:  topPriority[id],
+			AlwaysShown:  alwaysShown[id],
+			Selected:     rc.selected != nil && *rc.selected == id,
 		}
 	}
 	var walk func(nodes []openNode, parent *ids.WorkspaceID, covered bool)
@@ -273,20 +283,21 @@ type visibilityMove struct {
 func (r *resolver) recordVisibilityMoves(revision uint64, published bool) {
 	for _, m := range r.visibilityMoves {
 		ctx := dlog.Context{
-			"visibility":   m.to.String(),
-			"previous":     m.from.String(),
-			"reason":       m.reason.String(),
-			"cause":        m.cause,
-			"arm":          m.arm,
-			"open":         m.in.Open,
-			"covered":      m.in.Covered,
-			"working":      m.in.Working,
-			"unviewed":     m.in.Unviewed,
-			"starting":     m.in.Starting,
-			"top_priority": m.in.TopPriority,
-			"always_shown": m.in.AlwaysShown,
-			"selected":     m.in.Selected,
-			"published":    published,
+			"visibility":    m.to.String(),
+			"previous":      m.from.String(),
+			"reason":        m.reason.String(),
+			"cause":         m.cause,
+			"arm":           m.arm,
+			"open":          m.in.Open,
+			"covered":       m.in.Covered,
+			"working":       m.in.Working,
+			"merge_waiting": m.in.MergeWaiting,
+			"unviewed":      m.in.Unviewed,
+			"starting":      m.in.Starting,
+			"top_priority":  m.in.TopPriority,
+			"always_shown":  m.in.AlwaysShown,
+			"selected":      m.in.Selected,
+			"published":     published,
 		}
 		if m.in.Parent != nil {
 			ctx["parent"] = string(*m.in.Parent)
