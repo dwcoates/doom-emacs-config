@@ -7,18 +7,20 @@
  * - A MERGE'S OWN TURN DRAWS THE NAME RED (owner request, 2026-12-01): while
  *   the row carries `frontend.v1.RosterRowMergeTurn` (remediation, conflict
  *   resolution), the row's dot is the merge's purple and the name is the
- *   turn's red, returning to purple when the merge waits in the queue again.
- * - A SYNC MERGE HOLDS THE NAME AT THE MERGE'S PURPLE (owner request,
- *   2026-10-31): while the row's when-column counts a sync merge
- *   (`frontend.v1.RosterRowWhen.sync_merging`), the name wears the merge
- *   arm's own vocabulary color, whatever the row's arm (the merge's own turns
- *   included) and whether or not the row was viewed.
+ *   turn's red.
+ * - A MERGE WAITING IN THE QUEUE DRAWS THE NAME GREY (owner request,
+ *   2026-12-04): the `merge_queued` arm draws the viewed grey, whether or
+ *   not the row was viewed, beside its purple merge mark.
+ * - AN ACTIVE MERGE DRAWS THE NAME RED (owner request, 2026-12-04): the
+ *   `merging` arm, or a row whose when-column counts a sync merge
+ *   (`frontend.v1.RosterRowWhen.sync_merging`), wears the working red while
+ *   the merge's mark stays the merge's purple, whether or not the row was
+ *   viewed.
  * - AN ASYNC MERGE CHANGES NOTHING OF THE NAME: the row's purple mark says
  *   the merge, and the name follows the rules below on the row's own arm, so
  *   an idle async-merging name greys once viewed like any idle name.
- * - A WORKING OR MERGING ROW HOLDS ITS STATUS COLOR: a red arm (a turn in
- *   flight, a context cut) or a purple one (the row's own merge) draws the
- *   name in its tone, viewed or not. A background row
+ * - A WORKING ROW HOLDS ITS STATUS COLOR: a red arm (a turn in flight, a
+ *   context cut) draws the name in its tone, viewed or not. A background row
  *   (`frontend.v1.RosterRowStatusIdleAsync`) that runs a turn is on a red
  *   arm, so it is held red the same way.
  * - EVERY OTHER ROW IS IDLE, and its name wears its status color until the
@@ -66,13 +68,14 @@ export interface NameFacts {
   unreadTurnEnd: string | undefined;
 }
 
-/** The tones a name holds whether or not the row was viewed: working and merging. */
-const HELD_TONES: ReadonlySet<string> = new Set([toneClass("red"), toneClass("purple")]);
+/** The tone a name holds whether or not the row was viewed: working. */
+const HELD_TONES: ReadonlySet<string> = new Set([toneClass("red")]);
 
 /** The ink a row's name draws, by the rules above. */
 export function nameTint(f: NameFacts): NameTint {
   if (f.mergeTurn) return { kind: "toned", tone: toneClass("red") };
-  if (f.shown === "syncMerging") return { kind: "toned", tone: toneClass(rosterStatusColor("merging")) };
+  if (f.arm === "mergeQueued") return { kind: "viewed" };
+  if (f.arm === "merging" || f.shown === "syncMerging") return { kind: "toned", tone: toneClass("red") };
   if (HELD_TONES.has(f.tone)) return { kind: "steady" };
   if (f.viewed) return { kind: "viewed" };
   if (f.arm === "idleAsync") {
