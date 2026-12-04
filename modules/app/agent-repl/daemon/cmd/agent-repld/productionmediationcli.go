@@ -43,11 +43,23 @@ func productionDecide(c *cliCall, args []string) int {
 	})
 }
 
-// productionDispatch ends the span with the children read from standing
+// productionDispatch ends the span with the children read from standard
 // input (readProductionChildren), all made in one call.
 func productionDispatch(c *cliCall, args []string) int {
+	return c.productionChildrenVerb(args, "what the span held, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest {
+		return &agentreplv1.UpdateProductionMediationRequest{Action: &agentreplv1.UpdateProductionMediationRequest_Decide{Decide: &agentreplv1.ProductionMediationDecision{
+			Summary: summary, Decision: &agentreplv1.ProductionMediationDecision_Dispatch{Dispatch: dispatch},
+		}}}
+	})
+}
+
+// productionChildrenVerb is every verb that makes children: a required
+// -summary (described by SUMMARYUSAGE), the children read from standard
+// input, and the request BUILD makes of both, asked as the calling
+// workspace.
+func (c *cliCall) productionChildrenVerb(args []string, summaryUsage string, build func(string, *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest) int {
 	fs, stateDir := c.flags()
-	summary := fs.String("summary", "", "what the span held, in a sentence (required)")
+	summary := fs.String("summary", "", summaryUsage)
 	positionals, ok := c.parse(fs, args)
 	if !ok {
 		return exitFailure
@@ -56,7 +68,7 @@ func productionDispatch(c *cliCall, args []string) int {
 		return c.usageFailed("nothing is positional; the children are JSON on standard input")
 	}
 	if strings.TrimSpace(*summary) == "" {
-		return c.usageFailed("-summary is required: what the span held")
+		return c.usageFailed("-summary is required: %s", strings.TrimSuffix(summaryUsage, " (required)"))
 	}
 	children, err := readProductionChildren(c.deps.stdin)
 	if err != nil {
@@ -66,9 +78,9 @@ func productionDispatch(c *cliCall, args []string) int {
 		return exitFailure
 	}
 	return c.updateProductionMediation(func(mediator *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionMediationRequest {
-		return &agentreplv1.UpdateProductionMediationRequest{Mediator: mediator, Action: &agentreplv1.UpdateProductionMediationRequest_Decide{Decide: &agentreplv1.ProductionMediationDecision{
-			Summary: *summary, Decision: &agentreplv1.ProductionMediationDecision_Dispatch{Dispatch: &agentreplv1.ProductionMediationDispatch{Children: children}},
-		}}}
+		req := build(*summary, &agentreplv1.ProductionMediationDispatch{Children: children})
+		req.Mediator = mediator
+		return req
 	})
 }
 

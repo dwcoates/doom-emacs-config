@@ -52,11 +52,7 @@ func (s *server) UpdateProductionMediation(
 			success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_DecidedNothing{DecidedNothing: &agentreplv1.ProductionMediationDecidedNothing{}}
 			break
 		}
-		dispatched := &agentreplv1.ProductionMediationDispatched{}
-		for _, child := range made {
-			dispatched.Children = append(dispatched.Children, child.Ref())
-		}
-		success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_Dispatched{Dispatched: dispatched}
+		success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_Dispatched{Dispatched: dispatchedOf(made)}
 	case *agentreplv1.UpdateProductionMediationRequest_Fold:
 		folded, cerr, done := s.subjectForField(ctx, rpc, "fold.folded", action.Fold.GetFolded(), resp)
 		if done {
@@ -77,10 +73,25 @@ func (s *server) UpdateProductionMediation(
 	return connect.NewResponse(resp), nil
 }
 
+// dispatchedOf answers the children MADE, in order, as the dispatched arm.
+func dispatchedOf(made []wsm.Workspace) *agentreplv1.ProductionMediationDispatched {
+	out := &agentreplv1.ProductionMediationDispatched{}
+	for _, child := range made {
+		out.Children = append(out.Children, child.Ref())
+	}
+	return out
+}
+
 // productionDecisionOf reads a decision into the orchestrator's request.
 func productionDecisionOf(d *agentreplv1.ProductionMediationDecision) merge.ProductionDecisionRequest {
-	out := merge.ProductionDecisionRequest{Summary: d.GetSummary()}
-	for _, child := range d.GetDispatch().GetChildren() {
+	return productionDispatchOf(d.GetSummary(), d.GetDispatch())
+}
+
+// productionDispatchOf reads SUMMARY and DISPATCH's children (none for a
+// nil dispatch) into the orchestrator's request.
+func productionDispatchOf(summary string, dispatch *agentreplv1.ProductionMediationDispatch) merge.ProductionDecisionRequest {
+	out := merge.ProductionDecisionRequest{Summary: summary}
+	for _, child := range dispatch.GetChildren() {
 		kind := wsm.ProductionRemediation
 		if child.GetInvestigation() != nil {
 			kind = wsm.ProductionInvestigation
@@ -167,7 +178,7 @@ func validateUpdateProductionMediationRequest(req *agentreplv1.UpdateProductionM
 		case *agentreplv1.ProductionMediationDecision_NothingToDo:
 			return nil
 		case *agentreplv1.ProductionMediationDecision_Dispatch:
-			return validateProductionChildren(d.GetDispatch().GetChildren())
+			return validateProductionChildren("decide.dispatch.children", d.GetDispatch().GetChildren())
 		}
 		return invalid("decide.decision", "a decision is nothing_to_do or dispatch")
 	case *agentreplv1.UpdateProductionMediationRequest_Fold:
@@ -179,15 +190,15 @@ func validateUpdateProductionMediationRequest(req *agentreplv1.UpdateProductionM
 	return invalid("action", "a production mediation names its action: decide or fold")
 }
 
-// validateProductionChildren refuses a dispatch's CHILDREN when they are
-// none, or when a child has no kind, no finding, a blank statement, no
-// evidence, or a malformed site key.
-func validateProductionChildren(children []*agentreplv1.ProductionChild) *connect.Error {
+// validateProductionChildren refuses a dispatch's CHILDREN, at the request
+// path AT, when they are none, or when a child has no kind, no finding, a
+// blank statement, no evidence, or a malformed site key.
+func validateProductionChildren(at string, children []*agentreplv1.ProductionChild) *connect.Error {
 	if len(children) == 0 {
-		return invalid("decide.dispatch.children", "a dispatch names at least one child")
+		return invalid(at, "a dispatch names at least one child")
 	}
 	for i, child := range children {
-		field := fmt.Sprintf("decide.dispatch.children[%d]", i)
+		field := fmt.Sprintf("%s[%d]", at, i)
 		if child.GetWork() == nil {
 			return invalid(field+".work", "a child is a remediation or an investigation")
 		}

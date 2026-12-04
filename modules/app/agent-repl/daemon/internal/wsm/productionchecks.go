@@ -467,28 +467,36 @@ func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, 
 		} else if !touched {
 			return ErrNoProductionCheckOwed
 		}
-		named := map[string]bool{}
-		for i, child := range children {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO production_children (workspace_id, repo_key, span_until, kind, dispatched_at, ordinal) VALUES (?, ?, ?, ?, ?, ?)`,
-				string(child.Workspace), string(key), sqlrows.Nanos(until), string(child.Kind), sqlrows.Nanos(at), i); err != nil {
+		return insertProductionChildren(ctx, tx, key, until, at, children)
+	})
+}
+
+// insertProductionChildren records CHILDREN of KEY, dispatched at AT by the
+// check ending UNTIL, each claiming and naming its sites: a site an open
+// child already owns, or one two children name, is a SiteOwnedError, which
+// rolls the caller's write back whole.
+func insertProductionChildren(ctx context.Context, tx *sql.Tx, key RepoKey, until, at time.Time, children []ProductionChild) error {
+	named := map[string]bool{}
+	for i, child := range children {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO production_children (workspace_id, repo_key, span_until, kind, dispatched_at, ordinal) VALUES (?, ?, ?, ?, ?, ?)`,
+			string(child.Workspace), string(key), sqlrows.Nanos(until), string(child.Kind), sqlrows.Nanos(at), i); err != nil {
+			return err
+		}
+		for _, site := range child.Sites {
+			if named[site] {
+				return &SiteOwnedError{Site: site, Index: i}
+			}
+			named[site] = true
+			if err := claimSite(ctx, tx, key, site, child.Workspace); err != nil {
 				return err
 			}
-			for _, site := range child.Sites {
-				if named[site] {
-					return &SiteOwnedError{Site: site, Index: i}
-				}
-				named[site] = true
-				if err := claimSite(ctx, tx, key, site, child.Workspace); err != nil {
-					return err
-				}
-				if err := nameSite(ctx, tx, site, child.Workspace); err != nil {
-					return err
-				}
+			if err := nameSite(ctx, tx, site, child.Workspace); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // recordUnanswered records the check of KEY ending UNTIL decided as
