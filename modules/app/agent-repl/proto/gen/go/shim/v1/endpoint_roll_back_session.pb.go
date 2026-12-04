@@ -12,7 +12,11 @@
 //      it on).
 //   3. The query is restarted on the same vendor session, resumed at the last
 //      chain entry before the prompt, so the vendor's own conversation no
-//      longer holds the prompt or anything after it.
+//      longer holds the prompt or anything after it. A prompt that opens its
+//      conversation has no entry before it: the rollback empties the
+//      conversation, and the query restarts as a fresh vendor session under a
+//      newly minted id, announced as conversation.v1.SessionIdentityRotated
+//      once it booted (the AgentId does not move).
 //
 // THE PROMPT'S VENDOR IDENTITY IS DERIVED FROM ITS TURN ID. The shim sends each
 // prompt under a vendor message uuid computed from the turn id the daemon
@@ -419,7 +423,6 @@ type RollBackSessionFailure struct {
 	//
 	//	*RollBackSessionFailure_NoSession
 	//	*RollBackSessionFailure_PromptNotRecorded
-	//	*RollBackSessionFailure_FirstPrompt
 	//	*RollBackSessionFailure_UnseenPrompt
 	//	*RollBackSessionFailure_FilesNotRestorable
 	Cause isRollBackSessionFailure_Cause `protobuf_oneof:"cause"`
@@ -484,15 +487,6 @@ func (x *RollBackSessionFailure) GetPromptNotRecorded() *RollBackSessionPromptNo
 	return nil
 }
 
-func (x *RollBackSessionFailure) GetFirstPrompt() *RollBackSessionFirstPrompt {
-	if x != nil {
-		if x, ok := x.Cause.(*RollBackSessionFailure_FirstPrompt); ok {
-			return x.FirstPrompt
-		}
-	}
-	return nil
-}
-
 func (x *RollBackSessionFailure) GetUnseenPrompt() *RollBackSessionUnseenPrompt {
 	if x != nil {
 		if x, ok := x.Cause.(*RollBackSessionFailure_UnseenPrompt); ok {
@@ -533,13 +527,9 @@ type RollBackSessionFailure_PromptNotRecorded struct {
 	PromptNotRecorded *RollBackSessionPromptNotRecorded `protobuf:"bytes,2,opt,name=prompt_not_recorded,json=promptNotRecorded,proto3,oneof"`
 }
 
-type RollBackSessionFailure_FirstPrompt struct {
-	// The prompt is the first of its vendor conversation, so no chain entry
-	// precedes it to resume at; `/clear` starts a conversation over.
-	FirstPrompt *RollBackSessionFirstPrompt `protobuf:"bytes,3,opt,name=first_prompt,json=firstPrompt,proto3,oneof"`
-}
-
 type RollBackSessionFailure_UnseenPrompt struct {
+	// 3 (first_prompt) is reserved: a prompt that opens its conversation is
+	// rolled back like any other, to an empty conversation.
 	// The transcript after the cut point holds a prompt of a turn not in
 	// `dropped_turns`.
 	UnseenPrompt *RollBackSessionUnseenPrompt `protobuf:"bytes,4,opt,name=unseen_prompt,json=unseenPrompt,proto3,oneof"`
@@ -559,8 +549,6 @@ type RollBackSessionFailure_FilesNotRestorable struct {
 func (*RollBackSessionFailure_NoSession) isRollBackSessionFailure_Cause() {}
 
 func (*RollBackSessionFailure_PromptNotRecorded) isRollBackSessionFailure_Cause() {}
-
-func (*RollBackSessionFailure_FirstPrompt) isRollBackSessionFailure_Cause() {}
 
 func (*RollBackSessionFailure_UnseenPrompt) isRollBackSessionFailure_Cause() {}
 
@@ -640,43 +628,6 @@ func (*RollBackSessionPromptNotRecorded) Descriptor() ([]byte, []int) {
 	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{8}
 }
 
-// The prompt is its conversation's first.
-type RollBackSessionFirstPrompt struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RollBackSessionFirstPrompt) Reset() {
-	*x = RollBackSessionFirstPrompt{}
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RollBackSessionFirstPrompt) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RollBackSessionFirstPrompt) ProtoMessage() {}
-
-func (x *RollBackSessionFirstPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RollBackSessionFirstPrompt.ProtoReflect.Descriptor instead.
-func (*RollBackSessionFirstPrompt) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{9}
-}
-
 // A prompt the caller did not name sits after the cut point.
 type RollBackSessionUnseenPrompt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -688,7 +639,7 @@ type RollBackSessionUnseenPrompt struct {
 
 func (x *RollBackSessionUnseenPrompt) Reset() {
 	*x = RollBackSessionUnseenPrompt{}
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[10]
+	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -700,7 +651,7 @@ func (x *RollBackSessionUnseenPrompt) String() string {
 func (*RollBackSessionUnseenPrompt) ProtoMessage() {}
 
 func (x *RollBackSessionUnseenPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[10]
+	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -713,7 +664,7 @@ func (x *RollBackSessionUnseenPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollBackSessionUnseenPrompt.ProtoReflect.Descriptor instead.
 func (*RollBackSessionUnseenPrompt) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{10}
+	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RollBackSessionUnseenPrompt) GetVendorPromptUuid() string {
@@ -735,7 +686,7 @@ type RollBackSessionFilesNotRestorable struct {
 
 func (x *RollBackSessionFilesNotRestorable) Reset() {
 	*x = RollBackSessionFilesNotRestorable{}
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[11]
+	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +698,7 @@ func (x *RollBackSessionFilesNotRestorable) String() string {
 func (*RollBackSessionFilesNotRestorable) ProtoMessage() {}
 
 func (x *RollBackSessionFilesNotRestorable) ProtoReflect() protoreflect.Message {
-	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[11]
+	mi := &file_shim_v1_endpoint_roll_back_session_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +711,7 @@ func (x *RollBackSessionFilesNotRestorable) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use RollBackSessionFilesNotRestorable.ProtoReflect.Descriptor instead.
 func (*RollBackSessionFilesNotRestorable) Descriptor() ([]byte, []int) {
-	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{11}
+	return file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RollBackSessionFilesNotRestorable) GetVendorMessage() string {
@@ -792,19 +743,17 @@ const file_shim_v1_endpoint_roll_back_session_proto_rawDesc = "" +
 	"\x0efiles_restored\x18\x01 \x01(\v2%.shim.v1.RollBackSessionFilesRestoredH\x00R\rfilesRestored\x88\x01\x01B\x11\n" +
 	"\x0f_files_restored\"4\n" +
 	"\x1cRollBackSessionFilesRestored\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\"\xe7\x03\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\"\xb1\x03\n" +
 	"\x16RollBackSessionFailure\x12B\n" +
 	"\n" +
 	"no_session\x18\x01 \x01(\v2!.shim.v1.RollBackSessionNoSessionH\x00R\tnoSession\x12[\n" +
-	"\x13prompt_not_recorded\x18\x02 \x01(\v2).shim.v1.RollBackSessionPromptNotRecordedH\x00R\x11promptNotRecorded\x12H\n" +
-	"\ffirst_prompt\x18\x03 \x01(\v2#.shim.v1.RollBackSessionFirstPromptH\x00R\vfirstPrompt\x12K\n" +
+	"\x13prompt_not_recorded\x18\x02 \x01(\v2).shim.v1.RollBackSessionPromptNotRecordedH\x00R\x11promptNotRecorded\x12K\n" +
 	"\runseen_prompt\x18\x04 \x01(\v2$.shim.v1.RollBackSessionUnseenPromptH\x00R\funseenPrompt\x12^\n" +
 	"\x14files_not_restorable\x18\x06 \x01(\v2*.shim.v1.RollBackSessionFilesNotRestorableH\x00R\x12filesNotRestorable\x12\x16\n" +
 	"\x06detail\x18\a \x01(\tR\x06detailB\a\n" +
-	"\x05causeJ\x04\b\x05\x10\x06R\x0evendor_refused\"\x1a\n" +
+	"\x05causeJ\x04\b\x03\x10\x04J\x04\b\x05\x10\x06R\ffirst_promptR\x0evendor_refused\"\x1a\n" +
 	"\x18RollBackSessionNoSession\"\"\n" +
-	" RollBackSessionPromptNotRecorded\"\x1c\n" +
-	"\x1aRollBackSessionFirstPrompt\"K\n" +
+	" RollBackSessionPromptNotRecorded\"K\n" +
 	"\x1bRollBackSessionUnseenPrompt\x12,\n" +
 	"\x12vendor_prompt_uuid\x18\x01 \x01(\tR\x10vendorPromptUuid\"J\n" +
 	"!RollBackSessionFilesNotRestorable\x12%\n" +
@@ -822,7 +771,7 @@ func file_shim_v1_endpoint_roll_back_session_proto_rawDescGZIP() []byte {
 	return file_shim_v1_endpoint_roll_back_session_proto_rawDescData
 }
 
-var file_shim_v1_endpoint_roll_back_session_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_shim_v1_endpoint_roll_back_session_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_shim_v1_endpoint_roll_back_session_proto_goTypes = []any{
 	(*RollBackSessionRequest)(nil),            // 0: shim.v1.RollBackSessionRequest
 	(*RollBackSessionKeepFiles)(nil),          // 1: shim.v1.RollBackSessionKeepFiles
@@ -833,14 +782,13 @@ var file_shim_v1_endpoint_roll_back_session_proto_goTypes = []any{
 	(*RollBackSessionFailure)(nil),            // 6: shim.v1.RollBackSessionFailure
 	(*RollBackSessionNoSession)(nil),          // 7: shim.v1.RollBackSessionNoSession
 	(*RollBackSessionPromptNotRecorded)(nil),  // 8: shim.v1.RollBackSessionPromptNotRecorded
-	(*RollBackSessionFirstPrompt)(nil),        // 9: shim.v1.RollBackSessionFirstPrompt
-	(*RollBackSessionUnseenPrompt)(nil),       // 10: shim.v1.RollBackSessionUnseenPrompt
-	(*RollBackSessionFilesNotRestorable)(nil), // 11: shim.v1.RollBackSessionFilesNotRestorable
-	(*v1.TurnId)(nil),                         // 12: conversation.v1.TurnId
+	(*RollBackSessionUnseenPrompt)(nil),       // 9: shim.v1.RollBackSessionUnseenPrompt
+	(*RollBackSessionFilesNotRestorable)(nil), // 10: shim.v1.RollBackSessionFilesNotRestorable
+	(*v1.TurnId)(nil),                         // 11: conversation.v1.TurnId
 }
 var file_shim_v1_endpoint_roll_back_session_proto_depIdxs = []int32{
-	12, // 0: shim.v1.RollBackSessionRequest.to_before:type_name -> conversation.v1.TurnId
-	12, // 1: shim.v1.RollBackSessionRequest.dropped_turns:type_name -> conversation.v1.TurnId
+	11, // 0: shim.v1.RollBackSessionRequest.to_before:type_name -> conversation.v1.TurnId
+	11, // 1: shim.v1.RollBackSessionRequest.dropped_turns:type_name -> conversation.v1.TurnId
 	1,  // 2: shim.v1.RollBackSessionRequest.keep_files:type_name -> shim.v1.RollBackSessionKeepFiles
 	2,  // 3: shim.v1.RollBackSessionRequest.restore_files:type_name -> shim.v1.RollBackSessionRestoreFiles
 	4,  // 4: shim.v1.RollBackSessionResponse.success:type_name -> shim.v1.RollBackSessionSuccess
@@ -848,14 +796,13 @@ var file_shim_v1_endpoint_roll_back_session_proto_depIdxs = []int32{
 	5,  // 6: shim.v1.RollBackSessionSuccess.files_restored:type_name -> shim.v1.RollBackSessionFilesRestored
 	7,  // 7: shim.v1.RollBackSessionFailure.no_session:type_name -> shim.v1.RollBackSessionNoSession
 	8,  // 8: shim.v1.RollBackSessionFailure.prompt_not_recorded:type_name -> shim.v1.RollBackSessionPromptNotRecorded
-	9,  // 9: shim.v1.RollBackSessionFailure.first_prompt:type_name -> shim.v1.RollBackSessionFirstPrompt
-	10, // 10: shim.v1.RollBackSessionFailure.unseen_prompt:type_name -> shim.v1.RollBackSessionUnseenPrompt
-	11, // 11: shim.v1.RollBackSessionFailure.files_not_restorable:type_name -> shim.v1.RollBackSessionFilesNotRestorable
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	9,  // 9: shim.v1.RollBackSessionFailure.unseen_prompt:type_name -> shim.v1.RollBackSessionUnseenPrompt
+	10, // 10: shim.v1.RollBackSessionFailure.files_not_restorable:type_name -> shim.v1.RollBackSessionFilesNotRestorable
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_shim_v1_endpoint_roll_back_session_proto_init() }
@@ -875,7 +822,6 @@ func file_shim_v1_endpoint_roll_back_session_proto_init() {
 	file_shim_v1_endpoint_roll_back_session_proto_msgTypes[6].OneofWrappers = []any{
 		(*RollBackSessionFailure_NoSession)(nil),
 		(*RollBackSessionFailure_PromptNotRecorded)(nil),
-		(*RollBackSessionFailure_FirstPrompt)(nil),
 		(*RollBackSessionFailure_UnseenPrompt)(nil),
 		(*RollBackSessionFailure_FilesNotRestorable)(nil),
 	}
@@ -885,7 +831,7 @@ func file_shim_v1_endpoint_roll_back_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shim_v1_endpoint_roll_back_session_proto_rawDesc), len(file_shim_v1_endpoint_roll_back_session_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

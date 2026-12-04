@@ -154,7 +154,7 @@ func TestATriedTurnThatIsNotReHeldStaysAsItWas(t *testing.T) {
 		{name: "the turn was killed", how: wsm.CloseKilled, block: "usage_limit"},
 		{name: "the turn failed with no vendor block", how: wsm.CloseFailed, block: ""},
 		{name: "the cut was refused: it stays in the vendor conversation", how: wsm.CloseFailed, block: "usage_limit",
-			rollBackErr: errors.New("RollBackSession refused: first_prompt"), wantCut: true},
+			rollBackErr: errors.New("RollBackSession refused: unseen_prompt"), wantCut: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

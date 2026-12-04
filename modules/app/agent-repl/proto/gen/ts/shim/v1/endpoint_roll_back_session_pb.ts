@@ -12,7 +12,11 @@
 //      it on).
 //   3. The query is restarted on the same vendor session, resumed at the last
 //      chain entry before the prompt, so the vendor's own conversation no
-//      longer holds the prompt or anything after it.
+//      longer holds the prompt or anything after it. A prompt that opens its
+//      conversation has no entry before it: the rollback empties the
+//      conversation, and the query restarts as a fresh vendor session under a
+//      newly minted id, announced as conversation.v1.SessionIdentityRotated
+//      once it booted (the AgentId does not move).
 //
 // THE PROMPT'S VENDOR IDENTITY IS DERIVED FROM ITS TURN ID. The shim sends each
 // prompt under a vendor message uuid computed from the turn id the daemon
@@ -37,7 +41,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shim/v1/endpoint_roll_back_session.proto.
  */
 export const file_shim_v1_endpoint_roll_back_session: GenFile = /*@__PURE__*/
-  fileDesc("CihzaGltL3YxL2VuZHBvaW50X3JvbGxfYmFja19zZXNzaW9uLnByb3RvEgdzaGltLnYxIvUBChZSb2xsQmFja1Nlc3Npb25SZXF1ZXN0EioKCXRvX2JlZm9yZRgBIAEoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSLgoNZHJvcHBlZF90dXJucxgCIAMoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSNwoKa2VlcF9maWxlcxgDIAEoCzIhLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uS2VlcEZpbGVzSAASPQoNcmVzdG9yZV9maWxlcxgEIAEoCzIkLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uUmVzdG9yZUZpbGVzSABCBwoFZmlsZXMiGgoYUm9sbEJhY2tTZXNzaW9uS2VlcEZpbGVzIh0KG1JvbGxCYWNrU2Vzc2lvblJlc3RvcmVGaWxlcyKLAQoXUm9sbEJhY2tTZXNzaW9uUmVzcG9uc2USMgoHc3VjY2VzcxgBIAEoCzIfLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uU3VjY2Vzc0gAEjIKB2ZhaWx1cmUYAiABKAsyHy5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvbkZhaWx1cmVIAEIICgZyZXN1bHQibwoWUm9sbEJhY2tTZXNzaW9uU3VjY2VzcxJCCg5maWxlc19yZXN0b3JlZBgBIAEoCzIlLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uRmlsZXNSZXN0b3JlZEgAiAEBQhEKD19maWxlc19yZXN0b3JlZCItChxSb2xsQmFja1Nlc3Npb25GaWxlc1Jlc3RvcmVkEg0KBXBhdGhzGAEgAygJIpIDChZSb2xsQmFja1Nlc3Npb25GYWlsdXJlEjcKCm5vX3Nlc3Npb24YASABKAsyIS5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvbk5vU2Vzc2lvbkgAEkgKE3Byb21wdF9ub3RfcmVjb3JkZWQYAiABKAsyKS5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvblByb21wdE5vdFJlY29yZGVkSAASOwoMZmlyc3RfcHJvbXB0GAMgASgLMiMuc2hpbS52MS5Sb2xsQmFja1Nlc3Npb25GaXJzdFByb21wdEgAEj0KDXVuc2Vlbl9wcm9tcHQYBCABKAsyJC5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvblVuc2VlblByb21wdEgAEkoKFGZpbGVzX25vdF9yZXN0b3JhYmxlGAYgASgLMiouc2hpbS52MS5Sb2xsQmFja1Nlc3Npb25GaWxlc05vdFJlc3RvcmFibGVIABIOCgZkZXRhaWwYByABKAlCBwoFY2F1c2VKBAgFEAZSDnZlbmRvcl9yZWZ1c2VkIhoKGFJvbGxCYWNrU2Vzc2lvbk5vU2Vzc2lvbiIiCiBSb2xsQmFja1Nlc3Npb25Qcm9tcHROb3RSZWNvcmRlZCIcChpSb2xsQmFja1Nlc3Npb25GaXJzdFByb21wdCI5ChtSb2xsQmFja1Nlc3Npb25VbnNlZW5Qcm9tcHQSGgoSdmVuZG9yX3Byb21wdF91dWlkGAEgASgJIjsKIVJvbGxCYWNrU2Vzc2lvbkZpbGVzTm90UmVzdG9yYWJsZRIWCg52ZW5kb3JfbWVzc2FnZRgBIAEoCUIgWh5hZ2VudHJlcGwvcHJvdG8vc2hpbS92MTtzaGltdjFiBnByb3RvMw", [file_conversation_v1_turn]);
+  fileDesc("CihzaGltL3YxL2VuZHBvaW50X3JvbGxfYmFja19zZXNzaW9uLnByb3RvEgdzaGltLnYxIvUBChZSb2xsQmFja1Nlc3Npb25SZXF1ZXN0EioKCXRvX2JlZm9yZRgBIAEoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSLgoNZHJvcHBlZF90dXJucxgCIAMoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSNwoKa2VlcF9maWxlcxgDIAEoCzIhLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uS2VlcEZpbGVzSAASPQoNcmVzdG9yZV9maWxlcxgEIAEoCzIkLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uUmVzdG9yZUZpbGVzSABCBwoFZmlsZXMiGgoYUm9sbEJhY2tTZXNzaW9uS2VlcEZpbGVzIh0KG1JvbGxCYWNrU2Vzc2lvblJlc3RvcmVGaWxlcyKLAQoXUm9sbEJhY2tTZXNzaW9uUmVzcG9uc2USMgoHc3VjY2VzcxgBIAEoCzIfLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uU3VjY2Vzc0gAEjIKB2ZhaWx1cmUYAiABKAsyHy5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvbkZhaWx1cmVIAEIICgZyZXN1bHQibwoWUm9sbEJhY2tTZXNzaW9uU3VjY2VzcxJCCg5maWxlc19yZXN0b3JlZBgBIAEoCzIlLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uRmlsZXNSZXN0b3JlZEgAiAEBQhEKD19maWxlc19yZXN0b3JlZCItChxSb2xsQmFja1Nlc3Npb25GaWxlc1Jlc3RvcmVkEg0KBXBhdGhzGAEgAygJIukCChZSb2xsQmFja1Nlc3Npb25GYWlsdXJlEjcKCm5vX3Nlc3Npb24YASABKAsyIS5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvbk5vU2Vzc2lvbkgAEkgKE3Byb21wdF9ub3RfcmVjb3JkZWQYAiABKAsyKS5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvblByb21wdE5vdFJlY29yZGVkSAASPQoNdW5zZWVuX3Byb21wdBgEIAEoCzIkLnNoaW0udjEuUm9sbEJhY2tTZXNzaW9uVW5zZWVuUHJvbXB0SAASSgoUZmlsZXNfbm90X3Jlc3RvcmFibGUYBiABKAsyKi5zaGltLnYxLlJvbGxCYWNrU2Vzc2lvbkZpbGVzTm90UmVzdG9yYWJsZUgAEg4KBmRldGFpbBgHIAEoCUIHCgVjYXVzZUoECAMQBEoECAUQBlIMZmlyc3RfcHJvbXB0Ug52ZW5kb3JfcmVmdXNlZCIaChhSb2xsQmFja1Nlc3Npb25Ob1Nlc3Npb24iIgogUm9sbEJhY2tTZXNzaW9uUHJvbXB0Tm90UmVjb3JkZWQiOQobUm9sbEJhY2tTZXNzaW9uVW5zZWVuUHJvbXB0EhoKEnZlbmRvcl9wcm9tcHRfdXVpZBgBIAEoCSI7CiFSb2xsQmFja1Nlc3Npb25GaWxlc05vdFJlc3RvcmFibGUSFgoOdmVuZG9yX21lc3NhZ2UYASABKAlCIFoeYWdlbnRyZXBsL3Byb3RvL3NoaW0vdjE7c2hpbXYxYgZwcm90bzM", [file_conversation_v1_turn]);
 
 /**
  * The rollback to perform.
@@ -232,15 +236,8 @@ export type RollBackSessionFailure = Message<"shim.v1.RollBackSessionFailure"> &
     case: "promptNotRecorded";
   } | {
     /**
-     * The prompt is the first of its vendor conversation, so no chain entry
-     * precedes it to resume at; `/clear` starts a conversation over.
-     *
-     * @generated from field: shim.v1.RollBackSessionFirstPrompt first_prompt = 3;
-     */
-    value: RollBackSessionFirstPrompt;
-    case: "firstPrompt";
-  } | {
-    /**
+     * 3 (first_prompt) is reserved: a prompt that opens its conversation is
+     * rolled back like any other, to an empty conversation.
      * The transcript after the cut point holds a prompt of a turn not in
      * `dropped_turns`.
      *
@@ -310,21 +307,6 @@ export const RollBackSessionPromptNotRecordedSchema: GenMessage<RollBackSessionP
   messageDesc(file_shim_v1_endpoint_roll_back_session, 8);
 
 /**
- * The prompt is its conversation's first.
- *
- * @generated from message shim.v1.RollBackSessionFirstPrompt
- */
-export type RollBackSessionFirstPrompt = Message<"shim.v1.RollBackSessionFirstPrompt"> & {
-};
-
-/**
- * Describes the message shim.v1.RollBackSessionFirstPrompt.
- * Use `create(RollBackSessionFirstPromptSchema)` to create a new message.
- */
-export const RollBackSessionFirstPromptSchema: GenMessage<RollBackSessionFirstPrompt> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_roll_back_session, 9);
-
-/**
  * A prompt the caller did not name sits after the cut point.
  *
  * @generated from message shim.v1.RollBackSessionUnseenPrompt
@@ -343,7 +325,7 @@ export type RollBackSessionUnseenPrompt = Message<"shim.v1.RollBackSessionUnseen
  * Use `create(RollBackSessionUnseenPromptSchema)` to create a new message.
  */
 export const RollBackSessionUnseenPromptSchema: GenMessage<RollBackSessionUnseenPrompt> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_roll_back_session, 10);
+  messageDesc(file_shim_v1_endpoint_roll_back_session, 9);
 
 /**
  * The vendor refused the cut.
@@ -365,5 +347,5 @@ export type RollBackSessionFilesNotRestorable = Message<"shim.v1.RollBackSession
  * Use `create(RollBackSessionFilesNotRestorableSchema)` to create a new message.
  */
 export const RollBackSessionFilesNotRestorableSchema: GenMessage<RollBackSessionFilesNotRestorable> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_roll_back_session, 11);
+  messageDesc(file_shim_v1_endpoint_roll_back_session, 10);
 

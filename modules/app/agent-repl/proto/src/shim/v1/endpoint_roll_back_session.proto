@@ -12,7 +12,11 @@
 //      it on).
 //   3. The query is restarted on the same vendor session, resumed at the last
 //      chain entry before the prompt, so the vendor's own conversation no
-//      longer holds the prompt or anything after it.
+//      longer holds the prompt or anything after it. A prompt that opens its
+//      conversation has no entry before it: the rollback empties the
+//      conversation, and the query restarts as a fresh vendor session under a
+//      newly minted id, announced as conversation.v1.SessionIdentityRotated
+//      once it booted (the AgentId does not move).
 //
 // THE PROMPT'S VENDOR IDENTITY IS DERIVED FROM ITS TURN ID. The shim sends each
 // prompt under a vendor message uuid computed from the turn id the daemon
@@ -79,17 +83,16 @@ message RollBackSessionFilesRestored {
 // Not rolled back. THE ARM IS WHY. Every arm leaves the vendor conversation
 // as it was, except that an open turn may already have been interrupted.
 message RollBackSessionFailure {
-  reserved 5;
-  reserved "vendor_refused";
+  reserved 3, 5;
+  reserved "first_prompt", "vendor_refused";
   oneof cause {
     // No session is open on this shim.
     RollBackSessionNoSession no_session = 1;
     // The vendor transcript holds no record of the prompt (it was never
     // recorded, or belongs to another vendor session).
     RollBackSessionPromptNotRecorded prompt_not_recorded = 2;
-    // The prompt is the first of its vendor conversation, so no chain entry
-    // precedes it to resume at; `/clear` starts a conversation over.
-    RollBackSessionFirstPrompt first_prompt = 3;
+    // 3 (first_prompt) is reserved: a prompt that opens its conversation is
+    // rolled back like any other, to an empty conversation.
     // The transcript after the cut point holds a prompt of a turn not in
     // `dropped_turns`.
     RollBackSessionUnseenPrompt unseen_prompt = 4;
@@ -109,8 +112,6 @@ message RollBackSessionFailure {
 message RollBackSessionNoSession {}
 // The prompt has no record in the vendor transcript.
 message RollBackSessionPromptNotRecorded {}
-// The prompt is its conversation's first.
-message RollBackSessionFirstPrompt {}
 // A prompt the caller did not name sits after the cut point.
 message RollBackSessionUnseenPrompt {
   // The vendor uuid of the first such prompt record.

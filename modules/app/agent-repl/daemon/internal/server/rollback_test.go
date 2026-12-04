@@ -432,7 +432,7 @@ func TestRollBackShimRefusalArmsMapToMatchingRollBackErrorArms(t *testing.T) {
 	}{
 		{name: "files not restorable", arm: workspace.ArmShimFilesNotRestorable, carriesVendor: true},
 		{name: "no session", arm: workspace.ArmShimNoSession, carriesVendor: false},
-		{name: "first prompt", arm: workspace.ArmShimFirstPrompt, carriesVendor: false},
+		{name: "unseen prompt", arm: workspace.ArmShimUnseenPrompt, carriesVendor: false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -459,9 +459,9 @@ func TestRollBackShimRefusalArmsMapToMatchingRollBackErrorArms(t *testing.T) {
 				if cause.GetNoSession() == nil {
 					t.Fatalf("result = %v, want no_session", resp.Msg.GetResult())
 				}
-			case workspace.ArmShimFirstPrompt:
-				if cause.GetFirstPrompt() == nil {
-					t.Fatalf("result = %v, want first_prompt", resp.Msg.GetResult())
+			case workspace.ArmShimUnseenPrompt:
+				if cause.GetUnseenPrompt() == nil {
+					t.Fatalf("result = %v, want unseen_prompt", resp.Msg.GetResult())
 				}
 			}
 			if tc.carriesVendor {
@@ -888,7 +888,7 @@ func TestRollBackRefusalOfMapsEachRefusalAndRejectsAFailure(t *testing.T) {
 		wantOK  bool
 	}{
 		{name: "changed holds are a stale plan", err: fmt.Errorf("wrapped: %w", promptqueue.ErrHoldsChanged), wantArm: "plan_stale", wantOK: true},
-		{name: "a shim refusal names its arm", err: &workspace.ShimRefusal{Arm: workspace.ArmShimFirstPrompt}, wantArm: workspace.ArmShimFirstPrompt, wantOK: true},
+		{name: "a shim refusal names its arm", err: &workspace.ShimRefusal{Arm: workspace.ArmShimUnseenPrompt}, wantArm: workspace.ArmShimUnseenPrompt, wantOK: true},
 		{name: "a failure is no refusal", err: errors.New("transport gone"), wantOK: false},
 	}
 	for _, tc := range tests {
@@ -1073,8 +1073,8 @@ func TestInterruptRollingBackRefusedRelaysWhyThePromptStayed(t *testing.T) {
 		err   error
 		check func(*agentreplv1.RollBackError) bool
 	}{
-		{name: "first prompt", err: &workspace.ShimRefusal{Arm: workspace.ArmShimFirstPrompt},
-			check: func(c *agentreplv1.RollBackError) bool { return c.GetFirstPrompt() != nil }},
+		{name: "unseen prompt", err: &workspace.ShimRefusal{Arm: workspace.ArmShimUnseenPrompt},
+			check: func(c *agentreplv1.RollBackError) bool { return c.GetUnseenPrompt() != nil }},
 		{name: "holds changed", err: promptqueue.ErrHoldsChanged,
 			check: func(c *agentreplv1.RollBackError) bool { return c.GetPlanStale() != nil }},
 	}

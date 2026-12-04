@@ -3182,8 +3182,7 @@ Owner ruling, 2026-10-06 (`internal/promptqueue/vendorblock.go`,
   user record and a `<synthetic>` `isApiErrorMessage` 429 record in the
   transcript, and the next prompt chains after both), so a redelivery would
   say it twice. The feed shows no failed exchange; the prompt is in the tray.
-  A cut that cannot be made (first prompt, unseen prompt, vendor refusal, no
-  session) leaves the attempt as the failed turn it was and re-holds nothing
+  A cut that cannot be made (unseen prompt, vendor refusal, no session) leaves the attempt as the failed turn it was and re-holds nothing
   (WARN); a prompt the vendor never recorded is re-held with nothing cut. The
   try is remembered in memory only: a daemon restart while the tried turn runs
   leaves it an ordinary turn.

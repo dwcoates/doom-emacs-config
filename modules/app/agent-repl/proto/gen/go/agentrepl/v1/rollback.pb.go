@@ -90,7 +90,6 @@ type RollBackError struct {
 	//	*RollBackError_PlanStale
 	//	*RollBackError_NoSession
 	//	*RollBackError_PromptNotRecorded
-	//	*RollBackError_FirstPrompt
 	//	*RollBackError_UnseenPrompt
 	//	*RollBackError_FilesNotRestorable
 	Cause         isRollBackError_Cause `protobuf_oneof:"cause"`
@@ -198,15 +197,6 @@ func (x *RollBackError) GetPromptNotRecorded() *RollBackPromptNotRecorded {
 	return nil
 }
 
-func (x *RollBackError) GetFirstPrompt() *RollBackFirstPrompt {
-	if x != nil {
-		if x, ok := x.Cause.(*RollBackError_FirstPrompt); ok {
-			return x.FirstPrompt
-		}
-	}
-	return nil
-}
-
 func (x *RollBackError) GetUnseenPrompt() *RollBackUnseenPrompt {
 	if x != nil {
 		if x, ok := x.Cause.(*RollBackError_UnseenPrompt); ok {
@@ -267,13 +257,9 @@ type RollBackError_PromptNotRecorded struct {
 	PromptNotRecorded *RollBackPromptNotRecorded `protobuf:"bytes,7,opt,name=prompt_not_recorded,json=promptNotRecorded,proto3,oneof"`
 }
 
-type RollBackError_FirstPrompt struct {
-	// The prompt is the first of its vendor conversation; `/clear` starts a
-	// conversation over.
-	FirstPrompt *RollBackFirstPrompt `protobuf:"bytes,8,opt,name=first_prompt,json=firstPrompt,proto3,oneof"`
-}
-
 type RollBackError_UnseenPrompt struct {
+	// 8 (first_prompt) is reserved: the first prompt of a conversation is
+	// rolled back like any other, to an empty conversation.
 	// The vendor conversation holds a prompt after this one that the feed
 	// never drew, so rolling back would drop something unseen.
 	UnseenPrompt *RollBackUnseenPrompt `protobuf:"bytes,9,opt,name=unseen_prompt,json=unseenPrompt,proto3,oneof"`
@@ -301,8 +287,6 @@ func (*RollBackError_PlanStale) isRollBackError_Cause() {}
 func (*RollBackError_NoSession) isRollBackError_Cause() {}
 
 func (*RollBackError_PromptNotRecorded) isRollBackError_Cause() {}
-
-func (*RollBackError_FirstPrompt) isRollBackError_Cause() {}
 
 func (*RollBackError_UnseenPrompt) isRollBackError_Cause() {}
 
@@ -599,43 +583,6 @@ func (*RollBackPromptNotRecorded) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{8}
 }
 
-// The prompt is its conversation's first.
-type RollBackFirstPrompt struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RollBackFirstPrompt) Reset() {
-	*x = RollBackFirstPrompt{}
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RollBackFirstPrompt) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RollBackFirstPrompt) ProtoMessage() {}
-
-func (x *RollBackFirstPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RollBackFirstPrompt.ProtoReflect.Descriptor instead.
-func (*RollBackFirstPrompt) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{9}
-}
-
 // An unseen prompt follows the cut point.
 type RollBackUnseenPrompt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -645,7 +592,7 @@ type RollBackUnseenPrompt struct {
 
 func (x *RollBackUnseenPrompt) Reset() {
 	*x = RollBackUnseenPrompt{}
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_rollback_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +604,7 @@ func (x *RollBackUnseenPrompt) String() string {
 func (*RollBackUnseenPrompt) ProtoMessage() {}
 
 func (x *RollBackUnseenPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[10]
+	mi := &file_agentrepl_v1_rollback_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +617,7 @@ func (x *RollBackUnseenPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollBackUnseenPrompt.ProtoReflect.Descriptor instead.
 func (*RollBackUnseenPrompt) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{10}
+	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{9}
 }
 
 // The files cannot be restored.
@@ -684,7 +631,7 @@ type RollBackFilesNotRestorable struct {
 
 func (x *RollBackFilesNotRestorable) Reset() {
 	*x = RollBackFilesNotRestorable{}
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_rollback_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +643,7 @@ func (x *RollBackFilesNotRestorable) String() string {
 func (*RollBackFilesNotRestorable) ProtoMessage() {}
 
 func (x *RollBackFilesNotRestorable) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_rollback_proto_msgTypes[11]
+	mi := &file_agentrepl_v1_rollback_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +656,7 @@ func (x *RollBackFilesNotRestorable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollBackFilesNotRestorable.ProtoReflect.Descriptor instead.
 func (*RollBackFilesNotRestorable) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{11}
+	return file_agentrepl_v1_rollback_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RollBackFilesNotRestorable) GetVendorMessage() string {
@@ -725,7 +672,7 @@ const file_agentrepl_v1_rollback_proto_rawDesc = "" +
 	"\n" +
 	"\x1bagentrepl/v1/rollback.proto\x12\fagentrepl.v1\"%\n" +
 	"\rRollbackToken\x12\x14\n" +
-	"\x05value\x18\x01 \x01(\tR\x05value\"\xf6\x06\n" +
+	"\x05value\x18\x01 \x01(\tR\x05value\"\xc2\x06\n" +
 	"\rRollBackError\x12U\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2&.agentrepl.v1.RollBackUnknownWorkspaceH\x00R\x10unknownWorkspace\x12b\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v2*.agentrepl.v1.RollBackWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12U\n" +
@@ -735,12 +682,11 @@ const file_agentrepl_v1_rollback_proto_rawDesc = "" +
 	"plan_stale\x18\x05 \x01(\v2\x1f.agentrepl.v1.RollBackPlanStaleH\x00R\tplanStale\x12@\n" +
 	"\n" +
 	"no_session\x18\x06 \x01(\v2\x1f.agentrepl.v1.RollBackNoSessionH\x00R\tnoSession\x12Y\n" +
-	"\x13prompt_not_recorded\x18\a \x01(\v2'.agentrepl.v1.RollBackPromptNotRecordedH\x00R\x11promptNotRecorded\x12F\n" +
-	"\ffirst_prompt\x18\b \x01(\v2!.agentrepl.v1.RollBackFirstPromptH\x00R\vfirstPrompt\x12I\n" +
+	"\x13prompt_not_recorded\x18\a \x01(\v2'.agentrepl.v1.RollBackPromptNotRecordedH\x00R\x11promptNotRecorded\x12I\n" +
 	"\runseen_prompt\x18\t \x01(\v2\".agentrepl.v1.RollBackUnseenPromptH\x00R\funseenPrompt\x12\\\n" +
 	"\x14files_not_restorable\x18\v \x01(\v2(.agentrepl.v1.RollBackFilesNotRestorableH\x00R\x12filesNotRestorableB\a\n" +
-	"\x05causeJ\x04\b\n" +
-	"\x10\vJ\x04\b\f\x10\rR\x0evendor_refusedR\x0fentry_not_found\"\x1a\n" +
+	"\x05causeJ\x04\b\b\x10\tJ\x04\b\n" +
+	"\x10\vJ\x04\b\f\x10\rR\ffirst_promptR\x0evendor_refusedR\x0fentry_not_found\"\x1a\n" +
 	"\x18RollBackUnknownWorkspace\"A\n" +
 	"\x1cRollBackWorkspaceRefMismatch\x12!\n" +
 	"\fregistry_dir\x18\x01 \x01(\tR\vregistryDir\"4\n" +
@@ -752,8 +698,7 @@ const file_agentrepl_v1_rollback_proto_rawDesc = "" +
 	"\b_address\"\x13\n" +
 	"\x11RollBackPlanStale\"\x13\n" +
 	"\x11RollBackNoSession\"\x1b\n" +
-	"\x19RollBackPromptNotRecorded\"\x15\n" +
-	"\x13RollBackFirstPrompt\"\x16\n" +
+	"\x19RollBackPromptNotRecorded\"\x16\n" +
 	"\x14RollBackUnseenPrompt\"C\n" +
 	"\x1aRollBackFilesNotRestorable\x12%\n" +
 	"\x0evendor_message\x18\x01 \x01(\tR\rvendorMessageB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
@@ -770,7 +715,7 @@ func file_agentrepl_v1_rollback_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_rollback_proto_rawDescData
 }
 
-var file_agentrepl_v1_rollback_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_agentrepl_v1_rollback_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_agentrepl_v1_rollback_proto_goTypes = []any{
 	(*RollbackToken)(nil),                // 0: agentrepl.v1.RollbackToken
 	(*RollBackError)(nil),                // 1: agentrepl.v1.RollBackError
@@ -781,9 +726,8 @@ var file_agentrepl_v1_rollback_proto_goTypes = []any{
 	(*RollBackPlanStale)(nil),            // 6: agentrepl.v1.RollBackPlanStale
 	(*RollBackNoSession)(nil),            // 7: agentrepl.v1.RollBackNoSession
 	(*RollBackPromptNotRecorded)(nil),    // 8: agentrepl.v1.RollBackPromptNotRecorded
-	(*RollBackFirstPrompt)(nil),          // 9: agentrepl.v1.RollBackFirstPrompt
-	(*RollBackUnseenPrompt)(nil),         // 10: agentrepl.v1.RollBackUnseenPrompt
-	(*RollBackFilesNotRestorable)(nil),   // 11: agentrepl.v1.RollBackFilesNotRestorable
+	(*RollBackUnseenPrompt)(nil),         // 9: agentrepl.v1.RollBackUnseenPrompt
+	(*RollBackFilesNotRestorable)(nil),   // 10: agentrepl.v1.RollBackFilesNotRestorable
 }
 var file_agentrepl_v1_rollback_proto_depIdxs = []int32{
 	2,  // 0: agentrepl.v1.RollBackError.unknown_workspace:type_name -> agentrepl.v1.RollBackUnknownWorkspace
@@ -793,14 +737,13 @@ var file_agentrepl_v1_rollback_proto_depIdxs = []int32{
 	6,  // 4: agentrepl.v1.RollBackError.plan_stale:type_name -> agentrepl.v1.RollBackPlanStale
 	7,  // 5: agentrepl.v1.RollBackError.no_session:type_name -> agentrepl.v1.RollBackNoSession
 	8,  // 6: agentrepl.v1.RollBackError.prompt_not_recorded:type_name -> agentrepl.v1.RollBackPromptNotRecorded
-	9,  // 7: agentrepl.v1.RollBackError.first_prompt:type_name -> agentrepl.v1.RollBackFirstPrompt
-	10, // 8: agentrepl.v1.RollBackError.unseen_prompt:type_name -> agentrepl.v1.RollBackUnseenPrompt
-	11, // 9: agentrepl.v1.RollBackError.files_not_restorable:type_name -> agentrepl.v1.RollBackFilesNotRestorable
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	9,  // 7: agentrepl.v1.RollBackError.unseen_prompt:type_name -> agentrepl.v1.RollBackUnseenPrompt
+	10, // 8: agentrepl.v1.RollBackError.files_not_restorable:type_name -> agentrepl.v1.RollBackFilesNotRestorable
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_rollback_proto_init() }
@@ -816,7 +759,6 @@ func file_agentrepl_v1_rollback_proto_init() {
 		(*RollBackError_PlanStale)(nil),
 		(*RollBackError_NoSession)(nil),
 		(*RollBackError_PromptNotRecorded)(nil),
-		(*RollBackError_FirstPrompt)(nil),
 		(*RollBackError_UnseenPrompt)(nil),
 		(*RollBackError_FilesNotRestorable)(nil),
 	}
@@ -827,7 +769,7 @@ func file_agentrepl_v1_rollback_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_rollback_proto_rawDesc), len(file_agentrepl_v1_rollback_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

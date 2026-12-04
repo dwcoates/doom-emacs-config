@@ -20,8 +20,8 @@ message RollbackToken {
 // feed, the held prompts and the files as they were, except that a running
 // turn may already have been interrupted.
 message RollBackError {
-  reserved 10, 12;
-  reserved "vendor_refused", "entry_not_found";
+  reserved 8, 10, 12;
+  reserved "first_prompt", "vendor_refused", "entry_not_found";
   oneof cause {
     // The workspace id is not in the daemon's registry.
     RollBackUnknownWorkspace unknown_workspace = 1;
@@ -40,9 +40,8 @@ message RollBackError {
     RollBackNoSession no_session = 6;
     // The vendor transcript holds no record of the prompt.
     RollBackPromptNotRecorded prompt_not_recorded = 7;
-    // The prompt is the first of its vendor conversation; `/clear` starts a
-    // conversation over.
-    RollBackFirstPrompt first_prompt = 8;
+    // 8 (first_prompt) is reserved: the first prompt of a conversation is
+    // rolled back like any other, to an empty conversation.
     // The vendor conversation holds a prompt after this one that the feed
     // never drew, so rolling back would drop something unseen.
     RollBackUnseenPrompt unseen_prompt = 9;
@@ -84,8 +83,6 @@ message RollBackPlanStale {}
 message RollBackNoSession {}
 // The prompt has no record in the vendor transcript.
 message RollBackPromptNotRecorded {}
-// The prompt is its conversation's first.
-message RollBackFirstPrompt {}
 // An unseen prompt follows the cut point.
 message RollBackUnseenPrompt {}
 // The files cannot be restored.

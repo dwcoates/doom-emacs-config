@@ -1125,7 +1125,7 @@ func TestInterruptRollingBackRefusedKillsTheTurnAndCarriesTheRefusal(t *testing.
 		arrange func(f *fixture)
 	}{
 		{name: "shim refusal", arrange: func(f *fixture) {
-			f.shim.rollBackErr = &ShimRefusal{Verb: "RollBackSession", Arm: ArmShimFirstPrompt, Detail: "first"}
+			f.shim.rollBackErr = &ShimRefusal{Verb: "RollBackSession", Arm: ArmShimUnseenPrompt, Detail: "unseen"}
 		}},
 		{name: "holds changed", arrange: func(f *fixture) { f.queue.rollBackErr = promptqueue.ErrHoldsChanged }},
 	}

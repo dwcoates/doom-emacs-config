@@ -1261,14 +1261,13 @@ to the oldest."
     (:no-session info "there is no running session to roll back")
     (:prompt-not-reachable info "that prompt can no longer be rolled back to; press the key again")
     (:prompt-not-recorded warn "the conversation holds no record of that prompt")
-    (:first-prompt info "the first prompt can't be rolled back; /clear starts over")
     (:unseen-prompt info "a later prompt the feed never showed would be dropped")
     (:files-not-restorable info "files can't be restored to that prompt"))
   "Each rollback refusal arm of the daemon: (ARM LEVEL WORDS).
 The arms are those of PlanRollback, RollBack and ListRollbackPrompts.
 WORDS are the arm in plain words.  LEVEL is what its log record is
 written at.  An arm that answers the reader's request with the
-conversation's own state (its first prompt, a plan gone stale, a file
+conversation's own state (a plan gone stale, an unseen prompt, a file
 checkpoint the vendor lacks) is an ORDINARY ANSWER, at `info', as the
 daemon and the shim record it: the reader is told by the flash.  An arm
 that says the editor and the daemon disagree about the workspace, or the

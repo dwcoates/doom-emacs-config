@@ -1036,12 +1036,17 @@ The contract is `endpoint_start_turn.proto` (`StartTurnRequest.turn`) and
   conversation is the transcript walked from its head through `parentUuid`
   (and `logicalParentUuid` across a compaction), never file order — the vendor
   never rewrites its file, so a dropped branch stays in it. The prompt must be
-  a user record on that chain (`prompt_not_recorded` otherwise), must have a
-  parent (`first_prompt`), and every later PROMPT record (`isPromptRecord`:
+  a user record on that chain (`prompt_not_recorded` otherwise), and every
+  later PROMPT record (`isPromptRecord`:
   not a tool-result carrier, meta, compaction summary, keep-alive, interrupt
   marker, task notification, or a record whose `origin` is not a person) must
   be a dropped turn's (`unseen_prompt`). The shim's own keep-alives are
-  known to it and never unseen.
+  known to it and never unseen. A prompt with no parent opens the
+  conversation: its cut names no fork point and EMPTIES the conversation
+  (owner ruling, 2026-12-04), so the restart behind the answer binds a fresh
+  vendor session under a newly minted id and rotates the identity to it once
+  it booted, exactly as the cold gate's clear does. The guard is never armed
+  for it (`emptied`), since nothing is resumed.
 - **ONE RULE ENDS THE LIVE CONVERSATION** (`readLiveChain`, `liveEnd`): the
   vendor never rewrites its file, so until the next send appends past a fork
   point the file's tail still sits on the dropped branch. The conversation is
@@ -1055,8 +1060,10 @@ The contract is `endpoint_start_turn.proto` (`StartTurnRequest.turn`) and
   planned, where StartSession resumes (`resumeSessionAt`, never
   `resumeDropsTurn`), where the cold gate's compaction query resumes, and
   where `resumePlainly` resumes after a refused cut. A rolled-back prompt
-  that opens the chain is a broken invariant: logged at ERROR and the resume
-  refused (`vendor_start_failed`).
+  that opens the chain ends it EMPTY (`liveEnd` `empty`): StartSession then
+  starts the conversation as a fresh vendor session under a minted id and
+  announces the rotation (`rolledBackToEmpty`), and `resumeAtLiveEnd` throws,
+  since such a conversation is never resumed.
 - **THE GUARD IS ARMED ONLY WHERE IT AGREES** (`planCut`, `GuardArming`):
   `resumeDropsTurn` is passed for a single dropped turn whose every entry
   past the fork point the guard lets go (`guardAttributes`, the one reading

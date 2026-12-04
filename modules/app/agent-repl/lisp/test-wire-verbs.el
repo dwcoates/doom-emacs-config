@@ -4273,10 +4273,10 @@ rollback refusal when none was attempted."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (agent-repl-wire-decode-interrupt-response
                     (agent-repl-test-wire-verbs--parse
-                     "{\"success\":{\"interruptedTurn\":{\"notRolledBack\":{\"cause\":{\"firstPrompt\":{}}}}}}"))
+                     "{\"success\":{\"interruptedTurn\":{\"notRolledBack\":{\"cause\":{\"unseenPrompt\":{}}}}}}"))
                    '(:arm :success :value
                      (:arm :interrupted-turn
-                      :value (:not-rolled-back (:cause (:arm :first-prompt :value nil)))))))))
+                      :value (:not-rolled-back (:cause (:arm :unseen-prompt :value nil)))))))))
 
 (ert-deftest agent-repl-test-wire-verbs-interrupt-response-not-rolled-back-without-cause-refused ()
   "A rollback refusal naming no cause is a contract breach."
@@ -5295,7 +5295,6 @@ click on a linked label), `entry' (a click on a prompt's entry) and
                     ("{\"planStale\":{}}" (:arm :plan-stale :value nil))
                     ("{\"noSession\":{}}" (:arm :no-session :value nil))
                     ("{\"promptNotRecorded\":{}}" (:arm :prompt-not-recorded :value nil))
-                    ("{\"firstPrompt\":{}}" (:arm :first-prompt :value nil))
                     ("{\"unseenPrompt\":{}}" (:arm :unseen-prompt :value nil))
                     ("{\"filesNotRestorable\":{\"vendorMessage\":\"gone\"}}"
                      (:arm :files-not-restorable :value (:vendor-message "gone")))))
@@ -5311,6 +5310,14 @@ click on a linked label), `entry' (a click on a prompt's entry) and
                    (agent-repl-test-wire-verbs--parse "{\"error\":{}}"))
                   :type 'agent-repl-wire-error)))
 
+(ert-deftest agent-repl-test-wire-verbs-roll-back-error-first-prompt-refused ()
+  "The retired `first_prompt' arm is no refusal any more: an error naming it
+is a contract breach, since the first prompt rolls back like any other."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-roll-back-response
+                   (agent-repl-test-wire-verbs--parse "{\"error\":{\"firstPrompt\":{}}}"))
+                  :type 'agent-repl-wire-error)))
+
 (ert-deftest agent-repl-test-wire-verbs-roll-back-error-arms-pinned ()
   "RollBackError's cause oneof has exactly the arms decoded here."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
@@ -5318,7 +5325,7 @@ click on a linked label), `entry' (a click on a prompt's entry) and
                        #'string<)
                  (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway"
                              "notYetAdopted" "planStale" "noSession" "promptNotRecorded"
-                             "firstPrompt" "unseenPrompt" "filesNotRestorable")
+                             "unseenPrompt" "filesNotRestorable")
                        #'string<))))
 
 ;;;; ---- EditHeldPrompt ------------------------------------------------------

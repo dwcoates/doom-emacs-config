@@ -513,7 +513,12 @@ export type GuardArming =
    * The vendor dropped the prompt unrecorded ({@link promptPlace}): the guard
    * names the dropped turn by its prompt's record, and there is none.
    */
-  | { readonly kind: "promptDropped" };
+  | { readonly kind: "promptDropped" }
+  /**
+   * The cut empties the conversation: the vendor restarts as a fresh session,
+   * so nothing is resumed and nothing is discarded for the guard to judge.
+   */
+  | { readonly kind: "emptied" };
 
 /** Why the plan refuses `unseen_prompt`. */
 export type UnseenWhy =
@@ -530,13 +535,18 @@ export type CutPlan =
   | {
       readonly kind: "cut";
       readonly promptUuid: string;
-      readonly forkPoint: string;
+      /**
+       * The chain entry the vendor resumes at, or absence when the prompt
+       * opens the conversation: nothing precedes it, so the rollback empties
+       * the conversation and the vendor restarts as a fresh session
+       * (engine/session.ts, `settleRestart`).
+       */
+      readonly forkPoint: string | undefined;
       readonly guard: GuardArming;
       /** How the prompt sits on the chain; a dropped prompt has no files to restore to. */
       readonly place: PromptPlace;
     }
   | { readonly kind: "promptNotRecorded"; readonly detail: string }
-  | { readonly kind: "firstPrompt" }
   | { readonly kind: "unseenPrompt"; readonly vendorPromptUuid: string; readonly why: UnseenWhy };
 
 /** Whether a rollback keeps the workspace's files or restores them. */
@@ -553,8 +563,9 @@ export type RollbackFiles = "keep" | "restore";
  *   - restoring files to a dropped prompt is possible only with nothing after
  *     its marker: the vendor holds no checkpoint for a prompt it never took
  *     in, and with nothing after it nothing changed the files since;
- *   - with no predecessor it is the conversation's first, and nothing precedes
- *     it to resume at;
+ *   - with no predecessor it is the conversation's first: the cut empties the
+ *     conversation, and names no fork point (owner ruling, 2026-12-04: the
+ *     first prompt rolls back like any other, to an empty conversation);
  *   - every later prompt on the chain must be one the caller named (the
  *     shim's own keep-alives are known, never unseen);
  *   - restoring files, every later user message must be one the guard lets go
@@ -591,7 +602,6 @@ export function planCut(
     };
   }
   const forkPoint = parentOf(record);
-  if (forkPoint === undefined) return { kind: "firstPrompt" };
   const named = new Set(droppedPromptUuids);
   const later = transcript.chain.slice(at + 1);
   const unseen = later.find((entry) => isPromptRecord(entry) && !named.has(entry.uuid));
@@ -606,6 +616,7 @@ export function planCut(
     const refused = later.find((entry) => !guardAttributes(entry, named) && !isKeepaliveRecord(entry));
     if (refused !== undefined) return { kind: "unseenPrompt", vendorPromptUuid: refused.uuid, why: "guardWouldRefuse" };
   }
+  if (forkPoint === undefined) return { kind: "cut", promptUuid, forkPoint, guard: { kind: "emptied" }, place };
   const discarded = transcript.walked.slice(transcript.walked.indexOf(record) + 1);
   const guard: GuardArming =
     place === "dropped" ? { kind: "promptDropped" } : guardArming(discarded, promptUuid, droppedPromptUuids.length);
@@ -627,8 +638,11 @@ export type LiveEnd =
   | { readonly kind: "whole" }
   /** It ends at `forkPoint`, just before `promptUuid`: the rolled-back prompt's record, or the marker of one the vendor dropped. */
   | { readonly kind: "cut"; readonly promptUuid: string; readonly forkPoint: string }
-  /** A rolled-back prompt opens the chain, so nothing precedes it to end at. */
-  | { readonly kind: "firstPrompt"; readonly promptUuid: string };
+  /**
+   * A rolled-back prompt opens the chain: the conversation was rolled back to
+   * empty, so nothing of this transcript is live.
+   */
+  | { readonly kind: "empty"; readonly promptUuid: string };
 
 /**
  * THE ONE RULE for where the conversation ends after its rollbacks
@@ -641,7 +655,7 @@ export function liveEnd(transcript: TranscriptChain, rolledBackPromptUuids: Read
   const earliest = transcript.chain.find((entry) => promptPlace(entry, rolledBackPromptUuids) !== undefined);
   if (earliest === undefined) return { kind: "whole" };
   const forkPoint = parentOf(earliest);
-  if (forkPoint === undefined) return { kind: "firstPrompt", promptUuid: earliest.uuid };
+  if (forkPoint === undefined) return { kind: "empty", promptUuid: earliest.uuid };
   return { kind: "cut", promptUuid: earliest.uuid, forkPoint };
 }
 
@@ -665,9 +679,8 @@ export function readLiveConversation(file: string, rolledBackPromptUuids: Readon
 /**
  * The live conversation at `file`, after the rollbacks whose prompts are
  * `rolledBackPromptUuids`: the chain from the newest record, ended by
- * {@link liveEnd}. A rolled-back prompt that opens the chain is a broken
- * invariant (a rollback never cuts before the first prompt) and answers
- * `unreadable`.
+ * {@link liveEnd}. A rolled-back prompt that opens the chain leaves the
+ * conversation empty: its chain is read as holding nothing.
  */
 export function readLiveChain(index: TranscriptIndex, rolledBackPromptUuids: ReadonlySet<string>): LiveChainRead {
   const file = index.file;
@@ -677,11 +690,12 @@ export function readLiveChain(index: TranscriptIndex, rolledBackPromptUuids: Rea
   switch (end.kind) {
     case "whole":
       return { kind: "ok", transcript: read.transcript, end };
-    case "firstPrompt": {
-      const detail = `rolled-back prompt ${end.promptUuid} opens the conversation; nothing precedes it to resume at`;
-      LOGGER.error({ file, prompt_uuid: end.promptUuid, detail }, "the vendor transcript's live end cannot be found");
-      return { kind: "unreadable", detail };
-    }
+    case "empty":
+      LOGGER.debug(
+        { file, prompt_uuid: end.promptUuid },
+        "the conversation is empty: a rolled-back prompt opens the transcript's chain",
+      );
+      return { kind: "ok", transcript: { ...read.transcript, chain: [] }, end };
     case "cut": {
       const chain = read.transcript.chain;
       const at = chain.findIndex((entry) => entry.uuid === end.forkPoint);

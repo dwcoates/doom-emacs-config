@@ -139,9 +139,9 @@ message InterruptedTurn {
 // A stop's rollback that did not happen. The conversation, the feed, the held
 // prompts and the files are as they were, and the turn was stopped.
 message InterruptedTurnNotRolledBack {
-  // Why, exactly as RollBack refuses: the first prompt of a vendor
-  // conversation cannot be cut away, the vendor may not yet hold the prompt's
-  // record, the vendor may refuse the cut.
+  // Why, exactly as RollBack refuses: the vendor may not yet hold the
+  // prompt's record, or the vendor conversation may hold a prompt after it
+  // that the feed never drew.
   RollBackError cause = 1;
 }
 // THE STOP ROLLED THE UNANSWERED PROMPT BACK. For the running turn's prompt,

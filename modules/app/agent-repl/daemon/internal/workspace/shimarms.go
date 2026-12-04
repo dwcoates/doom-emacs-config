@@ -306,7 +306,6 @@ func killSessionArm(failure *shimv1.KillSessionFailure) string {
 // The RollBackSession failure arms (shim.v1 RollBackSessionFailure.cause).
 const (
 	ArmShimPromptNotRecorded  = "prompt_not_recorded"
-	ArmShimFirstPrompt        = "first_prompt"
 	ArmShimUnseenPrompt       = "unseen_prompt"
 	ArmShimVendorRefused      = "vendor_refused"
 	ArmShimFilesNotRestorable = "files_not_restorable"
@@ -321,8 +320,6 @@ func rollBackSessionArm(failure *shimv1.RollBackSessionFailure) (arm, vendor str
 		return ArmShimNoSession, ""
 	case *shimv1.RollBackSessionFailure_PromptNotRecorded:
 		return ArmShimPromptNotRecorded, ""
-	case *shimv1.RollBackSessionFailure_FirstPrompt:
-		return ArmShimFirstPrompt, ""
 	case *shimv1.RollBackSessionFailure_UnseenPrompt:
 		return ArmShimUnseenPrompt, cause.UnseenPrompt.GetVendorPromptUuid()
 	case *shimv1.RollBackSessionFailure_FilesNotRestorable:

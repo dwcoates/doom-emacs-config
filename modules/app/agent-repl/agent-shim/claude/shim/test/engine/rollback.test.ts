@@ -108,7 +108,7 @@ describe("joinsChain", () => {
     ["the fork's custom-title line, which names no parent", { type: "custom-title", uuid: "t0" }, false],
   ])("answers whether %s joins the chain", (_name, record, want) => {
     // Arrange, Act.
-    const joins = joinsChain(record as Partial<ChainRecord>);
+    const joins = joinsChain(record);
 
     // Assert.
     expect(joins).toBe(want);
@@ -318,12 +318,28 @@ describe("planCut", () => {
     expect(plan).toEqual({ kind: "unseenPrompt", vendorPromptUuid: "p2", why: "unnamedPrompt" });
   });
 
-  it("refuses the conversation's first prompt", () => {
+  it("empties the conversation at its first prompt, naming no fork point and arming no guard", () => {
     // Arrange, Act.
     const plan = planCut(conversation(), "p0", ["p0", "p1", "p2"], "keep");
 
     // Assert.
-    expect(plan).toEqual({ kind: "firstPrompt" });
+    expect(plan).toEqual({ kind: "cut", promptUuid: "p0", forkPoint: undefined, guard: { kind: "emptied" }, place: "recorded" });
+  });
+
+  it("empties the conversation at its only prompt, restoring the files", () => {
+    // Arrange, Act.
+    const plan = planCut(chainOf(transcript([user("p0", null), assistant("a0", "p0")])), "p0", ["p0"], "restore");
+
+    // Assert.
+    expect(plan).toEqual({ kind: "cut", promptUuid: "p0", forkPoint: undefined, guard: { kind: "emptied" }, place: "recorded" });
+  });
+
+  it("refuses to empty the conversation past a later prompt no dropped turn names", () => {
+    // Arrange, Act.
+    const plan = planCut(conversation(), "p0", ["p0", "p1"], "keep");
+
+    // Assert.
+    expect(plan).toEqual({ kind: "unseenPrompt", vendorPromptUuid: "p2", why: "unnamedPrompt" });
   });
 
   it("refuses a prompt the transcript holds no record of", () => {
@@ -561,7 +577,7 @@ describe("planCut, the vendor's guard and the files", () => {
     // Arrange.
     const file = afterEarlierRollback();
     const plan = planCut(liveAfterEarlierRollback(file), "p1", ["p1"], "keep");
-    if (plan.kind !== "cut") throw new Error(`no cut: ${plan.kind}`);
+    if (plan.kind !== "cut" || plan.forkPoint === undefined) throw new Error(`no cut at a fork point: ${plan.kind}`);
     const guard = plan.guard.kind === "armed" ? plan.guard.resumeDropsTurn : undefined;
 
     // Act.
@@ -660,12 +676,12 @@ describe("liveEnd", () => {
     expect(liveEnd(chain, rolledBack("p2"))).toEqual({ kind: "cut", promptUuid: "m2", forkPoint: "a1" });
   });
 
-  it("answers firstPrompt when a rolled-back prompt opens the chain", () => {
+  it("answers empty when a rolled-back prompt opens the chain", () => {
     // Arrange.
     const chain = chainOf(transcript([user("p0", null), assistant("a0", "p0")]));
 
     // Act, Assert.
-    expect(liveEnd(chain, rolledBack("p0"))).toEqual({ kind: "firstPrompt", promptUuid: "p0" });
+    expect(liveEnd(chain, rolledBack("p0"))).toEqual({ kind: "empty", promptUuid: "p0" });
   });
 });
 
@@ -741,20 +757,17 @@ describe("readLiveChain", () => {
     expect(read.kind).toBe("no_transcript");
   });
 
-  it("answers unreadable, at ERROR, when a rolled-back prompt opens the conversation", () => {
+  it("answers an empty chain when a rolled-back prompt opens the conversation", () => {
     // Arrange.
     const file = transcript([user("p0", null), assistant("a0", "p0")]);
-    let kind = "";
 
     // Act.
-    const records = logRecordsDuring(() => {
-      kind = readLiveChain(createTranscriptIndex(file), new Set(["p0"])).kind;
-    });
+    const read = readLiveChain(createTranscriptIndex(file), new Set(["p0"]));
 
     // Assert.
-    expect({ kind, record: records.find((record) => record.message.includes("live end cannot be found")) }).toMatchObject({
-      kind: "unreadable",
-      record: { level: "error", context: { prompt_uuid: "p0" } },
+    expect(read.kind === "ok" ? { chain: uuids(read.transcript), end: read.end } : read.kind).toEqual({
+      chain: [],
+      end: { kind: "empty", promptUuid: "p0" },
     });
   });
 });

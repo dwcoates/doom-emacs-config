@@ -78,7 +78,6 @@ func TestRollBackShimRefusalPropagatesWithoutFeedCall(t *testing.T) {
 	}{
 		{name: "no session", arm: ArmShimNoSession},
 		{name: "prompt not recorded", arm: ArmShimPromptNotRecorded},
-		{name: "first prompt", arm: ArmShimFirstPrompt},
 		{name: "unseen prompt", arm: ArmShimUnseenPrompt},
 		{name: "files not restorable", arm: ArmShimFilesNotRestorable},
 	}
@@ -213,7 +212,7 @@ func TestRollBackRefusedReleasesTheHeldTurns(t *testing.T) {
 		arrange func(f *fixture)
 	}{
 		{name: "shim refusal", arrange: func(f *fixture) {
-			f.shim.rollBackErr = &ShimRefusal{Verb: "RollBackSession", Arm: ArmShimFirstPrompt, Detail: "first"}
+			f.shim.rollBackErr = &ShimRefusal{Verb: "RollBackSession", Arm: ArmShimUnseenPrompt, Detail: "unseen"}
 		}},
 		{name: "holds changed", arrange: func(f *fixture) { f.queue.rollBackErr = promptqueue.ErrHoldsChanged }},
 		{name: "transport failure", arrange: func(f *fixture) { f.shim.rollBackErr = errors.New("shim gone") }},
@@ -357,11 +356,6 @@ func TestShimAdapterRollBackSessionFailureArms(t *testing.T) {
 			wantArm: ArmShimPromptNotRecorded,
 		},
 		{
-			name:    "first prompt",
-			failure: &shimv1.RollBackSessionFailure{Cause: &shimv1.RollBackSessionFailure_FirstPrompt{FirstPrompt: &shimv1.RollBackSessionFirstPrompt{}}},
-			wantArm: ArmShimFirstPrompt,
-		},
-		{
 			name: "unseen prompt carries the vendor prompt uuid as detail",
 			failure: &shimv1.RollBackSessionFailure{Cause: &shimv1.RollBackSessionFailure_UnseenPrompt{UnseenPrompt: &shimv1.RollBackSessionUnseenPrompt{
 				VendorPromptUuid: "uuid-123",
@@ -410,7 +404,7 @@ func TestIsRollbackRefusal(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{name: "a shim refusal", err: &ShimRefusal{Arm: ArmShimFirstPrompt}, want: true},
+		{name: "a shim refusal", err: &ShimRefusal{Arm: ArmShimUnseenPrompt}, want: true},
 		{name: "changed holds, wrapped", err: fmt.Errorf("queue: %w", promptqueue.ErrHoldsChanged), want: true},
 		{name: "a transport failure", err: errors.New("shim gone"), want: false},
 	}

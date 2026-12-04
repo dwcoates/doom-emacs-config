@@ -5835,7 +5835,6 @@ request carried a resend."
   '((planStale :plan-stale "RollBackPlanStale")
     (noSession :no-session "RollBackNoSession")
     (promptNotRecorded :prompt-not-recorded "RollBackPromptNotRecorded")
-    (firstPrompt :first-prompt "RollBackFirstPrompt")
     (unseenPrompt :unseen-prompt "RollBackUnseenPrompt"))
   "RollBackError's own EMPTY cause arms: wire key, keyword, message name.")
 
@@ -5847,7 +5846,7 @@ is judged after the answer, and the daemon draws the prompts back."
   (let ((message "RollBackError"))
     (agent-repl-wire-verbs--check-keys
      message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted
-                    planStale noSession promptNotRecorded firstPrompt unseenPrompt
+                    planStale noSession promptNotRecorded unseenPrompt
                     filesNotRestorable))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof

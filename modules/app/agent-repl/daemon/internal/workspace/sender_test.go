@@ -856,7 +856,7 @@ func TestSenderRollBackTurnAnswersAnyOtherRefusalAsTheShimsRefusal(t *testing.T)
 	// Arrange
 	client := &fakeSenderClient{rollBack: &shimv1.RollBackSessionResponse{
 		Result: &shimv1.RollBackSessionResponse_Failure{Failure: &shimv1.RollBackSessionFailure{
-			Cause: &shimv1.RollBackSessionFailure_FirstPrompt{FirstPrompt: &shimv1.RollBackSessionFirstPrompt{}}}}}}
+			Cause: &shimv1.RollBackSessionFailure_UnseenPrompt{UnseenPrompt: &shimv1.RollBackSessionUnseenPrompt{VendorPromptUuid: "u-9"}}}}}}
 	s := newTestSender(client)
 
 	// Act
@@ -864,8 +864,8 @@ func TestSenderRollBackTurnAnswersAnyOtherRefusalAsTheShimsRefusal(t *testing.T)
 
 	// Assert
 	refusal, ok := AsShimRefusal(err)
-	if !ok || refusal.Arm != ArmShimFirstPrompt || errors.Is(err, promptqueue.ErrPromptNotRecorded) {
-		t.Fatalf("RollBackTurn = %v, want the first_prompt refusal and not ErrPromptNotRecorded", err)
+	if !ok || refusal.Arm != ArmShimUnseenPrompt || errors.Is(err, promptqueue.ErrPromptNotRecorded) {
+		t.Fatalf("RollBackTurn = %v, want the unseen_prompt refusal and not ErrPromptNotRecorded", err)
 	}
 }
 

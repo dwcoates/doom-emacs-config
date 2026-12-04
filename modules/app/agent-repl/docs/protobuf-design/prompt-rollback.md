@@ -81,8 +81,9 @@ below is the lead's decision, recorded with its reasoning.
   dropped turn, and whether files are restored. It interrupts the open turn,
   (restoring) stops the dropped turns' detached work and restores files, then
   restarts the query resumed at the chain entry before the prompt. Typed
-  failures: no session, prompt not recorded, first prompt, unseen prompt,
-  vendor refused, files not restorable.
+  failures: no session, prompt not recorded, unseen prompt, vendor refused,
+  files not restorable. (A first-prompt failure was retired on 2026-12-04:
+  see the first prompt below.)
 - Why one shim operation: the shim alone owns the vendor query, and only the
   shim knows which turn spawned which detached item (`live.spawnedBy`,
   `engine/turn.ts:1162`); the daemon's `sessionwatcher.LiveWorkSet` carries no
@@ -110,10 +111,16 @@ below is the lead's decision, recorded with its reasoning.
 - Files are checked (`rewindFiles` dry run) before the conversation is cut,
   and restored on the old query before it closes; `enableFileCheckpointing`
   is turned on for every session.
-- Accepted cost: the first prompt of a vendor conversation cannot be rolled
-  back (no chain entry precedes it to resume at); the answer says `/clear`
-  starts over. Cancelling the first prompt of a fresh conversation is
-  therefore refused.
+- The first prompt of a vendor conversation has no chain entry before it to
+  resume at, so rolling it back EMPTIES the conversation (owner ruling,
+  2026-12-04, replacing the original `first_prompt` refusal): the shim
+  restarts the vendor as a fresh session under a newly minted id and
+  announces `conversation.v1.SessionIdentityRotated` once it booted, as the
+  cold gate's clear does. The AgentId does not move, so the feed's book is
+  the same; everything else (rows withheld then dropped, held prompts, file
+  restore, the composer refill) is as for any rollback. A resume whose
+  rolled-back turns include the prompt opening its transcript starts fresh
+  the same way.
 
 ### 6. `agentrepl.v1.PlanRollback` / `RollBack` with a typed `RollbackToken`
 

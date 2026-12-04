@@ -5160,6 +5160,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    *      files, on the old query, before it closes;
    *   5. restart the query in place on the same vendor session, resumed at the
    *      fork point, and wait for its boot: the vendor judges the cut there.
+   *      A prompt that opens the conversation has no fork point: the rollback
+   *      empties the conversation, and the query restarts as a FRESH vendor
+   *      session under a newly minted id, announced as a rotation once it
+   *      booted (owner ruling, 2026-12-04).
    *
    * NOTHING IS RETRIED. A cut the vendor refuses leaves the conversation whole:
    * the session is resumed plainly and the refusal answered.
@@ -5233,12 +5237,6 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       case "promptNotRecorded":
         LOGGER.info({ ...planned, outcome: "prompt_not_recorded", detail: plan.detail }, "refused RollBackSession: the prompt is not in the conversation");
         return rollBackSessionRefused({ kind: "promptNotRecorded" }, plan.detail);
-      case "firstPrompt":
-        LOGGER.info({ ...planned, outcome: "first_prompt" }, "refused RollBackSession: the prompt is its conversation's first");
-        return rollBackSessionRefused(
-          { kind: "firstPrompt" },
-          `prompt ${prompt} opens its conversation; no chain entry precedes it to resume at`,
-        );
       case "unseenPrompt":
         if (plan.why === "guardWouldRefuse") {
           LOGGER.info(
@@ -5261,7 +5259,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       case "cut":
         break;
     }
-    const cut = { ...planned, fork_point: plan.forkPoint, prompt_place: plan.place };
+    const cut = { ...planned, fork_point: plan.forkPoint ?? "", empties: plan.forkPoint === undefined, prompt_place: plan.place };
     requireNothingInFlight();
     // A DROPPED PROMPT RESTORES NO FILES: the plan allows it only with nothing
     // after its marker, so nothing changed the files since it was sent, and
@@ -5322,7 +5320,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     restartSettling = settling;
     LOGGER.info(
       { ...cut, resume_drops_turn: dropsTurn ?? "", restored_paths: restored ?? [] },
-      "CUT MADE: the rollback is answered; the vendor restarts at the fork point behind the answer",
+      plan.forkPoint === undefined
+        ? "CUT MADE: the rollback is answered; the conversation is emptied, and the vendor restarts as a fresh session behind the answer"
+        : "CUT MADE: the rollback is answered; the vendor restarts at the fork point behind the answer",
     );
     return rollBackSessionSucceeded(restored);
   }
@@ -5370,18 +5370,29 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * how it settled (SessionRollbackSettled). NEVER REJECTS: every call that
    * needs the vendor waits on it (`restartSettling`), so every ending is caught,
    * recorded and stated here.
+   *
+   * NO FORK POINT EMPTIES THE CONVERSATION. The vendor restarts as a fresh
+   * session under a newly minted id, and the session rotates to that id only
+   * once it booted, exactly as the cold gate's clear binds one: the AgentId,
+   * and so the book the feed reads, does not move. A boot that fails leaves
+   * the identity on the old id, which the whole resume after it reopens.
    */
   async function settleRestart(
     current: SessionIdentity,
-    forkPoint: string,
+    forkPoint: string | undefined,
     dropsTurn: string | undefined,
     cut: Record<string, unknown>,
     droppedTurns: readonly string[],
     restored: readonly string[] | undefined,
   ): Promise<void> {
     let outcome: conversationv1.SessionRollbackSettled["outcome"];
+    const restartAt: { binding: VendorBinding; resumeSessionAt?: string } =
+      forkPoint === undefined
+        ? { binding: { kind: "fresh", sessionId: mintSessionId() } }
+        : { binding: { kind: "resume", resumeSessionId: current.vendorSessionId }, resumeSessionAt: forkPoint };
+    const fresh = restartAt.binding.kind === "fresh" ? restartAt.binding.sessionId : undefined;
     try {
-      const boot = await restartAtFork(current, forkPoint, dropsTurn);
+      const boot = await restartAtFork(restartAt, dropsTurn);
       switch (boot.kind) {
         case "booted":
           // THE KEEP-ALIVE STATE STARTS OVER: its anchor and every keep-alive
@@ -5390,9 +5401,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           rewind.settled();
           rewindWatch = undefined;
           for (const turn of droppedTurns) rolledBackTurns.add(turn);
+          if (fresh !== undefined) await rotate(fresh);
           LOGGER.info(
-            { ...cut, resume_drops_turn: dropsTurn ?? "", outcome: "success", restored_paths: restored ?? [] },
-            "ROLLED BACK: the vendor resumed the conversation at the fork point",
+            { ...cut, resume_drops_turn: dropsTurn ?? "", outcome: "success", restored_paths: restored ?? [], vendor_session_id: fresh ?? current.vendorSessionId },
+            fresh === undefined
+              ? "ROLLED BACK: the vendor resumed the conversation at the fork point"
+              : "ROLLED BACK: the conversation is empty, and the vendor runs it as a fresh session",
           );
           outcome = { case: "resumedAtCut", value: create(conversationv1.SessionRollbackResumedAtCutSchema, {}) };
           break;
@@ -5468,6 +5482,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           "the vendor's guard is not armed: the vendor dropped the prompt unrecorded, so no record names the turn",
         );
         return undefined;
+      case "emptied":
+        LOGGER.debug({ ...cut, guard: "emptied" }, "the vendor's guard is not armed: the conversation is emptied, so nothing is resumed");
+        return undefined;
     }
   }
 
@@ -5477,11 +5494,35 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   }
 
   /**
+   * The rolled-back prompt that opens `vendorSessionId`'s transcript, when a
+   * rollback emptied that conversation, or absence when it holds anything
+   * live (engine/rollback.ts, `liveEnd`). A transcript whose chain cannot be
+   * read is no answer here: the resume reads it again (`resumeAtLiveEnd`)
+   * inside the start's own failure path, which refuses the start with it.
+   */
+  function rolledBackToEmpty(vendorSessionId: string): string | undefined {
+    if (rolledBackTurns.size === 0) return undefined;
+    const index = transcriptIndexOf(vendorSessionId);
+    const read = readLiveChain(index, rolledBackPromptUuids());
+    switch (read.kind) {
+      case "unreadable":
+      case "no_transcript":
+        return undefined;
+      case "ok":
+        return read.end.kind === "empty" ? read.end.promptUuid : undefined;
+    }
+  }
+
+  /**
    * Where a resume of `vendorSessionId` starts: the conversation's live end
    * (engine/rollback.ts, `readLiveChain`) as `resumeSessionAt`, or nothing for
    * the newest record. NEVER `resumeDropsTurn`: the dropped turns' entries
    * were judged when they were rolled back. A transcript whose live end cannot
    * be read fails the resume loudly rather than bring dropped turns back.
+   *
+   * A CONVERSATION ROLLED BACK TO EMPTY IS NEVER RESUMED: it runs on a fresh
+   * vendor session (`settleRestart`), and a start finds it empty before it
+   * would resume (`rolledBackToEmpty`). Asked to resume one, this throws.
    */
   function resumeAtLiveEnd(vendorSessionId: string): { resumeSessionAt?: string } {
     if (rolledBackTurns.size === 0) return {};
@@ -5497,6 +5538,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         LOGGER.debug(context, "resuming whole: the vendor has written no transcript to end before a rolled-back turn");
         return {};
       case "ok":
+        if (read.end.kind === "empty") {
+          throw new Error(
+            `shim session: vendor session ${vendorSessionId} was rolled back to empty (prompt ${read.end.promptUuid} opens it) and is never resumed`,
+          );
+        }
         if (read.end.kind !== "cut") {
           LOGGER.debug(context, "resuming whole: no rolled-back turn's prompt is on the conversation's chain");
           return {};
@@ -5549,7 +5595,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
 
   /**
    * Step 5: restart the query in place — the one restart, {@link replaceQuery}
-   * — resumed at `forkPoint`, and judge its boot.
+   * — bound as `at` says (resumed at the fork point, or fresh for a
+   * conversation the rollback emptied), and judge its boot.
    *
    * HOW THE BOOT IS AWAITED. The CLI loads the conversation (where the
    * `resumeDropsTurn` guard runs) during its headless boot, BEFORE its input
@@ -5561,7 +5608,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * the query's end: the refusal is then read off the error result held while
    * booting, the stream's end, and the child's stderr.
    */
-  async function restartAtFork(current: SessionIdentity, forkPoint: string, dropsTurn: string | undefined): Promise<BootOutcome> {
+  async function restartAtFork(
+    at: { binding: VendorBinding; resumeSessionAt?: string },
+    dropsTurn: string | undefined,
+  ): Promise<BootOutcome> {
     const boot: RollbackBoot = { query: undefined, refusal: undefined, ended: settleable<string>() };
     rollbackBoot = boot;
     // THE NEW CHILD'S OWN WORDS ONLY: a refusal the old child printed must not
@@ -5570,8 +5620,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     try {
       try {
         await replaceQuery({
-          binding: { kind: "resume", resumeSessionId: current.vendorSessionId },
-          resumeSessionAt: forkPoint,
+          binding: at.binding,
+          ...(at.resumeSessionAt === undefined ? {} : { resumeSessionAt: at.resumeSessionAt }),
           ...(dropsTurn === undefined ? {} : { resumeDropsTurn: dropsTurn }),
           beforeLoop: (created) => {
             boot.query = created;
@@ -6125,44 +6175,58 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           facts.lastPermissionMode as PermissionModeLike,
         );
       }
-      const remediation = source.value.coldRemediation;
-      // NEVER A MODEL SWITCH AT A RESUME. The model a resume names is the
-      // user's own choice, whose switch was judged when it was made
-      // (setSessionModel), and a model recovered from the transcript is the one
-      // it last ran on. Only a lapse is judged here.
-      const cold = judgeCold(facts, coldNowMs(), undefined);
-      if (cold !== undefined && remediation === undefined) {
-        LOGGER.debug(
-          { vendor_session_id: vendorSessionId, reason: cold, context_tokens: facts.contextTokens },
-          "refused a cold resume because the caller named no remediation for its stated cost",
+      // A CONVERSATION ROLLED BACK TO EMPTY STARTS OVER FRESH. Its transcript
+      // holds nothing live (engine/rollback.ts, `liveEnd`), so there is no
+      // context to resume or to judge cold: the session binds a newly minted
+      // vendor id, exactly as the cold gate's clear does, and announces the
+      // rotation.
+      const emptiedBy = rolledBackToEmpty(vendorSessionId);
+      if (emptiedBy !== undefined) {
+        clearedTo = mintSessionId();
+        LOGGER.info(
+          { previous_vendor_session_id: vendorSessionId, vendor_session_id: clearedTo, prompt_uuid: emptiedBy },
+          "the conversation was rolled back to empty; the session starts it as a fresh vendor session",
         );
-        return startSessionRefused(
-          { kind: "cold", cold: sessionCold(facts, cold, requestedModel) },
-          `resuming this conversation is a cold read of ${facts.contextTokens} tokens (${cold})`,
-        );
-      }
-      // A PAID GATE'S READ IS PAID BY THE SESSION'S FIRST REAL TURN, which
-      // its spend counts as the gate's answer (engine/vendor-spend.ts).
-      if (cold !== undefined && remediation?.remediation.case === "pay") measurements.vendorSpend.noteColdGatePaid();
-      const remedy = applyColdRemediation(remediation, vendorSessionId);
-      // THE HANDOVER FROM THE COMPACTION TO THE SESSION ITSELF. The
-      // compaction's own work is over (SummarizeConversation): what remains
-      // is the resume this whole gate answer was for, and it is the second
-      // half of the wait the user is sitting through.
-      if (remediation?.remediation.case === "compact") {
-        coldCompacted = true;
-        pushColdCompactionPhase(
-          conversationv1.SessionCompactionPhase.RESUMING,
-          LOGGER.message("the cold gate's compaction is done; resuming the session from its summary"),
-        );
-      }
-      if (remedy.kind === "cleared") {
-        clearedTo = remedy.vendorSessionId;
-        // /clear KEEPS THE SESSION IDENTITY AND DISCARDS THE CONTEXT, and the
-        // cheapest declared way to do that is to bind FRESH under a newly
-        // minted vendor session id: no API call, no transcript rewrite, and the
-        // AgentId is unaffected because R9 fixes it to the ORIGINAL id. The
-        // rotation is announced on WatchSession like any other.
+      } else {
+        const remediation = source.value.coldRemediation;
+        // NEVER A MODEL SWITCH AT A RESUME. The model a resume names is the
+        // user's own choice, whose switch was judged when it was made
+        // (setSessionModel), and a model recovered from the transcript is the one
+        // it last ran on. Only a lapse is judged here.
+        const cold = judgeCold(facts, coldNowMs(), undefined);
+        if (cold !== undefined && remediation === undefined) {
+          LOGGER.debug(
+            { vendor_session_id: vendorSessionId, reason: cold, context_tokens: facts.contextTokens },
+            "refused a cold resume because the caller named no remediation for its stated cost",
+          );
+          return startSessionRefused(
+            { kind: "cold", cold: sessionCold(facts, cold, requestedModel) },
+            `resuming this conversation is a cold read of ${facts.contextTokens} tokens (${cold})`,
+          );
+        }
+        // A PAID GATE'S READ IS PAID BY THE SESSION'S FIRST REAL TURN, which
+        // its spend counts as the gate's answer (engine/vendor-spend.ts).
+        if (cold !== undefined && remediation?.remediation.case === "pay") measurements.vendorSpend.noteColdGatePaid();
+        const remedy = applyColdRemediation(remediation, vendorSessionId);
+        // THE HANDOVER FROM THE COMPACTION TO THE SESSION ITSELF. The
+        // compaction's own work is over (SummarizeConversation): what remains
+        // is the resume this whole gate answer was for, and it is the second
+        // half of the wait the user is sitting through.
+        if (remediation?.remediation.case === "compact") {
+          coldCompacted = true;
+          pushColdCompactionPhase(
+            conversationv1.SessionCompactionPhase.RESUMING,
+            LOGGER.message("the cold gate's compaction is done; resuming the session from its summary"),
+          );
+        }
+        if (remedy.kind === "cleared") {
+          clearedTo = remedy.vendorSessionId;
+          // /clear KEEPS THE SESSION IDENTITY AND DISCARDS THE CONTEXT, and the
+          // cheapest declared way to do that is to bind FRESH under a newly
+          // minted vendor session id: no API call, no transcript rewrite, and the
+          // AgentId is unaffected because R9 fixes it to the ORIGINAL id. The
+          // rotation is announced on WatchSession like any other.
+        }
       }
     }
     const inForce = clearedTo ?? vendorSessionId;
@@ -7691,7 +7755,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     compacted: boolean,
   ): { readonly anchor: CacheAnchor | undefined; readonly reason: string } {
     if (facts === undefined) return { anchor: undefined, reason: "a fresh conversation" };
-    if (clearedTo !== undefined) return { anchor: undefined, reason: "the cold gate cleared the conversation" };
+    if (clearedTo !== undefined) return { anchor: undefined, reason: "the conversation was cleared (a cold gate's clear, or a rollback to empty)" };
     if (compacted) return { anchor: undefined, reason: "the cold gate compacted the conversation" };
     if (facts.lastRequestAtMs === 0) return { anchor: undefined, reason: "the transcript states no request instant" };
     return {
