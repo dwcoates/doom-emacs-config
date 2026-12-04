@@ -230,6 +230,13 @@ func (s *requestLoggingServer) AdjustFeedTextScale(
 	return serveUnary(s, ctx, "AdjustFeedTextScale", req, s.server.AdjustFeedTextScale)
 }
 
+func (s *requestLoggingServer) SetFeedTextScale(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.SetFeedTextScaleRequest],
+) (*connect.Response[agentreplv1.SetFeedTextScaleResponse], error) {
+	return serveUnary(s, ctx, "SetFeedTextScale", req, s.server.SetFeedTextScale)
+}
+
 func (s *requestLoggingServer) RequestCommandSupport(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.RequestCommandSupportRequest],

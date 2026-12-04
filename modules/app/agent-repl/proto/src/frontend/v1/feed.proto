@@ -228,9 +228,18 @@ message FeedSelectionBubble {
 // maps `scale` onto the `--feed-text-scale` CSS custom property; every feed
 // font-size is `calc(<base> * var(--feed-text-scale))`, so relative sizes are
 // preserved and only the feed changes.
+//
+// A trackpad pinch sets the scale exactly (SetFeedTextScale) once the fingers
+// lift; while they move, the webapp draws the pinch on its own page, clamped
+// to `min_scale` and `max_scale`, the very range the daemon clamps to, so the
+// live pinch never draws a size the daemon would refuse.
 message FeedTextScale {
   // The scale multiplier in force (e.g. 1.0 = 100%). Clamped by the daemon.
   double scale = 1;
+  // The smallest scale the daemon allows.
+  double min_scale = 2;
+  // The largest scale the daemon allows.
+  double max_scale = 3;
 }
 
 // One row of the feed. THE ARM IS THE KIND — see the file header for the

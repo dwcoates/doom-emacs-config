@@ -59,6 +59,10 @@ func (s *fakeServer) AdjustFeedTextScale(ctx context.Context, req *connect.Reque
 	return handleUnary[v1.AdjustFeedTextScaleRequest, v1.AdjustFeedTextScaleResponse](ctx, s, "AdjustFeedTextScale", req.Msg)
 }
 
+func (s *fakeServer) SetFeedTextScale(ctx context.Context, req *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error) {
+	return handleUnary[v1.SetFeedTextScaleRequest, v1.SetFeedTextScaleResponse](ctx, s, "SetFeedTextScale", req.Msg)
+}
+
 func (s *fakeServer) RequestCommandSupport(ctx context.Context, req *connect.Request[v1.RequestCommandSupportRequest]) (*connect.Response[v1.RequestCommandSupportResponse], error) {
 	return handleUnary[v1.RequestCommandSupportRequest, v1.RequestCommandSupportResponse](ctx, s, "RequestCommandSupport", req.Msg)
 }

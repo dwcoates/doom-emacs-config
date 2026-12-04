@@ -12,9 +12,11 @@ import (
 )
 
 // THE FEED TEXT ZOOM lives here: the daemon owns the scale, applies a fixed
-// small step per AdjustFeedTextScale, clamps it to a sane range, persists it so
+// small step per AdjustFeedTextScale (or takes the exact scale a trackpad
+// pinch settled at, SetFeedTextScale), clamps it to a sane range, persists it so
 // the zoom survives a restart, and pushes it to every open feed's watch. See
-// endpoint_adjust_feed_text_scale.proto.
+// endpoint_adjust_feed_text_scale.proto and
+// endpoint_set_feed_text_scale.proto.
 
 const (
 	// feedTextScaleStep is how much one AdjustFeedTextScale nudge moves the
@@ -52,34 +54,71 @@ func (s *server) AdjustFeedTextScale(
 	return connect.NewResponse(&agentreplv1.AdjustFeedTextScaleResponse{Scale: scale}), nil
 }
 
-// applyFeedTextScaleStep computes the clamped next scale for one direction and,
-// when it actually changes, PERSISTS it and PUSHES it before returning. It
-// holds feedTextScaleMu across the whole read-compute-persist-publish so two
-// concurrent nudges (a held key and a second client) never race the value, and
-// it uses the DEDICATED mutex rather than the server's main mu so a feed watch
-// or a host push is never blocked on the state store. A persistence failure
-// aborts with NO in-memory mutation and NO push, so the stored value and the
-// pushed value never disagree.
+// SetFeedTextScale sets the single daemon-global feed text zoom to the scale a
+// trackpad pinch settled at, clamped to the range, and answers the scale now in
+// force. It is AdjustFeedTextScale's twin for an exact value: the same clamp,
+// the same persist-then-push, and the same lack of refusal arms. A scale that
+// is not a finite positive number is a Connect InvalidArgument.
+func (s *server) SetFeedTextScale(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.SetFeedTextScaleRequest],
+) (*connect.Response[agentreplv1.SetFeedTextScaleResponse], error) {
+	const rpc = "SetFeedTextScale"
+	if err := validateSetFeedTextScaleRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	wanted := req.Msg.GetScale()
+	scale, err := s.moveFeedTextScale(ctx, "set", func(float64) float64 { return wanted })
+	if err != nil {
+		return nil, fail(s.log, rpc, err)
+	}
+	return connect.NewResponse(&agentreplv1.SetFeedTextScaleResponse{Scale: scale}), nil
+}
+
+// applyFeedTextScaleStep moves the scale one step in DIRECTION
+// (moveFeedTextScale).
 func (s *server) applyFeedTextScaleStep(
 	ctx context.Context,
 	direction agentreplv1.AdjustFeedTextScaleDirection,
 ) (float64, error) {
+	return s.moveFeedTextScale(ctx, direction.String(), func(current float64) float64 {
+		return nextFeedTextScale(current, direction)
+	})
+}
+
+// moveFeedTextScale is the ONE way the scale changes after boot, for a nudge
+// and an exact set alike: NEXT maps the scale in force to the one wanted, which
+// is clamped and, when it actually changes, PERSISTED and PUSHED before
+// returning. It holds feedTextScaleMu across the whole
+// read-compute-persist-publish so two concurrent changes (a held key, a pinch,
+// a second client) never race the value, and it uses the DEDICATED mutex rather
+// than the server's main mu so a feed watch or a host push is never blocked on
+// the state store. A persistence failure aborts with NO in-memory mutation and
+// NO push, so the stored value and the pushed value never disagree. HOW names
+// the change in the log.
+func (s *server) moveFeedTextScale(ctx context.Context, how string, next func(current float64) float64) (float64, error) {
 	s.feedTextScaleMu.Lock()
 	defer s.feedTextScaleMu.Unlock()
 
 	current := s.feedTextScale
-	next := clampFeedTextScale(nextFeedTextScale(current, direction))
-	if next == current {
+	moved := clampFeedTextScale(next(current))
+	if moved == current {
 		return current, nil
 	}
-	if err := s.deps.DB.PutFeedTextScale(ctx, next); err != nil {
+	if err := s.deps.DB.PutFeedTextScale(ctx, moved); err != nil {
 		return 0, err
 	}
-	s.feedTextScale = next
-	s.feedTextScaleTopic.Publish(&frontendv1.FeedTextScale{Scale: next})
+	s.feedTextScale = moved
+	s.feedTextScaleTopic.Publish(feedTextScaleFrame(moved))
 	s.log.Debug("daemon.server.adjust_feed_text_scale", "moved the feed text scale",
-		dlog.Context{"direction": direction.String(), "scale": next})
-	return next, nil
+		dlog.Context{"direction": how, "scale": moved})
+	return moved, nil
+}
+
+// feedTextScaleFrame is the push for SCALE: the scale with the clamp range, so
+// the webapp's live pinch clamps exactly where the daemon does.
+func feedTextScaleFrame(scale float64) *frontendv1.FeedTextScale {
+	return &frontendv1.FeedTextScale{Scale: scale, MinScale: feedTextScaleMin, MaxScale: feedTextScaleMax}
 }
 
 // nextFeedTextScale is the pure step arithmetic, factored out so the clamp and
@@ -125,7 +164,7 @@ func (s *server) SeedFeedTextScale(scale float64) {
 	s.feedTextScaleMu.Lock()
 	defer s.feedTextScaleMu.Unlock()
 	s.feedTextScale = scale
-	s.feedTextScaleTopic.Publish(&frontendv1.FeedTextScale{Scale: scale})
+	s.feedTextScaleTopic.Publish(feedTextScaleFrame(scale))
 	s.log.Debug("daemon.server.seed_feed_text_scale", "seeded the feed text scale from the store",
 		dlog.Context{"scale": scale})
 }

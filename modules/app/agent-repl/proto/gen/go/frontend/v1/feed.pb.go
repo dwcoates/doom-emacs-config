@@ -966,10 +966,19 @@ func (x *FeedSelectionBubble) GetViewport() *FeedSelectionRowViewport {
 // maps `scale` onto the `--feed-text-scale` CSS custom property; every feed
 // font-size is `calc(<base> * var(--feed-text-scale))`, so relative sizes are
 // preserved and only the feed changes.
+//
+// A trackpad pinch sets the scale exactly (SetFeedTextScale) once the fingers
+// lift; while they move, the webapp draws the pinch on its own page, clamped
+// to `min_scale` and `max_scale`, the very range the daemon clamps to, so the
+// live pinch never draws a size the daemon would refuse.
 type FeedTextScale struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The scale multiplier in force (e.g. 1.0 = 100%). Clamped by the daemon.
-	Scale         float64 `protobuf:"fixed64,1,opt,name=scale,proto3" json:"scale,omitempty"`
+	Scale float64 `protobuf:"fixed64,1,opt,name=scale,proto3" json:"scale,omitempty"`
+	// The smallest scale the daemon allows.
+	MinScale float64 `protobuf:"fixed64,2,opt,name=min_scale,json=minScale,proto3" json:"min_scale,omitempty"`
+	// The largest scale the daemon allows.
+	MaxScale      float64 `protobuf:"fixed64,3,opt,name=max_scale,json=maxScale,proto3" json:"max_scale,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1007,6 +1016,20 @@ func (*FeedTextScale) Descriptor() ([]byte, []int) {
 func (x *FeedTextScale) GetScale() float64 {
 	if x != nil {
 		return x.Scale
+	}
+	return 0
+}
+
+func (x *FeedTextScale) GetMinScale() float64 {
+	if x != nil {
+		return x.MinScale
+	}
+	return 0
+}
+
+func (x *FeedTextScale) GetMaxScale() float64 {
+	if x != nil {
+		return x.MaxScale
 	}
 	return 0
 }
@@ -31649,9 +31672,11 @@ const file_frontend_v1_feed_proto_rawDesc = "" +
 	"\bviewport\x18\x02 \x01(\v2%.frontend.v1.FeedSelectionRowViewportR\bviewport\"\x7f\n" +
 	"\x13FeedSelectionBubble\x12%\n" +
 	"\x03row\x18\x01 \x01(\v2\x13.frontend.v1.FeedIdR\x03row\x12A\n" +
-	"\bviewport\x18\x02 \x01(\v2%.frontend.v1.FeedSelectionRowViewportR\bviewport\"%\n" +
+	"\bviewport\x18\x02 \x01(\v2%.frontend.v1.FeedSelectionRowViewportR\bviewport\"_\n" +
 	"\rFeedTextScale\x12\x14\n" +
-	"\x05scale\x18\x01 \x01(\x01R\x05scale\"\xf7\r\n" +
+	"\x05scale\x18\x01 \x01(\x01R\x05scale\x12\x1b\n" +
+	"\tmin_scale\x18\x02 \x01(\x01R\bminScale\x12\x1b\n" +
+	"\tmax_scale\x18\x03 \x01(\x01R\bmaxScale\"\xf7\r\n" +
 	"\aFeedRow\x12#\n" +
 	"\x02id\x18\x01 \x01(\v2\x13.frontend.v1.FeedIdR\x02id\x127\n" +
 	"\x06parent\x18\x02 \x01(\v2\x1a.frontend.v1.FeedRowParentH\x01R\x06parent\x88\x01\x01\x120\n" +

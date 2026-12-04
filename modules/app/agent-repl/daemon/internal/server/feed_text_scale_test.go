@@ -3,12 +3,15 @@ package server
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+
+	"agent-repld/internal/dlog"
 )
 
 const (
@@ -271,5 +274,151 @@ func TestAdjustFeedTextScaleStepsFromTheSeededScale(t *testing.T) {
 	}
 	if len(h.DB.feedScalePut) != 1 || h.DB.feedScalePut[0] != want {
 		t.Fatalf("persisted = %v, want one write of %v", h.DB.feedScalePut, want)
+	}
+}
+
+// TestSetFeedTextScale pins the exact set a trackpad pinch sends: a scale
+// inside the range is taken as is, one outside is clamped, and either is
+// answered, persisted once and pushed with the clamp range.
+func TestSetFeedTextScale(t *testing.T) {
+	tests := []struct {
+		name  string
+		scale float64
+		want  float64
+	}{
+		{name: "inside the range is taken as is", scale: 1.37, want: 1.37},
+		{name: "above the max is clamped to the max", scale: feedTextScaleMax + 2, want: feedTextScaleMax},
+		{name: "below the min is clamped to the min", scale: feedTextScaleMin / 10, want: feedTextScaleMin},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stream := openRootWatch(t, h, ctx)
+
+			// Act.
+			resp, err := h.Client.SetFeedTextScale(context.Background(),
+				connect.NewRequest(&agentreplv1.SetFeedTextScaleRequest{Scale: tc.scale}))
+			pushed := receiveScale(t, stream)
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("SetFeedTextScale: %v", err)
+			}
+			if got := resp.Msg.GetScale(); got != tc.want {
+				t.Fatalf("scale = %v, want %v", got, tc.want)
+			}
+			if len(h.DB.feedScalePut) != 1 || h.DB.feedScalePut[0] != tc.want {
+				t.Fatalf("persisted = %v, want one write of %v", h.DB.feedScalePut, tc.want)
+			}
+			if pushed.GetScale() != tc.want || pushed.GetMinScale() != feedTextScaleMin || pushed.GetMaxScale() != feedTextScaleMax {
+				t.Fatalf("pushed = %v, want scale %v in [%v, %v]", pushed, tc.want, feedTextScaleMin, feedTextScaleMax)
+			}
+		})
+	}
+}
+
+// TestSetFeedTextScaleToTheScaleInForcePersistsNothing pins that setting the
+// scale already in force answers it and writes nothing.
+func TestSetFeedTextScaleToTheScaleInForcePersistsNothing(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	const current = 1.26
+	h.Server.SeedFeedTextScale(current)
+
+	// Act.
+	resp, err := h.Client.SetFeedTextScale(context.Background(),
+		connect.NewRequest(&agentreplv1.SetFeedTextScaleRequest{Scale: current}))
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("SetFeedTextScale: %v", err)
+	}
+	if got := resp.Msg.GetScale(); got != current {
+		t.Fatalf("scale = %v, want %v", got, current)
+	}
+	if len(h.DB.feedScalePut) != 0 {
+		t.Fatalf("persisted = %v, want no write for an unchanged scale", h.DB.feedScalePut)
+	}
+}
+
+// TestSetFeedTextScaleRefusesAScaleThatIsNoSize pins that a scale that is not
+// a finite number above zero is InvalidArgument, never clamped or persisted.
+func TestSetFeedTextScaleRefusesAScaleThatIsNoSize(t *testing.T) {
+	tests := []struct {
+		name  string
+		scale float64
+	}{
+		{name: "zero", scale: 0},
+		{name: "negative", scale: -1},
+		{name: "not a number", scale: math.NaN()},
+		{name: "infinite", scale: math.Inf(1)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+
+			// Act.
+			_, err := h.Client.SetFeedTextScale(context.Background(),
+				connect.NewRequest(&agentreplv1.SetFeedTextScaleRequest{Scale: tc.scale}))
+
+			// Assert.
+			if connectCode(t, err) != connect.CodeInvalidArgument {
+				t.Fatalf("code = %v, want InvalidArgument", connectCode(t, err))
+			}
+			if len(h.DB.feedScalePut) != 0 {
+				t.Fatalf("persisted = %v, want nothing for a refused scale", h.DB.feedScalePut)
+			}
+		})
+	}
+}
+
+// TestSetFeedTextScalePersistFailureAborts pins that a persistence failure
+// surfaces to the caller, is logged under the rpc, and leaves the scale in
+// force unchanged.
+func TestSetFeedTextScalePersistFailureAborts(t *testing.T) {
+	// Arrange.
+	log := dlog.NewTestLogger()
+	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
+	h.DB.feedScalePutErr = errors.New("state store closed")
+
+	// Act.
+	_, err := h.Client.SetFeedTextScale(context.Background(),
+		connect.NewRequest(&agentreplv1.SetFeedTextScaleRequest{Scale: 1.5}))
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("SetFeedTextScale succeeded, want a surfaced persistence failure")
+	}
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "SetFeedTextScale", Message: "the rpc failed"})
+	if !ok || rec.Context["cause"] != "state store closed" {
+		t.Fatalf("records = %+v, want the failure at ERROR under SetFeedTextScale with its cause", log.Records())
+	}
+	h.DB.feedScalePutErr = nil
+	again, err := h.Client.SetFeedTextScale(context.Background(),
+		connect.NewRequest(&agentreplv1.SetFeedTextScaleRequest{Scale: 1.0}))
+	if err != nil || again.Msg.GetScale() != 1.0 || len(h.DB.feedScalePut) != 0 {
+		t.Fatalf("set back to 1.0 = %v (err %v, writes %v), want the untouched 1.0 answered with no write", again, err, h.DB.feedScalePut)
+	}
+}
+
+// TestSeedFeedTextScalePushesTheClampRange pins that the seeded push carries
+// the range too, so a page can clamp a pinch before any change is made.
+func TestSeedFeedTextScalePushesTheClampRange(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	h.Server.SeedFeedTextScale(1.1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Act.
+	got := receiveScale(t, openRootWatch(t, h, ctx))
+
+	// Assert.
+	if got.GetMinScale() != feedTextScaleMin || got.GetMaxScale() != feedTextScaleMax {
+		t.Fatalf("pushed range = [%v, %v], want [%v, %v]", got.GetMinScale(), got.GetMaxScale(), feedTextScaleMin, feedTextScaleMax)
 	}
 }

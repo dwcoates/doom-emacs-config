@@ -64,6 +64,9 @@ const (
 	// AgentReplAdjustFeedTextScaleProcedure is the fully-qualified name of the AgentRepl's
 	// AdjustFeedTextScale RPC.
 	AgentReplAdjustFeedTextScaleProcedure = "/agentrepl.v1.AgentRepl/AdjustFeedTextScale"
+	// AgentReplSetFeedTextScaleProcedure is the fully-qualified name of the AgentRepl's
+	// SetFeedTextScale RPC.
+	AgentReplSetFeedTextScaleProcedure = "/agentrepl.v1.AgentRepl/SetFeedTextScale"
 	// AgentReplOpenFeedImageProcedure is the fully-qualified name of the AgentRepl's OpenFeedImage RPC.
 	AgentReplOpenFeedImageProcedure = "/agentrepl.v1.AgentRepl/OpenFeedImage"
 	// AgentReplCloseFeedImageProcedure is the fully-qualified name of the AgentRepl's CloseFeedImage
@@ -563,6 +566,7 @@ var (
 	agentReplFindEntryNeighborMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("FindEntryNeighbor")
 	agentReplFoldMergeBubbleMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("FoldMergeBubble")
 	agentReplAdjustFeedTextScaleMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("AdjustFeedTextScale")
+	agentReplSetFeedTextScaleMethodDescriptor                   = agentReplServiceDescriptor.Methods().ByName("SetFeedTextScale")
 	agentReplOpenFeedImageMethodDescriptor                      = agentReplServiceDescriptor.Methods().ByName("OpenFeedImage")
 	agentReplCloseFeedImageMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("CloseFeedImage")
 	agentReplRequestCommandSupportMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("RequestCommandSupport")
@@ -776,6 +780,10 @@ type AgentReplClient interface {
 	// persisted, pushed to every open feed's watch as a FeedTextScale frame. See
 	// endpoint_adjust_feed_text_scale.proto.
 	AdjustFeedTextScale(context.Context, *connect.Request[v1.AdjustFeedTextScaleRequest]) (*connect.Response[v1.AdjustFeedTextScaleResponse], error)
+	// Set the feed text zoom to an exact scale, where a trackpad pinch settled.
+	// Daemon-global, clamped, persisted, pushed to every open feed's watch as a
+	// FeedTextScale frame. See endpoint_set_feed_text_scale.proto.
+	SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error)
 	// Open one image large over the workspace's feed, from a click on it in the
 	// Emacs input window or the webapp. Daemon-held per workspace, pushed on the
 	// root feed's watch as a FeedImageOverlay frame. See
@@ -1416,6 +1424,12 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AgentReplAdjustFeedTextScaleProcedure,
 			connect.WithSchema(agentReplAdjustFeedTextScaleMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		setFeedTextScale: connect.NewClient[v1.SetFeedTextScaleRequest, v1.SetFeedTextScaleResponse](
+			httpClient,
+			baseURL+AgentReplSetFeedTextScaleProcedure,
+			connect.WithSchema(agentReplSetFeedTextScaleMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		openFeedImage: connect.NewClient[v1.OpenFeedImageRequest, v1.OpenFeedImageResponse](
@@ -2523,6 +2537,7 @@ type agentReplClient struct {
 	findEntryNeighbor                  *connect.Client[v1.FindEntryNeighborRequest, v1.FindEntryNeighborResponse]
 	foldMergeBubble                    *connect.Client[v1.FoldMergeBubbleRequest, v1.FoldMergeBubbleResponse]
 	adjustFeedTextScale                *connect.Client[v1.AdjustFeedTextScaleRequest, v1.AdjustFeedTextScaleResponse]
+	setFeedTextScale                   *connect.Client[v1.SetFeedTextScaleRequest, v1.SetFeedTextScaleResponse]
 	openFeedImage                      *connect.Client[v1.OpenFeedImageRequest, v1.OpenFeedImageResponse]
 	closeFeedImage                     *connect.Client[v1.CloseFeedImageRequest, v1.CloseFeedImageResponse]
 	requestCommandSupport              *connect.Client[v1.RequestCommandSupportRequest, v1.RequestCommandSupportResponse]
@@ -2740,6 +2755,11 @@ func (c *agentReplClient) FoldMergeBubble(ctx context.Context, req *connect.Requ
 // AdjustFeedTextScale calls agentrepl.v1.AgentRepl.AdjustFeedTextScale.
 func (c *agentReplClient) AdjustFeedTextScale(ctx context.Context, req *connect.Request[v1.AdjustFeedTextScaleRequest]) (*connect.Response[v1.AdjustFeedTextScaleResponse], error) {
 	return c.adjustFeedTextScale.CallUnary(ctx, req)
+}
+
+// SetFeedTextScale calls agentrepl.v1.AgentRepl.SetFeedTextScale.
+func (c *agentReplClient) SetFeedTextScale(ctx context.Context, req *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error) {
+	return c.setFeedTextScale.CallUnary(ctx, req)
 }
 
 // OpenFeedImage calls agentrepl.v1.AgentRepl.OpenFeedImage.
@@ -3662,6 +3682,10 @@ type AgentReplHandler interface {
 	// persisted, pushed to every open feed's watch as a FeedTextScale frame. See
 	// endpoint_adjust_feed_text_scale.proto.
 	AdjustFeedTextScale(context.Context, *connect.Request[v1.AdjustFeedTextScaleRequest]) (*connect.Response[v1.AdjustFeedTextScaleResponse], error)
+	// Set the feed text zoom to an exact scale, where a trackpad pinch settled.
+	// Daemon-global, clamped, persisted, pushed to every open feed's watch as a
+	// FeedTextScale frame. See endpoint_set_feed_text_scale.proto.
+	SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error)
 	// Open one image large over the workspace's feed, from a click on it in the
 	// Emacs input window or the webapp. Daemon-held per workspace, pushed on the
 	// root feed's watch as a FeedImageOverlay frame. See
@@ -4298,6 +4322,12 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		AgentReplAdjustFeedTextScaleProcedure,
 		svc.AdjustFeedTextScale,
 		connect.WithSchema(agentReplAdjustFeedTextScaleMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentReplSetFeedTextScaleHandler := connect.NewUnaryHandler(
+		AgentReplSetFeedTextScaleProcedure,
+		svc.SetFeedTextScale,
+		connect.WithSchema(agentReplSetFeedTextScaleMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplOpenFeedImageHandler := connect.NewUnaryHandler(
@@ -5410,6 +5440,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplFoldMergeBubbleHandler.ServeHTTP(w, r)
 		case AgentReplAdjustFeedTextScaleProcedure:
 			agentReplAdjustFeedTextScaleHandler.ServeHTTP(w, r)
+		case AgentReplSetFeedTextScaleProcedure:
+			agentReplSetFeedTextScaleHandler.ServeHTTP(w, r)
 		case AgentReplOpenFeedImageProcedure:
 			agentReplOpenFeedImageHandler.ServeHTTP(w, r)
 		case AgentReplCloseFeedImageProcedure:
@@ -5803,6 +5835,10 @@ func (UnimplementedAgentReplHandler) FoldMergeBubble(context.Context, *connect.R
 
 func (UnimplementedAgentReplHandler) AdjustFeedTextScale(context.Context, *connect.Request[v1.AdjustFeedTextScaleRequest]) (*connect.Response[v1.AdjustFeedTextScaleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.AdjustFeedTextScale is not implemented"))
+}
+
+func (UnimplementedAgentReplHandler) SetFeedTextScale(context.Context, *connect.Request[v1.SetFeedTextScaleRequest]) (*connect.Response[v1.SetFeedTextScaleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.SetFeedTextScale is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) OpenFeedImage(context.Context, *connect.Request[v1.OpenFeedImageRequest]) (*connect.Response[v1.OpenFeedImageResponse], error) {
