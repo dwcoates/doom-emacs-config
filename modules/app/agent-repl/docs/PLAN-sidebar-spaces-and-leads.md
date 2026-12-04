@@ -1,12 +1,12 @@
-# Plan: sidebar groups and their lead agents
+# Plan: sidebar spaces and their leads
 
 Status: design in progress (started 2026-12-04). Nothing here is built. Each
 point is marked **settled** (the owner stated it), **proposed** (put forward
 and not yet ruled on) or **open** (a question still to answer).
 
-"Group" and "lead" are working words, not yet ruled on (see "Open questions").
-A group is what the sidebar calls a container today. A lead is the one agent
-that belongs to a group.
+A "space" is what the sidebar calls a container today, and a workspace is
+one too (B13). A "lead" is the one agent that belongs to a space; the word is
+for the code and the harness only (B14).
 
 ## 0. The two workstreams, and everything settled so far
 
@@ -31,15 +31,19 @@ the proposals built on these, and the open questions.
 - A3. The standard row changes to make room for the merge queue: the purple
   text naming the merging workspace's current step, and the re-enter control
   of a workspace evicted from the queue.
-- A4. The merge queue is part of the overhaul. It becomes a group in the
-  sidebar: a special, repository-specific group of workspaces, the analogue
+- A4. The merge queue is part of the overhaul. It becomes a space in the
+  sidebar: a special, repository-specific space of workspaces, the analogue
   of a subsection.
 - A5. The merge queue keeps a look similar to today's, but lists its
   workspaces the way the rest of the Open section does. Nothing about how it
   draws a workspace is special, in the code or anywhere else.
-- A6. Only one of Open, Recently Merged and Backlog is shown at a time. A
-  click on the section label no longer folds: it switches which of the three
-  is shown, and that label is the only way to reach the other two.
+- A6. Open, Recently Merged and Backlog are mutually exclusive: while one is
+  shown the other two are not drawn at all. The section label is not a space
+  and does not fold. A click on it drops a menu for choosing among the three,
+  with the same look and behavior as the "Workspaces" label that switches to
+  "Chats".
+- A14. The sidebar does not return to Open on its own when focus leaves the
+  page.
 - A7. The merge queue's graphic form is chosen from mock options drawn in the
   browser (`docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the
   branch `merge-queue-row-mocks`).
@@ -67,48 +71,52 @@ the proposals built on these, and the open questions.
   settled with the workspace `merge-queue-row-mocks`.
 
 Suggested and awaiting a ruling (sent to `merge-queue-row-mocks` to draw):
-discard lives in the row's menu; a paused queue shows on the group's header
+discard lives in the row's menu; a paused queue shows on the space's header
 and as the head's word; the head's stage history moves to the row's detail
 panel; the head's clock uses the when-column
 (`frontend.v1.RosterRowWhenSyncMerging`); the word comes from a closed list
 the daemon owns; the queue sits at the top of its repository and is drawn only
-with members; when the queue group itself is selected, `M-<n>` selects the
+with members; when the queue space itself is selected, `M-<n>` selects the
 member at place n (reconciling A9 with B12); the deploy mediator has no row.
 
-### Workstream B: one group model
+### Workstream B: one space model
 
-- B1. What constitutes a group, and how it behaves, is unified across
+- B1. What constitutes a space, and how it behaves, is unified across
   repositories, subsections, parent workspaces and the merge queue: a
   foldable thing with a main agent.
-- B2. Every group has a main workspace. A parent workspace is its own. A
+- B2. Every space has a main workspace. A parent workspace is its own. A
   repository, a subsection and the merge queue each have a hidden one.
 - B3. A hidden main workspace has no representation for the user at all. It is
   an implementation detail. `SPC p p` lists "Doom", marked as a repository,
   and never `main (doom)`.
-- B4. The user talks to a group's main workspace through the composer, as
+- B4. The user talks to a space's main workspace through the composer, as
   with any workspace.
 - B5. The merge queue's main workspace is the deploy mediator. The mediators
   come under this regime.
 - B6. "Main agent" is one representation in the code, giving a structural
-  invariant for how a group's agent is recorded.
+  invariant for how a space's agent is recorded.
 - B7. The main workspaces share one consolidated prescription (one metaprompt
   and the rest), differing only in their webapp views.
-- B8. A click on an unselected group selects it. A click on the selected group
+- B8. A click on an unselected space selects it. A click on the selected space
   folds or unfolds it.
-- B9. A selected group shows its lead's feed, whether it is folded or
+- B9. A selected space shows its lead's feed, whether it is folded or
   unfolded. There is one view, today's workspace view, for every kind.
 - B10. Dedicated views per kind are a future project and out of this one.
   (This replaces the earlier ruling that a repository and a subsection show a
   dedicated view in place of a feed.)
-- B11. A click anywhere outside the sidebar deselects the group.
-- B12. While a group is selected and unfolded, `M-<number>` is confined to its
-  members, whatever kind the group is.
-- B13. "Container" is the wrong word for these, since each is tied to an
-  agent. A name is wanted for the abstraction more general than "workspace"
-  and "repository". A workspace is itself one of these: one that is just an
+- B11. A click outside the sidebar does nothing to the selection or the keys.
+  Selecting a space and then clicking into the composer keeps the number keys
+  on that space's members, which is the point of selecting it. A click in the
+  sidebar, outside the selected space, lifts the confinement. (This replaces
+  the earlier ruling that a click outside the sidebar deselects.)
+- B12. While a space is selected and unfolded, `M-<number>` is confined to its
+  members, whatever kind the space is.
+- B13. The abstraction more general than "workspace" and "repository" is a
+  "space", replacing "container": a repospace, the merge queue space, a
+  subsection's space. A workspace is itself a space: one that is just an
   interface to a specific agent.
 - B14. The hidden main workspace gets no user-facing name. To the user it is
-  the group's agent. In the code and the harness it is the "lead".
+  the space's agent. In the code and the harness it is the "lead".
 - B15. The deploy mediator becomes the "merge queue lead" everywhere in the
   harness and the code.
 - B16. The production mediator becomes the repository's lead, named
@@ -116,10 +124,16 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
   the two behaviors are consolidated.
 - B17. A lead is told of its own children's events, and of a member that is
   not its child only when it subscribed to that member.
-- B18. The children of a group's lead and the members of the group are
+- B18. The children of a space's lead and the members of the space are
   distinct, in the code, the model and the drawing. For a parent workspace
   they are the same set, which is what makes a parent special.
-- B19. A lead's children are drawn as children of the group.
+- B19. A lead's children are drawn as children of the space.
+- B21. Selecting a member of the selected space does not change the number
+  keys. Narrowing the keys to a member that is itself a space takes a
+  shift-click on it while its parent space is the one narrowed to.
+- B22. One-shots get a special per-repository space of their own, set apart
+  by a grey border around it as the merge queue's design is. Today it is an
+  ordinary subsection.
 - B20. A subsection's lead starts at the first prompt to it, never when the
   subsection is made.
 
@@ -170,12 +184,12 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
 
 - **Settled.** Repositories, subsections, parent workspaces and the merge
   queue are to be one consolidated abstraction, in the code and in what the
-  user sees: a foldable group with a main agent.
-- **Settled.** A parent workspace is a group that is itself a workspace: it is
+  user sees: a foldable space with a main agent.
+- **Settled.** A parent workspace is a space that is itself a workspace: it is
   its own lead, and selecting it shows its feed.
 - **Settled.** A repository and a subsection are workspace managers. Each has
   a lead the user talks to through the composer as usual.
-- **Settled.** The merge queue is a per-repository group, the analogue of a
+- **Settled.** The merge queue is a per-repository space, the analogue of a
   subsection, with its own decoration.
 - **Proposed.** Every node of the sidebar's tree is a workspace, and two
   attributes carry every difference between kinds:
@@ -200,22 +214,22 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
     prescription is one shared lead brief with a short section per kind.
 - **Settled direction.** The merge queue's lead is the deploy mediator, and
   the "main agent" is one representation in the code.
-- **Proposed.** One record ties a group to its lead: the group's kind, the
-  group, and the lead workspace.
-  - A group has at most one lead, and a workspace leads at most one group,
+- **Proposed.** One record ties a space to its lead: the space's kind, the
+  space, and the lead workspace.
+  - A space has at most one lead, and a workspace leads at most one space,
     both enforced by the database.
   - "Is a lead" is read from that record alone. It replaces the main checkout
     test and the two mediator tables.
   - The daemon creates a lead when it is first needed, briefs it, and
     replaces it when it is gone. A subsection nobody has prompted has no
     session.
-  - Agents address a lead by its group's name.
+  - Agents address a lead by its space's name.
 - **Proposed.** A manager view carries a conversation pane beside its
   dedicated panel, because the composer's replies need somewhere to appear.
 - **Proposed.** The members panel of a view is where orchestration lives: each
   member's status, short summary, last turn's activity and open pull
   requests; one prompt sent to every member (`workspace gather`); a new
-  workspace filed into the group; backlog, close and priority for all members.
+  workspace filed into the space; backlog, close and priority for all members.
 
 ### 2.3 What the two mediators share
 
@@ -238,33 +252,33 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
 
 ### 3.1 Clicks
 
-- **Proposed (the owner's second version).** A click on an unselected group
-  selects it and shows its view. A click on the selected group toggles its
-  fold. Folded or unfolded, a selected group shows its view.
-  - Known cost: two quick clicks on an unselected group select and then fold
+- **Proposed (the owner's second version).** A click on an unselected space
+  selects it and shows its view. A click on the selected space toggles its
+  fold. Folded or unfolded, a selected space shows its view.
+  - Known cost: two quick clicks on an unselected space select and then fold
     it, which closes its members' pages.
   - Alternative: the mark folds and the rest of the header selects, as parent
     workspaces already work.
   - The owner's first version (a double click folds, a single click opens the
     view) collides with the double click that renames a subsection.
-- **Settled.** A click outside the sidebar deselects the group.
-  - **Open.** What deselecting means, since the group's view is itself outside
+- **Settled.** A click outside the sidebar deselects the space.
+  - **Open.** What deselecting means, since the space's view is itself outside
     the sidebar. Proposed: the view stays, a click in it keeps the selection,
     and `Escape` or a click on empty sidebar space returns to the workspace
     shown before.
 
 ### 3.2 Keys
 
-- **Settled.** When a group is selected and unfolded, `M-<number>` is confined
-  to its members, whatever the group's kind.
+- **Settled.** When a space is selected and unfolded, `M-<number>` is confined
+  to its members, whatever the space's kind.
 - **Proposed.** The rule is "`M-1` to `M-9` address the members of the
-  selected group, and the global bar when none is selected". The daemon owns
+  selected space, and the global bar when none is selected". The daemon owns
   the selection and keeps numbering, and the Emacs tab bar draws only those
   members, so the bar, the sidebar's numbers and the keys still agree.
 - **Proposed.** The keys move down the tree (`M-3` on a subsection selects
-  it), one new key moves up, and a leaf workspace keeps its group's numbering
+  it), one new key moves up, and a leaf workspace keeps its space's numbering
   so `M-n` flips between siblings.
-- **Open.** Whether a folded selected group still answers `M-n`.
+- **Open.** Whether a folded selected space still answers `M-n`.
 
 ## 4. One workspace row, and one section at a time
 
@@ -308,7 +322,7 @@ Read from the code on 2026-12-04, layer by layer.
 So the work is to remove the drawer's per-list branches and to bring the
 queue's lines onto the row.
 
-### 5.2 The group: one rule in the middle, split at both ends
+### 5.2 The space: one rule in the middle, split at both ends
 
 | layer | today |
 |---|---|
@@ -333,12 +347,12 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-1. Whether "group" and "lead" replace "container" and "main workspace".
+1. Whether "space" and "lead" replace "container" and "main workspace".
 2. While a workspace merges, whether its row moves into the queue (leaving
    its subsection and parent) or is listed in both places. The roster forbids
    two rows for one workspace today. Proposed: the queue lists rows by
    reference, with the same drawing and tab number.
-3. Which group the production mediator leads. A queue can have one lead, and
+3. Which space the production mediator leads. A queue can have one lead, and
    there are two mediators.
 4. Whether a subsection's lead is told when a member lands or asks, or acts
    only when prompted. A child's landing notifies its parent today, which
@@ -351,7 +365,7 @@ queue's lines onto the row.
 7. Whether the two-quick-clicks fold (3.1) is acceptable.
 8. How far down each consolidation reaches. The owner's ruling is that a
    consolidation is never only visual: each abstraction (the workspace, the
-   group, the lead) has ONE model at every layer, so this is a code
+   space, the lead) has ONE model at every layer, so this is a code
    consolidation and refactor as well. The layers are the drawing and its
    gestures, the webapp's code, the wire contract, the agent API, the daemon's
    model and its storage. To be audited next, per abstraction: where one model
@@ -372,34 +386,34 @@ The owner's ruling: nothing is sequenced until every open question (section
 
 ### Stage 1: one model underneath, nothing visible changes
 
-- The daemon's group model (B1): one way to store membership and the fold
+- The daemon's space model (B1): one way to store membership and the fold
   for every kind, and the tree built on it.
-- The group-to-main-agent record (B2, B6), with the main workspace and both
+- The space-to-main-agent record (B2, B6), with the main workspace and both
   mediators moved onto it.
 - In parallel, the standard row (A1, A2): the drawer's per-list differences
   removed, and the row given its queue slots (A3).
 
-### Stage 2: one group on the wire and in the webapp
+### Stage 2: one space on the wire and in the webapp
 
-- One group message and one group drawing and fold in the webapp, replacing
+- One space message and one space drawing and fold in the webapp, replacing
   the per-kind ones. Still nothing visible changes.
-- One group API for agents and clicks.
+- One space API for agents and clicks.
 
-### Stage 3: the merge queue as a group of rows
+### Stage 3: the merge queue as a space of rows
 
-- The queue's lines become standard rows, and the queue becomes a group in
+- The queue's lines become standard rows, and the queue becomes a space in
   its repository (A4, A5), led by the deploy mediator (B5).
-- Needs stages 1 and 2, so the queue is built once, on the final group model.
+- Needs stages 1 and 2, so the queue is built once, on the final space model.
 
 ### Stage 4: one section at a time
 
 - The Open, Recently Merged and Backlog switch (A6).
 - Needs only the standard row from stage 1, so it may move earlier.
 
-### Stage 5: selecting a group
+### Stage 5: selecting a space
 
 - The selection, owned by the daemon; the click rule (B8); deselecting (B11).
-- The views (B9, B10), with the composer reaching the group's main workspace
+- The views (B9, B10), with the composer reaching the space's main workspace
   (B4).
 
 ### Stage 6: hidden main workspaces
@@ -407,9 +421,9 @@ The owner's ruling: nothing is sequenced until every open question (section
 - The main workspace and the mediators lose their rows and names (B3).
 - Subsections gain main workspaces.
 - The one prescription (B7).
-- Needs stage 5: a hidden workspace is reachable only through its group's view.
+- Needs stage 5: a hidden workspace is reachable only through its space's view.
 
 ### Stage 7: confined keys
 
-- `M-<number>` and the Emacs tab bar follow the selected group (B12).
+- `M-<number>` and the Emacs tab bar follow the selected space (B12).
 - Needs stage 5.
