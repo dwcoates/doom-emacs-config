@@ -1104,16 +1104,17 @@ every composer verb sends behind."
       nil)
      (t (cons ref conn)))))
 
-(defun agent-repl--input-report-refusal (ws slug cause flash warning)
+(defun agent-repl--input-report-refusal (ws slug cause flash level record)
   "Report a composer verb's refusal CAUSE for WS and flash FLASH.
 A handover arm is routed to host.el's handover walk under
 `SLUG-handover-refusal' (logged at INFO there) instead of logged as a
-refusal; any other is logged at WARN as WARNING, a log message the caller
-words (`agent-repl--log-msg'), so its site is the caller's.  The
-flash stands either way, because the verb did not happen.  THE ONE
-REFUSAL REPORT every composer verb shares."
+refusal; any other is logged at LEVEL (`info' for an ordinary answer,
+`warn' otherwise) as RECORD, a log message the caller words
+\(`agent-repl--log-msg'), so its site is the caller's.  The flash stands
+either way, because the verb did not happen.  THE ONE REFUSAL REPORT
+every composer verb shares."
   (unless (agent-repl-host-route-handover ws cause (concat slug "-handover-refusal"))
-    (apply #'agent-repl--emit-warn ws warning))
+    (apply #'agent-repl--emit-at level ws record))
   (agent-repl--input-flash ws flash))
 
 (cl-defun agent-repl--input-call (ws &key op prefix detail-name detail rpc request
@@ -1126,8 +1127,8 @@ alike:
 - otherwise RPC is called with REQUEST (a function of the ref answering
   the request plist), logged at INFO;
 - a success hands its value to ON-SUCCESS;
-- a refusal is reported (`agent-repl--input-report-refusal') with the
-  text ON-REFUSED answers for its cause, flashed under PREFIX;
+- a refusal is reported (`agent-repl--input-report-refusal') at WARN with
+  the text ON-REFUSED answers for its cause, flashed under PREFIX;
 - an answer arm the composer does not know is an ERROR;
 - a transport failure is logged at WARN and flashed.
 Every record is the operation `elisp.input.OP...' and carries DETAIL
@@ -1146,7 +1147,7 @@ under DETAIL-NAME, so a log line names what was asked."
            (:error
             (let ((cause (plist-get (plist-get response :value) :cause)))
               (agent-repl--input-report-refusal
-               ws slug cause (format "%s: %s" prefix (funcall on-refused cause))
+               ws slug cause (format "%s: %s" prefix (funcall on-refused cause)) 'warn
                (agent-repl--log-msg
                 "elisp.input.{op}-refused ws={ws} {detail_name}={detail} cause={cause}"
                 :op op :ws ws :detail_name detail-name
@@ -1252,24 +1253,38 @@ to the oldest."
 ;; kept: a rollback only rolls the conversation back.
 
 (defconst agent-repl--input-rollback-refusals
-  '((:unknown-workspace . "the daemon does not know this workspace")
-    (:workspace-ref-mismatch . "the daemon holds this workspace under another directory")
-    (:transferring-away . "the workspace is moving to another daemon; press the key again")
-    (:not-yet-adopted . "the daemon is still taking this workspace over; press the key again")
-    (:plan-stale . "the conversation changed; press the key again")
-    (:no-session . "there is no running session to roll back")
-    (:prompt-not-reachable . "that prompt can no longer be rolled back to; press the key again")
-    (:prompt-not-recorded . "the conversation holds no record of that prompt")
-    (:first-prompt . "the first prompt can't be rolled back; /clear starts over")
-    (:unseen-prompt . "a later prompt the feed never showed would be dropped")
-    (:files-not-restorable . "files can't be restored to that prompt"))
-  "Each PlanRollback / RollBack / ListRollbackPrompts refusal arm, in plain words.")
+  '((:unknown-workspace warn "the daemon does not know this workspace")
+    (:workspace-ref-mismatch warn "the daemon holds this workspace under another directory")
+    (:transferring-away info "the workspace is moving to another daemon; press the key again")
+    (:not-yet-adopted info "the daemon is still taking this workspace over; press the key again")
+    (:plan-stale info "the conversation changed; press the key again")
+    (:no-session info "there is no running session to roll back")
+    (:prompt-not-reachable info "that prompt can no longer be rolled back to; press the key again")
+    (:prompt-not-recorded warn "the conversation holds no record of that prompt")
+    (:first-prompt info "the first prompt can't be rolled back; /clear starts over")
+    (:unseen-prompt info "a later prompt the feed never showed would be dropped")
+    (:files-not-restorable info "files can't be restored to that prompt"))
+  "Each PlanRollback / RollBack / ListRollbackPrompts refusal arm: (ARM LEVEL WORDS).
+WORDS are the arm in plain words.  LEVEL is what its log record is
+written at.  An arm that answers the reader's request with the
+conversation's own state (its first prompt, a plan gone stale, a file
+checkpoint the vendor lacks) is an ORDINARY ANSWER, at `info', as the
+daemon and the shim record it: the reader is told by the flash.  An arm
+that says the editor and the daemon disagree about the workspace, or the
+shim lost a prompt the feed drew, is a `warn'.")
+
+(defun agent-repl--input-rollback-refusal-level (cause)
+  "Return the log level of the refusal CAUSE, `(:arm ARM :value V)'.
+An arm the table does not know is a `warn': the composer was answered
+with something it cannot explain (`agent-repl--input-rollback-refusals')."
+  (or (nth 1 (assq (plist-get cause :arm) agent-repl--input-rollback-refusals))
+      'warn))
 
 (defun agent-repl--input-rollback-refusal-text (cause)
   "Return the composer flash for the refusal CAUSE, `(:arm ARM :value V)'.
 A vendor refusal carries the vendor's own words, which are appended."
   (let* ((arm (plist-get cause :arm))
-         (said (or (cdr (assq arm agent-repl--input-rollback-refusals))
+         (said (or (nth 2 (assq arm agent-repl--input-rollback-refusals))
                    (format "refused (%S)" arm)))
          (vendor (plist-get (plist-get cause :value) :vendor-message)))
     (if (and vendor (not (string-empty-p vendor)))
@@ -1279,11 +1294,13 @@ A vendor refusal carries the vendor's own words, which are appended."
 (defun agent-repl--input-rollback-refused (ws verb cause)
   "Log and flash WS's VERB (`plan', `roll-back' or `list') refusal CAUSE.
 A handover arm is routed to host.el's handover walk (logged at INFO there)
-instead of logged as a refusal; the flash stands either way, because the
-rollback did not happen and the key must be pressed again."
+instead of logged as a refusal; any other is logged at its arm's level
+\(`agent-repl--input-rollback-refusal-level').  The flash stands either
+way, because the rollback did not happen."
   (agent-repl--input-report-refusal
    ws (format "elisp.input.rollback-%s" verb) cause
    (agent-repl--input-rollback-refusal-text cause)
+   (agent-repl--input-rollback-refusal-level cause)
    (agent-repl--log-msg "elisp.input.rollback-refused ws={ws} verb={verb} cause={cause}"
                         :ws ws :verb verb :cause (prin1-to-string cause))))
 
