@@ -135,7 +135,7 @@ Either kind (a landing child's placement and version go on its own
   why. The merge leaves the queue at once and no test run starts. CRITICAL:
   NEVER leave a repair broken, unresolved or uncommitted on purpose to make the
   merge fail; that spends a whole test run on a merge that cannot land.
-- c. The line "Your child `X` landed; this is its one update to you.": report
+- c. The line "Your child `X` deployed; this is its one update to you.": report
   it in one line, then go to step 3e for a round of an instrumentation loop;
   otherwise STOP. A merge that left without landing stays off the queue with
   its request: requeue it with `merge-queue requeue NAME` (NEVER re-request it,
@@ -143,12 +143,11 @@ Either kind (a landing child's placement and version go on its own
   report of a landing
   on agent-repl's master arrives once the build carrying it runs; a report that
   the repository's deploy stage is held or the rollout failed means the
-  running build does NOT carry it. The line for a child that landed in agent-repl
-  itself arrives only once the deploy mediator approves the landing's deploy,
-  never at the landing, since the mediator may hold and remediate the deploy
-  first; if it never approves, you are told as for a failed deploy ("workspace
-  `X`: deploy failed", naming the mediator's rejection) instead. A child landed
-  in any other repository is told at its landing.
+  running build does NOT carry it. The line arrives once the child's change is
+  deployed: for a merge in agent-repl's own repository only after the deploy
+  mediator approves the landing's deploy (it may hold and remediate it first),
+  and in any other repository at the landing. If the mediator never approves,
+  you are told as for a failed deploy ("workspace `X`: deploy failed") instead.
 - d. A notice that a subscribed queue depleted, was paused or was resumed: act
   only as far as the work the subscription was taken for calls for; otherwise
   report it in one line and STOP. A paused notice means the queue is held; the
@@ -331,9 +330,11 @@ Either kind (a landing child's placement and version go on its own
   (subscribe again to follow the next work).
 - To watch ONE workspace's merge land, deploy or be evicted, subscribe to that
   workspace, not the queue: `workspace subscribe WS` (`/agent-repl-workspaces`)
-  holds `-events lifecycle` by default, which tells landed, deployed (the
-  running build carries the landing; a failed deploy is told as such, and
-  means the running build does NOT carry it), evicted (with the reason),
+  holds `-events lifecycle` by default, which tells deployed (the change is
+  done: in agent-repl's own repository once the deploy mediator approves its
+  deploy, after any remediations, and elsewhere when its merge lands; a deploy
+  the mediator never approved is told as failed, and means the change is NOT
+  known to be running), evicted (with the reason),
   closed (as closed, killed or nuked) and cold_gated. WS need not have a merge
   in line yet, and each workspace watched takes its own subscription, which
   ends on its terminal notice or on `workspace unsubscribe WS`. Waiting for

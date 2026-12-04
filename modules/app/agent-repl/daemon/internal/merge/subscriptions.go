@@ -183,22 +183,6 @@ type QueueChange struct {
 	Seq uint64
 }
 
-// DeployEnd is how one deploy of the daemon's own checkout ended.
-type DeployEnd struct {
-	// Failure is why the deploy failed; "" for one whose build now runs,
-	// every shim judged against it.
-	Failure string
-	// Boot marks a fresh boot on a new build (the daemon restarted), rather
-	// than a deploy a running daemon carried out.
-	Boot bool
-	// Landed are the workspaces whose landing this deploy's build carries
-	// (or, for a failed deploy, would have carried): the merge workspace of
-	// every landing waiting for the deploy, which is the workspace itself for
-	// a merge in place, a one-shot's landing as much as an async merge's.
-	// Each is told its landing's deploy (WORKSPACE_NOTICE_EVENT_DEPLOYED).
-	Landed []ids.WorkspaceID
-}
-
 // QueueObserver is told every change of every merge queue this daemon makes,
 // in the order it made them (Deps.QueueEvents). QueueChanged must neither
 // block nor call back into the orchestrator: it is called from the queue's

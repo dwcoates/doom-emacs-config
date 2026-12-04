@@ -66,9 +66,6 @@ func (l *Latches) Landed(ids.WorkspaceID) {}
 // PullRequestOwned implements wsedges.Observer: no latch waits on a link.
 func (l *Latches) PullRequestOwned(ids.WorkspaceID, wsm.PullRequestKey) {}
 
-// Deployed implements wsedges.Observer: no latch waits on a deploy.
-func (l *Latches) Deployed(ids.WorkspaceID, string) {}
-
 // Evicted implements wsedges.Observer: no latch waits on an eviction.
 func (l *Latches) Evicted(ids.WorkspaceID, string) {}
 

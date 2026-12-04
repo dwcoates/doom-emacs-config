@@ -77,9 +77,6 @@ func (r *TurnEdgeRunner) Closed(wsm.Workspace, wsm.CloseHow) {}
 // pull request.
 func (r *TurnEdgeRunner) PullRequestOwned(ids.WorkspaceID, wsm.PullRequestKey) {}
 
-// Deployed implements wsedges.Observer: no turn-edge work waits on a deploy.
-func (r *TurnEdgeRunner) Deployed(ids.WorkspaceID, string) {}
-
 // Evicted implements wsedges.Observer: no turn-edge work waits on an eviction.
 func (r *TurnEdgeRunner) Evicted(ids.WorkspaceID, string) {}
 

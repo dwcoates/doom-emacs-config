@@ -60,8 +60,6 @@ const (
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED WorkspaceNoticeEvent = 2
 	// A question or a permission was opened and waits on the user.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT WorkspaceNoticeEvent = 3
-	// The followed workspace's branch landed in its merge target.
-	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED WorkspaceNoticeEvent = 4
 	// The followed workspace closed, however it closed. The notice says HOW:
 	// closed (the user's or an agent's close, or the daemon's own), killed
 	// (the forced stop), or nuked (its worktree, branch and record destroyed).
@@ -72,12 +70,14 @@ const (
 	// merge (agentrepl.v1.SubscribePullRequestRequest) without knowing it
 	// beforehand.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_PULL_REQUEST WorkspaceNoticeEvent = 6
-	// The build that carries the followed workspace's landing is running, or
-	// its deploy failed and the running build does NOT carry it. This is a
-	// different moment from LANDED: master holds the change at the landing, and
-	// the runtime holds it only after the deploy. Told only for a landing on a
-	// repository whose deploy the daemon runs (agent-repl's own master); a
-	// landing into a parent workspace has no deploy.
+	// The followed workspace's change is DEPLOYED: its merge left the deploy
+	// queue with nothing more owed. In a repository whose deploys the deploy
+	// mediator checks (agent-repl's own master) that is the mediator's
+	// approval of the landing's deploy, after any remediations it needed. If
+	// the deploy was never approved (its check was released as escalated), the
+	// notice says it failed and the change is NOT known to be running. In any
+	// other repository, or for a merge into a parent workspace's branch, it is
+	// the landing itself.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED WorkspaceNoticeEvent = 7
 	// The followed workspace's merge left its merge queue WITHOUT landing: its
 	// tests failed out of their attempts, its conflicts went unresolved, a
@@ -91,8 +91,8 @@ const (
 	// cover it: that event is only an open question or permission. Told when a
 	// shim judges the gate, not when a recorded gate is raised again.
 	WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_COLD_GATED WorkspaceNoticeEvent = 9
-	// A request-only BUNDLE, never sent in a notice: LANDED, CLOSED, DEPLOYED,
-	// EVICTED and COLD_GATED, the outcomes of a workspace's work. Turn events
+	// A request-only BUNDLE, never sent in a notice: CLOSED, DEPLOYED, EVICTED
+	// and COLD_GATED, the outcomes of a workspace's work. Turn events
 	// (TURN_STARTED, TURN_ENDED) and NEEDS_INPUT are NOT in it: each notice
 	// wakes the subscriber at the cost of a full read of its context, and a
 	// turn-by-turn follower must ask for those by name.
@@ -106,7 +106,6 @@ var (
 		1:  "WORKSPACE_NOTICE_EVENT_TURN_STARTED",
 		2:  "WORKSPACE_NOTICE_EVENT_TURN_ENDED",
 		3:  "WORKSPACE_NOTICE_EVENT_NEEDS_INPUT",
-		4:  "WORKSPACE_NOTICE_EVENT_LANDED",
 		5:  "WORKSPACE_NOTICE_EVENT_CLOSED",
 		6:  "WORKSPACE_NOTICE_EVENT_PULL_REQUEST",
 		7:  "WORKSPACE_NOTICE_EVENT_DEPLOYED",
@@ -119,7 +118,6 @@ var (
 		"WORKSPACE_NOTICE_EVENT_TURN_STARTED": 1,
 		"WORKSPACE_NOTICE_EVENT_TURN_ENDED":   2,
 		"WORKSPACE_NOTICE_EVENT_NEEDS_INPUT":  3,
-		"WORKSPACE_NOTICE_EVENT_LANDED":       4,
 		"WORKSPACE_NOTICE_EVENT_CLOSED":       5,
 		"WORKSPACE_NOTICE_EVENT_PULL_REQUEST": 6,
 		"WORKSPACE_NOTICE_EVENT_DEPLOYED":     7,
@@ -822,20 +820,19 @@ const file_agentrepl_v1_endpoint_subscribe_workspace_proto_rawDesc = "" +
 	"#SubscribeWorkspaceUnknownSubscriber\"#\n" +
 	"!SubscribeWorkspaceUnknownFollowed\"$\n" +
 	"\"SubscribeWorkspaceSubscriberClosed\"!\n" +
-	"\x1fSubscribeWorkspaceFollowsItself*\xbb\x03\n" +
+	"\x1fSubscribeWorkspaceFollowsItself*\xbd\x03\n" +
 	"\x14WorkspaceNoticeEvent\x12&\n" +
 	"\"WORKSPACE_NOTICE_EVENT_UNSPECIFIED\x10\x00\x12'\n" +
 	"#WORKSPACE_NOTICE_EVENT_TURN_STARTED\x10\x01\x12%\n" +
 	"!WORKSPACE_NOTICE_EVENT_TURN_ENDED\x10\x02\x12&\n" +
 	"\"WORKSPACE_NOTICE_EVENT_NEEDS_INPUT\x10\x03\x12!\n" +
-	"\x1dWORKSPACE_NOTICE_EVENT_LANDED\x10\x04\x12!\n" +
 	"\x1dWORKSPACE_NOTICE_EVENT_CLOSED\x10\x05\x12'\n" +
 	"#WORKSPACE_NOTICE_EVENT_PULL_REQUEST\x10\x06\x12#\n" +
 	"\x1fWORKSPACE_NOTICE_EVENT_DEPLOYED\x10\a\x12\"\n" +
 	"\x1eWORKSPACE_NOTICE_EVENT_EVICTED\x10\b\x12%\n" +
 	"!WORKSPACE_NOTICE_EVENT_COLD_GATED\x10\t\x12$\n" +
 	" WORKSPACE_NOTICE_EVENT_LIFECYCLE\x10\n" +
-	"B*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\"\x04\b\x04\x10\x04*\x1dWORKSPACE_NOTICE_EVENT_LANDEDB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_endpoint_subscribe_workspace_proto_rawDescOnce sync.Once

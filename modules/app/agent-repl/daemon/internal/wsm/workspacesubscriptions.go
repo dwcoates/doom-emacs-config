@@ -51,11 +51,19 @@ const (
 	WorkspaceEventTurnStarted WorkspaceEvent = iota + 1
 	WorkspaceEventTurnEnded
 	WorkspaceEventNeedsInput
-	WorkspaceEventLanded
+	// workspaceEventRetiredLanded keeps the retired landed event's bit
+	// position: no notice says a branch landed, only that its change deployed
+	// (WorkspaceEventDeployed). Layout 235 rewrites a stored subscription that
+	// held the bit to hold WorkspaceEventDeployed's (retiredlandedevent.go).
+	workspaceEventRetiredLanded
 	WorkspaceEventClosed
 	WorkspaceEventPullRequest
-	// WorkspaceEventDeployed is the build carrying the workspace's landing
-	// running (or its deploy failing).
+	// WorkspaceEventDeployed is the workspace's change deployed: its merge left
+	// the deploy queue with nothing more owed. Where the deploy mediator
+	// checks the repository's deploys that is its approval, after any
+	// remediations (or the check released as escalated, which says the deploy
+	// failed); elsewhere, and for a merge into a parent workspace's branch, it
+	// is the landing.
 	WorkspaceEventDeployed
 	// WorkspaceEventEvicted is the workspace's merge leaving its queue
 	// without landing.
@@ -67,7 +75,7 @@ const (
 
 // workspaceEvents is every declared event, in order.
 var workspaceEvents = []WorkspaceEvent{
-	WorkspaceEventTurnStarted, WorkspaceEventTurnEnded, WorkspaceEventNeedsInput, WorkspaceEventLanded, WorkspaceEventClosed,
+	WorkspaceEventTurnStarted, WorkspaceEventTurnEnded, WorkspaceEventNeedsInput, WorkspaceEventClosed,
 	WorkspaceEventPullRequest, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated,
 }
 
@@ -80,8 +88,8 @@ func (e WorkspaceEvent) String() string {
 		return "turn_ended"
 	case WorkspaceEventNeedsInput:
 		return "needs_input"
-	case WorkspaceEventLanded:
-		return "landed"
+	case workspaceEventRetiredLanded:
+		return "retired_landed"
 	case WorkspaceEventClosed:
 		return "closed"
 	case WorkspaceEventPullRequest:
@@ -119,7 +127,7 @@ func AllWorkspaceEvents() WorkspaceEvents { return NewWorkspaceEvents(workspaceE
 // own is not an outcome either; it is how a follower finds a pull request to
 // follow.
 func LifecycleWorkspaceEvents() WorkspaceEvents {
-	return NewWorkspaceEvents(WorkspaceEventLanded, WorkspaceEventClosed, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated)
+	return NewWorkspaceEvents(WorkspaceEventClosed, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated)
 }
 
 // Members are the set's events, in declared order.
@@ -178,7 +186,7 @@ ALTER TABLE workspaces ADD COLUMN parent_updated_at INTEGER;
 // child's conclusion, and nothing after it (owner request, 2026-11-10:
 // constant traffic between workspaces is rarely wanted).
 //
-//   - A one-shot child's conclusion is its LANDING.
+//   - A one-shot child's conclusion is its DEPLOYED change.
 //   - Any other child's is its first TURN END, which carries what the turn
 //     concluded. An ask opened mid-turn keeps the turn open, so a child's
 //     opening question never spends the update.
@@ -191,7 +199,7 @@ func ParentFollowedEvents(oneShot, updated bool) WorkspaceEvents {
 	case updated:
 		return 0
 	case oneShot:
-		return NewWorkspaceEvents(WorkspaceEventLanded)
+		return NewWorkspaceEvents(WorkspaceEventDeployed)
 	default:
 		return NewWorkspaceEvents(WorkspaceEventTurnEnded)
 	}

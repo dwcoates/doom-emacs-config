@@ -2030,10 +2030,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Briefs:  merge.BriefsFrom(paths.PromptsDir),
 		MintKey: prompthandler.MintKey,
 		Log:     p.Surfaces,
-		// EVERY DEPLOY ENDS IN DeployEnded, so that is where each workspace
-		// whose landing the build carries is told of it
-		// (wsedges.Hub.DeployEnded).
-		Deploys: edges,
 	}))
 	queuedCreates.bind(verbs)
 	// THE RETARGET pairs the verb that records a new merge target with the

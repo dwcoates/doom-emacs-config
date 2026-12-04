@@ -34,7 +34,7 @@ func TestWorkspaceEventsAreASet(t *testing.T) {
 		wantValid bool
 		wantName  string
 	}{
-		{name: "one event", events: []WorkspaceEvent{WorkspaceEventLanded}, wantValid: true, wantName: "landed"},
+		{name: "one event", events: []WorkspaceEvent{WorkspaceEventDeployed}, wantValid: true, wantName: "deployed"},
 		{name: "a repeat is one member", events: []WorkspaceEvent{WorkspaceEventClosed, WorkspaceEventClosed}, wantValid: true, wantName: "closed"},
 		{name: "the pull request event", events: []WorkspaceEvent{WorkspaceEventPullRequest}, wantValid: true, wantName: "pull_request"},
 		{name: "members name in order", events: []WorkspaceEvent{WorkspaceEventClosed, WorkspaceEventTurnStarted}, wantValid: true, wantName: "turn_started,closed"},
@@ -65,7 +65,7 @@ func TestAWorkspaceSubscriptionRoundTripsAndReplaces(t *testing.T) {
 	s, _ := testStore(t)
 	subscriber := testWorkspace(t, s)
 	followed := testWorkspaceNamed(t, s, "followed")
-	first := following(subscriber.ID, followed.ID, WorkspaceEventLanded)
+	first := following(subscriber.ID, followed.ID, WorkspaceEventDeployed)
 	second := following(subscriber.ID, followed.ID, WorkspaceEventTurnEnded, WorkspaceEventClosed)
 
 	// Act
@@ -88,17 +88,17 @@ func TestSubscribeWorkspaceRefuses(t *testing.T) {
 		want    error
 	}{
 		{name: "an unregistered subscriber", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
-			return following("ws-none", testWorkspace(t, s).ID, WorkspaceEventLanded)
+			return following("ws-none", testWorkspace(t, s).ID, WorkspaceEventDeployed)
 		}, want: ErrNotFound},
 		{name: "a closed subscriber", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
 			subscriber := testWorkspace(t, s)
 			if err := s.MarkClosed(context.Background(), subscriber.ID, Closure{At: instant, By: CloseByUser}); err != nil {
 				t.Fatalf("MarkClosed: %v", err)
 			}
-			return following(subscriber.ID, testWorkspaceNamed(t, s, "followed").ID, WorkspaceEventLanded)
+			return following(subscriber.ID, testWorkspaceNamed(t, s, "followed").ID, WorkspaceEventDeployed)
 		}, want: ErrSubscriberClosed},
 		{name: "an unregistered followed workspace", arrange: func(t *testing.T, s *store) WorkspaceSubscription {
-			return following(testWorkspace(t, s).ID, "ws-none", WorkspaceEventLanded)
+			return following(testWorkspace(t, s).ID, "ws-none", WorkspaceEventDeployed)
 		}, want: ErrUnknownFollowed},
 	}
 	for _, tt := range tests {
@@ -127,7 +127,7 @@ func TestSubscribeWorkspaceFailsHardOnAContradictorySubscription(t *testing.T) {
 		sub  func(a, b WorkspaceID) WorkspaceSubscription
 	}{
 		{name: "no events", sub: func(a, b WorkspaceID) WorkspaceSubscription { return following(a, b) }},
-		{name: "a workspace following itself", sub: func(a, _ WorkspaceID) WorkspaceSubscription { return following(a, a, WorkspaceEventLanded) }},
+		{name: "a workspace following itself", sub: func(a, _ WorkspaceID) WorkspaceSubscription { return following(a, a, WorkspaceEventDeployed) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -155,7 +155,7 @@ func TestUnsubscribeWorkspaceAnswersWhetherOneStood(t *testing.T) {
 	s, _ := testStore(t)
 	subscriber := testWorkspace(t, s)
 	followed := testWorkspaceNamed(t, s, "followed")
-	if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber.ID, followed.ID, WorkspaceEventLanded)); err != nil {
+	if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber.ID, followed.ID, WorkspaceEventDeployed)); err != nil {
 		t.Fatalf("SubscribeWorkspace: %v", err)
 	}
 
@@ -176,7 +176,7 @@ func TestClosingASubscriberEndsItsWorkspaceSubscriptionsOnly(t *testing.T) {
 	other := testWorkspaceNamed(t, s, "other")
 	followed := testWorkspaceNamed(t, s, "followed")
 	kept := following(other.ID, followed.ID, WorkspaceEventClosed)
-	for _, sub := range []WorkspaceSubscription{following(closing.ID, followed.ID, WorkspaceEventLanded), kept} {
+	for _, sub := range []WorkspaceSubscription{following(closing.ID, followed.ID, WorkspaceEventDeployed), kept} {
 		if _, err := s.SubscribeWorkspace(context.Background(), sub); err != nil {
 			t.Fatalf("SubscribeWorkspace: %v", err)
 		}
@@ -211,7 +211,7 @@ func TestForgettingEitherWorkspaceEndsTheSubscription(t *testing.T) {
 			s, _ := testStore(t)
 			subscriber := testWorkspace(t, s)
 			followed := testWorkspaceNamed(t, s, "followed")
-			if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber.ID, followed.ID, WorkspaceEventLanded)); err != nil {
+			if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber.ID, followed.ID, WorkspaceEventDeployed)); err != nil {
 				t.Fatalf("SubscribeWorkspace: %v", err)
 			}
 
@@ -237,7 +237,7 @@ func TestAParentsImplicitFollowingIsOneUpdate(t *testing.T) {
 		want    WorkspaceEvents
 	}{
 		{name: "a child's conclusion is its first turn end", want: NewWorkspaceEvents(WorkspaceEventTurnEnded)},
-		{name: "a one-shot child's conclusion is its landing", oneShot: true, want: NewWorkspaceEvents(WorkspaceEventLanded)},
+		{name: "a one-shot child's conclusion is its deployed change", oneShot: true, want: NewWorkspaceEvents(WorkspaceEventDeployed)},
 		{name: "a spent update follows nothing", updated: true, want: 0},
 		{name: "a one-shot child's spent update follows nothing", oneShot: true, updated: true, want: 0},
 	}
@@ -318,7 +318,7 @@ func TestTheLifecycleBundleIsTheOutcomesOfAWorkspacesWork(t *testing.T) {
 	got := LifecycleWorkspaceEvents().Members()
 
 	// Assert
-	want := []WorkspaceEvent{WorkspaceEventLanded, WorkspaceEventClosed, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated}
+	want := []WorkspaceEvent{WorkspaceEventClosed, WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated}
 	if !slices.Equal(got, want) {
 		t.Errorf("LifecycleWorkspaceEvents() = %v, want %v", got, want)
 	}
@@ -352,7 +352,7 @@ func TestWorkspaceEventsMembersAreInDeclaredOrder(t *testing.T) {
 	}{
 		{name: "the empty set", set: 0},
 		{name: "every event", set: AllWorkspaceEvents(), want: []WorkspaceEvent{WorkspaceEventTurnStarted, WorkspaceEventTurnEnded,
-			WorkspaceEventNeedsInput, WorkspaceEventLanded, WorkspaceEventClosed, WorkspaceEventPullRequest,
+			WorkspaceEventNeedsInput, WorkspaceEventClosed, WorkspaceEventPullRequest,
 			WorkspaceEventDeployed, WorkspaceEventEvicted, WorkspaceEventColdGated}},
 		{name: "some events, given out of order", set: NewWorkspaceEvents(WorkspaceEventPullRequest, WorkspaceEventTurnStarted),
 			want: []WorkspaceEvent{WorkspaceEventTurnStarted, WorkspaceEventPullRequest}},
@@ -377,7 +377,7 @@ func TestWorkspaceSubscriptionsReadsEveryStoredSubscription(t *testing.T) {
 	followedA := testWorkspaceNamed(t, s, "followed-a")
 	followedB := testWorkspaceNamed(t, s, "followed-b")
 	for _, sub := range []WorkspaceSubscription{
-		following(subscriber.ID, followedA.ID, WorkspaceEventLanded),
+		following(subscriber.ID, followedA.ID, WorkspaceEventDeployed),
 		following(subscriber.ID, followedB.ID, WorkspaceEventClosed),
 	} {
 		if _, err := s.SubscribeWorkspace(context.Background(), sub); err != nil {

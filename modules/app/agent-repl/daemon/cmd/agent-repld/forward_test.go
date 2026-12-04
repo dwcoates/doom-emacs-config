@@ -798,7 +798,7 @@ func boundReports(t *testing.T) (*reportsForwarder, wsm.DB, *dlog.TestSurfaces) 
 	t.Cleanup(func() { db.Close() })
 	logs := dlog.NewTestSurfaces()
 	f := &reportsForwarder{}
-	f.bind(landingreports.New(landingreports.Deps{DB: db, Log: logs, Deploys: discardDeploys{}}))
+	f.bind(landingreports.New(landingreports.Deps{DB: db, Log: logs}))
 	return f, db, logs
 }
 
@@ -992,11 +992,6 @@ func TestJudgingForwarderRefusesAQuestionBeforeTheOrchestrator(t *testing.T) {
 		t.Fatalf("LandingAwaitsJudgment = (%v, %v), want a refusal before the orchestrator is bound", awaits, err)
 	}
 }
-
-// discardDeploys tells nobody of a deploy's end.
-type discardDeploys struct{}
-
-func (discardDeploys) DeployEnded(merge.DeployEnd) {}
 
 func TestABoundMergeForwarderCarriesAQueueReview(t *testing.T) {
 	// Arrange.

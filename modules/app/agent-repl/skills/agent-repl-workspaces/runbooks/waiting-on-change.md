@@ -14,8 +14,10 @@
     already owns under `links`.
   - A change landing through agent-repl's own merge queue (no pull request)
     is told by `workspace subscribe OTHER` (the default lifecycle bundle
-    tells landed, then deployed when the running build carries it, or evicted
-    with a reason; `-events landed` alone when only the landing matters).
+    tells deployed (the change is done: in agent-repl's own repository once the
+    deploy mediator approves its deploy, after any remediations, and
+    elsewhere when its merge lands), or evicted with a reason; there is no
+    notice that a branch merely landed).
     OTHER need not have a merge in line yet. The queue as a whole is told by
     `/agent-repl-merge-queue`'s `merge-queue subscribe -repository DIR`, which
     tells only depleted, paused and resumed.

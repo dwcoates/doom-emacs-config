@@ -38,7 +38,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_subscribe_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_subscribe_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3Vic2NyaWJlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIq0BChlTdWJzY3JpYmVXb3Jrc3BhY2VSZXF1ZXN0Ei4KCnN1YnNjcmliZXIYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEiwKCGZvbGxvd2VkGAIgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgZldmVudHMYAyADKA4yIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlTm90aWNlRXZlbnQimgEKGlN1YnNjcmliZVdvcmtzcGFjZVJlc3BvbnNlEjoKB3N1Y2Nlc3MYASABKAsyJy5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc0gAEjYKBWVycm9yGAIgASgLMiUuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IocBChlTdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzEjsKBXRha2VuGAEgASgLMiwuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlbhItCgZzdGF0dXMYAiABKAsyHS5hZ2VudHJlcGwudjEuV29ya3NwYWNlU3RhdHVzIskBCh5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW4STAoKc3Vic2NyaWJlZBgBIAEoCzI2LmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW5TdWJzY3JpYmVkSAASUAoMcmVzdWJzY3JpYmVkGAIgASgLMjguYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblJlc3Vic2NyaWJlZEgAQgcKBXRha2VuIioKKFN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblN1YnNjcmliZWQiLAoqU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc1Rha2VuUmVzdWJzY3JpYmVkItgCChdTdWJzY3JpYmVXb3Jrc3BhY2VFcnJvchJPChJ1bmtub3duX3N1YnNjcmliZXIYASABKAsyMS5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXJIABJLChB1bmtub3duX2ZvbGxvd2VkGAIgASgLMi8uYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVVua25vd25Gb2xsb3dlZEgAEk0KEXN1YnNjcmliZXJfY2xvc2VkGAMgASgLMjAuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWRIABJHCg5mb2xsb3dzX2l0c2VsZhgEIAEoCzItLmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VGb2xsb3dzSXRzZWxmSABCBwoFY2F1c2UiJQojU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXIiIwohU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93bkZvbGxvd2VkIiQKIlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWQiIQofU3Vic2NyaWJlV29ya3NwYWNlRm9sbG93c0l0c2VsZiq7AwoUV29ya3NwYWNlTm90aWNlRXZlbnQSJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9VTlNQRUNJRklFRBAAEicKI1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfVFVSTl9TVEFSVEVEEAESJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9UVVJOX0VOREVEEAISJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9ORUVEU19JTlBVVBADEiEKHVdPUktTUEFDRV9OT1RJQ0VfRVZFTlRfTEFOREVEEAQSIQodV09SS1NQQUNFX05PVElDRV9FVkVOVF9DTE9TRUQQBRInCiNXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX1BVTExfUkVRVUVTVBAGEiMKH1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfREVQTE9ZRUQQBxIiCh5XT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0VWSUNURUQQCBIlCiFXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0NPTERfR0FURUQQCRIkCiBXT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0xJRkVDWUNMRRAKQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_workspace_status, file_workspace_v1_workspace]);
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfc3Vic2NyaWJlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIq0BChlTdWJzY3JpYmVXb3Jrc3BhY2VSZXF1ZXN0Ei4KCnN1YnNjcmliZXIYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEiwKCGZvbGxvd2VkGAIgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIyCgZldmVudHMYAyADKA4yIi5hZ2VudHJlcGwudjEuV29ya3NwYWNlTm90aWNlRXZlbnQimgEKGlN1YnNjcmliZVdvcmtzcGFjZVJlc3BvbnNlEjoKB3N1Y2Nlc3MYASABKAsyJy5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc0gAEjYKBWVycm9yGAIgASgLMiUuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZUVycm9ySABCCAoGcmVzdWx0IocBChlTdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzEjsKBXRha2VuGAEgASgLMiwuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlbhItCgZzdGF0dXMYAiABKAsyHS5hZ2VudHJlcGwudjEuV29ya3NwYWNlU3RhdHVzIskBCh5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW4STAoKc3Vic2NyaWJlZBgBIAEoCzI2LmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VTdWNjZXNzVGFrZW5TdWJzY3JpYmVkSAASUAoMcmVzdWJzY3JpYmVkGAIgASgLMjguYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblJlc3Vic2NyaWJlZEgAQgcKBXRha2VuIioKKFN1YnNjcmliZVdvcmtzcGFjZVN1Y2Nlc3NUYWtlblN1YnNjcmliZWQiLAoqU3Vic2NyaWJlV29ya3NwYWNlU3VjY2Vzc1Rha2VuUmVzdWJzY3JpYmVkItgCChdTdWJzY3JpYmVXb3Jrc3BhY2VFcnJvchJPChJ1bmtub3duX3N1YnNjcmliZXIYASABKAsyMS5hZ2VudHJlcGwudjEuU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXJIABJLChB1bmtub3duX2ZvbGxvd2VkGAIgASgLMi8uYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVVua25vd25Gb2xsb3dlZEgAEk0KEXN1YnNjcmliZXJfY2xvc2VkGAMgASgLMjAuYWdlbnRyZXBsLnYxLlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWRIABJHCg5mb2xsb3dzX2l0c2VsZhgEIAEoCzItLmFnZW50cmVwbC52MS5TdWJzY3JpYmVXb3Jrc3BhY2VGb2xsb3dzSXRzZWxmSABCBwoFY2F1c2UiJQojU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93blN1YnNjcmliZXIiIwohU3Vic2NyaWJlV29ya3NwYWNlVW5rbm93bkZvbGxvd2VkIiQKIlN1YnNjcmliZVdvcmtzcGFjZVN1YnNjcmliZXJDbG9zZWQiIQofU3Vic2NyaWJlV29ya3NwYWNlRm9sbG93c0l0c2VsZiq9AwoUV29ya3NwYWNlTm90aWNlRXZlbnQSJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9VTlNQRUNJRklFRBAAEicKI1dPUktTUEFDRV9OT1RJQ0VfRVZFTlRfVFVSTl9TVEFSVEVEEAESJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9UVVJOX0VOREVEEAISJgoiV09SS1NQQUNFX05PVElDRV9FVkVOVF9ORUVEU19JTlBVVBADEiEKHVdPUktTUEFDRV9OT1RJQ0VfRVZFTlRfQ0xPU0VEEAUSJwojV09SS1NQQUNFX05PVElDRV9FVkVOVF9QVUxMX1JFUVVFU1QQBhIjCh9XT1JLU1BBQ0VfTk9USUNFX0VWRU5UX0RFUExPWUVEEAcSIgoeV09SS1NQQUNFX05PVElDRV9FVkVOVF9FVklDVEVEEAgSJQohV09SS1NQQUNFX05PVElDRV9FVkVOVF9DT0xEX0dBVEVEEAkSJAogV09SS1NQQUNFX05PVElDRV9FVkVOVF9MSUZFQ1lDTEUQCiIECAQQBCodV09SS1NQQUNFX05PVElDRV9FVkVOVF9MQU5ERURCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_workspace_status, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.SubscribeWorkspaceRequest
@@ -344,13 +344,6 @@ export enum WorkspaceNoticeEvent {
   NEEDS_INPUT = 3,
 
   /**
-   * The followed workspace's branch landed in its merge target.
-   *
-   * @generated from enum value: WORKSPACE_NOTICE_EVENT_LANDED = 4;
-   */
-  LANDED = 4,
-
-  /**
    * The followed workspace closed, however it closed. The notice says HOW:
    * closed (the user's or an agent's close, or the daemon's own), killed
    * (the forced stop), or nuked (its worktree, branch and record destroyed).
@@ -371,12 +364,14 @@ export enum WorkspaceNoticeEvent {
   PULL_REQUEST = 6,
 
   /**
-   * The build that carries the followed workspace's landing is running, or
-   * its deploy failed and the running build does NOT carry it. This is a
-   * different moment from LANDED: master holds the change at the landing, and
-   * the runtime holds it only after the deploy. Told only for a landing on a
-   * repository whose deploy the daemon runs (agent-repl's own master); a
-   * landing into a parent workspace has no deploy.
+   * The followed workspace's change is DEPLOYED: its merge left the deploy
+   * queue with nothing more owed. In a repository whose deploys the deploy
+   * mediator checks (agent-repl's own master) that is the mediator's
+   * approval of the landing's deploy, after any remediations it needed. If
+   * the deploy was never approved (its check was released as escalated), the
+   * notice says it failed and the change is NOT known to be running. In any
+   * other repository, or for a merge into a parent workspace's branch, it is
+   * the landing itself.
    *
    * @generated from enum value: WORKSPACE_NOTICE_EVENT_DEPLOYED = 7;
    */
@@ -405,8 +400,8 @@ export enum WorkspaceNoticeEvent {
   COLD_GATED = 9,
 
   /**
-   * A request-only BUNDLE, never sent in a notice: LANDED, CLOSED, DEPLOYED,
-   * EVICTED and COLD_GATED, the outcomes of a workspace's work. Turn events
+   * A request-only BUNDLE, never sent in a notice: CLOSED, DEPLOYED, EVICTED
+   * and COLD_GATED, the outcomes of a workspace's work. Turn events
    * (TURN_STARTED, TURN_ENDED) and NEEDS_INPUT are NOT in it: each notice
    * wakes the subscriber at the cost of a full read of its context, and a
    * turn-by-turn follower must ask for those by name.

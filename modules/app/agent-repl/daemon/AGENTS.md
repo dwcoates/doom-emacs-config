@@ -3650,7 +3650,7 @@ and `landing_profile_gate`), and each is honored where it belongs:
   holds no uncommitted changes.
 - `-profile-gate` in `merge.Enqueue`, which profiles that merge's gate.
 - `-compact-requester-after` in `internal/workspacesubs`: the parent's one-line
-  landing notice (`prompts/workspace-child-landed.md`) goes first, then
+  landing notice (`prompts/workspace-child-deployed.md`) goes first, then
   `compactRequester` sends `/compact`. For a landing in a repository whose
   deploys the deploy mediator checks, both wait for the check's release
   (`merge.DeployJudgments`): approved tells the notice, a check released as

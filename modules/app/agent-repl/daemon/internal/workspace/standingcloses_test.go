@@ -46,7 +46,6 @@ func TestStandingClosesJudgeOnEveryEdgeThatCanClearABlocker(t *testing.T) {
 		{name: "a turn starting", edge: func(s *StandingCloses) { s.TurnStarted("w1") }},
 		{name: "an ask opening", edge: func(s *StandingCloses) { s.NeedsInput("w1") }},
 		{name: "a pull request owned", edge: func(s *StandingCloses) { s.PullRequestOwned("w1", wsm.PullRequestKey{}) }},
-		{name: "a deploy", edge: func(s *StandingCloses) { s.Deployed("w1", "") }},
 		{name: "a cold gate", edge: func(s *StandingCloses) { s.ColdGated("w1") }},
 	}
 	for _, tt := range tests {

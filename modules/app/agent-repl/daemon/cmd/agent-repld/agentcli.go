@@ -2280,7 +2280,7 @@ var allNoticeEvents = lifecycleEventsName + "," + wsm.AllWorkspaceEvents().Strin
 
 func workspaceSubscribe(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
-	events := fs.String("events", "", "comma-separated: "+strings.ReplaceAll(allNoticeEvents, ",", ", ")+"; none means "+lifecycleEventsName+" (landed, closed, deployed, evicted, cold_gated)")
+	events := fs.String("events", "", "comma-separated: "+strings.ReplaceAll(allNoticeEvents, ",", ", ")+"; none means "+lifecycleEventsName+" (closed, deployed, evicted, cold_gated)")
 	named, followed, rest, ok := c.namedWorkspaceArg(fs, stateDir, args)
 	if !ok || len(rest) != 0 {
 		return exitFailure

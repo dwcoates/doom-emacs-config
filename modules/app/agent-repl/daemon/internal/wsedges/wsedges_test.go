@@ -27,9 +27,6 @@ func (r *recorder) Landed(ws ids.WorkspaceID)     { r.got = append(r.got, "lande
 func (r *recorder) Closed(before wsm.Workspace, how wsm.CloseHow) {
 	r.got = append(r.got, "closed:"+string(before.ID)+":"+how.String())
 }
-func (r *recorder) Deployed(ws ids.WorkspaceID, failure string) {
-	r.got = append(r.got, "deployed:"+string(ws)+":"+failure)
-}
 func (r *recorder) Evicted(ws ids.WorkspaceID, reason string) {
 	r.got = append(r.got, "evicted:"+string(ws)+":"+reason)
 }
@@ -66,8 +63,6 @@ func TestTheHubTellsEveryObserverEveryEdge(t *testing.T) {
 		{name: "a close", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowClosed) }, want: "closed:ws-1:closed"},
 		{name: "a kill", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowKilled) }, want: "closed:ws-1:killed"},
 		{name: "a nuke", edge: func(h *Hub) { h.Closed(wsm.Workspace{ID: ws}, wsm.HowNuked) }, want: "closed:ws-1:nuked"},
-		{name: "a deploy that ran", edge: func(h *Hub) { h.Deployed(ws, "") }, want: "deployed:ws-1:"},
-		{name: "a deploy that failed", edge: func(h *Hub) { h.Deployed(ws, "the build failed") }, want: "deployed:ws-1:the build failed"},
 		{name: "an eviction", edge: func(h *Hub) { h.Evicted(ws, "dequeued") }, want: "evicted:ws-1:dequeued"},
 		{name: "a cold gate", edge: func(h *Hub) { h.ColdGated(ws) }, want: "cold_gated:ws-1"},
 		{name: "a pull request taken as the workspace's own", edge: func(h *Hub) { h.PullRequestOwned(ws, pr) }, want: "pull_request:ws-1:acme/definitions#7"},
@@ -136,32 +131,6 @@ func TestAMergeLeavingTheQueueUnlandedIsItsSubjectsEviction(t *testing.T) {
 			// Assert
 			if !slices.Equal(r.got, []string{tt.want}) {
 				t.Errorf("observer told %v, want [%s]", r.got, tt.want)
-			}
-		})
-	}
-}
-
-func TestADeployEndTellsEachWorkspaceItsLandingCarries(t *testing.T) {
-	tests := []struct {
-		name string
-		end  merge.DeployEnd
-		want []string
-	}{
-		{name: "a build that runs", end: merge.DeployEnd{Landed: []ids.WorkspaceID{"ws-1", "ws-2"}}, want: []string{"deployed:ws-1:", "deployed:ws-2:"}},
-		{name: "a deploy that failed", end: merge.DeployEnd{Failure: "the build failed", Landed: []ids.WorkspaceID{"ws-1"}}, want: []string{"deployed:ws-1:the build failed"}},
-		{name: "a deploy carrying no landing tells nobody", end: merge.DeployEnd{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			r := &recorder{}
-
-			// Act
-			New(r).DeployEnded(tt.end)
-
-			// Assert
-			if !slices.Equal(r.got, tt.want) {
-				t.Errorf("observer told %v, want %v", r.got, tt.want)
 			}
 		})
 	}

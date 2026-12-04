@@ -18,8 +18,6 @@
 //     goes through (ReportingEdges);
 //   - a workspace takes a pull request as its own in the registry's
 //     SetWorkspaceLink, the one write of an owned link (ReportingEdges);
-//   - a landing's deploy ends where the deploy's payment ends (DeployEnded),
-//     naming every workspace whose landing its build carries;
 //   - a merge leaves the queue unlanded where the merge queue reports it
 //     (merge.QueueChangeFailed and merge.QueueChangeDequeued), whatever the
 //     reason;
@@ -69,9 +67,6 @@ type Observer interface {
 	// PullRequestOwned: WS stored an owned link to PR, a GitHub pull request
 	// it did not own before.
 	PullRequestOwned(ws ids.WorkspaceID, pr wsm.PullRequestKey)
-	// Deployed: the deploy that carries WS's landing ended. FAILURE is why it
-	// failed, and "" for a build that is now running.
-	Deployed(ws ids.WorkspaceID, failure string)
 	// Evicted: WS's merge left its queue without landing. REASON says why in
 	// the queue's own words (its recorded cause).
 	Evicted(ws ids.WorkspaceID, reason string)
@@ -145,13 +140,6 @@ func (h *Hub) Retargeted(change wsm.ParentChange) {
 	}
 }
 
-// Deployed implements Observer.
-func (h *Hub) Deployed(ws ids.WorkspaceID, failure string) {
-	for _, o := range h.observers {
-		o.Deployed(ws, failure)
-	}
-}
-
 // Evicted implements Observer.
 func (h *Hub) Evicted(ws ids.WorkspaceID, reason string) {
 	for _, o := range h.observers {
@@ -186,14 +174,6 @@ func evictionReason(change merge.QueueChange) string {
 		return change.Kind.String()
 	}
 	return strings.ReplaceAll(change.Cause, "_", " ")
-}
-
-// DeployEnded is told each deploy's end (landingreports.Service.DeployEnded): it
-// tells every workspace whose landing the deploy's build carries.
-func (h *Hub) DeployEnded(end merge.DeployEnd) {
-	for _, ws := range end.Landed {
-		h.Deployed(ws, end.Failure)
-	}
 }
 
 // Subscribed implements merge.QueueObserver: a queue subscription is no

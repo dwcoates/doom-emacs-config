@@ -464,6 +464,10 @@ var migrations = []migration{
 	{To: 236, Name: "fork_transcript", Kind: MigrationAdditive, DDL: forkTranscriptDDL},
 	// IT IS ADDITIVE: one new table the previous build never names.
 	{To: 237, Name: "fresh_conversations", Kind: MigrationAdditive, DDL: freshConversationsDDL},
+	// IT IS ADDITIVE: subscriptions that named the retired landed event name
+	// deployed (retiredlandedevent.go); the previous build reads that bit as
+	// the deployed event it always was.
+	{To: 238, Name: "retired_landed_event", Kind: MigrationAdditive, Rewrite: retireLandedSubscriptions},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

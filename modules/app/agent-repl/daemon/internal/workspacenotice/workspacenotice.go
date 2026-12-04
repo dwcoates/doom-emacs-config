@@ -203,9 +203,6 @@ func (s *Service) Closed(before wsm.Workspace, _ wsm.CloseHow) {
 // event.
 func (s *Service) PullRequestOwned(ids.WorkspaceID, wsm.PullRequestKey) {}
 
-// Deployed implements wsedges.Observer: a deploy is no derived event.
-func (s *Service) Deployed(ids.WorkspaceID, string) {}
-
 // Evicted implements wsedges.Observer: an eviction is no derived event.
 func (s *Service) Evicted(ids.WorkspaceID, string) {}
 

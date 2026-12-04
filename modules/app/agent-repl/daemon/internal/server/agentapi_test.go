@@ -397,8 +397,8 @@ func TestSubscribeWorkspaceRecordsTheEventsAndAnswersTheStatus(t *testing.T) {
 
 			// Act
 			resp, err := h.Client.SubscribeWorkspace(context.Background(), followRequest(
-				agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED, agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED,
-				agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED))
+				agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED, agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED,
+				agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED))
 
 			// Assert
 			if err != nil {
@@ -412,9 +412,9 @@ func TestSubscribeWorkspaceRecordsTheEventsAndAnswersTheStatus(t *testing.T) {
 			if taken != tt.wantTaken || success.GetStatus().GetName() != "two" {
 				t.Fatalf("success = %v, want %s with the followed status", success, tt.wantTaken)
 			}
-			want := wsm.NewWorkspaceEvents(wsm.WorkspaceEventLanded, wsm.WorkspaceEventClosed)
+			want := wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed, wsm.WorkspaceEventClosed)
 			if len(h.DB.subscribed) != 1 || h.DB.subscribed[0].Events != want || h.DB.subscribed[0].Followed != "ws-2" {
-				t.Fatalf("subscribed = %+v, want landed and closed of ws-2", h.DB.subscribed)
+				t.Fatalf("subscribed = %+v, want deployed and closed of ws-2", h.DB.subscribed)
 			}
 		})
 	}
@@ -425,7 +425,7 @@ func TestSubscribeWorkspaceRepublishesTheSubscribersLinks(t *testing.T) {
 	h := followHarness(t)
 
 	// Act
-	_, err := h.Client.SubscribeWorkspace(context.Background(), followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED))
+	_, err := h.Client.SubscribeWorkspace(context.Background(), followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED))
 
 	// Assert
 	if err != nil {
@@ -442,7 +442,7 @@ func TestSubscribeWorkspaceFailsWhenTheSubscribersLinksCannotBeRepublished(t *te
 	h.Verbs.republishErr = errors.New("the links are unreadable")
 
 	// Act
-	_, err := h.Client.SubscribeWorkspace(context.Background(), followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED))
+	_, err := h.Client.SubscribeWorkspace(context.Background(), followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED))
 
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInternal {
@@ -452,9 +452,9 @@ func TestSubscribeWorkspaceFailsWhenTheSubscribersLinksCannotBeRepublished(t *te
 
 func TestSubscribeWorkspaceHoldsTheEventsItsRequestNames(t *testing.T) {
 	const (
-		bundle = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LIFECYCLE
-		turn   = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
-		landed = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED
+		bundle   = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LIFECYCLE
+		turn     = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
+		deployed = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED
 	)
 	tests := []struct {
 		name   string
@@ -465,7 +465,7 @@ func TestSubscribeWorkspaceHoldsTheEventsItsRequestNames(t *testing.T) {
 		{name: "the bundle named", events: []agentreplv1.WorkspaceNoticeEvent{bundle}, want: wsm.LifecycleWorkspaceEvents()},
 		{name: "the bundle beside a turn event", events: []agentreplv1.WorkspaceNoticeEvent{bundle, turn},
 			want: wsm.LifecycleWorkspaceEvents() | wsm.NewWorkspaceEvents(wsm.WorkspaceEventTurnEnded)},
-		{name: "one event holds only itself", events: []agentreplv1.WorkspaceNoticeEvent{landed}, want: wsm.NewWorkspaceEvents(wsm.WorkspaceEventLanded)},
+		{name: "one event holds only itself", events: []agentreplv1.WorkspaceNoticeEvent{deployed}, want: wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -507,15 +507,15 @@ func TestSubscribeWorkspaceIsRefused(t *testing.T) {
 	}{
 		{name: "following itself", arrange: func(*harness) *connect.Request[agentreplv1.SubscribeWorkspaceRequest] {
 			return connect.NewRequest(&agentreplv1.SubscribeWorkspaceRequest{Subscriber: ref(), Followed: ref(),
-				Events: []agentreplv1.WorkspaceNoticeEvent{agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED}})
+				Events: []agentreplv1.WorkspaceNoticeEvent{agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED}})
 		}, got: func(e *agentreplv1.SubscribeWorkspaceError) bool { return e.GetFollowsItself() != nil }},
 		{name: "an unknown followed workspace", arrange: func(*harness) *connect.Request[agentreplv1.SubscribeWorkspaceRequest] {
 			return connect.NewRequest(&agentreplv1.SubscribeWorkspaceRequest{Subscriber: ref(), Followed: &workspacev1.WorkspaceRef{Id: "ws-none"},
-				Events: []agentreplv1.WorkspaceNoticeEvent{agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED}})
+				Events: []agentreplv1.WorkspaceNoticeEvent{agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED}})
 		}, got: func(e *agentreplv1.SubscribeWorkspaceError) bool { return e.GetUnknownFollowed() != nil }},
 		{name: "a closed subscriber", arrange: func(h *harness) *connect.Request[agentreplv1.SubscribeWorkspaceRequest] {
 			h.DB.subscribeErr = wsm.ErrSubscriberClosed
-			return followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED)
+			return followRequest(agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED)
 		}, got: func(e *agentreplv1.SubscribeWorkspaceError) bool { return e.GetSubscriberClosed() != nil }},
 	}
 	for _, tt := range tests {
