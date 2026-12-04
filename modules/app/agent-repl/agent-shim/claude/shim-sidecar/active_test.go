@@ -119,6 +119,91 @@ func TestAGatedOutFileIsStatedOnceAtDebug(t *testing.T) {
 	h.requireOnce(t, "watch-dormant", "debug")
 }
 
+func TestADormantFileThatVanishedIsForgottenOnActivation(t *testing.T) {
+	// Arrange: a closed workspace's transcript goes dormant, then is deleted
+	// before the workspace's shim starts.
+	h := newHarness(t, &fakeStore{})
+	key := h.closedWorkspace(t, "sess-vanished")
+	path := h.inactiveTranscript(t, "sess-vanished", promptLine)
+	if err := h.sc.beginCycle(); err != nil {
+		t.Fatalf("beginCycle: %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("removing the dormant transcript: %v", err)
+	}
+
+	// Act.
+	h.hold(t, key)
+	h.tick()
+
+	// Assert.
+	if _, dormant := h.sc.dormant[path]; dormant {
+		t.Fatal("the vanished transcript is still dormant, so the next admission offers it again")
+	}
+	if _, watched := h.sc.watchers[path]; watched {
+		t.Fatal("the vanished transcript is watched")
+	}
+}
+
+func TestAVanishedFileIsStatedOnceAtDebugAndNeverWarned(t *testing.T) {
+	// Arrange.
+	h := newHarness(t, &fakeStore{})
+	key := h.closedWorkspace(t, "sess-vanished")
+	path := h.inactiveTranscript(t, "sess-vanished", promptLine)
+	if err := h.sc.beginCycle(); err != nil {
+		t.Fatalf("beginCycle: %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("removing the dormant transcript: %v", err)
+	}
+
+	// Act: the workspace activates, ends and activates again, and each
+	// activation admits the dormant set.
+	h.hold(t, key)
+	h.tick()
+	h.release(t, key)
+	h.tick()
+	h.hold(t, key)
+	h.tick()
+
+	// Assert.
+	record := h.requireOnce(t, "watch-vanished", "debug")
+	if record.Context["path"] != path {
+		t.Fatalf("the vanished record names %v, want %s", record.Context["path"], path)
+	}
+	h.requireNone(t, "watch", "warn")
+}
+
+func TestAnUnreadableIdentityThatIsNotAVanishedFileStillWarns(t *testing.T) {
+	// Arrange: the transcript exists, but its directory can no longer be
+	// searched, so its identity fails for a reason other than its absence.
+	h := newHarness(t, &fakeStore{})
+	key := h.closedWorkspace(t, "sess-unreadable")
+	path := h.inactiveTranscript(t, "sess-unreadable", promptLine)
+	if err := h.sc.beginCycle(); err != nil {
+		t.Fatalf("beginCycle: %v", err)
+	}
+	dir := filepath.Dir(path)
+	if err := os.Chmod(dir, 0o600); err != nil {
+		t.Fatalf("revoking search on %s: %v", dir, err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+
+	// Act.
+	h.hold(t, key)
+	h.tick()
+
+	// Assert.
+	record := h.requireOnce(t, "watch", "warn")
+	if !strings.Contains(record.Message, "permission denied") {
+		t.Fatalf("the warning = %q, want it to name the permission failure", record.Message)
+	}
+	h.requireNone(t, "watch-vanished", "")
+	if _, dormant := h.sc.dormant[path]; !dormant {
+		t.Fatal("an unreadable file was forgotten; it must stay dormant to be retried")
+	}
+}
+
 func TestActivationCatchesUpFromTheCursor(t *testing.T) {
 	// Arrange: two turns the store already holds a cursor past, written while the
 	// workspace was closed.
