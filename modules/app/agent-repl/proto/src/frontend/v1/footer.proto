@@ -3116,20 +3116,22 @@ message FooterChildRow {
   // cell, as `mark`.
   reserved 2;
   reserved "status";
-  // The child's short summary. UNSET until the child's agent has set one.
+  // The child's topbar title text (frontend.v1.TopbarTitle.text), verbatim:
+  // its agent's short summary, else the vendor's ai-title. UNSET exactly while
+  // the child's topbar draws no title line.
   optional FooterChildRowShortSummary short_summary = 3;
   // What a click on the row does: selects the child.
   FooterChildRowSelect select = 4;
-  // The context the child's sessions have held, summed across every cut:
-  // the figure its own topbar's context chip states as the session total.
-  // UNSET until the child's session has reported a context reading (or a cut
-  // banked one); the tokens cell then draws empty, never a guessed 0.
+  // The child's topbar context chip text (frontend.v1.TopbarContextChip.text),
+  // verbatim: the cold gate's count, the unknown dash after a cut, else the
+  // live context. UNSET only until the child's topbar has stated its chip.
   optional FooterChildRowTokens tokens = 5;
   // The row's clock: how long the child has been open, ticked by the client
   // from the child's creation instant.
   FooterChildRowRuntime runtime = 6;
-  // The model the child's session runs on. UNSET until the session has
-  // stated one; the cell then draws empty, never a guessed model.
+  // The child's topbar model button text, verbatim: the display name of
+  // frontend.v1.TopbarModelSelector.selected. UNSET while the child's topbar
+  // has no selection; the cell then draws empty, never a guessed model.
   optional FooterChildRowModel model = 7;
   // Tag 8 is RETIRED: the child's turn activity, once drawn beneath the
   // row's columns (owner ruling, 2026-12-01).
@@ -3145,8 +3147,7 @@ message FooterChildRow {
 }
 // The row's token element.
 message FooterChildRowTokens {
-  // The formatted session total ("12.4k"; the panel's "tokens" column header
-  // names the unit), re-pushed as it grows.
+  // The child's context chip text, drawn verbatim ("12.4k", "—").
   string text = 1;
 }
 // The row's clock element. Carries only the start instant: the client draws
@@ -3157,8 +3158,8 @@ message FooterChildRowRuntime {
 }
 // The row's model element.
 message FooterChildRowModel {
-  // The model's id, verbatim ("claude-opus-5").
-  string name = 1;
+  // The child's model button text, drawn verbatim ("Opus 5").
+  string text = 1;
 }
 // The row's name element.
 message FooterChildRowName {
@@ -3167,7 +3168,7 @@ message FooterChildRowName {
 }
 // The row's short summary element.
 message FooterChildRowShortSummary {
-  // Drawn verbatim.
+  // The child's topbar title text, drawn verbatim.
   string text = 1;
 }
 // A click on the row selects the child: agentrepl.v1.SelectWorkspace with

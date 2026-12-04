@@ -16829,20 +16829,22 @@ type FooterChildRow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The child's name, drawn verbatim in the canonical purple.
 	Name *FooterChildRowName `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The child's short summary. UNSET until the child's agent has set one.
+	// The child's topbar title text (frontend.v1.TopbarTitle.text), verbatim:
+	// its agent's short summary, else the vendor's ai-title. UNSET exactly while
+	// the child's topbar draws no title line.
 	ShortSummary *FooterChildRowShortSummary `protobuf:"bytes,3,opt,name=short_summary,json=shortSummary,proto3,oneof" json:"short_summary,omitempty"`
 	// What a click on the row does: selects the child.
 	Select *FooterChildRowSelect `protobuf:"bytes,4,opt,name=select,proto3" json:"select,omitempty"`
-	// The context the child's sessions have held, summed across every cut:
-	// the figure its own topbar's context chip states as the session total.
-	// UNSET until the child's session has reported a context reading (or a cut
-	// banked one); the tokens cell then draws empty, never a guessed 0.
+	// The child's topbar context chip text (frontend.v1.TopbarContextChip.text),
+	// verbatim: the cold gate's count, the unknown dash after a cut, else the
+	// live context. UNSET only until the child's topbar has stated its chip.
 	Tokens *FooterChildRowTokens `protobuf:"bytes,5,opt,name=tokens,proto3,oneof" json:"tokens,omitempty"`
 	// The row's clock: how long the child has been open, ticked by the client
 	// from the child's creation instant.
 	Runtime *FooterChildRowRuntime `protobuf:"bytes,6,opt,name=runtime,proto3" json:"runtime,omitempty"`
-	// The model the child's session runs on. UNSET until the session has
-	// stated one; the cell then draws empty, never a guessed model.
+	// The child's topbar model button text, verbatim: the display name of
+	// frontend.v1.TopbarModelSelector.selected. UNSET while the child's topbar
+	// has no selection; the cell then draws empty, never a guessed model.
 	Model *FooterChildRowModel `protobuf:"bytes,7,opt,name=model,proto3,oneof" json:"model,omitempty"`
 	// The child's status mark: everything the sidebar's status mark for the
 	// child's row is drawn from (frontend.v1.FeedChildMark), so the row's
@@ -16937,8 +16939,7 @@ func (x *FooterChildRow) GetMark() *FeedChildMark {
 // The row's token element.
 type FooterChildRowTokens struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The formatted session total ("12.4k"; the panel's "tokens" column header
-	// names the unit), re-pushed as it grows.
+	// The child's context chip text, drawn verbatim ("12.4k", "—").
 	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -17031,8 +17032,8 @@ func (x *FooterChildRowRuntime) GetStartedAtMs() int64 {
 // The row's model element.
 type FooterChildRowModel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The model's id, verbatim ("claude-opus-5").
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The child's model button text, drawn verbatim ("Opus 5").
+	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17067,9 +17068,9 @@ func (*FooterChildRowModel) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{249}
 }
 
-func (x *FooterChildRowModel) GetName() string {
+func (x *FooterChildRowModel) GetText() string {
 	if x != nil {
-		return x.Name
+		return x.Text
 	}
 	return ""
 }
@@ -17123,7 +17124,7 @@ func (x *FooterChildRowName) GetText() string {
 // The row's short summary element.
 type FooterChildRowShortSummary struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Drawn verbatim.
+	// The child's topbar title text, drawn verbatim.
 	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -21138,7 +21139,7 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x15FooterChildRowRuntime\x12\"\n" +
 	"\rstarted_at_ms\x18\x01 \x01(\x03R\vstartedAtMs\")\n" +
 	"\x13FooterChildRowModel\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"(\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"(\n" +
 	"\x12FooterChildRowName\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"0\n" +
 	"\x1aFooterChildRowShortSummary\x12\x12\n" +

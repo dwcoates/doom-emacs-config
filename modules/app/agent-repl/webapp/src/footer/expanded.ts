@@ -1141,9 +1141,9 @@ export function drawFooterChildRowClose(target: WorkspaceRef, deps: ExpandedDeps
 }
 
 /**
- * The child's session token total, daemon-formatted. The cell is drawn EMPTY
- * while unset — before the child's session has stated a context reading — so
- * the row keeps the grid's cells, and never draws a guessed 0.
+ * The child's topbar context chip text, verbatim. The cell is drawn EMPTY
+ * while unset — before the child's topbar has stated its chip — so the row
+ * keeps the grid's cells, and never draws a guessed 0.
  */
 export function drawFooterChildRowTokens(u: FooterChildRowTokens | undefined): HTMLElement {
   return tokensCell(u?.text);
@@ -1158,9 +1158,9 @@ export function drawFooterChildRowRuntime(
   return runtimeClock(u.startedAtMs, deps, `${path}.started_at_ms`);
 }
 
-/** The child's session's model, verbatim; EMPTY while unset. */
+/** The child's topbar model button text, verbatim; EMPTY while unset. */
 export function drawFooterChildRowModel(u: FooterChildRowModel | undefined): HTMLElement {
-  return modelCell(u?.name);
+  return modelCell(u?.text);
 }
 
 // ---- the crons panel ------------------------------------------------------

@@ -10,8 +10,8 @@ import (
 	"agentrepl/logging/logsite"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/figures"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/resolve/topbar"
 )
 
 // THE ⇄ CHIP AND ITS PANEL ARE THE WORKSPACE'S OPEN CHILDREN
@@ -36,21 +36,14 @@ type OpenChild struct {
 	// Settled marks a followed workspace that is no longer open (merged or
 	// closed): a subscription row with no arm, so no Mark.
 	Settled bool
-	// ShortSummary is the child's short summary, empty while it has none.
-	ShortSummary string
 	// WaitingOnUser reports that the child has a permission or a question
 	// open for the user.
 	WaitingOnUser bool
-	// SessionTokens is the context the child's sessions have held across
-	// every cut, as its own topbar states it. Read only while
-	// SessionTokensKnown.
-	SessionTokens int64
-	// SessionTokensKnown reports that the child's session has stated a
-	// context reading, so SessionTokens is a figure and not an absence.
-	SessionTokensKnown bool
-	// Model is the child's session's effective model, empty before it
-	// states one.
-	Model string
+	// Columns are the strings the child's own topbar draws in the cells
+	// its row repeats (the title, the context chip and the model button),
+	// copied verbatim onto the row: the zero value while its topbar has
+	// stated none.
+	Columns topbar.SharedColumns
 	// OpenedAt is when the child was created, the instant its row's clock
 	// ticks from.
 	OpenedAt time.Time
@@ -123,16 +116,16 @@ func childRows(children []OpenChild) []*frontendv1.FooterChildRow {
 			Runtime: &frontendv1.FooterChildRowRuntime{StartedAtMs: epochMs(child.OpenedAt)},
 			Mark:    child.Mark,
 		}
-		if child.ShortSummary != "" {
-			row.ShortSummary = &frontendv1.FooterChildRowShortSummary{Text: child.ShortSummary}
+		// THE CHILD'S TOPBAR TEXT, VERBATIM: each cell is the string its
+		// own strip draws there (topbar.SharedColumns), never reformatted.
+		if child.Columns.Title != "" {
+			row.ShortSummary = &frontendv1.FooterChildRowShortSummary{Text: child.Columns.Title}
 		}
-		// Tokens is the bare figure, formatted as the agents panel's: the
-		// panel's "tokens" column header names the unit.
-		if child.SessionTokensKnown {
-			row.Tokens = &frontendv1.FooterChildRowTokens{Text: figures.Tokens(uint64(max(child.SessionTokens, 0)))}
+		if child.Columns.Tokens != "" {
+			row.Tokens = &frontendv1.FooterChildRowTokens{Text: child.Columns.Tokens}
 		}
-		if child.Model != "" {
-			row.Model = &frontendv1.FooterChildRowModel{Name: child.Model}
+		if child.Columns.Model != "" {
+			row.Model = &frontendv1.FooterChildRowModel{Text: child.Columns.Model}
 		}
 		rows = append(rows, row)
 	}

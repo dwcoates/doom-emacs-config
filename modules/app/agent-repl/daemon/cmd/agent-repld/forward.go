@@ -1013,10 +1013,10 @@ func (f *childrenForwarder) SetMark(ws ids.WorkspaceID, mark sidebar.Mark) {
 	f.tracker().SetMark(ws, mark)
 }
 
-// SetSessionFigures reaches the tracker (topbar.SessionFiguresSink, through
+// SetSharedColumns reaches the tracker (topbar.SharedColumnsSink, through
 // the writer that takes it off the topbar's lock).
-func (f *childrenForwarder) SetSessionFigures(ws ids.WorkspaceID, figures topbar.SessionFigures) {
-	f.tracker().SetSessionFigures(ws, figures)
+func (f *childrenForwarder) SetSharedColumns(ws ids.WorkspaceID, columns topbar.SharedColumns) {
+	f.tracker().SetSharedColumns(ws, columns)
 }
 
 // followingsDB is the server's state client, which tells the children tracker
