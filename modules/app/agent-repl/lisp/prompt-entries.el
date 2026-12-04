@@ -637,6 +637,23 @@ With no such node the composer flashes that it is the last sibling."
       (delete-region (line-beginning-position) (line-end-position))
       (insert (agent-repl-prompt-entries-opening to))))))
 
+(defun agent-repl-prompt-entries--no-entries-p ()
+  "Non-nil when the composer's buffer holds no entry at all."
+  (and agent-repl-prompt-entries--parser
+       (null (agent-repl-prompt-entries--entries))))
+
+(defun agent-repl-prompt-entries--open-first ()
+  "Start the first entry, `1 - ', at the bottom of a buffer with no entries.
+Point ends after the separator.  Text already at the bottom keeps its line:
+the entry opens on a new line below it."
+  (let ((ws (agent-repl-prompt-entries--ws)))
+    (agent-repl--info ws "elisp.prompt-entries.open-first ws={ws}" :ws ws)
+    (goto-char (point-max))
+    (unless (or (bobp) (bolp) (agent-repl-prompt-entries--blank-line-p))
+      (insert "\n"))
+    (delete-region (line-beginning-position) (line-end-position))
+    (insert (agent-repl-prompt-entries-opening "1"))))
+
 (defun agent-repl-prompt-entries-advance-or-open-sibling ()
   "Advance an empty entry to its next sibling, else open the next sibling below.
 The composer's `C-SPC' in insert mode on an entry line.  An entry with
@@ -649,11 +666,16 @@ below answering that same node, so a last sibling opens its aunt
 the tree lacks.  With no such node the composer says so.
 On a blank line the line is filled with that node of the nearest entry
 above instead, whether or not that entry is blank
-\(`agent-repl-prompt-entries--open-from-blank')."
+\(`agent-repl-prompt-entries--open-from-blank').  With no entry in the
+buffer yet, `1 - ' is started at the bottom
+\(`agent-repl-prompt-entries--open-first')."
   (interactive)
-  (if (agent-repl-prompt-entries--label-at-point)
-      (agent-repl-prompt-entries--advance-or-open t "%s is the last sibling to answer")
-    (agent-repl-prompt-entries--open-from-blank)))
+  (cond
+   ((agent-repl-prompt-entries--no-entries-p)
+    (agent-repl-prompt-entries--open-first))
+   ((agent-repl-prompt-entries--label-at-point)
+    (agent-repl-prompt-entries--advance-or-open t "%s is the last sibling to answer"))
+   (t (agent-repl-prompt-entries--open-from-blank))))
 
 (defun agent-repl-prompt-entries-retreat-or-open-previous ()
   "Step an empty entry back to the node before it, else open that node above.
@@ -681,8 +703,9 @@ moves to the new line below.  A filled entry keeps its text."
   (and (agent-repl-prompt-entries--label-at-point) command))
 
 (defun agent-repl-prompt-entries--on-entry-or-blank-filter (command)
-  "COMMAND on an entry line or a blank line below an entry, else nil."
+  "COMMAND on an entry line, a blank line below an entry, or with no entry at all."
   (and (or (agent-repl-prompt-entries--label-at-point)
+           (agent-repl-prompt-entries--no-entries-p)
            (and agent-repl-prompt-entries--parser
                 (agent-repl-prompt-entries--blank-line-p)
                 (agent-repl-prompt-entries--label-above)))
