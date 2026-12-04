@@ -6829,14 +6829,18 @@ CAUSE a conversation.v1.VendorCallCause spelling such as
      (list (list 'open :open #'agent-repl-wire-decode-workspace-status-open)
            (list 'closed :closed #'agent-repl-wire-decode-workspace-status-closed)))))
 
+(defconst agent-repl-wire-workspace-status-keys
+  '(workspace name branch mergeTarget backlogged standing oneShot awaiting repository
+    links relationship owner createdBy children longSummary shortSummary turnActivity
+    closeRequest)
+  "The JSON names of every WorkspaceStatus field workspace_status.proto declares.
+A test pins this list to the proto, so a field the daemon adds is accepted.")
+
 (defun agent-repl-wire-decode-workspace-status (json)
   "Decode WorkspaceStatus from JSON into (:standing STANDING).
 Every field is accepted; only the standing is decoded."
   (let ((message "WorkspaceStatus"))
-    (agent-repl-wire-verbs--check-keys
-     message json
-     '(workspace name branch mergeTarget backlogged standing oneShot awaiting repository
-       links relationship owner createdBy children summary))
+    (agent-repl-wire-verbs--check-keys message json agent-repl-wire-workspace-status-keys)
     (list :standing (agent-repl-wire-decode-workspace-status-standing
                      (alist-get 'standing json)))))
 
