@@ -1184,7 +1184,7 @@ is recorded on `flashed'."
     (cl-letf (((symbol-function 'agent-repl-prompt-entries--entries) #'ignore))
       (agent-repl-prompt-entries-advance-or-open-sibling))
     ;; Assert
-    (should (equal (list (buffer-string) (point)) (list "hello\n1 - " 12)))))
+    (should (equal (list (buffer-string) (point)) (list "hello\n1 - " 11)))))
 
 (ert-deftest agent-repl-test-prompt-entries-the-on-entry-or-blank-filter-yields-the-command-with-no-entries ()
   "With no entry in the buffer the C-SPC filter yields its command."
