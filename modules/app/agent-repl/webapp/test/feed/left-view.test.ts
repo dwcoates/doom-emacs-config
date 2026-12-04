@@ -97,6 +97,35 @@ describe("createLeftViewWatch", () => {
     expect(heard).toEqual(["r1:detached"]);
   });
 
+  it.each([
+    ["a null root box", null],
+    ["a zero-size root box", { width: 0, height: 0 }],
+  ])("does not report a departure while the scroll box is hidden (%s)", (_name, bounds) => {
+    // Arrange
+    const w = watching();
+    const heard: string[] = [];
+    w.detector.watch(w.r1, recorder(heard, "r1"));
+    fireIntersection(w.r1, true);
+    // Act
+    fireIntersection(w.r1, false, bounds);
+    // Assert
+    expect(heard).toEqual([]);
+  });
+
+  it("still reports a real departure after a hidden report was ignored", () => {
+    // Arrange
+    const w = watching();
+    const heard: string[] = [];
+    w.detector.watch(w.r1, recorder(heard, "r1"));
+    fireIntersection(w.r1, true);
+    fireIntersection(w.r1, false, null);
+    fireIntersection(w.r1, true);
+    // Act
+    fireIntersection(w.r1, false);
+    // Assert
+    expect(heard).toEqual(["r1:left"]);
+  });
+
   it("watches two elements independently", () => {
     // Arrange
     const w = watching();
