@@ -12,11 +12,12 @@ import { HUE_GREEN, HUE_ORANGE, HUE_RED, HUE_YELLOW, percentGradientColor, type 
 import { MalformedView } from "./rpc/malformed.js";
 
 /**
- * Where a pressure percentage's colors sit (owner, 2026-11-23): green below
- * 15, yellow at 30, orange at 50, red at 75 and above. Between 15 and 75 the
- * hue runs continuously, so 22.5 sits halfway between green and yellow and 40
- * halfway between yellow and orange. Against the 1M-token window the chip
- * assumes, yellow starts at 300k, orange at 500k and red at 750k.
+ * Where a pressure percentage's colors sit (owner, 2026-11-23, red moved
+ * 2026-12-04): green below 15, yellow at 30, orange at 50, red at 100. Red is
+ * reached only at a full window or a spent allowance, and between 15 and 100
+ * the hue runs continuously, so 22.5 sits halfway between green and yellow and
+ * 40 halfway between yellow and orange. Against the 1M-token window the chip
+ * assumes, yellow starts at 300k, orange at 500k and red at 1M.
  *
  * EMACS COLORS THE ROLLBACK PICKER BY THE SAME RULE: its twin is
  * `agent-repl--input-pressure-percent-stops` (lisp/input.el), and the two
@@ -26,7 +27,7 @@ const PRESSURE_PERCENT_STOPS: readonly PercentStop[] = [
   { at: 15, hue: HUE_GREEN },
   { at: 30, hue: HUE_YELLOW },
   { at: 50, hue: HUE_ORANGE },
-  { at: 75, hue: HUE_RED },
+  { at: 100, hue: HUE_RED },
 ];
 
 /**
@@ -53,7 +54,8 @@ export function windowFillPercent(windowFill: number, path: string): number {
 
 /**
  * Where the cold gate's token figure's colors sit (owner, 2026-10-06): green
- * below 20, yellow at 35, orange at 50, red at 70 and above, blended between
+ * below 20, yellow at 35, orange at 50, red at 100 (red moved 2026-12-04, so
+ * red means a full window everywhere), blended between
  * stops exactly as the pressure gradient blends. They are NOT the pressure
  * stops because the figure means something else: how costly paying to pass
  * the gate is, which is already dear at a fraction of the window.
@@ -62,7 +64,7 @@ const COLD_GATE_PERCENT_STOPS: readonly PercentStop[] = [
   { at: 20, hue: HUE_GREEN },
   { at: 35, hue: HUE_YELLOW },
   { at: 50, hue: HUE_ORANGE },
-  { at: 70, hue: HUE_RED },
+  { at: 100, hue: HUE_RED },
 ];
 
 /** The colour a cold gate's window-fill percentage takes. PERCENT is 0..100. */
