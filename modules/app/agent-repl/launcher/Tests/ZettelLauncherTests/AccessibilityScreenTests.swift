@@ -10,6 +10,7 @@ struct FakeNode: AccessibilityNode {
     var nodeDescription: String?
     var rawActionNames: [String] = []
     var children: [FakeNode] = []
+    var isGone = false
 }
 
 let closeRaw = "Name:Close\nTarget:0x0\nSelector:(null)"
@@ -179,6 +180,23 @@ final class ScanWindowsTests: XCTestCase {
         XCTAssertEqual(result.scan, ScreenScan(notifications: [
             ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
         ], notificationWindows: ["w1"], applicationEntries: ["app"]))
+    }
+
+    func testAWindowGoneBeforeItIsReadIsVanishedNotUnrecognized() {
+        // Arrange: a window that closed between the window list's read and
+        // its own (seen 2026-12-03), beside a banner.
+        let windows = [
+            (key: "gone", node: FakeNode(isGone: true)),
+            (key: "w1", node: bannerWindow([notificationGroup("A", "Slack, a, b")])),
+        ]
+
+        // Act
+        let result = scanWindows(windows)
+
+        // Assert
+        XCTAssertEqual(result.scan, ScreenScan(notifications: [
+            ShownNotification(identifier: "A", description: "Slack, a, b", actions: ["AXPress", "Show Details", "Close"]),
+        ], notificationWindows: ["w1"], vanishedWindows: ["gone"]))
     }
 
     func testABannerWindowLeftAfterItsNotificationIsEmptyWithItsLayout() {

@@ -44,6 +44,11 @@ public protocol AccessibilityNode {
     /// The raw names of the actions it offers.
     var rawActionNames: [String] { get }
     var children: [Self] { get }
+    /// Whether the element no longer exists: a window that closed between
+    /// the window list's read and its own (seen on macOS 26.2, 2026-12-03,
+    /// as a stack of three notifications left at once: a window with no
+    /// role and no children).
+    var isGone: Bool { get }
 }
 
 /// An action's name as a person reads it: a custom action's raw name
@@ -58,12 +63,17 @@ public func actionName(_ raw: String) -> String {
 /// Reads Notification Center's windows, each with the key naming it: every
 /// notification shown on screen, by identifier with its element, each window
 /// holding one, each window that is neither the panel nor holds a
-/// notification group, each holding a group it cannot act on, and each entry
-/// that is the application element itself.
+/// notification group, each holding a group it cannot act on, each entry
+/// that is the application element itself, and each window that closed
+/// before it was read.
 public func scanWindows<Node: AccessibilityNode>(_ windows: [(key: String, node: Node)]) -> (scan: ScreenScan, elements: [String: Node]) {
     var scan = ScreenScan(notifications: [])
     var elements: [String: Node] = [:]
     for window in windows {
+        if window.node.isGone {
+            scan.vanishedWindows.insert(window.key)
+            continue
+        }
         if window.node.role == applicationRole {
             scan.applicationEntries.insert(window.key)
             continue
@@ -169,6 +179,10 @@ struct AXNode: AccessibilityNode {
         return (names as? [String]) ?? []
     }
     var children: [AXNode] { ((attribute(kAXChildrenAttribute) as? [AXUIElement]) ?? []).map(AXNode.init) }
+    var isGone: Bool {
+        var value: AnyObject?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .invalidUIElement
+    }
 }
 
 /// An Accessibility call that failed, with the API's own error code.

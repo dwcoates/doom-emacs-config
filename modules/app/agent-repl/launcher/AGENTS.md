@@ -79,7 +79,9 @@ events notify, so Slack's per-channel settings hold.
 - `NotificationCloser` (`NotificationCloser.swift`) decides: a closed app's
   notification seen for the first time gets its deadline, one gone from the
   screen is forgotten, and one whose time is up is closed with its `Close`
-  action. Unit-tested against a fake screen and a fake clock.
+  action, or with `Clear All` when it is a stack of one app's notifications
+  offering no `Close` (`dismissAction`). Unit-tested against a fake screen
+  and a fake clock.
 - `AccessibilityScreen` (`AccessibilityScreen.swift`) reads Notification
   Center's windows through the Accessibility API and acts on them. It watches
   the Notification Center process (`AXObserver`, window creation and layout
@@ -94,8 +96,9 @@ events notify, so Slack's per-channel settings hold.
   RECORDED at WARN or ERROR (`launcher.notification_closer`): a window holding
   no notification the launcher recognizes (with its layout; a banner's window
   left empty for a moment after its notification leaves is DEBUG, since the
-  same window held a notification), a notification naming no app, one
-  offering no `Close`, a failed scan or close, Accessibility not allowed, an
+  same window held a notification, and one that closed before it was read is
+  DEBUG too), a notification naming no app, one
+  offering neither `Close` nor `Clear All`, a failed scan or close, Accessibility not allowed, an
   invalid `NotificationSeconds`. A macOS update that breaks the closer
   shows in the log the first time, never as notifications that silently
   stay up.
