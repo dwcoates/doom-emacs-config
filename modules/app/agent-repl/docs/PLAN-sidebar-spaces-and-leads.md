@@ -19,6 +19,8 @@ the proposals built on these, and the open questions.
 
 ### Across both
 
+- S2. This project is a consolidation and a unification. When in doubt,
+  unify: a new case takes the existing behavior rather than an exception.
 - S1. A consolidation is never only visual. Each abstraction has one model at
   every layer, so the overhaul is a code consolidation and refactor as well.
 
@@ -131,9 +133,16 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
 - B21. Selecting a member of the selected space does not change the number
   keys. Narrowing the keys to a member that is itself a space takes a
   shift-click on it while its parent space is the one narrowed to.
-- B22. One-shots get a special per-repository space of their own, set apart
-  by a grey border around it as the merge queue's design is. Today it is an
-  ordinary subsection.
+- B22. One-shots get a per-repository space of their own. It is a normal
+  subsection in every respect, its lead included, drawn with a grey border
+  around it and a one-shot icon before its name. The merge queue space is
+  drawn the same way: a border and its own icon.
+- B23. When the merge queue space is the selected one, `M-<n>` reaches its
+  members by their place in the queue, the number drawn beside each.
+- B24. The Emacs tab bar is unchanged by narrowing: it shows every tab.
+- B25. The number keys select the members of whichever section is shown.
+  With Recently Merged or Backlog shown they select that section's rows, as
+  they do in Open.
 - B20. A subsection's lead starts at the first prompt to it, never when the
   subsection is made.
 
@@ -178,60 +187,31 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
     (`daemon/internal/merge/standingchecks.go`, `mediatorRole`), and every way
     they differ is a field of that struct.
 
-## 2. The model
+## 2. Proposals still standing
 
-### 2.1 One tree of workspaces
+Put forward and not ruled on. Everything ruled on is in section 0.
 
-- **Settled.** Repositories, subsections, parent workspaces and the merge
-  queue are to be one consolidated abstraction, in the code and in what the
-  user sees: a foldable space with a main agent.
-- **Settled.** A parent workspace is a space that is itself a workspace: it is
-  its own lead, and selecting it shows its feed.
-- **Settled.** A repository and a subsection are workspace managers. Each has
-  a lead the user talks to through the composer as usual.
-- **Settled.** The merge queue is a per-repository space, the analogue of a
-  subsection, with its own decoration.
-- **Proposed.** Every node of the sidebar's tree is a workspace, and two
-  attributes carry every difference between kinds:
-  - role: a manager directs and lands nothing; a worker has a branch and
-    lands work;
-  - view: repository, subsection, merge queue, or the plain feed.
-- **Proposed.** With that, there is one relationship (parent and child), one
-  fold (the children fold), and selection, folding and key confinement are
-  each written once, for "a workspace with children".
+- Every node of the sidebar's tree is a workspace, and two attributes carry
+  every difference between kinds: a role (a lead directs and lands nothing; a
+  worker has a branch and lands work) and a decoration (repospace,
+  subsection, merge queue, one-shots, plain row).
+- One record ties a space to its lead: the space's kind, the space, and the
+  lead workspace. A space has at most one lead and a workspace leads at most
+  one space, both enforced by the database. "Is a lead" is read from that
+  record alone, replacing the main checkout test and the two mediator tables.
+- The daemon creates a lead when it is first needed, briefs it, and replaces
+  it when it is gone. Agents address a lead by its space's name.
+- A lead runs in a worktree of its own, as the mediators do: the daemon
+  allows one workspace per directory (`daemon/internal/wsm/schema.go`,
+  `workspaces.dir`).
+- The leads' one prescription (B7) is a shared lead brief with a short
+  section per kind, because the merge queue lead's and the repository lead's
+  duties differ (section 3).
+- The daemon owns which space the keys are narrowed to, and keeps numbering.
+- The merge queue's lines become `frontend.v1.RosterRow` rows, and the
+  per-list wrappers shrink to what truly differs between lists.
 
-### 2.2 Leads
-
-- **Settled.** The lead of a repository or subsection is hidden: it has no
-  row and no name of its own, and is an implementation detail. `SPC p p`
-  lists "Doom", marked as a repository, never `main (doom)`.
-- **Settled.** Selecting a repository or subsection shows a dedicated view of
-  it, not its lead's feed. Each kind has its own view.
-- **Settled.** The leads share one consolidated prescription (one "main
-  workspace" metaprompt), and differ only in their views.
-  - **Proposed caveat.** The deploy mediator's brief holds duties of its own
-    (judging a deploy's records, approving or holding the queue), so the
-    prescription is one shared lead brief with a short section per kind.
-- **Settled direction.** The merge queue's lead is the deploy mediator, and
-  the "main agent" is one representation in the code.
-- **Proposed.** One record ties a space to its lead: the space's kind, the
-  space, and the lead workspace.
-  - A space has at most one lead, and a workspace leads at most one space,
-    both enforced by the database.
-  - "Is a lead" is read from that record alone. It replaces the main checkout
-    test and the two mediator tables.
-  - The daemon creates a lead when it is first needed, briefs it, and
-    replaces it when it is gone. A subsection nobody has prompted has no
-    session.
-  - Agents address a lead by its space's name.
-- **Proposed.** A manager view carries a conversation pane beside its
-  dedicated panel, because the composer's replies need somewhere to appear.
-- **Proposed.** The members panel of a view is where orchestration lives: each
-  member's status, short summary, last turn's activity and open pull
-  requests; one prompt sent to every member (`workspace gather`); a new
-  workspace filed into the space; backlog, close and priority for all members.
-
-### 2.3 What the two mediators share
+## 3. What the two mediators share
 
 - Both are standing: one workspace per repository, kept across every check,
   made by the daemon when the repository has none and reopened when closed.
@@ -248,62 +228,12 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
   landings), in whether the queue is held for the decision (deploy only), and
   in their verbs (`approve` against `decide`, and production's `fold`).
 
-## 3. Interaction
+## 4. Mocks
 
-### 3.1 Clicks
-
-- **Proposed (the owner's second version).** A click on an unselected space
-  selects it and shows its view. A click on the selected space toggles its
-  fold. Folded or unfolded, a selected space shows its view.
-  - Known cost: two quick clicks on an unselected space select and then fold
-    it, which closes its members' pages.
-  - Alternative: the mark folds and the rest of the header selects, as parent
-    workspaces already work.
-  - The owner's first version (a double click folds, a single click opens the
-    view) collides with the double click that renames a subsection.
-- **Settled.** A click outside the sidebar deselects the space.
-  - **Open.** What deselecting means, since the space's view is itself outside
-    the sidebar. Proposed: the view stays, a click in it keeps the selection,
-    and `Escape` or a click on empty sidebar space returns to the workspace
-    shown before.
-
-### 3.2 Keys
-
-- **Settled.** When a space is selected and unfolded, `M-<number>` is confined
-  to its members, whatever the space's kind.
-- **Proposed.** The rule is "`M-1` to `M-9` address the members of the
-  selected space, and the global bar when none is selected". The daemon owns
-  the selection and keeps numbering, and the Emacs tab bar draws only those
-  members, so the bar, the sidebar's numbers and the keys still agree.
-- **Proposed.** The keys move down the tree (`M-3` on a subsection selects
-  it), one new key moves up, and a leaf workspace keeps its space's numbering
-  so `M-n` flips between siblings.
-- **Open.** Whether a folded selected space still answers `M-n`.
-
-## 4. One workspace row, and one section at a time
-
-- **Settled.** A workspace is drawn one way everywhere in the sidebar: as the
-  Open section draws it today. The merge queue, Recently Merged and the
-  Backlog differ only in the decoration around their lists, in the code and
-  everywhere else.
-- **Settled.** The standard row changes to make room for what the queue shows:
-  the purple text naming the merging workspace's step, and the re-enter
-  control of a merge that left the queue.
-- **Settled.** Only one of Open, Recently Merged and Backlog is shown at a
-  time. A click on the label switches between them and no longer folds.
-- **Settled.** The merge queue lists its workspaces inside its repository the
-  way the rest of the Open section lists rows, with a look similar to today's.
-- **Proposed.** The merge queue's lines become `frontend.v1.RosterRow` rows
-  like every other list's, and the per-list wrappers shrink to what truly
-  differs between lists.
-- **Proposed.** While Recently Merged or Backlog is shown, the Open label
-  shows when an open workspace needs the user, and the sidebar returns to Open
-  when focus leaves the page.
-- **Proposed.** `M-n` keeps addressing open workspaces whichever of the three
-  is shown.
-- Mock options for the queue on the standard row are drawn in
+- The merge queue's settled design, the options for telling a lead's children
+  from a space's members, and the one-shots space are drawn in
   `docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the branch
-  `merge-queue-row-mocks`, awaiting the owner's pick.
+  `merge-queue-row-mocks`.
 
 ## 5. How far each abstraction is one model today
 
@@ -347,29 +277,21 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-1. Whether "space" and "lead" replace "container" and "main workspace".
-2. While a workspace merges, whether its row moves into the queue (leaving
-   its subsection and parent) or is listed in both places. The roster forbids
-   two rows for one workspace today. Proposed: the queue lists rows by
-   reference, with the same drawing and tab number.
-3. Which space the production mediator leads. A queue can have one lead, and
-   there are two mediators.
-4. Whether a subsection's lead is told when a member lands or asks, or acts
-   only when prompted. A child's landing notifies its parent today, which
-   would wake a lead on every landing. Proposed: opt-in, by subscription.
-5. Where a subsection's lead runs. The natural directory is the repository's
-   main checkout, shared with the repository's lead, and the daemon's
-   workspace identity carries a directory. Not yet checked.
-6. What deselecting does (3.1), and whether confined keys survive a click
-   into a feed (3.2).
-7. Whether the two-quick-clicks fold (3.1) is acceptable.
-8. How far down each consolidation reaches. The owner's ruling is that a
-   consolidation is never only visual: each abstraction (the workspace, the
-   space, the lead) has ONE model at every layer, so this is a code
-   consolidation and refactor as well. The layers are the drawing and its
-   gestures, the webapp's code, the wire contract, the agent API, the daemon's
-   model and its storage. To be audited next, per abstraction: where one model
-   already holds, and where it splits today.
+For the owner:
+
+1. How a lead's children look different from a space's members (B18, B19).
+   Options are being drawn (section 4).
+2. Which numbers the sidebar and the tab bar draw while the keys are narrowed,
+   given that the tab bar keeps every tab (B24).
+
+To design, then put to the owner:
+
+3. How the repository's lead consolidates the production mediator and today's
+   main workspace (B16): which duties it keeps, and which directory it runs
+   in.
+4. The one lead prescription (B7) and its per-kind sections.
+5. The space model's storage and its wire form, replacing the per-kind
+   membership, folds and messages listed in section 5.2.
 
 ## 7. Sequencing (deferred)
 
