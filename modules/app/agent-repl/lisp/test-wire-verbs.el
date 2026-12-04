@@ -7282,6 +7282,24 @@ and why."
       (should (eq (plist-get response :arm) :error))
       (should (eq (plist-get (plist-get response :value) :arm) :unknown-workspace)))))
 
+(ert-deftest agent-repl-test-wire-verbs-get-workspace-status-keys-pinned ()
+  "The WorkspaceStatus keys the decoder accepts are exactly the proto's fields."
+  (should (equal (sort (agent-repl-test--generated-message-fields
+                        "agentrepl/v1/workspace_status.pb.go" "WorkspaceStatus")
+                       #'string<)
+                 (sort (mapcar #'symbol-name agent-repl-wire-workspace-status-keys)
+                       #'string<))))
+
+(ert-deftest agent-repl-test-wire-verbs-get-workspace-status-accepts-the-summaries-and-activity ()
+  "A closed status carrying its long and short summaries and turn activity decodes."
+  (agent-repl-test-wire-verbs--with-common
+    (let ((response (agent-repl-wire-decode-get-workspace-status-response
+                     '((success (status (standing (closed)) (oneShot . t)
+                                        (longSummary . "Fixing the prompt summary.")
+                                        (shortSummary . "Fix the prompt summary.")
+                                        (turnActivity . "Fixed the prompt summary.")))))))
+      (should (eq (plist-get (plist-get (plist-get (plist-get response :value) :status) :standing) :arm) :closed)))))
+
 (ert-deftest agent-repl-test-wire-verbs-get-workspace-status-refuses-an-unknown-field ()
   "A status field the contract does not declare is refused, not ignored."
   (agent-repl-test-wire-verbs--with-common
