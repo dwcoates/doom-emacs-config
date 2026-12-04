@@ -84,18 +84,25 @@ export function intersectionObservers(): readonly IntersectionRegistration[] {
  * Report that TARGET entered or left the root — into it when INTERSECTING is true, out
  * of it when false — to every observer watching it.
  *
+ * ROOTBOUNDS is the root's laid-out box the report carries: the default is a
+ * shown box, and null or an empty size is a hidden one (a switched-away workspace).
+ *
  * Throws when nothing is watching it. A test that fires at a feed row is
  * asserting the mount observed that very element, so a silent no-op would turn
  * the missing subscription — the whole defect this exists for — into a green
  * run.
  */
-export function fireIntersection(target: Element, intersecting: boolean): void {
+export function fireIntersection(
+  target: Element,
+  intersecting: boolean,
+  rootBounds: { width: number; height: number } | null = { width: 100, height: 100 },
+): void {
   const watching = [...registrations].filter((r) => r.targets.has(target));
   if (watching.length === 0) {
     throw new Error("fireIntersection: no IntersectionObserver is watching that element");
   }
   for (const registration of watching) {
-    const entry = { target, isIntersecting: intersecting } as IntersectionObserverEntry;
+    const entry = { target, isIntersecting: intersecting, rootBounds } as IntersectionObserverEntry;
     registration.callback([entry], registration.observer);
   }
 }

@@ -21,6 +21,13 @@
  * is no scroll at all. The watcher's `onDetached` hears it instead, every time,
  * and nothing is reported as left.
  *
+ * A HIDDEN SCROLL BOX IS NOT A DEPARTURE. Switching away from a workspace
+ * hides its page, so its scroll box has no layout and the observer reports
+ * every watched element not intersecting. The reader scrolled nothing, so a
+ * report whose `rootBounds` is null or empty is dropped, the element keeps
+ * its seen state, and the next report with a laid-out box (the workspace
+ * shown again) decides.
+ *
  * "OUT OF VIEW" IS ANY PART: the observer's threshold is 0, so an element is
  * in view while a single pixel of it intersects the box, and has left only
  * once none does.
@@ -70,6 +77,7 @@ export function createLeftViewWatch(box: HTMLElement): LeftViewWatch | null {
           state.seen = true;
           continue;
         }
+        if (entry.rootBounds === null || entry.rootBounds.width === 0 || entry.rootBounds.height === 0) continue;
         if (!entry.target.isConnected) {
           state.handlers.onDetached();
           continue;
