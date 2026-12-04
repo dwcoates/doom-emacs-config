@@ -1048,6 +1048,10 @@ func (s *sidecar) watchTargets(targets []discover.Target, now time.Time) (int, b
 			})
 		}
 		identity, err := tail.Identity(resolved.Path)
+		if errors.Is(err, fs.ErrNotExist) {
+			s.forgetVanished(target, resolved, err)
+			continue
+		}
 		if err != nil {
 			// A FILE WHOSE IDENTITY CANNOT BE READ IS NOT WATCHED. Its cursor is
 			// keyed by that identity, so building a tailer without one would

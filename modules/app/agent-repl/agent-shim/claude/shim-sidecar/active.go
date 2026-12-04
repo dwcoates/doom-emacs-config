@@ -390,8 +390,26 @@ func (s *sidecar) drop(path string, w *watched) {
 	}).LogVerbose("dropped: its workspace's session ended and nothing more is owed from it ({kind})", logging.Values{"kind": w.target.Kind.String()})
 }
 
-// pruneDormant forgets every dormant file a full scan no longer found. It is
-// the only thing that removes a vanished file from the dormant set.
+// forgetVanished forgets a file that was offered for watching but no longer
+// exists: the vendor deleted it, or it is a spool link whose transcript is gone.
+//
+// A FILE THAT VANISHED IS AN ORDINARY END, NOT A FAULT, exactly as a vanished
+// directory is to the change probe (discover/change.go). Keeping it dormant
+// offered it to watchTargets again on every tick that admitted dormant files,
+// and each offer warned that its identity could not be read until the next
+// full scan pruned it (2026-12-04: six deleted shell spools, warned once a
+// second each). A file that appears under the name again is rediscovered by
+// the next scan or change probe.
+func (s *sidecar) forgetVanished(target, resolved discover.Target, err error) {
+	delete(s.dormant, target.Path)
+	s.log.With(logging.Context{
+		Operation: "watch-vanished", Path: resolved.Path, TaskID: resolved.TaskID,
+	}).LogVerbose("not watched: the file no longer exists, so it is forgotten until a scan finds it again: {cause}", logging.Values{"cause": err.Error()})
+}
+
+// pruneDormant forgets every dormant file a full scan no longer found. A
+// vanished file offered for watching between scans is forgotten at once
+// (forgetVanished).
 func (s *sidecar) pruneDormant(scanned []discover.Target) {
 	present := make(map[string]bool, len(scanned))
 	for _, target := range scanned {
