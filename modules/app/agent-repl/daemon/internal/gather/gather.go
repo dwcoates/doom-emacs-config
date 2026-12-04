@@ -229,9 +229,6 @@ func (Edges) Landed(ids.WorkspaceID) {}
 // PullRequestOwned implements wsedges.Observer.
 func (Edges) PullRequestOwned(ids.WorkspaceID, wsm.PullRequestKey) {}
 
-// Deployed implements wsedges.Observer.
-func (Edges) Deployed(ids.WorkspaceID, string) {}
-
 // Evicted implements wsedges.Observer.
 func (Edges) Evicted(ids.WorkspaceID, string) {}
 

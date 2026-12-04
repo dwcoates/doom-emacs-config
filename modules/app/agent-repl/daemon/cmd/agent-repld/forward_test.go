@@ -798,7 +798,7 @@ func boundReports(t *testing.T) (*reportsForwarder, wsm.DB, *dlog.TestSurfaces) 
 	t.Cleanup(func() { db.Close() })
 	logs := dlog.NewTestSurfaces()
 	f := &reportsForwarder{}
-	f.bind(landingreports.New(landingreports.Deps{DB: db, Log: logs, Deploys: discardDeploys{}}))
+	f.bind(landingreports.New(landingreports.Deps{DB: db, Log: logs}))
 	return f, db, logs
 }
 
@@ -851,7 +851,7 @@ func TestReportsForwarderEndsADeployThroughTheBoundService(t *testing.T) {
 
 	// Assert
 	if !slices.ContainsFunc(logs.Records(), func(r dlog.Record) bool {
-		return r.Level == "error" && r.Message == "could not take the landings the deploy carries; its notice names none of them"
+		return r.Level == "error" && r.Message == "could not take the landings the deploy carries; they stay waiting for the next deploy"
 	}) {
 		t.Fatalf("records = %+v, want the service's own record of the deploy's end", logs.Records())
 	}
@@ -956,10 +956,42 @@ func TestHoldsForwarderRefusesASupersessionBeforeTheQueue(t *testing.T) {
 	}
 }
 
-// discardDeploys tells nobody of a deploy's end.
-type discardDeploys struct{}
+// judgingOrchestrator answers every landing's wait as awaits.
+type judgingOrchestrator struct {
+	merge.Orchestrator
+	awaits bool
+}
 
-func (discardDeploys) DeployEnded(merge.DeployEnd) {}
+func (o judgingOrchestrator) LandingAwaitsJudgment(context.Context, ids.WorkspaceID) (bool, error) {
+	return o.awaits, nil
+}
+
+func TestJudgingForwarderAnswersThroughTheBoundOrchestrator(t *testing.T) {
+	// Arrange
+	f := &judgingForwarder{}
+	f.bind(judgingOrchestrator{awaits: true})
+
+	// Act
+	awaits, err := f.LandingAwaitsJudgment(context.Background(), "ws-a")
+
+	// Assert
+	if err != nil || !awaits {
+		t.Fatalf("LandingAwaitsJudgment = (%v, %v), want the bound orchestrator's answer", awaits, err)
+	}
+}
+
+func TestJudgingForwarderRefusesAQuestionBeforeTheOrchestrator(t *testing.T) {
+	// Arrange
+	f := &judgingForwarder{}
+
+	// Act
+	awaits, err := f.LandingAwaitsJudgment(context.Background(), "ws-a")
+
+	// Assert
+	if err == nil || awaits {
+		t.Fatalf("LandingAwaitsJudgment = (%v, %v), want a refusal before the orchestrator is bound", awaits, err)
+	}
+}
 
 func TestABoundMergeForwarderCarriesAQueueReview(t *testing.T) {
 	// Arrange.

@@ -91,10 +91,6 @@ func (s *StandingCloses) Retargeted(wsm.ParentChange) { s.ReconsiderAll() }
 // PullRequestOwned implements wsedges.Observer: a pull request clears nothing.
 func (s *StandingCloses) PullRequestOwned(ids.WorkspaceID, wsm.PullRequestKey) {}
 
-// Deployed implements wsedges.Observer: the merge left the queue when it
-// landed, which Landed judged.
-func (s *StandingCloses) Deployed(ids.WorkspaceID, string) {}
-
 // Evicted implements wsedges.Observer: the merge left the queue unlanded.
 func (s *StandingCloses) Evicted(ws ids.WorkspaceID, _ string) { s.Reconsider(ws) }
 

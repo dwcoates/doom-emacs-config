@@ -16,7 +16,7 @@ const followedPRURL = "https://github.com/ChessCom/explanation-engine/pull/42"
 // mustFollow subscribes SUBSCRIBER to FOLLOWED's lifecycle edges.
 func mustFollow(t *testing.T, s *store, subscriber, followed WorkspaceID) {
 	t.Helper()
-	if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber, followed, WorkspaceEventLanded)); err != nil {
+	if _, err := s.SubscribeWorkspace(context.Background(), following(subscriber, followed, WorkspaceEventDeployed)); err != nil {
 		t.Fatalf("SubscribeWorkspace: %v", err)
 	}
 }
@@ -159,7 +159,7 @@ func TestARefusedSubscriptionLinksNothing(t *testing.T) {
 	}
 
 	// Act
-	_, err := s.SubscribeWorkspace(context.Background(), following(parent.ID, child, WorkspaceEventLanded))
+	_, err := s.SubscribeWorkspace(context.Background(), following(parent.ID, child, WorkspaceEventDeployed))
 
 	// Assert
 	if !errors.Is(err, ErrSubscriberClosed) {

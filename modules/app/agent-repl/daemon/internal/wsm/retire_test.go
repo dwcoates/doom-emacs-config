@@ -275,7 +275,7 @@ func openRepositoryWithRecords(t *testing.T, s *store) (Workspace, Workspace) {
 			t.Fatalf("PutHeldPrompt: %v", err)
 		}
 	}
-	if _, err := s.SubscribeWorkspace(ctx, following(main.ID, linked.ID, WorkspaceEventLanded)); err != nil {
+	if _, err := s.SubscribeWorkspace(ctx, following(main.ID, linked.ID, WorkspaceEventDeployed)); err != nil {
 		t.Fatalf("SubscribeWorkspace: %v", err)
 	}
 	if _, err := s.CreateSubsection(ctx, main.Repo, "Group"); err != nil {

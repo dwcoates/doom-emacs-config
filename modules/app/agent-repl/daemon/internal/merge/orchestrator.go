@@ -497,6 +497,7 @@ func (d Deps) validate() error {
 	check(d.LogSites != nil, "LogSites")
 	check(d.ProductionChildren != nil, "ProductionChildren")
 	check(d.QueueEvents != nil, "QueueEvents")
+	check(d.Judgments != nil, "Judgments")
 	check(d.Log != nil, "Log")
 	check(d.StateDir != "", "StateDir")
 	check(d.HookRunner != nil, "HookRunner")

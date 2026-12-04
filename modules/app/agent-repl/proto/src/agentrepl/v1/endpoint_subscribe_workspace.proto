@@ -58,8 +58,11 @@ enum WorkspaceNoticeEvent {
   WORKSPACE_NOTICE_EVENT_TURN_ENDED = 2;
   // A question or a permission was opened and waits on the user.
   WORKSPACE_NOTICE_EVENT_NEEDS_INPUT = 3;
-  // The followed workspace's branch landed in its merge target.
-  WORKSPACE_NOTICE_EVENT_LANDED = 4;
+  // Retired: there is no notice that a branch landed, only that its change
+  // DEPLOYED (WORKSPACE_NOTICE_EVENT_DEPLOYED). A stored subscription that
+  // named it holds DEPLOYED instead (layout 238).
+  reserved 4;
+  reserved "WORKSPACE_NOTICE_EVENT_LANDED";
   // The followed workspace closed, however it closed. The notice says HOW:
   // closed (the user's or an agent's close, or the daemon's own), killed
   // (the forced stop), or nuked (its worktree, branch and record destroyed).
@@ -70,12 +73,14 @@ enum WorkspaceNoticeEvent {
   // merge (agentrepl.v1.SubscribePullRequestRequest) without knowing it
   // beforehand.
   WORKSPACE_NOTICE_EVENT_PULL_REQUEST = 6;
-  // The build that carries the followed workspace's landing is running, or
-  // its deploy failed and the running build does NOT carry it. This is a
-  // different moment from LANDED: master holds the change at the landing, and
-  // the runtime holds it only after the deploy. Told only for a landing on a
-  // repository whose deploy the daemon runs (agent-repl's own master); a
-  // landing into a parent workspace has no deploy.
+  // The followed workspace's change is DEPLOYED: its merge left the deploy
+  // queue with nothing more owed. In a repository whose deploys the deploy
+  // mediator checks (agent-repl's own master) that is the mediator's
+  // approval of the landing's deploy, after any remediations it needed. If
+  // the deploy was never approved (its check was released as escalated), the
+  // notice says it failed and the change is NOT known to be running. In any
+  // other repository, or for a merge into a parent workspace's branch, it is
+  // the landing itself.
   WORKSPACE_NOTICE_EVENT_DEPLOYED = 7;
   // The followed workspace's merge left its merge queue WITHOUT landing: its
   // tests failed out of their attempts, its conflicts went unresolved, a
@@ -89,8 +94,8 @@ enum WorkspaceNoticeEvent {
   // cover it: that event is only an open question or permission. Told when a
   // shim judges the gate, not when a recorded gate is raised again.
   WORKSPACE_NOTICE_EVENT_COLD_GATED = 9;
-  // A request-only BUNDLE, never sent in a notice: LANDED, CLOSED, DEPLOYED,
-  // EVICTED and COLD_GATED, the outcomes of a workspace's work. Turn events
+  // A request-only BUNDLE, never sent in a notice: CLOSED, DEPLOYED, EVICTED
+  // and COLD_GATED, the outcomes of a workspace's work. Turn events
   // (TURN_STARTED, TURN_ENDED) and NEEDS_INPUT are NOT in it: each notice
   // wakes the subscriber at the cost of a full read of its context, and a
   // turn-by-turn follower must ask for those by name.

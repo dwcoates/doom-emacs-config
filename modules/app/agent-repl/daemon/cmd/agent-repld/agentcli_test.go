@@ -1746,13 +1746,14 @@ func TestSubscribeReadsItsEvents(t *testing.T) {
 		code       int
 		wantEvents int
 	}{
-		{name: "known events", events: []string{"-events", "landed, closed"}, code: exitSuccess, wantEvents: 2},
-		{name: "the pull request event", events: []string{"-events", "pull_request,landed"}, code: exitSuccess, wantEvents: 2},
+		{name: "known events", events: []string{"-events", "deployed, closed"}, code: exitSuccess, wantEvents: 2},
+		{name: "the pull request event", events: []string{"-events", "pull_request,deployed"}, code: exitSuccess, wantEvents: 2},
 		{name: "the new outcome events", events: []string{"-events", "deployed,evicted,cold_gated"}, code: exitSuccess, wantEvents: 3},
 		{name: "the lifecycle bundle", events: []string{"-events", "lifecycle"}, code: exitSuccess, wantEvents: 1},
 		{name: "the bundle beside a turn event", events: []string{"-events", "lifecycle,turn_ended"}, code: exitSuccess, wantEvents: 2},
 		{name: "no events names none, which the daemon reads as the lifecycle bundle", code: exitSuccess, wantEvents: 0},
-		{name: "an unknown event", events: []string{"-events", "landed,exploded"}, code: exitFailure},
+		{name: "an unknown event", events: []string{"-events", "deployed,exploded"}, code: exitFailure},
+		{name: "the retired landed event", events: []string{"-events", "landed"}, code: exitFailure},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

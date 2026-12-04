@@ -4,8 +4,8 @@
 // while it is paused) without polling it. AGENT API section.
 //
 // TO FOLLOW ONE WORKSPACE'S MERGE, USE SubscribeWorkspace. A subscriber
-// waiting for a specific workspace to land, deploy or be evicted names that
-// workspace (WORKSPACE_NOTICE_EVENT_LANDED, DEPLOYED, EVICTED, or the
+// waiting for a specific workspace to deploy or be evicted names that
+// workspace (WORKSPACE_NOTICE_EVENT_DEPLOYED, EVICTED, or the
 // LIFECYCLE bundle). This subscription is for the queue as a whole and is not
 // told what any one merge does.
 //

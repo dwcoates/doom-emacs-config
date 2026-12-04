@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/merge"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/wsm"
 )
@@ -109,6 +110,16 @@ func (u *fakeUntold) RecordUntoldWorkspaceNotice(_ context.Context, n wsm.Untold
 	return nil
 }
 
+// fakeJudging answers whether the landing awaits its deploy's verdict, or err.
+type fakeJudging struct {
+	awaits bool
+	err    error
+}
+
+func (j *fakeJudging) LandingAwaitsJudgment(context.Context, ids.WorkspaceID) (bool, error) {
+	return j.awaits, j.err
+}
+
 // fakeRecords answers the landed workspace's record, or err.
 type fakeRecords struct {
 	record wsm.Workspace
@@ -130,6 +141,7 @@ type fixture struct {
 	prompts   *fakePrompts
 	subs      *fakeSubscribers
 	holds     *fakeHolds
+	judging   *fakeJudging
 	untold    *fakeUntold
 	status    func() *agentreplv1.WorkspaceStatus
 	statusErr error
@@ -140,13 +152,14 @@ type fixture struct {
 
 func newFixture() *fixture {
 	f := &fixture{prompts: &fakePrompts{failFor: map[ids.WorkspaceID]error{}}, subs: &fakeSubscribers{},
-		holds: &fakeHolds{retired: true}, untold: &fakeUntold{rows: map[[2]ids.WorkspaceID]wsm.UntoldWorkspaceNotice{}},
+		holds: &fakeHolds{retired: true}, judging: &fakeJudging{}, untold: &fakeUntold{rows: map[[2]ids.WorkspaceID]wsm.UntoldWorkspaceNotice{}},
 		status: idleStatus, logs: dlog.NewTestSurfaces(), records: &fakeRecords{}}
 	keys := 0
 	f.s = New(Deps{
 		Subscribers: f.subs,
 		Records:     f.records,
 		Holds:       f.holds,
+		Judging:     f.judging,
 		Untold:      f.untold,
 		Status: func(_ context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error) {
 			if f.statusErr != nil {
@@ -159,8 +172,8 @@ func newFixture() *fixture {
 			if f.briefErr != nil {
 				return "", f.briefErr
 			}
-			if name == BriefChildLanded {
-				return "child-landed|" + values["child"], nil
+			if name == BriefChildDeployed {
+				return "child-deployed|" + values["child"], nil
 			}
 			if name != BriefNotice {
 				return "", fmt.Errorf("unknown brief %q", name)
@@ -212,16 +225,20 @@ func TestEachEdgeIsToldToTheSubscribersThatAskedForIt(t *testing.T) {
 		{name: "a turn starting", edge: func(s *Service) { s.TurnStarted(followed) }, event: wsm.WorkspaceEventTurnStarted, words: "started a turn."},
 		{name: "a turn ending", edge: func(s *Service) { s.TurnEnded(followed) }, event: wsm.WorkspaceEventTurnEnded, words: "ended a turn."},
 		{name: "an ask opening", edge: func(s *Service) { s.NeedsInput(followed) }, event: wsm.WorkspaceEventNeedsInput, words: "is waiting on the user"},
-		{name: "a landing", edge: func(s *Service) { s.Landed(followed) }, event: wsm.WorkspaceEventLanded, words: "landed its branch."},
+		{name: "a landing", edge: func(s *Service) { s.Landed(followed) }, event: wsm.WorkspaceEventDeployed, words: "deployed: its change is merged and, where its repository's deploy is checked, the check approved it."},
 		{name: "a close", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowClosed) }, event: wsm.WorkspaceEventClosed, words: "closed."},
 		{name: "a kill", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowKilled) }, event: wsm.WorkspaceEventClosed,
 			words: "was killed: its session was force-stopped, and its worktree, branch and records are kept."},
 		{name: "a nuke", edge: func(s *Service) { s.Closed(wsm.Workspace{ID: followed}, wsm.HowNuked) }, event: wsm.WorkspaceEventClosed,
 			words: "was nuked: its worktree, branch and record are destroyed"},
-		{name: "a deploy whose build runs", edge: func(s *Service) { s.Deployed(followed, "") }, event: wsm.WorkspaceEventDeployed,
-			words: "deployed: the running build carries its landing."},
-		{name: "a deploy that failed", edge: func(s *Service) { s.Deployed(followed, "the build failed") }, event: wsm.WorkspaceEventDeployed,
-			words: "landed, but its deploy failed (the build failed): master holds the change and the running build does not carry it."},
+		{name: "a deploy the mediator approved", edge: func(s *Service) {
+			s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Approved: true, Outcome: "approved"})
+		}, event: wsm.WorkspaceEventDeployed,
+			words: "deployed: its change is merged and, where its repository's deploy is checked, the check approved it."},
+		{name: "a deploy the mediator never approved", edge: func(s *Service) {
+			s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Outcome: "escalated"})
+		}, event: wsm.WorkspaceEventDeployed,
+			words: "landed, but its deploy failed (the deploy mediator never approved it, ending its check as escalated): its change is not known to be running."},
 		{name: "an eviction", edge: func(s *Service) { s.Evicted(followed, "pick failed") }, event: wsm.WorkspaceEventEvicted,
 			words: "had its merge leave the queue without landing (pick failed)."},
 		{name: "a cold gate", edge: func(s *Service) { s.ColdGated(followed) }, event: wsm.WorkspaceEventColdGated,
@@ -299,7 +316,7 @@ func TestAParentIsToldAsTheParentAndASubscriberAsASubscriber(t *testing.T) {
 // otherEvent is an event other than E.
 func otherEvent(e wsm.WorkspaceEvent) wsm.WorkspaceEvent {
 	if e == wsm.WorkspaceEventPullRequest {
-		return wsm.WorkspaceEventLanded
+		return wsm.WorkspaceEventDeployed
 	}
 	return wsm.WorkspaceEventPullRequest
 }
@@ -323,7 +340,7 @@ func TestAnEdgeNobodyAskedForReadsNoStatus(t *testing.T) {
 	// Arrange
 	f := newFixture()
 	f.statusErr = errors.New("must not be read")
-	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventLanded)}
+	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventDeployed)}
 
 	// Act
 	f.s.TurnStarted(followed)
@@ -354,7 +371,7 @@ func TestAnEdgeThatCannotBeToldIsRecorded(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture()
-			f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventLanded)}
+			f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventDeployed)}
 			tt.arrange(f)
 
 			// Act
@@ -369,7 +386,7 @@ func TestAnEdgeThatCannotBeToldIsRecorded(t *testing.T) {
 			if !ok {
 				t.Fatalf("no error record %q: %+v", tt.message, f.logs.Records())
 			}
-			if record.Context["workspace"] != string(followed) || record.Context["event"] != "landed" {
+			if record.Context["workspace"] != string(followed) || record.Context["event"] != "deployed" {
 				t.Errorf("record context = %+v, want the edge", record.Context)
 			}
 		})
@@ -492,7 +509,7 @@ func TestAnUntoldWorkspaceNoticeThatCannotBeReadOrRecordedIsRecorded(t *testing.
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture()
-			f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventLanded)}
+			f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherA, wsm.WorkspaceEventDeployed)}
 			tt.arrange(f)
 
 			// Act
@@ -519,8 +536,8 @@ func TestEventSentencePanicsOnAPullRequestMismatchedToItsEvent(t *testing.T) {
 		detail string
 	}{
 		{name: "a pull request event naming no pull request", event: wsm.WorkspaceEventPullRequest},
-		{name: "another event naming a pull request", event: wsm.WorkspaceEventLanded, pr: pr},
-		{name: "an event that carries no detail told with one", event: wsm.WorkspaceEventLanded, detail: "surprise"},
+		{name: "another event naming a pull request", event: wsm.WorkspaceEventTurnEnded, pr: pr},
+		{name: "an event that carries no detail told with one", event: wsm.WorkspaceEventTurnEnded, detail: "surprise"},
 		{name: "a cold gate told with a detail", event: wsm.WorkspaceEventColdGated, detail: "surprise"},
 		{name: "a close told with no how", event: wsm.WorkspaceEventClosed},
 		{name: "a close told with a how no close has", event: wsm.WorkspaceEventClosed, detail: "vanished"},
@@ -546,7 +563,6 @@ func TestEveryDeclaredWorkspaceNoticeEventHasItsStoreEvent(t *testing.T) {
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_STARTED: wsm.WorkspaceEventTurnStarted,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED:   wsm.WorkspaceEventTurnEnded,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT:  wsm.WorkspaceEventNeedsInput,
-		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED:       wsm.WorkspaceEventLanded,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED:       wsm.WorkspaceEventClosed,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_PULL_REQUEST: wsm.WorkspaceEventPullRequest,
 		agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED:     wsm.WorkspaceEventDeployed,
@@ -583,7 +599,7 @@ func TestTheLifecycleBundleIsWhatASubscriptionNamingNoEventsHolds(t *testing.T) 
 		bundle = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LIFECYCLE
 		turn   = agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
 	)
-	lifecycle := wsm.NewWorkspaceEvents(wsm.WorkspaceEventLanded, wsm.WorkspaceEventClosed, wsm.WorkspaceEventDeployed, wsm.WorkspaceEventEvicted, wsm.WorkspaceEventColdGated)
+	lifecycle := wsm.NewWorkspaceEvents(wsm.WorkspaceEventClosed, wsm.WorkspaceEventDeployed, wsm.WorkspaceEventEvicted, wsm.WorkspaceEventColdGated)
 	tests := []struct {
 		name   string
 		events []agentreplv1.WorkspaceNoticeEvent
@@ -592,7 +608,7 @@ func TestTheLifecycleBundleIsWhatASubscriptionNamingNoEventsHolds(t *testing.T) 
 		{name: "no events", want: lifecycle},
 		{name: "the bundle named", events: []agentreplv1.WorkspaceNoticeEvent{bundle}, want: lifecycle},
 		{name: "the bundle named twice", events: []agentreplv1.WorkspaceNoticeEvent{bundle, bundle}, want: lifecycle},
-		{name: "the bundle and an event it holds", events: []agentreplv1.WorkspaceNoticeEvent{bundle, agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED}, want: lifecycle},
+		{name: "the bundle and an event it holds", events: []agentreplv1.WorkspaceNoticeEvent{bundle, agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_DEPLOYED}, want: lifecycle},
 		{name: "the bundle and a turn event asked for by name", events: []agentreplv1.WorkspaceNoticeEvent{bundle, turn}, want: lifecycle | wsm.NewWorkspaceEvents(wsm.WorkspaceEventTurnEnded)},
 		{name: "a turn event alone holds no lifecycle event", events: []agentreplv1.WorkspaceNoticeEvent{turn}, want: wsm.NewWorkspaceEvents(wsm.WorkspaceEventTurnEnded)},
 	}
@@ -735,14 +751,14 @@ func TestAOneShotChildsLandingIsToldItsParentInOneLine(t *testing.T) {
 		parentFollows bool
 		want          string
 	}{
-		{name: "a parent following its child", parentFollows: true, want: "child-landed|followed"},
-		{name: "a subscriber", want: briefText + "workspace `followed`: landed|"},
+		{name: "a parent following its child", parentFollows: true, want: "child-deployed|followed"},
+		{name: "a subscriber", want: briefText + "workspace `followed`: deployed|"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture()
-			sub := subscribed(watcherA, wsm.WorkspaceEventLanded)
+			sub := subscribed(watcherA, wsm.WorkspaceEventDeployed)
 			sub.ParentFollows = tt.parentFollows
 			f.subs.subs = []wsm.WorkspaceSubscription{sub}
 
@@ -782,7 +798,7 @@ func TestALandingCompactsTheRequesterOnlyWhenItsCreatorAsked(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: the requester is the parent, told the landing first.
 			f := newFixture()
-			sub := subscribed(watcherA, wsm.WorkspaceEventLanded)
+			sub := subscribed(watcherA, wsm.WorkspaceEventDeployed)
 			sub.ParentFollows = true
 			f.subs.subs = []wsm.WorkspaceSubscription{sub}
 			f.requested(tt.effects)
@@ -883,4 +899,151 @@ func TestALandedOneShotAskingToCompactNoRequesterPanics(t *testing.T) {
 
 	// Act
 	f.s.compactRequester(context.Background(), f.prompts, followed)
+}
+
+func TestAParentsLandingUpdateWaitsForTheDeployMediatorsVerdictOnlyForAJudgedLanding(t *testing.T) {
+	tests := []struct {
+		name       string
+		awaits     bool
+		judgeErr   error
+		wantAtLand int
+		wantSpent  bool
+		wantError  bool
+	}{
+		{name: "a landing in a repository whose deploys are checked sends nothing", awaits: true},
+		{name: "a landing in any other repository is told at the landing", wantAtLand: 1, wantSpent: true},
+		{name: "a landing whose verdict wait cannot be read sends nothing and is recorded", judgeErr: errors.New("registry down"), wantError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.judging.awaits, f.judging.err = tt.awaits, tt.judgeErr
+			sub := subscribed(watcherA, wsm.WorkspaceEventDeployed)
+			sub.ParentFollows = true
+			f.subs.subs = []wsm.WorkspaceSubscription{sub}
+
+			// Act
+			f.s.Landed(followed)
+			f.deliverAll()
+
+			// Assert
+			if len(f.prompts.got) != tt.wantAtLand {
+				t.Fatalf("submitted = %+v, want %d at the landing", f.prompts.got, tt.wantAtLand)
+			}
+			if spent := len(f.subs.updated) == 1; spent != tt.wantSpent {
+				t.Fatalf("spent = %v, want %v", spent, tt.wantSpent)
+			}
+			_, logged := dlog.FindRecord(f.logs.Records(), dlog.RecordQuery{Level: "error", Operation: op,
+				Message: "could not read whether the landing awaits its deploy's verdict; nobody is told its change deployed at the landing, and the verdict tells them if one comes"})
+			if logged != tt.wantError {
+				t.Fatalf("error recorded = %v, want %v (records %+v)", logged, tt.wantError, f.logs.Records())
+			}
+		})
+	}
+}
+
+func TestAnExplicitSubscriberToDeployedHearsAJudgedLandingOnlyAtTheVerdict(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.judging.awaits = true
+	f.subs.subs = []wsm.WorkspaceSubscription{subscribed(watcherB, wsm.WorkspaceEventDeployed)}
+
+	// Act
+	f.s.Landed(followed)
+	f.deliverAll()
+
+	// Assert
+	if len(f.prompts.got) != 0 {
+		t.Fatalf("submitted = %+v at a judged landing, want nothing until the verdict", f.prompts.got)
+	}
+}
+
+func TestTheVerdictOnAJudgedLandingIsToldToWhoeverFollowsItsDeployedChange(t *testing.T) {
+	tests := []struct {
+		name      string
+		approved  bool
+		outcome   string
+		parent    bool
+		events    wsm.WorkspaceEvents
+		want      string
+		wantSpent bool
+	}{
+		{name: "an approval is told as the one-line landing notice", approved: true, outcome: "approved", parent: true,
+			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed), want: "child-deployed|followed", wantSpent: true},
+		{name: "a rejection is told as a failed deploy", outcome: "escalated", parent: true,
+			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed), want: briefText + "workspace `followed`: deploy failed|", wantSpent: true},
+		{name: "a parent whose update is spent is told nothing", approved: true, outcome: "approved", parent: true},
+		{name: "an explicit subscriber to deployed is told at the verdict", approved: true, outcome: "approved",
+			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventDeployed), want: briefText + "workspace `followed`: deployed|"},
+		{name: "an explicit subscriber to something else is told nothing", approved: true, outcome: "approved",
+			events: wsm.NewWorkspaceEvents(wsm.WorkspaceEventClosed)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			sub := wsm.WorkspaceSubscription{Subscriber: watcherA, Followed: followed, Events: tt.events, ParentFollows: tt.parent}
+			f.subs.subs = []wsm.WorkspaceSubscription{sub}
+
+			// Act
+			f.s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Approved: tt.approved, Outcome: tt.outcome})
+			f.deliverAll()
+
+			// Assert
+			told := len(f.prompts.got) == 1
+			if told != (tt.want != "") {
+				t.Fatalf("submitted = %+v, want a notice %v", f.prompts.got, tt.want != "")
+			}
+			if told && !strings.HasPrefix(f.prompts.got[0].text, tt.want) {
+				t.Fatalf("notice = %q, want it to start %q", f.prompts.got[0].text, tt.want)
+			}
+			if told && !tt.approved && !strings.Contains(f.prompts.got[0].text, "never approved it") {
+				t.Fatalf("notice = %q, want it to say the mediator never approved it", f.prompts.got[0].text)
+			}
+			if spent := len(f.subs.updated) == 1; spent != tt.wantSpent {
+				t.Fatalf("spent = %v, want %v", spent, tt.wantSpent)
+			}
+		})
+	}
+}
+
+func TestALandingsRequesterIsCompactedBehindTheParentsNoticeWhicheverEdgeToldIt(t *testing.T) {
+	tests := []struct {
+		name     string
+		awaits   bool
+		report   func(f *fixture)
+		wantNote string
+	}{
+		{name: "an unjudged landing compacts at the landing", report: func(f *fixture) { f.s.Landed(followed) }, wantNote: "child-deployed|followed"},
+		{name: "a judged landing is told and compacts once, at its approval", awaits: true, report: func(f *fixture) {
+			f.s.Landed(followed)
+			f.s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Approved: true, Outcome: "approved"})
+		}, wantNote: "child-deployed|followed"},
+		{name: "a judged landing is told and compacts once, at its rejection", awaits: true, report: func(f *fixture) {
+			f.s.Landed(followed)
+			f.s.DeployJudged(merge.DeployJudgment{Repo: "repo", Landed: []ids.WorkspaceID{followed}, Outcome: "escalated"})
+		}, wantNote: briefText + "workspace `followed`: deploy failed|"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.judging.awaits = tt.awaits
+			f.requested(&wsm.LandingEffects{CompactRequester: true})
+			sub := subscribed(watcherA, wsm.WorkspaceEventDeployed)
+			sub.ParentFollows = true
+			f.subs.subs = []wsm.WorkspaceSubscription{sub}
+
+			// Act
+			tt.report(f)
+			f.deliverAll()
+
+			// Assert
+			if len(f.prompts.got) != 2 || !strings.HasPrefix(f.prompts.got[0].text, tt.wantNote) ||
+				f.prompts.got[1].text != prompthandler.CompactionText("") {
+				t.Fatalf("submitted = %+v, want the notice %q then one deferred /compact", f.prompts.got, tt.wantNote)
+			}
+		})
+	}
 }

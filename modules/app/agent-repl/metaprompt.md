@@ -446,7 +446,7 @@
 
 - When I tell a workspace to do something after another workspace merges, deploys, closes, ends a turn or asks, or after anything else the daemon's workspace subscription can notify about, the workspace subscribes and acts when notified.
   - It never polls, sleeps, or only says it will wait.
-  - Example: told to rebase and queue after workspace X merges, it runs `agent-repld workspace subscribe X -events landed,closed` and acts on the notice.
+  - Example: told to rebase and queue after workspace X merges, it runs `agent-repld workspace subscribe X -events deployed,closed` and acts on the notice.
   - The verb's events are `/agent-repl-workspaces`'.
 
 ## Child cold gates

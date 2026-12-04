@@ -58,10 +58,11 @@ const op = "daemon.workspacesubs"
 // notice's headline.
 const BriefNotice = "workspace-notice"
 
-// BriefChildLanded is the brief a one-shot child's landing is told its parent
-// by: ONE LINE (owner ruling, 2026-11-26: landing reports are brief), as the
-// child's own feed and its bubble in the parent's feed say the rest.
-const BriefChildLanded = "workspace-child-landed"
+// BriefChildDeployed is the brief a one-shot child's deployed change is told
+// its parent by: ONE LINE (owner ruling, 2026-11-26: landing reports are
+// brief), as the child's own feed and its bubble in the parent's feed say the
+// rest.
+const BriefChildDeployed = "workspace-child-deployed"
 
 // Origin is every notice's prompt origin.
 const Origin = conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_NOTICE
@@ -87,6 +88,12 @@ type Records interface {
 	Workspace(ctx context.Context, id wsm.WorkspaceID) (wsm.Workspace, error)
 }
 
+// Judging answers whether a workspace's landing waits for its deploy's
+// verdict (merge.Orchestrator.LandingAwaitsJudgment).
+type Judging interface {
+	LandingAwaitsJudgment(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+}
+
 // Deps are the service's collaborators: everything but the prompt handler,
 // which is handed to Run.
 type Deps struct {
@@ -101,6 +108,9 @@ type Deps struct {
 	// Status answers a workspace's status as an agent reads it
 	// (workspace.Verbs.Status).
 	Status func(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error)
+	// Judging says which landings a parent's one update waits on the deploy
+	// mediator's verdict for.
+	Judging Judging
 	// Briefs loads and splices a brief at use time.
 	Briefs merge.BriefLoader
 	// Notices measures every notice this service submits
@@ -124,6 +134,11 @@ type edge struct {
 	// (closed, killed or nuked), why a merge was evicted, why a deploy failed
 	// (empty for a build that is running). Empty for every other event.
 	detail string
+	// landing marks the edge of a merge leaving the deploy queue (Landed): it
+	// is told as the change deployed unless the deploy mediator still has the
+	// landing's deploy to judge, whose verdict edge (DeployJudged) tells it
+	// then.
+	landing bool
 }
 
 // Service is the notifier. It implements wsedges.Observer.
@@ -160,19 +175,28 @@ func (s *Service) NeedsInput(ws ids.WorkspaceID) {
 	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventNeedsInput})
 }
 
-// Landed implements wsedges.Observer.
+// Landed implements wsedges.Observer: a merge left the deploy queue, which is
+// the change deployed unless the deploy mediator still has its deploy to judge.
 func (s *Service) Landed(ws ids.WorkspaceID) {
-	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventLanded})
+	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventDeployed, landing: true})
+}
+
+// DeployJudged implements merge.DeployJudgments: the deploy mediator's verdict
+// on each landing the released check covers is the change deployed, or, for a
+// check released as escalated, its deploy failed.
+func (s *Service) DeployJudged(j merge.DeployJudgment) {
+	for _, ws := range j.Landed {
+		e := edge{ws: ws, event: wsm.WorkspaceEventDeployed}
+		if !j.Approved {
+			e.detail = "the deploy mediator never approved it, ending its check as " + strings.ReplaceAll(j.Outcome, "_", " ")
+		}
+		s.loop.Report(e)
+	}
 }
 
 // Closed implements wsedges.Observer.
 func (s *Service) Closed(before wsm.Workspace, how wsm.CloseHow) {
 	s.loop.Report(edge{ws: before.ID, event: wsm.WorkspaceEventClosed, detail: how.String()})
-}
-
-// Deployed implements wsedges.Observer.
-func (s *Service) Deployed(ws ids.WorkspaceID, failure string) {
-	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventDeployed, detail: failure})
 }
 
 // Evicted implements wsedges.Observer.
@@ -200,13 +224,39 @@ func (s *Service) Run(ctx context.Context, prompts prompthandler.Submitter) {
 }
 
 // deliver tells E to every subscriber of its workspace that asked for it, and
-// then, for a landing, compacts the requester that asked for it
-// (compactRequester): behind any notice the landing gave it.
+// then, for a deployed change, compacts the requester that asked for it
+// (compactRequester): behind any notice the change gave it.
+//
+// A LANDING THE DEPLOY MEDIATOR JUDGES TELLS NOTHING AT THE LANDING
+// (awaitsVerdict): the deploy may be held and remediated, so its change is not
+// deployed yet (2026-12-01: a parent was told its child landed while the
+// mediator was still remediating that deploy). The verdict's own edge
+// (DeployJudged) tells it then.
 func (s *Service) deliver(ctx context.Context, prompts prompthandler.Submitter, e edge) {
+	if e.landing && s.awaitsVerdict(ctx, e) {
+		return
+	}
 	s.tell(ctx, prompts, e)
-	if e.event == wsm.WorkspaceEventLanded {
+	if e.event == wsm.WorkspaceEventDeployed {
 		s.compactRequester(ctx, prompts, e.ws)
 	}
+}
+
+// awaitsVerdict reports whether landing edge E waits for its deploy's verdict.
+// A landing whose wait cannot be read waits too, recorded at ERROR: the
+// verdict tells it if one comes.
+func (s *Service) awaitsVerdict(ctx context.Context, e edge) bool {
+	log := s.deps.Log.Global()
+	fields := edgeFields(e)
+	awaits, err := s.deps.Judging.LandingAwaitsJudgment(ctx, e.ws)
+	switch {
+	case err != nil:
+		log.Error(op, "could not read whether the landing awaits its deploy's verdict; nobody is told its change deployed at the landing, and the verdict tells them if one comes", dlog.WithCause(fields, err))
+		return true
+	case awaits:
+		log.Info(op, "the landing's deployed notice waits for the deploy mediator's verdict on its deploy", fields)
+	}
+	return awaits
 }
 
 // tell tells E to every subscriber of its workspace that asked for it.
@@ -271,8 +321,8 @@ func (s *Service) notify(ctx context.Context, prompts prompthandler.Submitter, s
 // it was submitted as, or the record a failure is written with and why.
 func (s *Service) submit(ctx context.Context, prompts prompthandler.Submitter, sub wsm.WorkspaceSubscription, e edge, sentences []string, status *agentreplv1.WorkspaceStatus) (ids.TurnID, logsite.Message, error) {
 	brief, values := BriefNotice, NoticeValues(e.event, e.detail, sentences, status, sub.ParentFollows)
-	if sub.ParentFollows && e.event == wsm.WorkspaceEventLanded {
-		brief, values = BriefChildLanded, map[string]string{"child": status.GetName()}
+	if sub.ParentFollows && e.event == wsm.WorkspaceEventDeployed && e.detail == "" {
+		brief, values = BriefChildDeployed, map[string]string{"child": status.GetName()}
 	}
 	turn, err := briefprompt.Composer{Briefs: s.deps.Briefs, MintKey: s.deps.MintKey, Meter: s.deps.Notices}.
 		Submit(ctx, prompts, sub.Subscriber, brief, values, "workspace-notice", Origin)
@@ -366,8 +416,6 @@ func EventSentence(name string, event wsm.WorkspaceEvent, pr wsm.PullRequestKey,
 		return subject + "ended a turn."
 	case wsm.WorkspaceEventNeedsInput:
 		return subject + "is waiting on the user: a question or a permission is open."
-	case wsm.WorkspaceEventLanded:
-		return subject + "landed its branch."
 	case wsm.WorkspaceEventClosed:
 		switch detail {
 		case wsm.HowClosed.String():
@@ -380,9 +428,9 @@ func EventSentence(name string, event wsm.WorkspaceEvent, pr wsm.PullRequestKey,
 		panic(fmt.Sprintf("workspacesubs: a close told with how %q", detail))
 	case wsm.WorkspaceEventDeployed:
 		if detail != "" {
-			return subject + "landed, but its deploy failed (" + detail + "): master holds the change and the running build does not carry it."
+			return subject + "landed, but its deploy failed (" + detail + "): its change is not known to be running."
 		}
-		return subject + "deployed: the running build carries its landing."
+		return subject + "deployed: its change is merged and, where its repository's deploy is checked, the check approved it."
 	case wsm.WorkspaceEventEvicted:
 		return subject + "had its merge leave the queue without landing (" + detail + ")."
 	case wsm.WorkspaceEventColdGated:
@@ -462,8 +510,6 @@ func EventProto(e wsm.WorkspaceEvent) agentreplv1.WorkspaceNoticeEvent {
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_TURN_ENDED
 	case wsm.WorkspaceEventNeedsInput:
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_NEEDS_INPUT
-	case wsm.WorkspaceEventLanded:
-		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_LANDED
 	case wsm.WorkspaceEventClosed:
 		return agentreplv1.WorkspaceNoticeEvent_WORKSPACE_NOTICE_EVENT_CLOSED
 	case wsm.WorkspaceEventPullRequest:

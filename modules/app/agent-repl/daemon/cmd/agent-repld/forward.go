@@ -905,6 +905,23 @@ func (f *holdsForwarder) Supersede(ctx context.Context, ws ids.WorkspaceID, turn
 	return target.Supersede(ctx, ws, turn)
 }
 
+// judgingForwarder is the merge orchestrator's LandingAwaitsJudgment for a
+// notifier built before the orchestrator (workspacesubs): bound once the
+// orchestrator exists, and refusing, loudly, a question that arrives before it.
+type judgingForwarder struct {
+	lateBound[merge.Orchestrator]
+}
+
+// LandingAwaitsJudgment implements workspacesubs.Judging through the bound
+// orchestrator.
+func (f *judgingForwarder) LandingAwaitsJudgment(ctx context.Context, ws ids.WorkspaceID) (bool, error) {
+	target, ok := f.load()
+	if !ok {
+		return false, fmt.Errorf("agent-repld: a landing's verdict was asked about before the merge orchestrator existed")
+	}
+	return target.LandingAwaitsJudgment(ctx, ws)
+}
+
 // createProgressForwarder answers a create op's reporter from the server,
 // which is built after the workspace verbs that ask for one. A held create is
 // taken up only once the server is bound (Prime, the takeover), so a reporter

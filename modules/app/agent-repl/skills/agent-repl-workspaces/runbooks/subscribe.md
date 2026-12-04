@@ -13,7 +13,7 @@
   how: closed, killed or nuked) or it takes a GitHub pull request as its own
   (`pull_request`: it stores an owned link to one it did not own before; the
   notice names the pull request). Omit `-events`, or name `lifecycle`, to hold
-  the lifecycle bundle: landed, closed (with how), deployed, evicted and
+  the lifecycle bundle: closed (with how), deployed, evicted and
   cold_gated. Turn events (`turn_started`, `turn_ended`), `needs_input` and
   `pull_request` are not in the bundle; ask for them by name. WS may be in
   any repository. Subscribe instead of polling, to
@@ -50,5 +50,5 @@
   landing or close is all this workspace waits for: those are told their
   landing, close and questions already (a child) or by subscribing to
   the default lifecycle subscription (`workspace subscribe WS`, optionally
-  narrowed to `-events landed,closed`) (anything else). Unsubscribe once the tight coordination
+  narrowed to `-events deployed,closed`) (anything else). Unsubscribe once the tight coordination
   ends.

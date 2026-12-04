@@ -36,12 +36,6 @@ const BriefHandback = "merge-handback"
 // Prompts submits a handback to the workspace's session.
 type Prompts = prompthandler.Submitter
 
-// DeployReporter tells the workspaces whose landing a deploy carries that it
-// ended.
-type DeployReporter interface {
-	DeployEnded(end merge.DeployEnd)
-}
-
 // Deps are the service's collaborators.
 type Deps struct {
 	DB      wsm.DB
@@ -52,10 +46,6 @@ type Deps struct {
 	// (prompthandler.MintKey): every handback is its own submission.
 	MintKey func(prefix string) (string, error)
 	Log     dlog.Surfaces
-	// Deploys tells each deploy's end to the workspaces whose landing it
-	// carries (wsedges.Hub.DeployEnded). Every deploy ends in DeployEnded,
-	// so this is the one place a deploy's end is told.
-	Deploys DeployReporter
 }
 
 // Service is the landing reports. It implements merge.HandBacks.
@@ -152,27 +142,21 @@ func (s *Service) CoverLandings(ctx context.Context) error {
 	return nil
 }
 
-// DeployEnded tells every workspace whose landing a deploy carries that the
-// deploy has ended: only the covered landings when coveredOnly (a deploy's
-// own end), else every one (a fresh boot, whose build carries everything that
-// landed before it). DEPLOYERR is how that deploy ended.
+// DeployEnded settles the landings a deploy carries: only the covered landings
+// when coveredOnly (a deploy's own end), else every one (a fresh boot, whose
+// build carries everything that landed before it). Nobody is told here: a
+// change is deployed where its merge leaves the deploy queue, or where the
+// deploy mediator judges its deploy (workspacesubs.Service). DEPLOYERR is how
+// that deploy ended.
 func (s *Service) DeployEnded(ctx context.Context, coveredOnly bool, deployErr error) {
 	log := s.deps.Log.Global()
-	end := merge.DeployEnd{Boot: !coveredOnly}
-	if deployErr != nil {
-		end.Failure = deployErr.Error()
-	}
-	// THE DEPLOY HAS ENDED, whatever became of the read: the workspaces whose
-	// landings it carries are told.
-	defer func() { s.deps.Deploys.DeployEnded(end) }()
+	fields := dlog.Context{"covered_only": coveredOnly, "deploy_failed": deployErr != nil}
 	landings, err := s.deps.DB.TakeDeployedLandings(ctx, coveredOnly)
 	if err != nil {
-		failedUnlessStoodDown(ctx, log, "deploy end", logsite.Msg("could not take the landings the deploy carries; its notice names none of them"), dlog.Context{"covered_only": coveredOnly}, err)
+		failedUnlessStoodDown(ctx, log, "deploy end", logsite.Msg("could not take the landings the deploy carries; they stay waiting for the next deploy"), fields, err)
 		return
 	}
-	for _, landing := range landings {
-		end.Landed = append(end.Landed, landing.MergeWorkspace)
-	}
+	log.Info(op, "the deploy's end settled the landings it carries", dlog.Merge(fields, dlog.Context{"landings": len(landings)}))
 }
 
 // failedUnlessStoodDown records a step of DURING that failed with err at
