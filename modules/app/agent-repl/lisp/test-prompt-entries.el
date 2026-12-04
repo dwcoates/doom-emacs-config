@@ -1159,6 +1159,44 @@ is recorded on `flashed'."
       (should-error (agent-repl-prompt-entries-advance-or-open-sibling) :type 'user-error))
     (should (null asked))))
 
+;;;; ---- C-SPC with no entries ----
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-with-no-entries-starts-1-at-the-bottom ()
+  "An empty buffer gets `1 - ' with point after it, asking the daemon nothing."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2")
+    ;; Arrange
+    (erase-buffer)
+    ;; Act
+    (cl-letf (((symbol-function 'agent-repl-prompt-entries--entries) #'ignore))
+      (agent-repl-prompt-entries-advance-or-open-sibling))
+    ;; Assert
+    (should (equal (list (buffer-string) (point) asked) (list "1 - " 5 nil)))
+    (should (cl-some (lambda (m) (string-match-p "open-first ws=ws-1" m)) logs))))
+
+(ert-deftest agent-repl-test-prompt-entries-C-SPC-with-no-entries-opens-below-existing-prose ()
+  "Prose at the bottom keeps its line and `1 - ' opens on a new line below it."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2")
+    ;; Arrange
+    (erase-buffer)
+    (insert "hello")
+    (goto-char (point-min))
+    ;; Act
+    (cl-letf (((symbol-function 'agent-repl-prompt-entries--entries) #'ignore))
+      (agent-repl-prompt-entries-advance-or-open-sibling))
+    ;; Assert
+    (should (equal (list (buffer-string) (point)) (list "hello\n1 - " 12)))))
+
+(ert-deftest agent-repl-test-prompt-entries-the-on-entry-or-blank-filter-yields-the-command-with-no-entries ()
+  "With no entry in the buffer the C-SPC filter yields its command."
+  (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "2")
+    ;; Arrange
+    (erase-buffer)
+    (insert "hello")
+    ;; Act / Assert
+    (cl-letf (((symbol-function 'agent-repl-prompt-entries--entries) #'ignore))
+      (should (eq (agent-repl-prompt-entries--on-entry-or-blank-filter 'agent-repl-test-prompt-entries--cmd)
+                  'agent-repl-test-prompt-entries--cmd)))))
+
 (ert-deftest agent-repl-test-prompt-entries-the-on-entry-or-blank-filter-names-the-command-on-an-entry-or-a-blank-line-below-one ()
   "The C-SPC filter yields its command on an entry line and a blank line below one, else nil."
   (agent-repl-test-prompt-entries--stepping (agent-repl-test-prompt-entries--found "1.1.1")
