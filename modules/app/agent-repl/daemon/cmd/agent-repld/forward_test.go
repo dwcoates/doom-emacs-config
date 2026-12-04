@@ -851,7 +851,7 @@ func TestReportsForwarderEndsADeployThroughTheBoundService(t *testing.T) {
 
 	// Assert
 	if !slices.ContainsFunc(logs.Records(), func(r dlog.Record) bool {
-		return r.Level == "error" && r.Message == "could not take the landings the deploy carries; its notice names none of them"
+		return r.Level == "error" && r.Message == "could not take the landings the deploy carries; they stay waiting for the next deploy"
 	}) {
 		t.Fatalf("records = %+v, want the service's own record of the deploy's end", logs.Records())
 	}
