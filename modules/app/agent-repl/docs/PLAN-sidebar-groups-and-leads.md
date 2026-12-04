@@ -175,7 +175,47 @@ that belongs to a group.
   `docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the branch
   `merge-queue-row-mocks`, awaiting the owner's pick.
 
-## 5. Open questions
+## 5. How far each abstraction is one model today
+
+Read from the code on 2026-12-04, layer by layer.
+
+### 5.1 The workspace: one model nearly everywhere
+
+| layer | today |
+|---|---|
+| storage | one type, `wsm.Workspace` |
+| daemon's roster | one function builds every row (`daemon/internal/resolve/sidebar/rows.go`, `row`) |
+| wire | one `frontend.v1.RosterRow`, wrapped per list |
+| webapp | one drawer, `drawRosterRow` (`webapp/src/sidebar/row.ts`), told which list it draws for (`RowPlace`: `grouping`, `merged`, `backlog`) and branching on it about a dozen times |
+| the merge queue | outside all of it: its own messages and its own drawer |
+
+So the work is to remove the drawer's per-list branches and to bring the
+queue's lines onto the row.
+
+### 5.2 The group: one rule in the middle, split at both ends
+
+| layer | today |
+|---|---|
+| storage of membership | three columns: a workspace's `repo_id`, `subsection_id` and `parent_id` |
+| storage of the fold | three places: `repositories.folded`, `subsections.folded`, `workspaces.children_folded` |
+| daemon's fold rule | one, for tabs and visibility (`daemon/internal/resolve/sidebar/taborder.go`) |
+| wire, daemon to webapp | three messages: `frontend.v1.RosterRepoSection`, `frontend.v1.RosterSubsection`, `frontend.v1.RosterOpenRow.children_fold` |
+| wire, fold request | one message naming its target, `agentrepl.v1.SidebarViewFoldSection`, beside a second repository-only endpoint, `agentrepl.v1.FoldRepositoryRequest` |
+| webapp | repository and subsection share `webapp/src/sidebar/section-fold.ts`; a parent's children have their own `webapp/src/sidebar/children-fold.ts` |
+| agent API | separate verbs per kind: `workspace subsections` and `place`, parent through `create` and `adopt`, `repository register` |
+| selection | none at any layer |
+
+### 5.3 The lead: two mechanisms, unrelated
+
+| layer | main workspace | mediators |
+|---|---|---|
+| how the daemon knows it | it sits on the repository's main checkout | `wsm.Workspace.Mediator`, and one table per role |
+| who makes it | the repository's registration | the daemon, when a check is first owed |
+| its prescription | a notice ending its system prompt | intake briefs per occasion (`prompts/deploy-intake.md`, `prompts/production-intake.md`) |
+| what runs it | the user's prompts | one engine for both roles (`daemon/internal/merge/standingchecks.go`) |
+| in the sidebar | an ordinary row | ordinary rows, always shown |
+
+## 6. Open questions
 
 1. Whether "group" and "lead" replace "container" and "main workspace".
 2. While a workspace merges, whether its row moves into the queue (leaving
