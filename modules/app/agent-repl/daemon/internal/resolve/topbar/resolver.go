@@ -51,8 +51,8 @@ type resolver struct {
 	signInSeq      uint64
 	// contextFill is the sink BindContextFill installed, nil before it.
 	contextFill ContextFillSink
-	// sessionFigures is the sink BindSessionFigures installed, nil before it.
-	sessionFigures SessionFiguresSink
+	// sharedColumns is the sink BindSharedColumns installed, nil before it.
+	sharedColumns SharedColumnsSink
 }
 
 // newResolver builds the resolver with the injectable knobs resolved.
@@ -282,18 +282,21 @@ func (r *resolver) render(ws ids.WorkspaceID, s *wsState) (*frontendv1.TopbarVie
 	if !s.ready() {
 		return nil, nil
 	}
+	// THE SHARED COLUMNS are drawn from the one output the footer's child
+	// rows are told (columns.go), never computed a second time here.
+	columns := sharedColumns(s)
 	modelSelector, err := r.modelSelector(s)
 	if err != nil {
 		return nil, err
 	}
 	return &frontendv1.TopbarView{
-		Title:                title(s),
+		Title:                title(s, columns),
 		WorkspaceName:        &frontendv1.TopbarWorkspaceName{Text: s.naming.Name, Prefix: s.naming.NamePrefix, Links: nameLinks(s.links)},
 		SessionLine:          &frontendv1.TopbarSessionLine{Text: r.sessionLine(s)},
 		ModelSelector:        modelSelector,
 		EffortSelector:       effortSelector(s),
 		Connectivity:         connectivity,
-		Context:              r.contextChip(s),
+		Context:              r.contextChip(s, columns),
 		Account:              r.account(s),
 		PermissionModePicker: r.permissionModePicker(s),
 		PersistentWifi:       persistentWifiChip(r.persistentWifi),
@@ -318,21 +321,27 @@ func (r *resolver) render(ws ids.WorkspaceID, s *wsState) (*frontendv1.TopbarVie
 // rides only the agent's own short summary: the vendor's ai-title has none.
 // ITS TEXT IS MARKDOWN: each of the agent's plain sentences is one bullet
 // (textline.Bullets), so the agent never writes markdown.
-func title(s *wsState) *frontendv1.TopbarTitle {
-	var out *frontendv1.TopbarTitle
-	switch {
-	case s.summary.Short != "":
-		out = &frontendv1.TopbarTitle{Text: s.summary.Short}
-		if s.summary.Long != "" {
-			out.Description = &frontendv1.TopbarTitleDescription{Text: textline.Bullets(s.summary.Long)}
-		}
-	case s.sessionTitle != "":
-		out = &frontendv1.TopbarTitle{Text: s.sessionTitle}
-	default:
+//
+// ITS TEXT IS COLUMNS.TITLE (titleText), the text a footer child row repeats.
+func title(s *wsState, columns SharedColumns) *frontendv1.TopbarTitle {
+	if columns.Title == "" {
 		return nil
+	}
+	out := &frontendv1.TopbarTitle{Text: columns.Title}
+	if s.summary.Short != "" && s.summary.Long != "" {
+		out.Description = &frontendv1.TopbarTitleDescription{Text: textline.Bullets(s.summary.Long)}
 	}
 	out.ChildMenu = childMenu(s.closedChildren)
 	return out
+}
+
+// titleText is the title line's text: the agent's short summary, else the
+// vendor's ai-title, else empty, which draws no title line.
+func titleText(s *wsState) string {
+	if s.summary.Short != "" {
+		return s.summary.Short
+	}
+	return s.sessionTitle
 }
 
 // childMenu is the summary's click menu of CHILDREN, the workspace's children
@@ -418,6 +427,9 @@ func (r *resolver) sessionLine(s *wsState) string {
 // THE LOGIN'S DEFAULT RIDES THE SELECTOR, and an account installed without one
 // is a daemon defect refused here rather than served as a selector with no
 // default row: every login has a default (the reader's, else the built-in).
+//
+// THE SELECTION IS selectedModel, the one function sharedColumns reads the
+// model text a footer child row repeats from.
 func (r *resolver) modelSelector(s *wsState) (*frontendv1.TopbarModelSelector, error) {
 	// ABSENT only while nothing is known: a workspace with no shim, a cold
 	// gate included, draws the model it last ran and the catalog its login
@@ -432,19 +444,7 @@ func (r *resolver) modelSelector(s *wsState) (*frontendv1.TopbarModelSelector, e
 	out := &frontendv1.TopbarModelSelector{
 		Options:      s.catalog,
 		DefaultModel: &conversationv1.AgentModel{Name: s.defaultModel},
-	}
-	if s.model == "" {
-		return out, nil
-	}
-	for _, option := range s.catalog {
-		if option.GetModel().GetName() == s.model {
-			out.Selected = option
-			return out, nil
-		}
-	}
-	out.Selected = &conversationv1.ModelOption{
-		Model:       &conversationv1.AgentModel{Name: s.model},
-		DisplayName: s.model,
+		Selected:     selectedModel(s),
 	}
 	return out, nil
 }
@@ -529,9 +529,12 @@ func displayMode(mode string) string {
 // one thing a reader wants from the chip in either state — what a revival
 // would carry, and what a cold read would re-read at full price. The reason
 // the figure is not live rides the hover, where it costs the strip no width.
-func (r *resolver) contextChip(s *wsState) *frontendv1.TopbarContextChip {
+//
+// ITS TEXT IS COLUMNS.TOKENS (contextChipText), the text a footer child row
+// repeats.
+func (r *resolver) contextChip(s *wsState, columns SharedColumns) *frontendv1.TopbarContextChip {
 	return &frontendv1.TopbarContextChip{
-		Text:       contextChipText(s),
+		Text:       columns.Tokens,
 		Breakdown:  r.tokenBreakdown(s),
 		WindowFill: windowFill(s),
 		// TOTAL SESSION CONTEXT: what every cut banked plus the live context.

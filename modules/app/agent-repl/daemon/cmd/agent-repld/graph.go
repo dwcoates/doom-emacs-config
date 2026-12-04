@@ -996,14 +996,14 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: read the stored workspace subscriptions: %w", err)
 	}
 	childrenRef.tracker().SetFollowings(storedSubscriptions)
-	// A CHILD'S SESSION FIGURES reach its parent's footer row OFF THE
+	// A CHILD'S SHARED COLUMNS reach its parent's footer row OFF THE
 	// TOPBAR'S LOCK: the topbar tells its sinks under that lock, and the
 	// tracker calls back into the topbar (SetClosedChildren), so the sink
-	// only submits and the tracker takes each workspace's latest figures on
+	// only submits and the tracker takes each workspace's latest columns on
 	// the writer's own goroutine. The lock order cannot invert.
-	childFigures := latestwrite.New(childrenRef.SetSessionFigures,
-		func(_, next topbar.SessionFigures) topbar.SessionFigures { return next })
-	topbarResolver.BindSessionFigures(childFigures.Submit)
+	childColumns := latestwrite.New(childrenRef.SetSharedColumns,
+		func(_, next topbar.SharedColumns) topbar.SharedColumns { return next })
+	topbarResolver.BindSharedColumns(childColumns.Submit)
 
 	// ---- the forwarders, and the fleet they let exist first ----
 

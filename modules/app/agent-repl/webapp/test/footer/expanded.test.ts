@@ -1422,7 +1422,7 @@ describe("the children panel's columns", () => {
     [...el.children].map((c) => c.getAttribute("data-column") ?? c.classList[0] ?? "");
 
   /** A drawn children panel, its header and its first row. */
-  function drawn(rows: Array<Omit<typeof CHILD_ROW, "tokens" | "model"> & { tokens?: { text: string }; model?: { name: string } }> = [CHILD_ROW]) {
+  function drawn(rows: Array<Omit<typeof CHILD_ROW, "tokens" | "model"> & { tokens?: { text: string }; model?: { text: string } }> = [CHILD_ROW]) {
     const { panel } = drawPanel("children", { children: rows });
     const header = panel.querySelector<HTMLElement>(".footer-panel-header");
     const row = panel.querySelector<HTMLElement>(".footer-child-row");
@@ -1561,11 +1561,18 @@ describe("the children panel's columns", () => {
     expect(row.querySelector(".footer-row-clock")?.textContent).toBe("2m 5s");
   });
 
-  it("draws the child's model verbatim", () => {
+  it("draws the child's model text verbatim", () => {
     // Arrange / Act
     const { row } = drawn();
     // Assert
-    expect(row.querySelector(".footer-row-model")?.textContent).toBe("claude-opus-5");
+    expect(row.querySelector(".footer-row-model")?.textContent).toBe("Opus 5");
+  });
+
+  it("draws the child's unknown token dash verbatim", () => {
+    // Arrange / Act
+    const { row } = drawn([{ ...CHILD_ROW, tokens: { text: "—" } }]);
+    // Assert
+    expect(row.querySelector(".footer-row-tokens")?.textContent).toBe("—");
   });
 
   it("keeps a modelless child at six cells, its model cell empty", () => {

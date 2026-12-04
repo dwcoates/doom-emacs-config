@@ -10,8 +10,9 @@
 //   - its bubble in its parent's root feed (frontend.v1.FeedChild), one row
 //     per child, re-published whole whenever anything it draws changes;
 //   - the parent's footer ⇄ chip and panel while it is OPEN
-//     (footer.SetOpenChildren), with the session figures its own topbar
-//     states (topbar.SessionFigures) and how long it has been open;
+//     (footer.SetOpenChildren), with the very text its own topbar draws
+//     in the cells the row repeats (topbar.SharedColumns) and how long it
+//     has been open;
 //   - the parent's summary menu once it is NOT open
 //     (topbar.SetClosedChildren), the one that stopped being open most
 //     recently first.
@@ -111,9 +112,9 @@ type Tracker struct {
 	summaries map[ids.WorkspaceID]wsm.WorkspaceSummary
 	// marks are each workspace's published status mark.
 	marks map[ids.WorkspaceID]sidebar.Mark
-	// figures are each workspace's session figures, as its topbar states
+	// columns are each workspace's shared columns, as its topbar draws
 	// them.
-	figures map[ids.WorkspaceID]topbar.SessionFigures
+	columns map[ids.WorkspaceID]topbar.SharedColumns
 	// withheld are the open children kept off their parent's footer until
 	// the sidebar decides their arm, so the withhold is recorded once.
 	withheld map[ids.WorkspaceID]bool
@@ -139,7 +140,7 @@ func New(deps Deps) *Tracker {
 	return &Tracker{deps: deps,
 		records: map[ids.WorkspaceID]wsm.Workspace{}, repos: map[wsm.RepoID]wsm.Repository{},
 		removed: map[ids.WorkspaceID]time.Time{}, summaries: map[ids.WorkspaceID]wsm.WorkspaceSummary{},
-		marks: map[ids.WorkspaceID]sidebar.Mark{}, figures: map[ids.WorkspaceID]topbar.SessionFigures{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
+		marks: map[ids.WorkspaceID]sidebar.Mark{}, columns: map[ids.WorkspaceID]topbar.SharedColumns{}, withheld: map[ids.WorkspaceID]bool{}, drawn: map[ids.WorkspaceID]*frontendv1.FeedChild{},
 		open: map[ids.WorkspaceID][]footer.OpenChild{}, closed: map[ids.WorkspaceID][]topbar.ClosedChild{},
 		followings: map[ids.WorkspaceID]map[ids.WorkspaceID]time.Time{}, subscribed: map[ids.WorkspaceID][]footer.OpenChild{}}
 }
@@ -205,10 +206,7 @@ func (t *Tracker) redrawSubscriptionsLocked(subscriber ids.WorkspaceID) {
 		if _, gone := t.removed[followed]; !ok || gone {
 			continue
 		}
-		figures := t.figures[followed]
-		open := footer.OpenChild{Ref: record.Ref(), Name: record.Name, ShortSummary: t.summaries[followed].Short,
-			SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown,
-			Model: figures.Model, OpenedAt: since}
+		open := footer.OpenChild{Ref: record.Ref(), Name: record.Name, Columns: t.columns[followed], OpenedAt: since}
 		switch m, marked := t.marks[followed]; {
 		case record.MergeSettled(), record.Closed:
 			open.Settled = true
@@ -324,16 +322,16 @@ func (t *Tracker) SetSummary(ws ids.WorkspaceID, summary wsm.WorkspaceSummary) {
 	t.redrawParentLocked(ws)
 }
 
-// SetSessionFigures takes WS's session figures (topbar.SessionFiguresSink).
-// The topbar states them after every fact it takes, so figures unchanged
+// SetSharedColumns takes WS's shared columns (topbar.SharedColumnsSink).
+// The topbar states them after every fact it takes, so columns unchanged
 // since the last are taken without a redraw.
-func (t *Tracker) SetSessionFigures(ws ids.WorkspaceID, figures topbar.SessionFigures) {
+func (t *Tracker) SetSharedColumns(ws ids.WorkspaceID, columns topbar.SharedColumns) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if held, ok := t.figures[ws]; ok && held == figures {
+	if held, ok := t.columns[ws]; ok && held == columns {
 		return
 	}
-	t.figures[ws] = figures
+	t.columns[ws] = columns
 	t.redrawParentLocked(ws)
 }
 
@@ -443,9 +441,7 @@ func (t *Tracker) redrawLocked(parent ids.WorkspaceID) {
 
 func sameOpen(a, b footer.OpenChild) bool {
 	return a.Ref.GetId() == b.Ref.GetId() && a.Name == b.Name && proto.Equal(a.Mark, b.Mark) && a.Settled == b.Settled &&
-		a.ShortSummary == b.ShortSummary && a.WaitingOnUser == b.WaitingOnUser &&
-		a.SessionTokens == b.SessionTokens && a.SessionTokensKnown == b.SessionTokensKnown &&
-		a.Model == b.Model && a.OpenedAt.Equal(b.OpenedAt)
+		a.WaitingOnUser == b.WaitingOnUser && a.Columns == b.Columns && a.OpenedAt.Equal(b.OpenedAt)
 }
 
 func sameClosed(a, b topbar.ClosedChild) bool {
@@ -472,11 +468,9 @@ func (t *Tracker) openChildLocked(child wsm.Workspace) (footer.OpenChild, bool) 
 	if !ok {
 		return footer.OpenChild{}, false
 	}
-	figures := t.figures[child.ID]
 	return footer.OpenChild{Ref: child.Ref(), Name: child.Name, Mark: markOf(m),
-		ShortSummary: t.summaries[child.ID].Short, WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
-		SessionTokens: figures.Tokens, SessionTokensKnown: figures.TokensKnown, Model: figures.Model,
-		OpenedAt: child.CreatedAt}, true
+		WaitingOnUser: m.Arm == "permission" || m.Arm == "question",
+		Columns:       t.columns[child.ID], OpenedAt: child.CreatedAt}, true
 }
 
 // bubbleLocked is CHILD's bubble as it stands.

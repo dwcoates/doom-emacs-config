@@ -7,6 +7,7 @@ import (
 
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/sidebar"
+	"agent-repld/internal/resolve/topbar"
 	"agent-repld/internal/wsm"
 )
 
@@ -124,4 +125,22 @@ func TestAFollowedWorkspacesMarkRedrawsItsSubscribers(t *testing.T) {
 
 	// Assert
 	wantNames(t, f, []string{"followed"})
+}
+
+func TestAFollowedWorkspacesSharedColumnsReachItsSubscriptionRow(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.t.SetRegistry(registry(followed(nil)))
+	f.t.SetMark(followedWS, sidebar.Mark{Arm: "working", Tone: "red"})
+	columns := topbar.SharedColumns{Title: "Fix the followed.", Tokens: "—", Model: "Opus 5"}
+	f.t.SetSharedColumns(followedWS, columns)
+
+	// Act
+	f.t.Follow(parent, followedWS, epoch)
+
+	// Assert
+	got := f.footer.lastSubs()
+	if len(got) != 1 || got[0].Columns != columns {
+		t.Fatalf("subscription rows = %+v, want one carrying %+v", got, columns)
+	}
 }
