@@ -517,32 +517,61 @@ is not faulted."
   (and (agent-repl--ws-known-p ws)
        (eq (agent-repl--ws-render-status ws) :network-fault)))
 
-(defun agent-repl--prompt-summary-log-rejected (ws ok output current-raw)
+(defun agent-repl--prompt-summary-log-rejected (ws ok output stream current-raw)
   "Record the summary run for WS that was rejected, at the level it earns.
-OK and OUTPUT are the run's; CURRENT-RAW is the prompt it summarized.
+OK and OUTPUT are the run's, STREAM what `--prompt-summary-read-stream'
+read of it; CURRENT-RAW is the prompt it summarized.
+The record names why: the failure the vendor reported, a stream that
+carried no answer, or the plain text a run that is no stream printed.
+A stream run's OUTPUT is never the record: it is the whole event stream,
+kilobytes of hook and init events around the one line that matters
+\(2026-12-03: a 13KB dump for an api_error).
 A RUN THE NETWORK FAILED, while WS stands in its network fault, is the
 expected consequence of an outage this machine is in (2026-11-08: the
 run answered the API's ENOTFOUND text during a DNS outage), so it is
 logged with the network fault as its cause rather than warned; any other
 rejection is a defect and warns."
-  (if (agent-repl--prompt-summary-network-faulted-p ws)
+  (let ((faulted (agent-repl--prompt-summary-network-faulted-p ws))
+        (failure (plist-get stream :failure))
+        (raw-len (length current-raw)))
+    (cond
+     ((and failure faulted)
+      (agent-repl--log ws "prompt-summary: run rejected the vendor's failure while the network fault stands; clearing pending cause=network-fault ok={ok} terminal-reason={terminal_reason} subtype={subtype} status={status} error={error} message={message} current-raw-len={current_raw_len}"
+                       :ok ok :terminal_reason (plist-get failure :terminal-reason) :subtype (plist-get failure :subtype)
+                       :status (plist-get failure :status) :error (plist-get failure :error)
+                       :message (prin1-to-string (plist-get failure :message)) :current_raw_len raw-len))
+     (failure
+      (agent-repl--warn ws "prompt-summary: run rejected the vendor's failure; clearing pending ok={ok} terminal-reason={terminal_reason} subtype={subtype} status={status} error={error} message={message} current-raw-len={current_raw_len}"
+                        :ok ok :terminal_reason (plist-get failure :terminal-reason) :subtype (plist-get failure :subtype)
+                        :status (plist-get failure :status) :error (plist-get failure :error)
+                        :message (prin1-to-string (plist-get failure :message)) :current_raw_len raw-len))
+     ((and (> (plist-get stream :lines) 0) faulted)
+      (agent-repl--log ws "prompt-summary: run rejected a stream with no answer while the network fault stands; clearing pending cause=network-fault ok={ok} stream-lines={stream_lines} stdout-len={stdout_len} current-raw-len={current_raw_len}"
+                       :ok ok :stream_lines (plist-get stream :lines) :stdout_len (length output) :current_raw_len raw-len))
+     ((> (plist-get stream :lines) 0)
+      (agent-repl--warn ws "prompt-summary: run rejected a stream with no answer; clearing pending ok={ok} stream-lines={stream_lines} stdout-len={stdout_len} current-raw-len={current_raw_len}"
+                        :ok ok :stream_lines (plist-get stream :lines) :stdout_len (length output) :current_raw_len raw-len))
+     (faulted
       (agent-repl--log ws "prompt-summary: run rejected result while the network fault stands; clearing pending cause=network-fault ok={ok} output={output} current-raw-len={current_raw_len}"
-                       :ok ok :output (prin1-to-string (string-trim output)) :current_raw_len (length current-raw))
-    (agent-repl--warn ws "prompt-summary: run rejected result; clearing pending ok={ok} output={output} current-raw-len={current_raw_len}"
-                      :ok ok :output (prin1-to-string (string-trim output)) :current_raw_len (length current-raw))))
+                       :ok ok :output (prin1-to-string (string-trim output)) :current_raw_len raw-len))
+     (t
+      (agent-repl--warn ws "prompt-summary: run rejected result; clearing pending ok={ok} output={output} current-raw-len={current_raw_len}"
+                        :ok ok :output (prin1-to-string (string-trim output)) :current_raw_len raw-len)))))
 
 (defun agent-repl--prompt-summary-make-callback (ws raw)
   "Build the completion callback that writes the summary for WS/RAW.
 Called as `agent-repl--async-command' calls it, with OK and the run's
-OUTPUT; the runner owns the process and its buffer."
+OUTPUT; the runner owns the process and its buffer.  A run the vendor
+failed is rejected even when it exited cleanly with text: the result
+text of a failed run is the vendor's error, never a summary."
   (lambda (ok output)
     (let* ((stream (agent-repl--prompt-summary-read-stream output))
-           (cleaned (agent-repl--prompt-summary-clean (or (car stream) ""))))
+           (cleaned (agent-repl--prompt-summary-clean (or (plist-get stream :result) ""))))
       ;; EVERY CALL THE RUN MADE IS REPORTED, whether or not it answered.
-      (agent-repl--prompt-summary-report-spend ws (cdr stream))
+      (agent-repl--prompt-summary-report-spend ws (plist-get stream :calls))
       (agent-repl--log ws "prompt-summary: run complete ok={ok} stdout-len={stdout_len} summary-len={summary_len}"
                         :ok ok :stdout_len (length output) :summary_len (length cleaned))
-      (if (and ok (not (string-empty-p cleaned)))
+      (if (and ok (not (plist-get stream :failure)) (not (string-empty-p cleaned)))
           (progn
             (agent-repl--log ws "prompt-summary: run accepted result summary-len={summary_len}" :summary_len (length cleaned))
             (agent-repl--prompt-summary-apply ws raw cleaned))
@@ -551,7 +580,7 @@ OUTPUT; the runner owns the process and its buffer."
         (let ((current-raw (agent-repl--ws-get ws :last-prompt-text)))
           (if (equal current-raw raw)
               (progn
-                (agent-repl--prompt-summary-log-rejected ws ok output current-raw)
+                (agent-repl--prompt-summary-log-rejected ws ok output stream current-raw)
                 (agent-repl--ws-put ws :last-prompt-summary-pending nil)
                 (agent-repl--prompt-summary-redisplay ws)
                 (agent-repl--log ws "prompt-summary: persist rejected result begin")
@@ -608,38 +637,88 @@ call's usage, which is reported to the daemon's spend metrics
         "--output-format" "stream-json" "--verbose"
         "--model" agent-repl-prompt-summary-model))
 
+(defconst agent-repl--prompt-summary-failure-message-cap 400
+  "Characters of a vendor failure's message a log record keeps.
+The CLI's API error text is one line of the vendor's error body, well
+under this; the cap only keeps an unexpectedly long body from becoming
+the record.")
+
+(defun agent-repl--prompt-summary-message-text (message)
+  "The text blocks of the stream MESSAGE plist, joined, or nil."
+  (let ((texts (delq nil (mapcar (lambda (block)
+                                   (and (equal (plist-get block :type) "text")
+                                        (plist-get block :text)))
+                                 (append (plist-get message :content) nil)))))
+    (and texts (mapconcat #'identity texts "\n"))))
+
 (defun agent-repl--prompt-summary-read-stream (output)
   "Read the summary run's OUTPUT as the CLI's event stream.
-Return (RESULT . CALLS): RESULT the result envelope's text, nil when the
-stream carried none (a run that failed before it, or output that is no
-stream at all); CALLS every vendor call the stream states, in order, each
-once (one per message id, its last restatement), as plists for
-`agent-repl-wire-encode-reported-vendor-call'.  A line that is no JSON
-object is no stream line and is skipped: a failed run prints its
-complaint in plain text."
-  (let ((result nil) (calls nil) (ids nil))
+Return a plist:
+  :result   the result envelope's text, nil when the stream carried none
+            (a run that failed before it, or output that is no stream);
+  :calls    every vendor call the stream states, in order, each once (one
+            per message id, its last restatement), as plists for
+            `agent-repl-wire-encode-reported-vendor-call';
+  :lines    how many lines were stream lines;
+  :failure  nil, or the failure the vendor reported, as a plist of
+            :terminal-reason, :subtype, :status, :error and :message.
+A run fails when its result envelope says `is_error' or ends on any
+`terminal_reason' but \"completed\", or when it ends with no envelope
+after the CLI's own <synthetic> message: the CLI states an API error as
+that message (its text the vendor's, its `error' the error class), then
+an error envelope (2026-12-03: `terminal_reason' \"api_error\").
+A line that is no JSON object is no stream line and is skipped: a failed
+run prints its complaint in plain text."
+  (let ((result nil) (envelope nil) (synthetic nil) (lines 0) (calls nil) (ids nil))
     (dolist (line (split-string (or output "") "\n" t "[ \t\r]+"))
       (let ((json (condition-case nil
                       (json-parse-string line :object-type 'plist :null-object nil :false-object nil)
                     (error nil))))
         (when (and json (listp json))
+          (setq lines (1+ lines))
           (pcase (plist-get json :type)
-            ("result" (setq result (plist-get json :result)))
+            ("result"
+             (setq envelope json)
+             (setq result (plist-get json :result)))
             ("assistant"
              (let* ((message (plist-get json :message))
                     (id (plist-get message :id))
                     (model (plist-get message :model))
                     (usage (plist-get message :usage)))
-               (when (and (stringp id) (stringp model) usage
-                          (not (equal model "<synthetic>")))
-                 (let ((call (list :model model
-                                   :tokens (agent-repl--prompt-summary-tokens usage))))
-                   (if (assoc id ids)
-                       (setcdr (assoc id ids) call)
-                     (push (cons id call) ids)
-                     (push id calls))))))))))
-    (cons result
-          (mapcar (lambda (id) (cdr (assoc id ids))) (nreverse calls)))))
+               (if (equal model "<synthetic>")
+                   (setq synthetic (list :error (plist-get json :error)
+                                         :message (agent-repl--prompt-summary-message-text message)))
+                 (when (and (stringp id) (stringp model) usage)
+                   (let ((call (list :model model
+                                     :tokens (agent-repl--prompt-summary-tokens usage))))
+                     (if (assoc id ids)
+                         (setcdr (assoc id ids) call)
+                       (push (cons id call) ids)
+                       (push id calls)))))))))))
+    (list :result result
+          :calls (mapcar (lambda (id) (cdr (assoc id ids))) (nreverse calls))
+          :lines lines
+          :failure (agent-repl--prompt-summary-stream-failure envelope synthetic))))
+
+(defun agent-repl--prompt-summary-stream-failure (envelope synthetic)
+  "The failure the stream's result ENVELOPE and SYNTHETIC message report.
+Nil when the run did not fail (see `agent-repl--prompt-summary-read-stream')."
+  (let ((reason (plist-get envelope :terminal_reason)))
+    (when (if envelope
+              (or (plist-get envelope :is_error)
+                  (and reason (not (equal reason "completed"))))
+            synthetic)
+      (let ((message (or (plist-get synthetic :message)
+                         (let ((text (plist-get envelope :result)))
+                           (and (stringp text) (not (string-empty-p text)) text)))))
+        (list :terminal-reason reason
+              :subtype (plist-get envelope :subtype)
+              :status (plist-get envelope :api_error_status)
+              :error (plist-get synthetic :error)
+              :message (and message
+                            (truncate-string-to-width
+                             (string-trim message)
+                             agent-repl--prompt-summary-failure-message-cap nil nil "…")))))))
 
 (defun agent-repl--prompt-summary-tokens (usage)
   "The VendorTokens plist of one stream message's USAGE plist.
