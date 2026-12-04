@@ -255,6 +255,11 @@ type watcher struct {
 	// last stated it (a rotation, a re-announced start), not yet handed to the
 	// lifecycle sink, which records it as what a later resume names.
 	pendingVendorSessionID string
+	// pendingFreshVendorSessionID is the vendor session id a rotation announced
+	// as a fresh, empty conversation, not yet handed to the lifecycle sink. A
+	// re-announced start never sets it: it does not say whether the id in
+	// force has written a transcript.
+	pendingFreshVendorSessionID string
 	// pendingAdoptions are the adopted turns this watcher stood in flight and
 	// has not yet handed to the lifecycle sink; flushTurnEnds hands them over
 	// ahead of the turn ends.
@@ -2660,6 +2665,8 @@ func (w *watcher) flushTurnEnds() {
 	w.pendingSkillsChanged = nil
 	vendorSessionID := w.pendingVendorSessionID
 	w.pendingVendorSessionID = ""
+	freshVendorSessionID := w.pendingFreshVendorSessionID
+	w.pendingFreshVendorSessionID = ""
 	if len(adopted) > 0 || len(pending) > 0 || len(unobserved) > 0 || died || skills != nil || vendorSessionID != "" {
 		// THE DISPATCH IS JOINABLE. It is the one sink call this watcher makes
 		// off its own mutex, and the sinks it drives read the state client --
@@ -2672,6 +2679,11 @@ func (w *watcher) flushTurnEnds() {
 	w.mu.Unlock()
 	if vendorSessionID != "" {
 		w.sinks.Lifecycle.OnVendorSessionID(w.ws, vendorSessionID)
+		// Only the id still in force is announced: a re-announced start that
+		// named another id after the rotation superseded it.
+		if freshVendorSessionID == vendorSessionID {
+			w.sinks.Lifecycle.OnConversationAnnouncedFresh(w.ws, vendorSessionID)
+		}
 	}
 	if len(unobserved) > 0 {
 		w.sinks.Lifecycle.OnTurnsEndedUnobserved(w.ws, unobserved)

@@ -1100,6 +1100,20 @@ func (f *Fleet) classifySource(ctx context.Context, log dlog.Logger, ws ids.Work
 			})
 			return source{Fresh: true}, nil
 		}
+		// A CONVERSATION THE SHIM ANNOUNCED FRESH AND EMPTY WROTE NO TRANSCRIPT
+		// YET, so none missing is no loss. A rotation (a typed /clear, the cold
+		// gate's clear) records the id it minted as the resume handle before
+		// any prompt writes it; a shim replaced in between comes up here, and
+		// the directory's newest transcript is the conversation the rotation
+		// LEFT, so restoring it below would undo the clear. The shim's own
+		// statement is what makes this decidable: no turn proof can, since
+		// turns are keyed by workspace.
+		if f.freshAnnounced(ctx, log, ws, session.VendorSessionID) {
+			log.Info(opBringUp, "the recorded conversation was announced fresh and wrote no transcript yet; the session comes up FRESH without restoring the directory's newest transcript", dlog.Context{
+				"vendor_session_id": session.VendorSessionID, "cause": err.Error(),
+			})
+			return source{Fresh: true}, nil
+		}
 		// THE DIRECTORY'S LAST SESSION IS RESTORED. The recorded id can name
 		// a conversation whose transcript is gone while the conversation the
 		// workspace really ran sits in its own directory (2026-09-30: a stale
@@ -1307,6 +1321,22 @@ func (f *Fleet) neverEngaged(ctx context.Context, log dlog.Logger, ws ids.Worksp
 		return false
 	}
 	return !engaged
+}
+
+// freshAnnounced is whether the shim announced VENDORSESSIONID as a fresh,
+// empty conversation that no turn has since been recorded on. It answers true
+// only on that proof: a read that failed answers false, at ERROR, so the
+// caller keeps the loud path (restore or abandon) rather than silently
+// treating an unknown as nothing lost.
+func (f *Fleet) freshAnnounced(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, vendorSessionID string) bool {
+	announced, err := f.deps.DB.FreshConversationAnnounced(ctx, ws, vendorSessionID)
+	if err != nil {
+		log.Error(opBringUp, "could not tell whether the recorded conversation was announced fresh; the missing transcript stays loud", dlog.Context{
+			"vendor_session_id": vendorSessionID, "cause": err.Error(),
+		})
+		return false
+	}
+	return announced
 }
 
 // noteConversationAbandoned records the abandoned conversation ONCE, keyed on

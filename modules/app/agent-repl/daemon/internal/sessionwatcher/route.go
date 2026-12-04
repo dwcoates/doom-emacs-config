@@ -128,6 +128,10 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		// let go.
 		if rotated := update.GetIdentityRotated(); rotated != nil {
 			w.pendingVendorSessionID = rotated.GetVendorSessionId()
+			// A ROTATION MINTS A CONVERSATION THAT HAS WRITTEN NOTHING YET, and
+			// the lifecycle sink records that, so a shim replaced before the
+			// next prompt does not read the missing transcript as a loss.
+			w.pendingFreshVendorSessionID = rotated.GetVendorSessionId()
 		}
 		// THE VENDOR'S ai-title RIDES HERE. It was previously unrouted and fell
 		// to the default WARN, so the topbar never drew the vendor's own

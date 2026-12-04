@@ -50,6 +50,7 @@ func (nop) OnTurnsEndedUnobserved(ids.WorkspaceID, []ids.TurnID)                
 func (nop) OnQueryDied(ids.WorkspaceID)                                                         {}
 func (nop) OnSkillsChanged(ids.WorkspaceID, []string)                                           {}
 func (nop) OnVendorSessionID(ids.WorkspaceID, string)                                           {}
+func (nop) OnConversationAnnouncedFresh(ids.WorkspaceID, string)                                {}
 func (nop) OnFree(ids.WorkspaceID, bool)                                                        {}
 func (nop) OnNotification(ids.WorkspaceID, sessionwatcher.HostNotification)                     {}
 func (nop) OnAsksSettled(ids.WorkspaceID)                                                       {}

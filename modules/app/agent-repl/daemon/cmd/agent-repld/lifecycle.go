@@ -130,6 +130,9 @@ func (s *lifecycleSink) retryWithheld(ws ids.WorkspaceID, edge string) {
 // resume handle through.
 type vendorSessionRecorder interface {
 	SetVendorSessionID(ctx context.Context, id wsm.WorkspaceID, vendorSessionID string) (string, error)
+	// AnnounceFreshConversation records that the id was announced as a fresh,
+	// empty conversation (wsm.DB.AnnounceFreshConversation).
+	AnnounceFreshConversation(ctx context.Context, id wsm.WorkspaceID, vendorSessionID string) error
 }
 
 // SessionUp tells the prompt queue a session came up on the workspace, so the
@@ -407,6 +410,21 @@ func (s *lifecycleSink) OnVendorSessionID(ws ids.WorkspaceID, vendorSessionID st
 	}
 	fields["previous_vendor_session_id"] = previous
 	s.log.Info("daemon.cmd.lifecycle", "recorded the vendor session id in force as the session's resume handle", fields)
+}
+
+// OnConversationAnnouncedFresh records that the vendor session id a rotation
+// stated is a fresh, empty conversation, so a bring-up after a shim replaced
+// before the next prompt comes up fresh on it instead of restoring the
+// directory's newest transcript, the conversation the rotation left
+// (workspace.Fleet.classifySource).
+func (s *lifecycleSink) OnConversationAnnouncedFresh(ws ids.WorkspaceID, vendorSessionID string) {
+	fields := dlog.Context{"workspace": string(ws), "vendor_session_id": vendorSessionID}
+	if err := s.sessions.AnnounceFreshConversation(context.Background(), wsm.WorkspaceID(ws), vendorSessionID); err != nil {
+		fields["cause"] = err.Error()
+		s.log.Error("daemon.cmd.lifecycle", "could not record that the rotated conversation is fresh and empty; a replaced shim may restore the conversation the rotation left", fields)
+		return
+	}
+	s.log.Debug("daemon.cmd.lifecycle", "recorded that the rotated conversation is fresh and empty", fields)
 }
 
 // OnQueryDied restarts a session whose vendor query died. Nothing in the shim

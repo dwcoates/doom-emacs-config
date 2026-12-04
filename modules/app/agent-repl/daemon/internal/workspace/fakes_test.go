@@ -423,6 +423,11 @@ type fakeDB struct {
 	setTerminalErr error
 	// setVendorErr fails the resume-handle write, which the map cannot.
 	setVendorErr error
+	// freshAnnounced is the conversation each workspace's shim announced fresh
+	// and empty; freshAnnounceErr and freshReadErr fail its write and read.
+	freshAnnounced   map[ids.WorkspaceID]string
+	freshAnnounceErr error
+	freshReadErr     error
 	// newConversationBound records each BindNewConversation write, in order;
 	// bindNewErr fails it.
 	newConversationBound []boundConversation
@@ -5121,6 +5126,28 @@ func (d *fakeDB) SetVendorSessionID(_ context.Context, id ids.WorkspaceID, vendo
 	session.Workspace, session.VendorSessionID = id, vendorSessionID
 	d.sessions[id] = session
 	return replaced, nil
+}
+
+// AnnounceFreshConversation records the announcement; freshAnnounceErr fails it.
+func (d *fakeDB) AnnounceFreshConversation(_ context.Context, id ids.WorkspaceID, vendorSessionID string) error {
+	if d.freshAnnounceErr != nil {
+		return d.freshAnnounceErr
+	}
+	if d.freshAnnounced == nil {
+		d.freshAnnounced = map[ids.WorkspaceID]string{}
+	}
+	d.freshAnnounced[id] = vendorSessionID
+	return nil
+}
+
+// FreshConversationAnnounced answers off the announcement the fake took, as
+// the store does: only the announced id matches. freshReadErr fails it.
+func (d *fakeDB) FreshConversationAnnounced(_ context.Context, id ids.WorkspaceID, vendorSessionID string) (bool, error) {
+	if d.freshReadErr != nil {
+		return false, d.freshReadErr
+	}
+	announced, ok := d.freshAnnounced[id]
+	return ok && announced == vendorSessionID, nil
 }
 
 // boundConversation is one BindNewConversation write the fake took.

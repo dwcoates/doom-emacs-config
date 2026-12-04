@@ -165,6 +165,12 @@ func (s *store) PutTurn(ctx context.Context, t Turn) error {
 		if !touched {
 			return fmt.Errorf("wsm: turn %s belongs to another workspace than %s: %w", t.ID, t.Workspace, ErrTurnOfAnotherWorkspace)
 		}
+		// A RECORDED TURN ENDS THE FRESH ANNOUNCEMENT: the conversation now
+		// writes its transcript, so one missing after this is a loss
+		// (freshconversations.go).
+		if _, err := tx.ExecContext(ctx, `DELETE FROM fresh_conversations WHERE workspace_id = ?`, t.Workspace); err != nil {
+			return err
+		}
 		// A recorded turn IS activity: stamp the workspace's last-activity edge
 		// in the same transaction so it advances with the turn, never at
 		// compose or select time.

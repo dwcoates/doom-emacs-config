@@ -462,6 +462,8 @@ var migrations = []migration{
 	{To: 235, Name: "configuration_notices", Kind: MigrationAdditive, DDL: configurationNoticesDDL},
 	// IT IS ADDITIVE: two nullable columns the previous build never names.
 	{To: 236, Name: "fork_transcript", Kind: MigrationAdditive, DDL: forkTranscriptDDL},
+	// IT IS ADDITIVE: one new table the previous build never names.
+	{To: 237, Name: "fresh_conversations", Kind: MigrationAdditive, DDL: freshConversationsDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
