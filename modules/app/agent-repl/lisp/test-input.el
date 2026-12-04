@@ -3653,6 +3653,9 @@ The second escape is treated as a FIRST again -- it warns, never clears."
 (defvar agent-repl-test-input--warned nil
   "Messages the stubbed `agent-repl--warn' received, newest first.")
 
+(defvar agent-repl-test-input--infoed nil
+  "Messages the stubbed `agent-repl--info' received, newest first.")
+
 (defmacro agent-repl-test-input--with-rollback (plan confirm roll-back &rest body)
   "Run BODY in a composer whose PlanRollback answers PLAN.
 CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
@@ -3663,6 +3666,7 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
            (agent-repl-test-input--rollback-calls nil)
            (agent-repl-test-input--asked nil)
            (agent-repl-test-input--warned nil)
+           (agent-repl-test-input--infoed nil)
            (confirm ,confirm))
        (cl-letf (((symbol-function 'agent-repl-rpc-plan-rollback-sync)
                   (lambda (_conn request &optional _timeout)
@@ -3689,7 +3693,9 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
                  ((symbol-function 'y-or-n-p)
                   (lambda (prompt) (setq agent-repl-test-input--asked prompt) confirm))
                  ((symbol-function 'agent-repl--emit-warn)
-                  (agent-repl-test--record-into agent-repl-test-input--warned)))
+                  (agent-repl-test--record-into agent-repl-test-input--warned))
+                 ((symbol-function 'agent-repl--emit-info)
+                  (agent-repl-test--record-into agent-repl-test-input--infoed)))
          ,@body))))
 
 (defun agent-repl-test-input--plan (&rest overrides)
@@ -3899,7 +3905,7 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
       (should (equal (agent-repl-test-input--notice) (nth 2 case))))))
 
 (ert-deftest agent-repl-test-input-rollback-roll-back-refusal-is-logged ()
-  "A RollBack refusal is logged at WARN with its cause."
+  "A RollBack refusal that answers with the conversation's state is logged at INFO."
   (agent-repl-test-input--with-rollback
       (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
       (agent-repl-test-input--refusal :plan-stale)
@@ -3907,7 +3913,61 @@ CONFIRM is what the y/n question answers; ROLL-BACK is RollBack's answer."
     (agent-repl-rollback-keep-files)
     ;; Assert
     (should (cl-some (lambda (m) (string-match-p "rollback-refused.*verb=roll-back.*plan-stale" m))
-                     agent-repl-test-input--warned))))
+                     agent-repl-test-input--infoed))
+    (should-not agent-repl-test-input--warned)))
+
+(ert-deftest agent-repl-test-input-rollback-first-prompt-refusal-is-ordinary ()
+  "Rolling the first prompt back is refused as an ordinary answer: INFO, never WARN.
+The reader asked for it and the flash tells them why it cannot be."
+  (agent-repl-test-input--with-rollback
+      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
+      (agent-repl-test-input--refusal :first-prompt)
+    ;; Arrange
+    (agent-repl-test-input--type "new words")
+    ;; Act
+    (agent-repl--input-rollback "ws-one" :keep-files nil (agent-repl-test-input--resend-of "new words"))
+    ;; Assert
+    (should (cl-some (lambda (m) (string-match-p "rollback-refused.*verb=roll-back.*first-prompt" m))
+                     agent-repl-test-input--infoed))
+    (should-not agent-repl-test-input--warned)
+    (should (equal (agent-repl-test-input--notice)
+                   "rollback: the first prompt can't be rolled back; /clear starts over"))))
+
+(ert-deftest agent-repl-test-input-rollback-disagreement-refusal-is-a-warning ()
+  "A RollBack refusal saying the daemon does not know the workspace is logged at WARN."
+  (agent-repl-test-input--with-rollback
+      (agent-repl-test-input--plan-answer (agent-repl-test-input--plan)) t
+      (agent-repl-test-input--refusal :unknown-workspace)
+    ;; Act
+    (agent-repl-rollback-keep-files)
+    ;; Assert
+    (should (cl-some (lambda (m) (string-match-p "rollback-refused.*verb=roll-back.*unknown-workspace" m))
+                     agent-repl-test-input--warned))
+    (should-not (cl-some (lambda (m) (string-match-p "rollback-refused" m))
+                         agent-repl-test-input--infoed))))
+
+(defconst agent-repl-test-input--rollback-refusal-levels
+  '((:unknown-workspace warn)
+    (:workspace-ref-mismatch warn)
+    (:transferring-away info)
+    (:not-yet-adopted info)
+    (:plan-stale info)
+    (:no-session info)
+    (:prompt-not-reachable info)
+    (:prompt-not-recorded warn)
+    (:first-prompt info)
+    (:unseen-prompt info)
+    (:files-not-restorable info)
+    (:an-arm-nobody-knows warn))
+  "Each rollback refusal arm and the level its record must be written at.")
+
+(ert-deftest agent-repl-test-input-rollback-refusal-level-of-each-arm ()
+  "Each refusal arm is recorded at its level; an arm the table lacks is a WARN."
+  (dolist (case agent-repl-test-input--rollback-refusal-levels)
+    ;; Act + Assert
+    (should (equal (list (nth 0 case)
+                         (agent-repl--input-rollback-refusal-level (list :arm (nth 0 case) :value nil)))
+                   case))))
 
 (ert-deftest agent-repl-test-input-rollback-refused-leaves-the-composer ()
   "A refused rollback leaves the composer as it was."
