@@ -12,8 +12,8 @@ describe("pressurePercentColor", () => {
     ["yellow at 30 (300k of 1M)", 30, 60],
     ["halfway between yellow and orange at 40", 40, 45],
     ["orange at 50 (500k of 1M)", 50, 30],
-    ["halfway between orange and red at 62.5", 62.5, 15],
-    ["red at 75 (750k of 1M)", 75, 0],
+    ["halfway between orange and red at 75", 75, 15],
+    ["not yet red at 90", 90, 6],
     ["red at 100", 100, 0],
   ])("is %s", (_name, percent, hue) => {
     expect(hueOf(pressurePercentColor(percent))).toBe(hue);
@@ -30,9 +30,9 @@ describe("coldGatePercentColor", () => {
     ["yellow at 35", 35, 60],
     ["blended between yellow and orange at 40", 40, 50],
     ["orange at 50", 50, 30],
-    ["blended between orange and red at 60", 60, 15],
-    ["red at 70", 70, 0],
-    ["red past 70", 95, 0],
+    ["blended between orange and red at 60", 60, 24],
+    ["red at 100", 100, 0],
+    ["nearly red at 95", 95, 3],
   ])("is %s", (_name, percent, hue) => {
     // Act / Assert
     expect(hueOf(coldGatePercentColor(percent))).toBe(hue);

@@ -46,7 +46,8 @@ describe("drawTopbarContextChip", () => {
   it.each([
     ["green well inside the window", 0.1, 10],
     ["between yellow and orange at 40%", 0.4, 40],
-    ["red at 75% and above", 0.78, 78],
+    ["not yet red at 78%", 0.78, 78],
+    ["red only at 100%", 1, 100],
   ])("paints the figure %s, by the footer's own rule", (_name, fill, percent) => {
     // ARRANGE
     const { tc } = topbarContext();
