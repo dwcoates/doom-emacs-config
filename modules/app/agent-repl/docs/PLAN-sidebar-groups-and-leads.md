@@ -309,10 +309,10 @@ queue's lines onto the row.
    model and its storage. To be audited next, per abstraction: where one model
    already holds, and where it splits today.
 
-## 7. Approximate sequencing
+## 7. Sequencing (deferred)
 
-Ordered by what each step needs to exist first. Steps on one line of a stage
-do not depend on each other.
+The owner's ruling: nothing is sequenced until every open question (section
+6) is answered. The stages below are a first draft only, to be redone then.
 
 ### Stage 0: decisions and designs
 
