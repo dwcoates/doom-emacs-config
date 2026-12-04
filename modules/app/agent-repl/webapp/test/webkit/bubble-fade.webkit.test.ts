@@ -101,7 +101,7 @@ describe("the collapsed bubble's fade in WebKit", () => {
     shownLast = await paint(page, "");
     // A footer after the box, as an errored response draws its cut-short
     // marker (unstyled here, so its own red cannot pass for the fade).
-    footerAfter = await paint(page, `<div class="${BUBBLE_FOOTER_CLASS}">cut short</div>`);
+    footerAfter = await paint(page, `<div class="${BUBBLE_FOOTER_CLASS}">interrupted</div>`);
   });
 
   afterAll(async () => {
