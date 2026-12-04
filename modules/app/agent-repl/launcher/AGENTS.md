@@ -96,7 +96,8 @@ events notify, so Slack's per-channel settings hold.
   RECORDED at WARN or ERROR (`launcher.notification_closer`): a window holding
   no notification the launcher recognizes (with its layout; a banner's window
   left empty for a moment after its notification leaves is DEBUG, since the
-  same window held a notification), a notification naming no app, one
+  same window held a notification, and one that closed before it was read is
+  DEBUG too), a notification naming no app, one
   offering neither `Close` nor `Clear All`, a failed scan or close, Accessibility not allowed, an
   invalid `NotificationSeconds`. A macOS update that breaks the closer
   shows in the log the first time, never as notifications that silently

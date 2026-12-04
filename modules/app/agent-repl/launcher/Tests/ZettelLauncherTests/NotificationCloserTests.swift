@@ -375,6 +375,22 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertEqual(listed.map { $0.context["window"] }, ["app"])
     }
 
+    func testAWindowClosedWhileReadIsRecordedOnceAndNotWarned() {
+        // Arrange
+        screen.shown = ScreenScan(notifications: [], vanishedWindows: ["w1"])
+
+        // Act
+        closer.screenChanged()
+        closer.screenChanged()
+
+        // Assert
+        XCTAssertTrue(log.records.filter { $0.level == .warn }.isEmpty)
+        let closed = log.records.filter {
+            $0.level == .debug && $0.message == "a Notification Center window closed while it was read"
+        }
+        XCTAssertEqual(closed.map { $0.context["window"] }, ["w1"])
+    }
+
     func testAClosedWindowIsForgottenSoItsKeyReusedEmptyIsWarned() {
         // Arrange: w1 held a notification, then closed.
         screen.shown = ScreenScan(notifications: [slack("A")], notificationWindows: ["w1"])

@@ -100,15 +100,19 @@ public struct ScreenScan: Equatable, Sendable {
     /// The key of each entry of the window list that is Notification
     /// Center's application element rather than a window (`applicationRole`).
     public var applicationEntries: Set<String>
+    /// The key of each window that closed between the window list's read
+    /// and its own (`AccessibilityNode.isGone`), so it holds nothing.
+    public var vanishedWindows: Set<String>
 
     public init(notifications: [ShownNotification], unrecognizedWindows: [String: String] = [:],
                 emptyWindows: [String: String] = [:], notificationWindows: Set<String> = [],
-                applicationEntries: Set<String> = []) {
+                applicationEntries: Set<String> = [], vanishedWindows: Set<String> = []) {
         self.notifications = notifications
         self.unrecognizedWindows = unrecognizedWindows
         self.emptyWindows = emptyWindows
         self.notificationWindows = notificationWindows
         self.applicationEntries = applicationEntries
+        self.vanishedWindows = vanishedWindows
     }
 }
 
@@ -212,7 +216,11 @@ public final class NotificationCloser {
         for window in scan.applicationEntries.sorted() where !reportedWindows.contains(window) {
             log.debug(CloserOp.close, "Notification Center listed its application element among its windows; it holds no notification", ["window": window])
         }
-        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys).union(scan.applicationEntries)
+        for window in scan.vanishedWindows.sorted() where !reportedWindows.contains(window) {
+            log.debug(CloserOp.close, "a Notification Center window closed while it was read", ["window": window])
+        }
+        reportedWindows = Set(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys)
+            .union(scan.applicationEntries).union(scan.vanishedWindows)
         heldNotification = heldNotification.union(scan.notificationWindows)
             .intersection(scan.notificationWindows.union(scan.unrecognizedWindows.keys).union(scan.emptyWindows.keys))
         let now = scheduler.now()
