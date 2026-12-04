@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 //
 // The production-checks chip. One test per arm of its standing oneof, the
-// unset and unnameable arms, the tooltip and the repository it requires, the
-// pulse glyph, and the click that pauses or resumes the repository's checks
-// through UpdateProductionPause.
-import { type Control } from "../../src/control.js";
+// unset and unnameable arms, the tooltip, repository and menu it requires,
+// the pulse glyph; the menu its click opens, with the auto row that pauses or
+// resumes the automatic checks through UpdateProductionPause and the run row
+// that starts an on-demand check through RunProductionCheck.
+import { createControl, type Control } from "../../src/control.js";
 import { describe, expect, it } from "vitest";
 import { create, equals } from "@bufbuild/protobuf";
 import {
+  TopbarProductionChecksAutoSchema,
   TopbarProductionChecksSchema,
   type TopbarProductionChecks,
+  type TopbarProductionChecksAuto,
+  type TopbarProductionChecksMenu,
 } from "../../../proto/gen/ts/frontend/v1/topbar_pb";
 import {
   UpdateProductionPauseErrorSchema,
@@ -17,27 +21,52 @@ import {
   type UpdateProductionPauseRequest,
   type UpdateProductionPauseResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_production_pause_pb";
+import {
+  RunProductionCheckErrorSchema,
+  RunProductionCheckResponseSchema,
+  type RunProductionCheckRequest,
+  type RunProductionCheckResponse,
+} from "../../../proto/gen/ts/agentrepl/v1/endpoint_run_production_check_pb";
 import { RepositoryRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import { DISC_VIEW_BOX } from "../../src/topbar/disc-glyph.js";
-import { PULSE_GLYPH_PATHS, drawTopbarProductionChecks } from "../../src/topbar/production-checks.js";
+import {
+  PRODUCTION_CHECKS_OPTION_ATTRIBUTE,
+  PULSE_GLYPH_PATHS,
+  drawProductionChecksMenu,
+  drawTopbarProductionChecks,
+} from "../../src/topbar/production-checks.js";
 import { oneofArms } from "../arms.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
-import { RecordingSink, appContext, topbarContext } from "./fixtures.js";
+import { RecordingSink, appContext, openPanel, topbarContext } from "./fixtures.js";
 
 /** The repository every chip carries. */
 const REPOSITORY = create(RepositoryRefSchema, { id: "repo-1", dir: "/repos/one" });
 
-/** Draw the chip over a context whose rpcs nothing scripts. */
-const draw = (u: TopbarProductionChecks): HTMLElement => drawTopbarProductionChecks(u, topbarContext().tc);
+/** The auto row, ON or off. */
+function autoRow(on: boolean): TopbarProductionChecksAuto {
+  return create(TopbarProductionChecksAutoSchema, {
+    standing: on ? { case: "on", value: {} } : { case: "off", value: {} },
+    label: { text: "auto" },
+    detail: { text: on ? "on: click to turn off" : "off: click to turn on" },
+  });
+}
 
-/** A chip with the given standing arm, the repository and a tooltip. */
-function chip(standing: TopbarProductionChecks["standing"]): TopbarProductionChecks {
-  return { ...create(TopbarProductionChecksSchema, { repository: REPOSITORY, tooltip: { text: "the daemon's words" } }), standing };
+/** A chip with the given standing arm, the repository, a tooltip and its menu. */
+function chip(standing: TopbarProductionChecks["standing"], on = standing.case === "running"): TopbarProductionChecks {
+  const base = create(TopbarProductionChecksSchema, {
+    repository: REPOSITORY,
+    tooltip: { text: "the daemon's words" },
+    menu: { run: { label: { text: "run" }, detail: { text: "review everything now" } } },
+  });
+  return { ...base, menu: { ...base.menu!, auto: autoRow(on) }, standing };
 }
 
 const running = { case: "running", value: {} } as TopbarProductionChecks["standing"];
 const paused = { case: "paused", value: {} } as TopbarProductionChecks["standing"];
+
+/** Draw the chip over a context whose rpcs nothing scripts. */
+const draw = (u: TopbarProductionChecks): HTMLElement => drawTopbarProductionChecks(u, topbarContext().tc);
 
 describe("drawTopbarProductionChecks", () => {
   it("marks running checks for the green disc", () => {
@@ -61,13 +90,15 @@ describe("drawTopbarProductionChecks", () => {
   });
 
   it("refuses a chip with no tooltip", () => {
-    const bare = { ...create(TopbarProductionChecksSchema, { repository: REPOSITORY }), standing: running };
-    expect(() => draw(bare)).toThrow(MalformedView);
+    expect(() => draw({ ...chip(running), tooltip: undefined })).toThrow(MalformedView);
   });
 
   it("refuses a chip with no repository to act on", () => {
-    const bare = { ...create(TopbarProductionChecksSchema, { tooltip: { text: "t" } }), standing: running };
-    expect(() => draw(bare)).toThrow(MalformedView);
+    expect(() => draw({ ...chip(running), repository: undefined })).toThrow(MalformedView);
+  });
+
+  it("refuses a chip with no menu", () => {
+    expect(() => draw({ ...chip(running), menu: undefined })).toThrow(MalformedView);
   });
 
   it("draws the pulse glyph's paths", () => {
@@ -80,95 +111,150 @@ describe("drawTopbarProductionChecks", () => {
     expect([svg?.getAttribute("viewBox"), svg?.querySelector("circle.topbar-production-checks-disc") !== null]).toEqual([DISC_VIEW_BOX, true]);
   });
 
-  it("labels the button with what a click does while running", () => {
-    expect(draw(chip(running)).querySelector(".topbar-production-checks-button")?.getAttribute("aria-label")).toBe("pause production checks");
-  });
-
-  it("labels the button with what a click does while paused", () => {
-    expect(draw(chip(paused)).querySelector(".topbar-production-checks-button")?.getAttribute("aria-label")).toBe("resume production checks");
+  it("labels the button with the menu it opens", () => {
+    expect(draw(chip(running)).querySelector(".topbar-production-checks-button")?.getAttribute("aria-label")).toBe(
+      "choose auto or run for the production checks",
+    );
   });
 });
-
-/** A success answer. */
-const success = (): UpdateProductionPauseResponse =>
-  create(UpdateProductionPauseResponseSchema, { result: { case: "success", value: { applied: { case: "paused", value: { droppedSpans: 1 } } } } });
-
-/** An error answer naming CAUSE. */
-const refused = (cause: { case: string; value: unknown }): UpdateProductionPauseResponse =>
-  create(UpdateProductionPauseResponseSchema, { result: { case: "error", value: { cause: cause as never } } });
 
 /** Settle every microtask and the router transport's own hop. */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-/**
- * Mount a chip drawn STANDING over a context whose UpdateProductionPause is
- * ANSWER, click it, and let the answer land.
- */
-async function clickWith(
-  answer: (req: UpdateProductionPauseRequest) => UpdateProductionPauseResponse,
-  standing = running,
-  failures = new RecordingSink(),
-): Promise<{ host: HTMLElement; button: Control; failures: RecordingSink }> {
-  const { host, tc } = topbarContext(appContext({ updateProductionPause: answer }, failures));
-  host.append(drawTopbarProductionChecks(chip(standing), tc));
-  const button = host.querySelector<Control>(".topbar-production-checks-button")!;
-  button.click();
-  await settle();
-  return { host, button, failures };
+/** What a mounted chip was asked, by rpc. */
+interface Sent {
+  pause: UpdateProductionPauseRequest[];
+  run: RunProductionCheckRequest[];
 }
 
-describe("clicking the production-checks chip", () => {
-  it("pauses running checks", async () => {
-    let sent: string | undefined;
-    await clickWith((req) => {
-      sent = req.action.case;
-      return success();
-    });
-    expect(sent).toBe("pause");
+/**
+ * Mount U over a context answering UpdateProductionPause with PAUSE and
+ * RunProductionCheck with RUN, and open its menu.
+ */
+function mountAndOpen(
+  u: TopbarProductionChecks,
+  answers: {
+    pause?: (req: UpdateProductionPauseRequest) => UpdateProductionPauseResponse;
+    run?: (req: RunProductionCheckRequest) => RunProductionCheckResponse;
+  } = {},
+  failures = new RecordingSink(),
+): { host: HTMLElement; sent: Sent; failures: RecordingSink } {
+  const sent: Sent = { pause: [], run: [] };
+  const { host, tc } = topbarContext(
+    appContext(
+      {
+        updateProductionPause: (req) => {
+          sent.pause.push(req);
+          return (answers.pause ?? pauseSuccess)(req);
+        },
+        runProductionCheck: (req) => {
+          sent.run.push(req);
+          return (answers.run ?? runSuccess)(req);
+        },
+      },
+      failures,
+    ),
+  );
+  host.append(drawTopbarProductionChecks(u, tc));
+  host.querySelector<Control>(".topbar-production-checks-button")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  return { host, sent, failures };
+}
+
+/** Click the open menu's row named OPTION, and let its answer land. */
+async function pick(host: HTMLElement, option: "auto" | "run"): Promise<void> {
+  openPanel(host)!
+    .querySelector<Control>(`[${PRODUCTION_CHECKS_OPTION_ATTRIBUTE}="${option}"]`)!
+    .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await settle();
+}
+
+const pauseSuccess = (): UpdateProductionPauseResponse =>
+  create(UpdateProductionPauseResponseSchema, { result: { case: "success", value: { applied: { case: "paused", value: { droppedSpans: 1 } } } } });
+
+const runSuccess = (): RunProductionCheckResponse =>
+  create(RunProductionCheckResponseSchema, { result: { case: "success", value: { mediator: { id: "ws-mediator", dir: "/w/m" } } } });
+
+describe("the production-checks chip's menu", () => {
+  it("opens on a click, drawing the auto row above the run row and asking nothing", () => {
+    const { host, sent } = mountAndOpen(chip(running));
+    const rows = [...openPanel(host)!.querySelectorAll(".topbar-production-checks-option")];
+    expect([rows.map((row) => row.getAttribute(PRODUCTION_CHECKS_OPTION_ATTRIBUTE)), sent.pause.length + sent.run.length]).toEqual([["auto", "run"], 0]);
   });
 
-  it("resumes paused checks", async () => {
-    let sent: string | undefined;
-    await clickWith((req) => {
-      sent = req.action.case;
-      return success();
-    }, paused);
-    expect(sent).toBe("resume");
+  it("draws each row's label and detail verbatim", () => {
+    const { host } = mountAndOpen(chip(running));
+    const rows = [...openPanel(host)!.querySelectorAll(".topbar-production-checks-option")].map((row) => [
+      row.querySelector(".topbar-production-checks-option-label")?.textContent,
+      row.querySelector(".topbar-production-checks-option-detail")?.textContent,
+    ]);
+    expect(rows).toEqual([["auto", "on: click to turn off"], ["run", "review everything now"]]);
+  });
+
+  it("delimits its rows with the shared list rule", () => {
+    const { host } = mountAndOpen(chip(running));
+    expect(openPanel(host)?.querySelector(".topbar-production-checks-options")?.classList.contains("list-rows")).toBe(true);
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])("marks the auto row selected exactly while it is on (on: %s)", (on, selected) => {
+    const { host } = mountAndOpen(chip(on ? running : paused));
+    expect(openPanel(host)!.querySelector(`[${PRODUCTION_CHECKS_OPTION_ATTRIBUTE}="auto"]`)!.hasAttribute("data-selected")).toBe(selected);
+  });
+
+  it("refuses an auto row whose standing is unset", () => {
+    const { host, tc } = topbarContext();
+    const u = chip(running);
+    const menu = { ...u.menu!, auto: { ...u.menu!.auto!, standing: { case: undefined } } } as TopbarProductionChecksMenu;
+    expect(() => drawProductionChecksMenu(menu, REPOSITORY, tc, host, createControl())).toThrow(MalformedView);
+  });
+
+  it.each(["auto", "run"] as const)("refuses a menu with no %s row", (row) => {
+    const { host, tc } = topbarContext();
+    const menu = { ...chip(running).menu!, [row]: undefined } as TopbarProductionChecksMenu;
+    expect(() => drawProductionChecksMenu(menu, REPOSITORY, tc, host, createControl())).toThrow(MalformedView);
+  });
+
+  it("refuses a row with no label", () => {
+    const { host, tc } = topbarContext();
+    const u = chip(running);
+    const menu = { ...u.menu!, run: { ...u.menu!.run!, label: undefined } } as TopbarProductionChecksMenu;
+    expect(() => drawProductionChecksMenu(menu, REPOSITORY, tc, host, createControl())).toThrow(MalformedView);
+  });
+});
+
+describe("the auto row", () => {
+  it("pauses the checks while it is on", async () => {
+    const { host, sent } = mountAndOpen(chip(running));
+    await pick(host, "auto");
+    expect(sent.pause.map((req) => req.action.case)).toEqual(["pause"]);
+  });
+
+  it("resumes the checks while it is off", async () => {
+    const { host, sent } = mountAndOpen(chip(paused));
+    await pick(host, "auto");
+    expect(sent.pause.map((req) => req.action.case)).toEqual(["resume"]);
   });
 
   it("sends the repository the chip carries", async () => {
-    let sent: UpdateProductionPauseRequest["repository"];
-    await clickWith((req) => {
-      sent = req.repository;
-      return success();
-    });
-    expect(sent !== undefined && equals(RepositoryRefSchema, sent, REPOSITORY)).toBe(true);
+    const { host, sent } = mountAndOpen(chip(running));
+    await pick(host, "auto");
+    expect(equals(RepositoryRefSchema, sent.pause[0].repository!, REPOSITORY)).toBe(true);
   });
 
   it("logs the click at info with the standing it showed and the action it sent", async () => {
     const capture = captureLogRecords();
-    await clickWith(() => success());
+    const { host } = mountAndOpen(chip(running));
+    await pick(host, "auto");
     const record = await forwardedRecord(capture, "topbar.production-checks-switch");
-    expect([record.level.case, record.context]).toEqual(["info", expect.objectContaining({ drawn: "running", action: "pause" })]);
+    expect([record.level.case, record.context]).toEqual(["info", expect.objectContaining({ drawn: "on", action: "pause" })]);
   });
 
-  it("logs what the daemon applied at info", async () => {
-    const capture = captureLogRecords();
-    await clickWith(() => success());
-    const record = await forwardedRecord(capture, "topbar.production-checks-switched");
-    expect([record.level.case, record.context]).toEqual(["info", expect.objectContaining({ applied: "paused" })]);
-  });
-
-  it("draws nothing on success, because the new standing arrives on the push", async () => {
-    const { host } = await clickWith(() => success());
-    expect(host.querySelector(".refusal")).toBeNull();
-  });
-
-  it("reports a success naming nothing applied as an unreadable frame", async () => {
-    const { failures } = await clickWith(() =>
-      create(UpdateProductionPauseResponseSchema, { result: { case: "success", value: {} } }),
-    );
-    expect(failures.reported).toHaveLength(1);
+  it("closes the menu and draws nothing on success, because the new standing arrives on the push", async () => {
+    const { host } = mountAndOpen(chip(running));
+    await pick(host, "auto");
+    expect([openPanel(host), host.querySelector(".refusal")]).toEqual([null, null]);
   });
 
   const sentences: Readonly<Record<string, string>> = {
@@ -180,21 +266,86 @@ describe("clicking the production-checks chip", () => {
 
   for (const arm of oneofArms(UpdateProductionPauseErrorSchema, "cause")) {
     it(`states and words the ${arm} refusal at the chip`, async () => {
-      const { host } = await clickWith(() => refused({ case: arm, value: {} }));
+      const { host } = mountAndOpen(chip(running), {
+        pause: () => create(UpdateProductionPauseResponseSchema, { result: { case: "error", value: { cause: { case: arm, value: {} } as never } } }),
+      });
+      await pick(host, "auto");
       const refusal = host.querySelector(".topbar-production-checks > .refusal");
       expect([refusal?.getAttribute("data-arm"), refusal?.textContent]).toEqual([arm, sentences[arm]]);
     });
   }
 
   it("states a transport failure at the chip when the call never reached the daemon", async () => {
-    const { host } = await clickWith(() => {
-      throw new Error("no route to the daemon");
+    const { host } = mountAndOpen(chip(running), {
+      pause: () => {
+        throw new Error("no route to the daemon");
+      },
     });
-    expect(host.querySelector(".refusal")?.getAttribute("data-arm")).toBe("failed");
+    await pick(host, "auto");
+    expect(host.querySelector(".refusal")?.getAttribute("data-arm")).toBe("transport");
   });
 
-  it("gives the button back once the call answered", async () => {
-    const { button } = await clickWith(() => refused({ case: "notPaused", value: {} }));
-    expect(button.disabled).toBe(false);
+  it("reports a success naming nothing applied as nothing drawn, since the push redraws the chip", async () => {
+    const { host, failures } = mountAndOpen(chip(running), {
+      pause: () => create(UpdateProductionPauseResponseSchema, { result: { case: "success", value: {} } }),
+    });
+    await pick(host, "auto");
+    expect([failures.reported.length, host.querySelector(".refusal")]).toEqual([0, null]);
+  });
+
+  it("gives the button back once a refusal answered", async () => {
+    const { host } = mountAndOpen(chip(running), {
+      pause: () => create(UpdateProductionPauseResponseSchema, { result: { case: "error", value: { cause: { case: "notPaused", value: {} } } } }),
+    });
+    await pick(host, "auto");
+    expect(host.querySelector<Control>(".topbar-production-checks-button")!.disabled).toBe(false);
+  });
+});
+
+describe("the run row", () => {
+  it("starts an on-demand check of the chip's repository", async () => {
+    const { host, sent } = mountAndOpen(chip(paused));
+    await pick(host, "run");
+    expect([sent.run.length, sent.pause.length, equals(RepositoryRefSchema, sent.run[0].repository!, REPOSITORY)]).toEqual([1, 0, true]);
+  });
+
+  it("logs the click at info with the repository", async () => {
+    const capture = captureLogRecords();
+    const { host } = mountAndOpen(chip(running));
+    await pick(host, "run");
+    const record = await forwardedRecord(capture, "topbar.production-checks-run");
+    expect([record.level.case, record.context]).toEqual(["info", expect.objectContaining({ repository: "/repos/one" })]);
+  });
+
+  it("closes the menu and draws nothing on success", async () => {
+    const { host } = mountAndOpen(chip(running));
+    await pick(host, "run");
+    expect([openPanel(host), host.querySelector(".refusal")]).toEqual([null, null]);
+  });
+
+  const sentences: Readonly<Record<string, string>> = {
+    unknownRepository: "the daemon holds no such repository",
+    checksOff: "this repository turns no production checks on",
+  };
+
+  for (const arm of oneofArms(RunProductionCheckErrorSchema, "cause")) {
+    it(`states and words the ${arm} refusal at the chip`, async () => {
+      const { host } = mountAndOpen(chip(running), {
+        run: () => create(RunProductionCheckResponseSchema, { result: { case: "error", value: { cause: { case: arm, value: {} } as never } } }),
+      });
+      await pick(host, "run");
+      const refusal = host.querySelector(".topbar-production-checks > .refusal");
+      expect([refusal?.getAttribute("data-arm"), refusal?.textContent]).toEqual([arm, sentences[arm]]);
+    });
+  }
+
+  it("states a transport failure at the chip when the call never reached the daemon", async () => {
+    const { host } = mountAndOpen(chip(running), {
+      run: () => {
+        throw new Error("no route to the daemon");
+      },
+    });
+    await pick(host, "run");
+    expect(host.querySelector(".refusal")?.getAttribute("data-arm")).toBe("transport");
   });
 });

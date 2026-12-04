@@ -8974,6 +8974,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-effort-option,
 .topbar-mode-option,
 .topbar-queue-bypass-option,
+.topbar-production-checks-option,
 .topbar-name-link-option {
   display: flex;
   flex-direction: column;
@@ -8993,6 +8994,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 .topbar-effort-option:hover,
 .topbar-mode-option:hover,
 .topbar-queue-bypass-option:hover,
+.topbar-production-checks-option:hover,
 .topbar-name-link-option:hover {
   background: var(--border);
   color: var(--fg);
@@ -9109,6 +9111,7 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
    row's root path, a model's description, a name link's url. */
 .topbar-account-option-dir,
 .topbar-model-description,
+.topbar-production-checks-option-detail,
 .topbar-name-link-url {
   color: var(--muted);
   font-size: 0.9em;
@@ -9852,7 +9855,6 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
    is set while the call stands and removed at its answer. */
 .topbar-queue-bypass[data-settling],
 .topbar-remote-control[data-settling],
-.topbar-production-checks[data-settling],
 .topbar-wifi[data-settling] {
   animation: topbar-wifi-settling 1.4s ease-in-out infinite;
 }
@@ -9860,7 +9862,6 @@ html.webhost-gate #feed [data-row-kind="coldGate"]:has(.cold-gate[data-state="st
 @media (prefers-reduced-motion: reduce) {
   .topbar-queue-bypass[data-settling],
   .topbar-remote-control[data-settling],
-  .topbar-production-checks[data-settling],
   .topbar-wifi[data-settling] { animation: none; opacity: 0.7; }
 }
 
