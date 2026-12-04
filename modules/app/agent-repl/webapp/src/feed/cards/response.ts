@@ -624,7 +624,7 @@ function revisionFailedMarker(text: string): HTMLElement {
 export const RESPONSE_CUT_SHORT_ACTIONS_CLASS = "response-cut-short-actions";
 
 function cutShortMarker(): HTMLElement {
-  return footerNote("response-cut-short-marker", "cut short");
+  return footerNote("response-cut-short-marker", "interrupted");
 }
 
 /**

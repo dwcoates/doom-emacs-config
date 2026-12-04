@@ -301,7 +301,7 @@ describe("the broken state", () => {
       response({ result: { case: "error", value: { prose: { prose: plainProse("half") } } } }),
       rowContext(),
     );
-    expect(el.querySelector(".response-cut-short-marker")?.textContent).toBe("cut short");
+    expect(el.querySelector(".response-cut-short-marker")?.textContent).toBe("interrupted");
   });
 
   it("offers the sign-in action inside the bubble when the daemon set it", () => {
