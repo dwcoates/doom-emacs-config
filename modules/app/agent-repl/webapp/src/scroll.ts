@@ -2235,6 +2235,9 @@ export function installIntentScroll(
   let armed: HTMLElement | null = null;
 
   const onWheel = (e: WheelEvent): void => {
+    // A CTRL+WHEEL IS A PINCH, NOT A SCROLL (feed/pinch-zoom.ts): it zooms the
+    // feed text, so no box takes it and nothing is redirected.
+    if (e.ctrlKey) return;
     // AN OPEN SECTION KEEPS ITS WHEEL, ALL OF IT (owner ruling, 2026-09-27).
     // A wheel inside an expanded box is that box's, armed or not, and never
     // reaches the feed: while a box inside the section can still move, the

@@ -3111,6 +3111,21 @@ describe("installIntentScroll", () => {
     expect(feed.scrollTop).toBe(40);
   });
 
+  it("leaves a ctrl+wheel over a section to the pinch, scrolling nothing", () => {
+    // Arrange — a pinch that arrives as ctrl+wheel (feed/pinch-zoom.ts).
+    const feed = makeFeed();
+    const box = makeSection(feed);
+    installIntentScroll(feed, noneOpen);
+    const e = new Event("wheel", { bubbles: true, cancelable: true }) as WheelEvent;
+    Object.defineProperty(e, "deltaY", { value: 40 });
+    Object.defineProperty(e, "deltaMode", { value: 0 });
+    Object.defineProperty(e, "ctrlKey", { value: true });
+    // Act
+    box.dispatchEvent(e);
+    // Assert
+    expect({ top: feed.scrollTop, prevented: e.defaultPrevented }).toEqual({ top: 0, prevented: false });
+  });
+
   it("consumes a wheel redirected onto a feed the walk holds still, moving nothing", () => {
     // Arrange — an older page is loading (createWalkHold).
     const feed = makeFeed();

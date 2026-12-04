@@ -976,6 +976,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
 | `C--` | Make the feed text one small step smaller. |
 
 - Holding a key down keeps stepping, for fine adjustment.
+- **A trackpad pinch over the feed zooms it too, on macOS and on Linux.**
+  - The text follows your fingers as they move, with no steps.
+  - The size is saved once your fingers lift.
+  - A `ctrl`+mouse wheel over the feed zooms it the same way, about ten percent a notch.
+  - The view stays on what you were reading while the text grows or shrinks.
 - Only the feed text changes; Emacs's own font is untouched.
 - The size is one setting for every workspace's page.
   - It is saved on each step, so it holds after Emacs or the daemon restarts.

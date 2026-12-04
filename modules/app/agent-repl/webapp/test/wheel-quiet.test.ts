@@ -117,7 +117,7 @@ describe("the wheel-quiet count's callers", () => {
     expect(WALK_HOLD_QUIET_FRAMES).toBe(WHEEL_QUIET_FRAMES);
   });
 
-  it.each(["src/scroll.ts"])("%s counts through createWheelQuiet", (file) => {
+  it.each(["src/scroll.ts", "src/feed/pinch-zoom.ts"])("%s counts through createWheelQuiet", (file) => {
     // Arrange
     const source = readFileSync(resolve(process.cwd(), file), "utf8");
     // Assert

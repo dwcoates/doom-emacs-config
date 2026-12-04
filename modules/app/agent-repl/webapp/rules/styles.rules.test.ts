@@ -5705,6 +5705,7 @@ describe("the dimmed prose of a thinking or interim bubble", () => {
   it.each([
     ["glides the feed text scale on the root", ":root", /transition:\s*--feed-text-scale var\(--feed-text-zoom-ms\)/],
     ["takes it at once on a page the webhost is not showing", "html[data-page-unshown]", /transition:\s*none/],
+    ["takes it at once while a trackpad pinch draws it live", "html[data-feed-text-live]", /transition:\s*none/],
   ])("%s", (_name, selector, pattern) => {
     // Arrange / Act
     const rule = rulesOf(stylesheet).find((r) => isOwnRule(r, selector) && /transition/.test(r.declarations))?.declarations ?? "";

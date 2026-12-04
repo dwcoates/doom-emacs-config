@@ -210,7 +210,7 @@ describe("reportedUnary", () => {
 // THE ONE CHIP-FILING UNARY CALL: controlCall makes its call through
 // reportedUnary rather than a catch of its own.
 describe("reportedUnary's callers", () => {
-  it.each(["src/rpc/control-call.ts"])("%s calls through reportedUnary", (file) => {
+  it.each(["src/rpc/control-call.ts", "src/feed/pinch-zoom.ts"])("%s calls through reportedUnary", (file) => {
     const source = readFileSync(resolve(process.cwd(), file), "utf8");
     expect(source).toContain("reportedUnary(");
   });

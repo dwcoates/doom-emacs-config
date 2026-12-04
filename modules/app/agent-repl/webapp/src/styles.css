@@ -3146,6 +3146,12 @@ html[data-page-unshown] *::after {
 html[data-page-unshown] {
   transition: none;
 }
+/* A TRACKPAD PINCH DRAWS THE ZOOM LIVE (feed/pinch-zoom.ts): while the
+   fingers move, the page sets every scale they pass through itself, so the
+   glide would only trail them; the pinch's scale takes at once. */
+html[data-feed-text-live] {
+  transition: none;
+}
 /* THE PEER MESSAGE'S HEADER STRIP: the left arrow and the sender's name, the
    whole of its collapsed face (its cap is zero lines,
    src/feed/rows/peer-message.ts). One line, the name ellipsized, its right
