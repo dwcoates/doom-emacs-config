@@ -357,8 +357,10 @@ cost up to seven cores per summary."
                  (concat (format agent-repl-test-ps--call-line 4) "\n"
                          (format agent-repl-test-ps--call-line 9) "\n"
                          "{\"type\":\"result\",\"result\":\"done\"}\n"))))
-    (should (equal (car stream) "done"))
-    (should (equal (cdr stream)
+    (should (equal (plist-get stream :result) "done"))
+    (should-not (plist-get stream :failure))
+    (should (= (plist-get stream :lines) 3))
+    (should (equal (plist-get stream :calls)
                    '((:model "claude-haiku-5-5"
                       :tokens (:uncached-input 3 :cache-read 0 :cache-write-5m 1500 :cache-write-1h 500 :output 9)))))))
 
@@ -367,8 +369,64 @@ cost up to seven cores per summary."
   (let ((stream (agent-repl--prompt-summary-read-stream
                  (concat "auth failed\n"
                          "{\"type\":\"assistant\",\"message\":{\"id\":\"m2\",\"model\":\"<synthetic>\",\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n"))))
-    (should-not (car stream))
-    (should-not (cdr stream))))
+    (should-not (plist-get stream :result))
+    (should-not (plist-get stream :calls))
+    (should (= (plist-get stream :lines) 1))))
+
+(defconst agent-repl-test-ps--api-error-stream
+  (concat "{\"type\":\"system\",\"subtype\":\"hook_started\"}\n"
+          "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-haiku-5-5\"}\n"
+          "{\"type\":\"assistant\",\"message\":{\"id\":\"m3\",\"model\":\"<synthetic>\",\"content\":[{\"type\":\"text\",\"text\":\"API Error: 529 Overloaded\"}],\"usage\":{\"input_tokens\":0,\"output_tokens\":0}},\"error\":\"overloaded\"}\n"
+          "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"api_error_status\":529,\"result\":\"API Error: 529 Overloaded\",\"terminal_reason\":\"api_error\"}\n")
+  "The stream of a run the vendor failed: hook and init events, the CLI's
+<synthetic> message stating the API error, and the error envelope.")
+
+(ert-deftest agent-repl-ps-read-stream-reads-the-vendors-api-error ()
+  "A run ended on an api_error states the vendor's failure, and no call."
+  (let ((stream (agent-repl--prompt-summary-read-stream agent-repl-test-ps--api-error-stream)))
+    (should (equal (plist-get stream :failure)
+                   '(:terminal-reason "api_error" :subtype "error_during_execution" :status 529
+                     :error "overloaded" :message "API Error: 529 Overloaded")))
+    (should-not (plist-get stream :calls))
+    (should (= (plist-get stream :lines) 4))))
+
+(ert-deftest agent-repl-ps-read-stream-reads-an-error-envelope-alone ()
+  "An envelope saying is_error is a failure, its result text the message."
+  (let ((stream (agent-repl--prompt-summary-read-stream
+                 "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"Credit balance is too low\"}\n")))
+    (should (equal (plist-get stream :failure)
+                   '(:terminal-reason nil :subtype "success" :status nil
+                     :error nil :message "Credit balance is too low")))))
+
+(ert-deftest agent-repl-ps-read-stream-reads-a-terminal-reason-other-than-completed ()
+  "An envelope ending on any terminal_reason but completed is a failure."
+  (let ((stream (agent-repl--prompt-summary-read-stream
+                 "{\"type\":\"result\",\"is_error\":false,\"result\":\"\",\"terminal_reason\":\"max_turns\"}\n")))
+    (should (equal (plist-get (plist-get stream :failure) :terminal-reason) "max_turns"))
+    (should-not (plist-get (plist-get stream :failure) :message))))
+
+(ert-deftest agent-repl-ps-read-stream-reads-a-completed-envelope-as-no-failure ()
+  "An envelope ending completed, not is_error, is no failure."
+  (let ((stream (agent-repl--prompt-summary-read-stream
+                 "{\"type\":\"result\",\"is_error\":false,\"result\":\"a summary\",\"terminal_reason\":\"completed\"}\n")))
+    (should-not (plist-get stream :failure))))
+
+(ert-deftest agent-repl-ps-read-stream-reads-a-synthetic-message-with-no-envelope-as-a-failure ()
+  "A run that ends on the CLI's <synthetic> message, with no envelope, failed."
+  (let ((stream (agent-repl--prompt-summary-read-stream
+                 "{\"type\":\"assistant\",\"message\":{\"model\":\"<synthetic>\",\"content\":[{\"type\":\"text\",\"text\":\"API Error: 500\"}]},\"error\":\"server_error\"}\n")))
+    (should (equal (plist-get stream :failure)
+                   '(:terminal-reason nil :subtype nil :status nil
+                     :error "server_error" :message "API Error: 500")))))
+
+(ert-deftest agent-repl-ps-read-stream-caps-a-long-failure-message ()
+  "A failure message past the cap is cut to the cap."
+  (let* ((long (make-string 2000 ?x))
+         (stream (agent-repl--prompt-summary-read-stream
+                  (format "{\"type\":\"result\",\"is_error\":true,\"result\":\"%s\"}\n" long)))
+         (message (plist-get (plist-get stream :failure) :message)))
+    (should (= (length message) agent-repl--prompt-summary-failure-message-cap))
+    (should (string-suffix-p "…" message))))
 
 (ert-deftest agent-repl-ps-a-run-reports-its-calls-for-its-workspace ()
   "The callback reports the run's calls under the prompt-summary cause."
@@ -449,6 +507,72 @@ cost up to seven cores per summary."
                           nil "getaddrinfo ENOTFOUND api.anthropic.com" 3)
                         logged))
         (should (member '(:last-prompt-summary-pending) agent-repl-test-ps--state))))))
+
+(defmacro agent-repl-test-ps--rejecting (faulted &rest body)
+  "Run BODY with the rejection's log sites recorded into `warned' and `logged'.
+FAULTED is whether the workspace stands in its network fault."
+  (declare (indent 1))
+  `(agent-repl-test-ps--with
+     (let ((warned nil) (logged nil) (applied nil))
+       (cl-letf (((symbol-function 'agent-repl--prompt-summary-apply)
+                  (lambda (&rest _) (setq applied t)))
+                 ((symbol-function 'agent-repl--ws-get) (lambda (_ws _key) "raw"))
+                 ((symbol-function 'agent-repl--ws-known-p) (lambda (_ws) t))
+                 ((symbol-function 'agent-repl--ws-render-status)
+                  (lambda (_ws) (and ,faulted :network-fault)))
+                 ((symbol-function 'agent-repl--emit-warn)
+                  (lambda (ws site &rest values)
+                    (push (cons ws (cons (agent-repl-log-site-render site values) values)) warned)))
+                 ((symbol-function 'agent-repl--emit-log)
+                  (lambda (ws site &rest values)
+                    (push (cons ws (cons (agent-repl-log-site-render site values) values)) logged))))
+         ,@body))))
+
+(ert-deftest agent-repl-ps-callback-warns-the-vendors-failure-not-the-stream ()
+  "A run the vendor failed warns once naming the failure, never the stream."
+  (agent-repl-test-ps--rejecting nil
+    (funcall (agent-repl--prompt-summary-make-callback "ws" "raw") nil agent-repl-test-ps--api-error-stream)
+    (should-not applied)
+    (should (equal warned
+                   '(("ws" "prompt-summary: run rejected the vendor's failure; clearing pending ok=nil terminal-reason=api_error subtype=error_during_execution status=529 error=overloaded message=\"API Error: 529 Overloaded\" current-raw-len=3"
+                      nil "api_error" "error_during_execution" 529 "overloaded" "API Error: 529 Overloaded" 3))))
+    (should (member '(:last-prompt-summary-pending) agent-repl-test-ps--state))))
+
+(ert-deftest agent-repl-ps-callback-rejects-a-failed-run-that-exited-cleanly ()
+  "A failed run's result text is the vendor's error, never a summary."
+  (agent-repl-test-ps--rejecting nil
+    (funcall (agent-repl--prompt-summary-make-callback "ws" "raw") t agent-repl-test-ps--api-error-stream)
+    (should-not applied)
+    (should (string-match-p "rejected the vendor's failure; clearing pending ok=t terminal-reason=api_error" (cadr (car warned))))))
+
+(ert-deftest agent-repl-ps-callback-logs-the-vendors-failure-while-the-network-fault-stands ()
+  "A vendor failure while the workspace stands in its network fault logs, never warns."
+  (agent-repl-test-ps--rejecting t
+    (funcall (agent-repl--prompt-summary-make-callback "ws" "raw") nil agent-repl-test-ps--api-error-stream)
+    (should-not warned)
+    (should (member '("ws" "prompt-summary: run rejected the vendor's failure while the network fault stands; clearing pending cause=network-fault ok=nil terminal-reason=api_error subtype=error_during_execution status=529 error=overloaded message=\"API Error: 529 Overloaded\" current-raw-len=3"
+                      nil "api_error" "error_during_execution" 529 "overloaded" "API Error: 529 Overloaded" 3)
+                    logged))))
+
+(ert-deftest agent-repl-ps-callback-warns-a-stream-with-no-answer-by-its-size ()
+  "A stream that neither answered nor failed warns its size, never its text."
+  (agent-repl-test-ps--rejecting nil
+    (let ((output "{\"type\":\"system\",\"subtype\":\"init\"}\n"))
+      (funcall (agent-repl--prompt-summary-make-callback "ws" "raw") t output)
+      (should-not applied)
+      (should (equal warned
+                     `(("ws" ,(format "prompt-summary: run rejected a stream with no answer; clearing pending ok=t stream-lines=1 stdout-len=%d current-raw-len=3" (length output))
+                        t 1 ,(length output) 3)))))))
+
+(ert-deftest agent-repl-ps-callback-logs-a-stream-with-no-answer-while-the-network-fault-stands ()
+  "A stream with no answer while the network fault stands logs, never warns."
+  (agent-repl-test-ps--rejecting t
+    (funcall (agent-repl--prompt-summary-make-callback "ws" "raw") nil "{\"type\":\"system\",\"subtype\":\"init\"}\n")
+    (should-not warned)
+    (should (cl-some (lambda (entry)
+                       (string-match-p "rejected a stream with no answer while the network fault stands; clearing pending cause=network-fault ok=nil stream-lines=1"
+                                       (cadr entry)))
+                     logged))))
 
 (ert-deftest agent-repl-ps-network-faulted-p-reads-the-roster-arm ()
   "A workspace is network-faulted exactly when its roster arm says so."
