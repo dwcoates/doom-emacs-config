@@ -60,8 +60,13 @@ the proposals built on these, and the open questions.
 - A11. The number beside a queue member looks exactly like an Open row's tab
   number, but it is the member's place in the queue.
 
+- A12. A workspace in the merge queue is drawn in ONE place, the queue. A
+  child workspace in the queue is not drawn under its parent in the sidebar,
+  only in its parent's footer.
+- A13. The final design of the queue in the sidebar is the one the owner
+  settled with the workspace `merge-queue-row-mocks`.
+
 Suggested and awaiting a ruling (sent to `merge-queue-row-mocks` to draw):
-a merging workspace has its one row in the queue, not also in its own place;
 discard lives in the row's menu; a paused queue shows on the group's header
 and as the head's word; the head's stage history moves to the row's detail
 panel; the head's clock uses the when-column
@@ -90,16 +95,33 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
   and the rest), differing only in their webapp views.
 - B8. A click on an unselected group selects it. A click on the selected group
   folds or unfolds it.
-- B9. A selected group shows its own view in place of a workspace feed,
-  whether it is folded or unfolded.
-- B10. Each kind has its own view. A parent workspace's view is settled: its
-  feed. A repository's and a subsection's are dedicated views, not their main
-  workspace's feed, and are not yet designed.
+- B9. A selected group shows its lead's feed, whether it is folded or
+  unfolded. There is one view, today's workspace view, for every kind.
+- B10. Dedicated views per kind are a future project and out of this one.
+  (This replaces the earlier ruling that a repository and a subsection show a
+  dedicated view in place of a feed.)
 - B11. A click anywhere outside the sidebar deselects the group.
 - B12. While a group is selected and unfolded, `M-<number>` is confined to its
   members, whatever kind the group is.
-- B13. "Container" is the wrong word for these, since each is tied to a
-  workspace. A better term is wanted.
+- B13. "Container" is the wrong word for these, since each is tied to an
+  agent. A name is wanted for the abstraction more general than "workspace"
+  and "repository". A workspace is itself one of these: one that is just an
+  interface to a specific agent.
+- B14. The hidden main workspace gets no user-facing name. To the user it is
+  the group's agent. In the code and the harness it is the "lead".
+- B15. The deploy mediator becomes the "merge queue lead" everywhere in the
+  harness and the code.
+- B16. The production mediator becomes the repository's lead, named
+  "<repository> lead" everywhere. It supersedes today's main workspace, and
+  the two behaviors are consolidated.
+- B17. A lead is told of its own children's events, and of a member that is
+  not its child only when it subscribed to that member.
+- B18. The children of a group's lead and the members of the group are
+  distinct, in the code, the model and the drawing. For a parent workspace
+  they are the same set, which is what makes a parent special.
+- B19. A lead's children are drawn as children of the group.
+- B20. A subsection's lead starts at the first prompt to it, never when the
+  subsection is made.
 
 ## 1. Where things stand today
 
