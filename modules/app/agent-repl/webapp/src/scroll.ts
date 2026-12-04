@@ -36,6 +36,7 @@
 import { ancestorMatching, nodeLabel, pageMutationObserver, pageResizeObserver } from "./dom.js";
 import { createLogger } from "./log.js";
 import { nextFrame } from "./frame.js";
+import { WHEEL_QUIET_FRAMES, createWheelQuiet, type WheelQuietStats } from "./wheel-quiet.js";
 import { feedRowId, feedRowOf } from "./feed/row-id.js";
 
 const log = createLogger("webapp.scroll");
@@ -1746,15 +1747,11 @@ export const WALK_HOLD_ATTRIBUTE = "data-walk-hold";
 
 /**
  * How many frames in a row must pass with no wheel event before the reader's
- * wheel stream counts as over and the walk's hold lets go. WebKit delivers
- * wheel events at most once per rendering update, a trackpad's momentum tail
- * included (one coalesced event per frame while it decays), so the stream's
- * expected gap is ONE frame; three is three times it. Counted in frames, not
- * milliseconds, so a loaded main thread that delays the frames delays the
- * count with them. `scroll.walk-released` records the longest gap the hold
- * saw (`longest_gap_frames`), which is the measurement this bound stands on.
+ * wheel stream counts as over and the walk's hold lets go: the one wheel-quiet
+ * bound (wheel-quiet.ts), whose measurement `scroll.walk-released` records
+ * (`longest_gap_frames`).
  */
-export const WALK_HOLD_QUIET_FRAMES = 3;
+export const WALK_HOLD_QUIET_FRAMES = WHEEL_QUIET_FRAMES;
 
 /**
  * THE FEED HOLDS STILL WHILE IT WALKS INTO THE PAST (owner request,
@@ -1800,53 +1797,29 @@ export function walkHeld(box: Element): boolean {
 /** The walk's hold on BOX (`WalkHold`). FRAME is the frame seam a test runs by hand. */
 export function createWalkHold(box: HTMLElement, frame: (fn: () => void) => void = nextFrame): WalkHold {
   let pending = 0;
-  // Bumped whenever a quiet count must stop (a new page asked for, a
-  // release), so a frame scheduled by an earlier count runs nothing.
-  let generation = 0;
-  let wheeled = false;
   let absorbed = 0;
-  let quiet = 0;
-  let waited = 0;
-  let longestGap = 0;
   const onWheel = (): void => {
-    wheeled = true;
+    quiet.wheeled();
     absorbed += 1;
   };
-  const release = (by: "quiet" | "dispose"): void => {
-    generation += 1;
+  const release = (by: "quiet" | "dispose", stats: WheelQuietStats): void => {
+    quiet.cancel();
     if (!walkHeld(box)) return;
     box.removeAttribute(WALK_HOLD_ATTRIBUTE);
     box.removeEventListener("wheel", onWheel, { capture: true });
     log.info("the walk's hold on the feed let go", {
       operation: "scroll.walk-released",
-      context: { by, wheels_absorbed: absorbed, frames_waited: waited, longest_gap_frames: longestGap },
+      context: { by, wheels_absorbed: absorbed, frames_waited: stats.framesWaited, longest_gap_frames: stats.longestGapFrames },
     });
   };
-  const count = (gen: number): void => {
-    if (gen !== generation) return;
-    waited += 1;
-    if (wheeled) {
-      // A quiet run a wheel broke is a gap INSIDE the stream: the figure the
-      // quiet bound must stay above.
-      longestGap = Math.max(longestGap, quiet);
-      wheeled = false;
-      quiet = 0;
-    } else {
-      quiet += 1;
-    }
-    if (quiet >= WALK_HOLD_QUIET_FRAMES) {
-      release("quiet");
-      return;
-    }
-    frame(() => count(gen));
-  };
+  const quiet = createWheelQuiet((stats) => release("quiet", stats), frame);
   return {
     begin: () => {
       pending += 1;
-      generation += 1;
+      quiet.cancel();
       if (walkHeld(box)) return;
       absorbed = 0;
-      wheeled = false;
+      quiet.forget();
       box.setAttribute(WALK_HOLD_ATTRIBUTE, "");
       box.addEventListener("wheel", onWheel, { passive: true, capture: true });
       log.info("the feed holds still while the walk loads a page", {
@@ -1866,15 +1839,11 @@ export function createWalkHold(box: HTMLElement, frame: (fn: () => void) => void
       if (pending > 0) return;
       // A wheel that arrived while the page loaded still counts against the
       // first frame: the stream it belongs to may not be over.
-      quiet = 0;
-      waited = 0;
-      longestGap = 0;
-      const gen = generation;
-      frame(() => count(gen));
+      quiet.start();
     },
     dispose: () => {
       pending = 0;
-      release("dispose");
+      release("dispose", quiet.stats());
     },
   };
 }
