@@ -44,6 +44,32 @@ the proposals built on these, and the open questions.
   browser (`docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the
   branch `merge-queue-row-mocks`).
 
+- A8. A merge queue member is ONE line, like every row. Nothing makes a
+  workspace's entry taller: no second line, and no header line for the
+  head's step.
+- A9. The merge queue differs from Open only in these ways:
+  - a purple annotation per member, always one word (for example "testing",
+    "evicted", "fixing"), looking as the queue's labels look today
+    (`.sb-mq-label`, `webapp/src/styles.css`);
+  - a re-enqueue button on an evicted workspace;
+  - a well-defined order;
+  - its workspaces are not reachable with `M-<number>`.
+- A10. Reordering a workspace in the queue reorders the real queue, as a drag
+  in the Merge Queue section does today. Reordering in Open changes how
+  `M-<number>` resolves.
+- A11. The number beside a queue member looks exactly like an Open row's tab
+  number, but it is the member's place in the queue.
+
+Suggested and awaiting a ruling (sent to `merge-queue-row-mocks` to draw):
+a merging workspace has its one row in the queue, not also in its own place;
+discard lives in the row's menu; a paused queue shows on the group's header
+and as the head's word; the head's stage history moves to the row's detail
+panel; the head's clock uses the when-column
+(`frontend.v1.RosterRowWhenSyncMerging`); the word comes from a closed list
+the daemon owns; the queue sits at the top of its repository and is drawn only
+with members; when the queue group itself is selected, `M-<n>` selects the
+member at place n (reconciling A9 with B12); the deploy mediator has no row.
+
 ### Workstream B: one group model
 
 - B1. What constitutes a group, and how it behaves, is unified across
