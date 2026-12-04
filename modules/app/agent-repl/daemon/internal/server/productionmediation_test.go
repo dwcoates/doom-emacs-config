@@ -26,6 +26,45 @@ func productionDispatch() *agentreplv1.UpdateProductionMediationRequest {
 	}}}
 }
 
+// productionApprovedDispatch is an approved dispatch of the same child.
+func productionApprovedDispatch() *agentreplv1.UpdateProductionMediationRequest {
+	return &agentreplv1.UpdateProductionMediationRequest{Mediator: ref(), Action: &agentreplv1.UpdateProductionMediationRequest_DispatchApproved{DispatchApproved: &agentreplv1.ProductionMediationApprovedDispatch{
+		Summary: "the user approved it", Dispatch: productionDispatch().GetDecide().GetDispatch(),
+	}}}
+}
+
+func TestUpdateProductionMediationDispatchesWhatTheUserApproved(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.Merge.productionMade = []wsm.Workspace{{ID: "child-1", Dir: "/w/child-1"}}
+
+	// Act
+	resp, err := h.Client.UpdateProductionMediation(context.Background(), connect.NewRequest(productionApprovedDispatch()))
+
+	// Assert
+	if err != nil || len(resp.Msg.GetSuccess().GetDispatched().GetChildren()) != 1 || resp.Msg.GetSuccess().GetDispatched().GetChildren()[0].GetId() != "child-1" {
+		t.Fatalf("UpdateProductionMediation = (%v, %v), want the dispatched child", resp, err)
+	}
+	if len(h.Merge.productionDecisions) != 0 || len(h.Merge.productionApproved) != 1 || h.Merge.productionApproved[0].Summary != "the user approved it" ||
+		h.Merge.productionApproved[0].Children[0].Findings[0].Sites[0] != "0123456789ab" {
+		t.Fatalf("decisions %+v, approved %+v; want only the approved dispatch, carried whole", h.Merge.productionDecisions, h.Merge.productionApproved)
+	}
+}
+
+func TestUpdateProductionMediationAnswersAnApprovedDispatchsRefusalOnItsArm(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.Merge.productionErr = &merge.RefusalError{Arm: merge.ArmSiteOwned, Reason: "owned", Fields: map[string]any{"site": "0123456789ab", "holder": "child-9"}}
+
+	// Act
+	resp, err := h.Client.UpdateProductionMediation(context.Background(), connect.NewRequest(productionApprovedDispatch()))
+
+	// Assert
+	if err != nil || resp.Msg.GetError().GetSiteOwned().GetOpenChild().GetId() != "child-9" {
+		t.Fatalf("UpdateProductionMediation = (%v, %v), want the site_owned arm", resp, err)
+	}
+}
+
 func TestUpdateProductionMediationAnswersEachDecision(t *testing.T) {
 	nothing := &agentreplv1.UpdateProductionMediationRequest{Mediator: ref(), Action: &agentreplv1.UpdateProductionMediationRequest_Decide{Decide: &agentreplv1.ProductionMediationDecision{
 		Summary: "quiet", Decision: &agentreplv1.ProductionMediationDecision_NothingToDo{NothingToDo: &agentreplv1.ProductionMediationNothingToDo{}},
@@ -147,6 +186,10 @@ func TestUpdateProductionMediationRefusesAMalformedRequestAsInvalid(t *testing.T
 	noChildren := productionDispatch()
 	noChildren.GetDecide().GetDispatch().Children = nil
 	noAction := &agentreplv1.UpdateProductionMediationRequest{Mediator: ref()}
+	approvedBlank := productionApprovedDispatch()
+	approvedBlank.GetDispatchApproved().Summary = ""
+	approvedNoChildren := productionApprovedDispatch()
+	approvedNoChildren.GetDispatchApproved().Dispatch = nil
 	noMediator := productionDispatch()
 	noMediator.Mediator = &workspacev1.WorkspaceRef{}
 	tests := []struct {
@@ -159,6 +202,8 @@ func TestUpdateProductionMediationRefusesAMalformedRequestAsInvalid(t *testing.T
 		{name: "a child with no kind", req: noKind},
 		{name: "a dispatch with no child", req: noChildren},
 		{name: "no action", req: noAction},
+		{name: "an approved dispatch with a blank summary", req: approvedBlank},
+		{name: "an approved dispatch with no child", req: approvedNoChildren},
 		{name: "no mediator", req: noMediator},
 	}
 	for _, tt := range tests {
@@ -170,8 +215,8 @@ func TestUpdateProductionMediationRefusesAMalformedRequestAsInvalid(t *testing.T
 			_, err := h.Client.UpdateProductionMediation(context.Background(), connect.NewRequest(tt.req))
 
 			// Assert
-			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Merge.productionDecisions) != 0 {
-				t.Fatalf("err = %v, decisions %d; want InvalidArgument and nothing asked", err, len(h.Merge.productionDecisions))
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Merge.productionDecisions)+len(h.Merge.productionApproved) != 0 {
+				t.Fatalf("err = %v, decisions %d, approved %d; want InvalidArgument and nothing asked", err, len(h.Merge.productionDecisions), len(h.Merge.productionApproved))
 			}
 		})
 	}

@@ -116,6 +116,7 @@ var unaryResponseTypes = map[string]func() proto.Message{
 	"UnsubscribeWorkspace":       func() proto.Message { return &v1.UnsubscribeWorkspaceResponse{} },
 	"UpdateDeployHold":           func() proto.Message { return &v1.UpdateDeployHoldResponse{} },
 	"UpdateProductionPause":      func() proto.Message { return &v1.UpdateProductionPauseResponse{} },
+	"RunProductionCheck":         func() proto.Message { return &v1.RunProductionCheckResponse{} },
 	"PruneStorage":               func() proto.Message { return &v1.PruneStorageResponse{} },
 	"ReapWorktrees":              func() proto.Message { return &v1.ReapWorktreesResponse{} },
 	"RollOutLanding":             func() proto.Message { return &v1.RollOutLandingResponse{} },

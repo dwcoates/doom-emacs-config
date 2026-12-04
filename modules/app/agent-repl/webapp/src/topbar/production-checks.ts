@@ -11,24 +11,46 @@
  * are drawn through the topbar's one disc drawing (src/topbar/disc-glyph.ts),
  * and the stylesheet's chip rules name this chip's hooks beside the others'.
  *
- * A CONTROL AS WELL AS A STATUS: clicking the glyph sends
- * `UpdateProductionPause` for the repository the chip carries, `pause` while
- * running and `resume` while paused. The standing is the repository's, and
- * the arm sent is the one the chip drew; a click on a chip a sibling's click
- * already changed is refused (`already_paused`, `not_paused`) and stated at the
- * chip, and every chip redraws from the push the change causes.
+ * A CONTROL AS WELL AS A STATUS: clicking the glyph opens the chip's menu,
+ * drawn as the topbar's other menus are (the reveal layer, `list-rows`, the
+ * shared row rule, the one pick path), with the daemon's two rows
+ * (`frontend.v1.TopbarProductionChecksMenu`):
+ *   - `auto` sends `UpdateProductionPause` for the repository the chip
+ *     carries, `pause` while the row is on and `resume` while it is off. A
+ *     click on a row a sibling's click already changed is refused
+ *     (`already_paused`, `not_paused`) and stated at the chip.
+ *   - `run` sends `RunProductionCheck` for that repository: its production
+ *     mediator reviews everything production logged and proposes fixes.
+ * Neither draws anything on success: every chip redraws from the push a
+ * change causes.
  */
 import { createControl, type Control } from "../control.js";
+import { RunProductionCheckResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_run_production_check_pb";
 import { UpdateProductionPauseResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_production_pause_pb";
-import type { TopbarProductionChecks } from "../../../proto/gen/ts/frontend/v1/topbar_pb";
+import type {
+  TopbarProductionChecks,
+  TopbarProductionChecksAuto,
+  TopbarProductionChecksMenu,
+  TopbarProductionChecksOptionDetail,
+  TopbarProductionChecksOptionLabel,
+  TopbarProductionChecksRun,
+} from "../../../proto/gen/ts/frontend/v1/topbar_pb";
+import type { RepositoryRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { createLogger } from "../log.js";
 import type { SentenceTable } from "../rpc/refuse.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
-import { sendChipToggle } from "./chip-toggle.js";
 import type { TopbarContext } from "./context.js";
 import { drawDiscGlyph, type DiscGlyph } from "./disc-glyph.js";
+import { sendPick } from "./pick.js";
+import { asAnchor } from "./strip.js";
 
 const log = createLogger("webapp.topbar.production-checks");
+
+/** The reveal's name, and the anchor the chip carries. */
+const PRODUCTION_CHECKS_REVEAL = "production-checks";
+
+/** The hook naming a menu row: `auto` or `run`. */
+export const PRODUCTION_CHECKS_OPTION_ATTRIBUTE = "data-production-checks-option";
 
 /**
  * The pulse glyph: a flat line with one heartbeat spike, stroked in the
@@ -70,16 +92,23 @@ const UPDATE_PRODUCTION_PAUSE_CAUSES = {
   checksOff: () => "this repository turns no production checks on",
 } as unknown as SentenceTable;
 
+/** Every cause RunProductionCheck can answer with. */
+const RUN_PRODUCTION_CHECK_CAUSES = {
+  unknownRepository: () => "the daemon holds no such repository",
+  checksOff: () => "this repository turns no production checks on",
+} as unknown as SentenceTable;
+
 /**
  * The chip, painted from its standing arm, with the daemon's tooltip, and its
- * click pausing or resuming the repository's checks.
+ * click opening the menu of the auto and run rows.
  *
- * THE WRAP CARRIES THE ARM AND THE BUTTON IS THE CONTROL, as the other chips'
- * do: a refusal is drawn inside the wrap beside the button.
+ * THE WRAP CARRIES THE ARM AND IS THE MENU'S ANCHOR, as the queue-bypass
+ * chip's is: a refusal is drawn inside the wrap beside the button.
  */
 export function drawTopbarProductionChecks(u: TopbarProductionChecks, tc: TopbarContext): HTMLElement {
   const standing = standingArm(u);
   const repository = requireMessage(u.repository, "TopbarProductionChecks.repository");
+  const menu = requireMessage(u.menu, "TopbarProductionChecks.menu");
   const chip = document.createElement("span");
   chip.className = "topbar-production-checks";
   chip.setAttribute("data-standing", standing);
@@ -87,10 +116,14 @@ export function drawTopbarProductionChecks(u: TopbarProductionChecks, tc: Topbar
 
   const button = createControl();
   button.className = "topbar-production-checks-button";
-  button.setAttribute("aria-label", standing === "running" ? "pause production checks" : "resume production checks");
+  button.setAttribute("aria-label", "choose auto or run for the production checks");
   button.append(drawDiscGlyph(PULSE_GLYPH));
+  // The chip is the control; see the model selector for the reasoning.
+  asAnchor(chip, PRODUCTION_CHECKS_REVEAL);
+  const body = (): HTMLElement => drawProductionChecksMenu(menu, repository, tc, chip, button);
+  tc.reveals.register(PRODUCTION_CHECKS_REVEAL, PRODUCTION_CHECKS_REVEAL, body);
   button.addEventListener("click", () => {
-    void switchProductionChecks(tc, chip, button, u, standing);
+    tc.reveals.toggle(PRODUCTION_CHECKS_REVEAL, PRODUCTION_CHECKS_REVEAL, body);
   });
   chip.append(button);
 
@@ -101,40 +134,154 @@ export function drawTopbarProductionChecks(u: TopbarProductionChecks, tc: Topbar
   return chip;
 }
 
+/** The reveal: the auto row above the run row, as the daemon serves them. */
+export function drawProductionChecksMenu(
+  menu: TopbarProductionChecksMenu,
+  repository: RepositoryRef,
+  tc: TopbarContext,
+  chip: HTMLElement,
+  button: Control,
+): HTMLElement {
+  const list = document.createElement("div");
+  list.className = "topbar-production-checks-options list-rows";
+  list.append(
+    drawAutoOption(requireMessage(menu.auto, "TopbarProductionChecksMenu.auto"), repository, tc, chip, button),
+    drawRunOption(requireMessage(menu.run, "TopbarProductionChecksMenu.run"), repository, tc, chip, button),
+  );
+  return list;
+}
+
+/** The auto row's arm: whether the automatic checks are on. */
+function autoArm(row: TopbarProductionChecksAuto): "on" | "off" {
+  const standing = requireCase(row.standing, "TopbarProductionChecksAuto.standing");
+  switch (standing.case) {
+    case "on":
+      return "on";
+    case "off":
+      return "off";
+    default: {
+      const other: { case: string } = standing;
+      return unreachableArm("TopbarProductionChecksAuto.standing", other.case);
+    }
+  }
+}
+
+/** A menu row's two lines: its label and its detail, both verbatim. */
+function drawOptionRow(
+  option: "auto" | "run",
+  label: TopbarProductionChecksOptionLabel | undefined,
+  detail: TopbarProductionChecksOptionDetail | undefined,
+  owner: string,
+): Control {
+  const row = createControl();
+  row.className = "topbar-production-checks-option";
+  row.setAttribute(PRODUCTION_CHECKS_OPTION_ATTRIBUTE, option);
+  const name = document.createElement("span");
+  name.className = "topbar-production-checks-option-label";
+  name.textContent = requireMessage(label, `${owner}.label`).text;
+  const line = document.createElement("span");
+  line.className = "topbar-production-checks-option-detail";
+  line.textContent = requireMessage(detail, `${owner}.detail`).text;
+  row.append(name, line);
+  return row;
+}
+
+/** The auto row, marked selected while the automatic checks run. */
+function drawAutoOption(
+  auto: TopbarProductionChecksAuto,
+  repository: RepositoryRef,
+  tc: TopbarContext,
+  chip: HTMLElement,
+  button: Control,
+): Control {
+  const arm = autoArm(auto);
+  const row = drawOptionRow("auto", auto.label, auto.detail, "TopbarProductionChecksAuto");
+  row.toggleAttribute("data-selected", arm === "on");
+  row.addEventListener("click", () => {
+    void switchProductionChecks(tc, chip, button, row, repository, arm);
+  });
+  return row;
+}
+
+/** The run row. */
+function drawRunOption(
+  run: TopbarProductionChecksRun,
+  repository: RepositoryRef,
+  tc: TopbarContext,
+  chip: HTMLElement,
+  button: Control,
+): Control {
+  const row = drawOptionRow("run", run.label, run.detail, "TopbarProductionChecksRun");
+  row.addEventListener("click", () => {
+    void runProductionCheck(tc, chip, button, row, repository);
+  });
+  return row;
+}
+
 /**
- * Send `UpdateProductionPause` for the chip's repository: `pause` when DRAWN
- * is running, `resume` when it is paused.
+ * Send `UpdateProductionPause` for the chip's repository: `pause` when the
+ * auto row was DRAWN on, `resume` when it was off.
  */
 async function switchProductionChecks(
   tc: TopbarContext,
   chip: HTMLElement,
   button: Control,
-  u: TopbarProductionChecks,
-  drawn: "running" | "paused",
+  row: Control,
+  repository: RepositoryRef,
+  drawn: "on" | "off",
 ): Promise<void> {
-  const action = drawn === "running" ? "pause" : "resume";
+  const action = drawn === "on" ? "pause" : "resume";
   // AT INFO: a person's click that stops or starts the production mediator
   // is exactly the edge someone asks about afterwards.
-  log.info("the reader switched the production checks", {
+  log.info("the reader switched the automatic production checks", {
     operation: "topbar.production-checks-switch",
-    context: { drawn, action, repository: u.repository?.dir ?? "" },
+    context: { drawn, action, repository: repository.dir },
   });
-  await sendChipToggle(tc, chip, button, {
-    rpc: "UpdateProductionPause",
-    operation: "topbar.production-checks",
-    send: (client) =>
-      client.updateProductionPause({
-        repository: u.repository,
-        action: action === "pause" ? { case: "pause", value: {} } : { case: "resume", value: {} },
-      }),
-    schema: UpdateProductionPauseResponseSchema,
-    causes: UPDATE_PRODUCTION_PAUSE_CAUSES,
-    onSuccess: (success) => {
-      const applied = requireCase(success.applied, "UpdateProductionPauseSuccess.applied");
-      log.info("the production checks were switched", {
-        operation: "topbar.production-checks-switched",
-        context: { applied: applied.case },
-      });
+  await sendPick(
+    {
+      rpc: "UpdateProductionPause",
+      send: (client) =>
+        client.updateProductionPause({
+          repository,
+          action: action === "pause" ? { case: "pause", value: {} } : { case: "resume", value: {} },
+        }),
+      schema: UpdateProductionPauseResponseSchema,
+      causes: UPDATE_PRODUCTION_PAUSE_CAUSES,
+      malformedOperation: "topbar.production-checks-switch",
+      unreadableOperation: "topbar.production-checks-malformed-refusal",
     },
+    tc,
+    chip,
+    button,
+    row,
+  );
+}
+
+/** Send `RunProductionCheck` for the chip's repository. */
+async function runProductionCheck(
+  tc: TopbarContext,
+  chip: HTMLElement,
+  button: Control,
+  row: Control,
+  repository: RepositoryRef,
+): Promise<void> {
+  // AT INFO, as the switch is: a run starts a long mediator turn.
+  log.info("the reader started an on-demand production run", {
+    operation: "topbar.production-checks-run",
+    context: { repository: repository.dir },
   });
+  await sendPick(
+    {
+      rpc: "RunProductionCheck",
+      send: (client) => client.runProductionCheck({ repository }),
+      schema: RunProductionCheckResponseSchema,
+      causes: RUN_PRODUCTION_CHECK_CAUSES,
+      malformedOperation: "topbar.production-checks-run",
+      unreadableOperation: "topbar.production-checks-malformed-refusal",
+    },
+    tc,
+    chip,
+    button,
+    row,
+  );
 }

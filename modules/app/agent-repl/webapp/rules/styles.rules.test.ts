@@ -4622,7 +4622,7 @@ describe("the persistent-wifi chip's paints (owner request, 2026-10-02)", () => 
 
   it("holds the pulse still under prefers-reduced-motion", () => {
     expect(stylesheet).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.topbar-queue-bypass\[data-settling\],\s*\.topbar-remote-control\[data-settling\],\s*\.topbar-production-checks\[data-settling\],\s*\.topbar-wifi\[data-settling\] \{ animation: none;/,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.topbar-queue-bypass\[data-settling\],\s*\.topbar-remote-control\[data-settling\],\s*\.topbar-wifi\[data-settling\] \{ animation: none;/,
     );
   });
 });
@@ -4667,7 +4667,8 @@ describe("the remote-control chip's paints (owner ruling, 2026-10-31)", () => {
   });
 
   it("pulses a chip whose toggle is settling with the wifi chip's pulse", () => {
-    expect(sharedChipRule(".topbar-wifi[data-settling]") ?? "").toMatch(/animation:\s*topbar-wifi-settling/);
+    // The production-checks chip opens a menu, so it never settles.
+    expect(sharedChipRule(".topbar-wifi[data-settling]", ["topbar-remote-control", "topbar-queue-bypass"]) ?? "").toMatch(/animation:\s*topbar-wifi-settling/);
   });
 
   it("takes the right group's quiet button box", () => {

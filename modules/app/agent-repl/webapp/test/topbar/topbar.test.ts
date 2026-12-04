@@ -178,6 +178,10 @@ describe("drawTopbarView", () => {
             standing: { case: "running", value: {} },
             repository: { id: "repo-1", dir: "/repos/one" },
             tooltip: { text: "production checks running" },
+            menu: {
+              auto: { standing: { case: "on", value: {} }, label: { text: "auto" }, detail: { text: "on" } },
+              run: { label: { text: "run" }, detail: { text: "review now" } },
+            },
           },
         }).productionChecks,
       }),

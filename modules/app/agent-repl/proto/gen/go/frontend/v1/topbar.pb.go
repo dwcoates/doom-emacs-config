@@ -1794,10 +1794,30 @@ func (x *TopbarPersistentWifiTooltip) GetText() string {
 //
 //	standing:  running → a green disc; paused → a white one.
 //
-// A STATUS AND A CONTROL: clicking the chip sends UpdateProductionPause for
-// `repository`, `pause` while running and `resume` while paused. The chip
-// draws nothing on success; it redraws from the push the change causes, and a
-// refusal is stated at the chip.
+// A STATUS AND A CONTROL: clicking the chip opens its menu, drawn as the
+// topbar's other menus are, with two rows (TopbarProductionChecksMenu):
+//
+//	auto → turns the automatic checks off or on: UpdateProductionPause for
+//	       `repository`, `pause` while running and `resume` while paused;
+//	run  → starts an on-demand production check at once:
+//	       RunProductionCheck for `repository`.
+//
+// Neither row draws anything on success; the chip redraws from the push a
+// change causes, and a refusal is stated at the chip.
+//
+//	+-TopbarProductionChecks-------------+
+//	| (pulse glyph on its disc)          |
+//	+------------------------------------+
+//	+-TopbarProductionChecksMenu---------+
+//	| +-TopbarProductionChecksAuto-----+ |
+//	| | label                          | |
+//	| | detail                         | |
+//	| +--------------------------------+ |
+//	| +-TopbarProductionChecksRun------+ |
+//	| | label                          | |
+//	| | detail                         | |
+//	| +--------------------------------+ |
+//	+------------------------------------+
 type TopbarProductionChecks struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the repository's production checks are running or paused.
@@ -1812,7 +1832,9 @@ type TopbarProductionChecks struct {
 	Repository *v1.RepositoryRef `protobuf:"bytes,3,opt,name=repository,proto3" json:"repository,omitempty"`
 	// The hover text, composed by the daemon: the standing, the production
 	// mediator it acts on by name, and what a click does.
-	Tooltip       *TopbarProductionChecksTooltip `protobuf:"bytes,4,opt,name=tooltip,proto3" json:"tooltip,omitempty"`
+	Tooltip *TopbarProductionChecksTooltip `protobuf:"bytes,4,opt,name=tooltip,proto3" json:"tooltip,omitempty"`
+	// The menu a click opens. ALWAYS SET on a chip the daemon sends.
+	Menu          *TopbarProductionChecksMenu `protobuf:"bytes,5,opt,name=menu,proto3" json:"menu,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1882,6 +1904,13 @@ func (x *TopbarProductionChecks) GetRepository() *v1.RepositoryRef {
 func (x *TopbarProductionChecks) GetTooltip() *TopbarProductionChecksTooltip {
 	if x != nil {
 		return x.Tooltip
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecks) GetMenu() *TopbarProductionChecksMenu {
+	if x != nil {
+		return x.Menu
 	}
 	return nil
 }
@@ -1979,8 +2008,8 @@ func (*TopbarProductionChecksPaused) Descriptor() ([]byte, []int) {
 // The chip's hover text.
 type TopbarProductionChecksTooltip struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Drawn verbatim ("Production checks are running, reviewed by
-	// prod-mediator · click to pause them").
+	// Drawn verbatim ("Production checks run automatically, reviewed by
+	// prod-mediator · click to choose auto or run").
 	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2023,6 +2052,395 @@ func (x *TopbarProductionChecksTooltip) GetText() string {
 	return ""
 }
 
+// The chip's menu: the automatic checks' row above the on-demand run's row,
+// always both, in that order.
+type TopbarProductionChecksMenu struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The row that turns the automatic checks off or on.
+	Auto *TopbarProductionChecksAuto `protobuf:"bytes,1,opt,name=auto,proto3" json:"auto,omitempty"`
+	// The row that starts an on-demand check now.
+	Run           *TopbarProductionChecksRun `protobuf:"bytes,2,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksMenu) Reset() {
+	*x = TopbarProductionChecksMenu{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksMenu) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksMenu) ProtoMessage() {}
+
+func (x *TopbarProductionChecksMenu) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksMenu.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksMenu) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *TopbarProductionChecksMenu) GetAuto() *TopbarProductionChecksAuto {
+	if x != nil {
+		return x.Auto
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksMenu) GetRun() *TopbarProductionChecksRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+// THE AUTO ROW: whether each landing's span is told to the production
+// mediator as it closes. A click turns that over through
+// UpdateProductionPause, the same standing the chip's disc paints, restated
+// on the row so the row is drawn from its own message alone.
+type TopbarProductionChecksAuto struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the automatic checks are on, which marks the row selected.
+	//
+	// Types that are valid to be assigned to Standing:
+	//
+	//	*TopbarProductionChecksAuto_On
+	//	*TopbarProductionChecksAuto_Off
+	Standing isTopbarProductionChecksAuto_Standing `protobuf_oneof:"standing"`
+	// The row's name, drawn verbatim ("auto").
+	Label *TopbarProductionChecksOptionLabel `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// The row's second line, drawn verbatim: what the automatic checks do and
+	// what a click does now.
+	Detail        *TopbarProductionChecksOptionDetail `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksAuto) Reset() {
+	*x = TopbarProductionChecksAuto{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksAuto) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksAuto) ProtoMessage() {}
+
+func (x *TopbarProductionChecksAuto) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksAuto.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksAuto) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TopbarProductionChecksAuto) GetStanding() isTopbarProductionChecksAuto_Standing {
+	if x != nil {
+		return x.Standing
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksAuto) GetOn() *TopbarProductionChecksAutoOn {
+	if x != nil {
+		if x, ok := x.Standing.(*TopbarProductionChecksAuto_On); ok {
+			return x.On
+		}
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksAuto) GetOff() *TopbarProductionChecksAutoOff {
+	if x != nil {
+		if x, ok := x.Standing.(*TopbarProductionChecksAuto_Off); ok {
+			return x.Off
+		}
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksAuto) GetLabel() *TopbarProductionChecksOptionLabel {
+	if x != nil {
+		return x.Label
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksAuto) GetDetail() *TopbarProductionChecksOptionDetail {
+	if x != nil {
+		return x.Detail
+	}
+	return nil
+}
+
+type isTopbarProductionChecksAuto_Standing interface {
+	isTopbarProductionChecksAuto_Standing()
+}
+
+type TopbarProductionChecksAuto_On struct {
+	// On: the row is drawn selected, and a click pauses the checks.
+	On *TopbarProductionChecksAutoOn `protobuf:"bytes,1,opt,name=on,proto3,oneof"`
+}
+
+type TopbarProductionChecksAuto_Off struct {
+	// Off: the row is drawn unselected, and a click resumes the checks.
+	Off *TopbarProductionChecksAutoOff `protobuf:"bytes,2,opt,name=off,proto3,oneof"`
+}
+
+func (*TopbarProductionChecksAuto_On) isTopbarProductionChecksAuto_Standing() {}
+
+func (*TopbarProductionChecksAuto_Off) isTopbarProductionChecksAuto_Standing() {}
+
+// The automatic checks run. No fields.
+type TopbarProductionChecksAutoOn struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksAutoOn) Reset() {
+	*x = TopbarProductionChecksAutoOn{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksAutoOn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksAutoOn) ProtoMessage() {}
+
+func (x *TopbarProductionChecksAutoOn) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksAutoOn.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksAutoOn) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{32}
+}
+
+// The automatic checks are paused. No fields.
+type TopbarProductionChecksAutoOff struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksAutoOff) Reset() {
+	*x = TopbarProductionChecksAutoOff{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksAutoOff) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksAutoOff) ProtoMessage() {}
+
+func (x *TopbarProductionChecksAutoOff) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksAutoOff.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksAutoOff) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{33}
+}
+
+// THE RUN ROW: a click sends RunProductionCheck, which tells the production
+// mediator at once to review everything production logged that agent-repl
+// still keeps and to PROPOSE its dispatches for the user to approve. Offered
+// whether the automatic checks run or not.
+type TopbarProductionChecksRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The row's name, drawn verbatim ("run").
+	Label *TopbarProductionChecksOptionLabel `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	// The row's second line, drawn verbatim: what a run does.
+	Detail        *TopbarProductionChecksOptionDetail `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksRun) Reset() {
+	*x = TopbarProductionChecksRun{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksRun) ProtoMessage() {}
+
+func (x *TopbarProductionChecksRun) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksRun.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksRun) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *TopbarProductionChecksRun) GetLabel() *TopbarProductionChecksOptionLabel {
+	if x != nil {
+		return x.Label
+	}
+	return nil
+}
+
+func (x *TopbarProductionChecksRun) GetDetail() *TopbarProductionChecksOptionDetail {
+	if x != nil {
+		return x.Detail
+	}
+	return nil
+}
+
+// A menu row's name.
+type TopbarProductionChecksOptionLabel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Drawn verbatim.
+	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksOptionLabel) Reset() {
+	*x = TopbarProductionChecksOptionLabel{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksOptionLabel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksOptionLabel) ProtoMessage() {}
+
+func (x *TopbarProductionChecksOptionLabel) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksOptionLabel.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksOptionLabel) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *TopbarProductionChecksOptionLabel) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// A menu row's second line.
+type TopbarProductionChecksOptionDetail struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Drawn verbatim.
+	Text          string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TopbarProductionChecksOptionDetail) Reset() {
+	*x = TopbarProductionChecksOptionDetail{}
+	mi := &file_frontend_v1_topbar_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TopbarProductionChecksOptionDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TopbarProductionChecksOptionDetail) ProtoMessage() {}
+
+func (x *TopbarProductionChecksOptionDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_topbar_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TopbarProductionChecksOptionDetail.ProtoReflect.Descriptor instead.
+func (*TopbarProductionChecksOptionDetail) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *TopbarProductionChecksOptionDetail) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 // The permission-mode picker: the mode in force and the modes this session
 // may switch to (the daemon serves exactly the set SetPermissionMode will
 // accept — an ungated mode only where creation consented to it). Modes are
@@ -2041,7 +2459,7 @@ type TopbarPermissionModePicker struct {
 
 func (x *TopbarPermissionModePicker) Reset() {
 	*x = TopbarPermissionModePicker{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[30]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +2471,7 @@ func (x *TopbarPermissionModePicker) String() string {
 func (*TopbarPermissionModePicker) ProtoMessage() {}
 
 func (x *TopbarPermissionModePicker) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[30]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +2484,7 @@ func (x *TopbarPermissionModePicker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarPermissionModePicker.ProtoReflect.Descriptor instead.
 func (*TopbarPermissionModePicker) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{30}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *TopbarPermissionModePicker) GetCurrent() *TopbarPermissionModeOption {
@@ -2096,7 +2514,7 @@ type TopbarPermissionModeOption struct {
 
 func (x *TopbarPermissionModeOption) Reset() {
 	*x = TopbarPermissionModeOption{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[31]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2108,7 +2526,7 @@ func (x *TopbarPermissionModeOption) String() string {
 func (*TopbarPermissionModeOption) ProtoMessage() {}
 
 func (x *TopbarPermissionModeOption) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[31]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2121,7 +2539,7 @@ func (x *TopbarPermissionModeOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarPermissionModeOption.ProtoReflect.Descriptor instead.
 func (*TopbarPermissionModeOption) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{31}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *TopbarPermissionModeOption) GetMode() string {
@@ -2173,7 +2591,7 @@ type TopbarContextChip struct {
 
 func (x *TopbarContextChip) Reset() {
 	*x = TopbarContextChip{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[32]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2185,7 +2603,7 @@ func (x *TopbarContextChip) String() string {
 func (*TopbarContextChip) ProtoMessage() {}
 
 func (x *TopbarContextChip) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[32]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2198,7 +2616,7 @@ func (x *TopbarContextChip) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarContextChip.ProtoReflect.Descriptor instead.
 func (*TopbarContextChip) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{32}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *TopbarContextChip) GetText() string {
@@ -2270,7 +2688,7 @@ type TopbarAccount struct {
 
 func (x *TopbarAccount) Reset() {
 	*x = TopbarAccount{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[33]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2282,7 +2700,7 @@ func (x *TopbarAccount) String() string {
 func (*TopbarAccount) ProtoMessage() {}
 
 func (x *TopbarAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[33]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2295,7 +2713,7 @@ func (x *TopbarAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAccount.ProtoReflect.Descriptor instead.
 func (*TopbarAccount) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{33}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TopbarAccount) GetState() isTopbarAccount_State {
@@ -2367,7 +2785,7 @@ type TopbarAccountSignInRequest struct {
 
 func (x *TopbarAccountSignInRequest) Reset() {
 	*x = TopbarAccountSignInRequest{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[34]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2379,7 +2797,7 @@ func (x *TopbarAccountSignInRequest) String() string {
 func (*TopbarAccountSignInRequest) ProtoMessage() {}
 
 func (x *TopbarAccountSignInRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[34]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2392,7 +2810,7 @@ func (x *TopbarAccountSignInRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAccountSignInRequest.ProtoReflect.Descriptor instead.
 func (*TopbarAccountSignInRequest) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{34}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *TopbarAccountSignInRequest) GetRequestId() string {
@@ -2412,7 +2830,7 @@ type TopbarAccountLoggedIn struct {
 
 func (x *TopbarAccountLoggedIn) Reset() {
 	*x = TopbarAccountLoggedIn{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[35]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2424,7 +2842,7 @@ func (x *TopbarAccountLoggedIn) String() string {
 func (*TopbarAccountLoggedIn) ProtoMessage() {}
 
 func (x *TopbarAccountLoggedIn) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[35]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2437,7 +2855,7 @@ func (x *TopbarAccountLoggedIn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAccountLoggedIn.ProtoReflect.Descriptor instead.
 func (*TopbarAccountLoggedIn) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{35}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *TopbarAccountLoggedIn) GetEmail() string {
@@ -2455,7 +2873,7 @@ type TopbarAccountLoggedOut struct {
 
 func (x *TopbarAccountLoggedOut) Reset() {
 	*x = TopbarAccountLoggedOut{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[36]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2467,7 +2885,7 @@ func (x *TopbarAccountLoggedOut) String() string {
 func (*TopbarAccountLoggedOut) ProtoMessage() {}
 
 func (x *TopbarAccountLoggedOut) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[36]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2480,7 +2898,7 @@ func (x *TopbarAccountLoggedOut) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAccountLoggedOut.ProtoReflect.Descriptor instead.
 func (*TopbarAccountLoggedOut) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{36}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{43}
 }
 
 // One account root the session may spend as. THE ARM IS THE STATE here for
@@ -2504,7 +2922,7 @@ type TopbarAccountOption struct {
 
 func (x *TopbarAccountOption) Reset() {
 	*x = TopbarAccountOption{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[37]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2516,7 +2934,7 @@ func (x *TopbarAccountOption) String() string {
 func (*TopbarAccountOption) ProtoMessage() {}
 
 func (x *TopbarAccountOption) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[37]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2529,7 +2947,7 @@ func (x *TopbarAccountOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAccountOption.ProtoReflect.Descriptor instead.
 func (*TopbarAccountOption) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{37}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *TopbarAccountOption) GetConfigDir() string {
@@ -2614,7 +3032,7 @@ type TopbarTitle struct {
 
 func (x *TopbarTitle) Reset() {
 	*x = TopbarTitle{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[38]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2626,7 +3044,7 @@ func (x *TopbarTitle) String() string {
 func (*TopbarTitle) ProtoMessage() {}
 
 func (x *TopbarTitle) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[38]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2639,7 +3057,7 @@ func (x *TopbarTitle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitle.ProtoReflect.Descriptor instead.
 func (*TopbarTitle) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{38}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *TopbarTitle) GetText() string {
@@ -2681,7 +3099,7 @@ type TopbarTitleChildMenu struct {
 
 func (x *TopbarTitleChildMenu) Reset() {
 	*x = TopbarTitleChildMenu{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[39]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2693,7 +3111,7 @@ func (x *TopbarTitleChildMenu) String() string {
 func (*TopbarTitleChildMenu) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenu) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[39]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2706,7 +3124,7 @@ func (x *TopbarTitleChildMenu) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenu.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenu) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{39}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *TopbarTitleChildMenu) GetItems() []*TopbarTitleChildMenuItem {
@@ -2737,7 +3155,7 @@ type TopbarTitleChildMenuItem struct {
 
 func (x *TopbarTitleChildMenuItem) Reset() {
 	*x = TopbarTitleChildMenuItem{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[40]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2749,7 +3167,7 @@ func (x *TopbarTitleChildMenuItem) String() string {
 func (*TopbarTitleChildMenuItem) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItem) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[40]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2762,7 +3180,7 @@ func (x *TopbarTitleChildMenuItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenuItem.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItem) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{40}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *TopbarTitleChildMenuItem) GetTitle() *TopbarTitleChildMenuItemTitle {
@@ -2804,7 +3222,7 @@ type TopbarTitleChildMenuItemTitle struct {
 
 func (x *TopbarTitleChildMenuItemTitle) Reset() {
 	*x = TopbarTitleChildMenuItemTitle{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[41]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2816,7 +3234,7 @@ func (x *TopbarTitleChildMenuItemTitle) String() string {
 func (*TopbarTitleChildMenuItemTitle) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemTitle) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[41]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2829,7 +3247,7 @@ func (x *TopbarTitleChildMenuItemTitle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenuItemTitle.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemTitle) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{41}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *TopbarTitleChildMenuItemTitle) GetText() string {
@@ -2850,7 +3268,7 @@ type TopbarTitleChildMenuItemName struct {
 
 func (x *TopbarTitleChildMenuItemName) Reset() {
 	*x = TopbarTitleChildMenuItemName{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[42]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2862,7 +3280,7 @@ func (x *TopbarTitleChildMenuItemName) String() string {
 func (*TopbarTitleChildMenuItemName) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemName) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[42]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2875,7 +3293,7 @@ func (x *TopbarTitleChildMenuItemName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenuItemName.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemName) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{42}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *TopbarTitleChildMenuItemName) GetText() string {
@@ -2902,7 +3320,7 @@ type TopbarTitleChildMenuItemBadge struct {
 
 func (x *TopbarTitleChildMenuItemBadge) Reset() {
 	*x = TopbarTitleChildMenuItemBadge{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[43]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2914,7 +3332,7 @@ func (x *TopbarTitleChildMenuItemBadge) String() string {
 func (*TopbarTitleChildMenuItemBadge) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemBadge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[43]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2927,7 +3345,7 @@ func (x *TopbarTitleChildMenuItemBadge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenuItemBadge.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemBadge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{43}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *TopbarTitleChildMenuItemBadge) GetStanding() isTopbarTitleChildMenuItemBadge_Standing {
@@ -2982,7 +3400,7 @@ type TopbarTitleChildMenuItemBadgeMerged struct {
 
 func (x *TopbarTitleChildMenuItemBadgeMerged) Reset() {
 	*x = TopbarTitleChildMenuItemBadgeMerged{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[44]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2994,7 +3412,7 @@ func (x *TopbarTitleChildMenuItemBadgeMerged) String() string {
 func (*TopbarTitleChildMenuItemBadgeMerged) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemBadgeMerged) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[44]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3007,7 +3425,7 @@ func (x *TopbarTitleChildMenuItemBadgeMerged) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use TopbarTitleChildMenuItemBadgeMerged.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemBadgeMerged) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{44}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{51}
 }
 
 // The child closed without landing.
@@ -3019,7 +3437,7 @@ type TopbarTitleChildMenuItemBadgeClosed struct {
 
 func (x *TopbarTitleChildMenuItemBadgeClosed) Reset() {
 	*x = TopbarTitleChildMenuItemBadgeClosed{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[45]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3031,7 +3449,7 @@ func (x *TopbarTitleChildMenuItemBadgeClosed) String() string {
 func (*TopbarTitleChildMenuItemBadgeClosed) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemBadgeClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[45]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3044,7 +3462,7 @@ func (x *TopbarTitleChildMenuItemBadgeClosed) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use TopbarTitleChildMenuItemBadgeClosed.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemBadgeClosed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{45}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{52}
 }
 
 // A click on the row selects the child: agentrepl.v1.SelectWorkspace with
@@ -3060,7 +3478,7 @@ type TopbarTitleChildMenuItemSelect struct {
 
 func (x *TopbarTitleChildMenuItemSelect) Reset() {
 	*x = TopbarTitleChildMenuItemSelect{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[46]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3072,7 +3490,7 @@ func (x *TopbarTitleChildMenuItemSelect) String() string {
 func (*TopbarTitleChildMenuItemSelect) ProtoMessage() {}
 
 func (x *TopbarTitleChildMenuItemSelect) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[46]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3085,7 +3503,7 @@ func (x *TopbarTitleChildMenuItemSelect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleChildMenuItemSelect.ProtoReflect.Descriptor instead.
 func (*TopbarTitleChildMenuItemSelect) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{46}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *TopbarTitleChildMenuItemSelect) GetTarget() *v1.WorkspaceRef {
@@ -3111,7 +3529,7 @@ type TopbarTitleDescription struct {
 
 func (x *TopbarTitleDescription) Reset() {
 	*x = TopbarTitleDescription{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[47]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3123,7 +3541,7 @@ func (x *TopbarTitleDescription) String() string {
 func (*TopbarTitleDescription) ProtoMessage() {}
 
 func (x *TopbarTitleDescription) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[47]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3136,7 +3554,7 @@ func (x *TopbarTitleDescription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarTitleDescription.ProtoReflect.Descriptor instead.
 func (*TopbarTitleDescription) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{47}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *TopbarTitleDescription) GetText() string {
@@ -3162,7 +3580,7 @@ type TopbarWorkspaceNameLinks struct {
 
 func (x *TopbarWorkspaceNameLinks) Reset() {
 	*x = TopbarWorkspaceNameLinks{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[48]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3174,7 +3592,7 @@ func (x *TopbarWorkspaceNameLinks) String() string {
 func (*TopbarWorkspaceNameLinks) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinks) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[48]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3187,7 +3605,7 @@ func (x *TopbarWorkspaceNameLinks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceNameLinks.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinks) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{48}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *TopbarWorkspaceNameLinks) GetOpens() isTopbarWorkspaceNameLinks_Opens {
@@ -3229,7 +3647,7 @@ type TopbarWorkspaceNameLinkMenu struct {
 
 func (x *TopbarWorkspaceNameLinkMenu) Reset() {
 	*x = TopbarWorkspaceNameLinkMenu{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[49]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3241,7 +3659,7 @@ func (x *TopbarWorkspaceNameLinkMenu) String() string {
 func (*TopbarWorkspaceNameLinkMenu) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkMenu) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[49]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3254,7 +3672,7 @@ func (x *TopbarWorkspaceNameLinkMenu) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceNameLinkMenu.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkMenu) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{49}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *TopbarWorkspaceNameLinkMenu) GetItems() []*TopbarWorkspaceNameLinkMenuItem {
@@ -3303,7 +3721,7 @@ type TopbarWorkspaceNameLinkMenuItem struct {
 
 func (x *TopbarWorkspaceNameLinkMenuItem) Reset() {
 	*x = TopbarWorkspaceNameLinkMenuItem{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[50]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3315,7 +3733,7 @@ func (x *TopbarWorkspaceNameLinkMenuItem) String() string {
 func (*TopbarWorkspaceNameLinkMenuItem) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkMenuItem) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[50]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3328,7 +3746,7 @@ func (x *TopbarWorkspaceNameLinkMenuItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceNameLinkMenuItem.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkMenuItem) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{50}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *TopbarWorkspaceNameLinkMenuItem) GetLabel() string {
@@ -3394,7 +3812,7 @@ type TopbarWorkspaceNameLinkBadge struct {
 
 func (x *TopbarWorkspaceNameLinkBadge) Reset() {
 	*x = TopbarWorkspaceNameLinkBadge{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[51]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3406,7 +3824,7 @@ func (x *TopbarWorkspaceNameLinkBadge) String() string {
 func (*TopbarWorkspaceNameLinkBadge) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkBadge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[51]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3419,7 +3837,7 @@ func (x *TopbarWorkspaceNameLinkBadge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceNameLinkBadge.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkBadge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{51}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TopbarWorkspaceNameLinkBadge) GetState() isTopbarWorkspaceNameLinkBadge_State {
@@ -3507,7 +3925,7 @@ type TopbarWorkspaceNameLinkBadgeOpen struct {
 
 func (x *TopbarWorkspaceNameLinkBadgeOpen) Reset() {
 	*x = TopbarWorkspaceNameLinkBadgeOpen{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3519,7 +3937,7 @@ func (x *TopbarWorkspaceNameLinkBadgeOpen) String() string {
 func (*TopbarWorkspaceNameLinkBadgeOpen) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkBadgeOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[52]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3532,7 +3950,7 @@ func (x *TopbarWorkspaceNameLinkBadgeOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceNameLinkBadgeOpen.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkBadgeOpen) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{52}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{59}
 }
 
 // The pull request is a draft. DELIBERATELY EMPTY: the arm is the state.
@@ -3544,7 +3962,7 @@ type TopbarWorkspaceNameLinkBadgeDraft struct {
 
 func (x *TopbarWorkspaceNameLinkBadgeDraft) Reset() {
 	*x = TopbarWorkspaceNameLinkBadgeDraft{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[53]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3556,7 +3974,7 @@ func (x *TopbarWorkspaceNameLinkBadgeDraft) String() string {
 func (*TopbarWorkspaceNameLinkBadgeDraft) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkBadgeDraft) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[53]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3569,7 +3987,7 @@ func (x *TopbarWorkspaceNameLinkBadgeDraft) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use TopbarWorkspaceNameLinkBadgeDraft.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkBadgeDraft) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{53}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{60}
 }
 
 // The pull request merged. DELIBERATELY EMPTY: the arm is the state.
@@ -3581,7 +3999,7 @@ type TopbarWorkspaceNameLinkBadgeMerged struct {
 
 func (x *TopbarWorkspaceNameLinkBadgeMerged) Reset() {
 	*x = TopbarWorkspaceNameLinkBadgeMerged{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[54]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3593,7 +4011,7 @@ func (x *TopbarWorkspaceNameLinkBadgeMerged) String() string {
 func (*TopbarWorkspaceNameLinkBadgeMerged) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkBadgeMerged) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[54]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3606,7 +4024,7 @@ func (x *TopbarWorkspaceNameLinkBadgeMerged) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use TopbarWorkspaceNameLinkBadgeMerged.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkBadgeMerged) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{54}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{61}
 }
 
 // The pull request closed unmerged. DELIBERATELY EMPTY: the arm is the state.
@@ -3618,7 +4036,7 @@ type TopbarWorkspaceNameLinkBadgeClosed struct {
 
 func (x *TopbarWorkspaceNameLinkBadgeClosed) Reset() {
 	*x = TopbarWorkspaceNameLinkBadgeClosed{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[55]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3630,7 +4048,7 @@ func (x *TopbarWorkspaceNameLinkBadgeClosed) String() string {
 func (*TopbarWorkspaceNameLinkBadgeClosed) ProtoMessage() {}
 
 func (x *TopbarWorkspaceNameLinkBadgeClosed) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[55]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3643,7 +4061,7 @@ func (x *TopbarWorkspaceNameLinkBadgeClosed) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use TopbarWorkspaceNameLinkBadgeClosed.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceNameLinkBadgeClosed) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{55}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{62}
 }
 
 // The workspace's name as the registry holds it: drawn on the heading's
@@ -3671,7 +4089,7 @@ type TopbarWorkspaceName struct {
 
 func (x *TopbarWorkspaceName) Reset() {
 	*x = TopbarWorkspaceName{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[56]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3683,7 +4101,7 @@ func (x *TopbarWorkspaceName) String() string {
 func (*TopbarWorkspaceName) ProtoMessage() {}
 
 func (x *TopbarWorkspaceName) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[56]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3696,7 +4114,7 @@ func (x *TopbarWorkspaceName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarWorkspaceName.ProtoReflect.Descriptor instead.
 func (*TopbarWorkspaceName) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{56}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *TopbarWorkspaceName) GetText() string {
@@ -3731,7 +4149,7 @@ type TopbarSessionLine struct {
 
 func (x *TopbarSessionLine) Reset() {
 	*x = TopbarSessionLine{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[57]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3743,7 +4161,7 @@ func (x *TopbarSessionLine) String() string {
 func (*TopbarSessionLine) ProtoMessage() {}
 
 func (x *TopbarSessionLine) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[57]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3756,7 +4174,7 @@ func (x *TopbarSessionLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarSessionLine.ProtoReflect.Descriptor instead.
 func (*TopbarSessionLine) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{57}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *TopbarSessionLine) GetText() string {
@@ -3789,7 +4207,7 @@ type TopbarModelSelector struct {
 
 func (x *TopbarModelSelector) Reset() {
 	*x = TopbarModelSelector{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[58]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3801,7 +4219,7 @@ func (x *TopbarModelSelector) String() string {
 func (*TopbarModelSelector) ProtoMessage() {}
 
 func (x *TopbarModelSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[58]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3814,7 +4232,7 @@ func (x *TopbarModelSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarModelSelector.ProtoReflect.Descriptor instead.
 func (*TopbarModelSelector) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{58}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *TopbarModelSelector) GetSelected() *v11.ModelOption {
@@ -3860,7 +4278,7 @@ type TopbarEffortSelector struct {
 
 func (x *TopbarEffortSelector) Reset() {
 	*x = TopbarEffortSelector{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[59]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3872,7 +4290,7 @@ func (x *TopbarEffortSelector) String() string {
 func (*TopbarEffortSelector) ProtoMessage() {}
 
 func (x *TopbarEffortSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[59]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3885,7 +4303,7 @@ func (x *TopbarEffortSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarEffortSelector.ProtoReflect.Descriptor instead.
 func (*TopbarEffortSelector) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{59}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *TopbarEffortSelector) GetSupport() isTopbarEffortSelector_Support {
@@ -3947,7 +4365,7 @@ type TopbarEffortSelectorSupported struct {
 
 func (x *TopbarEffortSelectorSupported) Reset() {
 	*x = TopbarEffortSelectorSupported{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[60]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3959,7 +4377,7 @@ func (x *TopbarEffortSelectorSupported) String() string {
 func (*TopbarEffortSelectorSupported) ProtoMessage() {}
 
 func (x *TopbarEffortSelectorSupported) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[60]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3972,7 +4390,7 @@ func (x *TopbarEffortSelectorSupported) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarEffortSelectorSupported.ProtoReflect.Descriptor instead.
 func (*TopbarEffortSelectorSupported) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{60}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *TopbarEffortSelectorSupported) GetCurrent() *TopbarEffortOption {
@@ -3998,7 +4416,7 @@ type TopbarEffortSelectorUnsupported struct {
 
 func (x *TopbarEffortSelectorUnsupported) Reset() {
 	*x = TopbarEffortSelectorUnsupported{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[61]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4010,7 +4428,7 @@ func (x *TopbarEffortSelectorUnsupported) String() string {
 func (*TopbarEffortSelectorUnsupported) ProtoMessage() {}
 
 func (x *TopbarEffortSelectorUnsupported) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[61]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4023,7 +4441,7 @@ func (x *TopbarEffortSelectorUnsupported) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarEffortSelectorUnsupported.ProtoReflect.Descriptor instead.
 func (*TopbarEffortSelectorUnsupported) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{61}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{68}
 }
 
 // One effort level the selector offers.
@@ -4039,7 +4457,7 @@ type TopbarEffortOption struct {
 
 func (x *TopbarEffortOption) Reset() {
 	*x = TopbarEffortOption{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[62]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4051,7 +4469,7 @@ func (x *TopbarEffortOption) String() string {
 func (*TopbarEffortOption) ProtoMessage() {}
 
 func (x *TopbarEffortOption) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[62]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4064,7 +4482,7 @@ func (x *TopbarEffortOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarEffortOption.ProtoReflect.Descriptor instead.
 func (*TopbarEffortOption) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{62}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *TopbarEffortOption) GetLevel() v11.AgentEffortLevel {
@@ -4108,7 +4526,7 @@ type TopbarConnectivity struct {
 
 func (x *TopbarConnectivity) Reset() {
 	*x = TopbarConnectivity{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[63]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4120,7 +4538,7 @@ func (x *TopbarConnectivity) String() string {
 func (*TopbarConnectivity) ProtoMessage() {}
 
 func (x *TopbarConnectivity) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[63]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4133,7 +4551,7 @@ func (x *TopbarConnectivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarConnectivity.ProtoReflect.Descriptor instead.
 func (*TopbarConnectivity) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{63}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *TopbarConnectivity) GetTone() string {
@@ -4191,7 +4609,7 @@ type TopbarAgentReplSession struct {
 
 func (x *TopbarAgentReplSession) Reset() {
 	*x = TopbarAgentReplSession{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[64]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4203,7 +4621,7 @@ func (x *TopbarAgentReplSession) String() string {
 func (*TopbarAgentReplSession) ProtoMessage() {}
 
 func (x *TopbarAgentReplSession) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[64]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4216,7 +4634,7 @@ func (x *TopbarAgentReplSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarAgentReplSession.ProtoReflect.Descriptor instead.
 func (*TopbarAgentReplSession) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{64}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *TopbarAgentReplSession) GetStartedAtMs() int64 {
@@ -4276,7 +4694,7 @@ type TopbarSessionBeganLogin struct {
 
 func (x *TopbarSessionBeganLogin) Reset() {
 	*x = TopbarSessionBeganLogin{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[65]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4288,7 +4706,7 @@ func (x *TopbarSessionBeganLogin) String() string {
 func (*TopbarSessionBeganLogin) ProtoMessage() {}
 
 func (x *TopbarSessionBeganLogin) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[65]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4301,7 +4719,7 @@ func (x *TopbarSessionBeganLogin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarSessionBeganLogin.ProtoReflect.Descriptor instead.
 func (*TopbarSessionBeganLogin) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{65}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{72}
 }
 
 // This Emacs starting began the session.
@@ -4313,7 +4731,7 @@ type TopbarSessionBeganEditorStart struct {
 
 func (x *TopbarSessionBeganEditorStart) Reset() {
 	*x = TopbarSessionBeganEditorStart{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[66]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4325,7 +4743,7 @@ func (x *TopbarSessionBeganEditorStart) String() string {
 func (*TopbarSessionBeganEditorStart) ProtoMessage() {}
 
 func (x *TopbarSessionBeganEditorStart) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[66]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4338,7 +4756,7 @@ func (x *TopbarSessionBeganEditorStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopbarSessionBeganEditorStart.ProtoReflect.Descriptor instead.
 func (*TopbarSessionBeganEditorStart) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{66}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{73}
 }
 
 // The token-breakdown menu, fully resolved. Sections and rows arrive in
@@ -4356,7 +4774,7 @@ type TokenBreakdownView struct {
 
 func (x *TokenBreakdownView) Reset() {
 	*x = TokenBreakdownView{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[67]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4368,7 +4786,7 @@ func (x *TokenBreakdownView) String() string {
 func (*TokenBreakdownView) ProtoMessage() {}
 
 func (x *TokenBreakdownView) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[67]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4381,7 +4799,7 @@ func (x *TokenBreakdownView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenBreakdownView.ProtoReflect.Descriptor instead.
 func (*TokenBreakdownView) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{67}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *TokenBreakdownView) GetSections() []*TokenBreakdownSection {
@@ -4404,7 +4822,7 @@ type TokenBreakdownSection struct {
 
 func (x *TokenBreakdownSection) Reset() {
 	*x = TokenBreakdownSection{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[68]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4416,7 +4834,7 @@ func (x *TokenBreakdownSection) String() string {
 func (*TokenBreakdownSection) ProtoMessage() {}
 
 func (x *TokenBreakdownSection) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[68]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4429,7 +4847,7 @@ func (x *TokenBreakdownSection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenBreakdownSection.ProtoReflect.Descriptor instead.
 func (*TokenBreakdownSection) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{68}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *TokenBreakdownSection) GetHeading() *TokenBreakdownHeading {
@@ -4457,7 +4875,7 @@ type TokenBreakdownHeading struct {
 
 func (x *TokenBreakdownHeading) Reset() {
 	*x = TokenBreakdownHeading{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[69]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4469,7 +4887,7 @@ func (x *TokenBreakdownHeading) String() string {
 func (*TokenBreakdownHeading) ProtoMessage() {}
 
 func (x *TokenBreakdownHeading) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[69]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4482,7 +4900,7 @@ func (x *TokenBreakdownHeading) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenBreakdownHeading.ProtoReflect.Descriptor instead.
 func (*TokenBreakdownHeading) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{69}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *TokenBreakdownHeading) GetText() string {
@@ -4516,7 +4934,7 @@ type TokenBreakdownRow struct {
 
 func (x *TokenBreakdownRow) Reset() {
 	*x = TokenBreakdownRow{}
-	mi := &file_frontend_v1_topbar_proto_msgTypes[70]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4528,7 +4946,7 @@ func (x *TokenBreakdownRow) String() string {
 func (*TokenBreakdownRow) ProtoMessage() {}
 
 func (x *TokenBreakdownRow) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_topbar_proto_msgTypes[70]
+	mi := &file_frontend_v1_topbar_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4541,7 +4959,7 @@ func (x *TokenBreakdownRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TokenBreakdownRow.ProtoReflect.Descriptor instead.
 func (*TokenBreakdownRow) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{70}
+	return file_frontend_v1_topbar_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *TokenBreakdownRow) GetLabel() string {
@@ -4665,19 +5083,39 @@ const file_frontend_v1_topbar_proto_rawDesc = "" +
 	"\x19TopbarPersistentWifiNoLid\"\"\n" +
 	" TopbarPersistentWifiLidUnwatched\"1\n" +
 	"\x1bTopbarPersistentWifiTooltip\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\xb4\x02\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xf1\x02\n" +
 	"\x16TopbarProductionChecks\x12F\n" +
 	"\arunning\x18\x01 \x01(\v2*.frontend.v1.TopbarProductionChecksRunningH\x00R\arunning\x12C\n" +
 	"\x06paused\x18\x02 \x01(\v2).frontend.v1.TopbarProductionChecksPausedH\x00R\x06paused\x12;\n" +
 	"\n" +
 	"repository\x18\x03 \x01(\v2\x1b.workspace.v1.RepositoryRefR\n" +
 	"repository\x12D\n" +
-	"\atooltip\x18\x04 \x01(\v2*.frontend.v1.TopbarProductionChecksTooltipR\atooltipB\n" +
+	"\atooltip\x18\x04 \x01(\v2*.frontend.v1.TopbarProductionChecksTooltipR\atooltip\x12;\n" +
+	"\x04menu\x18\x05 \x01(\v2'.frontend.v1.TopbarProductionChecksMenuR\x04menuB\n" +
 	"\n" +
 	"\bstanding\"\x1f\n" +
 	"\x1dTopbarProductionChecksRunning\"\x1e\n" +
 	"\x1cTopbarProductionChecksPaused\"3\n" +
 	"\x1dTopbarProductionChecksTooltip\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\x93\x01\n" +
+	"\x1aTopbarProductionChecksMenu\x12;\n" +
+	"\x04auto\x18\x01 \x01(\v2'.frontend.v1.TopbarProductionChecksAutoR\x04auto\x128\n" +
+	"\x03run\x18\x02 \x01(\v2&.frontend.v1.TopbarProductionChecksRunR\x03run\"\xb4\x02\n" +
+	"\x1aTopbarProductionChecksAuto\x12;\n" +
+	"\x02on\x18\x01 \x01(\v2).frontend.v1.TopbarProductionChecksAutoOnH\x00R\x02on\x12>\n" +
+	"\x03off\x18\x02 \x01(\v2*.frontend.v1.TopbarProductionChecksAutoOffH\x00R\x03off\x12D\n" +
+	"\x05label\x18\x03 \x01(\v2..frontend.v1.TopbarProductionChecksOptionLabelR\x05label\x12G\n" +
+	"\x06detail\x18\x04 \x01(\v2/.frontend.v1.TopbarProductionChecksOptionDetailR\x06detailB\n" +
+	"\n" +
+	"\bstanding\"\x1e\n" +
+	"\x1cTopbarProductionChecksAutoOn\"\x1f\n" +
+	"\x1dTopbarProductionChecksAutoOff\"\xaa\x01\n" +
+	"\x19TopbarProductionChecksRun\x12D\n" +
+	"\x05label\x18\x01 \x01(\v2..frontend.v1.TopbarProductionChecksOptionLabelR\x05label\x12G\n" +
+	"\x06detail\x18\x02 \x01(\v2/.frontend.v1.TopbarProductionChecksOptionDetailR\x06detail\"7\n" +
+	"!TopbarProductionChecksOptionLabel\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"8\n" +
+	"\"TopbarProductionChecksOptionDetail\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"\xa2\x01\n" +
 	"\x1aTopbarPermissionModePicker\x12A\n" +
 	"\acurrent\x18\x01 \x01(\v2'.frontend.v1.TopbarPermissionModeOptionR\acurrent\x12A\n" +
@@ -4843,7 +5281,7 @@ func file_frontend_v1_topbar_proto_rawDescGZIP() []byte {
 }
 
 var file_frontend_v1_topbar_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_frontend_v1_topbar_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
+var file_frontend_v1_topbar_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
 var file_frontend_v1_topbar_proto_goTypes = []any{
 	(TopbarWorkspaceNameLinkIcon)(0),                          // 0: frontend.v1.TopbarWorkspaceNameLinkIcon
 	(*TopbarView)(nil),                                        // 1: frontend.v1.TopbarView
@@ -4876,65 +5314,72 @@ var file_frontend_v1_topbar_proto_goTypes = []any{
 	(*TopbarProductionChecksRunning)(nil),                     // 28: frontend.v1.TopbarProductionChecksRunning
 	(*TopbarProductionChecksPaused)(nil),                      // 29: frontend.v1.TopbarProductionChecksPaused
 	(*TopbarProductionChecksTooltip)(nil),                     // 30: frontend.v1.TopbarProductionChecksTooltip
-	(*TopbarPermissionModePicker)(nil),                        // 31: frontend.v1.TopbarPermissionModePicker
-	(*TopbarPermissionModeOption)(nil),                        // 32: frontend.v1.TopbarPermissionModeOption
-	(*TopbarContextChip)(nil),                                 // 33: frontend.v1.TopbarContextChip
-	(*TopbarAccount)(nil),                                     // 34: frontend.v1.TopbarAccount
-	(*TopbarAccountSignInRequest)(nil),                        // 35: frontend.v1.TopbarAccountSignInRequest
-	(*TopbarAccountLoggedIn)(nil),                             // 36: frontend.v1.TopbarAccountLoggedIn
-	(*TopbarAccountLoggedOut)(nil),                            // 37: frontend.v1.TopbarAccountLoggedOut
-	(*TopbarAccountOption)(nil),                               // 38: frontend.v1.TopbarAccountOption
-	(*TopbarTitle)(nil),                                       // 39: frontend.v1.TopbarTitle
-	(*TopbarTitleChildMenu)(nil),                              // 40: frontend.v1.TopbarTitleChildMenu
-	(*TopbarTitleChildMenuItem)(nil),                          // 41: frontend.v1.TopbarTitleChildMenuItem
-	(*TopbarTitleChildMenuItemTitle)(nil),                     // 42: frontend.v1.TopbarTitleChildMenuItemTitle
-	(*TopbarTitleChildMenuItemName)(nil),                      // 43: frontend.v1.TopbarTitleChildMenuItemName
-	(*TopbarTitleChildMenuItemBadge)(nil),                     // 44: frontend.v1.TopbarTitleChildMenuItemBadge
-	(*TopbarTitleChildMenuItemBadgeMerged)(nil),               // 45: frontend.v1.TopbarTitleChildMenuItemBadgeMerged
-	(*TopbarTitleChildMenuItemBadgeClosed)(nil),               // 46: frontend.v1.TopbarTitleChildMenuItemBadgeClosed
-	(*TopbarTitleChildMenuItemSelect)(nil),                    // 47: frontend.v1.TopbarTitleChildMenuItemSelect
-	(*TopbarTitleDescription)(nil),                            // 48: frontend.v1.TopbarTitleDescription
-	(*TopbarWorkspaceNameLinks)(nil),                          // 49: frontend.v1.TopbarWorkspaceNameLinks
-	(*TopbarWorkspaceNameLinkMenu)(nil),                       // 50: frontend.v1.TopbarWorkspaceNameLinkMenu
-	(*TopbarWorkspaceNameLinkMenuItem)(nil),                   // 51: frontend.v1.TopbarWorkspaceNameLinkMenuItem
-	(*TopbarWorkspaceNameLinkBadge)(nil),                      // 52: frontend.v1.TopbarWorkspaceNameLinkBadge
-	(*TopbarWorkspaceNameLinkBadgeOpen)(nil),                  // 53: frontend.v1.TopbarWorkspaceNameLinkBadgeOpen
-	(*TopbarWorkspaceNameLinkBadgeDraft)(nil),                 // 54: frontend.v1.TopbarWorkspaceNameLinkBadgeDraft
-	(*TopbarWorkspaceNameLinkBadgeMerged)(nil),                // 55: frontend.v1.TopbarWorkspaceNameLinkBadgeMerged
-	(*TopbarWorkspaceNameLinkBadgeClosed)(nil),                // 56: frontend.v1.TopbarWorkspaceNameLinkBadgeClosed
-	(*TopbarWorkspaceName)(nil),                               // 57: frontend.v1.TopbarWorkspaceName
-	(*TopbarSessionLine)(nil),                                 // 58: frontend.v1.TopbarSessionLine
-	(*TopbarModelSelector)(nil),                               // 59: frontend.v1.TopbarModelSelector
-	(*TopbarEffortSelector)(nil),                              // 60: frontend.v1.TopbarEffortSelector
-	(*TopbarEffortSelectorSupported)(nil),                     // 61: frontend.v1.TopbarEffortSelectorSupported
-	(*TopbarEffortSelectorUnsupported)(nil),                   // 62: frontend.v1.TopbarEffortSelectorUnsupported
-	(*TopbarEffortOption)(nil),                                // 63: frontend.v1.TopbarEffortOption
-	(*TopbarConnectivity)(nil),                                // 64: frontend.v1.TopbarConnectivity
-	(*TopbarAgentReplSession)(nil),                            // 65: frontend.v1.TopbarAgentReplSession
-	(*TopbarSessionBeganLogin)(nil),                           // 66: frontend.v1.TopbarSessionBeganLogin
-	(*TopbarSessionBeganEditorStart)(nil),                     // 67: frontend.v1.TopbarSessionBeganEditorStart
-	(*TokenBreakdownView)(nil),                                // 68: frontend.v1.TokenBreakdownView
-	(*TokenBreakdownSection)(nil),                             // 69: frontend.v1.TokenBreakdownSection
-	(*TokenBreakdownHeading)(nil),                             // 70: frontend.v1.TokenBreakdownHeading
-	(*TokenBreakdownRow)(nil),                                 // 71: frontend.v1.TokenBreakdownRow
-	(*v1.RepositoryRef)(nil),                                  // 72: workspace.v1.RepositoryRef
-	(*v1.WorkspaceRef)(nil),                                   // 73: workspace.v1.WorkspaceRef
-	(*WorkspaceNamePrefix)(nil),                               // 74: frontend.v1.WorkspaceNamePrefix
-	(*v11.ModelOption)(nil),                                   // 75: conversation.v1.ModelOption
-	(*v11.AgentModel)(nil),                                    // 76: conversation.v1.AgentModel
-	(v11.AgentEffortLevel)(0),                                 // 77: conversation.v1.AgentEffortLevel
+	(*TopbarProductionChecksMenu)(nil),                        // 31: frontend.v1.TopbarProductionChecksMenu
+	(*TopbarProductionChecksAuto)(nil),                        // 32: frontend.v1.TopbarProductionChecksAuto
+	(*TopbarProductionChecksAutoOn)(nil),                      // 33: frontend.v1.TopbarProductionChecksAutoOn
+	(*TopbarProductionChecksAutoOff)(nil),                     // 34: frontend.v1.TopbarProductionChecksAutoOff
+	(*TopbarProductionChecksRun)(nil),                         // 35: frontend.v1.TopbarProductionChecksRun
+	(*TopbarProductionChecksOptionLabel)(nil),                 // 36: frontend.v1.TopbarProductionChecksOptionLabel
+	(*TopbarProductionChecksOptionDetail)(nil),                // 37: frontend.v1.TopbarProductionChecksOptionDetail
+	(*TopbarPermissionModePicker)(nil),                        // 38: frontend.v1.TopbarPermissionModePicker
+	(*TopbarPermissionModeOption)(nil),                        // 39: frontend.v1.TopbarPermissionModeOption
+	(*TopbarContextChip)(nil),                                 // 40: frontend.v1.TopbarContextChip
+	(*TopbarAccount)(nil),                                     // 41: frontend.v1.TopbarAccount
+	(*TopbarAccountSignInRequest)(nil),                        // 42: frontend.v1.TopbarAccountSignInRequest
+	(*TopbarAccountLoggedIn)(nil),                             // 43: frontend.v1.TopbarAccountLoggedIn
+	(*TopbarAccountLoggedOut)(nil),                            // 44: frontend.v1.TopbarAccountLoggedOut
+	(*TopbarAccountOption)(nil),                               // 45: frontend.v1.TopbarAccountOption
+	(*TopbarTitle)(nil),                                       // 46: frontend.v1.TopbarTitle
+	(*TopbarTitleChildMenu)(nil),                              // 47: frontend.v1.TopbarTitleChildMenu
+	(*TopbarTitleChildMenuItem)(nil),                          // 48: frontend.v1.TopbarTitleChildMenuItem
+	(*TopbarTitleChildMenuItemTitle)(nil),                     // 49: frontend.v1.TopbarTitleChildMenuItemTitle
+	(*TopbarTitleChildMenuItemName)(nil),                      // 50: frontend.v1.TopbarTitleChildMenuItemName
+	(*TopbarTitleChildMenuItemBadge)(nil),                     // 51: frontend.v1.TopbarTitleChildMenuItemBadge
+	(*TopbarTitleChildMenuItemBadgeMerged)(nil),               // 52: frontend.v1.TopbarTitleChildMenuItemBadgeMerged
+	(*TopbarTitleChildMenuItemBadgeClosed)(nil),               // 53: frontend.v1.TopbarTitleChildMenuItemBadgeClosed
+	(*TopbarTitleChildMenuItemSelect)(nil),                    // 54: frontend.v1.TopbarTitleChildMenuItemSelect
+	(*TopbarTitleDescription)(nil),                            // 55: frontend.v1.TopbarTitleDescription
+	(*TopbarWorkspaceNameLinks)(nil),                          // 56: frontend.v1.TopbarWorkspaceNameLinks
+	(*TopbarWorkspaceNameLinkMenu)(nil),                       // 57: frontend.v1.TopbarWorkspaceNameLinkMenu
+	(*TopbarWorkspaceNameLinkMenuItem)(nil),                   // 58: frontend.v1.TopbarWorkspaceNameLinkMenuItem
+	(*TopbarWorkspaceNameLinkBadge)(nil),                      // 59: frontend.v1.TopbarWorkspaceNameLinkBadge
+	(*TopbarWorkspaceNameLinkBadgeOpen)(nil),                  // 60: frontend.v1.TopbarWorkspaceNameLinkBadgeOpen
+	(*TopbarWorkspaceNameLinkBadgeDraft)(nil),                 // 61: frontend.v1.TopbarWorkspaceNameLinkBadgeDraft
+	(*TopbarWorkspaceNameLinkBadgeMerged)(nil),                // 62: frontend.v1.TopbarWorkspaceNameLinkBadgeMerged
+	(*TopbarWorkspaceNameLinkBadgeClosed)(nil),                // 63: frontend.v1.TopbarWorkspaceNameLinkBadgeClosed
+	(*TopbarWorkspaceName)(nil),                               // 64: frontend.v1.TopbarWorkspaceName
+	(*TopbarSessionLine)(nil),                                 // 65: frontend.v1.TopbarSessionLine
+	(*TopbarModelSelector)(nil),                               // 66: frontend.v1.TopbarModelSelector
+	(*TopbarEffortSelector)(nil),                              // 67: frontend.v1.TopbarEffortSelector
+	(*TopbarEffortSelectorSupported)(nil),                     // 68: frontend.v1.TopbarEffortSelectorSupported
+	(*TopbarEffortSelectorUnsupported)(nil),                   // 69: frontend.v1.TopbarEffortSelectorUnsupported
+	(*TopbarEffortOption)(nil),                                // 70: frontend.v1.TopbarEffortOption
+	(*TopbarConnectivity)(nil),                                // 71: frontend.v1.TopbarConnectivity
+	(*TopbarAgentReplSession)(nil),                            // 72: frontend.v1.TopbarAgentReplSession
+	(*TopbarSessionBeganLogin)(nil),                           // 73: frontend.v1.TopbarSessionBeganLogin
+	(*TopbarSessionBeganEditorStart)(nil),                     // 74: frontend.v1.TopbarSessionBeganEditorStart
+	(*TokenBreakdownView)(nil),                                // 75: frontend.v1.TokenBreakdownView
+	(*TokenBreakdownSection)(nil),                             // 76: frontend.v1.TokenBreakdownSection
+	(*TokenBreakdownHeading)(nil),                             // 77: frontend.v1.TokenBreakdownHeading
+	(*TokenBreakdownRow)(nil),                                 // 78: frontend.v1.TokenBreakdownRow
+	(*v1.RepositoryRef)(nil),                                  // 79: workspace.v1.RepositoryRef
+	(*v1.WorkspaceRef)(nil),                                   // 80: workspace.v1.WorkspaceRef
+	(*WorkspaceNamePrefix)(nil),                               // 81: frontend.v1.WorkspaceNamePrefix
+	(*v11.ModelOption)(nil),                                   // 82: conversation.v1.ModelOption
+	(*v11.AgentModel)(nil),                                    // 83: conversation.v1.AgentModel
+	(v11.AgentEffortLevel)(0),                                 // 84: conversation.v1.AgentEffortLevel
 }
 var file_frontend_v1_topbar_proto_depIdxs = []int32{
-	39, // 0: frontend.v1.TopbarView.title:type_name -> frontend.v1.TopbarTitle
-	58, // 1: frontend.v1.TopbarView.session_line:type_name -> frontend.v1.TopbarSessionLine
-	59, // 2: frontend.v1.TopbarView.model_selector:type_name -> frontend.v1.TopbarModelSelector
-	64, // 3: frontend.v1.TopbarView.connectivity:type_name -> frontend.v1.TopbarConnectivity
-	33, // 4: frontend.v1.TopbarView.context:type_name -> frontend.v1.TopbarContextChip
-	34, // 5: frontend.v1.TopbarView.account:type_name -> frontend.v1.TopbarAccount
-	31, // 6: frontend.v1.TopbarView.permission_mode_picker:type_name -> frontend.v1.TopbarPermissionModePicker
+	46, // 0: frontend.v1.TopbarView.title:type_name -> frontend.v1.TopbarTitle
+	65, // 1: frontend.v1.TopbarView.session_line:type_name -> frontend.v1.TopbarSessionLine
+	66, // 2: frontend.v1.TopbarView.model_selector:type_name -> frontend.v1.TopbarModelSelector
+	71, // 3: frontend.v1.TopbarView.connectivity:type_name -> frontend.v1.TopbarConnectivity
+	40, // 4: frontend.v1.TopbarView.context:type_name -> frontend.v1.TopbarContextChip
+	41, // 5: frontend.v1.TopbarView.account:type_name -> frontend.v1.TopbarAccount
+	38, // 6: frontend.v1.TopbarView.permission_mode_picker:type_name -> frontend.v1.TopbarPermissionModePicker
 	17, // 7: frontend.v1.TopbarView.persistent_wifi:type_name -> frontend.v1.TopbarPersistentWifi
-	60, // 8: frontend.v1.TopbarView.effort_selector:type_name -> frontend.v1.TopbarEffortSelector
-	57, // 9: frontend.v1.TopbarView.workspace_name:type_name -> frontend.v1.TopbarWorkspaceName
+	67, // 8: frontend.v1.TopbarView.effort_selector:type_name -> frontend.v1.TopbarEffortSelector
+	64, // 9: frontend.v1.TopbarView.workspace_name:type_name -> frontend.v1.TopbarWorkspaceName
 	2,  // 10: frontend.v1.TopbarView.queue_bypass:type_name -> frontend.v1.TopbarQueueBypass
 	13, // 11: frontend.v1.TopbarView.remote_control:type_name -> frontend.v1.TopbarRemoteControl
 	27, // 12: frontend.v1.TopbarView.production_checks:type_name -> frontend.v1.TopbarProductionChecks
@@ -4962,56 +5407,65 @@ var file_frontend_v1_topbar_proto_depIdxs = []int32{
 	25, // 34: frontend.v1.TopbarPersistentWifi.lid_unwatched:type_name -> frontend.v1.TopbarPersistentWifiLidUnwatched
 	28, // 35: frontend.v1.TopbarProductionChecks.running:type_name -> frontend.v1.TopbarProductionChecksRunning
 	29, // 36: frontend.v1.TopbarProductionChecks.paused:type_name -> frontend.v1.TopbarProductionChecksPaused
-	72, // 37: frontend.v1.TopbarProductionChecks.repository:type_name -> workspace.v1.RepositoryRef
+	79, // 37: frontend.v1.TopbarProductionChecks.repository:type_name -> workspace.v1.RepositoryRef
 	30, // 38: frontend.v1.TopbarProductionChecks.tooltip:type_name -> frontend.v1.TopbarProductionChecksTooltip
-	32, // 39: frontend.v1.TopbarPermissionModePicker.current:type_name -> frontend.v1.TopbarPermissionModeOption
-	32, // 40: frontend.v1.TopbarPermissionModePicker.options:type_name -> frontend.v1.TopbarPermissionModeOption
-	68, // 41: frontend.v1.TopbarContextChip.breakdown:type_name -> frontend.v1.TokenBreakdownView
-	36, // 42: frontend.v1.TopbarAccount.logged_in:type_name -> frontend.v1.TopbarAccountLoggedIn
-	37, // 43: frontend.v1.TopbarAccount.logged_out:type_name -> frontend.v1.TopbarAccountLoggedOut
-	38, // 44: frontend.v1.TopbarAccount.options:type_name -> frontend.v1.TopbarAccountOption
-	35, // 45: frontend.v1.TopbarAccount.sign_in_request:type_name -> frontend.v1.TopbarAccountSignInRequest
-	36, // 46: frontend.v1.TopbarAccountOption.logged_in:type_name -> frontend.v1.TopbarAccountLoggedIn
-	37, // 47: frontend.v1.TopbarAccountOption.logged_out:type_name -> frontend.v1.TopbarAccountLoggedOut
-	48, // 48: frontend.v1.TopbarTitle.description:type_name -> frontend.v1.TopbarTitleDescription
-	40, // 49: frontend.v1.TopbarTitle.child_menu:type_name -> frontend.v1.TopbarTitleChildMenu
-	41, // 50: frontend.v1.TopbarTitleChildMenu.items:type_name -> frontend.v1.TopbarTitleChildMenuItem
-	42, // 51: frontend.v1.TopbarTitleChildMenuItem.title:type_name -> frontend.v1.TopbarTitleChildMenuItemTitle
-	43, // 52: frontend.v1.TopbarTitleChildMenuItem.name:type_name -> frontend.v1.TopbarTitleChildMenuItemName
-	44, // 53: frontend.v1.TopbarTitleChildMenuItem.badge:type_name -> frontend.v1.TopbarTitleChildMenuItemBadge
-	47, // 54: frontend.v1.TopbarTitleChildMenuItem.select:type_name -> frontend.v1.TopbarTitleChildMenuItemSelect
-	45, // 55: frontend.v1.TopbarTitleChildMenuItemBadge.merged:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeMerged
-	46, // 56: frontend.v1.TopbarTitleChildMenuItemBadge.closed:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeClosed
-	73, // 57: frontend.v1.TopbarTitleChildMenuItemSelect.target:type_name -> workspace.v1.WorkspaceRef
-	50, // 58: frontend.v1.TopbarWorkspaceNameLinks.menu:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenu
-	51, // 59: frontend.v1.TopbarWorkspaceNameLinkMenu.items:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenuItem
-	0,  // 60: frontend.v1.TopbarWorkspaceNameLinkMenuItem.icon:type_name -> frontend.v1.TopbarWorkspaceNameLinkIcon
-	52, // 61: frontend.v1.TopbarWorkspaceNameLinkMenuItem.badge:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadge
-	53, // 62: frontend.v1.TopbarWorkspaceNameLinkBadge.open:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeOpen
-	54, // 63: frontend.v1.TopbarWorkspaceNameLinkBadge.draft:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeDraft
-	55, // 64: frontend.v1.TopbarWorkspaceNameLinkBadge.merged:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeMerged
-	56, // 65: frontend.v1.TopbarWorkspaceNameLinkBadge.closed:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeClosed
-	74, // 66: frontend.v1.TopbarWorkspaceName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
-	49, // 67: frontend.v1.TopbarWorkspaceName.links:type_name -> frontend.v1.TopbarWorkspaceNameLinks
-	75, // 68: frontend.v1.TopbarModelSelector.selected:type_name -> conversation.v1.ModelOption
-	75, // 69: frontend.v1.TopbarModelSelector.options:type_name -> conversation.v1.ModelOption
-	76, // 70: frontend.v1.TopbarModelSelector.default_model:type_name -> conversation.v1.AgentModel
-	61, // 71: frontend.v1.TopbarEffortSelector.supported:type_name -> frontend.v1.TopbarEffortSelectorSupported
-	62, // 72: frontend.v1.TopbarEffortSelector.unsupported:type_name -> frontend.v1.TopbarEffortSelectorUnsupported
-	63, // 73: frontend.v1.TopbarEffortSelectorSupported.current:type_name -> frontend.v1.TopbarEffortOption
-	63, // 74: frontend.v1.TopbarEffortSelectorSupported.options:type_name -> frontend.v1.TopbarEffortOption
-	77, // 75: frontend.v1.TopbarEffortOption.level:type_name -> conversation.v1.AgentEffortLevel
-	65, // 76: frontend.v1.TopbarConnectivity.session:type_name -> frontend.v1.TopbarAgentReplSession
-	66, // 77: frontend.v1.TopbarAgentReplSession.login:type_name -> frontend.v1.TopbarSessionBeganLogin
-	67, // 78: frontend.v1.TopbarAgentReplSession.editor_start:type_name -> frontend.v1.TopbarSessionBeganEditorStart
-	69, // 79: frontend.v1.TokenBreakdownView.sections:type_name -> frontend.v1.TokenBreakdownSection
-	70, // 80: frontend.v1.TokenBreakdownSection.heading:type_name -> frontend.v1.TokenBreakdownHeading
-	71, // 81: frontend.v1.TokenBreakdownSection.rows:type_name -> frontend.v1.TokenBreakdownRow
-	82, // [82:82] is the sub-list for method output_type
-	82, // [82:82] is the sub-list for method input_type
-	82, // [82:82] is the sub-list for extension type_name
-	82, // [82:82] is the sub-list for extension extendee
-	0,  // [0:82] is the sub-list for field type_name
+	31, // 39: frontend.v1.TopbarProductionChecks.menu:type_name -> frontend.v1.TopbarProductionChecksMenu
+	32, // 40: frontend.v1.TopbarProductionChecksMenu.auto:type_name -> frontend.v1.TopbarProductionChecksAuto
+	35, // 41: frontend.v1.TopbarProductionChecksMenu.run:type_name -> frontend.v1.TopbarProductionChecksRun
+	33, // 42: frontend.v1.TopbarProductionChecksAuto.on:type_name -> frontend.v1.TopbarProductionChecksAutoOn
+	34, // 43: frontend.v1.TopbarProductionChecksAuto.off:type_name -> frontend.v1.TopbarProductionChecksAutoOff
+	36, // 44: frontend.v1.TopbarProductionChecksAuto.label:type_name -> frontend.v1.TopbarProductionChecksOptionLabel
+	37, // 45: frontend.v1.TopbarProductionChecksAuto.detail:type_name -> frontend.v1.TopbarProductionChecksOptionDetail
+	36, // 46: frontend.v1.TopbarProductionChecksRun.label:type_name -> frontend.v1.TopbarProductionChecksOptionLabel
+	37, // 47: frontend.v1.TopbarProductionChecksRun.detail:type_name -> frontend.v1.TopbarProductionChecksOptionDetail
+	39, // 48: frontend.v1.TopbarPermissionModePicker.current:type_name -> frontend.v1.TopbarPermissionModeOption
+	39, // 49: frontend.v1.TopbarPermissionModePicker.options:type_name -> frontend.v1.TopbarPermissionModeOption
+	75, // 50: frontend.v1.TopbarContextChip.breakdown:type_name -> frontend.v1.TokenBreakdownView
+	43, // 51: frontend.v1.TopbarAccount.logged_in:type_name -> frontend.v1.TopbarAccountLoggedIn
+	44, // 52: frontend.v1.TopbarAccount.logged_out:type_name -> frontend.v1.TopbarAccountLoggedOut
+	45, // 53: frontend.v1.TopbarAccount.options:type_name -> frontend.v1.TopbarAccountOption
+	42, // 54: frontend.v1.TopbarAccount.sign_in_request:type_name -> frontend.v1.TopbarAccountSignInRequest
+	43, // 55: frontend.v1.TopbarAccountOption.logged_in:type_name -> frontend.v1.TopbarAccountLoggedIn
+	44, // 56: frontend.v1.TopbarAccountOption.logged_out:type_name -> frontend.v1.TopbarAccountLoggedOut
+	55, // 57: frontend.v1.TopbarTitle.description:type_name -> frontend.v1.TopbarTitleDescription
+	47, // 58: frontend.v1.TopbarTitle.child_menu:type_name -> frontend.v1.TopbarTitleChildMenu
+	48, // 59: frontend.v1.TopbarTitleChildMenu.items:type_name -> frontend.v1.TopbarTitleChildMenuItem
+	49, // 60: frontend.v1.TopbarTitleChildMenuItem.title:type_name -> frontend.v1.TopbarTitleChildMenuItemTitle
+	50, // 61: frontend.v1.TopbarTitleChildMenuItem.name:type_name -> frontend.v1.TopbarTitleChildMenuItemName
+	51, // 62: frontend.v1.TopbarTitleChildMenuItem.badge:type_name -> frontend.v1.TopbarTitleChildMenuItemBadge
+	54, // 63: frontend.v1.TopbarTitleChildMenuItem.select:type_name -> frontend.v1.TopbarTitleChildMenuItemSelect
+	52, // 64: frontend.v1.TopbarTitleChildMenuItemBadge.merged:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeMerged
+	53, // 65: frontend.v1.TopbarTitleChildMenuItemBadge.closed:type_name -> frontend.v1.TopbarTitleChildMenuItemBadgeClosed
+	80, // 66: frontend.v1.TopbarTitleChildMenuItemSelect.target:type_name -> workspace.v1.WorkspaceRef
+	57, // 67: frontend.v1.TopbarWorkspaceNameLinks.menu:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenu
+	58, // 68: frontend.v1.TopbarWorkspaceNameLinkMenu.items:type_name -> frontend.v1.TopbarWorkspaceNameLinkMenuItem
+	0,  // 69: frontend.v1.TopbarWorkspaceNameLinkMenuItem.icon:type_name -> frontend.v1.TopbarWorkspaceNameLinkIcon
+	59, // 70: frontend.v1.TopbarWorkspaceNameLinkMenuItem.badge:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadge
+	60, // 71: frontend.v1.TopbarWorkspaceNameLinkBadge.open:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeOpen
+	61, // 72: frontend.v1.TopbarWorkspaceNameLinkBadge.draft:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeDraft
+	62, // 73: frontend.v1.TopbarWorkspaceNameLinkBadge.merged:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeMerged
+	63, // 74: frontend.v1.TopbarWorkspaceNameLinkBadge.closed:type_name -> frontend.v1.TopbarWorkspaceNameLinkBadgeClosed
+	81, // 75: frontend.v1.TopbarWorkspaceName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
+	56, // 76: frontend.v1.TopbarWorkspaceName.links:type_name -> frontend.v1.TopbarWorkspaceNameLinks
+	82, // 77: frontend.v1.TopbarModelSelector.selected:type_name -> conversation.v1.ModelOption
+	82, // 78: frontend.v1.TopbarModelSelector.options:type_name -> conversation.v1.ModelOption
+	83, // 79: frontend.v1.TopbarModelSelector.default_model:type_name -> conversation.v1.AgentModel
+	68, // 80: frontend.v1.TopbarEffortSelector.supported:type_name -> frontend.v1.TopbarEffortSelectorSupported
+	69, // 81: frontend.v1.TopbarEffortSelector.unsupported:type_name -> frontend.v1.TopbarEffortSelectorUnsupported
+	70, // 82: frontend.v1.TopbarEffortSelectorSupported.current:type_name -> frontend.v1.TopbarEffortOption
+	70, // 83: frontend.v1.TopbarEffortSelectorSupported.options:type_name -> frontend.v1.TopbarEffortOption
+	84, // 84: frontend.v1.TopbarEffortOption.level:type_name -> conversation.v1.AgentEffortLevel
+	72, // 85: frontend.v1.TopbarConnectivity.session:type_name -> frontend.v1.TopbarAgentReplSession
+	73, // 86: frontend.v1.TopbarAgentReplSession.login:type_name -> frontend.v1.TopbarSessionBeganLogin
+	74, // 87: frontend.v1.TopbarAgentReplSession.editor_start:type_name -> frontend.v1.TopbarSessionBeganEditorStart
+	76, // 88: frontend.v1.TokenBreakdownView.sections:type_name -> frontend.v1.TokenBreakdownSection
+	77, // 89: frontend.v1.TokenBreakdownSection.heading:type_name -> frontend.v1.TokenBreakdownHeading
+	78, // 90: frontend.v1.TokenBreakdownSection.rows:type_name -> frontend.v1.TokenBreakdownRow
+	91, // [91:91] is the sub-list for method output_type
+	91, // [91:91] is the sub-list for method input_type
+	91, // [91:91] is the sub-list for extension type_name
+	91, // [91:91] is the sub-list for extension extendee
+	0,  // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_frontend_v1_topbar_proto_init() }
@@ -5050,49 +5504,53 @@ func file_frontend_v1_topbar_proto_init() {
 		(*TopbarProductionChecks_Running)(nil),
 		(*TopbarProductionChecks_Paused)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[33].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[31].OneofWrappers = []any{
+		(*TopbarProductionChecksAuto_On)(nil),
+		(*TopbarProductionChecksAuto_Off)(nil),
+	}
+	file_frontend_v1_topbar_proto_msgTypes[40].OneofWrappers = []any{
 		(*TopbarAccount_LoggedIn)(nil),
 		(*TopbarAccount_LoggedOut)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[37].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[44].OneofWrappers = []any{
 		(*TopbarAccountOption_LoggedIn)(nil),
 		(*TopbarAccountOption_LoggedOut)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[38].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[40].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[43].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[45].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[47].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[50].OneofWrappers = []any{
 		(*TopbarTitleChildMenuItemBadge_Merged)(nil),
 		(*TopbarTitleChildMenuItemBadge_Closed)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[48].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[55].OneofWrappers = []any{
 		(*TopbarWorkspaceNameLinks_Menu)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[50].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[51].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[57].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[58].OneofWrappers = []any{
 		(*TopbarWorkspaceNameLinkBadge_Open)(nil),
 		(*TopbarWorkspaceNameLinkBadge_Draft)(nil),
 		(*TopbarWorkspaceNameLinkBadge_Merged)(nil),
 		(*TopbarWorkspaceNameLinkBadge_Closed)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[56].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[58].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[59].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[63].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[65].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[66].OneofWrappers = []any{
 		(*TopbarEffortSelector_Supported)(nil),
 		(*TopbarEffortSelector_Unsupported)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[63].OneofWrappers = []any{}
-	file_frontend_v1_topbar_proto_msgTypes[64].OneofWrappers = []any{
+	file_frontend_v1_topbar_proto_msgTypes[70].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[71].OneofWrappers = []any{
 		(*TopbarAgentReplSession_Login)(nil),
 		(*TopbarAgentReplSession_EditorStart)(nil),
 	}
-	file_frontend_v1_topbar_proto_msgTypes[70].OneofWrappers = []any{}
+	file_frontend_v1_topbar_proto_msgTypes[77].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_frontend_v1_topbar_proto_rawDesc), len(file_frontend_v1_topbar_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   71,
+			NumMessages:   78,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -263,6 +263,100 @@ func TestAProductionDecisionIsRefusedWhole(t *testing.T) {
 	}
 }
 
+func TestApprovedProductionChildrenAreRecordedApartFromAnyCheck(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ctx := context.Background()
+	repo, key := productionRepo(t)
+	readThrough(t, s, key, instant)
+	until := instant.Add(time.Hour)
+	toldCheck(t, s, repo, until)
+	child := testWorkspaceNamed(t, s, "child-a")
+	at := until.Add(time.Minute)
+
+	// Act
+	err := s.RecordApprovedProductionChildren(ctx, repo, at, []ProductionChild{{Workspace: child.ID, Kind: ProductionInvestigation, Sites: []string{"aaaaaaaaaaaa"}}})
+
+	// Assert: the child and its site are recorded, its check is its own
+	// dispatch, and the told span is still owed.
+	owned, err2 := s.OwnedSites(ctx, repo)
+	children, err3 := s.ProductionChildrenOf(ctx, repo)
+	owed, err4 := s.ProductionCheckOf(ctx, repo)
+	if err != nil || err2 != nil || err3 != nil || err4 != nil {
+		t.Fatalf("errors = %v, %v, %v, %v", err, err2, err3, err4)
+	}
+	if owned["aaaaaaaaaaaa"] != child.ID || len(children) != 1 || !children[0].Check.Equal(at) || !children[0].DispatchedAt.Equal(at) {
+		t.Fatalf("owned %v, children %+v; want the child owning its site, checked and dispatched at %v", owned, children, at)
+	}
+	if owed == nil || !owed.Until.Equal(until) {
+		t.Fatalf("the check owed after the approved dispatch = %+v, want the told span ending %v", owed, until)
+	}
+}
+
+func TestApprovedProductionChildrenAreRefusedWhole(t *testing.T) {
+	cases := []struct {
+		name string
+		// held is a site an open child owns before the dispatch.
+		held string
+		// sites are each approved child's sites.
+		sites [][]string
+		// wantErr checks the refusal.
+		wantErr func(error) bool
+		// wantLogged is the ERROR record the refusal leaves, empty for none.
+		wantLogged string
+	}{
+		{
+			name: "a site an open child owns", held: "aaaaaaaaaaaa", sites: [][]string{{"aaaaaaaaaaaa"}},
+			wantErr: func(err error) bool { var e *SiteOwnedError; return errors.As(err, &e) && e.Holder != "" },
+		},
+		{
+			name: "a site two children name", sites: [][]string{{"bbbbbbbbbbbb"}, {"bbbbbbbbbbbb"}},
+			wantErr: func(err error) bool {
+				var e *SiteOwnedError
+				return errors.As(err, &e) && e.Holder == "" && e.Index == 1
+			},
+		},
+		{
+			name: "no child", sites: nil,
+			wantErr:    func(err error) bool { return err != nil },
+			wantLogged: "refused an approved production dispatch naming no child",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s, log := testStore(t)
+			ctx := context.Background()
+			repo, _ := productionRepo(t)
+			if tc.held != "" {
+				holder := testWorkspaceNamed(t, s, "holder")
+				if err := s.RecordApprovedProductionChildren(ctx, repo, instant, []ProductionChild{{Workspace: holder.ID, Kind: ProductionRemediation, Sites: []string{tc.held}}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var children []ProductionChild
+			for i, sites := range tc.sites {
+				ws := testWorkspaceNamed(t, s, "child-"+string(rune('a'+i)))
+				children = append(children, ProductionChild{Workspace: ws.ID, Kind: ProductionRemediation, Sites: sites})
+			}
+			ownedBefore, _ := s.OwnedSites(ctx, repo)
+
+			// Act
+			err := s.RecordApprovedProductionChildren(ctx, repo, instant.Add(time.Hour), children)
+
+			// Assert: refused, and nothing of it was recorded.
+			ownedAfter, _ := s.OwnedSites(ctx, repo)
+			open, _ := s.ProductionChildrenOf(ctx, repo)
+			if !tc.wantErr(err) || len(ownedAfter) != len(ownedBefore) || len(open) != len(ownedBefore) {
+				t.Fatalf("RecordApprovedProductionChildren = %v, owned %v (before %v), open %d; want the refusal and nothing recorded", err, ownedAfter, ownedBefore, len(open))
+			}
+			if tc.wantLogged != "" && !hasRecord(log, "error", "daemon.wsm.record_approved_production_children", tc.wantLogged) {
+				t.Fatalf("records = %v, want the ERROR %q", log.Records(), tc.wantLogged)
+			}
+		})
+	}
+}
+
 func TestAFoldMovesTheFoldedChildsSitesToTheSurvivor(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)

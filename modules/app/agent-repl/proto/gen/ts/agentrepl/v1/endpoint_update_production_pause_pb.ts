@@ -12,11 +12,16 @@
 // is interrupted, a span brief still waiting in its prompt queue is retired
 // unsent, and every span owed and not yet decided is dropped: none of them is
 // ever reviewed. While the pause stands the daemon tells the mediator no
-// span, refuses its decisions and folds (UpdateProductionMediationError
+// span, refuses its span decisions and folds (UpdateProductionMediationError
 // .paused), and opens every prompt that reaches it with a note saying
 // production mediation is paused, so it dispatches nothing and does not work
 // around the pause. Its open children are untouched: each lands or closes as
 // it would.
+//
+// THE PAUSE COVERS THE AUTOMATIC CHECKS ONLY: it is the topbar chip's `auto`
+// row turned off. An on-demand run (RunProductionCheck) is started whatever
+// the pause, and the children the user approves from it are dispatched
+// (UpdateProductionMediation's `dispatch_approved`) whatever the pause.
 //
 // RESUMING STARTS THE CHECKS AGAIN AT THE FIRST LANDING AFTER IT. A span that
 // ends during the pause is never reviewed, and neither is the one the first

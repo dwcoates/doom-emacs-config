@@ -368,11 +368,18 @@ Either kind (a landing child's placement and version go on its own
     input) and folds one child into another with
     `production-mediation fold -folded WS -surviving WS`; its instructions are its
     own metaprompt, `metaprompt-production-mediator.md`.
+  - Any agent starts an on-demand production run with
+    `production-mediation run -repository here|DIR`, as the `run` row of the
+    topbar's production-checks chip does: the mediator reviews everything the
+    log-site tally keeps, proposes one child per issue, and makes what the user
+    approves with `production-mediation dispatch-approved -summary TEXT`
+    (children as JSON on standard input), apart from any span and whatever the
+    pause. Refusals: `unknown_repository`, `checks_off`.
   - Any agent pauses a repository's production checks with
     `production-mediation pause -repository here|DIR` and resumes them with
-    `production-mediation resume -repository here|DIR`, as the topbar's
-    production-checks chip does on a click. A pause interrupts the mediator,
-    drops every undecided span, and refuses its decisions and folds with
+    `production-mediation resume -repository here|DIR`, as the `auto` row of
+    the topbar's production-checks chip does. A pause interrupts the mediator,
+    drops every undecided span, and refuses its span decisions and folds with
     `paused`; a resume starts the checks again at the first landing after it.
     Refusals: `already_paused`, `not_paused`, `unknown_repository`,
     `checks_off`.

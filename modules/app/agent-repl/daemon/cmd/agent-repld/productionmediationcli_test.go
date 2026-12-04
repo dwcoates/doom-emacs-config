@@ -11,6 +11,10 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 )
 
+func (c *cliClient) RunProductionCheck(_ context.Context, req *connect.Request[agentreplv1.RunProductionCheckRequest]) (*connect.Response[agentreplv1.RunProductionCheckResponse], error) {
+	return connect.NewResponse(&agentreplv1.RunProductionCheckResponse{}), c.record(req.Msg)
+}
+
 func (c *cliClient) UpdateProductionMediation(_ context.Context, req *connect.Request[agentreplv1.UpdateProductionMediationRequest]) (*connect.Response[agentreplv1.UpdateProductionMediationResponse], error) {
 	return connect.NewResponse(&agentreplv1.UpdateProductionMediationResponse{}), c.record(req.Msg)
 }
@@ -39,6 +43,13 @@ func TestProductionMediationAsksEachDecision(t *testing.T) {
 				return len(children) == 2 && children[0].GetName() == "fix-tail" && children[0].GetRemediation() != nil &&
 					children[0].GetFindings()[0].GetSites()[0].GetHex() == "0123456789ab" &&
 					children[1].Name == nil && children[1].GetInvestigation() != nil
+			}},
+		{name: "an approved dispatch reads its children from standard input, apart from any span", args: []string{"dispatch-approved", "-summary", "the user approved both"}, stdin: twoChildrenJSON,
+			check: func(r *agentreplv1.UpdateProductionMediationRequest) bool {
+				approved := r.GetDispatchApproved()
+				children := approved.GetDispatch().GetChildren()
+				return r.GetDecide() == nil && approved.GetSummary() == "the user approved both" &&
+					len(children) == 2 && children[0].GetName() == "fix-tail" && children[1].GetInvestigation() != nil
 			}},
 	}
 	for _, tt := range tests {
@@ -72,6 +83,8 @@ func TestProductionMediationRefusesInputItCannotRead(t *testing.T) {
 		{name: "a child of no known kind", args: []string{"dispatch", "-summary", "s"}, stdin: `[{"kind": "repair", "findings": []}]`},
 		{name: "a child with a field the input does not know", args: []string{"dispatch", "-summary", "s"}, stdin: `[{"kind": "remediation", "owner": "me"}]`},
 		{name: "a fold naming one side", args: []string{"fold", "-folded", "a"}},
+		{name: "an approved dispatch with no summary", args: []string{"dispatch-approved"}, stdin: twoChildrenJSON},
+		{name: "an approved dispatch with no children", args: []string{"dispatch-approved", "-summary", "s"}, stdin: `[]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -115,9 +128,10 @@ var productionRefusals = func() []describedRefusal {
 		{name: "child_refused", err: &agentreplv1.UpdateProductionMediationError{Cause: &agentreplv1.UpdateProductionMediationError_ChildRefused{ChildRefused: &agentreplv1.UpdateProductionMediationChildRefused{Child: 1, Detail: "the name is taken"}}},
 			want: "child 1 could not be made (the name is taken); no child of the dispatch was kept"},
 		{name: "paused", err: &agentreplv1.UpdateProductionMediationError{Cause: &agentreplv1.UpdateProductionMediationError_Paused{Paused: &agentreplv1.UpdateProductionMediationPaused{}}},
-			want: "the repository's production checks are paused: decide, dispatch and fold nothing, and do not work around the pause"},
+			want: "the repository's automatic production checks are paused: decide, dispatch and fold no span, and do not work around the pause; children the user approved from a run are made with dispatch-approved"},
 	}
 	pause := &agentreplv1.UpdateProductionPauseError{}
+	run := &agentreplv1.RunProductionCheckError{}
 	return []describedRefusal{{name: "production", cases: cases, empty: e, oneof: "cause",
 		describe: func(m proto.Message) (string, error) {
 			return describeProductionRefusal(m.(*agentreplv1.UpdateProductionMediationError))
@@ -131,8 +145,51 @@ var productionRefusals = func() []describedRefusal {
 			},
 			describe: func(m proto.Message) (string, error) {
 				return describeProductionPauseRefusal(m.(*agentreplv1.UpdateProductionPauseError))
+			}},
+		{name: "production run", empty: run, oneof: "cause",
+			cases: []refusalCase{
+				{name: "unknown_repository", err: armed(run, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
+				{name: "checks_off", err: armed(run, "checks_off", nil), want: "the repository's lifecycle config turns no production checks on, so it has no production mediator to run one"},
+			},
+			describe: func(m proto.Message) (string, error) {
+				return describeProductionRunRefusal(m.(*agentreplv1.RunProductionCheckError))
 			}}}
 }()
+
+func TestProductionMediationRunsTheNamedRepositorysCheck(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		code int
+	}{
+		{name: "a run of the caller's repository", args: []string{"-repository", "here"}, code: exitSuccess},
+		{name: "no repository", code: exitFailure},
+		{name: "a positional", args: []string{"-repository", "here", "now"}, code: exitFailure},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newCLIFixture()
+
+			// Act
+			code := f.run(productionMediationNoun, append([]string{"run"}, tt.args...)...)
+
+			// Assert
+			if code != tt.code {
+				t.Fatalf("exit %d, stderr %q; want %d", code, f.errOut.String(), tt.code)
+			}
+			if tt.code != exitSuccess {
+				if len(f.client.requests) != 0 {
+					t.Fatalf("requests %v; want nothing asked", f.client.requests)
+				}
+				return
+			}
+			if req := only[*agentreplv1.RunProductionCheckRequest](t, f); req.GetRepository().GetId() != "repo-1" {
+				t.Fatalf("request = %v, want the caller's repository", req)
+			}
+		})
+	}
+}
 
 func TestProductionMediationPausesOrResumesTheNamedRepository(t *testing.T) {
 	tests := []struct {

@@ -13,6 +13,7 @@ package agentrepl.v1;
 
 import "agentrepl/v1/endpoint_list_log_sites.proto";
 import "agentrepl/v1/endpoint_update_production_mediation.proto";
+import "agentrepl/v1/endpoint_run_production_check.proto";
 import "agentrepl/v1/endpoint_subscribe_pull_request.proto";
 import "agentrepl/v1/endpoint_unsubscribe_pull_request.proto";
 import "agentrepl/v1/endpoint_list_pull_request_subscriptions.proto";
@@ -611,6 +612,10 @@ service AgentRepl {
   // its production mediator at once. See
   // endpoint_update_production_pause.proto.
   rpc UpdateProductionPause(UpdateProductionPauseRequest) returns (UpdateProductionPauseResponse);
+  // Start one repository's production check now: its production mediator
+  // reviews everything the log-site tally keeps and proposes its dispatches
+  // to the user. See endpoint_run_production_check.proto.
+  rpc RunProductionCheck(RunProductionCheckRequest) returns (RunProductionCheckResponse);
   // agent-repl's deploy hook asks for the rollout of what a deploy landed. See
   // endpoint_roll_out_landing.proto.
   rpc RollOutLanding(RollOutLandingRequest) returns (RollOutLandingResponse);

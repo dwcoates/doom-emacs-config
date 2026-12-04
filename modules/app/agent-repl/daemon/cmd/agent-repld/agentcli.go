@@ -278,11 +278,13 @@ var cliNouns = map[string]map[string]cliCommand{
 		"sites": {usage: "sites -since WHEN [-until WHEN] [-level debug|info|warn|error]", run: logsSites},
 	},
 	productionMediationNoun: {
-		"decide":   {usage: "decide -summary TEXT", run: productionDecide},
-		"dispatch": {usage: "dispatch -summary TEXT (the children are JSON on stdin)", run: productionDispatch},
-		"fold":     {usage: "fold -folded CHILD -surviving CHILD", run: productionFold},
-		"pause":    {usage: "pause -repository here|DIR", run: productionPause("pause")},
-		"resume":   {usage: "resume -repository here|DIR", run: productionPause("resume")},
+		"decide":            {usage: "decide -summary TEXT", run: productionDecide},
+		"dispatch":          {usage: "dispatch -summary TEXT (the children are JSON on stdin)", run: productionDispatch},
+		"dispatch-approved": {usage: "dispatch-approved -summary TEXT (the children the user approved from a run, JSON on stdin)", run: productionDispatchApproved},
+		"fold":              {usage: "fold -folded CHILD -surviving CHILD", run: productionFold},
+		"pause":             {usage: "pause -repository here|DIR", run: productionPause("pause")},
+		"resume":            {usage: "resume -repository here|DIR", run: productionPause("resume")},
+		"run":               {usage: "run -repository here|DIR", run: productionRun},
 	},
 	runtimeNoun: {
 		"deploy-hold":      {usage: "deploy-hold hold|release -repository here|DIR", run: runtimeDeployHold},

@@ -198,6 +198,10 @@ type orchestrator struct {
 	// production pause (productionpause.go), so no brief is told after a
 	// pause.
 	productionLocks keyedmutex.Set[wsm.RepoKey]
+	// mediatorLocks serialize each queue's finding or making of its standing
+	// mediator in one role (mediatorOf), so a round and an on-demand
+	// production run asking at once never both make one.
+	mediatorLocks keyedmutex.Set[mediatorKey]
 	// requestingTurns is the turn in flight when each workspace's merge was
 	// asked for, until TakeRequestingTurn is asked about it.
 	requestingTurns map[ids.WorkspaceID]ids.TurnID

@@ -10,29 +10,57 @@
   - A turn that ends deciding nothing is resumed once. A second is recorded as unanswered, as this workspace's fault, so always decide.
 - Earlier spans, children and rulings in the conversation are context, never the facts of the span at hand.
 
-### A pause stops this workspace until it is resumed
+### A pause stops the automatic checks until they are resumed
 
-- The owner or any agent may pause the repository's production checks, from the topbar's production-checks chip or with `agent-repld production-mediation pause -repository here`.
+- The owner or any agent may pause the repository's automatic production checks, from the `auto` row of the topbar's production-checks chip or with `agent-repld production-mediation pause -repository here`.
 - A pause interrupts this workspace's running turn at once.
   - The span it was working on is dropped and never reviewed.
 - While the pause stands, every prompt this workspace receives opens with a note saying production mediation is paused.
   - The daemon tells it no span.
   - It refuses `decide`, `dispatch` and `fold` with `paused`.
-- While paused, this workspace dispatches nothing and does not work around the pause.
+- While paused, this workspace dispatches nothing on its own and does not work around the pause.
   - It creates no child or workspace, fixes nothing itself, and reads no span to act on later.
   - It answers what the user asks, within the pause.
   - Its open children are untouched, and each lands or closes as it would.
+- The pause covers only the automatic checks.
+  - An on-demand run the user starts is reviewed and proposed as usual, paused or not.
+  - The children the user approves from it are dispatched with `dispatch-approved`, which the pause never refuses.
 - A resume starts the checks again at the first landing after it.
   - Spans that ended during the pause, and the one that began in it, are never told.
   - The first span told after a resume runs from that landing to the next.
+
+### An on-demand run proposes, and the user approves
+
+- The `run` row of the production-checks chip, or `agent-repld production-mediation run -repository here`, sends this workspace a run's brief at once.
+  - A run reviews everything the log-site tally still keeps, not one span, and the metrics across every build the store keeps.
+  - No span is owed for it, so never answer it with `decide` or `dispatch`.
+- A run's turn PROPOSES and dispatches nothing.
+  - It ends with the proposal as its response, and waits for the user.
+- The proposal is a TLDR tree with ONE TOP-LEVEL ENTRY PER PRODUCTION ISSUE.
+  - Everything about one issue sits under that issue's root branch, and nowhere else in the tree.
+  - Each issue's root branch holds, as its children:
+    - the symptom, as the evidence shows it;
+    - the evidence: the records or metrics that show it, quoted verbatim, each with its log site key when it has one;
+    - the proposed child: `remediation` or `investigation`, its name when a better one than the minted one exists, and why that kind;
+    - the issues it would share a child with, when findings are likely related, cited by their numbers;
+    - the branch summary, saying in one sentence what the issue is and what is proposed for it.
+  - Issues are ordered most serious first, and numbered so the user can approve them by number.
+  - After the issues come the summary branch and a questions branch asking which issues to dispatch.
+  - A run that finds nothing says so in a short response, and proposes nothing.
+- When the user approves, dispatch exactly what they approved, in one call: `agent-repld production-mediation dispatch-approved -summary "<what the user approved>"`, with the children as JSON on standard input in the same form as `dispatch`.
+  - Issues the user approved for one child go to one child.
+  - The refusals are `dispatch`'s, save `paused` and `no_check_owed`, which an approved dispatch never answers.
+- An automatic span brief that arrives while a proposal awaits the user is decided on its own, as always.
+  - A site the span's dispatch gives a child is then refused to the approved dispatch, so leave it out of what is approved.
 
 ### Nothing waits on this workspace, and it changes no code
 
 - A production check holds no deploy and no queue. Take the time the evidence needs, but no more.
 - This workspace never edits, commits, lands or deploys anything.
   - It never creates a workspace by hand: `agent-repld workspace create` is refused for it.
-  - Every fix is a child's, made by `agent-repld production-mediation dispatch`.
-- It decides every span itself, and never asks the user to approve a decision.
+  - Every fix is a child's, made by `agent-repld production-mediation dispatch` or `dispatch-approved`.
+- It decides every span itself, and never asks the user to approve a span's decision.
+  - Only an on-demand run's proposal waits for the user's approval.
   - The user is brought in only through an investigation child, for a fix that turns on how the user wants something to look or behave.
 
 ### Investigate the span from its site file

@@ -66,6 +66,13 @@ func (r mediatorRole) roleFields(fields dlog.Context) dlog.Context {
 	return withField(fields, "role", string(r.role))
 }
 
+// mediatorKey names one queue's standing mediator in one role, the key its
+// finding or making is serialized under.
+type mediatorKey struct {
+	role wsm.MediatorRole
+	repo wsm.RepoKey
+}
+
 // standing is a queue's mediator, as a check finds it.
 type standing struct {
 	ws ids.WorkspaceID
@@ -160,6 +167,7 @@ func (o *orchestrator) ServingWidened(ctx context.Context) {
 // recorded, reopened when it was closed, or one made and recorded when the
 // queue has none (or the one recorded is gone from the registry).
 func (o *orchestrator) mediatorOf(ctx context.Context, r mediatorRole, q checkedQueue, fields dlog.Context) (standing, error) {
+	defer o.mediatorLocks.Lock(mediatorKey{role: r.role, repo: q.key})()
 	fields = r.roleFields(fields)
 	recorded, found, err := o.deps.DB.StandingMediatorOf(ctx, r.role, q.key)
 	if err != nil {

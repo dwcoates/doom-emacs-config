@@ -144,7 +144,8 @@ const (
 type ProductionChild struct {
 	Workspace WorkspaceID
 	Repo      RepoKey
-	// Check is the Until of the check that dispatched it.
+	// Check is the Until of the check that dispatched it, or, for a child
+	// the user approved from an on-demand run, the instant it was dispatched.
 	Check        time.Time
 	Kind         ProductionChildKind
 	DispatchedAt time.Time
@@ -467,28 +468,58 @@ func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, 
 		} else if !touched {
 			return ErrNoProductionCheckOwed
 		}
-		named := map[string]bool{}
-		for i, child := range children {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO production_children (workspace_id, repo_key, span_until, kind, dispatched_at, ordinal) VALUES (?, ?, ?, ?, ?, ?)`,
-				string(child.Workspace), string(key), sqlrows.Nanos(until), string(child.Kind), sqlrows.Nanos(at), i); err != nil {
+		return insertProductionChildren(ctx, tx, key, until, at, children)
+	})
+}
+
+// RecordApprovedProductionChildren records CHILDREN, dispatched at AT in
+// REPO from an on-demand run's proposal the user approved, with the sites
+// each owns, in one write. No span made them, so each child's check is AT
+// itself, and no production check is decided. A site an open child already
+// owns, or one two children name, refuses them all (SiteOwnedError).
+func (s *store) RecordApprovedProductionChildren(ctx context.Context, repo RepoKey, at time.Time, children []ProductionChild) error {
+	const op = "daemon.wsm.record_approved_production_children"
+	fields := dlog.Context{"repo": string(repo), "dispatched_at": sqlrows.Nanos(at), "children": len(children)}
+	key, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return err
+	}
+	if len(children) == 0 {
+		err := errors.New("wsm: an approved production dispatch with no child")
+		s.log.Error(op, "refused an approved production dispatch naming no child", withError(fields, err))
+		return err
+	}
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		return insertProductionChildren(ctx, tx, key, at, at, children)
+	})
+}
+
+// insertProductionChildren records CHILDREN of KEY, dispatched at AT by the
+// check ending UNTIL, each claiming and naming its sites: a site an open
+// child already owns, or one two children name, is a SiteOwnedError, which
+// rolls the caller's write back whole.
+func insertProductionChildren(ctx context.Context, tx *sql.Tx, key RepoKey, until, at time.Time, children []ProductionChild) error {
+	named := map[string]bool{}
+	for i, child := range children {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO production_children (workspace_id, repo_key, span_until, kind, dispatched_at, ordinal) VALUES (?, ?, ?, ?, ?, ?)`,
+			string(child.Workspace), string(key), sqlrows.Nanos(until), string(child.Kind), sqlrows.Nanos(at), i); err != nil {
+			return err
+		}
+		for _, site := range child.Sites {
+			if named[site] {
+				return &SiteOwnedError{Site: site, Index: i}
+			}
+			named[site] = true
+			if err := claimSite(ctx, tx, key, site, child.Workspace); err != nil {
 				return err
 			}
-			for _, site := range child.Sites {
-				if named[site] {
-					return &SiteOwnedError{Site: site, Index: i}
-				}
-				named[site] = true
-				if err := claimSite(ctx, tx, key, site, child.Workspace); err != nil {
-					return err
-				}
-				if err := nameSite(ctx, tx, site, child.Workspace); err != nil {
-					return err
-				}
+			if err := nameSite(ctx, tx, site, child.Workspace); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // recordUnanswered records the check of KEY ending UNTIL decided as

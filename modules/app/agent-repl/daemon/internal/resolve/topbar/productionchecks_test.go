@@ -15,9 +15,9 @@ func TestProductionChecksChipProjectsTheStanding(t *testing.T) {
 	}{
 		{name: "a repository that checks no production draws no chip", chip: ProductionChecks{}, wantNil: true},
 		{name: "running checks draw the running arm naming the mediator", chip: ProductionChecks{On: true, Mediator: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
-			wantTooltip: "Production checks are running, reviewed by prod-mediator · click to pause them"},
+			wantTooltip: "Automatic production checks are on, reviewed by prod-mediator · click to choose auto or run"},
 		{name: "paused checks draw the paused arm saying a click resumes", chip: ProductionChecks{On: true, Paused: true, Mediator: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
-			wantPaused: true, wantTooltip: "Production checks are paused: prod-mediator is told no span · click to resume them"},
+			wantPaused: true, wantTooltip: "Automatic production checks are off: prod-mediator is told no span · click to choose auto or run"},
 		{name: "checks with no mediator yet say so", chip: ProductionChecks{On: true, Repository: "repo-1", RepositoryDir: "/r"},
 			wantTooltip: "reviewed by its production mediator, not made yet"},
 	}
@@ -41,6 +41,41 @@ func TestProductionChecksChipProjectsTheStanding(t *testing.T) {
 			}
 			if got.GetRepository().GetId() != "repo-1" || got.GetRepository().GetDir() != "/r" {
 				t.Fatalf("repository = %v, want the click's repository echoed", got.GetRepository())
+			}
+		})
+	}
+}
+
+func TestProductionChecksChipServesItsMenu(t *testing.T) {
+	tests := []struct {
+		name       string
+		chip       ProductionChecks
+		wantAutoOn bool
+		wantAuto   string
+		wantRun    string
+	}{
+		{name: "running checks mark the auto row on, saying a click turns them off", chip: ProductionChecks{On: true, Mediator: "prod-mediator"},
+			wantAutoOn: true, wantAuto: "on: each span between landings is reviewed · click to turn off", wantRun: "prod-mediator proposes fixes"},
+		{name: "paused checks mark the auto row off, saying a click turns them on", chip: ProductionChecks{On: true, Paused: true, Mediator: "prod-mediator"},
+			wantAuto: "off: no span between landings is reviewed · click to turn on", wantRun: "prod-mediator proposes fixes"},
+		{name: "the run row names a mediator not made yet", chip: ProductionChecks{On: true},
+			wantAutoOn: true, wantAuto: "click to turn off", wantRun: "its production mediator, not made yet proposes fixes"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			menu := productionChecksChip(tt.chip).GetMenu()
+
+			// Assert.
+			auto, run := menu.GetAuto(), menu.GetRun()
+			if (auto.GetOn() != nil) != tt.wantAutoOn || (auto.GetOff() != nil) == tt.wantAutoOn {
+				t.Fatalf("auto standing = %v, want on %v", auto.GetStanding(), tt.wantAutoOn)
+			}
+			if auto.GetLabel().GetText() != "auto" || !strings.Contains(auto.GetDetail().GetText(), tt.wantAuto) {
+				t.Fatalf("auto row = %q / %q, want \"auto\" holding %q", auto.GetLabel().GetText(), auto.GetDetail().GetText(), tt.wantAuto)
+			}
+			if run.GetLabel().GetText() != "run" || !strings.Contains(run.GetDetail().GetText(), tt.wantRun) {
+				t.Fatalf("run row = %q / %q, want \"run\" holding %q", run.GetLabel().GetText(), run.GetDetail().GetText(), tt.wantRun)
 			}
 		})
 	}

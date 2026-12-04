@@ -350,10 +350,28 @@ message TopbarPersistentWifiTooltip {
 // is always black, and the standing arm paints the disc it sits on.
 //   standing:  running → a green disc; paused → a white one.
 //
-// A STATUS AND A CONTROL: clicking the chip sends UpdateProductionPause for
-// `repository`, `pause` while running and `resume` while paused. The chip
-// draws nothing on success; it redraws from the push the change causes, and a
-// refusal is stated at the chip.
+// A STATUS AND A CONTROL: clicking the chip opens its menu, drawn as the
+// topbar's other menus are, with two rows (TopbarProductionChecksMenu):
+//   auto → turns the automatic checks off or on: UpdateProductionPause for
+//          `repository`, `pause` while running and `resume` while paused;
+//   run  → starts an on-demand production check at once:
+//          RunProductionCheck for `repository`.
+// Neither row draws anything on success; the chip redraws from the push a
+// change causes, and a refusal is stated at the chip.
+//
+//   +-TopbarProductionChecks-------------+
+//   | (pulse glyph on its disc)          |
+//   +------------------------------------+
+//   +-TopbarProductionChecksMenu---------+
+//   | +-TopbarProductionChecksAuto-----+ |
+//   | | label                          | |
+//   | | detail                         | |
+//   | +--------------------------------+ |
+//   | +-TopbarProductionChecksRun------+ |
+//   | | label                          | |
+//   | | detail                         | |
+//   | +--------------------------------+ |
+//   +------------------------------------+
 message TopbarProductionChecks {
   // Whether the repository's production checks are running or paused.
   oneof standing {
@@ -366,6 +384,8 @@ message TopbarProductionChecks {
   // The hover text, composed by the daemon: the standing, the production
   // mediator it acts on by name, and what a click does.
   TopbarProductionChecksTooltip tooltip = 4;
+  // The menu a click opens. ALWAYS SET on a chip the daemon sends.
+  TopbarProductionChecksMenu menu = 5;
 }
 // The checks run: each landing's span is told to the production mediator.
 message TopbarProductionChecksRunning {}
@@ -373,8 +393,62 @@ message TopbarProductionChecksRunning {}
 message TopbarProductionChecksPaused {}
 // The chip's hover text.
 message TopbarProductionChecksTooltip {
-  // Drawn verbatim ("Production checks are running, reviewed by
-  // prod-mediator · click to pause them").
+  // Drawn verbatim ("Production checks run automatically, reviewed by
+  // prod-mediator · click to choose auto or run").
+  string text = 1;
+}
+
+// The chip's menu: the automatic checks' row above the on-demand run's row,
+// always both, in that order.
+message TopbarProductionChecksMenu {
+  // The row that turns the automatic checks off or on.
+  TopbarProductionChecksAuto auto = 1;
+  // The row that starts an on-demand check now.
+  TopbarProductionChecksRun run = 2;
+}
+
+// THE AUTO ROW: whether each landing's span is told to the production
+// mediator as it closes. A click turns that over through
+// UpdateProductionPause, the same standing the chip's disc paints, restated
+// on the row so the row is drawn from its own message alone.
+message TopbarProductionChecksAuto {
+  // Whether the automatic checks are on, which marks the row selected.
+  oneof standing {
+    // On: the row is drawn selected, and a click pauses the checks.
+    TopbarProductionChecksAutoOn on = 1;
+    // Off: the row is drawn unselected, and a click resumes the checks.
+    TopbarProductionChecksAutoOff off = 2;
+  }
+  // The row's name, drawn verbatim ("auto").
+  TopbarProductionChecksOptionLabel label = 3;
+  // The row's second line, drawn verbatim: what the automatic checks do and
+  // what a click does now.
+  TopbarProductionChecksOptionDetail detail = 4;
+}
+// The automatic checks run. No fields.
+message TopbarProductionChecksAutoOn {}
+// The automatic checks are paused. No fields.
+message TopbarProductionChecksAutoOff {}
+
+// THE RUN ROW: a click sends RunProductionCheck, which tells the production
+// mediator at once to review everything production logged that agent-repl
+// still keeps and to PROPOSE its dispatches for the user to approve. Offered
+// whether the automatic checks run or not.
+message TopbarProductionChecksRun {
+  // The row's name, drawn verbatim ("run").
+  TopbarProductionChecksOptionLabel label = 1;
+  // The row's second line, drawn verbatim: what a run does.
+  TopbarProductionChecksOptionDetail detail = 2;
+}
+
+// A menu row's name.
+message TopbarProductionChecksOptionLabel {
+  // Drawn verbatim.
+  string text = 1;
+}
+// A menu row's second line.
+message TopbarProductionChecksOptionDetail {
+  // Drawn verbatim.
   string text = 1;
 }
 

@@ -1,0 +1,67 @@
+// endpoint_run_production_check.proto — RunProductionCheck: start ONE
+// REPOSITORY's production check now, on demand. RUNTIME section.
+// `agent-repld production-mediation run -repository here|DIR` asks it, and so
+// does the run row of the topbar's production-checks chip
+// (frontend.v1.TopbarProductionChecksRun).
+//
+// A RUN IS NOT A SPAN. The automatic checks (endpoint_update_production_
+// mediation.proto) tell the production mediator one span between two
+// landings; a run tells it, at once, EVERYTHING production logged that the
+// daemon's log-site tally still keeps, with no earlier span to compare
+// against, so every site that fired is listed. It owes no decision and
+// records nothing a later span reads.
+//
+// A RUN PROPOSES, IT NEVER DISPATCHES ON ITS OWN. Its brief tells the
+// mediator to answer the user with one proposal per production issue and to
+// dispatch only what the user approves, through
+// UpdateProductionMediation's `dispatch_approved` arm.
+//
+// A RUN IS OFFERED WHETHER OR NOT THE AUTOMATIC CHECKS ARE PAUSED
+// (endpoint_update_production_pause.proto): the pause stops the span briefs,
+// never a run the user asks for. A pause still interrupts whatever turn the
+// mediator is running, a run's included.
+
+syntax = "proto3";
+
+package agentrepl.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
+
+// What is asked: one repository's on-demand production check.
+message RunProductionCheckRequest {
+  // The repository whose production mediator runs the check. REQUIRED.
+  workspace.v1.RepositoryRef repository = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message RunProductionCheckResponse {
+  oneof result {
+    RunProductionCheckSuccess success = 1;
+    RunProductionCheckError error = 2;
+  }
+}
+
+// The run's brief is in the production mediator's prompt queue, behind any
+// turn it is running; the mediator was made first when the repository had
+// none.
+message RunProductionCheckSuccess {
+  // The production mediator told to run the check.
+  workspace.v1.WorkspaceRef mediator = 1;
+}
+
+// Why no run was started. Nothing changed.
+message RunProductionCheckError {
+  oneof cause {
+    // `repository` names a RepositoryRef the daemon's registry does not hold.
+    RunProductionCheckUnknownRepository unknown_repository = 1;
+    // The repository's lifecycle config turns no production checks on, so it
+    // has no production mediator to run one.
+    RunProductionCheckChecksOff checks_off = 2;
+  }
+}
+// Unknown repository. Empty: the echoed ref is the only identity involved.
+message RunProductionCheckUnknownRepository {}
+// The repository checks no production. Empty.
+message RunProductionCheckChecksOff {}

@@ -706,6 +706,10 @@ func (f *fakeDB) DecideProductionCheck(ctx context.Context, repo wsm.RepoKey, un
 	return f.checks.DecideProductionCheck(ctx, repo, until, at, decision, summary, children)
 }
 
+func (f *fakeDB) RecordApprovedProductionChildren(ctx context.Context, repo wsm.RepoKey, at time.Time, children []wsm.ProductionChild) error {
+	return f.checks.RecordApprovedProductionChildren(ctx, repo, at, children)
+}
+
 func (f *fakeDB) OwnedSites(ctx context.Context, repo wsm.RepoKey) (map[string]wsm.WorkspaceID, error) {
 	return f.checks.OwnedSites(ctx, repo)
 }
@@ -5707,9 +5711,12 @@ func (f *fakeStanding) serve(ws ids.WorkspaceID, served bool) {
 // each made workspace is registered in the harness's store under the
 // repository REPO, and every call is recorded.
 type fakeDeployChecks struct {
-	mu   sync.Mutex
-	db   *fakeDB
-	repo wsm.RepoID
+	// onCreate, when set, runs inside each CreateMediator before the
+	// mediator is made.
+	onCreate func()
+	mu       sync.Mutex
+	db       *fakeDB
+	repo     wsm.RepoID
 	// key answers the harness's queue key, which the mediator's standing is
 	// recorded under.
 	key func() wsm.RepoKey
@@ -5792,11 +5799,14 @@ func (f *fakeDeployChecks) CreateMediator(ctx context.Context, _ string, role ws
 	f.agents = append(f.agents, agent)
 	f.mu.Unlock()
 	f.mu.Lock()
-	err := f.escalationErr
+	err, onCreate := f.escalationErr, f.onCreate
 	f.createCtxErrs = append(f.createCtxErrs, ctx.Err())
 	f.mu.Unlock()
 	if err != nil {
 		return wsm.Workspace{}, err
+	}
+	if onCreate != nil {
+		onCreate()
 	}
 	return f.make("ws-fixer", role.Name())
 }

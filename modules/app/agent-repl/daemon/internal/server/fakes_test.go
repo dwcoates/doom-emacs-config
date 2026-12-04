@@ -1587,9 +1587,17 @@ type fakeMerge struct {
 	// FoldProduction asked; productionMade answers a dispatch and
 	// productionErr fails either.
 	productionDecisions []merge.ProductionDecisionRequest
-	folds               [][3]ids.WorkspaceID
-	productionMade      []wsm.Workspace
-	productionErr       error
+	// productionApproved is every DispatchApprovedProduction asked; it
+	// answers productionMade and productionErr as a decision does.
+	productionApproved []merge.ProductionDecisionRequest
+	// productionRunScopes is every RunProduction asked; it answers
+	// productionRunMediator and productionRunErr.
+	productionRunScopes   []merge.RepositoryScope
+	productionRunMediator ids.WorkspaceID
+	productionRunErr      error
+	folds                 [][3]ids.WorkspaceID
+	productionMade        []wsm.Workspace
+	productionErr         error
 	// releasedEscalations is every ReleaseEscalation asked, and
 	// escalationReleaseErr what each answers.
 	releasedEscalations  []merge.RepositoryScope
@@ -1937,6 +1945,21 @@ func (f *fakeMerge) DecideProduction(_ context.Context, ws ids.WorkspaceID, d me
 		return nil, f.productionErr
 	}
 	return f.productionMade, nil
+}
+
+func (f *fakeMerge) DispatchApprovedProduction(_ context.Context, ws ids.WorkspaceID, d merge.ProductionDecisionRequest) ([]wsm.Workspace, error) {
+	f.productionApproved = append(f.productionApproved, d)
+	if f.productionErr != nil {
+		return nil, f.productionErr
+	}
+	return f.productionMade, nil
+}
+
+// RunProduction records the scope and answers productionRunMediator and
+// productionRunErr.
+func (f *fakeMerge) RunProduction(_ context.Context, scope merge.RepositoryScope) (ids.WorkspaceID, error) {
+	f.productionRunScopes = append(f.productionRunScopes, scope)
+	return f.productionRunMediator, f.productionRunErr
 }
 
 func (f *fakeMerge) FoldProduction(_ context.Context, ws, folded, surviving ids.WorkspaceID) error {

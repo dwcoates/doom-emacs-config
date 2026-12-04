@@ -943,6 +943,9 @@ type DB interface {
 	MarkProductionCheckPrompted(ctx context.Context, repo RepoKey, until, at time.Time, turn TurnID) (bool, error)
 	MarkProductionCheckResumed(ctx context.Context, repo RepoKey, until time.Time, turn TurnID) (bool, error)
 	DecideProductionCheck(ctx context.Context, repo RepoKey, until, at time.Time, decision ProductionDecision, summary string, children []ProductionChild) error
+	// RecordApprovedProductionChildren records the children the user
+	// approved from an on-demand run, dispatched at AT, apart from any check.
+	RecordApprovedProductionChildren(ctx context.Context, repo RepoKey, at time.Time, children []ProductionChild) error
 	OwnedSites(ctx context.Context, repo RepoKey) (map[string]WorkspaceID, error)
 	FixedSites(ctx context.Context, repo RepoKey) ([]FixedSite, error)
 	ProductionChildOf(ctx context.Context, ws WorkspaceID) (ProductionChild, bool, error)
