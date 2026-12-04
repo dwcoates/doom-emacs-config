@@ -97,6 +97,7 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertEqual(screen.performed.map(\.action), ["Close"])
         XCTAssertEqual(screen.performed.map(\.identifier), ["A"])
         XCTAssertEqual(log.first(.info, "closed a notification after its time on screen")?.context["identifier"], "A")
+        XCTAssertEqual(log.first(.info, "closed a notification after its time on screen")?.context["action"], "Close")
         XCTAssertTrue(closer.pending.isEmpty)
     }
 
@@ -227,7 +228,29 @@ final class NotificationCloserTests: XCTestCase {
         XCTAssertNil(scheduler.armed)
     }
 
-    func testANotificationWithoutCloseIsRecordedAndLeft() {
+    func testAStackOfferingClearAllInsteadOfCloseIsClearedAfterItsTime() {
+        // Arrange: the actions Zettel's stacked notifications offered on
+        // macOS 26.2 (seen 2026-12-03).
+        screen.shown = ScreenScan(notifications: [
+            ShownNotification(identifier: "S", description: "Zettel, footer-activity-updates, finished its turn",
+                              actions: ["AXPress", "Show Details", "Clear All"]),
+        ])
+        closer.screenChanged()
+
+        // Act
+        scheduler.fireArmed()
+
+        // Assert
+        XCTAssertEqual(screen.performed.map(\.action), ["Clear All"])
+        XCTAssertEqual(screen.performed.map(\.identifier), ["S"])
+        let record = log.first(.info, "closed a notification after its time on screen")
+        XCTAssertEqual(record?.context["action"], "Clear All")
+        XCTAssertEqual(record?.context["identifier"], "S")
+        XCTAssertTrue(log.records.filter { $0.level == .error }.isEmpty)
+        XCTAssertTrue(closer.pending.isEmpty)
+    }
+
+    func testANotificationWithNeitherCloseNorClearAllIsRecordedAndLeft() {
         // Arrange
         screen.shown = ScreenScan(notifications: [slack("A", actions: ["Show Details"])])
         closer.screenChanged()
@@ -236,7 +259,7 @@ final class NotificationCloserTests: XCTestCase {
         scheduler.fireArmed()
 
         // Assert
-        let record = log.first(.error, "a notification offers no Close action, so it stays on screen; macOS may have changed its notifications' actions")
+        let record = log.first(.error, "a notification offers neither Close nor Clear All, so it stays on screen; macOS may have changed its notifications' actions")
         XCTAssertEqual(record?.context["actions"], "Show Details")
         XCTAssertEqual(record?.context["identifier"], "A")
         XCTAssertTrue(screen.performed.isEmpty)
@@ -255,6 +278,7 @@ final class NotificationCloserTests: XCTestCase {
         // Assert
         let record = log.first(.error, "closing a notification failed, so it stays on screen")
         XCTAssertEqual(record?.context["cause"], "AXError -25205")
+        XCTAssertEqual(record?.context["action"], "Close")
         XCTAssertEqual(record?.context["identifier"], "A")
         XCTAssertTrue(closer.pending.isEmpty)
         XCTAssertNil(scheduler.armed)
@@ -365,6 +389,24 @@ final class NotificationCloserTests: XCTestCase {
         // Assert
         let warnings = log.records.filter { $0.level == .warn && $0.message.hasPrefix("a Notification Center window holds no notification") }
         XCTAssertEqual(warnings.count, 1)
+    }
+}
+
+final class DismissActionTests: XCTestCase {
+    func testCloseDismissesANotification() {
+        XCTAssertEqual(dismissAction(["AXPress", "Show Details", "Close"]), "Close")
+    }
+
+    func testClearAllDismissesAStackOfferingNoClose() {
+        XCTAssertEqual(dismissAction(["AXPress", "Show Details", "Clear All"]), "Clear All")
+    }
+
+    func testCloseIsPreferredWhenBothAreOffered() {
+        XCTAssertEqual(dismissAction(["Clear All", "Close"]), "Close")
+    }
+
+    func testNeitherOfferedDismissesNothing() {
+        XCTAssertNil(dismissAction(["AXPress", "Show Details"]))
     }
 }
 

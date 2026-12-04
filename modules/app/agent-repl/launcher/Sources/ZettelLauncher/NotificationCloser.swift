@@ -36,6 +36,19 @@ public let defaultNotificationSeconds = 15
 /// The action macOS's notification offers to dismiss it.
 public let closeActionName = "Close"
 
+/// The action a stack of one app's notifications offers in place of Close,
+/// dismissing every notification in it (seen on macOS 26.2, 2026-12-03:
+/// Zettel's stacked notifications offer `AXPress`, `Show Details` and
+/// `Clear All`). The closer reads a stack as one notification, so clearing
+/// it is closing that notification.
+public let clearAllActionName = "Clear All"
+
+/// The action that dismisses a notification offering `actions`: Close, or
+/// Clear All for a stack, or nil when it offers neither.
+public func dismissAction(_ actions: [String]) -> String? {
+    [closeActionName, clearAllActionName].first { actions.contains($0) }
+}
+
 enum CloserOp {
     static let close = "launcher.notification_closer"
 }
@@ -248,16 +261,17 @@ public final class NotificationCloser {
                 log.debug(CloserOp.close, "a notification left the screen before its time", context)
                 continue
             }
-            guard notification.actions.contains(closeActionName) else {
-                log.error(CloserOp.close, "a notification offers no Close action, so it stays on screen; macOS may have changed its notifications' actions",
+            guard let action = dismissAction(notification.actions) else {
+                log.error(CloserOp.close, "a notification offers neither Close nor Clear All, so it stays on screen; macOS may have changed its notifications' actions",
                           context.merging(["actions": notification.actions.joined(separator: ", ")]) { first, _ in first })
                 continue
             }
+            let acting = context.merging(["action": action]) { first, _ in first }
             do {
-                try screen.perform(closeActionName, on: identifier)
-                log.info(CloserOp.close, "closed a notification after its time on screen", context)
+                try screen.perform(action, on: identifier)
+                log.info(CloserOp.close, "closed a notification after its time on screen", acting)
             } catch {
-                log.error(CloserOp.close, "closing a notification failed, so it stays on screen", context.merging(["cause": "\(error)"]) { first, _ in first })
+                log.error(CloserOp.close, "closing a notification failed, so it stays on screen", acting.merging(["cause": "\(error)"]) { first, _ in first })
             }
         }
         reschedule()
