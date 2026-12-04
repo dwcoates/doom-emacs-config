@@ -1189,6 +1189,13 @@ func (s *requestLoggingServer) UpdateProductionPause(
 	return serveUnary(s, ctx, "UpdateProductionPause", req, s.server.UpdateProductionPause)
 }
 
+func (s *requestLoggingServer) RunProductionCheck(
+	ctx context.Context,
+	req *connect.Request[agentreplv1.RunProductionCheckRequest],
+) (*connect.Response[agentreplv1.RunProductionCheckResponse], error) {
+	return serveUnary(s, ctx, "RunProductionCheck", req, s.server.RunProductionCheck)
+}
+
 func (s *requestLoggingServer) ReapWorktrees(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.ReapWorktreesRequest],

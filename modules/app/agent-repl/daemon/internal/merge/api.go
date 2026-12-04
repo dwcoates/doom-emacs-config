@@ -175,6 +175,11 @@ type Orchestrator interface {
 	// ResumeProduction resumes them; the first landing after it starts them
 	// again (agentrepl.v1.UpdateProductionPause.resume).
 	ResumeProduction(ctx context.Context, scope RepositoryScope) error
+	// RunProduction tells the production mediator of the repository SCOPE
+	// names to run an on-demand check of everything the log-site tally
+	// keeps, and answers the mediator told (productionrun.go;
+	// agentrepl.v1.RunProductionCheck). Offered whatever the pause.
+	RunProduction(ctx context.Context, scope RepositoryScope) (ids.WorkspaceID, error)
 	// ProductionStandings answers, for every registered repository that
 	// checks its production, whether its checks are paused and its
 	// production mediator: what the topbar's production-checks chips draw.
@@ -366,6 +371,10 @@ type Orchestrator interface {
 	// dispatches, made and recorded whole or not at all. It answers the
 	// children made, in the request's order.
 	DecideProduction(ctx context.Context, ws ids.WorkspaceID, d ProductionDecisionRequest) ([]wsm.Workspace, error)
+	// DispatchApprovedProduction is production mediator WS's dispatch of the
+	// children the user approved from an on-demand run, apart from any span
+	// and whatever the pause (production.go). It answers the children made.
+	DispatchApprovedProduction(ctx context.Context, ws ids.WorkspaceID, d ProductionDecisionRequest) ([]wsm.Workspace, error)
 	// FoldProduction folds production mediator WS's open child FOLDED into
 	// its open child SURVIVING (production.go).
 	FoldProduction(ctx context.Context, ws, folded, surviving ids.WorkspaceID) error

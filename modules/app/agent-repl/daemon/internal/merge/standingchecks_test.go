@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -766,5 +767,36 @@ func TestServingWidenedRunsTheMediationPass(t *testing.T) {
 	if _, ran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
 		Message: "this daemon does not serve the queues; their checks are run by the daemon that does"}); !ran {
 		t.Fatalf("records = %v, want the pass run", h.logs.Records())
+	}
+}
+
+func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
+	// Arrange: the first make is held until the second ask has started.
+	h := production(t)
+	q := productionQueueOf(t, h)
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	h.checks.onCreate = func() {
+		entered <- struct{}{}
+		<-release
+	}
+	var wg sync.WaitGroup
+	ask := func() {
+		defer wg.Done()
+		if _, err := h.o.mediatorOf(context.Background(), productionRole, q, dlog.Context{}); err != nil {
+			t.Errorf("mediatorOf: %v", err)
+		}
+	}
+
+	// Act
+	wg.Add(2)
+	go ask()
+	<-entered
+	go ask()
+	close(release)
+	wg.Wait()
+
+	// Assert
+	if !slices.Equal(h.checks.made, []string{wsm.MediatorProduction.Name()}) {
+		t.Fatalf("made %v, want one production mediator", h.checks.made)
 	}
 }

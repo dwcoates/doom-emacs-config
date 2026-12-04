@@ -144,7 +144,8 @@ const (
 type ProductionChild struct {
 	Workspace WorkspaceID
 	Repo      RepoKey
-	// Check is the Until of the check that dispatched it.
+	// Check is the Until of the check that dispatched it, or, for a child
+	// the user approved from an on-demand run, the instant it was dispatched.
 	Check        time.Time
 	Kind         ProductionChildKind
 	DispatchedAt time.Time
@@ -468,6 +469,28 @@ func (s *store) DecideProductionCheck(ctx context.Context, repo RepoKey, until, 
 			return ErrNoProductionCheckOwed
 		}
 		return insertProductionChildren(ctx, tx, key, until, at, children)
+	})
+}
+
+// RecordApprovedProductionChildren records CHILDREN, dispatched at AT in
+// REPO from an on-demand run's proposal the user approved, with the sites
+// each owns, in one write. No span made them, so each child's check is AT
+// itself, and no production check is decided. A site an open child already
+// owns, or one two children name, refuses them all (SiteOwnedError).
+func (s *store) RecordApprovedProductionChildren(ctx context.Context, repo RepoKey, at time.Time, children []ProductionChild) error {
+	const op = "daemon.wsm.record_approved_production_children"
+	fields := dlog.Context{"repo": string(repo), "dispatched_at": sqlrows.Nanos(at), "children": len(children)}
+	key, err := s.normalizedRepoKey(op, repo, fields)
+	if err != nil {
+		return err
+	}
+	if len(children) == 0 {
+		err := errors.New("wsm: an approved production dispatch with no child")
+		s.log.Error(op, "refused an approved production dispatch naming no child", withError(fields, err))
+		return err
+	}
+	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		return insertProductionChildren(ctx, tx, key, at, at, children)
 	})
 }
 

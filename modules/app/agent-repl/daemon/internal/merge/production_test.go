@@ -37,6 +37,7 @@ func production(t *testing.T) *harness {
 	h.briefs[BriefProductionIntakeResumed] = []string{"span_since", "span_until"}
 	h.briefs[BriefProductionChild] = []string{"kind", "findings", "siblings"}
 	h.briefs[BriefProductionChildFolded] = []string{"folded", "branch", "dir"}
+	h.briefs[BriefProductionRun] = []string{"window_since", "window_until", "sites", "refired_sites", "site_file", "open_children", "name_rule"}
 	if _, err := h.db.checks.RecordLogSiteDeploy(context.Background(), func() time.Time { return priorDeploy }); err != nil {
 		t.Fatal(err)
 	}

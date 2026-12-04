@@ -53,6 +53,13 @@ func (s *server) UpdateProductionMediation(
 			break
 		}
 		success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_Dispatched{Dispatched: dispatchedOf(made)}
+	case *agentreplv1.UpdateProductionMediationRequest_DispatchApproved:
+		approved := action.DispatchApproved
+		made, err := s.deps.Merge.DispatchApprovedProduction(ctx, mediator.Record.ID, productionDispatchOf(approved.GetSummary(), approved.GetDispatch()))
+		if err != nil {
+			return s.productionRefusal(mediator.Log, rpc, resp, err)
+		}
+		success.Outcome = &agentreplv1.UpdateProductionMediationSuccess_Dispatched{Dispatched: dispatchedOf(made)}
 	case *agentreplv1.UpdateProductionMediationRequest_Fold:
 		folded, cerr, done := s.subjectForField(ctx, rpc, "fold.folded", action.Fold.GetFolded(), resp)
 		if done {
@@ -88,7 +95,8 @@ func productionDecisionOf(d *agentreplv1.ProductionMediationDecision) merge.Prod
 }
 
 // productionDispatchOf reads SUMMARY and DISPATCH's children (none for a
-// nil dispatch) into the orchestrator's request.
+// nil dispatch) into the orchestrator's request: a span's decision and an
+// approved dispatch read their children alike.
 func productionDispatchOf(summary string, dispatch *agentreplv1.ProductionMediationDispatch) merge.ProductionDecisionRequest {
 	out := merge.ProductionDecisionRequest{Summary: summary}
 	for _, child := range dispatch.GetChildren() {
@@ -181,13 +189,19 @@ func validateUpdateProductionMediationRequest(req *agentreplv1.UpdateProductionM
 			return validateProductionChildren("decide.dispatch.children", d.GetDispatch().GetChildren())
 		}
 		return invalid("decide.decision", "a decision is nothing_to_do or dispatch")
+	case *agentreplv1.UpdateProductionMediationRequest_DispatchApproved:
+		approved := action.DispatchApproved
+		if strings.TrimSpace(approved.GetSummary()) == "" {
+			return invalid("dispatch_approved.summary", "an approved dispatch says what the user approved")
+		}
+		return validateProductionChildren("dispatch_approved.dispatch.children", approved.GetDispatch().GetChildren())
 	case *agentreplv1.UpdateProductionMediationRequest_Fold:
 		if err := validateWorkspaceRef("fold.folded", action.Fold.GetFolded()); err != nil {
 			return err
 		}
 		return validateWorkspaceRef("fold.surviving", action.Fold.GetSurviving())
 	}
-	return invalid("action", "a production mediation names its action: decide or fold")
+	return invalid("action", "a production mediation names its action: decide, dispatch_approved or fold")
 }
 
 // validateProductionChildren refuses a dispatch's CHILDREN, at the request

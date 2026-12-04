@@ -53,6 +53,16 @@ func productionDispatch(c *cliCall, args []string) int {
 	})
 }
 
+// productionDispatchApproved makes the children the user approved from an
+// on-demand run's proposal, read from standard input, apart from any span.
+func productionDispatchApproved(c *cliCall, args []string) int {
+	return c.productionChildrenVerb(args, "what the user approved, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest {
+		return &agentreplv1.UpdateProductionMediationRequest{Action: &agentreplv1.UpdateProductionMediationRequest_DispatchApproved{DispatchApproved: &agentreplv1.ProductionMediationApprovedDispatch{
+			Summary: summary, Dispatch: dispatch,
+		}}}
+	})
+}
+
 // productionChildrenVerb is every verb that makes children: a required
 // -summary (described by SUMMARYUSAGE), the children read from standard
 // input, and the request BUILD makes of both, asked as the calling
@@ -207,7 +217,7 @@ func describeProductionRefusal(e *agentreplv1.UpdateProductionMediationError) (s
 	case *agentreplv1.UpdateProductionMediationError_ChildRefused:
 		return fmt.Sprintf("child %d could not be made (%s); no child of the dispatch was kept", r.ChildRefused.GetChild(), r.ChildRefused.GetDetail()), nil
 	case *agentreplv1.UpdateProductionMediationError_Paused:
-		return "the repository's production checks are paused: decide, dispatch and fold nothing, and do not work around the pause", nil
+		return "the repository's automatic production checks are paused: decide, dispatch and fold no span, and do not work around the pause; children the user approved from a run are made with dispatch-approved", nil
 	}
 	return "", undescribed("deciding a production span", e)
 }
@@ -268,4 +278,45 @@ func describeProductionPauseRefusal(e *agentreplv1.UpdateProductionPauseError) (
 		return "the repository's lifecycle config turns no production checks on, so there is nothing to pause or resume", nil
 	}
 	return "", undescribed("pausing production checks", e)
+}
+
+// productionRun starts one repository's on-demand production check
+// (agentrepl.v1.RunProductionCheck). Any agent may ask it.
+func productionRun(c *cliCall, args []string) int {
+	fs, stateDir := c.flags()
+	repository := fs.String("repository", "", "here, or a main checkout (required)")
+	positionals, ok := c.parse(fs, args)
+	if !ok {
+		return exitFailure
+	}
+	if len(positionals) != 0 {
+		return c.usageFailed("nothing is positional")
+	}
+	if *repository == "" {
+		return c.usageFailed("-repository is required: here, or a main checkout")
+	}
+	if !c.dial(*stateDir) {
+		return exitFailure
+	}
+	scope, ok := c.scopeFlag(*repository)
+	if !ok {
+		return exitFailure
+	}
+	resp, err := c.client.RunProductionCheck(c.ctx, connect.NewRequest(&agentreplv1.RunProductionCheckRequest{Repository: scope}))
+	return answerDescribed(c, resp, err, func(msg *agentreplv1.RunProductionCheckResponse) (string, error) {
+		return describeProductionRunRefusal(msg.GetError())
+	})
+}
+
+// describeProductionRunRefusal says in one plain sentence why no on-demand
+// production check was started. Every RunProductionCheckError arm has its
+// own sentence.
+func describeProductionRunRefusal(e *agentreplv1.RunProductionCheckError) (string, error) {
+	switch e.GetCause().(type) {
+	case *agentreplv1.RunProductionCheckError_UnknownRepository:
+		return noRepositoryFlag, nil
+	case *agentreplv1.RunProductionCheckError_ChecksOff:
+		return "the repository's lifecycle config turns no production checks on, so it has no production mediator to run one", nil
+	}
+	return "", undescribed("running a production check", e)
 }

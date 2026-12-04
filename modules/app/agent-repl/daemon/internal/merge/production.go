@@ -113,6 +113,12 @@ const (
 	// ProductionCheckPaused is a span a pause left unreviewed: dropped by
 	// the pause, or skipped as it ended in or began in one.
 	ProductionCheckPaused = "paused"
+	// ProductionCheckRun is an on-demand run told to the mediator
+	// (RunProduction).
+	ProductionCheckRun = "run"
+	// ProductionCheckApproved is a dispatch of children the user approved
+	// from a run's proposal (DispatchApprovedProduction).
+	ProductionCheckApproved = "approved"
 )
 
 // The events ObserveProductionChild records.
@@ -619,6 +625,10 @@ type ProductionSites struct {
 	// Ignored is how many of the span's sites matched an ignored kind, left
 	// out.
 	Ignored int
+	// Fixed is how many sites a child's fix landed for after they last
+	// fired, left out. Only an on-demand run, which has no span before it to
+	// compare against, leaves them out (leaveOutFixed).
+	Fixed int
 	// Baseline says what the span was compared against.
 	Baseline string
 	// From and To are the span the tally's answer covered, Partial that the
@@ -797,6 +807,9 @@ func RenderProductionSites(sites ProductionSites, c wsm.ProductionCheck) string 
 		b.WriteString(fmt.Sprintf("Read whole from the tally: %s to %s.\n", sites.From.UTC().Format(time.RFC3339), sites.To.UTC().Format(time.RFC3339)))
 	}
 	b.WriteString(fmt.Sprintf("Left out: %d sites open children own, %d sites whose fix landed, not yet in production, %d sites of ignored kinds.\n", sites.Owned, sites.Unshipped, sites.Ignored))
+	if sites.Fixed > 0 {
+		b.WriteString(fmt.Sprintf("Left out as fixed: %d sites whose fix landed after they last fired.\n", sites.Fixed))
+	}
 	ordered := append([]logsites.Site(nil), sites.New...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		if (ordered[i].Level == "error") != (ordered[j].Level == "error") {
@@ -854,7 +867,36 @@ func (o *orchestrator) DecideProduction(ctx context.Context, ws ids.WorkspaceID,
 	return made, nil
 }
 
-// dispatchProductionChildren is every dispatch's one path: it refuses a site an open child owns before anything
+// DispatchApprovedProduction implements Orchestrator: production mediator WS
+// dispatches the children the user approved from an on-demand run's
+// proposal, apart from any span: made, commissioned and recorded exactly as a
+// span's dispatch is, whole or nothing, and never refused for a pause. The
+// check the automatic checks owe, if any, stays owed. It answers the
+// children made, in the request's order.
+func (o *orchestrator) DispatchApprovedProduction(ctx context.Context, ws ids.WorkspaceID, d ProductionDecisionRequest) ([]wsm.Workspace, error) {
+	fields := dlog.Context{"workspace": string(ws), "children": len(d.Children), "approved": true}
+	if len(d.Children) == 0 {
+		panic(fmt.Sprintf("merge: an approved production dispatch from %s names no child past validation", ws))
+	}
+	q, err := o.productionMediatorQueue(ctx, ws, "an approved dispatch", fields)
+	if err != nil {
+		return nil, err
+	}
+	fields = withField(fields, "repo", string(q.key))
+	at := o.deps.Now()
+	made, err := o.dispatchProductionChildren(ctx, q, ws, d.Children, at, fields, func(records []wsm.ProductionChild) error {
+		return o.deps.DB.RecordApprovedProductionChildren(ctx, q.key, at, records)
+	})
+	if err != nil {
+		return nil, err
+	}
+	o.deps.Meter.ObserveProductionCheck(ProductionCheckApproved, len(made))
+	o.deps.Log.Global().Info(opProduction, "the production mediator dispatched the children the user approved from a run", withField(fields, "summary", d.Summary))
+	return made, nil
+}
+
+// dispatchProductionChildren is every dispatch's one path, a span's and an
+// approved one alike: it refuses a site an open child owns before anything
 // is made, makes each child of Q's mediator WS commissioned with its findings
 // and its siblings (named from STAMP), then records them through RECORD; a
 // refusal or failure at any step undoes every child made, so a dispatch is
@@ -1019,8 +1061,8 @@ func childSites(child ProductionChildRequest) []string {
 
 // childNamesFor names each child of a dispatch: the name it asked for, or
 // one minted from its first finding, `prod-`, the statement's first words
-// and a number from STAMP (the span's end) and the child's place, so two
-// dispatches never mint one name. A minted name obeys the naming rule's limits
+// and a number from STAMP (the span's end, or an approved dispatch's own
+// instant) and the child's place, so two dispatches never mint one name. A minted name obeys the naming rule's limits
 // (slugrule), as every name an agent is asked for does.
 func childNamesFor(children []ProductionChildRequest, until time.Time) []string {
 	out := make([]string, len(children))

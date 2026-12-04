@@ -1963,6 +1963,14 @@ func validateUpdateProductionPauseRequest(req *agentreplv1.UpdateProductionPause
 	return nil
 }
 
+// validateRunProductionCheckRequest refuses a run naming no repository.
+func validateRunProductionCheckRequest(req *agentreplv1.RunProductionCheckRequest) *connect.Error {
+	if req.GetRepository() == nil {
+		return invalid("repository", "the repository whose production mediator runs the check is required")
+	}
+	return nil
+}
+
 // validateRollOutLandingRequest is RollOutLandingRequest's base function: a
 // named deploy carries its ledger.
 func validateRollOutLandingRequest(req *agentreplv1.RollOutLandingRequest) *connect.Error {

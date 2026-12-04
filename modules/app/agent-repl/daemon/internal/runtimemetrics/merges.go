@@ -76,8 +76,9 @@ const (
 	// (reopened).
 	RaceFindingsName = "agentrepl_merge_queue_race_findings_total"
 	// ProductionChecksName counts the production checks decided, by how
-	// each ended: nothing_to_do, dispatched or unanswered; and the spans a
-	// production pause left unreviewed, as paused.
+	// each ended: nothing_to_do, dispatched or unanswered; the spans a
+	// production pause left unreviewed, as paused; each on-demand run told,
+	// as run; and each dispatch the user approved from a run, as approved.
 	ProductionChecksName = "agentrepl_production_checks_total"
 	// ProductionChildrenName counts the production mediator's children by
 	// event: dispatched (each child a dispatch made), folded, landed and
@@ -172,7 +173,7 @@ func newMerges() merges {
 			Name: MediatorRunsName, Help: "Deploy mediator runs, from a deploy's hot reload to the approval or finish that ended it, by how it ended.",
 		}, powerlabels.WithNames("outcome")),
 		productionChecks: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: ProductionChecksName, Help: "Production checks decided, by how each ended, and spans a pause left unreviewed.",
+			Name: ProductionChecksName, Help: "Production checks decided, by how each ended, spans a pause left unreviewed, on-demand runs told, and dispatches the user approved from a run.",
 		}, []string{"outcome"}),
 		raceFindings: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: RaceFindingsName, Help: "The merge queue's race findings: a test that failed in a merge gate and passed on the same inputs, by event: new, recurred, reopened.",
