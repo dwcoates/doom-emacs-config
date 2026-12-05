@@ -54,10 +54,13 @@ const ProbePackage = "./cmd/agent-repl-wsm-probe"
 const probeExitBreaking = 3
 
 // Bound is how long the whole check may take before it is cut and fails: the
-// tip's source read out of git, both probes built, and the four probe runs.
-// MEASURED 2026-12-05 on the owner's host in High Power Mode, other
-// workspaces' runs going: XXX. Sized at about two and a half times that.
-const Bound = 4 * time.Minute
+// tip's source read out of git, both probes built, and the four probe runs
+// over the whole corpus. MEASURED 2026-12-05 on the owner's host in High
+// Power Mode at a load average of 11-12 (other workspaces' runs going), with
+// the branch changing wsm: 6.9-7.1s with the build cache warm (three runs),
+// 21.8s (32.8 CPU-seconds) with it empty, the worst case (a toolchain change
+// or a pruned cache). About 2.75 times the worst case.
+const Bound = 60 * time.Second
 
 // buildCores is how many cores each probe build is held to, pinned through
 // both -p and GOMAXPROCS: the check runs beside the host's test runs, outside
