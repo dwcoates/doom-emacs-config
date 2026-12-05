@@ -249,6 +249,8 @@ type fakeDB struct {
 	workspaceErr error
 	// leadOfErr fails LeadOf, the read of a repository's lead of a kind.
 	leadOfErr error
+	// setShownErr fails SetShownSection.
+	setShownErr error
 	// narrowings records the keys' narrowing each Select wrote, in order.
 	narrowings []*ids.WorkspaceID
 	// setBackloggedErr fails the backlogged-flag write.
@@ -5187,6 +5189,18 @@ func (d *fakeDB) SetSectionHeights(_ context.Context, changes []wsm.SectionHeigh
 }
 
 // SetOpenSectionFolded records the open section's fold.
+// SetShownSection records the section the heading shows, or fails with
+// setShownErr.
+func (d *fakeDB) SetShownSection(_ context.Context, section wsm.ShownSection) error {
+	if d.setShownErr != nil {
+		return d.setShownErr
+	}
+	view := d.currentView()
+	view.Shown = section
+	d.view = &view
+	return nil
+}
+
 func (d *fakeDB) SetOpenSectionFolded(_ context.Context, folded bool) error {
 	if d.setOpenFoldedErr != nil {
 		return d.setOpenFoldedErr

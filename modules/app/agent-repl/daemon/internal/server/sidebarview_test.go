@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/workspace"
@@ -555,6 +556,62 @@ func TestValidateFoldRepositoryRequestRefusesAnIncompleteRequest(t *testing.T) {
 			// Assert
 			if err == nil || err.Code() != connect.CodeInvalidArgument {
 				t.Fatalf("validateFoldRepositoryRequest = %v, want InvalidArgument", err)
+			}
+		})
+	}
+}
+
+func showSectionChange(section *frontendv1.RosterShownSection) *agentreplv1.UpdateSidebarViewRequest {
+	return &agentreplv1.UpdateSidebarViewRequest{
+		Change: &agentreplv1.UpdateSidebarViewRequest_ShowSection{ShowSection: &agentreplv1.SidebarViewShowSection{Section: section}},
+	}
+}
+
+func TestUpdateSidebarViewHandsTheShownSectionToTheVerb(t *testing.T) {
+	tests := []struct {
+		name    string
+		section *frontendv1.RosterShownSection
+		want    string
+	}{
+		{"open", &frontendv1.RosterShownSection{Section: &frontendv1.RosterShownSection_Open{Open: &frontendv1.RosterShownSectionOpen{}}}, "ShowSection open"},
+		{"recently merged", &frontendv1.RosterShownSection{Section: &frontendv1.RosterShownSection_RecentlyMerged{RecentlyMerged: &frontendv1.RosterShownSectionRecentlyMerged{}}}, "ShowSection recently_merged"},
+		{"backlog", &frontendv1.RosterShownSection{Section: &frontendv1.RosterShownSection_Backlog{Backlog: &frontendv1.RosterShownSectionBacklog{}}}, "ShowSection backlog"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			sent(t, h, showSectionChange(tt.section))
+
+			// Assert
+			if len(h.Verbs.arrangements) != 1 || h.Verbs.arrangements[0] != tt.want {
+				t.Fatalf("verb calls = %v, want [%s]", h.Verbs.arrangements, tt.want)
+			}
+		})
+	}
+}
+
+func TestUpdateSidebarViewRefusesAShownSectionWithNoArm(t *testing.T) {
+	tests := []struct {
+		name    string
+		section *frontendv1.RosterShownSection
+	}{{"no section", nil}, {"a section with no arm", &frontendv1.RosterShownSection{}}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+
+			// Act
+			_, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(showSectionChange(tt.section)))
+
+			// Assert
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("UpdateSidebarView = %v, want InvalidArgument", err)
+			}
+			if len(h.Verbs.arrangements) != 0 {
+				t.Fatalf("verb calls = %v, want none", h.Verbs.arrangements)
 			}
 		})
 	}

@@ -48,7 +48,13 @@ func (r *resolver) repositoryView(spaces []openNode, orphans map[ids.RepoID][]ws
 		out.Spaces = append(out.Spaces, r.openRow(space, nil, numbers, rc, repoLog))
 	}
 	r.assertRepositoryInvariant(orphans, "daemon.sidebar.repository_view", "the repo grouping", log)
-	narrowTabs(out.Spaces, r.state.reg.View.KeysNarrowedTo, r.state.selected, log)
+	// THE KEYS NUMBER THE SECTION SHOWN: Open's tabs, narrowed or not, or
+	// none of them while another section is shown (shownsection.go).
+	if r.state.reg.View.Shown == wsm.ShowsOpen {
+		narrowTabs(out.Spaces, r.state.reg.View.KeysNarrowedTo, r.state.selected, log)
+	} else {
+		unnumberOpen(out.Spaces)
+	}
 	r.state.spaces = out.Spaces
 	out.OpenCount = openCount(out.Spaces)
 	out.Sections = legacySections(out.Spaces)
@@ -785,6 +791,9 @@ func (r *resolver) backlogSection(backlogged []wsm.Workspace, rc rowContext, log
 	rows := &frontendv1.RosterBacklogRows{}
 	for _, ws := range sortBackloggedNewestFirst(backlogged) {
 		rows.Rows = append(rows.Rows, &frontendv1.RosterBacklogRow{Row: r.row(ws, rc, log)})
+	}
+	if r.state.reg.View.Shown == wsm.ShowsBacklog {
+		numberBacklog(rows.Rows)
 	}
 	section := &frontendv1.RosterBacklogSection{
 		Header:      sectionHeader(BacklogSectionLabel, len(rows.GetRows())),

@@ -1133,6 +1133,10 @@ func validateUpdateSidebarViewRequest(req *agentreplv1.UpdateSidebarViewRequest)
 		return validateSidebarViewFoldSection(change.FoldSection)
 	case *agentreplv1.UpdateSidebarViewRequest_SizeSections:
 		return validateSidebarViewSizeSections(change.SizeSections)
+	case *agentreplv1.UpdateSidebarViewRequest_ShowSection:
+		if change.ShowSection.GetSection().GetSection() == nil {
+			return invalid("show_section.section", "a section arm is required")
+		}
 	}
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
+	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/ids"
 	"agent-repld/internal/workspace"
@@ -44,6 +45,8 @@ func (s *server) UpdateSidebarView(
 		}
 	case *agentreplv1.UpdateSidebarViewRequest_SizeSections:
 		err = s.deps.Verbs.SizeSections(ctx, sectionHeightChanges(change.SizeSections))
+	case *agentreplv1.UpdateSidebarViewRequest_ShowSection:
+		err = s.deps.Verbs.ShowSection(ctx, shownSection(change.ShowSection.GetSection()))
 	default:
 		// validateUpdateSidebarViewRequest refuses an unset arm, and every arm
 		// the contract names is a case above: reaching here is a validator
@@ -154,4 +157,18 @@ func (s *server) FoldRepository(
 	}
 	resp.Result = &agentreplv1.FoldRepositoryResponse_Success{Success: &agentreplv1.FoldRepositorySuccess{}}
 	return connect.NewResponse(resp), nil
+}
+
+// shownSection is the section a validated SidebarViewShowSection names.
+func shownSection(section *frontendv1.RosterShownSection) wsm.ShownSection {
+	switch arm := section.GetSection().(type) {
+	case *frontendv1.RosterShownSection_Open:
+		return wsm.ShowsOpen
+	case *frontendv1.RosterShownSection_RecentlyMerged:
+		return wsm.ShowsRecentlyMerged
+	case *frontendv1.RosterShownSection_Backlog:
+		return wsm.ShowsBacklog
+	default:
+		panic(fmt.Sprintf("UpdateSidebarView: shown section arm %T passed validation that no case handles", arm))
+	}
 }

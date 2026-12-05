@@ -3552,6 +3552,12 @@ func (v *fakeVerbs) SizeSections(_ context.Context, changes []wsm.SectionHeightC
 	return v.sectionSizeErr
 }
 
+// ShowSection records the section shown as an arrangement call and answers
+// arrangeErr.
+func (v *fakeVerbs) ShowSection(_ context.Context, section wsm.ShownSection) error {
+	return v.arrange("ShowSection " + section.String())
+}
+
 func (v *fakeVerbs) FoldOpenSection(_ context.Context, folded bool) error {
 	v.sectionFolds = append(v.sectionFolds, sectionFold{open: true, folded: folded})
 	return v.sectionFoldErr

@@ -71,6 +71,11 @@ type core struct {
 	// push in which the set last changed.
 	mergedSet      []ids.WorkspaceID
 	mergedRevision uint64
+	// mergedNumbered is whether the last push's merged rows carried their
+	// number keys (Recently Merged shown, shownsection.go): a page resolved
+	// under the token answers the numbers that push stated, so a change of
+	// it moves the token as a change of the set does.
+	mergedNumbered bool
 
 	// results is told every change of a workspace's last turn result, so the
 	// daemon keeps it durable (wsm.SetResult). nil tells nobody.
@@ -434,7 +439,7 @@ func (r *resolver) applyBatch(batch []*mutation) batchOutcome {
 		// publish would be paged under the token of the set before it.
 		// Before any push no page is answered (ErrMergedNotReady), so there
 		// is no token yet to disagree with.
-		mergedMoved := r.last != nil && !slices.Equal(mergedSetOf(r.partition().merged), r.mergedSet)
+		mergedMoved := r.last != nil && (!slices.Equal(mergedSetOf(r.partition().merged), r.mergedSet) || r.mergedKeysShown() != r.mergedNumbered)
 		switch {
 		case len(r.departures) > 0:
 			for _, d := range r.departures {
@@ -512,7 +517,7 @@ func (r *resolver) resolvePush(log dlog.Logger, cause string) *frontendv1.Roster
 	if r.last == nil {
 		r.revision++
 		streams.Revision = r.revision
-		r.last, r.mergedSet, r.mergedRevision = streams, set, token
+		r.last, r.mergedSet, r.mergedRevision, r.mergedNumbered = streams, set, token, r.mergedKeysShown()
 		return streams
 	}
 	changed := false
@@ -543,7 +548,7 @@ func (r *resolver) resolvePush(log dlog.Logger, cause string) *frontendv1.Roster
 	// resolved (frontend.v1 RosterPush.revision).
 	r.revision++
 	streams.Revision = r.revision
-	r.last, r.mergedSet, r.mergedRevision = streams, set, token
+	r.last, r.mergedSet, r.mergedRevision, r.mergedNumbered = streams, set, token, r.mergedKeysShown()
 	return streams
 }
 
@@ -720,6 +725,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 		Closed:         r.closedRows(r.state.index.closed, rc, log),
 	}
 	workspaces.AppSwitcher = r.appSwitcher()
+	workspaces.SectionMenu = sectionMenu(r.state.reg.View.Shown)
 	workspaces.Threads = r.threadSection(lists.threads)
 	workspaces.ColdGates = r.coldGates()
 	if cur := r.currentWorkspace(reg, tabsOf(spaces)); cur != nil {

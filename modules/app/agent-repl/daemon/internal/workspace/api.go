@@ -737,6 +737,9 @@ type Verbs interface {
 	// FoldOpenSection records whether the open-workspaces section is
 	// collapsed and republishes the roster.
 	FoldOpenSection(ctx context.Context, folded bool) error
+	// ShowSection records which of Open, Recently Merged and Backlog the
+	// section heading shows, and republishes the roster.
+	ShowSection(ctx context.Context, section wsm.ShownSection) error
 	// SizeSections records the heights of the band sections a drag of the
 	// rules between them changed, in one write, and republishes the roster.
 	SizeSections(ctx context.Context, changes []wsm.SectionHeightChange) error

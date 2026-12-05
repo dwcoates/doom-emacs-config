@@ -192,7 +192,7 @@ func mergedSetOf(merged []wsm.Workspace) []ids.WorkspaceID {
 // stream differ from the last push's, so that push does take the next
 // revision (applyBatch). Caller holds mu.
 func (r *resolver) mergedToken(set []ids.WorkspaceID) uint64 {
-	if r.last != nil && slices.Equal(set, r.mergedSet) {
+	if r.last != nil && slices.Equal(set, r.mergedSet) && r.mergedKeysShown() == r.mergedNumbered {
 		return r.mergedRevision
 	}
 	return r.revision + 1
@@ -209,7 +209,7 @@ func (r *resolver) mergedSection(merged []wsm.Workspace, token uint64, log dlog.
 	for _, ws := range merged {
 		byRepo[ws.Repo] = append(byRepo[ws.Repo], ws)
 	}
-	section := &frontendv1.RosterMergedSection{MergedRevision: &frontendv1.RosterMergedRevision{Revision: token}}
+	section := &frontendv1.RosterMergedSection{MergedRevision: &frontendv1.RosterMergedRevision{Revision: token}, KeyTargets: r.mergedKeyTargets(merged)}
 	since := r.now().Add(-recentWindow)
 	total := 0
 	for _, repo := range sortRepositories(r.state.reg.Repositories) {
@@ -268,6 +268,7 @@ func (r *resolver) MergedPage(q MergedPageQuery) (MergedPage, error) {
 		_, ok := r.repositoryOf(ws)
 		return !ok
 	})
+	all := slices.Clone(merged)
 	if q.Repository != nil {
 		repo, ok := wsm.RepositoryNamed(r.state.reg.Repositories, wsm.RepoID(q.Repository.GetId()), q.Repository.GetDir())
 		if !ok {
@@ -290,8 +291,9 @@ func (r *resolver) MergedPage(q MergedPageQuery) (MergedPage, error) {
 	}
 	end := min(start+MergedPageSize, len(merged))
 	rc := r.rowContext("")
+	numbers := r.mergedKeyNumbers(all)
 	for _, ws := range merged[start:end] {
-		out.Rows = append(out.Rows, &frontendv1.RosterMergedRow{Row: r.readRow(ws, rc)})
+		out.Rows = append(out.Rows, &frontendv1.RosterMergedRow{Row: r.readRow(ws, rc), KeyNumber: numbers[ws.ID]})
 	}
 	if end < len(merged) {
 		out.More = true
