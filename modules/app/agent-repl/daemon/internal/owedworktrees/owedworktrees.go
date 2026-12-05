@@ -45,10 +45,13 @@ type DB interface {
 	ListRepositories(ctx context.Context) ([]wsm.Repository, error)
 }
 
-// Git cuts a worktree: `git worktree add -b BRANCH WORKTREEDIR BASEREF` in
-// the repository at REPODIR.
+// Git cuts a worktree (`git worktree add -b BRANCH WORKTREEDIR BASEREF` in
+// the repository at REPODIR), tells whether a branch stands, and removes a
+// worktree with its branch (the leftovers of a cut that was interrupted).
 type Git interface {
 	CreateWorktree(ctx context.Context, repoDir, branch, baseRef, worktreeDir string) error
+	BranchExists(ctx context.Context, repoDir, branch string) (bool, error)
+	Nuke(ctx context.Context, repoDir, worktreeDir, branch string) error
 }
 
 // Deps are the service's collaborators.
@@ -172,7 +175,7 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 	} else {
 		started := time.Now()
 		gitCtx, cancel := context.WithTimeout(ctx, s.deps.Bound)
-		cause = s.deps.Git.CreateWorktree(gitCtx, repo.Dir, lead.Branch, lead.ParentBranch, lead.Dir)
+		cause = s.cut(gitCtx, log, repo.Dir, lead, fields)
 		overran := errors.Is(gitCtx.Err(), context.DeadlineExceeded)
 		cancel()
 		fields["duration_ms"] = time.Since(started).Milliseconds()
@@ -212,6 +215,34 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 		log.Info(op, "made the worktree a space's lead owed", fields)
 	}
 	s.open(lead.ID)
+}
+
+// cut makes LEAD's worktree in the repository at REPODIR, resuming a cut an
+// earlier daemon left unfinished.
+//
+// `git worktree add -b` makes the branch first and the tree after it, and a
+// daemon standing down (or dying) in between leaves the branch standing with
+// the tree absent or half written; the next daemon's `-b` then fails on the
+// branch it finds. A LEAD'S BRANCH STANDING WHILE ITS WORKTREE IS STILL OWED
+// IS ALWAYS SUCH A LEFTOVER: the branch is named with the lead's own minted
+// id (wsm's plannedLeadWorktree), and no session starts on a lead before its
+// debt is settled (Await), so nothing has ever been committed on it. The
+// leftovers go (Nuke: the tree, registered or not, and the branch) and the
+// cut is made whole again from BASEREF, so a cut can be interrupted any number
+// of times and still end made or honestly failed, never failed for its own
+// earlier attempt.
+func (s *Service) cut(ctx context.Context, log dlog.Logger, repoDir string, lead wsm.Workspace, fields dlog.Context) error {
+	exists, err := s.deps.Git.BranchExists(ctx, repoDir, lead.Branch)
+	if err != nil {
+		return fmt.Errorf("tell whether the lead's branch stands: %w", err)
+	}
+	if exists {
+		log.Info(op, "a lead's branch stands while its worktree is still owed: an earlier daemon's cut was interrupted, so its leftovers go and the worktree is made again", fields)
+		if err := s.deps.Git.Nuke(ctx, repoDir, lead.Dir, lead.Branch); err != nil {
+			return fmt.Errorf("remove the leftovers of the interrupted cut: %w", err)
+		}
+	}
+	return s.deps.Git.CreateWorktree(ctx, repoDir, lead.Branch, lead.ParentBranch, lead.Dir)
 }
 
 // latch answers WS's latch, made on first ask.

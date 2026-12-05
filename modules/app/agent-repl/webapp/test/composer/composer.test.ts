@@ -495,6 +495,29 @@ describe("the outcomes", () => {
     h.handle.dispose();
   });
 
+  it("keeps words typed while the submission was in flight when it is accepted", async () => {
+    // Arrange: a submission whose answer has not arrived, and new words typed meanwhile.
+    const held = heldAnswer();
+    const h = mount(held.answer);
+    await sendText(h, "first");
+    h.input.value = "the next words";
+
+    // Act: the first submission is accepted.
+    held.release();
+    await settle();
+
+    // Assert: the acceptance cleared only what it sent.
+    expect(h.input.value).toBe("the next words");
+    h.handle.dispose();
+  });
+
+  it("clears the sent words however they were spaced", async () => {
+    const h = mount();
+    await sendText(h, "  hello  ");
+    expect(h.input.value).toBe("");
+    h.handle.dispose();
+  });
+
   it("exposes the minted TurnId", async () => {
     const h = mount(() => turnSuccess("turn-7"));
     await sendText(h, "hello");

@@ -6,9 +6,9 @@
 # The module targets Doom Emacs, so the compile runs under
 # bin/compile-prelude.el, which supplies the Doom macro shapes that
 # `emacs -Q' lacks.  The .elc files go to a directory of the run's own and
-# are removed with it: this script is a warning gate, not a build step, and
-# an .elc in lisp/ would be loaded in place of its source by every Emacs the
-# ERT suite starts beside it.
+# are removed with it: this script is a warning gate, not a build step.
+# config.el loads every source by its full .el name with no suffix search, so
+# an .elc left in lisp/ shadows nothing, but lisp/ holds sources only.
 set -uo pipefail
 
 MODULE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

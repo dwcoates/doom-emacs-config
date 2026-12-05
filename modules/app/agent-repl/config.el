@@ -36,11 +36,14 @@
 ;; logging), and it loads again as the first module below so the elisp build
 ;; records it like every other source.
 (eval-and-compile
-  (load (expand-file-name "lisp/log-site"
+  ;; The source by its full name, with no suffix search (NOSUFFIX): a
+  ;; stray log-site.elc beside it is never loaded in its place, as for
+  ;; every module below (`agent-repl--load-module').
+  (load (expand-file-name "lisp/log-site.el"
                           (file-name-directory
                            (or load-file-name buffer-file-name
                                (bound-and-true-p byte-compile-current-file))))
-        nil 'nomessage))
+        nil 'nomessage t))
 
 (defun agent-repl--boot-emit (warn message)
   "Emit log MESSAGE, (SITE . VALUES), as a bootstrap notice or, with WARN, warning.
@@ -144,6 +147,13 @@ FILE names a module source WITHOUT its `lisp/' prefix and `.el' suffix:
 every source lives in `lisp/' beside this file, while config.el itself
 stays at the module root because that is the path Doom's module loader
 resolves.
+THE SOURCE IS LOADED BY ITS FULL NAME, with no suffix search: `load' given
+a name without a suffix prefers a `.elc' beside the `.el', so a stray
+compiled file (one a byte-compile left in `lisp/') would be loaded in the
+source's place, its log sites expanded at compile time rather than at
+load, and the running Emacs would not be the source it reports (the ert
+log-site scan caught exactly that, 2026-12-05).  Loading `lisp/FILE.el'
+with NOSUFFIX makes that shadowing impossible.
 The per-file success line is background chatter and goes to the quiet sink
 via `agent-repl--boot-info'; a load FAILURE is loud, via
 `agent-repl--boot-warn'.  Both use the bootstrap helpers rather than the
@@ -157,7 +167,7 @@ loaded."
   `(condition-case err
        (let ((root (file-name-directory (or load-file-name buffer-file-name))))
          (agent-repl--elisp-record-module-build root ,file)
-         (load (expand-file-name (concat "lisp/" ,file) root) nil 'nomessage)
+         (load (agent-repl--elisp-module-file root ,file) nil 'nomessage t)
          (agent-repl--module-loaded ,file))
      (error
       (push (cons ,file err) agent-repl--load-errors)
