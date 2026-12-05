@@ -8,6 +8,7 @@
 package deployedversion
 
 import (
+	"agent-repld/internal/shorthash"
 	"agent-repld/internal/standdown"
 	"context"
 	"errors"
@@ -72,11 +73,7 @@ func Resolve(ctx context.Context, git Git, dir string) (Version, error) {
 	if !ok {
 		return Version{}, errors.New("no version tag is reachable from HEAD of " + dir)
 	}
-	short := head
-	if len(short) > 12 {
-		short = short[:12]
-	}
-	return Version{Release: v, Past: short}, nil
+	return Version{Release: v, Past: shorthash.Of(head, 12)}, nil
 }
 
 // Sink states the deployed version. It is told each CHANGE of what the loop

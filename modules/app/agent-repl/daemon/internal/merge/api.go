@@ -33,6 +33,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/gitclient"
+	"agent-repld/internal/handovercheck"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/paint"
@@ -768,6 +769,10 @@ type Deps struct {
 	// their own, before the rest of its selection (gatePhases). None means the
 	// gate runs its selection in one round.
 	RuleSuites func() []string
+	// HandoverCheck runs the gate's handover check (handovercheck.Checker.Check,
+	// handovergate.go): once a landing's suites pass, the target tip's build
+	// and the branch's are run through one handover against one state file.
+	HandoverCheck func(ctx context.Context, req handovercheck.Request) (handovercheck.Verdict, error)
 	// TestMetricsRoot is the metrics root every gate's test runner pushes its
 	// tests' times under (gateArgv); empty when the daemon records no metrics.
 	TestMetricsRoot string

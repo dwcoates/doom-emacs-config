@@ -52,6 +52,7 @@ import (
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/h2cclient"
 	"agent-repld/internal/handover"
+	"agent-repld/internal/handovercheck"
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
 	"agent-repld/internal/heldingress"
@@ -1801,6 +1802,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		StateDir:        p.Layout.Dir(),
 		TestCommand:     merge.TestCommandFor,
 		RuleSuites:      testroster.RuleSuites,
+		HandoverCheck:   handovercheck.Production().Check,
 		TestMetricsRoot: p.Metrics.Root(),
 		TestRunner:      scripts,
 		Tests:           testsclient.New(p.Opts.testsSocket),

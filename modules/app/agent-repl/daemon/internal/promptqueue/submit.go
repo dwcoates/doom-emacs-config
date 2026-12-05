@@ -590,7 +590,7 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 			// killed mid-merge cut the revival of its held prompts, read as
 			// WARN). The fleet counts the removal under the lock that removes
 			// the session, so the count read here never misses it.
-			q.keepReconnectHolds(ctx, ws, log, err.Error(), q.deps.StandDowns(ws) != stoodDown)
+			q.keepReconnectHolds(ctx, ws, log, err.Error(), revivalEndOf(err, q.deps.StandDowns(ws) != stoodDown))
 			return
 		}
 		if !revived {
@@ -651,7 +651,7 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 				return
 			}
 			log.Error(opSubmit, "the revival reported success but the workspace still has no session", nil)
-			q.keepReconnectHolds(ctx, ws, log, "the revival reported success but no session came up", false)
+			q.keepReconnectHolds(ctx, ws, log, "the revival reported success but no session came up", revivalFailed)
 			return
 		}
 		q.releaseReconnectHolds(ctx, ws, log)
@@ -660,8 +660,9 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 
 // keepReconnectHolds records, loudly, that a FAILED bring-up leaves every
 // reconnect hold on the workspace standing; a bring-up this daemon's own
-// stand-down cut (STOODDOWN) is recorded at INFO, the stand-down's own record
-// naming why the session is down.
+// stand-down cut, or one refused because the workspace is closed (END), is
+// recorded at INFO, the stand-down's or the refusal's own record naming why
+// the session is down.
 //
 // A failed bring-up NEVER drops these entries (feed_held.proto,
 // HeldPromptReconnectHold): the prompt waits for the session to reconnect, and
@@ -672,7 +673,7 @@ func (q *queue) reviveInBackground(ctx context.Context, ws ids.WorkspaceID, caus
 // roster took at acceptance is not running, so the row falls back to what the
 // route reports -- the bring-up's own fault arm -- rather than standing at
 // `submitting` for a prompt that waits.
-func (q *queue) keepReconnectHolds(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger, cause string, stoodDown bool) {
+func (q *queue) keepReconnectHolds(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger, cause string, end revivalEnd) {
 	standing, err := q.deps.DB.HeldPrompts(ctx, ws)
 	if err != nil {
 		log.Error(opSubmit, "could not read the holds a failed revival leaves standing",
@@ -692,11 +693,40 @@ func (q *queue) keepReconnectHolds(ctx context.Context, ws ids.WorkspaceID, log 
 		return
 	}
 	fields := dlog.Context{"cause": cause, "held": len(waiting), "turns": waiting}
-	if stoodDown {
+	switch end {
+	case revivalStoodDown:
 		log.Info(opSubmit, "this daemon stood the session down while its revival ran; its prompts stay held under the reconnect hold until a session comes up", fields)
+		return
+	case revivalClosed:
+		log.Info(opSubmit, "the workspace is closed, so it is never revived; its prompts stay held under the reconnect hold until the workspace is opened", fields)
 		return
 	}
 	log.Warn(opSubmit, "the revival failed; its prompts stay held under the reconnect hold until a session comes up", fields)
+}
+
+// revivalEnd is how a revival that brought no session up ended.
+type revivalEnd int
+
+const (
+	// revivalFailed is a bring-up that failed.
+	revivalFailed revivalEnd = iota
+	// revivalStoodDown is a bring-up this daemon's own stand-down cut.
+	revivalStoodDown
+	// revivalClosed is a bring-up refused because the workspace is closed
+	// (bringup.ErrWorkspaceClosed).
+	revivalClosed
+)
+
+// revivalEndOf classifies a revival's ERR, STOODDOWN saying whether this
+// daemon stood the session down while it ran.
+func revivalEndOf(err error, stoodDown bool) revivalEnd {
+	switch {
+	case errors.Is(err, bringup.ErrWorkspaceClosed):
+		return revivalClosed
+	case stoodDown:
+		return revivalStoodDown
+	}
+	return revivalFailed
 }
 
 // WithdrawRevivalTurn implements Queue.
@@ -991,6 +1021,13 @@ func (q *queue) revive(ctx context.Context, ws ids.WorkspaceID, cause revivalCau
 		// forget's own records say it.
 		if bringup.IsStandDown(err) {
 			log.Info(opSubmit, "a stand-down this daemon ordered cut the revival short; the submission waits for the session's next bring-up",
+				dlog.Context{"cause": err.Error()})
+		} else if errors.Is(err, bringup.ErrWorkspaceClosed) {
+			// NOR IS ONE WHOSE WORKSPACE IS CLOSED: a kill marks it closed
+			// before it stops the session, and a closed workspace is never
+			// revived; its prompts stay held until the open verb brings it
+			// back. The start's own record says it was refused.
+			log.Info(opSubmit, "the workspace is closed, so it is never revived; the submission stays held until the workspace is opened",
 				dlog.Context{"cause": err.Error()})
 		} else if errors.Is(err, wsm.ErrNotFound) {
 			log.Info(opSubmit, "the workspace was forgotten while its revival ran; the submission cannot be delivered",

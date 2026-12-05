@@ -27,6 +27,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/gitclient"
+	"agent-repld/internal/handovercheck"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/logsites"
@@ -4069,6 +4070,8 @@ type harness struct {
 	// ruleSuites is what Deps.RuleSuites answers: none, so every gate runs
 	// its selection in one round, unless a test names some.
 	ruleSuites []string
+	// handover is the fake handover check Deps.HandoverCheck runs.
+	handover fakeHandoverCheck
 	// meter keeps every metric the orchestrator recorded.
 	meter *fakeMeter
 	// timers are the timers the orchestrator armed, fired only by a test.
@@ -4642,10 +4645,11 @@ func (h *harness) deps() Deps {
 			defer h.mu.Unlock()
 			return h.ruleSuites
 		},
-		TestRunner: h.runner,
-		Tests:      h.tests,
-		GateEnv:    []string{"PATH=/toolchains/bin"},
-		Painter:    fakePainter{},
+		HandoverCheck: h.handover.check,
+		TestRunner:    h.runner,
+		Tests:         h.tests,
+		GateEnv:       []string{"PATH=/toolchains/bin"},
+		Painter:       fakePainter{},
 		PublishRegistry: func(context.Context) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -6086,4 +6090,35 @@ func (f *fakeFeed) headsOn(ws ids.WorkspaceID) []*frontendv1.FeedMerge {
 		}
 	}
 	return out
+}
+
+// fakeHandoverCheck is Deps.HandoverCheck: it records every request, writes
+// a line to the request's log, and answers its verdict and error.
+type fakeHandoverCheck struct {
+	mu       sync.Mutex
+	requests []handovercheck.Request
+	verdict  handovercheck.Verdict
+	err      error
+}
+
+func (f *fakeHandoverCheck) check(_ context.Context, req handovercheck.Request) (handovercheck.Verdict, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.requests = append(f.requests, req)
+	fmt.Fprintf(req.Log, "checked %s against %s\n", req.Repo, req.Tip)
+	return f.verdict, f.err
+}
+
+// answer sets what every later check answers.
+func (f *fakeHandoverCheck) answer(v handovercheck.Verdict, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.verdict, f.err = v, err
+}
+
+// asked answers every request the check was given.
+func (f *fakeHandoverCheck) asked() []handovercheck.Request {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]handovercheck.Request(nil), f.requests...)
 }

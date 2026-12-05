@@ -23,6 +23,7 @@ import (
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/account"
+	"agent-repld/internal/bringup"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
@@ -1675,6 +1676,54 @@ func TestStartAwaitsTheWorktreeAWorkspaceOwes(t *testing.T) {
 			}
 			if err != nil || f.supervisor.spawnAttempts == 0 {
 				t.Fatalf("Start() = %v, spawn attempts %d; want the session started once the worktree was made", err, f.supervisor.spawnAttempts)
+			}
+		})
+	}
+}
+
+// TestStartRefusesAClosedWorkspace pins that a closed workspace is never
+// started (bringup.ErrWorkspaceClosed): a kill marks it closed before it stops
+// the session, so a held prompt's revival racing the kill brings nothing up.
+// The open verb's reopen is the one way back, after which it starts.
+func TestStartRefusesAClosedWorkspace(t *testing.T) {
+	tests := []struct {
+		name      string
+		reopen    bool
+		wantSpawn bool
+	}{
+		{name: "closed: the start is refused and nothing spawns"},
+		{name: "reopened by the open verb: the session starts", reopen: true, wantSpawn: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a workspace a kill marked closed.
+			f := newFleetFixture(t)
+			ws := f.workspace("w1")
+			ws.Closed = true
+			f.db.with(ws)
+			if tt.reopen {
+				if err := f.db.Reopen(context.Background(), ws.ID, "instance-1"); err != nil {
+					t.Fatalf("Reopen: %v", err)
+				}
+			}
+
+			// Act.
+			err := f.fleet.Start(context.Background(), ws.ID)
+
+			// Assert.
+			if tt.wantSpawn {
+				if err != nil || f.supervisor.spawnAttempts == 0 {
+					t.Fatalf("Start() = %v, spawn attempts %d; want the reopened workspace started", err, f.supervisor.spawnAttempts)
+				}
+				return
+			}
+			if !errors.Is(err, bringup.ErrWorkspaceClosed) || f.supervisor.spawnAttempts != 0 {
+				t.Fatalf("Start() = %v, spawn attempts %d; want ErrWorkspaceClosed and no spawn", err, f.supervisor.spawnAttempts)
+			}
+			record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opBringUp,
+				Message: "refused to start a session in a closed workspace; only the open verb brings it back"})
+			if !ok || record.Context["workspace"] != "w1" || record.Context["dir"] != "/tree/w1" {
+				t.Fatalf("records = %+v, want the refusal recorded with the workspace and its directory", f.log.logger.Records())
 			}
 		})
 	}

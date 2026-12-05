@@ -21,6 +21,7 @@ import (
 	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/account"
+	"agent-repld/internal/bringup"
 	"agent-repld/internal/cachelapse"
 	"agent-repld/internal/changesignal"
 	"agent-repld/internal/ctxend"
@@ -1473,6 +1474,18 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 	record, err := f.deps.DB.Workspace(ctx, ws)
 	if err != nil {
 		return fmt.Errorf("start session for %q: %w", ws, err)
+	}
+	// A CLOSED WORKSPACE IS NEVER STARTED (bringup.ErrWorkspaceClosed): a
+	// kill marks it closed before it stops the session, so a revival that
+	// reads the record after the mark refuses here, and one already under
+	// way is stood down by the kill's stop. The open verb marks it open
+	// before anything starts it.
+	if record.Closed {
+		err := fmt.Errorf("start session for %q: %w", ws, bringup.ErrWorkspaceClosed)
+		f.deps.Log.Global().Info(opBringUp, "refused to start a session in a closed workspace; only the open verb brings it back", dlog.Context{
+			"workspace": string(ws), "dir": record.Dir, "cause": err.Error(),
+		})
+		return err
 	}
 	// NO SESSION STARTS IN A WORKSPACE THAT OWES ITS WORKTREE
 	// (wsm.Workspace.WorktreeOwed): its directory is not made yet, so the

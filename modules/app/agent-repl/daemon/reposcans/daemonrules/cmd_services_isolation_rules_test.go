@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -26,9 +27,10 @@ var coreProtoPackages = []string{
 
 const coreProtoImportRoot = "agentrepl/proto/"
 
-// daemonCommand is the daemon's own command, the one command under cmd that is
-// not a service.
-const daemonCommand = "agent-repld"
+// daemonCommands are the daemon's own commands under cmd, which are no
+// services: the daemon's, and the state probe the merge queue's handover gate
+// runs, which is the daemon's own state store (wsm/handoverprobe.go).
+var daemonCommands = []string{"agent-repld", "agent-repl-wsm-probe"}
 
 // closureLister answers the import paths in the Go closure of the command in
 // dir (`go list -deps`).
@@ -43,7 +45,7 @@ func serviceCommands(root string) ([]string, error) {
 	}
 	var cmds []string
 	for _, e := range entries {
-		if e.IsDir() && e.Name() != daemonCommand {
+		if e.IsDir() && !slices.Contains(daemonCommands, e.Name()) {
 			cmds = append(cmds, e.Name())
 		}
 	}
@@ -147,6 +149,11 @@ func TestServiceIsolationGateWatchedToFailAndPass(t *testing.T) {
 			name: "the daemon's own command is not scanned",
 			cmds: []string{"agent-repld", "svc"},
 			deps: map[string][]string{"./cmd/agent-repld": {"agentrepl/proto/agentrepl/v1"}, "./cmd/svc": {"net/http"}},
+		},
+		{
+			name: "the daemon's state probe is not scanned",
+			cmds: []string{"agent-repld", "agent-repl-wsm-probe", "svc"},
+			deps: map[string][]string{"./cmd/agent-repl-wsm-probe": {"agentrepl/proto/conversation/v1"}, "./cmd/svc": {"net/http"}},
 		},
 		{
 			name: "a core package in the closure fails",

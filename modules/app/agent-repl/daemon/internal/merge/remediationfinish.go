@@ -542,6 +542,16 @@ func (o *orchestrator) remediationGate(ctx context.Context, f wsm.RemediationFin
 		why := fmt.Sprintf("your branch moved from %s to %s while its gate ran, so what passed is not what would land", shortSHA(gated), shortSHA(after))
 		return o.resumeRemediation(ctx, f, BriefRemediationBehind, map[string]string{"main_branch": mainBranch, "why": why}, withField(fields, "gated", gated))
 	}
+	// THE SUITES PASSED, SO THE HANDOVER IS CHECKED (handovergate.go): a
+	// remediation lands and deploys as a queued merge does.
+	handover, err := o.checkHandover(ctx, o.deps.Log.Global(), string(f.Workspace), record.Dir, tip, gated)
+	if err != nil {
+		return err
+	}
+	if handover.Failed != "" {
+		failing := fmt.Sprintf("The handover check failed: %s\nIts whole output is %s.", handover.Failed, handover.Log)
+		return o.resumeRemediation(ctx, f, BriefRemediationGateFailed, map[string]string{"archive_path": handover.Log, "failing_tests": failing}, withField(fields, "handover_log", handover.Log))
+	}
 	o.deps.Log.Global().Info(opRemediationFinish, "the remediation's full gate passed; it lands", withField(withField(fields, "archive", archive), "gated", gated))
 	moved, err := o.deps.DB.PassRemediationGate(ctx, f.Workspace, gated, o.deps.Now())
 	if err != nil || !moved {

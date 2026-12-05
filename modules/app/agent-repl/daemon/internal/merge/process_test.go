@@ -379,8 +379,9 @@ func TestGateArchivesEveryRun(t *testing.T) {
 		t.Fatalf("reading the archive directory: %v", err)
 	}
 	got := names(entries)
-	if len(got) != 2 || !strings.HasSuffix(got[0], "-tests-1-events.log") || !strings.HasSuffix(got[1], "-tests-1.log") {
-		t.Fatalf("the archive holds %v, want one round-numbered log and its results file", got)
+	// A daemon change also runs the handover check, which keeps its own log.
+	if len(got) != 3 || !strings.Contains(got[0], "-handover-") || !strings.HasSuffix(got[1], "-tests-1-events.log") || !strings.HasSuffix(got[2], "-tests-1.log") {
+		t.Fatalf("the archive holds %v, want the handover check's log, one round-numbered log and its results file", got)
 	}
 }
 

@@ -69,11 +69,12 @@ func LogsDir(stateDir string) string { return filepath.Join(stateDir, mergeLogsD
 // logName matches the basename of every log the queue writes: a tests round's
 // and its events (testLog), a script hook round's (hookLogName), a released
 // deploy hook's (releaseLogName), a queue_drained script's (runDrainedScript),
-// a creation or finish script hook's (LifecycleLogPath), a rule check's run
+// a creation or finish script hook's (LifecycleLogPath), a handover check's
+// (HandoverLogPath), a rule check's run
 // (kept on disk from before 2026-12-01, when an agent's merge ran its rule
 // suites before admission), a deploy check's digest (DigestPath), and a production check's
 // site file (ProductionSitePath).
-var logName = regexp.MustCompile(`^(?:[0-9a-f]+-(?:tests|pre_deploy|deploy|post_deploy)-[0-9]+|[0-9a-f]+-tests-[0-9]+-events|release-[0-9]+|deploy_check-[0-9]+|production_check-[0-9]+|(?:queue_drained|creation|finish|rule_check)-[0-9]+-[0-9]+)\.log$`)
+var logName = regexp.MustCompile(`^(?:[0-9a-f]+-(?:tests|pre_deploy|deploy|post_deploy)-[0-9]+|[0-9a-f]+-tests-[0-9]+-events|[0-9a-f]+-handover-[0-9a-f]+|release-[0-9]+|deploy_check-[0-9]+|production_check-[0-9]+|(?:queue_drained|creation|finish|rule_check)-[0-9]+-[0-9]+)\.log$`)
 
 // IsLog answers whether base names a log the queue writes.
 func IsLog(base string) bool { return logName.MatchString(base) }

@@ -622,6 +622,8 @@ func TestARevivalAStandDownCutShortIsRecordedAsOne(t *testing.T) {
 			message: "the revival failed; the submission cannot be delivered", notLevel: "info"},
 		{name: "a workspace forgotten while the revival ran is no failure", reviveErr: fmt.Errorf("claim serving: %w", wsm.ErrNotFound), level: "info",
 			message: "the workspace was forgotten while its revival ran; the submission cannot be delivered", notLevel: "error"},
+		{name: "a closed workspace is never revived", reviveErr: fmt.Errorf("start session: %w", bringup.ErrWorkspaceClosed), level: "info",
+			message: "the workspace is closed, so it is never revived; the submission stays held until the workspace is opened", notLevel: "error"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -647,6 +649,66 @@ func TestARevivalAStandDownCutShortIsRecordedAsOne(t *testing.T) {
 			}[tt.notLevel]
 			if logged(h.log.Records(), tt.notLevel, opSubmit, other) {
 				t.Fatalf("records = %v, want no %q at %s", h.log.Records(), other, tt.notLevel)
+			}
+		})
+	}
+}
+
+// TestAClosedWorkspacesRevivalDeliversNothing pins the closed workspace's
+// refusal from the queue's side: its revival is refused
+// (bringup.ErrWorkspaceClosed), so no held entry is delivered and the prompt
+// stays held under the reconnect hold until the open verb brings it back.
+func TestAClosedWorkspacesRevivalDeliversNothing(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.noSession = true
+	h.reviveErr = fmt.Errorf("start session for %q: %w", "ws-1", bringup.ErrWorkspaceClosed)
+
+	// Act
+	if _, err := h.q.Submit(context.Background(), submission("t1", "after the kill")); err != nil {
+		t.Fatalf("Submit = %v, want the submission held pending the revival", err)
+	}
+	h.waitRevivals()
+
+	// Assert
+	if started := h.sender.started(); len(started) != 0 {
+		t.Fatalf("started turns = %v, want none: a closed workspace delivers nothing", started)
+	}
+	standing, err := h.db.HeldPrompts(context.Background(), "ws-1")
+	if err != nil {
+		t.Fatalf("reading the standing holds: %v", err)
+	}
+	if len(standing) != 1 || standing[0].Hold == nil || *standing[0].Hold != wsm.HoldReconnect {
+		t.Fatalf("standing holds = %+v, want t1 still held under the reconnect hold", standing)
+	}
+	if !logged(h.log.Records(), "info", opSubmit, "the workspace is closed, so it is never revived; its prompts stay held under the reconnect hold until the workspace is opened") {
+		t.Fatalf("records = %v, want the kept holds recorded at INFO as a closed workspace's", h.log.Records())
+	}
+	if logged(h.log.Records(), "warn", opSubmit, "the revival failed; its prompts stay held under the reconnect hold until a session comes up") {
+		t.Fatalf("records = %v, want no WARN: a closed workspace's refusal is no failed revival", h.log.Records())
+	}
+}
+
+func TestRevivalEndOf(t *testing.T) {
+	tests := []struct {
+		name      string
+		err       error
+		stoodDown bool
+		want      revivalEnd
+	}{
+		{name: "a closed workspace", err: fmt.Errorf("start: %w", bringup.ErrWorkspaceClosed), want: revivalClosed},
+		{name: "a closed workspace stood down too", err: fmt.Errorf("start: %w", bringup.ErrWorkspaceClosed), stoodDown: true, want: revivalClosed},
+		{name: "a stand-down", err: errors.New("cut"), stoodDown: true, want: revivalStoodDown},
+		{name: "a failure", err: errors.New("the shim would not spawn"), want: revivalFailed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := revivalEndOf(tt.err, tt.stoodDown)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("revivalEndOf(%v, %v) = %d, want %d", tt.err, tt.stoodDown, got, tt.want)
 			}
 		})
 	}

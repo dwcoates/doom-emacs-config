@@ -1,6 +1,8 @@
 package prwatch
 
 import (
+	"agent-repld/internal/shorthash"
+
 	"fmt"
 	"strings"
 
@@ -266,9 +268,4 @@ func byWords(a *watcherv1.PullRequestActivityAuthor) string {
 // endedSentence closes a subscription's last notice.
 const endedSentence = "The pull request has ended, so this subscription ended with this notice."
 
-func short(sha string) string {
-	if len(sha) > 12 {
-		return sha[:12]
-	}
-	return sha
-}
+func short(sha string) string { return shorthash.Of(sha, 12) }
