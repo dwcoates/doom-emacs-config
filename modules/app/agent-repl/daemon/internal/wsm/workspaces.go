@@ -881,6 +881,9 @@ type closeEffects struct {
 	// offQueue reports that the close ended the workspace's merge request
 	// standing off its queue (offqueue.go).
 	offQueue bool
+	// releasedQueueBypass reports that the close cleared the workspace's hold
+	// on its repository's queue bypass mode (queuebypass.go).
+	releasedQueueBypass bool
 	// removedSubsection is the subsection the user's close left with no open
 	// workspace and so removed (usercloses.go), nil for none.
 	removedSubsection *Subsection
@@ -935,6 +938,12 @@ func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Clo
 	if effects.offQueue, err = dropOffQueueInTx(ctx, tx, id); err != nil {
 		return closeEffects{}, err
 	}
+	// A CLOSED WORKSPACE HOLDS NO QUEUE BYPASS MODE: the hold goes with the
+	// close, in the same transaction, so no close, kill or nuke can leave its
+	// repository's queue stopped for a workspace nobody is working in.
+	if effects.releasedQueueBypass, err = releaseQueueBypassInTx(ctx, tx, id); err != nil {
+		return closeEffects{}, err
+	}
 	// THE USER'S CLOSE OF A SUBSECTION'S LAST OPEN WORKSPACE removes the
 	// subsection (usercloses.go). Only the close that ends the row's open
 	// life counts: a row already closed was not emptied by this one.
@@ -962,6 +971,10 @@ func (s *store) logCloseEffects(op string, id WorkspaceID, effects closeEffects)
 	}
 	if effects.offQueue {
 		s.log.Info(op, "the close ended the workspace's merge request standing off its queue",
+			dlog.Context{"workspace": string(id)})
+	}
+	if effects.releasedQueueBypass {
+		s.log.Info(op, "the close released the workspace's hold on its repository's queue bypass mode",
 			dlog.Context{"workspace": string(id)})
 	}
 	if sub := effects.removedSubsection; sub != nil {

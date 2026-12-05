@@ -362,3 +362,42 @@ func TestDecodeClosureRefusesACorruptKind(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
+	tests := []struct {
+		name string
+		by   CloseCause
+		how  CloseHow
+	}{
+		{"a user's close", CloseByUser, HowClosed},
+		{"a kill", CloseByUser, HowKilled},
+		{"a nuke", CloseByUser, HowNuked},
+		{"a daemon's close", CloseByDaemon, HowClosed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			ctx := context.Background()
+			if err := s.TakeQueueBypass(ctx, ws.ID, firstClose); err != nil {
+				t.Fatalf("TakeQueueBypass: %v", err)
+			}
+
+			// Act
+			err := s.MarkClosed(ctx, ws.ID, Closure{At: firstClose, By: tt.by, How: tt.how})
+
+			// Assert
+			if err != nil {
+				t.Fatalf("MarkClosed: %v", err)
+			}
+			got, err := s.QueueBypass(ctx, ws.ID)
+			if err != nil {
+				t.Fatalf("QueueBypass: %v", err)
+			}
+			if got.Holds {
+				t.Fatalf("Holds = true after %s, want the hold released", tt.name)
+			}
+		})
+	}
+}
