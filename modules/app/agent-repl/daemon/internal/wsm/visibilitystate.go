@@ -445,9 +445,10 @@ func (s *store) writeHeldVisibilitiesLocked(ctx context.Context) {
 // hiddenByFoldQuery answers, for the workspace its one argument names (twice,
 // the second for the subsection), whether a fold covers it: the repository
 // section its family's root sits in, the subsection the family sits in
-// (rootSubsectionColumn), or the children fold of any ancestor. It is the
-// store's reading of what resolve/sidebar's openTree draws as a folded tab,
-// which the visibility seed reads (seedVisibility).
+// (storedRootSubsectionColumn), or the children fold of any ancestor. It is
+// the store's reading of what resolve/sidebar's openTree draws as a folded
+// tab, which the visibility seed reads (seedVisibility). It is layout 192's,
+// so it reads the subsection as that layout stored it.
 const hiddenByFoldQuery = `
 WITH RECURSIVE up(id, parent_id, repo_id, children_folded, depth) AS (
   SELECT id, parent_id, repo_id, children_folded, 0 FROM workspaces WHERE id = ?
@@ -459,4 +460,4 @@ SELECT EXISTS (SELECT 1 FROM up WHERE depth > 0 AND children_folded = 1)
     OR EXISTS (SELECT 1 FROM repositories WHERE folded = 1
                AND id = (SELECT repo_id FROM up ORDER BY depth DESC LIMIT 1))
     OR EXISTS (SELECT 1 FROM subsections WHERE folded = 1
-               AND id = (SELECT ` + rootSubsectionColumn + ` FROM workspaces WHERE id = ?))`
+               AND id = (SELECT ` + storedRootSubsectionColumn + ` FROM workspaces WHERE id = ?))`

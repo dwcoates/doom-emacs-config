@@ -131,6 +131,39 @@ func TestSettleMissingDirectoryLeavesAWorkspaceThatOwesANuke(t *testing.T) {
 	}
 }
 
+// TestSettleMissingDirectoryLeavesAWorkspaceThatOwesItsWorktree pins that a
+// lead whose worktree is still owed is neither restored nor closed: its
+// directory was never made, and its owed create makes it.
+func TestSettleMissingDirectoryLeavesAWorkspaceThatOwesItsWorktree(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	ws := goneWorkspace(t, f)
+	owed := time.Unix(5, 0)
+	ws = f.db.workspaces["w1"]
+	ws.WorktreeOwedAt = &owed
+	f.db.with(ws)
+
+	// Act.
+	restored, err := f.verbs.SettleMissingDirectory(context.Background(), testMissingDirOp, ws, errGone)
+
+	// Assert.
+	if err != nil || restored {
+		t.Fatalf("SettleMissingDirectory = (%v, %v), want (false, nil)", restored, err)
+	}
+	if closures := f.db.closures["w1"]; len(closures) != 0 {
+		t.Fatalf("closures = %+v, want none for a workspace that owes its worktree", closures)
+	}
+	for _, call := range f.git.gitCalls {
+		if strings.HasPrefix(call, "restore ") {
+			t.Fatalf("git calls = %v, want no restore", f.git.gitCalls)
+		}
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: testMissingDirOp,
+		Message: "the workspace's directory is not made yet because it still owes its worktree; it is left for its owed create"}); !ok {
+		t.Fatalf("records = %+v, want the owed worktree recorded", f.log.logger.Records())
+	}
+}
+
 // TestSettleMissingDirectoryActsOnTheRowReadAfterTheStat pins the re-read: a
 // caller's row read before a landing stamped and closed it never sends a
 // restore into the removal still holding the branch (deploy

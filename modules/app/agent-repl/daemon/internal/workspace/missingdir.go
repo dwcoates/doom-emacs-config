@@ -21,6 +21,10 @@ import (
 // the worktrees closed dozens of workspaces whose branches all survived, and
 // they left the roster with their merge queue entries.
 
+// ErrWorktreeOwed refuses a session start in a workspace whose worktree is
+// still owed (wsm.Workspace.WorktreeOwed).
+var ErrWorktreeOwed = errors.New("workspace: the workspace still owes its worktree")
+
 // SettleMissingDirectory settles the OPEN workspace ws, whose directory a stat
 // found gone with statErr, answering whether it was recreated. Its row is read
 // again first, and one closed meanwhile or owing a nuke is left as it is. Every outcome
@@ -55,6 +59,13 @@ func (v *verbs) SettleMissingDirectory(ctx context.Context, op string, ws wsm.Wo
 		return false, fmt.Errorf("read the missing-directory workspace %q again: %w", ws.ID, err)
 	}
 	ws = fresh
+	// A WORKSPACE THAT OWES ITS WORKTREE IS LEFT FOR ITS OWED CREATE
+	// (wsm.Workspace.WorktreeOwed): its directory was never made, so it is
+	// neither restored nor closed here.
+	if ws.WorktreeOwed() {
+		log.Info(op, "the workspace's directory is not made yet because it still owes its worktree; it is left for its owed create", fields)
+		return false, nil
+	}
 	if ws.Closed {
 		log.Info(op, "the workspace directory is gone and the workspace was closed meanwhile; it is left closed", fields)
 		return false, nil

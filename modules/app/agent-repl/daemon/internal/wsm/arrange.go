@@ -95,19 +95,6 @@ BEGIN
 END;
 `
 
-// rootSubsectionColumn is THE ONE READ of a workspace's subsection, as a
-// column of a statement over `workspaces`: the subsection its ROOT stores,
-// found by walking the recorded parents up from the row. A child's own
-// column is always NULL (the child triggers), so this is where it learns
-// where its family sits. A parent chain that cycles reaches no root and reads
-// as none; ordinary creation cannot make one. UNION, not UNION ALL, so a
-// cycle ends the walk rather than looping.
-const rootSubsectionColumn = `(WITH RECURSIVE up(id, parent_id, subsection_id) AS (
-  SELECT own.id, own.parent_id, own.subsection_id FROM workspaces AS own WHERE own.id = workspaces.id
-  UNION
-  SELECT anc.id, anc.parent_id, anc.subsection_id FROM workspaces AS anc JOIN up ON anc.id = up.parent_id
-) SELECT subsection_id FROM up WHERE parent_id IS NULL)`
-
 // ownRepoRootSubsectionColumn is rootSubsectionColumn kept only when the
 // subsection is of the row's own repository, none otherwise: the subsection a
 // workspace may store as its own when it becomes a root (writeParent). A
@@ -803,9 +790,14 @@ func (s *store) ReadArrangement(ctx context.Context) (Arrangement, error) {
 	err := s.snapshot(ctx, "daemon.wsm.read_arrangement", "the arrangement read", dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
 		var read Arrangement
 		var err error
-		if read.Workspaces, err = listWorkspaces(ctx, tx); err != nil {
+		all, err := listWorkspaces(ctx, tx)
+		if err != nil {
 			return err
 		}
+		// A SUBSECTION'S LEAD STANDS IN THE ARRANGEMENT AS ITS SUBSECTION
+		// (Workspace.LeadsASubsection), never as a workspace of its own, so
+		// the grouping and the tab bar draw it as they drew its subsection.
+		read.Workspaces = slices.DeleteFunc(all, Workspace.LeadsASubsection)
 		if read.Repositories, err = listRepositories(ctx, tx); err != nil {
 			return err
 		}

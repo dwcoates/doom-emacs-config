@@ -30,36 +30,80 @@ const (
 	SpaceOneShots SpaceKind = "one_shots"
 )
 
-// leadsOf derives the kind of space the workspace at DIR leads, of the
-// repository at REPODIR, given whether it is recorded as its queue's deploy
-// mediator. It is the ONE place a workspace's standing is read off the main
-// checkout rule (IsMainWorktree): every reader of a registered workspace asks
-// its Leads, never the rule.
+// spaceKindsDDL is the layout-240 addition: the kind of space each workspace
+// leads, STORED (workspaces.leads), and the moment a lead's worktree began to
+// be owed (workspaces.worktree_owed_at, worktreeowed.go).
 //
-// A WORKSPACE LEADS AT MOST ONE SPACE. One on the main checkout that is also
+//   - The repository's lead is the workspace on its main checkout: the step
+//     marks each, and registration marks every later one (registeredLeads,
+//     the ONE place the main checkout rule decides a standing).
+//   - The merge queue's lead is the recorded deploy mediator, read off
+//     deploy_mediators (resolveLeads) until that table retires into this
+//     column.
+//   - A repository has at most one lead of the repository, of its merge
+//     queue and of its one-shots, which the index holds.
+//
+// IT IS ADDITIVE: two defaulted columns and an index the previous build never
+// names. A workspace the previous build registers during a handover leads
+// nothing until this build's registration marks the next one; the previous
+// build registers no repository's main checkout once its repository is
+// known, so none goes unmarked.
+const spaceKindsDDL = `
+ALTER TABLE workspaces ADD COLUMN leads TEXT NOT NULL DEFAULT '' CHECK (leads IN ('', 'repository', 'subsection', 'merge_queue', 'one_shots'));
+ALTER TABLE workspaces ADD COLUMN worktree_owed_at INTEGER;
+UPDATE workspaces SET leads = 'repository'
+ WHERE kind = 'repository' AND dir = (SELECT repositories.dir FROM repositories WHERE repositories.id = workspaces.repo_id);
+CREATE UNIQUE INDEX workspaces_one_lead_per_space ON workspaces(repo_id, leads) WHERE leads IN ('repository', 'merge_queue', 'one_shots');
+`
+
+// registeredLeads is the kind of space a workspace registered at DIR, of the
+// repository at REPODIR, leads from its registration on. It is the ONE place
+// a workspace's standing is read off the main checkout rule (IsMainWorktree,
+// ruling B34): every reader of a registered workspace asks its stored Leads,
+// never the rule.
+func registeredLeads(dir, repoDir string) SpaceKind {
+	if IsMainWorktree(dir, repoDir) {
+		return SpaceRepository
+	}
+	return LeadsNothing
+}
+
+// parseSpaceKind reads a stored kind, refusing one no build writes.
+func parseSpaceKind(stored string) (SpaceKind, error) {
+	switch k := SpaceKind(stored); k {
+	case LeadsNothing, SpaceRepository, SpaceSubsection, SpaceMergeQueue, SpaceOneShots:
+		return k, nil
+	}
+	return LeadsNothing, fmt.Errorf("no space kind is %q", stored)
+}
+
+// resolveLeads is the kind of space a workspace leads, from its STORED kind
+// and whether it is recorded as its queue's deploy mediator (the merge
+// queue's lead, until deploy_mediators retires into the stored column).
+//
+// A WORKSPACE LEADS AT MOST ONE SPACE. One that stores a kind and is also
 // recorded as a deploy mediator is corrupt state, answered as an error and
 // never as either kind.
-func leadsOf(dir, repoDir string, deployMediator bool) (SpaceKind, error) {
-	main := IsMainWorktree(dir, repoDir)
+func resolveLeads(stored string, deployMediator bool) (SpaceKind, error) {
+	leads, err := parseSpaceKind(stored)
 	switch {
-	case main && deployMediator:
-		return LeadsNothing, fmt.Errorf("the workspace at %s leads its repository and is recorded as its queue's deploy mediator; a workspace leads at most one space", dir)
-	case main:
-		return SpaceRepository, nil
+	case err != nil:
+		return LeadsNothing, err
+	case deployMediator && leads != LeadsNothing:
+		return LeadsNothing, fmt.Errorf("the workspace leads its %s space and is recorded as its queue's deploy mediator; a workspace leads at most one space", leads)
 	case deployMediator:
 		return SpaceMergeQueue, nil
 	}
-	return LeadsNothing, nil
+	return leads, nil
 }
 
-// leadsRepositoryDirColumn, leadsDeployMediatorColumn and
-// productionMediatorColumn are the three derived columns a workspace read
-// selects to resolve Workspace.Leads and Workspace.ProductionMediator: the
-// directory of the workspace's repository, whether the workspace is recorded
-// as its queue's deploy mediator, and whether it is recorded as its
-// production mediator. Every read selects FROM workspaces unaliased.
+// leadsDeployMediatorColumn and productionMediatorColumn are the derived
+// columns a workspace read selects beside its stored kind: whether the
+// workspace is recorded as its queue's deploy mediator (resolveLeads), and
+// whether it is recorded as its repository's production mediator
+// (Workspace.ProductionMediator). Every read selects FROM workspaces
+// unaliased.
 const (
-	leadsRepositoryDirColumn  = `(SELECT repositories.dir FROM repositories WHERE repositories.id = workspaces.repo_id)`
 	leadsDeployMediatorColumn = `EXISTS (SELECT 1 FROM deploy_mediators WHERE deploy_mediators.workspace_id = workspaces.id)`
 	productionMediatorColumn  = `EXISTS (SELECT 1 FROM production_mediators WHERE production_mediators.workspace_id = workspaces.id)`
 )
@@ -69,16 +113,23 @@ const (
 // does not hold answers ErrNotFound.
 func workspaceLeads(ctx context.Context, q rowQuerier, id WorkspaceID) (SpaceKind, error) {
 	var (
-		dir, repoDir string
-		deploy       bool
+		stored string
+		deploy bool
 	)
-	err := scanWorkspaceRow(ctx, q, id, `dir, `+leadsRepositoryDirColumn+`, `+leadsDeployMediatorColumn, &dir, &repoDir, &deploy)
-	if err != nil {
+	if err := scanWorkspaceRow(ctx, q, id, `leads, `+leadsDeployMediatorColumn, &stored, &deploy); err != nil {
 		return LeadsNothing, err
 	}
-	leads, err := leadsOf(dir, repoDir, deploy)
+	leads, err := resolveLeads(stored, deploy)
 	if err != nil {
 		return LeadsNothing, &DecodeError{Table: "workspaces", Row: string(id), Field: "leads", Err: err}
 	}
 	return leads, nil
+}
+
+// LeadsASubsection reports whether the workspace leads a subsection's space:
+// a subsection, or the repository's one-shots. Until spaces are drawn as
+// their leads, such a lead stands in the arrangement as its subsection
+// (ReadArrangement), whose id is its own.
+func (w Workspace) LeadsASubsection() bool {
+	return w.Leads == SpaceSubsection || w.Leads == SpaceOneShots
 }

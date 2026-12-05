@@ -178,10 +178,15 @@ type Workspace struct {
 	// bypass mode (queue_bypass_holders), derived on read.
 	QueueBypassHeld bool
 	// Leads is the kind of space the workspace leads, if any (SpaceKind),
-	// derived on read: its repository's own space when it sits on the main
-	// checkout, the merge queue's when it is recorded as its queue's deploy
-	// mediator (deploy_mediators).
+	// stored (workspaces.leads): its repository's own space for the
+	// workspace on the main checkout (registeredLeads), a subsection's or the
+	// one-shots' for the lead the daemon made with that space. The merge
+	// queue's is the recorded deploy mediator's, read off deploy_mediators
+	// (resolveLeads).
 	Leads SpaceKind
+	// WorktreeOwedAt is when the workspace began to owe its worktree, nil
+	// once it has one (worktreeowed.go). Read through WorktreeOwed.
+	WorktreeOwedAt *time.Time
 	// ProductionMediator reports that the workspace is its repository's
 	// production mediator (production_mediators), derived on read. It leads
 	// no space of its own.
