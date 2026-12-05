@@ -325,7 +325,7 @@ func TestALiftGoesWithTheWorkspace(t *testing.T) {
 	}
 }
 
-func TestClosingAHolderKeepsItsLift(t *testing.T) {
+func TestClosingAHolderDropsItsLift(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testLinkedWorktree(t, s)
@@ -341,8 +341,8 @@ func TestClosingAHolderKeepsItsLift(t *testing.T) {
 
 	// Assert
 	got, err := s.RemoteControl(ctx, ws.ID)
-	if err != nil || !got.On || !got.LiftedByQueueBypass {
-		t.Fatalf("RemoteControl = %+v, %v; want a closed holder still lifted, for its reopening", got, err)
+	if err != nil || got.LiftedByQueueBypass {
+		t.Fatalf("RemoteControl = %+v, %v; want a closed holder's lift gone with its released hold", got, err)
 	}
 }
 
