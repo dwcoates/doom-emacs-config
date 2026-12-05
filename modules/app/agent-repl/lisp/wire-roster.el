@@ -1238,9 +1238,16 @@ main workspace a click on the name selects, nil when the daemon names none."
   (agent-repl-wire--decode-empty "RosterOpenRowChildrenCollapsed" value))
 
 (defun agent-repl-wire-decode-roster-open-row-children-expanded (value)
-  "Decode VALUE as the empty message `RosterOpenRowChildrenExpanded'.
-The arm is the fact: a collapse may always be asked."
-  (agent-repl-wire--decode-empty "RosterOpenRowChildrenExpanded" value))
+  "Decode VALUE as `RosterOpenRowChildrenExpanded', returning nil.
+The arm is the fact: a collapse may always be asked.  Its `collapse' oneof
+(`collapsible', `holds_current') is the shape the build before spaces reads,
+served beside the spaces for one release; this build asks every collapse
+whatever it says, so each arm is checked empty and nothing is drawn from it."
+  (let ((object (agent-repl-wire--object "RosterOpenRowChildrenExpanded" value)))
+    (agent-repl-wire--check-keys "RosterOpenRowChildrenExpanded" object '(collapsible holdsCurrent))
+    (dolist (cell object)
+      (agent-repl-wire--decode-empty "RosterOpenRowChildrenExpanded" (cdr cell)))
+    nil))
 
 (defun agent-repl-wire-decode-roster-open-row-children-fold (value)
   "Decode VALUE as `RosterOpenRowChildrenFold', a plist `(:fold ARM)'.
@@ -2263,9 +2270,14 @@ kind, is a breach."
 The rail's one grouping: the open workspaces, one SPACE per repository,
 each the repository's lead row (`RosterOpenRow' with a repository space),
 its members its children.  THE WHOLE OPEN SECTION IS THIS ONE TREE.
-Order is the resolver's; clients do not re-sort."
+Order is the resolver's; clients do not re-sort.
+
+`sections' is the same Open section in the shape the build before spaces
+reads, served beside `spaces' for one release.  It is accepted and never
+decoded: this Emacs links only to a daemon that judges its elisp current
+\(`lisp/daemon-link.el'), so the daemon it reads always sends `spaces'."
   (let ((object (agent-repl-wire--object "RosterRepositoryView" value)))
-    (agent-repl-wire--check-keys "RosterRepositoryView" object '(spaces openCount))
+    (agent-repl-wire--check-keys "RosterRepositoryView" object '(spaces sections openCount))
     (agent-repl-wire--decoded
      "RosterRepositoryView"
      (list :spaces (agent-repl-wire--decode-repeated
