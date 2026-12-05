@@ -940,10 +940,6 @@ type DB interface {
 	// SetAutoCompactionOff records whether a workspace's session never
 	// compacts itself (leadcompaction.go).
 	SetAutoCompactionOff(ctx context.Context, ws WorkspaceID, off bool) (bool, error)
-	// RecordedProductionMediators and RetireProductionMediator retire each
-	// production mediator an earlier build recorded (leads.go).
-	RecordedProductionMediators(ctx context.Context) ([]RecordedProductionMediator, error)
-	RetireProductionMediator(ctx context.Context, ws WorkspaceID) (WorkspaceID, error)
 	// The production checks (productionchecks.go): a span owed and due, the
 	// check to decide and the span before it, its prompt and resumption, its
 	// decision with the children it dispatched, and each child's sites,

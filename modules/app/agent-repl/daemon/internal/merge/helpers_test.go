@@ -146,14 +146,6 @@ type fakeDB struct {
 	mediatorRepoErr error
 	// leads is the fake's own lead state (LeadOf).
 	leads map[leadKey]wsm.Lead
-	// productionMediators are the production mediators an earlier build
-	// recorded (RecordedProductionMediators), which recordedErr fails to read;
-	// retiredProduction records each RetireProductionMediator, which
-	// retireErr fails.
-	productionMediators []wsm.RecordedProductionMediator
-	recordedErr         error
-	retiredProduction   []ids.WorkspaceID
-	retireErr           error
 	// onRelease, when set, runs before each check's release, as a newer
 	// deploy racing it does.
 	onRelease func()
@@ -691,30 +683,6 @@ func (f *fakeDB) setLeadLocked(kind wsm.SpaceKind, repo ids.RepoID, ws ids.Works
 		f.leads = map[leadKey]wsm.Lead{}
 	}
 	f.leads[leadKey{kind: kind, repo: repo}] = wsm.Lead{Workspace: ws}
-}
-
-// RecordedProductionMediators answers productionMediators; recordedErr
-// fails it.
-func (f *fakeDB) RecordedProductionMediators(context.Context) ([]wsm.RecordedProductionMediator, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.productionMediators), f.recordedErr
-}
-
-// RetireProductionMediator records the retirement and answers the
-// repository lead of the mediator's repository; retireErr fails it.
-func (f *fakeDB) RetireProductionMediator(_ context.Context, ws ids.WorkspaceID) (ids.WorkspaceID, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.retireErr != nil {
-		return "", f.retireErr
-	}
-	f.retiredProduction = append(f.retiredProduction, ws)
-	lead, found := f.leads[leadKey{kind: wsm.SpaceRepository, repo: f.workspaces[ws].Repo}]
-	if !found {
-		return "", fmt.Errorf("fake: %w", wsm.ErrNoRepositoryLead)
-	}
-	return lead.Workspace, nil
 }
 
 func (f *fakeDB) MarkLeadBriefed(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) error {

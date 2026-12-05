@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/sqlrows"
 )
 
 // THE LEADS THAT CHECK THEIR REPOSITORY (stage 4 of the spaces plan,
@@ -24,11 +23,8 @@ import (
 // WHICH WORKSPACE LEADS WHICH SPACE IS ONE STORED FACT, workspaces.leads, and
 // whether a lead was briefed in its checks yet is a column of the same row,
 // workspaces.lead_briefed, set with the kind and cleared when another lead
-// replaces it. The deploy_mediators and production_mediators tables they
-// replace are still WRITTEN for the merge queue's lead (deploy_mediators),
-// so the previous build reads the lead this build records while the two
-// serve side by side; nothing of this build reads them but the retirement
-// of each production mediator (RecordedProductionMediators).
+// replaces it. The deploy_mediators and production_mediators tables it
+// replaced are dropped by layout 247 (retiredMediatorTablesDDL).
 
 // leadsConsolidatedDDL is the layout-245 addition:
 //
@@ -65,13 +61,39 @@ UPDATE workspaces SET leads = 'merge_queue',
 // which no other workspace may take.
 const MergeQueueLeadName = "deploy-mediator"
 
-// retiredProductionMediatorName is the name each production mediator was made
-// under. It stays reserved while one still stands, until its retirement.
-const retiredProductionMediatorName = "prod-mediator"
-
 // ReservedLeadNames are the workspace names, branches and directories only the
 // daemon's checks make workspaces under.
-var ReservedLeadNames = []string{MergeQueueLeadName, retiredProductionMediatorName}
+var ReservedLeadNames = []string{MergeQueueLeadName}
+
+// leadsStragglersDDL is the layout-246 addition: what the build before it,
+// which wrote both shapes, left only in the mediator tables while it served
+// beside its successor.
+//
+//   - A deploy mediator recorded there in place of the stored merge queue
+//     lead replaces it, as layout 245 stores each one.
+//   - A production mediator still recorded, whose retirement never ran, has
+//     its children of its own repository filed under the repository's lead,
+//     keeping whether its parent follows them; the mediator itself stands as
+//     an ordinary workspace once its table goes.
+//
+// IT IS ADDITIVE: it rewrites rows the previous build reads in the same
+// shapes.
+const leadsStragglersDDL = `
+UPDATE workspaces SET leads = '', lead_briefed = 0
+ WHERE leads = 'merge_queue' AND id NOT IN (SELECT workspace_id FROM deploy_mediators)
+   AND repo_id IN (SELECT w.repo_id FROM workspaces AS w JOIN deploy_mediators AS d ON d.workspace_id = w.id);
+` + mergeQueueLeadsFromMediatorsDDL + `
+UPDATE workspaces SET parent_id = (SELECT l.id FROM workspaces AS l WHERE l.leads = 'repository' AND l.repo_id = workspaces.repo_id)
+ WHERE parent_id IN (SELECT p.workspace_id FROM production_mediators AS p JOIN workspaces AS m ON m.id = p.workspace_id
+   WHERE m.repo_id = workspaces.repo_id AND m.leads = '');
+`
+
+// retiredMediatorTablesDDL is the layout-247 contract: the mediator tables
+// the stored kind replaced, which no build from layout 246 on reads.
+const retiredMediatorTablesDDL = `
+DROP TABLE deploy_mediators;
+DROP TABLE production_mediators;
+`
 
 // Lead is a repository's lead of one kind of space, as its checks find it.
 type Lead struct {
@@ -155,10 +177,10 @@ func (s *store) LeadRepoOf(ctx context.Context, kind SpaceKind, ws WorkspaceID) 
 var ErrLeadsAnotherSpace = errors.New("wsm: the workspace already leads another space")
 
 // RecordMergeQueueLead makes WS its repository's merge queue lead, unbriefed,
-// in one write: the lead it replaces leads nothing from then on, and the
-// previous build's deploy_mediators row for queue KEY names WS too. The
-// repository is WS's own. A workspace that leads another space is refused, and
-// an unknown one is ErrNotFound, writing nothing.
+// in one write: the lead it replaces leads nothing from then on. The
+// repository is WS's own; KEY names the queue for the record. A workspace that
+// leads another space is refused, and an unknown one is ErrNotFound, writing
+// nothing.
 func (s *store) RecordMergeQueueLead(ctx context.Context, key RepoKey, ws WorkspaceID) error {
 	const op = "daemon.wsm.record_merge_queue_lead"
 	fields := dlog.Context{"repo": string(key), "workspace": string(ws)}
@@ -187,20 +209,13 @@ func (s *store) RecordMergeQueueLead(ctx context.Context, key RepoKey, ws Worksp
 		if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = '', lead_briefed = 0 WHERE repo_id = ? AND leads = 'merge_queue' AND id <> ?`, repo, string(ws)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = 'merge_queue', lead_briefed = 0 WHERE id = ?`, string(ws)); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO deploy_mediators (repo_key, workspace_id, briefed) VALUES (?, ?, 0)
-			 ON CONFLICT(repo_key) DO UPDATE SET workspace_id = excluded.workspace_id, briefed = 0`,
-			string(key), string(ws))
+		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET leads = 'merge_queue', lead_briefed = 0 WHERE id = ?`, string(ws))
 		return err
 	})
 }
 
-// MarkLeadBriefed records that REPO's lead of KIND was briefed in its checks,
-// and the previous build's deploy_mediators row of a merge queue lead too. A
-// repository with no such lead is refused: only a lead its checks found is
+// MarkLeadBriefed records that REPO's lead of KIND was briefed in its checks.
+// A repository with no such lead is refused: only a lead its checks found is
 // briefed.
 func (s *store) MarkLeadBriefed(ctx context.Context, kind SpaceKind, repo RepoID) error {
 	const op = "daemon.wsm.mark_lead_briefed"
@@ -219,82 +234,6 @@ func (s *store) MarkLeadBriefed(ctx context.Context, kind SpaceKind, repo RepoID
 		} else if n != 1 {
 			return fmt.Errorf("wsm: repository %s has no %s lead to mark briefed", repo, kind)
 		}
-		if kind != SpaceMergeQueue {
-			return nil
-		}
-		_, err = tx.ExecContext(ctx, `UPDATE deploy_mediators SET briefed = 1
-			WHERE workspace_id = (SELECT id FROM workspaces WHERE leads = 'merge_queue' AND repo_id = ?)`, repo)
-		return err
+		return nil
 	})
-}
-
-// RecordedProductionMediator is a production mediator an earlier build
-// recorded (production_mediators). The repository's lead took over its checks
-// (ruling B16), so each one is retired once (RetireProductionMediator).
-type RecordedProductionMediator struct {
-	Repo      RepoKey
-	Workspace WorkspaceID
-}
-
-// RecordedProductionMediators answers every production mediator still
-// recorded, by repository.
-func (s *store) RecordedProductionMediators(ctx context.Context) ([]RecordedProductionMediator, error) {
-	const op = "daemon.wsm.recorded_production_mediators"
-	var out []RecordedProductionMediator
-	err := s.read(ctx, op, nil, func(ctx context.Context) error {
-		rows, err := s.q(ctx).QueryContext(ctx, `SELECT repo_key, workspace_id FROM production_mediators ORDER BY repo_key`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var m RecordedProductionMediator
-			if err := rows.Scan(&m.Repo, &m.Workspace); err != nil {
-				return err
-			}
-			out = append(out, m)
-		}
-		return rows.Err()
-	})
-	return out, err
-}
-
-// RetireProductionMediator retires production mediator WS in one write,
-// answering its repository's lead, which took over its checks (ruling B16):
-// each of its children becomes the lead's child, keeping whether its parent
-// follows it, since the lead dispatches what the mediator did, and its
-// production_mediators row goes. Closing the workspace is its caller's,
-// through the close every workspace takes. A mediator no longer recorded
-// answers the lead with nothing written, so a retirement cut short is carried
-// out again whole. A mediator gone from the registry is ErrNotFound, and a
-// repository with no lead ErrNoRepositoryLead.
-func (s *store) RetireProductionMediator(ctx context.Context, ws WorkspaceID) (WorkspaceID, error) {
-	const op = "daemon.wsm.retire_production_mediator"
-	fields := dlog.Context{"workspace": string(ws)}
-	var lead WorkspaceID
-	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		// THE REPOSITORY IS THE MEDIATOR'S OWN: the queue key is a git common
-		// directory, which nothing maps to a repository's id.
-		var repoID RepoID
-		if err := scanWorkspaceRow(ctx, tx, ws, "repo_id", &repoID); err != nil {
-			return err
-		}
-		var err error
-		if lead, err = repositoryLead(ctx, tx, repoID); err != nil {
-			return err
-		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM production_mediators WHERE workspace_id = ?`, string(ws))
-		if err != nil {
-			return err
-		}
-		if touched, err := sqlrows.TouchedRow(res); err != nil || !touched {
-			return err
-		}
-		if lead == ws {
-			return nil
-		}
-		_, err = tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ? WHERE parent_id = ?`, string(lead), string(ws))
-		return err
-	})
-	return lead, err
 }

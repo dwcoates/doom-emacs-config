@@ -440,12 +440,6 @@ type Orchestrator interface {
 	// ServingWidened runs the mediation pass once this daemon serves
 	// workspaces no adoption of its own told it of (rollout.MergeMover).
 	ServingWidened(ctx context.Context)
-	// RetireProductionMediators retires every production mediator an earlier
-	// build recorded, whose checks the repository's lead took over (ruling
-	// B16): its children become the lead's and it is closed. It is run once
-	// this daemon is its state root's last, so no earlier build briefs or
-	// reopens a mediator under it (retireproduction.go).
-	RetireProductionMediators(ctx context.Context)
 	// ReturnPausedMerges puts every merge of WS a handover paused back at
 	// its place in line, dropping its merge lease and progress: WS waits on
 	// this daemon for its work to end, and its merge must not hold the

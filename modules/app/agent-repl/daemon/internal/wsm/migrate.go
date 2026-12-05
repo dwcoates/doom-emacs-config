@@ -487,6 +487,10 @@ var migrations = []migration{
 	// IT IS ADDITIVE: two defaulted columns the previous build never names,
 	// and a kind it already reads off deploy_mediators (leads.go).
 	{To: 245, Name: "leads_consolidated", Kind: MigrationAdditive, DDL: leadsConsolidatedDDL},
+	// IT IS ADDITIVE: rows rewritten in shapes the previous build reads
+	// (leads.go).
+	{To: 246, Name: "leads_stragglers", Kind: MigrationAdditive, DDL: leadsStragglersDDL},
+	{To: 247, Name: "retired_mediator_tables", Kind: MigrationContract, DDL: retiredMediatorTablesDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
