@@ -1246,7 +1246,9 @@ whatever it says, so each arm is checked empty and nothing is drawn from it."
   (let ((object (agent-repl-wire--object "RosterOpenRowChildrenExpanded" value)))
     (agent-repl-wire--check-keys "RosterOpenRowChildrenExpanded" object '(collapsible holdsCurrent))
     (dolist (cell object)
-      (agent-repl-wire--decode-empty "RosterOpenRowChildrenExpanded" (cdr cell)))
+      (if (eq (car cell) 'collapsible)
+          (agent-repl-wire--decode-empty "RosterOpenRowChildrenCollapsible" (cdr cell))
+        (agent-repl-wire--decode-empty "RosterOpenRowChildrenHoldsCurrent" (cdr cell))))
     nil))
 
 (defun agent-repl-wire-decode-roster-open-row-children-fold (value)

@@ -530,7 +530,7 @@ func TestCrashBootAdoptsARunningShimWithoutASecondSpawn(t *testing.T) {
 func TestRestartWorkspaceReapsTheOldShimBeforeResumingOnTheNew(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newCanonical(t)
+	f := newCanonicalMain(t)
 	// The sweep covers every test; the declared records are evidence of a KillSession the fake shim answers by exiting, the shim death the stand-down drives, the shim link it severs.
 	f.d.ExpectWorkspaceRestartWarnings()
 	f.shim.ExpectStartSession()

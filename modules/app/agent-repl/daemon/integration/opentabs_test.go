@@ -35,7 +35,8 @@ func TestOpenTabsWaitsForTheWorkspacesPageToDraw(t *testing.T) {
 	t.Parallel()
 	// Arrange: an open whose editor is loading the workspace's page.
 	d := canonicalView(t)
-	ws := harness.Register(t, d, harness.NewRepo(t).Dir)
+	repo := harness.NewRepo(t)
+	ws := harness.Register(t, d, worktreeOf(t, repo, "ws"))
 	ctx := d.Ctx()
 	pageStream, err := d.Client().WatchPage(ctx, connect.NewRequest(&agentreplv1.WatchPageRequest{Page: "page-1"}))
 	if err != nil {
