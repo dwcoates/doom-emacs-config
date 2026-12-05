@@ -15,7 +15,7 @@ import tseslint from "typescript-eslint";
  */
 export default tseslint.config(
   {
-    ignores: ["dist/**", "coverage/**", "node_modules/**"],
+    ignores: ["dist/**", "coverage/**", "node_modules/**", ".typecheck-cache/**", ".vite-cache/**"],
   },
 
   // A stale `eslint-disable` is a claim about the code that is no longer true,
