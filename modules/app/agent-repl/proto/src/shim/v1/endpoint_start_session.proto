@@ -88,7 +88,29 @@ message SessionProfileAgent {
   // conversations each keep one landing for their whole life: switching the
   // mode switches the conversation, never a running session's landing.
   SessionProfileAgentLanding landing = 2;
+  // agent-repl's own tools the session offers its agent, each one present
+  // only when the daemon serves what it needs. REQUIRED, like standing: the
+  // shim refuses an agent profile that leaves it unset rather than guess
+  // which tools to offer. A session's tools hold for its life.
+  SessionProfileAgentTools tools = 3;
 }
+
+// agent-repl's own tools an agent session offers, beside the vendor's coding
+// tools. Each tool is a field whose PRESENCE offers it: an unset field means
+// the agent never sees the tool at all, so it never calls one whose feature
+// is off.
+message SessionProfileAgentTools {
+  // The show_chess_board tool, which draws a CEE session's game as a board in
+  // the feed. Set only while the Chess.com features are on
+  // (AGENT_REPL_CHESSCOM), since only they serve the chess board service the
+  // board is drawn from.
+  optional SessionProfileAgentToolsChessBoard chess_board = 1;
+}
+
+// The show_chess_board tool, offered. DELIBERATELY EMPTY: the tool's name,
+// description and input are the shim's own (agent-repl-mcp.ts), so offering
+// it is the whole fact.
+message SessionProfileAgentToolsChessBoard {}
 
 // How the agent's workspace lands its changes. The set arm IS the landing.
 message SessionProfileAgentLanding {

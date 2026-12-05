@@ -21,3 +21,10 @@ One increment: the two arms and their messages. No transport, endpoint or conven
 - WHY: the owner ruled that any missing configuration met by a workspace yields the red-bordered Configuration Monitor item offering to set it; an off feature met by a workspace is such a gap.
 - One arm per feature, not one generic "feature off" arm naming the feature: the arm is the feature, which is what a workspace is told once about (`wsm` `configuration_notices.feature` is the arm's key), and each feature's notice names its own variable and setup row. A generic arm would key both features as one gap.
 - Consequences: `configmonitor.Describe` gains both arms; every daemon site that meets an off feature while serving a workspace reports the arm in addition to its own outcome (a refused verb, an unavailable board). The obviated-declaration sweep found nothing: the change only adds.
+
+### `tools` (3) on `shim.v1.SessionProfileAgent`
+
+- WHAT: `SessionProfileAgentTools`, REQUIRED on every agent profile, holding one optional field per agent-repl tool; `chess_board` is its first, an empty `SessionProfileAgentToolsChessBoard` whose presence offers `show_chess_board`.
+- WHY: with the Chess.com features off, no session may offer the board tool (the owner ruled every Chess.com piece is unbuilt while off). The shim cannot read the daemon's features, and the daemon is the one authority, so it states the tools on the profile it already sends.
+- A message per tool rather than a `bool`: the tool is a thing offered, and a later prop of it lands on its own message. The wrapper is required, not optional, so a daemon that forgot to state the tools is refused (as `standing` and `landing` are) instead of read as "no tools".
+- Consequences: `daemon/internal/workspace/sessions.go` (the one producer) sets it from the daemon's features; the shim validates it (`service/validate/requests.ts`), carries it on `AgentProfile`, and registers the agent-repl MCP server only when a tool is offered (`sdk/agent-repl-mcp.ts`). Every shim test that builds an agent profile states it. Sweep: nothing obviated.
