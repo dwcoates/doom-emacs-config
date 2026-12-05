@@ -155,3 +155,21 @@ describe("ForkPointTracker bookkeeping", () => {
     expect(logRecordsSince(mark)).toEqual([]);
   });
 });
+
+describe("ForkPointTracker.noteRecordBehind", () => {
+  it("leaves the turn's last record on the reply", () => {
+    const t = new ForkPointTracker();
+    t.noteRecord("t1", "reply-1");
+    t.noteRecordBehind("t1", "fold-1");
+    t.noteConcluded("t1", 100);
+
+    expect(t.point([], NOW)).toMatchObject({ kind: "through_record", recordUuid: "reply-1" });
+  });
+
+  it("stands as the record of a turn that holds none", () => {
+    const t = new ForkPointTracker();
+    t.noteRecordBehind("t1", "fold-1");
+
+    expect(t.firstRecord("t1")).toBe("fold-1");
+  });
+});

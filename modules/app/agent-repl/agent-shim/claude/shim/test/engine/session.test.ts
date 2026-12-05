@@ -2972,14 +2972,85 @@ describe("a prompt joining the running turn", () => {
     expect(refusedTurns(mark)).toEqual([["turn-2", "real", [joined]]]);
   });
 
-  it("books a folded join into the rewind's span under the turn it was folded into", async () => {
-    // Arrange: the fold lands on turn-1's result, after its last reply.
+  /** The transcript the vendor writes: the turn's records in file order, a fold as a queued_command attachment. */
+  const writeFoldTranscript = (h: Harness, lines: Record<string, unknown>[]): void => {
+    const sessionId = freshSessionId(h.queries[0]?.spec as QuerySpec);
+    writeTranscript(h.configDir, h.cwd, sessionId, lines);
+  };
+  const replyLine = (uuid: string): Record<string, unknown> => ({ type: "assistant", uuid });
+  const foldLine = (joined: string): Record<string, unknown> => ({
+    type: "attachment",
+    uuid: `queued-${joined}`,
+    attachment: { type: "queued_command", source_uuid: joined },
+  });
+
+  it("books a join folded before the anchor's reply into the span when its frame reports it first", async () => {
+    // Arrange: the fold is reported by a frame, then the reply anchors; the transcript has the fold first.
     const h = harness();
     await started(h);
     await realPrompt(h, "turn-1");
     const running = h.minted.at(-1) ?? "";
-    await h.engine.onSdkMessage(consumed(assistantMessage("turn-1-reply"), running, [running]));
     const joined = await join(h, "turn-2");
+    writeFoldTranscript(h, [foldLine(joined), replyLine("reply-1")]);
+    await h.engine.onSdkMessage(consumed(assistantMessage("reply-1"), running, [running, joined]));
+    await keepaliveTurn(h, []);
+    const mark = logSinkMark();
+
+    // Act
+    await keepaliveTurn(h, []);
+
+    // Assert: the anchor came after the fold, which the anchor takes out of the span.
+    expect(refusedTurns(mark)).toEqual([]);
+  });
+
+  it("books no span entry for a fold the result reports after the reply that answered it", async () => {
+    // Arrange: the transcript files the fold BEFORE the reply, but only the result states it.
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    const running = h.minted.at(-1) ?? "";
+    const joined = await join(h, "turn-2");
+    writeFoldTranscript(h, [foldLine(joined), replyLine("reply-1")]);
+    await h.engine.onSdkMessage(consumed(assistantMessage("reply-1"), running, [running]));
+    await h.engine.onSdkMessage(consumed(resultMessage("turn-1-result"), running, [running, joined]));
+    await keepaliveTurn(h, []);
+    const mark = logSinkMark();
+
+    // Act
+    await keepaliveTurn(h, []);
+
+    // Assert
+    expect(refusedTurns(mark)).toEqual([]);
+  });
+
+  it("keeps the fork point on the reply when the result reports a fold filed before it", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    const running = h.minted.at(-1) ?? "";
+    const joined = await join(h, "turn-2");
+    writeFoldTranscript(h, [foldLine(joined), replyLine("reply-1")]);
+    await h.engine.onSdkMessage(consumed(assistantMessage("reply-1"), running, [running]));
+    await h.engine.onSdkMessage(consumed(resultMessage("turn-1-result"), running, [running, joined]));
+
+    // Act
+    const answer = await h.engine.getForkPoint(create(shimv1.GetForkPointRequestSchema, {}));
+
+    // Assert
+    if (answer.result.case !== "success") throw new Error(`expected a fork point, got ${answer.result.case ?? "nothing"}`);
+    expect(answer.result.value.point?.extent).toMatchObject({ case: "throughRecord", value: { record: { value: "reply-1" } } });
+  });
+
+  it("keeps in the span a folded join that is the interrupted turn's last record", async () => {
+    // Arrange: the fold is filed AFTER the last reply, with nothing answering it.
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    const running = h.minted.at(-1) ?? "";
+    const joined = await join(h, "turn-2");
+    writeFoldTranscript(h, [replyLine("reply-1"), foldLine(joined)]);
+    await h.engine.onSdkMessage(consumed(assistantMessage("reply-1"), running, [running]));
     await h.engine.onSdkMessage(consumed(resultMessage("turn-1-result"), running, [running, joined]));
     await keepaliveTurn(h, []);
     const mark = logSinkMark();

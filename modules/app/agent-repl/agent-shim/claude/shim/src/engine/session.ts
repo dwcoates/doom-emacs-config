@@ -208,6 +208,7 @@ import {
   forkSession as forkVendorConversation,
   openerIsFirstDetail,
   openerPlace,
+  recordOfToken,
   resolveUpTo,
   type ForkVendorSession,
 } from "./fork-session.js";
@@ -3019,9 +3020,41 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * resolves it against the transcript (engine/fork-session.ts
    * `recordOfToken`).
    */
-  function noteSendRecord(uuid: string, turn: RecordTurn): void {
-    rewind.noteSend(uuid, turn);
-    if (!turn.keepalive) forkPoints.noteRecord(turn.turnId, uuid);
+  function noteSendRecord(uuid: string, turn: RecordTurn, behindAnchor = false): void {
+    rewind.noteSend(uuid, turn, behindAnchor);
+    if (turn.keepalive) return;
+    if (behindAnchor) forkPoints.noteRecordBehind(turn.turnId, uuid);
+    else forkPoints.noteRecord(turn.turnId, uuid);
+  }
+
+  /**
+   * WHETHER THE TRANSCRIPT FILES A SEND'S RECORD BEFORE THE REWIND ANCHOR.
+   * A fold is reported when the vendor first STAMPS it (a turn's first reply,
+   * its thinking_tokens, its result), which can be after the reply that
+   * answered it became the anchor; the transcript position, not the report,
+   * says where the record lies. Only a record the transcript shows before the
+   * anchor is behind it: any other case (no anchor, no transcript yet, a
+   * record either side does not hold) keeps it in the span, so a rewind can
+   * never discard a prompt the transcript might hold past the anchor.
+   */
+  function sendRecordIsBehindAnchor(token: string): boolean {
+    const anchor = rewind.anchorUuid();
+    const current = identity;
+    if (anchor === undefined || current === undefined) return false;
+    const file = transcriptPath(deps.env.configDir, deps.env.cwd, current.vendorSessionId);
+    if (!existsSync(file)) {
+      LOGGER.debug({ token, anchor, file }, "no transcript to place a folded join in; it is booked after the rewind anchor");
+      return false;
+    }
+    const records = forkableRecords(file);
+    const placed = recordOfToken(records, token);
+    const at = placed === undefined ? -1 : records.findIndex((record) => record.uuid === placed);
+    const anchorAt = records.findIndex((record) => record.uuid === anchor);
+    if (at < 0 || anchorAt < 0) {
+      LOGGER.debug({ token, anchor, file, token_found: at >= 0, anchor_found: anchorAt >= 0 }, "a folded join or the rewind anchor is not in the transcript; the join is booked after the anchor");
+      return false;
+    }
+    return at < anchorAt;
   }
 
   /**
@@ -4013,9 +4046,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       throw new Error(`shim session: the join ${waiting.turn.id.value} was folded into no turn this session holds`);
     }
     joins = joins.filter((join) => join !== waiting);
-    // Folded into the running turn: its record is that turn's, ahead of the
-    // turn's next anchor, which takes it out of the span again.
-    noteSendRecord(promptUuid(waiting.turn.id.value), { turnId: into.value, keepalive: false });
+    // Folded into the running turn: its record is that turn's, placed by
+    // where the transcript files it against the anchor, never by when the
+    // fold was reported.
+    const token = promptUuid(waiting.turn.id.value);
+    noteSendRecord(token, { turnId: into.value, keepalive: false }, sendRecordIsBehindAnchor(token));
     const agentId = requireIdentity().agentId;
     const prompt = create(conversationv1.AgentPromptSchema, {
       id: waiting.prompt.id,
