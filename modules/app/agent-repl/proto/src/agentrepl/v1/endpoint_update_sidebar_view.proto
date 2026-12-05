@@ -28,6 +28,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "agentrepl/v1/subsection.proto";
+import "frontend/v1/sidebar.proto";
 import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
@@ -51,6 +52,9 @@ message UpdateSidebarViewRequest {
     // Size one or more of the band sections below the Open section, as a
     // drag of the rule between two sections asks.
     SidebarViewSizeSections size_sections = 4;
+    // Show one of Open, Recently Merged and Backlog under the one section
+    // heading (frontend.v1.RosterSectionMenu): the menu's pick.
+    SidebarViewShowSection show_section = 5;
   }
 }
 
@@ -236,3 +240,11 @@ message UpdateSidebarViewUnknownRepository {}
 // No subsection matches the ref. DELIBERATELY EMPTY: the arm is the cause,
 // and the request names the subsection.
 message UpdateSidebarViewUnknownSubsection {}
+
+// The section heading menu's pick: show SECTION, the others drawn not at all.
+// Showing the section already shown is success.
+message SidebarViewShowSection {
+  // The section, echoed from the picked option
+  // (frontend.v1.RosterSectionMenuOption.section).
+  frontend.v1.RosterShownSection section = 1;
+}

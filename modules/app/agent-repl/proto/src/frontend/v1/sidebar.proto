@@ -243,6 +243,8 @@ message WorkspaceRoster {
   // WHAT IS ON SCREEN: a selected chat thread shows Chat, any other
   // selection shows Workspaces. Always set.
   RosterAppSwitcher app_switcher = 16;
+  // The section heading's menu and the section it shows (A6). Always set.
+  RosterSectionMenu section_menu = 20;
   // THE CHAT APP'S BODY: every chat thread, every open one first and then
   // every archived one, each the one last asked a question first, and the
   // new-thread button. Drawn in place of the open,
@@ -317,6 +319,71 @@ message RosterAppSwitcherOptionLabel {
 
 // The option is the app shown. Empty: presence is the fact.
 message RosterAppSwitcherOptionShown {}
+
+// ---- The section heading's menu ----
+
+// THE ONE SECTION HEADING'S MENU (A6, A14, B25 of
+// docs/PLAN-sidebar-spaces-and-leads.md): Open, Recently Merged and Backlog
+// are mutually exclusive, so one heading names the section shown and a click
+// on it drops this menu, drawn as the app switcher's is (RosterAppSwitcher):
+// a caret beside the heading, the three options, a check mark on the one
+// shown. The heading's own text is the shown section's header as it draws
+// today ("Open (14/20)", "Recently Merged (2 today, last 2h ago)", "Backlog
+// (3)"), so the menu carries no title. The heading never folds. DAEMON-HELD
+// (agentrepl.v1.UpdateSidebarView's show_section), so every page draws the
+// same section and Emacs's number keys select its rows; nothing returns the
+// rail to Open on its own (A14).
+message RosterSectionMenu {
+  // The section shown.
+  RosterShownSection shown = 1;
+  // The menu's options, in drawn order: Open, Recently Merged, Backlog.
+  repeated RosterSectionMenuOption options = 2;
+}
+
+// Which of the three sections is shown, and the token a pick hands back
+// (agentrepl.v1.SidebarViewShowSection.section). THE ARM IS THE SECTION;
+// unset is malformed.
+message RosterShownSection {
+  oneof section {
+    // The Open section: the space tree (RosterRepositoryView).
+    RosterShownSectionOpen open = 1;
+    // The Recently Merged section (RosterMergedSection).
+    RosterShownSectionRecentlyMerged recently_merged = 2;
+    // The Backlog (RosterBacklogSection).
+    RosterShownSectionBacklog backlog = 3;
+  }
+}
+
+// The Open section is shown. DELIBERATELY EMPTY: the arm is the fact.
+message RosterShownSectionOpen {}
+
+// The Recently Merged section is shown. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterShownSectionRecentlyMerged {}
+
+// The Backlog is shown. DELIBERATELY EMPTY: the arm is the fact.
+message RosterShownSectionBacklog {}
+
+// One section in the heading's menu.
+message RosterSectionMenuOption {
+  // The section's name, drawn as the option.
+  RosterSectionMenuOptionLabel label = 1;
+  // The section, handed back by agentrepl.v1.UpdateSidebarView's
+  // show_section when picked.
+  RosterShownSection section = 2;
+  // Drawn with a check mark: this is the section shown. UNSET for the other
+  // two.
+  optional RosterSectionMenuOptionShown shown = 3;
+}
+
+// An option's name, verbatim ("Open", "Recently Merged", "Backlog").
+message RosterSectionMenuOptionLabel {
+  // The name, verbatim.
+  string text = 1;
+}
+
+// The option is the section shown. DELIBERATELY EMPTY: presence is the fact.
+message RosterSectionMenuOptionShown {}
 
 // ---- The chat app's body ----
 
@@ -830,6 +897,9 @@ message RosterOpenRowRepositoryDivider {
 // An open row's tab. THE DAEMON NUMBERS EVERY TAB, so the number the sidebar
 // paints beside a row and the number on the Emacs tab bar are one fact.
 //
+// WHILE ANOTHER SECTION THAN OPEN IS SHOWN (RosterSectionMenu, B25), every
+// drawn open row is `unnumbered`: the keys number that section's rows.
+//
 // WHILE THE NUMBER KEYS ARE NARROWED TO A SPACE (B12, B31 of
 // docs/PLAN-sidebar-spaces-and-leads.md), only that space's members are
 // numbered, from 1 at its first member in drawn order, at every depth, and
@@ -890,6 +960,11 @@ message RosterBacklogRows {
 message RosterBacklogRow {
   // The row as every list draws it.
   RosterRow row = 1;
+  // THE ROW'S NUMBER while the Backlog is the section shown
+  // (RosterSectionMenu, B25): from 1 in the backlog's order, painted where an
+  // open row paints its tab number, and the `M-<number>` that selects it as a
+  // click does. UNSET while another section is shown.
+  optional RosterBacklogRowKeyNumber key_number = 3;
   // Tag 2 (`children`) is RETIRED: a move into the backlog clears the
   // workspace's parent, so a backlogged row has no family to nest.
   reserved 2;
@@ -923,6 +998,11 @@ message RosterClosedRow {
 message RosterMergedRow {
   // The row as every list draws it.
   RosterRow row = 1;
+  // THE ROW'S NUMBER while Recently Merged is the section shown
+  // (RosterSectionMenu, B25): from 1 in the section's order, painted where an
+  // open row paints its tab number, and the `M-<number>` that selects it as a
+  // click does. UNSET while another section is shown.
+  optional RosterMergedRowKeyNumber key_number = 2;
 }
 
 
@@ -3541,3 +3621,15 @@ message RosterRowStatusMerged {}
 message RosterRowStatusNone {}
 
 message RosterRowStatusInactive {}
+
+// A backlogged row's number while the Backlog is shown.
+message RosterBacklogRowKeyNumber {
+  // The number, from 1.
+  uint32 number = 1;
+}
+
+// A merged row's number while Recently Merged is shown.
+message RosterMergedRowKeyNumber {
+  // The number, from 1.
+  uint32 number = 1;
+}
