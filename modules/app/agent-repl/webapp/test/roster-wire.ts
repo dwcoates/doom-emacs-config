@@ -13,7 +13,6 @@ import {
   RosterRowSchema,
   type RosterClosedRows,
   type RosterMergedSection,
-  type RosterMergeQueueSection,
   type RosterPush,
   type RosterRow,
   type WorkspaceRoster,
@@ -24,7 +23,6 @@ import { mapTreeRows } from "../src/sidebar/roster-streams.js";
 export interface JoinedPush {
   revision: bigint;
   workspaces?: WorkspaceRoster;
-  mergeQueue?: RosterMergeQueueSection;
   recentlyMerged?: RosterMergedSection;
   closed?: RosterClosedRows;
 }
@@ -47,7 +45,6 @@ export function wirePush(parts: JoinedPush, base?: bigint): RosterPush {
   return create(RosterPushSchema, {
     revision: parts.revision,
     ...(tree !== undefined ? { workspaces: tree, rows } : {}),
-    ...(parts.mergeQueue !== undefined ? { mergeQueue: parts.mergeQueue } : {}),
     ...(parts.recentlyMerged !== undefined ? { recentlyMerged: parts.recentlyMerged } : {}),
     ...(parts.closed !== undefined ? { closed: parts.closed } : {}),
     basis:
@@ -62,7 +59,6 @@ export function wholeWire(joined: RosterPush): RosterPush {
   return wirePush({
     revision: joined.revision,
     workspaces: joined.workspaces,
-    mergeQueue: joined.mergeQueue,
     recentlyMerged: joined.recentlyMerged,
     closed: joined.closed,
   });

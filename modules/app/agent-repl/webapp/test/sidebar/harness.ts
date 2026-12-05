@@ -28,26 +28,14 @@ import {
   RosterMergedRepoGroupSchema,
   RosterMergedRowSchema,
   RosterMergedSectionSchema,
-  RosterMergeQueueRepoGroupSchema,
-  RosterMergeQueueSectionSchema,
   RosterClosedRowsSchema,
-  RosterMergeQueueActiveClockSchema,
-  RosterMergeQueueHeadClockSchema,
-  RosterMergeQueueHeadSchema,
-  RosterMergeQueueSubjectSchema,
-  RosterRepoMergeQueueSchema,
   WorkspaceRosterSchema,
   type RosterBacklogSection,
-  type RosterMergeQueueHead,
-  type RosterMergeQueueHeadClock,
-  type RosterMergeQueueSubject,
   type RosterOpenSection,
   type RosterMergedRepoGroup,
   type RosterMergedRow,
   type RosterMergedSection,
   type RosterPush,
-  type RosterMergeQueueRepoGroup,
-  type RosterMergeQueueSection,
   type RosterOpenRow,
   RosterRepoDivergenceSchema,
   type RosterRow,
@@ -252,7 +240,6 @@ export function pushOf(streams: RosterStreams, only?: readonly RosterStreamName[
     {
       revision: streams.revision,
       ...(carries("workspaces") ? { workspaces: streams.workspaces } : {}),
-      ...(carries("merge_queue") ? { mergeQueue: streams.mergeQueue } : {}),
       ...(carries("recently_merged") ? { recentlyMerged: streams.recentlyMerged } : {}),
       ...(carries("closed") ? { closed: streams.closed } : {}),
     },
@@ -585,33 +572,6 @@ export function noMergesLoaded(): MergedPages {
 }
 
 /**
- * The Merge Queue section carrying GROUPS, none unless said, and its fold
- * stated: EXPANDED unless said, as the daemon draws a section nobody has
- * folded. Its header's count is the web app's, summed over GROUPS' queues.
- */
-export function mergeQueueBand(groups: RosterMergeQueueRepoGroup[] = [], collapsed: boolean = false, sized: number | null = null): RosterMergeQueueSection {
-  return create(RosterMergeQueueSectionSchema, {
-    header: { label: { text: "Merge Queue" } },
-    groups,
-    fold: collapsed ? { case: "collapsed", value: {} } : { case: "expanded", value: {} },
-    height: bandHeight(sized),
-  });
-}
-
-/** One repository's group inside the Merge Queue section: its QUEUE, an empty one unless said. */
-export function queueGroup(init: {
-  id: string;
-  label?: string;
-  queue?: MessageInitShape<typeof RosterRepoMergeQueueSchema>;
-}): RosterMergeQueueRepoGroup {
-  return create(RosterMergeQueueRepoGroupSchema, {
-    key: { repository: { id: init.id, dir: `/r/${init.id}` } },
-    header: { label: { text: init.label ?? init.id } },
-    queue: create(RosterRepoMergeQueueSchema, init.queue ?? {}),
-  });
-}
-
-/**
  * One repository's group inside the Recently Merged section, its summary
  * built from ROWS as the daemon builds it: their count (COUNT unless said),
  * the first's instant as the latest, and every one of them as a merge of the
@@ -689,7 +649,6 @@ export function roster(init: {
   revision?: bigint;
   repos?: RosterOpenRow[];
   merged?: RosterMergedSection;
-  mergeQueue?: RosterMergeQueueSection;
   backlog?: RosterBacklogSection;
   open?: RosterOpenSection;
   /** The daemon-resolved open count; unless said, every workspace row the spaces hold. */
@@ -731,7 +690,6 @@ export function roster(init: {
   return {
     revision: init.revision ?? 1n,
     workspaces,
-    mergeQueue: init.mergeQueue ?? mergeQueueBand(),
     recentlyMerged: init.merged ?? mergedSection(),
     closed: create(RosterClosedRowsSchema, {}),
   };
@@ -749,43 +707,3 @@ export function drawnEntries(list: Element): string[] {
       : (el.getAttribute("data-roster-row") ?? "?"),
   );
 }
-
-/**
- * A merge queue subject of workspace ID, named NAME (ID unless said),
- * revealing REVEAL when given.
- */
-export function queueSubject(id: string, init: { name?: string; reveal?: string } = {}): RosterMergeQueueSubject {
-  return create(RosterMergeQueueSubjectSchema, {
-    workspace: { id, dir: `/w/${id}` },
-    name: init.name ?? id,
-    reveal: init.reveal === undefined ? undefined : { value: init.reveal },
-  });
-}
-
-/** The clock of a merge active since SINCE_MS. */
-export function activeClock(sinceMs: number) {
-  return create(RosterMergeQueueActiveClockSchema, { activeSinceMs: BigInt(sinceMs) });
-}
-
-/** The head's clock, active since SINCE_MS. */
-export function activeHeadClock(sinceMs: number): RosterMergeQueueHeadClock {
-  return create(RosterMergeQueueHeadClockSchema, { stretch: { case: "active", value: activeClock(sinceMs) } });
-}
-
-/** A merge queue head being worked on, credited to ID, with STAGES, on CLOCK (active since NOW by default). */
-export function mergingHead(
-  id: string,
-  init: {
-    stages?: MessageInitShape<typeof RosterMergeQueueHeadSchema>["stages"];
-    subject?: RosterMergeQueueSubject;
-    clock?: RosterMergeQueueHeadClock;
-  } = {},
-): RosterMergeQueueHead {
-  return create(RosterMergeQueueHeadSchema, {
-    subject: init.subject ?? queueSubject(id),
-    stages: init.stages ?? [],
-    clock: init.clock ?? activeHeadClock(NOW),
-    standing: { case: "merging", value: {} },
-  });
-}
-

@@ -26,7 +26,7 @@ import {
   type RosterStreams,
 } from "../../src/sidebar/roster-streams.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
-import { mergeQueueBand, mergingHead, pushOf, queueGroup, repoSection, roster, row } from "./harness.js";
+import { pushOf, repoSection, roster, row } from "./harness.js";
 
 afterEach(() => {
   resetLoggingForTests();
@@ -61,18 +61,18 @@ describe("createRosterIntake", () => {
     const held = intake.apply(pushOf(streams));
     // Assert
     expect(equals(WorkspaceRosterSchema, held.workspaces, streams.workspaces)).toBe(true);
-    expect([held.mergeQueue === streams.mergeQueue, held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([true, true, true]);
+    expect([held.recentlyMerged === streams.recentlyMerged, held.closed === streams.closed]).toEqual([true, true]);
   });
 
   it("replaces a stream a change carries with that change's snapshot", () => {
     // Arrange
     const intake = createRosterIntake();
     intake.apply(pushOf(first()));
-    const next = roster({ revision: 2n, mergeQueue: mergeQueueBand([queueGroup({ id: "repo-1", queue: { head: mergingHead("w1") } })]) });
+    const next = roster({ revision: 2n });
     // Act
-    const held = intake.apply(pushOf(next, ["merge_queue"]));
+    const held = intake.apply(pushOf(next, ["recently_merged"]));
     // Assert
-    expect(held.mergeQueue).toBe(next.mergeQueue);
+    expect(held.recentlyMerged).toBe(next.recentlyMerged);
   });
 
   it("keeps the very snapshot of every stream and the very tree a change leaves out", () => {
@@ -80,7 +80,7 @@ describe("createRosterIntake", () => {
     const intake = createRosterIntake();
     const before = intake.apply(pushOf(first()));
     // Act
-    const held = intake.apply(pushOf(roster({ revision: 2n }), ["merge_queue"]));
+    const held = intake.apply(pushOf(roster({ revision: 2n }), []));
     // Assert
     expect([held.workspaces === before.workspaces, held.recentlyMerged === before.recentlyMerged, held.closed === before.closed]).toEqual([true, true, true]);
   });
@@ -101,7 +101,7 @@ describe("createRosterIntake", () => {
     expect(namesOf(held)).toEqual(["one", "two renamed"]);
     const entries = (s: RosterStreams) => s.workspaces.repository?.spaces[0]?.children ?? [];
     expect(entries(held)[0]).toBe(entries(before)[0]);
-    expect(held.mergeQueue).toBe(before.mergeQueue);
+    expect(held.recentlyMerged).toBe(before.recentlyMerged);
   });
 
   it("joins a change's new tree with the rows held and the rows it carries", () => {
@@ -123,7 +123,7 @@ describe("createRosterIntake", () => {
   it("refuses a whole push missing a stream as a malformed view naming what it lacks", () => {
     // Arrange
     const intake = createRosterIntake();
-    const whole = create(RosterPushSchema, { ...pushOf(first()), mergeQueue: undefined, recentlyMerged: undefined });
+    const whole = create(RosterPushSchema, { ...pushOf(first()), recentlyMerged: undefined });
     // Act
     const act = () => intake.apply(whole);
     // Assert
@@ -133,16 +133,6 @@ describe("createRosterIntake", () => {
         "a whole push carries every stream; revision 1 lacks recently_merged",
       ),
     );
-  });
-
-  it("applies a whole push that leaves the merge queue stream out, which the next build stops sending", () => {
-    // Arrange
-    const intake = createRosterIntake();
-    const whole = create(RosterPushSchema, { ...pushOf(first()), mergeQueue: undefined });
-    // Act
-    const held = intake.apply(whole);
-    // Assert
-    expect([held.mergeQueue, held.revision]).toEqual([undefined, 1n]);
   });
 
   it("refuses a push that states no basis as a malformed view", () => {
@@ -190,7 +180,7 @@ describe("createRosterIntake", () => {
     const intake = createRosterIntake();
     expect(() => intake.apply(create(RosterPushSchema, { ...pushOf(first()), closed: undefined }))).toThrow(MalformedView);
     expect(intake.latest()).toBeNull();
-    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["merge_queue"], 1n))).toThrow(RosterGap);
+    expect(() => intake.apply(pushOf(roster({ revision: 2n }), ["closed"], 1n))).toThrow(RosterGap);
   });
 
   it("takes a change whose base is not the revision held as a gap naming all three revisions", () => {
@@ -267,7 +257,7 @@ describe("applyOrReopen", () => {
 
 describe("carriedStreams", () => {
   it.each([
-    { name: "names every stream a whole push carries", only: undefined, want: ["workspaces", "merge_queue", "recently_merged", "closed"] },
+    { name: "names every stream a whole push carries", only: undefined, want: ["workspaces", "recently_merged", "closed"] },
     { name: "names only the streams a partial push carries", only: ["recently_merged"] as const, want: ["recently_merged"] },
     { name: "names nothing for a push carrying no stream", only: [] as const, want: [] },
   ])("$name", ({ only, want }) => {
@@ -277,7 +267,7 @@ describe("carriedStreams", () => {
 
 describe("changedStreams", () => {
   it("names every stream before anything was drawn", () => {
-    expect(changedStreams(null, first())).toEqual(["workspaces", "merge_queue", "recently_merged", "closed"]);
+    expect(changedStreams(null, first())).toEqual(["workspaces", "recently_merged", "closed"]);
   });
 
   it("names only the streams whose snapshot was replaced", () => {
