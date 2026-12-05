@@ -43,7 +43,7 @@ func legacySection(lead *frontendv1.RosterOpenRow, numbers *tabNumberer) *fronte
 	if repo == nil {
 		panic(fmt.Sprintf("sidebar: an Open tree root %s is no repository's header", lead.GetRow().GetWorkspace().GetWorkspace().GetId()))
 	}
-	name, members, fold, hides := lead.GetSpace().GetName().GetText(), lead.GetChildren(), lead.GetChildrenFold(), lead.GetFoldHides()
+	name, members, fold, hides := lead.GetSpace().GetName().GetText(), rosterwalk.Members(lead), lead.GetChildrenFold(), lead.GetFoldHides()
 	// THE LEAD IS AN ORDINARY ROW: its space's fold is the section's, so its
 	// children fold stands only over its own repository blocks.
 	lead.Space, lead.Children, lead.FoldHides = nil, nil, nil
@@ -103,7 +103,7 @@ func legacyRowEntry(row *frontendv1.RosterOpenRow) *frontendv1.RosterRepoEntry {
 // the lead's children are. The header's count is set when the section's
 // walk numbers the rows (legacySection).
 func legacySubsection(lead *frontendv1.RosterOpenRow, key *frontendv1.RosterSubsectionKey) *frontendv1.RosterRepoEntry {
-	rows := append([]*frontendv1.RosterOpenRow(nil), lead.GetChildren()...)
+	rows := append([]*frontendv1.RosterOpenRow(nil), rosterwalk.Members(lead)...)
 	for _, block := range lead.GetRepositoryBlocks() {
 		rows = append(rows, block.GetRows()...)
 	}

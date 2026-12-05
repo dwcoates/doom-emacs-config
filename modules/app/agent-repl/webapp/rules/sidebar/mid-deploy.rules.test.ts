@@ -5,19 +5,13 @@
  * filled for it through a handover (docs/protobuf-design/2026-12-05-space-on-the-wire.md,
  * entry 8). The sources are read for any other reader.
  */
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codeOf } from "../../test/source-text.js";
+import { codeUnder } from "../files-under.js";
 
-/** Every `.ts` source under DIR, with its path relative to SRC. */
-function sources(src: string, dir = src): Array<{ file: string; code: string }> {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const at = join(dir, entry.name);
-    if (entry.isDirectory()) return sources(src, at);
-    if (!entry.name.endsWith(".ts")) return [];
-    return [{ file: at.slice(src.length + 1), code: codeOf(readFileSync(at, "utf8")) }];
-  });
+/** Every `.ts` source under DIR as code, with its path relative to DIR. */
+function sources(dir: string): Array<{ file: string; code: string }> {
+  return [...codeUnder(dir)].map(([file, code]) => ({ file, code }));
 }
 
 describe("the repository view's sections", () => {
@@ -40,7 +34,7 @@ describe("the repository view's sections", () => {
   });
 
   it("are read in mid-deploy.ts for their count alone", () => {
-    const code = codeOf(readFileSync(join(src, "sidebar", "mid-deploy.ts"), "utf8"));
+    const code = sources(join(src, "sidebar")).find(({ file }) => file === "mid-deploy.ts")?.code ?? "";
     expect(code.match(/\.sections\b[^;]*/g)).toEqual([".sections.length"]);
   });
 });

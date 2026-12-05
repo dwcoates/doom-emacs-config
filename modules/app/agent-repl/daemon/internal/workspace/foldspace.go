@@ -95,7 +95,7 @@ func (v *verbs) FoldSubsectionSpace(ctx context.Context, sub ids.SubsectionID, f
 		return refuse(log, "UpdateSidebarView", ArmUnknownSubsection,
 			fmt.Sprintf("workspace %q leads no subsection (it leads %q)", sub, record.Leads), true)
 	}
-	return v.foldTabs(ctx, log, v.spaceFold(ctx, record, folded))
+	return v.FoldSpace(ctx, record.ID, folded, requester)
 }
 
 // spaceFold is the fold of the space LEAD leads as a foldTabsSpec, by the kind

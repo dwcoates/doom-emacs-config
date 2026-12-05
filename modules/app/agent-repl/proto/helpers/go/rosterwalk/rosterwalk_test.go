@@ -178,6 +178,16 @@ func header(id string, children ...*frontendv1.RosterOpenRow) *frontendv1.Roster
 	return row
 }
 
+func TestMembersListsEveryMemberRowAndHeaderInDrawnOrder(t *testing.T) {
+	// Arrange
+	space := open("repo", open("a", open("a1")), header("sub", open("b")), open("c"))
+
+	// Act / Assert
+	if got, want := openIDs(Members(space)), []string{"a", "sub", "c"}; !slices.Equal(got, want) {
+		t.Fatalf("Members = %v, want %v", got, want)
+	}
+}
+
 func TestMemberRowsListsTheMembersThatAreNoHeader(t *testing.T) {
 	// Arrange
 	space := open("repo", open("a", open("a1")), header("sub", open("b")), open("c"))

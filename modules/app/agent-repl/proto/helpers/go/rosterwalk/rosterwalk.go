@@ -42,12 +42,20 @@ func OpenRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
 	return FlattenOpen(roster.GetRepository().GetSpaces())
 }
 
+// Members lists SPACE's members, workspace rows and member spaces' headers
+// alike, in drawn order. It is the one read of a space's children list, so
+// MemberRows and MemberSpaces and every caller that needs both kinds in their
+// drawn order share it.
+func Members(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	return space.GetChildren()
+}
+
 // MemberRows lists SPACE's members that are workspace rows, not a space's
 // header, in drawn order: a repository's rows in no subsection, a
 // subsection's rows.
 func MemberRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
+	for _, child := range Members(space) {
 		if child.GetSpace() == nil {
 			out = append(out, child)
 		}
@@ -59,7 +67,7 @@ func MemberRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 // subsection, the one-shots, the merge queue), in drawn order.
 func MemberSpaces(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 	var out []*frontendv1.RosterOpenRow
-	for _, child := range space.GetChildren() {
+	for _, child := range Members(space) {
 		if child.GetSpace() != nil {
 			out = append(out, child)
 		}
