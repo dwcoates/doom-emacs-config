@@ -25,6 +25,8 @@
 package handovercheck
 
 import (
+	"agent-repld/internal/shorthash"
+
 	"archive/tar"
 	"bufio"
 	"bytes"
@@ -137,7 +139,7 @@ func (c *Checker) check(ctx context.Context, req Request) (Verdict, error) {
 	if _, err := c.output(ctx, req, req.Repo, "git", "cat-file", "-e", req.Tip+":"+probeMain); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
-			return Verdict{Skipped: fmt.Sprintf("the tip %s carries no state probe (%s)", short(req.Tip), probeMain)}, nil
+			return Verdict{Skipped: fmt.Sprintf("the tip %s carries no state probe (%s)", shorthash.Of(req.Tip, 10), probeMain)}, nil
 		}
 		return Verdict{}, fmt.Errorf("handovercheck: look for the tip's state probe: %w", err)
 	}
@@ -379,12 +381,4 @@ func exitCode(err error) int {
 		return exit.ExitCode()
 	}
 	return -1
-}
-
-// short is a commit's short form, for a line a person reads.
-func short(commit string) string {
-	if len(commit) > 10 {
-		return commit[:10]
-	}
-	return commit
 }

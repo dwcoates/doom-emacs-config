@@ -19,6 +19,7 @@ import (
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/scriptrunner"
+	"agent-repld/internal/shorthash"
 	"agent-repld/internal/wsm"
 )
 
@@ -317,12 +318,7 @@ func landedButFailed(out outcome, failure string) outcome {
 }
 
 // shortSHA is a commit's short hash as drawn.
-func shortSHA(sha string) string {
-	if len(sha) > 10 {
-		return sha[:10]
-	}
-	return sha
-}
+func shortSHA(sha string) string { return shorthash.Of(sha, 10) }
 
 // runHook runs hook i of a stage in its own tab round, and answers the
 // failure's one-line account, empty when it succeeded. LANDED is what the

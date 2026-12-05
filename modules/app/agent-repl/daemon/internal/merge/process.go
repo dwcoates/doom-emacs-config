@@ -19,6 +19,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/resolve/footer"
+	"agent-repld/internal/shorthash"
 	"agent-repld/internal/wsm"
 )
 
@@ -1857,12 +1858,7 @@ func firstLine(text string) string {
 }
 
 // short renders a sha the way the narration names commits.
-func short(sha string) string {
-	if len(sha) > 12 {
-		return sha[:12]
-	}
-	return sha
-}
+func short(sha string) string { return shorthash.Of(sha, 12) }
 
 // stopping reports whether a step's error is the daemon's exit taking the run
 // away, which is no fault of the step's and is recorded by the suspension

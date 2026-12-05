@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
+
+	"agent-repld/internal/shorthash"
 )
 
 // THE CARD IS RESOLVED HERE, AND ONLY HERE: every service's state, its
@@ -219,12 +221,7 @@ func wireService(svc *Service, state State) *frontendv1.FeedHotReloadService {
 }
 
 // short answers a content hash's first characters.
-func short(hash string) string {
-	if len(hash) > shortHash {
-		return hash[:shortHash]
-	}
-	return hash
-}
+func short(hash string) string { return shorthash.Of(hash, shortHash) }
 
 func wireStep(st Step) *frontendv1.FeedHotReloadStep {
 	return &frontendv1.FeedHotReloadStep{Name: &frontendv1.FeedHotReloadStepName{Text: st.Name}, State: wireState(st.State)}
