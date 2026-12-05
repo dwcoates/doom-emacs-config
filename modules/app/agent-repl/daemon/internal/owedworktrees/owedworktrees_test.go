@@ -73,15 +73,42 @@ func (d *fakeDB) ListRepositories(context.Context) ([]wsm.Repository, error) {
 	return d.repos, nil
 }
 
-// fakeGit answers each worktree add through answer, recording its call.
+// fakeGit answers each worktree add through answer, recording its call. Its
+// branch stands when standing is set (the leftover of an interrupted cut),
+// until a nuke removes it; existsErr and nukeErr fail the probe and the nuke.
 type fakeGit struct {
-	calls  chan string
-	answer func(ctx context.Context) error
+	mu        sync.Mutex
+	calls     chan string
+	nukes     chan string
+	answer    func(ctx context.Context) error
+	standing  bool
+	existsErr error
+	nukeErr   error
 }
 
 func (g *fakeGit) CreateWorktree(ctx context.Context, repoDir, branch, baseRef, worktreeDir string) error {
 	g.calls <- strings.Join([]string{repoDir, branch, baseRef, worktreeDir}, " ")
 	return g.answer(ctx)
+}
+
+func (g *fakeGit) BranchExists(_ context.Context, _, _ string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.existsErr != nil {
+		return false, g.existsErr
+	}
+	return g.standing, nil
+}
+
+func (g *fakeGit) Nuke(_ context.Context, repoDir, worktreeDir, branch string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.nukes <- strings.Join([]string{repoDir, worktreeDir, branch}, " ")
+	if g.nukeErr != nil {
+		return g.nukeErr
+	}
+	g.standing = false
+	return nil
 }
 
 const lead = ids.WorkspaceID("ws-lead")
@@ -105,7 +132,7 @@ func newHarness(t *testing.T, answer func(ctx context.Context) error) *harness {
 			repos:   []wsm.Repository{{ID: "repo-1", Dir: "/src/repo"}},
 			settled: map[ids.WorkspaceID]string{},
 		},
-		git:  &fakeGit{calls: make(chan string, 4), answer: answer},
+		git:  &fakeGit{calls: make(chan string, 4), nukes: make(chan string, 4), answer: answer},
 		logs: dlog.NewTestSurfaces(),
 	}
 	s, err := New(Deps{DB: h.db, Git: h.git, Begin: func() <-chan struct{} { return begun }, Bound: time.Second, Log: h.logs})
@@ -218,6 +245,85 @@ func TestMakeAllRecordsAWorktreeThatCouldNotBeMade(t *testing.T) {
 			case <-latch:
 			default:
 				t.Fatal("the failed lead's latch was not opened")
+			}
+		})
+	}
+}
+
+// AN INTERRUPTED CUT IS RESUMED: `git worktree add -b` makes the branch before
+// the tree, so a daemon cut short between the two leaves the branch standing.
+func TestMakeAllResumesAnInterruptedCutByRemovingItsLeftoversFirst(t *testing.T) {
+	// Arrange: the branch an earlier daemon's cut left stands.
+	h := newHarness(t, succeed)
+	h.git.standing = true
+
+	// Act
+	h.s.makeAll(context.Background())
+
+	// Assert: the leftovers went, then the worktree was made from its base and settled made.
+	if nuke := <-h.git.nukes; nuke != "/src/repo /src/repo-worktrees/space-sidebar-wslead space-sidebar-wslead" {
+		t.Fatalf("nuke = %q, want the lead's directory and branch removed in its repository", nuke)
+	}
+	if call := <-h.git.calls; call != "/src/repo space-sidebar-wslead master /src/repo-worktrees/space-sidebar-wslead" {
+		t.Fatalf("git call = %q, want the lead's branch cut again from its base", call)
+	}
+	if failure, ok := h.db.settled[lead]; !ok || failure != "" {
+		t.Fatalf("settled = %q (%v), want made", failure, ok)
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op,
+		Message: "a lead's branch stands while its worktree is still owed: an earlier daemon's cut was interrupted, so its leftovers go and the worktree is made again"}); !ok {
+		t.Fatalf("records = %+v, want the resumed cut recorded", h.logs.Records())
+	}
+}
+
+func TestMakeAllMakesACutWhoseBranchIsAbsentWithoutRemovingAnything(t *testing.T) {
+	// Arrange
+	h := newHarness(t, succeed)
+
+	// Act
+	h.s.makeAll(context.Background())
+
+	// Assert
+	<-h.git.calls
+	select {
+	case nuke := <-h.git.nukes:
+		t.Fatalf("nuke = %q, want none for a branch that never stood", nuke)
+	default:
+	}
+}
+
+func TestMakeAllRecordsAResumeThatFails(t *testing.T) {
+	tests := []struct {
+		name        string
+		arrange     func(g *fakeGit)
+		wantFailure string
+	}{
+		{name: "the branch probe fails", arrange: func(g *fakeGit) { g.existsErr = errors.New("git: show-ref exited 128") },
+			wantFailure: "tell whether the lead's branch stands: git: show-ref exited 128"},
+		{name: "the leftovers cannot be removed", arrange: func(g *fakeGit) { g.standing = true; g.nukeErr = errors.New("git: worktree remove exited 128") },
+			wantFailure: "remove the leftovers of the interrupted cut: git: worktree remove exited 128"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, succeed)
+			tt.arrange(h.git)
+
+			// Act
+			h.s.makeAll(context.Background())
+
+			// Assert: nothing was cut, and the lead is failed with the cause.
+			select {
+			case call := <-h.git.calls:
+				t.Fatalf("git call = %q, want no cut after a failed resume", call)
+			default:
+			}
+			if failure := h.db.settled[lead]; !strings.Contains(failure, tt.wantFailure) {
+				t.Fatalf("settled failure = %q, want it to say %q", failure, tt.wantFailure)
+			}
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op,
+				Message: "could not make the worktree a space's lead owes; the lead is failed and is not tried again unasked"}); !ok {
+				t.Fatalf("records = %+v, want the failure recorded", h.logs.Records())
 			}
 		})
 	}
