@@ -108,16 +108,19 @@ then the head's stages, then the old section's banner.
     `RosterMergeQueueSection`'s fold and size arms of
     `agentrepl.v1.UpdateSidebarView`, and every reader of them.
 
-### 5. Correction: a landed merge still deploying is no member
+### 5. A landed merge still deploying is the first member at work
 
-- RETRACTED: entry 2 said the head's word is drawn only while the space is
-  folded. A landed merge still deploying, which the mock draws as the
-  queue's head reading "deploying", has merged: its workspace is in the
-  Recently Merged list (wsm.Workspace.InMergedBand), and a workspace is in
-  exactly one list. So it is drawn in no row of the space, and the header's
-  `head_word` carries its word ("deploying" while it rolls out, "checking"
-  once the lead checks it) whether the space is folded or not. Root cause:
-  the mock was read for its rows without checking which list each row's
-  workspace is in.
-- Consequence: a deviation from the approved mock, surfaced to the
-  coordinator for stage 10's check.
+- WHAT: a landed merge whose deploy's check is still owed is drawn in the
+  merge queue's space as its first member at work, its word "deploying"
+  while its deploy rolls out and "checking" once the lead checks it, and
+  `head_word` is drawn only while the space is folded.
+- WHY: the mock (A15, furthest along first). The workspace is still open:
+  Recently Merged holds workspaces closed and merged
+  (wsm.WorkspaceHead.MergeSettled), and a finishing workspace closes only
+  once its deploy succeeds. The store keeps it a member through
+  deploying_merges, which the teardown writes before the landing's queue row
+  goes (merge.run.settleDeploying), until the check ends.
+- RETRACTED: an earlier draft of this entry held that such a merge is in
+  Recently Merged and gave the header its word instead. Root cause: the
+  merged list was read as holding every merged workspace, without reading
+  that it requires the workspace closed. The coordinator caught it.

@@ -3315,11 +3315,10 @@ type RosterOpenRowSpaceMergeQueue struct {
 	//	*RosterOpenRowSpaceMergeQueue_Running
 	//	*RosterOpenRowSpaceMergeQueue_Paused
 	Run isRosterOpenRowSpaceMergeQueue_Run `protobuf_oneof:"run"`
-	// THE HEAD'S WORD, drawn after the header's name whenever it is set. SET
-	// while a landed merge still deploys (its row is in Recently Merged, so the
-	// header alone says "deploying" or "checking"), and otherwise while the
-	// space is folded and a member is at work, its word the word of the member
-	// at work drawn first. UNSET otherwise.
+	// THE HEAD'S WORD, drawn after the header's name while the space is
+	// folded, so a folded queue still says what it is doing: the word of the
+	// member at work drawn first (a landed merge still deploying, while one
+	// stands). UNSET while the space is unfolded or no member is at work.
 	HeadWord      *RosterRowQueueWord `protobuf:"bytes,4,opt,name=head_word,json=headWord,proto3,oneof" json:"head_word,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

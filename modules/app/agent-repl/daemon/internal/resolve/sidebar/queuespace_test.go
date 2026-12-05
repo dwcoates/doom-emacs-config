@@ -165,6 +165,27 @@ func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
 	}
 }
 
+func TestALandedMergeStillDeployingIsTheFirstMemberAtWork(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(newQueueFixture().reg)
+	queueAll(r, nil)
+
+	// Act
+	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing", "w-wait-1"),
+		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true, Clock: activeClock(1)},
+		Mediation: &sidebar.QueueMediation{Repo: repo.ID, Stage: sidebar.MediationChecking}})
+
+	// Assert
+	space := latest(t, r).GetRepository().GetSpaces()[0]
+	if got := entryShape(space); !equal(got, []string{"parent", "[Merge queue: fix w-wait-2 w-testing w-wait-1 w-evicted]"}) {
+		t.Fatalf("the repository's members = %v, want the deploying merge first among the merges", got)
+	}
+	if got := standingName(openRowOf(t, latest(t, r), "w-wait-2").GetRow().GetQueue()); got != "active:checking" {
+		t.Fatalf("the deploying merge's standing = %s, want active:checking", got)
+	}
+}
+
 func TestTheHeadsStagesAreInItsDetailPanel(t *testing.T) {
 	// Arrange
 	r, _ := newResolver(t)
@@ -196,8 +217,8 @@ func TestTheMergeQueueHeader(t *testing.T) {
 		{name: "a running unfolded queue draws no word", wantRun: "running"},
 		{name: "a folded queue draws its first member at work's word", folded: true, wantRun: "running", wantWord: "testing"},
 		{name: "a paused queue says so", pause: &wsm.MergeQueuePause{Hard: true}, wantRun: "paused hard"},
-		{name: "a landed merge still deploying is drawn on the header unfolded", deploying: true, wantRun: "running", wantWord: "deploying"},
-		{name: "a landed merge whose deploy the lead checks draws checking", deploying: true, checked: true, wantRun: "running", wantWord: "checking"},
+		{name: "a folded queue with a landed merge still deploying draws deploying", folded: true, deploying: true, wantRun: "running", wantWord: "deploying"},
+		{name: "a folded queue whose landed merge the lead checks draws checking", folded: true, deploying: true, checked: true, wantRun: "running", wantWord: "checking"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -81,10 +81,6 @@ type queueStanding struct {
 // queueHeader is what a merge queue space's header carries of its queue.
 type queueHeader struct {
 	paused *frontendv1.RosterOpenRowSpaceMergeQueuePaused
-	// deployWord is the word of the landed merge still deploying, which is
-	// drawn in Recently Merged and in no row of the space, so the header
-	// carries it whether folded or not. Empty while none stands.
-	deployWord string
 }
 
 // queueSpace is every merge queue's space as one render draws it.
@@ -138,8 +134,7 @@ func (q queueSpace) stagesOf(ws wsm.Workspace) []*frontendv1.RosterRowDetailMerg
 
 // header states REPO's merge queue header (frontend.v1.RosterOpenRowSpaceMergeQueue),
 // its members MEMBERS in drawn order, FOLDED whether the space is folded:
-// the head's word is drawn while the space is folded, and the deploying
-// merge's always.
+// the head's word is drawn while the space is folded.
 func (q queueSpace) header(repo wsm.Repository, members []openNode, folded bool) *frontendv1.RosterOpenRowSpaceMergeQueue {
 	h := q.headers[repo.ID]
 	out := &frontendv1.RosterOpenRowSpaceMergeQueue{Key: repoKey(repo)}
@@ -148,10 +143,7 @@ func (q queueSpace) header(repo wsm.Repository, members []openNode, folded bool)
 	} else {
 		out.Run = &frontendv1.RosterOpenRowSpaceMergeQueue_Running{Running: &frontendv1.RosterOpenRowSpaceMergeQueueRunning{}}
 	}
-	switch {
-	case h.deployWord != "":
-		out.HeadWord = &frontendv1.RosterRowQueueWord{Text: h.deployWord}
-	case folded:
+	if folded {
 		for _, node := range members {
 			if s := q.standings[node.ws.ID]; q.member(node.ws) && s.tier == tierActive {
 				out.HeadWord = s.row.GetActive().GetWord()
@@ -173,7 +165,7 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
-		out.headers[repo] = queueHeader{paused: spacePaused(drawMergeQueuePause(q.pause, q.deployCheck)), deployWord: deployWord(q)}
+		out.headers[repo] = queueHeader{paused: spacePaused(drawMergeQueuePause(q.pause, q.deployCheck))}
 		// A HELD QUEUE'S ACTIVE MERGES STAND STILL AT THEIR STEP: a pause
 		// draws them "paused", a deploy check's hold "checking" (A9).
 		held := ""
@@ -182,6 +174,16 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 			held = "paused"
 		case q.deployCheck != nil:
 			held = "checking"
+		}
+		// A LANDED MERGE STILL DEPLOYING is its workspace's merge at active
+		// work, the one furthest along: still open, it is drawn in the
+		// queue's space until its deploy's check ends (MergeQueue.Deploying).
+		if d := q.deploying; d != nil {
+			word := deployingWord(q)
+			if q.pause != nil {
+				word.Text = held
+			}
+			out.standings[d.Workspace] = activeStanding(repo, -1, word, "", d.Stages)
 		}
 		place := 0
 		for i, entry := range q.line {
@@ -242,17 +244,15 @@ func activeStanding(repo ids.RepoID, seq int, word mergestepword.QueueWord, held
 		Standing: &frontendv1.RosterRowQueue_Active{Active: &frontendv1.RosterRowQueueActive{Word: &frontendv1.RosterRowQueueWord{Text: text}}}}}
 }
 
-// deployWord is Q's landed merge still deploying, as the header draws it:
-// "deploying" while its deploy rolls out, "checking" once the lead checks
-// it; empty while none stands.
-func deployWord(q repoQueue) string {
-	switch {
-	case q.deploying == nil:
-		return ""
-	case q.mediation != nil && q.mediation.Stage != MediationWaiting:
-		return "checking"
+// deployingWord is the word of Q's landed merge still deploying, the
+// furthest along of any member: "deploying" while its deploy rolls out,
+// "checking" once the lead checks it.
+func deployingWord(q repoQueue) mergestepword.QueueWord {
+	word := mergestepword.QueueWordOf(footer.StepDeploying)
+	if q.mediation != nil && q.mediation.Stage != MediationWaiting {
+		return mergestepword.QueueWord{Text: "checking", Progress: word.Progress + 1}
 	}
-	return "deploying"
+	return word
 }
 
 // wsRef is WS's ref as the registry holds it.

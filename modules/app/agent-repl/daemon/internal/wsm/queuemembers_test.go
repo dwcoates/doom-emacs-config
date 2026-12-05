@@ -2,8 +2,8 @@ package wsm
 
 import (
 	"context"
-	"reflect"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -181,6 +181,21 @@ func TestLeavingTheQueue(t *testing.T) {
 			if _, err := s.QueueMerge(context.Background(), f.repo, f.child.ID, NewLeaseID()); err != nil {
 				t.Fatalf("QueueMerge: %v", err)
 			}
+		}},
+		{name: "a landing still deploying keeps it in the queue's space", stays: true, leave: func(t *testing.T, s *store, f queueFamily) {
+			landDeploying(t, s, f, f.child.ID)
+		}},
+		{name: "the end of its deploy's check returns it to its parent", leave: func(t *testing.T, s *store, f queueFamily) {
+			landDeploying(t, s, f, f.child.ID)
+			if _, err := s.EndDeployingMerge(context.Background(), f.repo, DeployingLanded); err != nil {
+				t.Fatalf("EndDeployingMerge: %v", err)
+			}
+		}},
+		{name: "a later landing's record replacing its own returns it to its parent", leave: func(t *testing.T, s *store, f queueFamily) {
+			landDeploying(t, s, f, f.child.ID)
+			next := registerChild(t, s, f.repoDir, "next", f.parent.ID)
+			queuedWith(t, s, f.repo, next.ID, MergeSource{Kind: MergeSourceOwnBranch})
+			landDeploying(t, s, f, next.ID)
 		}},
 		{name: "a close's removal from the line returns it to its parent", leave: func(t *testing.T, s *store, f queueFamily) {
 			if err := s.RemoveMergeQueueEntry(context.Background(), f.repo, f.child.ID, MergeLeftWorkspaceClosed); err != nil {
@@ -385,5 +400,25 @@ func TestAQueuedWorkspaceIsFollowedByItsParentAndForItsEvictionByTheLead(t *test
 				t.Fatalf("subscribers = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+func TestStandsNowhereIsOneConditionOverEitherRow(t *testing.T) {
+	// Assert
+	if got := strings.ReplaceAll(standsNowhereEntry, "OLD.workspace_id", "OLD.workspace"); got != standsNowhereDeploying {
+		t.Fatalf("the two spellings differ:\n%s\n%s", got, standsNowhereDeploying)
+	}
+}
+
+// landDeploying lands WS's merge as the teardown does when its queue checks
+// its deploys: the deploying record first, then the queue row's removal.
+func landDeploying(t *testing.T, s *store, f queueFamily, ws WorkspaceID) {
+	t.Helper()
+	if _, err := s.RecordDeployingMerge(context.Background(), DeployingMerge{Repo: f.repo, Workspace: ws, Lease: NewLeaseID(),
+		Name: "child", Branch: "child", TargetDir: f.repoDir, ActiveSince: instant, DeployingSince: instant}); err != nil {
+		t.Fatalf("RecordDeployingMerge: %v", err)
+	}
+	if err := s.RemoveMergeQueueEntry(context.Background(), f.repo, ws, MergeLeftLanded); err != nil {
+		t.Fatalf("RemoveMergeQueueEntry: %v", err)
 	}
 }

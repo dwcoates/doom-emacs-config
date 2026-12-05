@@ -20,10 +20,12 @@ import (
 //   - A workspace JOINS when its merge is put in line: its merge_queue row
 //     leaves the REQUESTED state. A merge only requested, its asking turn
 //     still running, is in no line.
-//   - It STAYS a member while its merge stands on the queue, in line or off
-//     it (off_queue_merges): an evicted merge stays drawn in the queue (A16).
-//   - It LEAVES when its merge stands nowhere: it landed, was discarded, or
-//     its workspace closed.
+//   - It STAYS a member while its merge stands on the queue: in line, off it
+//     (off_queue_merges; an evicted merge stays drawn in the queue, A16), or
+//     landed and still deploying (deploying_merges, written before the
+//     landing's queue row goes, and kept until its deploy's check ends).
+//   - It LEAVES when its merge stands nowhere: its deploy's check ended, it
+//     was discarded, or its workspace closed.
 //
 // THE DATABASE HOLDS IT, in triggers on the two tables a merge stands in, so
 // every write that moves a merge moves its workspace with it in the same
@@ -86,6 +88,21 @@ func writeFamilyEdge(ctx context.Context, tx *sql.Tx, id WorkspaceID, parent sql
 	return requireOneRow(res, fmt.Sprintf("wsm: workspace %s", id))
 }
 
+// standsNowhereEntry and standsNowhereDeploying are whether the merge of
+// the workspace a deleted row named stands nowhere on its queue: in no line,
+// off it in no record, and deploying in no record. One is spelled over a
+// queue or off-queue row's OLD.workspace_id, the other over a deploying row's
+// OLD.workspace; TestStandsNowhereIsOneConditionOverEitherRow holds them to
+// one text.
+const (
+	standsNowhereEntry = `NOT EXISTS (SELECT 1 FROM merge_queue WHERE workspace_id = OLD.workspace_id)
+ AND NOT EXISTS (SELECT 1 FROM off_queue_merges WHERE workspace_id = OLD.workspace_id)
+ AND NOT EXISTS (SELECT 1 FROM deploying_merges WHERE workspace = OLD.workspace_id)`
+	standsNowhereDeploying = `NOT EXISTS (SELECT 1 FROM merge_queue WHERE workspace_id = OLD.workspace)
+ AND NOT EXISTS (SELECT 1 FROM off_queue_merges WHERE workspace_id = OLD.workspace)
+ AND NOT EXISTS (SELECT 1 FROM deploying_merges WHERE workspace = OLD.workspace)`
+)
+
 // mergeQueueRequestedState is MergeRequested as merge_queue.state stores it,
 // spelled out for the triggers' text (a constant expression cannot format
 // it); TestMergeQueueRequestedStateIsStored pins the two together.
@@ -111,15 +128,24 @@ BEGIN
   ` + joinMergeQueueSpaceSQL + ` AND id = NEW.workspace_id;
 END;
 CREATE TRIGGER merge_queue_member_leaves_the_line AFTER DELETE ON merge_queue
-WHEN NOT EXISTS (SELECT 1 FROM off_queue_merges WHERE workspace_id = OLD.workspace_id)
- AND NOT EXISTS (SELECT 1 FROM merge_queue WHERE workspace_id = OLD.workspace_id)
+WHEN ` + standsNowhereEntry + `
 BEGIN
   ` + leaveMergeQueueSpaceSQL + ` AND id = OLD.workspace_id;
 END;
 CREATE TRIGGER merge_queue_member_leaves_off_the_queue AFTER DELETE ON off_queue_merges
-WHEN NOT EXISTS (SELECT 1 FROM merge_queue WHERE workspace_id = OLD.workspace_id)
+WHEN ` + standsNowhereEntry + `
 BEGIN
   ` + leaveMergeQueueSpaceSQL + ` AND id = OLD.workspace_id;
+END;
+CREATE TRIGGER merge_queue_member_leaves_deploying AFTER DELETE ON deploying_merges
+WHEN ` + standsNowhereDeploying + `
+BEGIN
+  ` + leaveMergeQueueSpaceSQL + ` AND id = OLD.workspace;
+END;
+CREATE TRIGGER merge_queue_member_replaced_deploying AFTER UPDATE OF workspace ON deploying_merges
+WHEN OLD.workspace <> NEW.workspace AND ` + standsNowhereDeploying + `
+BEGIN
+  ` + leaveMergeQueueSpaceSQL + ` AND id = OLD.workspace;
 END;
 `
 
@@ -137,7 +163,8 @@ func fileMergeQueueMembers(ctx context.Context, tx *sql.Tx, log dlog.Logger) err
 	}
 	res, err := tx.ExecContext(ctx, joinMergeQueueSpaceSQL+`
     AND (EXISTS (SELECT 1 FROM merge_queue AS q WHERE q.workspace_id = workspaces.id AND q.state <> ?)
-      OR EXISTS (SELECT 1 FROM off_queue_merges AS o WHERE o.workspace_id = workspaces.id))`, int(MergeRequested))
+      OR EXISTS (SELECT 1 FROM off_queue_merges AS o WHERE o.workspace_id = workspaces.id)
+      OR EXISTS (SELECT 1 FROM deploying_merges AS d WHERE d.workspace = workspaces.id))`, int(MergeRequested))
 	if err != nil {
 		return fmt.Errorf("wsm: file the merges standing on a queue into its space: %w", err)
 	}
