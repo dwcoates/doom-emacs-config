@@ -329,7 +329,7 @@ export function freshSession(
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -348,7 +348,7 @@ export function resumeSession(
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "resume",
       value: create(shimv1.StartSessionResumeSchema, {
@@ -401,7 +401,7 @@ export function summarizeCompact(
   }
   return create(shimv1.SummarizeConversationRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     summarizer: remediation.remediation.value,
     use: { case: "compact", value: create(shimv1.SummarizeConversationCompactSchema, { vendorSessionId }) },
   });

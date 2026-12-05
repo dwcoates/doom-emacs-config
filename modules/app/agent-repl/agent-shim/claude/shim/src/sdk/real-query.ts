@@ -406,7 +406,8 @@ export async function createRealQuery(
     "constructing the real vendor query",
   );
   const sdk = await importRealSDK("createRealQuery");
-  return asQueryLike(sdk.query({ prompt, options: realQueryOptions(spec, agentReplMcpServers(sdk)) }));
+  const tools = spec.profile.kind === "agent" ? spec.profile.tools : { chessBoard: false };
+  return asQueryLike(sdk.query({ prompt, options: realQueryOptions(spec, agentReplMcpServers(sdk, tools)) }));
 }
 
 /**

@@ -7,25 +7,30 @@ describe("profileFromProto", () => {
   it.each([
     {
       name: "an agent profile",
-      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } }),
-      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue" },
+      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } }),
+      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
     },
     {
       name: "an agent profile in its repository's main workspace",
       wire: create(shimv1.SessionProfileSchema, {
-        kind: { case: "agent", value: { standing: { kind: { case: "mainWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } },
+        kind: { case: "agent", value: { standing: { kind: { case: "mainWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } },
       }),
-      want: { kind: "agent", standing: "main_workspace", landing: "through_queue" },
+      want: { kind: "agent", standing: "main_workspace", landing: "through_queue", tools: { chessBoard: false } },
     },
     {
       name: "the deploy mediator's profile",
-      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "deployMediator", value: {} } } } } }),
-      want: { kind: "agent", standing: "linked_workspace", landing: "deploy_mediator" },
+      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "deployMediator", value: {} } }, tools: {} } } }),
+      want: { kind: "agent", standing: "linked_workspace", landing: "deploy_mediator", tools: { chessBoard: false } },
     },
     {
       name: "the production mediator's profile",
-      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "productionMediator", value: {} } } } } }),
-      want: { kind: "agent", standing: "linked_workspace", landing: "production_mediator" },
+      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "productionMediator", value: {} } }, tools: {} } } }),
+      want: { kind: "agent", standing: "linked_workspace", landing: "production_mediator", tools: { chessBoard: false } },
+    },
+    {
+      name: "an agent profile offering the chess board tool",
+      wire: create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: { chessBoard: {} } } } }),
+      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: true } },
     },
     {
       name: "a chat profile with its prompt",
@@ -54,5 +59,15 @@ describe("profileFromProto", () => {
 
     // Act, Assert
     expect(() => profileFromProto(wire)).toThrow(/names no workspace standing/);
+  });
+
+  it("throws on an agent profile with no tools, which validation refuses first", () => {
+    // Arrange
+    const wire = create(shimv1.SessionProfileSchema, {
+      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } },
+    });
+
+    // Act, Assert
+    expect(() => profileFromProto(wire)).toThrow(/names no tools/);
   });
 });

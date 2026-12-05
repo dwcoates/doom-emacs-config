@@ -39,7 +39,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "resume",
         value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "v-1" }),
@@ -76,7 +76,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "main (doom)",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "mainWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "mainWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: { case: "resume", value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "v-1" }) },
     });
 
@@ -119,7 +119,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "resume",
         value: create(shimv1.StartSessionResumeSchema, {
@@ -137,7 +137,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "resume",
         value: create(shimv1.StartSessionResumeSchema, {
@@ -151,11 +151,35 @@ describe("validateStartSessionRequest", () => {
     expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
   });
 
-  it("refuses a resume naming no vendor session", () => {
+  it("refuses an agent profile that states no tools, naming the field", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
       profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      source: {
+        case: "resume",
+        value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "v-1" }),
+      },
+    });
+
+    // Act.
+    let refusal: unknown;
+    try {
+      validate.validateStartSessionRequest(request);
+    } catch (err) {
+      refusal = err;
+    }
+
+    // Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
+    expect(String(refusal)).toContain("profile.agent.tools is unset");
+  });
+
+  it("refuses a resume naming no vendor session", () => {
+    // Arrange.
+    const request = create(shimv1.StartSessionRequestSchema, {
+      workspaceName: "parser-fix",
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "resume",
         value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "" }),
@@ -172,7 +196,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "fresh",
         value: create(shimv1.StartSessionFreshSchema, {
@@ -190,7 +214,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "fresh",
         value: create(shimv1.StartSessionFreshSchema, {
@@ -208,7 +232,7 @@ describe("validateStartSessionRequest", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "fresh",
         value: create(shimv1.StartSessionFreshSchema, {
@@ -368,7 +392,7 @@ describe("validateSendKeepaliveRequest", () => {
 
   const agentProfile = () =>
     create(shimv1.SessionProfileSchema, {
-      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } },
+      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } },
     });
 
   it("accepts a parked conversation with its profile", () => {
@@ -674,7 +698,7 @@ describe("validateStartSessionRequest cold remediation", () => {
   ): shimv1.StartSessionRequest {
     return create(shimv1.StartSessionRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       source: {
         case: "resume",
         value: create(shimv1.StartSessionResumeSchema, {
@@ -721,7 +745,7 @@ describe("validateSummarizeConversationRequest", () => {
   function summarizing(edit: (request: shimv1.SummarizeConversationRequest) => void = () => {}): shimv1.SummarizeConversationRequest {
     const request = create(shimv1.SummarizeConversationRequestSchema, {
       workspaceName: "parser-fix",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
       summarizer: create(conversationv1.SessionColdCompactSchema, {
         model: create(conversationv1.AgentModelSchema, { name: "claude-haiku-4-5" }),
         scope: conversationv1.SessionCompactScope.ALL,

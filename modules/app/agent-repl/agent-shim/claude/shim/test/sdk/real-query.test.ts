@@ -42,7 +42,7 @@ function homeWithMetaprompt(text: string): string {
 
 function spec(overrides: Partial<RealQuerySpec> = {}): RealQuerySpec {
   return {
-    profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue" },
+    profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
     cwd: "/ws",
     workspaceName: "parser-fix",
     claudeConfigDir: "/accounts/primary",
@@ -89,7 +89,7 @@ describe("realQueryOptions", () => {
 
   it("ends a main workspace's system prompt with the main-workspace notice", () => {
     // Arrange, Act.
-    const options = realQueryOptions(spec({ profile: { kind: "agent", standing: "main_workspace", landing: "through_queue" } }), NO_SERVERS);
+    const options = realQueryOptions(spec({ profile: { kind: "agent", standing: "main_workspace", landing: "through_queue", tools: { chessBoard: false } } }), NO_SERVERS);
 
     // Assert.
     const append = (options.systemPrompt as { append?: string }).append ?? "";
@@ -536,7 +536,19 @@ describe("createRealQuery", () => {
     expect(records.map((record) => record.context.vendor_session_id)).toEqual(["vendor-resumed-7"]);
   });
 
-  it("hands the live query agent-repl's own MCP server, built from the live SDK", async () => {
+  it("hands the live query agent-repl's own MCP server, built from the live SDK, when the profile offers its tool", async () => {
+    // Arrange.
+    const { createRealQuery, calls } = await withMockedSdk();
+    const offering = spec({ profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: true } } });
+
+    // Act.
+    await createRealQuery(offering, (async function* () {})());
+
+    // Assert.
+    expect(calls[0]?.options.mcpServers).toEqual({ "agent-repl": { type: "sdk", name: "agent-repl" } });
+  });
+
+  it("hands the live query no agent-repl MCP server when the profile offers no tool", async () => {
     // Arrange.
     const { createRealQuery, calls } = await withMockedSdk();
 
@@ -544,7 +556,7 @@ describe("createRealQuery", () => {
     await createRealQuery(spec(), (async function* () {})());
 
     // Assert.
-    expect(calls[0]?.options.mcpServers).toEqual({ "agent-repl": { type: "sdk", name: "agent-repl" } });
+    expect(calls[0]?.options.mcpServers).toEqual({});
   });
 
   it("returns the SDK's own query object rather than a wrapper", async () => {

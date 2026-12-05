@@ -483,7 +483,7 @@ function readingSummarizer(
 function freshRequest(): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -500,7 +500,7 @@ function freshRequest(): shimv1.StartSessionRequest {
 function freshRequestNoFacts(): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: { case: "fresh", value: create(shimv1.StartSessionFreshSchema, {}) },
   });
 }
@@ -509,7 +509,7 @@ function freshRequestNoFacts(): shimv1.StartSessionRequest {
 function freshRequestNoModel(): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -528,7 +528,7 @@ function resumeRequest(
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "resume",
       value: create(shimv1.StartSessionResumeSchema, {
@@ -556,7 +556,7 @@ function compactRequest(
 ): shimv1.SummarizeConversationRequest {
   return create(shimv1.SummarizeConversationRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     summarizer: create(conversationv1.SessionColdCompactSchema, {
       scope: options.scope ?? conversationv1.SessionCompactScope.ALL,
       ...(options.model === undefined ? {} : { model: create(conversationv1.AgentModelSchema, { name: options.model }) }),
@@ -760,8 +760,8 @@ describe("StartSession's session profile", () => {
   it.each([
     {
       name: "an agent profile",
-      wire: (): shimv1.SessionProfile => create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } }),
-      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue" },
+      wire: (): shimv1.SessionProfile => create(shimv1.SessionProfileSchema, { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } }),
+      want: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
     },
     {
       name: "a chat profile",

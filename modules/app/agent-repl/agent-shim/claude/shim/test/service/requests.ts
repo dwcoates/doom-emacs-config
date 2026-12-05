@@ -33,7 +33,7 @@ export function said(text = "hello"): conversationv1.UserSaid {
 export function startSessionRequest(): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -47,7 +47,7 @@ export function startSessionRequest(): shimv1.StartSessionRequest {
 export function summarizeConversationRequest(): shimv1.SummarizeConversationRequest {
   return create(shimv1.SummarizeConversationRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
     summarizer: create(conversationv1.SessionColdCompactSchema, {
       model: create(conversationv1.AgentModelSchema, { name: "claude-haiku-4-5" }),
       scope: conversationv1.SessionCompactScope.ALL,

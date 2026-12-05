@@ -74,7 +74,7 @@ const parkedRequest = (): shimv1.SendKeepaliveParked =>
   create(shimv1.SendKeepaliveParkedSchema, {
     vendorSessionId: PARKED_ID,
     profile: create(shimv1.SessionProfileSchema, {
-      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } },
+      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } },
     }),
   });
 

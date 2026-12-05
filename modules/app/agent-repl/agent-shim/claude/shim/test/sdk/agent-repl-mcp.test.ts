@@ -71,13 +71,29 @@ describe("AGENT_REPL_AUTO_ALLOWED_TOOLS", () => {
   });
 });
 
+/** A session whose Chess.com features are on, so the board tool is offered. */
+const BOARD_OFFERED = { chessBoard: true };
+
 describe("agentReplMcpServers", () => {
+  it("registers no server and builds no tool when the session offers no tool", () => {
+    // Arrange.
+    const { factory, servers, tools } = recordingFactory();
+
+    // Act.
+    const registered = agentReplMcpServers(factory, { chessBoard: false });
+
+    // Assert.
+    expect(registered).toEqual({});
+    expect(servers).toEqual([]);
+    expect(tools).toEqual([]);
+  });
+
   it("registers one server under the agent-repl name", () => {
     // Arrange.
     const { factory } = recordingFactory();
 
     // Act.
-    const servers = agentReplMcpServers(factory);
+    const servers = agentReplMcpServers(factory, BOARD_OFFERED);
 
     // Assert.
     expect(Object.keys(servers)).toEqual([AGENT_REPL_MCP_SERVER]);
@@ -88,7 +104,7 @@ describe("agentReplMcpServers", () => {
     const { factory, servers } = recordingFactory();
 
     // Act.
-    agentReplMcpServers(factory);
+    agentReplMcpServers(factory, BOARD_OFFERED);
 
     // Assert.
     expect(servers.map((server) => server.name)).toEqual([AGENT_REPL_MCP_SERVER]);
@@ -99,7 +115,7 @@ describe("agentReplMcpServers", () => {
     const { factory, tools } = recordingFactory();
 
     // Act.
-    agentReplMcpServers(factory);
+    agentReplMcpServers(factory, BOARD_OFFERED);
 
     // Assert.
     expect(tools).toEqual([
@@ -117,7 +133,7 @@ describe("agentReplMcpServers", () => {
     const { factory, servers, tools } = recordingFactory();
 
     // Act.
-    agentReplMcpServers(factory);
+    agentReplMcpServers(factory, BOARD_OFFERED);
 
     // Assert.
     expect(servers[0]?.tools).toEqual(tools);
