@@ -100,6 +100,12 @@ type ProductionCheck struct {
 	// nil and empty while it has not been.
 	PromptedAt *time.Time
 	Turn       TurnID
+	// TurnWorkspace is the workspace Turn belongs to, read off the turns
+	// table: empty while Turn is unset or was never submitted. A span told
+	// to a workspace that no longer leads its repository (a production
+	// mediator a lead replaced) names it here, and is told afresh rather than
+	// reattached (merge.productionRound).
+	TurnWorkspace WorkspaceID
 	// Resumed reports the mediator's turn on it ended once deciding nothing
 	// and it was resumed in Turn to decide it.
 	Resumed bool
@@ -326,13 +332,14 @@ func (s *store) MarkProductionChecksDue(ctx context.Context, repo RepoKey, at ti
 }
 
 // productionCheckColumns are the columns scanProductionCheck decodes.
-const productionCheckColumns = `span_since, span_until, version, due_at, prompted_at, turn, resumed`
+const productionCheckColumns = `span_since, span_until, version, due_at, prompted_at, turn, resumed,
+  COALESCE((SELECT t.workspace_id FROM turns AS t WHERE t.id = production_checks.turn), '')`
 
 func scanProductionCheck(row interface{ Scan(...any) error }) (ProductionCheck, error) {
 	var since, until int64
 	var due, prompted sql.NullInt64
 	var c ProductionCheck
-	if err := row.Scan(&since, &until, &c.Version, &due, &prompted, &c.Turn, &c.Resumed); err != nil {
+	if err := row.Scan(&since, &until, &c.Version, &due, &prompted, &c.Turn, &c.Resumed, &c.TurnWorkspace); err != nil {
 		return ProductionCheck{}, err
 	}
 	c.Since, c.Until = sqlrows.FromNanos(since), sqlrows.FromNanos(until)
@@ -407,6 +414,14 @@ func (s *store) PreviousProductionSpan(ctx context.Context, repo RepoKey, until 
 func (s *store) MarkProductionCheckPrompted(ctx context.Context, repo RepoKey, until, at time.Time, turn TurnID) (bool, error) {
 	return s.productionCheckWrite(ctx, "daemon.wsm.mark_production_check_prompted", repo, until,
 		`UPDATE production_checks SET prompted_at = ?, turn = ? WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL`, sqlrows.Nanos(at), string(turn))
+}
+
+// RetellProductionCheck forgets that the check ending UNTIL was told, so the
+// next round tells it afresh: its turn belongs to a workspace that no longer
+// leads REPO's repository. It answers whether it touched an undecided check.
+func (s *store) RetellProductionCheck(ctx context.Context, repo RepoKey, until time.Time) (bool, error) {
+	return s.productionCheckWrite(ctx, "daemon.wsm.retell_production_check", repo, until,
+		`UPDATE production_checks SET prompted_at = NULL, turn = '', resumed = 0 WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL`)
 }
 
 // MarkProductionCheckResumed records that the mediator's turn on the check

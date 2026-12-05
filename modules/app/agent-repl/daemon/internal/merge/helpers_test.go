@@ -56,6 +56,11 @@ import (
 type fakeDB struct {
 	// resumeMarkErr fails recording that an undecided intake is resumed.
 	resumeMarkErr error
+	// turnWorkspaces names the workspace each listed turn belongs to, as the
+	// store reads it off its turns table, which the checks store never holds.
+	turnWorkspaces map[wsm.TurnID]ids.WorkspaceID
+	// retellErr fails forgetting that a production check was told.
+	retellErr error
 	// productionPauseErr fails every read and write of the production pause.
 	productionPauseErr error
 
@@ -739,7 +744,23 @@ func (f *fakeDB) MarkProductionChecksDue(ctx context.Context, repo wsm.RepoKey, 
 }
 
 func (f *fakeDB) ProductionCheckOf(ctx context.Context, repo wsm.RepoKey) (*wsm.ProductionCheck, error) {
-	return f.checks.ProductionCheckOf(ctx, repo)
+	c, err := f.checks.ProductionCheckOf(ctx, repo)
+	if c != nil {
+		f.mu.Lock()
+		c.TurnWorkspace = f.turnWorkspaces[c.Turn]
+		f.mu.Unlock()
+	}
+	return c, err
+}
+
+func (f *fakeDB) RetellProductionCheck(ctx context.Context, repo wsm.RepoKey, until time.Time) (bool, error) {
+	f.mu.Lock()
+	err := f.retellErr
+	f.mu.Unlock()
+	if err != nil {
+		return false, err
+	}
+	return f.checks.RetellProductionCheck(ctx, repo, until)
 }
 
 func (f *fakeDB) PreviousProductionSpan(ctx context.Context, repo wsm.RepoKey, until time.Time) (wsm.ProductionCheck, bool, error) {
