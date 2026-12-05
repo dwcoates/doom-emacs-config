@@ -1202,22 +1202,28 @@ N counts from 1 in the Open section's walk, with no gap."
   "Decode VALUE as the empty message `RosterOpenRowTabUntabbed'."
   (agent-repl-wire--decode-empty "RosterOpenRowTabUntabbed" value))
 
+(defun agent-repl-wire-decode-roster-open-row-tab-unnumbered (value)
+  "Decode VALUE as the empty message `RosterOpenRowTabUnnumbered'."
+  (agent-repl-wire--decode-empty "RosterOpenRowTabUnnumbered" value))
+
 (defun agent-repl-wire-decode-roster-open-row-tab (value)
   "Decode VALUE as `RosterOpenRowTab', a plist `(:tab ARM)'.
 THE ARM IS THE TAB: `:numbered' is drawn on the bar at its number,
-`:folded' (a space's fold covers it) is open but undrawn, and `:untabbed'
-\(a space's header whose lead takes no tab) is open and never a tab at
-all: it is never drawn and takes no number.  It is never unset: every
-open row states its tab."
+`:unnumbered' (a drawn row outside the space the number keys are narrowed
+to) is drawn on the bar with no number, `:folded' (a space's fold covers
+it) is open but undrawn, and `:untabbed' \(a space's header whose lead
+takes no tab) is open and never a tab at all: it is never drawn and takes
+no number.  It is never unset: every open row states its tab."
   (let ((object (agent-repl-wire--object "RosterOpenRowTab" value)))
-    (agent-repl-wire--check-keys "RosterOpenRowTab" object '(numbered folded untabbed))
+    (agent-repl-wire--check-keys "RosterOpenRowTab" object '(numbered folded untabbed unnumbered))
     (agent-repl-wire--decoded
      "RosterOpenRowTab"
      (list :tab (agent-repl-wire--decode-oneof
                  "RosterOpenRowTab" 'tab object
                  '((numbered :numbered agent-repl-wire-decode-roster-open-row-tab-numbered)
                    (folded :folded agent-repl-wire-decode-roster-open-row-tab-folded)
-                   (untabbed :untabbed agent-repl-wire-decode-roster-open-row-tab-untabbed)))))))
+                   (untabbed :untabbed agent-repl-wire-decode-roster-open-row-tab-untabbed)
+                   (unnumbered :unnumbered agent-repl-wire-decode-roster-open-row-tab-unnumbered)))))))
 
 (defun agent-repl-wire-decode-roster-open-row-repository-divider (value)
   "Decode VALUE as `RosterOpenRowRepositoryDivider'.

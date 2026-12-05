@@ -1595,6 +1595,27 @@ TAB is the tab's JSON member, untabbed by default."
                   #'agent-repl-wire-decode-roster-open-row-tab "{\"untabbed\":{\"number\":1}}")
                  '("RosterOpenRowTabUntabbed" number "unknown field"))))
 
+(ert-deftest agent-repl-test-wire-roster-open-row-decodes-an-unnumbered-tab ()
+  "A drawn row outside the space the keys are narrowed to decodes onto the unnumbered arm."
+  (should (equal (plist-get (agent-repl-test-wire-roster--decode
+                             #'agent-repl-wire-decode-roster-open-row
+                             (agent-repl-test-wire-roster--open-row "\"unnumbered\":{}"))
+                            :tab)
+                 '(:tab (:arm :unnumbered :value nil)))))
+
+(ert-deftest agent-repl-test-wire-roster-an-unnumbered-tab-refuses-a-field ()
+  "The unnumbered arm is empty: any field on it is refused."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row-tab "{\"unnumbered\":{\"number\":1}}")
+                 '("RosterOpenRowTabUnnumbered" number "unknown field"))))
+
+(ert-deftest agent-repl-test-wire-roster-a-tab-both-numbered-and-unnumbered-is-refused ()
+  "A tab is one arm: numbered and unnumbered at once is a breach."
+  (should (equal (agent-repl-test-wire-roster--breach
+                  #'agent-repl-wire-decode-roster-open-row-tab
+                  "{\"numbered\":{\"number\":1},\"unnumbered\":{}}")
+                 '("RosterOpenRowTab" tab "oneof has more than one arm set"))))
+
 (ert-deftest agent-repl-test-wire-roster-a-tab-on-an-unknown-arm-is-refused ()
   "A tab arm this editor does not hold is refused as an unknown field."
   (should (equal (agent-repl-test-wire-roster--breach

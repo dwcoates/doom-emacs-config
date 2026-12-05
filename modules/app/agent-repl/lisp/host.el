@@ -754,7 +754,7 @@ in the order the user made them, and the last press is the last stamp.")
 
 (defvar agent-repl-host--select-queued nil
   "The newest selection waiting behind the one in flight, or nil.
-A list (REF ON-SETTLED KEEP-HISTORY SWITCH-STARTED-MS), the arguments of the
+A list (REF ON-SETTLED KEEP-HISTORY SWITCH-STARTED-MS NARROW-KEYS), the arguments of the
 `agent-repl-host-select-ref' it will be sent as.  Only the newest is kept: a
 selection the user has already moved past is never sent, because the daemon
 would stamp it `current' only for the next one to overwrite it.  The one it
@@ -856,7 +856,7 @@ the selection pending forever."
                         :id (plist-get ref :id) :awaited (cdr agent-repl-host--confirming) :reason reason))
     (setq agent-repl-host--confirming nil)))
 
-(defun agent-repl-host-select (ws &optional on-settled keep-history switch-started-ms)
+(defun agent-repl-host-select (ws &optional on-settled keep-history switch-started-ms narrow-keys)
   "Tell the daemon the user switched to workspace WS.
 KEEP-HISTORY non-nil marks the switch as a step of the recency walk
 \(`agent-repl-switch-older'): the daemon stamps `current' and leaves the
@@ -866,6 +866,10 @@ SWITCH-STARTED-MS, when given, is the Unix-millisecond instant the user's
 switch began (`agent-repl-host--count-editor-switch'); the daemon hands it
 to the sidebar with the selection, which measures its paint from it
 \(agentrepl.v1 SelectWorkspaceRequest.switch_started_at_ms).
+NARROW-KEYS non-nil is a shift-click's ask: the daemon narrows the number
+keys to WS's space whatever they are narrowed to now (agentrepl.v1
+SelectWorkspaceRequest.narrow_keys); nil leaves the narrowing to the
+selection's own rule.
 ON-SETTLED, when given, is called with `:success', `:error',
 `:standing-down' (the daemon is leaving or already gone: the next daemon
 is asked again) or `:failure' once the call has an outcome
@@ -896,28 +900,28 @@ walk is armed on (`agent-repl-host--register-settled')."
         (progn
           (agent-repl--log ws "elisp.host.select-skipped ws={ws} reason=no-ref" :ws ws)
           nil)
-      (agent-repl-host-select-ref ref on-settled keep-history switch-started-ms))))
+      (agent-repl-host-select-ref ref on-settled keep-history switch-started-ms narrow-keys))))
 
-(defun agent-repl-host-select-ref (ref &optional on-settled keep-history switch-started-ms)
+(defun agent-repl-host-select-ref (ref &optional on-settled keep-history switch-started-ms narrow-keys)
   "Tell the daemon the user switched to the workspace REF names.
 `agent-repl-host-select', by the workspace\='s identity: the one way to
 select a workspace this editor does not hold (frontend.v1.RosterRowVisibility),
 whose roster push then opens it and lands the frame on it
-\(`agent-repl-roster-apply-current').  ON-SETTLED, KEEP-HISTORY and
-SWITCH-STARTED-MS are as `agent-repl-host-select' documents; so is the one
+\(`agent-repl-roster-apply-current').  ON-SETTLED, KEEP-HISTORY,
+SWITCH-STARTED-MS and NARROW-KEYS are as `agent-repl-host-select' documents; so is the one
 selection in flight, behind which this one waits.  The request is tagged
 with the roster stream standing now (`agent-repl-host--pending-stream')."
   (setq agent-repl-host--pending-stream (bound-and-true-p agent-repl-roster--stream))
   (if agent-repl-host--select-in-flight
       (let ((older agent-repl-host--select-queued))
-        (setq agent-repl-host--select-queued (list ref on-settled keep-history switch-started-ms))
+        (setq agent-repl-host--select-queued (list ref on-settled keep-history switch-started-ms narrow-keys))
         (agent-repl--info (agent-repl-host--target-scope ref)
                           "elisp.host.select-queued id={id} behind={behind} superseded={superseded}"
                           :id (plist-get ref :id) :behind (plist-get agent-repl-host--select-in-flight :id) :superseded (or (plist-get (car older) :id) "none"))
         (when (and older (cadr older))
           (funcall (cadr older) :superseded))
         t)
-    (agent-repl-host--send-select ref on-settled keep-history switch-started-ms)))
+    (agent-repl-host--send-select ref on-settled keep-history switch-started-ms narrow-keys)))
 
 (defun agent-repl-host--select-conn (ref)
   "Return the connection REF\='s selection is sent on, or nil.
@@ -929,9 +933,9 @@ roster will open it."
         (agent-repl-host-conn-or-primary ws)
       (and (fboundp 'agent-repl-link-primary) (agent-repl-link-primary)))))
 
-(defun agent-repl-host--send-select (ref on-settled keep-history switch-started-ms)
+(defun agent-repl-host--send-select (ref on-settled keep-history switch-started-ms narrow-keys)
   "Send REF\='s SelectWorkspace now, holding the in-flight slot until it answers.
-ON-SETTLED, KEEP-HISTORY and SWITCH-STARTED-MS are as
+ON-SETTLED, KEEP-HISTORY, SWITCH-STARTED-MS and NARROW-KEYS are as
 `agent-repl-host-select' documents."
   (let ((conn (agent-repl-host--select-conn ref))
         (scope (agent-repl-host--target-scope ref)))
@@ -952,14 +956,16 @@ ON-SETTLED, KEEP-HISTORY and SWITCH-STARTED-MS are as
       (when on-settled (funcall on-settled :standing-down))
       nil)
      (t
-      (agent-repl--info scope "elisp.host.select id={id} keep-history={keep_history} started-ms={started_ms}"
-                        :id (prin1-to-string (plist-get ref :id)) :keep_history (and keep-history t) :started_ms switch-started-ms)
+      (agent-repl--info scope "elisp.host.select id={id} keep-history={keep_history} started-ms={started_ms} narrow-keys={narrow_keys}"
+                        :id (prin1-to-string (plist-get ref :id)) :keep_history (and keep-history t) :started_ms switch-started-ms
+                        :narrow_keys (and narrow-keys t))
       (setq agent-repl-host--select-in-flight ref)
       (condition-case err
           (agent-repl-rpc-select-workspace
            conn (append (list :workspace ref)
                         (and keep-history (list :keep-selection-history t))
-                        (and switch-started-ms (list :switch-started-at-ms switch-started-ms)))
+                        (and switch-started-ms (list :switch-started-at-ms switch-started-ms))
+                        (and narrow-keys (list :narrow-keys t)))
            :on-response
            (lambda (response)
              (agent-repl-host--select-settled
@@ -1193,8 +1199,10 @@ other trigger is a choice and ends the walk (`agent-repl--end-recency-walk')."
         (setq agent-repl--recency-walk-landing ws))
     (agent-repl--end-recency-walk ws trigger)))
 
-(defun agent-repl-host--request-switch-held (ws trigger)
-  "`agent-repl-host-request-switch' for WS, a workspace this editor holds."
+(defun agent-repl-host--request-switch-held (ws trigger &optional narrow-keys)
+  "`agent-repl-host-request-switch' for WS, a workspace this editor holds.
+NARROW-KEYS non-nil rides the select as a shift-click's ask
+\(`agent-repl-host-select')."
   (let* ((shown (agent-repl--ws-current-name))
          (walk (eq trigger 'recency-walk))
          (started (unless (eq trigger 'startup)
@@ -1221,10 +1229,10 @@ other trigger is a choice and ends the walk (`agent-repl--end-recency-walk')."
                 (unless (eq outcome :success)
                   (agent-repl--info ws "elisp.host.switch-request-settled ws={ws} outcome={outcome}"
                                     :ws ws :outcome (prin1-to-string outcome))))
-           walk started)
+           walk started narrow-keys)
         (agent-repl-host--move-on-request ws shown))))))
 
-(defun agent-repl-host-request-switch-ref (ref trigger &optional name)
+(defun agent-repl-host-request-switch-ref (ref trigger &optional name narrow-keys)
   "Ask the daemon to make the workspace REF names current, whether held or not.
 TRIGGER is as `agent-repl-host-request-switch' takes it.  A workspace this
 editor holds is switched to by name, the frame moving at once.  One it
@@ -1235,11 +1243,12 @@ the frame on it (`agent-repl-roster-apply-current', owner ruling
 2026-11-21).  Either way the switch is counted as the user\='s.  A step of
 the recency walk keeps the walk and the selection history, as a step to a
 held workspace does, landing on NAME (its tab name once it is held); any
-other trigger ends the walk.  Answers t when the request was sent or
-queued."
+other trigger ends the walk.  NARROW-KEYS non-nil rides the select as a
+shift-click's ask (`agent-repl-host-select').  Answers t when the request
+was sent or queued."
   (let ((ws (agent-repl-host--held-name (plist-get ref :id))))
     (if ws
-        (agent-repl-host--request-switch-held ws trigger)
+        (agent-repl-host--request-switch-held ws trigger narrow-keys)
       (let ((scope (agent-repl-host--target-scope ref))
             (walk (eq trigger 'recency-walk))
             (started (agent-repl-host--count-editor-switch nil trigger)))
@@ -1254,7 +1263,7 @@ queued."
                (unless (eq outcome :success)
                  (agent-repl--info scope "elisp.host.switch-request-settled id={id} outcome={outcome}"
                                    :id (plist-get ref :id) :outcome (prin1-to-string outcome))))
-         walk started)))))
+         walk started narrow-keys)))))
 
 (defun agent-repl-host--move-on-request (ws shown)
   "Move the frame to WS for Emacs\='s own switch request, unless it cannot.
@@ -1967,8 +1976,11 @@ reconnect never edits the composer again."
 
 ;;;; ---- The rail's row click ----
 
-(defun agent-repl-host-select-requested (ref)
+(defun agent-repl-host-select-requested (ref &optional narrow-keys)
   "Switch to the workspace REF names: the user clicked its row in a page\='s rail.
+NARROW-KEYS non-nil is a shift-click (agentrepl.v1
+DaemonWorkspaceSelectRequested.narrow_keys): the switch\='s select carries it,
+narrowing the number keys to REF\='s space (SelectWorkspaceRequest.narrow_keys).
 THE SAME SWITCH AS A KEY\='S (`agent-repl-host-request-switch-ref'), so the
 frame moves on the click rather than after the roster push that a select
 made by the page provoked, which waited on the daemon re-reading its
@@ -1976,8 +1988,9 @@ whole registry: some 350ms, where a key took 10 (2026-10-23).  The daemon
 relays the click on the daemon stream (SelectInEditor), because the row
 can be a workspace this editor does not hold.  An event, never replayed,
 so a reconnect never switches."
-  (agent-repl--info (agent-repl-host--target-scope ref) "elisp.host.select-requested id={id}" :id (plist-get ref :id))
-  (agent-repl-host-request-switch-ref ref 'sidebar))
+  (agent-repl--info (agent-repl-host--target-scope ref) "elisp.host.select-requested id={id} narrow-keys={narrow_keys}"
+                    :id (plist-get ref :id) :narrow_keys (and narrow-keys t))
+  (agent-repl-host-request-switch-ref ref 'sidebar nil narrow-keys))
 
 ;;;; ---- The load button ----
 

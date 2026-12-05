@@ -78,7 +78,7 @@
 (declare-function agent-repl--now-unix-ms "agent-repl-core" ())
 (declare-function agent-repl-thread-requested "threads" ())
 (declare-function agent-repl-host-notification-clicked "host" (ref))
-(declare-function agent-repl-host-select-requested "host" (ref))
+(declare-function agent-repl-host-select-requested "host" (ref &optional narrow-keys))
 (declare-function agent-repl-host-evaluate "host" (conn request))
 (declare-function agent-repl-verbs-project-created "verbs" (ref))
 (declare-function agent-repl-persistent-wifi-handle "persistent-wifi" (state))
@@ -964,7 +964,8 @@ non-nil says the daemon announced the ending first; the hooks read it as
       ;; their workspace, held by this editor or not, so they ride this
       ;; stream rather than the workspace's host stream (host.el).
       (:notification-clicked (agent-repl-host-notification-clicked (plist-get value :workspace)))
-      (:select-requested (agent-repl-host-select-requested (plist-get value :workspace)))
+      (:select-requested (agent-repl-host-select-requested (plist-get value :workspace)
+                                                           (plist-get value :narrow-keys)))
       (:evaluate (agent-repl-host-evaluate conn value))
       ;; The sidebar's new-project form made a project: stand on its main
       ;; worktree's workspace once its tab arrives (verbs.el).

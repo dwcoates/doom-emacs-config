@@ -14,6 +14,7 @@
       nil t)
 
 (defvar agent-repl-roster--tab-numbers)
+(defvar agent-repl-roster--unnumbered-tabs)
 
 ;;;; ---- Tests: Typed state setters (ws-set-agent-state, ws-set-repl-state) ----
 
@@ -1356,6 +1357,30 @@ unread-turn-end marker's turn end (nil for no marker)."
                 ((symbol-function 'agent-repl--render-tab-entry)
                  (lambda (name _current number) (format "%s=%d" name number))))
         (should (equal (agent-repl--tabline-rendered-entries '("a" "c")) '("a=1" "c=3")))))))
+
+(ert-deftest agent-repl-test-tabline-rendered-entries-draw-an-unnumbered-tab-with-no-number ()
+  "A tab the narrowed keys leave unnumbered is still drawn, handed no number."
+  (agent-repl-test--with-clean-state
+    (let ((agent-repl-roster--tab-numbers '(("b" . 1)))
+          (agent-repl-roster--unnumbered-tabs '("a")))
+      (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "a"))
+                ((symbol-function 'agent-repl--render-tab-entry)
+                 (lambda (name _current number) (format "%s=%S" name number))))
+        (should (equal (agent-repl--tabline-rendered-entries '("a" "b")) '("a=nil" "b=1")))))))
+
+(ert-deftest agent-repl-test-render-tab-entry-of-an-unnumbered-tab-draws-an-empty-bracket ()
+  "An unnumbered tab draws its bracket with no number in it, and its name."
+  ;; Arrange
+  (agent-repl-test--with-clean-state
+    (cl-letf (((symbol-function 'agent-repl--ws-display-state) (lambda (_) :done))
+              ((symbol-function 'agent-repl-roster-row-for-ws) (lambda (_) nil))
+              ((symbol-function 'agent-repl-status-attention-visible-p) (lambda (_) nil)))
+      ;; Act
+      (let ((result (substring-no-properties (agent-repl--render-tab-entry "ws1" "other" nil))))
+        ;; Assert
+        (should (string-match-p (concat (regexp-quote (format agent-repl-tab-bracket-format ""))
+                                        " ws1")
+                                result))))))
 
 ;;;; ---- Tests: tabline space toggle ----
 

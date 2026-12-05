@@ -2020,8 +2020,11 @@ and landed on the sidebar's 8)."
     (and name (cons name (and (member name drawn) t)))))
 
 (defun agent-repl--last-drawn-tab-number (drawn)
-  "Return the daemon's number of the last tab in DRAWN, or nil."
-  (and drawn (agent-repl-roster-tab-number-of (car (last drawn)))))
+  "Return the daemon's number of the last NUMBERED tab in DRAWN, or nil.
+While the number keys are narrowed to a space, the drawn tabs outside it
+carry no number (ruling B24) and no slot reaches them, so the last slot is
+the last tab that has one.  Nil when DRAWN is empty or numbers none."
+  (seq-some #'agent-repl-roster-tab-number-of (reverse drawn)))
 
 (defun agent-repl-switch-to-workspace (&optional n)
   "Switch to the workspace in the Nth slot of the tab bar, counting from 1.

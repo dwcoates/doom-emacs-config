@@ -917,10 +917,33 @@ workspace is REQUIRED: an event naming none switches nowhere."
 The user clicked REF's desktop banner, held by this editor or not."
   (agent-repl-wire--decode-workspace-event "DaemonWorkspaceNotificationClicked" value))
 
+(defun agent-repl-wire-decode-narrow-keys-to-selection (value)
+  "Decode VALUE as the empty message `NarrowKeysToSelection'."
+  (agent-repl-wire--decode-empty "NarrowKeysToSelection" value))
+
+(defun agent-repl-wire-encode-narrow-keys-to-selection (value)
+  "Encode VALUE as the empty message `NarrowKeysToSelection'."
+  (agent-repl-wire--encode-empty "NarrowKeysToSelection" value))
+
 (defun agent-repl-wire-decode-daemon-workspace-select-requested (value)
   "Decode VALUE as `DaemonWorkspaceSelectRequested', (:workspace REF).
-The user clicked REF's row in a page's rail, held by this editor or not."
-  (agent-repl-wire--decode-workspace-event "DaemonWorkspaceSelectRequested" value))
+The user clicked REF's row in a page's rail, held by this editor or not.
+A shift-click carries `narrowKeys' (`NarrowKeysToSelection', empty: its
+presence is the ask), decoded as `:narrow-keys t' after REF; a plain click
+carries no `:narrow-keys'."
+  (let* ((message "DaemonWorkspaceSelectRequested")
+         (object (agent-repl-wire--object message value)))
+    (agent-repl-wire--check-keys message object '(workspace narrowKeys))
+    (agent-repl-wire--decode-optional-message
+     message 'narrowKeys object #'agent-repl-wire-decode-narrow-keys-to-selection)
+    (agent-repl-wire--decoded
+     message
+     (append
+      (list :workspace (agent-repl-wire--decode-message
+                        message 'workspace object
+                        #'agent-repl-wire-decode-workspace-ref))
+      (when (agent-repl-wire--present-p object 'narrowKeys)
+        (list :narrow-keys t))))))
 
 (defun agent-repl-wire-decode-daemon-project-created (value)
   "Decode VALUE as `DaemonProjectCreated', (:workspace REF).
@@ -1315,10 +1338,12 @@ failure arm, since every failure is one dir\='s."
 (defun agent-repl-wire-encode-select-workspace-request (value)
   "Encode the SelectWorkspaceRequest plist VALUE.
 VALUE is `(:workspace REF :keep-selection-history BOOL
-:switch-started-at-ms MS)'.  A true `keep_selection_history' marks a step
-of the recency walk; false is proto3's default and is omitted.  MS, the
-Unix-millisecond instant the user's switch began, is omitted when nil: a
-select no keystroke began carries none."
+:switch-started-at-ms MS :narrow-keys BOOL)'.  A true `keep_selection_history'
+marks a step of the recency walk; false is proto3's default and is omitted.
+MS, the Unix-millisecond instant the user's switch began, is omitted when
+nil: a select no keystroke began carries none.  A true `:narrow-keys' (the
+select of a rail row's shift-click) sends `narrowKeys' as the empty
+`NarrowKeysToSelection'; nil omits it."
   (agent-repl-wire--require-fields "SelectWorkspaceRequest" value '(:workspace))
   (let ((started (plist-get value :switch-started-at-ms)))
     (unless (or (null started) (integerp started))
@@ -1333,7 +1358,9 @@ select no keystroke began carries none."
       (when (plist-get value :keep-selection-history)
         (list (cons 'keepSelectionHistory t)))
       (when started
-        (list (cons 'switchStartedAtMs started)))))))
+        (list (cons 'switchStartedAtMs started)))
+      (when (plist-get value :narrow-keys)
+        (list (cons 'narrowKeys (agent-repl-wire-encode-narrow-keys-to-selection nil))))))))
 
 (defun agent-repl-wire-decode-select-workspace-success (value)
   "Decode VALUE as `SelectWorkspaceSuccess', `(:roster-revision N)'.

@@ -300,7 +300,16 @@ the sidebar paints the same number beside the row, so the bar's numbers and
 its slot gestures read this rather than counting the tabs Emacs draws: a
 tab held for its open (open-tabs.el) leaves a gap instead of shifting every
 tab after it onto a number the sidebar gives another workspace.  A folded,
-backlogged or thread tab has no number and no pair.")
+backlogged, thread or unnumbered tab has no number and no pair.")
+
+(defvar agent-repl-roster--unnumbered-tabs nil
+  "The last reconcile's UNNUMBERED tabs' names, in walk order.
+While the number keys are narrowed to a space, the daemon numbers only its
+members (`frontend.v1.RosterOpenRowTab.unnumbered'): every other drawn row
+keeps its tab ON THE BAR (ruling B24) and carries no number, so no
+`M-<number>' reaches it.  The bar reads this to draw such a tab without a
+number, where a drawn tab neither here nor in
+`agent-repl-roster--tab-numbers' is an error.")
 
 (defvar agent-repl-roster--hidden-tabs nil
   "Tab names whose repository the daemon holds COLLAPSED, or that are HIDDEN.
@@ -562,10 +571,18 @@ violation, recorded and signalled, never answered as no repository."
 (defun agent-repl-roster-tab-number (tab)
   "Return the number open row TAB is drawn at, or nil.
 Nil for a folded tab and for an untabbed one (a space's header whose lead
-takes no tab): neither is drawn on the bar, so neither takes a number."
+takes no tab): neither is drawn on the bar, so neither takes a number.  Nil
+too for an unnumbered tab: it is drawn, outside the space the number keys
+are narrowed to, and takes no number."
   (let ((arm (plist-get tab :tab)))
     (when (eq (plist-get arm :arm) :numbered)
       (plist-get (plist-get arm :value) :number))))
+
+(defun agent-repl-roster-tab-unnumbered-p (tab)
+  "Return non-nil when open row TAB is drawn on the bar with no number.
+The keys are narrowed to a space TAB's row is outside of
+\(`frontend.v1.RosterOpenRowTab.unnumbered')."
+  (eq (plist-get (plist-get tab :tab) :arm) :unnumbered))
 
 (defun agent-repl-roster--open-row-folded-p (open)
   "Return non-nil when open row OPEN is folded off the bar.
@@ -574,8 +591,23 @@ space's rows carry a folded tab, off the bar's drawing, numbering and
 navigation; it never leaves the walk, so the recency walk and the selection
 still reach it.  A space's header whose lead takes no tab is NOT folded
 \(`agent-repl-roster--open-row-untabbed-p'): it is no tab to fold, and the
-editor holds its page while the daemon draws it as the selection."
-  (eq (plist-get (plist-get (plist-get open :tab) :tab) :arm) :folded))
+editor holds its page while the daemon draws it as the selection.  A
+numbered tab and an unnumbered one (a row outside the space the number keys
+are narrowed to, ruling B24) are both ON the bar.
+
+An arm this editor does not know is an invariant violation, recorded and
+signalled: the wire decode refuses one, so a row carrying one was built
+past it, and guessing its place on the bar would draw a lie."
+  (let ((arm (plist-get (plist-get (plist-get open :tab) :tab) :arm)))
+    (pcase arm
+      ((or :numbered :unnumbered :untabbed) nil)
+      (:folded t)
+      (_
+       (let ((id (agent-repl-roster-row-id (plist-get open :row))))
+         (agent-repl--error agent-repl-roster--space-scope
+                            "elisp.roster.unknown-tab-arm: id={id} arm={arm}"
+                            :id id :arm (prin1-to-string arm))
+         (error "agent-repl: open row %s carries an unknown tab arm %S" id arm))))))
 
 (defun agent-repl-roster--open-row-untabbed-p (open)
   "Return non-nil when open row OPEN is a space's header whose lead takes no tab.
@@ -954,7 +986,9 @@ entry carrying NAME, in walk order, when two do."
 (defun agent-repl-roster--misnumbered (entries)
   "Return the first of ENTRIES whose tab number is not its place, or nil.
 The daemon numbers the Open section's tabs 1..N in the very walk Emacs
-draws them in, so the Nth drawn tab carries N.  A tab that disagrees means
+draws them in, so the Nth NUMBERED tab carries N.  Only numbered tabs
+count: while the keys are narrowed to a space, its members are numbered
+from 1 and every other drawn tab is unnumbered, drawn with no number.  A tab that disagrees means
 the bar and the sidebar would number one workspace two ways: the push is
 unusable and is dropped rather than drawn."
   (let ((next 0))
@@ -1001,6 +1035,7 @@ Once per push over every closed row, which is why it is DEBUG."
                 (list :id (agent-repl-roster-row-id row)
                       :name (agent-repl-roster--tab-name entry collisions)
                       :number (agent-repl-roster-tab-number (plist-get entry :tab))
+                      :unnumbered (agent-repl-roster-tab-unnumbered-p (plist-get entry :tab))
                       :ref (agent-repl-roster-row-ref row)
                       :availability (agent-repl-roster-row-availability row)
                       :collapsed (plist-get entry :collapsed)
@@ -1544,6 +1579,8 @@ LISTED-OPEN are the ids ROSTER lists open.  The whole of
          (names nil)
          ;; The daemon's number of every numbered tab, by its settled name.
          (numbers nil)
+         ;; The drawn tabs the narrowed keys leave unnumbered.
+         (unnumbered nil)
          ;; The tabs of rows whose repository the daemon holds collapsed.
          (hidden nil)
          ;; Every reconciled row, for the opens (open-tabs.el).
@@ -1564,6 +1601,8 @@ LISTED-OPEN are the ids ROSTER lists open.  The whole of
             (push (cons name (plist-get want :id)) names)
             (when (plist-get want :number)
               (push (cons name (plist-get want :number)) numbers))
+            (when (plist-get want :unnumbered)
+              (push name unnumbered))
             (push (list :id (plist-get want :id) :name name :ref (plist-get want :ref)
                         :collapsed (plist-get want :collapsed)
                         :untabbed (plist-get want :untabbed)
@@ -1596,7 +1635,8 @@ LISTED-OPEN are the ids ROSTER lists open.  The whole of
     (setq agent-repl-roster--placed after
           agent-repl-roster--walked (nreverse names)
           agent-repl-roster--walked-hidden hidden
-          agent-repl-roster--tab-numbers (nreverse numbers))
+          agent-repl-roster--tab-numbers (nreverse numbers)
+          agent-repl-roster--unnumbered-tabs (nreverse unnumbered))
     ;; THE OPENS, once the walk has made every row's workspace and BEFORE
     ;; the order is set: each one owed an open is asked for, its page loaded
     ;; now, and the order below leaves out every tab still held.  An answer
@@ -1826,7 +1866,9 @@ only once the daemon answers it open (open-tabs.el)."
   "Return the tab names the bar DRAWS, in roster walk order.
 Every tab but those of a repository the daemon holds collapsed
 \(`agent-repl-roster--hidden-tabs').  The bar's numbering and its
-navigation index THIS list, so a hidden tab takes no number and no stop."
+navigation index THIS list, so a hidden tab takes no number and no stop.
+An unnumbered tab (the number keys narrowed to a space it is outside of)
+IS drawn here, carrying no number (`agent-repl-roster--unnumbered-tabs')."
   (cl-remove-if (lambda (name) (member name agent-repl-roster--hidden-tabs))
                 agent-repl-roster--tab-order))
 
@@ -1891,14 +1933,22 @@ numbered any tab, so a tab held for its open leaves a gap rather than
 renumbering the tabs after it.  Before that -- a pre-roster boot draws the
 workspaces in their registration order -- each tab's 1-based place.
 
-A DRAWN TAB WITH NO NUMBER IS AN ERROR.  The drawn order is the Open
-section less its folded and backlogged tabs, and the daemon numbers every
-other one (`agent-repl-roster--misnumbered' drops a push that does not)."
-  (if (null agent-repl-roster--tab-numbers)
+A DRAWN UNNUMBERED TAB IS NIL: while the number keys are narrowed to a
+space, a drawn tab outside it carries no number (ruling B24,
+`agent-repl-roster--unnumbered-tabs'), and the bar draws it with none.
+
+ANY OTHER DRAWN TAB WITH NO NUMBER IS AN ERROR.  The drawn order is the
+Open section less its folded and backlogged tabs, and the daemon either
+numbers every other one or states it unnumbered
+\(`agent-repl-roster--misnumbered' drops a push whose numbers are not
+1..N)."
+  (if (and (null agent-repl-roster--tab-numbers)
+           (null agent-repl-roster--unnumbered-tabs))
       (number-sequence 1 (length names))
     (mapcar (lambda (name)
-              (or (agent-repl-roster-tab-number-of name)
-                  (error "agent-repl: drawn tab %S has no number from the daemon" name)))
+              (cond ((agent-repl-roster-tab-number-of name))
+                    ((member name agent-repl-roster--unnumbered-tabs) nil)
+                    (t (error "agent-repl: drawn tab %S has no number from the daemon" name))))
             names)))
 
 (defun agent-repl-roster-numbered-tab (number)

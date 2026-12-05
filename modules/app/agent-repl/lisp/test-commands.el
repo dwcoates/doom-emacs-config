@@ -2241,6 +2241,37 @@ of the daemon, nil when none was."
   (let ((agent-repl-roster--tab-numbers '(("a" . 1))))
     (should-not (agent-repl--last-drawn-tab-number nil))))
 
+(defmacro agent-repl-test-commands--with-narrowed-bar (&rest body)
+  "Run BODY on a bar drawing one, two and three, the keys narrowed to two and three.
+One is UNNUMBERED: drawn, with no number; two is 1 and three is 2."
+  (declare (indent 0))
+  `(agent-repl-test-commands--with-numbered-bar '("one" "two" "three") nil nil "one"
+     (let ((agent-repl-roster--tab-numbers '(("two" . 1) ("three" . 2))))
+       ,@body)))
+
+(ert-deftest agent-repl-test-commands-narrowed-m-1-reaches-the-member-numbered-1 ()
+  "`M-1' on a narrowed bar lands on the tab the daemon numbers 1, past an unnumbered one."
+  (agent-repl-test-commands--with-narrowed-bar
+    (agent-repl-switch-to-workspace 1)
+    (should (equal agent-repl-test-commands--switched "two"))))
+
+(ert-deftest agent-repl-test-commands-narrowed-m-3-reaches-no-unnumbered-tab ()
+  "A slot past the narrowed members is a miss, though an unnumbered tab is drawn."
+  (agent-repl-test-commands--with-narrowed-bar
+    (agent-repl-switch-to-workspace 3)
+    (should-not agent-repl-test-commands--switched)))
+
+(ert-deftest agent-repl-test-commands-last-tab-slot-skips-an-unnumbered-trailing-tab ()
+  "The last slot is the last NUMBERED drawn tab's, an unnumbered tab after it skipped."
+  (agent-repl-test-commands--with-numbered-bar '("one" "two" "three") nil nil "one"
+    (let ((agent-repl-roster--tab-numbers '(("one" . 1) ("two" . 2))))
+      (should (= (agent-repl--last-tab-slot) 2)))))
+
+(ert-deftest agent-repl-test-commands-last-drawn-tab-number-of-an-all-unnumbered-bar-is-nil ()
+  "A bar whose drawn tabs all carry no number has no last number."
+  (let ((agent-repl-roster--tab-numbers '(("elsewhere" . 1))))
+    (should-not (agent-repl--last-drawn-tab-number '("a" "b")))))
+
 (ert-deftest agent-repl-test-commands-every-slot-gesture-resolves-through-numbered-tab ()
   "The chords and the swap both read a slot through `agent-repl--numbered-tab'."
   (let ((asked nil))
