@@ -174,7 +174,7 @@ func TestALandedMergeStillDeployingIsTheFirstMemberAtWork(t *testing.T) {
 	// Act
 	r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing", "w-wait-1"),
 		Deploying: &sidebar.QueueEntry{Workspace: "w-wait-2", Admitted: true, Clock: activeClock(1)},
-		Mediation: &sidebar.QueueMediation{Repo: repo.ID, Stage: sidebar.MediationChecking}})
+		Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking}})
 
 	// Assert
 	space := latest(t, r).GetRepository().GetSpaces()[0]
@@ -238,7 +238,7 @@ func TestTheMergeQueueHeader(t *testing.T) {
 				queue := sidebar.MergeQueue{Line: inLine("w-wait-1"),
 					Deploying: &sidebar.QueueEntry{Workspace: "w-parent", Admitted: true, Clock: activeClock(1)}}
 				if tt.checked {
-					queue.Mediation = &sidebar.QueueMediation{Repo: repo.ID, Stage: sidebar.MediationChecking, Mediator: f.lead}
+					queue.Mediation = &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: sidebar.MediationChecking, Lead: f.lead}
 				}
 				r.SetMergeQueue(theRepo, queue)
 			}
