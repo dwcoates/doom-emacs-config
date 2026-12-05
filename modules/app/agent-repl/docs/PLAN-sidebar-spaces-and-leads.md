@@ -115,8 +115,14 @@ the proposals built on these, and the open questions.
 - B16. The production mediator becomes the repository's lead, named
   "<repository> lead" everywhere. It supersedes today's main workspace, and
   the two behaviors are consolidated.
-- B17. A lead is told of its own children's events, and of a member that is
-  not its child only when it subscribed to that member.
+- B17. A lead is told only of the workspaces it dispatched itself. A member
+  of its space that it did not dispatch never notifies the lead by default:
+  only when the user asks for it, or a subscription is made by hand.
+- B26. The workspaces a space's lead dispatched are always drawn above the
+  space's other members.
+- B27. In the merge queue space, the workspaces its lead dispatched (its
+  fixes) are inside the ring, at the top, intermingled with no mark of their
+  own. Their ordinary status marks tell them from the merges.
 - B18. A space's members ARE its lead's children. Being a member of a space
   is being a child of its lead, with no distinction in the code, the model
   or the drawing. Filing a workspace into a subsection makes it a child of
@@ -233,11 +239,12 @@ Consequences, proposed:
   `workspace set -parent` become one verb, and a space is named as a parent
   by its own name.
 - Deleting a subsection retargets its members to the repository's lead.
-- Notices to a lead. Telling a parent of each child's question, landing and
-  close would start a turn of the repository's lead for every event of every
-  workspace. Proposed: a lead is told as any parent is, but a notice alone
-  never starts a lead's turn; it is held and delivered with the lead's next
-  prompt or check. Open, for the owner.
+- B17 and B26 speak of members a lead dispatched and members it did not,
+  while B18 says members and children are one set. Proposed reconciliation,
+  awaiting the owner: one relation still (a member is its lead's child), and
+  the two rules read a fact the daemon already records about every
+  workspace, who created it. A lead is told of, and draws first, the members
+  it created. No second relationship enters the model.
 - The merge queue. A queued workspace is drawn only in the queue (A12), so by
   B18 it is the queue lead's child while it is queued. Its own parent still
   needs it: the parent's footer lists it (A12), the parent is told when it
@@ -365,12 +372,9 @@ queue's lines onto the row.
 
 For the owner:
 
-1. Whether a notice alone may start a lead's turn, and how a queued
-   workspace keeps its tie to its own parent (section 2a).
-   - Also whether the queue's ring holds merges only, or the queue lead's
-     other children too. The mock draws a fix the queue lead dispatched
-     inside the ring, after the merges, with a tab number. By B18 a lead's
-     child is a member, so the unified answer is that it is inside.
+1. Whether "the members a lead created" is the right reading of B17 and
+   B26 beside B18, and how a queued workspace keeps its tie to its own
+   parent (section 2a).
 2. Which numbers the sidebar and the tab bar draw while the keys are narrowed,
    given that the tab bar keeps every tab (B24).
 
