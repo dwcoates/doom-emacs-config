@@ -264,8 +264,9 @@ func TestAChangeAboutNoWorkspaceDerivesEveryArm(t *testing.T) {
 	r.Settle()
 
 	// Assert
-	if got := rendersSince(t, surfaces.Records(), mark).armsDerived; got != len(all) {
-		t.Fatalf("the change derived %d arms, want every one of %d", got, len(all))
+	// Every arm, the repository lead's among them.
+	if got := rendersSince(t, surfaces.Records(), mark).armsDerived; got != len(all)+1 {
+		t.Fatalf("the change derived %d arms, want every one of %d", got, len(all)+1)
 	}
 }
 

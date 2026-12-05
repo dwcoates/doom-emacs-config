@@ -496,7 +496,7 @@ func TestArrangedListsABlocksChildrenAfterTheOwnRepositoryChildren(t *testing.T)
 	got := sidebar.Arranged(blockFamily(wsm.RepositoryBlock{Parent: "w-p", Repo: gammaRepo.ID, Place: 1}), dlog.NewTestLogger())
 
 	// Assert.
-	if shape, want := arrangedShape(got[0]), []string{"w-p(w-a1 w-g1 w-g2 w-b1)"}; !equal(shape, want) {
+	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w-p(w-a1 w-g1 w-g2 w-b1)"}; !equal(shape, want) {
 		t.Fatalf("entries = %v, want %v", shape, want)
 	}
 }
@@ -573,8 +573,7 @@ func TestABlockDividerNamesItsRepositorysMainWorkspace(t *testing.T) {
 		want   string
 	}{
 		{name: "an open main workspace is named", main: true, want: "w-beta-main"},
-		{name: "a closed main workspace is not named", main: true, closed: true, want: ""},
-		{name: "a repository with no main workspace names none", want: ""},
+		{name: "a closed main workspace is named, its header drawn whatever its state", main: true, closed: true, want: "w-beta-main"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

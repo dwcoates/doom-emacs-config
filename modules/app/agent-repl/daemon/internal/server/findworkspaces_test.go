@@ -16,7 +16,6 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
-	"agentrepl/protohelpers/rosterwalk"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -40,8 +39,8 @@ func findRoster(openStatus func(*frontendv1.RosterRow)) *frontendv1.RosterPush {
 	open := findRosterRow(&workspacev1.WorkspaceRef{Id: "ws-open", Dir: "/src/open"}, openStatus)
 	return &frontendv1.RosterPush{
 		Revision: 7,
-		Workspaces: &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{
-			Entries: rosterwalk.RowEntries([]*frontendv1.RosterOpenRow{{Row: open}})}}}},
+		Workspaces: &frontendv1.WorkspaceRoster{Repository: &frontendv1.RosterRepositoryView{
+			Spaces: []*frontendv1.RosterOpenRow{{Row: open}}}},
 		MergeQueue:     &frontendv1.RosterMergeQueueSection{},
 		RecentlyMerged: &frontendv1.RosterMergedSection{},
 		Closed:         &frontendv1.RosterClosedRows{},

@@ -9,13 +9,37 @@ import (
 	"testing"
 	"time"
 
-	agentreplv1 "agentrepl/proto/agentrepl/v1"
-
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
 )
+
+// foldRepository folds repository REPO's space through FoldSpace, naming its
+// lead, which the fixture's store gains as the store always holds one.
+func foldRepository(ctx context.Context, f *fixture, repo ids.RepoID, folded bool, requester FoldRequester) error {
+	return f.verbs.FoldSpace(ctx, spaceLead(f, ids.WorkspaceID("lead-"+string(repo)), repo, wsm.SpaceRepository), folded, requester)
+}
+
+// foldSubsection folds subsection SUB's space through FoldSpace, naming its
+// lead, whose id is the subsection's.
+func foldSubsection(ctx context.Context, f *fixture, sub ids.SubsectionID, folded bool, requester FoldRequester) error {
+	var repo ids.RepoID
+	for _, s := range f.db.subsections {
+		if s.ID == sub {
+			repo = s.Repo
+		}
+	}
+	return f.verbs.FoldSpace(ctx, spaceLead(f, ids.WorkspaceID(sub), repo, wsm.SpaceSubsection), folded, requester)
+}
+
+// spaceLead registers ID in the fixture's store as the lead of a space of
+// KIND in REPO, unless it is there already, and answers it.
+func spaceLead(f *fixture, id ids.WorkspaceID, repo ids.RepoID, kind wsm.SpaceKind) ids.WorkspaceID {
+	if _, ok := f.db.workspaces[id]; !ok {
+		f.db.workspaces[id] = wsm.Workspace{ID: id, Repo: repo, Leads: kind}
+	}
+	return id
+}
 
 func TestFoldRepositoryRecordsTheFoldAndRepublishesTheRoster(t *testing.T) {
 	tests := []struct {
@@ -29,11 +53,11 @@ func TestFoldRepositoryRecordsTheFoldAndRepublishesTheRoster(t *testing.T) {
 			f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Folded: !tt.folded})
 
 			// Act
-			err := f.verbs.FoldRepository(context.Background(), "repo-1", tt.folded, testRequester)
+			err := foldRepository(context.Background(), f, "repo-1", tt.folded, testRequester)
 
 			// Assert
 			if err != nil {
-				t.Fatalf("FoldRepository: %v", err)
+				t.Fatalf("FoldSpace: %v", err)
 			}
 			if f.db.repositories[0].Folded != tt.folded {
 				t.Fatalf("recorded fold = %v, want %v", f.db.repositories[0].Folded, tt.folded)
@@ -45,20 +69,6 @@ func TestFoldRepositoryRecordsTheFoldAndRepublishesTheRoster(t *testing.T) {
 	}
 }
 
-func TestFoldRepositoryRefusesAnUnknownRepository(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-
-	// Act
-	err := f.verbs.FoldRepository(context.Background(), "absent", true, testRequester)
-
-	// Assert
-	asRefusal(t, err, ArmUnknownRepository)
-	if len(f.sidebar.registries) != 0 {
-		t.Fatalf("roster republications = %d, want none for a refused fold", len(f.sidebar.registries))
-	}
-}
-
 func TestFoldRepositorySurfacesAFailedWriteAtError(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
@@ -66,7 +76,7 @@ func TestFoldRepositorySurfacesAFailedWriteAtError(t *testing.T) {
 	f.db.setFoldedErr = errors.New("disk I/O error")
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", true, testRequester)
 
 	// Assert
 	if err == nil {
@@ -104,8 +114,8 @@ func TestCollapsingARepositoryStandsItsOpenWorkspacesDown(t *testing.T) {
 	inRepo(f, "w1", "repo-1", false)
 
 	// Act
-	if err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester); err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+	if err := foldRepository(context.Background(), f, "repo-1", true, testRequester); err != nil {
+		t.Fatalf("FoldSpace: %v", err)
 	}
 
 	// Assert
@@ -122,8 +132,8 @@ func TestCollapsingARepositoryLeavesAnotherRepositorysWorkspaces(t *testing.T) {
 	inRepo(f, "w1", "repo-2", false)
 
 	// Act
-	if err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester); err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+	if err := foldRepository(context.Background(), f, "repo-1", true, testRequester); err != nil {
+		t.Fatalf("FoldSpace: %v", err)
 	}
 
 	// Assert
@@ -160,8 +170,8 @@ func TestCollapsingARepositoryFoldsItsWorkspacesCrossRepositoryChildren(t *testi
 			f.db.workspaces["c1"] = child
 
 			// Act
-			if err := f.verbs.FoldRepository(context.Background(), tt.repo, true, testRequester); err != nil {
-				t.Fatalf("FoldRepository: %v", err)
+			if err := foldRepository(context.Background(), f, tt.repo, true, testRequester); err != nil {
+				t.Fatalf("FoldSpace: %v", err)
 			}
 
 			// Assert
@@ -182,8 +192,8 @@ func TestCollapsingARepositoryLeavesItsClosedWorkspaces(t *testing.T) {
 	inRepo(f, "w1", "repo-1", true)
 
 	// Act
-	if err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester); err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+	if err := foldRepository(context.Background(), f, "repo-1", true, testRequester); err != nil {
+		t.Fatalf("FoldSpace: %v", err)
 	}
 
 	// Assert
@@ -200,8 +210,8 @@ func TestExpandingARepositoryStandsNothingDown(t *testing.T) {
 	inRepo(f, "w1", "repo-1", false)
 
 	// Act
-	if err := f.verbs.FoldRepository(context.Background(), "repo-1", false, testRequester); err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+	if err := foldRepository(context.Background(), f, "repo-1", false, testRequester); err != nil {
+		t.Fatalf("FoldSpace: %v", err)
 	}
 
 	// Assert
@@ -217,7 +227,7 @@ func TestCollapsingARepositoryWhoseWorkspacesCannotBeListedFailsLoudly(t *testin
 	f.db.listWorkspacesErr = errors.New("disk I/O error")
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", true, testRequester)
 
 	// Assert
 	if err == nil {
@@ -246,66 +256,93 @@ func current(f *fixture, ws ids.WorkspaceID) {
 	f.db.current = &ws
 }
 
-func TestCollapsingARepositoryHoldingTheCurrentWorkspaceIsRefused(t *testing.T) {
-	// Arrange
+func TestACollapseOverTheCurrentWorkspaceSelectsTheSpacesLeadAndFolds(t *testing.T) {
+	tests := []struct {
+		name   string
+		lead   ids.WorkspaceID
+		folded func(f *fixture) bool
+		fold   func(f *fixture) error
+	}{
+		{
+			name: "a repository", lead: "lead-repo-1",
+			folded: func(f *fixture) bool { return f.db.repositories[0].Folded },
+			fold:   func(f *fixture) error { return foldRepository(context.Background(), f, "repo-1", true, testRequester) },
+		},
+		{
+			name: "a subsection", lead: "sub-1",
+			folded: func(f *fixture) bool { return f.db.subsections[0].Folded },
+			fold:   func(f *fixture) error { return foldSubsection(context.Background(), f, "sub-1", true, testRequester) },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			sub := ids.SubsectionID("sub-1")
+			f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1"})
+			f.db.subsections = append(f.db.subsections, wsm.Subsection{ID: sub, Repo: "repo-1", Name: "later", Place: 1})
+			inside := f.workspace("inside", t.TempDir())
+			inside.Repo, inside.Subsection = "repo-1", &sub
+			f.db.with(inside)
+			current(f, "inside")
+
+			// Act
+			err := tt.fold(f)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("FoldSpace: %v", err)
+			}
+			if f.db.current == nil || *f.db.current != tt.lead {
+				t.Fatalf("current = %v, want the space's lead %s", f.db.current, tt.lead)
+			}
+			if !tt.folded(f) || !slices.Equal(f.standDowns, []ids.WorkspaceID{"inside"}) {
+				t.Fatalf("folded = %v, stand-downs = %v; want the collapse recorded and the member stood down", tt.folded(f), f.standDowns)
+			}
+		})
+	}
+}
+
+func TestACollapseNeverStandsDownItsOwnLead(t *testing.T) {
+	// Arrange: the repository's lead is itself one of the repository's workspaces.
 	f := newFixture(t)
 	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1"})
 	f.workspace("w1", t.TempDir())
 	inRepo(f, "w1", "repo-1", false)
-	current(f, "w1")
+	spaceLead(f, "lead-repo-1", "repo-1", wsm.SpaceRepository)
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", true, testRequester)
 
 	// Assert
-	asRefusal(t, err, ArmHoldsCurrent)
-	if f.db.repositories[0].Folded || len(f.sidebar.registries) != 0 || len(f.standDowns) != 0 {
-		t.Fatalf("folded = %v, republications = %d, stand-downs = %v; want nothing done for a refused collapse",
-			f.db.repositories[0].Folded, len(f.sidebar.registries), f.standDowns)
+	if err != nil {
+		t.Fatalf("FoldSpace: %v", err)
+	}
+	if !slices.Equal(f.standDowns, []ids.WorkspaceID{"w1"}) {
+		t.Fatalf("stand-downs = %v, want w1 alone, never the lead", f.standDowns)
 	}
 }
 
-func TestARefusedCollapseIsRecordedWithTheCurrentWorkspace(t *testing.T) {
+func TestFoldSpaceSurfacesAFailedReadOfItsLeadAtError(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1"})
-	f.workspace("w1", t.TempDir())
-	inRepo(f, "w1", "repo-1", false)
-	current(f, "w1")
+	f.db.workspaceErr = errors.New("disk I/O error")
 
 	// Act
-	_ = f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 	// Assert
-	found := false
-	for _, r := range f.log.logger.Records() {
-		if r.Level == dlog.LevelInfo && r.Operation == opRefusal && r.Context["arm"] == ArmHoldsCurrent &&
-			strings.Contains(r.Message, `"w1"`) && r.Context["repo_id"] == "repo-1" {
-			found = true
-		}
+	if err == nil {
+		t.Fatal("a failed read of the lead was answered as success")
 	}
-	if !found {
-		t.Fatal("the refusal was not recorded at INFO naming the repository and the current workspace")
+	if _, refused := AsRefusal(err); refused {
+		t.Fatalf("a failed read was answered as a refusal: %v", err)
 	}
-}
-
-func TestCollapsingASubsectionHoldingTheCurrentWorkspaceIsRefused(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-	sub := ids.SubsectionID("sub-1")
-	f.db.subsections = append(f.db.subsections, wsm.Subsection{ID: sub, Repo: "repo-1", Name: "later", Place: 1})
-	inside := f.workspace("inside", t.TempDir())
-	inside.Subsection = &sub
-	inside.Current = true
-	f.db.with(inside)
-
-	// Act
-	err := f.verbs.FoldSubsection(context.Background(), sub, true, testRequester)
-
-	// Assert
-	asRefusal(t, err, ArmHoldsCurrent)
-	if f.db.subsections[0].Folded || len(f.standDowns) != 0 {
-		t.Fatalf("folded = %v, stand-downs = %v; want nothing done for a refused collapse", f.db.subsections[0].Folded, f.standDowns)
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opFoldChildren}); !ok {
+		t.Fatal("the failed read was not recorded at error")
+	}
+	if len(f.sidebar.registries) != 0 {
+		t.Fatalf("roster republications = %d, want none", len(f.sidebar.registries))
 	}
 }
 
@@ -320,11 +357,11 @@ func TestCollapsingARepositoryWhoseCurrentWorkspaceIsElsewhereSucceeds(t *testin
 	current(f, "w2")
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.repositories[0].Folded || !slices.Equal(f.standDowns, []ids.WorkspaceID{"w1"}) {
 		t.Fatalf("folded = %v, stand-downs = %v; want the collapse recorded and only w1 stood down", f.db.repositories[0].Folded, f.standDowns)
@@ -340,7 +377,7 @@ func TestExpandingARepositoryHoldingTheCurrentWorkspaceSucceeds(t *testing.T) {
 	current(f, "w1")
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", false, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", false, testRequester)
 
 	// Assert
 	if err != nil || f.db.repositories[0].Folded {
@@ -354,14 +391,14 @@ func TestFoldTabs(t *testing.T) {
 		name          string
 		folded        bool
 		writeErr      error
-		unknown       error
+		wantArm       string
 		wantErr       error
 		wantRepublish int
 		wantStandDown []ids.WorkspaceID
 	}{
 		{name: "a collapse stands down the open workspaces it holds", folded: true, wantRepublish: 1, wantStandDown: []ids.WorkspaceID{"held"}},
 		{name: "an expand stands nothing down", folded: false, wantRepublish: 1},
-		{name: "an unknown target answers its refusal", folded: true, writeErr: wsm.ErrNotFound, unknown: errUnknownTarget, wantErr: errUnknownTarget},
+		{name: "an unknown lead answers unknown_workspace", folded: true, writeErr: wsm.ErrNotFound, wantArm: ArmUnknownWorkspace},
 		{name: "a failed write is surfaced", folded: true, writeErr: errWrite, wantErr: errWrite},
 	}
 	for _, tt := range tests {
@@ -378,18 +415,14 @@ func TestFoldTabs(t *testing.T) {
 			// Act
 			err := f.verbs.(*verbs).foldTabs(context.Background(), log, foldTabsSpec{
 				op: "daemon.workspace.test", what: "thing", target: "t1", folded: tt.folded,
-				write: func() error { return tt.writeErr },
-				unknown: func(error) error {
-					if tt.unknown == nil {
-						return nil
-					}
-					return tt.unknown
-				},
+				write:   func() error { return tt.writeErr },
 				members: func([]wsm.Workspace) wsm.FoldMembers { return func(ws wsm.Workspace) bool { return ws.ID != "other" } },
 			})
 
 			// Assert
-			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
+			if tt.wantArm != "" {
+				asRefusal(t, err, tt.wantArm)
+			} else if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
 				t.Fatalf("foldTabs = %v, want %v", err, tt.wantErr)
 			}
 			if len(f.sidebar.registries) != tt.wantRepublish {
@@ -405,9 +438,6 @@ func TestFoldTabs(t *testing.T) {
 	}
 }
 
-// errUnknownTarget is a fold's refusal of a target nothing carries.
-var errUnknownTarget = errors.New("no such target")
-
 func TestFoldSubsectionRecordsTheFoldAndStandsDownOnlyItsOwnWorkspaces(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
@@ -419,34 +449,17 @@ func TestFoldSubsectionRecordsTheFoldAndStandsDownOnlyItsOwnWorkspaces(t *testin
 	f.workspace("outside", t.TempDir())
 
 	// Act
-	err := f.verbs.FoldSubsection(context.Background(), sub, true, testRequester)
+	err := foldSubsection(context.Background(), f, sub, true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldSubsection: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.subsections[0].Folded {
 		t.Fatal("the subsection's fold was not recorded")
 	}
 	if !slices.Equal(f.standDowns, []ids.WorkspaceID{"inside"}) {
 		t.Fatalf("stand-downs = %v, want only the subsection's workspace", f.standDowns)
-	}
-}
-
-func TestFoldSubsectionRefusesAnUnknownSubsection(t *testing.T) {
-	// Arrange
-	f := newFixture(t)
-
-	// Act
-	err := f.verbs.FoldSubsection(context.Background(), "absent", true, testRequester)
-
-	// Assert
-	refusal := asRefusal(t, err, ArmUnknownSubsection)
-	if ref, ok := refusal.Fields["subsection"].(*agentreplv1.SubsectionRef); !ok || ref.GetId() != "absent" {
-		t.Fatalf("refusal fields = %v, want the subsection named", refusal.Fields)
-	}
-	if len(f.sidebar.registries) != 0 {
-		t.Fatalf("roster republications = %d, want none for a refused fold", len(f.sidebar.registries))
 	}
 }
 
@@ -477,7 +490,6 @@ func TestACollapseIsWrittenUnderTheSelectionLock(t *testing.T) {
 					}
 					return nil
 				},
-				unknown: func(error) error { return nil },
 				members: func(all []wsm.Workspace) wsm.FoldMembers {
 					return wsm.RepositoryMembers(wsm.SectionRepos(all), "repo-1")
 				},
@@ -515,8 +527,8 @@ func TestCollapsingARepositorySparesWhatTheRecordSpares(t *testing.T) {
 			inRepo(f, "idle", "repo-1", false)
 
 			// Act
-			if err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester); err != nil {
-				t.Fatalf("FoldRepository: %v", err)
+			if err := foldRepository(context.Background(), f, "repo-1", true, testRequester); err != nil {
+				t.Fatalf("FoldSpace: %v", err)
 			}
 
 			// Assert
@@ -541,8 +553,8 @@ func TestCollapsingARepositoryRecordsWhoAskedAndWhatItHid(t *testing.T) {
 	inRepo(f, "idle", "repo-1", false)
 
 	// Act
-	if err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester); err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+	if err := foldRepository(context.Background(), f, "repo-1", true, testRequester); err != nil {
+		t.Fatalf("FoldSpace: %v", err)
 	}
 
 	// Assert
@@ -589,11 +601,11 @@ func TestFoldChildrenCollapseRecordsTheFoldAndStandsDownOnlyTheDescendants(t *te
 	childFamily(t, f)
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "p1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.workspaces["p1"].ChildrenFolded {
 		t.Fatal("the children's fold was not recorded")
@@ -617,11 +629,11 @@ func TestFoldChildrenExpandRecordsTheFoldAndStandsNothingDown(t *testing.T) {
 	f.db.workspaces["p1"] = p
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "p1", false, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", false, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if f.db.workspaces["p1"].ChildrenFolded || len(f.standDowns) != 0 {
 		t.Fatalf("folded = %v, stand-downs = %v; want the expand recorded and nothing stood down", f.db.workspaces["p1"].ChildrenFolded, f.standDowns)
@@ -635,11 +647,11 @@ func TestFoldChildrenCollapseOverTheCurrentDescendantSelectsTheParentAndFolds(t 
 	current(f, "g1")
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "p1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.workspaces["p1"].Current || f.db.workspaces["g1"].Current {
 		t.Fatalf("p1 current = %v, g1 current = %v; want the parent selected", f.db.workspaces["p1"].Current, f.db.workspaces["g1"].Current)
@@ -656,7 +668,7 @@ func TestFoldChildrenCollapseOverAnUnrelatedCurrentWorkspaceSelectsNothing(t *te
 	current(f, "other")
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "p1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 	// Assert
 	if err != nil || !f.db.workspaces["other"].Current || f.db.workspaces["p1"].Current {
@@ -671,7 +683,7 @@ func TestFoldChildrenCollapseOfTheCurrentWorkspacesOwnChildrenSucceeds(t *testin
 	current(f, "p1")
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "p1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 	// Assert
 	if err != nil || !f.db.workspaces["p1"].ChildrenFolded {
@@ -684,7 +696,7 @@ func TestFoldChildrenRefusesAnUnknownWorkspace(t *testing.T) {
 	f := newFixture(t)
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "absent", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "absent", true, testRequester)
 
 	// Assert
 	asRefusal(t, err, ArmUnknownWorkspace)
@@ -717,41 +729,7 @@ func landingFixture(t *testing.T) (*fixture, ids.SubsectionID) {
 	return f, sub
 }
 
-func TestCollapsingASubsectionHoldingTheCurrentWorkspaceLandsOnTheWorkspaceSelectedBefore(t *testing.T) {
-	// Arrange
-	f, sub := landingFixture(t)
-
-	// Act
-	err := f.verbs.FoldSubsection(context.Background(), sub, true, testRequester)
-
-	// Assert
-	if err != nil {
-		t.Fatalf("FoldSubsection: %v", err)
-	}
-	if f.db.current == nil || *f.db.current != "before" {
-		t.Fatalf("current = %v, want before, the open workspace selected most recently", f.db.current)
-	}
-	if !f.db.subsections[0].Folded || !slices.Equal(f.standDowns, []ids.WorkspaceID{"inside"}) {
-		t.Fatalf("folded = %v, stand-downs = %v; want the collapse recorded and the section's workspace stood down", f.db.subsections[0].Folded, f.standDowns)
-	}
-}
-
-func TestACollapseThatLandsTheSelectionRecordsTheLandingAtInfo(t *testing.T) {
-	// Arrange
-	f, sub := landingFixture(t)
-
-	// Act
-	_ = f.verbs.FoldSubsection(context.Background(), sub, true, testRequester)
-
-	// Assert
-	record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opFoldSubsection,
-		Message: "the collapse moved the selection off the folded subsection to the workspace selected before"})
-	if !ok || record.Context["from"] != "inside" || record.Context["by"] != string(sidebar.LandedByRepository) {
-		t.Fatalf("no info record names the landing off the folded subsection; records = %+v", f.log.logger.Records())
-	}
-}
-
-func TestACollapseWhoseLandingIsNotServedHereIsRefusedAndWritesNothing(t *testing.T) {
+func TestACollapseWhoseSelectionMovedUnderTheLockFailsAndWritesNothing(t *testing.T) {
 	// Arrange
 	f, sub := landingFixture(t)
 	f.db.current = nil
@@ -759,7 +737,7 @@ func TestACollapseWhoseLandingIsNotServedHereIsRefusedAndWritesNothing(t *testin
 	f.db.current = nil
 
 	// Act
-	err := f.verbs.FoldSubsection(context.Background(), sub, true, testRequester)
+	err := foldSubsection(context.Background(), f, sub, true, testRequester)
 
 	// Assert
 	if err == nil {
@@ -863,21 +841,21 @@ func expandCases() []expandCase {
 			name: "a repository's section", kind: wsm.AttentionOpenedRepository, target: "repo-1",
 			expand: func(t *testing.T, f *fixture) error {
 				f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Folded: true})
-				return f.verbs.FoldRepository(ctx, "repo-1", false, testRequester)
+				return foldRepository(ctx, f, "repo-1", false, testRequester)
 			},
 		},
 		{
 			name: "a subsection", kind: wsm.AttentionOpenedSubsection, target: "sub-1",
 			expand: func(t *testing.T, f *fixture) error {
 				f.db.subsections = append(f.db.subsections, wsm.Subsection{ID: "sub-1", Repo: "repo-1", Name: "later", Place: 1, Folded: true})
-				return f.verbs.FoldSubsection(ctx, "sub-1", false, testRequester)
+				return foldSubsection(ctx, f, "sub-1", false, testRequester)
 			},
 		},
 		{
 			name: "a workspace's children", kind: wsm.AttentionOpenedChildren, target: "p1",
 			expand: func(t *testing.T, f *fixture) error {
 				childFamily(t, f)
-				return f.verbs.FoldChildren(ctx, "p1", false, testRequester)
+				return f.verbs.FoldSpace(ctx, "p1", false, testRequester)
 			},
 		},
 	}
@@ -909,11 +887,11 @@ func TestACollapseStampsNoOpen(t *testing.T) {
 	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1"})
 
 	// Act
-	err := f.verbs.FoldRepository(context.Background(), "repo-1", true, testRequester)
+	err := foldRepository(context.Background(), f, "repo-1", true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldRepository: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if len(f.db.userStamps) != 0 {
 		t.Fatalf("stamps = %v, want none for a collapse", f.db.userStamps)
@@ -969,11 +947,11 @@ func TestFoldChildrenExpandAlsoExpandsEveryFoldAboveInOneRepublish(t *testing.T)
 	f.db.workspaces["g1"] = func() wsm.Workspace { g := f.db.workspaces["g1"]; g.ChildrenFolded = true; return g }()
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "g1", false, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "g1", false, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	open := []bool{
 		!f.db.workspaces["g1"].ChildrenFolded, !f.db.workspaces["c1"].ChildrenFolded, !f.db.workspaces["p1"].ChildrenFolded,
@@ -993,11 +971,11 @@ func TestFoldChildrenExpandStampsTheUsersOpenOfEveryFoldItOpens(t *testing.T) {
 	foldedAbove(t, f)
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "g1", false, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "g1", false, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	var got []string
 	for _, stamp := range f.db.userStamps {
@@ -1015,11 +993,11 @@ func TestFoldChildrenExpandStampsNothingForAFoldAboveItThatWasOpen(t *testing.T)
 	childFamily(t, f)
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "g1", false, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "g1", false, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if len(f.db.userStamps) != 1 || f.db.userStamps[0].Target != "g1" {
 		t.Fatalf("stamps = %v, want only g1's own", f.db.userStamps)
@@ -1037,11 +1015,11 @@ func TestFoldChildrenCollapseLeavesEveryFoldAboveAsItWas(t *testing.T) {
 	}
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "c1", true, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "c1", true, testRequester)
 
 	// Assert
 	if err != nil {
-		t.Fatalf("FoldChildren: %v", err)
+		t.Fatalf("FoldSpace: %v", err)
 	}
 	if !f.db.workspaces["c1"].ChildrenFolded || f.db.workspaces["p1"].ChildrenFolded || !f.db.subsections[0].Folded || !f.db.repositories[0].Folded {
 		t.Fatalf("c1 folded = %v, p1 folded = %v, sub-1 folded = %v, repo-1 folded = %v; want only c1 collapsed",
@@ -1055,7 +1033,7 @@ func TestFoldChildrenExpandRefusesAnUnknownWorkspaceAndWritesNothing(t *testing.
 	foldedAbove(t, f)
 
 	// Act
-	err := f.verbs.FoldChildren(context.Background(), "absent", false, testRequester)
+	err := f.verbs.FoldSpace(context.Background(), "absent", false, testRequester)
 
 	// Assert
 	asRefusal(t, err, ArmUnknownWorkspace)
@@ -1085,11 +1063,11 @@ func TestACollapseNeitherHidesNorStandsDownAWorkspaceOfTopPriority(t *testing.T)
 			f.db.workspaces["c1"] = child
 
 			// Act
-			err := f.verbs.FoldChildren(context.Background(), "p1", true, testRequester)
+			err := f.verbs.FoldSpace(context.Background(), "p1", true, testRequester)
 
 			// Assert
 			if err != nil {
-				t.Fatalf("FoldChildren: %v", err)
+				t.Fatalf("FoldSpace: %v", err)
 			}
 			if got := slices.Contains(f.standDowns, ids.WorkspaceID("c1")); got != tt.standing {
 				t.Fatalf("stand-downs = %v, want c1 standing down = %v", f.standDowns, tt.standing)

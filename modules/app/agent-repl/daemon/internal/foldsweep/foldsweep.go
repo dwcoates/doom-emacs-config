@@ -176,7 +176,9 @@ func (s *Sweeper) candidates(ctx context.Context, arr wsm.Arrangement) []candida
 		out = append(out, candidate{
 			what: "subsection", target: string(sub.ID), members: wsm.SubsectionMembers(sub.ID),
 			opened: wsm.UserAttention{Kind: wsm.AttentionOpenedSubsection},
-			fold:   func(ctx context.Context) error { return s.deps.Folder.FoldSpace(ctx, ids.WorkspaceID(sub.ID), true, requester) },
+			fold: func(ctx context.Context) error {
+				return s.deps.Folder.FoldSpace(ctx, ids.WorkspaceID(sub.ID), true, requester)
+			},
 		})
 	}
 	for _, ws := range arr.Workspaces {

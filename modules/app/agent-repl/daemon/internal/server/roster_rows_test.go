@@ -27,12 +27,11 @@ func openNode(row *frontendv1.RosterRow, number uint32) *frontendv1.RosterOpenRo
 	}
 }
 
-// rosterOf is a joined push at REVISION whose open section holds NODES in one
-// repository section, every other stream the shared ones.
+// rosterOf is a joined push at REVISION whose open section holds NODES, every other stream the shared ones.
 func rosterOf(revision uint64, nodes ...*frontendv1.RosterOpenRow) *frontendv1.RosterPush {
 	push := wholePush(revision)
 	push.Workspaces = &frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{{Entries: rosterwalk.RowEntries(nodes)}}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: nodes},
 	}
 	return push
 }

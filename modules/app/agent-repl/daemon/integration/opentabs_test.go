@@ -88,12 +88,12 @@ var standDownWarnings = []string{
 	"daemon.shimclient.exit", "daemon.shimclient.kill_session", "daemon.workspace.bring_up",
 }
 
-// collapseRepository collapses F's repository section, as the sidebar's fold
-// gesture asks it.
+// collapseRepository collapses F's repository's space, naming its lead, as the
+// sidebar's fold gesture asks it.
 func collapseRepository(t *testing.T, f *fixture) {
 	t.Helper()
 	if _, err := f.d.Client().UpdateSidebarView(f.d.Ctx(), connect.NewRequest(foldSection(&agentreplv1.SidebarViewFoldSection{
-		Section: &agentreplv1.SidebarViewFoldSection_Repository{Repository: &workspacev1.RepositoryRef{Dir: f.repo.Dir}},
+		Section: &agentreplv1.SidebarViewFoldSection_Space{Space: repositoryLeadOf(t, f.d, f.repo.Dir)},
 		Fold:    &agentreplv1.SidebarViewFoldSection_Collapse{Collapse: &agentreplv1.SidebarViewCollapse{}},
 	}))); err != nil {
 		t.Fatalf("UpdateSidebarView(collapse) = error %v", err)

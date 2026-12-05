@@ -22,6 +22,7 @@ import (
 	"agent-repld/internal/shimclient"
 	"agent-repld/internal/vocab"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // epoch is the instant every test's timestamps are relative to, so no
@@ -147,71 +148,27 @@ func (f *fanned) SetRegistrySelected(reg sidebar.Registry, ws ids.WorkspaceID, s
 }
 
 // withSpaceLeads answers REG holding every space's lead, as the store always
-// does (wsm's spaces.go): each repository the registry carries without its
-// lead gains one (repositoryLead), and each subsection without its lead gains
-// one whose id is the subsection's (subsectionLead), each folded as its space
-// is, so a fixture names only the workspaces its case is about.
+// does (wsmtest.SpaceLeads), each fixture lead of a repository folded as its
+// repository is, since a case may fold a repository after building its
+// registry.
 func withSpaceLeads(reg sidebar.Registry) sidebar.Registry {
-	led := map[ids.WorkspaceID]bool{}
-	ledRepo := map[ids.RepoID]bool{}
-	for _, ws := range reg.Workspaces {
-		led[ws.ID] = true
-		if ws.Leads == wsm.SpaceRepository {
-			ledRepo[ws.Repo] = true
-		}
-	}
-	workspaces := slices.Clone(reg.Workspaces)
-	// A FIXTURE LEAD FOLLOWS ITS REPOSITORY'S FOLD, which a case may set after
-	// building its registry, as the store reads a repository's fold off its
-	// lead (wsm's repositoryColumns).
 	folded := map[ids.WorkspaceID]bool{}
 	for _, r := range reg.Repositories {
-		folded[repositoryLeadID(r)] = r.Folded
+		folded[wsmtest.RepositoryLeadID(r.ID)] = r.Folded
 	}
+	workspaces := slices.Clone(reg.Workspaces)
 	for i, ws := range workspaces {
 		if f, ok := folded[ws.ID]; ok {
 			workspaces[i].ChildrenFolded = f
 		}
 	}
-	for _, r := range reg.Repositories {
-		if !ledRepo[r.ID] {
-			workspaces = append(workspaces, repositoryLead(r))
-		}
-	}
-	for _, sub := range reg.Subsections {
-		if !led[ids.WorkspaceID(sub.ID)] {
-			workspaces = append(workspaces, subsectionLead(sub))
-		}
-	}
-	reg.Workspaces = workspaces
+	reg.Workspaces = append(workspaces, wsmtest.SpaceLeads(workspaces, reg.Repositories, reg.Subsections)...)
 	return reg
 }
 
-// repositoryLead is REPO's lead: the workspace on its main checkout, its
-// children fold the repository's.
-func repositoryLead(r wsm.Repository) wsm.Workspace {
-	return wsm.Workspace{
-		ID: repositoryLeadID(r), Repo: r.ID, Dir: r.Dir, Name: "main (" + r.Name + ")", Branch: r.DefaultBranch,
-		CreatedAt: epoch, Leads: wsm.SpaceRepository, ChildrenFolded: r.Folded,
-	}
-}
-
-// repositoryLeadID is the id of REPO's fixture lead (repositoryLead).
+// repositoryLeadID is the id of REPO's fixture lead (wsmtest.SpaceLeads).
 func repositoryLeadID(r wsm.Repository) ids.WorkspaceID {
-	return ids.WorkspaceID("lead-" + string(r.ID))
-}
-
-// subsectionLead is SUB's lead: its id the subsection's, its name and its
-// children fold the subsection's.
-func subsectionLead(sub wsm.Subsection) wsm.Workspace {
-	kind := wsm.SpaceSubsection
-	if sub.OneShots {
-		kind = wsm.SpaceOneShots
-	}
-	return wsm.Workspace{
-		ID: ids.WorkspaceID(sub.ID), Repo: sub.Repo, Dir: "/repos/leads/" + string(sub.ID), Name: sub.Name,
-		Branch: "space-" + string(sub.ID), CreatedAt: epoch, Leads: kind, ChildrenFolded: sub.Folded,
-	}
+	return wsmtest.RepositoryLeadID(r.ID)
 }
 
 // bindFooter binds one workspace's directory on the footer once, as its

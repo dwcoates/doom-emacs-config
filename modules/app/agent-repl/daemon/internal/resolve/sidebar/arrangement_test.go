@@ -335,7 +335,7 @@ func TestArrangedListsEachRunsFamiliesInDrawnOrder(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("repositories = %+v, want one", got)
 	}
-	if shape, want := arrangedShape(got[0]), []string{"w-p(w-k)", "[sub-later: w-m]"}; !equal(shape, want) {
+	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w-p(w-k)", "[sub-later: w-m]"}; !equal(shape, want) {
 		t.Fatalf("entries = %v, want %v", shape, want)
 	}
 }
@@ -381,7 +381,7 @@ func TestArrangedListsASubsectionWhereItStands(t *testing.T) {
 	got := sidebar.Arranged(reg, dlog.NewTestLogger())
 
 	// Assert
-	if shape, want := arrangedShape(got[0]), []string{"w1", "[sub-later: w-m]", "w3"}; !equal(shape, want) {
+	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w1", "[sub-later: w-m]", "w3"}; !equal(shape, want) {
 		t.Fatalf("entries = %v, want %v", shape, want)
 	}
 }
@@ -395,7 +395,7 @@ func TestArrangedListsAnEmptySubsection(t *testing.T) {
 	got := sidebar.Arranged(reg, dlog.NewTestLogger())
 
 	// Assert
-	if len(got) != 1 || !equal(arrangedShape(got[0]), []string{"[sub-empty:]"}) {
+	if len(got) != 1 || !equal(arrangedShape(got[0]), []string{"lead-repo-1", "[sub-empty:]"}) {
 		t.Fatalf("got %+v, want one empty subsection", got)
 	}
 }
@@ -415,7 +415,7 @@ func TestArrangedLeavesOutClosedAndMergedWorkspacesAndHoistsAClosedParentsChildr
 	got := sidebar.Arranged(registry(parent, child, merged, backlogged), dlog.NewTestLogger())
 
 	// Assert
-	if ids := arrangedShape(got[0]); !equal(ids, []string{"w-k", "w-h"}) {
+	if ids := arrangedShape(got[0]); !equal(ids, []string{"lead-repo-1", "w-k", "w-h"}) {
 		t.Fatalf("listed = %v, want the hoisted child and the backlogged one", ids)
 	}
 }
@@ -552,11 +552,11 @@ func TestAOneShotIsDrawnWhereItIsArranged(t *testing.T) {
 			want: []string{"bystander", "[later: parent]"},
 		},
 		{
-			name: "the main workspace's one-shot child stays nested under it",
+			name: "the main workspace's one-shot child is its space's first member",
 			workspaces: []wsm.Workspace{
 				mainWorkspace(placed(workspace("w-m", "main"), 1)), childOf(marked(placed(workspace("w-k", "child"), 2)), workspace("w-m", "main")), placed(workspace("w-b", "bystander"), 3),
 			},
-			want: []string{"main", "bystander", "[later:]"},
+			want: []string{"child", "bystander", "[later:]"},
 		},
 	}
 	for _, tc := range cases {
@@ -708,7 +708,7 @@ func TestArrangedListsAOneShotWhereItIsArranged(t *testing.T) {
 	got := sidebar.Arranged(reg, dlog.NewTestLogger())
 
 	// Assert
-	if shape, want := arrangedShape(got[0]), []string{"w2", "[sub-later: w1]"}; !equal(shape, want) {
+	if shape, want := arrangedShape(got[0]), []string{"lead-repo-1", "w2", "[sub-later: w1]"}; !equal(shape, want) {
 		t.Fatalf("entries = %v, want %v", shape, want)
 	}
 }

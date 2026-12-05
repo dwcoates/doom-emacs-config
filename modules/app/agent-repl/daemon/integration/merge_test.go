@@ -718,10 +718,10 @@ func mergeRepositoryRef(t *testing.T, d *harness.Daemon, repo *harness.Repo) *wo
 // and it is `<worktree>/.git` for an ordinary checkout -- so a worktree's
 // section is found under either spelling rather than the worktree's alone.
 func mergeFindRepoKey(r *frontendv1.RosterPush, dir string) *workspacev1.RepositoryRef {
-	for _, s := range r.GetWorkspaces().GetRepository().GetSections() {
-		switch s.GetKey().GetRepository().GetDir() {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch spaceKey(s).GetDir() {
 		case dir, filepath.Join(dir, ".git"):
-			return s.GetKey().GetRepository()
+			return spaceKey(s)
 		}
 	}
 	return nil

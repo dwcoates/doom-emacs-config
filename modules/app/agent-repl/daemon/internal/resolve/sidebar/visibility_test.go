@@ -51,7 +51,7 @@ func visibilities(t *testing.T, r sidebar.Resolver) map[string]string {
 func foldedOne() sidebar.Registry {
 	reg := registry(workspace(string(theWS), "one"))
 	reg.Repositories[0].Folded = true
-	return reg
+	return withSpaceLeads(reg)
 }
 
 // liveRegistry brings every workspace REG registers to a proven, idle session

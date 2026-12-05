@@ -1654,8 +1654,8 @@ func TestAQueuedMergeLeavesTheOpenCountsAlone(t *testing.T) {
 	if got := roster.GetRecentlyMerged().GetHeader().GetCount(); got.GetWorkspaces() != 0 || got == nil {
 		t.Fatalf("merged header count = %v, want set to 0", got)
 	}
-	if got := roster.GetWorkspaces().GetRepository().GetOpenCount().GetWorkspaces(); got != 3 {
-		t.Fatalf("repository header count = %d, want its 3 open workspaces", got)
+	if got := spaceCount(roster.GetWorkspaces().GetRepository().GetSpaces()[0]).GetWorkspaces(); got != 3 {
+		t.Fatalf("repository's count = %d, want its 3 open workspaces", got)
 	}
 	if got := roster.GetWorkspaces().GetRepository().GetOpenCount().GetWorkspaces(); got != 4 {
 		t.Fatalf("open count = %d, want the 4 open workspaces", got)

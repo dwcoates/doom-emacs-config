@@ -12,6 +12,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/sidebar"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // fakeRegistry answers the arrangement, merge queues and workspace records.
@@ -31,7 +32,9 @@ func (f *fakeRegistry) ReadArrangement(context.Context) (wsm.Arrangement, error)
 	for _, ws := range f.workspaces {
 		all = append(all, ws)
 	}
-	return wsm.Arrangement{Workspaces: all, Repositories: f.repos, Subsections: f.subsections}, f.reposErr
+	// THE STORE ALWAYS HOLDS EVERY SPACE'S LEAD (wsm's spaces.go).
+	return wsm.Arrangement{Workspaces: all, Repositories: f.repos, Subsections: f.subsections,
+		SpaceLeads: wsmtest.SpaceLeads(all, f.repos, f.subsections)}, f.reposErr
 }
 
 func (f *fakeRegistry) AllMergeQueues(context.Context) (map[wsm.RepoKey][]wsm.MergeQueueEntry, error) {

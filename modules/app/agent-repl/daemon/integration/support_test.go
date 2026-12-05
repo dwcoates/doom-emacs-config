@@ -646,8 +646,8 @@ func reportScrolled(t *testing.T, d *harness.Daemon, ws *workspacev1.WorkspaceRe
 // repoRowIDs lists the workspace ids under the repository grouping, in order.
 func repoRowIDs(r *frontendv1.RosterPush) []string {
 	var out []string
-	for _, s := range r.GetWorkspaces().GetRepository().GetSections() {
-		for _, open := range rosterwalk.UnsectionedRows(s) {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		for _, open := range unsectionedRows(s) {
 			out = append(out, open.GetRow().GetWorkspace().GetWorkspace().GetId())
 		}
 	}
@@ -821,4 +821,67 @@ func TestScriptedClaudeEnvPointsAtAnExecutableScript(t *testing.T) {
 	if body, _ := os.ReadFile(path); string(body) != "#!/bin/sh\necho hi\n" {
 		t.Fatalf("script = %q, want the one given", body)
 	}
+}
+
+// spaceKey answers the repository a repository's space header names.
+func spaceKey(space *frontendv1.RosterOpenRow) *workspacev1.RepositoryRef {
+	return space.GetSpace().GetRepository().GetKey().GetRepository()
+}
+
+// unsectionedRows lists SPACE's members that are rows, not a space's header,
+// in drawn order: a repository's rows in no subsection.
+func unsectionedRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() == nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// subsectionsOf lists SPACE's members that are a subsection's header, in
+// drawn order.
+func subsectionsOf(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, child := range space.GetChildren() {
+		if child.GetSpace() != nil {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// spaceRows lists every workspace row SPACE holds, depth-first in drawn order,
+// no header among them.
+func spaceRows(space *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
+	var out []*frontendv1.RosterOpenRow
+	for _, row := range rosterwalk.FlattenOpen(space.GetChildren()) {
+		if row.GetSpace() == nil {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+// repositorySpaceOf answers R's space of the repository at DIR (its worktree
+// or its common dir, `<worktree>/.git`), nil when R draws none.
+func repositorySpaceOf(r *frontendv1.RosterPush, dir string) *frontendv1.RosterOpenRow {
+	for _, space := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch spaceKey(space).GetDir() {
+		case dir, filepath.Join(dir, ".git"):
+			return space
+		}
+	}
+	return nil
+}
+
+// repositoryLeadOf waits for D's roster to draw the repository at DIR and
+// answers its lead's ref: the workspace a fold of the repository names.
+func repositoryLeadOf(t *testing.T, d *harness.Daemon, dir string) *workspacev1.WorkspaceRef {
+	t.Helper()
+	got := awaitRoster(t, d, d.WatchRoster(), "the repository's space", func(r *frontendv1.RosterPush) bool {
+		return repositorySpaceOf(r, dir) != nil
+	})
+	return repositorySpaceOf(got, dir).GetRow().GetWorkspace().GetWorkspace()
 }

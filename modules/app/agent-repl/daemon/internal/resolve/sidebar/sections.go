@@ -590,12 +590,13 @@ func (r *resolver) spaceHeader(node openNode) *frontendv1.RosterOpenRowSpace {
 	return withSpaceKind(out, node.space, node.ws.ID, r.state.divergence[node.space.repo.ID])
 }
 
-// mainWorkspace answers REPO's main workspace (wsm.Workspace.LeadsRepository) as the
-// ref a click on a block divider's name selects, nil when the registry holds
-// none for it or it is closed.
+// mainWorkspace answers REPO's lead (wsm.Workspace.LeadsRepository) as the
+// ref a click on a block divider's name selects, as a click on its space's
+// header does: its header is drawn whatever its own closed state
+// (leadAlwaysListed). Nil when the registry holds none for it.
 func (r *resolver) mainWorkspace(repo wsm.Repository) *workspacev1.WorkspaceRef {
 	for _, ws := range r.state.reg.Workspaces {
-		if ws.Repo == repo.ID && ws.LeadsRepository() && !ws.Closed {
+		if ws.Repo == repo.ID && ws.LeadsRepository() {
 			return ws.Ref()
 		}
 	}

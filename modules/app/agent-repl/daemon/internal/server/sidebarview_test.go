@@ -44,10 +44,6 @@ func openSection() *agentreplv1.SidebarViewFoldSection_Open {
 	return &agentreplv1.SidebarViewFoldSection_Open{Open: &agentreplv1.SidebarViewOpen{}}
 }
 
-func repositorySection(id string) *agentreplv1.SidebarViewFoldSection_Repository {
-	return &agentreplv1.SidebarViewFoldSection_Repository{Repository: &workspacev1.RepositoryRef{Id: id}}
-}
-
 // sent answers the call's success, failing the test on anything else.
 func sent(t *testing.T, h *harness, req *agentreplv1.UpdateSidebarViewRequest) {
 	t.Helper()
@@ -91,55 +87,10 @@ func TestUpdateSidebarViewHandsASectionFoldToTheVerb(t *testing.T) {
 	}
 }
 
-func TestUpdateSidebarViewHandsTheResolvedRepositoryFoldToTheVerb(t *testing.T) {
-	tests := []struct {
-		name string
-		fold *agentreplv1.SidebarViewFoldSection
-		want repositoryFold
-	}{
-		{"collapse", &agentreplv1.SidebarViewFoldSection{Section: repositorySection("repo-1"), Fold: collapseFold()}, repositoryFold{repo: "repo-1", folded: true, requester: workspace.FoldRequester{RPC: "UpdateSidebarView"}}},
-		{"expand", &agentreplv1.SidebarViewFoldSection{Section: repositorySection("repo-1"), Fold: expandFold()}, repositoryFold{repo: "repo-1", folded: false, requester: workspace.FoldRequester{RPC: "UpdateSidebarView"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			h.DB.repositories = append(h.DB.repositories, wsm.Repository{ID: "repo-1", Dir: "/repos/one"})
-
-			// Act
-			sent(t, h, foldChange(tt.fold))
-
-			// Assert
-			if len(h.Verbs.folds) != 1 || h.Verbs.folds[0] != tt.want {
-				t.Fatalf("folds = %+v, want %+v", h.Verbs.folds, tt.want)
-			}
-		})
-	}
-}
-
-func TestARepositoryFoldNamesTheRequestIDItsClientSent(t *testing.T) {
+func TestASpaceFoldNamesTheRequestIDItsClientSent(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.DB.repositories = append(h.DB.repositories, wsm.Repository{ID: "repo-1", Dir: "/repos/one"})
-	req := connect.NewRequest(foldChange(&agentreplv1.SidebarViewFoldSection{Section: repositorySection("repo-1"), Fold: collapseFold()}))
-	req.Header().Set(requestIDHeader, "webhost-c1-7")
-
-	// Act
-	if _, err := h.Client.UpdateSidebarView(context.Background(), req); err != nil {
-		t.Fatalf("UpdateSidebarView: %v", err)
-	}
-
-	// Assert
-	want := workspace.FoldRequester{RPC: "UpdateSidebarView", RequestID: "webhost-c1-7"}
-	if len(h.Verbs.folds) != 1 || h.Verbs.folds[0].requester != want {
-		t.Fatalf("folds = %+v, want one asked by %+v", h.Verbs.folds, want)
-	}
-}
-
-func TestASubsectionFoldNamesTheRequestIDItsClientSent(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	req := connect.NewRequest(foldChange(&agentreplv1.SidebarViewFoldSection{Section: subsectionSection("sub-1"), Fold: collapseFold()}))
+	req := connect.NewRequest(foldChange(&agentreplv1.SidebarViewFoldSection{Section: spaceSection("sub-1"), Fold: collapseFold()}))
 	req.Header().Set(requestIDHeader, "webhost-c1-8")
 
 	// Act
@@ -148,28 +99,8 @@ func TestASubsectionFoldNamesTheRequestIDItsClientSent(t *testing.T) {
 	}
 
 	// Assert
-	if want := `FoldSubsection sub-1 true by UpdateSidebarView "webhost-c1-8"`; len(h.Verbs.arrangements) != 1 || h.Verbs.arrangements[0] != want {
+	if want := `FoldSpace sub-1 true by UpdateSidebarView "webhost-c1-8"`; len(h.Verbs.arrangements) != 1 || h.Verbs.arrangements[0] != want {
 		t.Fatalf("arrangements = %q, want %q", h.Verbs.arrangements, want)
-	}
-}
-
-func TestUpdateSidebarViewRefusesAnUnknownRepositoryBeforeTheVerb(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	resp, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: repositorySection("repo-nope"), Fold: collapseFold()})))
-
-	// Assert
-	if err != nil {
-		t.Fatalf("UpdateSidebarView: %v", err)
-	}
-	if resp.Msg.GetError().GetUnknownRepository() == nil {
-		t.Fatalf("result = %v, want unknown_repository", resp.Msg.GetResult())
-	}
-	if len(h.Verbs.folds) != 0 {
-		t.Fatalf("folds = %+v, want none for an unknown repository", h.Verbs.folds)
 	}
 }
 
@@ -194,7 +125,7 @@ func TestValidateUpdateSidebarViewRequestRefusesAnIncompleteRequest(t *testing.T
 	}{
 		{"no change arm", &agentreplv1.UpdateSidebarViewRequest{}},
 		{"a fold with no section arm", foldChange(&agentreplv1.SidebarViewFoldSection{Fold: expandFold()})},
-		{"a repository fold with no ref", foldChange(&agentreplv1.SidebarViewFoldSection{Section: &agentreplv1.SidebarViewFoldSection_Repository{}, Fold: expandFold()})},
+		{"a space fold with no ref", foldChange(&agentreplv1.SidebarViewFoldSection{Section: &agentreplv1.SidebarViewFoldSection_Space{}, Fold: expandFold()})},
 		{"a fold with no fold arm", foldChange(&agentreplv1.SidebarViewFoldSection{Section: mergedSection()})},
 	}
 	for _, tt := range tests {
@@ -216,7 +147,7 @@ func TestUpdateSidebarViewRefusesAnInvalidRequestBeforeTheVerb(t *testing.T) {
 
 	// Act
 	_, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: &agentreplv1.SidebarViewFoldSection_Repository{}, Fold: collapseFold()})))
+		foldChange(&agentreplv1.SidebarViewFoldSection{Section: &agentreplv1.SidebarViewFoldSection_Space{}, Fold: collapseFold()})))
 
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -227,125 +158,18 @@ func TestUpdateSidebarViewRefusesAnInvalidRequestBeforeTheVerb(t *testing.T) {
 	}
 }
 
-func subsectionSection(id string) *agentreplv1.SidebarViewFoldSection_Subsection {
-	return &agentreplv1.SidebarViewFoldSection_Subsection{Subsection: &agentreplv1.SubsectionRef{Id: id}}
+func spaceSection(id string) *agentreplv1.SidebarViewFoldSection_Space {
+	return &agentreplv1.SidebarViewFoldSection_Space{Space: &workspacev1.WorkspaceRef{Id: id}}
 }
 
-func TestUpdateSidebarViewHandsASubsectionFoldToTheVerb(t *testing.T) {
+func TestUpdateSidebarViewHandsASpaceFoldToTheVerb(t *testing.T) {
 	tests := []struct {
 		name string
 		fold *agentreplv1.SidebarViewFoldSection
 		want string
 	}{
-		{"collapse", &agentreplv1.SidebarViewFoldSection{Section: subsectionSection("sub-1"), Fold: collapseFold()}, `FoldSubsection sub-1 true by UpdateSidebarView ""`},
-		{"expand", &agentreplv1.SidebarViewFoldSection{Section: subsectionSection("sub-1"), Fold: expandFold()}, `FoldSubsection sub-1 false by UpdateSidebarView ""`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-
-			// Act
-			sent(t, h, foldChange(tt.fold))
-
-			// Assert
-			if len(h.Verbs.arrangements) != 1 || h.Verbs.arrangements[0] != tt.want {
-				t.Fatalf("verb calls = %v, want [%s]", h.Verbs.arrangements, tt.want)
-			}
-		})
-	}
-}
-
-func TestUpdateSidebarViewAnswersAnUnknownSubsection(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	h.Verbs.arrangeErr = &workspace.Refusal{Rpc: "UpdateSidebarView", Arm: workspace.ArmUnknownSubsection, Reason: "gone", NotFound: true}
-
-	// Act
-	resp, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: subsectionSection("gone"), Fold: collapseFold()})))
-
-	// Assert
-	if err != nil {
-		t.Fatalf("UpdateSidebarView: %v", err)
-	}
-	if resp.Msg.GetError().GetUnknownSubsection() == nil {
-		t.Fatalf("result = %v, want unknown_subsection", resp.Msg.GetResult())
-	}
-}
-
-func TestUpdateSidebarViewRefusesASubsectionFoldWithNoId(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	_, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: subsectionSection(""), Fold: collapseFold()})))
-
-	// Assert
-	if connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("UpdateSidebarView = %v, want InvalidArgument", err)
-	}
-	if len(h.Verbs.arrangements) != 0 {
-		t.Fatalf("verb calls = %v, want none for a malformed request", h.Verbs.arrangements)
-	}
-}
-
-func TestUpdateSidebarViewAnswersACollapseThatHoldsTheCurrentWorkspace(t *testing.T) {
-	refused := func() error {
-		return &workspace.Refusal{Rpc: "UpdateSidebarView", Arm: workspace.ArmHoldsCurrent, Reason: "holds the current workspace"}
-	}
-	tests := []struct {
-		name    string
-		arrange func(h *harness)
-		section *agentreplv1.SidebarViewFoldSection
-	}{
-		{
-			name: "a repository",
-			arrange: func(h *harness) {
-				h.DB.repositories = append(h.DB.repositories, wsm.Repository{ID: "repo-1", Dir: "/repos/one"})
-				h.Verbs.foldErr = refused()
-			},
-			section: &agentreplv1.SidebarViewFoldSection{Section: repositorySection("repo-1"), Fold: collapseFold()},
-		},
-		{
-			name:    "a subsection",
-			arrange: func(h *harness) { h.Verbs.arrangeErr = refused() },
-			section: &agentreplv1.SidebarViewFoldSection{Section: subsectionSection("sub-1"), Fold: collapseFold()},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			tt.arrange(h)
-
-			// Act
-			resp, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(foldChange(tt.section)))
-
-			// Assert
-			if err != nil {
-				t.Fatalf("UpdateSidebarView: %v", err)
-			}
-			if resp.Msg.GetError().GetHoldsCurrent() == nil {
-				t.Fatalf("result = %v, want holds_current", resp.Msg.GetResult())
-			}
-		})
-	}
-}
-
-func workspaceSection(id string) *agentreplv1.SidebarViewFoldSection_Workspace {
-	return &agentreplv1.SidebarViewFoldSection_Workspace{Workspace: &workspacev1.WorkspaceRef{Id: id}}
-}
-
-func TestUpdateSidebarViewHandsAWorkspaceChildrenFoldToTheVerb(t *testing.T) {
-	tests := []struct {
-		name string
-		fold *agentreplv1.SidebarViewFoldSection
-		want string
-	}{
-		{"collapse", &agentreplv1.SidebarViewFoldSection{Section: workspaceSection("w-1"), Fold: collapseFold()}, `FoldChildren w-1 true by UpdateSidebarView ""`},
-		{"expand", &agentreplv1.SidebarViewFoldSection{Section: workspaceSection("w-1"), Fold: expandFold()}, `FoldChildren w-1 false by UpdateSidebarView ""`},
+		{"collapse", &agentreplv1.SidebarViewFoldSection{Section: spaceSection("w-1"), Fold: collapseFold()}, `FoldSpace w-1 true by UpdateSidebarView ""`},
+		{"expand", &agentreplv1.SidebarViewFoldSection{Section: spaceSection("w-1"), Fold: expandFold()}, `FoldSpace w-1 false by UpdateSidebarView ""`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -370,7 +194,7 @@ func TestUpdateSidebarViewAnswersAnUnknownWorkspace(t *testing.T) {
 
 	// Act
 	resp, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: workspaceSection("gone"), Fold: collapseFold()})))
+		foldChange(&agentreplv1.SidebarViewFoldSection{Section: spaceSection("gone"), Fold: collapseFold()})))
 
 	// Assert
 	if err != nil {
@@ -381,13 +205,13 @@ func TestUpdateSidebarViewAnswersAnUnknownWorkspace(t *testing.T) {
 	}
 }
 
-func TestUpdateSidebarViewRefusesAWorkspaceChildrenFoldWithNoId(t *testing.T) {
+func TestUpdateSidebarViewRefusesASpaceFoldWithNoId(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
 	// Act
 	_, err := h.Client.UpdateSidebarView(context.Background(), connect.NewRequest(
-		foldChange(&agentreplv1.SidebarViewFoldSection{Section: workspaceSection(""), Fold: collapseFold()})))
+		foldChange(&agentreplv1.SidebarViewFoldSection{Section: spaceSection(""), Fold: collapseFold()})))
 
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {

@@ -71,6 +71,7 @@ import (
 	"agent-repld/internal/vendorspend"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 // The test doubles. Every fake EMBEDS its interface, so a method the test never
@@ -433,7 +434,10 @@ func (f *fakeDB) ReadArrangement(context.Context) (wsm.Arrangement, error) {
 	for _, ws := range f.workspaces {
 		workspaces = append(workspaces, ws)
 	}
-	return wsm.Arrangement{Workspaces: workspaces, Repositories: f.repositories, Subsections: f.subsections}, nil
+	// THE STORE ALWAYS HOLDS EVERY SPACE'S LEAD (wsm's spaces.go), so the
+	// arrangement carries the ones the seeded workspaces leave out.
+	return wsm.Arrangement{Workspaces: workspaces, Repositories: f.repositories, Subsections: f.subsections,
+		SpaceLeads: wsmtest.SpaceLeads(workspaces, f.repositories, f.subsections)}, nil
 }
 
 // AllMergeQueues answers the seeded merge queues: whether a workspace has a
@@ -723,10 +727,6 @@ type fakeVerbs struct {
 	arrangement    []sidebar.ArrangedRepository
 	arrangementErr error
 
-	// folds records every FoldRepository the handler resolved onto the verb,
-	// and foldErr is what the verb answers instead.
-	folds   []repositoryFold
-	foldErr error
 	// sectionFolds records every sidebar view change
 	// the handler resolved onto the verbs, and sectionFoldErr is what each of
 	// those verbs answers instead.
@@ -3458,13 +3458,6 @@ func receiveHostEvent(
 	})
 }
 
-// repositoryFold is one FoldRepository the verb received.
-type repositoryFold struct {
-	repo      ids.RepoID
-	folded    bool
-	requester workspace.FoldRequester
-}
-
 func (v *fakeVerbs) Move(_ context.Context, ws, target ids.WorkspaceID) error {
 	v.moves = append(v.moves, [2]ids.WorkspaceID{ws, target})
 	return v.moveErr
@@ -3524,11 +3517,6 @@ func (v *fakeVerbs) PlaceWorkspacesByAgent(_ context.Context, ws []ids.Workspace
 
 func (v *fakeVerbs) SidebarArrangement(context.Context) ([]sidebar.ArrangedRepository, error) {
 	return v.arrangement, v.arrangementErr
-}
-
-func (v *fakeVerbs) FoldRepository(_ context.Context, repo ids.RepoID, folded bool, requester workspace.FoldRequester) error {
-	v.folds = append(v.folds, repositoryFold{repo: repo, folded: folded, requester: requester})
-	return v.foldErr
 }
 
 // sectionFold is one FoldMergedSection (merged), FoldMergeQueueSection
@@ -3992,16 +3980,10 @@ func (f *fakeDB) UnsubscribeWorkspace(_ context.Context, subscriber, followed id
 	return f.endsSub, f.unsubscribeErr
 }
 
-// FoldSubsection records the subsection fold as an arrangement call and
-// answers arrangeErr.
-func (v *fakeVerbs) FoldSubsection(_ context.Context, sub ids.SubsectionID, folded bool, requester workspace.FoldRequester) error {
-	return v.arrange(fmt.Sprintf("FoldSubsection %s %v by %s %q", sub, folded, requester.RPC, requester.RequestID))
-}
-
-// FoldChildren records the workspace's children fold as an arrangement call
-// and answers arrangeErr.
-func (v *fakeVerbs) FoldChildren(_ context.Context, ws ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error {
-	return v.arrange(fmt.Sprintf("FoldChildren %s %v by %s %q", ws, folded, requester.RPC, requester.RequestID))
+// FoldSpace records the space's fold as an arrangement call and answers
+// arrangeErr, so a test can refuse it.
+func (v *fakeVerbs) FoldSpace(_ context.Context, lead ids.WorkspaceID, folded bool, requester workspace.FoldRequester) error {
+	return v.arrange(fmt.Sprintf("FoldSpace %s %v by %s %q", lead, folded, requester.RPC, requester.RequestID))
 }
 
 // reconnects answers the harness's reconnect tracker, building it on first

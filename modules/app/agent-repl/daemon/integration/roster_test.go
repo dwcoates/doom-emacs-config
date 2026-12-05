@@ -150,7 +150,7 @@ func TestASubsectionMovedBeforeAWorkspaceTakesItsTabsThere(t *testing.T) {
 		refs[open.GetRow().GetWorkspace().GetWorkspace().GetId()] = open.GetRow().GetWorkspace().GetWorkspace()
 	}
 	created := arrange(t, d, &agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_CreateSubsection{
-		CreateSubsection: &agentreplv1.ArrangeCreateSubsection{Repository: first.GetWorkspaces().GetRepository().GetSections()[0].GetKey().GetRepository(), Name: "foo"}}}).GetCreated()
+		CreateSubsection: &agentreplv1.ArrangeCreateSubsection{Repository: spaceKey(first.GetWorkspaces().GetRepository().GetSpaces()[0]), Name: "foo"}}}).GetCreated()
 	arrange(t, d, &agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_PlaceWorkspace{
 		PlaceWorkspace: &agentreplv1.ArrangePlaceWorkspace{
 			Workspace: refs[order[3]],
@@ -166,8 +166,8 @@ func TestASubsectionMovedBeforeAWorkspaceTakesItsTabsThere(t *testing.T) {
 	// Assert: the sidebar draws it between the first two rows, and the tab
 	// bar walks its workspace there.
 	awaitRoster(t, d, roster, "the subsection between the first two rows", func(r *frontendv1.RosterPush) bool {
-		entries := r.GetWorkspaces().GetRepository().GetSections()[0].GetEntries()
-		return len(entries) == 4 && entries[1].GetSubsection().GetNamed().GetKey().GetSubsectionId() == created.GetId() &&
+		entries := r.GetWorkspaces().GetRepository().GetSpaces()[0].GetChildren()
+		return len(entries) == 4 && entries[1].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
 			sameOrder(tabBarIDs(r), []string{order[0], order[3], order[1], order[2]})
 	})
 }
@@ -185,7 +185,7 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 	harness.OpenAndStart(t, d, b)
 	first := awaitRoster(t, d, roster, "two tabs", func(r *frontendv1.RosterPush) bool { return len(tabBarIDs(r)) == 2 })
 	created := arrange(t, d, &agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_CreateSubsection{
-		CreateSubsection: &agentreplv1.ArrangeCreateSubsection{Repository: first.GetWorkspaces().GetRepository().GetSections()[0].GetKey().GetRepository(), Name: "later"}}}).GetCreated()
+		CreateSubsection: &agentreplv1.ArrangeCreateSubsection{Repository: spaceKey(first.GetWorkspaces().GetRepository().GetSpaces()[0]), Name: "later"}}}).GetCreated()
 	arrange(t, d, &agentreplv1.ArrangeSidebarRequest{Change: &agentreplv1.ArrangeSidebarRequest_PlaceWorkspace{
 		PlaceWorkspace: &agentreplv1.ArrangePlaceWorkspace{
 			Workspace: b,
@@ -196,7 +196,7 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 	// Act.
 	resp, err := d.Client().UpdateSidebarView(d.Ctx(), connect.NewRequest(&agentreplv1.UpdateSidebarViewRequest{
 		Change: &agentreplv1.UpdateSidebarViewRequest_FoldSection{FoldSection: &agentreplv1.SidebarViewFoldSection{
-			Section: &agentreplv1.SidebarViewFoldSection_Subsection{Subsection: created},
+			Section: &agentreplv1.SidebarViewFoldSection_Space{Space: &workspacev1.WorkspaceRef{Id: created.GetId()}},
 			Fold:    &agentreplv1.SidebarViewFoldSection_Collapse{Collapse: &agentreplv1.SidebarViewCollapse{}},
 		}}}))
 
@@ -205,8 +205,8 @@ func TestFoldingASubsectionFoldsItsWorkspacesTabs(t *testing.T) {
 		t.Fatalf("UpdateSidebarView = (%v, %v), want success", resp, err)
 	}
 	awaitRoster(t, d, roster, "the subsection collapsed and b's tab folded", func(r *frontendv1.RosterPush) bool {
-		subs := rosterwalk.Subsections(r.GetWorkspaces().GetRepository().GetSections()[0])
-		if len(subs) != 1 || subs[0].GetCollapsed() == nil {
+		subs := subsectionsOf(r.GetWorkspaces().GetRepository().GetSpaces()[0])
+		if len(subs) != 1 || subs[0].GetChildrenFold().GetCollapsed() == nil {
 			return false
 		}
 		for _, open := range rosterwalk.OpenRows(r.GetWorkspaces()) {

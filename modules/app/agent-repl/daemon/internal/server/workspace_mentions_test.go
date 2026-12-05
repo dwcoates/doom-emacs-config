@@ -33,19 +33,15 @@ func mentionRowIn(id, name, repository string, children ...*frontendv1.RosterOpe
 	return &frontendv1.RosterOpenRow{Row: row, Children: children}
 }
 
-// mentionRoster is a roster whose one repository section holds ROWS, in no
-// subsection, and whose backlog holds BACKLOGGED.
+// mentionRoster is a roster whose open section holds ROWS, and whose backlog
+// holds BACKLOGGED.
 func mentionRoster(rows []*frontendv1.RosterOpenRow, backlog ...*frontendv1.RosterOpenRow) *frontendv1.WorkspaceRoster {
-	section := &frontendv1.RosterRepoSection{}
-	for _, row := range rows {
-		section.Entries = append(section.Entries, &frontendv1.RosterRepoEntry{Entry: &frontendv1.RosterRepoEntry_Row{Row: row}})
-	}
 	var backlogRows []*frontendv1.RosterBacklogRow
 	for _, row := range backlog {
 		backlogRows = append(backlogRows, &frontendv1.RosterBacklogRow{Row: row.GetRow()})
 	}
 	return &frontendv1.WorkspaceRoster{
-		Repository: &frontendv1.RosterRepositoryView{Sections: []*frontendv1.RosterRepoSection{section}},
+		Repository: &frontendv1.RosterRepositoryView{Spaces: rows},
 		Backlog:    &frontendv1.RosterBacklogSection{BacklogRows: &frontendv1.RosterBacklogRows{Rows: backlogRows}},
 	}
 }
