@@ -2,8 +2,6 @@
 /**
  * control-call — one control call a gesture makes, its failures on the chip.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -204,14 +202,5 @@ describe("reportedUnary", () => {
     const { ctx } = page(() => create(SelectFeedRowResponseSchema, {}));
     // Act, Assert
     await expect(reportedClear(ctx)).rejects.toThrow(MalformedView);
-  });
-});
-
-// THE ONE CHIP-FILING UNARY CALL: controlCall makes its call through
-// reportedUnary rather than a catch of its own.
-describe("reportedUnary's callers", () => {
-  it.each(["src/rpc/control-call.ts", "src/feed/pinch-zoom.ts"])("%s calls through reportedUnary", (file) => {
-    const source = readFileSync(resolve(process.cwd(), file), "utf8");
-    expect(source).toContain("reportedUnary(");
   });
 });

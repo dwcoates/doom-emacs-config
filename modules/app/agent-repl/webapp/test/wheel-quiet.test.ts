@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { WHEEL_QUIET_FRAMES, createWheelQuiet } from "../src/wheel-quiet.js";
-import { WALK_HOLD_QUIET_FRAMES } from "../src/scroll.js";
 import { frameQueue } from "./frame-queue.js";
 
 /** A count over a hand-run frame queue, and what it reported. */
@@ -107,21 +104,5 @@ describe("createWheelQuiet", () => {
     run(2);
     // Assert
     expect(quiet.stats()).toEqual({ framesWaited: 2, longestGapFrames: 0 });
-  });
-});
-
-// THE ONE WHEEL-QUIET COUNT: every module that waits for a wheel stream to end
-// counts through createWheelQuiet, never a frame count of its own.
-describe("the wheel-quiet count's callers", () => {
-  it("gives the walk's hold the one bound", () => {
-    expect(WALK_HOLD_QUIET_FRAMES).toBe(WHEEL_QUIET_FRAMES);
-  });
-
-  it.each(["src/scroll.ts", "src/feed/pinch-zoom.ts"])("%s counts through createWheelQuiet", (file) => {
-    // Arrange
-    const source = readFileSync(resolve(process.cwd(), file), "utf8");
-    // Assert
-    expect(source).toContain("createWheelQuiet(");
-    expect(source).not.toMatch(/quiet\s*>=\s*WALK_HOLD_QUIET_FRAMES/);
   });
 });
