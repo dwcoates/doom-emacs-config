@@ -3025,8 +3025,8 @@ func TestTheShippedSubsectionPlacementBriefNamesTheVerbs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Splice: %v", err)
 	}
-	for _, want := range []string{"agent-repld workspace subsections here", "agent-repld workspace place here -subsection NAME",
-		"agent-repld workspace place here WS... -new-subsection NAME",
+	for _, want := range []string{"agent-repld workspace spaces here", "agent-repld workspace set here -parent NAME",
+		"agent-repld workspace set here -parent NAME -new-subsection", "agent-repld workspace set WS -parent NAME",
 		"read what it points at"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("brief = %q, want it to name %q", text, want)
