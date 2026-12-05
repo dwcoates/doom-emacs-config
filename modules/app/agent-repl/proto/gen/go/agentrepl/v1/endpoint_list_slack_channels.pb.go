@@ -175,6 +175,7 @@ type ListSlackChannelsSuccess struct {
 	//
 	//	*ListSlackChannelsSuccess_Listed
 	//	*ListSlackChannelsSuccess_Pending
+	//	*ListSlackChannelsSuccess_Off
 	Listing       isListSlackChannelsSuccess_Listing `protobuf_oneof:"listing"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -235,6 +236,15 @@ func (x *ListSlackChannelsSuccess) GetPending() *ListSlackChannelsPending {
 	return nil
 }
 
+func (x *ListSlackChannelsSuccess) GetOff() *ListSlackChannelsOff {
+	if x != nil {
+		if x, ok := x.Listing.(*ListSlackChannelsSuccess_Off); ok {
+			return x.Off
+		}
+	}
+	return nil
+}
+
 type isListSlackChannelsSuccess_Listing interface {
 	isListSlackChannelsSuccess_Listing()
 }
@@ -250,9 +260,18 @@ type ListSlackChannelsSuccess_Pending struct {
 	Pending *ListSlackChannelsPending `protobuf:"bytes,2,opt,name=pending,proto3,oneof"`
 }
 
+type ListSlackChannelsSuccess_Off struct {
+	// The Slack features are off (AGENT_REPL_SLACK is not `on`), so the
+	// daemon reads no channels at all. A composer offers nothing; the user
+	// who types `#` has not asked for Slack, so no workspace is told.
+	Off *ListSlackChannelsOff `protobuf:"bytes,3,opt,name=off,proto3,oneof"`
+}
+
 func (*ListSlackChannelsSuccess_Listed) isListSlackChannelsSuccess_Listing() {}
 
 func (*ListSlackChannelsSuccess_Pending) isListSlackChannelsSuccess_Listing() {}
+
+func (*ListSlackChannelsSuccess_Off) isListSlackChannelsSuccess_Listing() {}
 
 // The channels, as the last successful read answered them. A later read that
 // fails leaves these standing (the failure is the daemon's log's), so a
@@ -341,6 +360,44 @@ func (*ListSlackChannelsPending) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{4}
 }
 
+// The Slack features are off, so no channels are read. DELIBERATELY EMPTY:
+// the variable that turns them on is the whole fact.
+type ListSlackChannelsOff struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSlackChannelsOff) Reset() {
+	*x = ListSlackChannelsOff{}
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSlackChannelsOff) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSlackChannelsOff) ProtoMessage() {}
+
+func (x *ListSlackChannelsOff) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSlackChannelsOff.ProtoReflect.Descriptor instead.
+func (*ListSlackChannelsOff) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{5}
+}
+
 // The daemon holds no list of channels. Validation failures are Connect
 // InvalidArgument, never an arm.
 type ListSlackChannelsError struct {
@@ -357,7 +414,7 @@ type ListSlackChannelsError struct {
 
 func (x *ListSlackChannelsError) Reset() {
 	*x = ListSlackChannelsError{}
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -369,7 +426,7 @@ func (x *ListSlackChannelsError) String() string {
 func (*ListSlackChannelsError) ProtoMessage() {}
 
 func (x *ListSlackChannelsError) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[5]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -382,7 +439,7 @@ func (x *ListSlackChannelsError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSlackChannelsError.ProtoReflect.Descriptor instead.
 func (*ListSlackChannelsError) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{5}
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListSlackChannelsError) GetCause() isListSlackChannelsError_Cause {
@@ -427,7 +484,7 @@ type ListSlackChannelsReadFailed struct {
 
 func (x *ListSlackChannelsReadFailed) Reset() {
 	*x = ListSlackChannelsReadFailed{}
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +496,7 @@ func (x *ListSlackChannelsReadFailed) String() string {
 func (*ListSlackChannelsReadFailed) ProtoMessage() {}
 
 func (x *ListSlackChannelsReadFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[6]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -452,7 +509,7 @@ func (x *ListSlackChannelsReadFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSlackChannelsReadFailed.ProtoReflect.Descriptor instead.
 func (*ListSlackChannelsReadFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{6}
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListSlackChannelsReadFailed) GetDetail() string {
@@ -487,7 +544,7 @@ type SlackChannel struct {
 
 func (x *SlackChannel) Reset() {
 	*x = SlackChannel{}
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +556,7 @@ func (x *SlackChannel) String() string {
 func (*SlackChannel) ProtoMessage() {}
 
 func (x *SlackChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[7]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +569,7 @@ func (x *SlackChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlackChannel.ProtoReflect.Descriptor instead.
 func (*SlackChannel) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{7}
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SlackChannel) GetId() string {
@@ -588,7 +645,7 @@ type SlackChannelPublic struct {
 
 func (x *SlackChannelPublic) Reset() {
 	*x = SlackChannelPublic{}
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -600,7 +657,7 @@ func (x *SlackChannelPublic) String() string {
 func (*SlackChannelPublic) ProtoMessage() {}
 
 func (x *SlackChannelPublic) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[8]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -613,7 +670,7 @@ func (x *SlackChannelPublic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlackChannelPublic.ProtoReflect.Descriptor instead.
 func (*SlackChannelPublic) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{8}
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{9}
 }
 
 // The channel is private.
@@ -625,7 +682,7 @@ type SlackChannelPrivate struct {
 
 func (x *SlackChannelPrivate) Reset() {
 	*x = SlackChannelPrivate{}
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +694,7 @@ func (x *SlackChannelPrivate) String() string {
 func (*SlackChannelPrivate) ProtoMessage() {}
 
 func (x *SlackChannelPrivate) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[9]
+	mi := &file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +707,7 @@ func (x *SlackChannelPrivate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlackChannelPrivate.ProtoReflect.Descriptor instead.
 func (*SlackChannelPrivate) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{9}
+	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP(), []int{10}
 }
 
 var File_agentrepl_v1_endpoint_list_slack_channels_proto protoreflect.FileDescriptor
@@ -662,14 +719,16 @@ const file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDesc = "" +
 	"\x19ListSlackChannelsResponse\x12B\n" +
 	"\asuccess\x18\x01 \x01(\v2&.agentrepl.v1.ListSlackChannelsSuccessH\x00R\asuccess\x12<\n" +
 	"\x05error\x18\x02 \x01(\v2$.agentrepl.v1.ListSlackChannelsErrorH\x00R\x05errorB\b\n" +
-	"\x06result\"\xaa\x01\n" +
+	"\x06result\"\xe2\x01\n" +
 	"\x18ListSlackChannelsSuccess\x12?\n" +
 	"\x06listed\x18\x01 \x01(\v2%.agentrepl.v1.ListSlackChannelsListedH\x00R\x06listed\x12B\n" +
-	"\apending\x18\x02 \x01(\v2&.agentrepl.v1.ListSlackChannelsPendingH\x00R\apendingB\t\n" +
+	"\apending\x18\x02 \x01(\v2&.agentrepl.v1.ListSlackChannelsPendingH\x00R\apending\x126\n" +
+	"\x03off\x18\x03 \x01(\v2\".agentrepl.v1.ListSlackChannelsOffH\x00R\x03offB\t\n" +
 	"\alisting\"Q\n" +
 	"\x17ListSlackChannelsListed\x126\n" +
 	"\bchannels\x18\x01 \x03(\v2\x1a.agentrepl.v1.SlackChannelR\bchannels\"\x1a\n" +
-	"\x18ListSlackChannelsPending\"o\n" +
+	"\x18ListSlackChannelsPending\"\x16\n" +
+	"\x14ListSlackChannelsOff\"o\n" +
 	"\x16ListSlackChannelsError\x12L\n" +
 	"\vread_failed\x18\x01 \x01(\v2).agentrepl.v1.ListSlackChannelsReadFailedH\x00R\n" +
 	"readFailedB\a\n" +
@@ -701,33 +760,35 @@ func file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_agentrepl_v1_endpoint_list_slack_channels_proto_goTypes = []any{
 	(*ListSlackChannelsRequest)(nil),    // 0: agentrepl.v1.ListSlackChannelsRequest
 	(*ListSlackChannelsResponse)(nil),   // 1: agentrepl.v1.ListSlackChannelsResponse
 	(*ListSlackChannelsSuccess)(nil),    // 2: agentrepl.v1.ListSlackChannelsSuccess
 	(*ListSlackChannelsListed)(nil),     // 3: agentrepl.v1.ListSlackChannelsListed
 	(*ListSlackChannelsPending)(nil),    // 4: agentrepl.v1.ListSlackChannelsPending
-	(*ListSlackChannelsError)(nil),      // 5: agentrepl.v1.ListSlackChannelsError
-	(*ListSlackChannelsReadFailed)(nil), // 6: agentrepl.v1.ListSlackChannelsReadFailed
-	(*SlackChannel)(nil),                // 7: agentrepl.v1.SlackChannel
-	(*SlackChannelPublic)(nil),          // 8: agentrepl.v1.SlackChannelPublic
-	(*SlackChannelPrivate)(nil),         // 9: agentrepl.v1.SlackChannelPrivate
+	(*ListSlackChannelsOff)(nil),        // 5: agentrepl.v1.ListSlackChannelsOff
+	(*ListSlackChannelsError)(nil),      // 6: agentrepl.v1.ListSlackChannelsError
+	(*ListSlackChannelsReadFailed)(nil), // 7: agentrepl.v1.ListSlackChannelsReadFailed
+	(*SlackChannel)(nil),                // 8: agentrepl.v1.SlackChannel
+	(*SlackChannelPublic)(nil),          // 9: agentrepl.v1.SlackChannelPublic
+	(*SlackChannelPrivate)(nil),         // 10: agentrepl.v1.SlackChannelPrivate
 }
 var file_agentrepl_v1_endpoint_list_slack_channels_proto_depIdxs = []int32{
-	2, // 0: agentrepl.v1.ListSlackChannelsResponse.success:type_name -> agentrepl.v1.ListSlackChannelsSuccess
-	5, // 1: agentrepl.v1.ListSlackChannelsResponse.error:type_name -> agentrepl.v1.ListSlackChannelsError
-	3, // 2: agentrepl.v1.ListSlackChannelsSuccess.listed:type_name -> agentrepl.v1.ListSlackChannelsListed
-	4, // 3: agentrepl.v1.ListSlackChannelsSuccess.pending:type_name -> agentrepl.v1.ListSlackChannelsPending
-	7, // 4: agentrepl.v1.ListSlackChannelsListed.channels:type_name -> agentrepl.v1.SlackChannel
-	6, // 5: agentrepl.v1.ListSlackChannelsError.read_failed:type_name -> agentrepl.v1.ListSlackChannelsReadFailed
-	8, // 6: agentrepl.v1.SlackChannel.public_channel:type_name -> agentrepl.v1.SlackChannelPublic
-	9, // 7: agentrepl.v1.SlackChannel.private_channel:type_name -> agentrepl.v1.SlackChannelPrivate
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	2,  // 0: agentrepl.v1.ListSlackChannelsResponse.success:type_name -> agentrepl.v1.ListSlackChannelsSuccess
+	6,  // 1: agentrepl.v1.ListSlackChannelsResponse.error:type_name -> agentrepl.v1.ListSlackChannelsError
+	3,  // 2: agentrepl.v1.ListSlackChannelsSuccess.listed:type_name -> agentrepl.v1.ListSlackChannelsListed
+	4,  // 3: agentrepl.v1.ListSlackChannelsSuccess.pending:type_name -> agentrepl.v1.ListSlackChannelsPending
+	5,  // 4: agentrepl.v1.ListSlackChannelsSuccess.off:type_name -> agentrepl.v1.ListSlackChannelsOff
+	8,  // 5: agentrepl.v1.ListSlackChannelsListed.channels:type_name -> agentrepl.v1.SlackChannel
+	7,  // 6: agentrepl.v1.ListSlackChannelsError.read_failed:type_name -> agentrepl.v1.ListSlackChannelsReadFailed
+	9,  // 7: agentrepl.v1.SlackChannel.public_channel:type_name -> agentrepl.v1.SlackChannelPublic
+	10, // 8: agentrepl.v1.SlackChannel.private_channel:type_name -> agentrepl.v1.SlackChannelPrivate
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_list_slack_channels_proto_init() }
@@ -742,11 +803,12 @@ func file_agentrepl_v1_endpoint_list_slack_channels_proto_init() {
 	file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[2].OneofWrappers = []any{
 		(*ListSlackChannelsSuccess_Listed)(nil),
 		(*ListSlackChannelsSuccess_Pending)(nil),
+		(*ListSlackChannelsSuccess_Off)(nil),
 	}
-	file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[5].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[6].OneofWrappers = []any{
 		(*ListSlackChannelsError_ReadFailed)(nil),
 	}
-	file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[7].OneofWrappers = []any{
+	file_agentrepl_v1_endpoint_list_slack_channels_proto_msgTypes[8].OneofWrappers = []any{
 		(*SlackChannel_PublicChannel)(nil),
 		(*SlackChannel_PrivateChannel)(nil),
 	}
@@ -756,7 +818,7 @@ func file_agentrepl_v1_endpoint_list_slack_channels_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDesc), len(file_agentrepl_v1_endpoint_list_slack_channels_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

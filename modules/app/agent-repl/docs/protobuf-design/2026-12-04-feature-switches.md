@@ -28,3 +28,11 @@ One increment: the two arms and their messages. No transport, endpoint or conven
 - WHY: with the Chess.com features off, no session may offer the board tool (the owner ruled every Chess.com piece is unbuilt while off). The shim cannot read the daemon's features, and the daemon is the one authority, so it states the tools on the profile it already sends.
 - A message per tool rather than a `bool`: the tool is a thing offered, and a later prop of it lands on its own message. The wrapper is required, not optional, so a daemon that forgot to state the tools is refused (as `standing` and `landing` are) instead of read as "no tools".
 - Consequences: `daemon/internal/workspace/sessions.go` (the one producer) sets it from the daemon's features; the shim validates it (`service/validate/requests.ts`), carries it on `AgentProfile`, and registers the agent-repl MCP server only when a tool is offered (`sdk/agent-repl-mcp.ts`). Every shim test that builds an agent profile states it. Sweep: nothing obviated.
+
+### `off` (3) on `agentrepl.v1.ListSlackChannelsSuccess.listing`
+
+- WHAT: an empty `ListSlackChannelsOff` arm: the Slack features are off, so the daemon reads no channels.
+- WHY: with Slack off the daemon builds no channel directory; answering `listed` with no channels would state a falsehood (that the user is in no channel), and `pending` would promise a read that never comes.
+- It is an answer, not a failure, so it sits in the success arm per the outcome convention.
+- No Configuration Monitor report: a `#` in the composer is not a request for Slack (it also starts `#<number>` references), so telling the workspace about Slack every time would be noise.
+- Consequences: the daemon's off channel source answers it; Emacs's composer completion (`lisp/slack-channel-completion.el`) offers nothing on it, and the wire decoder (`lisp/wire-host.el`) and the fake daemon learn the arm. Sweep: nothing obviated.

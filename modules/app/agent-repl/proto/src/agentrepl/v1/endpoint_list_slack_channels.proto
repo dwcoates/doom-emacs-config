@@ -48,6 +48,10 @@ message ListSlackChannelsSuccess {
     // No read has answered since this daemon started, and one is under way
     // now. A composer offers nothing and asks again at its next `#`.
     ListSlackChannelsPending pending = 2;
+    // The Slack features are off (AGENT_REPL_SLACK is not `on`), so the
+    // daemon reads no channels at all. A composer offers nothing; the user
+    // who types `#` has not asked for Slack, so no workspace is told.
+    ListSlackChannelsOff off = 3;
   }
 }
 
@@ -63,6 +67,10 @@ message ListSlackChannelsListed {
 
 // The first read of the channels has not answered yet.
 message ListSlackChannelsPending {}
+
+// The Slack features are off, so no channels are read. DELIBERATELY EMPTY:
+// the variable that turns them on is the whole fact.
+message ListSlackChannelsOff {}
 
 // The daemon holds no list of channels. Validation failures are Connect
 // InvalidArgument, never an arm.
