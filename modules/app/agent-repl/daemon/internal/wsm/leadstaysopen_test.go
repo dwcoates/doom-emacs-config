@@ -159,3 +159,96 @@ func TestTheLeadsAreRestoredBesideTheIncumbentAndRefusedOnceItHasEnded(t *testin
 		t.Fatalf("migrations 250 and 251 are %v and %v, want additive then a constraint", restored.Kind, constraint.Kind)
 	}
 }
+
+// strandLeads arranges, in the file at PATH, a backlogged lead and a closed
+// lead, each carrying a projected cache lapse, in repositories of their own.
+func strandLeads(t *testing.T, path string) {
+	t.Helper()
+	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-l1', '/tmp/l1', 'l1', 'master', 201), ('repo-l2', '/tmp/l2', 'l2', 'master', 202)`)
+	for _, row := range [][2]string{{"ws-lead-hidden", "repo-l1"}, {"ws-lead-closed", "repo-l2"}} {
+		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
+			VALUES (?, ?, '/tmp/' || ?, ?, 'master', 'master', 0, 0, 0, 1, 'repository')`, row[0], row[1], row[0], row[0])
+	}
+	execRaw(t, path, `UPDATE workspaces SET backlogged = 1, backlogged_at = 5, cache_lapses_at = 9, cache_lapse_gated_tokens = 100 WHERE id = 'ws-lead-hidden'`)
+	execRaw(t, path, `UPDATE workspaces SET closed = 1, closure_at = 5, closure_by = 'user', closure_how = 'closed', cache_lapses_at = 9 WHERE id = 'ws-lead-closed'`)
+}
+
+func TestARestoredLeadCarriesNoCacheLapseAndTheRegistryDecodes(t *testing.T) {
+	tests := []struct {
+		name string
+		open func(t *testing.T, path string) DB
+	}{
+		{name: "after the join's restore (250)", open: func(t *testing.T, path string) DB {
+			db, err := OpenJoining(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+			if err != nil {
+				t.Fatalf("OpenJoining: %v", err)
+			}
+			return db
+		}},
+		{name: "after the constraint's restore (251)", open: func(t *testing.T, path string) DB {
+			db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			return db
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := fixtureAt(t, 249)
+			strandLeads(t, path)
+
+			// Act
+			db := tt.open(t, path)
+			defer db.Close()
+			workspaces, err := db.ListWorkspaces(context.Background())
+
+			// Assert
+			if err != nil {
+				t.Fatalf("ListWorkspaces = %v, want the whole registry decoded", err)
+			}
+			for _, ws := range workspaces {
+				if (ws.ID == "ws-lead-hidden" || ws.ID == "ws-lead-closed") && (ws.Backlogged || ws.Closed || ws.CacheLapse != nil) {
+					t.Errorf("%s = backlogged %v closed %v lapse %+v, want it restored with no lapse", ws.ID, ws.Backlogged, ws.Closed, ws.CacheLapse)
+				}
+			}
+			if got := rawScalar[int](t, path, `SELECT life FROM workspaces WHERE id = 'ws-lead-closed'`); got != 1 {
+				t.Errorf("the restored closed lead's life = %d, want a new one, as a reopen starts", got)
+			}
+		})
+	}
+}
+
+func TestLayout252ClearsTheLapsesTheFirstRestoreStranded(t *testing.T) {
+	// Arrange: a file at 251 whose leads the first restore left open with
+	// their projected lapses, and a backlogged workspace whose lapse stands.
+	path := fixtureAt(t, 251)
+	execRaw(t, path, `DROP TRIGGER IF EXISTS workspaces_repository_lead_stays_open_on_update`)
+	strandLeads(t, path)
+	execRaw(t, path, `UPDATE workspaces SET backlogged = 0, backlogged_at = NULL, closed = 0, closure_at = NULL, closure_by = NULL, closure_how = NULL WHERE id IN ('ws-lead-hidden', 'ws-lead-closed')`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, backlogged, backlogged_at, cache_lapses_at)
+		VALUES ('ws-hidden', 'repo-l1', '/tmp/hidden', 'hidden', 'hidden', 'master', 'ws-lead-hidden', 0, 0, 0, 1, 1, 5, 9)`)
+
+	// Act
+	db, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open on a layout-251 database: %v", err)
+	}
+	defer db.Close()
+	_, lerr := db.ListWorkspaces(context.Background())
+
+	// Assert
+	if lerr != nil {
+		t.Fatalf("ListWorkspaces = %v, want the whole registry decoded", lerr)
+	}
+	if got := rawScalar[int](t, path, `SELECT count(*) FROM workspaces WHERE id IN ('ws-lead-hidden', 'ws-lead-closed') AND cache_lapses_at IS NULL AND cache_lapse_gated_tokens IS NULL`); got != 2 {
+		t.Errorf("%d stranded lapses cleared, want both", 2-got)
+	}
+	if got := rawScalar[int](t, path, `SELECT count(*) FROM workspaces WHERE id = 'ws-hidden' AND cache_lapses_at = 9`); got != 1 {
+		t.Errorf("a backlogged workspace's lapse was cleared, want it kept")
+	}
+	if migration := migrationTo(t, 252); migration.Kind != MigrationAdditive {
+		t.Fatalf("migration 252 is %v, want additive", migration.Kind)
+	}
+}

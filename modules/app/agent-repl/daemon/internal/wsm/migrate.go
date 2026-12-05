@@ -529,6 +529,9 @@ var migrations = []migration{
 	// IT IS A CONSTRAINT: its refusals wait until the previous build has
 	// ended (leadstaysopen.go).
 	{To: 251, Name: "repository_lead_stays_open", Kind: MigrationConstraint, DDL: repositoryLeadStaysOpenDDL},
+	// IT IS ADDITIVE: a repair into a shape every build reads
+	// (leadstaysopen.go).
+	{To: 252, Name: "stranded_cache_lapses_cleared", Kind: MigrationAdditive, DDL: strandedCacheLapsesClearedDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
