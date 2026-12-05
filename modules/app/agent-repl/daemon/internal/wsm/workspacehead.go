@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/sqlrows"
 	workspacev1 "agentrepl/proto/workspace/v1"
 )
@@ -152,7 +153,7 @@ const MergeQueueSpaceName = "merge queue"
 // MergeQueueSpaceName and a subsection's or the one-shots' lead by its
 // space's name, which is its own.
 func (s *store) SpaceLeadHeadsNamed(ctx context.Context, name string, within *RepoID) ([]WorkspaceHead, error) {
-	fields := dlog.Context{"name": name, "within": optionalRepo(within)}
+	fields := dlog.Context{"name": name, "within": ids.Optional(within)}
 	key := strings.ToLower(strings.TrimSpace(name))
 	return s.workspaceHeads(ctx, "daemon.wsm.space_lead_heads_named", fields,
 		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE
@@ -162,14 +163,6 @@ func (s *store) SpaceLeadHeadsNamed(ctx context.Context, name string, within *Re
 		     OR (leads IN ('subsection', 'one_shots') AND lower(trim(name)) = ?)))
 		 ORDER BY created_at, id`,
 		key, nullableID(within), key, MergeQueueSpaceName, key)
-}
-
-// optionalRepo is REPO for a record, empty when nil.
-func optionalRepo(repo *RepoID) string {
-	if repo == nil {
-		return ""
-	}
-	return string(*repo)
 }
 
 // workspaceHeads is the one read of a set of heads, all-or-nothing.

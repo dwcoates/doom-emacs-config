@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/sqlrows"
 )
 
 // THE LEADS THAT CHECK THEIR REPOSITORY (stage 4 of the spaces plan,
@@ -286,7 +287,7 @@ func (s *store) RetireProductionMediator(ctx context.Context, ws WorkspaceID) (W
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n == 0 {
+		if touched, err := sqlrows.TouchedRow(res); err != nil || !touched {
 			return err
 		}
 		if lead == ws {

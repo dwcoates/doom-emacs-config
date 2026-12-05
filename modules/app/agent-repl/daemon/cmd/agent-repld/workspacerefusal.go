@@ -385,4 +385,3 @@ func describeFindRefusal(e *agentreplv1.FindWorkspacesError) (string, error) {
 	}
 	return "", undescribed("finding workspaces", e)
 }
-

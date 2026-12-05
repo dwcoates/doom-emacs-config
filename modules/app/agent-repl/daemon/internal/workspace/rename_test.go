@@ -875,4 +875,3 @@ func TestSetNameMovesAWorkspaceWhoseForkedMergeLandsAnotherBranch(t *testing.T) 
 		t.Fatalf("SetName = (%+v, %v), want the move owed: the merge names another branch", renamed, err)
 	}
 }
-
