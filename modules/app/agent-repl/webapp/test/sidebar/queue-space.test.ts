@@ -272,7 +272,7 @@ describe("the merge queue's header", () => {
     decorateQueueHeader(box, label, u, sc, "h");
 
     // Act
-    (box.querySelector('[data-verb="release-escalation"]') as HTMLElement | null)?.click();
+    box.querySelector<HTMLElement>('[data-verb="release-escalation"]')?.click();
     await settle();
 
     // Assert
@@ -340,7 +340,7 @@ describe("installQueueDrag", () => {
     const waitingRow = drawRosterRow(queued("w-wait", waiting(1)), sc, "r");
     const activeRow = drawRosterRow(queued("w-work", active("testing")), sc, "r");
     body.append(activeRow, waitingRow);
-    installQueueDrag(box, body, sc, recordPress as never);
+    installQueueDrag(box, body, sc, recordPress);
     document.body.appendChild(box);
     return { body, waitingRow, activeRow };
   }

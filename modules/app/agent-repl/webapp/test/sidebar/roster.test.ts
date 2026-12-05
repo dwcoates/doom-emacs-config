@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { clone, create } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import {
   UpdateSidebarViewResponseSchema,
   type UpdateSidebarViewRequest,
@@ -14,7 +14,6 @@ import {
   RosterClosedRowsSchema,
   RosterCurrentWorkspaceSchema,
   WorkspaceRosterSchema,
-  RosterColdGateSchema,
   RosterFoldHidesSchema,
   RosterRepositoryViewSchema,
   type RosterOpenRow,
@@ -58,7 +57,6 @@ import { RESIZE_HANDLE_CLASS } from "../../src/sidebar/section-resize.js";
 import { BAND_SIZED_ATTRIBUTE } from "../../src/sidebar/band-fit.js";
 import { REARRANGED_ATTRIBUTE } from "../../src/drag.js";
 import { cascadedValue, inRail } from "../stylesheet.js";
-import { COLD_GATED_NAME_CLASS } from "../../src/sidebar/cold-gate-name.js";
 import { formatAge } from "../../src/duration.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import {
