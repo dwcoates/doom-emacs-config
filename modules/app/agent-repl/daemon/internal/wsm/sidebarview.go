@@ -157,6 +157,62 @@ const keysNarrowedToDDL = `
 ALTER TABLE sidebar_view ADD COLUMN keys_narrowed_to TEXT;
 `
 
+// shownSectionDDL is the layout-254 addition: which of Open, Recently Merged
+// and Backlog the one section heading shows
+// (docs/protobuf-design/2026-12-05-section-heading-menu.md). 'open' is how
+// every build before it draws the rail.
+//
+// IT IS ADDITIVE: the previous build names no such column.
+const shownSectionDDL = `
+ALTER TABLE sidebar_view ADD COLUMN shown_section TEXT NOT NULL DEFAULT 'open' CHECK (shown_section IN ('open', 'recently_merged', 'backlog'));
+`
+
+// ShownSection is which of Open, Recently Merged and Backlog the section
+// heading shows (frontend.v1.RosterShownSection). The zero value is Open.
+type ShownSection int
+
+const (
+	// ShowsOpen shows the Open section, the space tree.
+	ShowsOpen ShownSection = iota
+	// ShowsRecentlyMerged shows the Recently Merged section.
+	ShowsRecentlyMerged
+	// ShowsBacklog shows the Backlog.
+	ShowsBacklog
+)
+
+// column is the section as sidebar_view.shown_section stores it.
+func (s ShownSection) column() string {
+	switch s {
+	case ShowsOpen:
+		return "open"
+	case ShowsRecentlyMerged:
+		return "recently_merged"
+	case ShowsBacklog:
+		return "backlog"
+	}
+	panic(fmt.Sprintf("wsm: unknown shown section %d", int(s)))
+}
+
+// String names the section for a record.
+func (s ShownSection) String() string { return s.column() }
+
+// shownSectionOf reads a stored shown_section back. A value no build writes
+// is a broken store, answered as an error.
+func shownSectionOf(stored string) (ShownSection, error) {
+	for _, s := range []ShownSection{ShowsOpen, ShowsRecentlyMerged, ShowsBacklog} {
+		if s.column() == stored {
+			return s, nil
+		}
+	}
+	return 0, fmt.Errorf("wsm: sidebar_view.shown_section holds %q, which names no section", stored)
+}
+
+// SetShownSection records SECTION as the one the section heading shows.
+func (s *store) SetShownSection(ctx context.Context, section ShownSection) error {
+	return s.updateSidebarView(ctx, "daemon.wsm.set_shown_section", dlog.Context{"section": section.String()},
+		`UPDATE sidebar_view SET shown_section = ? WHERE id = 1`, section.column())
+}
+
 // SidebarView is the sidebar's durable view state that belongs to no row.
 type SidebarView struct {
 	// MergedFolded is whether the Recently Merged section is collapsed.
@@ -173,6 +229,9 @@ type SidebarView struct {
 	MergedHeight SectionHeight
 	// BacklogHeight is the backlog's height.
 	BacklogHeight SectionHeight
+	// Shown is which of Open, Recently Merged and Backlog the section heading
+	// shows.
+	Shown ShownSection
 	// KeysNarrowedTo is the lead of the space the number keys were last
 	// narrowed to by a select, nil for none. The roster narrows by it only
 	// while the selection sits in that space and the space is unfolded with
@@ -343,8 +402,9 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 		var read SidebarView
 		var queueLines, mergedLines, backlogLines sql.NullInt64
 		var narrowed sql.NullString
-		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, merge_queue_folded, backlog_section_folded, open_folded, merge_queue_lines, merged_lines, backlog_section_lines, keys_narrowed_to FROM sidebar_view WHERE id = 1`).
-			Scan(&read.MergedFolded, &read.MergeQueueFolded, &read.BacklogFolded, &read.OpenFolded, &queueLines, &mergedLines, &backlogLines, &narrowed)
+		var shown string
+		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, merge_queue_folded, backlog_section_folded, open_folded, merge_queue_lines, merged_lines, backlog_section_lines, keys_narrowed_to, shown_section FROM sidebar_view WHERE id = 1`).
+			Scan(&read.MergedFolded, &read.MergeQueueFolded, &read.BacklogFolded, &read.OpenFolded, &queueLines, &mergedLines, &backlogLines, &narrowed, &shown)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -360,6 +420,9 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 			}
 		}
 		read.KeysNarrowedTo = optWorkspace(narrowed)
+		if read.Shown, err = shownSectionOf(shown); err != nil {
+			return err
+		}
 		view = read
 		return nil
 	})

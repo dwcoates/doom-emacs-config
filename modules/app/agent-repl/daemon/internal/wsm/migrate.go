@@ -534,6 +534,8 @@ var migrations = []migration{
 	{To: 252, Name: "stranded_cache_lapses_cleared", Kind: MigrationAdditive, DDL: strandedCacheLapsesClearedDDL},
 	// IT IS ADDITIVE: one nullable column the previous build never names.
 	{To: 253, Name: "sidebar_view_keys_narrowed_to", Kind: MigrationAdditive, DDL: keysNarrowedToDDL},
+	// IT IS ADDITIVE: one column with a default the previous build never names.
+	{To: 254, Name: "sidebar_view_shown_section", Kind: MigrationAdditive, DDL: shownSectionDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

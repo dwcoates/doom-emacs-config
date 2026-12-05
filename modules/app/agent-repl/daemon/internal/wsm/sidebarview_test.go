@@ -3,6 +3,7 @@ package wsm
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -42,6 +43,26 @@ func TestSidebarViewWritesAreReadBack(t *testing.T) {
 				return s.SetMergedSectionFolded(context.Background(), true)
 			},
 			want: SidebarView{MergedFolded: true, BacklogFolded: true},
+		},
+		{
+			name:  "showing the backlog keeps the folds",
+			write: func(s *store) error { return s.SetShownSection(context.Background(), ShowsBacklog) },
+			want:  SidebarView{Shown: ShowsBacklog},
+		},
+		{
+			name:  "showing recently merged",
+			write: func(s *store) error { return s.SetShownSection(context.Background(), ShowsRecentlyMerged) },
+			want:  SidebarView{Shown: ShowsRecentlyMerged},
+		},
+		{
+			name: "showing open again replaces the shown section",
+			write: func(s *store) error {
+				if err := s.SetShownSection(context.Background(), ShowsBacklog); err != nil {
+					return err
+				}
+				return s.SetShownSection(context.Background(), ShowsOpen)
+			},
+			want: SidebarView{},
 		},
 		{
 			name:  "folding the merge queue section keeps the band",
@@ -390,4 +411,27 @@ func TestSectionHeightFieldsNamesEachSectionsHeight(t *testing.T) {
 	if len(got) != 2 || got["merge_queue_lines"] != uint32(3) || got["backlog_section_lines"] != "fitted" {
 		t.Fatalf("fields = %v, want the queue's 3 lines and backlogged fitted", got)
 	}
+}
+
+func TestAStoredShownSectionNamingNoSectionIsRefused(t *testing.T) {
+	// Act
+	_, err := shownSectionOf("chats")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), `"chats"`) {
+		t.Fatalf("shownSectionOf = %v, want an error naming the stored value", err)
+	}
+}
+
+func TestAShownSectionNoStoreWritesPanicsOnItsColumn(t *testing.T) {
+	// Arrange
+	defer func() {
+		// Assert
+		if recover() == nil {
+			t.Fatal("column returned, want a panic for a section no store writes")
+		}
+	}()
+
+	// Act
+	_ = ShownSection(99).column()
 }
