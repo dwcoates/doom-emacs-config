@@ -6,12 +6,12 @@ package hostpower
 // verbatim (EnergyModeLowPower, EnergyModeHighPower); empty when the machine
 // has none.
 func (*Host) EnergyMode() (string, error) {
-	return readEnergyMode("/usr/bin/pmset", EnergyModeBound)
+	return readEnergyMode("/usr/bin/pmset", PmsetBound)
 }
 
 // LidClosedAwake answers whether the lid is closed while system sleep is
 // disabled: persistent wifi mode's closed lid, which the CPU governor gives
 // the machine's whole power to.
 func (*Host) LidClosedAwake() (bool, error) {
-	return readLidClosedAwake("/usr/sbin/ioreg", "/usr/bin/pmset", EnergyModeBound)
+	return readLidClosedAwake("/usr/sbin/ioreg", IoregBound, "/usr/bin/pmset", PmsetBound)
 }

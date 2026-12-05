@@ -22,14 +22,14 @@ func TestReadEnergyMode(t *testing.T) {
 	cases := []struct {
 		name    string
 		script  string
-		bound   time.Duration
+		bound   Bound
 		want    string
 		wantErr string
 	}{
-		{name: "the energy mode pmset names", script: `[ "$1" = -g ] && printf 'Currently in use:\n powermode            2\n'`, bound: EnergyModeBound, want: EnergyModeHighPower},
-		{name: "a machine whose pmset names none", script: `printf 'Currently in use:\n sleep 0\n'`, bound: EnergyModeBound, want: ""},
-		{name: "a pmset that fails answers its output", script: `echo 'no such setting'; exit 3`, bound: EnergyModeBound, wantErr: "exit status 3: no such setting"},
-		{name: "a pmset that does not answer within its bound", script: `exec sleep 5`, bound: 50 * time.Millisecond, wantErr: "did not answer within 50ms"},
+		{name: "the energy mode pmset names", script: `[ "$1" = -g ] && printf 'Currently in use:\n powermode            2\n'`, bound: PmsetBound, want: EnergyModeHighPower},
+		{name: "a machine whose pmset names none", script: `printf 'Currently in use:\n sleep 0\n'`, bound: PmsetBound, want: ""},
+		{name: "a pmset that fails answers its output", script: `echo 'no such setting'; exit 3`, bound: PmsetBound, wantErr: "exit status 3: no such setting"},
+		{name: "a pmset that does not answer within its bound", script: `exec sleep 5`, bound: Bound{Limit: 50 * time.Millisecond, Expected: 20 * time.Millisecond}, wantErr: "did not answer within 50ms (healthy reads take up to 20ms)"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,14 +93,18 @@ func TestReadLidClosedAwake(t *testing.T) {
 	cases := []struct {
 		name         string
 		ioreg, pmset string
+		ioregBound   Bound
+		pmsetBound   Bound
 		want         bool
 		wantErr      string
 	}{
-		{name: "a closed lid with sleep disabled", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `printf ' SleepDisabled 1\n'`, want: true},
-		{name: "a closed lid with sleep enabled", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `printf ' SleepDisabled 0\n'`, want: false},
-		{name: "an open lid never asks pmset", ioreg: `echo '"AppleClamshellState" = No'`, pmset: `exit 9`, want: false},
-		{name: "an ioreg that fails", ioreg: `echo broken; exit 2`, pmset: `true`, wantErr: "exit status 2: broken"},
-		{name: "a pmset that fails", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `echo nope; exit 3`, wantErr: "exit status 3: nope"},
+		{ioregBound: IoregBound, pmsetBound: PmsetBound, name: "a closed lid with sleep disabled", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `printf ' SleepDisabled 1\n'`, want: true},
+		{ioregBound: IoregBound, pmsetBound: PmsetBound, name: "a closed lid with sleep enabled", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `printf ' SleepDisabled 0\n'`, want: false},
+		{ioregBound: IoregBound, pmsetBound: PmsetBound, name: "an open lid never asks pmset", ioreg: `echo '"AppleClamshellState" = No'`, pmset: `exit 9`, want: false},
+		{ioregBound: IoregBound, pmsetBound: PmsetBound, name: "an ioreg that fails", ioreg: `echo broken; exit 2`, pmset: `true`, wantErr: "exit status 2: broken"},
+		{name: "an ioreg past its own bound", ioreg: `exec sleep 5`, pmset: `true`, ioregBound: Bound{Limit: 50 * time.Millisecond, Expected: 20 * time.Millisecond}, pmsetBound: PmsetBound, wantErr: "-r -k AppleClamshellState -d 4 did not answer within 50ms"},
+		{name: "a pmset past its own bound", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `exec sleep 5`, ioregBound: IoregBound, pmsetBound: Bound{Limit: 50 * time.Millisecond, Expected: 20 * time.Millisecond}, wantErr: "pmset -g did not answer within 50ms"},
+		{ioregBound: IoregBound, pmsetBound: PmsetBound, name: "a pmset that fails", ioreg: `echo '"AppleClamshellState" = Yes'`, pmset: `echo nope; exit 3`, wantErr: "exit status 3: nope"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -108,7 +112,7 @@ func TestReadLidClosedAwake(t *testing.T) {
 			ioreg, pmset := fakePmset(t, tc.ioreg), fakePmset(t, tc.pmset)
 
 			// Act
-			got, err := readLidClosedAwake(ioreg, pmset, EnergyModeBound)
+			got, err := readLidClosedAwake(ioreg, tc.ioregBound, pmset, tc.pmsetBound)
 
 			// Assert
 			if tc.wantErr != "" {
