@@ -181,8 +181,10 @@ the proposals built on these, and the open questions.
 - B25. The number keys select the members of whichever section is shown.
   With Recently Merged or Backlog shown they select that section's rows, as
   they do in Open.
-- B20. A subsection's lead starts at the first prompt to it, never when the
-  subsection is made.
+- B20. A space's lead is inherent: it is there for as long as its space is,
+  from the moment the space is made. A subsection's lead is made with its
+  subsection. (This replaces the earlier ruling that it starts at the first
+  prompt to it.)
 
 ## 1. Where things stand today
 
@@ -363,8 +365,8 @@ Storage, proposed:
   the repository's lead; a subsection's lead is a child of the repository's
   lead.
 - A subsection's lead exists from the moment the subsection is made, because
-  its members are its children. It is made as any workspace is made (B3).
-  How that sits with B20 is the open question in section 6.
+  its members are its children (B20). It is made as any workspace is made
+  (B3).
 - New columns: the original parent of a queued workspace (B29), and the space
   the keys are narrowed to, beside the current selection.
 
@@ -510,12 +512,7 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-For the owner:
-
-1. B20 says a subsection's lead starts at the first prompt to it. B18 needs
-   the lead to exist as soon as the subsection does, and B3 says it is made
-   as any workspace is. Proposed: the lead is created with its subsection, as
-   a normal workspace given no prompt, and sits idle until first prompted.
+None stand with the owner as of 2026-12-04.
 
 ## 7. Sequencing
 
@@ -551,7 +548,7 @@ between them may be built at the same time.
   created a workspace, so a lead is never told of members it did not create.
   Without it, the repository's lead would be told of every workspace.
 - A subsection's lead is created with its subsection, as any workspace is
-  created (B3; section 6 on B20).
+  created (B3, B20).
 - The roster keeps sending today's messages, built from the new tree, so
   nothing changes on screen.
 
