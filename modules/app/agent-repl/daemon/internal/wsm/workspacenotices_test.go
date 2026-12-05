@@ -8,9 +8,9 @@ import (
 func TestClosingAWorkspaceEndsItsUntoldWorkspaceNotices(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	closing := testWorkspace(t, s)
-	other := testWorkspaceNamed(t, s, "other")
-	followed := testWorkspaceNamed(t, s, "followed")
+	closing := testLinkedWorkspace(t, s)
+	other := testLinkedWorkspaceNamed(t, s, "other")
+	followed := testLinkedWorkspaceNamed(t, s, "followed")
 	for _, ws := range []WorkspaceID{closing.ID, other.ID} {
 		if err := s.RecordUntoldWorkspaceNotice(context.Background(), UntoldWorkspaceNotice{Subscriber: ws, Followed: followed.ID, Turn: "turn-1", Sentences: []string{"one."}}); err != nil {
 			t.Fatal(err)

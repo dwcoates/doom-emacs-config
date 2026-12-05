@@ -5795,6 +5795,11 @@ ANSWER is (KEY . VALUE): the callback KEY the fake dispatcher invokes."
 
 ;;;; ---- The family refusals (agentrepl.v1 family.proto) ----
 
+(ert-deftest agent-repl-verbs-family-sentence-says-a-repository-lead-stays-open ()
+  "The repository_lead refusal says the lead always stays open and how to put it away."
+  (should (equal (agent-repl-verbs-family-sentence "close" :repository-lead nil)
+                 "close refused: this is the repository's lead, which always stays open; fold the repository to put it away")))
+
 (ert-deftest agent-repl-verbs-family-sentence-names-the-open-children ()
   "A refusal for open children names each of them, and what to close."
   (should (equal (agent-repl-verbs-family-sentence

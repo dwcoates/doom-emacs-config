@@ -193,6 +193,13 @@ func openChildrenCase(empty proto.Message, again string) refusalCase {
 		want: "ws has 2 open children and 1 open workspaces landing into it, backlogged ones included; close or merge each, then " + again}
 }
 
+// repositoryLeadCase is the repository_lead case of EMPTY, DOING being what
+// the verb would have done to the lead.
+func repositoryLeadCase(empty proto.Message, doing string) refusalCase {
+	return refusalCase{name: "repository_lead", err: armed(empty, "repository_lead", &agentreplv1.WorkspaceLeadsRepository{}),
+		want: "ws is its repository's lead, which is never " + doing + "; fold the repository's section to put it away"}
+}
+
 // workspaceSettingRefusals is each `workspace set`, summary, link, find and
 // place describer with its cases.
 var workspaceSettingRefusals = func() []describedRefusal {
@@ -210,7 +217,7 @@ var workspaceSettingRefusals = func() []describedRefusal {
 	return []describedRefusal{
 		{name: "backlogged", empty: backlogged, oneof: "cause",
 			cases: append(append(sharedWorkspaceCases(backlogged, "set it again", theFourWorkspaceArms...),
-				openChildrenCase(backlogged, "hide it again")),
+				openChildrenCase(backlogged, "hide it again"), repositoryLeadCase(backlogged, "backlogged")),
 				parentNotOpenCases(backlogged, "show ws again")...),
 			describe: func(e proto.Message) (string, error) {
 				return describeBackloggedRefusal("ws", e.(*agentreplv1.SetWorkspaceBackloggedError))

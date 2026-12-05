@@ -160,6 +160,9 @@ func (v *verbs) CloseStanding(ctx context.Context, ws ids.WorkspaceID, by wsm.Cl
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseRepositoryLead(log, opStandingClose, record); err != nil {
+		return nil, err
+	}
 	interrupted, err := v.interruptAheadOfClose(ctx, log, record, by)
 	if err != nil {
 		return nil, err

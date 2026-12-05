@@ -2196,7 +2196,7 @@ the form is its prompt and nothing else."
                         "agentrepl/v1/endpoint_close_workspace.pb.go"
                         "CloseWorkspaceError")
                        #'string<)
-                 '("blocked" "hasOpenChildren" "notYetAdopted" "transferringAway"
+                 '("blocked" "hasOpenChildren" "notYetAdopted" "repositoryLead" "transferringAway"
                    "unknownWorkspace" "workspaceRefMismatch"))))
 
 (ert-deftest agent-repl-test-wire-verbs-submit-outcome-arms-pinned ()
@@ -2829,7 +2829,7 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_close_workspace.pb.go" "CloseWorkspaceError")
                        #'string<)
-                 (sort (list "blocked" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren")
+                 (sort (list "blocked" "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-kill-error-unknown-workspace-arm ()
@@ -2879,12 +2879,24 @@ at."
                    (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
                   :type 'agent-repl-wire-error)))
 
+;;;; ---- A repository's lead refused out of the open workspaces --------
+
+(ert-deftest agent-repl-test-wire-verbs-repository-lead-arm-decodes-on-every-verb ()
+  "The `repository_lead' arm decodes empty on close, kill, nuke and backlog."
+  (agent-repl-test-wire-verbs--with-common
+    (dolist (decode (list #'agent-repl-wire-decode-close-workspace-error
+                          #'agent-repl-wire-decode-kill-workspace-error
+                          #'agent-repl-wire-decode-nuke-workspace-error
+                          #'agent-repl-wire-decode-set-workspace-backlogged-error))
+      (should (equal (funcall decode (agent-repl-test-wire-verbs--parse "{\"repositoryLead\":{}}"))
+                     '(:cause (:arm :repository-lead :value nil)))))))
+
 (ert-deftest agent-repl-test-wire-verbs-kill-error-arms-pinned ()
   "KillWorkspaceError's arm set is exactly what the frozen schema declares."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_kill_workspace.pb.go" "KillWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "hasOpenChildren" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-nuke-error-unknown-workspace-arm ()
@@ -2947,7 +2959,7 @@ at."
                         "agentrepl/v1/endpoint_nuke_workspace.pb.go" "NukeWorkspaceError")
                        #'string<)
                  (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "gitFailed" "hasOpenChildren"
-                             "threadDeleteFailed")
+                             "threadDeleteFailed" "repositoryLead")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-nuke-error-thread-delete-failed-arm ()
@@ -7128,7 +7140,7 @@ or optional message alike."
                         "agentrepl/v1/endpoint_set_workspace_backlogged.pb.go" "SetWorkspaceBackloggedError")
                        #'string<)
                  (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted"
-                             "hasOpenChildren" "parentNotOpen")
+                             "hasOpenChildren" "parentNotOpen" "repositoryLead")
                        #'string<))))
 
 ;;;; ---- The one-ref refusal decoder ------------------------------------

@@ -95,6 +95,14 @@ func (v *verbs) SettleMissingDirectory(ctx context.Context, op string, ws wsm.Wo
 		log.Error(op, "could not tell again whether the workspace directory is gone; it is left as it is", fields)
 		return false, fmt.Errorf("stat the missing-directory workspace %q again: %w", ws.ID, err)
 	}
+	// A REPOSITORY'S LEAD STAYS OPEN, its main checkout gone or not (owner
+	// ruling, 2026-12-05): there is no branch to restore the checkout from,
+	// and the lead is never closed. The repository itself is gone, which the
+	// boot's retirement of gone repositories settles (wsm.ForgetRepository).
+	if ws.Leads == wsm.SpaceRepository {
+		log.Error(op, "the repository's main checkout is gone; its lead stays open until the repository is retired", fields)
+		return false, nil
+	}
 	restored, err := v.RestoreMissingWorktree(ctx, op, ws)
 	if restored {
 		log.Info(op, "the workspace directory was gone; its worktree was recreated from its branch", fields)

@@ -18,14 +18,12 @@ func closedUnder(t *testing.T, s *store, repoDir string) Workspace {
 	return ws
 }
 
-// closedMainRepository registers a fresh repository through its main
-// worktree, closed, and answers the repository.
-func closedMainRepository(t *testing.T, s *store) Repository {
+// mainRepository registers a fresh repository through its main worktree,
+// its open lead, and answers the repository. A repository's lead never
+// closes, and a retirement counts it as no open workspace.
+func mainRepository(t *testing.T, s *store) Repository {
 	t.Helper()
 	main := registerMain(t, s, t.TempDir())
-	if err := s.MarkClosed(context.Background(), main.ID, Closure{At: time.Now(), By: CloseByUser}); err != nil {
-		t.Fatalf("MarkClosed: %v", err)
-	}
 	repos, err := s.ListRepositories(context.Background())
 	if err != nil {
 		t.Fatalf("ListRepositories: %v", err)
@@ -50,7 +48,7 @@ func TestRetireRepositoryRemovesTheRepositoryAndItsClosedWorkspaces(t *testing.T
 		t.Run(test.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			repo := closedMainRepository(t, s)
+			repo := mainRepository(t, s)
 			for i := 0; i < test.workspaces; i++ {
 				closedUnder(t, s, repo.Dir)
 			}
@@ -78,7 +76,7 @@ func TestRetireRepositoryRemovesTheRepositoryAndItsClosedWorkspaces(t *testing.T
 func TestRetireRepositoryReportsTheRetiredDir(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	repo := closedMainRepository(t, s)
+	repo := mainRepository(t, s)
 
 	// Act
 	report, err := s.RetireRepository(context.Background(), repo.ID)
@@ -408,7 +406,7 @@ func TestBothRepositoryDeletionsShareOneBody(t *testing.T) {
 		t.Run(deletion.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			repo := closedMainRepository(t, s)
+			repo := mainRepository(t, s)
 			linked := closedUnder(t, s, repo.Dir)
 			key := RepoKey(repo.Dir)
 			if err := s.SetMergeQueuePaused(context.Background(), key, testPause()); err != nil {

@@ -78,6 +78,8 @@ message SetWorkspaceBackloggedError {
     // The workspace's parent is backlogged or closed, and showing it would make an
     // open child of a parent outside the Open section.
     WorkspaceParentNotOpen parent_not_open = 6;
+    // The workspace is its repository's lead, which is never backlogged.
+    WorkspaceLeadsRepository repository_lead = 7;
   }
 }
 

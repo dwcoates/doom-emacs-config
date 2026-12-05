@@ -30,8 +30,9 @@ import (
 // already passes over it.
 //
 // A STAT THAT DOES NOT SAY "NOT EXIST" IS NEVER READ AS GONE, as in
-// closeMissingDirs. A gone repository that still has an OPEN workspace, or
-// whose closed workspaces still hold live state, is KEPT and stated at WARN:
+// closeMissingDirs. A gone repository that still has an OPEN workspace (its
+// lead, open always, never counts), or whose closed workspaces still hold live
+// state, is KEPT and stated at WARN:
 // a live workspace under a repository that is not there is an inconsistency
 // worth seeing, and retiring it would delete what a user can still act on.
 func (s *sequence) retireGoneRepositories(ctx context.Context, log dlog.Logger, report *Report) error {
@@ -40,17 +41,6 @@ func (s *sequence) retireGoneRepositories(ctx context.Context, log dlog.Logger, 
 	if err != nil {
 		log.Error(op, "the repository registry could not be read", dlog.Context{"error": err.Error()})
 		return fmt.Errorf("boot: read the repository registry: %w", err)
-	}
-	workspaces, err := s.deps.DB.ListWorkspaces(ctx)
-	if err != nil {
-		log.Error(op, "the workspace registry could not be read", dlog.Context{"error": err.Error()})
-		return fmt.Errorf("boot: read the workspace registry: %w", err)
-	}
-	open := map[ids.RepoID][]string{}
-	for _, ws := range workspaces {
-		if !ws.Closed {
-			open[ws.Repo] = append(open[ws.Repo], string(ws.ID))
-		}
 	}
 	for _, repo := range repositories {
 		_, statErr := os.Stat(repo.Dir)
@@ -62,15 +52,12 @@ func (s *sequence) retireGoneRepositories(ctx context.Context, log dlog.Logger, 
 			log.Warn(op, "the repository directory could not be stat-ed; never read as gone", fields)
 			continue
 		}
-		if live := open[repo.ID]; len(live) > 0 {
-			fields["open_workspaces"] = live
-			log.Warn(op, "the repository directory is gone but a workspace under it is still open; the repository is kept", fields)
-			continue
-		}
+		// THE STORE JUDGES WHAT KEEPS THE REPOSITORY (wsm.RetireRepository):
+		// an open workspace, its own lead never counted, or live state.
 		retired, err := s.deps.DB.RetireRepository(ctx, repo.ID)
 		if errors.Is(err, wsm.ErrRepositoryInUse) {
 			fields["refusal"] = err.Error()
-			log.Warn(op, "the repository directory is gone but its workspaces still hold live state; the repository is kept", fields)
+			log.Warn(op, "the repository directory is gone but its workspaces are still open or hold live state; the repository is kept", fields)
 			continue
 		}
 		if err != nil {

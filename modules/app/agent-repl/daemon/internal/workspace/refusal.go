@@ -513,6 +513,21 @@ func refusedByFamily(log dlog.Logger, op string, err error) bool {
 	return true
 }
 
+// refuseRepositoryLead answers wsm.ErrRepositoryLeadStaysOpen, recorded at
+// INFO under OP as every family rule's refusal is, when RECORD is its
+// repository's lead, nil otherwise. A verb that would take a workspace out of
+// the Open section asks it BEFORE its first step, so a refused backlog or
+// close never interrupts the lead's running turn. The store refuses the write
+// too, which is the guarantee (wsm/family.go).
+func refuseRepositoryLead(log dlog.Logger, op string, record wsm.Workspace) error {
+	if record.Leads != wsm.SpaceRepository {
+		return nil
+	}
+	err := fmt.Errorf("workspace %s leads its repository: %w", record.ID, wsm.ErrRepositoryLeadStaysOpen)
+	refusedByFamily(log, op, err)
+	return err
+}
+
 // requireOpenParent asks the family rules whether PARENT is open, ahead of
 // work a refused request must not have done (wsm.DB.RequireOpenParent). It
 // answers the rule's refusal (recorded at INFO under OP), a read that failed

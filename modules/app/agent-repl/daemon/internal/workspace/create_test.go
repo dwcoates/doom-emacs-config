@@ -3110,6 +3110,7 @@ func TestCreateAsksToGatherOnlyWithEnoughUnsectionedWorkspaces(t *testing.T) {
 		{name: "a closed one does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Closed = true }}, want: false},
 		{name: "a sectioned one does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Subsection = &sub }}, want: false},
 		{name: "a child does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Parent = &parent }}, want: false},
+		{name: "a lead does not count", others: []func(*wsm.Workspace){nil, func(w *wsm.Workspace) { w.Leads = wsm.SpaceMergeQueue }}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1196,6 +1196,22 @@ func TestFamilyRefusalsReachEveryRpcThatCarriesThem(t *testing.T) {
 			},
 		},
 		{
+			name:  "CloseWorkspace repository_lead",
+			setUp: func(h *harness) { h.Verbs.closeErr = fmt.Errorf("close: %w", wsm.ErrRepositoryLeadStaysOpen) },
+			call: func(h *harness) (bool, error) {
+				resp, err := h.Client.CloseWorkspace(context.Background(), connect.NewRequest(&agentreplv1.CloseWorkspaceRequest{Workspace: ref(), Requester: userRequester()}))
+				return err == nil && resp.Msg.GetError().GetRepositoryLead() != nil, err
+			},
+		},
+		{
+			name:  "SetWorkspaceBacklogged repository_lead",
+			setUp: func(h *harness) { h.Verbs.setBackloggedErr = fmt.Errorf("hide: %w", wsm.ErrRepositoryLeadStaysOpen) },
+			call: func(h *harness) (bool, error) {
+				resp, err := h.Client.SetWorkspaceBacklogged(context.Background(), connect.NewRequest(&agentreplv1.SetWorkspaceBackloggedRequest{Workspace: ref(), Visibility: hideArm()}))
+				return err == nil && resp.Msg.GetError().GetRepositoryLead() != nil, err
+			},
+		},
+		{
 			name:  "SetWorkspaceBacklogged parent_not_open",
 			setUp: func(h *harness) { h.Verbs.setBackloggedErr = fmt.Errorf("show: %w", parentNotOpen) },
 			call: func(h *harness) (bool, error) {

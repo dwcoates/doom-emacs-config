@@ -130,6 +130,13 @@
 Every error that carries it spells it identically (agentrepl.v1
 family.proto).")
 
+(defconst agent-repl-wire-verbs--repository-lead-arm
+  (list 'repositoryLead :repository-lead #'agent-repl-wire-decode-workspace-leads-repository)
+  "The `repository_lead' family refusal, as a decode-oneof arm.
+Every error that carries it spells it identically (agentrepl.v1
+family.proto): the workspace is its repository's lead, which never
+leaves the open workspaces.")
+
 (defconst agent-repl-wire-verbs--parent-not-open-arm
   (list 'parentNotOpen :parent-not-open #'agent-repl-wire-decode-workspace-parent-not-open)
   "The `parent_not_open' family refusal, as a decode-oneof arm.
@@ -172,6 +179,10 @@ Any field at all is unknown, so this is the whole validation."
   (agent-repl-wire-verbs--check-keys message json nil)
   (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-decode-empty message={message}" :message message)
   nil)
+
+(defun agent-repl-wire-decode-workspace-leads-repository (json)
+  "Decode WorkspaceLeadsRepository from JSON.  Empty: the arm is the fact."
+  (agent-repl-wire-verbs--decode-empty "WorkspaceLeadsRepository" json))
 
 (defun agent-repl-wire-verbs--empty-arm (message)
   "Return a decoder for the empty refusal arm MESSAGE."
@@ -1671,7 +1682,7 @@ serving it meanwhile, nil when none does."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "CloseWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(blocked unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren))
+    (agent-repl-wire-verbs--check-keys message json '(blocked unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren repositoryLead))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1680,7 +1691,8 @@ arm this codec does not know is refused as an unknown field."
          (list 'workspaceRefMismatch :workspace-ref-mismatch #'agent-repl-wire-decode-close-workspace-error-workspace-ref-mismatch)
          (list 'transferringAway :transferring-away #'agent-repl-wire-decode-close-workspace-error-transferring-away)
          (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-close-workspace-error-not-yet-adopted)
-         agent-repl-wire-verbs--has-open-children-arm)))))
+         agent-repl-wire-verbs--has-open-children-arm
+         agent-repl-wire-verbs--repository-lead-arm)))))
 
 (defun agent-repl-wire-decode-close-workspace-response-success (json)
   "Decode CloseWorkspaceResponse's `success' arm from JSON."
@@ -1770,7 +1782,7 @@ serving it meanwhile, nil when none does."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "KillWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren repositoryLead))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1778,7 +1790,8 @@ arm this codec does not know is refused as an unknown field."
          (list 'workspaceRefMismatch :workspace-ref-mismatch #'agent-repl-wire-decode-kill-workspace-error-workspace-ref-mismatch)
          (list 'transferringAway :transferring-away #'agent-repl-wire-decode-kill-workspace-error-transferring-away)
          (list 'notYetAdopted :not-yet-adopted #'agent-repl-wire-decode-kill-workspace-error-not-yet-adopted)
-         agent-repl-wire-verbs--has-open-children-arm)))))
+         agent-repl-wire-verbs--has-open-children-arm
+         agent-repl-wire-verbs--repository-lead-arm)))))
 
 (defun agent-repl-wire-decode-kill-workspace-response-success (json)
   "Decode KillWorkspaceResponse's `success' arm from JSON."
@@ -1898,7 +1911,7 @@ A chat thread's graph or directory could not be deleted."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "NukeWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted gitFailed hasOpenChildren threadDeleteFailed))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted gitFailed hasOpenChildren threadDeleteFailed repositoryLead))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1909,7 +1922,8 @@ arm this codec does not know is refused as an unknown field."
          (list 'gitFailed :git-failed #'agent-repl-wire-decode-nuke-workspace-error-git-failed)
          (list 'threadDeleteFailed :thread-delete-failed
                #'agent-repl-wire-decode-nuke-workspace-error-thread-delete-failed)
-         agent-repl-wire-verbs--has-open-children-arm)))))
+         agent-repl-wire-verbs--has-open-children-arm
+         agent-repl-wire-verbs--repository-lead-arm)))))
 
 (defun agent-repl-wire-decode-nuke-workspace-response-success (json)
   "Decode NukeWorkspaceResponse's `success' arm from JSON."
@@ -6276,12 +6290,13 @@ THE ARM IS THE REFUSAL: the four cross-cutting ownership arms, and the two
 family rules a hide and a show keep."
   (let ((message "SetWorkspaceBackloggedError"))
     (agent-repl-wire-verbs--check-keys
-     message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren parentNotOpen))
+     message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted hasOpenChildren parentNotOpen repositoryLead))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
            (append (agent-repl-wire-verbs--handover-arms "SetWorkspaceBacklogged")
-                   (list agent-repl-wire-verbs--has-open-children-arm agent-repl-wire-verbs--parent-not-open-arm))))))
+                   (list agent-repl-wire-verbs--has-open-children-arm agent-repl-wire-verbs--parent-not-open-arm
+                         agent-repl-wire-verbs--repository-lead-arm))))))
 
 (defun agent-repl-wire-decode-set-workspace-backlogged-response (json)
   "Decode SetWorkspaceBackloggedResponse from JSON into (:arm ARM :value V)."

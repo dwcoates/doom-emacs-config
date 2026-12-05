@@ -425,7 +425,7 @@ func setListField(armMessage protoreflect.Message, field protoreflect.FieldDescr
 }
 
 // familyRefusal maps a family rule's refusal (wsm.HasOpenChildrenError,
-// wsm.ParentNotOpenError) onto its shared arm (agentrepl.v1 family.proto),
+// wsm.ParentNotOpenError, wsm.ErrRepositoryLeadStaysOpen) onto its shared arm (agentrepl.v1 family.proto),
 // reporting false for any other error.
 func familyRefusal(err error) (refusal, bool) {
 	var children *wsm.HasOpenChildrenError
@@ -439,6 +439,9 @@ func familyRefusal(err error) (refusal, bool) {
 		return refusal{Arm: "parent_not_open", Reason: err.Error(), Fields: map[string]any{
 			"parent": parent.Parent.Ref(), "state": refusalarm.Nested(parent.State.String()),
 		}}, true
+	}
+	if errors.Is(err, wsm.ErrRepositoryLeadStaysOpen) {
+		return refusal{Arm: "repository_lead", Reason: err.Error()}, true
 	}
 	return refusal{}, false
 }

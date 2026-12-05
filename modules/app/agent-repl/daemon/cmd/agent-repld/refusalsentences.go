@@ -59,6 +59,13 @@ func sayOpenChildren(ws string, e *agentreplv1.WorkspaceHasOpenChildren, again s
 		ws, len(e.Children), len(e.LandingInto), again)
 }
 
+// sayRepositoryLead is the repository_lead sentence of every verb that would
+// take a workspace out of the Open section, DOING being what it would have
+// done ("closed").
+func sayRepositoryLead(ws, doing string) string {
+	return fmt.Sprintf("%s is its repository's lead, which is never %s; fold the repository's section to put it away", ws, doing)
+}
+
 // sayCloseStands is the sentence a close that stands tells its caller: what
 // it waits on, that agent-repl closes WS once nothing blocks it, and how to
 // withdraw it.

@@ -413,7 +413,7 @@ func TestRequestMergeQueuesAMergeThatKeepsTheParentOpen(t *testing.T) {
 func TestRequireOpenParentAnswersTheRefusalWithoutLoggingAFailure(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	parent := testWorkspace(t, s)
+	parent := testLinkedWorkspace(t, s)
 	mustClose(t, s, parent.ID, CloseByUser)
 
 	// Act

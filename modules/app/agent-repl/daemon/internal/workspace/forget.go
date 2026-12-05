@@ -68,7 +68,24 @@ func (v *verbs) Forget(ctx context.Context, ws ids.WorkspaceID) error {
 		return err
 	}
 
-	if !record.Closed {
+	// THE MAIN WORKTREE STANDS WHILE ITS REPOSITORY HAS OTHER WORKSPACES. It
+	// is refused here, before the session is stood down, so a refused forget
+	// changes nothing; the registry refuses the same deletion atomically
+	// (wsm.ErrMainWorktreeInUse), which answers a workspace registered under
+	// the repository between this check and the deletion. A REPOSITORY'S
+	// LEAD IS NEVER CLOSED (wsm.ErrRepositoryLeadStaysOpen), so it is
+	// forgotten open, as the last workspace its repository leaves with; any
+	// other workspace is closed first.
+	if record.LeadsRepository() {
+		others, err := v.othersUnderMainWorktree(ctx, record)
+		if err != nil {
+			log.Error(opForget, "could not read the registry for the main-worktree check", dlog.Context{"cause": err.Error()})
+			return fmt.Errorf("forget %q: %w", ws, err)
+		}
+		if others > 0 {
+			return refuseMainWorktree(log, ws, others)
+		}
+	} else if !record.Closed {
 		return refuse(log, "ForgetWorkspace", ArmNotClosed,
 			fmt.Sprintf("workspace %q is open; close it before forgetting it", ws), false)
 	}
@@ -107,20 +124,6 @@ func (v *verbs) Forget(ctx context.Context, ws ids.WorkspaceID) error {
 			false, map[string]any{"children": ids.Strings(children)})
 	}
 
-	// THE MAIN WORKTREE STANDS WHILE ITS REPOSITORY HAS OTHER WORKSPACES. It
-	// is refused here, before the session is stood down, so a refused forget
-	// changes nothing; the registry refuses the same deletion atomically
-	// (wsm.ErrMainWorktreeInUse), which answers a workspace registered under
-	// the repository between this check and the deletion.
-	others, err := v.othersUnderMainWorktree(ctx, record)
-	if err != nil {
-		log.Error(opForget, "could not read the registry for the main-worktree check", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("forget %q: %w", ws, err)
-	}
-	if others > 0 {
-		return refuseMainWorktree(log, ws, others)
-	}
-
 	// NO START RUNS ACROSS THE FORGET (startfence.go): no start begins from
 	// here, the one under way is ended, and the forget goes on once it has
 	// returned, so whatever it spawned is held, and stood down below.
@@ -138,7 +141,7 @@ func (v *verbs) Forget(ctx context.Context, ws ids.WorkspaceID) error {
 		log.Info(opForget, "standing the workspace's live session down before the record goes", dlog.Context{
 			"dir": record.Dir,
 		})
-		if err := v.kill(ctx, log, ws, wsm.CloseByUser); err != nil {
+		if err := v.standDownForForget(ctx, log, record); err != nil {
 			log.Error(opForget, "the workspace's session could not be stood down", dlog.Context{
 				"cause": err.Error(),
 			})
@@ -179,6 +182,17 @@ func (v *verbs) Forget(ctx context.Context, ws ids.WorkspaceID) error {
 
 	v.republishRegistry(ctx, log, opForget)
 	return nil
+}
+
+// standDownForForget stands RECORD's live session down before its row goes:
+// the kill every other workspace takes, and for a repository's lead, which is
+// never closed, the session's end alone, its row going with its repository.
+func (v *verbs) standDownForForget(ctx context.Context, log dlog.Logger, record wsm.Workspace) error {
+	if !record.LeadsRepository() {
+		return v.kill(ctx, log, record.ID, wsm.CloseByUser)
+	}
+	_, err := v.endSession(ctx, log, record.ID)
+	return err
 }
 
 // childrenOf answers the workspaces that name ws as the parent they were

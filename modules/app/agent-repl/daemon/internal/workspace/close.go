@@ -48,6 +48,9 @@ func (v *verbs) close(ctx context.Context, ws ids.WorkspaceID, by wsm.CloseCause
 	if err != nil {
 		return err
 	}
+	if err := refuseRepositoryLead(log, opClose, record); err != nil {
+		return err
+	}
 
 	// A RUNNING TURN IS INTERRUPTED AHEAD OF THE CLOSE (owner ruling,
 	// 2026-11-24), so the close is never refused for it alone.
@@ -207,6 +210,9 @@ func (v *verbs) interruptBeforeLeaving(ctx context.Context, log dlog.Logger, ws 
 func (v *verbs) CloseSelf(ctx context.Context, ws ids.WorkspaceID) (bool, *CloseWaits, error) {
 	record, log, err := v.owned(ctx, "CloseWorkspace", ws)
 	if err != nil {
+		return false, nil, err
+	}
+	if err := refuseRepositoryLead(log, opClose, record); err != nil {
 		return false, nil, err
 	}
 	waits, err := v.closeWaits(ctx, log, record, wsm.CloseByAgent, true)

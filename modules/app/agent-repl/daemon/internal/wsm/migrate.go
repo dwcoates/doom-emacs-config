@@ -501,6 +501,9 @@ var migrations = []migration{
 	// keeping the ones it does (ignoredrecords.go).
 	{To: 248, Name: "copied_lead_operations", Kind: MigrationAdditive, DDL: copiedLeadOperationsDDL},
 	{To: 249, Name: "retired_lead_operations", Kind: MigrationContract, DDL: retiredLeadOperationsDDL},
+	// IT IS ADDITIVE: the restore writes shapes the previous build reads, and
+	// the rule refuses only writes the ruling forbids (leadstaysopen.go).
+	{To: 250, Name: "repository_lead_stays_open", Kind: MigrationAdditive, DDL: repositoryLeadStaysOpenDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

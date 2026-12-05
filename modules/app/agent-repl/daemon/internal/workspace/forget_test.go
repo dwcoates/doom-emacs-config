@@ -405,14 +405,15 @@ func TestForgetKeepsTheRecordWhenTheSessionWillNotStandDown(t *testing.T) {
 	}
 }
 
-// closedMainWorktree records workspace id as the CLOSED main worktree of a
-// repository of its own, with `linked' more workspaces registered under it.
-func closedMainWorktree(t *testing.T, f *fixture, id ids.WorkspaceID, linked int) wsm.Workspace {
+// leadWorktree records workspace id as the main worktree of a repository of
+// its own, OPEN as every repository's lead is, with `linked' more workspaces
+// registered under it.
+func leadWorktree(t *testing.T, f *fixture, id ids.WorkspaceID, linked int) wsm.Workspace {
 	t.Helper()
 	dir := worktreeDir(t)
 	repo := ids.RepoID("repo-" + string(id))
 	f.db.repositories = append(f.db.repositories, wsm.Repository{ID: repo, Dir: dir})
-	main := wsm.Workspace{ID: id, Dir: dir, Repo: repo, Closed: true, Leads: wsm.SpaceRepository}
+	main := wsm.Workspace{ID: id, Dir: dir, Repo: repo, Leads: wsm.SpaceRepository}
 	f.db.with(main)
 	for i := 0; i < linked; i++ {
 		f.db.with(wsm.Workspace{ID: ids.WorkspaceID(fmt.Sprintf("%s-linked-%d", id, i)), Dir: worktreeDir(t), Repo: repo})
@@ -424,7 +425,7 @@ func closedMainWorktree(t *testing.T, f *fixture, id ids.WorkspaceID, linked int
 func TestForgetRefusesTheMainWorktreeWhileItsRepositoryHasOtherWorkspaces(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
-	closedMainWorktree(t, f, "main", 2)
+	leadWorktree(t, f, "main", 2)
 
 	// Act.
 	err := f.verbs.Forget(context.Background(), "main")
@@ -445,7 +446,7 @@ func TestForgetRefusesTheMainWorktreeWhileItsRepositoryHasOtherWorkspaces(t *tes
 func TestForgetRefusesTheMainWorktreeBeforeStandingItsSessionDown(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
-	closedMainWorktree(t, f, "main", 1)
+	leadWorktree(t, f, "main", 1)
 	f.fleet.live["main"] = true
 
 	// Act.
@@ -461,7 +462,7 @@ func TestForgetRefusesTheMainWorktreeBeforeStandingItsSessionDown(t *testing.T) 
 func TestForgetForgetsTheMainWorktreeAsItsRepositorysLastWorkspace(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
-	closedMainWorktree(t, f, "main", 0)
+	leadWorktree(t, f, "main", 0)
 
 	// Act.
 	err := f.verbs.Forget(context.Background(), "main")
@@ -475,11 +476,33 @@ func TestForgetForgetsTheMainWorktreeAsItsRepositorysLastWorkspace(t *testing.T)
 	}
 }
 
+func TestForgetStandsALastLeadsSessionDownWithoutClosingIt(t *testing.T) {
+	// Arrange: the repository's lead, the last of its workspaces, its session
+	// live.
+	f := newFixture(t)
+	leadWorktree(t, f, "main", 0)
+	f.hasSession = true
+
+	// Act.
+	err := f.verbs.Forget(context.Background(), "main")
+
+	// Assert: forgotten open, never closed on the way.
+	if err != nil {
+		t.Fatalf("Forget: %v", err)
+	}
+	if len(f.db.forgotten) != 1 || f.db.forgotten[0] != "main" {
+		t.Fatalf("forgotten = %v, want the lead", f.db.forgotten)
+	}
+	if closures := f.db.closures["main"]; len(closures) != 0 {
+		t.Fatalf("closures = %+v, want none: a repository's lead is never closed", closures)
+	}
+}
+
 func TestForgetAnswersTheRegistrysMainWorktreeRefusalByArm(t *testing.T) {
 	// Arrange: a workspace registered under the repository between the
 	// verb's check and the registry's deletion.
 	f := newFixture(t)
-	closedMainWorktree(t, f, "main", 0)
+	leadWorktree(t, f, "main", 0)
 	f.db.forgetErr = fmt.Errorf("wsm: forget main: %w", wsm.ErrMainWorktreeInUse)
 
 	// Act.

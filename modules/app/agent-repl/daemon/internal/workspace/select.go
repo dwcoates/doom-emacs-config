@@ -276,11 +276,14 @@ func (v *verbs) RecordInteraction(ctx context.Context, ws ids.WorkspaceID, kind 
 // USER STANDS ON LANDS THEM on the workspace they selected before it
 // (landAfterHiding). Asking for the place it already holds is success.
 func (v *verbs) SetBacklogged(ctx context.Context, ws ids.WorkspaceID, backlogged bool) error {
-	_, log, err := v.owned(ctx, "SetWorkspaceBacklogged", ws)
+	record, log, err := v.owned(ctx, "SetWorkspaceBacklogged", ws)
 	if err != nil {
 		return err
 	}
 	if backlogged {
+		if err := refuseRepositoryLead(log, opSetBacklogged, record); err != nil {
+			return err
+		}
 		if _, err := v.interruptBeforeLeaving(ctx, log, ws, opSetBacklogged, "backlog"); err != nil {
 			// A RUNNING TURN IS INTERRUPTED AHEAD OF THE BACKLOG (owner ruling,
 			// 2026-11-24): its page unloads and its shim parks.

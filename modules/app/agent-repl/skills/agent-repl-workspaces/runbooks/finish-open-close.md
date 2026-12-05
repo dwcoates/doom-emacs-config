@@ -31,6 +31,10 @@
     on, and `workspace status WS` reports it as `closeRequest`.
   - The editor's close gesture never stands: it is refused at once in the
     footer instead.
+  - **A repository's lead never closes** (owner ruling, 2026-12-05): a close,
+    a standing close, a kill or a nuke of it is refused `repository_lead`, and
+    nothing is interrupted. A repository is put away by folding its section;
+    its lead leaves only with the repository (`agent-repld repository forget`).
 - **A workspace closes, without asking, a workspace it created once that
   workspace has fulfilled its goal.** When this workspace has judged (from the
   child's reply, its status, or its landing) that the created workspace did

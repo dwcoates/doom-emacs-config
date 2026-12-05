@@ -24,7 +24,26 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/family.proto.
  */
 export const file_agentrepl_v1_family: GenFile = /*@__PURE__*/
-  fileDesc("ChlhZ2VudHJlcGwvdjEvZmFtaWx5LnByb3RvEgxhZ2VudHJlcGwudjEipgEKGFdvcmtzcGFjZUhhc09wZW5DaGlsZHJlbhIqCgZwYXJlbnQYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEiwKCGNoaWxkcmVuGAIgAygLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIwCgxsYW5kaW5nX2ludG8YAyADKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIpECChZXb3Jrc3BhY2VQYXJlbnROb3RPcGVuEioKBnBhcmVudBgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSRAoKYmFja2xvZ2dlZBgCIAEoCzIuLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VQYXJlbnROb3RPcGVuQmFja2xvZ2dlZEgAEjwKBmNsb3NlZBgDIAEoCzIqLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VQYXJlbnROb3RPcGVuQ2xvc2VkSAASPgoHY2xvc2luZxgEIAEoCzIrLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VQYXJlbnROb3RPcGVuQ2xvc2luZ0gAQgcKBXN0YXRlIiIKIFdvcmtzcGFjZVBhcmVudE5vdE9wZW5CYWNrbG9nZ2VkIh4KHFdvcmtzcGFjZVBhcmVudE5vdE9wZW5DbG9zZWQiHwodV29ya3NwYWNlUGFyZW50Tm90T3BlbkNsb3NpbmdCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
+  fileDesc("ChlhZ2VudHJlcGwvdjEvZmFtaWx5LnByb3RvEgxhZ2VudHJlcGwudjEiGgoYV29ya3NwYWNlTGVhZHNSZXBvc2l0b3J5IqYBChhXb3Jrc3BhY2VIYXNPcGVuQ2hpbGRyZW4SKgoGcGFyZW50GAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIsCghjaGlsZHJlbhgCIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMAoMbGFuZGluZ19pbnRvGAMgAygLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZiKRAgoWV29ya3NwYWNlUGFyZW50Tm90T3BlbhIqCgZwYXJlbnQYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEkQKCmJhY2tsb2dnZWQYAiABKAsyLi5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkJhY2tsb2dnZWRIABI8CgZjbG9zZWQYAyABKAsyKi5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkNsb3NlZEgAEj4KB2Nsb3NpbmcYBCABKAsyKy5hZ2VudHJlcGwudjEuV29ya3NwYWNlUGFyZW50Tm90T3BlbkNsb3NpbmdIAEIHCgVzdGF0ZSIiCiBXb3Jrc3BhY2VQYXJlbnROb3RPcGVuQmFja2xvZ2dlZCIeChxXb3Jrc3BhY2VQYXJlbnROb3RPcGVuQ2xvc2VkIh8KHVdvcmtzcGFjZVBhcmVudE5vdE9wZW5DbG9zaW5nQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace]);
+
+/**
+ * The workspace is its repository's lead (its main workspace), which never
+ * leaves the Open section: it is never backlogged, closed, killed or nuked
+ * (owner ruling, 2026-12-05). Nothing was changed. A repository is put away by
+ * folding its section, which keeps its lead open. DELIBERATELY EMPTY: the
+ * request named the workspace, and the arm is the fact.
+ *
+ * @generated from message agentrepl.v1.WorkspaceLeadsRepository
+ */
+export type WorkspaceLeadsRepository = Message<"agentrepl.v1.WorkspaceLeadsRepository"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.WorkspaceLeadsRepository.
+ * Use `create(WorkspaceLeadsRepositorySchema)` to create a new message.
+ */
+export const WorkspaceLeadsRepositorySchema: GenMessage<WorkspaceLeadsRepository> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_family, 0);
 
 /**
  * The workspace still has open children, so the request would leave them
@@ -67,7 +86,7 @@ export type WorkspaceHasOpenChildren = Message<"agentrepl.v1.WorkspaceHasOpenChi
  * Use `create(WorkspaceHasOpenChildrenSchema)` to create a new message.
  */
 export const WorkspaceHasOpenChildrenSchema: GenMessage<WorkspaceHasOpenChildren> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_family, 0);
+  messageDesc(file_agentrepl_v1_family, 1);
 
 /**
  * The workspace's parent is not open, so the request would make an open child
@@ -124,7 +143,7 @@ export type WorkspaceParentNotOpen = Message<"agentrepl.v1.WorkspaceParentNotOpe
  * Use `create(WorkspaceParentNotOpenSchema)` to create a new message.
  */
 export const WorkspaceParentNotOpenSchema: GenMessage<WorkspaceParentNotOpen> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_family, 1);
+  messageDesc(file_agentrepl_v1_family, 2);
 
 /**
  * The parent is backlogged. DELIBERATELY EMPTY: the arm is the fact.
@@ -139,7 +158,7 @@ export type WorkspaceParentNotOpenBacklogged = Message<"agentrepl.v1.WorkspacePa
  * Use `create(WorkspaceParentNotOpenBackloggedSchema)` to create a new message.
  */
 export const WorkspaceParentNotOpenBackloggedSchema: GenMessage<WorkspaceParentNotOpenBacklogged> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_family, 2);
+  messageDesc(file_agentrepl_v1_family, 3);
 
 /**
  * The parent is closed. DELIBERATELY EMPTY: the arm is the fact.
@@ -154,7 +173,7 @@ export type WorkspaceParentNotOpenClosed = Message<"agentrepl.v1.WorkspaceParent
  * Use `create(WorkspaceParentNotOpenClosedSchema)` to create a new message.
  */
 export const WorkspaceParentNotOpenClosedSchema: GenMessage<WorkspaceParentNotOpenClosed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_family, 3);
+  messageDesc(file_agentrepl_v1_family, 4);
 
 /**
  * A queued merge closes the parent once it lands. DELIBERATELY EMPTY: the arm
@@ -170,5 +189,5 @@ export type WorkspaceParentNotOpenClosing = Message<"agentrepl.v1.WorkspaceParen
  * Use `create(WorkspaceParentNotOpenClosingSchema)` to create a new message.
  */
 export const WorkspaceParentNotOpenClosingSchema: GenMessage<WorkspaceParentNotOpenClosing> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_family, 4);
+  messageDesc(file_agentrepl_v1_family, 5);
 

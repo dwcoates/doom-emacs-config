@@ -1460,7 +1460,10 @@ func (v *verbs) placementOwed(ctx context.Context, log dlog.Logger, record wsm.W
 		}
 	}
 	for _, ws := range arrangement.Workspaces {
-		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Closed {
+		// A LEAD IS NEVER GATHERED: the repository's own lead is open always
+		// and top-level, as the structure of its space, never one of the
+		// workspaces a new subsection gathers.
+		if ws.Repo == record.Repo && ws.ID != record.ID && ws.Parent == nil && ws.Subsection == nil && !ws.Closed && ws.Leads == wsm.LeadsNothing {
 			unsectioned++
 		}
 	}

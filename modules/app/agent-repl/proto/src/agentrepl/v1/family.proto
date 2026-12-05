@@ -18,6 +18,13 @@ import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
+// The workspace is its repository's lead (its main workspace), which never
+// leaves the Open section: it is never backlogged, closed, killed or nuked
+// (owner ruling, 2026-12-05). Nothing was changed. A repository is put away by
+// folding its section, which keeps its lead open. DELIBERATELY EMPTY: the
+// request named the workspace, and the arm is the fact.
+message WorkspaceLeadsRepository {}
+
 // The workspace still has open children, so the request would leave them
 // without their parent in the Open section. Nothing was changed. The user
 // closes (or merges) every child first, then asks again.

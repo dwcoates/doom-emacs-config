@@ -8,6 +8,7 @@ import {
   hasOpenChildrenSentence,
   mergeHasOpenChildrenSentence,
   parentNotOpenSentence,
+  repositoryLeadSentence,
 } from "../../src/rpc/family-refusal.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 
@@ -190,5 +191,13 @@ describe("parentNotOpenSentence", () => {
     expect(() =>
       parentNotOpenSentence(u, "OpenWorkspaceError.parent_not_open", "reopen"),
     ).toThrow(MalformedView);
+  });
+});
+
+describe("repositoryLeadSentence", () => {
+  it("names the refused gesture and says folding the repository puts the lead away", () => {
+    expect(repositoryLeadSentence("hide")).toBe(
+      "hide refused: this is the repository's lead, which always stays open; fold the repository to put it away",
+    );
   });
 });

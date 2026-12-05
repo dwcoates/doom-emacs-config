@@ -290,6 +290,7 @@ type NukeWorkspaceError struct {
 	//	*NukeWorkspaceError_GitFailed
 	//	*NukeWorkspaceError_HasOpenChildren
 	//	*NukeWorkspaceError_ThreadDeleteFailed
+	//	*NukeWorkspaceError_RepositoryLead
 	Cause         isNukeWorkspaceError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -395,6 +396,15 @@ func (x *NukeWorkspaceError) GetThreadDeleteFailed() *NukeWorkspaceThreadDeleteF
 	return nil
 }
 
+func (x *NukeWorkspaceError) GetRepositoryLead() *WorkspaceLeadsRepository {
+	if x != nil {
+		if x, ok := x.Cause.(*NukeWorkspaceError_RepositoryLead); ok {
+			return x.RepositoryLead
+		}
+	}
+	return nil
+}
+
 type isNukeWorkspaceError_Cause interface {
 	isNukeWorkspaceError_Cause()
 }
@@ -436,6 +446,11 @@ type NukeWorkspaceError_ThreadDeleteFailed struct {
 	ThreadDeleteFailed *NukeWorkspaceThreadDeleteFailed `protobuf:"bytes,7,opt,name=thread_delete_failed,json=threadDeleteFailed,proto3,oneof"`
 }
 
+type NukeWorkspaceError_RepositoryLead struct {
+	// The workspace is its repository's lead, which is never nuked.
+	RepositoryLead *WorkspaceLeadsRepository `protobuf:"bytes,8,opt,name=repository_lead,json=repositoryLead,proto3,oneof"`
+}
+
 func (*NukeWorkspaceError_UnknownWorkspace) isNukeWorkspaceError_Cause() {}
 
 func (*NukeWorkspaceError_WorkspaceRefMismatch) isNukeWorkspaceError_Cause() {}
@@ -449,6 +464,8 @@ func (*NukeWorkspaceError_GitFailed) isNukeWorkspaceError_Cause() {}
 func (*NukeWorkspaceError_HasOpenChildren) isNukeWorkspaceError_Cause() {}
 
 func (*NukeWorkspaceError_ThreadDeleteFailed) isNukeWorkspaceError_Cause() {}
+
+func (*NukeWorkspaceError_RepositoryLead) isNukeWorkspaceError_Cause() {}
 
 // What would not be deleted, and why.
 type NukeWorkspaceThreadDeleteFailed struct {
@@ -733,7 +750,7 @@ const file_agentrepl_v1_endpoint_nuke_workspace_proto_rawDesc = "" +
 	"\x06result\",\n" +
 	"\x15NukeWorkspaceAccepted\x12\x13\n" +
 	"\x05op_id\x18\x01 \x01(\tR\x04opId\"\x16\n" +
-	"\x14NukeWorkspaceSuccess\"\x92\x05\n" +
+	"\x14NukeWorkspaceSuccess\"\xe5\x05\n" +
 	"\x12NukeWorkspaceError\x12Z\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2+.agentrepl.v1.NukeWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12g\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v2/.agentrepl.v1.NukeWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12Z\n" +
@@ -742,7 +759,8 @@ const file_agentrepl_v1_endpoint_nuke_workspace_proto_rawDesc = "" +
 	"\n" +
 	"git_failed\x18\x05 \x01(\v2$.agentrepl.v1.NukeWorkspaceGitFailedH\x00R\tgitFailed\x12T\n" +
 	"\x11has_open_children\x18\x06 \x01(\v2&.agentrepl.v1.WorkspaceHasOpenChildrenH\x00R\x0fhasOpenChildren\x12a\n" +
-	"\x14thread_delete_failed\x18\a \x01(\v2-.agentrepl.v1.NukeWorkspaceThreadDeleteFailedH\x00R\x12threadDeleteFailedB\a\n" +
+	"\x14thread_delete_failed\x18\a \x01(\v2-.agentrepl.v1.NukeWorkspaceThreadDeleteFailedH\x00R\x12threadDeleteFailed\x12Q\n" +
+	"\x0frepository_lead\x18\b \x01(\v2&.agentrepl.v1.WorkspaceLeadsRepositoryH\x00R\x0erepositoryLeadB\a\n" +
 	"\x05cause\"9\n" +
 	"\x1fNukeWorkspaceThreadDeleteFailed\x12\x16\n" +
 	"\x06detail\x18\x01 \x01(\tR\x06detail\"\x1f\n" +
@@ -785,6 +803,7 @@ var file_agentrepl_v1_endpoint_nuke_workspace_proto_goTypes = []any{
 	(*NukeWorkspaceGitFailed)(nil),            // 10: agentrepl.v1.NukeWorkspaceGitFailed
 	(*v1.WorkspaceRef)(nil),                   // 11: workspace.v1.WorkspaceRef
 	(*WorkspaceHasOpenChildren)(nil),          // 12: agentrepl.v1.WorkspaceHasOpenChildren
+	(*WorkspaceLeadsRepository)(nil),          // 13: agentrepl.v1.WorkspaceLeadsRepository
 }
 var file_agentrepl_v1_endpoint_nuke_workspace_proto_depIdxs = []int32{
 	11, // 0: agentrepl.v1.NukeWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -798,11 +817,12 @@ var file_agentrepl_v1_endpoint_nuke_workspace_proto_depIdxs = []int32{
 	10, // 8: agentrepl.v1.NukeWorkspaceError.git_failed:type_name -> agentrepl.v1.NukeWorkspaceGitFailed
 	12, // 9: agentrepl.v1.NukeWorkspaceError.has_open_children:type_name -> agentrepl.v1.WorkspaceHasOpenChildren
 	5,  // 10: agentrepl.v1.NukeWorkspaceError.thread_delete_failed:type_name -> agentrepl.v1.NukeWorkspaceThreadDeleteFailed
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 11: agentrepl.v1.NukeWorkspaceError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_nuke_workspace_proto_init() }
@@ -825,6 +845,7 @@ func file_agentrepl_v1_endpoint_nuke_workspace_proto_init() {
 		(*NukeWorkspaceError_GitFailed)(nil),
 		(*NukeWorkspaceError_HasOpenChildren)(nil),
 		(*NukeWorkspaceError_ThreadDeleteFailed)(nil),
+		(*NukeWorkspaceError_RepositoryLead)(nil),
 	}
 	file_agentrepl_v1_endpoint_nuke_workspace_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}

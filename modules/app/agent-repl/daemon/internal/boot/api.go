@@ -221,7 +221,7 @@ type Deps struct {
 	// the footer, and a footer record for an unbound workspace is an invariant
 	// violation. Required.
 	BindViews func(ctx context.Context) error
-	// EnsureMainWorktrees registers, born closed, the main worktree of every
+	// EnsureMainWorktrees registers, as its open lead, the main worktree of every
 	// repository the registry holds without one
 	// (workspace.Verbs.EnsureMainWorktrees). It runs after the gone
 	// repositories are retired, so only a repository still on disk is asked

@@ -465,6 +465,7 @@ type CloseWorkspaceError struct {
 	//	*CloseWorkspaceError_TransferringAway
 	//	*CloseWorkspaceError_NotYetAdopted
 	//	*CloseWorkspaceError_HasOpenChildren
+	//	*CloseWorkspaceError_RepositoryLead
 	Cause         isCloseWorkspaceError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -561,6 +562,15 @@ func (x *CloseWorkspaceError) GetHasOpenChildren() *WorkspaceHasOpenChildren {
 	return nil
 }
 
+func (x *CloseWorkspaceError) GetRepositoryLead() *WorkspaceLeadsRepository {
+	if x != nil {
+		if x, ok := x.Cause.(*CloseWorkspaceError_RepositoryLead); ok {
+			return x.RepositoryLead
+		}
+	}
+	return nil
+}
+
 type isCloseWorkspaceError_Cause interface {
 	isCloseWorkspaceError_Cause()
 }
@@ -597,6 +607,11 @@ type CloseWorkspaceError_HasOpenChildren struct {
 	HasOpenChildren *WorkspaceHasOpenChildren `protobuf:"bytes,6,opt,name=has_open_children,json=hasOpenChildren,proto3,oneof"`
 }
 
+type CloseWorkspaceError_RepositoryLead struct {
+	// The workspace is its repository's lead, which never closes.
+	RepositoryLead *WorkspaceLeadsRepository `protobuf:"bytes,7,opt,name=repository_lead,json=repositoryLead,proto3,oneof"`
+}
+
 func (*CloseWorkspaceError_Blocked) isCloseWorkspaceError_Cause() {}
 
 func (*CloseWorkspaceError_UnknownWorkspace) isCloseWorkspaceError_Cause() {}
@@ -608,6 +623,8 @@ func (*CloseWorkspaceError_TransferringAway) isCloseWorkspaceError_Cause() {}
 func (*CloseWorkspaceError_NotYetAdopted) isCloseWorkspaceError_Cause() {}
 
 func (*CloseWorkspaceError_HasOpenChildren) isCloseWorkspaceError_Cause() {}
+
+func (*CloseWorkspaceError_RepositoryLead) isCloseWorkspaceError_Cause() {}
 
 type CloseWorkspaceUnknownWorkspace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -806,14 +823,15 @@ const file_agentrepl_v1_endpoint_close_workspace_proto_rawDesc = "" +
 	"\x1bCloseWorkspaceSuccessClosed\")\n" +
 	"'CloseWorkspaceSuccessClosesWhenTurnEnds\"V\n" +
 	"\x1bCloseWorkspaceSuccessStands\x127\n" +
-	"\x05waits\x18\x01 \x01(\v2!.agentrepl.v1.WorkspaceCloseWaitsR\x05waits\"\xae\x04\n" +
+	"\x05waits\x18\x01 \x01(\v2!.agentrepl.v1.WorkspaceCloseWaitsR\x05waits\"\x81\x05\n" +
 	"\x13CloseWorkspaceError\x12?\n" +
 	"\ablocked\x18\x01 \x01(\v2#.agentrepl.v1.CloseWorkspaceBlockedH\x00R\ablocked\x12[\n" +
 	"\x11unknown_workspace\x18\x02 \x01(\v2,.agentrepl.v1.CloseWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12h\n" +
 	"\x16workspace_ref_mismatch\x18\x03 \x01(\v20.agentrepl.v1.CloseWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12[\n" +
 	"\x11transferring_away\x18\x04 \x01(\v2,.agentrepl.v1.CloseWorkspaceTransferringAwayH\x00R\x10transferringAway\x12S\n" +
 	"\x0fnot_yet_adopted\x18\x05 \x01(\v2).agentrepl.v1.CloseWorkspaceNotYetAdoptedH\x00R\rnotYetAdopted\x12T\n" +
-	"\x11has_open_children\x18\x06 \x01(\v2&.agentrepl.v1.WorkspaceHasOpenChildrenH\x00R\x0fhasOpenChildrenB\a\n" +
+	"\x11has_open_children\x18\x06 \x01(\v2&.agentrepl.v1.WorkspaceHasOpenChildrenH\x00R\x0fhasOpenChildren\x12Q\n" +
+	"\x0frepository_lead\x18\a \x01(\v2&.agentrepl.v1.WorkspaceLeadsRepositoryH\x00R\x0erepositoryLeadB\a\n" +
 	"\x05cause\" \n" +
 	"\x1eCloseWorkspaceUnknownWorkspace\"G\n" +
 	"\"CloseWorkspaceWorkspaceRefMismatch\x12!\n" +
@@ -855,6 +873,7 @@ var file_agentrepl_v1_endpoint_close_workspace_proto_goTypes = []any{
 	(*WorkspaceCloseWaits)(nil),                     // 13: agentrepl.v1.WorkspaceCloseWaits
 	(*CloseWorkspaceBlocked)(nil),                   // 14: agentrepl.v1.CloseWorkspaceBlocked
 	(*WorkspaceHasOpenChildren)(nil),                // 15: agentrepl.v1.WorkspaceHasOpenChildren
+	(*WorkspaceLeadsRepository)(nil),                // 16: agentrepl.v1.WorkspaceLeadsRepository
 }
 var file_agentrepl_v1_endpoint_close_workspace_proto_depIdxs = []int32{
 	11, // 0: agentrepl.v1.CloseWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
@@ -871,11 +890,12 @@ var file_agentrepl_v1_endpoint_close_workspace_proto_depIdxs = []int32{
 	9,  // 11: agentrepl.v1.CloseWorkspaceError.transferring_away:type_name -> agentrepl.v1.CloseWorkspaceTransferringAway
 	10, // 12: agentrepl.v1.CloseWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.CloseWorkspaceNotYetAdopted
 	15, // 13: agentrepl.v1.CloseWorkspaceError.has_open_children:type_name -> agentrepl.v1.WorkspaceHasOpenChildren
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	16, // 14: agentrepl.v1.CloseWorkspaceError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_close_workspace_proto_init() }
@@ -902,6 +922,7 @@ func file_agentrepl_v1_endpoint_close_workspace_proto_init() {
 		(*CloseWorkspaceError_TransferringAway)(nil),
 		(*CloseWorkspaceError_NotYetAdopted)(nil),
 		(*CloseWorkspaceError_HasOpenChildren)(nil),
+		(*CloseWorkspaceError_RepositoryLead)(nil),
 	}
 	file_agentrepl_v1_endpoint_close_workspace_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}

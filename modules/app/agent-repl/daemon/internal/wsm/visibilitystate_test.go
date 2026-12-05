@@ -374,7 +374,7 @@ func TestTheVisibilitySeedDerivesFromTheRecord(t *testing.T) {
 	// Arrange: one drawn, one backlogged, one selected backlogged, one under a
 	// folded parent, and that parent.
 	s, _ := testStore(t)
-	drawn, backlogged, picked := testWorkspaceNamed(t, s, "drawn"), testWorkspaceNamed(t, s, "hidden"), testWorkspaceNamed(t, s, "picked")
+	drawn, backlogged, picked := testLinkedWorkspaceNamed(t, s, "drawn"), testLinkedWorkspaceNamed(t, s, "hidden"), testLinkedWorkspaceNamed(t, s, "picked")
 	parent := testWorkspaceNamed(t, s, "parent")
 	child := registerChild(t, s, parent.Dir, "child", parent.ID)
 	for _, stmt := range []struct {

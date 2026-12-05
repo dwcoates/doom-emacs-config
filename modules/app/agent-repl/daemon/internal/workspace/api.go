@@ -421,7 +421,7 @@ type Verbs interface {
 	// workspace is an invariant violation. PublishRegistry binds again, later,
 	// once it has closed the rows whose directory is gone.
 	BindViews(ctx context.Context) error
-	// EnsureMainWorktrees registers, born closed, the main worktree of every
+	// EnsureMainWorktrees registers, as its open lead, the main worktree of every
 	// repository the registry holds without one, whose directory is on disk.
 	// The boot calls it once its gone repositories are retired: a repository
 	// is known exactly as long as its main worktree is a registered workspace.

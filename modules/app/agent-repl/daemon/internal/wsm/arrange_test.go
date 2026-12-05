@@ -1473,7 +1473,7 @@ func TestPlacingAFamilyLeavesEveryOneShotMark(t *testing.T) {
 		{
 			name: "the main workspace's child",
 			arrange: func(t *testing.T, s *store, repoDir string) (WorkspaceID, []WorkspaceID) {
-				main := registerOpenMain(t, s, repoDir)
+				main := registerMain(t, s, repoDir)
 				child := registerChild(t, s, repoDir, "child", main.ID)
 				markOneShot(t, s, child)
 				return child.ID, []WorkspaceID{child.ID}
@@ -1506,19 +1506,6 @@ func TestPlacingAFamilyLeavesEveryOneShotMark(t *testing.T) {
 			}
 		})
 	}
-}
-
-// registerOpenMain registers repoDir's main worktree as an OPEN workspace, so
-// a workspace can be registered as its child (registerMain's is closed).
-func registerOpenMain(t *testing.T, s *store, repoDir string) Workspace {
-	t.Helper()
-	ws, _, err := s.RegisterWorkspace(context.Background(), repoDir, RegisterFacts{
-		Branch: "master", ParentBranch: "master", RepoDir: repoDir, DefaultBranch: "master",
-	})
-	if err != nil {
-		t.Fatalf("RegisterWorkspace(main worktree %s): %v", repoDir, err)
-	}
-	return ws
 }
 
 func TestAnAgentNeverSortsAMainWorkspace(t *testing.T) {

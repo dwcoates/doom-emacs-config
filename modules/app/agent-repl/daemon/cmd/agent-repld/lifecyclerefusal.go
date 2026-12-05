@@ -64,6 +64,8 @@ func describeCloseRefusal(ws string, e *agentreplv1.CloseWorkspaceError) (string
 		return sayNotYetAdopted(ws, "close it again"), nil
 	case *agentreplv1.CloseWorkspaceError_HasOpenChildren:
 		return sayOpenChildren(ws, r.HasOpenChildren, "close it again"), nil
+	case *agentreplv1.CloseWorkspaceError_RepositoryLead:
+		return sayRepositoryLead(ws, "closed"), nil
 	}
 	return "", undescribed("closing "+ws, e)
 }
@@ -99,6 +101,8 @@ func describeKillRefusal(ws string, e *agentreplv1.KillWorkspaceError) (string, 
 		return sayNotYetAdopted(ws, "kill it again"), nil
 	case *agentreplv1.KillWorkspaceError_HasOpenChildren:
 		return sayOpenChildren(ws, r.HasOpenChildren, "kill it again"), nil
+	case *agentreplv1.KillWorkspaceError_RepositoryLead:
+		return sayRepositoryLead(ws, "killed"), nil
 	}
 	return "", undescribed("killing "+ws, e)
 }

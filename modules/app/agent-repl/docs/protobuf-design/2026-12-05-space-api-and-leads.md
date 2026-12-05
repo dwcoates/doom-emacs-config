@@ -21,6 +21,7 @@ ruled every case this record rests on, on 2026-12-05.
 5. The leads' rename: every `mediator`/`mediation` message, field and rpc
    (B15), landed on its own as landing C (`agentrepl.v1`, `shim.v1`,
    `repoconfig.v1`).
+6. A repository's lead never leaves the Open section (`agentrepl.v1`).
 
 ## Core design principles
 
@@ -161,3 +162,24 @@ ruled every case this record rests on, on 2026-12-05.
   the build being replaced still matches, and contract layout 249 drops the
   old rows once that build has ended. The production checks read the renamed
   sites as new for one span.
+
+### 6. A repository's lead never leaves the Open section (`agentrepl.v1.WorkspaceLeadsRepository`)
+
+- What: one shared refusal, `agentrepl.v1.WorkspaceLeadsRepository`
+  (family.proto, empty), carried as `repository_lead` by
+  `agentrepl.v1.SetWorkspaceBackloggedError` (7),
+  `agentrepl.v1.CloseWorkspaceError` (7), `agentrepl.v1.KillWorkspaceError`
+  (6) and `agentrepl.v1.NukeWorkspaceError` (8).
+- Why: owner ruling, 2026-12-05: a repository's lead is never backlogged or
+  closed. A repository is put away by folding its section.
+- Consequences:
+  - It sits beside `WorkspaceHasOpenChildren` and `WorkspaceParentNotOpen` as
+    a family refusal, so every rpc spells it one way and the daemon maps it in
+    one place.
+  - The daemon refuses it in the verb, before any turn is interrupted, and in
+    the store's write, and layout 250 makes such a row unrepresentable after
+    restoring any lead that is backlogged, closed or asked to close.
+  - A previous build's Emacs decoding one of these errors refuses the
+    unknown arm loudly; the arm is answered only to a backlog, close, kill or
+    nuke of a lead, which that build's user could make only during the
+    rollout.

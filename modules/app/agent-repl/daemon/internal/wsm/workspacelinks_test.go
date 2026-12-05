@@ -134,7 +134,7 @@ func TestWorkspaceLinksAreTheirWorkspacesOwn(t *testing.T) {
 func TestWorkspaceLinksOutliveTheWorkspacesClose(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	applyLinkSteps(t, s, ws.ID, []linkStep{setLink(linkURL(1), "one a")})
 
 	// Act

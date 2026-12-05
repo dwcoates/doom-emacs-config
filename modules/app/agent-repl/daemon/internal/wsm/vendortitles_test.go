@@ -31,7 +31,7 @@ func vendorTitles(t *testing.T, s *store) map[WorkspaceID]string {
 func TestAVendorTitleIsReplacedByTheNextAndKeptPastTheClose(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	mustPutVendorTitle(t, s, ws.ID, "Fix the topbar")
 	mustPutVendorTitle(t, s, ws.ID, "Fix the footer")
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: time.Unix(1_700_000_000, 0), By: CloseByUser}); err != nil {

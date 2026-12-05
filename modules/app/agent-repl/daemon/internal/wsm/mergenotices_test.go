@@ -121,8 +121,8 @@ func TestAnUntoldNoticeOfNoChangeIsRefusedAndRecorded(t *testing.T) {
 func TestClosingAWorkspaceEndsItsUntoldNotices(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	closing := testWorkspace(t, s)
-	other := testWorkspaceNamed(t, s, "other")
+	closing := testLinkedWorkspace(t, s)
+	other := testLinkedWorkspaceNamed(t, s, "other")
 	for _, ws := range []WorkspaceID{closing.ID, other.ID} {
 		if err := s.RecordUntoldMergeNotice(context.Background(), UntoldMergeNotice{Subscriber: ws, Repo: "/repos/doom/.git", Turn: "turn-1", Sentences: []string{"one."}}); err != nil {
 			t.Fatal(err)

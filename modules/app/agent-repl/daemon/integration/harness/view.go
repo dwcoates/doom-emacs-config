@@ -169,6 +169,11 @@ func (d *Daemon) retire(ws *workspacev1.WorkspaceRef, childrenFirst bool) {
 	switch {
 	case kill.Msg.GetError().GetUnknownWorkspace() != nil:
 		return
+	case kill.Msg.GetError().GetRepositoryLead() != nil:
+		// A repository's lead is never killed: it is forgotten open, as
+		// the last workspace its repository leaves with.
+		d.forgetRetired(ws, true)
+		return
 	case childrenFirst && kill.Msg.GetError().GetHasOpenChildren() != nil:
 		for _, child := range kill.Msg.GetError().GetHasOpenChildren().GetChildren() {
 			d.retire(child, true)

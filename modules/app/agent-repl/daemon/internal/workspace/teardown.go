@@ -41,8 +41,11 @@ func (v *verbs) Kill(ctx context.Context, ws ids.WorkspaceID) error {
 // begun to die, and drops a queued merge; the Teardown it answers kills the
 // session.
 func (v *verbs) BeginKill(ctx context.Context, ws ids.WorkspaceID) (Teardown, error) {
-	_, log, err := v.owned(ctx, "KillWorkspace", ws)
+	record, log, err := v.owned(ctx, "KillWorkspace", ws)
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseRepositoryLead(log, opKill, record); err != nil {
 		return nil, err
 	}
 	// THE CLOSE IS RECORDED FIRST, because it is the one step a kill can be
@@ -196,6 +199,9 @@ func (v *verbs) Nuke(ctx context.Context, ws ids.WorkspaceID) error {
 func (v *verbs) BeginNuke(ctx context.Context, ws ids.WorkspaceID) (Teardown, error) {
 	record, log, err := v.owned(ctx, "NukeWorkspace", ws)
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseRepositoryLead(log, opNuke, record); err != nil {
 		return nil, err
 	}
 

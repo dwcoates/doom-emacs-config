@@ -288,7 +288,7 @@ func TestListingSummariesAnswersEveryStoredSummaryByWorkspace(t *testing.T) {
 func TestListingSummariesKeepsAClosedWorkspacesSummary(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	mustPutSummary(t, s, ws.ID, "Fix the topbar")
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: time.Unix(1_700_000_000, 0), By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)

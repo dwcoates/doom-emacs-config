@@ -130,7 +130,28 @@ func (e *ParentNotOpenError) Error() string {
 func IsFamilyRefusal(err error) bool {
 	var children *HasOpenChildrenError
 	var parent *ParentNotOpenError
-	return errors.As(err, &children) || errors.As(err, &parent)
+	return errors.As(err, &children) || errors.As(err, &parent) || errors.Is(err, ErrRepositoryLeadStaysOpen)
+}
+
+// ErrRepositoryLeadStaysOpen refuses taking a repository's lead out of the
+// Open section: a repository's lead is never backlogged or closed, whoever
+// asks (owner ruling, 2026-12-05). A repository is put away by folding its
+// section, which keeps its lead open. The database refuses it too
+// (repositoryLeadStaysOpenDDL), so no write that misses this rule can store
+// one.
+var ErrRepositoryLeadStaysOpen = errors.New("wsm: a repository's lead is never backlogged or closed")
+
+// refuseRepositoryLead answers ErrRepositoryLeadStaysOpen when ID leads its
+// repository, nil when it leads no repository.
+func refuseRepositoryLead(ctx context.Context, q rowQuerier, id WorkspaceID) error {
+	var leads string
+	if err := scanWorkspaceRow(ctx, q, id, "leads", &leads); err != nil {
+		return err
+	}
+	if SpaceKind(leads) == SpaceRepository {
+		return fmt.Errorf("wsm: workspace %s leads its repository: %w", id, ErrRepositoryLeadStaysOpen)
+	}
+	return nil
 }
 
 // openChildSQL is the SQL spelling of an OPEN CHILD, over a workspaces row

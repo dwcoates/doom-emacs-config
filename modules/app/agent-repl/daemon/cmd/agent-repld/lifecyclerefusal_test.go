@@ -50,7 +50,7 @@ var lifecycleRefusals = func() []describedRefusal {
 			cases: append(sharedWorkspaceCases(closing, "close it again", theFourWorkspaceArms...),
 				refusalCase{name: "blocked", err: armedWith(closing, "blocked", map[string]any{"summary": "a turn runs"}),
 					want: "ws has work in flight (a turn runs); the footer shows what blocks the close"},
-				openChildrenCase(closing, "close it again")),
+				openChildrenCase(closing, "close it again"), repositoryLeadCase(closing, "closed")),
 			describe: func(e proto.Message) (string, error) {
 				return describeCloseRefusal("ws", e.(*agentreplv1.CloseWorkspaceError))
 			}},
@@ -60,7 +60,7 @@ var lifecycleRefusals = func() []describedRefusal {
 				return describeWithdrawCloseRefusal("ws", e.(*agentreplv1.WithdrawWorkspaceCloseError))
 			}},
 		{name: "kill", empty: kill, oneof: "cause",
-			cases: append(sharedWorkspaceCases(kill, "kill it again", theFourWorkspaceArms...), openChildrenCase(kill, "kill it again")),
+			cases: append(sharedWorkspaceCases(kill, "kill it again", theFourWorkspaceArms...), openChildrenCase(kill, "kill it again"), repositoryLeadCase(kill, "killed")),
 			describe: func(e proto.Message) (string, error) {
 				return describeKillRefusal("ws", e.(*agentreplv1.KillWorkspaceError))
 			}},

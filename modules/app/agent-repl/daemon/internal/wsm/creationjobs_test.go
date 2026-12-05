@@ -296,7 +296,7 @@ func TestACreationJobFixesAOneShotsFinishPlacement(t *testing.T) {
 			// one-shot.
 			s, _ := testStore(t)
 			repo := t.TempDir()
-			registerOpenMain(t, s, repo)
+			registerMain(t, s, repo)
 			ws, _, err := s.RegisterWorkspace(context.Background(), filepath.Join(t.TempDir(), "linked"), RegisterFacts{
 				Name: "linked", Branch: "linked", ParentBranch: "master", RepoDir: repo,
 			})

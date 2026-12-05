@@ -175,7 +175,7 @@ func TestASubscriptionOfAnUnknownWorkspaceIsNotFound(t *testing.T) {
 func TestAClosedWorkspaceCannotSubscribe(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -233,8 +233,8 @@ func TestUnsubscribingWithNoSubscriptionAnswersNoneEnded(t *testing.T) {
 func TestClosingAWorkspaceEndsEverySubscriptionItHolds(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	closing := testWorkspace(t, s)
-	other := testWorkspaceNamed(t, s, "other")
+	closing := testLinkedWorkspace(t, s)
+	other := testLinkedWorkspaceNamed(t, s, "other")
 	kept := subscription(other.ID, EveryRepository)
 	mustSubscribe(t, s, subscription(closing.ID, EveryRepository))
 	mustSubscribe(t, s, subscription(closing.ID, RepoKey(t.TempDir())))
@@ -262,7 +262,7 @@ func TestClosingAWorkspaceEndsEverySubscriptionItHolds(t *testing.T) {
 func TestClosingAWorkspaceWithNoSubscriptionRecordsNone(t *testing.T) {
 	// Arrange
 	s, log := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 
 	// Act
 	err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser})
@@ -279,7 +279,7 @@ func TestClosingAWorkspaceWithNoSubscriptionRecordsNone(t *testing.T) {
 func TestReopeningAWorkspaceDoesNotRestoreItsSubscriptions(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
+	ws := testLinkedWorkspace(t, s)
 	mustSubscribe(t, s, subscription(ws.ID, EveryRepository))
 	if err := s.MarkClosed(context.Background(), ws.ID, Closure{At: instant, By: CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)

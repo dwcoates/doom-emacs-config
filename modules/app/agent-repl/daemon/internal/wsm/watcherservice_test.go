@@ -186,7 +186,7 @@ func TestAnOwnedLinkMakesItsWorkspaceTheOwnerUntilItIsNoLongerOwned(t *testing.T
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s).ID
+			ws := testLinkedWorkspace(t, s).ID
 			mustSetLink(t, s, ws, ownedSet(ownedURL, prKey))
 			if got := ownersOf(t, s, prKey); len(got) != 1 || got[0] != ws {
 				t.Fatalf("owners = %v, want the linking workspace", got)
@@ -206,7 +206,7 @@ func TestAnOwnedLinkMakesItsWorkspaceTheOwnerUntilItIsNoLongerOwned(t *testing.T
 func TestAReopenStartsTheWorkspacesNextLife(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	ws := testWorkspace(t, s).ID
+	ws := testLinkedWorkspace(t, s).ID
 	if err := s.MarkClosed(context.Background(), ws, Closure{At: instant, By: CloseByUser}); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func TestALinkDrawsItsFollowThroughTheAttach(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			r := withWatcher(t)
-			ws := testWorkspace(t, r.store).ID
+			ws := testLinkedWorkspace(t, r.store).ID
 			mustSetLink(t, r.store, ws, LinkSet{URL: ownedURL, Label: "the pull request", PullRequest: &prKey})
 			tt.arrange(t, r, ws)
 
@@ -333,7 +333,8 @@ func TestAServiceRequestAnswersTheWorkspaceItMade(t *testing.T) {
 	s, _ := testStore(t)
 	req := &ServiceRequest{Service: ServiceWatcher, ID: "slack-intake-1"}
 	dir := t.TempDir()
-	ws, _, err := s.RegisterWorkspace(context.Background(), dir, RegisterFacts{Name: "intake", Branch: "feature", ParentBranch: "master", RepoDir: dir, Intake: true, Request: req})
+	registerMain(t, s, dir)
+	ws, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{Name: "intake", Branch: "feature", ParentBranch: "master", RepoDir: dir, Intake: true, Request: req})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,13 +356,14 @@ func TestASecondCreateOfOneServiceRequestIsRefused(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	req := &ServiceRequest{Service: ServiceWatcher, ID: "slack-intake-1"}
-	first, second := t.TempDir(), t.TempDir()
-	if _, _, err := s.RegisterWorkspace(context.Background(), first, RegisterFacts{Name: "a", Branch: "a", ParentBranch: "master", RepoDir: first, Intake: true, Request: req}); err != nil {
+	repo := t.TempDir()
+	registerMain(t, s, repo)
+	if _, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{Name: "a", Branch: "a", ParentBranch: "master", RepoDir: repo, Intake: true, Request: req}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Act
-	_, _, err := s.RegisterWorkspace(context.Background(), second, RegisterFacts{Name: "b", Branch: "b", ParentBranch: "master", RepoDir: second, Intake: true, Request: req})
+	_, _, err := s.RegisterWorkspace(context.Background(), t.TempDir(), RegisterFacts{Name: "b", Branch: "b", ParentBranch: "master", RepoDir: repo, Intake: true, Request: req})
 
 	// Assert
 	if err == nil {

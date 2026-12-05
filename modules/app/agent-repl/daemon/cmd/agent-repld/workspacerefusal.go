@@ -146,6 +146,8 @@ func describeBackloggedRefusal(ws string, e *agentreplv1.SetWorkspaceBackloggedE
 		return sayNotYetAdopted(ws, "set it again"), nil
 	case *agentreplv1.SetWorkspaceBackloggedError_HasOpenChildren:
 		return sayOpenChildren(ws, r.HasOpenChildren, "hide it again"), nil
+	case *agentreplv1.SetWorkspaceBackloggedError_RepositoryLead:
+		return sayRepositoryLead(ws, "backlogged"), nil
 	case *agentreplv1.SetWorkspaceBackloggedError_ParentNotOpen:
 		return sayParentNotOpen(r.ParentNotOpen, "show "+ws+" again")
 	}

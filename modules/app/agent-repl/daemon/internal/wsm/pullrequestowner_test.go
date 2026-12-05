@@ -34,7 +34,7 @@ func TestAPullRequestHasOneOwningWorkspace(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			first, second := testWorkspace(t, s), testWorkspaceNamed(t, s, "other")
+			first, second := testLinkedWorkspace(t, s), testLinkedWorkspaceNamed(t, s, "other")
 			mustSetLink(t, s, first.ID, ownedSet(ownedURL, prKey))
 			if tt.release != nil {
 				tt.release(t, s, first.ID)
@@ -135,7 +135,7 @@ func TestPullRequestOwnerOfAnswersTheCanonicalOwnedLinksWorkspace(t *testing.T) 
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			first, second := testWorkspace(t, s).ID, testWorkspaceNamed(t, s, "other").ID
+			first, second := testLinkedWorkspace(t, s).ID, testLinkedWorkspaceNamed(t, s, "other").ID
 			want := tt.arrange(t, s, first, second)
 
 			// Act

@@ -908,6 +908,13 @@ func markClosedInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, closure Clo
 	if err != nil {
 		return closeEffects{}, err
 	}
+	// A REPOSITORY'S LEAD NEVER CLOSES, whoever asks (family.go): the daemon's
+	// own closes are refused too.
+	if !closed {
+		if err := refuseRepositoryLead(ctx, tx, id); err != nil {
+			return closeEffects{}, err
+		}
+	}
 	// A USER'S OR AN AGENT'S CLOSE OF A WORKSPACE WITH OPEN CHILDREN IS
 	// REFUSED (family.go). The daemon's own closes record what already
 	// happened, and a row already closed is no close at all.
@@ -1272,6 +1279,9 @@ type unparenting struct {
 // top-level. Its own closed children keep it as their parent; it has no open
 // ones, which the family rules refuse a hide for (refuseOpenChildren).
 func backlogRow(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time, extra ...workspaceColumn) (*unparenting, error) {
+	if err := refuseRepositoryLead(ctx, tx, id); err != nil {
+		return nil, err
+	}
 	var parent sql.NullString
 	if err := scanWorkspaceRow(ctx, tx, id, readParentColumn, &parent); err != nil {
 		return nil, err

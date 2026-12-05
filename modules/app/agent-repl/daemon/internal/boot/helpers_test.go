@@ -530,6 +530,11 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps, *harness)) *h
 					return true, nil
 				}
 			}
+			// A repository's lead stays open, its checkout gone or not, as
+			// workspace.Verbs.SettleMissingDirectory leaves it.
+			if ws.Leads == wsm.SpaceRepository {
+				return false, nil
+			}
 			return false, db.MarkClosed(ctx, ws.ID, wsm.Closure{At: time.Now(), By: wsm.CloseByDaemon})
 		},
 		Layout:     layout,
@@ -625,14 +630,13 @@ func (h *harness) registerNeverStarted(t *testing.T, dir string, state sessionlo
 	return ws
 }
 
-// registerMain registers repoDir's main worktree, born closed and
-// idempotently: the one registration that mints a repository, made first as
-// the daemon makes it.
+// registerMain registers repoDir's main worktree, idempotently, as its
+// repository's open lead: the one registration that mints a repository, made
+// first as the daemon makes it. A repository's lead is never closed.
 func (h *harness) registerMain(t *testing.T, repoDir string) wsm.Workspace {
 	t.Helper()
 	ws, _, err := h.db.RegisterWorkspace(context.Background(), repoDir, wsm.RegisterFacts{
 		Branch: "master", ParentBranch: "master", RepoDir: repoDir, DefaultBranch: "master",
-		Closure: &wsm.Closure{At: instant, By: wsm.CloseByDaemon},
 	})
 	if err != nil {
 		t.Fatalf("RegisterWorkspace(main worktree %s): %v", repoDir, err)
