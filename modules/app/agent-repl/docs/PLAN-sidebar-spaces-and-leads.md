@@ -136,6 +136,16 @@ the proposals built on these, and the open questions.
 - B31. While the keys are narrowed to a space, the numbers drawn restart at 1
   at the space's first member. Narrowing exists so that workspaces numbered
   past 9, which no `M-<number>` reaches, become reachable.
+- B32. A space is stored as its lead's workspace record. A member the lead
+  did not create is still the lead's child, under a quiet subscription: the
+  lead is not told when it resolves, lands or anything else. The one
+  exception is the merge queue's lead, which is told when a workspace is
+  evicted.
+- B33. A prompt the user sends the repository's lead implicitly turns off its
+  production remediation and its automatic compaction. The lead's
+  prescription says that while they are off this way, the lead proposes
+  turning them back on in each later response, once it judges the user's
+  questions resolved or resolving.
 - B26. The workspaces a space's lead dispatched are always drawn above the
   space's other members.
 - B27. In the merge queue space, the workspaces its lead dispatched (its
@@ -302,8 +312,9 @@ Proposed:
   repository's directory and where the merge queue lands, and nothing else.
   The alternative keeps the lead on the main checkout, which leaves the
   repository's lead the one lead found by its directory.
-- One conversation holds the user's prompts and the checks. The mediator's
-  compaction rule would then compact the user's conversation too; to rule on.
+- One conversation holds the user's prompts and the checks. A prompt from the
+  user turns the checks' remediation and the compaction off until the lead's
+  proposal to turn them back on is accepted (B33).
 
 ### 2b.2 The one lead prescription (B7)
 
@@ -498,10 +509,6 @@ For the owner, each raised by a design draft in section 2b:
 
 1. Whether the repository's lead runs in a worktree of its own, leaving the
    main checkout with no workspace (2b.1).
-2. Whether the production checks' compaction may compact a conversation the
-   user is holding with the repository's lead (2b.1).
-3. Whether a space is stored as its lead's workspace record, so the
-   subsection, mediator and repository-fold tables go away (2b.3).
 
 ## 7. Sequencing (deferred)
 
