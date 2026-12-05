@@ -38,6 +38,7 @@ import (
 
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/ghclient"
 	"agent-repld/internal/gnsclient"
 	"agent-repld/internal/hotspotpace"
@@ -205,7 +206,11 @@ func run(o options) (err error) {
 	// THE PHONE HOTSPOT SLOWS THE POLLS (hotspotpace): the pace follows the
 	// daemon's reading of the persistent-wifi standing (followHotspot).
 	pace := hotspotpace.New(log)
-	parts, err := build(store, host, pace, o.promptsDir, log)
+	on, err := features.FromEnv(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("agent-repl-watcher: %w", err)
+	}
+	parts, err := build(on, store, host, pace, o.promptsDir, log)
 	if err != nil {
 		return err
 	}
@@ -231,26 +236,27 @@ func endsWithItsContext(run func(context.Context)) func(context.Context) error {
 	}
 }
 
+// slackThreads is the Slack watcher as the service runs it: its verbs, and
+// the loop that follows threads (slackwatch.Watcher, or slackwatch.Off).
+type slackThreads interface {
+	watcherserver.SlackThreads
+	Run(ctx context.Context)
+}
+
 // parts are the service's watchers and its server.
 type parts struct {
 	pullRequests *prwatch.Watcher
-	slack        *slackwatch.Watcher
+	slack        slackThreads
 	server       *watcherserver.Server
 }
 
 // build builds both watchers and the server over STORE, reaching the daemon
-// through HOST.
-func build(store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.Pace, promptsDir string, log dlog.Logger) (parts, error) {
+// through HOST. The Slack watcher is built only while ON leaves the Slack
+// features on (buildSlack).
+func build(on features.Set, store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.Pace, promptsDir string, log dlog.Logger) (parts, error) {
 	gh, err := ghclient.New(ghclient.Config{Log: log})
 	if err != nil {
 		return parts{}, fmt.Errorf("agent-repl-watcher: build the GitHub leaf: %w", err)
-	}
-	// A REFUSED SIGN-IN IS NOT RENEWED HERE: the daemon's own gns calls feed
-	// its sign-in renewer, and a refusal the Watcher meets is recorded by the
-	// leaf and read again on the next window.
-	gns, err := gnsclient.New(gnsclient.Config{Log: log})
-	if err != nil {
-		return parts{}, fmt.Errorf("agent-repl-watcher: build the Slack leaf: %w", err)
 	}
 	briefs := watcherhost.BriefsFrom(promptsDir)
 	reports := hostReports{host: host, log: log}
@@ -272,9 +278,8 @@ func build(store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.P
 	if err != nil {
 		return parts{}, fmt.Errorf("agent-repl-watcher: build the pull-request watcher: %w", err)
 	}
-	slack, err := slackwatch.New(slackwatch.Deps{
+	slack, err := buildSlack(on, slackwatch.Deps{
 		Store:    store,
-		GNS:      gns,
 		Host:     host,
 		Briefs:   briefs,
 		NewNonce: newNonce,
@@ -285,13 +290,41 @@ func build(store *watcherstore.Store, host watcherhost.Host, pace *hotspotpace.P
 		Log:      log,
 	})
 	if err != nil {
-		return parts{}, fmt.Errorf("agent-repl-watcher: build the Slack watcher: %w", err)
+		return parts{}, err
 	}
 	server, err := watcherserver.New(watcherserver.Deps{PullRequests: pullRequests, Slack: slack, Store: store, Log: log})
 	if err != nil {
 		return parts{}, fmt.Errorf("agent-repl-watcher: build the server: %w", err)
 	}
 	return parts{pullRequests: pullRequests, slack: slack, server: server}, nil
+}
+
+// opSlack is the boot record of whether the Slack watcher is built.
+const opSlack = "watcher.slack.compose"
+
+// buildSlack builds the Slack watcher over DEPS, its gns leaf its own, while
+// ON leaves the Slack features on. Off, gns is never run, nothing is
+// followed, and every Slack verb answers slackwatch.ErrOff.
+func buildSlack(on features.Set, deps slackwatch.Deps) (slackThreads, error) {
+	if !on.Slack {
+		deps.Log.Info(opSlack, "the Slack features are off: no Slack thread is followed and gns is never run", dlog.Context{
+			"branch": "off", "env": features.EnvSlack,
+		})
+		return slackwatch.Off{}, nil
+	}
+	// A REFUSED SIGN-IN IS NOT RENEWED HERE: the daemon's own gns calls feed
+	// its sign-in renewer, and a refusal the Watcher meets is recorded by the
+	// leaf and read again on the next window.
+	gns, err := gnsclient.New(gnsclient.Config{Log: deps.Log})
+	if err != nil {
+		return nil, fmt.Errorf("agent-repl-watcher: build the Slack leaf: %w", err)
+	}
+	deps.GNS = gns
+	slack, err := slackwatch.New(deps)
+	if err != nil {
+		return nil, fmt.Errorf("agent-repl-watcher: build the Slack watcher: %w", err)
+	}
+	return slack, nil
 }
 
 // newNonce mints a Slack post's nonce: 16 random hex digits, so two posts of
