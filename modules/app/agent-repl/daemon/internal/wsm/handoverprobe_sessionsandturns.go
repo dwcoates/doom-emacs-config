@@ -18,7 +18,7 @@ import (
 // corpusSessionsAndTurns writes one row of every shape of the sessions, their turns and held prompts, the leases, the feed's durable rows, the news digest and the Slack and GitHub subscriptions (handoverprobe.go).
 //
 // Its rows stand on workspaces of its own, registered by its first step and
-// found again by their worktrees (stWorkspace), so a write that parks, kills,
+// found again by their worktrees (corpus.named), so a write that parks, kills,
 // deletes or closes touches no other area's workspace. st-turns carries the
 // turns in every close, the held prompts in every standing, the arrival waits,
 // the durable feed rows and the faults; st-forked is a fork of it whose
@@ -33,7 +33,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return nil
 	}},
 	{"a session brought up whole", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -52,7 +52,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.SetSessionModel(ctx, ws.ID, "claude-sonnet")
 	}},
 	{"a turn in every close", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -96,7 +96,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.RecordTurnSuccession(ctx, TurnSuccession{Workspace: ws.ID, Turn: stTurn(c, "folded"), Kind: SuccessionFolded, Successor: stTurn(c, "open"), At: now})
 	}},
 	{"a displaced turn claimed and resubmitted", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -119,7 +119,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.CloseTurn(ctx, stTurn(c, "resubmitted"), now.Add(time.Second), CloseCompleted)
 	}},
 	{"an idempotency key accepted, decided on a terminal and re-driven", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -157,7 +157,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return nil
 	}},
 	{"a held prompt in every standing", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -233,7 +233,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.CloseTurn(ctx, stTurn(c, "held-delivered"), now.Add(time.Second), CloseCompleted)
 	}},
 	{"an arrival wait", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -261,7 +261,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return err
 	}},
 	{"a signed-in, a reconnected and a rolled-back turn", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -274,7 +274,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.RecordRolledBackTurns(ctx, ws.ID, []TurnID{stTurn(c, "thread")})
 	}},
 	{"turns cut by a stand-down, resumed and owed", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stCut)
+		ws, err := c.named(ctx, db, stCut)
 		if err != nil {
 			return err
 		}
@@ -312,11 +312,11 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.OweResumption(ctx, ws.ID, stTurn(c, "cut-owed"), now)
 	}},
 	{"a fork whose lineage leaves an open turn uninherited", func(ctx context.Context, db DB, c *corpus) error {
-		parent, err := stWorkspace(ctx, db, c, stTurns)
+		parent, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
-		ws, err := stWorkspace(ctx, db, c, stForked)
+		ws, err := c.named(ctx, db, stForked)
 		if err != nil {
 			return err
 		}
@@ -331,7 +331,7 @@ var corpusSessionsAndTurns = []corpusStep{
 			ParentBook: "book-" + c.key, ThroughMs: now.UnixMilli(), Uninherited: []TurnID{stTurn(c, "open")}})
 	}},
 	{"a session bound to its own fork, owing a summary", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stOwnFork)
+		ws, err := c.named(ctx, db, stOwnFork)
 		if err != nil {
 			return err
 		}
@@ -339,7 +339,7 @@ var corpusSessionsAndTurns = []corpusStep{
 			stVendor(c, stOwnFork)+"-copied", &OwedStartWork{SummaryOf: stVendor(c, stOwnFork) + "-summarized"})
 	}},
 	{"a bound session's context summary, owed revision and fresh conversation", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stBound)
+		ws, err := c.named(ctx, db, stBound)
 		if err != nil {
 			return err
 		}
@@ -374,7 +374,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.AnnounceFreshConversation(ctx, ws.ID, stVendor(c, stBound))
 	}},
 	{"a parked session", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stBound)
+		ws, err := c.named(ctx, db, stBound)
 		if err != nil {
 			return err
 		}
@@ -393,7 +393,7 @@ var corpusSessionsAndTurns = []corpusStep{
 			{stRevived, "shim_died", true},
 			{stDeleted, terminalDeleted, false},
 		} {
-			ws, err := stWorkspace(ctx, db, c, one.name)
+			ws, err := c.named(ctx, db, one.name)
 			if err != nil {
 				return err
 			}
@@ -413,7 +413,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return nil
 	}},
 	{"a queue bypass holder and its parked conversation", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stBypass)
+		ws, err := c.named(ctx, db, stBypass)
 		if err != nil {
 			return err
 		}
@@ -430,7 +430,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.MarkParkedCold(ctx, ws.ID)
 	}},
 	{"a workspace's remote control", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stRemote)
+		ws, err := c.named(ctx, db, stRemote)
 		if err != nil {
 			return err
 		}
@@ -444,11 +444,11 @@ var corpusSessionsAndTurns = []corpusStep{
 		return err
 	}},
 	{"a cold gate, a projected cold gate and a cold read payment", func(ctx context.Context, db DB, c *corpus) error {
-		standing, err := stWorkspace(ctx, db, c, stTurns)
+		standing, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
-		cleared, err := stWorkspace(ctx, db, c, stCut)
+		cleared, err := c.named(ctx, db, stCut)
 		if err != nil {
 			return err
 		}
@@ -474,15 +474,15 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.DropColdReadPayment(ctx, cleared.ID)
 	}},
 	{"a workspace's keep-alive, work and interaction instants", func(ctx context.Context, db DB, c *corpus) error {
-		bound, err := stWorkspace(ctx, db, c, stBound)
+		bound, err := c.named(ctx, db, stBound)
 		if err != nil {
 			return err
 		}
-		turns, err := stWorkspace(ctx, db, c, stTurns)
+		turns, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
-		cut, err := stWorkspace(ctx, db, c, stCut)
+		cut, err := c.named(ctx, db, stCut)
 		if err != nil {
 			return err
 		}
@@ -529,11 +529,11 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.SetStatusChangedAt(ctx, turns.ID, now)
 	}},
 	{"a durable feed row, and a pinned one settled", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
-		cleared, err := stWorkspace(ctx, db, c, stCut)
+		cleared, err := c.named(ctx, db, stCut)
 		if err != nil {
 			return err
 		}
@@ -550,7 +550,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		return db.ClearDurableFeedRows(ctx, cleared.ID)
 	}},
 	{"a fault open, a daemon's fault and a fault closed", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stTurns)
+		ws, err := c.named(ctx, db, stTurns)
 		if err != nil {
 			return err
 		}
@@ -577,7 +577,7 @@ var corpusSessionsAndTurns = []corpusStep{
 	// ProbeEveryWrite quiesces every open workspace under a lease of its own,
 	// so the lease left standing is a closed workspace's.
 	{"a lease held on a closed workspace owed a nuke", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := stWorkspace(ctx, db, c, stLeased)
+		ws, err := c.named(ctx, db, stLeased)
 		if err != nil {
 			return err
 		}
@@ -812,15 +812,6 @@ var stWorkspaces = []string{stTurns, stCut, stForked, stOwnFork, stBound, stKill
 // stPromptLimit bounds the conversation prompts the read probe asks for: more
 // than any conversation the corpus writes.
 const stPromptLimit = 1 << 16
-
-// stWorkspace finds the seeding's workspace NAME again, by its worktree.
-func stWorkspace(ctx context.Context, db DB, c *corpus, name string) (Workspace, error) {
-	dir, err := c.worktree(name)
-	if err != nil {
-		return Workspace{}, err
-	}
-	return db.WorkspaceByDir(ctx, dir)
-}
 
 // stTurn is the seeding's turn NAME: a turn id is unique across the file, so
 // it carries the seeding's key.

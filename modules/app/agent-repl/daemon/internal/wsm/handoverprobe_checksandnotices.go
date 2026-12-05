@@ -363,52 +363,16 @@ type checksRepo struct {
 // checksRepository registers the main checkout of a fresh repository NAME of
 // the seeding.
 func checksRepository(ctx context.Context, db DB, c *corpus, name string) (checksRepo, error) {
-	dir, err := c.worktree("checks-" + name)
+	ws, repo, err := c.registerMain(ctx, db, "checks-"+name)
 	if err != nil {
 		return checksRepo{}, err
 	}
-	ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-		Name: c.key + "-checks-" + name, Branch: "master", RepoDir: dir, DefaultBranch: "master",
-	})
-	if err != nil {
-		return checksRepo{}, err
-	}
-	if !created {
-		return checksRepo{}, fmt.Errorf("the main checkout at %s was already registered", dir)
-	}
-	repos, err := db.ListRepositories(ctx)
-	if err != nil {
-		return checksRepo{}, err
-	}
-	for _, repo := range repos {
-		if repo.ID == ws.Repo {
-			return checksRepo{repo: repo, main: ws, key: checksRepoKey(repo)}, nil
-		}
-	}
-	return checksRepo{}, fmt.Errorf("the main checkout %s registered no repository", ws.ID)
-}
-
-// checksRepoKey is REPO's merge queue key: its git common directory.
-func checksRepoKey(repo Repository) RepoKey {
-	return RepoKey(filepath.Join(repo.Dir, ".git"))
+	return checksRepo{repo: repo, main: ws, key: queueKeyOf(repo)}, nil
 }
 
 // checksWorkspace registers the workspace NAME on a linked worktree of REPO.
 func checksWorkspace(ctx context.Context, db DB, c *corpus, repo checksRepo, name string) (Workspace, error) {
-	dir, err := c.worktree("checks-" + name)
-	if err != nil {
-		return Workspace{}, err
-	}
-	ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-		Name: c.key + "-checks-" + name, Branch: c.key + "-checks-" + name, ParentBranch: "master", DefaultBranch: "master", RepoDir: repo.repo.Dir,
-	})
-	if err != nil {
-		return Workspace{}, err
-	}
-	if !created {
-		return Workspace{}, fmt.Errorf("the workspace at %s was already registered", dir)
-	}
-	return ws, nil
+	return c.registerIn(ctx, db, repo.repo.Dir, "checks-"+name, RegisterFacts{})
 }
 
 // checksRecordDeploy records a log site deploy beginning now, or just after
@@ -546,27 +510,27 @@ func checksRemediationFinishes(ctx context.Context, db DB, c *corpus, repo check
 
 // readChecksAndNotices is every read of the deploy and production checks, their findings and the log site tallies (handoverprobe.go).
 var readChecksAndNotices = []readStep{
-	{"MediationOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"MediationOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.MediationOf(ctx, key)
 		return err
 	})},
-	{"MediationWindowOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"MediationWindowOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, _, err := db.MediationWindowOf(ctx, key)
 		return err
 	})},
-	{"CheckedThrough", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"CheckedThrough", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, _, err := db.CheckedThrough(ctx, key)
 		return err
 	})},
-	{"OwedMediationStart", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"OwedMediationStart", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, _, err := db.OwedMediationStart(ctx, key)
 		return err
 	})},
-	{"DeployProblems", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"DeployProblems", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.DeployProblems(ctx, key)
 		return err
 	})},
-	{"DeployCheckHoldOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"DeployCheckHoldOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.DeployCheckHoldOf(ctx, key)
 		return err
 	})},
@@ -578,7 +542,7 @@ var readChecksAndNotices = []readStep{
 		_, err := db.RemediationFinishOf(ctx, ws.ID)
 		return err
 	})},
-	{"RaceFindings, CheckRaceFindings and UnpromotedGateFailures", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"RaceFindings, CheckRaceFindings and UnpromotedGateFailures", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		findings, err := db.RaceFindings(ctx, key)
 		if err != nil {
 			return err
@@ -601,11 +565,11 @@ var readChecksAndNotices = []readStep{
 		}
 		return nil
 	})},
-	{"ProductionCheckOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"ProductionCheckOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.ProductionCheckOf(ctx, key)
 		return err
 	})},
-	{"PreviousProductionSpan", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"PreviousProductionSpan", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		// Each span read is the one before the last, so the walk decodes
 		// every check the repository keeps.
 		until := checksFarFuture
@@ -620,23 +584,23 @@ var readChecksAndNotices = []readStep{
 			until = check.Until
 		}
 	})},
-	{"ProductionPauseOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"ProductionPauseOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.ProductionPauseOf(ctx, key)
 		return err
 	})},
-	{"OwnedSites", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"OwnedSites", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.OwnedSites(ctx, key)
 		return err
 	})},
-	{"FixedSites", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"FixedSites", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.FixedSites(ctx, key)
 		return err
 	})},
-	{"ProductionChildrenOf", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"ProductionChildrenOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.ProductionChildrenOf(ctx, key)
 		return err
 	})},
-	{"ProductionChildrenOpenSince", eachChecksRepoKey(func(ctx context.Context, db DB, key RepoKey) error {
+	{"ProductionChildrenOpenSince", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.ProductionChildrenOpenSince(ctx, key, time.Unix(0, 0))
 		return err
 	})},
@@ -692,33 +656,4 @@ var readChecksAndNotices = []readStep{
 		_, _, err := db.LogSiteCursor(ctx, checksLogFile)
 		return err
 	}},
-}
-
-// eachChecksRepoKey is a read made once for every merge queue key the file
-// holds: each repository's, each queue's, and each recorded production
-// mediator's. A failure names the key.
-func eachChecksRepoKey(read func(ctx context.Context, db DB, key RepoKey) error) func(context.Context, DB, *probeScope) error {
-	return func(ctx context.Context, db DB, s *probeScope) error {
-		keys := map[RepoKey]bool{}
-		for _, repo := range s.repos {
-			keys[checksRepoKey(repo)] = true
-		}
-		for key := range s.queues {
-			keys[key] = true
-		}
-		mediators, err := db.RecordedProductionMediators(ctx)
-		if err != nil {
-			return fmt.Errorf("the recorded production mediators' queues: %w", err)
-		}
-		for _, m := range mediators {
-			keys[m.Repo] = true
-		}
-		var errs []error
-		for key := range keys {
-			if err := read(ctx, db, key); err != nil {
-				errs = append(errs, fmt.Errorf("queue %s: %w", key, err))
-			}
-		}
-		return errors.Join(errs...)
-	}
 }

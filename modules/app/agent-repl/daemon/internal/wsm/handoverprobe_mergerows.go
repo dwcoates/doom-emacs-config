@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"agent-repld/internal/semver"
@@ -47,7 +46,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"a merge waiting behind another", func(ctx context.Context, db DB, c *corpus) error {
-		ahead, err := mergeRowsWorkspace(ctx, db, c, "mergerows-waiting")
+		ahead, err := c.named(ctx, db, "mergerows-waiting")
 		if err != nil {
 			return err
 		}
@@ -55,15 +54,15 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"the waiting merges moved up, down, beside and to a place", func(ctx context.Context, db DB, c *corpus) error {
-		waiting, err := mergeRowsWorkspace(ctx, db, c, "mergerows-waiting")
+		waiting, err := c.named(ctx, db, "mergerows-waiting")
 		if err != nil {
 			return err
 		}
-		front, err := mergeRowsWorkspace(ctx, db, c, "mergerows-front")
+		front, err := c.named(ctx, db, "mergerows-front")
 		if err != nil {
 			return err
 		}
-		behind, err := mergeRowsWorkspace(ctx, db, c, "mergerows-behind")
+		behind, err := c.named(ctx, db, "mergerows-behind")
 		if err != nil {
 			return err
 		}
@@ -132,7 +131,7 @@ var corpusMergeRows = []corpusStep{
 		if err := db.RecordResolvedRebase(ctx, c.queue, ws.ID, ResolvedRebase{Tip: "3333333", BranchHead: "4444444", Turn: TurnID(c.key + "-mergerows-turn")}); err != nil {
 			return err
 		}
-		admitted, err := mergeRowsWorkspace(ctx, db, c, "mergerows-admitted")
+		admitted, err := c.named(ctx, db, "mergerows-admitted")
 		if err != nil {
 			return err
 		}
@@ -140,7 +139,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"a resolved rebase cleared", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-resolved")
+		ws, err := c.named(ctx, db, "mergerows-resolved")
 		if err != nil {
 			return err
 		}
@@ -162,7 +161,7 @@ var corpusMergeRows = []corpusStep{
 		if _, err := db.SetMergeColdGated(ctx, c.queue, ws.ID); err != nil {
 			return err
 		}
-		behind, err := mergeRowsWorkspace(ctx, db, c, "mergerows-behind")
+		behind, err := c.named(ctx, db, "mergerows-behind")
 		if err != nil {
 			return err
 		}
@@ -251,7 +250,7 @@ var corpusMergeRows = []corpusStep{
 		return db.RecordDeploySkip(ctx, c.queue)
 	}},
 	{"a merge ledger with a settled round and a held live round", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-waiting")
+		ws, err := c.named(ctx, db, "mergerows-waiting")
 		if err != nil {
 			return err
 		}
@@ -275,7 +274,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"a dropped merge progress record", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-cold-gated")
+		ws, err := c.named(ctx, db, "mergerows-cold-gated")
 		if err != nil {
 			return err
 		}
@@ -287,7 +286,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"a ledger no merge names, swept as abandoned", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-dropped")
+		ws, err := c.named(ctx, db, "mergerows-dropped")
 		if err != nil {
 			return err
 		}
@@ -302,7 +301,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"a merge landing", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-after-landed")
+		ws, err := c.named(ctx, db, "mergerows-after-landed")
 		if err != nil {
 			return err
 		}
@@ -313,7 +312,7 @@ var corpusMergeRows = []corpusStep{
 		return err
 	}},
 	{"an undeployed landing, after a covered one was taken", func(ctx context.Context, db DB, c *corpus) error {
-		taken, err := mergeRowsWorkspace(ctx, db, c, "mergerows-dropped")
+		taken, err := c.named(ctx, db, "mergerows-dropped")
 		if err != nil {
 			return err
 		}
@@ -326,14 +325,14 @@ var corpusMergeRows = []corpusStep{
 		if _, err := db.TakeDeployedLandings(ctx, true); err != nil {
 			return err
 		}
-		landed, err := mergeRowsWorkspace(ctx, db, c, "mergerows-after-landed")
+		landed, err := c.named(ctx, db, "mergerows-after-landed")
 		if err != nil {
 			return err
 		}
 		return db.RecordUndeployedLanding(ctx, UndeployedLanding{MergeWorkspace: landed.ID, MergeName: landed.Name, LandedAt: time.Now()})
 	}},
 	{"a covered deploying merge, and another repository's ended", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-after-landed")
+		ws, err := c.named(ctx, db, "mergerows-after-landed")
 		if err != nil {
 			return err
 		}
@@ -375,14 +374,14 @@ var corpusMergeRows = []corpusStep{
 		return db.RecordMainSyncTold(ctx, c.repo.ID, MainSyncTold{UpstreamSHA: "5555555", Cause: "behind", At: time.Now()})
 	}},
 	{"a finish's progress through its hooks", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-requested")
+		ws, err := c.named(ctx, db, "mergerows-requested")
 		if err != nil {
 			return err
 		}
 		return db.PutFinishProgress(ctx, ws.ID, FinishProgress{HookIndex: 1, Turn: TurnID(c.key + "-mergerows-turn")})
 	}},
 	{"a live commit count", func(ctx context.Context, db DB, c *corpus) error {
-		ws, err := mergeRowsWorkspace(ctx, db, c, "mergerows-waiting")
+		ws, err := c.named(ctx, db, "mergerows-waiting")
 		if err != nil {
 			return err
 		}
@@ -397,46 +396,16 @@ var corpusMergeRows = []corpusStep{
 		if err != nil {
 			return err
 		}
-		mainDir, err := c.worktree("mergerows-other-main")
+		_, other, err := c.registerMain(ctx, db, "mergerows-other-main")
 		if err != nil {
 			return err
 		}
-		if _, created, err := db.RegisterWorkspace(ctx, mainDir, RegisterFacts{
-			Name: c.key + "-mergerows-other-main", Branch: "master", RepoDir: mainDir, DefaultBranch: "master",
-		}); err != nil || !created {
-			return errors.Join(err, mergeRowsAlreadyRegistered(created, mainDir))
-		}
-		dir, err := c.worktree("mergerows-other-child")
+		ws, err := c.registerIn(ctx, db, other.Dir, "mergerows-other-child", RegisterFacts{Parent: &parent.ID})
 		if err != nil {
 			return err
-		}
-		ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-			Name: c.key + "-mergerows-other-child", Branch: c.key + "-mergerows-other-child", ParentBranch: "master",
-			DefaultBranch: "master", RepoDir: mainDir, Parent: &parent.ID,
-		})
-		if err != nil || !created {
-			return errors.Join(err, mergeRowsAlreadyRegistered(created, dir))
 		}
 		return db.MoveRepositoryBlock(ctx, parent.ID, ws.Repo, nil)
 	}},
-}
-
-// mergeRowsAlreadyRegistered refuses a registration that found DIR already
-// registered, when CREATED says it did.
-func mergeRowsAlreadyRegistered(created bool, dir string) error {
-	if created {
-		return nil
-	}
-	return fmt.Errorf("the workspace at %s was already registered", dir)
-}
-
-// mergeRowsWorkspace answers the workspace this seeding registered as NAME.
-func mergeRowsWorkspace(ctx context.Context, db DB, c *corpus, name string) (Workspace, error) {
-	ws, err := db.WorkspaceByDir(ctx, filepath.Join(c.root, name))
-	if err != nil {
-		return Workspace{}, fmt.Errorf("the corpus workspace %s: %w", name, err)
-	}
-	return ws, nil
 }
 
 // mergeRowsQueued registers the workspace NAME and puts its merge of SOURCE
@@ -498,27 +467,27 @@ func mergeRowsLedgerOf(ctx context.Context, db DB, c *corpus, id WorkspaceID) (L
 // readMergeRows is every read of the merge queue and its ledger, progress,
 // landings and deploys (handoverprobe.go).
 var readMergeRows = []readStep{
-	{"MergeQueuePause", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"MergeQueuePause", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.MergeQueuePause(ctx, key)
 		return err
 	})},
-	{"MergeQueuePaused", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"MergeQueuePaused", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.MergeQueuePaused(ctx, key)
 		return err
 	})},
-	{"DeployHoldOf", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"DeployHoldOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.DeployHoldOf(ctx, key)
 		return err
 	})},
-	{"QueueDrainOwed", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"QueueDrainOwed", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.QueueDrainOwed(ctx, key)
 		return err
 	})},
-	{"DeployingMergeOf", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"DeployingMergeOf", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, err := db.DeployingMergeOf(ctx, key)
 		return err
 	})},
-	{"MergeLandingsIn", eachMergeRowsQueue(func(ctx context.Context, db DB, key RepoKey) error {
+	{"MergeLandingsIn", eachQueueKey(func(ctx context.Context, db DB, key RepoKey) error {
 		_, _, err := db.MergeLandingsIn(ctx, key, time.Unix(0, 0), time.Now())
 		return err
 	})},
@@ -579,26 +548,4 @@ var readMergeRows = []readStep{
 		}
 		return errors.Join(errs...)
 	}},
-}
-
-// eachMergeRowsQueue is a read made once for every merge queue key the file
-// holds: every repository's, and every queue's that holds an entry; a
-// failure names the key.
-func eachMergeRowsQueue(read func(ctx context.Context, db DB, key RepoKey) error) func(context.Context, DB, *probeScope) error {
-	return func(ctx context.Context, db DB, s *probeScope) error {
-		keys := map[RepoKey]bool{}
-		for _, repo := range s.repos {
-			keys[RepoKey(filepath.Join(repo.Dir, ".git"))] = true
-		}
-		for key := range s.queues {
-			keys[key] = true
-		}
-		var errs []error
-		for key := range keys {
-			if err := read(ctx, db, key); err != nil {
-				errs = append(errs, fmt.Errorf("queue %s: %w", key, err))
-			}
-		}
-		return errors.Join(errs...)
-	}
 }

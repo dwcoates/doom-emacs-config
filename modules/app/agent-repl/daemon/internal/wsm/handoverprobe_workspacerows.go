@@ -51,7 +51,7 @@ var corpusWorkspaceRows = []corpusStep{
 		return db.DeleteCreationJob(ctx, id)
 	}},
 	{"a retargeted parent", func(ctx context.Context, db DB, c *corpus) error {
-		created, err := wsRowsNamed(ctx, db, c, "rows-created")
+		created, err := c.named(ctx, db, "rows-created")
 		if err != nil {
 			return err
 		}
@@ -261,7 +261,7 @@ var corpusWorkspaceRows = []corpusStep{
 	// The pull request's repository carries the key: one open workspace owns
 	// a pull request, and the other seeding's owner stays open.
 	{"an owned pull request link and a reference link", func(ctx context.Context, db DB, c *corpus) error {
-		linker, err := wsRowsNamed(ctx, db, c, "rows-linker")
+		linker, err := c.named(ctx, db, "rows-linker")
 		if err != nil {
 			return err
 		}
@@ -288,32 +288,13 @@ var corpusWorkspaceRows = []corpusStep{
 	// A repository registered by its main checkout, then forgotten with its
 	// workspaces.
 	{"a forgotten repository", func(ctx context.Context, db DB, c *corpus) error {
-		dir, err := c.worktree("rows-forgotten")
+		ws, _, err := c.registerMain(ctx, db, "rows-forgotten")
 		if err != nil {
 			return err
-		}
-		ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-			Name: c.key + "-rows-forgotten", Branch: "master", RepoDir: dir, DefaultBranch: "master",
-		})
-		if err != nil {
-			return err
-		}
-		if !created {
-			return fmt.Errorf("the repository at %s was already registered", dir)
 		}
 		_, err = db.ForgetRepository(ctx, ws.Repo)
 		return err
 	}},
-}
-
-// wsRowsNamed answers the workspace this seeding registered as NAME
-// (corpus.register), read back from the file.
-func wsRowsNamed(ctx context.Context, db DB, c *corpus, name string) (Workspace, error) {
-	ws, err := db.WorkspaceByDir(ctx, filepath.Join(c.root, name))
-	if err != nil {
-		return Workspace{}, fmt.Errorf("read back the corpus workspace %s: %w", name, err)
-	}
-	return ws, nil
 }
 
 // readWorkspaceRows is every read of the registry's rows: the workspaces and

@@ -286,3 +286,41 @@ func scanner() {}
 		})
 	}
 }
+
+// TestEveryCorpusAreaRegistersThroughTheFrame pins the corpus's registration
+// and read-back helpers (corpus.register, registerIn, registerMain, named in
+// wsm/handoverprobe.go) as the only way an area's steps register a workspace
+// or find one again: each area once hand-rolled its own copy.
+func TestEveryCorpusAreaRegistersThroughTheFrame(t *testing.T) {
+	sourcescan.InPackage(t, internalWsmDir)
+	// Arrange
+	areas, err := filepath.Glob("handoverprobe_*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offenders []string
+
+	// Act
+	for _, area := range areas {
+		if strings.HasSuffix(area, "_test.go") {
+			continue
+		}
+		source, err := os.ReadFile(area)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, call := range []string{"db.RegisterWorkspace(", "filepath.Join(c.root, name)"} {
+			if strings.Contains(string(source), call) {
+				offenders = append(offenders, area+": "+call)
+			}
+		}
+	}
+
+	// Assert
+	if len(areas) == 0 {
+		t.Fatalf("no corpus area files: the rule holds nothing")
+	}
+	if len(offenders) > 0 {
+		t.Fatalf("a corpus area registers or reads back a workspace by hand; use the corpus helpers:\n  %s", strings.Join(offenders, "\n  "))
+	}
+}

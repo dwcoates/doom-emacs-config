@@ -185,17 +185,58 @@ func (c *corpus) worktree(name string) (string, error) {
 // register registers the workspace NAME on the seeding's worktree of the same
 // name, of the seeding's repository, with FACTS' other fields.
 func (c *corpus) register(ctx context.Context, db DB, name string, facts RegisterFacts) (Workspace, error) {
-	dir, err := c.worktree(name)
-	if err != nil {
-		return Workspace{}, err
+	return c.registerIn(ctx, db, c.repo.Dir, name, facts)
+}
+
+// registerIn registers the workspace NAME on the seeding's worktree of the
+// same name, a linked worktree of the repository whose main checkout is
+// REPODIR, with FACTS' other fields. Its name is the seeding's key and NAME
+// unless FACTS names it.
+func (c *corpus) registerIn(ctx context.Context, db DB, repoDir, name string, facts RegisterFacts) (Workspace, error) {
+	if facts.Name == "" {
+		facts.Name = c.key + "-" + name
 	}
-	facts.Name = c.key + "-" + name
 	if facts.Branch == "" {
 		facts.Branch = c.key + "-" + name
 	}
 	facts.ParentBranch = "master"
 	facts.DefaultBranch = "master"
-	facts.RepoDir = c.repo.Dir
+	facts.RepoDir = repoDir
+	return c.registerAt(ctx, db, name, facts)
+}
+
+// registerMain registers the main checkout NAME of a fresh repository of the
+// seeding, answering it and the repository it registered.
+func (c *corpus) registerMain(ctx context.Context, db DB, name string) (Workspace, Repository, error) {
+	dir, err := c.worktree(name)
+	if err != nil {
+		return Workspace{}, Repository{}, err
+	}
+	ws, err := c.registerAt(ctx, db, name, RegisterFacts{
+		Name: c.key + "-" + name, Branch: "master", RepoDir: dir, DefaultBranch: "master",
+	})
+	if err != nil {
+		return Workspace{}, Repository{}, err
+	}
+	repos, err := db.ListRepositories(ctx)
+	if err != nil {
+		return Workspace{}, Repository{}, err
+	}
+	for _, repo := range repos {
+		if repo.ID == ws.Repo {
+			return ws, repo, nil
+		}
+	}
+	return Workspace{}, Repository{}, fmt.Errorf("the main checkout %s registered no repository", ws.ID)
+}
+
+// registerAt registers FACTS on the seeding's worktree NAME, refusing a
+// worktree already registered: every seeding registers its own.
+func (c *corpus) registerAt(ctx context.Context, db DB, name string, facts RegisterFacts) (Workspace, error) {
+	dir, err := c.worktree(name)
+	if err != nil {
+		return Workspace{}, err
+	}
 	ws, created, err := db.RegisterWorkspace(ctx, dir, facts)
 	if err != nil {
 		return Workspace{}, err
@@ -206,36 +247,29 @@ func (c *corpus) register(ctx context.Context, db DB, name string, facts Registe
 	return ws, nil
 }
 
+// named answers the workspace this seeding registered as NAME, read back
+// from the file by its worktree.
+func (c *corpus) named(ctx context.Context, db DB, name string) (Workspace, error) {
+	ws, err := db.WorkspaceByDir(ctx, filepath.Join(c.root, name))
+	if err != nil {
+		return Workspace{}, fmt.Errorf("read back the corpus workspace %s: %w", name, err)
+	}
+	return ws, nil
+}
+
+// queueKeyOf is REPO's merge queue key: its git common directory.
+func queueKeyOf(repo Repository) RepoKey {
+	return RepoKey(filepath.Join(repo.Dir, ".git"))
+}
+
 // corpusBase is the repository and the workspaces every other area's rows
 // key: the main checkout (which mints the repository), a linked worktree, a
 // child of it, and the merge queue's lead.
 var corpusBase = []corpusStep{
-	{"the repository's main checkout", func(ctx context.Context, db DB, c *corpus) error {
-		dir, err := c.worktree("main")
-		if err != nil {
-			return err
-		}
-		ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-			Name: c.key + "-main", Branch: "master", RepoDir: dir, DefaultBranch: "master",
-		})
-		if err != nil {
-			return err
-		}
-		if !created {
-			return fmt.Errorf("the main checkout at %s was already registered", dir)
-		}
-		repos, err := db.ListRepositories(ctx)
-		if err != nil {
-			return err
-		}
-		for _, repo := range repos {
-			if repo.ID == ws.Repo {
-				c.repo, c.main = repo, ws
-				c.queue = RepoKey(filepath.Join(repo.Dir, ".git"))
-				return nil
-			}
-		}
-		return fmt.Errorf("the main checkout %s registered no repository", ws.ID)
+	{"the repository's main checkout", func(ctx context.Context, db DB, c *corpus) (err error) {
+		c.main, c.repo, err = c.registerMain(ctx, db, "main")
+		c.queue = queueKeyOf(c.repo)
+		return err
 	}},
 	{"a workspace on a linked worktree", func(ctx context.Context, db DB, c *corpus) (err error) {
 		c.feature, err = c.register(ctx, db, "feature", RegisterFacts{})
@@ -246,21 +280,11 @@ var corpusBase = []corpusStep{
 		return err
 	}},
 	{"the merge queue's lead", func(ctx context.Context, db DB, c *corpus) (err error) {
-		dir, err := c.worktree(MergeQueueLeadName)
+		c.lead, err = c.register(ctx, db, MergeQueueLeadName, RegisterFacts{Name: MergeQueueLeadName})
 		if err != nil {
 			return err
 		}
-		ws, created, err := db.RegisterWorkspace(ctx, dir, RegisterFacts{
-			Name: MergeQueueLeadName, Branch: c.key + "-" + MergeQueueLeadName, ParentBranch: "master", RepoDir: c.repo.Dir,
-		})
-		if err != nil {
-			return err
-		}
-		if !created {
-			return fmt.Errorf("the merge queue lead at %s was already registered", dir)
-		}
-		c.lead = ws
-		return db.RecordMergeQueueLead(ctx, c.queue, ws.ID)
+		return db.RecordMergeQueueLead(ctx, c.queue, c.lead.ID)
 	}},
 }
 
@@ -337,6 +361,35 @@ func eachWorkspace(read func(ctx context.Context, db DB, ws Workspace) error) fu
 		for _, ws := range s.workspaces {
 			if err := read(ctx, db, ws); err != nil {
 				errs = append(errs, fmt.Errorf("workspace %s: %w", ws.ID, err))
+			}
+		}
+		return errors.Join(errs...)
+	}
+}
+
+// eachQueueKey is a read made once for every merge queue key the file
+// holds: each repository's, each queue's that holds an entry, and each
+// recorded production mediator's. A failure names the key.
+func eachQueueKey(read func(ctx context.Context, db DB, key RepoKey) error) func(context.Context, DB, *probeScope) error {
+	return func(ctx context.Context, db DB, s *probeScope) error {
+		keys := map[RepoKey]bool{}
+		for _, repo := range s.repos {
+			keys[queueKeyOf(repo)] = true
+		}
+		for key := range s.queues {
+			keys[key] = true
+		}
+		mediators, err := db.RecordedProductionMediators(ctx)
+		if err != nil {
+			return fmt.Errorf("the recorded production mediators' queues: %w", err)
+		}
+		for _, m := range mediators {
+			keys[m.Repo] = true
+		}
+		var errs []error
+		for key := range keys {
+			if err := read(ctx, db, key); err != nil {
+				errs = append(errs, fmt.Errorf("queue %s: %w", key, err))
 			}
 		}
 		return errors.Join(errs...)

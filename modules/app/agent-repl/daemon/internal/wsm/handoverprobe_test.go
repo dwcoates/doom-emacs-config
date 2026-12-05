@@ -2,6 +2,7 @@ package wsm
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -260,5 +261,109 @@ func TestProbeEveryWriteNamesTheWriteTheFileRefused(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "wsm: write probe: quiesce") {
 		t.Fatalf("ProbeEveryWrite on a read-only handle = %v, want the refused quiesce named", err)
+	}
+}
+
+func TestTheCorpusRegistrationHelpers(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ctx := context.Background()
+	c := &corpus{key: "k", root: t.TempDir()}
+
+	// Act
+	main, repo, err := c.registerMain(ctx, s, "home")
+	if err != nil {
+		t.Fatalf("registerMain: %v", err)
+	}
+	c.repo = repo
+	linked, err := c.register(ctx, s, "linked", RegisterFacts{})
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	renamed, err := c.registerIn(ctx, s, repo.Dir, "renamed", RegisterFacts{Name: "own-name"})
+	if err != nil {
+		t.Fatalf("registerIn: %v", err)
+	}
+	again, againErr := c.register(ctx, s, "linked", RegisterFacts{})
+	found, err := c.named(ctx, s, "linked")
+	_, missingErr := c.named(ctx, s, "never")
+
+	// Assert
+	if main.Repo != repo.ID || main.Name != "k-home" || main.Dir != repo.Dir {
+		t.Errorf("registerMain = %+v of %+v, want the main checkout k-home of its repository", main, repo)
+	}
+	if linked.Repo != repo.ID || linked.Name != "k-linked" || linked.Branch != "k-linked" {
+		t.Errorf("register = %+v, want k-linked on its own branch of the seeding's repository", linked)
+	}
+	if renamed.Name != "own-name" {
+		t.Errorf("registerIn with a name = %q, want the name kept", renamed.Name)
+	}
+	if againErr == nil || !strings.Contains(againErr.Error(), "already registered") || again.ID != "" {
+		t.Errorf("a second registration of one worktree = %+v, %v; want it refused", again, againErr)
+	}
+	if err != nil || found.ID != linked.ID {
+		t.Errorf("named = %+v, %v; want the linked workspace", found, err)
+	}
+	if missingErr == nil || !strings.Contains(missingErr.Error(), "read back the corpus workspace never") {
+		t.Errorf("named of no workspace = %v, want it named", missingErr)
+	}
+}
+
+func TestEachQueueKey(t *testing.T) {
+	// Arrange: two repositories, one with a queue entry, after the corpus.
+	s, _ := testStore(t)
+	ctx := context.Background()
+	if err := SeedCorpus(ctx, s, t.TempDir(), "corpus"); err != nil {
+		t.Fatalf("SeedCorpus: %v", err)
+	}
+	scope := &probeScope{}
+	for _, step := range readBase {
+		if err := step.read(ctx, s, scope); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+	}
+	mediators, err := s.RecordedProductionMediators(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[RepoKey]bool{}
+	for _, repo := range scope.repos {
+		want[queueKeyOf(repo)] = true
+	}
+	for key := range scope.queues {
+		want[key] = true
+	}
+	for _, m := range mediators {
+		want[m.Repo] = true
+	}
+	var seen []RepoKey
+
+	// Act
+	err = eachQueueKey(func(_ context.Context, _ DB, key RepoKey) error {
+		seen = append(seen, key)
+		return fmt.Errorf("refused")
+	})(ctx, s, scope)
+
+	// Assert: every key once, and every failure naming its key.
+	if len(seen) != len(want) {
+		t.Fatalf("eachQueueKey read %d keys, want %d", len(seen), len(want))
+	}
+	for _, key := range seen {
+		if !want[key] {
+			t.Errorf("eachQueueKey read %s, no key of the file", key)
+		}
+		if err == nil || !strings.Contains(err.Error(), "queue "+string(key)+": refused") {
+			t.Errorf("eachQueueKey = %v, want the failure of %s named", err, key)
+		}
+	}
+}
+
+func TestQueueKeyOf(t *testing.T) {
+	// Act
+	got := queueKeyOf(Repository{Dir: "/src/repo"})
+
+	// Assert
+	if got != "/src/repo/.git" {
+		t.Fatalf("queueKeyOf = %q, want the git common directory", got)
 	}
 }
