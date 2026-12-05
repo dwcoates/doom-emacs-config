@@ -1,6 +1,8 @@
 package reuse
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -130,11 +132,46 @@ func TestTheSameBytesKeyTheSameInAnyCheckout(t *testing.T) {
 	}
 }
 
-func TestAMissingDeclaredInputIsAnError(t *testing.T) {
+func TestAMissingDeclaredInputIsAMissingInputError(t *testing.T) {
+	tests := []struct {
+		name  string
+		place func(*InputSet) error
+		want  string
+	}{
+		{"a file", func(s *InputSet) error { return s.AddFile("metaprompt-gone.md") }, "metaprompt-gone.md"},
+		{"a listed directory", func(s *InputSet) error { return s.AddDir("vocab") }, "vocab"},
+		{"a flat directory", func(s *InputSet) error { return s.AddFlatDir("pkg") }, "pkg"},
+		{"a tree", func(s *InputSet) error { return s.AddTree("prompts") }, "prompts"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			root := writeTree(t, map[string]string{"go.mod": "module m"})
+			set := NewInputSet()
+			if err := tt.place(set); err != nil {
+				t.Fatal(err)
+			}
+
+			// Act
+			_, err := ComputeKey(root, set, Facts{})
+
+			// Assert
+			var missing *MissingInputError
+			if !errors.As(err, &missing) || missing.Path != tt.want || !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("err = %v, want a MissingInputError for %s", err, tt.want)
+			}
+			if !strings.Contains(err.Error(), "the checkout does not hold it") {
+				t.Fatalf("err = %q, want it to say the checkout lacks the input", err)
+			}
+		})
+	}
+}
+
+func TestAnUnreadableDeclaredInputIsNoMissingInputError(t *testing.T) {
 	// Arrange
 	root := writeTree(t, map[string]string{"go.mod": "module m"})
 	set := NewInputSet()
-	if err := set.AddTree("prompts"); err != nil {
+	if err := set.AddFile("go.mod/child"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,8 +179,9 @@ func TestAMissingDeclaredInputIsAnError(t *testing.T) {
 	_, err := ComputeKey(root, set, Facts{})
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "prompts") {
-		t.Fatalf("err = %v, want one naming the missing input", err)
+	var missing *MissingInputError
+	if err == nil || errors.As(err, &missing) || !strings.Contains(err.Error(), "reuse: input go.mod/child") {
+		t.Fatalf("err = %v, want a plain input error, not a MissingInputError", err)
 	}
 }
 
