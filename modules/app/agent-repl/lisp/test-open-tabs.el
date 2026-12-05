@@ -165,9 +165,10 @@ A ref id names the workspace of the same name."
 (defun agent-repl-test-open-tabs--row (id &optional off-bar)
   "A roster-walk row for workspace ID, drawn unless OFF-BAR says otherwise.
 OFF-BAR is `backlogged' for a workspace the user hid, `folded' for one in a
-collapsed section: both are `:collapsed', only the first `:backlogged'."
+collapsed section, `untabbed' for a space's lead that takes no tab: all are
+`:collapsed', only the first `:backlogged'."
   (list :id id :name id :ref (list :id id :dir (concat "/w/" id))
-        :collapsed (and (memq off-bar '(backlogged folded)) t)
+        :collapsed (and (memq off-bar '(backlogged folded untabbed)) t)
         :backlogged (eq off-bar 'backlogged)))
 
 (defun agent-repl-test-open-tabs--walk (&rest rows)
@@ -694,16 +695,71 @@ collapsed section: both are `:collapsed', only the first `:backlogged'."
     ;; Assert
     (should (equal agent-repl-test-open-tabs--dropped '("a")))))
 
-(ert-deftest agent-repl-test-open-tabs-a-collapsed-held-row-that-is-not-hidden-is-fatal ()
-  "A held row is collapsed only when backlogged: a folded one off the bar is a broken contract."
+(ert-deftest agent-repl-test-open-tabs-an-open-row-folded-keeps-its-page ()
+  "A visible row folded off the bar is not hidden: it stays open with its page."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    ;; Act
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'folded))
+    ;; Assert
+    (should (eq (gethash "a" agent-repl-open-tabs--state) 'open))
+    (should-not agent-repl-test-open-tabs--dropped)))
+
+(ert-deftest agent-repl-test-open-tabs-an-open-untabbed-lead-stays-open-on-every-walk ()
+  "A space's untabbed lead is visible: each later roster walk keeps it open, unasked."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'untabbed))
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    ;; Act
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'untabbed))
+    ;; Assert
+    (should (eq (gethash "a" agent-repl-open-tabs--state) 'open))
+    (should (= (length agent-repl-test-open-tabs--requests) 1))
+    (should-not agent-repl-test-open-tabs--dropped)))
+
+(ert-deftest agent-repl-test-open-tabs-an-untabbed-lead-is-asked-for ()
+  "A space's untabbed lead is off the bar but visible, so it is asked for."
+  (agent-repl-test-open-tabs--with
+    ;; Act
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'untabbed))
+    ;; Assert
+    (should (equal (agent-repl-test-open-tabs--asked) '("a")))))
+
+(ert-deftest agent-repl-test-open-tabs-a-row-folded-while-it-opened-is-opened ()
+  "A row folded before its answer is still visible, so its ready answer opens it."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'folded))
+    ;; Act
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    ;; Assert
+    (should (eq (gethash "a" agent-repl-open-tabs--state) 'open))
+    (should-not agent-repl-test-open-tabs--dropped)))
+
+(ert-deftest agent-repl-test-open-tabs-a-hidden-row-shown-folded-is-asked-again ()
+  "A backlogged row brought back into a fold is visible again, so it is asked for."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'backlogged))
+    ;; Act
+    (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'folded))
+    ;; Assert
+    (should (= (length agent-repl-test-open-tabs--requests) 2))
+    (should (equal (agent-repl-test-open-tabs--asked) '("a")))))
+
+(ert-deftest agent-repl-test-open-tabs-withdrawing-a-row-that-is-not-backlogged-is-fatal ()
+  "Only the user's hide is withdrawn: a caller withdrawing any other row is fatal."
   (agent-repl-test-open-tabs--with
     (let (fatals)
       (cl-letf (((symbol-function 'agent-repl--emit-fatal) (agent-repl-test--fatal-into fatals)))
-        ;; Arrange
-        (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a"))
-        (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
         ;; Act / Assert
-        (should-error (agent-repl-test-open-tabs--walk (agent-repl-test-open-tabs--row "a" 'folded)))
+        (should-error (agent-repl-open-tabs--withdraw (agent-repl-test-open-tabs--row "a" 'folded)))
         (should (equal fatals '("elisp.open-tabs.withdraw-not-backlogged ws=a id=a")))
         (should-not agent-repl-test-open-tabs--dropped)))))
 

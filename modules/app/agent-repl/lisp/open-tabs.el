@@ -134,9 +134,12 @@ then.  The entry goes with the workspace's answer or its stream's close.")
 (defvar agent-repl-open-tabs--rows nil
   "The last roster walk's rows: plists
 `(:id :name :ref :collapsed :untabbed :backlogged)'.  `:collapsed' is a tab
-off the bar, folded or backlogged; `:backlogged' is only the user\='s hide;
-`:untabbed' is a lead that takes no tab, held while it is the selection and
-never withdrawn, since it is no tab the user hid.")
+off the bar, folded, untabbed or backlogged; `:backlogged' is only the user\='s
+hide; `:untabbed' is a lead that takes no tab, held while it is the selection.
+ONLY THE HIDE DROPS A HELD PAGE: a collapsed row that is not backlogged is
+still visible (frontend.v1.RosterRowVisibility) -- a space's untabbed lead,
+or a folded one that is working or unviewed -- so this editor keeps it open,
+its tab off the bar.")
 
 (defvar agent-repl-open-tabs--startup 'expected
   "Where this process's first open stands.
@@ -389,7 +392,7 @@ stream's close asks again for every workspace it left unanswered
   "Return non-nil when ROW must be asked for now."
   (pcase (gethash (plist-get row :id) agent-repl-open-tabs--state)
     ('nil t)
-    ('dormant (not (plist-get row :collapsed)))
+    ('dormant (not (plist-get row :backlogged)))
     (_ nil)))
 
 (defun agent-repl-open-tabs--dormant (id)
@@ -401,12 +404,10 @@ Outside a walk the order is re-derived at once; a walk derives it itself."
 
 (defun agent-repl-open-tabs--withdraw (row)
   "Take open ROW's tab off the bar, now that the user hid it.
-It drops its page and slot (`agent-repl-open-tabs--hide').  A COLLAPSED
-ROW THIS EDITOR HOLDS IS ALWAYS BACKLOGGED: the daemon holds a folded
-workspace only while it draws it inside its fold (surfaced, or the
-selection), whose tab is numbered, and one it stops drawing is no longer
-held and is torn down \(frontend.v1.RosterRowVisibility).  A collapsed,
-held row that is not backlogged is a broken contract, and is fatal."
+It drops its page and slot (`agent-repl-open-tabs--hide').  Only a
+backlogged row is withdrawn: every caller asks it of the user's hide alone,
+never of a row merely off the bar (`agent-repl-open-tabs--rows'), so a row
+that is not backlogged here is a caller's broken invariant, and is fatal."
   (unless (plist-get row :backlogged)
     (agent-repl--fatal (plist-get row :name)
                        "elisp.open-tabs.withdraw-not-backlogged ws={ws} id={id}"
@@ -439,11 +440,11 @@ while the report was in flight keeps its page."
 
 (defun agent-repl-open-tabs-reconcile (rows)
   "Bring every open in line with the roster walk's ROWS, then ask for the owed.
-ROWS are plists `(:id :name :ref :collapsed :untabbed)', every workspace
-the roster gives a tab, in tab order.  A workspace gone from them is
-forgotten; an open one now off the bar is withdrawn
-(`agent-repl-open-tabs--withdraw'); every one never asked for, or shown
-again, is asked for in ONE request."
+ROWS are plists `(:id :name :ref :collapsed :untabbed :backlogged)', every
+workspace the roster gives a tab, in tab order.  A workspace gone from them is
+forgotten; an open one the user now hid is withdrawn
+\(`agent-repl-open-tabs--withdraw'), while one merely off the bar stays open;
+every one never asked for, or shown again, is asked for in ONE request."
   (let ((wanted (make-hash-table :test 'equal)))
     (dolist (row rows) (puthash (plist-get row :id) t wanted))
     (dolist (id (hash-table-keys agent-repl-open-tabs--state))
@@ -452,7 +453,7 @@ again, is asked for in ONE request."
         (remhash id agent-repl-open-tabs--reattached-while-asked))))
   (setq agent-repl-open-tabs--rows rows)
   (dolist (row rows)
-    (when (and (plist-get row :collapsed)
+    (when (and (plist-get row :backlogged)
                (eq (gethash (plist-get row :id) agent-repl-open-tabs--state) 'open))
       (agent-repl-open-tabs--withdraw row)))
   (let ((owed (cl-remove-if-not #'agent-repl-open-tabs--owed-p rows)))
@@ -535,9 +536,10 @@ once a daemon is serving."
         ((null row)
          ;; Closed while it opened: the walk already forgot it.
          (agent-repl--info ws "elisp.open-tabs.opened-gone ws={ws} id={id}" :ws ws :id id))
-        ((plist-get row :collapsed)
-         ;; Folded or backlogged while it opened: off the bar, and a backlogged one
-         ;; drops its page (the daemon stands it down once its cache lapses).
+        ((plist-get row :backlogged)
+         ;; Backlogged while it opened: it drops its page (the daemon stands
+         ;; it down once its cache lapses).  A row merely off the bar (folded
+         ;; or untabbed) is still visible, so its tab is drawn, off the bar.
          (agent-repl-open-tabs--withdraw row))
         (t
          ;; THE ROW RIDES THE ANSWER: indexed before the tab is drawn, so it
