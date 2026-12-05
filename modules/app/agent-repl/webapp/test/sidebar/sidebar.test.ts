@@ -72,6 +72,7 @@ import { recordingFailures } from "../failure-sink.js";
 import { boxRect } from "../dom-rect.js";
 import { MERGE_QUEUE_SUBJECT_CLASS } from "../../src/sidebar/merge-queue-view.js";
 import { QUEUE_CURRENT_CLASS } from "../../src/sidebar/queue-selection.js";
+import { MID_DEPLOY_CLASS } from "../../src/sidebar/mid-deploy.js";
 
 /** A storage a test can inspect, and one that throws on every access. */
 function memoryStorage(seed: Record<string, string> = {}): Storage {
@@ -2275,5 +2276,37 @@ describe("mounting the rail: the roster's four streams", () => {
     const record = await forwardedRecord(capture, "sidebar.merged-pages.fetch-failed");
     expect(record.context).toMatchObject({ repository: "repo-1", page: 0, kind: "transport", summary_token: "2", held: true });
     rail.dispose();
+  });
+});
+
+describe("a page of this build booting against an incumbent mid-deploy", () => {
+  /** A roster as the incumbent of an earlier build sends it: spaces, but no section menu. */
+  function incumbent(): ReturnType<typeof roster> {
+    const made = roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })] })] });
+    made.workspaces.sectionMenu = undefined;
+    return made;
+  }
+
+  it("draws the mid-deploy line in the Open section", async () => {
+    // Arrange
+    const host = document.createElement("nav");
+    document.body.replaceChildren(host);
+    // Act
+    mountSidebar(host, ctxFor([incumbent()]));
+    await settle();
+    // Assert
+    expect(host.querySelector(`.sb-pane > .open-section .${MID_DEPLOY_CLASS}`) !== null).toBe(true);
+  });
+
+  it("records no failure", async () => {
+    // Arrange
+    const host = document.createElement("nav");
+    document.body.replaceChildren(host);
+    const failures = recordingFailures();
+    // Act
+    mountSidebar(host, ctxFor([incumbent()], {}, failures));
+    await settle();
+    // Assert
+    expect(failures.cases).toEqual([]);
   });
 });

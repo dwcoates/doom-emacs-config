@@ -261,7 +261,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   const dragScope = openScope(rail);
   const removeDrag = installArrangeDrag(dragScope.context, roster, drawnRefs(() => repos.values()));
   /** The open section, and the box its repository sections are placed in. */
-  let open: DrawnSection<{ open: RosterOpenSection; count: string }, Drawn & { body: HTMLElement }> | null = null;
+  let open: DrawnSection<{ open: RosterOpenSection; count: string; plain: boolean }, Drawn & { body: HTMLElement }> | null = null;
   let backlog: DrawnSection<RosterBacklogSection, DrawnBacklogSection> | null = null;
   let merged: DrawnSection<{ summary: RosterMergedSection; pages: number }> | null = null;
   let mergeQueue: DrawnSection<{ queue: RosterMergeQueueSection; coldGated: ColdGated }> | null = null;
@@ -307,12 +307,14 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
    * answers what the rows kept in their sections changed, and how many
    * slots and counts were repainted.
    */
-  const drawWorkspaces = (u: RosterStreams["workspaces"], discarded: Array<DrawnSection<unknown>>): WorkspacesDrawn => {
+  const drawWorkspaces = (
+    u: RosterStreams["workspaces"],
+    discarded: Array<DrawnSection<unknown>>,
+    shown: ShownSection,
+    midDeploy: boolean,
+  ): WorkspacesDrawn => {
     const path = "WorkspaceRoster";
     const repository = requireMessage(u.repository, `${path}.repository`);
-    // A DAEMON OF THE BUILD BEFORE SPACES, STILL SERVING MID-DEPLOY, sends no
-    // space (`mid-deploy.ts`): the Open section says so in place of its rows.
-    const midDeploy = rail.midDeploy.drawn(repository);
     const backlogWire = requireMessage(u.backlog, `${path}.backlog`);
     const openWire = requireMessage(u.open, `${path}.open`);
     const openCount = openCountText(
@@ -330,7 +332,9 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       kept_.moved += r.moved;
     };
     let repainted = 0;
-    for (const { row: lead, path: spacePath, space } of repositorySpaces(repository, `${path}.repository`)) {
+    // A DAEMON OF AN EARLIER BUILD, STILL SERVING MID-DEPLOY (`mid-deploy.ts`),
+    // has none of its spaces drawn: the Open section says so in their place.
+    for (const { row: lead, path: spacePath, space } of midDeploy ? [] : repositorySpaces(repository, `${path}.repository`)) {
       const key = space.kind.repository.id;
       if (nextRepos.has(key)) {
         throw new MalformedView(`${spacePath}.space.kind.repository.key`, `repository ${key} has two spaces`);
@@ -388,22 +392,23 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
     // flashed its bar. The section keeps its box and its scroll position.
     if (
       open !== null &&
+      open.wire.plain === midDeploy &&
       open.wire.count !== openCount &&
       !open.drawn.element.hasAttribute(REARRANGED_ATTRIBUTE) &&
       equals(RosterOpenSectionSchema, open.wire.open, openWire)
     ) {
       paintOpenCount(open.drawn.element, openCount);
-      open.wire = { open: openWire, count: openCount };
+      open.wire = { open: openWire, count: openCount, plain: midDeploy };
       repainted += 1;
     }
     open = keepOrDraw(
       open,
-      { open: openWire, count: openCount },
-      (a, b) => a.count === b.count && equals(RosterOpenSectionSchema, a.open, b.open),
+      { open: openWire, count: openCount, plain: midDeploy },
+      (a, b) => a.plain === b.plain && a.count === b.count && equals(RosterOpenSectionSchema, a.open, b.open),
       (scoped) => {
         const body = document.createElement("div");
         body.className = OPEN_REGION_CLASS;
-        return { element: drawRosterOpenSection(openWire, { body, openCount }, scoped, `${path}.open`), body };
+        return { element: drawRosterOpenSection(openWire, { body, openCount }, scoped, `${path}.open`, !midDeploy), body };
       },
       discarded,
     );
@@ -415,16 +420,18 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
     // EVERY PUSH RENUMBERS EVERY OPEN ROW, kept sections too: a tab opened
     // anywhere shifts the numbers of rows whose own wire did not change.
     // Each paints only the slots whose value changed, and says how many.
-    repainted += paintTabNumbers(open.drawn.body, tabNumbers(repository, `${path}.repository`));
-    // Every switch moves every reach, so every push repaints every gutter too.
-    repainted += paintRecencyGutters(open.drawn.body, recencyGutters(repository, `${path}.repository`));
+    if (!midDeploy) {
+      repainted += paintTabNumbers(open.drawn.body, tabNumbers(repository, `${path}.repository`));
+      // Every switch moves every reach, so every push repaints every gutter too.
+      repainted += paintRecencyGutters(open.drawn.body, recencyGutters(repository, `${path}.repository`));
+    }
 
     // THE BACKLOG IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN
     // (`section-heading.ts`, owner ruling A6); otherwise it is let go.
     // THE BACKLOG'S ROWS ARE KEYED as a repository's are: a push that
     // changed only its rows keeps the section and draws the rows it changed.
     const backlogPath = `${path}.backlog`;
-    if (shownOf(u) !== "backlog") {
+    if (shown !== "backlog") {
       if (backlog !== null) discarded.push(backlog);
       backlog = null;
     } else if (backlog !== null && untouched(backlog) && !equals(RosterBacklogSectionSchema, backlog.wire, backlogWire) && sameButBacklogRows(backlog.wire, backlogWire)) {
@@ -467,11 +474,15 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       const discarded: Array<DrawnSection<unknown>> = [];
       fresh = [];
       let workspacesDrawn: WorkspacesDrawn = { rows: { drawn: 0, removed: 0, moved: 0 }, repainted: 0 };
-      const shown = shownOf(u.workspaces);
+      // THE MID-DEPLOY STATE IS DECIDED FIRST (`mid-deploy.ts`): nothing reads
+      // the section menu of a roster the incumbent of an earlier build sent,
+      // which carries none. In the state, Open is the section shown.
+      const midDeploy = rail.midDeploy.drawn(u.workspaces);
+      const shown: ShownSection = midDeploy ? "open" : shownOf(u.workspaces);
       // A STREAM THE PUSH DID NOT REPLACE IS THE SNAPSHOT ALREADY DRAWN: its
       // sections are kept as they stand, uncompared.
       if (open === null || (shown === "backlog" && backlog === null) || changed.includes("workspaces") || workspacesRearranged()) {
-        workspacesDrawn = drawWorkspaces(u.workspaces, discarded);
+        workspacesDrawn = drawWorkspaces(u.workspaces, discarded, shown, midDeploy);
       } else {
         for (const section of repos.values()) {
           keep(section).drawn.regions.forEach((rows) => remarkKeyedRows(rows, rail.attention));
@@ -532,13 +543,16 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       // THE RAIL (`HeadedBoxShape.leftOut`, the Merge Queue with no group) is
       // not placed either, so each section placed stands beside the one drawn
       // next to it, which the stylesheet's rules between sections read.
-      const menuPath = "WorkspaceRoster.section_menu";
-      const menu = requireMessage(workspaces.sectionMenu, menuPath);
       const shownSection = requireDrawn(
         { open: openDrawn, recentlyMerged: merged, backlog }[shown],
         `the ${shown} section, the one shown`,
       ).drawn.element;
-      drawSectionMenu(shownSection, menu, menuPath, rail.ctx);
+      // MID-DEPLOY THE OPEN SECTION'S HEADING IS PLAIN: no menu, so no
+      // show_section is asked of the incumbent.
+      if (!midDeploy) {
+        const menuPath = "WorkspaceRoster.section_menu";
+        drawSectionMenu(shownSection, requireMessage(workspaces.sectionMenu, menuPath), menuPath, rail.ctx);
+      }
       const placedSections = placeChildren(
         pane,
         [shownSection, mergeQueue.drawn.element].filter((element) => !element.hidden),
@@ -822,6 +836,7 @@ export function drawRosterOpenSection(
   view: DrawnGroupingView,
   sc: SidebarContext,
   path: string,
+  heading = true,
 ): HTMLElement {
   const section = foldedBox(OPEN_FOLD_KEY, false);
   section.classList.add(OPEN_SECTION_CLASS);
@@ -830,7 +845,8 @@ export function drawRosterOpenSection(
   count.className = OPEN_COUNT_CLASS;
   paintOpenCountText(count, view.openCount);
   header.append(count, drawNewProjectControl(sc));
-  makeSectionHeading(section, header, sc.dropdowns);
+  // MID-DEPLOY (`mid-deploy.ts`) THE HEADING IS PLAIN: its label and count, no menu.
+  if (heading) makeSectionHeading(section, header, sc.dropdowns);
   section.appendChild(header);
   section.appendChild(view.body);
   return section;

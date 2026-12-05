@@ -21,12 +21,17 @@ The settled rulings and their reasons are in
   `drawOneShotIcon`); every other row is the standard row
   (`row.ts`). `entries.ts` is the one walk of the tree and holds where a space
   may stand; `roster.ts` is the one drawer.
-- `RosterRepositoryView.sections` is the shape the build before spaces reads,
-  served beside `spaces` for one release, and no module draws from it.
-  `mid-deploy.ts` is its one reader, for presence alone: a roster whose
-  `sections` lists a repository and whose `spaces` lists none comes from a
-  daemon of that build still serving mid-deploy, and the Open section says so
-  in place of its rows and asks no space fold until `spaces` return.
+- `WorkspaceRoster.section_menu` is always set by this build's daemon, and
+  never by the incumbent of an earlier build a deploy hands over from.
+  `mid-deploy.ts` `incumbentRoster` is the one reader of its absence: a roster
+  with no `section_menu` comes from that incumbent, still serving mid-deploy,
+  and the predicate runs on each push before anything reads the menu
+  (`roster.ts` `drawCounted`, `sidebar.ts`'s merged pages). While in the
+  state the Open section draws its plain heading with no menu and the
+  mid-deploy line in place of its rows, draws none of the roster's spaces,
+  and no fold or `show_section` is asked until a roster carries the menu
+  again. The retired `RosterRepositoryView.sections` is read by no source
+  (`rules/sidebar/mid-deploy.rules.test.ts`).
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.

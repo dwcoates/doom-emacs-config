@@ -43,7 +43,7 @@ import { createDeploysFold, installDeploysFoldReset } from "./deploys-fold.js";
 import { createMergedPages } from "./merged-pages.js";
 import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
-import { createMidDeploy } from "./mid-deploy.js";
+import { createMidDeploy, incumbentRoster } from "./mid-deploy.js";
 import { drawRosterShownSection } from "./section-heading.js";
 import { installSectionResize } from "./section-resize.js";
 import { pageFocusLeft, type FocusLeft } from "../focus-left.js";
@@ -520,7 +520,10 @@ function mountSidebarIn(
         const chat = showsChat(requireMessage(newest.workspaces.appSwitcher, "WorkspaceRoster.app_switcher"));
         // THE BAND IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN (`section-heading.ts`).
         const menuPath = "WorkspaceRoster.section_menu";
+        // A ROSTER FROM AN INCUMBENT OF AN EARLIER BUILD CARRIES NO MENU, and
+        // shows Open (`mid-deploy.ts`).
         const mergedShown =
+          !incumbentRoster(newest.workspaces) &&
           drawRosterShownSection(requireMessage(newest.workspaces.sectionMenu, menuPath).shown, `${menuPath}.shown`) === "recentlyMerged";
         if (rail.mergedPages.agree(chat || !mergedShown ? null : newest.recentlyMerged, "RosterPush.recently_merged") === "hold") return;
         const cause = { pushes, local: [...localCauses] };
