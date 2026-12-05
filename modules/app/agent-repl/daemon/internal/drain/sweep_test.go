@@ -1897,7 +1897,7 @@ func TestARemoteControlTurnOnBetweenTheAskAndTheActIsHonored(t *testing.T) {
 					}()
 				}
 			})
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			path.withhold(t, h, ws)
 			turnOn := h.remote.hold(ws)
 			asking := make(chan ids.WorkspaceID, 1)
@@ -1946,7 +1946,7 @@ func TestEveryStandDownRecordNamesItsTrigger(t *testing.T) {
 		t.Run(path.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			path.withhold(t, h, ws)
 
 			// Act
@@ -1973,7 +1973,7 @@ func TestEveryStandDownRecordNamesItsTrigger(t *testing.T) {
 func TestACollapseStandDownNamesItsFold(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	h.inCollapsedSubsection(t, ws)
 
 	// Act
@@ -1996,7 +1996,7 @@ func TestAnUnreadableRemoteControlModeStandsNothingDown(t *testing.T) {
 				d.DB = remoteControlFailingDB{DB: d.DB}
 				d.Lifecycles = testLifecycles(d.DB, d.Log.Global())
 			})
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			path.withhold(t, h, ws)
 
 			// Act

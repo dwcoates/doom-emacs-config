@@ -747,20 +747,50 @@ func (h *harness) liveStanding(ws ids.WorkspaceID) (wsm.Visibility, *sidebar.Fol
 	}})[ws], folds
 }
 
-// workspace registers one ordinary workspace with a live session whose
-// workspace last worked at workedAt, on a LINKED worktree of a repository whose
-// main checkout it registers first (linkedWorkspace): a repository's lead, its
-// main workspace, never sits in a subsection, so a test that files its workspace
-// in one needs a workspace that is not the lead. A linked workspace's remote
-// control is off by default, and a test about the default arranges a main
-// worktree that keeps it (mainWorktree).
+// workspace registers one workspace with a live session whose workspace last worked at workedAt,
+// on its own repository's main checkout.
+//
+// IT IS A REPOSITORY'S MAIN WORKTREE, whose remote control is on by default
+// (wsm.RemoteControl), so the mode is RECORDED OFF: every stand-down test
+// stands for an ordinary workspace, and a test about the default arranges a
+// main worktree that keeps it (mainWorktree). A test that files its workspace
+// in a subsection needs one that is not its repository's lead, which never
+// sits in one (sectionable).
 func (h *harness) workspace(t *testing.T, workedAt time.Time) ids.WorkspaceID {
 	t.Helper()
-	ws := h.linkedWorkspace(t, workedAt)
+	ws := h.mainWorktree(t, workedAt)
 	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOff); err != nil {
 		t.Fatalf("SetRemoteControlMode: %v", err)
 	}
 	return ws
+}
+
+// sectionable is workspace on a LINKED worktree under a closed main workspace
+// (linkedWorkspaceUnderClosedMain): a workspace that can be filed in a
+// subsection.
+func (h *harness) sectionable(t *testing.T, workedAt time.Time) ids.WorkspaceID {
+	t.Helper()
+	ws := h.linkedWorkspaceUnderClosedMain(t, workedAt)
+	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOff); err != nil {
+		t.Fatalf("SetRemoteControlMode: %v", err)
+	}
+	return ws
+}
+
+// linkedWorkspaceUnderClosedMain is linkedWorkspace over a main workspace that
+// is closed, as a repository's main workspace is in a running daemon: the
+// stand-down tests count what the daemon stands down, and a closed main is none.
+func (h *harness) linkedWorkspaceUnderClosedMain(t *testing.T, workedAt time.Time) ids.WorkspaceID {
+	t.Helper()
+	main := h.bare(t)
+	if err := h.db.MarkClosed(context.Background(), main, wsm.Closure{At: workedAt, By: wsm.CloseByDaemon}); err != nil {
+		t.Fatalf("MarkClosed(main): %v", err)
+	}
+	record, err := h.db.Workspace(context.Background(), main)
+	if err != nil {
+		t.Fatalf("Workspace: %v", err)
+	}
+	return h.sessioned(t, t.TempDir(), record.Dir, workedAt)
 }
 
 // mainWorktree registers a repository's main worktree workspace with a live

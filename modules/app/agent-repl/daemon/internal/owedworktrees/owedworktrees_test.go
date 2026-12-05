@@ -269,6 +269,26 @@ func TestMakeAllRecordsAStoreThatFails(t *testing.T) {
 	}
 }
 
+func TestADaemonStandingDownDuringTheReadIsNoFailure(t *testing.T) {
+	// Arrange: the store's read is cut short by the daemon's own end.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h := newHarness(t, succeed)
+	h.db.owedErr = context.Canceled
+
+	// Act
+	h.s.makeAll(ctx)
+
+	// Assert
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op}); ok {
+		t.Fatalf("records = %+v, want no error for a read the stand-down cut short", h.logs.Records())
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op,
+		Message: "the daemon stood down while a read for the worktrees the spaces' leads owe was under way; the next daemon makes them"}); !ok {
+		t.Fatalf("records = %+v, want the stand-down recorded", h.logs.Records())
+	}
+}
+
 func TestADaemonStandingDownLeavesTheDebtForTheNext(t *testing.T) {
 	// Arrange: git is cut short by the daemon's own end.
 	ctx, cancel := context.WithCancel(context.Background())

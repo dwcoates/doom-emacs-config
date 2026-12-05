@@ -118,10 +118,20 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 }
 
+// standDown records that the daemon's own end cut STEP short: the debt
+// stands for the next daemon, and the cut is no failure.
+func (s *Service) standDown(log dlog.Logger, step string, cause error) {
+	log.Info(op, "the daemon stood down while a read for the worktrees the spaces' leads owe was under way; the next daemon makes them", dlog.Context{"step": step, "cause": cause.Error()})
+}
+
 // makeAll makes, one after another, every worktree owed when it reads them.
 func (s *Service) makeAll(ctx context.Context) {
 	log := s.deps.Log.Global()
 	owed, err := s.deps.DB.OwedWorktrees(ctx)
+	if err != nil && ctx.Err() != nil {
+		s.standDown(log, "reading the worktrees the spaces' leads owe", err)
+		return
+	}
 	if err != nil {
 		log.Error(op, "could not read the worktrees the spaces' leads owe; none is made until the next wake", dlog.Context{"cause": err.Error()})
 		return
@@ -130,6 +140,10 @@ func (s *Service) makeAll(ctx context.Context) {
 		return
 	}
 	repos, err := s.deps.DB.ListRepositories(ctx)
+	if err != nil && ctx.Err() != nil {
+		s.standDown(log, "reading the repositories of the worktrees the spaces' leads owe", err)
+		return
+	}
 	if err != nil {
 		log.Error(op, "could not read the repositories to make the worktrees the spaces' leads owe; none is made until the next wake", dlog.Context{"cause": err.Error()})
 		return

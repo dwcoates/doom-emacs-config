@@ -252,7 +252,7 @@ func TestADaemonLeavingDuringTheDelayStandsNothingDown(t *testing.T) {
 func TestACollapsedSubsectionsWorkspaceIsStoodDown(t *testing.T) {
 	// Arrange: a workspace filed in a subsection the user collapsed.
 	h := newHarness(t)
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	h.inCollapsedSubsection(t, ws)
 
 	// Act

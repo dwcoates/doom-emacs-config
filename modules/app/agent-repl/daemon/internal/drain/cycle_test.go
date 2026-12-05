@@ -386,7 +386,7 @@ func TestAModeTurnedOffSinceIsParkedAtTheNextKeepalive(t *testing.T) {
 // remoteControlOn registers a workspace whose mode was turned on explicitly.
 func (h *harness) remoteControlOn(t *testing.T) ids.WorkspaceID {
 	t.Helper()
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOn); err != nil {
 		t.Fatalf("SetRemoteControlMode: %v", err)
 	}
@@ -1305,7 +1305,7 @@ func TestACycleJudgesTheFoldByTheRosterAndReadsTheQueuesOnce(t *testing.T) {
 			// Arrange
 			reads := &readCountingDB{}
 			h := newHarness(t, func(d *Deps) { reads.DB = d.DB; d.DB = reads })
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			tt.withhold(t, h, ws)
 			var got []CycleOutcome
 
