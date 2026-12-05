@@ -62,6 +62,23 @@ The settled rulings and their reasons are in
 - A subsection with members always draws its header, whatever folds it: its
   header is how its hidden rows are unfolded again.
 
+## The section heading
+
+- Open, Recently Merged and Backlog are mutually exclusive (owner rulings A6,
+  A14, B25; `docs/protobuf-design/2026-12-05-section-heading-menu.md`): the
+  rail draws only the section `WorkspaceRoster.section_menu.shown` names,
+  first in the pane where Open stands, above the Merge Queue band. The other
+  two are not drawn (`roster.ts`), and Recently Merged loads its pages only
+  while it is drawn (`merged-pages.ts`).
+- The shown section's own header is the heading (`section-heading.ts`),
+  wrapped in the rail's one title menu (`title-menu.ts`), the app switcher's
+  too: a click drops the menu of `section_menu.options`, and a pick asks
+  UpdateSidebarView `show_section`. The heading never folds, and nothing
+  returns the rail to Open on its own: the three sections' wire folds and
+  heights are the build before this one's, and are not read.
+- A backlogged or merged row's `key_number` is painted as given in the slot
+  an open row's tab number takes (`tab-numbers.ts` `fillNumberSlot`).
+
 ## Visibility
 
 - A VISIBLE workspace is one that gets a number in the sidebar's Open

@@ -64,9 +64,11 @@ import {
   backlogRow,
   numberTabs,
   openRow,
+  sectionMenu,
   spaceRow,
   withFamily,
   withRepositoryBlocks,
+  type TestShownSection,
   type TestRepositoryBlock,
   type TestSpaceKind,
 } from "../roster-families.js";
@@ -712,6 +714,8 @@ export function roster(init: {
   tabs?: Array<{ id: string; drawn?: "drawn" | "withheldCollapsed" }>;
   /** The Chat app is shown, with these threads (id and name). */
   chat?: TestThread[];
+  /** The section the heading's menu shows; Open unless said. */
+  shown?: TestShownSection;
 } = {}): RosterStreams {
   const repos = init.repos ?? [];
   const counted = memberRows(repos).length;
@@ -722,6 +726,7 @@ export function roster(init: {
   const workspaces: WorkspaceRoster = create(WorkspaceRosterSchema, {
     repository: { spaces: repos, openCount: { workspaces: init.openCount ?? counted, unfolded: init.openUnfolded ?? init.openCount ?? counted } },
     open: init.open ?? openSection(),
+    sectionMenu: sectionMenu(init.shown),
     backlog: init.backlog ?? backlogSection(),
     ...rosterApps(init.chat),
     ...(init.current === undefined

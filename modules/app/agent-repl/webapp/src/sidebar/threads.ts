@@ -33,7 +33,6 @@ import type {
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb.js";
 import type { NodeId } from "../../../proto/gen/ts/zettel/v1/zettel_pb.js";
-import { createControl } from "../control.js";
 import { createLogger } from "../log.js";
 import type { DaemonContext } from "../rpc/context.js";
 import { sendGesture } from "../rpc/gesture.js";
@@ -42,6 +41,7 @@ import type { RailContext, SidebarContext } from "./context.js";
 import { openScope, type DrawScope } from "./scope.js";
 import type { Dropdowns } from "./dropdowns.js";
 import { drawAddControl } from "./add-control.js";
+import { createTitleMenu } from "./title-menu.js";
 import { drawMenuControl } from "./row.js";
 import { buildSelectInEditorRequest, drawThreadMenu, type VerbTarget } from "./verbs.js";
 
@@ -70,67 +70,31 @@ export function showsChat(switcher: RosterAppSwitcher): boolean {
 /** The operation every refused rail gesture here is recorded under: the next roster is the answer. */
 const GESTURE_REFUSED = "sidebar.app-refused";
 
-/** Create the switcher: the title button and the menu under it. */
+/** Create the switcher: the title button and the menu under it, the rail's one title menu (`title-menu.ts`). */
 export function createAppSwitcher(ctx: DaemonContext, dropdowns: Dropdowns): AppSwitcher {
-  const title = createControl();
-  title.className = "sb-title";
-  title.setAttribute("data-app-title", "");
+  const drawn = createTitleMenu(dropdowns, { kind: "apps-menu", titleAttribute: "data-app-title", menuAttribute: "data-apps-menu" });
   const name = document.createElement("span");
   name.textContent = "Workspaces";
-  const caret = document.createElement("span");
-  caret.className = "sb-title-caret";
-  caret.textContent = "▾";
-  title.append(name, caret);
-  const menu = document.createElement("div");
-  menu.className = "sb-apps-menu";
-  menu.setAttribute("data-apps-menu", "");
-  menu.hidden = true;
-  const anchor = document.createElement("span");
-  anchor.className = "sb-title-anchor";
-  anchor.append(title, menu);
-
-  const close = (): void => {
-    menu.hidden = true;
-    title.classList.remove("open");
-    dropdowns.released(menu);
-  };
-  title.addEventListener("click", () => {
-    if (!menu.hidden) {
-      close();
-      return;
-    }
-    menu.hidden = false;
-    title.classList.add("open");
-    dropdowns.opened({ kind: "apps-menu", element: menu, openers: [title], close });
-  });
+  drawn.setTitle(name);
 
   const show = (app: SidebarApp, label: string): void => {
-    close();
     log.info("showing the {label} app", { operation: "sidebar.show-app", context: { app: app.app.case } }, { label });
     void sendGesture(ctx, "ShowSidebarApp", GESTURE_REFUSED, (client) => client.showSidebarApp({ app }), ShowSidebarAppResponseSchema);
   };
 
   return {
-    element: anchor,
-    title,
-    menu,
+    element: drawn.anchor,
+    title: drawn.title,
+    menu: drawn.menu,
     update(switcher) {
       name.textContent = requireMessage(switcher.title, "RosterAppSwitcher.title").text;
-      const options = switcher.options.map((option, i) => {
-        const label = requireMessage(option.label, `RosterAppSwitcher.options[${i}].label`).text;
-        const app = requireMessage(option.app, `RosterAppSwitcher.options[${i}].app`);
-        const button = createControl();
-        button.setAttribute("data-app-option", label);
-        const check = document.createElement("span");
-        check.className = "sb-app-check";
-        check.textContent = option.shown === undefined ? "" : "✓";
-        const text = document.createElement("span");
-        text.textContent = label;
-        button.append(check, text);
-        button.addEventListener("click", () => show(app, label));
-        return button;
-      });
-      menu.replaceChildren(...options);
+      drawn.setOptions(
+        switcher.options.map((option, i) => {
+          const label = requireMessage(option.label, `RosterAppSwitcher.options[${i}].label`).text;
+          const app = requireMessage(option.app, `RosterAppSwitcher.options[${i}].app`);
+          return { label, shown: option.shown !== undefined, attribute: ["data-app-option", label], pick: () => show(app, label) };
+        }),
+      );
     },
   };
 }

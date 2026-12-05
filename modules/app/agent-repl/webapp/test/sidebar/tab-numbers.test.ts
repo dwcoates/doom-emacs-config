@@ -14,6 +14,7 @@ import {
   TAB_NUMBER_ATTRIBUTE,
   TAB_NUMBER_CLASS,
   drawTabNumberSlot,
+  fillNumberSlot,
   paintTabNumbers,
   tabNumber,
   tabNumbers,
@@ -282,5 +283,24 @@ describe("an unnumbered row", () => {
     paintTabNumbers(root, tabNumbers(v, "WorkspaceRoster.repository"));
     // Assert
     expect([numbered.textContent, unnumbered.textContent, unnumbered.hasAttribute(TAB_NUMBER_ATTRIBUTE), unnumbered.className]).toEqual(["1", "", false, numbered.className]);
+  });
+});
+
+describe("fillNumberSlot", () => {
+  it("paints the number and names it on the slot", () => {
+    const slot = drawTabNumberSlot();
+    expect([fillNumberSlot(slot, 4), slot.textContent, slot.getAttribute(TAB_NUMBER_ATTRIBUTE)]).toEqual([true, "4", "4"]);
+  });
+
+  it("empties the slot for no number", () => {
+    const slot = drawTabNumberSlot();
+    fillNumberSlot(slot, 4);
+    expect([fillNumberSlot(slot, undefined), slot.textContent, slot.hasAttribute(TAB_NUMBER_ATTRIBUTE)]).toEqual([true, "", false]);
+  });
+
+  it("answers no change for the number it already shows", () => {
+    const slot = drawTabNumberSlot();
+    fillNumberSlot(slot, 4);
+    expect(fillNumberSlot(slot, 4)).toBe(false);
   });
 });

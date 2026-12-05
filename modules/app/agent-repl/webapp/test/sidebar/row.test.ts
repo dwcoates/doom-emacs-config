@@ -8,6 +8,8 @@ import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1
 import { SetWorkspaceBackloggedResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import {
+  RosterBacklogRowSchema,
+  RosterMergedRowSchema,
   RosterOpenRowChildrenCollapsedSchema,
   RosterOpenRowRepositoryBlockSchema,
   RosterOpenRowRepositoryDividerSchema,
@@ -3498,5 +3500,29 @@ describe("the row's shift-click", () => {
     clickLine(drawn, true);
     // Assert
     expect([await first, calls, drawn.classList.contains("folded")]).toEqual(["select ws-1 narrowed", ["select ws-1 narrowed"], false]);
+  });
+});
+
+describe("a backlogged or merged row's key number", () => {
+  /** The number slot of DRAWN. */
+  const slotOf = (drawn: HTMLElement): HTMLElement => lineOf(drawn).querySelector(".sb-num") as HTMLElement;
+
+  it("paints a backlogged row's key number in the tab number's slot", () => {
+    const drawn = drawRosterFamily(create(RosterBacklogRowSchema, { row: row({ id: "ws-b" }), keyNumber: { number: 2 } }), sidebarContext(), "B");
+    expect([slotOf(drawn).textContent, slotOf(drawn).getAttribute("data-tab-number")]).toEqual(["2", "2"]);
+  });
+
+  it("paints a merged row's key number as given, out of sequence included", () => {
+    const merged = row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } });
+    const drawn = drawRosterFamily(create(RosterMergedRowSchema, { row: merged, keyNumber: { number: 7 } }), sidebarContext(), "M");
+    expect(slotOf(drawn).textContent).toBe("7");
+  });
+
+  it.each([
+    ["backlogged", () => create(RosterBacklogRowSchema, { row: row({ id: "ws-b" }) })],
+    ["merged", () => create(RosterMergedRowSchema, { row: row({ id: "ws-m", closed: true, status: { case: "merged", value: {} } }) })],
+  ] as const)("paints nothing in a %s row with no key number", (_kind, make) => {
+    const drawn = drawRosterFamily(make(), sidebarContext(), "R");
+    expect([slotOf(drawn).textContent, slotOf(drawn).hasAttribute("data-tab-number")]).toEqual(["", false]);
   });
 });

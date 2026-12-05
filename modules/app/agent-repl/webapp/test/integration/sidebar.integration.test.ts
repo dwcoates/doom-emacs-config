@@ -189,57 +189,43 @@ describe("repository folds", () => {
   });
 });
 
-/** The open workspaces section's own fold triangle, in the repository grouping's copy. */
-const OPEN_FOLD = '.sb-pane .open-section > .repo-head[data-section-fold]';
+/** The section heading's title: the shown section's own header, which drops the section menu. */
+const SECTION_TITLE = ".sb-pane > .repo > .repo-head [data-section-title]";
 
-describe("the open workspaces section's fold", () => {
-  it("starts unfolded, as the daemon's default is", async () => {
+describe("the section heading (owner ruling A6)", () => {
+  it("names the Open section while the daemon shows it, and never folds", async () => {
     // Arrange / Act
     await withRoster({});
     // Assert
-    expect(harness.$(OPEN_FOLD)?.dataset.folded).toBe("false");
+    expect([harness.$(SECTION_TITLE)?.querySelector(".sb-label")?.textContent, harness.$(".sb-pane .open-section > .repo-head[data-section-fold]")]).toEqual([
+      "Open",
+      null,
+    ]);
   });
 
-  it("asks the daemon to fold it in every page", async () => {
+  it("asks the daemon to show the section picked from its menu", async () => {
     // Arrange
     await withRoster({});
     harness.fake.clearCalls();
     // Act
-    await harness.click(OPEN_FOLD);
+    await harness.click(SECTION_TITLE);
+    await harness.click('.sb-pane [data-section-option="recentlyMerged"]');
     // Assert
-    expect(askedFold()).toEqual({ section: "open", fold: "collapse" });
-  });
-});
-
-/** The merged band's fold triangle, in the repository grouping's copy. */
-const MERGED_FOLD = '.sb-pane .merged-section > .repo-head[data-section-fold]';
-
-describe("the recently-merged band's fold", () => {
-  it("starts folded, as the daemon's default is", async () => {
-    // Arrange / Act
-    await withRoster({});
-    // Assert
-    expect(harness.$(MERGED_FOLD)?.dataset.folded).toBe("true");
+    const [request] = harness.fake.calls<UpdateSidebarViewRequest>("updateSidebarView");
+    expect(request?.change.case === "showSection" ? request.change.value.section?.section.case : request?.change.case).toBe("recentlyMerged");
   });
 
-  it("asks the daemon to unfold it in every page", async () => {
-    // Arrange
-    await withRoster({});
-    harness.fake.clearCalls();
-    // Act
-    await harness.click(MERGED_FOLD);
-    // Assert
-    expect(askedFold()).toEqual({ section: "recentlyMerged", fold: "expand" });
-  });
-
-  it("draws it unfolded when another page unfolded it", async () => {
+  it("draws the section the daemon pushes as shown, in place of the Open section", async () => {
     // Arrange
     await withRoster({});
     // Act
-    harness.fake.setRoster(roster({ mergedCollapsed: false }));
+    harness.fake.setRoster(roster({ shown: "recentlyMerged" }));
     await harness.settle();
     // Assert
-    expect(harness.$(MERGED_FOLD)?.dataset.folded).toBe("false");
+    expect([harness.$(".sb-pane > .open-section"), harness.$(SECTION_TITLE)?.querySelector(".sb-label")?.textContent]).toEqual([
+      null,
+      "Recently Merged",
+    ]);
   });
 });
 
@@ -339,20 +325,20 @@ describe("row decoration", () => {
 
   it("draws each Deploys group's deploy summary on its header", async () => {
     // Arrange / Act
-    await withRoster({});
+    await withRoster({ shown: "recentlyMerged" });
     // Assert
     expect(harness.$(".sb-pane .merged-group-head .sb-today-count")?.textContent).toMatch(/^\(\d+ today, last .+ ago\)$/);
   });
 
-  it("draws a merged row in the unfolded merged section, its page fetched for its repository", async () => {
+  it("draws a merged row in the Recently Merged section shown, its page fetched for its repository", async () => {
     // Arrange / Act
-    await withRoster({ mergedCollapsed: false });
+    await withRoster({ shown: "recentlyMerged" });
     // Assert
     const [asked] = harness.fake.calls<ListMergedWorkspacesRequest>("listMergedWorkspaces");
     expect([harness.$('[data-roster-row="ws-merged"]') !== null, asked?.repository?.id, asked?.page]).toEqual([true, "repo-1", 0]);
   });
 
-  it("fetches no merged row while the merged section is folded", async () => {
+  it("fetches no merged row while Recently Merged is not the section shown", async () => {
     // Arrange / Act
     await withRoster({});
     // Assert
@@ -361,7 +347,7 @@ describe("row decoration", () => {
 
   it("draws a merged row inside its repository's group", async () => {
     // Arrange / Act
-    await withRoster({ mergedCollapsed: false });
+    await withRoster({ shown: "recentlyMerged" });
     // Assert
     const group = harness.$('.sb-pane .merged-group [data-roster-row="ws-merged"]')?.closest(".merged-group");
     expect(group?.querySelector(".merged-group-head > .sb-label")?.textContent).toBe("doom");
@@ -369,9 +355,9 @@ describe("row decoration", () => {
 
   it("draws a repository's group open in the Recently Merged band", async () => {
     // Arrange / Act
-    await withRoster({ mergedCollapsed: false });
+    await withRoster({ shown: "recentlyMerged" });
     // Assert
-    const band = harness.$(".sb-pane .merged-section") as HTMLElement | null;
+    const band = harness.$(".sb-pane .merged-section");
     expect([band?.hidden, band?.querySelector<HTMLElement>(".merged-group")?.classList.contains("folded")]).toEqual([false, false]);
   });
 });
@@ -650,14 +636,13 @@ describe("roster ordering", () => {
         rosterRow({ id: "ws-alpha", name: "alpha", priority: "p1" }),
         rosterRow({ id: "ws-mid", name: "mid" }),
       ],
-      mergedCollapsed: false,
     });
     // Assert
     expect(
       harness
         .$$('.sb-pane [data-roster-row]')
         .map((el) => el.dataset.rosterRow),
-    ).toEqual(["ws-zeta", "ws-alpha", "ws-mid", "ws-merged"]);
+    ).toEqual(["ws-zeta", "ws-alpha", "ws-mid"]);
   });
 
   it("draws the sections in the order the wire carried them", async () => {
@@ -669,15 +654,9 @@ describe("roster ordering", () => {
       ],
     });
     // Assert
-    // The open workspaces section heads the pane and the Recently Merged
-    // section follows it, by construction (an empty Merge Queue and an empty
-    // Backlog are left out).
-    expect(harness.texts('.sb-pane .repo-head .sb-label')).toEqual([
-      "Open",
-      "zulu",
-      "alpha",
-      "Recently Merged",
-    ]);
+    // The open workspaces section, the one shown, heads the pane alone (an
+    // empty Merge Queue is left out).
+    expect(harness.texts('.sb-pane .repo-head .sb-label')).toEqual(["Open", "zulu", "alpha"]);
   });
 
   it("keeps a later section's rows after an earlier section's", async () => {
@@ -687,14 +666,13 @@ describe("roster ordering", () => {
         { repositoryId: "repo-z", label: "zulu", rows: [rosterRow({ id: "ws-z" })] },
         { repositoryId: "repo-a", label: "alpha", rows: [rosterRow({ id: "ws-a" })] },
       ],
-      mergedCollapsed: false,
     });
     // Assert
     expect(
       harness
         .$$('.sb-pane [data-roster-row]')
         .map((el) => el.dataset.rosterRow),
-    ).toEqual(["ws-z", "ws-a", "ws-merged"]);
+    ).toEqual(["ws-z", "ws-a"]);
   });
 });
 

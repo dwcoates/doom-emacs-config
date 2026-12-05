@@ -47,8 +47,8 @@ export type MergedVerdict = "draw" | "hold";
 /** The page's one holder of the Recently Merged band's loaded pages (`merged-pages.ts`). */
 export interface MergedPages {
   /**
-   * The rail is about to draw SECTION (null: the band is not drawn, Chat is
-   * shown): load or let go of pages to match, and answer whether the push may
+   * The rail is about to draw SECTION (null: the band is not drawn, another
+   * section or Chat is shown): load or let go of pages to match, and answer whether the push may
    * be drawn now (every loaded page carries SECTION's token) or is held until
    * its pages agree. PATH names SECTION for a refusal.
    */

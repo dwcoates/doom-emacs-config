@@ -77,13 +77,13 @@ describe("applySearch", () => {
   });
 
   it("narrows Backlog", () => {
-    const root = drawn({ backlog: backlogSection([row({ id: "ws-h", name: "alpha" })]) });
+    const root = drawn({ shown: "backlog", backlog: backlogSection([row({ id: "ws-h", name: "alpha" })]) });
     applySearch(root, "beta");
     expect(missed(root, "ws-h")).toEqual([true]);
   });
 
   it("narrows Recently Merged", () => {
-    const root = drawn({ merged: mergedSection([row({ id: "ws-m", name: "alpha" })], false) });
+    const root = drawn({ shown: "recentlyMerged", merged: mergedSection([row({ id: "ws-m", name: "alpha" })], false) });
     applySearch(root, "beta");
     expect(missed(root, "ws-m")).toEqual([true]);
   });
@@ -132,6 +132,7 @@ describe("applySearch", () => {
 
   it("hides a merged group the query leaves no row in", () => {
     const root = drawn({
+      shown: "recentlyMerged",
       merged: mergedBand(
         [
           mergedGroup({ id: "repo-1", rows: [row({ id: "ws-1", name: "alpha" })] }),

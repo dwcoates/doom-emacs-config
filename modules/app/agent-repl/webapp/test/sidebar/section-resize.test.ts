@@ -281,27 +281,6 @@ describe("installSectionResize", () => {
     ]);
   });
 
-  it("asks for both bands beside a rule between them in one request", async () => {
-    // Arrange
-    const r = rail();
-    install(
-      r,
-      new Map([
-        [r.merged, { stops: stops(5), lines: 3 }],
-        [r.backlog, { stops: stops(4), lines: 2 }],
-      ]),
-    );
-    // Act
-    drag(r.backlog, 120);
-    // Assert
-    await r.requests.reached(1);
-    const change = r.asked[0].change;
-    expect(change.case === "sizeSections" && change.value.sizes.map((s) => [s.section.case, s.height.case === "lines" ? s.height.value.lines : null])).toEqual([
-      ["recentlyMerged", 4],
-      ["backlog", 1],
-    ]);
-  });
-
   it("logs the drag it asks for", async () => {
     // Arrange
     const r = rail();
@@ -353,24 +332,6 @@ describe("installSectionResize", () => {
     drag(r.backlog, 40);
     // Assert
     expect([r.asked.length, r.merged.hasAttribute(BAND_SIZED_ATTRIBUTE), r.backlog.hasAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([0, false, false]);
-  });
-
-  it("sizes only the band a rule between two bands changed, the other left as it stood", async () => {
-    // Arrange: the lower band's next line is taller than the room one line of the upper frees
-    const r = rail({ sized: { backlog: 9 } });
-    install(
-      r,
-      new Map([
-        [r.merged, { stops: stops(5), lines: 3 }],
-        [r.backlog, { stops: [0, 50, 100], lines: 0 }],
-      ]),
-    );
-    // Act
-    drag(r.backlog, 80);
-    // Assert
-    await r.requests.reached(1);
-    const change = r.asked[0].change;
-    expect([change.case === "sizeSections" && change.value.sizes.map((s) => s.section.case), r.backlog.getAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([["recentlyMerged"], "9"]);
   });
 
   it("asks nothing for a rule let go where it was pressed", () => {
@@ -443,29 +404,34 @@ describe("installSectionResize", () => {
     expect([r.asked.length, refit.mock.calls.length]).toEqual([0, 0]);
   });
 
-  it("fits the sections beside a double-clicked rule again", async () => {
+  it("fits the band under a double-clicked rule again, the section shown above it never sized", async () => {
     // Arrange
-    const r = rail({ sized: { merged: 2, backlog: 5 } });
+    const r = rail({ sized: { queue: 3 } });
     const { refit } = install(r, new Map());
     // Act
-    grip(r.backlog).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    grip(r.queue).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     // Assert
     await r.requests.reached(1);
     const change = r.asked[0].change;
     expect([
       change.case === "sizeSections" && change.value.sizes.map((s) => [s.section.case, s.height.case]),
-      r.merged.hasAttribute(BAND_SIZED_ATTRIBUTE),
-      r.backlog.hasAttribute(BAND_SIZED_ATTRIBUTE),
+      r.queue.hasAttribute(BAND_SIZED_ATTRIBUTE),
       refit.mock.calls.length,
-    ]).toEqual([
-      [
-        ["recentlyMerged", "fitted"],
-        ["backlog", "fitted"],
-      ],
-      false,
-      false,
-      1,
-    ]);
+    ]).toEqual([[["mergeQueue", "fitted"]], false, 1]);
+  });
+
+  it.each(["merged", "backlog"] as const)("never sizes the %s section above a band, as it is the section shown", async (shown) => {
+    // Arrange: the section shown stands where the Open section stands, over the Merge Queue.
+    const r = rail();
+    r.open.replaceWith(r[shown]);
+    r[shown].after(r.queue);
+    install(r, new Map([[r[shown], OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    // Act
+    drag(r.queue, 60);
+    // Assert
+    await r.requests.reached(1);
+    const change = r.asked[0].change;
+    expect(change.case === "sizeSections" && change.value.sizes.map((s) => s.section.case)).toEqual(["mergeQueue"]);
   });
 
   it("listens no more once uninstalled", () => {

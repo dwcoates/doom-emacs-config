@@ -90,7 +90,7 @@ import { viewedMode } from "./viewed.js";
 import { rosterRowMark, type RosterStatusCase, type RowMarkers } from "./tones.js";
 import { drawStatusMark } from "../status-mark.js";
 import { drawRecencyGutterSlot } from "./recency-gutters.js";
-import { drawTabNumberSlot } from "./tab-numbers.js";
+import { drawTabNumberSlot, fillNumberSlot, TAB_NUMBER_CLASS } from "./tab-numbers.js";
 import { applyNameTint, nameTint } from "./name-tint.js";
 import { markColdGatedName } from "./cold-gate-name.js";
 import { drawNameInk } from "./name-ink.js";
@@ -138,6 +138,14 @@ export function drawRosterFamily(family: RowFamily, sc: SidebarContext, path: st
   const id = drawn.getAttribute("data-roster-row");
   if (id === null) throw new Error(`${path}.row: a drawn row names its workspace`);
   sc.foldFade.apply(id, drawn, cover === "surfaced");
+  // A BACKLOGGED OR MERGED ROW'S KEY NUMBER (owner ruling B25) is painted as
+  // given, in the slot an open row's tab number takes; an open row's slot is
+  // painted after every draw instead (`tab-numbers.ts`).
+  if (family.keyNumber !== undefined) {
+    const slot = drawn.querySelector<HTMLElement>(`:scope > .row > .${TAB_NUMBER_CLASS}`);
+    if (slot === null) throw new Error(`invariant: ${path} is drawn without its number slot`);
+    fillNumberSlot(slot, family.keyNumber.number);
+  }
   return drawn;
 }
 

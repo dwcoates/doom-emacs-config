@@ -79,7 +79,17 @@ interface Drawing {
   queued?: number;
 }
 
-/** A rail drawn as DRAWING says. */
+/**
+ * A rail drawn as DRAWING says.
+ *
+ * THE RAIL NOW PLACES ONE OF OPEN, RECENTLY MERGED AND BACKLOG (owner ruling
+ * A6, `section-heading.ts`), and the fit is the same code whichever it is.
+ * To keep every rule of the fit under test, the pane here is composed of the
+ * four sections as the rail drew them before, each drawn by the drawer as the
+ * section shown: Open, the Merge Queue, then Recently Merged and the Backlog
+ * when they hold rows, each folded when FOLDED says (`band-fit.ts` reads the
+ * folded class).
+ */
 function drawn({ open = 0, backlog = 0, merged = 0, today = 0, folded = {}, expanded = true, queued = 0 }: Drawing): { scroller: HTMLElement; pane: HTMLElement } {
   const folds = createDeploysFold(document, () => undefined);
   const openRows = Array.from({ length: open }, (_, i) => row({ id: `o-${i}` }));
@@ -92,15 +102,14 @@ function drawn({ open = 0, backlog = 0, merged = 0, today = 0, folded = {}, expa
       when: { case: "merged", value: { atMs: BigInt(i < today ? startOfToday() + 60_000 : startOfToday() - (i + 1) * 60_000) } },
     }),
   );
-  const scroller = document.createElement("div");
-  scroller.className = "sb-scroll";
-  scroller.appendChild(
+  const draw = (shown: "open" | "recentlyMerged" | "backlog"): HTMLElement =>
     drawWorkspaceRoster(
       roster({
+        shown,
         repos: open === 0 ? [] : [repoSection({ id: "alpha", rows: openRows })],
-        open: openSection(folded.open ?? false),
-        backlog: backlogSection(backlogRows, backlog, folded.backlog ?? false),
-        merged: mergedSection(mergedRows, folded.merged ?? false),
+        open: openSection(),
+        backlog: backlogSection(backlogRows, backlog),
+        merged: mergedSection(mergedRows, false),
         mergeQueue: mergeQueueBand(
           queued === 0
             ? []
@@ -108,12 +117,24 @@ function drawn({ open = 0, backlog = 0, merged = 0, today = 0, folded = {}, expa
         ),
       }),
       sidebarContext(undefined, undefined, undefined, undefined, folds),
-    ),
-  );
+    );
+  const scroller = document.createElement("div");
+  scroller.className = "sb-scroll";
+  scroller.appendChild(draw("open"));
+  const pane = scroller.querySelector(".sb-pane") as HTMLElement;
+  const section = (root: HTMLElement, cls: string): HTMLElement => root.querySelector(`.sb-pane > .${cls}`) as HTMLElement;
+  if (merged > 0) pane.appendChild(section(draw("recentlyMerged"), "merged-section"));
+  if (backlog > 0) pane.appendChild(section(draw("backlog"), "backlog-section"));
+  for (const [cls, isFolded] of [
+    ["open-section", folded.open],
+    ["merged-section", folded.merged],
+    ["backlog-section", folded.backlog],
+  ] as const) {
+    if (isFolded === true) pane.querySelector(`:scope > .${cls}`)?.classList.add("folded");
+  }
   document.body.replaceChildren(scroller);
   const group = scroller.querySelector<HTMLElement>(".merged-section .merged-group");
   if (!expanded && group !== null) folds.toggle(group);
-  const pane = scroller.querySelector(".sb-pane") as HTMLElement;
   return { scroller, pane };
 }
 

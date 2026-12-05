@@ -21,7 +21,9 @@ import {
   RosterOpenRowSpaceSchema,
   RosterOpenRowTabSchema,
   RosterRowSchema,
+  RosterSectionMenuSchema,
   type RosterBacklogRow,
+  type RosterSectionMenu,
   type RosterOpenRow,
   type RosterRow,
 } from "../../proto/gen/ts/frontend/v1/sidebar_pb";
@@ -206,4 +208,27 @@ export function repositoryLead(repo: string, members: readonly RosterOpenRow[]):
 /** Subsection ID's space, its lead ID with a bare row, its members MEMBERS. */
 export function subsectionLead(id: string, members: readonly RosterOpenRow[]): RosterOpenRow {
   return spaceRow(leadRow(id), { name: id, kind: { case: "subsection", value: { key: { subsectionId: id } } } }, members);
+}
+
+/** Which of Open, Recently Merged and Backlog a test roster shows. */
+export type TestShownSection = "open" | "recentlyMerged" | "backlog";
+
+/**
+ * The section heading's menu showing SHOWN, its three options in the order
+ * the daemon draws them, the shown one checked (frontend.v1.RosterSectionMenu).
+ */
+export function sectionMenu(shown: TestShownSection = "open"): RosterSectionMenu {
+  const options: Array<[TestShownSection, string]> = [
+    ["open", "Open"],
+    ["recentlyMerged", "Recently Merged"],
+    ["backlog", "Backlog"],
+  ];
+  return create(RosterSectionMenuSchema, {
+    shown: { section: { case: shown, value: {} } },
+    options: options.map(([section, label]) => ({
+      label: { text: label },
+      section: { section: { case: section, value: {} } },
+      ...(section === shown ? { shown: {} } : {}),
+    })),
+  });
 }

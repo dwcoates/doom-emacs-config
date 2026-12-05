@@ -60,6 +60,12 @@ export interface RowFamily {
   /** An open row's tab: its number, folded, or untabbed (frontend.v1.RosterOpenRow.tab). */
   tab?: RosterOpenRowTab;
   /**
+   * A backlogged or merged row's number while its section is the one shown
+   * (frontend.v1.RosterBacklogRow.key_number, RosterMergedRow.key_number),
+   * painted in the slot an open row's tab number takes; UNSET otherwise.
+   */
+  keyNumber?: { number: number };
+  /**
    * The space an open row's workspace leads, drawn as the space's header in
    * place of the standard row (frontend.v1.RosterOpenRow.space); a standard
    * row carries none.

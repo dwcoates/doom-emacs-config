@@ -43,8 +43,8 @@ import { createDeploysFold, installDeploysFoldReset } from "./deploys-fold.js";
 import { createMergedPages } from "./merged-pages.js";
 import { applyOrReopen, createRosterIntake, rosterPushOf, type RosterStreams } from "./roster-streams.js";
 import { openScope } from "./scope.js";
-import { installFocusFold } from "./fold.js";
 import { createMidDeploy } from "./mid-deploy.js";
+import { drawRosterShownSection } from "./section-heading.js";
 import { installSectionResize } from "./section-resize.js";
 import { pageFocusLeft, type FocusLeft } from "../focus-left.js";
 import { installTransients } from "./transients.js";
@@ -394,15 +394,15 @@ function mountSidebarIn(
   // USER IS DONE WITH THE RAIL (deploys-fold.ts): the focus gone from the
   // page, or a workspace outside the groups clicked.
   const removeDeploysFoldReset = installDeploysFoldReset(host, rail.deploysFold, focusLeft);
-  // RECENTLY MERGED AND THE BACKLOG FOLD THEMSELVES as the focus leaves the page
-  // (fold.ts, owner request 2026-11-01), through a scope of their own
-  // that lives as long as the rail.
-  const focusFoldScope = openScope(rail);
-  const removeFocusFold = installFocusFold(host, focusFoldScope.context, focusLeft);
+  // NOTHING RETURNS THE RAIL TO OPEN, NOR FOLDS A SECTION, AS THE FOCUS
+  // LEAVES (owner ruling A14): the section shown is the daemon's, picked from
+  // the heading's menu alone (`section-heading.ts`). The rules' drag draws
+  // through a scope of its own that lives as long as the rail.
+  const resizeScope = openScope(rail);
   // THE RULES BETWEEN THE SECTIONS ARE DRAGGED (section-resize.ts, owner
   // request 2026-11-11): each drag paints the heights it asks for and the
   // band fit draws them at once.
-  const removeSectionResize = installSectionResize(body, focusFoldScope.context, () => bandFit.refit());
+  const removeSectionResize = installSectionResize(body, resizeScope.context, () => bandFit.refit());
 
   // ONLY A PAGE'S OWN SIDEBAR IS GATED: the webhost's is the one on screen.
   const unseen =
@@ -518,7 +518,11 @@ function mountSidebarIn(
         // every stream of it, until they do (merged-pages.ts): the rail never
         // draws a workspace both open and merged, nor in neither.
         const chat = showsChat(requireMessage(newest.workspaces.appSwitcher, "WorkspaceRoster.app_switcher"));
-        if (rail.mergedPages.agree(chat ? null : newest.recentlyMerged, "RosterPush.recently_merged") === "hold") return;
+        // THE BAND IS DRAWN ONLY WHILE IT IS THE SECTION SHOWN (`section-heading.ts`).
+        const menuPath = "WorkspaceRoster.section_menu";
+        const mergedShown =
+          drawRosterShownSection(requireMessage(newest.workspaces.sectionMenu, menuPath).shown, `${menuPath}.shown`) === "recentlyMerged";
+        if (rail.mergedPages.agree(chat || !mergedShown ? null : newest.recentlyMerged, "RosterPush.recently_merged") === "hold") return;
         const cause = { pushes, local: [...localCauses] };
         pushes = 0;
         localCauses.clear();
@@ -652,9 +656,8 @@ function mountSidebarIn(
       host.removeEventListener("click", dismiss);
       transients.dispose();
       removeDeploysFoldReset();
-      removeFocusFold();
       removeSectionResize();
-      focusFoldScope.dispose(host);
+      resizeScope.dispose(host);
       rail.mergedPages.dispose();
       removeVersionTint?.();
       rail.rowHover.dispose();
