@@ -24,6 +24,16 @@ var corpusUnwrittenTables = map[string]string{
 	"github_workflow_run_subscriptions":  "retired: the Watcher's own file holds the subscriptions (watcherservice.go); no statement of this build writes this one",
 	"github_workflow_run_untold_notices": "retired: the Watcher's own file holds the owed notices (watcherservice.go); no statement of this build writes this one",
 	"production_mediators":               "retired: no statement of this build writes it (the repository's lead took over its checks, ruling B16); kept for the rows an earlier build recorded until RetireProductionMediator retires each",
+	"news_digest":                        "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
+	"news_digest_items":                  "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
+	"news_digest_sources":                "retired: the news digest service's own file holds the digest (newsdigestddl.go); no statement of this build writes it",
+	"ported_prompts":                     "retired: a fork reads its inherited past from its parent's book (portedPromptsDDL); no statement of this build writes it",
+	"slack_reaction_bindings":            "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
+	"slack_reaction_fired":               "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
+	"slack_reaction_settings":            "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
+	"slack_thread_pending":               "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
+	"slack_thread_posts":                 "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
+	"slack_thread_subscriptions":         "retired: the Watcher service's own file holds it (watchertables.go); no statement of this build writes it",
 }
 
 // tableNames lists every table of the store's file.
