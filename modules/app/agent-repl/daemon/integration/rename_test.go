@@ -47,7 +47,11 @@ func runWorkspaceCLI(t *testing.T, ctx context.Context, d *harness.Daemon, args 
 func TestTheCLIRenamesAWorkspace(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newCanonicalRegistered(t)
+	// The main checkout: a rename of a linked worktree's workspace also moves its
+	// branch, which the fake git does not do.
+	d := canonicalView(t)
+	repo := harness.NewRepo(t)
+	f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, repo.Dir), t: t}
 	roster := f.d.WatchRoster()
 	before := awaitRoster(t, f.d, roster, "the workspace's row", func(r *frontendv1.RosterPush) bool {
 		return rosterRow(r, f.ws.GetId()) != nil
