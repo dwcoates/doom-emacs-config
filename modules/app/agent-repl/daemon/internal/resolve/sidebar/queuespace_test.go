@@ -259,6 +259,34 @@ func TestTheMergeQueueHeader(t *testing.T) {
 	}
 }
 
+func TestTheMergeQueueHeaderOffersAnEscalationsRelease(t *testing.T) {
+	tests := []struct {
+		name  string
+		stage sidebar.MediationStage
+		want  bool
+	}{
+		{name: "an escalated check offers its release", stage: sidebar.MediationEscalated, want: true},
+		{name: "a check the lead is still making offers none", stage: sidebar.MediationChecking},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			r.SetRegistry(f.reg)
+
+			// Act
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Line: inLine("w-testing"),
+				Mediation: &sidebar.QueueDeployCheck{Repo: repo.ID, Stage: tt.stage, Lead: f.lead}})
+
+			// Assert
+			if got := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue().GetEscalation().GetRelease() != nil; got != tt.want {
+				t.Fatalf("the header offers a release: %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAQueuesMembersTakeTabsAsAnyRowDoes(t *testing.T) {
 	// Arrange
 	r, _ := newResolver(t)

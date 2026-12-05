@@ -258,11 +258,55 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
+  let last: HTMLElement = label;
   if (u.headWord !== undefined) {
     const word = drawQueueWord(u.headWord.text, `${path}.head_word`);
     word.classList.add(QUEUE_HEAD_WORD_CLASS);
-    label.after(word);
+    last.after(word);
+    last = word;
   }
+  // AN ESCALATED DEPLOY CHECK IS RELEASED FROM THE HEADER, as an evicted
+  // member is put back in line from its row.
+  if (u.escalation !== undefined) {
+    requireMessage(u.escalation.release, `${path}.escalation.release`);
+    last.after(drawEscalationRelease(repository, sc));
+  }
+}
+
+/** The class of an escalated deploy check's release control on the queue's header. */
+export const QUEUE_RELEASE_CLASS = "sb-mq-release";
+
+/**
+ * The release of REPOSITORY's escalated deploy check: a click asks the daemon
+ * to release it (`UpdateMergeQueueReleaseEscalation`), and never reaches the
+ * header's own click.
+ */
+function drawEscalationRelease(repository: RepositoryRef, sc: SidebarContext): HTMLElement {
+  const control = labelledControl({
+    className: QUEUE_RELEASE_CLASS,
+    hook: ["data-verb", "release-escalation"],
+    label: "release",
+    onClick: (control) => {
+      log.info("releasing an escalated deploy check from the sidebar", {
+        operation: "sidebar.merge-queue.release-escalation",
+        context: { repository: repository.id },
+      });
+      void fireVerb(control, {
+        sc,
+        rpc: "UpdateMergeQueue",
+        call: (client) =>
+          client.updateMergeQueue({
+            action: { case: "releaseEscalation", value: { repository: { id: repository.id, dir: repository.dir } } },
+            requester: userRequester(),
+          }),
+        schema: UpdateMergeQueueResponseSchema,
+        refusalText: updateMergeQueueRefusal,
+      });
+    },
+  });
+  control.title = "release the escalated deploy check, letting the queue run again";
+  control.addEventListener("click", (event) => event.stopPropagation());
+  return control;
 }
 
 /** Ask the daemon to pause or resume REPOSITORY's queue, as TO says, drawing a refusal at CONTROL. */

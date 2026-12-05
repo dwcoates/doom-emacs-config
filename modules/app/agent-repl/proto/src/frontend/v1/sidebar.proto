@@ -789,7 +789,24 @@ message RosterOpenRowSpaceMergeQueue {
   // member at work drawn first (a landed merge still deploying, while one
   // stands). UNSET while the space is unfolded or no member is at work.
   optional RosterRowQueueWord head_word = 4;
+  // THE ESCALATED DEPLOY CHECK, drawn on the header while the queue's lead
+  // escalated the check of a deploy and the queue waits on the user: its
+  // release control, as an evicted member's row carries its re-enqueue
+  // control. UNSET while no escalation holds the queue.
+  optional RosterOpenRowSpaceMergeQueueEscalation escalation = 5;
 }
+
+// An escalated deploy check holding the queue.
+message RosterOpenRowSpaceMergeQueueEscalation {
+  // The control that releases the escalation: a click sends
+  // agentrepl.v1.UpdateMergeQueueRequest's release_escalation arm naming the
+  // queue's repository (`RosterOpenRowSpaceMergeQueue.key`).
+  RosterOpenRowSpaceMergeQueueRelease release = 1;
+}
+
+// The release control of an escalated deploy check. DELIBERATELY EMPTY: the
+// repository it releases is its header's key.
+message RosterOpenRowSpaceMergeQueueRelease {}
 
 // A running queue. DELIBERATELY EMPTY: the arm is the fact.
 message RosterOpenRowSpaceMergeQueueRunning {}

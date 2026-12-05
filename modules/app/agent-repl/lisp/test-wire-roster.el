@@ -1566,7 +1566,7 @@ TAB is the tab's JSON member, untabbed by default."
   "The merge queue's header fields are accepted, and the arm decodes to nil."
   (should-not (agent-repl-test-wire-roster--decode
                #'agent-repl-wire-decode-roster-open-row-space-merge-queue
-               "{\"key\":{},\"paused\":{\"hard\":true},\"headWord\":{\"text\":\"testing\"}}")))
+               "{\"key\":{},\"paused\":{\"hard\":true},\"headWord\":{\"text\":\"testing\"},\"escalation\":{\"release\":{}}}")))
 
 (ert-deftest agent-repl-test-wire-roster-merge-queue-space-refuses-an-unknown-field ()
   "A field the merge queue's header does not declare is refused."

@@ -81,6 +81,9 @@ type queueStanding struct {
 // queueHeader is what a merge queue space's header carries of its queue.
 type queueHeader struct {
 	paused *frontendv1.RosterOpenRowSpaceMergeQueuePaused
+	// escalated is whether the queue's deploy check was escalated and the
+	// queue waits on the user, whose release the header offers.
+	escalated bool
 }
 
 // queueSpace is every merge queue's space as one render draws it.
@@ -143,6 +146,9 @@ func (q queueSpace) header(repo wsm.Repository, members []openNode, folded bool)
 	} else {
 		out.Run = &frontendv1.RosterOpenRowSpaceMergeQueue_Running{Running: &frontendv1.RosterOpenRowSpaceMergeQueueRunning{}}
 	}
+	if h.escalated {
+		out.Escalation = &frontendv1.RosterOpenRowSpaceMergeQueueEscalation{Release: &frontendv1.RosterOpenRowSpaceMergeQueueRelease{}}
+	}
 	if folded {
 		for _, node := range members {
 			if s := q.standings[node.ws.ID]; q.member(node.ws) && s.tier == tierActive {
@@ -165,7 +171,8 @@ func (r *resolver) queueSpace(log dlog.Logger) queueSpace {
 		}
 	}
 	for repo, q := range r.repoQueues(log) {
-		out.headers[repo] = queueHeader{paused: spacePaused(drawMergeQueuePause(q.pause, q.deployCheck))}
+		out.headers[repo] = queueHeader{paused: spacePaused(drawMergeQueuePause(q.pause, q.deployCheck)),
+			escalated: q.mediation != nil && q.mediation.Stage == MediationEscalated}
 		// A HELD QUEUE'S ACTIVE MERGES STAND STILL AT THEIR STEP: a pause
 		// draws them "paused", a deploy check's hold "checking" (A9).
 		held := ""

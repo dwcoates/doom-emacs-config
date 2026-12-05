@@ -1138,6 +1138,15 @@ body {
 }
 #ws-sidebar:not(.sb-hover-suspended) ar-button.sb-mq-requeue:hover { color: var(--fg); }
 #ws-sidebar .sb-subsection-head > .sb-mq-glyph { margin-right: 0.3em; }
+/* THE ESCALATION'S RELEASE IS QUIET (owner request, 2026-11-17): plain muted
+   text, never the label's purple and never a button's chrome; only a hover
+   says it acts. */
+#ws-sidebar .sb-subsection-head > ar-button.sb-mq-release {
+  margin-left: 0.5em; padding: 0; border: 0; background: none; font: inherit;
+  font-size: 0.85em; font-weight: normal; letter-spacing: normal; text-transform: none;
+  color: var(--muted); opacity: 0.6; cursor: pointer;
+}
+#ws-sidebar:not(.sb-hover-suspended) .sb-subsection-head > ar-button.sb-mq-release:hover { opacity: 1; text-decoration: underline; }
 #ws-sidebar .sb-subsection-head > .sb-mq-head-word { margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; }
 #ws-sidebar .sb-subsection[data-paused] > .sb-subsection-head > .sb-subsection-label,
 #ws-sidebar .sb-subsection[data-paused] .sb-mq-label,

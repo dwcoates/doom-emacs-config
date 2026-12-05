@@ -1358,12 +1358,13 @@ shape `(:key KEY)', KEY a `RosterSubsectionKey'."
 
 (defun agent-repl-wire-decode-roster-open-row-space-merge-queue (value)
   "Decode VALUE as `RosterOpenRowSpaceMergeQueue', the merge queue space's header.
-Its fields (`key', the `running' or `paused' run, `headWord') are
+Its fields (`key', the `running' or `paused' run, `headWord',
+`escalation') are
 accepted and not decoded: the sidebar draws them, and nothing in Emacs
 reads them.  The kind arm is the fact Emacs takes, so it decodes to nil,
 as an empty arm does."
   (let ((object (agent-repl-wire--object "RosterOpenRowSpaceMergeQueue" value)))
-    (agent-repl-wire--check-keys "RosterOpenRowSpaceMergeQueue" object '(key running paused headWord))
+    (agent-repl-wire--check-keys "RosterOpenRowSpaceMergeQueue" object '(key running paused headWord escalation))
     nil))
 
 (defun agent-repl-wire-decode-roster-open-row-space (value)

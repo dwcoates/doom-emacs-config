@@ -124,3 +124,17 @@ then the head's stages, then the old section's banner.
   Recently Merged and gave the header its word instead. Root cause: the
   merged list was read as holding every merged workspace, without reading
   that it requires the workspace closed. The coordinator caught it.
+
+### 6. The escalated check's release is on the queue's header
+
+- WHAT: `RosterOpenRowSpaceMergeQueue.escalation` (5), set while the queue's
+  lead escalated a deploy's check and the queue waits on the user, carrying
+  `RosterOpenRowSpaceMergeQueueRelease`, the control a click on which sends
+  `agentrepl.v1.UpdateMergeQueueRequest.release_escalation` for the header's
+  repository.
+- WHY: the coordinator's ruling (2026-12-05): the release the retired Merge
+  Queue section drew beside "ZETTEL NEEDS YOU" belongs on the queue space's
+  header, the lead's row, as the re-enqueue control sits on an evicted
+  member. It corrects entry 2, which gave the deploy check's label no
+  successor and so dropped its release with it. The label's other stages need
+  none: the lead's own status says what it does.

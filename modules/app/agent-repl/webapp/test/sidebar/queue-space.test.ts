@@ -254,6 +254,31 @@ describe("the merge queue's header", () => {
     ]).toEqual([["sb-mq-glyph", "sb-subsection-label"], "pause", [MERGE_GLYPH, "", "testing"], false]);
   });
 
+  it.each([
+    ["an escalated check", true, ["queue releaseEscalation"]],
+    ["no escalation", false, []],
+  ] as const)("releases %s from the header", async (_name, escalated, want) => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    const u = create(RosterOpenRowSpaceMergeQueueSchema, {
+      key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+      run: { case: "running", value: {} },
+      ...(escalated ? { escalation: { release: {} } } : {}),
+    });
+    decorateQueueHeader(box, label, u, sc, "h");
+
+    // Act
+    (box.querySelector('[data-verb="release-escalation"]') as HTMLElement | null)?.click();
+    await settle();
+
+    // Assert
+    expect(calls).toEqual(want);
+  });
+
   it("pauses a running queue on a click of its glyph", async () => {
     // Arrange
     const { calls, sc } = recording();
