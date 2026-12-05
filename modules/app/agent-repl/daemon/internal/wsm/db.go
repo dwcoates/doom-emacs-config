@@ -153,7 +153,7 @@ type DB interface {
 	// write changed, read back in the same transaction (Selection). A
 	// workspace already current is a re-selection: only its attention
 	// marker is cleared.
-	Select(ctx context.Context, id WorkspaceID, write SelectionWrite, at time.Time) (Selection, error)
+	Select(ctx context.Context, id WorkspaceID, write SelectionWrite, narrowed *WorkspaceID, at time.Time) (Selection, error)
 	// Current reports the currently selected workspace, nil when none is.
 	Current(ctx context.Context) (*WorkspaceID, error)
 	// DataVersion answers SQLite's `PRAGMA data_version` on this handle's one

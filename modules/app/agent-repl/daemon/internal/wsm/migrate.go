@@ -532,6 +532,8 @@ var migrations = []migration{
 	// IT IS ADDITIVE: a repair into a shape every build reads
 	// (leadstaysopen.go).
 	{To: 252, Name: "stranded_cache_lapses_cleared", Kind: MigrationAdditive, DDL: strandedCacheLapsesClearedDDL},
+	// IT IS ADDITIVE: one nullable column the previous build never names.
+	{To: 253, Name: "sidebar_view_keys_narrowed_to", Kind: MigrationAdditive, DDL: keysNarrowedToDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

@@ -929,6 +929,16 @@ func nullWorkspace(id *WorkspaceID) any {
 	return string(*id)
 }
 
+// optWorkspace rebuilds an optional workspace reference from a nullable
+// column, nullWorkspace's inverse: NULL is nil, never an empty id.
+func optWorkspace(n sql.NullString) *WorkspaceID {
+	if !n.Valid {
+		return nil
+	}
+	id := WorkspaceID(n.String)
+	return &id
+}
+
 // optTime rebuilds an optional instant from a nullable column.
 func optTime(n sql.NullInt64) *time.Time {
 	if !n.Valid {

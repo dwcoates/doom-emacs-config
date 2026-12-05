@@ -144,6 +144,19 @@ ALTER TABLE workspaces ADD COLUMN result_read_at INTEGER;
 ALTER TABLE sidebar_view ADD COLUMN viewed_folded INTEGER NOT NULL DEFAULT 0;
 `
 
+// keysNarrowedToDDL is the layout-253 addition: the space the number keys
+// are narrowed to (docs/protobuf-design/2026-12-05-narrowed-keys.md), named
+// by its lead's workspace id, written in each select's own transaction
+// (Select). NULL is no narrowing, which is how every build before it numbers
+// the keys. It names a workspace without a foreign key: the roster narrows by
+// it only while the selection sits in that workspace's space, so a forgotten
+// one narrows nothing.
+//
+// IT IS ADDITIVE: the previous build names no such column.
+const keysNarrowedToDDL = `
+ALTER TABLE sidebar_view ADD COLUMN keys_narrowed_to TEXT;
+`
+
 // SidebarView is the sidebar's durable view state that belongs to no row.
 type SidebarView struct {
 	// MergedFolded is whether the Recently Merged section is collapsed.
@@ -160,6 +173,11 @@ type SidebarView struct {
 	MergedHeight SectionHeight
 	// BacklogHeight is the backlog's height.
 	BacklogHeight SectionHeight
+	// KeysNarrowedTo is the lead of the space the number keys were last
+	// narrowed to by a select, nil for none. The roster narrows by it only
+	// while the selection sits in that space and the space is unfolded with
+	// members.
+	KeysNarrowedTo *WorkspaceID
 }
 
 // SectionHeight is a band section's height: FITTED by the page (the zero
@@ -324,8 +342,9 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 	err := s.read(ctx, "daemon.wsm.sidebar_view", dlog.Context{}, func(ctx context.Context) error {
 		var read SidebarView
 		var queueLines, mergedLines, backlogLines sql.NullInt64
-		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, merge_queue_folded, backlog_section_folded, open_folded, merge_queue_lines, merged_lines, backlog_section_lines FROM sidebar_view WHERE id = 1`).
-			Scan(&read.MergedFolded, &read.MergeQueueFolded, &read.BacklogFolded, &read.OpenFolded, &queueLines, &mergedLines, &backlogLines)
+		var narrowed sql.NullString
+		err := s.q(ctx).QueryRowContext(ctx, `SELECT merged_folded, merge_queue_folded, backlog_section_folded, open_folded, merge_queue_lines, merged_lines, backlog_section_lines, keys_narrowed_to FROM sidebar_view WHERE id = 1`).
+			Scan(&read.MergedFolded, &read.MergeQueueFolded, &read.BacklogFolded, &read.OpenFolded, &queueLines, &mergedLines, &backlogLines, &narrowed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -340,6 +359,7 @@ func (s *store) SidebarView(ctx context.Context) (SidebarView, error) {
 				return err
 			}
 		}
+		read.KeysNarrowedTo = optWorkspace(narrowed)
 		view = read
 		return nil
 	})
