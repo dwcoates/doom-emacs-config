@@ -1,17 +1,19 @@
-# Creating a workspace: filing it where it is born
+# Creating a workspace: a member of a space, or a child of a workspace
 
-- AN INTAKE FILES THE WORKSPACE IT CREATES. A workspace that creates another
-  decides where it belongs and says so in the create, so the new workspace is
-  born in its subsection and is never asked to file itself.
-  - `-subsection NAME` files it into an existing subsection of its
-    repository.
-  - `-new-subsection NAME -gather WS,WS,...` files it into a new subsection
-    that also gathers the named open, unsectioned, top-level workspaces of the
-    repository (never a main workspace). `-gather` is optional.
-  - A placement is refused for a child, for a create asked for by the user
-    (`-as-user`), and for a subsection or a gathered
-    workspace the repository does not have. Nothing is created then, and the
-    refusal names the arm (`placement_on_child`, `unknown_placement_subsection`,
-    `gather_unknown_workspace`, `gather_not_gatherable`, and the others).
-  - A create with a placement does not add the filing note to the first
-    message.
+- A WORKSPACE HAS ONE PARENT. A create is EITHER a child of a workspace (its
+  owner, told of it) OR a member of a space (quiet). It can no longer be the
+  creator's child and also sit in a subsection: choose which the work needs.
+  - `-relationship child -parent WS` (an ordinary workspace) makes it WS's
+    child, told and landing into WS by default
+    (`create-relationship-landing`).
+  - `-relationship child -parent SPACE` (a space's name, see
+    `spaces-filing`) creates it as a member of that space. It is quiet: the
+    space's lead is told of it only when the lead itself created it. It lands
+    on the main branch by default, since a lead has no branch.
+  - `-relationship child -parent NAME -new-subsection` creates it as the
+    first member of a new subsection NAME of its repository.
+- AN INTAKE FILES THE WORKSPACE IT CREATES: it decides where the new
+  workspace belongs and names that space in the create, so the workspace is
+  born there and is never asked to file itself.
+- A create into the merge queue's space is refused (`merge_queue_space`):
+  land through `/agent-repl-merge-queue` instead.

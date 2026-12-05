@@ -15,7 +15,7 @@
   - A change landing through agent-repl's own merge queue (no pull request)
     is told by `workspace subscribe OTHER` (the default lifecycle bundle
     tells deployed (the change is done: in agent-repl's own repository once the
-    deploy mediator approves its deploy, after any remediations, and
+    merge queue lead approves its deploy, after any remediations, and
     elsewhere when its merge lands), or evicted with a reason; there is no
     notice that a branch merely landed).
     OTHER need not have a merge in line yet. The queue as a whole is told by

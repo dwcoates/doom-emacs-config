@@ -7,7 +7,7 @@
   prompt.
   - A failed creation script, or a creation prompt naming `{{slack_thread}}`
     for a workspace with no Slack origin, FAILS THE CREATE: it is undone and
-    reported to the repository's main workspace (`creation_hook_failed`).
+    reported to the repository's lead (`creation_hook_failed`).
 - **Finish.** Nothing is drawn as a bubble meanwhile. Prompt hooks are turns
   of the workspace, drawn in its own feed; scripts keep their log among the
   queue's logs. A failed hook withdraws the deploy before it is ever in line

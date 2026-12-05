@@ -3,10 +3,9 @@
 - **ONE-SHOT.** When to mark this workspace a one-shot is the metaprompt's
   rule ("One-shot workspaces"). The verb is `workspace set here -one-shot`,
   and its answer carries the daemon's completion directive: follow it when the
-  work is done. A repository's main workspace cannot be marked (refused
-  `main_workspace`); what a main
-  workspace told to one-shot itself does instead is the metaprompt's rule
-  ("A repository's main workspace is never a one-shot").
+  work is done. A space's lead is never marked (the daemon refuses it); what
+  a lead told to one-shot itself does instead is the metaprompt's rule ("A
+  space's lead is never a one-shot").
 - **BACK FROM A ONE-SHOT.** A workspace that keeps the mark would finish
   itself again, unattended, when the user meant to keep working in it.
   - The daemon clears the mark itself when the user takes the workspace back:

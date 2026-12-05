@@ -8,5 +8,5 @@
     `-lands-into W`). That one statement records its creation job, with its
     own branch and worktree as the source.
   - After that, `-one-shot` marks it and `workspace finished` lands it.
-  - A repository's main workspace never gets geometry, so it stays refused
+  - A repository's lead never gets geometry, so it stays refused
     `no_merge_layout`.
