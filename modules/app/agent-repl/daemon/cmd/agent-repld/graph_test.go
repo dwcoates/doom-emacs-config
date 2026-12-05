@@ -1177,3 +1177,25 @@ func TestTheSlackFeaturesOnBuildTheChannelDirectory(t *testing.T) {
 		t.Fatalf("channels = %T, want the channel directory", channels)
 	}
 }
+
+func TestTheWorkRootIsChessComsOnlyWhileTheChesscomFeaturesAreOn(t *testing.T) {
+	tests := []struct {
+		name string
+		on   features.Set
+		want string
+	}{
+		{name: "on", on: features.Set{Chesscom: true}, want: "/work/root"},
+		{name: "off", on: features.Set{Slack: true}, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := chesscomWorkRoot(tt.on, "/work/root")
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("chesscomWorkRoot = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

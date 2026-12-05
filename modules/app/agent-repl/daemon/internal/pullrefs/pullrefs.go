@@ -14,7 +14,6 @@
 package pullrefs
 
 import (
-	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -29,8 +28,9 @@ import (
 // `~/`. A pair naming the work root replaces its built-in owner.
 const EnvOwners = "AGENT_REPL_GITHUB_OWNERS"
 
-// WorkOwner is the GitHub organization the work account's repositories live
-// under. It is an organization-level value, so it is literal.
+// WorkOwner is the GitHub organization the Chess.com work account's
+// repositories live under, the work root's built-in owner while the Chess.com
+// features are on. It is an organization-level value, so it is literal.
 const WorkOwner = "ChessCom"
 
 // ownerShape is what GitHub accepts as a user or organization login.
@@ -39,14 +39,17 @@ var ownerShape = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$`
 // Owners is the GitHub owner of each account root, keyed by the root cleaned.
 type Owners map[string]string
 
-// OwnersFromEnv builds the owners: WorkOwner for workRoot, then every pair
-// EnvOwners names. HOME expands a pair's leading `~` (dirpath.Absolute). A
-// pair that does not parse is an error naming it, never a pair skipped.
-func OwnersFromEnv(getenv func(string) string, home, workRoot string) (Owners, error) {
-	if workRoot == "" {
-		return nil, fmt.Errorf("pullrefs: the work account root is required")
+// OwnersFromEnv builds the owners: WorkOwner for chesscomRoot, the Chess.com
+// work account's root, then every pair EnvOwners names. An empty
+// chesscomRoot (the Chess.com features off, or no work account) gives no
+// root a built-in owner, so every owner is a pair's. HOME expands a pair's
+// leading `~` (dirpath.Absolute). A pair that does not parse is an error
+// naming it, never a pair skipped.
+func OwnersFromEnv(getenv func(string) string, home, chesscomRoot string) (Owners, error) {
+	owners := Owners{}
+	if chesscomRoot != "" {
+		owners[filepath.Clean(chesscomRoot)] = WorkOwner
 	}
-	owners := Owners{filepath.Clean(workRoot): WorkOwner}
 	pairs, err := usersetup.Pairs("pullrefs", EnvOwners, "<config-dir>=<owner>", getenv(EnvOwners))
 	if err != nil {
 		return nil, err

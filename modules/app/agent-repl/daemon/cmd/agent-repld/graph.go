@@ -393,7 +393,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE SPEND SERIES LABEL EACH ACCOUNT ROOT BY THIS RESOLVER, set before any
 	// session is watched (runtimemetrics.Surface.SetAccountLabeler).
 	p.Metrics.SetAccountLabeler(accounts.IsMultiRepo)
-	pullOwners, err := pullrefs.OwnersFromEnv(os.Getenv, paths.Home, p.Opts.multiRepoConfigDir)
+	pullOwners, err := pullrefs.OwnersFromEnv(os.Getenv, paths.Home, chesscomWorkRoot(p.Opts.features, p.Opts.multiRepoConfigDir))
 	if err != nil {
 		log.Error(opPullOwners, "the GitHub owners of the account roots could not be read", dlog.Context{"cause": err.Error()})
 		return nil, fmt.Errorf("agent-repld: read the GitHub owners of the account roots: %w", err)
@@ -3151,6 +3151,17 @@ func serviceLogsDir(getenv func(string) string, home string) string {
 		return filepath.Join(d, "agent-repl", "log")
 	}
 	return filepath.Join(home, ".cache", "agent-repl", "log")
+}
+
+// chesscomWorkRoot answers WORKROOT, the work account's config root, as the
+// Chess.com work account whose GitHub owner is pullrefs.WorkOwner: only while
+// ON leaves the Chess.com features on, and empty otherwise, when every owner
+// is one $AGENT_REPL_GITHUB_OWNERS names.
+func chesscomWorkRoot(on features.Set, workRoot string) string {
+	if !on.Chesscom {
+		return ""
+	}
+	return workRoot
 }
 
 // chessBoardState is the chess boards as the daemon serves them: the feed's
