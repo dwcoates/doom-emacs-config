@@ -134,8 +134,11 @@ func IsFamilyRefusal(err error) bool {
 }
 
 // openChildSQL is the SQL spelling of an OPEN CHILD, over a workspaces row
-// aliased `w`: not closed.
-const openChildSQL = `w.closed = 0`
+// aliased `w`: not closed, and no space's lead. A lead is the structure of a
+// space its parent files workspaces in, never a workspace the parent
+// coordinates, so it holds its parent open no more than the parent's own
+// space does; the members filed beneath it still do.
+const openChildSQL = `w.closed = 0 AND w.leads = ''`
 
 // familyRefColumns is the columns every family list selects, over a
 // workspaces row aliased `w`, in the order scanFamilyRef reads them.
@@ -291,11 +294,12 @@ func requireOpenParent(ctx context.Context, q rowQuerier, parent WorkspaceID) er
 	return nil
 }
 
-// requireOpenParentOf answers requireOpenParent for ID's own recorded parent,
-// nil for a top-level workspace.
+// requireOpenParentOf answers requireOpenParent for ID's own read parent
+// (readParentColumn), nil for a top-level workspace: a member filed in a
+// space has the space's lead above it, which is no parent to keep open.
 func requireOpenParentOf(ctx context.Context, tx *sql.Tx, id WorkspaceID) error {
 	var parent sql.NullString
-	if err := scanWorkspaceRow(ctx, tx, id, "parent_id", &parent); err != nil {
+	if err := scanWorkspaceRow(ctx, tx, id, readParentColumn, &parent); err != nil {
 		return err
 	}
 	if !parent.Valid {

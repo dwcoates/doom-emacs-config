@@ -1859,10 +1859,11 @@ func newSelectionFoldWorld(t *testing.T, s *store) selectionFoldWorld {
 	return selectionFoldWorld{root: root, child: child, other: other, sub: sub}
 }
 
-// repositoryFolded reads whether REPO's section is collapsed.
+// repositoryFolded reads whether REPO's section is collapsed: the fold its
+// own lead holds.
 func repositoryFolded(t *testing.T, s *store, repo RepoID) bool {
 	t.Helper()
-	return scalar[bool](t, s, `SELECT folded FROM repositories WHERE id = ?`, repo)
+	return scalar[bool](t, s, `SELECT children_folded FROM workspaces WHERE repo_id = ? AND leads = 'repository'`, repo)
 }
 
 func TestSelectingAWorkspaceLeavesTheFoldsHoldingItCollapsed(t *testing.T) {
@@ -2840,7 +2841,7 @@ func TestABackloggingThatFailsWritesAndRecordsNoUnparenting(t *testing.T) {
 	repoDir := arrangeRepo(t, "repo")
 	parent := registerIn(t, s, repoDir, "parent", nil)
 	child := registerChild(t, s, repoDir, "child", parent.ID)
-	if _, err := s.db().Exec(`CREATE TRIGGER refuse_unparent BEFORE UPDATE OF parent_id ON workspaces WHEN NEW.parent_id IS NULL
+	if _, err := s.db().Exec(`CREATE TRIGGER refuse_unparent BEFORE UPDATE OF parent_id ON workspaces WHEN NEW.parent_id IS NOT OLD.parent_id
 		BEGIN SELECT RAISE(ABORT, 'unparent refused'); END`); err != nil {
 		t.Fatal(err)
 	}

@@ -229,11 +229,14 @@ func TestCreateAgentSubsectionRefusesWhatItCannotFile(t *testing.T) {
 }
 
 func TestAWriteWhoseSubsectionPruneFailsCommitsNothing(t *testing.T) {
-	// Arrange -- the prune's read cannot run once its column is gone.
+	// Arrange -- an empty agent-created subsection, whose lead's close the database refuses.
 	s, log := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
-	if _, err := s.db().ExecContext(context.Background(), `ALTER TABLE subsections RENAME COLUMN created_by TO retired`); err != nil {
-		t.Fatalf("rename the column: %v", err)
+	sub := mustSubsection(t, s, ws.Repo, "agent's")
+	corrupt(t, s, `UPDATE workspaces SET requested_by = ? WHERE id = ?`, ws.ID, sub.ID)
+	if _, err := s.db().ExecContext(context.Background(),
+		`CREATE TRIGGER refuse_lead_close BEFORE UPDATE OF closed ON workspaces WHEN OLD.leads = 'subsection' AND NEW.closed = 1 BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		t.Fatalf("create the trigger: %v", err)
 	}
 
 	// Act

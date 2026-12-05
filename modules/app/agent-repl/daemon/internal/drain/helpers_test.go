@@ -747,16 +747,16 @@ func (h *harness) liveStanding(ws ids.WorkspaceID) (wsm.Visibility, *sidebar.Fol
 	}})[ws], folds
 }
 
-// workspace registers one workspace with a live session whose workspace last worked at workedAt,
-// on its own repository's main checkout.
-//
-// IT IS A REPOSITORY'S MAIN WORKTREE, whose remote control is on by default
-// (wsm.RemoteControl), so the mode is RECORDED OFF: every stand-down test
-// stands for an ordinary workspace, and a test about the default arranges a
-// main worktree that keeps it (mainWorktree).
+// workspace registers one ordinary workspace with a live session whose
+// workspace last worked at workedAt, on a LINKED worktree of a repository whose
+// main checkout it registers first (linkedWorkspace): a repository's lead, its
+// main workspace, never sits in a subsection, so a test that files its workspace
+// in one needs a workspace that is not the lead. A linked workspace's remote
+// control is off by default, and a test about the default arranges a main
+// worktree that keeps it (mainWorktree).
 func (h *harness) workspace(t *testing.T, workedAt time.Time) ids.WorkspaceID {
 	t.Helper()
-	ws := h.mainWorktree(t, workedAt)
+	ws := h.linkedWorkspace(t, workedAt)
 	if _, err := h.db.SetRemoteControlMode(context.Background(), ws, wsm.RemoteControlOff); err != nil {
 		t.Fatalf("SetRemoteControlMode: %v", err)
 	}

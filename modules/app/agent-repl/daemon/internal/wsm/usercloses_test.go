@@ -149,12 +149,12 @@ func TestTheUsersCloseOfAnAlreadyClosedWorkspaceRemovesNothing(t *testing.T) {
 }
 
 func TestAUsersCloseWhoseSubsectionRemovalFailsCommitsNothing(t *testing.T) {
-	// Arrange -- the subsection's delete is refused by the database.
+	// Arrange -- the close of the subsection's lead is refused by the database.
 	s, log := testStore(t)
 	a, b, sub := userSubsectionPair(t, s)
 	closeWorkspace(t, s, a.ID)
 	if _, err := s.db().ExecContext(context.Background(),
-		`CREATE TRIGGER refuse_subsection_delete BEFORE DELETE ON subsections BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		`CREATE TRIGGER refuse_lead_close BEFORE UPDATE OF closed ON workspaces WHEN OLD.leads = 'subsection' AND NEW.closed = 1 BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
 		t.Fatalf("create the trigger: %v", err)
 	}
 

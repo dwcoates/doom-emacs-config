@@ -34,9 +34,10 @@ import (
 const parkedPlace = 0
 
 // openPlaces answers the places of the open workspaces other than self, in
-// order, restricted to priority p when p is non-nil.
+// order, restricted to priority p when p is non-nil. A subsection's lead holds
+// a place but is no workspace the tab bar draws, so it is never counted.
 func openPlaces(ctx context.Context, tx *sql.Tx, p *Priority, self WorkspaceID) ([]int64, error) {
-	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ?`
+	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('subsection', 'one_shots')`
 	args := []any{self}
 	if p != nil {
 		query += ` AND priority = ?`

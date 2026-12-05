@@ -429,7 +429,7 @@ func readTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID) (storedTarget, 
 		target sql.NullString
 	)
 	err := tx.QueryRowContext(ctx,
-		`SELECT w.repo_id, w.parent_id, w.parent_follows, c.target_dir
+		`SELECT w.repo_id, CASE WHEN `+memberOfSpaceW+` THEN NULL ELSE w.parent_id END, w.parent_follows, c.target_dir
 		 FROM workspaces w LEFT JOIN creation_jobs c ON c.workspace_id = w.id
 		 WHERE w.id = ?`, id).Scan(&out.repo, &parent, &out.follows, &target)
 	if errors.Is(err, sql.ErrNoRows) {
