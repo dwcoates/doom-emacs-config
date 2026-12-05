@@ -408,6 +408,38 @@ describe("the ledger's turns", () => {
     expect(ledger.spawnOf("toolu_3")).toBeUndefined();
   });
 
+  it("spends a resumed agent's calls under the cause of the send that resumed it, keeping its spawn's type", () => {
+    // Arrange
+    const ledger = new VendorSpendLedger();
+    ledger.noteSpawn("toolu_spawn", "Explore", C.MERGE);
+    ledger.noteSpawn("toolu_send", undefined, C.USER_PROMPT);
+    // Act
+    ledger.noteResume("toolu_send", "toolu_spawn");
+    // Assert
+    expect(ledger.spawnOf("toolu_spawn")).toEqual({ subagentType: "Explore", cause: C.USER_PROMPT });
+  });
+
+  it("spends an agent resumed after a restart under the send's cause, its type unstated", () => {
+    // Arrange: this process never saw the spawn.
+    const ledger = new VendorSpendLedger();
+    ledger.noteSpawn("toolu_send", undefined, C.USER_PROMPT);
+    // Act
+    ledger.noteResume("toolu_send", "toolu_spawn");
+    // Assert
+    expect(ledger.spawnOf("toolu_spawn")).toEqual({ subagentType: UNSTATED_SUBAGENT_TYPE, cause: C.USER_PROMPT });
+  });
+
+  it("leaves an agent as it was when the send that resumed it was never seen", () => {
+    // Arrange
+    const ledger = new VendorSpendLedger();
+    ledger.noteSpawn("toolu_spawn", "Explore", C.MERGE);
+    // Act
+    ledger.noteResume("toolu_send", "toolu_spawn");
+    ledger.noteResume("toolu_other_send", "toolu_unseen");
+    // Assert
+    expect([ledger.spawnOf("toolu_spawn"), ledger.spawnOf("toolu_unseen")]).toEqual([{ subagentType: "Explore", cause: C.MERGE }, undefined]);
+  });
+
   it("gives every side query a chain of its own", () => {
     // Arrange
     const ledger = new VendorSpendLedger();
