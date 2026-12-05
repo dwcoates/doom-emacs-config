@@ -1356,7 +1356,11 @@ func TestHandoverNeverTransfersAClosedWorkspace(t *testing.T) {
 			// Arrange
 			ctx := context.Background()
 			h := newHarness(t)
-			ws, _ := h.workspace(t)
+			workspace := h.workspace
+			if tt.close {
+				workspace = h.linkedWorkspace
+			}
+			ws, _ := workspace(t)
 			shim := h.fleet.live[ws]
 			if tt.close {
 				if err := h.db.MarkClosed(ctx, ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {

@@ -102,7 +102,7 @@ func TestACycleStandDownSkips(t *testing.T) {
 			return h.backlogged(t)
 		}},
 		{name: "a closed workspace with no merge queued, whose lapse is the cache keeper's", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			h.closedAt(t, ws)
 			return ws
 		}},
@@ -406,7 +406,7 @@ func (h *harness) closedAt(t *testing.T, ws ids.WorkspaceID) {
 func TestAClosedWorkspaceWithAMergeQueuedIsStoodDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	h.closedAt(t, ws)
 	queuedAt(t, h, ws, instant)
 
@@ -422,7 +422,7 @@ func TestAClosedWorkspaceWithAMergeQueuedIsStoodDown(t *testing.T) {
 func TestAClosedWorkspaceWhoseQueuesCannotBeReadIsNotStoodDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t, func(d *Deps) { d.DB = sweepReadErrDB{DB: d.DB, read: "queues", err: errFake} })
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	h.closedAt(t, ws)
 
 	// Act
@@ -626,14 +626,14 @@ func TestAColdParkOrAVisitStandsDownAClosedOrWithheldWorkspace(t *testing.T) {
 		{name: "a cold park of a backlogged workspace", arrange: func(t *testing.T, h *harness) ids.WorkspaceID { return h.backlogged(t) },
 			ask: func(c *controller, ws ids.WorkspaceID) { c.ColdDown(ws, beatAfter, false) }, life: shimlife.StandDownCacheCold},
 		{name: "a cold park of a closed workspace", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			h.closedAt(t, ws)
 			return ws
 		}, ask: func(c *controller, ws ids.WorkspaceID) { c.ColdDown(ws, beatAfter, false) }, life: shimlife.StandDownCacheCold},
 		{name: "a visit of a backlogged workspace", arrange: func(t *testing.T, h *harness) ids.WorkspaceID { return h.backlogged(t) },
 			ask: func(c *controller, ws ids.WorkspaceID) { c.VisitDown(ws, beatAfter) }, life: shimlife.StandDownSettingsVisit},
 		{name: "a visit of a closed workspace", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			h.closedAt(t, ws)
 			return ws
 		}, ask: func(c *controller, ws ids.WorkspaceID) { c.VisitDown(ws, beatAfter) }, life: shimlife.StandDownSettingsVisit},
@@ -788,7 +788,7 @@ func TestAMergeQueuedParkIsTakenWhatever(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			m := queuedAt(t, h, ws, instant)
 			tt.arrange(t, h, ws)
 

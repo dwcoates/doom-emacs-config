@@ -172,7 +172,7 @@ func TestBringUpSessionlessLeavesARecordThatReadsRunningBackloggedOrNot(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			ws, _ := h.workspace(t)
+			ws, _ := h.linkedWorkspace(t)
 			h.fleet.mu.Lock()
 			delete(h.fleet.live, ws)
 			h.fleet.mu.Unlock()
@@ -297,7 +297,7 @@ func TestTheTakeoverRecordsEachDecisionWithItsFacts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			ws, _ := h.workspace(t)
+			ws, _ := h.linkedWorkspace(t)
 			tc.arrange(t, h, ws)
 			record := sessionlessRecord(t, h, ws)
 

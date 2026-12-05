@@ -115,12 +115,18 @@ func Open[S io.Closer](t testing.TB, log dlog.Logger, open Opener[S]) (S, wsm.DB
 	return s, daemon, dir
 }
 
-// Workspace registers a workspace named NAME in DAEMON, its worktree under
-// the test's temporary directory.
+// Workspace registers a workspace named NAME in DAEMON, on a LINKED worktree
+// under the test's temporary directory of a repository whose main checkout is
+// registered first and stays open. A repository's lead is never backlogged or
+// closed, so a test that closes its workspace needs one that is not the lead.
 func Workspace(t testing.TB, daemon wsm.DB, name string) wsm.Workspace {
 	t.Helper()
+	repoDir := t.TempDir()
+	if _, _, err := daemon.RegisterWorkspace(context.Background(), repoDir, wsm.RegisterFacts{Name: "main-of-" + name, Branch: "master", ParentBranch: "master", RepoDir: repoDir}); err != nil {
+		t.Fatalf("watcherstoretest: RegisterWorkspace(main): %v", err)
+	}
 	dir := t.TempDir()
-	ws, _, err := daemon.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{Name: name, Branch: "feature", ParentBranch: "master", RepoDir: dir})
+	ws, _, err := daemon.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{Name: name, Branch: "feature", ParentBranch: "master", RepoDir: repoDir})
 	if err != nil {
 		t.Fatalf("watcherstoretest: RegisterWorkspace: %v", err)
 	}

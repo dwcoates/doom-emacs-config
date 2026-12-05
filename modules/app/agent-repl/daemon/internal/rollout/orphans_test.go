@@ -24,6 +24,20 @@ import (
 func orphan(t *testing.T, h *harness) ids.WorkspaceID {
 	t.Helper()
 	ws, _ := h.workspace(t)
+	return orphanOf(t, h, ws)
+}
+
+// orphanLinked is orphan on a LINKED worktree, which a test may close: a
+// repository's lead, its main worktree, is never backlogged or closed.
+func orphanLinked(t *testing.T, h *harness) ids.WorkspaceID {
+	t.Helper()
+	ws, _ := h.linkedWorkspace(t)
+	return orphanOf(t, h, ws)
+}
+
+// orphanOf leaves ws as orphan describes.
+func orphanOf(t *testing.T, h *harness, ws ids.WorkspaceID) ids.WorkspaceID {
+	t.Helper()
 	if err := h.db.ClaimServing(context.Background(), ws, ids.InstanceID("a-dead-instance")); err != nil {
 		t.Fatalf("ClaimServing: %v", err)
 	}
@@ -135,7 +149,7 @@ func TestTheTakeoverOfAFreeLock(t *testing.T) {
 func TestTheTakeoverLeavesAClosedWorkspaceAlone(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := orphan(t, h)
+	ws := orphanLinked(t, h)
 	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -336,7 +350,7 @@ func TestTheTakeoverStartsNoSessionForALiveClient(t *testing.T) {
 func TestTheTakeoverStartsNoSessionForAClosedWorkspace(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := orphan(t, h)
+	ws := orphanLinked(t, h)
 	lockOf(t, h, ws, sessionlock.StateFree)
 	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
@@ -406,7 +420,7 @@ func TestTheTakeoverSettlesEachRowItDecidesOnce(t *testing.T) {
 			return ws
 		}},
 		{name: "a closed row", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := orphan(t, h)
+			ws := orphanLinked(t, h)
 			if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: time.Now(), By: wsm.CloseByUser}); err != nil {
 				t.Fatalf("MarkClosed: %v", err)
 			}
@@ -428,7 +442,8 @@ func TestTheTakeoverSettlesEachRowItDecidesOnce(t *testing.T) {
 			takeOver(h)
 
 			// Assert
-			if got := h.Settled(); !slices.Equal(got, []ids.WorkspaceID{ws}) {
+			// The closed row's repository's lead is settled too: it is its own row.
+			if got := h.Settled(); slices.Index(got, ws) < 0 || slices.Index(got[slices.Index(got, ws)+1:], ws) >= 0 {
 				t.Fatalf("settled = %v, want the row settled once", got)
 			}
 			taken := h.order.Taken()

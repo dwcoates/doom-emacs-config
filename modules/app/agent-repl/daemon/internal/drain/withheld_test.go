@@ -21,7 +21,7 @@ import (
 // backlogged registers one workspace with a live, free session, and hides it.
 func (h *harness) backlogged(t *testing.T) ids.WorkspaceID {
 	t.Helper()
-	return h.hide(t, h.workspace(t, instant))
+	return h.hide(t, h.sectionable(t, instant))
 }
 
 // hide hides ws, as the user hiding it does.
@@ -133,7 +133,7 @@ func TestACollapsedWorkspaceIsStoodDown(t *testing.T) {
 func TestAClosedWorkspaceIsStoodDown(t *testing.T) {
 	// Arrange: a closed workspace is drawn in no tab, whatever its visibility.
 	h := newHarness(t)
-	ws := h.workspace(t, instant)
+	ws := h.sectionable(t, instant)
 	if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
 		t.Fatalf("MarkClosed: %v", err)
 	}
@@ -323,7 +323,7 @@ func TestARevivalKeepsTheStandDownPending(t *testing.T) {
 func TestAWithheldWorkspaceWithNoSessionHasNothingToStandDown(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	ws := h.bare(t)
+	ws := h.bareLinked(t)
 	if err := h.db.SetBacklogged(context.Background(), ws, true, time.Unix(1_700_000_000, 0)); err != nil {
 		t.Fatalf("SetBacklogged: %v", err)
 	}
@@ -605,7 +605,7 @@ func TestAWorkspaceWithAMergeQueuedIsNeverStoodDown(t *testing.T) {
 	}{
 		{name: "backlogged", arrange: func(t *testing.T, h *harness) ids.WorkspaceID { return h.backlogged(t) }},
 		{name: "closed", arrange: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			if err := h.db.MarkClosed(context.Background(), ws, wsm.Closure{At: instant, By: wsm.CloseByUser}); err != nil {
 				t.Fatalf("MarkClosed: %v", err)
 			}

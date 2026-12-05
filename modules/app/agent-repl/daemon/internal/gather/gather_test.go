@@ -162,8 +162,15 @@ func newHarness(t *testing.T) *harness {
 // register registers an open workspace named NAME.
 func (h *harness) register(name string) wsm.Workspace {
 	h.t.Helper()
-	dir := "/repos/" + name + "-" + string(wsm.NewTurnID())
-	w, _, err := h.db.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{Name: name, Branch: "feature", ParentBranch: "master", RepoDir: dir})
+	// On a LINKED worktree of a repository whose main checkout is registered
+	// first and stays open: a repository's lead is never closed, and a test
+	// closes its workspaces.
+	repoDir := "/repos/" + name + "-" + string(wsm.NewTurnID())
+	if _, _, err := h.db.RegisterWorkspace(context.Background(), repoDir, wsm.RegisterFacts{Name: "main-of-" + name, Branch: "master", ParentBranch: "master", RepoDir: repoDir}); err != nil {
+		h.t.Fatal(err)
+	}
+	dir := repoDir + "-feature"
+	w, _, err := h.db.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{Name: name, Branch: "feature", ParentBranch: "master", RepoDir: repoDir})
 	if err != nil {
 		h.t.Fatal(err)
 	}
