@@ -2058,15 +2058,15 @@ workspace."
         (message "[agent-repl] No workspace %d in %s -- its last is %S"
                  n (agent-repl--section-name section) last)))
      ((eq click :select)
-      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section n={n} section={section} id={id} click={click}"
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-select n={n} section={section} id={id} click={click}"
                         :n n :section section :id (plist-get ref :id) :click click)
       (agent-repl-host-request-switch-ref ref 'slot))
      ((eq click :show)
-      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section n={n} section={section} id={id} click={click}"
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-show n={n} section={section} id={id} click={click}"
                         :n n :section section :id (plist-get ref :id) :click click)
       (agent-repl-verb-show-ref ref))
      ((eq click :reopen)
-      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section n={n} section={section} id={id} click={click}"
+      (agent-repl--info log-ws "elisp.commands.switch-to-workspace-section-reopen n={n} section={section} id={id} click={click}"
                         :n n :section section :id (plist-get ref :id) :click click)
       (let ((dispatched-at (agent-repl-host-editor-switch-count)))
         (agent-repl-verb-open ref)

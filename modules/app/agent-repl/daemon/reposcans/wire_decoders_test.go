@@ -40,9 +40,14 @@ var anyCheck = regexp.MustCompile(`\(agent-repl-wire--check-keys\b`)
 // better, written with a literal list).
 var computed = map[string]int{
 	"wire-common.el": 4,
-	"wire-host.el":   13,
-	// 15: the roster row's identity-only decoder, which narrows RosterRow on purpose.
-	"wire-roster.el": 15,
+	// 14: the 13 before, plus DaemonWorkspaceSelectRequested, whose message
+	// name sits in a let binding; its keys (workspace narrowKeys) match the proto.
+	"wire-host.el": 14,
+	// 16: the roster row's identity-only decoder, which narrows RosterRow on
+	// purpose, plus the shared key-number decoder, whose message name is its
+	// argument (RosterBacklogRowKeyNumber and RosterMergedRowKeyNumber, each
+	// with the one field number, as the proto has).
+	"wire-roster.el": 16,
 	"wire-verbs.el":  1,
 }
 

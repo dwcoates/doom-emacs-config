@@ -113,7 +113,6 @@ func sectionHeight(entry *agentreplv1.SidebarViewSectionSize) wsm.SectionHeight 
 	}
 }
 
-
 // shownSection is the section a validated SidebarViewShowSection names.
 func shownSection(section *frontendv1.RosterShownSection) wsm.ShownSection {
 	switch arm := section.GetSection().(type) {

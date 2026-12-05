@@ -754,10 +754,11 @@ in the order the user made them, and the last press is the last stamp.")
 
 (defvar agent-repl-host--select-queued nil
   "The newest selection waiting behind the one in flight, or nil.
-A list (REF ON-SETTLED KEEP-HISTORY SWITCH-STARTED-MS NARROW-KEYS), the arguments of the
-`agent-repl-host-select-ref' it will be sent as.  Only the newest is kept: a
-selection the user has already moved past is never sent, because the daemon
-would stamp it `current' only for the next one to overwrite it.  The one it
+A list (REF ON-SETTLED KEEP-HISTORY SWITCH-STARTED-MS NARROW-KEYS), the
+arguments of the `agent-repl-host-select-ref' it will be sent as.
+Only the newest is kept: a selection the user has already moved past is
+never sent, because the daemon would stamp it `current' only for the next
+one to overwrite it.  The one it
 replaces is settled `:superseded' so its caller is not left waiting.")
 
 (defvar agent-repl-host--confirming nil
@@ -908,9 +909,10 @@ walk is armed on (`agent-repl-host--register-settled')."
 select a workspace this editor does not hold (frontend.v1.RosterRowVisibility),
 whose roster push then opens it and lands the frame on it
 \(`agent-repl-roster-apply-current').  ON-SETTLED, KEEP-HISTORY,
-SWITCH-STARTED-MS and NARROW-KEYS are as `agent-repl-host-select' documents; so is the one
-selection in flight, behind which this one waits.  The request is tagged
-with the roster stream standing now (`agent-repl-host--pending-stream')."
+SWITCH-STARTED-MS and NARROW-KEYS are as `agent-repl-host-select'
+documents; so is the one selection in flight, behind which this one
+waits.  The request is tagged with the roster stream standing now
+\(`agent-repl-host--pending-stream')."
   (setq agent-repl-host--pending-stream (bound-and-true-p agent-repl-roster--stream))
   (if agent-repl-host--select-in-flight
       (let ((older agent-repl-host--select-queued))

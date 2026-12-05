@@ -2515,8 +2515,9 @@ with the check mark, the section shown, and nil on the other two."
 
 (defun agent-repl-wire-decode-roster-section-menu (value)
   "Decode VALUE as `RosterSectionMenu', `(:shown SECTION :options OPTIONS)'.
-SECTION is the shown section's keyword (`agent-repl-wire-decode-roster-shown-section'),
-the one `agent-repl-roster-shown-section' answers."
+SECTION is the shown section's keyword
+(`agent-repl-wire-decode-roster-shown-section'), the one
+`agent-repl-roster-shown-section' answers."
   (let ((object (agent-repl-wire--object "RosterSectionMenu" value)))
     (agent-repl-wire--check-keys "RosterSectionMenu" object '(shown options))
     (agent-repl-wire--decoded

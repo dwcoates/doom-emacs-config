@@ -1078,4 +1078,3 @@ func TestACollapseNeitherHidesNorStandsDownAWorkspaceOfTopPriority(t *testing.T)
 		})
 	}
 }
-

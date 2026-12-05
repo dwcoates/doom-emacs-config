@@ -988,9 +988,9 @@ entry carrying NAME, in walk order, when two do."
 The daemon numbers the Open section's tabs 1..N in the very walk Emacs
 draws them in, so the Nth NUMBERED tab carries N.  Only numbered tabs
 count: while the keys are narrowed to a space, its members are numbered
-from 1 and every other drawn tab is unnumbered, drawn with no number.  A tab that disagrees means
-the bar and the sidebar would number one workspace two ways: the push is
-unusable and is dropped rather than drawn."
+from 1 and every other drawn tab is unnumbered, drawn with no number.
+A tab that disagrees means the bar and the sidebar would number one
+workspace two ways: the push is unusable and is dropped rather than drawn."
   (let ((next 0))
     (seq-find (lambda (entry)
                 (let ((number (agent-repl-roster-tab-number (plist-get entry :tab))))
@@ -1087,7 +1087,8 @@ Chat), and every roster carries it, so nil means no roster has arrived."
     (and roster (plist-get (plist-get roster :app-switcher) :shown))))
 
 (defun agent-repl-roster-shown-section (&optional roster)
-  "Return the section ROSTER's heading shows: `:open', `:recently-merged' or `:backlog'.
+  "Return the section ROSTER's heading shows.
+That is `:open', `:recently-merged' or `:backlog'.
 ROSTER defaults to the last accepted roster (`agent-repl-roster-view').
 The daemon holds it (`frontend.v1.RosterSectionMenu', A6), so every page
 draws the same section, and the number keys select that section\='s rows
@@ -1097,7 +1098,8 @@ means no roster has arrived."
     (and roster (plist-get (plist-get roster :section-menu) :shown))))
 
 (defun agent-repl-roster--section-key-targets (section roster)
-  "Return SECTION\='s number keys\=' targets in ROSTER, each `(:number N :ref REF :click C)'.
+  "Return SECTION\='s number keys\=' targets in ROSTER.
+Each is `(:number N :ref REF :click C)'.
 SECTION is `:backlog' or `:recently-merged'.  A backlogged row carries its
 number on its own row (`frontend.v1.RosterBacklogRow.key_number') and its
 click arm (`RosterRowClick'); a merged workspace is in no stream, so the

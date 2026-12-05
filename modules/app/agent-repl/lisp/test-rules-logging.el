@@ -187,6 +187,9 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "tells the user SPC SPC from Chat found no workspace to go back to")
     ("commands.el" agent-repl--jump-to-ranked-workspace "[agent-repl] %s"
      "tells the user SPC TAB g or M-0 or M-s-0 or M-) found no other workspace to jump to, in the gesture's own words")
+    ("commands.el" agent-repl--select-section-key
+     "[agent-repl] No workspace %d in %s -- its last is %S"
+     "explains why the number key pressed over a shown section did nothing")
     ("commands.el" agent-repl-switch-to-workspace
      "[agent-repl] No workspace tabs on the bar"
      "explains why the requested interactive switch did nothing")
