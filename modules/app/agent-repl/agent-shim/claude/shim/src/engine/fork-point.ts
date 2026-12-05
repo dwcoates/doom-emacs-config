@@ -98,6 +98,17 @@ export class ForkPointTracker {
   }
 
   /**
+   * A record of a REAL turn that the transcript files BEFORE the turn's
+   * newest record (a folded join reported after the reply that answered it).
+   * It never becomes the turn's last record; it only stands as the turn's
+   * first when the turn holds none.
+   */
+  noteRecordBehind(turnId: string, uuid: string): void {
+    if (turnId === "" || uuid === "") return;
+    if (!this.records.has(turnId)) this.records.set(turnId, { first: uuid, last: uuid });
+  }
+
+  /**
    * A real turn concluded at `atMs`. Its last record becomes the fork point. A
    * turn that wrote no record leaves the previous point standing, which is
    * still the final record of a concluded turn, but moves the instant forward

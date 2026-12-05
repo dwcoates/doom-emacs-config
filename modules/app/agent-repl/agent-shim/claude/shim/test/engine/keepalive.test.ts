@@ -353,6 +353,14 @@ describe("the span invariant", () => {
     expect(rewind.obligation()).toBeUndefined();
   });
 
+  it("keeps a real send filed behind the anchor out of the span", () => {
+    const rewind = anchoredWithKeepalive();
+    rewind.noteSend("real-send-2", { turnId: "turn-2", keepalive: false }, true);
+
+    expect(rewind.span().map((turn) => turn.kind)).toEqual(["keepalive"]);
+    expect(rewind.obligation()).toBeDefined();
+  });
+
   it("refuses a rewind whose span holds a record no turn owns", () => {
     const rewind = anchoredWithKeepalive();
     rewind.noteRecord(assistant("orphan-1"), undefined);

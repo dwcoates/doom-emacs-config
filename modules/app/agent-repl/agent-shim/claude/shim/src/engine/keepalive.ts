@@ -373,9 +373,15 @@ export class KeepaliveRewind {
    * A send was pushed: the vendor files it as a `user` record under its client
    * `uuid`, so once an anchor stands it is in the span like any other record.
    * The caller names the send's turn exactly as {@link noteRecord} takes it.
+   *
+   * `behindAnchor` is a send whose record the transcript files BEFORE the
+   * current anchor (a join the vendor folded in ahead of the reply that became
+   * the anchor, though its fold was reported later): a rewind to the anchor
+   * keeps it, so it is never in the span.
    */
-  noteSend(uuid: string, turn: RecordTurn): void {
+  noteSend(uuid: string, turn: RecordTurn, behindAnchor = false): void {
     if (turn.keepalive) this.outstandingKeepalive = { uuid, turnId: turn.turnId };
+    if (behindAnchor) return;
     this.noteSpan(uuid, turn);
   }
 
