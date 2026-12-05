@@ -1,44 +1,29 @@
 /**
  * band-fit — how many lines of the section shown (Open, Recently Merged or
- * Backlog, picked from the section heading's menu, `section-heading.ts`) and
- * of the Merge Queue band below it the rail shows, each scrolling through the
- * rest.
+ * Backlog, picked from the section heading's menu, `section-heading.ts`) the
+ * rail shows, the section scrolling through the rest. A repository's merge
+ * queue is a space of the Open section (`queue-space.ts`), whose rows are the
+ * Open section's lines.
  *
- * THE RAIL DRAWS TWO SECTIONS (owner ruling A6): the section shown, first in
- * the pane where Open stands, and the Merge Queue band, drawn while a queue is
- * active. The rail never scrolls; its sections do (owner request,
- * 2026-10-18). Only this page knows its own height, so the split is decided
- * here:
+ * THE RAIL DRAWS ONE SECTION (owner ruling A6): the section shown, first in
+ * the pane where Open stands. The rail never scrolls; its section does
+ * (owner request, 2026-10-18). Only this page knows its own height, so the
+ * split is decided here:
  *
- *   - When every line of both sections fits, every line shows and nothing
+ *   - When every line of the section fits, every line shows and nothing
  *     scrolls.
- *   - Otherwise the section shown dominates: it lengthens until the Merge
- *     Queue band is left its share, `QUEUE_SHARE` lines (the six lines the
- *     bands below the Open section shared, owner request 2026-10-19), or every
- *     line it holds when it holds fewer, and scrolls past that.
- *   - NO ROOM IS LEFT UNUSED (owner request, 2026-10-19). Room the section
- *     shown leaves, whole or stopped short by a line taller than the room (a
- *     repository's header riding with its first row), grows the band as far
- *     as its lines fit.
- *   - A RAIL TOO SHORT FOR THE BAND'S SHARE SHRINKS THE BAND, down to no
- *     lines, and shows the section shown no lines.
- *   - THE LOWEST OPEN SECTION REACHES THE RAIL'S FOOT (owner request,
- *     2026-10-19). Whatever room is left once both sections show their whole
- *     lines, less than one more line of either, is added to the viewport of
- *     the pane's lowest section, so no strip of the rail is ever left under
- *     it. That viewport may cut its last line through, scrolling it into view;
- *     the section's rows region stands that tall even when it holds fewer rows.
- *   - NO BLANK STRIP ABOVE A FOLDED BAND (owner request, 2026-10-28). The
- *     section shown, whose lines all show over a folded Merge Queue band's
- *     header, never takes the room left over: it lies under the pane at the
- *     rail's foot.
- *   - A BAND SIZED BY HAND KEEPS ITS LINES (owner request, 2026-11-11: the
- *     rule above the band is dragged; section-resize.ts). The daemon holds
- *     the band's height (`frontend.v1.RosterMergeQueueSection.height`),
- *     stated on the section as `BAND_SIZED_ATTRIBUTE`. A sized band shows its
- *     lines, or every line it holds when it holds fewer, whatever its share
- *     would give it, and the section shown fills what it leaves; a rail too
- *     short for them shrinks the band. The section shown is never sized.
+ *   - Otherwise the section shows the lines that fit, whole or stopped short
+ *     by a line taller than the room (a repository's header riding with its
+ *     first row), and scrolls past that.
+ *   - A RAIL TOO SHORT FOR ONE LINE shows the section no lines.
+ *   - THE SECTION REACHES THE RAIL'S FOOT (owner request, 2026-10-19).
+ *     Whatever room is left once the section shows its whole lines, less than
+ *     one more line, is added to its viewport, so no strip of the rail is
+ *     ever left under it. That viewport may cut its last line through,
+ *     scrolling it into view; the section's rows region stands that tall even
+ *     when it holds fewer rows.
+ *   - A BAND SIZED BY HAND KEEPS ITS LINES (`BAND_SIZED_ATTRIBUTE`,
+ *     section-resize.ts): the section shown is never sized.
  *   - A LINE CUT AT THE FOOT FADES OUT (owner request, 2026-10-19). While a
  *     viewport has more below its edge, its section is marked
  *     `BAND_MORE_ATTRIBUTE` and the stylesheet fades the viewport's last
@@ -47,12 +32,11 @@
  * A LINE IS ONE `.row`, a nested family member included, a folded
  * repository's header, the header of a subsection that is folded or empty (a
  * subsection with no rows to show draws its header alone, so it is a line as
- * a folded repository's header is), a folded repository group's header in the
- * Merge Queue or Recently Merged section, and in the Merge Queue a queue's
- * head card and each merge waiting behind it. A viewport of K lines is
+ * a folded repository's header is), and a folded repository group's header in
+ * the Recently Merged section. A viewport of K lines is
  * exactly as tall as the first K lines are drawn, the header above a line (a
  * repository section's, a subsection's, a repository group's) riding with
- * it, so no line is cut through but the lowest section's last. A folded band
+ * it, so no line is cut through but the section's last. A folded section
  * shows no lines and takes no room.
  *
  * THE COUNT IS THE DAEMON'S. Every row is reachable by scrolling, so a
@@ -76,16 +60,8 @@ import { FOLDED_CLASS } from "./folded-class.js";
 import { computedPx, queryAll } from "../dom.js";
 import { createLogger } from "../log.js";
 import { scrollKept } from "../scroll.js";
-import {
-  MERGE_QUEUE_CONTROL_CLASS,
-  MERGE_QUEUE_GITHUB_CLASS,
-  MERGE_QUEUE_HEAD_CLASS,
-  MERGE_QUEUE_OFF_QUEUE_CLASS,
-  MERGE_QUEUE_REMEDIATING_CLASS,
-  MERGE_QUEUE_WAITING_CLASS,
-} from "./merge-queue-view.js";
 import { DEPLOYS_GROUP_CLASS } from "./deploys-fold.js";
-import { OPEN_SECTION_CLASS, BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS } from "./section-classes.js";
+import { OPEN_SECTION_CLASS, BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS } from "./section-classes.js";
 
 const log = createLogger("webapp.sidebar.band-fit");
 
@@ -114,7 +90,6 @@ export const MERGED_AT_ATTRIBUTE = "data-merged-at";
 /** Each section's class and its rows region's, top to bottom. */
 const SECTION_REGIONS = [
   [OPEN_SECTION_CLASS, OPEN_REGION_CLASS],
-  [MERGE_QUEUE_SECTION_CLASS, "rows"],
   [MERGED_SECTION_CLASS, "rows"],
   [BACKLOG_SECTION_CLASS, "rows"],
 ] as const;
@@ -127,36 +102,20 @@ export const EMPTY_SUBSECTION_ATTRIBUTE = "data-empty";
 
 /**
  * What one line is: a row, a folded repository section's header, the
- * header of a subsection that is folded or empty, a queue's head card,
- * headless queue's glyph line, a waiting merge, a GitHub standing or a merge
- * off its queue, or a folded Deploys group's header.
+ * header of a subsection that is folded or empty, or a folded Recently
+ * Merged group's header.
  */
 const LINE_SELECTOR = [
   ".row",
   ".repo.folded > .repo-head",
   ".sb-subsection.folded > .sb-subsection-head",
   `.sb-subsection[${EMPTY_SUBSECTION_ATTRIBUTE}] > .sb-subsection-head`,
-  `.${MERGE_QUEUE_HEAD_CLASS}`,
-  `.${MERGE_QUEUE_CONTROL_CLASS}`,
-  `.${MERGE_QUEUE_REMEDIATING_CLASS}`,
-  `.${MERGE_QUEUE_WAITING_CLASS}`,
-  `.${MERGE_QUEUE_GITHUB_CLASS}`,
-  `.${MERGE_QUEUE_OFF_QUEUE_CLASS}`,
   `.${DEPLOYS_GROUP_CLASS}.${FOLDED_CLASS} > .merged-group-head`,
 ].join(", ");
 
-/**
- * The lines the Merge Queue band keeps below the section shown once that
- * section has filled the rail: the six lines the bands below the Open section
- * shared (owner request, 2026-10-19), the band's alone now that it is the one
- * band.
- */
-export const QUEUE_SHARE = 6;
-
-/** How many lines each section's viewport shows: the section shown's, and the Merge Queue band's. */
+/** How many lines the section shown's viewport shows. */
 export interface SectionLines {
   main: number;
-  queue: number;
 }
 
 /**
@@ -174,25 +133,15 @@ function assertStops(stops: BandStops, section: string): void {
 }
 
 /**
- * Split ROOM pixels between the section shown (MAIN's stops) and the Merge
- * Queue band (QUEUE's), the band SIZED to its lines by hand or fitted (null),
- * as the module note says. Returns the lines each viewport shows.
+ * Split ROOM pixels to the section shown (MAIN's stops), as the module note
+ * says. Returns the lines its viewport shows.
  */
-export function allocateLines(room: number, main: BandStops, queue: BandStops, sized: number | null): SectionLines {
+export function allocateLines(room: number, main: BandStops): SectionLines {
   assertStops(main, "main");
-  assertStops(queue, "queue");
-  if (sized !== null && (!Number.isInteger(sized) || sized < 0)) throw new RangeError(`band fit: a queue sized to ${sized} lines`);
-  const totalM = main.length - 1;
-  const totalQ = queue.length - 1;
-  const fits = (m: number, q: number): boolean => main[m] + queue[q] <= room;
-  if (sized === null && fits(totalM, totalQ)) return { main: totalM, queue: totalQ };
-  let q = Math.min(sized ?? QUEUE_SHARE, totalQ);
-  while (!fits(0, q) && q > 0) q -= 1;
+  const total = main.length - 1;
   let m = 0;
-  while (m < totalM && fits(m + 1, q)) m += 1;
-  // NO ROOM IS LEFT UNUSED: a fitted band grows into what the section shown leaves.
-  if (sized === null) while (q < totalQ && fits(m, q + 1)) q += 1;
-  return { main: m, queue: q };
+  while (m < total && main[m + 1] <= room) m += 1;
+  return { main: m };
 }
 
 /**
@@ -449,8 +398,7 @@ function mainBand(pane: HTMLElement): Band | null {
  */
 export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines | null {
   const mainSection = mainBand(pane);
-  const queueSection = openBand(pane, MERGE_QUEUE_SECTION_CLASS, "rows");
-  if (mainSection === null && queueSection === null) return null;
+  if (mainSection === null) return null;
   const paneHeight = pane.getBoundingClientRect().height;
   const scrollerHeight = scroller.getBoundingClientRect().height;
   if (paneHeight <= 0 || scrollerHeight <= 0) {
@@ -460,7 +408,7 @@ export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines
     });
     return null;
   }
-  const bands = [mainSection, queueSection].filter((band): band is Band => band !== null);
+  const bands = [mainSection];
   // THE FIT NEVER MOVES THE READER'S VIEW (owner report, 2026-10-27): letting
   // a viewport go shrinks it to its rows, and the measuring that follows lays
   // it out, clamping its scroll to its top. Each viewport's position is read
@@ -475,13 +423,8 @@ export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines
   }
   const room = measureRoom(scroller, pane, bands);
   const main = measure(mainSection);
-  const queue = measure(queueSection);
-  const sized = bandSize(queueSection?.section ?? null);
-  const lines = allocateLines(room, main?.stops ?? [0], queue?.stops ?? [0], sized);
-  const entries = [
-    [main, lines.main],
-    [queue, lines.queue],
-  ].filter((entry): entry is [Measured, number] => entry[0] !== null);
+  const lines = allocateLines(room, main?.stops ?? [0]);
+  const entries: Array<[Measured, number]> = main === null ? [] : [[main, lines.main]];
   const used = entries.reduce((sum, [m, n]) => sum + m.stops[n], 0);
   // A rail shorter than the sections' headers leaves no room to stretch into.
   const stretch = Math.max(0, room - used);
@@ -494,9 +437,6 @@ export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines
     main: mainSection?.section.classList[1] ?? null,
     main_total: (main?.stops.length ?? 1) - 1,
     main_shown: lines.main,
-    queue_total: (queue?.stops.length ?? 1) - 1,
-    queue_shown: lines.queue,
-    queue_sized: sized,
     stretch,
   };
   const fittedRoom = measureRoom(scroller, pane, bands);
@@ -510,7 +450,7 @@ export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines
   // A FIT THAT DREW OTHER LINES THAN THE LAST ONE IS KEPT in the log (owner
   // report, 2026-11-21: what a dragged rule drew could not be read from it);
   // a fit that drew the same lines is debug.
-  const drawn = `${context.main ?? "none"}:${lines.main}/${lines.queue}`;
+  const drawn = `${context.main ?? "none"}:${lines.main}`;
   const changed = drawnLines.get(pane) !== drawn;
   drawnLines.set(pane, drawn);
   const record = { operation: "sidebar.band-fit", context: { ...context, drawn } };
@@ -519,7 +459,7 @@ export function fitBands(scroller: HTMLElement, pane: HTMLElement): SectionLines
   return lines;
 }
 
-/** The lines (shown section:main/queue) each pane's last fit drew. */
+/** The lines (shown section:main) each pane's last fit drew. */
 const drawnLines = new WeakMap<HTMLElement, string>();
 
 /** What the last fit measured of one section: its stops and the whole lines it shows. */

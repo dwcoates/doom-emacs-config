@@ -14,7 +14,7 @@ import {
   type UpdateSidebarViewResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import { BAND_SIZED_ATTRIBUTE, type FittedSection } from "../../src/sidebar/band-fit.js";
-import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, MERGE_QUEUE_FOLD_KEY, OPEN_FOLD_KEY } from "../../src/sidebar/context.js";
+import { BACKLOG_FOLD_KEY, MERGED_FOLD_KEY, OPEN_FOLD_KEY } from "../../src/sidebar/context.js";
 import { recorded } from "../events.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
@@ -49,14 +49,14 @@ const REFUSED = create(UpdateSidebarViewResponseSchema, {
   result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } },
 });
 
-/** The four sections a pane draws: class, fold key, whether folded, the lines the wire sized it to. */
+/** The three sections a pane draws: class, fold key, whether folded, the lines the wire sized it to. */
 interface Drawn {
-  folded?: Partial<Record<"open" | "queue" | "merged" | "backlog", boolean>>;
-  sized?: Partial<Record<"queue" | "merged" | "backlog", number>>;
+  folded?: Partial<Record<"open" | "merged" | "backlog", boolean>>;
+  sized?: Partial<Record<"merged" | "backlog", number>>;
 }
 
 /**
- * A pane of the four sections drawn as DRAWN says, each band through
+ * A pane of the three sections drawn as DRAWN says, each band through
  * `drawSectionHeight` (its grip and its tracked height), the daemon
  * answering ANSWER and recording every request.
  */
@@ -82,14 +82,12 @@ function rail({ folded = {}, sized = {} }: Drawn = {}, answer: () => UpdateSideb
     return el;
   };
   const open = section("open-section", OPEN_FOLD_KEY, folded.open);
-  const queue = section("merge-queue-section", MERGE_QUEUE_FOLD_KEY, folded.queue);
   const merged = section("merged-section", MERGED_FOLD_KEY, folded.merged);
   const backlog = section("backlog-section", BACKLOG_FOLD_KEY, folded.backlog);
-  drawSectionHeight(queue, MERGE_QUEUE_FOLD_KEY, sized.queue ?? null, sc);
   drawSectionHeight(merged, MERGED_FOLD_KEY, sized.merged ?? null, sc);
   drawSectionHeight(backlog, BACKLOG_FOLD_KEY, sized.backlog ?? null, sc);
   document.body.replaceChildren(pane);
-  return { asked, requests, sc, pane, open, queue, merged, backlog };
+  return { asked, requests, sc, pane, open, merged, backlog };
 }
 
 /** The grip over SECTION's rule, its pointer capture stubbed (jsdom has none). */
@@ -172,7 +170,7 @@ describe("resizePair", () => {
     // Arrange
     const r = rail();
     // Act / Assert
-    expect(resizePair(r.queue)).toEqual({ upper: r.open, lower: r.queue });
+    expect(resizePair(r.merged)).toEqual({ upper: r.open, lower: r.merged });
   });
 
   it("pairs two bands", () => {
@@ -184,9 +182,9 @@ describe("resizePair", () => {
 
   it("passes over a folded section to the open one above it", () => {
     // Arrange
-    const r = rail({ folded: { queue: true } });
+    const r = rail({ folded: { merged: true } });
     // Act / Assert
-    expect(resizePair(r.merged)).toEqual({ upper: r.open, lower: r.merged });
+    expect(resizePair(r.backlog)).toEqual({ upper: r.open, lower: r.backlog });
   });
 
   it("pairs nothing with a folded band", () => {
@@ -200,7 +198,7 @@ describe("resizePair", () => {
     // Arrange
     const r = rail({ folded: { open: true } });
     // Act / Assert
-    expect(resizePair(r.queue)).toBeNull();
+    expect(resizePair(r.merged)).toBeNull();
   });
 });
 
@@ -260,45 +258,45 @@ describe("installSectionResize", () => {
   it("paints the lines a drag under the Open section gives the band, and re-fits", () => {
     // Arrange
     const r = rail();
-    const { refit } = install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    const { refit } = install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     // Act
-    drag(r.queue, 60, true);
+    drag(r.merged, 60, true);
     // Assert
-    expect([r.queue.getAttribute(BAND_SIZED_ATTRIBUTE), refit.mock.calls.length, document.documentElement.classList.contains(RESIZING_CLASS)]).toEqual(["4", 1, true]);
+    expect([r.merged.getAttribute(BAND_SIZED_ATTRIBUTE), refit.mock.calls.length, document.documentElement.classList.contains(RESIZING_CLASS)]).toEqual(["4", 1, true]);
   });
 
   it("asks for the band's lines alone on release, the Open section never sized", async () => {
     // Arrange
     const r = rail();
-    install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     // Act
-    drag(r.queue, 60);
+    drag(r.merged, 60);
     // Assert
     await r.requests.reached(1);
     const change = r.asked[0].change;
     expect(change.case === "sizeSections" && change.value.sizes.map((s) => [s.section.case, s.height.case, s.height.value])).toEqual([
-      ["mergeQueue", "lines", expect.objectContaining({ lines: 4 })],
+      ["recentlyMerged", "lines", expect.objectContaining({ lines: 4 })],
     ]);
   });
 
   it("logs the drag it asks for", async () => {
     // Arrange
     const r = rail();
-    install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     const capture = captureLogRecords("info");
     // Act
-    drag(r.queue, 60);
+    drag(r.merged, 60);
     // Assert
     const record = await forwardedRecord(capture, "sidebar.section-resize");
     expect(record.context).toMatchObject({
-      lower: "repo merge-queue-section",
+      lower: "repo merged-section",
       from: "6/2",
       to: "4/4",
       upper_total: 10,
       lower_total: 6,
       pointer_px: -40,
       moved_px: -40,
-      sized: MERGE_QUEUE_FOLD_KEY,
+      sized: MERGED_FOLD_KEY,
     });
   });
 
@@ -309,13 +307,13 @@ describe("installSectionResize", () => {
       r,
       new Map([
         [r.open, { stops: stops(4), lines: 4 }],
-        [r.queue, { stops: stops(6), lines: 2 }],
+        [r.merged, { stops: stops(6), lines: 2 }],
       ]),
     );
     // Act
-    drag(r.queue, 160);
+    drag(r.merged, 160);
     // Assert
-    expect([r.asked.length, r.queue.getAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([0, null]);
+    expect([r.asked.length, r.merged.getAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([0, null]);
   });
 
   it("asks nothing, and pins nothing, for a rule between two bands that moves neither", () => {
@@ -337,18 +335,18 @@ describe("installSectionResize", () => {
   it("asks nothing for a rule let go where it was pressed", () => {
     // Arrange
     const r = rail();
-    install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     // Act
-    drag(r.queue, 102);
+    drag(r.merged, 102);
     // Assert
-    expect([r.asked.length, r.queue.hasAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([0, false]);
+    expect([r.asked.length, r.merged.hasAttribute(BAND_SIZED_ATTRIBUTE)]).toEqual([0, false]);
   });
 
   it("clears the resize cursor when the grip is detached before release", () => {
     // Arrange
-    const r = rail({ sized: { queue: 1 } });
-    install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 1 }]]));
-    const g = drag(r.queue, 40, true);
+    const r = rail({ sized: { merged: 1 } });
+    install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 1 }]]));
+    const g = drag(r.merged, 40, true);
     g.remove();
     // Act
     primaryPointer("pointerup", document.body, 40);
@@ -358,9 +356,9 @@ describe("installSectionResize", () => {
 
   it("clears the resize cursor when the pointer is cancelled", () => {
     // Arrange
-    const r = rail({ sized: { queue: 1 } });
-    install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 1 }]]));
-    drag(r.queue, 40, true);
+    const r = rail({ sized: { merged: 1 } });
+    install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 1 }]]));
+    drag(r.merged, 40, true);
     // Act
     primaryPointer("pointercancel", document.body, 40);
     // Assert
@@ -369,13 +367,13 @@ describe("installSectionResize", () => {
 
   it("puts the wire's height back and asks nothing when Escape cancels the drag", () => {
     // Arrange
-    const r = rail({ sized: { queue: 1 } });
-    const { refit } = install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 1 }]]));
-    drag(r.queue, 40, true);
+    const r = rail({ sized: { merged: 1 } });
+    const { refit } = install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 1 }]]));
+    drag(r.merged, 40, true);
     // Act
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     // Assert
-    expect([r.queue.getAttribute(BAND_SIZED_ATTRIBUTE), r.asked.length, refit.mock.calls.length, document.documentElement.classList.contains(RESIZING_CLASS)]).toEqual([
+    expect([r.merged.getAttribute(BAND_SIZED_ATTRIBUTE), r.asked.length, refit.mock.calls.length, document.documentElement.classList.contains(RESIZING_CLASS)]).toEqual([
       "1",
       0,
       2,
@@ -386,12 +384,12 @@ describe("installSectionResize", () => {
   it("puts the wire's height back and re-fits when the daemon refuses", async () => {
     // Arrange
     const r = rail({}, () => REFUSED);
-    const { refits } = install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    const { refits } = install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     // Act
-    drag(r.queue, 60);
+    drag(r.merged, 60);
     // Assert
     await refits.reached(2);
-    expect(r.queue.hasAttribute(BAND_SIZED_ATTRIBUTE)).toBe(false);
+    expect(r.merged.hasAttribute(BAND_SIZED_ATTRIBUTE)).toBe(false);
   });
 
   it("presses nothing on a folded band's rule", () => {
@@ -406,41 +404,41 @@ describe("installSectionResize", () => {
 
   it("fits the band under a double-clicked rule again, the section shown above it never sized", async () => {
     // Arrange
-    const r = rail({ sized: { queue: 3 } });
+    const r = rail({ sized: { merged: 3 } });
     const { refit } = install(r, new Map());
     // Act
-    grip(r.queue).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    grip(r.merged).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     // Assert
     await r.requests.reached(1);
     const change = r.asked[0].change;
     expect([
       change.case === "sizeSections" && change.value.sizes.map((s) => [s.section.case, s.height.case]),
-      r.queue.hasAttribute(BAND_SIZED_ATTRIBUTE),
+      r.merged.hasAttribute(BAND_SIZED_ATTRIBUTE),
       refit.mock.calls.length,
-    ]).toEqual([[["mergeQueue", "fitted"]], false, 1]);
+    ]).toEqual([[["recentlyMerged", "fitted"]], false, 1]);
   });
 
-  it.each(["merged", "backlog"] as const)("never sizes the %s section above a band, as it is the section shown", async (shown) => {
-    // Arrange: the section shown stands where the Open section stands, over the Merge Queue.
+  it("never sizes the Recently Merged section above a band, as it is the section shown", async () => {
+    // Arrange: the section shown stands where the Open section stands, over the Backlog.
     const r = rail();
-    r.open.replaceWith(r[shown]);
-    r[shown].after(r.queue);
-    install(r, new Map([[r[shown], OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    r.open.replaceWith(r.merged);
+    r.merged.after(r.backlog);
+    install(r, new Map([[r.merged, OPEN_FIT], [r.backlog, { stops: stops(6), lines: 2 }]]));
     // Act
-    drag(r.queue, 60);
+    drag(r.backlog, 60);
     // Assert
     await r.requests.reached(1);
     const change = r.asked[0].change;
-    expect(change.case === "sizeSections" && change.value.sizes.map((s) => s.section.case)).toEqual(["mergeQueue"]);
+    expect(change.case === "sizeSections" && change.value.sizes.map((s) => s.section.case)).toEqual(["backlog"]);
   });
 
   it("listens no more once uninstalled", () => {
     // Arrange
     const r = rail();
-    const { refit, remove } = install(r, new Map([[r.open, OPEN_FIT], [r.queue, { stops: stops(6), lines: 2 }]]));
+    const { refit, remove } = install(r, new Map([[r.open, OPEN_FIT], [r.merged, { stops: stops(6), lines: 2 }]]));
     remove();
     // Act
-    drag(r.queue, 60);
+    drag(r.merged, 60);
     // Assert
     expect([r.asked.length, refit.mock.calls.length]).toEqual([0, 0]);
   });

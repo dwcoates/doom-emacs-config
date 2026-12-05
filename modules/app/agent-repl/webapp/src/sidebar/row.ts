@@ -122,6 +122,7 @@ import {
 } from "./verbs.js";
 import { childrenMatching, queryAll } from "../dom.js";
 
+import { drawMergeStages, drawRosterRowQueue, markWaitingMember } from "./queue-space.js";
 const log = createLogger("webapp.sidebar.row");
 
 /** Draw FAMILY, a row of one list and its family, at PATH (`drawRosterRow`). */
@@ -377,10 +378,23 @@ export function drawRosterRow(
   // two clicks of a double click each run the row's click, and a click that
   // brings the workspace back moves the row under the rename.
   if (returns.length === 0) renameOnDoubleClick(label, sc, workspace, name);
+  // A ROW STANDING IN A MERGE QUEUE SAYS HOW (`queue-space.ts`): a waiting
+  // merge's place before its name, an active one's word after it, an evicted
+  // one's word and re-enqueue control.
+  const standing =
+    u.queue === undefined
+      ? undefined
+      : drawRosterRowQueue(u.queue, status.case, sc, (control) =>
+          void guardMalformed(sc.ctx, "sidebar.merge-queue.cold-gate-select", selectWorkspace(control, sc, workspace)),
+        `${path}.queue`);
+  if (standing?.place !== undefined) line.appendChild(standing.place);
+  if (standing?.waiting === true) markWaitingMember(ws, workspace);
   line.appendChild(label);
   // A ROW WHOSE FOLDED CHILDREN HIDE A WORKSPACE SAYS HOW MANY, after its
   // name, and its name is struck (`fold-hides.ts`).
   paintFoldHides(ws, label, foldHides, `${familyPath}.foldHides`);
+  if (standing?.word !== undefined) line.appendChild(standing.word);
+  if (standing?.requeue !== undefined) line.appendChild(standing.requeue);
 
   // PRESENCE, NEVER A SENTINEL: an absent marker or badge draws nothing at
   // all rather than an empty element holding its place.
@@ -419,7 +433,7 @@ export function drawRosterRow(
   // THE MENU IS ALWAYS DRAWN, hidden until it is asked for. Building it lazily
   // made the row's verbs exist only after a click, which is a different DOM
   // than the contract describes; the reveal is now visibility alone.
-  ws.appendChild(drawRowMenu(target));
+  ws.appendChild(drawRowMenu(target, standing?.discard));
   // A ROW WITH SEVERAL RETURNS OFFERS THEM, drawn with the row and hidden
   // until the row is clicked, like the verb menu.
   if (returns.length > 1) ws.appendChild(drawReturnChoices(returns, line, sc, workspace));
@@ -932,6 +946,12 @@ export function drawRosterRowDetail(u: RosterRowDetail, path: string): HTMLEleme
     summary.className = "summary";
     summary.textContent = drawRosterRowDetailSummary(u.summary, `${path}.summary`);
     detail.appendChild(summary);
+  }
+  // A MERGE AT ITS QUEUE'S HEAD DRAWS ITS STAGES (`queue-space.ts`): the
+  // strip the queue's card drew before the queue was a space.
+  if (u.mergeStages.length > 0) {
+    requireFactHome("stages", "panel");
+    detail.appendChild(drawMergeStages(u.mergeStages, `${path}.merge_stages`));
   }
   // THE CHILDREN BLOCK IS DRAWN IF AND ONLY IF THERE ARE CHILDREN (owner
   // request, 2026-10-20): every workspace whose recorded parent is this one,

@@ -84,7 +84,7 @@ describe("spaceKindName", () => {
     [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, "repository"],
     [{ case: "subsection" as const, id: "s" }, "subsection"],
     [{ case: "oneShots" as const, id: "o" }, "one-shots"],
-    [{ case: "mergeQueue" as const }, "merge-queue"],
+    [{ case: "mergeQueue" as const, header: {} as never }, "merge-queue"],
   ])("names %o", (kind, want) => {
     expect(spaceKindName(kind)).toBe(want);
   });
@@ -229,7 +229,7 @@ describe("drawSubsectionSpace", () => {
   it.each([
     ["subsection", ["sb-subsection-label", "sb-subsection-delete"]],
     ["oneShots", ["st st-glyph", "sb-subsection-label"]],
-    ["mergeQueue", ["sb-subsection-label"]],
+    ["mergeQueue", ["sb-mq-glyph", "sb-subsection-label"]],
   ] as const)("draws only a subsection the user made with its ×: %s", (kind, want) => {
     const { lead, space } = subsection(kind);
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(want);
@@ -245,7 +245,7 @@ describe("drawSubsectionSpace", () => {
 
   it("draws a tab slot before the name of a header whose lead takes a tab", () => {
     const { lead, space } = subsection("mergeQueue", { tabbed: true });
-    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-subsection-label"]);
+    expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label"]);
   });
 
   it("draws the fold indicator after the name", () => {

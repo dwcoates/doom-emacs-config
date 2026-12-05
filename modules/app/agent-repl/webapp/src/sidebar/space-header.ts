@@ -18,7 +18,8 @@
  *     subsection the user made renames (a double-click on its name) and is
  *     removed (its ×); a workspace is filed into it or the one-shots space by
  *     a drag (`subsections.ts`). The merge queue's space files nothing: its
- *     members are the queue's (a later stage gives it its own drags and ring).
+ *     members are the queue's, and a drag of a waiting one reorders the
+ *     queue (`queue-space.ts`).
  *
  * EVERY HEADER IS ITS LEAD'S ROW IN WHAT IT DOES: it is drawn selected (the
  * selected row's highlight) while its lead is the selection, and its click is
@@ -62,6 +63,7 @@ import {
 } from "./subsections.js";
 import { drawTabNumberSlot } from "./tab-numbers.js";
 import { drawOneShotIcon } from "../status-mark.js";
+import { decorateQueueHeader, installQueueDrag } from "./queue-space.js";
 
 const log = createLogger("webapp.sidebar.space-header");
 
@@ -262,6 +264,13 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
     const icon = drawOneShotIcon();
     icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
     label.before(icon);
+  }
+  // THE MERGE QUEUE'S HEADER CARRIES ITS QUEUE (`queue-space.ts`): the glyph
+  // that pauses it, the paused look and a folded queue's head word; a press
+  // on a waiting member drags it in the real queue.
+  if (kind.case === "mergeQueue") {
+    decorateQueueHeader(element, label, kind.header, sc, `${path}.space.kind.merge_queue`);
+    installQueueDrag(element, body, sc);
   }
   decorateHeader(element, head, label, lead, space, sc, path);
   element.append(head, body);

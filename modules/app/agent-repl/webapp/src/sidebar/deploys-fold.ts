@@ -1,13 +1,10 @@
 /**
- * deploys-fold — WHETHER EACH REPOSITORY'S GROUP IN THE MERGE QUEUE AND
- * RECENTLY MERGED SECTIONS IS FOLDED (owner requests, 2026-10-31 and
- * 2026-11-01; frontend.v1.RosterMergeQueueRepoGroup,
+ * deploys-fold — WHETHER EACH REPOSITORY'S GROUP IN THE RECENTLY MERGED
+ * SECTION IS FOLDED (owner requests, 2026-10-31 and 2026-11-01;
  * frontend.v1.RosterMergedRepoGroup).
  *
  * EVERY GROUP IS OPEN UNTIL ITS HEADER IS CLICKED. A click folds or opens
  * it, and that choice lasts only until:
- *   - a Merge Queue group's queue changes: a merge joins or leaves its line
- *     (the group's `DEPLOYS_LINE_ATTRIBUTE`);
  *   - the focus leaves the rail's page (`focus-left.ts`): a click into a
  *     feed, into another Emacs window, or Emacs moving its own focus;
  *   - a workspace outside the groups is clicked: an open row or a backlogged
@@ -15,8 +12,7 @@
  *   - a workspace is reopened from a group (`row.ts`'s band returns).
  *
  * A GROUP IS KEYED BY ITS SECTION AND ITS REPOSITORY
- * (`DEPLOYS_SECTION_ATTRIBUTE`, `DEPLOYS_REPOSITORY_ATTRIBUTE`), so a
- * repository's queue group and its merged group fold apart.
+ * (`DEPLOYS_SECTION_ATTRIBUTE`, `DEPLOYS_REPOSITORY_ATTRIBUTE`).
  *
  * THE CHOICE IS THIS PAGE'S OWN, never the daemon's view state: it is a
  * glance that lasts while the user is in the rail, so it is never shared
@@ -30,14 +26,14 @@ import { createLogger } from "../log.js";
 
 const log = createLogger("webapp.sidebar.deploys-fold");
 
-/** The class of one repository's group, in the Merge Queue and Recently Merged sections alike. */
+/** The class of one repository's group in the Recently Merged section. */
 export const DEPLOYS_GROUP_CLASS = "merged-group";
 
 /** The attribute a group names the section it is drawn in on. */
 export const DEPLOYS_SECTION_ATTRIBUTE = "data-group-section";
 
 /** Which section a group is drawn in: `DEPLOYS_SECTION_ATTRIBUTE`'s value. */
-export type DeploysGroupSection = "merge-queue" | "recently-merged";
+export type DeploysGroupSection = "recently-merged";
 
 /** The selector a Recently Merged group answers to. */
 export const RECENTLY_MERGED_GROUP_SELECTOR = `.${DEPLOYS_GROUP_CLASS}[${DEPLOYS_SECTION_ATTRIBUTE}="recently-merged"]`;
@@ -45,12 +41,6 @@ export const RECENTLY_MERGED_GROUP_SELECTOR = `.${DEPLOYS_GROUP_CLASS}[${DEPLOYS
 /** The attribute a group names its repository on. */
 export const DEPLOYS_REPOSITORY_ATTRIBUTE = "data-repository";
 
-/**
- * The attribute a Merge Queue group states its queue's line on: the
- * workspaces in it, in order. A Recently Merged group carries none. A choice
- * made by hand lasts while this stays as it was when the choice was made.
- */
-export const DEPLOYS_LINE_ATTRIBUTE = "data-line";
 
 /** What a workspace outside the groups is drawn as, which a click on resets every choice. */
 const OTHER_WORKSPACE_SELECTOR = "[data-roster-row]";
@@ -76,7 +66,6 @@ export interface DeploysFold {
 /** One choice made by hand: the fold chosen, and the line it was chosen against. */
 interface Choice {
   folded: boolean;
-  line: string | null;
 }
 
 /**
@@ -102,7 +91,7 @@ export function deploysGroupRepository(group: HTMLElement, operation: string): s
  */
 export function deploysGroupSection(group: HTMLElement, operation: string): DeploysGroupSection {
   const section = group.getAttribute(DEPLOYS_SECTION_ATTRIBUTE);
-  if (section !== "merge-queue" && section !== "recently-merged") {
+  if (section !== "recently-merged") {
     log.error("a repository group cannot be keyed: it names no section it is drawn in", {
       operation,
       context: { attribute: DEPLOYS_SECTION_ATTRIBUTE, found: section },
@@ -124,12 +113,8 @@ export function foldKeyOf(group: HTMLElement): string {
  */
 export function createDeploysFold(root: ParentNode, changed: () => void): DeploysFold {
   const choices = new Map<string, Choice>();
-  const foldedAt = (groupKey: string, line: string | null): boolean => {
-    const choice = choices.get(groupKey);
-    if (choice === undefined || choice.line !== line) return false;
-    return choice.folded;
-  };
-  const folded = (group: HTMLElement): boolean => foldedAt(foldKeyOf(group), group.getAttribute(DEPLOYS_LINE_ATTRIBUTE));
+  const foldedAt = (groupKey: string): boolean => choices.get(groupKey)?.folded ?? false;
+  const folded = (group: HTMLElement): boolean => foldedAt(foldKeyOf(group));
   const paint = (group: HTMLElement): void => {
     group.classList.toggle(FOLDED_CLASS, folded(group));
   };
@@ -139,11 +124,11 @@ export function createDeploysFold(root: ParentNode, changed: () => void): Deploy
   };
   return {
     folded,
-    mergedFolded: (repository) => foldedAt(`recently-merged:${repository}`, null),
+    mergedFolded: (repository) => foldedAt(`recently-merged:${repository}`),
     toggle: (group) => {
       const groupKey = foldKeyOf(group);
       const to = !folded(group);
-      choices.set(groupKey, { folded: to, line: group.getAttribute(DEPLOYS_LINE_ATTRIBUTE) });
+      choices.set(groupKey, { folded: to });
       log.debug(to ? "folded a repository group" : "opened a repository group", {
         operation: "sidebar.deploys-fold",
         context: { group: groupKey, folded: to, why: "its header was clicked" },

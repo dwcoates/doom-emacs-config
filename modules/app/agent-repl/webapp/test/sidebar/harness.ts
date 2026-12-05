@@ -35,18 +35,12 @@ import {
   RosterMergeQueueHeadClockSchema,
   RosterMergeQueueHeadSchema,
   RosterMergeQueueSubjectSchema,
-  RosterMergeQueueWaitingClockSchema,
-  RosterMergeQueueWaitingSchema,
-  RosterMergeQueueFixingTestsSchema,
-  RosterMergeQueueResolvingConflictsSchema,
-  RosterMergeQueueAwaitingFixingTestsSchema,
   RosterRepoMergeQueueSchema,
   WorkspaceRosterSchema,
   type RosterBacklogSection,
   type RosterMergeQueueHead,
   type RosterMergeQueueHeadClock,
   type RosterMergeQueueSubject,
-  type RosterMergeQueueWaiting,
   type RosterOpenSection,
   type RosterMergedRepoGroup,
   type RosterMergedRow,
@@ -391,7 +385,7 @@ function subsectionKind(kind: TestSubsection["kind"], id: string): TestSpaceKind
     case "oneShots":
       return { case: "oneShots", value: { key: { subsectionId: id } } };
     case "mergeQueue":
-      return { case: "mergeQueue", value: {} };
+      return { case: "mergeQueue", value: { key: { repository: { id: "repo-1", dir: "/repos/repo-1" } }, run: { case: "running", value: {} } } };
   }
 }
 
@@ -773,19 +767,9 @@ export function activeClock(sinceMs: number) {
   return create(RosterMergeQueueActiveClockSchema, { activeSinceMs: BigInt(sinceMs) });
 }
 
-/** The clock of a merge waiting since SINCE_MS, having waited WAITED_MS before. */
-export function waitingClock(sinceMs: number, waitedMs = 0) {
-  return create(RosterMergeQueueWaitingClockSchema, { waitingSinceMs: BigInt(sinceMs), waitedBeforeMs: BigInt(waitedMs) });
-}
-
 /** The head's clock, active since SINCE_MS. */
 export function activeHeadClock(sinceMs: number): RosterMergeQueueHeadClock {
   return create(RosterMergeQueueHeadClockSchema, { stretch: { case: "active", value: activeClock(sinceMs) } });
-}
-
-/** The head's clock, waiting since SINCE_MS, having waited WAITED_MS before. */
-export function waitingHeadClock(sinceMs: number, waitedMs = 0): RosterMergeQueueHeadClock {
-  return create(RosterMergeQueueHeadClockSchema, { stretch: { case: "waiting", value: waitingClock(sinceMs, waitedMs) } });
 }
 
 /** A merge queue head being worked on, credited to ID, with STAGES, on CLOCK (active since NOW by default). */
@@ -805,33 +789,3 @@ export function mergingHead(
   });
 }
 
-/** A merge queue head waiting to be admitted, credited to ID, on CLOCK (waiting since NOW by default). */
-export function waitingHead(id: string, clock: RosterMergeQueueHeadClock = waitingHeadClock(NOW)): RosterMergeQueueHead {
-  return create(RosterMergeQueueHeadSchema, { subject: queueSubject(id), clock, standing: { case: "waiting", value: {} } });
-}
-
-/** The merge holding the fixing-tests slot, active since SINCE. */
-export function fixingTestsMerge(ws: string, since: number) {
-  return create(RosterMergeQueueFixingTestsSchema, { subject: queueSubject(ws), clock: activeClock(since) });
-}
-
-/** A merge resolving its conflicts, active since SINCE. */
-export function resolvingConflictsMerge(ws: string, since: number) {
-  return create(RosterMergeQueueResolvingConflictsSchema, { subject: queueSubject(ws), clock: activeClock(since) });
-}
-
-/** A merge awaiting the fixing-tests slot, waiting since SINCE, having waited WAITED before. */
-export function awaitingFixingTestsMerge(ws: string, since: number, waited = 0) {
-  return create(RosterMergeQueueAwaitingFixingTestsSchema, { subject: queueSubject(ws), clock: waitingClock(since, waited) });
-}
-
-/** A merge waiting in line, credited to ID, on CLOCK (waiting since 0 by default). */
-export function waitingMerge(
-  id: string,
-  init: { clock?: ReturnType<typeof waitingClock>; subject?: RosterMergeQueueSubject } = {},
-): RosterMergeQueueWaiting {
-  return create(RosterMergeQueueWaitingSchema, {
-    subject: init.subject ?? queueSubject(id),
-    clock: init.clock ?? waitingClock(0),
-  });
-}

@@ -79,6 +79,8 @@ import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_
 import { createLogger } from "../log.js";
 import { guardMalformed } from "../rpc/guard.js";
 import { userRequester } from "../rpc/requester.js";
+import { DiscardMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_discard_merge_pb";
+import { discardMergeRefusal } from "../rpc/merge-queue-refusal.js";
 import { isMalformedView } from "../rpc/malformed.js";
 import { crossCuttingSentence, refusalOf, type SentenceTable } from "../rpc/refuse.js";
 import type { WorkspaceHasOpenChildren, WorkspaceParentNotOpen } from "../../../proto/gen/ts/agentrepl/v1/family_pb";
@@ -165,7 +167,7 @@ const PRIORITY_LABELS: Readonly<Record<PriorityChoice, string>> = {
  * A LIST like every other list in this app: the shared `.list-rows` delimiter
  * class, and it opens DOWNWARD from the control, clamped inside the rail.
  */
-export function drawRowMenu(target: VerbTarget): HTMLElement {
+export function drawRowMenu(target: VerbTarget, discard?: WorkspaceRef): HTMLElement {
   log.debug("drawing a roster row's verb menu", {
     operation: "sidebar.verbs.menu",
     context: { workspace: target.workspace.id },
@@ -181,7 +183,35 @@ export function drawRowMenu(target: VerbTarget): HTMLElement {
   menu.appendChild(drawPriorityItem(target));
   menu.appendChild(drawKillItem(target));
   menu.appendChild(drawNukeItem(target));
+  // AN EVICTED MERGE'S DISCARD IS IN ITS ROW'S MENU (the approved mock,
+  // `queue-space.ts`): it ends the merge's request, and the workspace returns
+  // to the parent it had before it joined the queue.
+  if (discard !== undefined) menu.appendChild(drawDiscardMergeItem(target, discard));
   return menu;
+}
+
+/** The menu item that discards MERGE, an evicted merge's request. */
+function drawDiscardMergeItem(target: VerbTarget, merge: WorkspaceRef): HTMLElement {
+  const row = menuRow();
+  const button = createControl();
+  button.className = "sb-menu-item";
+  button.setAttribute("data-verb", "discard-merge");
+  button.textContent = "discard merge";
+  button.title = "end this evicted merge's request";
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    log.info("discarding an evicted merge from the sidebar", { operation: "sidebar.merge-queue.discard", context: { workspace: merge.id } });
+    void fireVerb(button, {
+      sc: target.sc,
+      rpc: "DiscardMerge",
+      call: (client) => client.discardMerge({ workspace: merge, requester: userRequester() }),
+      schema: DiscardMergeResponseSchema,
+      refusalText: discardMergeRefusal,
+    });
+  });
+  row.appendChild(button);
+  return row;
 }
 
 /**

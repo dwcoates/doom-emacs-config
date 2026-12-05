@@ -1,6 +1,7 @@
 /**
- * roster — the rail: the open workspaces by repository, the Merge Queue
- * section, the Recently Merged section, and the backlog, one copy
+ * roster — the rail: the open workspaces by repository (a repository's merge
+ * queue among its spaces, `queue-space.ts`), the Recently Merged section,
+ * and the backlog, one copy
  * of each (owner ruling, 2026-10-15). Nothing is re-grouped, re-sorted or
  * counted here.
  *
@@ -11,13 +12,9 @@
  * kept without even being compared; a replaced one is compared section by
  * section, and only what changed is drawn anew.
  *
- * THE MERGE QUEUE AND RECENTLY MERGED SECTIONS (owner request, 2026-11-01,
- * splitting the Deploys section in two) have no key of their own (the roster
- * carries exactly one of each), so their fold identities are fixed. Each
- * draws one group per repository under the same header: the Merge Queue
- * section its active queue (`merge-queue-view.ts`), the Recently Merged
- * section its merged workspaces, each group folding on this page by hand
- * (`deploys-fold.ts`).
+ * THE RECENTLY MERGED SECTION has no key of its own (the roster carries
+ * exactly one), so its fold identity is fixed. It draws one group per
+ * repository, each folding on this page by hand (`deploys-fold.ts`).
  *
  * THE VIEW IS THE DAEMON'S. Every section's fold is drawn from the push,
  * painted at once on a gesture and asked of the daemon (`view-change.ts`), so
@@ -31,11 +28,10 @@ import { drawRosterSectionHeight, drawSectionHeight, type RosterSectionHeight } 
 import { FOLDED_CLASS } from "./folded-class.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE, MERGED_AT_ATTRIBUTE, OPEN_REGION_CLASS } from "./band-fit.js";
 import { drawNewProjectControl } from "./new-project.js";
-import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, MERGE_QUEUE_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
+import { BACKLOG_SECTION_CLASS, MERGED_SECTION_CLASS, OPEN_SECTION_CLASS } from "./section-classes.js";
 import {
   RosterBacklogSectionSchema,
   RosterMergedSectionSchema,
-  RosterMergeQueueSectionSchema,
   RosterOpenRowSchema,
   RosterOpenSectionSchema,
   RosterOpenRowTabSchema,
@@ -48,8 +44,6 @@ import {
   type RosterMergedRepoGroup,
   type RosterMergedRepoGroupHeader,
   type RosterMergedSection,
-  type RosterMergeQueueRepoGroup,
-  type RosterMergeQueueSection,
   type RosterMergedRepoGroupSummary,
   type RosterOpenRow,
   type RosterOpenSection,
@@ -61,7 +55,7 @@ import {
 import { changedStreams, type RosterStreamName, type RosterStreams } from "./roster-streams.js";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { clone, create, equals } from "@bufbuild/protobuf";
-import { childrenMatching, decorativeElement, placeChildren, queryAll } from "../dom.js";
+import { childrenMatching, placeChildren, queryAll } from "../dom.js";
 import {
   disposeKeyedRows,
   drawKeyedEntries,
@@ -90,7 +84,6 @@ import { MalformedView } from "../rpc/malformed.js";
 import {
   BACKLOG_FOLD_KEY,
   MERGED_FOLD_KEY,
-  MERGE_QUEUE_FOLD_KEY,
   OPEN_FOLD_KEY,
   type MergedGroupPages,
   type MergedPages,
@@ -118,14 +111,11 @@ import { REPOSITORY_BLOCK_CLASS } from "./row.js";
 import { openScope, type DrawScope } from "./scope.js";
 import {
   DEPLOYS_GROUP_CLASS,
-  DEPLOYS_LINE_ATTRIBUTE,
   DEPLOYS_REPOSITORY_ATTRIBUTE,
   DEPLOYS_SECTION_ATTRIBUTE,
   type DeploysGroupSection,
 } from "./deploys-fold.js";
 import { MERGED_PAGE_CLASS, drawMergedMoreSpinner, mergedRowAtMs } from "./merged-pages.js";
-import { drawEscalationRelease, drawQueuedGroupHead, drawQueueMediationLabel, drawRosterMergeQueue, queueCount, queueHoverText, queueLine } from "./merge-queue-view.js";
-import { coldGatedOf, sameColdGated, type ColdGated } from "./cold-gate-name.js";
 import { pathedFamilies, type RowFamily } from "./family.js";
 import {
   drawRosterFamily,
@@ -264,7 +254,6 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
   let open: DrawnSection<{ open: RosterOpenSection; count: string; plain: boolean }, Drawn & { body: HTMLElement }> | null = null;
   let backlog: DrawnSection<RosterBacklogSection, DrawnBacklogSection> | null = null;
   let merged: DrawnSection<{ summary: RosterMergedSection; pages: number }> | null = null;
-  let mergeQueue: DrawnSection<{ queue: RosterMergeQueueSection; coldGated: ColdGated }> | null = null;
   /** The line the Open section draws while the daemon is mid-deploy, drawn once (`mid-deploy.ts`). */
   let midDeployNotice: HTMLElement | null = null;
   /** The streams last drawn, null before the first draw. */
@@ -511,26 +500,6 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
                 discarded,
               );
       }
-      // THE QUEUE'S LINES READ THE STANDING COLD GATES (cold-gate-name.ts),
-      // which ride the workspaces stream, so a gate raised or answered draws
-      // the section anew though the queue's own stream is unchanged.
-      const mergeQueueWire = u.mergeQueue;
-      const coldGated = coldGatedOf(u.workspaces.coldGates, "WorkspaceRoster.cold_gates");
-      mergeQueue =
-        mergeQueue !== null &&
-        untouched(mergeQueue) &&
-        mergeQueue.wire.queue === mergeQueueWire &&
-        sameColdGated(mergeQueue.wire.coldGated, coldGated)
-          ? keep(mergeQueue)
-          : keepOrDraw(
-              mergeQueue,
-              { queue: mergeQueueWire, coldGated },
-              (a, b) => equals(RosterMergeQueueSectionSchema, a.queue, b.queue) && sameColdGated(a.coldGated, b.coldGated),
-              (scoped) => ({
-                element: drawRosterMergeQueueSection(mergeQueueWire, scoped, "RosterPush.merge_queue", coldGated),
-              }),
-              discarded,
-            );
       const workspaces = u.workspaces;
       const current =
         workspaces.current === undefined
@@ -555,7 +524,7 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       }
       const placedSections = placeChildren(
         pane,
-        [shownSection, mergeQueue.drawn.element].filter((element) => !element.hidden),
+        [shownSection].filter((element) => !element.hidden),
       );
 
       // Disposed only once every kept section has moved into the new drawing,
@@ -587,7 +556,6 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
           changed_streams: changed,
           repo_sections: repos.size,
           merged_groups: mergedWire.groups.length,
-          merge_queue_groups: mergeQueueWire.groups.length,
           shown_section: shown,
           backlog_rows: backlog?.wire.backlogRows?.rows.length ?? 0,
           redrawn_sections: draw.sectionsDrawn,
@@ -608,10 +576,10 @@ export function createRosterDrawer(rail: RailContext): RosterDrawer {
       removeDrag();
       dragScope.dispose(roster);
       const drawn: Array<DrawnSection<unknown>> = [...repos.values()];
-      for (const section of [open, backlog, merged, mergeQueue]) if (section !== null) drawn.push(section);
+      for (const section of [open, backlog, merged]) if (section !== null) drawn.push(section);
       for (const section of drawn) section.scope.dispose(section.drawn.element);
       repos = new Map();
-      open = backlog = merged = mergeQueue = null;
+      open = backlog = merged = null;
       drawnStreams = null;
       pane.replaceChildren();
     },
@@ -1124,46 +1092,6 @@ export function drawGroupedSection(
   );
 }
 
-/** The class of the Merge Queue section. */
-export { MERGE_QUEUE_SECTION_CLASS };
-
-/**
- * The Merge Queue section (owner request, 2026-11-01; it was the queues of
- * the Deploys section), drawn directly under the Open section: ONE GROUP PER
- * REPOSITORY whose queue is active, each its queue (`merge-queue-view.ts`).
- *
- * ITS HEADER COUNTS THE MERGES in every repository's queue, "(N)" like the
- * Open section's (owner request, 2026-11-08), and its label is always the purple of a merge
- * in progress; a paused queue is drawn on its own group.
- *
- * A SECTION WITH NO GROUPS IS NOT DRAWN (frontend.v1.RosterMergeQueueSection).
- */
-export function drawRosterMergeQueueSection(
-  u: RosterMergeQueueSection,
-  sc: SidebarContext,
-  path: string,
-  coldGated: ColdGated,
-): HTMLElement {
-  const groups = u.groups.map((group, index) => drawRosterMergeQueueRepoGroup(group, sc, `${path}.groups[${index}]`, coldGated));
-  const total = u.groups.reduce(
-    (sum, group, index) => sum + queueCount(requireMessage(group.queue, `${path}.groups[${index}].queue`)),
-    0,
-  );
-  return drawGroupedSection(
-    u,
-    sc,
-    path,
-    {
-      foldKey: MERGE_QUEUE_FOLD_KEY,
-      className: MERGE_QUEUE_SECTION_CLASS,
-      target: { case: "mergeQueue", value: {} },
-      decorateHeader: (header) => header.appendChild(drawQueueCount(total)),
-      resizable: true,
-    },
-    groups,
-  );
-}
-
 /** The class of one repository's group inside either section, and of its header. */
 export const MERGED_GROUP_CLASS = DEPLOYS_GROUP_CLASS;
 export const MERGED_GROUP_HEAD_CLASS = "merged-group-head";
@@ -1199,9 +1127,8 @@ export interface MergedGroupFacts extends MergedSummaryFacts {
 
 /**
  * A repository's group box in SECTION, keyed by KEY, under HEAD, with BODY
- * below it: the one shape the Merge Queue and Recently Merged sections'
- * groups share, so the two draw their repositories alike. A click on the
- * header folds or opens the group (`deploys-fold.ts`).
+ * below it: a Recently Merged section's group. A click on the header folds or
+ * opens the group (`deploys-fold.ts`).
  */
 export function drawRepositoryGroup(
   section: DeploysGroupSection,
@@ -1216,66 +1143,7 @@ export function drawRepositoryGroup(
   group.setAttribute(DEPLOYS_REPOSITORY_ATTRIBUTE, key.id);
   body.classList.add(MERGED_GROUP_BODY_CLASS);
   group.append(head, body);
-  head.addEventListener("click", (event) => {
-    // A HEADER DRAWING A DEPLOY CHECK STATUS IS CLICKABLE ONLY ON ITS TEXTS
-    // (owner request, 2026-11-16): a click on the bare header, which is its
-    // rules and gaps, folds nothing.
-    if (head.classList.contains(QUEUE_STATUS_HEAD_CLASS) && event.target === head) return;
-    sc.deploysFold.toggle(group);
-  });
-  return group;
-}
-
-/** The class a queue group's header wears while it draws a deploy check status. */
-export const QUEUE_STATUS_HEAD_CLASS = "sb-mq-status-head";
-
-/** The class of the short rule after a queue group's deploy check status. */
-export const QUEUE_STATUS_TAIL_RULE_CLASS = "sb-mq-status-tail";
-
-/** The short rule a queue group's header draws after its deploy check status. */
-function drawQueueStatusTailRule(): HTMLElement {
-  return decorativeElement("span", QUEUE_STATUS_TAIL_RULE_CLASS);
-}
-
-/** A Merge Queue heading's "(N)": the merges queued, drawn as the Open section's count is. */
-export function drawQueueCount(count: number): HTMLElement {
-  const span = document.createElement("span");
-  span.className = OPEN_COUNT_CLASS;
-  span.textContent = `(${count})`;
-  return span;
-}
-
-/**
- * One repository's group inside the Merge Queue section: its header, then
- * its queue. The group states its queue's line (`DEPLOYS_LINE_ATTRIBUTE`),
- * so a change to the line drops the hand's fold. A double click on the
- * header, or a click on its queue's merge glyph, pauses a running queue or
- * resumes a paused one (`merge-queue-view.ts`).
- */
-export function drawRosterMergeQueueRepoGroup(u: RosterMergeQueueRepoGroup, sc: SidebarContext, path: string, coldGated: ColdGated): HTMLElement {
-  const key = drawRosterRepoKey(requireMessage(u.key, `${path}.key`), `${path}.key`);
-  const queuePath = `${path}.queue`;
-  const queue = requireMessage(u.queue, queuePath);
-  const header = requireMessage(u.header, `${path}.header`);
-  const head = drawRosterMergedRepoGroupHeader(header, `${path}.header`);
-  const name = requireMessage(header.label, `${path}.header.label`).text;
-  const group = drawRepositoryGroup("merge-queue", key, head, drawRosterMergeQueue(queue, { key, name }, sc, queuePath, coldGated), sc);
-  group.setAttribute(DEPLOYS_LINE_ATTRIBUTE, queueLine(queue));
-  head.appendChild(drawQueueCount(queueCount(queue)));
-  // THE DEPLOY CHECK'S STATUS STANDS AGAINST THE RIGHT MARGIN (owner request,
-  // 2026-11-16): `-- <repo> (count) ------ <status> --`, after the long rule
-  // and before a short one of its own.
-  if (queue.mediation !== undefined) {
-    head.classList.add(QUEUE_STATUS_HEAD_CLASS);
-    head.appendChild(drawQueueMediationLabel(queue.mediation, sc, `${queuePath}.mediation`));
-    if (queue.mediation.standing.case === "escalated") head.appendChild(drawEscalationRelease(key, sc));
-    head.appendChild(drawQueueStatusTailRule());
-  }
-  drawQueuedGroupHead(group, head, queue, key, sc, queuePath);
-  tickPaint(sc, (nowMs) => {
-    head.title = queueHoverText(queue, nowMs, queuePath);
-  });
-  sc.deploysFold.paint(group);
+  head.addEventListener("click", () => sc.deploysFold.toggle(group));
   return group;
 }
 

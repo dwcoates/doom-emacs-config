@@ -71,7 +71,7 @@ describe("spaceOf", () => {
 
   it("reads the merge queue's space", () => {
     const sub = repoSection({ id: "r", subsections: [{ id: "mq", kind: "mergeQueue" }] }).children[0];
-    expect(spaceOf(sub, "r")?.kind).toEqual({ case: "mergeQueue" });
+    expect(spaceOf(sub, "r")?.kind.case).toBe("mergeQueue");
   });
 
   it("refuses a space with no kind", () => {
@@ -112,7 +112,7 @@ describe("isSubsectionKind", () => {
     [{ case: "repository" as const, repository: { id: "r" } as never, divergence: {} as never }, false],
     [{ case: "subsection" as const, id: "s" }, true],
     [{ case: "oneShots" as const, id: "o" }, true],
-    [{ case: "mergeQueue" as const }, true],
+    [{ case: "mergeQueue" as const, header: {} as never }, true],
   ])("says whether %o is drawn as a subsection", (kind, want) => {
     expect(isSubsectionKind(kind)).toBe(want);
   });

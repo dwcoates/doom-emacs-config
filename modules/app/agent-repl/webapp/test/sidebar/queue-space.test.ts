@@ -1,0 +1,339 @@
+// @vitest-environment jsdom
+// The merge queue as a space: a member's standing on its row, the queue's
+// header, and the head's stages. See src/sidebar/queue-space.ts.
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { beforeEach, describe, expect, it } from "vitest";
+
+// THE ONE DRAG GESTURE is the webapp's (`drag.ts`), tested on its own: the
+// queue's drag is asked here only which press it hands it, through the
+// press `installQueueDrag` takes (a module mock would not hold in a worker
+// that already loaded `drag.ts`, since the unit suite shares its modules).
+const pressed: string[] = [];
+const recordPress = (_arrange: unknown, spec: { item: HTMLElement }): void => {
+  pressed.push(spec.item.getAttribute("data-roster-row") ?? "");
+};
+import { DiscardMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_discard_merge_pb";
+import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_requeue_merge_pb";
+import { UpdateMergeQueueResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
+import {
+  RosterOpenRowSpaceMergeQueueSchema,
+  RosterRowDetailMergeStageSchema,
+  RosterRowQueueSchema,
+  type RosterOpenRowSpaceMergeQueue,
+  type RosterRowQueue,
+} from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { MERGE_GLYPH } from "../../src/merge-glyph.js";
+import { MalformedView } from "../../src/rpc/malformed.js";
+import {
+  decorateQueueHeader,
+  installQueueDrag,
+  drawMergeStages,
+  drawRosterRowQueue,
+  queueGlyphTitle,
+  queuePausedValue,
+  queueSwitchOf,
+  QUEUE_PAUSED_ATTRIBUTE,
+  QUEUE_WAITING_ATTRIBUTE,
+} from "../../src/sidebar/queue-space.js";
+import { drawRosterRow } from "../../src/sidebar/row.js";
+import { appContext, row, sidebarContext } from "./harness.js";
+
+const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
+
+/** A row standing of ARM. */
+function standing(arm: MessageInitShape<typeof RosterRowQueueSchema>["standing"]): RosterRowQueue {
+  return create(RosterRowQueueSchema, { standing: arm });
+}
+
+const waiting = (number: number) => standing({ case: "waiting", value: { place: { number } } });
+const active = (text: string) => standing({ case: "active", value: { word: { text } } });
+const evicted = () =>
+  standing({ case: "evicted", value: { word: { text: "evicted" }, requeue: { merge: MERGE }, discard: { merge: MERGE } } });
+const github = () => standing({ case: "github", value: { place: { place: 3, total: 5 } } });
+
+/** A merge queue header of RUN, with HEAD_WORD. */
+function header(run: MessageInitShape<typeof RosterOpenRowSpaceMergeQueueSchema>["run"], headWord?: string): RosterOpenRowSpaceMergeQueue {
+  return create(RosterOpenRowSpaceMergeQueueSchema, {
+    key: { repository: { id: "repo-1", dir: "/repos/repo-1" } },
+    run,
+    ...(headWord === undefined ? {} : { headWord: { text: headWord } }),
+  });
+}
+
+const running = header({ case: "running", value: {} });
+const paused = (hard = false, by?: "user" | "deployCheck") =>
+  header({
+    case: "paused",
+    value: {
+      hard,
+      pausedAtMs: 0n,
+      ...(by === undefined ? {} : { by: { asker: by === "user" ? { case: "user", value: {} } : { case: "deployCheck", value: {} } } }),
+    },
+  });
+
+/** A sidebar whose daemon records each queue call it is asked. */
+function recording(): { calls: string[]; sc: ReturnType<typeof sidebarContext> } {
+  const calls: string[] = [];
+  const sc = sidebarContext(
+    appContext({
+      requeueMerge: (request) => {
+        calls.push(`requeue ${request.workspace?.id ?? ""} ${request.placement?.place.case ?? ""}`);
+        return create(RequeueMergeResponseSchema, { result: { case: "success", value: {} } });
+      },
+      discardMerge: (request) => {
+        calls.push(`discard ${request.workspace?.id ?? ""}`);
+        return create(DiscardMergeResponseSchema, { result: { case: "success", value: {} } });
+      },
+      updateMergeQueue: (request) => {
+        calls.push(`queue ${request.action.case ?? ""}`);
+        return create(UpdateMergeQueueResponseSchema, { result: { case: "success", value: {} } });
+      },
+    }),
+  );
+  return { calls, sc };
+}
+
+/** Workspace ID's row, standing QUEUE. */
+function queued(id: string, queue: RosterRowQueue): ReturnType<typeof row> {
+  const r = row({ id });
+  r.queue = queue;
+  return r;
+}
+
+/** Let the calls a click fired settle. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("drawRosterRowQueue", () => {
+  it.each([
+    ["a waiting merge draws its place before its name", waiting(2), { place: "2", word: undefined, waiting: true }],
+    ["an active merge draws its word", active("testing"), { place: undefined, word: "testing", waiting: false }],
+    ["an evicted merge draws its word", evicted(), { place: undefined, word: "evicted", waiting: false }],
+    ["a GitHub merge queue's place is drawn before the name", github(), { place: "#3 of 5", word: undefined, waiting: false }],
+  ])("%s", (_name, u, want) => {
+    // Act
+    const parts = drawRosterRowQueue(u, "ready", sidebarContext(), () => undefined, "q");
+
+    // Assert
+    expect({ place: parts.place?.textContent ?? undefined, word: parts.word?.textContent ?? undefined, waiting: parts.waiting }).toEqual(want);
+  });
+
+  it("gives an evicted merge its re-enqueue control and its discard", () => {
+    // Act
+    const parts = drawRosterRowQueue(evicted(), "ready", sidebarContext(), () => undefined, "q");
+
+    // Assert
+    expect([parts.requeue?.getAttribute("data-verb"), parts.discard?.id]).toEqual(["requeue", MERGE.id]);
+  });
+
+  it("refuses a word that is not one word", () => {
+    expect(() => drawRosterRowQueue(active("fixing tests"), "ready", sidebarContext(), () => undefined, "q")).toThrow(/one word/);
+  });
+
+  it("refuses a standing with no arm", () => {
+    expect(() => drawRosterRowQueue(create(RosterRowQueueSchema, {}), "ready", sidebarContext(), () => undefined, "q")).toThrow(MalformedView);
+  });
+
+  it("requeues an evicted merge at the back on a click of its control", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const parts = drawRosterRowQueue(evicted(), "ready", sc, () => undefined, "q");
+    document.body.appendChild(parts.requeue as HTMLElement);
+
+    // Act
+    parts.requeue?.click();
+    await settle();
+
+    // Assert
+    expect(calls).toEqual([`requeue ${MERGE.id} back`]);
+  });
+
+  it("selects an evicted merge standing at its cold gate in place of requeueing it", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const selected: string[] = [];
+    const parts = drawRosterRowQueue(evicted(), "coldGate", sc, () => selected.push("select"), "q");
+
+    // Act
+    parts.requeue?.click();
+    await settle();
+
+    // Assert
+    expect([calls, selected]).toEqual([[], ["select"]]);
+  });
+});
+
+describe("the standard row in the queue's space", () => {
+  it("draws a waiting member's place before its name and marks it a grip", () => {
+    // Act
+    const ws = drawRosterRow(queued("w-merge", waiting(1)), sidebarContext(), "r");
+
+    // Assert
+    const line = ws.querySelector(".row") as HTMLElement;
+    const classes = [...line.children].map((el) => el.className.split(" ")[0]);
+    expect([classes.indexOf("sb-mq-place") < classes.indexOf("name"), ws.hasAttribute(QUEUE_WAITING_ATTRIBUTE)]).toEqual([true, true]);
+  });
+
+  it("draws an active member's word after its name", () => {
+    // Act
+    const ws = drawRosterRow(queued("w-merge", active("deploying")), sidebarContext(), "r");
+
+    // Assert
+    const name = ws.querySelector(".row > .name") as HTMLElement;
+    expect([name.nextElementSibling?.className, name.nextElementSibling?.textContent]).toEqual(["sb-mq-label", "deploying"]);
+  });
+
+  it("offers an evicted member's discard in its row menu", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const ws = drawRosterRow(queued("w-merge", evicted()), sc, "r");
+    document.body.appendChild(ws);
+
+    // Act
+    (ws.querySelector('[data-verb="discard-merge"]') as HTMLElement).click();
+    await settle();
+
+    // Assert
+    expect(calls).toEqual([`discard ${MERGE.id}`]);
+  });
+
+  it("offers no discard on a row standing in no queue", () => {
+    expect(drawRosterRow(row({ id: "w-other" }), sidebarContext(), "r").querySelector('[data-verb="discard-merge"]')).toBeNull();
+  });
+});
+
+describe("the merge queue's header", () => {
+  it.each([
+    ["a running queue is paused", running, "pause"],
+    ["a paused queue is resumed", paused(), "resume"],
+    ["a queue held only for its deploy check is paused", paused(false, "deployCheck"), "pause"],
+  ])("queueSwitchOf: %s", (_name, u, want) => {
+    expect(queueSwitchOf(u, "h")).toBe(want);
+  });
+
+  it.each([
+    ["running", running, null],
+    ["paused", paused(), "pause"],
+    ["stopped", paused(true), "hard"],
+    ["held for its deploy check", paused(false, "deployCheck"), "check"],
+  ])("queuePausedValue: %s", (_name, u, want) => {
+    expect(queuePausedValue(u, "h")).toBe(want);
+  });
+
+  it.each([
+    ["running", running, "Pause the merge queue."],
+    ["paused by the user", paused(false, "user"), "Paused 1m ago by you. Click to resume."],
+    ["stopped", paused(true), "Stopped 1m ago. Click to resume."],
+    ["held for its deploy check", paused(false, "deployCheck"), "Held for a deploy check 1m ago; the merge queue lead's approval releases it. Click to pause the queue."],
+  ])("queueGlyphTitle: %s", (_name, u, want) => {
+    expect(queueGlyphTitle(u, 60_000, "h")).toBe(want);
+  });
+
+  it("draws the glyph before the label, the head's word after it, and the pause on the box", () => {
+    // Arrange
+    const box = document.createElement("div");
+    const head = document.createElement("div");
+    const label = document.createElement("span");
+    label.className = "sb-subsection-label";
+    head.appendChild(label);
+    box.appendChild(head);
+
+    // Act
+    decorateQueueHeader(box, label, paused(false, "user"), sidebarContext(), "h");
+    const word = header({ case: "running", value: {} }, "testing");
+    const box2 = document.createElement("div");
+    const label2 = document.createElement("span");
+    box2.appendChild(label2);
+    decorateQueueHeader(box2, label2, word, sidebarContext(), "h");
+
+    // Assert
+    expect([
+      [...head.children].map((el) => el.className.split(" ")[0]),
+      box.getAttribute(QUEUE_PAUSED_ATTRIBUTE),
+      [...box2.children].map((el) => el.textContent),
+      box2.hasAttribute(QUEUE_PAUSED_ATTRIBUTE),
+    ]).toEqual([["sb-mq-glyph", "sb-subsection-label"], "pause", [MERGE_GLYPH, "", "testing"], false]);
+  });
+
+  it("pauses a running queue on a click of its glyph", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    decorateQueueHeader(box, label, running, sc, "h");
+
+    // Act
+    (box.querySelector(".sb-mq-glyph") as HTMLElement).click();
+    await settle();
+
+    // Assert
+    expect(calls).toEqual(["queue pause"]);
+  });
+});
+
+describe("drawMergeStages", () => {
+  it("draws each stage with its state and its round", () => {
+    // Arrange
+    const stages = [
+      create(RosterRowDetailMergeStageSchema, { label: { text: "rebasing", round: 1 }, state: { case: "succeeded", value: { startedAtMs: 0n, endedAtMs: 61_000n } } }),
+      create(RosterRowDetailMergeStageSchema, { label: { text: "committing", round: 2 }, state: { case: "live", value: { startedAtMs: 0n } } }),
+      create(RosterRowDetailMergeStageSchema, { label: { text: "tests", round: 1 }, state: { case: "held", value: { startedAtMs: 0n } } }),
+    ];
+
+    // Act
+    const strip = drawMergeStages(stages, "s");
+
+    // Assert
+    const drawn = [...strip.children].map((el) => [el.getAttribute("data-state"), el.querySelector(".sb-mq-stage-label")?.textContent]);
+    expect([strip.className, drawn, (strip.children[0] as HTMLElement).title !== ""]).toEqual([
+      "sb-mq-stages",
+      [
+        ["succeeded", "rebasing"],
+        ["live", "committing (2)"],
+        ["held", "tests"],
+      ],
+      true,
+    ]);
+  });
+
+  it("refuses a stage with no state", () => {
+    expect(() => drawMergeStages([create(RosterRowDetailMergeStageSchema, { label: { text: "tests", round: 1 } })], "s")).toThrow(MalformedView);
+  });
+});
+
+describe("installQueueDrag", () => {
+  beforeEach(() => {
+    pressed.length = 0;
+  });
+
+  /** A queue space whose body holds a waiting member and an active one. */
+  function space(sc: ReturnType<typeof sidebarContext>): { body: HTMLElement; waitingRow: HTMLElement; activeRow: HTMLElement } {
+    const box = document.createElement("div");
+    const body = document.createElement("div");
+    box.appendChild(body);
+    const waitingRow = drawRosterRow(queued("w-wait", waiting(1)), sc, "r");
+    const activeRow = drawRosterRow(queued("w-work", active("testing")), sc, "r");
+    body.append(activeRow, waitingRow);
+    installQueueDrag(box, body, sc, recordPress as never);
+    document.body.appendChild(box);
+    return { body, waitingRow, activeRow };
+  }
+
+  const press = (el: Element) =>
+    el.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, button: 0 }), { isPrimary: true }));
+
+  it.each([
+    ["a waiting member is a grip", "waiting", ["w-wait"]],
+    ["an active member is no grip", "active", []],
+  ] as const)("%s", (_name, which, want) => {
+    // Arrange
+    const drawn = space(sidebarContext());
+
+    // Act
+    press((which === "waiting" ? drawn.waitingRow : drawn.activeRow).querySelector(".row") as HTMLElement);
+
+    // Assert
+    expect(pressed).toEqual(want);
+  });
+});
