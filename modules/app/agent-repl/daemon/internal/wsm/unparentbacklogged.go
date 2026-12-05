@@ -3,6 +3,7 @@ package wsm
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/sqlrows"
@@ -31,7 +32,7 @@ func unparentBackloggedChildren(ctx context.Context, tx *sql.Tx, log dlog.Logger
 		return err
 	}
 	for _, u := range children {
-		if err := writeParent(ctx, tx, u.workspace, TopLevel); err != nil {
+		if err := clearParentAtLayout234(ctx, tx, u.workspace); err != nil {
 			return err
 		}
 		log.Info("daemon.wsm.open", "unparented a workspace backlogged before a backlogged workspace had no parent", dlog.Context{
@@ -39,4 +40,19 @@ func unparentBackloggedChildren(ctx context.Context, tx *sql.Tx, log dlog.Logger
 	}
 	log.Info("daemon.wsm.open", "unparented every workspace backlogged under a parent", dlog.Context{"unparented": len(children)})
 	return nil
+}
+
+// clearParentAtLayout234 is the parent clear as layout 234 stood, FROZEN ON
+// PURPOSE: a migration step runs against the schema of its own layout, so it
+// must name no column a later layout adds (parent_follows is layout 239's,
+// which writeParent writes). The subsection the workspace keeps is the one
+// writeParent gives a workspace that goes top-level.
+func clearParentAtLayout234(ctx context.Context, tx *sql.Tx, id WorkspaceID) error {
+	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = NULL,
+		subsection_id = `+ownRepoRootSubsectionColumn+`
+		WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	return requireOneRow(res, fmt.Sprintf("wsm: workspace %s", id))
 }
