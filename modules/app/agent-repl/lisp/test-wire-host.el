@@ -1799,7 +1799,7 @@ OpenTabs streams."
   (concat "{\"workspace\":{\"workspace\":{\"id\":\"w1\",\"dir\":\"/t/w1\"}},"
           "\"name\":{\"text\":\"one\"},"
           "\"current\":{},\"when\":{\"noTurnRunning\":{}},\"detail\":{},\"closed\":{},"
-          "\"availability\":{\"available\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"ready\":{},"
+          "\"availability\":{\"available\":{}},\"click\":{\"select\":{}},\"lastUpdated\":{\"atMs\":\"1\"},\"ready\":{},"
           "\"visibility\":{\"unselectedVisible\":{}},\"page\":{\"loaded\":{}}}")
   "A minimal valid RosterRow for workspace w1.")
 

@@ -1454,12 +1454,15 @@ stamps every push."
                                           (t :not-visible)))))))
 
 (defun agent-repl-test--backlog-rows (rows)
-  "Return fixture ROWS as a decoded `RosterBacklogRows', families nested.
+  "Return fixture ROWS as a decoded `RosterBacklogRows', each row alone.
 A backlogged row is visible only while it is the selection
-\(`agent-repl-test--stamp-visibility')."
-  (cl-labels ((wrap (row) (list :row (agent-repl-test--stamp-visibility row nil)
-                                :children (mapcar #'wrap (gethash row agent-repl-test--families)))))
-    (list :rows (mapcar #'wrap rows))))
+\(`agent-repl-test--stamp-visibility'), and nests no family
+\(`frontend.v1.RosterBacklogRow')."
+  (list :rows (mapcar (lambda (row)
+                        (when (gethash row agent-repl-test--families)
+                          (error "A backlogged fixture row nests children, which the backlog cannot carry"))
+                        (list :row (agent-repl-test--stamp-visibility row nil)))
+                      rows)))
 
 (defun agent-repl-test--merged-rows (rows)
   "Return fixture ROWS as a decoded `RosterMergedRows'."

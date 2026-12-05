@@ -1692,6 +1692,7 @@ overrides the display name, defaulting to ID."
     (detail . ())
     (closed . ((closed . ,(if closed t :false))))
     (availability . ((available . ())))
+    (click . ((select . ())))
     (lastUpdated . ((atMs . "1")))
     ;; The daemon shows an open row and never a closed one (wsm.Visibility).
     (visibility . ,(if closed '((notVisible . ())) '((unselectedVisible . ()))))))

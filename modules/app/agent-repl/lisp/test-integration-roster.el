@@ -87,6 +87,7 @@ presence itself is the fact for RosterRowDetail's three lines."
             (detail . ())
             (closed . ((closed . :false)))
             (availability . ((available . ())))
+            (click . ((select . ())))
             (lastUpdated . ((atMs . "1")))
             ;; THE DAEMON SHOWS AN ORDINARY OPEN ROW (wsm.Visibility); a test
             ;; about another visibility overrides it.
