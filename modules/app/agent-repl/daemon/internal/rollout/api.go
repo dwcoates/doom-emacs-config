@@ -139,6 +139,9 @@ var ErrNoDeployStart = errors.New("rollout: a handover or restart is asked by a 
 
 // Controller is the rollout surface.
 type Controller interface {
+	// EldersGone answers the latch that closes once no older daemon of this
+	// state root runs, so this daemon may do what only the last daemon may.
+	EldersGone() <-chan struct{}
 	// HandOver begins a blue-green handover: spawn the successor with
 	// --joining, announce the stand-down on WatchDaemon, write the intent
 	// manifest, and ask the bounce registry to TRANSFER every served workspace

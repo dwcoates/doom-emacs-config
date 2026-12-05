@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/sqlrows"
 )
 
 // oneShotsPlacement files a registered workspace as a one-shot the user
@@ -36,7 +35,28 @@ func oneShotsRepo(t *testing.T, s *store, name string) string {
 	return repoDir
 }
 
-func TestRegisterIntoTheOneShotsSubsectionCreatesItWhenAbsent(t *testing.T) {
+func TestARepositoryIsBornWithItsOneShotsSpace(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	main := registerMain(t, s, arrangeRepo(t, "repo"))
+
+	// Act
+	got, err := oneShotsSubsection(context.Background(), s.db(), main.Repo)
+
+	// Assert: made with the repository, standing only once it holds a member.
+	if err != nil || !got.OneShots || got.Name != OneShotsSubsectionName || got.CreatedBy != nil || got.stands {
+		t.Fatalf("one-shots space = %+v, %v; want the repository's own, named %q, standing not yet", got, err, OneShotsSubsectionName)
+	}
+	lead, err := s.Workspace(context.Background(), WorkspaceID(got.ID))
+	if err != nil || lead.Leads != SpaceOneShots || !lead.WorktreeOwed() || lead.ParentFollows {
+		t.Fatalf("lead = %+v, %v; want a one-shots lead owing its worktree, its repository lead's quiet child", lead, err)
+	}
+	if lead.Parent != nil || scalar[string](t, s, `SELECT parent_id FROM workspaces WHERE id = ?`, lead.ID) != string(main.ID) {
+		t.Fatal("the one-shots lead is not its repository lead's member")
+	}
+}
+
+func TestRegisterIntoTheOneShotsSpaceJoinsTheRepositorysOwn(t *testing.T) {
 	// Arrange -- a user subsection of the same name is not the one-shots one.
 	s, _ := testStore(t)
 	repoDir := arrangeRepo(t, "repo")
@@ -48,18 +68,14 @@ func TestRegisterIntoTheOneShotsSubsectionCreatesItWhenAbsent(t *testing.T) {
 
 	// Assert
 	if err != nil || ws.Subsection == nil {
-		t.Fatalf("RegisterWorkspace = %+v, %v; want a workspace in the one-shots subsection", ws.Subsection, err)
+		t.Fatalf("RegisterWorkspace = %+v, %v; want a workspace in the one-shots space", ws.Subsection, err)
 	}
 	if *ws.Subsection == user.ID {
-		t.Fatal("the one-shot joined the user's subsection of the same name, want the daemon's own")
+		t.Fatal("the one-shot joined the user's subsection of the same name, want the repository's one-shots space")
 	}
 	listed, ok := listedSubsection(t, s, *ws.Subsection)
 	if !ok || listed.Name != OneShotsSubsectionName || !listed.OneShots || listed.CreatedBy != nil {
 		t.Fatalf("listed = %+v (present %v), want %q marked one-shots with no creator", listed, ok, OneShotsSubsectionName)
-	}
-	stored, err := s.Workspace(context.Background(), ws.ID)
-	if err != nil || stored.Subsection == nil || *stored.Subsection != listed.ID {
-		t.Fatalf("stored subsection = %v, %v; want %s", stored.Subsection, err, listed.ID)
 	}
 }
 
@@ -76,8 +92,8 @@ func TestRegisterIntoTheOneShotsSubsectionJoinsTheExistingOne(t *testing.T) {
 	if *second.Subsection != *first.Subsection {
 		t.Fatalf("second sits in %s, want the first's one-shots subsection %s", *second.Subsection, *first.Subsection)
 	}
-	if got := scalar[int](t, s, `SELECT COUNT(*) FROM subsections WHERE one_shots`); got != 1 {
-		t.Fatalf("one-shots subsections = %d, want 1", got)
+	if got := scalar[int](t, s, `SELECT COUNT(*) FROM workspaces WHERE leads = 'one_shots'`); got != 1 {
+		t.Fatalf("one-shots spaces = %d, want 1", got)
 	}
 }
 
@@ -95,22 +111,21 @@ func TestEachRepositoryHasItsOwnOneShotsSubsection(t *testing.T) {
 	}
 }
 
-func TestARepositoryHoldsAtMostOneOneShotsSubsection(t *testing.T) {
+func TestARepositoryHoldsAtMostOneOneShotsSpace(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := registerUserOneShot(t, s, oneShotsRepo(t, s, "repo"), "shot")
 
-	// Act -- a second marked row for the same repository.
-	_, err := s.db().ExecContext(context.Background(),
-		`INSERT INTO subsections (id, repo_id, name, place, one_shots) VALUES (?, ?, 'again', 99, 1)`, NewSubsectionID(), ws.Repo)
+	// Act -- a second workspace of the same repository marked its lead.
+	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = 'one_shots' WHERE id = ?`, ws.ID)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "UNIQUE") {
-		t.Fatalf("second one-shots subsection insert = %v, want the unique index to refuse it", err)
+		t.Fatalf("second one-shots lead = %v, want the unique index to refuse it", err)
 	}
 }
 
-func TestTheOneShotsSubsectionGoesWithItsLastOpenOneShot(t *testing.T) {
+func TestTheOneShotsSpaceStandsOnlyWhileItHoldsAnOpenOneShot(t *testing.T) {
 	tests := []struct {
 		name  string
 		empty func(t *testing.T, s *store, a, b Workspace)
@@ -144,16 +159,16 @@ func TestTheOneShotsSubsectionGoesWithItsLastOpenOneShot(t *testing.T) {
 			// Act
 			tt.empty(t, s, a, b)
 
-			// Assert
+			// Assert: no longer drawn, never removed.
 			if _, ok := listedSubsection(t, s, sub); ok {
-				t.Fatal("the empty one-shots subsection is still there")
+				t.Fatal("the empty one-shots space still stands")
 			}
-			record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPruneAgentSubsection})
-			if !ok || record.Context["subsection"] != string(sub) || record.Context["one_shots"] != true {
-				t.Fatalf("prune record = %+v (found %v), want one naming the one-shots subsection %s", record, ok, sub)
+			lead, err := s.Workspace(context.Background(), WorkspaceID(sub))
+			if err != nil || lead.Closed {
+				t.Fatalf("the one-shots lead = closed %v, %v; want it open, a built-in space is never removed", lead.Closed, err)
 			}
-			if _, named := record.Context["created_by"]; named {
-				t.Fatalf("prune record names a creator %v, want none for the daemon's subsection", record.Context["created_by"])
+			if _, pruned := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPruneAgentSubsection}); pruned {
+				t.Fatal("the one-shots space was recorded pruned")
 			}
 		})
 	}
@@ -175,7 +190,7 @@ func TestTheOneShotsSubsectionStaysWhileOneOneShotIsOpen(t *testing.T) {
 	}
 }
 
-func TestTheOneShotsSubsectionIsCreatedAgainAfterItsRemoval(t *testing.T) {
+func TestTheOneShotsSpaceStandsAgainWithItsNextOneShot(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	repoDir := oneShotsRepo(t, s, "repo")
@@ -186,36 +201,29 @@ func TestTheOneShotsSubsectionIsCreatedAgainAfterItsRemoval(t *testing.T) {
 	second := registerUserOneShot(t, s, repoDir, "second")
 
 	// Assert
-	if *second.Subsection == *first.Subsection {
-		t.Fatalf("second joined the removed subsection %s", *first.Subsection)
+	if *second.Subsection != *first.Subsection {
+		t.Fatalf("second sits in %s, want the repository's one one-shots space %s", *second.Subsection, *first.Subsection)
 	}
 	if listed, ok := listedSubsection(t, s, *second.Subsection); !ok || !listed.OneShots {
-		t.Fatalf("listed = %+v (present %v), want a fresh one-shots subsection", listed, ok)
+		t.Fatalf("listed = %+v (present %v), want the one-shots space standing again", listed, ok)
 	}
 }
 
-func TestTheUserSubsectionQueryLeavesOutTheOneShotsSubsection(t *testing.T) {
-	// Arrange -- an empty one-shots subsection, as only a failed prune leaves.
+func TestTheEmptySubsectionQueriesLeaveOutTheOneShotsSpace(t *testing.T) {
+	// Arrange -- the repository's empty one-shots space.
 	s, _ := testStore(t)
-	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
-	if _, err := s.db().ExecContext(context.Background(),
-		`INSERT INTO subsections (id, repo_id, name, place, one_shots) VALUES (?, ?, ?, 1, 1)`, NewSubsectionID(), ws.Repo, OneShotsSubsectionName); err != nil {
-		t.Fatalf("insert the one-shots subsection: %v", err)
-	}
+	registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 
 	// Act
-	user, userErr := sqlrows.ListRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
-	pruned, prunedErr := sqlrows.ListRows(context.Background(), s.db(), emptyPrunedSubsectionsQuery, scanSubsection)
+	user, userErr := leadSubsections(context.Background(), s.db(), emptyUserSubsectionsWhere)
+	pruned, prunedErr := leadSubsections(context.Background(), s.db(), emptyPrunedSubsectionsWhere)
 
 	// Assert
 	if userErr != nil || prunedErr != nil {
 		t.Fatalf("list the empty subsections: %v, %v", userErr, prunedErr)
 	}
-	if len(user) != 0 {
-		t.Fatalf("empty user subsections = %+v, want none", user)
-	}
-	if len(pruned) != 1 || !pruned[0].OneShots {
-		t.Fatalf("empty pruned subsections = %+v, want the one-shots subsection", pruned)
+	if len(user) != 0 || len(pruned) != 0 {
+		t.Fatalf("empty user subsections = %+v, pruned = %+v; want neither to hold the one-shots space", user, pruned)
 	}
 }
 

@@ -4353,6 +4353,8 @@ func (h *fakeHealth) OpenFaults(_ context.Context, scope wsm.FaultScope) ([]wsm.
 // fixture is one arranged verb surface plus every fake behind it, so a test
 // arranges by mutating fields and asserts by reading them.
 type fixture struct {
+	// owedWorktrees is woken after every roster publish.
+	owedWorktrees *fakeOwedWorktrees
 	// remoteEdges are the remote-control edges handed to the cache keeper.
 	remoteEdges []ids.WorkspaceID
 	// gateAnswers records every cold gate answer the verbs counted.
@@ -4486,8 +4488,9 @@ func (d *fakeDerived) ReportCreated(ws wsm.Workspace) {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{
-		creates: creategate.New(),
-		home:    t.TempDir(),
+		owedWorktrees: &fakeOwedWorktrees{},
+		creates:       creategate.New(),
+		home:          t.TempDir(),
 		// THE WORK TREE IS A REAL DIRECTORY, so a work project is made in it.
 		multiRepoRoot: t.TempDir(),
 		db:            newFakeDB(),
@@ -4550,6 +4553,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Cleanup(endLife)
 	f.life = life
 	verbs, err := New(Deps{
+		OwedWorktrees:  f.owedWorktrees,
 		Instance:       fixtureInstance,
 		Network:        f.network,
 		TurnEnds:       f.turnEnds,

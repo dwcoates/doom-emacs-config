@@ -1601,6 +1601,11 @@ func (c *controller) closeEldersGone() {
 	}
 }
 
+// EldersGone answers the latch that closes once no older daemon of this
+// state root runs: this daemon is its last, and may do what only the last
+// daemon may. A daemon that never joined has no elders and never waits on it.
+func (c *controller) EldersGone() <-chan struct{} { return c.eldersGoneSignal() }
+
 // eldersGoneSignal is eldersGoneSignalLocked for a caller that does not hold
 // c.mu.
 func (c *controller) eldersGoneSignal() <-chan struct{} {

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/sqlrows"
 )
 
 // listedSubsection reads the subsection ID as the store lists it, false when it
@@ -259,12 +258,12 @@ func TestThePrunedSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	s, _ := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 	user := mustSubsection(t, s, ws.Repo, "user's")
-	if !strings.HasPrefix(emptyPrunedSubsectionsQuery, emptySubsectionsQuery) {
+	if !strings.HasPrefix(emptyPrunedSubsectionsWhere, emptySubsectionsWhere) {
 		t.Fatal("the pruned subsection query does not narrow the shared empty subsection query")
 	}
 
 	// Act
-	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptySubsectionsQuery, scanSubsection)
+	empty, err := leadSubsections(context.Background(), s.db(), emptySubsectionsWhere)
 
 	// Assert
 	if err != nil {
@@ -280,12 +279,12 @@ func TestTheUserSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	s, _ := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 	user := mustSubsection(t, s, ws.Repo, "user's")
-	if !strings.HasPrefix(emptyUserSubsectionsQuery, emptySubsectionsQuery) {
+	if !strings.HasPrefix(emptyUserSubsectionsWhere, emptySubsectionsWhere) {
 		t.Fatal("the user subsection query does not narrow the shared empty subsection query")
 	}
 
 	// Act
-	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
+	empty, err := leadSubsections(context.Background(), s.db(), emptyUserSubsectionsWhere)
 
 	// Assert
 	if err != nil {

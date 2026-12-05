@@ -31,7 +31,7 @@ func (s *store) SetSubsectionFolded(ctx context.Context, id SubsectionID, folded
 // writeSubsectionFolded is the one write of a subsection's fold, shared by
 // SetSubsectionFolded and the expand of a workspace's ancestry.
 func writeSubsectionFolded(ctx context.Context, tx *sql.Tx, id SubsectionID, folded bool) error {
-	res, err := tx.ExecContext(ctx, `UPDATE subsections SET folded = ? WHERE id = ?`, folded, id)
+	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = ? WHERE id = ? AND leads IN ('subsection', 'one_shots') AND NOT closed`, folded, id)
 	if err != nil {
 		return err
 	}

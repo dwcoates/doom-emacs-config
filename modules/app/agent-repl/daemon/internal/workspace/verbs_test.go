@@ -53,6 +53,7 @@ func TestNewRefusesEveryMissingCollaborator(t *testing.T) {
 		{name: "no home directory", strip: func(d *Deps) { d.HomeDir = "" }},
 		{name: "a relative home directory", strip: func(d *Deps) { d.HomeDir = "home/me" }},
 		{name: "no log surfaces", strip: func(d *Deps) { d.Log = nil }},
+		{name: "no owed worktrees' maker", strip: func(d *Deps) { d.OwedWorktrees = nil }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,6 +67,22 @@ func TestNewRefusesEveryMissingCollaborator(t *testing.T) {
 				t.Fatalf("New(%s) = nil error, want a refusal", tt.name)
 			}
 		})
+	}
+}
+
+func TestEveryRosterPublishWakesTheOwedWorktreesMaker(t *testing.T) {
+	// Arrange: a write that made a space made its lead, which owes its
+	// worktree, and every write publishes the roster.
+	f := newFixture(t)
+	f.workspace("w1", t.TempDir())
+	before := f.owedWorktrees.woken
+
+	// Act
+	err := f.verbs.RepublishRoster(context.Background(), "test")
+
+	// Assert
+	if err != nil || f.owedWorktrees.woken != before+1 {
+		t.Fatalf("RepublishRoster = %v, woken %d times; want one wake", err, f.owedWorktrees.woken-before)
 	}
 }
 

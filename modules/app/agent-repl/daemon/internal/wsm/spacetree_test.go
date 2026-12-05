@@ -98,6 +98,10 @@ func TestTheArrangementDrawsASubsectionsLeadAsItsSubsection(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
 			f := spaceTree(t, s)
+			if kind == "one_shots" {
+				// The repository's own one-shots space stands aside first.
+				corrupt(t, s, `UPDATE workspaces SET leads = '' WHERE leads = 'one_shots'`)
+			}
 			corrupt(t, s, `UPDATE workspaces SET leads = ? WHERE id = ?`, kind, *f.id("lead"))
 
 			// Act

@@ -54,27 +54,6 @@ func TestParseSpaceKind(t *testing.T) {
 	})
 }
 
-func TestLeadsASubsection(t *testing.T) {
-	tests := []struct {
-		leads SpaceKind
-		want  bool
-	}{
-		{leads: LeadsNothing}, {leads: SpaceRepository}, {leads: SpaceMergeQueue},
-		{leads: SpaceSubsection, want: true}, {leads: SpaceOneShots, want: true},
-	}
-	for _, tt := range tests {
-		t.Run(string(tt.leads), func(t *testing.T) {
-			// Act
-			got := Workspace{Leads: tt.leads}.LeadsASubsection()
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("LeadsASubsection() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAWorkspaceReadsTheSpaceItLeads(t *testing.T) {
 	tests := []struct {
 		name string
@@ -186,8 +165,9 @@ func TestARepositoryHasOneLeadOfEachSpace(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
 			f := newParentFamily(t, s, "first", "second")
-			// The repository's lead stands already: its main workspace.
-			if kind != "repository" {
+			// The repository's lead stands already (its main workspace), and
+			// so does its one-shots space, made with it.
+			if kind == "merge_queue" {
 				corrupt(t, s, `UPDATE workspaces SET leads = ? WHERE id = ?`, kind, *f.id("first"))
 			}
 
@@ -245,7 +225,7 @@ func TestAWorkspaceReadsItsStoredKindWithoutItsRepository(t *testing.T) {
 	}
 	defer handle.Close()
 	s := handle.(*store)
-	id := scalar[string](t, s, `SELECT id FROM workspaces`)
+	id := scalar[string](t, s, `SELECT id FROM workspaces WHERE leads = 'repository'`)
 
 	// Act
 	got, err := s.Workspace(context.Background(), WorkspaceID(id))

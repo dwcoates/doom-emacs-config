@@ -57,7 +57,7 @@ const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, ` + rea
 	`(SELECT MAX(turns.started_at) FROM turns WHERE turns.workspace_id = workspaces.id AND turns.thread_question IS NOT NULL), ` +
 	mergeTurnStartedColumn + `, ` +
 	landsIntoColumn + `, children_folded, ` + keepaliveRunColumn + `, visibility, ` +
-	`leads, worktree_owed_at, ` + leadsDeployMediatorColumn + `, ` + productionMediatorColumn + `, ` +
+	`leads, worktree_owed_at, worktree_owed_failure, ` + leadsDeployMediatorColumn + `, ` + productionMediatorColumn + `, ` +
 	emojiAckColumn + `, ` +
 	`COALESCE((SELECT creation_jobs.finish_placement FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id), ''), ` +
 	`EXISTS (SELECT 1 FROM queue_bypass_holders WHERE queue_bypass_holders.workspace_id = workspaces.id), ` +
@@ -131,9 +131,10 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		visibility     string
 		leads          string
 		worktreeOwed   sql.NullInt64
+		owedFailure    sql.NullString
 		deployMediator bool
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &deployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &owedFailure, &deployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
 		return Workspace{}, err
 	}
 	var err error
@@ -144,6 +145,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		at := sqlrows.FromNanos(worktreeOwed.Int64)
 		ws.WorktreeOwedAt = &at
 	}
+	ws.WorktreeOwedFailure = owedFailure.String
 	v, err := parseVisibility(visibility)
 	if err != nil {
 		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "visibility", Err: err}
@@ -418,12 +420,31 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			out.Closure = facts.Closure
 			closureAt, closureBy, closureHow = sqlrows.Nanos(facts.Closure.At), string(facts.Closure.By), facts.Closure.How.String()
 		}
+		// A WORKSPACE NAMING NO PARENT IS FILED IN ITS REPOSITORY'S OWN SPACE,
+		// as its lead's quiet member (spaces.go); a placement the insert
+		// carries files it elsewhere below. The repository's lead itself has
+		// no parent.
+		storedParent := out.Parent
+		if storedParent == nil && out.Leads != SpaceRepository {
+			lead, err := repositoryLead(ctx, tx, repo)
+			if err != nil {
+				return err
+			}
+			storedParent = &lead
+		}
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, leads, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, closure_how)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 0, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(out.Parent), out.ParentFollows, string(out.Leads), out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
+			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(storedParent), out.ParentFollows, string(out.Leads), out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
 		if err != nil {
 			return err
+		}
+		// A REPOSITORY IS BORN WITH ITS BUILT-IN SPACES (SpaceKind.BuiltIn):
+		// its lead is registered once, and its one-shots space is made with it.
+		if out.Leads == SpaceRepository {
+			if _, err := insertLead(ctx, tx, repo, SpaceOneShots, OneShotsSubsectionName, nil, out.CreatedAt); err != nil {
+				return err
+			}
 		}
 		// A CREATED WORKSPACE IS BORN WITH ITS CREATION JOB. The job was
 		// recorded under this id before the worktree was made; marking it
@@ -643,7 +664,8 @@ func (s *store) WorkspaceByDir(ctx context.Context, dir string) (Workspace, erro
 	return out, err
 }
 
-// ListWorkspaces loads every workspace, all-or-nothing.
+// ListWorkspaces loads every workspace, all-or-nothing, a subsection's lead
+// standing only as its subsection (listWorkspaces).
 func (s *store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 	var out []Workspace
 	err := s.read(ctx, "daemon.wsm.list_workspaces", dlog.Context{}, func(ctx context.Context) error {
@@ -657,14 +679,20 @@ func (s *store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 	return out, nil
 }
 
-// listWorkspaces loads every workspace through Q, all-or-nothing.
+// listWorkspaces loads every workspace through Q, all-or-nothing: THE ONE
+// LISTING every reader of the registry shares. A SUBSECTION'S LEAD STANDS
+// ONLY AS ITS SUBSECTION (SpaceSubsection, SpaceOneShots) until spaces are drawn
+// as their leads, so no listing carries it; it is read by its id (Workspace)
+// or as its subsection (listSubsections).
 func listWorkspaces(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
-	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces ORDER BY created_at, id`, scanWorkspace)
+	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces WHERE leads NOT IN ('subsection', 'one_shots') ORDER BY created_at, id`, scanWorkspace)
 }
 
 // repositoryColumns is every column a Repository is read from, in
 // scanRepository's order: the ONE column list both reads share.
-const repositoryColumns = `id, dir, name, default_branch, folded, place, kind`
+// The repository's fold is its lead's children fold (spaces.go); a repository
+// with no lead (the zettel home, which holds only chats) has nothing to fold.
+const repositoryColumns = `id, dir, name, default_branch, COALESCE((SELECT lead.children_folded FROM workspaces AS lead WHERE lead.repo_id = repositories.id AND lead.leads = 'repository'), 0), place, kind`
 
 // scanRepository reads one Repository from a row of repositoryColumns.
 func scanRepository(row interface{ Scan(...any) error }) (Repository, error) {
@@ -688,7 +716,7 @@ func scanRepository(row interface{ Scan(...any) error }) (Repository, error) {
 func (s *store) SetRepositoryFolded(ctx context.Context, id RepoID, folded bool) error {
 	return s.write(ctx, "daemon.wsm.set_repository_folded", dlog.Context{"repo_id": string(id), "folded": folded},
 		func(ctx context.Context, tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, `UPDATE repositories SET folded = ? WHERE id = ?`, folded, id)
+			res, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = ? WHERE repo_id = ? AND leads = 'repository'`, folded, id)
 			if err != nil {
 				return err
 			}
@@ -1230,7 +1258,7 @@ type unparenting struct {
 // ones, which the family rules refuse a hide for (refuseOpenChildren).
 func backlogRow(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time, extra ...workspaceColumn) (*unparenting, error) {
 	var parent sql.NullString
-	if err := scanWorkspaceRow(ctx, tx, id, "parent_id", &parent); err != nil {
+	if err := scanWorkspaceRow(ctx, tx, id, readParentColumn, &parent); err != nil {
 		return nil, err
 	}
 	if err := updateWorkspaceColumns(ctx, tx, id, append(hideColumns(true, at), extra...)...); err != nil {
@@ -1530,7 +1558,7 @@ func readSelection(ctx context.Context, tx *sql.Tx, id WorkspaceID, change curre
 	}
 	out.Repository = repo
 	if sub := out.Workspaces[0].Subsection; sub != nil {
-		read, err := scanSubsection(tx.QueryRowContext(ctx, `SELECT `+subsectionColumns+` FROM subsections WHERE id = ?`, *sub))
+		read, err := leadSubsection(ctx, tx, *sub)
 		if err != nil {
 			return Selection{}, fmt.Errorf("wsm: read back the selected workspace's subsection: %w", err)
 		}

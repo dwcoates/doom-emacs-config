@@ -226,10 +226,11 @@ func TestAParentGoingAwayTakesItsFollowingWithIt(t *testing.T) {
 }
 
 func TestAFollowingWithNoParentIsRefusedOnRead(t *testing.T) {
-	// Arrange: a top-level row whose following was written behind the
-	// trigger's back (it fires only when parent_id is written).
+	// Arrange: the repository's lead, which has no parent, with a following
+	// written behind the trigger's back (it fires only when parent_id is
+	// written).
 	s, _ := testStore(t)
-	ws := testLinkedWorkspace(t, s)
+	ws := testWorkspace(t, s)
 	corrupt(t, s, `UPDATE workspaces SET parent_follows = 1 WHERE id = ?`, ws.ID)
 
 	// Act

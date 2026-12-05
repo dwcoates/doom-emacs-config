@@ -212,6 +212,9 @@ func (v *verbs) installRegistry(ctx context.Context, log dlog.Logger, operation 
 		}
 		installed, overtaken := v.installUnlessOvertaken(epoch, reg, install)
 		if installed {
+			// A WRITE THAT MADE A SPACE MADE ITS LEAD, which owes its
+			// worktree: every publish wakes the service that makes it.
+			v.deps.OwedWorktrees.Wake()
 			return nil
 		}
 		log.Debug(operation, "a select landed while the registry was read, so the read may predate its selection; it is taken again", dlog.Context{
@@ -362,4 +365,10 @@ func coldGateRowID(ws ids.WorkspaceID, vendorSessionID string) *frontendv1.FeedI
 		Feed: rootFeed(),
 		Row:  feedid.RowKey{Kind: feedid.KindColdGate, ID: vendorSessionID},
 	})
+}
+
+// OwedWorktreeWaker wakes the service that makes the worktrees the spaces'
+// leads owe (internal/owedworktrees).
+type OwedWorktreeWaker interface {
+	Wake()
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/sqlrows"
 )
 
 // AN AGENT-CREATED SUBSECTION LASTS ONLY WHILE IT HAS A CONSTITUENT (owner
@@ -47,23 +46,25 @@ const opPruneAgentSubsection = "daemon.wsm.prune_agent_subsection"
 // Nothing is written.
 var ErrNoOpenConstituent = errors.New("wsm: an agent-created subsection would have no open workspace")
 
-// emptySubsectionsQuery selects every subsection no open workspace sits in,
-// a child counting where its root sits (rootSubsectionColumn), whoever
-// created it. Its WHERE clause takes further `AND` conditions.
-const emptySubsectionsQuery = `SELECT ` + subsectionColumns + ` FROM subsections
-WHERE NOT EXISTS (SELECT 1 FROM workspaces WHERE NOT workspaces.closed AND ` + rootSubsectionColumn + ` = subsections.id)`
+// emptySubsectionsWhere selects, over `workspaces AS w`, the open lead of
+// every subsection no open workspace sits in, a child counting where its root
+// sits (rootSubsectionColumn), whoever created it. A built-in space
+// (SpaceKind.BuiltIn) is never among them: it is never removed. It takes
+// further `AND` conditions.
+const emptySubsectionsWhere = `w.leads = 'subsection' AND NOT w.closed
+  AND NOT EXISTS (SELECT 1 FROM workspaces WHERE NOT workspaces.closed AND ` + rootSubsectionColumn + ` = w.id)`
 
 // prunedSubsectionCondition holds of every subsection that lasts only while it
-// has a constituent: one an agent created, and the one-shots subsection.
-const prunedSubsectionCondition = `(created_by IS NOT NULL OR one_shots)`
+// has a constituent: one an agent created.
+const prunedSubsectionCondition = `w.requested_by IS NOT NULL`
 
-// emptyPrunedSubsectionsQuery selects every subsection that lasts only while
+// emptyPrunedSubsectionsWhere selects every subsection that lasts only while
 // it has a constituent and that no open workspace sits in.
-const emptyPrunedSubsectionsQuery = emptySubsectionsQuery + ` AND ` + prunedSubsectionCondition
+const emptyPrunedSubsectionsWhere = emptySubsectionsWhere + ` AND ` + prunedSubsectionCondition
 
-// emptyUserSubsectionsQuery selects every subsection the user created that no
+// emptyUserSubsectionsWhere selects every subsection the user created that no
 // open workspace sits in: the ones the user's close removes (usercloses.go).
-const emptyUserSubsectionsQuery = emptySubsectionsQuery + ` AND NOT ` + prunedSubsectionCondition
+const emptyUserSubsectionsWhere = emptySubsectionsWhere + ` AND NOT ` + prunedSubsectionCondition
 
 // CreateAgentSubsection records a subsection named NAME (trimmed), created by
 // workspace CREATOR's agent, after the members' repository's other
@@ -80,12 +81,11 @@ func (s *store) CreateAgentSubsection(ctx context.Context, creator WorkspaceID, 
 		s.log.Debug(op, "refused a blank subsection name", withError(fields, err))
 		return Subsection{}, err
 	}
-	out := Subsection{ID: NewSubsectionID(), Name: trimmed, CreatedBy: &creator}
-	fields["subsection"] = string(out.ID)
-	if err := malformedPlacement(members, &out.ID, AtEnd{}); err != nil {
+	if err := malformedPlacement(members, nil, AtEnd{}); err != nil {
 		s.log.Error(op, "refused a malformed agent subsection", withError(fields, err))
 		return Subsection{}, err
 	}
+	var out Subsection
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		var creatorRepo RepoID
 		if err := scanWorkspaceRow(ctx, tx, creator, "repo_id", &creatorRepo); err != nil {
@@ -98,10 +98,12 @@ func (s *store) CreateAgentSubsection(ctx context.Context, creator WorkspaceID, 
 		if err != nil {
 			return err
 		}
-		if err := scanWorkspaceRow(ctx, tx, root, "repo_id", &out.Repo); err != nil {
+		var repo RepoID
+		if err := scanWorkspaceRow(ctx, tx, root, "repo_id", &repo); err != nil {
 			return err
 		}
-		return fileIntoNewPrunedSubsection(ctx, tx, &out, members)
+		out, err = fileIntoNewAgentSubsection(ctx, tx, repo, trimmed, creator, members)
+		return err
 	})
 	if err != nil {
 		return Subsection{}, err
@@ -109,34 +111,33 @@ func (s *store) CreateAgentSubsection(ctx context.Context, creator WorkspaceID, 
 	return out, nil
 }
 
-// fileIntoNewPrunedSubsection records SUB (an agent-created subsection, or
-// the one-shots one, with its Repo set) after its repository's other
-// subsections and places the families of MEMBERS in it, inside TX: the one
-// write behind an agent's subsection create and a register that files its
-// workspace into a new subsection. A subsection none of whose members is open
-// is ErrNoOpenConstituent.
-func fileIntoNewPrunedSubsection(ctx context.Context, tx *sql.Tx, sub *Subsection, members []WorkspaceID) error {
-	if err := insertSubsection(ctx, tx, sub); err != nil {
-		return err
+// fileIntoNewAgentSubsection records a subsection named NAME, created by
+// CREATOR's agent, after REPO's other entries, and places the families of
+// MEMBERS in it, inside TX: the one write behind an agent's subsection create.
+// A subsection none of whose members is open is ErrNoOpenConstituent.
+func fileIntoNewAgentSubsection(ctx context.Context, tx *sql.Tx, repo RepoID, name string, creator WorkspaceID, members []WorkspaceID) (Subsection, error) {
+	sub, err := insertSubsection(ctx, tx, repo, SpaceSubsection, name, &creator)
+	if err != nil {
+		return Subsection{}, err
 	}
 	if err := placeFamilies(ctx, tx, members, &sub.ID, AtEnd{}); err != nil {
-		return err
+		return Subsection{}, err
 	}
-	empty, err := sqlrows.ListRows(ctx, tx, emptyPrunedSubsectionsQuery+` AND id = ?`, scanSubsection, sub.ID)
+	empty, err := leadSubsections(ctx, tx, emptyPrunedSubsectionsWhere+` AND w.id = ?`, sub.ID)
 	if err != nil {
-		return err
+		return Subsection{}, err
 	}
 	if len(empty) > 0 {
-		return ErrNoOpenConstituent
+		return Subsection{}, ErrNoOpenConstituent
 	}
-	return nil
+	return leadSubsection(ctx, tx, sub.ID)
 }
 
 // pruneEmptySubsections removes, inside TX, every subsection that lasts only
 // while it has a constituent and that no open workspace sits in, and answers
 // them for the record the commit makes.
 func pruneEmptySubsections(ctx context.Context, tx *sql.Tx) ([]Subsection, error) {
-	empty, err := sqlrows.ListRows(ctx, tx, emptyPrunedSubsectionsQuery, scanSubsection)
+	empty, err := leadSubsections(ctx, tx, emptyPrunedSubsectionsWhere)
 	if err != nil {
 		return nil, err
 	}

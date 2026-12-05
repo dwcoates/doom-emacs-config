@@ -1,8 +1,9 @@
 package wsm
 
 import (
-	"agent-repld/internal/sqlrows"
 	"context"
+	"errors"
+	"fmt"
 )
 
 // THE ONE-SHOTS SUBSECTION GATHERS THE ONE-SHOTS THE USER DISPATCHED (owner
@@ -37,12 +38,20 @@ ALTER TABLE subsections ADD COLUMN one_shots INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX subsections_one_shots ON subsections(repo_id) WHERE one_shots;
 `
 
-// oneShotsSubsection answers repository REPO's one-shots subsection, read
-// through Q, and false when it has none.
-func oneShotsSubsection(ctx context.Context, q sqlrows.Querier, repo RepoID) (Subsection, bool, error) {
-	subs, err := sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND one_shots`, scanSubsection, repo)
-	if err != nil || len(subs) == 0 {
-		return Subsection{}, false, err
+// ErrNoOneShotsSpace is a repository with no one-shots space: a built-in
+// space made with the repository itself is missing. It is a broken store,
+// never an ordinary answer.
+var ErrNoOneShotsSpace = errors.New("wsm: the repository has no one-shots space")
+
+// oneShotsSubsection answers repository REPO's one-shots space, read through
+// Q, standing or not.
+func oneShotsSubsection(ctx context.Context, q spaceQuerier, repo RepoID) (Subsection, error) {
+	subs, err := leadSubsections(ctx, q, `w.repo_id = ? AND w.leads = 'one_shots' AND NOT w.closed`, repo)
+	if err != nil {
+		return Subsection{}, err
 	}
-	return subs[0], true, nil
+	if len(subs) == 0 {
+		return Subsection{}, fmt.Errorf("wsm: repository %s: %w", repo, ErrNoOneShotsSpace)
+	}
+	return subs[0], nil
 }

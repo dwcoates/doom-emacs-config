@@ -474,6 +474,9 @@ var migrations = []migration{
 	// IT IS ADDITIVE: two defaulted columns and an index the previous build
 	// never names (spacekind.go).
 	{To: 240, Name: "space_kinds", Kind: MigrationAdditive, DDL: spaceKindsDDL},
+	// IT IS ADDITIVE: rows the previous build reads in both shapes, every
+	// retired shape kept as it stood (spacetreemigration.go).
+	{To: 241, Name: "space_tree", Kind: MigrationAdditive, DDL: worktreeOwedFailureDDL, Rewrite: fileIntoSpaceTree},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

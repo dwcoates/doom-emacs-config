@@ -75,6 +75,7 @@ import (
 	"agent-repld/internal/netwatch"
 	"agent-repld/internal/newsdigestfront"
 	"agent-repld/internal/opentabs"
+	"agent-repld/internal/owedworktrees"
 	"agent-repld/internal/pageheld"
 	"agent-repld/internal/pagesupersede"
 	"agent-repld/internal/paint"
@@ -381,6 +382,21 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	git, err := gitclient.New(p.Surfaces)
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: build the git client: %w", err)
+	}
+	// THE OWED WORKTREES ARE MADE ONLY BY THE STATE ROOT'S LAST DAEMON
+	// (internal/owedworktrees): a fresh boot has no older daemon, and a
+	// joining successor waits until none runs (the rollout controller's
+	// elders-gone signal, bound below once the controller exists).
+	var lastDaemon func() <-chan struct{}
+	owedWorktrees, err := owedworktrees.New(owedworktrees.Deps{
+		DB:    p.DB,
+		Git:   git,
+		Begin: func() <-chan struct{} { return lastDaemon() },
+		Bound: workspace.DefaultWorktreeBound,
+		Log:   p.Surfaces,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: build the owed worktrees' maker: %w", err)
 	}
 	// ONE READING OF THE ROOTS: the resolver routes a workspace to the work
 	// account by roots.MultiRepoRoot, and CreateProject makes a work project
@@ -1157,8 +1173,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	}
 
 	fleet, err = workspace.NewFleet(workspace.FleetDeps{
-		Features: p.Opts.features,
-		Network:  network,
+		OwedWorktrees: owedWorktrees,
+		Features:      p.Opts.features,
+		Network:       network,
 		// THE STORE'S READ-ONLY FACE, dialled beside the store socket every
 		// shim is handed: the daemon reads every workspace's history there,
 		// and never writes the store.
@@ -1616,6 +1633,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: build the rollout controller: %w", err)
 	}
 	rolloutRef.bind(rolloutController)
+	lastDaemon = func() <-chan struct{} {
+		if p.Opts.joining == "" {
+			return noElders
+		}
+		return rolloutController.EldersGone()
+	}
 
 	// ---- the deploy ----
 
@@ -1871,8 +1894,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	}
 
 	verbs, err := workspace.New(workspace.Deps{
-		Lifecycle: deployConfig,
-		Instance:  p.Instance,
+		OwedWorktrees: owedWorktrees,
+		Lifecycle:     deployConfig,
+		Instance:      p.Instance,
 		// A NUKED THREAD'S GRAPH is deleted through the chat service, which
 		// also forgets what it held of the thread.
 		Threads: chatService,
@@ -2166,6 +2190,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		}},
 		{Name: "branch_commits", Run: commitRecounter.Run},
 		{Name: "cache_lapse", Run: cacheKeeper.Run},
+		{Name: "owed_worktrees", Run: owedWorktrees.Run},
 		// THE DIGEST WATCH DIALS ONLY ONCE THE STANDALONE STEP HAS RETURNED,
 		// for the reason the persistent-wifi standing watch does.
 		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},
@@ -3313,3 +3338,11 @@ func onBothStatusSurfaces(footerSet, rosterSet func(ids.WorkspaceID, bool)) func
 		rosterSet(ws, on)
 	}
 }
+
+// noElders is the last-daemon latch of a daemon that never joined: no older
+// daemon of its state root runs, so it is closed from the start.
+var noElders = func() <-chan struct{} {
+	closed := make(chan struct{})
+	close(closed)
+	return closed
+}()

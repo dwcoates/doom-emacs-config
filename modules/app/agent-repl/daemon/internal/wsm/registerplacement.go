@@ -95,9 +95,12 @@ func IsPlacementRefusal(err error) bool {
 // existing subsection joined, or the new one to create, and the families
 // gathered into it.
 type resolvedPlacement struct {
-	into   *SubsectionID
-	create *Subsection
-	gather []WorkspaceID
+	into *SubsectionID
+	// create names the agent's new subsection the placement makes, empty
+	// for none; its creator is the placement's CreatedBy.
+	create  string
+	creator WorkspaceID
+	gather  []WorkspaceID
 }
 
 // gatherCandidate is one workspace row a placement's gather names.
@@ -146,7 +149,7 @@ func scanGatherCandidate(row interface{ Scan(...any) error }) (gatherCandidate, 
 // both run it, so what the first accepts the second accepts unless the store
 // moved between them, and then the second refuses with the same typed error.
 // PARENT is the fact of the workspace being placed.
-func checkPlacement(ctx context.Context, q sqlrows.Querier, repo RepoID, p RegisterPlacement, parent *WorkspaceID) (resolvedPlacement, error) {
+func checkPlacement(ctx context.Context, q spaceQuerier, repo RepoID, p RegisterPlacement, parent *WorkspaceID) (resolvedPlacement, error) {
 	if p.targets() != 1 {
 		panic(fmt.Sprintf("wsm: a placement names exactly one of an existing subsection, a new one and the one-shots one: %+v", p))
 	}
@@ -160,17 +163,14 @@ func checkPlacement(ctx context.Context, q sqlrows.Querier, repo RepoID, p Regis
 		return resolvedPlacement{}, ErrPlacementOnChild
 	}
 	if p.OneShots {
-		sub, found, err := oneShotsSubsection(ctx, q, repo)
+		sub, err := oneShotsSubsection(ctx, q, repo)
 		if err != nil {
 			return resolvedPlacement{}, err
 		}
-		if found {
-			return resolvedPlacement{into: &sub.ID}, nil
-		}
-		return resolvedPlacement{create: &Subsection{ID: NewSubsectionID(), Repo: repo, Name: OneShotsSubsectionName, OneShots: true}}, nil
+		return resolvedPlacement{into: &sub.ID}, nil
 	}
 	if p.New == nil {
-		subs, err := sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? AND name = ? ORDER BY place`, scanSubsection, repo, strings.TrimSpace(p.Into))
+		subs, err := leadSubsections(ctx, q, `w.repo_id = ? AND w.name = ? AND w.leads = 'subsection' AND NOT w.closed`, repo, strings.TrimSpace(p.Into))
 		if err != nil {
 			return resolvedPlacement{}, err
 		}
@@ -183,13 +183,13 @@ func checkPlacement(ctx context.Context, q sqlrows.Querier, repo RepoID, p Regis
 	if err != nil {
 		return resolvedPlacement{}, err
 	}
-	out := resolvedPlacement{create: &Subsection{ID: NewSubsectionID(), Repo: repo, Name: name, CreatedBy: &p.CreatedBy}}
+	out := resolvedPlacement{create: name, creator: p.CreatedBy}
 	seen := map[WorkspaceID]bool{}
 	for _, gathered := range p.New.Gather {
 		// An open workspace of the name outranks a closed one.
-		rows, err := sqlrows.ListRows(ctx, q, `SELECT w.id, w.kind, w.closed, w.parent_id, w.subsection_id, w.dir = r.dir
-			FROM workspaces AS w JOIN repositories AS r ON r.id = w.repo_id
-			WHERE w.repo_id = ? AND w.name = ? ORDER BY w.closed, w.place`, scanGatherCandidate, repo, gathered)
+		rows, err := sqlrows.ListRows(ctx, q, `SELECT workspaces.id, workspaces.kind, workspaces.closed, `+readParentColumn+`, `+rootSubsectionColumn+`, workspaces.leads = 'repository'
+			FROM workspaces WHERE workspaces.repo_id = ? AND workspaces.name = ? AND workspaces.leads NOT IN ('subsection', 'one_shots')
+			ORDER BY workspaces.closed, workspaces.place`, scanGatherCandidate, repo, gathered)
 		if err != nil {
 			return resolvedPlacement{}, err
 		}
@@ -253,9 +253,14 @@ func (s *store) RefusePlacement(ctx context.Context, repoDir string, p RegisterP
 // an agent's or the one-shots one, both of which last only while they have a
 // constituent.
 func applyPlacement(ctx context.Context, tx *sql.Tx, id WorkspaceID, r resolvedPlacement) error {
-	if r.create == nil {
+	if r.create == "" {
 		err := placeFamilies(ctx, tx, []WorkspaceID{id}, r.into, AtEnd{})
 		return err
 	}
-	return fileIntoNewPrunedSubsection(ctx, tx, r.create, append(append([]WorkspaceID{}, r.gather...), id))
+	var repo RepoID
+	if err := scanWorkspaceRow(ctx, tx, id, "repo_id", &repo); err != nil {
+		return err
+	}
+	_, err := fileIntoNewAgentSubsection(ctx, tx, repo, r.create, r.creator, append(append([]WorkspaceID{}, r.gather...), id))
+	return err
 }

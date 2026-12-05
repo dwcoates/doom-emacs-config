@@ -125,11 +125,3 @@ func workspaceLeads(ctx context.Context, q rowQuerier, id WorkspaceID) (SpaceKin
 	}
 	return leads, nil
 }
-
-// LeadsASubsection reports whether the workspace leads a subsection's space:
-// a subsection, or the repository's one-shots. Until spaces are drawn as
-// their leads, such a lead stands in the arrangement as its subsection
-// (ReadArrangement), whose id is its own.
-func (w Workspace) LeadsASubsection() bool {
-	return w.Leads == SpaceSubsection || w.Leads == SpaceOneShots
-}

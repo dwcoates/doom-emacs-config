@@ -194,6 +194,12 @@ type DB interface {
 	// ReadArrangement reads the workspaces, repositories and subsections as
 	// ONE snapshot (arrange.go).
 	ReadArrangement(ctx context.Context) (Arrangement, error)
+	// OwedWorktrees loads every open workspace still owing a worktree the
+	// daemon has to make (worktreeowed.go).
+	OwedWorktrees(ctx context.Context) ([]Workspace, error)
+	// SettleOwedWorktree records how making a workspace's owed worktree
+	// ended: made (empty failure) or failed, never made again unasked.
+	SettleOwedWorktree(ctx context.Context, id WorkspaceID, failure string) error
 	// ReadRegistry reads every workspace and every repository as ONE
 	// snapshot (workspaces.go).
 	ReadRegistry(ctx context.Context) (Registry, error)
