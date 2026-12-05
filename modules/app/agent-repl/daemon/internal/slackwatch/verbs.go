@@ -1,6 +1,7 @@
 package slackwatch
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -396,7 +397,7 @@ type Login struct {
 
 // Status answers the login, every subscription and the reaction initiator.
 func (w *Watcher) Status(ctx context.Context) (Login, []watcherstore.SlackThreadSubscription, watcherstore.SlackReactionSettings, PollState, error) {
-	if _, err := w.login(ctx); err != nil && ctx.Err() != nil {
+	if _, err := w.login(ctx); standdown.CutShort(ctx, err) {
 		return Login{}, nil, watcherstore.SlackReactionSettings{}, PollState{}, ctx.Err()
 	}
 	w.mu.Lock()

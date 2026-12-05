@@ -1,6 +1,7 @@
 package prwatch
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"encoding/json"
 	"errors"
@@ -155,7 +156,7 @@ func (w *Watcher) AnchorQueue(ctx context.Context, subscriber ids.WorkspaceID, o
 // every subscription to it.
 func (w *Watcher) pollQueues(ctx context.Context, queues *queueReads) {
 	subs, err := w.deps.Store.LiveGithubMergeQueueSubscriptions(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		w.deps.Log.Debug(opQueuePoll, "the queue poll stopped with its context", nil)
 		return
 	}

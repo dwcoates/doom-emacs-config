@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"agent-repld/internal/standdown"
 	"bufio"
 	"context"
 	"errors"
@@ -64,7 +65,7 @@ func (g *gateRun) runOnService(ctx context.Context, dir string, argv []string) (
 	}
 	fields := dlog.Context{"workspace": string(r.ws), "round": g.round.n, "run": run}
 	switch {
-	case watchErr != nil && ctx.Err() != nil:
+	case standdown.CutShort(ctx, watchErr):
 		g.leaveOrStop(ctx, run, fields)
 		return scriptrunner.Run{}, "", ctx.Err()
 	case errors.Is(watchErr, testsclient.ErrUnknownRun):

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"agent-repld/internal/standdown"
 	"bufio"
 	"context"
 	"errors"
@@ -390,7 +391,7 @@ relay:
 		return outcome, sendErr
 	}
 	switch {
-	case result.err != nil && ctx.Err() != nil:
+	case standdown.CutShort(ctx, result.err):
 		// THE CALLER LEFT (its command was interrupted, or its session ended),
 		// which cancels the run and kills its script: the run is stopped as
 		// asked, no failure of the runner's (2026-11-16, "scriptrunner: run

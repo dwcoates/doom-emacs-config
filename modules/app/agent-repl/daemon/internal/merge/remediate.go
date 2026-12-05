@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -466,7 +467,7 @@ func (o *orchestrator) waitThenReturn(ctx context.Context, ws ids.WorkspaceID, r
 		log.Info(opRemediate, "the merge remediates out of line; it returns to the line once its repairing turn ends", fields)
 		closed, err := o.reattachTurn(ctx, ws, fields, ids.TurnID(doc.Turn), doc.Brief, why.origin())
 		switch {
-		case err != nil && ctx.Err() != nil:
+		case standdown.CutShort(ctx, err):
 			log.Info(opRemediate, "the wait on the repairing turn was withdrawn", fields)
 			return
 		case err != nil:
