@@ -42,7 +42,6 @@
  * test-side wrap of a page-wide observer the production context already
  * exposes for exactly this purpose (`webapp/src/rpc/context.ts`).
  */
-import type { JsonObject } from "@bufbuild/protobuf";
 
 import type { MountedApp } from "../integration/harness";
 import { realNow } from "../real-clock";
@@ -288,6 +287,6 @@ export async function shipSamples(app: MountedApp, recorders: PerfRecorder[]): P
   await app.ctx.client.clientLog({
     source: { case: "workspace", value: app.ctx.workspace },
     record: layerRecord(PERF_SAMPLES_OPERATION, "the webapp layer's perf phase finished; its percentiles ride this record's context",
-      context as unknown as JsonObject),
+      context),
   });
 }

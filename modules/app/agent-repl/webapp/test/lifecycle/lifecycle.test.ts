@@ -785,9 +785,9 @@ describe("startLifecycle: the handover", () => {
       },
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const hold = ctx.holdForAdoption;
-    const settled = ctx.adoptionSettled;
-    const quiesce = ctx.quiesce;
+    const hold = ctx.holdForAdoption.bind(ctx);
+    const settled = ctx.adoptionSettled.bind(ctx);
+    const quiesce = ctx.quiesce.bind(ctx);
     vi.spyOn(ctx, "holdForAdoption").mockImplementation(() => {
       events.push("hold");
       hold();

@@ -555,7 +555,7 @@ export function sharedMount(options: SharedMountOptions = {}): SharedMount {
       // THE STORAGE IS THE DISPLACING CASE'S: every slice clears its own at
       // its end, so what stands now is what the case arranged for its fresh
       // boot to read, which the shared page's stop must not wipe.
-      const arranged = Object.entries({ ...window.localStorage });
+      const arranged = Object.entries<string>({ ...window.localStorage });
       await app.stop();
       for (const [key, value] of arranged) window.localStorage.setItem(key, value);
     };

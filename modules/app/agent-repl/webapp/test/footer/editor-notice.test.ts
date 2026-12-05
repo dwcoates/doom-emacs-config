@@ -81,7 +81,8 @@ describe("editorNoticeTransient", () => {
     // Assert
     expect(transient.at?.atMs).toBe(BigInt(AT));
     expect(transient.expiry?.expiresAtMs).toBe(BigInt(AT + TRANSIENT_WINDOW_MS));
-    expect(transient.kind).toEqual({ case: "editorNotice", value: expect.objectContaining({ text: "editing held prompt" }) });
+    expect(transient.kind.case).toBe("editorNotice");
+    expect(transient.kind.case === "editorNotice" ? transient.kind.value.text : undefined).toBe("editing held prompt");
   });
 });
 

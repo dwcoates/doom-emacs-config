@@ -34,7 +34,7 @@
  * The page's own shell comes from `index.html` itself, so this cannot drift
  * from the file the daemon serves.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -214,7 +214,7 @@ describe("taking the logger out", () => {
 describe("the webapp's boot against a real page", () => {
   let realFetch: typeof globalThis.fetch;
   let realQueueMicrotask: typeof globalThis.queueMicrotask;
-  let consoleError: ReturnType<typeof vi.spyOn>;
+  let consoleError: MockInstance<typeof console.error>;
 
   beforeEach(() => {
     realQueueMicrotask = globalThis.queueMicrotask;

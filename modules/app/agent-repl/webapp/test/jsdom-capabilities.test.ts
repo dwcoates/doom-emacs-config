@@ -56,7 +56,8 @@ describe("the jsdom capabilities", () => {
     const el = document.createElement("span");
     document.body.append(el);
     for (let file = 0; file < 20000; file += 1) {
-      const beneath = window.getComputedStyle;
+      const standing: unknown = Reflect.get(window, "getComputedStyle");
+      const beneath = standing as typeof window.getComputedStyle;
       window.getComputedStyle = (element: Element, pseudo?: string | null): CSSStyleDeclaration => beneath(element, pseudo);
       installJsdomCapabilities();
     }

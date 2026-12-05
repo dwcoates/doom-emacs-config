@@ -69,6 +69,11 @@ beforeEach(() => {
   document.body.replaceChildren();
 });
 
+/** A matcher for a census record's feed geometry holding these fields (vitest types its matchers `any`). */
+function geometryWith(fields: Record<string, number>): unknown {
+  return expect.objectContaining(fields);
+}
+
 describe("installPageCensus", () => {
   it("states the page's size and visibility at INFO each census interval", async () => {
     // Arrange
@@ -122,7 +127,7 @@ describe("installPageCensus", () => {
 
     // Assert
     expect(await censusRecords()).toEqual([
-      expect.objectContaining({ feed_geometry: expect.objectContaining({ root_rows: 1, rows_in_view: 1 }) }),
+      expect.objectContaining({ feed_geometry: geometryWith({ root_rows: 1, rows_in_view: 1 }) }),
     ]);
   });
 
@@ -139,7 +144,7 @@ describe("installPageCensus", () => {
       expect.objectContaining({
         level: "warn",
         visibility: document.visibilityState,
-        feed_geometry: expect.objectContaining({ scroll_top: 1500, root_rows: 1, rows_in_view: 0 }),
+        feed_geometry: geometryWith({ scroll_top: 1500, root_rows: 1, rows_in_view: 0 }),
       }),
     ]);
   });

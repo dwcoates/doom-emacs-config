@@ -509,6 +509,16 @@ var Suites = []Suite{
 			// scan read as data, and the scripts its npm hooks run.
 			"proto/vocab/", "images/",
 			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs",
+			// The eslint run (rules/eslint.rules.test.ts) lints the whole
+			// package under its flat config and typed program: the config,
+			// the tsconfig, the package files, the root-level scripts and
+			// configs it lints, and the generated protobuf code and shared
+			// logging package the program imports.
+			"webapp/eslint.config.js", "webapp/tsconfig.json", "webapp/package.json", "webapp/package-lock.json",
+			"webapp/bin/", "webapp/knip.json", "webapp/vite-cache.ts", "webapp/protobuf-runtime-aliases.ts", "webapp/vite.config.ts",
+			"webapp/vitest.config.ts", "webapp/vitest.integration.config.ts", "webapp/vitest.rules.config.ts",
+			"webapp/vitest.webapp-layer.config.ts", "webapp/vitest.webkit.config.ts",
+			"proto/gen/ts/", "proto/ts/", "agent-shim/logging/ts/",
 		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
 	// The shim's integration files spawn its bundle and its lock helper
 	// (dist/main.js, dist/shim-lock): `pretest:integration` builds both, as
