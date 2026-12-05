@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { catalogOption } from "../../src/convert/model-catalog.js";
@@ -39,5 +42,17 @@ describe("catalogOption", () => {
   it("finds nothing in an empty catalog", () => {
     // Arrange, Act, Assert.
     expect(catalogOption([], "opus")).toBeUndefined();
+  });
+
+  it("is the session engine's one catalog lookup", () => {
+    // Arrange.
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../../src/engine/session.ts"),
+      "utf8",
+    );
+    // Act.
+    const handRolled = source.match(/resolvedModel\?\.name\s*===|model\?\.name\s*===/g) ?? [];
+    // Assert: every lookup of a model in the catalog goes through catalogOption.
+    expect(handRolled).toEqual([]);
   });
 });
