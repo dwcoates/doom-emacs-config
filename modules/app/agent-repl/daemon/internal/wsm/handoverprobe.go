@@ -94,6 +94,7 @@ func corpusSteps() [][]corpusStep {
 		corpusSessionsAndTurns,
 		corpusMergeRows,
 		corpusChecksAndNotices,
+		corpusEditorAndAccounts,
 	}
 }
 
@@ -105,6 +106,7 @@ func readSteps() [][]readStep {
 		readSessionsAndTurns,
 		readMergeRows,
 		readChecksAndNotices,
+		readEditorAndAccounts,
 	}
 }
 
