@@ -99,3 +99,14 @@ landing of its own (C), recorded here when it lands.
     previous build's daemon is never refused.
   - A lead holding its repository's queue bypass mode still lands as
     `bypassing_queue`, its standing naming it a lead.
+
+### 4. A create is never into the merge queue's space (`agentrepl.v1.CreateWorkspaceError.merge_queue_space`)
+
+- What: a create whose parent is the merge queue's lead is refused with the
+  new arm `merge_queue_space`, as the retarget's arm of the same name refuses
+  a filing.
+- Why: the merge queue space is joined only by a merge (coordinator ruling
+  6), and `create -parent SPACE` names a space as `set -parent` does.
+- Consequences: a create into any other space's lead is a filing. It lands on
+  the primary branch by default, since a lead has no branch, and only the
+  lead's own create is followed by it (coordinator ruling 5, B35).
