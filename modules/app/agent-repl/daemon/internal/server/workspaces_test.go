@@ -1402,12 +1402,11 @@ func TestSetWorkspaceParentHandsTheTargetToTheRetarget(t *testing.T) {
 		}, retargetCall{ws: testWorkspaceID, keep: true, landing: "ws-into"}},
 		{"an agent adopting the workspace under itself names itself the asker", &agentreplv1.SetWorkspaceParentRequest{
 			Workspace: ref(), Parent: childOf(&workspacev1.WorkspaceRef{Id: string(parentWorkspaceID), Dir: "/tmp/agent-repl-parent"}),
-			Requester: &agentreplv1.WorkspaceRequester{Asker: &agentreplv1.WorkspaceRequester_Workspace{Workspace: &agentreplv1.WorkspaceRequesterWorkspace{
-				Workspace: &workspacev1.WorkspaceRef{Id: string(parentWorkspaceID)}}}},
+			Requester: workspaceRequester(&workspacev1.WorkspaceRef{Id: string(parentWorkspaceID)}),
 		}, retargetCall{ws: testWorkspaceID, parent: string(parentWorkspaceID), asker: string(parentWorkspaceID)}},
 		{"the user asking by name names no asker", &agentreplv1.SetWorkspaceParentRequest{
 			Workspace: ref(), Parent: childOf(&workspacev1.WorkspaceRef{Id: string(parentWorkspaceID), Dir: "/tmp/agent-repl-parent"}),
-			Requester: &agentreplv1.WorkspaceRequester{Asker: &agentreplv1.WorkspaceRequester_User{User: &agentreplv1.WorkspaceRequesterUser{}}},
+			Requester: userRequester(),
 		}, retargetCall{ws: testWorkspaceID, parent: string(parentWorkspaceID)}},
 	}
 	for _, tt := range tests {
