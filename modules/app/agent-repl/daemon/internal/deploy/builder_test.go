@@ -640,7 +640,7 @@ func TestEveryBuildStepIsATrackedTarget(t *testing.T) {
 			b.Launcher, b.WifiInstalled, b.Override = tt.launcher, tt.wifi, tt.override
 			tracker, err := hotreload.New(hotreload.Deps{
 				Feed:          discardFeed{},
-				Mediator:      func(context.Context) (ids.WorkspaceID, bool, error) { return "mediator", true, nil },
+				Lead:          func(context.Context) (ids.WorkspaceID, bool, error) { return "lead", true, nil },
 				WorkspaceName: func(_ context.Context, ws ids.WorkspaceID) (string, error) { return string(ws), nil },
 				Launcher:      tt.launcher,
 				Now:           time.Now,

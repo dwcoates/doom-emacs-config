@@ -169,12 +169,12 @@ func TestEveryScriptOutsideADeployRunRunsThroughRunKeptScript(t *testing.T) {
 // loop over the submissions by workspace fails here.
 func TestEverySubmissionFilterGoesThroughSubmissionsTo(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
-	for _, file := range []string{"mediation_test.go", "escalation_test.go"} {
+	for _, file := range []string{"deploycheck_test.go", "escalation_test.go"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n := strings.Count(string(src), "range h.queue.submissions {\n\t\tif sub.WS =="); n != 0 && !(file == "mediation_test.go" && n == 1) {
+		if n := strings.Count(string(src), "range h.queue.submissions {\n\t\tif sub.WS =="); n != 0 && !(file == "deploycheck_test.go" && n == 1) {
 			t.Fatalf("%s filters the submissions by workspace by hand %d times; use submissionsTo", file, n)
 		}
 	}
@@ -185,8 +185,8 @@ func TestEverySubmissionFilterGoesThroughSubmissionsTo(t *testing.T) {
 // could leave its chain running, fails here.
 func TestEveryCheckReleaseGoesThroughReleaseCheck(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
-	if sites := sourcescan.Sites(t, internalMergeDir, "DB.ReleaseMediation("); !slices.Equal(sites, []string{"mediation.go"}) {
-		t.Fatalf("checks are released in %v, want only releaseCheck in mediation.go", sites)
+	if sites := sourcescan.Sites(t, internalMergeDir, "DB.ReleaseDeployCheck("); !slices.Equal(sites, []string{"deploycheck.go"}) {
+		t.Fatalf("checks are released in %v, want only releaseCheck in deploycheck.go", sites)
 	}
 }
 
@@ -195,8 +195,8 @@ func TestEveryCheckReleaseGoesThroughReleaseCheck(t *testing.T) {
 // here.
 func TestEveryStillOwedTestGoesThroughOwes(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
-	if sites := sourcescan.Sites(t, internalMergeDir, ".OwedAt.Equal("); !slices.Equal(sites, []string{"mediation.go"}) {
-		t.Fatalf("an owed check's instant is compared in %v, want only owes in mediation.go", sites)
+	if sites := sourcescan.Sites(t, internalMergeDir, ".OwedAt.Equal("); !slices.Equal(sites, []string{"deploycheck.go"}) {
+		t.Fatalf("an owed check's instant is compared in %v, want only owes in deploycheck.go", sites)
 	}
 }
 
@@ -209,7 +209,7 @@ func TestEveryListedQueueLookupGoesThroughQueueKeyed(t *testing.T) {
 	// Act, Assert: no other code compares a listed queue's key by hand.
 	for _, file := range sourcescan.Production(t, internalMergeDir) {
 		n := len(byHand.FindAllIndex(file.Source, -1))
-		if n > 0 && file.Name != "mediation.go" {
+		if n > 0 && file.Name != "deploycheck.go" {
 			t.Fatalf("%s compares a listed queue's key by hand; use queueKeyed", file.Name)
 		}
 		total += n
@@ -224,8 +224,8 @@ func TestEveryListedQueueLookupGoesThroughQueueKeyed(t *testing.T) {
 // fails here.
 func TestEveryFinishPhaseGoesThroughFinishPhase(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
-	if sites := sourcescan.Sites(t, internalMergeDir, "f.ServesEscalation, MediatorPhaseFixing"); !slices.Equal(sites, []string{"mediatormetrics.go"}) {
-		t.Fatalf("a finish's phase is spelled in %v, want only finishPhase in mediatormetrics.go", sites)
+	if sites := sourcescan.Sites(t, internalMergeDir, "f.ServesEscalation, LeadPhaseFixing"); !slices.Equal(sites, []string{"leadmetrics.go"}) {
+		t.Fatalf("a finish's phase is spelled in %v, want only finishPhase in leadmetrics.go", sites)
 	}
 }
 
@@ -385,7 +385,7 @@ func TestEveryRebaseRecordIsWrittenByRecordRebase(t *testing.T) {
 func TestEveryCheckTurnMarkGoesThroughSubmitMarkedTurn(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
 	// Arrange
-	marks := regexp.MustCompile(`DB\.(MarkMediationResumed|MarkProductionCheckPrompted|MarkProductionCheckResumed)\(`)
+	marks := regexp.MustCompile(`DB\.(MarkDeployCheckResumed|MarkProductionCheckPrompted|MarkProductionCheckResumed)\(`)
 
 	// Act, Assert: each such record is made inside submitMarkedTurn's mark.
 	for _, file := range sourcescan.Production(t, internalMergeDir) {
@@ -933,7 +933,7 @@ func TestEveryDrainStepGoesThroughDrainStep(t *testing.T) {
 
 	// Assert
 	if len(steps) != 4 {
-		t.Fatalf("drainStep is called at %v, want the off-queue judgement, the mediation, the admissions and the suspended runs", steps)
+		t.Fatalf("drainStep is called at %v, want the off-queue judgement, the deploy check, the admissions and the suspended runs", steps)
 	}
 	// The two left are not steps of that shape: the terminal waits record
 	// every merge left undrained, and the git stop records what it waited.

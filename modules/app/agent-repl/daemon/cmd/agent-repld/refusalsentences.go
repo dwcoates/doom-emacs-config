@@ -100,7 +100,7 @@ func sayParentNotOpen(e *agentreplv1.WorkspaceParentNotOpen, again string) (stri
 
 // sayInvalidName is the invalid_name sentence, one per rule the name broke:
 // its last component is no slug, a component before it is no prefix, or it
-// ends in a standing workspace's name (a repository's mediator's). A create and a
+// ends in a standing workspace's name (a repository's lead's). A create and a
 // rename refuse a name by the same message, so both say it here.
 func sayInvalidName(n *agentreplv1.CreateWorkspaceInvalidName) (string, error) {
 	switch n.GetRule().(type) {

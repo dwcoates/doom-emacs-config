@@ -34,7 +34,7 @@ const BriefContextSummary = "queue-bypass-context-summary"
 // final responses now say is composed from.
 const BriefRevisionsTold = "response-revision-told"
 
-// BriefProductionPaused is the brief the note telling a production mediator
+// BriefProductionPaused is the brief the note telling a repository lead
 // its repository's production checks are paused is composed from.
 const BriefProductionPaused = "production-paused"
 
@@ -66,7 +66,7 @@ const (
 	// agent.
 	opRenameTold = "daemon.prompthandler.rename_told"
 	// opProductionPaused files the note a paused repository's production
-	// mediator's every prompt opens with.
+	// lead's every prompt opens with.
 	opProductionPaused = "daemon.prompthandler.production_paused"
 	// opTreeWrapTold files the note a workspace with a tree-wrap width set
 	// opens each directive prompt with.
@@ -576,10 +576,10 @@ func (h *handler) openWithProductionPause(ctx context.Context, ws ids.WorkspaceI
 	}
 	note, err := productionPausedNote(h.deps.PromptsDir, pause.Since)
 	if err != nil {
-		log.Error(opProductionPaused, "could not compose the note saying production mediation is paused; the prompt was not forwarded", dlog.Context{"cause": err.Error(), "repo": string(repo)})
+		log.Error(opProductionPaused, "could not compose the note saying production checks are paused; the prompt was not forwarded", dlog.Context{"cause": err.Error(), "repo": string(repo)})
 		return nil, none, err
 	}
-	log.Info(opProductionPaused, "the production mediator's prompt opens with the note that its checks are paused", dlog.Context{"repo": string(repo), "brief": BriefProductionPaused})
+	log.Info(opProductionPaused, "the repository lead's prompt opens with the note that its checks are paused", dlog.Context{"repo": string(repo), "brief": BriefProductionPaused})
 	return withNote(said, note, noteOpens), none, nil
 }
 
@@ -706,7 +706,7 @@ func treeWrapNote(promptsDir string, columns uint32) (string, error) {
 }
 
 // productionPausedNote composes the meta-wrapped note saying production
-// mediation is paused, since SINCE.
+// deploy check is paused, since SINCE.
 func productionPausedNote(promptsDir string, since time.Time) (string, error) {
 	brief, err := prompts.Load(promptsDir, BriefProductionPaused)
 	if err != nil {

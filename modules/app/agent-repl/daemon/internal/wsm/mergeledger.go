@@ -14,7 +14,7 @@ import (
 // OpenMergeLedger opens a workspace's ledger for one merge lease. Reopening the
 // same lease's ledger is idempotent; the ledger's intervals are append-only.
 // Its opening instant is a log site mark taken in the same transaction: a
-// landing's start bounds a production span (Mediation.LandingStartedAt), which
+// landing's start bounds a production span (DeployCheck.LandingStartedAt), which
 // the tally then reads exactly (logsites.go).
 func (s *store) OpenMergeLedger(ctx context.Context, id WorkspaceID, lease LeaseID) error {
 	fields := dlog.Context{"workspace": string(id), "lease": string(lease)}

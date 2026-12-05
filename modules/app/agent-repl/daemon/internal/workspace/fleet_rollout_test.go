@@ -2377,7 +2377,7 @@ func TestAwaitTurnEndRefusesATurnNoSessionWillRun(t *testing.T) {
 }
 
 // TestAwaitTurnEndOfAHeldTurnMovesPastAWatcherClosedBeforeIt reproduces
-// 2026-11-21 21:38:14: the deploy mediator awaited a held turn on an adopted
+// 2026-11-21 21:38:14: the merge queue lead awaited a held turn on an adopted
 // inert shim's watcher, the session start the turn's delivery brought up
 // closed that watcher, and the wait must be answered by the turn's end on
 // the started session's watcher rather than by the close.
@@ -2560,7 +2560,7 @@ func TestARelaunchedShimIsPutBackAtThePickedEffort(t *testing.T) {
 
 // A GATE WHOSE ANSWER IS IN FLIGHT OUTLIVES AN INSTALL: the answer's re-open
 // runs on the installed shim, and its views retire when it settles
-// (2026-11-21: a turn-end bounce retired the deploy mediator's gate mid-answer,
+// (2026-11-21: a turn-end bounce retired the merge queue lead's gate mid-answer,
 // and its compaction's spend panicked the footer).
 func TestAnInstallKeepsAGateWhoseAnswerIsInFlightAndDropsOneNobodyAnswers(t *testing.T) {
 	tests := []struct {

@@ -629,7 +629,7 @@ func (x *ListLogSitesCoveredPartial) GetUntilMs() int64 {
 type LogSite struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The site's key. A caller names it back as it was served, such as in the
-	// findings a production mediator dispatches.
+	// findings a repository lead dispatches.
 	Site *LogSiteKey `protobuf:"bytes,10,opt,name=site,proto3" json:"site,omitempty"`
 	// The call's unrendered message, its placeholders ({name}) unfilled. It is
 	// the site's summary: what the call reports, without any one record's

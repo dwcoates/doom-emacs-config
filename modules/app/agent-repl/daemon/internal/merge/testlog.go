@@ -53,7 +53,7 @@ func (o *orchestrator) testLog(lease ids.LeaseID, round int) testLog {
 }
 
 // testsLogOf names round ROUND's tests log of KEY (a merge's lease, a deploy
-// mediator's workspace): THE ONE SHAPE of a tests log's token and path, so
+// lead's workspace): THE ONE SHAPE of a tests log's token and path, so
 // every gate's log is resolved and pruned alike (TestLogPath, IsLog).
 func (o *orchestrator) testsLogOf(key string, round int) testLog {
 	path := filepath.Join(LogsDir(o.deps.StateDir), fmt.Sprintf("%s-tests-%d.log", key, round))
@@ -150,15 +150,15 @@ func (o *orchestrator) TestLogPath(ctx context.Context, ws ids.WorkspaceID, toke
 		return "", refusal("the token is not one this daemon mints", reasonTestLogMalformed, nil)
 	}
 	// A DEPLOY MEDIATOR'S OWN GATE LOG, clicked in its own feed (fixgate.go):
-	// the token names the mediator itself.
+	// the token names the lead itself.
 	if lease == string(ws) {
-		path, isMediator, err := o.fixGateLogPath(ctx, ws, round)
+		path, isLead, err := o.fixGateLogPath(ctx, ws, round)
 		if err != nil {
-			log.Error(op, "could not read whether the workspace is a deploy mediator to resolve a test log token",
+			log.Error(op, "could not read whether the workspace is a merge queue lead to resolve a test log token",
 				dlog.Context{"workspace": string(ws), "token": token, "error": err.Error()})
 			return "", err
 		}
-		if isMediator {
+		if isLead {
 			return o.existingTestLog(ctx, ws, token, path)
 		}
 	}

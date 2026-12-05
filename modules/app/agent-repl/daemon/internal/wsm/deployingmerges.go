@@ -14,9 +14,9 @@ import (
 // This file is each queue's LANDED MERGE STILL DEPLOYING (owner request,
 // 2026-11-24): the merge whose landing's deploy a deploy check is owed of.
 // Its run leaves the queue as its deploy starts, but the queue shows it as
-// deploying, at its front, until the deploy mediator's verdict ends the check
+// deploying, at its front, until the merge queue lead's verdict ends the check
 // (merge.endDeployingMerge): an approval, an escalation, a dispatch, or a
-// release without the mediator's word.
+// release without the lead's word.
 //
 // THE ROW LIVES FROM THE LANDING'S TEARDOWN TO THE CHECK'S END, in the store,
 // because the deploy it waits on replaces the daemon that wrote it: the
@@ -35,9 +35,9 @@ import (
 //   - DeployingCovered: a deploy committed over it (CoverDeployingLandings, at
 //     the deploy's commit, before it reads the checkout), so that deploy's
 //     build carries the landing.
-//   - DeployingChecked: the covering deploy owes its check (OweMediation
+//   - DeployingChecked: the covering deploy owes its check (OweDeployCheck
 //     moves it in the write that owes the check), so that check's end is the
-//     row's end (ReleaseMediation deletes it in the write that releases the
+//     row's end (ReleaseDeployCheck deletes it in the write that releases the
 //     check; an escalation or a dispatch ends it as the check stays owed).
 //
 // A check owed by an earlier deploy therefore never ends a landing its deploy

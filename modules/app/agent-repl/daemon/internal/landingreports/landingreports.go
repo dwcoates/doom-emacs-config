@@ -146,7 +146,7 @@ func (s *Service) CoverLandings(ctx context.Context) error {
 // when coveredOnly (a deploy's own end), else every one (a fresh boot, whose
 // build carries everything that landed before it). Nobody is told here: a
 // change is deployed where its merge leaves the deploy queue, or where the
-// deploy mediator judges its deploy (workspacesubs.Service). DEPLOYERR is how
+// merge queue lead judges its deploy (workspacesubs.Service). DEPLOYERR is how
 // that deploy ended.
 func (s *Service) DeployEnded(ctx context.Context, coveredOnly bool, deployErr error) {
 	log := s.deps.Log.Global()

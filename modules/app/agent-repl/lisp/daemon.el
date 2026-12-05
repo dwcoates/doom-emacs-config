@@ -1718,7 +1718,7 @@ every later daemon inherits its predecessor's environment unchanged."
 
 ;;;; ---- A crash loop is said, since no daemon lives to say it ----
 
-;; A DAEMON THAT DIES AT EVERY BOOT CANNOT TELL ANYONE.  Its deploy mediator
+;; A DAEMON THAT DIES AT EVERY BOOT CANNOT TELL ANYONE.  Its merge queue lead
 ;; is one of its own workspaces, so a daemon that panics seconds into each
 ;; boot never runs it, and its panic stands only in the stdio log (2026-11-21:
 ;; the daemon crash-looped from 15:22 to 15:35, and nothing said so).  This

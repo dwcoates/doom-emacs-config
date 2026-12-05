@@ -22,7 +22,7 @@ import (
 //   - deploy_check_standing: each queue's workspace in each role, and whether
 //     it was briefed yet (its first brief states the role in full, every
 //     later one only the new check), indexed by workspace for every
-//     workspace read's DeployMediator column.
+//     workspace read's MergeQueueLead column.
 //   - merge_queue_repos.deploy_quiet_checks: the checks in a row that ended
 //     with no dispatch and no escalation.
 //   - merge_queue_repos.deploy_compaction_armed: whether a dispatch or an
@@ -34,7 +34,7 @@ import (
 //
 // IT IS ADDITIVE: a new table and two defaulted columns the previous build
 // never names. Its table is RETIRED by layouts 168 and 169
-// (deployMediatorsDDL): the daemon knows only the deploy mediator.
+// (deployMediatorsDDL): the daemon knows only the merge queue lead.
 const deployStandingDDL = `
 CREATE TABLE deploy_check_standing (
   repo_key     TEXT NOT NULL,
@@ -50,19 +50,19 @@ ALTER TABLE merge_queue_repos ADD COLUMN mediation_deploy_ending TEXT NOT NULL D
 `
 
 // deployMediatorsDDL is the layout-168 addition, THE RESTART OF THE DEPLOY
-// CHECKS (owner ruling, 2026-11-17): one deploy mediator per repository
+// CHECKS (owner ruling, 2026-11-17): one merge queue lead per repository
 // checks every deploy, fixes what it dispatches and settles an escalation
 // with the user, and the daemon knows no other deploy check workspace. Every
 // check starts over as though the feature never ran:
 //
-//   - deploy_mediators: each queue's mediator, and whether it was briefed
+//   - deploy_mediators: each queue's lead, and whether it was briefed
 //     yet (its first brief states the role in full, every later one only the
 //     new check), indexed by workspace for every workspace read's
-//     DeployMediator column. It starts empty, so each queue's next check
-//     makes a fresh mediator; the retired deploy_check_standing, which
+//     MergeQueueLead column. It starts empty, so each queue's next check
+//     makes a fresh lead; the retired deploy_check_standing, which
 //     named the intake and fixer workspaces, is dropped by layout 169.
-//   - deploy_mediator_problems: the problems the mediator took on, with no
-//     owner, since the mediator owns every one. It starts empty too; the
+//   - deploy_mediator_problems: the problems the lead took on, with no
+//     owner, since the lead owns every one. It starts empty too; the
 //     retired deploy_problems is dropped by layout 169.
 //   - every check the queues owe is released, with the quiet run, the
 //     compaction arming and every remediation finish under way, so no check
@@ -100,7 +100,7 @@ DELETE FROM deploy_remediation_finishes;
 `
 
 // retiredDeployChecksDDL is the layout-169 contract: the shapes of the
-// intake, fixer and escalation workspaces the deploy mediator replaced
+// intake, fixer and escalation workspaces the merge queue lead replaced
 // (deployMediatorsDDL), which no build from layout 168 on reads.
 const retiredDeployChecksDDL = `
 DROP TABLE deploy_check_standing;
@@ -113,7 +113,7 @@ ALTER TABLE merge_queue_repos DROP COLUMN mediation_escalation;
 
 // retiredQuietCompactionDDL is the layout-178 contract: the quiet-run counter
 // and the compaction arming (deployStandingDDL), which no build from layout
-// 178 on reads. The deploy mediator is compacted when a remediation's deploy
+// 178 on reads. The merge queue lead is compacted when a remediation's deploy
 // starts, and after a check that approved with nothing to fix only when its
 // context passed merge.QuietCheckCompactionTokens, so no count of checks or
 // arming is kept.
@@ -166,11 +166,11 @@ const (
 	DaemonCrashed DeployEnding = "crashed"
 )
 
-// RecordMediationEnding records ENDING on the check REPO owes for the deploy
+// RecordDeployCheckEnding records ENDING on the check REPO owes for the deploy
 // that began at OWED, answering whether that check is the one owed: a newer
 // deploy's check takes no ending of an older one.
-func (s *store) RecordMediationEnding(ctx context.Context, repo RepoKey, owed time.Time, ending DeployEnding) (bool, error) {
-	const op = "daemon.wsm.record_mediation_ending"
+func (s *store) RecordDeployCheckEnding(ctx context.Context, repo RepoKey, owed time.Time, ending DeployEnding) (bool, error) {
+	const op = "daemon.wsm.record_deploy_check_ending"
 	fields := dlog.Context{"repo": string(repo), "owed_at": sqlrows.Nanos(owed), "ending": string(ending)}
 	repo, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {
@@ -196,12 +196,12 @@ func (s *store) RecordMediationEnding(ctx context.Context, repo RepoKey, owed ti
 	return recorded, err
 }
 
-// OwedMediationStart answers the start of the deploy whose check REPO owes
+// OwedDeployCheckStart answers the start of the deploy whose check REPO owes
 // while that check has no ending recorded: a successor that took a deploy
 // over has no start of its own to name the check by, so it reads it here.
 // It answers false when REPO owes no check or its check's deploy ended.
-func (s *store) OwedMediationStart(ctx context.Context, repo RepoKey) (time.Time, bool, error) {
-	const op = "daemon.wsm.owed_mediation_start"
+func (s *store) OwedDeployCheckStart(ctx context.Context, repo RepoKey) (time.Time, bool, error) {
+	const op = "daemon.wsm.owed_deploy_check_start"
 	fields := dlog.Context{"repo": string(repo)}
 	repo, err := s.normalizedRepoKey(op, repo, fields)
 	if err != nil {

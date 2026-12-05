@@ -17,8 +17,10 @@ ruled every case this record rests on, on 2026-12-05.
 3. The lead's session: its standing, its landing and its auto-compaction
    (`shim.v1`).
 
-The rename of every `mediator`/`mediation` message and rpc (B15) is a later
-landing of its own (C), recorded here when it lands.
+4. A create is never into the merge queue's space (`agentrepl.v1`).
+5. The leads' rename: every `mediator`/`mediation` message, field and rpc
+   (B15), landed on its own as landing C (`agentrepl.v1`, `shim.v1`,
+   `repoconfig.v1`).
 
 ## Core design principles
 
@@ -95,8 +97,8 @@ landing of its own (C), recorded here when it lands.
   auto-compaction off, and resuming its production checks turns it back on).
 - Consequences:
   - `main_workspace`, `deploy_mediator` and `production_mediator` are sent
-    only by a daemon before the leads. The shim reads them as the matching
-    lead until landing C retires them.
+    only by a daemon before the leads. The shim read them as the matching
+    lead until landing C retired them (increment 5).
   - `auto_compaction` is optional, and unset means on, so a profile from the
     previous build's daemon is never refused.
   - A lead holding its repository's queue bypass mode still lands as
@@ -112,3 +114,48 @@ landing of its own (C), recorded here when it lands.
 - Consequences: a create into any other space's lead is a filing. It lands on
   the primary branch by default, since a lead has no branch, and only the
   lead's own create is followed by it (coordinator ruling 5, B35).
+
+### 5. The leads' rename (B15, coordinator ruling 11)
+
+- What: every message, field and rpc that said mediator or mediation now says
+  lead, deploy check or production check:
+  - `UpdateProductionMediation*` and `ProductionMediation*` became
+    `agentrepl.v1.UpdateProductionCheck*` and `agentrepl.v1.ProductionCheck*`,
+    in `endpoint_update_production_check.proto`.
+  - `UpdateMergeQueueMediation*` became
+    `agentrepl.v1.UpdateMergeQueueDeployCheck*`, beside
+    `UpdateMergeQueueNotMergeQueueLead` and `UpdateMergeQueueNoDeployCheckOwed`.
+  - `MergeQueueStatusAdvanceMediating*` became
+    `agentrepl.v1.MergeQueueStatusAdvanceChecking*`.
+  - `CreateWorkspaceRequestedByDeployMediator` became
+    `agentrepl.v1.CreateWorkspaceRequestedByMergeQueueLead`, and
+    `MergeLandingOtherwisePathDeployMediator` became
+    `agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead`.
+  - `repoconfig.v1.MediatorAgent` became `repoconfig.v1.LeadAgent`.
+- Retired, their tags and names reserved:
+  - `agentrepl.v1.CreateWorkspaceError.requested_by_production_mediator`
+    (64): nothing raises it since the repository's lead took the checks.
+  - `shim.v1.SessionProfileAgentLanding` tags 5 and 6 (`deploy_mediator`,
+    `production_mediator`) and `shim.v1.SessionProfileAgentStanding` tag 1
+    (`main_workspace`): only a daemon before the leads sent them, and no
+    such daemon starts a session on this build's shim.
+- Handover safety (coordinator ruling 11):
+  - Message renames never cross the wire.
+  - Every renamed field keeps its old protojson name through `json_name`,
+    since the previous build's Emacs decodes protojson by name.
+  - The one path that changed is the rpc, `UpdateProductionMediation` to
+    `UpdateProductionCheck`. A CLI of this build calling a daemon of the one
+    before gets Unimplemented for the rollout's length, and says so as a
+    refusal naming the earlier build (coordinator ruling: accepted).
+- Left as they are:
+  - `frontend.v1.RosterMergeQueueMediation*` and its `mediation` field, which
+    stage 6 deletes with the Merge Queue section.
+  - The `agentrepl_deploy_mediator_*` and `agentrepl_deploy_mediation_seconds`
+    metric names, so their history stays whole.
+  - Stored values: the merge queue lead's workspace name `deploy-mediator`,
+    the landing path `deploy_mediator`, the SQL tables and columns, and the
+    names of past migrations.
+- Consequences: the log operations were renamed too (for example
+  `daemon.merge.mediation` to `daemon.merge.deploy_check`). Layout 248 moves
+  each ignored record kind to its operation's new name, and the production
+  checks read the renamed sites as new for one span.

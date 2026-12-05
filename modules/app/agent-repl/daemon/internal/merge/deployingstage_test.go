@@ -77,22 +77,22 @@ func TestAChecksEndEndsTheLandedMergesDeployingStage(t *testing.T) {
 		end     func(t *testing.T, h *harness)
 		outcome string
 	}{
-		{name: "the mediator approves the deploy", outcome: MediationApproved, end: func(t *testing.T, h *harness) {
-			if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "fine"}); err != nil {
+		{name: "the lead approves the deploy", outcome: DeployCheckApproved, end: func(t *testing.T, h *harness) {
+			if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "fine"}); err != nil {
 				t.Fatalf("approve: %v", err)
 			}
 		}},
-		{name: "the mediator escalates the deploy", outcome: MediationEscalated, end: func(t *testing.T, h *harness) {
-			if err := decideTold(h, Decision{Kind: MediationEscalate, Summary: "yours"}); err != nil {
+		{name: "the lead escalates the deploy", outcome: DeployCheckEscalated, end: func(t *testing.T, h *harness) {
+			if err := decideTold(h, Decision{Kind: DeployCheckEscalate, Summary: "yours"}); err != nil {
 				t.Fatalf("escalate: %v", err)
 			}
 		}},
-		{name: "the mediator dispatches what the deploy broke", outcome: MediationDispatched, end: func(t *testing.T, h *harness) {
+		{name: "the lead dispatches what the deploy broke", outcome: DeployCheckDispatched, end: func(t *testing.T, h *harness) {
 			if err := dispatched(h, Decision{}); err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
 		}},
-		{name: "the deploy changed nothing", outcome: MediationUnchanged, end: func(t *testing.T, h *harness) {
+		{name: "the deploy changed nothing", outcome: DeployCheckUnchanged, end: func(t *testing.T, h *harness) {
 			if err := h.o.ReleaseUnchangedDeploy(context.Background(), deployStarted); err != nil {
 				t.Fatalf("ReleaseUnchangedDeploy: %v", err)
 			}
@@ -102,15 +102,15 @@ func TestAChecksEndEndsTheLandedMergesDeployingStage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 
 			// Act
 			tt.end(t, h)
 
 			// Assert
-			if m := deployingOf(t, h, mediationKey(h)); m != nil {
+			if m := deployingOf(t, h, deployCheckKey(h)); m != nil {
 				t.Fatalf("deploying merge %+v, want it ended with the check", m)
 			}
 			if n := deployingSteps(h); n != 1 {
@@ -126,14 +126,14 @@ func TestAChecksEndEndsTheLandedMergesDeployingStage(t *testing.T) {
 func TestANewerDeployReplacingTheCheckKeepsTheMergeDeploying(t *testing.T) {
 	// Arrange
 	h := checked(t)
-	want := seedCovered(t, h, mediationKey(h), true)
+	want := seedCovered(t, h, deployCheckKey(h), true)
 	owe(t, h)
 
 	// Act
 	oweAt(t, h, deployStarted.Add(time.Minute))
 
 	// Assert
-	if m := deployingOf(t, h, mediationKey(h)); m == nil || m.Workspace != want.Workspace {
+	if m := deployingOf(t, h, deployCheckKey(h)); m == nil || m.Workspace != want.Workspace {
 		t.Fatalf("deploying merge %+v, want it still deploying under the newer deploy's check", m)
 	}
 	if n := deployingSteps(h); n != 0 {
@@ -144,17 +144,17 @@ func TestANewerDeployReplacingTheCheckKeepsTheMergeDeploying(t *testing.T) {
 func TestAnUntimedDeployingMergeEndsUnmeasured(t *testing.T) {
 	// Arrange
 	h := checked(t)
-	seedCovered(t, h, mediationKey(h), false)
+	seedCovered(t, h, deployCheckKey(h), false)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 
 	// Act
-	if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "fine"}); err != nil {
+	if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "fine"}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 
 	// Assert
-	if m := deployingOf(t, h, mediationKey(h)); m != nil {
+	if m := deployingOf(t, h, deployCheckKey(h)); m != nil {
 		t.Fatalf("deploying merge %+v, want it ended", m)
 	}
 	if n := deployingSteps(h); n != 0 {
@@ -165,21 +165,21 @@ func TestAnUntimedDeployingMergeEndsUnmeasured(t *testing.T) {
 func TestADeployingStageAnEscalationCannotEndHoldsUntilTheChecksRelease(t *testing.T) {
 	// Arrange
 	h := checked(t)
-	seedCovered(t, h, mediationKey(h), true)
+	seedCovered(t, h, deployCheckKey(h), true)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	h.db.mu.Lock()
 	h.db.deployingEndErr = errors.New("database is locked")
 	h.db.mu.Unlock()
 
 	// Act
-	if err := decideTold(h, Decision{Kind: MediationEscalate, Summary: "yours"}); err != nil {
+	if err := decideTold(h, Decision{Kind: DeployCheckEscalate, Summary: "yours"}); err != nil {
 		t.Fatalf("escalate: %v", err)
 	}
 	h.db.mu.Lock()
 	h.db.deployingEndErr = nil
 	h.db.mu.Unlock()
-	held := deployingOf(t, h, mediationKey(h))
+	held := deployingOf(t, h, deployCheckKey(h))
 	if err := h.o.ReleaseEscalation(context.Background(), theScope); err != nil {
 		t.Fatalf("ReleaseEscalation: %v", err)
 	}
@@ -188,13 +188,13 @@ func TestADeployingStageAnEscalationCannotEndHoldsUntilTheChecksRelease(t *testi
 	if held == nil {
 		t.Fatal("the deploying merge was dropped by the failed end, want it holding the head until the check's release")
 	}
-	if m := deployingOf(t, h, mediationKey(h)); m != nil {
+	if m := deployingOf(t, h, deployCheckKey(h)); m != nil {
 		t.Fatalf("deploying merge %+v, want it ended in the check's release", m)
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.deploying",
 		Message: "could not end the landed merge's deploying stage as its check ended; it holds the head until the check is released",
 		Match: func(r dlog.Record) bool {
-			return r.Context["outcome"] == MediationEscalated && r.Context["error"] == "database is locked"
+			return r.Context["outcome"] == DeployCheckEscalated && r.Context["error"] == "database is locked"
 		}}); !ok {
 		t.Fatalf("records = %v, want the failure at ERROR with its outcome and cause", h.logs.Records())
 	}
@@ -289,7 +289,7 @@ func TestALandingsTeardownSettlesItsDeployingStep(t *testing.T) {
 			if n := deployingSteps(h); n != tt.wantMeasured {
 				t.Fatalf("measured %d deploying steps (%v), want %d", n, h.meter.all(), tt.wantMeasured)
 			}
-			if tt.seedReplaced && !endedWith(h, MediationSuperseded) {
+			if tt.seedReplaced && !endedWith(h, DeployCheckSuperseded) {
 				t.Fatalf("records = %v, want the earlier landing's stage ended superseded", h.logs.Records())
 			}
 			if tt.wantErrorLine != "" {
@@ -467,7 +467,7 @@ func TestALandingsTeardownHoldsTheHeadBeforeItsDeployOwesTheCheck(t *testing.T) 
 // queueHeldOf answers whether the harness's checked queue is held.
 func queueHeldOf(t *testing.T, h *harness) bool {
 	t.Helper()
-	held, err := h.o.queueHeld(context.Background(), mediationKey(h))
+	held, err := h.o.queueHeld(context.Background(), deployCheckKey(h))
 	if err != nil {
 		t.Fatalf("queueHeld: %v", err)
 	}
@@ -477,8 +477,8 @@ func queueHeldOf(t *testing.T, h *harness) bool {
 func TestTheLandedMergeHoldsTheHeadUntilTheCheckOfTheDeployCarryingItEnds(t *testing.T) {
 	approve := func(t *testing.T, h *harness) {
 		t.Helper()
-		withMediator(t, h)
-		if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "fine"}); err != nil {
+		withLead(t, h)
+		if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "fine"}); err != nil {
 			t.Fatalf("approve: %v", err)
 		}
 	}
@@ -489,22 +489,22 @@ func TestTheLandedMergeHoldsTheHeadUntilTheCheckOfTheDeployCarryingItEnds(t *tes
 		wantDeployed bool
 	}{
 		{name: "recorded, no deploy covered it", wantHeld: true, wantDeployed: true, arrange: func(t *testing.T, h *harness) {
-			seedDeploying(t, h, mediationKey(h), true)
+			seedDeploying(t, h, deployCheckKey(h), true)
 		}},
 		{name: "covered, its deploy owes no check yet", wantHeld: true, wantDeployed: true, arrange: func(t *testing.T, h *harness) {
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 		}},
 		{name: "its deploy's check owed and undecided", wantHeld: true, wantDeployed: true, arrange: func(t *testing.T, h *harness) {
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 			owe(t, h)
 		}},
 		{name: "an earlier deploy's check approved", wantHeld: true, wantDeployed: true, arrange: func(t *testing.T, h *harness) {
 			owe(t, h)
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 			approve(t, h)
 		}},
 		{name: "its deploy's check approved", arrange: func(t *testing.T, h *harness) {
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 			owe(t, h)
 			approve(t, h)
 		}},
@@ -522,7 +522,7 @@ func TestTheLandedMergeHoldsTheHeadUntilTheCheckOfTheDeployCarryingItEnds(t *tes
 			if held != tt.wantHeld {
 				t.Fatalf("queue held = %v, want %v", held, tt.wantHeld)
 			}
-			if got := deployingOf(t, h, mediationKey(h)) != nil; got != tt.wantDeployed {
+			if got := deployingOf(t, h, deployCheckKey(h)) != nil; got != tt.wantDeployed {
 				t.Fatalf("deploying merge standing = %v, want %v", got, tt.wantDeployed)
 			}
 		})
@@ -533,16 +533,16 @@ func TestAnEarlierChecksReleaseNamesTheLandedMergeThatStillHoldsTheHead(t *testi
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	seedDeploying(t, h, mediationKey(h), true)
-	withMediator(t, h)
+	seedDeploying(t, h, deployCheckKey(h), true)
+	withLead(t, h)
 
 	// Act
-	if err := decideTold(h, Decision{Kind: MediationApprove, Summary: "fine"}); err != nil {
+	if err := decideTold(h, Decision{Kind: DeployCheckApprove, Summary: "fine"}); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 
 	// Assert
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
 		Match: func(r dlog.Record) bool {
 			return r.Context["held_by"] == heldByDeployingMerge && r.Context["holder"] == heldByWords(heldByDeployingMerge)
 		}}); !ok {
@@ -563,19 +563,19 @@ func TestARepositoryCheckingNoDeploysEndsOnlyACoveredLandedMerge(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
-			tt.seed(t, h, mediationKey(h), true)
+			tt.seed(t, h, deployCheckKey(h), true)
 			h.mu.Lock()
 			h.config.DeployChecks = nil
 			h.mu.Unlock()
 
 			// Act
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 
 			// Assert
-			if ended := deployingOf(t, h, mediationKey(h)) == nil; ended != tt.wantEnded {
+			if ended := deployingOf(t, h, deployCheckKey(h)) == nil; ended != tt.wantEnded {
 				t.Fatalf("deploying merge ended = %v, want %v", ended, tt.wantEnded)
 			}
-			if tt.wantEnded != endedWith(h, MediationUnmediated) {
+			if tt.wantEnded != endedWith(h, DeployCheckUnchecked) {
 				t.Fatalf("records = %v, want the stage ended unmediated = %v", h.logs.Records(), tt.wantEnded)
 			}
 		})
@@ -590,21 +590,21 @@ func TestDeployUncheckedLandingsCutByTheDaemonsExitIsNoFailure(t *testing.T) {
 		wantErr     bool
 	}{
 		{name: "a read the exit cuts is recorded as a cut", wantErr: true,
-			wantMessage: "the mediation was cut by the daemon's exit; the next boot's pass runs it again"},
-		{name: "a daemon already stopping runs nothing", stopFirst: true, wantMessage: mediationNotRun},
+			wantMessage: "the deploy check was cut by the daemon's exit; the next boot's pass runs it again"},
+		{name: "a daemon already stopping runs nothing", stopFirst: true, wantMessage: deployCheckNotRun},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
-			seedDeploying(t, h, mediationKey(h), true)
+			seedDeploying(t, h, deployCheckKey(h), true)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 			h.db.mu.Lock()
 			h.db.deployingReadErr = context.Canceled
 			h.db.mu.Unlock()
 			if tt.stopFirst {
-				h.o.stopMediation()
+				h.o.stopDeployCheck()
 			}
 
 			// Act
@@ -640,13 +640,13 @@ func TestDeployUncheckedLandingsDeploysOnlyALandingWhoseDeployOwesNoCheck(t *tes
 	}{
 		{name: "no landed merge deploys nothing"},
 		{name: "a landing no deploy covered is deployed again", wantFired: 1, arrange: func(t *testing.T, h *harness) {
-			seedDeploying(t, h, mediationKey(h), true)
+			seedDeploying(t, h, deployCheckKey(h), true)
 		}},
 		{name: "a landing covered by a deploy that never owed its check is deployed again", wantFired: 1, arrange: func(t *testing.T, h *harness) {
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 		}},
 		{name: "a landing whose deploy owes its check waits for that check", arrange: func(t *testing.T, h *harness) {
-			seedCovered(t, h, mediationKey(h), true)
+			seedCovered(t, h, deployCheckKey(h), true)
 			owe(t, h)
 		}},
 		{name: "a remediation finish still deploying is deployed again", wantFired: 1, arrange: func(t *testing.T, h *harness) {

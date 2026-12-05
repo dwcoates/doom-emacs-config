@@ -1108,7 +1108,7 @@ type FeedRow struct {
 	// the stamp on the row it draws and shows it while the row's card is
 	// hovered. SET on a prompt (user or agent), a response, a tool call, a
 	// skill, a hook, a permission, a question, a shell, a subagent (sync or
-	// detached), a merge, and a deploy mediator's fix gate. UNSET on every
+	// detached), a merge, and a merge queue lead's fix gate. UNSET on every
 	// other kind, whose bubble shows nothing in the footer when hovered.
 	Hover *FeedHoverStamp `protobuf:"bytes,25,opt,name=hover,proto3,oneof" json:"hover,omitempty"`
 	// THE ROW AS PUBLISHED, IN ONE VALUE: the daemon's digest of every other
@@ -4053,14 +4053,14 @@ type FeedTurnActivity_ChessBoard struct {
 
 type FeedTurnActivity_FixGate struct {
 	// A DEPLOY MEDIATOR'S FIX AT ITS GATE: the full suite its finish runs
-	// before the fix lands, drawn in the mediator's own feed as a merge
+	// before the fix lands, drawn in the lead's own feed as a merge
 	// bubble with the tests tab's content alone. See FeedFixGate.
 	FixGate *FeedFixGate `protobuf:"bytes,13,opt,name=fix_gate,json=fixGate,proto3,oneof"`
 }
 
 type FeedTurnActivity_HotReload struct {
 	// A DEPLOY'S HOT RELOAD: every service the deploy builds and puts back
-	// into service, drawn in the deploy mediator's own feed as a merge bubble
+	// into service, drawn in the merge queue lead's own feed as a merge bubble
 	// whose body lists the services. See FeedHotReload.
 	HotReload *FeedHotReload `protobuf:"bytes,14,opt,name=hot_reload,json=hotReload,proto3,oneof"`
 }
@@ -26323,7 +26323,7 @@ func (x *FeedMergeTestsRunOutput) GetSeatWait() *FeedMergeTestsRunSeatWait {
 }
 
 // A DEPLOY MEDIATOR'S FIX AT ITS GATE (owner ruling, 2026-11-19): the full
-// suite the daemon runs on the mediator's branch once its fix finishes,
+// suite the daemon runs on the lead's branch once its fix finishes,
 // before the fix lands directly (agentrepl.v1.FinishWorkspaceSuccess
 // .landing_directly). Drawn in the MEDIATOR'S OWN FEED, in the merge bubble's
 // frame (head, badge, clock) with no tab strip: its body is the tests tab's
@@ -26521,7 +26521,7 @@ func (x *FeedFixGateHead) GetMaxAttempts() uint32 {
 //	│ build 4f2a1c → 9be515                                                 │
 //	│ ✓ build 9s   ✓ install   ◌ replace                                   │
 //	│ ✓ fix-footer       replaced                                   2s     │
-//	│ ◌ deploy-mediator  waits for its turn to end                  48s    │
+//	│ ◌ deploy-mediator  waits for its turn to end                   48s    │
 //
 // THE DAEMON RESOLVES EVERY WORD. The client draws each state's words, its
 // glyph and its clock, and derives nothing: no count, no order, no summary.

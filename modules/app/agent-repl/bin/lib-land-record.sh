@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib-land-record.sh — land_record, land-direct.sh's report of a landing it
 # made to the daemon (agentrepl.v1.RecordDirectLanding), which records it with
-# the path its own state names: the deploy mediator's, the queue bypass
+# the path its own state names: the merge queue lead's, the queue bypass
 # holder's, or a direct one. Every landing onto a main branch is recorded at
 # landing time, so `agent-repld merge-queue landings` answers what landed
 # through the queue and what landed otherwise without anyone counting commits.

@@ -131,7 +131,7 @@ func TestABounceWhoseRestartHoldAMergeTookFirstIsDeferred(t *testing.T) {
 }
 
 // TestABounceWhoseRestartHoldAHibernateTookFirstIsDeferred pins the race of
-// 2026-11-25 14:27:28 (plain-mediator-names-3): an idle park's hibernate took
+// 2026-11-25 14:27:28 (plain-lead-names-3): an idle park's hibernate took
 // the lease during the prelaunch, and the restart hold's take lost to it. A
 // park is brief and its release takes the bounce, so every bounce, forced or
 // not, is given back behind it with its prelaunch retired, recorded at INFO

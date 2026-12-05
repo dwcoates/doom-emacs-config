@@ -142,16 +142,18 @@ message SessionProfileAgentLanding {
   // Tag 3 (`mediating`) was the standing deploy mediator's landing, which
   // checked and fixed every deploy itself; the per-chain deploy intake
   // replaced it. Tag 4 (`deploy_intake`) was that intake's, which only
-  // stated problems; the standing deploy mediator replaces it again
+  // stated problems; the standing deploy mediator replaced it again
   // (2026-11-17), as `deploy_mediator`.
-  reserved 3, 4;
-  reserved "mediating", "deploy_intake";
+  // Tags 5 (`deploy_mediator`) and 6 (`production_mediator`) were the
+  // mediators' landings, which only a daemon before the leads sent; the
+  // shim read each as its space's `lead` until the leads' rename (2026-12-05)
+  // retired them.
+  reserved 3, 4, 5, 6;
+  reserved "mediating", "deploy_intake", "deploy_mediator", "production_mediator";
   // Exactly one is set.
   oneof landing {
     SessionProfileAgentLandingThroughQueue through_queue = 1;
     SessionProfileAgentLandingBypassingQueue bypassing_queue = 2;
-    SessionProfileAgentLandingDeployMediator deploy_mediator = 5;
-    SessionProfileAgentLandingProductionMediator production_mediator = 6;
     SessionProfileAgentLandingLead lead = 7;
   }
 }
@@ -171,43 +173,22 @@ message SessionProfileAgentLandingBypassingQueue {}
 // section. A lead holding its repository's queue bypass mode lands as
 // `bypassing_queue` instead, its standing still naming it a lead.
 message SessionProfileAgentLandingLead {}
-// The deploy mediator's landing, which only a daemon before the leads (2026-12)
-// sends: the shim lands it as the merge queue's lead (`lead`). The workspace is its repository's standing
-// deploy mediator (repoconfig.v1.LifecycleConfig.deploy_checks). It checks
-// every deploy from the facts its brief hands it and decides it through the
-// merge queue (agentrepl.v1.UpdateMergeQueueMediation): approve, escalate to
-// the user, whom it then settles the deploy with, or dispatch the problems to
-// itself, fix them and finish, landing directly on the main branch. (Added
-// 2026-11-17.)
-message SessionProfileAgentLandingDeployMediator {}
-// The production mediator's landing, which only a daemon before the leads
-// (2026-12) sends: the shim lands it as a repository's lead (`lead`). The
-// workspace is its repository's
-// standing production mediator (repoconfig.v1.LifecycleConfig
-// .production_checks). After each deploy it reviews what production logged
-// between the two landings before it, and decides through
-// agentrepl.v1.UpdateProductionMediation: nothing to do, or children to
-// dispatch. It changes no code and lands nothing itself; every fix is a
-// one-shot child's, landing at the front of the merge queue. Its metaprompt
-// is its own text (metaprompt-production-mediator.md).
-message SessionProfileAgentLandingProductionMediator {}
 
 // How the agent's workspace stands within its repository. The set arm IS the
 // standing.
 message SessionProfileAgentStanding {
-  // The two standings are exclusive: a workspace is either the repository's
-  // main checkout or a linked worktree of it.
+  // Tag 1 (`main_workspace`) was the repository's main workspace, which only
+  // a daemon before the leads sent; the shim stood it as its repository's
+  // lead until the leads' rename (2026-12-05) retired it.
+  reserved 1;
+  reserved "main_workspace";
+  // The standings are exclusive.
   oneof kind {
-    SessionProfileAgentMainWorkspace main_workspace = 1;
     SessionProfileAgentLinkedWorkspace linked_workspace = 2;
     SessionProfileAgentLead lead = 3;
   }
 }
 
-// The workspace is its repository's main workspace, which only a daemon
-// before the leads (2026-12) sends: the shim stands it as its repository's
-// lead (`lead` with `repository`). Empty: the arm is the fact.
-message SessionProfileAgentMainWorkspace {}
 
 // The workspace LEADS a space: the one workspace that belongs to a
 // repository, a subsection, the merge queue or the one-shots, made by the

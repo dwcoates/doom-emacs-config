@@ -920,12 +920,12 @@ func (o *orchestrator) Drain(ctx context.Context) {
 		}
 	}
 	// THE DEPLOY MEDIATION IN FLIGHT IS CUT AND FINISHES TOO, and none
-	// starts after this (mediationlife.go): its pass and rounds read the
+	// starts after this (deployChecklife.go): its pass and rounds read the
 	// state client, which closes once the drain returns.
-	if mediated := o.stopMediation(); mediated != nil {
-		if !drainStep(ctx, log, op, expired.C, mediated,
-			logsite.Msg("the deploy mediation outlived the drain's bound; the state client closes under it"),
-			logsite.Msg("the drain was cancelled while the deploy mediation was ending; the state client closes under it"),
+	if checked := o.stopDeployCheck(); checked != nil {
+		if !drainStep(ctx, log, op, expired.C, checked,
+			logsite.Msg("the deploy check outlived the drain's bound; the state client closes under it"),
+			logsite.Msg("the drain was cancelled while the deploy check was ending; the state client closes under it"),
 			dlog.Context{"bound": bound.String()}) {
 			return
 		}
@@ -1167,7 +1167,7 @@ func (r *run) landingDeploy(ctx context.Context, out outcome) LandingDeploy {
 	// asked: its branch was already on the target, so the running build is
 	// the target's already (2026-11-15 06:01:48: fork-transcript-config-dir
 	// concluded with zero commits, its hook asked for the rollout, and the
-	// no-op deploy owed a mediation that held the queue).
+	// no-op deploy owed a deploy check that held the queue).
 	decided := LandingNotDeployed
 	if out.failed == "" && out.alreadyOn == "" && r.rolloutRequested {
 		decided = LandingDeployOwed

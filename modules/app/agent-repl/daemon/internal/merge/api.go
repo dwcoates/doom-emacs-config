@@ -117,7 +117,7 @@ type Orchestrator interface {
 	// answers the path recorded (landings.go).
 	RecordDirectLanding(ctx context.Context, report DirectLanding) (wsm.LandingPath, error)
 	// LandingAwaitsJudgment reports whether WS's landing on its repository's
-	// main branch is one its deploy mediator judges: the repository checks its
+	// main branch is one its merge queue lead judges: the repository checks its
 	// deploys, and the landing is recorded (landingjudgment.go).
 	LandingAwaitsJudgment(ctx context.Context, ws ids.WorkspaceID) (bool, error)
 	// Landings answers the scoped repository's landings in [since, until],
@@ -174,7 +174,7 @@ type Orchestrator interface {
 	ReleaseDeploys(ctx context.Context, scope RepositoryScope) (DeployRelease, error)
 	// PauseProduction pauses the production checks of the repository SCOPE
 	// names: its undecided spans are dropped, a span brief still held for its
-	// production mediator is retired, and the mediator's running turn is
+	// repository lead is retired, and the lead's running turn is
 	// interrupted (agentrepl.v1.UpdateProductionPause.pause).
 	PauseProduction(ctx context.Context, scope RepositoryScope) (ProductionPaused, error)
 	// PauseProductionForUser pauses the production checks of the repository
@@ -188,14 +188,14 @@ type Orchestrator interface {
 	// ResumeProduction resumes them; the first landing after it starts them
 	// again (agentrepl.v1.UpdateProductionPause.resume).
 	ResumeProduction(ctx context.Context, scope RepositoryScope) error
-	// RunProduction tells the production mediator of the repository SCOPE
+	// RunProduction tells the repository lead of the repository SCOPE
 	// names to run an on-demand check of everything the log-site tally
-	// keeps, and answers the mediator told (productionrun.go;
+	// keeps, and answers the lead told (productionrun.go;
 	// agentrepl.v1.RunProductionCheck). Offered whatever the pause.
 	RunProduction(ctx context.Context, scope RepositoryScope) (ids.WorkspaceID, error)
 	// ProductionStandings answers, for every registered repository that
 	// checks its production, whether its checks are paused and its
-	// production mediator: what the topbar's production-checks chips draw.
+	// repository lead: what the topbar's production-checks chips draw.
 	// One pass covers every repository, so a pass naming many workspaces
 	// resolves the repositories once.
 	ProductionStandings(ctx context.Context) (map[ids.RepoID]ProductionStanding, error)
@@ -346,9 +346,9 @@ type Orchestrator interface {
 	// under those writes, and merged_at, closed and the lease release were
 	// lost to failed transactions.
 	Drain(ctx context.Context)
-	// OweMediations records that the deploy that started AT owes a check in
-	// every repository that checks its deploys (mediation.go).
-	OweMediations(ctx context.Context, at time.Time) error
+	// OweDeployChecks records that the deploy that started AT owes a check in
+	// every repository that checks its deploys (deploycheck.go).
+	OweDeployChecks(ctx context.Context, at time.Time) error
 	// DeployUncheckedLandings deploys again the landing of every landed merge
 	// still deploying whose deploy owes no check yet, once this daemon serves
 	// (deployingstage.go).
@@ -358,48 +358,48 @@ type Orchestrator interface {
 	// deploy changed nothing and the check began its own chain.
 	ReleaseUnchangedDeploy(ctx context.Context, at time.Time) error
 	// NoteDeployEnding records how the deploy that began at AT ended on
-	// every check it owes, for the intake's brief (mediation.go).
+	// every check it owes, for the intake's brief (deploycheck.go).
 	NoteDeployEnding(ctx context.Context, at time.Time, ending wsm.DeployEnding) error
 	// NoteTakenOverDeployEnding records how the deploy this daemon took
 	// over ended on every check it owes, its start read from the check owed,
-	// and makes its production spans due (mediation.go).
+	// and makes its production spans due (deploycheck.go).
 	NoteTakenOverDeployEnding(ctx context.Context, ending wsm.DeployEnding) error
 	// FixerTurnEnded settles the check a fixer is dispatched for when a
 	// turn of WS, that fixer, ended (fixerwatch.go).
 	FixerTurnEnded(ctx context.Context, ws wsm.WorkspaceID)
-	// MediatorTurnSpent meters the tokens a turn of WS spent when WS is a
-	// deploy mediator, by the phase of its run the turn ended in
-	// (mediatormetrics.go).
-	MediatorTurnSpent(ctx context.Context, ws wsm.WorkspaceID, spend footer.TurnSpent)
-	// Mediate runs an intake round for every check owed, and takes up every
+	// LeadTurnSpent meters the tokens a turn of WS spent when WS is a
+	// merge queue lead, by the phase of its run the turn ended in
+	// (leadmetrics.go).
+	LeadTurnSpent(ctx context.Context, ws wsm.WorkspaceID, spend footer.TurnSpent)
+	// Check runs an intake round for every check owed, and takes up every
 	// remediation finish a restart cut: a deploy
 	// finished, or a successor took over.
-	Mediate(ctx context.Context)
-	// DecideMediation is the chain's intake WS's decision on the deploy its
-	// chain owes a check of (mediation.go). An approval releases the check,
-	// and the queue too unless the mediator's own remediation finish stands.
-	DecideMediation(ctx context.Context, ws ids.WorkspaceID, d Decision) error
-	// DecideProduction is production mediator WS's decision on the span it
+	Check(ctx context.Context)
+	// DecideDeployCheck is the chain's intake WS's decision on the deploy its
+	// chain owes a check of (deploycheck.go). An approval releases the check,
+	// and the queue too unless the lead's own remediation finish stands.
+	DecideDeployCheck(ctx context.Context, ws ids.WorkspaceID, d Decision) error
+	// DecideProduction is repository lead WS's decision on the span it
 	// was told (production.go): nothing to do, or the children it
 	// dispatches, made and recorded whole or not at all. It answers the
 	// children made, in the request's order.
 	DecideProduction(ctx context.Context, ws ids.WorkspaceID, d ProductionDecisionRequest) ([]wsm.Workspace, error)
-	// DispatchApprovedProduction is production mediator WS's dispatch of the
+	// DispatchApprovedProduction is repository lead WS's dispatch of the
 	// children the user approved from an on-demand run, apart from any span
 	// and whatever the pause (production.go). It answers the children made.
 	DispatchApprovedProduction(ctx context.Context, ws ids.WorkspaceID, d ProductionDecisionRequest) ([]wsm.Workspace, error)
-	// FoldProduction folds production mediator WS's open child FOLDED into
+	// FoldProduction folds repository lead WS's open child FOLDED into
 	// its open child SURVIVING (production.go).
 	FoldProduction(ctx context.Context, ws, folded, surviving ids.WorkspaceID) error
 	// IgnoreRecords records KIND as a kind of log record the deploy checks
-	// leave out, on the word of deploy mediator WS; UnignoreRecords
+	// leave out, on the word of merge queue lead WS; UnignoreRecords
 	// withdraws the kind of OPERATION whose message holds MESSAGECONTAINS.
-	// A workspace that is no repository's deploy mediator is refused
-	// (ArmNotMediator).
+	// A workspace that is no repository's merge queue lead is refused
+	// (ArmNotMergeQueueLead).
 	IgnoreRecords(ctx context.Context, ws ids.WorkspaceID, kind wsm.IgnoredRecordKind) error
 	UnignoreRecords(ctx context.Context, ws ids.WorkspaceID, operation, messageContains string) error
 	// ReleaseEscalation releases the hold a repository's escalation puts on
-	// its queue (remediationfinish.go); a remediation finish of the mediator
+	// its queue (remediationfinish.go); a remediation finish of the lead
 	// that stands holds it still.
 	ReleaseEscalation(ctx context.Context, scope RepositoryScope) error
 	// LandsDirectly answers whether WS's finish lands directly
@@ -435,10 +435,10 @@ type Orchestrator interface {
 	SuspendForTransfer(ctx context.Context, ws ids.WorkspaceID) error
 	// AdoptWorkspace takes every merge of a workspace this daemon now serves
 	// from its durable rows, resuming an admitted one at its recorded step.
-	// The adoption of a deploy mediator also runs the mediation pass, for
-	// the rounds it was not served here for (mediateAdopted).
+	// The adoption of a merge queue lead also runs the deploy check pass, for
+	// the rounds it was not served here for (checkAdopted).
 	AdoptWorkspace(ctx context.Context, ws ids.WorkspaceID) error
-	// ServingWidened runs the mediation pass once this daemon serves
+	// ServingWidened runs the deploy check pass once this daemon serves
 	// workspaces no adoption of its own told it of (rollout.MergeMover).
 	ServingWidened(ctx context.Context)
 	// ReturnPausedMerges puts every merge of WS a handover paused back at
@@ -527,9 +527,9 @@ type Names interface {
 // gate, a merge's handback -- raises one.
 type Banners interface {
 	Resolved(ws ids.WorkspaceID, end desktopnotify.MergeEnd, summary string)
-	// Mediated posts the notification of an escalated deploy, whose click
+	// Checked posts the notification of an escalated deploy, whose click
 	// opens escalation workspace WS.
-	Mediated(ws ids.WorkspaceID, summary string)
+	Checked(ws ids.WorkspaceID, summary string)
 }
 
 // Ending is how a merge ended, for its handback and its resolved banner.
@@ -827,9 +827,9 @@ type Deps struct {
 	// phase only on a real turn end, never a timer. A TURN THAT FAILED WITH
 	// A RETRY AGENT-REPL PROMISED ENDS NO WORK (workspace.Fleet.AwaitTurnSettled):
 	// the wait goes on through the retry, so a brief's answer is the retry's,
-	// and a mediator's network failure neither spends its one resume nor
+	// and a lead's network failure neither spends its one resume nor
 	// leaves its check unanswered (2026-11-27 23:32:56Z: a failure the shim
-	// retried was recorded as the production mediator deciding nothing).
+	// retried was recorded as the repository lead deciding nothing).
 	AwaitTurnEnd TurnWaiter
 	// InterruptTurn stops a workspace's running turn, as the user's turn
 	// interrupt does, answering whether one was running. A merge-tab
@@ -917,7 +917,7 @@ type Deps struct {
 	// LogSites answers the log sites that fired in a window, for the
 	// production checks' site files (production.go). REQUIRED.
 	LogSites LogSiteTally
-	// ProductionChildren makes, undoes and closes the production mediator's
+	// ProductionChildren makes, undoes and closes the repository lead's
 	// children (workspace.Verbs). REQUIRED.
 	ProductionChildren ProductionChildren
 	// ReadLogs reads the warnings and errors every system logged in a span,
@@ -927,7 +927,7 @@ type Deps struct {
 	// assertable without a real one.
 	Now func() time.Time
 	// Meter records the merge queue's metrics (runtimemetrics.Surface): how
-	// long each merge stage took, and the deploy mediations. REQUIRED.
+	// long each merge stage took, and the deploy deploy checks. REQUIRED.
 	Meter Meter
 	// Log is the orchestrator's logger.
 	Log dlog.Surfaces
@@ -936,14 +936,14 @@ type Deps struct {
 // DeployCheckWorkspaces is what the deploy checks need of the workspaces
 // (workspace.Verbs, bound after the queue is built).
 type DeployCheckWorkspaces interface {
-	// CreateMediator makes a repository's standing mediator, in sight,
+	// CreateLead makes a repository's standing lead, in sight,
 	// unprompted, in remote control, on the model AGENT configures (the
 	// daemon's default when it names none).
-	CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
-	// SetMediatorAgent records a standing mediator's model and picks its
+	CreateLead(ctx context.Context, repoDir string, agent *repoconfigv1.LeadAgent) (wsm.Workspace, error)
+	// SetLeadAgent records a standing lead's model and picks its
 	// effort, which its session comes up at, and switches a live session to
 	// both; a shim absent, stood down or unreachable is no failure.
-	SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error
+	SetLeadAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.LeadAgent) error
 	// Reopen opens a closed remediation workspace again, its worktree cut
 	// again on its branch at the main branch's tip.
 	Reopen(ctx context.Context, ws ids.WorkspaceID) error
@@ -951,7 +951,7 @@ type DeployCheckWorkspaces interface {
 	// when one runs, answering whether it waits for that end. A close
 	// something else blocks stands until that clears.
 	CloseSelf(ctx context.Context, ws ids.WorkspaceID) (bool, error)
-	// Resume shows a backlogged deploy check workspace again: the mediator
+	// Resume shows a backlogged deploy check workspace again: the lead
 	// stands in sight for good, so any hide of it is undone.
 	Resume(ctx context.Context, ws ids.WorkspaceID) error
 	// Refresh brings the standing fixer's worktree to its parent's tip
@@ -981,14 +981,14 @@ type Meter interface {
 	// ObserveMergeSpan records one span of a merge (SpanQueued,
 	// SpanRunning, SpanTotal) by how it ended.
 	ObserveMergeSpan(span, outcome string, took time.Duration)
-	// ObserveMediationSpan records one span of a deploy mediation
-	// (MediationSpanRollout, MediationSpanAssessment, MediationSpanTotal) by
-	// how it ended (mediation.go's outcomes).
-	ObserveMediationSpan(span, outcome string, took time.Duration)
-	// ObserveMediationChain records a chain of mediations the queue advanced
+	// ObserveDeployCheckSpan records one span of a deploy check
+	// (DeployCheckSpanRollout, DeployCheckSpanAssessment, DeployCheckSpanTotal) by
+	// how it ended (deploycheck.go's outcomes).
+	ObserveDeployCheckSpan(span, outcome string, took time.Duration)
+	// ObserveDeployCheckChain records a chain of deploy checks the queue advanced
 	// past, by how its last ended: how many remediations were deployed in a
 	// row, and how long the queue was held from the chain's first deploy.
-	ObserveMediationChain(outcome string, redeploys int, took time.Duration)
+	ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration)
 	// SetRemediationsInARow is the chain owed now: how many remediations
 	// were deployed in a row since the queue last advanced, 0 when none is
 	// owed.
@@ -1019,13 +1019,13 @@ type Meter interface {
 	// RaceFinding event (RaceFindingNew, RaceFindingRecurred,
 	// RaceFindingReopened).
 	CountRaceFinding(event string)
-	// ObserveMediatorTurnTokens records the tokens of one KIND
-	// (MediatorTokenKinds) a deploy mediator's turn spent, by the phase of
-	// its run the turn ended in (the MediatorPhase constants).
-	ObserveMediatorTurnTokens(phase, kind string, tokens uint64)
-	// ObserveMediatorCompaction records one compaction of a deploy
-	// mediator, by how it ended (the MediatorCompaction constants).
-	ObserveMediatorCompaction(outcome string, took time.Duration)
+	// ObserveLeadTurnTokens records the tokens of one KIND
+	// (LeadTokenKinds) a merge queue lead's turn spent, by the phase of
+	// its run the turn ended in (the LeadPhase constants).
+	ObserveLeadTurnTokens(phase, kind string, tokens uint64)
+	// ObserveLeadCompaction records one compaction of a deploy
+	// lead, by how it ended (the LeadCompaction constants).
+	ObserveLeadCompaction(outcome string, took time.Duration)
 	// ObserveProductionCheck records one production check decided, by how
 	// it ended (ProductionCheckNothingToDo, ProductionCheckDispatched,
 	// ProductionCheckUnanswered), with the children it dispatched.
@@ -1033,16 +1033,16 @@ type Meter interface {
 	// ObserveProductionChild records one production child's event
 	// (ProductionChildFolded, ProductionChildLanded, ProductionChildClosed).
 	ObserveProductionChild(event string)
-	// ObserveMediatorActivity records how long a deploy mediator's remediation
-	// finish spent on one activity (the MediatorActivity constants), by how
+	// ObserveLeadActivity records how long a merge queue lead's remediation
+	// finish spent on one activity (the LeadActivity constants), by how
 	// the activity ended.
-	ObserveMediatorActivity(activity, outcome string, took time.Duration)
+	ObserveLeadActivity(activity, outcome string, took time.Duration)
 	// ObserveDeployHold records one deploy hold a user took on a repository's
 	// deploys, from the hold to its release.
 	ObserveDeployHold(took time.Duration)
-	// CountMediatorRun records one deploy mediator run, by how it ended (the
-	// MediatorRun constants).
-	CountMediatorRun(outcome string)
+	// CountLeadRun records one merge queue lead run, by how it ended (the
+	// LeadRun constants).
+	CountLeadRun(outcome string)
 }
 
 // How a merge leaves its queue's head, the merge head metric's `exit`. A

@@ -1,6 +1,6 @@
 /**
  * hot-reload — A DEPLOY'S HOT RELOAD (frontend.v1.FeedHotReload; owner
- * request, 2026-11-20), drawn in the deploy mediator's own feed.
+ * request, 2026-11-20), drawn in the merge queue lead's own feed.
  *
  * THE MERGE BUBBLE'S FRAME (`drawMergeFrame`), like the fix gate's "testing"
  * card beside it: glyph, label, badge, clock. Its body is one of two views:

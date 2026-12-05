@@ -18,24 +18,24 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// runTellings are the on-demand run briefs submitted to the mediator.
+// runTellings are the on-demand run briefs submitted to the lead.
 func runTellings(h *harness) []promptqueue.Submission {
 	return submissionsTo(h, "ws-fixer", BriefProductionRun+" ")
 }
 
-func TestAnOnDemandRunTellsTheMediatorEverythingTheTallyKeeps(t *testing.T) {
+func TestAnOnDemandRunTellsTheLeadEverythingTheTallyKeeps(t *testing.T) {
 	// Arrange: a site the tally keeps from long before any span.
 	h := production(t)
 	h.sites.answers[time.Time{}] = logsites.Answer{From: priorDeploy.Add(-48 * time.Hour), To: h.now, Partial: true,
 		Sites: []logsites.Site{site("aaaaaaaaaaaa", "error", priorDeploy.Add(-24*time.Hour))}}
 
 	// Act
-	mediator, err := h.o.RunProduction(context.Background(), theScope)
+	lead, err := h.o.RunProduction(context.Background(), theScope)
 
 	// Assert
 	told := runTellings(h)
-	if err != nil || len(told) != 1 || told[0].Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION || told[0].WS != mediator {
-		t.Fatalf("RunProduction = (%v, %v), run tellings %+v; want one brief to the mediator with the production origin", mediator, err, told)
+	if err != nil || len(told) != 1 || told[0].Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION || told[0].WS != lead {
+		t.Fatalf("RunProduction = (%v, %v), run tellings %+v; want one brief to the lead with the production origin", lead, err, told)
 	}
 	if !slices.Equal(h.sites.asked, []time.Time{{}}) {
 		t.Fatalf("tally windows asked from %v, want one from the zero instant", h.sites.asked)
@@ -68,7 +68,7 @@ func TestAnOnDemandRunLeavesTheOwedSpanAsItWas(t *testing.T) {
 	// Arrange
 	h := production(t)
 	toldProduction(t, h)
-	before, err := h.db.ProductionCheckOf(context.Background(), mediationKey(h))
+	before, err := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestAnOnDemandRunLeavesTheOwedSpanAsItWas(t *testing.T) {
 	_, err = h.o.RunProduction(context.Background(), theScope)
 
 	// Assert
-	after, err2 := h.db.ProductionCheckOf(context.Background(), mediationKey(h))
+	after, err2 := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h))
 	if err != nil || err2 != nil || before == nil || after == nil || !after.Until.Equal(before.Until) || after.Turn != before.Turn {
 		t.Fatalf("RunProduction = %v; owed check before %+v, after (%+v, %v); want it untouched", err, before, after, err2)
 	}
@@ -158,7 +158,7 @@ func TestProductionRunSitesListEverySiteTheTallyKeeps(t *testing.T) {
 			fired := priorDeploy.Add(-time.Hour)
 			h.sites.answers[time.Time{}] = logsites.Answer{Sites: []logsites.Site{site("aaaaaaaaaaaa", "warn", fired)}}
 			if tc.fixedAfter {
-				if err := h.db.RecordApprovedProductionChildren(context.Background(), mediationKey(h), fired, []wsm.ProductionChild{{Workspace: "fixer", Kind: wsm.ProductionRemediation, Sites: []string{"aaaaaaaaaaaa"}}}); err != nil {
+				if err := h.db.RecordApprovedProductionChildren(context.Background(), deployCheckKey(h), fired, []wsm.ProductionChild{{Workspace: "fixer", Kind: wsm.ProductionRemediation, Sites: []string{"aaaaaaaaaaaa"}}}); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := h.db.EndProductionChild(context.Background(), "fixer", wsm.ProductionChildLanded, fired.Add(time.Minute)); err != nil {
@@ -207,7 +207,7 @@ func TestAnApprovedDispatchMakesItsChildrenApartFromAnySpan(t *testing.T) {
 	if !strings.Contains(h.children.prompts[0], "ask-footer") {
 		t.Fatalf("commissions = %q, want each naming its sibling", h.children.prompts)
 	}
-	children, err := h.db.ProductionChildrenOf(context.Background(), mediationKey(h))
+	children, err := h.db.ProductionChildrenOf(context.Background(), deployCheckKey(h))
 	if err != nil || len(children) != 2 || !children[0].Check.Equal(h.now) {
 		t.Fatalf("children = (%+v, %v), want both recorded at the dispatch", children, err)
 	}
@@ -225,7 +225,7 @@ func TestAnApprovedDispatchLeavesTheToldSpanOwed(t *testing.T) {
 	_, err := h.o.DispatchApprovedProduction(context.Background(), "ws-fixer", twoChildren())
 
 	// Assert
-	owed, err2 := h.db.ProductionCheckOf(context.Background(), mediationKey(h))
+	owed, err2 := h.db.ProductionCheckOf(context.Background(), deployCheckKey(h))
 	if err != nil || err2 != nil || owed == nil || !owed.Until.Equal(deployStarted) {
 		t.Fatalf("DispatchApprovedProduction = %v; owed check (%+v, %v), want the told span still owed", err, owed, err2)
 	}
@@ -240,9 +240,9 @@ func TestAnApprovedDispatchIsRefusedWholeAndUndone(t *testing.T) {
 		// wantUndone is how many children were made and then undone.
 		wantUndone int
 	}{
-		{name: "a workspace that is no production mediator", ws: "stranger", arm: ArmNotProductionMediator, arrange: func(*testing.T, *harness) {}},
+		{name: "a workspace that is no repository lead", ws: "stranger", arm: ArmNotRepositoryLead, arrange: func(*testing.T, *harness) {}},
 		{name: "a site an open child owns refuses before anything is made", ws: "ws-fixer", arm: ArmSiteOwned, arrange: func(t *testing.T, h *harness) {
-			if err := h.db.RecordApprovedProductionChildren(context.Background(), mediationKey(h), deployStarted, []wsm.ProductionChild{{Workspace: "holder", Kind: wsm.ProductionRemediation, Sites: []string{"aaaaaaaaaaaa"}}}); err != nil {
+			if err := h.db.RecordApprovedProductionChildren(context.Background(), deployCheckKey(h), deployStarted, []wsm.ProductionChild{{Workspace: "holder", Kind: wsm.ProductionRemediation, Sites: []string{"aaaaaaaaaaaa"}}}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -254,18 +254,18 @@ func TestAnApprovedDispatchIsRefusedWholeAndUndone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			h := production(t)
-			if _, err := h.o.mediatorOf(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{}); err != nil {
+			if _, err := h.o.leadOf(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{}); err != nil {
 				t.Fatal(err)
 			}
 			tc.arrange(t, h)
-			before, _ := h.db.ProductionChildrenOf(context.Background(), mediationKey(h))
+			before, _ := h.db.ProductionChildrenOf(context.Background(), deployCheckKey(h))
 
 			// Act
 			_, err := h.o.DispatchApprovedProduction(context.Background(), tc.ws, twoChildren())
 
 			// Assert
 			refused, ok := Refused(err)
-			after, _ := h.db.ProductionChildrenOf(context.Background(), mediationKey(h))
+			after, _ := h.db.ProductionChildrenOf(context.Background(), deployCheckKey(h))
 			if !ok || refused.Arm != tc.arm || len(h.children.undone) != tc.wantUndone || len(after) != len(before) {
 				t.Fatalf("DispatchApprovedProduction = %v, undone %v, children %d (before %d); want %s, %d undone, nothing recorded", err, h.children.undone, len(after), len(before), tc.arm, tc.wantUndone)
 			}

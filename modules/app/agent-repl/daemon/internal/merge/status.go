@@ -17,9 +17,9 @@ type QueueStatus struct {
 	// OffQueue are its merges that left the queue without landing and whose
 	// requests still stand, oldest departure first (offqueue.go).
 	OffQueue []OffQueueMember
-	// Mediation is the deploy mediation the queue waits on, nil while it owes
-	// none (owedMediation).
-	Mediation *OwedMediation
+	// DeployCheck is the deploy check the queue waits on, nil while it owes
+	// none (owedDeployCheck).
+	DeployCheck *OwedDeployCheck
 	// Deploying is the queue's landed merge whose deploy's check is still
 	// owed, listed at the front as running its deploying step until the
 	// check ends (deployingstage.go); nil while none stands.
@@ -72,17 +72,17 @@ func (o *orchestrator) Status(ctx context.Context, scope *RepositoryScope) ([]Qu
 			o.deps.Log.Global().Error(op, "could not read a repository's merges off its queue", dlog.WithCause(dlog.Context{"repository": string(repository.ID)}, err))
 			return nil, fmt.Errorf("merge: reading the merges off the queue of %s: %w", repository.ID, err)
 		}
-		mediation, err := o.owedMediation(ctx, key)
+		deployCheck, err := o.owedDeployCheck(ctx, key)
 		if err != nil {
-			o.deps.Log.Global().Error(op, "could not read the deploy mediation a repository's queue waits on", dlog.WithCause(dlog.Context{"repository": string(repository.ID)}, err))
-			return nil, fmt.Errorf("merge: reading the mediation of %s: %w", repository.ID, err)
+			o.deps.Log.Global().Error(op, "could not read the deploy check a repository's queue waits on", dlog.WithCause(dlog.Context{"repository": string(repository.ID)}, err))
+			return nil, fmt.Errorf("merge: reading the deploy check of %s: %w", repository.ID, err)
 		}
 		deploying, err := o.deps.DB.DeployingMergeOf(ctx, key)
 		if err != nil {
 			o.deps.Log.Global().Error(op, "could not read a repository's landed merge still deploying", dlog.WithCause(dlog.Context{"repository": string(repository.ID)}, err))
 			return nil, fmt.Errorf("merge: reading the merge still deploying in %s: %w", repository.ID, err)
 		}
-		status := QueueStatus{Repository: repository, Queue: queue, OffQueue: off, Mediation: mediation}
+		status := QueueStatus{Repository: repository, Queue: queue, OffQueue: off, DeployCheck: deployCheck}
 		if deploying != nil {
 			member := deployingMember(*deploying)
 			status.Deploying = &member

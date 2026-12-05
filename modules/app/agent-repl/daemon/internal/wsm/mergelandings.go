@@ -25,7 +25,7 @@ import (
 // when the merge ends, so none of them can answer for a past window.
 //
 // ONE ROW PER (repository, head). A landing reported twice (the deploy
-// mediator's direct landing is recorded by the daemon's finish and reported
+// lead's direct landing is recorded by the daemon's finish and reported
 // by land-direct.sh it runs) keeps the first row, so a repeated report never
 // counts twice.
 
@@ -90,15 +90,15 @@ const (
 	// LandingQueueBypass is land-direct.sh run by the workspace holding the
 	// repository's queue bypass mode.
 	LandingQueueBypass LandingPath = "queue_bypass"
-	// LandingDeployMediator is the deploy mediator's own fix, landed directly
+	// LandingMergeQueueLead is the merge queue lead's own fix, landed directly
 	// by the daemon's remediation finish.
-	LandingDeployMediator LandingPath = "deploy_mediator"
+	LandingMergeQueueLead LandingPath = "deploy_mediator"
 	// LandingDirect is land-direct.sh run by a caller holding neither role.
 	LandingDirect LandingPath = "direct"
 )
 
 // LandingPaths is every landing path, the queue's first.
-var LandingPaths = []LandingPath{LandingThroughQueue, LandingQueueBypass, LandingDeployMediator, LandingDirect}
+var LandingPaths = []LandingPath{LandingThroughQueue, LandingQueueBypass, LandingMergeQueueLead, LandingDirect}
 
 // valid reports whether p is one of LandingPaths.
 func (p LandingPath) valid() bool {

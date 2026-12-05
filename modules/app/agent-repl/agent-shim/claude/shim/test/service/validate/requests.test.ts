@@ -74,11 +74,11 @@ describe("validateStartSessionRequest", () => {
     expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
   });
 
-  it("accepts an agent profile in its repository's main workspace", () => {
+  it("accepts an agent profile of its repository's lead", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {
       workspaceName: "main (doom)",
-      profile: { kind: { case: "agent", value: { standing: { kind: { case: "mainWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } }, tools: {} } } },
+      profile: { kind: { case: "agent", value: { standing: { kind: { case: "lead", value: { space: { case: "repository", value: {} } } } }, landing: { landing: { case: "lead", value: {} } }, tools: {} } } },
       source: { case: "resume", value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "v-1" }) },
     });
 
@@ -136,14 +136,6 @@ describe("validateStartSessionRequest", () => {
 
     // Act, Assert.
     expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
-  });
-
-  it("accepts a lead's landing beside a main workspace's standing, read as the repository's lead", () => {
-    // Arrange.
-    const request = agentStart({ case: "mainWorkspace", value: {} }, { case: "lead", value: {} });
-
-    // Act, Assert.
-    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
   });
 
   it.each([

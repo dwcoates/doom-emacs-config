@@ -722,7 +722,7 @@ N is the supplied name, trimmed; C is the `/'-separated component that
 broke its rule, empty when that component is empty; R is `:slug' when
 the last component is not a slug, `:prefix' when an earlier one is
 not a prefix, and `:reserved' when the name ends in a standing
-workspace's name (a repository's mediator's)."
+workspace's name (the merge queue lead's)."
   (let ((message "CreateWorkspaceInvalidName"))
     (agent-repl-wire-verbs--check-keys message json '(name component slug prefix reserved))
     (list :name (agent-repl-wire-verbs--decode-string message 'name json)
@@ -4107,15 +4107,15 @@ for that workspace."
 named a RepositoryRef the daemon's registry does not hold."
   (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueUnknownRepository" json))
 
-(defun agent-repl-wire-decode-update-merge-queue-not-mediator (json)
-  "Decode UpdateMergeQueueNotMediator from JSON.  Empty: the deciding
-workspace is no repository's deploy mediator."
-  (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueNotMediator" json))
+(defun agent-repl-wire-decode-update-merge-queue-not-merge-queue-lead (json)
+  "Decode UpdateMergeQueueNotMergeQueueLead from JSON.  Empty: the deciding
+workspace is no repository's merge queue lead."
+  (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueNotMergeQueueLead" json))
 
-(defun agent-repl-wire-decode-update-merge-queue-no-mediation-owed (json)
-  "Decode UpdateMergeQueueNoMediationOwed from JSON.  Empty: the mediator's
-repository owes no deploy mediation."
-  (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueNoMediationOwed" json))
+(defun agent-repl-wire-decode-update-merge-queue-no-deploy-check-owed (json)
+  "Decode UpdateMergeQueueNoDeployCheckOwed from JSON.  Empty: the lead's
+repository owes no deploy check."
+  (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueNoDeployCheckOwed" json))
 
 (defun agent-repl-wire-decode-update-merge-queue-no-escalation-held (json)
   "Decode UpdateMergeQueueNoEscalationHeld from JSON.  Empty: no escalation
@@ -4191,13 +4191,13 @@ refusing anything but an escalation."
   "Decode UpdateMergeQueueError's `unknown_repository' cause arm from JSON."
   (agent-repl-wire-decode-update-merge-queue-unknown-repository json))
 
-(defun agent-repl-wire-decode-update-merge-queue-error-not-mediator (json)
-  "Decode UpdateMergeQueueError's `not_mediator' cause arm from JSON."
-  (agent-repl-wire-decode-update-merge-queue-not-mediator json))
+(defun agent-repl-wire-decode-update-merge-queue-error-not-merge-queue-lead (json)
+  "Decode UpdateMergeQueueError's `not_merge_queue_lead' cause arm from JSON."
+  (agent-repl-wire-decode-update-merge-queue-not-merge-queue-lead json))
 
-(defun agent-repl-wire-decode-update-merge-queue-error-no-mediation-owed (json)
-  "Decode UpdateMergeQueueError's `no_mediation_owed' cause arm from JSON."
-  (agent-repl-wire-decode-update-merge-queue-no-mediation-owed json))
+(defun agent-repl-wire-decode-update-merge-queue-error-no-deploy-check-owed (json)
+  "Decode UpdateMergeQueueError's `no_deploy_check_owed' cause arm from JSON."
+  (agent-repl-wire-decode-update-merge-queue-no-deploy-check-owed json))
 
 (defun agent-repl-wire-decode-update-merge-queue-error-no-escalation-held (json)
   "Decode UpdateMergeQueueError's `no_escalation_held' cause arm from JSON."
@@ -4280,7 +4280,7 @@ one race finding of the merge queue, the test in the suite that ran it."
 
 (defun agent-repl-wire-decode-update-merge-queue-unknown-race-finding (json)
   "Decode UpdateMergeQueueUnknownRaceFinding from JSON into (:finding F):
-the first race finding a mediation decision named that its repository does
+the first race finding a deploy check decision named that its repository does
 not hold."
   (let ((message "UpdateMergeQueueUnknownRaceFinding"))
     (agent-repl-wire-verbs--check-keys message json '(finding))
@@ -4308,8 +4308,8 @@ arm this codec does not know is refused as an unknown field."
          (list 'notPaused :not-paused #'agent-repl-wire-decode-update-merge-queue-error-not-paused)
          (list 'noSuchQueuedMerge :no-such-queued-merge #'agent-repl-wire-decode-update-merge-queue-error-no-such-queued-merge)
          (list 'unknownRepository :unknown-repository #'agent-repl-wire-decode-update-merge-queue-error-unknown-repository)
-         (list 'notMediator :not-mediator #'agent-repl-wire-decode-update-merge-queue-error-not-mediator)
-         (list 'noMediationOwed :no-mediation-owed #'agent-repl-wire-decode-update-merge-queue-error-no-mediation-owed)
+         (list 'notMediator :not-merge-queue-lead #'agent-repl-wire-decode-update-merge-queue-error-not-merge-queue-lead)
+         (list 'noMediationOwed :no-deploy-check-owed #'agent-repl-wire-decode-update-merge-queue-error-no-deploy-check-owed)
          (list 'noEscalationHeld :no-escalation-held #'agent-repl-wire-decode-update-merge-queue-error-no-escalation-held)
          (list 'noRepairTurn :no-repair-turn #'agent-repl-wire-decode-update-merge-queue-error-no-repair-turn)
          (list 'placementBehindNotInLine :placement-behind-not-in-line #'agent-repl-wire-decode-update-merge-queue-error-placement-behind-not-in-line)

@@ -262,7 +262,7 @@ func (c *controller) relaunchOnce(ctx context.Context, ws ids.WorkspaceID, reaso
 			// puzzle-review-workers-push-branches: the read found no lease,
 			// the merge's admission took it, and this take failed at ERROR).
 			// So did an idle park's hibernate, which takes its lease before it
-			// reads Bouncing (2026-11-25 14:27:28, plain-mediator-names-3: a
+			// reads Bouncing (2026-11-25 14:27:28, plain-lead-names-3: a
 			// skills_changed bounce lost its take to the fleet's hibernate and
 			// failed at ERROR, and the park then hibernated the old shim).
 			// The bounce is given back unperformed, as the read above gives

@@ -37,7 +37,7 @@ const (
 //   - The repository's lead is the workspace on its main checkout: the step
 //     marks each, and registration marks every later one (registeredLeads,
 //     the ONE place the main checkout rule decides a standing).
-//   - The merge queue's lead was the recorded deploy mediator, read off
+//   - The merge queue's lead was the recorded merge queue lead, read off
 //     deploy_mediators until layout 245 stored it here (leads.go).
 //   - A repository has at most one lead of the repository, of its merge
 //     queue and of its one-shots, which the index holds.

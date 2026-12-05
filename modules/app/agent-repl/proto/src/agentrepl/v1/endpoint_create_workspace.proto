@@ -321,7 +321,7 @@ message CreateWorkspaceOneShot {
   // one is refused (`placement_conflicts_with_stored`), so whoever created
   // the one-shot decides where its work lands in line, not the one-shot.
   // UNSET: every finish names its own placement, as before. A production
-  // mediator's children are always created with `front`.
+  // lead's children are always created with `front`.
   optional MergeQueuePlacement finish_placement = 9;
 
   // The existing branch the one-shot is cut from, in place of its landing
@@ -528,8 +528,11 @@ message CreateWorkspaceError {
   // Tag 54 (`requester_bypassing_queue`) is RETIRED (owner ruling,
   // 2026-11-14): the merge queue keeps running while a workspace holds the
   // queue bypass mode, so what it creates lands through the queue as usual.
-  reserved 3, 4, 5, 8, 9, 15, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 45, 54, 56, 62, 65;
-  reserved "finish_required", "finish_not_one_shot", "fork_parent_has_no_conversation", "unknown_parent", "base_ref_unresolved", "base_ref_off_primary_branch", "one_shot_owner_lands", "owner_notice_required", "owner_notice_unexpected", "async_merge_branch_owned", "async_merge_requester_queued", "requester_bypassing_queue", "async_merge_unknown_branch", "async_merge_unknown_subagent", "async_merge_unknown_maker", "async_merge_context_not_maker", "async_merge_name_taken", "async_merge_unknown_close_after", "op_id_with_async_merge", "version_increment_required", "version_increment_unexpected", "async_merge_requester_merging", "async_merge_requester_session_deleted", "async_merge_no_deploy_config", "async_merge_deploy_config_invalid", "placement_behind_not_in_line", "placement_on_merge_workspace", "async_merge_name_off_queue", "async_merge_rule_checks_failed";
+  // Tag 64 (`requested_by_production_mediator`) is RETIRED (2026-12-05): the
+  // repository's lead, which replaced the production mediator, creates its
+  // children like any other workspace.
+  reserved 3, 4, 5, 8, 9, 15, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 45, 54, 56, 62, 64, 65;
+  reserved "finish_required", "finish_not_one_shot", "fork_parent_has_no_conversation", "unknown_parent", "base_ref_unresolved", "base_ref_off_primary_branch", "one_shot_owner_lands", "owner_notice_required", "owner_notice_unexpected", "async_merge_branch_owned", "async_merge_requester_queued", "requester_bypassing_queue", "async_merge_unknown_branch", "async_merge_unknown_subagent", "async_merge_unknown_maker", "async_merge_context_not_maker", "async_merge_name_taken", "async_merge_unknown_close_after", "op_id_with_async_merge", "version_increment_required", "version_increment_unexpected", "async_merge_requester_merging", "async_merge_requester_session_deleted", "async_merge_no_deploy_config", "async_merge_deploy_config_invalid", "placement_behind_not_in_line", "placement_on_merge_workspace", "async_merge_name_off_queue", "async_merge_rule_checks_failed", "requested_by_production_mediator";
   oneof cause {
     // An ungated permission mode was asked for without the explicit consent.
     CreateWorkspaceUngatedWithoutConsent ungated_without_consent = 1;
@@ -669,16 +672,10 @@ message CreateWorkspaceError {
     // is closed, a child, a main workspace, already in a
     // subsection, of another repository, or named twice.
     CreateWorkspaceGatherNotGatherable gather_not_gatherable = 61;
-    // The requester is its repository's deploy mediator, which never
+    // The requester is its repository's merge queue lead, which never
     // creates a workspace of any kind: it does all of its work in its own
     // session (owner ruling, 2026-11-18).
-    CreateWorkspaceRequestedByDeployMediator requested_by_deploy_mediator = 63;
-    // The requester is its repository's production mediator, which creates
-    // its children only by dispatching them
-    // (agentrepl.v1.UpdateProductionMediation), so every child it makes is
-    // recorded with the log sites it owns and lands at the front of the
-    // queue.
-    CreateWorkspaceRequestedByProductionMediator requested_by_production_mediator = 64;
+    CreateWorkspaceRequestedByMergeQueueLead requested_by_merge_queue_lead = 63 [json_name = "requestedByDeployMediator"];
     // The create's parent is its repository's merge queue lead: a workspace
     // joins the merge queue's space only by joining the queue, through a
     // merge, never by a create. Nothing was created.
@@ -718,25 +715,16 @@ message CreateWorkspaceGatherNotGatherable {
   // Why it cannot be gathered, as a sentence.
   string detail = 2;
 }
-// A create the repository's deploy mediator asked for. The deploy mediator
+// A create the repository's merge queue lead asked for. The merge queue lead
 // checks every deploy and fixes what it dispatches on its own branch, so a
-// workspace it made would carry work the mediator owns out of its session and
+// workspace it made would carry work the lead owns out of its session and
 // out of the deploy check that follows its fix. Refused before anything is
 // named or built.
-message CreateWorkspaceRequestedByDeployMediator {
-  // The deploy mediator that asked.
+message CreateWorkspaceRequestedByMergeQueueLead {
+  // The merge queue lead that asked.
   workspace.v1.WorkspaceRef workspace = 1;
   // Why the create is refused and where the work belongs, as a sentence the
-  // mediator's agent reads: it does the work in its own session.
-  string detail = 2;
-}
-// A create the repository's production mediator asked for directly. Refused
-// before anything is named or built.
-message CreateWorkspaceRequestedByProductionMediator {
-  // The production mediator that asked.
-  workspace.v1.WorkspaceRef workspace = 1;
-  // Why the create is refused and how to make the child instead, as a
-  // sentence the mediator's agent reads: dispatch it.
+  // lead's agent reads: it does the work in its own session.
   string detail = 2;
 }
 // A requested model the creating login does not offer.
@@ -878,8 +866,8 @@ message CreateWorkspaceInvalidNameSlug {}
 // joined by single `.`, `_` or `-`.
 message CreateWorkspaceInvalidNamePrefix {}
 // The name's last component is a standing workspace's name, one the daemon
-// keeps for a workspace it makes and owns itself (a repository's mediators,
-// `deploy-mediator` and `prod-mediator`). No create or rename name outside
+// keeps for a workspace it makes and owns itself (the merge queue's lead,
+// `deploy-mediator`). No create or rename name outside
 // the daemon may end in one, so the branch and the
 // worktree directory the daemon makes for itself can never collide with one
 // a person or an agent made.

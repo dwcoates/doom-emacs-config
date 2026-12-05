@@ -113,7 +113,7 @@ func githubQueue(standing map[ids.WorkspaceID]GithubDeployment) []sidebar.Github
 
 // surfaceFacts is THE ONE COMPOSITION of what the surfaces draw for WS: the
 // merge the orchestrator runs for it, while one is in line or running;
-// otherwise the deploy mediator's direct finish under way; otherwise its
+// otherwise the merge queue lead's direct finish under way; otherwise its
 // GitHub standing, which is newer than any merge that already failed or
 // landed; otherwise the orchestrator's last facts, or no merge.
 func (o *orchestrator) surfaceFacts(ws ids.WorkspaceID) MergeFacts {

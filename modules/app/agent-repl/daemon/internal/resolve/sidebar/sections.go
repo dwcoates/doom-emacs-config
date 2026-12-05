@@ -104,8 +104,8 @@ type repoQueue struct {
 	// offQueue are the repository's merges off their queue, oldest departure
 	// first.
 	offQueue []OffQueueEntry
-	// mediation is the deploy mediation the queue waits on, nil for none.
-	mediation *QueueMediation
+	// mediation is the deploy check the queue waits on, nil for none.
+	mediation *QueueDeployCheck
 	// deploying is the landed merge still deploying, nil for none.
 	deploying *QueueEntry
 }
@@ -140,7 +140,7 @@ func (r *resolver) drawMergeQueue(q repoQueue, log dlog.Logger) *frontendv1.Rost
 		return queueSubject(*own, entry), true
 	}
 	if m := q.mediation; m != nil {
-		out.Mediation = drawMediation(*m, r.state.record, r.state.turnInFlight(m.Mediator), log)
+		out.Mediation = drawMediation(*m, r.state.record, r.state.turnInFlight(m.Lead), log)
 	}
 	for _, entry := range q.remediating {
 		sub, ok := subject(entry)
@@ -356,11 +356,11 @@ func drawDeployCheckHold(h *DeployCheckHold) *frontendv1.RosterMergeQueuePaused 
 // those standings require their target.
 //
 // AN ESCALATED CHECK WHOSE MEDIATOR IS MID-TURN IS DRAWN AS FIXING (owner
-// ruling, 2026-11-18): WORKING reports the mediator's turn in flight, so the
-// label reads that the mediator is at work on what the user settled, and
+// ruling, 2026-11-18): WORKING reports the lead's turn in flight, so the
+// label reads that the lead is at work on what the user settled, and
 // reads that the deploy needs the user again once the turn ends with no
-// finish. The label follows the same turn the mediator's own row draws.
-func drawMediation(m QueueMediation, record func(ids.WorkspaceID) (*wsm.Workspace, bool), working bool, log dlog.Logger) *frontendv1.RosterMergeQueueMediation {
+// finish. The label follows the same turn the lead's own row draws.
+func drawMediation(m QueueDeployCheck, record func(ids.WorkspaceID) (*wsm.Workspace, bool), working bool, log dlog.Logger) *frontendv1.RosterMergeQueueMediation {
 	const op = "daemon.sidebar.merge_queue"
 	target := func(ws ids.WorkspaceID) *frontendv1.RosterMergeQueueMediationTarget {
 		if ws == "" {
@@ -368,39 +368,39 @@ func drawMediation(m QueueMediation, record func(ids.WorkspaceID) (*wsm.Workspac
 		}
 		rec, ok := record(ws)
 		if !ok {
-			log.Error(op, "the deploy mediator is one the registry does not carry, so the label selects nothing", dlog.Context{
+			log.Error(op, "the merge queue lead is one the registry does not carry, so the label selects nothing", dlog.Context{
 				"workspace_id": string(ws), "repository_id": string(m.Repo), "stage": int(m.Stage),
-				"invariant_violation": "a deploy mediator is registered"})
+				"invariant_violation": "a merge queue lead is registered"})
 			return nil
 		}
 		return &frontendv1.RosterMergeQueueMediationTarget{Workspace: rec.Ref()}
 	}
 	stage := m.Stage
-	if stage == MediationEscalated && working && m.Mediator != "" {
+	if stage == MediationEscalated && working && m.Lead != "" {
 		stage = MediationFixing
 	}
 	switch stage {
 	case MediationWaiting:
 		return &frontendv1.RosterMergeQueueMediation{Standing: &frontendv1.RosterMergeQueueMediation_Waiting{
-			Waiting: &frontendv1.RosterMergeQueueMediationWaiting{Target: target(m.Mediator)}}}
+			Waiting: &frontendv1.RosterMergeQueueMediationWaiting{Target: target(m.Lead)}}}
 	case MediationChecking:
-		if t := target(m.Mediator); t != nil {
+		if t := target(m.Lead); t != nil {
 			return &frontendv1.RosterMergeQueueMediation{Standing: &frontendv1.RosterMergeQueueMediation_Checking{
 				Checking: &frontendv1.RosterMergeQueueMediationChecking{Target: t}}}
 		}
 	case MediationFixing:
-		if t := target(m.Mediator); t != nil {
+		if t := target(m.Lead); t != nil {
 			return &frontendv1.RosterMergeQueueMediation{Standing: &frontendv1.RosterMergeQueueMediation_Fixing{
 				Fixing: &frontendv1.RosterMergeQueueMediationFixing{Target: t}}}
 		}
 	case MediationTesting:
-		if t := target(m.Mediator); t != nil {
+		if t := target(m.Lead); t != nil {
 			return &frontendv1.RosterMergeQueueMediation{Standing: &frontendv1.RosterMergeQueueMediation_Testing{
 				Testing: &frontendv1.RosterMergeQueueMediationTesting{Target: t}}}
 		}
 	case MediationEscalated:
 		return &frontendv1.RosterMergeQueueMediation{Standing: &frontendv1.RosterMergeQueueMediation_Escalated{
-			Escalated: &frontendv1.RosterMergeQueueMediationEscalated{Target: target(m.Mediator)}}}
+			Escalated: &frontendv1.RosterMergeQueueMediationEscalated{Target: target(m.Lead)}}}
 	default:
 		panic(fmt.Sprintf("sidebar: a deploy check stands at no stage (%+v)", m))
 	}
@@ -488,7 +488,7 @@ func (r *resolver) repoQueues(log dlog.Logger) map[ids.RepoID]repoQueue {
 			}
 		}
 		// THE MEDIATION NAMES THE REPOSITORY whose queue it holds: the
-		// mediator is no workspace the sidebar draws.
+		// lead is no workspace the sidebar draws.
 		if m := q.mediation; m != nil {
 			claim(key, m.Repo, "")
 			rq := out[m.Repo]

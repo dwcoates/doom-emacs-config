@@ -44,9 +44,9 @@ func finishing(t *testing.T) *harness {
 	h.now = deployStarted.Add(time.Minute)
 	h.mu.Unlock()
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	h.register("ws-fixer", "deploy-remediation-x")
-	if _, err := h.db.DispatchMediation(context.Background(), mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+	if _, err := h.db.DispatchDeployCheck(context.Background(), deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
 		t.Fatal(err)
 	}
 	h.git.mu.Lock()
@@ -76,7 +76,7 @@ func TestLandsDirectlyAnswersTheWorkspaceAFixIsDispatchedTo(t *testing.T) {
 		ws   ids.WorkspaceID
 		want bool
 	}{
-		{name: "the deploy mediator", ws: "ws-fixer", want: true},
+		{name: "the merge queue lead", ws: "ws-fixer", want: true},
 		{name: "any other workspace", ws: theWorkspace},
 	}
 	for _, tt := range tests {
@@ -145,7 +145,7 @@ func TestARemediationFinishGatesLandsDirectlyAndDeploys(t *testing.T) {
 	}
 }
 
-func TestARemediationsDeployOwesTheMediatorsCompactionBeforeTheRollout(t *testing.T) {
+func TestARemediationsDeployOwesTheLeadsCompactionBeforeTheRollout(t *testing.T) {
 	tests := []struct {
 		name    string
 		notOwed bool
@@ -155,13 +155,13 @@ func TestARemediationsDeployOwesTheMediatorsCompactionBeforeTheRollout(t *testin
 		context dlog.Context
 	}{
 		{name: "an owed compaction is recorded at INFO", level: "info",
-			message: "owed the deploy mediator's compaction to its next start",
+			message: "owed the merge queue lead's compaction to its next start",
 			context: dlog.Context{"workspace": "ws-fixer", "owed": true}},
-		{name: "a mediator with nothing to compact is recorded at INFO", notOwed: true, level: "info",
-			message: "owed the deploy mediator's compaction to its next start",
+		{name: "a lead with nothing to compact is recorded at INFO", notOwed: true, level: "info",
+			message: "owed the merge queue lead's compaction to its next start",
 			context: dlog.Context{"workspace": "ws-fixer", "owed": false}},
 		{name: "a compaction that cannot be owed is recorded at ERROR and the rollout still starts", oweErr: errors.New("database is locked"), level: "error",
-			message: "the deploy mediator's compaction could not be owed to its next start",
+			message: "the merge queue lead's compaction could not be owed to its next start",
 			context: dlog.Context{"workspace": "ws-fixer", "error": "database is locked"}},
 	}
 	for _, tt := range tests {
@@ -179,7 +179,7 @@ func TestARemediationsDeployOwesTheMediatorsCompactionBeforeTheRollout(t *testin
 				t.Fatalf("FinishRemediation: %v", err)
 			}
 			if !slices.Equal(h.checks.owed, []ids.WorkspaceID{"ws-fixer"}) || !slices.Equal(h.checks.firedAtOwe, []int{0}) {
-				t.Fatalf("owed %v with the rollout told %v times, want the mediator owed once before the rollout is told", h.checks.owed, h.checks.firedAtOwe)
+				t.Fatalf("owed %v with the rollout told %v times, want the lead owed once before the rollout is told", h.checks.owed, h.checks.firedAtOwe)
 			}
 			if h.rollout.fired != 1 {
 				t.Fatalf("rollout fired %d, want once", h.rollout.fired)
@@ -187,7 +187,7 @@ func TestARemediationsDeployOwesTheMediatorsCompactionBeforeTheRollout(t *testin
 			if len(h.checks.compacted) != 0 {
 				t.Fatalf("compacted %v, want no compacting start beside the rollout", h.checks.compacted)
 			}
-			record, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: tt.level, Operation: opMediation, Message: tt.message})
+			record, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: tt.level, Operation: opDeployCheck, Message: tt.message})
 			if !ok {
 				t.Fatalf("records = %v, want %q at %s", h.logs.Records(), tt.message, tt.level)
 			}
@@ -286,14 +286,14 @@ func TestARemediationPastItsFixingBoundIsEscalatedForTheIntake(t *testing.T) {
 	// Arrange: MaxFixAttempts failed gates already.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < MaxFixAttempts; i++ {
 		if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationFixing, deployStarted); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+		if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -304,14 +304,14 @@ func TestARemediationPastItsFixingBoundIsEscalatedForTheIntake(t *testing.T) {
 	h.o.runRemediationFinish(ctx, *f)
 
 	// Assert
-	if heldEscalation(t, h) != "ws-fixer" || !h.bannerRaised(desktopnotify.KindDeployMediated) {
-		t.Fatalf("check %+v, banner %v; want the chain escalated and the queue held for the user", owedCheck(t, h), h.bannerRaised(desktopnotify.KindDeployMediated))
+	if heldEscalation(t, h) != "ws-fixer" || !h.bannerRaised(desktopnotify.KindDeployChecked) {
+		t.Fatalf("check %+v, banner %v; want the chain escalated and the queue held for the user", owedCheck(t, h), h.bannerRaised(desktopnotify.KindDeployChecked))
 	}
 	if !slices.Contains(h.meter.all(), "remediation_gates:"+RemediationGateGivenUp+":4") {
 		t.Fatalf("recorded %v; want the rounds given up", h.meter.all())
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
-		Message: "the deploy mediator cannot land its fix; the chain is escalated to the user and the queue is held for them"}); !ok {
+		Message: "the merge queue lead cannot land its fix; the chain is escalated to the user and the queue is held for them"}); !ok {
 		t.Fatalf("records = %v, want the escalation at ERROR", h.logs.Records())
 	}
 }
@@ -328,7 +328,7 @@ func TestARemediationFinishIsRefusedWhereItCannotRun(t *testing.T) {
 			arrange: func(t *testing.T, h *harness) { h.config.PreDeploy.LocalMerge.VersionTag = nil }},
 		{name: "a finish already running", version: aRemediationPatch, wantArm: ArmAlreadyMerging,
 			arrange: func(t *testing.T, h *harness) {
-				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+				if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 					t.Fatal(err)
 				}
 			}},
@@ -383,14 +383,14 @@ func TestAFinishOfAWorkspaceNoFixIsDispatchedToFailsLoudly(t *testing.T) {
 const unscriptedHead = "0000000000000000000000000000000000000000"
 
 // stepFailedRecord is the record of a finish step that failed without a cut.
-const stepFailedRecord = "the remediation's finish step failed; it goes back to its mediator to finish again"
+const stepFailedRecord = "the remediation's finish step failed; it goes back to its lead to finish again"
 
 // landingFinish records ws-fixer's finish at its landing, its gate passed on
 // unscriptedHead, as a daemon taking it up finds it.
 func landingFinish(t *testing.T, h *harness) wsm.RemediationFinish {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted, Version: aRemediationPatch}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted, Version: aRemediationPatch}); err != nil {
 		t.Fatal(err)
 	}
 	if moved, err := h.db.PassRemediationGate(ctx, "ws-fixer", unscriptedHead, deployStarted); err != nil || !moved {
@@ -399,7 +399,7 @@ func landingFinish(t *testing.T, h *harness) wsm.RemediationFinish {
 	return *finishOf(t, h)
 }
 
-func TestALandingThatFailsGoesBackToItsMediator(t *testing.T) {
+func TestALandingThatFailsGoesBackToItsLead(t *testing.T) {
 	tests := []struct {
 		name       string
 		arrange    func(h *harness)
@@ -452,7 +452,7 @@ func TestALandingThatFailsGoesBackToItsMediator(t *testing.T) {
 			}
 			subs := h.queue.submissions
 			if len(subs) != 1 || subs[0].WS != "ws-fixer" || subs[0].Origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_TEST_REPAIR {
-				t.Fatalf("submitted %+v, want the mediator briefed once", subs)
+				t.Fatalf("submitted %+v, want the lead briefed once", subs)
 			}
 		})
 	}
@@ -480,15 +480,15 @@ func TestALandingCutByTheDaemonsExitIsLeftForTheNextDaemon(t *testing.T) {
 	if got := finishOf(t, h); got == nil || got.Step != wsm.RemediationLanding || got.GateRounds != 0 {
 		t.Fatalf("finish %+v, want it still landing for the next daemon", got)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-		Message: "the mediation was cut by the daemon's exit; the next boot's pass runs it again"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+		Message: "the deploy check was cut by the daemon's exit; the next boot's pass runs it again"}); !ok {
 		t.Fatalf("records = %v, want the cut at INFO", h.logs.Records())
 	}
 	if _, failed := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error"}); failed {
 		t.Fatalf("records = %v, want no ERROR for a cut", h.logs.Records())
 	}
 	if len(h.briefNames) != 0 || len(h.queue.submissions) != 0 {
-		t.Fatalf("briefs %v, submissions %+v; want the mediator not briefed", h.briefNames, h.queue.submissions)
+		t.Fatalf("briefs %v, submissions %+v; want the lead not briefed", h.briefNames, h.queue.submissions)
 	}
 }
 
@@ -506,7 +506,7 @@ func TestAFailedLandingPastTheLastAttemptIsEscalated(t *testing.T) {
 		t.Fatalf("finish %+v, want it ended", got)
 	}
 	if heldEscalation(t, h) != "ws-fixer" {
-		t.Fatalf("check %+v, want the chain escalated for the mediator", owedCheck(t, h))
+		t.Fatalf("check %+v, want the chain escalated for the lead", owedCheck(t, h))
 	}
 	if !slices.Contains(h.meter.all(), "remediation_gates:"+RemediationGateGivenUp+":4") {
 		t.Fatalf("recorded %v; want the rounds given up", h.meter.all())
@@ -569,7 +569,7 @@ func TestAFailedFinishStepThatCannotBeSentBackIsAbandonedToTheUser(t *testing.T)
 				t.Fatalf("check %+v, want the chain escalated and the queue held for the user", owedCheck(t, h))
 			}
 			rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
-				Message: "the deploy mediator cannot land its fix; the chain is escalated to the user and the queue is held for them"})
+				Message: "the merge queue lead cannot land its fix; the chain is escalated to the user and the queue is held for them"})
 			if !ok || !strings.Contains(fmt.Sprint(rec.Context["summary"]), "failed at its landing step and could not be sent back to it") {
 				t.Fatalf("records = %v, want the escalation naming the failed step", h.logs.Records())
 			}
@@ -592,7 +592,7 @@ func TestAFailedFinishStepThatCanBeNeitherSentBackNorAbandonedIsRecorded(t *test
 	f := landingFinish(t, h)
 	h.hooks.exits["feature"] = 2
 	h.db.mu.Lock()
-	h.db.mediationErr = errors.New("wsm: database is locked")
+	h.db.deployCheckErr = errors.New("wsm: database is locked")
 	h.db.mu.Unlock()
 
 	// Act
@@ -600,7 +600,7 @@ func TestAFailedFinishStepThatCanBeNeitherSentBackNorAbandonedIsRecorded(t *test
 
 	// Assert
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
-		Message: "the remediation's failed finish could not be sent back to its mediator nor put before the user; it holds the queue until a daemon takes it up"}); !ok {
+		Message: "the remediation's failed finish could not be sent back to its lead nor put before the user; it holds the queue until a daemon takes it up"}); !ok {
 		t.Fatalf("records = %v, want the last resort at ERROR", h.logs.Records())
 	}
 	if got := finishOf(t, h); got == nil {
@@ -679,7 +679,7 @@ func TestATakenUpFinishWhoseDeployBeganIsDeployed(t *testing.T) {
 	// begun since.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, deployStarted); err != nil {
@@ -689,7 +689,7 @@ func TestATakenUpFinishWhoseDeployBeganIsDeployed(t *testing.T) {
 		t.Fatal(err)
 	}
 	coverLandings(t, h)
-	if _, err := h.db.OweMediation(ctx, mediationKey(h), deployStarted.Add(time.Minute), ""); err != nil {
+	if _, err := h.db.OweDeployCheck(ctx, deployCheckKey(h), deployStarted.Add(time.Minute), ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -718,7 +718,7 @@ func TestARemediationClosedBeforeItsFixDeploysHandsTheHoldBack(t *testing.T) {
 			h := finishing(t)
 			ctx := context.Background()
 			if tt.step != "" {
-				if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+				if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 					t.Fatal(err)
 				}
 				if tt.step == wsm.RemediationDeploying {
@@ -740,18 +740,18 @@ func TestARemediationClosedBeforeItsFixDeploysHandsTheHoldBack(t *testing.T) {
 			if m := owedCheck(t, h); (m != nil && m.Escalated()) != tt.wantEscalate {
 				t.Fatalf("check %+v, want escalated %v", m, tt.wantEscalate)
 			}
-			if h.bannerRaised(desktopnotify.KindDeployMediated) != tt.wantEscalate {
-				t.Fatalf("banner %v, want %v", h.bannerRaised(desktopnotify.KindDeployMediated), tt.wantEscalate)
+			if h.bannerRaised(desktopnotify.KindDeployChecked) != tt.wantEscalate {
+				t.Fatalf("banner %v, want %v", h.bannerRaised(desktopnotify.KindDeployChecked), tt.wantEscalate)
 			}
 		})
 	}
 }
 
 func TestADeployedEscalationsFinishIsEnded(t *testing.T) {
-	// Arrange: the mediator's finish for an escalation stands deploying.
+	// Arrange: the lead's finish for an escalation stands deploying.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted, ServesEscalation: true}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted, ServesEscalation: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationDeploying, deployStarted); err != nil {
@@ -760,12 +760,12 @@ func TestADeployedEscalationsFinishIsEnded(t *testing.T) {
 	coverLandings(t, h)
 
 	// Act: its deploy begins.
-	err := h.o.OweMediations(ctx, deployStarted.Add(time.Minute))
+	err := h.o.OweDeployChecks(ctx, deployStarted.Add(time.Minute))
 
 	// Assert
 	f, readErr := h.db.RemediationFinishOf(ctx, "ws-fixer")
 	if err != nil || readErr != nil || f != nil {
-		t.Fatalf("OweMediations = %v; finish %+v (%v), want the escalation's finish ended at its deploy", err, f, readErr)
+		t.Fatalf("OweDeployChecks = %v; finish %+v (%v), want the escalation's finish ended at its deploy", err, f, readErr)
 	}
 }
 
@@ -821,15 +821,15 @@ func TestABranchThatMovedWhileItsGateRanIsSentBackNotLanded(t *testing.T) {
 	}
 }
 
-func TestAClosedMediatorsEscalationFinishIsEnded(t *testing.T) {
-	// Arrange: the check is escalated, and the mediator's finish for it
+func TestAClosedLeadsEscalationFinishIsEnded(t *testing.T) {
+	// Arrange: the check is escalated, and the lead's finish for it
 	// stands at fixing.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.EscalateMediation(ctx, mediationKey(h), deployStarted, "{}"); err != nil {
+	if _, err := h.db.EscalateDeployCheck(ctx, deployCheckKey(h), deployStarted, "{}"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted, ServesEscalation: true}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted, ServesEscalation: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -841,13 +841,13 @@ func TestAClosedMediatorsEscalationFinishIsEnded(t *testing.T) {
 	if err != nil || f != nil || owedCheck(t, h) != nil {
 		t.Fatalf("finish = %+v (%v), check %+v; want the escalation released and its finish ended", f, err, owedCheck(t, h))
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opRemediationFinish, Message: "a closed deploy mediator's finish was ended"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opRemediationFinish, Message: "a closed merge queue lead's finish was ended"}); !ok {
 		t.Fatalf("records = %+v, want the end recorded", h.logs.Records())
 	}
 }
 
 // TestAFinishedRemediationKeepsItsSessionAndReturnsOnlyWithWork covers the
-// owner's 2026-11-20 ruling: the mediator stands in remote control for good,
+// owner's 2026-11-20 ruling: the lead stands in remote control for good,
 // so its finish never ends its session.
 func TestAFinishedRemediationKeepsItsSessionAndReturnsOnlyWithWork(t *testing.T) {
 	tests := []struct {
@@ -863,7 +863,7 @@ func TestAFinishedRemediationKeepsItsSessionAndReturnsOnlyWithWork(t *testing.T)
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := finishing(t)
-			asDeployMediator(h, "ws-fixer")
+			asMergeQueueLead(h, "ws-fixer")
 			if tt.arrange != nil {
 				h.git.mu.Lock()
 				tt.arrange(h)
@@ -941,9 +941,9 @@ func TestAFinishedWorkspacesGateWaitsForItsTurnToEnd(t *testing.T) {
 	}
 }
 
-// asDeployMediator records WS as its repository's deploy mediator, as
+// asMergeQueueLead records WS as its repository's merge queue lead, as
 // production always records the workspace a finish lands directly for.
-func asDeployMediator(h *harness, ws ids.WorkspaceID) {
+func asMergeQueueLead(h *harness, ws ids.WorkspaceID) {
 	h.db.mu.Lock()
 	defer h.db.mu.Unlock()
 	record := h.db.workspaces[ws]
@@ -951,7 +951,7 @@ func asDeployMediator(h *harness, ws ids.WorkspaceID) {
 	h.db.workspaces[ws] = record
 }
 
-func TestTheFinishingTurnIsAwaitedOnTheMediationsLifetimeNotTheRequests(t *testing.T) {
+func TestTheFinishingTurnIsAwaitedOnTheDeployChecksLifetimeNotTheRequests(t *testing.T) {
 	// Arrange: the finish request's context is cut while its turn is awaited.
 	h := finishing(t)
 	h.db.mu.Lock()
@@ -986,25 +986,25 @@ func TestTheDeployCheckLabelDrawsEachStepOfAFinish(t *testing.T) {
 		name    string
 		path    []wsm.RemediationStep
 		chained bool
-		want    *sidebar.QueueMediation
+		want    *sidebar.QueueDeployCheck
 	}{
 		{name: "a gating finish tests its fix", path: nil,
-			want: &sidebar.QueueMediation{Repo: theRepository, Stage: sidebar.MediationTesting, Mediator: "ws-fixer"}},
+			want: &sidebar.QueueDeployCheck{Repo: theRepository, Stage: sidebar.MediationTesting, Lead: "ws-fixer"}},
 		{name: "a landing finish still tests its fix", path: []wsm.RemediationStep{wsm.RemediationLanding},
-			want: &sidebar.QueueMediation{Repo: theRepository, Stage: sidebar.MediationTesting, Mediator: "ws-fixer"}},
+			want: &sidebar.QueueDeployCheck{Repo: theRepository, Stage: sidebar.MediationTesting, Lead: "ws-fixer"}},
 		{name: "a finish its gate sent back fixes again", path: []wsm.RemediationStep{wsm.RemediationFixing},
-			want: &sidebar.QueueMediation{Repo: theRepository, Stage: sidebar.MediationFixing, Mediator: "ws-fixer"}},
-		{name: "a deploying finish hot-loads, selecting the mediator", path: []wsm.RemediationStep{wsm.RemediationLanding, wsm.RemediationDeploying},
-			want: &sidebar.QueueMediation{Repo: theRepository, Stage: sidebar.MediationWaiting, Mediator: "ws-fixer"}},
+			want: &sidebar.QueueDeployCheck{Repo: theRepository, Stage: sidebar.MediationFixing, Lead: "ws-fixer"}},
+		{name: "a deploying finish hot-loads, selecting the lead", path: []wsm.RemediationStep{wsm.RemediationLanding, wsm.RemediationDeploying},
+			want: &sidebar.QueueDeployCheck{Repo: theRepository, Stage: sidebar.MediationWaiting, Lead: "ws-fixer"}},
 		{name: "a finish deploying after its chain ended hot-loads, selecting nothing", path: []wsm.RemediationStep{wsm.RemediationLanding, wsm.RemediationDeploying}, chained: true,
-			want: &sidebar.QueueMediation{Repo: theRepository, Stage: sidebar.MediationWaiting}},
+			want: &sidebar.QueueDeployCheck{Repo: theRepository, Stage: sidebar.MediationWaiting}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := finishing(t)
 			ctx := context.Background()
-			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 				t.Fatal(err)
 			}
 			from := wsm.RemediationGating
@@ -1015,17 +1015,17 @@ func TestTheDeployCheckLabelDrawsEachStepOfAFinish(t *testing.T) {
 				from = to
 			}
 			if tt.chained {
-				if _, err := h.db.ReleaseMediation(ctx, mediationKey(h), deployStarted); err != nil {
+				if _, err := h.db.ReleaseDeployCheck(ctx, deployCheckKey(h), deployStarted); err != nil {
 					t.Fatal(err)
 				}
 			}
 
 			// Act
-			got, err := h.o.rosterMediation(ctx, mediationKey(h))
+			got, err := h.o.rosterDeployCheck(ctx, deployCheckKey(h))
 
 			// Assert
 			if err != nil || fmt.Sprint(got) != fmt.Sprint(tt.want) {
-				t.Fatalf("rosterMediation = (%+v, %v), want %+v", got, err, tt.want)
+				t.Fatalf("rosterDeployCheck = (%+v, %v), want %+v", got, err, tt.want)
 			}
 		})
 	}
@@ -1043,7 +1043,7 @@ func toldStages(h *harness, since int) []string {
 			out = append(out, "none")
 			continue
 		}
-		out = append(out, fmt.Sprintf("%d:%s", m.Stage, m.Mediator))
+		out = append(out, fmt.Sprintf("%d:%s", m.Stage, m.Lead))
 	}
 	return out
 }
@@ -1110,7 +1110,7 @@ func TestAFinishServesWhatItsCheckHoldsItFor(t *testing.T) {
 			// Arrange
 			h := finishing(t)
 			if tt.escalated {
-				if _, err := h.db.EscalateMediation(context.Background(), mediationKey(h), deployStarted, "{}"); err != nil {
+				if _, err := h.db.EscalateDeployCheck(context.Background(), deployCheckKey(h), deployStarted, "{}"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1145,8 +1145,8 @@ func TestARemediationWhoseLandingWentUnrecordedStillDeploysAndIsRecorded(t *test
 	if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationDeploying || f.LandedHead != tipAfter {
 		t.Fatalf("finish %+v, want it deploying having landed %s", f, tipAfter)
 	}
-	if landings := landingsOf(t, h, mediationKey(h)); len(landings) != 1 || landings[0].Path != wsm.LandingDeployMediator || landings[0].Head != tipAfter {
-		t.Fatalf("landings %+v, want the mediator's landing of %s recorded by the finish", landings, tipAfter)
+	if landings := landingsOf(t, h, deployCheckKey(h)); len(landings) != 1 || landings[0].Path != wsm.LandingMergeQueueLead || landings[0].Head != tipAfter {
+		t.Fatalf("landings %+v, want the lead's landing of %s recorded by the finish", landings, tipAfter)
 	}
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opRemediationFinish,
 		Message: "the remediation's direct landing landed but its report was not recorded; the finish records it"}); !ok {
@@ -1194,7 +1194,7 @@ func TestARestartOfTheTestServiceLeavesARemediationsGateRunning(t *testing.T) {
 func exhaustedGatingFinish(t *testing.T, h *harness) wsm.RemediationFinish {
 	t.Helper()
 	ctx := context.Background()
-	begin := wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}
+	begin := wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}
 	if _, err := h.db.BeginRemediationFinish(ctx, begin); err != nil {
 		t.Fatal(err)
 	}
@@ -1225,7 +1225,7 @@ func TestAGivenUpRemediationsFinishEndsAndTheNextFinishBegins(t *testing.T) {
 			ctx := context.Background()
 			f := exhaustedGatingFinish(t, h)
 			if tt.endChain {
-				if _, err := h.db.ReleaseMediation(ctx, mediationKey(h), deployStarted); err != nil {
+				if _, err := h.db.ReleaseDeployCheck(ctx, deployCheckKey(h), deployStarted); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1245,7 +1245,7 @@ func TestAGivenUpRemediationsFinishEndsAndTheNextFinishBegins(t *testing.T) {
 				Message: "the finish of a given-up fix was ended"}); !ok {
 				t.Fatalf("records = %v, want the end at INFO", h.logs.Records())
 			}
-			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 				t.Fatalf("a new finish after the give-up: %v", err)
 			}
 		})
@@ -1261,13 +1261,13 @@ func TestAFinishsDeployPassesTheHoldToItsCheckWithNoInstantBetween(t *testing.T)
 	}{
 		{name: "a finish begun with no check owed", arrange: func(t *testing.T) *harness {
 			h := checked(t)
-			withMediator(t, h)
-			standFinish(t, h, mediationKey(h), wsm.RemediationDeploying, true)
+			withLead(t, h)
+			standFinish(t, h, deployCheckKey(h), wsm.RemediationDeploying, true)
 			return h
 		}},
 		{name: "the finish of a fix dispatched for the check", arrange: func(t *testing.T) *harness {
 			h := finishing(t)
-			standFinish(t, h, mediationKey(h), wsm.RemediationDeploying, false)
+			standFinish(t, h, deployCheckKey(h), wsm.RemediationDeploying, false)
 			return h
 		}},
 	}
@@ -1279,7 +1279,7 @@ func TestAFinishsDeployPassesTheHoldToItsCheckWithNoInstantBetween(t *testing.T)
 			var reads []bool
 			h.db.mu.Lock()
 			h.db.afterHoldWrite = func() {
-				held, err := h.o.queueHeld(ctx, mediationKey(h))
+				held, err := h.o.queueHeld(ctx, deployCheckKey(h))
 				if err != nil {
 					t.Errorf("queueHeld: %v", err)
 				}
@@ -1289,9 +1289,9 @@ func TestAFinishsDeployPassesTheHoldToItsCheckWithNoInstantBetween(t *testing.T)
 			coverLandings(t, h)
 
 			// Act: the deploy that carries the fix begins. Its check is owed
-			// and the finish moved to deployed in one write (wsm.OweMediation).
-			if err := h.o.OweMediations(ctx, deployStarted.Add(time.Hour)); err != nil {
-				t.Fatalf("OweMediations: %v", err)
+			// and the finish moved to deployed in one write (wsm.OweDeployCheck).
+			if err := h.o.OweDeployChecks(ctx, deployStarted.Add(time.Hour)); err != nil {
+				t.Fatalf("OweDeployChecks: %v", err)
 			}
 
 			// Assert
@@ -1322,7 +1322,7 @@ func TestAnAlreadyLeakedGivenUpFinishHealsAtTheNextFinish(t *testing.T) {
 			h.o.mu.Unlock()
 		}},
 		{name: "a gating finish with rounds left is refused", wantArm: ArmAlreadyMerging, arrange: func(t *testing.T, h *harness) {
-			if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+			if _, err := h.db.BeginRemediationFinish(context.Background(), wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -1357,22 +1357,22 @@ func TestAFinishNothingFinishesAnyMoreHandsTheQueueOn(t *testing.T) {
 	// rounds behind it, and its next gate failing.
 	givenUp := func(t *testing.T, h *harness) {
 		ctx := context.Background()
-		standFinish(t, h, mediationKey(h), wsm.RemediationGating, true)
+		standFinish(t, h, deployCheckKey(h), wsm.RemediationGating, true)
 		for i := 0; i < MaxFixAttempts; i++ {
 			if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationFixing, epochPause); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: epochPause, ServesEscalation: true}); err != nil {
+			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: epochPause, ServesEscalation: true}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		h.runner.runs = []scriptedRun{{Output: "FAIL", Code: 1}}
 		h.o.runRemediationFinish(ctx, *finishOf(t, h))
 	}
-	// stopped stands ws-fixer's finish sent back to fix, and the mediator's
+	// stopped stands ws-fixer's finish sent back to fix, and the lead's
 	// turn ends with nothing more for it to do.
 	stopped := func(t *testing.T, h *harness) {
-		standFinish(t, h, mediationKey(h), wsm.RemediationFixing, true)
+		standFinish(t, h, deployCheckKey(h), wsm.RemediationFixing, true)
 		h.o.FixerTurnEnded(context.Background(), "ws-fixer")
 	}
 	tests := []struct {
@@ -1389,19 +1389,19 @@ func TestAFinishNothingFinishesAnyMoreHandsTheQueueOn(t *testing.T) {
 			wantRecord: logLike{level: "info", op: opRemediationFinish, text: "the finish of a given-up fix was ended"}},
 		{name: "a gate given up with a check owed escalates it, and the check holds the queue for the user", owe: true, act: givenUp, wantHeld: true, wantEscalated: true,
 			wantRecord: logLike{level: "error", op: opRemediationFinish, text: "the chain is escalated to the user and the queue is held for them"}},
-		{name: "a mediator that stopped fixing with no check owed releases the queue", act: stopped,
+		{name: "a lead that stopped fixing with no check owed releases the queue", act: stopped,
 			wantRecord: logLike{level: "info", op: opRemediationFinish, text: "stopped without finishing the fix its failed gate sent it back to"}},
-		{name: "a mediator that stopped fixing with a check owed has it escalated", owe: true, act: stopped, wantHeld: true, wantEscalated: true,
+		{name: "a lead that stopped fixing with a check owed has it escalated", owe: true, act: stopped, wantHeld: true, wantEscalated: true,
 			wantRecord: logLike{level: "error", op: opRemediationFinish, text: "the chain is escalated to the user and the queue is held for them"}},
-		{name: "a mediator with a prompt still waiting keeps its finish holding the queue", busy: true, act: stopped, wantFinish: true, wantHeld: true,
-			wantRecord: logLike{level: "info", op: opRemediationFinish, text: "the mediator sent back to fix has more to do"}},
+		{name: "a lead with a prompt still waiting keeps its finish holding the queue", busy: true, act: stopped, wantFinish: true, wantHeld: true,
+			wantRecord: logLike{level: "info", op: opRemediationFinish, text: "the lead sent back to fix has more to do"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: the dispatched check finishing() owes is released, and
 			// a later deploy's, undispatched, owed when the case owes one.
 			h := finishing(t)
-			if _, err := h.db.ReleaseMediation(context.Background(), mediationKey(h), deployStarted); err != nil {
+			if _, err := h.db.ReleaseDeployCheck(context.Background(), deployCheckKey(h), deployStarted); err != nil {
 				t.Fatal(err)
 			}
 			if tt.owe {
@@ -1424,7 +1424,7 @@ func TestAFinishNothingFinishesAnyMoreHandsTheQueueOn(t *testing.T) {
 			if f := finishOf(t, h); (f != nil) != tt.wantFinish {
 				t.Fatalf("finish %+v, want it standing %v", f, tt.wantFinish)
 			}
-			held, err := h.o.queueHeld(context.Background(), mediationKey(h))
+			held, err := h.o.queueHeld(context.Background(), deployCheckKey(h))
 			if err != nil || held != tt.wantHeld {
 				t.Fatalf("queueHeld = (%v, %v), want %v", held, err, tt.wantHeld)
 			}
@@ -1452,7 +1452,7 @@ func TestAFinishOnARunningQueueSuspendsItsHead(t *testing.T) {
 	<-done
 
 	// Assert
-	if !c.recorded("info", opRemediationFinish, "suspended for the deploy mediator's remediation finish") {
+	if !c.recorded("info", opRemediationFinish, "suspended for the merge queue lead's remediation finish") {
 		t.Fatalf("records = %v, want the head suspended for the finish", c.h.logs.Records())
 	}
 	queued, err := c.h.db.MergeQueue(ctx, c.h.repoKey())
@@ -1481,12 +1481,12 @@ func TestAGivenUpFixOfADispatchedCheckEndsItsFinishSoTheUsersReleaseFreesTheQueu
 	// MaxFixAttempts failed rounds behind it, and its next gate fails.
 	h := finishing(t)
 	ctx := context.Background()
-	standFinish(t, h, mediationKey(h), wsm.RemediationGating, false)
+	standFinish(t, h, deployCheckKey(h), wsm.RemediationGating, false)
 	for i := 0; i < MaxFixAttempts; i++ {
 		if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationFixing, epochPause); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: epochPause}); err != nil {
+		if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: epochPause}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1502,22 +1502,22 @@ func TestAGivenUpFixOfADispatchedCheckEndsItsFinishSoTheUsersReleaseFreesTheQueu
 	if m := owedCheck(t, h); m == nil || !m.Escalated() {
 		t.Fatalf("check %+v, want it escalated for the user", m)
 	}
-	if held, err := h.o.queueHeld(ctx, mediationKey(h)); err != nil || !held {
+	if held, err := h.o.queueHeld(ctx, deployCheckKey(h)); err != nil || !held {
 		t.Fatalf("queueHeld = (%v, %v), want the escalation holding it", held, err)
 	}
 
 	// Act: the user releases the escalation.
-	if err := h.o.releaseEscalated(ctx, mediationKey(h), *owedCheck(t, h), userEscalationRelease, dlog.Context{}); err != nil {
+	if err := h.o.releaseEscalated(ctx, deployCheckKey(h), *owedCheck(t, h), userEscalationRelease, dlog.Context{}); err != nil {
 		t.Fatalf("releaseEscalated: %v", err)
 	}
 
 	// Assert: nothing is left holding the queue.
-	if held, err := h.o.queueHeld(ctx, mediationKey(h)); err != nil || held {
+	if held, err := h.o.queueHeld(ctx, deployCheckKey(h)); err != nil || held {
 		t.Fatalf("queueHeld = (%v, %v), want the queue released", held, err)
 	}
 }
 
-func TestAClosedMediatorsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *testing.T) {
+func TestAClosedLeadsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *testing.T) {
 	tests := []struct {
 		name          string
 		dispatched    bool
@@ -1536,15 +1536,15 @@ func TestAClosedMediatorsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *test
 			// Arrange: a fix's finish, serving no escalation, as one a chain's
 			// end left standing.
 			h := checked(t)
-			withMediator(t, h)
+			withLead(t, h)
 			ctx := context.Background()
 			if tt.dispatched {
 				owe(t, h)
-				if _, err := h.db.DispatchMediation(ctx, mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
+				if _, err := h.db.DispatchDeployCheck(ctx, deployCheckKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {
 					t.Fatal(err)
 				}
 			}
-			standFinish(t, h, mediationKey(h), tt.step, false)
+			standFinish(t, h, deployCheckKey(h), tt.step, false)
 			var kicked []wsm.RepoKey
 			h.o.onKick = func(repo wsm.RepoKey) { kicked = append(kicked, repo) }
 
@@ -1555,7 +1555,7 @@ func TestAClosedMediatorsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *test
 			if f := finishOf(t, h); (f != nil) != tt.wantFinish {
 				t.Fatalf("finish %+v, want it standing %v", f, tt.wantFinish)
 			}
-			held, err := h.o.queueHeld(ctx, mediationKey(h))
+			held, err := h.o.queueHeld(ctx, deployCheckKey(h))
 			if err != nil || held != tt.wantHeld {
 				t.Fatalf("queueHeld = (%v, %v), want %v", held, err, tt.wantHeld)
 			}
@@ -1577,7 +1577,7 @@ func TestAClosedMediatorsFinishLeavesTheQueueHeldOnlyByWhatOwesADecision(t *test
 func landedFinish(t *testing.T, h *harness) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, deployStarted); err != nil {
@@ -1610,7 +1610,7 @@ func TestAFinishIsTakenUpOnlyWhereItsWorkspaceIsServed(t *testing.T) {
 			if f := finishOf(t, h); f == nil || f.Step != wsm.RemediationDeploying {
 				t.Fatalf("finish %+v, want it left deploying, where it stood", f)
 			}
-			rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: notServedMessage(tt.standing)})
+			rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: notServedMessage(tt.standing)})
 			if !ok || rec.Context["workspace"] != "ws-fixer" || rec.Context["standing"] != tt.standing.String() || rec.Context["finish_step"] != string(wsm.RemediationDeploying) {
 				t.Fatalf("records = %v, want the finish passed over at INFO, naming its workspace, standing and step", h.logs.Records())
 			}
@@ -1646,7 +1646,7 @@ func TestADeployThatDidNotCarryTheFixLeavesItsFinishHoldingTheQueue(t *testing.T
 	h := checked(t)
 	ctx := context.Background()
 	landed := deployStarted.Add(-time.Second)
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: landed}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: landed}); err != nil {
 		t.Fatalf("BeginRemediationFinish: %v", err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, landed); err != nil {
@@ -1688,7 +1688,7 @@ func TestARepositoryCheckingNoDeploysEndsOnlyAFinishItsDeployCovered(t *testing.
 			h.mu.Unlock()
 
 			// Act
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 
 			// Assert
 			if ended := finishOf(t, h) == nil; ended != tt.wantEnded {

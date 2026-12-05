@@ -110,7 +110,7 @@ func MergeQueued(ctx context.Context, repos QueueLister, ws wsm.Workspace) (bool
 
 // OnlyVisible splits pending into the workspaces the daemon runs and the ones
 // it withholds, each in pending's order, by wsm.Workspace.Runs: the persisted
-// visibility, widened by a queued merge, the deploy mediator and a fold's
+// visibility, widened by a queued merge, the merge queue lead and a fold's
 // spared one-shots. A boot or a redeploy reads the visibility the last daemon
 // persisted, so it starts nothing for a workspace that is not visible. A fold or a queue that cannot be read is an error and splits nothing:
 // starting a workspace that may be backlogged would break the principle, and

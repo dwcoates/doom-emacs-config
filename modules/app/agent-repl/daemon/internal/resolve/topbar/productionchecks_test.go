@@ -14,12 +14,12 @@ func TestProductionChecksChipProjectsTheStanding(t *testing.T) {
 		wantTooltip string
 	}{
 		{name: "a repository that checks no production draws no chip", chip: ProductionChecks{}, wantNil: true},
-		{name: "running checks draw the running arm naming the mediator", chip: ProductionChecks{On: true, Mediator: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
+		{name: "running checks draw the running arm naming the lead", chip: ProductionChecks{On: true, Lead: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
 			wantTooltip: "Automatic production checks are on, reviewed by prod-mediator · click to choose auto or run"},
-		{name: "paused checks draw the paused arm saying a click resumes", chip: ProductionChecks{On: true, Paused: true, Mediator: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
+		{name: "paused checks draw the paused arm saying a click resumes", chip: ProductionChecks{On: true, Paused: true, Lead: "prod-mediator", Repository: "repo-1", RepositoryDir: "/r"},
 			wantPaused: true, wantTooltip: "Automatic production checks are off: prod-mediator is told no span · click to choose auto or run"},
-		{name: "checks with no mediator yet say so", chip: ProductionChecks{On: true, Repository: "repo-1", RepositoryDir: "/r"},
-			wantTooltip: "reviewed by its production mediator, not made yet"},
+		{name: "checks with no lead yet say so", chip: ProductionChecks{On: true, Repository: "repo-1", RepositoryDir: "/r"},
+			wantTooltip: "reviewed by its repository lead, not made yet"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,12 +54,12 @@ func TestProductionChecksChipServesItsMenu(t *testing.T) {
 		wantAuto   string
 		wantRun    string
 	}{
-		{name: "running checks mark the auto row on, saying a click turns them off", chip: ProductionChecks{On: true, Mediator: "prod-mediator"},
+		{name: "running checks mark the auto row on, saying a click turns them off", chip: ProductionChecks{On: true, Lead: "prod-mediator"},
 			wantAutoOn: true, wantAuto: "on: each span between landings is reviewed · click to turn off", wantRun: "prod-mediator proposes fixes"},
-		{name: "paused checks mark the auto row off, saying a click turns them on", chip: ProductionChecks{On: true, Paused: true, Mediator: "prod-mediator"},
+		{name: "paused checks mark the auto row off, saying a click turns them on", chip: ProductionChecks{On: true, Paused: true, Lead: "prod-mediator"},
 			wantAuto: "off: no span between landings is reviewed · click to turn on", wantRun: "prod-mediator proposes fixes"},
-		{name: "the run row names a mediator not made yet", chip: ProductionChecks{On: true},
-			wantAutoOn: true, wantAuto: "click to turn off", wantRun: "its production mediator, not made yet proposes fixes"},
+		{name: "the run row names a lead not made yet", chip: ProductionChecks{On: true},
+			wantAutoOn: true, wantAuto: "click to turn off", wantRun: "its repository lead, not made yet proposes fixes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

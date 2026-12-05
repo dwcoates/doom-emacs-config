@@ -450,9 +450,9 @@ const (
 	AgentReplRecordDirectLandingProcedure = "/agentrepl.v1.AgentRepl/RecordDirectLanding"
 	// AgentReplListLogSitesProcedure is the fully-qualified name of the AgentRepl's ListLogSites RPC.
 	AgentReplListLogSitesProcedure = "/agentrepl.v1.AgentRepl/ListLogSites"
-	// AgentReplUpdateProductionMediationProcedure is the fully-qualified name of the AgentRepl's
-	// UpdateProductionMediation RPC.
-	AgentReplUpdateProductionMediationProcedure = "/agentrepl.v1.AgentRepl/UpdateProductionMediation"
+	// AgentReplUpdateProductionCheckProcedure is the fully-qualified name of the AgentRepl's
+	// UpdateProductionCheck RPC.
+	AgentReplUpdateProductionCheckProcedure = "/agentrepl.v1.AgentRepl/UpdateProductionCheck"
 	// AgentReplFindWorkspacesProcedure is the fully-qualified name of the AgentRepl's FindWorkspaces
 	// RPC.
 	AgentReplFindWorkspacesProcedure = "/agentrepl.v1.AgentRepl/FindWorkspaces"
@@ -708,7 +708,7 @@ var (
 	agentReplListMergeLandingsMethodDescriptor                  = agentReplServiceDescriptor.Methods().ByName("ListMergeLandings")
 	agentReplRecordDirectLandingMethodDescriptor                = agentReplServiceDescriptor.Methods().ByName("RecordDirectLanding")
 	agentReplListLogSitesMethodDescriptor                       = agentReplServiceDescriptor.Methods().ByName("ListLogSites")
-	agentReplUpdateProductionMediationMethodDescriptor          = agentReplServiceDescriptor.Methods().ByName("UpdateProductionMediation")
+	agentReplUpdateProductionCheckMethodDescriptor              = agentReplServiceDescriptor.Methods().ByName("UpdateProductionCheck")
 	agentReplFindWorkspacesMethodDescriptor                     = agentReplServiceDescriptor.Methods().ByName("FindWorkspaces")
 	agentReplLocateWorkspaceMethodDescriptor                    = agentReplServiceDescriptor.Methods().ByName("LocateWorkspace")
 	agentReplSubscribeWorkspaceMethodDescriptor                 = agentReplServiceDescriptor.Methods().ByName("SubscribeWorkspace")
@@ -1066,10 +1066,10 @@ type AgentReplClient interface {
 	// script deploy hook once. See endpoint_update_deploy_hold.proto.
 	UpdateDeployHold(context.Context, *connect.Request[v1.UpdateDeployHoldRequest]) (*connect.Response[v1.UpdateDeployHoldResponse], error)
 	// Pause or resume one repository's production checks; pausing interrupts
-	// its production mediator at once. See
+	// its repository lead at once. See
 	// endpoint_update_production_pause.proto.
 	UpdateProductionPause(context.Context, *connect.Request[v1.UpdateProductionPauseRequest]) (*connect.Response[v1.UpdateProductionPauseResponse], error)
-	// Start one repository's production check now: its production mediator
+	// Start one repository's production check now: its repository lead
 	// reviews everything the log-site tally keeps and proposes its dispatches
 	// to the user. See endpoint_run_production_check.proto.
 	RunProductionCheck(context.Context, *connect.Request[v1.RunProductionCheckRequest]) (*connect.Response[v1.RunProductionCheckResponse], error)
@@ -1245,11 +1245,11 @@ type AgentReplClient interface {
 	// per-deploy tallies rather than the logs. `agent-repld logs sites`
 	// answers it. See endpoint_list_log_sites.proto.
 	ListLogSites(context.Context, *connect.Request[v1.ListLogSitesRequest]) (*connect.Response[v1.ListLogSitesResponse], error)
-	// The production mediator's decisions: end the check it is owed with
+	// The repository lead's decisions: end the check it is owed with
 	// nothing to do or with children to dispatch, or fold one of its children
-	// into another. `agent-repld production-mediation` asks it. See
-	// endpoint_update_production_mediation.proto.
-	UpdateProductionMediation(context.Context, *connect.Request[v1.UpdateProductionMediationRequest]) (*connect.Response[v1.UpdateProductionMediationResponse], error)
+	// into another. `agent-repld production-check` asks it. See
+	// endpoint_update_production_check.proto.
+	UpdateProductionCheck(context.Context, *connect.Request[v1.UpdateProductionCheckRequest]) (*connect.Response[v1.UpdateProductionCheckResponse], error)
 	// The registry's agent workspaces, open or closed, narrowed by repository,
 	// activity window, standing, text and whether the sidebar draws them, each
 	// with its name, summary and, when drawn, its roster section and live
@@ -2301,10 +2301,10 @@ func NewAgentReplClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		updateProductionMediation: connect.NewClient[v1.UpdateProductionMediationRequest, v1.UpdateProductionMediationResponse](
+		updateProductionCheck: connect.NewClient[v1.UpdateProductionCheckRequest, v1.UpdateProductionCheckResponse](
 			httpClient,
-			baseURL+AgentReplUpdateProductionMediationProcedure,
-			connect.WithSchema(agentReplUpdateProductionMediationMethodDescriptor),
+			baseURL+AgentReplUpdateProductionCheckProcedure,
+			connect.WithSchema(agentReplUpdateProductionCheckMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		findWorkspaces: connect.NewClient[v1.FindWorkspacesRequest, v1.FindWorkspacesResponse](
@@ -2681,7 +2681,7 @@ type agentReplClient struct {
 	listMergeLandings                  *connect.Client[v1.ListMergeLandingsRequest, v1.ListMergeLandingsResponse]
 	recordDirectLanding                *connect.Client[v1.RecordDirectLandingRequest, v1.RecordDirectLandingResponse]
 	listLogSites                       *connect.Client[v1.ListLogSitesRequest, v1.ListLogSitesResponse]
-	updateProductionMediation          *connect.Client[v1.UpdateProductionMediationRequest, v1.UpdateProductionMediationResponse]
+	updateProductionCheck              *connect.Client[v1.UpdateProductionCheckRequest, v1.UpdateProductionCheckResponse]
 	findWorkspaces                     *connect.Client[v1.FindWorkspacesRequest, v1.FindWorkspacesResponse]
 	locateWorkspace                    *connect.Client[v1.LocateWorkspaceRequest, v1.LocateWorkspaceResponse]
 	subscribeWorkspace                 *connect.Client[v1.SubscribeWorkspaceRequest, v1.SubscribeWorkspaceResponse]
@@ -3469,9 +3469,9 @@ func (c *agentReplClient) ListLogSites(ctx context.Context, req *connect.Request
 	return c.listLogSites.CallUnary(ctx, req)
 }
 
-// UpdateProductionMediation calls agentrepl.v1.AgentRepl.UpdateProductionMediation.
-func (c *agentReplClient) UpdateProductionMediation(ctx context.Context, req *connect.Request[v1.UpdateProductionMediationRequest]) (*connect.Response[v1.UpdateProductionMediationResponse], error) {
-	return c.updateProductionMediation.CallUnary(ctx, req)
+// UpdateProductionCheck calls agentrepl.v1.AgentRepl.UpdateProductionCheck.
+func (c *agentReplClient) UpdateProductionCheck(ctx context.Context, req *connect.Request[v1.UpdateProductionCheckRequest]) (*connect.Response[v1.UpdateProductionCheckResponse], error) {
+	return c.updateProductionCheck.CallUnary(ctx, req)
 }
 
 // FindWorkspaces calls agentrepl.v1.AgentRepl.FindWorkspaces.
@@ -3970,10 +3970,10 @@ type AgentReplHandler interface {
 	// script deploy hook once. See endpoint_update_deploy_hold.proto.
 	UpdateDeployHold(context.Context, *connect.Request[v1.UpdateDeployHoldRequest]) (*connect.Response[v1.UpdateDeployHoldResponse], error)
 	// Pause or resume one repository's production checks; pausing interrupts
-	// its production mediator at once. See
+	// its repository lead at once. See
 	// endpoint_update_production_pause.proto.
 	UpdateProductionPause(context.Context, *connect.Request[v1.UpdateProductionPauseRequest]) (*connect.Response[v1.UpdateProductionPauseResponse], error)
-	// Start one repository's production check now: its production mediator
+	// Start one repository's production check now: its repository lead
 	// reviews everything the log-site tally keeps and proposes its dispatches
 	// to the user. See endpoint_run_production_check.proto.
 	RunProductionCheck(context.Context, *connect.Request[v1.RunProductionCheckRequest]) (*connect.Response[v1.RunProductionCheckResponse], error)
@@ -4149,11 +4149,11 @@ type AgentReplHandler interface {
 	// per-deploy tallies rather than the logs. `agent-repld logs sites`
 	// answers it. See endpoint_list_log_sites.proto.
 	ListLogSites(context.Context, *connect.Request[v1.ListLogSitesRequest]) (*connect.Response[v1.ListLogSitesResponse], error)
-	// The production mediator's decisions: end the check it is owed with
+	// The repository lead's decisions: end the check it is owed with
 	// nothing to do or with children to dispatch, or fold one of its children
-	// into another. `agent-repld production-mediation` asks it. See
-	// endpoint_update_production_mediation.proto.
-	UpdateProductionMediation(context.Context, *connect.Request[v1.UpdateProductionMediationRequest]) (*connect.Response[v1.UpdateProductionMediationResponse], error)
+	// into another. `agent-repld production-check` asks it. See
+	// endpoint_update_production_check.proto.
+	UpdateProductionCheck(context.Context, *connect.Request[v1.UpdateProductionCheckRequest]) (*connect.Response[v1.UpdateProductionCheckResponse], error)
 	// The registry's agent workspaces, open or closed, narrowed by repository,
 	// activity window, standing, text and whether the sidebar draws them, each
 	// with its name, summary and, when drawn, its roster section and live
@@ -5201,10 +5201,10 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	agentReplUpdateProductionMediationHandler := connect.NewUnaryHandler(
-		AgentReplUpdateProductionMediationProcedure,
-		svc.UpdateProductionMediation,
-		connect.WithSchema(agentReplUpdateProductionMediationMethodDescriptor),
+	agentReplUpdateProductionCheckHandler := connect.NewUnaryHandler(
+		AgentReplUpdateProductionCheckProcedure,
+		svc.UpdateProductionCheck,
+		connect.WithSchema(agentReplUpdateProductionCheckMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentReplFindWorkspacesHandler := connect.NewUnaryHandler(
@@ -5728,8 +5728,8 @@ func NewAgentReplHandler(svc AgentReplHandler, opts ...connect.HandlerOption) (s
 			agentReplRecordDirectLandingHandler.ServeHTTP(w, r)
 		case AgentReplListLogSitesProcedure:
 			agentReplListLogSitesHandler.ServeHTTP(w, r)
-		case AgentReplUpdateProductionMediationProcedure:
-			agentReplUpdateProductionMediationHandler.ServeHTTP(w, r)
+		case AgentReplUpdateProductionCheckProcedure:
+			agentReplUpdateProductionCheckHandler.ServeHTTP(w, r)
 		case AgentReplFindWorkspacesProcedure:
 			agentReplFindWorkspacesHandler.ServeHTTP(w, r)
 		case AgentReplLocateWorkspaceProcedure:
@@ -6409,8 +6409,8 @@ func (UnimplementedAgentReplHandler) ListLogSites(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.ListLogSites is not implemented"))
 }
 
-func (UnimplementedAgentReplHandler) UpdateProductionMediation(context.Context, *connect.Request[v1.UpdateProductionMediationRequest]) (*connect.Response[v1.UpdateProductionMediationResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.UpdateProductionMediation is not implemented"))
+func (UnimplementedAgentReplHandler) UpdateProductionCheck(context.Context, *connect.Request[v1.UpdateProductionCheckRequest]) (*connect.Response[v1.UpdateProductionCheckResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentrepl.v1.AgentRepl.UpdateProductionCheck is not implemented"))
 }
 
 func (UnimplementedAgentReplHandler) FindWorkspaces(context.Context, *connect.Request[v1.FindWorkspacesRequest]) (*connect.Response[v1.FindWorkspacesResponse], error) {

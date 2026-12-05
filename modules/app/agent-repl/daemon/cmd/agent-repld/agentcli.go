@@ -252,7 +252,7 @@ var cliNouns = map[string]map[string]cliCommand{
 		"release-escalation": {usage: "release-escalation -repository here|DIR", run: queueReleaseEscalation},
 		"give-up":            {usage: "give-up -reason TEXT", run: queueGiveUp},
 		"subscribe":          {usage: "subscribe [-repository here|DIR]", run: queueSubscribe},
-		"mediation":          {usage: "mediation approve|escalate [-problems]|dispatch -summary TEXT (problems are JSON on stdin) | mediation ignore -operation OP [-message TEXT] -why TEXT | mediation unignore -operation OP [-message TEXT]", run: queueMediation},
+		"check":              {usage: "check approve|escalate [-problems]|dispatch -summary TEXT (problems are JSON on stdin) | check ignore -operation OP [-message TEXT] -why TEXT | check unignore -operation OP [-message TEXT]", run: queueDeployCheck},
 		"unsubscribe":        {usage: "unsubscribe [-repository here|DIR]", run: queueUnsubscribe},
 	},
 	repositoryNoun: {
@@ -276,7 +276,7 @@ var cliNouns = map[string]map[string]cliCommand{
 	logsNoun: {
 		"sites": {usage: "sites -since WHEN [-until WHEN] [-level debug|info|warn|error]", run: logsSites},
 	},
-	productionMediationNoun: {
+	productionCheckNoun: {
 		"decide":            {usage: "decide -summary TEXT", run: productionDecide},
 		"dispatch":          {usage: "dispatch -summary TEXT (the children are JSON on stdin)", run: productionDispatch},
 		"dispatch-approved": {usage: "dispatch-approved -summary TEXT (the children the user approved from a run, JSON on stdin)", run: productionDispatchApproved},
@@ -2889,7 +2889,7 @@ func queueDequeue(c *cliCall, args []string) int {
 // as its requester: the one way every queue verb asks, so none can act on a
 // queue without the daemon recording who asked. NAMED is the merge the action
 // names, as the caller named it, which a refusal is said about; empty for an
-// action that names none (a pause, a resume, a mediation), whose refusal is
+// action that names none (a pause, a resume, a deploy check), whose refusal is
 // said about the requester.
 func (c *cliCall) updateMergeQueue(named string, req *agentreplv1.UpdateMergeQueueRequest) int {
 	requester, ok := c.requester(false)
@@ -3035,11 +3035,11 @@ func queueGiveUp(c *cliCall, args []string) int {
 		GiveUp: &agentreplv1.UpdateMergeQueueGiveUp{Workspace: ref, Reason: *reason}}})
 }
 
-// queueMediation is the deploy intake's decision on the deploy its chain
+// queueDeployCheck is the deploy intake's decision on the deploy its chain
 // owes a check of: approve, escalate, or dispatch the problems the deploy
 // caused, read from standard input as JSON, to the repository's standing
 // remediation workspace.
-func queueMediation(c *cliCall, args []string) int {
+func queueDeployCheck(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
 	summary := fs.String("summary", "", "what it found, in a sentence or two (required)")
 	withProblems := fs.Bool("problems", false, "an escalation's findings, or the groups an approval ignores, follow on stdin as JSON, as a dispatch's problems do")
@@ -3077,13 +3077,13 @@ func queueMediation(c *cliCall, args []string) int {
 		}
 		return c.updateMergeQueue("", &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_IgnoredRecords{IgnoredRecords: change}})
 	}
-	m := &agentreplv1.UpdateMergeQueueMediation{Summary: *summary}
+	m := &agentreplv1.UpdateMergeQueueDeployCheck{Summary: *summary}
 	if positionals[0] == "dispatch" && *withProblems {
 		return c.usageFailed("-problems reads an escalation's findings or an approval's ignored groups; a dispatch always reads its problems")
 	}
 	switch positionals[0] {
 	case "approve":
-		approve := &agentreplv1.UpdateMergeQueueMediationApprove{}
+		approve := &agentreplv1.UpdateMergeQueueDeployCheckApprove{}
 		if *withProblems {
 			ignored, err := readProblems(c.deps.stdin)
 			if err != nil {
@@ -3091,9 +3091,9 @@ func queueMediation(c *cliCall, args []string) int {
 			}
 			approve.Ignored = ignored
 		}
-		m.Decision = &agentreplv1.UpdateMergeQueueMediation_Approve{Approve: approve}
+		m.Decision = &agentreplv1.UpdateMergeQueueDeployCheck_Approve{Approve: approve}
 	case "escalate":
-		escalate := &agentreplv1.UpdateMergeQueueMediationEscalate{}
+		escalate := &agentreplv1.UpdateMergeQueueDeployCheckEscalate{}
 		if *withProblems {
 			problems, err := readProblems(c.deps.stdin)
 			if err != nil {
@@ -3101,13 +3101,13 @@ func queueMediation(c *cliCall, args []string) int {
 			}
 			escalate.Problems = problems
 		}
-		m.Decision = &agentreplv1.UpdateMergeQueueMediation_Escalate{Escalate: escalate}
+		m.Decision = &agentreplv1.UpdateMergeQueueDeployCheck_Escalate{Escalate: escalate}
 	case "dispatch":
 		problems, err := readProblems(c.deps.stdin)
 		if err != nil {
 			return c.usageFailed("%v", err)
 		}
-		m.Decision = &agentreplv1.UpdateMergeQueueMediation_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueMediationDispatch{Problems: problems}}
+		m.Decision = &agentreplv1.UpdateMergeQueueDeployCheck_Dispatch{Dispatch: &agentreplv1.UpdateMergeQueueDeployCheckDispatch{Problems: problems}}
 	default:
 		return c.usageFailed("the verb is approve, escalate, dispatch, ignore or unignore, not %q", positionals[0])
 	}
@@ -3117,7 +3117,7 @@ func queueMediation(c *cliCall, args []string) int {
 	if !c.dial(*stateDir) {
 		return exitFailure
 	}
-	return c.updateMergeQueue("", &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_Mediation{Mediation: m}})
+	return c.updateMergeQueue("", &agentreplv1.UpdateMergeQueueRequest{Action: &agentreplv1.UpdateMergeQueueRequest_DeployCheck{DeployCheck: m}})
 }
 
 // readProblems reads a decision's problems from IN: a JSON list of

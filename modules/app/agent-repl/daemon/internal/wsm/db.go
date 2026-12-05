@@ -813,10 +813,10 @@ type DB interface {
 	// ClearQueueDrainOwed records that one repository's queue_drained
 	// scripts have all succeeded.
 	ClearQueueDrainOwed(ctx context.Context, repo RepoKey) error
-	// OweMediation records that one repository owes a mediation of the
-	// deploy that started at AT, answering the mediation it replaced
-	// (mediation.go).
-	OweMediation(ctx context.Context, repo RepoKey, at time.Time, version string) (*ReplacedMediation, error)
+	// OweDeployCheck records that one repository owes a deploy check of the
+	// deploy that started at AT, answering the deploy check it replaced
+	// (deploycheck.go).
+	OweDeployCheck(ctx context.Context, repo RepoKey, at time.Time, version string) (*ReplacedDeployCheck, error)
 	// RecordDeployingMerge records a queue's landed merge still deploying,
 	// answering the row it replaced (deployingmerges.go).
 	RecordDeployingMerge(ctx context.Context, m DeployingMerge) (*DeployingMerge, error)
@@ -833,35 +833,35 @@ type DB interface {
 	// UncheckedDeployingMerges answers every landed merge still deploying
 	// whose deploy owes no check yet.
 	UncheckedDeployingMerges(ctx context.Context) ([]DeployingMerge, error)
-	// MediationOf answers the mediation one repository owes, nil for none.
-	MediationOf(ctx context.Context, repo RepoKey) (*Mediation, error)
-	// MarkMediationPrompted records that the mediator was told of the
-	// mediation owed at OWED.
-	MarkMediationPrompted(ctx context.Context, repo RepoKey, owed, at time.Time, turn TurnID) (bool, error)
-	// MarkMediationResumed records that the intake, whose turn on the
-	// mediation owed at OWED ended deciding nothing, is resumed in TURN;
-	// false when that mediation is no longer owed, was dispatched, or was
+	// DeployCheckOf answers the deploy check one repository owes, nil for none.
+	DeployCheckOf(ctx context.Context, repo RepoKey) (*DeployCheck, error)
+	// MarkDeployCheckPrompted records that the lead was told of the
+	// deploy check owed at OWED.
+	MarkDeployCheckPrompted(ctx context.Context, repo RepoKey, owed, at time.Time, turn TurnID) (bool, error)
+	// MarkDeployCheckResumed records that the intake, whose turn on the
+	// deploy check owed at OWED ended deciding nothing, is resumed in TURN;
+	// false when that deploy check is no longer owed, was dispatched, or was
 	// resumed already.
-	MarkMediationResumed(ctx context.Context, repo RepoKey, owed time.Time, turn TurnID) (bool, error)
-	// EscalateMediation records that the owed mediation is escalated with
-	// BRIEF, before the mediator and the user are told; MarkEscalationTold
-	// records that they were. Each answers false when the mediation is no
+	MarkDeployCheckResumed(ctx context.Context, repo RepoKey, owed time.Time, turn TurnID) (bool, error)
+	// EscalateDeployCheck records that the owed deploy check is escalated with
+	// BRIEF, before the lead and the user are told; MarkEscalationTold
+	// records that they were. Each answers false when the deploy check is no
 	// longer the one owed.
-	EscalateMediation(ctx context.Context, repo RepoKey, owed time.Time, brief string) (bool, error)
+	EscalateDeployCheck(ctx context.Context, repo RepoKey, owed time.Time, brief string) (bool, error)
 	MarkEscalationTold(ctx context.Context, repo RepoKey, owed time.Time) (bool, error)
-	// ReleaseMediation clears the mediation owed at OWED, if it still is, and
+	// ReleaseDeployCheck clears the deploy check owed at OWED, if it still is, and
 	// ends the landed merge its deploy carries in the same write.
-	ReleaseMediation(ctx context.Context, repo RepoKey, owed time.Time) (MediationRelease, error)
-	// DispatchMediation records a fix the mediator dispatched to itself for
-	// the mediation owed at OWED (mediation.go).
-	DispatchMediation(ctx context.Context, repo RepoKey, owed, at time.Time, turn FixerTurn) (bool, error)
-	// RecordFixerTurn records a later brief given the mediator while its fix
+	ReleaseDeployCheck(ctx context.Context, repo RepoKey, owed time.Time) (DeployCheckRelease, error)
+	// DispatchDeployCheck records a fix the lead dispatched to itself for
+	// the deploy check owed at OWED (deploycheck.go).
+	DispatchDeployCheck(ctx context.Context, repo RepoKey, owed, at time.Time, turn FixerTurn) (bool, error)
+	// RecordFixerTurn records a later brief given the lead while its fix
 	// is dispatched (fixerturn.go).
 	RecordFixerTurn(ctx context.Context, repo RepoKey, owed time.Time, turn FixerTurn) (bool, error)
 	// DeployProblems answers every problem a repository's deploy checks
 	// keep (deployproblems.go).
 	DeployProblems(ctx context.Context, repo RepoKey) ([]DeployProblem, error)
-	// TakeOnDeployProblems records that the mediator took on the problems
+	// TakeOnDeployProblems records that the lead took on the problems
 	// named, open again from the instant given (deployproblems.go).
 	TakeOnDeployProblems(ctx context.Context, repo RepoKey, keys []ProblemKey, findings string, at time.Time) error
 	// FixDeployProblems marks every open problem of a repository fixed.
@@ -926,11 +926,11 @@ type DB interface {
 	// CheckedThrough answers where a repository's deploy checks have read
 	// its logs up to.
 	CheckedThrough(ctx context.Context, repo RepoKey) (time.Time, bool, error)
-	// RecordMediationWindow records the window the owed check's intake was
+	// RecordDeployCheckWindow records the window the owed check's intake was
 	// told and the instant it was read to.
-	RecordMediationWindow(ctx context.Context, repo RepoKey, owed time.Time, w CheckWindow) (bool, error)
-	// MediationWindowOf answers the window the owed check's intake was told.
-	MediationWindowOf(ctx context.Context, repo RepoKey) (CheckWindow, bool, error)
+	RecordDeployCheckWindow(ctx context.Context, repo RepoKey, owed time.Time, w CheckWindow) (bool, error)
+	// DeployCheckWindowOf answers the window the owed check's intake was told.
+	DeployCheckWindowOf(ctx context.Context, repo RepoKey) (CheckWindow, bool, error)
 	// LeadOf, LeadRepoOf, RecordMergeQueueLead and MarkLeadBriefed read and
 	// record the leads that run their repository's checks (leads.go).
 	LeadOf(ctx context.Context, kind SpaceKind, repo RepoID) (Lead, bool, error)
@@ -971,11 +971,11 @@ type DB interface {
 	FoldedChildren(ctx context.Context) (map[WorkspaceID]WorkspaceID, error)
 	FoldProductionChild(ctx context.Context, folded, surviving WorkspaceID, at time.Time) error
 	EndProductionChild(ctx context.Context, ws WorkspaceID, how ProductionChildEnding, at time.Time) (bool, error)
-	// RecordMediationEnding records how the checked deploy ended on its check.
-	RecordMediationEnding(ctx context.Context, repo RepoKey, owed time.Time, ending DeployEnding) (bool, error)
-	// OwedMediationStart answers the start of the deploy whose check is owed
+	// RecordDeployCheckEnding records how the checked deploy ended on its check.
+	RecordDeployCheckEnding(ctx context.Context, repo RepoKey, owed time.Time, ending DeployEnding) (bool, error)
+	// OwedDeployCheckStart answers the start of the deploy whose check is owed
 	// and has no ending recorded yet (deploystanding.go).
-	OwedMediationStart(ctx context.Context, repo RepoKey) (time.Time, bool, error)
+	OwedDeployCheckStart(ctx context.Context, repo RepoKey) (time.Time, bool, error)
 	// OweCompaction records that a workspace's next start compacts its conversation.
 	OweCompaction(ctx context.Context, ws WorkspaceID) (bool, error)
 	// BeginRemediationFinish records a remediation workspace's finish at its
@@ -992,7 +992,7 @@ type DB interface {
 	// EndRemediationFinish removes a workspace's remediation finish.
 	EndRemediationFinish(ctx context.Context, ws WorkspaceID) (bool, error)
 	// DeployCheckHoldOf answers, in one snapshot, a queue's owed check and
-	// its remediation finishes: what may hold it for its deploy mediator.
+	// its remediation finishes: what may hold it for its merge queue lead.
 	DeployCheckHoldOf(ctx context.Context, repo RepoKey) (DeployCheckHold, error)
 	// RecordRemediationLanded records what a remediation's landing made and
 	// moves its finish to deploying.

@@ -904,8 +904,8 @@ export type FoundWorkspaceClosedHow = Message<"agentrepl.v1.FoundWorkspaceClosed
     case: "killed";
   } | {
     /**
-     * Folded into another child of its production mediator, which took over
-     * its work (UpdateProductionMediation's fold).
+     * Folded into another child of its repository lead, which took over
+     * its work (UpdateProductionCheck's fold).
      *
      * @generated from field: agentrepl.v1.FoundWorkspaceClosedHowFolded folded = 3;
      */

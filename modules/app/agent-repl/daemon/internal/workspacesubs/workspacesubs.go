@@ -109,7 +109,7 @@ type Deps struct {
 	// (workspace.Verbs.Status).
 	Status func(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error)
 	// Judging says which landings a parent's one update waits on the deploy
-	// mediator's verdict for.
+	// lead's verdict for.
 	Judging Judging
 	// Briefs loads and splices a brief at use time.
 	Briefs merge.BriefLoader
@@ -135,7 +135,7 @@ type edge struct {
 	// (empty for a build that is running). Empty for every other event.
 	detail string
 	// landing marks the edge of a merge leaving the deploy queue (Landed): it
-	// is told as the change deployed unless the deploy mediator still has the
+	// is told as the change deployed unless the merge queue lead still has the
 	// landing's deploy to judge, whose verdict edge (DeployJudged) tells it
 	// then.
 	landing bool
@@ -176,19 +176,19 @@ func (s *Service) NeedsInput(ws ids.WorkspaceID) {
 }
 
 // Landed implements wsedges.Observer: a merge left the deploy queue, which is
-// the change deployed unless the deploy mediator still has its deploy to judge.
+// the change deployed unless the merge queue lead still has its deploy to judge.
 func (s *Service) Landed(ws ids.WorkspaceID) {
 	s.loop.Report(edge{ws: ws, event: wsm.WorkspaceEventDeployed, landing: true})
 }
 
-// DeployJudged implements merge.DeployJudgments: the deploy mediator's verdict
+// DeployJudged implements merge.DeployJudgments: the merge queue lead's verdict
 // on each landing the released check covers is the change deployed, or, for a
 // check released as escalated, its deploy failed.
 func (s *Service) DeployJudged(j merge.DeployJudgment) {
 	for _, ws := range j.Landed {
 		e := edge{ws: ws, event: wsm.WorkspaceEventDeployed}
 		if !j.Approved {
-			e.detail = "the deploy mediator never approved it, ending its check as " + strings.ReplaceAll(j.Outcome, "_", " ")
+			e.detail = "the merge queue lead never approved it, ending its check as " + strings.ReplaceAll(j.Outcome, "_", " ")
 		}
 		s.loop.Report(e)
 	}
@@ -230,7 +230,7 @@ func (s *Service) Run(ctx context.Context, prompts prompthandler.Submitter) {
 // A LANDING THE DEPLOY MEDIATOR JUDGES TELLS NOTHING AT THE LANDING
 // (awaitsVerdict): the deploy may be held and remediated, so its change is not
 // deployed yet (2026-12-01: a parent was told its child landed while the
-// mediator was still remediating that deploy). The verdict's own edge
+// lead was still remediating that deploy). The verdict's own edge
 // (DeployJudged) tells it then.
 func (s *Service) deliver(ctx context.Context, prompts prompthandler.Submitter, e edge) {
 	if e.landing && s.awaitsVerdict(ctx, e) {
@@ -254,7 +254,7 @@ func (s *Service) awaitsVerdict(ctx context.Context, e edge) bool {
 		log.Error(op, "could not read whether the landing awaits its deploy's verdict; nobody is told its change deployed at the landing, and the verdict tells them if one comes", dlog.WithCause(fields, err))
 		return true
 	case awaits:
-		log.Info(op, "the landing's deployed notice waits for the deploy mediator's verdict on its deploy", fields)
+		log.Info(op, "the landing's deployed notice waits for the merge queue lead's verdict on its deploy", fields)
 	}
 	return awaits
 }

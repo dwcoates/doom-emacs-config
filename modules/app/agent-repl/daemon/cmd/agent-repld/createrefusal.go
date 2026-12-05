@@ -107,12 +107,9 @@ func describeCreateRefusal(e *agentreplv1.CreateWorkspaceError) (string, error) 
 		return fmt.Sprintf("the repository holds no workspace %s to gather", r.GatherUnknownWorkspace.GetName()), nil
 	case *agentreplv1.CreateWorkspaceError_GatherNotGatherable:
 		return fmt.Sprintf("the workspace at %s cannot be gathered (%s)", r.GatherNotGatherable.GetWorkspace().GetDir(), r.GatherNotGatherable.GetDetail()), nil
-	case *agentreplv1.CreateWorkspaceError_RequestedByDeployMediator:
-		return fmt.Sprintf("the requester at %s is its repository's deploy mediator, which never creates a workspace: %s",
-			r.RequestedByDeployMediator.GetWorkspace().GetDir(), r.RequestedByDeployMediator.GetDetail()), nil
-	case *agentreplv1.CreateWorkspaceError_RequestedByProductionMediator:
-		return fmt.Sprintf("the requester at %s is its repository's production mediator, which creates its children only by dispatching them: %s",
-			r.RequestedByProductionMediator.GetWorkspace().GetDir(), r.RequestedByProductionMediator.GetDetail()), nil
+	case *agentreplv1.CreateWorkspaceError_RequestedByMergeQueueLead:
+		return fmt.Sprintf("the requester at %s is its repository's merge queue lead, which never creates a workspace: %s",
+			r.RequestedByMergeQueueLead.GetWorkspace().GetDir(), r.RequestedByMergeQueueLead.GetDetail()), nil
 	case *agentreplv1.CreateWorkspaceError_MergeQueueSpace:
 		return "a workspace joins the merge queue's space only by joining the queue, never by a create", nil
 	}

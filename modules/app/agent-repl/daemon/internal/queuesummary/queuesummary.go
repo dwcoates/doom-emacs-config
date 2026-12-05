@@ -73,7 +73,7 @@ func queueLines(in Input, q Queue) []string {
 	lines = append(lines, queueState(in.Now, f)...)
 	lines = append(lines, waitingLines(f)...)
 	lines = append(lines, activeLines(in.Now, f)...)
-	lines = append(lines, "Deploy mediator: "+mediatorState(f.Status.Mediation))
+	lines = append(lines, "Merge queue lead: "+leadState(f.Status.DeployCheck))
 	lines = append(lines, landingLines(in, q)...)
 	lines = append(lines, offQueueLines(in.Now, f)...)
 	lines = append(lines, estimateLines(in, f)...)
@@ -83,7 +83,7 @@ func queueLines(in Input, q Queue) []string {
 // queueState says whether the queue runs, who paused it, and the deploy hold.
 func queueState(now time.Time, f merge.SummaryFacts) []string {
 	state := "Queue: running"
-	if f.Status.Mediation != nil {
+	if f.Status.DeployCheck != nil {
 		state += ", held for a deploy check"
 	}
 	if p := f.Pause; p != nil {
@@ -221,8 +221,8 @@ func failedNames(what string, names []string) string {
 	return text
 }
 
-// mediatorState says what the deploy mediator is doing.
-func mediatorState(m *merge.OwedMediation) string {
+// leadState says what the merge queue lead is doing.
+func leadState(m *merge.OwedDeployCheck) string {
 	if m == nil {
 		return "idle"
 	}

@@ -1047,12 +1047,12 @@ message FooterStatusMerging {
     // bubble is not in the feed yet; a script hook shows nothing else while
     // it runs.
     FooterSubStatusMergingFinishing finishing = 28;
-    // The repository's deploy mediator finished its fix, and the fix runs
+    // The repository's merge queue lead finished its fix, and the fix runs
     // its full test gate and lands directly on the main branch while the
-    // mediator stands by, its session ended (owner ruling, 2026-11-17). The
+    // lead stands by, its session ended (owner ruling, 2026-11-17). The
     // fix lands outside the merge queue, so no queue step names it.
     FooterSubStatusMergingTestingFix testing_fix = 30;
-    // The deploy mediator's landed fix is deploying; the mediator checks
+    // The merge queue lead's landed fix is deploying; the lead checks
     // that deploy in turn from its next brief.
     FooterSubStatusMergingDeployingFix deploying_fix = 31;
   }
@@ -1123,9 +1123,9 @@ message FooterSubStatusMergingEnqueued {
 }
 // A `finish` hook is running, drawn "finishing".
 message FooterSubStatusMergingFinishing {}
-// The deploy mediator's fix runs its gate and lands, drawn "testing fix".
+// The merge queue lead's fix runs its gate and lands, drawn "testing fix".
 message FooterSubStatusMergingTestingFix {}
-// The deploy mediator's landed fix deploys, drawn "deploying fix".
+// The merge queue lead's landed fix deploys, drawn "deploying fix".
 message FooterSubStatusMergingDeployingFix {}
 // A `pre_deploy` hook is running, drawn "pre-deploy".
 message FooterSubStatusMergingPreDeploy {}

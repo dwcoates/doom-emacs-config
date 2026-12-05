@@ -207,7 +207,7 @@ Either kind (a landing child's placement and version go on its own
   - `throughQueue` lists, with its `count`, the merges the queue landed: a
     finish, a one-shot's, a landing child's.
   - `otherwise` lists, with its `count`, every other landing, each with its
-    `path`: `queueBypass`, `deployMediator`, or `direct` (`land-direct.sh` run
+    `path`: `queueBypass`, `mergeQueueLead`, or `direct` (`land-direct.sh` run
     by a caller holding neither role).
   - `land-direct.sh` records each landing it makes itself, with
     `merge-queue record-landing -repository DIR -branch BRANCH -head COMMIT`
@@ -357,42 +357,42 @@ Either kind (a landing child's placement and version go on its own
     lead fixes it or what its gate failed on, "TESTING
     ZETTEL FIXES" while a finished fix runs its gate and lands. A click
     selects the workspace at work.
-  - `merge-queue status` answers its advance as `mediating`, with its stage
+  - `merge-queue status` answers its advance as `checking`, with its stage
     (`rolling_out`, `assessing` or `fixing`, naming the lead) and
     `remediations_in_a_row`; `paused` wins while the queue
     is also paused.
   - Only the lead decides, from the turn its check's brief started, with
-    `merge-queue mediation approve|escalate -summary TEXT`, or
-    `merge-queue mediation dispatch -summary TEXT` reading the
+    `merge-queue check approve|escalate -summary TEXT`, or
+    `merge-queue check dispatch -summary TEXT` reading the
     problems from standard input as a JSON list of `{"statement", "evidence"}`.
   - The lead also keeps the kinds of log record the checks leave out,
-    with `merge-queue mediation ignore -operation OP [-message TEXT] -why TEXT`
-    and `merge-queue mediation unignore -operation OP [-message TEXT]`; a
+    with `merge-queue check ignore -operation OP [-message TEXT] -why TEXT`
+    and `merge-queue check unignore -operation OP [-message TEXT]`; a
     check whose window holds no other warning or error runs no lead turn.
   - The repository's lead, when `production_checks` in
     `.agent-repl/lifecycle.yaml` is on, reviews what production logged between
-    landings: it decides each span with `production-mediation decide -summary TEXT`
-    or `production-mediation dispatch -summary TEXT` (children as JSON on standard
+    landings: it decides each span with `production-check decide -summary TEXT`
+    or `production-check dispatch -summary TEXT` (children as JSON on standard
     input) and folds one child into another with
-    `production-mediation fold -folded WS -surviving WS`; both checking leads'
+    `production-check fold -folded WS -surviving WS`; both checking leads'
     duties are the one lead prescription, `metaprompt-lead.md`.
   - Any agent starts an on-demand production run with
-    `production-mediation run -repository here|DIR`, as the `run` row of the
+    `production-check run -repository here|DIR`, as the `run` row of the
     topbar's production-checks chip does: the repository's lead reviews everything the
     log-site tally keeps, proposes one child per issue, and makes what the user
-    approves with `production-mediation dispatch-approved -summary TEXT`
+    approves with `production-check dispatch-approved -summary TEXT`
     (children as JSON on standard input), apart from any span and whatever the
     pause. Refusals: `unknown_repository`, `checks_off`.
   - Any agent pauses a repository's production checks with
-    `production-mediation pause -repository here|DIR` and resumes them with
-    `production-mediation resume -repository here|DIR`, as the `auto` row of
+    `production-check pause -repository here|DIR` and resumes them with
+    `production-check resume -repository here|DIR`, as the `auto` row of
     the topbar's production-checks chip does. A pause interrupts the repository's lead,
     drops every undecided span, and refuses its span decisions and folds with
     `paused`; a resume starts the checks again at the first landing after it.
     Refusals: `already_paused`, `not_paused`, `unknown_repository`,
     `checks_off`.
-  - Refusals: `not_mediator` (not the workspace the check was told to) and
-    `no_mediation_owed` (a fix is dispatched already). A dispatch is never
+  - Refusals: `not_merge_queue_lead` (not the workspace the check was told to) and
+    `no_deploy_check_owed` (a fix is dispatched already). A dispatch is never
     refused for what the deploy holds.
   - An escalated check holds the queue until the escalation's fix deploys and
     is approved, or the user releases it: the sidebar's "release" beside

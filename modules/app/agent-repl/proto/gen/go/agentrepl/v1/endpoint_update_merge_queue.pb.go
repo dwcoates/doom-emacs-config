@@ -40,7 +40,7 @@ type UpdateMergeQueueRequest struct {
 	//	*UpdateMergeQueueRequest_MoveUp
 	//	*UpdateMergeQueueRequest_MoveDown
 	//	*UpdateMergeQueueRequest_MoveTo
-	//	*UpdateMergeQueueRequest_Mediation
+	//	*UpdateMergeQueueRequest_DeployCheck
 	//	*UpdateMergeQueueRequest_ReleaseEscalation
 	//	*UpdateMergeQueueRequest_GiveUp
 	//	*UpdateMergeQueueRequest_IgnoredRecords
@@ -147,10 +147,10 @@ func (x *UpdateMergeQueueRequest) GetMoveTo() *UpdateMergeQueueMoveTo {
 	return nil
 }
 
-func (x *UpdateMergeQueueRequest) GetMediation() *UpdateMergeQueueMediation {
+func (x *UpdateMergeQueueRequest) GetDeployCheck() *UpdateMergeQueueDeployCheck {
 	if x != nil {
-		if x, ok := x.Action.(*UpdateMergeQueueRequest_Mediation); ok {
-			return x.Mediation
+		if x, ok := x.Action.(*UpdateMergeQueueRequest_DeployCheck); ok {
+			return x.DeployCheck
 		}
 	}
 	return nil
@@ -239,11 +239,11 @@ type UpdateMergeQueueRequest_MoveTo struct {
 	MoveTo *UpdateMergeQueueMoveTo `protobuf:"bytes,14,opt,name=move_to,json=moveTo,proto3,oneof"`
 }
 
-type UpdateMergeQueueRequest_Mediation struct {
+type UpdateMergeQueueRequest_DeployCheck struct {
 	// The deploy intake's decision on the deploy its chain owes a check of
 	// (repoconfig.v1.LifecycleConfig.deploy_checks). Only the chain's intake
 	// may decide, and only while a check is owed. (Added 2026-11-13.)
-	Mediation *UpdateMergeQueueMediation `protobuf:"bytes,15,opt,name=mediation,proto3,oneof"`
+	DeployCheck *UpdateMergeQueueDeployCheck `protobuf:"bytes,15,opt,name=deploy_check,json=mediation,proto3,oneof"`
 }
 
 type UpdateMergeQueueRequest_ReleaseEscalation struct {
@@ -267,13 +267,13 @@ type UpdateMergeQueueRequest_GiveUp struct {
 }
 
 type UpdateMergeQueueRequest_IgnoredRecords struct {
-	// The deploy mediator records, or withdraws, a kind of log record the
+	// The merge queue lead records, or withdraws, a kind of log record the
 	// deploy checks leave out: a fault of something outside agent-repl that
 	// passes on its own, or a one-off the user's own action causes. The
 	// daemon drops every record that matches one before it judges whether a
 	// deploy's window holds anything, and before it writes the window's
-	// digest, so a window holding only such records runs no mediator. Only a
-	// repository's deploy mediator may change them. (Added 2026-11-19.)
+	// digest, so a window holding only such records runs no lead. Only a
+	// repository's merge queue lead may change them. (Added 2026-11-19.)
 	IgnoredRecords *UpdateMergeQueueIgnoredRecords `protobuf:"bytes,18,opt,name=ignored_records,json=ignoredRecords,proto3,oneof"`
 }
 
@@ -298,7 +298,7 @@ func (*UpdateMergeQueueRequest_MoveDown) isUpdateMergeQueueRequest_Action() {}
 
 func (*UpdateMergeQueueRequest_MoveTo) isUpdateMergeQueueRequest_Action() {}
 
-func (*UpdateMergeQueueRequest_Mediation) isUpdateMergeQueueRequest_Action() {}
+func (*UpdateMergeQueueRequest_DeployCheck) isUpdateMergeQueueRequest_Action() {}
 
 func (*UpdateMergeQueueRequest_ReleaseEscalation) isUpdateMergeQueueRequest_Action() {}
 
@@ -507,7 +507,7 @@ type IgnoredRecordKind struct {
 	// Text the record's `message` must hold for the record to match. UNSET
 	// matches every record of the operation. An operation that logs both a
 	// fault of its own and one that passes names the passing one here, so its
-	// real faults still reach the mediator.
+	// real faults still reach the lead.
 	MessageContains *string `protobuf:"bytes,2,opt,name=message_contains,json=messageContains,proto3,oneof" json:"message_contains,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1442,16 +1442,16 @@ func (x *UpdateMergeQueueMoveIndex) GetIndex() uint32 {
 // intake judges only what THIS deploy caused: a problem the deploy did not
 // cause never holds the queue, and the intake files it elsewhere (a one-shot
 // through the queue, or a todo row) before deciding on what remains.
-type UpdateMergeQueueMediation struct {
+type UpdateMergeQueueDeployCheck struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// REQUIRED. What it decided; the arm IS the decision.
 	//
 	// Types that are valid to be assigned to Decision:
 	//
-	//	*UpdateMergeQueueMediation_Approve
-	//	*UpdateMergeQueueMediation_Escalate
-	//	*UpdateMergeQueueMediation_Dispatch
-	Decision isUpdateMergeQueueMediation_Decision `protobuf_oneof:"decision"`
+	//	*UpdateMergeQueueDeployCheck_Approve
+	//	*UpdateMergeQueueDeployCheck_Escalate
+	//	*UpdateMergeQueueDeployCheck_Dispatch
+	Decision isUpdateMergeQueueDeployCheck_Decision `protobuf_oneof:"decision"`
 	// REQUIRED, never blank. What it found, in a sentence or two: an
 	// escalation's banner reads it, and every decision is recorded with it.
 	Summary       string `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
@@ -1459,20 +1459,20 @@ type UpdateMergeQueueMediation struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueMediation) Reset() {
-	*x = UpdateMergeQueueMediation{}
+func (x *UpdateMergeQueueDeployCheck) Reset() {
+	*x = UpdateMergeQueueDeployCheck{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueMediation) String() string {
+func (x *UpdateMergeQueueDeployCheck) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueMediation) ProtoMessage() {}
+func (*UpdateMergeQueueDeployCheck) ProtoMessage() {}
 
-func (x *UpdateMergeQueueMediation) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueDeployCheck) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1484,109 +1484,109 @@ func (x *UpdateMergeQueueMediation) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueMediation.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueMediation) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueDeployCheck.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueDeployCheck) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{20}
 }
 
-func (x *UpdateMergeQueueMediation) GetDecision() isUpdateMergeQueueMediation_Decision {
+func (x *UpdateMergeQueueDeployCheck) GetDecision() isUpdateMergeQueueDeployCheck_Decision {
 	if x != nil {
 		return x.Decision
 	}
 	return nil
 }
 
-func (x *UpdateMergeQueueMediation) GetApprove() *UpdateMergeQueueMediationApprove {
+func (x *UpdateMergeQueueDeployCheck) GetApprove() *UpdateMergeQueueDeployCheckApprove {
 	if x != nil {
-		if x, ok := x.Decision.(*UpdateMergeQueueMediation_Approve); ok {
+		if x, ok := x.Decision.(*UpdateMergeQueueDeployCheck_Approve); ok {
 			return x.Approve
 		}
 	}
 	return nil
 }
 
-func (x *UpdateMergeQueueMediation) GetEscalate() *UpdateMergeQueueMediationEscalate {
+func (x *UpdateMergeQueueDeployCheck) GetEscalate() *UpdateMergeQueueDeployCheckEscalate {
 	if x != nil {
-		if x, ok := x.Decision.(*UpdateMergeQueueMediation_Escalate); ok {
+		if x, ok := x.Decision.(*UpdateMergeQueueDeployCheck_Escalate); ok {
 			return x.Escalate
 		}
 	}
 	return nil
 }
 
-func (x *UpdateMergeQueueMediation) GetDispatch() *UpdateMergeQueueMediationDispatch {
+func (x *UpdateMergeQueueDeployCheck) GetDispatch() *UpdateMergeQueueDeployCheckDispatch {
 	if x != nil {
-		if x, ok := x.Decision.(*UpdateMergeQueueMediation_Dispatch); ok {
+		if x, ok := x.Decision.(*UpdateMergeQueueDeployCheck_Dispatch); ok {
 			return x.Dispatch
 		}
 	}
 	return nil
 }
 
-func (x *UpdateMergeQueueMediation) GetSummary() string {
+func (x *UpdateMergeQueueDeployCheck) GetSummary() string {
 	if x != nil {
 		return x.Summary
 	}
 	return ""
 }
 
-type isUpdateMergeQueueMediation_Decision interface {
-	isUpdateMergeQueueMediation_Decision()
+type isUpdateMergeQueueDeployCheck_Decision interface {
+	isUpdateMergeQueueDeployCheck_Decision()
 }
 
-type UpdateMergeQueueMediation_Approve struct {
+type UpdateMergeQueueDeployCheck_Approve struct {
 	// Nothing this deploy caused is wrong. The hold is released, the queue
 	// advances, and the chain ends.
-	Approve *UpdateMergeQueueMediationApprove `protobuf:"bytes,1,opt,name=approve,proto3,oneof"`
+	Approve *UpdateMergeQueueDeployCheckApprove `protobuf:"bytes,1,opt,name=approve,proto3,oneof"`
 }
 
-type UpdateMergeQueueMediation_Escalate struct {
+type UpdateMergeQueueDeployCheck_Escalate struct {
 	// The deploy is put before the user: something is wrong that should be
 	// the user's to settle. The hold is released, the user is notified, and
 	// the chain ends.
-	Escalate *UpdateMergeQueueMediationEscalate `protobuf:"bytes,2,opt,name=escalate,proto3,oneof"`
+	Escalate *UpdateMergeQueueDeployCheckEscalate `protobuf:"bytes,2,opt,name=escalate,proto3,oneof"`
 }
 
-type UpdateMergeQueueMediation_Dispatch struct {
+type UpdateMergeQueueDeployCheck_Dispatch struct {
 	// Problems this deploy caused, handed to a remediation workspace to fix.
 	// The hold stays, owned by that workspace until its fix's deploy is
 	// checked in turn.
-	Dispatch *UpdateMergeQueueMediationDispatch `protobuf:"bytes,4,opt,name=dispatch,proto3,oneof"`
+	Dispatch *UpdateMergeQueueDeployCheckDispatch `protobuf:"bytes,4,opt,name=dispatch,proto3,oneof"`
 }
 
-func (*UpdateMergeQueueMediation_Approve) isUpdateMergeQueueMediation_Decision() {}
+func (*UpdateMergeQueueDeployCheck_Approve) isUpdateMergeQueueDeployCheck_Decision() {}
 
-func (*UpdateMergeQueueMediation_Escalate) isUpdateMergeQueueMediation_Decision() {}
+func (*UpdateMergeQueueDeployCheck_Escalate) isUpdateMergeQueueDeployCheck_Decision() {}
 
-func (*UpdateMergeQueueMediation_Dispatch) isUpdateMergeQueueMediation_Decision() {}
+func (*UpdateMergeQueueDeployCheck_Dispatch) isUpdateMergeQueueDeployCheck_Decision() {}
 
 // The approval. The summary says what was checked.
-type UpdateMergeQueueMediationApprove struct {
+type UpdateMergeQueueDeployCheckApprove struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The groups the mediator judged ignorable and approves past, each quoting
+	// The groups the lead judged ignorable and approves past, each quoting
 	// at least one of its records: a one-off user-driven error, or a record of
-	// the mediator's probably-transient table. They do not count against the
+	// the lead's probably-transient table. They do not count against the
 	// approval and are not taken on, so a group that keeps coming back is put
-	// to the mediator again. EMPTY when the window holds only groups taken on.
+	// to the lead again. EMPTY when the window holds only groups taken on.
 	Ignored       []*DeployProblem `protobuf:"bytes,1,rep,name=ignored,proto3" json:"ignored,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueMediationApprove) Reset() {
-	*x = UpdateMergeQueueMediationApprove{}
+func (x *UpdateMergeQueueDeployCheckApprove) Reset() {
+	*x = UpdateMergeQueueDeployCheckApprove{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueMediationApprove) String() string {
+func (x *UpdateMergeQueueDeployCheckApprove) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueMediationApprove) ProtoMessage() {}
+func (*UpdateMergeQueueDeployCheckApprove) ProtoMessage() {}
 
-func (x *UpdateMergeQueueMediationApprove) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueDeployCheckApprove) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1598,12 +1598,12 @@ func (x *UpdateMergeQueueMediationApprove) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueMediationApprove.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueMediationApprove) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueDeployCheckApprove.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueDeployCheckApprove) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{21}
 }
 
-func (x *UpdateMergeQueueMediationApprove) GetIgnored() []*DeployProblem {
+func (x *UpdateMergeQueueDeployCheckApprove) GetIgnored() []*DeployProblem {
 	if x != nil {
 		return x.Ignored
 	}
@@ -1614,7 +1614,7 @@ func (x *UpdateMergeQueueMediationApprove) GetIgnored() []*DeployProblem {
 // 2026-11-15): the daemon makes a visible escalation workspace whose prompt
 // is the summary and these findings with their evidence, and a desktop
 // notification whose click opens it.
-type UpdateMergeQueueMediationEscalate struct {
+type UpdateMergeQueueDeployCheckEscalate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The problems the intake found, most serious first, each with its
 	// verbatim evidence. Empty for an escalation that rests on the summary
@@ -1624,20 +1624,20 @@ type UpdateMergeQueueMediationEscalate struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueMediationEscalate) Reset() {
-	*x = UpdateMergeQueueMediationEscalate{}
+func (x *UpdateMergeQueueDeployCheckEscalate) Reset() {
+	*x = UpdateMergeQueueDeployCheckEscalate{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueMediationEscalate) String() string {
+func (x *UpdateMergeQueueDeployCheckEscalate) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueMediationEscalate) ProtoMessage() {}
+func (*UpdateMergeQueueDeployCheckEscalate) ProtoMessage() {}
 
-func (x *UpdateMergeQueueMediationEscalate) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueDeployCheckEscalate) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1649,12 +1649,12 @@ func (x *UpdateMergeQueueMediationEscalate) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueMediationEscalate.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueMediationEscalate) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueDeployCheckEscalate.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueDeployCheckEscalate) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *UpdateMergeQueueMediationEscalate) GetProblems() []*DeployProblem {
+func (x *UpdateMergeQueueDeployCheckEscalate) GetProblems() []*DeployProblem {
 	if x != nil {
 		return x.Problems
 	}
@@ -1665,7 +1665,7 @@ func (x *UpdateMergeQueueMediationEscalate) GetProblems() []*DeployProblem {
 // workspace takes it (owner ruling, 2026-11-17). The intake states problems
 // and their evidence only; it never researches a cause or prescribes a fix,
 // which is the remediation workspace's work.
-type UpdateMergeQueueMediationDispatch struct {
+type UpdateMergeQueueDeployCheckDispatch struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// REQUIRED, at least one. Each problem this deploy caused, in the order
 	// the intake judged them most serious first.
@@ -1674,20 +1674,20 @@ type UpdateMergeQueueMediationDispatch struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueMediationDispatch) Reset() {
-	*x = UpdateMergeQueueMediationDispatch{}
+func (x *UpdateMergeQueueDeployCheckDispatch) Reset() {
+	*x = UpdateMergeQueueDeployCheckDispatch{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueMediationDispatch) String() string {
+func (x *UpdateMergeQueueDeployCheckDispatch) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueMediationDispatch) ProtoMessage() {}
+func (*UpdateMergeQueueDeployCheckDispatch) ProtoMessage() {}
 
-func (x *UpdateMergeQueueMediationDispatch) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueDeployCheckDispatch) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1699,12 +1699,12 @@ func (x *UpdateMergeQueueMediationDispatch) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueMediationDispatch.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueMediationDispatch) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueDeployCheckDispatch.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueDeployCheckDispatch) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *UpdateMergeQueueMediationDispatch) GetProblems() []*DeployProblem {
+func (x *UpdateMergeQueueDeployCheckDispatch) GetProblems() []*DeployProblem {
 	if x != nil {
 		return x.Problems
 	}
@@ -1727,7 +1727,7 @@ type DeployProblem struct {
 	// check's brief names it. A race finding is a test the daemon saw fail in
 	// a merge gate and then pass on the same inputs, so its failure is a race
 	// and not the branch's doing; the daemon hands every open one to the
-	// deploy mediator's next check. A dispatch naming one takes it on: the
+	// merge queue lead's next check. A dispatch naming one takes it on: the
 	// brief of every later check lists it as at work instead of open, until
 	// the fix's deploy marks it fixed. EMPTY for a problem the deploy's logs
 	// show, which is every problem but a race. A dispatch naming a finding
@@ -1981,8 +1981,8 @@ type UpdateMergeQueueError struct {
 	//	*UpdateMergeQueueError_NotPaused
 	//	*UpdateMergeQueueError_NoSuchQueuedMerge
 	//	*UpdateMergeQueueError_UnknownRepository
-	//	*UpdateMergeQueueError_NotMediator
-	//	*UpdateMergeQueueError_NoMediationOwed
+	//	*UpdateMergeQueueError_NotMergeQueueLead
+	//	*UpdateMergeQueueError_NoDeployCheckOwed
 	//	*UpdateMergeQueueError_RemediationBoundReached
 	//	*UpdateMergeQueueError_ProblemsUnowned
 	//	*UpdateMergeQueueError_ProblemsRecurring
@@ -2106,19 +2106,19 @@ func (x *UpdateMergeQueueError) GetUnknownRepository() *UpdateMergeQueueUnknownR
 	return nil
 }
 
-func (x *UpdateMergeQueueError) GetNotMediator() *UpdateMergeQueueNotMediator {
+func (x *UpdateMergeQueueError) GetNotMergeQueueLead() *UpdateMergeQueueNotMergeQueueLead {
 	if x != nil {
-		if x, ok := x.Cause.(*UpdateMergeQueueError_NotMediator); ok {
-			return x.NotMediator
+		if x, ok := x.Cause.(*UpdateMergeQueueError_NotMergeQueueLead); ok {
+			return x.NotMergeQueueLead
 		}
 	}
 	return nil
 }
 
-func (x *UpdateMergeQueueError) GetNoMediationOwed() *UpdateMergeQueueNoMediationOwed {
+func (x *UpdateMergeQueueError) GetNoDeployCheckOwed() *UpdateMergeQueueNoDeployCheckOwed {
 	if x != nil {
-		if x, ok := x.Cause.(*UpdateMergeQueueError_NoMediationOwed); ok {
-			return x.NoMediationOwed
+		if x, ok := x.Cause.(*UpdateMergeQueueError_NoDeployCheckOwed); ok {
+			return x.NoDeployCheckOwed
 		}
 	}
 	return nil
@@ -2251,21 +2251,21 @@ type UpdateMergeQueueError_UnknownRepository struct {
 	UnknownRepository *UpdateMergeQueueUnknownRepository `protobuf:"bytes,8,opt,name=unknown_repository,json=unknownRepository,proto3,oneof"`
 }
 
-type UpdateMergeQueueError_NotMediator struct {
-	// A mediation decision from a workspace that is not the intake of a
+type UpdateMergeQueueError_NotMergeQueueLead struct {
+	// A deploy check decision from a workspace that is not the intake of a
 	// chain of its repository's deploys.
-	NotMediator *UpdateMergeQueueNotMediator `protobuf:"bytes,15,opt,name=not_mediator,json=notMediator,proto3,oneof"`
+	NotMergeQueueLead *UpdateMergeQueueNotMergeQueueLead `protobuf:"bytes,15,opt,name=not_merge_queue_lead,json=notMediator,proto3,oneof"`
 }
 
-type UpdateMergeQueueError_NoMediationOwed struct {
-	// A mediation decision while the intake's repository owes no check.
-	NoMediationOwed *UpdateMergeQueueNoMediationOwed `protobuf:"bytes,16,opt,name=no_mediation_owed,json=noMediationOwed,proto3,oneof"`
+type UpdateMergeQueueError_NoDeployCheckOwed struct {
+	// A deploy check decision while the intake's repository owes no check.
+	NoDeployCheckOwed *UpdateMergeQueueNoDeployCheckOwed `protobuf:"bytes,16,opt,name=no_deploy_check_owed,json=noMediationOwed,proto3,oneof"`
 }
 
 type UpdateMergeQueueError_RemediationBoundReached struct {
 	// DEPRECATED (2026-11-20): never answered. It refused a dispatch once the
 	// chain had deployed as many remediations in a row as its repository
-	// allowed. The deploy mediator alone now decides what it fixes, so no
+	// allowed. The merge queue lead alone now decides what it fixes, so no
 	// dispatch is refused for what its deploy holds. The arm stays declared
 	// so a client built before the change still decodes it.
 	RemediationBoundReached *UpdateMergeQueueRemediationBoundReached `protobuf:"bytes,18,opt,name=remediation_bound_reached,json=remediationBoundReached,proto3,oneof"`
@@ -2274,7 +2274,7 @@ type UpdateMergeQueueError_RemediationBoundReached struct {
 type UpdateMergeQueueError_ProblemsUnowned struct {
 	// DEPRECATED (2026-11-19): never answered. It refused an approval while
 	// the check's window held a warning or error no one owned. The deploy
-	// mediator alone now decides whether a deploy is approved, so no approval
+	// lead alone now decides whether a deploy is approved, so no approval
 	// is refused on what its window holds. The arm stays declared so a
 	// client built before the change still decodes it.
 	ProblemsUnowned *UpdateMergeQueueProblemsUnowned `protobuf:"bytes,19,opt,name=problems_unowned,json=problemsUnowned,proto3,oneof"`
@@ -2320,7 +2320,7 @@ type UpdateMergeQueueError_MoveBlocked struct {
 }
 
 type UpdateMergeQueueError_UnknownRaceFinding struct {
-	// A mediation decision naming a queue race finding its repository does
+	// A deploy check decision naming a queue race finding its repository does
 	// not hold, by DeployProblem.race_findings. Nothing was decided.
 	// (Added 2026-11-25.)
 	UnknownRaceFinding *UpdateMergeQueueUnknownRaceFinding `protobuf:"bytes,26,opt,name=unknown_race_finding,json=unknownRaceFinding,proto3,oneof"`
@@ -2342,9 +2342,9 @@ func (*UpdateMergeQueueError_NoSuchQueuedMerge) isUpdateMergeQueueError_Cause() 
 
 func (*UpdateMergeQueueError_UnknownRepository) isUpdateMergeQueueError_Cause() {}
 
-func (*UpdateMergeQueueError_NotMediator) isUpdateMergeQueueError_Cause() {}
+func (*UpdateMergeQueueError_NotMergeQueueLead) isUpdateMergeQueueError_Cause() {}
 
-func (*UpdateMergeQueueError_NoMediationOwed) isUpdateMergeQueueError_Cause() {}
+func (*UpdateMergeQueueError_NoDeployCheckOwed) isUpdateMergeQueueError_Cause() {}
 
 func (*UpdateMergeQueueError_RemediationBoundReached) isUpdateMergeQueueError_Cause() {}
 
@@ -2742,26 +2742,26 @@ func (*UpdateMergeQueueUnknownRepository) Descriptor() ([]byte, []int) {
 }
 
 // The not-the-intake refusal. No fields: the caller knows who it is.
-type UpdateMergeQueueNotMediator struct {
+type UpdateMergeQueueNotMergeQueueLead struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueNotMediator) Reset() {
-	*x = UpdateMergeQueueNotMediator{}
+func (x *UpdateMergeQueueNotMergeQueueLead) Reset() {
+	*x = UpdateMergeQueueNotMergeQueueLead{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueNotMediator) String() string {
+func (x *UpdateMergeQueueNotMergeQueueLead) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueNotMediator) ProtoMessage() {}
+func (*UpdateMergeQueueNotMergeQueueLead) ProtoMessage() {}
 
-func (x *UpdateMergeQueueNotMediator) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueNotMergeQueueLead) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2773,32 +2773,32 @@ func (x *UpdateMergeQueueNotMediator) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueNotMediator.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueNotMediator) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueNotMergeQueueLead.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueNotMergeQueueLead) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{38}
 }
 
 // The no-check-owed refusal. No fields.
-type UpdateMergeQueueNoMediationOwed struct {
+type UpdateMergeQueueNoDeployCheckOwed struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateMergeQueueNoMediationOwed) Reset() {
-	*x = UpdateMergeQueueNoMediationOwed{}
+func (x *UpdateMergeQueueNoDeployCheckOwed) Reset() {
+	*x = UpdateMergeQueueNoDeployCheckOwed{}
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateMergeQueueNoMediationOwed) String() string {
+func (x *UpdateMergeQueueNoDeployCheckOwed) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateMergeQueueNoMediationOwed) ProtoMessage() {}
+func (*UpdateMergeQueueNoDeployCheckOwed) ProtoMessage() {}
 
-func (x *UpdateMergeQueueNoMediationOwed) ProtoReflect() protoreflect.Message {
+func (x *UpdateMergeQueueNoDeployCheckOwed) ProtoReflect() protoreflect.Message {
 	mi := &file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2810,8 +2810,8 @@ func (x *UpdateMergeQueueNoMediationOwed) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateMergeQueueNoMediationOwed.ProtoReflect.Descriptor instead.
-func (*UpdateMergeQueueNoMediationOwed) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateMergeQueueNoDeployCheckOwed.ProtoReflect.Descriptor instead.
+func (*UpdateMergeQueueNoDeployCheckOwed) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{39}
 }
 
@@ -3376,15 +3376,15 @@ var File_agentrepl_v1_endpoint_update_merge_queue_proto protoreflect.FileDescrip
 
 const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\n" +
-	".agentrepl/v1/endpoint_update_merge_queue.proto\x12\fagentrepl.v1\x1a%agentrepl/v1/workspace_topology.proto\x1a\x1cworkspace/v1/workspace.proto\"\xee\a\n" +
+	".agentrepl/v1/endpoint_update_merge_queue.proto\x12\fagentrepl.v1\x1a%agentrepl/v1/workspace_topology.proto\x1a\x1cworkspace/v1/workspace.proto\"\xf3\a\n" +
 	"\x17UpdateMergeQueueRequest\x12;\n" +
 	"\x05pause\x18\x01 \x01(\v2#.agentrepl.v1.UpdateMergeQueuePauseH\x00R\x05pause\x12>\n" +
 	"\x06resume\x18\x02 \x01(\v2$.agentrepl.v1.UpdateMergeQueueResumeH\x00R\x06resume\x12;\n" +
 	"\x05evict\x18\x03 \x01(\v2#.agentrepl.v1.UpdateMergeQueueEvictH\x00R\x05evict\x12?\n" +
 	"\amove_up\x18\a \x01(\v2$.agentrepl.v1.UpdateMergeQueueMoveUpH\x00R\x06moveUp\x12E\n" +
 	"\tmove_down\x18\b \x01(\v2&.agentrepl.v1.UpdateMergeQueueMoveDownH\x00R\bmoveDown\x12?\n" +
-	"\amove_to\x18\x0e \x01(\v2$.agentrepl.v1.UpdateMergeQueueMoveToH\x00R\x06moveTo\x12G\n" +
-	"\tmediation\x18\x0f \x01(\v2'.agentrepl.v1.UpdateMergeQueueMediationH\x00R\tmediation\x12`\n" +
+	"\amove_to\x18\x0e \x01(\v2$.agentrepl.v1.UpdateMergeQueueMoveToH\x00R\x06moveTo\x12L\n" +
+	"\fdeploy_check\x18\x0f \x01(\v2).agentrepl.v1.UpdateMergeQueueDeployCheckH\x00R\tmediation\x12`\n" +
 	"\x12release_escalation\x18\x10 \x01(\v2/.agentrepl.v1.UpdateMergeQueueReleaseEscalationH\x00R\x11releaseEscalation\x12?\n" +
 	"\agive_up\x18\x11 \x01(\v2$.agentrepl.v1.UpdateMergeQueueGiveUpH\x00R\x06giveUp\x12W\n" +
 	"\x0fignored_records\x18\x12 \x01(\v2,.agentrepl.v1.UpdateMergeQueueIgnoredRecordsH\x00R\x0eignoredRecords\x128\n" +
@@ -3450,19 +3450,19 @@ const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\x1aUpdateMergeQueueMoveBehind\x12\x14\n" +
 	"\x05merge\x18\x01 \x01(\tR\x05merge\"1\n" +
 	"\x19UpdateMergeQueueMoveIndex\x12\x14\n" +
-	"\x05index\x18\x01 \x01(\rR\x05index\"\xab\x02\n" +
-	"\x19UpdateMergeQueueMediation\x12J\n" +
-	"\aapprove\x18\x01 \x01(\v2..agentrepl.v1.UpdateMergeQueueMediationApproveH\x00R\aapprove\x12M\n" +
-	"\bescalate\x18\x02 \x01(\v2/.agentrepl.v1.UpdateMergeQueueMediationEscalateH\x00R\bescalate\x12M\n" +
-	"\bdispatch\x18\x04 \x01(\v2/.agentrepl.v1.UpdateMergeQueueMediationDispatchH\x00R\bdispatch\x12\x18\n" +
+	"\x05index\x18\x01 \x01(\rR\x05index\"\xb3\x02\n" +
+	"\x1bUpdateMergeQueueDeployCheck\x12L\n" +
+	"\aapprove\x18\x01 \x01(\v20.agentrepl.v1.UpdateMergeQueueDeployCheckApproveH\x00R\aapprove\x12O\n" +
+	"\bescalate\x18\x02 \x01(\v21.agentrepl.v1.UpdateMergeQueueDeployCheckEscalateH\x00R\bescalate\x12O\n" +
+	"\bdispatch\x18\x04 \x01(\v21.agentrepl.v1.UpdateMergeQueueDeployCheckDispatchH\x00R\bdispatch\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummaryB\n" +
 	"\n" +
-	"\bdecision\"Y\n" +
-	" UpdateMergeQueueMediationApprove\x125\n" +
-	"\aignored\x18\x01 \x03(\v2\x1b.agentrepl.v1.DeployProblemR\aignored\"\\\n" +
-	"!UpdateMergeQueueMediationEscalate\x127\n" +
-	"\bproblems\x18\x01 \x03(\v2\x1b.agentrepl.v1.DeployProblemR\bproblems\"x\n" +
-	"!UpdateMergeQueueMediationDispatch\x127\n" +
+	"\bdecision\"[\n" +
+	"\"UpdateMergeQueueDeployCheckApprove\x125\n" +
+	"\aignored\x18\x01 \x03(\v2\x1b.agentrepl.v1.DeployProblemR\aignored\"^\n" +
+	"#UpdateMergeQueueDeployCheckEscalate\x127\n" +
+	"\bproblems\x18\x01 \x03(\v2\x1b.agentrepl.v1.DeployProblemR\bproblems\"z\n" +
+	"#UpdateMergeQueueDeployCheckDispatch\x127\n" +
 	"\bproblems\x18\x01 \x03(\v2\x1b.agentrepl.v1.DeployProblemR\bproblemsJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04R\arestoreR\x05fresh\"\x91\x01\n" +
 	"\rDeployProblem\x12\x1c\n" +
 	"\tstatement\x18\x01 \x01(\tR\tstatement\x12\x1a\n" +
@@ -3475,7 +3475,7 @@ const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\asuccess\x18\x01 \x01(\v2%.agentrepl.v1.UpdateMergeQueueSuccessH\x00R\asuccess\x12;\n" +
 	"\x05error\x18\x02 \x01(\v2#.agentrepl.v1.UpdateMergeQueueErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"\x19\n" +
-	"\x17UpdateMergeQueueSuccess\"\xe3\x0f\n" +
+	"\x17UpdateMergeQueueSuccess\"\xf6\x0f\n" +
 	"\x15UpdateMergeQueueError\x12]\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2..agentrepl.v1.UpdateMergeQueueUnknownWorkspaceH\x00R\x10unknownWorkspace\x12j\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v22.agentrepl.v1.UpdateMergeQueueWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12]\n" +
@@ -3485,9 +3485,9 @@ const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\n" +
 	"not_paused\x18\x06 \x01(\v2'.agentrepl.v1.UpdateMergeQueueNotPausedH\x00R\tnotPaused\x12b\n" +
 	"\x14no_such_queued_merge\x18\a \x01(\v2/.agentrepl.v1.UpdateMergeQueueNoSuchQueuedMergeH\x00R\x11noSuchQueuedMerge\x12`\n" +
-	"\x12unknown_repository\x18\b \x01(\v2/.agentrepl.v1.UpdateMergeQueueUnknownRepositoryH\x00R\x11unknownRepository\x12N\n" +
-	"\fnot_mediator\x18\x0f \x01(\v2).agentrepl.v1.UpdateMergeQueueNotMediatorH\x00R\vnotMediator\x12[\n" +
-	"\x11no_mediation_owed\x18\x10 \x01(\v2-.agentrepl.v1.UpdateMergeQueueNoMediationOwedH\x00R\x0fnoMediationOwed\x12s\n" +
+	"\x12unknown_repository\x18\b \x01(\v2/.agentrepl.v1.UpdateMergeQueueUnknownRepositoryH\x00R\x11unknownRepository\x12\\\n" +
+	"\x14not_merge_queue_lead\x18\x0f \x01(\v2/.agentrepl.v1.UpdateMergeQueueNotMergeQueueLeadH\x00R\vnotMediator\x12`\n" +
+	"\x14no_deploy_check_owed\x18\x10 \x01(\v2/.agentrepl.v1.UpdateMergeQueueNoDeployCheckOwedH\x00R\x0fnoMediationOwed\x12s\n" +
 	"\x19remediation_bound_reached\x18\x12 \x01(\v25.agentrepl.v1.UpdateMergeQueueRemediationBoundReachedH\x00R\x17remediationBoundReached\x12Z\n" +
 	"\x10problems_unowned\x18\x13 \x01(\v2-.agentrepl.v1.UpdateMergeQueueProblemsUnownedH\x00R\x0fproblemsUnowned\x12`\n" +
 	"\x12problems_recurring\x18\x14 \x01(\v2/.agentrepl.v1.UpdateMergeQueueProblemsRecurringH\x00R\x11problemsRecurring\x12^\n" +
@@ -3515,9 +3515,9 @@ const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\x1fUpdateMergeQueueIndexOutOfRange\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x18\n" +
 	"\awaiting\x18\x02 \x01(\rR\awaiting\"#\n" +
-	"!UpdateMergeQueueUnknownRepository\"\x1d\n" +
-	"\x1bUpdateMergeQueueNotMediator\"!\n" +
-	"\x1fUpdateMergeQueueNoMediationOwed\"\"\n" +
+	"!UpdateMergeQueueUnknownRepository\"#\n" +
+	"!UpdateMergeQueueNotMergeQueueLead\"#\n" +
+	"!UpdateMergeQueueNoDeployCheckOwed\"\"\n" +
 	" UpdateMergeQueueNoEscalationHeld\"\x1e\n" +
 	"\x1cUpdateMergeQueueNoRepairTurn\"a\n" +
 	"\"UpdateMergeQueueUnknownRaceFinding\x12;\n" +
@@ -3576,10 +3576,10 @@ var file_agentrepl_v1_endpoint_update_merge_queue_proto_goTypes = []any{
 	(*UpdateMergeQueueMoveBack)(nil),                // 17: agentrepl.v1.UpdateMergeQueueMoveBack
 	(*UpdateMergeQueueMoveBehind)(nil),              // 18: agentrepl.v1.UpdateMergeQueueMoveBehind
 	(*UpdateMergeQueueMoveIndex)(nil),               // 19: agentrepl.v1.UpdateMergeQueueMoveIndex
-	(*UpdateMergeQueueMediation)(nil),               // 20: agentrepl.v1.UpdateMergeQueueMediation
-	(*UpdateMergeQueueMediationApprove)(nil),        // 21: agentrepl.v1.UpdateMergeQueueMediationApprove
-	(*UpdateMergeQueueMediationEscalate)(nil),       // 22: agentrepl.v1.UpdateMergeQueueMediationEscalate
-	(*UpdateMergeQueueMediationDispatch)(nil),       // 23: agentrepl.v1.UpdateMergeQueueMediationDispatch
+	(*UpdateMergeQueueDeployCheck)(nil),             // 20: agentrepl.v1.UpdateMergeQueueDeployCheck
+	(*UpdateMergeQueueDeployCheckApprove)(nil),      // 21: agentrepl.v1.UpdateMergeQueueDeployCheckApprove
+	(*UpdateMergeQueueDeployCheckEscalate)(nil),     // 22: agentrepl.v1.UpdateMergeQueueDeployCheckEscalate
+	(*UpdateMergeQueueDeployCheckDispatch)(nil),     // 23: agentrepl.v1.UpdateMergeQueueDeployCheckDispatch
 	(*DeployProblem)(nil),                           // 24: agentrepl.v1.DeployProblem
 	(*QueueRaceFindingRef)(nil),                     // 25: agentrepl.v1.QueueRaceFindingRef
 	(*UpdateMergeQueueResponse)(nil),                // 26: agentrepl.v1.UpdateMergeQueueResponse
@@ -3594,8 +3594,8 @@ var file_agentrepl_v1_endpoint_update_merge_queue_proto_goTypes = []any{
 	(*UpdateMergeQueueNoSuchQueuedMerge)(nil),       // 35: agentrepl.v1.UpdateMergeQueueNoSuchQueuedMerge
 	(*UpdateMergeQueueIndexOutOfRange)(nil),         // 36: agentrepl.v1.UpdateMergeQueueIndexOutOfRange
 	(*UpdateMergeQueueUnknownRepository)(nil),       // 37: agentrepl.v1.UpdateMergeQueueUnknownRepository
-	(*UpdateMergeQueueNotMediator)(nil),             // 38: agentrepl.v1.UpdateMergeQueueNotMediator
-	(*UpdateMergeQueueNoMediationOwed)(nil),         // 39: agentrepl.v1.UpdateMergeQueueNoMediationOwed
+	(*UpdateMergeQueueNotMergeQueueLead)(nil),       // 38: agentrepl.v1.UpdateMergeQueueNotMergeQueueLead
+	(*UpdateMergeQueueNoDeployCheckOwed)(nil),       // 39: agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed
 	(*UpdateMergeQueueNoEscalationHeld)(nil),        // 40: agentrepl.v1.UpdateMergeQueueNoEscalationHeld
 	(*UpdateMergeQueueNoRepairTurn)(nil),            // 41: agentrepl.v1.UpdateMergeQueueNoRepairTurn
 	(*UpdateMergeQueueUnknownRaceFinding)(nil),      // 42: agentrepl.v1.UpdateMergeQueueUnknownRaceFinding
@@ -3619,7 +3619,7 @@ var file_agentrepl_v1_endpoint_update_merge_queue_proto_depIdxs = []int32{
 	12, // 3: agentrepl.v1.UpdateMergeQueueRequest.move_up:type_name -> agentrepl.v1.UpdateMergeQueueMoveUp
 	13, // 4: agentrepl.v1.UpdateMergeQueueRequest.move_down:type_name -> agentrepl.v1.UpdateMergeQueueMoveDown
 	14, // 5: agentrepl.v1.UpdateMergeQueueRequest.move_to:type_name -> agentrepl.v1.UpdateMergeQueueMoveTo
-	20, // 6: agentrepl.v1.UpdateMergeQueueRequest.mediation:type_name -> agentrepl.v1.UpdateMergeQueueMediation
+	20, // 6: agentrepl.v1.UpdateMergeQueueRequest.deploy_check:type_name -> agentrepl.v1.UpdateMergeQueueDeployCheck
 	6,  // 7: agentrepl.v1.UpdateMergeQueueRequest.release_escalation:type_name -> agentrepl.v1.UpdateMergeQueueReleaseEscalation
 	7,  // 8: agentrepl.v1.UpdateMergeQueueRequest.give_up:type_name -> agentrepl.v1.UpdateMergeQueueGiveUp
 	1,  // 9: agentrepl.v1.UpdateMergeQueueRequest.ignored_records:type_name -> agentrepl.v1.UpdateMergeQueueIgnoredRecords
@@ -3644,12 +3644,12 @@ var file_agentrepl_v1_endpoint_update_merge_queue_proto_depIdxs = []int32{
 	17, // 28: agentrepl.v1.UpdateMergeQueueMove.back:type_name -> agentrepl.v1.UpdateMergeQueueMoveBack
 	18, // 29: agentrepl.v1.UpdateMergeQueueMove.behind:type_name -> agentrepl.v1.UpdateMergeQueueMoveBehind
 	19, // 30: agentrepl.v1.UpdateMergeQueueMove.index:type_name -> agentrepl.v1.UpdateMergeQueueMoveIndex
-	21, // 31: agentrepl.v1.UpdateMergeQueueMediation.approve:type_name -> agentrepl.v1.UpdateMergeQueueMediationApprove
-	22, // 32: agentrepl.v1.UpdateMergeQueueMediation.escalate:type_name -> agentrepl.v1.UpdateMergeQueueMediationEscalate
-	23, // 33: agentrepl.v1.UpdateMergeQueueMediation.dispatch:type_name -> agentrepl.v1.UpdateMergeQueueMediationDispatch
-	24, // 34: agentrepl.v1.UpdateMergeQueueMediationApprove.ignored:type_name -> agentrepl.v1.DeployProblem
-	24, // 35: agentrepl.v1.UpdateMergeQueueMediationEscalate.problems:type_name -> agentrepl.v1.DeployProblem
-	24, // 36: agentrepl.v1.UpdateMergeQueueMediationDispatch.problems:type_name -> agentrepl.v1.DeployProblem
+	21, // 31: agentrepl.v1.UpdateMergeQueueDeployCheck.approve:type_name -> agentrepl.v1.UpdateMergeQueueDeployCheckApprove
+	22, // 32: agentrepl.v1.UpdateMergeQueueDeployCheck.escalate:type_name -> agentrepl.v1.UpdateMergeQueueDeployCheckEscalate
+	23, // 33: agentrepl.v1.UpdateMergeQueueDeployCheck.dispatch:type_name -> agentrepl.v1.UpdateMergeQueueDeployCheckDispatch
+	24, // 34: agentrepl.v1.UpdateMergeQueueDeployCheckApprove.ignored:type_name -> agentrepl.v1.DeployProblem
+	24, // 35: agentrepl.v1.UpdateMergeQueueDeployCheckEscalate.problems:type_name -> agentrepl.v1.DeployProblem
+	24, // 36: agentrepl.v1.UpdateMergeQueueDeployCheckDispatch.problems:type_name -> agentrepl.v1.DeployProblem
 	25, // 37: agentrepl.v1.DeployProblem.race_findings:type_name -> agentrepl.v1.QueueRaceFindingRef
 	27, // 38: agentrepl.v1.UpdateMergeQueueResponse.success:type_name -> agentrepl.v1.UpdateMergeQueueSuccess
 	28, // 39: agentrepl.v1.UpdateMergeQueueResponse.error:type_name -> agentrepl.v1.UpdateMergeQueueError
@@ -3661,8 +3661,8 @@ var file_agentrepl_v1_endpoint_update_merge_queue_proto_depIdxs = []int32{
 	34, // 45: agentrepl.v1.UpdateMergeQueueError.not_paused:type_name -> agentrepl.v1.UpdateMergeQueueNotPaused
 	35, // 46: agentrepl.v1.UpdateMergeQueueError.no_such_queued_merge:type_name -> agentrepl.v1.UpdateMergeQueueNoSuchQueuedMerge
 	37, // 47: agentrepl.v1.UpdateMergeQueueError.unknown_repository:type_name -> agentrepl.v1.UpdateMergeQueueUnknownRepository
-	38, // 48: agentrepl.v1.UpdateMergeQueueError.not_mediator:type_name -> agentrepl.v1.UpdateMergeQueueNotMediator
-	39, // 49: agentrepl.v1.UpdateMergeQueueError.no_mediation_owed:type_name -> agentrepl.v1.UpdateMergeQueueNoMediationOwed
+	38, // 48: agentrepl.v1.UpdateMergeQueueError.not_merge_queue_lead:type_name -> agentrepl.v1.UpdateMergeQueueNotMergeQueueLead
+	39, // 49: agentrepl.v1.UpdateMergeQueueError.no_deploy_check_owed:type_name -> agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed
 	50, // 50: agentrepl.v1.UpdateMergeQueueError.remediation_bound_reached:type_name -> agentrepl.v1.UpdateMergeQueueRemediationBoundReached
 	48, // 51: agentrepl.v1.UpdateMergeQueueError.problems_unowned:type_name -> agentrepl.v1.UpdateMergeQueueProblemsUnowned
 	49, // 52: agentrepl.v1.UpdateMergeQueueError.problems_recurring:type_name -> agentrepl.v1.UpdateMergeQueueProblemsRecurring
@@ -3698,7 +3698,7 @@ func file_agentrepl_v1_endpoint_update_merge_queue_proto_init() {
 		(*UpdateMergeQueueRequest_MoveUp)(nil),
 		(*UpdateMergeQueueRequest_MoveDown)(nil),
 		(*UpdateMergeQueueRequest_MoveTo)(nil),
-		(*UpdateMergeQueueRequest_Mediation)(nil),
+		(*UpdateMergeQueueRequest_DeployCheck)(nil),
 		(*UpdateMergeQueueRequest_ReleaseEscalation)(nil),
 		(*UpdateMergeQueueRequest_GiveUp)(nil),
 		(*UpdateMergeQueueRequest_IgnoredRecords)(nil),
@@ -3722,9 +3722,9 @@ func file_agentrepl_v1_endpoint_update_merge_queue_proto_init() {
 		(*UpdateMergeQueueMove_Index)(nil),
 	}
 	file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[20].OneofWrappers = []any{
-		(*UpdateMergeQueueMediation_Approve)(nil),
-		(*UpdateMergeQueueMediation_Escalate)(nil),
-		(*UpdateMergeQueueMediation_Dispatch)(nil),
+		(*UpdateMergeQueueDeployCheck_Approve)(nil),
+		(*UpdateMergeQueueDeployCheck_Escalate)(nil),
+		(*UpdateMergeQueueDeployCheck_Dispatch)(nil),
 	}
 	file_agentrepl_v1_endpoint_update_merge_queue_proto_msgTypes[26].OneofWrappers = []any{
 		(*UpdateMergeQueueResponse_Success)(nil),
@@ -3739,8 +3739,8 @@ func file_agentrepl_v1_endpoint_update_merge_queue_proto_init() {
 		(*UpdateMergeQueueError_NotPaused)(nil),
 		(*UpdateMergeQueueError_NoSuchQueuedMerge)(nil),
 		(*UpdateMergeQueueError_UnknownRepository)(nil),
-		(*UpdateMergeQueueError_NotMediator)(nil),
-		(*UpdateMergeQueueError_NoMediationOwed)(nil),
+		(*UpdateMergeQueueError_NotMergeQueueLead)(nil),
+		(*UpdateMergeQueueError_NoDeployCheckOwed)(nil),
 		(*UpdateMergeQueueError_RemediationBoundReached)(nil),
 		(*UpdateMergeQueueError_ProblemsUnowned)(nil),
 		(*UpdateMergeQueueError_ProblemsRecurring)(nil),

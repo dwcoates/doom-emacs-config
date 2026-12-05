@@ -75,9 +75,9 @@ message MergeLandingOtherwisePath {
     // land-direct.sh run by the workspace holding the repository's queue
     // bypass mode (agentrepl.v1.UpdateQueueBypassMode).
     MergeLandingOtherwisePathQueueBypass queue_bypass = 1;
-    // The repository's deploy mediator's own fix, landed directly by the
+    // The repository's merge queue lead's own fix, landed directly by the
     // daemon's remediation finish.
-    MergeLandingOtherwisePathDeployMediator deploy_mediator = 2;
+    MergeLandingOtherwisePathMergeQueueLead merge_queue_lead = 2 [json_name = "deployMediator"];
     // land-direct.sh run by a caller holding neither role: no workspace, or
     // a workspace that holds no queue bypass mode for this repository.
     MergeLandingOtherwisePathDirect direct = 3;
@@ -85,8 +85,8 @@ message MergeLandingOtherwisePath {
 }
 // A queue-bypass landing. No fields: the arm is the fact.
 message MergeLandingOtherwisePathQueueBypass {}
-// A deploy mediator's landing. No fields: the arm is the fact.
-message MergeLandingOtherwisePathDeployMediator {}
+// A merge queue lead's landing. No fields: the arm is the fact.
+message MergeLandingOtherwisePathMergeQueueLead {}
 // A direct landing by a caller holding neither role. No fields: the arm is
 // the fact.
 message MergeLandingOtherwisePathDirect {}

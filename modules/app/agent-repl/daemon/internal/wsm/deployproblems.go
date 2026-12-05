@@ -14,10 +14,10 @@ import (
 )
 
 // THE DEPLOY CHECKS' MEMORY OF PROBLEMS (owner ruling, 2026-11-16). A
-// problem the deploy mediator dispatched or escalated is kept per
+// problem the merge queue lead dispatched or escalated is kept per
 // repository, keyed by the operation and message of the warning or error it
-// was, with every finding the mediator stated. Since layout 168 it lives in
-// deploy_mediator_problems, which names no owner: the mediator owns every
+// was, with every finding the lead stated. Since layout 168 it lives in
+// deploy_mediator_problems, which names no owner: the lead owns every
 // problem. It is never
 // closed by a quiet window: a remediation's deploy marks it FIXED, and the
 // group logged again on any later landing makes it a recurrence the next
@@ -58,12 +58,12 @@ type DeployProblem struct {
 	Key ProblemKey
 	// OpenedAt is when it was first dispatched or escalated.
 	OpenedAt time.Time
-	// FixedAt is when the mediator's fix of it deployed, nil while the
-	// mediator is at work on it.
+	// FixedAt is when the lead's fix of it deployed, nil while the
+	// lead is at work on it.
 	FixedAt *time.Time
-	// Findings is every statement the mediator gave of it, oldest first.
+	// Findings is every statement the lead gave of it, oldest first.
 	Findings string
-	// Fixes is how many of the mediator's fixes of it deployed: a problem that comes
+	// Fixes is how many of the lead's fixes of it deployed: a problem that comes
 	// back after more than two is the user's (owner ruling, 2026-11-16).
 	Fixes int
 }
@@ -84,9 +84,9 @@ const (
 	// problem names.
 	WindowNew WindowClass = "new"
 	// WindowSeenBefore is a group the span before held, which no problem
-	// names: an old problem the mediator never took on.
+	// names: an old problem the lead never took on.
 	WindowSeenBefore WindowClass = "seen_before"
-	// WindowOwned is a group a problem names that the mediator is still at
+	// WindowOwned is a group a problem names that the lead is still at
 	// work on.
 	WindowOwned WindowClass = "owned"
 	// WindowRecurred is a group a problem names whose fix deployed: the fix
@@ -142,7 +142,7 @@ func (s *store) DeployProblems(ctx context.Context, repo RepoKey) ([]DeployProbl
 	return out, err
 }
 
-// TakeOnDeployProblems records that the mediator took on every problem KEYS
+// TakeOnDeployProblems records that the lead took on every problem KEYS
 // names in REPO at AT, adding FINDINGS to each: a problem it opens, or a
 // recurrence, which is open again from here. A call naming no key or no
 // findings is refused and writes nothing.
@@ -179,7 +179,7 @@ func (s *store) TakeOnDeployProblems(ctx context.Context, repo RepoKey, keys []P
 }
 
 // FixDeployProblems marks every open problem of REPO fixed at AT: the
-// mediator's fix deployed. It answers how many it marked.
+// lead's fix deployed. It answers how many it marked.
 func (s *store) FixDeployProblems(ctx context.Context, repo RepoKey, at time.Time) (int, error) {
 	const op = "daemon.wsm.fix_deploy_problems"
 	fields := dlog.Context{"repo": string(repo)}
@@ -227,11 +227,11 @@ func (s *store) CheckedThrough(ctx context.Context, repo RepoKey) (time.Time, bo
 	return sqlrows.FromNanos(through.Int64), true, nil
 }
 
-// RecordMediationWindow records W, the window the intake of REPO's check owed
+// RecordDeployCheckWindow records W, the window the intake of REPO's check owed
 // at OWED was told; its Through is where the next check's window starts. It
 // answers false when that check is no longer the one owed.
-func (s *store) RecordMediationWindow(ctx context.Context, repo RepoKey, owed time.Time, w CheckWindow) (bool, error) {
-	const op = "daemon.wsm.record_mediation_window"
+func (s *store) RecordDeployCheckWindow(ctx context.Context, repo RepoKey, owed time.Time, w CheckWindow) (bool, error) {
+	const op = "daemon.wsm.record_deploy_check_window"
 	if w.Start.IsZero() || w.Through.IsZero() || w.Through.Before(w.Start) {
 		err := fmt.Errorf("wsm: a check's window runs forward from its start (%v through %v)", w.Start, w.Through)
 		s.log.Error(op, "refused a check's window that does not run forward", withError(dlog.Context{"repo": string(repo)}, err))
@@ -246,16 +246,16 @@ func (s *store) RecordMediationWindow(ctx context.Context, repo RepoKey, owed ti
 		s.log.Error(op, "could not encode the check's window", withError(dlog.Context{"repo": string(repo)}, err))
 		return false, err
 	}
-	return s.mediationWrite(ctx, op, repo, owed,
+	return s.deployCheckWrite(ctx, op, repo, owed,
 		`UPDATE merge_queue_repos SET checked_through = ?, mediation_window_start = ?, mediation_window = ? WHERE repo_key = ? AND mediation_owed_at = ?`,
 		sqlrows.Nanos(w.Through), sqlrows.Nanos(w.Start), string(encoded))
 }
 
-// MediationWindowOf answers the window the intake of REPO's owed check was
+// DeployCheckWindowOf answers the window the intake of REPO's owed check was
 // told, false when none was recorded for it. A window that does not decode
 // is a broken store, refused at ERROR.
-func (s *store) MediationWindowOf(ctx context.Context, repo RepoKey) (CheckWindow, bool, error) {
-	const op = "daemon.wsm.mediation_window_of"
+func (s *store) DeployCheckWindowOf(ctx context.Context, repo RepoKey) (CheckWindow, bool, error) {
+	const op = "daemon.wsm.deploy_check_window_of"
 	key, err := s.normalizedRepoKey(op, repo, dlog.Context{"repo": string(repo)})
 	if err != nil {
 		return CheckWindow{}, false, err

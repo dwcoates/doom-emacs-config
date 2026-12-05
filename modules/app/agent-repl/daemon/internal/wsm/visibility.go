@@ -88,7 +88,7 @@ func (ws Workspace) InMergedBand() bool {
 // IT IS NOT BUILT ON RUNS: Runs follows the persisted visibility, which a fold
 // changes, and the visibility is no keep-alive input (owner-settled,
 // 2026-11-21). It is the run rule with every section unfolded and no
-// visibility: the selection, a queued merge, a deploy mediator, and every
+// visibility: the selection, a queued merge, a merge queue lead, and every
 // workspace that is not a hidden merge workspace, a backlogged one for its one
 // last beat.
 func (ws Workspace) KeptWarm(mergeQueued bool) bool {
@@ -199,7 +199,7 @@ func (ws Workspace) TopPriority() bool { return ws.Priority != nil && isTopPrior
 // parked at once.
 type ShimHold struct {
 	// Indefinite holds the shim up for as long as what decided it stands (the
-	// selection, work, a mediator, a queue-bypass holder, a one-shot); the
+	// selection, work, a lead, a queue-bypass holder, a one-shot); the
 	// roster reports the change that ends it.
 	Indefinite bool
 	// Until holds the shim up before this instant, when Indefinite is not

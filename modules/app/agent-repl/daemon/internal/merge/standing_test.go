@@ -25,10 +25,10 @@ func TestTheHoldsSplitTheHeadFromSpeculativeWork(t *testing.T) {
 		{name: "a queue a handover holds", wantHead: true, wantSpeculation: true},
 		{name: "a queue whose deploy's check is assessed holds only its head", serves: true, check: "owed", wantHead: true},
 		{name: "a queue whose deploy has a fix dispatched holds everything new", serves: true, check: "dispatched", wantHead: true, wantSpeculation: true},
-		{name: "a queue whose mediator's finish gates with no check owed holds everything new", serves: true, finish: wsm.RemediationGating, wantHead: true, wantSpeculation: true},
-		{name: "a queue whose mediator was sent back to fix holds everything new", serves: true, finish: wsm.RemediationFixing, wantHead: true, wantSpeculation: true},
-		{name: "a queue whose mediator's finish lands holds everything new", serves: true, finish: wsm.RemediationLanding, wantHead: true, wantSpeculation: true},
-		{name: "a queue whose mediator's finish starts its deploy holds everything new", serves: true, finish: wsm.RemediationDeploying, wantHead: true, wantSpeculation: true},
+		{name: "a queue whose lead's finish gates with no check owed holds everything new", serves: true, finish: wsm.RemediationGating, wantHead: true, wantSpeculation: true},
+		{name: "a queue whose lead was sent back to fix holds everything new", serves: true, finish: wsm.RemediationFixing, wantHead: true, wantSpeculation: true},
+		{name: "a queue whose lead's finish lands holds everything new", serves: true, finish: wsm.RemediationLanding, wantHead: true, wantSpeculation: true},
+		{name: "a queue whose lead's finish starts its deploy holds everything new", serves: true, finish: wsm.RemediationDeploying, wantHead: true, wantSpeculation: true},
 		{name: "a finish whose deploy began holds nothing itself; its deploy's check does", serves: true, finish: wsm.RemediationDeployed},
 		{name: "a finish standing beside an assessed check holds everything new", serves: true, check: "owed", finish: wsm.RemediationGating, wantHead: true, wantSpeculation: true},
 	}
@@ -40,12 +40,12 @@ func TestTheHoldsSplitTheHeadFromSpeculativeWork(t *testing.T) {
 			seedQueue(h, h.repoKey(), tt.paused)
 			h.standing.serves = tt.serves
 			if tt.check != "" {
-				if _, err := h.db.OweMediation(ctx, h.repoKey(), epochPause, ""); err != nil {
+				if _, err := h.db.OweDeployCheck(ctx, h.repoKey(), epochPause, ""); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tt.check == "dispatched" {
-				if _, err := h.db.DispatchMediation(ctx, h.repoKey(), epochPause, epochPause, aFixerTurn); err != nil {
+				if _, err := h.db.DispatchDeployCheck(ctx, h.repoKey(), epochPause, epochPause, aFixerTurn); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -68,11 +68,11 @@ func TestTheHoldsSplitTheHeadFromSpeculativeWork(t *testing.T) {
 	}
 }
 
-func TestQueueHeldAnswersAnUnreadableMediation(t *testing.T) {
+func TestQueueHeldAnswersAnUnreadableDeployCheck(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.db.mu.Lock()
-	h.db.mediationErr = errors.New("db gone")
+	h.db.deployCheckErr = errors.New("db gone")
 	h.db.mu.Unlock()
 
 	// Act
@@ -274,7 +274,7 @@ func TestQueueHeldAnswersAnUnreadableDeployCheckHold(t *testing.T) {
 	}
 }
 
-// standFinishAt records deploy mediator ws-fixer's finish of REPO standing
+// standFinishAt records merge queue lead ws-fixer's finish of REPO standing
 // at STEP, walking it there through the store's own steps.
 func standFinishAt(t *testing.T, h *harness, repo wsm.RepoKey, step wsm.RemediationStep) {
 	t.Helper()
@@ -309,8 +309,8 @@ func TestADeployHoldAnswersEveryHolder(t *testing.T) {
 	chainStart := deployStarted
 	finishStart := deployStarted.Add(time.Minute)
 	deployingSince := deployStarted.Add(-time.Minute)
-	check := &wsm.Mediation{ChainStartedAt: chainStart}
-	dispatched := &wsm.Mediation{ChainStartedAt: chainStart, Dispatched: true}
+	check := &wsm.DeployCheck{ChainStartedAt: chainStart}
+	dispatched := &wsm.DeployCheck{ChainStartedAt: chainStart, Dispatched: true}
 	finish := &wsm.RemediationFinish{StartedAt: finishStart}
 	deploying := &wsm.DeployingMerge{DeployingSince: deployingSince}
 	tests := []struct {
@@ -346,10 +346,10 @@ func TestADeployHoldAnswersEveryHolder(t *testing.T) {
 func TestDeployHoldOfReadsTheLandedMergeStillDeploying(t *testing.T) {
 	// Arrange
 	h := checked(t)
-	want := seedDeploying(t, h, mediationKey(h), true)
+	want := seedDeploying(t, h, deployCheckKey(h), true)
 
 	// Act
-	hold, err := h.o.deployHoldOf(context.Background(), mediationKey(h))
+	hold, err := h.o.deployHoldOf(context.Background(), deployCheckKey(h))
 
 	// Assert
 	if err != nil || hold.deploying == nil || hold.deploying.Workspace != want.Workspace {

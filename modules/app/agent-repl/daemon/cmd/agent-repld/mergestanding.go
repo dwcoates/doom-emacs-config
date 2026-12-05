@@ -13,7 +13,7 @@ import (
 // mergeStanding is the rollout controller as the merge queue reads its
 // standing (merge.Standing): the controller's queue answers, and each
 // workspace's serving standing read from the ownership every workspace verb
-// refuses on (workspace.Ownership), so the deploy mediation's gate asks
+// refuses on (workspace.Ownership), so the deploy check's gate asks
 // exactly what the verbs it guards ask.
 type mergeStanding struct {
 	rollout.Controller

@@ -24,7 +24,7 @@ func TestADeployProblemIsTakenOnFixedAndReopenedOnItsRecurrence(t *testing.T) {
 				takeOn(t, s, repo, "the sink warning", instant)
 			},
 			wantFindings: []string{"the sink warning"}},
-		{name: "the mediator's deploy marks it fixed",
+		{name: "the lead's deploy marks it fixed",
 			arrange: func(t *testing.T, s *store, repo RepoKey) {
 				takeOn(t, s, repo, "the sink warning", instant)
 				if n, err := s.FixDeployProblems(context.Background(), repo, instant.Add(time.Hour)); err != nil || n != 1 {
@@ -88,7 +88,7 @@ func TestADeployProblemIsTakenOnFixedAndReopenedOnItsRecurrence(t *testing.T) {
 	}
 }
 
-// takeOn records that the mediator took on the sink warning in REPO at AT.
+// takeOn records that the lead took on the sink warning in REPO at AT.
 func takeOn(t *testing.T, s *store, repo RepoKey, findings string, at time.Time) {
 	t.Helper()
 	if err := s.TakeOnDeployProblems(context.Background(), repo, []ProblemKey{sinkWarning}, findings, at); err != nil {
@@ -162,7 +162,7 @@ func TestACheckWindowIsRecordedOnItsCheckAndClearedByTheNext(t *testing.T) {
 			wantWindow: false, wantThrough: instant.Add(time.Minute)},
 		{name: "a released check leaves none, the instant kept",
 			then: func(t *testing.T, s *store, repo RepoKey) {
-				if _, err := s.ReleaseMediation(context.Background(), repo, instant); err != nil {
+				if _, err := s.ReleaseDeployCheck(context.Background(), repo, instant); err != nil {
 					t.Fatal(err)
 				}
 			},
@@ -175,8 +175,8 @@ func TestACheckWindowIsRecordedOnItsCheckAndClearedByTheNext(t *testing.T) {
 			ctx := context.Background()
 			repo := RepoKey(t.TempDir())
 			oweAt(t, s, repo, instant)
-			if ok, err := s.RecordMediationWindow(ctx, repo, instant, CheckWindow{Start: instant, Through: instant.Add(time.Minute), Groups: window}); err != nil || !ok {
-				t.Fatalf("RecordMediationWindow = (%v, %v)", ok, err)
+			if ok, err := s.RecordDeployCheckWindow(ctx, repo, instant, CheckWindow{Start: instant, Through: instant.Add(time.Minute), Groups: window}); err != nil || !ok {
+				t.Fatalf("RecordDeployCheckWindow = (%v, %v)", ok, err)
 			}
 
 			// Act
@@ -185,9 +185,9 @@ func TestACheckWindowIsRecordedOnItsCheckAndClearedByTheNext(t *testing.T) {
 			}
 
 			// Assert
-			got, found, err := s.MediationWindowOf(ctx, repo)
+			got, found, err := s.DeployCheckWindowOf(ctx, repo)
 			if err != nil || found != tt.wantWindow || (found && (len(got.Groups) != 1 || got.Groups[0] != window[0] || !got.Start.Equal(instant))) {
-				t.Fatalf("MediationWindowOf = (%+v, %v, %v), want found %v", got, found, err, tt.wantWindow)
+				t.Fatalf("DeployCheckWindowOf = (%+v, %v, %v), want found %v", got, found, err, tt.wantWindow)
 			}
 			through, ok, err := s.CheckedThrough(ctx, repo)
 			if err != nil || !ok || !through.Equal(tt.wantThrough) {
@@ -218,11 +218,11 @@ func TestAWindowForACheckNoLongerOwedIsNotRecorded(t *testing.T) {
 	oweAt(t, s, repo, instant)
 
 	// Act
-	ok, err := s.RecordMediationWindow(ctx, repo, instant.Add(-time.Hour), CheckWindow{Start: instant, Through: instant.Add(time.Minute)})
+	ok, err := s.RecordDeployCheckWindow(ctx, repo, instant.Add(-time.Hour), CheckWindow{Start: instant, Through: instant.Add(time.Minute)})
 
 	// Assert
 	if err != nil || ok {
-		t.Fatalf("RecordMediationWindow = (%v, %v), want nothing recorded for a check no longer owed", ok, err)
+		t.Fatalf("RecordDeployCheckWindow = (%v, %v), want nothing recorded for a check no longer owed", ok, err)
 	}
 	if _, ok, _ := s.CheckedThrough(ctx, repo); ok {
 		t.Fatal("the instant read to moved for a check no longer owed")
@@ -237,13 +237,13 @@ func TestAWindowThatDoesNotRunForwardIsRefused(t *testing.T) {
 	oweAt(t, s, repo, instant)
 
 	// Act
-	_, err := s.RecordMediationWindow(ctx, repo, instant, CheckWindow{Start: instant.Add(time.Minute), Through: instant})
+	_, err := s.RecordDeployCheckWindow(ctx, repo, instant, CheckWindow{Start: instant.Add(time.Minute), Through: instant})
 
 	// Assert
 	if err == nil {
-		t.Fatal("RecordMediationWindow recorded a window that runs backward")
+		t.Fatal("RecordDeployCheckWindow recorded a window that runs backward")
 	}
-	if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.record_mediation_window"}); !ok {
+	if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.record_deploy_check_window"}); !ok {
 		t.Fatalf("no ERROR record of the refusal: %+v", logs.Records())
 	}
 }

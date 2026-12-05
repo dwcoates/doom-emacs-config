@@ -92,15 +92,15 @@ type orchestrator struct {
 	// offQueueLanded is which merges off their queues have work on master
 	// already, judged off every lock (offqueuelanded.go).
 	offQueueLanded offQueueLanded
-	// mediating marks the checks whose intake round runs now (Mediate): one
+	// checking marks the checks whose intake round runs now (Check): one
 	// round per check at a time. Guarded by mu.
-	mediating map[checkClaim]bool
+	checking map[checkClaim]bool
 	// remediationRuns are the remediation finishes running here, by
 	// workspace: one run per finish at a time. Guarded by mu.
 	remediationRuns map[ids.WorkspaceID]bool
-	// mediationLife is the lifetime of the deploy mediation's pass and
-	// rounds, which the daemon's exit stops (mediationlife.go).
-	mediationLife mediationLife
+	// deployCheckLife is the lifetime of the deploy check's pass and
+	// rounds, which the daemon's exit stops (deployChecklife.go).
+	deployCheckLife deployCheckLife
 	// pauseWrites serializes every change of a queue's pause (Pause, HardStop,
 	// Unpause, ResumeOwnPause), so a resume that first reads whose pause
 	// stands never resumes a pause written after its read.
@@ -114,12 +114,12 @@ type orchestrator struct {
 	// request nearest to merging (githubdeploy.go): the GitHub share of what
 	// the surfaces draw, never a merge this orchestrator runs.
 	github map[ids.WorkspaceID]GithubDeployment
-	// finishing is the step each deploy mediator whose direct finish is under
+	// finishing is the step each merge queue lead whose direct finish is under
 	// way stands at (remediationsurface.go): the finish's share of what the
-	// surfaces draw, so a mediator whose finish runs is drawn at that work.
+	// surfaces draw, so a lead whose finish runs is drawn at that work.
 	finishing map[ids.WorkspaceID]finishSurface
-	// runEnds is the end of each queue's last deploy mediator run in this
-	// process, by its canonical key (mediatormetrics.go): the phase the turn
+	// runEnds is the end of each queue's last merge queue lead run in this
+	// process, by its canonical key (leadmetrics.go): the phase the turn
 	// that ended it is metered in.
 	runEnds map[string]runEnd
 	// running is the run HOLDING each repository's slot: the HEAD, the one
@@ -198,10 +198,10 @@ type orchestrator struct {
 	// production pause (productionpause.go), so no brief is told after a
 	// pause.
 	productionLocks keyedmutex.Set[wsm.RepoKey]
-	// mediatorLocks serialize each queue's finding or making of its standing
-	// mediator in one role (mediatorOf), so a round and an on-demand
+	// leadLocks serialize each queue's finding or making of its standing
+	// lead in one role (leadOf), so a round and an on-demand
 	// production run asking at once never both make one.
-	mediatorLocks keyedmutex.Set[mediatorKey]
+	leadLocks keyedmutex.Set[queueLeadKey]
 	// requestingTurns is the turn in flight when each workspace's merge was
 	// asked for, until TakeRequestingTurn is asked about it.
 	requestingTurns map[ids.WorkspaceID]ids.TurnID
@@ -397,7 +397,7 @@ func newOrchestrator(deps Deps) (*orchestrator, error) {
 		waitingPass:        map[wsm.RepoKey]bool{},
 		waitingAgain:       map[wsm.RepoKey]bool{},
 		repoLocks:          map[wsm.RepoKey]*repoLock{},
-		mediating:          map[checkClaim]bool{},
+		checking:           map[checkClaim]bool{},
 		kicked:             map[wsm.RepoKey]bool{},
 		syncing:            map[wsm.RepoKey]bool{},
 		displaces:          map[ids.WorkspaceID]bool{},

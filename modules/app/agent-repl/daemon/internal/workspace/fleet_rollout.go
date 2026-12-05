@@ -172,7 +172,7 @@ func (f *Fleet) movedLocked() {
 // through that watcher, so the wait moves on to the workspace's next watcher
 // (or, with none standing, waits through the hold as above). An adopted inert
 // shim's watcher closed by the session start a held turn's own delivery
-// brought up answered the deploy mediator's wait with ErrWatcherClosed, and
+// brought up answered the merge queue lead's wait with ErrWatcherClosed, and
 // the check escalated, though the turn ran on the started session right
 // after (2026-11-21 21:38:14). Every other answer -- ErrWatcherClosed for a
 // turn the watcher had in hand included -- is returned unchanged.
@@ -593,7 +593,7 @@ func (f *Fleet) Install(ctx context.Context, ws ids.WorkspaceID, c shimclient.Cl
 	// re-open runs on the shim installed here, its compaction measuring the
 	// summarizer's spend against the gate's window, and its views retire in
 	// coldGateSettled once it lands (2026-11-21 15:15:05: a turn-end bounce
-	// installed the deploy mediator's replacement shim mid-answer, retired the
+	// installed the merge queue lead's replacement shim mid-answer, retired the
 	// gate's views, and the compaction's spend found no gate and panicked the
 	// daemon). Only a gate nobody answers is dropped with the retired shim.
 	answering := gateStood && gate.answering
@@ -912,7 +912,7 @@ func (f *Fleet) Resume(ctx context.Context, ws ids.WorkspaceID, c shimclient.Cli
 	// A RELAUNCHED SHIM STARTS AT THE ROOT'S LEVEL, as every new shim does,
 	// while a pick holds for the rest of the session: put it back before the
 	// session is called up, as the cold bring-up does (sessionUp). A rollout's
-	// relaunch dropped the pick (2026-11-21 12:56:28: the deploy mediator's
+	// relaunch dropped the pick (2026-11-21 12:56:28: the merge queue lead's
 	// shim, bounced for changed skills, would have come up at the root's
 	// level under the low effort picked for it).
 	f.reapplyEffort(ctx, log, ws, c)

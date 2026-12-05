@@ -1615,7 +1615,7 @@ func runLogRecord(t *testing.T, root, operation, level string) map[string]any {
 
 // runCapturingDeaths runs the spine against ROOT, as runIn does, and
 // answers the deaths the boot handed its graph (process.Died), which the
-// graph owes the deploy mediator a check of (mediationHook.deathReaped).
+// graph owes the merge queue lead a check of (deployCheckHook.deathReaped).
 func runCapturingDeaths(t *testing.T, root string, adjust ...func(*options)) []predecessorDeath {
 	t.Helper()
 	t.Setenv("AGENT_REPL_FORBID_VENDOR_CALLS", "1")
@@ -1643,7 +1643,7 @@ func runCapturingDeaths(t *testing.T, root string, adjust ...func(*options)) []p
 // daemon pid 78035 panicked and the next boot recorded nothing. A life lock
 // standing with no holder is a daemon that ended without Release, so the boot
 // records it at ERROR with its panic and hands the death to its graph, which
-// owes the deploy mediator the check of it. Production's case has no
+// owes the merge queue lead the check of it. Production's case has no
 // daemon.addr at all (Emacs deleted the dead daemon's), and the death stands
 // on the life lock alone.
 func TestABootRecordsALeftoverLifeLockAsADeath(t *testing.T) {
@@ -1693,7 +1693,7 @@ func TestABootRecordsALeftoverLifeLockAsADeath(t *testing.T) {
 				t.Fatalf("record context %v, want instance %s, pid %d and its panic", context, instance, deadPID)
 			}
 			if len(died) != 1 || died[0].Instance != instance || !died[0].Panicked {
-				t.Fatalf("the graph was handed %+v, want the one death, which owes the mediator its check", died)
+				t.Fatalf("the graph was handed %+v, want the one death, which owes the lead its check", died)
 			}
 			if _, err := os.Stat(lock); !os.IsNotExist(err) {
 				t.Fatalf("the leftover life lock = %v, want it reaped", err)

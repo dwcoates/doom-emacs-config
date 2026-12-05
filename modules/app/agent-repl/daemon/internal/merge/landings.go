@@ -16,10 +16,10 @@ import (
 // (agentrepl.v1.ListMergeLandings). The landing sites:
 //
 //   - the queue's own landing (run.recordQueueLanding, from concludedTerminal);
-//   - the deploy mediator's direct landing (remediationLand);
+//   - the merge queue lead's direct landing (remediationLand);
 //   - land-direct.sh's report of a landing it made (RecordDirectLanding),
 //     which the daemon classifies from its own state: the repository's
-//     mediator's branch, its queue bypass holder, or neither.
+//     lead's branch, its queue bypass holder, or neither.
 //
 // No site writes the record any other way, so a landing is counted the same
 // whichever path it took, and a new path adds a call here.
@@ -84,8 +84,8 @@ type DirectLanding struct {
 
 // RecordDirectLanding implements Orchestrator: records a landing
 // land-direct.sh made, classified by the daemon's own state, and answers the
-// path it recorded. A branch the repository's deploy mediator stands on is
-// the mediator's landing whoever ran the script (the daemon's finish runs it
+// path it recorded. A branch the repository's merge queue lead stands on is
+// the lead's landing whoever ran the script (the daemon's finish runs it
 // in the main checkout); otherwise a caller holding the repository's queue
 // bypass mode made a queue-bypass landing, and any other caller a direct one.
 func (o *orchestrator) RecordDirectLanding(ctx context.Context, report DirectLanding) (wsm.LandingPath, error) {
@@ -95,19 +95,19 @@ func (o *orchestrator) RecordDirectLanding(ctx context.Context, report DirectLan
 		return "", err
 	}
 	landing := wsm.MergeLanding{Repo: key, Head: report.Head, Path: wsm.LandingDirect, Branch: report.Branch, Workspace: report.Caller, LandedAt: o.deps.Now()}
-	mediator, found, err := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, repository.ID)
+	lead, found, err := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, repository.ID)
 	if err != nil {
-		o.deps.Log.Global().Error(opRecordLanding, "could not read the repository's deploy mediator to classify a direct landing", dlog.WithCause(fields, err))
+		o.deps.Log.Global().Error(opRecordLanding, "could not read the repository's merge queue lead to classify a direct landing", dlog.WithCause(fields, err))
 		return "", err
 	}
 	if found {
-		record, err := o.deps.DB.Workspace(ctx, mediator.Workspace)
+		record, err := o.deps.DB.Workspace(ctx, lead.Workspace)
 		if err != nil {
-			o.deps.Log.Global().Error(opRecordLanding, "could not read the deploy mediator to classify a direct landing", dlog.WithCause(withField(fields, "mediator", string(mediator.Workspace)), err))
+			o.deps.Log.Global().Error(opRecordLanding, "could not read the merge queue lead to classify a direct landing", dlog.WithCause(withField(fields, "lead", string(lead.Workspace)), err))
 			return "", err
 		}
 		if record.Branch == report.Branch {
-			landing.Path, landing.Workspace = wsm.LandingDeployMediator, mediator.Workspace
+			landing.Path, landing.Workspace = wsm.LandingMergeQueueLead, lead.Workspace
 		}
 	}
 	if landing.Path == wsm.LandingDirect && report.Caller != "" {

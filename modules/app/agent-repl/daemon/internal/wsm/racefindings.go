@@ -22,7 +22,7 @@ import (
 // A gate's failure is kept as a CANDIDATE (queue_gate_failures), keyed by its
 // test and digest, until a pass under the same digest promotes it to the
 // test's one FINDING (queue_race_findings), or it ages out. A finding is put
-// to the deploy mediator at every check until a dispatch takes it on; the
+// to the merge queue lead at every check until a dispatch takes it on; the
 // dispatch's deploy marks it fixed, and a later promotion opens it again.
 // Every promotion is a recurrence, and names the merge it failed in
 // (queue_race_finding_merges).
@@ -135,7 +135,7 @@ FROM queue_race_findings f, (
   UNION ALL SELECT 'TestRosterRowIsTurnDiedWhenTheQueryDiesUnderATurn', 'handover-page-single-attach'
   UNION ALL SELECT 'TestAParentWithAnOpenChildIsNotKilled', 'visibility-page-load-metrics'
   UNION ALL SELECT 'TestPromptsHeldBeforeAMergeLeaseStayHeld', 'agent-repl-slack-threads'
-  UNION ALL SELECT 'TestARequiredWarningCountsAsStaleUntilItIsProduced', 'production-mediator-land-3'
+  UNION ALL SELECT 'TestARequiredWarningCountsAsStaleUntilItIsProduced', 'repository-lead-land-3'
 ) m
 WHERE f.test = m.test;
 `
@@ -393,7 +393,7 @@ func promoteRace(ctx context.Context, tx *sql.Tx, repo string, p TestPass) (*Pro
 	}
 	for _, c := range candidates {
 		// A FIXED FINDING PROMOTED AGAIN IS OPEN AGAIN: its fix did not end
-		// the race, so the next check puts it to the mediator again.
+		// the race, so the next check puts it to the lead again.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO queue_race_findings (repo_key, suite, test, first_seen, last_seen, recurrences, failure, artifacts) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
 			ON CONFLICT(repo_key, suite, test) DO UPDATE SET
 			  last_seen = MAX(queue_race_findings.last_seen, excluded.last_seen),

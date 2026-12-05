@@ -264,7 +264,7 @@ const HolderBinary = "sockethold"
 type Clock = rollout.Clock
 
 // HotReload is where a deploy tells its hot reload as it happens: the card
-// the deploy mediator's feed draws (hotreload.Tracker). The deploy states
+// the merge queue lead's feed draws (hotreload.Tracker). The deploy states
 // facts; the tracker resolves every word of the card.
 type HotReload interface {
 	Begin(ctx context.Context, started time.Time)
@@ -419,7 +419,7 @@ type Deps struct {
 	// never fails the deploy. Nil sweeps nothing.
 	FoldSweep FoldSweeper
 	// HotReload is told every step of every deploy, which the deploy
-	// mediator's feed draws as the deploy's hot reload. REQUIRED.
+	// lead's feed draws as the deploy's hot reload. REQUIRED.
 	HotReload HotReload
 	Log       dlog.Surfaces
 }

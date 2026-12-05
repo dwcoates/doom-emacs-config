@@ -24,7 +24,7 @@ func lastFooterFacts(h *harness, ws ids.WorkspaceID) (footer.MergeFacts, bool) {
 	return footer.MergeFacts{}, false
 }
 
-func TestAMediatorsFinishIsDrawnAtItsStep(t *testing.T) {
+func TestALeadsFinishIsDrawnAtItsStep(t *testing.T) {
 	tests := []struct {
 		name      string
 		path      []wsm.RemediationStep
@@ -42,10 +42,10 @@ func TestAMediatorsFinishIsDrawnAtItsStep(t *testing.T) {
 			// Arrange: the finish is drawn at its gate first.
 			h := finishing(t)
 			ctx := context.Background()
-			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+			if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 				t.Fatal(err)
 			}
-			h.o.surfaceFinish(ctx, mediationKey(h))
+			h.o.surfaceFinish(ctx, deployCheckKey(h))
 			from := wsm.RemediationGating
 			for _, to := range tt.path {
 				if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", from, to, deployStarted); err != nil {
@@ -55,7 +55,7 @@ func TestAMediatorsFinishIsDrawnAtItsStep(t *testing.T) {
 			}
 
 			// Act
-			h.o.surfaceFinish(ctx, mediationKey(h))
+			h.o.surfaceFinish(ctx, deployCheckKey(h))
 
 			// Assert
 			got, told := lastFooterFacts(h, "ws-fixer")
@@ -70,10 +70,10 @@ func TestAFinishOfAnotherQueueLeavesTheDrawnFinish(t *testing.T) {
 	// Arrange: the harness queue's finish is drawn testing its fix.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
-	h.o.surfaceFinish(ctx, mediationKey(h))
+	h.o.surfaceFinish(ctx, deployCheckKey(h))
 
 	// Act: another queue is restated.
 	h.o.surfaceFinish(ctx, wsm.RepoKey(t.TempDir()))
@@ -88,22 +88,22 @@ func TestFinishesThatCannotBeReadKeepWhatTheSurfacesDrew(t *testing.T) {
 	// Arrange: the finish is drawn testing its fix, then the store fails.
 	h := finishing(t)
 	ctx := context.Background()
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
-	h.o.surfaceFinish(ctx, mediationKey(h))
+	h.o.surfaceFinish(ctx, deployCheckKey(h))
 	h.db.mu.Lock()
 	h.db.remediationFinishesErr = errors.New("database is locked")
 	h.db.mu.Unlock()
 
 	// Act
-	h.o.surfaceFinish(ctx, mediationKey(h))
+	h.o.surfaceFinish(ctx, deployCheckKey(h))
 
 	// Assert
 	if got := h.o.surfaceFacts("ws-fixer"); got.Step != footer.StepTestingFix {
 		t.Fatalf("surfaceFacts = %+v, want the drawn step kept", got)
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck,
 		Message: "could not read the remediation finishes to draw them; the surfaces keep what they drew"}); !ok {
 		t.Fatalf("records = %v, want the failed read at ERROR", h.logs.Records())
 	}

@@ -216,7 +216,7 @@ func TestSelfReloadFiresOnlyAfterTheLeaseIsReleased(t *testing.T) {
 
 // TestABranchAlreadyOnItsTargetOwesNoDeploy pins 2026-11-15 06:01:48: a
 // merge that concluded with nothing to land fired no rollout, whatever its
-// deploy hook asked, so no deploy owed a mediation.
+// deploy hook asked, so no deploy owed a deploy check.
 func TestABranchAlreadyOnItsTargetOwesNoDeploy(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)

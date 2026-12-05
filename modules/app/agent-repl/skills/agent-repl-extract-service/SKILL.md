@@ -51,7 +51,7 @@ Each is stated in an AGENTS.md. This skill names them and points there.
    - its logs through the daemon's logging helper
    - its metrics
 6. Test: a unit test per translation in the daemon, the service's boot recovery seeded from its own state, and the isolation check passing for the service's closure.
-7. Land through `/agent-repl-merge-queue`, and record anything the first deploy needed in `docs/DEPLOY-MEDIATOR-NOTES.md`.
+7. Land through `/agent-repl-merge-queue`, and record anything the first deploy needed in `docs/LEAD-NOTES.md`.
 8. Update the daemon refactor plan, `modules/app/agent-repl/docs/investigations/2026-11-26-daemon-refactor-plan.md`, to say the service landed.
 
 ## Worked example

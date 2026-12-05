@@ -7,7 +7,7 @@
  * (`drawFeedMergeTestsRunOutput`), so the suites, the seat wait and the log
  * link read exactly as a queue merge's do.
  *
- * ONE CARD PER GATE ATTEMPT, drawn in the mediator's own feed: an attempt that
+ * ONE CARD PER GATE ATTEMPT, drawn in the lead's own feed: an attempt that
  * failed and sent the fix back stays above the next one's.
  *
  * THE CLOCK IS THE CLIENT'S: a live attempt counts up from `live.started_at_ms`

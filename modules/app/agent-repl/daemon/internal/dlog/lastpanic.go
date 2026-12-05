@@ -16,7 +16,7 @@ import (
 // predecessor died without its orderly exit reads the cause back from the
 // stdio log's tail (LastPanic) and records it through the canonical log, so
 // the death is in every digest (2026-11-21: a crash loop's panics stood only
-// in daemon.stdio.log, and the deploy mediator never saw them).
+// in daemon.stdio.log, and the merge queue lead never saw them).
 
 // stdioTailBytes bounds how much of the stdio log's end a boot reads for its
 // predecessor's panic: a panic's message and its goroutine's stack, with

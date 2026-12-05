@@ -13,18 +13,18 @@ import (
 
 // THE PRODUCTION CHECKS (repoconfig.v1.LifecycleConfig.production_checks;
 // docs/investigations/2026-11-23-production-mediator-plan.md). A repository's
-// standing production mediator reviews the SPAN between two landings: from
+// standing repository lead reviews the SPAN between two landings: from
 // where the repository's last check read to, to when the next landing began
-// (Mediation.LandingStartedAt). The span is owed when that landing begins and
-// falls due when its deploy ends; the mediator decides it with nothing to do
+// (DeployCheck.LandingStartedAt). The span is owed when that landing begins and
+// falls due when its deploy ends; the lead decides it with nothing to do
 // or with children to dispatch. Each child owns the log sites its findings
 // cover until it lands or closes, so no site is worked by two children.
 
 // productionChecksDDL is the layout-201 addition. IT IS ADDITIVE: new tables
 // the previous build never names.
 //
-//   - production_mediators: each queue's production mediator, as
-//     deploy_mediators holds its deploy mediator.
+//   - production_mediators: each queue's repository lead, as
+//     deploy_mediators holds its merge queue lead.
 //   - production_checks: each span owed, keyed by its end (the landing's
 //     start), and how it was decided.
 //   - production_children: each child a check dispatched, and how it ended.
@@ -86,7 +86,7 @@ CREATE TABLE production_fixed_sites (
 );
 `
 
-// ProductionCheck is one span a repository's production mediator is owed.
+// ProductionCheck is one span a repository's lead is owed.
 type ProductionCheck struct {
 	// Since and Until bound the span: from where the repository's last check
 	// read to, to when the next landing began. Until is the check's identity.
@@ -96,22 +96,22 @@ type ProductionCheck struct {
 	// DueAt is when the landing's deploy ended, nil while it has not: the
 	// check is told only once due.
 	DueAt *time.Time
-	// PromptedAt and Turn are when and in which turn the mediator was told,
+	// PromptedAt and Turn are when and in which turn the lead was told,
 	// nil and empty while it has not been.
 	PromptedAt *time.Time
 	Turn       TurnID
 	// TurnWorkspace is the workspace Turn belongs to, read off the turns
 	// table: empty while Turn is unset or was never submitted. A span told
 	// to a workspace that no longer leads its repository (a production
-	// mediator a lead replaced) names it here, and is told afresh rather than
+	// lead a lead replaced) names it here, and is told afresh rather than
 	// reattached (merge.productionRound).
 	TurnWorkspace WorkspaceID
-	// Resumed reports the mediator's turn on it ended once deciding nothing
+	// Resumed reports the lead's turn on it ended once deciding nothing
 	// and it was resumed in Turn to decide it.
 	Resumed bool
 }
 
-// Prompted reports whether the mediator was told of the check.
+// Prompted reports whether the lead was told of the check.
 func (c ProductionCheck) Prompted() bool { return c.PromptedAt != nil }
 
 // ProductionDecision is how a production check was decided.
@@ -121,7 +121,7 @@ type ProductionDecision string
 const (
 	ProductionNothingToDo ProductionDecision = "nothing_to_do"
 	ProductionDispatched  ProductionDecision = "dispatched"
-	// ProductionUnanswered is a check whose mediator ended its turn deciding
+	// ProductionUnanswered is a check whose lead ended its turn deciding
 	// nothing, again after it was resumed to decide: recorded so the next
 	// span is told, and the failure stands at ERROR.
 	ProductionUnanswered ProductionDecision = "unanswered"
@@ -197,12 +197,12 @@ func (e *SiteOwnedError) Error() string {
 var ErrNoProductionCheckOwed = errors.New("wsm: no production check is owed")
 
 // ErrNotFoldable refuses a fold of a workspace that is not an open child of
-// the mediator's repository, or a fold of a child into itself.
+// the lead's repository, or a fold of a child into itself.
 var ErrNotFoldable = errors.New("wsm: the workspace is not an open production child of the repository")
 
-// OweProductionCheck owes REPO's production mediator the span that closed
+// OweProductionCheck owes REPO's repository lead the span that closed
 // when the landing of the deploy that began AT started (the landing's start
-// as Mediation.LandingStartedAt reads it), installing VERSION. The span
+// as DeployCheck.LandingStartedAt reads it), installing VERSION. The span
 // starts where the repository's last deploy check read to, or where the last
 // production span ended when that is later, so no two checks read the same
 // record; at the deploy before this one when nothing read the repository. A
@@ -354,7 +354,7 @@ func scanProductionCheck(row interface{ Scan(...any) error }) (ProductionCheck, 
 	return c, nil
 }
 
-// ProductionCheckOf answers the check REPO's production mediator is to
+// ProductionCheckOf answers the check REPO's repository lead is to
 // decide next: the oldest due and undecided one, nil when none is.
 func (s *store) ProductionCheckOf(ctx context.Context, repo RepoKey) (*ProductionCheck, error) {
 	const op = "daemon.wsm.production_check_of"
@@ -408,7 +408,7 @@ func (s *store) PreviousProductionSpan(ctx context.Context, repo RepoKey, until 
 	return out, found, err
 }
 
-// MarkProductionCheckPrompted records that REPO's mediator was told the
+// MarkProductionCheckPrompted records that REPO's lead was told the
 // check ending UNTIL at AT, in TURN. It answers false when that check is no
 // longer undecided.
 func (s *store) MarkProductionCheckPrompted(ctx context.Context, repo RepoKey, until, at time.Time, turn TurnID) (bool, error) {
@@ -424,7 +424,7 @@ func (s *store) RetellProductionCheck(ctx context.Context, repo RepoKey, until t
 		`UPDATE production_checks SET prompted_at = NULL, turn = '', resumed = 0 WHERE repo_key = ? AND span_until = ? AND decided_at IS NULL`)
 }
 
-// MarkProductionCheckResumed records that the mediator's turn on the check
+// MarkProductionCheckResumed records that the lead's turn on the check
 // ending UNTIL ended deciding nothing, and it was resumed in TURN.
 func (s *store) MarkProductionCheckResumed(ctx context.Context, repo RepoKey, until time.Time, turn TurnID) (bool, error) {
 	return s.productionCheckWrite(ctx, "daemon.wsm.mark_production_check_resumed", repo, until,
@@ -538,7 +538,7 @@ func insertProductionChildren(ctx context.Context, tx *sql.Tx, key RepoKey, unti
 }
 
 // recordUnanswered records the check of KEY ending UNTIL decided as
-// unanswered at AT: its mediator, told and resumed, decided nothing.
+// unanswered at AT: its lead, told and resumed, decided nothing.
 func (s *store) recordUnanswered(ctx context.Context, op string, key RepoKey, until, at time.Time, summary string, fields dlog.Context) error {
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,

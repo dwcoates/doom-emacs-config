@@ -1,27 +1,27 @@
 // endpoint_update_production_pause.proto — UpdateProductionPause: pause or
 // resume ONE REPOSITORY's production checks
 // (repoconfig.v1.LifecycleConfig.production_checks). RUNTIME section.
-// `agent-repld production-mediation pause|resume -repository here|DIR` asks
+// `agent-repld production-check pause|resume -repository here|DIR` asks
 // it, and so does the topbar's production-checks chip
 // (frontend.v1.TopbarProductionChecks) on a click.
 //
 // THE PAUSE IS THE DAEMON'S, KEPT PER REPOSITORY. DURABLE: it survives a
 // daemon restart and a handover until it is resumed.
 //
-// PAUSING STOPS THE PRODUCTION MEDIATOR AT ONCE. The mediator's running turn
+// PAUSING STOPS THE REPOSITORY LEAD'S CHECKS AT ONCE. The lead's running turn
 // is interrupted, a span brief still waiting in its prompt queue is retired
 // unsent, and every span owed and not yet decided is dropped: none of them is
-// ever reviewed. While the pause stands the daemon tells the mediator no
-// span, refuses its span decisions and folds (UpdateProductionMediationError
+// ever reviewed. While the pause stands the daemon tells the lead no
+// span, refuses its span decisions and folds (UpdateProductionCheckError
 // .paused), and opens every prompt that reaches it with a note saying
-// production mediation is paused, so it dispatches nothing and does not work
+// production checks are paused, so it dispatches nothing and does not work
 // around the pause. Its open children are untouched: each lands or closes as
 // it would.
 //
 // THE PAUSE COVERS THE AUTOMATIC CHECKS ONLY: it is the topbar chip's `auto`
 // row turned off. An on-demand run (RunProductionCheck) is started whatever
 // the pause, and the children the user approves from it are dispatched
-// (UpdateProductionMediation's `dispatch_approved`) whatever the pause.
+// (UpdateProductionCheck's `dispatch_approved`) whatever the pause.
 //
 // RESUMING STARTS THE CHECKS AGAIN AT THE FIRST LANDING AFTER IT. A span that
 // ends during the pause is never reviewed, and neither is the one the first
@@ -395,12 +395,12 @@ func (*UpdateProductionPauseSuccess_Resumed) isUpdateProductionPauseSuccess_Appl
 // Paused, and what the pause stopped.
 type UpdateProductionPauseSuccessPaused struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The production mediator whose running turn the pause interrupted. UNSET
-	// when it was running no turn, or the repository has no production mediator
+	// The repository lead whose running turn the pause interrupted. UNSET
+	// when it was running no turn, or the repository has no repository lead
 	// yet.
 	Interrupted *v1.WorkspaceRef `protobuf:"bytes,1,opt,name=interrupted,proto3,oneof" json:"interrupted,omitempty"`
 	// How many spans owed and not yet decided were dropped, never to be
-	// reviewed. A span the mediator was being told of is among them.
+	// reviewed. A span the lead was being told of is among them.
 	DroppedSpans  uint32 `protobuf:"varint,2,opt,name=dropped_spans,json=droppedSpans,proto3" json:"dropped_spans,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -73,7 +73,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file repoconfig/v1/lifecycle_config.proto.
  */
 export const file_repoconfig_v1_lifecycle_config: GenFile = /*@__PURE__*/
-  fileDesc("CiRyZXBvY29uZmlnL3YxL2xpZmVjeWNsZV9jb25maWcucHJvdG8SDXJlcG9jb25maWcudjEiggYKD0xpZmVjeWNsZUNvbmZpZxI5CghjcmVhdGlvbhgGIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gAiAEBEjcKBmZpbmlzaBgHIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gBiAEBEjcKCnByZV9kZXBsb3kYASABKAsyIy5yZXBvY29uZmlnLnYxLkRlcGxveVByZURlcGxveVN0YWdlEjgKBmRlcGxveRgJIAEoCzIjLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlRGVwbG95U3RhZ2VIAogBARI8Cgtwb3N0X2RlcGxveRgKIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gDiAEBEj4KCmNvbmN1cnJlbnQYBCABKAsyJS5yZXBvY29uZmlnLnYxLkRlcGxveUNvbmN1cnJlbnRTdGFnZXNIBIgBARIwCg1xdWV1ZV9kcmFpbmVkGAUgAygLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0EjcKDWRlcGxveV9jaGVja3MYDCABKAsyGy5yZXBvY29uZmlnLnYxLkRlcGxveUNoZWNrc0gFiAEBEj8KDXB1bGxfcmVxdWVzdHMYDSABKAsyIy5yZXBvY29uZmlnLnYxLlB1bGxSZXF1ZXN0Rm9sbG93aW5nSAaIAQESPwoRcHJvZHVjdGlvbl9jaGVja3MYDiABKAsyHy5yZXBvY29uZmlnLnYxLlByb2R1Y3Rpb25DaGVja3NIB4gBAUILCglfY3JlYXRpb25CCQoHX2ZpbmlzaEIJCgdfZGVwbG95Qg4KDF9wb3N0X2RlcGxveUINCgtfY29uY3VycmVudEIQCg5fZGVwbG95X2NoZWNrc0IQCg5fcHVsbF9yZXF1ZXN0c0IUChJfcHJvZHVjdGlvbl9jaGVja3NKBAgCEANKBAgDEARKBAgLEAxSD2RlcGxveV9tZWRpYXRvciIrChRQdWxsUmVxdWVzdEZvbGxvd2luZxITCgtnYXRlX2NoZWNrcxgBIAMoCSJyCgxEZXBsb3lDaGVja3MSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNEjAKBWFnZW50GAIgASgLMhwucmVwb2NvbmZpZy52MS5NZWRpYXRvckFnZW50SACIAQFCCAoGX2FnZW50Ik4KEFByb2R1Y3Rpb25DaGVja3MSMAoFYWdlbnQYASABKAsyHC5yZXBvY29uZmlnLnYxLk1lZGlhdG9yQWdlbnRIAIgBAUIICgZfYWdlbnQicAoNTWVkaWF0b3JBZ2VudBISCgVtb2RlbBgBIAEoCUgAiAEBEjYKBmVmZm9ydBgCIAEoDjIhLmNvbnZlcnNhdGlvbi52MS5BZ2VudEVmZm9ydExldmVsSAGIAQFCCAoGX21vZGVsQgkKB19lZmZvcnQitQEKE0xpZmVjeWNsZVN0YWdlSG9va3MSOAoJZW1vamlfYWNrGAEgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgAiAEBEkAKEXVzZXJfb3Jfd29ya3NwYWNlGAIgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIjwKEUxpZmVjeWNsZUhvb2tMaXN0EicKBWhvb2tzGAEgAygLMhgucmVwb2NvbmZpZy52MS5Ib29rRW50cnkipgEKFExpZmVjeWNsZURlcGxveVN0YWdlEjAKCWVtb2ppX2FjaxgBIAEoCzIYLnJlcG9jb25maWcudjEuSG9va0VudHJ5SACIAQESOAoRdXNlcl9vcl93b3Jrc3BhY2UYAiABKAsyGC5yZXBvY29uZmlnLnYxLkhvb2tFbnRyeUgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIo4CChREZXBsb3lQcmVEZXBsb3lTdGFnZRI4CgllbW9qaV9hY2sYAyABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SACIAQESQAoRdXNlcl9vcl93b3Jrc3BhY2UYBCABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SAGIAQESOQoLbG9jYWxfbWVyZ2UYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveUxvY2FsTWVyZ2VIAogBAUIMCgpfZW1vamlfYWNrQhQKEl91c2VyX29yX3dvcmtzcGFjZUIOCgxfbG9jYWxfbWVyZ2VKBAgBEAJSBWhvb2tzIroBChZEZXBsb3lDb25jdXJyZW50U3RhZ2VzEk0KEnRocm91Z2hfcHJlX2RlcGxveRgBIAEoCzIvLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hQcmVEZXBsb3lIABJGCg50aHJvdWdoX2RlcGxveRgCIAEoCzIsLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hEZXBsb3lIAEIJCgd0aHJvdWdoIiIKIERlcGxveUNvbmN1cnJlbnRUaHJvdWdoUHJlRGVwbG95Ih8KHURlcGxveUNvbmN1cnJlbnRUaHJvdWdoRGVwbG95IpIBChBEZXBsb3lMb2NhbE1lcmdlEjMKBXRlc3RzGAEgASgLMiQucmVwb2NvbmZpZy52MS5EZXBsb3lMb2NhbE1lcmdlVGVzdHMSOQoLdmVyc2lvbl90YWcYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveVZlcnNpb25UYWdIAIgBAUIOCgxfdmVyc2lvbl90YWciZwoVRGVwbG95TG9jYWxNZXJnZVRlc3RzEkYKEWFnZW50X3JlcGxfc3VpdGVzGAEgASgLMikucmVwb2NvbmZpZy52MS5EZXBsb3lUZXN0c0FnZW50UmVwbFN1aXRlc0gAQgYKBGtpbmQiMQoaRGVwbG95VGVzdHNBZ2VudFJlcGxTdWl0ZXMSEwoLc2NyaXB0X3BhdGgYASABKAkiEgoQRGVwbG95VmVyc2lvblRhZyJcCglIb29rRW50cnkSIQoEaG9vaxgBIAEoCzITLnJlcG9jb25maWcudjEuSG9vaxIsCghydW5zX2ZvchgCIAEoCzIaLnJlcG9jb25maWcudjEuSG9va1J1bnNGb3IilwEKBEhvb2sSKwoGc2NyaXB0GAEgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0SAASKwoGcHJvbXB0GAIgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rUHJvbXB0SAASLQoHYnVpbHRpbhgDIAEoCzIaLnJlcG9jb25maWcudjEuSG9va0J1aWx0SW5IAEIGCgRob29rIjMKCkhvb2tTY3JpcHQSDAoEcGF0aBgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKA0iGgoKSG9va1Byb21wdBIMCgR0ZXh0GAEgASgJIg0KC0hvb2tCdWlsdEluIoEBCgtIb29rUnVuc0ZvchIuCgRtYWluGAEgASgLMh4ucmVwb2NvbmZpZy52MS5Ib29rUnVuc0Zvck1haW5IABI5CgphbnlfdGFyZ2V0GAIgASgLMiMucmVwb2NvbmZpZy52MS5Ib29rUnVuc0ZvckFueVRhcmdldEgAQgcKBXNjb3BlIhEKD0hvb2tSdW5zRm9yTWFpbiIWChRIb29rUnVuc0ZvckFueVRhcmdldEIsWiphZ2VudHJlcGwvcHJvdG8vcmVwb2NvbmZpZy92MTtyZXBvY29uZmlndjFiBnByb3RvMw", [file_conversation_v1_api]);
+  fileDesc("CiRyZXBvY29uZmlnL3YxL2xpZmVjeWNsZV9jb25maWcucHJvdG8SDXJlcG9jb25maWcudjEiggYKD0xpZmVjeWNsZUNvbmZpZxI5CghjcmVhdGlvbhgGIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gAiAEBEjcKBmZpbmlzaBgHIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gBiAEBEjcKCnByZV9kZXBsb3kYASABKAsyIy5yZXBvY29uZmlnLnYxLkRlcGxveVByZURlcGxveVN0YWdlEjgKBmRlcGxveRgJIAEoCzIjLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlRGVwbG95U3RhZ2VIAogBARI8Cgtwb3N0X2RlcGxveRgKIAEoCzIiLnJlcG9jb25maWcudjEuTGlmZWN5Y2xlU3RhZ2VIb29rc0gDiAEBEj4KCmNvbmN1cnJlbnQYBCABKAsyJS5yZXBvY29uZmlnLnYxLkRlcGxveUNvbmN1cnJlbnRTdGFnZXNIBIgBARIwCg1xdWV1ZV9kcmFpbmVkGAUgAygLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0EjcKDWRlcGxveV9jaGVja3MYDCABKAsyGy5yZXBvY29uZmlnLnYxLkRlcGxveUNoZWNrc0gFiAEBEj8KDXB1bGxfcmVxdWVzdHMYDSABKAsyIy5yZXBvY29uZmlnLnYxLlB1bGxSZXF1ZXN0Rm9sbG93aW5nSAaIAQESPwoRcHJvZHVjdGlvbl9jaGVja3MYDiABKAsyHy5yZXBvY29uZmlnLnYxLlByb2R1Y3Rpb25DaGVja3NIB4gBAUILCglfY3JlYXRpb25CCQoHX2ZpbmlzaEIJCgdfZGVwbG95Qg4KDF9wb3N0X2RlcGxveUINCgtfY29uY3VycmVudEIQCg5fZGVwbG95X2NoZWNrc0IQCg5fcHVsbF9yZXF1ZXN0c0IUChJfcHJvZHVjdGlvbl9jaGVja3NKBAgCEANKBAgDEARKBAgLEAxSD2RlcGxveV9tZWRpYXRvciIrChRQdWxsUmVxdWVzdEZvbGxvd2luZxITCgtnYXRlX2NoZWNrcxgBIAMoCSJuCgxEZXBsb3lDaGVja3MSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNEiwKBWFnZW50GAIgASgLMhgucmVwb2NvbmZpZy52MS5MZWFkQWdlbnRIAIgBAUIICgZfYWdlbnQiSgoQUHJvZHVjdGlvbkNoZWNrcxIsCgVhZ2VudBgBIAEoCzIYLnJlcG9jb25maWcudjEuTGVhZEFnZW50SACIAQFCCAoGX2FnZW50ImwKCUxlYWRBZ2VudBISCgVtb2RlbBgBIAEoCUgAiAEBEjYKBmVmZm9ydBgCIAEoDjIhLmNvbnZlcnNhdGlvbi52MS5BZ2VudEVmZm9ydExldmVsSAGIAQFCCAoGX21vZGVsQgkKB19lZmZvcnQitQEKE0xpZmVjeWNsZVN0YWdlSG9va3MSOAoJZW1vamlfYWNrGAEgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgAiAEBEkAKEXVzZXJfb3Jfd29ya3NwYWNlGAIgASgLMiAucmVwb2NvbmZpZy52MS5MaWZlY3ljbGVIb29rTGlzdEgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIjwKEUxpZmVjeWNsZUhvb2tMaXN0EicKBWhvb2tzGAEgAygLMhgucmVwb2NvbmZpZy52MS5Ib29rRW50cnkipgEKFExpZmVjeWNsZURlcGxveVN0YWdlEjAKCWVtb2ppX2FjaxgBIAEoCzIYLnJlcG9jb25maWcudjEuSG9va0VudHJ5SACIAQESOAoRdXNlcl9vcl93b3Jrc3BhY2UYAiABKAsyGC5yZXBvY29uZmlnLnYxLkhvb2tFbnRyeUgBiAEBQgwKCl9lbW9qaV9hY2tCFAoSX3VzZXJfb3Jfd29ya3NwYWNlIo4CChREZXBsb3lQcmVEZXBsb3lTdGFnZRI4CgllbW9qaV9hY2sYAyABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SACIAQESQAoRdXNlcl9vcl93b3Jrc3BhY2UYBCABKAsyIC5yZXBvY29uZmlnLnYxLkxpZmVjeWNsZUhvb2tMaXN0SAGIAQESOQoLbG9jYWxfbWVyZ2UYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveUxvY2FsTWVyZ2VIAogBAUIMCgpfZW1vamlfYWNrQhQKEl91c2VyX29yX3dvcmtzcGFjZUIOCgxfbG9jYWxfbWVyZ2VKBAgBEAJSBWhvb2tzIroBChZEZXBsb3lDb25jdXJyZW50U3RhZ2VzEk0KEnRocm91Z2hfcHJlX2RlcGxveRgBIAEoCzIvLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hQcmVEZXBsb3lIABJGCg50aHJvdWdoX2RlcGxveRgCIAEoCzIsLnJlcG9jb25maWcudjEuRGVwbG95Q29uY3VycmVudFRocm91Z2hEZXBsb3lIAEIJCgd0aHJvdWdoIiIKIERlcGxveUNvbmN1cnJlbnRUaHJvdWdoUHJlRGVwbG95Ih8KHURlcGxveUNvbmN1cnJlbnRUaHJvdWdoRGVwbG95IpIBChBEZXBsb3lMb2NhbE1lcmdlEjMKBXRlc3RzGAEgASgLMiQucmVwb2NvbmZpZy52MS5EZXBsb3lMb2NhbE1lcmdlVGVzdHMSOQoLdmVyc2lvbl90YWcYAiABKAsyHy5yZXBvY29uZmlnLnYxLkRlcGxveVZlcnNpb25UYWdIAIgBAUIOCgxfdmVyc2lvbl90YWciZwoVRGVwbG95TG9jYWxNZXJnZVRlc3RzEkYKEWFnZW50X3JlcGxfc3VpdGVzGAEgASgLMikucmVwb2NvbmZpZy52MS5EZXBsb3lUZXN0c0FnZW50UmVwbFN1aXRlc0gAQgYKBGtpbmQiMQoaRGVwbG95VGVzdHNBZ2VudFJlcGxTdWl0ZXMSEwoLc2NyaXB0X3BhdGgYASABKAkiEgoQRGVwbG95VmVyc2lvblRhZyJcCglIb29rRW50cnkSIQoEaG9vaxgBIAEoCzITLnJlcG9jb25maWcudjEuSG9vaxIsCghydW5zX2ZvchgCIAEoCzIaLnJlcG9jb25maWcudjEuSG9va1J1bnNGb3IilwEKBEhvb2sSKwoGc2NyaXB0GAEgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rU2NyaXB0SAASKwoGcHJvbXB0GAIgASgLMhkucmVwb2NvbmZpZy52MS5Ib29rUHJvbXB0SAASLQoHYnVpbHRpbhgDIAEoCzIaLnJlcG9jb25maWcudjEuSG9va0J1aWx0SW5IAEIGCgRob29rIjMKCkhvb2tTY3JpcHQSDAoEcGF0aBgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKA0iGgoKSG9va1Byb21wdBIMCgR0ZXh0GAEgASgJIg0KC0hvb2tCdWlsdEluIoEBCgtIb29rUnVuc0ZvchIuCgRtYWluGAEgASgLMh4ucmVwb2NvbmZpZy52MS5Ib29rUnVuc0Zvck1haW5IABI5CgphbnlfdGFyZ2V0GAIgASgLMiMucmVwb2NvbmZpZy52MS5Ib29rUnVuc0ZvckFueVRhcmdldEgAQgcKBXNjb3BlIhEKD0hvb2tSdW5zRm9yTWFpbiIWChRIb29rUnVuc0ZvckFueVRhcmdldEIsWiphZ2VudHJlcGwvcHJvdG8vcmVwb2NvbmZpZy92MTtyZXBvY29uZmlndjFiBnByb3RvMw", [file_conversation_v1_api]);
 
 /**
  * A repository's lifecycle: the whole of `.agent-repl/lifecycle.yaml`.
@@ -180,7 +180,7 @@ export type LifecycleConfig = Message<"repoconfig.v1.LifecycleConfig"> & {
    * beside and ends when the queue advances. Each chain has one backlogged
    * INTAKE workspace that states the problems THIS deploy caused, from facts
    * the daemon sorts for it, and approves the deploy, escalates it to the
-   * user, or dispatches a fix (agentrepl.v1.UpdateMergeQueueMediation). A
+   * user, or dispatches a fix (agentrepl.v1.UpdateMergeQueueDeployCheck). A
    * dispatched fix is done by a visible REMEDIATION workspace whose finish
    * runs the full gate, lands directly on the main branch and deploys, which
    * owes the chain's next check; only the intake's approval releases the
@@ -211,14 +211,14 @@ export type LifecycleConfig = Message<"repoconfig.v1.LifecycleConfig"> & {
   pullRequests?: PullRequestFollowing | undefined;
 
   /**
-   * The repository's PRODUCTION CHECKS: after each deploy, a standing backlogged
-   * PRODUCTION MEDIATOR reviews what production logged while the version
+   * The repository's PRODUCTION CHECKS: after each deploy, the repository's
+   * LEAD reviews what production logged while the version
    * before it served alone, from the moment the previous landing finished to
    * the moment this landing started, against the same span before it. It
    * states the warnings and errors new to that span and the performance
    * regressions between the two versions, and hands each to a one-shot child
    * workspace that lands at the front of the merge queue
-   * (agentrepl.v1.UpdateProductionMediation). It never holds the queue or a
+   * (agentrepl.v1.UpdateProductionCheck). It never holds the queue or a
    * deploy, and neither it nor any child lands outside the queue. The deploy
    * checks review the landings themselves, so the two never read the same
    * record (docs/investigations/2026-11-23-production-mediator-plan.md).
@@ -271,7 +271,7 @@ export const PullRequestFollowingSchema: GenMessage<PullRequestFollowing> = /*@_
 export type DeployChecks = Message<"repoconfig.v1.DeployChecks"> & {
   /**
    * DEPRECATED (2026-11-20): never read. It bounded the remediations a chain
-   * deployed in a row, past which a dispatch was refused. The deploy mediator
+   * deployed in a row, past which a dispatch was refused. The merge queue lead
    * alone now decides what it fixes, so no dispatch is refused for what its
    * deploy holds. The field stays declared, and a config may still set it,
    * because a daemon built before the change requires it.
@@ -281,12 +281,12 @@ export type DeployChecks = Message<"repoconfig.v1.DeployChecks"> & {
   remediationsBeforeEscalation: number;
 
   /**
-   * How the deploy mediator's session runs. UNSET: the daemon's default
+   * How the merge queue lead's session runs. UNSET: the daemon's default
    * model at low effort.
    *
-   * @generated from field: optional repoconfig.v1.MediatorAgent agent = 2;
+   * @generated from field: optional repoconfig.v1.LeadAgent agent = 2;
    */
-  agent?: MediatorAgent | undefined;
+  agent?: LeadAgent | undefined;
 };
 
 /**
@@ -303,15 +303,15 @@ export const DeployChecksSchema: GenMessage<DeployChecks> = /*@__PURE__*/
  */
 export type ProductionChecks = Message<"repoconfig.v1.ProductionChecks"> & {
   /**
-   * How the production mediator's session runs. UNSET: the daemon's default
+   * How the repository lead's session runs. UNSET: the daemon's default
    * model at low effort. The children it dispatches never follow it: each
    * runs on the daemon's default model for children, `opus`, whatever the
-   * mediator runs on, because a child does the fix itself while the mediator
+   * lead runs on, because a child does the fix itself while the lead
    * only reads and dispatches.
    *
-   * @generated from field: optional repoconfig.v1.MediatorAgent agent = 1;
+   * @generated from field: optional repoconfig.v1.LeadAgent agent = 1;
    */
-  agent?: MediatorAgent | undefined;
+  agent?: LeadAgent | undefined;
 };
 
 /**
@@ -322,20 +322,20 @@ export const ProductionChecksSchema: GenMessage<ProductionChecks> = /*@__PURE__*
   messageDesc(file_repoconfig_v1_lifecycle_config, 3);
 
 /**
- * How one of a repository's standing mediators runs its session, read when
- * the daemon starts the mediator's session and again whenever it restarts
- * it, so an edit takes effect at the mediator's next session. A running
+ * How one of a repository's standing leads runs its session, read when
+ * the daemon starts the lead's session and again whenever it restarts
+ * it, so an edit takes effect at the lead's next session. A running
  * session keeps the model and effort it started with.
  *
- * @generated from message repoconfig.v1.MediatorAgent
+ * @generated from message repoconfig.v1.LeadAgent
  */
-export type MediatorAgent = Message<"repoconfig.v1.MediatorAgent"> & {
+export type LeadAgent = Message<"repoconfig.v1.LeadAgent"> & {
   /**
-   * The model the mediator runs on, as `agent-repld workspace create -model`
+   * The model the lead runs on, as `agent-repld workspace create -model`
    * names one (an alias such as `fable`, or a dated id). UNSET: the daemon's
-   * default launch model. A model the mediator's login does not offer fails
+   * default launch model. A model the lead's login does not offer fails
    * the session's start, which the daemon logs naming the model and the
-   * login, and the mediator stays down until the file is fixed: the daemon
+   * login, and the lead stays down until the file is fixed: the daemon
    * never falls back to another model.
    *
    * @generated from field: optional string model = 1;
@@ -343,7 +343,7 @@ export type MediatorAgent = Message<"repoconfig.v1.MediatorAgent"> & {
   model?: string | undefined;
 
   /**
-   * How much reasoning the mediator spends. UNSET: low. A level the model
+   * How much reasoning the lead spends. UNSET: low. A level the model
    * does not accept fails the session's start as an unoffered model does.
    * The YAML spells it as the enum value's name (`AGENT_EFFORT_LEVEL_LOW`).
    *
@@ -353,10 +353,10 @@ export type MediatorAgent = Message<"repoconfig.v1.MediatorAgent"> & {
 };
 
 /**
- * Describes the message repoconfig.v1.MediatorAgent.
- * Use `create(MediatorAgentSchema)` to create a new message.
+ * Describes the message repoconfig.v1.LeadAgent.
+ * Use `create(LeadAgentSchema)` to create a new message.
  */
-export const MediatorAgentSchema: GenMessage<MediatorAgent> = /*@__PURE__*/
+export const LeadAgentSchema: GenMessage<LeadAgent> = /*@__PURE__*/
   messageDesc(file_repoconfig_v1_lifecycle_config, 4);
 
 /**

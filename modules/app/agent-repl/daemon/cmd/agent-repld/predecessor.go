@@ -30,7 +30,7 @@ type predecessorDeath struct {
 // reaped, and so recorded, exactly once. Its panic is read by its pid from
 // the stdio log under LOGSDIR. The death is recorded at ERROR through LOG,
 // its panic and site with it, so the crash is in every digest the deploy
-// mediator reads; a stdio log that cannot be read is recorded with the death,
+// lead reads; a stdio log that cannot be read is recorded with the death,
 // never in place of it. A life lock that named no pid (an older build's) is
 // recorded with no pid and no panic.
 func readPredecessorDeath(logsDir string, death daemonaddr.Death, log dlog.Logger) predecessorDeath {

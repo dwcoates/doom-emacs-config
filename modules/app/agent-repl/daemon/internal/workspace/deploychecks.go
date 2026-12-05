@@ -21,30 +21,30 @@ import (
 // standing workspace that checks every deploy, fixes what it dispatches,
 // and settles an escalation with the user. It is made with no initial
 // prompt, so no session comes up at the create, and recorded as its queue's
-// standing mediator before it is briefed: its session first comes up for the
-// brief's delivery, at the effort picked for it (SetMediatorAgent),
-// so it always comes up under the mediator's landing (sessionProfile).
+// standing lead before it is briefed: its session first comes up for the
+// brief's delivery, at the effort picked for it (SetLeadAgent),
+// so it always comes up under the lead's landing (sessionProfile).
 
-// opDeployChecks is the operation the deploy mediator's verbs are recorded
+// opDeployChecks is the operation the merge queue lead's verbs are recorded
 // under.
 const opDeployChecks = "daemon.workspace.deploy_checks"
 
-// MediatorAgent is how a standing mediator's session runs: its model and its
+// LeadAgent is how a standing lead's session runs: its model and its
 // effort, read from its repository's lifecycle config at each brief
-// (MediatorAgentOf).
-type MediatorAgent struct {
+// (LeadAgentOf).
+type LeadAgent struct {
 	Model  string
 	Effort conversationv1.AgentEffortLevel
 }
 
-// mediatorEffort is a mediator's effort when its config names none (owner
+// leadEffort is a lead's effort when its config names none (owner
 // ruling, 2026-11-17: "an opus low-effort agent").
-const mediatorEffort = conversationv1.AgentEffortLevel_AGENT_EFFORT_LEVEL_LOW
+const leadEffort = conversationv1.AgentEffortLevel_AGENT_EFFORT_LEVEL_LOW
 
-// MediatorAgentOf is how a mediator configured by CFG runs: the model and
+// LeadAgentOf is how a lead configured by CFG runs: the model and
 // effort CFG names, else the daemon's default launch model at low effort.
-func MediatorAgentOf(cfg *repoconfigv1.MediatorAgent) MediatorAgent {
-	agent := MediatorAgent{Model: DefaultLaunchModel, Effort: mediatorEffort}
+func LeadAgentOf(cfg *repoconfigv1.LeadAgent) LeadAgent {
+	agent := LeadAgent{Model: DefaultLaunchModel, Effort: leadEffort}
 	if cfg != nil && cfg.Model != nil {
 		agent.Model = cfg.GetModel()
 	}
@@ -54,45 +54,45 @@ func MediatorAgentOf(cfg *repoconfigv1.MediatorAgent) MediatorAgent {
 	return agent
 }
 
-// mediatorSpec is the create of the merge queue lead of the repository at
+// leadSpec is the create of the merge queue lead of the repository at
 // REPODIR: shown, since it stands in its repository's section for good
 // (owner ruling, 2026-11-19), on MODEL, with no initial prompt. Its name and
 // branch are wsm.MergeQueueLeadName, which no other workspace may take
 // (IsStandingName).
-func mediatorSpec(repoDir string, model string) CreateSpec {
+func leadSpec(repoDir string, model string) CreateSpec {
 	spec := NewCreateSpec(lifecycleconfig.OriginatorUserOrWorkspace)
 	spec.RepoDir, spec.Name, spec.Model = repoDir, wsm.MergeQueueLeadName, model
 	spec.standing = true
 	return spec
 }
 
-// CreateMediator implements Verbs: makes a repository's merge queue lead,
-// unprompted, on the model CFG configures (MediatorAgentOf). The repository's
+// CreateLead implements Verbs: makes a repository's merge queue lead,
+// unprompted, on the model CFG configures (LeadAgentOf). The repository's
 // own lead is registered with its repository, so it is never made here.
 //
 // IT IS MADE IN REMOTE CONTROL (owner ruling, 2026-11-16): the user settles
 // an escalation from wherever they are, so its mode is recorded on before
 // its first session starts, which puts the mode in force at bring-up.
-func (v *verbs) CreateMediator(ctx context.Context, repoDir string, cfg *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
-	spec := mediatorSpec(repoDir, MediatorAgentOf(cfg).Model)
+func (v *verbs) CreateLead(ctx context.Context, repoDir string, cfg *repoconfigv1.LeadAgent) (wsm.Workspace, error) {
+	spec := leadSpec(repoDir, LeadAgentOf(cfg).Model)
 	fields := dlog.Context{"repo": spec.RepoDir, "name": spec.Name, "model": spec.Model}
 	made, err := v.Create(ctx, spec)
 	if err != nil {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator could not be made", dlog.WithCause(fields, err))
-		return wsm.Workspace{}, fmt.Errorf("make the standing mediator %q: %w", spec.Name, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead could not be made", dlog.WithCause(fields, err))
+		return wsm.Workspace{}, fmt.Errorf("make the standing lead %q: %w", spec.Name, err)
 	}
 	if _, err := v.deps.DB.SetRemoteControlMode(ctx, made.ID, wsm.RemoteControlOn); err != nil {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator was made but its remote control could not be turned on", dlog.WithCause(withWorkspace(fields, made.ID), err))
-		return wsm.Workspace{}, fmt.Errorf("turn remote control on for the standing mediator %q: %w", spec.Name, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead was made but its remote control could not be turned on", dlog.WithCause(withWorkspace(fields, made.ID), err))
+		return wsm.Workspace{}, fmt.Errorf("turn remote control on for the standing lead %q: %w", spec.Name, err)
 	}
-	v.deps.Log.Global().Info(opDeployChecks, "made the standing mediator", withWorkspace(fields, made.ID))
+	v.deps.Log.Global().Info(opDeployChecks, "made the standing lead", withWorkspace(fields, made.ID))
 	return made, nil
 }
 
-// SetMediatorAgent implements Verbs: puts WS on the model and effort CFG
-// configures (MediatorAgentOf)
+// SetLeadAgent implements Verbs: puts WS on the model and effort CFG
+// configures (LeadAgentOf)
 // before a brief, so an edit of the repository's lifecycle config takes
-// effect at the mediator's next brief.
+// effect at the lead's next brief.
 //
 // THE MODEL IS RECORDED FIRST (wsm.SetSessionModel), which every start of the
 // session names; only then is a live session switched, through the queue
@@ -103,7 +103,7 @@ func (v *verbs) CreateMediator(ctx context.Context, repoDir string, cfg *repocon
 // THE EFFORT IS A RECORDED PICK FIRST (Topbar.SetPickedEffort), which every
 // session start puts back in force (Fleet.reapplyEffort, from the cold
 // bring-up and a rollout's relaunch alike); only then is a live session
-// switched. So the mediator's shim being absent, stood down, mid-replacement
+// switched. So the lead's shim being absent, stood down, mid-replacement
 // or unreachable never fails a check's brief: the session the brief's
 // delivery starts comes up at the pick. 2026-11-21 12:56:28: the switch met
 // a shim the rollout had just stood down, the round failed, and the deploy's
@@ -112,52 +112,52 @@ func (v *verbs) CreateMediator(ctx context.Context, repoDir string, cfg *repocon
 // THE ROUND NEVER WAITS ON THE EFFORT'S SWITCH. A live session is switched
 // off the round's goroutine (Sessions.SwitchEffort): the shim holds a switch
 // asked mid-turn until the turn ends, which has no bound (2026-11-21
-// 13:55:20: a round stood behind the mediator's running turn for minutes),
+// 13:55:20: a round stood behind the lead's running turn for minutes),
 // and the brief the round submits is queued behind that same turn.
 //
 // A REAL FAILURE STAYS AN ERROR: a level the live session's selector never
 // offered is refused here, before any pick, and a vendor's refusal of the
 // switch is recorded at ERROR by the fleet.
-func (v *verbs) SetMediatorAgent(ctx context.Context, ws wsm.WorkspaceID, cfg *repoconfigv1.MediatorAgent) error {
-	agent := MediatorAgentOf(cfg)
-	if err := v.setMediatorModel(ctx, ws, agent.Model); err != nil {
+func (v *verbs) SetLeadAgent(ctx context.Context, ws wsm.WorkspaceID, cfg *repoconfigv1.LeadAgent) error {
+	agent := LeadAgentOf(cfg)
+	if err := v.setLeadModel(ctx, ws, agent.Model); err != nil {
 		return err
 	}
-	return v.setMediatorEffort(ctx, ws, agent.Effort)
+	return v.setLeadEffort(ctx, ws, agent.Effort)
 }
 
-// setMediatorModel records MODEL as WS's session model when it is not
+// setLeadModel records MODEL as WS's session model when it is not
 // already, and switches a live session to it.
-func (v *verbs) setMediatorModel(ctx context.Context, ws wsm.WorkspaceID, model string) error {
+func (v *verbs) setLeadModel(ctx context.Context, ws wsm.WorkspaceID, model string) error {
 	fields := dlog.Context{"workspace": string(ws), "model": model}
 	session, _, err := v.deps.DB.Session(ctx, ws)
 	if err != nil {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator's recorded model could not be read", dlog.WithCause(fields, err))
-		return fmt.Errorf("read the standing mediator %s's model: %w", ws, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead's recorded model could not be read", dlog.WithCause(fields, err))
+		return fmt.Errorf("read the standing lead %s's model: %w", ws, err)
 	}
 	if session.Model == model {
 		return nil
 	}
 	fields["was"] = session.Model
 	if err := v.deps.DB.SetSessionModel(ctx, ws, model); err != nil {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator's model could not be recorded", dlog.WithCause(fields, err))
-		return fmt.Errorf("record the standing mediator %s's model: %w", ws, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead's model could not be recorded", dlog.WithCause(fields, err))
+		return fmt.Errorf("record the standing lead %s's model: %w", ws, err)
 	}
 	if _, live := v.deps.Cards.Models(ws); !live {
-		v.deps.Log.Global().Info(opDeployChecks, "recorded the standing mediator's model; its session starts on it", fields)
+		v.deps.Log.Global().Info(opDeployChecks, "recorded the standing lead's model; its session starts on it", fields)
 		return nil
 	}
 	if err := v.SetModel(ctx, ws, model); err != nil {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator's live session could not be switched to its model", dlog.WithCause(fields, err))
-		return fmt.Errorf("switch the standing mediator %s's model: %w", ws, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead's live session could not be switched to its model", dlog.WithCause(fields, err))
+		return fmt.Errorf("switch the standing lead %s's model: %w", ws, err)
 	}
-	v.deps.Log.Global().Info(opDeployChecks, "switched the standing mediator's live session to its model before its brief", fields)
+	v.deps.Log.Global().Info(opDeployChecks, "switched the standing lead's live session to its model before its brief", fields)
 	return nil
 }
 
-// setMediatorEffort puts WS at EFFORT. A sessionless workspace's shim starts
+// setLeadEffort puts WS at EFFORT. A sessionless workspace's shim starts
 // for it, so its standing is recorded before.
-func (v *verbs) setMediatorEffort(ctx context.Context, ws wsm.WorkspaceID, effort conversationv1.AgentEffortLevel) error {
+func (v *verbs) setLeadEffort(ctx context.Context, ws wsm.WorkspaceID, effort conversationv1.AgentEffortLevel) error {
 	fields := dlog.Context{"workspace": string(ws), "effort": effort.String()}
 	// A WORKSPACE WITH NO SESSION YET SERVES NO EFFORT SELECTOR, so its level
 	// is only picked: setting it through the selector refused every fresh
@@ -166,24 +166,24 @@ func (v *verbs) setMediatorEffort(ctx context.Context, ws wsm.WorkspaceID, effor
 	served, live := v.deps.Cards.EffortLevels(ws)
 	if !live {
 		v.deps.Topbar.SetPickedEffort(ws, effort)
-		v.deps.Log.Global().Info(opDeployChecks, "picked the standing mediator's effort; its session starts at it", fields)
+		v.deps.Log.Global().Info(opDeployChecks, "picked the standing lead's effort; its session starts at it", fields)
 		return nil
 	}
 	// unset records the effort's failure, ERR, once for every way it fails.
 	unset := func(err error) error {
-		v.deps.Log.Global().Error(opDeployChecks, "the standing mediator's effort could not be set", dlog.WithCause(fields, err))
-		return fmt.Errorf("set the standing mediator %s's effort: %w", ws, err)
+		v.deps.Log.Global().Error(opDeployChecks, "the standing lead's effort could not be set", dlog.WithCause(fields, err))
+		return fmt.Errorf("set the standing lead %s's effort: %w", ws, err)
 	}
 	if !slices.Contains(served, effort) {
 		return unset(fmt.Errorf("the selector served %v and never offered %v", served, effort))
 	}
-	_, log, err := v.owned(ctx, "SetMediatorAgent", ws)
+	_, log, err := v.owned(ctx, "SetLeadAgent", ws)
 	if err != nil {
 		return unset(err)
 	}
 	v.deps.Topbar.SetPickedEffort(ws, effort)
 	v.deps.Sessions.SwitchEffort(log, ws, effort)
-	v.deps.Log.Global().Info(opDeployChecks, "picked the standing mediator's effort; its live session is switched to it before its next turn", fields)
+	v.deps.Log.Global().Info(opDeployChecks, "picked the standing lead's effort; its live session is switched to it before its next turn", fields)
 	return nil
 }
 
@@ -216,7 +216,7 @@ func (v *verbs) CompactDeployCheck(ctx context.Context, ws wsm.WorkspaceID) (boo
 // (2026-11-22). It is CompactDeployCheck without the start: a remediation's
 // deploy hands WS to a successor about 30s after it starts, which cut every
 // compacting start beside it (the summarizer takes about 70s on the
-// mediator's conversation) and logged three false errors, so the start is
+// lead's conversation) and logged three false errors, so the start is
 // left to the session's next bring-up, the successor's after a handover or
 // the next brief's when the deploy replaces no daemon. Nothing is in flight
 // for a handover to cut. A workspace with no conversation has nothing to
@@ -276,7 +276,7 @@ func (v *verbs) oweCompaction(ctx context.Context, verb string, ws wsm.Workspace
 
 // DeployCheckContextTokens implements Verbs: the context chip's figure for
 // deploy check WS, which the merge queue weighs against the bound past which
-// a quiet check compacts the mediator.
+// a quiet check compacts the lead.
 func (v *verbs) DeployCheckContextTokens(ws wsm.WorkspaceID) int64 {
 	return v.deps.Topbar.ContextTokens(ws)
 }
@@ -293,7 +293,7 @@ func (v *verbs) DeployCheckContextTokens(ws wsm.WorkspaceID) int64 {
 // stands the carried gate) before the rollout marks the workspace owned, so
 // a single read refused the answer not_yet_adopted at every handover and the
 // gate stood with no answerer (2026-11-26 02:04:57Z handover, the production
-// mediator). A deploy check handed to a successor instead is left to the
+// lead). A deploy check handed to a successor instead is left to the
 // daemon that serves it.
 func (v *verbs) AnswerDeployCheckColdGate(ctx context.Context, ws wsm.WorkspaceID) error {
 	// EVERY GATE RAISED COMES HERE, so a workspace that is no standing deploy

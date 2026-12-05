@@ -225,7 +225,7 @@ func TestAGateFailureThatPassesInTheRepairsRerunIsARaceAndTheSuitesRunAgain(t *t
 	if !slices.Contains(h.meter.all(), "race_finding:new") {
 		t.Fatalf("metrics %v, want the new finding counted", h.meter.all())
 	}
-	if got := h.recordsFor("info", "daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the deploy mediator owns; the suites run again"); len(got) != 1 {
+	if got := h.recordsFor("info", "daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the merge queue lead owns; the suites run again"); len(got) != 1 {
 		t.Fatalf("records %+v, want the rerun of the suites recorded once", got)
 	}
 }
@@ -284,7 +284,7 @@ func TestAPassingGatePromotesAnEarlierGatesFailure(t *testing.T) {
 	if err != nil || len(findings) != 1 || !slices.Equal(findings[0].Merges, []string{"other-merge"}) {
 		t.Fatalf("findings = (%+v, %v), want the other merge's failure found a race", findings, err)
 	}
-	logged := h.recordsFor("info", opRaceFinding, "a test that failed in a merge gate passed on the same inputs: its failure is a race, handed to the deploy mediator's next check")
+	logged := h.recordsFor("info", opRaceFinding, "a test that failed in a merge gate passed on the same inputs: its failure is a race, handed to the merge queue lead's next check")
 	if len(logged) != 1 || logged[0].Context["finding"] != "daemon/TestRacy" || logged[0].Context["event"] != RaceFindingNew {
 		t.Fatalf("records %+v, want the finding recorded once", logged)
 	}
@@ -440,26 +440,26 @@ func TestAPassMatchingNoCandidateOfItsTestIsRecordedOnlyForAWorkspacesRun(t *tes
 func foundRace(t *testing.T, h *harness) {
 	t.Helper()
 	ctx := context.Background()
-	if err := h.db.RecordGateFailures(ctx, mediationKey(h), []wsm.GateTestFailure{{Ref: racyRef, InputsDigest: "d1", Merge: "merge-a", FailedAt: time.Unix(1, 0), Failure: "racy_test.go:9: lost the race", Artifacts: "/archive/a"}}); err != nil {
+	if err := h.db.RecordGateFailures(ctx, deployCheckKey(h), []wsm.GateTestFailure{{Ref: racyRef, InputsDigest: "d1", Merge: "merge-a", FailedAt: time.Unix(1, 0), Failure: "racy_test.go:9: lost the race", Artifacts: "/archive/a"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.PromoteRaces(ctx, mediationKey(h), []wsm.TestPass{{Ref: racyRef, InputsDigest: "d1"}}); err != nil {
+	if _, err := h.db.PromoteRaces(ctx, deployCheckKey(h), []wsm.TestPass{{Ref: racyRef, InputsDigest: "d1"}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestAnOpenRaceFindingIsPutToTheMediatorWhateverTheWindowHolds(t *testing.T) {
+func TestAnOpenRaceFindingIsPutToTheLeadWhateverTheWindowHolds(t *testing.T) {
 	// Arrange: a quiet window, and an open race.
 	h := checked(t)
 	owe(t, h)
 	foundRace(t, h)
 
 	// Act
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 
 	// Assert
 	if owedCheck(t, h) == nil {
-		t.Fatal("the check was released, want it held for the mediator")
+		t.Fatal("the check was released, want it held for the lead")
 	}
 	var races string
 	for _, values := range h.briefValues {
@@ -476,14 +476,14 @@ func TestADispatchNamingARaceFindingTakesItOn(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	foundRace(t, h)
 
 	// Act
 	err := dispatched(h, Decision{Problems: []DeployProblem{{Statement: "TestRacy races", Evidence: []string{"lost the race"}, RaceFindings: []wsm.RaceFindingRef{racyRef}}}})
 
 	// Assert
-	findings, readErr := h.db.RaceFindings(context.Background(), mediationKey(h))
+	findings, readErr := h.db.RaceFindings(context.Background(), deployCheckKey(h))
 	if err != nil || readErr != nil || len(findings) != 1 || findings[0].Open() {
 		t.Fatalf("dispatch = %v, findings (%+v, %v); want the race taken on", err, findings, readErr)
 	}
@@ -496,7 +496,7 @@ func TestADecisionNamingAnUnknownRaceFindingIsRefused(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
-	withMediator(t, h)
+	withLead(t, h)
 	unknown := wsm.RaceFindingRef{Suite: "daemon", Test: "TestNobodySaw"}
 
 	// Act
@@ -505,7 +505,7 @@ func TestADecisionNamingAnUnknownRaceFindingIsRefused(t *testing.T) {
 	// Assert
 	refused, ok := Refused(err)
 	if !ok || refused.Arm != ArmUnknownRaceFinding {
-		t.Fatalf("DecideMediation = %v, want unknown_race_finding", err)
+		t.Fatalf("DecideDeployCheck = %v, want unknown_race_finding", err)
 	}
 	finding, _ := refused.Fields["finding"].(*agentreplv1.QueueRaceFindingRef)
 	if finding.GetSuite() != "daemon" || finding.GetTest() != "TestNobodySaw" {
@@ -514,7 +514,7 @@ func TestADecisionNamingAnUnknownRaceFindingIsRefused(t *testing.T) {
 	if m := owedCheck(t, h); m == nil || m.Dispatched {
 		t.Fatalf("check %+v, want it owed and nothing dispatched", m)
 	}
-	if got := h.recordsFor("info", opMediation, "refused a decision naming a race finding the repository does not hold"); len(got) != 1 {
+	if got := h.recordsFor("info", opDeployCheck, "refused a decision naming a race finding the repository does not hold"); len(got) != 1 {
 		t.Fatalf("records %+v, want the refusal recorded once", got)
 	}
 }
@@ -524,10 +524,10 @@ func TestARemediationsDeployMarksItsRaceFindingsFixed(t *testing.T) {
 	h := finishing(t)
 	ctx := context.Background()
 	foundRace(t, h)
-	if err := h.db.TakeOnRaceFindings(ctx, mediationKey(h), []wsm.RaceFindingRef{racyRef}, deployStarted); err != nil {
+	if err := h.db.TakeOnRaceFindings(ctx, deployCheckKey(h), []wsm.RaceFindingRef{racyRef}, deployStarted); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: mediationKey(h), StartedAt: deployStarted}); err != nil {
+	if _, err := h.db.BeginRemediationFinish(ctx, wsm.RemediationFinish{Workspace: "ws-fixer", Repo: deployCheckKey(h), StartedAt: deployStarted}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.AdvanceRemediationFinish(ctx, "ws-fixer", wsm.RemediationGating, wsm.RemediationLanding, deployStarted); err != nil {
@@ -539,12 +539,12 @@ func TestARemediationsDeployMarksItsRaceFindingsFixed(t *testing.T) {
 	coverLandings(t, h)
 
 	// Act
-	err := h.o.OweMediations(ctx, deployStarted.Add(time.Minute))
+	err := h.o.OweDeployChecks(ctx, deployStarted.Add(time.Minute))
 
 	// Assert
-	findings, readErr := h.db.RaceFindings(ctx, mediationKey(h))
+	findings, readErr := h.db.RaceFindings(ctx, deployCheckKey(h))
 	if err != nil || readErr != nil || len(findings) != 1 || findings[0].FixedAt == nil {
-		t.Fatalf("OweMediations = %v, findings (%+v, %v); want the race fixed", err, findings, readErr)
+		t.Fatalf("OweDeployChecks = %v, findings (%+v, %v); want the race fixed", err, findings, readErr)
 	}
 }
 
@@ -607,7 +607,7 @@ func TestRenderProblemsNamesTheRacesAProblemIs(t *testing.T) {
 	}
 }
 
-// TestBothBriefsNameARaceFindingAlike pins that the mediator's brief and the
+// TestBothBriefsNameARaceFindingAlike pins that the lead's brief and the
 // fixer's dispatch brief render a finding in one shape, so a site that
 // hand-rolls its own rendering fails here.
 func TestBothBriefsNameARaceFindingAlike(t *testing.T) {
@@ -624,8 +624,8 @@ func TestBothBriefsNameARaceFindingAlike(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
 			briefs := map[string]string{
-				"the mediator's brief": RenderRaceFindings([]wsm.RaceFinding{{Ref: tt.ref, LastSeen: at, Recurrences: 1, Failure: "lost"}}),
-				"the dispatch brief":   renderProblems([]DeployProblem{{Statement: "it races", RaceFindings: []wsm.RaceFindingRef{tt.ref}}}),
+				"the lead's brief":   RenderRaceFindings([]wsm.RaceFinding{{Ref: tt.ref, LastSeen: at, Recurrences: 1, Failure: "lost"}}),
+				"the dispatch brief": renderProblems([]DeployProblem{{Statement: "it races", RaceFindings: []wsm.RaceFindingRef{tt.ref}}}),
 			}
 
 			// Assert

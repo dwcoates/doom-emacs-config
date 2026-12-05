@@ -50,9 +50,9 @@ type lifecycleSink struct {
 	// (graph.go): a session coming up has its keep-alive cadence reconciled
 	// with its workspace's visibility.
 	caches sessionUpNotifiee
-	// mediation settles a dispatched fixer's check at each of its turns'
+	// deploy check settles a dispatched fixer's check at each of its turns'
 	// ends, after the queue stamped the turn's close.
-	mediation turnEndNotifiee
+	deployCheck turnEndNotifiee
 	// standingCloses judges a standing close request again when its
 	// workspace falls free: its last turn or detached item ended.
 	standingCloses freeNotifiee
@@ -506,10 +506,10 @@ func (s *lifecycleSink) OnDeparted(ws ids.WorkspaceID, departed sessionwatcher.W
 // dispatched fixer's check reads the turn as ended.
 func (s *lifecycleSink) OnTurnEnded(ws ids.WorkspaceID, turn ids.TurnID, how sessionwatcher.TurnClose) {
 	s.queue.OnTurnEnded(ws, turn, how)
-	s.mediation.turnEnded(ws)
+	s.deployCheck.turnEnded(ws)
 }
 
-// turnEndNotifiee is told of every turn's end (mediationHook).
+// turnEndNotifiee is told of every turn's end (deployCheckHook).
 type turnEndNotifiee interface {
 	turnEnded(ws ids.WorkspaceID)
 }

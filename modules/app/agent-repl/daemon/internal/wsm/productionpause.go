@@ -12,7 +12,7 @@ import (
 
 // THE PRODUCTION PAUSE (agentrepl.v1.UpdateProductionPause). A repository's
 // production checks can be paused: while they are, no span is owed, so its
-// production mediator is told none. Pausing drops every span owed and not yet
+// repository lead is told none. Pausing drops every span owed and not yet
 // decided, and a span that ends during the pause is skipped, never owed, so
 // no span that ends during a pause is ever reviewed. Resuming starts the
 // checks again at the first landing after it: the span that landing closes
@@ -57,7 +57,7 @@ type ProductionOwing string
 
 // The owings.
 const (
-	// ProductionSpanOwed is a span owed to the mediator.
+	// ProductionSpanOwed is a span owed to the lead.
 	ProductionSpanOwed ProductionOwing = "owed"
 	// ProductionSpanEmpty is no span: the landing began where the last span
 	// ended (overlapping landings), or no earlier deploy is known to start

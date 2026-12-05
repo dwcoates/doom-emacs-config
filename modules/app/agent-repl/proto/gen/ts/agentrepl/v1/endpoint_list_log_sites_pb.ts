@@ -323,7 +323,7 @@ export const ListLogSitesCoveredPartialSchema: GenMessage<ListLogSitesCoveredPar
 export type LogSite = Message<"agentrepl.v1.LogSite"> & {
   /**
    * The site's key. A caller names it back as it was served, such as in the
-   * findings a production mediator dispatches.
+   * findings a repository lead dispatches.
    *
    * @generated from field: agentrepl.v1.LogSiteKey site = 10;
    */

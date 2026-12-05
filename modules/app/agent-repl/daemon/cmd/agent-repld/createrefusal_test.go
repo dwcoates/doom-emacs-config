@@ -82,12 +82,9 @@ var createRefusals = func() []describedRefusal {
 		with("gather_unknown_workspace", map[string]any{"name": "g"}, "the repository holds no workspace g to gather"),
 		set("gather_not_gatherable", "gather_not_gatherable", &agentreplv1.CreateWorkspaceGatherNotGatherable{Workspace: ref("/w/g"), Detail: "closed"},
 			"the workspace at /w/g cannot be gathered (closed)"),
-		set("requested_by_deploy_mediator", "requested_by_deploy_mediator",
-			&agentreplv1.CreateWorkspaceRequestedByDeployMediator{Workspace: ref("/w/m"), Detail: "do the work in your own session"},
-			"the requester at /w/m is its repository's deploy mediator, which never creates a workspace: do the work in your own session"),
-		set("requested_by_production_mediator", "requested_by_production_mediator",
-			&agentreplv1.CreateWorkspaceRequestedByProductionMediator{Workspace: ref("/w/p"), Detail: "dispatch it"},
-			"the requester at /w/p is its repository's production mediator, which creates its children only by dispatching them: dispatch it"),
+		set("requested_by_merge_queue_lead", "requested_by_merge_queue_lead",
+			&agentreplv1.CreateWorkspaceRequestedByMergeQueueLead{Workspace: ref("/w/m"), Detail: "do the work in your own session"},
+			"the requester at /w/m is its repository's merge queue lead, which never creates a workspace: do the work in your own session"),
 		plain("merge_queue_space", "a workspace joins the merge queue's space only by joining the queue, never by a create"),
 	}
 	cases = append(cases, parentNotOpenCases(e, "create it again")...)

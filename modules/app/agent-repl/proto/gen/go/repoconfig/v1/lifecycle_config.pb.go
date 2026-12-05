@@ -149,7 +149,7 @@ type LifecycleConfig struct {
 	// beside and ends when the queue advances. Each chain has one backlogged
 	// INTAKE workspace that states the problems THIS deploy caused, from facts
 	// the daemon sorts for it, and approves the deploy, escalates it to the
-	// user, or dispatches a fix (agentrepl.v1.UpdateMergeQueueMediation). A
+	// user, or dispatches a fix (agentrepl.v1.UpdateMergeQueueDeployCheck). A
 	// dispatched fix is done by a visible REMEDIATION workspace whose finish
 	// runs the full gate, lands directly on the main branch and deploys, which
 	// owes the chain's next check; only the intake's approval releases the
@@ -170,14 +170,14 @@ type LifecycleConfig struct {
 	// checks; one whose file is unusable fails the subscription's read, naming
 	// the file, until a commit fixes it.
 	PullRequests *PullRequestFollowing `protobuf:"bytes,13,opt,name=pull_requests,json=pullRequests,proto3,oneof" json:"pull_requests,omitempty"`
-	// The repository's PRODUCTION CHECKS: after each deploy, a standing backlogged
-	// PRODUCTION MEDIATOR reviews what production logged while the version
+	// The repository's PRODUCTION CHECKS: after each deploy, the repository's
+	// LEAD reviews what production logged while the version
 	// before it served alone, from the moment the previous landing finished to
 	// the moment this landing started, against the same span before it. It
 	// states the warnings and errors new to that span and the performance
 	// regressions between the two versions, and hands each to a one-shot child
 	// workspace that lands at the front of the merge queue
-	// (agentrepl.v1.UpdateProductionMediation). It never holds the queue or a
+	// (agentrepl.v1.UpdateProductionCheck). It never holds the queue or a
 	// deploy, and neither it nor any child lands outside the queue. The deploy
 	// checks review the landings themselves, so the two never read the same
 	// record (docs/investigations/2026-11-23-production-mediator-plan.md).
@@ -343,14 +343,14 @@ func (x *PullRequestFollowing) GetGateChecks() []string {
 type DeployChecks struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// DEPRECATED (2026-11-20): never read. It bounded the remediations a chain
-	// deployed in a row, past which a dispatch was refused. The deploy mediator
+	// deployed in a row, past which a dispatch was refused. The merge queue lead
 	// alone now decides what it fixes, so no dispatch is refused for what its
 	// deploy holds. The field stays declared, and a config may still set it,
 	// because a daemon built before the change requires it.
 	RemediationsBeforeEscalation uint32 `protobuf:"varint,1,opt,name=remediations_before_escalation,json=remediationsBeforeEscalation,proto3" json:"remediations_before_escalation,omitempty"`
-	// How the deploy mediator's session runs. UNSET: the daemon's default
+	// How the merge queue lead's session runs. UNSET: the daemon's default
 	// model at low effort.
-	Agent         *MediatorAgent `protobuf:"bytes,2,opt,name=agent,proto3,oneof" json:"agent,omitempty"`
+	Agent         *LeadAgent `protobuf:"bytes,2,opt,name=agent,proto3,oneof" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -392,7 +392,7 @@ func (x *DeployChecks) GetRemediationsBeforeEscalation() uint32 {
 	return 0
 }
 
-func (x *DeployChecks) GetAgent() *MediatorAgent {
+func (x *DeployChecks) GetAgent() *LeadAgent {
 	if x != nil {
 		return x.Agent
 	}
@@ -402,12 +402,12 @@ func (x *DeployChecks) GetAgent() *MediatorAgent {
 // How a repository's production is checked.
 type ProductionChecks struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// How the production mediator's session runs. UNSET: the daemon's default
+	// How the repository lead's session runs. UNSET: the daemon's default
 	// model at low effort. The children it dispatches never follow it: each
 	// runs on the daemon's default model for children, `opus`, whatever the
-	// mediator runs on, because a child does the fix itself while the mediator
+	// lead runs on, because a child does the fix itself while the lead
 	// only reads and dispatches.
-	Agent         *MediatorAgent `protobuf:"bytes,1,opt,name=agent,proto3,oneof" json:"agent,omitempty"`
+	Agent         *LeadAgent `protobuf:"bytes,1,opt,name=agent,proto3,oneof" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -442,27 +442,27 @@ func (*ProductionChecks) Descriptor() ([]byte, []int) {
 	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *ProductionChecks) GetAgent() *MediatorAgent {
+func (x *ProductionChecks) GetAgent() *LeadAgent {
 	if x != nil {
 		return x.Agent
 	}
 	return nil
 }
 
-// How one of a repository's standing mediators runs its session, read when
-// the daemon starts the mediator's session and again whenever it restarts
-// it, so an edit takes effect at the mediator's next session. A running
+// How one of a repository's standing leads runs its session, read when
+// the daemon starts the lead's session and again whenever it restarts
+// it, so an edit takes effect at the lead's next session. A running
 // session keeps the model and effort it started with.
-type MediatorAgent struct {
+type LeadAgent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The model the mediator runs on, as `agent-repld workspace create -model`
+	// The model the lead runs on, as `agent-repld workspace create -model`
 	// names one (an alias such as `fable`, or a dated id). UNSET: the daemon's
-	// default launch model. A model the mediator's login does not offer fails
+	// default launch model. A model the lead's login does not offer fails
 	// the session's start, which the daemon logs naming the model and the
-	// login, and the mediator stays down until the file is fixed: the daemon
+	// login, and the lead stays down until the file is fixed: the daemon
 	// never falls back to another model.
 	Model *string `protobuf:"bytes,1,opt,name=model,proto3,oneof" json:"model,omitempty"`
-	// How much reasoning the mediator spends. UNSET: low. A level the model
+	// How much reasoning the lead spends. UNSET: low. A level the model
 	// does not accept fails the session's start as an unoffered model does.
 	// The YAML spells it as the enum value's name (`AGENT_EFFORT_LEVEL_LOW`).
 	Effort        *v1.AgentEffortLevel `protobuf:"varint,2,opt,name=effort,proto3,enum=conversation.v1.AgentEffortLevel,oneof" json:"effort,omitempty"`
@@ -470,20 +470,20 @@ type MediatorAgent struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MediatorAgent) Reset() {
-	*x = MediatorAgent{}
+func (x *LeadAgent) Reset() {
+	*x = LeadAgent{}
 	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MediatorAgent) String() string {
+func (x *LeadAgent) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MediatorAgent) ProtoMessage() {}
+func (*LeadAgent) ProtoMessage() {}
 
-func (x *MediatorAgent) ProtoReflect() protoreflect.Message {
+func (x *LeadAgent) ProtoReflect() protoreflect.Message {
 	mi := &file_repoconfig_v1_lifecycle_config_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -495,19 +495,19 @@ func (x *MediatorAgent) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MediatorAgent.ProtoReflect.Descriptor instead.
-func (*MediatorAgent) Descriptor() ([]byte, []int) {
+// Deprecated: Use LeadAgent.ProtoReflect.Descriptor instead.
+func (*LeadAgent) Descriptor() ([]byte, []int) {
 	return file_repoconfig_v1_lifecycle_config_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *MediatorAgent) GetModel() string {
+func (x *LeadAgent) GetModel() string {
 	if x != nil && x.Model != nil {
 		return *x.Model
 	}
 	return ""
 }
 
-func (x *MediatorAgent) GetEffort() v1.AgentEffortLevel {
+func (x *LeadAgent) GetEffort() v1.AgentEffortLevel {
 	if x != nil && x.Effort != nil {
 		return *x.Effort
 	}
@@ -1687,15 +1687,15 @@ const file_repoconfig_v1_lifecycle_config_proto_rawDesc = "" +
 	"\x12_production_checksJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\v\x10\fR\x0fdeploy_mediator\"7\n" +
 	"\x14PullRequestFollowing\x12\x1f\n" +
 	"\vgate_checks\x18\x01 \x03(\tR\n" +
-	"gateChecks\"\x97\x01\n" +
+	"gateChecks\"\x93\x01\n" +
 	"\fDeployChecks\x12D\n" +
-	"\x1eremediations_before_escalation\x18\x01 \x01(\rR\x1cremediationsBeforeEscalation\x127\n" +
-	"\x05agent\x18\x02 \x01(\v2\x1c.repoconfig.v1.MediatorAgentH\x00R\x05agent\x88\x01\x01B\b\n" +
-	"\x06_agent\"U\n" +
-	"\x10ProductionChecks\x127\n" +
-	"\x05agent\x18\x01 \x01(\v2\x1c.repoconfig.v1.MediatorAgentH\x00R\x05agent\x88\x01\x01B\b\n" +
-	"\x06_agent\"\x7f\n" +
-	"\rMediatorAgent\x12\x19\n" +
+	"\x1eremediations_before_escalation\x18\x01 \x01(\rR\x1cremediationsBeforeEscalation\x123\n" +
+	"\x05agent\x18\x02 \x01(\v2\x18.repoconfig.v1.LeadAgentH\x00R\x05agent\x88\x01\x01B\b\n" +
+	"\x06_agent\"Q\n" +
+	"\x10ProductionChecks\x123\n" +
+	"\x05agent\x18\x01 \x01(\v2\x18.repoconfig.v1.LeadAgentH\x00R\x05agent\x88\x01\x01B\b\n" +
+	"\x06_agent\"{\n" +
+	"\tLeadAgent\x12\x19\n" +
 	"\x05model\x18\x01 \x01(\tH\x00R\x05model\x88\x01\x01\x12>\n" +
 	"\x06effort\x18\x02 \x01(\x0e2!.conversation.v1.AgentEffortLevelH\x01R\x06effort\x88\x01\x01B\b\n" +
 	"\x06_modelB\t\n" +
@@ -1783,7 +1783,7 @@ var file_repoconfig_v1_lifecycle_config_proto_goTypes = []any{
 	(*PullRequestFollowing)(nil),             // 1: repoconfig.v1.PullRequestFollowing
 	(*DeployChecks)(nil),                     // 2: repoconfig.v1.DeployChecks
 	(*ProductionChecks)(nil),                 // 3: repoconfig.v1.ProductionChecks
-	(*MediatorAgent)(nil),                    // 4: repoconfig.v1.MediatorAgent
+	(*LeadAgent)(nil),                        // 4: repoconfig.v1.LeadAgent
 	(*LifecycleStageHooks)(nil),              // 5: repoconfig.v1.LifecycleStageHooks
 	(*LifecycleHookList)(nil),                // 6: repoconfig.v1.LifecycleHookList
 	(*LifecycleDeployStage)(nil),             // 7: repoconfig.v1.LifecycleDeployStage
@@ -1816,9 +1816,9 @@ var file_repoconfig_v1_lifecycle_config_proto_depIdxs = []int32{
 	2,  // 7: repoconfig.v1.LifecycleConfig.deploy_checks:type_name -> repoconfig.v1.DeployChecks
 	1,  // 8: repoconfig.v1.LifecycleConfig.pull_requests:type_name -> repoconfig.v1.PullRequestFollowing
 	3,  // 9: repoconfig.v1.LifecycleConfig.production_checks:type_name -> repoconfig.v1.ProductionChecks
-	4,  // 10: repoconfig.v1.DeployChecks.agent:type_name -> repoconfig.v1.MediatorAgent
-	4,  // 11: repoconfig.v1.ProductionChecks.agent:type_name -> repoconfig.v1.MediatorAgent
-	24, // 12: repoconfig.v1.MediatorAgent.effort:type_name -> conversation.v1.AgentEffortLevel
+	4,  // 10: repoconfig.v1.DeployChecks.agent:type_name -> repoconfig.v1.LeadAgent
+	4,  // 11: repoconfig.v1.ProductionChecks.agent:type_name -> repoconfig.v1.LeadAgent
+	24, // 12: repoconfig.v1.LeadAgent.effort:type_name -> conversation.v1.AgentEffortLevel
 	6,  // 13: repoconfig.v1.LifecycleStageHooks.emoji_ack:type_name -> repoconfig.v1.LifecycleHookList
 	6,  // 14: repoconfig.v1.LifecycleStageHooks.user_or_workspace:type_name -> repoconfig.v1.LifecycleHookList
 	16, // 15: repoconfig.v1.LifecycleHookList.hooks:type_name -> repoconfig.v1.HookEntry

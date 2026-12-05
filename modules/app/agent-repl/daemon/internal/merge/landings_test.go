@@ -58,12 +58,12 @@ var landingSites = map[wsm.LandingPath]struct {
 		}
 		return h, h.repoKey(), "abc123def4567"
 	}},
-	wsm.LandingDeployMediator: {workspace: "ws-fixer", land: func(t *testing.T) (*harness, wsm.RepoKey, string) {
+	wsm.LandingMergeQueueLead: {workspace: "ws-fixer", land: func(t *testing.T) (*harness, wsm.RepoKey, string) {
 		h := finishing(t)
 		if err := h.o.FinishRemediation(context.Background(), "ws-fixer", aRemediationPatch); err != nil {
 			t.Fatalf("FinishRemediation: %v", err)
 		}
-		return h, mediationKey(h), tipAfter
+		return h, deployCheckKey(h), tipAfter
 	}},
 	wsm.LandingQueueBypass: {workspace: theWorkspace, land: func(t *testing.T) (*harness, wsm.RepoKey, string) {
 		h := directLanding(t)
@@ -132,10 +132,10 @@ func TestADirectLandingIsClassifiedByTheDaemonsState(t *testing.T) {
 		wantPath      wsm.LandingPath
 		wantWorkspace ids.WorkspaceID
 	}{
-		{name: "the mediator's branch is the mediator's landing whoever ran it", caller: "ws-main", branch: "feature",
+		{name: "the lead's branch is the lead's landing whoever ran it", caller: "ws-main", branch: "feature",
 			arrange: func(h *harness) {
 				h.register("ws-fixer", wsm.MergeQueueLeadName)
-				withMediator(t, h)
+				withLead(t, h)
 				h.db.mu.Lock()
 				record := h.db.workspaces["ws-fixer"]
 				record.Branch = "feature"
@@ -143,7 +143,7 @@ func TestADirectLandingIsClassifiedByTheDaemonsState(t *testing.T) {
 				h.db.mu.Unlock()
 				h.register("ws-main", "main")
 			},
-			wantPath: wsm.LandingDeployMediator, wantWorkspace: "ws-fixer"},
+			wantPath: wsm.LandingMergeQueueLead, wantWorkspace: "ws-fixer"},
 		{name: "a holder of another repository's bypass lands directly", caller: theWorkspace, branch: "feature",
 			arrange: func(h *harness) {
 				h.db.bypassHolders = map[ids.WorkspaceID]ids.RepoID{theWorkspace: "repo-other"}
@@ -219,7 +219,7 @@ func TestLandingsSplitsTheQueuesFromEveryOther(t *testing.T) {
 		{Repo: key, Head: "q1", Path: wsm.LandingThroughQueue, Branch: "a", LandedAt: at(100)},
 		{Repo: key, Head: "b1", Path: wsm.LandingQueueBypass, Branch: "b", LandedAt: at(110)},
 		{Repo: key, Head: "q2", Path: wsm.LandingThroughQueue, Branch: "c", LandedAt: at(120)},
-		{Repo: key, Head: "m1", Path: wsm.LandingDeployMediator, Branch: "d", LandedAt: at(130)},
+		{Repo: key, Head: "m1", Path: wsm.LandingMergeQueueLead, Branch: "d", LandedAt: at(130)},
 		{Repo: key, Head: "q3", Path: wsm.LandingThroughQueue, Branch: "e", LandedAt: at(200)},
 	} {
 		if _, err := h.db.checks.RecordMergeLanding(context.Background(), l); err != nil {

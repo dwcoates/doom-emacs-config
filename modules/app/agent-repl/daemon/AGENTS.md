@@ -687,7 +687,7 @@ WatchDaemon request and moved by `ReportEditorFocus`), and, on Linux, the tab
 selection a click asks for (the host stream's `notification_clicked`). The rule
 is Emacs-wide: a focused Emacs, whatever workspace it shows, gets no banner,
 except the two kinds that wait on the user, which post regardless of focus
-(`Notifier.PostRegardlessOfFocus`): a deploy the mediator puts before the user
+(`Notifier.PostRegardlessOfFocus`): a deploy the lead puts before the user
 (`deploy_mediated`) and a comment someone else left on a followed pull request
 (`pull_request_comment`). A banner made while Emacs is focused is never held,
 so it steers no later return to Emacs.

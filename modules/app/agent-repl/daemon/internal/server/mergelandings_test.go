@@ -41,7 +41,7 @@ func TestListMergeLandingsSplitsTheQueuesFromEveryOther(t *testing.T) {
 	h.Merge.landings = merge.LandingsWindow{
 		Repository:     wsm.Repository{ID: "repo-1", Dir: "/repo"},
 		ThroughQueue:   []wsm.MergeLanding{landingAt("q1", wsm.LandingThroughQueue, 110), landingAt("q2", wsm.LandingThroughQueue, 120)},
-		Otherwise:      []wsm.MergeLanding{landingAt("b1", wsm.LandingQueueBypass, 115), landingAt("m1", wsm.LandingDeployMediator, 130)},
+		Otherwise:      []wsm.MergeLanding{landingAt("b1", wsm.LandingQueueBypass, 115), landingAt("m1", wsm.LandingMergeQueueLead, 130)},
 		RecordingBegan: time.Unix(50, 0),
 	}
 
@@ -55,8 +55,8 @@ func TestListMergeLandingsSplitsTheQueuesFromEveryOther(t *testing.T) {
 		queue.GetLandings()[0].GetWorkspace().GetName() != "n-q1" || queue.GetLandings()[0].GetLandedAtMs() != 110_000 {
 		t.Fatalf("through the queue = %v; want q1 and q2, counted, each naming its workspace", queue)
 	}
-	if other.GetCount() != 2 || other.GetLandings()[0].GetPath().GetQueueBypass() == nil || other.GetLandings()[1].GetPath().GetDeployMediator() == nil {
-		t.Fatalf("otherwise = %v; want the bypass and the mediator landing, each with its path", other)
+	if other.GetCount() != 2 || other.GetLandings()[0].GetPath().GetQueueBypass() == nil || other.GetLandings()[1].GetPath().GetMergeQueueLead() == nil {
+		t.Fatalf("otherwise = %v; want the bypass and the lead landing, each with its path", other)
 	}
 	if got.GetCoverage().GetComplete() == nil || got.GetWindow().GetSinceMs() != 100_000 || got.GetWindow().GetUntilMs() != 200_000 {
 		t.Fatalf("coverage %v, window %v; want a complete window of [100s, 200s]", got.GetCoverage(), got.GetWindow())

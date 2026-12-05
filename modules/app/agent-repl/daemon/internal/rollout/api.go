@@ -619,8 +619,8 @@ type MergeMover interface {
 	ReviewQueues(ctx context.Context, handedLater func(ids.WorkspaceID) bool) error
 	// ServingWidened tells the merge queue this daemon now serves workspaces
 	// no adoption of its own told it of (AdoptWorkspace): joining mode's end
-	// at the takeover, and the stragglers marked owned. Its deploy mediation
-	// runs again for the rounds it passed over while their mediators were
+	// at the takeover, and the stragglers marked owned. Its deploy check
+	// runs again for the rounds it passed over while their leads were
 	// not served here.
 	ServingWidened(ctx context.Context)
 	// ReturnPausedMerges puts the workspace's merge a handover paused back

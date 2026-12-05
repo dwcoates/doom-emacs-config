@@ -14,57 +14,57 @@ import (
 )
 
 // THE DISPATCH (owner rulings, 2026-11-14 and 2026-11-17). The deploy
-// mediator dispatches the problems a deploy caused to ITSELF, and fixes them
+// lead dispatches the problems a deploy caused to ITSELF, and fixes them
 // in the same turn: it knows every fix it made and what it ruled out. The
 // dispatch shows it in its repository's section while it fixes, and its
 // finish lands directly.
 //
 // A DISPATCH IS NEVER REFUSED FOR WHAT THE DEPLOY HOLDS (owner ruling,
-// 2026-11-20): the mediator alone decides what it fixes. The chain's bound on
+// 2026-11-20): the lead alone decides what it fixes. The chain's bound on
 // remediations in a row and the bound on one problem's fixes each refused a
 // dispatch once, and the second refused the fix of a field Emacs could not
 // decode because the same window held handover records the dispatch never
 // cited (deploy of 2026-11-20 06:29Z). Only a dispatch for a check that no
-// longer stands is refused (ArmNoMediationOwed).
+// longer stands is refused (ArmNoDeployCheckOwed).
 
 // BriefDeployRemediationRestored is the prompt that stands for a
-// dispatch's work: the mediator's turn the dispatch is recorded on is
+// dispatch's work: the lead's turn the dispatch is recorded on is
 // submitted with it again only if a restart cut that turn before it reached
 // the session (watchFixer).
 const BriefDeployRemediationRestored = "deploy-remediation-restored"
 
 // dispatch records decision D's problems, on check M of queue Q, dispatched
-// to the mediator WS that decided them, which fixes them in the turn it
+// to the lead WS that decided them, which fixes them in the turn it
 // decided in: the queue's hold is then owned by WS until its fix's deploy is
 // checked in turn. Its turn is the check's fixer turn (watchFixer): a turn
 // that ends with no finish under way escalates the check.
-func (o *orchestrator) dispatch(ctx context.Context, q checkedQueue, m wsm.Mediation, ws ids.WorkspaceID, d Decision, fields dlog.Context) error {
+func (o *orchestrator) dispatch(ctx context.Context, q checkedQueue, m wsm.DeployCheck, ws ids.WorkspaceID, d Decision, fields dlog.Context) error {
 	fields = withField(fields, "problems", len(d.Problems))
 	brief, err := o.remediationBrief(q.repository.Dir, m, d)
 	if err != nil {
-		o.deps.Log.Global().Error(opMediation, "the dispatch's brief could not be composed; nothing is dispatched and the queue stays held for the mediator", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opDeployCheck, "the dispatch's brief could not be composed; nothing is dispatched and the queue stays held for the lead", withField(fields, "error", err.Error()))
 		return err
 	}
 	turn := wsm.FixerTurn{ID: m.Turn, Brief: brief, Origin: int32(conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION)}
 	at := o.deps.Now()
-	recorded, err := o.deps.DB.DispatchMediation(ctx, q.key, m.OwedAt, at, turn)
+	recorded, err := o.deps.DB.DispatchDeployCheck(ctx, q.key, m.OwedAt, at, turn)
 	if err != nil {
-		o.deps.Log.Global().Error(opMediation, "the dispatch could not be recorded; the queue stays held for the mediator", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opDeployCheck, "the dispatch could not be recorded; the queue stays held for the lead", withField(fields, "error", err.Error()))
 		return err
 	}
 	if !recorded {
-		o.deps.Log.Global().Warn(opMediation, "refused a dispatch on a check a newer deploy replaced or a decision ended meanwhile", fields)
-		return refuse(ArmNoMediationOwed, ws, "the check this dispatch was for ended meanwhile")
+		o.deps.Log.Global().Warn(opDeployCheck, "refused a dispatch on a check a newer deploy replaced or a decision ended meanwhile", fields)
+		return refuse(ArmNoDeployCheckOwed, ws, "the check this dispatch was for ended meanwhile")
 	}
 	o.observeDispatch(m, at)
-	o.endDeployingMerge(ctx, q.key, MediationDispatched)
+	o.endDeployingMerge(ctx, q.key, DeployCheckDispatched)
 	// THE MEDIATOR IS IN SIGHT WHILE IT FIXES (owner ruling, 2026-11-17).
 	if err := o.deps.DeployChecks.Resume(ctx, ws); err != nil {
-		o.deps.Log.Global().Error(opMediation, "the dispatch is recorded but the mediator could not be shown while it fixes; the next pass shows it", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opDeployCheck, "the dispatch is recorded but the lead could not be shown while it fixes; the next pass shows it", withField(fields, "error", err.Error()))
 	}
-	o.takeOnProblems(ctx, q.key, d.Problems, nil, "dispatched to the mediator", fields)
-	o.deps.Log.Global().Info(opMediation, "the mediator dispatched the deploy's problems to itself; the queue stays held while it fixes them", fields)
-	o.republishMediation(ctx, q.key)
+	o.takeOnProblems(ctx, q.key, d.Problems, nil, "dispatched to the lead", fields)
+	o.deps.Log.Global().Info(opDeployCheck, "the lead dispatched the deploy's problems to itself; the queue stays held while it fixes them", fields)
+	o.republishDeployCheck(ctx, q.key)
 	o.kick(q.key)
 	return nil
 }
@@ -72,9 +72,9 @@ func (o *orchestrator) dispatch(ctx context.Context, q checkedQueue, m wsm.Media
 // observeDispatch records check M's assessment ended dispatched at AT, and
 // the chain's earlier remediation, if any, ended redispatched: its fix's
 // deploy was still broken.
-func (o *orchestrator) observeDispatch(m wsm.Mediation, at time.Time) {
+func (o *orchestrator) observeDispatch(m wsm.DeployCheck, at time.Time) {
 	if m.PromptedAt != nil {
-		o.deps.Meter.ObserveMediationSpan(MediationSpanAssessment, MediationDispatched, at.Sub(*m.PromptedAt))
+		o.deps.Meter.ObserveDeployCheckSpan(DeployCheckSpanAssessment, DeployCheckDispatched, at.Sub(*m.PromptedAt))
 	}
 	if m.LastDispatchedAt != nil {
 		o.deps.Meter.ObserveRemediation(RemediationRedispatched, at.Sub(*m.LastDispatchedAt))
@@ -83,7 +83,7 @@ func (o *orchestrator) observeDispatch(m wsm.Mediation, at time.Time) {
 
 // remediationBrief is the prompt that stands for decision D's work on check
 // M of the repository at REPODIR (BriefDeployRemediationRestored).
-func (o *orchestrator) remediationBrief(repoDir string, m wsm.Mediation, d Decision) (string, error) {
+func (o *orchestrator) remediationBrief(repoDir string, m wsm.DeployCheck, d Decision) (string, error) {
 	return o.deps.Briefs(BriefDeployRemediationRestored, map[string]string{
 		"repo_dir":       repoDir,
 		"deploy_started": m.OwedAt.UTC().Format(time.RFC3339),

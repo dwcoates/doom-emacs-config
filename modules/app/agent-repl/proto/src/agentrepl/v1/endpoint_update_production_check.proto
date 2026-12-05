@@ -1,14 +1,14 @@
-// endpoint_update_production_mediation.proto — UpdateProductionMediation:
-// the production mediator's decisions. AGENT API section. Only a
-// repository's standing production mediator
+// endpoint_update_production_check.proto — UpdateProductionCheck:
+// the repository lead's decisions. AGENT API section. Only a
+// repository's standing repository lead
 // (repoconfig.v1.LifecycleConfig.production_checks) may call it, through
-// `agent-repld production-mediation`.
+// `agent-repld production-check`.
 //
-// After each deploy the daemon owes the mediator a CHECK of the span the
+// After each deploy the daemon owes the lead a CHECK of the span the
 // version before it served alone, from the previous landing's finish to this
 // landing's start, and briefs it with the log sites new to that span. The
-// mediator DECIDES the check: nothing to do, or a set of CHILDREN to dispatch,
-// each a one-shot child of the mediator holding findings and the log sites
+// lead DECIDES the check: nothing to do, or a set of CHILDREN to dispatch,
+// each a one-shot child of the lead holding findings and the log sites
 // they cover, created together and landing at the front of the merge queue.
 // Apart from any check, it may FOLD one open child into another when their
 // work converges.
@@ -21,11 +21,11 @@
 // anything.
 //
 // AN ON-DEMAND RUN (endpoint_run_production_check.proto) owes no decision: the
-// mediator proposes its dispatches to the user, and dispatches what the user
+// lead proposes its dispatches to the user, and dispatches what the user
 // approves with DISPATCH_APPROVED, apart from any span.
 //
 // THE AUTOMATIC CHECKS CAN BE PAUSED (endpoint_update_production_pause.proto):
-// while they are, the mediator is told no span, and `decide` and `fold` are
+// while they are, the lead is told no span, and `decide` and `fold` are
 // refused (`paused`). `dispatch_approved` is not: a run the user asked for,
 // and what the user approved from it, stand apart from the pause.
 
@@ -38,54 +38,54 @@ import "workspace/v1/workspace.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
-// What the production mediator asks for.
-message UpdateProductionMediationRequest {
-  // The production mediator asking, as the roster served it. Any other
+// What the repository lead asks for.
+message UpdateProductionCheckRequest {
+  // The repository lead asking, as the roster served it. Any other
   // workspace is refused (`not_production_mediator`).
-  workspace.v1.WorkspaceRef mediator = 1;
-  // REQUIRED. What the mediator does; the arm IS the action.
+  workspace.v1.WorkspaceRef lead = 1 [json_name = "mediator"];
+  // REQUIRED. What the lead does; the arm IS the action.
   oneof action {
-    // Decide the check the mediator is owed. Refused while none is owed
+    // Decide the check the lead is owed. Refused while none is owed
     // (`no_check_owed`).
-    ProductionMediationDecision decide = 2;
-    // Fold one of the mediator's open children into another.
-    ProductionMediationFold fold = 3;
+    ProductionCheckDecision decide = 2;
+    // Fold one of the lead's open children into another.
+    ProductionCheckFold fold = 3;
     // Dispatch the children the user approved from an on-demand run's
     // proposal, apart from any span. Never refused for a pause.
-    ProductionMediationApprovedDispatch dispatch_approved = 4;
+    ProductionCheckApprovedDispatch dispatch_approved = 4;
   }
 }
 
 // ---- Decide: how the owed check ends ----
 
-// The mediator's decision on the check it is owed. Either arm ends the check,
+// The lead's decision on the check it is owed. Either arm ends the check,
 // and the span it read is recorded as read.
-message ProductionMediationDecision {
-  // REQUIRED, never blank. What the mediator found, in a sentence or two;
+message ProductionCheckDecision {
+  // REQUIRED, never blank. What the lead found, in a sentence or two;
   // the check is recorded with it.
   string summary = 1;
   // REQUIRED. THE ARM IS THE DECISION.
   oneof decision {
     // Nothing in the span needs work.
-    ProductionMediationNothingToDo nothing_to_do = 2;
+    ProductionCheckNothingToDo nothing_to_do = 2;
     // Work to hand to children, all created by this one call.
-    ProductionMediationDispatch dispatch = 3;
+    ProductionCheckDispatch dispatch = 3;
   }
 }
 // Nothing needs work. No fields: the summary says what was read.
-message ProductionMediationNothingToDo {}
+message ProductionCheckNothingToDo {}
 
 // The children to create, all in this one call. A refusal at any child
 // undoes every child already made, so a dispatch stands whole or not at all.
-message ProductionMediationDispatch {
-  // REQUIRED, at least one. Findings the mediator judges likely related go
+message ProductionCheckDispatch {
+  // REQUIRED, at least one. Findings the lead judges likely related go
   // to one child. Each child's commission names every sibling, its findings
   // and the sites it owns, so a child that suspects its work converges with a
-  // sibling's can say so to that sibling and to the mediator.
+  // sibling's can say so to that sibling and to the lead.
   repeated ProductionChild children = 1;
 }
 
-// One child to create: a one-shot child of the mediator, cut from and
+// One child to create: a one-shot child of the lead, cut from and
 // landing into the main branch at the front of the merge queue
 // (CreateWorkspaceOneShot.finish_placement), on the daemon's default model
 // for children.
@@ -111,7 +111,7 @@ message ProductionChildRemediation {}
 // An investigation. No fields: its findings are the questions.
 message ProductionChildInvestigation {}
 
-// One thing wrong in production, as the mediator states it to a child.
+// One thing wrong in production, as the lead states it to a child.
 message ProductionFinding {
   // REQUIRED, never blank. What is wrong, in a sentence: the symptom as the
   // evidence shows it.
@@ -123,7 +123,7 @@ message ProductionFinding {
   repeated LogSiteKey sites = 2;
   // REQUIRED, at least one. The records that show the finding, quoted
   // verbatim as the log, the doctor or the metrics store printed them, so
-  // the child starts from the evidence rather than from the mediator's
+  // the child starts from the evidence rather than from the lead's
   // reading of it.
   repeated string evidence = 3;
 }
@@ -134,12 +134,12 @@ message ProductionFinding {
 // and recorded exactly as a span's dispatched children are (sites owned until
 // each lands or closes, siblings named in each commission), but end no span:
 // the check the automatic checks owe, if any, stays owed.
-message ProductionMediationApprovedDispatch {
+message ProductionCheckApprovedDispatch {
   // REQUIRED, never blank. What the user approved, in a sentence or two; the
   // dispatch is logged with it.
   string summary = 1;
   // REQUIRED. The children, all created by this one call.
-  ProductionMediationDispatch dispatch = 2;
+  ProductionCheckDispatch dispatch = 2;
 }
 
 // ---- Fold: one child's work moves into another ----
@@ -148,10 +148,10 @@ message ProductionMediationApprovedDispatch {
 // site and finding the folded child owned, and is told the folded child's
 // branch so it can carry over any work already on it; the folded child is
 // then closed.
-message ProductionMediationFold {
-  // The child folded away. Must be an open child this mediator dispatched.
+message ProductionCheckFold {
+  // The child folded away. Must be an open child this lead dispatched.
   workspace.v1.WorkspaceRef folded = 1;
-  // The child that survives. Must be another open child this mediator
+  // The child that survives. Must be another open child this lead
   // dispatched.
   workspace.v1.WorkspaceRef surviving = 2;
 }
@@ -159,85 +159,85 @@ message ProductionMediationFold {
 // ---- Response ----
 
 // THE ARM IS THE OUTCOME.
-message UpdateProductionMediationResponse {
+message UpdateProductionCheckResponse {
   oneof result {
-    UpdateProductionMediationSuccess success = 1;
-    UpdateProductionMediationError error = 2;
+    UpdateProductionCheckSuccess success = 1;
+    UpdateProductionCheckError error = 2;
   }
 }
 
 // Done. THE ARM IS WHAT WAS DONE, matching the request's action.
-message UpdateProductionMediationSuccess {
+message UpdateProductionCheckSuccess {
   oneof outcome {
     // The check ended with nothing to do.
-    ProductionMediationDecidedNothing decided_nothing = 1;
+    ProductionCheckDecidedNothing decided_nothing = 1;
     // These children were created and started: the check ended with them,
     // or, for `dispatch_approved`, they were made apart from any check.
-    ProductionMediationDispatched dispatched = 2;
+    ProductionCheckDispatched dispatched = 2;
     // The fold was done.
-    ProductionMediationFolded folded = 3;
+    ProductionCheckFolded folded = 3;
   }
 }
 // The check ended with nothing to do. No fields.
-message ProductionMediationDecidedNothing {}
+message ProductionCheckDecidedNothing {}
 // The children created, in the request's order.
-message ProductionMediationDispatched {
+message ProductionCheckDispatched {
   // Each child, in the order the request listed it.
   repeated workspace.v1.WorkspaceRef children = 1;
 }
 // The fold was done. No fields: the surviving child is told, and the folded
 // one is closing.
-message ProductionMediationFolded {}
+message ProductionCheckFolded {}
 
 // Why nothing was done. Validation failures (an unset arm, a blank summary
 // or statement, a finding with no evidence, a malformed site key) are
 // Connect InvalidArgument, never an arm.
-message UpdateProductionMediationError {
+message UpdateProductionCheckError {
   oneof cause {
-    // The mediator's id is not in the daemon's registry.
-    UpdateProductionMediationUnknownWorkspace unknown_workspace = 1;
+    // The lead's id is not in the daemon's registry.
+    UpdateProductionCheckUnknownWorkspace unknown_workspace = 1;
     // The echoed dir disagrees with the registry's dir for this id.
-    UpdateProductionMediationWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    UpdateProductionCheckWorkspaceRefMismatch workspace_ref_mismatch = 2;
     // This daemon released the workspace to a successor; dial `address`.
-    UpdateProductionMediationTransferringAway transferring_away = 3;
-    // The caller is not its repository's production mediator.
-    UpdateProductionMediationNotProductionMediator not_production_mediator = 4;
-    // A decision while the mediator owes no check.
-    UpdateProductionMediationNoCheckOwed no_check_owed = 5;
+    UpdateProductionCheckTransferringAway transferring_away = 3;
+    // The caller is not its repository's lead.
+    UpdateProductionCheckNotRepositoryLead not_repository_lead = 4 [json_name = "notProductionMediator"];
+    // A decision while the lead owes no check.
+    UpdateProductionCheckNoCheckOwed no_check_owed = 5;
     // A dispatch naming a site an open child already owns, or naming one
     // site in two children. Nothing was created.
-    UpdateProductionMediationSiteOwned site_owned = 6;
-    // A fold naming a workspace that is not an open child of this mediator,
+    UpdateProductionCheckSiteOwned site_owned = 6;
+    // A fold naming a workspace that is not an open child of this lead,
     // or naming one child twice. Nothing was folded.
-    UpdateProductionMediationNotFoldable not_foldable = 7;
+    UpdateProductionCheckNotFoldable not_foldable = 7;
     // A child's create was refused. Every child created before it in this
     // dispatch was undone, so nothing was created.
-    UpdateProductionMediationChildRefused child_refused = 8;
+    UpdateProductionCheckChildRefused child_refused = 8;
     // The repository's automatic production checks are paused
-    // (UpdateProductionPause): the mediator decides and folds nothing until
+    // (UpdateProductionPause): the lead decides and folds nothing until
     // they are resumed, and nothing it asked for was done. Never answered to
     // `dispatch_approved`.
-    UpdateProductionMediationPaused paused = 9;
+    UpdateProductionCheckPaused paused = 9;
   }
 }
 // The unknown-workspace refusal. No fields: the caller holds the ref it sent.
-message UpdateProductionMediationUnknownWorkspace {}
+message UpdateProductionCheckUnknownWorkspace {}
 // The ref-mismatch refusal.
-message UpdateProductionMediationWorkspaceRefMismatch {
+message UpdateProductionCheckWorkspaceRefMismatch {
   // The dir the registry holds for this id.
   string registry_dir = 1;
 }
 // The handover refusal.
-message UpdateProductionMediationTransferringAway {
+message UpdateProductionCheckTransferringAway {
   // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
   string address = 1;
 }
-// The not-the-mediator refusal. No fields: the caller knows who it is.
-message UpdateProductionMediationNotProductionMediator {}
+// The not-the-lead refusal. No fields: the caller knows who it is.
+message UpdateProductionCheckNotRepositoryLead {}
 // The no-check-owed refusal. No fields.
-message UpdateProductionMediationNoCheckOwed {}
+message UpdateProductionCheckNoCheckOwed {}
 // A site that cannot be dispatched.
-message UpdateProductionMediationSiteOwned {
+message UpdateProductionCheckSiteOwned {
   // The site.
   LogSiteKey site = 1;
   // THE ARM IS WHO HOLDS IT.
@@ -250,21 +250,21 @@ message UpdateProductionMediationSiteOwned {
   }
 }
 // A fold that cannot be done.
-message UpdateProductionMediationNotFoldable {
+message UpdateProductionCheckNotFoldable {
   // The workspace that cannot take part.
   workspace.v1.WorkspaceRef workspace = 1;
-  // Why, as a sentence: not a child of this mediator, closed, or named as
+  // Why, as a sentence: not a child of this lead, closed, or named as
   // both sides.
   string detail = 2;
 }
 // A child the daemon refused to create.
-message UpdateProductionMediationChildRefused {
+message UpdateProductionCheckChildRefused {
   // The child's index in the request.
   uint32 child = 1;
-  // The create's refusal, as a sentence the mediator's agent reads.
+  // The create's refusal, as a sentence the lead's agent reads.
   string detail = 2;
 }
 // The production checks are paused. Empty: the pause is the repository's,
-// and `agent-repld production-mediation resume` or the topbar's
+// and `agent-repld production-check resume` or the topbar's
 // production-checks chip ends it.
-message UpdateProductionMediationPaused {}
+message UpdateProductionCheckPaused {}

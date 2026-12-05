@@ -10,11 +10,11 @@ What you have:
   - Sites an open child already owns, sites whose fix landed only after the span ended (so production had not run it yet), and sites of an ignored kind are left out, each counted.
 - The same, read live: `agent-repld logs sites -since {{span_since}} -until {{span_until}} -level warn`
 - Performance: the `/agent-repl-metrics` skill. Compare the build that served {{metrics_window}} with the one before it: latencies, CPU and memory per runtime, and the tests' CPU (`agentrepl_test_cpu_seconds`) by landing.
-- Your own notes on records that need judgement: `docs/DEPLOY-MEDIATOR-NOTES.md`, shared with the merge queue lead.
+- Your own notes on records that need judgement: `docs/LEAD-NOTES.md`, shared with the merge queue lead.
 - Your children that were open at any moment of the span: those still at work, with the sites each owns, and those that ended since it began, with how and when each ended and the sites it was given. A site a child's landed fix covers is not a problem to dispatch again, unless it fired after that landing. {{span_children}}
   - The same, read live: `agent-repld workspace find -parent here -ended-since {{span_since}} -all`
 
-Decide the span with one `agent-repld production-mediation` verb:
+Decide the span with one `agent-repld production-check` verb:
 - `decide -summary "<one sentence>"`
   - Nothing needs work. The span is recorded as read.
 - `dispatch -summary "<one sentence>"`, with the children as JSON on standard input
@@ -27,7 +27,7 @@ Decide the span with one `agent-repld production-mediation` verb:
   - A child whose fix is clear is a `remediation`. A child whose fix is unclear, or turns on how the user wants something to look or behave, is an `investigation`, which convenes with the user before it changes anything.
 - `fold -folded <child> -surviving <child>`
   - When two children tell you their work converges, folds one into the other. The survivor takes over the folded child's sites and is told its branch, and the folded child is closed.
-- `agent-repld merge-queue mediation ignore` records a kind of record every later check leaves out, as for the deploy checks.
+- `agent-repld merge-queue check ignore` records a kind of record every later check leaves out, as for the deploy checks.
 
 You change no code and land nothing yourself.
 

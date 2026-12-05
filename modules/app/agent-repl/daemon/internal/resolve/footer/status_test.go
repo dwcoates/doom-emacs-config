@@ -1140,7 +1140,7 @@ func TestARelaunchsStoodDownShimIsNoFault(t *testing.T) {
 	}
 }
 
-func TestAMediatorStandingByWhileItsFixRunsIsDrawnAtItsStepNotDead(t *testing.T) {
+func TestALeadStandingByWhileItsFixRunsIsDrawnAtItsStepNotDead(t *testing.T) {
 	tests := []struct {
 		name string
 		step MergeStep
@@ -1151,7 +1151,7 @@ func TestAMediatorStandingByWhileItsFixRunsIsDrawnAtItsStepNotDead(t *testing.T)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Arrange: the mediator's session ended when it stood by.
+			// Arrange: the lead's session ended when it stood by.
 			h := newHarness(t)
 			connected(h)
 			h.r.OnLink(testWS, shimclient.LinkDead)
@@ -1987,9 +1987,9 @@ func TestEachMergeStepDrawsItsOwnSubstatus(t *testing.T) {
 			func(m *frontendv1.FooterStatusMerging) bool {
 				return m.GetGithubMergeQueue().GetPlace() == 3 && m.GetGithubMergeQueue().GetTotal() == 5
 			}},
-		{"a deploy mediator's fix under test", MergeFacts{State: "merging", Step: StepTestingFix},
+		{"a merge queue lead's fix under test", MergeFacts{State: "merging", Step: StepTestingFix},
 			func(m *frontendv1.FooterStatusMerging) bool { return m.GetTestingFix() != nil }},
-		{"a deploy mediator's fix deploying", MergeFacts{State: "merging", Step: StepDeployingFix},
+		{"a merge queue lead's fix deploying", MergeFacts{State: "merging", Step: StepDeployingFix},
 			func(m *frontendv1.FooterStatusMerging) bool { return m.GetDeployingFix() != nil }},
 	}
 	for _, tt := range tests {

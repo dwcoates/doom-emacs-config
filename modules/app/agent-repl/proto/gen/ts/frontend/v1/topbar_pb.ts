@@ -929,7 +929,7 @@ export type TopbarProductionChecks = Message<"frontend.v1.TopbarProductionChecks
 
   /**
    * The hover text, composed by the daemon: the standing, the production
-   * mediator it acts on by name, and what a click does.
+   * lead it acts on by name, and what a click does.
    *
    * @generated from field: frontend.v1.TopbarProductionChecksTooltip tooltip = 4;
    */
@@ -951,7 +951,7 @@ export const TopbarProductionChecksSchema: GenMessage<TopbarProductionChecks> = 
   messageDesc(file_frontend_v1_topbar, 26);
 
 /**
- * The checks run: each landing's span is told to the production mediator.
+ * The checks run: each landing's span is told to the repository lead.
  *
  * @generated from message frontend.v1.TopbarProductionChecksRunning
  */
@@ -966,7 +966,7 @@ export const TopbarProductionChecksRunningSchema: GenMessage<TopbarProductionChe
   messageDesc(file_frontend_v1_topbar, 27);
 
 /**
- * The checks are paused: the production mediator is told no span.
+ * The checks are paused: the repository lead is told no span.
  *
  * @generated from message frontend.v1.TopbarProductionChecksPaused
  */
@@ -987,8 +987,8 @@ export const TopbarProductionChecksPausedSchema: GenMessage<TopbarProductionChec
  */
 export type TopbarProductionChecksTooltip = Message<"frontend.v1.TopbarProductionChecksTooltip"> & {
   /**
-   * Drawn verbatim ("Production checks run automatically, reviewed by
-   * prod-mediator · click to choose auto or run").
+   * Drawn verbatim ("Automatic production checks are on, reviewed by
+   * main (doom) · click to choose auto or run").
    *
    * @generated from field: string text = 1;
    */
@@ -1033,7 +1033,7 @@ export const TopbarProductionChecksMenuSchema: GenMessage<TopbarProductionChecks
 
 /**
  * THE AUTO ROW: whether each landing's span is told to the production
- * mediator as it closes. A click turns that over through
+ * lead as it closes. A click turns that over through
  * UpdateProductionPause, the same standing the chip's disc paints, restated
  * on the row so the row is drawn from its own message alone.
  *
@@ -1118,7 +1118,7 @@ export const TopbarProductionChecksAutoOffSchema: GenMessage<TopbarProductionChe
 
 /**
  * THE RUN ROW: a click sends RunProductionCheck, which tells the production
- * mediator at once to review everything production logged that agent-repl
+ * lead at once to review everything production logged that agent-repl
  * still keeps and to PROPOSE its dispatches for the user to approve. Offered
  * whether the automatic checks run or not.
  *

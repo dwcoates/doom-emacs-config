@@ -1278,7 +1278,7 @@ func (o *turnEndOrder) turnEnded(ws ids.WorkspaceID) {
 func TestATurnsEndReachesTheQueueAndThenTheDeployChecks(t *testing.T) {
 	// Arrange
 	order := &turnEndOrder{}
-	sink := &lifecycleSink{standingCloses: &fakeFellFree{}, queue: order, mediation: order, log: dlog.NewTestLogger()}
+	sink := &lifecycleSink{standingCloses: &fakeFellFree{}, queue: order, deployCheck: order, log: dlog.NewTestLogger()}
 
 	// Act
 	sink.OnTurnEnded("ws-1", "turn-1", wsm.CloseCompleted)

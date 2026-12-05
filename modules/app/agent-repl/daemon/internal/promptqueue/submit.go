@@ -372,12 +372,12 @@ func exemptFromLease(lease wsm.Lease, origin conversationv1.PromptOrigin) bool {
 //     repository's config once the workspace asked to finish.
 //   - A Slack thread's digest, which the daemon composed from messages it
 //     already took off the thread's pending table.
-//   - A deploy or production mediator's brief, which the daemon composed;
+//   - A deploy or repository lead's brief, which the daemon composed;
 //     nobody is there to send it again until the next pass, and passes are
 //     event driven (a deploy's end, a fixer's turn end). The gate on a
-//     standing mediator is answered automatically at its raise (the deploy
+//     standing lead is answered automatically at its raise (the deploy
 //     checks' own answer), so the held brief goes on the moment that answer
-//     resumes the session (2026-11-26 02:06:04Z: the production mediator's
+//     resumes the session (2026-11-26 02:06:04Z: the repository lead's
 //     brief refused at a 369,551-token gate, the span left due).
 //
 // A prompt the user types is still refused, so the user knows it did not go

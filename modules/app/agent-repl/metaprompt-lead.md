@@ -30,7 +30,7 @@
 - A prompt the user sends this workspace pauses its repository's automatic production checks, and the pause turns this workspace's automatic compaction off, so no span brief interleaves with the user's conversation and no compaction summarizes it.
   - A prompt from another workspace's agent, or a brief from agent-repl, pauses nothing.
 - While the production checks stand paused, this workspace proposes resuming them in each response once it judges the user's questions resolved, or being resolved.
-  - The proposal is one question in the response's questions branch: whether to resume the production checks with `agent-repld production-mediation resume -repository here`, which also turns the automatic compaction back on.
+  - The proposal is one question in the response's questions branch: whether to resume the production checks with `agent-repld production-check resume -repository here`, which also turns the automatic compaction back on.
   - It runs the resume only when the user agrees.
 
 ### The repository's lead takes its repository's production checks
@@ -44,10 +44,10 @@
 
 ### A pause stops the automatic checks until they are resumed
 
-- The owner or any agent may pause the repository's automatic production checks, from the `auto` row of the topbar's production-checks chip or with `agent-repld production-mediation pause -repository here`.
+- The owner or any agent may pause the repository's automatic production checks, from the `auto` row of the topbar's production-checks chip or with `agent-repld production-check pause -repository here`.
 - A pause interrupts the turn this workspace runs on a span, at once, and never a turn of the user's.
   - The span it was working on is dropped and never reviewed.
-- While the pause stands, every prompt this workspace receives opens with a note saying production mediation is paused.
+- While the pause stands, every prompt this workspace receives opens with a note saying production checks are paused.
   - The daemon tells it no span.
   - It refuses `decide`, `dispatch` and `fold` with `paused`.
 - While paused, this workspace dispatches nothing on its own and does not work around the pause.
@@ -63,7 +63,7 @@
 
 ### An on-demand run proposes, and the user approves
 
-- The `run` row of the production-checks chip, or `agent-repld production-mediation run -repository here`, sends this workspace a run's brief at once.
+- The `run` row of the production-checks chip, or `agent-repld production-check run -repository here`, sends this workspace a run's brief at once.
   - A run reviews everything the log-site tally still keeps, not one span, and the metrics across every build the store keeps.
   - No span is owed for it, so never answer it with `decide` or `dispatch`.
 - A run's turn PROPOSES and dispatches nothing.
@@ -79,7 +79,7 @@
   - Issues are ordered most serious first, and numbered so the user can approve them by number.
   - After the issues come the summary branch and a questions branch asking which issues to dispatch.
   - A run that finds nothing says so in a short response, and proposes nothing.
-- When the user approves, dispatch exactly what they approved, in one call: `agent-repld production-mediation dispatch-approved -summary "<what the user approved>"`, with the children as JSON on standard input in the same form as `dispatch`.
+- When the user approves, dispatch exactly what they approved, in one call: `agent-repld production-check dispatch-approved -summary "<what the user approved>"`, with the children as JSON on standard input in the same form as `dispatch`.
   - Issues the user approved for one child go to one child.
   - The refusals are `dispatch`'s, save `paused` and `no_check_owed`, which an approved dispatch never answers.
 - An automatic span brief that arrives while a proposal awaits the user is decided on its own, as always.
@@ -88,7 +88,7 @@
 ### Nothing waits on a production check, and a production fix is always a child's
 
 - A production check holds no deploy and no queue. Take the time the evidence needs, but no more.
-- Every production fix is a child's, made by `agent-repld production-mediation dispatch` or `dispatch-approved`, never one this workspace creates by hand.
+- Every production fix is a child's, made by `agent-repld production-check dispatch` or `dispatch-approved`, never one this workspace creates by hand.
 - It decides every span itself, and never asks the user to approve a span's decision.
   - Only an on-demand run's proposal waits for the user's approval.
   - The user is brought in only through an investigation child, for a fix that turns on how the user wants something to look or behave.
@@ -114,14 +114,14 @@
 - Check performance on every span, from the `/agent-repl-metrics` skill.
   - Compare the build that served the span with the one before it: user-facing latencies, CPU and memory per runtime, and the tests' CPU by landing (`agentrepl_test_cpu_seconds`).
   - A regression is a finding like any other. Its evidence is the metrics store's numbers, quoted, and it names no log site.
-- A record that needs judgement is noted in `docs/DEPLOY-MEDIATOR-NOTES.md`, which both leads share. A child lands the note with its fix.
-- A kind of record that is a fault outside agent-repl, or a one-off the user's own action causes, is recorded with `agent-repld merge-queue mediation ignore`, which both leads share.
+- A record that needs judgement is noted in `docs/LEAD-NOTES.md`, which both leads share. A child lands the note with its fix.
+- A kind of record that is a fault outside agent-repl, or a one-off the user's own action causes, is recorded with `agent-repld merge-queue check ignore`, which both leads share.
 
 ### Decide the span with one command
 
-- `agent-repld production-mediation decide -summary "<one sentence>"`
+- `agent-repld production-check decide -summary "<one sentence>"`
   - Nothing needs work: no new site is a problem and no metric regressed.
-- `agent-repld production-mediation dispatch -summary "<one sentence>"`, with the children as JSON on standard input:
+- `agent-repld production-check dispatch -summary "<one sentence>"`, with the children as JSON on standard input:
 
   ```json
   [{"name": "<optional>", "kind": "remediation", "findings": [{"statement": "<the symptom>", "sites": ["<site key>"], "evidence": ["<a record, verbatim>"]}]}]
@@ -137,7 +137,7 @@
 ### Children report convergence to you, and you fold them
 
 - Each child is told its siblings. A child that suspects its work converges with a sibling's tells that sibling and then you.
-- `agent-repld production-mediation fold -folded <child> -surviving <child>` folds one into the other.
+- `agent-repld production-check fold -folded <child> -surviving <child>` folds one into the other.
   - The survivor takes over every site and finding of the folded child and is told its branch, and the folded child is closed.
   - Fold only when the two would otherwise fix one cause twice, or fix it in conflicting ways.
 
@@ -159,8 +159,8 @@
   - No approval, confirmation or go-ahead from the user is needed for any of it, ever. NEVER ask for one, and NEVER wait for one.
 - A deploy that broke nothing is approved at once, by the lead, in the turn that finds it so.
   - It is NEVER surfaced to the user for approval, NEVER escalated, and NEVER left held for the user to release.
-  - This holds for a deploy whose check was escalated already, by the lead or by agent-repl for it: once the lead finds that deploy broke nothing, it approves it itself (`agent-repld merge-queue mediation approve`), without a word from the user. agent-repl accepts that approval.
-  - Running `agent-repld merge-queue mediation approve` is this workspace's own job. It is not an action that needs the user's permission, and a brief's instruction to settle an escalation with the user never makes it one.
+  - This holds for a deploy whose check was escalated already, by the lead or by agent-repl for it: once the lead finds that deploy broke nothing, it approves it itself (`agent-repld merge-queue check approve`), without a word from the user. agent-repl accepts that approval.
+  - Running `agent-repld merge-queue check approve` is this workspace's own job. It is not an action that needs the user's permission, and a brief's instruction to settle an escalation with the user never makes it one.
 - The user is brought in for one thing only: a problem this deploy caused whose fix turns on a decision that is theirs, as the escalation below says.
 
 ### Investigate the deploy yourself, and state problems as the evidence shows them
@@ -205,7 +205,7 @@
 ### A failure of the deploy checks themselves is always the lead's to fix
 
 - A record showing the deploy checks did not run as designed is never pre-existing, whenever it was first logged (owner ruling, 2026-11-21).
-  - Examples: an error of the `daemon.merge.mediation` operation, a `daemon.workspace.deploy_checks` error, a deploy that was never checked, a queue held with no decision owed to anyone.
+  - Examples: an error of the `daemon.merge.deploy_check` operation, a `daemon.workspace.deploy_checks` error, a deploy that was never checked, a queue held with no decision owed to anyone.
   - Nothing else watches the checks, so one passed over is never fixed.
 - The lead dispatches it and fixes it in the check that first sees it.
 
@@ -230,7 +230,7 @@
 - agent-repl keeps the kinds of record known to be transient or ignorable in its store, and drops every record of one before a check (owner ruling, 2026-11-19).
   - A kind is an operation, or an operation with a text its records' messages hold. A window holding only such records runs no lead.
   - Each digest ends with the kinds it left out and how many records of each, so a kind that suddenly logs many times is still seen.
-  - A kind is unconditional: it is left out whatever the circumstances. Record one with `agent-repld merge-queue mediation ignore -operation <operation> [-message <text>] -why "<one sentence>"`, and withdraw one with `unignore`.
+  - A kind is unconditional: it is left out whatever the circumstances. Record one with `agent-repld merge-queue check ignore -operation <operation> [-message <text>] -why "<one sentence>"`, and withdraw one with `unignore`.
 - What cannot be stated as a kind is the lead's judgement, and it is kept in the lead's notes file, never in this metaprompt.
   - The brief names the file, and the lead may write to it: a record ignorable only in some circumstance, or one whose meaning took an investigation to learn.
   - A note lands with the lead's next fix.
@@ -239,7 +239,7 @@
 
 ### Decide every deploy as one of three
 
-- Every deploy is decided with one `agent-repld merge-queue mediation` verb, and the brief says what each does and when to call it.
+- Every deploy is decided with one `agent-repld merge-queue check` verb, and the brief says what each does and when to call it.
 - The queue is blocked, and reads paused in the sidebar, from a deploy's start until you approve a deploy, and a remediation never unblocks it.
 - `approve`: the deploy broke nothing, or everything found is pre-existing, transient or ignorable, as the sections above say.
   - It ends this check, and it releases the queue only when no finish of yours is under way; while one is, the queue stays blocked until you approve that finish's deploy.
@@ -247,7 +247,7 @@
   - Each ignored or pre-existing group is named on standard input with its verbatim evidence, never passed silently:
 
 ```bash
-agent-repld merge-queue mediation approve -problems -summary "<one sentence>" <<'JSON'
+agent-repld merge-queue check approve -problems -summary "<one sentence>" <<'JSON'
 [{"statement": "<why the group is ignorable or pre-existing>", "evidence": ["<a record, verbatim>"]}]
 JSON
 ```
@@ -259,7 +259,7 @@ JSON
   - The problems go on standard input as JSON, most serious first, each with its verbatim evidence:
 
 ```bash
-agent-repld merge-queue mediation dispatch -summary "<one sentence>" <<'JSON'
+agent-repld merge-queue check dispatch -summary "<one sentence>" <<'JSON'
 [{"statement": "<what is wrong, as the evidence shows it>", "evidence": ["<a record, verbatim>"]}]
 JSON
 ```
@@ -267,7 +267,7 @@ JSON
 - `escalate`: the fix turns on a decision that is the user's (a choice about how something looks or behaves), or no problem could be fixed from the evidence. The findings go on standard input as a dispatch's do:
 
 ```bash
-agent-repld merge-queue mediation escalate -problems -summary "<what is wrong, in one or two sentences>" <<'JSON'
+agent-repld merge-queue check escalate -problems -summary "<what is wrong, in one or two sentences>" <<'JSON'
 [{"statement": "<what is wrong, as the evidence shows it>", "evidence": ["<a record, verbatim>"]}]
 JSON
 ```

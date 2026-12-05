@@ -10,7 +10,7 @@
  * stopped at the pause. The label's hover says who paused it and when. A
  * QUEUE HELD FOR ITS DEPLOY CHECK IS DRAWN PAUSED THE SAME (owner ruling,
  * 2026-11-22; frontend.v1.RosterMergeQueuePauserDeployCheck), from a deploy's
- * start until the deploy mediator approves a deploy; only that approval
+ * start until the merge queue lead approves a deploy; only that approval
  * releases it, so its toggle asks for a real pause. A
  * DOUBLE CLICK ON THE LABEL PAUSES A RUNNING QUEUE OR RESUMES A PAUSED ONE
  * (owner request, 2026-10-31), a single click being the group's fold, and
@@ -159,7 +159,7 @@ export function pausedText(u: RosterMergeQueuePaused, nowMs: number, path: strin
   const age = u.pausedAtMs === undefined ? "" : ` ${formatAge(nowMs - msOf(u.pausedAtMs, `${path}.paused_at_ms`))} ago`;
   const asker = u.by === undefined ? undefined : requireCase(u.by.asker, `${path}.by.asker`);
   if (asker?.case === "deployCheck") {
-    return `Held for a deploy check${age}; the deploy mediator's approval releases it. Double-click to pause the queue.`;
+    return `Held for a deploy check${age}; the merge queue lead's approval releases it. Double-click to pause the queue.`;
   }
   let text = (u.hard ? "Stopped" : "Paused") + age;
   if (asker !== undefined) {

@@ -70,8 +70,7 @@ export function validateSessionProfile(profile: shimv1.SessionProfile | undefine
       }
       // A LEAD'S LANDING TAKES ITS PRESCRIPTION FROM THE SPACE ITS STANDING
       // LEADS, so beside a linked worktree's standing it names no rules at
-      // all. (`main_workspace`, from a daemon before the leads, is read as
-      // the repository's lead.)
+      // all.
       if (profile.kind.value.landing.landing.case === "lead" && profile.kind.value.standing.kind.case === "linkedWorkspace") {
         throw invalidArgument(
           `${field}.agent.landing is lead beside a linked_workspace standing; a lead's landing stands beside a standing that leads a space`,

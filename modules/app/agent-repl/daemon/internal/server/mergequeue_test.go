@@ -333,30 +333,30 @@ func TestUnsubscribeMergeQueueFailureIsATransportError(t *testing.T) {
 
 func TestMergeQueueStatusOfSaysHowTheQueueAdvances(t *testing.T) {
 	tests := []struct {
-		name      string
-		paused    bool
-		mediation *merge.OwedMediation
-		want      string
+		name        string
+		paused      bool
+		deployCheck *merge.OwedDeployCheck
+		want        string
 	}{
 		{name: "a queue neither paused nor owing a check runs", want: "running"},
 		{name: "a paused queue is paused", paused: true, want: "paused"},
 		{name: "a paused queue owing a check is paused", paused: true, want: "paused",
-			mediation: &merge.OwedMediation{Stage: merge.CheckAssessing, Mediator: "ws-mediator"}},
-		{name: "a repository's first deploy rolls out with no mediator", want: "rolling_out: in a row 0",
-			mediation: &merge.OwedMediation{Stage: merge.CheckRollingOut}},
-		{name: "a later deploy rolls out naming the mediator", want: "rolling_out ws-mediator: in a row 1",
-			mediation: &merge.OwedMediation{Stage: merge.CheckRollingOut, Mediator: "ws-mediator", InARow: 1}},
-		{name: "an assessed deploy names the mediator", want: "assessing ws-mediator: in a row 0",
-			mediation: &merge.OwedMediation{Stage: merge.CheckAssessing, Mediator: "ws-mediator"}},
-		{name: "a fixed deploy names the mediator", want: "fixing ws-mediator: in a row 2",
-			mediation: &merge.OwedMediation{Stage: merge.CheckFixing, Mediator: "ws-mediator", InARow: 2}},
-		{name: "an escalated deploy names the mediator", want: "escalated ws-mediator: in a row 1",
-			mediation: &merge.OwedMediation{Stage: merge.CheckEscalated, Mediator: "ws-mediator", InARow: 1}},
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckAssessing, Lead: "ws-lead"}},
+		{name: "a repository's first deploy rolls out with no lead", want: "rolling_out: in a row 0",
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckRollingOut}},
+		{name: "a later deploy rolls out naming the lead", want: "rolling_out ws-lead: in a row 1",
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckRollingOut, Lead: "ws-lead", InARow: 1}},
+		{name: "an assessed deploy names the lead", want: "assessing ws-lead: in a row 0",
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckAssessing, Lead: "ws-lead"}},
+		{name: "a fixed deploy names the lead", want: "fixing ws-lead: in a row 2",
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckFixing, Lead: "ws-lead", InARow: 2}},
+		{name: "an escalated deploy names the lead", want: "escalated ws-lead: in a row 1",
+			deployCheck: &merge.OwedDeployCheck{Stage: merge.CheckEscalated, Lead: "ws-lead", InARow: 1}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			status := merge.QueueStatus{Repository: wsm.Repository{ID: "r1", Dir: "/r"}, Mediation: tt.mediation}
+			status := merge.QueueStatus{Repository: wsm.Repository{ID: "r1", Dir: "/r"}, DeployCheck: tt.deployCheck}
 			status.Queue.Paused = tt.paused
 
 			// Act
@@ -369,19 +369,19 @@ func TestMergeQueueStatusOfSaysHowTheQueueAdvances(t *testing.T) {
 				got = "running"
 			case *agentreplv1.MergeQueueStatusAdvance_Paused:
 				got = "paused"
-			case *agentreplv1.MergeQueueStatusAdvance_Mediating:
-				m := state.Mediating
+			case *agentreplv1.MergeQueueStatusAdvance_Checking:
+				m := state.Checking
 				switch m.GetStage().(type) {
-				case *agentreplv1.MergeQueueStatusAdvanceMediating_RollingOut:
+				case *agentreplv1.MergeQueueStatusAdvanceChecking_RollingOut:
 					got = "rolling_out"
-				case *agentreplv1.MergeQueueStatusAdvanceMediating_Assessing:
+				case *agentreplv1.MergeQueueStatusAdvanceChecking_Assessing:
 					got = "assessing"
-				case *agentreplv1.MergeQueueStatusAdvanceMediating_Fixing:
+				case *agentreplv1.MergeQueueStatusAdvanceChecking_Fixing:
 					got = "fixing"
-				case *agentreplv1.MergeQueueStatusAdvanceMediating_Escalated:
+				case *agentreplv1.MergeQueueStatusAdvanceChecking_Escalated:
 					got = "escalated"
 				}
-				got = strings.TrimSpace(got+" "+m.GetDeployMediator().GetId()) + fmt.Sprintf(": in a row %d", m.GetRemediationsInARow())
+				got = strings.TrimSpace(got+" "+m.GetMergeQueueLead().GetId()) + fmt.Sprintf(": in a row %d", m.GetRemediationsInARow())
 			}
 			if got != tt.want {
 				t.Fatalf("advance = %q, want %q", got, tt.want)

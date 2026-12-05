@@ -128,8 +128,8 @@ const (
 	// (merge.GithubDeployment). GithubPlace and GithubTotal carry its place.
 	StepGithubMergeQueue MergeStep = "github_merge_queue"
 	// StepTestingFix and StepDeployingFix are no queue's merge: the
-	// repository's deploy mediator finished its fix, which runs its gate and
-	// lands directly, then deploys, while the mediator stands by with its
+	// repository's merge queue lead finished its fix, which runs its gate and
+	// lands directly, then deploys, while the lead stands by with its
 	// session ended (merge.remediationfinish.go).
 	StepTestingFix   MergeStep = "testing_fix"
 	StepDeployingFix MergeStep = "deploying_fix"
@@ -632,7 +632,7 @@ type TurnSpent struct {
 
 // WithTurnSpent sets who is told, off the resolver's lock, what each main
 // turn spent once its terminal settles the turn's token accounting. The
-// deploy mediator's metrics are (merge.Orchestrator.MediatorTurnSpent).
+// merge queue lead's metrics are (merge.Orchestrator.LeadTurnSpent).
 func WithTurnSpent(fn func(ws ids.WorkspaceID, spent TurnSpent)) Option {
 	return func(o *options) { o.turnSpent = fn }
 }

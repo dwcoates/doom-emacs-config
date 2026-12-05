@@ -40,7 +40,7 @@ func fixGateCards(h *harness, ws ids.WorkspaceID) ([]*frontendv1.FeedFixGate, []
 
 const fixGateOutput = "[agent-repl-tests] daemon: starting\n[agent-repl-tests] daemon: passed in 2s\n"
 
-func TestTheMediatorsGateIsDrawnInItsFeedAsItRuns(t *testing.T) {
+func TestTheLeadsGateIsDrawnInItsFeedAsItRuns(t *testing.T) {
 	tests := []struct {
 		name        string
 		run         scriptedRun
@@ -81,7 +81,7 @@ func TestTheMediatorsGateIsDrawnInItsFeedAsItRuns(t *testing.T) {
 	}
 }
 
-func TestTheMediatorsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
+func TestTheLeadsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 	h.runner.runs = []scriptedRun{{Output: fixGateOutput, Code: 0}}
@@ -116,7 +116,7 @@ func TestTheMediatorsGateCardDrawsTheRunsSuitesAndLinksItsLog(t *testing.T) {
 }
 
 // THE TWO GATES READ A RUN ALIKE: the same lines draw the same suites in a
-// queue merge's tests tab and in a mediator's fix gate card, since both read
+// queue merge's tests tab and in a lead's fix gate card, since both read
 // them through suiteTracker.
 func TestBothGatesReadARunsLinesThroughOneTracker(t *testing.T) {
 	// Arrange
@@ -186,7 +186,7 @@ func TestRecordUnreadLine(t *testing.T) {
 	}
 }
 
-func TestAMediatorsGateLogResolvesInItsOwnFeed(t *testing.T) {
+func TestALeadsGateLogResolvesInItsOwnFeed(t *testing.T) {
 	tests := []struct {
 		name      string
 		ws        ids.WorkspaceID
@@ -194,8 +194,8 @@ func TestAMediatorsGateLogResolvesInItsOwnFeed(t *testing.T) {
 		wantErr   bool
 		wantFound bool
 	}{
-		{name: "the mediator's own log, on disk", ws: "ws-fixer", write: true, wantFound: true},
-		{name: "the mediator's own log, aged out", ws: "ws-fixer", wantErr: true},
+		{name: "the lead's own log, on disk", ws: "ws-fixer", write: true, wantFound: true},
+		{name: "the lead's own log, aged out", ws: "ws-fixer", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -222,7 +222,7 @@ func TestAMediatorsGateLogResolvesInItsOwnFeed(t *testing.T) {
 	}
 }
 
-func TestAWorkspaceThatIsNoMediatorCannotResolveATokenNamingItself(t *testing.T) {
+func TestAWorkspaceThatIsNoLeadCannotResolveATokenNamingItself(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 
@@ -236,41 +236,41 @@ func TestAWorkspaceThatIsNoMediatorCannotResolveATokenNamingItself(t *testing.T)
 	}
 }
 
-// EVERY GATE'S LOG HAS ONE SHAPE: a queue merge's and a mediator's are named
+// EVERY GATE'S LOG HAS ONE SHAPE: a queue merge's and a lead's are named
 // by testsLogOf, so each is resolved and pruned alike.
 func TestEveryGatesLogIsNamedByOneShape(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
 	// Act
-	merge, mediator := h.o.testLog("abc123", 2), h.o.fixGateLog("def456", 3)
+	merge, lead := h.o.testLog("abc123", 2), h.o.fixGateLog("def456", 3)
 
 	// Assert
-	if merge != h.o.testsLogOf("abc123", 2) || mediator != h.o.testsLogOf("def456", 3) {
-		t.Fatalf("merge %+v, mediator %+v; want both named by testsLogOf", merge, mediator)
+	if merge != h.o.testsLogOf("abc123", 2) || lead != h.o.testsLogOf("def456", 3) {
+		t.Fatalf("merge %+v, lead %+v; want both named by testsLogOf", merge, lead)
 	}
-	if !IsLog(filepath.Base(merge.path)) || !IsLog(filepath.Base(mediator.path)) || mediator.token != "def456/3" {
-		t.Fatalf("merge %+v, mediator %+v; want logs the retention pass knows, tokens key/round", merge, mediator)
+	if !IsLog(filepath.Base(merge.path)) || !IsLog(filepath.Base(lead.path)) || lead.token != "def456/3" {
+		t.Fatalf("merge %+v, lead %+v; want logs the retention pass knows, tokens key/round", merge, lead)
 	}
 }
 
 func TestAFixGateRowIsARootCardRow(t *testing.T) {
 	// Arrange
-	f := wsm.RemediationFinish{Workspace: "mediator", StartedAt: time.UnixMilli(5)}
+	f := wsm.RemediationFinish{Workspace: "lead", StartedAt: time.UnixMilli(5)}
 	card := &frontendv1.FeedFixGate{}
 
 	// Act
 	row := fixGateRow(f, 2, card)
 
 	// Assert
-	want := feedid.RootCardRow("mediator", feedid.RowKey{Kind: feedid.KindFixGate, ID: "5-2"},
+	want := feedid.RootCardRow("lead", feedid.RowKey{Kind: feedid.KindFixGate, ID: "5-2"},
 		&frontendv1.FeedTurnActivity{Unit: &frontendv1.FeedTurnActivity_FixGate{FixGate: card}})
 	if !proto.Equal(row, want) {
 		t.Fatalf("row = %v, want the shared root card row %v", row, want)
 	}
 }
 
-func TestAMediatorsFailingGateRecordsItsCasesForTheMediatorsReruns(t *testing.T) {
+func TestALeadsFailingGateRecordsItsCasesForTheLeadsReruns(t *testing.T) {
 	// Arrange
 	h := finishing(t)
 	h.runner.runs = []scriptedRun{{Output: failedUnit("daemon:internal/merge#00", "daemon", "--- FAIL: TestA (0.01s)") + "[agent-repl-tests] daemon: FAILED in 2s\n", Code: 1}}
@@ -281,6 +281,6 @@ func TestAMediatorsFailingGateRecordsItsCasesForTheMediatorsReruns(t *testing.T)
 	// Assert
 	got := h.db.testCases["ws-fixer"]
 	if len(got) != 1 || testcases.Key(got[0]) != testcases.Key(testcases.GoPackage(moduleRoot+"daemon/internal/merge", []string{"TestA"})) {
-		t.Fatalf("recorded %v for the mediator, want its gate's failing TestA", got)
+		t.Fatalf("recorded %v for the lead, want its gate's failing TestA", got)
 	}
 }

@@ -868,7 +868,7 @@ export type FeedRow = Message<"frontend.v1.FeedRow"> & {
    * the stamp on the row it draws and shows it while the row's card is
    * hovered. SET on a prompt (user or agent), a response, a tool call, a
    * skill, a hook, a permission, a question, a shell, a subagent (sync or
-   * detached), a merge, and a deploy mediator's fix gate. UNSET on every
+   * detached), a merge, and a merge queue lead's fix gate. UNSET on every
    * other kind, whose bubble shows nothing in the footer when hovered.
    *
    * @generated from field: optional frontend.v1.FeedHoverStamp hover = 25;
@@ -2074,7 +2074,7 @@ export type FeedTurnActivity = Message<"frontend.v1.FeedTurnActivity"> & {
   } | {
     /**
      * A DEPLOY MEDIATOR'S FIX AT ITS GATE: the full suite its finish runs
-     * before the fix lands, drawn in the mediator's own feed as a merge
+     * before the fix lands, drawn in the lead's own feed as a merge
      * bubble with the tests tab's content alone. See FeedFixGate.
      *
      * @generated from field: frontend.v1.FeedFixGate fix_gate = 13;
@@ -2084,7 +2084,7 @@ export type FeedTurnActivity = Message<"frontend.v1.FeedTurnActivity"> & {
   } | {
     /**
      * A DEPLOY'S HOT RELOAD: every service the deploy builds and puts back
-     * into service, drawn in the deploy mediator's own feed as a merge bubble
+     * into service, drawn in the merge queue lead's own feed as a merge bubble
      * whose body lists the services. See FeedHotReload.
      *
      * @generated from field: frontend.v1.FeedHotReload hot_reload = 14;
@@ -12888,7 +12888,7 @@ export const FeedMergeTestsRunOutputSchema: GenMessage<FeedMergeTestsRunOutput> 
 
 /**
  * A DEPLOY MEDIATOR'S FIX AT ITS GATE (owner ruling, 2026-11-19): the full
- * suite the daemon runs on the mediator's branch once its fix finishes,
+ * suite the daemon runs on the lead's branch once its fix finishes,
  * before the fix lands directly (agentrepl.v1.FinishWorkspaceSuccess
  * .landing_directly). Drawn in the MEDIATOR'S OWN FEED, in the merge bubble's
  * frame (head, badge, clock) with no tab strip: its body is the tests tab's
@@ -13001,7 +13001,7 @@ export const FeedFixGateHeadSchema: GenMessage<FeedFixGateHead> = /*@__PURE__*/
  *   │ build 4f2a1c → 9be515                                                 │
  *   │ ✓ build 9s   ✓ install   ◌ replace                                   │
  *   │ ✓ fix-footer       replaced                                   2s     │
- *   │ ◌ deploy-mediator  waits for its turn to end                  48s    │
+ *   │ ◌ deploy-mediator  waits for its turn to end                   48s    │
  *
  * THE DAEMON RESOLVES EVERY WORD. The client draws each state's words, its
  * glyph and its clock, and derives nothing: no count, no order, no summary.

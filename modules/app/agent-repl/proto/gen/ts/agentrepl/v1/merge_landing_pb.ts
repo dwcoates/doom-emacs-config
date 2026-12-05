@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/merge_landing.proto.
  */
 export const file_agentrepl_v1_merge_landing: GenFile = /*@__PURE__*/
-  fileDesc("CiBhZ2VudHJlcGwvdjEvbWVyZ2VfbGFuZGluZy5wcm90bxIMYWdlbnRyZXBsLnYxIlQKFU1lcmdlTGFuZGluZ1dvcmtzcGFjZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEgwKBG5hbWUYAiABKAkijQEKGE1lcmdlTGFuZGluZ1Rocm91Z2hRdWV1ZRI2Cgl3b3Jrc3BhY2UYASABKAsyIy5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nV29ya3NwYWNlEg4KBmJyYW5jaBgCIAEoCRITCgtsYW5kZWRfaGVhZBgDIAEoCRIUCgxsYW5kZWRfYXRfbXMYBCABKAMi1AEKFU1lcmdlTGFuZGluZ090aGVyd2lzZRI7Cgl3b3Jrc3BhY2UYASABKAsyIy5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nV29ya3NwYWNlSACIAQESDgoGYnJhbmNoGAIgASgJEhMKC2xhbmRlZF9oZWFkGAMgASgJEhQKDGxhbmRlZF9hdF9tcxgEIAEoAxI1CgRwYXRoGAUgASgLMicuYWdlbnRyZXBsLnYxLk1lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhCDAoKX3dvcmtzcGFjZSKCAgoZTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aBJKCgxxdWV1ZV9ieXBhc3MYASABKAsyMi5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aFF1ZXVlQnlwYXNzSAASUAoPZGVwbG95X21lZGlhdG9yGAIgASgLMjUuYWdlbnRyZXBsLnYxLk1lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhEZXBsb3lNZWRpYXRvckgAEj8KBmRpcmVjdBgDIAEoCzItLmFnZW50cmVwbC52MS5NZXJnZUxhbmRpbmdPdGhlcndpc2VQYXRoRGlyZWN0SABCBgoEcGF0aCImCiRNZXJnZUxhbmRpbmdPdGhlcndpc2VQYXRoUXVldWVCeXBhc3MiKQonTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aERlcGxveU1lZGlhdG9yIiEKH01lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhEaXJlY3RCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
+  fileDesc("CiBhZ2VudHJlcGwvdjEvbWVyZ2VfbGFuZGluZy5wcm90bxIMYWdlbnRyZXBsLnYxIlQKFU1lcmdlTGFuZGluZ1dvcmtzcGFjZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEgwKBG5hbWUYAiABKAkijQEKGE1lcmdlTGFuZGluZ1Rocm91Z2hRdWV1ZRI2Cgl3b3Jrc3BhY2UYASABKAsyIy5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nV29ya3NwYWNlEg4KBmJyYW5jaBgCIAEoCRITCgtsYW5kZWRfaGVhZBgDIAEoCRIUCgxsYW5kZWRfYXRfbXMYBCABKAMi1AEKFU1lcmdlTGFuZGluZ090aGVyd2lzZRI7Cgl3b3Jrc3BhY2UYASABKAsyIy5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nV29ya3NwYWNlSACIAQESDgoGYnJhbmNoGAIgASgJEhMKC2xhbmRlZF9oZWFkGAMgASgJEhQKDGxhbmRlZF9hdF9tcxgEIAEoAxI1CgRwYXRoGAUgASgLMicuYWdlbnRyZXBsLnYxLk1lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhCDAoKX3dvcmtzcGFjZSKTAgoZTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aBJKCgxxdWV1ZV9ieXBhc3MYASABKAsyMi5hZ2VudHJlcGwudjEuTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aFF1ZXVlQnlwYXNzSAASYQoQbWVyZ2VfcXVldWVfbGVhZBgCIAEoCzI1LmFnZW50cmVwbC52MS5NZXJnZUxhbmRpbmdPdGhlcndpc2VQYXRoTWVyZ2VRdWV1ZUxlYWRIAFIOZGVwbG95TWVkaWF0b3ISPwoGZGlyZWN0GAMgASgLMi0uYWdlbnRyZXBsLnYxLk1lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhEaXJlY3RIAEIGCgRwYXRoIiYKJE1lcmdlTGFuZGluZ090aGVyd2lzZVBhdGhRdWV1ZUJ5cGFzcyIpCidNZXJnZUxhbmRpbmdPdGhlcndpc2VQYXRoTWVyZ2VRdWV1ZUxlYWQiIQofTWVyZ2VMYW5kaW5nT3RoZXJ3aXNlUGF0aERpcmVjdEIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
 
 /**
  * The workspace whose landing it was, with its name as it stood when the
@@ -177,13 +177,13 @@ export type MergeLandingOtherwisePath = Message<"agentrepl.v1.MergeLandingOtherw
     case: "queueBypass";
   } | {
     /**
-     * The repository's deploy mediator's own fix, landed directly by the
+     * The repository's merge queue lead's own fix, landed directly by the
      * daemon's remediation finish.
      *
-     * @generated from field: agentrepl.v1.MergeLandingOtherwisePathDeployMediator deploy_mediator = 2;
+     * @generated from field: agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead merge_queue_lead = 2 [json_name = "deployMediator"];
      */
-    value: MergeLandingOtherwisePathDeployMediator;
-    case: "deployMediator";
+    value: MergeLandingOtherwisePathMergeQueueLead;
+    case: "mergeQueueLead";
   } | {
     /**
      * land-direct.sh run by a caller holding neither role: no workspace, or
@@ -219,18 +219,18 @@ export const MergeLandingOtherwisePathQueueBypassSchema: GenMessage<MergeLanding
   messageDesc(file_agentrepl_v1_merge_landing, 4);
 
 /**
- * A deploy mediator's landing. No fields: the arm is the fact.
+ * A merge queue lead's landing. No fields: the arm is the fact.
  *
- * @generated from message agentrepl.v1.MergeLandingOtherwisePathDeployMediator
+ * @generated from message agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead
  */
-export type MergeLandingOtherwisePathDeployMediator = Message<"agentrepl.v1.MergeLandingOtherwisePathDeployMediator"> & {
+export type MergeLandingOtherwisePathMergeQueueLead = Message<"agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.MergeLandingOtherwisePathDeployMediator.
- * Use `create(MergeLandingOtherwisePathDeployMediatorSchema)` to create a new message.
+ * Describes the message agentrepl.v1.MergeLandingOtherwisePathMergeQueueLead.
+ * Use `create(MergeLandingOtherwisePathMergeQueueLeadSchema)` to create a new message.
  */
-export const MergeLandingOtherwisePathDeployMediatorSchema: GenMessage<MergeLandingOtherwisePathDeployMediator> = /*@__PURE__*/
+export const MergeLandingOtherwisePathMergeQueueLeadSchema: GenMessage<MergeLandingOtherwisePathMergeQueueLead> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_merge_landing, 5);
 
 /**

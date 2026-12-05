@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_update_merge_queue.proto.
  */
 export const file_agentrepl_v1_endpoint_update_merge_queue: GenFile = /*@__PURE__*/
-  fileDesc("Ci5hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX21lcmdlX3F1ZXVlLnByb3RvEgxhZ2VudHJlcGwudjEi9wYKF1VwZGF0ZU1lcmdlUXVldWVSZXF1ZXN0EjQKBXBhdXNlGAEgASgLMiMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVQYXVzZUgAEjYKBnJlc3VtZRgCIAEoCzIkLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlUmVzdW1lSAASNAoFZXZpY3QYAyABKAsyIy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUV2aWN0SAASNwoHbW92ZV91cBgHIAEoCzIkLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTW92ZVVwSAASOwoJbW92ZV9kb3duGAggASgLMiYuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlRG93bkgAEjcKB21vdmVfdG8YDiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVUb0gAEjwKCW1lZGlhdGlvbhgPIAEoCzInLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTWVkaWF0aW9uSAASTQoScmVsZWFzZV9lc2NhbGF0aW9uGBAgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVSZWxlYXNlRXNjYWxhdGlvbkgAEjcKB2dpdmVfdXAYESABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUdpdmVVcEgAEkcKD2lnbm9yZWRfcmVjb3JkcxgSIAEoCzIsLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlSWdub3JlZFJlY29yZHNIABIyCgRtb3ZlGBMgASgLMiIuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlSAASMwoJcmVxdWVzdGVyGA0gASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlckIICgZhY3Rpb25KBAgEEAVKBAgFEAZKBAgGEAdKBAgJEApKBAgKEAtKBAgLEAxKBAgMEA1SBWZyb250Ug1ob2xkX3JvbGxvdXRzUhByZWxlYXNlX3JvbGxvdXRzUglzdWJzY3JpYmVSC3Vuc3Vic2NyaWJlUg5kaXNhYmxlX3JhY2luZ1INZW5hYmxlX3JhY2luZyKwAQoeVXBkYXRlTWVyZ2VRdWV1ZUlnbm9yZWRSZWNvcmRzEj4KA2FkZBgBIAEoCzIvLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlSWdub3JlZFJlY29yZHNBZGRIABJECgZyZW1vdmUYAiABKAsyMi5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUlnbm9yZWRSZWNvcmRzUmVtb3ZlSABCCAoGY2hhbmdlIl8KIVVwZGF0ZU1lcmdlUXVldWVJZ25vcmVkUmVjb3Jkc0FkZBItCgRraW5kGAEgASgLMh8uYWdlbnRyZXBsLnYxLklnbm9yZWRSZWNvcmRLaW5kEgsKA3doeRgCIAEoCSJVCiRVcGRhdGVNZXJnZVF1ZXVlSWdub3JlZFJlY29yZHNSZW1vdmUSLQoEa2luZBgBIAEoCzIfLmFnZW50cmVwbC52MS5JZ25vcmVkUmVjb3JkS2luZCJaChFJZ25vcmVkUmVjb3JkS2luZBIRCglvcGVyYXRpb24YASABKAkSHQoQbWVzc2FnZV9jb250YWlucxgCIAEoCUgAiAEBQhMKEV9tZXNzYWdlX2NvbnRhaW5zInsKFVVwZGF0ZU1lcmdlUXVldWVQYXVzZRI0CgpyZXBvc2l0b3J5GAEgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWZIAIgBARIMCgRoYXJkGAIgASgIEg8KB3RvX2xhbmQYAyABKAhCDQoLX3JlcG9zaXRvcnkiVAohVXBkYXRlTWVyZ2VRdWV1ZVJlbGVhc2VFc2NhbGF0aW9uEi8KCnJlcG9zaXRvcnkYASABKAsyGy53b3Jrc3BhY2UudjEuUmVwb3NpdG9yeVJlZiJXChZVcGRhdGVNZXJnZVF1ZXVlR2l2ZVVwEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSDgoGcmVhc29uGAIgASgJIl0KFlVwZGF0ZU1lcmdlUXVldWVSZXN1bWUSNAoKcmVwb3NpdG9yeRgBIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmSACIAQFCDQoLX3JlcG9zaXRvcnkiRgoVVXBkYXRlTWVyZ2VRdWV1ZUV2aWN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiHwodVXBkYXRlTWVyZ2VRdWV1ZURpc2FibGVSYWNpbmciHgocVXBkYXRlTWVyZ2VRdWV1ZUVuYWJsZVJhY2luZyJHChZVcGRhdGVNZXJnZVF1ZXVlTW92ZVVwEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYiSQoYVXBkYXRlTWVyZ2VRdWV1ZU1vdmVEb3duEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYirgEKFlVwZGF0ZU1lcmdlUXVldWVNb3ZlVG8SLQoJd29ya3NwYWNlGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIuCghhaGVhZF9vZhgCIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZIABIsCgZiZWhpbmQYAyABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSABCBwoFcGxhY2UitgIKFFVwZGF0ZU1lcmdlUXVldWVNb3ZlEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSOAoFZnJvbnQYAiABKAsyJy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVGcm9udEgAEjYKBGJhY2sYAyABKAsyJi5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCYWNrSAASOgoGYmVoaW5kGAQgASgLMiguYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmVoaW5kSAASOAoFaW5kZXgYBSABKAsyJy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVJbmRleEgAQgcKBXBsYWNlIhsKGVVwZGF0ZU1lcmdlUXVldWVNb3ZlRnJvbnQiGgoYVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCYWNrIisKGlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmVoaW5kEg0KBW1lcmdlGAEgASgJIioKGVVwZGF0ZU1lcmdlUXVldWVNb3ZlSW5kZXgSDQoFaW5kZXgYASABKA0ihQIKGVVwZGF0ZU1lcmdlUXVldWVNZWRpYXRpb24SQQoHYXBwcm92ZRgBIAEoCzIuLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTWVkaWF0aW9uQXBwcm92ZUgAEkMKCGVzY2FsYXRlGAIgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNZWRpYXRpb25Fc2NhbGF0ZUgAEkMKCGRpc3BhdGNoGAQgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNZWRpYXRpb25EaXNwYXRjaEgAEg8KB3N1bW1hcnkYAyABKAlCCgoIZGVjaXNpb24iUAogVXBkYXRlTWVyZ2VRdWV1ZU1lZGlhdGlvbkFwcHJvdmUSLAoHaWdub3JlZBgBIAMoCzIbLmFnZW50cmVwbC52MS5EZXBsb3lQcm9ibGVtIlIKIVVwZGF0ZU1lcmdlUXVldWVNZWRpYXRpb25Fc2NhbGF0ZRItCghwcm9ibGVtcxgBIAMoCzIbLmFnZW50cmVwbC52MS5EZXBsb3lQcm9ibGVtIm4KIVVwZGF0ZU1lcmdlUXVldWVNZWRpYXRpb25EaXNwYXRjaBItCghwcm9ibGVtcxgBIAMoCzIbLmFnZW50cmVwbC52MS5EZXBsb3lQcm9ibGVtSgQIAhADSgQIAxAEUgdyZXN0b3JlUgVmcmVzaCJuCg1EZXBsb3lQcm9ibGVtEhEKCXN0YXRlbWVudBgBIAEoCRIQCghldmlkZW5jZRgCIAMoCRI4Cg1yYWNlX2ZpbmRpbmdzGAMgAygLMiEuYWdlbnRyZXBsLnYxLlF1ZXVlUmFjZUZpbmRpbmdSZWYiMgoTUXVldWVSYWNlRmluZGluZ1JlZhINCgVzdWl0ZRgBIAEoCRIMCgR0ZXN0GAIgASgJIpQBChhVcGRhdGVNZXJnZVF1ZXVlUmVzcG9uc2USOAoHc3VjY2VzcxgBIAEoCzIlLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlU3VjY2Vzc0gAEjQKBWVycm9yGAIgASgLMiMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVFcnJvckgAQggKBnJlc3VsdCIZChdVcGRhdGVNZXJnZVF1ZXVlU3VjY2VzcyKTDQoVVXBkYXRlTWVyZ2VRdWV1ZUVycm9yEksKEXVua25vd25fd29ya3NwYWNlGAEgASgLMi4uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVVbmtub3duV29ya3NwYWNlSAASVAoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIyLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlV29ya3NwYWNlUmVmTWlzbWF0Y2hIABJLChF0cmFuc2ZlcnJpbmdfYXdheRgDIAEoCzIuLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlVHJhbnNmZXJyaW5nQXdheUgAEkYKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIrLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm90WWV0QWRvcHRlZEgAEkUKDmFscmVhZHlfcGF1c2VkGAUgASgLMisuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVBbHJlYWR5UGF1c2VkSAASPQoKbm90X3BhdXNlZBgGIAEoCzInLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm90UGF1c2VkSAASTwoUbm9fc3VjaF9xdWV1ZWRfbWVyZ2UYByABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU5vU3VjaFF1ZXVlZE1lcmdlSAASTQoSdW5rbm93bl9yZXBvc2l0b3J5GAggASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVVbmtub3duUmVwb3NpdG9yeUgAEkEKDG5vdF9tZWRpYXRvchgPIAEoCzIpLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm90TWVkaWF0b3JIABJKChFub19tZWRpYXRpb25fb3dlZBgQIAEoCzItLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm9NZWRpYXRpb25Pd2VkSAASWgoZcmVtZWRpYXRpb25fYm91bmRfcmVhY2hlZBgSIAEoCzI1LmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlUmVtZWRpYXRpb25Cb3VuZFJlYWNoZWRIABJJChBwcm9ibGVtc191bm93bmVkGBMgASgLMi0uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVQcm9ibGVtc1Vub3duZWRIABJNChJwcm9ibGVtc19yZWN1cnJpbmcYFCABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZVByb2JsZW1zUmVjdXJyaW5nSAASTAoSbm9fZXNjYWxhdGlvbl9oZWxkGBUgASgLMi4uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVOb0VzY2FsYXRpb25IZWxkSAASRAoObm9fcmVwYWlyX3R1cm4YFiABKAsyKi5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU5vUmVwYWlyVHVybkgAElgKHHBsYWNlbWVudF9iZWhpbmRfbm90X2luX2xpbmUYFyABKAsyMC5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZE5vdEluTGluZUgAEksKEmluZGV4X291dF9vZl9yYW5nZRgYIAEoCzItLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlSW5kZXhPdXRPZlJhbmdlSAASQQoMbW92ZV9ibG9ja2VkGBkgASgLMikuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEgAElAKFHVua25vd25fcmFjZV9maW5kaW5nGBogASgLMjAuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVVbmtub3duUmFjZUZpbmRpbmdIAEIHCgVjYXVzZUoECAkQCkoECAoQC0oECAsQDEoECAwQDUoECA0QDkoECA4QD0oECBEQElIVcm9sbG91dHNfYWxyZWFkeV9oZWxkUhFyb2xsb3V0c19ub3RfaGVsZFIObm90X3N1YnNjcmliZWRSEXN1YnNjcmliZXJfY2xvc2VkUhdyYWNpbmdfYWxyZWFkeV9kaXNhYmxlZFITcmFjaW5nX25vdF9kaXNhYmxlZFIZbm9fcmVtZWRpYXRpb25fdG9fcmVzdG9yZSIiCiBVcGRhdGVNZXJnZVF1ZXVlVW5rbm93bldvcmtzcGFjZSI8CiRVcGRhdGVNZXJnZVF1ZXVlV29ya3NwYWNlUmVmTWlzbWF0Y2gSFAoMcmVnaXN0cnlfZGlyGAEgASgJIjMKIFVwZGF0ZU1lcmdlUXVldWVUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiQQodVXBkYXRlTWVyZ2VRdWV1ZU5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzIh8KHVVwZGF0ZU1lcmdlUXVldWVBbHJlYWR5UGF1c2VkIhsKGVVwZGF0ZU1lcmdlUXVldWVOb3RQYXVzZWQiIwohVXBkYXRlTWVyZ2VRdWV1ZU5vU3VjaFF1ZXVlZE1lcmdlIkEKH1VwZGF0ZU1lcmdlUXVldWVJbmRleE91dE9mUmFuZ2USDQoFaW5kZXgYASABKA0SDwoHd2FpdGluZxgCIAEoDSIjCiFVcGRhdGVNZXJnZVF1ZXVlVW5rbm93blJlcG9zaXRvcnkiHQobVXBkYXRlTWVyZ2VRdWV1ZU5vdE1lZGlhdG9yIiEKH1VwZGF0ZU1lcmdlUXVldWVOb01lZGlhdGlvbk93ZWQiIgogVXBkYXRlTWVyZ2VRdWV1ZU5vRXNjYWxhdGlvbkhlbGQiHgocVXBkYXRlTWVyZ2VRdWV1ZU5vUmVwYWlyVHVybiJYCiJVcGRhdGVNZXJnZVF1ZXVlVW5rbm93blJhY2VGaW5kaW5nEjIKB2ZpbmRpbmcYASABKAsyIS5hZ2VudHJlcGwudjEuUXVldWVSYWNlRmluZGluZ1JlZiL/AQobVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCbG9ja2VkEkoKC25vdF93YWl0aW5nGAEgASgLMjMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZE5vdFdhaXRpbmdIABJCCgdhdF9lZGdlGAIgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEF0RWRnZUgAEkcKCGFkbWl0dGVkGAMgASgLMjMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEJ5QWRtaXR0ZWRIAEIHCgVjYXVzZSInCiVVcGRhdGVNZXJnZVF1ZXVlTW92ZUJsb2NrZWROb3RXYWl0aW5nIiMKIVVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEF0RWRnZSJjCiVVcGRhdGVNZXJnZVF1ZXVlTW92ZUJsb2NrZWRCeUFkbWl0dGVkEjoKB2Jsb2NrZXIYASABKAsyKS5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCbG9ja2VyIloKG1VwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlchItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEgwKBG5hbWUYAiABKAkiMQofVXBkYXRlTWVyZ2VRdWV1ZVByb2JsZW1zVW5vd25lZBIOCgZncm91cHMYASADKAkiMwohVXBkYXRlTWVyZ2VRdWV1ZVByb2JsZW1zUmVjdXJyaW5nEg4KBmdyb3VwcxgBIAMoCSJRCidVcGRhdGVNZXJnZVF1ZXVlUmVtZWRpYXRpb25Cb3VuZFJlYWNoZWQSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
+  fileDesc("Ci5hZ2VudHJlcGwvdjEvZW5kcG9pbnRfdXBkYXRlX21lcmdlX3F1ZXVlLnByb3RvEgxhZ2VudHJlcGwudjEihwcKF1VwZGF0ZU1lcmdlUXVldWVSZXF1ZXN0EjQKBXBhdXNlGAEgASgLMiMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVQYXVzZUgAEjYKBnJlc3VtZRgCIAEoCzIkLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlUmVzdW1lSAASNAoFZXZpY3QYAyABKAsyIy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUV2aWN0SAASNwoHbW92ZV91cBgHIAEoCzIkLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTW92ZVVwSAASOwoJbW92ZV9kb3duGAggASgLMiYuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlRG93bkgAEjcKB21vdmVfdG8YDiABKAsyJC5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVUb0gAEkwKDGRlcGxveV9jaGVjaxgPIAEoCzIpLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlRGVwbG95Q2hlY2tIAFIJbWVkaWF0aW9uEk0KEnJlbGVhc2VfZXNjYWxhdGlvbhgQIAEoCzIvLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlUmVsZWFzZUVzY2FsYXRpb25IABI3CgdnaXZlX3VwGBEgASgLMiQuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVHaXZlVXBIABJHCg9pZ25vcmVkX3JlY29yZHMYEiABKAsyLC5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUlnbm9yZWRSZWNvcmRzSAASMgoEbW92ZRgTIAEoCzIiLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTW92ZUgAEjMKCXJlcXVlc3RlchgNIAEoCzIgLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VSZXF1ZXN0ZXJCCAoGYWN0aW9uSgQIBBAFSgQIBRAGSgQIBhAHSgQICRAKSgQIChALSgQICxAMSgQIDBANUgVmcm9udFINaG9sZF9yb2xsb3V0c1IQcmVsZWFzZV9yb2xsb3V0c1IJc3Vic2NyaWJlUgt1bnN1YnNjcmliZVIOZGlzYWJsZV9yYWNpbmdSDWVuYWJsZV9yYWNpbmcisAEKHlVwZGF0ZU1lcmdlUXVldWVJZ25vcmVkUmVjb3JkcxI+CgNhZGQYASABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUlnbm9yZWRSZWNvcmRzQWRkSAASRAoGcmVtb3ZlGAIgASgLMjIuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVJZ25vcmVkUmVjb3Jkc1JlbW92ZUgAQggKBmNoYW5nZSJfCiFVcGRhdGVNZXJnZVF1ZXVlSWdub3JlZFJlY29yZHNBZGQSLQoEa2luZBgBIAEoCzIfLmFnZW50cmVwbC52MS5JZ25vcmVkUmVjb3JkS2luZBILCgN3aHkYAiABKAkiVQokVXBkYXRlTWVyZ2VRdWV1ZUlnbm9yZWRSZWNvcmRzUmVtb3ZlEi0KBGtpbmQYASABKAsyHy5hZ2VudHJlcGwudjEuSWdub3JlZFJlY29yZEtpbmQiWgoRSWdub3JlZFJlY29yZEtpbmQSEQoJb3BlcmF0aW9uGAEgASgJEh0KEG1lc3NhZ2VfY29udGFpbnMYAiABKAlIAIgBAUITChFfbWVzc2FnZV9jb250YWlucyJ7ChVVcGRhdGVNZXJnZVF1ZXVlUGF1c2USNAoKcmVwb3NpdG9yeRgBIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmSACIAQESDAoEaGFyZBgCIAEoCBIPCgd0b19sYW5kGAMgASgIQg0KC19yZXBvc2l0b3J5IlQKIVVwZGF0ZU1lcmdlUXVldWVSZWxlYXNlRXNjYWxhdGlvbhIvCgpyZXBvc2l0b3J5GAEgASgLMhsud29ya3NwYWNlLnYxLlJlcG9zaXRvcnlSZWYiVwoWVXBkYXRlTWVyZ2VRdWV1ZUdpdmVVcBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEg4KBnJlYXNvbhgCIAEoCSJdChZVcGRhdGVNZXJnZVF1ZXVlUmVzdW1lEjQKCnJlcG9zaXRvcnkYASABKAsyGy53b3Jrc3BhY2UudjEuUmVwb3NpdG9yeVJlZkgAiAEBQg0KC19yZXBvc2l0b3J5IkYKFVVwZGF0ZU1lcmdlUXVldWVFdmljdBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIh8KHVVwZGF0ZU1lcmdlUXVldWVEaXNhYmxlUmFjaW5nIh4KHFVwZGF0ZU1lcmdlUXVldWVFbmFibGVSYWNpbmciRwoWVXBkYXRlTWVyZ2VRdWV1ZU1vdmVVcBItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIkkKGFVwZGF0ZU1lcmdlUXVldWVNb3ZlRG93bhItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmIq4BChZVcGRhdGVNZXJnZVF1ZXVlTW92ZVRvEi0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSLgoIYWhlYWRfb2YYAiABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmSAASLAoGYmVoaW5kGAMgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkgAQgcKBXBsYWNlIrYCChRVcGRhdGVNZXJnZVF1ZXVlTW92ZRItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEjgKBWZyb250GAIgASgLMicuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlRnJvbnRIABI2CgRiYWNrGAMgASgLMiYuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmFja0gAEjoKBmJlaGluZBgEIAEoCzIoLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTW92ZUJlaGluZEgAEjgKBWluZGV4GAUgASgLMicuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlSW5kZXhIAEIHCgVwbGFjZSIbChlVcGRhdGVNZXJnZVF1ZXVlTW92ZUZyb250IhoKGFVwZGF0ZU1lcmdlUXVldWVNb3ZlQmFjayIrChpVcGRhdGVNZXJnZVF1ZXVlTW92ZUJlaGluZBINCgVtZXJnZRgBIAEoCSIqChlVcGRhdGVNZXJnZVF1ZXVlTW92ZUluZGV4Eg0KBWluZGV4GAEgASgNIo0CChtVcGRhdGVNZXJnZVF1ZXVlRGVwbG95Q2hlY2sSQwoHYXBwcm92ZRgBIAEoCzIwLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlRGVwbG95Q2hlY2tBcHByb3ZlSAASRQoIZXNjYWxhdGUYAiABKAsyMS5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZURlcGxveUNoZWNrRXNjYWxhdGVIABJFCghkaXNwYXRjaBgEIAEoCzIxLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlRGVwbG95Q2hlY2tEaXNwYXRjaEgAEg8KB3N1bW1hcnkYAyABKAlCCgoIZGVjaXNpb24iUgoiVXBkYXRlTWVyZ2VRdWV1ZURlcGxveUNoZWNrQXBwcm92ZRIsCgdpZ25vcmVkGAEgAygLMhsuYWdlbnRyZXBsLnYxLkRlcGxveVByb2JsZW0iVAojVXBkYXRlTWVyZ2VRdWV1ZURlcGxveUNoZWNrRXNjYWxhdGUSLQoIcHJvYmxlbXMYASADKAsyGy5hZ2VudHJlcGwudjEuRGVwbG95UHJvYmxlbSJwCiNVcGRhdGVNZXJnZVF1ZXVlRGVwbG95Q2hlY2tEaXNwYXRjaBItCghwcm9ibGVtcxgBIAMoCzIbLmFnZW50cmVwbC52MS5EZXBsb3lQcm9ibGVtSgQIAhADSgQIAxAEUgdyZXN0b3JlUgVmcmVzaCJuCg1EZXBsb3lQcm9ibGVtEhEKCXN0YXRlbWVudBgBIAEoCRIQCghldmlkZW5jZRgCIAMoCRI4Cg1yYWNlX2ZpbmRpbmdzGAMgAygLMiEuYWdlbnRyZXBsLnYxLlF1ZXVlUmFjZUZpbmRpbmdSZWYiMgoTUXVldWVSYWNlRmluZGluZ1JlZhINCgVzdWl0ZRgBIAEoCRIMCgR0ZXN0GAIgASgJIpQBChhVcGRhdGVNZXJnZVF1ZXVlUmVzcG9uc2USOAoHc3VjY2VzcxgBIAEoCzIlLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlU3VjY2Vzc0gAEjQKBWVycm9yGAIgASgLMiMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVFcnJvckgAQggKBnJlc3VsdCIZChdVcGRhdGVNZXJnZVF1ZXVlU3VjY2VzcyLEDQoVVXBkYXRlTWVyZ2VRdWV1ZUVycm9yEksKEXVua25vd25fd29ya3NwYWNlGAEgASgLMi4uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVVbmtub3duV29ya3NwYWNlSAASVAoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIyLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlV29ya3NwYWNlUmVmTWlzbWF0Y2hIABJLChF0cmFuc2ZlcnJpbmdfYXdheRgDIAEoCzIuLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlVHJhbnNmZXJyaW5nQXdheUgAEkYKD25vdF95ZXRfYWRvcHRlZBgEIAEoCzIrLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm90WWV0QWRvcHRlZEgAEkUKDmFscmVhZHlfcGF1c2VkGAUgASgLMisuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVBbHJlYWR5UGF1c2VkSAASPQoKbm90X3BhdXNlZBgGIAEoCzInLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm90UGF1c2VkSAASTwoUbm9fc3VjaF9xdWV1ZWRfbWVyZ2UYByABKAsyLy5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU5vU3VjaFF1ZXVlZE1lcmdlSAASTQoSdW5rbm93bl9yZXBvc2l0b3J5GAggASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVVbmtub3duUmVwb3NpdG9yeUgAElwKFG5vdF9tZXJnZV9xdWV1ZV9sZWFkGA8gASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVOb3RNZXJnZVF1ZXVlTGVhZEgAUgtub3RNZWRpYXRvchJgChRub19kZXBsb3lfY2hlY2tfb3dlZBgQIAEoCzIvLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm9EZXBsb3lDaGVja093ZWRIAFIPbm9NZWRpYXRpb25Pd2VkEloKGXJlbWVkaWF0aW9uX2JvdW5kX3JlYWNoZWQYEiABKAsyNS5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZVJlbWVkaWF0aW9uQm91bmRSZWFjaGVkSAASSQoQcHJvYmxlbXNfdW5vd25lZBgTIAEoCzItLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlUHJvYmxlbXNVbm93bmVkSAASTQoScHJvYmxlbXNfcmVjdXJyaW5nGBQgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVQcm9ibGVtc1JlY3VycmluZ0gAEkwKEm5vX2VzY2FsYXRpb25faGVsZBgVIAEoCzIuLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTm9Fc2NhbGF0aW9uSGVsZEgAEkQKDm5vX3JlcGFpcl90dXJuGBYgASgLMiouYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVOb1JlcGFpclR1cm5IABJYChxwbGFjZW1lbnRfYmVoaW5kX25vdF9pbl9saW5lGBcgASgLMjAuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnRCZWhpbmROb3RJbkxpbmVIABJLChJpbmRleF9vdXRfb2ZfcmFuZ2UYGCABKAsyLS5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZUluZGV4T3V0T2ZSYW5nZUgAEkEKDG1vdmVfYmxvY2tlZBgZIAEoCzIpLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlTW92ZUJsb2NrZWRIABJQChR1bmtub3duX3JhY2VfZmluZGluZxgaIAEoCzIwLmFnZW50cmVwbC52MS5VcGRhdGVNZXJnZVF1ZXVlVW5rbm93blJhY2VGaW5kaW5nSABCBwoFY2F1c2VKBAgJEApKBAgKEAtKBAgLEAxKBAgMEA1KBAgNEA5KBAgOEA9KBAgREBJSFXJvbGxvdXRzX2FscmVhZHlfaGVsZFIRcm9sbG91dHNfbm90X2hlbGRSDm5vdF9zdWJzY3JpYmVkUhFzdWJzY3JpYmVyX2Nsb3NlZFIXcmFjaW5nX2FscmVhZHlfZGlzYWJsZWRSE3JhY2luZ19ub3RfZGlzYWJsZWRSGW5vX3JlbWVkaWF0aW9uX3RvX3Jlc3RvcmUiIgogVXBkYXRlTWVyZ2VRdWV1ZVVua25vd25Xb3Jrc3BhY2UiPAokVXBkYXRlTWVyZ2VRdWV1ZVdvcmtzcGFjZVJlZk1pc21hdGNoEhQKDHJlZ2lzdHJ5X2RpchgBIAEoCSIzCiBVcGRhdGVNZXJnZVF1ZXVlVHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIkEKHVVwZGF0ZU1lcmdlUXVldWVOb3RZZXRBZG9wdGVkEhQKB2FkZHJlc3MYASABKAlIAIgBAUIKCghfYWRkcmVzcyIfCh1VcGRhdGVNZXJnZVF1ZXVlQWxyZWFkeVBhdXNlZCIbChlVcGRhdGVNZXJnZVF1ZXVlTm90UGF1c2VkIiMKIVVwZGF0ZU1lcmdlUXVldWVOb1N1Y2hRdWV1ZWRNZXJnZSJBCh9VcGRhdGVNZXJnZVF1ZXVlSW5kZXhPdXRPZlJhbmdlEg0KBWluZGV4GAEgASgNEg8KB3dhaXRpbmcYAiABKA0iIwohVXBkYXRlTWVyZ2VRdWV1ZVVua25vd25SZXBvc2l0b3J5IiMKIVVwZGF0ZU1lcmdlUXVldWVOb3RNZXJnZVF1ZXVlTGVhZCIjCiFVcGRhdGVNZXJnZVF1ZXVlTm9EZXBsb3lDaGVja093ZWQiIgogVXBkYXRlTWVyZ2VRdWV1ZU5vRXNjYWxhdGlvbkhlbGQiHgocVXBkYXRlTWVyZ2VRdWV1ZU5vUmVwYWlyVHVybiJYCiJVcGRhdGVNZXJnZVF1ZXVlVW5rbm93blJhY2VGaW5kaW5nEjIKB2ZpbmRpbmcYASABKAsyIS5hZ2VudHJlcGwudjEuUXVldWVSYWNlRmluZGluZ1JlZiL/AQobVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCbG9ja2VkEkoKC25vdF93YWl0aW5nGAEgASgLMjMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZE5vdFdhaXRpbmdIABJCCgdhdF9lZGdlGAIgASgLMi8uYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEF0RWRnZUgAEkcKCGFkbWl0dGVkGAMgASgLMjMuYWdlbnRyZXBsLnYxLlVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEJ5QWRtaXR0ZWRIAEIHCgVjYXVzZSInCiVVcGRhdGVNZXJnZVF1ZXVlTW92ZUJsb2NrZWROb3RXYWl0aW5nIiMKIVVwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlZEF0RWRnZSJjCiVVcGRhdGVNZXJnZVF1ZXVlTW92ZUJsb2NrZWRCeUFkbWl0dGVkEjoKB2Jsb2NrZXIYASABKAsyKS5hZ2VudHJlcGwudjEuVXBkYXRlTWVyZ2VRdWV1ZU1vdmVCbG9ja2VyIloKG1VwZGF0ZU1lcmdlUXVldWVNb3ZlQmxvY2tlchItCgl3b3Jrc3BhY2UYASABKAsyGi53b3Jrc3BhY2UudjEuV29ya3NwYWNlUmVmEgwKBG5hbWUYAiABKAkiMQofVXBkYXRlTWVyZ2VRdWV1ZVByb2JsZW1zVW5vd25lZBIOCgZncm91cHMYASADKAkiMwohVXBkYXRlTWVyZ2VRdWV1ZVByb2JsZW1zUmVjdXJyaW5nEg4KBmdyb3VwcxgBIAMoCSJRCidVcGRhdGVNZXJnZVF1ZXVlUmVtZWRpYXRpb25Cb3VuZFJlYWNoZWQSJgoecmVtZWRpYXRpb25zX2JlZm9yZV9lc2NhbGF0aW9uGAEgASgNQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.UpdateMergeQueueRequest
@@ -91,10 +91,10 @@ export type UpdateMergeQueueRequest = Message<"agentrepl.v1.UpdateMergeQueueRequ
      * (repoconfig.v1.LifecycleConfig.deploy_checks). Only the chain's intake
      * may decide, and only while a check is owed. (Added 2026-11-13.)
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueMediation mediation = 15;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueDeployCheck deploy_check = 15 [json_name = "mediation"];
      */
-    value: UpdateMergeQueueMediation;
-    case: "mediation";
+    value: UpdateMergeQueueDeployCheck;
+    case: "deployCheck";
   } | {
     /**
      * Release the hold a repository's escalation puts on its queue: the
@@ -123,13 +123,13 @@ export type UpdateMergeQueueRequest = Message<"agentrepl.v1.UpdateMergeQueueRequ
     case: "giveUp";
   } | {
     /**
-     * The deploy mediator records, or withdraws, a kind of log record the
+     * The merge queue lead records, or withdraws, a kind of log record the
      * deploy checks leave out: a fault of something outside agent-repl that
      * passes on its own, or a one-off the user's own action causes. The
      * daemon drops every record that matches one before it judges whether a
      * deploy's window holds anything, and before it writes the window's
-     * digest, so a window holding only such records runs no mediator. Only a
-     * repository's deploy mediator may change them. (Added 2026-11-19.)
+     * digest, so a window holding only such records runs no lead. Only a
+     * repository's merge queue lead may change them. (Added 2026-11-19.)
      *
      * @generated from field: agentrepl.v1.UpdateMergeQueueIgnoredRecords ignored_records = 18;
      */
@@ -274,7 +274,7 @@ export type IgnoredRecordKind = Message<"agentrepl.v1.IgnoredRecordKind"> & {
    * Text the record's `message` must hold for the record to match. UNSET
    * matches every record of the operation. An operation that logs both a
    * fault of its own and one that passes names the passing one here, so its
-   * real faults still reach the mediator.
+   * real faults still reach the lead.
    *
    * @generated from field: optional string message_contains = 2;
    */
@@ -729,22 +729,22 @@ export const UpdateMergeQueueMoveIndexSchema: GenMessage<UpdateMergeQueueMoveInd
  * cause never holds the queue, and the intake files it elsewhere (a one-shot
  * through the queue, or a todo row) before deciding on what remains.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueMediation
+ * @generated from message agentrepl.v1.UpdateMergeQueueDeployCheck
  */
-export type UpdateMergeQueueMediation = Message<"agentrepl.v1.UpdateMergeQueueMediation"> & {
+export type UpdateMergeQueueDeployCheck = Message<"agentrepl.v1.UpdateMergeQueueDeployCheck"> & {
   /**
    * REQUIRED. What it decided; the arm IS the decision.
    *
-   * @generated from oneof agentrepl.v1.UpdateMergeQueueMediation.decision
+   * @generated from oneof agentrepl.v1.UpdateMergeQueueDeployCheck.decision
    */
   decision: {
     /**
      * Nothing this deploy caused is wrong. The hold is released, the queue
      * advances, and the chain ends.
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueMediationApprove approve = 1;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueDeployCheckApprove approve = 1;
      */
-    value: UpdateMergeQueueMediationApprove;
+    value: UpdateMergeQueueDeployCheckApprove;
     case: "approve";
   } | {
     /**
@@ -752,9 +752,9 @@ export type UpdateMergeQueueMediation = Message<"agentrepl.v1.UpdateMergeQueueMe
      * the user's to settle. The hold is released, the user is notified, and
      * the chain ends.
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueMediationEscalate escalate = 2;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueDeployCheckEscalate escalate = 2;
      */
-    value: UpdateMergeQueueMediationEscalate;
+    value: UpdateMergeQueueDeployCheckEscalate;
     case: "escalate";
   } | {
     /**
@@ -762,9 +762,9 @@ export type UpdateMergeQueueMediation = Message<"agentrepl.v1.UpdateMergeQueueMe
      * The hold stays, owned by that workspace until its fix's deploy is
      * checked in turn.
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueMediationDispatch dispatch = 4;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueDeployCheckDispatch dispatch = 4;
      */
-    value: UpdateMergeQueueMediationDispatch;
+    value: UpdateMergeQueueDeployCheckDispatch;
     case: "dispatch";
   } | { case: undefined; value?: undefined };
 
@@ -778,24 +778,24 @@ export type UpdateMergeQueueMediation = Message<"agentrepl.v1.UpdateMergeQueueMe
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueMediation.
- * Use `create(UpdateMergeQueueMediationSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueDeployCheck.
+ * Use `create(UpdateMergeQueueDeployCheckSchema)` to create a new message.
  */
-export const UpdateMergeQueueMediationSchema: GenMessage<UpdateMergeQueueMediation> = /*@__PURE__*/
+export const UpdateMergeQueueDeployCheckSchema: GenMessage<UpdateMergeQueueDeployCheck> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 20);
 
 /**
  * The approval. The summary says what was checked.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueMediationApprove
+ * @generated from message agentrepl.v1.UpdateMergeQueueDeployCheckApprove
  */
-export type UpdateMergeQueueMediationApprove = Message<"agentrepl.v1.UpdateMergeQueueMediationApprove"> & {
+export type UpdateMergeQueueDeployCheckApprove = Message<"agentrepl.v1.UpdateMergeQueueDeployCheckApprove"> & {
   /**
-   * The groups the mediator judged ignorable and approves past, each quoting
+   * The groups the lead judged ignorable and approves past, each quoting
    * at least one of its records: a one-off user-driven error, or a record of
-   * the mediator's probably-transient table. They do not count against the
+   * the lead's probably-transient table. They do not count against the
    * approval and are not taken on, so a group that keeps coming back is put
-   * to the mediator again. EMPTY when the window holds only groups taken on.
+   * to the lead again. EMPTY when the window holds only groups taken on.
    *
    * @generated from field: repeated agentrepl.v1.DeployProblem ignored = 1;
    */
@@ -803,10 +803,10 @@ export type UpdateMergeQueueMediationApprove = Message<"agentrepl.v1.UpdateMerge
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueMediationApprove.
- * Use `create(UpdateMergeQueueMediationApproveSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueDeployCheckApprove.
+ * Use `create(UpdateMergeQueueDeployCheckApproveSchema)` to create a new message.
  */
-export const UpdateMergeQueueMediationApproveSchema: GenMessage<UpdateMergeQueueMediationApprove> = /*@__PURE__*/
+export const UpdateMergeQueueDeployCheckApproveSchema: GenMessage<UpdateMergeQueueDeployCheckApprove> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 21);
 
 /**
@@ -815,9 +815,9 @@ export const UpdateMergeQueueMediationApproveSchema: GenMessage<UpdateMergeQueue
  * is the summary and these findings with their evidence, and a desktop
  * notification whose click opens it.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueMediationEscalate
+ * @generated from message agentrepl.v1.UpdateMergeQueueDeployCheckEscalate
  */
-export type UpdateMergeQueueMediationEscalate = Message<"agentrepl.v1.UpdateMergeQueueMediationEscalate"> & {
+export type UpdateMergeQueueDeployCheckEscalate = Message<"agentrepl.v1.UpdateMergeQueueDeployCheckEscalate"> & {
   /**
    * The problems the intake found, most serious first, each with its
    * verbatim evidence. Empty for an escalation that rests on the summary
@@ -829,10 +829,10 @@ export type UpdateMergeQueueMediationEscalate = Message<"agentrepl.v1.UpdateMerg
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueMediationEscalate.
- * Use `create(UpdateMergeQueueMediationEscalateSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueDeployCheckEscalate.
+ * Use `create(UpdateMergeQueueDeployCheckEscalateSchema)` to create a new message.
  */
-export const UpdateMergeQueueMediationEscalateSchema: GenMessage<UpdateMergeQueueMediationEscalate> = /*@__PURE__*/
+export const UpdateMergeQueueDeployCheckEscalateSchema: GenMessage<UpdateMergeQueueDeployCheckEscalate> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 22);
 
 /**
@@ -841,9 +841,9 @@ export const UpdateMergeQueueMediationEscalateSchema: GenMessage<UpdateMergeQueu
  * and their evidence only; it never researches a cause or prescribes a fix,
  * which is the remediation workspace's work.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueMediationDispatch
+ * @generated from message agentrepl.v1.UpdateMergeQueueDeployCheckDispatch
  */
-export type UpdateMergeQueueMediationDispatch = Message<"agentrepl.v1.UpdateMergeQueueMediationDispatch"> & {
+export type UpdateMergeQueueDeployCheckDispatch = Message<"agentrepl.v1.UpdateMergeQueueDeployCheckDispatch"> & {
   /**
    * REQUIRED, at least one. Each problem this deploy caused, in the order
    * the intake judged them most serious first.
@@ -854,10 +854,10 @@ export type UpdateMergeQueueMediationDispatch = Message<"agentrepl.v1.UpdateMerg
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueMediationDispatch.
- * Use `create(UpdateMergeQueueMediationDispatchSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueDeployCheckDispatch.
+ * Use `create(UpdateMergeQueueDeployCheckDispatchSchema)` to create a new message.
  */
-export const UpdateMergeQueueMediationDispatchSchema: GenMessage<UpdateMergeQueueMediationDispatch> = /*@__PURE__*/
+export const UpdateMergeQueueDeployCheckDispatchSchema: GenMessage<UpdateMergeQueueDeployCheckDispatch> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 23);
 
 /**
@@ -890,7 +890,7 @@ export type DeployProblem = Message<"agentrepl.v1.DeployProblem"> & {
    * check's brief names it. A race finding is a test the daemon saw fail in
    * a merge gate and then pass on the same inputs, so its failure is a race
    * and not the branch's doing; the daemon hands every open one to the
-   * deploy mediator's next check. A dispatch naming one takes it on: the
+   * merge queue lead's next check. A dispatch naming one takes it on: the
    * brief of every later check lists it as at work instead of open, until
    * the fix's deploy marks it fixed. EMPTY for a problem the deploy's logs
    * show, which is every problem but a race. A dispatch naming a finding
@@ -1063,26 +1063,26 @@ export type UpdateMergeQueueError = Message<"agentrepl.v1.UpdateMergeQueueError"
     case: "unknownRepository";
   } | {
     /**
-     * A mediation decision from a workspace that is not the intake of a
+     * A deploy check decision from a workspace that is not the intake of a
      * chain of its repository's deploys.
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueNotMediator not_mediator = 15;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueNotMergeQueueLead not_merge_queue_lead = 15 [json_name = "notMediator"];
      */
-    value: UpdateMergeQueueNotMediator;
-    case: "notMediator";
+    value: UpdateMergeQueueNotMergeQueueLead;
+    case: "notMergeQueueLead";
   } | {
     /**
-     * A mediation decision while the intake's repository owes no check.
+     * A deploy check decision while the intake's repository owes no check.
      *
-     * @generated from field: agentrepl.v1.UpdateMergeQueueNoMediationOwed no_mediation_owed = 16;
+     * @generated from field: agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed no_deploy_check_owed = 16 [json_name = "noMediationOwed"];
      */
-    value: UpdateMergeQueueNoMediationOwed;
-    case: "noMediationOwed";
+    value: UpdateMergeQueueNoDeployCheckOwed;
+    case: "noDeployCheckOwed";
   } | {
     /**
      * DEPRECATED (2026-11-20): never answered. It refused a dispatch once the
      * chain had deployed as many remediations in a row as its repository
-     * allowed. The deploy mediator alone now decides what it fixes, so no
+     * allowed. The merge queue lead alone now decides what it fixes, so no
      * dispatch is refused for what its deploy holds. The arm stays declared
      * so a client built before the change still decodes it.
      *
@@ -1094,7 +1094,7 @@ export type UpdateMergeQueueError = Message<"agentrepl.v1.UpdateMergeQueueError"
     /**
      * DEPRECATED (2026-11-19): never answered. It refused an approval while
      * the check's window held a warning or error no one owned. The deploy
-     * mediator alone now decides whether a deploy is approved, so no approval
+     * lead alone now decides whether a deploy is approved, so no approval
      * is refused on what its window holds. The arm stays declared so a
      * client built before the change still decodes it.
      *
@@ -1161,7 +1161,7 @@ export type UpdateMergeQueueError = Message<"agentrepl.v1.UpdateMergeQueueError"
     case: "moveBlocked";
   } | {
     /**
-     * A mediation decision naming a queue race finding its repository does
+     * A deploy check decision naming a queue race finding its repository does
      * not hold, by DeployProblem.race_findings. Nothing was decided.
      * (Added 2026-11-25.)
      *
@@ -1340,31 +1340,31 @@ export const UpdateMergeQueueUnknownRepositorySchema: GenMessage<UpdateMergeQueu
 /**
  * The not-the-intake refusal. No fields: the caller knows who it is.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueNotMediator
+ * @generated from message agentrepl.v1.UpdateMergeQueueNotMergeQueueLead
  */
-export type UpdateMergeQueueNotMediator = Message<"agentrepl.v1.UpdateMergeQueueNotMediator"> & {
+export type UpdateMergeQueueNotMergeQueueLead = Message<"agentrepl.v1.UpdateMergeQueueNotMergeQueueLead"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueNotMediator.
- * Use `create(UpdateMergeQueueNotMediatorSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueNotMergeQueueLead.
+ * Use `create(UpdateMergeQueueNotMergeQueueLeadSchema)` to create a new message.
  */
-export const UpdateMergeQueueNotMediatorSchema: GenMessage<UpdateMergeQueueNotMediator> = /*@__PURE__*/
+export const UpdateMergeQueueNotMergeQueueLeadSchema: GenMessage<UpdateMergeQueueNotMergeQueueLead> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 38);
 
 /**
  * The no-check-owed refusal. No fields.
  *
- * @generated from message agentrepl.v1.UpdateMergeQueueNoMediationOwed
+ * @generated from message agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed
  */
-export type UpdateMergeQueueNoMediationOwed = Message<"agentrepl.v1.UpdateMergeQueueNoMediationOwed"> & {
+export type UpdateMergeQueueNoDeployCheckOwed = Message<"agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed"> & {
 };
 
 /**
- * Describes the message agentrepl.v1.UpdateMergeQueueNoMediationOwed.
- * Use `create(UpdateMergeQueueNoMediationOwedSchema)` to create a new message.
+ * Describes the message agentrepl.v1.UpdateMergeQueueNoDeployCheckOwed.
+ * Use `create(UpdateMergeQueueNoDeployCheckOwedSchema)` to create a new message.
  */
-export const UpdateMergeQueueNoMediationOwedSchema: GenMessage<UpdateMergeQueueNoMediationOwed> = /*@__PURE__*/
+export const UpdateMergeQueueNoDeployCheckOwedSchema: GenMessage<UpdateMergeQueueNoDeployCheckOwed> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_endpoint_update_merge_queue, 39);
 
 /**

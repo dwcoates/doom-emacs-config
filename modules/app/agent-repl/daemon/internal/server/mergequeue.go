@@ -124,22 +124,22 @@ func (s *server) mergeQueueStatus(ctx context.Context, ref *workspacev1.Reposito
 	return out, nil
 }
 
-// mediatingOf renders the deploy check a queue waits on: its stage, the
-// repository's deploy mediator, and the chain's remediations in a row.
-func mediatingOf(m merge.OwedMediation) *agentreplv1.MergeQueueStatusAdvanceMediating {
-	out := &agentreplv1.MergeQueueStatusAdvanceMediating{RemediationsInARow: uint32(m.InARow)}
-	if m.Mediator != "" {
-		out.DeployMediator = &workspacev1.WorkspaceRef{Id: string(m.Mediator)}
+// checkingOf renders the deploy check a queue waits on: its stage, the
+// repository's merge queue lead, and the chain's remediations in a row.
+func checkingOf(m merge.OwedDeployCheck) *agentreplv1.MergeQueueStatusAdvanceChecking {
+	out := &agentreplv1.MergeQueueStatusAdvanceChecking{RemediationsInARow: uint32(m.InARow)}
+	if m.Lead != "" {
+		out.MergeQueueLead = &workspacev1.WorkspaceRef{Id: string(m.Lead)}
 	}
 	switch m.Stage {
 	case merge.CheckRollingOut:
-		out.Stage = &agentreplv1.MergeQueueStatusAdvanceMediating_RollingOut{RollingOut: &agentreplv1.MergeQueueStatusAdvanceMediatingRollingOut{}}
+		out.Stage = &agentreplv1.MergeQueueStatusAdvanceChecking_RollingOut{RollingOut: &agentreplv1.MergeQueueStatusAdvanceCheckingRollingOut{}}
 	case merge.CheckAssessing:
-		out.Stage = &agentreplv1.MergeQueueStatusAdvanceMediating_Assessing{Assessing: &agentreplv1.MergeQueueStatusAdvanceMediatingAssessing{}}
+		out.Stage = &agentreplv1.MergeQueueStatusAdvanceChecking_Assessing{Assessing: &agentreplv1.MergeQueueStatusAdvanceCheckingAssessing{}}
 	case merge.CheckFixing:
-		out.Stage = &agentreplv1.MergeQueueStatusAdvanceMediating_Fixing{Fixing: &agentreplv1.MergeQueueStatusAdvanceMediatingFixing{}}
+		out.Stage = &agentreplv1.MergeQueueStatusAdvanceChecking_Fixing{Fixing: &agentreplv1.MergeQueueStatusAdvanceCheckingFixing{}}
 	case merge.CheckEscalated:
-		out.Stage = &agentreplv1.MergeQueueStatusAdvanceMediating_Escalated{Escalated: &agentreplv1.MergeQueueStatusAdvanceMediatingEscalated{}}
+		out.Stage = &agentreplv1.MergeQueueStatusAdvanceChecking_Escalated{Escalated: &agentreplv1.MergeQueueStatusAdvanceCheckingEscalated{}}
 	default:
 		panic(fmt.Sprintf("server: a deploy check stands at no stage (%+v)", m))
 	}
@@ -152,8 +152,8 @@ func mergeQueueStatusOf(status merge.QueueStatus) *agentreplv1.MergeQueueStatus 
 	switch {
 	case status.Queue.Paused:
 		advance.State = &agentreplv1.MergeQueueStatusAdvance_Paused{Paused: &agentreplv1.MergeQueueStatusAdvancePaused{}}
-	case status.Mediation != nil:
-		advance.State = &agentreplv1.MergeQueueStatusAdvance_Mediating{Mediating: mediatingOf(*status.Mediation)}
+	case status.DeployCheck != nil:
+		advance.State = &agentreplv1.MergeQueueStatusAdvance_Checking{Checking: checkingOf(*status.DeployCheck)}
 	}
 	out := &agentreplv1.MergeQueueStatus{
 		Repository: &workspacev1.RepositoryRef{Id: string(status.Repository.ID), Dir: status.Repository.Dir},

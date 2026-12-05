@@ -158,7 +158,7 @@ type CreateSpec struct {
 	// refuses.
 	originator lifecycleconfig.Originator
 	// standing is whether the create is one of the daemon's own standing
-	// workspaces (mediatorSpec), whose Name is a standing name
+	// workspaces (leadSpec), whose Name is a standing name
 	// (IsStandingName). Settable only inside this package, so no request off
 	// the wire can make one: the naming rule refuses every other create that
 	// name (NameRuleReserved).
@@ -476,20 +476,20 @@ type Verbs interface {
 	// question and brings its session up (thread.go); the caller submits the
 	// question.
 	CreateThread(ctx context.Context, question string) (wsm.Workspace, error)
-	// CreateMediator makes the standing mediator of ROLE of the repository at
+	// CreateLead makes the standing lead of ROLE of the repository at
 	// REPODIR's merge queue lead, named wsm.MergeQueueLeadName, on AGENT's model, unprompted and in remote control
 	// (deploychecks.go).
-	CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
+	CreateLead(ctx context.Context, repoDir string, agent *repoconfigv1.LeadAgent) (wsm.Workspace, error)
 	// SetAutoCompaction records whether WS's session compacts itself and
 	// switches a live session to it (autocompaction.go).
 	SetAutoCompaction(ctx context.Context, ws wsm.WorkspaceID, off bool) error
-	// SetMediatorAgent puts a standing mediator on AGENT's model and effort
+	// SetLeadAgent puts a standing lead on AGENT's model and effort
 	// before a brief (deploychecks.go).
-	SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error
-	// CreateProductionChild makes a child of production mediator MEDIATOR:
+	SetLeadAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.LeadAgent) error
+	// CreateProductionChild makes a child of repository lead MEDIATOR:
 	// a one-shot landing on the main branch at the front of the queue, on
 	// opus, named NAME and commissioned with PROMPT (productionchildren.go).
-	CreateProductionChild(ctx context.Context, repoDir string, mediator ids.WorkspaceID, name, prompt string) (wsm.Workspace, error)
+	CreateProductionChild(ctx context.Context, repoDir string, lead ids.WorkspaceID, name, prompt string) (wsm.Workspace, error)
 	// RequestCommandSupport composes the add-support brief from
 	// prompts/add-support-slash-command.md — LOUD when the brief is absent —
 	// and creates a support workspace through the ordinary standard form with

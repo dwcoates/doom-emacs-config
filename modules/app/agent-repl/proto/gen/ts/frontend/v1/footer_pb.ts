@@ -2468,9 +2468,9 @@ export type FooterStatusMerging = Message<"frontend.v1.FooterStatusMerging"> & {
     case: "finishing";
   } | {
     /**
-     * The repository's deploy mediator finished its fix, and the fix runs
+     * The repository's merge queue lead finished its fix, and the fix runs
      * its full test gate and lands directly on the main branch while the
-     * mediator stands by, its session ended (owner ruling, 2026-11-17). The
+     * lead stands by, its session ended (owner ruling, 2026-11-17). The
      * fix lands outside the merge queue, so no queue step names it.
      *
      * @generated from field: frontend.v1.FooterSubStatusMergingTestingFix testing_fix = 30;
@@ -2479,7 +2479,7 @@ export type FooterStatusMerging = Message<"frontend.v1.FooterStatusMerging"> & {
     case: "testingFix";
   } | {
     /**
-     * The deploy mediator's landed fix is deploying; the mediator checks
+     * The merge queue lead's landed fix is deploying; the lead checks
      * that deploy in turn from its next brief.
      *
      * @generated from field: frontend.v1.FooterSubStatusMergingDeployingFix deploying_fix = 31;
@@ -2652,7 +2652,7 @@ export const FooterSubStatusMergingFinishingSchema: GenMessage<FooterSubStatusMe
   messageDesc(file_frontend_v1_footer, 62);
 
 /**
- * The deploy mediator's fix runs its gate and lands, drawn "testing fix".
+ * The merge queue lead's fix runs its gate and lands, drawn "testing fix".
  *
  * @generated from message frontend.v1.FooterSubStatusMergingTestingFix
  */
@@ -2667,7 +2667,7 @@ export const FooterSubStatusMergingTestingFixSchema: GenMessage<FooterSubStatusM
   messageDesc(file_frontend_v1_footer, 63);
 
 /**
- * The deploy mediator's landed fix deploys, drawn "deploying fix".
+ * The merge queue lead's landed fix deploys, drawn "deploying fix".
  *
  * @generated from message frontend.v1.FooterSubStatusMergingDeployingFix
  */

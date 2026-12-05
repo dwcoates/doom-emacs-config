@@ -580,7 +580,7 @@ land is handed back, in place, to its own open workspace; `CoverLandings` and
 hands nothing back: its workspace closed, and the child's deployed change
 reaches its parent as one line
 (`prompts/workspace-child-deployed.md`, `internal/workspacesubs`), when its merge leaves the deploy queue, or,
-for a landing in a repository whose deploys the deploy mediator checks (agent-repl's
+for a landing in a repository whose deploys the merge queue lead checks (agent-repl's
 own), once the check that covers it is released (`merge.DeployJudgments`, from
 `releaseCheck`): an approval tells the line, a check released as escalated tells a
 failed-deploy notice instead. After either

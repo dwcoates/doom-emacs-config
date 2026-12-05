@@ -136,7 +136,7 @@ func (s *server) CreateWorkspace(
 	if done {
 		return answer(resp, cerr)
 	}
-	if refused, done := s.refuseMediatorCreate(ctx, rpc, resp, req.Msg.GetRequester()); done {
+	if refused, done := s.refuseLeadCreate(ctx, rpc, resp, req.Msg.GetRequester()); done {
 		return answer(resp, refused)
 	}
 	if origin := req.Msg.GetSlackOrigin(); origin != nil {
@@ -331,19 +331,19 @@ func (s *server) refuseUnadmitted(rpc string, resp proto.Message, err error) *co
 
 // requesterID is the requesting workspace's id, nil when the user asked.
 // Whether it is registered is the create's to judge (unknown_requester).
-// deployMediatorCreateDetail is the requested_by_deploy_mediator refusal's
-// sentence, read by the mediator's own agent.
-const deployMediatorCreateDetail = "the deploy mediator never creates a workspace of any kind: it does all of its work, every fix and every investigation, in its own session on its own branch, then finishes as its rules say"
+// mergeQueueLeadCreateDetail is the requested_by_merge_queue_lead refusal's
+// sentence, read by the lead's own agent.
+const mergeQueueLeadCreateDetail = "the merge queue lead never creates a workspace of any kind: it does all of its work, every fix and every investigation, in its own session on its own branch, then finishes as its rules say"
 
-// refuseMediatorCreate refuses a create whose requester is its repository's
+// refuseLeadCreate refuses a create whose requester is its repository's
 // merge queue lead, of every form, before anything is named or built: it never
 // creates a workspace (owner ruling, 2026-11-18). The repository's lead creates
 // workspaces as any workspace does, since it is the workspace the user works
 // with (ruling B16); its production fixes are still dispatched through
-// `agent-repld production-mediation dispatch`, which its prescription says. A
+// `agent-repld production-check dispatch`, which its prescription says. A
 // requester the registry does not hold is the create's own to refuse later
 // (unknown_requester); a failed read is answered as a failure.
-func (s *server) refuseMediatorCreate(ctx context.Context, rpc string, resp *agentreplv1.CreateWorkspaceResponse, requester *agentreplv1.WorkspaceRequester) (*connect.Error, bool) {
+func (s *server) refuseLeadCreate(ctx context.Context, rpc string, resp *agentreplv1.CreateWorkspaceResponse, requester *agentreplv1.WorkspaceRequester) (*connect.Error, bool) {
 	id := requesterID(requester)
 	if id == nil {
 		return nil, false
@@ -353,12 +353,12 @@ func (s *server) refuseMediatorCreate(ctx context.Context, rpc string, resp *age
 	case ended, errors.Is(err, wsm.ErrNotFound):
 		return nil, false
 	case err != nil:
-		return failResolution(s.log, rpc, fmt.Errorf("read the requester %s's mediator standing: %w", *id, err)), true
+		return failResolution(s.log, rpc, fmt.Errorf("read the requester %s's lead standing: %w", *id, err)), true
 	}
 	if !record.LeadsMergeQueue() {
 		return nil, false
 	}
-	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: workspace.ArmRequestedByDeployMediator, Info: true, Reason: deployMediatorCreateDetail,
+	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: workspace.ArmRequestedByMergeQueueLead, Info: true, Reason: mergeQueueLeadCreateDetail,
 		Fields: map[string]any{"workspace": record.Ref()}})), true
 }
 

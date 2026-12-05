@@ -18,12 +18,12 @@ import (
 // causes. Each such KIND of record is kept here, so the daemon drops its
 // records before it judges whether a window holds anything and before it
 // writes the window's digest. A window that holds only such records runs no
-// mediator.
+// lead.
 //
 // A KIND IS UNCONDITIONAL. It matches every record of its operation, or
 // every one whose message holds a text. A record that is ignorable only in
-// some circumstance is not a kind: it is the mediator's judgement, which it
-// keeps in its notes file (docs/DEPLOY-MEDIATOR-NOTES.md).
+// some circumstance is not a kind: it is the lead's judgement, which it
+// keeps in its notes file (docs/LEAD-NOTES.md).
 //
 // The table is the machine's, not a repository's: the checks of every
 // repository read the same logs.

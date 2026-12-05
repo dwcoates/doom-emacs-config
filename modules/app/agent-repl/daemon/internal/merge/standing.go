@@ -14,9 +14,9 @@ const opStanding = "daemon.merge.standing"
 
 // queueHeld reports whether REPO's queue's HEAD may advance nothing now: it
 // is paused, this daemon may not advance its queues across a handover
-// (Standing.ServesQueue), or its deploy mediator holds it (deployHold): a
-// deploy owes a check its mediator has not decided (wsm.Mediation), or the
-// mediator's own remediation finish stands (wsm.RemediationFinish), from its
+// (Standing.ServesQueue), or its merge queue lead holds it (deployHold): a
+// deploy owes a check its lead has not decided (wsm.DeployCheck), or the
+// lead's own remediation finish stands (wsm.RemediationFinish), from its
 // first finish until its deploy owes the next check. It is THE ONE ANSWER every
 // step that moves the head asks -- an admission, a resume, a drain -- so none
 // of them can advance a queue another of them holds, and no order between an
@@ -28,7 +28,7 @@ func (o *orchestrator) queueHeld(ctx context.Context, repo wsm.RepoKey) (bool, e
 // speculationHeld reports whether REPO's queue may start no new SPECULATIVE
 // work behind its head now -- a chain's extension, a waiting merge's rebase:
 // it is paused, a handover holds it, a fix is dispatched for the deploy its
-// check is owed of (owner ruling, 2026-11-14), or the mediator's remediation
+// check is owed of (owner ruling, 2026-11-14), or the lead's remediation
 // finish stands. While the intake only assesses, that work goes on: most
 // checks approve, and stopping it would add the assessment to every merge's
 // wait. Once a fix is dispatched or finishing, its landing would make that
@@ -38,7 +38,7 @@ func (o *orchestrator) speculationHeld(ctx context.Context, repo wsm.RepoKey) (b
 }
 
 // held answers whether REPO's queue is paused, held by a handover, or held
-// by its deploy mediator as HOLDS judges it. A read that fails is answered,
+// by its merge queue lead as HOLDS judges it. A read that fails is answered,
 // never taken for "not held"; the store records it.
 func (o *orchestrator) held(ctx context.Context, repo wsm.RepoKey, holds func(deployHold) bool) (bool, error) {
 	paused, err := o.deps.DB.MergeQueuePaused(ctx, repo)
@@ -55,15 +55,15 @@ func (o *orchestrator) held(ctx context.Context, repo wsm.RepoKey, holds func(de
 	return holds(hold), nil
 }
 
-// What holds a queue for its deploy mediator, as a record's held_by names it.
+// What holds a queue for its merge queue lead, as a record's held_by names it.
 const (
 	heldByDeployCheck       = "deploy_check"
 	heldByRemediationFinish = "remediation_finish"
 	heldByDeployingMerge    = "deploying_merge"
 )
 
-// deployHold is what holds one queue for its deploy mediator: the check its
-// last deploy owes, the mediator's remediation finish standing, and the
+// deployHold is what holds one queue for its merge queue lead: the check its
+// last deploy owes, the lead's remediation finish standing, and the
 // landed merge whose deploy's check is still to end (deployingstage.go). It is
 // read once (deployHoldOf) and answers both the hold (held) and its drawing
 // (the roster's paused queue), so the two can never disagree.
@@ -73,13 +73,13 @@ const (
 // the queue through its gate, its landing and its deploy, and sent back to
 // fix, through the fixing too; the deploy that covers its landing moves the
 // finish to deployed in the write that owes that deploy's check
-// (wsm.OweMediation), so the hold passes from the finish to that check with
+// (wsm.OweDeployCheck), so the hold passes from the finish to that check with
 // no instant between, and no other deploy's check takes it.
 // A finish deployed is held by that check alone, and stays recorded until its
 // chain ends only for the next check's brief.
 type deployHold struct {
 	// check is the queue's owed check, nil for none.
-	check *wsm.Mediation
+	check *wsm.DeployCheck
 	// finish is the oldest remediation finish holding the queue, nil for
 	// none.
 	finish *wsm.RemediationFinish
@@ -88,14 +88,14 @@ type deployHold struct {
 	deploying *wsm.DeployingMerge
 }
 
-// deployHoldOf reads what holds REPO's queue for its deploy mediator, in one
+// deployHoldOf reads what holds REPO's queue for its merge queue lead, in one
 // snapshot of the store (wsm.DeployCheckHoldOf).
 func (o *orchestrator) deployHoldOf(ctx context.Context, repo wsm.RepoKey) (deployHold, error) {
 	read, err := o.deps.DB.DeployCheckHoldOf(ctx, repo)
 	if err != nil {
 		return deployHold{}, err
 	}
-	out := deployHold{check: read.Mediation, deploying: read.Deploying}
+	out := deployHold{check: read.DeployCheck, deploying: read.Deploying}
 	for i := range read.Finishes {
 		if finishHolds(read.Finishes[i].Step) {
 			out.finish = &read.Finishes[i]
@@ -200,7 +200,7 @@ func (o *orchestrator) followStandingOnce(ctx context.Context, last bool) (bool,
 func (o *orchestrator) standingMoved(ctx context.Context, serves bool) {
 	if serves {
 		// A ROUND A HANDOVER CUT RUNS AGAIN, whatever the queues' read
-		// answers: the mediation is read by the pass itself.
+		// answers: the deploy check is read by the pass itself.
 		defer o.resumeHandedOver(ctx)
 	}
 	queues, err := o.deps.DB.AllMergeQueues(ctx)

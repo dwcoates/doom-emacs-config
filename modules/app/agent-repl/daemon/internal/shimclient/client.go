@@ -1104,7 +1104,7 @@ func shimDied(err error) error {
 // of its socket failed (no socket at the path, or nobody listening on it).
 // It is told apart from anything a shim answered, which crossed the wire, so
 // a caller for whom an unreachable shim means "no session to act on now"
-// reads it by type, never by its message (2026-11-21 12:56:28: a mediator's
+// reads it by type, never by its message (2026-11-21 12:56:28: a lead's
 // effort was refused by a dial to a socket its replacement had removed).
 // The failure is still returned with the transport error in its chain.
 var ErrShimUnreachable = errors.New("the shim could not be reached at its socket")

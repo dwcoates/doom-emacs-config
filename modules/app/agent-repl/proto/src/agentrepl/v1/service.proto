@@ -12,7 +12,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "agentrepl/v1/endpoint_list_log_sites.proto";
-import "agentrepl/v1/endpoint_update_production_mediation.proto";
+import "agentrepl/v1/endpoint_update_production_check.proto";
 import "agentrepl/v1/endpoint_run_production_check.proto";
 import "agentrepl/v1/endpoint_subscribe_pull_request.proto";
 import "agentrepl/v1/endpoint_unsubscribe_pull_request.proto";
@@ -617,10 +617,10 @@ service AgentRepl {
   // script deploy hook once. See endpoint_update_deploy_hold.proto.
   rpc UpdateDeployHold(UpdateDeployHoldRequest) returns (UpdateDeployHoldResponse);
   // Pause or resume one repository's production checks; pausing interrupts
-  // its production mediator at once. See
+  // its repository lead at once. See
   // endpoint_update_production_pause.proto.
   rpc UpdateProductionPause(UpdateProductionPauseRequest) returns (UpdateProductionPauseResponse);
-  // Start one repository's production check now: its production mediator
+  // Start one repository's production check now: its repository lead
   // reviews everything the log-site tally keeps and proposes its dispatches
   // to the user. See endpoint_run_production_check.proto.
   rpc RunProductionCheck(RunProductionCheckRequest) returns (RunProductionCheckResponse);
@@ -883,11 +883,11 @@ service AgentRepl {
     // A READ: it changes nothing (`agent-repld -dry-run` lets it through).
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // The production mediator's decisions: end the check it is owed with
+  // The repository lead's decisions: end the check it is owed with
   // nothing to do or with children to dispatch, or fold one of its children
-  // into another. `agent-repld production-mediation` asks it. See
-  // endpoint_update_production_mediation.proto.
-  rpc UpdateProductionMediation(UpdateProductionMediationRequest) returns (UpdateProductionMediationResponse);
+  // into another. `agent-repld production-check` asks it. See
+  // endpoint_update_production_check.proto.
+  rpc UpdateProductionCheck(UpdateProductionCheckRequest) returns (UpdateProductionCheckResponse);
   // The registry's agent workspaces, open or closed, narrowed by repository,
   // activity window, standing, text and whether the sidebar draws them, each
   // with its name, summary and, when drawn, its roster section and live

@@ -16,48 +16,48 @@ import (
 	"agent-repld/internal/sessionwatcher"
 )
 
-func TestTheMediationLifetime(t *testing.T) {
+func TestTheDeployCheckLifetime(t *testing.T) {
 	tests := []struct {
 		name string
 		act  func(t *testing.T, h *harness)
 	}{
 		{name: "a stop with nothing running has nothing to wait for, and nothing enters after it", act: func(t *testing.T, h *harness) {
-			if idle := h.o.stopMediation(); idle != nil {
-				t.Fatal("stopMediation answered a wait with nothing running")
+			if idle := h.o.stopDeployCheck(); idle != nil {
+				t.Fatal("stopDeployCheck answered a wait with nothing running")
 			}
-			if _, _, entered := h.o.enterMediation(); entered {
-				t.Fatal("a mediation entered after the stop")
+			if _, _, entered := h.o.enterDeployCheck(); entered {
+				t.Fatal("a deploy check entered after the stop")
 			}
 		}},
 		{name: "a stop cuts what runs and is idle once it leaves", act: func(t *testing.T, h *harness) {
-			ctx, leave, entered := h.o.enterMediation()
+			ctx, leave, entered := h.o.enterDeployCheck()
 			if !entered {
-				t.Fatal("enterMediation refused before any stop")
+				t.Fatal("enterDeployCheck refused before any stop")
 			}
-			idle := h.o.stopMediation()
+			idle := h.o.stopDeployCheck()
 			if idle == nil || ctx.Err() == nil {
 				t.Fatalf("stop answered %v with the context %v; want a wait and the context cut", idle, ctx.Err())
 			}
 			select {
 			case <-idle:
-				t.Fatal("idle before the mediation left")
+				t.Fatal("idle before the deploy check left")
 			default:
 			}
 			leave()
 			select {
 			case <-idle:
 			case <-time.After(waitBound):
-				t.Fatalf("not idle %v after the mediation left", waitBound)
+				t.Fatalf("not idle %v after the deploy check left", waitBound)
 			}
 		}},
 		{name: "a leave called twice leaves once", act: func(t *testing.T, h *harness) {
-			_, leaveA, _ := h.o.enterMediation()
-			_, leaveB, _ := h.o.enterMediation()
+			_, leaveA, _ := h.o.enterDeployCheck()
+			_, leaveB, _ := h.o.enterDeployCheck()
 			leaveA()
 			leaveA()
-			idle := h.o.stopMediation()
+			idle := h.o.stopDeployCheck()
 			if idle == nil {
-				t.Fatal("the second mediation was counted out by the first's repeated leave")
+				t.Fatal("the second deploy check was counted out by the first's repeated leave")
 			}
 			leaveB()
 			select {
@@ -72,7 +72,7 @@ func TestTheMediationLifetime(t *testing.T) {
 					t.Fatal("an unmatched leave did not panic")
 				}
 			}()
-			h.o.leaveMediation()
+			h.o.leaveDeployCheck()
 		}},
 	}
 	for _, tt := range tests {
@@ -86,7 +86,7 @@ func TestTheMediationLifetime(t *testing.T) {
 	}
 }
 
-func TestMediationFailed(t *testing.T) {
+func TestDeployCheckFailed(t *testing.T) {
 	watcherClosed := fmt.Errorf("await turn: %w", sessionwatcher.ErrWatcherClosed)
 	tests := []struct {
 		name      string
@@ -117,25 +117,25 @@ func TestMediationFailed(t *testing.T) {
 			}
 
 			// Act
-			cut := h.o.mediationFailed(ctx, dlog.Context{"repo": "r"}, logsite.Msg("could not read it"), tt.err)
+			cut := h.o.deployCheckFailed(ctx, dlog.Context{"repo": "r"}, logsite.Msg("could not read it"), tt.err)
 
 			// Assert
 			if cut != tt.wantCut {
-				t.Fatalf("mediationFailed = %v, want %v", cut, tt.wantCut)
+				t.Fatalf("deployCheckFailed = %v, want %v", cut, tt.wantCut)
 			}
-			rec, ok := h.recordFor(tt.wantLevel, opMediation)
+			rec, ok := h.recordFor(tt.wantLevel, opDeployCheck)
 			if !ok || rec.Context["repo"] != "r" {
 				t.Fatalf("records = %v, want one at %s carrying the repo", h.logs.Records(), tt.wantLevel)
 			}
 			other := map[string]string{"info": "error", "error": "info"}[tt.wantLevel]
-			if _, both := h.recordFor(other, opMediation); both {
+			if _, both := h.recordFor(other, opDeployCheck); both {
 				t.Fatalf("records = %v, want none at %s", h.logs.Records(), other)
 			}
 		})
 	}
 }
 
-func TestMediationFailedUnderRecordsUnderItsOperation(t *testing.T) {
+func TestDeployCheckFailedUnderRecordsUnderItsOperation(t *testing.T) {
 	tests := []struct {
 		name      string
 		cut       bool
@@ -157,31 +157,31 @@ func TestMediationFailedUnderRecordsUnderItsOperation(t *testing.T) {
 			}
 
 			// Act
-			cut := h.o.mediationFailedUnder(ctx, opProduction, dlog.Context{"repo": "r"}, logsite.Msg("could not read it"), tt.err)
+			cut := h.o.deployCheckFailedUnder(ctx, opProduction, dlog.Context{"repo": "r"}, logsite.Msg("could not read it"), tt.err)
 
 			// Assert
 			if cut != tt.wantCut {
-				t.Fatalf("mediationFailedUnder = %v, want %v", cut, tt.wantCut)
+				t.Fatalf("deployCheckFailedUnder = %v, want %v", cut, tt.wantCut)
 			}
 			if rec, ok := h.recordFor(tt.wantLevel, opProduction); !ok || rec.Context["repo"] != "r" {
 				t.Fatalf("records = %v, want one at %s under %s carrying the repo", h.logs.Records(), tt.wantLevel, opProduction)
 			}
-			if _, under := h.recordFor(tt.wantLevel, opMediation); under {
-				t.Fatalf("records = %v, want none under %s", h.logs.Records(), opMediation)
+			if _, under := h.recordFor(tt.wantLevel, opDeployCheck); under {
+				t.Fatalf("records = %v, want none under %s", h.logs.Records(), opDeployCheck)
 			}
 		})
 	}
 }
 
-func TestTheDrainCutsAMediationRoundAndWaitsForIt(t *testing.T) {
+func TestTheDrainCutsADeployCheckRoundAndWaitsForIt(t *testing.T) {
 	// Arrange: a round told of the deploy and awaiting its intake's turn.
 	h := checked(t)
 	owe(t, h)
 	h.awaitGate, h.awaitStarted = make(chan struct{}), make(chan ids.TurnID, 1)
-	mediated := make(chan struct{})
+	checked := make(chan struct{})
 	go func() {
-		defer close(mediated)
-		h.o.Mediate(context.Background())
+		defer close(checked)
+		h.o.Check(context.Background())
 	}()
 	select {
 	case <-h.awaitStarted:
@@ -193,38 +193,38 @@ func TestTheDrainCutsAMediationRoundAndWaitsForIt(t *testing.T) {
 	h.o.Drain(context.Background())
 
 	// Assert: the round returned before the drain did, cut at INFO, its
-	// mediation still owed for the next boot; and no pass runs after.
+	// deploy check still owed for the next boot; and no pass runs after.
 	select {
-	case <-mediated:
+	case <-checked:
 	default:
-		t.Fatal("the drain returned with the mediation round still running")
+		t.Fatal("the drain returned with the deploy check round still running")
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-		Message: "the mediation was cut by the daemon's exit; the next boot's pass runs it again"}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+		Message: "the deploy check was cut by the daemon's exit; the next boot's pass runs it again"}); !ok {
 		t.Fatalf("records = %v, want the cut round at INFO", h.logs.Records())
 	}
-	if _, errored := h.recordFor("error", opMediation); errored {
+	if _, errored := h.recordFor("error", opDeployCheck); errored {
 		t.Fatalf("records = %v, want no ERROR for a round the exit cut", h.logs.Records())
 	}
-	if m, _ := h.db.MediationOf(context.Background(), mediationKey(h)); m == nil {
-		t.Fatal("the cut round released its mediation; the next boot has nothing to reattach")
+	if m, _ := h.db.DeployCheckOf(context.Background(), deployCheckKey(h)); m == nil {
+		t.Fatal("the cut round released its deploy check; the next boot has nothing to reattach")
 	}
 	submitted := len(h.queue.submissions)
-	h.o.Mediate(context.Background())
+	h.o.Check(context.Background())
 	if len(h.queue.submissions) != submitted {
 		t.Fatal("a pass after the drain told the intake again")
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: mediationNotRun}); !ok {
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: deployCheckNotRun}); !ok {
 		t.Fatalf("records = %v, want the refused pass at INFO", h.logs.Records())
 	}
 }
 
-func TestADrainWhoseMediationOutlivesItsBoundIsAnError(t *testing.T) {
-	// Arrange: a mediation that never leaves, and a drain bound already
+func TestADrainWhoseDeployCheckOutlivesItsBoundIsAnError(t *testing.T) {
+	// Arrange: a deploy check that never leaves, and a drain bound already
 	// spent.
 	h := newHarness(t)
 	h.o.drainBound = time.Nanosecond
-	_, leave, _ := h.o.enterMediation()
+	_, leave, _ := h.o.enterDeployCheck()
 	defer leave()
 
 	// Act
@@ -232,7 +232,7 @@ func TestADrainWhoseMediationOutlivesItsBoundIsAnError(t *testing.T) {
 
 	// Assert
 	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.drain",
-		Message: "the deploy mediation outlived the drain's bound; the state client closes under it"}); !ok {
+		Message: "the deploy check outlived the drain's bound; the state client closes under it"}); !ok {
 		t.Fatalf("records = %+v, want the overrun recorded at error", h.logs.Records())
 	}
 }
@@ -259,8 +259,8 @@ func TestARoundAHandoverCutRunsAgainOnlyWhenThisDaemonServesAgain(t *testing.T) 
 					}
 				}
 				h.awaitErr = fmt.Errorf("await turn: %w", sessionwatcher.ErrWatcherClosed)
-				h.o.Mediate(context.Background())
-				if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: mediationHandedOver}); !ok {
+				h.o.Check(context.Background())
+				if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: deployCheckHandedOver}); !ok {
 					t.Fatalf("records = %v, want the handover's cut at INFO", h.logs.Records())
 				}
 				h.mu.Lock()
@@ -277,11 +277,11 @@ func TestARoundAHandoverCutRunsAgainOnlyWhenThisDaemonServesAgain(t *testing.T) 
 			h.o.followStandingOnce(context.Background(), false)
 
 			// Assert
-			if _, errored := h.recordFor("error", opMediation); errored && !tt.wantRerun {
+			if _, errored := h.recordFor("error", opDeployCheck); errored && !tt.wantRerun {
 				t.Fatalf("records = %v, want no ERROR", h.logs.Records())
 			}
-			_, reran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-				Message: "this daemon serves the queues again after a handover cut a mediation round; the round runs again"})
+			_, reran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+				Message: "this daemon serves the queues again after a handover cut a deploy check round; the round runs again"})
 			if reran != tt.wantRerun || (len(h.awaitedTurns) > awaited) != tt.wantRerun {
 				t.Fatalf("reran %v, awaited %v after %d; want a rerun %v", reran, h.awaitedTurns, awaited, tt.wantRerun)
 			}
@@ -289,19 +289,19 @@ func TestARoundAHandoverCutRunsAgainOnlyWhenThisDaemonServesAgain(t *testing.T) 
 	}
 }
 
-// notServedMessage is the record of a mediation that ends because this
-// daemon does not serve the mediator at STANDING.
+// notServedMessage is the record of a deploy check that ends because this
+// daemon does not serve the lead at STANDING.
 func notServedMessage(standing ServingStanding) string {
 	if standing == TransferringAway {
-		return mediatorTransferredAway
+		return leadTransferredAway
 	}
-	return mediatorNotYetAdopted
+	return leadNotYetAdopted
 }
 
-// assertNotServedHere asserts that a round whose mediator ws-fixer this daemon
+// assertNotServedHere asserts that a round whose lead ws-fixer this daemon
 // does not serve at STANDING ended deciding nothing and escalating nothing:
 // the check still owed and untold, nobody notified, no ERROR recorded, and
-// one INFO record naming the repository, the mediator and the standing.
+// one INFO record naming the repository, the lead and the standing.
 func assertNotServedHere(t *testing.T, h *harness, standing ServingStanding) {
 	t.Helper()
 	if m := owedCheck(t, h); m == nil || m.Prompted() || m.Escalated() || m.Dispatched {
@@ -310,20 +310,20 @@ func assertNotServedHere(t *testing.T, h *harness, standing ServingStanding) {
 	if len(h.banners.seen()) != 0 {
 		t.Fatalf("banners %v, want nobody notified", h.banners.seen())
 	}
-	if rec, errored := h.recordFor("error", opMediation); errored {
+	if rec, errored := h.recordFor("error", opDeployCheck); errored {
 		t.Fatalf("ERROR %+v, want none", rec)
 	}
-	got := dlog.FilterRecords(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation, Message: notServedMessage(standing)})
+	got := dlog.FilterRecords(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck, Message: notServedMessage(standing)})
 	if len(got) == 0 {
 		t.Fatalf("records = %v, want the round's end at INFO", h.logs.Records())
 	}
 	rec := got[0]
-	if rec.Context["repo"] != string(mediationKey(h)) || rec.Context["mediator"] != "ws-fixer" || rec.Context["standing"] != standing.String() {
-		t.Fatalf("record %+v, want it to name the repository, the mediator and the standing %v", rec, standing)
+	if rec.Context["repo"] != string(deployCheckKey(h)) || rec.Context["lead"] != "ws-fixer" || rec.Context["standing"] != standing.String() {
+		t.Fatalf("record %+v, want it to name the repository, the lead and the standing %v", rec, standing)
 	}
 }
 
-func TestAVerbRefusedOnTheMediatorsStandingAfterTheGateIsNoFailure(t *testing.T) {
+func TestAVerbRefusedOnTheLeadsStandingAfterTheGateIsNoFailure(t *testing.T) {
 	tests := []struct {
 		name     string
 		standing ServingStanding
@@ -333,15 +333,15 @@ func TestAVerbRefusedOnTheMediatorsStandingAfterTheGateIsNoFailure(t *testing.T)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Arrange: the gate finds the mediator served, and the refresh is
+			// Arrange: the gate finds the lead served, and the refresh is
 			// then refused on its standing.
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			h.checks.refreshErr = fmt.Errorf("refresh: %w", &standingRefused{standing: tt.standing})
 
 			// Act
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 
 			// Assert
 			if len(h.checks.refreshed) != 1 {
@@ -352,23 +352,23 @@ func TestAVerbRefusedOnTheMediatorsStandingAfterTheGateIsNoFailure(t *testing.T)
 	}
 }
 
-func TestAMediatorNotServedHereIsRunAgainHereOnlyWhenHandedAway(t *testing.T) {
+func TestALeadNotServedHereIsRunAgainHereOnlyWhenHandedAway(t *testing.T) {
 	tests := []struct {
 		name      string
 		standing  ServingStanding
 		wantRerun bool
 	}{
-		{name: "a mediator handed to a successor is run again should this daemon serve the queues again", standing: TransferringAway, wantRerun: true},
-		{name: "a mediator not adopted yet waits for its adoption, not for the queues", standing: NotYetAdopted},
+		{name: "a lead handed to a successor is run again should this daemon serve the queues again", standing: TransferringAway, wantRerun: true},
+		{name: "a lead not adopted yet waits for its adoption, not for the queues", standing: NotYetAdopted},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := checked(t)
 			owe(t, h)
-			withMediator(t, h)
+			withLead(t, h)
 			h.standing.stand("ws-fixer", tt.standing)
-			h.o.Mediate(context.Background())
+			h.o.Check(context.Background())
 			h.standing.set(false)
 
 			// Act: the handover ends with this daemon serving again.
@@ -376,8 +376,8 @@ func TestAMediatorNotServedHereIsRunAgainHereOnlyWhenHandedAway(t *testing.T) {
 			h.o.followStandingOnce(context.Background(), false)
 
 			// Assert
-			_, reran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opMediation,
-				Message: "this daemon serves the queues again after a handover cut a mediation round; the round runs again"})
+			_, reran := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "info", Operation: opDeployCheck,
+				Message: "this daemon serves the queues again after a handover cut a deploy check round; the round runs again"})
 			if reran != tt.wantRerun {
 				t.Fatalf("reran %v, want %v", reran, tt.wantRerun)
 			}

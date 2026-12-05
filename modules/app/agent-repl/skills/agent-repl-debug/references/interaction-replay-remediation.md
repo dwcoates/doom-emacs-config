@@ -139,7 +139,7 @@ Each iteration:
    do is decided by the modifier in step 5.
 6. Root-cause, fan out, merge, and redeploy exactly per
    `iterative-fix-verify-loop.md` steps 5 through 8, dispatching only the
-   findings the current phase owns (step 5). The user does not mediate between
+   findings the current phase owns (step 5). The user does not check between
    finding an issue and dispatching its fix.
 
 ## 5. Invocation modifiers

@@ -7,7 +7,7 @@ The deploy of {{repo_dir}} that began at {{deploy_started}} was escalated to the
 
 {{old_problems}}
 
-First decide for yourself whether this deploy broke anything. If it broke nothing, or everything above was there before it, approve it now with `agent-repld merge-queue mediation approve`, naming each older group: that is your own decision, you need no approval from the user for it, and you must not ask for one or wait for one.
+First decide for yourself whether this deploy broke anything. If it broke nothing, or everything above was there before it, approve it now with `agent-repld merge-queue check approve`, naming each older group: that is your own decision, you need no approval from the user for it, and you must not ask for one or wait for one.
 
 Only when this deploy did break something whose fix turns on a decision that is the user's is this workspace where they settle it: say plainly what is wrong and what the choices are, and wait for their ruling on that fix. Never pause, resume, evict or move anything on the merge queue.
 

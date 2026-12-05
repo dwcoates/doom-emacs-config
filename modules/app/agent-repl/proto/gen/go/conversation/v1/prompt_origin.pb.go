@@ -283,8 +283,8 @@ const (
 	// path of a file holding it, its size and the exit status when it is long.
 	// Its one Emacs send site is `agent-repl-terminal-finished`.
 	PromptOrigin_PROMPT_ORIGIN_COMMAND_TERMINAL_OUTPUT PromptOrigin = 51
-	// The deploy mediator's brief: a deploy began, and the repository's merge
-	// queue advances nothing until the mediator approves it, escalates it, or
+	// The merge queue lead's brief: a deploy began, and the repository's merge
+	// queue advances nothing until the lead approves it, escalates it, or
 	// deploys its remediation (repoconfig.v1.LifecycleConfig.deploy_mediator).
 	// Drawn as the daemon's prompt to its own backlogged workspace.
 	PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION PromptOrigin = 52
@@ -300,7 +300,7 @@ const (
 	// it, and drawn as an ordinary prompt bubble the daemon sent, so the user
 	// reads in the feed what the thread said.
 	PromptOrigin_PROMPT_ORIGIN_SLACK_THREAD_NOTICE PromptOrigin = 54
-	// The production mediator's brief: a deploy finished, and the span the
+	// The repository lead's brief: a deploy finished, and the span the
 	// version before it served alone is ready to review
 	// (repoconfig.v1.LifecycleConfig.production_checks). Nothing waits on it.
 	// Drawn as the daemon's prompt to its own backlogged workspace.

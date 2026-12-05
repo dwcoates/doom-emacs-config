@@ -99,15 +99,15 @@ func TestAWorkspaceReadsTheSpaceItLeads(t *testing.T) {
 
 func TestTheSpaceKindsStepMarksEachRepositoryLead(t *testing.T) {
 	// Arrange: a layout-239 file with a main checkout's workspace, a deploy
-	// mediator and a linked workspace.
+	// lead and a linked workspace.
 	path := fixtureAt(t, 239)
 	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
 		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
-	for _, id := range []string{"repo", "repo-mediator", "repo-feature"} {
+	for _, id := range []string{"repo", "repo-lead", "repo-feature"} {
 		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
 			VALUES (?, 'repo-1', '/tmp/' || ?, ?, ?, 'master', 0, 0, 0, 1)`, "ws-"+id, id, id, id)
 	}
-	execRaw(t, path, `INSERT INTO deploy_mediators (repo_key, workspace_id) VALUES ('/tmp/repo', 'ws-repo-mediator')`)
+	execRaw(t, path, `INSERT INTO deploy_mediators (repo_key, workspace_id) VALUES ('/tmp/repo', 'ws-repo-lead')`)
 
 	// Act
 	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
@@ -117,9 +117,9 @@ func TestTheSpaceKindsStepMarksEachRepositoryLead(t *testing.T) {
 	handle.Close()
 
 	// Assert
-	// The deploy mediator stores no kind at layout 240; layout 245 stores it
+	// The merge queue lead stores no kind at layout 240; layout 245 stores it
 	// as its repository's merge queue lead (leads.go).
-	for id, want := range map[string]string{"ws-repo": "repository", "ws-repo-mediator": "merge_queue", "ws-repo-feature": ""} {
+	for id, want := range map[string]string{"ws-repo": "repository", "ws-repo-lead": "merge_queue", "ws-repo-feature": ""} {
 		if got := rawScalar[string](t, path, `SELECT leads FROM workspaces WHERE id = ?`, id); got != want {
 			t.Errorf("%s leads %q, want %q", id, got, want)
 		}

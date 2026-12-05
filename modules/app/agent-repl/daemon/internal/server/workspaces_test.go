@@ -4179,8 +4179,8 @@ func TestFinishWorkspaceWhoseRoleCannotBeReadFinishesNothing(t *testing.T) {
 	}
 }
 
-// mediatorHarness is a harness whose workspace is repo-1's deploy mediator.
-func mediatorHarness(t *testing.T) *harness {
+// leadHarness is a harness whose workspace is repo-1's merge queue lead.
+func leadHarness(t *testing.T) *harness {
 	t.Helper()
 	h := newHarness(t)
 	ws := h.DB.workspaces[testWorkspaceID]
@@ -4190,7 +4190,7 @@ func mediatorHarness(t *testing.T) *harness {
 	return h
 }
 
-func TestCreateWorkspaceRefusesEveryFormTheDeployMediatorRequests(t *testing.T) {
+func TestCreateWorkspaceRefusesEveryFormTheMergeQueueLeadRequests(t *testing.T) {
 	tests := []struct {
 		name string
 		req  func(h *harness) *agentreplv1.CreateWorkspaceRequest
@@ -4204,7 +4204,7 @@ func TestCreateWorkspaceRefusesEveryFormTheDeployMediatorRequests(t *testing.T) 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			h := mediatorHarness(t)
+			h := leadHarness(t)
 
 			// Act
 			resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(tt.req(h)))
@@ -4213,12 +4213,12 @@ func TestCreateWorkspaceRefusesEveryFormTheDeployMediatorRequests(t *testing.T) 
 			if err != nil {
 				t.Fatalf("CreateWorkspace: %v", err)
 			}
-			refused := resp.Msg.GetError().GetRequestedByDeployMediator()
+			refused := resp.Msg.GetError().GetRequestedByMergeQueueLead()
 			if refused == nil || refused.GetWorkspace().GetId() != string(testWorkspaceID) {
-				t.Fatalf("result = %v, want requested_by_deploy_mediator naming the mediator", resp.Msg.GetResult())
+				t.Fatalf("result = %v, want requested_by_merge_queue_lead naming the lead", resp.Msg.GetResult())
 			}
 			if !strings.Contains(refused.GetDetail(), "in its own session") {
-				t.Fatalf("detail = %q, want it to say the work belongs in the mediator's own session", refused.GetDetail())
+				t.Fatalf("detail = %q, want it to say the work belongs in the lead's own session", refused.GetDetail())
 			}
 		})
 	}
@@ -4227,7 +4227,7 @@ func TestCreateWorkspaceRefusesEveryFormTheDeployMediatorRequests(t *testing.T) 
 func TestCreateWorkspaceDoesNotRefuseTheRepositorysLead(t *testing.T) {
 	// Arrange: the repository's lead takes its production checks, and creates
 	// workspaces for the user as any workspace does.
-	h := mediatorHarness(t)
+	h := leadHarness(t)
 	ws := h.DB.workspaces[testWorkspaceID]
 	ws.Leads = wsm.SpaceRepository
 	h.DB.workspaces[testWorkspaceID] = ws
@@ -4238,12 +4238,12 @@ func TestCreateWorkspaceDoesNotRefuseTheRepositorysLead(t *testing.T) {
 	resp, _ := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
 
 	// Assert
-	if resp != nil && (resp.Msg.GetError().GetRequestedByProductionMediator() != nil || resp.Msg.GetError().GetRequestedByDeployMediator() != nil) {
+	if resp != nil && resp.Msg.GetError().GetRequestedByMergeQueueLead() != nil {
 		t.Fatalf("result = %v, want no lead refusal for the repository's lead", resp.Msg.GetResult())
 	}
 }
 
-func TestCreateWorkspaceDoesNotRefuseAnOrdinaryRequesterAsTheDeployMediator(t *testing.T) {
+func TestCreateWorkspaceDoesNotRefuseAnOrdinaryRequesterAsTheMergeQueueLead(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	req := standardCreate(registeredRepoRef(h), "")
@@ -4253,8 +4253,8 @@ func TestCreateWorkspaceDoesNotRefuseAnOrdinaryRequesterAsTheDeployMediator(t *t
 	resp, _ := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
 
 	// Assert
-	if resp != nil && resp.Msg.GetError().GetRequestedByDeployMediator() != nil {
-		t.Fatalf("result = %v, want no deploy-mediator refusal for an ordinary workspace", resp.Msg.GetResult())
+	if resp != nil && resp.Msg.GetError().GetRequestedByMergeQueueLead() != nil {
+		t.Fatalf("result = %v, want no merge-queue-lead refusal for an ordinary workspace", resp.Msg.GetResult())
 	}
 }
 
@@ -4278,7 +4278,7 @@ func TestCreateWorkspaceFailsWhenTheRequestersStandingCannotBeRead(t *testing.T)
 	}
 	logged := false
 	for _, rec := range log.at("ERROR") {
-		if strings.Contains(fmt.Sprint(rec.Context), "mediator standing") {
+		if strings.Contains(fmt.Sprint(rec.Context), "lead standing") {
 			logged = true
 		}
 	}

@@ -16,9 +16,9 @@ import (
 
 // THE WINDOW'S GROUPS. Every warning and error since the repository's last
 // check is grouped by its operation and message, and each group is stood
-// against the span before the window and the problems the mediator took on.
-// The groups are what a decision is judged against (DecideMediation); the
-// brief states none of them (intakeBrief): the mediator reads the logs
+// against the span before the window and the problems the lead took on.
+// The groups are what a decision is judged against (DecideDeployCheck); the
+// brief states none of them (intakeBrief): the lead reads the logs
 // itself.
 
 // LogRecord is one warning or error a system logged, as the log reader read
@@ -80,7 +80,7 @@ type FindingGroup struct {
 	// Sample is the group's first record, verbatim.
 	Sample string
 	// Class is how the group stands against the problems the repository's
-	// deploy checks keep (classifyFindings); Findings is what the mediator
+	// deploy checks keep (classifyFindings); Findings is what the lead
 	// stated of the problem, for an owned or recurred one.
 	Class    wsm.WindowClass
 	Findings string
@@ -94,7 +94,7 @@ func (g FindingGroup) Key() wsm.ProblemKey {
 }
 
 // classifyFindings stands each of GROUPS against PROBLEMS, the problems the
-// mediator took on: a group a problem names is TAKEN ON while the mediator is
+// lead took on: a group a problem names is TAKEN ON while the lead is
 // at work on it and RECURRED once its fix deployed; any other is NEW or SEEN
 // BEFORE by the span before.
 func classifyFindings(groups []FindingGroup, problems []wsm.DeployProblem) []FindingGroup {
@@ -224,49 +224,49 @@ func leaveOut(records []LogRecord, kinds []wsm.IgnoredRecordKind) ([]LogRecord, 
 // IgnoreRecords implements Orchestrator.
 func (o *orchestrator) IgnoreRecords(ctx context.Context, ws ids.WorkspaceID, kind wsm.IgnoredRecordKind) error {
 	fields := dlog.Context{"workspace": string(ws), "operation": kind.Operation, "message_contains": kind.MessageContains, "why": kind.Why}
-	if err := o.mediatorOnly(ctx, ws, fields); err != nil {
+	if err := o.leadOnly(ctx, ws, fields); err != nil {
 		return err
 	}
 	kind.AddedAt = o.deps.Now()
 	if err := o.deps.DB.IgnoreRecordKind(ctx, kind); err != nil {
-		o.deps.Log.Global().Error(opMediation, "the kind of record to leave out of the deploy checks could not be recorded", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opDeployCheck, "the kind of record to leave out of the deploy checks could not be recorded", withField(fields, "error", err.Error()))
 		return err
 	}
-	o.deps.Log.Global().Info(opMediation, "the deploy mediator recorded a kind of record the deploy checks leave out", fields)
+	o.deps.Log.Global().Info(opDeployCheck, "the merge queue lead recorded a kind of record the deploy checks leave out", fields)
 	return nil
 }
 
 // UnignoreRecords implements Orchestrator.
 func (o *orchestrator) UnignoreRecords(ctx context.Context, ws ids.WorkspaceID, operation, messageContains string) error {
 	fields := dlog.Context{"workspace": string(ws), "operation": operation, "message_contains": messageContains}
-	if err := o.mediatorOnly(ctx, ws, fields); err != nil {
+	if err := o.leadOnly(ctx, ws, fields); err != nil {
 		return err
 	}
 	removed, err := o.deps.DB.UnignoreRecordKind(ctx, operation, messageContains)
 	if err != nil {
-		o.deps.Log.Global().Error(opMediation, "the kind of record the deploy checks leave out could not be withdrawn", withField(fields, "error", err.Error()))
+		o.deps.Log.Global().Error(opDeployCheck, "the kind of record the deploy checks leave out could not be withdrawn", withField(fields, "error", err.Error()))
 		return err
 	}
-	o.deps.Log.Global().Info(opMediation, "the deploy mediator withdrew a kind of record the deploy checks leave out", withField(fields, "was_recorded", removed))
+	o.deps.Log.Global().Info(opDeployCheck, "the merge queue lead withdrew a kind of record the deploy checks leave out", withField(fields, "was_recorded", removed))
 	return nil
 }
 
-// mediatorOnly refuses WS unless it is a repository's deploy mediator.
-func (o *orchestrator) mediatorOnly(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) error {
+// leadOnly refuses WS unless it is a repository's merge queue lead.
+func (o *orchestrator) leadOnly(ctx context.Context, ws ids.WorkspaceID, fields dlog.Context) error {
 	// THE TWO MEDIATORS SHARE THE IGNORED KINDS (owner ruling, 2026-11-23):
 	// either may record or withdraw one.
-	for _, r := range []mediatorRole{deployRole, productionRole} {
-		_, isMediator, err := o.queueOfLead(ctx, r.role, ws)
+	for _, r := range []leadRole{deployRole, productionRole} {
+		_, isLead, err := o.queueOfLead(ctx, r.role, ws)
 		if err != nil {
-			o.deps.Log.Global().Error(opMediation, "could not read whether the workspace changing the ignored records is a mediator", withField(r.roleFields(fields), "error", err.Error()))
+			o.deps.Log.Global().Error(opDeployCheck, "could not read whether the workspace changing the ignored records is a lead", withField(r.roleFields(fields), "error", err.Error()))
 			return err
 		}
-		if isMediator {
+		if isLead {
 			return nil
 		}
 	}
-	o.deps.Log.Global().Warn(opMediation, "refused a change to the ignored records from a workspace that is no repository's mediator", fields)
-	return refuse(ArmNotMediator, ws, "this workspace is no repository's deploy or production mediator")
+	o.deps.Log.Global().Warn(opDeployCheck, "refused a change to the ignored records from a workspace that is no repository's lead", fields)
+	return refuse(ArmNotMergeQueueLead, ws, "this workspace is no repository's deploy or repository lead")
 }
 
 // DigestSite is one logging site's records in a window: every record one
@@ -355,7 +355,7 @@ func (o *orchestrator) writeDigest(window []LogRecord, left []LeftOut, owed, sin
 // the window the check covers.
 //
 // THE BRIEF STATES THE DEPLOY AND WHAT THE MEDIATOR HAS TO INVESTIGATE IT
-// WITH, AND NOTHING IT FOUND (owner ruling, 2026-11-19). The mediator reads
+// WITH, AND NOTHING IT FOUND (owner ruling, 2026-11-19). The lead reads
 // the logs, the metrics and the doctor itself and decides what matters; the
 // brief names where they are and what each decision does. The window's
 // records are still read and sorted here, for the window the store keeps
@@ -371,7 +371,7 @@ func (o *orchestrator) writeDigest(window []LogRecord, left []LeftOut, owed, sin
 // THE WINDOW'S END IS A LOG SITE MARK (wsm.DB.RecordLogSiteMark): the next
 // production span starts where this check read to, and the tally reads a
 // span from a mark exactly.
-func (o *orchestrator) intakeBrief(ctx context.Context, q checkedQueue, m wsm.Mediation) (string, wsm.CheckWindow, bool, error) {
+func (o *orchestrator) intakeBrief(ctx context.Context, q checkedQueue, m wsm.DeployCheck) (string, wsm.CheckWindow, bool, error) {
 	now, err := o.deps.DB.RecordLogSiteMark(ctx, o.deps.Now)
 	if err != nil {
 		return "", wsm.CheckWindow{}, false, fmt.Errorf("merge: mark where the deploy's window ends: %w", err)
@@ -391,7 +391,7 @@ func (o *orchestrator) intakeBrief(ctx context.Context, q checkedQueue, m wsm.Me
 	}
 	// THE KINDS OF RECORD KNOWN TO BE TRANSIENT OR IGNORABLE ARE LEFT OUT
 	// (wsm ignoredrecords.go), of the window and of the span before it alike:
-	// a window holding only such records holds nothing for the mediator.
+	// a window holding only such records holds nothing for the lead.
 	kinds, err := o.deps.DB.IgnoredRecordKinds(ctx)
 	if err != nil {
 		return "", wsm.CheckWindow{}, false, fmt.Errorf("merge: read the kinds of record the checks leave out: %w", err)
@@ -419,14 +419,14 @@ func (o *orchestrator) intakeBrief(ctx context.Context, q checkedQueue, m wsm.Me
 		return "", wsm.CheckWindow{}, false, err
 	}
 	// THE QUEUE'S RACE FINDINGS ARE THE CHECK'S INPUT BESIDE ITS WINDOW
-	// (owner ruling, 2026-11-25): every open one is the mediator's to
+	// (owner ruling, 2026-11-25): every open one is the lead's to
 	// dispatch, as a problem the deploy caused is.
 	races, err := o.deps.DB.RaceFindings(ctx, q.key)
 	if err != nil {
 		return "", wsm.CheckWindow{}, false, fmt.Errorf("merge: read the repository's race findings: %w", err)
 	}
 	brief, err := o.deps.Briefs(BriefDeployIntake, map[string]string{
-		"occasion":       RenderOccasion(m.DeployEnding, q.repository.Dir, m.OwedAt, mediationVersion(m)),
+		"occasion":       RenderOccasion(m.DeployEnding, q.repository.Dir, m.OwedAt, deployCheckVersion(m)),
 		"ending":         RenderEnding(m.DeployEnding),
 		"window_started": since.UTC().Format(time.RFC3339),
 		"gate_log":       gateLog,
@@ -440,17 +440,17 @@ func (o *orchestrator) intakeBrief(ctx context.Context, q checkedQueue, m wsm.Me
 }
 
 // windowStart is where check M's window starts: the start of the window its
-// intake was told, when it was told one. Otherwise the deploy mediator reads
+// intake was told, when it was told one. Otherwise the merge queue lead reads
 // its LANDING (owner ruling, 2026-11-23): from when the landing began
-// (wsm.Mediation.LandingStartedAt), so its merge's own records are read
+// (wsm.DeployCheck.LandingStartedAt), so its merge's own records are read
 // (owner ruling, 2026-11-16), and the production checks read the span
 // between landings. A window never starts before where REPO's last check
 // read to, so two landings that overlap are never read twice. A check of a
 // crash has no landing, and reads from where the last check read to, which
 // holds the death; its deploy's start when the repository was never checked.
-func (o *orchestrator) windowStart(ctx context.Context, repo wsm.RepoKey, m wsm.Mediation) (time.Time, error) {
+func (o *orchestrator) windowStart(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck) (time.Time, error) {
 	if m.Prompted() {
-		told, found, err := o.deps.DB.MediationWindowOf(ctx, repo)
+		told, found, err := o.deps.DB.DeployCheckWindowOf(ctx, repo)
 		if err != nil {
 			return time.Time{}, fmt.Errorf("merge: read the window the intake was told: %w", err)
 		}

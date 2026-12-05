@@ -8,7 +8,7 @@ import (
 )
 
 // THE MERGE-QUEUE VERBS' REFUSALS: status, requeue, discard, every update of
-// a queue (dequeue, moves, pause, resume, mediation) and the queue
+// a queue (dequeue, moves, pause, resume, deploy check) and the queue
 // subscriptions. Each describer says every arm of its verb's error in one
 // plain sentence.
 
@@ -106,7 +106,7 @@ func describeDiscardRefusal(ws string, e *agentreplv1.DiscardMergeError) (string
 
 // describeUpdateQueueRefusal says in one plain sentence why a queue was not
 // changed. WS is the workspace the update names: the merge it moves or
-// dequeues, or the requester for a pause, a resume or a mediation. Every
+// dequeues, or the requester for a pause, a resume or a deploy check. Every
 // UpdateMergeQueueError arm has its own sentence.
 func describeUpdateQueueRefusal(ws string, e *agentreplv1.UpdateMergeQueueError) (string, error) {
 	switch r := e.GetCause().(type) {
@@ -126,10 +126,10 @@ func describeUpdateQueueRefusal(ws string, e *agentreplv1.UpdateMergeQueueError)
 		return fmt.Sprintf("no merge of %s is queued", ws), nil
 	case *agentreplv1.UpdateMergeQueueError_UnknownRepository:
 		return noRepositoryFlag, nil
-	case *agentreplv1.UpdateMergeQueueError_NotMediator:
-		return fmt.Sprintf("%s is no repository's deploy mediator, so it makes no mediation decision", ws), nil
-	case *agentreplv1.UpdateMergeQueueError_NoMediationOwed:
-		return "the mediator's repository owes no mediation now", nil
+	case *agentreplv1.UpdateMergeQueueError_NotMergeQueueLead:
+		return fmt.Sprintf("%s is no repository's merge queue lead, so it makes no deploy check decision", ws), nil
+	case *agentreplv1.UpdateMergeQueueError_NoDeployCheckOwed:
+		return "the lead's repository owes no deploy check now", nil
 	case *agentreplv1.UpdateMergeQueueError_RemediationBoundReached:
 		return fmt.Sprintf("the chain has deployed %d remediations in a row, its repository's bound, so only an escalation is accepted now",
 			r.RemediationBoundReached.GetRemediationsBeforeEscalation()), nil

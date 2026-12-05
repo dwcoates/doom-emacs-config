@@ -555,8 +555,8 @@ func TestIsStandingName(t *testing.T) {
 		in   string
 		want bool
 	}{
-		{name: "the deploy mediator's name", in: "deploy-mediator", want: true},
-		{name: "the production mediator's name", in: "prod-mediator", want: true},
+		{name: "the merge queue lead's name", in: "deploy-mediator", want: true},
+		{name: "the retired production mediator's name", in: "prod-mediator", want: true},
 		{name: "a standing name under a prefix", in: "ABC/prod-mediator", want: true},
 		{name: "a name that only starts with a standing name", in: "production-mediator-planning", want: false},
 		{name: "a standing name as a prefix", in: "prod-mediator/fix", want: false},

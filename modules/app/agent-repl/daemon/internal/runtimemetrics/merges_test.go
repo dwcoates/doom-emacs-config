@@ -23,12 +23,12 @@ func TestMergeStagesAreServed(t *testing.T) {
 	)
 }
 
-func TestDeployMediationsAreServed(t *testing.T) {
+func TestDeployChecksAreServed(t *testing.T) {
 	// Arrange
 	s, _ := openSurface(t)
 
 	// Act
-	s.ObserveMediationSpan("assessment", "redeployed", 8*time.Minute)
+	s.ObserveDeployCheckSpan("assessment", "redeployed", 8*time.Minute)
 	body := scrape(t, s)
 
 	// Assert
@@ -44,7 +44,7 @@ func TestMergeQueueSeriesAreServed(t *testing.T) {
 		observe func(s *Surface)
 		want    []string
 	}{
-		{name: "a chain of remediations", observe: func(s *Surface) { s.ObserveMediationChain("approved", 2, 9*time.Minute) },
+		{name: "a chain of remediations", observe: func(s *Surface) { s.ObserveDeployCheckChain("approved", 2, 9*time.Minute) },
 			want: []string{
 				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",power_mode="standard",power_source="ac",le="2"} 1`,
 				`agentrepl_deploy_remediation_chain_redeploys_bucket{outcome="approved",power_mode="standard",power_source="ac",le="1"} 0`,
@@ -66,18 +66,18 @@ func TestMergeQueueSeriesAreServed(t *testing.T) {
 				`agentrepl_workspace_notice_bytes_bucket{notice="workspace-sibling-notice",le="64"} 0`}},
 		{name: "a notice suppressed", observe: func(s *Surface) { s.CountSuppressedNotice("workspace-sibling-notice") },
 			want: []string{`agentrepl_workspace_notices_suppressed_total{notice="workspace-sibling-notice"} 1`}},
-		{name: "a deploy mediator's turn tokens", observe: func(s *Surface) { s.ObserveMediatorTurnTokens("assessing", "output", 3000) },
+		{name: "a merge queue lead's turn tokens", observe: func(s *Surface) { s.ObserveLeadTurnTokens("assessing", "output", 3000) },
 			want: []string{`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",power_mode="standard",power_source="ac",le="4000"} 1`,
 				`agentrepl_deploy_mediator_turn_tokens_bucket{kind="output",phase="assessing",power_mode="standard",power_source="ac",le="2000"} 0`}},
-		{name: "a deploy mediator's compaction", observe: func(s *Surface) { s.ObserveMediatorCompaction("compacted", 40*time.Second) },
+		{name: "a merge queue lead's compaction", observe: func(s *Surface) { s.ObserveLeadCompaction("compacted", 40*time.Second) },
 			want: []string{`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="60"} 1`,
 				`agentrepl_deploy_mediator_compaction_seconds_bucket{outcome="compacted",power_mode="standard",power_source="ac",le="30"} 0`}},
-		{name: "a deploy mediator's gate run", observe: func(s *Surface) { s.ObserveMediatorActivity("testing", "failed", 90*time.Second) },
+		{name: "a merge queue lead's gate run", observe: func(s *Surface) { s.ObserveLeadActivity("testing", "failed", 90*time.Second) },
 			want: []string{`agentrepl_deploy_mediator_activity_seconds_bucket{activity="testing",outcome="failed",power_mode="standard",power_source="ac",le="120"} 1`,
 				`agentrepl_deploy_mediator_activity_seconds_bucket{activity="testing",outcome="failed",power_mode="standard",power_source="ac",le="60"} 0`}},
 		{name: "a deploy hold", observe: func(s *Surface) { s.ObserveDeployHold(8 * time.Minute) },
 			want: []string{`agentrepl_deploy_hold_seconds_bucket{power_mode="standard",power_source="ac",le="600"} 1`, `agentrepl_deploy_hold_seconds_bucket{power_mode="standard",power_source="ac",le="300"} 0`}},
-		{name: "a deploy mediator's run", observe: func(s *Surface) { s.CountMediatorRun("finished_remediation") },
+		{name: "a merge queue lead's run", observe: func(s *Surface) { s.CountLeadRun("finished_remediation") },
 			want: []string{`agentrepl_deploy_mediator_runs_total{outcome="finished_remediation",power_mode="standard",power_source="ac"} 1`}},
 		{name: "a production check that dispatched", observe: func(s *Surface) { s.ObserveProductionCheck("dispatched", 2) },
 			want: []string{`agentrepl_production_checks_total{outcome="dispatched"} 1`, `agentrepl_production_children_total{event="dispatched"} 2`}},
@@ -110,8 +110,8 @@ func TestTheOffSurfaceTimesNoMerge(t *testing.T) {
 	// Act and assert: the off surface takes the timings and records nothing.
 	s.ObserveMergeStep("testing", time.Second)
 	s.ObserveMergeSpan("total", "landed", time.Second)
-	s.ObserveMediationSpan("total", "approved", time.Second)
-	s.ObserveMediationChain("approved", 1, time.Second)
+	s.ObserveDeployCheckSpan("total", "approved", time.Second)
+	s.ObserveDeployCheckChain("approved", 1, time.Second)
 	s.SetRemediationsInARow(1)
 	s.ObserveMergeRound("tests", "succeeded", time.Second)
 	s.ObserveMergeRounds("tests", "landed", 1)
@@ -120,6 +120,6 @@ func TestTheOffSurfaceTimesNoMerge(t *testing.T) {
 	s.ObserveMergeHead("landed", time.Second)
 	s.ObserveNotice("agent_sent", 1)
 	s.CountSuppressedNotice("workspace-child-notice")
-	s.ObserveMediatorActivity("landing", "landed", time.Second)
+	s.ObserveLeadActivity("landing", "landed", time.Second)
 	s.ObserveDeployHold(time.Second)
 }

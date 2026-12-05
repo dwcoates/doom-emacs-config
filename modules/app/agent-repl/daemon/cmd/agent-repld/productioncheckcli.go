@@ -13,12 +13,12 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 )
 
-// productionMediationNoun is the agent API's noun over the production
-// mediator's decisions (agentrepl.v1.UpdateProductionMediation). Only the
-// production mediator's own agent calls it, from its own worktree.
-const productionMediationNoun = "production-mediation"
+// productionCheckNoun is the agent API's noun over the production
+// lead's decisions (agentrepl.v1.UpdateProductionCheck). Only the
+// repository lead's own agent calls it, from its own worktree.
+const productionCheckNoun = "production-check"
 
-// productionDecide ends the span the production mediator was told with
+// productionDecide ends the span the repository lead was told with
 // nothing to do.
 func productionDecide(c *cliCall, args []string) int {
 	fs, stateDir := c.flags()
@@ -36,9 +36,9 @@ func productionDecide(c *cliCall, args []string) int {
 	if !c.dial(*stateDir) {
 		return exitFailure
 	}
-	return c.updateProductionMediation(func(mediator *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionMediationRequest {
-		return &agentreplv1.UpdateProductionMediationRequest{Mediator: mediator, Action: &agentreplv1.UpdateProductionMediationRequest_Decide{Decide: &agentreplv1.ProductionMediationDecision{
-			Summary: *summary, Decision: &agentreplv1.ProductionMediationDecision_NothingToDo{NothingToDo: &agentreplv1.ProductionMediationNothingToDo{}},
+	return c.updateProductionCheck(func(lead *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionCheckRequest {
+		return &agentreplv1.UpdateProductionCheckRequest{Lead: lead, Action: &agentreplv1.UpdateProductionCheckRequest_Decide{Decide: &agentreplv1.ProductionCheckDecision{
+			Summary: *summary, Decision: &agentreplv1.ProductionCheckDecision_NothingToDo{NothingToDo: &agentreplv1.ProductionCheckNothingToDo{}},
 		}}}
 	})
 }
@@ -46,9 +46,9 @@ func productionDecide(c *cliCall, args []string) int {
 // productionDispatch ends the span with the children read from standard
 // input (readProductionChildren), all made in one call.
 func productionDispatch(c *cliCall, args []string) int {
-	return c.productionChildrenVerb(args, "what the span held, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest {
-		return &agentreplv1.UpdateProductionMediationRequest{Action: &agentreplv1.UpdateProductionMediationRequest_Decide{Decide: &agentreplv1.ProductionMediationDecision{
-			Summary: summary, Decision: &agentreplv1.ProductionMediationDecision_Dispatch{Dispatch: dispatch},
+	return c.productionChildrenVerb(args, "what the span held, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionCheckDispatch) *agentreplv1.UpdateProductionCheckRequest {
+		return &agentreplv1.UpdateProductionCheckRequest{Action: &agentreplv1.UpdateProductionCheckRequest_Decide{Decide: &agentreplv1.ProductionCheckDecision{
+			Summary: summary, Decision: &agentreplv1.ProductionCheckDecision_Dispatch{Dispatch: dispatch},
 		}}}
 	})
 }
@@ -56,8 +56,8 @@ func productionDispatch(c *cliCall, args []string) int {
 // productionDispatchApproved makes the children the user approved from an
 // on-demand run's proposal, read from standard input, apart from any span.
 func productionDispatchApproved(c *cliCall, args []string) int {
-	return c.productionChildrenVerb(args, "what the user approved, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest {
-		return &agentreplv1.UpdateProductionMediationRequest{Action: &agentreplv1.UpdateProductionMediationRequest_DispatchApproved{DispatchApproved: &agentreplv1.ProductionMediationApprovedDispatch{
+	return c.productionChildrenVerb(args, "what the user approved, in a sentence (required)", func(summary string, dispatch *agentreplv1.ProductionCheckDispatch) *agentreplv1.UpdateProductionCheckRequest {
+		return &agentreplv1.UpdateProductionCheckRequest{Action: &agentreplv1.UpdateProductionCheckRequest_DispatchApproved{DispatchApproved: &agentreplv1.ProductionCheckApprovedDispatch{
 			Summary: summary, Dispatch: dispatch,
 		}}}
 	})
@@ -67,7 +67,7 @@ func productionDispatchApproved(c *cliCall, args []string) int {
 // -summary (described by SUMMARYUSAGE), the children read from standard
 // input, and the request BUILD makes of both, asked as the calling
 // workspace.
-func (c *cliCall) productionChildrenVerb(args []string, summaryUsage string, build func(string, *agentreplv1.ProductionMediationDispatch) *agentreplv1.UpdateProductionMediationRequest) int {
+func (c *cliCall) productionChildrenVerb(args []string, summaryUsage string, build func(string, *agentreplv1.ProductionCheckDispatch) *agentreplv1.UpdateProductionCheckRequest) int {
 	fs, stateDir := c.flags()
 	summary := fs.String("summary", "", summaryUsage)
 	positionals, ok := c.parse(fs, args)
@@ -87,9 +87,9 @@ func (c *cliCall) productionChildrenVerb(args []string, summaryUsage string, bui
 	if !c.dial(*stateDir) {
 		return exitFailure
 	}
-	return c.updateProductionMediation(func(mediator *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionMediationRequest {
-		req := build(*summary, &agentreplv1.ProductionMediationDispatch{Children: children})
-		req.Mediator = mediator
+	return c.updateProductionCheck(func(lead *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionCheckRequest {
+		req := build(*summary, &agentreplv1.ProductionCheckDispatch{Children: children})
+		req.Lead = lead
 		return req
 	})
 }
@@ -120,22 +120,29 @@ func productionFold(c *cliCall, args []string) int {
 	if !ok {
 		return exitFailure
 	}
-	return c.updateProductionMediation(func(mediator *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionMediationRequest {
-		return &agentreplv1.UpdateProductionMediationRequest{Mediator: mediator, Action: &agentreplv1.UpdateProductionMediationRequest_Fold{Fold: &agentreplv1.ProductionMediationFold{
+	return c.updateProductionCheck(func(lead *workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionCheckRequest {
+		return &agentreplv1.UpdateProductionCheckRequest{Lead: lead, Action: &agentreplv1.UpdateProductionCheckRequest_Fold{Fold: &agentreplv1.ProductionCheckFold{
 			Folded: foldedRef, Surviving: survivingRef,
 		}}}
 	})
 }
 
-// updateProductionMediation asks BUILD's request of the dialed daemon as the
+// updateProductionCheck asks BUILD's request of the dialed daemon as the
 // calling workspace, and prints the answer.
-func (c *cliCall) updateProductionMediation(build func(*workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionMediationRequest) int {
-	mediator, ok := c.calling()
+func (c *cliCall) updateProductionCheck(build func(*workspacev1.WorkspaceRef) *agentreplv1.UpdateProductionCheckRequest) int {
+	lead, ok := c.calling()
 	if !ok {
 		return exitFailure
 	}
-	resp, err := c.client.UpdateProductionMediation(c.ctx, connect.NewRequest(build(mediator)))
-	return answerDescribed(c, resp, err, func(msg *agentreplv1.UpdateProductionMediationResponse) (string, error) {
+	resp, err := c.client.UpdateProductionCheck(c.ctx, connect.NewRequest(build(lead)))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		// The rpc was UpdateProductionMediation until 2026-12-05, so a daemon
+		// of an earlier build, still serving while a rollout replaces it,
+		// does not know it.
+		c.failed("the daemon answering is a build from before agentrepl.v1.UpdateProductionCheck, and a rollout is replacing it: nothing was decided, and the verb is answered once the new build serves (%v)", err)
+		return exitRefused
+	}
+	return answerDescribed(c, resp, err, func(msg *agentreplv1.UpdateProductionCheckResponse) (string, error) {
 		return describeProductionRefusal(msg.GetError())
 	})
 }
@@ -194,29 +201,29 @@ func readProductionChildren(in io.Reader) ([]*agentreplv1.ProductionChild, error
 }
 
 // describeProductionRefusal is E's refusal as one sentence.
-func describeProductionRefusal(e *agentreplv1.UpdateProductionMediationError) (string, error) {
+func describeProductionRefusal(e *agentreplv1.UpdateProductionCheckError) (string, error) {
 	switch r := e.GetCause().(type) {
-	case *agentreplv1.UpdateProductionMediationError_UnknownWorkspace:
+	case *agentreplv1.UpdateProductionCheckError_UnknownWorkspace:
 		return "the daemon serves no such workspace", nil
-	case *agentreplv1.UpdateProductionMediationError_WorkspaceRefMismatch:
+	case *agentreplv1.UpdateProductionCheckError_WorkspaceRefMismatch:
 		return fmt.Sprintf("the workspace lives at %s, not where the request said", r.WorkspaceRefMismatch.GetRegistryDir()), nil
-	case *agentreplv1.UpdateProductionMediationError_TransferringAway:
+	case *agentreplv1.UpdateProductionCheckError_TransferringAway:
 		return fmt.Sprintf("this daemon handed the workspace to %s; ask there", r.TransferringAway.GetAddress()), nil
-	case *agentreplv1.UpdateProductionMediationError_NotProductionMediator:
-		return "this workspace is no repository's production mediator", nil
-	case *agentreplv1.UpdateProductionMediationError_NoCheckOwed:
+	case *agentreplv1.UpdateProductionCheckError_NotRepositoryLead:
+		return "this workspace is no repository's lead", nil
+	case *agentreplv1.UpdateProductionCheckError_NoCheckOwed:
 		return "no production span you were told is owed", nil
-	case *agentreplv1.UpdateProductionMediationError_SiteOwned:
+	case *agentreplv1.UpdateProductionCheckError_SiteOwned:
 		owned := r.SiteOwned
 		if child := owned.GetOpenChild(); child != nil {
 			return fmt.Sprintf("the log site %s is owned by the open child at %s; leave it to that child, and dispatch nothing", owned.GetSite().GetHex(), child.GetDir()), nil
 		}
 		return fmt.Sprintf("the log site %s is named by two children (the second is child %d); give each site to one child, and dispatch nothing", owned.GetSite().GetHex(), owned.GetRepeatedInChild()), nil
-	case *agentreplv1.UpdateProductionMediationError_NotFoldable:
+	case *agentreplv1.UpdateProductionCheckError_NotFoldable:
 		return fmt.Sprintf("the workspace at %s cannot be folded: %s", r.NotFoldable.GetWorkspace().GetDir(), r.NotFoldable.GetDetail()), nil
-	case *agentreplv1.UpdateProductionMediationError_ChildRefused:
+	case *agentreplv1.UpdateProductionCheckError_ChildRefused:
 		return fmt.Sprintf("child %d could not be made (%s); no child of the dispatch was kept", r.ChildRefused.GetChild(), r.ChildRefused.GetDetail()), nil
-	case *agentreplv1.UpdateProductionMediationError_Paused:
+	case *agentreplv1.UpdateProductionCheckError_Paused:
 		return "the repository's automatic production checks are paused: decide, dispatch and fold no span, and do not work around the pause; children the user approved from a run are made with dispatch-approved", nil
 	}
 	return "", undescribed("deciding a production span", e)
@@ -224,7 +231,7 @@ func describeProductionRefusal(e *agentreplv1.UpdateProductionMediationError) (s
 
 // productionPause pauses or resumes one repository's production checks
 // (agentrepl.v1.UpdateProductionPause). Any agent may ask it, not only the
-// production mediator.
+// repository lead.
 func productionPause(action string) func(c *cliCall, args []string) int {
 	return func(c *cliCall, args []string) int {
 		fs, stateDir := c.flags()
@@ -246,7 +253,7 @@ func productionPause(action string) func(c *cliCall, args []string) int {
 		case "resume":
 			req.Action = &agentreplv1.UpdateProductionPauseRequest_Resume{Resume: &agentreplv1.UpdateProductionPauseResume{}}
 		default:
-			panic(fmt.Sprintf("agent-repld: production-mediation names the undeclared pause action %q", action))
+			panic(fmt.Sprintf("agent-repld: production-check names the undeclared pause action %q", action))
 		}
 		if !c.dial(*stateDir) {
 			return exitFailure
@@ -316,7 +323,7 @@ func describeProductionRunRefusal(e *agentreplv1.RunProductionCheckError) (strin
 	case *agentreplv1.RunProductionCheckError_UnknownRepository:
 		return noRepositoryFlag, nil
 	case *agentreplv1.RunProductionCheckError_ChecksOff:
-		return "the repository's lifecycle config turns no production checks on, so it has no production mediator to run one", nil
+		return "the repository's lifecycle config turns no production checks on, so it has no repository lead to run one", nil
 	}
 	return "", undescribed("running a production check", e)
 }

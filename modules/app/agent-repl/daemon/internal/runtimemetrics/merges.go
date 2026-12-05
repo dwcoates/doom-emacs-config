@@ -15,11 +15,11 @@ const (
 	// MergeSpanName is each merge's pick, queued, running and total spans,
 	// by how it ended.
 	MergeSpanName = "agentrepl_merge_seconds"
-	// MediationSpanName is each deploy check's rollout, assessment and total
+	// DeployCheckSpanName is each deploy check's rollout, assessment and total
 	// spans, by how it ended (merge's check outcomes). Its total span's
 	// count per outcome is how many checks ended so: how often the intake
 	// found nothing, dispatched a fix, or escalated.
-	MediationSpanName = "agentrepl_deploy_mediation_seconds"
+	DeployCheckSpanName = "agentrepl_deploy_mediation_seconds"
 	// RemediationSpanName is each remediation, from its dispatch to the
 	// check that ended it, by how it ended: its fix approved (landed), the
 	// chain escalated, or dispatched again.
@@ -27,13 +27,13 @@ const (
 	// RemediationGateRoundsName is how many of a remediation finish's gates
 	// failed before it landed or was given up, by which.
 	RemediationGateRoundsName = "agentrepl_deploy_remediation_gate_rounds"
-	// MediationChainRedeploysName is how many remediations were deployed in
-	// a row before the queue advanced, per chain, by how its last mediation
+	// DeployCheckChainRedeploysName is how many remediations were deployed in
+	// a row before the queue advanced, per chain, by how its last deploy check
 	// ended. Its count per outcome is how many chains ended so.
-	MediationChainRedeploysName = "agentrepl_deploy_remediation_chain_redeploys"
-	// MediationChainSpanName is how long each chain held the queue, from
+	DeployCheckChainRedeploysName = "agentrepl_deploy_remediation_chain_redeploys"
+	// DeployCheckChainSpanName is how long each chain held the queue, from
 	// its first deploy to the queue advancing, by how its last ended.
-	MediationChainSpanName = "agentrepl_deploy_remediation_chain_seconds"
+	DeployCheckChainSpanName = "agentrepl_deploy_remediation_chain_seconds"
 	// RemediationsInARowName is the chain owed now: remediations deployed
 	// in a row since the queue last advanced, 0 when none is owed.
 	RemediationsInARowName = "agentrepl_deploy_remediations_in_a_row"
@@ -50,26 +50,26 @@ const (
 	// MergeHeadName is each stay of a merge at its queue's head, from taking
 	// the head to leaving it, by how it left.
 	MergeHeadName = "agentrepl_merge_head_seconds"
-	// MediatorTurnTokensName is the tokens each turn of a deploy mediator
+	// LeadTurnTokensName is the tokens each turn of a merge queue lead
 	// spent, by the phase of its run the turn ended in and the kind of
 	// token. Its count per phase and kind is how many turns ended in it.
-	MediatorTurnTokensName = "agentrepl_deploy_mediator_turn_tokens"
-	// MediatorCompactionName is how long each compaction of a deploy
-	// mediator took, or, after a remediation, owing it to the session's next
+	LeadTurnTokensName = "agentrepl_deploy_mediator_turn_tokens"
+	// LeadCompactionName is how long each compaction of a deploy
+	// lead took, or, after a remediation, owing it to the session's next
 	// start (outcome "owed"), by how it ended. Its count per outcome is how
 	// many compactions ended so.
-	MediatorCompactionName = "agentrepl_deploy_mediator_compaction_seconds"
-	// MediatorActivityName is how long a deploy mediator's remediation
+	LeadCompactionName = "agentrepl_deploy_mediator_compaction_seconds"
+	// LeadActivityName is how long a merge queue lead's remediation
 	// finish spent on each activity it distinguishes (testing its fix's
 	// gate, the workspace fixing between gates, landing), by how it ended.
-	MediatorActivityName = "agentrepl_deploy_mediator_activity_seconds"
+	LeadActivityName = "agentrepl_deploy_mediator_activity_seconds"
 	// DeployHoldName is how long each deploy hold a user took on a
 	// repository's deploys stood, from the hold to its release.
 	DeployHoldName = "agentrepl_deploy_hold_seconds"
-	// MediatorRunsName counts the deploy mediator's runs, from a deploy's
+	// LeadRunsName counts the merge queue lead's runs, from a deploy's
 	// hot reload to the approval or the finish that ended the run, by how
 	// it ended.
-	MediatorRunsName = "agentrepl_deploy_mediator_runs_total"
+	LeadRunsName = "agentrepl_deploy_mediator_runs_total"
 	// RaceFindingsName counts the merge queue's race findings, by event: a
 	// test that failed in a merge gate and passed on the same inputs found
 	// (new), found again (recurred), or found again after its fix deployed
@@ -80,7 +80,7 @@ const (
 	// production pause left unreviewed, as paused; each on-demand run told,
 	// as run; and each dispatch the user approved from a run, as approved.
 	ProductionChecksName = "agentrepl_production_checks_total"
-	// ProductionChildrenName counts the production mediator's children by
+	// ProductionChildrenName counts the repository lead's children by
 	// event: dispatched (each child a dispatch made), folded, landed and
 	// closed.
 	ProductionChildrenName = "agentrepl_production_children_total"
@@ -100,17 +100,17 @@ var mergeBuckets = []float64{0.1, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1
 // merges holds the merge queue's histograms; each observation is
 // client_golang's own atomic add.
 type merges struct {
-	steps, spans, mediations, chainRedeploys, chainSpans, rounds, roundCounts *prometheus.HistogramVec
-	heads                                                                     *prometheus.HistogramVec
-	remediations, remediationGates                                            *prometheus.HistogramVec
-	inARow                                                                    prometheus.Gauge
-	changes                                                                   *prometheus.CounterVec
-	noticeSizes                                                               *prometheus.HistogramVec
-	noticesSuppressed                                                         *prometheus.CounterVec
-	mediatorTurnTokens, mediatorCompactions, mediatorActivities, deployHolds  *prometheus.HistogramVec
-	mediatorRuns                                                              *prometheus.CounterVec
-	productionChecks, productionChildren                                      *prometheus.CounterVec
-	raceFindings                                                              *prometheus.CounterVec
+	steps, spans, deployChecks, chainRedeploys, chainSpans, rounds, roundCounts *prometheus.HistogramVec
+	heads                                                                       *prometheus.HistogramVec
+	remediations, remediationGates                                              *prometheus.HistogramVec
+	inARow                                                                      prometheus.Gauge
+	changes                                                                     *prometheus.CounterVec
+	noticeSizes                                                                 *prometheus.HistogramVec
+	noticesSuppressed                                                           *prometheus.CounterVec
+	leadTurnTokens, leadCompactions, leadActivities, deployHolds                *prometheus.HistogramVec
+	leadRuns                                                                    *prometheus.CounterVec
+	productionChecks, productionChildren                                        *prometheus.CounterVec
+	raceFindings                                                                *prometheus.CounterVec
 }
 
 func newMerges() merges {
@@ -121,8 +121,8 @@ func newMerges() merges {
 		spans: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeSpanName, Help: "A merge's pick, queued, running and total spans, by span and outcome.", Buckets: mergeBuckets,
 		}, []string{"span", "outcome"}),
-		mediations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediationSpanName, Help: "A deploy check's rollout, assessment and total spans, by span and how it ended.", Buckets: mergeBuckets,
+		deployChecks: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: DeployCheckSpanName, Help: "A deploy check's rollout, assessment and total spans, by span and how it ended.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames("span", "outcome")),
 		remediations: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: RemediationSpanName, Help: "A deploy remediation, from its dispatch to the check that ended it, by how it ended.", Buckets: mergeBuckets,
@@ -131,13 +131,13 @@ func newMerges() merges {
 			Name: RemediationGateRoundsName, Help: "Failed gates of a deploy remediation's finish before it landed or was given up, by which.", Buckets: roundCountBuckets,
 		}, powerlabels.WithNames("outcome")),
 		chainRedeploys: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediationChainRedeploysName, Help: "Remediations deployed in a row before the queue advanced, per chain, by how its last mediation ended.", Buckets: roundCountBuckets,
+			Name: DeployCheckChainRedeploysName, Help: "Remediations deployed in a row before the queue advanced, per chain, by how its last deploy check ended.", Buckets: roundCountBuckets,
 		}, powerlabels.WithNames("outcome")),
 		chainSpans: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediationChainSpanName, Help: "How long a chain of mediations held the queue, from its first deploy, by how its last ended.", Buckets: mergeBuckets,
+			Name: DeployCheckChainSpanName, Help: "How long a chain of deploy checks held the queue, from its first deploy, by how its last ended.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames("outcome")),
 		inARow: prometheus.NewGauge(prometheus.GaugeOpts{
-			Name: RemediationsInARowName, Help: "Remediations deployed in a row since the queue last advanced; 0 when no mediation is owed.",
+			Name: RemediationsInARowName, Help: "Remediations deployed in a row since the queue last advanced; 0 when no deploy check is owed.",
 		}),
 		rounds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: MergeRoundName, Help: "How long a round of a merge's tab took, by tab kind and ledger outcome.", Buckets: mergeBuckets,
@@ -157,20 +157,20 @@ func newMerges() merges {
 		noticesSuppressed: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: NoticesSuppressedName, Help: "Notices of a type the daemon is set not to send, by type.",
 		}, []string{"notice"}),
-		mediatorTurnTokens: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediatorTurnTokensName, Help: "Tokens a deploy mediator's turn spent, by the phase of its run the turn ended in and the kind of token.", Buckets: turnTokenBuckets,
+		leadTurnTokens: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: LeadTurnTokensName, Help: "Tokens a merge queue lead's turn spent, by the phase of its run the turn ended in and the kind of token.", Buckets: turnTokenBuckets,
 		}, powerlabels.WithNames("phase", "kind")),
-		mediatorCompactions: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediatorCompactionName, Help: "How long a compaction of a deploy mediator, or owing it to its next start, took, by how it ended.", Buckets: mergeBuckets,
+		leadCompactions: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: LeadCompactionName, Help: "How long a compaction of a merge queue lead, or owing it to its next start, took, by how it ended.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames("outcome")),
-		mediatorActivities: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: MediatorActivityName, Help: "How long a deploy mediator's remediation finish spent on one activity (testing, fixing, landing), by how it ended.", Buckets: mergeBuckets,
+		leadActivities: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name: LeadActivityName, Help: "How long a merge queue lead's remediation finish spent on one activity (testing, fixing, landing), by how it ended.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames("activity", "outcome")),
 		deployHolds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name: DeployHoldName, Help: "How long a repository's deploy hold stood, from the hold to its release.", Buckets: mergeBuckets,
 		}, powerlabels.WithNames()),
-		mediatorRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: MediatorRunsName, Help: "Deploy mediator runs, from a deploy's hot reload to the approval or finish that ended it, by how it ended.",
+		leadRuns: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: LeadRunsName, Help: "Merge queue lead runs, from a deploy's hot reload to the approval or finish that ended it, by how it ended.",
 		}, powerlabels.WithNames("outcome")),
 		productionChecks: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: ProductionChecksName, Help: "Production checks decided, by how each ended, spans a pause left unreviewed, on-demand runs told, and dispatches the user approved from a run.",
@@ -179,7 +179,7 @@ func newMerges() merges {
 			Name: RaceFindingsName, Help: "The merge queue's race findings: a test that failed in a merge gate and passed on the same inputs, by event: new, recurred, reopened.",
 		}, []string{"event"}),
 		productionChildren: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: ProductionChildrenName, Help: "The production mediator's children, by event: dispatched, folded, landed, closed.",
+			Name: ProductionChildrenName, Help: "The repository lead's children, by event: dispatched, folded, landed, closed.",
 		}, []string{"event"}),
 	}
 }
@@ -200,18 +200,18 @@ func (s *Surface) ObserveMergeSpan(span, outcome string, took time.Duration) {
 	s.merges.spans.WithLabelValues(span, outcome).Observe(took.Seconds())
 }
 
-// ObserveMediationSpan implements merge.Meter. The off surface records
+// ObserveDeployCheckSpan implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMediationSpan(span, outcome string, took time.Duration) {
+func (s *Surface) ObserveDeployCheckSpan(span, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.mediations.WithLabelValues(s.power.Read().Append(span, outcome)...).Observe(took.Seconds())
+	s.merges.deployChecks.WithLabelValues(s.power.Read().Append(span, outcome)...).Observe(took.Seconds())
 }
 
-// ObserveMediationChain implements merge.Meter. The off surface records
+// ObserveDeployCheckChain implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMediationChain(outcome string, redeploys int, took time.Duration) {
+func (s *Surface) ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration) {
 	if s == nil {
 		return
 	}
@@ -280,31 +280,31 @@ func (s *Surface) CountQueueChange(change, cause string) {
 	s.merges.changes.WithLabelValues(change, cause).Inc()
 }
 
-// ObserveMediatorTurnTokens implements merge.Meter. The off surface records
+// ObserveLeadTurnTokens implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMediatorTurnTokens(phase, kind string, tokens uint64) {
+func (s *Surface) ObserveLeadTurnTokens(phase, kind string, tokens uint64) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorTurnTokens.WithLabelValues(s.power.Read().Append(phase, kind)...).Observe(float64(tokens))
+	s.merges.leadTurnTokens.WithLabelValues(s.power.Read().Append(phase, kind)...).Observe(float64(tokens))
 }
 
-// ObserveMediatorCompaction implements merge.Meter. The off surface records
+// ObserveLeadCompaction implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMediatorCompaction(outcome string, took time.Duration) {
+func (s *Surface) ObserveLeadCompaction(outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorCompactions.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
+	s.merges.leadCompactions.WithLabelValues(s.power.Read().Append(outcome)...).Observe(took.Seconds())
 }
 
-// ObserveMediatorActivity implements merge.Meter. The off surface records
+// ObserveLeadActivity implements merge.Meter. The off surface records
 // nothing.
-func (s *Surface) ObserveMediatorActivity(activity, outcome string, took time.Duration) {
+func (s *Surface) ObserveLeadActivity(activity, outcome string, took time.Duration) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorActivities.WithLabelValues(s.power.Read().Append(activity, outcome)...).Observe(took.Seconds())
+	s.merges.leadActivities.WithLabelValues(s.power.Read().Append(activity, outcome)...).Observe(took.Seconds())
 }
 
 // ObserveDeployHold implements merge.Meter. The off surface records nothing.
@@ -315,12 +315,12 @@ func (s *Surface) ObserveDeployHold(took time.Duration) {
 	s.merges.deployHolds.WithLabelValues(s.power.Read().Append()...).Observe(took.Seconds())
 }
 
-// CountMediatorRun implements merge.Meter. The off surface records nothing.
-func (s *Surface) CountMediatorRun(outcome string) {
+// CountLeadRun implements merge.Meter. The off surface records nothing.
+func (s *Surface) CountLeadRun(outcome string) {
 	if s == nil {
 		return
 	}
-	s.merges.mediatorRuns.WithLabelValues(s.power.Read().Append(outcome)...).Inc()
+	s.merges.leadRuns.WithLabelValues(s.power.Read().Append(outcome)...).Inc()
 }
 
 // CountRaceFinding implements merge.Meter: one race finding found, by

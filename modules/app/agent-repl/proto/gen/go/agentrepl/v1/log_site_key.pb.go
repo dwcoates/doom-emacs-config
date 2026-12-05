@@ -1,6 +1,6 @@
 // log_site_key.proto — LogSiteKey, the identity of one log call in source,
 // shared by every message an agent names a site in: a site that fired
-// (LogSite), and a site a production child owns (UpdateProductionMediation).
+// (LogSite), and a site a production child owns (UpdateProductionCheck).
 // A forwarded record keeps its key as a string (ClientLogRecord.site), for
 // the wire compatibility its comment states.
 

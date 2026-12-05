@@ -59,7 +59,7 @@ const (
 	WorkspaceEventClosed
 	WorkspaceEventPullRequest
 	// WorkspaceEventDeployed is the workspace's change deployed: its merge left
-	// the deploy queue with nothing more owed. Where the deploy mediator
+	// the deploy queue with nothing more owed. Where the merge queue lead
 	// checks the repository's deploys that is its approval, after any
 	// remediations (or the check released as escalated, which says the deploy
 	// failed); elsewhere, and for a merge into a parent workspace's branch, it

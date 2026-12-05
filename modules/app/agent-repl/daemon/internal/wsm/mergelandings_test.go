@@ -51,7 +51,7 @@ func TestAMergeLandingIsReadBackWhole(t *testing.T) {
 func TestRecordingTheSameHeadTwiceKeepsTheFirstPath(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
-	first := mergeLanding("h1", LandingDeployMediator, 100)
+	first := mergeLanding("h1", LandingMergeQueueLead, 100)
 	second := first
 	second.Path, second.LandedAt = LandingDirect, time.Unix(101, 0).UTC()
 	recordMergeLandings(t, s, first)
@@ -72,7 +72,7 @@ func TestMergeLandingsInHoldsItsWindowEdgesAndItsRepositoryOnly(t *testing.T) {
 	before := mergeLanding("before", LandingThroughQueue, 99)
 	atSince := mergeLanding("at-since", LandingThroughQueue, 100)
 	inside := mergeLanding("inside", LandingQueueBypass, 150)
-	atUntil := mergeLanding("at-until", LandingDeployMediator, 200)
+	atUntil := mergeLanding("at-until", LandingMergeQueueLead, 200)
 	after := mergeLanding("after", LandingThroughQueue, 201)
 	elsewhere := mergeLanding("elsewhere", LandingThroughQueue, 150)
 	elsewhere.Repo = "/repos/b/.git"
