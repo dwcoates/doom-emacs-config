@@ -999,7 +999,8 @@ message RosterMergedRow {
   // The row as every list draws it.
   RosterRow row = 1;
   // THE ROW'S NUMBER while Recently Merged is the section shown
-  // (RosterSectionMenu, B25): from 1 in the section's order, painted where an
+  // (RosterSectionMenu, B25): from 1 in the section's canonical order
+  // (RosterMergedRowKeyNumber), painted where an
   // open row paints its tab number, and the `M-<number>` that selects it as a
   // click does. UNSET while another section is shown.
   optional RosterMergedRowKeyNumber key_number = 2;
@@ -2425,6 +2426,15 @@ message RosterMergedSection {
   // merged, nor in neither. A change of it is also how an open page learns
   // to fetch its loaded pages again. Always set.
   RosterMergedRevision merged_revision = 12;
+  // THE NUMBER KEYS' TARGETS while Recently Merged is the section shown
+  // (RosterSectionMenu, B25): the merged workspaces numbered 1 to 9, at most
+  // nine, in the section's canonical order (newest merge first, every
+  // repository), the numbers each page's rows carry
+  // (RosterMergedRow.key_number). The rows themselves are paged
+  // (agentrepl.v1.ListMergedWorkspaces), so the editor, which pages none,
+  // reads its `M-<number>` targets here. Empty while another section is
+  // shown.
+  repeated RosterMergedKeyTarget key_targets = 13;
   // Tags 6 (`queues`, every queue listed above the merged groups) and 7
   // (`merged_label`, the "Recently Deployed" heading over the merged groups)
   // are RETIRED (owner request, 2026-10-31); the queues are the Merge Queue
@@ -3628,7 +3638,17 @@ message RosterBacklogRowKeyNumber {
   uint32 number = 1;
 }
 
-// A merged row's number while Recently Merged is shown.
+// One number key's merged workspace (RosterMergedSection.key_targets).
+message RosterMergedKeyTarget {
+  // The number, from 1.
+  uint32 number = 1;
+  // The merged workspace `M-<number>` selects, as a click on its row does.
+  workspace.v1.WorkspaceRef workspace = 2;
+}
+
+// A merged row's number while Recently Merged is shown: its place in the
+// section's canonical order (newest merge first, every repository), whatever
+// order or repository filter the page draws it under.
 message RosterMergedRowKeyNumber {
   // The number, from 1.
   uint32 number = 1;

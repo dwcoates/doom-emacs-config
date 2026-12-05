@@ -4720,7 +4720,8 @@ type RosterMergedRow struct {
 	// The row as every list draws it.
 	Row *RosterRow `protobuf:"bytes,1,opt,name=row,proto3" json:"row,omitempty"`
 	// THE ROW'S NUMBER while Recently Merged is the section shown
-	// (RosterSectionMenu, B25): from 1 in the section's order, painted where an
+	// (RosterSectionMenu, B25): from 1 in the section's canonical order
+	// (RosterMergedRowKeyNumber), painted where an
 	// open row paints its tab number, and the `M-<number>` that selects it as a
 	// click does. UNSET while another section is shown.
 	KeyNumber     *RosterMergedRowKeyNumber `protobuf:"bytes,2,opt,name=key_number,json=keyNumber,proto3,oneof" json:"key_number,omitempty"`
@@ -10670,6 +10671,15 @@ type RosterMergedSection struct {
 	// merged, nor in neither. A change of it is also how an open page learns
 	// to fetch its loaded pages again. Always set.
 	MergedRevision *RosterMergedRevision `protobuf:"bytes,12,opt,name=merged_revision,json=mergedRevision,proto3" json:"merged_revision,omitempty"`
+	// THE NUMBER KEYS' TARGETS while Recently Merged is the section shown
+	// (RosterSectionMenu, B25): the merged workspaces numbered 1 to 9, at most
+	// nine, in the section's canonical order (newest merge first, every
+	// repository), the numbers each page's rows carry
+	// (RosterMergedRow.key_number). The rows themselves are paged
+	// (agentrepl.v1.ListMergedWorkspaces), so the editor, which pages none,
+	// reads its `M-<number>` targets here. Empty while another section is
+	// shown.
+	KeyTargets []*RosterMergedKeyTarget `protobuf:"bytes,13,rep,name=key_targets,json=keyTargets,proto3" json:"key_targets,omitempty"`
 	// WHETHER THE BAND IS FOLDED. DAEMON-HELD (UpdateSidebarView), because a
 	// fold is no page's own: opening it in one workspace's page opens it in
 	// every page (owner ruling, 2026-10-06). Never folded or unfolded by
@@ -10744,6 +10754,13 @@ func (x *RosterMergedSection) GetGroups() []*RosterMergedRepoGroup {
 func (x *RosterMergedSection) GetMergedRevision() *RosterMergedRevision {
 	if x != nil {
 		return x.MergedRevision
+	}
+	return nil
+}
+
+func (x *RosterMergedSection) GetKeyTargets() []*RosterMergedKeyTarget {
+	if x != nil {
+		return x.KeyTargets
 	}
 	return nil
 }
@@ -16354,7 +16371,64 @@ func (x *RosterBacklogRowKeyNumber) GetNumber() uint32 {
 	return 0
 }
 
-// A merged row's number while Recently Merged is shown.
+// One number key's merged workspace (RosterMergedSection.key_targets).
+type RosterMergedKeyTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The number, from 1.
+	Number uint32 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	// The merged workspace `M-<number>` selects, as a click on its row does.
+	Workspace     *v1.WorkspaceRef `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RosterMergedKeyTarget) Reset() {
+	*x = RosterMergedKeyTarget{}
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[258]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RosterMergedKeyTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RosterMergedKeyTarget) ProtoMessage() {}
+
+func (x *RosterMergedKeyTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[258]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RosterMergedKeyTarget.ProtoReflect.Descriptor instead.
+func (*RosterMergedKeyTarget) Descriptor() ([]byte, []int) {
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{258}
+}
+
+func (x *RosterMergedKeyTarget) GetNumber() uint32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *RosterMergedKeyTarget) GetWorkspace() *v1.WorkspaceRef {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+// A merged row's number while Recently Merged is shown: its place in the
+// section's canonical order (newest merge first, every repository), whatever
+// order or repository filter the page draws it under.
 type RosterMergedRowKeyNumber struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The number, from 1.
@@ -16365,7 +16439,7 @@ type RosterMergedRowKeyNumber struct {
 
 func (x *RosterMergedRowKeyNumber) Reset() {
 	*x = RosterMergedRowKeyNumber{}
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[258]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16377,7 +16451,7 @@ func (x *RosterMergedRowKeyNumber) String() string {
 func (*RosterMergedRowKeyNumber) ProtoMessage() {}
 
 func (x *RosterMergedRowKeyNumber) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_sidebar_proto_msgTypes[258]
+	mi := &file_frontend_v1_sidebar_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16390,7 +16464,7 @@ func (x *RosterMergedRowKeyNumber) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RosterMergedRowKeyNumber.ProtoReflect.Descriptor instead.
 func (*RosterMergedRowKeyNumber) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{258}
+	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{259}
 }
 
 func (x *RosterMergedRowKeyNumber) GetNumber() uint32 {
@@ -16969,11 +17043,13 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\rRosterRepoKey\x12;\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1b.workspace.v1.RepositoryRefR\n" +
-	"repository\"\xd8\x04\n" +
+	"repository\"\x9d\x05\n" +
 	"\x13RosterMergedSection\x128\n" +
 	"\x06header\x18\x01 \x01(\v2 .frontend.v1.RosterSectionHeaderR\x06header\x12:\n" +
 	"\x06groups\x18\x05 \x03(\v2\".frontend.v1.RosterMergedRepoGroupR\x06groups\x12J\n" +
-	"\x0fmerged_revision\x18\f \x01(\v2!.frontend.v1.RosterMergedRevisionR\x0emergedRevision\x12F\n" +
+	"\x0fmerged_revision\x18\f \x01(\v2!.frontend.v1.RosterMergedRevisionR\x0emergedRevision\x12C\n" +
+	"\vkey_targets\x18\r \x03(\v2\".frontend.v1.RosterMergedKeyTargetR\n" +
+	"keyTargets\x12F\n" +
 	"\bexpanded\x18\x03 \x01(\v2(.frontend.v1.RosterMergedSectionExpandedH\x00R\bexpanded\x12I\n" +
 	"\tcollapsed\x18\x04 \x01(\v2).frontend.v1.RosterMergedSectionCollapsedH\x00R\tcollapsed\x12@\n" +
 	"\x06fitted\x18\n" +
@@ -17269,7 +17345,10 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\x13RosterRowStatusNone\"\x19\n" +
 	"\x17RosterRowStatusInactive\"3\n" +
 	"\x19RosterBacklogRowKeyNumber\x12\x16\n" +
-	"\x06number\x18\x01 \x01(\rR\x06number\"2\n" +
+	"\x06number\x18\x01 \x01(\rR\x06number\"i\n" +
+	"\x15RosterMergedKeyTarget\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\rR\x06number\x128\n" +
+	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\"2\n" +
 	"\x18RosterMergedRowKeyNumber\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\rR\x06numberB(Z&agentrepl/proto/frontend/v1;frontendv1b\x06proto3"
 
@@ -17285,7 +17364,7 @@ func file_frontend_v1_sidebar_proto_rawDescGZIP() []byte {
 	return file_frontend_v1_sidebar_proto_rawDescData
 }
 
-var file_frontend_v1_sidebar_proto_msgTypes = make([]protoimpl.MessageInfo, 259)
+var file_frontend_v1_sidebar_proto_msgTypes = make([]protoimpl.MessageInfo, 260)
 var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterPush)(nil),                          // 0: frontend.v1.RosterPush
 	(*RosterPushWhole)(nil),                     // 1: frontend.v1.RosterPushWhole
@@ -17545,13 +17624,14 @@ var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterRowStatusNone)(nil),                 // 255: frontend.v1.RosterRowStatusNone
 	(*RosterRowStatusInactive)(nil),             // 256: frontend.v1.RosterRowStatusInactive
 	(*RosterBacklogRowKeyNumber)(nil),           // 257: frontend.v1.RosterBacklogRowKeyNumber
-	(*RosterMergedRowKeyNumber)(nil),            // 258: frontend.v1.RosterMergedRowKeyNumber
-	(*v1.WorkspaceRef)(nil),                     // 259: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                          // 260: zettel.v1.NodeId
-	(*FeedId)(nil),                              // 261: frontend.v1.FeedId
-	(*FeedColdGate)(nil),                        // 262: frontend.v1.FeedColdGate
-	(*v1.RepositoryRef)(nil),                    // 263: workspace.v1.RepositoryRef
-	(*WorkspaceNamePrefix)(nil),                 // 264: frontend.v1.WorkspaceNamePrefix
+	(*RosterMergedKeyTarget)(nil),               // 258: frontend.v1.RosterMergedKeyTarget
+	(*RosterMergedRowKeyNumber)(nil),            // 259: frontend.v1.RosterMergedRowKeyNumber
+	(*v1.WorkspaceRef)(nil),                     // 260: workspace.v1.WorkspaceRef
+	(*v11.NodeId)(nil),                          // 261: zettel.v1.NodeId
+	(*FeedId)(nil),                              // 262: frontend.v1.FeedId
+	(*FeedColdGate)(nil),                        // 263: frontend.v1.FeedColdGate
+	(*v1.RepositoryRef)(nil),                    // 264: workspace.v1.RepositoryRef
+	(*WorkspaceNamePrefix)(nil),                 // 265: frontend.v1.WorkspaceNamePrefix
 }
 var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	3,   // 0: frontend.v1.RosterPush.workspaces:type_name -> frontend.v1.WorkspaceRoster
@@ -17588,7 +17668,7 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	19,  // 31: frontend.v1.RosterSectionMenuOption.shown:type_name -> frontend.v1.RosterSectionMenuOptionShown
 	21,  // 32: frontend.v1.RosterThreadSection.new_thread:type_name -> frontend.v1.RosterThreadNewButton
 	22,  // 33: frontend.v1.RosterThreadSection.rows:type_name -> frontend.v1.RosterThreadRow
-	259, // 34: frontend.v1.RosterThreadRow.thread:type_name -> workspace.v1.WorkspaceRef
+	260, // 34: frontend.v1.RosterThreadRow.thread:type_name -> workspace.v1.WorkspaceRef
 	39,  // 35: frontend.v1.RosterThreadRow.name:type_name -> frontend.v1.RosterThreadName
 	40,  // 36: frontend.v1.RosterThreadRow.summary:type_name -> frontend.v1.RosterThreadSummary
 	41,  // 37: frontend.v1.RosterThreadRow.current:type_name -> frontend.v1.RosterThreadCurrent
@@ -17603,9 +17683,9 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	28,  // 46: frontend.v1.RosterThreadOutlineBreadcrumbWhole.crumbs:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	28,  // 47: frontend.v1.RosterThreadOutlineBreadcrumbElided.first:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	28,  // 48: frontend.v1.RosterThreadOutlineBreadcrumbElided.last:type_name -> frontend.v1.RosterThreadOutlineCrumb
-	260, // 49: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> zettel.v1.NodeId
+	261, // 49: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> zettel.v1.NodeId
 	29,  // 50: frontend.v1.RosterThreadOutlineCrumb.label:type_name -> frontend.v1.RosterThreadOutlineLabel
-	260, // 51: frontend.v1.RosterThreadOutlineRow.node:type_name -> zettel.v1.NodeId
+	261, // 51: frontend.v1.RosterThreadOutlineRow.node:type_name -> zettel.v1.NodeId
 	29,  // 52: frontend.v1.RosterThreadOutlineRow.label:type_name -> frontend.v1.RosterThreadOutlineLabel
 	31,  // 53: frontend.v1.RosterThreadOutlineRow.folded:type_name -> frontend.v1.RosterThreadOutlineFolded
 	32,  // 54: frontend.v1.RosterThreadOutlineRow.place:type_name -> frontend.v1.RosterThreadOutlinePlace
@@ -17614,9 +17694,9 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	35,  // 57: frontend.v1.RosterThreadOutlinePlace.shown:type_name -> frontend.v1.RosterThreadOutlineShown
 	37,  // 58: frontend.v1.RosterThreadStanding.open:type_name -> frontend.v1.RosterThreadOpen
 	38,  // 59: frontend.v1.RosterThreadStanding.archived:type_name -> frontend.v1.RosterThreadArchived
-	259, // 60: frontend.v1.RosterColdGate.workspace:type_name -> workspace.v1.WorkspaceRef
-	261, // 61: frontend.v1.RosterColdGate.row:type_name -> frontend.v1.FeedId
-	262, // 62: frontend.v1.RosterColdGate.gate:type_name -> frontend.v1.FeedColdGate
+	260, // 60: frontend.v1.RosterColdGate.workspace:type_name -> workspace.v1.WorkspaceRef
+	262, // 61: frontend.v1.RosterColdGate.row:type_name -> frontend.v1.FeedId
+	263, // 62: frontend.v1.RosterColdGate.gate:type_name -> frontend.v1.FeedColdGate
 	193, // 63: frontend.v1.RosterOpenRow.row:type_name -> frontend.v1.RosterRow
 	65,  // 64: frontend.v1.RosterOpenRow.tab:type_name -> frontend.v1.RosterOpenRowTab
 	44,  // 65: frontend.v1.RosterOpenRow.children:type_name -> frontend.v1.RosterOpenRow
@@ -17644,10 +17724,10 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	62,  // 87: frontend.v1.RosterOpenRowChildrenFold.collapsed:type_name -> frontend.v1.RosterOpenRowChildrenCollapsed
 	60,  // 88: frontend.v1.RosterOpenRowChildrenExpanded.collapsible:type_name -> frontend.v1.RosterOpenRowChildrenCollapsible
 	61,  // 89: frontend.v1.RosterOpenRowChildrenExpanded.holds_current:type_name -> frontend.v1.RosterOpenRowChildrenHoldsCurrent
-	263, // 90: frontend.v1.RosterOpenRowRepositoryBlock.repository:type_name -> workspace.v1.RepositoryRef
+	264, // 90: frontend.v1.RosterOpenRowRepositoryBlock.repository:type_name -> workspace.v1.RepositoryRef
 	64,  // 91: frontend.v1.RosterOpenRowRepositoryBlock.divider:type_name -> frontend.v1.RosterOpenRowRepositoryDivider
 	44,  // 92: frontend.v1.RosterOpenRowRepositoryBlock.rows:type_name -> frontend.v1.RosterOpenRow
-	259, // 93: frontend.v1.RosterOpenRowRepositoryDivider.main_workspace:type_name -> workspace.v1.WorkspaceRef
+	260, // 93: frontend.v1.RosterOpenRowRepositoryDivider.main_workspace:type_name -> workspace.v1.WorkspaceRef
 	66,  // 94: frontend.v1.RosterOpenRowTab.numbered:type_name -> frontend.v1.RosterOpenRowTabNumbered
 	67,  // 95: frontend.v1.RosterOpenRowTab.folded:type_name -> frontend.v1.RosterOpenRowTabFolded
 	68,  // 96: frontend.v1.RosterOpenRowTab.untabbed:type_name -> frontend.v1.RosterOpenRowTabUntabbed
@@ -17659,7 +17739,7 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	74,  // 102: frontend.v1.RosterClosedRows.rows:type_name -> frontend.v1.RosterClosedRow
 	193, // 103: frontend.v1.RosterClosedRow.row:type_name -> frontend.v1.RosterRow
 	193, // 104: frontend.v1.RosterMergedRow.row:type_name -> frontend.v1.RosterRow
-	258, // 105: frontend.v1.RosterMergedRow.key_number:type_name -> frontend.v1.RosterMergedRowKeyNumber
+	259, // 105: frontend.v1.RosterMergedRow.key_number:type_name -> frontend.v1.RosterMergedRowKeyNumber
 	232, // 106: frontend.v1.RosterRowIdleAsyncUnread.done:type_name -> frontend.v1.RosterRowStatusDone
 	233, // 107: frontend.v1.RosterRowIdleAsyncUnread.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
 	234, // 108: frontend.v1.RosterRowIdleAsyncUnread.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
@@ -17675,8 +17755,8 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	100, // 118: frontend.v1.RosterRowAvailability.pending:type_name -> frontend.v1.RosterRowAvailabilityPending
 	101, // 119: frontend.v1.RosterRowAvailability.available:type_name -> frontend.v1.RosterRowAvailabilityAvailable
 	102, // 120: frontend.v1.RosterRowAvailability.unavailable:type_name -> frontend.v1.RosterRowAvailabilityUnavailable
-	259, // 121: frontend.v1.RosterCurrentWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	259, // 122: frontend.v1.RosterCurrentWorkspace.departure_landing:type_name -> workspace.v1.WorkspaceRef
+	260, // 121: frontend.v1.RosterCurrentWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	260, // 122: frontend.v1.RosterCurrentWorkspace.departure_landing:type_name -> workspace.v1.WorkspaceRef
 	112, // 123: frontend.v1.RosterRepositoryView.sections:type_name -> frontend.v1.RosterRepoSection
 	44,  // 124: frontend.v1.RosterRepositoryView.spaces:type_name -> frontend.v1.RosterOpenRow
 	108, // 125: frontend.v1.RosterRepositoryView.open_count:type_name -> frontend.v1.RosterOpenCount
@@ -17724,13 +17804,13 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	131, // 167: frontend.v1.RosterMergeQueueMediationFixing.target:type_name -> frontend.v1.RosterMergeQueueMediationTarget
 	131, // 168: frontend.v1.RosterMergeQueueMediationTesting.target:type_name -> frontend.v1.RosterMergeQueueMediationTarget
 	131, // 169: frontend.v1.RosterMergeQueueMediationEscalated.target:type_name -> frontend.v1.RosterMergeQueueMediationTarget
-	259, // 170: frontend.v1.RosterMergeQueueMediationTarget.workspace:type_name -> workspace.v1.WorkspaceRef
+	260, // 170: frontend.v1.RosterMergeQueueMediationTarget.workspace:type_name -> workspace.v1.WorkspaceRef
 	150, // 171: frontend.v1.RosterMergeQueueOffQueue.subject:type_name -> frontend.v1.RosterMergeQueueSubject
 	133, // 172: frontend.v1.RosterMergeQueueOffQueue.cause:type_name -> frontend.v1.RosterMergeQueueOffQueueCause
 	134, // 173: frontend.v1.RosterMergeQueueOffQueue.requeue:type_name -> frontend.v1.RosterMergeQueueOffQueueRequeue
 	135, // 174: frontend.v1.RosterMergeQueueOffQueue.discard:type_name -> frontend.v1.RosterMergeQueueOffQueueDiscard
-	259, // 175: frontend.v1.RosterMergeQueueOffQueueRequeue.merge:type_name -> workspace.v1.WorkspaceRef
-	259, // 176: frontend.v1.RosterMergeQueueOffQueueDiscard.merge:type_name -> workspace.v1.WorkspaceRef
+	260, // 175: frontend.v1.RosterMergeQueueOffQueueRequeue.merge:type_name -> workspace.v1.WorkspaceRef
+	260, // 176: frontend.v1.RosterMergeQueueOffQueueDiscard.merge:type_name -> workspace.v1.WorkspaceRef
 	150, // 177: frontend.v1.RosterMergeQueueGithubEntry.subject:type_name -> frontend.v1.RosterMergeQueueSubject
 	137, // 178: frontend.v1.RosterMergeQueueGithubEntry.place:type_name -> frontend.v1.RosterMergeQueueGithubPlace
 	150, // 179: frontend.v1.RosterMergeQueueFixingTests.subject:type_name -> frontend.v1.RosterMergeQueueSubject
@@ -17746,8 +17826,8 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	149, // 189: frontend.v1.RosterMergeQueuePauser.workspace:type_name -> frontend.v1.RosterMergeQueuePauserWorkspace
 	147, // 190: frontend.v1.RosterMergeQueuePauser.host:type_name -> frontend.v1.RosterMergeQueuePauserHost
 	148, // 191: frontend.v1.RosterMergeQueuePauser.deploy_check:type_name -> frontend.v1.RosterMergeQueuePauserDeployCheck
-	259, // 192: frontend.v1.RosterMergeQueueSubject.workspace:type_name -> workspace.v1.WorkspaceRef
-	261, // 193: frontend.v1.RosterMergeQueueSubject.reveal:type_name -> frontend.v1.FeedId
+	260, // 192: frontend.v1.RosterMergeQueueSubject.workspace:type_name -> workspace.v1.WorkspaceRef
+	262, // 193: frontend.v1.RosterMergeQueueSubject.reveal:type_name -> frontend.v1.FeedId
 	150, // 194: frontend.v1.RosterMergeQueueHead.subject:type_name -> frontend.v1.RosterMergeQueueSubject
 	154, // 195: frontend.v1.RosterMergeQueueHead.stages:type_name -> frontend.v1.RosterMergeQueueStage
 	152, // 196: frontend.v1.RosterMergeQueueHead.waiting:type_name -> frontend.v1.RosterMergeQueueHeadWaiting
@@ -17763,124 +17843,126 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	163, // 206: frontend.v1.RosterRepoDivergence.counted:type_name -> frontend.v1.RosterRepoDivergenceCounted
 	164, // 207: frontend.v1.RosterRepoDivergence.no_upstream:type_name -> frontend.v1.RosterRepoDivergenceNoUpstream
 	165, // 208: frontend.v1.RosterRepoDivergence.failed:type_name -> frontend.v1.RosterRepoDivergenceFailed
-	263, // 209: frontend.v1.RosterRepoKey.repository:type_name -> workspace.v1.RepositoryRef
+	264, // 209: frontend.v1.RosterRepoKey.repository:type_name -> workspace.v1.RepositoryRef
 	190, // 210: frontend.v1.RosterMergedSection.header:type_name -> frontend.v1.RosterSectionHeader
 	173, // 211: frontend.v1.RosterMergedSection.groups:type_name -> frontend.v1.RosterMergedRepoGroup
 	169, // 212: frontend.v1.RosterMergedSection.merged_revision:type_name -> frontend.v1.RosterMergedRevision
-	168, // 213: frontend.v1.RosterMergedSection.expanded:type_name -> frontend.v1.RosterMergedSectionExpanded
-	170, // 214: frontend.v1.RosterMergedSection.collapsed:type_name -> frontend.v1.RosterMergedSectionCollapsed
-	171, // 215: frontend.v1.RosterMergedSection.fitted:type_name -> frontend.v1.RosterMergedSectionFitted
-	172, // 216: frontend.v1.RosterMergedSection.sized:type_name -> frontend.v1.RosterMergedSectionSized
-	166, // 217: frontend.v1.RosterMergedRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
-	178, // 218: frontend.v1.RosterMergedRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
-	174, // 219: frontend.v1.RosterMergedRepoGroup.summary:type_name -> frontend.v1.RosterMergedRepoGroupSummary
-	175, // 220: frontend.v1.RosterMergedRepoGroupSummary.count:type_name -> frontend.v1.RosterMergedRepoGroupCount
-	176, // 221: frontend.v1.RosterMergedRepoGroupSummary.latest:type_name -> frontend.v1.RosterMergedRepoGroupLatest
-	177, // 222: frontend.v1.RosterMergedRepoGroupSummary.recent:type_name -> frontend.v1.RosterMergedRepoGroupRecentMerge
-	192, // 223: frontend.v1.RosterMergedRepoGroupHeader.label:type_name -> frontend.v1.RosterLabel
-	190, // 224: frontend.v1.RosterMergeQueueSection.header:type_name -> frontend.v1.RosterSectionHeader
-	184, // 225: frontend.v1.RosterMergeQueueSection.groups:type_name -> frontend.v1.RosterMergeQueueRepoGroup
-	180, // 226: frontend.v1.RosterMergeQueueSection.expanded:type_name -> frontend.v1.RosterMergeQueueSectionExpanded
-	181, // 227: frontend.v1.RosterMergeQueueSection.collapsed:type_name -> frontend.v1.RosterMergeQueueSectionCollapsed
-	182, // 228: frontend.v1.RosterMergeQueueSection.fitted:type_name -> frontend.v1.RosterMergeQueueSectionFitted
-	183, // 229: frontend.v1.RosterMergeQueueSection.sized:type_name -> frontend.v1.RosterMergeQueueSectionSized
-	166, // 230: frontend.v1.RosterMergeQueueRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
-	178, // 231: frontend.v1.RosterMergeQueueRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
-	124, // 232: frontend.v1.RosterMergeQueueRepoGroup.queue:type_name -> frontend.v1.RosterRepoMergeQueue
-	190, // 233: frontend.v1.RosterBacklogSection.header:type_name -> frontend.v1.RosterSectionHeader
-	70,  // 234: frontend.v1.RosterBacklogSection.backlog_rows:type_name -> frontend.v1.RosterBacklogRows
-	186, // 235: frontend.v1.RosterBacklogSection.expanded:type_name -> frontend.v1.RosterBacklogSectionExpanded
-	187, // 236: frontend.v1.RosterBacklogSection.collapsed:type_name -> frontend.v1.RosterBacklogSectionCollapsed
-	188, // 237: frontend.v1.RosterBacklogSection.fitted:type_name -> frontend.v1.RosterBacklogSectionFitted
-	189, // 238: frontend.v1.RosterBacklogSection.sized:type_name -> frontend.v1.RosterBacklogSectionSized
-	192, // 239: frontend.v1.RosterSectionHeader.label:type_name -> frontend.v1.RosterLabel
-	191, // 240: frontend.v1.RosterSectionHeader.count:type_name -> frontend.v1.RosterSectionCount
-	194, // 241: frontend.v1.RosterRow.workspace:type_name -> frontend.v1.RosterRowWorkspace
-	76,  // 242: frontend.v1.RosterRow.attention:type_name -> frontend.v1.RosterRowAttention
-	77,  // 243: frontend.v1.RosterRow.viewed:type_name -> frontend.v1.RosterRowViewed
-	78,  // 244: frontend.v1.RosterRow.idle_async_unread:type_name -> frontend.v1.RosterRowIdleAsyncUnread
-	79,  // 245: frontend.v1.RosterRow.reviving:type_name -> frontend.v1.RosterRowReviving
-	197, // 246: frontend.v1.RosterRow.last_selected:type_name -> frontend.v1.RosterRowLastSelected
-	198, // 247: frontend.v1.RosterRow.last_interacted:type_name -> frontend.v1.RosterRowLastInteracted
-	199, // 248: frontend.v1.RosterRow.last_turn_ended:type_name -> frontend.v1.RosterRowLastTurnEnded
-	200, // 249: frontend.v1.RosterRow.last_turn_boundary:type_name -> frontend.v1.RosterRowLastTurnBoundary
-	201, // 250: frontend.v1.RosterRow.last_turn_started:type_name -> frontend.v1.RosterRowLastTurnStarted
-	202, // 251: frontend.v1.RosterRow.closure:type_name -> frontend.v1.RosterRowClosure
-	203, // 252: frontend.v1.RosterRow.last_updated:type_name -> frontend.v1.RosterRowLastUpdated
-	99,  // 253: frontend.v1.RosterRow.availability:type_name -> frontend.v1.RosterRowAvailability
-	83,  // 254: frontend.v1.RosterRow.detached_live:type_name -> frontend.v1.RosterRowDetachedLive
-	84,  // 255: frontend.v1.RosterRow.one_shot:type_name -> frontend.v1.RosterRowOneShot
-	93,  // 256: frontend.v1.RosterRow.opening:type_name -> frontend.v1.RosterRowOpening
-	94,  // 257: frontend.v1.RosterRow.click:type_name -> frontend.v1.RosterRowClick
-	92,  // 258: frontend.v1.RosterRow.merge_paused:type_name -> frontend.v1.RosterRowMergePaused
-	91,  // 259: frontend.v1.RosterRow.merge_turn:type_name -> frontend.v1.RosterRowMergeTurn
-	85,  // 260: frontend.v1.RosterRow.open_owned_pull_request:type_name -> frontend.v1.RosterRowOpenOwnedPullRequest
-	86,  // 261: frontend.v1.RosterRow.visibility:type_name -> frontend.v1.RosterRowVisibility
-	90,  // 262: frontend.v1.RosterRow.context_heat:type_name -> frontend.v1.RosterRowContextHeat
-	80,  // 263: frontend.v1.RosterRow.page:type_name -> frontend.v1.RosterRowPage
-	196, // 264: frontend.v1.RosterRow.name:type_name -> frontend.v1.RosterRowName
-	195, // 265: frontend.v1.RosterRow.repository:type_name -> frontend.v1.RosterRowRepository
-	224, // 266: frontend.v1.RosterRow.submitting:type_name -> frontend.v1.RosterRowStatusSubmitting
-	225, // 267: frontend.v1.RosterRow.thinking:type_name -> frontend.v1.RosterRowStatusThinking
-	226, // 268: frontend.v1.RosterRow.awaiting_response:type_name -> frontend.v1.RosterRowStatusAwaitingResponse
-	227, // 269: frontend.v1.RosterRow.vendor_silent:type_name -> frontend.v1.RosterRowStatusVendorSilent
-	228, // 270: frontend.v1.RosterRow.clearing:type_name -> frontend.v1.RosterRowStatusClearing
-	229, // 271: frontend.v1.RosterRow.compacting:type_name -> frontend.v1.RosterRowStatusCompacting
-	230, // 272: frontend.v1.RosterRow.permission:type_name -> frontend.v1.RosterRowStatusPermission
-	231, // 273: frontend.v1.RosterRow.question:type_name -> frontend.v1.RosterRowStatusQuestion
-	232, // 274: frontend.v1.RosterRow.done:type_name -> frontend.v1.RosterRowStatusDone
-	233, // 275: frontend.v1.RosterRow.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
-	234, // 276: frontend.v1.RosterRow.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
-	235, // 277: frontend.v1.RosterRow.ready:type_name -> frontend.v1.RosterRowStatusReady
-	236, // 278: frontend.v1.RosterRow.idle_async:type_name -> frontend.v1.RosterRowStatusIdleAsync
-	237, // 279: frontend.v1.RosterRow.vendor_blocked:type_name -> frontend.v1.RosterRowStatusVendorBlocked
-	248, // 280: frontend.v1.RosterRow.vendor_fault:type_name -> frontend.v1.RosterRowStatusVendorFault
-	249, // 281: frontend.v1.RosterRow.network_fault:type_name -> frontend.v1.RosterRowStatusNetworkFault
-	244, // 282: frontend.v1.RosterRow.init:type_name -> frontend.v1.RosterRowStatusInit
-	245, // 283: frontend.v1.RosterRow.severed:type_name -> frontend.v1.RosterRowStatusSevered
-	246, // 284: frontend.v1.RosterRow.start_failed:type_name -> frontend.v1.RosterRowStatusStartFailed
-	247, // 285: frontend.v1.RosterRow.degraded:type_name -> frontend.v1.RosterRowStatusDegraded
-	250, // 286: frontend.v1.RosterRow.dead:type_name -> frontend.v1.RosterRowStatusDead
-	238, // 287: frontend.v1.RosterRow.turn_died:type_name -> frontend.v1.RosterRowStatusTurnDied
-	251, // 288: frontend.v1.RosterRow.merging:type_name -> frontend.v1.RosterRowStatusMerging
-	252, // 289: frontend.v1.RosterRow.merge_queued:type_name -> frontend.v1.RosterRowStatusMergeQueued
-	253, // 290: frontend.v1.RosterRow.merge_failed:type_name -> frontend.v1.RosterRowStatusMergeFailed
-	254, // 291: frontend.v1.RosterRow.merged:type_name -> frontend.v1.RosterRowStatusMerged
-	255, // 292: frontend.v1.RosterRow.none:type_name -> frontend.v1.RosterRowStatusNone
-	256, // 293: frontend.v1.RosterRow.inactive:type_name -> frontend.v1.RosterRowStatusInactive
-	239, // 294: frontend.v1.RosterRow.api_retrying:type_name -> frontend.v1.RosterRowStatusApiRetrying
-	240, // 295: frontend.v1.RosterRow.closing:type_name -> frontend.v1.RosterRowStatusClosing
-	241, // 296: frontend.v1.RosterRow.daemon_impaired:type_name -> frontend.v1.RosterRowStatusDaemonImpaired
-	242, // 297: frontend.v1.RosterRow.waiting:type_name -> frontend.v1.RosterRowStatusWaiting
-	243, // 298: frontend.v1.RosterRow.cold_gate:type_name -> frontend.v1.RosterRowStatusColdGate
-	208, // 299: frontend.v1.RosterRow.current:type_name -> frontend.v1.RosterRowCurrent
-	209, // 300: frontend.v1.RosterRow.when:type_name -> frontend.v1.RosterRowWhen
-	216, // 301: frontend.v1.RosterRow.detail:type_name -> frontend.v1.RosterRowDetail
-	223, // 302: frontend.v1.RosterRow.closed:type_name -> frontend.v1.RosterRowClosed
-	259, // 303: frontend.v1.RosterRowWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
-	264, // 304: frontend.v1.RosterRowName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
-	204, // 305: frontend.v1.RosterRowClosure.user:type_name -> frontend.v1.RosterRowClosureByUser
-	205, // 306: frontend.v1.RosterRowClosure.agent:type_name -> frontend.v1.RosterRowClosureByAgent
-	206, // 307: frontend.v1.RosterRowClosure.merge:type_name -> frontend.v1.RosterRowClosureByMerge
-	207, // 308: frontend.v1.RosterRowClosure.daemon:type_name -> frontend.v1.RosterRowClosureByDaemon
-	212, // 309: frontend.v1.RosterRowWhen.merged:type_name -> frontend.v1.RosterRowWhenMerged
-	210, // 310: frontend.v1.RosterRowWhen.backlogged:type_name -> frontend.v1.RosterRowWhenBacklogged
-	213, // 311: frontend.v1.RosterRowWhen.turn_running:type_name -> frontend.v1.RosterRowWhenTurnRunning
-	214, // 312: frontend.v1.RosterRowWhen.no_turn_running:type_name -> frontend.v1.RosterRowWhenNoTurnRunning
-	215, // 313: frontend.v1.RosterRowWhen.sync_merging:type_name -> frontend.v1.RosterRowWhenSyncMerging
-	211, // 314: frontend.v1.RosterRowWhenBacklogged.cache:type_name -> frontend.v1.RosterRowWhenBackloggedCache
-	219, // 315: frontend.v1.RosterRowDetail.branch:type_name -> frontend.v1.RosterRowDetailBranch
-	220, // 316: frontend.v1.RosterRowDetail.parent_branch:type_name -> frontend.v1.RosterRowDetailParentBranch
-	221, // 317: frontend.v1.RosterRowDetail.summary:type_name -> frontend.v1.RosterRowDetailSummary
-	222, // 318: frontend.v1.RosterRowDetail.commits:type_name -> frontend.v1.RosterRowDetailCommits
-	217, // 319: frontend.v1.RosterRowDetail.children:type_name -> frontend.v1.RosterRowDetailChild
-	259, // 320: frontend.v1.RosterRowDetailChild.workspace:type_name -> workspace.v1.WorkspaceRef
-	218, // 321: frontend.v1.RosterRowDetailChild.receded:type_name -> frontend.v1.RosterRowDetailChildReceded
-	322, // [322:322] is the sub-list for method output_type
-	322, // [322:322] is the sub-list for method input_type
-	322, // [322:322] is the sub-list for extension type_name
-	322, // [322:322] is the sub-list for extension extendee
-	0,   // [0:322] is the sub-list for field type_name
+	258, // 213: frontend.v1.RosterMergedSection.key_targets:type_name -> frontend.v1.RosterMergedKeyTarget
+	168, // 214: frontend.v1.RosterMergedSection.expanded:type_name -> frontend.v1.RosterMergedSectionExpanded
+	170, // 215: frontend.v1.RosterMergedSection.collapsed:type_name -> frontend.v1.RosterMergedSectionCollapsed
+	171, // 216: frontend.v1.RosterMergedSection.fitted:type_name -> frontend.v1.RosterMergedSectionFitted
+	172, // 217: frontend.v1.RosterMergedSection.sized:type_name -> frontend.v1.RosterMergedSectionSized
+	166, // 218: frontend.v1.RosterMergedRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
+	178, // 219: frontend.v1.RosterMergedRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
+	174, // 220: frontend.v1.RosterMergedRepoGroup.summary:type_name -> frontend.v1.RosterMergedRepoGroupSummary
+	175, // 221: frontend.v1.RosterMergedRepoGroupSummary.count:type_name -> frontend.v1.RosterMergedRepoGroupCount
+	176, // 222: frontend.v1.RosterMergedRepoGroupSummary.latest:type_name -> frontend.v1.RosterMergedRepoGroupLatest
+	177, // 223: frontend.v1.RosterMergedRepoGroupSummary.recent:type_name -> frontend.v1.RosterMergedRepoGroupRecentMerge
+	192, // 224: frontend.v1.RosterMergedRepoGroupHeader.label:type_name -> frontend.v1.RosterLabel
+	190, // 225: frontend.v1.RosterMergeQueueSection.header:type_name -> frontend.v1.RosterSectionHeader
+	184, // 226: frontend.v1.RosterMergeQueueSection.groups:type_name -> frontend.v1.RosterMergeQueueRepoGroup
+	180, // 227: frontend.v1.RosterMergeQueueSection.expanded:type_name -> frontend.v1.RosterMergeQueueSectionExpanded
+	181, // 228: frontend.v1.RosterMergeQueueSection.collapsed:type_name -> frontend.v1.RosterMergeQueueSectionCollapsed
+	182, // 229: frontend.v1.RosterMergeQueueSection.fitted:type_name -> frontend.v1.RosterMergeQueueSectionFitted
+	183, // 230: frontend.v1.RosterMergeQueueSection.sized:type_name -> frontend.v1.RosterMergeQueueSectionSized
+	166, // 231: frontend.v1.RosterMergeQueueRepoGroup.key:type_name -> frontend.v1.RosterRepoKey
+	178, // 232: frontend.v1.RosterMergeQueueRepoGroup.header:type_name -> frontend.v1.RosterMergedRepoGroupHeader
+	124, // 233: frontend.v1.RosterMergeQueueRepoGroup.queue:type_name -> frontend.v1.RosterRepoMergeQueue
+	190, // 234: frontend.v1.RosterBacklogSection.header:type_name -> frontend.v1.RosterSectionHeader
+	70,  // 235: frontend.v1.RosterBacklogSection.backlog_rows:type_name -> frontend.v1.RosterBacklogRows
+	186, // 236: frontend.v1.RosterBacklogSection.expanded:type_name -> frontend.v1.RosterBacklogSectionExpanded
+	187, // 237: frontend.v1.RosterBacklogSection.collapsed:type_name -> frontend.v1.RosterBacklogSectionCollapsed
+	188, // 238: frontend.v1.RosterBacklogSection.fitted:type_name -> frontend.v1.RosterBacklogSectionFitted
+	189, // 239: frontend.v1.RosterBacklogSection.sized:type_name -> frontend.v1.RosterBacklogSectionSized
+	192, // 240: frontend.v1.RosterSectionHeader.label:type_name -> frontend.v1.RosterLabel
+	191, // 241: frontend.v1.RosterSectionHeader.count:type_name -> frontend.v1.RosterSectionCount
+	194, // 242: frontend.v1.RosterRow.workspace:type_name -> frontend.v1.RosterRowWorkspace
+	76,  // 243: frontend.v1.RosterRow.attention:type_name -> frontend.v1.RosterRowAttention
+	77,  // 244: frontend.v1.RosterRow.viewed:type_name -> frontend.v1.RosterRowViewed
+	78,  // 245: frontend.v1.RosterRow.idle_async_unread:type_name -> frontend.v1.RosterRowIdleAsyncUnread
+	79,  // 246: frontend.v1.RosterRow.reviving:type_name -> frontend.v1.RosterRowReviving
+	197, // 247: frontend.v1.RosterRow.last_selected:type_name -> frontend.v1.RosterRowLastSelected
+	198, // 248: frontend.v1.RosterRow.last_interacted:type_name -> frontend.v1.RosterRowLastInteracted
+	199, // 249: frontend.v1.RosterRow.last_turn_ended:type_name -> frontend.v1.RosterRowLastTurnEnded
+	200, // 250: frontend.v1.RosterRow.last_turn_boundary:type_name -> frontend.v1.RosterRowLastTurnBoundary
+	201, // 251: frontend.v1.RosterRow.last_turn_started:type_name -> frontend.v1.RosterRowLastTurnStarted
+	202, // 252: frontend.v1.RosterRow.closure:type_name -> frontend.v1.RosterRowClosure
+	203, // 253: frontend.v1.RosterRow.last_updated:type_name -> frontend.v1.RosterRowLastUpdated
+	99,  // 254: frontend.v1.RosterRow.availability:type_name -> frontend.v1.RosterRowAvailability
+	83,  // 255: frontend.v1.RosterRow.detached_live:type_name -> frontend.v1.RosterRowDetachedLive
+	84,  // 256: frontend.v1.RosterRow.one_shot:type_name -> frontend.v1.RosterRowOneShot
+	93,  // 257: frontend.v1.RosterRow.opening:type_name -> frontend.v1.RosterRowOpening
+	94,  // 258: frontend.v1.RosterRow.click:type_name -> frontend.v1.RosterRowClick
+	92,  // 259: frontend.v1.RosterRow.merge_paused:type_name -> frontend.v1.RosterRowMergePaused
+	91,  // 260: frontend.v1.RosterRow.merge_turn:type_name -> frontend.v1.RosterRowMergeTurn
+	85,  // 261: frontend.v1.RosterRow.open_owned_pull_request:type_name -> frontend.v1.RosterRowOpenOwnedPullRequest
+	86,  // 262: frontend.v1.RosterRow.visibility:type_name -> frontend.v1.RosterRowVisibility
+	90,  // 263: frontend.v1.RosterRow.context_heat:type_name -> frontend.v1.RosterRowContextHeat
+	80,  // 264: frontend.v1.RosterRow.page:type_name -> frontend.v1.RosterRowPage
+	196, // 265: frontend.v1.RosterRow.name:type_name -> frontend.v1.RosterRowName
+	195, // 266: frontend.v1.RosterRow.repository:type_name -> frontend.v1.RosterRowRepository
+	224, // 267: frontend.v1.RosterRow.submitting:type_name -> frontend.v1.RosterRowStatusSubmitting
+	225, // 268: frontend.v1.RosterRow.thinking:type_name -> frontend.v1.RosterRowStatusThinking
+	226, // 269: frontend.v1.RosterRow.awaiting_response:type_name -> frontend.v1.RosterRowStatusAwaitingResponse
+	227, // 270: frontend.v1.RosterRow.vendor_silent:type_name -> frontend.v1.RosterRowStatusVendorSilent
+	228, // 271: frontend.v1.RosterRow.clearing:type_name -> frontend.v1.RosterRowStatusClearing
+	229, // 272: frontend.v1.RosterRow.compacting:type_name -> frontend.v1.RosterRowStatusCompacting
+	230, // 273: frontend.v1.RosterRow.permission:type_name -> frontend.v1.RosterRowStatusPermission
+	231, // 274: frontend.v1.RosterRow.question:type_name -> frontend.v1.RosterRowStatusQuestion
+	232, // 275: frontend.v1.RosterRow.done:type_name -> frontend.v1.RosterRowStatusDone
+	233, // 276: frontend.v1.RosterRow.interrupted:type_name -> frontend.v1.RosterRowStatusInterrupted
+	234, // 277: frontend.v1.RosterRow.turn_failed:type_name -> frontend.v1.RosterRowStatusTurnFailed
+	235, // 278: frontend.v1.RosterRow.ready:type_name -> frontend.v1.RosterRowStatusReady
+	236, // 279: frontend.v1.RosterRow.idle_async:type_name -> frontend.v1.RosterRowStatusIdleAsync
+	237, // 280: frontend.v1.RosterRow.vendor_blocked:type_name -> frontend.v1.RosterRowStatusVendorBlocked
+	248, // 281: frontend.v1.RosterRow.vendor_fault:type_name -> frontend.v1.RosterRowStatusVendorFault
+	249, // 282: frontend.v1.RosterRow.network_fault:type_name -> frontend.v1.RosterRowStatusNetworkFault
+	244, // 283: frontend.v1.RosterRow.init:type_name -> frontend.v1.RosterRowStatusInit
+	245, // 284: frontend.v1.RosterRow.severed:type_name -> frontend.v1.RosterRowStatusSevered
+	246, // 285: frontend.v1.RosterRow.start_failed:type_name -> frontend.v1.RosterRowStatusStartFailed
+	247, // 286: frontend.v1.RosterRow.degraded:type_name -> frontend.v1.RosterRowStatusDegraded
+	250, // 287: frontend.v1.RosterRow.dead:type_name -> frontend.v1.RosterRowStatusDead
+	238, // 288: frontend.v1.RosterRow.turn_died:type_name -> frontend.v1.RosterRowStatusTurnDied
+	251, // 289: frontend.v1.RosterRow.merging:type_name -> frontend.v1.RosterRowStatusMerging
+	252, // 290: frontend.v1.RosterRow.merge_queued:type_name -> frontend.v1.RosterRowStatusMergeQueued
+	253, // 291: frontend.v1.RosterRow.merge_failed:type_name -> frontend.v1.RosterRowStatusMergeFailed
+	254, // 292: frontend.v1.RosterRow.merged:type_name -> frontend.v1.RosterRowStatusMerged
+	255, // 293: frontend.v1.RosterRow.none:type_name -> frontend.v1.RosterRowStatusNone
+	256, // 294: frontend.v1.RosterRow.inactive:type_name -> frontend.v1.RosterRowStatusInactive
+	239, // 295: frontend.v1.RosterRow.api_retrying:type_name -> frontend.v1.RosterRowStatusApiRetrying
+	240, // 296: frontend.v1.RosterRow.closing:type_name -> frontend.v1.RosterRowStatusClosing
+	241, // 297: frontend.v1.RosterRow.daemon_impaired:type_name -> frontend.v1.RosterRowStatusDaemonImpaired
+	242, // 298: frontend.v1.RosterRow.waiting:type_name -> frontend.v1.RosterRowStatusWaiting
+	243, // 299: frontend.v1.RosterRow.cold_gate:type_name -> frontend.v1.RosterRowStatusColdGate
+	208, // 300: frontend.v1.RosterRow.current:type_name -> frontend.v1.RosterRowCurrent
+	209, // 301: frontend.v1.RosterRow.when:type_name -> frontend.v1.RosterRowWhen
+	216, // 302: frontend.v1.RosterRow.detail:type_name -> frontend.v1.RosterRowDetail
+	223, // 303: frontend.v1.RosterRow.closed:type_name -> frontend.v1.RosterRowClosed
+	260, // 304: frontend.v1.RosterRowWorkspace.workspace:type_name -> workspace.v1.WorkspaceRef
+	265, // 305: frontend.v1.RosterRowName.prefix:type_name -> frontend.v1.WorkspaceNamePrefix
+	204, // 306: frontend.v1.RosterRowClosure.user:type_name -> frontend.v1.RosterRowClosureByUser
+	205, // 307: frontend.v1.RosterRowClosure.agent:type_name -> frontend.v1.RosterRowClosureByAgent
+	206, // 308: frontend.v1.RosterRowClosure.merge:type_name -> frontend.v1.RosterRowClosureByMerge
+	207, // 309: frontend.v1.RosterRowClosure.daemon:type_name -> frontend.v1.RosterRowClosureByDaemon
+	212, // 310: frontend.v1.RosterRowWhen.merged:type_name -> frontend.v1.RosterRowWhenMerged
+	210, // 311: frontend.v1.RosterRowWhen.backlogged:type_name -> frontend.v1.RosterRowWhenBacklogged
+	213, // 312: frontend.v1.RosterRowWhen.turn_running:type_name -> frontend.v1.RosterRowWhenTurnRunning
+	214, // 313: frontend.v1.RosterRowWhen.no_turn_running:type_name -> frontend.v1.RosterRowWhenNoTurnRunning
+	215, // 314: frontend.v1.RosterRowWhen.sync_merging:type_name -> frontend.v1.RosterRowWhenSyncMerging
+	211, // 315: frontend.v1.RosterRowWhenBacklogged.cache:type_name -> frontend.v1.RosterRowWhenBackloggedCache
+	219, // 316: frontend.v1.RosterRowDetail.branch:type_name -> frontend.v1.RosterRowDetailBranch
+	220, // 317: frontend.v1.RosterRowDetail.parent_branch:type_name -> frontend.v1.RosterRowDetailParentBranch
+	221, // 318: frontend.v1.RosterRowDetail.summary:type_name -> frontend.v1.RosterRowDetailSummary
+	222, // 319: frontend.v1.RosterRowDetail.commits:type_name -> frontend.v1.RosterRowDetailCommits
+	217, // 320: frontend.v1.RosterRowDetail.children:type_name -> frontend.v1.RosterRowDetailChild
+	260, // 321: frontend.v1.RosterRowDetailChild.workspace:type_name -> workspace.v1.WorkspaceRef
+	218, // 322: frontend.v1.RosterRowDetailChild.receded:type_name -> frontend.v1.RosterRowDetailChildReceded
+	260, // 323: frontend.v1.RosterMergedKeyTarget.workspace:type_name -> workspace.v1.WorkspaceRef
+	324, // [324:324] is the sub-list for method output_type
+	324, // [324:324] is the sub-list for method input_type
+	324, // [324:324] is the sub-list for extension type_name
+	324, // [324:324] is the sub-list for extension extendee
+	0,   // [0:324] is the sub-list for field type_name
 }
 
 func init() { file_frontend_v1_sidebar_proto_init() }
@@ -18122,7 +18204,7 @@ func file_frontend_v1_sidebar_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_frontend_v1_sidebar_proto_rawDesc), len(file_frontend_v1_sidebar_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   259,
+			NumMessages:   260,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

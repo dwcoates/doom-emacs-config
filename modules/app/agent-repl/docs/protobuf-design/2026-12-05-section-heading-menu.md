@@ -51,3 +51,17 @@ A6, A14, A17, B24, B25; section 4, "Section heading"). Designed autonomously.
 
 - Nothing obviated in this landing; the band sections' fold and height arms
   are retired once no build before this one can be an incumbent.
+
+### 5. The merged numbers' targets
+
+- WHAT: `RosterMergedSection.key_targets`, the merged workspaces numbered 1
+  to 9 while Recently Merged is shown, and `RosterMergedRow.key_number` is
+  each row's place in the section's canonical order (newest merge first,
+  every repository).
+- WHY: merged rows are paged (`ListMergedWorkspaces`) and never ride the
+  push, so the editor has no rows to number; the push states its targets.
+  The canonical order keeps one numbering whatever order or repository
+  filter a page draws its rows under.
+- Accepted cost: a page drawing merged rows by creation, or filtered to one
+  repository, shows numbers out of sequence or with gaps, since the number
+  is the row's place in the canonical order.
