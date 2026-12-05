@@ -16,6 +16,7 @@ import (
 	"agent-repld/internal/buildid"
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/kernelevent"
 	"agent-repld/internal/restarttiming"
@@ -73,6 +74,10 @@ type Standalone struct {
 	// Timing names its restart in the restart series
 	// (restarttiming.ServiceRestart).
 	Timing restarttiming.Service
+	// Feature is the optional feature it belongs to (features.Names), empty
+	// for a service every machine runs. While its feature is off it is
+	// never installed, restarted or checked, and the installer removes it.
+	Feature string
 }
 
 // The standalone services.
@@ -92,7 +97,7 @@ var (
 		Held: true, Timing: restarttiming.Login}
 	Chessboard = Standalone{Component: ComponentChessboard, Label: ChessboardLabel, Service: buildreport.ServiceChessboard,
 		Progress: deployprogress.Chessboard, Short: "chess board service", Display: "the chess board service",
-		Held: true, Timing: restarttiming.Chessboard}
+		Held: true, Timing: restarttiming.Chessboard, Feature: features.Chesscom}
 	NewsDigest = Standalone{Component: ComponentNewsDigest, Label: NewsDigestLabel, Service: buildreport.ServiceNewsDigest,
 		Progress: deployprogress.NewsDigest, Short: "news digest service", Display: "the news digest service",
 		Held: true, Timing: restarttiming.NewsDigest}
@@ -103,6 +108,27 @@ var (
 
 // Standalones is every standalone service, in the order a deploy reports them.
 var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login, Chessboard, NewsDigest, Resources}
+
+// StandalonesFor answers the standalone services whose feature ON leaves on,
+// in Standalones' order. A Feature that names no feature is a bug in this
+// table, so it panics.
+func StandalonesFor(on features.Set) []Standalone {
+	var out []Standalone
+	for _, s := range Standalones {
+		var enabledBy []string
+		if s.Feature != "" {
+			enabledBy = []string{s.Feature}
+		}
+		enabled, err := on.Enables(enabledBy)
+		if err != nil {
+			panic(fmt.Sprintf("deploy: the standalone service %s: %v", s.Component, err))
+		}
+		if enabled {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // restartWith is S's restart through services, in the one shape a deploy's
 // restartOnto and its rollbackRestart take.
@@ -174,6 +200,9 @@ var DefaultServiceWindows = ServiceWindows{Stall: 15 * time.Second, Max: 180 * t
 // bootout, systemd's stop); Start puts it back.
 type Restarter struct {
 	Services ServiceManager
+	// Features are the optional features that are on: the boot ensures only
+	// the standalone services they leave on (StandalonesFor).
+	Features features.Set
 	// StoreSocket is the store's socket, which the new process binds once it
 	// is serving.
 	StoreSocket string
@@ -590,20 +619,20 @@ func (r *Restarter) ensureStandaloneHolder(ctx context.Context, s Standalone, fi
 // service, each tried whatever the others answered; the first failure is the
 // answer.
 func (r *Restarter) EnsureStandalonesCurrent(ctx context.Context) error {
-	return eachStandalone(func(s Standalone) error { return r.EnsureStandaloneCurrent(ctx, s) })
+	return r.eachStandalone(func(s Standalone) error { return r.EnsureStandaloneCurrent(ctx, s) })
 }
 
 // EnsureStandalonesLoaded is EnsureStandaloneLoaded for every standalone
 // service, each tried whatever the others answered.
 func (r *Restarter) EnsureStandalonesLoaded(ctx context.Context) error {
-	return eachStandalone(func(s Standalone) error { return r.EnsureStandaloneLoaded(ctx, s) })
+	return r.eachStandalone(func(s Standalone) error { return r.EnsureStandaloneLoaded(ctx, s) })
 }
 
-// eachStandalone runs STEP for every standalone service and joins what
-// failed.
-func eachStandalone(step func(Standalone) error) error {
+// eachStandalone runs STEP for every standalone service whose feature
+// r.Features leaves on, and joins what failed.
+func (r *Restarter) eachStandalone(step func(Standalone) error) error {
 	var errs []error
-	for _, s := range Standalones {
+	for _, s := range StandalonesFor(r.Features) {
 		if err := step(s); err != nil {
 			errs = append(errs, err)
 		}

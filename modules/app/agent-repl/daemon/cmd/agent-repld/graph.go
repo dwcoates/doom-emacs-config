@@ -1681,6 +1681,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		WatcherSocket:    p.Opts.watcherSocket,
 		LoginSocket:      p.Opts.loginSocket,
 		ChessboardSocket: p.Opts.chessboardSocket,
+		Features:         p.Opts.features,
 		NewsDigestSocket: p.Opts.newsDigestSocket,
 		ResourcesSocket:  p.Opts.resourcesSocket,
 		Surfaces:         p.Surfaces,

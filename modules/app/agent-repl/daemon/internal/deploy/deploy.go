@@ -38,6 +38,7 @@ import (
 	"agent-repld/internal/buildid"
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/health"
 	"agent-repld/internal/holderensure"
@@ -335,6 +336,10 @@ type LandingReports interface {
 }
 
 type Deps struct {
+	// Features are the optional features that are on: a standalone service
+	// of a feature that is off is never installed, restarted or checked
+	// (StandalonesFor).
+	Features features.Set
 	// Holders answers the socket holders the checkout declares NOW
 	// (holderensure.Declared over the fresh source tree the deploy builds
 	// from), each restarted before the daemon rolls out when it does not run
@@ -429,6 +434,9 @@ type FoldSweeper interface {
 type Deployer struct {
 	deps Deps
 	log  dlog.Logger
+	// standalones are the standalone services the deploy keeps: those whose
+	// feature Deps.Features leaves on (StandalonesFor).
+	standalones []Standalone
 
 	// webhost is what the web view host's reconcile last pushed (webhost.go).
 	webhost webhostReload
@@ -505,7 +513,7 @@ func New(deps Deps) (*Deployer, error) {
 	if deps.RunningLayout == 0 {
 		deps.RunningLayout = wsm.LayoutVersion
 	}
-	return &Deployer{deps: deps, log: deps.Log.Global()}, nil
+	return &Deployer{deps: deps, log: deps.Log.Global(), standalones: StandalonesFor(deps.Features)}, nil
 }
 
 // Deploy builds, installs and puts into service what is out of date. See the
@@ -969,7 +977,9 @@ func (b builds) byService() map[string]string {
 		hotreload.ServiceStore: b.store, hotreload.ServiceSidecar: b.sidecar, hotreload.ServiceElisp: b.elisp,
 	}
 	for _, s := range Standalones {
-		out[hotReloadService(s.Component)] = b.standalone[s.Component]
+		if build, ok := b.standalone[s.Component]; ok {
+			out[hotReloadService(s.Component)] = build
+		}
 	}
 	if b.launcher != "" {
 		out[hotreload.ServiceLauncher] = b.launcher
@@ -986,7 +996,9 @@ func (b builds) fields() dlog.Context {
 		"holder":   b.holder,
 	}
 	for _, s := range Standalones {
-		out[string(s.Component)] = b.standalone[s.Component]
+		if build, ok := b.standalone[s.Component]; ok {
+			out[string(s.Component)] = build
+		}
 	}
 	return out
 }
@@ -1015,7 +1027,7 @@ func (d *Deployer) hashStaged(s Staged) (builds, error) {
 	step("store", &b.store, func() (string, error) { return buildid.File(s.CacheBin(buildreport.ServiceStore)) })
 	step("sidecar", &b.sidecar, func() (string, error) { return buildid.File(s.CacheBin(buildreport.ServiceSidecar)) })
 	b.standalone = map[Component]string{}
-	for _, sv := range Standalones {
+	for _, sv := range d.standalones {
 		var hash string
 		step(string(sv.Component), &hash, func() (string, error) { return buildid.File(s.CacheBin(sv.Service)) })
 		b.standalone[sv.Component] = hash
@@ -1112,7 +1124,7 @@ func (d *Deployer) install(ctx context.Context, s Staged, fresh builds, nonce st
 			return buildid.File(live.CacheBinPath(HolderBinary))
 		}, install: holderInstall, writes: holderWrites, restamp: holderRestamp, rider: true},
 	}
-	for _, sv := range Standalones {
+	for _, sv := range d.standalones {
 		install, writes, restamp := cacheBin(sv.Service)
 		artifacts = append(artifacts, artifact{component: sv.Component, name: sv.Service, fresh: fresh.standalone[sv.Component], installed: func() (string, error) {
 			return buildid.File(live.CacheBinPath(sv.Service))
@@ -1246,8 +1258,8 @@ func (d *Deployer) services(ctx context.Context, fresh builds, prev *previous) (
 	sidecarStale := d.serviceStale(ComponentSidecar, buildreport.ServiceSidecar, fresh.sidecar)
 	store := Outcome{Component: ComponentStore, Build: fresh.store, Kind: UpToDate}
 	sidecar := Outcome{Component: ComponentSidecar, Build: fresh.sidecar, Kind: UpToDate}
-	standalone := make([]Outcome, len(Standalones))
-	for i, sv := range Standalones {
+	standalone := make([]Outcome, len(d.standalones))
+	for i, sv := range d.standalones {
 		standalone[i] = Outcome{Component: sv.Component, Build: fresh.standalone[sv.Component], Kind: UpToDate}
 	}
 	outcomes := func() []Outcome { return append([]Outcome{store, sidecar}, standalone...) }
@@ -1306,7 +1318,7 @@ func (d *Deployer) services(ctx context.Context, fresh builds, prev *previous) (
 		d.deps.HotReload.ServiceCurrent(hotreload.ServiceStore)
 		d.deps.HotReload.ServiceCurrent(hotreload.ServiceSidecar)
 	}
-	for i, sv := range Standalones {
+	for i, sv := range d.standalones {
 		build := fresh.standalone[sv.Component]
 		if !d.serviceStale(sv.Component, sv.Service, build) {
 			d.deps.HotReload.ServiceCurrent(hotReloadService(sv.Component))

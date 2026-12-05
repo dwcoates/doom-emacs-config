@@ -18,14 +18,33 @@
 package features
 
 import (
+	"fmt"
+	"strings"
+
 	"agent-repld/internal/usersetup"
 )
 
+// The features' names, as a requirements manifest's `enabled_by` names them.
+const (
+	Chesscom = "chesscom"
+	Slack    = "slack"
+)
+
+// Names is every feature, in the order bin/requirements.sh's FEATURES lists
+// them.
+var Names = []string{Chesscom, Slack}
+
 // EnvChesscom turns the Chess.com features on.
-const EnvChesscom = "AGENT_REPL_CHESSCOM"
+var EnvChesscom = Var(Chesscom)
 
 // EnvSlack turns the Slack features on.
-const EnvSlack = "AGENT_REPL_SLACK"
+var EnvSlack = Var(Slack)
+
+// Var answers the variable that turns the feature NAME on:
+// AGENT_REPL_<NAME>, upper-cased, as bin/requirements.sh's feature_var does.
+func Var(name string) string {
+	return "AGENT_REPL_" + strings.ToUpper(name)
+}
 
 // On and Off are the two values a feature's variable may hold. Unset is Off.
 const (
@@ -53,7 +72,28 @@ func FromEnv(getenv func(string) string) (Set, error) {
 	return Set{Chesscom: chesscom, Slack: slack}, nil
 }
 
-// read answers whether the feature NAME names is on.
+// Enables reports whether a requirement whose `enabled_by` is ENABLEDBY is
+// needed: it names no feature, or one that is on. A name that is no feature
+// is an error, which bin/requirements.sh refuses the same manifest for.
+func (s Set) Enables(enabledBy []string) (bool, error) {
+	if len(enabledBy) == 0 {
+		return true, nil
+	}
+	enabled := false
+	for _, name := range enabledBy {
+		switch name {
+		case Chesscom:
+			enabled = enabled || s.Chesscom
+		case Slack:
+			enabled = enabled || s.Slack
+		default:
+			return false, fmt.Errorf("features: enabled_by names %q, which is none of %s", name, strings.Join(Names, ", "))
+		}
+	}
+	return enabled, nil
+}
+
+// read answers whether the feature variable NAME is on.
 func read(getenv func(string) string, name string) (bool, error) {
 	switch value := getenv(name); value {
 	case On:

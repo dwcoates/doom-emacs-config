@@ -25,6 +25,7 @@ import (
 
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/reqmanifest"
 )
 
@@ -68,6 +69,7 @@ type Holder struct {
 type manifest struct {
 	Requirements []struct {
 		ID        string   `json:"id"`
+		EnabledBy []string `json:"enabled_by"`
 		Kind      string   `json:"kind"`
 		Platforms []string `json:"platforms"`
 		Control   string   `json:"control"`
@@ -81,8 +83,10 @@ type manifest struct {
 
 // Declared reads every socket holder the requirements manifests at the module
 // ROOT declare for this platform: the root manifest and each one it includes,
-// as bin/requirements.sh loads them. HOME expands a leading ~.
-func Declared(root, home string) ([]Holder, error) {
+// as bin/requirements.sh loads them. HOME expands a leading ~. A holder of a
+// feature ON leaves off (`enabled_by`) is passed over, as the installer
+// removes it.
+func Declared(root, home string, on features.Set) ([]Holder, error) {
 	rootPath := filepath.Join(root, "requirements.json")
 	rootManifest, err := read(rootPath)
 	if err != nil {
@@ -104,6 +108,13 @@ func Declared(root, home string) ([]Holder, error) {
 	for _, m := range files {
 		for _, e := range m.Requirements {
 			if e.Kind != "socket_holder" || (len(e.Platforms) > 0 && !slices.Contains(e.Platforms, runtime.GOOS)) {
+				continue
+			}
+			enabled, err := on.Enables(e.EnabledBy)
+			if err != nil {
+				return nil, fmt.Errorf("holderensure: the socket holder %s: %w", e.ID, err)
+			}
+			if !enabled {
 				continue
 			}
 			control, err := dirpath.Absolute(e.Control, home)

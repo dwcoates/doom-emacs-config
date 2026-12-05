@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/deploy"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/envc"
+	"agent-repld/internal/features"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/ids"
@@ -130,8 +131,9 @@ type hooks struct {
 	// Production reads the checkout this binary was deployed from; a test
 	// declares none, so a test daemon never installs a holder.
 	// WORKROOT is the daemon's work account config root, which the installer
-	// is run with (deploy.ScriptRequirements.WorkConfigRoot).
-	Holders func(log dlog.Logger, workRoot string) (holders []holderensure.Holder, install func(ctx context.Context, id string) error, err error)
+	// is run with (deploy.ScriptRequirements.WorkConfigRoot), and ON the
+	// features that are on, whose holders alone are declared.
+	Holders func(log dlog.Logger, workRoot string, on features.Set) (holders []holderensure.Holder, install func(ctx context.Context, id string) error, err error)
 }
 
 // productionHooks are the real seams.
@@ -151,7 +153,7 @@ func productionHooks() hooks {
 // declaredHolders reads the socket holders the requirements of the checkout
 // this binary was deployed from declare, and answers its installer
 // (bin/requirements.sh ensure-holder, run in that checkout).
-func declaredHolders(log dlog.Logger, workRoot string) ([]holderensure.Holder, func(context.Context, string) error, error) {
+func declaredHolders(log dlog.Logger, workRoot string, on features.Set) ([]holderensure.Holder, func(context.Context, string) error, error) {
 	root, err := checkout.Root(mustExecutable())
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent-repld: the checkout whose requirements declare the socket holders: %w", err)
@@ -160,7 +162,7 @@ func declaredHolders(log dlog.Logger, workRoot string) ([]holderensure.Holder, f
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent-repld: the home directory a holder's control socket expands against: %w", err)
 	}
-	holders, err := holderensure.Declared(root, home)
+	holders, err := holderensure.Declared(root, home, on)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -406,7 +408,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 	// THE HOLDER IS THE ONE ITS REQUIREMENT DECLARES unless --holder names
 	// another (a test's own), so a successor spawned from an incumbent's argv
 	// that predates the flag still reaches it.
-	holders, installHolder, err := h.Holders(log, opts.multiRepoConfigDir)
+	holders, installHolder, err := h.Holders(log, opts.multiRepoConfigDir, opts.features)
 	if err != nil {
 		log.Error("daemon.cmd.holder", "the socket holders the requirements declare could not be read", dlog.Context{
 			"state_root": layout.Dir(), "error": err.Error()})
