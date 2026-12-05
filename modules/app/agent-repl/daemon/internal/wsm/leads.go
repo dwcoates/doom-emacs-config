@@ -61,9 +61,15 @@ UPDATE workspaces SET leads = 'merge_queue',
 // which no other workspace may take.
 const MergeQueueLeadName = "deploy-mediator"
 
+// retiredProductionMediatorName is the name each production mediator was
+// made under, before the repository's lead took its checks (2026-12). It
+// stays reserved: a retired mediator's branch and worktree directory may
+// still stand, and a workspace made under its name would collide with them.
+const retiredProductionMediatorName = "prod-mediator"
+
 // ReservedLeadNames are the workspace names, branches and directories only the
 // daemon's checks make workspaces under.
-var ReservedLeadNames = []string{MergeQueueLeadName}
+var ReservedLeadNames = []string{MergeQueueLeadName, retiredProductionMediatorName}
 
 // leadsStragglersDDL is the layout-246 addition: what the build before it,
 // which wrote both shapes, left only in the mediator tables while it served
