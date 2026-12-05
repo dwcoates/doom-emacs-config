@@ -38,13 +38,13 @@ import type {
   SDKControlInitializeResponse,
   SDKControlInterruptResponse,
   SDKMessage,
-  SDKSystemMessage,
   SDKTaskNotificationMessage,
   SDKTaskStartedMessage,
   SDKTaskUpdatedMessage,
   SDKUserMessage,
   SDKUserMessageReplay,
   RewindFilesResult,
+  Settings,
   SlashCommand,
 } from "@anthropic-ai/claude-agent-sdk";
 
@@ -94,6 +94,22 @@ export type PermissionUpdateLike = PermissionUpdate;
 export type PermissionModeLike = PermissionMode;
 /** The vendor's effort-level vocabulary; the shim maps AgentEffortLevel onto it. */
 export type EffortLevelLike = EffortLevel;
+
+/**
+ * The vendor settings a query is started with (`Options.settings`): only the
+ * keys the shim sets, the merge-queue skill's override and whether the vendor
+ * compacts a full context on its own.
+ */
+export type VendorSettingsLike = Pick<Settings, "skillOverrides" | "autoCompactEnabled">;
+
+/**
+ * One merge into the session-scoped flag layer (`Query.applyFlagSettings`).
+ * The shim sends exactly one key per call: `effortLevel`, the vendor's one
+ * mid-session effort control, or `autoCompactEnabled`, whether the vendor
+ * compacts a full context on its own. Each holds for the rest of the vendor
+ * process and applies from its next request on.
+ */
+export type FlagSettingsLike = { readonly effortLevel: EffortLevelLike } | { readonly autoCompactEnabled: boolean };
 
 // ---------------------------------------------------------------------------
 // Control-request answers the shim reads
@@ -199,12 +215,8 @@ export interface QueryLike extends AsyncIterable<SdkMessage> {
   interrupt(): Promise<InterruptReceipt | undefined>;
   /** Change the gate's mode for every subsequent permission request. */
   setPermissionMode(mode: PermissionModeLike): Promise<void>;
-  /**
-   * Merge settings into the session-scoped flag layer. The shim sends ONLY
-   * `effortLevel`: the vendor's one mid-session effort control, which holds
-   * for the rest of the session and applies from the next request on.
-   */
-  applyFlagSettings(settings: { effortLevel: EffortLevelLike }): Promise<void>;
+  /** Merge settings into the session-scoped flag layer; see {@link FlagSettingsLike}. */
+  applyFlagSettings(settings: FlagSettingsLike): Promise<void>;
   /**
    * The CLI's effective settings, read for the level its next request sends.
    * See {@link AppliedSettingsLike}: the SDK provides this at runtime without

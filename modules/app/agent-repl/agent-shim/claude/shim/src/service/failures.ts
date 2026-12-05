@@ -375,6 +375,48 @@ export function setSessionEffortRefused(
 }
 
 // ---------------------------------------------------------------------------
+// SetSessionAutoCompaction
+// ---------------------------------------------------------------------------
+
+/** Why the auto-compaction setting could not be applied. */
+type SetSessionAutoCompactionCause =
+  | { readonly kind: "noSession" }
+  | { readonly kind: "vendorRefused" };
+
+/** The base constructor for `shim.v1.SetSessionAutoCompactionFailure`. */
+export function setSessionAutoCompactionFailure(
+  cause: SetSessionAutoCompactionCause,
+  detail: string,
+): shimv1.SetSessionAutoCompactionFailure {
+  return create(shimv1.SetSessionAutoCompactionFailureSchema, {
+    detail,
+    cause:
+      cause.kind === "noSession"
+        ? { case: "noSession", value: create(shimv1.SetSessionAutoCompactionNoSessionSchema, {}) }
+        : { case: "vendorRefused", value: create(shimv1.SetSessionAutoCompactionVendorRefusedSchema, {}) },
+  });
+}
+
+/** The refusal as the whole response the handler returns. */
+export function setSessionAutoCompactionRefused(
+  cause: SetSessionAutoCompactionCause,
+  detail: string,
+): shimv1.SetSessionAutoCompactionResponse {
+  return create(shimv1.SetSessionAutoCompactionResponseSchema, {
+    result: { case: "failure", value: setSessionAutoCompactionFailure(cause, detail) },
+  });
+}
+
+/** The success answer, echoing the setting now in effect. */
+export function setSessionAutoCompactionSucceeded(
+  autoCompaction: shimv1.SessionProfileAgentAutoCompaction,
+): shimv1.SetSessionAutoCompactionResponse {
+  return create(shimv1.SetSessionAutoCompactionResponseSchema, {
+    result: { case: "success", value: create(shimv1.SetSessionAutoCompactionSuccessSchema, { autoCompaction }) },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // SetSessionRemoteControl
 // ---------------------------------------------------------------------------
 

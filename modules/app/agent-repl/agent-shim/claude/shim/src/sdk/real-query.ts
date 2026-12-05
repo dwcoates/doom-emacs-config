@@ -41,7 +41,7 @@
  * engine.
  */
 import { spawn } from "node:child_process";
-import type { SessionProfile } from "../engine/profile.js";
+import type { AutoCompaction, SessionProfile, WorkspaceLanding } from "../engine/profile.js";
 import type { McpServerConfig, Options, SpawnedProcess, SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 import { bindLog } from "../log.js";
 import { MERGE_QUEUE_SKILL } from "../engine/profile.js";
@@ -54,6 +54,7 @@ import type {
   PermissionModeLike,
   QueryLike,
   SdkUserMessage,
+  VendorSettingsLike,
 } from "./types.js";
 
 const LOGGER = bindLog("shim.sdk.real-query", { component: "shim-real-query", operation: "shim.sdk.real-query" });
@@ -116,6 +117,13 @@ export function boundSessionId(binding: VendorBinding): string {
 export interface RealQuerySpec {
   /** The kind of session, which decides settings, tools and the system prompt. */
   readonly profile: SessionProfile;
+  /**
+   * Whether the vendor compacts a full context on its own: the session's
+   * setting in force when this query opens (engine/session.ts, `openQuery`).
+   * `off` starts the vendor with `autoCompactEnabled: false`; `on` sends
+   * nothing, the vendor's default.
+   */
+  readonly autoCompaction: AutoCompaction;
   /** The workspace directory. The session's cwd; never derived from process.cwd() here. */
   readonly cwd: string;
   /** The workspace's name, which the system prompt states (metaprompt.ts, workspaceSection). */
@@ -541,7 +549,8 @@ export function profileOptions(
   mcpServers: Record<string, McpServerConfig>,
 ): Pick<Options, "systemPrompt" | "mcpServers" | "allowedTools" | "settingSources" | "tools" | "hooks" | "settings"> {
   switch (spec.profile.kind) {
-    case "agent":
+    case "agent": {
+      const settings = vendorSettings(spec.autoCompaction, spec.profile.landing);
       return {
         // The system prompt is assembled in systemPromptOption alone, whose
         // standing notice must stay its last section (metaprompt.ts).
@@ -550,16 +559,11 @@ export function profileOptions(
         allowedTools: [...AGENT_REPL_AUTO_ALLOWED_TOOLS],
         settingSources: ["user", "project", "local"],
         hooks: agentReplHooks(),
-        // A SESSION THAT LANDS DIRECTLY NEVER LOADS THE MERGE-QUEUE SKILL
-        // (bypass, and the deploy mediator): its rules are the ones the
-        // workspace lands around, and `off` hides the skill from the listing
-        // and the Skill tool both. The session's own catalog is checked for
-        // it (engine/session.ts, pushCommandCatalog).
-        ...(spec.profile.landing !== "through_queue"
-          ? { settings: { skillOverrides: { [MERGE_QUEUE_SKILL]: "off" } } }
-          : {}),
+        ...(settings === undefined ? {} : { settings }),
       };
-    case "chat":
+    }
+    case "chat": {
+      const settings = vendorSettings(spec.autoCompaction, undefined);
       return {
         systemPrompt: { type: "custom", prompt: spec.profile.systemPrompt },
         mcpServers: {},
@@ -567,6 +571,33 @@ export function profileOptions(
         settingSources: [],
         tools: [],
         hooks: {},
+        ...(settings === undefined ? {} : { settings }),
       };
+    }
   }
+}
+
+/**
+ * The flag settings a query starts the vendor with, or none.
+ *
+ * A SESSION THAT LANDS DIRECTLY NEVER LOADS THE MERGE-QUEUE SKILL (bypass):
+ * its rules are the ones the workspace lands around, and `off` hides the
+ * skill from the listing and the Skill tool both. The session's own catalog
+ * is checked for it (engine/session.ts, pushCommandCatalog). A lead keeps
+ * the skill: its work lands through the merge queue, by the workspaces it
+ * creates, and the merge queue's lead controls the queue through it.
+ *
+ * AUTO-COMPACTION OFF is stated at the start, so the vendor never compacts on
+ * its own from its first request, and every vendor process the session opens
+ * starts under the session's setting in force.
+ */
+function vendorSettings(
+  autoCompaction: AutoCompaction,
+  landing: WorkspaceLanding | undefined,
+): VendorSettingsLike | undefined {
+  const settings: VendorSettingsLike = {
+    ...(landing === "bypassing_queue" ? { skillOverrides: { [MERGE_QUEUE_SKILL]: "off" } } : {}),
+    ...(autoCompaction === "off" ? { autoCompactEnabled: false } : {}),
+  };
+  return Object.keys(settings).length === 0 ? undefined : settings;
 }

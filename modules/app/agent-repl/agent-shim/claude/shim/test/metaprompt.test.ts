@@ -3,12 +3,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LeadSpace, WorkspaceStanding } from "../src/engine/profile.js";
 import {
   DOOM_CHECKOUT_REL_PATH,
   METAPROMPT_REL_PATH,
   LANDING_REL_PATHS,
+  LEAD_PRESCRIPTION_REL_PATH,
   metapromptPath,
   readLandingSection,
+  readLeadPrescription,
   readMetaprompt,
   standingSection,
   systemPromptOption,
@@ -36,9 +39,34 @@ function makeHome(body?: string): string {
     for (const rel of Object.values(LANDING_REL_PATHS)) {
       fs.writeFileSync(path.join(home, DOOM_CHECKOUT_REL_PATH, rel), `landing section ${rel}`, "utf8");
     }
+    // And the lead prescription: a shared part, and a section for every kind
+    // of space but the one-shots, so a kind with no section is covered too.
+    writeLeadPrescription(home, LEAD_PRESCRIPTION);
   }
   return home;
 }
+
+/** A lead prescription with a shared part and every kind's section but the one-shots'. */
+const LEAD_PRESCRIPTION = [
+  "Every lead shares this.",
+  "<!-- lead-section: repository -->",
+  "The repository's lead does this.",
+  "<!-- lead-section: merge_queue -->",
+  "The merge queue's lead does this.",
+  "<!-- lead-section: subsection -->",
+  "A subsection's lead does this.",
+  "",
+].join("\n");
+
+/** Write BODY as HOME's lead prescription. */
+function writeLeadPrescription(home: string, body: string): void {
+  const file = path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, body, "utf8");
+}
+
+const LINKED: WorkspaceStanding = { kind: "linked_workspace" };
+const leadOf = (space: LeadSpace): WorkspaceStanding => ({ kind: "lead", space });
 
 describe("metapromptPath", () => {
   it("resolves the canonical doom checkout under the home directory", () => {
@@ -198,175 +226,6 @@ describe("this repository's committed metaprompt", () => {
     // owner's machine.
     expect(text).toContain("Every test run is governed by default");
     expect(text).toContain("Run one ungoverned only when the user asks for it, by adding `-ungoverned -as-user`.");
-  });
-
-  it("gives the production mediator its own section: review each span, dispatch children, change no code", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("production_mediator", home);
-    // Assert: owner rulings 2026-11-20 and 2026-11-23. The production mediator
-    // reviews the span between landings, holds nothing, hands every fix to a
-    // child, and its section is its own text.
-    expect(text).toContain("This session is the production mediator");
-    expect(text).toContain("agent-repld production-mediation dispatch -summary");
-    expect(text).toContain("agent-repld production-mediation fold -folded");
-    expect(text).toContain("This workspace never edits, commits, lands or deploys anything.");
-    expect(text).toContain("Children run on opus whatever this workspace runs on");
-    expect(text).not.toContain("This session is the deploy mediator");
-  });
-
-  it("gives the deploy mediator its own section: check every deploy, and fix what it dispatches itself", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-17: one standing mediator checks every
-    // deploy, fixes what it dispatches, and settles escalations with the user.
-    expect(text).toContain("This session is the deploy mediator: the one workspace agent-repl keeps to check every deploy");
-    expect(text).toContain("agent-repld merge-queue mediation approve -problems -summary");
-    expect(text).toContain("agent-repld merge-queue mediation dispatch -summary");
-    expect(text).toContain("`dispatch`: call it when you can fix what the deploy broke yourself, before you start the fix. Then fix it in the same turn.");
-    expect(text).toContain("it is what moves the queue's label from ASSESSING to FIXING");
-    expect(text).toContain("agent-repld workspace finished here -version-part patch");
-    expect(text).not.toContain("-fresh");
-  });
-
-  it("has the deploy mediator investigate the deploy itself from the digest, and be the sole decider of an approval", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-16: an old problem never taken on is
-    // dispatched or escalated, never approved past, and never filed with a
-    // named workspace.
-    // Owner ruling 2026-11-20: a dispatch is never refused for what the
-    // deploy holds either, so the two refusals that meant "escalate" are gone.
-    expect(text).toContain("The mediator alone decides every deploy: agent-repl never refuses an approval");
-    expect(text).toContain("never refuses a dispatch for what the deploy holds");
-    expect(text).not.toContain("problems_recurring");
-    expect(text).not.toContain("remediation_bound_reached");
-    expect(text).toContain("Start from the digest, which holds one line and one sample record per logging site");
-    expect(text).toContain("The brief names the deploy and what there is to investigate it with, and states nothing it found");
-    expect(text).not.toContain("merge-queue-stall-triage");
-  });
-
-  it("has the deploy mediator address what the last three deploys broke and this deploy still shows, and approve past the rest", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner rulings 2026-11-19 and 2026-11-23: every fix is a
-    // landing whose own deploy surfaces the next old warning, so a
-    // pre-existing problem is named on the approval and never remediated by
-    // the mediator; a problem one of the three most recent deploys brought
-    // in, and this deploy still shows, is not pre-existing.
-    expect(text).toContain("### What the last three deploys broke and this deploy still shows is addressed, never anything older or gone");
-    expect(text).toContain("Its record first appeared with one of the three most recent deploys, this one included.");
-    expect(text).toContain("Its record appears again since this deploy began, so a problem no longer seen is never fixed.");
-    expect(text).toContain("An error drawn there with no record in the shared log is a logging defect of this deploy's window");
-    expect(text).toContain("A pre-existing problem is never dispatched, never fixed and never escalated by the deploy mediator.");
-    expect(text).toContain("A deploy whose findings are all pre-existing is approved.");
-    expect(text).toContain("`approve`: the deploy broke nothing, or everything found is pre-existing, transient or ignorable");
-  });
-
-  it("has the deploy mediator fix a failure of the deploy checks themselves, whenever it was first logged", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-21: nothing else watches the checks, so
-    // a failure of them is never passed over as pre-existing.
-    expect(text).toContain("### A failure of the deploy checks themselves is always the mediator's to fix");
-    expect(text).toContain("A record showing the deploy checks did not run as designed is never pre-existing, whenever it was first logged (owner ruling, 2026-11-21).");
-    expect(text).toContain("an error of the `daemon.merge.mediation` operation, a `daemon.workspace.deploy_checks` error, a deploy that was never checked, a queue held with no decision owed to anyone");
-    expect(text).toContain("The mediator dispatches it and fixes it in the check that first sees it.");
-    expect(text).toContain("The one exception is a failure of the deploy checks themselves, as the next section says.");
-  });
-
-  it("has each deploy check first confirm that no deploy since the last decided check went unchecked", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-21.
-    expect(text).toContain("Each check first confirms that no deploy since the last decided check went unchecked.");
-    expect(text).toContain("`agent-repld merge-queue landings -repository here -since <the last check>`");
-    expect(text).toContain("A deploy that went unchecked is a failure of the checks");
-  });
-
-  it("has the deploy mediator diagnose and design a fix itself, implement a small one in-session, and dispatch a large one to opus subagents", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner rulings 2026-11-21 and 2026-12-01.
-    expect(text).toContain("Diagnose each dispatched problem yourself, from its records, and settle its fix's design.");
-    expect(text).toContain("A small fix is implemented by the mediator itself, in this session (owner ruling, 2026-12-01).");
-    expect(text).toContain("A subagent costs more tokens than such a fix, not fewer");
-    expect(text).toContain("A large fix is dispatched to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).");
-    expect(text).toContain("They work in this workspace's worktree, on its branch, and commit there.");
-    expect(text).toContain("Wait on them in this turn, never in the background: the turn ends only with the finish.");
-    expect(text).toContain("See the named tests pass, and finish. One remediation is still one landing.");
-  });
-
-  it("keeps the deploy mediator from creating a workspace, its subagents being part of its session", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner rulings 2026-11-18 and 2026-11-21.
-    expect(text).toContain("It NEVER creates a workspace of any kind (a child, a one-shot, a peer) to do any part of it (owner ruling, 2026-11-18).");
-    expect(text).toContain("The subagents it dispatches a fix's implementation to are part of that session.");
-  });
-
-  it("has the deploy mediator decide every deploy itself, never needing the user's approval", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-19: the checks are automatic; a healthy
-    // deploy is approved by the mediator and never surfaced to the user,
-    // even one whose check was escalated already.
-    expect(text).toContain("### The mediator decides every deploy itself, and NEVER needs the user's approval");
-    expect(text).toContain("No approval, confirmation or go-ahead from the user is needed for any of it, ever. NEVER ask for one, and NEVER wait for one.");
-    expect(text).toContain("It is NEVER surfaced to the user for approval, NEVER escalated, and NEVER left held for the user to release.");
-    expect(text).toContain("once the mediator finds that deploy broke nothing, it approves it itself");
-  });
-
-  it("has the deploy mediator make a settled fix before the deploy, never offering it for after", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-18: no "fix now or after the deploy"
-    // question; a settled fix lands now, save an issue only the deployed
-    // build can settle.
-    expect(text).toContain("The deploy mediator NEVER asks whether to fix a problem now or after the deploy");
-    expect(text).toContain("When the solution is settled, it is implemented now, before the finish, and lands with the rest.");
-    expect(text).toContain("The one exception is an issue whose nature makes the deployed build necessary to the fix");
-  });
-
-  it("has the deploy mediator implement agreed fixes whole and finish without asking again", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-18.
-    expect(text).toContain("Once a set of fixes is agreed and specified, the deploy mediator implements every one of them without stopping to ask, and finishes the moment they are done");
-  });
-
-  it("has the deploy mediator ignore a few user-driven errors, and keep what it learns in the store or its notes", () => {
-    // Arrange
-    const home = homeOnThisRepository();
-    // Act
-    const text = readLandingSection("deploy_mediator", home);
-    // Assert — owner ruling 2026-11-18.
-    expect(text).toContain("A one-off error, or a few, that the user's own action caused is ignored");
-    expect(text).toContain("When the user rules during remediation that a group is ignorable or transient, the mediator records it at once, without asking");
-    expect(text).toContain("it is kept in the mediator's notes file, never in this metaprompt");
-    expect(text).toContain("agent-repld merge-queue mediation approve -problems");
-    expect(text).toContain("agent-repl keeps the kinds of record known to be transient or ignorable in its store, and drops every record of one before a check");
   });
 
   it("names this session's transcript the bypass queue mode session, apart from an earlier non-bypass session", () => {
@@ -626,12 +485,12 @@ describe("systemPromptOption", () => {
     // Arrange
     const home = makeHome("Be terse.\n");
     // Act
-    const option = systemPromptOption("parser-fix", "linked_workspace", "through_queue", home);
+    const option = systemPromptOption("parser-fix", LINKED, "through_queue", home);
     // Assert
     expect(option).toEqual({
       type: "preset",
       preset: "claude_code",
-      append: `Be terse.\n\n${readLandingSection("through_queue", home)}\n\n${workspaceSection("parser-fix")}\n\n${standingSection("linked_workspace")}`,
+      append: `Be terse.\n\n${readLandingSection("through_queue", home)}\n\n${workspaceSection("parser-fix")}\n\n${standingSection(LINKED)}`,
     });
   });
 
@@ -639,13 +498,13 @@ describe("systemPromptOption", () => {
     // Arrange
     const home = makeHome();
     // Act
-    const option = systemPromptOption("parser-fix", "linked_workspace", "through_queue", home);
+    const option = systemPromptOption("parser-fix", LINKED, "through_queue", home);
     // Assert — the preset itself is never dropped: it carries the
     // environment block the model needs to resolve `~`.
     expect(option).toEqual({
       type: "preset",
       preset: "claude_code",
-      append: `${workspaceSection("parser-fix")}\n\n${standingSection("linked_workspace")}`,
+      append: `${workspaceSection("parser-fix")}\n\n${standingSection(LINKED)}`,
     });
   });
 
@@ -653,50 +512,231 @@ describe("systemPromptOption", () => {
     // Arrange
     const home = makeHome("Be terse.\n");
     // Act, Assert
-    expect(() => systemPromptOption("", "linked_workspace", "through_queue", home)).toThrow("the workspace name is empty");
+    expect(() => systemPromptOption("", LINKED, "through_queue", home)).toThrow("the workspace name is empty");
+  });
+
+  it.each(["repository", "merge_queue", "subsection", "one_shots"] as const)(
+    "composes a %s lead's prompt: the core, its prescription with no landing section, its name, its notice",
+    (space) => {
+      // Arrange
+      const home = makeHome("Be terse.\n");
+      // Act
+      const option = systemPromptOption("lead-ws", leadOf(space), "lead", home);
+      // Assert
+      expect(option.append).toBe(
+        `Be terse.\n\n${readLeadPrescription(space, home)}\n\n${workspaceSection("lead-ws")}\n\n${standingSection(leadOf(space))}`,
+      );
+    },
+  );
+
+  it("composes a lead holding the queue bypass mode with the bypass section, then its prescription", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    // Act
+    const option = systemPromptOption("lead-ws", leadOf("repository"), "bypassing_queue", home);
+    // Assert
+    expect(option.append).toBe(
+      `Be terse.\n\n${readLandingSection("bypassing_queue", home)}\n\n${readLeadPrescription("repository", home)}\n\n` +
+        `${workspaceSection("lead-ws")}\n\n${standingSection(leadOf("repository"))}`,
+    );
+  });
+
+  it("composes a lead landing through the queue with the merge-queue section, then its prescription", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    // Act
+    const option = systemPromptOption("lead-ws", leadOf("subsection"), "through_queue", home);
+    // Assert
+    expect(option.append).toBe(
+      `Be terse.\n\n${readLandingSection("through_queue", home)}\n\n${readLeadPrescription("subsection", home)}\n\n` +
+        `${workspaceSection("lead-ws")}\n\n${standingSection(leadOf("subsection"))}`,
+    );
+  });
+
+  it("reads no lead prescription when the machine carries no doom checkout", () => {
+    // Arrange
+    const home = makeHome();
+    // Act
+    const option = systemPromptOption("lead-ws", leadOf("merge_queue"), "lead", home);
+    // Assert
+    expect(option.append).toBe(`${workspaceSection("lead-ws")}\n\n${standingSection(leadOf("merge_queue"))}`);
+  });
+
+  it("fails a lead's prompt when the checkout carries the core but no lead prescription", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    fs.rmSync(path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH));
+    // Act, Assert
+    expect(() => systemPromptOption("lead-ws", leadOf("repository"), "lead", home)).toThrow(/reading the lead prescription at/);
+  });
+
+  it("reads no lead prescription for a linked worktree, whose checkout need not carry one", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    fs.rmSync(path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH));
+    // Act
+    const option = systemPromptOption("parser-fix", LINKED, "through_queue", home);
+    // Assert
+    expect(option.append).not.toContain("Every lead shares this.");
+  });
+
+  it("refuses a lead's landing beside a standing that leads no space", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    // Act, Assert
+    expect(() => systemPromptOption("parser-fix", LINKED, "lead", home)).toThrow(/a lead's landing beside a standing that leads no space/);
+  });
+});
+
+describe("readLeadPrescription", () => {
+  it.each([
+    { space: "repository" as const, own: "The repository's lead does this." },
+    { space: "merge_queue" as const, own: "The merge queue's lead does this." },
+    { space: "subsection" as const, own: "A subsection's lead does this." },
+  ])("gives a $space lead the shared part, then its own section", ({ space, own }) => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    // Act
+    const text = readLeadPrescription(space, home);
+    // Assert
+    expect(text).toBe(`Every lead shares this.\n\n${own}`);
+  });
+
+  it("gives a kind with no section the shared part alone", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    // Act
+    const text = readLeadPrescription("one_shots", home);
+    // Assert
+    expect(text).toBe("Every lead shares this.");
+  });
+
+  it("gives every lead the shared part of a file with no sections", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "\nEvery lead shares this.\n\n");
+    // Act
+    const text = readLeadPrescription("merge_queue", home);
+    // Assert
+    expect(text).toBe("Every lead shares this.");
+  });
+
+  it("reads a marker line ending in a carriage return", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "Shared.\r\n<!-- lead-section: one_shots -->\r\nOne-shots.\r\n");
+    // Act
+    const text = readLeadPrescription("one_shots", home);
+    // Assert
+    expect(text).toBe("Shared.\n\nOne-shots.");
+  });
+
+  it("throws when the file is missing", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    fs.rmSync(path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH));
+    // Act, Assert
+    expect(() => readLeadPrescription("repository", home)).toThrow(/reading the lead prescription at .* failed: ENOENT/);
+  });
+
+  it("throws when the file is blank", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "  \n\t\n");
+    // Act, Assert
+    expect(() => readLeadPrescription("repository", home)).toThrow(/the lead prescription at .* is empty/);
+  });
+
+  it("throws when the file has no shared part before its first section", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "\n<!-- lead-section: repository -->\nThe repository's lead does this.\n");
+    // Act, Assert
+    expect(() => readLeadPrescription("repository", home)).toThrow(/has no part every lead shares before its first section/);
+  });
+
+  it("throws when a marker names no kind of space", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "Shared.\n<!-- lead-section: one-shots -->\nOne-shots.\n");
+    // Act, Assert
+    expect(() => readLeadPrescription("one_shots", home)).toThrow(/marks a section for "one-shots", which is no kind of space/);
+  });
+
+  it("throws when a kind is marked twice", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "Shared.\n<!-- lead-section: subsection -->\nOne.\n<!-- lead-section: subsection -->\nTwo.\n");
+    // Act, Assert
+    expect(() => readLeadPrescription("repository", home)).toThrow(/marks the subsection section twice/);
+  });
+
+  it("throws when the lead's own marked section is empty", () => {
+    // Arrange
+    const home = makeHome("Be terse.\n");
+    writeLeadPrescription(home, "Shared.\n<!-- lead-section: merge_queue -->\n\n<!-- lead-section: subsection -->\nSub.\n");
+    // Act, Assert
+    expect(() => readLeadPrescription("merge_queue", home)).toThrow(/marks an empty merge_queue section/);
+  });
+
+  it("throws when the file exists but cannot be read", () => {
+    // Arrange: a DIRECTORY where the file belongs, so the read fails with EISDIR.
+    const home = makeHome("Be terse.\n");
+    const file = path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH);
+    fs.rmSync(file);
+    fs.mkdirSync(file);
+    // Act, Assert
+    expect(() => readLeadPrescription("repository", home)).toThrow(/reading the lead prescription at .* failed: EISDIR/);
   });
 });
 
 describe("the standing notice", () => {
   it.each([
-    { standing: "main_workspace" as const, home: "Be terse.\n" },
-    { standing: "linked_workspace" as const, home: "Be terse.\n" },
-    { standing: "main_workspace" as const, home: undefined },
-    { standing: "linked_workspace" as const, home: undefined },
-  ])("is the last section of the system prompt for a $standing (metaprompt: $home)", ({ standing, home }) => {
+    { standing: LINKED, landing: "through_queue" as const, home: "Be terse.\n" },
+    { standing: LINKED, landing: "through_queue" as const, home: undefined },
+    { standing: leadOf("repository"), landing: "lead" as const, home: "Be terse.\n" },
+    { standing: leadOf("merge_queue"), landing: "lead" as const, home: "Be terse.\n" },
+    { standing: leadOf("subsection"), landing: "lead" as const, home: "Be terse.\n" },
+    { standing: leadOf("one_shots"), landing: "lead" as const, home: "Be terse.\n" },
+    { standing: leadOf("repository"), landing: "bypassing_queue" as const, home: "Be terse.\n" },
+    { standing: leadOf("one_shots"), landing: "lead" as const, home: undefined },
+  ])("is the last section of the system prompt for $standing.kind $standing.space on $landing (metaprompt: $home)", ({ standing, landing, home }) => {
     // Arrange
     const dir = makeHome(home);
     // Act
-    const append = systemPromptOption("parser-fix", standing, "through_queue", dir).append ?? "";
+    const append = systemPromptOption("parser-fix", standing, landing, dir).append ?? "";
     // Assert — nothing may ever be appended after it.
     expect(append.endsWith(standingSection(standing))).toBe(true);
     expect(append.lastIndexOf(workspaceSection("parser-fix"))).toBeLessThan(append.lastIndexOf(standingSection(standing)));
   });
 
-  it("tells a main workspace it lands nothing, is never a one-shot, and splits work off", () => {
+  it.each([
+    {
+      space: "repository" as const,
+      want: "This workspace is a lead: it leads its repository's own space, on the repository's main checkout, and the lead prescription above holds its rules.",
+    },
+    {
+      space: "merge_queue" as const,
+      want: "This workspace is a lead: it leads its repository's merge queue, and the lead prescription above holds its rules.",
+    },
+    {
+      space: "subsection" as const,
+      want: "This workspace is a lead: it leads a subsection of its repository, and the lead prescription above holds its rules.",
+    },
+    {
+      space: "one_shots" as const,
+      want: "This workspace is a lead: it leads its repository's one-shots space, and the lead prescription above holds its rules.",
+    },
+  ])("tells a $space lead which space it leads and where its rules are", ({ space, want }) => {
     // Act
-    const section = standingSection("main_workspace");
+    const section = standingSection(leadOf(space));
     // Assert
-    expect(section).toContain("its repository's MAIN workspace");
-    expect(section).toContain("It lands nothing itself and is never a one-shot");
-    expect(section).toContain("`agent-repld workspace create`");
-  });
-
-  it("tells a main workspace to dispatch fresh one-shot children cut from the main branch", () => {
-    // Act
-    const section = standingSection("main_workspace");
-    // Assert
-    expect(section).toContain("`-relationship child -parent here -lands-into main`");
-    expect(section).toContain("one-shots (`-one-shot`) by preference");
-    expect(section).toContain("(`-context fresh`) by default");
-    expect(section).toContain("only when it truly needs that conversation");
-    expect(section).toContain("Every child lands its own work, one-shot or not, whatever its context.");
-    expect(section).not.toContain("-owner-notice");
+    expect(section).toBe(want);
   });
 
   it("tells a linked worktree it is not the main workspace and lands its own work", () => {
     // Act
-    const section = standingSection("linked_workspace");
+    const section = standingSection(LINKED);
     // Assert
     expect(section).toContain("not its repository's main workspace");
     expect(section).toContain("it lands its own work");
@@ -738,6 +778,27 @@ describe("readMetaprompt surfaces a non-Error read failure", () => {
     // with the raw value stringified into the message.
     expect(() => metaprompt.readMetaprompt(home)).toThrow(
       `shim: reading the metaprompt at ${metapromptPath(home)} failed: the volume went away`,
+    );
+  });
+
+  it("stringifies a lead prescription's thrown value that is not an Error", async () => {
+    // Arrange — a read failure that is not an Error instance.
+    const home = makeHome("guidelines");
+    vi.resetModules();
+    vi.doMock("node:fs", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:fs")>();
+      return {
+        ...actual,
+        readFileSync: () => {
+          throw "the volume went away";
+        },
+      };
+    });
+    const metaprompt = await import("../src/metaprompt.js");
+
+    // Act, Assert — never degraded into some other file's rules.
+    expect(() => metaprompt.readLeadPrescription("repository", home)).toThrow(
+      `shim: reading the lead prescription at ${path.join(home, DOOM_CHECKOUT_REL_PATH, LEAD_PRESCRIPTION_REL_PATH)} failed: the volume went away`,
     );
   });
 });

@@ -38,6 +38,7 @@ import {
   validateResolvePeerDeliveryRequest,
   validateResolveVendorTaskRequest,
   validateRollBackSessionRequest,
+  validateSetSessionAutoCompactionRequest,
   validateSetSessionEffortRequest,
   validateSetSessionModelRequest,
   validateSetSessionPermissionModeRequest,
@@ -214,6 +215,12 @@ export function shimRoutes(engine: Engine): (router: ConnectRouter) => void {
         entered("SetSessionEffort");
         validateSetSessionEffortRequest(request);
         return answering("SetSessionEffort", () => engine.setSessionEffort(request));
+      },
+
+      async setSessionAutoCompaction(request) {
+        entered("SetSessionAutoCompaction");
+        validateSetSessionAutoCompactionRequest(request);
+        return answering("SetSessionAutoCompaction", () => engine.setSessionAutoCompaction(request));
       },
 
       async setSessionPermissionMode(request) {

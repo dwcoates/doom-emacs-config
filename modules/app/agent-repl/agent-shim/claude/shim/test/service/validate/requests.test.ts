@@ -2,13 +2,14 @@
  * The per-request base validators: that each accepts its legal request and
  * refuses the specific illegal shape it owns.
  */
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import { conversationv1, shimv1 } from "../../../src/proto.js";
 import * as validate from "../../../src/service/validate/requests.js";
 import * as requests from "../requests.js";
 import { agentProfile } from "../requests.js";
+import { logRecordsSince, logSinkMark } from "../../log-records.js";
 
 function codeOf(act: () => void): Code | undefined {
   try {
@@ -83,6 +84,85 @@ describe("validateStartSessionRequest", () => {
 
     // Act, Assert.
     expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
+  });
+
+  /** A resume under an agent profile with STANDING, LANDING and, when given, AUTOCOMPACTION. */
+  function agentStart(
+    standing: MessageInitShape<typeof shimv1.SessionProfileAgentStandingSchema>["kind"],
+    landing: MessageInitShape<typeof shimv1.SessionProfileAgentLandingSchema>["landing"],
+    autoCompaction?: MessageInitShape<typeof shimv1.SessionProfileAgentAutoCompactionSchema>["setting"],
+  ): shimv1.StartSessionRequest {
+    return create(shimv1.StartSessionRequestSchema, {
+      workspaceName: "parser-fix",
+      profile: {
+        kind: {
+          case: "agent",
+          value: {
+            standing: { kind: standing },
+            landing: { landing },
+            tools: {},
+            ...(autoCompaction === undefined ? {} : { autoCompaction: { setting: autoCompaction } }),
+          },
+        },
+      },
+      source: { case: "resume", value: create(shimv1.StartSessionResumeSchema, { vendorSessionId: "v-1" }) },
+    });
+  }
+
+  it.each([
+    { space: { case: "repository", value: {} } },
+    { space: { case: "mergeQueue", value: {} } },
+    { space: { case: "subsection", value: {} } },
+    { space: { case: "oneShots", value: {} } },
+  ] as const)("accepts a lead of the $space.case space on a lead's landing", ({ space }) => {
+    // Arrange.
+    const request = agentStart({ case: "lead", value: create(shimv1.SessionProfileAgentLeadSchema, { space }) }, { case: "lead", value: {} });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
+  });
+
+  it("refuses a lead standing that names no space", () => {
+    // Arrange.
+    const request = agentStart({ case: "lead", value: create(shimv1.SessionProfileAgentLeadSchema, {}) }, { case: "lead", value: {} });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
+  });
+
+  it("refuses a lead's landing beside a linked worktree's standing", () => {
+    // Arrange.
+    const request = agentStart({ case: "linkedWorkspace", value: {} }, { case: "lead", value: {} });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
+  });
+
+  it("accepts a lead's landing beside a main workspace's standing, read as the repository's lead", () => {
+    // Arrange.
+    const request = agentStart({ case: "mainWorkspace", value: {} }, { case: "lead", value: {} });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
+  });
+
+  it.each([
+    { setting: { case: "on", value: {} } },
+    { setting: { case: "off", value: {} } },
+  ] as const)("accepts an agent profile whose auto-compaction is $setting.case", ({ setting }) => {
+    // Arrange.
+    const request = agentStart({ case: "linkedWorkspace", value: {} }, { case: "throughQueue", value: {} }, setting);
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
+  });
+
+  it("refuses an agent profile whose auto-compaction names no setting", () => {
+    // Arrange.
+    const request = agentStart({ case: "linkedWorkspace", value: {} }, { case: "throughQueue", value: {} }, { case: undefined });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
   });
 
   it("refuses a chat profile with a blank system prompt", () => {
@@ -318,6 +398,45 @@ describe("validateSetSessionEffortRequest", () => {
     expect(codeOf(() => validate.validateSetSessionEffortRequest(request))).toBe(
       Code.InvalidArgument,
     );
+  });
+});
+
+describe("validateSetSessionAutoCompactionRequest", () => {
+  it("accepts a request naming a setting", () => {
+    // Arrange, Act, Assert.
+    expect(
+      codeOf(() => validate.validateSetSessionAutoCompactionRequest(requests.setSessionAutoCompactionRequest())),
+    ).toBeUndefined();
+  });
+
+  it("refuses a request naming no setting", () => {
+    // Arrange.
+    const request = create(shimv1.SetSessionAutoCompactionRequestSchema, {});
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateSetSessionAutoCompactionRequest(request))).toBe(Code.InvalidArgument);
+  });
+
+  it("refuses a setting with no arm set", () => {
+    // Arrange.
+    const request = create(shimv1.SetSessionAutoCompactionRequestSchema, {
+      autoCompaction: create(shimv1.SessionProfileAgentAutoCompactionSchema, {}),
+    });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateSetSessionAutoCompactionRequest(request))).toBe(Code.InvalidArgument);
+  });
+
+  it("records the refusal at the boundary that made it", () => {
+    // Arrange.
+    const request = create(shimv1.SetSessionAutoCompactionRequestSchema, {});
+    const before = logSinkMark();
+
+    // Act.
+    codeOf(() => validate.validateSetSessionAutoCompactionRequest(request));
+
+    // Assert.
+    expect(logRecordsSince(before).some((record) => record.message === "refused a SetSessionAutoCompaction request that violates the validation invariant")).toBe(true);
   });
 });
 

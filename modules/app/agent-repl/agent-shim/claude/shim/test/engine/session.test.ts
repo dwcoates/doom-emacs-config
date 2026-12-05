@@ -20666,6 +20666,232 @@ function remoteControlAnswer(response: shimv1.SetSessionRemoteControlResponse): 
       : "unset";
 }
 
+describe("auto-compaction", () => {
+  /** The wire form of SETTING. */
+  function autoCompactionOf(setting: "on" | "off"): shimv1.SessionProfileAgentAutoCompaction {
+    return create(shimv1.SessionProfileAgentAutoCompactionSchema, {
+      setting:
+        setting === "on"
+          ? { case: "on", value: create(shimv1.SessionProfileAgentAutoCompactionOnSchema, {}) }
+          : { case: "off", value: create(shimv1.SessionProfileAgentAutoCompactionOffSchema, {}) },
+    });
+  }
+
+  /** A fresh start whose agent profile states SETTING, or none. */
+  function freshRequestWith(setting?: "on" | "off"): shimv1.StartSessionRequest {
+    const request = freshRequest();
+    if (request.profile?.kind.case !== "agent") throw new Error("the fresh request carries no agent profile");
+    if (setting !== undefined) request.profile.kind.value.autoCompaction = autoCompactionOf(setting);
+    return request;
+  }
+
+  /** Start H's session from REQUEST, settling its start on the first query's init. */
+  async function startedFrom(h: Harness, request: shimv1.StartSessionRequest): Promise<void> {
+    const pending = h.engine.startSession(request);
+    const first = await untilQuery(h, 0);
+    first.query.emit(initMessage({ sessionId: freshSessionId(first.spec) }));
+    await pending;
+  }
+
+  /** The SetSessionAutoCompaction request for SETTING. */
+  function autoCompactionRequest(setting: "on" | "off"): shimv1.SetSessionAutoCompactionRequest {
+    return create(shimv1.SetSessionAutoCompactionRequestSchema, { autoCompaction: autoCompactionOf(setting) });
+  }
+
+  /** A harness whose SECOND query (a revision's side query) answers at once. */
+  const revising = (): Harness =>
+    harness({
+      onQueryCreated: (query, _spec, index) => {
+        if (index !== 1) return;
+        query.emit(initMessage({ model: "claude-sonnet-5" }));
+        query.emit({ ...(resultMessage() as object), result: "revised" } as never);
+      },
+    });
+
+  /** A revision of the session's one response, which opens a second query. */
+  function revision(): shimv1.ReviseResponseRequest {
+    return create(shimv1.ReviseResponseRequestSchema, {
+      response: create(conversationv1.AgentActivityIdSchema, { value: "msg_1:0" }),
+      instruction: textSaid("Revise the response."),
+    });
+  }
+
+  describe("at session start", () => {
+    it.each([
+      { name: "off when the profile states off", setting: "off" as const, want: "off" },
+      { name: "on when the profile states on", setting: "on" as const, want: "on" },
+      { name: "on when the profile states none", setting: undefined, want: "on" },
+    ])("opens the session's query $name", async ({ setting, want }) => {
+      // Arrange
+      const h = harness();
+
+      // Act
+      await startedFrom(h, freshRequestWith(setting));
+
+      // Assert
+      expect(h.queries[0]?.spec.autoCompaction).toBe(want);
+    });
+
+    it("opens every later query of the session under the profile's setting", async () => {
+      // Arrange
+      const h = revising();
+      await startedFrom(h, freshRequestWith("off"));
+
+      // Act
+      await h.engine.reviseResponse(revision());
+
+      // Assert
+      expect(h.queries[1]?.spec.autoCompaction).toBe("off");
+    });
+  });
+
+  describe("SetSessionAutoCompaction", () => {
+    it("answers no_session before any session was started, asking the vendor nothing", async () => {
+      // Arrange
+      const h = harness();
+
+      // Act
+      const response = await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect({ cause: response.result.case === "failure" ? response.result.value.cause.case : response.result.case, queries: h.queries.length }).toEqual({
+        cause: "noSession",
+        queries: 0,
+      });
+    });
+
+    it("applies the setting at once through the live query's flag layer", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+
+      // Act
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(h.queries[0]?.query.calls).toContain("applyFlagSettings:autoCompactEnabled=false");
+    });
+
+    it("turns the vendor's own compaction back on", async () => {
+      // Arrange
+      const h = harness();
+      await startedFrom(h, freshRequestWith("off"));
+
+      // Act
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("on"));
+
+      // Assert
+      expect(h.queries[0]?.query.calls).toContain("applyFlagSettings:autoCompactEnabled=true");
+    });
+
+    it("answers success echoing the setting applied", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+
+      // Act
+      const response = await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(response.result.case === "success" ? response.result.value.autoCompaction?.setting.case : response.result.case).toBe("off");
+    });
+
+    it("records the change", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      const before = logSinkMark();
+
+      // Act
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(logContextFor(before, "changed the session's auto-compaction")?.auto_compaction).toBe("off");
+    });
+
+    it("holds the setting for every query the session opens afterwards", async () => {
+      // Arrange
+      const h = revising();
+      await started(h);
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Act
+      await h.engine.reviseResponse(revision());
+
+      // Assert
+      expect(h.queries[1]?.spec.autoCompaction).toBe("off");
+    });
+
+    it("answers vendor_refused carrying the vendor's words when the vendor refuses", async () => {
+      // Arrange
+      const h = harness({
+        onQueryCreated: (query) => {
+          query.applyFlagSettingsRejects = new Error("flag layer closed");
+        },
+      });
+      await started(h);
+
+      // Act
+      const response = await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(response.result.case === "failure" ? { cause: response.result.value.cause.case, detail: response.result.value.detail } : response.result.case).toEqual({
+        cause: "vendorRefused",
+        detail: "flag layer closed",
+      });
+    });
+
+    it("records the vendor's refusal at info with its cause", async () => {
+      // Arrange
+      const h = harness({
+        onQueryCreated: (query) => {
+          query.applyFlagSettingsRejects = new Error("flag layer closed");
+        },
+      });
+      await started(h);
+      const before = logSinkMark();
+
+      // Act
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect({
+        level: logLevelFor(before, "the vendor refused the auto-compaction change"),
+        cause: logContextFor(before, "the vendor refused the auto-compaction change")?.cause,
+      }).toEqual({ level: "info", cause: "flag layer closed" });
+    });
+
+    it("answers no_session once the session's vendor query died", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      h.queries[0]?.query.end();
+      await drainTurns();
+
+      // Act
+      const response = await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(response.result.case === "failure" ? response.result.value.cause.case : response.result.case).toBe("noSession");
+    });
+
+    it("records that a setting with no live query waits for the next one", async () => {
+      // Arrange
+      const h = harness();
+      await started(h);
+      h.queries[0]?.query.end();
+      await drainTurns();
+      const before = logSinkMark();
+
+      // Act
+      await h.engine.setSessionAutoCompaction(autoCompactionRequest("off"));
+
+      // Assert
+      expect(logContextFor(before, "SetSessionAutoCompaction found no live vendor query")?.auto_compaction).toBe("off");
+    });
+  });
+});
+
 describe("SetSessionRemoteControl", () => {
   it("answers no_session before any session was started", async () => {
     // Arrange

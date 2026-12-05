@@ -38,7 +38,7 @@ import os from "node:os";
 import path, { dirname } from "node:path";
 
 import { bindLog } from "../log.js";
-import type { SessionProfile } from "../engine/profile.js";
+import type { AutoCompaction, SessionProfile } from "../engine/profile.js";
 import type {
   AccountInfoLike,
   AppliedSettingsLike,
@@ -46,6 +46,7 @@ import type {
   CanUseToolLike,
   ContextUsageLike,
   EffortLevelLike,
+  FlagSettingsLike,
   InitializationResultLike,
   InterruptReceipt,
   McpServerStatusLike,
@@ -467,6 +468,13 @@ export interface FakeQueryOpts {
    * which profile reached the vendor.
    */
   readonly profile?: SessionProfile;
+  /**
+   * Whether the vendor compacts a full context on its own, as the real query
+   * starts it (`autoCompactEnabled: false` for `off`). Unset is the vendor's
+   * default, on. The mock logs it on the session-start record, and
+   * `applyFlagSettings` moves it, so a test can assert what reached the vendor.
+   */
+  readonly autoCompaction?: AutoCompaction;
   /** The workspace directory; every record's `cwd` and the slug's source. */
   readonly cwd?: string;
   /** `CLAUDE_CONFIG_DIR` — the account root the transcript tree hangs under. */
@@ -690,6 +698,8 @@ export function createFakeQuery(
   let permissionMode: PermissionModeLike = opts.permissionMode ?? "default";
   /** The effort the flag layer holds; undefined until `applyFlagSettings` sets one. */
   let effortLevel: EffortLevelLike | undefined;
+  /** Whether the vendor compacts a full context on its own: its start setting, then the flag layer's. */
+  let autoCompactEnabled = opts.autoCompaction !== "off";
   let mcpArm: "all" | "healthy" = "all";
   // Whether `getContextUsage()` answers a growing occupancy. OFF by default: the
   // ordinary session's answer moves only with the turn counter, and a mock that
@@ -1918,6 +1928,7 @@ export function createFakeQuery(
         resumed: opts.resume !== undefined,
         workspace_dir: cwd,
         ...(opts.profile === undefined ? {} : { session_profile: opts.profile.kind }),
+        auto_compact_enabled: autoCompactEnabled,
         // THE REWIND TARGET, as the vendor received it. PRESENT ONLY WHEN THE
         // SHIM NAMED ONE — a sentinel would make every plain start look like a
         // rewind to a reader keying on the field. A spawned shim's only
@@ -2152,18 +2163,31 @@ export function createFakeQuery(
       systemMessage("status", { status: null, permissionMode: mode });
     },
 
-    applyFlagSettings: async (settings: { effortLevel: EffortLevelLike }): Promise<void> => {
+    applyFlagSettings: async (settings: FlagSettingsLike): Promise<void> => {
       if (refuse.has("apply_flag_settings")) {
         throw new Error("the mocked vendor refused the flag settings");
       }
-      LOGGER.debug(
-        { claude_session_id: sessionUuid, previous_effort: effortLevel ?? "", effort: settings.effortLevel },
-        "fake vendor effort level changed",
-      );
       // The vendor announces nothing for a flag-layer change: `sdk.d.ts`
       // declares no message for it, so the mock emits none either.
-      effortLevel = settings.effortLevel;
+      if ("effortLevel" in settings) {
+        LOGGER.debug(
+          { claude_session_id: sessionUuid, previous_effort: effortLevel ?? "", effort: settings.effortLevel },
+          "fake vendor effort level changed",
+        );
+        effortLevel = settings.effortLevel;
+        return;
+      }
+      LOGGER.debug(
+        {
+          claude_session_id: sessionUuid,
+          previous_auto_compact_enabled: autoCompactEnabled,
+          auto_compact_enabled: settings.autoCompactEnabled,
+        },
+        "fake vendor auto-compaction changed",
+      );
+      autoCompactEnabled = settings.autoCompactEnabled;
     },
+
 
     getSettings: async (): Promise<AppliedSettingsLike> => {
       if (refuse.has("get_settings")) {

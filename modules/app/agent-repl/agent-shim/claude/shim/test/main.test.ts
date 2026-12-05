@@ -948,13 +948,14 @@ describe("queryFactory", () => {
 
   function spec(overrides: Partial<QuerySpec> = {}): QuerySpec {
     return {
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding: { kind: "fresh", sessionId: "session-1" },
       workspaceName: "parser-fix",
       permissionMode: "default",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
       ...overrides,
     };
   }
@@ -1675,13 +1676,14 @@ describe("queryFactory forwards the whole spec to the real query", () => {
 
   function spec(overrides: Partial<QuerySpec> = {}): QuerySpec {
     return {
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding: { kind: "fresh", sessionId: "session-1" },
       workspaceName: "parser-fix",
       permissionMode: "default",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
       ...overrides,
     };
   }
@@ -1693,6 +1695,17 @@ describe("queryFactory forwards the whole spec to the real query", () => {
 
     // Assert.
     expect(calls[0]).toMatchObject({ model: "claude-opus-5" });
+  });
+
+  it("hands the real vendor the session's auto-compaction", async () => {
+    // Arrange.
+    const real = factory(false, env, "/ws");
+
+    // Act.
+    await real(spec({ autoCompaction: "off" }));
+
+    // Assert.
+    expect(calls[0]).toMatchObject({ autoCompaction: "off" });
   });
 
   it("hands the real vendor the session's profile", async () => {
@@ -1818,17 +1831,36 @@ describe("queryFactory hands the mocked vendor the per-task stop declaration", (
     // Arrange: the describe block's mocked fake seam.
     // Act.
     await factory(true, env, cwd)({
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding,
       workspaceName: "parser-fix",
       permissionMode: "default",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
     });
 
     // Assert.
     expect(handed[0]).toMatchObject({ perTaskStopAffordance: true });
+  });
+
+  it("hands the mocked vendor the session's auto-compaction", async () => {
+    // Arrange: the describe block's mocked fake seam.
+    // Act.
+    await factory(true, env, cwd)({
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
+      binding: { kind: "fresh", sessionId: "session-1" },
+      workspaceName: "parser-fix",
+      permissionMode: "default",
+      canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
+      abortController: new AbortController(),
+      prompt: (async function* () {})(),
+      autoCompaction: "off",
+    });
+
+    // Assert.
+    expect(handed[0]).toMatchObject({ autoCompaction: "off" });
   });
 
   it("hands the mocked vendor the session's profile", async () => {
@@ -1842,6 +1874,7 @@ describe("queryFactory hands the mocked vendor the per-task stop declaration", (
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
     });
 
     // Assert.
@@ -1852,13 +1885,14 @@ describe("queryFactory hands the mocked vendor the per-task stop declaration", (
     // Arrange: the describe block's mocked fake seam.
     // Act.
     await factory(true, env, cwd)({
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding: { kind: "resume", resumeSessionId: "vendor-old" },
       workspaceName: "parser-fix",
       permissionMode: "default",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
       resumeSessionAt: "fork-1",
       resumeDropsTurn: "prompt-2",
     });
@@ -1871,13 +1905,14 @@ describe("queryFactory hands the mocked vendor the per-task stop declaration", (
     // Arrange: the describe block's mocked fake seam.
     // Act.
     await factory(true, env, cwd)({
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding: { kind: "fresh", sessionId: "session-1" },
       workspaceName: "parser-fix",
       permissionMode: "default",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
       replayUserMessages: true,
     });
 
@@ -1902,13 +1937,14 @@ describe("queryFactory under --fake", () => {
 
     // Act.
     const query = await create({
-      profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+      profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
       binding: { kind: "resume", resumeSessionId: "vendor-old" },
       workspaceName: "parser-fix",
       permissionMode: "plan",
       canUseTool: async (_name, input) => ({ behavior: "allow", updatedInput: input }),
       abortController: new AbortController(),
       prompt: (async function* () {})(),
+      autoCompaction: "on",
       model: "claude-opus-5",
       resumeSessionAt: "uuid-9",
     });

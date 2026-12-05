@@ -14,6 +14,7 @@ import type {
   ContextUsageLike,
   PlanUsageLike,
   EffortLevelLike,
+  FlagSettingsLike,
   InitializationResultLike,
   InterruptReceipt,
   McpServerStatusLike,
@@ -174,7 +175,11 @@ export class ScriptedQuery implements QueryLike {
       ? Promise.resolve()
       : Promise.reject(this.setPermissionModeRejects);
   }
-  applyFlagSettings(settings: { effortLevel: EffortLevelLike }): Promise<void> {
+  applyFlagSettings(settings: FlagSettingsLike): Promise<void> {
+    if (!("effortLevel" in settings)) {
+      this.calls.push(`applyFlagSettings:autoCompactEnabled=${String(settings.autoCompactEnabled)}`);
+      return this.applyFlagSettingsRejects === undefined ? Promise.resolve() : Promise.reject(this.applyFlagSettingsRejects);
+    }
     this.calls.push(`applyFlagSettings:effortLevel=${settings.effortLevel}`);
     if (this.applyFlagSettingsRejects !== undefined) return Promise.reject(this.applyFlagSettingsRejects);
     // The vendor then states the level it applied, unless a test pinned what

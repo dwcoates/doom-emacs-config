@@ -304,6 +304,49 @@ describe("setSessionEffortRefused", () => {
   });
 });
 
+describe("setSessionAutoCompactionFailure", () => {
+  it.each([["noSession"], ["vendorRefused"]] as const)("states the %s arm", (kind) => {
+    // Arrange, Act.
+    const failure = failures.setSessionAutoCompactionFailure({ kind }, "why");
+
+    // Assert.
+    expect(failure.cause.case).toBe(kind);
+  });
+
+  it("carries the detail", () => {
+    // Arrange, Act.
+    const failure = failures.setSessionAutoCompactionFailure({ kind: "vendorRefused" }, "why");
+
+    // Assert.
+    expect(failure.detail).toBe("why");
+  });
+});
+
+describe("setSessionAutoCompactionRefused", () => {
+  it("wraps the failure as the response's failure arm", () => {
+    // Arrange, Act.
+    const response = failures.setSessionAutoCompactionRefused({ kind: "noSession" }, "no");
+
+    // Assert.
+    expect(response.result.case).toBe("failure");
+  });
+});
+
+describe("setSessionAutoCompactionSucceeded", () => {
+  it("echoes the setting applied as the response's success arm", () => {
+    // Arrange.
+    const applied = create(shimv1.SessionProfileAgentAutoCompactionSchema, {
+      setting: { case: "on", value: create(shimv1.SessionProfileAgentAutoCompactionOnSchema, {}) },
+    });
+
+    // Act.
+    const response = failures.setSessionAutoCompactionSucceeded(applied);
+
+    // Assert.
+    expect(response.result.case === "success" ? response.result.value.autoCompaction : response.result.case).toEqual(applied);
+  });
+});
+
 describe("setSessionRemoteControlFailure", () => {
   it.each([["noSession"], ["vendorRefused"]] as const)("states the %s arm", (kind) => {
     // Arrange, Act.
