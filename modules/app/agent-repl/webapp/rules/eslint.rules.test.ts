@@ -11,10 +11,11 @@ import { describe, expect, it } from "vitest";
 import { errorLines, webappEslintErrors } from "./eslint-errors.js";
 
 /**
- * The type-aware lint of the whole webapp: 19s measured on an idle host
- * (2026-12-05). Bounded at 2.5x, since a hung lint must not hold the gate.
+ * The type-aware lint of the whole webapp: 19s measured on an idle host and
+ * 36s beside the other units of a test run (2026-12-05). Bounded at 2.5x the
+ * loaded time, since a hung lint must not hold the gate.
  */
-const LINT_TIMEOUT_MS = 48_000;
+const LINT_TIMEOUT_MS = 90_000;
 
 describe("the webapp's eslint run", () => {
   it("reports no error in any file", async () => {
