@@ -391,6 +391,78 @@ func TestAContractStepOnlyRemoves(t *testing.T) {
 	}
 }
 
+// constraintTrigger matches one trigger a constraint step may make: created
+// only when missing, its body one RAISE and nothing else.
+var constraintTrigger = regexp.MustCompile(`(?is)CREATE\s+TRIGGER\s+IF\s+NOT\s+EXISTS\s+\w+\s+BEFORE\s+(INSERT|UPDATE)\b[^;]*?\bBEGIN\s+SELECT\s+RAISE\(ABORT,\s*'(?:[^']|'')*'\);\s*END\s*;`)
+
+// constraintRepair matches the only statement a constraint step may hold
+// besides its triggers: an UPDATE, which the rule test runs twice to hold it
+// idempotent.
+var constraintRepair = regexp.MustCompile(`(?is)^UPDATE\s`)
+
+// A CONSTRAINT STEP ONLY TIGHTENS, idempotently: it repairs rows and adds
+// triggers that refuse, created only when missing, so running it twice, or
+// after later steps, leaves the file as running it once does.
+func TestAConstraintStepOnlyRepairsAndRefuses(t *testing.T) {
+	for _, m := range migrations {
+		if m.Kind != MigrationConstraint {
+			continue
+		}
+		if m.Rewrite != nil {
+			t.Errorf("constraint step %d (%s) carries a Rewrite; a constraint step only repairs and refuses", m.To, m.Name)
+		}
+		rest := constraintTrigger.ReplaceAllString(m.DDL, "")
+		if strings.Contains(strings.ToUpper(rest), "TRIGGER") {
+			t.Errorf("constraint step %d (%s) holds a trigger that is no RAISE made only when missing", m.To, m.Name)
+		}
+		for _, statement := range strings.Split(rest, ";") {
+			statement = strings.TrimSpace(statement)
+			if statement != "" && !constraintRepair.MatchString(statement) {
+				t.Errorf("constraint step %d (%s) holds a statement that is no repair: %q", m.To, m.Name, statement)
+			}
+		}
+	}
+}
+
+func TestAConstraintStepRunsTwiceAsItRunsOnce(t *testing.T) {
+	for _, m := range migrations {
+		if m.Kind != MigrationConstraint {
+			continue
+		}
+		t.Run(m.Name, func(t *testing.T) {
+			// Arrange: a file at this build's layout, the step already run.
+			s, _ := testStore(t)
+
+			// Act
+			_, err := s.db().ExecContext(context.Background(), m.DDL)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("running constraint step %d (%s) again = %v, want it a no-op", m.To, m.Name, err)
+			}
+		})
+	}
+}
+
+func TestTheConstraintGuardRecognizesWhatIsNoRefusal(t *testing.T) {
+	tests := []struct {
+		name string
+		ddl  string
+		want bool
+	}{
+		{"a RAISE-only trigger made when missing", "CREATE TRIGGER IF NOT EXISTS t BEFORE UPDATE OF a ON w WHEN NEW.a <> 0\nBEGIN\n  SELECT RAISE(ABORT, 'no');\nEND;", true},
+		{"a trigger made unconditionally", "CREATE TRIGGER t BEFORE UPDATE OF a ON w BEGIN SELECT RAISE(ABORT, 'no'); END;", false},
+		{"a trigger that writes", "CREATE TRIGGER IF NOT EXISTS t BEFORE UPDATE OF a ON w BEGIN UPDATE w SET a = 0; END;", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := constraintTrigger.MatchString(tt.ddl); got != tt.want {
+				t.Fatalf("constraintTrigger matches %q = %v, want %v", tt.ddl, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTheContractRemovalGuardRecognizesWhatIsNoRemoval(t *testing.T) {
 	tests := []struct {
 		statement string

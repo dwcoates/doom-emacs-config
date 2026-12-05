@@ -2219,10 +2219,10 @@ replaced by the restart verb that joined it, the restart ran on the outgoing
 daemon, the transfer's requester was told it had finished, and the daemon
 exited without ever pushing that workspace's transfer notice.
 
-## Every state layout change is handed over: additive steps at the join, contract steps once the successor serves alone
+## Every state layout change is handed over: additive steps at the join, contract and constraint steps once the successor serves alone
 
 Every step in `internal/wsm/migrate.go` declares its `Kind`
-(`wsm.MigrationAdditive`, `wsm.MigrationContract`, or the retired
+(`wsm.MigrationAdditive`, `wsm.MigrationContract`, `wsm.MigrationConstraint`, or the retired
 `wsm.MigrationBreaking`), and `TestEveryMigrationDeclaresItsKind` fails a step
 that does not. ADDITIVE means the build before the step keeps working against
 the migrated file: a new table, a new column with a default or NULL, a backfill
@@ -2233,6 +2233,19 @@ and rewrites nothing (`TestAContractStepOnlyRemoves`): a step that adds a
 shape the build reads is additive wherever it stands in the list. On
 2026-11-19 a new table marked a contract was missing when the build first
 read it, and the deploy check that read it held the queue.
+
+CONSTRAINT (`wsm.MigrationConstraint`) means the step only TIGHTENS what may be
+written: it repairs rows to the shape a rule wants, and adds triggers that
+refuse a write breaking it. It is DEFERRED AS A CONTRACT IS, run only once the
+incumbent has exited, because its refusals would trip writes the incumbent's
+own build still makes (2026-12-05: a lead the previous build registers closed).
+It is idempotent, its repairs no-ops on rows in shape and its triggers made
+only when missing (`CREATE TRIGGER IF NOT EXISTS`, body one `RAISE`), so it
+commutes with later steps as a contract does
+(`TestAConstraintStepOnlyRepairsAndRefuses`,
+`TestAConstraintStepRunsTwiceAsItRunsOnce`). A rule that also needs the rows
+repaired while the incumbent serves pairs an additive repair with the
+constraint step, as layouts 250 and 251 do.
 
 NO NEW STEP IS BREAKING (owner ruling, 2026-11-15; `TestNoStepPastTheLastBreakingOneBreaks`).
 A breaking step forced a stop-then-start deploy that waited on every busy turn:

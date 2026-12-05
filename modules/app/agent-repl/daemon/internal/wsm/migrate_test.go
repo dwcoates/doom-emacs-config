@@ -1030,8 +1030,8 @@ func fixtureAt(t *testing.T, version int) string {
 // guessed at.
 func TestEveryMigrationDeclaresItsKind(t *testing.T) {
 	for _, m := range migrations {
-		if m.Kind != MigrationAdditive && m.Kind != MigrationBreaking && m.Kind != MigrationContract {
-			t.Errorf("migration %d (%s) declares kind %v, want additive, breaking or contract", m.To, m.Name, m.Kind)
+		if m.Kind != MigrationAdditive && m.Kind != MigrationBreaking && m.Kind != MigrationContract && m.Kind != MigrationConstraint {
+			t.Errorf("migration %d (%s) declares kind %v, want additive, breaking, contract or constraint", m.To, m.Name, m.Kind)
 		}
 	}
 }

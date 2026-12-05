@@ -2,6 +2,7 @@ package wsm
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 
@@ -100,7 +101,7 @@ func TestTheDatabaseKeepsBackloggingAndClosingEveryOtherWorkspace(t *testing.T) 
 	}
 }
 
-func TestLayout250RestoresEveryRepositoryLeadBesideItsIncumbent(t *testing.T) {
+func TestTheLeadsAreRestoredBesideTheIncumbentAndRefusedOnceItHasEnded(t *testing.T) {
 	// Arrange: a layout-249 file whose leads are backlogged, closed and asked
 	// to close, beside an ordinary workspace that is backlogged.
 	path := fixtureAt(t, 249)
@@ -114,25 +115,47 @@ func TestLayout250RestoresEveryRepositoryLeadBesideItsIncumbent(t *testing.T) {
 	execRaw(t, path, `UPDATE workspaces SET backlogged = 1, backlogged_at = 5 WHERE id IN ('ws-hidden', 'ws-member')`)
 	execRaw(t, path, `UPDATE workspaces SET closed = 1, closure_at = 5, closure_by = 'user', closure_how = 'closed' WHERE id = 'ws-closed'`)
 	execRaw(t, path, `UPDATE workspaces SET close_requested_at = 5, close_requested_by = 'agent' WHERE id = 'ws-asked'`)
+	state := func(id string) string {
+		return rawScalar[string](t, path, `SELECT backlogged || ':' || closed || ':' || (close_requested_at IS NULL) FROM workspaces WHERE id = ?`, id)
+	}
 
-	// Act: the joining daemon runs the additive step while its incumbent serves.
+	// Act: the joining daemon runs the additive step while its incumbent
+	// serves, and the incumbent then closes a lead, as its build may.
 	joined, err := OpenJoining(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
 	if err != nil {
 		t.Fatalf("OpenJoining on a layout-249 database: %v", err)
 	}
 	joined.Close()
-
-	// Assert
 	for id, want := range map[string]string{"ws-hidden": "0:0:1", "ws-closed": "0:0:1", "ws-asked": "0:0:1", "ws-member": "1:0:1"} {
-		got := rawScalar[string](t, path, `SELECT backlogged || ':' || closed || ':' || (close_requested_at IS NULL) FROM workspaces WHERE id = ?`, id)
-		if got != want {
-			t.Errorf("%s = %q (backlogged:closed:no request), want %q", id, got, want)
+		if got := state(id); got != want {
+			t.Errorf("after the join, %s = %q (backlogged:closed:no request), want %q", id, got, want)
 		}
 	}
 	if got := rawScalar[int](t, path, `SELECT count(*) FROM workspaces WHERE id = 'ws-closed' AND closure_at IS NULL AND closure_by IS NULL AND closure_how IS NULL`); got != 1 {
 		t.Errorf("the restored lead keeps its close record")
 	}
-	if migration := migrationTo(t, 250); migration.Kind != MigrationAdditive {
-		t.Fatalf("migration 250 is %v, want additive", migration.Kind)
+	execRaw(t, path, `UPDATE workspaces SET closed = 1 WHERE id = 'ws-closed'`)
+
+	// Act: the daemon serves alone.
+	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open once the incumbent has ended: %v", err)
+	}
+	handle.Close()
+
+	// Assert: the lead the incumbent closed is restored, and refused from now on.
+	if got := state("ws-closed"); got != "0:0:1" {
+		t.Errorf("after the constraint, ws-closed = %q, want it restored", got)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`UPDATE workspaces SET closed = 1 WHERE id = 'ws-closed'`); err == nil {
+		t.Fatal("after the constraint, the database stored a closed repository lead")
+	}
+	if restored, constraint := migrationTo(t, 250), migrationTo(t, 251); restored.Kind != MigrationAdditive || constraint.Kind != MigrationConstraint {
+		t.Fatalf("migrations 250 and 251 are %v and %v, want additive then a constraint", restored.Kind, constraint.Kind)
 	}
 }

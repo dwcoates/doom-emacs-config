@@ -378,7 +378,7 @@ func TestMarkClosedReleasesTheQueueBypassHold(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			ws := testWorkspace(t, s)
+			ws := testLinkedWorkspace(t, s)
 			ctx := context.Background()
 			if err := s.TakeQueueBypass(ctx, ws.ID, firstClose); err != nil {
 				t.Fatalf("TakeQueueBypass: %v", err)
