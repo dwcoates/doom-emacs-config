@@ -11,6 +11,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
+	"agent-repld/internal/wsm/wsmtest"
 )
 
 var now = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -60,7 +61,7 @@ func parent(id string) *wsm.WorkspaceID { w := wsm.WorkspaceID(id); return &w }
 // world is one repository with a subsection holding a family (root > child)
 // and a loner in no subsection.
 func world() wsm.Arrangement {
-	return wsm.Arrangement{
+	arr := wsm.Arrangement{
 		Repositories: []wsm.Repository{{ID: "repo"}},
 		Subsections:  []wsm.Subsection{{ID: "sub", Repo: "repo"}},
 		Workspaces: []wsm.Workspace{
@@ -70,6 +71,8 @@ func world() wsm.Arrangement {
 			{ID: "main", Repo: "repo", Leads: wsm.SpaceRepository},
 		},
 	}
+	arr.SpaceLeads = wsmtest.SpaceLeads(arr.Workspaces, arr.Repositories, arr.Subsections)
+	return arr
 }
 
 func run(t *testing.T, db *fakeDB, folder *fakeFolder) (*dlog.TestSurfaces, error) {
@@ -140,8 +143,9 @@ func TestSweepFoldsWhatNoMemberWasPromptedInSixHours(t *testing.T) {
 		{
 			name: "folds already folded are left alone",
 			mutate: func(db *fakeDB) {
-				db.arr.Repositories[0].Folded = true
-				db.arr.Subsections[0].Folded = true
+				// Each space's fold is its lead's children fold.
+				db.arr.Workspaces[3].ChildrenFolded = true
+				db.arr.SpaceLeads[0].ChildrenFolded = true
 				db.arr.Workspaces[0].ChildrenFolded = true
 			},
 		},
@@ -215,7 +219,7 @@ func TestSweepRecordsAFailedFoldAndStillRunsTheRest(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the failed fold surfaced", err)
 	}
-	if want := []string{"space:main", "space:root"}; !slices.Equal(folder.folds, want) {
+	if want := []string{"space:main", "space:root"}; !slices.Equal(slices.Sorted(slices.Values(folder.folds)), want) {
 		t.Fatalf("folds = %v, want the others still run: %v", folder.folds, want)
 	}
 	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opSweep})

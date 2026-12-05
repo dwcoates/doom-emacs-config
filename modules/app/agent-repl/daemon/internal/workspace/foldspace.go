@@ -55,37 +55,32 @@ func (v *verbs) FoldSpace(ctx context.Context, lead ids.WorkspaceID, folded bool
 }
 
 // spaceFold is the fold of the space LEAD leads as a foldTabsSpec, by the kind
-// of space it leads: each kind's fold is the lead's children fold, written
-// through the write that also opens the folds above it on an expand, and its
-// members the workspaces each kind holds. The lead itself is never its own
-// space's member: its row is the space's header, which its fold never covers.
+// of space it leads: each kind's fold is the lead's children fold, its write
+// the kind's own, and its members and open stamp the space's
+// (wsm.SpaceFoldOf).
 func (v *verbs) spaceFold(ctx context.Context, lead wsm.Workspace, folded bool) foldTabsSpec {
-	spec := foldTabsSpec{lead: lead.ID, folded: folded, target: string(lead.ID)}
+	opened := wsm.SpaceFoldOf(lead, nil).Opened
+	spec := foldTabsSpec{lead: lead.ID, folded: folded, attention: opened.Kind, target: opened.Target}
+	spec.members = func(all []wsm.Workspace) wsm.FoldMembers { return wsm.SpaceFoldOf(lead, all).Members }
 	switch lead.Leads {
 	case wsm.SpaceRepository:
-		spec.op, spec.what, spec.target, spec.attention = opFoldRepository, "repository", string(lead.Repo), wsm.AttentionOpenedRepository
+		spec.op, spec.what = opFoldRepository, "repository"
 		spec.write = func() error { return v.deps.DB.SetRepositoryFolded(ctx, lead.Repo, folded) }
-		spec.members = func(all []wsm.Workspace) wsm.FoldMembers {
-			return wsm.RepositoryMembers(wsm.SectionRepos(all), lead.Repo)
-		}
 	case wsm.SpaceSubsection, wsm.SpaceOneShots:
-		sub := ids.SubsectionID(lead.ID)
-		spec.op, spec.what, spec.attention = opFoldSubsection, "subsection", wsm.AttentionOpenedSubsection
-		spec.write = func() error { return v.deps.DB.SetSubsectionFolded(ctx, sub, folded) }
-		spec.members = func([]wsm.Workspace) wsm.FoldMembers { return wsm.SubsectionMembers(sub) }
+		spec.op, spec.what = opFoldSubsection, "subsection"
+		spec.write = func() error { return v.deps.DB.SetSubsectionFolded(ctx, ids.SubsectionID(lead.ID), folded) }
 	default:
-		var opened []wsm.OpenedFold
-		spec.op, spec.what, spec.attention = opFoldChildren, "workspace's children", wsm.AttentionOpenedChildren
+		var above []wsm.OpenedFold
+		spec.op, spec.what = opFoldChildren, "workspace's children"
 		spec.write = func() error {
 			if folded {
 				return v.deps.DB.SetChildrenFolded(ctx, lead.ID, true)
 			}
 			var err error
-			opened, err = v.deps.DB.ExpandChildrenWithAncestry(ctx, lead.ID)
+			above, err = v.deps.DB.ExpandChildrenWithAncestry(ctx, lead.ID)
 			return err
 		}
-		spec.alsoOpened = func() []wsm.OpenedFold { return opened }
-		spec.members = func(all []wsm.Workspace) wsm.FoldMembers { return wsm.DescendantMembers(all, lead.ID) }
+		spec.alsoOpened = func() []wsm.OpenedFold { return above }
 	}
 	return spec
 }
@@ -193,7 +188,7 @@ func (v *verbs) recordFold(ctx context.Context, log dlog.Logger, spec foldTabsSp
 			log.Error(spec.op, "could not list the {what}'s workspaces; the collapse was not recorded", dlog.Context{"what": spec.what, "cause": err.Error()})
 			return nil, nil, fmt.Errorf("fold %s %q: list its workspaces: %w", spec.what, spec.target, err)
 		}
-		members = spaceMembers(spec.lead, spec.members(listed))
+		members = spec.members(listed)
 		for _, ws := range listed {
 			if !ws.Current || !members.HoldsCurrent(&ws) {
 				continue
@@ -212,13 +207,6 @@ func (v *verbs) recordFold(ctx context.Context, log dlog.Logger, spec foldTabsSp
 		return nil, nil, fmt.Errorf("fold %s %q: %w", spec.what, spec.target, err)
 	}
 	return workspaces, members, nil
-}
-
-// spaceMembers is MEMBERS without LEAD: a space's lead is drawn as its header,
-// which its own fold never covers, so its fold neither hides nor stands it
-// down.
-func spaceMembers(lead ids.WorkspaceID, members wsm.FoldMembers) wsm.FoldMembers {
-	return func(ws wsm.Workspace) bool { return ws.ID != lead && members(ws) }
 }
 
 // selectLeadOverCurrent selects the space's lead, under the selection lock
