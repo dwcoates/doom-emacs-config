@@ -202,3 +202,23 @@ sweep.
   - Landing two removes everything this entry restores, together with the
     mid-deploy state's detection (whose incumbent, stage 2, always sends
     `spaces`).
+
+### 9. Correction: Emacs never meets a daemon of another build
+
+- RETRACTED: entry 8, and the report to the coordinator before it, said Emacs
+  could run new elisp against the incumbent, or old elisp against the
+  successor between connecting and reloading. Neither can happen. A daemon
+  decides every Emacs `WatchDaemon` stream as it connects
+  (`deploy.Deployer.ElispVerdict`), and Emacs accepts a link on
+  `elisp_current` only, reloading and dialing again on `reload_elisp`
+  (`AGENTS.md`, the deploy's elisp step; `lisp/daemon-link.el`). So no
+  stream or call of Emacs reaches a daemon whose contract differs from its
+  elisp. Root cause of the error: the analysis reasoned from where elisp is
+  loaded (the checkout) and not from the link's verdict gate.
+- Consequence: Emacs carries no mid-deploy state. Its decoder, which refuses
+  every unknown field, accepts `sections` without decoding it and the
+  `collapse` arms of `RosterOpenRowChildrenExpanded`, since the stage-2
+  daemon sends both to it. The mismatch left in entry 8 is the webapp page's
+  alone: the webapp dist is installed before the handover, so a page booting
+  against the incumbent loads the new script, and the webapp's mid-deploy
+  state covers it.
