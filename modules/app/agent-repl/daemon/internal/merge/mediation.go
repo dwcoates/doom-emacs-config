@@ -269,15 +269,25 @@ func (o *orchestrator) checkedQueueOf(ctx context.Context, repo wsm.RepoKey) (ch
 	return q, found, nil
 }
 
+// listedQueue is a queue as a listing answers it: a registered queue, or a
+// checked one, which is a registered queue too.
+type listedQueue interface {
+	registered() registeredQueue
+}
+
+// registered answers Q itself, the registered queue every listing holds.
+func (q registeredQueue) registered() registeredQueue { return q }
+
 // queueKeyed answers the queue of QUEUES keyed REPO, by sameQueue, and
 // whether one is. Every lookup of a listed queue by its key goes through it.
-func queueKeyed(queues []checkedQueue, repo wsm.RepoKey) (checkedQueue, bool) {
+func queueKeyed[Q listedQueue](queues []Q, repo wsm.RepoKey) (Q, bool) {
 	for _, q := range queues {
-		if sameQueue(q.key, repo) {
+		if listed := q.registered(); sameQueue(listed.key, repo) {
 			return q, true
 		}
 	}
-	return checkedQueue{}, false
+	var none Q
+	return none, false
 }
 
 // sameQueue reports whether A and B key one queue: the store answers a key

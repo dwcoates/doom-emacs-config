@@ -2041,6 +2041,31 @@ func TestQueueKeyedFindsAListedQueueByItsKey(t *testing.T) {
 	}
 }
 
+func TestQueueKeyedFindsARegisteredQueueByItsKey(t *testing.T) {
+	a := registeredQueue{key: wsm.RepoKey(t.TempDir()), repository: wsm.Repository{ID: "repo-a"}}
+	b := registeredQueue{key: wsm.RepoKey(t.TempDir()), repository: wsm.Repository{ID: "repo-b"}}
+	cases := []struct {
+		name      string
+		repo      wsm.RepoKey
+		wantFound bool
+		want      wsm.RepoID
+	}{
+		{name: "a registered key finds its queue", repo: b.key, wantFound: true, want: "repo-b"},
+		{name: "a key no queue has finds none", repo: wsm.RepoKey(t.TempDir())},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Act
+			got, found := queueKeyed([]registeredQueue{a, b}, tc.repo)
+
+			// Assert
+			if found != tc.wantFound || got.repository.ID != tc.want {
+				t.Fatalf("queueKeyed = (%v, %v), want (%v, %v)", got.repository.ID, found, tc.want, tc.wantFound)
+			}
+		})
+	}
+}
+
 func TestHeldByWordsNamesEachHolder(t *testing.T) {
 	tests := []struct {
 		by   string

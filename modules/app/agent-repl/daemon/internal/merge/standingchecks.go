@@ -478,12 +478,11 @@ func (o *orchestrator) leadOfQueue(ctx context.Context, kind wsm.SpaceKind, key 
 	if err != nil {
 		return wsm.Lead{}, false, err
 	}
-	for _, q := range queues {
-		if sameQueue(q.key, key) {
-			return o.deps.DB.LeadOf(ctx, kind, q.repository.ID)
-		}
+	q, found := queueKeyed(queues, key)
+	if !found {
+		return wsm.Lead{}, false, nil
 	}
-	return wsm.Lead{}, false, nil
+	return o.deps.DB.LeadOf(ctx, kind, q.repository.ID)
 }
 
 // queueOfLead answers the queue key of the repository WS leads as KIND, and
