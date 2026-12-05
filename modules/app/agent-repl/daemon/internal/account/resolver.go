@@ -38,6 +38,7 @@ func newResolver(roots Roots, log dlog.Logger) (*resolver, error) {
 	if err := roots.Validate(); err != nil {
 		return nil, err
 	}
+	roots = roots.single()
 	r := &resolver{roots: roots, log: log}
 	r.log.Debug("daemon.account.new", "account resolver built", dlog.Context{
 		"default_root":    roots.Default,
