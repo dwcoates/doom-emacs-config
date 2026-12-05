@@ -10,7 +10,12 @@ import (
 // corpusUnwrittenTables are the tables the corpus cannot fill through this
 // build's write API, each with why. Every other table must hold a row once
 // the corpus is seeded (TestTheCorpusFillsEveryTable).
-var corpusUnwrittenTables = map[string]string{}
+var corpusUnwrittenTables = map[string]string{
+	"persistent_wifi_lid_dim":  "retired: no statement of this build writes it (the display sleeps for a closed lid instead of dimming); kept so a row an earlier build left is restored once at boot and cleared (lid_dim.go)",
+	"reveal_burst_gaps":        "retired at layout 31: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
+	"reveal_gaps":              "retired at layout 30: no statement of this build writes it; kept for the previous build's reads until its contract step (revealspeeds.go)",
+	"workspace_page_residency": "retired: no statement of this build reads or writes it (a page is loaded exactly while its workspace is visible); kept because a fresh file and a migrated one hold the same tables (pageresidency.go)",
+}
 
 // tableNames lists every table of the store's file.
 func tableNames(t *testing.T, s *store) []string {
