@@ -440,9 +440,10 @@ while the report was in flight keeps its page."
 (defun agent-repl-open-tabs-reconcile (rows)
   "Bring every open in line with the roster walk's ROWS, then ask for the owed.
 ROWS are plists `(:id :name :ref :collapsed :untabbed)', every workspace
-the roster gives a tab, in tab order.  A workspace gone from them is forgotten; an
-open one now off the bar is withdrawn (`agent-repl-open-tabs--withdraw');
-every one never asked for, or shown again, is asked for in ONE request."
+the roster gives a tab, in tab order.  A workspace gone from them is
+forgotten; an open one now off the bar is withdrawn
+(`agent-repl-open-tabs--withdraw'); every one never asked for, or shown
+again, is asked for in ONE request."
   (let ((wanted (make-hash-table :test 'equal)))
     (dolist (row rows) (puthash (plist-get row :id) t wanted))
     (dolist (id (hash-table-keys agent-repl-open-tabs--state))
