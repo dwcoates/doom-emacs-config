@@ -162,6 +162,14 @@ func (e *NoSessionError) Is(target error) bool { return target == ErrNoSession }
 // noSession is the refusal of a workspace with no session, for CAUSE.
 func noSession(cause string) error { return &NoSessionError{Cause: cause} }
 
+// actStaysHeld reports whether ERR, a held act's failure, leaves the act held
+// for the shim that comes next (deliverHeld): this daemon stood the shim down
+// under the call, or the shim went away before the act reached it. Every other
+// failure is the shim's refusal of the act, which retires it.
+func actStaysHeld(err error) bool {
+	return errors.Is(err, ErrShimStoodDown) || errors.Is(err, ErrNoSession)
+}
+
 // The causes a no_session refusal states.
 const (
 	causeNoRevival          = "no revival is wired for this workspace"
