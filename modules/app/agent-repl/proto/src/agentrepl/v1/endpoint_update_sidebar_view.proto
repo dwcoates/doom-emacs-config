@@ -10,8 +10,8 @@
 //   - a section's fold: RosterMergedSection.fold, RosterBacklogSection.fold,
 //     RosterOpenSection.fold;
 //   - a space's fold: RosterOpenRow.children_fold on the space's lead.
-//   - a band section's height: RosterMergeQueueSection.height,
-//     RosterMergedSection.height, RosterBacklogSection.height.
+//   - a band section's height: RosterMergedSection.height,
+//     RosterBacklogSection.height.
 //
 // It is DURABLE: it survives a daemon restart.
 //
@@ -39,8 +39,8 @@ message UpdateSidebarViewRequest {
   reserved "show_grouping";
   // `show_open` (3) is RETIRED and reserved: it switched the open section's
   // repository sections between their workspaces and their merge queues,
-  // which are drawn in the Merge Queue section instead, each in its
-  // repository's group (frontend.v1.RosterMergeQueueRepoGroup).
+  // which are each drawn as their repository's merge queue space
+  // (frontend.v1.RosterOpenRowSpaceMergeQueue).
   reserved 3;
   reserved "show_open";
   // THE ARM IS THE CHANGE. Unset is a malformed request (Connect
@@ -76,9 +76,12 @@ message SidebarViewSizeSections {
 message SidebarViewSectionSize {
   // WHICH SECTION. THE ARM IS THE SECTION; unset is malformed. The arm
   // messages are the ones SidebarViewFoldSection names its sections with.
+  // `merge_queue` (1), the retired Merge Queue section's height, is RETIRED
+  // and reserved: a merge queue is a space of the Open section, which has no
+  // height of its own.
+  reserved 1;
+  reserved "merge_queue";
   oneof section {
-    // The Merge Queue section (frontend.v1.RosterMergeQueueSection).
-    SidebarViewMergeQueue merge_queue = 1;
     // The Recently Merged section (frontend.v1.RosterMergedSection).
     SidebarViewRecentlyMerged recently_merged = 2;
     // The Backlog section (frontend.v1.RosterBacklogSection).
@@ -123,14 +126,15 @@ message SidebarViewSectionLines {
 message SidebarViewFoldSection {
   reserved 1, 2, 6, 8, 10;
   reserved "viewed", "task", "maturity", "repository", "subsection";
+  // `merge_queue` (11), the retired Merge Queue section's fold, is RETIRED
+  // and reserved: a merge queue is a space, folded by `space` naming its lead.
+  reserved 11;
+  reserved "merge_queue";
   // WHICH SECTION. THE ARM IS THE SECTION; unset is malformed.
   oneof section {
     // The Recently Merged section (frontend.v1.RosterMergedSection); the
     // roster carries exactly one.
     SidebarViewRecentlyMerged recently_merged = 3;
-    // The Merge Queue section (frontend.v1.RosterMergeQueueSection); the
-    // roster carries exactly one.
-    SidebarViewMergeQueue merge_queue = 11;
     // The backlog; the roster carries exactly one. Its
     // fold hides rows in the sidebar only: a backlogged workspace is off the
     // Emacs tab bar whether the section is folded or not.
@@ -166,9 +170,6 @@ message SidebarViewFoldSection {
 
 // The recently-merged band. DELIBERATELY EMPTY: the arm is the section.
 message SidebarViewRecentlyMerged {}
-
-// The Merge Queue section. DELIBERATELY EMPTY: the arm is the section.
-message SidebarViewMergeQueue {}
 
 // The backlog. DELIBERATELY EMPTY: the arm is the section.
 message SidebarViewBacklog {}
