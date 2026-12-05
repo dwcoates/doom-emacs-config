@@ -710,20 +710,6 @@ func scanRepository(row interface{ Scan(...any) error }) (Repository, error) {
 	return repo, nil
 }
 
-// SetRepositoryFolded records whether a repository's roster section is
-// collapsed. An unknown repository is refused (ErrNotFound), never a write
-// that touched nothing.
-func (s *store) SetRepositoryFolded(ctx context.Context, id RepoID, folded bool) error {
-	return s.write(ctx, "daemon.wsm.set_repository_folded", dlog.Context{"repo_id": string(id), "folded": folded},
-		func(ctx context.Context, tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = ? WHERE repo_id = ? AND leads = 'repository'`, folded, id)
-			if err != nil {
-				return err
-			}
-			return requireOneRow(res, fmt.Sprintf("wsm: repository %s", id))
-		})
-}
-
 // ListRepositories loads every repository, all-or-nothing.
 func (s *store) ListRepositories(ctx context.Context) ([]Repository, error) {
 	var out []Repository
@@ -1581,7 +1567,7 @@ func (s *store) Current(ctx context.Context) (*WorkspaceID, error) {
 // optionalWorkspaceID answers the one workspace id QUERY selects, nil when it
 // selects none. Every read of a workspace that may not exist scans through
 // it, so "none" is always nil and never a zero id.
-func optionalWorkspaceID(ctx context.Context, q connQuerier, query string, args ...any) (*WorkspaceID, error) {
+func optionalWorkspaceID(ctx context.Context, q rowQuerier, query string, args ...any) (*WorkspaceID, error) {
 	var id WorkspaceID
 	err := q.QueryRowContext(ctx, query, args...).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {

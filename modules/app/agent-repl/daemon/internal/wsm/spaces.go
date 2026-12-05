@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"agent-repld/internal/dlog"
 	"agent-repld/internal/sqlrows"
 	"agent-repld/internal/worktreedir"
 )
@@ -46,12 +47,14 @@ func (k SpaceKind) BuiltIn() bool {
 
 // repositoryLead answers the workspace that leads REPO's own space.
 func repositoryLead(ctx context.Context, q rowQuerier, repo RepoID) (WorkspaceID, error) {
-	var id WorkspaceID
-	err := q.QueryRowContext(ctx, `SELECT id FROM workspaces WHERE repo_id = ? AND leads = 'repository'`, repo).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
+	id, err := optionalWorkspaceID(ctx, q, `SELECT id FROM workspaces WHERE repo_id = ? AND leads = 'repository'`, repo)
+	if err != nil {
+		return "", err
+	}
+	if id == nil {
 		return "", fmt.Errorf("wsm: repository %s: %w", repo, ErrNoRepositoryLead)
 	}
-	return id, err
+	return *id, nil
 }
 
 // spaceSlug is a space's name as a branch and directory component: lower
@@ -263,4 +266,18 @@ func repositoryLeadCrossesSpace(a WorkspaceID, aLeads SpaceKind, aSpace sql.Null
 		return aSpace.String != string(b)
 	}
 	return false
+}
+
+// SetRepositoryFolded records whether a repository's roster section is
+// collapsed. An unknown repository is refused (ErrNotFound), never a write
+// that touched nothing.
+func (s *store) SetRepositoryFolded(ctx context.Context, id RepoID, folded bool) error {
+	return s.write(ctx, "daemon.wsm.set_repository_folded", dlog.Context{"repo_id": string(id), "folded": folded},
+		func(ctx context.Context, tx *sql.Tx) error {
+			res, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = ? WHERE repo_id = ? AND leads = 'repository'`, folded, id)
+			if err != nil {
+				return err
+			}
+			return requireOneRow(res, fmt.Sprintf("wsm: repository %s", id))
+		})
 }
