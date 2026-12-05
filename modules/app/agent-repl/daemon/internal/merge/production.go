@@ -971,7 +971,7 @@ func (o *orchestrator) toldProductionCheck(ctx context.Context, ws ids.Workspace
 // repository checks its production no more (no_check_owed).
 func (o *orchestrator) productionMediatorQueue(ctx context.Context, ws ids.WorkspaceID, what string, fields dlog.Context) (checkedQueue, error) {
 	fields = withField(fields, "what", what)
-	repo, isMediator, err := o.deps.DB.StandingMediatorRepoOf(ctx, wsm.MediatorProduction, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceRepository, ws)
 	if err != nil {
 		o.deps.Log.Global().Error(opProduction, "could not read whether the asking workspace is a production mediator", withField(fields, "error", err.Error()))
 		return checkedQueue{}, err
@@ -1149,7 +1149,7 @@ func (o *orchestrator) childCommission(mediator ids.WorkspaceID, names []string,
 // child is closed.
 func (o *orchestrator) FoldProduction(ctx context.Context, ws, folded, surviving ids.WorkspaceID) error {
 	fields := dlog.Context{"workspace": string(ws), "folded": string(folded), "surviving": string(surviving)}
-	repo, isMediator, err := o.deps.DB.StandingMediatorRepoOf(ctx, wsm.MediatorProduction, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceRepository, ws)
 	if err != nil {
 		o.deps.Log.Global().Error(opProduction, "could not read whether the folding workspace is a production mediator", withField(fields, "error", err.Error()))
 		return err

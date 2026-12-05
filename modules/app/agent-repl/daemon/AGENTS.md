@@ -579,7 +579,7 @@ it opens, never in registry order (`ARCHITECTURE.md`, "The editor opens
 workspaces with OpenTabs"). Every bring-up (the boot's, a takeover's, an
 open's) starts only workspaces `bringup.OnlyVisible` keeps: those the persisted
 visibility (`wsm.Workspace.Visibility`) calls visible, widened by a queued
-merge, the deploy mediator and a fold's spared one-shots (`wsm.Workspace.Runs`).
+merge, the merge queue lead and a fold's spared one-shots (`wsm.Workspace.Runs`).
 What visible means is `frontend.v1.RosterRowVisibility`'s alone: an open
 workspace that gets a number in the sidebar's Open section, its one
 definition in `webapp/src/sidebar/AGENTS.md` ("Visibility"). A fold that makes a workspace not visible
@@ -3652,7 +3652,7 @@ and `landing_profile_gate`), and each is honored where it belongs:
 - `-compact-requester-after` in `internal/workspacesubs`: the parent's one-line
   landing notice (`prompts/workspace-child-deployed.md`) goes first, then
   `compactRequester` sends `/compact`. For a landing in a repository whose
-  deploys the deploy mediator checks, both wait for the check's release
+  deploys the merge queue lead checks, both wait for the check's release
   (`merge.DeployJudgments`): approved tells the notice, a check released as
   escalated tells a failed-deploy notice, and either compacts.
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -36,18 +37,10 @@ type fakeDB struct {
 	wsm.DB
 
 	mu sync.Mutex
-	// mediatorOf is the workspace that is mediatorRepo's production
-	// mediator, empty for none; mediatorErr fails the read. productionPause
-	// is the repository's pause, and pauseErr fails its read.
-	mediatorOf      ids.WorkspaceID
-	mediatorRepo    wsm.RepoKey
-	mediatorErr     error
-	productionPause wsm.ProductionPause
 	// treeWrap is the workspace's tree-wrap width, 0 for none; treeWrapErr
 	// fails its read.
 	treeWrap    uint32
 	treeWrapErr error
-	pauseErr    error
 	// claimed maps an idempotency key to the claim standing on it. It is the
 	// DURABLE state: a subject simulates a restart by building a second
 	// handler over the same fakeDB.
@@ -165,20 +158,6 @@ func (d *fakeDB) RestoreOwedRename(_ context.Context, _ ids.WorkspaceID, name st
 	return nil
 }
 
-// StandingMediatorRepoOf answers mediatorOf: the workspace is a production
-// mediator of mediatorRepo when it is that workspace; mediatorErr fails it.
-func (d *fakeDB) StandingMediatorRepoOf(_ context.Context, role wsm.MediatorRole, ws ids.WorkspaceID) (wsm.RepoKey, bool, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.mediatorErr != nil {
-		return "", false, d.mediatorErr
-	}
-	if role != wsm.MediatorProduction || ws != d.mediatorOf {
-		return "", false, nil
-	}
-	return d.mediatorRepo, true, nil
-}
-
 // TreeWrapColumns answers treeWrap, unset when zero; treeWrapErr fails it.
 func (d *fakeDB) TreeWrapColumns(context.Context, wsm.WorkspaceID) (uint32, bool, error) {
 	d.mu.Lock()
@@ -186,11 +165,44 @@ func (d *fakeDB) TreeWrapColumns(context.Context, wsm.WorkspaceID) (uint32, bool
 	return d.treeWrap, d.treeWrap != 0, d.treeWrapErr
 }
 
-// ProductionPauseOf answers productionPause; pauseErr fails it.
-func (d *fakeDB) ProductionPauseOf(context.Context, wsm.RepoKey) (wsm.ProductionPause, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.productionPause, d.pauseErr
+// fakeProduction is the production checks' pause the handler asks
+// (merge.Orchestrator). leadOf is the workspace that leads leadRepo, empty for
+// none; pause is that repository's pause; leadErr fails the read; paused
+// records each PauseProductionForUser, which pauseForUserErr fails.
+type fakeProduction struct {
+	mu              sync.Mutex
+	leadOf          ids.WorkspaceID
+	leadRepo        wsm.RepoKey
+	pause           wsm.ProductionPause
+	leadErr         error
+	paused          []ids.WorkspaceID
+	pauseForUserErr error
+}
+
+func (p *fakeProduction) PauseProductionForUser(_ context.Context, ws ids.WorkspaceID) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.paused = append(p.paused, ws)
+	return p.pauseForUserErr
+}
+
+func (p *fakeProduction) ProductionPauseOfLead(_ context.Context, ws ids.WorkspaceID) (wsm.ProductionPause, wsm.RepoKey, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.leadErr != nil {
+		return wsm.ProductionPause{}, "", false, p.leadErr
+	}
+	if ws != p.leadOf {
+		return wsm.ProductionPause{}, "", false, nil
+	}
+	return p.pause, p.leadRepo, true, nil
+}
+
+// pausedFor reads back the workspaces whose user's prompt paused production.
+func (p *fakeProduction) pausedFor() []ids.WorkspaceID {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.paused)
 }
 
 // claimOn reads back the claim standing on key, zero when there is none.
@@ -403,7 +415,9 @@ type harness struct {
 	owed  *fakeOwed
 	place *fakePlacements
 	merge *fakeStepAside
-	judge *fakeImperative
+	// production is the production checks' pause the handler asks.
+	production *fakeProduction
+	judge      *fakeImperative
 
 	// asked records every panel command the source was asked for.
 	askedMu  sync.Mutex
@@ -536,16 +550,17 @@ func contextSummaryBriefDir(t *testing.T) string {
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{
-		db:     newFakeDB(),
-		queue:  &fakeQueue{},
-		feed:   &fakeFeed{},
-		asks:   &fakeAsks{},
-		owed:   &fakeOwed{},
-		place:  &fakePlacements{},
-		merge:  &fakeStepAside{},
-		judge:  &fakeImperative{},
-		minted: "minted-turn",
-		log:    dlog.NewTestSurfaces(),
+		db:         newFakeDB(),
+		queue:      &fakeQueue{},
+		feed:       &fakeFeed{},
+		asks:       &fakeAsks{},
+		owed:       &fakeOwed{},
+		place:      &fakePlacements{},
+		merge:      &fakeStepAside{},
+		production: &fakeProduction{},
+		judge:      &fakeImperative{},
+		minted:     "minted-turn",
+		log:        dlog.NewTestSurfaces(),
 		panel: &agentreplv1.SubmitPromptCommandPanel{
 			Panel: &agentreplv1.SubmitPromptCommandPanel_Status{Status: &frontendv1.StatusPanelView{}},
 		},
@@ -558,6 +573,7 @@ func newHarness(t *testing.T) *harness {
 		Summaries:  h.owed,
 		Placements: h.place,
 		Merge:      h.merge,
+		Production: h.production,
 		Imperative: h.judge,
 		PromptsDir: contextSummaryBriefDir(t),
 		Panels: func(_ context.Context, _ ids.WorkspaceID, command conversationv1.SessionCommand) (*agentreplv1.SubmitPromptCommandPanel, error) {

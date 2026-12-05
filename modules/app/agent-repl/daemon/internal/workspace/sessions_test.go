@@ -69,6 +69,13 @@ type fakeClient struct {
 	// effortHold, when set, holds each SetSessionEffort until it is closed,
 	// as the shim holds a switch asked mid-turn until the turn ends.
 	effortHold chan struct{}
+	// autoCompactions is every SetSessionAutoCompaction asked;
+	// autoCompactionResponse and autoCompactionErr script its answer, and
+	// autoCompactionAsked, when set, is sent each request.
+	autoCompactions        []*shimv1.SetSessionAutoCompactionRequest
+	autoCompactionResponse *shimv1.SetSessionAutoCompactionResponse
+	autoCompactionErr      error
+	autoCompactionAsked    chan *shimv1.SetSessionAutoCompactionRequest
 	// remoteControls is every SetSessionRemoteControl asked;
 	// remoteControlResponse and remoteControlErr script the answer (a nil
 	// response confirms the state asked for, re-binding the bridge named or
@@ -393,6 +400,21 @@ func (c *fakeClient) SetSessionEffort(_ context.Context, req *shimv1.SetSessionE
 		Success: &shimv1.SetSessionEffortSuccess{
 			EffortChanged: &conversationv1.SessionEffortChanged{EffectiveEffort: req.GetEffort()},
 		},
+	}}, nil
+}
+
+// SetSessionAutoCompaction records the ask, signals it, and answers the
+// scripted outcome; with none scripted it confirms the setting asked for.
+func (c *fakeClient) SetSessionAutoCompaction(_ context.Context, req *shimv1.SetSessionAutoCompactionRequest) (*shimv1.SetSessionAutoCompactionResponse, error) {
+	c.autoCompactions = append(c.autoCompactions, req)
+	if c.autoCompactionAsked != nil {
+		c.autoCompactionAsked <- req
+	}
+	if c.autoCompactionErr != nil || c.autoCompactionResponse != nil {
+		return c.autoCompactionResponse, c.autoCompactionErr
+	}
+	return &shimv1.SetSessionAutoCompactionResponse{Result: &shimv1.SetSessionAutoCompactionResponse_Success{
+		Success: &shimv1.SetSessionAutoCompactionSuccess{AutoCompaction: req.GetAutoCompaction()},
 	}}, nil
 }
 
@@ -5154,49 +5176,6 @@ func TestParkedKeepaliveSurfacesAnUnreadableStanding(t *testing.T) {
 	}
 	if !fleetLogged(f, "error", opQueueBypass, "the workspace's queue bypass standing could not be read; its parked conversation is not kept") {
 		t.Fatalf("records = %+v, want the failure at error", f.log.logger.Records())
-	}
-}
-
-func TestAStandingMediatorsSessionLandsAsItsRole(t *testing.T) {
-	cases := []struct {
-		name string
-		role wsm.MediatorRole
-		// want names the landing arm the session runs under.
-		want func(*shimv1.SessionProfileAgentLanding) bool
-	}{
-		{
-			name: "the repository's deploy mediator, by its standing", role: wsm.MediatorDeploy,
-			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetDeployMediator() != nil },
-		},
-		{
-			name: "the repository's production mediator, by its standing", role: wsm.MediatorProduction,
-			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetProductionMediator() != nil },
-		},
-		{
-			name: "any other workspace lands through the queue",
-			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetThroughQueue() != nil },
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			f := newFleetFixture(t)
-			ws := resumable(f)
-			record := f.db.workspaces[ws]
-			record.Leads, record.ProductionMediator = leadsOfRole(tc.role), tc.role == wsm.MediatorProduction
-			f.db.workspaces[ws] = record
-
-			// Act
-			got, err := f.fleet.sessionProfile(context.Background(), dlog.NewTestLogger(), ws)
-
-			// Assert
-			if err != nil {
-				t.Fatalf("sessionProfile: %v", err)
-			}
-			if landing := got.GetAgent().GetLanding(); !tc.want(landing) {
-				t.Fatalf("landing = %v, want the %q role's", landing, tc.role)
-			}
-		})
 	}
 }
 

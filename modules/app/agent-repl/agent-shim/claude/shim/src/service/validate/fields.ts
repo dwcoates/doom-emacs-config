@@ -106,6 +106,18 @@ export function validateAgentPermissionMode(
 }
 
 /**
+ * `shim.v1.SessionProfileAgentAutoCompaction` — a oneof whose arm IS the
+ * setting, so a message with no arm is refused rather than read as either.
+ */
+export function validateAutoCompaction(
+  value: shimv1.SessionProfileAgentAutoCompaction | undefined,
+  path: string,
+): void {
+  if (value === undefined) throw unsetField(path);
+  if (value.setting.case === undefined) throw unsetOneof(`${path}.setting`);
+}
+
+/**
  * `conversation.v1.AgentEffortLevel` — an ENUM whose zero value means "unset".
  *
  * UNSPECIFIED is refused rather than mapped to any level: a guessed effort runs

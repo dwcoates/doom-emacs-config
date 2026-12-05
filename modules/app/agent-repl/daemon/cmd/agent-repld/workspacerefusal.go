@@ -122,6 +122,12 @@ func describeRetargetRefusal(ws string, e *agentreplv1.SetWorkspaceParentError) 
 		return fmt.Sprintf("the new parent or landing target %s is not open", r.ParentNotOpen.GetParent().GetDir()), nil
 	case *agentreplv1.SetWorkspaceParentError_UnknownLandingTarget:
 		return fmt.Sprintf("%s cannot land into %s: it is unknown, of another repository, or %s itself or a workspace landing into it", ws, r.UnknownLandingTarget.GetWorkspace().GetDir(), ws), nil
+	case *agentreplv1.SetWorkspaceParentError_LeadsASpace:
+		return fmt.Sprintf("%s leads a space, which is never filed into another", ws), nil
+	case *agentreplv1.SetWorkspaceParentError_MergeQueueSpace:
+		return "a workspace joins the merge queue's space only by joining the queue, never by a filing", nil
+	case *agentreplv1.SetWorkspaceParentError_SubsectionExists:
+		return fmt.Sprintf("an open subsection already carries that name; file %s into it with -parent and no -new-subsection", ws), nil
 	}
 	return "", fmt.Errorf("%w: retargeting %s: %v", errUndescribedWorkspaceRefusal, ws, e)
 }
@@ -378,41 +384,4 @@ func describeFindRefusal(e *agentreplv1.FindWorkspacesError) (string, error) {
 		return fmt.Sprintf("the -login-root root is not an account root the daemon knows; it knows %s", strings.Join(r.UnknownLoginRoot.GetKnown(), ", ")), nil
 	}
 	return "", undescribed("finding workspaces", e)
-}
-
-// describeArrangeRefusal says in one plain sentence why the sidebar was not
-// rearranged. Every ArrangeSidebarError arm has its own sentence.
-func describeArrangeRefusal(e *agentreplv1.ArrangeSidebarError) (string, error) {
-	const named = "a workspace the change named"
-	switch r := e.GetCause().(type) {
-	case *agentreplv1.ArrangeSidebarError_UnknownRepository:
-		return "the daemon has no repository by the one the change named", nil
-	case *agentreplv1.ArrangeSidebarError_UnknownSubsection:
-		return fmt.Sprintf("the repository has no subsection %s", r.UnknownSubsection.GetSubsection().GetId()), nil
-	case *agentreplv1.ArrangeSidebarError_UnknownWorkspace:
-		return sayNoWorkspace(r.UnknownWorkspace.GetWorkspace().GetDir()), nil
-	case *agentreplv1.ArrangeSidebarError_WorkspaceRefMismatch:
-		return sayLivesElsewhere(r.WorkspaceRefMismatch.GetWorkspace().GetId(), r.WorkspaceRefMismatch.GetRegistryDir(), "the change"), nil
-	case *agentreplv1.ArrangeSidebarError_TransferringAway:
-		return sayHandedOver(named, r.TransferringAway.GetAddress(), "place it again"), nil
-	case *agentreplv1.ArrangeSidebarError_NotYetAdopted:
-		return sayNotYetAdopted(named, "place it again"), nil
-	case *agentreplv1.ArrangeSidebarError_BlankName:
-		return "a subsection's name is blank", nil
-	case *agentreplv1.ArrangeSidebarError_OtherRepository:
-		return "the change relates workspaces or subsections of different repositories", nil
-	case *agentreplv1.ArrangeSidebarError_AnchorElsewhere:
-		return "what the change placed things before moved since the sidebar was read; read it again and place them again", nil
-	case *agentreplv1.ArrangeSidebarError_NoOpenWorkspace:
-		return "the new subsection would hold no open workspace, so the change that created it would delete it", nil
-	case *agentreplv1.ArrangeSidebarError_MainWorkspaceNotSortable:
-		return "the change would move a repository's main workspace, or the family it roots, which agents never sort", nil
-	case *agentreplv1.ArrangeSidebarError_NoRepositoryBlock:
-		return "the change named a repository block the parent does not have", nil
-	case *agentreplv1.ArrangeSidebarError_NotAChild:
-		return "the workspace is top-level, so it has no parent whose children it could be reordered among", nil
-	case *agentreplv1.ArrangeSidebarError_NotSiblings:
-		return "the workspace to move before is not a child of the moved child's parent", nil
-	}
-	return "", undescribed("arranging the sidebar", e)
 }

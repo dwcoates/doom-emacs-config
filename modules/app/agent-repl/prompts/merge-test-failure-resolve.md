@@ -19,7 +19,7 @@ RUN ONLY THE FAILING TEST CASES AND THIS WORKSPACE'S OWN, AND KEEP FIXING AND RE
 3. Only then is the remediation resolved: commit and end your turn. The queue then runs the selected suites in full again (after its rebase), which is what checks everything else; a turn that ends with a failing case it was asked to fix spends an attempt and a full run of the selected suites on a known failure.
 
 A FAILING CASE THAT PASSES WHEN YOU RERUN IT, WITH NOTHING CHANGED, IS A RACE, NEVER RESOLVED:
-- Its rerun passed on the very inputs the gate failed it on, so the code it runs did not cause the failure. The daemon reads that pass itself and records the case as a race finding of the repository, which the deploy mediator dispatches a fix for. You do not report it anywhere else.
+- Its rerun passed on the very inputs the gate failed it on, so the code it runs did not cause the failure. The daemon reads that pass itself and records the case as a race finding of the repository, which the merge queue lead dispatches a fix for. You do not report it anywhere else.
 - Do not change the code or the test to make it pass: never loosen a bound, add a retry, or add a sleep. Do not count it as fixed.
 - Name each such case in your reply as a race.
 - When every failing case is such a race, end your turn without a commit: the queue finds each one recorded as a race and runs the suites again. A case you only believe is a race, but whose rerun has not passed, is not one: fix it, or give the merge up.

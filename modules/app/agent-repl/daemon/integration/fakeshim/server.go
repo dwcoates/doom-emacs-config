@@ -1285,6 +1285,23 @@ func (s *server) SetSessionEffort(ctx context.Context, req *connect.Request[shim
 	}), nil
 }
 
+// SetSessionAutoCompaction answers success in the setting asked for. The fake
+// has no vendor to refuse it, so a test that needs a refusal scripts one
+// (`answer`).
+func (s *server) SetSessionAutoCompaction(ctx context.Context, req *connect.Request[shimv1.SetSessionAutoCompactionRequest]) (*connect.Response[shimv1.SetSessionAutoCompactionResponse], error) {
+	if err := s.enter(ctx, RPCSetSessionAutoCompaction, req.Msg); err != nil {
+		return nil, err
+	}
+	if resp, done, err := scripted[shimv1.SetSessionAutoCompactionResponse, *shimv1.SetSessionAutoCompactionResponse](s, RPCSetSessionAutoCompaction); done {
+		return resp, err
+	}
+	return connect.NewResponse(&shimv1.SetSessionAutoCompactionResponse{
+		Result: &shimv1.SetSessionAutoCompactionResponse_Success{Success: &shimv1.SetSessionAutoCompactionSuccess{
+			AutoCompaction: req.Msg.GetAutoCompaction(),
+		}},
+	}), nil
+}
+
 // FakeBridgeSessionID is the claude.ai session the fake's bridge answers when
 // asked for a new one: deterministic, so a test can assert the daemon kept it
 // and handed it back on the next shim's request.

@@ -118,6 +118,11 @@ func TestSetOneShotRefuses(t *testing.T) {
 		{name: "a registered workspace", arrange: func(f *fixture) { delete(f.db.jobs, "w1") }, arm: ArmNoCreationJob},
 		{name: "its repository's main workspace", arrange: asMainWorkspace, arm: ArmMainWorkspace},
 		{name: "its repository's main workspace, asked by a stranger", arrange: asMainWorkspace, asker: idOf("ws-stranger"), arm: ArmMainWorkspace},
+		{name: "a subsection's lead", arrange: func(f *fixture) {
+			ws := f.db.workspaces["w1"]
+			ws.Leads = wsm.SpaceSubsection
+			f.db.workspaces["w1"] = ws
+		}, arm: ArmMainWorkspace},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

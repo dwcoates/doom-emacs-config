@@ -157,6 +157,9 @@ type Client interface {
 	// SetSessionEffort switches the session's reasoning effort from the next
 	// turn on; it resolves once the current turn has ended.
 	SetSessionEffort(ctx context.Context, req *shimv1.SetSessionEffortRequest) (*shimv1.SetSessionEffortResponse, error)
+	// SetSessionAutoCompaction turns the session's own compaction of a full
+	// context on or off, from now on.
+	SetSessionAutoCompaction(ctx context.Context, req *shimv1.SetSessionAutoCompactionRequest) (*shimv1.SetSessionAutoCompactionResponse, error)
 	// SetSessionPermissionMode switches the session's permission mode.
 	SetSessionPermissionMode(ctx context.Context, req *shimv1.SetSessionPermissionModeRequest) (*shimv1.SetSessionPermissionModeResponse, error)
 	// SetSessionRemoteControl turns the session's Remote Control bridge

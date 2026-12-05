@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/sqlrows"
 	workspacev1 "agentrepl/proto/workspace/v1"
 )
@@ -43,12 +44,14 @@ type WorkspaceHead struct {
 	// Life is the workspace's life (Workspace.Life): which life a Watcher
 	// subscription taken for it belongs to.
 	Life uint64
+	// Leads is the kind of space the workspace leads (Workspace.Leads).
+	Leads SpaceKind
 }
 
 // Head is the workspace's head: the columns WorkspaceHead reads, as this
 // full row holds them.
 func (ws Workspace) Head() WorkspaceHead {
-	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Closed, Merged: ws.MergedAt != nil, Life: ws.Life}
+	return WorkspaceHead{ID: ws.ID, Kind: ws.Kind, Repo: ws.Repo, Dir: ws.Dir, Name: ws.Name, Closed: ws.Closed, Merged: ws.MergedAt != nil, Life: ws.Life, Leads: ws.Leads}
 }
 
 // MergeSettled reports whether the workspace's merge has settled
@@ -70,20 +73,23 @@ func (h WorkspaceHead) Ref() *workspacev1.WorkspaceRef {
 }
 
 // workspaceHeadColumns are the columns WorkspaceHead reads, in scan order.
-const workspaceHeadColumns = `id, kind, repo_id, dir, name, closed, merged_at IS NOT NULL, life`
+const workspaceHeadColumns = `id, kind, repo_id, dir, name, closed, merged_at IS NOT NULL, life, leads`
 
 // scanWorkspaceHead reads one WorkspaceHead from a row of
 // workspaceHeadColumns: the ONE decoding every head read shares.
 func scanWorkspaceHead(row interface{ Scan(...any) error }) (WorkspaceHead, error) {
 	var out WorkspaceHead
-	var kind string
-	if err := row.Scan(&out.ID, &kind, &out.Repo, &out.Dir, &out.Name, &out.Closed, &out.Merged, &out.Life); err != nil {
+	var kind, leads string
+	if err := row.Scan(&out.ID, &kind, &out.Repo, &out.Dir, &out.Name, &out.Closed, &out.Merged, &out.Life, &leads); err != nil {
 		return WorkspaceHead{}, err
 	}
 	var err error
 	out.Kind, err = decodeWorkspaceKind(out.ID, kind)
 	if err != nil {
 		return WorkspaceHead{}, err
+	}
+	if out.Leads, err = parseSpaceKind(leads); err != nil {
+		return WorkspaceHead{}, &DecodeError{Table: "workspaces", Row: string(out.ID), Field: "leads", Err: err}
 	}
 	return out, nil
 }
@@ -127,10 +133,36 @@ func (s *store) WorkspaceHeadsAt(ctx context.Context, dirs []string) ([]Workspac
 }
 
 // WorkspaceHeadsNamed loads the heads of every workspace named NAME, in
-// registry order (created_at, id).
+// registry order (created_at, id). The lead of a subsection, of the merge
+// queue or of the one-shots is never matched by its own name, only as its
+// space (SpaceLeadHeadsNamed), so two repositories' same-named subsections
+// never collide outside the repository a locate names.
 func (s *store) WorkspaceHeadsNamed(ctx context.Context, name string) ([]WorkspaceHead, error) {
 	return s.workspaceHeads(ctx, "daemon.wsm.workspace_heads_named", dlog.Context{"name": name},
-		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE name = ? ORDER BY created_at, id`, name)
+		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE name = ? AND leads NOT IN ('subsection', 'merge_queue', 'one_shots') ORDER BY created_at, id`, name)
+}
+
+// MergeQueueSpaceName is the name a repository's merge queue space is
+// addressed by.
+const MergeQueueSpaceName = "merge queue"
+
+// SpaceLeadHeadsNamed loads the heads of every lead whose SPACE is named
+// NAME, compared case-insensitively after trimming, in registry order: a
+// repository's lead by its repository's name, of any repository; and, of the
+// repository WITHIN alone (none when it is nil), the merge queue's lead by
+// MergeQueueSpaceName and a subsection's or the one-shots' lead by its
+// space's name, which is its own.
+func (s *store) SpaceLeadHeadsNamed(ctx context.Context, name string, within *RepoID) ([]WorkspaceHead, error) {
+	fields := dlog.Context{"name": name, "within": ids.Optional(within)}
+	key := strings.ToLower(strings.TrimSpace(name))
+	return s.workspaceHeads(ctx, "daemon.wsm.space_lead_heads_named", fields,
+		`SELECT `+workspaceHeadColumns+` FROM workspaces WHERE
+		   (leads = 'repository' AND repo_id IN (SELECT id FROM repositories WHERE lower(trim(name)) = ?))
+		   OR (repo_id = ? AND (
+		     (leads = 'merge_queue' AND ? = ?)
+		     OR (leads IN ('subsection', 'one_shots') AND lower(trim(name)) = ?)))
+		 ORDER BY created_at, id`,
+		key, nullableID(within), key, MergeQueueSpaceName, key)
 }
 
 // workspaceHeads is the one read of a set of heads, all-or-nothing.

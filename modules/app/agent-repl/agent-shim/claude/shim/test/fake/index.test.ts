@@ -665,6 +665,31 @@ describe("a vendor gone at boot", () => {
   });
 });
 
+describe("the auto-compaction a mocked vendor starts with", () => {
+  it.each([
+    { name: "off, as the shim started it", autoCompaction: "off" as const, want: false },
+    { name: "on, as the shim started it", autoCompaction: "on" as const, want: true },
+    { name: "on, when the shim stated none", autoCompaction: undefined, want: true },
+  ])("is $name, on its session-start record", ({ autoCompaction, want }) => {
+    // Arrange
+    const from = logRecordsSince(0).length;
+
+    // Act
+    const query = createFakeQuery(emptyPrompt, ALLOW, {
+      sessionId: "s",
+      newUuid: () => "u",
+      ...(autoCompaction === undefined ? {} : { autoCompaction }),
+    });
+
+    // Assert
+    const record = logRecordsSince(0)
+      .slice(from)
+      .find((candidate) => candidate.message === "fake vendor session STARTED");
+    expect(record?.context.auto_compact_enabled).toBe(want);
+    query.close();
+  });
+});
+
 describe("applyFlagSettings", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -679,6 +704,22 @@ describe("applyFlagSettings", () => {
 
     // Assert
     await expect(applied).resolves.toBeUndefined();
+    query.close();
+  });
+
+  it("takes an auto-compaction setting, stating what it held and what it holds now", async () => {
+    // Arrange
+    const query = createFakeQuery(emptyPrompt, ALLOW, { sessionId: "s", newUuid: () => "u" });
+    const from = logRecordsSince(0).length;
+
+    // Act
+    await query.applyFlagSettings({ autoCompactEnabled: false });
+
+    // Assert
+    const record = logRecordsSince(0)
+      .slice(from)
+      .find((candidate) => candidate.message === "fake vendor auto-compaction changed");
+    expect(record?.context).toMatchObject({ previous_auto_compact_enabled: true, auto_compact_enabled: false });
     query.close();
   });
 

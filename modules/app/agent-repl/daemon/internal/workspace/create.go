@@ -1173,6 +1173,11 @@ func (v *verbs) landingWorkspace(ctx context.Context, log dlog.Logger, spec Crea
 		log.Error(opCreate, "could not read the parent a child lands into by default", dlog.WithCause(dlog.Context{"parent": string(*spec.Parent)}, err))
 		return nil, fmt.Errorf("parent workspace %q: %w", *spec.Parent, err)
 	}
+	// A SPACE'S LEAD HAS NO BRANCH OF ITS OWN TO LAND INTO: a member of a
+	// space lands on the primary branch by default.
+	if parent.Leads != wsm.LeadsNothing {
+		return nil, nil
+	}
 	own, err := v.sharesRepository(ctx, log, parent, repoDir)
 	if err != nil {
 		return nil, err
@@ -1701,6 +1706,12 @@ func (v *verbs) checkDerivation(ctx context.Context, log dlog.Logger, spec Creat
 			return refuseWith(log, "CreateWorkspace", ArmUnknownOwner,
 				fmt.Sprintf("no workspace %q is registered to own the child", *spec.Parent), true,
 				map[string]any{"owner": &workspacev1.WorkspaceRef{Id: string(*spec.Parent)}})
+		}
+		// THE MERGE QUEUE'S SPACE IS JOINED ONLY BY A MERGE, never by a
+		// create (agentrepl.v1.CreateWorkspaceError.merge_queue_space).
+		if owner.LeadsMergeQueue() {
+			return refuse(log, "CreateWorkspace", ArmMergeQueueSpace,
+				fmt.Sprintf("workspace %q leads the merge queue, whose space a workspace joins only by joining the queue", *spec.Parent), false)
 		}
 	}
 	// A WORKSPACE TO LAND INTO IS OF THIS REPOSITORY (landingWorkspace), checked

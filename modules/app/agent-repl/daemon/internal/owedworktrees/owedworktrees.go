@@ -194,6 +194,14 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 	if err := s.deps.DB.SettleOwedWorktree(ctx, lead.ID, failure); standdown.CutShort(ctx, err) {
 		log.Info(op, "the daemon stood down before a lead's worktree was settled; the next daemon settles it", dlog.WithCause(fields, err))
 		return
+	} else if errors.Is(err, wsm.ErrNotFound) {
+		// THE LEAD WENT WITH ITS REPOSITORY while its worktree was being cut
+		// (forgetting a repository deletes its spaces' leads): no debt is left
+		// to settle, so this is no failure. The latch opens so a session start
+		// awaiting it reads the row again and finds it gone.
+		log.Info(op, "a lead was forgotten with its repository while its worktree was being made; nothing is owed", dlog.WithCause(fields, err))
+		s.open(lead.ID)
+		return
 	} else if err != nil {
 		log.Error(op, "could not record how making a lead's worktree ended; the debt stands", dlog.WithCause(fields, err))
 		return

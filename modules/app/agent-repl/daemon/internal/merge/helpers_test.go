@@ -138,12 +138,22 @@ type fakeDB struct {
 	deployingRecordErr error
 	deployingReadErr   error
 	deployingEndErr    error
-	// mediatorRecordErr fails RecordDeployMediator.
+	// mediatorRecordErr fails RecordMergeQueueLead.
 	mediatorRecordErr error
 	mediationErr      error
 	dispatchErr       error
-	// mediatorRepoErr fails MediatorRepoOf.
+	// mediatorRepoErr fails LeadRepoOf for the merge queue.
 	mediatorRepoErr error
+	// leads is the fake's own lead state (LeadOf).
+	leads map[leadKey]wsm.Lead
+	// productionMediators are the production mediators an earlier build
+	// recorded (RecordedProductionMediators), which recordedErr fails to read;
+	// retiredProduction records each RetireProductionMediator, which
+	// retireErr fails.
+	productionMediators []wsm.RecordedProductionMediator
+	recordedErr         error
+	retiredProduction   []ids.WorkspaceID
+	retireErr           error
 	// onRelease, when set, runs before each check's release, as a newer
 	// deploy racing it does.
 	onRelease func()
@@ -618,32 +628,106 @@ func (f *fakeDB) QueueBypass(_ context.Context, id ids.WorkspaceID) (wsm.QueueBy
 	return wsm.QueueBypass{Holds: holds, RepoID: repo}, nil
 }
 
-func (f *fakeDB) DeployMediatorOf(ctx context.Context, repo wsm.RepoKey) (wsm.DeployMediator, bool, error) {
-	return f.checks.DeployMediatorOf(ctx, repo)
+// leadKey names one repository's lead of one kind in the fake's own lead
+// state: a merge queue lead the orchestrator records, or a repository's lead a
+// test registers (recordRepositoryLead). The fake keeps leads itself because
+// its workspaces live in its own map, which the in-memory store's lead record
+// (a workspace row's kind) cannot name.
+type leadKey struct {
+	kind wsm.SpaceKind
+	repo ids.RepoID
 }
 
-func (f *fakeDB) MediatorRepoOf(ctx context.Context, ws ids.WorkspaceID) (wsm.RepoKey, bool, error) {
+func (f *fakeDB) LeadOf(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) (wsm.Lead, bool, error) {
 	f.mu.Lock()
-	err := f.mediatorRepoErr
-	f.mu.Unlock()
-	if err != nil {
-		return "", false, err
-	}
-	return f.checks.MediatorRepoOf(ctx, ws)
+	defer f.mu.Unlock()
+	lead, found := f.leads[leadKey{kind: kind, repo: repo}]
+	return lead, found, nil
 }
 
-func (f *fakeDB) RecordDeployMediator(ctx context.Context, repo wsm.RepoKey, ws ids.WorkspaceID) error {
+func (f *fakeDB) LeadRepoOf(_ context.Context, kind wsm.SpaceKind, ws ids.WorkspaceID) (ids.RepoID, bool, error) {
 	f.mu.Lock()
-	err := f.mediatorRecordErr
-	f.mu.Unlock()
-	if err != nil {
-		return err
+	defer f.mu.Unlock()
+	if kind == wsm.SpaceMergeQueue && f.mediatorRepoErr != nil {
+		return "", false, f.mediatorRepoErr
 	}
-	return f.checks.RecordDeployMediator(ctx, repo, ws)
+	for key, lead := range f.leads {
+		if key.kind == kind && lead.Workspace == ws {
+			return key.repo, true, nil
+		}
+	}
+	return "", false, nil
 }
 
-func (f *fakeDB) MarkMediatorBriefed(ctx context.Context, repo wsm.RepoKey) error {
-	return f.checks.MarkMediatorBriefed(ctx, repo)
+// RecordMergeQueueLead records WS as the merge queue lead of its own
+// repository, as the store does: a workspace the fake does not hold is
+// refused.
+func (f *fakeDB) RecordMergeQueueLead(_ context.Context, _ wsm.RepoKey, ws ids.WorkspaceID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.mediatorRecordErr != nil {
+		return f.mediatorRecordErr
+	}
+	record, found := f.workspaces[ws]
+	if !found {
+		return fmt.Errorf("fake: workspace %s: %w", ws, wsm.ErrNotFound)
+	}
+	f.setLeadLocked(wsm.SpaceMergeQueue, record.Repo, ws)
+	return nil
+}
+
+// recordRepositoryLead registers WS as REPO's own lead, which the store's
+// registration does in production.
+func (f *fakeDB) recordRepositoryLead(repo ids.RepoID, ws ids.WorkspaceID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.setLeadLocked(wsm.SpaceRepository, repo, ws)
+}
+
+// setLeadLocked records WS, unbriefed, as REPO's lead of KIND. The caller
+// holds f.mu.
+func (f *fakeDB) setLeadLocked(kind wsm.SpaceKind, repo ids.RepoID, ws ids.WorkspaceID) {
+	if f.leads == nil {
+		f.leads = map[leadKey]wsm.Lead{}
+	}
+	f.leads[leadKey{kind: kind, repo: repo}] = wsm.Lead{Workspace: ws}
+}
+
+// RecordedProductionMediators answers productionMediators; recordedErr
+// fails it.
+func (f *fakeDB) RecordedProductionMediators(context.Context) ([]wsm.RecordedProductionMediator, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.productionMediators), f.recordedErr
+}
+
+// RetireProductionMediator records the retirement and answers the
+// repository lead of the mediator's repository; retireErr fails it.
+func (f *fakeDB) RetireProductionMediator(_ context.Context, ws ids.WorkspaceID) (ids.WorkspaceID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.retireErr != nil {
+		return "", f.retireErr
+	}
+	f.retiredProduction = append(f.retiredProduction, ws)
+	lead, found := f.leads[leadKey{kind: wsm.SpaceRepository, repo: f.workspaces[ws].Repo}]
+	if !found {
+		return "", fmt.Errorf("fake: %w", wsm.ErrNoRepositoryLead)
+	}
+	return lead.Workspace, nil
+}
+
+func (f *fakeDB) MarkLeadBriefed(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := leadKey{kind: kind, repo: repo}
+	lead, found := f.leads[key]
+	if !found {
+		return fmt.Errorf("fake: repository %s has no %s lead to mark briefed", repo, kind)
+	}
+	lead.Briefed = true
+	f.leads[key] = lead
+	return nil
 }
 
 func (f *fakeDB) OweProductionCheck(ctx context.Context, repo wsm.RepoKey, at time.Time, version string) (wsm.ProductionCheck, wsm.ProductionOwing, error) {
@@ -742,28 +826,6 @@ func (f *fakeDB) FoldProductionChild(ctx context.Context, folded, surviving ids.
 
 func (f *fakeDB) EndProductionChild(ctx context.Context, ws ids.WorkspaceID, how wsm.ProductionChildEnding, at time.Time) (bool, error) {
 	return f.checks.EndProductionChild(ctx, ws, how, at)
-}
-
-func (f *fakeDB) StandingMediatorOf(ctx context.Context, role wsm.MediatorRole, repo wsm.RepoKey) (wsm.DeployMediator, bool, error) {
-	return f.checks.StandingMediatorOf(ctx, role, repo)
-}
-
-func (f *fakeDB) StandingMediatorRepoOf(ctx context.Context, role wsm.MediatorRole, ws ids.WorkspaceID) (wsm.RepoKey, bool, error) {
-	if role == wsm.MediatorDeploy {
-		return f.MediatorRepoOf(ctx, ws)
-	}
-	return f.checks.StandingMediatorRepoOf(ctx, role, ws)
-}
-
-func (f *fakeDB) RecordStandingMediator(ctx context.Context, role wsm.MediatorRole, repo wsm.RepoKey, ws ids.WorkspaceID) error {
-	if role == wsm.MediatorDeploy {
-		return f.RecordDeployMediator(ctx, repo, ws)
-	}
-	return f.checks.RecordStandingMediator(ctx, role, repo, ws)
-}
-
-func (f *fakeDB) MarkStandingMediatorBriefed(ctx context.Context, role wsm.MediatorRole, repo wsm.RepoKey) error {
-	return f.checks.MarkStandingMediatorBriefed(ctx, role, repo)
 }
 
 func (f *fakeDB) MarkEscalationTold(ctx context.Context, repo wsm.RepoKey, owed time.Time) (bool, error) {
@@ -4154,7 +4216,9 @@ type harness struct {
 	names *fakeNames
 	// interrupted records every workspace whose turn a merge-tab interrupt
 	// stopped; interruptRunning and interruptErr answer it.
-	interrupted      []ids.WorkspaceID
+	interrupted []ids.WorkspaceID
+	// interruptedTurns is each turn InterruptTurnOf named, in order.
+	interruptedTurns []ids.TurnID
 	interruptRunning bool
 	interruptErr     error
 	// banners records the merge queue's desktop banners.
@@ -4741,6 +4805,13 @@ func (h *harness) deps() Deps {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.interrupted = append(h.interrupted, ws)
+			return h.interruptRunning, h.interruptErr
+		},
+		InterruptTurnOf: func(_ context.Context, ws ids.WorkspaceID, turn ids.TurnID) (bool, error) {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.interrupted = append(h.interrupted, ws)
+			h.interruptedTurns = append(h.interruptedTurns, turn)
 			return h.interruptRunning, h.interruptErr
 		},
 		Rollout:            h.rollout,
@@ -5730,6 +5801,12 @@ func (f *fakeStanding) serve(ws ids.WorkspaceID, served bool) {
 	f.notServed[ws] = !served
 }
 
+// autoCompactionSet is one SetAutoCompaction a fakeDeployChecks recorded.
+type autoCompactionSet struct {
+	ws  ids.WorkspaceID
+	off bool
+}
+
 // fakeDeployChecks is the deploy check workspaces (merge.DeployCheckWorkspaces):
 // each made workspace is registered in the harness's store under the
 // repository REPO, and every call is recorded.
@@ -5756,6 +5833,10 @@ type fakeDeployChecks struct {
 	resumed []ids.WorkspaceID
 	// resumeErr fails every Resume.
 	resumeErr error
+	// autoCompactions records each SetAutoCompaction, and autoCompactionErr
+	// fails every one.
+	autoCompactions   []autoCompactionSet
+	autoCompactionErr error
 	// refreshed and compacted record each fixer refresh and each compaction;
 	// refreshErr and compactErr fail them.
 	refreshed, compacted   []ids.WorkspaceID
@@ -5789,7 +5870,7 @@ type fakeDeployChecks struct {
 }
 
 func (f *fakeDeployChecks) SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error {
-	_, standing, err := f.db.DeployMediatorOf(ctx, f.key())
+	_, standing, err := f.db.LeadOf(ctx, wsm.SpaceMergeQueue, f.repo)
 	if err != nil {
 		return err
 	}
@@ -5817,7 +5898,7 @@ func (f *fakeDeployChecks) make(prefix, name string) (wsm.Workspace, error) {
 	return ws, nil
 }
 
-func (f *fakeDeployChecks) CreateMediator(ctx context.Context, _ string, role wsm.MediatorRole, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
+func (f *fakeDeployChecks) CreateMediator(ctx context.Context, _ string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
 	f.mu.Lock()
 	f.agents = append(f.agents, agent)
 	f.mu.Unlock()
@@ -5831,7 +5912,7 @@ func (f *fakeDeployChecks) CreateMediator(ctx context.Context, _ string, role ws
 	if onCreate != nil {
 		onCreate()
 	}
-	return f.make("ws-fixer", role.Name())
+	return f.make("ws-fixer", wsm.MergeQueueLeadName)
 }
 
 func (f *fakeDeployChecks) Reopen(_ context.Context, ws ids.WorkspaceID) error {
@@ -5839,6 +5920,13 @@ func (f *fakeDeployChecks) Reopen(_ context.Context, ws ids.WorkspaceID) error {
 	defer f.mu.Unlock()
 	f.reopened = append(f.reopened, ws)
 	return f.reopenErr
+}
+
+func (f *fakeDeployChecks) SetAutoCompaction(_ context.Context, ws ids.WorkspaceID, off bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.autoCompactions = append(f.autoCompactions, autoCompactionSet{ws: ws, off: off})
+	return f.autoCompactionErr
 }
 
 func (f *fakeDeployChecks) Refresh(_ context.Context, ws ids.WorkspaceID) error {

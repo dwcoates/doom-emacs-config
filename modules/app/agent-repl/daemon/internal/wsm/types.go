@@ -180,9 +180,10 @@ type Workspace struct {
 	// Leads is the kind of space the workspace leads, if any (SpaceKind),
 	// stored (workspaces.leads): its repository's own space for the
 	// workspace on the main checkout (registeredLeads), a subsection's or the
-	// one-shots' for the lead the daemon made with that space. The merge
-	// queue's is the recorded deploy mediator's, read off deploy_mediators
-	// (resolveLeads).
+	// one-shots' for the lead the daemon made with that space, and the
+	// merge queue's for the lead its deploy checks made (leads.go). It is the
+	// ONE record of whether a workspace leads a space (ruling B6): nothing
+	// else says a workspace is a lead.
 	Leads SpaceKind
 	// WorktreeOwedAt is when the workspace began to owe its worktree, nil
 	// once it has one (worktreeowed.go). Read through WorktreeOwed.
@@ -191,14 +192,12 @@ type Workspace struct {
 	// workspace owes, empty while it owes none or has not failed to make it.
 	// A failed one is never made again unasked (worktreeowed.go).
 	WorktreeOwedFailure string
-	// ProductionMediator reports that the workspace is its repository's
-	// production mediator (production_mediators), derived on read. It leads
-	// no space of its own.
-	//
-	// A standing mediator, of either role (MediatorRole), runs and is kept
-	// warm like any open workspace, backlogged or not (owner ruling,
-	// 2026-11-17), so a check never waits on a cold cache.
-	ProductionMediator bool
+	// AutoCompactionOff reports that the workspace's session never compacts
+	// itself (workspaces.auto_compaction_off): a repository's lead the user
+	// prompted, until its production checks resume (ruling B33,
+	// leadcompaction.go). Every other workspace compacts itself as the vendor
+	// does by default.
+	AutoCompactionOff bool
 	// EmojiAck reports that the Slack emoji-ack reaction system created the
 	// workspace (its recorded originator, workspace_originators). READ-ONLY,
 	// derived in the shared select list, so the record and the originator can
@@ -1743,45 +1742,19 @@ func (e MergeQueueEntry) AheadLanded() bool {
 	return e.WaitsOnLeft == MergeLeftLanded
 }
 
-// MediatorRole is which of its repository's standing mediators a workspace
-// is. The zero value is a workspace that is neither.
-type MediatorRole string
-
-// The mediator roles.
-const (
-	// NotMediator is a workspace that is no standing mediator.
-	NotMediator MediatorRole = ""
-	// MediatorDeploy is the repository's deploy mediator, which checks each
-	// landing and holds the queue until it decides.
-	MediatorDeploy MediatorRole = "deploy"
-	// MediatorProduction is the repository's production mediator, which
-	// reviews the span between landings and dispatches children.
-	MediatorProduction MediatorRole = "production"
-)
-
 // AlwaysShown reports whether the workspace is shown and run whatever folds
-// it (owner ruling, 2026-11-24): a standing mediator, or the holder of its
-// repository's queue bypass mode. Both work for the whole repository, so a
-// fold that hid them would hide work the user relies on.
-func (w Workspace) AlwaysShown() bool { return w.IsMediator() || w.QueueBypassHeld }
+// it (owner ruling, 2026-11-24): its repository's merge queue lead, or the
+// holder of its repository's queue bypass mode. Both work for the whole
+// repository, so a fold that hid them would hide work the user relies on.
+func (w Workspace) AlwaysShown() bool { return w.LeadsMergeQueue() || w.QueueBypassHeld }
 
-// MediatorRoles are every mediator role, in the order a repository's
-// section draws them.
-var MediatorRoles = []MediatorRole{MediatorDeploy, MediatorProduction}
-
-// Name is the workspace name, branch and worktree directory a mediator of
-// role R is made under (owner ruling, 2026-11-25: named plainly), which no
-// other workspace may take. A role that is no mediator has none, and asking
-// for it is a bug.
-func (r MediatorRole) Name() string {
-	switch r {
-	case MediatorDeploy:
-		return "deploy-mediator"
-	case MediatorProduction:
-		return "prod-mediator"
-	}
-	panic(fmt.Sprintf("wsm: the name of mediator role %q", string(r)))
-}
+// LeadsMergeQueue reports whether the workspace leads its repository's merge
+// queue: the lead that checks each deploy and holds the queue until it
+// decides. It stands in its repository's section for good, so it is never
+// backlogged (owner ruling, 2026-11-19). A repository's lead is shown and
+// backlogged as any workspace is: whether a lead may be backlogged at all is
+// the owner's to rule.
+func (w Workspace) LeadsMergeQueue() bool { return w.Leads == SpaceMergeQueue }
 
 // EndedAt is when the workspace ended: its landing, else its close, and nil
 // while it is open. ENDED reports whether it ended at all, so a closed
@@ -1794,23 +1767,6 @@ func (w Workspace) EndedAt() (at *time.Time, ended bool) {
 		return &w.Closure.At, true
 	}
 	return nil, w.Closed
-}
-
-// IsMediator reports whether the workspace is one of its repository's
-// standing mediators.
-func (w Workspace) IsMediator() bool { return w.MediatorRole() != NotMediator }
-
-// MediatorRole is which of its repository's standing mediators the workspace
-// is: the deploy mediator when it leads the merge queue, the production
-// mediator when it is recorded as one, and NotMediator otherwise.
-func (w Workspace) MediatorRole() MediatorRole {
-	switch {
-	case w.Leads == SpaceMergeQueue:
-		return MediatorDeploy
-	case w.ProductionMediator:
-		return MediatorProduction
-	}
-	return NotMediator
 }
 
 // LeadsRepository reports whether the workspace leads its repository's own

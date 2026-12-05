@@ -29,9 +29,9 @@
 ### Land every complete change at once, without asking
 
 - A complete change is a full feature addition or change, a full fix, or a full addendum to an already-landed change.
-- Commit it on a branch: the workspace's own branch, or, in a repository's main workspace, a branch cut in its own worktree off the main branch.
+- Commit it on a branch: the workspace's own branch, or, in a repository's lead, a branch cut in its own worktree off the main branch.
 - Land it in this order:
-  1. Wait until no deploy check is at work (Defer to the deploy mediator, below).
+  1. Wait until no deploy check is at work (Defer to the merge queue lead, below).
   2. Pause the queue (above).
   3. If the main branch moved since the work began, rebase onto it and resolve every conflict.
   4. Land it with `land-direct.sh` (below).
@@ -50,21 +50,21 @@
   - The work is done only once a deploy shows nothing to fix.
 - Report the landing: the version, and what the watch found and fixed.
 
-### Defer to the deploy mediator, and watch it as it runs
+### Defer to the merge queue lead, and watch it as it runs
 
-- The repository's deploy mediator checks every deploy, and this workspace defers to it in procedure (owner ruling, 2026-11-17).
-  - A deploy check is at work while a deploy rolls out, the mediator assesses or fixes it, or the mediator's fix finishes.
-  - `agent-repld merge-queue status -repository here` shows it: its `advance` stands `mediating`, or the mediator's finish is landing.
+- The repository's merge queue lead checks every deploy, and this workspace defers to it in procedure (owner ruling, 2026-11-17).
+  - A deploy check is at work while a deploy rolls out, the lead assesses or fixes it, or the lead's fix finishes.
+  - `agent-repld merge-queue status -repository here` shows it: its `advance` stands `mediating`, or the lead's finish is landing.
 - While a deploy check is at work, this workspace never contends with it.
   - It never lands, deploys, bounces or restarts anything, pauses the queue, or runs a full suite.
-  - It never prompts, closes, compacts or otherwise acts on the mediator's workspace.
-  - A direct landing's deploy replaces the check the mediator is deciding, and its handover moves the mediator's session mid-turn; a full suite takes the host's cores from the mediator's own gate.
+  - It never prompts, closes, compacts or otherwise acts on the lead's workspace.
+  - A direct landing's deploy replaces the check the lead is deciding, and its handover moves the lead's session mid-turn; a full suite takes the host's cores from the lead's own gate.
   - It works its next change meanwhile, running only the tests that change adds or changes.
-- Watch the mediator as it runs: follow every check through its stages until it ends, with `merge-queue status`, the logs, and the mediator's own turns.
-  - Subscribe to it while a check is at work: `agent-repld workspace subscribe <the mediator> -events turn_ended,needs_input`.
-- A mediator that stalls, fails a round, cannot be made, or decides against the evidence needs remediation itself: diagnose it from its records and fix agent-repl on this workspace's branch.
+- Watch the lead as it runs: follow every check through its stages until it ends, with `merge-queue status`, the logs, and the lead's own turns.
+  - Subscribe to it while a check is at work: `agent-repld workspace subscribe "merge queue" -events turn_ended,needs_input`.
+- A merge queue lead that stalls, fails a round, cannot be made, or decides against the evidence needs remediation itself: diagnose it from its records and fix agent-repl on this workspace's branch.
   - That fix lands like any other, once no check is at work.
-  - When the mediator's own failure is what keeps the check at work, nothing else can end it: land the fix anyway, naming that failure in the changelog line.
+  - When the lead's own failure is what keeps the check at work, nothing else can end it: land the fix anyway, naming that failure in the changelog line.
 
 ### Bypass mode never uses the merge queue, and does its own work
 

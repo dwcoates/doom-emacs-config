@@ -517,6 +517,10 @@ func (c *Client) SetSessionEffort(context.Context, *shimv1.SetSessionEffortReque
 	panic("sessionwatcher must not call SetSessionEffort")
 }
 
+func (c *Client) SetSessionAutoCompaction(context.Context, *shimv1.SetSessionAutoCompactionRequest) (*shimv1.SetSessionAutoCompactionResponse, error) {
+	panic("sessionwatcher must not call SetSessionAutoCompaction")
+}
+
 func (c *Client) SetSessionRemoteControl(context.Context, *shimv1.SetSessionRemoteControlRequest) (*shimv1.SetSessionRemoteControlResponse, error) {
 	panic("sessionwatcher must not call SetSessionRemoteControl")
 }

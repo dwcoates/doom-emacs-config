@@ -165,6 +165,9 @@ type fakeDB struct {
 	// descendsErr fails DescendsFrom.
 	descendsErr  error
 	repositories []wsm.Repository
+	// spaceWithin records the repository each SpaceLeadHeadsNamed read was
+	// within, nil for none.
+	spaceWithin []*wsm.RepoID
 	// listRepositoriesErr fails the repository read, which the slice cannot.
 	listRepositoriesErr error
 	// readRegistryErr fails the registry snapshot (ReadRegistry).
@@ -543,6 +546,9 @@ func (v *fakeVerbs) PassColdGate(_ context.Context, ws ids.WorkspaceID) error {
 
 // fakeVerbs answers whatever the test wired, and records the calls made.
 type fakeVerbs struct {
+	// filings records every FileIntoSpace, and fileErr fails it.
+	filings []filedCall
+	fileErr error
 	// restatedProduction records every RestateProductionChecks, and
 	// restateErr fails it.
 	restatedProduction []merge.RepositoryScope
@@ -1792,6 +1798,18 @@ func (f *fakeMerge) Enqueue(_ context.Context, req merge.Request) error {
 	f.enqueuedBy = append(f.enqueuedBy, req.By)
 	f.requests = append(f.requests, req)
 	return f.enqueueErr
+}
+
+// FileIntoSpace records the filing and answers fileErr.
+func (v *fakeVerbs) FileIntoSpace(_ context.Context, ws ids.WorkspaceID, filing wsm.Filing) error {
+	v.filings = append(v.filings, filedCall{ws: ws, filing: filing})
+	return v.fileErr
+}
+
+// filedCall is one FileIntoSpace a fakeVerbs recorded.
+type filedCall struct {
+	ws     ids.WorkspaceID
+	filing wsm.Filing
 }
 
 func (v *fakeVerbs) OpenInEditor(_ context.Context, _ ids.WorkspaceID, path string, _ *uint32) error {
@@ -4092,7 +4110,26 @@ func (d *fakeDB) WorkspaceHeadsAt(_ context.Context, dirs []string) ([]wsm.Works
 // WorkspaceHeadsNamed answers the heads of the registered workspaces named
 // NAME, by id, or headsErr.
 func (d *fakeDB) WorkspaceHeadsNamed(_ context.Context, name string) ([]wsm.WorkspaceHead, error) {
-	return d.heads(func(ws wsm.Workspace) bool { return ws.Name == name })
+	return d.heads(func(ws wsm.Workspace) bool {
+		return ws.Name == name && (ws.Leads == wsm.LeadsNothing || ws.Leads == wsm.SpaceRepository)
+	})
+}
+
+// SpaceLeadHeadsNamed answers the leads of NAME's spaces as the store does,
+// leads whose own name is NAME standing for spaces of every kind: a
+// repository's lead of any repository, every other lead within WITHIN alone.
+// It records WITHIN.
+func (d *fakeDB) SpaceLeadHeadsNamed(_ context.Context, name string, within *wsm.RepoID) ([]wsm.WorkspaceHead, error) {
+	d.spaceWithin = append(d.spaceWithin, within)
+	return d.heads(func(ws wsm.Workspace) bool {
+		switch {
+		case ws.Leads == wsm.LeadsNothing || ws.Name != name:
+			return false
+		case ws.Leads == wsm.SpaceRepository:
+			return true
+		}
+		return within != nil && ws.Repo == *within
+	})
 }
 
 // heads is the one answer of the head reads: the registered workspaces KEEP

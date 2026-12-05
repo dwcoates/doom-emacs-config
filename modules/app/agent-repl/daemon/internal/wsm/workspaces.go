@@ -57,7 +57,7 @@ const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, ` + rea
 	`(SELECT MAX(turns.started_at) FROM turns WHERE turns.workspace_id = workspaces.id AND turns.thread_question IS NOT NULL), ` +
 	mergeTurnStartedColumn + `, ` +
 	landsIntoColumn + `, children_folded, ` + keepaliveRunColumn + `, visibility, ` +
-	`leads, worktree_owed_at, worktree_owed_failure, ` + leadsDeployMediatorColumn + `, ` + productionMediatorColumn + `, ` +
+	`leads, worktree_owed_at, worktree_owed_failure, auto_compaction_off, ` +
 	emojiAckColumn + `, ` +
 	`COALESCE((SELECT creation_jobs.finish_placement FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id), ''), ` +
 	`EXISTS (SELECT 1 FROM queue_bypass_holders WHERE queue_bypass_holders.workspace_id = workspaces.id), ` +
@@ -83,62 +83,61 @@ const mergeTurnStartedColumn = `(SELECT MAX(turns.started_at) FROM turns WHERE t
 // priority is a decode failure, never a silently substituted default.
 func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 	var (
-		ws             Workspace
-		parent         sql.NullString
-		priority       sql.NullInt64
-		task           sql.NullString
-		selected       sql.NullInt64
-		activity       sql.NullInt64
-		merged         sql.NullInt64
-		spawned        sql.NullInt64
-		created        int64
-		end            sql.NullString
-		compact        bool
-		closes         sql.NullString
-		cleanDir       sql.NullString
-		profileGate    bool
-		commits        sql.NullInt64
-		ended          sql.NullInt64
-		started        sql.NullInt64
-		asked          sql.NullInt64
-		mergeTurn      sql.NullInt64
-		backloggedAt   sql.NullInt64
-		lapsesAt       sql.NullInt64
-		gated          sql.NullInt64
-		closedAt       sql.NullInt64
-		closedBy       sql.NullString
-		closedHow      sql.NullString
-		statusChanged  sql.NullInt64
-		subsection     sql.NullString
-		contextFrom    sql.NullString
-		requestedBy    sql.NullString
-		closeAt        sql.NullInt64
-		closeBy        sql.NullString
-		awaiting       sql.NullString
-		kind           string
-		lastKeepalive  sql.NullInt64
-		cacheCold      sql.NullInt64
-		boundAt        sql.NullInt64
-		nukeOwed       sql.NullInt64
-		owedNone       sql.NullInt64
-		owedFrom       sql.NullInt64
-		visitAt        sql.NullInt64
-		lastWork       sql.NullInt64
-		viewedStatus   sql.NullString
-		interacted     sql.NullInt64
-		landsInto      sql.NullString
-		spawnedStart   sql.NullInt64
-		visibility     string
-		leads          string
-		worktreeOwed   sql.NullInt64
-		owedFailure    sql.NullString
-		deployMediator bool
+		ws            Workspace
+		parent        sql.NullString
+		priority      sql.NullInt64
+		task          sql.NullString
+		selected      sql.NullInt64
+		activity      sql.NullInt64
+		merged        sql.NullInt64
+		spawned       sql.NullInt64
+		created       int64
+		end           sql.NullString
+		compact       bool
+		closes        sql.NullString
+		cleanDir      sql.NullString
+		profileGate   bool
+		commits       sql.NullInt64
+		ended         sql.NullInt64
+		started       sql.NullInt64
+		asked         sql.NullInt64
+		mergeTurn     sql.NullInt64
+		backloggedAt  sql.NullInt64
+		lapsesAt      sql.NullInt64
+		gated         sql.NullInt64
+		closedAt      sql.NullInt64
+		closedBy      sql.NullString
+		closedHow     sql.NullString
+		statusChanged sql.NullInt64
+		subsection    sql.NullString
+		contextFrom   sql.NullString
+		requestedBy   sql.NullString
+		closeAt       sql.NullInt64
+		closeBy       sql.NullString
+		awaiting      sql.NullString
+		kind          string
+		lastKeepalive sql.NullInt64
+		cacheCold     sql.NullInt64
+		boundAt       sql.NullInt64
+		nukeOwed      sql.NullInt64
+		owedNone      sql.NullInt64
+		owedFrom      sql.NullInt64
+		visitAt       sql.NullInt64
+		lastWork      sql.NullInt64
+		viewedStatus  sql.NullString
+		interacted    sql.NullInt64
+		landsInto     sql.NullString
+		spawnedStart  sql.NullInt64
+		visibility    string
+		leads         string
+		worktreeOwed  sql.NullInt64
+		owedFailure   sql.NullString
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &owedFailure, &deployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leads, &worktreeOwed, &owedFailure, &ws.AutoCompactionOff, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
 		return Workspace{}, err
 	}
 	var err error
-	if ws.Leads, err = resolveLeads(leads, deployMediator); err != nil {
+	if ws.Leads, err = parseSpaceKind(leads); err != nil {
 		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "leads", Err: err}
 	}
 	if worktreeOwed.Valid {
@@ -334,9 +333,19 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			return err
 		}
 		// A NEW CHILD IS ONLY EVER MADE UNDER AN OPEN PARENT (family.go).
+		edge := createdEdge(facts.Parent, facts.RequestedBy)
 		if facts.Parent != nil {
 			if err := requireOpenParent(ctx, tx, *facts.Parent); err != nil {
 				return err
+			}
+			// A CREATE STRAIGHT INTO A SPACE IS A FILING (filing.go): the
+			// space's lead follows only the members it created itself (B17).
+			leads, err := workspaceLeads(ctx, tx, *facts.Parent)
+			if err != nil {
+				return err
+			}
+			if leads != LeadsNothing && (facts.RequestedBy == nil || *facts.RequestedBy != *facts.Parent) {
+				edge.Follows = false
 			}
 		}
 		repoDir, err := normalizeDir(facts.RepoDir)
@@ -378,7 +387,7 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			Priority:     facts.Priority,
 			// A CREATE'S PARENT FOLLOWS the child an agent asked for, never
 			// one the user made (parentfollows.go).
-			ParentFollows: createdEdge(facts.Parent, facts.RequestedBy).Follows,
+			ParentFollows: edge.Follows,
 			CreatedAt:     time.Now().UTC(),
 			Effects:       facts.Effects,
 			OneShot:       facts.OneShot,

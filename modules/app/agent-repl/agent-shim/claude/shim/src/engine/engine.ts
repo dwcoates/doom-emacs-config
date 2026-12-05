@@ -69,6 +69,14 @@ export interface Engine {
   /** Change the reasoning effort from the next turn on; resolves after the current turn ends. */
   setSessionEffort(request: shimv1.SetSessionEffortRequest): Promise<shimv1.SetSessionEffortResponse>;
 
+  /**
+   * Turn the vendor's own compaction of a full context on or off, at once, and
+   * on every vendor process the session opens from here on.
+   */
+  setSessionAutoCompaction(
+    request: shimv1.SetSessionAutoCompactionRequest,
+  ): Promise<shimv1.SetSessionAutoCompactionResponse>;
+
   /** Change the mode every subsequent permission gate runs under. */
   setSessionPermissionMode(
     request: shimv1.SetSessionPermissionModeRequest,
@@ -236,6 +244,10 @@ export class NotImplementedEngine implements Engine {
 
   setSessionEffort(): Promise<shimv1.SetSessionEffortResponse> {
     return Promise.reject(unimplemented("SetSessionEffort"));
+  }
+
+  setSessionAutoCompaction(): Promise<shimv1.SetSessionAutoCompactionResponse> {
+    return Promise.reject(unimplemented("SetSessionAutoCompaction"));
   }
 
   setSessionPermissionMode(): Promise<shimv1.SetSessionPermissionModeResponse> {

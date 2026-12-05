@@ -196,6 +196,9 @@ type Deps struct {
 	// Merge steps a waiting merge off its queue for an imperative prompt and
 	// puts it back (merge.Orchestrator).
 	Merge StepAsider
+	// Production pauses a repository's production checks for the user's
+	// prompt to its lead (merge.Orchestrator.PauseProductionForUser).
+	Production ProductionPauser
 	// Imperative judges whether a prompt to a workspace whose merge waits in
 	// line is purely imperative (classifier.ImperativeJudge).
 	Imperative classifier.ImperativeJudge
@@ -237,6 +240,19 @@ type StepAsider interface {
 	// RequeueSteppedAside puts a merge that stepped aside back in line,
 	// answering whether it did.
 	RequeueSteppedAside(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+}
+
+// ProductionPauser is the production checks' pause for the user, seen from
+// the handler (merge.Orchestrator).
+type ProductionPauser interface {
+	// PauseProductionForUser pauses the production checks and the
+	// auto-compaction of the repository WS leads, for the user's prompt to
+	// it, answering checks already paused or off, and a workspace that leads
+	// no repository, as done.
+	PauseProductionForUser(ctx context.Context, ws ids.WorkspaceID) error
+	// ProductionPauseOfLead answers the pause of the repository WS leads,
+	// its queue key, and whether WS leads its repository.
+	ProductionPauseOfLead(ctx context.Context, ws ids.WorkspaceID) (wsm.ProductionPause, wsm.RepoKey, bool, error)
 }
 
 // OwedPlacements is the workspace verbs' owed placement note, seen from the

@@ -213,7 +213,7 @@ func TestTopbarSettersFailOnAWorkspaceTheRosterLacks(t *testing.T) {
 			code := f.run(workspaceNoun, "set", "nobody", flag, "high")
 
 			// Assert
-			if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), `no workspace named "nobody"`) {
+			if code != exitFailure || len(f.client.requests) != 0 || !strings.Contains(f.errOut.String(), `no workspace or space named "nobody"`) {
 				t.Fatalf("exit %d, requests %v, stderr %q; want the unknown name and nothing sent", code, f.client.requests, f.errOut.String())
 			}
 		})

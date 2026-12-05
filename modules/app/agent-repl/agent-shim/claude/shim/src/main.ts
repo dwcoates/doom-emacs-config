@@ -894,6 +894,7 @@ export function queryFactory(
       return vendors.real(
         {
           profile: spec.profile,
+          autoCompaction: spec.autoCompaction,
           cwd,
           workspaceName: spec.workspaceName,
           claudeConfigDir: environment.claudeConfigDir,
@@ -918,6 +919,7 @@ export function queryFactory(
     return Promise.resolve(
       vendors.fake(spec.prompt, spec.canUseTool, {
         profile: spec.profile,
+        autoCompaction: spec.autoCompaction,
         cwd,
         configDir: environment.claudeConfigDir,
         sessionId: boundSessionId(spec.binding),

@@ -85,7 +85,7 @@ func (v *verbs) Interrupt(ctx context.Context, ws ids.WorkspaceID, target Interr
 	// accepted, while the session it will run in is still coming up. Asked
 	// FIRST, before the session is read: the queue answers false once the turn
 	// is the session's, and by then the session already has it in flight.
-	if target.Turn {
+	if target.Turn && target.Only == nil {
 		withdrawn, err := v.deps.TurnStops.WithdrawRevivalTurn(ctx, ws)
 		if err != nil {
 			return InterruptOutcome{}, fmt.Errorf("interrupt %q: %w", ws, err)
@@ -99,6 +99,10 @@ func (v *verbs) Interrupt(ctx context.Context, ws ids.WorkspaceID, target Interr
 
 	running, live := v.deps.Freeness(ws)
 	shim, hasShim := v.deps.Shim(ws)
+	if target.Turn && target.Only != nil && (!live || !hasShim || running.Turn == nil || *running.Turn != *target.Only) {
+		log.Debug(opInterrupt, "the turn the stop names is not running; nothing is stopped", dlog.Context{"only": string(*target.Only)})
+		return InterruptOutcome{NothingRunning: true}, nil
+	}
 	if !live || !hasShim {
 		if target.Turn && v.offerMergeQueue(ctx, log, ws) {
 			return InterruptOutcome{MergeQueueOffered: true}, nil

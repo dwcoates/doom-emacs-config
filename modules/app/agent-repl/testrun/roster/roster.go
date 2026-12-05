@@ -778,7 +778,7 @@ var daemonUnitInputs = map[string][]string{
 // metapromptFiles are every metaprompt file the shim composes a session's
 // metaprompt from (agent-shim/claude/shim/src/metaprompt.ts): its suite reads
 // each back, so each is an input of the shim's and a region every run reads.
-var metapromptFiles = []string{"metaprompt.md", "metaprompt-merge-queue.md", "metaprompt-queue-bypass.md", "metaprompt-deploy-mediator.md", "metaprompt-production-mediator.md"}
+var metapromptFiles = []string{"metaprompt.md", "metaprompt-merge-queue.md", "metaprompt-queue-bypass.md", "metaprompt-lead.md"}
 
 // AlwaysRunRegions are the parts of the repository that only suites which
 // ALWAYS run read: the end-to-end suites' tree and the scripts the harnesses

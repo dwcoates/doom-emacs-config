@@ -183,15 +183,16 @@ through `run.sh --call` (a typed `agent-repld` verb comes once they land on mast
 - `createAgentSubsection {createdBy, name, workspaces: [...]}` creates a
   subsection as a workspace's agent, with its workspaces, in one change; the
   daemon removes it once none of its workspaces is open.
-- To file workspaces into a subsection by name, or gather them into a new
-  one, use the agent API instead: `agent-repld workspace subsections WS` and
-  `agent-repld workspace place WS... -subsection NAME|-new-subsection NAME`
-  (the agent-repl-workspaces skill).
+- To file a workspace into a space (a subsection, its repository's own space,
+  the one-shots) by name, or into a new subsection, use the agent API
+  instead: `agent-repld workspace spaces WS` reads them and `agent-repld
+  workspace set WS -parent SPACE [-new-subsection]` files it (the
+  agent-repl-workspaces skill).
 - Set the request's `byAgent: true` on every arrangement an agent sends.
   The daemon then refuses (`main_workspace_not_sortable`) any placement or
-  `createAgentSubsection` that would move a repository's main workspace, or a
-  family whose root it is: only the user arranges a main workspace, by drag or
-  the sidebar's menus, which send `byAgent` false.
+  `createAgentSubsection` that would move a repository's lead, or a family
+  whose root it is: only the user arranges a repository's lead, by drag or the
+  sidebar's menus, which send `byAgent` false.
 - Copy every ref verbatim from `GetSidebarArrangement`'s answer. A family
   moves whole: placing any workspace places its root, with every ancestor and
   descendant, and a workspace moves only within its own repository

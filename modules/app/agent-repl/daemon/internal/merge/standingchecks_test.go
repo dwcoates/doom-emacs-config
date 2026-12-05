@@ -32,12 +32,12 @@ func mediatorIn(t *testing.T, h *harness, ws ids.WorkspaceID, closed bool) {
 	t.Helper()
 	ctx := context.Background()
 	h.db.mu.Lock()
-	h.db.workspaces[ws] = wsm.Workspace{ID: ws, Name: deployRole.role.Name(), Repo: theRepository, Closed: closed}
+	h.db.workspaces[ws] = wsm.Workspace{ID: ws, Name: wsm.MergeQueueLeadName, Repo: theRepository, Closed: closed}
 	h.db.mu.Unlock()
-	if err := h.db.RecordDeployMediator(ctx, mediationKey(h), ws); err != nil {
+	if err := h.db.RecordMergeQueueLead(ctx, mediationKey(h), ws); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.db.MarkMediatorBriefed(ctx, mediationKey(h)); err != nil {
+	if err := h.db.MarkLeadBriefed(ctx, wsm.SpaceMergeQueue, theRepository); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -76,9 +76,15 @@ func TestMediatorOfMakesOneForAQueueWithNone(t *testing.T) {
 	}{
 		{name: "a queue with no mediator recorded", arrange: func(*testing.T, *harness) {}},
 		{name: "a queue whose recorded mediator is gone from the registry", arrange: func(t *testing.T, h *harness) {
-			if err := h.db.RecordDeployMediator(context.Background(), mediationKey(h), "ws-gone"); err != nil {
+			h.db.mu.Lock()
+			h.db.workspaces["ws-gone"] = wsm.Workspace{ID: "ws-gone", Repo: theRepository}
+			h.db.mu.Unlock()
+			if err := h.db.RecordMergeQueueLead(context.Background(), mediationKey(h), "ws-gone"); err != nil {
 				t.Fatal(err)
 			}
+			h.db.mu.Lock()
+			delete(h.db.workspaces, "ws-gone")
+			h.db.mu.Unlock()
 		}},
 	}
 	for _, tt := range tests {
@@ -92,10 +98,10 @@ func TestMediatorOfMakesOneForAQueueWithNone(t *testing.T) {
 			got, err := h.o.mediatorOf(context.Background(), deployRole, queueOf(t, h), dlog.Context{})
 
 			// Assert
-			if err != nil || got != (standing{ws: "ws-fixer"}) || !slices.Equal(h.checks.made, []string{deployRole.role.Name()}) {
-				t.Fatalf("mediatorOf = (%+v, %v), made %v; want %s made", got, err, h.checks.made, deployRole.role.Name())
+			if err != nil || got != (standing{ws: "ws-fixer"}) || !slices.Equal(h.checks.made, []string{wsm.MergeQueueLeadName}) {
+				t.Fatalf("mediatorOf = (%+v, %v), made %v; want %s made", got, err, h.checks.made, wsm.MergeQueueLeadName)
 			}
-			recorded, found, readErr := h.db.DeployMediatorOf(context.Background(), mediationKey(h))
+			recorded, found, readErr := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository)
 			if readErr != nil || !found || recorded.Workspace != got.ws {
 				t.Fatalf("standing record = (%+v, %v, %v), want the made mediator", recorded, found, readErr)
 			}
@@ -143,7 +149,7 @@ func TestMediatorOfAnswersWhatItCannotDo(t *testing.T) {
 				t.Fatal("mediatorOf = nil, want the failure answered")
 			}
 			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: tt.message,
-				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.MediatorDeploy) }}); !ok {
+				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.SpaceMergeQueue) }}); !ok {
 				t.Fatalf("records = %v, want %q at ERROR naming the deploy role", h.logs.Records(), tt.message)
 			}
 		})
@@ -182,19 +188,56 @@ func TestAMediatorIsMadeAndReadiedAsItsRepositoryConfiguresIt(t *testing.T) {
 	}
 }
 
-func TestAProductionMediatorIsRecordedInItsOwnRole(t *testing.T) {
+func TestTheRepositorysLeadTakesItsProductionChecksAndIsNeverMade(t *testing.T) {
 	// Arrange
 	h := checked(t)
 	owe(t, h)
+	withRepositoryLead(t, h)
 
 	// Act
 	got, err := h.o.mediatorOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
 
 	// Assert
-	recorded, found, err2 := h.db.checks.StandingMediatorOf(context.Background(), wsm.MediatorProduction, mediationKey(h))
-	_, deployFound, err3 := h.db.checks.StandingMediatorOf(context.Background(), wsm.MediatorDeploy, mediationKey(h))
-	if err != nil || err2 != nil || err3 != nil || !found || recorded.Workspace != got.ws || deployFound || !slices.Equal(h.checks.made, []string{wsm.MediatorProduction.Name()}) {
-		t.Fatalf("mediatorOf = (%+v, %v), recorded (%+v, %v, %v), deploy %v (%v), made %v; want only a production mediator made", got, err, recorded, found, err2, deployFound, err3, h.checks.made)
+	_, mergeQueueFound, err2 := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository)
+	if err != nil || err2 != nil || got.ws != "ws-fixer" || mergeQueueFound || len(h.checks.made) != 0 {
+		t.Fatalf("mediatorOf = (%+v, %v), merge queue lead %v (%v), made %v; want the repository's lead and nothing made", got, err, mergeQueueFound, err2, h.checks.made)
+	}
+}
+
+func TestARepositoryWithNoLeadOfItsOwnIsAnErrorNeverALeadMade(t *testing.T) {
+	// Arrange: a broken store, whose repository's registration left no lead.
+	h := checked(t)
+	owe(t, h)
+
+	// Act
+	_, err := h.o.mediatorOf(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
+
+	// Assert
+	if !errors.Is(err, wsm.ErrNoRepositoryLead) || len(h.checks.made) != 0 {
+		t.Fatalf("mediatorOf = %v, made %v; want ErrNoRepositoryLead and nothing made", err, h.checks.made)
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation,
+		Message: "the repository has no lead of its own space, which its registration makes; its checks wait"}); !ok {
+		t.Fatalf("records = %v, want the missing lead at ERROR", h.logs.Records())
+	}
+}
+
+func TestReadyingTheRepositorysLeadLeavesItsCheckoutAndItsModel(t *testing.T) {
+	// Arrange: the repository configures a production model.
+	h := checked(t)
+	model := "fable"
+	h.config.ProductionChecks = &repoconfigv1.ProductionChecks{Agent: &repoconfigv1.MediatorAgent{Model: &model}}
+	owe(t, h)
+	withRepositoryLead(t, h)
+
+	// Act
+	got, err := h.o.readyMediator(context.Background(), productionRole, queueOf(t, h), dlog.Context{})
+
+	// Assert: the main checkout is never refreshed, the user's model and
+	// effort stand, and the lead is not shown for its brief.
+	if err != nil || got.ws != "ws-fixer" || len(h.checks.refreshed) != 0 || len(h.checks.efforts) != 0 || len(h.checks.agents) != 0 ||
+		len(h.checks.resumed) != 0 {
+		t.Fatalf("readyMediator = (%+v, %v), refreshed %v, efforts %v, agents %v, resumed %v", got, err, h.checks.refreshed, h.checks.efforts, h.checks.agents, h.checks.resumed)
 	}
 }
 
@@ -226,7 +269,7 @@ func TestReadyMediatorAnswersWhatItCannotDo(t *testing.T) {
 				t.Fatal("readyMediator = nil, want the failure answered")
 			}
 			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opMediation, Message: tt.message,
-				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.MediatorDeploy) }}); !ok {
+				Match: func(r dlog.Record) bool { return r.Context["role"] == string(wsm.SpaceMergeQueue) }}); !ok {
 				t.Fatalf("records = %v, want %q at ERROR naming the deploy role", h.logs.Records(), tt.message)
 			}
 		})
@@ -486,6 +529,27 @@ func mediatorInSight(t *testing.T, h *harness, backlogged bool) {
 	record.Backlogged = backlogged
 	h.db.workspaces["ws-fixer"] = record
 	h.db.mu.Unlock()
+}
+
+func TestTheRepositorysLeadIsNeverShownByItsChecks(t *testing.T) {
+	// Arrange: a backlogged repository's lead; whether a lead may be
+	// backlogged is the owner's to rule, so its checks leave it as it is.
+	h := production(t)
+	owe(t, h)
+	h.db.mu.Lock()
+	record := h.db.workspaces["ws-fixer"]
+	record.Backlogged = true
+	h.db.workspaces["ws-fixer"] = record
+	h.db.mu.Unlock()
+
+	// Act
+	h.o.keepMediatorShown(context.Background(), productionRole, productionQueueOf(t, h))
+	_, err := h.o.readyMediator(context.Background(), productionRole, productionQueueOf(t, h), dlog.Context{})
+
+	// Assert
+	if err != nil || len(h.checks.resumed) != 0 {
+		t.Fatalf("readyMediator = %v, shown %v; want the lead left backlogged", err, h.checks.resumed)
+	}
 }
 
 func TestTheMediatorIsKeptInSightWhateverItsCheck(t *testing.T) {
@@ -772,8 +836,9 @@ func TestServingWidenedRunsTheMediationPass(t *testing.T) {
 
 func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
 	// Arrange: the first make is held until the second ask has started.
-	h := production(t)
-	q := productionQueueOf(t, h)
+	h := checked(t)
+	owe(t, h)
+	q := queueOf(t, h)
 	entered, release := make(chan struct{}, 2), make(chan struct{})
 	h.checks.onCreate = func() {
 		entered <- struct{}{}
@@ -782,7 +847,7 @@ func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
 	var wg sync.WaitGroup
 	ask := func() {
 		defer wg.Done()
-		if _, err := h.o.mediatorOf(context.Background(), productionRole, q, dlog.Context{}); err != nil {
+		if _, err := h.o.mediatorOf(context.Background(), deployRole, q, dlog.Context{}); err != nil {
 			t.Errorf("mediatorOf: %v", err)
 		}
 	}
@@ -796,7 +861,7 @@ func TestTwoAsksForAMediatorAtOnceMakeOne(t *testing.T) {
 	wg.Wait()
 
 	// Assert
-	if !slices.Equal(h.checks.made, []string{wsm.MediatorProduction.Name()}) {
-		t.Fatalf("made %v, want one production mediator", h.checks.made)
+	if !slices.Equal(h.checks.made, []string{wsm.MergeQueueLeadName}) {
+		t.Fatalf("made %v, want one merge queue lead", h.checks.made)
 	}
 }

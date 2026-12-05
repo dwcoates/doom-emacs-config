@@ -1549,7 +1549,7 @@ like an improvement still needs that conversation. Code:
   fails the merge in tests without running (`run.testAndFix`,
   `run.failedHead`, kept in the progress record as `fix_from_head`): it would
   spend a whole run to fail as before.
-- **A race is found by the daemon, and its fix is the deploy mediator's**
+- **A race is found by the daemon, and its fix is the merge queue lead's**
   (owner ruling, 2026-11-25). Every gate's runner writes its typed results
   beside its log (`AGENT_REPL_TEST_EVENTS_FILE`), each test under the digest
   of the inputs it reads: its file's own key in a batch, so a targeted rerun
@@ -1557,7 +1557,7 @@ like an improvement still needs that conversation. Code:
   in a gate and then passed on the same digest, in the repair's rerun or any
   later gate, failed for no change of the code it ran: the daemon records it
   as the repository's race finding (`daemon/internal/merge/racefindings.go`),
-  one per test, and every open one is put to the deploy mediator's next check,
+  one per test, and every open one is put to the merge queue lead's next check,
   which dispatches its fix. A fixing attempt that commits nothing while every
   test its gate failed is such a finding runs the suites again on the same
   head; any other failure keeps the rule above.

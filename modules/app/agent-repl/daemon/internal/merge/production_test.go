@@ -42,7 +42,19 @@ func production(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h.now = deployStarted.Add(time.Minute)
+	withRepositoryLead(t, h)
 	return h
+}
+
+// withRepositoryLead registers the repository's own lead, ws-fixer, which
+// takes its production checks (ruling B16). A repository's registration makes
+// it in production, so the checks never do.
+func withRepositoryLead(t *testing.T, h *harness) {
+	t.Helper()
+	h.db.mu.Lock()
+	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: "main (repo)", Repo: theRepository, Leads: wsm.SpaceRepository}
+	h.db.mu.Unlock()
+	h.db.recordRepositoryLead(theRepository, "ws-fixer")
 }
 
 // deployEnds owes the production span of the deploy at deployStarted and
@@ -197,8 +209,8 @@ func TestADueSpanIsToldToTheProductionMediatorWithItsSiteFile(t *testing.T) {
 	if err != nil || !strings.Contains(string(file), "aaaaaaaaaaaa") || !strings.Contains(submittedText(told[0]), path) {
 		t.Fatalf("site file %s = (%q, %v), brief %q; want the new site listed and named", path, file, err, submittedText(told[0]))
 	}
-	if !slices.Equal(h.checks.made, []string{wsm.MediatorProduction.Name()}) {
-		t.Fatalf("made %v, want the production mediator", h.checks.made)
+	if len(h.checks.made) != 0 {
+		t.Fatalf("made %v, want nothing made: the repository's lead takes the checks", h.checks.made)
 	}
 	if c, err := h.db.ProductionCheckOf(context.Background(), mediationKey(h)); err != nil || c != nil {
 		t.Fatalf("after the decision the check to decide = (%+v, %v), want none", c, err)

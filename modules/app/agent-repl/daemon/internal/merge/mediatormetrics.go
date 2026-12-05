@@ -204,7 +204,7 @@ func finishRunEnd(f wsm.RemediationFinish) string {
 // be read is recorded at ERROR, and the turn goes unmetered.
 func (o *orchestrator) MediatorTurnSpent(ctx context.Context, ws wsm.WorkspaceID, spend footer.TurnSpent) {
 	fields := dlog.Context{"workspace": string(ws), "turn": string(spend.Turn)}
-	repo, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read whether the workspace whose turn ended is a deploy mediator; its turn's tokens are not metered", withField(fields, "error", err.Error()))
 		return

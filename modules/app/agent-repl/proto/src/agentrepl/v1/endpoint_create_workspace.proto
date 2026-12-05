@@ -679,8 +679,15 @@ message CreateWorkspaceError {
     // recorded with the log sites it owns and lands at the front of the
     // queue.
     CreateWorkspaceRequestedByProductionMediator requested_by_production_mediator = 64;
+    // The create's parent is its repository's merge queue lead: a workspace
+    // joins the merge queue's space only by joining the queue, through a
+    // merge, never by a create. Nothing was created.
+    CreateWorkspaceMergeQueueSpace merge_queue_space = 72;
   }
 }
+// A create into the merge queue's space. DELIBERATELY EMPTY: the request
+// named the merge queue's lead as the parent.
+message CreateWorkspaceMergeQueueSpace {}
 // A placement on a child workspace.
 message CreateWorkspacePlacementOnChild {
   // The sentence naming the child's owner as the one whose place it takes.

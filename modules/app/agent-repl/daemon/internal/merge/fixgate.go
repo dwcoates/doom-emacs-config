@@ -122,7 +122,7 @@ func fixGateRow(f wsm.RemediationFinish, attempt int, card *frontendv1.FeedFixGa
 // fixGateLogPath resolves deploy mediator WS's own gate log for ROUND, or
 // answers false when WS is no deploy mediator (TestLogPath).
 func (o *orchestrator) fixGateLogPath(ctx context.Context, ws ids.WorkspaceID, round int) (string, bool, error) {
-	_, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	_, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil || !isMediator {
 		return "", false, err
 	}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,9 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/workspacefind"
+	"agent-repld/internal/wsm"
 )
 
 // LocateWorkspace answers which workspace a name, a directory, or a directory
@@ -29,7 +32,14 @@ func (s *server) LocateWorkspace(
 	if err != nil {
 		return nil, err
 	}
-	records, lerr := workspacefind.Candidates(ctx, s.deps.DB, by)
+	if named := req.Msg.GetNamed(); named.GetWithin() != nil {
+		within, werr := s.locateWithin(ctx, named)
+		if werr != nil {
+			return nil, fail(s.log, rpc, fmt.Errorf("read the repository a name's spaces are within: %w", werr))
+		}
+		by.Within = within
+	}
+	records, lerr := workspacefind.ReadCandidates(ctx, s.deps.DB, by)
 	if lerr != nil {
 		return nil, fail(s.log, rpc, fmt.Errorf("read the workspaces the locate could name: %w", lerr))
 	}
@@ -39,13 +49,13 @@ func (s *server) LocateWorkspace(
 	}
 	located := workspacefind.Locate(records, roster, by)
 	refs := make([]*workspacev1.WorkspaceRef, 0, len(located))
-	ids := make([]string, 0, len(located))
+	locatedIDs := make([]string, 0, len(located))
 	for _, ws := range located {
 		refs = append(refs, ws.Ref())
-		ids = append(ids, string(ws.ID))
+		locatedIDs = append(locatedIDs, string(ws.ID))
 	}
 	s.log.Debug("daemon.server.locate_workspace", "located the workspaces a name or directory names", dlog.Context{
-		"name": by.Name, "at": by.At, "containing": by.Containing, "located": ids, "roster_revision": roster.GetRevision()})
+		"name": by.Name, "within": ids.Optional(by.Within), "at": by.At, "containing": by.Containing, "located": locatedIDs, "roster_revision": roster.GetRevision()})
 	return connect.NewResponse(&agentreplv1.LocateWorkspaceResponse{Result: &agentreplv1.LocateWorkspaceResponse_Success{
 		Success: &agentreplv1.LocateWorkspaceSuccess{Workspaces: refs}}}), nil
 }
@@ -70,4 +80,30 @@ func locateByOf(req *agentreplv1.LocateWorkspaceRequest) (workspacefind.LocateBy
 		return workspacefind.LocateBy{Containing: by.Containing.GetDir()}, nil
 	}
 	return workspacefind.LocateBy{}, invalid("by", "a locate names a name, a directory or a containing directory")
+}
+
+// locateWithin answers the repository NAMED's spaces are within, nil when
+// the daemon holds none by it: a repository or workspace the daemon does not
+// hold matches no space, as the contract says, so the name is still matched
+// as a workspace's.
+func (s *server) locateWithin(ctx context.Context, named *agentreplv1.LocateWorkspaceNamed) (*wsm.RepoID, error) {
+	if of := named.GetRepositoryOf(); of != nil {
+		head, err := s.deps.DB.WorkspaceHead(ctx, wsm.WorkspaceID(of.GetId()))
+		if errors.Is(err, wsm.ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &head.Repo, nil
+	}
+	repos, err := s.deps.DB.ListRepositories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	repository := named.GetRepository()
+	if repo, found := wsm.RepositoryNamed(repos, wsm.RepoID(repository.GetId()), repository.GetDir()); found {
+		return &repo.ID, nil
+	}
+	return nil, nil
 }

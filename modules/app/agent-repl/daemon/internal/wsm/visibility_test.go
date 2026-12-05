@@ -202,7 +202,6 @@ func TestRuns(t *testing.T) {
 		{name: "a backlogged one-shot does not run, as only a fold spares", ws: Workspace{OneShot: true, Backlogged: true}, want: false},
 		{name: "an unfolded one-shot that is not visible does not run", ws: Workspace{OneShot: true}, want: false},
 		{name: "a backlogged standing deploy check runs", ws: Workspace{Backlogged: true, Leads: SpaceMergeQueue}, want: true},
-		{name: "a backlogged production mediator runs", ws: Workspace{Backlogged: true, ProductionMediator: true}, want: true},
 		{name: "a thread that is not visible does not run", ws: Workspace{Kind: WorkspaceKindThread}, want: false},
 	}
 	for _, tc := range cases {
@@ -230,7 +229,6 @@ func TestKeepaliveHeld(t *testing.T) {
 		{name: "a backlogged workspace the user is looking at keeps its cache warm", ws: Workspace{Backlogged: true, Current: true}, want: false},
 		{name: "a reopened merged backlogged workspace lets its cache lapse", ws: Workspace{Backlogged: true, MergedAt: &merged}, want: true},
 		{name: "a backlogged standing deploy check keeps its cache warm", ws: Workspace{Backlogged: true, Leads: SpaceMergeQueue}, want: false},
-		{name: "a backlogged production mediator keeps its cache warm", ws: Workspace{Backlogged: true, ProductionMediator: true}, want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

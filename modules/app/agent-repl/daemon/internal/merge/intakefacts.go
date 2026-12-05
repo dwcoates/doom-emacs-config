@@ -256,7 +256,7 @@ func (o *orchestrator) mediatorOnly(ctx context.Context, ws ids.WorkspaceID, fie
 	// THE TWO MEDIATORS SHARE THE IGNORED KINDS (owner ruling, 2026-11-23):
 	// either may record or withdraw one.
 	for _, r := range []mediatorRole{deployRole, productionRole} {
-		_, isMediator, err := o.deps.DB.StandingMediatorRepoOf(ctx, r.role, ws)
+		_, isMediator, err := o.queueOfLead(ctx, r.role, ws)
 		if err != nil {
 			o.deps.Log.Global().Error(opMediation, "could not read whether the workspace changing the ignored records is a mediator", withField(r.roleFields(fields), "error", err.Error()))
 			return err

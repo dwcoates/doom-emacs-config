@@ -54,26 +54,27 @@ func MediatorAgentOf(cfg *repoconfigv1.MediatorAgent) MediatorAgent {
 	return agent
 }
 
-// mediatorSpec is the create of the standing mediator of ROLE of the
-// repository at REPODIR: shown, since it stands in its repository's section
-// for good (owner ruling, 2026-11-19), on MODEL, with no initial prompt. Its
-// name and branch are the role's name (wsm.MediatorRole.Name), which no other
-// workspace may take (IsStandingName).
-func mediatorSpec(repoDir string, role wsm.MediatorRole, model string) CreateSpec {
+// mediatorSpec is the create of the merge queue lead of the repository at
+// REPODIR: shown, since it stands in its repository's section for good
+// (owner ruling, 2026-11-19), on MODEL, with no initial prompt. Its name and
+// branch are wsm.MergeQueueLeadName, which no other workspace may take
+// (IsStandingName).
+func mediatorSpec(repoDir string, model string) CreateSpec {
 	spec := NewCreateSpec(lifecycleconfig.OriginatorUserOrWorkspace)
-	spec.RepoDir, spec.Name, spec.Model = repoDir, role.Name(), model
+	spec.RepoDir, spec.Name, spec.Model = repoDir, wsm.MergeQueueLeadName, model
 	spec.standing = true
 	return spec
 }
 
-// CreateMediator implements Verbs: makes a repository's standing mediator,
-// unprompted, on the model CFG configures (MediatorAgentOf).
+// CreateMediator implements Verbs: makes a repository's merge queue lead,
+// unprompted, on the model CFG configures (MediatorAgentOf). The repository's
+// own lead is registered with its repository, so it is never made here.
 //
 // IT IS MADE IN REMOTE CONTROL (owner ruling, 2026-11-16): the user settles
 // an escalation from wherever they are, so its mode is recorded on before
 // its first session starts, which puts the mode in force at bring-up.
-func (v *verbs) CreateMediator(ctx context.Context, repoDir string, role wsm.MediatorRole, cfg *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
-	spec := mediatorSpec(repoDir, role, MediatorAgentOf(cfg).Model)
+func (v *verbs) CreateMediator(ctx context.Context, repoDir string, cfg *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
+	spec := mediatorSpec(repoDir, MediatorAgentOf(cfg).Model)
 	fields := dlog.Context{"repo": spec.RepoDir, "name": spec.Name, "model": spec.Model}
 	made, err := v.Create(ctx, spec)
 	if err != nil {
@@ -300,7 +301,7 @@ func (v *verbs) AnswerDeployCheckColdGate(ctx context.Context, ws wsm.WorkspaceI
 	// gates again on workspaces this daemon has not adopted yet (2026-11-17
 	// 13:24: five not_yet_adopted ERRORs, none a deploy check).
 	record, err := v.deps.DB.Workspace(ctx, ws)
-	if err != nil || !record.IsMediator() {
+	if err != nil || !record.LeadsMergeQueue() {
 		return err
 	}
 	log := v.deps.Log.WorkspaceOrCentral(record.Dir).With(dlog.Context{"workspace": string(ws)})

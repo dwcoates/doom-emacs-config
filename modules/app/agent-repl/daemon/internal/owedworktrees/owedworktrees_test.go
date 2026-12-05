@@ -3,6 +3,7 @@ package owedworktrees
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -448,5 +449,29 @@ func TestAwaitAnswersAFailedRead(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "database is locked") {
 		t.Fatalf("Await = %v, want the read's failure", err)
+	}
+}
+
+func TestMakeAllTakesALeadForgottenWithItsRepositoryAsNoFailure(t *testing.T) {
+	// Arrange
+	h := newHarness(t, succeed)
+	h.db.settleErr = fmt.Errorf("wsm: workspace %s owing its worktree: %w", lead, wsm.ErrNotFound)
+	latch := h.s.latch(lead)
+
+	// Act
+	h.s.makeAll(context.Background())
+
+	// Assert
+	const message = "a lead was forgotten with its repository while its worktree was being made; nothing is owed"
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op, Message: message}); !ok {
+		t.Fatalf("records = %+v, want %q at INFO", h.logs.Records(), message)
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op}); ok {
+		t.Fatalf("records = %+v, want no ERROR for a forgotten lead", h.logs.Records())
+	}
+	select {
+	case <-latch:
+	default:
+		t.Fatal("the latch of a forgotten lead stayed shut, so a session start awaiting it would wait out its bound")
 	}
 }

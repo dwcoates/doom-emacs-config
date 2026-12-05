@@ -107,6 +107,7 @@ var createRefusalArms = map[string]bool{
 	"unknown_context_workspace":     true,
 	"parent_not_open":               true,
 	ArmUnknownOwner:                 true,
+	ArmMergeQueueSpace:              true,
 	ArmUnknownLandingTarget:         true,
 	ArmUnknownRequester:             true,
 	ArmUnknownSourceBranch:          true,

@@ -90,6 +90,14 @@ export function setSessionEffortRequest(): shimv1.SetSessionEffortRequest {
   return create(shimv1.SetSessionEffortRequestSchema, { effort: conversationv1.AgentEffortLevel.HIGH });
 }
 
+export function setSessionAutoCompactionRequest(): shimv1.SetSessionAutoCompactionRequest {
+  return create(shimv1.SetSessionAutoCompactionRequestSchema, {
+    autoCompaction: create(shimv1.SessionProfileAgentAutoCompactionSchema, {
+      setting: { case: "off", value: create(shimv1.SessionProfileAgentAutoCompactionOffSchema, {}) },
+    }),
+  });
+}
+
 export function setSessionPermissionModeRequest(): shimv1.SetSessionPermissionModeRequest {
   return create(shimv1.SetSessionPermissionModeRequestSchema, { permissionMode: permissionMode() });
 }

@@ -121,6 +121,8 @@ import {
   rollBackSessionRefused,
   rollBackSessionSucceeded,
   sessionFault,
+  setSessionAutoCompactionRefused,
+  setSessionAutoCompactionSucceeded,
   setSessionEffortRefused,
   setSessionModelRefused,
   setSessionPermissionModeRefused,
@@ -149,7 +151,15 @@ import {
   type TranscriptIndex,
 } from "./rollback.js";
 import { settleable, type Settleable } from "./settleable.js";
-import { MERGE_QUEUE_SKILL, profileFromProto, type SessionProfile } from "./profile.js";
+import {
+  MERGE_QUEUE_SKILL,
+  autoCompactionFromProto,
+  autoCompactionToProto,
+  profileFromProto,
+  startingAutoCompaction,
+  type AutoCompaction,
+  type SessionProfile,
+} from "./profile.js";
 import type { EngineFold, FoldContext, LastChange } from "./fold-context.js";
 import { normalizeModel, SYNTHETIC_MODEL } from "../model.js";
 import { TRUST_KEY, VENDOR_CONFIG_FILE, trustRoot } from "../trust.js";
@@ -274,6 +284,13 @@ const LOGGER = bindLog("shim.engine.session", { component: "shim-engine-session"
 export interface QuerySpec {
   /** The kind of session: what the vendor is given (settings, tools, prompt). */
   readonly profile: SessionProfile;
+  /**
+   * Whether the vendor compacts a full context on its own: the session's
+   * setting in force when the query opens. Filled by the engine's one query
+   * opener (`openQuery`), never by a call site, so every vendor process the
+   * session opens starts under the same setting.
+   */
+  readonly autoCompaction: AutoCompaction;
   readonly binding: VendorBinding;
   /**
    * The workspace's name, as StartSession stated it
@@ -1253,6 +1270,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    */
   let profile: SessionProfile | undefined;
   /**
+   * Whether the vendor compacts a full context on its own: the profile's at
+   * StartSession (unset is on), then whatever SetSessionAutoCompaction last
+   * recorded. Every query the session opens starts under it (`openQuery`).
+   */
+  let autoCompaction: AutoCompaction = "on";
+  /**
    * The mode in force. `auto` IS THE UNSTATED MODE (owner ruling 2026-09-14):
    * a `StartSession{fresh}` that names no mode, and a resume whose transcript
    * states none, both run under the classifier-gated `auto` rather than the
@@ -2177,7 +2200,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         vendorSessionId: () => (started && identity !== undefined ? identity.vendorSessionId : undefined),
         cut: revisionCut,
         build: ({ parentSessionId, upTo }, prompt, abortController) =>
-          deps.createQuery({
+          openQuery({
             profile: sessionProfile(),
             binding: { kind: "ephemeral_fork", parentSessionId },
             workspaceName: requireWorkspaceName(),
@@ -2559,7 +2582,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         // switched the skill off, and a catalog still listing it means the
         // switch did not take, so the agent can read the rules it bypasses.
         const active = sessionProfile();
-        if (active.kind === "agent" && active.landing !== "through_queue" && commands.some((command) => command.name === MERGE_QUEUE_SKILL)) {
+        if (active.kind === "agent" && active.landing === "bypassing_queue" && commands.some((command) => command.name === MERGE_QUEUE_SKILL)) {
           LOGGER.error(
             { skill: MERGE_QUEUE_SKILL, landing: active.landing, commands: commands.length, detail: `the catalog still lists ${MERGE_QUEUE_SKILL}` },
             "a bypassing session lists the merge-queue skill its start switched off",
@@ -5784,7 +5807,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const controller = new AbortController();
     const sessionKind = sessionProfile().kind;
     const child: VendorChild = { spawned: false, ended: settleable<VendorEnd>() };
-    const created = await deps.createQuery({
+    const created = await openQuery({
       profile: sessionProfile(),
       // EVERY AGENT SESSION'S QUERY ECHOES ITS USER MESSAGES, so Remote
       // Control can be turned on without a new vendor process
@@ -5858,6 +5881,16 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       "prompts typed on claude.ai that were waiting for a turn are let go with their query; none of them started one",
     );
     remotePromptsWaiting = [];
+  }
+
+  /**
+   * THE ONE PLACE A QUERY OF THIS SESSION IS OPENED: the session's own, a
+   * replacement, a revision's fork and a parked keep-alive alike. It states
+   * the session's auto-compaction in force, so every vendor process the
+   * session opens holds the setting, and no call site can forget it.
+   */
+  function openQuery(spec: Omit<QuerySpec, "autoCompaction">): Promise<QueryLike> {
+    return deps.createQuery({ ...spec, autoCompaction });
   }
 
   /** The session's profile; a query before StartSession set it is a bug. */
@@ -6126,6 +6159,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // states it in the system prompt.
     workspaceName = request.workspaceName;
     profile = profileFromProto(request.profile);
+    autoCompaction = startingAutoCompaction(request.profile);
     // WHEN THIS ATTEMPT BEGAN, for the failed start's record: how long the
     // vendor was given before the start was refused is half its diagnosis.
     const startBeganMs = deps.nowMs();
@@ -8214,6 +8248,48 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   }
 
   /**
+   * Turn the vendor's own compaction of a full context on or off
+   * (shim.v1.SetSessionAutoCompaction). APPLIED AT ONCE, never deferred to
+   * the turn's end as an effort change is: the vendor takes a flag setting
+   * between its requests. The setting is recorded as the session's FIRST, so
+   * every vendor process opened from here on starts under it (`openQuery`),
+   * then merged into the live query's flag layer.
+   */
+  async function setSessionAutoCompaction(
+    request: shimv1.SetSessionAutoCompactionRequest,
+  ): Promise<shimv1.SetSessionAutoCompactionResponse> {
+    if (!started) {
+      return setSessionAutoCompactionRefused({ kind: "noSession" }, "no session has been started on this shim");
+    }
+    if (request.autoCompaction === undefined) {
+      // The validator refuses an unset setting before the engine is reached.
+      throw new Error("shim session: SetSessionAutoCompaction reached the engine with no setting");
+    }
+    const asked = autoCompactionFromProto(request.autoCompaction);
+    autoCompaction = asked;
+    const active = query;
+    if (active === undefined) {
+      LOGGER.info(
+        { auto_compaction: asked },
+        "SetSessionAutoCompaction found no live vendor query; the setting is recorded for the next one the session opens",
+      );
+      return setSessionAutoCompactionRefused(
+        { kind: "noSession" },
+        "the session's vendor query is gone; the setting holds for the next vendor process the session opens",
+      );
+    }
+    try {
+      await active.applyFlagSettings({ autoCompactEnabled: asked === "on" });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      LOGGER.info({ auto_compaction: asked, cause: detail }, "the vendor refused the auto-compaction change");
+      return setSessionAutoCompactionRefused({ kind: "vendorRefused" }, detail);
+    }
+    LOGGER.info({ auto_compaction: asked }, "changed the session's auto-compaction");
+    return setSessionAutoCompactionSucceeded(autoCompactionToProto(asked));
+  }
+
+  /**
    * The pre-hibernation directive.
    *
    * IT STOPS THE SHIM AND THAT IS ALL IT DOES (owner's ruling, 2026-09-20).
@@ -8308,7 +8384,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         nowMs: deps.nowMs,
         spend: measurements.vendorSpend,
         createQuery: (spec) =>
-          deps.createQuery({
+          openQuery({
             profile: spec.profile,
             binding: { kind: "resume", resumeSessionId: spec.vendorSessionId },
             workspaceName: requireWorkspaceName(),
@@ -9256,6 +9332,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     setSessionEffort: afterRestart(setSessionEffort),
     setSessionPermissionMode: afterRestart(setSessionPermissionMode),
     setSessionRemoteControl: afterRestart(setSessionRemoteControl),
+    setSessionAutoCompaction: afterRestart(setSessionAutoCompaction),
     hibernate: afterRestart(hibernate),
     sendKeepalive: afterRestart(sendKeepalive),
     retryVendorErrorNow: afterRestart(retryVendorErrorNow),

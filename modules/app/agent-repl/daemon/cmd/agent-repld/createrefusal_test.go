@@ -88,6 +88,7 @@ var createRefusals = func() []describedRefusal {
 		set("requested_by_production_mediator", "requested_by_production_mediator",
 			&agentreplv1.CreateWorkspaceRequestedByProductionMediator{Workspace: ref("/w/p"), Detail: "dispatch it"},
 			"the requester at /w/p is its repository's production mediator, which creates its children only by dispatching them: dispatch it"),
+		plain("merge_queue_space", "a workspace joins the merge queue's space only by joining the queue, never by a create"),
 	}
 	cases = append(cases, parentNotOpenCases(e, "create it again")...)
 	return []describedRefusal{{name: "create", empty: e, oneof: "cause", cases: cases,

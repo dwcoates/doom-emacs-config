@@ -141,10 +141,41 @@ func (*LocateWorkspaceRequest_At) isLocateWorkspaceRequest_By() {}
 
 func (*LocateWorkspaceRequest_Containing) isLocateWorkspaceRequest_By() {}
 
+// A name, which is a workspace's name or a SPACE's name. A space is a
+// repository, a subsection, the merge queue or the one-shots, and it is
+// located as the workspace that leads it, since a space is its lead's row.
+// Every located workspace matches the name as one of these:
+//   - a workspace whose own name is the name, as today, of any repository. A
+//     lead of a subsection, the merge queue or the one-shots is never matched
+//     by its own name, only as its space below, so two repositories'
+//     same-named subsections never collide outside `within`;
+//   - the lead of a REPOSITORY whose name (its main checkout directory's base
+//     name) is the name, of any repository;
+//   - the lead of a SUBSECTION, of the MERGE QUEUE or of the ONE-SHOTS of the
+//     repository `within` names, whose space's name is the name: a
+//     subsection's name, "merge queue", or the one-shots space's name ("One-shots"
+//     until the user renames it). Space names match case-insensitively, after
+//     trimming.
+//
+// A name that matches a space and a workspace answers both, which the caller
+// refuses as ambiguous, naming both.
 type LocateWorkspaceNamed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The workspace's name, as `workspace list` shows it. Not blank.
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The workspace's or the space's name, as `workspace list` or `workspace
+	// spaces` shows it. Not blank.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The repository whose subsections, merge queue and one-shots the name may
+	// name: the calling workspace's, or the repository a command files a
+	// workspace into a space of, since a space holds only workspaces of its own
+	// repository. UNSET: the name matches no subsection, merge queue or
+	// one-shots space, only workspaces and repositories. A repository the
+	// daemon does not hold, or a workspace it does not hold, matches no space.
+	//
+	// Types that are valid to be assigned to Within:
+	//
+	//	*LocateWorkspaceNamed_Repository
+	//	*LocateWorkspaceNamed_RepositoryOf
+	Within        isLocateWorkspaceNamed_Within `protobuf_oneof:"within"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -185,6 +216,51 @@ func (x *LocateWorkspaceNamed) GetName() string {
 	}
 	return ""
 }
+
+func (x *LocateWorkspaceNamed) GetWithin() isLocateWorkspaceNamed_Within {
+	if x != nil {
+		return x.Within
+	}
+	return nil
+}
+
+func (x *LocateWorkspaceNamed) GetRepository() *v1.RepositoryRef {
+	if x != nil {
+		if x, ok := x.Within.(*LocateWorkspaceNamed_Repository); ok {
+			return x.Repository
+		}
+	}
+	return nil
+}
+
+func (x *LocateWorkspaceNamed) GetRepositoryOf() *v1.WorkspaceRef {
+	if x != nil {
+		if x, ok := x.Within.(*LocateWorkspaceNamed_RepositoryOf); ok {
+			return x.RepositoryOf
+		}
+	}
+	return nil
+}
+
+type isLocateWorkspaceNamed_Within interface {
+	isLocateWorkspaceNamed_Within()
+}
+
+type LocateWorkspaceNamed_Repository struct {
+	// The repository itself, as a create names it.
+	Repository *v1.RepositoryRef `protobuf:"bytes,2,opt,name=repository,proto3,oneof"`
+}
+
+type LocateWorkspaceNamed_RepositoryOf struct {
+	// The repository a workspace sits in, which the daemon reads: the calling
+	// workspace's, or the workspace being filed's, so the caller reads no
+	// status to scope a name.
+	RepositoryOf *v1.WorkspaceRef `protobuf:"bytes,3,opt,name=repository_of,json=repositoryOf,proto3,oneof"`
+}
+
+func (*LocateWorkspaceNamed_Repository) isLocateWorkspaceNamed_Within() {}
+
+func (*LocateWorkspaceNamed_RepositoryOf) isLocateWorkspaceNamed_Within() {}
 
 type LocateWorkspaceAt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -402,9 +478,14 @@ const file_agentrepl_v1_endpoint_locate_workspace_proto_rawDesc = "" +
 	"\n" +
 	"containing\x18\x03 \x01(\v2'.agentrepl.v1.LocateWorkspaceContainingH\x00R\n" +
 	"containingB\x04\n" +
-	"\x02by\"*\n" +
+	"\x02by\"\xb6\x01\n" +
 	"\x14LocateWorkspaceNamed\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"%\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12=\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\v2\x1b.workspace.v1.RepositoryRefH\x00R\n" +
+	"repository\x12A\n" +
+	"\rrepository_of\x18\x03 \x01(\v2\x1a.workspace.v1.WorkspaceRefH\x00R\frepositoryOfB\b\n" +
+	"\x06within\"%\n" +
 	"\x11LocateWorkspaceAt\x12\x10\n" +
 	"\x03dir\x18\x01 \x01(\tR\x03dir\"-\n" +
 	"\x19LocateWorkspaceContaining\x12\x10\n" +
@@ -437,19 +518,22 @@ var file_agentrepl_v1_endpoint_locate_workspace_proto_goTypes = []any{
 	(*LocateWorkspaceContaining)(nil), // 3: agentrepl.v1.LocateWorkspaceContaining
 	(*LocateWorkspaceResponse)(nil),   // 4: agentrepl.v1.LocateWorkspaceResponse
 	(*LocateWorkspaceSuccess)(nil),    // 5: agentrepl.v1.LocateWorkspaceSuccess
-	(*v1.WorkspaceRef)(nil),           // 6: workspace.v1.WorkspaceRef
+	(*v1.RepositoryRef)(nil),          // 6: workspace.v1.RepositoryRef
+	(*v1.WorkspaceRef)(nil),           // 7: workspace.v1.WorkspaceRef
 }
 var file_agentrepl_v1_endpoint_locate_workspace_proto_depIdxs = []int32{
 	1, // 0: agentrepl.v1.LocateWorkspaceRequest.named:type_name -> agentrepl.v1.LocateWorkspaceNamed
 	2, // 1: agentrepl.v1.LocateWorkspaceRequest.at:type_name -> agentrepl.v1.LocateWorkspaceAt
 	3, // 2: agentrepl.v1.LocateWorkspaceRequest.containing:type_name -> agentrepl.v1.LocateWorkspaceContaining
-	5, // 3: agentrepl.v1.LocateWorkspaceResponse.success:type_name -> agentrepl.v1.LocateWorkspaceSuccess
-	6, // 4: agentrepl.v1.LocateWorkspaceSuccess.workspaces:type_name -> workspace.v1.WorkspaceRef
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6, // 3: agentrepl.v1.LocateWorkspaceNamed.repository:type_name -> workspace.v1.RepositoryRef
+	7, // 4: agentrepl.v1.LocateWorkspaceNamed.repository_of:type_name -> workspace.v1.WorkspaceRef
+	5, // 5: agentrepl.v1.LocateWorkspaceResponse.success:type_name -> agentrepl.v1.LocateWorkspaceSuccess
+	7, // 6: agentrepl.v1.LocateWorkspaceSuccess.workspaces:type_name -> workspace.v1.WorkspaceRef
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_locate_workspace_proto_init() }
@@ -461,6 +545,10 @@ func file_agentrepl_v1_endpoint_locate_workspace_proto_init() {
 		(*LocateWorkspaceRequest_Named)(nil),
 		(*LocateWorkspaceRequest_At)(nil),
 		(*LocateWorkspaceRequest_Containing)(nil),
+	}
+	file_agentrepl_v1_endpoint_locate_workspace_proto_msgTypes[1].OneofWrappers = []any{
+		(*LocateWorkspaceNamed_Repository)(nil),
+		(*LocateWorkspaceNamed_RepositoryOf)(nil),
 	}
 	file_agentrepl_v1_endpoint_locate_workspace_proto_msgTypes[4].OneofWrappers = []any{
 		(*LocateWorkspaceResponse_Success)(nil),

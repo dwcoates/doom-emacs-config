@@ -1725,6 +1725,12 @@ func TestCreateRefusesADerivationItCannotBuild(t *testing.T) {
 				id := ids.WorkspaceID("nope")
 				spec.Parent = &id
 			}},
+		{name: "an owner leading the merge queue, whose space no create joins", wantArm: ArmMergeQueueSpace,
+			arrange: func(f *fixture, spec *CreateSpec, owner, _ wsm.Workspace) {
+				owner.Leads = wsm.SpaceMergeQueue
+				f.db.workspaces[owner.ID] = owner
+				spec.Parent = &owner.ID
+			}},
 		{name: "a fork source the registry does not hold", wantArm: ArmUnknownForkSource,
 			arrange: func(_ *fixture, spec *CreateSpec, _, _ wsm.Workspace) {
 				id := ids.WorkspaceID("nope")
@@ -3019,8 +3025,8 @@ func TestTheShippedSubsectionPlacementBriefNamesTheVerbs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Splice: %v", err)
 	}
-	for _, want := range []string{"agent-repld workspace subsections here", "agent-repld workspace place here -subsection NAME",
-		"agent-repld workspace place here WS... -new-subsection NAME",
+	for _, want := range []string{"agent-repld workspace spaces here", "agent-repld workspace set here -parent NAME",
+		"agent-repld workspace set here -parent NAME -new-subsection", "agent-repld workspace set WS -parent NAME",
 		"read what it points at"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("brief = %q, want it to name %q", text, want)
@@ -3173,10 +3179,15 @@ func TestCreateLandsWhereItsLandingSays(t *testing.T) {
 		// wantInto names the workspace landed into: "parent", "other", or ""
 		// for the primary branch.
 		wantInto string
+		// parentLeads is the kind of space the parent leads.
+		parentLeads wsm.SpaceKind
 	}{
 		{name: "a child lands into its parent by default", arrange: func(spec *CreateSpec, parent, _ wsm.Workspace) {
 			spec.Parent = &parent.ID
 		}, wantInto: "parent"},
+		{name: "a member of a space lands on the primary branch by default", arrange: func(spec *CreateSpec, parent, _ wsm.Workspace) {
+			spec.Parent = &parent.ID
+		}, parentLeads: wsm.SpaceSubsection},
 		{name: "a child lands on the primary branch when asked", arrange: func(spec *CreateSpec, parent, _ wsm.Workspace) {
 			spec.Parent, spec.Landing = &parent.ID, &wsm.LandingChoice{}
 		}},
@@ -3196,6 +3207,8 @@ func TestCreateLandsWhereItsLandingSays(t *testing.T) {
 			f.git.defaultBranch = "main"
 			spec := standardSpec(t, f)
 			parent := f.workspaceInRepo(t, "parent", spec.RepoDir)
+			parent.Leads = tt.parentLeads
+			f.db.workspaces[parent.ID] = parent
 			other := f.workspaceInRepo(t, "other", spec.RepoDir)
 			tt.arrange(&spec, parent, other)
 

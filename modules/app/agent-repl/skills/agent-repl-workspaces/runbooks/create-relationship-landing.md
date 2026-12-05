@@ -12,9 +12,10 @@ not the relationship's default, its landing target:
     its landing and its close; NOT its turn ends, see "TURN-END
     SUBSCRIPTIONS" in `subscribe.md`), and WS reviews it and closes
     it. WS cannot be closed, backlogged, finished or merged away while the child
-    is open.
-  - `peer` is tangential, self-sufficient, fire-and-forget: top level,
-    followed by nobody, with no owner, and it always lands itself. The
+    is open. A `-parent` naming a space instead makes it a quiet member of
+    that space (`create-placement`).
+  - `peer` is tangential, self-sufficient, fire-and-forget: in its
+    repository's own space, followed by nobody, with no owner, and it always lands itself. The
     natural one-shot. Who created it is still recorded (`createdBy` in its
     status).
 - `-lands-into` is the landing target, SEPARATE from the relationship and

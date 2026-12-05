@@ -393,6 +393,7 @@ const OPTIONS_KEYS = [
   "env",
   "hooks",
   "persistSession",
+  "settings",
 ] as const;
 
 describe("Options keys the shim sets", () => {
@@ -405,6 +406,10 @@ describe("Options keys the shim sets", () => {
   it("still accepts the claude_code preset as a systemPrompt", () => {
     expect(OPTIONS).toMatch(/preset/);
     expect(SDK_DTS).toMatch(/'claude_code'/);
+  });
+
+  it("declares Settings.autoCompactEnabled as a boolean, the start-time and flag-layer auto-compaction switch", () => {
+    expect(declarationBody(SDK_DTS, "Settings")).toMatch(/^ {4}autoCompactEnabled\?: boolean;/m);
   });
 
   it("still declares SettingSource as user | project | local", () => {

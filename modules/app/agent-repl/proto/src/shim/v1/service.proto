@@ -24,6 +24,7 @@ import "shim/v1/endpoint_revise_response.proto";
 import "shim/v1/endpoint_set_session_model.proto";
 import "shim/v1/endpoint_set_session_effort.proto";
 import "shim/v1/endpoint_set_session_remote_control.proto";
+import "shim/v1/endpoint_set_session_auto_compaction.proto";
 import "shim/v1/endpoint_set_session_permission_mode.proto";
 import "shim/v1/endpoint_send_keepalive.proto";
 import "shim/v1/endpoint_start_session.proto";
@@ -79,6 +80,9 @@ service Shim {
   // every vendor process the shim opens from now on. See
   // endpoint_set_session_remote_control.proto.
   rpc SetSessionRemoteControl(SetSessionRemoteControlRequest) returns (SetSessionRemoteControlResponse);
+  // Turn the vendor's own compaction of a full context on or off, from now
+  // on. See endpoint_set_session_auto_compaction.proto.
+  rpc SetSessionAutoCompaction(SetSessionAutoCompactionRequest) returns (SetSessionAutoCompactionResponse);
 
   // The pre-hibernation directive: the shim compacts, then acks; the daemon
   // stands the shim down only after the ack. See endpoint_hibernate.proto.

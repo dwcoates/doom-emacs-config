@@ -77,6 +77,12 @@ export function setWorkspaceParentRefusal(cause: CauseOf<SetWorkspaceParentError
       return parentNotOpenSentence(cause.value, "SetWorkspaceParentError.parent_not_open", "nesting");
     case "unknownLandingTarget":
       return "the workspace it lands into cannot take its merge";
+    case "leadsASpace":
+      return "this workspace leads a space, which is never nested under another";
+    case "mergeQueueSpace":
+      return "a workspace joins the merge queue's space only by joining the queue, never by nesting";
+    case "subsectionExists":
+      return "an open subsection already carries that name; nest the workspace into it instead";
     default: {
       const other: { case: string } = cause;
       return unreachableArm("SetWorkspaceParentError.cause", other.case);

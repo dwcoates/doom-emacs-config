@@ -2813,17 +2813,10 @@ func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.Work
 			log.Error(opBringUp, "the workspace's queue bypass standing could not be read; the session was not started", dlog.Context{"cause": err.Error()})
 			return nil, fmt.Errorf("start session for %q: read the queue bypass standing: %w", ws, err)
 		}
-		// A REPOSITORY'S STANDING MEDIATOR LANDS AS ITS ROLE, by its standing,
-		// recorded before its first prompt brought this session up
-		// (deploychecks.go), so every turn of it runs under its role's one
-		// system prompt.
-		switch record.MediatorRole() {
-		case wsm.MediatorDeploy:
-			return agentProfileLanding(standing, deployMediatorLanding(), f.agentTools()), nil
-		case wsm.MediatorProduction:
-			return agentProfileLanding(standing, productionMediatorLanding(), f.agentTools()), nil
-		}
-		return agentProfile(standing, bypass.Holds, f.agentTools()), nil
+		// A LEAD LANDS BY THE ONE LEAD PRESCRIPTION, by its stored kind
+		// (ruling B7), unless it holds the bypass mode, so every turn of it runs
+		// under one system prompt.
+		return agentProfile(record, standing, bypass.Holds, f.agentTools()), nil
 	}
 	text, err := f.deps.ChatSystemPrompt()
 	if err == nil && strings.TrimSpace(text) == "" {
@@ -2839,17 +2832,32 @@ func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.Work
 	}}}, nil
 }
 
-// agentProfile is an agent session's profile: STANDING, landing through the
-// merge queue, or straight on the main branch when BYPASSING, offering TOOLS.
-// The one builder every agent profile is composed with, so a session's start
-// and its parked conversation's keep-alive agree on the system prompt and the
-// tools the cache is keyed on.
-func agentProfile(standing *shimv1.SessionProfileAgentStanding, bypassing bool, tools *shimv1.SessionProfileAgentTools) *shimv1.SessionProfile {
+// agentProfile is RECORD's agent session's profile: STANDING, landing as the
+// lead prescription when RECORD leads a space, else through the merge queue,
+// or straight on the main branch when BYPASSING, offering TOOLS, compacting
+// itself unless RECORD's auto-compaction is off. The one builder every agent
+// profile is composed with, so a session's start and its parked conversation's
+// keep-alive agree on the system prompt and the tools the cache is keyed on.
+func agentProfile(record wsm.Workspace, standing *shimv1.SessionProfileAgentStanding, bypassing bool, tools *shimv1.SessionProfileAgentTools) *shimv1.SessionProfile {
 	landing := &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_ThroughQueue{ThroughQueue: &shimv1.SessionProfileAgentLandingThroughQueue{}}}
-	if bypassing {
+	switch {
+	case bypassing:
 		landing = &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_BypassingQueue{BypassingQueue: &shimv1.SessionProfileAgentLandingBypassingQueue{}}}
+	case record.Leads != wsm.LeadsNothing:
+		landing = &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_Lead{Lead: &shimv1.SessionProfileAgentLandingLead{}}}
 	}
-	return agentProfileLanding(standing, landing, tools)
+	profile := agentProfileLanding(standing, landing, tools)
+	profile.GetAgent().AutoCompaction = AutoCompactionOf(record.AutoCompactionOff)
+	return profile
+}
+
+// AutoCompactionOf is the session setting for a workspace whose
+// auto-compaction is OFF, or on.
+func AutoCompactionOf(off bool) *shimv1.SessionProfileAgentAutoCompaction {
+	if off {
+		return &shimv1.SessionProfileAgentAutoCompaction{Setting: &shimv1.SessionProfileAgentAutoCompaction_Off{Off: &shimv1.SessionProfileAgentAutoCompactionOff{}}}
+	}
+	return &shimv1.SessionProfileAgentAutoCompaction{Setting: &shimv1.SessionProfileAgentAutoCompaction_On{On: &shimv1.SessionProfileAgentAutoCompactionOn{}}}
 }
 
 // agentProfileLanding is an agent session's profile: STANDING, landing as
@@ -2867,16 +2875,6 @@ func (f *Fleet) agentTools() *shimv1.SessionProfileAgentTools {
 		tools.ChessBoard = &shimv1.SessionProfileAgentToolsChessBoard{}
 	}
 	return tools
-}
-
-// deployMediatorLanding is a repository's deploy mediator's landing.
-func deployMediatorLanding() *shimv1.SessionProfileAgentLanding {
-	return &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_DeployMediator{DeployMediator: &shimv1.SessionProfileAgentLandingDeployMediator{}}}
-}
-
-// productionMediatorLanding is a repository's production mediator's landing.
-func productionMediatorLanding() *shimv1.SessionProfileAgentLanding {
-	return &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_ProductionMediator{ProductionMediator: &shimv1.SessionProfileAgentLandingProductionMediator{}}}
 }
 
 // ParkedKeepalive answers the keep-alive request for WS's parked conversation
@@ -2902,18 +2900,32 @@ func (f *Fleet) ParkedKeepalive(ctx context.Context, ws ids.WorkspaceID) (*shimv
 	if err != nil {
 		return nil, err
 	}
-	return &shimv1.SendKeepaliveParked{VendorSessionId: bypass.ParkedVendorSessionID, Profile: agentProfile(standing, !bypass.Holds, f.agentTools())}, nil
+	return &shimv1.SendKeepaliveParked{VendorSessionId: bypass.ParkedVendorSessionID, Profile: agentProfile(record, standing, !bypass.Holds, f.agentTools())}, nil
 }
 
 // agentStanding is how an agent's workspace stands within its repository, as
 // the session's system prompt states it last (shim.v1.SessionProfileAgent):
 // its repository's main workspace, or a linked worktree.
 func (f *Fleet) agentStanding(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, record wsm.Workspace) (*shimv1.SessionProfileAgentStanding, error) {
-	if record.LeadsRepository() {
-		log.Debug(opBringUp, "the session starts in its repository's main workspace", dlog.Context{"dir": record.Dir})
-		return &shimv1.SessionProfileAgentStanding{Kind: &shimv1.SessionProfileAgentStanding_MainWorkspace{MainWorkspace: &shimv1.SessionProfileAgentMainWorkspace{}}}, nil
+	lead := &shimv1.SessionProfileAgentLead{}
+	switch record.Leads {
+	case wsm.LeadsNothing:
+		return &shimv1.SessionProfileAgentStanding{Kind: &shimv1.SessionProfileAgentStanding_LinkedWorkspace{LinkedWorkspace: &shimv1.SessionProfileAgentLinkedWorkspace{}}}, nil
+	case wsm.SpaceRepository:
+		lead.Space = &shimv1.SessionProfileAgentLead_Repository{Repository: &shimv1.SessionProfileAgentLeadRepository{}}
+	case wsm.SpaceMergeQueue:
+		lead.Space = &shimv1.SessionProfileAgentLead_MergeQueue{MergeQueue: &shimv1.SessionProfileAgentLeadMergeQueue{}}
+	case wsm.SpaceSubsection:
+		lead.Space = &shimv1.SessionProfileAgentLead_Subsection{Subsection: &shimv1.SessionProfileAgentLeadSubsection{}}
+	case wsm.SpaceOneShots:
+		lead.Space = &shimv1.SessionProfileAgentLead_OneShots{OneShots: &shimv1.SessionProfileAgentLeadOneShots{}}
+	default:
+		err := fmt.Errorf("the workspace leads a %q space, which no session standing names", record.Leads)
+		log.Error(opBringUp, "the workspace leads a kind of space no session standing names; the session was not started", dlog.Context{"leads": string(record.Leads)})
+		return nil, fmt.Errorf("start session for %q: %w", ws, err)
 	}
-	return &shimv1.SessionProfileAgentStanding{Kind: &shimv1.SessionProfileAgentStanding_LinkedWorkspace{LinkedWorkspace: &shimv1.SessionProfileAgentLinkedWorkspace{}}}, nil
+	log.Debug(opBringUp, "the session starts as its space's lead", dlog.Context{"dir": record.Dir, "leads": string(record.Leads)})
+	return &shimv1.SessionProfileAgentStanding{Kind: &shimv1.SessionProfileAgentStanding_Lead{Lead: lead}}, nil
 }
 
 // DefaultStartSessionBound bounds ONE StartSession call.

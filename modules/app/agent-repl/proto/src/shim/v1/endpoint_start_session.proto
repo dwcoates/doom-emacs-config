@@ -93,7 +93,32 @@ message SessionProfileAgent {
   // shim refuses an agent profile that leaves it unset rather than guess
   // which tools to offer. A session's tools hold for its life.
   SessionProfileAgentTools tools = 3;
+  // Whether the vendor compacts the conversation on its own when its context
+  // fills. UNSET is on, the vendor's default, which is what a daemon before
+  // this field (2026-12) asks for, so a shim never refuses its profile. It is
+  // the session's start value; the
+  // daemon switches a running session with SetSessionAutoCompaction. It is
+  // off only for a repository's lead the user is talking to (the user's
+  // prompt turns it off, and the lead's proposal to resume its production
+  // checks turns it back on), so the user's conversation is never summarized
+  // under them.
+  optional SessionProfileAgentAutoCompaction auto_compaction = 4;
 }
+
+// Whether a session compacts itself. THE ARM IS THE SETTING.
+message SessionProfileAgentAutoCompaction {
+  // Exactly one is set.
+  oneof setting {
+    SessionProfileAgentAutoCompactionOn on = 1;
+    SessionProfileAgentAutoCompactionOff off = 2;
+  }
+}
+// The vendor compacts the conversation when its context fills, as it does by
+// default. DELIBERATELY EMPTY: the arm is the setting.
+message SessionProfileAgentAutoCompactionOn {}
+// The vendor never compacts the conversation on its own; only an explicit
+// compaction does. DELIBERATELY EMPTY: the arm is the setting.
+message SessionProfileAgentAutoCompactionOff {}
 
 // agent-repl's own tools an agent session offers, beside the vendor's coding
 // tools. Each tool is a field whose PRESENCE offers it: an unset field means
@@ -127,6 +152,7 @@ message SessionProfileAgentLanding {
     SessionProfileAgentLandingBypassingQueue bypassing_queue = 2;
     SessionProfileAgentLandingDeployMediator deploy_mediator = 5;
     SessionProfileAgentLandingProductionMediator production_mediator = 6;
+    SessionProfileAgentLandingLead lead = 7;
   }
 }
 // The ordinary landing: every change reaches the main branch through the
@@ -137,7 +163,16 @@ message SessionProfileAgentLandingThroughQueue {}
 // on the main branch itself, and the queue is let through at the end of each
 // of its turns.
 message SessionProfileAgentLandingBypassingQueue {}
-// The deploy mediator's landing: the workspace is its repository's standing
+// A LEAD's landing: the workspace leads a space (its standing's `lead` arm
+// says which kind), lands nothing itself, and does its work through the
+// workspaces it creates, whose merges go through the merge queue. Its
+// system prompt's landing section is the one lead prescription
+// (metaprompt-lead.md): the part every lead shares, then its space's own
+// section. A lead holding its repository's queue bypass mode lands as
+// `bypassing_queue` instead, its standing still naming it a lead.
+message SessionProfileAgentLandingLead {}
+// The deploy mediator's landing, which only a daemon before the leads (2026-12)
+// sends: the shim lands it as the merge queue's lead (`lead`). The workspace is its repository's standing
 // deploy mediator (repoconfig.v1.LifecycleConfig.deploy_checks). It checks
 // every deploy from the facts its brief hands it and decides it through the
 // merge queue (agentrepl.v1.UpdateMergeQueueMediation): approve, escalate to
@@ -145,7 +180,9 @@ message SessionProfileAgentLandingBypassingQueue {}
 // itself, fix them and finish, landing directly on the main branch. (Added
 // 2026-11-17.)
 message SessionProfileAgentLandingDeployMediator {}
-// The production mediator's landing: the workspace is its repository's
+// The production mediator's landing, which only a daemon before the leads
+// (2026-12) sends: the shim lands it as a repository's lead (`lead`). The
+// workspace is its repository's
 // standing production mediator (repoconfig.v1.LifecycleConfig
 // .production_checks). After each deploy it reviews what production logged
 // between the two landings before it, and decides through
@@ -163,13 +200,42 @@ message SessionProfileAgentStanding {
   oneof kind {
     SessionProfileAgentMainWorkspace main_workspace = 1;
     SessionProfileAgentLinkedWorkspace linked_workspace = 2;
+    SessionProfileAgentLead lead = 3;
   }
 }
 
-// The workspace is its repository's main workspace: the main checkout, on
-// the main branch. It lands nothing itself, is never a one-shot, and splits
-// separate work off into created workspaces. Empty: the arm is the fact.
+// The workspace is its repository's main workspace, which only a daemon
+// before the leads (2026-12) sends: the shim stands it as its repository's
+// lead (`lead` with `repository`). Empty: the arm is the fact.
 message SessionProfileAgentMainWorkspace {}
+
+// The workspace LEADS a space: the one workspace that belongs to a
+// repository, a subsection, the merge queue or the one-shots, made by the
+// daemon with its space. Its system prompt ends with the lead notice for its
+// space's kind, which names how it dispatches work.
+message SessionProfileAgentLead {
+  // The kind of space it leads, which picks the lead prescription's section
+  // for it. Exactly one is set.
+  oneof space {
+    SessionProfileAgentLeadRepository repository = 1;
+    SessionProfileAgentLeadMergeQueue merge_queue = 2;
+    SessionProfileAgentLeadSubsection subsection = 3;
+    SessionProfileAgentLeadOneShots one_shots = 4;
+  }
+}
+// The repository's own space: the workspace on the repository's main
+// checkout, on the main branch. It answers the user, takes the repository's
+// production checks (repoconfig.v1.LifecycleConfig.production_checks) and
+// dispatches their fixes. DELIBERATELY EMPTY: the arm is the fact.
+message SessionProfileAgentLeadRepository {}
+// The repository's merge queue: it checks each deploy
+// (repoconfig.v1.LifecycleConfig.deploy_checks) and holds the queue until it
+// decides. DELIBERATELY EMPTY: the arm is the fact.
+message SessionProfileAgentLeadMergeQueue {}
+// A subsection of the repository. DELIBERATELY EMPTY: the arm is the fact.
+message SessionProfileAgentLeadSubsection {}
+// The repository's one-shots space. DELIBERATELY EMPTY: the arm is the fact.
+message SessionProfileAgentLeadOneShots {}
 
 // The workspace is a linked worktree of its repository: a workspace created
 // for a piece of work (or registered on such a worktree), on its own branch,

@@ -21,6 +21,7 @@ import {
   validateAgentInput,
   validateAgentModel,
   validateAgentEffortLevel,
+  validateAutoCompaction,
   validateAgentPermissionMode,
   validateDetachedWorkId,
   emptyIdentity,
@@ -59,9 +60,26 @@ export function validateSessionProfile(profile: shimv1.SessionProfile | undefine
       if (profile.kind.value.standing?.kind.case === undefined) {
         throw unsetOneof(`${field}.agent.standing`);
       }
+      // NOR IS THE SPACE A LEAD LEADS: it picks the lead's prescription.
+      if (profile.kind.value.standing.kind.case === "lead" && profile.kind.value.standing.kind.value.space.case === undefined) {
+        throw unsetOneof(`${field}.agent.standing.lead.space`);
+      }
       // NOR IS THE LANDING: it picks the rules the agent lands its work by.
       if (profile.kind.value.landing?.landing.case === undefined) {
         throw unsetOneof(`${field}.agent.landing`);
+      }
+      // A LEAD'S LANDING TAKES ITS PRESCRIPTION FROM THE SPACE ITS STANDING
+      // LEADS, so beside a linked worktree's standing it names no rules at
+      // all. (`main_workspace`, from a daemon before the leads, is read as
+      // the repository's lead.)
+      if (profile.kind.value.landing.landing.case === "lead" && profile.kind.value.standing.kind.case === "linkedWorkspace") {
+        throw invalidArgument(
+          `${field}.agent.landing is lead beside a linked_workspace standing; a lead's landing stands beside a standing that leads a space`,
+        );
+      }
+      // AN AUTO-COMPACTION, when stated, names its setting: unset is on.
+      if (profile.kind.value.autoCompaction !== undefined) {
+        validateAutoCompaction(profile.kind.value.autoCompaction, `${field}.agent.auto_compaction`);
       }
       // NOR ARE THE TOOLS: an agent offered a tool whose feature is off
       // calls it, and one denied a tool it needs cannot.
@@ -205,6 +223,15 @@ export function validateSetSessionEffortRequest(request: shimv1.SetSessionEffort
     validateAgentEffortLevel(request.effort, "set_session_effort.effort");
   } catch (err) {
     refuse("SetSessionEffort", err);
+  }
+}
+
+/** `shim.v1.SetSessionAutoCompactionRequest` — the setting, required, with its arm set. */
+export function validateSetSessionAutoCompactionRequest(request: shimv1.SetSessionAutoCompactionRequest): void {
+  try {
+    validateAutoCompaction(request.autoCompaction, "set_session_auto_compaction.auto_compaction");
+  } catch (err) {
+    refuse("SetSessionAutoCompaction", err);
   }
 }
 

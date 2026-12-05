@@ -123,7 +123,7 @@ func (o *orchestrator) LandsDirectly(ctx context.Context, ws ids.WorkspaceID) (b
 // directLandingRepo answers the queue WS is the deploy mediator of, empty
 // when its finish goes through the queue.
 func (o *orchestrator) directLandingRepo(ctx context.Context, ws ids.WorkspaceID) (wsm.RepoKey, error) {
-	repo, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil || !isMediator {
 		return "", err
 	}
@@ -1021,7 +1021,7 @@ func (o *orchestrator) closeRemediation(ctx context.Context, f wsm.RemediationFi
 // workspace's close is no check's.
 func (o *orchestrator) remediationClosed(ctx context.Context, ws ids.WorkspaceID) {
 	fields := dlog.Context{"workspace": string(ws)}
-	repo, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
 		o.deps.Log.Global().Error(opRemediationFinish, "could not read whether a closed workspace was a deploy mediator", withField(fields, "error", err.Error()))
 		return

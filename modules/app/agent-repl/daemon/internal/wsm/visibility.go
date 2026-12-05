@@ -92,7 +92,7 @@ func (ws Workspace) InMergedBand() bool {
 // workspace that is not a hidden merge workspace, a backlogged one for its one
 // last beat.
 func (ws Workspace) KeptWarm(mergeQueued bool) bool {
-	if ws.Current || mergeQueued || ws.IsMediator() {
+	if ws.Current || mergeQueued || ws.LeadsMergeQueue() {
 		return true
 	}
 	// A BACKLOGGED WORKSPACE IS KEPT WARM FOR ONE LAST BEAT, as a closed one
@@ -179,7 +179,7 @@ func (ws Workspace) Runs(folded, mergeQueued bool) bool {
 // 2026-10-17 rule): it sits in the backlog and the user is not looking at it.
 // The keeper's cadence reads it, and LetsCacheLapse is it or a close.
 func (ws Workspace) KeepaliveHeld() bool {
-	return ws.InBacklog() && !ws.Current && !ws.IsMediator()
+	return ws.InBacklog() && !ws.Current && !ws.LeadsMergeQueue()
 }
 
 // isTopPriority reports whether P is P0.5 or P1, the priorities whose open

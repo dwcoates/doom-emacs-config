@@ -31,7 +31,7 @@ func onTheDefaultModel(f *fixture, ws wsm.WorkspaceID) wsm.WorkspaceID {
 
 func TestAStandingMediatorIsMadeShownOnItsModelWithNoPrompt(t *testing.T) {
 	// Act
-	spec := mediatorSpec("/repo", wsm.MediatorDeploy, "fable")
+	spec := mediatorSpec("/repo", "fable")
 
 	// Assert
 	if spec.RepoDir != "/repo" || spec.Name != "deploy-mediator" || !spec.standing || spec.Model != "fable" || spec.Backlogged || spec.InitialPrompt != "" {
@@ -70,7 +70,7 @@ func TestTheDeployMediatorIsMadeUnpromptedInRemoteControl(t *testing.T) {
 	f.db.modelCatalogs = map[string]*conversationv1.ModelCatalog{"/config": catalogOf("opus", "sonnet")}
 
 	// Act
-	made, err := f.verbs.(*verbs).CreateMediator(context.Background(), mainWorktree(t, f), wsm.MediatorDeploy, nil)
+	made, err := f.verbs.(*verbs).CreateMediator(context.Background(), mainWorktree(t, f), nil)
 
 	// Assert
 	if err != nil {
@@ -112,7 +112,7 @@ func TestADeployMediatorThatCannotBeMadeIsRecorded(t *testing.T) {
 			repoDir := tt.arrange(t, f)
 
 			// Act
-			_, err := f.verbs.(*verbs).CreateMediator(context.Background(), repoDir, wsm.MediatorDeploy, nil)
+			_, err := f.verbs.(*verbs).CreateMediator(context.Background(), repoDir, nil)
 
 			// Assert
 			if err == nil {
@@ -749,38 +749,26 @@ func TestCompactRequeuedMergeColdGateWaitsOutASlowCompaction(t *testing.T) {
 	}
 }
 
-func TestAMediatorIsMadeUnderItsRolesPlainName(t *testing.T) {
-	cases := []struct {
-		name string
-		role wsm.MediatorRole
-		want string
-	}{
-		{name: "the deploy mediator", role: wsm.MediatorDeploy, want: "deploy-mediator"},
-		{name: "the production mediator", role: wsm.MediatorProduction, want: "prod-mediator"},
+func TestTheMergeQueueLeadIsMadeUnderItsPlainName(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.modelCatalogs = map[string]*conversationv1.ModelCatalog{"/config": catalogOf("opus", "sonnet")}
+	t.Setenv(PrefixEnv, "")
+	t.Setenv(LegacyPrefixEnv, "")
+	repo := mainWorktree(t, f)
+
+	// Act
+	made, err := f.verbs.(*verbs).CreateMediator(context.Background(), repo, nil)
+
+	// Assert: its name, its branch and its directory are its reserved name.
+	want := wsm.MergeQueueLeadName
+	if err != nil || made.Name != want || made.Branch != want {
+		t.Fatalf("CreateMediator = (%+v, %v), want name and branch %q", made, err, want)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			f := newFixture(t)
-			f.db.modelCatalogs = map[string]*conversationv1.ModelCatalog{"/config": catalogOf("opus", "sonnet")}
-			t.Setenv(PrefixEnv, "")
-			t.Setenv(LegacyPrefixEnv, "")
-			repo := mainWorktree(t, f)
-
-			// Act
-			made, err := f.verbs.(*verbs).CreateMediator(context.Background(), repo, tc.role, nil)
-
-			// Assert: its name, its branch and its directory are its role's name.
-			if err != nil || made.Name != tc.want || made.Branch != tc.want {
-				t.Fatalf("CreateMediator = (%+v, %v), want name and branch %q", made, err, tc.want)
-			}
-			if len(f.git.created) != 1 || filepath.Base(f.git.created[0].WorktreeDir) != tc.want {
-				t.Fatalf("created = %+v, want one worktree in %q", f.git.created, tc.want)
-			}
-		})
+	if len(f.git.created) != 1 || filepath.Base(f.git.created[0].WorktreeDir) != want {
+		t.Fatalf("created = %+v, want one worktree in %q", f.git.created, want)
 	}
 }
-
 func TestAHandMadeBranchByAMediatorsNameRefusesItsCreate(t *testing.T) {
 	// Arrange: a branch a person cut by the mediator's name, held by no
 	// workspace (as the 2026-11-17 `deploy-intake` was at 3913181be5).
@@ -792,7 +780,7 @@ func TestAHandMadeBranchByAMediatorsNameRefusesItsCreate(t *testing.T) {
 	f.git.existingBranches = map[string]bool{"deploy-mediator": true}
 
 	// Act
-	_, err := f.verbs.(*verbs).CreateMediator(context.Background(), repo, wsm.MediatorDeploy, nil)
+	_, err := f.verbs.(*verbs).CreateMediator(context.Background(), repo, nil)
 
 	// Assert: refused typed, with the person's branch untouched and nothing built.
 	if refusal, ok := AsRefusal(err); !ok || refusal.Arm != ArmNameBranchExists {

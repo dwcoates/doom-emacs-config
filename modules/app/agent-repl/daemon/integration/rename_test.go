@@ -13,14 +13,27 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/integration/harness"
+	"agent-repld/internal/shimclient"
 )
 
 // runWorkspaceCLI runs `agent-repld workspace ARGS...` against D, answering
-// its combined output and its error.
+// its combined output and its error. The CLI under test is no workspace's
+// session, so it never inherits the workspace the test runner itself runs in:
+// a name resolves within its caller's repository, and a session naming a
+// workspace D does not serve is refused.
 func runWorkspaceCLI(t *testing.T, ctx context.Context, d *harness.Daemon, args ...string) (string, error) {
 	t.Helper()
 	cli := exec.CommandContext(ctx, harness.DaemonBinary(t), append(append([]string{"workspace"}, args...), "-state-dir", d.StateDir)...)
-	cli.Env = append(os.Environ(), "AGENT_REPL_STATE_DIR="+d.StateDir, "AGENT_REPL_FORBID_VENDOR_CALLS=1")
+	// It runs outside every worktree too: a caller's worktree root is found by
+	// reading `.git` up the directory tree, which the test's confinement
+	// refuses at the checkout's root.
+	cli.Dir = t.TempDir()
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, shimclient.EnvWorkspaceDir+"=") {
+			cli.Env = append(cli.Env, kv)
+		}
+	}
+	cli.Env = append(cli.Env, "AGENT_REPL_STATE_DIR="+d.StateDir, "AGENT_REPL_FORBID_VENDOR_CALLS=1")
 	out, err := cli.CombinedOutput()
 	return string(out), err
 }
@@ -59,7 +72,7 @@ func TestTheCLIRenamesAWorkspace(t *testing.T) {
 	}
 	out, err = runWorkspaceCLI(t, ctx, f.d, "status", oldName)
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || !strings.Contains(out, "holds no workspace named") {
+	if !errors.As(err, &exit) || !strings.Contains(out, "holds no workspace or space named") {
 		t.Fatalf("workspace status %s = (%v, %q), want the old name to resolve nowhere", oldName, err, out)
 	}
 }

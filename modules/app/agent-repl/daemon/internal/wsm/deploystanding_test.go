@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 	"time"
-
-	"agent-repld/internal/dlog"
 )
 
 // owingQueue answers a store with REPO's queue owing a check, so the queue
@@ -18,140 +16,6 @@ func owingQueue(t *testing.T) (*store, RepoKey) {
 		t.Fatalf("OweMediation: %v", err)
 	}
 	return s, repo
-}
-
-func TestADeployMediatorRoundTripsUnbriefed(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-	ctx := context.Background()
-
-	// Act
-	if err := s.RecordDeployMediator(ctx, repo, "ws-mediator"); err != nil {
-		t.Fatalf("RecordDeployMediator: %v", err)
-	}
-	got, found, err := s.DeployMediatorOf(ctx, repo)
-
-	// Assert
-	if err != nil || !found || got != (DeployMediator{Workspace: "ws-mediator"}) {
-		t.Fatalf("DeployMediatorOf = (%+v, %v, %v), want ws-mediator unbriefed", got, found, err)
-	}
-}
-
-func TestAQueueWithNoDeployMediatorAnswersNone(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-
-	// Act
-	_, found, err := s.DeployMediatorOf(context.Background(), repo)
-
-	// Assert
-	if err != nil || found {
-		t.Fatalf("DeployMediatorOf = (%v, %v), want none", found, err)
-	}
-}
-
-func TestMarkMediatorBriefedMarksTheQueuesMediator(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-	ctx := context.Background()
-	if err := s.RecordDeployMediator(ctx, repo, "ws-r"); err != nil {
-		t.Fatal(err)
-	}
-
-	// Act
-	err := s.MarkMediatorBriefed(ctx, repo)
-
-	// Assert
-	got, _, readErr := s.DeployMediatorOf(ctx, repo)
-	if err != nil || readErr != nil || !got.Briefed {
-		t.Fatalf("MarkMediatorBriefed = %v, then %+v (%v), want it briefed", err, got, readErr)
-	}
-}
-
-func TestMarkMediatorBriefedRefusesAQueueWithNoMediator(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-
-	// Act
-	err := s.MarkMediatorBriefed(context.Background(), repo)
-
-	// Assert
-	if err == nil {
-		t.Fatal("MarkMediatorBriefed = nil, want the missing mediator refused")
-	}
-}
-
-func TestReplacingADeployMediatorLeavesTheNewOneUnbriefed(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-	ctx := context.Background()
-	if err := s.RecordDeployMediator(ctx, repo, "ws-old"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.MarkMediatorBriefed(ctx, repo); err != nil {
-		t.Fatal(err)
-	}
-
-	// Act
-	err := s.RecordDeployMediator(ctx, repo, "ws-new")
-
-	// Assert
-	got, _, readErr := s.DeployMediatorOf(ctx, repo)
-	if err != nil || readErr != nil || got != (DeployMediator{Workspace: "ws-new"}) {
-		t.Fatalf("after the replace %+v (%v, %v), want ws-new unbriefed", got, err, readErr)
-	}
-}
-
-func TestADeployMediatorWithNoWorkspaceIsRefused(t *testing.T) {
-	// Arrange
-	s, logs := testStore(t)
-	repo := RepoKey(t.TempDir())
-	ctx := context.Background()
-
-	// Act
-	err := s.RecordDeployMediator(ctx, repo, "")
-
-	// Assert
-	_, found, _ := s.DeployMediatorOf(ctx, repo)
-	if err == nil || found {
-		t.Fatalf("RecordDeployMediator = %v, recorded %v; want it refused and nothing written", err, found)
-	}
-	if _, ok := dlog.FindRecord(logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.wsm.record_deploy_mediator"}); !ok {
-		t.Fatalf("no ERROR record of the refusal: %+v", logs.Records())
-	}
-}
-
-func TestMediatorRepoOf(t *testing.T) {
-	tests := []struct {
-		name      string
-		ws        WorkspaceID
-		wantFound bool
-	}{
-		{name: "the mediator answers its queue", ws: "ws-mediator", wantFound: true},
-		{name: "another workspace answers none", ws: "ws-other"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			s, repo := owingQueue(t)
-			ctx := context.Background()
-			if err := s.RecordDeployMediator(ctx, repo, "ws-mediator"); err != nil {
-				t.Fatal(err)
-			}
-
-			// Act
-			got, found, err := s.MediatorRepoOf(ctx, tt.ws)
-
-			// Assert
-			want := RepoKey("")
-			if tt.wantFound {
-				want, _ = normalizeRepoKey(repo)
-			}
-			if err != nil || found != tt.wantFound || got != want {
-				t.Fatalf("MediatorRepoOf = (%q, %v, %v), want (%q, %v)", got, found, err, want, tt.wantFound)
-			}
-		})
-	}
 }
 
 func TestOweCompaction(t *testing.T) {
@@ -186,27 +50,6 @@ func TestOweCompaction(t *testing.T) {
 				t.Fatalf("OweCompaction = (%v, %v), owed (%+v, %v, %v); want (%v), owed %+v", owed, err, got, found, readErr, tt.want, tt.wantOwed)
 			}
 		})
-	}
-}
-
-func TestAWorkspaceReadsWhetherItIsADeployMediator(t *testing.T) {
-	// Arrange
-	s, repo := owingQueue(t)
-	ctx := context.Background()
-	// A linked worktree: a deploy mediator is never its repository's main
-	// workspace, which leads the repository's own space.
-	standing, other := testLinkedWorkspace(t, s), testWorkspace(t, s)
-	if err := s.RecordDeployMediator(ctx, repo, standing.ID); err != nil {
-		t.Fatal(err)
-	}
-
-	// Act
-	gotStanding, err1 := s.Workspace(ctx, standing.ID)
-	gotOther, err2 := s.Workspace(ctx, other.ID)
-
-	// Assert
-	if err1 != nil || err2 != nil || gotStanding.MediatorRole() != MediatorDeploy || gotOther.IsMediator() {
-		t.Fatalf("DeployMediator = (%v, %v), errors (%v, %v); want only the recorded one", gotStanding.MediatorRole(), gotOther.MediatorRole(), err1, err2)
 	}
 }
 

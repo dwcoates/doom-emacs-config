@@ -133,12 +133,12 @@ func (v *verbs) SetName(ctx context.Context, ws ids.WorkspaceID, requested strin
 	return renamed, nil
 }
 
-// renamedTo is the name SUPPLIED renames RECORD to. A mediator renamed to
-// its own role's name takes it as it stands (wsm.MediatorRole.Name), which
+// renamedTo is the name SUPPLIED renames RECORD to. A merge queue lead
+// renamed to its own name takes it as it stands (wsm.MergeQueueLeadName), which
 // the naming rule refuses every other workspace (IsStandingName); any other
 // name follows a supplied create name's rule and takes the same prefix.
 func renamedTo(log dlog.Logger, record wsm.Workspace, supplied string) (string, error) {
-	if record.IsMediator() && supplied == record.MediatorRole().Name() {
+	if record.LeadsMergeQueue() && supplied == wsm.MergeQueueLeadName {
 		return supplied, nil
 	}
 	if err := refuseSuppliedName(log, rpcSetName, supplied); err != nil {

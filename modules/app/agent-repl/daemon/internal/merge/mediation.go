@@ -269,15 +269,25 @@ func (o *orchestrator) checkedQueueOf(ctx context.Context, repo wsm.RepoKey) (ch
 	return q, found, nil
 }
 
+// listedQueue is a queue as a listing answers it: a registered queue, or a
+// checked one, which is a registered queue too.
+type listedQueue interface {
+	registered() registeredQueue
+}
+
+// registered answers Q itself, the registered queue every listing holds.
+func (q registeredQueue) registered() registeredQueue { return q }
+
 // queueKeyed answers the queue of QUEUES keyed REPO, by sameQueue, and
 // whether one is. Every lookup of a listed queue by its key goes through it.
-func queueKeyed(queues []checkedQueue, repo wsm.RepoKey) (checkedQueue, bool) {
+func queueKeyed[Q listedQueue](queues []Q, repo wsm.RepoKey) (Q, bool) {
 	for _, q := range queues {
-		if sameQueue(q.key, repo) {
+		if listed := q.registered(); sameQueue(listed.key, repo) {
 			return q, true
 		}
 	}
-	return checkedQueue{}, false
+	var none Q
+	return none, false
 }
 
 // sameQueue reports whether A and B key one queue: the store answers a key
@@ -746,7 +756,7 @@ func (o *orchestrator) endChain(ctx context.Context, repo wsm.RepoKey, m wsm.Med
 // round from running (2026-11-14: a replaced round's claim on the queue
 // left a deploy's check untold for twenty minutes).
 type checkClaim struct {
-	role wsm.MediatorRole
+	role wsm.SpaceKind
 	repo wsm.RepoKey
 	owed int64
 }
@@ -896,7 +906,7 @@ func (o *orchestrator) roundFailed(ctx context.Context, q checkedQueue, m wsm.Me
 	if o.mediationCut(ctx, fields, what, err) {
 		return
 	}
-	if _, recorded, rerr := o.deps.DB.DeployMediatorOf(ctx, q.key); rerr == nil && recorded {
+	if _, recorded, rerr := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, q.repository.ID); rerr == nil && recorded {
 		o.escalateNotRun(ctx, q, m, what, err, fields)
 		return
 	}
@@ -1190,7 +1200,7 @@ func (o *orchestrator) DecideMediation(ctx context.Context, ws ids.WorkspaceID, 
 	}
 	defer leave()
 	ctx = life
-	repo, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read whether the workspace a decision came from is a deploy mediator", withField(fields, "error", err.Error()))
 		return err
@@ -1398,7 +1408,7 @@ func (o *orchestrator) owedMediation(ctx context.Context, repo wsm.RepoKey) (*Ow
 		// it, and the next sweep (releaseUnchecked) releases it.
 		return nil, err
 	}
-	mediator, found, err := o.deps.DB.DeployMediatorOf(ctx, repo)
+	mediator, found, err := o.leadOfQueue(ctx, wsm.SpaceMergeQueue, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -1753,7 +1763,7 @@ func (o *orchestrator) holdBrief(ctx context.Context, q checkedQueue, m wsm.Medi
 // from the mediator's own check), recorded at ERROR: a desktop notice names a
 // workspace (desktopnotify.Notifier.show), so none is posted.
 func (o *orchestrator) notifyHeld(ctx context.Context, q checkedQueue, summary string, fields dlog.Context) {
-	recorded, found, err := o.deps.DB.DeployMediatorOf(ctx, q.key)
+	recorded, found, err := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, q.repository.ID)
 	if err != nil {
 		o.mediationFailed(ctx, fields, logsite.Msg("could not read the deploy mediator to name the held check's notice; the user is not notified of it"), err)
 		return

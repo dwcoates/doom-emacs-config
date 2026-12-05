@@ -90,7 +90,7 @@ func (o *orchestrator) PauseProduction(ctx context.Context, scope RepositoryScop
 	if err != nil {
 		return ProductionPaused{}, err
 	}
-	mediator, hasMediator, err := o.deps.DB.StandingMediatorOf(ctx, wsm.MediatorProduction, q.key)
+	mediator, hasMediator, err := o.deps.DB.LeadOf(ctx, wsm.SpaceRepository, q.repository.ID)
 	if err != nil {
 		log.Error(opPauseProduction, "could not read the repository's production mediator; nothing is paused", withField(fields, "error", err.Error()))
 		return ProductionPaused{}, err
@@ -121,15 +121,32 @@ func (o *orchestrator) PauseProduction(ctx context.Context, scope RepositoryScop
 	fields = withField(fields, "dropped_spans", len(dropped))
 	if hasMediator {
 		fields = withField(fields, "mediator", string(mediator.Workspace))
-		running, err := o.deps.InterruptTurn(ctx, mediator.Workspace)
-		if err != nil {
-			o.mediationFailedUnder(ctx, opPauseProduction, fields, logsite.Msg("the production checks are paused, but the production mediator's running turn could not be interrupted"), err)
-			return out, fmt.Errorf("merge: the production checks are paused, but the production mediator's turn could not be interrupted: %w", err)
+		// ONLY A DROPPED SPAN'S OWN TURN IS ENDED: the repository's lead also
+		// runs the user's turns, and the user's prompt is what paused it
+		// (ruling B33).
+		running := false
+		for _, c := range dropped {
+			if c.Turn == "" {
+				continue
+			}
+			ended, err := o.deps.InterruptTurnOf(ctx, mediator.Workspace, c.Turn)
+			if err != nil {
+				o.mediationFailedUnder(ctx, opPauseProduction, withField(fields, "turn", string(c.Turn)), logsite.Msg("the production checks are paused, but the production mediator's running turn could not be interrupted"), err)
+				return out, fmt.Errorf("merge: the production checks are paused, but the production mediator's turn could not be interrupted: %w", err)
+			}
+			running = running || ended
 		}
 		if running {
 			out.Interrupted = mediator.Workspace
 		}
 		fields = withField(fields, "interrupted", running)
+		// THE PAUSE TURNS THE LEAD'S OWN COMPACTION OFF, and the resume back on
+		// (ruling B33), so the user's conversation with it is never
+		// summarized under them.
+		if err := o.deps.DeployChecks.SetAutoCompaction(ctx, mediator.Workspace, true); err != nil {
+			o.mediationFailedUnder(ctx, opPauseProduction, fields, logsite.Msg("the production checks are paused, but the lead's auto-compaction could not be turned off"), err)
+			return out, fmt.Errorf("merge: the production checks are paused, but the lead's auto-compaction could not be turned off: %w", err)
+		}
 	}
 	if err := errors.Join(retired...); err != nil {
 		return out, fmt.Errorf("merge: the production checks are paused, but a span brief held for the mediator could not be retired: %w", err)
@@ -175,6 +192,17 @@ func (o *orchestrator) ResumeProduction(ctx context.Context, scope RepositorySco
 	if err != nil {
 		log.Error(opResumeProduction, "could not resume the repository's production checks; they stay paused", withField(fields, "error", err.Error()))
 		return err
+	}
+	lead, hasLead, err := o.deps.DB.LeadOf(ctx, wsm.SpaceRepository, q.repository.ID)
+	if err != nil {
+		log.Error(opResumeProduction, "resumed the repository's production checks, but could not read its lead to turn its auto-compaction back on", withField(fields, "error", err.Error()))
+		return err
+	}
+	if hasLead {
+		if err := o.deps.DeployChecks.SetAutoCompaction(ctx, lead.Workspace, false); err != nil {
+			log.Error(opResumeProduction, "resumed the repository's production checks, but could not turn its lead's auto-compaction back on", withField(withField(fields, "lead", string(lead.Workspace)), "error", err.Error()))
+			return err
+		}
 	}
 	log.Info(opResumeProduction, "resumed the repository's production checks: they start again at the first landing after now", fields)
 	return nil
@@ -229,7 +257,7 @@ func (o *orchestrator) ProductionStandings(ctx context.Context) (map[ids.RepoID]
 			o.deps.Log.Global().Error(op, "could not read whether the repository's production checks are paused", withField(fields, "error", err.Error()))
 			return nil, err
 		}
-		mediator, _, err := o.deps.DB.StandingMediatorOf(ctx, wsm.MediatorProduction, q.key)
+		mediator, _, err := o.deps.DB.LeadOf(ctx, wsm.SpaceRepository, q.repository.ID)
 		if err != nil {
 			o.deps.Log.Global().Error(op, "could not read the repository's production mediator", withField(fields, "error", err.Error()))
 			return nil, err
@@ -237,4 +265,46 @@ func (o *orchestrator) ProductionStandings(ctx context.Context) (map[ids.RepoID]
 		out[q.repository.ID] = ProductionStanding{On: true, Paused: pause.Paused, Mediator: mediator.Workspace, Dir: q.repository.Dir}
 	}
 	return out, nil
+}
+
+// opPauseForUser is the operation of the pause the user's prompt to a
+// repository's lead runs.
+const opPauseForUser = "daemon.merge.pause_production_for_user"
+
+// PauseProductionForUser implements Orchestrator: the user's prompt to WS,
+// when WS is its repository's lead, pauses that repository's production
+// checks, and the pause turns the lead's auto-compaction off (ruling B33), so
+// a production check never briefs, and its compaction never summarizes, the
+// conversation the user holds with it. A workspace that leads no repository
+// pauses nothing. Checks already paused, and a repository whose config turns
+// them off, are answered as done: nothing is owed to pause. Any other failure
+// is answered.
+func (o *orchestrator) PauseProductionForUser(ctx context.Context, ws ids.WorkspaceID) error {
+	repo, isLead, err := o.deps.DB.LeadRepoOf(ctx, wsm.SpaceRepository, ws)
+	if err != nil || !isLead {
+		return err
+	}
+	paused, err := o.PauseProduction(ctx, RepositoryScope{ID: repo})
+	if refusal, ok := Refused(err); ok && (refusal.Arm == ArmAlreadyPaused || refusal.Arm == ArmProductionChecksOff) {
+		o.deps.Log.Global().Debug(opPauseForUser, "the user's prompt to the repository's lead found its production checks paused or off; nothing more is paused", dlog.Context{"repository": string(repo), "lead": string(ws), "arm": refusal.Arm})
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	o.deps.Log.Global().Info(opPauseForUser, "the user's prompt to the repository's lead paused its production checks and its auto-compaction", dlog.Context{
+		"repository": string(repo), "lead": string(ws), "dropped_spans": paused.Dropped, "interrupted": string(paused.Interrupted)})
+	return nil
+}
+
+// ProductionPauseOfLead implements Orchestrator: the production checks' pause
+// of the repository WS leads, that repository's queue key, and whether WS
+// leads its repository.
+func (o *orchestrator) ProductionPauseOfLead(ctx context.Context, ws ids.WorkspaceID) (wsm.ProductionPause, wsm.RepoKey, bool, error) {
+	key, isLead, err := o.queueOfLead(ctx, wsm.SpaceRepository, ws)
+	if err != nil || !isLead {
+		return wsm.ProductionPause{}, "", false, err
+	}
+	pause, err := o.deps.DB.ProductionPauseOf(ctx, key)
+	return pause, key, true, err
 }

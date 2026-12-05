@@ -42,7 +42,7 @@ function homeWithMetaprompt(text: string): string {
 
 function spec(overrides: Partial<RealQuerySpec> = {}): RealQuerySpec {
   return {
-    profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: false } },
+    profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: false } },
     cwd: "/ws",
     workspaceName: "parser-fix",
     claudeConfigDir: "/accounts/primary",
@@ -50,6 +50,7 @@ function spec(overrides: Partial<RealQuerySpec> = {}): RealQuerySpec {
     permissionMode: "default",
     canUseTool: async () => ({ behavior: "deny", message: "unused" }),
     abortController: new AbortController(),
+    autoCompaction: "on",
     home: mkdtempSync(path.join(os.tmpdir(), "shim-real-query-empty-")),
     ...overrides,
   };
@@ -83,17 +84,51 @@ describe("realQueryOptions", () => {
     expect(options.systemPrompt).toEqual({
       type: "preset",
       preset: "claude_code",
-      append: `${workspaceSection("parser-fix")}\n\n${standingSection("linked_workspace")}`,
+      append: `${workspaceSection("parser-fix")}\n\n${standingSection({ kind: "linked_workspace" })}`,
     });
   });
 
-  it("ends a main workspace's system prompt with the main-workspace notice", () => {
+  it("ends a lead's system prompt with the lead notice", () => {
     // Arrange, Act.
-    const options = realQueryOptions(spec({ profile: { kind: "agent", standing: "main_workspace", landing: "through_queue", tools: { chessBoard: false } } }), NO_SERVERS);
+    const options = realQueryOptions(spec({ profile: { kind: "agent", standing: { kind: "lead", space: "merge_queue" }, landing: "lead", tools: { chessBoard: false } } }), NO_SERVERS);
 
     // Assert.
     const append = (options.systemPrompt as { append?: string }).append ?? "";
-    expect(append.endsWith(standingSection("main_workspace"))).toBe(true);
+    expect(append.endsWith(standingSection({ kind: "lead", space: "merge_queue" }))).toBe(true);
+  });
+
+  it.each([
+    { name: "a session landing through the queue", landing: "through_queue" as const, settings: undefined },
+    { name: "a lead", landing: "lead" as const, settings: undefined },
+    { name: "a session holding the queue bypass mode", landing: "bypassing_queue" as const, settings: { skillOverrides: { "agent-repl-merge-queue": "off" } } },
+  ])("starts $name with the vendor settings it needs", ({ landing, settings }) => {
+    // Arrange, Act.
+    const options = realQueryOptions(
+      spec({ profile: { kind: "agent", standing: { kind: "lead", space: "repository" }, landing, tools: { chessBoard: false } } }),
+      NO_SERVERS,
+    );
+
+    // Assert.
+    expect(options.settings).toEqual(settings);
+  });
+
+  it("starts an agent session whose auto-compaction is off with the vendor's own compaction off", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(spec({ autoCompaction: "off" }), NO_SERVERS);
+
+    // Assert.
+    expect(options.settings).toEqual({ autoCompactEnabled: false });
+  });
+
+  it("starts a bypassing session whose auto-compaction is off with both settings", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(
+      spec({ autoCompaction: "off", profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "bypassing_queue", tools: { chessBoard: false } } }),
+      NO_SERVERS,
+    );
+
+    // Assert.
+    expect(options.settings).toEqual({ skillOverrides: { "agent-repl-merge-queue": "off" }, autoCompactEnabled: false });
   });
 
   it("appends the canonical metaprompt to the preset", () => {
@@ -107,7 +142,7 @@ describe("realQueryOptions", () => {
     expect(options.systemPrompt).toEqual({
       type: "preset",
       preset: "claude_code",
-      append: `BE EXCELLENT\n\n${readLandingSection("through_queue", home)}\n\n${workspaceSection("parser-fix")}\n\n${standingSection("linked_workspace")}`,
+      append: `BE EXCELLENT\n\n${readLandingSection("through_queue", home)}\n\n${workspaceSection("parser-fix")}\n\n${standingSection({ kind: "linked_workspace" })}`,
     });
   });
 
@@ -279,6 +314,22 @@ describe("realQueryOptions for a chat session", () => {
 
     // Assert.
     expect(options.systemPrompt).toEqual({ type: "custom", prompt: "Answer questions clearly." });
+  });
+
+  it("states no vendor settings for a chat whose auto-compaction is on", () => {
+    // Arrange, Act.
+    const options = realQueryOptions(chat(), {});
+
+    // Assert.
+    expect(options).not.toHaveProperty("settings");
+  });
+
+  it("starts a chat whose auto-compaction is off with the vendor's own compaction off", () => {
+    // Arrange, Act.
+    const options = realQueryOptions({ ...chat(), autoCompaction: "off" }, {});
+
+    // Assert.
+    expect(options.settings).toEqual({ autoCompactEnabled: false });
   });
 
   it("loads no filesystem settings, so no skills, CLAUDE.md or memory reach a chat", () => {
@@ -539,7 +590,7 @@ describe("createRealQuery", () => {
   it("hands the live query agent-repl's own MCP server, built from the live SDK, when the profile offers its tool", async () => {
     // Arrange.
     const { createRealQuery, calls } = await withMockedSdk();
-    const offering = spec({ profile: { kind: "agent", standing: "linked_workspace", landing: "through_queue", tools: { chessBoard: true } } });
+    const offering = spec({ profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: true } } });
 
     // Act.
     await createRealQuery(offering, (async function* () {})());

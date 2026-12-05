@@ -209,7 +209,7 @@
 - How the fix starts depends on what this workspace may do.
   - A workspace that may dispatch work dispatches each fix as its own one-shot child the moment it notices it, per `/agent-repl-workspaces`: cut from the main branch's tip (`-source-branch` the main branch), its context forked from this workspace, and its prompt naming the fix and its tests.
   - Fixes that are one change go in one merge; every independent fix gets its own.
-  - A main workspace, which lands nothing itself, creates a one-shot workspace for the fix instead, per `/agent-repl-workspaces`.
+  - A repository's lead, which lands nothing itself, creates a one-shot workspace for the fix instead, per `/agent-repl-workspaces`.
   - A workspace in queue bypass mode fixes it itself, and lands the fix on its own right after the change in progress lands.
   - Dispatching a fix leaves a one-shot a one-shot: the fix lands on its own, and the one-shot finishes its task as usual.
 - Recording a deficiency never replaces fixing what the current work owns.
@@ -277,14 +277,14 @@
   - The verb and its flags are `/agent-repl-workspaces`'.
 - The daemon clears the mark itself when I take the workspace back, so a workspace never unmarks itself.
 
-### A repository's main workspace is never a one-shot
+### A space's lead is never a one-shot
 
-- A repository's main workspace never marks itself one-shot.
-  - The main workspace is the one on the repository's main checkout, such as `main (doom)`, and its system prompt ends by saying so.
-  - It sits on the main branch and lands nothing itself, so the daemon refuses the mark (`main_workspace`).
-- Told to one-shot itself, the main workspace instead splits the work off into a created one-shot workspace, which lands it.
+- A space's lead never marks itself one-shot.
+  - A lead is the one workspace of a space: its repository's own space, a subsection, the merge queue or the one-shots. The repository's lead sits on the repository's main checkout, such as `main (doom)`.
+  - Its system prompt ends by naming the space it leads, so the daemon refuses the mark.
+- Told to one-shot itself, a lead instead splits the work off into a created one-shot workspace, which lands it.
   - It writes that workspace's prompt and creates it with `-one-shot`, per `/agent-repl-workspaces`.
-- How a main workspace dispatches work is the notice that ends its system prompt.
+- How a lead dispatches work is its lead prescription, which its system prompt carries.
 
 ## Rework
 
@@ -499,7 +499,7 @@
   - It never asks whether to close, such as "say so if you still want it closed".
 - Two cases stay with their own rules.
   - A workspace that owns a pull request not yet merged waits for agent-repl's close, below.
-  - A repository's main workspace never closes.
+  - A repository's lead never closes.
 - The close verb and its refusals are `/agent-repl-workspaces`'.
 
 ### agent-repl closes a workspace once every pull request it owns has merged
@@ -507,7 +507,7 @@
 - A workspace is closed when all of its owned pull requests have merged, and only then: agent-repl watches each owned pull request and closes the workspace itself, so the workspace never closes itself while it owns a pull request.
   - A workspace mid-turn is closed when that turn ends.
   - An owned pull request still open, closed unmerged, or no longer followed keeps the workspace open.
-  - A repository's main workspace is never closed this way.
+  - A repository's lead is never closed this way.
 - This holds only for a pull request stored as an owned link, as "Workspace links" requires of every pull request an agent makes.
 - The workspace learns its pull request's merge from that follow, never from a wait of its own.
   - It never asks a skill to wait for the merge, such as `/create-or-update-pr --wait-for-merge`, and it still passes `--self-certified` and `--add-to-merge-queue`.

@@ -151,27 +151,30 @@ type deployerParams struct {
 }
 
 // hotReloadMediators is the slice of the state store the hot reload reads
-// the deploy mediator and the workspaces' names from.
+// the merge queue lead and the workspaces' names from.
 type hotReloadMediators interface {
-	DeployMediatorOf(ctx context.Context, repo wsm.RepoKey) (wsm.DeployMediator, bool, error)
+	WorkspaceByDir(ctx context.Context, dir string) (wsm.Workspace, error)
+	LeadOf(ctx context.Context, kind wsm.SpaceKind, repo wsm.RepoID) (wsm.Lead, bool, error)
 	Workspace(ctx context.Context, id wsm.WorkspaceID) (wsm.Workspace, error)
 }
 
 // newHotReloadTracker builds the deploy's hot reload tracker: its card is
-// drawn in FEED, for the deploy mediator of the repository CHECKOUT is in.
-// LAUNCHER reports whether the platform deploys the launcher.
-func newHotReloadTracker(git interface {
-	CommonDir(ctx context.Context, dir string) (string, error)
-}, db hotReloadMediators, feed hotreload.Publisher, checkout string, launcher bool, log dlog.Logger) (*hotreload.Tracker, error) {
+// drawn in FEED, for the merge queue lead of the repository whose main
+// checkout is CHECKOUT, which its registered workspace there (the repository's
+// own lead) names. LAUNCHER reports whether the platform deploys the launcher.
+func newHotReloadTracker(db hotReloadMediators, feed hotreload.Publisher, checkout string, launcher bool, log dlog.Logger) (*hotreload.Tracker, error) {
 	return hotreload.New(hotreload.Deps{
 		Feed:     feed,
 		Launcher: launcher,
 		Mediator: func(ctx context.Context) (ids.WorkspaceID, bool, error) {
-			common, err := git.CommonDir(ctx, checkout)
+			main, err := db.WorkspaceByDir(ctx, checkout)
+			if errors.Is(err, wsm.ErrNotFound) {
+				return "", false, nil
+			}
 			if err != nil {
 				return "", false, fmt.Errorf("resolve the repository of %s: %w", checkout, err)
 			}
-			m, found, err := db.DeployMediatorOf(ctx, wsm.RepoKey(common))
+			m, found, err := db.LeadOf(ctx, wsm.SpaceMergeQueue, main.Repo)
 			return m.Workspace, found, err
 		},
 		WorkspaceName: func(ctx context.Context, ws ids.WorkspaceID) (string, error) {

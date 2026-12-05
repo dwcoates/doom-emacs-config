@@ -120,7 +120,7 @@ func TestSelectSuitesNarrowsByBlastRadius(t *testing.T) {
 		},
 		{
 			name:  "a role's metaprompt selects what the committed one does",
-			paths: []string{"modules/app/agent-repl/metaprompt-production-mediator.md"},
+			paths: []string{"modules/app/agent-repl/metaprompt-lead.md"},
 			want:  []string{"shim", "sidecar", "e2e"},
 		},
 		{

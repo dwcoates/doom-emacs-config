@@ -545,28 +545,6 @@ func TestAProductionChildFoldedIntoNoneIsACorruptRow(t *testing.T) {
 	}
 }
 
-func TestAProductionMediatorIsItsWorkspacesRole(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	ctx := context.Background()
-	repo, _ := productionRepo(t)
-	ws := testWorkspace(t, s)
-
-	// Act
-	err := s.RecordStandingMediator(ctx, MediatorProduction, repo, ws.ID)
-	recorded, found, err2 := s.StandingMediatorOf(ctx, MediatorProduction, repo)
-	_, deployFound, err3 := s.StandingMediatorOf(ctx, MediatorDeploy, repo)
-	read, err4 := s.Workspace(ctx, ws.ID)
-
-	// Assert
-	if err != nil || err2 != nil || err3 != nil || err4 != nil {
-		t.Fatalf("errors = %v, %v, %v, %v", err, err2, err3, err4)
-	}
-	if !found || recorded.Workspace != ws.ID || deployFound || read.MediatorRole() != MediatorProduction {
-		t.Fatalf("production mediator = (%+v, %v), deploy found %v, workspace role %q; want only the production role", recorded, found, deployFound, read.MediatorRole())
-	}
-}
-
 func TestACrashsSpanIsDroppedSoTheSpanRunsOn(t *testing.T) {
 	// Arrange: a span owed by a deploy that turned out to be a crash's.
 	s, _ := testStore(t)

@@ -15,7 +15,7 @@
     carries this whole turn. Nothing is built until then. So a workspace can
     read and decide in its first turn, run the fork create, and end its turn.
 - `-context transcript -transcript PATH` forks a vendor transcript FILE whose
-  workspace agent-repl no longer holds, such as the main workspace of a
+  workspace agent-repl no longer holds, such as the repository's lead of a
   forgotten repository. Use it only when no registered workspace holds the
   conversation; otherwise fork that workspace.
   - PATH is `<account root>/projects/<project>/<vendor session id>.jsonl`, the

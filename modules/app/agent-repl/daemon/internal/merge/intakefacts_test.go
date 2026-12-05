@@ -523,9 +523,7 @@ func TestOnlyAMediatorChangesTheIgnoredRecords(t *testing.T) {
 			h := checked(t)
 			switch {
 			case tc.production:
-				if err := h.db.RecordStandingMediator(context.Background(), wsm.MediatorProduction, mediationKey(h), "ws-prod"); err != nil {
-					t.Fatal(err)
-				}
+				h.db.recordRepositoryLead(theRepository, "ws-prod")
 			case tc.mediator:
 				owe(t, h)
 				withMediator(t, h)

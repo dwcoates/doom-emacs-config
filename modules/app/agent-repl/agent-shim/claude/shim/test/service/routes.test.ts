@@ -50,6 +50,10 @@ function recordingEngine(): { engine: Engine; calls: Array<{ verb: string; reque
       record("setSessionEffort")(request);
       return create(shimv1.SetSessionEffortResponseSchema, {});
     },
+    async setSessionAutoCompaction(request) {
+      record("setSessionAutoCompaction")(request);
+      return create(shimv1.SetSessionAutoCompactionResponseSchema, {});
+    },
     async setSessionPermissionMode(request) {
       record("setSessionPermissionMode")(request);
       return create(shimv1.SetSessionPermissionModeResponseSchema, {});
@@ -162,6 +166,7 @@ describe("shimRoutes unary delegation", () => {
     ["summarizeConversation", requests.summarizeConversationRequest],
     ["setSessionModel", requests.setSessionModelRequest],
     ["setSessionEffort", requests.setSessionEffortRequest],
+    ["setSessionAutoCompaction", requests.setSessionAutoCompactionRequest],
     ["setSessionPermissionMode", requests.setSessionPermissionModeRequest],
     ["setSessionRemoteControl", requests.setSessionRemoteControlRequest],
     ["hibernate", requests.hibernateRequest],

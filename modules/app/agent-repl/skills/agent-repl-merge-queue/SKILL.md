@@ -144,9 +144,9 @@ Either kind (a landing child's placement and version go on its own
   on agent-repl's master arrives once the build carrying it runs; a report that
   the repository's deploy stage is held or the rollout failed means the
   running build does NOT carry it. The line arrives once the child's change is
-  deployed: for a merge in agent-repl's own repository only after the deploy
-  mediator approves the landing's deploy (it may hold and remediate it first),
-  and in any other repository at the landing. If the mediator never approves,
+  deployed: for a merge in agent-repl's own repository only after the merge
+  queue lead approves the landing's deploy (it may hold and remediate it first),
+  and in any other repository at the landing. If the lead never approves,
   you are told as for a failed deploy ("workspace `X`: deploy failed") instead.
 - d. A notice that a subscribed queue depleted, was paused or was resumed: act
   only as far as the work the subscription was taken for calls for; otherwise
@@ -188,7 +188,7 @@ Either kind (a landing child's placement and version go on its own
     paused (and who paused it), a standing deploy hold, the waiting merges in
     order with their marks (front-placed, waiting behind another merge, parked
     at a cold gate), the active merge with its time, step, repair rounds and
-    the version it will tag, the deploy mediator's state, the window's landed,
+    the version it will tag, the merge queue lead's state, the window's landed,
     failed and evicted merges with a reason for each failure, the average and
     slowest enqueue to landing, the average test gate, the last landings with
     their version and duration, the merges that left the queue without
@@ -331,9 +331,9 @@ Either kind (a landing child's placement and version go on its own
 - To watch ONE workspace's merge land, deploy or be evicted, subscribe to that
   workspace, not the queue: `workspace subscribe WS` (`/agent-repl-workspaces`)
   holds `-events lifecycle` by default, which tells deployed (the change is
-  done: in agent-repl's own repository once the deploy mediator approves its
+  done: in agent-repl's own repository once the merge queue lead approves its
   deploy, after any remediations, and elsewhere when its merge lands; a deploy
-  the mediator never approved is told as failed, and means the change is NOT
+  the lead never approved is told as failed, and means the change is NOT
   known to be running), evicted (with the reason),
   closed (as closed, killed or nuked) and cold_gated. WS need not have a merge
   in line yet, and each workspace watched takes its own subscription, which
@@ -341,42 +341,44 @@ Either kind (a landing child's placement and version go on its own
   'after X lands' is this, never a queue subscription.
 - A repository whose `.agent-repl/lifecycle.yaml` sets `deploy_checks` holds
   its queue's head after every deploy until the deploy is checked.
-  - Deploys in a row form a chain. The repository keeps ONE standing deploy
-    mediator across every deploy, on Opus at low effort: it checks each
+  - Deploys in a row form a chain. The repository keeps ONE standing merge
+    queue lead across every deploy, on Opus at low effort: it checks each
     deploy, fixes what it dispatches to itself in the same turn (finishing on
     its own), and settles an escalation with the user (finishing once they
-    agree). It is named `deploy-mediator`, a name no create or rename may take. It stays open, warm and in sight in its
-    repository's section for good, and the queue's purple label opens it too;
+    agree). It leads the merge queue's space and is named `merge queue` by
+    every `agent-repld` verb (its stored name, `deploy-mediator`, no longer
+    resolves, and no create or rename may take it). It stays open, warm and in
+    sight for good, and the queue's purple label opens it too;
     its conversation is compacted by Haiku the moment three quiet checks
     follow a dispatch or an escalation, never cleared.
   - The sidebar labels the repository in purple: "HOT-LOADING ZETTEL" while
     a build rolls out (a landing's or a landed fix's), "ASSESSING ZETTEL
-    HEALTH" while the mediator checks it, "FIXING ZETTEL" while the
-    mediator fixes it or what its gate failed on, "TESTING
+    HEALTH" while the lead checks it, "FIXING ZETTEL" while the
+    lead fixes it or what its gate failed on, "TESTING
     ZETTEL FIXES" while a finished fix runs its gate and lands. A click
     selects the workspace at work.
   - `merge-queue status` answers its advance as `mediating`, with its stage
-    (`rolling_out`, `assessing` or `fixing`, naming the mediator) and
+    (`rolling_out`, `assessing` or `fixing`, naming the lead) and
     `remediations_in_a_row`; `paused` wins while the queue
     is also paused.
-  - Only the mediator decides, from the turn its check's brief started, with
+  - Only the lead decides, from the turn its check's brief started, with
     `merge-queue mediation approve|escalate -summary TEXT`, or
     `merge-queue mediation dispatch -summary TEXT` reading the
     problems from standard input as a JSON list of `{"statement", "evidence"}`.
-  - The mediator also keeps the kinds of log record the checks leave out,
+  - The lead also keeps the kinds of log record the checks leave out,
     with `merge-queue mediation ignore -operation OP [-message TEXT] -why TEXT`
     and `merge-queue mediation unignore -operation OP [-message TEXT]`; a
-    check whose window holds no other warning or error runs no mediator.
-  - The repository's production mediator, a sibling the `production_checks` in
-    `.agent-repl/lifecycle.yaml` turn on, reviews what production logged between
+    check whose window holds no other warning or error runs no lead turn.
+  - The repository's lead, when `production_checks` in
+    `.agent-repl/lifecycle.yaml` is on, reviews what production logged between
     landings: it decides each span with `production-mediation decide -summary TEXT`
     or `production-mediation dispatch -summary TEXT` (children as JSON on standard
     input) and folds one child into another with
-    `production-mediation fold -folded WS -surviving WS`; its instructions are its
-    own metaprompt, `metaprompt-production-mediator.md`.
+    `production-mediation fold -folded WS -surviving WS`; both checking leads'
+    duties are the one lead prescription, `metaprompt-lead.md`.
   - Any agent starts an on-demand production run with
     `production-mediation run -repository here|DIR`, as the `run` row of the
-    topbar's production-checks chip does: the mediator reviews everything the
+    topbar's production-checks chip does: the repository's lead reviews everything the
     log-site tally keeps, proposes one child per issue, and makes what the user
     approves with `production-mediation dispatch-approved -summary TEXT`
     (children as JSON on standard input), apart from any span and whatever the
@@ -384,7 +386,7 @@ Either kind (a landing child's placement and version go on its own
   - Any agent pauses a repository's production checks with
     `production-mediation pause -repository here|DIR` and resumes them with
     `production-mediation resume -repository here|DIR`, as the `auto` row of
-    the topbar's production-checks chip does. A pause interrupts the mediator,
+    the topbar's production-checks chip does. A pause interrupts the repository's lead,
     drops every undecided span, and refuses its span decisions and folds with
     `paused`; a resume starts the checks again at the first landing after it.
     Refusals: `already_paused`, `not_paused`, `unknown_repository`,
@@ -396,8 +398,8 @@ Either kind (a landing child's placement and version go on its own
     is approved, or the user releases it: the sidebar's "release" beside
     "ZETTEL NEEDS YOU", or `merge-queue release-escalation -repository
     here|DIR`, refused `no_escalation_held` when no escalation holds the
-    queue. The mediator stays open.
-  - The mediator's `workspace finished` answers `landing_directly`:
+    queue. The lead stays open.
+  - The lead's `workspace finished` answers `landing_directly`:
     it never joins the queue. Its gate, direct landing and deploy run
     unattended; a failed gate comes back to it as a resumed turn.
 - Holding or releasing a repository's deploys is `/agent-repl-runtime`'s.
