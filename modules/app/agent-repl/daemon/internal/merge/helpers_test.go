@@ -56,6 +56,11 @@ import (
 type fakeDB struct {
 	// resumeMarkErr fails recording that an undecided intake is resumed.
 	resumeMarkErr error
+	// turnWorkspaces names the workspace each listed turn belongs to, as the
+	// store reads it off its turns table, which the checks store never holds.
+	turnWorkspaces map[wsm.TurnID]ids.WorkspaceID
+	// retellErr fails forgetting that a production check was told.
+	retellErr error
 	// productionPauseErr fails every read and write of the production pause.
 	productionPauseErr error
 
@@ -146,14 +151,6 @@ type fakeDB struct {
 	mediatorRepoErr error
 	// leads is the fake's own lead state (LeadOf).
 	leads map[leadKey]wsm.Lead
-	// productionMediators are the production mediators an earlier build
-	// recorded (RecordedProductionMediators), which recordedErr fails to read;
-	// retiredProduction records each RetireProductionMediator, which
-	// retireErr fails.
-	productionMediators []wsm.RecordedProductionMediator
-	recordedErr         error
-	retiredProduction   []ids.WorkspaceID
-	retireErr           error
 	// onRelease, when set, runs before each check's release, as a newer
 	// deploy racing it does.
 	onRelease func()
@@ -693,30 +690,6 @@ func (f *fakeDB) setLeadLocked(kind wsm.SpaceKind, repo ids.RepoID, ws ids.Works
 	f.leads[leadKey{kind: kind, repo: repo}] = wsm.Lead{Workspace: ws}
 }
 
-// RecordedProductionMediators answers productionMediators; recordedErr
-// fails it.
-func (f *fakeDB) RecordedProductionMediators(context.Context) ([]wsm.RecordedProductionMediator, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return slices.Clone(f.productionMediators), f.recordedErr
-}
-
-// RetireProductionMediator records the retirement and answers the
-// repository lead of the mediator's repository; retireErr fails it.
-func (f *fakeDB) RetireProductionMediator(_ context.Context, ws ids.WorkspaceID) (ids.WorkspaceID, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.retireErr != nil {
-		return "", f.retireErr
-	}
-	f.retiredProduction = append(f.retiredProduction, ws)
-	lead, found := f.leads[leadKey{kind: wsm.SpaceRepository, repo: f.workspaces[ws].Repo}]
-	if !found {
-		return "", fmt.Errorf("fake: %w", wsm.ErrNoRepositoryLead)
-	}
-	return lead.Workspace, nil
-}
-
 func (f *fakeDB) MarkLeadBriefed(_ context.Context, kind wsm.SpaceKind, repo ids.RepoID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -771,7 +744,23 @@ func (f *fakeDB) MarkProductionChecksDue(ctx context.Context, repo wsm.RepoKey, 
 }
 
 func (f *fakeDB) ProductionCheckOf(ctx context.Context, repo wsm.RepoKey) (*wsm.ProductionCheck, error) {
-	return f.checks.ProductionCheckOf(ctx, repo)
+	c, err := f.checks.ProductionCheckOf(ctx, repo)
+	if c != nil {
+		f.mu.Lock()
+		c.TurnWorkspace = f.turnWorkspaces[c.Turn]
+		f.mu.Unlock()
+	}
+	return c, err
+}
+
+func (f *fakeDB) RetellProductionCheck(ctx context.Context, repo wsm.RepoKey, until time.Time) (bool, error) {
+	f.mu.Lock()
+	err := f.retellErr
+	f.mu.Unlock()
+	if err != nil {
+		return false, err
+	}
+	return f.checks.RetellProductionCheck(ctx, repo, until)
 }
 
 func (f *fakeDB) PreviousProductionSpan(ctx context.Context, repo wsm.RepoKey, until time.Time) (wsm.ProductionCheck, bool, error) {

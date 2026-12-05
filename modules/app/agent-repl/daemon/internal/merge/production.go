@@ -316,6 +316,23 @@ func (o *orchestrator) productionRound(ctx context.Context, q checkedQueue, c ws
 	}
 	ws := mediator.ws
 	fields = withField(fields, "mediator", string(ws))
+	// A SPAN TOLD TO ANOTHER WORKSPACE IS TOLD AFRESH, never reattached: its
+	// turn is the workspace that was told's (a production mediator the
+	// repository's lead replaced), and the lead never runs it.
+	if c.Prompted() && c.TurnWorkspace != "" && c.TurnWorkspace != ws {
+		told := withField(withField(fields, "told", string(c.TurnWorkspace)), "turn", string(c.Turn))
+		retold, err := o.deps.DB.RetellProductionCheck(ctx, q.key, c.Until)
+		if err != nil {
+			o.mediationFailedUnder(ctx, opProduction, told, logsite.Msg("could not forget a span told to a workspace that no longer leads the repository; the span stays due"), err)
+			return
+		}
+		if !retold {
+			o.deps.Log.Global().Info(opProduction, "the span told to a workspace that no longer leads the repository was decided before it was told afresh; this round ends", told)
+			return
+		}
+		o.deps.Log.Global().Info(opProduction, "the span was told to a workspace that no longer leads the repository; it is told to the lead afresh", told)
+		c.PromptedAt, c.Turn, c.TurnWorkspace, c.Resumed = nil, "", "", false
+	}
 	var closed wsm.TurnClose
 	if !c.Prompted() {
 		// THE MARK AND THE SUBMIT RUN UNDER THE PRODUCTION LOCK, so a pause

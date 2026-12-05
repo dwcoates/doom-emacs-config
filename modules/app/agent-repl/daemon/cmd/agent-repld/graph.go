@@ -2193,19 +2193,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "branch_commits", Run: commitRecounter.Run},
 		{Name: "cache_lapse", Run: cacheKeeper.Run},
 		{Name: "owed_worktrees", Run: owedWorktrees.Run},
-		// THE PRODUCTION MEDIATORS ARE RETIRED ONLY BY THE STATE ROOT'S LAST
-		// DAEMON, as the owed worktrees are made: an earlier build still
-		// serving would brief, or reopen, a mediator retired under it.
-		{Name: "production_mediator_retirement", Run: func(ctx context.Context) error {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-lastDaemon():
-			}
-			mergeOrchestrator.RetireProductionMediators(ctx)
-			<-ctx.Done()
-			return ctx.Err()
-		}},
 		// THE DIGEST WATCH DIALS ONLY ONCE THE STANDALONE STEP HAS RETURNED,
 		// for the reason the persistent-wifi standing watch does.
 		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},

@@ -625,3 +625,75 @@ func TestFoldedChildrenRefusesAFoldNamingNoSurvivor(t *testing.T) {
 		t.Fatalf("FoldedChildren = %v, want a folded_into decode error", err)
 	}
 }
+
+func TestAToldProductionCheckNamesTheWorkspaceItsTurnBelongsTo(t *testing.T) {
+	cases := []struct {
+		name      string
+		submitted bool
+		want      bool
+	}{
+		{name: "a turn submitted names its workspace", submitted: true, want: true},
+		{name: "a turn never submitted names none", submitted: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := testWorkspace(t, s)
+			repo, key := productionRepo(t)
+			readThrough(t, s, key, instant)
+			until := instant.Add(time.Hour)
+			toldCheck(t, s, repo, until)
+			if tc.submitted {
+				if err := s.PutTurn(context.Background(), Turn{ID: "turn-1", Workspace: ws.ID, Text: "the span", Origin: "production", StartedAt: until}); err != nil {
+					t.Fatalf("PutTurn: %v", err)
+				}
+			}
+
+			// Act
+			c, err := s.ProductionCheckOf(context.Background(), repo)
+
+			// Assert
+			want := WorkspaceID("")
+			if tc.want {
+				want = ws.ID
+			}
+			if err != nil || c == nil || c.TurnWorkspace != want {
+				t.Fatalf("ProductionCheckOf = (%+v, %v), want its turn's workspace %q", c, err, want)
+			}
+		})
+	}
+}
+
+func TestRetellingAProductionCheckForgetsItWasTold(t *testing.T) {
+	cases := []struct {
+		name       string
+		until      time.Duration
+		wantRetold bool
+	}{
+		{name: "the told check is forgotten as told", wantRetold: true},
+		{name: "a span no undecided check ends retells nothing", until: time.Hour},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			repo, key := productionRepo(t)
+			readThrough(t, s, key, instant)
+			until := instant.Add(time.Hour)
+			toldCheck(t, s, repo, until)
+
+			// Act
+			retold, err := s.RetellProductionCheck(context.Background(), repo, until.Add(tc.until))
+
+			// Assert
+			if err != nil || retold != tc.wantRetold {
+				t.Fatalf("RetellProductionCheck = (%v, %v), want %v", retold, err, tc.wantRetold)
+			}
+			c, err := s.ProductionCheckOf(context.Background(), repo)
+			if err != nil || c == nil || c.Prompted() == tc.wantRetold || (tc.wantRetold && (c.Turn != "" || c.Resumed)) {
+				t.Fatalf("ProductionCheckOf = (%+v, %v), want told %v", c, err, !tc.wantRetold)
+			}
+		})
+	}
+}

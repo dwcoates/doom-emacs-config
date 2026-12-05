@@ -281,6 +281,52 @@ func TestAnUndecidedProductionTurnIsResumedOnceThenRecordedUnanswered(t *testing
 	}
 }
 
+func TestASpanToldToAWorkspaceNoLongerTheLeadIsToldToTheLeadAfresh(t *testing.T) {
+	cases := []struct {
+		name       string
+		retellErr  error
+		wantTold   int
+		wantLevel  string
+		wantRecord string
+	}{
+		{name: "the lead is told the span in a turn of its own", wantTold: 1, wantLevel: "info",
+			wantRecord: "the span was told to a workspace that no longer leads the repository; it is told to the lead afresh"},
+		{name: "a span that cannot be forgotten stays due, told to no one", retellErr: errors.New("database is closed"), wantLevel: "error",
+			wantRecord: "could not forget a span told to a workspace that no longer leads the repository; the span stays due"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the span was told to the production mediator the
+			// repository's lead replaced, in a turn of the mediator's.
+			h := production(t)
+			deployEnds(t, h, wsm.DeployFinished)
+			if told, err := h.db.MarkProductionCheckPrompted(context.Background(), mediationKey(h), deployStarted, deployStarted.Add(time.Minute), "turn-retired"); err != nil || !told {
+				t.Fatalf("MarkProductionCheckPrompted = (%v, %v)", told, err)
+			}
+			h.db.turnWorkspaces = map[wsm.TurnID]ids.WorkspaceID{"turn-retired": "ws-retired"}
+			h.db.retellErr = tc.retellErr
+			h.queue.onSubmit = func(sub promptqueue.Submission) {
+				if strings.HasPrefix(submittedText(sub), BriefProductionIntake+" ") {
+					if _, err := h.o.DecideProduction(context.Background(), "ws-fixer", ProductionDecisionRequest{Summary: "nothing new"}); err != nil {
+						t.Errorf("DecideProduction: %v", err)
+					}
+				}
+			}
+
+			// Act
+			h.o.Mediate(context.Background())
+
+			// Assert
+			if told := productionTellings(h); len(told) != tc.wantTold || (tc.wantTold == 1 && told[0].Turn == "turn-retired") {
+				t.Fatalf("production tellings = %+v, want %d to the lead in a turn of its own", told, tc.wantTold)
+			}
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: tc.wantLevel, Operation: opProduction, Message: tc.wantRecord}); !ok {
+				t.Fatalf("records = %v, want %q at %s", h.logs.Records(), tc.wantRecord, tc.wantLevel)
+			}
+		})
+	}
+}
+
 func TestAProductionTurnTheUserInterruptedIsLeftToTheUser(t *testing.T) {
 	// Arrange
 	h := production(t)

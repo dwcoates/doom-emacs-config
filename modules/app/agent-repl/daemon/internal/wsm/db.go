@@ -940,10 +940,6 @@ type DB interface {
 	// SetAutoCompactionOff records whether a workspace's session never
 	// compacts itself (leadcompaction.go).
 	SetAutoCompactionOff(ctx context.Context, ws WorkspaceID, off bool) (bool, error)
-	// RecordedProductionMediators and RetireProductionMediator retire each
-	// production mediator an earlier build recorded (leads.go).
-	RecordedProductionMediators(ctx context.Context) ([]RecordedProductionMediator, error)
-	RetireProductionMediator(ctx context.Context, ws WorkspaceID) (WorkspaceID, error)
 	// The production checks (productionchecks.go): a span owed and due, the
 	// check to decide and the span before it, its prompt and resumption, its
 	// decision with the children it dispatched, and each child's sites,
@@ -959,6 +955,9 @@ type DB interface {
 	ProductionCheckOf(ctx context.Context, repo RepoKey) (*ProductionCheck, error)
 	PreviousProductionSpan(ctx context.Context, repo RepoKey, until time.Time) (ProductionCheck, bool, error)
 	MarkProductionCheckPrompted(ctx context.Context, repo RepoKey, until, at time.Time, turn TurnID) (bool, error)
+	// RetellProductionCheck forgets that the undecided check ending UNTIL was
+	// told, so it is told afresh, answering whether it touched one.
+	RetellProductionCheck(ctx context.Context, repo RepoKey, until time.Time) (bool, error)
 	MarkProductionCheckResumed(ctx context.Context, repo RepoKey, until time.Time, turn TurnID) (bool, error)
 	DecideProductionCheck(ctx context.Context, repo RepoKey, until, at time.Time, decision ProductionDecision, summary string, children []ProductionChild) error
 	// RecordApprovedProductionChildren records the children the user

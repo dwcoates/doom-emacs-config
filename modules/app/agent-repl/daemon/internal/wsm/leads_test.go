@@ -63,7 +63,7 @@ func repoDirOf(t *testing.T, s *store, ws Workspace) string {
 	return dir
 }
 
-func TestRecordMergeQueueLeadStoresTheKindUnbriefedInBothShapes(t *testing.T) {
+func TestRecordMergeQueueLeadStoresTheKindUnbriefed(t *testing.T) {
 	// Arrange
 	f := leadsRepo(t)
 	ctx := context.Background()
@@ -76,9 +76,6 @@ func TestRecordMergeQueueLeadStoresTheKindUnbriefedInBothShapes(t *testing.T) {
 	read, wsErr := f.s.Workspace(ctx, f.linked.ID)
 	if err != nil || readErr != nil || wsErr != nil || !found || got != (Lead{Workspace: f.linked.ID}) || read.Leads != SpaceMergeQueue {
 		t.Fatalf("RecordMergeQueueLead = %v, then (%+v, %v, %v), leads %q (%v); want the linked workspace unbriefed", err, got, found, readErr, read.Leads, wsErr)
-	}
-	if n := scalar[int64](t, f.s, `SELECT COUNT(*) FROM deploy_mediators WHERE workspace_id = ? AND briefed = 0`, f.linked.ID); n != 1 {
-		t.Fatalf("deploy_mediators holds %d rows naming the lead unbriefed, want 1 for the previous build", n)
 	}
 }
 
@@ -244,11 +241,8 @@ func TestMarkLeadBriefed(t *testing.T) {
 	tests := []struct {
 		name string
 		kind SpaceKind
-		// wantMediatorRow is whether deploy_mediators is marked too, for the
-		// previous build.
-		wantMediatorRow bool
 	}{
-		{name: "the merge queue lead", kind: SpaceMergeQueue, wantMediatorRow: true},
+		{name: "the merge queue lead", kind: SpaceMergeQueue},
 		{name: "the repository's lead", kind: SpaceRepository},
 	}
 	for _, tt := range tests {
@@ -268,9 +262,6 @@ func TestMarkLeadBriefed(t *testing.T) {
 			if err != nil || readErr != nil || !got.Briefed {
 				t.Fatalf("MarkLeadBriefed = %v, then %+v (%v), want it briefed", err, got, readErr)
 			}
-			if n := scalar[int64](t, f.s, `SELECT COUNT(*) FROM deploy_mediators WHERE briefed = 1`); (n == 1) != tt.wantMediatorRow {
-				t.Fatalf("deploy_mediators holds %d briefed rows, want the previous build's row marked = %v", n, tt.wantMediatorRow)
-			}
 		})
 	}
 }
@@ -288,99 +279,55 @@ func TestMarkLeadBriefedRefusesARepositoryWithNoSuchLead(t *testing.T) {
 	}
 }
 
-func TestRetireProductionMediator(t *testing.T) {
-	// Arrange: a production mediator an earlier build recorded, with two
-	// children, one told of it and one quiet.
-	f := leadsRepo(t)
-	ctx := context.Background()
-	corrupt(t, f.s, `INSERT INTO production_mediators (repo_key, workspace_id, briefed) VALUES (?, ?, 1)`, string(f.key), f.linked.ID)
-	told := testChildOf(t, f.s, f.linked, "told", true)
-	quiet := testChildOf(t, f.s, f.linked, "quiet", false)
+func TestTheLeadsStepsCarryWhatThePreviousBuildWroteAndDropTheMediatorTables(t *testing.T) {
+	// Arrange: a layout-245 file holding a repository with its lead, a stored
+	// merge queue lead the previous build then replaced in deploy_mediators, and
+	// a production mediator whose retirement never ran, with a child of its
+	// own repository.
+	path := fixtureAt(t, 245)
+	execRaw(t, path, `INSERT INTO repositories (id, dir, name, default_branch, place) VALUES ('repo-1', '/tmp/repo', 'repo', 'master', 1)
+		ON CONFLICT(id) DO UPDATE SET dir = excluded.dir`)
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at, leads)
+		VALUES ('ws-main', 'repo-1', '/tmp/repo', 'main', 'master', 'master', 0, 0, 0, 1, 'repository')`)
+	for _, row := range [][3]string{{"ws-old", "old", "merge_queue"}, {"ws-new", "new", ""}, {"ws-prod", "prod", ""}} {
+		execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at, leads)
+			VALUES (?, 'repo-1', '/tmp/' || ?, ?, ?, 'master', 'ws-main', 0, 0, 0, 1, ?)`, row[0], row[1], row[1], row[1], row[2])
+	}
+	execRaw(t, path, `INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, closed, attention, is_current, created_at)
+		VALUES ('ws-child', 'repo-1', '/tmp/child', 'child', 'child', 'master', 'ws-prod', 1, 0, 0, 0, 1)`)
+	execRaw(t, path, `INSERT INTO deploy_mediators (repo_key, workspace_id, briefed) VALUES ('/tmp/repo/.git', 'ws-new', 1)`)
+	execRaw(t, path, `INSERT INTO production_mediators (repo_key, workspace_id, briefed) VALUES ('/tmp/repo/.git', 'ws-prod', 0)`)
 
 	// Act
-	lead, err := f.s.RetireProductionMediator(ctx, f.linked.ID)
+	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
+	if err != nil {
+		t.Fatalf("Open on a layout-245 database: %v", err)
+	}
+	handle.Close()
 
 	// Assert
-	if err != nil || lead != f.main.ID {
-		t.Fatalf("RetireProductionMediator = (%q, %v), want the repository's lead %q", lead, err, f.main.ID)
-	}
-	for _, child := range []struct {
-		ws      Workspace
-		follows bool
-	}{{told, true}, {quiet, false}} {
-		// THE STORED EDGE IS READ: a quiet child of a lead reads as a member
-		// of its space, with no parent (readParentColumn).
-		parent := scalar[string](t, f.s, `SELECT parent_id FROM workspaces WHERE id = ?`, child.ws.ID)
-		follows := scalar[bool](t, f.s, `SELECT parent_follows FROM workspaces WHERE id = ?`, child.ws.ID)
-		if parent != string(f.main.ID) || follows != child.follows {
-			t.Fatalf("child %s: parent %q follows %v, want the lead %q, follows %v", child.ws.Name, parent, follows, f.main.ID, child.follows)
+	for id, want := range map[string]string{"ws-old": "", "ws-new": "merge_queue", "ws-prod": ""} {
+		if got := rawScalar[string](t, path, `SELECT leads FROM workspaces WHERE id = ?`, id); got != want {
+			t.Errorf("%s leads %q, want %q", id, got, want)
 		}
 	}
-	if recorded, err := f.s.RecordedProductionMediators(ctx); err != nil || len(recorded) != 0 {
-		t.Fatalf("RecordedProductionMediators = (%+v, %v), want none left", recorded, err)
+	if got := rawScalar[int](t, path, `SELECT lead_briefed FROM workspaces WHERE id = 'ws-new'`); got != 1 {
+		t.Errorf("the carried lead is briefed %d, want 1 as the previous build recorded", got)
+	}
+	if got := rawScalar[string](t, path, `SELECT parent_id || ':' || parent_follows FROM workspaces WHERE id = 'ws-child'`); got != "ws-main:1" {
+		t.Errorf("the production mediator's child is under %q, want the repository's lead, still followed", got)
+	}
+	if got := rawScalar[int](t, path, `SELECT COUNT(*) FROM sqlite_master WHERE name IN ('deploy_mediators', 'production_mediators')`); got != 0 {
+		t.Errorf("%d mediator tables stand, want both dropped", got)
 	}
 }
 
-func TestRetireProductionMediatorNoLongerRecordedWritesNothing(t *testing.T) {
-	// Arrange: a retirement already carried out; a child filed under the
-	// workspace since must stay where it is.
-	f := leadsRepo(t)
-	child := testChildOf(t, f.s, f.linked, "later", true)
-
-	// Act
-	lead, err := f.s.RetireProductionMediator(context.Background(), f.linked.ID)
+func TestTheLeadsStepsAreAdditiveThenAContract(t *testing.T) {
+	// Arrange / Act
+	stragglers, retired := migrationTo(t, 246), migrationTo(t, 247)
 
 	// Assert
-	got, readErr := f.s.Workspace(context.Background(), child.ID)
-	if err != nil || readErr != nil || lead != f.main.ID || got.Parent == nil || *got.Parent != f.linked.ID {
-		t.Fatalf("RetireProductionMediator = (%q, %v), child's parent %v (%v); want nothing moved", lead, err, got.Parent, readErr)
-	}
-}
-
-func TestRetireProductionMediatorGoneFromTheRegistryIsNotFound(t *testing.T) {
-	// Arrange
-	f := leadsRepo(t)
-
-	// Act
-	_, err := f.s.RetireProductionMediator(context.Background(), "ws-gone")
-
-	// Assert
-	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("RetireProductionMediator = %v, want ErrNotFound", err)
-	}
-}
-
-func TestRecordedProductionMediators(t *testing.T) {
-	// Arrange
-	f := leadsRepo(t)
-	corrupt(t, f.s, `INSERT INTO production_mediators (repo_key, workspace_id, briefed) VALUES (?, ?, 0)`, string(f.key), f.linked.ID)
-
-	// Act
-	got, err := f.s.RecordedProductionMediators(context.Background())
-
-	// Assert
-	if err != nil || len(got) != 1 || got[0] != (RecordedProductionMediator{Repo: f.key, Workspace: f.linked.ID}) {
-		t.Fatalf("RecordedProductionMediators = (%+v, %v), want the one recorded", got, err)
-	}
-}
-
-func TestTheLeadsLayoutStoresEachDeployMediatorAsItsMergeQueueLead(t *testing.T) {
-	// Arrange: a deploy mediator an earlier build recorded briefed under a
-	// git common directory, whose workspace stores no kind yet.
-	f := leadsRepo(t)
-	corrupt(t, f.s, `INSERT INTO deploy_mediators (repo_key, workspace_id, briefed) VALUES (?, ?, 1)`, string(f.key)+"/.git", f.linked.ID)
-
-	// Act
-	if _, err := f.s.db().ExecContext(context.Background(), mergeQueueLeadsFromMediatorsDDL); err != nil {
-		t.Fatalf("the layout's rewrite: %v", err)
-	}
-
-	// Assert
-	got, found, err := f.s.LeadOf(context.Background(), SpaceMergeQueue, f.repo)
-	if err != nil || !found || got != (Lead{Workspace: f.linked.ID, Briefed: true}) {
-		t.Fatalf("LeadOf = (%+v, %v, %v), want the recorded mediator, briefed", got, found, err)
-	}
-	if read, err := f.s.Workspace(context.Background(), f.main.ID); err != nil || read.Leads != SpaceRepository {
-		t.Fatalf("the repository's lead leads %q (%v), want its own space kept", read.Leads, err)
+	if stragglers.Kind != MigrationAdditive || retired.Kind != MigrationContract {
+		t.Fatalf("migrations 246 and 247 are %v and %v, want additive then a contract", stragglers.Kind, retired.Kind)
 	}
 }
