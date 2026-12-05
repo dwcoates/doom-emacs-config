@@ -512,59 +512,130 @@ None stand with the owner as of 2026-12-04.
 To verify in the code before building: that a subsection lead's workspace
 row may exist before its worktree does (2b.3).
 
-## 7. Sequencing (deferred)
+## 7. Sequencing
 
-The owner's ruling: nothing is sequenced until every open question (section
-6) is answered. The stages below are a first draft only, to be redone then.
+Ordered by what each stage needs to exist first. Each stage is a complete
+change that lands on its own and regresses nothing. Stages with no arrow
+between them may be built at the same time.
 
-### Stage 0: decisions and designs
+```text
+1 space storage ──► 2 space on the wire ──► 6 merge queue space
+       │                    │                     ▲   ▲
+       │                    ├──► 7 one-shots ring │   │
+       │                    └──► 8 narrowed keys  │   │
+       ├──► 3 one agent API                       │   │
+       └──► 4 leads consolidated ─────────────────┘   │
+5 one standard row ───────────────────────────────────┤
+       └──► 9 section heading menu                    
+```
 
-- Rule on the open questions (section 6).
-- Pick the merge queue's form from the mocks (A7), which fixes the standard
-  row (A3).
-- Design the repository view and the subsection view (B10), and the merge
-  queue's view, as mocks.
+### Stage 1: the space in the daemon's storage
 
-### Stage 1: one model underneath, nothing visible changes
+- A workspace record says what kind of space it leads (B32). The
+  repository's lead is the main workspace's record; the deploy mediator's
+  record becomes the merge queue's lead.
+- Every subsection gets a lead record, its members become that lead's
+  children, and workspaces in no subsection become children of the
+  repository's lead (B18). The one-shots subsection becomes the one-shots
+  space.
+- One fold, the children fold. The `subsections` table, the mediator tables,
+  `repositories.folded` and `workspaces.subsection_id` go away, with a
+  migration of what they hold.
+- The quiet subscription lands here, with the tree (B17, B28, B32): the
+  footer's children panel, the child notices and the close rule read who
+  created a workspace, so a lead is never told of members it did not create.
+  Without it, the repository's lead would be told of every workspace.
+- A subsection lead's worktree is made with its record, and its session at
+  the first prompt to it (B20). The code check behind this: a workspace's
+  record is registered when its worktree is materialized
+  (`wsm.creation_jobs.materialized`), and a record may already exist with no
+  session (the main worktree is registered born closed).
+- The roster keeps sending today's messages, built from the new tree, so
+  nothing changes on screen.
 
-- The daemon's space model (B1): one way to store membership and the fold
-  for every kind, and the tree built on it.
-- The space-to-main-agent record (B2, B6), with the main workspace and both
-  mediators moved onto it.
-- In parallel, the standard row (A1, A2): the drawer's per-list differences
-  removed, and the row given its queue slots (A3).
+### Stage 2: the space on the wire and in the webapp
 
-### Stage 2: one space on the wire and in the webapp
+Needs stage 1.
 
-- One space message and one space drawing and fold in the webapp, replacing
-  the per-kind ones. Still nothing visible changes.
-- One space API for agents and clicks.
+- One recursive row with a decoration replaces the repository, subsection
+  and children messages (2b.3). One fold request, naming a workspace.
+- One drawer and one fold in the webapp.
+- Hidden leads lose their rows (B3): the main workspace and the mediators are
+  reached through their space's header.
+- The click rule arrives with it, since a header is now its lead's row: a
+  click selects the space and shows its lead's feed, a second click folds it
+  (B8, B9).
+- The approved indentation (section 4), and a lead's own workspaces drawn
+  first (B26).
 
-### Stage 3: the merge queue as a space of rows
+### Stage 3: one agent API
 
-- The queue's lines become standard rows, and the queue becomes a space in
-  its repository (A4, A5), led by the deploy mediator (B5).
-- Needs stages 1 and 2, so the queue is built once, on the final space model.
+Needs stage 1.
 
-### Stage 4: one section at a time
+- `workspace set WS -parent SPACE` files, moves and adopts. `workspace place`
+  and its subsection flags go away, and the filing brief and the
+  `agent-repl-workspaces` skill are rewritten for it.
+- A space is addressed by its name, which reaches its lead. `SPC p p` lists
+  the repository by its name with a kind mark (B3).
 
-- The Open, Recently Merged and Backlog switch (A6).
-- Needs only the standard row from stage 1, so it may move earlier.
+### Stage 4: the leads consolidated
 
-### Stage 5: selecting a space
+Needs stage 1.
 
-- The selection, owned by the daemon; the click rule (B8); deselecting (B11).
-- The views (B9, B10), with the composer reaching the space's main workspace
-  (B4).
+- The repository's lead takes the production mediator's checks, verbs and
+  children, in the main worktree (B16, B34). The production mediator's
+  workspace is retired.
+- A prompt from the user turns the production remediation and the compaction
+  off, and the lead proposes turning them back on (B33).
+- The deploy mediator is renamed the merge queue lead throughout the code and
+  the harness (B15).
+- The one lead brief with its section per kind (B7, 2b.2), and the
+  metaprompt's main workspace rules rewritten as lead rules.
 
-### Stage 6: hidden main workspaces
+### Stage 5: one standard row
 
-- The main workspace and the mediators lose their rows and names (B3).
-- Subsections gain main workspaces.
-- The one prescription (B7).
-- Needs stage 5: a hidden workspace is reachable only through its space's view.
+Needs nothing.
 
-### Stage 7: confined keys
+- The row drawer's per-list differences are removed, so Recently Merged and
+  the Backlog draw the Open row (A1, A2).
+- The row gains its queue annotation: the word, the place and the re-enqueue
+  control (A3), unused until stage 6.
 
-- `M-<number>` and the Emacs tab bar follow the selected space (B12).
-- Needs stage 5.
+### Stage 6: the merge queue as a space
+
+Needs stages 2, 4 and 5.
+
+- The queue's lines become standard rows in the merge queue space, at the
+  bottom of its repository, with its ring, its order and its words
+  (section 4, A8 to A16).
+- Joining the queue moves a workspace under the queue's lead and persists its
+  original parent; the footer, the landing notice and the close rule read it
+  (B29). The queue's lead is told of an eviction only (B30, B32).
+- The Merge Queue section and its drawer are removed.
+
+### Stage 7: the one-shots ring
+
+Needs stage 2.
+
+- The one-shots space's grey ring and its icon (B22).
+
+### Stage 8: narrowed keys
+
+Needs stage 2.
+
+- The daemon holds which space the keys are narrowed to, and numbers its
+  members from 1 (B12, B31). The sidebar and the tab bar paint that
+  numbering; the tab bar keeps every tab (B24).
+- A click in the sidebar outside the space lifts it, a click outside the
+  sidebar does nothing (B11), and a shift-click narrows to a member (B21).
+- The merge queue's members are reached by place when it is the narrowed
+  space (B23), once stage 6 has landed.
+
+### Stage 9: the section heading menu
+
+Needs stage 5.
+
+- One heading with its menu of Open, Recently Merged and Backlog, drawn as
+  the Workspaces title's menu is (A6), with no return to Open on its own
+  (A14).
+- The number keys select the rows of the section shown (B25).
