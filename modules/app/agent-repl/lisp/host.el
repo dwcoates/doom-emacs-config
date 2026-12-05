@@ -99,6 +99,7 @@
 (defvar agent-repl--eager-open-in-progress)
 (defvar agent-repl--global-log-scope)
 (defvar agent-repl-roster-following)
+(defvar agent-repl-roster-landing-under-selection)
 
 (declare-function agent-repl--notification-activate "notifications" (ref))
 (declare-function agent-repl-input-focus-for-reply "input" (ws))
@@ -772,6 +773,18 @@ the pending selection (`agent-repl-host-pending-selection'), so such a
 roster is deferred; `agent-repl-roster-apply-current' releases it once the
 roster it holds is at REVISION or later.")
 
+(defvar agent-repl-roster--stream)
+
+(defvar agent-repl-host--pending-stream nil
+  "The roster stream standing when the newest selection was requested, or nil.
+Written by every request (`agent-repl-host-select-ref'), so it names the
+stream of whichever selection is pending
+\(`agent-repl-host-pending-selection-ref'):
+the queued one is always the newest, and a queued one sent is requested
+again.  A pending selection defers the roster only while this stream
+stands (`agent-repl-host-pending-selection-ref-on'): the daemon a request
+was made on is the one whose answer settles it.")
+
 (declare-function agent-repl-roster-apply-current "roster" ())
 (declare-function agent-repl-roster-move-frame "roster" (name))
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
@@ -798,6 +811,16 @@ not arrived is pending too (`agent-repl-host--confirming')."
   (or (car agent-repl-host--select-queued)
       agent-repl-host--select-in-flight
       (car agent-repl-host--confirming)))
+
+(defun agent-repl-host-pending-selection-ref-on (stream)
+  "Return the pending selection\='s ref when it was requested while STREAM stood.
+Nil when nothing is pending, when STREAM is nil, or when the pending
+selection was requested on another roster stream: A PENDING REQUEST NEVER
+OUTLIVES THE DAEMON STREAM IT WAS MADE ON.  The selection itself stays
+pending for the next link-up\='s re-assertion (`agent-repl-host--selected-dir'),
+which reads `agent-repl-host-pending-selection-ref' whatever its stream."
+  (let ((ref (agent-repl-host-pending-selection-ref)))
+    (and ref stream (eq agent-repl-host--pending-stream stream) ref)))
 
 (defun agent-repl-host-pending-selection ()
   "Return the name of the workspace pending selection, or nil.
@@ -882,7 +905,9 @@ select a workspace this editor does not hold (frontend.v1.RosterRowVisibility),
 whose roster push then opens it and lands the frame on it
 \(`agent-repl-roster-apply-current').  ON-SETTLED, KEEP-HISTORY and
 SWITCH-STARTED-MS are as `agent-repl-host-select' documents; so is the one
-selection in flight, behind which this one waits."
+selection in flight, behind which this one waits.  The request is tagged
+with the roster stream standing now (`agent-repl-host--pending-stream')."
+  (setq agent-repl-host--pending-stream (bound-and-true-p agent-repl-roster--stream))
   (if agent-repl-host--select-in-flight
       (let ((older agent-repl-host--select-queued))
         (setq agent-repl-host--select-queued (list ref on-settled keep-history switch-started-ms))
@@ -1403,10 +1428,16 @@ docstring in `core.el\=')."
      ;; echo and the frame went back.
      (agent-repl-roster-following
       (agent-repl--log ws "elisp.host.select-skipped ws={ws} reason=followed-roster" :ws ws))
+     ;; THE ROSTER'S WALK LANDED THE FRAME while the daemon selects another
+     ;; workspace, whose tab is still opening: reporting the landing made it
+     ;; the selection and lost the user's (`agent-repl-roster-landing-under-selection').
+     (agent-repl-roster-landing-under-selection
+      (agent-repl--info ws "elisp.host.select-skipped ws={ws} reason=teardown-landing selection={selection}"
+                        :ws ws :selection agent-repl-roster-landing-under-selection))
      (t
-      ;; A switch Emacs made itself (a Doom command, a teardown landing, a
-      ;; file placed in its workspace) is the user's, unless Emacs made it
-      ;; on its own account.
+      ;; A switch Emacs made itself (a Doom command, a teardown landing the
+      ;; roster selects nothing else under, a file placed in its workspace)
+      ;; is the user's, unless Emacs made it on its own account.
       (let ((started (if agent-repl-host-automatic-switch
                          (progn
                            (agent-repl--log ws "elisp.host.editor-switch-uncounted ws={ws} reason=automatic" :ws ws)
