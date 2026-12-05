@@ -1550,7 +1550,7 @@ describe("watchStream: a close that names the successor", () => {
     const sink = new RecordingSink();
     const moved: string[] = [];
     const unregister = registerWorkspaceMoved((address) => moved.push(address));
-    const { client, state } = scriptedClient([handedOver("127.0.0.1:65338")]);
+    const { client } = scriptedClient([handedOver("127.0.0.1:65338")]);
 
     // Act.
     const handle = open(contextFor(client, sink), () => {});

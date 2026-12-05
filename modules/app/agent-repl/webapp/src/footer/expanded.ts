@@ -87,7 +87,6 @@ import { frameUndecodable } from "../failure/sink.js";
 import { stopTicking } from "../feed/ticking.js";
 import { createLogger } from "../log.js";
 import { jumpToWorkspace, type JumpSite } from "../feed/merge/jump.js";
-import { MERGE_GLYPH } from "../merge-glyph.js";
 import { guardMalformed } from "../rpc/guard.js";
 import { drawStatusMark, markFacts, statusNameTone } from "../status-mark.js";
 import type { AppContext } from "../rpc/context.js";

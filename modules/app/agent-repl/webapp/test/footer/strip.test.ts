@@ -42,7 +42,7 @@ import {
   type StripInit,
 } from "./harness.js";
 import { createStopControls } from "../../src/footer/stop.js";
-import { statusCellWord, statusWords } from "../../src/footer/parts.js";
+import { statusCellWord } from "../../src/footer/parts.js";
 import { TOOLTIP_KEY_ATTR, TOOLTIP_TEXT_ATTR } from "../../src/tooltip.js";
 
 /** Every test's clock reads from here, so a countdown's arithmetic is exact. */

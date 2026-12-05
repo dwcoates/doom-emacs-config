@@ -971,6 +971,8 @@ suite, `webapp-rules` (`vitest.rules.config.ts`), which the merge gate runs
 first, in a tests round of its own; the ordinary config excludes
 `rules/`. A behavior test that needs the real stylesheet or shell loads it
 through `test/stylesheet.ts` or `test/shell-html.ts`.
+`rules/eslint.rules.test.ts` runs the whole webapp's eslint (`npm run lint`) through
+the eslint API and fails on any error, so a lint error cannot reach master.
 `rules/source-reads.test.ts` fails any file under `test/` that reads the
 webapp's source anywhere else, naming the file and the read; its
 `BEHAVIOR_READS` lists, each with its reason, the few reads that load the

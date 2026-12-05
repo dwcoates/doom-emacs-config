@@ -244,7 +244,7 @@ describe("hoveredRowAt", () => {
     // Arrange
     const host = document.createElement("div");
     const outer = bubble(host, "merge", "outer");
-    const inner = bubble(outer as HTMLElement, "tool", "inner");
+    const inner = bubble(outer, "tool", "inner");
     // Act / Assert
     expect(hoveredRowAt(host, inner)).toBe(rowOf(inner));
   });
@@ -253,7 +253,7 @@ describe("hoveredRowAt", () => {
     // Arrange
     const host = document.createElement("div");
     const outer = bubble(host, "merge", "outer");
-    const inner = bubble(outer as HTMLElement, "tool", "inner");
+    const inner = bubble(outer, "tool", "inner");
     // Act / Assert
     expect(hoveredRowAt(host, rowOf(inner))).toBe(rowOf(outer));
   });

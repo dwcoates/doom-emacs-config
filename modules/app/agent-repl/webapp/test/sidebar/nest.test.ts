@@ -247,9 +247,9 @@ describe("sending a nested workspace to the top level", () => {
     warn.mockRestore();
   });
 
-  it.each([
-    { name: "another workspace", placement: { ...PLACEMENT, value: { ...PLACEMENT.value, workspace: PARENT } } as ArrangeChange },
-    { name: "no placement", placement: { case: "deleteSubsection", value: { subsection: { id: "s" } } } as ArrangeChange },
+  it.each<{ name: string; placement: ArrangeChange }>([
+    { name: "another workspace", placement: { ...PLACEMENT, value: { ...PLACEMENT.value, workspace: PARENT } } },
+    { name: "no placement", placement: { case: "deleteSubsection", value: { subsection: { id: "s" } } } },
   ])("refuses a placement of $name, asking nothing", async ({ placement }) => {
     const { sc, asked } = unnestContext({ result: { case: "success", value: { rosterRevision: 7n } } }, { result: { case: "success", value: { rosterRevision: 8n } } });
     await expect(sendUnnest(sc, sc.arrange.status, CHILD, placement)).rejects.toThrow("invariant: a workspace made top-level is placed by a placement of itself");

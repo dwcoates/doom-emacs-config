@@ -1253,7 +1253,7 @@ describe("installRunControlRouting", () => {
     const { ctx, editor } = harness();
     const { root, off } = blocks(ctx, codeBlockHtml("echo first", "bash", { runControl: true }) + codeBlockHtml("make -C proto all", "sh", { runControl: true }));
     // Act
-    const event = click(root.querySelectorAll<HTMLElement>(`.${CODE_RUN_CLASS}`)[1]!);
+    const event = click(root.querySelectorAll<HTMLElement>(`.${CODE_RUN_CLASS}`)[1]);
     await settle();
     // Assert
     expect([editor.map(commandOf), event.defaultPrevented]).toEqual([["make -C proto all"], true]);

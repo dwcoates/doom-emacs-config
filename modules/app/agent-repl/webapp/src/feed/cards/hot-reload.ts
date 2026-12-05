@@ -102,8 +102,8 @@ function show(card: HTMLElement, body: HTMLElement, msg: FeedHotReload, rc: RowC
     body.replaceChildren(drawList(msg, rc, select));
     return;
   }
-  card.setAttribute(SELECTED_SERVICE_ATTRIBUTE, serviceName(msg.services[at]!, `${PATH}.services[${at}]`));
-  body.replaceChildren(drawDetail(msg.services[at]!, rc, `${PATH}.services[${at}]`, select));
+  card.setAttribute(SELECTED_SERVICE_ATTRIBUTE, serviceName(msg.services[at], `${PATH}.services[${at}]`));
+  body.replaceChildren(drawDetail(msg.services[at], rc, `${PATH}.services[${at}]`, select));
 }
 
 /** The list view: the shared steps, then one selectable row per service. */

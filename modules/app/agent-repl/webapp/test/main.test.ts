@@ -30,7 +30,7 @@ import { createControl } from "../src/control.js";
 import { STREAM_COST_WINDOW_MS } from "../src/stream-cost.js";
 import { CENSUS_EVERY_MS } from "../src/page-census.js";
 import { PAGE_STALL_INTERVAL_MS } from "../src/page-stall.js";
-import { afterEach, beforeAll, beforeEach, describe, expect, test, vi, type Mock } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi, type Mock, type MockInstance } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -139,7 +139,7 @@ function freshRecord(): BootRecord {
 /** The current test's record: arranged by the test, written by its boot. */
 let page: BootRecord = freshRecord();
 /** `console.error`, for the documented pre-logger emergency path. */
-let consoleError: ReturnType<typeof vi.spyOn>;
+let consoleError: MockInstance<typeof console.error>;
 /**
  * The boot the current test started, until it has finished booting (or
  * failing). `afterEach` awaits it, so no boot outlives its own test into the
@@ -461,7 +461,8 @@ describe("the boot", { timeout: BOOT_TIMEOUT_MS }, () => {
   test("builds its one transport as a page, under the connection its records carry", async () => {
     await bootMain();
 
-    expect(page.transport).toEqual({ client: "page", connectionId: expect.any(String) });
+    expect(page.transport?.client).toBe("page");
+    expect(typeof page.transport?.connectionId).toBe("string");
     expect(page.transport?.connectionId).not.toBe("");
   });
 
