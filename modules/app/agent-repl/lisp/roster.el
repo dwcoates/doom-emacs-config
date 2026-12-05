@@ -121,6 +121,18 @@
 (declare-function agent-repl-open-tabs-forget "open-tabs" (ws))
 (declare-function agent-repl--force-tab-bar-redraw "status" ())
 
+(defvar agent-repl-roster-landing-under-selection nil
+  "The roster\='s selected id while a teardown lands the frame off a tab, or nil.
+Bound around the landing of `agent-repl-roster--dismantle-tab' when the
+standing view names a selection other than the tab torn down
+\(`agent-repl-roster--selection-beyond').  The landing is only where the
+frame waits for that selection\='s tab, so the perspective-activation hook
+\(`agent-repl-host--on-workspace-activated') sends no SelectWorkspace for it.
+Reported, the landing overrode the user\='s own selection of a folded
+workspace: the daemon stamped the landing current, the next push marked the
+selected workspace not visible, and the walk tore down the tab just born for
+it (2026-12-05, sidebar-spaces-stage-2).")
+
 (defvar agent-repl-roster-view nil
   "The last accepted roster, assembled from its streams, or nil before one.
 ONE PLIST, so its readers read one roster: the WORKSPACES stream\='s keys
@@ -1873,18 +1885,6 @@ landing has no live tab here."
 Bound around the switch `agent-repl-roster-apply-current' makes, so the
 perspective-activation hook (`agent-repl-host--on-workspace-activated')
 knows the daemon already holds this selection and sends nothing back.")
-
-(defvar agent-repl-roster-landing-under-selection nil
-  "The roster\='s selected id while a teardown lands the frame off a tab, or nil.
-Bound around the landing of `agent-repl-roster--dismantle-tab' when the
-standing view names a selection other than the tab torn down
-\(`agent-repl-roster--selection-beyond').  The landing is only where the
-frame waits for that selection\='s tab, so the perspective-activation hook
-\(`agent-repl-host--on-workspace-activated') sends no SelectWorkspace for it.
-Reported, the landing overrode the user\='s own selection of a folded
-workspace: the daemon stamped the landing current, the next push marked the
-selected workspace not visible, and the walk tore down the tab just born for
-it (2026-12-05, sidebar-spaces-stage-2).")
 
 (defvar agent-repl-roster--pushed-at nil
   "When the roster push being applied reached Emacs, as `float-time'.

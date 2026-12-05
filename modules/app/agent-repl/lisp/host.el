@@ -778,7 +778,8 @@ roster it holds is at REVISION or later.")
 (defvar agent-repl-host--pending-stream nil
   "The roster stream standing when the newest selection was requested, or nil.
 Written by every request (`agent-repl-host-select-ref'), so it names the
-stream of whichever selection is pending (`agent-repl-host-pending-selection-ref'):
+stream of whichever selection is pending
+\(`agent-repl-host-pending-selection-ref'):
 the queued one is always the newest, and a queued one sent is requested
 again.  A pending selection defers the roster only while this stream
 stands (`agent-repl-host-pending-selection-ref-on'): the daemon a request
