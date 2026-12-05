@@ -14,10 +14,10 @@ import (
 
 	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/features"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/features"
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/opentabs"

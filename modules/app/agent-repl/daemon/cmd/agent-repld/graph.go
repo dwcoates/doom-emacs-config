@@ -2258,6 +2258,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Banners:              notifier,
 			PersistentWifi:       wifi,
 			Configuration:        configMonitor,
+			Features:             p.Opts.features,
 			BackloggedKeepalives: cacheKeeper,
 			KeepLives:            cacheKeeper,
 			NewsDigest:           digest,
