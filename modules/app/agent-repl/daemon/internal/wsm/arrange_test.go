@@ -1558,7 +1558,14 @@ func TestAnAgentNeverSortsAMainWorkspace(t *testing.T) {
 			if err := s.Reopen(context.Background(), main.ID, testServing); err != nil {
 				t.Fatalf("Reopen(main): %v", err)
 			}
-			child := registerChild(t, s, repoDir, "kid", main.ID)
+			// An agent made the child, so it is the main workspace's own child
+			// and not a member filed in its space.
+			child, _, err := s.RegisterWorkspace(context.Background(), filepath.Join(t.TempDir(), "kid"), RegisterFacts{
+				Name: "kid", Branch: "kid", ParentBranch: "master", RepoDir: repoDir, Parent: &main.ID, RequestedBy: &main.ID,
+			})
+			if err != nil {
+				t.Fatalf("RegisterWorkspace(kid): %v", err)
+			}
 			sub := mustSubsection(t, s, main.Repo, "later")
 			return s.PlaceWorkspacesByAgent(context.Background(), []WorkspaceID{child.ID}, &sub.ID, AtEnd{})
 		}},
@@ -1614,8 +1621,8 @@ func TestAnAgentStillSortsAWorkspaceThatIsNotMain(t *testing.T) {
 	}
 }
 
-func TestTheUserStillSortsAMainWorkspace(t *testing.T) {
-	// Arrange
+func TestTheRepositorysLeadNeverSitsInASubsection(t *testing.T) {
+	// Arrange: the repository's lead is the space every unsectioned root is filed in.
 	s, _ := testStore(t)
 	repoDir := arrangeRepo(t, "repo")
 	registerIn(t, s, repoDir, "other", nil)
@@ -1626,11 +1633,11 @@ func TestTheUserStillSortsAMainWorkspace(t *testing.T) {
 	err := s.PlaceWorkspaces(context.Background(), []WorkspaceID{main.ID}, &sub.ID, AtEnd{})
 
 	// Assert
-	if err != nil {
-		t.Fatalf("PlaceWorkspaces = %v, want success", err)
+	if !errors.Is(err, ErrRepositoryLeadInSubsection) {
+		t.Fatalf("PlaceWorkspaces = %v, want ErrRepositoryLeadInSubsection", err)
 	}
-	if got := subsectionOf(t, s, main.ID); got == nil || *got != sub.ID {
-		t.Fatalf("main workspace sits in %v, want %s", got, sub.ID)
+	if got := subsectionOf(t, s, main.ID); got != nil {
+		t.Fatalf("main workspace sits in %v, want no subsection", got)
 	}
 }
 

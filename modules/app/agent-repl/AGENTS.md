@@ -1286,8 +1286,20 @@ The repository grouping's ARRANGEMENT is daemon state (`agentrepl.v1.ArrangeSide
 `wsm/arrange.go`): the repositories' order, each repository's WALK (its
 unsectioned roots and its named subsections interleaved, `wsm/walk.go`), and
 which subsection a ROOT workspace sits in. A child sits wherever its root
-does, at every depth (owner ruling, 2026-10-14), and SQLite refuses a child
-that stores a subsection of its own.
+does, at every depth (owner ruling, 2026-10-14).
+
+THE ARRANGEMENT IS STORED AS THE SPACE TREE (`wsm/spaces.go`,
+`docs/PLAN-sidebar-spaces-and-leads.md`): every space is its lead's row. A
+repository's lead is its main workspace; a subsection is the workspace that
+leads it (its id the subsection's, its name and fold the subsection's), a
+normal workspace written with the subsection and owing its worktree until
+`internal/owedworktrees` makes it; the one-shots space is built into every
+repository, standing only while it holds a member. A root in no subsection is
+its repository lead's QUIET child (`parent_follows` 0), and a subsection's
+member its lead's; the store reads such a member as top-level
+(`wsm/spacetree.go`), and no listing of workspaces carries a subsection's
+lead, so the roster draws today's picture. A repository's lead never sits in
+a subsection.
 
 - The sidebar and the Emacs tab bar walk ONE order (`resolve/sidebar/arrangement.go`):
   repository by repository, its walk's entries in order (a subsection's
@@ -1296,14 +1308,15 @@ that stores a subsection of its own.
   `frontend.v1.RosterRepoSection.entries`; every reader walks it through one
   helper per language (`rosterwalk`, `webapp/src/sidebar/entries.ts`,
   `agent-repl-roster-section-rows`).
-- A subsection's point in the walk is its `slot` in the workspaces' place
-  space, never a workspace it is pinned to, so a row leaving moves no
-  subsection. Every arrangement write goes through `readWalk`/`writeWalk`,
-  which permute only the repository's own roots' places, and `shiftFrom`
-  bumps the slots past a freed place, so no landing crosses a subsection.
+- A subsection's point in the walk is its lead's place in the workspaces'
+  place space, so a row leaving moves no subsection and a landing that shifts
+  places shifts the lead with them. Every arrangement write goes through
+  `readWalk`/`writeWalk`, which permute the places the repository's roots and
+  leads already hold and file each root under its space's lead.
 - `SwapWorkspaces` exchanges two workspaces' places within one repository
-  (`other_repository` otherwise); two roots also exchange their subsections,
-  so each lands on the other's tab.
+  (`other_repository` otherwise); two roots also exchange their spaces, so
+  each lands on the other's tab (`not_siblings` when that would carry the
+  repository's lead into a subsection).
 - `MoveWorkspace` (`SPC TAB P`) puts a workspace onto a sibling's tab, the tabs
   between shifting over; two repositories are `other_repository`, any other
   non-sibling pair `not_siblings`.

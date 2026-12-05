@@ -187,6 +187,10 @@ type Workspace struct {
 	// WorktreeOwedAt is when the workspace began to owe its worktree, nil
 	// once it has one (worktreeowed.go). Read through WorktreeOwed.
 	WorktreeOwedAt *time.Time
+	// WorktreeOwedFailure is why the daemon could not make the worktree the
+	// workspace owes, empty while it owes none or has not failed to make it.
+	// A failed one is never made again unasked (worktreeowed.go).
+	WorktreeOwedFailure string
 	// ProductionMediator reports that the workspace is its repository's
 	// production mediator (production_mediators), derived on read. It leads
 	// no space of its own.
@@ -387,6 +391,9 @@ type Subsection struct {
 	// subsection (oneshotssubsection.go), which the daemon created and which,
 	// like an agent's, lasts only while it has a constituent.
 	OneShots bool
+	// stands is whether the subsection is drawn: every subsection is, and the
+	// one-shots space only while it holds a member (spaces.go).
+	stands bool
 }
 
 // ForgetReport is what a Forget removed BESIDES the workspace's own rows.

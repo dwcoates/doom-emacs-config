@@ -142,6 +142,9 @@ type ShimBundle interface {
 
 // FleetDeps are what the session fleet needs to bring a session up.
 type FleetDeps struct {
+	// OwedWorktrees is what a start awaits in a workspace that still owes its
+	// worktree (internal/owedworktrees): the service that makes it. REQUIRED.
+	OwedWorktrees OwedWorktreeAwaiter
 	// Features are the optional features that are on: they decide which of
 	// agent-repl's own tools an agent session offers (agentTools).
 	Features features.Set
@@ -664,6 +667,8 @@ func NewFleet(deps FleetDeps) (*Fleet, error) {
 		return nil, fmt.Errorf("workspace: the session fleet needs the network state; a bridge the network refused is asked again at its restoration by it")
 	case deps.Windows == nil:
 		return nil, fmt.Errorf("workspace: the session fleet needs the resource windows; each session start's shim is measured while it starts by them")
+	case deps.OwedWorktrees == nil:
+		return nil, fmt.Errorf("workspace: the session fleet needs the owed worktrees' maker")
 	}
 	probe := deps.Probe
 	if probe == nil {
@@ -1470,14 +1475,19 @@ func (f *Fleet) start(ctx context.Context, ws ids.WorkspaceID, rebind bool) erro
 		return fmt.Errorf("start session for %q: %w", ws, err)
 	}
 	// NO SESSION STARTS IN A WORKSPACE THAT OWES ITS WORKTREE
-	// (wsm.Workspace.WorktreeOwed): its directory is not made yet, so there
-	// is nowhere for the session to run.
+	// (wsm.Workspace.WorktreeOwed): its directory is not made yet, so the
+	// start awaits it, bounded, and fails when it could not be made.
 	if record.WorktreeOwed() {
-		err := fmt.Errorf("start session for %q: %w", ws, ErrWorktreeOwed)
-		f.deps.Log.Global().Error(opBringUp, "refused to start a session in a workspace that still owes its worktree", dlog.Context{
-			"workspace": string(ws), "dir": record.Dir, "owed_at": record.WorktreeOwedAt.UnixNano(), "cause": err.Error(),
-		})
-		return err
+		if err := f.deps.OwedWorktrees.Await(ctx, ws); err != nil {
+			err = fmt.Errorf("start session for %q: %w: %w", ws, ErrWorktreeOwed, err)
+			f.deps.Log.Global().Error(opBringUp, "refused to start a session in a workspace whose owed worktree was not made", dlog.Context{
+				"workspace": string(ws), "dir": record.Dir, "owed_at": record.WorktreeOwedAt.UnixNano(), "cause": err.Error(),
+			})
+			return err
+		}
+		if record, err = f.deps.DB.Workspace(ctx, ws); err != nil {
+			return fmt.Errorf("start session for %q: %w", ws, err)
+		}
 	}
 	log, err := f.deps.Log.Workspace(record.Dir)
 	if err != nil {
@@ -4407,4 +4417,10 @@ func (f *Fleet) adoptBounded(
 	fields["shim_pid"] = client.PID()
 	log.Info(opBringUp, "adopted the running shim", fields)
 	return client, nil
+}
+
+// OwedWorktreeAwaiter waits until a workspace owes no worktree, bounded
+// (internal/owedworktrees), answering why when it could not be made.
+type OwedWorktreeAwaiter interface {
+	Await(ctx context.Context, ws ids.WorkspaceID) error
 }

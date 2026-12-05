@@ -140,7 +140,7 @@ func TestRegisterPlacedFilesTheWorkspaceInTheInsert(t *testing.T) {
 		if err != nil || ws.Subsection == nil {
 			t.Fatalf("RegisterWorkspace = %+v, %v; want a workspace in the new subsection", ws, err)
 		}
-		if members := scalar[int](t, s, `SELECT COUNT(*) FROM workspaces WHERE subsection_id = ?`, *ws.Subsection); members != 1 {
+		if members := scalar[int](t, s, `SELECT COUNT(*) FROM workspaces WHERE parent_id = ?`, *ws.Subsection); members != 1 {
 			t.Fatalf("members = %d, want only the registered workspace", members)
 		}
 	})

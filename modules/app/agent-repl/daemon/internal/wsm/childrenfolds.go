@@ -3,7 +3,6 @@ package wsm
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 
 	"agent-repld/internal/dlog"
@@ -63,12 +62,11 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 			if err := requireOneRow(res, fmt.Sprintf("wsm: workspace %s", id)); err != nil {
 				return err
 			}
-			var (
-				repo       RepoID
-				parent     sql.NullString
-				subsection sql.NullString
-			)
-			if err := scanWorkspaceRow(ctx, tx, id, "repo_id, parent_id, subsection_id", &repo, &parent, &subsection); err != nil {
+			// EVERY FOLD ABOVE IS A LEAD'S OR A PARENT'S CHILDREN FOLD
+			// (spaces.go): the stored parents lead up through the subsection's
+			// lead to the repository's, each opened as the fold it is drawn as.
+			var parent sql.NullString
+			if err := scanWorkspaceRow(ctx, tx, id, "parent_id", &parent); err != nil {
 				return err
 			}
 			seen := map[string]bool{string(id): true}
@@ -78,8 +76,12 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 				}
 				seen[parent.String] = true
 				ancestor := parent.String
-				var folded bool
-				if err := scanWorkspaceRow(ctx, tx, WorkspaceID(ancestor), "repo_id, parent_id, subsection_id, children_folded", &repo, &parent, &subsection, &folded); err != nil {
+				var (
+					folded bool
+					leads  string
+					repo   RepoID
+				)
+				if err := scanWorkspaceRow(ctx, tx, WorkspaceID(ancestor), "parent_id, children_folded, leads, repo_id", &parent, &folded, &leads, &repo); err != nil {
 					return err
 				}
 				if !folded {
@@ -88,34 +90,7 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 				if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET children_folded = 0 WHERE id = ?`, ancestor); err != nil {
 					return err
 				}
-				opened = append(opened, OpenedFold{Kind: AttentionOpenedChildren, Target: ancestor})
-			}
-			// The walk ends on the family's root, whose subsection and repository
-			// the family is drawn in.
-			if subsection.Valid {
-				var folded bool
-				if err := tx.QueryRowContext(ctx, `SELECT folded FROM subsections WHERE id = ?`, subsection.String).Scan(&folded); err != nil {
-					return err
-				}
-				if folded {
-					if err := writeSubsectionFolded(ctx, tx, SubsectionID(subsection.String), false); err != nil {
-						return err
-					}
-					opened = append(opened, OpenedFold{Kind: AttentionOpenedSubsection, Target: subsection.String})
-				}
-			}
-			var folded bool
-			if err := tx.QueryRowContext(ctx, `SELECT folded FROM repositories WHERE id = ?`, repo).Scan(&folded); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return fmt.Errorf("wsm: workspace %s's root sits in repository %s, which is not registered", id, repo)
-				}
-				return err
-			}
-			if folded {
-				if _, err := tx.ExecContext(ctx, `UPDATE repositories SET folded = 0 WHERE id = ?`, repo); err != nil {
-					return err
-				}
-				opened = append(opened, OpenedFold{Kind: AttentionOpenedRepository, Target: string(repo)})
+				opened = append(opened, openedFoldOf(WorkspaceID(ancestor), SpaceKind(leads), repo))
 			}
 			return nil
 		})
@@ -123,4 +98,16 @@ func (s *store) ExpandChildrenWithAncestry(ctx context.Context, id WorkspaceID) 
 		return nil, err
 	}
 	return opened, nil
+}
+
+// openedFoldOf is the fold a lead's or a parent's children fold is drawn as,
+// opened: a repository's section, a subsection, or a parent's children.
+func openedFoldOf(id WorkspaceID, leads SpaceKind, repo RepoID) OpenedFold {
+	switch leads {
+	case SpaceRepository:
+		return OpenedFold{Kind: AttentionOpenedRepository, Target: string(repo)}
+	case SpaceSubsection, SpaceOneShots:
+		return OpenedFold{Kind: AttentionOpenedSubsection, Target: string(id)}
+	}
+	return OpenedFold{Kind: AttentionOpenedChildren, Target: string(id)}
 }

@@ -1,7 +1,6 @@
 package wsm
 
 import (
-	"agent-repld/internal/sqlrows"
 	"context"
 	"database/sql"
 	"errors"
@@ -109,12 +108,16 @@ type rootAt struct {
 	place int64
 }
 
-// readWalk reads REPO's walk: every root workspace of it, closed ones
-// included (a closed root keeps its point, and its open children are drawn
-// there), and every subsection.
+// readWalk reads REPO's walk off the space tree: its roots in no subsection
+// (every workspace that reads as top-level and as in no subsection, closed
+// ones included: a closed root keeps its point, and its open children are
+// drawn there), the repository's lead among them, and its standing
+// subsections, each with its members, every entry ordered by place.
 func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, place, subsection_id FROM workspaces WHERE repo_id = ? AND parent_id IS NULL ORDER BY place`, repo)
+		`SELECT id, place, `+rootSubsectionColumn+` FROM workspaces
+		 WHERE repo_id = ? AND kind = 'repository' AND leads NOT IN ('subsection', 'one_shots') AND `+readParentColumn+` IS NULL
+		 ORDER BY place`, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +139,9 @@ func readWalk(ctx context.Context, tx *sql.Tx, repo RepoID) (repoWalk, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	subs, err := sqlrows.ListRows(ctx, tx, `SELECT `+subsectionColumns+` FROM subsections WHERE repo_id = ? ORDER BY place`, scanSubsection, repo)
+	// EVERY OPEN LEAD'S SUBSECTION IS IN THE WALK, a built-in space that
+	// does not stand yet included (spaces.go): a write files into it.
+	subs, err := leadSubsections(ctx, tx, `w.repo_id = ? AND `+openLeadOfASubsectionW, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -230,51 +235,50 @@ func (w repoWalk) entryIndex(at Anchor) (int, error) {
 	}
 }
 
-// writeWalk stores W, a reordering of a walk readWalk answered: each root
-// takes, in the walk's order, the places those roots already held, ascending,
-// and the subsection its step names (none for an unsectioned step); each
-// subsection takes its ordinal among the walk's subsections as its place and
-// the place of the first unsectioned root after it as its slot (NULL when
-// none follows). No workspace outside the walk moves.
-func writeWalk(ctx context.Context, tx *sql.Tx, w repoWalk) error {
-	places, err := permutePlaces(ctx, tx, w.roots())
+// writeWalk stores W, a reordering of a walk readWalk answered, on the space
+// tree: the walk's workspaces, each subsection's lead standing where its
+// subsection does and its members after it, take in that order the places
+// they already held, ascending; each root in no subsection becomes its
+// repository's lead's quiet child (the lead itself excepted), and each
+// subsection's member its subsection's lead's. No workspace outside the walk
+// moves.
+func writeWalk(ctx context.Context, tx *sql.Tx, repo RepoID, w repoWalk) error {
+	var order []WorkspaceID
+	for _, step := range w {
+		if step.sub == nil {
+			order = append(order, step.root)
+			continue
+		}
+		order = append(append(order, WorkspaceID(step.sub.ID)), step.members...)
+	}
+	if _, err := permutePlaces(ctx, tx, order); err != nil {
+		return err
+	}
+	lead, err := repositoryLead(ctx, tx, repo)
 	if err != nil {
+		return err
+	}
+	file := func(id, space WorkspaceID) error {
+		_, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0, subsection_id = NULL WHERE id = ?`, space, id)
 		return err
 	}
 	for _, step := range w {
 		if step.sub == nil {
-			if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET subsection_id = NULL WHERE id = ?`, step.root); err != nil {
+			if step.root == lead {
+				continue
+			}
+			if err := file(step.root, lead); err != nil {
 				return err
 			}
 			continue
 		}
 		for _, id := range step.members {
-			if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET subsection_id = ? WHERE id = ?`, step.sub.ID, id); err != nil {
+			if err := file(id, WorkspaceID(step.sub.ID)); err != nil {
 				return err
 			}
 		}
 	}
-	ordinal := int64(0)
-	for i, step := range w {
-		if step.sub == nil {
-			continue
-		}
-		ordinal++
-		var slot any
-		for _, after := range w[i+1:] {
-			if after.sub == nil {
-				slot = places[after.root]
-				break
-			}
-		}
-		// Through a negative place first, so UNIQUE (repo_id, place) never
-		// sees two subsections on one place mid-way.
-		if _, err := tx.ExecContext(ctx, `UPDATE subsections SET place = ?, slot = ? WHERE id = ?`, -ordinal, slot, step.sub.ID); err != nil {
-			return err
-		}
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE subsections SET place = -place WHERE place < 0`)
-	return err
+	return nil
 }
 
 // permutePlaces gives the workspaces of ORDER the places they already hold
@@ -322,7 +326,7 @@ func standing(ctx context.Context, tx *sql.Tx, id WorkspaceID) (WorkspaceID, err
 		}
 		seen[at] = true
 		var parent sql.NullString
-		if err := scanWorkspaceRow(ctx, tx, at, "parent_id", &parent); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, at, readParentColumn, &parent); err != nil {
 			return "", err
 		}
 		if !parent.Valid {
@@ -354,7 +358,7 @@ func familyRoot(ctx context.Context, tx *sql.Tx, id WorkspaceID) (WorkspaceID, e
 		}
 		seen[at] = true
 		var parent sql.NullString
-		if err := scanWorkspaceRow(ctx, tx, at, "parent_id", &parent); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, at, readParentColumn, &parent); err != nil {
 			return "", err
 		}
 		if !parent.Valid {

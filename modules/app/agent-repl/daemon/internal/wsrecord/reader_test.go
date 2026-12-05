@@ -18,7 +18,7 @@ CREATE TABLE workspaces (
   id TEXT PRIMARY KEY, repo_id TEXT NOT NULL, dir TEXT NOT NULL, name TEXT NOT NULL,
   branch TEXT NOT NULL, parent_branch TEXT NOT NULL, closed INTEGER NOT NULL,
   created_at INTEGER NOT NULL, last_activity_at INTEGER, last_selected_at INTEGER,
-  merged_at INTEGER, closure_at INTEGER, closure_by TEXT);`
+  merged_at INTEGER, closure_at INTEGER, closure_by TEXT, leads TEXT NOT NULL DEFAULT '');`
 
 // seeded is a database file holding rows, written through a connection of
 // the test's own.
@@ -49,7 +49,7 @@ var (
 
 func TestListWorkspacesDecodesEveryNamedColumn(t *testing.T) {
 	// Arrange
-	r := seeded(t, `INSERT INTO workspaces VALUES ('aa', 'r1', '/w/a', 'a', 'feat', 'master', 1, `+itoa(nanos(created))+`, NULL, `+itoa(nanos(selected))+`, `+itoa(nanos(merged))+`, `+itoa(nanos(closedAt))+`, 'merge')`)
+	r := seeded(t, `INSERT INTO workspaces VALUES ('aa', 'r1', '/w/a', 'a', 'feat', 'master', 1, `+itoa(nanos(created))+`, NULL, `+itoa(nanos(selected))+`, `+itoa(nanos(merged))+`, `+itoa(nanos(closedAt))+`, 'merge', '')`)
 
 	// Act
 	got, err := r.ListWorkspaces(context.Background())
@@ -74,7 +74,7 @@ func TestListWorkspacesDecodesEveryNamedColumn(t *testing.T) {
 }
 
 func TestListWorkspacesReadsAnOpenWorkspaceWithNoClosure(t *testing.T) {
-	r := seeded(t, `INSERT INTO workspaces VALUES ('aa', 'r1', '/w/a', 'a', 'feat', 'master', 0, 1, NULL, NULL, NULL, NULL, NULL)`)
+	r := seeded(t, `INSERT INTO workspaces VALUES ('aa', 'r1', '/w/a', 'a', 'feat', 'master', 0, 1, NULL, NULL, NULL, NULL, NULL, '')`)
 
 	got, err := r.ListWorkspaces(context.Background())
 
@@ -87,10 +87,10 @@ func TestListWorkspacesRefusesACorruptCloseRecord(t *testing.T) {
 	for _, tc := range []struct {
 		name, row, field string
 	}{
-		{"an instant without a cause", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, 5, NULL)`, "closure_by"},
-		{"a cause without an instant", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, NULL, 'user')`, "closure_by"},
-		{"an open workspace carrying one", `('aa', 'r', '/w', 'a', 'b', 'm', 0, 1, NULL, NULL, NULL, 5, 'user')`, "closure_at"},
-		{"an unknown cause", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, 5, 'gremlin')`, "closure_by"},
+		{"an instant without a cause", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, 5, NULL, '')`, "closure_by"},
+		{"a cause without an instant", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, NULL, 'user', '')`, "closure_by"},
+		{"an open workspace carrying one", `('aa', 'r', '/w', 'a', 'b', 'm', 0, 1, NULL, NULL, NULL, 5, 'user', '')`, "closure_at"},
+		{"an unknown cause", `('aa', 'r', '/w', 'a', 'b', 'm', 1, 1, NULL, NULL, NULL, 5, 'gremlin', '')`, "closure_by"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := seeded(t, `INSERT INTO workspaces VALUES `+tc.row)

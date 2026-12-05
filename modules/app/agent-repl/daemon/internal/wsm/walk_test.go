@@ -106,6 +106,10 @@ func walkShape(t *testing.T, s *store, repo RepoID) []string {
 			out = append(out, name(step.root))
 			continue
 		}
+		if step.sub.OneShots && len(step.members) == 0 {
+			// The built-in space the repository always has stands only while it holds a member.
+			continue
+		}
 		members := []string{step.sub.Name + ":"}
 		for _, id := range step.members {
 			members = append(members, name(id))

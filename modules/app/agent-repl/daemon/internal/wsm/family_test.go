@@ -557,8 +557,9 @@ func TestAWorkspaceSomethingLandsIntoStaysOpen(t *testing.T) {
 	}
 }
 
-func TestTheMainWorkspaceIsNotHeldOpenByTheWorkspacesLandingOnThePrimaryBranch(t *testing.T) {
-	// Arrange
+func TestTheMainWorkspaceIsHeldOpenOnlyByTheWorkspacesFiledInItsSpace(t *testing.T) {
+	// Arrange: "one" and "two" land on the primary branch, and are filed in the
+	// main workspace's space as its quiet children.
 	s, _ := testStore(t)
 	f := newParentFamily(t, s, "one", "two")
 	main, err := s.WorkspaceByDir(context.Background(), f.repoDir)
@@ -570,8 +571,12 @@ func TestTheMainWorkspaceIsNotHeldOpenByTheWorkspacesLandingOnThePrimaryBranch(t
 	err = s.RequireNoOpenChildren(context.Background(), main.ID)
 
 	// Assert
-	if err != nil {
-		t.Fatalf("RequireNoOpenChildren(main) = %v, want nil", err)
+	var refused *HasOpenChildrenError
+	if !errors.As(err, &refused) {
+		t.Fatalf("RequireNoOpenChildren(main) = %v, want a HasOpenChildrenError", err)
+	}
+	if len(refused.LandingInto) != 0 || len(refused.Children) != 2 {
+		t.Fatalf("refusal = children %+v landing into %+v, want the two filed members and no lander", refused.Children, refused.LandingInto)
 	}
 }
 

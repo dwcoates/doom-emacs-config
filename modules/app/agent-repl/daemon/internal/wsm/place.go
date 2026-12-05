@@ -34,9 +34,10 @@ import (
 const parkedPlace = 0
 
 // openPlaces answers the places of the open workspaces other than self, in
-// order, restricted to priority p when p is non-nil.
+// order, restricted to priority p when p is non-nil. A subsection's lead holds
+// a place but is no workspace the tab bar draws, so it is never counted.
 func openPlaces(ctx context.Context, tx *sql.Tx, p *Priority, self WorkspaceID) ([]int64, error) {
-	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ?`
+	query := `SELECT place FROM workspaces WHERE closed = 0 AND id <> ? AND leads NOT IN ('subsection', 'one_shots')`
 	args := []any{self}
 	if p != nil {
 		query += ` AND priority = ?`
@@ -107,18 +108,13 @@ func landingPlace(ctx context.Context, tx *sql.Tx, p *Priority, self WorkspaceID
 // `at` is free. It runs through negatives so the unique index never sees two
 // rows on one place mid-statement.
 //
-// EVERY SUBSECTION SLOT PAST `at` SHIFTS WITH THEM (walk.go), so no root
-// crosses a subsection. A slot ON `at` stays: the root that stood there
-// moves up past it, and the one landing on `at` stands just after the
-// subsection, before the root it displaced.
+// EVERY SUBSECTION'S LEAD PAST `at` SHIFTS WITH THEM (spaces.go): a lead
+// holds a place like any workspace, so no root crosses a subsection.
 func shiftFrom(ctx context.Context, tx *sql.Tx, at int64, self WorkspaceID) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET place = -(place + 1) WHERE place >= ? AND id <> ?`, at, self); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET place = -place WHERE place < 0`); err != nil {
-		return err
-	}
-	_, err := tx.ExecContext(ctx, `UPDATE subsections SET slot = slot + 1 WHERE slot > ?`, at)
+	_, err := tx.ExecContext(ctx, `UPDATE workspaces SET place = -place WHERE place < 0`)
 	return err
 }
 
@@ -164,11 +160,12 @@ func (s *store) SwapPlaces(ctx context.Context, ws, target WorkspaceID) error {
 		}
 		var from, to int64
 		var fromRepo, toRepo RepoID
-		var fromParent, toParent, fromSubsection, toSubsection sql.NullString
-		if err := scanWorkspaceRow(ctx, tx, ws, "place, repo_id, parent_id, subsection_id", &from, &fromRepo, &fromParent, &fromSubsection); err != nil {
+		var fromParent, toParent, fromSpace, toSpace sql.NullString
+		var fromLeads, toLeads string
+		if err := scanWorkspaceRow(ctx, tx, ws, "place, repo_id, "+readParentColumn+", parent_id, leads", &from, &fromRepo, &fromParent, &fromSpace, &fromLeads); err != nil {
 			return err
 		}
-		if err := scanWorkspaceRow(ctx, tx, target, "place, repo_id, parent_id, subsection_id", &to, &toRepo, &toParent, &toSubsection); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, target, "place, repo_id, "+readParentColumn+", parent_id, leads", &to, &toRepo, &toParent, &toSpace, &toLeads); err != nil {
 			return err
 		}
 		// THE TAB BAR NEVER INTERLEAVES REPOSITORIES, so a workspace of one has
@@ -184,9 +181,17 @@ func (s *store) SwapPlaces(ctx context.Context, ws, target WorkspaceID) error {
 		// one parent exchange places alone: a child sits wherever its root
 		// does.
 		if !fromParent.Valid {
-			for id, sub := range map[WorkspaceID]sql.NullString{ws: toSubsection, target: fromSubsection} {
-				if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET subsection_id = ? WHERE id = ?`, sub, id); err != nil {
-					return err
+			// THE REPOSITORY'S LEAD NEVER SITS IN A SUBSECTION (spaces.go).
+			if repositoryLeadCrossesSpace(ws, SpaceKind(fromLeads), fromSpace, target, SpaceKind(toLeads), toSpace) {
+				return ErrNotSiblings
+			}
+			// A swap with the repository's lead moves no one between spaces:
+			// the other root already sits in the lead's own.
+			if fromSpace != toSpace && SpaceKind(fromLeads) != SpaceRepository && SpaceKind(toLeads) != SpaceRepository {
+				for id, space := range map[WorkspaceID]sql.NullString{ws: toSpace, target: fromSpace} {
+					if _, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = 0, subsection_id = NULL WHERE id = ?`, space, id); err != nil {
+						return err
+					}
 				}
 			}
 		}

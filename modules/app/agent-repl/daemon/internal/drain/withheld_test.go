@@ -751,14 +751,14 @@ func TestAWithheldStandDownReadsNoArrangementAndTheQueuesOnce(t *testing.T) {
 		wantFold any
 	}{
 		{name: "a collapsed workspace is stood down under the roster's fold", withhold: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			h.inCollapsedSubsection(t, ws)
 			return ws
 		}, trigger: WithheldCollapse, wantDown: true, wantFold: "subsection"},
 		{name: "a backlogged workspace is stood down under no fold", withhold: func(t *testing.T, h *harness) ids.WorkspaceID { return h.backlogged(t) },
 			trigger: WithheldCacheLapse, wantDown: true},
 		{name: "a workspace the roster shows again keeps running", withhold: func(t *testing.T, h *harness) ids.WorkspaceID {
-			ws := h.workspace(t, instant)
+			ws := h.sectionable(t, instant)
 			h.inCollapsedSubsection(t, ws)
 			h.visibility = map[ids.WorkspaceID]wsm.Visibility{ws: wsm.UnselectedVisible}
 			return ws

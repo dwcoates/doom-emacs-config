@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/sqlrows"
 )
 
 // listedSubsection reads the subsection ID as the store lists it, false when it
@@ -230,11 +229,14 @@ func TestCreateAgentSubsectionRefusesWhatItCannotFile(t *testing.T) {
 }
 
 func TestAWriteWhoseSubsectionPruneFailsCommitsNothing(t *testing.T) {
-	// Arrange -- the prune's read cannot run once its column is gone.
+	// Arrange -- an empty agent-created subsection, whose lead's close the database refuses.
 	s, log := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
-	if _, err := s.db().ExecContext(context.Background(), `ALTER TABLE subsections RENAME COLUMN created_by TO retired`); err != nil {
-		t.Fatalf("rename the column: %v", err)
+	sub := mustSubsection(t, s, ws.Repo, "agent's")
+	corrupt(t, s, `UPDATE workspaces SET requested_by = ? WHERE id = ?`, ws.ID, sub.ID)
+	if _, err := s.db().ExecContext(context.Background(),
+		`CREATE TRIGGER refuse_lead_close BEFORE UPDATE OF closed ON workspaces WHEN OLD.leads = 'subsection' AND NEW.closed = 1 BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
+		t.Fatalf("create the trigger: %v", err)
 	}
 
 	// Act
@@ -259,12 +261,12 @@ func TestThePrunedSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	s, _ := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 	user := mustSubsection(t, s, ws.Repo, "user's")
-	if !strings.HasPrefix(emptyPrunedSubsectionsQuery, emptySubsectionsQuery) {
+	if !strings.HasPrefix(emptyPrunedSubsectionsWhere, emptySubsectionsWhere) {
 		t.Fatal("the pruned subsection query does not narrow the shared empty subsection query")
 	}
 
 	// Act
-	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptySubsectionsQuery, scanSubsection)
+	empty, err := leadSubsections(context.Background(), s.db(), emptySubsectionsWhere)
 
 	// Assert
 	if err != nil {
@@ -280,12 +282,12 @@ func TestTheUserSubsectionQueryNarrowsTheEmptySubsectionQuery(t *testing.T) {
 	s, _ := testStore(t)
 	ws := registerIn(t, s, arrangeRepo(t, "repo"), "one", nil)
 	user := mustSubsection(t, s, ws.Repo, "user's")
-	if !strings.HasPrefix(emptyUserSubsectionsQuery, emptySubsectionsQuery) {
+	if !strings.HasPrefix(emptyUserSubsectionsWhere, emptySubsectionsWhere) {
 		t.Fatal("the user subsection query does not narrow the shared empty subsection query")
 	}
 
 	// Act
-	empty, err := sqlrows.ListRows(context.Background(), s.db(), emptyUserSubsectionsQuery, scanSubsection)
+	empty, err := leadSubsections(context.Background(), s.db(), emptyUserSubsectionsWhere)
 
 	// Assert
 	if err != nil {

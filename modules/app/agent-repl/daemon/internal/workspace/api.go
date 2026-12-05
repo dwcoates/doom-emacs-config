@@ -1113,6 +1113,10 @@ type Deps struct {
 	// Creates is the create gate every create holds a ticket from for its
 	// whole run (creategate). Required.
 	Creates *creategate.Gate
+	// OwedWorktrees is woken after every roster publish, which follows any
+	// write: one that made a space made its lead, which owes its worktree
+	// (internal/owedworktrees). REQUIRED.
+	OwedWorktrees OwedWorktreeWaker
 	// WorktreeBound bounds a create's worktree step. Zero means
 	// DefaultWorktreeBound, where the sizing is stated; it is a field so the
 	// overrun is exercised without waiting the real bound out.
@@ -1562,6 +1566,8 @@ func New(deps Deps) (Verbs, error) {
 		return nil, missing("an absolute home directory")
 	case deps.Log == nil:
 		return nil, missing("log surfaces")
+	case deps.OwedWorktrees == nil:
+		return nil, missing("the owed worktrees' maker")
 	}
 	load := deps.LoadPrompt
 	if load == nil {

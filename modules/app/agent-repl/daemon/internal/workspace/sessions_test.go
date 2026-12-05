@@ -742,6 +742,11 @@ func vendorRefusal(label *shimv1.StartSessionVendorStartFailed, detail string) *
 }
 
 type fleetFixture struct {
+	// deps are the collaborators the fleet was built from.
+	deps FleetDeps
+	// owed is the owed worktrees' maker every start in a lead owing its
+	// worktree awaits.
+	owed *fakeOwedWorktrees
 	// network is the daemon's network state the fleet classifies a refused
 	// bridge by; it is up until a test takes it down.
 	network *fakeNetwork
@@ -957,6 +962,7 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 	t.Helper()
 	order := &[]string{}
 	f := &fleetFixture{
+		owed:         &fakeOwedWorktrees{},
 		paid:         make(chan paidGate, 8),
 		topbarWindow: 1_000_000,
 		now:          fixedNow,
@@ -980,9 +986,10 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 	f.supervisor = &fakeSupervisor{client: f.client}
 	f.bundle = &fakeBundle{build: "installed-build"}
 
-	fleet, err := NewFleet(FleetDeps{
-		Network:      f.network,
-		StoreHistory: f.store,
+	f.deps = FleetDeps{
+		OwedWorktrees: f.owed,
+		Network:       f.network,
+		StoreHistory:  f.store,
 		PersistedBook: func(dir string) (string, bool, error) {
 			if f.persistedErr != nil {
 				return "", false, f.persistedErr
@@ -1118,7 +1125,8 @@ func newFleetFixtureBoundedAt(t *testing.T, adoptBound time.Duration) *fleetFixt
 			}
 			f.docked[ws] = gate
 		},
-	})
+	}
+	fleet, err := NewFleet(f.deps)
 	if err != nil {
 		t.Fatalf("NewFleet: %v", err)
 	}
@@ -1136,6 +1144,20 @@ func (f *fleetFixture) workspace(id ids.WorkspaceID) wsm.Workspace {
 		f.db.repositories = append(f.db.repositories, wsm.Repository{ID: "repo-1", Dir: "/tree"})
 	}
 	return ws
+}
+
+func TestNewFleetRefusesAMissingOwedWorktreesMaker(t *testing.T) {
+	// Arrange
+	deps := newFleetFixture(t).deps
+	deps.OwedWorktrees = nil
+
+	// Act
+	_, err := NewFleet(deps)
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "owed worktrees") {
+		t.Fatalf("NewFleet = %v, want the missing owed worktrees' maker named", err)
+	}
 }
 
 func TestNewFleetRefusesMissingCollaborators(t *testing.T) {
@@ -1586,28 +1608,53 @@ func TestStartRefusesToSpawnAnUnresolvableBundle(t *testing.T) {
 	}
 }
 
-func TestStartRefusesAWorkspaceThatOwesItsWorktree(t *testing.T) {
-	// Arrange: a lead written before its worktree was made.
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-	owed := time.Unix(5, 0)
-	ws.WorktreeOwedAt = &owed
-	f.db.with(ws)
-
-	// Act.
-	err := f.fleet.Start(context.Background(), ws.ID)
-
-	// Assert.
-	if !errors.Is(err, ErrWorktreeOwed) {
-		t.Fatalf("Start() = %v, want ErrWorktreeOwed", err)
+func TestStartAwaitsTheWorktreeAWorkspaceOwes(t *testing.T) {
+	tests := []struct {
+		name      string
+		awaitErr  error
+		wantSpawn bool
+	}{
+		{name: "made: the session starts in it", wantSpawn: true},
+		{name: "could not be made: the start fails", awaitErr: errors.New("the lead's worktree could not be made")},
 	}
-	if f.supervisor.spawnAttempts != 0 {
-		t.Fatalf("spawn attempts = %d, want none in a workspace with no worktree", f.supervisor.spawnAttempts)
-	}
-	record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opBringUp,
-		Message: "refused to start a session in a workspace that still owes its worktree"})
-	if !ok || record.Context["workspace"] != "w1" || record.Context["dir"] != "/tree/w1" {
-		t.Fatalf("records = %+v, want the refusal recorded with the workspace and its directory", f.log.logger.Records())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: a lead written before its worktree was made.
+			f := newFleetFixture(t)
+			ws := f.workspace("w1")
+			owed := time.Unix(5, 0)
+			ws.WorktreeOwedAt = &owed
+			f.db.with(ws)
+			f.owed.err = tt.awaitErr
+			if tt.awaitErr == nil {
+				// The maker settles the debt before Await answers.
+				made := ws
+				made.WorktreeOwedAt = nil
+				f.owed.settle = func() { f.db.with(made) }
+			}
+
+			// Act.
+			err := f.fleet.Start(context.Background(), ws.ID)
+
+			// Assert.
+			if len(f.owed.awaited) != 1 || f.owed.awaited[0] != ws.ID {
+				t.Fatalf("awaited %v, want the workspace's owed worktree awaited", f.owed.awaited)
+			}
+			if !tt.wantSpawn {
+				if !errors.Is(err, ErrWorktreeOwed) || f.supervisor.spawnAttempts != 0 {
+					t.Fatalf("Start() = %v, spawn attempts %d; want ErrWorktreeOwed and no spawn", err, f.supervisor.spawnAttempts)
+				}
+				record, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opBringUp,
+					Message: "refused to start a session in a workspace whose owed worktree was not made"})
+				if !ok || record.Context["workspace"] != "w1" || record.Context["dir"] != "/tree/w1" {
+					t.Fatalf("records = %+v, want the refusal recorded with the workspace and its directory", f.log.logger.Records())
+				}
+				return
+			}
+			if err != nil || f.supervisor.spawnAttempts == 0 {
+				t.Fatalf("Start() = %v, spawn attempts %d; want the session started once the worktree was made", err, f.supervisor.spawnAttempts)
+			}
+		})
 	}
 }
 
@@ -5825,4 +5872,31 @@ func TestClassifySourceStaysLoudWhenTheFreshAnnouncementCannotBeRead(t *testing.
 	if failed == nil || failed.Context["vendor_session_id"] != "vendor-stale" || failed.Context["cause"] != errFake.Error() {
 		t.Fatalf("record = %+v, want the failed read at error with its context", failed)
 	}
+}
+
+// fakeOwedWorktrees answers every Await with err, recording each workspace
+// awaited.
+type fakeOwedWorktrees struct {
+	mu      sync.Mutex
+	err     error
+	awaited []ids.WorkspaceID
+	woken   int
+	// settle, when set, is the maker settling the debt before Await answers.
+	settle func()
+}
+
+func (o *fakeOwedWorktrees) Await(_ context.Context, ws ids.WorkspaceID) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.awaited = append(o.awaited, ws)
+	if o.settle != nil {
+		o.settle()
+	}
+	return o.err
+}
+
+func (o *fakeOwedWorktrees) Wake() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.woken++
 }

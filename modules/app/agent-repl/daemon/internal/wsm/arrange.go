@@ -96,12 +96,13 @@ END;
 `
 
 // ownRepoRootSubsectionColumn is rootSubsectionColumn kept only when the
-// subsection is of the row's own repository, none otherwise: the subsection a
-// workspace may store as its own when it becomes a root (writeParent). A
-// family whose root is of another repository sits in that repository's
+// subsection is of the row's own repository, none otherwise: the subsection
+// whose lead a workspace is filed under when it becomes a root (writeParent).
+// A family whose root is of another repository sits in that repository's
 // subsection, which is never the workspace's to keep.
-const ownRepoRootSubsectionColumn = `(SELECT inherited.id FROM subsections AS inherited
-  WHERE inherited.id = ` + rootSubsectionColumn + ` AND inherited.repo_id = workspaces.repo_id)`
+const ownRepoRootSubsectionColumn = `(SELECT inherited.id FROM workspaces AS inherited
+  WHERE inherited.id = ` + rootSubsectionColumn + ` AND inherited.repo_id = workspaces.repo_id
+  AND inherited.leads IN ('subsection', 'one_shots') AND NOT inherited.closed)`
 
 // ErrUnknownSubsection is a subsection id no subsection carries. It wraps
 // ErrNotFound, so a caller asking only "was it there" still reads it.
@@ -176,7 +177,7 @@ func (s *store) MoveChild(ctx context.Context, ws WorkspaceID, before *Workspace
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		var repo RepoID
 		var parent sql.NullString
-		if err := scanWorkspaceRow(ctx, tx, ws, "repo_id, parent_id", &repo, &parent); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, ws, "repo_id, "+readParentColumn, &repo, &parent); err != nil {
 			return err
 		}
 		if !parent.Valid {
@@ -186,7 +187,7 @@ func (s *store) MoveChild(ctx context.Context, ws WorkspaceID, before *Workspace
 		if before != nil {
 			var beforeRepo RepoID
 			var beforeParent sql.NullString
-			if err := scanWorkspaceRow(ctx, tx, *before, "repo_id, parent_id", &beforeRepo, &beforeParent); err != nil {
+			if err := scanWorkspaceRow(ctx, tx, *before, "repo_id, "+readParentColumn, &beforeRepo, &beforeParent); err != nil {
 				return err
 			}
 			if beforeRepo != repo {
@@ -212,8 +213,8 @@ func subsectionName(name string) (string, error) {
 }
 
 // CreateSubsection records a subsection named NAME (trimmed) after REPO's
-// other subsections. A blank name is ErrBlankSubsectionName, an unknown
-// repository ErrUnknownRepository.
+// other entries: its lead, written owing its worktree (spaces.go). A blank
+// name is ErrBlankSubsectionName, an unknown repository ErrUnknownRepository.
 func (s *store) CreateSubsection(ctx context.Context, repo RepoID, name string) (Subsection, error) {
 	const op = "daemon.wsm.create_subsection"
 	fields := dlog.Context{"repo_id": string(repo), "name": name}
@@ -222,31 +223,36 @@ func (s *store) CreateSubsection(ctx context.Context, repo RepoID, name string) 
 		s.log.Debug(op, "refused a blank subsection name", withError(fields, err))
 		return Subsection{}, err
 	}
-	out := Subsection{ID: NewSubsectionID(), Repo: repo, Name: trimmed}
-	fields["subsection"] = string(out.ID)
+	var out Subsection
 	err = s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
 		if err := requireRepository(ctx, tx, repo); err != nil {
 			return err
 		}
-		return insertSubsection(ctx, tx, &out)
+		out, err = insertSubsection(ctx, tx, repo, SpaceSubsection, trimmed, nil)
+		return err
 	})
 	if err != nil {
 		return Subsection{}, err
 	}
+	fields["subsection"] = string(out.ID)
+	s.log.Info(op, "created a subsection and its lead, which owes its worktree", fields)
 	return out, nil
 }
 
-// insertSubsection records SUB after its repository's other subsections,
-// setting its Place: the one insert every subsection, the user's or an
-// agent's, is created by.
-func insertSubsection(ctx context.Context, tx *sql.Tx, sub *Subsection) error {
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(place), 0) + 1 FROM subsections WHERE repo_id = ?`, sub.Repo).Scan(&sub.Place); err != nil {
-		return err
+// insertSubsection records a subsection of KIND named NAME, created by
+// CREATOR's agent (nil: the user or the daemon), after REPO's other entries,
+// and answers it as it stands: the one insert every subsection, the user's,
+// an agent's or the one-shots space, is created by.
+func insertSubsection(ctx context.Context, tx *sql.Tx, repo RepoID, kind SpaceKind, name string, creator *WorkspaceID) (Subsection, error) {
+	id, err := insertLead(ctx, tx, repo, kind, name, creator, nowUTC())
+	if err != nil {
+		return Subsection{}, err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO subsections (id, repo_id, name, place, created_by, one_shots) VALUES (?, ?, ?, ?, ?, ?)`,
-		sub.ID, sub.Repo, sub.Name, sub.Place, nullableID(sub.CreatedBy), sub.OneShots)
-	return err
+	sub, err := leadSubsection(ctx, tx, SubsectionID(id))
+	if err != nil {
+		return Subsection{}, err
+	}
+	return sub, nil
 }
 
 // RenameSubsection relabels subsection ID to NAME (trimmed). A blank name is
@@ -260,7 +266,7 @@ func (s *store) RenameSubsection(ctx context.Context, id SubsectionID, name stri
 		return err
 	}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE subsections SET name = ? WHERE id = ?`, trimmed, id)
+		res, err := tx.ExecContext(ctx, `UPDATE workspaces SET name = ? WHERE id = ? AND leads IN ('subsection', 'one_shots') AND NOT closed`, trimmed, id)
 		if err != nil {
 			return err
 		}
@@ -293,11 +299,12 @@ func deleteSubsection(ctx context.Context, tx *sql.Tx, id SubsectionID) error {
 	}
 	at := walk.subsectionIndex(id)
 	rest := slices.Concat(walk[:at], rootSteps(walk[at].members), walk[at+1:])
-	// The row goes first, so the walk's renumbering never meets its place.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM subsections WHERE id = ?`, id); err != nil {
+	if err := writeWalk(ctx, tx, sub.Repo, rest); err != nil {
 		return err
 	}
-	return writeWalk(ctx, tx, rest)
+	// A SPACE ENDS BY CLOSING ITS LEAD like any workspace (spaces.go), once
+	// its members stand in the repository's own space.
+	return closeLead(ctx, tx, WorkspaceID(id), nowUTC())
 }
 
 // MoveSubsection moves subsection ID among its repository's entries, to TO:
@@ -336,7 +343,7 @@ func (s *store) MoveSubsection(ctx context.Context, id SubsectionID, to Anchor) 
 		if err != nil {
 			return err
 		}
-		return writeWalk(ctx, tx, slices.Insert(rest, at, step))
+		return writeWalk(ctx, tx, sub.Repo, slices.Insert(rest, at, step))
 	})
 }
 
@@ -477,6 +484,18 @@ func placeFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID, into *Subs
 	if err != nil {
 		return err
 	}
+	// THE REPOSITORY'S LEAD NEVER SITS IN A SUBSECTION (spaces.go).
+	if into != nil {
+		for _, root := range ws {
+			leads, err := workspaceLeads(ctx, tx, root)
+			if err != nil {
+				return err
+			}
+			if leads == SpaceRepository {
+				return fmt.Errorf("wsm: workspace %s: %w", root, ErrRepositoryLeadInSubsection)
+			}
+		}
+	}
 	if at, err = rootAnchor(ctx, tx, at); err != nil {
 		return err
 	}
@@ -492,7 +511,9 @@ func placeFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID, into *Subs
 		repo = own
 	}
 	if into != nil {
-		sub, err := subsectionRow(ctx, tx, *into)
+		// A BUILT-IN SPACE TAKES ITS FIRST MEMBER while it does not stand
+		// (spaces.go), so the destination is any open lead's.
+		sub, err := leadSubsection(ctx, tx, *into)
 		if err != nil {
 			return err
 		}
@@ -515,7 +536,7 @@ func placeFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID, into *Subs
 		if err != nil {
 			return err
 		}
-		return writeWalk(ctx, tx, slices.Insert(walk, i, rootSteps(ws)...))
+		return writeWalk(ctx, tx, repo, slices.Insert(walk, i, rootSteps(ws)...))
 	}
 	k := walk.subsectionIndex(*into)
 	members := walk[k].members
@@ -526,7 +547,7 @@ func placeFamilies(ctx context.Context, tx *sql.Tx, ws []WorkspaceID, into *Subs
 		}
 	}
 	walk[k].members = slices.Insert(slices.Clone(members), j, ws...)
-	return writeWalk(ctx, tx, walk)
+	return writeWalk(ctx, tx, repo, walk)
 }
 
 // MoveWorkspace moves workspace WS onto TARGET's tab in the arrangement's
@@ -559,17 +580,24 @@ func (s *store) MoveWorkspace(ctx context.Context, ws, target WorkspaceID) error
 			return err
 		}
 		var ownRepo, targetRepo RepoID
-		var ownParent, targetParent sql.NullString
-		if err := scanWorkspaceRow(ctx, tx, ws, "repo_id, parent_id", &ownRepo, &ownParent); err != nil {
+		var ownParent, targetParent, ownSpace, targetSpace sql.NullString
+		var ownLeads, targetLeads string
+		if err := scanWorkspaceRow(ctx, tx, ws, "repo_id, "+readParentColumn+", parent_id, leads", &ownRepo, &ownParent, &ownSpace, &ownLeads); err != nil {
 			return err
 		}
-		if err := scanWorkspaceRow(ctx, tx, target, "repo_id, parent_id", &targetRepo, &targetParent); err != nil {
+		if err := scanWorkspaceRow(ctx, tx, target, "repo_id, "+readParentColumn+", parent_id, leads", &targetRepo, &targetParent, &targetSpace, &targetLeads); err != nil {
 			return err
 		}
 		if ownRepo != targetRepo {
 			return ErrOtherRepository
 		}
 		if ownParent != targetParent {
+			return ErrNotSiblings
+		}
+		// THE REPOSITORY'S LEAD NEVER SITS IN A SUBSECTION (spaces.go): a root
+		// moved onto its tab from one, or it onto a subsection member's, is no
+		// sibling of the other.
+		if !ownParent.Valid && repositoryLeadCrossesSpace(ws, SpaceKind(ownLeads), ownSpace, target, SpaceKind(targetLeads), targetSpace) {
 			return ErrNotSiblings
 		}
 		if ownParent.Valid {
@@ -589,14 +617,14 @@ func (s *store) MoveWorkspace(ctx context.Context, ws, target WorkspaceID) error
 			if after {
 				i++
 			}
-			return writeWalk(ctx, tx, slices.Insert(walk, i, walkStep{root: ws}))
+			return writeWalk(ctx, tx, ownRepo, slices.Insert(walk, i, walkStep{root: ws}))
 		}
 		for k, step := range walk {
 			if step.sub != nil && slices.Contains(step.members, target) {
 				walk[k].members = moveBeside(append(slices.Clone(step.members), ws), ws, target, after)
 				// A moved workspace leaves its subsection's fold as it is,
 				// as a placed one does (placeFamilies).
-				return writeWalk(ctx, tx, walk)
+				return writeWalk(ctx, tx, ownRepo, walk)
 			}
 		}
 		return fmt.Errorf("wsm: move workspace: root %s is in no entry of its repository's walk", target)
@@ -669,16 +697,6 @@ func requireRepository(ctx context.Context, tx *sql.Tx, id RepoID) error {
 	return err
 }
 
-// subsectionRow reads one subsection, ErrUnknownSubsection when none carries
-// the id.
-func subsectionRow(ctx context.Context, tx *sql.Tx, id SubsectionID) (Subsection, error) {
-	sub, err := scanSubsection(tx.QueryRowContext(ctx, `SELECT `+subsectionColumns+` FROM subsections WHERE id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return Subsection{}, &UnknownSubsectionError{ID: id}
-	}
-	return sub, err
-}
-
 // requireSubsectionRow refuses a write that touched no subsection with
 // ErrUnknownSubsection.
 func requireSubsectionRow(res sql.Result, id SubsectionID) error {
@@ -741,33 +759,6 @@ func (s *store) ListSubsections(ctx context.Context) ([]Subsection, error) {
 	return out, nil
 }
 
-// listSubsections loads every subsection through Q, all-or-nothing.
-func listSubsections(ctx context.Context, q sqlrows.Querier) ([]Subsection, error) {
-	return sqlrows.ListRows(ctx, q, `SELECT `+subsectionColumns+` FROM subsections ORDER BY repo_id, place`, scanSubsection)
-}
-
-// subsectionColumns is every column a Subsection is read from, in
-// scanSubsection's order.
-const subsectionColumns = `id, repo_id, name, place, folded, slot, created_by, one_shots`
-
-// scanSubsection reads one Subsection from a row of subsectionColumns.
-func scanSubsection(row interface{ Scan(...any) error }) (Subsection, error) {
-	var sub Subsection
-	var slot sql.NullInt64
-	var createdBy sql.NullString
-	if err := row.Scan(&sub.ID, &sub.Repo, &sub.Name, &sub.Place, &sub.Folded, &slot, &createdBy, &sub.OneShots); err != nil {
-		return Subsection{}, err
-	}
-	if slot.Valid {
-		sub.Slot = &slot.Int64
-	}
-	if createdBy.Valid {
-		by := WorkspaceID(createdBy.String)
-		sub.CreatedBy = &by
-	}
-	return sub, nil
-}
-
 // Arrangement is the registry the roster's repository grouping and the tab
 // bar are drawn from, READ AS ONE SNAPSHOT: every subsection a workspace
 // names is among Subsections, and every repository a workspace or a
@@ -790,14 +781,9 @@ func (s *store) ReadArrangement(ctx context.Context) (Arrangement, error) {
 	err := s.snapshot(ctx, "daemon.wsm.read_arrangement", "the arrangement read", dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
 		var read Arrangement
 		var err error
-		all, err := listWorkspaces(ctx, tx)
-		if err != nil {
+		if read.Workspaces, err = listWorkspaces(ctx, tx); err != nil {
 			return err
 		}
-		// A SUBSECTION'S LEAD STANDS IN THE ARRANGEMENT AS ITS SUBSECTION
-		// (Workspace.LeadsASubsection), never as a workspace of its own, so
-		// the grouping and the tab bar draw it as they drew its subsection.
-		read.Workspaces = slices.DeleteFunc(all, Workspace.LeadsASubsection)
 		if read.Repositories, err = listRepositories(ctx, tx); err != nil {
 			return err
 		}

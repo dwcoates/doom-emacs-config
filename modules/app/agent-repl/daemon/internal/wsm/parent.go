@@ -429,7 +429,7 @@ func readTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID) (storedTarget, 
 		target sql.NullString
 	)
 	err := tx.QueryRowContext(ctx,
-		`SELECT w.repo_id, w.parent_id, w.parent_follows, c.target_dir
+		`SELECT w.repo_id, CASE WHEN `+memberOfSpaceW+` THEN NULL ELSE w.parent_id END, w.parent_follows, c.target_dir
 		 FROM workspaces w LEFT JOIN creation_jobs c ON c.workspace_id = w.id
 		 WHERE w.id = ?`, id).Scan(&out.repo, &parent, &out.follows, &target)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -468,23 +468,25 @@ func writeTarget(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdg
 }
 
 // writeParent is writeTarget's parent half: the recorded parent and whether
-// it follows the workspace, in one statement (parentfollows.go), with the
-// subsection that follows the parent.
+// it follows the workspace, in one statement (parentfollows.go).
 //
-// A WORKSPACE THAT GOES TOP-LEVEL STAYS WHERE ITS FAMILY SAT ONLY IN ITS OWN
-// REPOSITORY. A child of another repository's parent nests in that family, so
-// the subsection its old root sits in is the other repository's
-// (rootSubsectionColumn), which it cannot store
-// (workspaces_subsection_same_repo). It goes to its own repository's
-// workspaces in no subsection instead (ownRepoRootSubsectionColumn).
+// A WORKSPACE THAT GOES TOP-LEVEL IS FILED IN THE SPACE ITS FAMILY SAT IN
+// (spacetree.go): its stored parent becomes, as that space's quiet member,
+// the lead of the subsection its family's root sat in, or its repository's
+// lead. It stays in a subsection only of its own repository: a child of
+// another repository's parent nests in that family, whose subsection is the
+// other repository's, so it goes to its own repository's space instead
+// (ownRepoRootSubsectionColumn). A repository's lead has no parent at all.
 func writeParent(ctx context.Context, tx *sql.Tx, id WorkspaceID, edge ParentEdge) error {
 	if err := edge.check(id); err != nil {
 		return err
 	}
 	owner := nullWorkspace(edge.Parent)
-	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET parent_id = ?, parent_follows = ?,
-		subsection_id = CASE WHEN ? IS NULL THEN `+ownRepoRootSubsectionColumn+` ELSE NULL END
-		WHERE id = ?`, owner, edge.Follows, owner, id)
+	res, err := tx.ExecContext(ctx, `UPDATE workspaces SET
+		parent_id = CASE WHEN ? IS NOT NULL THEN ? WHEN leads = 'repository' THEN NULL
+		  ELSE COALESCE(`+ownRepoRootSubsectionColumn+`, (SELECT own.id FROM workspaces AS own WHERE own.repo_id = workspaces.repo_id AND own.leads = 'repository')) END,
+		parent_follows = ?, subsection_id = NULL
+		WHERE id = ?`, owner, owner, edge.Follows, id)
 	if err != nil {
 		return err
 	}
