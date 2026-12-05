@@ -1418,24 +1418,39 @@ daemon numbers it."
                           (gethash row agent-repl-test--families))))
 
 (defun agent-repl-test--open-rows (rows)
-  "Return fixture ROWS as a decoded `RosterOpenRows'."
-  (list :rows (mapcar #'agent-repl-test--open-row rows)))
+  "Return fixture ROWS as decoded `RosterOpenRow's, in order."
+  (mapcar #'agent-repl-test--open-row rows))
 
-(defun agent-repl-test--row-entries (rows)
-  "Return fixture ROWS as decoded `RosterRepoEntry's, one row entry each."
-  (mapcar (lambda (open) (list :entry (list :arm :row :value open)))
-          (plist-get (agent-repl-test--open-rows rows) :rows)))
+(defun agent-repl-test--space (row name kind members &optional collapsed)
+  "Return fixture ROW as a decoded open row leading a space NAME of KIND.
+EVERY SPACE IS ITS LEAD'S ROW (`frontend.v1.RosterOpenRow.space'): KIND is
+the decoded `RosterOpenRowSpace' kind oneof, MEMBERS the decoded open rows
+under it, in drawn order.  The lead takes no tab (`untabbed'), as the
+daemon answers today.  COLLAPSED non-nil makes the daemon hold the space
+folded."
+  (list :row row
+        :tab (list :tab (list :arm :untabbed :value nil))
+        :children members
+        :children-fold (and members
+                            (list :fold (list :arm (if collapsed :collapsed :expanded) :value nil)))
+        :space (list :name (list :text name) :kind kind)))
 
-(defun agent-repl-test--subsection-entry (subsection)
-  "Return decoded `RosterSubsection' SUBSECTION as a `RosterRepoEntry'."
-  (list :entry (list :arm :subsection :value subsection)))
+(defun agent-repl-test--repository-space (row name ref members &optional collapsed)
+  "Return fixture ROW leading repository REF's space NAME, MEMBERS under it.
+See `agent-repl-test--space'; COLLAPSED folds the repository."
+  (agent-repl-test--space
+   row name
+   (list :arm :repository
+         :value (list :key (list :repository ref)
+                      :divergence (list :state (list :arm :pending :value nil))))
+   members collapsed))
 
-(defun agent-repl-test--section-subsections (section)
-  "Return decoded repository SECTION's subsections, in drawn order."
-  (delq nil (mapcar (lambda (entry)
-                      (let ((arm (plist-get entry :entry)))
-                        (and (eq (plist-get arm :arm) :subsection) (plist-get arm :value))))
-                    (plist-get section :entries))))
+(defun agent-repl-test--subsection-space (row name id members &optional collapsed)
+  "Return fixture ROW leading subsection ID's space NAME, MEMBERS under it.
+See `agent-repl-test--space'; COLLAPSED folds the subsection."
+  (agent-repl-test--space
+   row name (list :arm :subsection :value (list :key (list :subsection-id id)))
+   members collapsed))
 
 (defun agent-repl-test--stamp-visibility (row drawn)
   "Answer fixture ROW carrying its visibility, as the daemon would stamp it.
@@ -1474,35 +1489,41 @@ A backlogged row is visible only while it is the selection
 
 (declare-function agent-repl-roster-row-kin "agent-repl-roster" (wrapped))
 
-(defun agent-repl-test--number-tabs (sections)
-  "Number the tabs of SECTIONS' open rows in the Open section's walk.
-Repository by repository, entry by entry, a subsection's rows where it
-stands, each row before its family: 1, 2, ... for every row of an
-unfolded region, a folded tab for a collapsed repository's or a collapsed
-subsection's, exactly as the daemon numbers them.  Each row's visibility
-is stamped as the daemon stamps it (`agent-repl-test--stamp-visibility'): a
-numbered tab's row is visible, a folded one's only while it is the
-selection.
-Answers SECTIONS."
+(defun agent-repl-test--number-tabs (spaces)
+  "Number the tabs of the open rows of SPACES, the repositories' leads.
+The Open section's walk: repository by repository, each row before its
+kin (`agent-repl-roster-row-kin'): 1, 2, ... for every row no fold covers,
+a folded tab for every row a fold covers, exactly as the daemon numbers
+them.  A row's children fold covers every row beneath it, EXCEPT a
+subsection's header, which no fold above it covers and whose rows answer
+only to its own fold and the folds beneath it.  An untabbed row (a space's
+header whose lead takes no tab) keeps its tab and takes no number.  Each
+row's visibility is stamped as the daemon stamps it
+\(`agent-repl-test--stamp-visibility'): a numbered tab's row is visible,
+any other only while it is the selection.
+Answers SPACES."
   (let ((next 0))
-    (cl-labels ((visit (open folded)
-                  (plist-put open :row (agent-repl-test--stamp-visibility (plist-get open :row) (not folded)))
-                  (plist-put open :tab
-                             (list :tab (if folded
-                                            (list :arm :folded :value nil)
-                                          (list :arm :numbered :value (list :number (cl-incf next))))))
-                  (dolist (child (agent-repl-roster-row-kin open)) (visit child folded)))
-                (collapsed-p (box) (eq (plist-get (plist-get box :fold) :arm) :collapsed)))
-      (dolist (section sections)
-        (let ((folded (collapsed-p section)))
-          (dolist (entry (plist-get section :entries))
-            (let ((arm (plist-get entry :entry)))
-              (if (eq (plist-get arm :arm) :row)
-                  (visit (plist-get arm :value) folded)
-                (let ((sub (plist-get arm :value)))
-                  (dolist (open (plist-get (plist-get sub :open-rows) :rows))
-                    (visit open (or folded (collapsed-p sub))))))))))))
-  sections)
+    (cl-labels ((untabbed-p (open) (eq (plist-get (plist-get (plist-get open :tab) :tab) :arm) :untabbed))
+                (subsection-header-p (open)
+                  (memq (plist-get (plist-get (plist-get open :space) :kind) :arm)
+                        '(:subsection :one-shots :merge-queue)))
+                (collapsed-p (open)
+                  (eq (plist-get (plist-get (plist-get open :children-fold) :fold) :arm) :collapsed))
+                (visit (open folded)
+                  (let* ((folded (and folded (not (subsection-header-p open))))
+                         (untabbed (untabbed-p open)))
+                    (plist-put open :row (agent-repl-test--stamp-visibility
+                                          (plist-get open :row) (not (or folded untabbed))))
+                    (unless untabbed
+                      (plist-put open :tab
+                                 (list :tab (if folded
+                                                (list :arm :folded :value nil)
+                                              (list :arm :numbered :value (list :number (cl-incf next)))))))
+                    (dolist (child (agent-repl-roster-row-kin open))
+                      (visit child (or folded (collapsed-p open)))))))
+      (dolist (lead spaces)
+        (visit lead nil))))
+  spaces)
 
 (defun agent-repl-test--composer-marked (tag)
   "Return the text of every overlay carrying TAG in the current buffer, in order.

@@ -29,8 +29,9 @@
 ;;   `agent-repl-roster-merged-entries');
 ;; - TAB RECONCILIATION from the rows' `closed' flag: a row with
 ;;   `closed = false' has a tab, one with `closed = true' has none, and the
-;;   tab order is the roster's walk order strictly (repository sections in
-;;   order, rows depth-first, then the backlogged rows, then the closed rows).
+;;   tab order is the roster's walk order strictly (repositories' spaces in
+;;   order, each the one tree of its lead's row and the lead's children,
+;;   depth-first, then the backlogged rows, then the closed rows).
 ;;   The task view is IGNORED: it is the same rows regrouped, and drawing
 ;;   both would double every tab;
 ;; - TAB IDENTITY IS THE REF ID.  A row whose id matches an existing tab is
@@ -422,8 +423,8 @@ text the topbar draws over the workspace's name."
 (defun agent-repl-roster-row-repository-name (row)
   "Return the name of ROW's repository, or nil when the daemon states none.
 `frontend.v1.RosterRow.repository', on every list's rows: a hidden, merged
-or closed row sits in no repository section, and an open child may be of
-another repository than the section it is drawn in, so the row's own field
+or closed row sits in no repository space, and an open child may be of
+another repository than the space it is drawn in, so the row's own field
 is the one answer.  Nil when ROW is nil or its repository is unregistered."
   (plist-get (plist-get row :repository) :name))
 
@@ -481,18 +482,22 @@ works \(`agent-repl-status-tab-glyph')."
 ROWS are one list's own row type (`RosterOpenRow', `RosterBacklogRow',
 `RosterMergedRow', `RosterClosedRow'), each a plist carrying the shared
 `:row' and, for the lists that nest, its family (`agent-repl-roster-row-kin').
-Each entry
-is `(:row ROW :label LABEL :section SECTION :collapsed C :tab TAB)'.
+Each entry is `(:row ROW :label LABEL :section SECTION :collapsed C
+:tab TAB :space SPACE)'.
 SECTION names which list the row sits in -- `:repository' (the Open
 section), `:backlog', `:merged' or `:closed' -- so a reader that treats them
 differently asks the walk rather than re-deriving membership from a row's
 own fields.  COLLAPSED is called with each list row and answers whether its
 workspace is off the bar's drawing, numbering and navigation.  TAB is an
-open row's own tab, nil in the other lists.  A row precedes its children,
-which is the render order the contract's nesting states."
+open row's own tab, nil in the other lists.  SPACE is the space an open
+row's workspace leads (`frontend.v1.RosterOpenRow.space'), nil for every
+other row: a reader that draws a lead as its space reads it here.  A row
+precedes its children, which is the render order the contract's nesting
+states."
   (dolist (wrapped rows)
     (push (list :row (plist-get wrapped :row) :label label :section section
-                :collapsed (funcall collapsed wrapped) :tab (plist-get wrapped :tab))
+                :collapsed (funcall collapsed wrapped) :tab (plist-get wrapped :tab)
+                :space (plist-get wrapped :space))
           (car acc))
     (agent-repl-roster--walk-rows (agent-repl-roster-row-kin wrapped) label section acc collapsed))
   acc)
@@ -515,40 +520,66 @@ answer is the `RosterRow's they carry, each before its family."
     (agent-repl-roster--walk-rows rows nil nil acc #'ignore)
     (mapcar (lambda (entry) (plist-get entry :row)) (nreverse (car acc)))))
 
-(defun agent-repl-roster-section-rows (section)
-  "Return repository SECTION's top-level open rows in drawn order.
-Entry by entry (`frontend.v1.RosterRepoSection.entries'): a row in no
-subsection where it stands, a subsection's rows where the subsection
-stands.  A reader that took only the rows in no subsection would miss
-every workspace in a subsection."
-  (mapcan (lambda (entry)
-            (let ((arm (plist-get entry :entry)))
-              (pcase (plist-get arm :arm)
-                (:row (list (plist-get arm :value)))
-                (:subsection (copy-sequence
-                              (plist-get (plist-get (plist-get arm :value) :open-rows) :rows)))
-                (other (error "agent-repl: a repository section entry has no known arm: %S" other)))))
-          (plist-get section :entries)))
+(defconst agent-repl-roster--space-scope
+  '(:agent-repl-central "the Open section's spaces span every repository")
+  "The log scope of the space readers\=' records.")
+
+(defun agent-repl-roster-spaces (&optional roster)
+  "Return ROSTER's repository spaces, in the resolver's order.
+Each is the repository's LEAD, an open row (`frontend.v1.RosterOpenRow')
+whose `:space' is the repository's and whose kin are the repository's
+members: every subsection, the one-shots space and the merge queue's lead
+are rows beneath it.  THE WHOLE OPEN SECTION IS THIS ONE TREE.  ROSTER
+defaults to `agent-repl-roster-view'."
+  (plist-get (plist-get (or roster agent-repl-roster-view) :repository) :spaces))
+
+(defun agent-repl-roster-space-name (open)
+  "Return the drawn name of the space open row OPEN leads, or nil.
+Nil for an ordinary row, which leads no space (`:space' unset)."
+  (plist-get (plist-get (plist-get open :space) :name) :text))
+
+(defun agent-repl-roster-space-repository (lead)
+  "Return the `RepositoryRef' of the repository open row LEAD leads.
+The repository's identity is its space's key
+\(`frontend.v1.RosterOpenRowSpaceRepository.key'), the join token a verb
+echoes back.  LEAD must lead a repository's space: every element of
+`agent-repl-roster-spaces' does, and anything else is an invariant
+violation, recorded and signalled, never answered as no repository."
+  (let ((kind (plist-get (plist-get lead :space) :kind)))
+    (unless (eq (plist-get kind :arm) :repository)
+      (let ((id (agent-repl-roster-row-id (plist-get lead :row)))
+            (arm (plist-get kind :arm)))
+        (agent-repl--error agent-repl-roster--space-scope
+                           "elisp.roster.space-not-a-repository: id={id} kind={kind}"
+                           :id id :kind arm)
+        (error "agent-repl: open row %s leads no repository's space (kind %S)" id arm)))
+    (plist-get (plist-get (plist-get kind :value) :key) :repository)))
 
 (defun agent-repl-roster-tab-number (tab)
-  "Return the number open row TAB is drawn at, or nil for a folded tab."
+  "Return the number open row TAB is drawn at, or nil.
+Nil for a folded tab and for an untabbed one (a space's header whose lead
+takes no tab): neither is drawn on the bar, so neither takes a number."
   (let ((arm (plist-get tab :tab)))
     (when (eq (plist-get arm :arm) :numbered)
       (plist-get (plist-get arm :value) :number))))
 
 (defun agent-repl-roster--open-row-folded-p (open)
-  "Return non-nil when open row OPEN's tab is folded off the bar.
+  "Return non-nil when open row OPEN is off the bar.
 THE DAEMON DECIDES IT (`frontend.v1.RosterOpenRow.tab'): a collapsed
-repository's or subsection's rows carry a folded tab."
+space's rows carry a folded tab, and a space's header whose lead takes no
+tab an untabbed one.  Either is off the bar's drawing, numbering and
+navigation; neither leaves the walk, so the recency walk and the selection
+still reach it."
   (null (agent-repl-roster-tab-number (plist-get open :tab))))
 
 (defun agent-repl-roster-walk (roster)
   "Return ROSTER's rows in tab order, as `agent-repl-roster--walk-rows' entries.
 THE ROSTER IS ONE LISTING (`frontend.v1.WorkspaceRoster'): every workspace
-sits in exactly one list.  The Open section first -- repository sections in
-the resolver's order, each section's rows (its subsections' included,
-`agent-repl-roster-section-rows') depth-first, each open row's `:collapsed'
-read off its own folded tab -- then the backlog's rows, then the
+sits in exactly one list.  The Open section first -- the repositories'
+spaces in the resolver's order (`agent-repl-roster-spaces'), each its
+lead's row and then the lead's kin depth-first, every row labelled with its
+repository's space name, each open row's `:collapsed' read off its own tab
+\(`agent-repl-roster--open-row-folded-p') -- then the backlog's rows, then the
 closed stream's rows.
 
 THE OPEN SECTION IS THE TAB BAR, so its walk is the bar's order and its
@@ -562,10 +593,10 @@ every workspace (the switcher, the log retention).
 A MERGED WORKSPACE IS IN NO STREAM, so the walk holds none: a reader that
 needs merged rows pages them (`agent-repl-roster-merged-entries-sync')."
   (let ((acc (list nil)))
-    (dolist (section (plist-get (plist-get roster :repository) :sections))
+    (dolist (lead (agent-repl-roster-spaces roster))
       (agent-repl-roster--walk-rows
-       (agent-repl-roster-section-rows section)
-       (plist-get (plist-get (plist-get section :header) :label) :text)
+       (list lead)
+       (agent-repl-roster-space-name lead)
        :repository
        acc
        #'agent-repl-roster--open-row-folded-p))
@@ -580,33 +611,31 @@ needs merged rows pages them (`agent-repl-roster-merged-entries-sync')."
      (plist-get (plist-get roster :closed) :rows) nil :closed acc (lambda (_) t))
     (nreverse (car acc))))
 
-(defun agent-repl-roster--section-holds-id-p (section id)
-  "Return non-nil when SECTION's rows include the workspace ID."
+(defun agent-repl-roster--space-holds-id-p (lead id)
+  "Return non-nil when repository LEAD's tree holds the workspace ID.
+The lead's own row included: a repository's lead is in its repository."
   (seq-some (lambda (row) (equal (agent-repl-roster-row-id row) id))
-            (agent-repl-roster-flatten (agent-repl-roster-section-rows section))))
+            (agent-repl-roster-flatten (list lead))))
 
 (defun agent-repl-roster-repository-of (id &optional roster)
-  "Return the `RepositoryRef' of the section holding workspace ID, or nil.
-ROSTER defaults to `agent-repl-roster-view'.  The repository is the
-SECTION'S OWN key, never anything derived from a row: sections are the
-repository grouping, and the key is the imported join token a verb echoes
-back.  Nil when no section holds ID — including before the first push,
-when Emacs holds no roster at all."
-  (let ((sections (plist-get (plist-get (or roster agent-repl-roster-view)
-                                        :repository)
-                             :sections))
-        (found nil))
-    (dolist (section sections)
-      (when (and (null found) (agent-repl-roster--section-holds-id-p section id))
-        (setq found (plist-get (plist-get section :key) :repository))))
+  "Return the `RepositoryRef' of the repository space holding workspace ID, or nil.
+ROSTER defaults to `agent-repl-roster-view'.  The repository is the SPACE'S
+OWN key (`agent-repl-roster-space-repository'), never anything derived
+from a row: the spaces are the repository grouping, and the key is the
+imported join token a verb echoes back.  Nil when no space holds ID --
+including before the first push, when Emacs holds no roster at all."
+  (let ((found nil))
+    (dolist (lead (agent-repl-roster-spaces roster))
+      (when (and (null found) (agent-repl-roster--space-holds-id-p lead id))
+        (setq found (agent-repl-roster-space-repository lead))))
     found))
 
 (defun agent-repl-roster-ws-repository (ws)
-  "Return the `RepositoryRef' of the section holding workspace WS, or nil.
+  "Return the `RepositoryRef' of the repository holding workspace WS, or nil.
 WS's daemon ref names the row, and `agent-repl-roster-repository-of'
-the section holding it: the ONE lookup every \"this workspace's
+the repository space holding it: the ONE lookup every \"this workspace's
 repository\" reader in Emacs shares.  Nil when WS is nil or no workspace
-\(a persp-mode placeholder), or when no section holds it yet."
+\(a persp-mode placeholder), or when no space holds it yet."
   (let ((id (and ws (plist-get (agent-repl--ws-get ws :ref) :id))))
     (and id (agent-repl-roster-repository-of id))))
 
@@ -1793,11 +1822,12 @@ The sidebar paints the same number beside NAME's row
 
 (defun agent-repl-roster--sibling-groups (roster)
   "Return ROSTER's Open section as sibling groups, `(PARENT-ID . IDS)' pairs.
-Each repository section's top-level rows are one group whose PARENT-ID is
-nil (`agent-repl-roster-section-rows', its subsections' rows included), and
-every open row's family (`agent-repl-roster-row-kin') is a group under that
-row's id.  IDS are in drawn order.  The backlog is no family: a
-backlogged workspace is no stop of any walk."
+The repositories' leads are one group whose PARENT-ID is nil
+\(`agent-repl-roster-spaces'), and every open row's family
+\(`agent-repl-roster-row-kin') is a group under that row's id: a
+repository's members are its lead's, a subsection's its lead's.  IDS are
+in drawn order.  The backlog is no family: a backlogged workspace is no
+stop of any walk."
   (let ((groups nil))
     (cl-labels ((walk (rows parent)
                   (when rows
@@ -1808,18 +1838,19 @@ backlogged workspace is no stop of any walk."
                     (dolist (wrapped rows)
                       (walk (agent-repl-roster-row-kin wrapped)
                             (agent-repl-roster-row-id (plist-get wrapped :row)))))))
-      (dolist (section (plist-get (plist-get roster :repository) :sections))
-        (walk (agent-repl-roster-section-rows section) nil)))
+      (walk (agent-repl-roster-spaces roster) nil))
     (nreverse groups)))
 
 (defun agent-repl-roster-family-of (name &optional roster)
   "Return tab NAME's family in ROSTER as tab names, or nil when it has none.
 The answer is `(:parent PARENT :siblings SIBLINGS :aunts AUNTS)': PARENT is
-the row NAME is nested under, nil for a top-level row; SIBLINGS is NAME's
-sibling group, NAME included, and AUNTS is PARENT's, PARENT included (nil
-when PARENT is nil), each in drawn order (`agent-repl-roster--sibling-groups').
-A top-level row's siblings are the other top-level rows of its repository,
-the same family `agent-repl-workspace-move' moves within.  Ids are named by
+the row NAME is nested under (the lead of its space), nil for a
+repository's lead; SIBLINGS is NAME's sibling group, NAME included, and
+AUNTS is PARENT's, PARENT included (nil when PARENT is nil), each in drawn
+order (`agent-repl-roster--sibling-groups').  A repository member's siblings
+are the repository's other members, its lead's children, the same family
+`agent-repl-workspace-move' moves within; a lead that holds no tab here
+names no PARENT.  Ids are named by
 the last reconcile's tabs (`agent-repl-roster--walked'), so a row with no
 tab is left out.  ROSTER defaults to `agent-repl-roster-view'."
   (let* ((id (cdr (assoc name agent-repl-roster--walked)))
@@ -2393,8 +2424,7 @@ tree is read."
                   (dolist (node nodes)
                     (push node acc)
                     (visit (agent-repl-roster-row-kin node)))))
-      (dolist (section (plist-get (plist-get workspaces :repository) :sections))
-        (visit (agent-repl-roster-section-rows section)))
+      (visit (plist-get (plist-get workspaces :repository) :spaces))
       (visit (plist-get (plist-get (plist-get workspaces :backlog) :backlog-rows) :rows)))
     (nreverse acc)))
 

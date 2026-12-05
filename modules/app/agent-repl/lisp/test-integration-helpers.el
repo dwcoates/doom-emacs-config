@@ -1431,22 +1431,50 @@ app shown, no thread, and no queue."
             '((threads . ((newThread . ((label . "New thread")))
                           (rows . [])))))))
 
+(defun agent-repl-itest--space-lead (repository label members)
+  "Return an authored repository space: its lead's `RosterRow', MEMBERS its children.
+EVERY SPACE IS ITS LEAD'S ROW (frontend.v1.RosterOpenRow.space): the lead is
+the repository's main workspace, `lead-LABEL', at a fixture directory of its
+own, not visible (it takes no tab and is not the selection).  REPOSITORY is
+the `RepositoryRef' protojson the space's key carries, LABEL the space's
+name, MEMBERS the authored rows beneath it, in drawn order.
+`agent-repl-itest--listed' lists it as the wire does."
+  `((workspace . ((workspace . ((id . ,(concat "lead-" label))
+                                (dir . ,(agent-repl-itest--fixture-dir (concat "lead-" label)))))))
+    (name . ((text . ,(concat "lead-" label))))
+    (ready . ())
+    (current . ((current . :false)))
+    (when . ((noTurnRunning . ())))
+    (detail . ())
+    (closed . ((closed . :false)))
+    (availability . ((available . ())))
+    (click . ((select . ())))
+    (lastUpdated . ((atMs . "1")))
+    (visibility . ((notVisible . ())))
+    (children . ,(vconcat members))
+    (space . ((name . ((text . ,label)))
+              (repository . ((key . ((repository . ,repository)))
+                             (divergence . ((pending . ())))))))))
+
 (defun agent-repl-itest--listed (roster)
   "Return the protojson ROSTER as the daemon lists it, its streams side by side.
-A fixture states its rows the way a test reads them: plain `RosterRow's in
-each section's (and subsection's) `rows', a section's subsections after
-its own rows, in the hidden section's and each
-merged group's `rows', a row's family under its own `children'.  The wire
-lists them as the daemon does (`frontend.v1.WorkspaceRoster'): each list's
-own row type -- an open row with its tab, numbered in the Open section's
-walk or folded under a collapsed repository or subsection, and its fold
-cover; a hidden row
-nesting its family -- the family taken off the shared row, every row given the page
-verdict `loaded' unless it states one, and every
-closed row of a section moved to the `closed' list.  A merged group\='s
-rows are in no stream: the group carries their SUMMARY (its count), and
-the Recently Merged header their count, beside the merged set\='s token.
-A ROSTER already in that shape (it carries `closed') is handed back as it
+A fixture states its rows the way a test reads them: plain `RosterRow's,
+the repositories' spaces in `repository.spaces' as their leads' rows
+\(`agent-repl-itest--space-lead'), each row's family under its own
+`children', a space's lead carrying its `space' and, when its space is
+folded, `collapsed'; in the hidden section's and each merged group's
+`rows'.  The wire lists them as the daemon does
+\(`frontend.v1.WorkspaceRoster'): each list's own row type -- an open row
+with its tab (untabbed on a space's header, else numbered in the Open
+section's walk or folded under a collapsed space), its fold cover, and its
+children's fold; a hidden row nesting its family -- the family taken off
+the shared row, every row given the page verdict `loaded' unless it states
+one, and every closed row of the Open tree moved to the `closed' list.  A
+row's children fold covers every row beneath it except a subsection's
+header, whose rows answer only to its own fold.  A merged group\='s rows
+are in no stream: the group carries their SUMMARY (its count), and the
+Recently Merged header their count, beside the merged set\='s token.  A
+ROSTER already in that shape (it carries `closed') is handed back as it
 is.  It also carries the app sections every roster does
 \(`agent-repl-itest--with-apps').  `agent-repl-itest--streams' splits the
 answer into the push\='s streams."
@@ -1458,24 +1486,39 @@ answer into the push\='s streams."
                     ;; EVERY ROW CARRIES THE DAEMON'S PAGE VERDICT
                     ;; (frontend.v1.RosterRowPage); a fixture that does not
                     ;; state one is a row whose page is held.
-                    (let ((out (assq-delete-all 'children (copy-alist row))))
+                    (let ((out (assq-delete-all
+                                'collapsed (assq-delete-all
+                                            'space (assq-delete-all 'children (copy-alist row))))))
                       (if (assq 'page out) out (append out '((page . ((loaded . ()))))))))
                   (family (row) (or (alist-get 'children row) []))
                   (closed-p (row) (eq (alist-get 'closed (alist-get 'closed row)) t))
+                  (subsection-header-p (space)
+                    (seq-some (lambda (arm) (assq arm space)) '(subsection oneShots mergeQueue)))
                   (open-row (row folded)
-                    (let ((tab (if folded '((folded . ())) `((numbered . ((number . ,(cl-incf next))))))))
-                      `((row . ,(bare row)) (tab . ,tab)
-                        ;; A ROW UNDER A COLLAPSED REPOSITORY OR SUBSECTION IS
-                        ;; COVERED AND HIDDEN (frontend.v1.RosterOpenRowFoldCover).
-                        (foldCover . ,(if folded '((hidden . ())) '((uncovered . ()))))
-                        (children . ,(vconcat (seq-map (lambda (child) (open-row child folded)) (family row)))))))
+                    (let* ((space (alist-get 'space row))
+                           ;; A SUBSECTION'S HEADER IS ALWAYS DRAWN, and its rows
+                           ;; answer only to its own fold.
+                           (folded (and folded (not (subsection-header-p space))))
+                           (kids (open-rows (family row) (or folded (assq 'collapsed row))))
+                           (tab (cond (space '((untabbed . ())))
+                                      (folded '((folded . ())))
+                                      (t `((numbered . ((number . ,(cl-incf next)))))))))
+                      (append
+                       `((row . ,(bare row)) (tab . ,tab)
+                         ;; A ROW UNDER A COLLAPSED SPACE IS COVERED AND HIDDEN
+                         ;; (frontend.v1.RosterOpenRowFoldCover).
+                         (foldCover . ,(if folded '((hidden . ())) '((uncovered . ()))))
+                         (children . ,kids))
+                       (when (> (length kids) 0)
+                         `((childrenFold . ,(if (assq 'collapsed row) '((collapsed . ())) '((expanded . ()))))))
+                       (when space `((space . ,space))))))
                   (open-rows (rows folded)
                     (let (out)
                       (seq-doseq (row (or rows []))
                         (if (closed-p row)
                             (push `((row . ,(bare row))) closed)
                           (push (open-row row folded) out)))
-                      `((rows . ,(vconcat (nreverse out))))))
+                      (vconcat (nreverse out))))
                   (hidden-row (row)
                     ;; A BACKLOGGED ROW STANDS ALONE (frontend.v1.RosterBacklogRow).
                     (when (seq-some #'identity (family row))
@@ -1485,30 +1528,11 @@ answer into the push\='s streams."
                   (relist (box key rows)
                     (cons (cons key rows) (assq-delete-all 'rows (copy-alist box)))))
         (let* ((repository (alist-get 'repository roster))
-               (sections
-                (vconcat
-                 (seq-map
-                  (lambda (section)
-                    (let* ((folded (assq 'collapsed section))
-                           (own (open-rows (rows-of section) folded))
-                           (subs (vconcat
-                                  (seq-map (lambda (sub)
-                                             (let ((sub-rows (open-rows (rows-of sub) (or folded (assq 'collapsed sub)))))
-                                               (append (relist sub 'openRows sub-rows)
-                                                       (unless (or (assq 'expanded sub) (assq 'collapsed sub))
-                                                         '((expanded . ((collapsible . ()))))))))
-                                           (or (alist-get 'subsections section) [])))))
-                      ;; The body is one list of entries in drawn order: the
-                      ;; section's own rows, then each subsection.
-                      (cons (cons 'entries
-                                  (vconcat (seq-map (lambda (open) `((row . ,open))) (alist-get 'rows own))
-                                           (seq-map (lambda (sub) `((subsection . ,sub))) subs)))
-                            (assq-delete-all 'subsections (assq-delete-all 'rows (copy-alist section))))))
-                  (or (alist-get 'sections repository) []))))
+               (spaces (open-rows (alist-get 'spaces repository) nil))
                (hidden (alist-get 'backlog roster))
                (merged (alist-get 'recentlyMerged roster)))
           (append
-           `((repository . ,(cons (cons 'sections sections) (assq-delete-all 'sections (copy-alist repository))))
+           `((repository . ,(cons (cons 'spaces spaces) (assq-delete-all 'spaces (copy-alist repository))))
              (backlog . ,(relist hidden 'backlogRows `((rows . ,(vconcat (seq-map #'hidden-row (or (rows-of hidden) [])))))))
              (closed . ((rows . ,(vconcat (nreverse closed))))))
            (when merged
@@ -1552,26 +1576,11 @@ those nodes carried, in the tree\='s order."
                                             cut))
                                         (alist-get 'repositoryBlocks node)))))
                     out))
-                (cut-nodes (nodes) (vconcat (seq-map #'cut-node (or nodes []))))
-                (cut-entry (entry)
-                  (cond
-                   ((assq 'row entry) `((row . ,(cut-node (alist-get 'row entry)))))
-                   ((assq 'subsection entry)
-                    (let* ((sub (copy-alist (alist-get 'subsection entry)))
-                           (open (alist-get 'openRows sub)))
-                      (setcdr (assq 'openRows sub) `((rows . ,(cut-nodes (alist-get 'rows open)))))
-                      `((subsection . ,sub))))
-                   (t entry)))
-                (cut-section (section)
-                  (let ((out (copy-alist section)))
-                    (setcdr (assq 'entries out)
-                            (vconcat (seq-map #'cut-entry (alist-get 'entries section))))
-                    out)))
+                (cut-nodes (nodes) (vconcat (seq-map #'cut-node (or nodes [])))))
       (let* ((tree (copy-alist workspaces))
              (repository (copy-alist (alist-get 'repository workspaces)))
              (backlog (copy-alist (alist-get 'backlog workspaces))))
-        (setcdr (assq 'sections repository)
-                (vconcat (seq-map #'cut-section (alist-get 'sections repository))))
+        (setcdr (assq 'spaces repository) (cut-nodes (alist-get 'spaces repository)))
         (setcdr (assq 'repository tree) repository)
         (setcdr (assq 'backlogRows backlog)
                 `((rows . ,(cut-nodes (alist-get 'rows (alist-get 'backlogRows backlog))))))

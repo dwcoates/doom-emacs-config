@@ -59,13 +59,17 @@ default `:available'), `:repository' (the repository's name, default none)."
         (list :visibility (plist-get overrides :visibility))))
      (plist-get overrides :children))))
 
-(defun agent-repl-test-roster--section (label rows &optional collapsed)
-  "Return a decoded `RosterRepoSection' plist labelled LABEL carrying ROWS.
-COLLAPSED non-nil makes the daemon hold the section collapsed."
-  (list :key (list :repository (list :id (concat "repo-" label) :dir (concat "/r/" label)))
-        :header (list :label (list :text label))
-        :entries (agent-repl-test--row-entries rows)
-        :fold (list :arm (if collapsed :collapsed :expanded) :value nil)))
+(defun agent-repl-test-roster--space (label rows &optional collapsed)
+  "Return repository LABEL's decoded space, its lead's open row carrying ROWS.
+The lead is the repository's main workspace, `lead-LABEL', untabbed as the
+daemon answers today; ROWS are its members, in drawn order.  COLLAPSED
+non-nil makes the daemon hold the repository's space folded."
+  (agent-repl-test--repository-space
+   (agent-repl-test-roster--row (concat "lead-" label) (concat "lead-" label) :ready)
+   label
+   (list :id (concat "repo-" label) :dir (concat "/r/" label))
+   (agent-repl-test--open-rows rows)
+   collapsed))
 
 (defun agent-repl-test-roster--merged-group (label rows)
   "Return a decoded `RosterMergedRepoGroup' for repository LABEL summarizing ROWS.
@@ -77,10 +81,10 @@ stream, so ROWS are only counted."
                        :latest (list :merged-at-ms 1)
                        :recent nil)))
 
-(cl-defun agent-repl-test-roster--roster (&key sections backlog merged closed current threads)
-  "Return an assembled roster view from SECTIONS, BACKLOG, MERGED and CURRENT.
+(cl-defun agent-repl-test-roster--roster (&key spaces backlog merged closed current threads)
+  "Return an assembled roster view from SPACES, BACKLOG, MERGED and CURRENT.
 The shape `agent-repl-roster-view' holds: the workspaces stream\='s keys
-with `:closed' and `:recently-merged' beside them.  SECTIONS\=' open rows get
+with `:closed' and `:recently-merged' beside them.  SPACES\=' open rows get
 their tabs numbered as the daemon numbers them
 \(`agent-repl-test--number-tabs').  BACKLOG is the backlog's rows;
 the section itself is always there, expanded, as the daemon always sends
@@ -88,7 +92,7 @@ it.  MERGED are merged workspaces\=' rows, which no stream carries: the
 Recently Merged summary only counts them, in one group.  CLOSED is the
 closed stream's rows.  THREADS are the thread section's rows, each
 `(ID . NAME)', the one last interacted with first."
-  (list :repository (list :sections (agent-repl-test--number-tabs sections))
+  (list :repository (list :spaces (agent-repl-test--number-tabs spaces))
         :backlog (list :header (list :label (list :text "Backlog"))
                       :backlog-rows (agent-repl-test--backlog-rows backlog)
                       :fold (list :arm :expanded :value nil))
@@ -266,80 +270,187 @@ whose calls are the observation."
 
 ;;;; ---- The walk ----
 
-(ert-deftest agent-repl-test-roster-walk-visits-sections-in-order ()
-  "Sections are walked in the resolver's order; clients do not re-sort."
+(ert-deftest agent-repl-test-roster-walk-visits-spaces-in-order ()
+  "Repositories' spaces are walked in the resolver's order; clients do not re-sort."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "beta" (list (agent-repl-test-roster--row "b" "b-row" :ready)))
-                                 (agent-repl-test-roster--section
+                                 (agent-repl-test-roster--space
                                   "alpha" (list (agent-repl-test-roster--row "a" "a-row" :ready)))))))
     ;; Act
     (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
                        (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal ids '("b" "a"))))))
+      (should (equal ids '("lead-beta" "b" "lead-alpha" "a"))))))
 
-(defun agent-repl-test-roster--with-subsections (section &rest subsection-rows)
-  "Return SECTION with one subsection per list of SUBSECTION-ROWS after its rows."
-  (plist-put (copy-sequence section) :entries
-             (append (plist-get section :entries)
-                     (seq-map-indexed (lambda (rows i)
-                                        (agent-repl-test--subsection-entry
-                                         (list :kind (list :arm :named :value (list :key (list :subsection-id (format "sub-%d" i))))
-                                               :header (list :label (list :text (format "sub %d" i)))
-                                               :open-rows (agent-repl-test--open-rows rows)
-                                               :fold (list :arm :expanded :value nil))))
-                                      subsection-rows))))
+(defun agent-repl-test-roster--with-subsections (space &rest subsection-rows)
+  "Return repository SPACE with one subsection per list of SUBSECTION-ROWS.
+Each subsection is its lead's row (`sub-lead-I', named `sub I', keyed
+`sub-I'), standing after the repository's own members as the lead's
+children, its rows that lead's children."
+  (let* ((space (copy-sequence space))
+         (children (append (plist-get space :children)
+                           (seq-map-indexed
+                            (lambda (rows i)
+                              (agent-repl-test--subsection-space
+                               (agent-repl-test-roster--row (format "sub-lead-%d" i) (format "sub-lead-%d" i) :ready)
+                               (format "sub %d" i) (format "sub-%d" i)
+                               (agent-repl-test--open-rows rows)))
+                            subsection-rows))))
+    (plist-put space :children children)
+    (plist-put space :children-fold (or (plist-get space :children-fold)
+                                        (list :fold (list :arm :expanded :value nil))))))
 
-(ert-deftest agent-repl-test-roster-section-rows-follow-the-sections-own-with-its-subsections ()
-  "A section's rows are its unsectioned rows, then each subsection's in turn."
+(defun agent-repl-test-roster--walked-ids (roster)
+  "Return the ref ids of ROSTER's walk, in order."
+  (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
+          (agent-repl-roster-walk roster)))
+
+(ert-deftest agent-repl-test-roster-walk-visits-a-repositorys-lead-before-its-members ()
+  "A repository's lead is walked first, then its members, each before its own family."
   ;; Arrange
-  (let ((section (agent-repl-test-roster--with-subsections
-                  (agent-repl-test-roster--section
-                   "alpha" (list (agent-repl-test-roster--row "a" "a-row" :ready)))
-                  (list (agent-repl-test-roster--row "s" "s-row" :ready))
-                  nil
-                  (list (agent-repl-test-roster--row "t" "t-row" :ready)))))
-    ;; Act
-    (let ((ids (mapcar #'agent-repl-roster-row-id
-                       (agent-repl-roster-flatten (agent-repl-roster-section-rows section)))))
-      ;; Assert
-      (should (equal ids '("a" "s" "t"))))))
-
-(ert-deftest agent-repl-test-roster-section-rows-walk-a-subsection-where-it-stands ()
-  "A subsection between two rows has its rows read between them."
-  ;; Arrange
-  (let ((section (list :entries
-                       (append (agent-repl-test--row-entries
-                                (list (agent-repl-test-roster--row "a" "a-row" :ready)))
-                               (list (agent-repl-test--subsection-entry
-                                      (list :open-rows (agent-repl-test--open-rows
-                                                        (list (agent-repl-test-roster--row "s" "s-row" :ready))))))
-                               (agent-repl-test--row-entries
-                                (list (agent-repl-test-roster--row "b" "b-row" :ready)))))))
-    ;; Act
-    (let ((ids (mapcar #'agent-repl-roster-row-id
-                       (agent-repl-roster-flatten (agent-repl-roster-section-rows section)))))
-      ;; Assert
-      (should (equal ids '("a" "s" "b"))))))
-
-(ert-deftest agent-repl-test-roster-section-rows-refuse-an-entry-of-no-known-arm ()
-  "An entry on no arm the contract names is an error, never a skipped row."
-  ;; Arrange
-  (let ((section (list :entries (list (list :entry (list :arm :elsewhere :value nil))))))
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--space
+                                "alpha" (list (agent-repl-test-roster--row
+                                               "p" "p" :ready
+                                               :children (list (agent-repl-test-roster--row "c" "c" :ready)))
+                                              (agent-repl-test-roster--row "q" "q" :ready)))))))
     ;; Act / Assert
-    (should-error (agent-repl-roster-section-rows section))))
+    (should (equal (agent-repl-test-roster--walked-ids roster) '("lead-alpha" "p" "c" "q")))))
+
+(ert-deftest agent-repl-test-roster-walk-visits-a-subsection-lead-before-its-rows ()
+  "A subsection is its lead's row, walked after the repository's own members, before its rows."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--with-subsections
+                                (agent-repl-test-roster--space
+                                 "alpha" (list (agent-repl-test-roster--row "a" "a-row" :ready)))
+                                (list (agent-repl-test-roster--row "s" "s-row" :ready)))
+                               (agent-repl-test-roster--space
+                                "beta" (list (agent-repl-test-roster--row "b" "b-row" :ready)))))))
+    ;; Act / Assert
+    (should (equal (agent-repl-test-roster--walked-ids roster)
+                   '("lead-alpha" "a" "sub-lead-0" "s" "lead-beta" "b")))))
+
+(ert-deftest agent-repl-test-roster-walk-visits-a-block-after-the-own-children-in-a-space ()
+  "A member's repository block is walked after its own children, inside its space."
+  ;; Arrange
+  (let* ((open (lambda (id) (agent-repl-test--open-row (agent-repl-test-roster--row id id :ready))))
+         (member (append (agent-repl-test--open-row
+                          (agent-repl-test-roster--row
+                           "p" "p" :ready :children (list (agent-repl-test-roster--row "o" "o" :ready))))
+                         (list :repository-blocks (list (list :rows (list (funcall open "x")))))))
+         (space (agent-repl-test--repository-space
+                 (agent-repl-test-roster--row "lead-alpha" "lead-alpha" :ready)
+                 "alpha" (list :id "repo-alpha" :dir "/r/alpha") (list member)))
+         (roster (agent-repl-test-roster--roster :spaces (list space))))
+    ;; Act / Assert
+    (should (equal (agent-repl-test-roster--walked-ids roster) '("lead-alpha" "p" "o" "x")))))
+
+(ert-deftest agent-repl-test-roster-walk-labels-every-row-with-its-repositorys-space-name ()
+  "Every row of a repository's tree carries the repository's space name as its label."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--with-subsections
+                                (agent-repl-test-roster--space
+                                 "alpha" (list (agent-repl-test-roster--row "a" "a" :ready)))
+                                (list (agent-repl-test-roster--row "s" "s" :ready)))))))
+    ;; Act / Assert
+    (should (equal (delete-dups (mapcar (lambda (e) (plist-get e :label))
+                                        (seq-filter (lambda (e) (eq (plist-get e :section) :repository))
+                                                    (agent-repl-roster-walk roster))))
+                   '("alpha")))))
+
+(ert-deftest agent-repl-test-roster-walk-marks-an-untabbed-header-off-the-bar ()
+  "A space's header whose lead takes no tab is walked, collapsed off the bar."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--space
+                                "alpha" (list (agent-repl-test-roster--row "a" "a" :ready)))))))
+    ;; Act
+    (let ((lead (car (agent-repl-roster-walk roster))))
+      ;; Assert
+      (should (equal (list (agent-repl-roster-row-id (plist-get lead :row)) (plist-get lead :collapsed))
+                     '("lead-alpha" t))))))
+
+(ert-deftest agent-repl-test-roster-walk-keeps-a-numbered-header-on-the-bar ()
+  "A space's header whose lead takes a tab is a tab exactly as any row is."
+  ;; Arrange
+  (let* ((space (agent-repl-test-roster--space
+                 "alpha" (list (agent-repl-test-roster--row "a" "a" :ready))))
+         (roster (progn
+                   (plist-put space :tab (list :tab (list :arm :folded :value nil)))
+                   (agent-repl-test-roster--roster :spaces (list space)))))
+    ;; Act
+    (let ((walked (mapcar (lambda (e) (list (agent-repl-roster-row-id (plist-get e :row))
+                                            (agent-repl-roster-tab-number (plist-get e :tab))
+                                            (plist-get e :collapsed)))
+                          (agent-repl-roster-walk roster))))
+      ;; Assert
+      (should (equal walked '(("lead-alpha" 1 nil) ("a" 2 nil)))))))
+
+(ert-deftest agent-repl-test-roster-tab-number-of-an-untabbed-tab-is-nil ()
+  "An untabbed tab is drawn at no number."
+  ;; Act / Assert
+  (should (null (agent-repl-roster-tab-number (list :tab (list :arm :untabbed :value nil))))))
+
+(ert-deftest agent-repl-test-roster-untabbed-headers-take-no-number-from-the-misnumbered-check ()
+  "Untabbed headers between numbered rows leave the numbering whole."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--with-subsections
+                                (agent-repl-test-roster--space
+                                 "alpha" (list (agent-repl-test-roster--row "a" "a" :ready)))
+                                (list (agent-repl-test-roster--row "s" "s" :ready)))
+                               (agent-repl-test-roster--space
+                                "beta" (list (agent-repl-test-roster--row "b" "b" :ready)))))))
+    ;; Act / Assert
+    (should (null (agent-repl-roster--misnumbered (agent-repl-roster-walk roster))))))
+
+(ert-deftest agent-repl-test-roster-desired-tabs-leave-an-unselected-untabbed-header-out ()
+  "A header whose lead takes no tab and is not the selection gets no tab."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--space
+                                "alpha" (list (agent-repl-test-roster--row "a" "a" :ready)))))))
+    ;; Act / Assert
+    (should (equal (mapcar (lambda (tab) (plist-get tab :id)) (agent-repl-roster-desired-tabs roster))
+                   '("a")))))
+
+(ert-deftest agent-repl-test-roster-desired-tabs-hold-a-selected-untabbed-header-off-the-bar ()
+  "A selected header whose lead takes no tab is held, collapsed off the bar, never numbered."
+  ;; Arrange
+  (let* ((space (agent-repl-test--repository-space
+                 (agent-repl-test-roster--row "lead-alpha" "lead-alpha" :ready :current t)
+                 "alpha" (list :id "repo-alpha" :dir "/r/alpha")
+                 (agent-repl-test--open-rows (list (agent-repl-test-roster--row "a" "a" :ready)))))
+         (roster (agent-repl-test-roster--roster :spaces (list space))))
+    ;; Act
+    (let ((tabs (mapcar (lambda (tab) (list (plist-get tab :id) (plist-get tab :number) (plist-get tab :collapsed)))
+                        (agent-repl-roster-desired-tabs roster))))
+      ;; Assert
+      (should (equal tabs '(("lead-alpha" nil t) ("a" 1 nil)))))))
+
+(ert-deftest agent-repl-test-roster-open-entries-reach-an-untabbed-header ()
+  "The recency walk's open entries hold an untabbed header, though it is no tab."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--space
+                                "alpha" (list (agent-repl-test-roster--row "a" "a" :ready)))))))
+    ;; Act / Assert
+    (should (equal (mapcar (lambda (entry) (plist-get (plist-get entry :ref) :id))
+                           (agent-repl-roster-open-entries roster))
+                   '("lead-alpha" "a")))))
 
 (ert-deftest agent-repl-test-roster-flatten-answers-each-row-before-its-family ()
   "Flattening list rows answers the shared rows, each before its children."
   ;; Arrange
-  (let ((rows (plist-get (agent-repl-test--open-rows
-                          (list (agent-repl-test-roster--row
-                                 "p" "p" :ready
-                                 :children (list (agent-repl-test-roster--row "c" "c" :ready)))
-                                (agent-repl-test-roster--row "q" "q" :ready)))
-                         :rows)))
+  (let ((rows (agent-repl-test--open-rows
+               (list (agent-repl-test-roster--row
+                      "p" "p" :ready
+                      :children (list (agent-repl-test-roster--row "c" "c" :ready)))
+                     (agent-repl-test-roster--row "q" "q" :ready)))))
     ;; Act
     (let ((ids (mapcar #'agent-repl-roster-row-id (agent-repl-roster-flatten rows))))
       ;; Assert
@@ -367,9 +478,11 @@ whose calls are the observation."
   (let* ((open (lambda (id) (agent-repl-test--open-row (agent-repl-test-roster--row id id :ready))))
          (parent (append (funcall open "p")
                          (list :repository-blocks (list (list :rows (list (funcall open "x")))))))
-         (section (list :entries (list (list :entry (list :arm :row :value parent))))))
+         (space (agent-repl-test--repository-space
+                 (agent-repl-test-roster--row "lead" "lead" :ready)
+                 "alpha" (list :id "repo-alpha" :dir "/r/alpha") (list parent))))
     ;; Act
-    (agent-repl-test--number-tabs (list section))
+    (agent-repl-test--number-tabs (list space))
     ;; Assert
     (should (equal (mapcar (lambda (row) (plist-get (plist-get (plist-get row :tab) :tab) :value))
                            (list parent (car (plist-get (car (plist-get parent :repository-blocks)) :rows))))
@@ -382,55 +495,92 @@ whose calls are the observation."
     ;; Act / Assert
     (should (equal (agent-repl-roster-row-kin row) '(a b)))))
 
-(ert-deftest agent-repl-test-roster-walk-visits-a-sections-subsections ()
-  "The walk finds a workspace in a subsection, after the section's own rows."
+(ert-deftest agent-repl-test-roster-spaces-answer-the-repositories-leads-in-order ()
+  "The roster's spaces are the repositories' leads, in the resolver's order."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--with-subsections
-                                  (agent-repl-test-roster--section
-                                   "alpha" (list (agent-repl-test-roster--row "a" "a-row" :ready)))
-                                  (list (agent-repl-test-roster--row "s" "s-row" :ready)))
-                                 (agent-repl-test-roster--section
-                                  "beta" (list (agent-repl-test-roster--row "b" "b-row" :ready)))))))
-    ;; Act
-    (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
-                       (agent-repl-roster-walk roster))))
+                 :spaces (list (agent-repl-test-roster--space "beta" nil)
+                               (agent-repl-test-roster--space "alpha" nil)))))
+    ;; Act / Assert
+    (should (equal (mapcar #'agent-repl-roster-space-name (agent-repl-roster-spaces roster))
+                   '("beta" "alpha")))))
+
+(ert-deftest agent-repl-test-roster-space-name-of-an-ordinary-row-is-nil ()
+  "A row that leads no space has no space name."
+  ;; Act / Assert
+  (should (null (agent-repl-roster-space-name
+                 (agent-repl-test--open-row (agent-repl-test-roster--row "a" "a" :ready))))))
+
+(ert-deftest agent-repl-test-roster-space-repository-reads-the-spaces-key ()
+  "A repository's identity is its space's key."
+  ;; Arrange
+  (let ((lead (agent-repl-test-roster--space "alpha" nil)))
+    ;; Act / Assert
+    (should (equal (agent-repl-roster-space-repository lead) '(:id "repo-alpha" :dir "/r/alpha")))))
+
+(ert-deftest agent-repl-test-roster-space-repository-of-a-subsection-lead-signals ()
+  "A subsection's lead names no repository: an invariant violation, signalled."
+  ;; Arrange
+  (let ((lead (agent-repl-test--subsection-space
+               (agent-repl-test-roster--row "s" "s" :ready) "sub" "sub-1" nil)))
+    (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
+      ;; Act / Assert
+      (should-error (agent-repl-roster-space-repository lead)))))
+
+(ert-deftest agent-repl-test-roster-space-repository-of-a-subsection-lead-is-logged ()
+  "The violation is recorded at ERROR, naming the row and its kind."
+  ;; Arrange
+  (let ((lead (agent-repl-test--subsection-space
+               (agent-repl-test-roster--row "s" "s" :ready) "sub" "sub-1" nil))
+        errors)
+    (cl-letf (((symbol-function 'agent-repl--emit-error) (agent-repl-test--record-into errors)))
+      ;; Act
+      (ignore-errors (agent-repl-roster-space-repository lead))
       ;; Assert
-      (should (equal ids '("a" "s" "b"))))))
+      (should (member "elisp.roster.space-not-a-repository: id=s kind=:subsection" errors)))))
 
 (ert-deftest agent-repl-test-roster-repository-of-finds-a-workspace-in-a-subsection ()
-  "A workspace in a subsection belongs to its section's repository."
+  "A workspace in a subsection belongs to its repository's space."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--with-subsections
-                                  (agent-repl-test-roster--section "alpha" nil)
-                                  (list (agent-repl-test-roster--row "s" "s-row" :ready)))))))
+                 :spaces (list (agent-repl-test-roster--with-subsections
+                                (agent-repl-test-roster--space "alpha" nil)
+                                (list (agent-repl-test-roster--row "s" "s-row" :ready)))))))
     ;; Act / Assert
     (should (equal (plist-get (agent-repl-roster-repository-of "s" roster) :id)
                    "repo-alpha"))))
 
-(ert-deftest agent-repl-test-roster-repository-of-answers-the-section-key ()
-  "A workspace's repository is ITS SECTION'S OWN key, the imported join token."
+(ert-deftest agent-repl-test-roster-repository-of-finds-the-repositorys-own-lead ()
+  "A repository's lead belongs to its own repository."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
-                                  "alpha" (list (agent-repl-test-roster--row
-                                                 "a" "a-row" :ready)))
-                                 (agent-repl-test-roster--section
-                                  "beta" (list (agent-repl-test-roster--row
-                                                "b" "b-row" :ready)))))))
+                 :spaces (list (agent-repl-test-roster--space "alpha" nil)))))
+    ;; Act / Assert
+    (should (equal (agent-repl-roster-repository-of "lead-alpha" roster)
+                   '(:id "repo-alpha" :dir "/r/alpha")))))
+
+(ert-deftest agent-repl-test-roster-repository-of-answers-the-spaces-key ()
+  "A workspace's repository is ITS SPACE'S OWN key, the imported join token."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--space
+                                "alpha" (list (agent-repl-test-roster--row
+                                               "a" "a-row" :ready)))
+                               (agent-repl-test-roster--space
+                                "beta" (list (agent-repl-test-roster--row
+                                              "b" "b-row" :ready)))))))
     ;; Act / Assert
     (should (equal (agent-repl-roster-repository-of "b" roster)
                    '(:id "repo-beta" :dir "/r/beta")))))
 
 (ert-deftest agent-repl-test-roster-repository-of-finds-a-child-row ()
-  "A nested row belongs to its section too - the walk is depth-first."
+  "A nested row belongs to its space too - the walk is depth-first."
   ;; Arrange
   (let* ((child (agent-repl-test-roster--row "kid" "kid" :ready))
          (parent (agent-repl-test-roster--row "par" "par" :ready :children (list child)))
          (roster (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
-                                   "alpha" (list parent))))))
+                  :spaces (list (agent-repl-test-roster--space
+                                 "alpha" (list parent))))))
     ;; Act / Assert
     (should (equal (agent-repl-roster-repository-of "kid" roster)
                    '(:id "repo-alpha" :dir "/r/alpha")))))
@@ -439,7 +589,7 @@ whose calls are the observation."
   "No section holds the id: nil, so the caller refuses rather than guessing."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "alpha" (list (agent-repl-test-roster--row
                                                  "a" "a-row" :ready)))))))
     ;; Act / Assert
@@ -510,7 +660,7 @@ each ref id that has a live tab here to its name."
   ;; Arrange
   (let ((agent-repl-roster-view
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "beta" (list (agent-repl-test-roster--row "b" "b-row" :ready)))))))
     (agent-repl-test-roster--with-refs '(("b-ws" . (:id "b")))
       ;; Act / Assert
@@ -520,7 +670,7 @@ each ref id that has a live tab here to its name."
 (ert-deftest agent-repl-test-roster-ws-repository-is-nil-off-the-roster ()
   "A workspace whose id no section holds has no repository yet."
   ;; Arrange
-  (let ((agent-repl-roster-view (agent-repl-test-roster--roster :sections nil)))
+  (let ((agent-repl-roster-view (agent-repl-test-roster--roster :spaces nil)))
     (agent-repl-test-roster--with-refs '(("x" . (:id "x")))
       ;; Act / Assert
       (should-not (agent-repl-roster-ws-repository "x")))))
@@ -543,45 +693,45 @@ each ref id that has a live tab here to its name."
          (parent (agent-repl-test-roster--row "par" "par" :ready :children (list child)))
          (sibling (agent-repl-test-roster--row "sib" "sib" :ready))
          (roster (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list parent sibling))))))
     ;; Act
     (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
                        (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal ids '("par" "kid" "sib"))))))
+      (should (equal ids '("lead-repo" "par" "kid" "sib"))))))
 
 (ert-deftest agent-repl-test-roster-walk-holds-no-merged-row ()
   "A merged workspace is in no stream: the walk holds the open rows alone."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "repo" (list (agent-repl-test-roster--row "a" "a" :ready))))
                  :merged (list (agent-repl-test-roster--row "m" "m" :merged)))))
     ;; Act
     (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
                        (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal ids '("a"))))))
+      (should (equal ids '("lead-repo" "a"))))))
 
 (ert-deftest agent-repl-test-roster-walk-puts-the-closed-stream-last ()
-  "The closed stream's rows come after every repository section."
+  "The closed stream's rows come after every repository's space."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "repo" (list (agent-repl-test-roster--row "a" "a" :ready))))
                  :closed (list (agent-repl-test-roster--row "x" "x" :ready :closed t)))))
     ;; Act
     (let ((ids (mapcar (lambda (e) (agent-repl-roster-row-id (plist-get e :row)))
                        (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal ids '("a" "x"))))))
+      (should (equal ids '("lead-repo" "a" "x"))))))
 
 (ert-deftest agent-repl-test-roster-walk-names-each-rows-section ()
   "Every walked entry names the section its row sits in, children included."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "alpha"
                                   (list (agent-repl-test-roster--row
                                          "p" "p" :ready
@@ -593,7 +743,7 @@ each ref id that has a live tab here to its name."
                                               (plist-get e :section)))
                             (agent-repl-roster-walk roster))))
       ;; Assert
-      (should (equal sections '(("p" . :repository) ("c" . :repository)
+      (should (equal sections '(("lead-alpha" . :repository) ("p" . :repository) ("c" . :repository)
                                 ("h" . :backlog) ("x" . :closed)))))))
 
 ;;;; ---- Reconciliation ----
@@ -603,7 +753,7 @@ each ref id that has a live tab here to its name."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "fix-login" :ready)))))))
       ;; Act
       (agent-repl-roster-apply roster)
@@ -626,7 +776,7 @@ the rest of its life."
                  (agent-repl--ws-put ws :ws-dir-hash ws)
                  ws)))
       (let ((roster (agent-repl-test-roster--roster
-                     :sections (list (agent-repl-test-roster--section
+                     :spaces (list (agent-repl-test-roster--space
                                       "repo" (list (agent-repl-test-roster--row
                                                     "a" "fix-login" :ready)))))))
         ;; Act
@@ -639,7 +789,7 @@ the rest of its life."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "fix-login" :ready)))))))
       ;; Act
       (agent-repl-roster-apply roster)
@@ -663,7 +813,7 @@ the rest of its life."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "fix-login" :ready))))))
     ;; Act
     (agent-repl-roster-apply
@@ -678,10 +828,10 @@ the rest of its life."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "fix-login" :ready))))))
     ;; Act
-    (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil))
+    (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil))
     ;; Assert
     (should (equal agent-repl-test-roster--unsubscribed '("fix-login")))))
 
@@ -700,7 +850,7 @@ start's reconcile on its first row and drew no tabs at all."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                       (agent-repl-test-roster--row "b" "second" :ready)
                                       (agent-repl-test-roster--row "c" "third" :ready)))))))
@@ -719,7 +869,7 @@ start's reconcile on its first row and drew no tabs at all."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "first" :ready)))))))
       ;; Assert
       (should (seq-some
@@ -740,7 +890,7 @@ start's reconcile on its first row and drew no tabs at all."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "first" :ready)))))))
       ;; Assert
       (should (equal (car (car scopes)) :agent-repl-central)))))
@@ -758,7 +908,7 @@ start's reconcile on its first row and drew no tabs at all."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                       (agent-repl-test-roster--row "b" "second" :ready)
                                       (agent-repl-test-roster--row "c" "third" :ready)))))))
@@ -771,7 +921,7 @@ start's reconcile on its first row and drew no tabs at all."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (let (tombstoned)
@@ -782,7 +932,7 @@ start's reconcile on its first row and drew no tabs at all."
                    (agent-repl--ws-put ws :killed-at (current-time))))
                 ((symbol-function 'agent-repl--emit-error) #'ignore))
         ;; Act
-        (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil)))
+        (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil)))
       ;; Assert: the walk still reached the second row's tombstone.
       (should (member "second" tombstoned)))))
 
@@ -796,7 +946,7 @@ reading."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     ;; Act
@@ -805,7 +955,7 @@ reading."
                  (push ws agent-repl-test-roster--killed)
                  (when (equal ws "first")
                    (error "Window is dedicated to `*agent-panel-input-first*'")))))
-      (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil)))
+      (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil)))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) nil))))
 
@@ -816,14 +966,14 @@ reading."
     (let ((logs nil))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "first" :ready))))))
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--ws-persp-kill)
                  (lambda (_ws) (error "Window is dedicated to `*agent-panel-input-first*'")))
                 ((symbol-function 'agent-repl--emit-error)
                  (agent-repl-test--record-into logs)))
-        (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil)))
+        (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil)))
       ;; Assert
       (should (seq-some (lambda (text)
                           (string-search "elisp.roster.tab-teardown-persp-kill-failed" text))
@@ -839,7 +989,7 @@ area came up on the fallback buffer."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (setq agent-repl-test-roster--current-name "first")
@@ -849,7 +999,7 @@ area came up on the fallback buffer."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
     ;; Assert
     (should (equal (car agent-repl-test-roster--switched) "second"))))
@@ -862,7 +1012,7 @@ not the first tab: one rule for every close (owner request, 2026-11-24)."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready)
                                     (agent-repl-test-roster--row "c" "third" :ready))))))
@@ -878,7 +1028,7 @@ not the first tab: one rule for every close (owner request, 2026-11-24)."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                         (agent-repl-test-roster--row "b" "second" :ready))))
           :merged (list (agent-repl-test-roster--row "c" "third" :merged :closed t))))))
@@ -1001,7 +1151,7 @@ naming its own row field, so no accessor hand-rolls a divergent read."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (plist-put (agent-repl-test-roster--row "a" "first" :done)
                                                :last-turn-ended '(:at-ms 42)))))))
     (should (equal (agent-repl-roster-last-turn-ended-ms "first") 42))))
@@ -1011,7 +1161,7 @@ naming its own row field, so no accessor hand-rolls a divergent read."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (plist-put (agent-repl-test-roster--row "a" "first" :thinking)
                                                :last-turn-boundary '(:at-ms 77)))))))
     (should (equal (agent-repl-roster-last-turn-boundary-ms "first") 77))))
@@ -1021,7 +1171,7 @@ naming its own row field, so no accessor hand-rolls a divergent read."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready))))))
     (should-not (agent-repl-roster-last-turn-boundary-ms "first"))))
 
@@ -1130,7 +1280,7 @@ naming its own row field, so no accessor hand-rolls a divergent read."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (plist-put (agent-repl-test-roster--row "a" "first" :ready)
                                                :last-selected '(:at-ms 42)))))))
     (should (equal (agent-repl-roster-last-selected-ms "first") 42))))
@@ -1140,7 +1290,7 @@ naming its own row field, so no accessor hand-rolls a divergent read."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready))))))
     (should-not (agent-repl-roster-last-selected-ms "first"))))
 
@@ -1152,7 +1302,7 @@ over for the landing the daemon names."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (plist-put (agent-repl-test-roster--row "a" "first" :ready)
                                                :last-interacted '(:at-ms 100))
                                     (plist-put (agent-repl-test-roster--row "b" "second" :ready)
@@ -1171,7 +1321,7 @@ over for the landing the daemon names."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (plist-put (agent-repl-test-roster--row "a" "first" :ready)
                                                    :last-interacted '(:at-ms 100))
                                         (plist-put (agent-repl-test-roster--row "b" "second" :ready)
@@ -1189,7 +1339,7 @@ over for the landing the daemon names."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (let (torn-down)
@@ -1198,7 +1348,7 @@ over for the landing the daemon names."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
       ;; Assert
       (should (equal torn-down '("first"))))))
@@ -1311,7 +1461,7 @@ The landing under the roster's selection now sends no SelectWorkspace."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (let (events)
@@ -1322,7 +1472,7 @@ The landing under the roster's selection now sends no SelectWorkspace."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
       ;; Assert
       (should (equal (reverse events) '((:forget "first") (:kill "first")))))))
@@ -1334,7 +1484,7 @@ BEFORE the persp is killed, so the kill never runs on the current persp."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (setq agent-repl-test-roster--current-name "first")
@@ -1349,7 +1499,7 @@ BEFORE the persp is killed, so the kill never runs on the current persp."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
       ;; Assert
       (should (equal (nreverse order) '((:switch "second") (:kill "first")))))))
@@ -1361,7 +1511,7 @@ the landing is for the workspace that vanished under them, nothing else."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "first" :ready)
                                     (agent-repl-test-roster--row "b" "second" :ready))))))
     (setq agent-repl-test-roster--current-name "second")
@@ -1372,7 +1522,7 @@ the landing is for the workspace that vanished under them, nothing else."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "second" :ready)))))))
     ;; Assert
     (should-not agent-repl-test-roster--switched)))
@@ -1386,7 +1536,7 @@ for a landing."
     (let ((warnings nil))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "first" :ready))))))
       (setq agent-repl-test-roster--current-name "first")
       (setq agent-repl-test-roster--switched nil)
@@ -1396,7 +1546,7 @@ for a landing."
                 ((symbol-function 'agent-repl--emit-warn)
                  (agent-repl-test--record-into warnings)))
         ;; Act
-        (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil)))
+        (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil)))
       ;; Assert
       (should (seq-some (lambda (text)
                           (string-search "NO surviving workspace to land in" text))
@@ -1411,11 +1561,11 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "fix-login" :ready))))))
-    (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil))
+    (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil))
     ;; Act
-    (agent-repl-roster-apply (agent-repl-test-roster--roster :sections nil))
+    (agent-repl-roster-apply (agent-repl-test-roster--roster :spaces nil))
     ;; Assert
     (should (equal (length agent-repl-test-roster--unsubscribed) 1))))
 
@@ -1425,13 +1575,13 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                     (agent-repl-test-roster--row "b" "two" :ready))))))
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "two" :ready)
                                     (agent-repl-test-roster--row "a" "one" :ready))))))
     ;; Assert
@@ -1443,12 +1593,12 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("new-name")))))
@@ -1459,13 +1609,13 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/old"))))))
     ;; Act
     (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/new")))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("name")))
@@ -1477,13 +1627,13 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready :dir "/w/old-name"))))))
     ;; Act
     (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready :dir "/w/new-name")))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("new-name")))
@@ -1496,14 +1646,14 @@ that follows must not care which of the two got there first."
     (let ((agent-repl-host--by-name (make-hash-table :test 'equal)))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/old"))))))
       (agent-repl-host--put "name" :ref (list :id "a" :dir "/w/old"))
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "name" :ready :dir "/w/new")))))))
       ;; Assert
       (should (equal (plist-get (agent-repl-host-ref "name") :dir) "/w/new")))))
@@ -1515,14 +1665,14 @@ that follows must not care which of the two got there first."
     (let ((agent-repl-host--by-name (make-hash-table :test 'equal)))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready :dir "/w/old-name"))))))
       (agent-repl-host--put "old-name" :ref (list :id "a" :dir "/w/old-name"))
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready :dir "/w/new-name")))))))
       ;; Assert
       (should (equal (plist-get (agent-repl-host-ref "new-name") :dir) "/w/new-name")))))
@@ -1534,13 +1684,13 @@ that follows must not care which of the two got there first."
     (let ((agent-repl-host--by-name (make-hash-table :test 'equal)))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
       (agent-repl-host--put "old-name" :ref (list :id "a" :dir "/w/a"))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
       ;; Assert
       (should (equal (agent-repl-host-ref "new-name") (list :id "a" :dir "/w/a"))))))
@@ -1552,13 +1702,13 @@ that follows must not care which of the two got there first."
     (let ((agent-repl-host--by-name (make-hash-table :test 'equal)))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
       (agent-repl-host--put "old-name" :ref (list :id "a" :dir "/w/a"))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
       ;; Assert
       (should (null (agent-repl-host-ref "old-name"))))))
@@ -1572,13 +1722,13 @@ that follows must not care which of the two got there first."
           (progn
             (agent-repl-roster-apply
              (agent-repl-test-roster--roster
-              :sections (list (agent-repl-test-roster--section
+              :spaces (list (agent-repl-test-roster--space
                                "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
             (agent-repl--ws-put "old-name" :frontend-buffer buf)
             ;; Act
             (agent-repl-roster-apply
              (agent-repl-test-roster--roster
-              :sections (list (agent-repl-test-roster--section
+              :spaces (list (agent-repl-test-roster--space
                                "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
             ;; Assert
             (should (equal (buffer-name buf) "*agent-frontend-new-name*")))
@@ -1594,13 +1744,13 @@ that follows must not care which of the two got there first."
           (progn
             (agent-repl-roster-apply
              (agent-repl-test-roster--roster
-              :sections (list (agent-repl-test-roster--section
+              :spaces (list (agent-repl-test-roster--space
                                "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
             (agent-repl--ws-put "old-name" :input-buffer buf)
             ;; Act
             (agent-repl-roster-apply
              (agent-repl-test-roster--roster
-              :sections (list (agent-repl-test-roster--section
+              :spaces (list (agent-repl-test-roster--space
                                "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
             ;; Assert
             (should (equal (agent-repl--extract-panel-id (buffer-name buf)) "new-name")))
@@ -1616,17 +1766,17 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "gone" :ready)
                                     (agent-repl-test-roster--row "b" "stays" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "stays" :ready))))))
     ;; Act -- the daemon gives b the freed name.
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "gone" :ready))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("gone")))
@@ -1638,16 +1788,16 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "gone" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section "repo" nil))))
+      :spaces (list (agent-repl-test-roster--space "repo" nil))))
     (should (agent-repl--ws-tombstoned-p "gone"))
     ;; Act -- another workspace is born under the freed name.
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "c" "gone" :ready))))))
     ;; Assert
     (should (equal (agent-repl--ws-by-ref-id "c") "gone"))
@@ -1659,18 +1809,18 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "gone" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section "repo" nil))))
+      :spaces (list (agent-repl-test-roster--space "repo" nil))))
     (let (logged)
       (cl-letf (((symbol-function 'agent-repl--emit-info)
                  (agent-repl-test--record-into logged)))
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "c" "gone" :ready)))))))
       ;; Assert
       (should (member "elisp.roster.tombstone-purged: ws=gone tombstone-id=a row-id=c" logged)))))
@@ -1683,16 +1833,16 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "back" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section "repo" nil))))
+      :spaces (list (agent-repl-test-roster--space "repo" nil))))
     (should (agent-repl--ws-tombstoned-p "back"))
     ;; Act -- the SAME id reopens.
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "back" :ready))))))
     ;; Assert.
     (should (equal (agent-repl--ws-by-ref-id "a") "back"))))
@@ -1703,15 +1853,15 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "back" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section "repo" nil))))
+      :spaces (list (agent-repl-test-roster--space "repo" nil))))
     ;; Act.
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "back" :ready))))))
     ;; Assert.
     (should (agent-repl--ws-get "back" :last-killed-at))))
@@ -1722,17 +1872,17 @@ that follows must not care which of the two got there first."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "gone" :ready)
                                     (agent-repl-test-roster--row "b" "stays" :ready))))))
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "stays" :ready))))))
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "gone" :ready)
                                     (agent-repl-test-roster--row "c" "later" :ready))))))
     ;; Assert -- the row AFTER the refused rename was still opened
@@ -1749,18 +1899,18 @@ half-applied."
     (let ((agent-repl-host--by-name (make-hash-table :test 'equal)))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "gone" :ready)
                                       (agent-repl-test-roster--row "b" "stays" :ready))))))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "stays" :ready))))))
       (agent-repl-host--put "stays" :ref (list :id "b" :dir "/w/b"))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "gone" :ready))))))
       ;; Assert
       (should (equal (agent-repl--ws-by-ref-id "b") "gone"))
@@ -1774,19 +1924,19 @@ half-applied."
     (let ((logs nil))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "gone" :ready)
                                       (agent-repl-test-roster--row "b" "stays" :ready))))))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "stays" :ready))))))
       ;; Act
       (cl-letf (((symbol-function 'agent-repl--emit-error)
                  (agent-repl-test--record-into logs)))
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "b" "gone" :ready)))))))
       ;; Assert
       (should-not (seq-some (lambda (text)
@@ -1799,12 +1949,12 @@ half-applied."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "old-name" :ready))))))
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "new-name" :ready))))))
     ;; Assert
     (should (equal (length agent-repl-test-roster--created) 1))))
@@ -1816,9 +1966,9 @@ half-applied."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "alpha" (list (agent-repl-test-roster--row "a" "fix" :ready)))
-                      (agent-repl-test-roster--section
+                      (agent-repl-test-roster--space
                        "beta" (list (agent-repl-test-roster--row "b" "fix" :ready))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("fix·alpha" "fix·beta")))))
@@ -1830,9 +1980,9 @@ half-applied."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "alpha" (list (agent-repl-test-roster--row "a" "fix" :ready)))
-                      (agent-repl-test-roster--section
+                      (agent-repl-test-roster--space
                        "beta" (list (agent-repl-test-roster--row "b" "other" :ready))))))
     ;; Assert
     (should (equal (agent-repl-test-roster--tabs) '("fix" "other")))))
@@ -1860,7 +2010,7 @@ Open section instead."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                     (agent-repl-test-roster--row "b" "two" :ready))))
       :current "b"))
@@ -1877,7 +2027,7 @@ own choice (2026-10-07): the view decides nothing once its stream ended."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                     (agent-repl-test-roster--row "b" "two" :ready))))
       :current "b"))
@@ -1896,7 +2046,7 @@ own choice (2026-10-07): the view decides nothing once its stream ended."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                         (agent-repl-test-roster--row "b" "two" :ready))))
           :current "b")))
@@ -1907,7 +2057,7 @@ own choice (2026-10-07): the view decides nothing once its stream ended."
 (defun agent-repl-test-roster--two-tabs (current)
   "Return a roster with tabs one (a) and two (b) and CURRENT selected."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section
+   :spaces (list (agent-repl-test-roster--space
                     "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                  (agent-repl-test-roster--row "b" "two" :ready))))
    :current current))
@@ -2038,7 +2188,7 @@ activation hook sends no SelectWorkspace echo."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))
           :current "zz")))
       ;; Assert
@@ -2163,7 +2313,7 @@ user is waiting on never queues behind repaint and notification work."
       ;; Act: row b changes status in the same push that selects it.
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                       (agent-repl-test-roster--row "b" "two" :done))))
         :current "b"))
@@ -2182,7 +2332,7 @@ host.el is re-asserting the real selection at that moment."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                     (agent-repl-test-roster--row "b" "two" :ready))))
       :current "b"))
@@ -2200,7 +2350,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                     (agent-repl-test-roster--row "b" "two" :ready))))
       :current "b"))
@@ -2215,7 +2365,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))
       :current "b"))
     ;; Assert
@@ -2228,7 +2378,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))))
     ;; Assert
     (should (equal agent-repl-test-roster--switched nil))))
@@ -2250,7 +2400,7 @@ user's next sidebar click."
     (let ((push (lambda ()
                   (agent-repl-roster-apply
                    (agent-repl-test-roster--roster
-                    :sections (list (agent-repl-test-roster--section
+                    :spaces (list (agent-repl-test-roster--space
                                      "repo" (list (agent-repl-test-roster--row "a" "one" :thinking)))))))))
       (funcall push)
       (let (logged)
@@ -2267,7 +2417,7 @@ user's next sidebar click."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
     (let (logged)
       (cl-letf (((symbol-function 'agent-repl--emit-log)
@@ -2275,7 +2425,7 @@ user's next sidebar click."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :thinking)))))))
       ;; Assert
       (should (seq-some (lambda (text) (string-prefix-p "elisp.roster.status: id=a from=:ready to=:thinking" text))
@@ -2288,12 +2438,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-finishes fired
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :done))))))
       ;; Assert
       (should (equal fired '("one"))))))
@@ -2305,16 +2455,16 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-finishes fired
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :done))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :done))))))
       ;; Assert
       (should (equal (length fired) 1)))))
@@ -2326,12 +2476,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-finishes fired
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :permission))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Assert
       (should (equal fired nil)))))
@@ -2343,12 +2493,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-finishes fired
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :question))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Assert
       (should (equal fired nil)))))
@@ -2361,7 +2511,7 @@ user's next sidebar click."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal fired nil)))))
@@ -2387,7 +2537,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready :viewed '(:viewed t)))))))
     ;; Assert
     (should (equal (agent-repl-roster-viewed-for-ws "one") '(:viewed t)))))
@@ -2414,7 +2564,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :done :one-shot t))))))
     ;; Assert
     (should (agent-repl-roster-one-shot-for-ws "one"))))
@@ -2442,7 +2592,7 @@ user's next sidebar click."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row
                                      "a" "one" :idle-async :idle-async-unread :turn-failed))))))
     ;; Assert
@@ -2468,12 +2618,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-viewed-clears cleared
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready :viewed '(:viewed t)))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal cleared '("one"))))))
@@ -2485,12 +2635,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-viewed-clears cleared
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready :viewed '(:viewed t)))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready :viewed '(:viewed t)))))))
       ;; Assert
       (should (equal cleared nil)))))
@@ -2504,7 +2654,7 @@ user's next sidebar click."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal cleared nil)))))
@@ -2526,12 +2676,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-status-changes changed
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Assert
       (should (equal changed '(("one" :ready :thinking)))))))
@@ -2543,12 +2693,12 @@ user's next sidebar click."
     (agent-repl-test-roster--recording-status-changes changed
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal changed nil)))))
@@ -2563,7 +2713,7 @@ cannot disagree about what counts as new activity."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal changed nil)))))
@@ -2577,12 +2727,12 @@ on finishes would miss a workspace going back to work."
     (agent-repl-test-roster--recording-status-changes changed
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :done))))))
       ;; Assert
       (should (equal changed '(("one" :thinking :done)))))))
@@ -2594,13 +2744,13 @@ on finishes would miss a workspace going back to work."
     (agent-repl-test-roster--recording-status-changes changed
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                       (agent-repl-test-roster--row "b" "two" :ready))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking)
                                       (agent-repl-test-roster--row "b" "two" :done))))))
       ;; Assert
@@ -2613,12 +2763,12 @@ on finishes would miss a workspace going back to work."
     (agent-repl-test-roster--recording-finishes fired
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :idle-async))))))
       ;; Assert
       (should (equal fired '("one"))))))
@@ -2630,7 +2780,7 @@ on finishes would miss a workspace going back to work."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                                  (agent-repl-test-roster--row "a" "two" :ready)))))))
       ;; Act
@@ -2643,13 +2793,13 @@ on finishes would miss a workspace going back to work."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((good (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       (agent-repl-roster-apply good)
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "b" "x" :ready)
                                       (agent-repl-test-roster--row "b" "y" :ready))))))
       ;; Assert
@@ -2662,7 +2812,7 @@ on finishes would miss a workspace going back to work."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Act
       (agent-repl-roster-apply roster)
@@ -2675,7 +2825,7 @@ on finishes would miss a workspace going back to work."
   (agent-repl-test-roster--with-editor
     (let ((seen nil)
           (roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       (add-hook 'agent-repl-roster-update-functions (lambda (r) (setq seen r)))
       ;; Act
@@ -2689,7 +2839,7 @@ on finishes would miss a workspace going back to work."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :compacting))))))
     ;; Act / Assert
     (should (eq (agent-repl-roster-status-for-ws "one") :compacting))))
@@ -2874,7 +3024,7 @@ on finishes would miss a workspace going back to work."
     (let ((agent-repl-roster--stream 'fake-stream))
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Act
       (agent-repl-roster-on-link-down 'conn-1)
@@ -3274,7 +3424,7 @@ is the finish edge (owner ruling, 2026-10-06)."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :done))))))
     ;; Act / Assert
     (should (equal (agent-repl-roster--for-ws "one" (lambda (row) (plist-get row :name)))
@@ -3308,7 +3458,7 @@ record reached no file at all."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (seq-some (lambda (text)
@@ -3325,7 +3475,7 @@ record reached no file at all."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should-not (seq-some (lambda (text)
@@ -3337,7 +3487,7 @@ record reached no file at all."
 (defun agent-repl-test-roster--one-row (status &optional name)
   "A roster of one repository holding row a, named NAME (default fix-login), at STATUS."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section
+   :spaces (list (agent-repl-test-roster--space
                     "repo" (list (agent-repl-test-roster--row "a" (or name "fix-login") status))))))
 
 (defmacro agent-repl-test-roster--counting-walks (var &rest body)
@@ -3436,7 +3586,7 @@ count never moves; the tabs opening is the only bring-up there is."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                         (agent-repl-test-roster--row "b" "two" :ready)))))))
       ;; Assert
@@ -3452,7 +3602,7 @@ count never moves; the tabs opening is the only bring-up there is."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (equal (seq-filter (lambda (step) (nth 2 step)) seen)
@@ -3463,7 +3613,7 @@ count never moves; the tabs opening is the only bring-up there is."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row
                                                   "a" "one" :ready))))))
           seen)
@@ -3489,7 +3639,7 @@ count never moves; the tabs opening is the only bring-up there is."
           ;; Act
           (agent-repl-roster-apply
            (agent-repl-test-roster--roster
-            :sections (list (agent-repl-test-roster--section
+            :spaces (list (agent-repl-test-roster--space
                              "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                           (agent-repl-test-roster--row "b" "two" :ready))))))))
       ;; Assert
@@ -3505,7 +3655,7 @@ count never moves; the tabs opening is the only bring-up there is."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (equal (agent-repl-test-roster--tabs) '("one"))))))
@@ -3522,7 +3672,7 @@ count never moves; the tabs opening is the only bring-up there is."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (seq-some (lambda (text)
@@ -3543,7 +3693,7 @@ saying the roster had been asked for one and declined."
         ;; Act
         (agent-repl-roster-desired-tabs
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row
                                          "shut" "scratch-repo" :ready :closed t)))))))
       ;; Assert
@@ -3562,7 +3712,7 @@ saying the roster had been asked for one and declined."
         ;; Act
         (agent-repl-roster-desired-tabs
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "open" "one" :ready)))))))
       ;; Assert
       (should-not (seq-some (lambda (text) (string-search "elisp.roster.no-tab:" text))
@@ -3575,7 +3725,7 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "a" :ready)
                                                  (agent-repl-test-roster--row "b" "b" :ready))))
                    :backlog (list (agent-repl-test-roster--row "h" "h" :ready)))))
@@ -3590,10 +3740,10 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "shown" (list (agent-repl-test-roster--row "a" "a" :ready)))
                                    (agent-repl-test-roster--with-subsections
-                                    (agent-repl-test-roster--section
+                                    (agent-repl-test-roster--space
                                      "folded" (list (agent-repl-test-roster--row "f" "f" :ready)) t))))))
       ;; Act
       (let ((tabs (mapcar (lambda (tab) (plist-get tab :id)) (agent-repl-roster-desired-tabs roster))))
@@ -3605,7 +3755,7 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "folded" (list (agent-repl-test-roster--row "f" "f" :ready :visibility :unselected-visible)) t)))))
       ;; Act / Assert
       (should (equal (mapcar (lambda (tab) (plist-get tab :id)) (agent-repl-roster-desired-tabs roster))
@@ -3616,7 +3766,7 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "shown" (list (agent-repl-test-roster--row "a" "a" :ready :visibility :not-visible)))))))
       ;; Act / Assert
       (should-not (agent-repl-roster-desired-tabs roster)))))
@@ -3626,7 +3776,7 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "a" :ready)
                                                  (agent-repl-test-roster--row "f" "f" :ready :visibility :not-visible))))
                    :backlog (list (agent-repl-test-roster--row "h" "h" :ready)))))
@@ -3635,14 +3785,14 @@ saying the roster had been asked for one and declined."
         ;; Assert
         (should (equal (mapcar (lambda (entry) (list (plist-get entry :name) (plist-get (plist-get entry :ref) :id)))
                                entries)
-                       '(("a" "a") ("f" "f"))))))))
+                       '(("lead-repo" "lead-repo") ("a" "a") ("f" "f"))))))))
 
 (ert-deftest agent-repl-test-roster-an-unheld-workspace-reads-its-interaction-off-its-row ()
   "A workspace this editor holds no tab for still answers its interaction instant."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((agent-repl-roster-view (agent-repl-test-roster--roster
-                                   :sections (list (agent-repl-test-roster--section
+                                   :spaces (list (agent-repl-test-roster--space
                                                     "repo" (list (agent-repl-test-roster--row "f" "f" :ready :visibility :not-visible)))))))
       (cl-letf (((symbol-function 'agent-repl-roster-row-instant-ms)
                  (lambda (row field) (and (eq field :last-interacted)
@@ -3655,12 +3805,13 @@ saying the roster had been asked for one and declined."
   "A collapsed subsection's rows carry folded tabs and are not held, so they get no tabs."
   ;; Arrange
   (agent-repl-test-roster--with-editor
-    (let* ((section (agent-repl-test-roster--with-subsections
-                     (agent-repl-test-roster--section
-                      "repo" (list (agent-repl-test-roster--row "a" "a" :ready)))
-                     (list (agent-repl-test-roster--row "s" "s" :ready))))
-           (_ (plist-put (car (agent-repl-test--section-subsections section)) :fold (list :arm :collapsed :value nil)))
-           (roster (agent-repl-test-roster--roster :sections (list section))))
+    (let* ((space (agent-repl-test-roster--with-subsections
+                   (agent-repl-test-roster--space
+                    "repo" (list (agent-repl-test-roster--row "a" "a" :ready)))
+                   (list (agent-repl-test-roster--row "s" "s" :ready))))
+           (_ (plist-put (car (last (plist-get space :children)))
+                         :children-fold (list :fold (list :arm :collapsed :value nil))))
+           (roster (agent-repl-test-roster--roster :spaces (list space))))
       ;; Act
       (let ((tabs (mapcar (lambda (tab) (plist-get tab :id)) (agent-repl-roster-desired-tabs roster))))
         ;; Assert
@@ -3671,7 +3822,7 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "shown" (list (agent-repl-test-roster--row "a" "a" :ready))))
                    :backlog (list (agent-repl-test-roster--row "h" "h" :ready :current t)))))
       ;; Act
@@ -3686,11 +3837,10 @@ saying the roster had been asked for one and declined."
   ;; Arrange
   (agent-repl-test-roster--with-editor
     (let* ((roster (agent-repl-test-roster--roster
-                    :sections (list (agent-repl-test-roster--section
+                    :spaces (list (agent-repl-test-roster--space
                                      "repo" (list (agent-repl-test-roster--row "a" "a" :ready)
                                                   (agent-repl-test-roster--row "b" "b" :ready))))))
-           (second (cadr (agent-repl-roster-section-rows
-                          (car (plist-get (plist-get roster :repository) :sections)))))
+           (second (cadr (plist-get (car (agent-repl-roster-spaces roster)) :children)))
            errors)
       (plist-put second :tab (list :tab (list :arm :numbered :value (list :number 5))))
       (cl-letf (((symbol-function 'agent-repl--emit-error)
@@ -3706,11 +3856,11 @@ saying the roster had been asked for one and declined."
   "The daemon's own numbering is in place, so nothing is misnumbered."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "one" (list (agent-repl-test-roster--row "a" "a" :ready)))
-                                 (agent-repl-test-roster--section
+                                 (agent-repl-test-roster--space
                                   "two" (list (agent-repl-test-roster--row "b" "b" :ready)) t)
-                                 (agent-repl-test-roster--section
+                                 (agent-repl-test-roster--space
                                   "three" (list (agent-repl-test-roster--row "c" "c" :ready)))))))
     ;; Act / Assert
     (should (null (agent-repl-roster--misnumbered (agent-repl-roster-walk roster))))))
@@ -3734,7 +3884,7 @@ saying the roster had been asked for one and declined."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (equal seen '(("one" "a")))))))
@@ -3745,7 +3895,7 @@ saying the roster had been asked for one and declined."
   (agent-repl-test-roster--with-editor
     (let ((agent-repl--panels-arrivals-armed t)
           (roster (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
           seen)
       (agent-repl-roster-apply roster)
@@ -3762,7 +3912,7 @@ saying the roster had been asked for one and declined."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
     ;; Assert
     (should agent-repl--panels-arrivals-armed)))
@@ -3788,7 +3938,7 @@ saying the roster had been asked for one and declined."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready)))))))
       ;; Assert
       (should (equal order '(panels landing))))))
@@ -3798,7 +3948,7 @@ saying the roster had been asked for one and declined."
 (defun agent-repl-test-roster--one-section (&rest rows)
   "Return a roster whose one repository section carries ROWS in order."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section "repo" rows))))
+   :spaces (list (agent-repl-test-roster--space "repo" rows))))
 
 (ert-deftest agent-repl-test-roster-an-unavailable-row-opens ()
   "A failed bring-up still opens; its status arm draws the failure."
@@ -3861,22 +4011,23 @@ saying the roster had been asked for one and declined."
   "Each walked row says whether its repository is collapsed."
   (let ((walked (agent-repl-roster-walk
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready)))
-                                  (agent-repl-test-roster--section
+                                  (agent-repl-test-roster--space
                                    "shut" (list (agent-repl-test-roster--row "w2" "two" :ready)) t))))))
-    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(nil t)))))
+    ;; Each repository's untabbed lead walks collapsed too.
+    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(t nil t t)))))
 
 (ert-deftest agent-repl-test-roster-reconcile-opens-no-tab-for-a-collapsed-repository ()
   "A collapsed repository's workspaces the user is not looking at get no tabs."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-reconcile
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "open" (list (agent-repl-test-roster--row "w1" "one" :ready)))
-                      (agent-repl-test-roster--section
+                      (agent-repl-test-roster--space
                        "shut" (list (agent-repl-test-roster--row "w2" "two" :ready)) t)
-                      (agent-repl-test-roster--section
+                      (agent-repl-test-roster--space
                        "late" (list (agent-repl-test-roster--row "w3" "three" :ready))))))
     (should (equal (agent-repl-roster-tab-order) '("one" "three")))
     (should (equal (agent-repl-roster-drawn-tab-order) '("one" "three")))))
@@ -3887,7 +4038,7 @@ saying the roster had been asked for one and declined."
     (let ((push (lambda (collapsed)
                   (agent-repl-roster-reconcile
                    (agent-repl-test-roster--roster
-                    :sections (list (agent-repl-test-roster--section
+                    :spaces (list (agent-repl-test-roster--space
                                      "shut" (list (agent-repl-test-roster--row "w2" "two" :ready))
                                      collapsed)))))))
       (funcall push t)
@@ -3899,9 +4050,9 @@ saying the roster had been asked for one and declined."
 (defun agent-repl-test-roster--fold-roster (folded)
   "A roster with w1 drawn and w2 in a repository FOLDED or not."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section
+   :spaces (list (agent-repl-test-roster--space
                     "open" (list (agent-repl-test-roster--row "w1" "one" :ready)))
-                   (agent-repl-test-roster--section
+                   (agent-repl-test-roster--space
                     "shut" (list (agent-repl-test-roster--row "w2" "two" :ready)) folded))))
 
 (defmacro agent-repl-test-roster--recording-saves (&rest body)
@@ -3955,7 +4106,7 @@ saying the roster had been asked for one and declined."
      ;; Act
      (agent-repl-roster-reconcile
       (agent-repl-test-roster--roster
-       :sections (list (agent-repl-test-roster--section
+       :spaces (list (agent-repl-test-roster--space
                         "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
        :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t))))
      ;; Assert
@@ -4008,7 +4159,7 @@ saying the roster had been asked for one and declined."
          (agent-repl-roster-reconcile (agent-repl-test-roster--fold-roster nil))
          (agent-repl-roster-reconcile
           (agent-repl-test-roster--roster
-           :sections (list (agent-repl-test-roster--section
+           :spaces (list (agent-repl-test-roster--space
                             "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
            :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t))))
          (setq arrived nil)
@@ -4021,7 +4172,7 @@ saying the roster had been asked for one and declined."
   "The rows a roster lists open are its Open and backlogged rows and open threads, held or not."
   ;; Arrange
   (let ((roster (agent-repl-test-roster--roster
-                 :sections (list (agent-repl-test-roster--section
+                 :spaces (list (agent-repl-test-roster--space
                                   "shut" (list (agent-repl-test-roster--row "w1" "one" :ready)) t))
                  :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))
                  :closed (list (agent-repl-test-roster--row "w3" "three" :ready :closed t))
@@ -4029,7 +4180,7 @@ saying the roster had been asked for one and declined."
     ;; Act
     (let ((ids (agent-repl-roster--listed-open-ids roster)))
       ;; Assert
-      (should (equal (sort (hash-table-keys ids) #'string<) '("t1" "w1" "w2"))))))
+      (should (equal (sort (hash-table-keys ids) #'string<) '("lead-shut" "t1" "w1" "w2"))))))
 
 ;;;; ---- The daemon's tab numbers ----
 
@@ -4037,11 +4188,11 @@ saying the roster had been asked for one and declined."
   "Reconcile tabs one, two and three, two in a collapsed repository."
   (agent-repl-roster-reconcile
    (agent-repl-test-roster--roster
-    :sections (list (agent-repl-test-roster--section
+    :spaces (list (agent-repl-test-roster--space
                      "open" (list (agent-repl-test-roster--row "w1" "one" :ready)))
-                    (agent-repl-test-roster--section
+                    (agent-repl-test-roster--space
                      "shut" (list (agent-repl-test-roster--row "w2" "two" :ready)) t)
-                    (agent-repl-test-roster--section
+                    (agent-repl-test-roster--space
                      "late" (list (agent-repl-test-roster--row "w3" "three" :ready)))))))
 
 (ert-deftest agent-repl-test-roster-reconcile-records-the-daemons-tab-numbers ()
@@ -4066,7 +4217,7 @@ saying the roster had been asked for one and declined."
     ;; Act
     (agent-repl-roster-reconcile
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "w1" "one" :ready))))
       :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))))
     ;; Assert
@@ -4124,29 +4275,30 @@ saying the roster had been asked for one and declined."
 Its own fold is EXPANDED here: that fold is the sidebar's, never the bar's."
   (let ((walked (agent-repl-roster-walk
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
                   :backlog (list (agent-repl-test-roster--row "w2" "two" :ready)
                                  (agent-repl-test-roster--row "w3" "three" :ready))))))
-    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(nil t t)))))
+    ;; The repository's untabbed lead walks collapsed too.
+    (should (equal (mapcar (lambda (entry) (plist-get entry :collapsed)) walked) '(t nil t t)))))
 
 (ert-deftest agent-repl-test-roster-walk-puts-the-backlog-before-the-closed-stream ()
   "The walk is repositories, then backlogged, then the closed stream."
   (let ((walked (agent-repl-roster-walk
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
                   :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))
                   :closed (list (agent-repl-test-roster--row "w3" "three" :ready :closed t))))))
     (should (equal (mapcar (lambda (entry) (agent-repl-roster-row-id (plist-get entry :row))) walked)
-                   '("w1" "w2" "w3")))))
+                   '("lead-open" "w1" "w2" "w3")))))
 
 (ert-deftest agent-repl-test-roster-reconcile-opens-no-tab-for-a-backlogged-workspace ()
   "A backlogged workspace the user is not looking at gets no tab, and the numbering closes up."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-reconcile
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "repo" (list (agent-repl-test-roster--row "w1" "one" :ready)
                                     (agent-repl-test-roster--row "w3" "three" :ready))))
       :backlog (list (agent-repl-test-roster--row "w2" "two" :ready))))
@@ -4160,11 +4312,11 @@ Its own fold is EXPANDED here: that fold is the sidebar's, never the bar's."
           (two (agent-repl-test-roster--row "w2" "two" :ready)))
       (agent-repl-roster-reconcile
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section "repo" (list one)))
+        :spaces (list (agent-repl-test-roster--space "repo" (list one)))
         :backlog (list two)))
       (agent-repl-roster-reconcile
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section "repo" (list one two)))))
+        :spaces (list (agent-repl-test-roster--space "repo" (list one two)))))
       (should (equal (agent-repl-roster-drawn-tab-order) '("one" "two"))))))
 
 ;;;; ---- One row, indexed ahead of the next push ----
@@ -4259,7 +4411,7 @@ Every request is recorded in `asked' as its list of ref ids."
     ;; Act
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "r" (list (agent-repl-test-roster--row "a" "one" :ready))))
       :current "a"))
     ;; Assert
@@ -4271,7 +4423,7 @@ Every request is recorded in `asked' as its list of ref ids."
     ;; Arrange
     (agent-repl-roster-apply
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "r" (list (agent-repl-test-roster--row "a" "one" :ready))))
       :current "a"))
     (puthash "a" 'open agent-repl-open-tabs--state)
@@ -4302,7 +4454,7 @@ Each element is (WS LINE)."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal (mapcar #'cadr drawn)
@@ -4315,12 +4467,12 @@ Each element is (WS LINE)."
     (agent-repl-test-roster--recording-drawn-statuses drawn
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :thinking))))))
       ;; Assert
       (should (equal (cadr (car (last drawn)))
@@ -4333,12 +4485,12 @@ Each element is (WS LINE)."
     (agent-repl-test-roster--recording-drawn-statuses drawn
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (= (length drawn) 1)))))
@@ -4351,7 +4503,7 @@ Each element is (WS LINE)."
       ;; Act
       (agent-repl-roster-apply
        (agent-repl-test-roster--roster
-        :sections (list (agent-repl-test-roster--section
+        :spaces (list (agent-repl-test-roster--space
                          "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))))
       ;; Assert
       (should (equal (car (car drawn)) "one")))))
@@ -4728,7 +4880,7 @@ the closed, queue and merged streams beside them, and the push revision."
     ;; Arrange
     (let ((push (agent-repl-test-roster--push
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))
                   :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
                  4)))
@@ -4793,7 +4945,7 @@ the workspaces stream is replaced."
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push
       (agent-repl-test-roster--roster
-       :sections (list (agent-repl-test-roster--section
+       :spaces (list (agent-repl-test-roster--space
                         "repo" (list (agent-repl-test-roster--row "a" "one" :ready))))
        :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
       4))
@@ -4801,12 +4953,12 @@ the workspaces stream is replaced."
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push
       (agent-repl-test-roster--roster
-       :sections (list (agent-repl-test-roster--section
+       :spaces (list (agent-repl-test-roster--space
                         "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                      (agent-repl-test-roster--row "b" "two" :ready)))))
       5 :closed :merge-queue :recently-merged))
     ;; Assert
-    (should (equal (agent-repl-test-roster--ids) '("a" "b" "x")))))
+    (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
 
 (ert-deftest agent-repl-test-roster-a-later-push-of-one-stream-keeps-the-workspaces ()
   "A push carrying only the closed stream replaces it and keeps the workspaces."
@@ -4821,7 +4973,7 @@ the workspaces stream is replaced."
        :closed (list (agent-repl-test-roster--row "x" "gone" :ready :closed t)))
       5 :workspaces :merge-queue :recently-merged))
     ;; Assert
-    (should (equal (agent-repl-test-roster--ids) '("a" "b" "x")))))
+    (should (equal (agent-repl-test-roster--ids) '("lead-repo" "a" "b" "x")))))
 
 (ert-deftest agent-repl-test-roster-a-partial-push-raises-the-held-revision ()
   "The revision is the push's: a push leaving the workspaces stream out still
@@ -4860,7 +5012,7 @@ what it sent, while the view stays the last accepted one."
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs "a") 4))
     (let ((held agent-repl-roster-view)
           (duplicate (agent-repl-test-roster--roster
-                      :sections (list (agent-repl-test-roster--section
+                      :spaces (list (agent-repl-test-roster--space
                                        "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                                     (agent-repl-test-roster--row "a" "dup" :ready)))))))
       (cl-letf (((symbol-function 'agent-repl--emit-error) #'ignore))
@@ -4873,14 +5025,14 @@ what it sent, while the view stays the last accepted one."
                            (mapcar (lambda (node) (agent-repl-roster-row-id (plist-get node :row)))
                                    (agent-repl-roster--tree-nodes
                                     (plist-get agent-repl-roster--streams :workspaces))))
-                     (list t 5 '("a" "a")))))))
+                     (list t 5 '("lead-repo" "a" "a")))))))
 
 ;;;; ---- The rows: a change carries only the rows that changed ----
 
 (defun agent-repl-test-roster--two-tabs-with (a-status &rest overrides)
   "Return the two-tabs roster with row a at A-STATUS and OVERRIDES on its row."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section
+   :spaces (list (agent-repl-test-roster--space
                     "repo" (list (apply #'agent-repl-test-roster--row "a" "one" a-status overrides)
                                  (agent-repl-test-roster--row "b" "two" :ready))))
    :current "a"))
@@ -4925,7 +5077,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                                    (agent-repl-roster-row-name (plist-get node :row))
                                    (agent-repl-roster-row-status (plist-get node :row))))
                            (agent-repl-roster--tree-nodes agent-repl-roster-view))
-                   '(("a" "one" :thinking) ("b" "two" :ready))))))
+                   '(("lead-repo" "lead-repo" :ready) ("a" "one" :thinking) ("b" "two" :ready))))))
 
 (ert-deftest agent-repl-test-roster-a-whole-push-missing-a-rows-content-is-refused ()
   "A tree node no row of the push has content for refuses the push whole."
@@ -4939,7 +5091,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
         (agent-repl-roster-apply-push push))
       ;; Assert
       (should (equal (list errors agent-repl-roster-view agent-repl-roster--streams)
-                     '(("elisp.roster.push: refused reason=row-content-missing id=a revision=4") nil nil))))))
+                     '(("elisp.roster.push: refused reason=row-content-missing id=lead-repo revision=4") nil nil))))))
 
 (ert-deftest agent-repl-test-roster-a-push-without-a-basis-is-refused-at-error ()
   "Whole or change is stated by every push: neither is a breach, nothing applied."
@@ -4968,7 +5120,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                          (mapcar (lambda (entry) (agent-repl-roster-row-status (plist-get entry :row)))
                                  (agent-repl-roster-walk agent-repl-roster-view))
                          (agent-repl-roster-row-status (gethash "a" agent-repl-roster--rows-by-id)))
-                   '(5 5 (:thinking :ready) :thinking)))))
+                   '(5 5 (:ready :thinking :ready) :thinking)))))
 
 (ert-deftest agent-repl-test-roster-a-row-change-walks-and-reconciles-nothing ()
   "THE APPLY IS PROPORTIONAL TO THE ROWS CHANGED: no walk of the roster, no reconcile."
@@ -5113,7 +5265,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
     (agent-repl-roster-apply-push
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :thinking) 4))
     (let* ((grown (agent-repl-test-roster--roster
-                   :sections (list (agent-repl-test-roster--section
+                   :spaces (list (agent-repl-test-roster--space
                                     "repo" (list (agent-repl-test-roster--row "a" "one" :thinking)
                                                  (agent-repl-test-roster--row "b" "two" :ready)
                                                  (agent-repl-test-roster--row "c" "three" :ready)))))))
@@ -5126,7 +5278,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
                                (list (agent-repl-roster-row-id (plist-get node :row))
                                      (agent-repl-roster-row-status (plist-get node :row))))
                              (agent-repl-roster--tree-nodes agent-repl-roster-view))
-                     '(("a" :thinking) ("b" :ready) ("c" :ready)))))))
+                     '(("lead-repo" :ready) ("a" :thinking) ("b" :ready) ("c" :ready)))))))
 
 (ert-deftest agent-repl-test-roster-a-structure-change-with-a-node-no-row-covers-is-refused ()
   "A tree node neither the push nor the held tree has content for refuses the push."
@@ -5136,7 +5288,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
      (agent-repl-test-roster--push (agent-repl-test-roster--two-tabs-with :ready) 4))
     (let ((errors nil)
           (grown (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "a" "one" :ready)
                                                 (agent-repl-test-roster--row "c" "three" :ready)))))))
       ;; Act
@@ -5174,7 +5326,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
     (agent-repl-roster-apply-push
      (plist-put (agent-repl-test-roster--push
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "b" "two" :ready)
                                                 (agent-repl-test-roster--row "a" "one" :ready)))))
                  5 :merge-queue :recently-merged :closed)
@@ -5185,7 +5337,7 @@ The answer is an alist of (SYMBOL . CALLS), the functions still running."
     ;; Assert
     (should (equal (mapcar (lambda (entry) (agent-repl-roster-row-status (plist-get entry :row)))
                            (agent-repl-roster-walk agent-repl-roster-view))
-                   '(:ready :thinking)))))
+                   '(:ready :ready :thinking)))))
 
 ;;;; ---- The merged pages ----
 
@@ -5415,7 +5567,7 @@ handed to `:on-failure'."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-reconcile
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
       :current "t1" :threads '(("t1" . "why-blue"))))
     (should (equal (agent-repl--ws-by-ref-id "t1") "chat/t1"))
@@ -5435,7 +5587,7 @@ handed to `:on-failure'."
   (agent-repl-test-roster--with-editor
     (agent-repl-roster-reconcile
      (agent-repl-test-roster--roster
-      :sections (list (agent-repl-test-roster--section
+      :spaces (list (agent-repl-test-roster--space
                        "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
       :current "t1" :threads '(("t1" . "why-blue"))))
     (should (agent-repl-roster-thread-p "chat/t1"))
@@ -5453,7 +5605,7 @@ handed to `:on-failure'."
         ;; Act
         (agent-repl-roster-reconcile
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
           :current "t1" :threads '(("t1" . "why-blue")))))
       ;; Assert
@@ -5546,16 +5698,16 @@ a thread not selected has no workspace here (`agent-repl-threads--open')."
 ;;;; ---- Families ----
 
 (defun agent-repl-test-roster--family-roster ()
-  "Return a roster: top-level p, q (in a subsection) and r; p holds c1, c2; c1 holds g.
-Each row's tab name is its id, upcased, so a reader that confused the two fails."
+  "Return a roster: repository repo's members p, q and r; p holds c1, c2; c1 holds g.
+Each row's tab name is its id, upcased, so a reader that confused the two fails.
+The repository's lead, `lead-repo', takes no tab."
   (let ((row (lambda (id &rest children)
                (agent-repl-test-roster--row id (upcase id) :ready :children children))))
     (agent-repl-test-roster--roster
-     :sections (list (agent-repl-test-roster--with-subsections
-                      (agent-repl-test-roster--section
-                       "repo" (list (funcall row "p" (funcall row "c1" (funcall row "g"))
-                                             (funcall row "c2"))))
-                      (list (funcall row "q") (funcall row "r")))))))
+     :spaces (list (agent-repl-test-roster--space
+                    "repo" (list (funcall row "p" (funcall row "c1" (funcall row "g"))
+                                          (funcall row "c2"))
+                                 (funcall row "q") (funcall row "r")))))))
 
 (defmacro agent-repl-test-roster--with-family-tabs (&rest body)
   "Run BODY with the family roster's tabs walked, each named by its upcased id."
@@ -5565,11 +5717,24 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
      ,@body))
 
 (ert-deftest agent-repl-test-roster-sibling-groups-nest-each-family-under-its-parent ()
-  "A section's top-level rows, its subsections' included, are one group; each family is one more."
+  "The leads are the top group, a repository's members its lead's group; each family is one more."
   ;; Act
   (let ((groups (agent-repl-roster--sibling-groups (agent-repl-test-roster--family-roster))))
     ;; Assert
-    (should (equal groups '((nil "p" "q" "r") ("p" "c1" "c2") ("c1" "g"))))))
+    (should (equal groups '((nil "lead-repo") ("lead-repo" "p" "q" "r") ("p" "c1" "c2") ("c1" "g"))))))
+
+(ert-deftest agent-repl-test-roster-sibling-groups-put-a-subsections-rows-under-its-lead ()
+  "A subsection's rows are its lead's group, and the lead is one of its repository's members."
+  ;; Arrange
+  (let ((roster (agent-repl-test-roster--roster
+                 :spaces (list (agent-repl-test-roster--with-subsections
+                                (agent-repl-test-roster--space
+                                 "repo" (list (agent-repl-test-roster--row "p" "p" :ready)))
+                                (list (agent-repl-test-roster--row "q" "q" :ready)))))))
+    ;; Act
+    (let ((groups (agent-repl-roster--sibling-groups roster)))
+      ;; Assert
+      (should (equal groups '((nil "lead-repo") ("lead-repo" "p" "sub-lead-0") ("sub-lead-0" "q")))))))
 
 (ert-deftest agent-repl-test-roster-family-of-a-child-names-its-parent-siblings-and-aunts ()
   "A child's family is its parent, its sibling group and its parent's, as tab names."
@@ -5580,7 +5745,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
       (should (equal family '(:parent "C1" :siblings ("G") :aunts ("C1" "C2")))))))
 
 (ert-deftest agent-repl-test-roster-family-of-a-top-level-row-has-no-parent-or-aunts ()
-  "A top-level row's siblings are its repository's top-level rows, and it has no aunts."
+  "A repository member's siblings are its repository's members; its untabbed lead names no parent."
   (agent-repl-test-roster--with-family-tabs
     ;; Act
     (let ((family (agent-repl-roster-family-of "Q" (agent-repl-test-roster--family-roster))))
@@ -5730,7 +5895,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
          ;; Act
          (agent-repl-roster-apply
           (plist-put (agent-repl-test-roster--roster
-                      :sections (list (agent-repl-test-roster--section
+                      :spaces (list (agent-repl-test-roster--space
                                        "open" (list (agent-repl-test-roster--row "w1" "one" :ready))))
                       :closed (list (agent-repl-test-roster--row "w2" "two" :ready :closed t)))
                      :revision 3)))
@@ -5776,7 +5941,7 @@ Each row's tab name is its id, upcased, so a reader that confused the two fails.
   "Return a roster of one repository whose rows are INSTANTS' names.
 INSTANTS is an alist name -> interaction ms; each row's id is its name."
   (agent-repl-test-roster--roster
-   :sections (list (agent-repl-test-roster--section
+   :spaces (list (agent-repl-test-roster--space
                     "repo" (mapcar (lambda (instant)
                                      (agent-repl-test-roster--interacted
                                       (agent-repl-test-roster--row (car instant) (car instant) :ready)
@@ -5857,7 +6022,7 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
     ;; Assert
     (should (equal (list (agent-repl-roster-open-entry-named "two")
                          (mapcar (lambda (entry) (plist-get entry :name)) (agent-repl-roster-open-entries)))
-                   '(nil ("one"))))))
+                   '(nil ("lead-repo" "one"))))))
 
 (ert-deftest agent-repl-test-roster-open-index-carries-a-row-a-row-change-replaced ()
   "A row-only change replaces the row in place, and the open entry carries the new row."

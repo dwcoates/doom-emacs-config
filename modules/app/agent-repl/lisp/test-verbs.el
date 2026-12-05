@@ -79,11 +79,11 @@ to STAND on what it made therefore has to let that tab arrive."
   "Return a decoded `RepositoryRef' plist."
   (list :id (or id "repo-id-1") :dir (or dir "/tmp/agent-repl-test/repo")))
 
-(defun agent-repl-test-verbs--repo-section ()
-  "Return the fixture roster's single repository section.
-The DYNAMIC creation modes derive their repository from the section the
+(defun agent-repl-test-verbs--repo-space ()
+  "Return the fixture roster's single repository space, its lead's open row.
+The DYNAMIC creation modes derive their repository from the space the
 current workspace's row sits in, so a create test hands them this."
-  (car (agent-repl-verbs--repo-sections (agent-repl-test-verbs--roster nil))))
+  (car (agent-repl-verbs--repo-spaces (agent-repl-test-verbs--roster nil))))
 
 (defun agent-repl-test-verbs--row (&rest overrides)
   "Return a decoded `RosterRow' with OVERRIDES applied at the top level.
@@ -105,21 +105,32 @@ A `:children' override is the row's family, recorded through
           (setq row (plist-put row key value)))))
     (agent-repl-test--with-family row children)))
 
-(defun agent-repl-test-verbs--roster (rows &optional merged-rows sections hidden-rows)
-  "Return an assembled roster view carrying ROWS: the open ones in one repo section.
+(defun agent-repl-test-verbs--space (ref label rows)
+  "Return repository REF's decoded space named LABEL, its open ROWS its members.
+The lead is the repository's main workspace, `lead-LABEL', at a directory
+of its own so no lookup by directory ever finds it by accident."
+  (agent-repl-test--repository-space
+   (agent-repl-test-verbs--row
+    :workspace (list :workspace (agent-repl-test-verbs--ref
+                                 (concat "lead-" label)
+                                 (concat "/tmp/agent-repl-test/lead-" label)))
+    :name (list :text (concat "lead-" label)))
+   label ref (agent-repl-test--open-rows rows)))
+
+(defun agent-repl-test-verbs--roster (rows &optional merged-rows spaces hidden-rows)
+  "Return an assembled roster view carrying ROWS: the open ones in one repo space.
 A closed one of ROWS is listed in the closed stream, as the daemon lists it.
 MERGED-ROWS are only counted by the Recently Merged summary: a merged
 workspace is in no stream, and its row is paged
-\(`agent-repl-test-verbs--merged').  SECTIONS, when given, replace the one
-section.  BACKLOG-ROWS, when given, are the backlog's rows."
+\(`agent-repl-test-verbs--merged').  SPACES, when given, replace the one
+space.  BACKLOG-ROWS, when given, are the backlog's rows."
   (list :repository
-        (list :sections
+        (list :spaces
               (agent-repl-test--number-tabs
-               (or sections
-                   (list (list :key (list :repository (agent-repl-test-verbs--repo-ref))
-                               :header (list :label (list :text "repo-one"))
-                               :entries (agent-repl-test--row-entries
-                                           (seq-remove #'agent-repl-roster-row-closed-p rows)))))))
+               (or spaces
+                   (list (agent-repl-test-verbs--space
+                          (agent-repl-test-verbs--repo-ref) "repo-one"
+                          (seq-remove #'agent-repl-roster-row-closed-p rows))))))
         :backlog (list :header (list :label (list :text "Backlog"))
                       :backlog-rows (agent-repl-test--backlog-rows hidden-rows))
         :recently-merged (list :header (list :label (list :text "Recently Merged")
@@ -2195,14 +2206,14 @@ A merged workspace is in no stream, so the walk holds none."
                            (agent-repl-roster-walk roster))))
     (should (equal (mapcar #'agent-repl-roster-row-name
                            (agent-repl-verbs--all-rows roster))
-                   '("row-one" "kid")))))
+                   '("lead-repo-one" "row-one" "kid")))))
 
 (ert-deftest agent-repl-verbs-all-rows-defaults-to-the-live-roster ()
   "With no ROSTER the walk reads `agent-repl-roster-view'."
   (let ((agent-repl-roster-view
          (agent-repl-test-verbs--roster (list (agent-repl-test-verbs--row)))))
     (should (equal (mapcar #'agent-repl-roster-row-name (agent-repl-verbs--all-rows))
-                   '("row-one")))))
+                   '("lead-repo-one" "row-one")))))
 
 (ert-deftest agent-repl-verbs-all-rows-of-no-roster-is-empty ()
   "Before the first push there is no roster, and so no rows."
@@ -2232,8 +2243,8 @@ A merged workspace is in no stream, so the walk holds none."
   "`SPC TAB f\=' forks the conversation into a PRIMARY workspace: the
 current workspace is the forked context, and the relationship is peer."
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "fork it")))
       (agent-repl-fork-workspace-into-primary)
       (let ((request (agent-repl-test-verbs--request :create)))
@@ -2244,8 +2255,8 @@ current workspace is the forked context, and the relationship is peer."
 (ert-deftest agent-repl-verbs-fork-command-is-a-child-forked-from-its-owner ()
   "`SPC TAB c\=' makes a child of the current workspace, forked from it."
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "fork it")))
       (agent-repl-fork-workspace)
       (let ((request (agent-repl-test-verbs--request :create)))
@@ -2275,7 +2286,7 @@ current workspace is the forked context, and the relationship is peer."
   "The one-shot finds its repository instead of asking."
   ;; Arrange.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections))))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces))))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
         (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "commission"))
@@ -2290,7 +2301,7 @@ current workspace is the forked context, and the relationship is peer."
   "`SPC TAB o\=' from a workspace in another repository still lands in agent-repl\='s."
   ;; Arrange: the current workspace sits in repo-one, not agent-repl's repository.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections))))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces))))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
         (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "commission")))
@@ -2305,7 +2316,7 @@ current workspace is the forked context, and the relationship is peer."
   "`SPC TAB o\=' needs no current workspace: its repository is never derived."
   ;; Arrange.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections))))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces))))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
         (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () nil))
@@ -2531,8 +2542,8 @@ ERROR records land in `agent-repl-test-verbs--logged\='."
   "`SPC TAB F\=' names the fork into the primary branch and asks no prompt."
   ;; Arrange.
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'agent-repl-verbs--read-prompt)
                (lambda (_p &optional _history-file _unseeded) (error "a named fork asks for no prompt")))
               ((symbol-function 'read-string) (lambda (&rest _) "named-one")))
@@ -2553,8 +2564,8 @@ ERROR records land in `agent-repl-test-verbs--logged\='."
   "`SPC TAB C\=' sends its name, the current workspace as owner, and the fork."
   ;; Arrange.
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'read-string) (lambda (&rest _) "named-fork")))
       ;; Act.
       (agent-repl-fork-workspace-static)
@@ -2571,8 +2582,8 @@ ERROR records land in `agent-repl-test-verbs--logged\='."
   "`SPC TAB F\=' asks no prompt and sends none: the fork comes up idle."
   ;; Arrange.
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'agent-repl-verbs--read-prompt)
                (lambda (_p &optional _history-file _unseeded) (error "a named fork asks for no prompt")))
               ((symbol-function 'read-string) (lambda (&rest _) "named-fork")))
@@ -2588,8 +2599,8 @@ ERROR records land in `agent-repl-test-verbs--logged\='."
   "The named fork\='s name is REQUIRED: a blank one is refused before send."
   ;; Arrange.
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
               ((symbol-function 'read-string) (lambda (&rest _) "   ")))
       ;; Act / Assert.
       (should-error (agent-repl-fork-workspace-static) :type 'user-error)
@@ -2682,8 +2693,8 @@ A fork that left no trace was indistinguishable from one never run."
           (agent-repl-test-verbs--with nil
             (cl-letf (((symbol-function 'agent-repl--emit-info)
                        (agent-repl-test--record-into logs))
-                      ((symbol-function 'agent-repl-verbs--section-of-ws)
-                       (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+                      ((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+                       (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
                       ((symbol-function 'agent-repl-verbs--read-repository)
                        (lambda () (agent-repl-test-verbs--repo-ref)))
                       ((symbol-function 'agent-repl-verbs--agent-repl-repository)
@@ -2715,8 +2726,8 @@ A fork that left no trace was indistinguishable from one never run."
     (agent-repl-test-verbs--with nil
       (cl-letf (((symbol-function 'agent-repl--emit-info)
                  (agent-repl-test--record-into logs))
-                ((symbol-function 'agent-repl-verbs--section-of-ws)
-                 (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+                ((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+                 (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
                 ((symbol-function 'read-string) (lambda (&rest _) "")))
         ;; Act.
         (should-error (agent-repl-fork-workspace-static) :type 'user-error)))
@@ -2843,8 +2854,8 @@ because what happens on completion is the repository's own directive."
   "Run BODY with the one-shot\='s repository and commission reads stubbed.
 Every prompt label the commission read is offered is pushed onto PROMPTS."
   (declare (indent 1))
-  `(cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-              (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+  `(cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+              (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
              ((symbol-function 'agent-repl-verbs--agent-repl-repository)
               (lambda () (agent-repl-test-verbs--repo-ref)))
              ((symbol-function 'agent-repl-verbs--read-prompt)
@@ -3019,7 +3030,7 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
   "`SPC TAB C-o\=' sends the model it read, through the real one-shot path."
   ;; Arrange.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections)))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces)))
         (order nil))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
@@ -3037,7 +3048,7 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
   "`SPC TAB M-o\=' takes the current workspace\='s repository, not agent-repl\='s."
   ;; Arrange: agent-repl's repository is on the roster beside repo-one.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections))))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces))))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
         (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "fix its feed")))
@@ -3050,8 +3061,8 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
 (ert-deftest agent-repl-verbs-oneshot-repository-is-the-current-workspaces ()
   "`SPC TAB M-o\=''s resolver takes the repository the current workspace sits in."
   (agent-repl-test-verbs--with nil
-    (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-               (lambda (&rest _) (agent-repl-test-verbs--repo-section))))
+    (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+               (lambda (&rest _) (agent-repl-test-verbs--repo-space))))
       ;; Act / Assert.
       (should (equal (agent-repl-verbs--oneshot-repository) (agent-repl-test-verbs--repo-ref))))))
 
@@ -3059,15 +3070,13 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
 
 (defvar agent-repl-daemon-multi-repo-root)
 
-(defun agent-repl-test-verbs--ee-sections ()
-  "Return two sections: the explanation-engine checkout, and the current workspace's."
-  (list (list :key (list :repository (agent-repl-test-verbs--repo-ref
-                                       "ee-repo" "/tmp/agent-repl-test/work/explanation-engine"))
-              :header (list :label (list :text "explanation-engine"))
-              :entries (agent-repl-test--row-entries nil))
-        (list :key (list :repository (agent-repl-test-verbs--repo-ref))
-              :header (list :label (list :text "repo-one"))
-              :entries (agent-repl-test--row-entries (list (agent-repl-test-verbs--row))))))
+(defun agent-repl-test-verbs--ee-spaces ()
+  "Return two spaces: the explanation-engine checkout, and the current workspace's."
+  (list (agent-repl-test-verbs--space
+         (agent-repl-test-verbs--repo-ref "ee-repo" "/tmp/agent-repl-test/work/explanation-engine")
+         "explanation-engine" nil)
+        (agent-repl-test-verbs--space
+         (agent-repl-test-verbs--repo-ref) "repo-one" (list (agent-repl-test-verbs--row)))))
 
 (defmacro agent-repl-test-verbs--with-ee (root &rest body)
   "Run BODY with `MULTI_REPO_ROOT\=' at ROOT and the explanation-engine roster.
@@ -3078,7 +3087,7 @@ directories need not exist."
   `(let ((agent-repl-chesscom-features t)
          (agent-repl-daemon-multi-repo-root ,root)
          (agent-repl-roster-view
-          (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--ee-sections))))
+          (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--ee-spaces))))
      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
        ,@body)))
 
@@ -3114,7 +3123,7 @@ directories need not exist."
   "The repository is fixed, so commissioning from no workspace still creates."
   (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
     (agent-repl-test-verbs--with-ee "/tmp/agent-repl-test/work"
-      (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws) (lambda (&rest _) nil))
+      (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws) (lambda (&rest _) nil))
                 ((symbol-function 'agent-repl-verbs--read-prompt)
                  (lambda (_p &optional _history-file _unseeded) "commission")))
         ;; Act.
@@ -3198,14 +3207,13 @@ The one request they send tells the current workspace the features are off."
                    (agent-repl-test-verbs--repo-ref
                     "ee-repo" "/tmp/agent-repl-test/work/explanation-engine")))))
 
-(ert-deftest agent-repl-verbs-roster-repository-at-canonicalizes-the-section-directory ()
-  "A section directory with a trailing slash still matches its canonical MAIN."
+(ert-deftest agent-repl-verbs-roster-repository-at-canonicalizes-the-space-directory ()
+  "A repository space's directory with a trailing slash still matches its canonical MAIN."
   (let ((agent-repl-roster-view
          (agent-repl-test-verbs--roster
           nil nil
-          (list (list :key (list :repository (agent-repl-test-verbs--repo-ref "slash" "/tmp/agent-repl-test/x/"))
-                      :header (list :label (list :text "x"))
-                      :entries (agent-repl-test--row-entries nil))))))
+          (list (agent-repl-test-verbs--space
+                 (agent-repl-test-verbs--repo-ref "slash" "/tmp/agent-repl-test/x/") "x" nil)))))
     (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
       ;; Act / Assert.
       (should (equal (plist-get (agent-repl-verbs--roster-repository-at "/tmp/agent-repl-test/x") :id)
@@ -3242,8 +3250,8 @@ The one request they send tells the current workspace the features are off."
     (agent-repl-test-verbs--with nil
       (cl-letf (((symbol-function 'agent-repl--emit-info)
                  (agent-repl-test--record-into logs))
-                ((symbol-function 'agent-repl-verbs--section-of-ws)
-                 (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+                ((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+                 (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
                 ((symbol-function 'agent-repl-verbs--read-prompt) (lambda (_p &optional _history-file _unseeded) "commission")))
         ;; Act.
         (agent-repl-verbs--create-oneshot 'some-oneshot-command nil nil
@@ -3648,15 +3656,13 @@ trailing-slash removal alone, so the fixture directories need not exist."
              ((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
      ,@body))
 
-(defun agent-repl-test-verbs--agent-repl-sections ()
-  "Return two sections: agent-repl's repository, and the current workspace's other one."
-  (list (list :key (list :repository (agent-repl-test-verbs--repo-ref
-                                       "agent-repl-repo" "/tmp/agent-repl-test/doom"))
-              :header (list :label (list :text "doom"))
-              :entries (agent-repl-test--row-entries nil))
-        (list :key (list :repository (agent-repl-test-verbs--repo-ref))
-              :header (list :label (list :text "repo-one"))
-              :entries (agent-repl-test--row-entries (list (agent-repl-test-verbs--row))))))
+(defun agent-repl-test-verbs--agent-repl-spaces ()
+  "Return two spaces: agent-repl's repository, and the current workspace's other one."
+  (list (agent-repl-test-verbs--space
+         (agent-repl-test-verbs--repo-ref "agent-repl-repo" "/tmp/agent-repl-test/doom")
+         "doom" nil)
+        (agent-repl-test-verbs--space
+         (agent-repl-test-verbs--repo-ref) "repo-one" (list (agent-repl-test-verbs--row)))))
 
 ;;;; ---- Create: the three standard workspace commands ----
 
@@ -3667,7 +3673,7 @@ and the current workspace sits in the other repository."
   (declare (indent 0))
   `(let ((agent-repl-roster-view
           (agent-repl-test-verbs--roster (list (agent-repl-test-verbs--row)) nil
-                                         (agent-repl-test-verbs--agent-repl-sections))))
+                                         (agent-repl-test-verbs--agent-repl-spaces))))
      (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
        (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
          (cl-letf (((symbol-function 'agent-repl-verbs--read-prompt)
@@ -3956,10 +3962,10 @@ name are fixed."
   (declare (indent 0))
   `(let ((agent-repl-roster-view
           (agent-repl-test-verbs--roster (list (agent-repl-test-verbs--row)) nil
-                                         (agent-repl-test-verbs--agent-repl-sections))))
+                                         (agent-repl-test-verbs--agent-repl-spaces))))
      (agent-repl-test-verbs--with-agent-repl-repo "/tmp/agent-repl-test/doom/.git"
-       (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-                  (lambda (&rest _) (agent-repl-test-verbs--repo-section)))
+       (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+                  (lambda (&rest _) (agent-repl-test-verbs--repo-space)))
                  ((symbol-function 'agent-repl-verbs--read-repository)
                   (lambda (&rest _) (agent-repl-test-verbs--repo-ref)))
                  ((symbol-function 'agent-repl-verbs--explanation-engine-repository)
@@ -4059,7 +4065,7 @@ selection argument at all, so a new creation path cannot select by habit."
   "No git common-dir for the module root is refused and logged as an error."
   ;; Arrange.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections)))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces)))
         (logged nil))
     (agent-repl-test-verbs--with nil
       (agent-repl-test-verbs--with-agent-repl-repo nil
@@ -4095,7 +4101,7 @@ selection argument at all, so a new creation path cannot select by habit."
   "agent-repl's repository is found by `agent-repl--main-worktree-for-dir', not a hand-rolled derivation."
   ;; Arrange.
   (let ((agent-repl-roster-view
-         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-sections)))
+         (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--agent-repl-spaces)))
         (asked nil))
     (cl-letf (((symbol-function 'agent-repl--main-worktree-for-dir)
                (lambda (dir) (push dir asked) "/tmp/agent-repl-test/doom"))
@@ -4124,13 +4130,13 @@ selection argument at all, so a new creation path cannot select by habit."
                        (agent-repl-test-verbs--repo-ref)))
         (should (equal seen-default "repo-one"))))))
 
-(ert-deftest agent-repl-verbs-read-repository-refuses-with-no-sections ()
+(ert-deftest agent-repl-verbs-read-repository-refuses-with-no-spaces ()
   "With no repositories on the roster there is nothing to create in.
 The roster is built inline rather than through the fixture: the fixture
-supplies a default section precisely so the other tests have one, and
-this test needs the genuinely sectionless roster."
+supplies a default space precisely so the other tests have one, and
+this test needs the genuinely spaceless roster."
   (let ((agent-repl-roster-view
-         (list :repository (list :sections nil)
+         (list :repository (list :spaces nil)
                :recently-merged (list :header (list :label (list :text "Recently Merged"))
                                       :groups nil)
                :current nil)))
@@ -4823,7 +4829,7 @@ persp-mode perspective such as \"main\" appears in the registry."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
-             (list :repository (list :sections nil)
+             (list :repository (list :spaces nil)
                    :closed (agent-repl-test--closed-rows
                             (list (list :workspace (list :workspace '(:id "id-1" :dir "/tmp/ws-one"))
                                         :name '(:text "ws-one")
@@ -4836,7 +4842,7 @@ persp-mode perspective such as \"main\" appears in the registry."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
-             (list :repository (list :sections nil)
+             (list :repository (list :spaces nil)
                    :closed (agent-repl-test--closed-rows
                             (list (list :workspace (list :workspace '(:id "id-1" :dir "/tmp/ws-one"))
                                         :name '(:text "ws-one")
@@ -4849,7 +4855,7 @@ persp-mode perspective such as \"main\" appears in the registry."
   "A workspace that merged is in no stream: its ref is found on the merged pages."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
-      (let ((agent-repl-roster-view (list :repository (list :sections nil)))
+      (let ((agent-repl-roster-view (list :repository (list :spaces nil)))
             (agent-repl-test-verbs--merged
              (list (list :workspace (list :workspace '(:id "id-m" :dir "/tmp/ws-one"))
                          :name '(:text "ws-one")
@@ -4862,7 +4868,7 @@ persp-mode perspective such as \"main\" appears in the registry."
   (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-registry '("ws-one") '(("ws-one" . "/tmp/ws-one")) "ws-one"
       (let ((agent-repl-roster-view
-             (list :repository (list :sections nil)
+             (list :repository (list :spaces nil)
                    :closed (agent-repl-test--closed-rows
                             (list (list :workspace (list :workspace '(:id "id-2" :dir "/other/ws-one"))
                                         :name '(:text "ws-one")
@@ -5147,13 +5153,13 @@ that answers or signals.  INFO and ERROR records land in
     (agent-repl-test-verbs--with
         (list (cons :update-sidebar-view
                     (list :response (list :arm :error
-                                          :value (list :cause (list :arm :holds-current :value nil))))))
+                                          :value (list :cause (list :arm :unknown-workspace :value nil))))))
       (cl-letf (((symbol-function 'agent-repl--emit-warn) (agent-repl-test--record-into logged)))
         ;; Act
         (agent-repl-verbs-fold-backlog 'conn)
         ;; Assert
-        (should (agent-repl-test-verbs--messaged-p "fold-backlog refused: holds-current"))
-        (should (cl-some (lambda (m) (string-match-p "\\`elisp.verbs.fold-backlog-refused ws=nil arm=:holds-current" m))
+        (should (agent-repl-test-verbs--messaged-p "fold-backlog refused: unknown-workspace"))
+        (should (cl-some (lambda (m) (string-match-p "\\`elisp.verbs.fold-backlog-refused ws=nil arm=:unknown-workspace" m))
                          logged))))))
 
 (provide 'test-verbs)
@@ -5745,18 +5751,47 @@ ANSWER is (KEY . VALUE): the callback KEY the fake dispatcher invokes."
 
 ;;;; ---- One set of row readers ----
 
-(ert-deftest agent-repl-verbs-section-of-ws-finds-a-workspace-in-a-subsection ()
-  "A workspace whose row sits in a subsection is in its section's repository."
+(ert-deftest agent-repl-verbs-repo-space-of-ws-finds-a-workspace-in-a-subsection ()
+  "A workspace whose row sits in a subsection is in its repository's space."
   ;; Arrange
   (let* ((row (list :workspace (list :workspace (list :id "ws-sub" :dir "/w/sub"))))
-         (section (list :key (list :repository (list :id "repo-1" :dir "/r/1"))
-                        :entries (list (agent-repl-test--subsection-entry
-                                        (list :open-rows (agent-repl-test--open-rows (list row)))))))
-         (roster (list :repository (list :sections (list section)))))
+         (subsection (agent-repl-test--subsection-space
+                      (list :workspace (list :workspace (list :id "sub-lead" :dir "/w/sub-lead")))
+                      "sub" "sub-lead" (agent-repl-test--open-rows (list row))))
+         (space (agent-repl-test--repository-space
+                 (list :workspace (list :workspace (list :id "lead" :dir "/r/1")))
+                 "repo" (list :id "repo-1" :dir "/r/1") (list subsection)))
+         (roster (list :repository (list :spaces (list space)))))
     (cl-letf (((symbol-function 'agent-repl-host-ref)
                (lambda (_ws) (list :id "ws-sub" :dir "/w/sub"))))
       ;; Act / Assert
-      (should (eq (agent-repl-verbs--section-of-ws "ws-sub" roster) section)))))
+      (should (eq (agent-repl-verbs--repo-space-of-ws "ws-sub" roster) space)))))
+
+(ert-deftest agent-repl-verbs-repo-space-of-ws-finds-the-repositorys-lead ()
+  "The repository's lead is in its own repository's space."
+  ;; Arrange
+  (let* ((space (agent-repl-test--repository-space
+                 (list :workspace (list :workspace (list :id "lead" :dir "/r/1")))
+                 "repo" (list :id "repo-1" :dir "/r/1") nil))
+         (roster (list :repository (list :spaces (list space)))))
+    (cl-letf (((symbol-function 'agent-repl-host-ref)
+               (lambda (_ws) (list :id "lead" :dir "/r/1"))))
+      ;; Act / Assert
+      (should (eq (agent-repl-verbs--repo-space-of-ws "lead" roster) space)))))
+
+(ert-deftest agent-repl-verbs-repo-space-ref-is-the-spaces-key ()
+  "The echo token a create takes is the repository space's own key."
+  ;; Arrange
+  (let ((space (agent-repl-test-verbs--space (agent-repl-test-verbs--repo-ref) "repo-one" nil)))
+    ;; Act / Assert
+    (should (equal (agent-repl-verbs--repo-space-ref space) (agent-repl-test-verbs--repo-ref)))))
+
+(ert-deftest agent-repl-verbs-repo-space-label-is-the-spaces-name ()
+  "A repository is offered under its space's drawn name."
+  ;; Arrange
+  (let ((space (agent-repl-test-verbs--space (agent-repl-test-verbs--repo-ref) "repo-one" nil)))
+    ;; Act / Assert
+    (should (equal (agent-repl-verbs--repo-space-label space) "repo-one"))))
 
 ;;;; ---- The family refusals (agentrepl.v1 family.proto) ----
 
@@ -6052,8 +6087,8 @@ Each call's argument list is pushed onto ARGS."
   "A fork\\='s initial prompt takes pasted images."
   (let (args)
     (agent-repl-test-verbs--with (agent-repl-test-verbs--created)
-      (cl-letf (((symbol-function 'agent-repl-verbs--section-of-ws)
-                 (lambda (&rest _) (agent-repl-test-verbs--repo-section))))
+      (cl-letf (((symbol-function 'agent-repl-verbs--repo-space-of-ws)
+                 (lambda (&rest _) (agent-repl-test-verbs--repo-space))))
         (agent-repl-test-verbs--capturing-read-prompt args "fork it"
           ;; Act.
           (agent-repl-fork-workspace))))

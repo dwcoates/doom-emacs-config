@@ -152,7 +152,9 @@
 (declare-function agent-repl-roster-walk "agent-repl-roster" (roster))
 (declare-function agent-repl-roster-merged-entries-sync "agent-repl-roster"
                   (conn &optional max-pages))
-(declare-function agent-repl-roster-section-rows "agent-repl-roster" (section))
+(declare-function agent-repl-roster-spaces "agent-repl-roster" (&optional roster))
+(declare-function agent-repl-roster-space-name "agent-repl-roster" (open))
+(declare-function agent-repl-roster-space-repository "agent-repl-roster" (lead))
 (declare-function agent-repl-roster-flatten "agent-repl-roster" (rows))
 (declare-function agent-repl-roster-row-ref "agent-repl-roster" (row))
 (declare-function agent-repl-roster-row-name "agent-repl-roster" (row))
@@ -587,33 +589,34 @@ closed too and reopens the same way."
                             (agent-repl-verbs--all-rows roster))
           (agent-repl-verbs--merged-rows)))
 
-(defun agent-repl-verbs--repo-sections (&optional roster)
-  "Return ROSTER's repository sections, in the resolver's order."
-  (let ((roster (agent-repl-verbs--roster-or-view roster)))
-    (plist-get (plist-get roster :repository) :sections)))
+(defun agent-repl-verbs--repo-spaces (&optional roster)
+  "Return ROSTER's repository spaces, in the resolver's order.
+Each is its lead's open row (`agent-repl-roster-spaces')."
+  (agent-repl-roster-spaces (agent-repl-verbs--roster-or-view roster)))
 
-(defun agent-repl-verbs--section-ref (section)
-  "Return SECTION's `RepositoryRef' -- the echo token CreateWorkspace takes."
-  (plist-get (plist-get section :key) :repository))
+(defun agent-repl-verbs--repo-space-ref (lead)
+  "Return repository space LEAD's `RepositoryRef'.
+The echo token CreateWorkspace takes back."
+  (agent-repl-roster-space-repository lead))
 
-(defun agent-repl-verbs--section-label (section)
-  "Return SECTION's drawn label."
-  (plist-get (plist-get (plist-get section :header) :label) :text))
+(defun agent-repl-verbs--repo-space-label (lead)
+  "Return repository space LEAD's drawn name."
+  (agent-repl-roster-space-name lead))
 
-(defun agent-repl-verbs--section-of-ws (ws &optional roster)
-  "Return the repository section WS's row sits in, or nil.
+(defun agent-repl-verbs--repo-space-of-ws (ws &optional roster)
+  "Return the repository space WS's row sits in, its lead's open row, or nil.
 The default repository for a create started from inside a workspace: the
-obvious answer is the repo the user is already working in."
+obvious answer is the repo the user is already working in.  The space's
+whole tree is searched, its lead's own row included."
   (let ((ref (agent-repl-host-ref ws)))
     (when ref
       (cl-find-if
-       (lambda (section)
+       (lambda (lead)
          (cl-find-if (lambda (row)
                        (equal (plist-get (agent-repl-roster-row-ref row) :id)
                               (plist-get ref :id)))
-                     (agent-repl-roster-flatten
-                      (agent-repl-roster-section-rows section))))
-       (agent-repl-verbs--repo-sections roster)))))
+                     (agent-repl-roster-flatten (list lead))))
+       (agent-repl-verbs--repo-spaces roster)))))
 
 ;;;; ---- The workspace verbs ----------------------------------------------
 
@@ -2386,7 +2389,8 @@ only its own questions.  The three DYNAMIC modes -- a one-shot, a normal
 workspace, and a fork -- ask for a prompt and nothing else: the repository
 is the repository the CURRENT workspace sits in, taken off that repo's
 MAIN (default) branch, and the daemon mints the name.  So the repository
-is READ from the roster section the current workspace's row sits in, and
+is READ from the roster's repository space the current workspace's row
+sits in, and
 never picked.  The exceptions are the creations bound to FIXED
 repositories: `SPC TAB n\=' and `SPC TAB o\=' always land in doom\='s own
 repository, `SPC TAB N\=' and `SPC TAB O\=' in explanation-engine\='s, and
@@ -2396,8 +2400,8 @@ COMMAND names the mode in the refusal, which is raised when the current
 buffer has no workspace to derive from -- a dynamic create has nothing to
 derive from then, and `SPC TAB C-n\=' is where a repository is named
 by hand."
-  (let* ((section (agent-repl-verbs--section-of-ws (agent-repl--ws-current-name)))
-         (repository (and section (agent-repl-verbs--section-ref section))))
+  (let* ((lead (agent-repl-verbs--repo-space-of-ws (agent-repl--ws-current-name)))
+         (repository (and lead (agent-repl-verbs--repo-space-ref lead))))
     (unless repository
       (user-error
        "agent-repl: %s needs a current workspace to take its repository from; use `agent-repl-create-workspace-in-repository' to pick one"
@@ -2405,20 +2409,20 @@ by hand."
     repository))
 
 (defun agent-repl-verbs--read-repository ()
-  "Read a repository from the roster's sections, defaulting to the current one.
+  "Read a repository from the roster's spaces, defaulting to the current one.
 The STATIC create is the one mode that asks this; every dynamic mode
 derives its repository through `agent-repl-verbs--dynamic-repository'."
-  (let* ((sections (agent-repl-verbs--repo-sections))
-         (default (agent-repl-verbs--section-of-ws (agent-repl--ws-current-name)))
+  (let* ((leads (agent-repl-verbs--repo-spaces))
+         (default (agent-repl-verbs--repo-space-of-ws (agent-repl--ws-current-name)))
          (candidates (mapcar (lambda (s)
-                               (cons (agent-repl-verbs--section-label s)
-                                     (agent-repl-verbs--section-ref s)))
-                             sections)))
+                               (cons (agent-repl-verbs--repo-space-label s)
+                                     (agent-repl-verbs--repo-space-ref s)))
+                             leads)))
     (unless candidates
       (user-error "agent-repl: the roster lists no repositories"))
     (let ((choice (completing-read
                    "Repository: " (mapcar #'car candidates) nil t nil nil
-                   (and default (agent-repl-verbs--section-label default)))))
+                   (and default (agent-repl-verbs--repo-space-label default)))))
       (cdr (assoc choice candidates)))))
 
 (defconst agent-repl-verbs--register-repository-sentences
@@ -3271,7 +3275,7 @@ REFUSED says what was refused for want of it
   "Return the `RepositoryRef\=' of the explanation-engine checkout.
 The checkout is `agent-repl-verbs--explanation-engine-basename\=' under
 `agent-repl-daemon-multi-repo-root\=' (`MULTI_REPO_ROOT\='), matched against
-the roster\='s repository sections by canonical directory.
+the roster\='s repository spaces by canonical directory.
 
 Refuses while the Chess.com features are off (`agent-repl-chesscom-features\='),
 when `MULTI_REPO_ROOT\=' is unset, and when the checkout is not on the
@@ -3387,18 +3391,18 @@ and fails hard."
     (file-name-nondirectory (directory-file-name dir))))
 
 (defun agent-repl-verbs--roster-repository-at (main)
-  "Return the `RepositoryRef' of the roster section whose directory is MAIN.
-MAIN is a canonical main worktree; each section\='s directory is
-canonicalized before the comparison.  Answers nil when no section matches,
+  "Return the `RepositoryRef' of the roster repository space at directory MAIN.
+MAIN is a canonical main worktree; each space\='s directory is
+canonicalized before the comparison.  Answers nil when no space matches,
 because what a missing repository means -- and how it is refused -- is the
 caller\='s: every creation that targets a FIXED repository rather than the
 current workspace\='s finds it here."
-  (when-let* ((section (cl-find-if
-                        (lambda (section)
-                          (let ((dir (plist-get (agent-repl-verbs--section-ref section) :dir)))
-                            (and dir (equal (agent-repl--path-canonical dir) main))))
-                        (agent-repl-verbs--repo-sections))))
-    (agent-repl-verbs--section-ref section)))
+  (when-let* ((lead (cl-find-if
+                     (lambda (lead)
+                       (let ((dir (plist-get (agent-repl-verbs--repo-space-ref lead) :dir)))
+                         (and dir (equal (agent-repl--path-canonical dir) main))))
+                     (agent-repl-verbs--repo-spaces))))
+    (agent-repl-verbs--repo-space-ref lead)))
 
 (defun agent-repl-verbs--agent-repl-repository ()
   "Return the `RepositoryRef' of the repository agent-repl\='s source lives in.
@@ -3406,7 +3410,7 @@ The repository is found by its main worktree: the parent of the git
 common-dir of the module root (the directory holding
 `agent-repl-metaprompt-file'), so a module loaded from a linked worktree
 still names its main checkout.  It is matched against the roster\='s
-repository sections by canonical directory.  Every creation FIXED to
+repository spaces by canonical directory.  Every creation FIXED to
 agent-repl\='s own repository finds it here.
 
 Refuses when the module root is not in a git repository, or when that
@@ -3473,8 +3477,8 @@ every client's standing banner names it."
 (defun agent-repl-verbs--merge-queue-repository (&optional ws)
   "Return the repository ref scoping a queue change for WS, or refuse.
 THE QUEUE IS PER REPOSITORY, so a caller that means one names it: the ref
-is the roster section's own key for the workspace's section, which is the
-only place Emacs holds one.  Errors when the roster has no section for WS
+is the roster repository space's own key for the workspace's space, which
+is the only place Emacs holds one.  Errors when the roster has no space for WS
 — sending the daemon-wide switch instead would pause every repository on
 a caller who asked about one."
   (let* ((ws (or ws (agent-repl--ws-current-name)))

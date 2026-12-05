@@ -75,7 +75,7 @@
 
 (defconst agent-repl-itest-verbs--repo
   (list :id "repo-itest" :dir (agent-repl-itest--fixture-dir "verbs-repo"))
-  "The RepositoryRef fixture, as it would arrive from the roster's sections.")
+  "The RepositoryRef fixture, as it would arrive from the roster's repository space.")
 
 (defmacro agent-repl-itest-verbs--with-workspace (daemon ref &rest body)
   "Register and subscribe the suite's workspace on DAEMON, then run BODY.
@@ -312,7 +312,7 @@ every restart is immediate."
 
 (ert-deftest agent-repl-itest-verbs-create-standard-sends-the-repository ()
   "The standard form names the repository; THE DAEMON names and creates all.
-The RepositoryRef comes from the roster's repo sections, and no account
+The RepositoryRef comes from the roster's repository space, and no account
 field exists — the account is DETERMINED by the repo-under-root rule."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
@@ -1698,17 +1698,15 @@ overrides the display name, defaulting to ID."
     (visibility . ,(if closed '((notVisible . ())) '((unselectedVisible . ()))))))
 
 (defun agent-repl-itest-verbs--roster (rows)
-  "Return a WorkspaceRoster protojson alist carrying ROWS in the fixture section.
-The one repository section is keyed by `agent-repl-itest-verbs--repo',
+  "Return a WorkspaceRoster protojson alist carrying ROWS in the fixture space.
+The one repository space is keyed by `agent-repl-itest-verbs--repo',
 mirroring `agent-repl-itest-verbs--with-workspace''s fixture repo, so a
 scoped merge-queue action resolved from it names the SAME repository the
 rest of this suite already asserts against."
   `((repository
-     . ((sections
-         . [((key . ((repository . ,agent-repl-itest-verbs--repo-protojson)))
-             (header . ((label . ((text . "itest-repo"))) (count . ((workspaces . 1)))))
-             (rows . ((rows . ,(vconcat rows))))
-             (divergence . ((pending . ()))) (expanded . ((collapsible . ()))))])
+     . ((spaces
+         . ,(vector (agent-repl-itest--space-lead
+                     agent-repl-itest-verbs--repo-protojson "itest-repo" rows)))
          (openCount . ((workspaces . 1)))))
     (open . ((label . ((text . "Open"))) (expanded . ())))
     (backlog . ((header . ((label . ((text . "Backlog"))) (count . ((workspaces . 0)))))
