@@ -79,7 +79,6 @@
     {
       "activity": {
         "response": {
-          "finalAnswer": true,
           "success": {
             "prose": {
               "prose": {
@@ -141,12 +140,39 @@
         "value": "${TURN}"
       },
       "turnEnded": {
-        "concluded": {
-          "answer": {
-            "value": "${ROW_3}"
+        "endedAtMs": "${NOW}",
+        "errored": {
+          "executionError": {
+            "vendor": {}
+          },
+          "headline": {
+            "text": "the run broke while executing"
+          },
+          "marker": {
+            "detail": {
+              "text": "execution error"
+            },
+            "label": {
+              "text": "vendor error"
+            },
+            "vendorFault": {
+              "expansion": {
+                "errorType": {
+                  "text": "execution_error"
+                },
+                "message": {
+                  "text": "the summarizing request was rejected"
+                },
+                "time": {
+                  "atMs": "${NOW}"
+                }
+              }
+            }
+          },
+          "message": {
+            "text": "the summarizing request was rejected"
           }
-        },
-        "endedAtMs": "${NOW}"
+        }
       }
     }
   ],

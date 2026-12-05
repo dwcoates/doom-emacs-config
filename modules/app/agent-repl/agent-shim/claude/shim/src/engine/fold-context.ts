@@ -163,6 +163,18 @@ export interface FoldContext {
    * message the keep-alive produced.
    */
   readonly stopCommand?: conversationv1.AgentInterruptedByUser;
+
+  /**
+   * The vendor's compaction FAILED during the turn this message ends.
+   *
+   * The vendor still closes such a turn with a `success` result (it ran, it
+   * just compacted nothing), so the result alone reads as completed; a
+   * consumer that waits on a `/compact` turn would take that for a compacted
+   * context. The terminal therefore states the failure: `stopped` says the
+   * user's stop cut the compaction (the terminal is then the interrupted
+   * arm), otherwise the terminal is an execution failure carrying `error`.
+   */
+  readonly compactionFailure?: { readonly error: string; readonly stopped: boolean };
 }
 
 /** Everything one SDK message produced, as the engine consumes it. */

@@ -359,6 +359,52 @@ describe("a user stop's commanded HOW", () => {
 });
 
 /**
+ * A `/compact` turn the vendor closes with a success result although its
+ * compaction failed must not read as completed: waiters that treat a completed
+ * compaction turn as a compacted context would proceed on the old one.
+ */
+describe("a completed result that carried a failed compaction", () => {
+  const completed = (): Extract<SdkMessage, { type: "result" }> =>
+    ({ type: "result", uuid: "result-uuid-c", subtype: "success", terminal_reason: "completed" }) as unknown as Extract<
+      SdkMessage,
+      { type: "result" }
+    >;
+
+  it("is an execution failure naming the compaction's error when nothing stopped it", () => {
+    // Arrange
+    const overrides = { compactionFailure: { error: "API Error: Request was aborted.", stopped: false } };
+
+    // Act
+    const result = convertResult(completed(), foldContext(overrides), undefined).turnEnded?.frame.result;
+
+    // Assert
+    expect({
+      arm: result?.case === "failure" ? result.value.failure.case : result?.case,
+      errors: result?.case === "failure" ? result.value.errors : undefined,
+    }).toEqual({ arm: "executionError", errors: ["API Error: Request was aborted."] });
+  });
+
+  it("is the interrupted arm when a user stop cut the compaction", () => {
+    // Arrange
+    const overrides = { compactionFailure: { error: "API Error: Request was aborted.", stopped: true } };
+
+    // Act
+    const result = convertResult(completed(), foldContext(overrides), undefined).turnEnded?.frame.result;
+
+    // Assert
+    expect(result?.case === "success" ? result.value.outcome.case : result?.case).toBe("interrupted");
+  });
+
+  it("stays completed when no compaction failed", () => {
+    // Arrange + Act
+    const result = convertResult(completed(), foldContext(), undefined).turnEnded?.frame.result;
+
+    // Assert
+    expect(result?.case === "success" ? result.value.outcome.case : result?.case).toBe("completed");
+  });
+});
+
+/**
  * The two terminals nothing above spells: the background move, and the gap.
  */
 describe("a turn that moved to the background", () => {

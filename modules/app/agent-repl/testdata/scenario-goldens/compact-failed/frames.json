@@ -435,17 +435,16 @@
     "recordPlace": null,
     "source": {
       "vendorUuid": "u18",
-      "discriminator": "agent_frame.success.completed"
+      "discriminator": "agent_frame.failure.execution_error.compaction_failed"
     },
     "item": {
       "kind": "frame",
       "frame": {
-        "success": {
-          "completed": {
-            "answer": {
-              "value": "msg_fake_g0000000_1:1"
-            }
-          }
+        "failure": {
+          "executionError": {},
+          "errors": [
+            "the summarizing request was rejected"
+          ]
         },
         "agentId": {
           "value": "601de000-0000-4000-8000-000000000001"

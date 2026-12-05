@@ -480,6 +480,46 @@ export function convertResult(
     discriminator: "",
   };
 
+  // A COMPLETED RESULT THAT CARRIED A FAILED COMPACTION is not a completed
+  // turn: the stop that cut it is the interrupted arm, anything else the
+  // unclassified execution failure that names the compaction's error.
+  const failedCompaction = context.compactionFailure;
+  if (failedCompaction !== undefined && turnCompleted(raw)) {
+    if (failedCompaction.stopped) {
+      LOGGER.info(
+        { turn: context.turnId?.value, compaction_error: failedCompaction.error },
+        "the turn's compaction was cut by a user stop; it is concluded as interrupted",
+      );
+      const result: conversationv1.AgentFrame["result"] = {
+        case: "success",
+        value: create(conversationv1.AgentSuccessSchema, {
+          outcome: {
+            case: "interrupted",
+            value: create(conversationv1.AgentInterruptedSchema, {
+              cause: {
+                case: "byUser",
+                value: context.stopCommand ?? create(conversationv1.AgentInterruptedByUserSchema, {}),
+              },
+            }),
+          },
+        }),
+      };
+      return finish(context, origin, "agent_frame.success.interrupted.compaction_failed", result);
+    }
+    LOGGER.info(
+      { turn: context.turnId?.value, compaction_error: failedCompaction.error },
+      "the turn's compaction failed; it is concluded as an execution failure, not completed",
+    );
+    const result: conversationv1.AgentFrame["result"] = {
+      case: "failure",
+      value: create(conversationv1.AgentFailureSchema, {
+        errors: [...errors, failedCompaction.error],
+        failure: { case: "executionError", value: create(conversationv1.AgentExecutionErrorSchema, {}) },
+      }),
+    };
+    return finish(context, origin, "agent_frame.failure.execution_error.compaction_failed", result);
+  }
+
   // ---- The two success shapes -------------------------------------------
   if (turnCompleted(raw)) {
     LOGGER.info({ turn: context.turnId?.value }, "the turn completed");

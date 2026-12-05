@@ -48,6 +48,7 @@ func TestEnqueuePromptsCompactForQueue(t *testing.T) {
 		{name: "a submission answering no turn is answered", bind: true, wantErr: "answered no turn"},
 		{name: "a failed wait is answered", bind: true, turn: turn, awaitErr: errors.New("watcher closed"), wantErr: "watcher closed"},
 		{name: "a compaction that did not complete is answered", bind: true, turn: turn, closed: wsm.CloseKilled, wantErr: "not completed"},
+		{name: "a compaction that failed is answered", bind: true, turn: turn, closed: wsm.CloseFailed, wantErr: "ended failed, not completed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

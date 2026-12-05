@@ -1181,6 +1181,12 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   let stopCommand:
     | { readonly turn: conversationv1.TurnId; readonly command: conversationv1.AgentInterruptedByUser | undefined }
     | undefined;
+  /**
+   * The error of a compaction that failed in the open main-thread turn, held
+   * until that turn's result is folded (the terminal then states the failure,
+   * convert/terminals.ts) or a real turn opens.
+   */
+  let failedCompactionError: string | undefined;
   /** Settled when the held {@link stopCommand} retires: the stopped turn's result was folded. */
   let stopRetired: Settleable<void> | undefined;
   /**
@@ -1645,6 +1651,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       ...(lastChange === undefined ? {} : { lastChange }),
       // THE KEEP-ALIVE IS NOBODY'S STOP: only a main-thread message reads it.
       ...(attribution.keepalive || stopCommand?.command === undefined ? {} : { stopCommand: stopCommand.command }),
+      ...(attribution.keepalive || failedCompactionError === undefined
+        ? {}
+        : { compactionFailure: { error: failedCompactionError, stopped: stopCommand !== undefined } }),
       pendingAsk: (toolUseId) => gate.pendingAsk(toolUseId),
       deniedCall: (toolUseId) => gate.deniedCall(toolUseId),
       reportFault: (_kind, detail) => {
@@ -2820,7 +2829,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       gate.noteVendorMessage(message);
       const output = deps.fold.onSdkMessage(message, foldContext(attribution, verdict.turn));
       const stopped = message.type === "result" && !attribution.keepalive ? stopCommand?.turn : undefined;
-      if (message.type === "result" && !attribution.keepalive) retireStopCommand("the stopped turn's result was folded");
+      if (message.type === "result" && !attribution.keepalive) {
+        retireStopCommand("the stopped turn's result was folded");
+        failedCompactionError = undefined;
+      }
       if (converterDefectThisMessage) {
         LOGGER.logVerbose({}, "this message was refused; the converter's window stays open");
       }
@@ -3704,9 +3716,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // sentinel the contract forbids. A FAILURE has no boundary record at all,
       // so this is its only producer, and its one field is fully stated.
       if (message.compact_result === "failed") {
-        writeContextCut(
-          contextCutFailed(message.compact_error ?? "the vendor's compaction failed", liveCompaction.take()),
-        );
+        failedCompactionError = message.compact_error ?? "the vendor's compaction failed";
+        writeContextCut(contextCutFailed(failedCompactionError, liveCompaction.take()));
       }
     }
   }
@@ -7924,6 +7935,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     setOpenTurn: (turn) => {
       if (!turn.keepalive) {
         retireStopCommand("a real turn opened");
+        failedCompactionError = undefined;
         vendorErrorRetry.promptSubmitted(turn.id.value);
       }
       setOpen(turn);
