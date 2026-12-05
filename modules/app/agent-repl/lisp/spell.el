@@ -262,17 +262,25 @@ The composer's `after-change-functions' entry.  A typed character is
 flyspell's own to check; anything longer arrived whole.  Intentionally
 unlogged: it runs on every keystroke."
   (when (> (- end beg) 1)
-    (if agent-repl--spell-pending
-        (progn
-          (when (< beg (car agent-repl--spell-pending))
-            (set-marker (car agent-repl--spell-pending) beg))
-          (when (> end (cdr agent-repl--spell-pending))
-            (set-marker (cdr agent-repl--spell-pending) end)))
-      (setq agent-repl--spell-pending (cons (copy-marker beg) (copy-marker end t))))
-    (cl-pushnew (current-buffer) agent-repl--spell-pending-buffers)
-    (unless agent-repl--spell-check-timer
-      (setq agent-repl--spell-check-timer
-            (run-at-time 0 nil #'agent-repl--spell-check-pending-buffers)))))
+    (agent-repl--spell-queue beg end)))
+
+(defun agent-repl--spell-queue (beg end)
+  "Queue BEG..END of the current composer for the next loop turn's check.
+The span widens the composer's queued one, so a composer holds one span;
+the composer joins the queue's buffers; and the queue's zero-second timer
+is armed unless it already is.  Intentionally unlogged: it runs on every
+keystroke."
+  (if agent-repl--spell-pending
+      (progn
+        (when (< beg (car agent-repl--spell-pending))
+          (set-marker (car agent-repl--spell-pending) beg))
+        (when (> end (cdr agent-repl--spell-pending))
+          (set-marker (cdr agent-repl--spell-pending) end)))
+    (setq agent-repl--spell-pending (cons (copy-marker beg) (copy-marker end t))))
+  (cl-pushnew (current-buffer) agent-repl--spell-pending-buffers)
+  (unless agent-repl--spell-check-timer
+    (setq agent-repl--spell-check-timer
+          (run-at-time 0 nil #'agent-repl--spell-check-pending-buffers))))
 
 (defun agent-repl--spell-check-pending-buffers ()
   "Check every composer's queued insertions, oldest queued first.

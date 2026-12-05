@@ -506,6 +506,48 @@ The global queue is bound afresh, and a timer it arms is cancelled after."
                    (cons 1 (point-max))))
     (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))))
 
+;; THE QUEUE ITSELF
+
+(ert-deftest agent-repl-test-spell-queue-holds-a-span-and-arms-the-check ()
+  (agent-repl-test-spell--queueing
+    ;; Arrange
+    (let ((inhibit-modification-hooks t)) (insert "hello world"))
+    ;; Act
+    (agent-repl--spell-queue 7 12)
+    ;; Assert
+    (should (equal (cons (marker-position (car agent-repl--spell-pending))
+                         (marker-position (cdr agent-repl--spell-pending)))
+                   '(7 . 12)))
+    (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))
+    (should (timerp agent-repl--spell-check-timer))))
+
+(ert-deftest agent-repl-test-spell-queue-widens-the-span-under-one-timer ()
+  (agent-repl-test-spell--queueing
+    ;; Arrange
+    (let ((inhibit-modification-hooks t)) (insert "hello world again"))
+    (agent-repl--spell-queue 7 12)
+    (let ((timer agent-repl--spell-check-timer))
+      ;; Act
+      (agent-repl--spell-queue 1 6)
+      (agent-repl--spell-queue 13 18)
+      ;; Assert
+      (should (eq agent-repl--spell-check-timer timer)))
+    (should (equal (cons (marker-position (car agent-repl--spell-pending))
+                         (marker-position (cdr agent-repl--spell-pending)))
+                   '(1 . 18)))
+    (should (equal agent-repl--spell-pending-buffers (list (current-buffer))))))
+
+(ert-deftest agent-repl-test-spell-an-insertion-goes-through-the-one-queue ()
+  ;; Arrange: every way text joins the queue shares `agent-repl--spell-queue'
+  (let ((queued nil))
+    (cl-letf (((symbol-function 'agent-repl--spell-queue)
+               (lambda (beg end) (push (cons beg end) queued))))
+      (with-temp-buffer
+        ;; Act
+        (agent-repl--spell-on-change 1 6 0)
+        ;; Assert
+        (should (equal queued '((1 . 6))))))))
+
 (ert-deftest agent-repl-test-spell-the-check-sends-the-span-and-forgets ()
   "The timer's run sends the queued span to hunspell once, then disarms."
   (agent-repl-test-spell--queueing
