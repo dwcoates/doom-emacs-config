@@ -126,10 +126,14 @@ member at place n (reconciling A9 with B12); the deploy mediator has no row.
   the two behaviors are consolidated.
 - B17. A lead is told of its own children's events, and of a member that is
   not its child only when it subscribed to that member.
-- B18. The children of a space's lead and the members of the space are
-  distinct, in the code, the model and the drawing. For a parent workspace
-  they are the same set, which is what makes a parent special.
-- B19. A lead's children are drawn as children of the space.
+- B18. A space's members ARE its lead's children. Being a member of a space
+  is being a child of its lead, with no distinction in the code, the model
+  or the drawing. Filing a workspace into a subsection makes it a child of
+  that subsection's lead, a repository's workspaces are its lead's children,
+  and a workspace a lead dispatches is a member of its space. A parent
+  workspace is unique only in being its own lead. (This replaces the earlier
+  ruling that the two sets are distinct, after the owner saw them drawn.)
+- B19. A space therefore draws one set of rows, with one indentation rule.
 - B21. Selecting a member of the selected space does not change the number
   keys. Narrowing the keys to a member that is itself a space takes a
   shift-click on it while its parent space is the one narrowed to.
@@ -211,6 +215,47 @@ Put forward and not ruled on. Everything ruled on is in section 0.
 - The merge queue's lines become `frontend.v1.RosterRow` rows, and the
   per-list wrappers shrink to what truly differs between lists.
 
+## 2a. How "members are the lead's children" (B18) lands
+
+What parent and child carries today, and what each part means once every
+member is its lead's child:
+
+| today's parent and child | for a lead and its members |
+|---|---|
+| the child nests under its parent in the sidebar | this is membership itself |
+| the landing target is a separate attribute; a retarget keeps it (`workspace set -parent`) | filing and moving never change where a workspace lands |
+| at create, a child lands into its parent by default | a lead has no branch of its own, so a lead's child lands on main by default |
+| the parent's footer lists its children, and its feed draws a bubble per child | the lead's feed and footer are the space's members panel, with nothing new built |
+| the parent, or the user, may land the child | a lead may land its members |
+| the parent cannot close, backlog or finish while a child is open | a lead never does any of these, so nothing changes |
+| the parent is told of the child's questions, landing and close | proposed below |
+
+Consequences, proposed:
+
+- One tree. The repository's lead is the root. Subsection leads, the merge
+  queue lead and the one-shots lead are its children, and so is every
+  workspace filed in no subsection.
+- "Top level" and "peer" stop being a separate relationship: a peer is a
+  child of its repository's lead.
+- Filing into a subsection, moving between subsections and adopting are one
+  operation, retargeting the parent. `workspace place` and
+  `workspace set -parent` become one verb, and a space is named as a parent
+  by its own name.
+- Deleting a subsection retargets its members to the repository's lead.
+- Notices to a lead. Telling a parent of each child's question, landing and
+  close would start a turn of the repository's lead for every event of every
+  workspace. Proposed: a lead is told as any parent is, but a notice alone
+  never starts a lead's turn; it is held and delivered with the lead's next
+  prompt or check. Open, for the owner.
+- The merge queue. A queued workspace is drawn only in the queue (A12), so by
+  B18 it is the queue lead's child while it is queued. Its own parent still
+  needs it: the parent's footer lists it (A12), the parent is told when it
+  lands, and the parent may not close under it. Proposed: entering the queue
+  retargets the workspace to the queue lead and records the parent it
+  returns to; the footer, the landing notice and the close rule read that
+  record. This is the one place the model needs a second relation. Open, for
+  the owner.
+
 ## 3. What the two mediators share
 
 - Both are standing: one workspace per repository, kept across every check,
@@ -279,8 +324,8 @@ queue's lines onto the row.
 
 For the owner:
 
-1. How a lead's children look different from a space's members (B18, B19).
-   Options are being drawn (section 4).
+1. Whether a notice alone may start a lead's turn, and how a queued
+   workspace keeps its tie to its own parent (section 2a).
 2. Which numbers the sidebar and the tab bar draw while the keys are narrowed,
    given that the tab bar keeps every tab (B24).
 
