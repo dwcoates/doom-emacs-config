@@ -25,10 +25,10 @@ func TestASelectOnTheSuccessorReachesTheIncumbentsRosterMidHandover(t *testing.T
 	// Arrange: two open workspaces, so the incumbent outlives the first one's
 	// adoption, and a roster watched on the incumbent as Emacs's is.
 	selfRepo, d := drainSelfRepoDaemon(t, adoptAwaitsParticipantsEnv)
-	held := drainOpenWorkspace(t, d)
+	held := drainOpenWorktree(t, d)
 	held.shim.ExpectStartSession()
 	held.shim.ExpectWatchSession()
-	moved := drainOpenWorkspace(t, d)
+	moved := drainOpenWorktree(t, d)
 	moved.shim.ExpectStartSession()
 	moved.shim.ExpectWatchSession()
 	webs := map[string]*harness.Stream[*agentreplv1.WatchWebWorkspaceResponse]{}

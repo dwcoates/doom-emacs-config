@@ -103,17 +103,19 @@ func collapseRepository(t *testing.T, f *fixture) {
 func TestCollapsingARepositoryStandsItsWorkspacesSessionDown(t *testing.T) {
 	t.Parallel()
 	// Arrange
-	f := newOpened(t, harness.Opts{FoldStandDownDelay: time.Millisecond})
+	// The collapsed workspace is an ordinary member on a linked worktree: the
+	// main checkout is the repository's lead, which its own fold never covers.
+	f := newOpenedWorktree(t, harness.Opts{FoldStandDownDelay: time.Millisecond}, "ws")
 	f.d.ExpectWarnings(standDownWarnings...)
 	f.remoteControlOff()
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCStartSession, &shimv1.StartSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCStartSession, &shimv1.StartSessionRequest{})
 
 	// Act
 	collapseRepository(t, f)
 
 	// Assert
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCHibernate, &shimv1.HibernateRequest{})
-	f.d.AwaitShimLoggedRequest(f.repo.Dir, harness.RPCKillSession, &shimv1.KillSessionRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCHibernate, &shimv1.HibernateRequest{})
+	f.d.AwaitShimLoggedRequest(f.ws.GetDir(), harness.RPCKillSession, &shimv1.KillSessionRequest{})
 }
 
 func TestANetworkTheShimCannotReachIsANetworkFaultOnTheFooterAndTheRoster(t *testing.T) {

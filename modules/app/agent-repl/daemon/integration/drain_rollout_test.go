@@ -365,7 +365,7 @@ func TestHandoverTransfersAFreeWorkspaceThroughTheAdoptionRendezvous(t *testing.
 	// (2026-10-31: two queue merges' gates failed here, the successor having
 	// adopted the running shim before the early prompt arrived).
 	selfRepo, d := drainSelfRepoDaemon(t, adoptAwaitsParticipantsEnv)
-	f := drainOpenWorkspace(t, d)
+	f := drainOpenWorktree(t, d)
 	f.shim.ExpectStartSession()
 	f.shim.ExpectWatchSession()
 	host := d.WatchHost(f.ws)
@@ -514,7 +514,7 @@ func TestRegistryReadsAcrossTheSuccessorsPromotionAreServed(t *testing.T) {
 	fixtures := make([]*fixture, workspaces)
 	webs := make([]*harness.Stream[*agentreplv1.WatchWebWorkspaceResponse], workspaces)
 	for i := range fixtures {
-		f := drainOpenWorkspace(t, d)
+		f := drainOpenWorktree(t, d)
 		f.shim.ExpectStartSession()
 		f.shim.ExpectWatchSession()
 		fixtures[i] = f
@@ -729,7 +729,7 @@ func TestARestartAskedOfAMovedWorkspaceIsForwardedToTheSuccessor(t *testing.T) {
 	// the seam the call raced that exit and read `unexpected EOF`
 	// (2026-11-03, a queue merge's gate).
 	selfRepo, d := drainSelfRepoDaemon(t, adoptAwaitsParticipantsEnv)
-	f := drainOpenWorkspace(t, d)
+	f := drainOpenWorktree(t, d)
 	f.shim.ExpectStartSession()
 	f.shim.ExpectWatchSession()
 	host := d.WatchHost(f.ws)
@@ -1281,8 +1281,24 @@ func drainReasonOperator(note string) *agentreplv1.DrainReason {
 func drainOpenWorkspace(t *testing.T, d *harness.Daemon) *fixture {
 	t.Helper()
 	repo := harness.NewRepo(t)
-	ws := harness.Register(t, d, repo.Dir)
-	f := &fixture{d: d, repo: repo, ws: ws, t: t}
+	return drainOpen(t, d, repo, repo.Dir)
+}
+
+// drainOpenWorktree is drainOpenWorkspace for a workspace on a LINKED
+// WORKTREE of a fresh repository, never its main checkout: the main checkout
+// is the repository's lead, which takes no tab and is visible only while it is
+// the selection, so a case whose subject is an ordinary workspace's pages
+// (a handover serving them) takes this one.
+func drainOpenWorktree(t *testing.T, d *harness.Daemon) *fixture {
+	t.Helper()
+	repo := harness.NewRepo(t)
+	return drainOpen(t, d, repo, worktreeOf(t, repo, "ws"))
+}
+
+// drainOpen registers DIR of REPO on D and opens it.
+func drainOpen(t *testing.T, d *harness.Daemon, repo *harness.Repo, dir string) *fixture {
+	t.Helper()
+	f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, dir), t: t}
 	f.open()
 	return f
 }
