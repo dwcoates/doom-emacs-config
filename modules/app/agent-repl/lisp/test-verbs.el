@@ -3071,10 +3071,12 @@ Every prompt label the commission read is offered is pushed onto PROMPTS."
 
 (defmacro agent-repl-test-verbs--with-ee (root &rest body)
   "Run BODY with `MULTI_REPO_ROOT\=' at ROOT and the explanation-engine roster.
+The Chess.com features are on, which the explanation-engine commands need.
 Paths canonicalize by trailing-slash removal alone, so the fixture
 directories need not exist."
   (declare (indent 1))
-  `(let ((agent-repl-daemon-multi-repo-root ,root)
+  `(let ((agent-repl-chesscom-features t)
+         (agent-repl-daemon-multi-repo-root ,root)
          (agent-repl-roster-view
           (agent-repl-test-verbs--roster nil nil (agent-repl-test-verbs--ee-sections))))
      (cl-letf (((symbol-function 'agent-repl--path-canonical) #'directory-file-name))
@@ -3142,6 +3144,29 @@ The one request it sends tells the current workspace of the unset root."
                                                :refused)))
             (should (member "elisp.verbs.explanation-engine-repository-unresolved cause=multi-repo-root-unset"
                             logged))))))))
+
+(ert-deftest agent-repl-verbs-explanation-engine-commands-refuse-while-the-chesscom-features-are-off ()
+  "With the Chess.com features off, the commands refuse before the commission is read.
+The one request they send tells the current workspace the features are off."
+  ;; Arrange.
+  (let (logged)
+    (agent-repl-test-verbs--with nil
+      (agent-repl-test-verbs--with-ee "/tmp/agent-repl-test/work"
+        (let ((agent-repl-chesscom-features nil))
+          (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws-one"))
+                    ((symbol-function 'agent-repl--emit-warn)
+                     (agent-repl-test--record-into logged))
+                    ((symbol-function 'agent-repl-verbs--read-prompt)
+                     (lambda (_p &optional _history-file _unseeded) (error "the commission must not be read"))))
+            ;; Act.
+            (let ((err (should-error (agent-repl-create-explanation-engine-oneshot nil) :type 'user-error)))
+              ;; Assert.
+              (should (string-match-p "AGENT_REPL_CHESSCOM=on" (cadr err)))
+              (should (equal (mapcar #'car agent-repl-test-verbs--sent) '(:report-unconfigured-feature)))
+              (should (eq (plist-get (plist-get (cdr (car agent-repl-test-verbs--sent)) :feature) :arm)
+                          :chesscom-features))
+              (should (member "elisp.verbs.explanation-engine-repository-unresolved cause=chesscom-features-off"
+                              logged)))))))))
 
 (ert-deftest agent-repl-verbs-explanation-engine-oneshot-refuses-when-the-repository-is-not-on-the-roster ()
   "An explanation-engine checkout missing from the roster is refused and logged as a warning."
@@ -3768,7 +3793,8 @@ The one request it sends tells the current workspace of the unset root
 \(ReportUnconfiguredFeature), so the Configuration Monitor tells it."
   ;; Arrange.
   (agent-repl-test-verbs--with nil
-    (let ((agent-repl-daemon-multi-repo-root nil))
+    (let ((agent-repl-chesscom-features t)
+          (agent-repl-daemon-multi-repo-root nil))
       ;; Act.
       (let ((err (should-error (agent-repl-create-workspace-explanation-engine) :type 'user-error)))
         ;; Assert.

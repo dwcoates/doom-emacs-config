@@ -3236,6 +3236,7 @@ The Setup section of `docs/USER-GUIDE.md\=' documents `MULTI_REPO_ROOT\=' as
 the directory holding this checkout.")
 
 (defvar agent-repl-daemon-multi-repo-root)
+(defvar agent-repl-chesscom-features)
 
 (declare-function agent-repl-rpc-report-unconfigured-feature "rpc")
 
@@ -3272,8 +3273,17 @@ The checkout is `agent-repl-verbs--explanation-engine-basename\=' under
 `agent-repl-daemon-multi-repo-root\=' (`MULTI_REPO_ROOT\='), matched against
 the roster\='s repository sections by canonical directory.
 
-Refuses when `MULTI_REPO_ROOT\=' is unset, and when the checkout is not on
-the roster -- registering it (`SPC TAB p\=') is the user\='s act."
+Refuses while the Chess.com features are off (`agent-repl-chesscom-features\='),
+when `MULTI_REPO_ROOT\=' is unset, and when the checkout is not on the
+roster -- registering it (`SPC TAB p\=') is the user\='s act.  Each refusal
+that is missing configuration is told to the current workspace too."
+  (unless agent-repl-chesscom-features
+    (agent-repl--warn agent-repl-verbs--create-log-scope
+                      "elisp.verbs.explanation-engine-repository-unresolved cause=chesscom-features-off")
+    (agent-repl-verbs--report-unconfigured
+     :chesscom-features "chesscom_features"
+     "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB N, SPC TAB O)")
+    (user-error "agent-repl: the Chess.com features are off, so there is no explanation-engine checkout to work in; set AGENT_REPL_CHESSCOM=on (see the Setup section of docs/USER-GUIDE.md)"))
   (let ((root agent-repl-daemon-multi-repo-root))
     (unless root
       (agent-repl--error agent-repl-verbs--create-log-scope

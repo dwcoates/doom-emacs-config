@@ -26,6 +26,8 @@
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
 
+(defvar agent-repl-chesscom-features)
+
 ;; `agent-repl--config-file' is defined by config.el at the module root,
 ;; which is the loader rather than a lisp/ source.
 (defvar agent-repl--config-file)
@@ -137,11 +139,20 @@ the module."
 
 ;;;; ---- SPC TAB : workspaces ---------------------------------------------
 
+;; THE EXPLANATION-ENGINE KEYS are the Chess.com features': bound only while
+;; they are on (`agent-repl-chesscom-features', daemon.el, loaded first), so
+;; a machine without them has no key that can only refuse.
+(map! :leader
+      :when agent-repl-chesscom-features
+      (:prefix "TAB"
+       :desc "New workspace in explanation-engine (prompt)" "N" #'agent-repl-create-workspace-explanation-engine
+       :desc "New one-shot in explanation-engine" "O" #'agent-repl-create-explanation-engine-oneshot
+       :desc "New one-shot in explanation-engine (pick model)" "C-S-o" #'agent-repl-create-explanation-engine-oneshot-with-model))
+
 (map! :leader
       (:prefix "TAB"
        :desc "New workspace in a picked repository (prompt and model)" "C-n" #'agent-repl-create-workspace-in-repository
        :desc "New workspace in doom (prompt)" "n" #'agent-repl-create-workspace
-       :desc "New workspace in explanation-engine (prompt)" "N" #'agent-repl-create-workspace-explanation-engine
        :desc "Child fork (merges back here)" "c" #'agent-repl-fork-workspace
        :desc "Child fork, named (no prompt)" "C" #'agent-repl-fork-workspace-static
        :desc "Fork into primary branch" "f" #'agent-repl-fork-workspace-into-primary
@@ -149,8 +160,6 @@ the module."
        :desc "New one-shot workspace" "o" #'agent-repl-create-oneshot
        :desc "New one-shot workspace (pick model)" "C-o" #'agent-repl-create-oneshot-with-model
        :desc "New one-shot fixing the current workspace" "M-o" #'agent-repl-create-oneshot-for-current-workspace
-       :desc "New one-shot in explanation-engine" "O" #'agent-repl-create-explanation-engine-oneshot
-       :desc "New one-shot in explanation-engine (pick model)" "C-S-o" #'agent-repl-create-explanation-engine-oneshot-with-model
        :desc "Re-open a closed workspace" "C-r" #'agent-repl-open-workspace
        :desc "Hide current workspace (off the tab bar)" "h" #'agent-repl-hide-workspace
        :desc "Show a backlogged workspace and switch to it" "H" #'agent-repl-show-backlogged-workspace
