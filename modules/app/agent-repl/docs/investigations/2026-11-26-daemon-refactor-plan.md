@@ -28,7 +28,7 @@ A module with a small surface can later move behind the same surface into its ow
 
 Modules follow the mechanisms the daemon carries, not today's package names.
 The first step is a mechanism ledger: each mechanism with its code, its tests, its rules in the `AGENTS.md` files, its commit count, and a verdict of remove, replace, move out, or keep.
-The ledger is not written yet.
+The ledger is not written yet. The module map is section 7.
 
 Candidates named so far:
 
@@ -187,7 +187,7 @@ This item is cleanup for the test work, not a refactor item.
 
 Owner direction, 2026-11-27: alongside the in-process modules, code that talks to the rest of the daemon very little and rarely changes leaves the daemon for a service of its own, so it stops rebuilding and redeploying with the daemon.
 The procedure is `/agent-repl-extract-service`. The contracts are in `AGENTS.md` ("Frontends connect only to the daemon; auxiliary services sit behind it"), `proto/AGENTS.md` ("An auxiliary service's protos are its own, and import no core package") and `services/AGENTS.md` ("An auxiliary service is isolated from the daemon").
-The persistent-wifi service was the first, and it still imports `agentrepl.v1`; the fix goes back to the workspace that made it. The chess board service (5.4) was the second, and it imports no core package.
+The persistent-wifi service was the first. Since 2026-12-05 its closure, like those of the other five services, links only its own proto package (`go list -deps ./cmd/agent-repl-wifi | grep proto/` names `persistentwifi/v1` alone).
 
 Which core protos each candidate's closure pulls in today, from `go list -deps` on 2026-11-27:
 
@@ -265,6 +265,142 @@ Its closure holds `newsdigest.v1` alone. Settled where the plan was open:
 
 ## 6. Open points
 
-- The mechanism ledger and the module map (each module, the state it owns, its surface) are not written.
+- The mechanism ledger is not written. The module map (section 7) names each component's packages, but not yet the tables each owns or its surface.
 - The unverified points listed in section 2.
 - Whether the deploy supervisor is built, and whether cleanup landings get a skill.
+
+## 7. Module map
+
+Read on 2026-12-05 from master (`eb2bdfc5c7`): `go list` over `daemon/internal/...` and `daemon/cmd/...`, non-test lines per package, and `git log --since=30.days` per package directory.
+Each of the 250 packages is assigned to one component by its package doc. The assignment script is not checked in. The tables below are its output.
+The foundation (`dlog`, `ids`, `clock`, `publish`, `gitclient`, `childproc`, `kernelevent` and the other small leaves, about 12,000 lines) is left out of the diagram: nearly every package imports it.
+
+### 7.1 Components
+
+| Component | Lines | Commits, 30 days | Main packages |
+| --- | --- | --- | --- |
+| View resolvers | 58,000 | 486 | `resolve/feed`, `resolve/footer`, `resolve/sidebar`, `resolve/topbar`, `paint`, `prose`, `pyedit`, `hotreload` |
+| State client | 43,700 | 443 | `wsm`, `recordlock`, `heldingress` |
+| Workspace verbs | 38,300 | 570 | `workspace`, `children`, `gather`, `workspacesubs`, `wssummary`, `configmonitor`, `replyquote`, `revision` |
+| Merge queue | 36,900 | 518 | `merge`, `mergenotice`, `queuesummary`, `testsclient`, `mainsync`, `repodivergence` |
+| Connect server | 35,000 | 418 | `server`, `prompthandler`, `health`, `opentabs`, `pageheld` |
+| Deploy and handover | 25,300 | 354 | `rollout`, `deploy`, `drain`, `boot`, `daemonaddr`, `handover`, `buildid` |
+| Session link | 23,100 | 242 | `shimclient`, `sessionwatcher`, `cachelapse`, `bringup`, `account`, `headless` |
+| Daemon main | 18,200 | 498 | `cmd/agent-repld` |
+| Prompt queue | 14,600 | 153 | `promptqueue`, `classifier`, `promptorigin`, `prompts` |
+| Metrics | 5,900 | 90 | `runtimemetrics`, `restarttiming`, `logsites`, `vendorspend`, `lockwatch` |
+| Host integration | 5,400 | 55 | `desktopnotify`, `chat`, `externalbrowser`, `zettelclient`, `audiooutput`, `gnsauth` |
+| Service adapters | 4,400 | 49 | `chessboardrpc`, `loginrpc`, `newsdigestfront`, `resourcesclient`, `watcherpass`, `watcherhost`, `wifirpc`, `wifitranslate` |
+| Network | 1,100 | 12 | `netwatch`, `netstate`, `hotspotpace` |
+
+Code the services own, and which the daemon binary still links:
+
+| Service | Lines | Linked by the daemon binary |
+| --- | --- | --- |
+| Watcher | 11,700 | `gnsclient` alone, through `slackchannels` |
+| Persistent wifi | 8,600 | `persistentwifi` and `appfreeze`, through `deploy`, `server` and `cmd/agent-repld` |
+| Resource Manager | 5,500 | `procmetrics` through `cmd/agent-repld`, and `worktreereap` through `workspace` |
+| News digest | 3,300 | none |
+| Chess boards | 1,500 | none |
+| Login | 900 | none |
+
+### 7.2 Diagram
+
+Edges are package imports between components, labeled with their count. Edges of fewer than five imports among the core components are left out. Every service edge is drawn.
+
+```mermaid
+flowchart LR
+  main[Daemon main]
+  srv[Connect server]
+  ws[Workspace verbs]
+  res[View resolvers]
+  wsm[State client]
+  pq[Prompt queue]
+  sl[Session link]
+  dep[Deploy and handover]
+  mq[Merge queue]
+  met[Metrics]
+  host[Host integration]
+  net[Network]
+  ad[Service adapters]
+  subgraph services[Auxiliary services]
+    wat[Watcher]
+    wifi[Persistent wifi]
+    rm[Resource Manager]
+    nd[News digest]
+    cb[Chess boards]
+    lg[Login]
+  end
+  main --> srv
+  ws -->|18| res
+  ws -->|17| wsm
+  ws -->|17| pq
+  ws -->|16| sl
+  ws -->|14| dep
+  ws -->|11| mq
+  ws -->|9| srv
+  srv -->|12| dep
+  srv -->|12| pq
+  srv -->|11| res
+  srv -->|11| ws
+  srv -->|6| mq
+  srv -->|6| met
+  srv -->|5| ad
+  dep -->|14| sl
+  dep -->|9| wsm
+  dep -->|9| res
+  dep -->|5| ws
+  sl -->|12| dep
+  sl -->|5| met
+  sl -->|5| wsm
+  res -->|12| sl
+  res -->|9| wsm
+  mq -->|10| res
+  mq -->|8| pq
+  mq -->|7| wsm
+  mq -->|6| dep
+  pq -->|8| res
+  pq -->|6| sl
+  wsm -->|6| dep
+  wsm -->|5| res
+  host -->|5| res
+  host -->|5| ws
+  ad -->|7| dep
+  ad -->|7| srv
+  ad -.-> wat
+  ad -.-> wifi
+  ad -.-> rm
+  ad -.-> nd
+  ad -.-> cb
+  ad -.-> lg
+  dep -.->|still linked| wifi
+  srv -.->|still linked| wifi
+  ws -.->|still linked| rm
+  main -.->|still linked| rm
+```
+
+### 7.3 What the map shows
+
+- Every core component is in one import cycle with the others. Each package is acyclic, as Go requires, but no component sits above another.
+  - The tightest pairs: Session link and Deploy and handover (14 and 12 imports each way), View resolvers and Session link (12 one way), and Workspace verbs with the Connect server (9 and 11).
+  - Layering is the first in-process refactor: the boundary tests of 1.2 cannot pin an import graph that has no direction yet.
+- Workspace verbs is the hub: it imports seven other components five or more times each. It holds 38,300 lines of verbs that belong to the components they act on.
+- The resolvers import the Session link 12 times. A resolver that reads live session state is a resolver that cannot be tested from stored state alone (4.1, 4.7).
+- The services left code behind in the daemon binary (7.1, second table). Each is the next fix for its service's isolation, and each goes back to the workspace that made the service.
+
+### 7.4 Further extraction candidates
+
+The test of 5 is low churn and a narrow edge to the daemon. Read against the map:
+
+| Candidate | Lines | Commits, 30 days | Daemon edges | Verdict |
+| --- | --- | --- | --- | --- |
+| `chat` (zettel chat threads) | 1,470 | 6 | imported by `server` and `workspace`, uses `headless` | service: it talks to zettel, not to the daemon's state |
+| `slackchannels` and `gnsclient` | 1,030 | 15 | the composer's channel completions | move into the Watcher, which already holds every other `gns` call |
+| `desktopnotify` | 2,200 | 31 | imported by `merge` and `server`, reads workspace state to decide | module, not a service: the decision needs the daemon's state on every banner |
+| Metrics | 5,900 | 90 | imported from six components | module: the samples come from inside the daemon. The metrics store is already its own service |
+| `pyedit`, `paint`, `mdinline`, `prose` | 5,300 | 20 | pure parsers, called by the resolvers | library modules, with no reason to be a process |
+| `cachelapse` | 4,300 | 82 | keeps backlogged sessions warm | stays: it acts on the session link |
+| Merge queue | 36,900 | 518 | the highest churn in the daemon | stays (5.6), and is the first in-process module |
+
+What the map leaves: the six services held about 31,000 lines, and the two new service candidates hold about 2,500 more.
+The remaining 320,000 lines are the core, and splitting the core is in-process work: the layering of 7.3, then the modules of 1.3.
