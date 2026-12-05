@@ -1068,6 +1068,7 @@ signals."
                 ;; selection the NEXT scenario makes would queue behind that
                 ;; ghost (`agent-repl-host-select').
                 (agent-repl-host--select-in-flight nil)
+                (agent-repl-host--pending-stream nil)
                 (agent-repl-host--select-queued nil)
                 (agent-repl-host--confirming nil)
                 ;; Real blink-cadence scenarios arm keyed timers.  Give the

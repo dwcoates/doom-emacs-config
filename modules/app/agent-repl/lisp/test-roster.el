@@ -174,6 +174,9 @@ whose calls are the observation."
            (agent-repl-host-last-selected-id nil)
            (agent-repl-host-reselect-pending nil)
            (agent-repl-host--select-in-flight nil)
+           ;; A request seeded directly was made on the standing stream, as
+           ;; one sent through `agent-repl-host-select-ref' is.
+           (agent-repl-host--pending-stream 'agent-repl-test-roster--standing-stream)
            (agent-repl-host--select-queued nil)
            (agent-repl-host--confirming nil)
            (agent-repl-host-last-request nil)
@@ -1200,6 +1203,108 @@ over for the landing the daemon names."
       ;; Assert
       (should (equal torn-down '("first"))))))
 
+;;;; ---- A teardown landing under the roster's selection ----
+
+(defun agent-repl-test-roster--landing-under (roster)
+  "Apply ROSTER over tabs one (a) and two (b), tearing one down.
+Answers `agent-repl-roster-landing-under-selection' as the teardown of
+\"one\" saw it."
+  (agent-repl-roster-apply (agent-repl-test-roster--two-tabs nil))
+  (let ((seen :unset))
+    (cl-letf (((symbol-function 'agent-repl--ws-land-then-kill)
+               (lambda (ws)
+                 (when (equal ws "one")
+                   (setq seen agent-repl-roster-landing-under-selection))
+                 t)))
+      (agent-repl-roster-apply roster))
+    seen))
+
+(ert-deftest agent-repl-test-roster-a-teardown-lands-under-the-rosters-other-selection ()
+  "A teardown under a roster selecting another workspace marks its landing
+with that selection, so the landing is never told to the daemon."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (let ((seen (agent-repl-test-roster--landing-under
+                 (agent-repl-test-roster--roster
+                  :sections (list (agent-repl-test-roster--section
+                                   "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))
+                  :current "b"))))
+      ;; Assert
+      (should (equal seen "b")))))
+
+(ert-deftest agent-repl-test-roster-a-teardown-under-a-roster-selecting-nothing-is-unmarked ()
+  "A roster naming no selection leaves the landing to be told: the daemon
+holds no selection the landing could override."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (let ((seen (agent-repl-test-roster--landing-under
+                 (agent-repl-test-roster--roster
+                  :sections (list (agent-repl-test-roster--section
+                                   "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))))))
+      ;; Assert
+      (should (null seen)))))
+
+(ert-deftest agent-repl-test-roster-a-teardown-of-the-selected-tab-itself-is-unmarked ()
+  "A roster selecting the very tab torn down names no other selection."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    ;; Act
+    (let ((seen (agent-repl-test-roster--landing-under
+                 (agent-repl-test-roster--roster
+                  :sections (list (agent-repl-test-roster--section
+                                   "repo" (list (agent-repl-test-roster--row "a" "one" :ready :visibility :not-visible)
+                                                (agent-repl-test-roster--row "b" "two" :ready))))
+                  :current "a"))))
+      ;; Assert
+      (should (null seen)))))
+
+(ert-deftest agent-repl-test-roster-a-selection-from-an-ended-stream-marks-no-landing ()
+  "Only a view the standing stream served names the daemon's selection."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    (setq agent-repl-roster--view-stream 'agent-repl-test-roster--ended-stream)
+    ;; Act
+    (let ((selection (agent-repl-roster--selection-beyond "one")))
+      ;; Assert
+      (should (null selection)))))
+
+(ert-deftest agent-repl-test-roster-a-shown-tab-torn-down-under-another-selection-selects-nothing ()
+  "Reproduction, 2026-12-05: the user selected folded sidebar-spaces-stage-2
+from the folded sidebar-spaces-roster's tab; the push that opened the new
+selection's tab marked the shown one not visible, the teardown landed the
+frame on the first tab, and the landing's activation SELECTED that tab, so
+the daemon's next push hid the user's selection and tore its tab down.
+The landing under the roster's selection now sends no SelectWorkspace."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "a"))
+    (setq agent-repl-test-roster--current-name "one")
+    (let ((selected nil))
+      (cl-letf (((symbol-function 'agent-repl--ws-system-available-p) (lambda () t))
+                ((symbol-function 'agent-repl--ws-all-names) (lambda () '("one" "two")))
+                ((symbol-function 'agent-repl--ws-list-names) (lambda () '("one" "two")))
+                ((symbol-function 'agent-repl--ws-switch)
+                 (lambda (ws &rest _)
+                   (setq agent-repl-test-roster--current-name ws)
+                   (agent-repl-host--on-workspace-activated)
+                   ws))
+                ((symbol-function 'agent-repl-host--entry) (lambda (_ws) t))
+                ((symbol-function 'agent-repl-host-select)
+                 (lambda (ws &rest _) (push ws selected) t)))
+        ;; Act
+        (agent-repl-roster-apply
+         (agent-repl-test-roster--roster
+          :sections (list (agent-repl-test-roster--section
+                           "repo" (list (agent-repl-test-roster--row "a" "one" :ready :visibility :not-visible)
+                                        (agent-repl-test-roster--row "b" "two" :ready)
+                                        (agent-repl-test-roster--row "c" "three" :ready))))
+          :current "c")))
+      ;; Assert
+      (should (null selected)))))
+
 (ert-deftest agent-repl-test-roster-teardown-forgets-the-open-before-the-kill ()
   "The roster's tab teardown forgets the tab's open before the kill drops its page."
   ;; Arrange
@@ -1861,6 +1966,35 @@ obeyed once the pending request is answered: the last push wins."
     (agent-repl-roster-apply-current)
     ;; Assert
     (should (equal agent-repl-test-roster--switched '("two")))))
+
+(ert-deftest agent-repl-test-roster-a-request-made-on-an-ended-stream-defers-nothing ()
+  "A pending request never outlives the daemon stream it was made on: one
+made on a stream since ended leaves the standing roster's `current' to move
+the frame."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (setq agent-repl-test-roster--current-name "one"
+          agent-repl-host--select-in-flight '(:id "a" :dir "/w/a")
+          agent-repl-host--pending-stream 'agent-repl-test-roster--ended-stream)
+    ;; Act
+    (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b"))
+    ;; Assert
+    (should (equal agent-repl-test-roster--switched '("two")))))
+
+(ert-deftest agent-repl-test-roster-a-request-outliving-its-stream-is-recorded-at-info ()
+  "The set-aside request is said, so its loss of authority is on the record."
+  ;; Arrange
+  (agent-repl-test-roster--with-editor
+    (let ((infos nil))
+      (setq agent-repl-test-roster--current-name "one"
+            agent-repl-host--select-in-flight '(:id "a" :dir "/w/a")
+            agent-repl-host--pending-stream 'agent-repl-test-roster--ended-stream)
+      (cl-letf (((symbol-function 'agent-repl--emit-info)
+                 (agent-repl-test--record-into infos)))
+        ;; Act
+        (agent-repl-roster-apply (agent-repl-test-roster--two-tabs "b")))
+      ;; Assert
+      (should (member "elisp.roster.current: request-outlived-stream id=b requested=a" infos)))))
 
 (ert-deftest agent-repl-test-roster-a-followed-switch-is-marked-as-following ()
   "The switch runs with `agent-repl-roster-following' bound, so the

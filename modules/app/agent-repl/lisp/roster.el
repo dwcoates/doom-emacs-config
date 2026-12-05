@@ -1278,12 +1278,27 @@ contained is told by `agent-repl-roster--tear-down-tab'."
      (agent-repl--error name "elisp.roster.tab-teardown-save-failed: ws={ws} error={error}"
                         :ws name :error (error-message-string err))))
   (condition-case err
-      (agent-repl--ws-land-then-kill name)
+      ;; THE DAEMON'S SELECTION OUTRANKS THE LANDING: a landing made under a
+      ;; roster naming another selection is never told to the daemon.
+      (let ((agent-repl-roster-landing-under-selection
+             (agent-repl-roster--selection-beyond name)))
+        (agent-repl--ws-land-then-kill name))
     (error
      (agent-repl--error name "elisp.roster.tab-teardown-persp-kill-failed: ws={ws} error={error}"
                         :ws name :error (error-message-string err))))
   (agent-repl--ws-del name)
   (agent-repl--ws-put name :released (and released t)))
+
+(defun agent-repl-roster--selection-beyond (name)
+  "Return the id the standing roster selects when it is not NAME\='s, or nil.
+Only a view the standing stream served names the daemon\='s selection
+\(`agent-repl-roster--held-revision'); nil too when the view selects
+nothing, or selects NAME itself."
+  (let ((id (and (agent-repl-roster--held-revision)
+                 (agent-repl-roster--current-id agent-repl-roster-view))))
+    (and id
+         (not (equal id (plist-get (agent-repl--ws-get name :ref) :id)))
+         id)))
 
 (defun agent-repl-roster--listed-open-ids (roster)
   "Return the ids ROSTER lists open, held here or not, as a hash set.
@@ -1859,6 +1874,18 @@ Bound around the switch `agent-repl-roster-apply-current' makes, so the
 perspective-activation hook (`agent-repl-host--on-workspace-activated')
 knows the daemon already holds this selection and sends nothing back.")
 
+(defvar agent-repl-roster-landing-under-selection nil
+  "The roster\='s selected id while a teardown lands the frame off a tab, or nil.
+Bound around the landing of `agent-repl-roster--dismantle-tab' when the
+standing view names a selection other than the tab torn down
+\(`agent-repl-roster--selection-beyond').  The landing is only where the
+frame waits for that selection\='s tab, so the perspective-activation hook
+\(`agent-repl-host--on-workspace-activated') sends no SelectWorkspace for it.
+Reported, the landing overrode the user\='s own selection of a folded
+workspace: the daemon stamped the landing current, the next push marked the
+selected workspace not visible, and the walk tore down the tab just born for
+it (2026-12-05, sidebar-spaces-stage-2).")
+
 (defvar agent-repl-roster--pushed-at nil
   "When the roster push being applied reached Emacs, as `float-time'.
 The follow record carries it, so a switch read back from the log shows
@@ -1872,6 +1899,7 @@ workspace already shown; recording that at INFO on each push would bury
 the decisions.  The FIRST judgment of an id is INFO, its repeats DEBUG.")
 
 (declare-function agent-repl-host-pending-selection-ref "host" ())
+(declare-function agent-repl-host-pending-selection-ref-on "host" (stream))
 (declare-function agent-repl--input-save-unsent "input" (ws))
 (declare-function agent-repl-host-release-confirmed "host" (revision))
 (declare-function agent-repl-host-forget-confirming "host" (reason))
@@ -1917,7 +1945,11 @@ be invisible:
   - deferred: Emacs has REQUESTED another workspace that the daemon has
     not answered yet (`agent-repl-host-pending-selection-ref'); that answer
     re-applies the roster, so the last push wins once nothing is pending,
-    and rapid presses do not walk the frame through every stop;
+    and rapid presses do not walk the frame through every stop.  Only a
+    request made on the standing stream defers
+    (`agent-repl-host-pending-selection-ref-on'); one made on a stream
+    since ended defers nothing: it is recorded as request-outlived-stream,
+    and the decisions below go on;
   - no tab yet: the workspace has no tab to land on; the tab's opener
     calls this again;
   - already shown;
@@ -1941,9 +1973,14 @@ A roster with no `current' decides nothing and says so at DEBUG."
          (name (and id (not (agent-repl-open-tabs-holds-p id))
                     (agent-repl--ws-by-ref-id id)))
          (scope (agent-repl-roster--current-scope name))
-         (pending (agent-repl-host-pending-selection-ref))
+         ;; Only a request made on the standing stream defers its `current'.
+         (pending (agent-repl-host-pending-selection-ref-on agent-repl-roster--stream))
+         (outlived (and (null pending) (agent-repl-host-pending-selection-ref)))
          (pending-id (plist-get pending :id))
          (shown (agent-repl--ws-current-name)))
+    (when (and id outlived (not (equal id (plist-get outlived :id))))
+      (agent-repl--info scope "elisp.roster.current: request-outlived-stream id={id} requested={requested}"
+                        :id id :requested (plist-get outlived :id)))
     (cond
      ((null id)
       (agent-repl--log '(:agent-repl-central "the roster names no selected workspace")

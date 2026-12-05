@@ -247,6 +247,7 @@ unary rpc can produce, which the contract never collapses into one."
   (declare (indent 0))
   `(let ((agent-repl-host--by-name (make-hash-table :test 'equal))
          (agent-repl-host--select-in-flight nil)
+         (agent-repl-host--pending-stream nil)
          (agent-repl-host--select-queued nil)
          (agent-repl-host--confirming nil)
          (agent-repl--recency-walk-landing nil)
@@ -255,6 +256,8 @@ unary rpc can produce, which the contract never collapses into one."
          (agent-repl-host--editor-switches 0)
          (agent-repl-host-automatic-switch nil)
          (agent-repl-roster-following nil)
+         (agent-repl-roster-landing-under-selection nil)
+         (agent-repl-roster--stream nil)
          (agent-repl-test-host--held nil)
          (agent-repl-test-host--reapplied 0)
          (agent-repl-host-last-selected-id nil)
@@ -1229,6 +1232,66 @@ selection sent; a press already passed over is never sent at all."
     ;; Assert
     (should (equal (agent-repl-host-pending-selection) "ws-2"))))
 
+(ert-deftest agent-repl-test-host-a-selection-is-tagged-with-the-standing-roster-stream ()
+  "Every request records the roster stream it was made on."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (setq agent-repl-roster--stream 'stream-1)
+    ;; Act
+    (agent-repl-host-select "ws-1")
+    ;; Assert
+    (should (eq agent-repl-host--pending-stream 'stream-1))))
+
+(ert-deftest agent-repl-test-host-a-queued-selection-is-tagged-with-its-own-stream ()
+  "A request queued on a later stream than the one in flight names the later
+stream, since the queued one is the pending selection."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (setq agent-repl-roster--stream 'stream-1)
+    (agent-repl-host-select "ws-1")
+    (setq agent-repl-roster--stream 'stream-2)
+    ;; Act
+    (agent-repl-host-select "ws-2")
+    ;; Assert
+    (should (eq agent-repl-host--pending-stream 'stream-2))))
+
+(ert-deftest agent-repl-test-host-a-pending-selection-on-its-own-stream-is-answered ()
+  "The pending selection is the standing stream's when it was made on it."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (setq agent-repl-roster--stream 'stream-1)
+    (agent-repl-host-select "ws-1")
+    ;; Act
+    (let ((ref (agent-repl-host-pending-selection-ref-on 'stream-1)))
+      ;; Assert
+      (should (equal ref (agent-repl-host-ref "ws-1"))))))
+
+(ert-deftest agent-repl-test-host-a-pending-selection-outlives-no-stream ()
+  "A selection made on a stream since replaced is not that stream's."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (setq agent-repl-roster--stream 'stream-1)
+    (agent-repl-host-select "ws-1")
+    ;; Act
+    (let ((ref (agent-repl-host-pending-selection-ref-on 'stream-2)))
+      ;; Assert
+      (should (null ref)))))
+
+(ert-deftest agent-repl-test-host-no-stream-holds-a-pending-selection ()
+  "With no roster stream standing, nothing pending defers anything."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe-three)
+    (agent-repl-host-select "ws-1")
+    ;; Act
+    (let ((ref (agent-repl-host-pending-selection-ref-on nil)))
+      ;; Assert
+      (should (null ref)))))
+
 (ert-deftest agent-repl-test-host-pending-selection-is-the-one-in-flight ()
   "With nothing queued, the selection in flight is the pending one."
   (agent-repl-test-host--with-harness
@@ -1544,6 +1607,34 @@ an echo would race a newer request and take the frame back."
       (agent-repl-host--on-workspace-activated))
     ;; Assert
     (should (null agent-repl-test-host--calls))))
+
+(ert-deftest agent-repl-test-host-a-teardown-landing-under-the-rosters-selection-selects-nothing ()
+  "The roster's walk landed the frame while the daemon selects another
+workspace: telling the daemon about the landing would replace the user's
+selection with it."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--current-ws "ws-1"
+          agent-repl-test-host--calls nil)
+    ;; Act
+    (let ((agent-repl-roster-landing-under-selection "c8d3"))
+      (agent-repl-host--on-workspace-activated))
+    ;; Assert
+    (should (null agent-repl-test-host--calls))))
+
+(ert-deftest agent-repl-test-host-a-skipped-teardown-landing-is-recorded-at-info ()
+  "The skipped selection is said, naming the selection it left standing."
+  (agent-repl-test-host--with-harness
+    ;; Arrange
+    (agent-repl-test-host--subscribe "ws-1")
+    (setq agent-repl-test-host--current-ws "ws-1")
+    ;; Act
+    (let ((agent-repl-roster-landing-under-selection "c8d3"))
+      (agent-repl-host--on-workspace-activated))
+    ;; Assert
+    (should (agent-repl-test-host--logged-p
+             :info "elisp.host.select-skipped ws=ws-1 reason=teardown-landing selection=c8d3"))))
 
 (ert-deftest agent-repl-test-host-a-local-activation-is-recorded-at-info ()
   "A switch Emacs made on its own is told to the daemon, and recorded."
