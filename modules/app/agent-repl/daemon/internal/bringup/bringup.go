@@ -217,6 +217,13 @@ func Run(ctx context.Context, deps Deps, pending []wsm.Workspace) Report {
 	return report
 }
 
+// ErrWorkspaceClosed refuses a start of a workspace marked closed. A closed
+// workspace is never revived or started: the open verb is the one way back,
+// and it marks the workspace open before anything starts it. So a held
+// prompt's revival racing a kill (which marks the workspace closed before it
+// stops the session) can never bring a session up under the kill.
+var ErrWorkspaceClosed = errors.New("bringup: the workspace is closed; only the open verb brings it back")
+
 // ErrNotServed marks a start that failed because the workspace stopped being
 // this daemon's while it ran: a handover moved it to a successor, whose own
 // shim then refused this daemon's start. It is the other daemon's workspace,
