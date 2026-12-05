@@ -1,6 +1,6 @@
 // Package rosterwalk is THE ONE WALK over the rows of a frontend.v1.RosterPush's
-// streams. A child workspace's row nests under its parent's in its list's own
-// row type (RosterOpenRow.children, RosterBacklogRow.children), so a reader
+// streams. A child workspace's row nests under its parent's in the open
+// rows' own type (RosterOpenRow.children), so a reader
 // that hand-rolls its own loop can miss every child while the others see
 // them -- the merge-queue verb once refused a child's own merge that way.
 // Every Go reader of the roster, in every module, walks through here.
@@ -32,17 +32,6 @@ func OpenFamily(row *frontendv1.RosterOpenRow) []*frontendv1.RosterOpenRow {
 	out := append([]*frontendv1.RosterOpenRow(nil), row.GetChildren()...)
 	for _, block := range row.GetRepositoryBlocks() {
 		out = append(out, block.GetRows()...)
-	}
-	return out
-}
-
-// FlattenBacklog lists every backlogged row of the backlog's rows
-// depth-first, each row before its nested family.
-func FlattenBacklog(rows []*frontendv1.RosterBacklogRow) []*frontendv1.RosterBacklogRow {
-	var out []*frontendv1.RosterBacklogRow
-	for _, row := range rows {
-		out = append(out, row)
-		out = append(out, FlattenBacklog(row.GetChildren())...)
 	}
 	return out
 }
@@ -116,7 +105,7 @@ func OpenRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterOpenRow {
 // BacklogRows lists every row of the backlog, flattened.
 func BacklogRows(roster *frontendv1.WorkspaceRoster) []*frontendv1.RosterRow {
 	var out []*frontendv1.RosterRow
-	for _, backlog := range FlattenBacklog(roster.GetBacklog().GetBacklogRows().GetRows()) {
+	for _, backlog := range roster.GetBacklog().GetBacklogRows().GetRows() {
 		out = append(out, backlog.GetRow())
 	}
 	return out

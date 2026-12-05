@@ -145,7 +145,6 @@ func mapBacklogRows(rows []*frontendv1.RosterBacklogRow, f func(*frontendv1.Rost
 	for _, row := range rows {
 		next := shallow(row)
 		next.Row = f(row.GetRow())
-		next.Children = mapBacklogRows(row.GetChildren(), f)
 		out = append(out, next)
 	}
 	return out
