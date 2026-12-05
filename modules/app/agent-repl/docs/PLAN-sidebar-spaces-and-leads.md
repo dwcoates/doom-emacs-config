@@ -84,11 +84,16 @@ the proposals built on these, and the open questions.
 - B1. What constitutes a space, and how it behaves, is unified across
   repositories, subsections, parent workspaces and the merge queue: a
   foldable thing with a main agent.
-- B2. Every space has a main workspace. A parent workspace is its own. A
-  repository, a subsection and the merge queue each have a hidden one.
-- B3. A hidden main workspace has no representation for the user at all. It is
-  an implementation detail. `SPC p p` lists "Doom", marked as a repository,
-  and never `main (doom)`.
+- B2. Every space has a lead. A parent workspace is its own. A repository, a
+  subsection, the merge queue and the one-shots each have one the daemon
+  makes for them.
+- B3. A lead is a NORMAL workspace, as the deploy and production mediators
+  are today. Nothing about it is special but two things: it is built in (the
+  daemon makes it automatically), and the sidebar draws it as its space, under
+  the space's name, in place of a row under a name of its own. A repository's
+  lead is drawn as the repository is drawn today. "Hidden" is the wrong word
+  for it. `SPC p p` lists "Doom", marked as a repository, and never
+  `main (doom)`.
 - B4. The user talks to a space's main workspace through the composer, as
   with any workspace.
 - B5. The merge queue's main workspace is the deploy mediator. The mediators
@@ -115,7 +120,7 @@ the proposals built on these, and the open questions.
   "space", replacing "container": a repospace, the merge queue space, a
   subsection's space. A workspace is itself a space: one that is just an
   interface to a specific agent.
-- B14. The hidden main workspace gets no user-facing name. To the user it is
+- B14. A lead gets no user-facing name of its own. To the user it is
   the space's agent. In the code and the harness it is the "lead".
 - B15. The deploy mediator becomes the "merge queue lead" everywhere in the
   harness and the code.
@@ -234,9 +239,8 @@ Put forward and not ruled on. Everything ruled on is in section 0.
   record alone, replacing the main checkout test and the two mediator tables.
 - The daemon creates a lead when it is first needed, briefs it, and replaces
   it when it is gone. Agents address a lead by its space's name.
-- A lead runs in a worktree of its own, as the mediators do: the daemon
-  allows one workspace per directory (`daemon/internal/wsm/schema.go`,
-  `workspaces.dir`).
+- A lead is created the way any workspace is. Nothing in its creation, its
+  directory or its session is particular to leads (B3).
 - The leads' one prescription (B7) is a shared lead brief with a short
   section per kind, because the merge queue lead's and the repository lead's
   duties differ (section 3).
@@ -358,10 +362,9 @@ Storage, proposed:
   one merge queue lead and one one-shots lead per repository, each a child of
   the repository's lead; a subsection's lead is a child of the repository's
   lead.
-- A subsection's lead has its row from the moment the subsection is made,
-  because its members are its children. Its worktree and its session are
-  made at the first prompt to it (B20). To verify: that a workspace's row may
-  exist before its worktree does.
+- A subsection's lead exists from the moment the subsection is made, because
+  its members are its children. It is made as any workspace is made (B3).
+  How that sits with B20 is the open question in section 6.
 - New columns: the original parent of a queued workspace (B29), and the space
   the keys are narrowed to, beside the current selection.
 
@@ -507,10 +510,12 @@ queue's lines onto the row.
 
 ## 6. Open questions
 
-None stand with the owner as of 2026-12-04.
+For the owner:
 
-To verify in the code before building: that a subsection lead's workspace
-row may exist before its worktree does (2b.3).
+1. B20 says a subsection's lead starts at the first prompt to it. B18 needs
+   the lead to exist as soon as the subsection does, and B3 says it is made
+   as any workspace is. Proposed: the lead is created with its subsection, as
+   a normal workspace given no prompt, and sits idle until first prompted.
 
 ## 7. Sequencing
 
@@ -545,11 +550,8 @@ between them may be built at the same time.
   footer's children panel, the child notices and the close rule read who
   created a workspace, so a lead is never told of members it did not create.
   Without it, the repository's lead would be told of every workspace.
-- A subsection lead's worktree is made with its record, and its session at
-  the first prompt to it (B20). The code check behind this: a workspace's
-  record is registered when its worktree is materialized
-  (`wsm.creation_jobs.materialized`), and a record may already exist with no
-  session (the main worktree is registered born closed).
+- A subsection's lead is created with its subsection, as any workspace is
+  created (B3; section 6 on B20).
 - The roster keeps sending today's messages, built from the new tree, so
   nothing changes on screen.
 
@@ -560,8 +562,9 @@ Needs stage 1.
 - One recursive row with a decoration replaces the repository, subsection
   and children messages (2b.3). One fold request, naming a workspace.
 - One drawer and one fold in the webapp.
-- Hidden leads lose their rows (B3): the main workspace and the mediators are
-  reached through their space's header.
+- Leads are drawn as their spaces (B3): the main workspace and the mediators
+  no longer have rows under names of their own, and are reached through
+  their space's header.
 - The click rule arrives with it, since a header is now its lead's row: a
   click selects the space and shows its lead's feed, a second click folds it
   (B8, B9).
