@@ -56,6 +56,34 @@ reset must be a top-level `setq' that precedes the first module load."
         (end-of-file nil))
       (nreverse acc))))
 
+(ert-deftest agent-repl-config-test-every-load-in-config-names-its-source-with-no-suffix-search ()
+  "Every `load' form in config.el names a `.el' file and passes NOSUFFIX.
+The loader macro and the hand load of log-site.el both load a module
+source; a `load' of a bare name would prefer a stray `.elc' beside it."
+  ;; Arrange
+  (let ((loads nil))
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name "config.el" agent-repl-test--module-root))
+      (goto-char (point-min))
+      (while (re-search-forward "([[:space:]]*load[[:space:]]" nil t)
+        (let ((start (match-beginning 0)))
+          (goto-char start)
+          (push (read (current-buffer)) loads))))
+    ;; Act
+    (let ((bare (seq-remove
+                 (lambda (form)
+                   (and (>= (length form) 5)
+                        (eq (nth 4 form) t)
+                        (let ((file (nth 1 form)))
+                          (or (and (consp file) (memq (car file) '(agent-repl--elisp-module-file)))
+                              (and (consp file) (eq (car file) 'expand-file-name)
+                                   (stringp (nth 1 file))
+                                   (string-suffix-p ".el" (nth 1 file)))))))
+                 loads)))
+      ;; Assert
+      (should (= (length loads) 2))
+      (should-not bare))))
+
 (ert-deftest agent-repl-config-test-lifecycle-is-registered-before-load-errors-signal ()
   "config.el registers the lifecycle hooks BEFORE it reports the load errors.
 Regression, 2026-10-25: the report signalled first, and a cosmetic module
