@@ -17,6 +17,7 @@ const (
 	RPCSetSessionPermissionMode = "SetSessionPermissionMode"
 	RPCSetSessionEffort         = "SetSessionEffort"
 	RPCSetSessionRemoteControl  = "SetSessionRemoteControl"
+	RPCSetSessionAutoCompaction = "SetSessionAutoCompaction"
 	RPCHibernate                = "Hibernate"
 	RPCSendKeepalive            = "SendKeepalive"
 	RPCRetryVendorErrorNow      = "RetryVendorErrorNow"
@@ -54,6 +55,8 @@ func newResponse(rpc string) proto.Message {
 		return &shimv1.SetSessionEffortResponse{}
 	case RPCSetSessionRemoteControl:
 		return &shimv1.SetSessionRemoteControlResponse{}
+	case RPCSetSessionAutoCompaction:
+		return &shimv1.SetSessionAutoCompactionResponse{}
 	case RPCHibernate:
 		return &shimv1.HibernateResponse{}
 	case RPCSendKeepalive:

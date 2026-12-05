@@ -241,6 +241,9 @@ func (h *handler) submit(ctx context.Context, ws ids.WorkspaceID, said *conversa
 	// note closes it, after the summary ask. A failure puts back every note
 	// already taken, and so does a refusal by the queue.
 	carries := carriesWorkspaceNote(said, origin, sentBy, target, ask)
+	if carries && sentBy == nil {
+		h.pauseLeadForTheUser(ctx, ws, log)
+	}
 	var restores []func()
 	restoreAll := func() {
 		for _, restore := range restores {
@@ -536,8 +539,22 @@ func contextSummaryNote(promptsDir, summary string) (string, error) {
 	return prompts.Wrap(note + "\n\n"), nil
 }
 
-// openWithProductionPause opens SAID with the note telling a production
-// mediator its repository's production checks are paused, on every prompt
+// pauseLeadForTheUser pauses the production checks, and the auto-compaction,
+// of the repository WS leads, for the user's own prompt to it (ruling B33):
+// the user is talking to the lead, so no span brief interleaves with them and
+// no compaction summarizes their conversation. The lead's prescription has it
+// propose resuming them once it judges the user's questions settled. A
+// workspace that leads no repository pauses nothing. A failed pause is
+// recorded at ERROR and the prompt is forwarded still: it is the user's, and
+// the pause never decides whether it reaches its workspace.
+func (h *handler) pauseLeadForTheUser(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger) {
+	if err := h.deps.Production.PauseProductionForUser(ctx, ws); err != nil {
+		log.Error(opProductionPaused, "the user's prompt to the repository's lead could not pause its production checks; the prompt is forwarded unpaused", dlog.Context{"cause": err.Error()})
+	}
+}
+
+// openWithProductionPause opens SAID with the note telling a repository's
+// lead its repository's production checks are paused, on every prompt
 // that carries a workspace note while the pause stands
 // (agentrepl.v1.UpdateProductionPause): the note is read from the standing
 // pause, never owed, so it can never outlive the pause or miss a prompt.
@@ -546,18 +563,13 @@ func (h *handler) openWithProductionPause(ctx context.Context, ws ids.WorkspaceI
 	if !carries {
 		return said, none, nil
 	}
-	repo, isMediator, err := h.deps.DB.StandingMediatorRepoOf(ctx, wsm.MediatorProduction, ws)
+	pause, repo, isLead, err := h.deps.Production.ProductionPauseOfLead(ctx, ws)
 	if err != nil {
-		log.Error(opProductionPaused, "could not read whether the workspace is a production mediator; the prompt was not forwarded", dlog.Context{"cause": err.Error()})
-		return nil, none, fmt.Errorf("read whether %q is a production mediator: %w", ws, err)
+		log.Error(opProductionPaused, "could not read whether the workspace leads a repository whose production checks are paused; the prompt was not forwarded", dlog.Context{"cause": err.Error()})
+		return nil, none, fmt.Errorf("read whether %q's production checks are paused: %w", ws, err)
 	}
-	if !isMediator {
+	if !isLead {
 		return said, none, nil
-	}
-	pause, err := h.deps.DB.ProductionPauseOf(ctx, repo)
-	if err != nil {
-		log.Error(opProductionPaused, "could not read whether the production mediator's checks are paused; the prompt was not forwarded", dlog.Context{"cause": err.Error(), "repo": string(repo)})
-		return nil, none, fmt.Errorf("read whether %q's production checks are paused: %w", repo, err)
 	}
 	if !pause.Paused {
 		return said, none, nil

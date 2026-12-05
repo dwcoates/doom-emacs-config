@@ -337,6 +337,13 @@ type InterruptTarget struct {
 	Detached *feedid.Ref
 	// AllAgents interrupts fan-wide.
 	AllAgents bool
+	// Only, on a Turn stop, names the one turn the stop may end: a running
+	// turn that is any other is left running and the stop answers nothing
+	// running, and the stop withdraws no turn waiting on a bring-up (a held
+	// turn is retired by its own turn, promptqueue.Queue.Supersede). The kill
+	// it sends names that turn too, so a turn begun after the read is never
+	// ended by it. nil: the stop ends whichever turn runs.
+	Only *ids.TurnID
 	// RollBack, on a Turn stop, rolls the running turn's prompt back instead
 	// of killing the turn, when no detached agent is live: the rollback's own
 	// interrupt stops the turn and no interrupted ending is drawn. The caller
@@ -470,9 +477,12 @@ type Verbs interface {
 	// question.
 	CreateThread(ctx context.Context, question string) (wsm.Workspace, error)
 	// CreateMediator makes the standing mediator of ROLE of the repository at
-	// REPODIR, named the role's name (wsm.MediatorRole.Name), on AGENT's model, unprompted and in remote control
+	// REPODIR's merge queue lead, named wsm.MergeQueueLeadName, on AGENT's model, unprompted and in remote control
 	// (deploychecks.go).
-	CreateMediator(ctx context.Context, repoDir string, role wsm.MediatorRole, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
+	CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
+	// SetAutoCompaction records whether WS's session compacts itself and
+	// switches a live session to it (autocompaction.go).
+	SetAutoCompaction(ctx context.Context, ws wsm.WorkspaceID, off bool) error
 	// SetMediatorAgent puts a standing mediator on AGENT's model and effort
 	// before a brief (deploychecks.go).
 	SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error
@@ -1443,6 +1453,10 @@ type Sessions interface {
 	// off the caller's goroutine and answers at once: the shim holds a switch
 	// asked mid-turn until the turn ends (Fleet.SwitchEffort).
 	SwitchEffort(log dlog.Logger, ws ids.WorkspaceID, level conversationv1.AgentEffortLevel)
+	// SwitchAutoCompaction switches the workspace's live session's own
+	// compaction off or on, off the caller's goroutine
+	// (Fleet.SwitchAutoCompaction).
+	SwitchAutoCompaction(log dlog.Logger, ws ids.WorkspaceID, off bool)
 	// SetRemoteControl records the remote-control mode a change leaves on the
 	// workspace, states it to the topbar, and puts it in force on the live
 	// shim; no shim holding a session is the no_session refusal.

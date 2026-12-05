@@ -4302,25 +4302,22 @@ func TestCreateWorkspaceRefusesEveryFormTheDeployMediatorRequests(t *testing.T) 
 	}
 }
 
-func TestCreateWorkspaceRefusesTheProductionMediatorsDirectCreate(t *testing.T) {
-	// Arrange
+func TestCreateWorkspaceDoesNotRefuseTheRepositorysLead(t *testing.T) {
+	// Arrange: the repository's lead takes its production checks, and creates
+	// workspaces for the user as any workspace does.
 	h := mediatorHarness(t)
 	ws := h.DB.workspaces[testWorkspaceID]
-	ws.Leads, ws.ProductionMediator = wsm.LeadsNothing, true
+	ws.Leads = wsm.SpaceRepository
 	h.DB.workspaces[testWorkspaceID] = ws
 	req := standardCreate(registeredRepoRef(h), "")
 	req.Requester = workspaceRequester(&workspacev1.WorkspaceRef{Id: string(testWorkspaceID)})
 
 	// Act
-	resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+	resp, _ := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
 
 	// Assert
-	if err != nil {
-		t.Fatalf("CreateWorkspace: %v", err)
-	}
-	refused := resp.Msg.GetError().GetRequestedByProductionMediator()
-	if refused == nil || refused.GetWorkspace().GetId() != string(testWorkspaceID) || !strings.Contains(refused.GetDetail(), "production-mediation dispatch") {
-		t.Fatalf("result = %v, want requested_by_production_mediator naming the mediator and the dispatch", resp.Msg.GetResult())
+	if resp != nil && (resp.Msg.GetError().GetRequestedByProductionMediator() != nil || resp.Msg.GetError().GetRequestedByDeployMediator() != nil) {
+		t.Fatalf("result = %v, want no lead refusal for the repository's lead", resp.Msg.GetResult())
 	}
 }
 

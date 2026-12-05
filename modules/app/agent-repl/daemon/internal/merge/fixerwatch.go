@@ -38,7 +38,7 @@ func (o *orchestrator) watchFixer(ctx context.Context, q checkedQueue, m wsm.Med
 		o.deps.Log.Global().Info(opMediation, "the mediator's finish is under way; the queue stays held for its deploy", withField(fields, "finishing", string(finish.Workspace)))
 		return
 	}
-	mediator, found, err := o.deps.DB.DeployMediatorOf(ctx, q.key)
+	mediator, found, err := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, q.repository.ID)
 	if err != nil {
 		o.roundFailed(ctx, q, m, "could not read the deploy mediator the fix is dispatched to", err, fields)
 		return
@@ -80,7 +80,7 @@ func (o *orchestrator) watchFixer(ctx context.Context, q checkedQueue, m wsm.Med
 // (watchFixer). Any other workspace's turn is no check's.
 func (o *orchestrator) FixerTurnEnded(ctx context.Context, ws wsm.WorkspaceID) {
 	fields := dlog.Context{"workspace": string(ws)}
-	repo, isMediator, err := o.deps.DB.MediatorRepoOf(ctx, ws)
+	repo, isMediator, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
 		o.mediationFailed(ctx, fields, logsite.Msg("could not read whether the workspace whose turn ended is a deploy mediator; its check is settled by the next pass"), err)
 		return

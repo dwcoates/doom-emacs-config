@@ -493,6 +493,7 @@ func (d Deps) validate() error {
 	check(d.Standing != nil, "Standing")
 	check(d.StandingRefusal != nil, "StandingRefusal")
 	check(d.DeployChecks != nil, "DeployChecks")
+	check(d.InterruptTurnOf != nil, "InterruptTurnOf")
 	check(d.ReadLogs != nil, "ReadLogs")
 	check(d.LogSites != nil, "LogSites")
 	check(d.ProductionChildren != nil, "ProductionChildren")

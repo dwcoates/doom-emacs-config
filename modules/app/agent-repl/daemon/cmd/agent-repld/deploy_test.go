@@ -206,21 +206,24 @@ func (hotReloadFeed) UpsertDurable(ids.WorkspaceID, feedid.Feed, *frontendv1.Fee
 	panic("a tracker with no deploy mediator drew a card")
 }
 
-// commonDirFailing is a git whose repository lookup fails.
-type commonDirFailing struct{ err error }
-
-func (g commonDirFailing) CommonDir(context.Context, string) (string, error) { return "", g.err }
-
-// mediatorsUnasked is a state store a hot reload must not reach: asking it
-// fails the test.
-type mediatorsUnasked struct{ t *testing.T }
-
-func (m mediatorsUnasked) DeployMediatorOf(context.Context, wsm.RepoKey) (wsm.DeployMediator, bool, error) {
-	m.t.Error("the deploy mediator was read for a repository that was never resolved")
-	return wsm.DeployMediator{}, false, nil
+// checkoutUnread is a state store whose read of the checkout's workspace
+// fails, and which a hot reload must not ask anything else: asking it fails
+// the test.
+type checkoutUnread struct {
+	t   *testing.T
+	err error
 }
 
-func (m mediatorsUnasked) Workspace(context.Context, wsm.WorkspaceID) (wsm.Workspace, error) {
+func (m checkoutUnread) WorkspaceByDir(context.Context, string) (wsm.Workspace, error) {
+	return wsm.Workspace{}, m.err
+}
+
+func (m checkoutUnread) LeadOf(context.Context, wsm.SpaceKind, wsm.RepoID) (wsm.Lead, bool, error) {
+	m.t.Error("the merge queue lead was read for a repository that was never resolved")
+	return wsm.Lead{}, false, nil
+}
+
+func (m checkoutUnread) Workspace(context.Context, wsm.WorkspaceID) (wsm.Workspace, error) {
 	m.t.Error("a workspace was read for a card that was never drawn")
 	return wsm.Workspace{}, nil
 }
@@ -228,8 +231,8 @@ func (m mediatorsUnasked) Workspace(context.Context, wsm.WorkspaceID) (wsm.Works
 func TestAHotReloadWhoseRepositoryCannotBeResolvedDrawsNoCardAndSaysWhy(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
-	gitErr := errors.New("git rev-parse --git-common-dir exited 128")
-	tracker, err := newHotReloadTracker(commonDirFailing{err: gitErr}, mediatorsUnasked{t: t}, hotReloadFeed{}, "/checkout", false, log)
+	readErr := errors.New("database is locked")
+	tracker, err := newHotReloadTracker(checkoutUnread{t: t, err: readErr}, hotReloadFeed{}, "/checkout", false, log)
 	if err != nil {
 		t.Fatalf("newHotReloadTracker: %v", err)
 	}
@@ -244,8 +247,25 @@ func TestAHotReloadWhoseRepositoryCannotBeResolvedDrawsNoCardAndSaysWhy(t *testi
 		t.Fatalf("records = %+v, want the unresolved repository at ERROR", log.Records())
 	}
 	cause, _ := record.Context["cause"].(string)
-	if !strings.Contains(cause, "resolve the repository of /checkout") || !strings.Contains(cause, gitErr.Error()) {
-		t.Fatalf("cause = %q, want it to name the checkout and git's failure", cause)
+	if !strings.Contains(cause, "resolve the repository of /checkout") || !strings.Contains(cause, readErr.Error()) {
+		t.Fatalf("cause = %q, want it to name the checkout and the read's failure", cause)
+	}
+}
+
+func TestAHotReloadOfACheckoutNoWorkspaceIsRegisteredAtDrawsNoCard(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	tracker, err := newHotReloadTracker(checkoutUnread{t: t, err: wsm.ErrNotFound}, hotReloadFeed{}, "/checkout", false, log)
+	if err != nil {
+		t.Fatalf("newHotReloadTracker: %v", err)
+	}
+
+	// Act
+	tracker.Begin(context.Background(), time.UnixMilli(1_700_000_000_000))
+
+	// Assert
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError}); ok {
+		t.Fatalf("records = %+v, want no ERROR for a checkout with no lead", log.Records())
 	}
 }
 

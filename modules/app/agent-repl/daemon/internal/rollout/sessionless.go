@@ -149,7 +149,7 @@ func takeoverFacts(ws wsm.Workspace, facts bringup.WasUp, rule takeoverRule) dlo
 		"visibility": ws.Visibility.String(),
 		"backlogged": ws.Backlogged,
 		"current":    ws.Current,
-		"mediator":   string(ws.MediatorRole()),
+		"leads":      string(ws.Leads),
 	})
 	if ws.Priority != nil {
 		ctx["priority"] = int(*ws.Priority)

@@ -335,17 +335,14 @@ func (s *server) refuseUnadmitted(rpc string, resp proto.Message, err error) *co
 // sentence, read by the mediator's own agent.
 const deployMediatorCreateDetail = "the deploy mediator never creates a workspace of any kind: it does all of its work, every fix and every investigation, in its own session on its own branch, then finishes as its rules say"
 
-// productionMediatorCreateDetail is the requested_by_production_mediator
-// refusal's detail: the sentence the production mediator's agent reads.
-const productionMediatorCreateDetail = "the production mediator creates its children only by dispatching them with `agent-repld production-mediation dispatch`, so each is recorded with the log sites it owns and lands at the front of the queue"
-
-// refuseMediatorCreate refuses a create whose requester is one of its
-// repository's standing mediators, of every form, before anything is named or
-// built: the deploy mediator never creates a workspace (owner ruling,
-// 2026-11-18), and the production mediator creates its children only by
-// dispatching them. A requester the registry does not hold is the create's
-// own to refuse later (unknown_requester); a failed read is answered as a
-// failure.
+// refuseMediatorCreate refuses a create whose requester is its repository's
+// merge queue lead, of every form, before anything is named or built: it never
+// creates a workspace (owner ruling, 2026-11-18). The repository's lead creates
+// workspaces as any workspace does, since it is the workspace the user works
+// with (ruling B16); its production fixes are still dispatched through
+// `agent-repld production-mediation dispatch`, which its prescription says. A
+// requester the registry does not hold is the create's own to refuse later
+// (unknown_requester); a failed read is answered as a failure.
 func (s *server) refuseMediatorCreate(ctx context.Context, rpc string, resp *agentreplv1.CreateWorkspaceResponse, requester *agentreplv1.WorkspaceRequester) (*connect.Error, bool) {
 	id := requesterID(requester)
 	if id == nil {
@@ -358,16 +355,10 @@ func (s *server) refuseMediatorCreate(ctx context.Context, rpc string, resp *age
 	case err != nil:
 		return failResolution(s.log, rpc, fmt.Errorf("read the requester %s's mediator standing: %w", *id, err)), true
 	}
-	var arm, reason string
-	switch record.MediatorRole() {
-	case wsm.MediatorDeploy:
-		arm, reason = workspace.ArmRequestedByDeployMediator, deployMediatorCreateDetail
-	case wsm.MediatorProduction:
-		arm, reason = workspace.ArmRequestedByProductionMediator, productionMediatorCreateDetail
-	default:
+	if !record.LeadsMergeQueue() {
 		return nil, false
 	}
-	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: arm, Info: true, Reason: reason,
+	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: workspace.ArmRequestedByDeployMediator, Info: true, Reason: deployMediatorCreateDetail,
 		Fields: map[string]any{"workspace": record.Ref()}})), true
 }
 

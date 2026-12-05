@@ -265,7 +265,7 @@ func (s *server) questionStaysHere(ctx context.Context, subject resolved) (bool,
 		subject.Log.Error(opResponseQuestion, "could not read the workspace's row to route its question", dlog.WithCause(dlog.Context{"workspace": string(subject.Record.ID)}, err))
 		return false, fmt.Errorf("route a question of %s: %w", subject.Record.ID, err)
 	}
-	if record.IsMediator() {
+	if record.LeadsMergeQueue() {
 		return true, nil
 	}
 	standing, err := s.deps.DB.QueueBypass(ctx, subject.Record.ID)

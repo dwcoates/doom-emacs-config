@@ -292,6 +292,11 @@ func (f *fakeShim) SetSessionEffort(_ context.Context, _ *connect.Request[shimv1
 	return connect.NewResponse(&shimv1.SetSessionEffortResponse{}), nil
 }
 
+func (f *fakeShim) SetSessionAutoCompaction(_ context.Context, _ *connect.Request[shimv1.SetSessionAutoCompactionRequest]) (*connect.Response[shimv1.SetSessionAutoCompactionResponse], error) {
+	f.record("SetSessionAutoCompaction")
+	return connect.NewResponse(&shimv1.SetSessionAutoCompactionResponse{}), nil
+}
+
 func (f *fakeShim) SetSessionRemoteControl(_ context.Context, _ *connect.Request[shimv1.SetSessionRemoteControlRequest]) (*connect.Response[shimv1.SetSessionRemoteControlResponse], error) {
 	f.record("SetSessionRemoteControl")
 	return connect.NewResponse(&shimv1.SetSessionRemoteControlResponse{}), nil

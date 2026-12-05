@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/features"
 	"agent-repld/internal/wsm"
+	shimv1 "agentrepl/proto/shim/v1"
 )
 
 // THE SESSION PROFILE: every StartSession names the session it is, an agent's
@@ -87,23 +89,32 @@ func TestAThreadWhoseChatPromptCannotBeReadIsNotStarted(t *testing.T) {
 }
 
 func TestAnAgentSessionNamesItsWorkspacesStanding(t *testing.T) {
+	// Every kind of space is its own arm of the lead's standing: the per-kind
+	// mapping is owned here (agentStanding).
 	cases := []struct {
-		name string
-		main bool
+		name  string
+		leads wsm.SpaceKind
+		// want reports whether the standing is the one asked for.
+		want func(*shimv1.SessionProfileAgentStanding) bool
 	}{
-		{name: "its repository's main workspace", main: true},
-		{name: "a linked worktree", main: false},
+		{name: "a linked worktree leads nothing", leads: wsm.LeadsNothing,
+			want: func(s *shimv1.SessionProfileAgentStanding) bool { return s.GetLinkedWorkspace() != nil }},
+		{name: "its repository's lead", leads: wsm.SpaceRepository,
+			want: func(s *shimv1.SessionProfileAgentStanding) bool { return s.GetLead().GetRepository() != nil }},
+		{name: "the merge queue's lead", leads: wsm.SpaceMergeQueue,
+			want: func(s *shimv1.SessionProfileAgentStanding) bool { return s.GetLead().GetMergeQueue() != nil }},
+		{name: "a subsection's lead", leads: wsm.SpaceSubsection,
+			want: func(s *shimv1.SessionProfileAgentStanding) bool { return s.GetLead().GetSubsection() != nil }},
+		{name: "the one-shots' lead", leads: wsm.SpaceOneShots,
+			want: func(s *shimv1.SessionProfileAgentStanding) bool { return s.GetLead().GetOneShots() != nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFleetFixture(t)
 			ws := f.workspace("w1")
-			if tc.main {
-				f.db.repositories = []wsm.Repository{{ID: ws.Repo, Dir: ws.Dir}}
-				ws.Leads = wsm.SpaceRepository
-				f.db.workspaces[ws.ID] = ws
-			}
+			ws.Leads = tc.leads
+			f.db.workspaces[ws.ID] = ws
 			f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID}
 
 			// Act
@@ -112,14 +123,104 @@ func TestAnAgentSessionNamesItsWorkspacesStanding(t *testing.T) {
 			}
 
 			// Assert
-			standing := f.client.requests[0].GetProfile().GetAgent().GetStanding()
-			if got := standing.GetMainWorkspace() != nil; got != tc.main {
-				t.Fatalf("standing = %v, want main %v", standing, tc.main)
-			}
-			if got := standing.GetLinkedWorkspace() != nil; got == tc.main {
-				t.Fatalf("standing = %v, want linked %v", standing, !tc.main)
+			if standing := f.client.requests[0].GetProfile().GetAgent().GetStanding(); !tc.want(standing) {
+				t.Fatalf("standing = %v, want the %q standing", standing, tc.leads)
 			}
 		})
+	}
+}
+
+func TestAnAgentSessionLandsAsALeadOnlyWhenItLeadsASpace(t *testing.T) {
+	cases := []struct {
+		name   string
+		leads  wsm.SpaceKind
+		bypass bool
+		// want reports whether the landing is the one asked for.
+		want func(*shimv1.SessionProfileAgentLanding) bool
+	}{
+		{name: "a lead lands by the lead prescription", leads: wsm.SpaceMergeQueue,
+			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetLead() != nil }},
+		{name: "a lead holding the bypass mode lands as the bypass", leads: wsm.SpaceRepository, bypass: true,
+			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetBypassingQueue() != nil }},
+		{name: "a workspace leading nothing lands through the queue",
+			want: func(l *shimv1.SessionProfileAgentLanding) bool { return l.GetThroughQueue() != nil }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFleetFixture(t)
+			ws := f.workspace("w1")
+			ws.Leads = tc.leads
+			f.db.workspaces[ws.ID] = ws
+			if tc.bypass {
+				if err := f.db.TakeQueueBypass(context.Background(), ws.ID, time.Time{}); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Act
+			got, err := f.fleet.sessionProfile(context.Background(), dlog.NewTestLogger(), ws.ID)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("sessionProfile: %v", err)
+			}
+			if landing := got.GetAgent().GetLanding(); !tc.want(landing) {
+				t.Fatalf("landing = %v, want the %q lead's", landing, tc.leads)
+			}
+		})
+	}
+}
+
+func TestAnAgentSessionStartsWithItsRecordedAutoCompaction(t *testing.T) {
+	cases := []struct {
+		name string
+		off  bool
+	}{
+		{name: "a workspace whose auto-compaction is off starts with it off", off: true},
+		{name: "every other workspace starts with it on"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFleetFixture(t)
+			ws := f.workspace("w1")
+			ws.AutoCompactionOff = tc.off
+			f.db.workspaces[ws.ID] = ws
+			f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID}
+
+			// Act
+			if err := f.fleet.Start(context.Background(), ws.ID); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			// Assert
+			got := f.client.requests[0].GetProfile().GetAgent().GetAutoCompaction()
+			if (got.GetOff() != nil) != tc.off || (got.GetOn() != nil) == tc.off {
+				t.Fatalf("auto-compaction = %v, want off %v", got, tc.off)
+			}
+		})
+	}
+}
+
+func TestAStandingNoKindOfSpaceNamesIsAFailureNeverALinkedWorkspace(t *testing.T) {
+	// Arrange: a kind of space no build writes, read past the store's own
+	// refusal.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	ws.Leads = "queue"
+	f.db.workspaces[ws.ID] = ws
+	log := dlog.NewTestLogger()
+
+	// Act
+	_, err := f.fleet.sessionProfile(context.Background(), log, ws.ID)
+
+	// Assert
+	if err == nil {
+		t.Fatal("sessionProfile answered no error")
+	}
+	if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Message: "the workspace leads a kind of space no session standing names; the session was not started"}); !ok {
+		t.Fatalf("records = %+v, want the unnamed kind at ERROR", log.Records())
 	}
 }
 

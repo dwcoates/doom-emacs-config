@@ -197,6 +197,19 @@ func validateSetSessionEffortRequest(req *shimv1.SetSessionEffortRequest) error 
 	return nil
 }
 
+// validateSetSessionAutoCompactionRequest is SetSessionAutoCompactionRequest's
+// base function: the setting is required, and so is its arm.
+func validateSetSessionAutoCompactionRequest(req *shimv1.SetSessionAutoCompactionRequest) error {
+	const m = "SetSessionAutoCompactionRequest"
+	if req == nil {
+		return invalid(m, m, "request is nil")
+	}
+	if req.GetAutoCompaction().GetSetting() == nil {
+		return invalid(m, m+".auto_compaction", "an auto-compaction change names on or off")
+	}
+	return nil
+}
+
 // validateSetSessionRemoteControlRequest is SetSessionRemoteControlRequest's
 // base function. An on names the session claude.ai lists it under; an off
 // names nothing, and re-binds nothing.

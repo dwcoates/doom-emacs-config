@@ -47,10 +47,10 @@ func withRemediation(t *testing.T, h *harness) {
 	h.db.mu.Lock()
 	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: "deploy-fixer", Repo: theRepository, Closed: true}
 	h.db.mu.Unlock()
-	if err := h.db.RecordDeployMediator(ctx, mediationKey(h), "ws-fixer"); err != nil {
+	if err := h.db.RecordMergeQueueLead(ctx, mediationKey(h), "ws-fixer"); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.db.MarkMediatorBriefed(ctx, mediationKey(h)); err != nil {
+	if err := h.db.MarkLeadBriefed(ctx, wsm.SpaceMergeQueue, theRepository); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.DispatchMediation(ctx, mediationKey(h), deployStarted, deployStarted, aFixerTurn); err != nil {

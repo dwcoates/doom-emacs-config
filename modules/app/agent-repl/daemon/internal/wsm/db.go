@@ -924,22 +924,19 @@ type DB interface {
 	RecordMediationWindow(ctx context.Context, repo RepoKey, owed time.Time, w CheckWindow) (bool, error)
 	// MediationWindowOf answers the window the owed check's intake was told.
 	MediationWindowOf(ctx context.Context, repo RepoKey) (CheckWindow, bool, error)
-	// DeployMediatorOf answers a queue's deploy mediator (deploystanding.go).
-	DeployMediatorOf(ctx context.Context, repo RepoKey) (DeployMediator, bool, error)
-	// RecordDeployMediator makes a workspace a queue's deploy mediator, unbriefed.
-	RecordDeployMediator(ctx context.Context, repo RepoKey, ws WorkspaceID) error
-	// MarkMediatorBriefed records a queue's deploy mediator briefed in its role.
-	MarkMediatorBriefed(ctx context.Context, repo RepoKey) error
-	// MediatorRepoOf answers the queue whose deploy mediator WS is, and
-	// whether it is one (deploystanding.go).
-	MediatorRepoOf(ctx context.Context, ws WorkspaceID) (RepoKey, bool, error)
-	// StandingMediatorOf, StandingMediatorRepoOf, RecordStandingMediator and
-	// MarkStandingMediatorBriefed are the four above for a mediator in any
-	// role (deploystanding.go).
-	StandingMediatorOf(ctx context.Context, role MediatorRole, repo RepoKey) (DeployMediator, bool, error)
-	StandingMediatorRepoOf(ctx context.Context, role MediatorRole, ws WorkspaceID) (RepoKey, bool, error)
-	RecordStandingMediator(ctx context.Context, role MediatorRole, repo RepoKey, ws WorkspaceID) error
-	MarkStandingMediatorBriefed(ctx context.Context, role MediatorRole, repo RepoKey) error
+	// LeadOf, LeadRepoOf, RecordMergeQueueLead and MarkLeadBriefed read and
+	// record the leads that run their repository's checks (leads.go).
+	LeadOf(ctx context.Context, kind SpaceKind, repo RepoID) (Lead, bool, error)
+	LeadRepoOf(ctx context.Context, kind SpaceKind, ws WorkspaceID) (RepoID, bool, error)
+	RecordMergeQueueLead(ctx context.Context, key RepoKey, ws WorkspaceID) error
+	MarkLeadBriefed(ctx context.Context, kind SpaceKind, repo RepoID) error
+	// SetAutoCompactionOff records whether a workspace's session never
+	// compacts itself (leadcompaction.go).
+	SetAutoCompactionOff(ctx context.Context, ws WorkspaceID, off bool) (bool, error)
+	// RecordedProductionMediators and RetireProductionMediator retire each
+	// production mediator an earlier build recorded (leads.go).
+	RecordedProductionMediators(ctx context.Context) ([]RecordedProductionMediator, error)
+	RetireProductionMediator(ctx context.Context, ws WorkspaceID) (WorkspaceID, error)
 	// The production checks (productionchecks.go): a span owed and due, the
 	// check to decide and the span before it, its prompt and resumption, its
 	// decision with the children it dispatched, and each child's sites,

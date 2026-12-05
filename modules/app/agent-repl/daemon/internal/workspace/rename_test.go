@@ -193,16 +193,16 @@ func TestSetNameMayNameTheWorkspaceAfterItsOwnBranch(t *testing.T) {
 	}
 }
 
-func TestSetNameGivesAMediatorItsOwnRolesName(t *testing.T) {
+func TestSetNameGivesTheMergeQueueLeadItsOwnName(t *testing.T) {
 	cases := []struct {
 		name      string
-		role      wsm.MediatorRole
+		leads     wsm.SpaceKind
 		requested string
 		wantArm   string
 	}{
-		{name: "a mediator takes its own role's name, unprefixed", role: wsm.MediatorProduction, requested: "prod-mediator"},
-		{name: "a mediator may not take another role's name", role: wsm.MediatorProduction, requested: "deploy-mediator", wantArm: ArmInvalidName},
-		{name: "a workspace that is no mediator may not take a role's name", role: wsm.NotMediator, requested: "prod-mediator", wantArm: ArmInvalidName},
+		{name: "the merge queue lead takes its own name, unprefixed", leads: wsm.SpaceMergeQueue, requested: wsm.MergeQueueLeadName},
+		{name: "the merge queue lead may not take another reserved name", leads: wsm.SpaceMergeQueue, requested: "prod-mediator", wantArm: ArmInvalidName},
+		{name: "a workspace that leads nothing may not take the lead's name", requested: wsm.MergeQueueLeadName, wantArm: ArmInvalidName},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestSetNameGivesAMediatorItsOwnRolesName(t *testing.T) {
 			f := renameFixture(t)
 			t.Setenv(PrefixEnv, "ABC")
 			ws := f.db.workspaces["w1"]
-			ws.Leads, ws.ProductionMediator = leadsOfRole(tc.role), tc.role == wsm.MediatorProduction
+			ws.Leads = tc.leads
 			f.db.workspaces["w1"] = ws
 
 			// Act.
@@ -876,11 +876,3 @@ func TestSetNameMovesAWorkspaceWhoseForkedMergeLandsAnotherBranch(t *testing.T) 
 	}
 }
 
-// leadsOfRole is the kind of space a workspace standing in ROLE leads: the
-// merge queue for its deploy mediator, none for any other.
-func leadsOfRole(role wsm.MediatorRole) wsm.SpaceKind {
-	if role == wsm.MediatorDeploy {
-		return wsm.SpaceMergeQueue
-	}
-	return wsm.LeadsNothing
-}

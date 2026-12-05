@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/prompts"
 	"agent-repld/internal/wsm"
 )
@@ -19,12 +21,12 @@ import (
 // pausedSince is when the harness's production checks were paused.
 var pausedSince = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-// asProductionMediator makes theWorkspace a production mediator whose
-// repository's checks are PAUSED or running.
+// asProductionMediator makes theWorkspace its repository's lead, whose
+// production checks are PAUSED or running.
 func asProductionMediator(h *harness, paused bool) {
-	h.db.mediatorOf, h.db.mediatorRepo = theWorkspace, "/repos/one/.git"
+	h.production.leadOf, h.production.leadRepo = theWorkspace, "/repos/one/.git"
 	if paused {
-		h.db.productionPause = wsm.ProductionPause{Paused: true, Since: pausedSince}
+		h.production.pause = wsm.ProductionPause{Paused: true, Since: pausedSince}
 	}
 }
 
@@ -82,36 +84,67 @@ func TestAPromptCarriesNoPauseNoteUnlessItsMediatorsChecksArePaused(t *testing.T
 }
 
 func TestAPauseNoteThatCannotBeReadForwardsNothing(t *testing.T) {
+	// Arrange
 	cause := errors.New("the state database is locked")
+	h := newHarness(t)
+	h.production.leadErr = cause
+
+	// Act
+	_, err := h.submit("hello")
+
+	// Assert
+	if !errors.Is(err, cause) || len(h.queue.forwarded()) != 0 {
+		t.Fatalf("Submit = %v, forwarded %d; want the cause and nothing forwarded", err, len(h.queue.forwarded()))
+	}
+	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opProductionPaused,
+		Message: "could not read whether the workspace leads a repository whose production checks are paused; the prompt was not forwarded"}); !ok {
+		t.Fatalf("records = %+v, want the failure at ERROR", h.log.Records())
+	}
+}
+
+func TestOnlyTheUsersOwnPromptPausesItsLeadsProductionChecks(t *testing.T) {
+	agent := ids.WorkspaceID("ws-agent")
 	cases := []struct {
-		name    string
-		arrange func(h *harness)
-		message string
+		name   string
+		origin conversationv1.PromptOrigin
+		sentBy *ids.WorkspaceID
+		want   []ids.WorkspaceID
 	}{
-		{name: "an unreadable mediator standing", arrange: func(h *harness) { h.db.mediatorErr = cause },
-			message: "could not read whether the workspace is a production mediator; the prompt was not forwarded"},
-		{name: "an unreadable pause", arrange: func(h *harness) {
-			asProductionMediator(h, true)
-			h.db.pauseErr = cause
-		}, message: "could not read whether the production mediator's checks are paused; the prompt was not forwarded"},
+		{name: "the user's prompt pauses them", origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT, want: []ids.WorkspaceID{theWorkspace}},
+		{name: "another workspace's agent's prompt pauses nothing", origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_AGENT_SENT, sentBy: &agent},
+		{name: "a daemon-born brief pauses nothing", origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_PRODUCTION_MEDIATION},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
-			tc.arrange(h)
 
 			// Act
-			_, err := h.submit("hello")
+			_, err := h.h.Submit(context.Background(), theWorkspace, userSaid("hello"), "key-1", tc.origin, tc.sentBy, wsm.DeliveryOrdinary, nil)
 
 			// Assert
-			if !errors.Is(err, cause) || len(h.queue.forwarded()) != 0 {
-				t.Fatalf("Submit = %v, forwarded %d; want the cause and nothing forwarded", err, len(h.queue.forwarded()))
-			}
-			if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opProductionPaused, Message: tc.message}); !ok {
-				t.Fatalf("records = %+v, want %q at ERROR", h.log.Records(), tc.message)
+			if err != nil || !slices.Equal(h.production.pausedFor(), tc.want) {
+				t.Fatalf("Submit = %v, paused for %v; want %v", err, h.production.pausedFor(), tc.want)
 			}
 		})
+	}
+}
+
+func TestAPauseForTheUserThatFailsStillForwardsThePrompt(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.production.pauseForUserErr = errors.New("the state database is locked")
+
+	// Act
+	_, err := h.submit("hello")
+
+	// Assert
+	if err != nil || !reflect.DeepEqual(forwardedTexts(t, h), []string{"hello"}) {
+		t.Fatalf("Submit = %v, forwarded %q; want the prompt forwarded", err, forwardedTexts(t, h))
+	}
+	if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opProductionPaused,
+		Message: "the user's prompt to the repository's lead could not pause its production checks; the prompt is forwarded unpaused"}); !ok {
+		t.Fatalf("records = %+v, want the failure at ERROR", h.log.Records())
 	}
 }
 

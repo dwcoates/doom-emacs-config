@@ -37,9 +37,8 @@ const (
 //   - The repository's lead is the workspace on its main checkout: the step
 //     marks each, and registration marks every later one (registeredLeads,
 //     the ONE place the main checkout rule decides a standing).
-//   - The merge queue's lead is the recorded deploy mediator, read off
-//     deploy_mediators (resolveLeads) until that table retires into this
-//     column.
+//   - The merge queue's lead was the recorded deploy mediator, read off
+//     deploy_mediators until layout 245 stored it here (leads.go).
 //   - A repository has at most one lead of the repository, of its merge
 //     queue and of its one-shots, which the index holds.
 //
@@ -77,49 +76,15 @@ func parseSpaceKind(stored string) (SpaceKind, error) {
 	return LeadsNothing, fmt.Errorf("no space kind is %q", stored)
 }
 
-// resolveLeads is the kind of space a workspace leads, from its STORED kind
-// and whether it is recorded as its queue's deploy mediator (the merge
-// queue's lead, until deploy_mediators retires into the stored column).
-//
-// A WORKSPACE LEADS AT MOST ONE SPACE. One that stores a kind and is also
-// recorded as a deploy mediator is corrupt state, answered as an error and
-// never as either kind.
-func resolveLeads(stored string, deployMediator bool) (SpaceKind, error) {
-	leads, err := parseSpaceKind(stored)
-	switch {
-	case err != nil:
-		return LeadsNothing, err
-	case deployMediator && leads != LeadsNothing:
-		return LeadsNothing, fmt.Errorf("the workspace leads its %s space and is recorded as its queue's deploy mediator; a workspace leads at most one space", leads)
-	case deployMediator:
-		return SpaceMergeQueue, nil
-	}
-	return leads, nil
-}
-
-// leadsDeployMediatorColumn and productionMediatorColumn are the derived
-// columns a workspace read selects beside its stored kind: whether the
-// workspace is recorded as its queue's deploy mediator (resolveLeads), and
-// whether it is recorded as its repository's production mediator
-// (Workspace.ProductionMediator). Every read selects FROM workspaces
-// unaliased.
-const (
-	leadsDeployMediatorColumn = `EXISTS (SELECT 1 FROM deploy_mediators WHERE deploy_mediators.workspace_id = workspaces.id)`
-	productionMediatorColumn  = `EXISTS (SELECT 1 FROM production_mediators WHERE production_mediators.workspace_id = workspaces.id)`
-)
-
 // workspaceLeads reads the kind of space workspace ID leads, for the writes
 // that decide on it inside their own transaction. A workspace the registry
 // does not hold answers ErrNotFound.
 func workspaceLeads(ctx context.Context, q rowQuerier, id WorkspaceID) (SpaceKind, error) {
-	var (
-		stored string
-		deploy bool
-	)
-	if err := scanWorkspaceRow(ctx, q, id, `leads, `+leadsDeployMediatorColumn, &stored, &deploy); err != nil {
+	var stored string
+	if err := scanWorkspaceRow(ctx, q, id, `leads`, &stored); err != nil {
 		return LeadsNothing, err
 	}
-	leads, err := resolveLeads(stored, deploy)
+	leads, err := parseSpaceKind(stored)
 	if err != nil {
 		return LeadsNothing, &DecodeError{Table: "workspaces", Row: string(id), Field: "leads", Err: err}
 	}

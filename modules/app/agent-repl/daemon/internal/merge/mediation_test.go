@@ -115,10 +115,10 @@ func owedCheck(t *testing.T, h *harness) *wsm.Mediation {
 func withMediator(t *testing.T, h *harness) {
 	t.Helper()
 	h.db.mu.Lock()
-	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: deployRole.role.Name(), Repo: theRepository}
+	h.db.workspaces["ws-fixer"] = wsm.Workspace{ID: "ws-fixer", Name: wsm.MergeQueueLeadName, Repo: theRepository}
 	h.db.mu.Unlock()
-	if _, found, err := h.db.DeployMediatorOf(context.Background(), mediationKey(h)); err != nil || !found {
-		if err := h.db.RecordDeployMediator(context.Background(), mediationKey(h), "ws-fixer"); err != nil {
+	if _, found, err := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository); err != nil || !found {
+		if err := h.db.RecordMergeQueueLead(context.Background(), mediationKey(h), "ws-fixer"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -219,7 +219,7 @@ func TestARoundMakesTheQueuesMediatorAndTellsItUncompacted(t *testing.T) {
 	h.o.Mediate(context.Background())
 
 	// Assert: one mediator made, which the undecided check is escalated to.
-	if made := checkWorkspacesMade(h); len(made) != 1 || made[0] != deployRole.role.Name() {
+	if made := checkWorkspacesMade(h); len(made) != 1 || made[0] != wsm.MergeQueueLeadName {
 		t.Fatalf("made %v, want one mediator for the queue", h.checks.made)
 	}
 	for _, sub := range intakeSubmissions(h) {
@@ -271,7 +271,7 @@ func TestEachDeployOfTheChainIsToldToTheOneStandingIntake(t *testing.T) {
 	// Assert: one mediator made and told of each deploy, its session never
 	// ended and nothing closed.
 	made := h.checks.made
-	if len(intakeTellings(h)) != 2 || !slices.Equal(made, []string{deployRole.role.Name()}) {
+	if len(intakeTellings(h)) != 2 || !slices.Equal(made, []string{wsm.MergeQueueLeadName}) {
 		t.Fatalf("mediator told %d times, made %v; want the one mediator told of each deploy", len(intakeTellings(h)), made)
 	}
 	if len(h.stoppedSessions) != 0 || len(h.checks.closed) != 0 {
@@ -1991,7 +1991,7 @@ func TestAQueueWithNoRecordedMediatorIsNotGated(t *testing.T) {
 	h.o.Mediate(context.Background())
 
 	// Assert
-	if made := checkWorkspacesMade(h); !slices.Equal(made, []string{deployRole.role.Name()}) || len(intakeTellings(h)) != 1 {
+	if made := checkWorkspacesMade(h); !slices.Equal(made, []string{wsm.MergeQueueLeadName}) || len(intakeTellings(h)) != 1 {
 		t.Fatalf("made %v, told %d; want the mediator made and told", made, len(intakeTellings(h)))
 	}
 }

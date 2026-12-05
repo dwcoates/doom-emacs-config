@@ -197,6 +197,9 @@ type fakeDB struct {
 	rolledBack    map[ids.WorkspaceID][]ids.TurnID
 	rolledBackErr error
 
+	// autoCompactionErr fails SetAutoCompactionOff.
+	autoCompactionErr error
+
 	workspaces map[ids.WorkspaceID]wsm.Workspace
 	byDir      map[string]wsm.Workspace
 	// listWorkspacesErr fails the roster read, for the tests about what a
@@ -563,6 +566,24 @@ func (d *fakeDB) SetSpawnedShim(_ context.Context, id ids.WorkspaceID, spawn *id
 	ws.SpawnedShim = spawn
 	d.workspaces[id] = ws
 	return nil
+}
+
+// SetAutoCompactionOff records a workspace's auto-compaction and answers
+// whether it changed; autoCompactionErr fails it.
+func (d *fakeDB) SetAutoCompactionOff(_ context.Context, id ids.WorkspaceID, off bool) (bool, error) {
+	if d.autoCompactionErr != nil {
+		return false, d.autoCompactionErr
+	}
+	ws, ok := d.workspaces[id]
+	if !ok {
+		return false, fmt.Errorf("fake: workspace %s: %w", id, wsm.ErrNotFound)
+	}
+	if ws.AutoCompactionOff == off {
+		return false, nil
+	}
+	ws.AutoCompactionOff = off
+	d.workspaces[id] = ws
+	return true, nil
 }
 
 func (d *fakeDB) RetireSpawnedShim(_ context.Context, id ids.WorkspaceID, spawn ids.ProcessIdentity) (bool, error) {
@@ -3532,6 +3553,8 @@ func (b *fakeBanners) Raise(ws ids.WorkspaceID, kind, text string) {
 
 // fakeSessions is a Sessions fleet.
 type fakeSessions struct {
+	// autoCompactionSwitches is every SwitchAutoCompaction asked, in order.
+	autoCompactionSwitches []autoCompactionCall
 	// fences is every FenceStarts and its release, in order; onFence runs as
 	// the fence is granted (a start under way finishing first), onRelease as
 	// it is released; fenceErr answers FenceStarts.
@@ -3664,6 +3687,18 @@ func (s *fakeSessions) SetEffort(_ context.Context, _ dlog.Logger, ws ids.Worksp
 // goroutine and answers nothing.
 func (s *fakeSessions) SwitchEffort(_ dlog.Logger, ws ids.WorkspaceID, level conversationv1.AgentEffortLevel) {
 	s.switches = append(s.switches, effortCall{WS: ws, Level: level})
+}
+
+// SwitchAutoCompaction records the ask; the fleet's switch runs off the
+// caller's goroutine and answers nothing.
+func (s *fakeSessions) SwitchAutoCompaction(_ dlog.Logger, ws ids.WorkspaceID, off bool) {
+	s.autoCompactionSwitches = append(s.autoCompactionSwitches, autoCompactionCall{WS: ws, Off: off})
+}
+
+// autoCompactionCall is one SwitchAutoCompaction a fakeSessions recorded.
+type autoCompactionCall struct {
+	WS  ids.WorkspaceID
+	Off bool
 }
 
 // RetryVendorError records the ask and answers the scripted outcome.

@@ -64,6 +64,16 @@ func TestPausingProductionStopsTheMediatorAtOnce(t *testing.T) {
 			t.Fatalf("interrupted %v, answered %q; want ws-fixer", h.interrupted, paused.Interrupted)
 		}
 	})
+	t.Run("only the told span's own turn is interrupted", func(t *testing.T) {
+		if !slices.Equal(h.interruptedTurns, []ids.TurnID{"turn-told"}) {
+			t.Fatalf("interrupted turns %v, want the told turn alone", h.interruptedTurns)
+		}
+	})
+	t.Run("the lead's auto-compaction is turned off", func(t *testing.T) {
+		if !slices.Equal(h.checks.autoCompactions, []autoCompactionSet{{ws: "ws-fixer", off: true}}) {
+			t.Fatalf("auto-compactions %v, want the lead's turned off", h.checks.autoCompactions)
+		}
+	})
 	t.Run("the pause is recorded with what it stopped", func(t *testing.T) {
 		rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opPauseProduction,
 			Message: "paused the repository's production checks: its undecided spans are dropped and its mediator is told none"})
@@ -104,10 +114,12 @@ func TestALandingDuringAPauseOwesNoSpanAndCountsItPaused(t *testing.T) {
 	}
 }
 
-func TestPausingProductionWithNoMediatorYetInterruptsNothing(t *testing.T) {
-	// Arrange: a due span, and no production mediator made.
+func TestPausingProductionWithNoSpanToldInterruptsNothing(t *testing.T) {
+	// Arrange: a due span the lead was not told yet, so no turn of it runs;
+	// any turn the lead runs is the user's or another agent's.
 	h := production(t)
 	deployEnds(t, h, wsm.DeployFinished)
+	h.interruptRunning = true
 
 	// Act
 	paused := pauseProduction(t, h)
@@ -115,6 +127,71 @@ func TestPausingProductionWithNoMediatorYetInterruptsNothing(t *testing.T) {
 	// Assert
 	if paused.Dropped != 1 || paused.Interrupted != "" || len(h.interrupted) != 0 || len(h.queue.superseded) != 0 {
 		t.Fatalf("paused %+v, interrupted %v, superseded %v; want the span dropped and nothing interrupted", paused, h.interrupted, h.queue.superseded)
+	}
+	if !slices.Equal(h.checks.autoCompactions, []autoCompactionSet{{ws: "ws-fixer", off: true}}) {
+		t.Fatalf("auto-compactions %v, want the lead's turned off", h.checks.autoCompactions)
+	}
+}
+
+func TestResumingProductionTurnsTheLeadsAutoCompactionBackOn(t *testing.T) {
+	// Arrange
+	h := production(t)
+	pauseProduction(t, h)
+
+	// Act
+	err := h.o.ResumeProduction(context.Background(), theScope)
+
+	// Assert
+	if err != nil || !slices.Equal(h.checks.autoCompactions, []autoCompactionSet{{ws: "ws-fixer", off: true}, {ws: "ws-fixer", off: false}}) {
+		t.Fatalf("ResumeProduction = %v, auto-compactions %v; want it off at the pause and on at the resume", err, h.checks.autoCompactions)
+	}
+}
+
+func TestPauseProductionForUser(t *testing.T) {
+	cases := []struct {
+		name    string
+		arrange func(t *testing.T, h *harness)
+		// wantPaused is whether the repository stands paused afterwards.
+		wantPaused bool
+		// wantCompactions is how many auto-compaction changes the call made.
+		wantCompactions int
+	}{
+		{name: "running checks are paused", wantPaused: true, wantCompactions: 1},
+		{name: "checks already paused are done", arrange: func(t *testing.T, h *harness) { pauseProduction(t, h) }, wantPaused: true, wantCompactions: 1},
+		{name: "checks the config turns off are done", arrange: func(_ *testing.T, h *harness) { h.config.ProductionChecks = nil }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := production(t)
+			if tc.arrange != nil {
+				tc.arrange(t, h)
+			}
+
+			// Act
+			err := h.o.PauseProductionForUser(context.Background(), "ws-fixer")
+
+			// Assert
+			if err != nil || productionPaused(t, h) != tc.wantPaused || len(h.checks.autoCompactions) != tc.wantCompactions {
+				t.Fatalf("PauseProductionForUser = %v, paused %v, auto-compactions %v; want paused %v with %d changes",
+					err, productionPaused(t, h), h.checks.autoCompactions, tc.wantPaused, tc.wantCompactions)
+			}
+		})
+	}
+}
+
+func TestPauseProductionForUserAnswersAFailedPause(t *testing.T) {
+	// Arrange
+	cause := errors.New("disk I/O error")
+	h := production(t)
+	h.db.productionPauseErr = cause
+
+	// Act
+	err := h.o.PauseProductionForUser(context.Background(), "ws-fixer")
+
+	// Assert
+	if !errors.Is(err, cause) {
+		t.Fatalf("PauseProductionForUser = %v, want the cause", err)
 	}
 }
 
@@ -229,6 +306,8 @@ func TestAProductionPauseThatFailsSurfacesTheFailure(t *testing.T) {
 		op      string
 		// wantPaused is whether the pause stands despite the failure.
 		wantPaused bool
+		// resumes is whether a resume's own write lands before the failure.
+		resumes bool
 	}{
 		{
 			name:    "a pause the store cannot write pauses nothing",
@@ -253,6 +332,21 @@ func TestAProductionPauseThatFailsSurfacesTheFailure(t *testing.T) {
 				return err
 			},
 			op: opPauseProduction, wantPaused: true,
+		},
+		{
+			name:    "an auto-compaction the pause cannot turn off leaves the pause standing",
+			arrange: func(h *harness) { h.checks.autoCompactionErr = cause },
+			act: func(h *harness) error {
+				_, err := h.o.PauseProduction(context.Background(), theScope)
+				return err
+			},
+			op: opPauseProduction, wantPaused: true,
+		},
+		{
+			name:    "an auto-compaction the resume cannot turn back on leaves the checks resumed",
+			arrange: func(h *harness) { h.checks.autoCompactionErr = cause },
+			act:     func(h *harness) error { return h.o.ResumeProduction(context.Background(), theScope) },
+			op:      opResumeProduction, resumes: true,
 		},
 		{
 			name:    "a held brief that cannot be retired leaves the pause standing",
@@ -286,7 +380,7 @@ func TestAProductionPauseThatFailsSurfacesTheFailure(t *testing.T) {
 				t.Fatalf("records = %v, want an ERROR under %s carrying the repository and the cause", h.logs.Records(), tc.op)
 			}
 			h.db.productionPauseErr = nil
-			if want := tc.wantPaused || tc.op == opResumeProduction; productionPaused(t, h) != want {
+			if want := tc.wantPaused || (tc.op == opResumeProduction && !tc.resumes); productionPaused(t, h) != want {
 				t.Fatalf("paused = %v, want %v", !want, want)
 			}
 		})
@@ -373,8 +467,8 @@ func TestTheProductionStandingsSayWhatTheChipsDraw(t *testing.T) {
 	}{
 		{name: "a repository that checks no production is absent", harness: checked, arrange: func(*testing.T, *harness) {},
 			want: map[ids.RepoID]ProductionStanding{}},
-		{name: "checks with no mediator yet run", harness: production, arrange: func(*testing.T, *harness) {},
-			want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Dir: "<root>"}}},
+		{name: "running checks name the repository's lead", harness: production, arrange: func(*testing.T, *harness) {},
+			want: map[ids.RepoID]ProductionStanding{theRepository: {On: true, Mediator: "ws-fixer", Dir: "<root>"}}},
 		{name: "paused checks name their mediator", harness: production, arrange: func(t *testing.T, h *harness) {
 			toldProduction(t, h)
 			pauseProduction(t, h)

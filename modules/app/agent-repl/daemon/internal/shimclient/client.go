@@ -1699,6 +1699,12 @@ func (c *client) SetSessionEffort(ctx context.Context, req *shimv1.SetSessionEff
 	return unary(ctx, c, "set_session_effort", req, validateSetSessionEffortRequest, c.rpc.SetSessionEffort)
 }
 
+// SetSessionAutoCompaction turns the session's own compaction of a full
+// context on or off.
+func (c *client) SetSessionAutoCompaction(ctx context.Context, req *shimv1.SetSessionAutoCompactionRequest) (*shimv1.SetSessionAutoCompactionResponse, error) {
+	return unary(ctx, c, "set_session_auto_compaction", req, validateSetSessionAutoCompactionRequest, c.rpc.SetSessionAutoCompaction)
+}
+
 // SetSessionPermissionMode switches the session's permission mode.
 func (c *client) SetSessionPermissionMode(ctx context.Context, req *shimv1.SetSessionPermissionModeRequest) (*shimv1.SetSessionPermissionModeResponse, error) {
 	return unary(ctx, c, "set_session_permission_mode", req, validateSetSessionPermissionModeRequest, c.rpc.SetSessionPermissionMode)

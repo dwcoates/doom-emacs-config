@@ -362,6 +362,20 @@ func (f *verbsForwarder) interruptTurn(ctx context.Context, ws ids.WorkspaceID) 
 	return out.Turn, nil
 }
 
+// interruptTurnOf stops one named turn of a workspace when it is the one
+// running (merge.Deps.InterruptTurnOf), read out of the verbs.
+func (f *verbsForwarder) interruptTurnOf(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (bool, error) {
+	verbs, err := f.bound("a production pause ended its lead's span brief")
+	if err != nil {
+		return false, err
+	}
+	out, err := verbs.Interrupt(ctx, ws, workspace.InterruptTarget{Turn: true, Only: &turn}, true)
+	if err != nil {
+		return false, err
+	}
+	return out.Turn, nil
+}
+
 // status is a workspace subscription's status read (workspacesubs.Deps.Status),
 // read out of the verbs, which are built after the notifier.
 func (f *verbsForwarder) status(ctx context.Context, ws ids.WorkspaceID) (*agentreplv1.WorkspaceStatus, error) {
@@ -458,12 +472,20 @@ func (f *verbsForwarder) letQueueThroughAfterBypassTurn(ctx context.Context, ws 
 // built after the merge orchestrator.
 type deployChecks struct{ f *verbsForwarder }
 
-func (d deployChecks) CreateMediator(ctx context.Context, repoDir string, role wsm.MediatorRole, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
+func (d deployChecks) CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error) {
 	verbs, err := d.f.bound("the merge queue made a standing mediator")
 	if err != nil {
 		return wsm.Workspace{}, err
 	}
-	return verbs.CreateMediator(ctx, repoDir, role, agent)
+	return verbs.CreateMediator(ctx, repoDir, agent)
+}
+
+func (d deployChecks) SetAutoCompaction(ctx context.Context, ws ids.WorkspaceID, off bool) error {
+	verbs, err := d.f.bound("a production pause or resume set its lead's auto-compaction")
+	if err != nil {
+		return err
+	}
+	return verbs.SetAutoCompaction(ctx, ws, off)
 }
 
 func (d deployChecks) SetMediatorAgent(ctx context.Context, ws ids.WorkspaceID, agent *repoconfigv1.MediatorAgent) error {

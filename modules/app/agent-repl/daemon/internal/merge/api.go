@@ -176,6 +176,14 @@ type Orchestrator interface {
 	// production mediator is retired, and the mediator's running turn is
 	// interrupted (agentrepl.v1.UpdateProductionPause.pause).
 	PauseProduction(ctx context.Context, scope RepositoryScope) (ProductionPaused, error)
+	// PauseProductionForUser pauses the production checks of the repository
+	// WS leads for the user's prompt to it, answering checks already paused
+	// or off, and a workspace that leads no repository, as done (ruling B33,
+	// productionpause.go).
+	PauseProductionForUser(ctx context.Context, ws ids.WorkspaceID) error
+	// ProductionPauseOfLead answers the pause of the repository WS leads,
+	// its queue key, and whether WS leads its repository.
+	ProductionPauseOfLead(ctx context.Context, ws ids.WorkspaceID) (wsm.ProductionPause, wsm.RepoKey, bool, error)
 	// ResumeProduction resumes them; the first landing after it starts them
 	// again (agentrepl.v1.UpdateProductionPause.resume).
 	ResumeProduction(ctx context.Context, scope RepositoryScope) error
@@ -432,6 +440,12 @@ type Orchestrator interface {
 	// ServingWidened runs the mediation pass once this daemon serves
 	// workspaces no adoption of its own told it of (rollout.MergeMover).
 	ServingWidened(ctx context.Context)
+	// RetireProductionMediators retires every production mediator an earlier
+	// build recorded, whose checks the repository's lead took over (ruling
+	// B16): its children become the lead's and it is closed. It is run once
+	// this daemon is its state root's last, so no earlier build briefs or
+	// reopens a mediator under it (retireproduction.go).
+	RetireProductionMediators(ctx context.Context)
 	// ReturnPausedMerges puts every merge of WS a handover paused back at
 	// its place in line, dropping its merge lease and progress: WS waits on
 	// this daemon for its work to end, and its merge must not hold the
@@ -822,6 +836,10 @@ type Deps struct {
 	// interrupt does, answering whether one was running. A merge-tab
 	// interrupt reaches the session through it.
 	InterruptTurn InterruptTurnFunc
+	// InterruptTurnOf stops one named turn of a workspace when that turn is
+	// the one running, answering whether it was: a production pause ends the
+	// repository lead's span brief and never the user's own turn.
+	InterruptTurnOf InterruptTurnOfFunc
 	// CaptureDisplaced durably captures the user turn a merge displaces, at
 	// admission, so it is resubmitted EXACTLY ONCE at lease release even across
 	// a daemon bounce. It reports false when nothing was in flight.
@@ -922,7 +940,7 @@ type DeployCheckWorkspaces interface {
 	// CreateMediator makes a repository's standing mediator, in sight,
 	// unprompted, in remote control, on the model AGENT configures (the
 	// daemon's default when it names none).
-	CreateMediator(ctx context.Context, repoDir string, role wsm.MediatorRole, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
+	CreateMediator(ctx context.Context, repoDir string, agent *repoconfigv1.MediatorAgent) (wsm.Workspace, error)
 	// SetMediatorAgent records a standing mediator's model and picks its
 	// effort, which its session comes up at, and switches a live session to
 	// both; a shim absent, stood down or unreachable is no failure.
@@ -947,6 +965,9 @@ type DeployCheckWorkspaces interface {
 	// session's next start and ends the live session, starting none,
 	// answering whether the compaction stands owed with no session running.
 	OweCompaction(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+	// SetAutoCompaction records whether a lead's session compacts itself and
+	// switches a live session to it (workspace.Verbs.SetAutoCompaction).
+	SetAutoCompaction(ctx context.Context, ws ids.WorkspaceID, off bool) error
 	// ContextTokens answers the tokens of context a deploy check workspace's
 	// conversation holds now, 0 when it states none.
 	ContextTokens(ws ids.WorkspaceID) (int64, error)
@@ -1115,6 +1136,10 @@ type StopSessionFunc func(ctx context.Context, ws ids.WorkspaceID, force bool) e
 // returning the release. It reports false when the workspace has no live shim,
 // which is the sessionless merge's legal answer rather than a failure.
 type OccupancyFunc func(ws ids.WorkspaceID, holder string) (release func(), ok bool, err error)
+
+// InterruptTurnOfFunc stops workspace WS's turn TURN when it is the one
+// running, and reports whether it was.
+type InterruptTurnOfFunc func(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID) (bool, error)
 
 // InterruptTurnFunc stops one workspace's running turn and reports whether a
 // turn was running.

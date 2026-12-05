@@ -484,6 +484,9 @@ var migrations = []migration{
 	// which writes the tree, never makes.
 	{To: 243, Name: "space_tree_invariants", Kind: MigrationAdditive, DDL: spaceTreeInvariantsDDL},
 	{To: 244, Name: "retired_subsection_storage", Kind: MigrationContract, DDL: retiredSubsectionStorageDDL},
+	// IT IS ADDITIVE: two defaulted columns the previous build never names,
+	// and a kind it already reads off deploy_mediators (leads.go).
+	{To: 245, Name: "leads_consolidated", Kind: MigrationAdditive, DDL: leadsConsolidatedDDL},
 }
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work

@@ -574,10 +574,10 @@ func TestIsStandingName(t *testing.T) {
 	}
 }
 
-func TestEveryMediatorRolesNameIsAStandingName(t *testing.T) {
-	for _, role := range wsm.MediatorRoles {
-		if !IsStandingName(role.Name()) {
-			t.Errorf("%s's name %q is no standing name", role, role.Name())
+func TestEveryReservedLeadNameIsAStandingName(t *testing.T) {
+	for _, name := range wsm.ReservedLeadNames {
+		if !IsStandingName(name) {
+			t.Errorf("%q is no standing name", name)
 		}
 	}
 }

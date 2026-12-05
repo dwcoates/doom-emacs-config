@@ -27,32 +27,50 @@ import (
 // (wsm.Workspace.Mediator). The daemon makes it only for a queue
 // that has none, and reopens it when the user closed it.
 
-// mediatorRole is what tells one standing mediator from the other: the one
+// mediatorRole is what tells one checking lead from the other: the one
 // engine checks and briefs both (docs/investigations/
 // 2026-11-23-production-mediator-plan.md), and every way they differ is a
-// field here, never a branch on the role's name.
+// field here, never a branch on the lead's kind.
 type mediatorRole struct {
-	// role is the workspace's standing (wsm.Workspace.Mediator), and the
-	// table its record lives in.
-	role wsm.MediatorRole
+	// role is the kind of space the checking lead leads (wsm.Workspace.Leads):
+	// the merge queue, or the repository itself (ruling B16).
+	role wsm.SpaceKind
 	// agent is the section of a repository's lifecycle config that says how
-	// the role's mediator runs, nil when the role's checks are off.
+	// the role's lead runs, nil when the role's checks are off.
 	agent func(*repoconfigv1.LifecycleConfig) (*repoconfigv1.MediatorAgent, bool)
+	// made is whether the checks make the lead when the repository has none:
+	// the merge queue's lead. The repository's lead is registered with its
+	// repository, so a repository with none is a broken store, never a lead
+	// to make.
+	made bool
+	// ownWorktree is whether the lead works in a worktree of its own, brought
+	// to the main branch's tip before each brief (Refresh). The repository's
+	// lead works in the main checkout itself (ruling B34), which the queue's
+	// landings move.
+	ownWorktree bool
+	// configured is whether the repository's lifecycle config picks the
+	// lead's model and effort before each brief. The repository's lead is the
+	// workspace the user talks to, so the model and effort the user picked for
+	// it stand.
+	configured bool
 }
 
 // deployRole is the deploy mediator's: it checks each landing and holds the
 // queue until it decides.
 var deployRole = mediatorRole{
-	role: wsm.MediatorDeploy,
+	role: wsm.SpaceMergeQueue,
 	agent: func(cfg *repoconfigv1.LifecycleConfig) (*repoconfigv1.MediatorAgent, bool) {
 		return cfg.GetDeployChecks().GetAgent(), cfg.GetDeployChecks() != nil
 	},
+	made:        true,
+	ownWorktree: true,
+	configured:  true,
 }
 
-// productionRole is the production mediator's: it reviews the span between
-// landings and dispatches children, holding nothing.
+// productionRole is the repository's lead's: it reviews the span between
+// landings and dispatches children, holding nothing (ruling B16).
 var productionRole = mediatorRole{
-	role: wsm.MediatorProduction,
+	role: wsm.SpaceRepository,
 	agent: func(cfg *repoconfigv1.LifecycleConfig) (*repoconfigv1.MediatorAgent, bool) {
 		return cfg.GetProductionChecks().GetAgent(), cfg.GetProductionChecks() != nil
 	},
@@ -69,7 +87,7 @@ func (r mediatorRole) roleFields(fields dlog.Context) dlog.Context {
 // mediatorKey names one queue's standing mediator in one role, the key its
 // finding or making is serialized under.
 type mediatorKey struct {
-	role wsm.MediatorRole
+	role wsm.SpaceKind
 	repo wsm.RepoKey
 }
 
@@ -97,7 +115,7 @@ type standing struct {
 // mediator, served, since one made here (makeMediator) is owned from its
 // creation. A failed read is answered.
 func (o *orchestrator) mediatorStanding(ctx context.Context, r mediatorRole, repo wsm.RepoKey) (ids.WorkspaceID, ServingStanding, error) {
-	recorded, found, err := o.deps.DB.StandingMediatorOf(ctx, r.role, repo)
+	recorded, found, err := o.leadOfQueue(ctx, r.role, repo)
 	if err != nil || !found {
 		return "", ServedHere, err
 	}
@@ -127,7 +145,7 @@ func (o *orchestrator) mediateAdopted(ctx context.Context, ws ids.WorkspaceID) {
 	)
 	for _, r := range standingRoles {
 		var err error
-		repo, isMediator, err = o.deps.DB.StandingMediatorRepoOf(ctx, r.role, ws)
+		repo, isMediator, err = o.queueOfLead(ctx, r.role, ws)
 		if err != nil {
 			o.mediationFailed(ctx, r.roleFields(fields), logsite.Msg("could not read whether the adopted workspace is a mediator; a round its adoption owes waits for the queue's next pass"), err)
 			return
@@ -169,7 +187,7 @@ func (o *orchestrator) ServingWidened(ctx context.Context) {
 func (o *orchestrator) mediatorOf(ctx context.Context, r mediatorRole, q checkedQueue, fields dlog.Context) (standing, error) {
 	defer o.mediatorLocks.Lock(mediatorKey{role: r.role, repo: q.key})()
 	fields = r.roleFields(fields)
-	recorded, found, err := o.deps.DB.StandingMediatorOf(ctx, r.role, q.key)
+	recorded, found, err := o.deps.DB.LeadOf(ctx, r.role, q.repository.ID)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read the queue's mediator", withField(fields, "error", err.Error()))
 		return standing{}, err
@@ -204,15 +222,21 @@ func (o *orchestrator) mediatorOf(ctx context.Context, r mediatorRole, q checked
 // session's landing reads and which makes its finish the daemon's to land,
 // whichever brief it works.
 func (o *orchestrator) makeMediator(ctx context.Context, r mediatorRole, q checkedQueue, fields dlog.Context) (ids.WorkspaceID, error) {
-	fields = withField(r.roleFields(fields), "name", r.role.Name())
+	fields = r.roleFields(fields)
+	if !r.made {
+		err := fmt.Errorf("merge: repository %s has no %s lead: %w", q.key, r.role, wsm.ErrNoRepositoryLead)
+		o.deps.Log.Global().Error(opMediation, "the repository has no lead of its own space, which its registration makes; its checks wait", withField(fields, "error", err.Error()))
+		return "", err
+	}
+	fields = withField(fields, "name", wsm.MergeQueueLeadName)
 	agent, _ := r.agent(q.config)
-	made, err := o.deps.DeployChecks.CreateMediator(ctx, q.repository.Dir, r.role, agent)
+	made, err := o.deps.DeployChecks.CreateMediator(ctx, q.repository.Dir, agent)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "the mediator could not be made", withField(fields, "error", err.Error()))
-		return "", fmt.Errorf("merge: make the %s mediator %s: %w", r.role, r.role.Name(), err)
+		return "", fmt.Errorf("merge: make the %s mediator %s: %w", r.role, wsm.MergeQueueLeadName, err)
 	}
 	fields = withField(fields, "workspace", string(made.ID))
-	if err := o.deps.DB.RecordStandingMediator(ctx, r.role, q.key, made.ID); err != nil {
+	if err := o.deps.DB.RecordMergeQueueLead(ctx, q.key, made.ID); err != nil {
 		o.deps.Log.Global().Error(opMediation, "the mediator was made but could not be recorded", withField(fields, "error", err.Error()))
 		return "", fmt.Errorf("merge: record the %s mediator %s: %w", r.role, made.ID, err)
 	}
@@ -230,17 +254,21 @@ func (o *orchestrator) readyMediator(ctx context.Context, r mediatorRole, q chec
 		return standing{}, err
 	}
 	fields = withField(r.roleFields(fields), "mediator", string(mediator.ws))
-	if err := o.deps.DeployChecks.Refresh(ctx, mediator.ws); err != nil {
-		o.mediationFailed(ctx, fields, logsite.Msg("the mediator's worktree could not be brought to the main branch's tip; it is not briefed"), err)
-		return standing{}, fmt.Errorf("merge: refresh the %s mediator %s: %w", r.role, mediator.ws, err)
+	if r.ownWorktree {
+		if err := o.deps.DeployChecks.Refresh(ctx, mediator.ws); err != nil {
+			o.mediationFailed(ctx, fields, logsite.Msg("the mediator's worktree could not be brought to the main branch's tip; it is not briefed"), err)
+			return standing{}, fmt.Errorf("merge: refresh the %s mediator %s: %w", r.role, mediator.ws, err)
+		}
 	}
 	// THE MEDIATOR IS RECORDED BEFORE ITS MODEL AND EFFORT ARE PICKED, and so
 	// before the brief's delivery brings its session up at the pick: the
 	// session's landing reads the record.
-	agent, _ := r.agent(q.config)
-	if err := o.deps.DeployChecks.SetMediatorAgent(ctx, mediator.ws, agent); err != nil {
-		o.mediationFailed(ctx, fields, logsite.Msg("the mediator's model and effort could not be set; it is not briefed"), err)
-		return standing{}, fmt.Errorf("merge: set the %s mediator %s's model and effort: %w", r.role, mediator.ws, err)
+	if r.configured {
+		agent, _ := r.agent(q.config)
+		if err := o.deps.DeployChecks.SetMediatorAgent(ctx, mediator.ws, agent); err != nil {
+			o.mediationFailed(ctx, fields, logsite.Msg("the mediator's model and effort could not be set; it is not briefed"), err)
+			return standing{}, fmt.Errorf("merge: set the %s mediator %s's model and effort: %w", r.role, mediator.ws, err)
+		}
 	}
 	if err := o.show(ctx, r, mediator, fields); err != nil {
 		return standing{}, err
@@ -278,7 +306,7 @@ func (o *orchestrator) show(ctx context.Context, r mediatorRole, mediator standi
 // an earlier build hid, or the user hid, is shown again by the next pass.
 func (o *orchestrator) keepMediatorShown(ctx context.Context, r mediatorRole, q checkedQueue) {
 	fields := r.roleFields(dlog.Context{"repo": string(q.key)})
-	recorded, found, err := o.deps.DB.StandingMediatorOf(ctx, r.role, q.key)
+	recorded, found, err := o.deps.DB.LeadOf(ctx, r.role, q.repository.ID)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read the mediator to keep it shown", withField(fields, "error", err.Error()))
 		return
@@ -313,7 +341,7 @@ func (o *orchestrator) keepMediatorShown(ctx context.Context, r mediatorRole, q 
 // brief is submitted. A failure is recorded and left: the next brief states
 // its work in full again, which is no harm.
 func (o *orchestrator) markBriefed(ctx context.Context, r mediatorRole, q checkedQueue, fields dlog.Context) {
-	if err := o.deps.DB.MarkStandingMediatorBriefed(ctx, r.role, q.key); err != nil {
+	if err := o.deps.DB.MarkLeadBriefed(ctx, r.role, q.repository.ID); err != nil {
 		o.deps.Log.Global().Error(opMediation, "the mediator was briefed but could not be recorded so; its next brief states its work in full again", withField(r.roleFields(fields), "error", err.Error()))
 	}
 }
@@ -329,7 +357,7 @@ const QuietCheckCompactionTokens = 200_000
 // QuietCheckCompactionTokens: an approval that changed nothing leaves the
 // conversation warm for the next brief.
 func (o *orchestrator) noteQuietCheck(ctx context.Context, q wsm.RepoKey, fields dlog.Context) {
-	recorded, found, err := o.deps.DB.DeployMediatorOf(ctx, q)
+	recorded, found, err := o.leadOfQueue(ctx, wsm.SpaceMergeQueue, q)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read the deploy mediator to size its context; it is not compacted", withField(fields, "error", err.Error()))
 		return
@@ -362,7 +390,7 @@ func (o *orchestrator) noteQuietCheck(ctx context.Context, q wsm.RepoKey, fields
 // runs no summarizer, and its caller tells the rollout of the landing only
 // after it, on CTX, the mediation's lifetime.
 func (o *orchestrator) compactMediatorAfterRemediation(ctx context.Context, q wsm.RepoKey, fields dlog.Context) {
-	recorded, found, err := o.deps.DB.DeployMediatorOf(ctx, q)
+	recorded, found, err := o.leadOfQueue(ctx, wsm.SpaceMergeQueue, q)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read the deploy mediator to compact; it is not compacted", withField(fields, "error", err.Error()))
 		return
@@ -391,7 +419,7 @@ func (o *orchestrator) compactMediatorAfterRemediation(ctx context.Context, q ws
 // compaction runs off the decision's path, under the mediation's lifetime,
 // since it takes a summarizer's run.
 func (o *orchestrator) compactMediator(ctx context.Context, q wsm.RepoKey, why string, fields dlog.Context) {
-	recorded, found, err := o.deps.DB.DeployMediatorOf(ctx, q)
+	recorded, found, err := o.leadOfQueue(ctx, wsm.SpaceMergeQueue, q)
 	if err != nil {
 		o.deps.Log.Global().Error(opMediation, "could not read the deploy mediator to compact; it is not compacted", withField(fields, "error", err.Error()))
 		return
@@ -424,4 +452,44 @@ func (o *orchestrator) compactMediator(ctx context.Context, q wsm.RepoKey, why s
 		defer leave()
 		compact(life)
 	})
+}
+
+// A LEAD IS KEYED BY ITS REPOSITORY'S ID, the key of its stored kind, and a
+// queue by its git common directory, which nothing stores a map of: the
+// registered queues (registeredQueues) are the one map between the two.
+
+// leadOfQueue answers the lead of KIND of the repository whose queue is keyed
+// KEY, and whether it has one. A key no registered repository's queue has
+// answers none.
+func (o *orchestrator) leadOfQueue(ctx context.Context, kind wsm.SpaceKind, key wsm.RepoKey) (wsm.Lead, bool, error) {
+	queues, err := o.registeredQueues(ctx, opMediation)
+	if err != nil {
+		return wsm.Lead{}, false, err
+	}
+	for _, q := range queues {
+		if sameQueue(q.key, key) {
+			return o.deps.DB.LeadOf(ctx, kind, q.repository.ID)
+		}
+	}
+	return wsm.Lead{}, false, nil
+}
+
+// queueOfLead answers the queue key of the repository WS leads as KIND, and
+// whether WS leads one. A lead whose repository's queue is not registered is
+// a failure, answered.
+func (o *orchestrator) queueOfLead(ctx context.Context, kind wsm.SpaceKind, ws ids.WorkspaceID) (wsm.RepoKey, bool, error) {
+	repo, isLead, err := o.deps.DB.LeadRepoOf(ctx, kind, ws)
+	if err != nil || !isLead {
+		return "", false, err
+	}
+	queues, err := o.registeredQueues(ctx, opMediation)
+	if err != nil {
+		return "", false, err
+	}
+	for _, q := range queues {
+		if q.repository.ID == repo {
+			return q.key, true, nil
+		}
+	}
+	return "", false, fmt.Errorf("merge: the repository %s workspace %s leads as its %s has no registered queue", repo, ws, kind)
 }

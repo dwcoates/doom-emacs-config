@@ -95,7 +95,7 @@ func (o *orchestrator) RecordDirectLanding(ctx context.Context, report DirectLan
 		return "", err
 	}
 	landing := wsm.MergeLanding{Repo: key, Head: report.Head, Path: wsm.LandingDirect, Branch: report.Branch, Workspace: report.Caller, LandedAt: o.deps.Now()}
-	mediator, found, err := o.deps.DB.DeployMediatorOf(ctx, key)
+	mediator, found, err := o.deps.DB.LeadOf(ctx, wsm.SpaceMergeQueue, repository.ID)
 	if err != nil {
 		o.deps.Log.Global().Error(opRecordLanding, "could not read the repository's deploy mediator to classify a direct landing", dlog.WithCause(fields, err))
 		return "", err

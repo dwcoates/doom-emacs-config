@@ -1402,3 +1402,41 @@ func TestInterruptOfDetachedWorkSurfacesAFailedBringUpRead(t *testing.T) {
 		t.Fatalf("records = %+v, want the failed read recorded at error with its cause", f.log.logger.Records())
 	}
 }
+
+func TestAStopNamingItsTurnEndsOnlyThatTurn(t *testing.T) {
+	cases := []struct {
+		name string
+		// arrange shapes what runs.
+		arrange func(f *fixture)
+		only    wsm.TurnID
+		// wantKilled is whether the named turn is killed.
+		wantKilled bool
+	}{
+		{name: "the named turn running is killed", arrange: func(f *fixture) { runningTurn(f, 0) }, only: "t1", wantKilled: true},
+		{name: "another turn running is left running", arrange: func(f *fixture) { runningTurn(f, 0) }, only: "t-span"},
+		{name: "no turn running stops nothing", arrange: func(*fixture) {}, only: "t-span"},
+		{name: "no live session stops nothing", arrange: func(f *fixture) { f.hasSession = false }, only: "t-span"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.queue.withdrawn = true
+			tc.arrange(f)
+			only := tc.only
+
+			// Act
+			outcome, err := f.verbs.Interrupt(context.Background(), "w1", InterruptTarget{Turn: true, Only: &only}, true)
+
+			// Assert: no turn waiting on a bring-up is withdrawn, since the
+			// stop names its own turn.
+			if err != nil || outcome.Turn != tc.wantKilled || outcome.NothingRunning == tc.wantKilled || len(f.queue.withdraws) != 0 {
+				t.Fatalf("Interrupt = (%+v, %v), withdraws %v; want killed %v and nothing withdrawn", outcome, err, f.queue.withdraws, tc.wantKilled)
+			}
+			if killed := len(f.shim.killedTurns) == 1 && f.shim.killedTurns[0].Turn == "t1"; killed != tc.wantKilled {
+				t.Fatalf("killed turns = %+v, want the named turn killed %v", f.shim.killedTurns, tc.wantKilled)
+			}
+		})
+	}
+}

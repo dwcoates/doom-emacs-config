@@ -1527,7 +1527,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// A DEPLOY'S HOT RELOAD is drawn in the deploy mediator's feed of the
 	// repository this daemon is deployed from (hotreload.Tracker). The
 	// deploy, the rollout and the server each tell it what they did.
-	hotReload, err := newHotReloadTracker(git, p.DB, feedResolver, paths.Checkout, launcherDeployed(runtime.GOOS), log)
+	hotReload, err := newHotReloadTracker(p.DB, feedResolver, paths.Checkout, launcherDeployed(runtime.GOOS), log)
 	if err != nil {
 		return nil, err
 	}
@@ -1776,14 +1776,15 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	enqueueCompactions := &enqueuePrompts{awaitTurnEnd: fleet.AwaitTurnEnd}
 	deployConfig := deployConfigFiles(paths, log)
 	mergeOrchestrator, err := merge.New(merge.Deps{
-		DeployConfig:  deployConfig,
-		Meter:         p.Metrics,
-		QueueEvents:   merge.QueueObservers{queueNotices, edges},
-		Judgments:     followNotices,
-		HandBacks:     reportsRef,
-		Names:         verbsRef,
-		InterruptTurn: verbsRef.interruptTurn,
-		PublishHost:   relay.PublishHostWorkspace,
+		DeployConfig:    deployConfig,
+		Meter:           p.Metrics,
+		QueueEvents:     merge.QueueObservers{queueNotices, edges},
+		Judgments:       followNotices,
+		HandBacks:       reportsRef,
+		Names:           verbsRef,
+		InterruptTurn:   verbsRef.interruptTurn,
+		InterruptTurnOf: verbsRef.interruptTurnOf,
+		PublishHost:     relay.PublishHostWorkspace,
 		// The verbs own the roster's durable half and are built AFTER the
 		// orchestrator, so the republish reads them out of the forwarder.
 		PublishRegistry: verbsRef.publishRegistry("a merge landed"),
@@ -1972,6 +1973,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Summaries:  summaries,
 		Placements: verbs,
 		Merge:      mergeOrchestrator,
+		Production: mergeOrchestrator,
 		Imperative: buildImperativeJudge(p.Contracts, guard, headlessClient, paths.PromptsDir),
 		PromptsDir: paths.PromptsDir,
 		Panels:     server.Panels(topbarResolver, deployStamp(paths.BuiltSHA), log),
@@ -2191,6 +2193,19 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "branch_commits", Run: commitRecounter.Run},
 		{Name: "cache_lapse", Run: cacheKeeper.Run},
 		{Name: "owed_worktrees", Run: owedWorktrees.Run},
+		// THE PRODUCTION MEDIATORS ARE RETIRED ONLY BY THE STATE ROOT'S LAST
+		// DAEMON, as the owed worktrees are made: an earlier build still
+		// serving would brief, or reopen, a mediator retired under it.
+		{Name: "production_mediator_retirement", Run: func(ctx context.Context) error {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-lastDaemon():
+			}
+			mergeOrchestrator.RetireProductionMediators(ctx)
+			<-ctx.Done()
+			return ctx.Err()
+		}},
 		// THE DIGEST WATCH DIALS ONLY ONCE THE STANDALONE STEP HAS RETURNED,
 		// for the reason the persistent-wifi standing watch does.
 		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},

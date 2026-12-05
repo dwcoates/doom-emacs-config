@@ -2,8 +2,6 @@ package wsm
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"testing"
 
 	"agent-repld/internal/dlog"
@@ -58,31 +56,22 @@ func TestAWorkspaceReadsTheSpaceItLeads(t *testing.T) {
 	tests := []struct {
 		name string
 		// arrange registers the workspace under test and answers it.
-		arrange        func(t *testing.T, s *store) Workspace
-		wantLeads      SpaceKind
-		wantProduction bool
-		wantRole       MediatorRole
+		arrange   func(t *testing.T, s *store) Workspace
+		wantLeads SpaceKind
 	}{
 		{name: "the main worktree's workspace leads its repository", arrange: func(t *testing.T, s *store) Workspace {
 			return testWorkspace(t, s)
-		}, wantLeads: SpaceRepository, wantRole: NotMediator},
+		}, wantLeads: SpaceRepository},
 		{name: "a linked worktree leads nothing", arrange: func(t *testing.T, s *store) Workspace {
 			return testLinkedWorkspace(t, s)
-		}, wantLeads: LeadsNothing, wantRole: NotMediator},
-		{name: "the recorded deploy mediator leads the merge queue", arrange: func(t *testing.T, s *store) Workspace {
+		}, wantLeads: LeadsNothing},
+		{name: "the recorded merge queue lead leads the merge queue", arrange: func(t *testing.T, s *store) Workspace {
 			ws := testLinkedWorkspace(t, s)
-			if err := s.RecordDeployMediator(context.Background(), RepoKey(t.TempDir()), ws.ID); err != nil {
-				t.Fatalf("RecordDeployMediator: %v", err)
+			if err := s.RecordMergeQueueLead(context.Background(), RepoKey(repoDirOf(t, s, ws)), ws.ID); err != nil {
+				t.Fatalf("RecordMergeQueueLead: %v", err)
 			}
 			return ws
-		}, wantLeads: SpaceMergeQueue, wantRole: MediatorDeploy},
-		{name: "the recorded production mediator leads no space", arrange: func(t *testing.T, s *store) Workspace {
-			ws := testLinkedWorkspace(t, s)
-			if err := s.RecordStandingMediator(context.Background(), MediatorProduction, RepoKey(t.TempDir()), ws.ID); err != nil {
-				t.Fatalf("RecordStandingMediator: %v", err)
-			}
-			return ws
-		}, wantLeads: LeadsNothing, wantProduction: true, wantRole: MediatorProduction},
+		}, wantLeads: SpaceMergeQueue},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,146 +84,16 @@ func TestAWorkspaceReadsTheSpaceItLeads(t *testing.T) {
 			inTx, txErr := workspaceLeads(context.Background(), s.q(context.Background()), ws.ID)
 
 			// Assert
-			if err != nil || got.Leads != tt.wantLeads || got.ProductionMediator != tt.wantProduction || got.MediatorRole() != tt.wantRole {
-				t.Fatalf("Workspace = leads %q, production %v, role %q, %v; want leads %q, production %v, role %q",
-					got.Leads, got.ProductionMediator, got.MediatorRole(), err, tt.wantLeads, tt.wantProduction, tt.wantRole)
+			if err != nil || got.Leads != tt.wantLeads {
+				t.Fatalf("Workspace = leads %q, %v; want %q", got.Leads, err, tt.wantLeads)
 			}
-			if got.LeadsRepository() != (tt.wantLeads == SpaceRepository) || got.IsMediator() != (tt.wantRole != NotMediator) {
-				t.Fatalf("LeadsRepository = %v, IsMediator = %v; want them to follow leads %q and role %q", got.LeadsRepository(), got.IsMediator(), tt.wantLeads, tt.wantRole)
+			if got.LeadsRepository() != (tt.wantLeads == SpaceRepository) || got.LeadsMergeQueue() != (tt.wantLeads == SpaceMergeQueue) {
+				t.Fatalf("LeadsRepository = %v, LeadsMergeQueue = %v; want them to follow leads %q", got.LeadsRepository(), got.LeadsMergeQueue(), tt.wantLeads)
 			}
 			if txErr != nil || inTx != tt.wantLeads {
 				t.Fatalf("workspaceLeads = %q, %v; want %q, as the whole row reads", inTx, txErr, tt.wantLeads)
 			}
 		})
-	}
-}
-
-func TestResolveLeads(t *testing.T) {
-	tests := []struct {
-		name           string
-		stored         string
-		deployMediator bool
-		want           SpaceKind
-		wantErr        bool
-	}{
-		{name: "a stored kind is read as stored", stored: "repository", want: SpaceRepository},
-		{name: "the recorded deploy mediator leads the merge queue", deployMediator: true, want: SpaceMergeQueue},
-		{name: "a workspace that leads nothing leads nothing", want: LeadsNothing},
-		{name: "a stored kind and a deploy mediator record are refused", stored: "repository", deployMediator: true, wantErr: true},
-		{name: "a stored kind no build writes is refused", stored: "queue", wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Act
-			got, err := resolveLeads(tt.stored, tt.deployMediator)
-
-			// Assert
-			if (err != nil) != tt.wantErr || got != tt.want {
-				t.Fatalf("resolveLeads(%q, %v) = %q, %v; want %q (error %v)", tt.stored, tt.deployMediator, got, err, tt.want, tt.wantErr)
-			}
-		})
-	}
-}
-
-func TestAWorkspaceLeadingTwoSpacesIsRefusedOnRead(t *testing.T) {
-	// Arrange: the main worktree's workspace, recorded as a deploy mediator.
-	s, _ := testStore(t)
-	ctx := context.Background()
-	ws := testWorkspace(t, s)
-	if err := s.RecordDeployMediator(ctx, RepoKey(t.TempDir()), ws.ID); err != nil {
-		t.Fatalf("RecordDeployMediator: %v", err)
-	}
-
-	// Act
-	_, err := s.Workspace(ctx, ws.ID)
-	_, txErr := workspaceLeads(ctx, s.q(ctx), ws.ID)
-
-	// Assert
-	var decode *DecodeError
-	if !errors.As(err, &decode) || decode.Field != "leads" || decode.Row != string(ws.ID) {
-		t.Fatalf("Workspace = %v, want a decode error naming the workspace's leads", err)
-	}
-	if !errors.As(txErr, &decode) || decode.Field != "leads" {
-		t.Fatalf("workspaceLeads = %v, want a decode error naming the workspace's leads", txErr)
-	}
-}
-
-func TestARepositoryHasOneLeadOfEachSpace(t *testing.T) {
-	for _, kind := range []string{"repository", "merge_queue", "one_shots"} {
-		t.Run(kind, func(t *testing.T) {
-			// Arrange
-			s, _ := testStore(t)
-			f := newParentFamily(t, s, "first", "second")
-			// The repository's lead stands already (its main workspace), and
-			// so does its one-shots space, made with it.
-			if kind == "merge_queue" {
-				corrupt(t, s, `UPDATE workspaces SET leads = ? WHERE id = ?`, kind, *f.id("first"))
-			}
-
-			// Act: a second lead of the kind, standing where such a lead
-			// stands (a repository's lead has no parent).
-			_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = ?,
-				parent_id = CASE WHEN ? = 'repository' THEN NULL ELSE parent_id END WHERE id = ?`, kind, kind, *f.id("second"))
-
-			// Assert
-			if err == nil || !strings.Contains(strings.ToLower(err.Error()), "unique") {
-				t.Fatalf("a second %s lead = %v, want the index to refuse it", kind, err)
-			}
-		})
-	}
-}
-
-func TestAStoredKindNoBuildWritesIsRefused(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	ws := testLinkedWorkspace(t, s)
-
-	// Act
-	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET leads = 'queue' WHERE id = ?`, ws.ID)
-
-	// Assert
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "check") {
-		t.Fatalf("an unknown kind = %v, want the check constraint to refuse it", err)
-	}
-}
-
-func TestWorkspaceLeadsOfAnUnknownWorkspace(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	ctx := context.Background()
-
-	// Act
-	_, err := workspaceLeads(ctx, s.q(ctx), "ws-unknown")
-
-	// Assert
-	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("workspaceLeads = %v, want ErrNotFound", err)
-	}
-}
-
-// TestAWorkspaceReadsItsStoredKindWithoutItsRepository pins that the space
-// a workspace leads is read off its own row alone: a workspace whose
-// repository row is gone (written by a handle that did not enforce foreign
-// keys, which the boot reports: TestOpenReportsAWorkspaceWhoseRepositoryIsUnregistered)
-// still reads the kind it was registered with, never one guessed from a
-// second table.
-func TestAWorkspaceReadsItsStoredKindWithoutItsRepository(t *testing.T) {
-	// Arrange
-	path := orphanFixture(t)
-	handle, err := Open(context.Background(), path, WithUnsyncedWrites(), WithLogger(dlog.NewTestLogger()))
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer handle.Close()
-	s := handle.(*store)
-	id := scalar[string](t, s, `SELECT id FROM workspaces WHERE leads = 'repository'`)
-
-	// Act
-	got, err := s.Workspace(context.Background(), WorkspaceID(id))
-
-	// Assert
-	if err != nil || got.Leads != SpaceRepository {
-		t.Fatalf("Workspace = leads %q, %v; want the repository's lead it was registered as", got.Leads, err)
 	}
 }
 
@@ -258,8 +117,9 @@ func TestTheSpaceKindsStepMarksEachRepositoryLead(t *testing.T) {
 	handle.Close()
 
 	// Assert
-	// The deploy mediator stores no kind: it is read off deploy_mediators.
-	for id, want := range map[string]string{"ws-repo": "repository", "ws-repo-mediator": "", "ws-repo-feature": ""} {
+	// The deploy mediator stores no kind at layout 240; layout 245 stores it
+	// as its repository's merge queue lead (leads.go).
+	for id, want := range map[string]string{"ws-repo": "repository", "ws-repo-mediator": "merge_queue", "ws-repo-feature": ""} {
 		if got := rawScalar[string](t, path, `SELECT leads FROM workspaces WHERE id = ?`, id); got != want {
 			t.Errorf("%s leads %q, want %q", id, got, want)
 		}

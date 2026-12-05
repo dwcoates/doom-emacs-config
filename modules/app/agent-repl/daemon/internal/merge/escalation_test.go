@@ -195,7 +195,7 @@ func heldEscalation(t *testing.T, h *harness) ids.WorkspaceID {
 	if !m.EscalationTold {
 		return ""
 	}
-	mediator, found, err := h.db.DeployMediatorOf(context.Background(), mediationKey(h))
+	mediator, found, err := h.db.LeadOf(context.Background(), wsm.SpaceMergeQueue, theRepository)
 	if err != nil || !found {
 		t.Fatalf("DeployMediatorOf = (%v, %v), want the mediator the escalation was told to", found, err)
 	}
