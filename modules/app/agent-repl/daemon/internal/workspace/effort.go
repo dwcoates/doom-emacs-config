@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -98,7 +99,7 @@ func (f *Fleet) SetEffort(ctx context.Context, log dlog.Logger, ws ids.Workspace
 		})
 		return fmt.Errorf("set effort on %q: %w", ws, err)
 	}
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		// A SWITCH ITS OWN CALLER ABANDONED IS NO REFUSAL: the shim answered
 		// nothing (the daemon's exit, a cancelled request).
 		log.Info(opSetEffort, "the effort switch was abandoned: its caller's context ended before the shim answered", dlog.Context{

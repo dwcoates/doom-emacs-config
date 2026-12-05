@@ -8,6 +8,7 @@
 package deployedversion
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -137,7 +138,7 @@ func (l *Loop) Run(ctx context.Context) error {
 // failure at ERROR, a new version at INFO. The sinks are told only a change.
 func (l *Loop) resolve(ctx context.Context) {
 	v, err := Resolve(ctx, l.git, l.dir)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		return
 	}
 	if err != nil {

@@ -19,6 +19,7 @@ type fakeDB struct {
 	rows      map[ids.WorkspaceID]wsm.Workspace
 	repos     []wsm.Repository
 	owedErr   error
+	reposErr  error
 	settleErr error
 	readErr   error
 	settled   map[ids.WorkspaceID]string
@@ -65,6 +66,9 @@ func (d *fakeDB) Workspace(_ context.Context, id wsm.WorkspaceID) (wsm.Workspace
 }
 
 func (d *fakeDB) ListRepositories(context.Context) ([]wsm.Repository, error) {
+	if d.reposErr != nil {
+		return nil, d.reposErr
+	}
 	return d.repos, nil
 }
 
@@ -243,6 +247,8 @@ func TestMakeAllRecordsAStoreThatFails(t *testing.T) {
 	}{
 		{name: "the owed worktrees cannot be read", arrange: func(h *harness) { h.db.owedErr = errors.New("database is locked") },
 			message: "could not read the worktrees the spaces' leads owe; none is made until the next wake"},
+		{name: "the repositories cannot be read", arrange: func(h *harness) { h.db.reposErr = errors.New("database is locked") },
+			message: "could not read the repositories to make the worktrees the spaces' leads owe; none is made until the next wake"},
 		{name: "the settle cannot be written", arrange: func(h *harness) { h.db.settleErr = errors.New("database is locked") },
 			message: "could not record how making a lead's worktree ended; the debt stands"},
 	}
@@ -269,23 +275,38 @@ func TestMakeAllRecordsAStoreThatFails(t *testing.T) {
 	}
 }
 
-func TestADaemonStandingDownDuringTheReadIsNoFailure(t *testing.T) {
-	// Arrange: the store's read is cut short by the daemon's own end.
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	h := newHarness(t, succeed)
-	h.db.owedErr = context.Canceled
-
-	// Act
-	h.s.makeAll(ctx)
-
-	// Assert
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op}); ok {
-		t.Fatalf("records = %+v, want no error for a read the stand-down cut short", h.logs.Records())
+func TestADaemonStandingDownDuringAReadIsNoFailure(t *testing.T) {
+	tests := []struct {
+		name     string
+		cut      func(d *fakeDB)
+		wantStep string
+	}{
+		{name: "the owed worktrees' read", cut: func(d *fakeDB) { d.owedErr = context.Canceled },
+			wantStep: "reading the worktrees the spaces' leads owe"},
+		{name: "the repositories' read", cut: func(d *fakeDB) { d.reposErr = context.Canceled },
+			wantStep: "reading the repositories of the worktrees the spaces' leads owe"},
 	}
-	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op,
-		Message: "the daemon stood down while a read for the worktrees the spaces' leads owe was under way; the next daemon makes them"}); !ok {
-		t.Fatalf("records = %+v, want the stand-down recorded", h.logs.Records())
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the store's read is cut short by the daemon's own end.
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			h := newHarness(t, succeed)
+			tt.cut(h.db)
+
+			// Act
+			h.s.makeAll(ctx)
+
+			// Assert
+			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: op}); ok {
+				t.Fatalf("records = %+v, want no error for a read the stand-down cut short", h.logs.Records())
+			}
+			record, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: op,
+				Message: "the daemon stood down while a read for the worktrees the spaces' leads owe was under way; the next daemon makes them"})
+			if !ok || record.Context["step"] != tt.wantStep {
+				t.Fatalf("records = %+v, want the stand-down recorded at step %q", h.logs.Records(), tt.wantStep)
+			}
+		})
 	}
 }
 

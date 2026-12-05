@@ -28,6 +28,7 @@
 package branchcommits
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -152,7 +153,7 @@ func (r *Recounter) next() (ids.WorkspaceID, bool) {
 // recount counts one workspace's branch and records the count when it moved.
 func (r *Recounter) recount(ctx context.Context, ws ids.WorkspaceID) {
 	record, err := r.deps.DB.Workspace(ctx, ws)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		r.deps.Log.Global().Info(opRecount, "the daemon's exit cut a recount short before the workspace was read; the next turn close recounts", dlog.Context{
 			"workspace": string(ws), "cause": err.Error()})
 		return
@@ -179,7 +180,7 @@ func (r *Recounter) recount(ctx context.Context, ws ids.WorkspaceID) {
 		return
 	}
 	count, err := r.deps.Git.CountCommits(ctx, record.Dir, record.ParentBranch, record.Branch)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		fields["cause"] = err.Error()
 		log.Info(opRecount, "the daemon's exit cut a recount short before git answered; the next turn close recounts", fields)
 		return

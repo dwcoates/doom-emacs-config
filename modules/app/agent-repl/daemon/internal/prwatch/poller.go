@@ -1,6 +1,7 @@
 package prwatch
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"errors"
 	"fmt"
@@ -309,7 +310,7 @@ type followedTier struct {
 // OTHER, answering false when the store could not be read.
 func (w *Watcher) readTiers(ctx context.Context) (owned, others followedTier, ok bool) {
 	subs, err := w.deps.Store.LivePullRequestSubscriptions(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		// The Watcher is stopping: no fact about the store.
 		w.deps.Log.Debug(opPoll, "the poll stopped with its context", nil)
 		return owned, others, false
@@ -418,7 +419,7 @@ func (w *Watcher) pollOthers(ctx context.Context, queues *queueReads) (map[watch
 // and a spent rate limit is waited out. It answers how many it read.
 func (w *Watcher) pollLinked(ctx context.Context, followed map[watcherstore.PullRequestKey]bool) int {
 	prs, err := w.deps.Store.LinkedPullRequests(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		w.deps.Log.Debug(opLinked, "the linked pull requests' reads stopped with their context", nil)
 		return 0
 	}
@@ -797,7 +798,7 @@ func (w *Watcher) deliverOwed(ctx context.Context) {
 func deliverKind[T any](ctx context.Context, w *Watcher, noun string,
 	load func(context.Context) ([]T, error), notice func(Store, T) owedNotice) bool {
 	owed, err := load(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		w.deps.Log.Debug(opNotice, "the delivery stopped with its context", nil)
 		return false
 	}

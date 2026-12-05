@@ -30,6 +30,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/standdown"
 	"agent-repld/internal/wsm"
 )
 
@@ -128,7 +129,7 @@ func (s *Service) standDown(log dlog.Logger, step string, cause error) {
 func (s *Service) makeAll(ctx context.Context) {
 	log := s.deps.Log.Global()
 	owed, err := s.deps.DB.OwedWorktrees(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		s.standDown(log, "reading the worktrees the spaces' leads owe", err)
 		return
 	}
@@ -140,7 +141,7 @@ func (s *Service) makeAll(ctx context.Context) {
 		return
 	}
 	repos, err := s.deps.DB.ListRepositories(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		s.standDown(log, "reading the repositories of the worktrees the spaces' leads owe", err)
 		return
 	}
@@ -180,7 +181,7 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 			cause = fmt.Errorf("git ran past %s: %w", s.deps.Bound, cause)
 		}
 	}
-	if cause != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, cause) {
 		// THE DAEMON IS STANDING DOWN: the step was cut short, which says
 		// nothing about the worktree, so the debt stands for the next daemon.
 		log.Info(op, "the daemon stood down while a lead's worktree was being made; the next daemon makes it", dlog.WithCause(fields, cause))
@@ -190,7 +191,7 @@ func (s *Service) make(ctx context.Context, lead wsm.Workspace, repos []wsm.Repo
 	if cause != nil {
 		failure = cause.Error()
 	}
-	if err := s.deps.DB.SettleOwedWorktree(ctx, lead.ID, failure); err != nil && ctx.Err() != nil {
+	if err := s.deps.DB.SettleOwedWorktree(ctx, lead.ID, failure); standdown.CutShort(ctx, err) {
 		log.Info(op, "the daemon stood down before a lead's worktree was settled; the next daemon settles it", dlog.WithCause(fields, err))
 		return
 	} else if err != nil {

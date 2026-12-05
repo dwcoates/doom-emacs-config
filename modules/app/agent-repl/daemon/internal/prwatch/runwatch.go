@@ -1,6 +1,7 @@
 package prwatch
 
 import (
+	"agent-repld/internal/standdown"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -117,7 +118,7 @@ func (w *Watcher) Wake() {
 // subscription when it finished.
 func (w *Watcher) pollRuns(ctx context.Context) {
 	subs, err := w.deps.Store.LiveGithubWorkflowRunSubscriptions(ctx)
-	if err != nil && ctx.Err() != nil {
+	if standdown.CutShort(ctx, err) {
 		w.deps.Log.Debug(opRunPoll, "the run poll stopped with its context", nil)
 		return
 	}
