@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar overhaul: a space's members are its lead's children</title>
+<!--
+  Design exploration only. A static mock of the sidebar once a space's
+  members are its lead's children, one tree rooted at the repository's lead,
+  the merge queue and the one-shots being subsections with a ring. Every row is the one standard OPEN row. Its colors, sizes and glyphs
+  are copied from webapp/src/styles.css and proto/vocab/render-colors.json;
+  nothing here is production code. Every workspace and repository name is
+  invented.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #6b7280;
+  --repo-head-expanded: #9ca3af;
+  --repo-head-collapsed: #4b5563;
+  --border: #e5e7eb;
+  --card: #eef1f4;
+  --sidebar-base: #ffffff;
+  --blocked: #a21caf;
+  --ok: #16a34a;
+  --err: #dc2626;
+  --async: #f59e0b;
+  --init: #3366cc;
+  --orange: #cc4d00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --fg: #f1efe9;
+    --muted: #898782;
+    --repo-head-expanded: #d2cfc8;
+    --repo-head-collapsed: #898782;
+    --border: #2a2a2a;
+    --card: #2c2c2c;
+    --sidebar-base: #1a1a1a;
+    --blocked: #7d4bcf;
+    --ok: #318c2f;
+    --err: #c0303b;
+    --async: #bc8d05;
+    --init: #4e70b3;
+    --orange: #c26404;
+  }
+}
+:root {
+  --sidebar-ground: color-mix(in srgb, var(--sidebar-base) 88%, #000000);
+  --highlight-grey: color-mix(in srgb, white 4.4%, color-mix(in srgb, var(--card) 69%, var(--sidebar-base)));
+  --tab-number-color: color-mix(in srgb, var(--muted) 85%, black);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 1.2rem 1.4rem 3rem;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+h1 { font-size: 1.15rem; margin: 0 0 0.3rem; }
+h2 { font-size: 0.95rem; margin: 1.6rem 0 0.6rem; color: var(--muted); font-weight: 600; }
+.intro { color: var(--muted); font-size: 0.85rem; max-width: 74rem; line-height: 1.45; margin: 0 0 0.5rem; }
+.rules { color: var(--muted); font-size: 0.85rem; max-width: 74rem; line-height: 1.45; margin: 0 0 0.6rem; padding-left: 1.2rem; }
+.rules b { color: var(--fg); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 300px); gap: 1.4rem; align-items: start; }
+.opt-title { font-size: 0.9rem; font-weight: 700; margin: 0 0 0.45rem; }
+.opt-title span { color: var(--muted); font-weight: 400; }
+.notes { margin: 0.6rem 0 0; padding: 0 0 0 1rem; font-size: 0.78rem; line-height: 1.4; color: var(--muted); }
+.notes li { margin-bottom: 0.25rem; }
+.notes b { color: var(--fg); font-weight: 600; }
+.notes .ask { color: var(--orange); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; max-width: 74rem; font-size: 0.8rem; color: var(--muted); margin: 0.3rem 0 0; }
+.legend > div { display: flex; align-items: baseline; gap: 0.4rem; }
+.legend .mq-word { font-size: 0.8rem; }
+
+/* ---- the rail, copied from #ws-sidebar ---- */
+.rail {
+  width: 300px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--sidebar-ground);
+  box-shadow: 0 2px 14px color-mix(in srgb, #000000 30%, transparent);
+  font-size: 14px;
+  --row-pad-y: 0.14rem;
+  --row-pad-right: 0.7rem;
+  --row-gap: 0.45rem;
+  --tab-number-w: 0.85rem;
+  --ws-mark: 9px;
+  --mark-center: calc(0.9rem - 0.4rem + var(--tab-number-w) + 0.1rem + var(--row-gap) + var(--ws-mark) / 2);
+  padding-bottom: 0.5rem;
+}
+.sb-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  height: 2.4rem; padding: 0 0.7rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600; font-size: 0.95rem;
+}
+
+/* THE TITLE AND THE SECTION HEADING ARE ONE KIND OF SWITCHER: a button
+   with a caret, whose click drops a menu of the choices with a check on the
+   one shown (src/sidebar/threads.ts, .sb-title and .sb-apps-menu). */
+:root { --sidebar-menu-bg: #f7f8fa; }
+@media (prefers-color-scheme: dark) { :root { --sidebar-menu-bg: #262626; } }
+.anchor { position: relative; display: inline-flex; }
+.title {
+  display: inline-flex; align-items: center; gap: 4px; font: inherit;
+  font-weight: 600; font-size: 0.95rem; color: var(--fg); background: none; border: 0;
+  padding: 3px 6px; margin-left: -6px; border-radius: 6px; cursor: pointer;
+}
+.title:hover, .title.open { background: var(--card); }
+.caret { color: var(--muted); font-size: 0.75em; transition: transform .15s; }
+.title.open .caret { transform: rotate(180deg); }
+.menu {
+  position: absolute; top: calc(100% + 4px); left: -6px; width: max-content; white-space: nowrap;
+  background: var(--sidebar-menu-bg); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 2px 14px color-mix(in srgb, #000000 30%, transparent); padding: 4px; z-index: 5;
+}
+.menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 0; background: none; color: var(--fg); font: inherit; font-size: 13px;
+  padding: 7px 10px; border-radius: 6px; cursor: pointer;
+}
+.menu button:hover { background: var(--card); }
+.menu .check { width: 12px; color: var(--muted); }
+.menu .paren { color: var(--muted); font-size: 0.85em; }
+/* The section heading: today's purple, in normal capitals, with its
+   parenthetical after the name. */
+.section-head { padding: 0.45rem 0.7rem 0.2rem; }
+.section-head .title { font-size: 0.8rem; font-weight: 700; color: var(--blocked); }
+.section-head .paren { color: var(--muted); font-weight: 400; font-size: 0.85em; }
+
+/* ---- space headers: a repospace and a subsection ---- */
+.repo-head, .sub-head { cursor: pointer; border-radius: 5px; }
+.repo-head {
+  display: flex; align-items: center; gap: 0.4rem;
+  padding: 0.32rem 0.7rem 0.18rem;
+  font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700;
+  color: var(--repo-head-expanded);
+}
+.repo-head .n { color: var(--muted); font-weight: 400; font-size: 0.85em; text-transform: none; }
+.sub-head {
+  display: flex; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.7rem 0.15rem 1.55rem;
+  font-size: 0.7rem; letter-spacing: 0.04em; font-weight: 600;
+  color: var(--repo-head-expanded);
+  background: var(--sidebar-ground);
+}
+.sub-head .cnt { color: var(--repo-head-expanded); font-weight: 400; }
+.folded > .repo-head, .folded > .sub-head { color: var(--repo-head-collapsed); }
+.folded > .sub-head .cnt { color: var(--repo-head-collapsed); }
+.repo-head:hover, .sub-head:hover, .repo-head.selected, .sub-head.selected { background: var(--highlight-grey); }
+.folded > .body { display: none; }
+.sub-head .mq-word { margin-left: 0.15rem; letter-spacing: normal; font-weight: 400; }
+
+/* THE RINGED SUBSECTIONS: the feed's selected-bubble ring (.bubble.entry-selected,
+   a 0.5px outline), canonical purple for the merge queue while it runs,
+   canonical orange while it is paused, grey for the one-shots. Drawn on a
+   layer over the space, inset from the rail's edges, so no row moves. */
+.ring { position: relative; margin: 0.15rem 0 0.2rem; }
+.ring::after {
+  content: ""; position: absolute; inset: 0 0.25rem; pointer-events: none;
+  border-radius: 6px; outline: 0.5px solid var(--muted); outline-offset: -0.5px;
+}
+.ring.queue::after { outline-color: var(--blocked); }
+.ring.queue.paused::after { outline-color: var(--orange); }
+.ring > .sub-head { background: none; }
+.mq-glyph { color: var(--blocked); }
+.paused .mq-glyph { color: var(--orange); }
+.paused > .sub-head .label { color: var(--orange); }
+
+/* A family's guide, down from the mark of the row (or the header) above. */
+.nest { position: relative; }
+.nest::before {
+  content: ""; position: absolute; top: 0; bottom: 0;
+  left: calc(var(--parent-indent, 0rem) + var(--mark-center) - 0.5px);
+  border-left: 1px solid var(--border);
+}
+
+/* ---- THE ONE STANDARD ROW ---- */
+.row {
+  display: flex; align-items: center; gap: var(--row-gap);
+  padding: var(--row-pad-y) var(--row-pad-right) var(--row-pad-y) calc(0.9rem + var(--row-indent, 0rem));
+  border-radius: 5px; cursor: pointer; min-width: 0;
+}
+.row:hover, .ws.current > .row { background: var(--highlight-grey); }
+.sb-num {
+  flex: 0 0 auto; width: var(--tab-number-w);
+  margin-left: calc(-0.4rem - var(--row-indent, 0rem)); margin-right: calc(0.1rem + var(--row-indent, 0rem));
+  text-align: right; color: var(--tab-number-color); font-size: 0.62rem; font-variant-numeric: tabular-nums;
+}
+.st { flex: 0 0 auto; width: var(--ws-mark); height: var(--ws-mark); border-radius: 50%; }
+.st.glyph { border-radius: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; height: 13px; }
+.st.red { background: var(--err); }
+.st.green { background: var(--ok); }
+.st.yellow { background: var(--async); }
+.st.blue { background: var(--init); }
+.st.grey { background: var(--muted); opacity: 0.7; }
+.st.hollow { background: none; border: 1px solid var(--muted); }
+.st.merged { color: var(--ok); opacity: 0.7; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--repo-head-expanded); font-size: 13px; min-width: 0; }
+.name.viewed, .name.waiting { color: var(--muted); }
+.name.working { color: color-mix(in srgb, var(--err) 70%, var(--fg)); }
+.when { margin-left: auto; flex: 0 0 auto; font-size: 0.68rem; color: var(--muted); opacity: 0.75; font-variant-numeric: tabular-nums; }
+.when.pr { color: var(--ok); opacity: 1; }
+.when.q { color: var(--blocked); opacity: 1; }
+
+/* THE ONE PURPLE WORD: today's queue label (.sb-mq-label). */
+.mq-word { flex: 0 0 auto; color: var(--blocked); font-size: 0.65rem; white-space: nowrap; }
+.mq-word.paused { color: var(--orange); }
+.reenqueue {
+  flex: 0 0 auto; border: 0; background: none; color: var(--muted);
+  font: inherit; font-size: 0.75rem; line-height: 1; padding: 0 0.1rem; cursor: pointer;
+}
+.reenqueue:hover { color: var(--fg); }
+</style>
+</head>
+<body>
+<h1>Sidebar overhaul: a space's members are its lead's children</h1>
+<p class="intro">The structure this mock draws:</p>
+<ul class="rules">
+  <li><b>A space's members are its lead's children, and nothing else.</b> Filing a workspace into a subsection makes it a child of the subsection's hidden lead. A workspace a lead dispatches is a member of its space.</li>
+  <li><b>One tree:</b> the repository's lead is the root. Each subsection's lead, the one-shots' lead and the merge queue's lead are its children, as is every workspace in no subsection.</li>
+  <li><b>One indentation rule:</b> a child stands one step in from its lead, along a guide. A hidden lead stands where its header does, so a repository's children stand at the left edge, and a subsection's one step in from its header. A parent workspace is its own lead, and its children nest under it the same way.</li>
+  <li><b>The merge queue and the one-shots are subsections</b> with a ring: purple for the queue (orange while it is paused), grey for the one-shots. They sit at the bottom of their repository, the queue last, and are drawn only while they have members.</li>
+  <li><b>A workspace is drawn once.</b> While its merge is queued it is the queue lead's child, drawn in the queue only.</li>
+  <li><b>The section heading names the section shown</b> (Open, Recently Merged or Backlog) with today's parenthetical, in normal capitals. A click on it drops a menu of the three, as the Workspaces title at the top does.</li>
+  <li><b>A click on a space's header selects the space</b> (showing its lead's feed), and a second click on the selected header folds or unfolds it. A click in the sidebar outside the selected space deselects it. A click outside the sidebar, such as in the composer, does nothing.</li>
+  <li><b>While a space is selected and unfolded, <code>M-&lt;number&gt;</code> reaches only its members</b>, in whichever section is shown (in the merge queue, by queue place). Selecting a member keeps the keys on the space, and a shift-click on a member narrows them to that member. The Emacs tab bar does not change.</li>
+</ul>
+<div class="legend" id="legend"></div>
+
+<h2>The proposal</h2>
+<div class="grid" id="columns"></div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- the scene
+// THE WORDS: one closed list the daemon owns, one word each. A member waiting
+// in line has no word: its grey name says it.
+const WORDS = [
+  ["rebasing", "head, onto the main branch"],
+  ["building", "head"],
+  ["testing", "head, running the gate"],
+  ["fixing", "a repair of failed tests or a conflict"],
+  ["deploying", "head, rolling out"],
+  ["checking", "held for the deploy check"],
+  ["paused", "the queue is paused at this merge"],
+  ["evicted", "left the queue without landing"],
+];
+// The merge queue's members, in order. A member is the workspace actually
+// merging; it is drawn here only, wherever it was filed before.
+const QUEUE = [
+  { id: "billing-export-csv", word: "evicted", evicted: true, mark: "green", when: "9m" },
+  { id: "cache-warmup-flag", waiting: true, place: 2, when: "6m" },
+  { id: "parser-unicode-fix", word: "fixing", mark: "red", tint: "working", when: "2m 05s" },
+  { id: "retry-jitter", waiting: true, place: 1, when: "14m" },
+  { id: "ledger-sync-retry", word: "deploying", head: true, mark: "green", clock: "4m 12s" },
+];
+// How far along its steps an active member is: the furthest is drawn highest.
+const STEP_RANK = { rebasing: 1, building: 2, testing: 3, fixing: 3, deploying: 4, checking: 5 };
+// THE QUEUE'S ORDER, top to bottom: its active members, the one furthest
+// along highest; then its waiting members by their place in line; then its
+// evicted members. (Its lead's own workspaces stand above all of these.)
+function queueOrder(members) {
+  const active = members.filter((m) => !m.waiting && !m.evicted).sort((a, b) => STEP_RANK[b.word] - STEP_RANK[a.word]);
+  const waiting = members.filter((m) => m.waiting).sort((a, b) => a.place - b.place);
+  const evicted = members.filter((m) => m.evicted);
+  return [...active, ...waiting, ...evicted];
+}
+// A SPACE'S ORDER: the workspaces its lead created above its other members.
+function spaceOrder(members) {
+  return [...members.filter((m) => m.byLead), ...members.filter((m) => !m.byLead)];
+}
+// Each space's ONE set of rows: its lead's children. A subsection's lead,
+// the one-shots' lead and the queue's lead are children of the repository's
+// lead, drawn as their headers.
+const REPOS = [
+  {
+    name: "orchard",
+    members: [
+      { id: "onboarding-copy", mark: "green", when: "12m", pr: true },
+      { id: "prod-alert-fix", mark: "red", when: "3m", tint: "working", byLead: true },
+      { id: "hotfix-null-guard", mark: "green", when: "22m", byLead: true },
+    ],
+    spaces: [
+      { kind: "sub", name: "Release notes", members: [
+        { id: "release-notes-bot", mark: "yellow", when: "8m", kids: [
+          { id: "changelog-scrape", mark: "red", when: "40s", tint: "working" },
+        ] },
+        { id: "metrics-dashboard", mark: "red", when: "1m 03s", tint: "working" },
+      ] },
+      { kind: "sub", name: "Search revamp", members: [
+        { id: "query-planner", mark: "green", when: "2h", kids: [
+          { id: "planner-bench", mark: "blue", when: "0s" },
+        ] },
+        { id: "reindex-sweep", mark: "yellow", when: "7m", byLead: true },
+        { id: "index-shards", mark: "green", when: "1d", viewed: true },
+      ] },
+      { kind: "oneshots", name: "One-shots", members: [
+        { id: "typo-readme", mark: "red", when: "20s", tint: "working" },
+        { id: "bump-lockfile", mark: "green", when: "4m" },
+      ] },
+      { kind: "queue", name: "Merge queue", members: QUEUE,
+        // The queue lead's own workspace: a fix it created, not a merge.
+        others: [{ id: "deploy-check-flake", mark: "red", when: "1m 40s", tint: "working", byLead: true }] },
+    ],
+  },
+  {
+    name: "lantern",
+    members: [{ id: "font-fallback", mark: "red", when: "2m 10s", tint: "working", byLead: true }],
+    spaces: [
+      { kind: "sub", name: "Rendering", members: [
+        { id: "shader-cache", mark: "green", when: "5m", viewed: true },
+        { id: "hdr-preview", mark: "green", when: "31m" },
+      ] },
+    ],
+  },
+];
+const MERGED = [
+  { repo: "orchard", rows: [
+    { id: "token-rotation", when: "2h" },
+    { id: "lint-config", when: "5h" },
+    { id: "retry-backoff", when: "yesterday" },
+  ] },
+  { repo: "lantern", rows: [{ id: "gamma-correction", when: "1d" }] },
+];
+const BACKLOG = [
+  { repo: "orchard", rows: [
+    { id: "dark-mode-icons", when: "3d" },
+    { id: "csv-import", when: "6d" },
+  ] },
+  { repo: "lantern", rows: [{ id: "hdr-tonemap", when: "2w" }] },
+];
+
+// ---------------------------------------------------------------- dom helpers
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// The ONE row: every space and every section draws a workspace through this.
+// A queue member passes its word, and an evicted one its control.
+function standardRow(r, ctx, number, depth) {
+  const ws = el("div", "ws");
+  ws.style.setProperty("--row-indent", (depth * 1.2) + "rem");
+  if (r.id === ctx.state.selected) ws.classList.add("current");
+  const row = el("div", "row");
+  row.appendChild(el("span", "sb-num", number === undefined ? "" : String(number)));
+  row.appendChild(r.mark === "merged" ? el("span", "st glyph merged", "✓") : el("span", "st " + r.mark));
+  const name = el("span", "name", r.id);
+  if (r.viewed) name.classList.add("viewed");
+  if (r.tint) name.classList.add(r.tint);
+  row.appendChild(name);
+  if (r.word) row.appendChild(el("span", "mq-word" + (r.word === "paused" ? " paused" : ""), r.word));
+  if (r.evicted) {
+    const b = el("button", "reenqueue", "↻");
+    b.title = "Put the merge back in line (discard is in the row's menu)";
+    b.addEventListener("click", (e) => e.stopPropagation());
+    row.appendChild(b);
+  }
+  const w = el("span", "when", r.when);
+  if (r.pr) w.classList.add("pr");
+  if (r.whenClass) w.classList.add(r.whenClass);
+  row.appendChild(w);
+  ws.appendChild(row);
+  ws.addEventListener("click", (e) => {
+    e.stopPropagation();
+    ctx.state.selected = r.id;
+    // Selecting a member of the selected space keeps the space selected, and
+    // so the keys on its members; a row outside it lifts the confinement.
+    const space = ws.closest("[data-space]");
+    if (!space || space.dataset.space !== ctx.state.space) ctx.state.space = null;
+    ctx.redraw();
+  });
+  return ws;
+}
+
+// A queue member as a standard row's input: one waiting in line is grey with
+// no word, and an active one has its own status mark and its word.
+function memberRow(m, paused) {
+  if (m.waiting) return { id: m.id, mark: "grey", tint: "waiting", when: m.when };
+  if (m.head) return { id: m.id, mark: m.mark, word: paused ? "paused" : m.word, when: m.clock, whenClass: "q" };
+  return { id: m.id, mark: m.mark, word: m.word, tint: m.tint, when: m.when, evicted: m.evicted };
+}
+
+// ---------------------------------------------------------------- drawing
+// A workspace and its own children, the children one step in under a guide.
+function family(r, ctx, depth) {
+  const box = el("div");
+  box.appendChild(standardRow(r, ctx, ctx.tab(), depth));
+  if (r.kids) {
+    const kids = el("div", "nest");
+    kids.style.setProperty("--parent-indent", (depth * 1.2) + "rem");
+    for (const k of r.kids) kids.appendChild(family(k, ctx, depth + 1));
+    box.appendChild(kids);
+  }
+  return box;
+}
+
+
+// A space's header. A click selects the space; a click on the selected
+// space's header folds or unfolds it.
+function spaceHeader(cls, key, parts, ctx) {
+  const head = el("div", cls + (ctx.state.space === key ? " selected" : ""));
+  for (const p of parts) head.appendChild(p);
+  head.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (ctx.state.space === key) ctx.state.folded[key] = !ctx.state.folded[key];
+    else {
+      ctx.state.space = key;
+      ctx.state.selected = null;
+    }
+    ctx.redraw();
+  });
+  return head;
+}
+
+function subsection(space, repo, ctx) {
+  const key = repo.name + "/" + space.name;
+  const queue = space.kind === "queue";
+  const paused = queue && ctx.variant.paused;
+  const folded = !!ctx.state.folded[key];
+  const cls = [];
+  if (space.kind !== "sub") cls.push("ring");
+  if (queue) cls.push("queue");
+  if (paused) cls.push("paused");
+  if (folded) cls.push("folded");
+  const box = el("div", cls.join(" "));
+  box.dataset.space = key;
+  const parts = [];
+  if (queue) parts.push(el("span", "mq-glyph", "⇄"));
+  parts.push(el("span", "label", paused ? space.name + " · paused" : space.name));
+  parts.push(el("span", "cnt", String(space.members.length + (space.others || []).length)));
+  // A folded queue still says what its head is doing.
+  if (queue && folded) parts.push(el("span", "mq-word" + (paused ? " paused" : ""), paused ? "paused" : queueOrder(QUEUE)[0].word));
+  box.appendChild(spaceHeader("sub-head", key, parts, ctx));
+  // The lead's children, one step in from the header along its guide. The
+  // workspaces the lead created come first, with tab numbers and no mark of
+  // their own. The queue's merges follow in the queue's order, numbered by
+  // their place in it.
+  const body = el("div", "body nest");
+  for (const m of space.others || []) body.appendChild(family(m, ctx, 1));
+  if (queue) queueOrder(space.members).forEach((m, i) => body.appendChild(standardRow(memberRow(m, paused), ctx, i + 1, 1)));
+  else for (const m of spaceOrder(space.members)) body.appendChild(family(m, ctx, 1));
+  box.appendChild(body);
+  return box;
+}
+
+function drawOpen(body, ctx) {
+  for (const repo of REPOS) {
+    const box = el("div", ctx.state.folded[repo.name] ? "folded" : "");
+    box.dataset.space = repo.name;
+    box.appendChild(spaceHeader("repo-head", repo.name, [el("span", "", repo.name)], ctx));
+    const inner = el("div", "body");
+    // The repository's lead's children stand at the left edge: its loose
+    // workspaces, then its subsections' headers.
+    for (const m of spaceOrder(repo.members)) inner.appendChild(family(m, ctx, 0));
+    for (const space of repo.spaces) inner.appendChild(subsection(space, repo, ctx));
+    box.appendChild(inner);
+    body.appendChild(box);
+  }
+}
+
+function drawBand(body, groups, mark, ctx) {
+  for (const g of groups) {
+    const h = el("div", "repo-head");
+    h.appendChild(el("span", "", g.repo));
+    h.appendChild(el("span", "n", String(g.rows.length)));
+    body.appendChild(h);
+    for (const r of g.rows) body.appendChild(standardRow({ id: r.id, when: r.when, mark }, ctx, undefined, 0));
+  }
+}
+
+// A SWITCHER: the button names the choice shown, with its parenthetical and
+// the caret; a click drops the menu, and a choice switches and closes it. A
+// click anywhere else closes it.
+function switcher(state, key, choices, redraw) {
+  const anchor = el("span", "anchor");
+  const shown = key === "app" ? "workspaces" : state.section;
+  const [, label, paren] = choices.find(([k]) => k === shown);
+  const title = el("button", "title");
+  title.appendChild(el("span", "", label));
+  if (paren) title.appendChild(el("span", "paren", paren));
+  title.appendChild(el("span", "caret", "▾"));
+  const menu = el("div", "menu");
+  menu.hidden = true;
+  for (const [k, l, pr] of choices) {
+    const b = el("button");
+    b.appendChild(el("span", "check", k === shown ? "✓" : ""));
+    b.appendChild(el("span", "", l));
+    if (pr) b.appendChild(el("span", "paren", pr));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      menu.hidden = true;
+      if (key === "section") {
+        state.section = k;
+        redraw();
+      }
+    });
+    menu.appendChild(b);
+  }
+  title.addEventListener("click", (e) => {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden;
+    title.classList.toggle("open", !menu.hidden);
+  });
+  document.addEventListener("click", () => {
+    menu.hidden = true;
+    title.classList.remove("open");
+  });
+  anchor.append(title, menu);
+  return anchor;
+}
+
+function column(host, variant) {
+  const wrap = el("div");
+  const title = el("div", "opt-title");
+  title.innerHTML = variant.title + " <span>· " + variant.sub + "</span>";
+  wrap.appendChild(title);
+  const rail = el("div", "rail");
+  wrap.appendChild(rail);
+  const state = {
+    selected: variant.space ? null : "onboarding-copy",
+    space: variant.space || null,
+    folded: { ...(variant.folded || {}) },
+    section: "open",
+    // The Open count last drawn, shown in the menu while another section is.
+    openParen: "",
+  };
+  const redraw = () => {
+    rail.replaceChildren();
+    const head = el("div", "sb-head");
+    head.appendChild(switcher(state, "app", [["workspaces", "Workspaces", ""], ["chat", "Chat", ""]], () => {}));
+    rail.appendChild(head);
+    const sectionHead = el("div", "section-head");
+    rail.appendChild(sectionHead);
+    let n = 1;
+    const ctx = { state, redraw, variant, tab: () => n++ };
+    if (state.section === "open") drawOpen(rail, ctx);
+    if (state.section === "merged") drawBand(rail, MERGED, "merged", ctx);
+    if (state.section === "backlog") drawBand(rail, BACKLOG, "hollow", ctx);
+    // The Open count, as today: "(unfolded/total)", every workspace the
+    // section lists and the ones no fold hides.
+    const open = state.section === "open" ? rail.querySelectorAll(".ws") : null;
+    const unfolded = open ? [...open].filter((w) => !w.closest(".folded")).length : 0;
+    if (open) state.openParen = "(" + unfolded + "/" + open.length + ")";
+    const openParen = state.openParen;
+    const sections = [
+      ["open", "Open", openParen],
+      ["merged", "Recently Merged", "(2 today, last 2h ago)"],
+      ["backlog", "Backlog", "(" + BACKLOG.reduce((a, g) => a + g.rows.length, 0) + ")"],
+    ];
+    sectionHead.appendChild(switcher(state, "section", sections, redraw));
+  };
+  // A click outside the sidebar does nothing, so the keys stay on the
+  // selected space while the composer is typed in. A click in the sidebar
+  // outside the selected space lifts the confinement.
+  rail.addEventListener("click", (e) => {
+    if (state.space === null) return;
+    const inside = e.target.closest("[data-space]");
+    if (inside && inside.dataset.space === state.space) return;
+    state.space = null;
+    redraw();
+  });
+  redraw();
+  const notes = el("ul", "notes");
+  for (const n of variant.notes) {
+    const li = el("li");
+    li.innerHTML = n;
+    notes.appendChild(li);
+  }
+  wrap.appendChild(notes);
+  host.appendChild(wrap);
+}
+
+// ---------------------------------------------------------------- the columns
+const COLUMNS = [
+  {
+    title: "Running", sub: "a workspace selected",
+    notes: [
+      "<b>One set of rows per space.</b> orchard's lead's children are its loose workspaces at the left edge and its subsections' headers. Each subsection's rows are its lead's children, one step in, and a member's own children one step further.",
+      "<b>A space's lead's own workspaces come first,</b> with no mark of their own: prod-alert-fix and hotfix-null-guard in orchard, reindex-sweep in Search revamp, deploy-check-flake in the merge queue.",
+      "<b>The queue's order:</b> its lead's workspaces, then the active merges with the furthest along highest (deploying, then fixing), then the waiting merges by place, then the evicted one at the bottom. Active merges are never below waiting ones.",
+      "<b>The queue's merges</b> carry their places 1 to 5. <b>deploy-check-flake</b>, a fix the queue's lead created, carries a tab number.",
+      "<span class='ask'>Question for you:</span> does deploy-check-flake belong in the queue's ring beside the merges, or should the queue's ring hold merges only?",
+    ],
+  },
+  {
+    title: "Queue paused", sub: "the ring and the head's word turn orange", paused: true,
+    notes: [
+      "<b>Paused</b> turns the queue's ring, its header and the head's word to the canonical orange. No other row changes.",
+    ],
+  },
+  {
+    title: "A space selected", sub: "Search revamp's header clicked", space: "orchard/Search revamp",
+    notes: [
+      "<b>Selecting a space</b> highlights its header and shows its lead's feed, whose footer and child bubbles list its members. A second click on the header folds it.",
+      "<b>The keys stay on the selected space:</b> <code>M-&lt;n&gt;</code> reaches only its members. Selecting one of them keeps the space selected, a click elsewhere in the sidebar lifts it, and a click outside the sidebar does nothing.",
+      "<span class='ask'>Still open:</span> which numbers are drawn while the keys are narrowed.",
+    ],
+  },
+  {
+    title: "Spaces folded", sub: "Release notes, the one-shots and the queue",
+    folded: { "orchard/Release notes": true, "orchard/One-shots": true, "orchard/Merge queue": true },
+    notes: [
+      "<b>A folded space</b> shows its header and count alone, and a folded queue still shows the head's word.",
+    ],
+  },
+];
+
+const legend = document.getElementById("legend");
+legend.appendChild(el("div", "", "The queue's words, one closed list the daemon owns:"));
+for (const [w, what] of WORDS) {
+  const d = el("div");
+  d.appendChild(el("span", "mq-word" + (w === "paused" ? " paused" : ""), w));
+  d.appendChild(el("span", "", what));
+  legend.appendChild(d);
+}
+for (const v of COLUMNS) column(document.getElementById("columns"), v);
+</script>
+</body>
+</html>

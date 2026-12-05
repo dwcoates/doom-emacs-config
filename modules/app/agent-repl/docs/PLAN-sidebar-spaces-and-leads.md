@@ -47,8 +47,7 @@ the proposals built on these, and the open questions.
 - A14. The sidebar does not return to Open on its own when focus leaves the
   page.
 - A7. The merge queue's graphic form is chosen from mock options drawn in the
-  browser (`docs/mocks/sidebar-overhaul/merge-queue-options.html`, on the
-  branch `merge-queue-row-mocks`).
+  browser (`docs/mocks/sidebar-overhaul/merge-queue-options.html`).
 
 - A8. A merge queue member is ONE line, like every row. Nothing makes a
   workspace's entry taller: no second line, and no header line for the
@@ -416,8 +415,7 @@ The webapp, proposed:
 ## 4. The approved sidebar design
 
 The owner approved this design in the workspace `merge-queue-row-mocks`. The
-reference is `docs/mocks/sidebar-overhaul/merge-queue-options.html` on the
-branch `merge-queue-row-mocks`, at commit 141aa457c4.
+reference is `docs/mocks/sidebar-overhaul/merge-queue-options.html`.
 
 Where the mock and section 0 differ, section 0 holds: the mock's notes say a
 click outside the sidebar deselects a space, which B11 replaced.
