@@ -1219,12 +1219,11 @@ body {
 }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-head:hover .sb-subsection-delete { visibility: visible; }
 #ws-sidebar:not(.sb-hover-suspended) .sb-subsection-delete:hover { color: var(--fg); }
-/* THE ONE-SHOTS RING (owner ruling B22, docs/PLAN-sidebar-spaces-and-leads.md
-   section 4; src/sidebar/space-header.ts): the one-shots space is drawn
-   inside the feed's selected-bubble ring (.bubble.entry-selected, a 0.5px
-   inset outline) in the muted grey, around its header and its rows. The ring
-   is a layer over the space, inset from the rail's edges, so no row moves and
-   nothing under it stops taking the pointer. */
+/* A RINGED SPACE (docs/PLAN-sidebar-spaces-and-leads.md section 4;
+   src/sidebar/space-header.ts) is drawn inside the feed's selected-bubble
+   ring (.bubble.entry-selected, a 0.5px inset outline), around its header
+   and its rows. The ring is a layer over the space, inset from the rail's
+   edges, so no row moves and nothing under it stops taking the pointer. */
 #ws-sidebar .sb-subsection.sb-space-ring { position: relative; }
 #ws-sidebar .sb-subsection.sb-space-ring::after {
   content: "";
@@ -1238,6 +1237,12 @@ body {
 /* THE ONE-SHOT MARK BEFORE THE ONE-SHOTS SPACE'S NAME (owner ruling B22): the
    glyph a working one-shot's row draws, in the header's own ink. */
 #ws-sidebar .sb-subsection-head > .st[data-space-icon] { flex: none; color: inherit; }
+
+/* THE MERGE QUEUE'S RING (rulings A7, A13; src/sidebar/queue-space.ts) is the
+   canonical purple while its queue runs and the canonical orange while it is
+   held. */
+#ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"]::after { outline-color: var(--blocked); }
+#ws-sidebar .sb-subsection.sb-space-ring[data-space-kind="merge-queue"][data-paused]::after { outline-color: var(--canonical-orange); }
 /* A COLLAPSED SUBSECTION (its header's click, src/sidebar/subsections.ts) shows its
    header alone: its rows are hidden, and its header greys as a collapsed
    repository's does. An empty subsection's header greys the same way. */

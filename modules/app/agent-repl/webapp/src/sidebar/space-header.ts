@@ -76,7 +76,7 @@ const REPOSITORY_HEAD_CLASS = "repo-head";
 /** The class of a repository header's label. */
 const REPOSITORY_LABEL_CLASS = "sb-label";
 
-/** The class of a space drawn inside a ring (`styles.css`): the one-shots space. */
+/** The class of a space drawn inside a ring (`styles.css`): the one-shots and merge queue spaces. */
 export const SPACE_RING_CLASS = "sb-space-ring";
 
 /** The attribute a header's icon names its space's kind on. */
@@ -269,6 +269,7 @@ export function drawSubsectionSpace(lead: RosterOpenRow, space: Space, sc: Sideb
   // that pauses it, the paused look and a folded queue's head word; a press
   // on a waiting member drags it in the real queue.
   if (kind.case === "mergeQueue") {
+    element.classList.add(SPACE_RING_CLASS);
     decorateQueueHeader(element, label, kind.header, sc, `${path}.space.kind.merge_queue`);
     installQueueDrag(element, body, sc);
   }

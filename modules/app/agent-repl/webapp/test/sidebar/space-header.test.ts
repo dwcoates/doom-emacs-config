@@ -201,6 +201,7 @@ describe("drawRepositorySpace", () => {
 });
 
 describe("drawSubsectionSpace", () => {
+
   it.each([
     ["subsection", "s1", "s1"],
     ["oneShots", "s1", "s1"],
@@ -421,11 +422,11 @@ describe("repaintSpaceHeader", () => {
   });
 });
 
-describe("the one-shots space's ring and icon", () => {
+describe("the one-shots and merge queue spaces' ring and icon", () => {
   it.each([
     ["oneShots", true],
     ["subsection", false],
-    ["mergeQueue", false],
+    ["mergeQueue", true],
   ] as const)("rings a %s space: %s", (kind, ringed) => {
     const { lead, space } = subsection(kind);
     expect(drawSubsectionSpace(lead, space, sidebarContext(), "S").element.classList.contains(SPACE_RING_CLASS)).toBe(ringed);
