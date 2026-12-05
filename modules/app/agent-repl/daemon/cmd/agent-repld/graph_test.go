@@ -26,6 +26,7 @@ import (
 	"agent-repld/internal/wsm"
 
 	"agent-repld/internal/rollout"
+	"agent-repld/internal/slackchannels"
 
 	"agent-repld/internal/boot"
 	"agent-repld/internal/metricsquery"
@@ -1135,5 +1136,44 @@ func TestTheChessBoardsFollowTheChesscomFeatures(t *testing.T) {
 				t.Fatalf("records = %v, want the off branch logged %v", log.Records(), tt.wantOff)
 			}
 		})
+	}
+}
+
+func TestTheSlackFeaturesOffBuildNothingOfSlack(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+
+	// Act
+	renewer, channels, err := buildSlack(context.Background(), slackParams{On: features.Set{Chesscom: true}, Log: log})
+
+	// Assert
+	if err != nil || renewer != nil {
+		t.Fatalf("buildSlack = (%v, %v), want no renewer", renewer, err)
+	}
+	if _, off := channels.(slackchannels.Off); !off {
+		t.Fatalf("channels = %T, want slackchannels.Off", channels)
+	}
+	logged := false
+	for _, r := range log.Records() {
+		logged = logged || (r.Operation == opSlackFeatures && r.Context["branch"] == "off")
+	}
+	if !logged {
+		t.Fatalf("records = %v, want the off branch logged", log.Records())
+	}
+}
+
+func TestTheSlackFeaturesOnBuildTheChannelDirectory(t *testing.T) {
+	// Arrange: a mocked daemon keeps no GNS sign-in alive.
+	log := dlog.NewTestLogger()
+
+	// Act
+	renewer, channels, err := buildSlack(context.Background(), slackParams{On: features.Set{Slack: true}, Mocked: true, Log: log})
+
+	// Assert
+	if err != nil || renewer != nil {
+		t.Fatalf("buildSlack = (%v, %v), want no renewer under mocked vendors", renewer, err)
+	}
+	if _, ok := channels.(*slackchannels.Directory); !ok {
+		t.Fatalf("channels = %T, want the channel directory", channels)
 	}
 }
