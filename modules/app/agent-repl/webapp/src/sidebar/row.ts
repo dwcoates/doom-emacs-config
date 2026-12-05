@@ -83,6 +83,7 @@ import { cacheLapseHeat, cacheLapseText } from "./cache-lapse.js";
 import { createLogger, type LogMessage } from "../log.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { MalformedView } from "../rpc/malformed.js";
+import { tickPaint } from "./tick-paint.js";
 import type { SidebarContext } from "./context.js";
 import { toggleHiddenDropdown } from "./dropdowns.js";
 import { markReviving } from "./reviving.js";
@@ -1470,12 +1471,6 @@ function tickCacheLapse(host: HTMLElement, sc: SidebarContext, lapsesAtMs: numbe
     host.style.color = heatColor(cacheLapseHeat(remainingMs), path);
     host.toggleAttribute("data-cache-cold", remainingMs <= 0);
   });
-}
-
-/** Run PAINT now and on every tick of the shared ticker, until the row's section is drawn anew. */
-export function tickPaint(sc: SidebarContext, paint: (nowMs: number) => void): void {
-  paint(sc.ctx.ticker.now());
-  sc.onDispose(sc.ctx.ticker.subscribe(paint));
 }
 
 /** Whether MERGED_AT_MS falls on the same LOCAL calendar date as NOW_MS. */

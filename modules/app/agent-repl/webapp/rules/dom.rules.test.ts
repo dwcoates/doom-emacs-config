@@ -85,7 +85,7 @@ describe("decorativeElement", () => {
     const rolled = code.filter(([, text]) => HAND_ROLLED.test(text)).map(([path]) => path);
     const callers = code.filter(([, text]) => /\bdecorativeElement\(/.test(text)).map(([path]) => path);
     // Assert: none rolls its own, and the sidebar's rules are among its callers.
-    expect([rolled, ["sidebar/merge-queue-view.ts", "sidebar/roster.ts"].every((path) => callers.includes(path))]).toEqual([[], true]);
+    expect([rolled, ["sidebar/queue-space.ts", "sidebar/section-resize.ts"].every((path) => callers.includes(path))]).toEqual([[], true]);
   });
 
   it("recognizes a hand-rolled copy", () => {

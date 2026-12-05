@@ -57,15 +57,15 @@ describe("recently merged rows", () => {
 });
 
 describe("drawGroupedSection", () => {
-  it("is the one shape both group sections are drawn through", () => {
+  it("is the one shape the group section is drawn through", () => {
     // A section drawing its groups by hand could fold or leave itself out differently.
-    expect([rosterSource.match(/return drawGroupedSection\(/g)?.length, rosterSource.match(/leftOut: \{ when: \(\) => groups\.length === 0/g)?.length]).toEqual([2, 1]);
+    expect([rosterSource.match(/return drawGroupedSection\(/g)?.length, rosterSource.match(/leftOut: \{ when: \(\) => groups\.length === 0/g)?.length]).toEqual([1, 1]);
   });
 });
 
 describe("drawRepositoryGroup", () => {
-  it("is the one box both sections' groups are drawn in", () => {
+  it("is the one box the section's groups are drawn in", () => {
     // A group box made by hand could miss its section or repository, which its fold is keyed by.
-    expect([rosterSource.match(/drawRepositoryGroup\("(merge-queue|recently-merged)"/g)?.length, rosterSource.match(/className = MERGED_GROUP_CLASS/g)?.length]).toEqual([2, 1]);
+    expect([rosterSource.match(/drawRepositoryGroup\("(merge-queue|recently-merged)"/g)?.length, rosterSource.match(/className = MERGED_GROUP_CLASS/g)?.length]).toEqual([1, 1]);
   });
 });

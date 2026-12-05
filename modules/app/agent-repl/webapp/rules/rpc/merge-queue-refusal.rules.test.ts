@@ -16,6 +16,6 @@ describe("updateMergeQueueRefusal", () => {
     const handRolled = [...code]
       .filter(([file, text]) => file !== "rpc/merge-queue-refusal.ts" && text.includes(UPDATE_MERGE_QUEUE_SENTENCES.noSuchQueuedMerge()))
       .map(([file]) => file);
-    expect([users, handRolled]).toEqual([["feed/merge/queue.ts", "rpc/merge-queue-refusal.ts", "sidebar/merge-queue-view.ts"], []]);
+    expect([users, handRolled]).toEqual([["feed/merge/queue.ts", "rpc/merge-queue-refusal.ts", "sidebar/queue-space.ts"], []]);
   });
 });

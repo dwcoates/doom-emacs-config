@@ -117,10 +117,10 @@ import {
 } from "./deploys-fold.js";
 import { MERGED_PAGE_CLASS, drawMergedMoreSpinner, mergedRowAtMs } from "./merged-pages.js";
 import { pathedFamilies, type RowFamily } from "./family.js";
+import { tickPaint } from "./tick-paint.js";
 import {
   drawRosterFamily,
   mergedToday,
-  tickPaint,
 } from "./row.js";
 import { countNoun } from "../count-noun.js";
 import { formatAge } from "../duration.js";

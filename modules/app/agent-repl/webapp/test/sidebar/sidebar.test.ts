@@ -2065,13 +2065,13 @@ describe("mounting the rail: the roster's four streams", () => {
     const capture = captureLogRecords("debug");
     const rail = mountStreams();
     // Act
-    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), mergeQueue: undefined, recentlyMerged: undefined, closed: undefined }));
+    await rail.push(create(RosterPushSchema, { ...pushOf(every("first")), recentlyMerged: undefined, closed: undefined }));
     // Assert
     const record = await forwardedRecord(capture, "rpc.stream-frame-undecodable");
     expect([record.level.case, record.context?.path, record.context?.cause]).toEqual([
       "error",
       "WatchWorkspaceRosterResponse.streams",
-      "a whole push carries every stream; revision 1 lacks merge_queue, recently_merged, closed",
+      "a whole push carries every stream; revision 1 lacks recently_merged, closed",
     ]);
     rail.dispose();
   });

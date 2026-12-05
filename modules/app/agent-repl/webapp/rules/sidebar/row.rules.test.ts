@@ -89,7 +89,7 @@ describe("the highlight and the receded styling", () => {
 });
 
 describe("the when-column", () => {
-  it("stands an open row's ⋯ at the one right padding a row and a merge queue line share", () => {
+  it("stands an open row's ⋯ at the one right padding a row has", () => {
     // Arrange
     const rules = rulesOf(stylesheet);
     const paddingRight = (selector: string): string | undefined =>
@@ -98,11 +98,7 @@ describe("the when-column", () => {
     // Act
     const right = inRail(drawn, () => cascadedValue(moreOf(drawn), "right"));
     // Assert
-    expect([right, paddingRight("#ws-sidebar .row"), paddingRight("#ws-sidebar .sb-mq-waiting")]).toEqual([
-      "var(--row-pad-right)",
-      "var(--row-pad-right)",
-      "var(--row-pad-right)",
-    ]);
+    expect([right, paddingRight("#ws-sidebar .row")]).toEqual(["var(--row-pad-right)", "var(--row-pad-right)"]);
   });
 
   it("draws a hovered open row's ⋯ in its duration's place", () => {

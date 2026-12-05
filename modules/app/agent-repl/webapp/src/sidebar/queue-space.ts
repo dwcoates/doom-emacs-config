@@ -41,7 +41,7 @@ import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { sendHeld } from "./arrange.js";
 import type { SidebarContext } from "./context.js";
-import { tickPaint } from "./row.js";
+import { tickPaint } from "./tick-paint.js";
 import { fireVerb } from "./verbs.js";
 
 const log = createLogger("webapp.sidebar.queue-space");

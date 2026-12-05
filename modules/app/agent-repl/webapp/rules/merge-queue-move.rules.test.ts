@@ -16,9 +16,9 @@ describe("every queue a reader drags places its drop through this module", () =>
     expect(builders.map((file) => path.relative(src, file))).toEqual(["merge-queue-move.ts"]);
   });
 
-  it("is the drag of both the sidebar's Merge Queue and the feed's queue tab", () => {
+  it("is the drag of both the sidebar's merge queue space and the feed's queue tab", () => {
     // Act
-    const users = ["sidebar/merge-queue-view.ts", "feed/merge/queue.ts"].map((file) =>
+    const users = ["sidebar/queue-space.ts", "feed/merge/queue.ts"].map((file) =>
       /import \{[^}]*\bwaitingMergeDrag\b[^}]*\} from "[./]+merge-queue-move\.js"/.test(readFileSync(path.join(src, file), "utf8")),
     );
 
