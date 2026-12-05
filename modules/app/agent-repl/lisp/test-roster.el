@@ -1377,7 +1377,7 @@ with that selection, so the landing is never told to the daemon."
     ;; Act
     (let ((seen (agent-repl-test-roster--landing-under
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))
                   :current "b"))))
       ;; Assert
@@ -1391,7 +1391,7 @@ holds no selection the landing could override."
     ;; Act
     (let ((seen (agent-repl-test-roster--landing-under
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "b" "two" :ready))))))))
       ;; Assert
       (should (null seen)))))
@@ -1403,7 +1403,7 @@ holds no selection the landing could override."
     ;; Act
     (let ((seen (agent-repl-test-roster--landing-under
                  (agent-repl-test-roster--roster
-                  :sections (list (agent-repl-test-roster--section
+                  :spaces (list (agent-repl-test-roster--space
                                    "repo" (list (agent-repl-test-roster--row "a" "one" :ready :visibility :not-visible)
                                                 (agent-repl-test-roster--row "b" "two" :ready))))
                   :current "a"))))
@@ -1447,7 +1447,7 @@ The landing under the roster's selection now sends no SelectWorkspace."
         ;; Act
         (agent-repl-roster-apply
          (agent-repl-test-roster--roster
-          :sections (list (agent-repl-test-roster--section
+          :spaces (list (agent-repl-test-roster--space
                            "repo" (list (agent-repl-test-roster--row "a" "one" :ready :visibility :not-visible)
                                         (agent-repl-test-roster--row "b" "two" :ready)
                                         (agent-repl-test-roster--row "c" "three" :ready))))
