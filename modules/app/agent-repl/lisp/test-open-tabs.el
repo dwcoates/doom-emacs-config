@@ -707,6 +707,21 @@ collapsed section: both are `:collapsed', only the first `:backlogged'."
         (should (equal fatals '("elisp.open-tabs.withdraw-not-backlogged ws=a id=a")))
         (should-not agent-repl-test-open-tabs--dropped)))))
 
+(ert-deftest agent-repl-test-open-tabs-a-held-untabbed-lead-is-never-withdrawn ()
+  "A selected lead that takes no tab, open and walked again, keeps its page and raises no fatal."
+  (agent-repl-test-open-tabs--with
+    (let (fatals)
+      (cl-letf (((symbol-function 'agent-repl--emit-fatal) (agent-repl-test--fatal-into fatals)))
+        ;; Arrange
+        (let ((lead (plist-put (agent-repl-test-open-tabs--row "lead") :untabbed t)))
+          (agent-repl-test-open-tabs--walk lead)
+          (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "lead" :ready))
+          ;; Act
+          (agent-repl-test-open-tabs--walk lead))
+        ;; Assert
+        (should-not fatals)
+        (should-not agent-repl-test-open-tabs--dropped)))))
+
 (ert-deftest agent-repl-test-open-tabs-a-hide-tells-the-daemon-before-it-drops-the-page ()
   "The daemon answers the report first, so the page's end is never drawn severed."
   (agent-repl-test-open-tabs--with
@@ -1403,6 +1418,20 @@ leaves the tab open."
     (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
     ;; Assert
     (should (equal agent-repl-test-open-tabs--switches '(("a" . startup))))))
+
+(ert-deftest agent-repl-test-open-tabs-a-selected-untabbed-lead-is-the-startups-landing ()
+  "A selected lead takes no drawn tab but is held, so the startup lands on it."
+  (agent-repl-test-open-tabs--with
+    ;; Arrange
+    (setq agent-repl-test-open-tabs--undrawn '("lead"))
+    (agent-repl-test-open-tabs--selected-before "lead")
+    (agent-repl-test-open-tabs--walk (plist-put (agent-repl-test-open-tabs--row "lead") :untabbed t)
+                                     (agent-repl-test-open-tabs--row "a"))
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "a" :ready))
+    ;; Act
+    (agent-repl-test-open-tabs--frame (agent-repl-test-open-tabs--opened "lead" :ready))
+    ;; Assert
+    (should (equal agent-repl-test-open-tabs--switches '(("lead" . startup))))))
 
 (ert-deftest agent-repl-test-open-tabs-the-startups-landing-is-an-info-record-naming-its-source ()
   "The landing is recorded at INFO with the source that decided it."

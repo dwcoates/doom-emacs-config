@@ -133,8 +133,10 @@ then.  The entry goes with the workspace's answer or its stream's close.")
 
 (defvar agent-repl-open-tabs--rows nil
   "The last roster walk's rows: plists
-`(:id :name :ref :collapsed :backlogged)'.  `:collapsed' is a tab off the
-bar, folded or backlogged; `:backlogged' is only the user\='s hide.")
+`(:id :name :ref :collapsed :untabbed :backlogged)'.  `:collapsed' is a tab
+off the bar, folded or backlogged; `:backlogged' is only the user\='s hide;
+`:untabbed' is a lead that takes no tab, held while it is the selection and
+never withdrawn, since it is no tab the user hid.")
 
 (defvar agent-repl-open-tabs--startup 'expected
   "Where this process's first open stands.
@@ -437,7 +439,7 @@ while the report was in flight keeps its page."
 
 (defun agent-repl-open-tabs-reconcile (rows)
   "Bring every open in line with the roster walk's ROWS, then ask for the owed.
-ROWS are plists `(:id :name :ref :collapsed)', every workspace the roster
+ROWS are plists `(:id :name :ref :collapsed :untabbed)', every workspace the roster
 gives a tab, in tab order.  A workspace gone from them is forgotten; an
 open one now off the bar is withdrawn (`agent-repl-open-tabs--withdraw');
 every one never asked for, or shown again, is asked for in ONE request."
@@ -673,7 +675,10 @@ startup still never leaves the frame on no workspace."
     (if (and row
              (not (plist-get row :collapsed))
              (not (memq (gethash id agent-repl-open-tabs--state) '(refused handover)))
-             (member name (agent-repl-roster-drawn-tab-order)))
+             ;; A SELECTED LEAD IS NO DRAWN TAB but is held (B36), so the
+             ;; landing takes it as it takes a drawn one.
+             (or (plist-get row :untabbed)
+                 (member name (agent-repl-roster-drawn-tab-order))))
         (cons (and (agent-repl-open-tabs--drawn-open-p name) name) 'roster)
       (cons (cl-find-if #'agent-repl-open-tabs--drawn-open-p
                       (agent-repl-roster-drawn-tab-order))
