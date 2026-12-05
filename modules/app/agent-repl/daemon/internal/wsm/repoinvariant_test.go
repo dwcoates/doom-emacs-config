@@ -120,8 +120,9 @@ func TestTheReportedViolationIsRecordedExactlyOnce(t *testing.T) {
 	// Arrange — two violating workspaces, so a per-row record would show up.
 	path := orphanFixture(t)
 	withRawDB(t, path, func(db *sql.DB) {
-		if _, err := db.Exec(`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, closed, attention, is_current, created_at)
-			VALUES ('ws-2', 'repo-gone', '/tmp/ws-2', 'second', 'feature', 'master', 0, 0, 0, 2)`); err != nil {
+		if _, err := db.Exec(`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, is_current, created_at)
+			VALUES ('ws-2', (SELECT repo_id FROM workspaces WHERE leads = 'repository'), '/tmp/ws-2', 'second', 'feature', 'master',
+				(SELECT id FROM workspaces WHERE leads = 'repository'), 0, 0, 0, 2)`); err != nil {
 			t.Fatalf("seed the second violating workspace: %v", err)
 		}
 	})

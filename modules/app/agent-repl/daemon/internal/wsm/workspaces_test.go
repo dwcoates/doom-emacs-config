@@ -1885,8 +1885,9 @@ func TestSetRepositoryFoldedRefusesAnUnknownRepository(t *testing.T) {
 	}
 }
 
-// TestTheMigrationAddsTheRepositoriesFoldedColumn pins the layout-17 step.
-func TestTheMigrationAddsTheRepositoriesFoldedColumn(t *testing.T) {
+// TestTheMigrationsLeaveNoRepositoriesFoldedColumn pins the layout-244
+// contract: the repository's fold is its lead's children_folded.
+func TestTheMigrationsLeaveNoRepositoriesFoldedColumn(t *testing.T) {
 	// Arrange — a file the build at layout 16 left.
 	path := fixtureAt(t, 16)
 
@@ -1899,8 +1900,8 @@ func TestTheMigrationAddsTheRepositoriesFoldedColumn(t *testing.T) {
 
 	// Assert
 	got := scalar[int](t, handle.(*store), `SELECT count(*) FROM pragma_table_info('repositories') WHERE name = 'folded'`)
-	if got != 1 {
-		t.Fatalf("repositories carries the folded column %d times after the migration, want 1", got)
+	if got != 0 {
+		t.Fatalf("repositories carries the folded column %d times after the migrations, want 0", got)
 	}
 }
 

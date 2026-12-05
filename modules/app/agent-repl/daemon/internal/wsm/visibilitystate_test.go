@@ -306,22 +306,43 @@ func TestACorruptStoredVisibilityIsADecodeError(t *testing.T) {
 	}
 }
 
+// foldRepositoryForSeed gives S the layout-192 repository fold column, and
+// folds repository REPO when it names one.
+func foldRepositoryForSeed(t *testing.T, s *store, repo RepoID) {
+	t.Helper()
+	if _, err := s.db().Exec(`ALTER TABLE repositories ADD COLUMN folded INTEGER NOT NULL DEFAULT 0`); err != nil {
+		t.Fatalf("arrange the layout-192 repository fold: %v", err)
+	}
+	if repo == "" {
+		return
+	}
+	if _, err := s.db().Exec(`UPDATE repositories SET folded = 1 WHERE id = ?`, string(repo)); err != nil {
+		t.Fatalf("fold: %v", err)
+	}
+}
+
 // seedOver runs the migration's seed over S's workspaces as they stand, with
 // every visibility reset first, and answers each one's seeded visibility.
 // The seed runs at layout 192, whose file names the backlog `hidden` (layout
 // 205 retired that column for `backlogged`) and still holds a merge
 // workspace's marks (layout 222 retired merge_of and merge_revealed), so S is
 // given those columns again, `hidden` filled from `backlogged`, for the seed
-// to read.
+// to read. It also holds the repository's own fold, the subsections table and
+// the workspace's stored subsection, which the layout-244 contract retired.
 func seedOver(t *testing.T, s *store, ids ...WorkspaceID) map[WorkspaceID]Visibility {
 	t.Helper()
 	ctx := context.Background()
+	if scalar[int](t, s, `SELECT count(*) FROM pragma_table_info('repositories') WHERE name = 'folded'`) == 0 {
+		foldRepositoryForSeed(t, s, "")
+	}
 	for _, stmt := range []string{
 		`ALTER TABLE workspaces ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0`,
 		`UPDATE workspaces SET hidden = backlogged`,
 		`ALTER TABLE workspaces ADD COLUMN merge_of TEXT`,
 		`ALTER TABLE workspaces ADD COLUMN merge_revealed INTEGER NOT NULL DEFAULT 0`,
 		`UPDATE workspaces SET visibility = 'not_visible'`,
+		`CREATE TABLE subsections (id TEXT PRIMARY KEY, repo_id TEXT NOT NULL, name TEXT NOT NULL, place INTEGER NOT NULL, folded INTEGER NOT NULL DEFAULT 0)`,
+		`ALTER TABLE workspaces ADD COLUMN subsection_id TEXT`,
 	} {
 		if _, err := s.db().Exec(stmt); err != nil {
 			t.Fatalf("arrange the layout-192 shape %q: %v", stmt, err)
@@ -354,14 +375,14 @@ func TestTheVisibilitySeedDerivesFromTheRecord(t *testing.T) {
 	// folded parent, and that parent.
 	s, _ := testStore(t)
 	drawn, backlogged, picked := testWorkspaceNamed(t, s, "drawn"), testWorkspaceNamed(t, s, "hidden"), testWorkspaceNamed(t, s, "picked")
-	parent, child := testWorkspaceNamed(t, s, "parent"), testWorkspaceNamed(t, s, "child")
+	parent := testWorkspaceNamed(t, s, "parent")
+	child := registerChild(t, s, parent.Dir, "child", parent.ID)
 	for _, stmt := range []struct {
 		q    string
 		args []any
 	}{
 		{`UPDATE workspaces SET backlogged = 1, backlogged_at = 1 WHERE id IN (?, ?)`, []any{string(backlogged.ID), string(picked.ID)}},
 		{`UPDATE workspaces SET is_current = 1 WHERE id = ?`, []any{string(picked.ID)}},
-		{`UPDATE workspaces SET parent_id = ? WHERE id = ?`, []any{string(parent.ID), string(child.ID)}},
 		{`UPDATE workspaces SET children_folded = 1 WHERE id = ?`, []any{string(parent.ID)}},
 	} {
 		if _, err := s.db().Exec(stmt.q, stmt.args...); err != nil {
@@ -386,9 +407,7 @@ func TestTheVisibilitySeedReadsARepositoryFold(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ws := testWorkspace(t, s)
-	if _, err := s.db().Exec(`UPDATE repositories SET folded = 1 WHERE id = ?`, string(ws.Repo)); err != nil {
-		t.Fatalf("fold: %v", err)
-	}
+	foldRepositoryForSeed(t, s, ws.Repo)
 
 	// Act
 	got := seedOver(t, s, ws.ID)
@@ -436,9 +455,7 @@ func TestTheVisibilitySeedKeepsATopPriorityWorkspaceVisibleUnderAFold(t *testing
 			if err := s.SetPriority(context.Background(), ws.ID, tt.priority); err != nil {
 				t.Fatalf("SetPriority: %v", err)
 			}
-			if _, err := s.db().Exec(`UPDATE repositories SET folded = 1 WHERE id = ?`, string(ws.Repo)); err != nil {
-				t.Fatalf("fold: %v", err)
-			}
+			foldRepositoryForSeed(t, s, ws.Repo)
 
 			// Act
 			got := seedOver(t, s, ws.ID)

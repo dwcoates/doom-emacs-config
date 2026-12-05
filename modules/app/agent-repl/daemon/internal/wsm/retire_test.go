@@ -305,7 +305,6 @@ func TestForgetRepositoryDeletesAnOpenRepositoryAndEveryRecordOfIt(t *testing.T)
 	}{
 		{`SELECT count(*) FROM repositories WHERE id = ?`, main.Repo},
 		{`SELECT count(*) FROM workspaces WHERE repo_id = ?`, main.Repo},
-		{`SELECT count(*) FROM subsections WHERE repo_id = ?`, main.Repo},
 		{`SELECT count(*) FROM workspace_links WHERE workspace_id IN (?, '` + string(linked.ID) + `')`, main.ID},
 		{`SELECT count(*) FROM workspace_summaries WHERE workspace_id IN (?, '` + string(linked.ID) + `')`, main.ID},
 		{`SELECT count(*) FROM held_prompts WHERE workspace_id IN (?, '` + string(linked.ID) + `')`, main.ID},

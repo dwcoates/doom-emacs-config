@@ -169,7 +169,7 @@ func TestForgettingAWorkspaceDropsItsSuccessions(t *testing.T) {
 	}
 
 	// Act
-	corrupt(t, s, `DELETE FROM workspaces WHERE id = ?`, ws)
+	mustForget(t, s, ws)
 
 	// Assert
 	if n := scalar[int](t, s, `SELECT COUNT(*) FROM turn_successions`); n != 0 {

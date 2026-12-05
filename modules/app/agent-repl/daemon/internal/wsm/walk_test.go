@@ -484,24 +484,6 @@ func TestAnArrangementMovesNoOtherRepositorysPlaces(t *testing.T) {
 	}
 }
 
-func TestTheSubsectionSlotsMigrationLeavesEverySubsectionAtTheBottom(t *testing.T) {
-	// Arrange
-	path := layout3Fixture(t)
-
-	// Act
-	handle, err := Open(context.Background(), path, WithUnsyncedWrites())
-	if err != nil {
-		t.Fatalf("Open on a layout-3 database: %v", err)
-	}
-	defer handle.Close()
-
-	// Assert
-	s := handle.(*store)
-	if got := scalar[int](t, s, `SELECT count(*) FROM pragma_table_info('subsections') WHERE name = 'slot' AND "notnull" = 0`); got != 1 {
-		t.Fatalf("subsections.slot (nullable) exists %d times after the migration, want 1", got)
-	}
-}
-
 // closeFor closes WS the way a daemon close does, which a parent with open
 // children can still meet (a gesture close of one is refused).
 func closeFor(t *testing.T, s *store, ws WorkspaceID) {

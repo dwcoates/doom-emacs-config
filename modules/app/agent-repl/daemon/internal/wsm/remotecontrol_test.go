@@ -206,7 +206,7 @@ func TestAWorkspacesRemoteControlGoesWithIt(t *testing.T) {
 	}
 
 	// Act
-	corrupt(t, s, `DELETE FROM workspaces WHERE id = ?`, ws.ID)
+	mustForget(t, s, ws.ID)
 
 	// Assert
 	if rows := scalar[int](t, s, `SELECT COUNT(*) FROM workspace_remote_control`); rows != 0 {

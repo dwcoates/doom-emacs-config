@@ -26,7 +26,7 @@ func workspaceCount(t *testing.T, s *store) int {
 
 func subsectionCount(t *testing.T, s *store) int {
 	t.Helper()
-	return scalar[int](t, s, `SELECT COUNT(*) FROM subsections`)
+	return scalar[int](t, s, `SELECT COUNT(*) FROM workspaces WHERE leads = 'subsection'`)
 }
 
 func TestRegisterBornBackloggedWritesTheBackloggedColumnsInTheInsert(t *testing.T) {

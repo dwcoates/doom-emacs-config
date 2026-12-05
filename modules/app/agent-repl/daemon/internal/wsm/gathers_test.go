@@ -397,7 +397,7 @@ func TestForgettingTheCallerDropsItsGathers(t *testing.T) {
 	}
 
 	// Act
-	corrupt(t, s, `DELETE FROM workspaces WHERE id = ?`, caller.ID)
+	mustForget(t, s, caller.ID)
 
 	// Assert
 	if n := scalar[int](t, s, `SELECT COUNT(*) FROM gather_targets`); n != 0 {
@@ -416,7 +416,7 @@ func TestForgettingATargetKeepsItsRowForTheGather(t *testing.T) {
 	}
 
 	// Act
-	corrupt(t, s, `DELETE FROM workspaces WHERE id = ?`, target.ID)
+	mustForget(t, s, target.ID)
 
 	// Assert
 	got, err := s.Gather(context.Background(), g.ID)

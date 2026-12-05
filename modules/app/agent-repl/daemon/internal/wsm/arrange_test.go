@@ -139,7 +139,7 @@ func TestTheArrangementMigrationPlacesRepositoriesInTheirOldDrawnOrder(t *testin
 	}
 }
 
-func TestTheArrangementMigrationAddsTheSubsectionsTable(t *testing.T) {
+func TestTheArrangementMigrationsLeaveNoSubsectionsTable(t *testing.T) {
 	// Arrange
 	path := layout3Fixture(t)
 
@@ -152,8 +152,8 @@ func TestTheArrangementMigrationAddsTheSubsectionsTable(t *testing.T) {
 
 	// Assert
 	got := scalar[int](t, handle.(*store), `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'subsections'`)
-	if got != 1 {
-		t.Fatalf("subsections exists %d times after the migration, want 1", got)
+	if got != 0 {
+		t.Fatalf("subsections exists %d times after the migrations, want 0: the contract step retires it", got)
 	}
 }
 
@@ -261,7 +261,7 @@ func TestCreateSubsectionRefusals(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("CreateSubsection = %v, want %v", err, tt.want)
 			}
-			if got := scalar[int](t, s, `SELECT count(*) FROM subsections`); got != 0 {
+			if got := scalar[int](t, s, `SELECT count(*) FROM workspaces WHERE leads = 'subsection'`); got != 0 {
 				t.Fatalf("subsections after a refusal = %d, want 0", got)
 			}
 			if !hasOperation(log, "daemon.wsm.create_subsection") {
@@ -701,23 +701,6 @@ func TestPlacingTwoMembersOfOneFamilyPlacesItOnce(t *testing.T) {
 	}
 }
 
-func TestAChildCannotStoreASubsection(t *testing.T) {
-	// Arrange -- a write past every verb, straight at SQLite.
-	s, _ := testStore(t)
-	repoDir := arrangeRepo(t, "repo")
-	parent := registerIn(t, s, repoDir, "parent", nil)
-	child := registerChild(t, s, repoDir, "child", parent.ID)
-	later := mustSubsection(t, s, parent.Repo, "later")
-
-	// Act
-	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET subsection_id = ? WHERE id = ?`, later.ID, child.ID)
-
-	// Assert
-	if err == nil {
-		t.Fatalf("SQLite let a child store a subsection apart from its parent")
-	}
-}
-
 func TestSetParentPutsTheWorkspaceWhereItsNewParentSits(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
@@ -870,7 +853,7 @@ func TestTheStoreRefusesAWorkspaceInAnotherRepositorysSubsection(t *testing.T) {
 	foreign := mustSubsection(t, s, other.Repo, "foreign")
 
 	// Act
-	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET subsection_id = ? WHERE id = ?`, foreign.ID, ws.ID)
+	_, err := s.db().ExecContext(context.Background(), `UPDATE workspaces SET parent_id = ?, parent_follows = 0 WHERE id = ?`, foreign.ID, ws.ID)
 
 	// Assert
 	if err == nil {
@@ -1366,12 +1349,8 @@ func TestMoveWorkspaceMovesAChildAmongItsSiblings(t *testing.T) {
 	if got, want := namesAmong(t, s, "one", "two", "three"), []string{start[1], last, first}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
-	var stored sql.NullString
-	if err := scanWorkspaceRow(context.Background(), s.db(), byName[first], "subsection_id", &stored); err != nil {
-		t.Fatalf("read one's stored subsection: %v", err)
-	}
-	if stored.Valid {
-		t.Fatalf("the moved child stores subsection %q, want none", stored.String)
+	if got := scalar[string](t, s, `SELECT parent_id FROM workspaces WHERE id = '`+string(byName[first])+`'`); got != string(parent.ID) {
+		t.Fatalf("the moved child's parent = %q, want %q", got, parent.ID)
 	}
 }
 
