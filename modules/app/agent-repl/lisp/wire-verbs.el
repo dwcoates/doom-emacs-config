@@ -5363,8 +5363,9 @@ Beside the four handover arms, `:unservable' (V (:detail STRING)) and
 ;;;; ---- ReportUnconfiguredFeature --------------------------------------
 ;;
 ;; Say a workspace met a feature the user has not configured, so the
-;; daemon's Configuration Monitor tells it.  Emacs reports one feature: the
-;; `multi_repo_root' a command refused for want of `MULTI_REPO_ROOT'.  See
+;; daemon's Configuration Monitor tells it.  Emacs reports two features: the
+;; `multi_repo_root' a command refused for want of `MULTI_REPO_ROOT', and the
+;; `chesscom_features' a command refused while `AGENT_REPL_CHESSCOM' is off.  See
 ;; endpoint_report_unconfigured_feature.proto and unconfigured_feature.proto.
 
 (defun agent-repl-wire-encode-unconfigured-multi-repo-root (value)
@@ -5372,10 +5373,16 @@ Beside the four handover arms, `:unservable' (V (:detail STRING)) and
   (list (cons 'refused (agent-repl-wire-verbs--require "UnconfiguredMultiRepoRoot" "refused"
                                                        (plist-get value :refused)))))
 
+(defun agent-repl-wire-encode-unconfigured-chesscom-features (value)
+  "Encode UnconfiguredChesscomFeatures from VALUE (:refused STRING)."
+  (list (cons 'refused (agent-repl-wire-verbs--require "UnconfiguredChesscomFeatures" "refused"
+                                                       (plist-get value :refused)))))
+
 (defun agent-repl-wire-encode-report-unconfigured-feature-request (request)
   "Encode ReportUnconfiguredFeatureRequest from REQUEST.
 REQUEST is (:workspace REF :feature FEATURE), FEATURE being
-\(:arm :multi-repo-root :value (:refused STRING)).  Both are required."
+\(:arm ARM :value (:refused STRING)), ARM being `:multi-repo-root\=' or
+`:chesscom-features\='.  Both are required."
   (let ((message "ReportUnconfiguredFeatureRequest"))
     (list (cons 'workspace
                 (agent-repl-wire-encode-workspace-ref
@@ -5385,7 +5392,9 @@ REQUEST is (:workspace REF :feature FEATURE), FEATURE being
                        "UnconfiguredFeature" "feature"
                        (agent-repl-wire-verbs--require message "feature" (plist-get request :feature))
                        (list (list :multi-repo-root 'multiRepoRoot
-                                   #'agent-repl-wire-encode-unconfigured-multi-repo-root))))))))
+                                   #'agent-repl-wire-encode-unconfigured-multi-repo-root)
+                             (list :chesscom-features 'chesscomFeatures
+                                   #'agent-repl-wire-encode-unconfigured-chesscom-features))))))))
 
 (defun agent-repl-wire-decode-report-unconfigured-feature-error (json)
   "Decode ReportUnconfiguredFeatureError from JSON.

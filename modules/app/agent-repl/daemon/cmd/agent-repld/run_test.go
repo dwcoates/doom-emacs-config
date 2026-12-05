@@ -31,6 +31,7 @@ import (
 	"agent-repld/internal/boot"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/restarttiming/restarttimingtest"
 	"agent-repld/internal/rollout"
 	"agent-repld/internal/server"
@@ -91,7 +92,7 @@ func newTestHooks() *testHooks {
 		Windows:  th.windows,
 		// A TEST DECLARES NO HOLDER, so its daemon never installs one: it
 		// takes from the test's own holder (testHolder).
-		Holders: func(dlog.Logger, string) ([]holderensure.Holder, func(context.Context, string) error, error) {
+		Holders: func(dlog.Logger, string, features.Set) ([]holderensure.Holder, func(context.Context, string) error, error) {
 			return nil, func(context.Context, string) error { return errors.New("a test daemon installs no holder") }, nil
 		},
 		Graph: func(context.Context, process) (*graph, error) {
@@ -170,7 +171,7 @@ func TestRunWithNoHolderFlagTakesTheDeclaredHolder(t *testing.T) {
 	control := testHolder(t)
 	th := newTestHooks()
 	var workRoot string
-	th.hooks.Holders = func(_ dlog.Logger, root string) ([]holderensure.Holder, func(context.Context, string) error, error) {
+	th.hooks.Holders = func(_ dlog.Logger, root string, _ features.Set) ([]holderensure.Holder, func(context.Context, string) error, error) {
 		workRoot = root
 		return []holderensure.Holder{{ID: holderensure.DaemonHolder, Control: control}}, func(context.Context, string) error {
 			return errors.New("a serving holder is never installed")

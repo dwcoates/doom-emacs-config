@@ -35,6 +35,18 @@ export interface AgentProfile {
   readonly standing: WorkspaceStanding;
   /** How the workspace lands its changes. */
   readonly landing: WorkspaceLanding;
+  /** agent-repl's own tools the session offers its agent. */
+  readonly tools: AgentReplTools;
+}
+
+/**
+ * agent-repl's own tools an agent session offers, as the daemon states them
+ * (`shim.v1.SessionProfileAgent.tools`): each true only while the daemon
+ * serves what the tool needs.
+ */
+export interface AgentReplTools {
+  /** Whether `show_chess_board` is offered: only while the Chess.com features are on. */
+  readonly chessBoard: boolean;
 }
 
 /** A chat answering questions under the daemon's system prompt. */
@@ -58,6 +70,7 @@ export function profileFromProto(profile: shimv1.SessionProfile | undefined): Se
         kind: "agent",
         standing: standingFromProto(profile.kind.value.standing),
         landing: landingFromProto(profile.kind.value.landing),
+        tools: toolsFromProto(profile.kind.value.tools),
       };
     case "chat":
       return { kind: "chat", systemPrompt: profile.kind.value.systemPrompt?.text ?? "" };
@@ -79,6 +92,17 @@ function standingFromProto(standing: shimv1.SessionProfileAgentStanding | undefi
     default:
       throw new Error("shim session: StartSession reached the engine with an agent profile that names no workspace standing");
   }
+}
+
+/**
+ * Translate a validated agent profile's tools. Unset tools here are an
+ * invariant violation: validateStartSessionRequest refuses them first.
+ */
+function toolsFromProto(tools: shimv1.SessionProfileAgentTools | undefined): AgentReplTools {
+  if (tools === undefined) {
+    throw new Error("shim session: StartSession reached the engine with an agent profile that names no tools");
+  }
+  return { chessBoard: tools.chessBoard !== undefined };
 }
 
 /**

@@ -17,6 +17,7 @@ import (
 	"agent-repld/internal/deploy"
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/hotreload"
 	"agent-repld/internal/ids"
@@ -131,6 +132,9 @@ type deployerParams struct {
 	// it leaves the standing deploy faults alone.
 	Joining bool
 	Getenv  func(string) string
+	// Features are the optional features that are on: the deploy keeps only
+	// the services and socket holders they leave on.
+	Features features.Set
 	// Deployed is told each time a deploy gets all the way through.
 	Deployed func()
 	// Restarts records how long each deploy phase and service restart took.
@@ -290,16 +294,17 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 	// (the store's, the launcher's, each standalone's). The deploy and the
 	// ensurer read the checkout anew at each use (declaredNow), since a
 	// landing may declare a holder this daemon never knew.
-	holders, err := holderensure.Declared(p.Checkout, home)
+	holders, err := holderensure.Declared(p.Checkout, home, p.Features)
 	if err != nil {
 		return nil, nil, fmt.Errorf("agent-repld: the socket holders the deploy brings up: %w", err)
 	}
-	declaredNow := func() ([]holderensure.Holder, error) { return holderensure.Declared(p.Checkout, home) }
+	declaredNow := func() ([]holderensure.Holder, error) { return holderensure.Declared(p.Checkout, home, p.Features) }
 	// The store takes its sockets from the holder that holds its socket, if
 	// one is declared (holderensure.HolderOfSocket).
 	storeHolder, _ := holderensure.HolderOfSocket(holders, p.Store)
 	ensurer := &holderensure.Ensurer{Holders: declaredNow, Probe: sockethold.Probe, Install: requirements.EnsureHolder, Log: log}
 	restarter := &deploy.Restarter{
+		Features:        p.Features,
 		Services:        services,
 		StoreSocket:     p.Store,
 		StoreLog:        where.storeLog,
@@ -343,6 +348,7 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		}.Register
 	}
 	deployer, err := deploy.New(deploy.Deps{
+		Features:    p.Features,
 		Restarts:    p.Restarts,
 		Reconnects:  p.Reconnects,
 		Live:        live,

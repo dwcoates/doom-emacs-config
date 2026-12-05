@@ -25,6 +25,7 @@ import (
 	"agent-repld/internal/changesignal"
 	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/headless"
 	"agent-repld/internal/health"
@@ -141,6 +142,9 @@ type ShimBundle interface {
 
 // FleetDeps are what the session fleet needs to bring a session up.
 type FleetDeps struct {
+	// Features are the optional features that are on: they decide which of
+	// agent-repl's own tools an agent session offers (agentTools).
+	Features features.Set
 	// Network is the daemon's network state (netstate.Monitor): a new shim's
 	// bridge the vendor refused while the network is down, and a vendor start
 	// the network failed, are asked again once it is restored. REQUIRED.
@@ -2795,11 +2799,11 @@ func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.Work
 		// system prompt.
 		switch record.MediatorRole() {
 		case wsm.MediatorDeploy:
-			return agentProfileLanding(standing, deployMediatorLanding()), nil
+			return agentProfileLanding(standing, deployMediatorLanding(), f.agentTools()), nil
 		case wsm.MediatorProduction:
-			return agentProfileLanding(standing, productionMediatorLanding()), nil
+			return agentProfileLanding(standing, productionMediatorLanding(), f.agentTools()), nil
 		}
-		return agentProfile(standing, bypass.Holds), nil
+		return agentProfile(standing, bypass.Holds, f.agentTools()), nil
 	}
 	text, err := f.deps.ChatSystemPrompt()
 	if err == nil && strings.TrimSpace(text) == "" {
@@ -2816,21 +2820,33 @@ func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.Work
 }
 
 // agentProfile is an agent session's profile: STANDING, landing through the
-// merge queue, or straight on the main branch when BYPASSING. The one builder
-// every agent profile is composed with, so a session's start and its parked
-// conversation's keep-alive agree on the system prompt the cache is keyed on.
-func agentProfile(standing *shimv1.SessionProfileAgentStanding, bypassing bool) *shimv1.SessionProfile {
+// merge queue, or straight on the main branch when BYPASSING, offering TOOLS.
+// The one builder every agent profile is composed with, so a session's start
+// and its parked conversation's keep-alive agree on the system prompt and the
+// tools the cache is keyed on.
+func agentProfile(standing *shimv1.SessionProfileAgentStanding, bypassing bool, tools *shimv1.SessionProfileAgentTools) *shimv1.SessionProfile {
 	landing := &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_ThroughQueue{ThroughQueue: &shimv1.SessionProfileAgentLandingThroughQueue{}}}
 	if bypassing {
 		landing = &shimv1.SessionProfileAgentLanding{Landing: &shimv1.SessionProfileAgentLanding_BypassingQueue{BypassingQueue: &shimv1.SessionProfileAgentLandingBypassingQueue{}}}
 	}
-	return agentProfileLanding(standing, landing)
+	return agentProfileLanding(standing, landing, tools)
 }
 
 // agentProfileLanding is an agent session's profile: STANDING, landing as
-// LANDING says.
-func agentProfileLanding(standing *shimv1.SessionProfileAgentStanding, landing *shimv1.SessionProfileAgentLanding) *shimv1.SessionProfile {
-	return &shimv1.SessionProfile{Kind: &shimv1.SessionProfile_Agent{Agent: &shimv1.SessionProfileAgent{Standing: standing, Landing: landing}}}
+// LANDING says, offering TOOLS.
+func agentProfileLanding(standing *shimv1.SessionProfileAgentStanding, landing *shimv1.SessionProfileAgentLanding, tools *shimv1.SessionProfileAgentTools) *shimv1.SessionProfile {
+	return &shimv1.SessionProfile{Kind: &shimv1.SessionProfile_Agent{Agent: &shimv1.SessionProfileAgent{Standing: standing, Landing: landing, Tools: tools}}}
+}
+
+// agentTools are agent-repl's own tools every agent session offers: the
+// chess board's only while the Chess.com features are on, since only they
+// serve the chess board service its boards are drawn from.
+func (f *Fleet) agentTools() *shimv1.SessionProfileAgentTools {
+	tools := &shimv1.SessionProfileAgentTools{}
+	if f.deps.Features.Chesscom {
+		tools.ChessBoard = &shimv1.SessionProfileAgentToolsChessBoard{}
+	}
+	return tools
 }
 
 // deployMediatorLanding is a repository's deploy mediator's landing.
@@ -2866,7 +2882,7 @@ func (f *Fleet) ParkedKeepalive(ctx context.Context, ws ids.WorkspaceID) (*shimv
 	if err != nil {
 		return nil, err
 	}
-	return &shimv1.SendKeepaliveParked{VendorSessionId: bypass.ParkedVendorSessionID, Profile: agentProfile(standing, !bypass.Holds)}, nil
+	return &shimv1.SendKeepaliveParked{VendorSessionId: bypass.ParkedVendorSessionID, Profile: agentProfile(standing, !bypass.Holds, f.agentTools())}, nil
 }
 
 // agentStanding is how an agent's workspace stands within its repository, as

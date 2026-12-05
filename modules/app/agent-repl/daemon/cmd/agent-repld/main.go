@@ -31,6 +31,7 @@ import (
 	"agent-repld/internal/desktopnotify"
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/envc"
+	"agent-repld/internal/features"
 	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/newsdigestfront"
 	"agent-repld/internal/resourcesclient"
@@ -145,6 +146,9 @@ type options struct {
 	// promptsDir is the prompts/ directory the briefs are read from at use
 	// time.
 	promptsDir string
+	// features are the optional features the user turned on
+	// ($AGENT_REPL_CHESSCOM, $AGENT_REPL_SLACK): what of the daemon is built.
+	features features.Set
 	// multiRepoConfigDir is the account config root for workspaces under
 	// $MULTI_REPO_ROOT.
 	multiRepoConfigDir string
@@ -510,6 +514,11 @@ func parseFlags(program string, args []string) (options, error) {
 		return options{}, err
 	}
 	opts.resourcesSocket = resourcesSocket
+	on, err := features.FromEnv(os.Getenv)
+	if err != nil {
+		return options{}, err
+	}
+	opts.features = on
 	retention, err := resolveFeedTailRetention(opts.feedTailRetention, os.Getenv(envFeedTailRetention))
 	if err != nil {
 		return options{}, err

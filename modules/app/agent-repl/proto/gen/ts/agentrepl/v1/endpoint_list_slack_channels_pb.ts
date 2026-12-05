@@ -27,7 +27,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_list_slack_channels.proto.
  */
 export const file_agentrepl_v1_endpoint_list_slack_channels: GenFile = /*@__PURE__*/
-  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfbGlzdF9zbGFja19jaGFubmVscy5wcm90bxIMYWdlbnRyZXBsLnYxIhoKGExpc3RTbGFja0NoYW5uZWxzUmVxdWVzdCKXAQoZTGlzdFNsYWNrQ2hhbm5lbHNSZXNwb25zZRI5CgdzdWNjZXNzGAEgASgLMiYuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzU3VjY2Vzc0gAEjUKBWVycm9yGAIgASgLMiQuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzRXJyb3JIAEIICgZyZXN1bHQimQEKGExpc3RTbGFja0NoYW5uZWxzU3VjY2VzcxI3CgZsaXN0ZWQYASABKAsyJS5hZ2VudHJlcGwudjEuTGlzdFNsYWNrQ2hhbm5lbHNMaXN0ZWRIABI5CgdwZW5kaW5nGAIgASgLMiYuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzUGVuZGluZ0gAQgkKB2xpc3RpbmciRwoXTGlzdFNsYWNrQ2hhbm5lbHNMaXN0ZWQSLAoIY2hhbm5lbHMYASADKAsyGi5hZ2VudHJlcGwudjEuU2xhY2tDaGFubmVsIhoKGExpc3RTbGFja0NoYW5uZWxzUGVuZGluZyJjChZMaXN0U2xhY2tDaGFubmVsc0Vycm9yEkAKC3JlYWRfZmFpbGVkGAEgASgLMikuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzUmVhZEZhaWxlZEgAQgcKBWNhdXNlIi0KG0xpc3RTbGFja0NoYW5uZWxzUmVhZEZhaWxlZBIOCgZkZXRhaWwYASABKAki0gEKDFNsYWNrQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEjoKDnB1YmxpY19jaGFubmVsGAMgASgLMiAuYWdlbnRyZXBsLnYxLlNsYWNrQ2hhbm5lbFB1YmxpY0gAEjwKD3ByaXZhdGVfY2hhbm5lbBgEIAEoCzIhLmFnZW50cmVwbC52MS5TbGFja0NoYW5uZWxQcml2YXRlSAASFAoHcHVycG9zZRgFIAEoCUgBiAEBQgwKCnZpc2liaWxpdHlCCgoIX3B1cnBvc2UiFAoSU2xhY2tDaGFubmVsUHVibGljIhUKE1NsYWNrQ2hhbm5lbFByaXZhdGVCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z");
+  fileDesc("Ci9hZ2VudHJlcGwvdjEvZW5kcG9pbnRfbGlzdF9zbGFja19jaGFubmVscy5wcm90bxIMYWdlbnRyZXBsLnYxIhoKGExpc3RTbGFja0NoYW5uZWxzUmVxdWVzdCKXAQoZTGlzdFNsYWNrQ2hhbm5lbHNSZXNwb25zZRI5CgdzdWNjZXNzGAEgASgLMiYuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzU3VjY2Vzc0gAEjUKBWVycm9yGAIgASgLMiQuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzRXJyb3JIAEIICgZyZXN1bHQizAEKGExpc3RTbGFja0NoYW5uZWxzU3VjY2VzcxI3CgZsaXN0ZWQYASABKAsyJS5hZ2VudHJlcGwudjEuTGlzdFNsYWNrQ2hhbm5lbHNMaXN0ZWRIABI5CgdwZW5kaW5nGAIgASgLMiYuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzUGVuZGluZ0gAEjEKA29mZhgDIAEoCzIiLmFnZW50cmVwbC52MS5MaXN0U2xhY2tDaGFubmVsc09mZkgAQgkKB2xpc3RpbmciRwoXTGlzdFNsYWNrQ2hhbm5lbHNMaXN0ZWQSLAoIY2hhbm5lbHMYASADKAsyGi5hZ2VudHJlcGwudjEuU2xhY2tDaGFubmVsIhoKGExpc3RTbGFja0NoYW5uZWxzUGVuZGluZyIWChRMaXN0U2xhY2tDaGFubmVsc09mZiJjChZMaXN0U2xhY2tDaGFubmVsc0Vycm9yEkAKC3JlYWRfZmFpbGVkGAEgASgLMikuYWdlbnRyZXBsLnYxLkxpc3RTbGFja0NoYW5uZWxzUmVhZEZhaWxlZEgAQgcKBWNhdXNlIi0KG0xpc3RTbGFja0NoYW5uZWxzUmVhZEZhaWxlZBIOCgZkZXRhaWwYASABKAki0gEKDFNsYWNrQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEjoKDnB1YmxpY19jaGFubmVsGAMgASgLMiAuYWdlbnRyZXBsLnYxLlNsYWNrQ2hhbm5lbFB1YmxpY0gAEjwKD3ByaXZhdGVfY2hhbm5lbBgEIAEoCzIhLmFnZW50cmVwbC52MS5TbGFja0NoYW5uZWxQcml2YXRlSAASFAoHcHVycG9zZRgFIAEoCUgBiAEBQgwKCnZpc2liaWxpdHlCCgoIX3B1cnBvc2UiFAoSU2xhY2tDaGFubmVsUHVibGljIhUKE1NsYWNrQ2hhbm5lbFByaXZhdGVCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z");
 
 /**
  * Asks for the channels. Empty: the list is the user's own, not any
@@ -113,6 +113,16 @@ export type ListSlackChannelsSuccess = Message<"agentrepl.v1.ListSlackChannelsSu
      */
     value: ListSlackChannelsPending;
     case: "pending";
+  } | {
+    /**
+     * The Slack features are off (AGENT_REPL_SLACK is not `on`), so the
+     * daemon reads no channels at all. A composer offers nothing; the user
+     * who types `#` has not asked for Slack, so no workspace is told.
+     *
+     * @generated from field: agentrepl.v1.ListSlackChannelsOff off = 3;
+     */
+    value: ListSlackChannelsOff;
+    case: "off";
   } | { case: undefined; value?: undefined };
 };
 
@@ -164,6 +174,22 @@ export const ListSlackChannelsPendingSchema: GenMessage<ListSlackChannelsPending
   messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 4);
 
 /**
+ * The Slack features are off, so no channels are read. DELIBERATELY EMPTY:
+ * the variable that turns them on is the whole fact.
+ *
+ * @generated from message agentrepl.v1.ListSlackChannelsOff
+ */
+export type ListSlackChannelsOff = Message<"agentrepl.v1.ListSlackChannelsOff"> & {
+};
+
+/**
+ * Describes the message agentrepl.v1.ListSlackChannelsOff.
+ * Use `create(ListSlackChannelsOffSchema)` to create a new message.
+ */
+export const ListSlackChannelsOffSchema: GenMessage<ListSlackChannelsOff> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 5);
+
+/**
  * The daemon holds no list of channels. Validation failures are Connect
  * InvalidArgument, never an arm.
  *
@@ -192,7 +218,7 @@ export type ListSlackChannelsError = Message<"agentrepl.v1.ListSlackChannelsErro
  * Use `create(ListSlackChannelsErrorSchema)` to create a new message.
  */
 export const ListSlackChannelsErrorSchema: GenMessage<ListSlackChannelsError> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 5);
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 6);
 
 /**
  * A read of the channels failed: gns could not be run, exited non-zero
@@ -216,7 +242,7 @@ export type ListSlackChannelsReadFailed = Message<"agentrepl.v1.ListSlackChannel
  * Use `create(ListSlackChannelsReadFailedSchema)` to create a new message.
  */
 export const ListSlackChannelsReadFailedSchema: GenMessage<ListSlackChannelsReadFailed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 6);
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 7);
 
 /**
  * One Slack channel the user is a member of.
@@ -277,7 +303,7 @@ export type SlackChannel = Message<"agentrepl.v1.SlackChannel"> & {
  * Use `create(SlackChannelSchema)` to create a new message.
  */
 export const SlackChannelSchema: GenMessage<SlackChannel> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 7);
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 8);
 
 /**
  * The channel is public.
@@ -292,7 +318,7 @@ export type SlackChannelPublic = Message<"agentrepl.v1.SlackChannelPublic"> & {
  * Use `create(SlackChannelPublicSchema)` to create a new message.
  */
 export const SlackChannelPublicSchema: GenMessage<SlackChannelPublic> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 8);
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 9);
 
 /**
  * The channel is private.
@@ -307,5 +333,5 @@ export type SlackChannelPrivate = Message<"agentrepl.v1.SlackChannelPrivate"> & 
  * Use `create(SlackChannelPrivateSchema)` to create a new message.
  */
 export const SlackChannelPrivateSchema: GenMessage<SlackChannelPrivate> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 9);
+  messageDesc(file_agentrepl_v1_endpoint_list_slack_channels, 10);
 

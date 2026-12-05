@@ -34,6 +34,7 @@ import (
 	"agent-repld/internal/chessboard"
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/features"
 	"agent-repld/internal/newsdigest"
 	"agent-repld/internal/procgroup"
 	"agent-repld/internal/stateroot"
@@ -260,6 +261,19 @@ func HostNeutralCheckoutEnv() []string {
 // ExtraEnv, which StartDaemon appends after this.
 func HostNeutralSlackEnv() []string {
 	return statedEmpty(externalbrowser.EnvSlackTeams)
+}
+
+// FeaturesOnEnv turns every optional feature on for a test daemon
+// (features.Names): a test daemon serves every verb as itself, whatever the
+// host's own settings, so the integration suites cover the features' code. A
+// test of a feature turned off states its own through ExtraEnv, which
+// StartDaemon appends after this.
+func FeaturesOnEnv() []string {
+	env := make([]string, 0, len(features.Names))
+	for _, name := range features.Names {
+		env = append(env, features.Var(name)+"="+features.On)
+	}
+	return env
 }
 
 // HostNeutralUserEnvEnv clears the env file Emacs names to every daemon it
@@ -1048,6 +1062,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 	env = append(env, NoBuildCacheEnv()...)
 	env = append(env, HostNeutralCheckoutEnv()...)
 	env = append(env, HostNeutralSlackEnv()...)
+	env = append(env, FeaturesOnEnv()...)
 	env = append(env, HostNeutralUserEnvEnv()...)
 	env = append(env, TemporaryRegistrationEnv(t)...)
 	// THE VENDOR BINARY IS THE GUARD'S OTHER HALF. Left unset, the login pty

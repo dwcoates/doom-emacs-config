@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/wsm"
 )
 
@@ -117,6 +118,40 @@ func TestAnAgentSessionNamesItsWorkspacesStanding(t *testing.T) {
 			}
 			if got := standing.GetLinkedWorkspace() != nil; got == tc.main {
 				t.Fatalf("standing = %v, want linked %v", standing, !tc.main)
+			}
+		})
+	}
+}
+
+func TestAnAgentSessionOffersTheChessBoardToolOnlyWhileTheChesscomFeaturesAreOn(t *testing.T) {
+	cases := []struct {
+		name      string
+		on        features.Set
+		wantBoard bool
+	}{
+		{name: "the Chess.com features on offer it", on: features.Set{Chesscom: true}, wantBoard: true},
+		{name: "the Chess.com features off leave it out", on: features.Set{Slack: true}, wantBoard: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFleetFixture(t)
+			f.fleet.deps.Features = tc.on
+			ws := f.workspace("w1")
+			f.db.sessions[ws.ID] = wsm.Session{Workspace: ws.ID}
+
+			// Act
+			if err := f.fleet.Start(context.Background(), ws.ID); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+
+			// Assert
+			tools := f.client.requests[0].GetProfile().GetAgent().GetTools()
+			if tools == nil {
+				t.Fatal("the agent profile states no tools, which the shim refuses")
+			}
+			if got := tools.GetChessBoard() != nil; got != tc.wantBoard {
+				t.Fatalf("tools = %v, want the chess board offered %v", tools, tc.wantBoard)
 			}
 		})
 	}

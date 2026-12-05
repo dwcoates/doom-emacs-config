@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -10,6 +11,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	watcherv1 "agentrepl/proto/watcher/v1"
 
+	"agent-repld/internal/features"
 	"agent-repld/internal/wsm"
 )
 
@@ -219,4 +221,73 @@ func TestSlackSubscribeOfPanicsOnAModelessSubscription(t *testing.T) {
 
 	// Act
 	slackSubscribeOf(origin)
+}
+
+func TestEverySlackRpcIsRefusedWhileTheSlackFeaturesAreOff(t *testing.T) {
+	tests := []struct {
+		name     string
+		act      func(h *harness) error
+		reported string
+	}{
+		{name: "a subscribe", reported: "following the Slack thread " + slackURL, act: func(h *harness) error {
+			_, err := h.Client.SubscribeSlackThread(context.Background(), connect.NewRequest(&agentreplv1.SubscribeSlackThreadRequest{Subscriber: ref(), ThreadUrl: slackURL, Mode: respond()}))
+			return err
+		}},
+		{name: "an unsubscribe", act: func(h *harness) error {
+			_, err := h.Client.UnsubscribeSlackThread(context.Background(), connect.NewRequest(&agentreplv1.UnsubscribeSlackThreadRequest{Subscriber: ref(), ThreadUrl: slackURL}))
+			return err
+		}},
+		{name: "a mode change", reported: "changing how the Slack thread " + slackURL + " is followed", act: func(h *harness) error {
+			_, err := h.Client.SetSlackThreadMode(context.Background(), connect.NewRequest(&agentreplv1.SetSlackThreadModeRequest{Subscriber: ref(), ThreadUrl: slackURL, Mode: respond()}))
+			return err
+		}},
+		{name: "a list", act: func(h *harness) error {
+			_, err := h.Client.ListSlackThreadSubscriptions(context.Background(), connect.NewRequest(&agentreplv1.ListSlackThreadSubscriptionsRequest{}))
+			return err
+		}},
+		{name: "a read", reported: "reading the Slack thread " + slackURL, act: func(h *harness) error {
+			_, err := h.Client.ReadSlackThread(context.Background(), connect.NewRequest(&agentreplv1.ReadSlackThreadRequest{Reader: ref(), ThreadUrl: slackURL}))
+			return err
+		}},
+		{name: "a post", reported: "posting to the Slack thread " + slackURL, act: func(h *harness) error {
+			_, err := h.Client.PostToSlackThread(context.Background(), connect.NewRequest(&agentreplv1.PostToSlackThreadRequest{Poster: ref(), ThreadUrl: slackURL, Text: "hi"}))
+			return err
+		}},
+		{name: "a status read", act: func(h *harness) error {
+			_, err := h.Client.GetSlackStatus(context.Background(), connect.NewRequest(&agentreplv1.GetSlackStatusRequest{}))
+			return err
+		}},
+		{name: "a reaction settings change", act: func(h *harness) error {
+			_, err := h.Client.UpdateSlackReactionSettings(context.Background(), connect.NewRequest(&agentreplv1.UpdateSlackReactionSettingsRequest{
+				Change: &agentreplv1.UpdateSlackReactionSettingsRequest_Unbind{Unbind: "agent-ack"}}))
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, func(d *Deps) { d.Features = features.Set{Chesscom: true} })
+
+			// Act
+			err := tt.act(h)
+
+			// Assert
+			if err == nil || !strings.Contains(err.Error(), features.EnvSlack) {
+				t.Fatalf("err = %v, want the refusal naming %s", err, features.EnvSlack)
+			}
+			if len(h.Watcher.asked) != 0 {
+				t.Fatalf("passed %v to the Watcher, want nothing", h.Watcher.asked)
+			}
+			got := h.Configuration.Of(testWorkspaceID)
+			if tt.reported == "" {
+				if len(got) != 0 {
+					t.Fatalf("reported %v, want nothing for a verb that asks nothing of Slack", got)
+				}
+				return
+			}
+			if len(got) != 1 || got[0].GetSlackFeatures().GetRefused() != tt.reported {
+				t.Fatalf("reported %v, want the Slack features naming %q", got, tt.reported)
+			}
+		})
+	}
 }

@@ -2102,15 +2102,13 @@ who wrote it, and no person's value is a default.
 
 - Organization-level values stay literal.
   - These are the `@chess.com` domain, GNS, the browser login flow, the `ChessCom` GitHub org, and the `~/.claude-chesscom` work config root.
+  - Each holds only while its optional feature is on (`AGENT_REPL_CHESSCOM`, `AGENT_REPL_SLACK`), which `/agent-repl-install`'s "Optional features" defines.
 - Person-level values are configuration, documented in the Setup section of `docs/USER-GUIDE.md`.
   - These include account emails, Chrome profiles, the phone hotspot and branch prefixes.
   - A new per-user value lands with its row in that table, in the same change.
   - A missing or unmatched value fails loudly and points at that section. In the daemon, build the error with `usersetup.Errorf`.
-- A per-user value or permission whose absence leaves a feature undone is watched by the Configuration Monitor (`daemon/internal/configmonitor`).
-  - It gets an `agentrepl.v1.UnconfiguredFeature` arm and its words in `configmonitor.Describe`.
-  - The site that meets it unconfigured while serving a workspace reports it, in addition to its own outcome: a daemon site through the `unconfigured.Gaps` its caller hands it (`daemon/internal/unconfigured`, which no service imports), any other system through `agentrepl.v1.ReportUnconfiguredFeature`.
-  - It gets a row in the user guide's Configuration Monitor table, in the same change.
-  - A value whose default is complete is not watched: leaving it unset is a choice.
+- Missing configuration a workspace meets is told to it by the Configuration Monitor (`daemon/internal/configmonitor`), a red-bordered item in its feed.
+  - The rule and how to add a watched value are `/agent-repl-install`'s, section "Missing configuration is told to the workspace that meets it".
 - Home paths are never written into code or tests.
   - Code finds the home at run time.
   - A synthetic path in a test is a neutral absolute path such as `/work/<probe>`.
@@ -2228,6 +2226,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - `needs-user` is a value or a choice only the user can supply, or a file of theirs that is never overwritten.
   - `failed` is a broken entry, which nothing papers over.
   - An `optional` entry never fails a run, and is always reported.
+- **An entry of an optional feature carries `enabled_by`.** It is needed only while a feature it names is on; while all are off the installer removes what it left and the daemon skips it. The features and the rule are `/agent-repl-install`'s, section "Optional features".
 
 ### Every change keeps the manifests true
 

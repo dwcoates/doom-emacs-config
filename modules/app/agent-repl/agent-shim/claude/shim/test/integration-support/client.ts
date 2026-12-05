@@ -25,6 +25,7 @@ import { Agent as HttpAgent } from "node:http";
 import { connect as netConnect, type Socket } from "node:net";
 import { conversationv1, shimv1 } from "../../src/proto.js";
 import { FAKE_DEFAULT_MODEL } from "../../src/fake/catalogs.js";
+import { agentProfile } from "../service/requests.js";
 
 /**
  * The model every request names by default.
@@ -329,7 +330,7 @@ export function freshSession(
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: agentProfile(),
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -348,7 +349,7 @@ export function resumeSession(
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: agentProfile(),
     source: {
       case: "resume",
       value: create(shimv1.StartSessionResumeSchema, {
@@ -401,7 +402,7 @@ export function summarizeCompact(
   }
   return create(shimv1.SummarizeConversationRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: agentProfile(),
     summarizer: remediation.remediation.value,
     use: { case: "compact", value: create(shimv1.SummarizeConversationCompactSchema, { vendorSessionId }) },
   });

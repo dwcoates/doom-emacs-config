@@ -14,7 +14,7 @@ func TestNewRejectsMissingRoots(t *testing.T) {
 		roots account.Roots
 	}{
 		{name: "no default root", roots: account.Roots{MultiRepo: "/m"}},
-		{name: "no multi-repo root", roots: account.Roots{Default: "/d"}},
+		{name: "no multi-repo root for a work directory", roots: account.Roots{Default: "/d", MultiRepoRoot: "/w"}},
 		{name: "neither root", roots: account.Roots{}},
 	}
 	for _, tc := range tests {
@@ -42,7 +42,8 @@ func TestRootsValidate(t *testing.T) {
 		{name: "both roots named", roots: account.Roots{Default: "/d", MultiRepo: "/m"}},
 		{name: "both roots and a multi-repo prefix", roots: account.Roots{Default: "/d", MultiRepo: "/m", MultiRepoRoot: "/w"}},
 		{name: "no default root", roots: account.Roots{MultiRepo: "/m"}, want: "Roots.Default is required"},
-		{name: "no multi-repo root", roots: account.Roots{Default: "/d"}, want: "Roots.MultiRepo is required"},
+		{name: "no multi-repo root and no work directory is one account", roots: account.Roots{Default: "/d"}},
+		{name: "no multi-repo root for a work directory", roots: account.Roots{Default: "/d", MultiRepoRoot: "/w"}, want: "Roots.MultiRepo is required while Roots.MultiRepoRoot names a work directory"},
 		{name: "neither root names the default first", roots: account.Roots{}, want: "Roots.Default is required"},
 	}
 	for _, tc := range tests {
@@ -63,6 +64,22 @@ func TestRootsValidate(t *testing.T) {
 				t.Fatalf("Validate() = %v, want an error naming %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestAMachineWithNoWorkAccountHasOneAccount(t *testing.T) {
+	// Arrange.
+	r, err := account.New(account.Roots{Default: "/d"}, dlog.NewTestLogger())
+	if err != nil {
+		t.Fatalf("New() = %v", err)
+	}
+
+	// Act.
+	roots := r.Roots()
+
+	// Assert.
+	if len(roots) != 1 || roots[0] != "/d" || r.IsMultiRepo("/d") || r.ConfigDirFor("/anywhere") != "/d" {
+		t.Fatalf("Roots() = %v, IsMultiRepo = %v, want the default root alone", roots, r.IsMultiRepo("/d"))
 	}
 }
 

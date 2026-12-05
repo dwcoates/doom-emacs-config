@@ -1,6 +1,6 @@
 ---
 name: agent-repl-install
-description: The comprehensive, living guide to installing agent-repl, surveying what a machine still needs, and configuring every configurable agent-repl feature. Sets up everything agent-repl needs on a computer — check every requirement, install what is missing or outdated (zettel-emacs, Emacs built from a pinned fork commit, toolchains, the Zettel launcher app, the store, sidecar, persistent-wifi, chess board, Resource Manager and metrics-store services, skills, the `agent-repld` command on PATH, the git hook), walk the user through what only they can provide (environment variables, the notification and Accessibility permissions, Slack's and Zettel's notification time, the passwordless `pmset` sudo grant on macOS), and fix the requirement manifests generically when a run finds them inadequate. Use when setting up or bootstrapping agent-repl on a new machine, when an error points at the installer or a missing dependency, when the user asks whether this machine has everything agent-repl needs, or when invoked as /agent-repl-install. Any change to what agent-repl or zettel needs to build, install or run (a new or changed toolchain, dependency, version pin, build flag, or patched program such as Emacs, or a configurable feature added or changed) updates this skill and its requirement manifests in the same change.
+description: The comprehensive, living guide to installing agent-repl, surveying what a machine still needs, and configuring every configurable agent-repl feature. Sets up everything agent-repl needs on a computer — check every requirement, install what is missing or outdated (zettel-emacs, Emacs built from a pinned fork commit, toolchains, the Zettel launcher app, the store, sidecar, persistent-wifi, chess board, Resource Manager and metrics-store services, skills, the `agent-repld` command on PATH, the git hook), walk the user through what only they can provide (environment variables, the optional Chess.com and Slack features, the notification and Accessibility permissions, Slack's and Zettel's notification time, the passwordless `pmset` sudo grant on macOS), and fix the requirement manifests generically when a run finds them inadequate. Use when setting up or bootstrapping agent-repl on a new machine, when an error points at the installer or a missing dependency, when the user asks whether this machine has everything agent-repl needs, or when invoked as /agent-repl-install. Any change to what agent-repl or zettel needs to build, install or run (a new or changed toolchain, dependency, version pin, build flag, or patched program such as Emacs, or a configurable feature added or changed) updates this skill and its requirement manifests in the same change. This skill is the one home of the rule that ANY missing configuration a workspace meets puts a short red-bordered Configuration Monitor item in that workspace's feed offering to set it. Load it before adding or changing any configurable value or the site that meets it missing.
 argument-hint: "[check]"
 allowed-tools: Bash(.claude/skills/agent-repl-install/run.sh:*), Bash(~/.claude/skills/agent-repl-install/run.sh:*)
 lineage_root: user.dodge.skills.agent-repl-install
@@ -39,6 +39,35 @@ Every skill agent-repl ships, and where agents can load it. A GLOBAL skill is li
 - Where the right value depends on the machine, the install run surveys the machine and proposes values for the user to choose; the persistent-wifi freeze list survey (workspace `freeze-apps-install-survey`) is the first instance.
 - A change that adds or changes a configurable feature updates this skill and the manifests in the same change.
 - Features are configurable where possible and never specific to one user's machine: that rule lives in the agent-repl module's `AGENTS.md`, section "agent-repl names no person: per-user values are configuration".
+
+### Optional features
+
+| Variable | Feature |
+|---|---|
+| `AGENT_REPL_CHESSCOM` | What only Chess.com's services and repositories serve: the chess board service and `show_chess_board`, the work account's `ChessCom` GitHub owner and `~/.claude-chesscom` default, the explanation-engine commands and keys, and the Chess.com skills. |
+| `AGENT_REPL_SLACK` | Reading and following Slack through the user's own `gns`: channel completion and links, thread follows, the reaction initiator, Slack-created workspaces, and the GNS sign-in kept alive for them. |
+
+- Each feature is OFF unless its variable is `on`; any other value than `on`, `off` or unset refuses the daemon and the installer.
+- A feature that is off is never built: the daemon, the Watcher and Emacs construct nothing of it, and run nothing of it.
+- A requirement of a feature carries `"enabled_by": ["<feature>", ...]` in its manifest entry, and is needed while ANY feature it names is on.
+  - While all its features are off, the installer never checks or installs it, and removes what an earlier install of it left: its skill links, its service, its socket holder.
+  - The daemon's deploy and holder checks skip it the same way.
+- A new feature is a name in the installer's feature list and the daemon's (one test pins them equal), a variable `AGENT_REPL_<FEATURE>`, a row in this table and in the user guide's Setup table, and `enabled_by` on every requirement only it needs.
+- The install run asks the user whether to turn each feature on; it never assumes one.
+
+### Missing configuration is told to the workspace that meets it
+
+- ANY missing configuration a workspace meets, a value unset, a permission not granted or a feature turned off, puts ONE short red-bordered item in that workspace's feed, headed "Zettel Configuration Monitor".
+  - The item says what is missing, what it left undone, and the user guide's Setup row that sets it.
+  - The workspace's agent reads it as well, tells the user, and offers to set the value with `/agent-repl-install`.
+  - A workspace is told of each value once, across restarts.
+- The site that meets the gap still surfaces its own outcome (a refused verb, an unavailable board, a link left plain); the item is in addition, never instead.
+- Meeting is a request: a value the user's own action needed. A passive brush with a feature, such as typing `#` in the composer, tells no workspace.
+- A value whose default is complete is never reported: leaving it unset is a choice.
+- Adding one:
+  - Give it an `agentrepl.v1.UnconfiguredFeature` arm, and its words in the daemon's Configuration Monitor (`configmonitor.Describe`).
+  - Report it where it is met while serving a workspace: a daemon site through the `unconfigured.Gaps` (or the server's monitor) its caller hands it, any other system through `agentrepl.v1.ReportUnconfiguredFeature`.
+  - Add its row to the user guide's Configuration Monitor table, in the same change.
 
 ## Arguments
 

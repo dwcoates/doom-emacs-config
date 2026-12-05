@@ -33,6 +33,7 @@ import (
 	"agent-repld/internal/desktopnotify"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
+	"agent-repld/internal/features"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/ghrefs"
 	"agent-repld/internal/health"
@@ -249,6 +250,9 @@ type Deps struct {
 	// hands it another system's report, and the daemon's own sites (a
 	// persistent wifi change that met no hotspot) report to it directly.
 	Configuration ConfigurationMonitor
+	// Features are the optional features that are on: a Slack verb is
+	// refused while the Slack features are off (refuseSlackOff).
+	Features features.Set
 	// BackloggedKeepalives backs SendBackloggedKeepalives: one keep-alive to every
 	// backlogged workspace's session (internal/cachelapse).
 	BackloggedKeepalives BackloggedKeepalives

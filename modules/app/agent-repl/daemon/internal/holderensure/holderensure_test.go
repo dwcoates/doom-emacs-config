@@ -12,6 +12,7 @@ import (
 	"agentrepl/logging/sockethold"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 )
 
 // writeManifests writes the root manifest and its includes under a fresh
@@ -39,9 +40,19 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 	tests := []struct {
 		name    string
 		files   map[string]string
+		on      features.Set
 		want    []Holder
 		wantErr bool
 	}{
+		{name: "a holder of a feature that is off is passed over", files: map[string]string{
+			"requirements.json": `{"requirements": [{"id": "h", "enabled_by": ["chesscom"], "kind": "socket_holder", "control": "/c.sock", "sockets": [{"name": "d", "tcp": "127.0.0.1"}]}]}`,
+		}, on: features.Set{Slack: true}},
+		{name: "a holder of a feature that is on is read", files: map[string]string{
+			"requirements.json": `{"requirements": [{"id": "h", "enabled_by": ["chesscom"], "kind": "socket_holder", "control": "/c.sock", "sockets": [{"name": "d", "tcp": "127.0.0.1"}]}]}`,
+		}, on: features.Set{Chesscom: true}, want: []Holder{{ID: "h", Control: "/c.sock", Service: "sockethold-d"}}},
+		{name: "a holder naming no known feature is an error", files: map[string]string{
+			"requirements.json": `{"requirements": [{"id": "h", "enabled_by": ["chess"], "kind": "socket_holder", "control": "/c.sock", "sockets": [{"name": "d", "tcp": "127.0.0.1"}]}]}`,
+		}, wantErr: true},
 		{name: "a holder in an included manifest is read with its control expanded", files: map[string]string{
 			"requirements.json":   `{"includes": ["d/requirements.json"], "requirements": []}`,
 			"d/requirements.json": `{"requirements": [{"id": "h", "kind": "socket_holder", "label": "com.x.h", "control": "~/c.sock", "sockets": [{"name": "s", "unix": "~/s.sock"}, {"name": "t", "tcp": "127.0.0.1"}]}]}`,
@@ -74,7 +85,7 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 			root := writeManifests(t, tt.files)
 
 			// Act
-			got, err := Declared(root, "/home/me")
+			got, err := Declared(root, "/home/me", tt.on)
 
 			// Assert
 			if (err != nil) != tt.wantErr || fmt.Sprint(got) != fmt.Sprint(tt.want) {
@@ -86,7 +97,7 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 
 func TestDeclaredReadsWithNoRootManifestIsAnError(t *testing.T) {
 	// Act
-	_, err := Declared(t.TempDir(), "/home/me")
+	_, err := Declared(t.TempDir(), "/home/me", features.Set{})
 
 	// Assert
 	if err == nil {

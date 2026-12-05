@@ -498,6 +498,24 @@
       "doc": "docs/USER-GUIDE.md#setup"
     },
     {
+      "id": "chesscom",
+      "kind": "env",
+      "why": "turns on the Chess.com features (on), which only Chess.com's own services and repositories serve: the chess board service, GNS page links, the work account's ChessCom GitHub owner, and the explanation-engine skills and keys; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_REPL_CHESSCOM",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "slack",
+      "kind": "env",
+      "why": "turns on the Slack features (on): the composer's channel list, channel links, following Slack threads, the reaction initiator and Slack-created workspaces, all read through the user's own gns command line; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_REPL_SLACK",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
       "id": "workspace-prefix",
       "kind": "env",
       "why": "prefixes new workspace branches, such as with your initials",
@@ -666,6 +684,7 @@
     },
     {
       "id": "skill-show-chess-game",
+      "enabled_by": ["chesscom"],
       "kind": "skill_link",
       "why": "the /show-chess-game skill, which CEE sessions use to draw a game in the feed",
       "profile": "run",
@@ -676,6 +695,7 @@
     },
     {
       "id": "skill-gns-auth-renew",
+      "enabled_by": ["chesscom", "slack"],
       "kind": "skill_link",
       "why": "the /gns-auth-renew skill, which renews an expired GNS token through the work account's Chrome profile from any repository",
       "profile": "run",
@@ -787,6 +807,7 @@
     },
     {
       "id": "skill-create-or-update-skill",
+      "enabled_by": ["chesscom"],
       "kind": "skill_link",
       "why": "the /create-or-update-skill skill, which lives in the explanation-engine repository",
       "profile": "run",

@@ -18,6 +18,7 @@ import (
 
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/restarttiming"
 	"agent-repld/internal/restarttiming/restarttimingtest"
@@ -367,6 +368,8 @@ func newRestarter(t *testing.T) *restarterHarness {
 		}
 	}
 	h.r = &Restarter{
+		// Every feature is on, so every standalone service is ensured.
+		Features:        features.All(),
 		CacheBin:        t.TempDir(),
 		ReportDir:       t.TempDir(),
 		Alive:           func(pid int) bool { return h.alive[pid] },
@@ -1995,5 +1998,51 @@ func TestEveryDeployedComponentIsInTheProgressVocabulary(t *testing.T) {
 				t.Fatalf("components %q are not in deployprogress.All() %q", missing, vocabulary)
 			}
 		})
+	}
+}
+
+func TestStandalonesForLeavesOutTheServicesOfFeaturesThatAreOff(t *testing.T) {
+	tests := []struct {
+		name string
+		on   features.Set
+		want []Standalone
+	}{
+		{name: "every feature on keeps every standalone", on: features.All(), want: Standalones},
+		{name: "the Chess.com features off leave the chess board service out", on: features.Set{Slack: true},
+			want: []Standalone{Zettel, Tests, Wifi, Watcher, Login, NewsDigest, Resources}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := StandalonesFor(tt.on)
+
+			// Assert
+			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Fatalf("StandalonesFor(%+v) = %v, want %v", tt.on, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestEnsureStandalonesNeverTouchesTheServiceOfAFeatureThatIsOff(t *testing.T) {
+	// Arrange: every standalone is unloaded, and the Chess.com features are off.
+	h := newRestarter(t)
+	h.r.Features = features.Set{}
+	for _, sv := range Standalones {
+		writeFile(t, filepath.Join(h.services.dir, sv.Label+".plist"), "<plist/>")
+		h.services.loaded[sv.Label] = false
+	}
+
+	// Act
+	err := h.r.EnsureStandalonesLoaded(context.Background())
+
+	// Assert
+	for _, act := range h.acts() {
+		if strings.Contains(act, Chessboard.Label) {
+			t.Fatalf("EnsureStandalonesLoaded acted on %s (%q), whose feature is off", Chessboard.Label, act)
+		}
+	}
+	if err != nil || len(h.acts()) != len(Standalones)-1 {
+		t.Fatalf("EnsureStandalonesLoaded = %v, acts %v; want every other standalone started", err, h.acts())
 	}
 }

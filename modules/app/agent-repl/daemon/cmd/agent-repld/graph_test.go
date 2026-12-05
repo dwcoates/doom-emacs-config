@@ -2,6 +2,7 @@ package main
 
 import (
 	"agent-repld/internal/lifecycleconfig"
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -11,10 +12,12 @@ import (
 	"strconv"
 	"strings"
 
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/features"
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/opentabs"
@@ -23,6 +26,7 @@ import (
 	"agent-repld/internal/wsm"
 
 	"agent-repld/internal/rollout"
+	"agent-repld/internal/slackchannels"
 
 	"agent-repld/internal/boot"
 	"agent-repld/internal/metricsquery"
@@ -1098,3 +1102,100 @@ func TestMetricsStoreURLReadsItsEnvironmentVariableOrTheDefault(t *testing.T) {
 
 // ptr is a string's address, for an optional field a case sets.
 func ptr(s string) *string { return &s }
+
+func TestTheChessBoardsFollowTheChesscomFeatures(t *testing.T) {
+	tests := []struct {
+		name    string
+		on      features.Set
+		wantOff bool
+	}{
+		{name: "the features off dial no service and draw every board off", on: features.Set{Slack: true}, wantOff: true},
+		{name: "the features on serve the chess board service's boards", on: features.Set{Chesscom: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestLogger()
+
+			// Act
+			boards, err := buildChessBoards(context.Background(), tt.on, filepath.Join(t.TempDir(), "chessboard.sock"), log)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("buildChessBoards = %v", err)
+			}
+			_, off := boards.(chessboardrpc.Off)
+			if off != tt.wantOff {
+				t.Fatalf("boards = %T, want off %v", boards, tt.wantOff)
+			}
+			logged := false
+			for _, r := range log.Records() {
+				logged = logged || (r.Operation == opChessBoards && r.Context["branch"] == "off")
+			}
+			if logged != tt.wantOff {
+				t.Fatalf("records = %v, want the off branch logged %v", log.Records(), tt.wantOff)
+			}
+		})
+	}
+}
+
+func TestTheSlackFeaturesOffBuildNothingOfSlack(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+
+	// Act
+	renewer, channels, err := buildSlack(context.Background(), slackParams{On: features.Set{Chesscom: true}, Log: log})
+
+	// Assert
+	if err != nil || renewer != nil {
+		t.Fatalf("buildSlack = (%v, %v), want no renewer", renewer, err)
+	}
+	if _, off := channels.(slackchannels.Off); !off {
+		t.Fatalf("channels = %T, want slackchannels.Off", channels)
+	}
+	logged := false
+	for _, r := range log.Records() {
+		logged = logged || (r.Operation == opSlackFeatures && r.Context["branch"] == "off")
+	}
+	if !logged {
+		t.Fatalf("records = %v, want the off branch logged", log.Records())
+	}
+}
+
+func TestTheSlackFeaturesOnBuildTheChannelDirectory(t *testing.T) {
+	// Arrange: a mocked daemon keeps no GNS sign-in alive.
+	log := dlog.NewTestLogger()
+
+	// Act
+	renewer, channels, err := buildSlack(context.Background(), slackParams{On: features.Set{Slack: true}, Mocked: true, Log: log})
+
+	// Assert
+	if err != nil || renewer != nil {
+		t.Fatalf("buildSlack = (%v, %v), want no renewer under mocked vendors", renewer, err)
+	}
+	if _, ok := channels.(*slackchannels.Directory); !ok {
+		t.Fatalf("channels = %T, want the channel directory", channels)
+	}
+}
+
+func TestTheWorkRootIsChessComsOnlyWhileTheChesscomFeaturesAreOn(t *testing.T) {
+	tests := []struct {
+		name string
+		on   features.Set
+		want string
+	}{
+		{name: "on", on: features.Set{Chesscom: true}, want: "/work/root"},
+		{name: "off", on: features.Set{Slack: true}, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := chesscomWorkRoot(tt.on, "/work/root")
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("chesscomWorkRoot = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

@@ -2888,18 +2888,24 @@ the channel states none."
 The daemon's first read of the channels has not answered yet."
   (agent-repl-wire--decode-empty "ListSlackChannelsPending" value))
 
+(defun agent-repl-wire-decode-list-slack-channels-off (value)
+  "Decode VALUE as the empty message `ListSlackChannelsOff'.
+The Slack features are off, so the daemon reads no channels."
+  (agent-repl-wire--decode-empty "ListSlackChannelsOff" value))
+
 (defun agent-repl-wire-decode-list-slack-channels-success (value)
   "Decode VALUE as `ListSlackChannelsSuccess', the `listing' oneof plist.
 PENDING IS AN ANSWER: it arrives inside success, never as an error."
   (let* ((message "ListSlackChannelsSuccess")
          (object (agent-repl-wire--object message value)))
-    (agent-repl-wire--check-keys "ListSlackChannelsSuccess" object '(listed pending))
+    (agent-repl-wire--check-keys "ListSlackChannelsSuccess" object '(listed pending off))
     (agent-repl-wire--decoded
      message
      (agent-repl-wire--decode-oneof
       message 'listing object
       '((listed :listed agent-repl-wire-decode-list-slack-channels-listed)
-        (pending :pending agent-repl-wire-decode-list-slack-channels-pending))))))
+        (pending :pending agent-repl-wire-decode-list-slack-channels-pending)
+        (off :off agent-repl-wire-decode-list-slack-channels-off))))))
 
 (defun agent-repl-wire-decode-list-slack-channels-read-failed (value)
   "Decode VALUE as `ListSlackChannelsReadFailed', a plist (:detail TEXT)."

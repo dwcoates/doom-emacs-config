@@ -447,12 +447,45 @@ workspace's path, so every path must have an answer."
     (should (equal default
                    (expand-file-name (or (getenv "CLAUDE_CONFIG_DIR") "~/.claude"))))))
 
-(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-defaults-to-chesscom ()
-  "The multi-repo account root is `~/.claude-chesscom' by default."
-  ;; Arrange / Act
-  (let ((default (default-value 'agent-repl-daemon-multi-repo-config-dir)))
-    ;; Assert
-    (should (equal default (expand-file-name "~/.claude-chesscom")))))
+(defun agent-repl-test-daemon--multi-repo-config-dir-default (env)
+  "The standard value of `agent-repl-daemon-multi-repo-config-dir' under ENV.
+ENV is an alist of (VARIABLE . VALUE) the default form reads."
+  (let ((process-environment (copy-sequence process-environment)))
+    (dolist (pair env) (setenv (car pair) (cdr pair)))
+    (let ((agent-repl-chesscom-features (equal (getenv "AGENT_REPL_CHESSCOM") "on")))
+      (eval (car (get 'agent-repl-daemon-multi-repo-config-dir 'standard-value)) t))))
+
+(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-defaults-to-chesscom-while-on ()
+  "With the Chess.com features on, the work account root is `~/.claude-chesscom'."
+  ;; Act / Assert
+  (should (equal (agent-repl-test-daemon--multi-repo-config-dir-default
+                  '(("MULTI_REPO_CONFIG_DIR" . nil) ("AGENT_REPL_CHESSCOM" . "on")))
+                 (expand-file-name "~/.claude-chesscom"))))
+
+(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-has-no-default-while-off ()
+  "With the Chess.com features off, no work account root is assumed."
+  ;; Act / Assert
+  (should (null (agent-repl-test-daemon--multi-repo-config-dir-default
+                 '(("MULTI_REPO_CONFIG_DIR" . nil) ("AGENT_REPL_CHESSCOM" . nil))))))
+
+(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-is-the-variables-when-set ()
+  "`MULTI_REPO_CONFIG_DIR' names the work account root whatever the features."
+  ;; Act / Assert
+  (should (equal (agent-repl-test-daemon--multi-repo-config-dir-default
+                  '(("MULTI_REPO_CONFIG_DIR" . "/work/claude") ("AGENT_REPL_CHESSCOM" . nil)))
+                 "/work/claude")))
+
+(ert-deftest agent-repl-test-daemon-argv-leaves-out-an-unset-work-root ()
+  "With no work root set, the argv states no `--multi-repo-config-dir'."
+  ;; Arrange
+  (let ((agent-repl-daemon-command '("/bin/agent-repld"))
+        (agent-repl-daemon-default-config-dir "/a")
+        (agent-repl-daemon-multi-repo-config-dir nil)
+        (agent-repl-daemon-metrics-root nil))
+    ;; Act
+    (let ((argv (agent-repl-daemon--argv)))
+      ;; Assert
+      (should (equal argv '("/bin/agent-repld" "--default-config-dir" "/a"))))))
 
 (ert-deftest agent-repl-test-daemon-environment-states-the-multi-repo-root ()
   "A configured multi-repo root is EXPORTED: the daemon reads it from env.
@@ -543,12 +576,22 @@ a root the daemon has never heard of."
   (agent-repl-test-daemon--with-harness
     ;; Arrange
     (setq agent-repl-test-daemon--address nil)
-    (let ((agent-repl-daemon-multi-repo-config-dir "  "))
+    (let ((agent-repl-daemon-multi-repo-config-dir "  ")
+          (agent-repl-daemon-multi-repo-root "/work"))
       ;; Act
       (agent-repl-daemon-ensure)
       ;; Assert
       (should (string-match-p "--multi-repo-config-dir"
                               (or agent-repl-daemon-launch-failure ""))))))
+
+(ert-deftest agent-repl-test-daemon-launch-needs-no-work-root-without-a-work-directory ()
+  "With no work directory named, an unset work root refuses nothing."
+  ;; Arrange
+  (let ((agent-repl-daemon-default-config-dir "/a")
+        (agent-repl-daemon-multi-repo-config-dir nil)
+        (agent-repl-daemon-multi-repo-root nil))
+    ;; Act / Assert
+    (should (null (agent-repl-daemon--missing-config-flags)))))
 
 (ert-deftest agent-repl-test-daemon-refused-launch-raises-the-segment ()
   "A refused launch is drawn in the mode line, not only logged."
@@ -2951,14 +2994,25 @@ the shutdown schedule exists to avoid."
       (should (equal default "/tmp/work-root")))))
 
 (ert-deftest agent-repl-test-daemon-multi-repo-config-dir-without-its-variable-is-the-work-account-root ()
-  "With MULTI_REPO_CONFIG_DIR unset or empty, the root is the work account's documented one."
+  "With MULTI_REPO_CONFIG_DIR unset or empty, the root is the work account's documented one while Chess.com is on."
   (dolist (env '("MULTI_REPO_CONFIG_DIR" "MULTI_REPO_CONFIG_DIR="))
     ;; Arrange
-    (let ((process-environment (cons env process-environment)))
+    (let ((process-environment (cons env process-environment))
+          (agent-repl-chesscom-features t))
       ;; Act
       (let ((default (eval (car (get 'agent-repl-daemon-multi-repo-config-dir 'standard-value)) t)))
         ;; Assert
         (should (equal default (expand-file-name "~/.claude-chesscom")))))))
+
+(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-without-its-variable-is-nil-while-chesscom-is-off ()
+  "With MULTI_REPO_CONFIG_DIR unset and the Chess.com features off, there is no work account root."
+  ;; Arrange
+  (let ((process-environment (cons "MULTI_REPO_CONFIG_DIR" process-environment))
+        (agent-repl-chesscom-features nil))
+    ;; Act
+    (let ((default (eval (car (get 'agent-repl-daemon-multi-repo-config-dir 'standard-value)) t)))
+      ;; Assert
+      (should (null default)))))
 
 (provide 'test-daemon)
 

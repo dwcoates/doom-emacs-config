@@ -125,7 +125,7 @@ func (e *RollbackFailed) Error() string {
 func (d *Deployer) rollback(ctx context.Context, p *previous, nonce string, cause error) error {
 	ctx = context.WithoutCancel(ctx)
 	fields := dlog.Context{"cause": cause.Error(), "kept": len(p.kept), "store": p.store, "sidecar": p.sidecar}
-	for _, sv := range Standalones {
+	for _, sv := range d.standalones {
 		fields[string(sv.Component)] = p.standalone[sv.Component]
 	}
 	d.log.Info(opRollback, "the deploy failed after it began installing; rolling back to the previous build", fields)
@@ -170,7 +170,7 @@ func (d *Deployer) rollback(ctx context.Context, p *previous, nonce string, caus
 	case p.sidecar:
 		d.rollbackRestart(ctx, ComponentSidecar, "the sidecar", d.deps.Services.RestartSidecar, fail)
 	}
-	for _, sv := range Standalones {
+	for _, sv := range d.standalones {
 		if !p.standalone[sv.Component] {
 			continue
 		}

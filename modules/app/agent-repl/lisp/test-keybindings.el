@@ -431,6 +431,22 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "O")
               'agent-repl-create-explanation-engine-oneshot)))
 
+(ert-deftest agent-repl-test-keybindings-explanation-engine-keys-are-bound-only-while-chesscom-is-on ()
+  "The explanation-engine keys sit in one `map!' gated on `agent-repl-chesscom-features'."
+  (let (gated)
+    (dolist (form (agent-repl-test--file-forms agent-repl-test-keybindings--file))
+      (when (eq (car-safe form) 'map!)
+        (let ((keys (flatten-tree form)))
+          (dolist (cmd '(agent-repl-create-workspace-explanation-engine
+                         agent-repl-create-explanation-engine-oneshot
+                         agent-repl-create-explanation-engine-oneshot-with-model))
+            (when (memq cmd keys)
+              (push (cons cmd (equal (seq-take (cdr (member :when form)) 1)
+                                     '(agent-repl-chesscom-features)))
+                    gated))))))
+    (should (= (length gated) 3))
+    (should (seq-every-p #'cdr gated))))
+
 (ert-deftest agent-repl-test-keybindings-spc-tab-ctrl-o-is-the-oneshot-picking-a-model ()
   "`SPC TAB C-o\=' is `SPC TAB o\=' asking for the model."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "C-o")

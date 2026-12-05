@@ -16,6 +16,7 @@ import (
 
 	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/gitclient"
 	"agent-repld/internal/holderensure"
 	"agent-repld/internal/ids"
@@ -1754,6 +1755,39 @@ func TestAStaleStandaloneRestartsAloneAndIsReported(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestTheStandaloneOfAFeatureThatIsOffIsNeverInstalledRestartedOrReported(t *testing.T) {
+	// Arrange: the chess board service reports an older build, and the
+	// Chess.com features are off.
+	h := newHarness(t)
+	deps := h.d.deps
+	deps.Features = features.Set{Slack: true}
+	d, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.report(t, Chessboard.Service, 200, hashOf(t, theOld.chessboardService))
+	installed := readFile(t, h.live.CacheBinPath(Chessboard.Service))
+
+	// Act
+	result, err := d.Deploy(context.Background(), false)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Deploy: %v", err)
+	}
+	if got := h.services.Calls(); len(got) != 0 {
+		t.Fatalf("restarts = %v, want none: the only stale service's feature is off", got)
+	}
+	for _, o := range result.Outcomes {
+		if o.Component == ComponentChessboard {
+			t.Fatalf("result reports %+v, want no outcome for a service whose feature is off", o)
+		}
+	}
+	if got := readFile(t, h.live.CacheBinPath(Chessboard.Service)); got != installed {
+		t.Fatalf("installed %s = %q, want it left as it was (%q)", Chessboard.Short, got, installed)
 	}
 }
 

@@ -19,6 +19,7 @@ import { transcriptPath } from "../../src/engine/vendor-paths.js";
 import { VendorSpendLedger } from "../../src/engine/vendor-spend.js";
 import { shimv1 } from "../../src/proto.js";
 import { errorResultMessage, initMessage, resultMessage, ScriptedQuery } from "./fakes.js";
+import { agentProfile } from "../service/requests.js";
 
 const REQUEST_AT_MS = Date.parse("2026-11-10T12:00:00.000Z");
 const HOUR_MS = 60 * 60 * 1000;
@@ -73,9 +74,7 @@ function chainOf(lines: Record<string, unknown>[]): readonly ChainRecord[] {
 const parkedRequest = (): shimv1.SendKeepaliveParked =>
   create(shimv1.SendKeepaliveParkedSchema, {
     vendorSessionId: PARKED_ID,
-    profile: create(shimv1.SessionProfileSchema, {
-      kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } },
-    }),
+    profile: agentProfile(),
   });
 
 /** A beat's deps over the transcript LINES, its query answering with QUERY. */

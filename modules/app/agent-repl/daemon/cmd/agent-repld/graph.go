@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -43,6 +44,7 @@ import (
 	"agent-repld/internal/editorinstance"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/features"
 	"agent-repld/internal/foldsweep"
 	"agent-repld/internal/gather"
 	"agent-repld/internal/gitclient"
@@ -391,7 +393,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE SPEND SERIES LABEL EACH ACCOUNT ROOT BY THIS RESOLVER, set before any
 	// session is watched (runtimemetrics.Surface.SetAccountLabeler).
 	p.Metrics.SetAccountLabeler(accounts.IsMultiRepo)
-	pullOwners, err := pullrefs.OwnersFromEnv(os.Getenv, paths.Home, p.Opts.multiRepoConfigDir)
+	pullOwners, err := pullrefs.OwnersFromEnv(os.Getenv, paths.Home, chesscomWorkRoot(p.Opts.features, p.Opts.multiRepoConfigDir))
 	if err != nil {
 		log.Error(opPullOwners, "the GitHub owners of the account roots could not be read", dlog.Context{"cause": err.Error()})
 		return nil, fmt.Errorf("agent-repld: read the GitHub owners of the account roots: %w", err)
@@ -753,15 +755,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: resolve the home directory: %w", err)
 	}
-	chessRPC, chessCloseIdle := chessboardrpc.Dial(p.Opts.chessboardSocket)
-	chessBoards, err := chessboardrpc.New(chessboardrpc.Deps{
-		RPC:       chessRPC,
-		CloseIdle: chessCloseIdle,
-		Log:       log,
-		Life:      ctx,
-	})
+	chessBoards, err := buildChessBoards(ctx, p.Opts.features, p.Opts.chessboardSocket, log)
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the chess boards: %w", err)
+		return nil, err
 	}
 
 	// THE SESSIONS' SLASH-COMMAND CATALOGS, as the Emacs composer completes
@@ -770,66 +766,20 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	slashCommands := commandcatalog.New()
 
 	// THE USER'S SLACK CHANNELS, as the Emacs composer completes them after a
-	// `#`. Read through gns on the first ask and hourly after, never at boot.
-	//
-	// THE GNS SIGN-IN IS KEPT ALIVE (gnsauth): a gns call GNS refuses starts a
-	// device-code sign-in whose page opens in the WORK account's Chrome
-	// profile, and a standing probe notices a credential that expires while
-	// nothing of the daemon's own is calling gns. Without a browser there is
-	// nowhere to open the page, so the renewer is not built and says so.
-	var gnsRenewer *gnsauth.Renewer
-	switch {
-	case p.Contracts.Fake() || p.Contracts.ForbidVendorCalls() || fakeShims():
-		// A daemon with its vendors mocked or forbidden (every test sets one)
-		// never reaches the real GNS, so it has no credential to keep alive,
-		// and no test can open a browser page.
-		log.Info(opGNSAuth, "the GNS sign-in is not kept alive: the daemon runs with its vendors mocked or forbidden", dlog.Context{
-			"branch": "mocked",
-		})
-	case browser == nil:
-		log.Info(opGNSAuth, "the GNS sign-in is not kept alive: the daemon has no browser to open its page in", dlog.Context{
-			"branch": "no-browser",
-		})
-	default:
-		gnsRenewer, err = gnsauth.New(gnsauth.Deps{
-			Run: scripts, Dir: home, Open: browser,
-			WorkEmail: func(ctx context.Context) (string, error) {
-				work, err := accounts.Read(ctx, p.Opts.multiRepoConfigDir)
-				return work.Email, err
-			},
-			Clock: clock.System{}, Life: ctx, Log: log, Env: gnsEnv,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("agent-repld: build the GNS sign-in renewer: %w", err)
-		}
-	}
-	// THE DAEMON'S ONE WAY TO SLACK: every gns call, the channel list's and
-	// the Slack watcher's alike, runs through this client, and every call gns
-	// refuses is shown to the sign-in renewer when one keeps the sign-in alive.
-	var observeGNS func(output string) bool
-	if gnsRenewer != nil {
-		observeGNS = gnsRenewer.Observe
-	}
-	slackGNS, err := gnsclient.New(gnsclient.Config{Log: log, Observe: observeGNS})
-	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the Slack leaf: %w", err)
-	}
-	// A failed channel read waits for the renewer's next completed sign-in
-	// or its back-off; with no renewer nothing renews, so only the back-off
-	// ends the wait.
-	gnsRenewals := func() uint64 { return 0 }
-	if gnsRenewer != nil {
-		gnsRenewals = gnsRenewer.Renewals
-	}
-	slackChannels, err := slackchannels.New(slackchannels.Deps{
-		Read:     slackchannels.GNSReader(slackGNS),
-		Now:      time.Now,
-		Life:     ctx,
-		Log:      log,
-		Renewals: gnsRenewals,
+	// `#`, read through gns, and the GNS sign-in kept alive for them: built
+	// only while the Slack features are on (buildSlack).
+	gnsRenewer, slackChannels, err := buildSlack(ctx, slackParams{
+		On:      p.Opts.features,
+		Mocked:  p.Contracts.Fake() || p.Contracts.ForbidVendorCalls() || fakeShims(),
+		Browser: browser, Scripts: scripts, Home: home,
+		WorkEmail: func(ctx context.Context) (string, error) {
+			work, err := accounts.Read(ctx, p.Opts.multiRepoConfigDir)
+			return work.Email, err
+		},
+		Log: log,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the Slack channels: %w", err)
+		return nil, err
 	}
 
 	// THE COMPOSER MENTIONS: the commands and workspaces each workspace's own
@@ -1207,7 +1157,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	}
 
 	fleet, err = workspace.NewFleet(workspace.FleetDeps{
-		Network: network,
+		Features: p.Opts.features,
+		Network:  network,
 		// THE STORE'S READ-ONLY FACE, dialled beside the store socket every
 		// shim is handed: the daemon reads every workspace's history there,
 		// and never writes the store.
@@ -1681,6 +1632,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		WatcherSocket:    p.Opts.watcherSocket,
 		LoginSocket:      p.Opts.loginSocket,
 		ChessboardSocket: p.Opts.chessboardSocket,
+		Features:         p.Opts.features,
 		NewsDigestSocket: p.Opts.newsDigestSocket,
 		ResourcesSocket:  p.Opts.resourcesSocket,
 		Surfaces:         p.Surfaces,
@@ -2219,7 +2171,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		{Name: "news_digest_standing", Run: afterGate(standalones, digest.Run)},
 		{Name: "gns_auth", Run: func(ctx context.Context) error {
 			if gnsRenewer == nil {
-				// Built without a browser or under mocked vendors (opGNSAuth says so at boot): idle
+				// The Slack features off, no browser, or mocked vendors (buildSlack says which at boot): idle
 				// until the serving lifetime ends.
 				<-ctx.Done()
 				return ctx.Err()
@@ -2306,6 +2258,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			Banners:              notifier,
 			PersistentWifi:       wifi,
 			Configuration:        configMonitor,
+			Features:             p.Opts.features,
 			BackloggedKeepalives: cacheKeeper,
 			KeepLives:            cacheKeeper,
 			NewsDigest:           digest,
@@ -3198,6 +3151,150 @@ func serviceLogsDir(getenv func(string) string, home string) string {
 		return filepath.Join(d, "agent-repl", "log")
 	}
 	return filepath.Join(home, ".cache", "agent-repl", "log")
+}
+
+// chesscomWorkRoot answers WORKROOT, the work account's config root, as the
+// Chess.com work account whose GitHub owner is pullrefs.WorkOwner: only while
+// ON leaves the Chess.com features on, and empty otherwise, when every owner
+// is one $AGENT_REPL_GITHUB_OWNERS names.
+func chesscomWorkRoot(on features.Set, workRoot string) string {
+	if !on.Chesscom {
+		return ""
+	}
+	return workRoot
+}
+
+// chessBoardState is the chess boards as the daemon serves them: the feed's
+// bubbles, the square clicks, the widget bundle, and the loop that
+// re-publishes a changed board (chessboardrpc.Boards, or chessboardrpc.Off).
+type chessBoardState interface {
+	feed.ChessBoards
+	server.ChessSquares
+	http.Handler
+	Run(ctx context.Context, apply func([]chessboardrpc.Session)) error
+}
+
+// opChessBoards is the boot record of which chess boards the daemon serves.
+const opChessBoards = "daemon.chessboard.compose"
+
+// buildChessBoards answers the chess boards ON leaves on: the chess board
+// service's, dialled on SOCKET, while the Chess.com features are on, and
+// otherwise chessboardrpc.Off, which dials nothing.
+func buildChessBoards(ctx context.Context, on features.Set, socket string, log dlog.Logger) (chessBoardState, error) {
+	if !on.Chesscom {
+		log.Info(opChessBoards, "the chess board service is not dialled: the Chess.com features are off", dlog.Context{
+			"branch": "off", "env": features.EnvChesscom,
+		})
+		return chessboardrpc.Off{}, nil
+	}
+	rpc, closeIdle := chessboardrpc.Dial(socket)
+	boards, err := chessboardrpc.New(chessboardrpc.Deps{RPC: rpc, CloseIdle: closeIdle, Log: log, Life: ctx})
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: build the chess boards: %w", err)
+	}
+	return boards, nil
+}
+
+// slackChannelState is the user's Slack channels as the daemon serves them:
+// the composer's list and the feed's channel links (slackchannels.Directory,
+// or slackchannels.Off).
+type slackChannelState interface {
+	server.SlackChannels
+	feed.SlackChannelSource
+}
+
+// slackParams are what buildSlack builds the Slack features from.
+type slackParams struct {
+	// On are the features that are on; the Slack features build nothing
+	// while off.
+	On features.Set
+	// Mocked is a daemon whose vendors are mocked or forbidden (every test),
+	// which never reaches the real GNS.
+	Mocked bool
+	// Browser opens a sign-in's page; nil for a daemon without one.
+	Browser externalbrowser.Opener
+	// Scripts runs gns.
+	Scripts gnsauth.Runner
+	// Home is the directory gns runs in.
+	Home string
+	// WorkEmail answers the work account's email, whose Chrome profile a
+	// sign-in's page opens in.
+	WorkEmail func(ctx context.Context) (string, error)
+	Log       dlog.Logger
+}
+
+// opSlackFeatures is the boot record of whether the Slack features are built.
+const opSlackFeatures = "daemon.slack.compose"
+
+// buildSlack builds the Slack features: the channel directory read through
+// gns, and the GNS sign-in renewer that keeps gns's credential alive. With the
+// Slack features off nothing is built, gns is never run, and the channels
+// answer off (slackchannels.Off); the renewer is nil.
+//
+// THE GNS SIGN-IN IS KEPT ALIVE (gnsauth): a gns call GNS refuses starts a
+// device-code sign-in whose page opens in the WORK account's Chrome profile,
+// and a standing probe notices a credential that expires while nothing of
+// the daemon's own is calling gns. Without a browser there is nowhere to open
+// the page, so the renewer is not built and says so.
+func buildSlack(ctx context.Context, p slackParams) (*gnsauth.Renewer, slackChannelState, error) {
+	if !p.On.Slack {
+		p.Log.Info(opSlackFeatures, "the Slack features are off: gns is never run, and no GNS sign-in is kept alive", dlog.Context{
+			"branch": "off", "env": features.EnvSlack,
+		})
+		return nil, slackchannels.Off{}, nil
+	}
+	var renewer *gnsauth.Renewer
+	switch {
+	case p.Mocked:
+		// A daemon with its vendors mocked or forbidden (every test sets one)
+		// never reaches the real GNS, so it has no credential to keep alive,
+		// and no test can open a browser page.
+		p.Log.Info(opGNSAuth, "the GNS sign-in is not kept alive: the daemon runs with its vendors mocked or forbidden", dlog.Context{
+			"branch": "mocked",
+		})
+	case p.Browser == nil:
+		p.Log.Info(opGNSAuth, "the GNS sign-in is not kept alive: the daemon has no browser to open its page in", dlog.Context{
+			"branch": "no-browser",
+		})
+	default:
+		var err error
+		renewer, err = gnsauth.New(gnsauth.Deps{
+			Run: p.Scripts, Dir: p.Home, Open: p.Browser, WorkEmail: p.WorkEmail,
+			Clock: clock.System{}, Life: ctx, Log: p.Log, Env: gnsEnv,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("agent-repld: build the GNS sign-in renewer: %w", err)
+		}
+	}
+	// THE DAEMON'S ONE WAY TO SLACK: every gns call of the channel list runs
+	// through this client, and every call gns refuses is shown to the sign-in
+	// renewer when one keeps the sign-in alive.
+	var observeGNS func(output string) bool
+	if renewer != nil {
+		observeGNS = renewer.Observe
+	}
+	gns, err := gnsclient.New(gnsclient.Config{Log: p.Log, Observe: observeGNS})
+	if err != nil {
+		return nil, nil, fmt.Errorf("agent-repld: build the Slack leaf: %w", err)
+	}
+	// A failed channel read waits for the renewer's next completed sign-in
+	// or its back-off; with no renewer nothing renews, so only the back-off
+	// ends the wait.
+	renewals := func() uint64 { return 0 }
+	if renewer != nil {
+		renewals = renewer.Renewals
+	}
+	channels, err := slackchannels.New(slackchannels.Deps{
+		Read:     slackchannels.GNSReader(gns),
+		Now:      time.Now,
+		Life:     ctx,
+		Log:      p.Log,
+		Renewals: renewals,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("agent-repld: build the Slack channels: %w", err)
+	}
+	return renewer, channels, nil
 }
 
 // opGNSAuth is the operation of the records about the GNS sign-in renewer's

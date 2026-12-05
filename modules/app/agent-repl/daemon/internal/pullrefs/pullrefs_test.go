@@ -153,13 +153,21 @@ func TestOwnersFromEnv(t *testing.T) {
 	}
 }
 
-func TestOwnersFromEnvRequiresTheWorkRoot(t *testing.T) {
+func TestOwnersFromEnvWithNoChesscomRootOwnsOnlyWhatThePairsName(t *testing.T) {
+	// Arrange
+	getenv := func(name string) string {
+		if name == EnvOwners {
+			return "/work/personal=someone"
+		}
+		return ""
+	}
+
 	// Act
-	_, err := OwnersFromEnv(func(string) string { return "" }, "/work/home", "")
+	got, err := OwnersFromEnv(getenv, "/work/home", "")
 
 	// Assert
-	if err == nil {
-		t.Fatal("OwnersFromEnv with no work root succeeded")
+	if err != nil || len(got) != 1 || got["/work/personal"] != "someone" {
+		t.Fatalf("OwnersFromEnv = (%v, %v), want the pair's owner alone", got, err)
 	}
 }
 

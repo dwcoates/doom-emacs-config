@@ -60,6 +60,8 @@ type UnconfiguredFeature struct {
 	//	*UnconfiguredFeature_MultiRepoRoot
 	//	*UnconfiguredFeature_NotificationPermission
 	//	*UnconfiguredFeature_FocusAllowance
+	//	*UnconfiguredFeature_ChesscomFeatures
+	//	*UnconfiguredFeature_SlackFeatures
 	Feature       isUnconfiguredFeature_Feature `protobuf_oneof:"feature"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -174,6 +176,24 @@ func (x *UnconfiguredFeature) GetFocusAllowance() *UnconfiguredFocusAllowance {
 	return nil
 }
 
+func (x *UnconfiguredFeature) GetChesscomFeatures() *UnconfiguredChesscomFeatures {
+	if x != nil {
+		if x, ok := x.Feature.(*UnconfiguredFeature_ChesscomFeatures); ok {
+			return x.ChesscomFeatures
+		}
+	}
+	return nil
+}
+
+func (x *UnconfiguredFeature) GetSlackFeatures() *UnconfiguredSlackFeatures {
+	if x != nil {
+		if x, ok := x.Feature.(*UnconfiguredFeature_SlackFeatures); ok {
+			return x.SlackFeatures
+		}
+	}
+	return nil
+}
+
 type isUnconfiguredFeature_Feature interface {
 	isUnconfiguredFeature_Feature()
 }
@@ -226,6 +246,19 @@ type UnconfiguredFeature_FocusAllowance struct {
 	FocusAllowance *UnconfiguredFocusAllowance `protobuf:"bytes,8,opt,name=focus_allowance,json=focusAllowance,proto3,oneof"`
 }
 
+type UnconfiguredFeature_ChesscomFeatures struct {
+	// AGENT_REPL_CHESSCOM is not on, so something only the Chess.com
+	// features serve (a chess board, a GNS link) was refused or left undrawn.
+	ChesscomFeatures *UnconfiguredChesscomFeatures `protobuf:"bytes,9,opt,name=chesscom_features,json=chesscomFeatures,proto3,oneof"`
+}
+
+type UnconfiguredFeature_SlackFeatures struct {
+	// AGENT_REPL_SLACK is not on, so something only the Slack features serve
+	// (following a thread, the channel list, a Slack-created workspace) was
+	// refused.
+	SlackFeatures *UnconfiguredSlackFeatures `protobuf:"bytes,10,opt,name=slack_features,json=slackFeatures,proto3,oneof"`
+}
+
 func (*UnconfiguredFeature_PersistentWifiHotspot) isUnconfiguredFeature_Feature() {}
 
 func (*UnconfiguredFeature_PmsetSudoGrant) isUnconfiguredFeature_Feature() {}
@@ -241,6 +274,10 @@ func (*UnconfiguredFeature_MultiRepoRoot) isUnconfiguredFeature_Feature() {}
 func (*UnconfiguredFeature_NotificationPermission) isUnconfiguredFeature_Feature() {}
 
 func (*UnconfiguredFeature_FocusAllowance) isUnconfiguredFeature_Feature() {}
+
+func (*UnconfiguredFeature_ChesscomFeatures) isUnconfiguredFeature_Feature() {}
+
+func (*UnconfiguredFeature_SlackFeatures) isUnconfiguredFeature_Feature() {}
 
 // AGENT_REPL_PERSISTENT_WIFI_HOTSPOT is unset. DELIBERATELY EMPTY: the
 // variable's name is the whole fact.
@@ -597,11 +634,109 @@ func (x *UnconfiguredFocusAllowance) GetFocus() string {
 	return ""
 }
 
+// AGENT_REPL_CHESSCOM is not `on`. The Chess.com features are off by default,
+// because only a person with Chess.com's services and repositories can use
+// them, so meeting one off is a gap only when a workspace asked for one.
+type UnconfiguredChesscomFeatures struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What was refused or left undrawn for want of the features, in the
+	// reporter's words ("the chess board of the CEE session agent-a").
+	Refused       string `protobuf:"bytes,1,opt,name=refused,proto3" json:"refused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnconfiguredChesscomFeatures) Reset() {
+	*x = UnconfiguredChesscomFeatures{}
+	mi := &file_agentrepl_v1_unconfigured_feature_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnconfiguredChesscomFeatures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnconfiguredChesscomFeatures) ProtoMessage() {}
+
+func (x *UnconfiguredChesscomFeatures) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_unconfigured_feature_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnconfiguredChesscomFeatures.ProtoReflect.Descriptor instead.
+func (*UnconfiguredChesscomFeatures) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_unconfigured_feature_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UnconfiguredChesscomFeatures) GetRefused() string {
+	if x != nil {
+		return x.Refused
+	}
+	return ""
+}
+
+// AGENT_REPL_SLACK is not `on`. The Slack features are off by default, since
+// they read Slack through the user's own gns command line, so meeting one off
+// is a gap only when a workspace asked for one.
+type UnconfiguredSlackFeatures struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What was refused for want of the features, in the reporter's words
+	// ("following the Slack thread https://acme.slack.com/archives/C1/p2").
+	Refused       string `protobuf:"bytes,1,opt,name=refused,proto3" json:"refused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnconfiguredSlackFeatures) Reset() {
+	*x = UnconfiguredSlackFeatures{}
+	mi := &file_agentrepl_v1_unconfigured_feature_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnconfiguredSlackFeatures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnconfiguredSlackFeatures) ProtoMessage() {}
+
+func (x *UnconfiguredSlackFeatures) ProtoReflect() protoreflect.Message {
+	mi := &file_agentrepl_v1_unconfigured_feature_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnconfiguredSlackFeatures.ProtoReflect.Descriptor instead.
+func (*UnconfiguredSlackFeatures) Descriptor() ([]byte, []int) {
+	return file_agentrepl_v1_unconfigured_feature_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UnconfiguredSlackFeatures) GetRefused() string {
+	if x != nil {
+		return x.Refused
+	}
+	return ""
+}
+
 var File_agentrepl_v1_unconfigured_feature_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_unconfigured_feature_proto_rawDesc = "" +
 	"\n" +
-	"'agentrepl/v1/unconfigured_feature.proto\x12\fagentrepl.v1\"\xda\x05\n" +
+	"'agentrepl/v1/unconfigured_feature.proto\x12\fagentrepl.v1\"\x87\a\n" +
 	"\x13UnconfiguredFeature\x12i\n" +
 	"\x17persistent_wifi_hotspot\x18\x01 \x01(\v2/.agentrepl.v1.UnconfiguredPersistentWifiHotspotH\x00R\x15persistentWifiHotspot\x12T\n" +
 	"\x10pmset_sudo_grant\x18\x02 \x01(\v2(.agentrepl.v1.UnconfiguredPmsetSudoGrantH\x00R\x0epmsetSudoGrant\x12P\n" +
@@ -611,7 +746,10 @@ const file_agentrepl_v1_unconfigured_feature_proto_rawDesc = "" +
 	"\fgithub_owner\x18\x05 \x01(\v2%.agentrepl.v1.UnconfiguredGithubOwnerH\x00R\vgithubOwner\x12Q\n" +
 	"\x0fmulti_repo_root\x18\x06 \x01(\v2'.agentrepl.v1.UnconfiguredMultiRepoRootH\x00R\rmultiRepoRoot\x12k\n" +
 	"\x17notification_permission\x18\a \x01(\v20.agentrepl.v1.UnconfiguredNotificationPermissionH\x00R\x16notificationPermission\x12S\n" +
-	"\x0ffocus_allowance\x18\b \x01(\v2(.agentrepl.v1.UnconfiguredFocusAllowanceH\x00R\x0efocusAllowanceB\t\n" +
+	"\x0ffocus_allowance\x18\b \x01(\v2(.agentrepl.v1.UnconfiguredFocusAllowanceH\x00R\x0efocusAllowance\x12Y\n" +
+	"\x11chesscom_features\x18\t \x01(\v2*.agentrepl.v1.UnconfiguredChesscomFeaturesH\x00R\x10chesscomFeatures\x12P\n" +
+	"\x0eslack_features\x18\n" +
+	" \x01(\v2'.agentrepl.v1.UnconfiguredSlackFeaturesH\x00R\rslackFeaturesB\t\n" +
 	"\afeature\"#\n" +
 	"!UnconfiguredPersistentWifiHotspot\"6\n" +
 	"\x1aUnconfiguredPmsetSudoGrant\x12\x18\n" +
@@ -627,7 +765,11 @@ const file_agentrepl_v1_unconfigured_feature_proto_rawDesc = "" +
 	"\arefused\x18\x01 \x01(\tR\arefused\"$\n" +
 	"\"UnconfiguredNotificationPermission\"2\n" +
 	"\x1aUnconfiguredFocusAllowance\x12\x14\n" +
-	"\x05focus\x18\x01 \x01(\tR\x05focusB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
+	"\x05focus\x18\x01 \x01(\tR\x05focus\"8\n" +
+	"\x1cUnconfiguredChesscomFeatures\x12\x18\n" +
+	"\arefused\x18\x01 \x01(\tR\arefused\"5\n" +
+	"\x19UnconfiguredSlackFeatures\x12\x18\n" +
+	"\arefused\x18\x01 \x01(\tR\arefusedB*Z(agentrepl/proto/agentrepl/v1;agentreplv1b\x06proto3"
 
 var (
 	file_agentrepl_v1_unconfigured_feature_proto_rawDescOnce sync.Once
@@ -641,7 +783,7 @@ func file_agentrepl_v1_unconfigured_feature_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_unconfigured_feature_proto_rawDescData
 }
 
-var file_agentrepl_v1_unconfigured_feature_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_agentrepl_v1_unconfigured_feature_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_agentrepl_v1_unconfigured_feature_proto_goTypes = []any{
 	(*UnconfiguredFeature)(nil),                // 0: agentrepl.v1.UnconfiguredFeature
 	(*UnconfiguredPersistentWifiHotspot)(nil),  // 1: agentrepl.v1.UnconfiguredPersistentWifiHotspot
@@ -652,21 +794,25 @@ var file_agentrepl_v1_unconfigured_feature_proto_goTypes = []any{
 	(*UnconfiguredMultiRepoRoot)(nil),          // 6: agentrepl.v1.UnconfiguredMultiRepoRoot
 	(*UnconfiguredNotificationPermission)(nil), // 7: agentrepl.v1.UnconfiguredNotificationPermission
 	(*UnconfiguredFocusAllowance)(nil),         // 8: agentrepl.v1.UnconfiguredFocusAllowance
+	(*UnconfiguredChesscomFeatures)(nil),       // 9: agentrepl.v1.UnconfiguredChesscomFeatures
+	(*UnconfiguredSlackFeatures)(nil),          // 10: agentrepl.v1.UnconfiguredSlackFeatures
 }
 var file_agentrepl_v1_unconfigured_feature_proto_depIdxs = []int32{
-	1, // 0: agentrepl.v1.UnconfiguredFeature.persistent_wifi_hotspot:type_name -> agentrepl.v1.UnconfiguredPersistentWifiHotspot
-	2, // 1: agentrepl.v1.UnconfiguredFeature.pmset_sudo_grant:type_name -> agentrepl.v1.UnconfiguredPmsetSudoGrant
-	3, // 2: agentrepl.v1.UnconfiguredFeature.chrome_profile:type_name -> agentrepl.v1.UnconfiguredChromeProfile
-	4, // 3: agentrepl.v1.UnconfiguredFeature.slack_team:type_name -> agentrepl.v1.UnconfiguredSlackTeam
-	5, // 4: agentrepl.v1.UnconfiguredFeature.github_owner:type_name -> agentrepl.v1.UnconfiguredGithubOwner
-	6, // 5: agentrepl.v1.UnconfiguredFeature.multi_repo_root:type_name -> agentrepl.v1.UnconfiguredMultiRepoRoot
-	7, // 6: agentrepl.v1.UnconfiguredFeature.notification_permission:type_name -> agentrepl.v1.UnconfiguredNotificationPermission
-	8, // 7: agentrepl.v1.UnconfiguredFeature.focus_allowance:type_name -> agentrepl.v1.UnconfiguredFocusAllowance
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	1,  // 0: agentrepl.v1.UnconfiguredFeature.persistent_wifi_hotspot:type_name -> agentrepl.v1.UnconfiguredPersistentWifiHotspot
+	2,  // 1: agentrepl.v1.UnconfiguredFeature.pmset_sudo_grant:type_name -> agentrepl.v1.UnconfiguredPmsetSudoGrant
+	3,  // 2: agentrepl.v1.UnconfiguredFeature.chrome_profile:type_name -> agentrepl.v1.UnconfiguredChromeProfile
+	4,  // 3: agentrepl.v1.UnconfiguredFeature.slack_team:type_name -> agentrepl.v1.UnconfiguredSlackTeam
+	5,  // 4: agentrepl.v1.UnconfiguredFeature.github_owner:type_name -> agentrepl.v1.UnconfiguredGithubOwner
+	6,  // 5: agentrepl.v1.UnconfiguredFeature.multi_repo_root:type_name -> agentrepl.v1.UnconfiguredMultiRepoRoot
+	7,  // 6: agentrepl.v1.UnconfiguredFeature.notification_permission:type_name -> agentrepl.v1.UnconfiguredNotificationPermission
+	8,  // 7: agentrepl.v1.UnconfiguredFeature.focus_allowance:type_name -> agentrepl.v1.UnconfiguredFocusAllowance
+	9,  // 8: agentrepl.v1.UnconfiguredFeature.chesscom_features:type_name -> agentrepl.v1.UnconfiguredChesscomFeatures
+	10, // 9: agentrepl.v1.UnconfiguredFeature.slack_features:type_name -> agentrepl.v1.UnconfiguredSlackFeatures
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_unconfigured_feature_proto_init() }
@@ -683,6 +829,8 @@ func file_agentrepl_v1_unconfigured_feature_proto_init() {
 		(*UnconfiguredFeature_MultiRepoRoot)(nil),
 		(*UnconfiguredFeature_NotificationPermission)(nil),
 		(*UnconfiguredFeature_FocusAllowance)(nil),
+		(*UnconfiguredFeature_ChesscomFeatures)(nil),
+		(*UnconfiguredFeature_SlackFeatures)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -690,7 +838,7 @@ func file_agentrepl_v1_unconfigured_feature_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_unconfigured_feature_proto_rawDesc), len(file_agentrepl_v1_unconfigured_feature_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

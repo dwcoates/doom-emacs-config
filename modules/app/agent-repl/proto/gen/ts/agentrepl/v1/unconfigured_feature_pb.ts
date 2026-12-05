@@ -30,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/unconfigured_feature.proto.
  */
 export const file_agentrepl_v1_unconfigured_feature: GenFile = /*@__PURE__*/
-  fileDesc("CidhZ2VudHJlcGwvdjEvdW5jb25maWd1cmVkX2ZlYXR1cmUucHJvdG8SDGFnZW50cmVwbC52MSLVBAoTVW5jb25maWd1cmVkRmVhdHVyZRJSChdwZXJzaXN0ZW50X3dpZmlfaG90c3BvdBgBIAEoCzIvLmFnZW50cmVwbC52MS5VbmNvbmZpZ3VyZWRQZXJzaXN0ZW50V2lmaUhvdHNwb3RIABJEChBwbXNldF9zdWRvX2dyYW50GAIgASgLMiguYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZFBtc2V0U3Vkb0dyYW50SAASQQoOY2hyb21lX3Byb2ZpbGUYAyABKAsyJy5hZ2VudHJlcGwudjEuVW5jb25maWd1cmVkQ2hyb21lUHJvZmlsZUgAEjkKCnNsYWNrX3RlYW0YBCABKAsyIy5hZ2VudHJlcGwudjEuVW5jb25maWd1cmVkU2xhY2tUZWFtSAASPQoMZ2l0aHViX293bmVyGAUgASgLMiUuYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZEdpdGh1Yk93bmVySAASQgoPbXVsdGlfcmVwb19yb290GAYgASgLMicuYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZE11bHRpUmVwb1Jvb3RIABJTChdub3RpZmljYXRpb25fcGVybWlzc2lvbhgHIAEoCzIwLmFnZW50cmVwbC52MS5VbmNvbmZpZ3VyZWROb3RpZmljYXRpb25QZXJtaXNzaW9uSAASQwoPZm9jdXNfYWxsb3dhbmNlGAggASgLMiguYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZEZvY3VzQWxsb3dhbmNlSABCCQoHZmVhdHVyZSIjCiFVbmNvbmZpZ3VyZWRQZXJzaXN0ZW50V2lmaUhvdHNwb3QiLQoaVW5jb25maWd1cmVkUG1zZXRTdWRvR3JhbnQSDwoHcmVmdXNhbBgBIAEoCSIyChlVbmNvbmZpZ3VyZWRDaHJvbWVQcm9maWxlEhUKDWFjY291bnRfZW1haWwYASABKAkiKgoVVW5jb25maWd1cmVkU2xhY2tUZWFtEhEKCXN1YmRvbWFpbhgBIAEoCSItChdVbmNvbmZpZ3VyZWRHaXRodWJPd25lchISCgpjb25maWdfZGlyGAEgASgJIiwKGVVuY29uZmlndXJlZE11bHRpUmVwb1Jvb3QSDwoHcmVmdXNlZBgBIAEoCSIkCiJVbmNvbmZpZ3VyZWROb3RpZmljYXRpb25QZXJtaXNzaW9uIisKGlVuY29uZmlndXJlZEZvY3VzQWxsb3dhbmNlEg0KBWZvY3VzGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw");
+  fileDesc("CidhZ2VudHJlcGwvdjEvdW5jb25maWd1cmVkX2ZlYXR1cmUucHJvdG8SDGFnZW50cmVwbC52MSLhBQoTVW5jb25maWd1cmVkRmVhdHVyZRJSChdwZXJzaXN0ZW50X3dpZmlfaG90c3BvdBgBIAEoCzIvLmFnZW50cmVwbC52MS5VbmNvbmZpZ3VyZWRQZXJzaXN0ZW50V2lmaUhvdHNwb3RIABJEChBwbXNldF9zdWRvX2dyYW50GAIgASgLMiguYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZFBtc2V0U3Vkb0dyYW50SAASQQoOY2hyb21lX3Byb2ZpbGUYAyABKAsyJy5hZ2VudHJlcGwudjEuVW5jb25maWd1cmVkQ2hyb21lUHJvZmlsZUgAEjkKCnNsYWNrX3RlYW0YBCABKAsyIy5hZ2VudHJlcGwudjEuVW5jb25maWd1cmVkU2xhY2tUZWFtSAASPQoMZ2l0aHViX293bmVyGAUgASgLMiUuYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZEdpdGh1Yk93bmVySAASQgoPbXVsdGlfcmVwb19yb290GAYgASgLMicuYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZE11bHRpUmVwb1Jvb3RIABJTChdub3RpZmljYXRpb25fcGVybWlzc2lvbhgHIAEoCzIwLmFnZW50cmVwbC52MS5VbmNvbmZpZ3VyZWROb3RpZmljYXRpb25QZXJtaXNzaW9uSAASQwoPZm9jdXNfYWxsb3dhbmNlGAggASgLMiguYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZEZvY3VzQWxsb3dhbmNlSAASRwoRY2hlc3Njb21fZmVhdHVyZXMYCSABKAsyKi5hZ2VudHJlcGwudjEuVW5jb25maWd1cmVkQ2hlc3Njb21GZWF0dXJlc0gAEkEKDnNsYWNrX2ZlYXR1cmVzGAogASgLMicuYWdlbnRyZXBsLnYxLlVuY29uZmlndXJlZFNsYWNrRmVhdHVyZXNIAEIJCgdmZWF0dXJlIiMKIVVuY29uZmlndXJlZFBlcnNpc3RlbnRXaWZpSG90c3BvdCItChpVbmNvbmZpZ3VyZWRQbXNldFN1ZG9HcmFudBIPCgdyZWZ1c2FsGAEgASgJIjIKGVVuY29uZmlndXJlZENocm9tZVByb2ZpbGUSFQoNYWNjb3VudF9lbWFpbBgBIAEoCSIqChVVbmNvbmZpZ3VyZWRTbGFja1RlYW0SEQoJc3ViZG9tYWluGAEgASgJIi0KF1VuY29uZmlndXJlZEdpdGh1Yk93bmVyEhIKCmNvbmZpZ19kaXIYASABKAkiLAoZVW5jb25maWd1cmVkTXVsdGlSZXBvUm9vdBIPCgdyZWZ1c2VkGAEgASgJIiQKIlVuY29uZmlndXJlZE5vdGlmaWNhdGlvblBlcm1pc3Npb24iKwoaVW5jb25maWd1cmVkRm9jdXNBbGxvd2FuY2USDQoFZm9jdXMYASABKAkiLwocVW5jb25maWd1cmVkQ2hlc3Njb21GZWF0dXJlcxIPCgdyZWZ1c2VkGAEgASgJIiwKGVVuY29uZmlndXJlZFNsYWNrRmVhdHVyZXMSDwoHcmVmdXNlZBgBIAEoCUIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM");
 
 /**
  * One unconfigured feature a workspace met. THE ARM IS THE FEATURE, and the
@@ -119,6 +119,25 @@ export type UnconfiguredFeature = Message<"agentrepl.v1.UnconfiguredFeature"> & 
      */
     value: UnconfiguredFocusAllowance;
     case: "focusAllowance";
+  } | {
+    /**
+     * AGENT_REPL_CHESSCOM is not on, so something only the Chess.com
+     * features serve (a chess board, a GNS link) was refused or left undrawn.
+     *
+     * @generated from field: agentrepl.v1.UnconfiguredChesscomFeatures chesscom_features = 9;
+     */
+    value: UnconfiguredChesscomFeatures;
+    case: "chesscomFeatures";
+  } | {
+    /**
+     * AGENT_REPL_SLACK is not on, so something only the Slack features serve
+     * (following a thread, the channel list, a Slack-created workspace) was
+     * refused.
+     *
+     * @generated from field: agentrepl.v1.UnconfiguredSlackFeatures slack_features = 10;
+     */
+    value: UnconfiguredSlackFeatures;
+    case: "slackFeatures";
   } | { case: undefined; value?: undefined };
 };
 
@@ -289,4 +308,52 @@ export type UnconfiguredFocusAllowance = Message<"agentrepl.v1.UnconfiguredFocus
  */
 export const UnconfiguredFocusAllowanceSchema: GenMessage<UnconfiguredFocusAllowance> = /*@__PURE__*/
   messageDesc(file_agentrepl_v1_unconfigured_feature, 8);
+
+/**
+ * AGENT_REPL_CHESSCOM is not `on`. The Chess.com features are off by default,
+ * because only a person with Chess.com's services and repositories can use
+ * them, so meeting one off is a gap only when a workspace asked for one.
+ *
+ * @generated from message agentrepl.v1.UnconfiguredChesscomFeatures
+ */
+export type UnconfiguredChesscomFeatures = Message<"agentrepl.v1.UnconfiguredChesscomFeatures"> & {
+  /**
+   * What was refused or left undrawn for want of the features, in the
+   * reporter's words ("the chess board of the CEE session agent-a").
+   *
+   * @generated from field: string refused = 1;
+   */
+  refused: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.UnconfiguredChesscomFeatures.
+ * Use `create(UnconfiguredChesscomFeaturesSchema)` to create a new message.
+ */
+export const UnconfiguredChesscomFeaturesSchema: GenMessage<UnconfiguredChesscomFeatures> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_unconfigured_feature, 9);
+
+/**
+ * AGENT_REPL_SLACK is not `on`. The Slack features are off by default, since
+ * they read Slack through the user's own gns command line, so meeting one off
+ * is a gap only when a workspace asked for one.
+ *
+ * @generated from message agentrepl.v1.UnconfiguredSlackFeatures
+ */
+export type UnconfiguredSlackFeatures = Message<"agentrepl.v1.UnconfiguredSlackFeatures"> & {
+  /**
+   * What was refused for want of the features, in the reporter's words
+   * ("following the Slack thread https://acme.slack.com/archives/C1/p2").
+   *
+   * @generated from field: string refused = 1;
+   */
+  refused: string;
+};
+
+/**
+ * Describes the message agentrepl.v1.UnconfiguredSlackFeatures.
+ * Use `create(UnconfiguredSlackFeaturesSchema)` to create a new message.
+ */
+export const UnconfiguredSlackFeaturesSchema: GenMessage<UnconfiguredSlackFeatures> = /*@__PURE__*/
+  messageDesc(file_agentrepl_v1_unconfigured_feature, 10);
 

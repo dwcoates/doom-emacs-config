@@ -11,7 +11,9 @@ import (
 
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/hotspotpace"
+	"agent-repld/internal/slackwatch"
 )
 
 func TestNewNonceIsSixteenHexDigitsAndFresh(t *testing.T) {
@@ -162,5 +164,28 @@ func TestFollowHotspotEndsWhileWaitingToReopen(t *testing.T) {
 	// Assert
 	if err := <-r.done; err != nil {
 		t.Fatalf("the loop = %v, want nil", err)
+	}
+}
+
+func TestTheSlackFeaturesOffBuildNoSlackWatcher(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+
+	// Act
+	slack, err := buildSlack(features.Set{Chesscom: true}, slackwatch.Deps{Log: log})
+
+	// Assert
+	if err != nil {
+		t.Fatalf("buildSlack = %v", err)
+	}
+	if _, off := slack.(slackwatch.Off); !off {
+		t.Fatalf("slack = %T, want slackwatch.Off", slack)
+	}
+	logged := false
+	for _, r := range log.Records() {
+		logged = logged || (r.Operation == opSlack && r.Context["branch"] == "off")
+	}
+	if !logged {
+		t.Fatalf("records = %v, want the off branch logged", log.Records())
 	}
 }

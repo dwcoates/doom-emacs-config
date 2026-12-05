@@ -139,6 +139,17 @@ func (s *server) CreateWorkspace(
 	if refused, done := s.refuseMediatorCreate(ctx, rpc, resp, req.Msg.GetRequester()); done {
 		return answer(resp, refused)
 	}
+	if origin := req.Msg.GetSlackOrigin(); origin != nil {
+		// A WORKSPACE MADE FOR A SLACK MESSAGE lives in Slack: its thread is
+		// followed and told of its lifecycle, which the Slack features serve.
+		var asker ids.WorkspaceID
+		if id := requesterID(req.Msg.GetRequester()); id != nil {
+			asker = *id
+		}
+		if refused, off := s.refuseSlackOff(s.log, rpc, resp, asker, "creating a workspace for the Slack message "+origin.GetThreadUrl()); off {
+			return answer(resp, refused)
+		}
+	}
 
 	spec := workspace.NewCreateSpec(originatorOf(req.Msg.GetOriginator()))
 	spec.RepoDir = repository.Dir

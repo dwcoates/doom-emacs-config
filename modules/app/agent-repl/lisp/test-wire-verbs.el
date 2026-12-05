@@ -6662,6 +6662,15 @@ or optional message alike."
                            :feature (list :arm :multi-repo-root :value (list :refused "SPC TAB O")))))
                    "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"feature\":{\"multiRepoRoot\":{\"refused\":\"SPC TAB O\"}}}"))))
 
+(ert-deftest agent-repl-test-wire-verbs-report-unconfigured-feature-chesscom-shape ()
+  "A report of the Chess.com features off carries their arm with what was refused."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (json-serialize
+                    (agent-repl-wire-encode-report-unconfigured-feature-request
+                     (list :workspace agent-repl-test-wire-verbs--ref
+                           :feature (list :arm :chesscom-features :value (list :refused "SPC TAB N")))))
+                   "{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"feature\":{\"chesscomFeatures\":{\"refused\":\"SPC TAB N\"}}}"))))
+
 (ert-deftest agent-repl-test-wire-verbs-report-unconfigured-feature-refuses-a-missing-part ()
   "The workspace, the feature and what was refused are each REQUIRED."
   (agent-repl-test-wire-verbs--with-common

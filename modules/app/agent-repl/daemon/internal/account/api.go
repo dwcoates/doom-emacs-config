@@ -37,16 +37,29 @@ type Roots struct {
 }
 
 // Validate refuses roots that leave a workspace without an account: the
-// account is DETERMINED by the workspace's path, so both config roots must be
-// named. An empty MultiRepoRoot is legal (every workspace routes to Default).
+// account is DETERMINED by the workspace's path, so Default must be named,
+// and MultiRepo must be named whenever MultiRepoRoot names a work directory
+// whose workspaces route to it. An empty MultiRepoRoot is legal (every
+// workspace routes to Default), and then MultiRepo may be empty too: the
+// machine has one account (single).
 func (r Roots) Validate() error {
 	if r.Default == "" {
 		return errors.New("account: Roots.Default is required (the account is determined, so every workspace must have an answer)")
 	}
-	if r.MultiRepo == "" {
-		return errors.New("account: Roots.MultiRepo is required (the account is determined, so every workspace must have an answer)")
+	if r.MultiRepo == "" && r.MultiRepoRoot != "" {
+		return errors.New("account: Roots.MultiRepo is required while Roots.MultiRepoRoot names a work directory (the account is determined, so every workspace under it must have an answer)")
 	}
 	return nil
+}
+
+// single answers the roots of a machine with one account when no work
+// account is named: MultiRepo is Default, which every reader of the roots
+// already reads as one account.
+func (r Roots) single() Roots {
+	if r.MultiRepo == "" {
+		r.MultiRepo = r.Default
+	}
+	return r
 }
 
 // Account is what a config root says about who is signed in.

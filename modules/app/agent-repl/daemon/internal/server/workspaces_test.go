@@ -18,6 +18,7 @@ import (
 	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycleconfig"
 	"agent-repld/internal/merge"
@@ -4798,5 +4799,29 @@ func TestForgetRepositorySurfacesAVerbFailureAsAnInternalError(t *testing.T) {
 	// Assert
 	if connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("code = %v (%v), want Internal", connect.CodeOf(err), err)
+	}
+}
+
+func TestCreateWorkspaceForASlackMessageIsRefusedWhileTheSlackFeaturesAreOff(t *testing.T) {
+	// Arrange: the Slack features are off, and a workspace asks for a create
+	// made for a Slack message.
+	h := newHarness(t, func(d *Deps) { d.Features = features.Set{Chesscom: true} })
+	req := standardCreate(registeredRepoRef(h), "")
+	req.Requester = workspaceRequester(ref())
+	req.SlackOrigin = &agentreplv1.CreateWorkspaceSlackOrigin{ThreadUrl: "https://acme.slack.com/archives/C1/p1730000000123456"}
+
+	// Act.
+	_, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+	// Assert.
+	if err == nil || !strings.Contains(err.Error(), features.EnvSlack) {
+		t.Fatalf("CreateWorkspace = %v, want the refusal naming %s", err, features.EnvSlack)
+	}
+	if len(h.Verbs.createSpecs) != 0 {
+		t.Fatalf("created %v, want nothing", h.Verbs.createSpecs)
+	}
+	got := h.Configuration.Of(testWorkspaceID)
+	if len(got) != 1 || !strings.Contains(got[0].GetSlackFeatures().GetRefused(), "creating a workspace for the Slack message") {
+		t.Fatalf("reported %v, want the Slack features to the asking workspace", got)
 	}
 }

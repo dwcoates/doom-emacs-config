@@ -15,6 +15,7 @@ import type { shimv1 } from "../../proto.js";
 import { bindLog } from "../../log.js";
 import { invalidArgument } from "../failures.js";
 import {
+  unsetField,
   validateAgentActivityId,
   validateAgentId,
   validateAgentInput,
@@ -61,6 +62,11 @@ export function validateSessionProfile(profile: shimv1.SessionProfile | undefine
       // NOR IS THE LANDING: it picks the rules the agent lands its work by.
       if (profile.kind.value.landing?.landing.case === undefined) {
         throw unsetOneof(`${field}.agent.landing`);
+      }
+      // NOR ARE THE TOOLS: an agent offered a tool whose feature is off
+      // calls it, and one denied a tool it needs cannot.
+      if (profile.kind.value.tools === undefined) {
+        throw unsetField(`${field}.agent.tools`);
       }
       return;
     case "chat":

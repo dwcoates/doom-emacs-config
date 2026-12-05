@@ -22,7 +22,7 @@ import { conversationv1, type shimv1 } from "../../proto.js";
 import { invalidArgument } from "../failures.js";
 
 /** The refusal every validator raises. Never returned — always thrown. */
-function unsetField(path: string): ConnectError {
+export function unsetField(path: string): ConnectError {
   return invalidArgument(`${path} is unset; the field is not optional and has no legal default`);
 }
 

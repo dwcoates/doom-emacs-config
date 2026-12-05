@@ -10,6 +10,25 @@
 import { create } from "@bufbuild/protobuf";
 import { conversationv1, shimv1 } from "../../src/proto.js";
 
+/**
+ * The legal agent session profile every suite starts from: a linked
+ * workspace landing through the merge queue, offering none of agent-repl's
+ * own tools. A suite that needs another standing, landing or tool states its
+ * own profile.
+ */
+export function agentProfile(): shimv1.SessionProfile {
+  return create(shimv1.SessionProfileSchema, {
+    kind: {
+      case: "agent",
+      value: {
+        standing: { kind: { case: "linkedWorkspace", value: {} } },
+        landing: { landing: { case: "throughQueue", value: {} } },
+        tools: {},
+      },
+    },
+  });
+}
+
 /** A permission mode with its oneof arm set. */
 export function permissionMode(): conversationv1.AgentPermissionMode {
   return create(conversationv1.AgentPermissionModeSchema, {
@@ -33,7 +52,7 @@ export function said(text = "hello"): conversationv1.UserSaid {
 export function startSessionRequest(): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: agentProfile(),
     source: {
       case: "fresh",
       value: create(shimv1.StartSessionFreshSchema, {
@@ -47,7 +66,7 @@ export function startSessionRequest(): shimv1.StartSessionRequest {
 export function summarizeConversationRequest(): shimv1.SummarizeConversationRequest {
   return create(shimv1.SummarizeConversationRequestSchema, {
     workspaceName: "parser-fix",
-    profile: { kind: { case: "agent", value: { standing: { kind: { case: "linkedWorkspace", value: {} } }, landing: { landing: { case: "throughQueue", value: {} } } } } },
+    profile: agentProfile(),
     summarizer: create(conversationv1.SessionColdCompactSchema, {
       model: create(conversationv1.AgentModelSchema, { name: "claude-haiku-4-5" }),
       scope: conversationv1.SessionCompactScope.ALL,

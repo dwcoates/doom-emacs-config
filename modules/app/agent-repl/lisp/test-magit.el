@@ -915,6 +915,13 @@ being eaten by the prefix substitution."
                    "git@github.com:ChessCom/repo.git")
                  "https://github.com/ChessCom/repo/commit/cafebabe")))
 
+(ert-deftest agent-repl-test-magit-commit-url-any-owners-remote ()
+  "A remote of any GitHub owner builds its own commit URL."
+  ;; Act / Assert
+  (should (equal (agent-repl-test--magit-commit-url-for-remote
+                   "git@github.com:someone/tool.git")
+                 "https://github.com/someone/tool/commit/cafebabe")))
+
 (ert-deftest agent-repl-test-magit-commit-url-non-github-remote-errors ()
   "A remote outside the expected org is still an error, never a guessed URL.
 Pins that the fix did not weaken this refusal."

@@ -122,6 +122,28 @@ func Describe(feature *agentreplv1.UnconfiguredFeature) (Description, error) {
 			Effect:   "this workspace's desktop banner went to Notification Center unseen",
 			SetupRow: "Zettel's notification permission",
 		}, nil
+	case *agentreplv1.UnconfiguredFeature_ChesscomFeatures:
+		if err := detail("chesscom_features.refused", f.ChesscomFeatures.GetRefused()); err != nil {
+			return Description{}, err
+		}
+		return Description{
+			Key:      "chesscom_features",
+			Name:     "the Chess.com features",
+			Missing:  "`AGENT_REPL_CHESSCOM` is not `on`, so the Chess.com features are off",
+			Effect:   f.ChesscomFeatures.GetRefused() + " was refused",
+			SetupRow: "`AGENT_REPL_CHESSCOM`",
+		}, nil
+	case *agentreplv1.UnconfiguredFeature_SlackFeatures:
+		if err := detail("slack_features.refused", f.SlackFeatures.GetRefused()); err != nil {
+			return Description{}, err
+		}
+		return Description{
+			Key:      "slack_features",
+			Name:     "the Slack features",
+			Missing:  "`AGENT_REPL_SLACK` is not `on`, so the Slack features are off",
+			Effect:   f.SlackFeatures.GetRefused() + " was refused",
+			SetupRow: "`AGENT_REPL_SLACK`",
+		}, nil
 	case nil:
 		return Description{}, ErrUnknownFeature
 	default:

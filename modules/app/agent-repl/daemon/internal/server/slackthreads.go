@@ -6,10 +6,14 @@ import (
 	"regexp"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	watcherv1 "agentrepl/proto/watcher/v1"
 
+	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
+	"agent-repld/internal/ids"
 	"agent-repld/internal/slacklink"
 	"agent-repld/internal/watcherpass"
 	"agent-repld/internal/watchkeys"
@@ -28,6 +32,27 @@ const (
 	defaultSlackReadLimit = 25
 	maxSlackReadLimit     = 200
 )
+
+// armSlackOff is the refusal every Slack verb answers while the Slack
+// features are off.
+const armSlackOff = "slack_off"
+
+// refuseSlackOff refuses RPC while the Slack features are off, answering true
+// when it did, so no Slack verb reaches the Watcher, which builds no Slack
+// watcher then. WS is the workspace the verb was made for, told through the
+// Configuration Monitor that WHAT was refused; empty for a verb made for no
+// workspace.
+func (s *server) refuseSlackOff(log dlog.Logger, rpc string, resp proto.Message, ws ids.WorkspaceID, what string) (*connect.Error, bool) {
+	if s.deps.Features.Slack {
+		return nil, false
+	}
+	if ws != "" {
+		s.deps.Configuration.Report(ws, &agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_SlackFeatures{
+			SlackFeatures: &agentreplv1.UnconfiguredSlackFeatures{Refused: what},
+		}})
+	}
+	return s.refuse(log, rpc, resp, refusal{Arm: armSlackOff, Reason: "the Slack features are off: " + features.EnvSlack + " is not on", Info: true}), true
+}
 
 // validateSlackThreadURL is a thread link's base function.
 func validateSlackThreadURL(field, url string) *connect.Error {
@@ -78,6 +103,9 @@ func (s *server) SubscribeSlackThread(
 	if done {
 		return answer(resp, refused)
 	}
+	if refused, off := s.refuseSlackOff(subscriber.Log, rpc, resp, subscriber.Record.ID, "following the Slack thread "+req.Msg.GetThreadUrl()); off {
+		return answer(resp, refused)
+	}
 	if subscriber.Record.Closed {
 		return answer(resp, s.refuse(subscriber.Log, rpc, resp, refusal{Arm: "subscriber_closed", Reason: "a closed workspace runs no agent to tell", Info: true}))
 	}
@@ -109,6 +137,9 @@ func (s *server) UnsubscribeSlackThread(
 	if done {
 		return answer(resp, refused)
 	}
+	if refused, off := s.refuseSlackOff(subscriber.Log, rpc, resp, "", ""); off {
+		return answer(resp, refused)
+	}
 	out, err := s.deps.Watcher.UnsubscribeSlackThread(ctx, &watcherv1.UnsubscribeSlackThreadRequest{Subscriber: watcherWorkspace(subscriber.Record), ThreadUrl: req.Msg.GetThreadUrl()})
 	if err != nil {
 		return nil, err
@@ -137,6 +168,9 @@ func (s *server) SetSlackThreadMode(
 	if done {
 		return answer(resp, refused)
 	}
+	if refused, off := s.refuseSlackOff(subscriber.Log, rpc, resp, subscriber.Record.ID, "changing how the Slack thread "+req.Msg.GetThreadUrl()+" is followed"); off {
+		return answer(resp, refused)
+	}
 	out, err := s.deps.Watcher.SetSlackThreadMode(ctx, &watcherv1.SetSlackThreadModeRequest{Subscriber: watcherWorkspace(subscriber.Record),
 		ThreadUrl: req.Msg.GetThreadUrl(), Mode: watcherpass.Translate(req.Msg.GetMode(), &watcherv1.SlackThreadMode{})})
 	if err != nil {
@@ -163,6 +197,9 @@ func (s *server) ListSlackThreadSubscriptions(
 			return answer(resp, refused)
 		}
 		pass.Subscriber = watcherWorkspace(subscriber.Record)
+	}
+	if refused, off := s.refuseSlackOff(s.log, rpc, resp, "", ""); off {
+		return answer(resp, refused)
 	}
 	out, err := s.deps.Watcher.ListSlackThreadSubscriptions(ctx, pass)
 	if err != nil {
@@ -195,6 +232,9 @@ func (s *server) ReadSlackThread(
 	if done {
 		return answer(resp, refused)
 	}
+	if refused, off := s.refuseSlackOff(reader.Log, rpc, resp, reader.Record.ID, "reading the Slack thread "+req.Msg.GetThreadUrl()); off {
+		return answer(resp, refused)
+	}
 	out, err := s.deps.Watcher.ReadSlackThread(ctx, &watcherv1.ReadSlackThreadRequest{Reader: watcherWorkspace(reader.Record), ThreadUrl: req.Msg.GetThreadUrl(), Limit: limit})
 	if err != nil {
 		return nil, err
@@ -222,6 +262,9 @@ func (s *server) PostToSlackThread(
 	if done {
 		return answer(resp, refused)
 	}
+	if refused, off := s.refuseSlackOff(poster.Log, rpc, resp, poster.Record.ID, "posting to the Slack thread "+req.Msg.GetThreadUrl()); off {
+		return answer(resp, refused)
+	}
 	out, err := s.deps.Watcher.PostToSlackThread(ctx, &watcherv1.PostToSlackThreadRequest{Poster: watcherWorkspace(poster.Record), ThreadUrl: req.Msg.GetThreadUrl(),
 		Text: req.Msg.GetText(), Force: req.Msg.GetForce()})
 	if err != nil {
@@ -235,6 +278,11 @@ func (s *server) GetSlackStatus(
 	ctx context.Context,
 	_ *connect.Request[agentreplv1.GetSlackStatusRequest],
 ) (*connect.Response[agentreplv1.GetSlackStatusResponse], error) {
+	const rpc = "GetSlackStatus"
+	resp := &agentreplv1.GetSlackStatusResponse{}
+	if refused, off := s.refuseSlackOff(s.log, rpc, resp, "", ""); off {
+		return answer(resp, refused)
+	}
 	out, err := s.deps.Watcher.GetSlackStatus(ctx, &watcherv1.GetSlackStatusRequest{})
 	if err != nil {
 		return nil, err
@@ -307,6 +355,9 @@ func (s *server) UpdateSlackReactionSettings(
 		pass.Change = &watcherv1.UpdateSlackReactionSettingsRequest_Bind{Bind: watcherpass.Translate(change.Bind, &watcherv1.SlackReactionBinding{})}
 	case *agentreplv1.UpdateSlackReactionSettingsRequest_Unbind:
 		pass.Change = &watcherv1.UpdateSlackReactionSettingsRequest_Unbind{Unbind: change.Unbind}
+	}
+	if refused, off := s.refuseSlackOff(s.log, rpc, resp, "", ""); off {
+		return answer(resp, refused)
 	}
 	out, err := s.deps.Watcher.UpdateSlackReactionSettings(ctx, pass)
 	if err != nil {

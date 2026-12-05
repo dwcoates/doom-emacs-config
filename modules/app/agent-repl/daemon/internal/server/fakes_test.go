@@ -38,6 +38,7 @@ import (
 	"agent-repld/internal/desktopnotify"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
+	"agent-repld/internal/features"
 	"agent-repld/internal/feedid"
 	"agent-repld/internal/h2cclient"
 	"agent-repld/internal/health"
@@ -3206,21 +3207,23 @@ func newHarness(t *testing.T, opts ...option) *harness {
 			cold, ok := h.ColdGates[ws]
 			return cold, ok
 		},
-		Creates:              h.Creates,
-		Feed:                 h.Feed,
-		Images:               h.Images,
-		Footer:               h.Footer,
-		Topbar:               h.Topbar,
-		Sidebar:              h.Sidebar,
-		Memory:               h.Memory,
-		Chat:                 h.Chat,
-		Gathers:              h.Gathers,
-		LoudFaults:           &h.LoudFaults,
-		Focus:                h.Focus,
-		Emacs:                h.Emacs,
-		Banners:              h.Banners,
-		PersistentWifi:       h.PersistentWifi,
-		Configuration:        h.Configuration,
+		Creates:        h.Creates,
+		Feed:           h.Feed,
+		Images:         h.Images,
+		Footer:         h.Footer,
+		Topbar:         h.Topbar,
+		Sidebar:        h.Sidebar,
+		Memory:         h.Memory,
+		Chat:           h.Chat,
+		Gathers:        h.Gathers,
+		LoudFaults:     &h.LoudFaults,
+		Focus:          h.Focus,
+		Emacs:          h.Emacs,
+		Banners:        h.Banners,
+		PersistentWifi: h.PersistentWifi,
+		Configuration:  h.Configuration,
+		// Every feature is on, so every verb is served as itself.
+		Features:             features.All(),
 		BackloggedKeepalives: h.BackloggedKeepalives,
 		KeepLives:            h.KeepLives,
 		NewsDigest:           h.NewsDigest,

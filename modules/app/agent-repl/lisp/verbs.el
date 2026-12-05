@@ -3236,26 +3236,36 @@ The Setup section of `docs/USER-GUIDE.md\=' documents `MULTI_REPO_ROOT\=' as
 the directory holding this checkout.")
 
 (defvar agent-repl-daemon-multi-repo-root)
+(defvar agent-repl-chesscom-features)
 
 (declare-function agent-repl-rpc-report-unconfigured-feature "rpc")
 
-(defun agent-repl-verbs--report-multi-repo-root-unset (refused)
-  "Tell the daemon the current workspace met `MULTI_REPO_ROOT\=' unset.
-REFUSED says what was refused for want of it.  The daemon\='s
-Configuration Monitor tells that workspace once: a red-bordered notice in
-its feed that its agent reads too.  With no current workspace there is
-nothing to tell, and the refusal alone says so."
+(defun agent-repl-verbs--report-unconfigured (arm key refused)
+  "Tell the daemon the current workspace met the unconfigured feature ARM.
+ARM is the `UnconfiguredFeature\=' arm (`:multi-repo-root\='), KEY its
+name in the log (`multi_repo_root\='), and REFUSED what was refused for
+want of it.  The daemon\='s Configuration Monitor tells that workspace
+once: a red-bordered notice in its feed that its agent reads too.  With
+no current workspace there is nothing to tell, and the refusal alone says
+so."
   (let ((ws (agent-repl--ws-current-name)))
     (if (null ws)
         (agent-repl--info agent-repl-verbs--create-log-scope
-                          "elisp.verbs.report-unconfigured-feature-skipped feature=multi_repo_root cause=no-current-workspace")
+                          "elisp.verbs.report-unconfigured-feature-skipped feature={feature} cause=no-current-workspace"
+                          :feature key)
       (agent-repl-verbs--send
        #'agent-repl-rpc-report-unconfigured-feature (agent-repl-verbs--conn)
        (list :workspace (agent-repl-verbs--ref ws)
-             :feature (list :arm :multi-repo-root :value (list :refused refused)))
+             :feature (list :arm arm :value (list :refused refused)))
        :ws ws
        :op "report-unconfigured-feature"
        :on-success #'ignore))))
+
+(defun agent-repl-verbs--report-multi-repo-root-unset (refused)
+  "Tell the daemon the current workspace met `MULTI_REPO_ROOT\=' unset.
+REFUSED says what was refused for want of it
+\(`agent-repl-verbs--report-unconfigured\=')."
+  (agent-repl-verbs--report-unconfigured :multi-repo-root "multi_repo_root" refused))
 
 (defun agent-repl-verbs--explanation-engine-repository ()
   "Return the `RepositoryRef\=' of the explanation-engine checkout.
@@ -3263,8 +3273,17 @@ The checkout is `agent-repl-verbs--explanation-engine-basename\=' under
 `agent-repl-daemon-multi-repo-root\=' (`MULTI_REPO_ROOT\='), matched against
 the roster\='s repository sections by canonical directory.
 
-Refuses when `MULTI_REPO_ROOT\=' is unset, and when the checkout is not on
-the roster -- registering it (`SPC TAB p\=') is the user\='s act."
+Refuses while the Chess.com features are off (`agent-repl-chesscom-features\='),
+when `MULTI_REPO_ROOT\=' is unset, and when the checkout is not on the
+roster -- registering it (`SPC TAB p\=') is the user\='s act.  Each refusal
+that is missing configuration is told to the current workspace too."
+  (unless agent-repl-chesscom-features
+    (agent-repl--warn agent-repl-verbs--create-log-scope
+                      "elisp.verbs.explanation-engine-repository-unresolved cause=chesscom-features-off")
+    (agent-repl-verbs--report-unconfigured
+     :chesscom-features "chesscom_features"
+     "creating a workspace or a one-shot in the explanation-engine checkout (SPC TAB N, SPC TAB O)")
+    (user-error "agent-repl: the Chess.com features are off, so there is no explanation-engine checkout to work in; set AGENT_REPL_CHESSCOM=on (see the Setup section of docs/USER-GUIDE.md)"))
   (let ((root agent-repl-daemon-multi-repo-root))
     (unless root
       (agent-repl--error agent-repl-verbs--create-log-scope

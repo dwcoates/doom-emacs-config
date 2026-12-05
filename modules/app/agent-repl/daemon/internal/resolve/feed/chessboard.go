@@ -10,6 +10,8 @@ import (
 	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
+	"agent-repld/internal/ids"
+	"agent-repld/internal/unconfigured"
 )
 
 // ---- THE CHESS BOARD ----
@@ -25,7 +27,8 @@ import (
 // (chessboardrpc.Boards).
 type ChessBoards interface {
 	// Board answers a session's bubble as it stands, starting its resolution.
-	Board(s chessboardrpc.Session) *frontendv1.FeedChessBoard
+	// GAPS are the Gaps of the workspace whose feed draws it.
+	Board(s chessboardrpc.Session, gaps unconfigured.Gaps) *frontendv1.FeedChessBoard
 	// View answers a drawn session's bubble as it stands, starting nothing.
 	View(s chessboardrpc.Session) *frontendv1.FeedChessBoard
 }
@@ -66,7 +69,7 @@ func (r *resolver) drawChessBoard(s *wsState, at placement, act *conversationv1.
 		if r.deps.ChessBoards == nil {
 			return nil, errNoChessBoards
 		}
-		bubble = r.deps.ChessBoards.Board(session)
+		bubble = r.deps.ChessBoards.Board(session, r.gapsFor(s.id))
 		s.chessBoards[unit] = chessBoardRow{session: session, at: at, row: id}
 	}
 	return &frontendv1.FeedRow{
@@ -75,6 +78,15 @@ func (r *resolver) drawChessBoard(s *wsState, at placement, act *conversationv1.
 			Unit: &frontendv1.FeedTurnActivity_ChessBoard{ChessBoard: bubble},
 		}},
 	}, nil
+}
+
+// gapsFor answers the Gaps workspace WS reports an unconfigured feature
+// through: the Configuration Monitor's, or none when no monitor is wired.
+func (r *resolver) gapsFor(ws ids.WorkspaceID) unconfigured.Gaps {
+	if r.deps.Configuration == nil {
+		return unconfigured.NoWorkspace{}
+	}
+	return r.deps.Configuration.For(ws)
 }
 
 // RefreshChessBoards re-publishes every drawn board of the named sessions with

@@ -56,6 +56,13 @@ message UnconfiguredFeature {
     // A Focus in use does not allow Zettel, so the workspace's desktop banner
     // went to Notification Center unseen.
     UnconfiguredFocusAllowance focus_allowance = 8;
+    // AGENT_REPL_CHESSCOM is not on, so something only the Chess.com
+    // features serve (a chess board, a GNS link) was refused or left undrawn.
+    UnconfiguredChesscomFeatures chesscom_features = 9;
+    // AGENT_REPL_SLACK is not on, so something only the Slack features serve
+    // (following a thread, the channel list, a Slack-created workspace) was
+    // refused.
+    UnconfiguredSlackFeatures slack_features = 10;
   }
 }
 
@@ -104,4 +111,22 @@ message UnconfiguredNotificationPermission {}
 message UnconfiguredFocusAllowance {
   // The Focus's name as macOS reports it ("Work").
   string focus = 1;
+}
+
+// AGENT_REPL_CHESSCOM is not `on`. The Chess.com features are off by default,
+// because only a person with Chess.com's services and repositories can use
+// them, so meeting one off is a gap only when a workspace asked for one.
+message UnconfiguredChesscomFeatures {
+  // What was refused or left undrawn for want of the features, in the
+  // reporter's words ("the chess board of the CEE session agent-a").
+  string refused = 1;
+}
+
+// AGENT_REPL_SLACK is not `on`. The Slack features are off by default, since
+// they read Slack through the user's own gns command line, so meeting one off
+// is a gap only when a workspace asked for one.
+message UnconfiguredSlackFeatures {
+  // What was refused for want of the features, in the reporter's words
+  // ("following the Slack thread https://acme.slack.com/archives/C1/p2").
+  string refused = 1;
 }

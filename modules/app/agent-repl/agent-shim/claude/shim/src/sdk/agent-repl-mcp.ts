@@ -3,7 +3,9 @@
  * process and handed to every real session.
  *
  * It offers the agent the tools whose calls agent-repl itself draws: today one,
- * `show_chess_board`. A call is an ordinary tool call in the conversation
+ * `show_chess_board`, offered only while the daemon says so
+ * (`shim.v1.SessionProfileAgent.tools`), so a session whose Chess.com features
+ * are off has no such server at all. A call is an ordinary tool call in the conversation
  * record, converted into its own `AgentActivity` arm
  * (convert/tools/show-chess-board.ts), so what the tool causes — a board in the
  * feed — is part of the conversation: ordered where the agent asked for it,
@@ -20,6 +22,7 @@
  */
 import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import type { AgentReplTools } from "../engine/profile.js";
 import { bindLog } from "../log.js";
 
 const LOGGER = bindLog("shim.sdk.agent-repl-mcp", { component: "shim-agent-repl-mcp", operation: "shim.sdk.agent_repl_mcp" });
@@ -108,17 +111,24 @@ export interface McpServerFactory {
 }
 
 /**
- * agent-repl's MCP servers, keyed by the name a session registers each under.
- * Built from the live SDK's own factories, which is why the SDK is passed in.
+ * agent-repl's MCP servers, keyed by the name a session registers each under,
+ * holding the TOOLS the session offers. A session offering none registers no
+ * server, so its agent never sees agent-repl's. Built from the live SDK's own
+ * factories, which is why the SDK is passed in.
  */
-export function agentReplMcpServers(sdk: McpServerFactory): Record<string, McpServerConfig> {
+export function agentReplMcpServers(sdk: McpServerFactory, tools: AgentReplTools): Record<string, McpServerConfig> {
+  const offered: unknown[] = [];
+  if (tools.chessBoard) {
+    offered.push(sdk.tool(SHOW_CHESS_BOARD_TOOL, SHOW_CHESS_BOARD_DESCRIPTION, SHOW_CHESS_BOARD_INPUT, showChessBoard));
+  }
+  if (offered.length === 0) {
+    return {};
+  }
   return {
     [AGENT_REPL_MCP_SERVER]: sdk.createSdkMcpServer({
       name: AGENT_REPL_MCP_SERVER,
       version: "1.0.0",
-      tools: [
-        sdk.tool(SHOW_CHESS_BOARD_TOOL, SHOW_CHESS_BOARD_DESCRIPTION, SHOW_CHESS_BOARD_INPUT, showChessBoard),
-      ],
+      tools: offered,
     }),
   };
 }
