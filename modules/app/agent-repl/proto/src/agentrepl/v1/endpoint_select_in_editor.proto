@@ -29,6 +29,7 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
+import "agentrepl/v1/keys_narrowing.proto";
 import "agentrepl/v1/endpoint_select_workspace.proto";
 import "frontend/v1/feed.proto";
 import "workspace/v1/workspace.proto";
@@ -54,6 +55,12 @@ message SelectInEditorRequest {
   // workspace's page. Resolved as `workspace` is, and refused with the same
   // arms.
   optional workspace.v1.WorkspaceRef followed_from = 3;
+  // THE CLICK WAS A SHIFT-CLICK on a rail row: the select narrows the number
+  // keys to the clicked workspace's space (NarrowKeysToSelection). Carried on
+  // to the editor's switch (DaemonWorkspaceSelectRequested.narrow_keys) on
+  // the relayed route, and onto the select on the daemon's own. Unset for
+  // every other click.
+  optional NarrowKeysToSelection narrow_keys = 4;
 }
 
 // THE ARM IS THE OUTCOME.

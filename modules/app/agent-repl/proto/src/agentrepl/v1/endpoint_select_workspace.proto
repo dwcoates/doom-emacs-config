@@ -7,6 +7,7 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
+import "agentrepl/v1/keys_narrowing.proto";
 import "frontend/v1/feed.proto";
 import "workspace/v1/workspace.proto";
 
@@ -32,6 +33,13 @@ message SelectWorkspaceRequest {
   // the sidebar measures the switch to its paint. Unset for a select no
   // keystroke of the user's began.
   optional int64 switch_started_at_ms = 4;
+  // NARROW THE NUMBER KEYS TO THE SELECTED SPACE whatever they are narrowed
+  // to now (NarrowKeysToSelection): set when the select comes from a
+  // shift-click on a rail row (DaemonWorkspaceSelectRequested.narrow_keys).
+  // Unset, the select narrows by the selection's one rule. The daemon records
+  // the narrowing in the select's own write, so the roster numbers the keys
+  // from the same decision that made the workspace current.
+  optional NarrowKeysToSelection narrow_keys = 5;
 }
 
 // THE ARM IS THE OUTCOME.

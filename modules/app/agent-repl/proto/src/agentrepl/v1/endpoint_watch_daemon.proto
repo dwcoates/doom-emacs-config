@@ -11,6 +11,7 @@ syntax = "proto3";
 
 package agentrepl.v1;
 
+import "agentrepl/v1/keys_narrowing.proto";
 import "frontend/v1/news_digest.proto";
 import "agentrepl/v1/daemon_stream_ending.proto";
 import "agentrepl/v1/endpoint_daemon_health.proto";
@@ -230,6 +231,10 @@ message DaemonProjectCreated {
 message DaemonWorkspaceSelectRequested {
   // The clicked workspace, which Emacs switches to.
   workspace.v1.WorkspaceRef workspace = 1;
+  // The click was a shift-click: Emacs's switch carries it on its select
+  // (SelectWorkspaceRequest.narrow_keys), narrowing the number keys to the
+  // clicked workspace's space. Unset for a plain click.
+  optional NarrowKeysToSelection narrow_keys = 2;
 }
 
 // One evaluation an agent asked of the editor (WatchDaemonResponse.evaluate).

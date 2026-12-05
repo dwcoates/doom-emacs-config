@@ -829,6 +829,14 @@ message RosterOpenRowRepositoryDivider {
 
 // An open row's tab. THE DAEMON NUMBERS EVERY TAB, so the number the sidebar
 // paints beside a row and the number on the Emacs tab bar are one fact.
+//
+// WHILE THE NUMBER KEYS ARE NARROWED TO A SPACE (B12, B31 of
+// docs/PLAN-sidebar-spaces-and-leads.md), only that space's members are
+// numbered, from 1 at its first member in drawn order, at every depth, and
+// every other drawn row is `unnumbered`: the tab bar still draws it (B24), and
+// no `M-<number>` reaches it. The keys are narrowed while the selection sits
+// in an unfolded space with members that the selection last entered, or that
+// a shift-click narrowed to (agentrepl.v1.NarrowKeysToSelection).
 message RosterOpenRowTab {
   // Whether the tab is drawn now. Exactly one arm is set; unset is malformed.
   oneof tab {
@@ -843,11 +851,16 @@ message RosterOpenRowTab {
     // reached by a click on its header. A header whose lead takes a tab
     // carries `numbered` or `folded` as any row does, and draws its number.
     RosterOpenRowTabUntabbed untabbed = 3;
+    // The number keys are narrowed to a space this row is outside of: the
+    // tab bar draws its tab, and neither the tab nor the row carries a
+    // number, so no `M-<number>` reaches it until the narrowing lifts.
+    RosterOpenRowTabUnnumbered unnumbered = 4;
   }
 }
 
-// A drawn tab's number: its position among drawn tabs, counting from 1 in
-// the Open section's walk. Numbers run 1 to N with no gap, so `M-1`... reach
+// A drawn tab's number: its position among numbered tabs, counting from 1 in
+// the Open section's walk, or at the narrowed space's first member while the
+// keys are narrowed. Numbers run 1 to N with no gap, so `M-1`... reach
 // exactly these and the sidebar's numbers read top to bottom in order.
 message RosterOpenRowTabNumbered {
   // The tab's number, from 1.
@@ -860,6 +873,10 @@ message RosterOpenRowTabFolded {}
 // The row is a header whose lead takes no tab. DELIBERATELY EMPTY: the arm is
 // the fact.
 message RosterOpenRowTabUntabbed {}
+
+// The row's tab is drawn but numbered nothing, the keys being narrowed to a
+// space it is outside of. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowTabUnnumbered {}
 
 // The backlogged rows, in the backlog's order.
 message RosterBacklogRows {
