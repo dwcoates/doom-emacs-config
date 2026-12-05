@@ -1423,8 +1423,10 @@ export type RosterOpenRowSpace = Message<"frontend.v1.RosterOpenRowSpace"> & {
     case: "subsection";
   } | {
     /**
-     * The repository's built-in one-shots space, drawn as a subsection. Drawn
-     * only while it holds a member.
+     * The repository's built-in one-shots space, drawn as a subsection ringed
+     * in grey with the one-shot mark before its name, at the bottom of its
+     * repository just above the merge queue's space. Drawn only while it
+     * holds a member.
      *
      * @generated from field: frontend.v1.RosterOpenRowSpaceOneShots one_shots = 4;
      */

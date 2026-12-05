@@ -644,8 +644,10 @@ message RosterOpenRowSpace {
     // A subsection of a repository: its members stand one step in under its
     // header, along a guide.
     RosterOpenRowSpaceSubsection subsection = 3;
-    // The repository's built-in one-shots space, drawn as a subsection. Drawn
-    // only while it holds a member.
+    // The repository's built-in one-shots space, drawn as a subsection ringed
+    // in grey with the one-shot mark before its name, at the bottom of its
+    // repository just above the merge queue's space. Drawn only while it
+    // holds a member.
     RosterOpenRowSpaceOneShots one_shots = 4;
     // The repository's merge queue space, its lead the queue's mediator, drawn
     // as a subsection at the bottom of its repository. Drawn only while it

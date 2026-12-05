@@ -2626,8 +2626,10 @@ type RosterOpenRowSpace_Subsection struct {
 }
 
 type RosterOpenRowSpace_OneShots struct {
-	// The repository's built-in one-shots space, drawn as a subsection. Drawn
-	// only while it holds a member.
+	// The repository's built-in one-shots space, drawn as a subsection ringed
+	// in grey with the one-shot mark before its name, at the bottom of its
+	// repository just above the merge queue's space. Drawn only while it
+	// holds a member.
 	OneShots *RosterOpenRowSpaceOneShots `protobuf:"bytes,4,opt,name=one_shots,json=oneShots,proto3,oneof"`
 }
 

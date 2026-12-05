@@ -358,3 +358,25 @@ func TestTheOpenCountLeavesOutTheHeaders(t *testing.T) {
 		t.Fatalf("open count = %d, want 2 workspaces, no header among them", got)
 	}
 }
+
+func TestTheOneShotsSpaceStandsAtTheBottomOfItsRepository(t *testing.T) {
+	// Arrange: the one-shots space arranged first, a subsection and a row after it.
+	r, _ := newResolver(t)
+	shots := subsection("sub-shots", "One-shots", 1)
+	shots.OneShots = true
+	later := subsection("sub-later", "later", 2)
+	mediator := leadOf(placed(workspace("w-mq", "deploy-mediator"), 5), wsm.SpaceMergeQueue)
+	reg := registry(in(placed(workspace("w1", "one"), 1), shots), in(placed(workspace("w2", "two"), 2), later),
+		placed(workspace("w3", "three"), 3), mediator, childOf(placed(workspace("w-fix", "fix"), 6), mediator))
+	reg.Subsections = []wsm.Subsection{shots, later}
+
+	// Act
+	r.SetRegistry(reg)
+
+	// Assert
+	// A subsection with no slot stands below the rows (wsm.Walk).
+	want := []string{"three", "[later: two]", "[One-shots: one]", "[Merge Queue: fix]"}
+	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, want) {
+		t.Fatalf("the repository's members = %v, want %v", got, want)
+	}
+}
