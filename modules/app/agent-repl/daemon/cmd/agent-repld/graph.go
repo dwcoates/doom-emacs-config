@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -43,6 +44,7 @@ import (
 	"agent-repld/internal/editorinstance"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
+	"agent-repld/internal/features"
 	"agent-repld/internal/foldsweep"
 	"agent-repld/internal/gather"
 	"agent-repld/internal/gitclient"
@@ -753,15 +755,9 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("agent-repld: resolve the home directory: %w", err)
 	}
-	chessRPC, chessCloseIdle := chessboardrpc.Dial(p.Opts.chessboardSocket)
-	chessBoards, err := chessboardrpc.New(chessboardrpc.Deps{
-		RPC:       chessRPC,
-		CloseIdle: chessCloseIdle,
-		Log:       log,
-		Life:      ctx,
-	})
+	chessBoards, err := buildChessBoards(ctx, p.Opts.features, p.Opts.chessboardSocket, log)
 	if err != nil {
-		return nil, fmt.Errorf("agent-repld: build the chess boards: %w", err)
+		return nil, err
 	}
 
 	// THE SESSIONS' SLASH-COMMAND CATALOGS, as the Emacs composer completes
@@ -3200,6 +3196,37 @@ func serviceLogsDir(getenv func(string) string, home string) string {
 		return filepath.Join(d, "agent-repl", "log")
 	}
 	return filepath.Join(home, ".cache", "agent-repl", "log")
+}
+
+// chessBoardState is the chess boards as the daemon serves them: the feed's
+// bubbles, the square clicks, the widget bundle, and the loop that
+// re-publishes a changed board (chessboardrpc.Boards, or chessboardrpc.Off).
+type chessBoardState interface {
+	feed.ChessBoards
+	server.ChessSquares
+	http.Handler
+	Run(ctx context.Context, apply func([]chessboardrpc.Session)) error
+}
+
+// opChessBoards is the boot record of which chess boards the daemon serves.
+const opChessBoards = "daemon.chessboard.compose"
+
+// buildChessBoards answers the chess boards ON leaves on: the chess board
+// service's, dialled on SOCKET, while the Chess.com features are on, and
+// otherwise chessboardrpc.Off, which dials nothing.
+func buildChessBoards(ctx context.Context, on features.Set, socket string, log dlog.Logger) (chessBoardState, error) {
+	if !on.Chesscom {
+		log.Info(opChessBoards, "the chess board service is not dialled: the Chess.com features are off", dlog.Context{
+			"branch": "off", "env": features.EnvChesscom,
+		})
+		return chessboardrpc.Off{}, nil
+	}
+	rpc, closeIdle := chessboardrpc.Dial(socket)
+	boards, err := chessboardrpc.New(chessboardrpc.Deps{RPC: rpc, CloseIdle: closeIdle, Log: log, Life: ctx})
+	if err != nil {
+		return nil, fmt.Errorf("agent-repld: build the chess boards: %w", err)
+	}
+	return boards, nil
 }
 
 // opGNSAuth is the operation of the records about the GNS sign-in renewer's

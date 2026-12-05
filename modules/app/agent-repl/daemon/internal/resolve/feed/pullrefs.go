@@ -151,10 +151,10 @@ func (r *resolver) linkPulls(ws ids.WorkspaceID, parsed *frontendv1.ParsedProse,
 	links := pullrefs.Links{Home: r.pullTarget(ws), Known: known}
 	configDir, unowned := r.pullUnowned[ws]
 	eachDrawnMarkdown(parsed, true, func(markdown string, ends bool) string {
-		if unowned && r.deps.Configuration != nil && pullrefs.Unhomed(markdown, links, arriving && ends) {
+		if unowned && pullrefs.Unhomed(markdown, links, arriving && ends) {
 			// THE GAP IS MET where a reference stays plain text only for want
 			// of an owner; the monitor tells the workspace once.
-			r.deps.Configuration.For(ws).Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_GithubOwner{
+			r.gapsFor(ws).Unconfigured(&agentreplv1.UnconfiguredFeature{Feature: &agentreplv1.UnconfiguredFeature_GithubOwner{
 				GithubOwner: &agentreplv1.UnconfiguredGithubOwner{ConfigDir: configDir},
 			}})
 		}

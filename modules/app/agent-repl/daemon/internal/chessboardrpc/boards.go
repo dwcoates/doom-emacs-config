@@ -18,6 +18,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/h2cclient"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/unconfigured"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness
@@ -143,8 +144,9 @@ func New(deps Deps) (*Boards, error) {
 
 // Board answers the bubble for a session as it stands, and asks the service
 // for the board in the background: the board's state arrives on the watch,
-// as every change to it does.
-func (b *Boards) Board(s Session) *frontendv1.FeedChessBoard {
+// as every change to it does. A served board meets no unconfigured feature,
+// so the workspace's Gaps are never told anything here.
+func (b *Boards) Board(s Session, _ unconfigured.Gaps) *frontendv1.FeedChessBoard {
 	b.mu.Lock()
 	state, ok := b.boards[s]
 	if !ok {

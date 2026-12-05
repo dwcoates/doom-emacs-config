@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"strings"
 	"sync"
 	"testing"
 
@@ -8,6 +9,8 @@ import (
 	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/chessboardrpc"
+	"agent-repld/internal/unconfigured"
+	"agent-repld/internal/unconfigured/unconfiguredtest"
 )
 
 // fakeChessBoards answers each session's bubble from a table the test sets,
@@ -29,7 +32,7 @@ func (f *fakeChessBoards) set(s chessboardrpc.Session, bubble *frontendv1.FeedCh
 	f.bubbles[s] = bubble
 }
 
-func (f *fakeChessBoards) Board(s chessboardrpc.Session) *frontendv1.FeedChessBoard {
+func (f *fakeChessBoards) Board(s chessboardrpc.Session, _ unconfigured.Gaps) *frontendv1.FeedChessBoard {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked = append(f.asked, s)
@@ -224,5 +227,25 @@ func (h *harness) assertUndrawable(cause error) {
 	h.t.Helper()
 	if !h.hasRecordWith("error", "daemon.feed.activity_undrawable", "cause", cause.Error()) {
 		h.t.Fatalf("no ERROR daemon.feed.activity_undrawable with cause %q in %+v", cause, h.records())
+	}
+}
+
+func TestABoardTheChesscomFeaturesLeaveOffDrawsUnavailableAndTellsItsWorkspace(t *testing.T) {
+	// Arrange: the daemon's Chess.com features are off.
+	h := newHarness(t)
+	config := &unconfiguredtest.Recorder{}
+	h.resolver.deps.Configuration = config
+	h.resolver.deps.ChessBoards = chessboardrpc.Off{}
+
+	// Act.
+	h.send(boardCall("unit-1", &conversationv1.AgentChessBoardStart{Session: namedSession()}))
+
+	// Assert.
+	if got := h.chessBoard().GetUnavailable().GetReason().GetText(); got != chessboardrpc.OffReason {
+		t.Fatalf("reason = %q, want %q", got, chessboardrpc.OffReason)
+	}
+	got := config.Of(testWorkspace)
+	if len(got) != 1 || !strings.Contains(got[0].GetChesscomFeatures().GetRefused(), boardSession.ID) {
+		t.Fatalf("reported %v, want the off Chess.com features once, naming the board's session", got)
 	}
 }

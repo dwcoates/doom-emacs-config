@@ -16,6 +16,7 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/tempdirs/tempdirstest"
+	"agent-repld/internal/unconfigured"
 )
 
 func readyState(widget string) *chessboardv1.BoardState {
@@ -100,7 +101,7 @@ func TestAFirstDrawShowsPreparingAndTheServicesStateArrivesOnTheWatch(t *testing
 	defer stop()
 
 	// Act.
-	first := f.boards.Board(testSession)
+	first := f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	got := waitApplied(t, applied)
 
 	// Assert.
@@ -128,7 +129,7 @@ func TestAnAsksAnswerSetsNoStateOnlyTheWatchDoes(t *testing.T) {
 		<-ctx.Done()
 		return nil
 	}
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	stop := runBoards(t, f, collect(applied))
 	defer stop()
 	for f.boards.View(testSession).GetReady() == nil {
@@ -137,7 +138,7 @@ func TestAnAsksAnswerSetsNoStateOnlyTheWatchDoes(t *testing.T) {
 	before := len(f.svc.askedSessions())
 
 	// Act: another ask, answered as served, carrying no state.
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.svc.awaitAsks(t, before+1)
 	f.boards.Wait()
 
@@ -155,7 +156,7 @@ func TestAnAskTheServiceCannotAnswerShowsTheBoardUnreachableAndLogsIt(t *testing
 	}
 
 	// Act.
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.boards.Wait()
 
 	// Assert.
@@ -188,7 +189,7 @@ func TestAnAskTheServiceRefusesShowsTheRefusalAndLogsIt(t *testing.T) {
 			f.svc.getBoard = func(*chessboardv1.GetBoardRequest) (*chessboardv1.GetBoardResponse, error) { return tt.answer, nil }
 
 			// Act.
-			f.boards.Board(testSession)
+			f.boards.Board(testSession, unconfigured.NoWorkspace{})
 			f.boards.Wait()
 
 			// Assert.
@@ -223,7 +224,7 @@ func TestAnOpenedWatchAsksForEveryDrawnBoardAgain(t *testing.T) {
 	// Arrange: a board drawn before the watch opens, and a service that keeps its watch.
 	f := newBoardsFixture(t)
 	f.svc.answer[testSession] = readyState("w")
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.boards.Wait()
 	before := len(f.svc.askedSessions())
 	opened := make(chan struct{})
@@ -252,7 +253,7 @@ func TestAnOpenedWatchAsksForEveryDrawnBoardAgain(t *testing.T) {
 func TestAChangeOnTheWatchIsRecordedAndApplied(t *testing.T) {
 	// Arrange.
 	f := newBoardsFixture(t)
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.boards.Wait()
 	applied := make(chan []Session, 8)
 	f.svc.watch = func(ctx context.Context, send func(*chessboardv1.WatchChangesResponse) error) error {
@@ -281,7 +282,7 @@ func TestAWatchThatEndedAfterOpeningMarksEveryBoardUnreachableThenReopens(t *tes
 	// Arrange: the first watch opens and ends, the second opens and stays.
 	f := newBoardsFixture(t)
 	f.svc.answer[testSession] = readyState("w")
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.boards.Wait()
 	applied := make(chan []Session, 16)
 	secondOpened := make(chan struct{})
@@ -332,7 +333,7 @@ func TestAWatchThatEndsBeforeOpeningEndsRunWithAnErrorAndMarksBoardsUnreachable(
 	// Arrange: a service nothing listens for, so the watch fails with no answer from it; a board is drawn first.
 	f := newBoardsFixture(t)
 	f.svc.answer[testSession] = readyState("w")
-	f.boards.Board(testSession)
+	f.boards.Board(testSession, unconfigured.NoWorkspace{})
 	f.boards.Wait()
 	rpc, closeIdle := Dial(filepath.Join(tempdirstest.ShortDir(t, "cbnone"), "absent.sock"))
 	f.boards.deps.RPC, f.boards.deps.CloseIdle = rpc, closeIdle

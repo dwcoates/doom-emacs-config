@@ -2,6 +2,7 @@ package main
 
 import (
 	"agent-repld/internal/lifecycleconfig"
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -11,7 +12,9 @@ import (
 	"strconv"
 	"strings"
 
+	"agent-repld/internal/chessboardrpc"
 	"agent-repld/internal/dlog"
+	"agent-repld/internal/features"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
@@ -1098,3 +1101,39 @@ func TestMetricsStoreURLReadsItsEnvironmentVariableOrTheDefault(t *testing.T) {
 
 // ptr is a string's address, for an optional field a case sets.
 func ptr(s string) *string { return &s }
+
+func TestTheChessBoardsFollowTheChesscomFeatures(t *testing.T) {
+	tests := []struct {
+		name    string
+		on      features.Set
+		wantOff bool
+	}{
+		{name: "the features off dial no service and draw every board off", on: features.Set{Slack: true}, wantOff: true},
+		{name: "the features on serve the chess board service's boards", on: features.Set{Chesscom: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestLogger()
+
+			// Act
+			boards, err := buildChessBoards(context.Background(), tt.on, filepath.Join(t.TempDir(), "chessboard.sock"), log)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("buildChessBoards = %v", err)
+			}
+			_, off := boards.(chessboardrpc.Off)
+			if off != tt.wantOff {
+				t.Fatalf("boards = %T, want off %v", boards, tt.wantOff)
+			}
+			logged := false
+			for _, r := range log.Records() {
+				logged = logged || (r.Operation == opChessBoards && r.Context["branch"] == "off")
+			}
+			if logged != tt.wantOff {
+				t.Fatalf("records = %v, want the off branch logged %v", log.Records(), tt.wantOff)
+			}
+		})
+	}
+}
