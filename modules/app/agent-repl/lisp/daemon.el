@@ -250,7 +250,8 @@ not offered, and the work account has no `~/.claude-chesscom\=' default."
   (let ((dir (getenv "MULTI_REPO_CONFIG_DIR")))
     (cond ((and (stringp dir) (not (string-empty-p dir))) (expand-file-name dir))
           (agent-repl-chesscom-features (expand-file-name "~/.claude-chesscom"))))
-  "Vendor config root for workspaces UNDER `agent-repl-daemon-multi-repo-root', or nil.
+  "Vendor config root for workspaces UNDER the work root, or nil.
+The work root is `agent-repl-daemon-multi-repo-root\='.
 Passed as `--multi-repo-config-dir\=' when set.  Read from
 `MULTI_REPO_CONFIG_DIR\=', the same variable the installer links every
 global skill under, so the sessions this root serves have the skills the

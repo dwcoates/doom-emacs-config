@@ -434,22 +434,16 @@ walked for KEY followed by its #\\='COMMAND."
 (ert-deftest agent-repl-test-keybindings-explanation-engine-keys-are-bound-only-while-chesscom-is-on ()
   "The explanation-engine keys sit in one `map!' gated on `agent-repl-chesscom-features'."
   (let (gated)
-    (with-temp-buffer
-      (insert-file-contents agent-repl-test-keybindings--source)
-      (goto-char (point-min))
-      (condition-case nil
-          (while t
-            (let ((form (read (current-buffer))))
-              (when (eq (car-safe form) 'map!)
-                (let ((keys (flatten-tree form)))
-                  (dolist (cmd '(agent-repl-create-workspace-explanation-engine
-                                 agent-repl-create-explanation-engine-oneshot
-                                 agent-repl-create-explanation-engine-oneshot-with-model))
-                    (when (memq cmd keys)
-                      (push (cons cmd (equal (seq-take (cdr (member :when form)) 1)
-                                             '(agent-repl-chesscom-features)))
-                            gated)))))))
-        (end-of-file nil)))
+    (dolist (form (agent-repl-test--file-forms agent-repl-test-keybindings--file))
+      (when (eq (car-safe form) 'map!)
+        (let ((keys (flatten-tree form)))
+          (dolist (cmd '(agent-repl-create-workspace-explanation-engine
+                         agent-repl-create-explanation-engine-oneshot
+                         agent-repl-create-explanation-engine-oneshot-with-model))
+            (when (memq cmd keys)
+              (push (cons cmd (equal (seq-take (cdr (member :when form)) 1)
+                                     '(agent-repl-chesscom-features)))
+                    gated))))))
     (should (= (length gated) 3))
     (should (seq-every-p #'cdr gated))))
 
