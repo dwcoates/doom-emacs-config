@@ -22,6 +22,15 @@
 // A queued or running merge is not rewritten: a merge reads its target when
 // it is admitted, so one still waiting in line lands at the new target and
 // one already running lands where it began.
+//
+// FILING INTO A SPACE IS THIS RETARGET. A space (a repository, a subsection,
+// the one-shots) is its lead's row, and its members are its lead's children,
+// so `child_of` naming a space's lead files the workspace into that space:
+// the workspace leaves any family it was in, joins the space's members after
+// the last of them, and the lead is never told of it (the parent does not
+// follow it), whoever asked. `child_of` naming any other workspace makes the
+// workspace that workspace's child, as before. `into_new_subsection` makes a
+// subsection and files the workspace into it in one write.
 
 syntax = "proto3";
 
@@ -46,6 +55,7 @@ message SetWorkspaceParentRequest {
     SetWorkspaceParentChild child_of = 2;
     SetWorkspaceParentTopLevel top_level = 3;
     SetWorkspaceParentUnchanged unchanged = 4;
+    SetWorkspaceParentNewSubsection into_new_subsection = 7;
   }
   // Where the workspace's merge lands from now on. UNSET = where it lands now,
   // unchanged, whatever the relationship. A workspace landing
@@ -72,6 +82,18 @@ message SetWorkspaceParentChild {
   // workspace of any repository, and neither the retargeted workspace itself
   // nor one of its descendants.
   workspace.v1.WorkspaceRef parent = 1;
+}
+
+// Make a NEW SUBSECTION of the workspace's repository and file the workspace
+// into it as its first member, in one write, so the subsection never stands
+// empty: a subsection an agent made is removed once it holds no open
+// workspace, which an empty one made first and filed into later could meet
+// before its filing. Later members are filed with `child_of` naming it.
+message SetWorkspaceParentNewSubsection {
+  // The subsection's name, trimmed by the daemon. Blank is a malformed request
+  // (Connect InvalidArgument). A name an open subsection of the repository
+  // already carries is `subsection_exists`.
+  string name = 1;
 }
 
 // Make the workspace a TOP-LEVEL PEER: the roster draws it at the top of its
@@ -151,6 +173,18 @@ message SetWorkspaceParentError {
     // another repository, or is the retargeted workspace or one landing into
     // it.
     SetWorkspaceParentUnknownLandingTarget unknown_landing_target = 12;
+    // The retargeted workspace leads a space: a repository, a subsection, the
+    // merge queue or the one-shots. A lead is the root of its space and is
+    // filed under nothing (the repository's lead) or under its repository's
+    // lead alone (every other lead), so it is never moved.
+    SetWorkspaceParentLeadsASpace leads_a_space = 13;
+    // `child_of` names the merge queue's lead. A workspace joins the merge
+    // queue's space only by joining the queue, through a merge, never by a
+    // filing.
+    SetWorkspaceParentMergeQueueSpace merge_queue_space = 14;
+    // `into_new_subsection` names a subsection the repository already has
+    // open.
+    SetWorkspaceParentSubsectionExists subsection_exists = 15;
   }
 }
 
@@ -199,6 +233,21 @@ message SetWorkspaceParentUnknownLandingTarget {
 // The new parent is the retargeted workspace or one of its descendants.
 // DELIBERATELY EMPTY: the request named both ends of the would-be cycle.
 message SetWorkspaceParentCycle {}
+
+// The retargeted workspace leads a space. DELIBERATELY EMPTY: the request named
+// the workspace.
+message SetWorkspaceParentLeadsASpace {}
+
+// The new parent is the merge queue's lead. DELIBERATELY EMPTY: the request
+// named it.
+message SetWorkspaceParentMergeQueueSpace {}
+
+// The new subsection's name is taken.
+message SetWorkspaceParentSubsectionExists {
+  // The lead of the open subsection already carrying the name, which
+  // `child_of` files into.
+  workspace.v1.WorkspaceRef subsection = 1;
+}
 
 // The workspace has no merge geometry to retarget. DELIBERATELY EMPTY.
 message SetWorkspaceParentNoMergeLayout {}

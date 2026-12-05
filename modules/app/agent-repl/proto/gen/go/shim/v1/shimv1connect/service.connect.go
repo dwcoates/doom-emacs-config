@@ -56,6 +56,9 @@ const (
 	// ShimSetSessionRemoteControlProcedure is the fully-qualified name of the Shim's
 	// SetSessionRemoteControl RPC.
 	ShimSetSessionRemoteControlProcedure = "/shim.v1.Shim/SetSessionRemoteControl"
+	// ShimSetSessionAutoCompactionProcedure is the fully-qualified name of the Shim's
+	// SetSessionAutoCompaction RPC.
+	ShimSetSessionAutoCompactionProcedure = "/shim.v1.Shim/SetSessionAutoCompaction"
 	// ShimHibernateProcedure is the fully-qualified name of the Shim's Hibernate RPC.
 	ShimHibernateProcedure = "/shim.v1.Shim/Hibernate"
 	// ShimSendKeepaliveProcedure is the fully-qualified name of the Shim's SendKeepalive RPC.
@@ -114,6 +117,7 @@ var (
 	shimSetSessionEffortMethodDescriptor         = shimServiceDescriptor.Methods().ByName("SetSessionEffort")
 	shimSetSessionPermissionModeMethodDescriptor = shimServiceDescriptor.Methods().ByName("SetSessionPermissionMode")
 	shimSetSessionRemoteControlMethodDescriptor  = shimServiceDescriptor.Methods().ByName("SetSessionRemoteControl")
+	shimSetSessionAutoCompactionMethodDescriptor = shimServiceDescriptor.Methods().ByName("SetSessionAutoCompaction")
 	shimHibernateMethodDescriptor                = shimServiceDescriptor.Methods().ByName("Hibernate")
 	shimSendKeepaliveMethodDescriptor            = shimServiceDescriptor.Methods().ByName("SendKeepalive")
 	shimRetryVendorErrorNowMethodDescriptor      = shimServiceDescriptor.Methods().ByName("RetryVendorErrorNow")
@@ -169,6 +173,9 @@ type ShimClient interface {
 	// every vendor process the shim opens from now on. See
 	// endpoint_set_session_remote_control.proto.
 	SetSessionRemoteControl(context.Context, *connect.Request[v1.SetSessionRemoteControlRequest]) (*connect.Response[v1.SetSessionRemoteControlResponse], error)
+	// Turn the vendor's own compaction of a full context on or off, from now
+	// on. See endpoint_set_session_auto_compaction.proto.
+	SetSessionAutoCompaction(context.Context, *connect.Request[v1.SetSessionAutoCompactionRequest]) (*connect.Response[v1.SetSessionAutoCompactionResponse], error)
 	// The pre-hibernation directive: the shim compacts, then acks; the daemon
 	// stands the shim down only after the ack. See endpoint_hibernate.proto.
 	Hibernate(context.Context, *connect.Request[v1.HibernateRequest]) (*connect.Response[v1.HibernateResponse], error)
@@ -297,6 +304,12 @@ func NewShimClient(httpClient connect.HTTPClient, baseURL string, opts ...connec
 			httpClient,
 			baseURL+ShimSetSessionRemoteControlProcedure,
 			connect.WithSchema(shimSetSessionRemoteControlMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		setSessionAutoCompaction: connect.NewClient[v1.SetSessionAutoCompactionRequest, v1.SetSessionAutoCompactionResponse](
+			httpClient,
+			baseURL+ShimSetSessionAutoCompactionProcedure,
+			connect.WithSchema(shimSetSessionAutoCompactionMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
 		hibernate: connect.NewClient[v1.HibernateRequest, v1.HibernateResponse](
@@ -443,6 +456,7 @@ type shimClient struct {
 	setSessionEffort         *connect.Client[v1.SetSessionEffortRequest, v1.SetSessionEffortResponse]
 	setSessionPermissionMode *connect.Client[v1.SetSessionPermissionModeRequest, v1.SetSessionPermissionModeResponse]
 	setSessionRemoteControl  *connect.Client[v1.SetSessionRemoteControlRequest, v1.SetSessionRemoteControlResponse]
+	setSessionAutoCompaction *connect.Client[v1.SetSessionAutoCompactionRequest, v1.SetSessionAutoCompactionResponse]
 	hibernate                *connect.Client[v1.HibernateRequest, v1.HibernateResponse]
 	sendKeepalive            *connect.Client[v1.SendKeepaliveRequest, v1.SendKeepaliveResponse]
 	retryVendorErrorNow      *connect.Client[v1.RetryVendorErrorNowRequest, v1.RetryVendorErrorNowResponse]
@@ -500,6 +514,11 @@ func (c *shimClient) SetSessionPermissionMode(ctx context.Context, req *connect.
 // SetSessionRemoteControl calls shim.v1.Shim.SetSessionRemoteControl.
 func (c *shimClient) SetSessionRemoteControl(ctx context.Context, req *connect.Request[v1.SetSessionRemoteControlRequest]) (*connect.Response[v1.SetSessionRemoteControlResponse], error) {
 	return c.setSessionRemoteControl.CallUnary(ctx, req)
+}
+
+// SetSessionAutoCompaction calls shim.v1.Shim.SetSessionAutoCompaction.
+func (c *shimClient) SetSessionAutoCompaction(ctx context.Context, req *connect.Request[v1.SetSessionAutoCompactionRequest]) (*connect.Response[v1.SetSessionAutoCompactionResponse], error) {
+	return c.setSessionAutoCompaction.CallUnary(ctx, req)
 }
 
 // Hibernate calls shim.v1.Shim.Hibernate.
@@ -643,6 +662,9 @@ type ShimHandler interface {
 	// every vendor process the shim opens from now on. See
 	// endpoint_set_session_remote_control.proto.
 	SetSessionRemoteControl(context.Context, *connect.Request[v1.SetSessionRemoteControlRequest]) (*connect.Response[v1.SetSessionRemoteControlResponse], error)
+	// Turn the vendor's own compaction of a full context on or off, from now
+	// on. See endpoint_set_session_auto_compaction.proto.
+	SetSessionAutoCompaction(context.Context, *connect.Request[v1.SetSessionAutoCompactionRequest]) (*connect.Response[v1.SetSessionAutoCompactionResponse], error)
 	// The pre-hibernation directive: the shim compacts, then acks; the daemon
 	// stands the shim down only after the ack. See endpoint_hibernate.proto.
 	Hibernate(context.Context, *connect.Request[v1.HibernateRequest]) (*connect.Response[v1.HibernateResponse], error)
@@ -767,6 +789,12 @@ func NewShimHandler(svc ShimHandler, opts ...connect.HandlerOption) (string, htt
 		ShimSetSessionRemoteControlProcedure,
 		svc.SetSessionRemoteControl,
 		connect.WithSchema(shimSetSessionRemoteControlMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	shimSetSessionAutoCompactionHandler := connect.NewUnaryHandler(
+		ShimSetSessionAutoCompactionProcedure,
+		svc.SetSessionAutoCompaction,
+		connect.WithSchema(shimSetSessionAutoCompactionMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
 	shimHibernateHandler := connect.NewUnaryHandler(
@@ -917,6 +945,8 @@ func NewShimHandler(svc ShimHandler, opts ...connect.HandlerOption) (string, htt
 			shimSetSessionPermissionModeHandler.ServeHTTP(w, r)
 		case ShimSetSessionRemoteControlProcedure:
 			shimSetSessionRemoteControlHandler.ServeHTTP(w, r)
+		case ShimSetSessionAutoCompactionProcedure:
+			shimSetSessionAutoCompactionHandler.ServeHTTP(w, r)
 		case ShimHibernateProcedure:
 			shimHibernateHandler.ServeHTTP(w, r)
 		case ShimSendKeepaliveProcedure:
@@ -996,6 +1026,10 @@ func (UnimplementedShimHandler) SetSessionPermissionMode(context.Context, *conne
 
 func (UnimplementedShimHandler) SetSessionRemoteControl(context.Context, *connect.Request[v1.SetSessionRemoteControlRequest]) (*connect.Response[v1.SetSessionRemoteControlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shim.v1.Shim.SetSessionRemoteControl is not implemented"))
+}
+
+func (UnimplementedShimHandler) SetSessionAutoCompaction(context.Context, *connect.Request[v1.SetSessionAutoCompactionRequest]) (*connect.Response[v1.SetSessionAutoCompactionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shim.v1.Shim.SetSessionAutoCompaction is not implemented"))
 }
 
 func (UnimplementedShimHandler) Hibernate(context.Context, *connect.Request[v1.HibernateRequest]) (*connect.Response[v1.HibernateResponse], error) {

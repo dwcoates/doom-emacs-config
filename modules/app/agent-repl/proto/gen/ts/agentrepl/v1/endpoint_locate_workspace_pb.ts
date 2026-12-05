@@ -18,7 +18,7 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
+import type { RepositoryRef, WorkspaceRef } from "../../workspace/v1/workspace_pb";
 import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_locate_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_locate_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbG9jYXRlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIsEBChZMb2NhdGVXb3Jrc3BhY2VSZXF1ZXN0EjMKBW5hbWVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZU5hbWVkSAASLQoCYXQYAiABKAsyHy5hZ2VudHJlcGwudjEuTG9jYXRlV29ya3NwYWNlQXRIABI9Cgpjb250YWluaW5nGAMgASgLMicuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZUNvbnRhaW5pbmdIAEIECgJieSIkChRMb2NhdGVXb3Jrc3BhY2VOYW1lZBIMCgRuYW1lGAEgASgJIiAKEUxvY2F0ZVdvcmtzcGFjZUF0EgsKA2RpchgBIAEoCSIoChlMb2NhdGVXb3Jrc3BhY2VDb250YWluaW5nEgsKA2RpchgBIAEoCSJcChdMb2NhdGVXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZVN1Y2Nlc3NIAEIICgZyZXN1bHQiSAoWTG9jYXRlV29ya3NwYWNlU3VjY2VzcxIuCgp3b3Jrc3BhY2VzGAEgAygLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZkIqWihhZ2VudHJlcGwvcHJvdG8vYWdlbnRyZXBsL3YxO2FnZW50cmVwbHYxYgZwcm90bzM", [file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfbG9jYXRlX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIsEBChZMb2NhdGVXb3Jrc3BhY2VSZXF1ZXN0EjMKBW5hbWVkGAEgASgLMiIuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZU5hbWVkSAASLQoCYXQYAiABKAsyHy5hZ2VudHJlcGwudjEuTG9jYXRlV29ya3NwYWNlQXRIABI9Cgpjb250YWluaW5nGAMgASgLMicuYWdlbnRyZXBsLnYxLkxvY2F0ZVdvcmtzcGFjZUNvbnRhaW5pbmdIAEIECgJieSJhChRMb2NhdGVXb3Jrc3BhY2VOYW1lZBIMCgRuYW1lGAEgASgJEjAKBndpdGhpbhgCIAEoCzIbLndvcmtzcGFjZS52MS5SZXBvc2l0b3J5UmVmSACIAQFCCQoHX3dpdGhpbiIgChFMb2NhdGVXb3Jrc3BhY2VBdBILCgNkaXIYASABKAkiKAoZTG9jYXRlV29ya3NwYWNlQ29udGFpbmluZxILCgNkaXIYASABKAkiXAoXTG9jYXRlV29ya3NwYWNlUmVzcG9uc2USNwoHc3VjY2VzcxgBIAEoCzIkLmFnZW50cmVwbC52MS5Mb2NhdGVXb3Jrc3BhY2VTdWNjZXNzSABCCAoGcmVzdWx0IkgKFkxvY2F0ZVdvcmtzcGFjZVN1Y2Nlc3MSLgoKd29ya3NwYWNlcxgBIAMoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWZCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace]);
 
 /**
  * @generated from message agentrepl.v1.LocateWorkspaceRequest
@@ -74,15 +74,46 @@ export const LocateWorkspaceRequestSchema: GenMessage<LocateWorkspaceRequest> = 
   messageDesc(file_agentrepl_v1_endpoint_locate_workspace, 0);
 
 /**
+ * A name, which is a workspace's name or a SPACE's name. A space is a
+ * repository, a subsection, the merge queue or the one-shots, and it is
+ * located as the workspace that leads it, since a space is its lead's row.
+ * Every located workspace matches the name as one of these:
+ *   - a workspace whose own name is the name, as today, of any repository. A
+ *     lead of a subsection, the merge queue or the one-shots is never matched
+ *     by its own name, only as its space below, so two repositories'
+ *     same-named subsections never collide outside `within`;
+ *   - the lead of a REPOSITORY whose name (its main checkout directory's base
+ *     name) is the name, of any repository;
+ *   - the lead of a SUBSECTION, of the MERGE QUEUE or of the ONE-SHOTS of the
+ *     repository `within` names, whose space's name is the name: a
+ *     subsection's name, "merge queue", or the one-shots space's name ("One-shots"
+ *     until the user renames it). Space names match case-insensitively, after
+ *     trimming.
+ * A name that matches a space and a workspace answers both, which the caller
+ * refuses as ambiguous, naming both.
+ *
  * @generated from message agentrepl.v1.LocateWorkspaceNamed
  */
 export type LocateWorkspaceNamed = Message<"agentrepl.v1.LocateWorkspaceNamed"> & {
   /**
-   * The workspace's name, as `workspace list` shows it. Not blank.
+   * The workspace's or the space's name, as `workspace list` or `workspace
+   * spaces` shows it. Not blank.
    *
    * @generated from field: string name = 1;
    */
   name: string;
+
+  /**
+   * The repository whose subsections, merge queue and one-shots the name may
+   * name: the calling workspace's, or the repository of the workspace a
+   * command files into a space, since a space holds only workspaces of its
+   * own repository. UNSET: the name matches no subsection, merge queue or
+   * one-shots space, only workspaces and repositories. A repository the
+   * daemon does not hold matches no space.
+   *
+   * @generated from field: optional workspace.v1.RepositoryRef within = 2;
+   */
+  within?: RepositoryRef | undefined;
 };
 
 /**

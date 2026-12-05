@@ -32,7 +32,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shim/v1/endpoint_start_session.proto.
  */
 export const file_shim_v1_endpoint_start_session: GenFile = /*@__PURE__*/
-  fileDesc("CiRzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3Nlc3Npb24ucHJvdG8SB3NoaW0udjEi0wEKE1N0YXJ0U2Vzc2lvblJlcXVlc3QSKwoFZnJlc2gYASABKAsyGi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZyZXNoSAASLQoGcmVzdW1lGAIgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZXN1bWVIABIWCg53b3Jrc3BhY2VfbmFtZRgEIAEoCRIoCgdwcm9maWxlGAUgASgLMhcuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUIICgZzb3VyY2VKBAgDEARSDmhvbGRfa2VlcGFsaXZlInQKDlNlc3Npb25Qcm9maWxlEi0KBWFnZW50GAEgASgLMhwuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50SAASKwoEY2hhdBgCIAEoCzIbLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVDaGF0SABCBgoEa2luZCK1AQoTU2Vzc2lvblByb2ZpbGVBZ2VudBI2CghzdGFuZGluZxgBIAEoCzIkLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudFN0YW5kaW5nEjQKB2xhbmRpbmcYAiABKAsyIy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nEjAKBXRvb2xzGAMgASgLMiEuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50VG9vbHMicQoYU2Vzc2lvblByb2ZpbGVBZ2VudFRvb2xzEkUKC2NoZXNzX2JvYXJkGAEgASgLMisuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50VG9vbHNDaGVzc0JvYXJkSACIAQFCDgoMX2NoZXNzX2JvYXJkIiQKIlNlc3Npb25Qcm9maWxlQWdlbnRUb29sc0NoZXNzQm9hcmQiiQMKGlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nEkgKDXRocm91Z2hfcXVldWUYASABKAsyLy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nVGhyb3VnaFF1ZXVlSAASTAoPYnlwYXNzaW5nX3F1ZXVlGAIgASgLMjEuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0J5cGFzc2luZ1F1ZXVlSAASTAoPZGVwbG95X21lZGlhdG9yGAUgASgLMjEuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0RlcGxveU1lZGlhdG9ySAASVAoTcHJvZHVjdGlvbl9tZWRpYXRvchgGIAEoCzI1LnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdQcm9kdWN0aW9uTWVkaWF0b3JIAEIJCgdsYW5kaW5nSgQIAxAESgQIBBAFUgltZWRpYXRpbmdSDWRlcGxveV9pbnRha2UiKAomU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdUaHJvdWdoUXVldWUiKgooU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdCeXBhc3NpbmdRdWV1ZSIqCihTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0RlcGxveU1lZGlhdG9yIi4KLFNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nUHJvZHVjdGlvbk1lZGlhdG9yIrMBChtTZXNzaW9uUHJvZmlsZUFnZW50U3RhbmRpbmcSQwoObWFpbl93b3Jrc3BhY2UYASABKAsyKS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRNYWluV29ya3NwYWNlSAASRwoQbGlua2VkX3dvcmtzcGFjZRgCIAEoCzIrLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExpbmtlZFdvcmtzcGFjZUgAQgYKBGtpbmQiIgogU2Vzc2lvblByb2ZpbGVBZ2VudE1haW5Xb3Jrc3BhY2UiJAoiU2Vzc2lvblByb2ZpbGVBZ2VudExpbmtlZFdvcmtzcGFjZSJUChJTZXNzaW9uUHJvZmlsZUNoYXQSPgoNc3lzdGVtX3Byb21wdBgBIAEoCzInLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVDaGF0U3lzdGVtUHJvbXB0Ii4KHlNlc3Npb25Qcm9maWxlQ2hhdFN5c3RlbVByb21wdBIMCgR0ZXh0GAEgASgJIo0BChFTdGFydFNlc3Npb25GcmVzaBIvCgVtb2RlbBgBIAEoCzIbLmNvbnZlcnNhdGlvbi52MS5BZ2VudE1vZGVsSACIAQESPQoPcGVybWlzc2lvbl9tb2RlGAIgASgLMiQuY29udmVyc2F0aW9uLnYxLkFnZW50UGVybWlzc2lvbk1vZGVCCAoGX21vZGVsIoADChJTdGFydFNlc3Npb25SZXN1bWUSGQoRdmVuZG9yX3Nlc3Npb25faWQYASABKAkSRgoQY29sZF9yZW1lZGlhdGlvbhgCIAEoCzInLmNvbnZlcnNhdGlvbi52MS5TZXNzaW9uQ29sZFJlbWVkaWF0aW9uSACIAQESMAoGcmViaW5kGAMgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZWJpbmRIAYgBARIyChFyb2xsZWRfYmFja190dXJucxgEIAMoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSLwoFbW9kZWwYBSABKAsyGy5jb252ZXJzYXRpb24udjEuQWdlbnRNb2RlbEgCiAEBEjEKD2luaGVyaXRlZF9ib29rcxgHIAMoCzIYLmNvbnZlcnNhdGlvbi52MS5BZ2VudElkQhMKEV9jb2xkX3JlbWVkaWF0aW9uQgkKB19yZWJpbmRCCAoGX21vZGVsSgQIBhAHUg1jYXJyeV9zdW1tYXJ5IhQKElN0YXJ0U2Vzc2lvblJlYmluZCK4AQoUU3RhcnRTZXNzaW9uUmVzcG9uc2USLwoHc3VjY2VzcxgBIAEoCzIcLnNoaW0udjEuU3RhcnRTZXNzaW9uU3VjY2Vzc0gAEi8KB2ZhaWx1cmUYAiABKAsyHC5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZhaWx1cmVIABIrCgRib29rGAMgASgLMhguY29udmVyc2F0aW9uLnYxLkFnZW50SWRIAYgBAUIICgZyZXN1bHRCBwoFX2Jvb2siXgoTU3RhcnRTZXNzaW9uU3VjY2VzcxIwCgdzZXNzaW9uGAEgASgLMh8uY29udmVyc2F0aW9uLnYxLlNlc3Npb25TdGFydGVkSgQIAhADUg9jYXJyaWVkX3N1bW1hcnkiuAMKE1N0YXJ0U2Vzc2lvbkZhaWx1cmUSLAoEY29sZBgBIAEoCzIcLmNvbnZlcnNhdGlvbi52MS5TZXNzaW9uQ29sZEgAEkUKE3ZlbmRvcl9zdGFydF9mYWlsZWQYAyABKAsyJi5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0RmFpbGVkSAASPgoPdW5rbm93bl9zZXNzaW9uGAQgASgLMiMuc2hpbS52MS5TdGFydFNlc3Npb25Vbmtub3duU2Vzc2lvbkgAEj4KD2FscmVhZHlfc3RhcnRlZBgFIAEoCzIjLnNoaW0udjEuU3RhcnRTZXNzaW9uQWxyZWFkeVN0YXJ0ZWRIABJEChJjb252ZXJzYXRpb25fb3duZWQYBiABKAsyJi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkNvbnZlcnNhdGlvbk93bmVkSAASTQoXbG9ja19ob2xkZXJfdW5hdmFpbGFibGUYByABKAsyKi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkxvY2tIb2xkZXJVbmF2YWlsYWJsZUgAEg4KBmRldGFpbBgCIAEoCUIHCgVjYXVzZSK4AQodU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRGYWlsZWQSPgoJcmV0cnlhYmxlGAEgASgLMikuc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydFJldHJ5YWJsZUgAEjwKCHJlamVjdGVkGAIgASgLMiguc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydFJlamVjdGVkSABCBwoFcmV0cnlKBAgDEARSCmNvbXBhY3Rpb24ioQEKIFN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0UmV0cnlhYmxlEjoKB25ldHdvcmsYASABKAsyJy5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0TmV0d29ya0gAEjgKBnZlbmRvchgCIAEoCzImLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRWZW5kb3JIAEIHCgVjYXVzZSIgCh5TdGFydFNlc3Npb25WZW5kb3JTdGFydE5ldHdvcmsiHwodU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRWZW5kb3IibgofU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRSZWplY3RlZBI7CgthcGlfZmFpbHVyZRgBIAEoCzIhLmNvbnZlcnNhdGlvbi52MS5BcGlSZXF1ZXN0RmFpbGVkSACIAQFCDgoMX2FwaV9mYWlsdXJlIhwKGlN0YXJ0U2Vzc2lvblVua25vd25TZXNzaW9uIhwKGlN0YXJ0U2Vzc2lvbkFscmVhZHlTdGFydGVkIh8KHVN0YXJ0U2Vzc2lvbkNvbnZlcnNhdGlvbk93bmVkInYKIVN0YXJ0U2Vzc2lvbkxvY2tIb2xkZXJVbmF2YWlsYWJsZRIzCgdmYWlsdXJlGAMgASgLMiIuY29udmVyc2F0aW9uLnYxLkxvY2tIb2xkZXJGYWlsdXJlSgQIARACSgQIAhADUgZiaW5hcnlSCG9zX2Vycm9yQiBaHmFnZW50cmVwbC9wcm90by9zaGltL3YxO3NoaW12MWIGcHJvdG8z", [file_conversation_v1_agent_activity, file_conversation_v1_api, file_conversation_v1_permission, file_conversation_v1_session, file_conversation_v1_turn]);
+  fileDesc("CiRzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3Nlc3Npb24ucHJvdG8SB3NoaW0udjEi0wEKE1N0YXJ0U2Vzc2lvblJlcXVlc3QSKwoFZnJlc2gYASABKAsyGi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZyZXNoSAASLQoGcmVzdW1lGAIgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZXN1bWVIABIWCg53b3Jrc3BhY2VfbmFtZRgEIAEoCRIoCgdwcm9maWxlGAUgASgLMhcuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUIICgZzb3VyY2VKBAgDEARSDmhvbGRfa2VlcGFsaXZlInQKDlNlc3Npb25Qcm9maWxlEi0KBWFnZW50GAEgASgLMhwuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50SAASKwoEY2hhdBgCIAEoCzIbLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVDaGF0SABCBgoEa2luZCKTAgoTU2Vzc2lvblByb2ZpbGVBZ2VudBI2CghzdGFuZGluZxgBIAEoCzIkLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudFN0YW5kaW5nEjQKB2xhbmRpbmcYAiABKAsyIy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nEjAKBXRvb2xzGAMgASgLMiEuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50VG9vbHMSSAoPYXV0b19jb21wYWN0aW9uGAQgASgLMiouc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb25IAIgBAUISChBfYXV0b19jb21wYWN0aW9uIqgBCiFTZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb24SOgoCb24YASABKAsyLC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9uSAASPAoDb2ZmGAIgASgLMi0uc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb25PZmZIAEIJCgdzZXR0aW5nIiUKI1Nlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9uIiYKJFNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9mZiJxChhTZXNzaW9uUHJvZmlsZUFnZW50VG9vbHMSRQoLY2hlc3NfYm9hcmQYASABKAsyKy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRUb29sc0NoZXNzQm9hcmRIAIgBAUIOCgxfY2hlc3NfYm9hcmQiJAoiU2Vzc2lvblByb2ZpbGVBZ2VudFRvb2xzQ2hlc3NCb2FyZCLCAwoaU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmcSSAoNdGhyb3VnaF9xdWV1ZRgBIAEoCzIvLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdUaHJvdWdoUXVldWVIABJMCg9ieXBhc3NpbmdfcXVldWUYAiABKAsyMS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nQnlwYXNzaW5nUXVldWVIABJMCg9kZXBsb3lfbWVkaWF0b3IYBSABKAsyMS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nRGVwbG95TWVkaWF0b3JIABJUChNwcm9kdWN0aW9uX21lZGlhdG9yGAYgASgLMjUuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ1Byb2R1Y3Rpb25NZWRpYXRvckgAEjcKBGxlYWQYByABKAsyJy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nTGVhZEgAQgkKB2xhbmRpbmdKBAgDEARKBAgEEAVSCW1lZGlhdGluZ1INZGVwbG95X2ludGFrZSIoCiZTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ1Rocm91Z2hRdWV1ZSIqCihTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0J5cGFzc2luZ1F1ZXVlIiAKHlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nTGVhZCIqCihTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0RlcGxveU1lZGlhdG9yIi4KLFNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nUHJvZHVjdGlvbk1lZGlhdG9yIuUBChtTZXNzaW9uUHJvZmlsZUFnZW50U3RhbmRpbmcSQwoObWFpbl93b3Jrc3BhY2UYASABKAsyKS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRNYWluV29ya3NwYWNlSAASRwoQbGlua2VkX3dvcmtzcGFjZRgCIAEoCzIrLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExpbmtlZFdvcmtzcGFjZUgAEjAKBGxlYWQYAyABKAsyIC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkSABCBgoEa2luZCIiCiBTZXNzaW9uUHJvZmlsZUFnZW50TWFpbldvcmtzcGFjZSKoAgoXU2Vzc2lvblByb2ZpbGVBZ2VudExlYWQSQAoKcmVwb3NpdG9yeRgBIAEoCzIqLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRSZXBvc2l0b3J5SAASQQoLbWVyZ2VfcXVldWUYAiABKAsyKi5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkTWVyZ2VRdWV1ZUgAEkAKCnN1YnNlY3Rpb24YAyABKAsyKi5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkU3Vic2VjdGlvbkgAEj0KCW9uZV9zaG90cxgEIAEoCzIoLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRPbmVTaG90c0gAQgcKBXNwYWNlIiMKIVNlc3Npb25Qcm9maWxlQWdlbnRMZWFkUmVwb3NpdG9yeSIjCiFTZXNzaW9uUHJvZmlsZUFnZW50TGVhZE1lcmdlUXVldWUiIwohU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRTdWJzZWN0aW9uIiEKH1Nlc3Npb25Qcm9maWxlQWdlbnRMZWFkT25lU2hvdHMiJAoiU2Vzc2lvblByb2ZpbGVBZ2VudExpbmtlZFdvcmtzcGFjZSJUChJTZXNzaW9uUHJvZmlsZUNoYXQSPgoNc3lzdGVtX3Byb21wdBgBIAEoCzInLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVDaGF0U3lzdGVtUHJvbXB0Ii4KHlNlc3Npb25Qcm9maWxlQ2hhdFN5c3RlbVByb21wdBIMCgR0ZXh0GAEgASgJIo0BChFTdGFydFNlc3Npb25GcmVzaBIvCgVtb2RlbBgBIAEoCzIbLmNvbnZlcnNhdGlvbi52MS5BZ2VudE1vZGVsSACIAQESPQoPcGVybWlzc2lvbl9tb2RlGAIgASgLMiQuY29udmVyc2F0aW9uLnYxLkFnZW50UGVybWlzc2lvbk1vZGVCCAoGX21vZGVsIoADChJTdGFydFNlc3Npb25SZXN1bWUSGQoRdmVuZG9yX3Nlc3Npb25faWQYASABKAkSRgoQY29sZF9yZW1lZGlhdGlvbhgCIAEoCzInLmNvbnZlcnNhdGlvbi52MS5TZXNzaW9uQ29sZFJlbWVkaWF0aW9uSACIAQESMAoGcmViaW5kGAMgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZWJpbmRIAYgBARIyChFyb2xsZWRfYmFja190dXJucxgEIAMoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQSLwoFbW9kZWwYBSABKAsyGy5jb252ZXJzYXRpb24udjEuQWdlbnRNb2RlbEgCiAEBEjEKD2luaGVyaXRlZF9ib29rcxgHIAMoCzIYLmNvbnZlcnNhdGlvbi52MS5BZ2VudElkQhMKEV9jb2xkX3JlbWVkaWF0aW9uQgkKB19yZWJpbmRCCAoGX21vZGVsSgQIBhAHUg1jYXJyeV9zdW1tYXJ5IhQKElN0YXJ0U2Vzc2lvblJlYmluZCK4AQoUU3RhcnRTZXNzaW9uUmVzcG9uc2USLwoHc3VjY2VzcxgBIAEoCzIcLnNoaW0udjEuU3RhcnRTZXNzaW9uU3VjY2Vzc0gAEi8KB2ZhaWx1cmUYAiABKAsyHC5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZhaWx1cmVIABIrCgRib29rGAMgASgLMhguY29udmVyc2F0aW9uLnYxLkFnZW50SWRIAYgBAUIICgZyZXN1bHRCBwoFX2Jvb2siXgoTU3RhcnRTZXNzaW9uU3VjY2VzcxIwCgdzZXNzaW9uGAEgASgLMh8uY29udmVyc2F0aW9uLnYxLlNlc3Npb25TdGFydGVkSgQIAhADUg9jYXJyaWVkX3N1bW1hcnkiuAMKE1N0YXJ0U2Vzc2lvbkZhaWx1cmUSLAoEY29sZBgBIAEoCzIcLmNvbnZlcnNhdGlvbi52MS5TZXNzaW9uQ29sZEgAEkUKE3ZlbmRvcl9zdGFydF9mYWlsZWQYAyABKAsyJi5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0RmFpbGVkSAASPgoPdW5rbm93bl9zZXNzaW9uGAQgASgLMiMuc2hpbS52MS5TdGFydFNlc3Npb25Vbmtub3duU2Vzc2lvbkgAEj4KD2FscmVhZHlfc3RhcnRlZBgFIAEoCzIjLnNoaW0udjEuU3RhcnRTZXNzaW9uQWxyZWFkeVN0YXJ0ZWRIABJEChJjb252ZXJzYXRpb25fb3duZWQYBiABKAsyJi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkNvbnZlcnNhdGlvbk93bmVkSAASTQoXbG9ja19ob2xkZXJfdW5hdmFpbGFibGUYByABKAsyKi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkxvY2tIb2xkZXJVbmF2YWlsYWJsZUgAEg4KBmRldGFpbBgCIAEoCUIHCgVjYXVzZSK4AQodU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRGYWlsZWQSPgoJcmV0cnlhYmxlGAEgASgLMikuc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydFJldHJ5YWJsZUgAEjwKCHJlamVjdGVkGAIgASgLMiguc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydFJlamVjdGVkSABCBwoFcmV0cnlKBAgDEARSCmNvbXBhY3Rpb24ioQEKIFN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0UmV0cnlhYmxlEjoKB25ldHdvcmsYASABKAsyJy5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0TmV0d29ya0gAEjgKBnZlbmRvchgCIAEoCzImLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRWZW5kb3JIAEIHCgVjYXVzZSIgCh5TdGFydFNlc3Npb25WZW5kb3JTdGFydE5ldHdvcmsiHwodU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRWZW5kb3IibgofU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRSZWplY3RlZBI7CgthcGlfZmFpbHVyZRgBIAEoCzIhLmNvbnZlcnNhdGlvbi52MS5BcGlSZXF1ZXN0RmFpbGVkSACIAQFCDgoMX2FwaV9mYWlsdXJlIhwKGlN0YXJ0U2Vzc2lvblVua25vd25TZXNzaW9uIhwKGlN0YXJ0U2Vzc2lvbkFscmVhZHlTdGFydGVkIh8KHVN0YXJ0U2Vzc2lvbkNvbnZlcnNhdGlvbk93bmVkInYKIVN0YXJ0U2Vzc2lvbkxvY2tIb2xkZXJVbmF2YWlsYWJsZRIzCgdmYWlsdXJlGAMgASgLMiIuY29udmVyc2F0aW9uLnYxLkxvY2tIb2xkZXJGYWlsdXJlSgQIARACSgQIAhADUgZiaW5hcnlSCG9zX2Vycm9yQiBaHmFnZW50cmVwbC9wcm90by9zaGltL3YxO3NoaW12MWIGcHJvdG8z", [file_conversation_v1_agent_activity, file_conversation_v1_api, file_conversation_v1_permission, file_conversation_v1_session, file_conversation_v1_turn]);
 
 /**
  * What the daemon wants driven, and how. UNARY: the daemon persists the
@@ -177,6 +177,21 @@ export type SessionProfileAgent = Message<"shim.v1.SessionProfileAgent"> & {
    * @generated from field: shim.v1.SessionProfileAgentTools tools = 3;
    */
   tools?: SessionProfileAgentTools | undefined;
+
+  /**
+   * Whether the vendor compacts the conversation on its own when its context
+   * fills. UNSET is on, the vendor's default, which is what a daemon before
+   * this field (2026-12) asks for, so a shim never refuses its profile. It is
+   * the session's start value; the
+   * daemon switches a running session with SetSessionAutoCompaction. It is
+   * off only for a repository's lead the user is talking to (the user's
+   * prompt turns it off, and the lead's proposal to resume its production
+   * checks turns it back on), so the user's conversation is never summarized
+   * under them.
+   *
+   * @generated from field: optional shim.v1.SessionProfileAgentAutoCompaction auto_compaction = 4;
+   */
+  autoCompaction?: SessionProfileAgentAutoCompaction | undefined;
 };
 
 /**
@@ -185,6 +200,71 @@ export type SessionProfileAgent = Message<"shim.v1.SessionProfileAgent"> & {
  */
 export const SessionProfileAgentSchema: GenMessage<SessionProfileAgent> = /*@__PURE__*/
   messageDesc(file_shim_v1_endpoint_start_session, 2);
+
+/**
+ * Whether a session compacts itself. THE ARM IS THE SETTING.
+ *
+ * @generated from message shim.v1.SessionProfileAgentAutoCompaction
+ */
+export type SessionProfileAgentAutoCompaction = Message<"shim.v1.SessionProfileAgentAutoCompaction"> & {
+  /**
+   * Exactly one is set.
+   *
+   * @generated from oneof shim.v1.SessionProfileAgentAutoCompaction.setting
+   */
+  setting: {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentAutoCompactionOn on = 1;
+     */
+    value: SessionProfileAgentAutoCompactionOn;
+    case: "on";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentAutoCompactionOff off = 2;
+     */
+    value: SessionProfileAgentAutoCompactionOff;
+    case: "off";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentAutoCompaction.
+ * Use `create(SessionProfileAgentAutoCompactionSchema)` to create a new message.
+ */
+export const SessionProfileAgentAutoCompactionSchema: GenMessage<SessionProfileAgentAutoCompaction> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 3);
+
+/**
+ * The vendor compacts the conversation when its context fills, as it does by
+ * default. DELIBERATELY EMPTY: the arm is the setting.
+ *
+ * @generated from message shim.v1.SessionProfileAgentAutoCompactionOn
+ */
+export type SessionProfileAgentAutoCompactionOn = Message<"shim.v1.SessionProfileAgentAutoCompactionOn"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentAutoCompactionOn.
+ * Use `create(SessionProfileAgentAutoCompactionOnSchema)` to create a new message.
+ */
+export const SessionProfileAgentAutoCompactionOnSchema: GenMessage<SessionProfileAgentAutoCompactionOn> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 4);
+
+/**
+ * The vendor never compacts the conversation on its own; only an explicit
+ * compaction does. DELIBERATELY EMPTY: the arm is the setting.
+ *
+ * @generated from message shim.v1.SessionProfileAgentAutoCompactionOff
+ */
+export type SessionProfileAgentAutoCompactionOff = Message<"shim.v1.SessionProfileAgentAutoCompactionOff"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentAutoCompactionOff.
+ * Use `create(SessionProfileAgentAutoCompactionOffSchema)` to create a new message.
+ */
+export const SessionProfileAgentAutoCompactionOffSchema: GenMessage<SessionProfileAgentAutoCompactionOff> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 5);
 
 /**
  * agent-repl's own tools an agent session offers, beside the vendor's coding
@@ -211,7 +291,7 @@ export type SessionProfileAgentTools = Message<"shim.v1.SessionProfileAgentTools
  * Use `create(SessionProfileAgentToolsSchema)` to create a new message.
  */
 export const SessionProfileAgentToolsSchema: GenMessage<SessionProfileAgentTools> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 3);
+  messageDesc(file_shim_v1_endpoint_start_session, 6);
 
 /**
  * The show_chess_board tool, offered. DELIBERATELY EMPTY: the tool's name,
@@ -228,7 +308,7 @@ export type SessionProfileAgentToolsChessBoard = Message<"shim.v1.SessionProfile
  * Use `create(SessionProfileAgentToolsChessBoardSchema)` to create a new message.
  */
 export const SessionProfileAgentToolsChessBoardSchema: GenMessage<SessionProfileAgentToolsChessBoard> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 4);
+  messageDesc(file_shim_v1_endpoint_start_session, 7);
 
 /**
  * How the agent's workspace lands its changes. The set arm IS the landing.
@@ -265,6 +345,12 @@ export type SessionProfileAgentLanding = Message<"shim.v1.SessionProfileAgentLan
      */
     value: SessionProfileAgentLandingProductionMediator;
     case: "productionMediator";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLandingLead lead = 7;
+     */
+    value: SessionProfileAgentLandingLead;
+    case: "lead";
   } | { case: undefined; value?: undefined };
 };
 
@@ -273,7 +359,7 @@ export type SessionProfileAgentLanding = Message<"shim.v1.SessionProfileAgentLan
  * Use `create(SessionProfileAgentLandingSchema)` to create a new message.
  */
 export const SessionProfileAgentLandingSchema: GenMessage<SessionProfileAgentLanding> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 5);
+  messageDesc(file_shim_v1_endpoint_start_session, 8);
 
 /**
  * The ordinary landing: every change reaches the main branch through the
@@ -289,7 +375,7 @@ export type SessionProfileAgentLandingThroughQueue = Message<"shim.v1.SessionPro
  * Use `create(SessionProfileAgentLandingThroughQueueSchema)` to create a new message.
  */
 export const SessionProfileAgentLandingThroughQueueSchema: GenMessage<SessionProfileAgentLandingThroughQueue> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 6);
+  messageDesc(file_shim_v1_endpoint_start_session, 9);
 
 /**
  * The bypass landing: the workspace holds its repository's queue bypass mode,
@@ -307,10 +393,32 @@ export type SessionProfileAgentLandingBypassingQueue = Message<"shim.v1.SessionP
  * Use `create(SessionProfileAgentLandingBypassingQueueSchema)` to create a new message.
  */
 export const SessionProfileAgentLandingBypassingQueueSchema: GenMessage<SessionProfileAgentLandingBypassingQueue> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 7);
+  messageDesc(file_shim_v1_endpoint_start_session, 10);
 
 /**
- * The deploy mediator's landing: the workspace is its repository's standing
+ * A LEAD's landing: the workspace leads a space (its standing's `lead` arm
+ * says which kind), lands nothing itself, and does its work through the
+ * workspaces it creates, whose merges go through the merge queue. Its
+ * system prompt's landing section is the one lead prescription
+ * (metaprompt-lead.md): the part every lead shares, then its space's own
+ * section. A lead holding its repository's queue bypass mode lands as
+ * `bypassing_queue` instead, its standing still naming it a lead.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLandingLead
+ */
+export type SessionProfileAgentLandingLead = Message<"shim.v1.SessionProfileAgentLandingLead"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLandingLead.
+ * Use `create(SessionProfileAgentLandingLeadSchema)` to create a new message.
+ */
+export const SessionProfileAgentLandingLeadSchema: GenMessage<SessionProfileAgentLandingLead> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 11);
+
+/**
+ * The deploy mediator's landing, which only a daemon before the leads (2026-12)
+ * sends: the shim lands it as the merge queue's lead (`lead`). The workspace is its repository's standing
  * deploy mediator (repoconfig.v1.LifecycleConfig.deploy_checks). It checks
  * every deploy from the facts its brief hands it and decides it through the
  * merge queue (agentrepl.v1.UpdateMergeQueueMediation): approve, escalate to
@@ -328,10 +436,12 @@ export type SessionProfileAgentLandingDeployMediator = Message<"shim.v1.SessionP
  * Use `create(SessionProfileAgentLandingDeployMediatorSchema)` to create a new message.
  */
 export const SessionProfileAgentLandingDeployMediatorSchema: GenMessage<SessionProfileAgentLandingDeployMediator> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 8);
+  messageDesc(file_shim_v1_endpoint_start_session, 12);
 
 /**
- * The production mediator's landing: the workspace is its repository's
+ * The production mediator's landing, which only a daemon before the leads
+ * (2026-12) sends: the shim lands it as a repository's lead (`lead`). The
+ * workspace is its repository's
  * standing production mediator (repoconfig.v1.LifecycleConfig
  * .production_checks). After each deploy it reviews what production logged
  * between the two landings before it, and decides through
@@ -350,7 +460,7 @@ export type SessionProfileAgentLandingProductionMediator = Message<"shim.v1.Sess
  * Use `create(SessionProfileAgentLandingProductionMediatorSchema)` to create a new message.
  */
 export const SessionProfileAgentLandingProductionMediatorSchema: GenMessage<SessionProfileAgentLandingProductionMediator> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 9);
+  messageDesc(file_shim_v1_endpoint_start_session, 13);
 
 /**
  * How the agent's workspace stands within its repository. The set arm IS the
@@ -377,6 +487,12 @@ export type SessionProfileAgentStanding = Message<"shim.v1.SessionProfileAgentSt
      */
     value: SessionProfileAgentLinkedWorkspace;
     case: "linkedWorkspace";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLead lead = 3;
+     */
+    value: SessionProfileAgentLead;
+    case: "lead";
   } | { case: undefined; value?: undefined };
 };
 
@@ -385,12 +501,12 @@ export type SessionProfileAgentStanding = Message<"shim.v1.SessionProfileAgentSt
  * Use `create(SessionProfileAgentStandingSchema)` to create a new message.
  */
 export const SessionProfileAgentStandingSchema: GenMessage<SessionProfileAgentStanding> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 10);
+  messageDesc(file_shim_v1_endpoint_start_session, 14);
 
 /**
- * The workspace is its repository's main workspace: the main checkout, on
- * the main branch. It lands nothing itself, is never a one-shot, and splits
- * separate work off into created workspaces. Empty: the arm is the fact.
+ * The workspace is its repository's main workspace, which only a daemon
+ * before the leads (2026-12) sends: the shim stands it as its repository's
+ * lead (`lead` with `repository`). Empty: the arm is the fact.
  *
  * @generated from message shim.v1.SessionProfileAgentMainWorkspace
  */
@@ -402,7 +518,121 @@ export type SessionProfileAgentMainWorkspace = Message<"shim.v1.SessionProfileAg
  * Use `create(SessionProfileAgentMainWorkspaceSchema)` to create a new message.
  */
 export const SessionProfileAgentMainWorkspaceSchema: GenMessage<SessionProfileAgentMainWorkspace> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 11);
+  messageDesc(file_shim_v1_endpoint_start_session, 15);
+
+/**
+ * The workspace LEADS a space: the one workspace that belongs to a
+ * repository, a subsection, the merge queue or the one-shots, made by the
+ * daemon with its space. Its system prompt ends with the lead notice for its
+ * space's kind, which names how it dispatches work.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLead
+ */
+export type SessionProfileAgentLead = Message<"shim.v1.SessionProfileAgentLead"> & {
+  /**
+   * The kind of space it leads, which picks the lead prescription's section
+   * for it. Exactly one is set.
+   *
+   * @generated from oneof shim.v1.SessionProfileAgentLead.space
+   */
+  space: {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLeadRepository repository = 1;
+     */
+    value: SessionProfileAgentLeadRepository;
+    case: "repository";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLeadMergeQueue merge_queue = 2;
+     */
+    value: SessionProfileAgentLeadMergeQueue;
+    case: "mergeQueue";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLeadSubsection subsection = 3;
+     */
+    value: SessionProfileAgentLeadSubsection;
+    case: "subsection";
+  } | {
+    /**
+     * @generated from field: shim.v1.SessionProfileAgentLeadOneShots one_shots = 4;
+     */
+    value: SessionProfileAgentLeadOneShots;
+    case: "oneShots";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLead.
+ * Use `create(SessionProfileAgentLeadSchema)` to create a new message.
+ */
+export const SessionProfileAgentLeadSchema: GenMessage<SessionProfileAgentLead> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 16);
+
+/**
+ * The repository's own space: the workspace on the repository's main
+ * checkout, on the main branch. It answers the user, takes the repository's
+ * production checks (repoconfig.v1.LifecycleConfig.production_checks) and
+ * dispatches their fixes. DELIBERATELY EMPTY: the arm is the fact.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLeadRepository
+ */
+export type SessionProfileAgentLeadRepository = Message<"shim.v1.SessionProfileAgentLeadRepository"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLeadRepository.
+ * Use `create(SessionProfileAgentLeadRepositorySchema)` to create a new message.
+ */
+export const SessionProfileAgentLeadRepositorySchema: GenMessage<SessionProfileAgentLeadRepository> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 17);
+
+/**
+ * The repository's merge queue: it checks each deploy
+ * (repoconfig.v1.LifecycleConfig.deploy_checks) and holds the queue until it
+ * decides. DELIBERATELY EMPTY: the arm is the fact.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLeadMergeQueue
+ */
+export type SessionProfileAgentLeadMergeQueue = Message<"shim.v1.SessionProfileAgentLeadMergeQueue"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLeadMergeQueue.
+ * Use `create(SessionProfileAgentLeadMergeQueueSchema)` to create a new message.
+ */
+export const SessionProfileAgentLeadMergeQueueSchema: GenMessage<SessionProfileAgentLeadMergeQueue> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 18);
+
+/**
+ * A subsection of the repository. DELIBERATELY EMPTY: the arm is the fact.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLeadSubsection
+ */
+export type SessionProfileAgentLeadSubsection = Message<"shim.v1.SessionProfileAgentLeadSubsection"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLeadSubsection.
+ * Use `create(SessionProfileAgentLeadSubsectionSchema)` to create a new message.
+ */
+export const SessionProfileAgentLeadSubsectionSchema: GenMessage<SessionProfileAgentLeadSubsection> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 19);
+
+/**
+ * The repository's one-shots space. DELIBERATELY EMPTY: the arm is the fact.
+ *
+ * @generated from message shim.v1.SessionProfileAgentLeadOneShots
+ */
+export type SessionProfileAgentLeadOneShots = Message<"shim.v1.SessionProfileAgentLeadOneShots"> & {
+};
+
+/**
+ * Describes the message shim.v1.SessionProfileAgentLeadOneShots.
+ * Use `create(SessionProfileAgentLeadOneShotsSchema)` to create a new message.
+ */
+export const SessionProfileAgentLeadOneShotsSchema: GenMessage<SessionProfileAgentLeadOneShots> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 20);
 
 /**
  * The workspace is a linked worktree of its repository: a workspace created
@@ -419,7 +649,7 @@ export type SessionProfileAgentLinkedWorkspace = Message<"shim.v1.SessionProfile
  * Use `create(SessionProfileAgentLinkedWorkspaceSchema)` to create a new message.
  */
 export const SessionProfileAgentLinkedWorkspaceSchema: GenMessage<SessionProfileAgentLinkedWorkspace> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 12);
+  messageDesc(file_shim_v1_endpoint_start_session, 21);
 
 /**
  * A chat session, answering questions in a zettel thread: no filesystem
@@ -444,7 +674,7 @@ export type SessionProfileChat = Message<"shim.v1.SessionProfileChat"> & {
  * Use `create(SessionProfileChatSchema)` to create a new message.
  */
 export const SessionProfileChatSchema: GenMessage<SessionProfileChat> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 13);
+  messageDesc(file_shim_v1_endpoint_start_session, 22);
 
 /**
  * A chat session's system prompt.
@@ -465,7 +695,7 @@ export type SessionProfileChatSystemPrompt = Message<"shim.v1.SessionProfileChat
  * Use `create(SessionProfileChatSystemPromptSchema)` to create a new message.
  */
 export const SessionProfileChatSystemPromptSchema: GenMessage<SessionProfileChatSystemPrompt> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 14);
+  messageDesc(file_shim_v1_endpoint_start_session, 23);
 
 /**
  * A new vendor session. Carries what nothing can recover: the model and the
@@ -497,7 +727,7 @@ export type StartSessionFresh = Message<"shim.v1.StartSessionFresh"> & {
  * Use `create(StartSessionFreshSchema)` to create a new message.
  */
 export const StartSessionFreshSchema: GenMessage<StartSessionFresh> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 15);
+  messageDesc(file_shim_v1_endpoint_start_session, 24);
 
 /**
  * Resume an existing vendor session. Carries the WORKSPACE'S MODEL but NO
@@ -623,7 +853,7 @@ export type StartSessionResume = Message<"shim.v1.StartSessionResume"> & {
  * Use `create(StartSessionResumeSchema)` to create a new message.
  */
 export const StartSessionResumeSchema: GenMessage<StartSessionResume> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 16);
+  messageDesc(file_shim_v1_endpoint_start_session, 25);
 
 /**
  * This resume is a rebind: the workspace's book becomes the resumed
@@ -639,7 +869,7 @@ export type StartSessionRebind = Message<"shim.v1.StartSessionRebind"> & {
  * Use `create(StartSessionRebindSchema)` to create a new message.
  */
 export const StartSessionRebindSchema: GenMessage<StartSessionRebind> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 17);
+  messageDesc(file_shim_v1_endpoint_start_session, 26);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -687,7 +917,7 @@ export type StartSessionResponse = Message<"shim.v1.StartSessionResponse"> & {
  * Use `create(StartSessionResponseSchema)` to create a new message.
  */
 export const StartSessionResponseSchema: GenMessage<StartSessionResponse> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 18);
+  messageDesc(file_shim_v1_endpoint_start_session, 27);
 
 /**
  * The session can accept a prompt.
@@ -715,7 +945,7 @@ export type StartSessionSuccess = Message<"shim.v1.StartSessionSuccess"> & {
  * Use `create(StartSessionSuccessSchema)` to create a new message.
  */
 export const StartSessionSuccessSchema: GenMessage<StartSessionSuccess> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 19);
+  messageDesc(file_shim_v1_endpoint_start_session, 28);
 
 /**
  * The session could not be opened as asked. THE ARM IS WHY.
@@ -804,7 +1034,7 @@ export type StartSessionFailure = Message<"shim.v1.StartSessionFailure"> & {
  * Use `create(StartSessionFailureSchema)` to create a new message.
  */
 export const StartSessionFailureSchema: GenMessage<StartSessionFailure> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 20);
+  messageDesc(file_shim_v1_endpoint_start_session, 29);
 
 /**
  * The vendor (the agent binary or its SDK query) did not come up inside a shim
@@ -854,7 +1084,7 @@ export type StartSessionVendorStartFailed = Message<"shim.v1.StartSessionVendorS
  * Use `create(StartSessionVendorStartFailedSchema)` to create a new message.
  */
 export const StartSessionVendorStartFailedSchema: GenMessage<StartSessionVendorStartFailed> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 21);
+  messageDesc(file_shim_v1_endpoint_start_session, 30);
 
 /**
  * The vendor start failed for a reason that can pass: it stayed silent past
@@ -898,7 +1128,7 @@ export type StartSessionVendorStartRetryable = Message<"shim.v1.StartSessionVend
  * Use `create(StartSessionVendorStartRetryableSchema)` to create a new message.
  */
 export const StartSessionVendorStartRetryableSchema: GenMessage<StartSessionVendorStartRetryable> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 22);
+  messageDesc(file_shim_v1_endpoint_start_session, 31);
 
 /**
  * The network was unreachable.
@@ -913,7 +1143,7 @@ export type StartSessionVendorStartNetwork = Message<"shim.v1.StartSessionVendor
  * Use `create(StartSessionVendorStartNetworkSchema)` to create a new message.
  */
 export const StartSessionVendorStartNetworkSchema: GenMessage<StartSessionVendorStartNetwork> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 23);
+  messageDesc(file_shim_v1_endpoint_start_session, 32);
 
 /**
  * The vendor failed transiently.
@@ -928,7 +1158,7 @@ export type StartSessionVendorStartVendor = Message<"shim.v1.StartSessionVendorS
  * Use `create(StartSessionVendorStartVendorSchema)` to create a new message.
  */
 export const StartSessionVendorStartVendorSchema: GenMessage<StartSessionVendorStartVendor> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 24);
+  messageDesc(file_shim_v1_endpoint_start_session, 33);
 
 /**
  * The vendor refused the start for a reason that will not pass on its own: a
@@ -961,7 +1191,7 @@ export type StartSessionVendorStartRejected = Message<"shim.v1.StartSessionVendo
  * Use `create(StartSessionVendorStartRejectedSchema)` to create a new message.
  */
 export const StartSessionVendorStartRejectedSchema: GenMessage<StartSessionVendorStartRejected> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 25);
+  messageDesc(file_shim_v1_endpoint_start_session, 34);
 
 /**
  * @generated from message shim.v1.StartSessionUnknownSession
@@ -974,7 +1204,7 @@ export type StartSessionUnknownSession = Message<"shim.v1.StartSessionUnknownSes
  * Use `create(StartSessionUnknownSessionSchema)` to create a new message.
  */
 export const StartSessionUnknownSessionSchema: GenMessage<StartSessionUnknownSession> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 26);
+  messageDesc(file_shim_v1_endpoint_start_session, 35);
 
 /**
  * @generated from message shim.v1.StartSessionAlreadyStarted
@@ -987,7 +1217,7 @@ export type StartSessionAlreadyStarted = Message<"shim.v1.StartSessionAlreadySta
  * Use `create(StartSessionAlreadyStartedSchema)` to create a new message.
  */
 export const StartSessionAlreadyStartedSchema: GenMessage<StartSessionAlreadyStarted> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 27);
+  messageDesc(file_shim_v1_endpoint_start_session, 36);
 
 /**
  * @generated from message shim.v1.StartSessionConversationOwned
@@ -1000,7 +1230,7 @@ export type StartSessionConversationOwned = Message<"shim.v1.StartSessionConvers
  * Use `create(StartSessionConversationOwnedSchema)` to create a new message.
  */
 export const StartSessionConversationOwnedSchema: GenMessage<StartSessionConversationOwned> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 28);
+  messageDesc(file_shim_v1_endpoint_start_session, 37);
 
 /**
  * @generated from message shim.v1.StartSessionLockHolderUnavailable
@@ -1019,5 +1249,5 @@ export type StartSessionLockHolderUnavailable = Message<"shim.v1.StartSessionLoc
  * Use `create(StartSessionLockHolderUnavailableSchema)` to create a new message.
  */
 export const StartSessionLockHolderUnavailableSchema: GenMessage<StartSessionLockHolderUnavailable> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 29);
+  messageDesc(file_shim_v1_endpoint_start_session, 38);
 

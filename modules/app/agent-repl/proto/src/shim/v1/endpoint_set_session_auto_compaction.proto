@@ -1,0 +1,60 @@
+// endpoint_set_session_auto_compaction.proto — SetSessionAutoCompaction: turn
+// the vendor's own compaction of a full context on or off for a running
+// session.
+//
+// APPLIED AT ONCE, between the vendor's turns as the vendor applies any flag
+// setting (the same live path the effort's switch takes), and held for every
+// vendor process the shim opens for the session from now on, so a resumed or
+// restarted vendor process keeps it. A session started after this call takes
+// its setting from its profile (SessionProfileAgent.auto_compaction) instead.
+//
+// The daemon turns it off for a repository's lead the user prompts, and back
+// on when the user resumes that lead's production checks.
+
+syntax = "proto3";
+
+package shim.v1;
+
+import "shim/v1/endpoint_start_session.proto";
+
+option go_package = "agentrepl/proto/shim/v1;shimv1";
+
+// The setting to apply.
+message SetSessionAutoCompactionRequest {
+  // On or off. REQUIRED: unset is a malformed request (Connect
+  // InvalidArgument).
+  SessionProfileAgentAutoCompaction auto_compaction = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message SetSessionAutoCompactionResponse {
+  oneof result {
+    SetSessionAutoCompactionSuccess success = 1;
+    SetSessionAutoCompactionFailure failure = 2;
+  }
+}
+
+// Applied: the session compacts itself, or does not, as asked, from now on.
+message SetSessionAutoCompactionSuccess {
+  // The setting now in effect, as applied.
+  SessionProfileAgentAutoCompaction auto_compaction = 1;
+}
+
+// Not applied. THE ARM IS WHY.
+message SetSessionAutoCompactionFailure {
+  oneof cause {
+    // No session is open on this shim. The setting reaches the next session
+    // through its profile.
+    SetSessionAutoCompactionNoSession no_session = 1;
+    // The vendor refused the setting; `detail` carries its wording.
+    SetSessionAutoCompactionVendorRefused vendor_refused = 2;
+  }
+  // The shim's account, for a human and for logs; never switched on.
+  string detail = 3;
+}
+
+// No session is open on this shim. DELIBERATELY EMPTY.
+message SetSessionAutoCompactionNoSession {}
+
+// The vendor refused the setting. DELIBERATELY EMPTY: `detail` says how.
+message SetSessionAutoCompactionVendorRefused {}
