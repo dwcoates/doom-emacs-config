@@ -181,8 +181,9 @@ const parentUpdateDDL = `
 ALTER TABLE workspaces ADD COLUMN parent_updated_at INTEGER;
 `
 
-// ParentFollowedEvents are the edges a child's open parent is told without
-// subscribing (agentrepl.v1.WorkspaceRelationship.child): ONE UPDATE, the
+// ParentFollowedEvents are the edges a child's open parent that follows it
+// (Workspace.ParentFollows) is told without subscribing
+// (agentrepl.v1.WorkspaceRelationship.child): ONE UPDATE, the
 // child's conclusion, and nothing after it (owner request, 2026-11-10:
 // constant traffic between workspaces is rarely wanted).
 //
@@ -338,7 +339,10 @@ func (s *store) WorkspaceSubscriptions(ctx context.Context) ([]WorkspaceSubscrip
 //
 // A CHILD'S OPEN PARENT IS GIVEN ONE UPDATE WITHOUT A ROW (ParentFollowedEvents). The
 // following is read off the child's recorded parent in the same read, never
-// stored, so a reparent or a close can never leave a stale follow behind.
+// stored, so a reparent or a close can never leave a stale follow behind. Only
+// a parent that follows the child is given it (Workspace.ParentFollows,
+// parentfollows.go): any other child is quiet to its parent unless the parent
+// subscribed by hand.
 func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) ([]WorkspaceSubscription, error) {
 	var out []WorkspaceSubscription
 	err := s.read(ctx, "daemon.wsm.workspace_subscribers", dlog.Context{"followed": string(followed)}, func(ctx context.Context) error {
@@ -376,7 +380,7 @@ func (s *store) WorkspaceSubscribers(ctx context.Context, followed WorkspaceID) 
 		err = s.q(ctx).QueryRowContext(ctx, `SELECT parent.id, child.parent_updated_at,
 			EXISTS (SELECT 1 FROM creation_jobs WHERE creation_jobs.workspace_id = child.id AND creation_jobs.one_shot = 1)
 			FROM workspaces child JOIN workspaces parent ON parent.id = child.parent_id
-			WHERE child.id = ? AND parent.closed = 0 AND parent.id != child.id`, followed).Scan(&parent, &updated, &oneShot)
+			WHERE child.id = ? AND child.parent_follows = 1 AND parent.closed = 0 AND parent.id != child.id`, followed).Scan(&parent, &updated, &oneShot)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:

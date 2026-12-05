@@ -49,7 +49,7 @@ func normalizeDir(dir string) (string, error) {
 // the row, so it cannot drift from the closes it summarizes: CloseTurn's one
 // write of closed_at is the only edge, and turns_by_workspace keeps the MAX an
 // index range.
-const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, priority, task_id, last_selected_at, last_activity_at, merged_at, spawned_shim_pid, spawned_shim_start, created_at, result_end, backlogged, backlogged_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, commit_count, place, cache_lapses_at, cache_lapse_gated_tokens, closure_at, closure_by, closure_how, status_changed_at, is_current, ` + rootSubsectionColumn + `, context_from, requested_by, close_requested_at, close_requested_by, awaiting_correspondence, kind, last_keepalive_at, cache_cold_turn_at, conversation_bound_at, nuke_owed_at, keepalive_owed_none_at, keepalive_owed_from, settings_visit_at, last_work_at, viewed_status, last_interacted_at, ` +
+const workspaceColumns = `id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, closed, attention, priority, task_id, last_selected_at, last_activity_at, merged_at, spawned_shim_pid, spawned_shim_start, created_at, result_end, backlogged, backlogged_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, commit_count, place, cache_lapses_at, cache_lapse_gated_tokens, closure_at, closure_by, closure_how, status_changed_at, is_current, ` + rootSubsectionColumn + `, context_from, requested_by, close_requested_at, close_requested_by, awaiting_correspondence, kind, last_keepalive_at, cache_cold_turn_at, conversation_bound_at, nuke_owed_at, keepalive_owed_none_at, keepalive_owed_from, settings_visit_at, last_work_at, viewed_status, last_interacted_at, ` +
 	`EXISTS (SELECT 1 FROM creation_jobs WHERE creation_jobs.workspace_id = workspaces.id AND creation_jobs.one_shot = 1), ` +
 	`EXISTS (SELECT 1 FROM merge_queue WHERE merge_queue.workspace_id = workspaces.id), ` +
 	`(SELECT MAX(turns.closed_at) FROM turns WHERE turns.workspace_id = workspaces.id), ` +
@@ -133,7 +133,7 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 		leadsRepoDir        string
 		leadsDeployMediator bool
 	)
-	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leadsRepoDir, &leadsDeployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
+	if err := row.Scan(&ws.ID, &ws.Repo, &ws.Dir, &ws.Name, &ws.Branch, &ws.ParentBranch, &parent, &ws.ParentFollows, &ws.Closed, &ws.Attention, &priority, &task, &selected, &activity, &merged, &spawned, &spawnedStart, &created, &end, &ws.Backlogged, &backloggedAt, &compact, &closes, &cleanDir, &profileGate, &commits, &ws.Place, &lapsesAt, &gated, &closedAt, &closedBy, &closedHow, &statusChanged, &ws.Current, &subsection, &contextFrom, &requestedBy, &closeAt, &closeBy, &awaiting, &kind, &lastKeepalive, &cacheCold, &boundAt, &nukeOwed, &owedNone, &owedFrom, &visitAt, &lastWork, &viewedStatus, &interacted, &ws.OneShot, &ws.MergePending, &ended, &started, &asked, &mergeTurn, &landsInto, &ws.ChildrenFolded, &ws.KeepaliveRunBeats, &visibility, &leadsRepoDir, &leadsDeployMediator, &ws.ProductionMediator, &ws.EmojiAck, &ws.FinishPlacement, &ws.QueueBypassHeld, &ws.Intake, &ws.Life); err != nil {
 		return Workspace{}, err
 	}
 	leads, err := leadsOf(ws.Dir, leadsRepoDir, leadsDeployMediator)
@@ -179,6 +179,11 @@ func scanWorkspace(row interface{ Scan(...any) error }) (Workspace, error) {
 	if parent.Valid {
 		id := WorkspaceID(parent.String)
 		ws.Parent = &id
+	}
+	// A FOLLOWING WITH NO PARENT IS CORRUPTION: the trigger clears it whenever
+	// the parent goes (parentfollows.go).
+	if err := (ParentEdge{Parent: ws.Parent, Follows: ws.ParentFollows}).check(ws.ID); err != nil {
+		return Workspace{}, &DecodeError{Table: "workspaces", Row: string(ws.ID), Field: "parent_follows", Err: err}
 	}
 	if contextFrom.Valid {
 		id := WorkspaceID(contextFrom.String)
@@ -365,12 +370,15 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			ParentBranch: facts.ParentBranch,
 			Parent:       facts.Parent,
 			Priority:     facts.Priority,
-			CreatedAt:    time.Now().UTC(),
-			Effects:      facts.Effects,
-			OneShot:      facts.OneShot,
-			ContextFrom:  facts.ContextFrom,
-			RequestedBy:  facts.RequestedBy,
-			LandsInto:    facts.LandsInto,
+			// A CREATE'S PARENT FOLLOWS the child an agent asked for, never
+			// one the user made (parentfollows.go).
+			ParentFollows: createdEdge(facts.Parent, facts.RequestedBy).Follows,
+			CreatedAt:     time.Now().UTC(),
+			Effects:       facts.Effects,
+			OneShot:       facts.OneShot,
+			ContextFrom:   facts.ContextFrom,
+			RequestedBy:   facts.RequestedBy,
+			LandsInto:     facts.LandsInto,
 		}
 		var closeAfter, cleanupDir any
 		compactRequester, profileGate := false, false
@@ -407,9 +415,9 @@ func (s *store) RegisterWorkspace(ctx context.Context, dir string, facts Registe
 			closureAt, closureBy, closureHow = sqlrows.Nanos(facts.Closure.At), string(facts.Closure.By), facts.Closure.How.String()
 		}
 		_, err = tx.ExecContext(ctx,
-			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, closure_how)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 0, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(out.Parent), out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
+			`INSERT INTO workspaces (id, repo_id, dir, name, branch, parent_branch, parent_id, parent_follows, closed, attention, priority, task_id, is_current, last_selected_at, merged_at, serving_instance, created_at, landing_compact_requester, landing_close_after, landing_cleanup_dir, landing_profile_gate, place, context_from, requested_by, closure_at, closure_by, closure_how)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 0, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			out.ID, out.Repo, out.Dir, out.Name, out.Branch, out.ParentBranch, nullWorkspace(out.Parent), out.ParentFollows, out.Closed, priority, sqlrows.Nanos(out.CreatedAt), compactRequester, closeAfter, cleanupDir, profileGate, out.Place, nullWorkspace(out.ContextFrom), nullWorkspace(out.RequestedBy), closureAt, closureBy, closureHow)
 		if err != nil {
 			return err
 		}
@@ -1227,7 +1235,7 @@ func backlogRow(ctx context.Context, tx *sql.Tx, id WorkspaceID, at time.Time, e
 	if !parent.Valid {
 		return nil, nil
 	}
-	if err := writeParent(ctx, tx, id, nil); err != nil {
+	if err := writeParent(ctx, tx, id, TopLevel); err != nil {
 		return nil, err
 	}
 	return &unparenting{workspace: id, formerParent: WorkspaceID(parent.String)}, nil

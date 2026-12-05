@@ -1179,7 +1179,13 @@ func workspaceSet(c *cliCall, args []string) int {
 		})
 	}
 	if *parent != "" || *topLevel || *landsInto != "" {
-		retarget := &agentreplv1.SetWorkspaceParentRequest{Workspace: ref,
+		// WHO ASKED decides whether the new parent follows the workspace: an
+		// agent naming itself adopts it (agentrepl.v1.SetWorkspaceParentRequest.requester).
+		requester, ok := c.requester(*asUser)
+		if !ok {
+			return exitFailure
+		}
+		retarget := &agentreplv1.SetWorkspaceParentRequest{Workspace: ref, Requester: requester,
 			Parent: &agentreplv1.SetWorkspaceParentRequest_Unchanged{Unchanged: &agentreplv1.SetWorkspaceParentUnchanged{}}}
 		switch {
 		case *parent != "":

@@ -448,6 +448,8 @@
 
 - A parent is given its child's one update without subscribing: a one-shot child's landing, any other child's first turn end.
   - The child's later turns, questions and answers go only to me.
+  - Only a child an agent created under the parent, or one the parent adopted under itself, gives that update.
+  - A workspace I made or moved under the parent, or one another agent filed under it, tells the parent nothing unless it subscribes.
 - The parent subscribes continually only when it drives the child's work turn by turn: `agent-repld workspace subscribe <child> -events turn_ended,needs_input`.
   - Examples: a child whose repeated questions the parent answers, steps the parent judges one by one, a child watching CI or a deploy, or a parent relaying my rulings to the child.
   - Fan-out work the parent combines, waiting on one landing (the awaiting mark), and one-shot fixes need only the one update.

@@ -53,6 +53,15 @@ message SetWorkspaceParentRequest {
   // repository (`unknown_landing_target`), neither the workspace itself nor one
   // landing into it.
   optional WorkspaceLandingTarget landing_target = 5;
+  // Who asked. It decides whether the new parent FOLLOWS the workspace (is
+  // given its one update and its notices): only a workspace's agent making a
+  // workspace its own child (`child_of` naming the requester itself, an
+  // adoption) does. A move the user makes, or an agent filing a workspace
+  // under another workspace, leaves the new parent quiet to it (owner ruling,
+  // 2026-12-04). UNSET is the user: the editor and the webapp, which only the
+  // user drives, send none; `agent-repld`'s command line always sends its
+  // workspace.
+  WorkspaceRequester requester = 6;
 }
 
 // Make the workspace a CHILD of another workspace: the roster nests it there

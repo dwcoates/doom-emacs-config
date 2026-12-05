@@ -254,6 +254,9 @@ func TestAParentsImplicitFollowingIsOneUpdate(t *testing.T) {
 	}
 }
 
+// TestAChildsOpenParentFollowsItWithoutSubscribing pins the parent's one
+// update and the quiet subscription (owner rulings B17, B28, B32 and
+// 2026-12-04): only a parent that follows the child is given it unasked.
 func TestAChildsOpenParentFollowsItWithoutSubscribing(t *testing.T) {
 	tests := []struct {
 		name string
@@ -262,13 +265,13 @@ func TestAChildsOpenParentFollowsItWithoutSubscribing(t *testing.T) {
 		want    func(f parentFamily) []WorkspaceSubscription
 	}{
 		{name: "an open parent is given its child's one update",
-			arrange: func(t *testing.T, s *store, f parentFamily) { f.retarget(t, s, "child", "parent") },
+			arrange: func(t *testing.T, s *store, f parentFamily) { f.moveAskedBy(t, s, "child", "parent", "parent") },
 			want: func(f parentFamily) []WorkspaceSubscription {
 				return []WorkspaceSubscription{{Subscriber: *f.id("parent"), Followed: *f.id("child"), Events: NewWorkspaceEvents(WorkspaceEventTurnEnded), ParentFollows: true}}
 			}},
 		{name: "a parent whose update is spent follows nothing",
 			arrange: func(t *testing.T, s *store, f parentFamily) {
-				f.retarget(t, s, "child", "parent")
+				f.moveAskedBy(t, s, "child", "parent", "parent")
 				if err := s.MarkParentUpdated(context.Background(), *f.id("child"), instant); err != nil {
 					t.Fatalf("MarkParentUpdated: %v", err)
 				}
@@ -276,7 +279,7 @@ func TestAChildsOpenParentFollowsItWithoutSubscribing(t *testing.T) {
 			want: func(parentFamily) []WorkspaceSubscription { return nil }},
 		{name: "a parent's explicit subscription follows continually, in place of the one update",
 			arrange: func(t *testing.T, s *store, f parentFamily) {
-				f.retarget(t, s, "child", "parent")
+				f.moveAskedBy(t, s, "child", "parent", "parent")
 				if _, err := s.SubscribeWorkspace(context.Background(), following(*f.id("parent"), *f.id("child"), WorkspaceEventTurnEnded, WorkspaceEventNeedsInput)); err != nil {
 					t.Fatalf("SubscribeWorkspace: %v", err)
 				}
@@ -287,11 +290,28 @@ func TestAChildsOpenParentFollowsItWithoutSubscribing(t *testing.T) {
 			}},
 		{name: "a closed parent follows nothing",
 			arrange: func(t *testing.T, s *store, f parentFamily) {
-				f.retarget(t, s, "child", "parent")
+				f.moveAskedBy(t, s, "child", "parent", "parent")
 				mustClose(t, s, *f.id("child"), CloseByUser)
 				mustClose(t, s, *f.id("parent"), CloseByUser)
 			},
 			want: func(parentFamily) []WorkspaceSubscription { return nil }},
+		{name: "a parent the user moved a child under follows nothing",
+			arrange: func(t *testing.T, s *store, f parentFamily) { f.retarget(t, s, "child", "parent") },
+			want:    func(parentFamily) []WorkspaceSubscription { return nil }},
+		{name: "a parent another agent filed a child under follows nothing",
+			arrange: func(t *testing.T, s *store, f parentFamily) { f.moveAskedBy(t, s, "child", "parent", "other") },
+			want:    func(parentFamily) []WorkspaceSubscription { return nil }},
+		{name: "a parent's explicit subscription follows a quiet child",
+			arrange: func(t *testing.T, s *store, f parentFamily) {
+				f.retarget(t, s, "child", "parent")
+				if _, err := s.SubscribeWorkspace(context.Background(), following(*f.id("parent"), *f.id("child"), WorkspaceEventTurnEnded)); err != nil {
+					t.Fatalf("SubscribeWorkspace: %v", err)
+				}
+			},
+			want: func(f parentFamily) []WorkspaceSubscription {
+				return []WorkspaceSubscription{{Subscriber: *f.id("parent"), Followed: *f.id("child"), SubscribedAt: instant,
+					Events: NewWorkspaceEvents(WorkspaceEventTurnEnded)}}
+			}},
 		{name: "a peer is followed by nobody", arrange: func(*testing.T, *store, parentFamily) {},
 			want: func(parentFamily) []WorkspaceSubscription { return nil }},
 	}
@@ -299,7 +319,7 @@ func TestAChildsOpenParentFollowsItWithoutSubscribing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			s, _ := testStore(t)
-			f := newParentFamily(t, s, "child", "parent")
+			f := newParentFamily(t, s, "child", "parent", "other")
 			tt.arrange(t, s, f)
 
 			// Act

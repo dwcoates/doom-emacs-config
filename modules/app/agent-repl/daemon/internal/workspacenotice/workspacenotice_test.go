@@ -137,10 +137,18 @@ func (f *fixture) deliverNow(event Event) {
 	f.s.deliver(context.Background(), f.prompts, event)
 }
 
-// derived is a workspace derived from PARENT, which it lands into, and
-// CONTEXTFROM, whose conversation it forked.
+// derived is a workspace derived from PARENT, which it lands into and which
+// follows it, and CONTEXTFROM, whose conversation it forked.
 func derived(parent, contextFrom, requestedBy *ids.WorkspaceID) wsm.Workspace {
-	return wsm.Workspace{ID: child, Name: "child", Branch: "b-child", Parent: parent, LandsInto: parent, ContextFrom: contextFrom, RequestedBy: requestedBy}
+	return wsm.Workspace{ID: child, Name: "child", Branch: "b-child", Parent: parent, ParentFollows: parent != nil, LandsInto: parent, ContextFrom: contextFrom, RequestedBy: requestedBy}
+}
+
+// quiet is derived with a parent that does not follow it: the user made or
+// moved it there.
+func quiet(parent, contextFrom *ids.WorkspaceID) wsm.Workspace {
+	ws := derived(parent, contextFrom, nil)
+	ws.ParentFollows = false
+	return ws
 }
 
 func TestRecipients(t *testing.T) {
@@ -187,6 +195,10 @@ func TestRecipients(t *testing.T) {
 			want: []Recipient{{Source: owner, Owner: true}, {Source: into, Branch: true}}},
 		{name: "a child landing into another workspace tells only it of its landing", ws: childInto(), kind: Landed,
 			want: []Recipient{{Source: into, Branch: true}}},
+		{name: "a quiet child's creation tells its context source and never its parent", ws: quiet(idp(owner), idp(source)), kind: Created,
+			want: []Recipient{{Source: source, Context: true}}},
+		{name: "a quiet child's landing never tells the parent it landed into", ws: quiet(idp(owner), nil), kind: Landed},
+		{name: "a quiet child's close never tells its parent in any role", ws: quiet(idp(owner), idp(owner)), kind: ClosedWithoutLanding},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -468,10 +480,11 @@ func TestALandingWhoseWorkspaceCannotBeReadTellsNobody(t *testing.T) {
 	}
 }
 
-// withSiblings registers two open children of owner besides the new child.
+// withSiblings registers two open children owner follows besides the new
+// child.
 func (f *fixture) withSiblings() {
-	f.reg.byID["ws-sib1"] = wsm.Workspace{ID: "ws-sib1", Name: "sib1", Parent: idp(owner)}
-	f.reg.byID["ws-sib2"] = wsm.Workspace{ID: "ws-sib2", Name: "sib2", Parent: idp(owner)}
+	f.reg.byID["ws-sib1"] = wsm.Workspace{ID: "ws-sib1", Name: "sib1", Parent: idp(owner), ParentFollows: true}
+	f.reg.byID["ws-sib2"] = wsm.Workspace{ID: "ws-sib2", Name: "sib2", Parent: idp(owner), ParentFollows: true}
 }
 
 func TestDeliverTellsASiblingAboutANewChildAndTheChildItsFamily(t *testing.T) {
@@ -636,5 +649,52 @@ func TestSiblingNamesRefusesAnUnknownWorkspace(t *testing.T) {
 func TestRecipientsOfAnAdoptedChildIsNobody(t *testing.T) {
 	if got := Recipients(derived(idp(owner), nil, nil), Adopted); got != nil {
 		t.Errorf("Recipients = %+v, want none", got)
+	}
+}
+
+// TestAQuietChildTellsNoFamily pins that the family notices follow the parent
+// edge's following: a child the user made or moved under its parent is quiet
+// to its siblings, and is told no family.
+func TestAQuietChildTellsNoFamily(t *testing.T) {
+	for _, kind := range []Kind{Created, Adopted} {
+		t.Run(kind.String(), func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			f.withSiblings()
+			f.reg.byID[child] = quiet(idp(owner), nil)
+
+			// Act
+			f.deliverNow(Event{Kind: kind, Workspace: quiet(idp(owner), nil)})
+
+			// Assert
+			if len(f.prompts.got) != 0 {
+				t.Errorf("submissions = %+v, want none", f.prompts.got)
+			}
+		})
+	}
+}
+
+// TestFamilyNoticesSkipQuietSiblings pins that a followed child's family is
+// only its siblings the parent follows too: a quiet sibling is neither told
+// nor named.
+func TestFamilyNoticesSkipQuietSiblings(t *testing.T) {
+	// Arrange
+	f := newFixture()
+	f.withSiblings()
+	f.reg.byID["ws-sib3"] = wsm.Workspace{ID: "ws-sib3", Name: "sib3", Parent: idp(owner)}
+	f.reg.byID[child] = derived(idp(owner), nil, nil)
+
+	// Act
+	f.deliverNow(Event{Kind: Created, Workspace: derived(idp(owner), nil, nil)})
+
+	// Assert
+	want := []submission{
+		{ws: owner, text: "derived|workspace `child`: created|is a child of this workspace and was cut from this workspace's branch and lands into it|It was just created, at branch `b-child`.", origin: OriginDerived, defer_: true},
+		{ws: "ws-sib1", text: "sibling|child|owner", origin: OriginDerived, defer_: true},
+		{ws: "ws-sib2", text: "sibling|child|owner", origin: OriginDerived, defer_: true},
+		{ws: child, text: "child|owner|`sib1`, `sib2`", origin: OriginDerived, defer_: true},
+	}
+	if !reflect.DeepEqual(f.prompts.got, want) {
+		t.Errorf("submissions = %+v, want %+v", f.prompts.got, want)
 	}
 }

@@ -501,6 +501,8 @@ type retargetCall struct {
 	// landing is the explicit landing asked for: empty for the default,
 	// "primary", or the workspace landed into.
 	landing string
+	// asker is the workspace whose agent asked, empty for the user.
+	asker string
 }
 
 // fakeRetarget answers err and records each retarget.
@@ -510,7 +512,7 @@ type fakeRetarget struct {
 }
 
 func (f *fakeRetarget) Retarget(_ context.Context, ws ids.WorkspaceID, retarget wsm.Retarget) error {
-	call := retargetCall{ws: ws, keep: retarget.KeepParent}
+	call := retargetCall{ws: ws, keep: retarget.KeepParent, asker: string(ids.Optional(retarget.Asker))}
 	if retarget.Parent != nil {
 		call.parent = string(*retarget.Parent)
 	}

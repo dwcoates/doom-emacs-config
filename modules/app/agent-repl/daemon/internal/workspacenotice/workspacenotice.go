@@ -10,6 +10,12 @@
 // The requester (wsm.Workspace.RequestedBy) is never told about its own act,
 // and a closed source is not told: it runs no session to tell.
 //
+// A PARENT THAT DOES NOT FOLLOW ITS CHILD IS NEVER TOLD HERE, in any role
+// (wsm.Workspace.ParentFollows): a workspace the user made or moved under it,
+// or an agent filed under it, is quiet to it (owner ruling, 2026-12-04). The
+// same fact decides the family notices: only a followed child is told to its
+// followed siblings, and told of them.
+//
 // THE NOTICE TAKES THE PATH EVERY UNDER-THE-HOOD REPORT TO AN AGENT TAKES: a
 // prompt submitted through the prompt handler, delivered on arrival: it joins a
 // running turn after its current tool call and wakes an idle agent. The brief notices ride
@@ -166,11 +172,29 @@ func (s *Service) SiblingNames(ctx context.Context, ws ids.WorkspaceID) ([]strin
 }
 
 func siblingNames(all []wsm.Workspace, ws wsm.Workspace) []string {
+	return quotedNames(wsm.Siblings(all, ws))
+}
+
+// quotedNames names each of WORKSPACES as inline code.
+func quotedNames(workspaces []wsm.Workspace) []string {
 	var names []string
-	for _, sib := range wsm.Siblings(all, ws) {
-		names = append(names, "`"+sib.Name+"`")
+	for _, ws := range workspaces {
+		names = append(names, "`"+ws.Name+"`")
 	}
 	return names
+}
+
+// followedSiblings are WS's open siblings its parent follows
+// (wsm.Workspace.ParentFollows), the family a followed child is told of: a
+// sibling the parent does not follow is quiet, as it is to the parent.
+func followedSiblings(all []wsm.Workspace, ws wsm.Workspace) []wsm.Workspace {
+	var out []wsm.Workspace
+	for _, sib := range wsm.Siblings(all, ws) {
+		if sib.ParentFollows {
+			out = append(out, sib)
+		}
+	}
+	return out
 }
 
 // TurnStarted implements wsedges.Observer: a turn is no derived event.
@@ -234,10 +258,12 @@ type Recipient struct {
 // Recipients answers who is told KIND about WS, once each, never its requester
 // and never itself:
 //
-//   - its PARENT (Owner), of its creation only. A one-shot child's landing is
-//     its parent's one update (wsm.ParentFollowedEvents), so the parent is
-//     told that landing there and in no other role here; any other landing
-//     or close reaches it here in its other roles;
+//   - its PARENT (Owner), of its creation only, and only a parent that
+//     follows it. A one-shot child's landing is its parent's one update
+//     (wsm.ParentFollowedEvents), so the parent is told that landing there
+//     and in no other role here; any other landing or close reaches it here
+//     in its other roles. A parent that does not follow it is told nothing
+//     here, in any role;
 //   - the workspace whose branch it lands into (Branch);
 //   - its context source (Context).
 func Recipients(ws wsm.Workspace, kind Kind) []Recipient {
@@ -245,9 +271,9 @@ func Recipients(ws wsm.Workspace, kind Kind) []Recipient {
 	if kind == Adopted {
 		return nil
 	}
-	parentFollows := ws.Parent != nil && kind == Landed && ws.OneShot
+	parentLeftOut := ws.Parent != nil && (!ws.ParentFollows || (kind == Landed && ws.OneShot))
 	add := func(id *wsm.WorkspaceID, mark func(*Recipient)) {
-		if id == nil || *id == ws.ID || (ws.RequestedBy != nil && *id == *ws.RequestedBy) || (parentFollows && *id == *ws.Parent) {
+		if id == nil || *id == ws.ID || (ws.RequestedBy != nil && *id == *ws.RequestedBy) || (parentLeftOut && *id == *ws.Parent) {
 			return
 		}
 		for i := range out {
@@ -280,14 +306,15 @@ func (s *Service) deliver(ctx context.Context, prompts prompthandler.Submitter, 
 	for _, told := range Recipients(event.Workspace, event.Kind) {
 		s.notify(ctx, prompts, told, event)
 	}
-	if (event.Kind == Created || event.Kind == Adopted) && event.Workspace.Parent != nil {
+	if (event.Kind == Created || event.Kind == Adopted) && event.Workspace.ParentFollows {
 		s.tellFamily(ctx, prompts, event)
 	}
 }
 
-// tellFamily tells a child's open siblings about it, and (at creation only,
-// since a retarget notice already tells the adopted child) tells the child its
-// parent and siblings. A child with no siblings needs no notice.
+// tellFamily tells a followed child's open followed siblings about it, and (at
+// creation only, since a retarget notice already tells the adopted child)
+// tells the child its parent and those siblings. A child with no such
+// siblings needs no notice.
 func (s *Service) tellFamily(ctx context.Context, prompts prompthandler.Submitter, event Event) {
 	log := s.deps.Log.Global()
 	fields := eventFields(event)
@@ -297,7 +324,7 @@ func (s *Service) tellFamily(ctx context.Context, prompts prompthandler.Submitte
 		return
 	}
 	ws := event.Workspace
-	siblings := wsm.Siblings(all, ws)
+	siblings := followedSiblings(all, ws)
 	if len(siblings) == 0 {
 		return
 	}
@@ -332,7 +359,7 @@ func (s *Service) tellFamily(ctx context.Context, prompts prompthandler.Submitte
 		submit(sib.ID, BriefSibling, map[string]string{"sibling": ws.Name, "parent": parent.Name})
 	}
 	if event.Kind == Created {
-		submit(ws.ID, BriefChild, map[string]string{"parent": parent.Name, "siblings": strings.Join(siblingNames(all, ws), ", ")})
+		submit(ws.ID, BriefChild, map[string]string{"parent": parent.Name, "siblings": strings.Join(quotedNames(siblings), ", ")})
 	}
 }
 

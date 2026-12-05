@@ -17,10 +17,11 @@
   cold_gated. Turn events (`turn_started`, `turn_ended`), `needs_input` and
   `pull_request` are not in the bundle; ask for them by name. WS may be in
   any repository. Subscribe instead of polling, to
-  follow a peer or an unrelated workspace (a parent is given its child's one update, a one-shot's landing or
-  any other child's first turn end, without subscribing; it subscribes with
-  `-events turn_ended,needs_input` only when it drives the child's work turn
-  by turn); `workspace unsubscribe WS`
+  follow a peer, an unrelated workspace, or a child that tells this workspace
+  nothing (which child's one update a parent is given without subscribing, and
+  when it subscribes with `-events turn_ended,needs_input`, is the metaprompt's
+  "A parent subscribes to its child continually only when it drives the
+  child's work"); `workspace unsubscribe WS`
   ends it. A subscription ends with this workspace's close (re-opening does not
   restore it) and when WS is forgotten; WS closing is an event it tells, and
   it goes on following WS if WS is opened again. A notice that waited
