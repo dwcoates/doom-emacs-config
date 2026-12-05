@@ -505,6 +505,7 @@ func (d Deps) validate() error {
 	check(d.Builtins.CheckoutRoot != "", "Builtins.CheckoutRoot")
 	check(d.TestCommand != nil, "TestCommand")
 	check(d.RuleSuites != nil, "RuleSuites")
+	check(d.HandoverCheck != nil, "HandoverCheck")
 	if len(missing) > 0 {
 		return fmt.Errorf("merge: the orchestrator is missing %v", missing)
 	}

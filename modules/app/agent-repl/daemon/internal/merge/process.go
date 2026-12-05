@@ -1131,6 +1131,9 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 			}
 			if reused {
 				r.fixesUsed = 0
+				if out := r.handoverIncompatible(ctx, tip, head); out != nil {
+					return "", out, nil
+				}
 				return head, nil, nil
 			}
 		}
@@ -1185,6 +1188,10 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 				return "", nil, fmt.Errorf("merge: reading the tree of %s: %w", short(head), err)
 			}
 			r.tested = &testedDoc{Base: tip, Head: head, Tree: tree, Own: true}
+			// THE SUITES PASSED, SO THE HANDOVER IS CHECKED (handovergate.go).
+			if out := r.handoverIncompatible(ctx, tip, head); out != nil {
+				return "", out, nil
+			}
 			return head, nil, nil
 		case attempt == MaxFixAttempts:
 			out := r.fixesExhausted(ctx, verdict.result.ArchivePath, nil)
