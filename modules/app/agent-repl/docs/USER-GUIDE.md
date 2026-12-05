@@ -1166,6 +1166,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
 - **Each line shows the workspace's status mark as the sidebar draws it.**
   - A closed or merged workspace has the grey dot.
   - A backlogged workspace has a dotted ring, `◌`, in its status color.
+  - A repository's main workspace has a diamond, `◆`, in its status color.
+- **A repository's main workspace is listed as its repository.**
+  - Its line is the repository's name, such as `doom`, never the workspace's own name, `main (doom)`.
+  - Picking it switches to that workspace, as picking any open workspace does.
+  - A subsection or the one-shots space is listed the same way, under its own name, with its status mark.
 - **After the name, five columns.**
   - The repository it belongs to.
   - Whether it is closed, backlogged, merged or not open in this Emacs.
