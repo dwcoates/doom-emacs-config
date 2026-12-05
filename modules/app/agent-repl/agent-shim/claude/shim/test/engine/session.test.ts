@@ -15751,6 +15751,70 @@ describe("refreshing the context reading after a main-agent API response", () =>
   });
 });
 
+describe("a compaction that failed in the open turn", () => {
+  const failedStatus = (uuid: string): never =>
+    ({
+      type: "system",
+      subtype: "status",
+      compact_result: "failed",
+      compact_error: "API Error: Request was aborted.",
+      uuid,
+      session_id: "s",
+    }) as never;
+
+  it("is stated to the fold of that turn's result, unstopped", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    await h.engine.onSdkMessage(failedStatus("00000000-0000-4000-8000-0000000000e1"));
+
+    // Act
+    await h.engine.onSdkMessage(resultMessage("compact-result"));
+
+    // Assert
+    expect(h.fold.contexts.at(-1)?.compactionFailure).toEqual({
+      error: "API Error: Request was aborted.",
+      stopped: false,
+    });
+  });
+
+  it("is stated as stopped when the turn was killed", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    await h.engine.killTurn(
+      create(shimv1.KillTurnRequestSchema, {
+        turn: create(conversationv1.TurnIdSchema, { value: "turn-1" }),
+        force: false,
+      }),
+    );
+    await h.engine.onSdkMessage(failedStatus("00000000-0000-4000-8000-0000000000e2"));
+
+    // Act
+    await h.engine.onSdkMessage(resultMessage("compact-result"));
+
+    // Assert
+    expect(h.fold.contexts.at(-1)?.compactionFailure?.stopped).toBe(true);
+  });
+
+  it("is consumed by that result, so the next message folds without it", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await realPrompt(h, "turn-1");
+    await h.engine.onSdkMessage(failedStatus("00000000-0000-4000-8000-0000000000e3"));
+    await h.engine.onSdkMessage(resultMessage("compact-result"));
+
+    // Act
+    await h.engine.onSdkMessage(assistantMessage("after"));
+
+    // Assert
+    expect(h.fold.contexts.at(-1)?.compactionFailure).toBeUndefined();
+  });
+});
+
 describe("the held stop command (KillTurn.commanded_by)", () => {
   const interjection = (): conversationv1.AgentInterruptedByUser =>
     create(conversationv1.AgentInterruptedByUserSchema, {

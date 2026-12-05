@@ -63,6 +63,8 @@ export interface ContextOverrides {
   readonly model?: string;
   /** HOW the held stop was commanded, as the engine hands it to the fold. */
   readonly stopCommand?: conversationv1.AgentInterruptedByUser;
+  /** A compaction that failed during the turn the folded result ends. */
+  readonly compactionFailure?: { readonly error: string; readonly stopped: boolean };
 }
 
 /** A fold context with the engine's knowledge stubbed to nothing by default. */
@@ -84,6 +86,7 @@ export function foldContext(overrides: ContextOverrides = {}): FoldContext {
     ...(overrides.claudeConfigDir === undefined ? {} : { claudeConfigDir: overrides.claudeConfigDir }),
     ...(overrides.model === undefined ? {} : { model: overrides.model }),
     ...(overrides.stopCommand === undefined ? {} : { stopCommand: overrides.stopCommand }),
+    ...(overrides.compactionFailure === undefined ? {} : { compactionFailure: overrides.compactionFailure }),
   };
 }
 
