@@ -536,13 +536,6 @@ func (q *queue) deliverHeld(ctx context.Context, d *delivery, held wsm.HeldPromp
 	return true, q.retireHeld(ctx, ws, held.Turn, tombstoneDelivered, log)
 }
 
-// actStaysHeld reports whether ERR, a held act's failure, leaves the act
-// held for the shim that comes next: this daemon stood the shim down under
-// the call, or the shim went away before the act reached it.
-func actStaysHeld(err error) bool {
-	return errors.Is(err, ErrShimStoodDown) || errors.Is(err, ErrNoSession)
-}
-
 // undelivered answers CAUSE for an entry no session could take, after putting
 // it back on the hold that waits for the session (KIND), so the session coming
 // up delivers it. The failure is still the caller's to record: this keeps the
