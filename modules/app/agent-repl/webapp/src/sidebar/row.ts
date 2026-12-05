@@ -294,7 +294,7 @@ export function drawRosterRow(
       clickReturningRow(returns, ws, line, sc, workspace);
       return;
     }
-    selectOrFold({ drawn: ws, box: ws, control: line, sc, workspace, fold });
+    selectOrFold({ drawn: ws, box: ws, control: line, sc, workspace, fold, narrow: event.shiftKey });
   });
   line.addEventListener("contextmenu", (event) => {
     event.preventDefault();
@@ -485,6 +485,8 @@ export interface SelectOrFold {
   workspace: WorkspaceRef;
   /** The space's fold; undefined for a row or header with no children. */
   fold: SpaceFold | undefined;
+  /** The click was a shift-click: it narrows the number keys to the workspace's space (B21). */
+  narrow: boolean;
 }
 
 /**
@@ -495,9 +497,14 @@ export interface SelectOrFold {
  * drawn as the selection asks for the other fold of the space it leads, when
  * it leads one with members, and otherwise selects it again, as a click on
  * the selected row always has.
+ *
+ * A SHIFT-CLICK (NARROW) ALWAYS SELECTS, asking the number keys narrowed to
+ * the workspace's space (owner ruling B21,
+ * `docs/protobuf-design/2026-12-05-narrowed-keys.md`): on the selection too,
+ * where it never folds.
  */
 export function selectOrFold(u: SelectOrFold): void {
-  if (u.drawn.hasAttribute(CURRENT_ATTRIBUTE) && u.fold !== undefined) {
+  if (!u.narrow && u.drawn.hasAttribute(CURRENT_ATTRIBUTE) && u.fold !== undefined) {
     log.debug("a click on the selection folds the space it leads", {
       operation: "sidebar.row.click-fold",
       context: { workspace: u.workspace.id },
@@ -505,7 +512,7 @@ export function selectOrFold(u: SelectOrFold): void {
     u.fold.gesture(u.box, u.control);
     return;
   }
-  void guardMalformed(u.sc.ctx, "sidebar.row.select", selectWorkspace(u.control, u.sc, u.workspace));
+  void guardMalformed(u.sc.ctx, "sidebar.row.select", selectWorkspace(u.control, u.sc, u.workspace, undefined, u.narrow));
 }
 
 /**
@@ -1184,17 +1191,18 @@ export async function selectWorkspace(
   sc: SidebarContext,
   workspace: WorkspaceRef,
   reveal?: FeedId,
+  narrowKeys = false,
 ): Promise<void> {
   log.info("selecting a workspace from the rail", {
     operation: "sidebar.row.select",
-    context: { workspace: workspace.id, reveal: reveal?.value ?? "none" },
+    context: { workspace: workspace.id, reveal: reveal?.value ?? "none", narrow_keys: narrowKeys },
   });
   // The row LINE is the control: a refusal lands as its next sibling, inside
   // the row's own box, exactly where a menu item's refusal lands.
   await runSelectVerb(line, {
     sc,
     rpc: "SelectInEditor",
-    call: (client) => client.selectInEditor(buildSelectInEditorRequest(workspace, reveal)),
+    call: (client) => client.selectInEditor(buildSelectInEditorRequest(workspace, reveal, undefined, narrowKeys)),
     schema: SelectInEditorResponseSchema,
     took: (response) => noteSelectRoute(response, workspace),
   });

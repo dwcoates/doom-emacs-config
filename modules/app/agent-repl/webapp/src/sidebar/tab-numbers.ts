@@ -7,7 +7,9 @@
  * these numbers sit beside, and the numbers read 1, 2, 3… down the section. A
  * row a fold hides takes no number, and neither does a space's header whose
  * lead takes no tab (`untabbed`); a header whose lead takes one draws its
- * number in its own slot, as a row does.
+ * number in its own slot, as a row does. While the number keys are narrowed
+ * to a space (stage 8), a drawn row outside it is `unnumbered`: its slot
+ * stands empty, and the numbers restart at 1 inside the space.
  *
  * PAINTED AFTER EVERY DRAW, NOT DRAWN WITH THE ROW. A number belongs to the
  * whole bar, not to one row's drawing: a tab opened in another repository
@@ -54,6 +56,7 @@ export function tabNumber(tab: RosterOpenRowTab | undefined, path: string): numb
       return arm.value.number;
     case "folded":
     case "untabbed":
+    case "unnumbered":
       return undefined;
     default: {
       const other: { case: string } = arm;

@@ -1029,6 +1029,10 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - Any space folds, the one holding the workspace you are in included: folding it selects the space itself.
     - Folding stands the hidden workspaces' sessions down and hides their tabs.
   - A workspace's status dot is not a control: clicking it neither selects nor folds.
+- **Shift-click a space's header or a workspace to narrow the number keys to it.**
+  - It selects that space, and the numbers restart at 1 at its first workspace, so `M-<number>` reaches every workspace in it.
+  - The rows outside it show no number while the keys are narrowed; their tabs stay on the tab bar.
+  - Shift-clicking the selected space narrows to it too, and never folds it.
   - A repository's own workspaces stand at its left edge, level with its subsections' headers; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
   - A folded repository, subsection or workspace has its name struck through, with "(N)" beside it, only while the fold hides a workspace.
     - N counts the workspaces the fold hides, at every depth: a hidden child's own hidden children count too.

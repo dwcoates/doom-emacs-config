@@ -134,6 +134,7 @@ export function headerTakesTab(lead: RosterOpenRow, path: string): boolean {
   switch (arm.case) {
     case "numbered":
     case "folded":
+    case "unnumbered":
       return true;
     case "untabbed":
       return false;
@@ -192,8 +193,8 @@ function decorateHeader(
   // A CONTROL IN THE HEADER KEEPS ITS OWN CLICK: the "+" and the × stop
   // theirs, so the header's click is the header's alone. A drag from the
   // header is no click (`drag.ts` swallows the click a drag leaves).
-  head.addEventListener("click", () =>
-    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head) }),
+  head.addEventListener("click", (event) =>
+    selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), narrow: event.shiftKey }),
   );
   paintFoldHides(box, label, lead.foldHides, `${path}.fold_hides`);
 }

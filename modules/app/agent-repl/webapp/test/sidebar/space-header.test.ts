@@ -44,7 +44,7 @@ function recording(): { calls: string[]; first: Promise<string>; sc: ReturnType<
   const sc = sidebarContext(
     appContext({
       selectInEditor: (request) => {
-        note(`select ${request.workspace?.id ?? ""}`);
+        note(`select ${request.workspace?.id ?? ""}${request.narrowKeys === undefined ? "" : " narrowed"}`);
         return create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
       },
       updateSidebarView: (request) => {
@@ -467,3 +467,41 @@ function withIconAttribute(icon: HTMLElement): HTMLElement {
   icon.setAttribute(SPACE_ICON_ATTRIBUTE, "one-shots");
   return icon;
 }
+
+describe("the header's shift-click", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it("selects the lead with the number keys narrowed", async () => {
+    // Arrange
+    const { first, sc } = recording();
+    const { lead, space } = repository({ id: "repo-1", rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(lead, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    // Act
+    drawn.head.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    // Assert
+    expect(await first).toBe("select lead-repo-1 narrowed");
+  });
+
+  it("narrows on the selected space's header, and never folds it", async () => {
+    // Arrange
+    const { first, calls, sc } = recording();
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true }, rows: [row({ id: "ws-1" })] });
+    const drawn = drawRepositorySpace(lead, space, sc, "R");
+    document.body.appendChild(drawn.element);
+    // Act
+    drawn.head.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    // Assert
+    expect([await first, calls, drawn.element.classList.contains("folded")]).toEqual([
+      "select lead-repo-1 narrowed",
+      ["select lead-repo-1 narrowed"],
+      false,
+    ]);
+  });
+
+  it("takes a tab slot for a lead whose tab is unnumbered", () => {
+    const { lead } = repository();
+    lead.tab = create(RosterOpenRowTabSchema, { tab: { case: "unnumbered", value: {} } });
+    expect(headerTakesTab(lead, "R")).toBe(true);
+  });
+});

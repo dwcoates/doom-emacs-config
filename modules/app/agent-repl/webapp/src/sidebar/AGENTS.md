@@ -39,6 +39,13 @@ The settled rulings and their reasons are in
   header not drawn as the selection selects its workspace; a click on the one
   drawn as the selection folds the space it leads, when it leads one with
   members, and otherwise selects it again. The status mark is no control.
+- A SHIFT-CLICK NARROWS THE NUMBER KEYS (B21, stage 8;
+  `docs/protobuf-design/2026-12-05-narrowed-keys.md`): `selectOrFold` takes the
+  modifier as an input, and a shift-click on a row or a header always selects,
+  with `SelectInEditorRequest.narrow_keys` set, the selection included, never
+  folding. The daemon decides the narrowing and states it in the tabs: the
+  narrowed space's members are `numbered` from 1, every other drawn row
+  `unnumbered` (its slot stands empty, and it counts as unfolded).
 - A fold covers every row beneath it, at every depth, except a subsection's
   header, which is always drawn: an unfolded subsection inside a collapsed
   repository shows every one of its rows. The daemon states it

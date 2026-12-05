@@ -38,6 +38,7 @@ import {
   RosterMergeQueueSectionSchema,
   RosterOpenRowSchema,
   RosterOpenSectionSchema,
+  RosterOpenRowTabSchema,
   RosterRowSchema,
   type RosterCurrentWorkspace,
   type RosterBacklogRow,
@@ -648,7 +649,9 @@ function headerSkeleton(lead: RosterOpenRow): void {
   // away: the header is rewired in place (`repaintSpaceHeader`), so only a
   // collapsed fold is a reason to draw the space anew.
   if (lead.childrenFold?.fold.case !== "collapsed") lead.childrenFold = undefined;
-  if (lead.tab?.tab.case === "numbered") lead.tab.tab.value.number = 0;
+  // A header's slot is drawn for every tab arm but `untabbed`; its number
+  // (or none, `unnumbered`) is painted after every draw.
+  if (lead.tab !== undefined && lead.tab.tab.case !== "untabbed") lead.tab = create(RosterOpenRowTabSchema, { tab: { case: "folded", value: {} } });
   lead.foldHides = undefined;
   lead.recencyGutter = undefined;
   // A block's rows are drawn with the space, but their tabs are painted.

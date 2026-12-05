@@ -12,6 +12,8 @@ import { repoSection, roster, row, sidebarContext } from "./harness.js";
 
 const NUMBERED = create(RosterOpenRowTabSchema, { tab: { case: "numbered", value: { number: 4 } } });
 const FOLDED = create(RosterOpenRowTabSchema, { tab: { case: "folded", value: {} } });
+const UNNUMBERED = create(RosterOpenRowTabSchema, { tab: { case: "unnumbered", value: {} } });
+const UNTABBED = create(RosterOpenRowTabSchema, { tab: { case: "untabbed", value: {} } });
 
 describe("openCountText", () => {
   it("spells the unfolded rows over every row", () => {
@@ -32,6 +34,12 @@ describe("tabUnfolded", () => {
   it("is true for a numbered tab", () => {
     expect(tabUnfolded(NUMBERED, "t")).toBe(true);
   });
+  it("is true for a tab unnumbered outside the narrowed space, which no fold hides", () => {
+    expect(tabUnfolded(UNNUMBERED, "t")).toBe(true);
+  });
+  it("is false for an untabbed header", () => {
+    expect(tabUnfolded(UNTABBED, "t")).toBe(false);
+  });
   it("is false for a folded tab", () => {
     expect(tabUnfolded(FOLDED, "t")).toBe(false);
   });
@@ -41,9 +49,10 @@ describe("tabUnfolded", () => {
   it("refuses a tab with no arm", () => {
     expect(() => tabUnfolded(create(RosterOpenRowTabSchema, {}), "t")).toThrow(MalformedView);
   });
-  it("reads the tab through tabNumber, the one reading the tab numbers share", () => {
-    expect([NUMBERED, FOLDED].map((tab) => [tabUnfolded(tab, "t"), tabNumber(tab, "t")])).toEqual([
+  it("counts an unnumbered row as unfolded though it paints no number", () => {
+    expect([NUMBERED, UNNUMBERED, FOLDED].map((tab) => [tabUnfolded(tab, "t"), tabNumber(tab, "t")])).toEqual([
       [true, 4],
+      [true, undefined],
       [false, undefined],
     ]);
   });

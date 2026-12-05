@@ -63,7 +63,7 @@ import {
 import { REVEAL_MARGIN_PX } from "../../src/topbar/clamp.js";
 import { drawStatusMark } from "../../src/status-mark.js";
 import { contextFigureColor } from "../../src/topbar/context-chip.js";
-import { GLYPH_IMAGES, NO_MARKERS, ROSTER_ARM_CLASS, ROSTER_STATUS_CASES, type RosterStatusCase } from "../../src/sidebar/tones.js";
+import { GLYPH_IMAGES, NO_MARKERS, type RosterStatusCase } from "../../src/sidebar/tones.js";
 import { WorkspaceRefSchema } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { GetWorkspaceMemoryResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_get_workspace_memory_pb";
 import {
@@ -76,7 +76,6 @@ import {
   startOfToday,
   startOfTomorrow,
   openRow,
-  backlogRow,
 } from "./harness.js";
 import { createSidebarView } from "../../src/sidebar/view.js";
 import { SELECTION_NUMBER_RISE, SELECTION_NUMBER_RISE_MS, createSelectionFade } from "../../src/sidebar/selection-fade.js";
@@ -1659,7 +1658,7 @@ function clickRecording(): { calls: string[]; first: Promise<string>; sc: Return
   const sc = sidebarContext(
     appContext({
       selectInEditor: (request) => {
-        note(`select ${request.workspace?.id ?? ""}`);
+        note(`select ${request.workspace?.id ?? ""}${request.narrowKeys === undefined ? "" : " narrowed"}`);
         return SELECT_OK;
       },
       updateSidebarView: (request) => {
@@ -1841,20 +1840,20 @@ describe("selectOrFold", () => {
 
   it("selects an element not drawn as the selection, even one leading a space", async () => {
     const { first, sc, drawn, folds, fold } = arrange(false, true);
-    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
     expect([await first, folds]).toEqual(["select ws-1", []]);
   });
 
   it("folds the box of the selection leading a space, selecting nothing", () => {
     const { calls, sc, drawn, folds, fold } = arrange(true, true);
     const box = document.createElement("section");
-    selectOrFold({ drawn, box, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    selectOrFold({ drawn, box, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
     expect([folds, calls]).toEqual([[box], []]);
   });
 
   it("selects again the selection leading no space", async () => {
     const { first, sc, drawn, fold } = arrange(true, false);
-    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold });
+    selectOrFold({ drawn, box: drawn, control: drawn, sc, workspace: create(WorkspaceRefSchema, { id: "ws-1" }), fold, narrow: false });
     expect(await first).toBe("select ws-1");
   });
 });
@@ -3459,3 +3458,45 @@ function expectedColor(color: string): string {
   probe.style.color = color;
   return probe.style.color;
 }
+
+describe("the row's shift-click", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  /** Click DRAWN's line, shifted when SHIFT. */
+  const clickLine = (drawn: HTMLElement, shift: boolean): void => {
+    lineOf(drawn).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: shift }));
+  };
+
+  it("selects with the number keys narrowed", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(false), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    clickLine(drawn, true);
+    // Assert
+    expect(await first).toBe("select ws-1 narrowed");
+  });
+
+  it("asks no narrowing on a plain click", async () => {
+    // Arrange
+    const { first, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(false), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    clickLine(drawn, false);
+    // Assert
+    expect(await first).toBe("select ws-1");
+  });
+
+  it("narrows on the selected parent row, and never folds it", async () => {
+    // Arrange
+    const { first, calls, sc } = clickRecording();
+    const drawn = drawRosterFamily(parent(true), sc, "R");
+    document.body.appendChild(drawn);
+    // Act
+    clickLine(drawn, true);
+    // Assert
+    expect([await first, calls, drawn.classList.contains("folded")]).toEqual(["select ws-1 narrowed", ["select ws-1 narrowed"], false]);
+  });
+});
