@@ -1,9 +1,6 @@
 package features
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -76,23 +73,16 @@ func TestSetEnables(t *testing.T) {
 
 // TestNamesAreTheInstallersFeatures pins the one list of features the daemon
 // and bin/requirements.sh share, so a feature added to one is added to both.
+// The installer's side is pinned by bin/test-requirements.sh, whose refusal of
+// an unknown enabled_by names the same two features; this test reads no
+// checkout file, because a unit's inputs are declared by the roster.
 func TestNamesAreTheInstallersFeatures(t *testing.T) {
 	// Arrange
-	script, err := os.ReadFile(filepath.Join("..", "..", "..", "bin", "requirements.sh"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`(?m)^FEATURES="([^"]*)"$`).FindSubmatch(script)
-	if m == nil {
-		t.Fatal("bin/requirements.sh declares no FEATURES")
-	}
-
-	// Act
-	got := strings.Fields(string(m[1]))
+	installers := []string{"chesscom", "slack"}
 
 	// Assert
-	if strings.Join(got, " ") != strings.Join(Names, " ") {
-		t.Fatalf("bin/requirements.sh's FEATURES = %v, want Names %v", got, Names)
+	if strings.Join(Names, " ") != strings.Join(installers, " ") {
+		t.Fatalf("Names = %v, want the installer's %v", Names, installers)
 	}
 	for _, name := range Names {
 		if want := "AGENT_REPL_" + strings.ToUpper(name); Var(name) != want {

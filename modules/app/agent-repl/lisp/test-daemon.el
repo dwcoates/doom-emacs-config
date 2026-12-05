@@ -2994,14 +2994,25 @@ the shutdown schedule exists to avoid."
       (should (equal default "/tmp/work-root")))))
 
 (ert-deftest agent-repl-test-daemon-multi-repo-config-dir-without-its-variable-is-the-work-account-root ()
-  "With MULTI_REPO_CONFIG_DIR unset or empty, the root is the work account's documented one."
+  "With MULTI_REPO_CONFIG_DIR unset or empty, the root is the work account's documented one while Chess.com is on."
   (dolist (env '("MULTI_REPO_CONFIG_DIR" "MULTI_REPO_CONFIG_DIR="))
     ;; Arrange
-    (let ((process-environment (cons env process-environment)))
+    (let ((process-environment (cons env process-environment))
+          (agent-repl-chesscom-features t))
       ;; Act
       (let ((default (eval (car (get 'agent-repl-daemon-multi-repo-config-dir 'standard-value)) t)))
         ;; Assert
         (should (equal default (expand-file-name "~/.claude-chesscom")))))))
+
+(ert-deftest agent-repl-test-daemon-multi-repo-config-dir-without-its-variable-is-nil-while-chesscom-is-off ()
+  "With MULTI_REPO_CONFIG_DIR unset and the Chess.com features off, there is no work account root."
+  ;; Arrange
+  (let ((process-environment (cons "MULTI_REPO_CONFIG_DIR" process-environment))
+        (agent-repl-chesscom-features nil))
+    ;; Act
+    (let ((default (eval (car (get 'agent-repl-daemon-multi-repo-config-dir 'standard-value)) t)))
+      ;; Assert
+      (should (null default)))))
 
 (provide 'test-daemon)
 
