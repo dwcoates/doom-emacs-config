@@ -73,12 +73,12 @@ func (v *verbs) SetOneShot(ctx context.Context, ws ids.WorkspaceID, asker *ids.W
 	if err := v.standingOpen(log, rpc, record); err != nil {
 		return "", err
 	}
-	// A MAIN WORKSPACE IS NEVER A ONE-SHOT: it sits on the main branch,
-	// lands nothing itself and splits its work off into created workspaces.
-	// Decided before anything else about the mark; an unmark passes.
-	if oneShot && record.LeadsRepository() {
+	// A SPACE'S LEAD IS NEVER A ONE-SHOT: it stands for as long as its space
+	// does, and splits its work off into created workspaces. Decided before
+	// anything else about the mark; an unmark passes.
+	if oneShot && record.Leads != wsm.LeadsNothing {
 		return "", refuse(log, rpc, ArmMainWorkspace,
-			fmt.Sprintf("workspace %q (%s) is its repository's main workspace, which lands nothing itself and is never a one-shot; asked by %s", ws, record.Dir, optionalAsker(asker)), false)
+			fmt.Sprintf("workspace %q (%s) leads its repository's %s space, and a lead is never a one-shot; asked by %s", ws, record.Dir, record.Leads, optionalAsker(asker)), false)
 	}
 	if !record.MayAct(optionalAsker(asker)) {
 		return "", refuse(log, rpc, ArmRequesterMayNotSet, fmt.Sprintf("workspace %s is neither the workspace nor its owner", optionalAsker(asker)), false)

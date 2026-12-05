@@ -203,17 +203,17 @@ describe("this repository's committed metaprompt", () => {
     expect(text).not.toContain("hard-stopped");
   });
 
-  it("has a queue-bypass session defer to the deploy mediator and watch it as it runs", () => {
+  it("has a queue-bypass session defer to the merge queue lead and watch it as it runs", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readLandingSection("bypassing_queue", home);
     // Assert — owner ruling 2026-11-17: a full suite run during a check
-    // contended with the mediator; the bypass session defers to it and
+    // contended with the merge queue lead; the bypass session defers to it and
     // remediates it when it fails.
     expect(text).toContain("this workspace defers to it in procedure");
     expect(text).toContain("It never lands, deploys, bounces or restarts anything, pauses the queue, or runs a full suite.");
-    expect(text).toContain("Watch the mediator as it runs");
+    expect(text).toContain("Watch the lead as it runs");
     expect(text).toContain("needs remediation itself");
   });
 
@@ -469,14 +469,65 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("An identifier of a real person or account");
   });
 
-  it("points a main workspace at its standing notice rather than restating how it dispatches work", () => {
+  it("points a lead at its lead prescription rather than restating how it dispatches work", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home) ?? "";
     // Assert
-    expect(text).toContain("How a main workspace dispatches work is the notice that ends its system prompt.");
+    expect(text).toContain("How a lead dispatches work is its lead prescription, which its system prompt carries.");
     expect(text).not.toContain("only when it truly needs that conversation");
+  });
+
+  it("gives every lead the shared part: its space, its members, and what it is told of", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readLeadPrescription("subsection", home);
+    // Assert
+    expect(text).toContain("This workspace is a LEAD: the one workspace that belongs to a space of its repository");
+    expect(text).toContain("A space's members are its lead's children.");
+    expect(text).toContain("A lead is told only of the members it created itself.");
+    expect(text).toContain("A lead is never a one-shot and is never filed into another space");
+    expect(text).not.toContain("production checks");
+    expect(text).not.toContain("check every deploy");
+  });
+
+  it("gives the repository's lead its dispatch rules, its production checks, and the user's pause with its proposal to resume", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readLeadPrescription("repository", home);
+    // Assert
+    expect(text).toContain("(`-relationship child -parent here -lands-into main`), one-shots (`-one-shot`) by preference");
+    expect(text).toContain("it forks this workspace's long conversation (`-context fork -fork here`) only when it truly needs that conversation");
+    expect(text).toContain("A prompt the user sends this workspace pauses its repository's automatic production checks");
+    expect(text).toContain("this workspace proposes resuming them in each response once it judges the user's questions resolved, or being resolved");
+    expect(text).toContain("`agent-repld production-mediation resume -repository here`, which also turns the automatic compaction back on");
+    expect(text).toContain("agent-repld production-mediation dispatch -summary");
+    expect(text).toContain("agent-repld production-mediation fold -folded");
+    expect(text).toContain("Children run on opus whatever this workspace runs on");
+    expect(text).not.toContain("This session is the merge queue lead");
+  });
+
+  it("gives the merge queue lead its deploy checks: decide every deploy itself, fix what it dispatches, and never create a workspace", () => {
+    // Arrange
+    const home = homeOnThisRepository();
+    // Act
+    const text = readLeadPrescription("merge_queue", home);
+    // Assert
+    expect(text).toContain("This session is the merge queue lead: the one workspace agent-repl keeps to check every deploy");
+    expect(text).toContain("No approval, confirmation or go-ahead from the user is needed for any of it, ever. NEVER ask for one, and NEVER wait for one.");
+    expect(text).toContain("agent-repld merge-queue mediation approve -problems -summary");
+    expect(text).toContain("agent-repld merge-queue mediation dispatch -summary");
+    expect(text).toContain("it is what moves the queue's label from ASSESSING to FIXING");
+    expect(text).toContain("Its record first appeared with one of the three most recent deploys, this one included.");
+    expect(text).toContain("A record showing the deploy checks did not run as designed is never pre-existing, whenever it was first logged (owner ruling, 2026-11-21).");
+    expect(text).toContain("A small fix is implemented by the lead itself, in this session (owner ruling, 2026-12-01).");
+    expect(text).toContain("A large fix is dispatched to opus subagents (`subagent_type: opus-medium`) (owner ruling, 2026-11-21).");
+    expect(text).toContain("It NEVER creates a workspace of any kind (a child, a one-shot, a peer) to do any part of it (owner ruling, 2026-11-18).");
+    expect(text).toContain("agent-repld workspace finished here -version-part patch");
+    expect(text).not.toContain("production-mediation dispatch");
   });
 });
 
