@@ -71,7 +71,8 @@ func TestAColdStartedDaemonHandsOverTheSessionsItBroughtUp(t *testing.T) {
 			const startSessions = 1
 			// Arrange: a session on a first daemon, which then goes away.
 			first := newDaemon(t, harness.Opts{DurableState: true})
-			f := drainOpenWorkspace(t, first)
+			repo := harness.NewRepo(t)
+			f := drainOpen(t, first, repo, repo.Dir)
 			f.shim.ExpectStartSession()
 			f.shim.ExpectWatchSession()
 			tt.stopFirst(t, f)
